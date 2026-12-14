@@ -45,6 +45,10 @@ export interface OutAddr {
   readonly index: number;
 }
 
+/**
+ * Extrude and revolve take no input shapes. Their history may still name the profile faces as
+ * input 0 (an implicit input). The document layer ignores history that names a missing input.
+ */
 export type HistoryRelation = 'same' | 'modified' | 'generated' | 'deleted';
 
 /**
