@@ -1,0 +1,481 @@
+/* Shared controls: buttons, tooltips, tree, tabs, empty states, dialog. */
+
+kbd {
+  display: inline-block;
+  min-width: 16px;
+  padding: 0 4px;
+  margin-left: 8px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+  color: var(--text-2);
+  background: var(--bg-input);
+}
+
+.muted {
+  color: var(--text-3);
+}
+
+/* Icon buttons */
+.tool-button,
+.icon-only {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background 100ms ease, color 100ms ease, border-color 100ms ease;
+}
+
+.tool-button:hover,
+.icon-only:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.tool-button:active,
+.icon-only:active {
+  background: var(--bg-active);
+}
+
+.tool-button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: rgba(92, 155, 255, 0.35);
+}
+
+.tool-button:focus-visible,
+.icon-only:focus-visible,
+.tab:focus-visible,
+.btn:focus-visible,
+.tree-row:focus-visible,
+.cube-face:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.tool-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Tooltip: CSS only, always in the DOM so aria-describedby resolves. */
+.tip-host {
+  position: relative;
+  display: inline-flex;
+}
+
+.tip {
+  position: absolute;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  padding: 4px 7px;
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+  color: var(--text);
+  background: var(--bg-panel-raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 90ms ease;
+}
+
+.tip-host:hover > .tip,
+.tip-host:focus-within > .tip {
+  opacity: 1;
+  transition-delay: 350ms;
+}
+
+.tip-host:focus-within > .tip {
+  transition-delay: 0ms;
+}
+
+.tip-below > .tip {
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.tip-above > .tip {
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.tip-right > .tip {
+  left: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.tip-left > .tip {
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.tip kbd {
+  margin-left: 8px;
+}
+
+/* Status chip, tags */
+.tag {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--text-3);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+/* Feature tree (ARIA tree) */
+.tree {
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px;
+}
+
+.tree-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--row-h);
+  padding: 0 6px 0 4px;
+  border-radius: var(--radius);
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+
+.tree-row.tree-child {
+  padding-left: 26px;
+}
+
+.tree-row.is-hover {
+  background: var(--bg-hover);
+}
+
+.tree-row.is-selected {
+  background: var(--bg-active);
+  color: var(--text);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.tree-row:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.tree-chevron {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.tree-chevron:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+.tree-icon {
+  flex: none;
+  color: var(--text-2);
+}
+
+.tree-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-detail {
+  margin-left: auto;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.planned-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px;
+}
+
+.planned-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--row-h);
+  padding: 0 6px 0 22px;
+  color: var(--text-3);
+  border-radius: var(--radius);
+}
+
+.planned-row .tree-icon {
+  color: var(--text-3);
+  opacity: 0.75;
+}
+
+/* Tabs */
+.tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+}
+
+.tab {
+  height: 22px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab.is-active {
+  background: var(--bg-panel-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Buttons */
+.btn {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-panel-raised);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Empty states */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 18px 14px;
+  padding: 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.empty-state h3 {
+  margin: 4px 0 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.empty-state p {
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Property cards */
+.property-card {
+  margin: 10px 12px;
+}
+
+.property-head {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.property-kind {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.property-head h3 {
+  margin: 2px 0 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.property-list {
+  margin: 0;
+  padding: 4px 0;
+}
+
+.property-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border-faint);
+}
+
+.property-row dt {
+  color: var(--text-3);
+}
+
+.property-row dd {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.property-actions {
+  padding-top: 12px;
+}
+
+/* Shortcut dialog */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: var(--bg-scrim);
+  backdrop-filter: blur(2px);
+}
+
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel-raised);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dialog-header h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.dialog-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 22px;
+  padding: 12px 16px 16px;
+  overflow: auto;
+}
+
+.shortcut-group h3 {
+  margin: 10px 0 4px;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.shortcut-group dl {
+  margin: 0;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 24px;
+  border-bottom: 1px solid var(--border-faint);
+}
+
+.shortcut-row dt {
+  color: var(--text);
+}
+
+.shortcut-row dd {
+  margin: 0;
+}
+
+.shortcut-row kbd {
+  margin-left: 0;
+}
+
+.shortcut-text {
+  color: var(--text-2);
+  text-align: right;
+  font-size: var(--fs-sm);
+}
+
+/* Error states shared by panels */
+.error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 420px;
+  margin: 48px auto;
+  padding: 20px;
+  line-height: 1.5;
+}
+
+.error-state h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+.error-state p {
+  margin: 0;
+}
