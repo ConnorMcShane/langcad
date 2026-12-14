@@ -1,0 +1,456 @@
+// Incremental regeneration over the dependency graph.
+//
+// Per run:
+//   1. Apply the active configuration. Evaluate parameters in dependency order (one env per run).
+//   2. Hash every node's definition. Names and comments are excluded, so a rename does not
+//      recompute. Nodes whose hash changed since the last committed run are dirty, and so is
+//      everything downstream of them.
+//   3. Walk features in topological order (heap-based). A clean node reuses its committed entry.
+//      A dirty node gets a SHA-256 cache key over its definition, its inputs' cache keys and the
+//      kernel session. A cache hit reuses the entry. A miss runs the evaluator.
+//   4. Supersession: isCurrent() is checked before every kernel and solver call, and once more
+//      before commit. A superseded run commits nothing, so the next run sees the same dirty set.
+//   5. Failures: an unavailable node (error, blocked, unsupported, cycle, rolled back, or a
+//      suppressed feature with no output) blocks its direct dependents. The last fully valid run
+//      is kept as the viewport, next to the current run.
+//   6. Tokens: the cache, the committed run, the viewport and the current run each hold the
+//      tokens of their entries. Unheld tokens are released to the kernel at the end of the run.
+
+import { canonicalJson } from '../core/canonical';
+import { sha256Hex } from '../core/sha256';
+import type { GeometryKernel, KernelOp, KernelResult, ShapeToken } from '../contracts/kernel';
+import type { SketchSolver, SolveRequest, SolveResult } from '../contracts/solver';
+import { type Value } from '../expr';
+import {
+  buildGraph,
+  dirtyClosure,
+  featureNode,
+  findCycles,
+  type Graph,
+  paramNode,
+  topologicalOrder,
+  writesBody,
+} from '../graph/graph';
+import { DEFAULT_RESOLVE_OPTIONS, type ResolveOptions } from '../provenance/provenance';
+import type { Feature, Id, ModelDocument, Parameter } from '../schema/types';
+import { applyConfiguration } from './configuration';
+import { LruCache, TokenLedger } from './cache';
+import { type EvalContext, type FeatureOutput, type Outcome, evaluateActive, passThrough, toState } from './features';
+import { evaluateParameters, type ParameterValues } from './parameter-values';
+import type { BodyState, FeatureState, RegenResult, RegenRun, SketchOutput } from './types';
+
+export interface RegenOptions {
+  readonly generation: number;
+  readonly isCurrent?: () => boolean;
+  readonly configurationId?: Id;
+  readonly resolve?: ResolveOptions;
+  /** A preview: computed and returned, but the committed state and the viewport do not change. */
+  readonly dryRun?: boolean;
+}
+
+export interface RegeneratorDeps {
+  readonly kernel: GeometryKernel;
+  readonly solver: SketchSolver;
+  /** Maximum number of cached feature results. Older results are evicted and their tokens freed. */
+  readonly cacheLimit?: number;
+}
+
+/** One feature's result. `tokens` are the kernel tokens its bodies hold. */
+interface Entry {
+  readonly cacheKey: string;
+  readonly state: FeatureState;
+  readonly out?: FeatureOutput;
+  readonly tokens: readonly ShapeToken[];
+}
+
+class Superseded extends Error {
+  constructor() {
+    super('superseded');
+    this.name = 'Superseded';
+  }
+}
+
+const DEFAULT_CACHE_LIMIT = 256;
+
+function makeEntry(cacheKey: string, state: FeatureState, out?: FeatureOutput): Entry {
+  const tokens = out ? [...new Set([...out.bodies.values()].map((b) => b.token))] : [];
+  return { cacheKey, state, out, tokens };
+}
+
+/** Whether a node with this entry blocks its dependents. */
+function makesUnavailable(e: Entry): boolean {
+  switch (e.state.state) {
+    case 'ok':
+      return false;
+    case 'suppressed':
+      return e.out === undefined;
+    default:
+      return true;
+  }
+}
+
+function isFailing(s: FeatureState): boolean {
+  return s.state === 'error' || s.state === 'referenceIssue' || s.state === 'cycle' || s.state === 'unsupported' || s.state === 'blocked';
+}
+
+function rollbackIndex(doc: ModelDocument): number {
+  if (doc.rollbackFeatureId === null) return Number.POSITIVE_INFINITY;
+  const i = doc.features.findIndex((f) => f.id === doc.rollbackFeatureId);
+  return i < 0 ? Number.POSITIVE_INFINITY : i;
+}
+
+/** Feature definition without cosmetic fields, so renaming a feature does not recompute it. */
+function featureDefinition(f: Feature): Record<string, unknown> {
+  const { name: _name, comment: _comment, ...rest } = f as Feature & { name: string; comment?: string };
+  void _name;
+  void _comment;
+  return rest as Record<string, unknown>;
+}
+
+function parameterDefinition(p: Parameter): Record<string, unknown> {
+  const { name: _name, comment: _comment, ...rest } = p;
+  void _name;
+  void _comment;
+  return rest as Record<string, unknown>;
+}
+
+function valueSignature(v: Value | undefined): unknown {
+  if (v === undefined) return null;
+  return v.kind === 'bool' ? { b: v.value } : { n: v.value, dim: v.dim };
+}
+
+export class Regenerator {
+  private readonly kernel: GeometryKernel;
+  private readonly solver: SketchSolver;
+  private readonly ledger = new TokenLedger();
+  private readonly cache: LruCache<string, Entry>;
+  private prevDefs = new Map<string, string>();
+  /** Committed entries by feature id, and the same entries as a list for holder accounting. */
+  private committed = new Map<Id, Entry>();
+  private committedList: Entry[] = [];
+  private viewportEntries: Entry[] = [];
+  private viewport: RegenResult | null = null;
+  private currentEntries: Entry[] = [];
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(deps: RegeneratorDeps) {
+    this.kernel = deps.kernel;
+    this.solver = deps.solver;
+    this.cache = new LruCache<string, Entry>(deps.cacheLimit ?? DEFAULT_CACHE_LIMIT, (e) => this.ledger.release(e.tokens));
+  }
+
+  /** Feature results currently cached. */
+  get cacheSize(): number {
+    return this.cache.size;
+  }
+
+  /** Kernel tokens currently held by some holder. */
+  get liveTokens(): number {
+    return this.ledger.held;
+  }
+
+  /** Tokens waiting to be released to the kernel at the next flush. */
+  get pendingReleases(): number {
+    return this.ledger.pending;
+  }
+
+  /** Runs are serialised: a second call waits for the first to finish. */
+  regenerate(doc: ModelDocument, options: RegenOptions): Promise<RegenRun> {
+    const job = this.queue.then(() => this.runOnce(doc, options));
+    this.queue = job.catch(() => undefined);
+    return job;
+  }
+
+  /** Releases every holder's tokens and flushes the kernel. The kernel itself is not disposed. */
+  async dispose(): Promise<void> {
+    await this.queue;
+    this.cache.clear();
+    this.swap(this.committedList, []);
+    this.swap(this.viewportEntries, []);
+    this.swap(this.currentEntries, []);
+    this.committed = new Map();
+    this.committedList = [];
+    this.viewportEntries = [];
+    this.viewport = null;
+    this.currentEntries = [];
+    this.prevDefs = new Map();
+    await this.ledger.flush(this.kernel);
+  }
+
+  private async runOnce(doc: ModelDocument, options: RegenOptions): Promise<RegenRun> {
+    const isCurrent = options.isCurrent ?? (() => true);
+    const dryRun = options.dryRun ?? false;
+    try {
+      return await this.run(doc, options, isCurrent, dryRun);
+    } catch (err) {
+      if (!(err instanceof Superseded)) throw err;
+      this.swap(this.currentEntries, []);
+      this.currentEntries = [];
+      await this.ledger.flush(this.kernel);
+      const empty: RegenResult = {
+        generation: options.generation,
+        status: 'superseded',
+        dryRun,
+        features: new Map(),
+        outputs: new Map(),
+        paramIssues: new Map(),
+        paramValues: new Map(),
+        graphIssues: [],
+        bodies: new Map(),
+        sketches: new Map(),
+        cycles: [],
+        stats: { dirty: 0, evaluated: 0, reused: 0, kernelCalls: 0, solverCalls: 0, recomputed: [] },
+      };
+      return { current: empty, viewport: this.viewport };
+    }
+  }
+
+  /** Replaces a holder's entries: retain the new ones first, then release the old ones. */
+  private swap(old: readonly Entry[], next: readonly Entry[]): void {
+    for (const e of next) this.ledger.retain(e.tokens);
+    for (const e of old) this.ledger.release(e.tokens);
+  }
+
+  private remember(key: string, entry: Entry): void {
+    if (this.cache.get(key) === entry) return;
+    this.ledger.retain(entry.tokens);
+    this.cache.set(key, entry);
+  }
+
+  private definitions(doc: ModelDocument, graph: Graph, pv: ParameterValues): Map<string, string> {
+    const defs = new Map<string, string>();
+    for (const p of doc.parameters) {
+      const issue = pv.issues.get(p.id);
+      defs.set(
+        paramNode(p.id),
+        sha256Hex(
+          canonicalJson({
+            def: parameterDefinition(p),
+            value: valueSignature(pv.byId.get(p.id)),
+            issue: issue ? issue.code : null,
+          }),
+        ),
+      );
+    }
+    for (const f of doc.features) {
+      const node = featureNode(f.id);
+      const deps = [...(graph.deps.get(node) ?? [])].sort();
+      const params = deps
+        .filter((d) => d.startsWith('p:'))
+        .map((d) => ({ id: d.slice(2), value: valueSignature(pv.byId.get(d.slice(2))), issue: pv.issues.get(d.slice(2))?.code ?? null }));
+      defs.set(node, sha256Hex(canonicalJson({ def: featureDefinition(f), deps, params })));
+    }
+    return defs;
+  }
+
+  private async run(doc0: ModelDocument, options: RegenOptions, isCurrent: () => boolean, dryRun: boolean): Promise<RegenRun> {
+    if (!isCurrent()) throw new Superseded();
+    const doc = applyConfiguration(doc0, options.configurationId);
+    const resolve = options.resolve ?? DEFAULT_RESOLVE_OPTIONS;
+    const graph = buildGraph(doc);
+    const cycles = findCycles(graph);
+    const cyclic = new Set(cycles.flat());
+    const cycleOf = new Map<string, string[]>();
+    for (const c of cycles) for (const n of c) cycleOf.set(n, c);
+
+    // 1. Parameters.
+    const pv = evaluateParameters(doc, graph, cyclic, cycleOf);
+
+    // 2. Definitions and dirty set.
+    const defs = this.definitions(doc, graph, pv);
+    const changed: string[] = [];
+    for (const [node, h] of defs) if (this.prevDefs.get(node) !== h) changed.push(node);
+    const dirty = dirtyClosure(graph, changed);
+
+    // 3. Features in dependency order.
+    const featuresById = new Map(doc.features.map((f) => [f.id, f] as const));
+    const featureIndex = new Map(doc.features.map((f, i) => [f.id, i] as const));
+    const rbIndex = rollbackIndex(doc);
+    const entries = new Map<Id, Entry>();
+    const unavailable = new Set<string>(pv.failing);
+    for (const node of cyclic) {
+      if (!node.startsWith('f:')) continue;
+      const cycle = cycleOf.get(node) ?? [node];
+      entries.set(node.slice(2), makeEntry(`cycle:${cycle.join(',')}`, { state: 'cycle', cycle }));
+      unavailable.add(node);
+    }
+
+    const counters = { kernelCalls: 0, solverCalls: 0 };
+    const recomputed: Id[] = [];
+    let reused = 0;
+
+    for (const node of topologicalOrder(graph, cyclic)) {
+      if (!node.startsWith('f:')) continue;
+      const id = node.slice(2);
+      const f = featuresById.get(id);
+      if (!f) continue;
+
+      if (featureIndex.get(id)! > rbIndex) {
+        const e = makeEntry('rolled-back', { state: 'rolledBack' });
+        entries.set(id, e);
+        unavailable.add(node);
+        continue;
+      }
+
+      const deps = [...(graph.deps.get(node) ?? [])].sort();
+      const blockers = deps.filter((d) => unavailable.has(d));
+      const depKeys = deps.filter((d) => d.startsWith('f:')).map((d) => entries.get(d.slice(2))?.cacheKey ?? 'missing');
+      const cacheKey = sha256Hex(canonicalJson({ def: defs.get(node), depKeys, session: this.kernel.sessionId }));
+
+      let entry: Entry;
+      if (blockers.length > 0) {
+        entry = f.suppressed ? makeEntry(cacheKey, { state: 'suppressed' }) : makeEntry(cacheKey, { state: 'blocked', because: blockers });
+      } else if (!dirty.has(node) && this.committed.has(id)) {
+        entry = this.committed.get(id)!;
+        reused++;
+      } else if (this.cache.get(cacheKey) !== undefined) {
+        entry = this.cache.get(cacheKey)!;
+        reused++;
+      } else {
+        entry = await this.evaluate(f, cacheKey, doc, graph, entries, pv, isCurrent, counters, resolve);
+        recomputed.push(id);
+        this.remember(cacheKey, entry);
+      }
+      entries.set(id, entry);
+      if (makesUnavailable(entry)) unavailable.add(node);
+    }
+
+    // 4. Bodies visible at the end of the active tree.
+    const finalWriters = new Map<Id, Id>();
+    for (const f of doc.features) {
+      if (featureIndex.get(f.id)! > rbIndex) break;
+      if (f.kind === 'unknown') continue;
+      const written = writesBody(f);
+      if (written !== undefined) finalWriters.set(written, f.id);
+      if (f.kind === 'extrude' || f.kind === 'revolve') {
+        if (f.operation === 'newBody') finalWriters.set(f.id, f.id);
+      }
+      if (f.kind === 'boolean') for (const t of f.tools) finalWriters.delete(t);
+    }
+    const bodies = new Map<Id, BodyState>();
+    for (const [body, writer] of finalWriters) {
+      const b = entries.get(writer)?.out?.bodies.get(body);
+      if (b) bodies.set(body, b);
+    }
+
+    const states = new Map<Id, FeatureState>();
+    const outputs = new Map<Id, { bodies: Id[] }>();
+    const sketches = new Map<Id, SketchOutput>();
+    for (const [id, e] of entries) {
+      states.set(id, e.state);
+      if (e.out) {
+        outputs.set(id, { bodies: [...e.out.bodies.keys()] });
+        if (e.out.sketch) sketches.set(id, e.out.sketch);
+      }
+    }
+    const paramIssues = new Map(pv.issues);
+    const anyFailing = [...states.values()].some(isFailing) || paramIssues.size > 0;
+    const stats = {
+      dirty: dirty.size,
+      evaluated: recomputed.length,
+      reused,
+      kernelCalls: counters.kernelCalls,
+      solverCalls: counters.solverCalls,
+      recomputed,
+    };
+    const result: RegenResult = {
+      generation: options.generation,
+      status: anyFailing ? 'failed' : 'ok',
+      dryRun,
+      features: states,
+      outputs,
+      paramIssues,
+      paramValues: pv.byId,
+      graphIssues: graph.issues,
+      bodies,
+      sketches,
+      cycles,
+      stats,
+    };
+
+    // 5. Commit. The last check is the supersession gate: a superseded run changes nothing.
+    if (!isCurrent()) throw new Superseded();
+    const currentList = [...entries.values()];
+    this.swap(this.currentEntries, currentList);
+    this.currentEntries = currentList;
+    if (!dryRun) {
+      const committedList = [...entries.values()];
+      this.swap(this.committedList, committedList);
+      this.committedList = committedList;
+      this.committed = entries;
+      this.prevDefs = defs;
+      if (result.status === 'ok') {
+        this.swap(this.viewportEntries, currentList);
+        this.viewportEntries = currentList;
+        this.viewport = result;
+      }
+    }
+    await this.ledger.flush(this.kernel);
+    return { current: result, viewport: this.viewport };
+  }
+
+  private async evaluate(
+    f: Feature,
+    cacheKey: string,
+    doc: ModelDocument,
+    graph: Graph,
+    entries: Map<Id, Entry>,
+    pv: ParameterValues,
+    isCurrent: () => boolean,
+    counters: { kernelCalls: number; solverCalls: number },
+    resolve: ResolveOptions,
+  ): Promise<Entry> {
+    const made: ShapeToken[] = [];
+    const ctx: EvalContext = {
+      doc,
+      features: new Map(doc.features.map((x) => [x.id, x] as const)),
+      values: pv.env,
+      resolve,
+      sessionId: this.kernel.sessionId,
+      kernel: async (op: KernelOp, inputs: readonly ShapeToken[]): Promise<KernelResult> => {
+        if (!isCurrent()) throw new Superseded();
+        counters.kernelCalls++;
+        const r = await this.kernel.run(op, inputs);
+        made.push(r.shape);
+        return r;
+      },
+      solve: async (req: SolveRequest): Promise<SolveResult> => {
+        if (!isCurrent()) throw new Superseded();
+        counters.solverCalls++;
+        return this.solver.solve(req);
+      },
+      bodyFor: (bodyId: Id): BodyState | undefined => {
+        const writer = graph.bodyInputs.get(f.id)?.get(bodyId);
+        if (writer === undefined) return undefined;
+        return entries.get(writer)?.out?.bodies.get(bodyId);
+      },
+      upstream: (featureId: Id): FeatureOutput | undefined => entries.get(featureId)?.out,
+    };
+
+    let entry: Entry;
+    try {
+      if (!isCurrent()) throw new Superseded();
+      if (f.suppressed) {
+        const out = passThrough(f, ctx);
+        entry = makeEntry(cacheKey, { state: 'suppressed' }, out);
+      } else {
+        const outcome: Outcome = await evaluateActive(f, ctx);
+        entry = makeEntry(cacheKey, outcome.state, outcome.out);
+      }
+    } catch (err) {
+      if (err instanceof Superseded) {
+        this.orphan(made, []);
+        throw err;
+      }
+      entry = makeEntry(cacheKey, toState(err));
+    }
+    this.orphan(made, entry.tokens);
+    return entry;
+  }
+
+  /** Tokens made during an evaluation that did not end up in the entry are freed at the next flush. */
+  private orphan(made: readonly ShapeToken[], kept: readonly ShapeToken[]): void {
+    const keep = new Set(kept);
+    for (const t of made) if (!keep.has(t)) this.ledger.orphan(t);
+  }
+}
