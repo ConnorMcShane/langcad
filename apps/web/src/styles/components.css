@@ -108,6 +108,11 @@ kbd {
   transform: translateX(-50%);
 }
 
+.tip-below-end > .tip {
+  top: calc(100% + 6px);
+  right: 0;
+}
+
 .tip-above > .tip {
   bottom: calc(100% + 6px);
   left: 50%;
@@ -478,4 +483,24 @@ kbd {
 
 .error-state p {
   margin: 0;
+}
+
+/* Properties: multi-selection list and stacked cards */
+.property-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.selection-list {
+  margin: 6px 0 0;
+  padding: 0 0 0 16px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  line-height: 1.6;
+}
+
+.property-note {
+  margin: 6px 0 0;
+  font-size: var(--fs-xs);
 }

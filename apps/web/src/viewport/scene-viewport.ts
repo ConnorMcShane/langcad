@@ -1,4 +1,8 @@
 import {
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  Matrix4,
   OrthographicCamera,
   PerspectiveCamera,
   Raycaster,
@@ -7,7 +11,9 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import type { MeshBVH } from 'three-mesh-bvh';
 import { EMPTY_PART_FIT_RADIUS, type ReferenceId } from '../model/reference-geometry';
+import { pruneSelection, selectionKey, type SelectionItem } from '../model/selection';
 import type { Projection, WorkspaceStore, WorkspaceStoreApi } from '../state/workspace-store';
 import {
   FOV_DEG,
@@ -23,11 +29,31 @@ import {
 } from './camera-math';
 import { CameraRig } from './camera-rig';
 import { AdaptiveGrid } from './adaptive-grid';
+import { bodyCatalog, type BodyCatalogStore } from './body-catalog';
+import { BodyVisual, NO_HIGHLIGHT } from './body-visual';
+import { boundsOf, topologyCounts, type DisplayMesh, type EdgeSegments } from './display-mesh';
+import { buildHighlights } from './highlight';
 import { OriginGraphics, type HighlightMap } from './origin-graphics';
+import {
+  clipRange,
+  EDGE_TOLERANCE_PX,
+  isKept,
+  occlusionSlack,
+  pointSegment2D,
+  projectToScreen,
+  resolvePick,
+  VERTEX_TOLERANCE_PX,
+  type PickCandidates,
+} from './pick-math';
+import { createPickIndexBuilder, type PickIndexBuilder } from './picking/pick-index-builder';
+import { attachPickIndex, raycastTriangles } from './picking/bvh-index';
+import { rangeOwner } from './range-lookup';
 import { ResourceTracker } from './resource-tracker';
 import { ViewportInput } from './viewport-input';
 import { VIEWPORT_PALETTES, type ViewportPalette } from './viewport-palette';
 import { cubeRotationRows, type Rows3 } from './view-cube-math';
+import { SectionCap, type SectionPlane } from './section';
+import { VisualResources } from './visual-resources';
 
 /**
  * Camera commands. `view` uses a named standard view, `orient` looks from any
@@ -44,6 +70,16 @@ export interface CameraFrame {
   projection: Projection;
 }
 
+export interface BodySnapshot {
+  id: string;
+  faces: number;
+  edges: number;
+  vertices: number;
+  /** True once the BVH is attached, so faces under the pointer can be picked. */
+  pickReady: boolean;
+  error: string | null;
+}
+
 export interface ViewportSnapshot {
   projection: Projection;
   target: Vec3;
@@ -53,7 +89,20 @@ export interface ViewportSnapshot {
   distance: number;
   animating: boolean;
   gridSpacing: number;
+  /** Highlight state keyed by selectionKey. */
   highlights: HighlightMap;
+  selection: string[];
+  hover: string | null;
+  bodies: BodySnapshot[];
+  section: SectionPlane | null;
+}
+
+/** GPU and scene counts, for the resource-growth test and the dev page. */
+export interface ViewportResourceStats {
+  geometries: number;
+  textures: number;
+  programs: number;
+  bodies: number;
 }
 
 export class ViewportError extends Error {}
@@ -62,14 +111,29 @@ const INITIAL_DISTANCE = 260;
 const NEAR_FACTOR = 0.001;
 const FAR_FACTOR = 400;
 
+interface BodyRecord {
+  mesh: DisplayMesh;
+  visual: BodyVisual;
+  segments: EdgeSegments;
+  faceStarts: Uint32Array;
+  faceCounts: Uint32Array;
+  /** Set when the BVH build finishes. Until then faces of this body cannot be picked. */
+  bvh: MeshBVH | null;
+  error: string | null;
+}
+
 /**
  * The 3D viewport. It is plain Three.js in a non-React class. It renders on
- * demand: a frame is drawn only after a camera, selection, hover or theme change,
- * or while a view transition runs. Call dispose() to release everything.
+ * demand: a frame is drawn only after a camera, selection, hover, section or
+ * theme change, or while a view transition runs. Bodies come from the body
+ * catalog, and each body is added, replaced or removed on its own. Call
+ * dispose() to release everything.
  */
 export class SceneViewport {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
+  /** Parent of every body, so bodies can be removed as a group if needed. */
+  private readonly bodyRoot = new Group();
   private readonly perspective: PerspectiveCamera;
   private readonly orthographic: OrthographicCamera;
   private camera: PerspectiveCamera | OrthographicCamera;
@@ -77,11 +141,17 @@ export class SceneViewport {
   private readonly grid: AdaptiveGrid;
   private readonly origin: OriginGraphics;
   private readonly tracker = new ResourceTracker();
+  private readonly resources: VisualResources;
+  private readonly section: SectionCap;
+  private readonly builder: PickIndexBuilder;
+  private readonly bodies = new Map<string, BodyRecord>();
   private readonly raycaster = new Raycaster();
   private readonly ndc = new Vector2();
+  private readonly viewProj = new Matrix4();
   private readonly input: ViewportInput;
   private readonly resizeObserver: ResizeObserver;
   private readonly unsubscribeStore: () => void;
+  private readonly unsubscribeCatalog: () => void;
   private readonly cameraListeners = new Set<(frame: CameraFrame) => void>();
   private readonly gridListeners = new Set<(spacing: number) => void>();
 
@@ -90,19 +160,25 @@ export class SceneViewport {
   private height = 1;
   private projection: Projection;
   private palette: ViewportPalette;
-  private highlights: HighlightMap = {};
+  private highlightKeys: HighlightMap = {};
   private gridSpacing = 0;
   private disposed = false;
   private contentCenter: Vec3 = [0, 0, 0];
   private contentRadius = EMPTY_PART_FIT_RADIUS;
+  private hoverAt: { x: number; y: number } | null = null;
+  private hoverDirty = false;
+  private sectionSnapshot: SectionPlane | null = null;
+  private sectionActive = false;
 
   constructor(
     private readonly container: HTMLElement,
     private readonly store: WorkspaceStoreApi,
+    catalog: BodyCatalogStore = bodyCatalog,
+    options: { pickIndexBuilder?: PickIndexBuilder } = {},
   ) {
     let renderer: WebGLRenderer;
     try {
-      renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer = new WebGLRenderer({ antialias: true, alpha: true, stencil: true, powerPreference: 'high-performance' });
     } catch (err) {
       throw new ViewportError(
         `WebGL 2 is not available in this browser or GPU driver (${err instanceof Error ? err.message : String(err)}).`,
@@ -110,6 +186,8 @@ export class SceneViewport {
     }
     this.renderer = renderer;
     this.renderer.setClearColor(0x000000, 0);
+    // Per-material clipping planes (the section) are ignored unless this is on.
+    this.renderer.localClippingEnabled = true;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.domElement.className = 'viewport-canvas';
     this.renderer.domElement.setAttribute('data-testid', 'viewport-canvas');
@@ -125,9 +203,15 @@ export class SceneViewport {
     this.orthographic = new OrthographicCamera(-1, 1, 1, -1, 0.1, 1e5);
     this.camera = this.projection === 'perspective' ? this.perspective : this.orthographic;
 
+    this.bodyRoot.name = 'bodies';
+    this.scene.add(this.bodyRoot);
+    this.addLights();
     this.rig = new CameraRig(stateForView('iso', [0, 0, 0], INITIAL_DISTANCE));
     this.grid = new AdaptiveGrid(this.scene, this.tracker, this.palette);
     this.origin = new OriginGraphics(this.scene, this.tracker, this.palette);
+    this.resources = new VisualResources(this.palette);
+    this.section = new SectionCap(this.scene, this.palette);
+    this.builder = options.pickIndexBuilder ?? createPickIndexBuilder();
 
     this.input = new ViewportInput(this.renderer.domElement, {
       orbit: (dx, dy) => {
@@ -143,12 +227,25 @@ export class SceneViewport {
         this.rig.zoomAbout(wheelZoomFactor(deltaY), anchor);
         this.invalidate();
       },
-      click: (x, y) => {
-        const id = this.pick(x, y);
-        this.store.getState().select(id);
+      click: (x, y, additive) => {
+        const item = this.pickAt(x, y);
+        const s = this.store.getState();
+        if (additive) {
+          if (item) s.toggleSelected(item);
+        } else {
+          s.select(item);
+        }
       },
-      hover: (x, y) => this.updateHover(this.pick(x, y)),
-      leave: () => this.updateHover(null),
+      hover: (x, y) => {
+        this.hoverAt = { x, y };
+        this.hoverDirty = true;
+        this.invalidate();
+      },
+      leave: () => {
+        this.hoverAt = null;
+        this.hoverDirty = false;
+        this.setHover(null);
+      },
       dragStateChanged: (dragging) => {
         this.renderer.domElement.style.cursor = dragging ? 'grabbing' : '';
       },
@@ -159,6 +256,8 @@ export class SceneViewport {
     this.resize();
 
     this.unsubscribeStore = store.subscribe((next, prev) => this.onStoreChange(next, prev));
+    this.unsubscribeCatalog = catalog.subscribe((next, prev) => this.onCatalogChange(next.bodies, prev.bodies));
+    this.onCatalogChange(catalog.getState().bodies, {});
     this.applyHighlights();
     this.invalidate();
   }
@@ -180,7 +279,7 @@ export class SceneViewport {
     };
   }
 
-  /** Sets the bounds that "fit" frames. Future model code calls this as geometry changes. */
+  /** Sets the bounds that "fit" frames. Body changes update it too. */
   setContentBounds(center: Vec3, radius: number): void {
     this.contentCenter = center;
     this.contentRadius = Math.max(radius, 1);
@@ -203,6 +302,30 @@ export class SceneViewport {
     this.invalidate();
   }
 
+  /**
+   * Sets the single section plane, or clears it with null. Points with
+   * dot(p, normal) > offset are removed, and the cut is capped.
+   */
+  setSection(section: SectionPlane | null): void {
+    if (this.disposed) return;
+    this.sectionSnapshot = section ? { normal: [...section.normal] as Vec3, offset: section.offset } : null;
+    this.section.set(this.sectionSnapshot, this.contentRadius, this.contentCenter);
+    const planes = this.section.clippingPlanes;
+    const active = planes.length > 0;
+    // Materials only need recompiling when clipping switches on or off, not when the plane moves.
+    if (active !== this.sectionActive) {
+      this.sectionActive = active;
+      this.resources.setClippingPlanes(planes);
+      for (const rec of this.bodies.values()) rec.visual.setClipping(planes);
+    }
+    for (const rec of this.bodies.values()) rec.visual.setSectionActive(active);
+    this.invalidate();
+  }
+
+  get sectionPlane(): SectionPlane | null {
+    return this.sectionSnapshot;
+  }
+
   /** Canvas pixel position of a world point under the current camera. */
   projectToCanvas(point: Vec3): { x: number; y: number } {
     this.applyCamera();
@@ -210,9 +333,92 @@ export class SceneViewport {
     return { x: ((v.x + 1) / 2) * this.width, y: ((1 - v.y) / 2) * this.height };
   }
 
+  /**
+   * The item under a canvas pixel, using the store's selection filter.
+   * Priority: vertex, edge, face, body, then the origin and planes. Edges and
+   * vertices are picked within a pixel tolerance, and only when no surface
+   * is nearer along the ray. Returns null for empty space.
+   */
+  pickAt(xPx: number, yPx: number): SelectionItem | null {
+    if (this.disposed) return null;
+    const filter = this.store.getState().selectionFilter;
+    this.applyCamera();
+    this.ndc.set((xPx / this.width) * 2 - 1, -(yPx / this.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.ndc, this.camera);
+    const ray = this.raycaster.ray;
+    const o: Vec3 = [ray.origin.x, ray.origin.y, ray.origin.z];
+    const d: Vec3 = [ray.direction.x, ray.direction.y, ray.direction.z];
+    this.viewProj.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
+    const vp = this.viewProj.elements;
+    const section = this.sectionSnapshot;
+    const range = section ? clipRange(o, d, section.normal, section.offset, 0, Infinity) : { near: 0, far: Infinity };
+    const ctx: OcclusionContext = { vp, o, d, section, eye: this.cameraEye(), perspective: this.camera === this.perspective };
+
+    // Nearest surface along the ray. It occludes edges and vertices behind it.
+    let surfaceDepth = Infinity;
+    let faceBody: string | null = null;
+    let faceIndex = -1;
+    if (range) {
+      for (const [id, rec] of this.bodies) {
+        if (!rec.bvh) continue;
+        const hit = raycastTriangles(rec.bvh, o, d, range.near, range.far);
+        if (!hit || hit.distance >= surfaceDepth) continue;
+        surfaceDepth = hit.distance;
+        faceBody = id;
+        faceIndex = rangeOwner(rec.faceStarts, rec.faceCounts, hit.triangle);
+      }
+    }
+
+    const candidates: PickCandidates = { vertex: null, edge: null, face: null, bodyId: null };
+    if (faceBody && faceIndex >= 0) {
+      candidates.face = { kind: 'face', bodyId: faceBody, index: faceIndex };
+      candidates.bodyId = faceBody;
+    } else if (faceBody) {
+      candidates.bodyId = faceBody;
+    }
+
+    if (filter.vertex) candidates.vertex = this.nearestVisibleVertex(xPx, yPx, ctx);
+    if (filter.edge) candidates.edge = this.nearestVisibleEdge(xPx, yPx, ctx);
+
+    const topo = resolvePick(candidates, filter);
+    if (topo && (topo.kind === 'vertex' || topo.kind === 'edge')) return topo;
+
+    // Origin and planes are not topology. They win only when nearer than the surface.
+    this.raycaster.near = 0;
+    this.raycaster.far = Infinity;
+    const ref = this.origin.pick(this.raycaster);
+    if (ref && ref.distance < surfaceDepth - 1e-6) {
+      return { kind: 'reference', id: ref.id as ReferenceId };
+    }
+    return topo ?? (ref ? { kind: 'reference', id: ref.id as ReferenceId } : null);
+  }
+
+  /** True once the body's BVH is ready, so its faces can be picked. */
+  isPickReady(bodyId: string): boolean {
+    return this.bodies.get(bodyId)?.bvh != null;
+  }
+
+  bodyIds(): string[] {
+    return [...this.bodies.keys()];
+  }
+
+  /** GPU and scene counts. Renders once first, so newly allocated and freed objects are counted. */
+  resourceStats(): ViewportResourceStats {
+    this.applyCamera();
+    this.renderer.render(this.scene, this.camera);
+    const info = this.renderer.info;
+    return {
+      geometries: info.memory.geometries,
+      textures: info.memory.textures,
+      programs: info.programs?.length ?? 0,
+      bodies: this.bodies.size,
+    };
+  }
+
   snapshot(): ViewportSnapshot {
     const s = this.rig.state;
     const p = sphericalToOffset(s.azimuth, s.polar, s.distance);
+    const state = this.store.getState();
     return {
       projection: this.projection,
       target: s.target,
@@ -222,7 +428,18 @@ export class SceneViewport {
       distance: s.distance,
       animating: this.rig.animating,
       gridSpacing: this.gridSpacing,
-      highlights: { ...this.highlights },
+      highlights: { ...this.highlightKeys },
+      selection: state.selection.map(selectionKey),
+      hover: state.hover ? selectionKey(state.hover) : null,
+      bodies: [...this.bodies.values()].map((rec) => ({
+        id: rec.mesh.bodyId,
+        faces: rec.mesh.faces.length,
+        edges: rec.mesh.edges.length,
+        vertices: topologyCounts(rec.mesh).vertices,
+        pickReady: rec.bvh !== null,
+        error: rec.error,
+      })),
+      section: this.sectionSnapshot,
     };
   }
 
@@ -233,9 +450,15 @@ export class SceneViewport {
     this.frameId = 0;
     this.resizeObserver.disconnect();
     this.unsubscribeStore();
+    this.unsubscribeCatalog();
     this.input.dispose();
     this.cameraListeners.clear();
     this.gridListeners.clear();
+    for (const rec of this.bodies.values()) rec.visual.dispose();
+    this.bodies.clear();
+    this.section.dispose();
+    this.resources.dispose();
+    this.builder.dispose();
     this.tracker.disposeAll();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
@@ -246,6 +469,127 @@ export class SceneViewport {
     return this.disposed;
   }
 
+  private addLights(): void {
+    const hemi = new HemisphereLight(0xffffff, 0x3b4256, 1.6);
+    const key = new DirectionalLight(0xffffff, 1.5);
+    key.position.set(0.55, -0.9, 1.3);
+    key.target.position.set(0, 0, 0);
+    const fill = new DirectionalLight(0xdbe6ff, 0.45);
+    fill.position.set(-1, 0.6, -0.4);
+    this.scene.add(hemi, key, key.target, fill);
+  }
+
+  /** Nearest visible vertex inside the pixel tolerance. */
+  private nearestVisibleVertex(x: number, y: number, ctx: OcclusionContext): SelectionItem | null {
+    const tol2 = VERTEX_TOLERANCE_PX * VERTEX_TOLERANCE_PX;
+    const list: Candidate[] = [];
+    for (const [id, rec] of this.bodies) {
+      const v = rec.mesh.vertices;
+      const n = v.length / 3;
+      for (let i = 0; i < n; i++) {
+        const px = v[i * 3]!;
+        const py = v[i * 3 + 1]!;
+        const pz = v[i * 3 + 2]!;
+        const sp = projectToScreen(ctx.vp, px, py, pz, this.width, this.height);
+        if (sp.w <= 0) continue;
+        const dx = sp.sx - x;
+        const dy = sp.sy - y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > tol2) continue;
+        insertCandidate(list, { item: { kind: 'vertex', bodyId: id, index: i }, d2, p: [px, py, pz], chord: rec.mesh.chordTolerance });
+      }
+    }
+    return this.firstVisible(list, ctx);
+  }
+
+  /** Nearest visible edge segment inside the pixel tolerance. */
+  private nearestVisibleEdge(x: number, y: number, ctx: OcclusionContext): SelectionItem | null {
+    const tol2 = EDGE_TOLERANCE_PX * EDGE_TOLERANCE_PX;
+    const list: Candidate[] = [];
+    for (const [id, rec] of this.bodies) {
+      const seg = rec.visual.segments;
+      const pos = seg.positions;
+      const count = pos.length / 6;
+      for (let s = 0; s < count; s++) {
+        const o6 = s * 6;
+        const ax = pos[o6]!;
+        const ay = pos[o6 + 1]!;
+        const az = pos[o6 + 2]!;
+        const bx = pos[o6 + 3]!;
+        const by = pos[o6 + 4]!;
+        const bz = pos[o6 + 5]!;
+        const a = projectToScreen(ctx.vp, ax, ay, az, this.width, this.height);
+        if (a.w <= 0) continue;
+        const b = projectToScreen(ctx.vp, bx, by, bz, this.width, this.height);
+        if (b.w <= 0) continue;
+        // Cheap reject: the segment's screen box must reach the pointer's tolerance.
+        if (
+          Math.max(a.sx, b.sx) < x - EDGE_TOLERANCE_PX ||
+          Math.min(a.sx, b.sx) > x + EDGE_TOLERANCE_PX ||
+          Math.max(a.sy, b.sy) < y - EDGE_TOLERANCE_PX ||
+          Math.min(a.sy, b.sy) > y + EDGE_TOLERANCE_PX
+        ) {
+          continue;
+        }
+        const { dist2, t } = pointSegment2D(x, y, a.sx, a.sy, b.sx, b.sy);
+        if (dist2 > tol2) continue;
+        const edge = rangeOwner(seg.edgeFirstSegment, seg.edgeSegmentCount, s);
+        if (edge < 0) continue;
+        const p: Vec3 = [ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t];
+        insertCandidate(list, { item: { kind: 'edge', bodyId: id, index: edge }, d2: dist2, p, chord: rec.mesh.chordTolerance });
+      }
+    }
+    return this.firstVisible(list, ctx);
+  }
+
+  /**
+   * The first candidate, nearest first, that is not hidden. A candidate is hidden
+   * when a surface lies between the eye and that candidate's own point. The test
+   * uses the eye-to-point ray, not the pointer ray, so an edge that lies on a
+   * face is not rejected by the depth of a neighbouring pixel.
+   */
+  private firstVisible(list: Candidate[], ctx: OcclusionContext): SelectionItem | null {
+    for (const c of list) {
+      // Points on the removed side of a section are not pickable.
+      if (ctx.section && !isKept(c.p, ctx.section.normal, ctx.section.offset)) continue;
+      if (!this.isHidden(c.p, c.chord, ctx)) return c.item;
+    }
+    return null;
+  }
+
+  /** True when a body surface lies between the eye and the point, beyond the tessellation slack. */
+  private isHidden(p: Vec3, chord: number, ctx: OcclusionContext): boolean {
+    let origin: Vec3;
+    let dir: Vec3;
+    let dist: number;
+    if (ctx.perspective) {
+      origin = ctx.eye;
+      const v: Vec3 = [p[0] - ctx.eye[0], p[1] - ctx.eye[1], p[2] - ctx.eye[2]];
+      dist = Math.hypot(v[0], v[1], v[2]);
+      if (dist <= 0) return false;
+      dir = [v[0] / dist, v[1] / dist, v[2] / dist];
+    } else {
+      // Orthographic rays are parallel. Start far behind the point so every surface in front is in range.
+      dir = ctx.d;
+      dist = ORTHO_BACK_DISTANCE;
+      origin = [p[0] - dir[0] * dist, p[1] - dir[1] * dist, p[2] - dir[2] * dist];
+    }
+    const far = dist - occlusionSlack(chord, dist);
+    const range = ctx.section ? clipRange(origin, dir, ctx.section.normal, ctx.section.offset, 0, far) : { near: 0, far };
+    if (!range) return false;
+    for (const rec of this.bodies.values()) {
+      if (!rec.bvh) continue;
+      if (raycastTriangles(rec.bvh, origin, dir, range.near, range.far)) return true;
+    }
+    return false;
+  }
+
+  /** Camera position, for the eye-to-point occlusion rays. */
+  private cameraEye(): Vec3 {
+    const p = this.camera.position;
+    return [p.x, p.y, p.z];
+  }
+
   private onStoreChange(next: WorkspaceStore, prev: WorkspaceStore): void {
     if (next.projection !== prev.projection) {
       this.projection = next.projection;
@@ -253,35 +597,137 @@ export class SceneViewport {
     }
     if (next.theme !== prev.theme) {
       this.palette = VIEWPORT_PALETTES[next.theme];
+      this.resources.setPalette(this.palette);
       this.grid.setPalette(this.palette);
       this.origin.setPalette(this.palette);
+      this.section.setPalette(this.palette);
+      for (const rec of this.bodies.values()) rec.visual.setPalette(this.palette);
     }
     if (
       next.projection !== prev.projection ||
       next.theme !== prev.theme ||
       next.selection !== prev.selection ||
-      next.hover !== prev.hover
+      next.hover !== prev.hover ||
+      next.selectionFilter !== prev.selectionFilter
     ) {
-      this.applyHighlights(next.selection, next.hover);
+      this.applyHighlights();
       this.invalidate();
     }
   }
 
-  private applyHighlights(
-    selection: ReferenceId | null = this.store.getState().selection,
-    hover: ReferenceId | null = this.store.getState().hover,
+  /** Reconciles the scene with the catalog. Only bodies whose entry changed are touched. */
+  private onCatalogChange(
+    next: Readonly<Record<string, DisplayMesh>>,
+    prev: Readonly<Record<string, DisplayMesh>>,
   ): void {
-    const map: HighlightMap = {};
-    if (hover) map[hover] = 'hover';
-    if (selection) map[selection] = 'selected';
-    this.highlights = map;
-    this.origin.setHighlights(map);
+    if (this.disposed) return;
+    for (const id of [...this.bodies.keys()]) {
+      if (!(id in next)) this.removeBody(id);
+    }
+    for (const id of Object.keys(next)) {
+      if (next[id] !== prev[id]) this.upsertBody(next[id]!);
+    }
+    this.afterBodiesChanged();
   }
 
-  private updateHover(id: ReferenceId | null): void {
-    this.renderer.domElement.style.cursor = id ? 'pointer' : '';
+  /** Replaces one body: its old GPU resources are freed first, then the new ones are allocated. */
+  private upsertBody(mesh: DisplayMesh): void {
+    this.removeBody(mesh.bodyId);
+    const visual = new BodyVisual(mesh, this.resources, this.bodyRoot);
+    const planes = this.section.clippingPlanes;
+    visual.setClipping(planes);
+    visual.setSectionActive(planes.length > 0);
+    const { faceStarts, faceCounts } = faceRanges(mesh);
+    const rec: BodyRecord = {
+      mesh,
+      visual,
+      segments: visual.segments,
+      faceStarts,
+      faceCounts,
+      bvh: null,
+      error: null,
+    };
+    this.bodies.set(mesh.bodyId, rec);
+    this.builder.build(mesh.positions, mesh.indices).then(
+      (data) => {
+        if (this.disposed || this.bodies.get(mesh.bodyId) !== rec) return;
+        rec.bvh = attachPickIndex(visual.faceMesh.geometry, data);
+        this.invalidate();
+      },
+      (err: unknown) => {
+        if (this.disposed || this.bodies.get(mesh.bodyId) !== rec) return;
+        rec.error = err instanceof Error ? err.message : 'Picking index failed to build.';
+        this.invalidate();
+      },
+    );
+  }
+
+  private removeBody(bodyId: string): void {
+    const rec = this.bodies.get(bodyId);
+    if (!rec) return;
+    rec.visual.dispose();
+    this.bodies.delete(bodyId);
+  }
+
+  /** Recomputes fit bounds, drops selections that no longer exist, and refreshes highlights. */
+  private afterBodiesChanged(): void {
+    this.updateContentBounds();
+    const counts: Record<string, { faces: number; edges: number; vertices: number }> = {};
+    for (const [id, rec] of this.bodies) counts[id] = topologyCounts(rec.mesh);
     const state = this.store.getState();
-    if (state.hover !== id) state.setHover(id);
+    const selection = pruneSelection(state.selection, counts);
+    if (selection !== state.selection) this.store.setState({ selection });
+    if (state.hover && state.hover.kind !== 'reference' && !counts[state.hover.bodyId]) {
+      this.store.setState({ hover: null });
+    }
+    this.applyHighlights();
+    this.invalidate();
+  }
+
+  private updateContentBounds(): void {
+    let min: [number, number, number] | null = null;
+    let max: [number, number, number] | null = null;
+    for (const rec of this.bodies.values()) {
+      const b = boundsOf(rec.mesh);
+      if (!b) continue;
+      if (!min || !max) {
+        min = [...b.min] as [number, number, number];
+        max = [...b.max] as [number, number, number];
+      } else {
+        for (let k = 0; k < 3; k++) {
+          min[k] = Math.min(min[k]!, b.min[k]!);
+          max[k] = Math.max(max[k]!, b.max[k]!);
+        }
+      }
+    }
+    if (!min || !max) {
+      this.contentCenter = [0, 0, 0];
+      this.contentRadius = EMPTY_PART_FIT_RADIUS;
+      return;
+    }
+    this.contentCenter = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+    const half = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2;
+    this.contentRadius = Math.max(half, 1);
+  }
+
+  /** Pushes the store's selection and hover into every body and the origin. */
+  private applyHighlights(): void {
+    const s = this.store.getState();
+    const showVertices = s.selectionFilter.vertex;
+    const result = buildHighlights(s.selection, s.hover, () => showVertices);
+    for (const [id, rec] of this.bodies) {
+      rec.visual.applyHighlight(result.bodies.get(id) ?? NO_HIGHLIGHT);
+    }
+    this.highlightKeys = result.keys;
+    this.origin.setHighlights(result.keys);
+  }
+
+  private setHover(item: SelectionItem | null): void {
+    this.renderer.domElement.style.cursor = item ? 'pointer' : '';
+    const state = this.store.getState();
+    const current = state.hover;
+    const same = item && current ? selectionKey(item) === selectionKey(current) : item === current;
+    if (!same) this.store.getState().setHover(item);
   }
 
   private resize(): void {
@@ -290,8 +736,10 @@ export class SceneViewport {
     const h = Math.max(1, this.container.clientHeight);
     this.width = w;
     this.height = h;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const pr = Math.min(window.devicePixelRatio || 1, 2);
+    this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
+    this.resources.setViewSize(w, h, pr);
     this.invalidate();
   }
 
@@ -303,6 +751,11 @@ export class SceneViewport {
   private readonly tick = (now: number): void => {
     this.frameId = 0;
     if (this.disposed) return;
+    if (this.hoverDirty) {
+      this.hoverDirty = false;
+      const at = this.hoverAt;
+      this.setHover(at ? this.pickAt(at.x, at.y) : null);
+    }
     this.rig.step(now);
     this.applyCamera();
     this.renderer.render(this.scene, this.camera);
@@ -356,15 +809,6 @@ export class SceneViewport {
     return { rows: cubeRotationRows(s.azimuth, s.polar), projection: this.projection };
   }
 
-  /** Converts a canvas pixel to normalised device coordinates and raycasts with the current camera. */
-  private pick(xPx: number, yPx: number): ReferenceId | null {
-    if (this.disposed) return null;
-    this.applyCamera();
-    this.ndc.set((xPx / this.width) * 2 - 1, -(yPx / this.height) * 2 + 1);
-    this.raycaster.setFromCamera(this.ndc, this.camera);
-    return this.origin.pick(this.raycaster);
-  }
-
   /** World point under a canvas pixel, on the plane through the target facing the camera. */
   private pointOnTargetPlane(xPx: number, yPx: number): Vec3 {
     const s = this.rig.state;
@@ -381,4 +825,51 @@ export class SceneViewport {
     const hit = origin.clone().addScaledVector(direction, t);
     return [hit.x, hit.y, hit.z];
   }
+}
+
+/** Distance behind a point from which orthographic occlusion rays start. Far beyond any scene. */
+const ORTHO_BACK_DISTANCE = 1e5;
+
+interface OcclusionContext {
+  /** Column-major view-projection matrix. */
+  vp: ArrayLike<number>;
+  /** Pointer ray origin and unit direction. */
+  o: Vec3;
+  d: Vec3;
+  section: SectionPlane | null;
+  eye: Vec3;
+  perspective: boolean;
+}
+
+/** A pickable edge or vertex in pixels, kept for the occlusion pass. */
+interface Candidate {
+  item: SelectionItem;
+  /** Squared pixel distance to the pointer. */
+  d2: number;
+  /** World point to test for occlusion. */
+  p: Vec3;
+  /** Chord tolerance of the body, for the slack. */
+  chord: number;
+}
+
+const MAX_CANDIDATES = 12;
+
+/** Keeps the list sorted by pixel distance and at most MAX_CANDIDATES long. */
+function insertCandidate(list: Candidate[], c: Candidate): void {
+  if (list.length >= MAX_CANDIDATES && c.d2 >= list[list.length - 1]!.d2) return;
+  let i = list.length;
+  while (i > 0 && list[i - 1]!.d2 > c.d2) i--;
+  list.splice(i, 0, c);
+  if (list.length > MAX_CANDIDATES) list.pop();
+}
+
+/** Per-face first triangle and count, as typed arrays, for range lookup. */
+function faceRanges(mesh: DisplayMesh): { faceStarts: Uint32Array; faceCounts: Uint32Array } {
+  const faceStarts = new Uint32Array(mesh.faces.length);
+  const faceCounts = new Uint32Array(mesh.faces.length);
+  for (let f = 0; f < mesh.faces.length; f++) {
+    faceStarts[f] = mesh.faces[f]!.firstTriangle;
+    faceCounts[f] = mesh.faces[f]!.triangleCount;
+  }
+  return { faceStarts, faceCounts };
 }

@@ -1,13 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useStore } from 'zustand';
 import { MODEL_UNIT } from '@cad/config';
 import { appCommands } from '../commands/app-commands';
 import { commandById, type CommandId } from '../commands/commands';
-import { useWorkspace, workspaceStore } from '../state/workspace-store';
-import { Icon } from '../ui/Icon';
+import { describeSelection, type FilterKind } from '../model/selection';
+import { useWorkspace, workspaceStore, type SectionSettings } from '../state/workspace-store';
+import { Icon, type IconName } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 import { ViewCube } from './ViewCube';
+import { bodyCatalog } from './body-catalog';
+import { boundsOf, type DisplayMesh } from './display-mesh';
 import type { Vec3 } from './camera-math';
 import { SceneViewport } from './scene-viewport';
+import { sectionPlaneFor } from './section-settings';
 import { attachViewport, detachViewport } from './viewport-registry';
 
 /** Developer hook for end-to-end tests. Exposed in development builds only. */
@@ -16,6 +21,8 @@ function installDebugHook(viewport: SceneViewport): () => void {
   w.__sketchStudio = {
     viewport: () => viewport.snapshot(),
     project: (p: Vec3) => viewport.projectToCanvas(p),
+    pickCanvas: (x: number, y: number) => viewport.pickAt(x, y),
+    stats: () => viewport.resourceStats(),
     workspace: () => workspaceStore.getState(),
   };
   return () => {
@@ -28,19 +35,32 @@ function formatLength(value: number): string {
   return Number(value.toPrecision(3)).toString();
 }
 
+const FILTERS: { kind: FilterKind; command: CommandId; icon: IconName; label: string }[] = [
+  { kind: 'body', command: 'selection.filter.body', icon: 'body', label: 'Bodies' },
+  { kind: 'face', command: 'selection.filter.face', icon: 'face', label: 'Faces' },
+  { kind: 'edge', command: 'selection.filter.edge', icon: 'edge', label: 'Edges' },
+  { kind: 'vertex', command: 'selection.filter.vertex', icon: 'vertex', label: 'Vertices' },
+];
+
 export function ViewportPane() {
   const hostRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<SceneViewport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gridSpacing, setGridSpacing] = useState(0);
   const projection = useWorkspace((s) => s.projection);
+  const filter = useWorkspace((s) => s.selectionFilter);
+  const section = useWorkspace((s) => s.section);
+  const hover = useWorkspace((s) => s.hover);
+  const selection = useWorkspace((s) => s.selection);
+  const bodyNames = useStore(bodyCatalog, (s) => s.bodies);
+  const hasBodies = Object.keys(bodyNames).length > 0;
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     let vp: SceneViewport;
     try {
-      vp = new SceneViewport(host, workspaceStore);
+      vp = new SceneViewport(host, workspaceStore, bodyCatalog);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The viewport failed to start.');
       return;
@@ -53,9 +73,15 @@ export function ViewportPane() {
       removeDebugHook();
       unsubscribeGrid();
       detachViewport(vp);
+      setViewport(null);
       vp.dispose();
     };
   }, []);
+
+  // The viewport owns one section plane. The store holds the UI settings, and this effect keeps the two in step.
+  useEffect(() => {
+    viewport?.setSection(sectionPlaneFor(section));
+  }, [viewport, section]);
 
   if (error) {
     return (
@@ -75,6 +101,10 @@ export function ViewportPane() {
 
   const run = (id: CommandId) => () => commandById(appCommands, id).run();
   const orthographic = projection === 'orthographic';
+  const hoverText = hover ? describeSelection(hover, (id) => id) : null;
+  const selectionText =
+    selection.length === 0 ? 'No selection' : selection.length === 1 ? describeSelection(selection[0]!, (id) => id) : `${selection.length} selected`;
+  const enabledFilters = Object.values(filter).filter(Boolean).length;
 
   return (
     <section className="viewport" aria-label="3D viewport">
@@ -94,18 +124,56 @@ export function ViewportPane() {
         >
           <Icon name={orthographic ? 'ortho' : 'persp'} />
         </ToolButton>
+        <ToolButton
+          label={section.enabled ? 'Turn section view off' : 'Turn section view on'}
+          shortcut="S"
+          pressed={section.enabled}
+          onActivate={run('view.section')}
+          tipSide="right"
+          testId="section-toggle"
+        >
+          <Icon name="section" />
+        </ToolButton>
+        <span className="toolbar-divider" aria-hidden="true" />
+        {FILTERS.map((f) => {
+          const on = filter[f.kind];
+          const last = on && enabledFilters === 1;
+          return (
+            <ToolButton
+              key={f.kind}
+              label={`${on ? 'Stop selecting' : 'Select'} ${f.label.toLowerCase()}`}
+              shortcut={commandById(appCommands, f.command).shortcut}
+              pressed={on}
+              disabled={last}
+              onActivate={run(f.command)}
+              tipSide="right"
+              testId={`filter-${f.kind}`}
+            >
+              <Icon name={f.icon} />
+            </ToolButton>
+          );
+        })}
       </div>
 
       <ViewCube viewport={viewport} />
 
-      <div className="viewport-empty" aria-live="polite">
-        <p className="viewport-empty-title">Empty part</p>
-        <p className="muted">No bodies or sketches yet. Modelling tools arrive in later phases.</p>
-      </div>
+      {section.enabled ? <SectionCard section={section} bodies={bodyNames} /> : null}
+
+      {hasBodies ? null : (
+        <div className="viewport-empty" aria-live="polite">
+          <p className="viewport-empty-title">Empty part</p>
+          <p className="muted">No bodies or sketches yet. Modelling tools arrive in later phases.</p>
+        </div>
+      )}
 
       <div className="viewport-status">
-        <span>
-          Z up · {MODEL_UNIT}
+        <span>Z up · {MODEL_UNIT}</span>
+        <span className="viewport-status-mid" data-testid="pick-status" aria-live="polite">
+          {hoverText ? <span>Hover: {hoverText}</span> : null}
+          <span>{selectionText}</span>
+          <span className="muted">
+            Filters {enabledFilters}/4
+          </span>
         </span>
         <span className="viewport-status-right">
           <span data-testid="projection-label">{orthographic ? 'Orthographic' : 'Perspective'}</span>
@@ -117,4 +185,82 @@ export function ViewportPane() {
       </div>
     </section>
   );
+}
+
+/** Section controls: axis, flip, offset and close. The offset range follows the bodies' bounds. */
+function SectionCard({ section, bodies }: { section: SectionSettings; bodies: Readonly<Record<string, DisplayMesh>> }) {
+  const range = useMemo(() => offsetRange(bodies, section.axis), [bodies, section.axis]);
+  const onOffset = (e: ChangeEvent<HTMLInputElement>) => {
+    workspaceStore.getState().setSection({ offset: Number(e.target.value) });
+  };
+  const axes: SectionSettings['axis'][] = ['x', 'y', 'z'];
+  return (
+    <div className="section-card" role="group" aria-label="Section view" data-testid="section-card">
+      <span className="section-title">Section</span>
+      <div className="segmented" role="radiogroup" aria-label="Section axis">
+        {axes.map((axis) => (
+          <button
+            key={axis}
+            type="button"
+            role="radio"
+            aria-checked={section.axis === axis}
+            className={section.axis === axis ? 'is-on' : ''}
+            onClick={() => workspaceStore.getState().setSection({ axis, offset: 0 })}
+          >
+            {axis.toUpperCase()}
+          </button>
+        ))}
+      </div>
+      <ToolButton
+        label={section.flipped ? 'Keep the other side' : 'Flip the kept side'}
+        pressed={section.flipped}
+        onActivate={() => workspaceStore.getState().setSection({ flipped: !section.flipped })}
+        tipSide="below"
+        testId="section-flip"
+      >
+        <Icon name="flip" />
+      </ToolButton>
+      <input
+        type="range"
+        className="section-slider"
+        aria-label={`Section offset along ${section.axis.toUpperCase()}`}
+        min={range.min}
+        max={range.max}
+        step={0.1}
+        value={Math.min(range.max, Math.max(range.min, section.offset))}
+        onChange={onOffset}
+        data-testid="section-offset"
+      />
+      <span className="section-value" data-testid="section-value">
+        {section.offset.toFixed(1)} {MODEL_UNIT}
+      </span>
+      <ToolButton
+        label="Turn section view off"
+        shortcut="S"
+        onActivate={() => workspaceStore.getState().setSection({ enabled: false })}
+        tipSide="below"
+        testId="section-close"
+      >
+        <Icon name="close" />
+      </ToolButton>
+    </div>
+  );
+}
+
+/** Range of section offsets along an axis: the bodies' extent, padded by one unit, or ±50 with no bodies. */
+export function offsetRange(
+  bodies: Readonly<Record<string, DisplayMesh>>,
+  axis: SectionSettings['axis'],
+): { min: number; max: number } {
+  const k = axis === 'x' ? 0 : axis === 'y' ? 1 : 2;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const mesh of Object.values(bodies)) {
+    const b = boundsOf(mesh);
+    if (!b) continue;
+    min = Math.min(min, b.min[k]!);
+    max = Math.max(max, b.max[k]!);
+  }
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return { min: -50, max: 50 };
+  return { min: Math.floor(min) - 1, max: Math.ceil(max) + 1 };
 }

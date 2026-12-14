@@ -81,15 +81,15 @@ describe('Escape', () => {
   it('closes the shortcut dialog first, and only then clears the selection', () => {
     const { commands, store } = setup();
     const cancel: CommandDef = commandById(commands, 'selection.cancel');
-    store.getState().select('plane-xy');
+    store.getState().select({ kind: 'reference', id: 'plane-xy' });
     store.getState().setShortcutsOpen(true);
 
     cancel.run();
     expect(store.getState().shortcutsOpen).toBe(false);
-    expect(store.getState().selection).toBe('plane-xy');
+    expect(store.getState().selection).toEqual([{ kind: 'reference', id: 'plane-xy' }]);
 
     cancel.run();
-    expect(store.getState().selection).toBeNull();
+    expect(store.getState().selection).toEqual([]);
   });
 
   it('is bound to the Escape key', () => {

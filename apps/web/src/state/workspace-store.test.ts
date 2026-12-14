@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StateStorage } from 'zustand/middleware';
 import { WORKSPACE_STORAGE_KEY } from '@cad/config';
+import type { SelectionItem } from '../model/selection';
 import {
   PANEL_DEFAULT_WIDTH,
   PANEL_MAX_WIDTH,
@@ -32,7 +33,7 @@ describe('workspace store defaults', () => {
     expect(s.leftPanel).toEqual({ width: PANEL_DEFAULT_WIDTH.left, collapsed: false });
     expect(s.rightPanel.collapsed).toBe(false);
     expect(s.rightPanel.width).toBe(PANEL_DEFAULT_WIDTH.right);
-    expect(s.selection).toBeNull();
+    expect(s.selection).toEqual([]);
     expect(s.shortcutsOpen).toBe(false);
   });
 
@@ -92,32 +93,117 @@ describe('panel layout', () => {
   });
 });
 
+const XZ: SelectionItem = { kind: 'reference', id: 'plane-xz' };
+const ORIGIN: SelectionItem = { kind: 'reference', id: 'origin' };
+const XY: SelectionItem = { kind: 'reference', id: 'plane-xy' };
+const YZ: SelectionItem = { kind: 'reference', id: 'plane-yz' };
+const FACE_3: SelectionItem = { kind: 'face', bodyId: 'box', index: 3 };
+
 describe('selection and hover', () => {
   it('selects a reference item and clears it', () => {
     const store = createWorkspaceStore({ storage: memoryStorage() });
-    store.getState().select('plane-xz');
-    expect(store.getState().selection).toBe('plane-xz');
+    store.getState().select(XZ);
+    expect(store.getState().selection).toEqual([XZ]);
     store.getState().clearSelection();
-    expect(store.getState().selection).toBeNull();
+    expect(store.getState().selection).toEqual([]);
+  });
+
+  it('replaces the selection on a plain select, and clears it when given null', () => {
+    const store = createWorkspaceStore({ storage: memoryStorage() });
+    store.getState().select(XZ);
+    store.getState().select(FACE_3);
+    expect(store.getState().selection).toEqual([FACE_3]);
+    store.getState().select(null);
+    expect(store.getState().selection).toEqual([]);
+  });
+
+  it('adds with toggleSelected (Shift-click) and removes an item that is already selected', () => {
+    const store = createWorkspaceStore({ storage: memoryStorage() });
+    store.getState().select(XY);
+    store.getState().toggleSelected(FACE_3);
+    expect(store.getState().selection).toEqual([XY, FACE_3]);
+    store.getState().toggleSelected(XY);
+    expect(store.getState().selection).toEqual([FACE_3]);
   });
 
   it('tracks hover separately from selection', () => {
     const store = createWorkspaceStore({ storage: memoryStorage() });
-    store.getState().select('origin');
-    store.getState().setHover('plane-xy');
-    expect(store.getState().selection).toBe('origin');
-    expect(store.getState().hover).toBe('plane-xy');
+    store.getState().select(ORIGIN);
+    store.getState().setHover(XY);
+    expect(store.getState().selection).toEqual([ORIGIN]);
+    expect(store.getState().hover).toEqual(XY);
+  });
+
+  it('does not wake subscribers when the hover or selection is unchanged', () => {
+    const store = createWorkspaceStore({ storage: memoryStorage() });
+    let calls = 0;
+    store.subscribe(() => {
+      calls++;
+    });
+    store.getState().setHover(FACE_3);
+    store.getState().setHover({ kind: 'face', bodyId: 'box', index: 3 });
+    expect(calls).toBe(1);
+    store.getState().clearSelection();
+    expect(calls).toBe(1);
   });
 
   it('notifies subscribers of a change', () => {
     const store = createWorkspaceStore({ storage: memoryStorage() });
-    const seen: (string | null)[] = [];
+    const seen: string[][] = [];
     store.subscribe((s, prev) => {
-      if (s.selection !== prev.selection) seen.push(s.selection);
+      if (s.selection !== prev.selection) seen.push(s.selection.map((i) => JSON.stringify(i)));
     });
-    store.getState().select('plane-yz');
+    store.getState().select(YZ);
     store.getState().clearSelection();
-    expect(seen).toEqual(['plane-yz', null]);
+    expect(seen).toEqual([[JSON.stringify(YZ)], []]);
+  });
+});
+
+describe('selection filters', () => {
+  it('starts with every kind enabled', () => {
+    const store = createWorkspaceStore({ storage: memoryStorage() });
+    expect(store.getState().selectionFilter).toEqual({ face: true, edge: true, vertex: true, body: true });
+  });
+
+  it('toggles one kind at a time', () => {
+    const store = createWorkspaceStore({ storage: memoryStorage() });
+    store.getState().toggleSelectionFilter('edge');
+    expect(store.getState().selectionFilter.edge).toBe(false);
+    expect(store.getState().selectionFilter.face).toBe(true);
+    store.getState().setSelectionFilter('edge', true);
+    expect(store.getState().selectionFilter.edge).toBe(true);
+  });
+
+  it('never switches off the last enabled kind, so the viewport always has something to pick', () => {
+    const store = createWorkspaceStore({ storage: memoryStorage() });
+    store.getState().setSelectionFilter('face', false);
+    store.getState().setSelectionFilter('edge', false);
+    store.getState().setSelectionFilter('vertex', false);
+    store.getState().setSelectionFilter('body', false);
+    expect(store.getState().selectionFilter).toEqual({ face: false, edge: false, vertex: false, body: true });
+  });
+
+  it('keeps filters out of persisted storage', () => {
+    const storage = memoryStorage();
+    const store = createWorkspaceStore({ storage });
+    store.getState().setSelectionFilter('face', false);
+    const saved = JSON.parse(storage.data.get(WORKSPACE_STORAGE_KEY) ?? '{}');
+    expect(saved.state.selectionFilter).toBeUndefined();
+  });
+});
+
+describe('section settings', () => {
+  it('starts off, on the Z axis, at offset zero', () => {
+    const store = createWorkspaceStore({ storage: memoryStorage() });
+    expect(store.getState().section).toEqual({ enabled: false, axis: 'z', offset: 0, flipped: false });
+  });
+
+  it('accepts valid patches and ignores invalid axis values and non-finite offsets', () => {
+    const store = createWorkspaceStore({ storage: memoryStorage() });
+    store.getState().setSection({ enabled: true, axis: 'x', offset: 12.5 });
+    expect(store.getState().section).toMatchObject({ enabled: true, axis: 'x', offset: 12.5 });
+    store.getState().setSection({ axis: 'w' as unknown as 'x', offset: Number.NaN });
+    expect(store.getState().section).toMatchObject({ axis: 'x', offset: 12.5 });
   });
 });
 
@@ -128,7 +214,7 @@ describe('persistence', () => {
     store.getState().setTheme('light');
     store.getState().setProjection('orthographic');
     store.getState().setPanelWidth('left', 320);
-    store.getState().select('origin');
+    store.getState().select({ kind: 'reference', id: 'origin' });
     store.getState().setShortcutsOpen(true);
 
     const saved = JSON.parse(storage.data.get(WORKSPACE_STORAGE_KEY) ?? '{}');
