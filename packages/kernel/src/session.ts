@@ -1,0 +1,305 @@
+/**
+ * A kernel session: issues string tokens for bodies, runs KernelOps, and implements the GeometryKernel
+ * contract (docs/RESEARCH/PARAMETRIC_ARCHITECTURE.md section 6). Tokens start with the session id, so a
+ * token from another session, or from before a crash, is rejected rather than resolved to the wrong body.
+ * Nothing here is persisted: tokens and positions are transient.
+ */
+import { Kernel, type Handle, type ProfileFace, type SweepResult, type BodyResult, type KernelOptions, Scope } from './kernel.js';
+import { KernelError } from './errors.js';
+import type { GeometryKernel, HistoryMapping, KernelOp, KernelResult, OutSubshape, ShapeToken, SubshapeAddr } from './contract.js';
+import type { ExtrudeMode, PlanarProfile, Properties, TessellationResult, Vec3 } from './types.js';
+import { invalid } from './validate.js';
+
+interface TokenRecord {
+  handle: Handle;
+  /** For profile faces: the normal of the frame the profile was drawn on, and the profile's segments. */
+  profile?: { normal: Vec3; segments: { label: string; edge: number }[] };
+}
+
+let sessionCounter = 0;
+
+export interface SessionOptions extends KernelOptions {
+  /** Identifies this session in its tokens. Default: a new unique id. */
+  sessionId?: string;
+}
+
+export class KernelSession implements GeometryKernel {
+  readonly sessionId: string;
+  readonly capabilities = { name: 'occt-wasm 5.27.0', history: true } as const;
+  readonly #kernel: Kernel;
+  readonly #tokens = new Map<ShapeToken, TokenRecord>();
+  #next = 0;
+  #disposed = false;
+
+  private constructor(kernel: Kernel, sessionId: string) {
+    this.#kernel = kernel;
+    this.sessionId = sessionId;
+  }
+
+  static async create(options: SessionOptions = {}): Promise<KernelSession> {
+    const kernel = await Kernel.create(options);
+    const id = options.sessionId ?? `k${++sessionCounter}-${Math.random().toString(36).slice(2, 8)}`;
+    return new KernelSession(kernel, id);
+  }
+
+  /** Tokens and library handles currently held. A leak shows as growth in either. */
+  stats(): { tokens: number; liveHandles: number } {
+    return { tokens: this.#tokens.size, liveHandles: this.#kernel.liveHandles };
+  }
+
+  async run(op: KernelOp, inputs: readonly ShapeToken[], options: { signal?: AbortSignal } = {}): Promise<KernelResult> {
+    return this.runSync(op, inputs, options.signal);
+  }
+
+  /** The synchronous form of `run`, used by the worker. */
+  runSync(op: KernelOp, inputs: readonly ShapeToken[], signal?: AbortSignal): KernelResult {
+    this.#assertOpen();
+    if (signal?.aborted) throw new KernelError({ reason: 'CANCELLED', feature: op.op, message: 'cancelled before it started' });
+    const handles = inputs.map((t) => this.#resolve(t));
+    const need = (n: number) => {
+      if (handles.length !== n) throw invalid(op.op, `${op.op} takes ${n} input token(s), got ${handles.length}`);
+    };
+    switch (op.op) {
+      case 'box':
+        need(0);
+        return this.#primitive(() => this.#kernel.box(op.x, op.y, op.z));
+      case 'cylinder':
+        need(0);
+        return this.#primitive(() => this.#kernel.cylinder(op.radius, op.height));
+      case 'sphere':
+        need(0);
+        return this.#primitive(() => this.#kernel.sphere(op.radius));
+      case 'translate': {
+        need(1);
+        const d = [op.x, op.y, op.z] as const;
+        return this.#finishBody(handles, (s) => this.#kernel.translateBody(handles[0]!, d, s));
+      }
+      case 'profileFace': {
+        need(0);
+        const pf = this.#kernel.scoped((s) => this.#kernel.profileFace(op.profile as PlanarProfile, s));
+        const token = this.#issue({ handle: pf.face, profile: { normal: pf.normal, segments: pf.segments } });
+        return this.#result(token, pf.face, []);
+      }
+      case 'extrudeRect': {
+        need(0);
+        const { width: w, height: h, depth: d, sideOrigins: s4 } = op;
+        const profile: PlanarProfile = {
+          frame: { origin: [0, 0, 0], xDir: [1, 0, 0], normal: [0, 0, 1] },
+          outer: {
+            kind: 'path',
+            start: [0, 0],
+            segments: [
+              { kind: 'line', to: [w, 0], label: s4[0] },
+              { kind: 'line', to: [w, h], label: s4[1] },
+              { kind: 'line', to: [0, h], label: s4[2] },
+              { kind: 'line', to: [0, 0], label: s4[3] },
+            ],
+          },
+        };
+        return this.#kernel.scoped((s) => {
+          const pf = this.#kernel.profileFace(profile, s, false);
+          const swept = this.#kernel.extrude(this.#asProfile(pf), { kind: 'oneSide', distance: d, direction: [0, 0, 1] }, s);
+          return this.#finishSweep(swept);
+        });
+      }
+      case 'extrude': {
+        need(1);
+        const rec = this.#profileOf(inputs[0]!, 'extrude');
+        return this.#finishSweep(this.#kernel.scoped((s) => this.#kernel.extrude(this.#asProfile(rec, handles[0]!), op.mode as ExtrudeMode, s)));
+      }
+      case 'revolve': {
+        need(1);
+        const rec = this.#profileOf(inputs[0]!, 'revolve');
+        return this.#finishSweep(
+          this.#kernel.scoped((s) => this.#kernel.revolve(this.#asProfile(rec, handles[0]!), op.origin, op.direction, op.angle, s)),
+        );
+      }
+      case 'fuse':
+      case 'cut':
+      case 'intersect': {
+        need(2);
+        return this.#finishBody([handles[0]!, handles[1]!], (s) => this.#kernel.boolean(op.op, handles[0]!, handles[1]!, s));
+      }
+      case 'fillet': {
+        need(1);
+        const positions = this.#positions(op.edges, 'edge', 'fillet');
+        return this.#finishBody(handles, (s) => this.#kernel.fillet(handles[0]!, positions, op.radius, s));
+      }
+      case 'chamfer': {
+        need(1);
+        const positions = this.#positions(op.edges, 'edge', 'chamfer');
+        return this.#finishBody(handles, (s) => this.#kernel.chamfer(handles[0]!, positions, op.distance, s));
+      }
+      case 'shell': {
+        need(1);
+        const positions = this.#positions(op.faces, 'face', 'shell');
+        return this.#finishBody(handles, (s) => this.#kernel.shell(handles[0]!, positions, op.thickness, s));
+      }
+      case 'unify':
+        need(1);
+        return this.#finishBody(handles, (s) => this.#kernel.unify(handles[0]!, s));
+    }
+  }
+
+  async release(token: ShapeToken): Promise<void> {
+    this.releaseSync(token);
+  }
+
+  releaseSync(token: ShapeToken): void {
+    this.#assertOpen();
+    const rec = this.#tokens.get(token);
+    if (!rec) throw this.#unknown(token);
+    this.#tokens.delete(token);
+    this.#kernel.release(rec.handle);
+  }
+
+  async dispose(): Promise<void> {
+    this.disposeSync();
+  }
+
+  disposeSync(): void {
+    if (this.#disposed) return;
+    for (const rec of this.#tokens.values()) this.#kernel.release(rec.handle);
+    this.#tokens.clear();
+    this.#kernel.dispose();
+    this.#disposed = true;
+  }
+
+  // ---- measurement and files ----------------------------------------------------------------
+
+  /** Face and edge fingerprints of a live body, in position order. */
+  describe(token: ShapeToken): { faces: OutSubshape[]; edges: OutSubshape[] } {
+    const h = this.#resolve(token);
+    return this.#kernel.scoped((s) => this.#kernel.describe(h, s));
+  }
+
+  properties(token: ShapeToken): Properties {
+    const h = this.#resolve(token);
+    return this.#kernel.scoped((s) => this.#kernel.properties(h, s));
+  }
+
+  tessellate(token: ShapeToken, linearDeflection: number, angularDeflection: number): TessellationResult {
+    const h = this.#resolve(token);
+    return this.#kernel.scoped((s) => this.#kernel.tessellate(h, linearDeflection, angularDeflection, s));
+  }
+
+  exportStep(token: ShapeToken): string {
+    return this.#kernel.exportStep(this.#resolve(token));
+  }
+
+  importStep(text: string): ShapeToken {
+    this.#assertOpen();
+    const h = this.#kernel.scoped((s) => this.#kernel.importStep(text, s));
+    return this.#issue({ handle: h });
+  }
+
+  exportStl(token: ShapeToken, linearDeflection: number): Uint8Array {
+    return this.#kernel.exportStl(this.#resolve(token), linearDeflection);
+  }
+
+  importStl(bytes: Uint8Array): ShapeToken {
+    this.#assertOpen();
+    const h = this.#kernel.scoped((s) => this.#kernel.importStl(bytes, s));
+    return this.#issue({ handle: h });
+  }
+
+  // ---- internals ----------------------------------------------------------------------------
+
+  #assertOpen(): void {
+    if (this.#disposed) throw new KernelError({ reason: 'UNKNOWN_TOKEN', feature: 'session', message: 'the session is disposed' });
+  }
+
+  #unknown(token: ShapeToken): KernelError {
+    return new KernelError({
+      reason: 'UNKNOWN_TOKEN',
+      feature: 'session',
+      message: `token ${token} is not live in session ${this.sessionId}`,
+      likelyCause:
+        'The token was released, was never issued by this session, or came from before the worker restarted. Tokens are not persisted; rebuild the body.',
+    });
+  }
+
+  #resolve(token: ShapeToken): Handle {
+    return this.#record(token).handle;
+  }
+
+  #record(token: ShapeToken): TokenRecord {
+    this.#assertOpen();
+    if (typeof token !== 'string' || !token.startsWith(`${this.sessionId}:`)) throw this.#unknown(String(token));
+    const rec = this.#tokens.get(token);
+    if (!rec) throw this.#unknown(token);
+    return rec;
+  }
+
+  #profileOf(token: ShapeToken, feature: string): TokenRecord {
+    const rec = this.#record(token);
+    if (!rec.profile) {
+      throw invalid(feature, `${feature} needs a profile face token, made by profileFace or extrudeRect's profile`);
+    }
+    return rec;
+  }
+
+  #asProfile(rec: TokenRecord | ProfileFace, handle?: Handle): ProfileFace {
+    if ('face' in rec) return rec;
+    if (!rec.profile) throw invalid('extrude', 'the input is not a profile face');
+    return { face: handle ?? rec.handle, normal: rec.profile.normal, segments: rec.profile.segments };
+  }
+
+  #issue(rec: TokenRecord): ShapeToken {
+    const token = `${this.sessionId}:${++this.#next}`;
+    this.#tokens.set(token, rec);
+    return token;
+  }
+
+  #positions(addrs: readonly SubshapeAddr[], kind: 'edge' | 'face', feature: string): number[] {
+    return addrs.map((a) => {
+      if (a.input !== 0) throw invalid(feature, `${feature} takes its ${kind}s from input 0, got input ${a.input}`);
+      if (a.kind !== kind) throw invalid(feature, `${feature} needs ${kind} addresses, got ${a.kind}`);
+      return a.index;
+    });
+  }
+
+  #primitive(make: () => Handle): KernelResult {
+    const h = make();
+    try {
+      const token = this.#issue({ handle: h });
+      return this.#result(token, h, []);
+    } catch (e) {
+      this.#kernel.release(h);
+      throw e;
+    }
+  }
+
+  #finishBody(_inputs: Handle[], make: (s: Scope) => BodyResult): KernelResult {
+    const out = this.#kernel.scoped(make);
+    const token = this.#issue({ handle: out.body });
+    try {
+      return this.#result(token, out.body, out.history);
+    } catch (e) {
+      this.#tokens.delete(token);
+      this.#kernel.release(out.body);
+      throw e;
+    }
+  }
+
+  #finishSweep(out: SweepResult): KernelResult {
+    const token = this.#issue({ handle: out.body });
+    try {
+      return this.#result(token, out.body, out.history, out.origins);
+    } catch (e) {
+      this.#tokens.delete(token);
+      this.#kernel.release(out.body);
+      throw e;
+    }
+  }
+
+  /** Describe the body once and assemble the contract result. */
+  #result(token: ShapeToken, body: Handle, history: HistoryMapping[], origins: { face: number; origin: string }[] = []): KernelResult {
+    const d = this.#kernel.scoped((s) => this.#kernel.describe(body, s));
+    const faces: OutSubshape[] = d.faces.map((f) => {
+      const o = origins.find((x) => x.face === f.index);
+      return o ? { ...f, origin: o.origin } : f;
+    });
+    return { shape: token, faces, edges: d.edges, history };
+  }
+}

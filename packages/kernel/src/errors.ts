@@ -1,0 +1,156 @@
+/**
+ * Typed kernel errors, shaped to the GeometryKernel contract (docs/RESEARCH/PARAMETRIC_ARCHITECTURE.md
+ * section 6). `code` is the contract set. `reason` says which failure it was (for example
+ * SELF_INTERSECTING_PROFILE). Every error names the feature and gives a likely cause.
+ * Nothing here refers to occt-wasm: the adapter maps library errors onto these.
+ */
+
+/** The contract's codes. */
+export const KERNEL_ERROR_CODES = [
+  /** Bad values or geometry from the caller: NaN, zero or negative sizes, open or crossing profiles. */
+  'INVALID_INPUT',
+  /** The kernel could not do the operation on valid input: a fillet too large, a failed boolean. */
+  'FAILED_OPERATION',
+  /** The request was cancelled while it was still queued, or before it started. */
+  'CANCELLED',
+  /** The worker died. In-flight requests fail with this. */
+  'WORKER_CRASHED',
+  /** The token was never issued by this session, was released, or came from before a crash. */
+  'UNKNOWN_TOKEN',
+] as const;
+
+export type KernelErrorCode = (typeof KERNEL_ERROR_CODES)[number];
+
+/** Finer-grained failure names. Each maps to exactly one code. */
+export const KERNEL_REASONS = [
+  'INVALID_INPUT',
+  'DEGENERATE_GEOMETRY',
+  'SELF_INTERSECTING_PROFILE',
+  'INVALID_PROFILE',
+  'CONSTRUCTION_FAILED',
+  'FILLET_FAILED',
+  'CHAMFER_FAILED',
+  'SHELL_FAILED',
+  'BOOLEAN_FAILED',
+  'INVALID_RESULT',
+  'TESSELLATION_FAILED',
+  'IMPORT_FAILED',
+  'EXPORT_FAILED',
+  'UNSUPPORTED_OPERATION',
+  'CANCELLED',
+  'WORKER_CRASHED',
+  'UNKNOWN_TOKEN',
+  'KERNEL_INTERNAL',
+] as const;
+
+export type KernelReason = (typeof KERNEL_REASONS)[number];
+
+const CODE_OF_REASON: Readonly<Record<KernelReason, KernelErrorCode>> = {
+  INVALID_INPUT: 'INVALID_INPUT',
+  DEGENERATE_GEOMETRY: 'INVALID_INPUT',
+  SELF_INTERSECTING_PROFILE: 'INVALID_INPUT',
+  INVALID_PROFILE: 'INVALID_INPUT',
+  UNSUPPORTED_OPERATION: 'INVALID_INPUT',
+  CONSTRUCTION_FAILED: 'FAILED_OPERATION',
+  FILLET_FAILED: 'FAILED_OPERATION',
+  CHAMFER_FAILED: 'FAILED_OPERATION',
+  SHELL_FAILED: 'FAILED_OPERATION',
+  BOOLEAN_FAILED: 'FAILED_OPERATION',
+  INVALID_RESULT: 'FAILED_OPERATION',
+  TESSELLATION_FAILED: 'FAILED_OPERATION',
+  IMPORT_FAILED: 'FAILED_OPERATION',
+  EXPORT_FAILED: 'FAILED_OPERATION',
+  CANCELLED: 'CANCELLED',
+  WORKER_CRASHED: 'WORKER_CRASHED',
+  UNKNOWN_TOKEN: 'UNKNOWN_TOKEN',
+  KERNEL_INTERNAL: 'FAILED_OPERATION',
+};
+
+export interface KernelErrorInit {
+  reason: KernelReason;
+  feature: string;
+  message: string;
+  likelyCause?: string;
+  /** Zero-based positions of the edges the kernel reported as failing, when it named any. */
+  faultyEdges?: readonly number[];
+}
+
+/** Plain form of a KernelError, safe to post between threads. */
+export interface SerializedKernelError {
+  code: KernelErrorCode;
+  reason: KernelReason;
+  feature: string;
+  message: string;
+  likelyCause: string;
+  faultyEdges?: number[];
+}
+
+export class KernelError extends Error {
+  readonly code: KernelErrorCode;
+  readonly reason: KernelReason;
+  readonly feature: string;
+  readonly likelyCause: string;
+  readonly faultyEdges: readonly number[] | undefined;
+
+  constructor(init: KernelErrorInit) {
+    super(`${init.feature}: ${init.message}`);
+    this.name = 'KernelError';
+    this.code = CODE_OF_REASON[init.reason];
+    this.reason = init.reason;
+    this.feature = init.feature;
+    this.likelyCause = init.likelyCause ?? likelyCauseFor(init.feature);
+    this.faultyEdges = init.faultyEdges;
+  }
+
+  serialize(): SerializedKernelError {
+    const out: SerializedKernelError = {
+      code: this.code,
+      reason: this.reason,
+      feature: this.feature,
+      message: this.message.slice(this.feature.length + 2),
+      likelyCause: this.likelyCause,
+    };
+    if (this.faultyEdges) out.faultyEdges = [...this.faultyEdges];
+    return out;
+  }
+
+  static from(error: SerializedKernelError): KernelError {
+    return new KernelError({
+      reason: error.reason,
+      feature: error.feature,
+      message: error.message,
+      likelyCause: error.likelyCause,
+      ...(error.faultyEdges ? { faultyEdges: error.faultyEdges } : {}),
+    });
+  }
+}
+
+export function isKernelError(e: unknown): e is KernelError {
+  return e instanceof KernelError;
+}
+
+/** Likely causes by feature. Shown next to the feature name and the code. */
+export const LIKELY_CAUSE: Readonly<Record<string, string>> = {
+  primitive: 'A dimension is too small for the kernel tolerance, or the parameters describe a degenerate solid.',
+  profile: 'The loop is not closed, or the frame is not a usable plane.',
+  extrude: 'The profile is not a closed planar face, or the extrusion vector is degenerate.',
+  revolve: 'The profile touches or crosses the axis, or the angle is too small to build a sweep.',
+  boolean:
+    'The operands touch tangentially, share coincident faces, or are nearly coincident. Move one operand slightly, or use a different operation.',
+  fillet:
+    'The radius is larger than the adjacent faces allow, so the blend runs past a face it needs. Reduce the radius, or fillet fewer edges.',
+  chamfer:
+    'The setback is larger than an adjacent face allows, or chamfers on neighbouring edges cannot meet at their shared vertex. Reduce the distance.',
+  shell:
+    'The wall thickness is larger than the solid allows, or the removed faces leave no closed wall. Reduce the thickness or remove fewer faces.',
+  tessellate: 'The shape has a face the mesher could not triangulate at this deflection. Try a coarser or finer deflection.',
+  importStep: 'The STEP text is malformed, empty, or uses a schema the kernel does not read.',
+  importStl: 'The STL bytes are truncated or are neither binary nor ASCII STL.',
+  exportStep: 'The shape holds no geometry the STEP writer accepts.',
+  exportStl: 'The shape is empty, or it has no triangulation at this deflection.',
+  history: 'An operation produced an edge or face the history could not match to its inputs.',
+};
+
+export function likelyCauseFor(feature: string): string {
+  return LIKELY_CAUSE[feature] ?? 'The kernel rejected the input. Check the parameters, then try a simpler input.';
+}

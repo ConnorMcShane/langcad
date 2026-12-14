@@ -1,0 +1,443 @@
+/**
+ * The only module that imports occt-wasm (ADR-002). It returns plain numbers, arrays and typed
+ * arrays. Its handles are opaque numbers the caller must release. Library errors become KernelError
+ * here, with the feature name the caller supplies. Nothing it exports is a library type.
+ */
+import { OcctError, OcctErrorCode, OcctKernel, JoinType } from 'occt-wasm';
+import occtModuleFactory from 'occt-wasm/dist/occt-wasm.js';
+import { KernelError, type KernelReason } from '../errors.js';
+import type { Vec3 } from '../types.js';
+
+/** An arena handle of the kernel. Opaque outside this file. Owned by whoever created it until released. */
+export type Handle = number & { readonly __kernelHandle: true };
+
+export type ShapeKind = 'vertex' | 'edge' | 'wire' | 'face' | 'shell' | 'solid';
+
+/** EvolutionData with its library types removed. Positions use the library's order for each kind. */
+export interface RawEvolution {
+  result: Handle;
+  modifiedIndexed: number[];
+  generatedIndexed: number[];
+  deletedIndexed: number[];
+  edgeModifiedIndexed: number[];
+  edgeGeneratedIndexed: number[];
+  edgeDeletedIndexed: number[];
+  firstShapeIndexed: number[];
+  lastShapeIndexed: number[];
+  inputShapes: number[];
+}
+
+export interface RawMesh {
+  positions: Float32Array;
+  normals: Float32Array;
+  indices: Uint32Array;
+  faceGroups: Int32Array;
+  faceGroupsIndexed: Int32Array;
+}
+
+export interface RawEdgePolylines {
+  points: Float32Array;
+  edgeGroups: Int32Array;
+  edgeGroupsIndexed: Int32Array;
+}
+
+export interface RawSurface {
+  kind: string;
+  radius?: number;
+  majorRadius?: number;
+  axis?: Vec3;
+}
+
+export interface RawCurve {
+  kind: string;
+  radius?: number;
+  axis?: Vec3;
+}
+
+export interface AdapterOptions {
+  /** A URL or path to occt-wasm.wasm, or its bytes. Default: next to the glue module. */
+  wasm?: string | URL | ArrayBuffer | Uint8Array;
+}
+
+const HASH_BOUND = 2_147_483_647;
+const silent = (): void => undefined;
+
+/** Map a library error onto a KernelError. The feature decides the code, so the message names what failed. */
+export function toKernelError(feature: string, e: unknown, faultyEdges?: readonly number[]): KernelError {
+  if (e instanceof KernelError) return e;
+  const raw = e instanceof Error ? e.message : String(e);
+  const message = raw.replace(/\s*\[faulty edges:[^\]]*\]/, '').replace(/^[\w]+: /, '').trim() || 'operation failed';
+  const reason = reasonFor(feature, e);
+  const init = {
+    reason,
+    feature,
+    message,
+    ...(faultyEdges && faultyEdges.length > 0 ? { faultyEdges } : {}),
+  };
+  return new KernelError(init);
+}
+
+function reasonFor(feature: string, e: unknown): KernelReason {
+  const byFeature: Record<string, KernelReason> = {
+    fillet: 'FILLET_FAILED',
+    chamfer: 'CHAMFER_FAILED',
+    shell: 'SHELL_FAILED',
+    fuse: 'BOOLEAN_FAILED',
+    cut: 'BOOLEAN_FAILED',
+    intersect: 'BOOLEAN_FAILED',
+    tessellate: 'TESSELLATION_FAILED',
+    importStep: 'IMPORT_FAILED',
+    importStl: 'IMPORT_FAILED',
+    exportStep: 'EXPORT_FAILED',
+    exportStl: 'EXPORT_FAILED',
+    extrude: 'CONSTRUCTION_FAILED',
+    revolve: 'CONSTRUCTION_FAILED',
+    primitive: 'CONSTRUCTION_FAILED',
+    profile: 'CONSTRUCTION_FAILED',
+  };
+  if (byFeature[feature]) return byFeature[feature]!;
+  if (e instanceof OcctError) {
+    switch (e.code) {
+      case OcctErrorCode.BooleanFailed:
+        return 'BOOLEAN_FAILED';
+      case OcctErrorCode.TessellationFailed:
+        return 'TESSELLATION_FAILED';
+      case OcctErrorCode.ImportExportFailed:
+        return 'IMPORT_FAILED';
+      case OcctErrorCode.ConstructionFailed:
+        return 'CONSTRUCTION_FAILED';
+      default:
+        return 'KERNEL_INTERNAL';
+    }
+  }
+  return 'KERNEL_INTERNAL';
+}
+
+const v = (p: Vec3) => ({ x: p[0], y: p[1], z: p[2] });
+const t = (p: { x: number; y: number; z: number }): Vec3 => [p.x, p.y, p.z];
+
+/** Thin, typed view of the kernel. Each call runs under `feature` so failures name what failed. */
+export class OcctAdapter {
+  readonly #k: OcctKernel;
+  readonly #hashes = (h: Handle, kind: ShapeKind): number[] =>
+    this.#k.subShapeHashes(h as never, kind, HASH_BOUND);
+
+  private constructor(kernel: OcctKernel) {
+    this.#k = kernel;
+  }
+
+  static async create(options: AdapterOptions = {}): Promise<OcctAdapter> {
+    const kernel = await OcctKernel.init({
+      ...(options.wasm !== undefined ? { wasm: options.wasm } : {}),
+      createModule: (o: Record<string, unknown>) => occtModuleFactory({ ...o, print: silent, printErr: silent }),
+    });
+    return new OcctAdapter(kernel);
+  }
+
+  /** Arena handles alive in the kernel. A leak shows up as growth here. */
+  get liveHandles(): number {
+    return this.#k.shapeCount;
+  }
+
+  dispose(): void {
+    this.#k[Symbol.dispose]();
+  }
+
+  release(h: Handle): void {
+    this.#k.release(h as never);
+  }
+
+  /** Run a library call under a feature name. Library errors become KernelError. */
+  run<T>(feature: string, fn: () => T, faultyEdgeMap?: (ids: readonly number[]) => readonly number[]): T {
+    try {
+      return fn();
+    } catch (e) {
+      const ids = e instanceof OcctError && e.faultyEdges ? e.faultyEdges.map((h) => h as number) : undefined;
+      const faulty = ids && faultyEdgeMap ? faultyEdgeMap(ids) : undefined;
+      throw toKernelError(feature, e, faulty);
+    }
+  }
+
+  // ---- construction -------------------------------------------------------------------------
+
+  box(dx: number, dy: number, dz: number): Handle {
+    return this.run('primitive', () => this.#k.makeBox(dx, dy, dz)) as unknown as Handle;
+  }
+  cylinder(radius: number, height: number): Handle {
+    return this.run('primitive', () => this.#k.makeCylinder(radius, height)) as unknown as Handle;
+  }
+  sphere(radius: number): Handle {
+    return this.run('primitive', () => this.#k.makeSphere(radius)) as unknown as Handle;
+  }
+  translate(h: Handle, d: Vec3): Handle {
+    return this.run('primitive', () => this.#k.translate(h as never, d[0], d[1], d[2])) as unknown as Handle;
+  }
+  lineEdge(a: Vec3, b: Vec3): Handle {
+    return this.run('profile', () => this.#k.makeLineEdge(v(a), v(b))) as unknown as Handle;
+  }
+  arcEdge(a: Vec3, mid: Vec3, b: Vec3): Handle {
+    return this.run('profile', () => this.#k.makeArcEdge(v(a), v(mid), v(b))) as unknown as Handle;
+  }
+  circleEdge(center: Vec3, normal: Vec3, radius: number): Handle {
+    return this.run('profile', () => this.#k.makeCircleEdge(v(center), v(normal), radius)) as unknown as Handle;
+  }
+  splineEdge(points: readonly Vec3[]): Handle {
+    return this.run('profile', () => this.#k.interpolatePoints(points.map(v), false)) as unknown as Handle;
+  }
+  wire(edges: readonly Handle[]): Handle {
+    return this.run('profile', () => this.#k.makeWire(edges as never[])) as unknown as Handle;
+  }
+  face(wire: Handle): Handle {
+    return this.run('profile', () => this.#k.makeFace(wire as never)) as unknown as Handle;
+  }
+  addHoles(face: Handle, holes: readonly Handle[]): Handle {
+    return this.run('profile', () => this.#k.addHolesInFace(face as never, holes as never[])) as unknown as Handle;
+  }
+  extrude(shape: Handle, d: Vec3, feature = 'extrude'): Handle {
+    return this.run(feature, () => this.#k.extrude(shape as never, d[0], d[1], d[2])) as unknown as Handle;
+  }
+  revolve(shape: Handle, origin: Vec3, dir: Vec3, angleRad: number): Handle {
+    return this.run('revolve', () =>
+      this.#k.revolve(shape as never, { point: v(origin), direction: v(dir) }, angleRad),
+    ) as unknown as Handle;
+  }
+
+  // ---- history-returning operations ---------------------------------------------------------
+
+  /** Boolean with history. `inputs` are the operands in order; all their faces and edges are tracked. */
+  boolean(op: 'fuse' | 'cut' | 'intersect', a: Handle, b: Handle): RawEvolution {
+    const hashes = [...this.#hashes(a, 'face'), ...this.#hashes(b, 'face')];
+    const run = (): unknown => {
+      switch (op) {
+        case 'fuse':
+          return this.#k.fuseWithHistory(a as never, b as never, hashes, HASH_BOUND);
+        case 'cut':
+          return this.#k.cutWithHistory(a as never, b as never, hashes, HASH_BOUND);
+        case 'intersect':
+          return this.#k.intersectWithHistory(a as never, b as never, hashes, HASH_BOUND);
+      }
+    };
+    return this.#evolution(this.run(op, run as () => never) as never);
+  }
+
+  fillet(solid: Handle, edges: readonly Handle[], radius: number, mapFaulty: (ids: readonly number[]) => readonly number[]): RawEvolution {
+    const hashes = this.#hashes(solid, 'face');
+    const ev = this.run(
+      'fillet',
+      () => this.#k.filletWithHistory(solid as never, edges as never[], radius, hashes, HASH_BOUND),
+      mapFaulty,
+    );
+    return this.#evolution(ev);
+  }
+
+  chamfer(solid: Handle, edges: readonly Handle[], distance: number, mapFaulty: (ids: readonly number[]) => readonly number[]): RawEvolution {
+    const hashes = this.#hashes(solid, 'face');
+    const ev = this.run(
+      'chamfer',
+      () => this.#k.chamferWithHistory(solid as never, edges as never[], distance, hashes, HASH_BOUND),
+      mapFaulty,
+    );
+    return this.#evolution(ev);
+  }
+
+  shell(solid: Handle, faces: readonly Handle[], thickness: number, tolerance: number): RawEvolution {
+    const hashes = this.#hashes(solid, 'face');
+    const ev = this.run('shell', () =>
+      this.#k.shellWithHistory(solid as never, faces as never[], thickness, tolerance, hashes, HASH_BOUND, JoinType.Arc),
+    );
+    return this.#evolution(ev);
+  }
+
+  extrudeWithHistory(profile: Handle, d: Vec3): RawEvolution {
+    const hashes = this.#hashes(profile, 'face');
+    return this.#evolution(
+      this.run('extrude', () => this.#k.extrudeWithHistory(profile as never, d[0], d[1], d[2], hashes, HASH_BOUND)),
+    );
+  }
+
+  revolveWithHistory(profile: Handle, origin: Vec3, dir: Vec3, angleRad: number): RawEvolution {
+    const hashes = this.#hashes(profile, 'face');
+    return this.#evolution(
+      this.run('revolve', () =>
+        this.#k.revolveWithHistory(
+          profile as never,
+          { point: v(origin), direction: v(dir) },
+          angleRad,
+          hashes,
+          HASH_BOUND,
+        ),
+      ),
+    );
+  }
+
+  unifyWithHistory(solid: Handle): RawEvolution {
+    const hashes = this.#hashes(solid, 'face');
+    return this.#evolution(
+      this.run('unify', () => this.#k.unifySameDomainWithHistory(solid as never, hashes, HASH_BOUND)),
+    );
+  }
+
+  #evolution(ev: ReturnType<OcctKernel['cutWithHistory']>): RawEvolution {
+    return {
+      result: ev.result as unknown as unknown as Handle,
+      modifiedIndexed: Array.from(ev.modifiedIndexed),
+      generatedIndexed: Array.from(ev.generatedIndexed),
+      deletedIndexed: Array.from(ev.deletedIndexed),
+      edgeModifiedIndexed: Array.from(ev.edgeModifiedIndexed),
+      edgeGeneratedIndexed: Array.from(ev.edgeGeneratedIndexed),
+      edgeDeletedIndexed: Array.from(ev.edgeDeletedIndexed),
+      firstShapeIndexed: Array.from(ev.firstShapeIndexed),
+      lastShapeIndexed: Array.from(ev.lastShapeIndexed),
+      inputShapes: Array.from(ev.inputShapes),
+    };
+  }
+
+  // ---- topology -----------------------------------------------------------------------------
+
+  /** Sub-shape handles in library order. The caller owns each one and must release it. */
+  subShapes(h: Handle, kind: ShapeKind): Handle[] {
+    return this.#k.getSubShapes(h as never, kind).map((x) => x as unknown as unknown as Handle);
+  }
+  subShapeCount(h: Handle, kind: ShapeKind): number {
+    return this.#k.subShapeCount(h as never, kind);
+  }
+  /** For each edge position of `h`, the positions of its adjacent faces (up to two, in library order). */
+  edgeFaces(h: Handle): number[][] {
+    const a = this.#k.ancestorsIndexed(h as never, 'edge', 'face');
+    const out: number[][] = [];
+    for (let e = 0; e + 1 < a.offsets.length; e++) {
+      out.push(Array.from(a.values.subarray(a.offsets[e]!, a.offsets[e + 1]!)));
+    }
+    return out;
+  }
+  /** Position in `shape` of each of `part`'s sub-shapes of `kind`, or -1 where `shape` does not hold it. */
+  indexedIn(shape: Handle, part: Handle, kind: ShapeKind): number[] {
+    return Array.from(this.#k.subShapesIndexed(shape as never, part as never, kind));
+  }
+  shapeType(h: Handle): string {
+    return this.#k.getShapeType(h as never);
+  }
+  isSolid(h: Handle): boolean {
+    return this.#k.isSolid(h as never);
+  }
+  isValid(h: Handle): boolean {
+    return this.#k.isValid(h as never);
+  }
+  isNull(h: Handle): boolean {
+    return this.#k.isNull(h as never);
+  }
+
+  // ---- measurement --------------------------------------------------------------------------
+
+  volume(h: Handle): number {
+    return this.#k.getVolume(h as never);
+  }
+  area(h: Handle): number {
+    return this.#k.getSurfaceArea(h as never);
+  }
+  length(h: Handle): number {
+    return this.#k.getLength(h as never);
+  }
+  centerOfMass(h: Handle): Vec3 {
+    return t(this.#k.getCenterOfMass(h as never));
+  }
+  surfaceCenter(face: Handle): Vec3 {
+    return t(this.#k.getSurfaceCenterOfMass(face as never));
+  }
+  linearCenter(edge: Handle): Vec3 {
+    return t(this.#k.getLinearCenterOfMass(edge as never));
+  }
+  bbox(h: Handle): { min: Vec3; max: Vec3 } {
+    const b = this.#k.getBoundingBox(h as never, { precise: true });
+    return { min: [b.xmin, b.ymin, b.zmin], max: [b.xmax, b.ymax, b.zmax] };
+  }
+  vertexPoint(vertex: Handle): Vec3 {
+    return t(this.#k.vertexPosition(vertex as never));
+  }
+  surface(face: Handle): RawSurface {
+    const kind = this.#k.surfaceType(face as never);
+    const d = this.#k.surfaceData(face as never);
+    const out: RawSurface = { kind };
+    if (d.kind === 'cylinder' || d.kind === 'sphere') {
+      out.radius = d.radius;
+      if (d.kind === 'cylinder') out.axis = t(d.axis);
+    } else if (d.kind === 'torus') {
+      out.radius = d.minorRadius;
+      out.majorRadius = d.majorRadius;
+      out.axis = t(d.axis);
+    } else if (d.kind === 'cone') {
+      out.radius = d.refRadius;
+      out.axis = t(d.axis);
+    } else if (d.kind === 'plane') {
+      out.axis = t(d.normal);
+    }
+    return out;
+  }
+  /** Parametric centre of a face, used to sample its normal. */
+  surfaceNormalAtCentre(face: Handle): Vec3 {
+    const uv = this.#k.uvBounds(face as never);
+    return t(this.#k.surfaceNormal(face as never, (uv.uMin + uv.uMax) / 2, (uv.vMin + uv.vMax) / 2));
+  }
+  curve(edge: Handle): RawCurve {
+    const kind = this.#k.curveType(edge as never);
+    const out: RawCurve = { kind };
+    if (kind === 'circle' || kind === 'ellipse') {
+      const d = this.#k.curveData(edge as never);
+      if (d.kind === 'circle') {
+        out.radius = d.radius;
+        out.axis = t(d.axis);
+      } else if (d.kind === 'ellipse') {
+        out.radius = d.majorRadius;
+        out.axis = t(d.axis);
+      }
+    }
+    return out;
+  }
+  curveMidpoint(edge: Handle): Vec3 {
+    const p = this.#k.curveParameters(edge as never);
+    return t(this.#k.curvePointAtParam(edge as never, (p.first + p.last) / 2));
+  }
+
+  // ---- tessellation -------------------------------------------------------------------------
+
+  mesh(h: Handle, linearDeflection: number, angularDeflection: number): RawMesh {
+    const m = this.run('tessellate', () =>
+      this.#k.meshShape(h as never, { linearDeflection, angularDeflection }),
+    );
+    return {
+      positions: m.positions,
+      normals: m.normals,
+      indices: m.indices,
+      faceGroups: m.faceGroups ?? new Int32Array(0),
+      faceGroupsIndexed: m.faceGroupsIndexed ?? new Int32Array(0),
+    };
+  }
+
+  /** Edge polylines from the triangulation stored by the last `mesh` call on this shape. */
+  edgePolylines(h: Handle): RawEdgePolylines {
+    const w = this.run('tessellate', () => this.#k.wireframe(h as never, { source: 'triangulation' }));
+    return { points: w.points, edgeGroups: w.edgeGroups, edgeGroupsIndexed: w.edgeGroupsIndexed };
+  }
+
+  // ---- files --------------------------------------------------------------------------------
+
+  exportStep(h: Handle): string {
+    return this.run('exportStep', () => this.#k.exportStep(h as never, { unit: 'mm', schema: 'AP214' }));
+  }
+  importStep(text: string): Handle {
+    return this.run('importStep', () => this.#k.importStep(text)) as unknown as Handle;
+  }
+  exportStl(h: Handle, linearDeflection: number): Uint8Array {
+    return this.run('exportStl', () => this.#k.exportStl(h as never, linearDeflection, false));
+  }
+  importStl(bytes: Uint8Array): Handle {
+    return this.run('importStl', () => this.#k.importStl(bytes)) as unknown as Handle;
+  }
+
+  // ---- lookups used by the kernel -----------------------------------------------------------
+
+  /** Hashes of a shape's faces. Used to track every face through an operation. */
+  faceHashes(h: Handle): number[] {
+    return this.#hashes(h, 'face');
+  }
+}
