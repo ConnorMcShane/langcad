@@ -1,0 +1,33 @@
+// Public surface of @cad/document. The UI and the AI assistant use DocumentStore and the types
+// below; they never call a kernel, a solver or a regenerator directly.
+
+export { DOCUMENT_FORMAT, SCHEMA_VERSION } from './schema/types';
+export type * from './schema/types';
+export { migrateDocument, SchemaError, type MigrationStep } from './schema/migrate';
+
+export { DocumentStore, syncInto, type DocumentPreview, type DocumentStoreOptions, type ChangeReason, type StoreEvent } from './store/document-store';
+export { DocumentHistory, type Preview, type Transaction, type TransactionOrigin } from './store/history';
+
+export * from './edit/commands';
+export { renameParameter, deleteParameter, unusedParameters, parameterUsage, dependencyListing, parameterNameIssue, rangeIssue, type ParameterUsage, type DependencyEdge } from './params/parameters';
+
+export { Regenerator, type RegenOptions, type RegeneratorDeps, type RegenResult, type RegenRun, type RegenStats, type FeatureState, type BodyState, type RefIssue, type SketchOutput } from './regen';
+export { applyConfiguration } from './regen/configuration';
+
+export { evaluateQuantity, evaluateSource, parseExpression, referencedNames, renameIdentifiers, identifierUses, ExpressionError, type ExprErrorCode, type Value, type Env, type Quantity } from './expr';
+export { ANGLE, DIMENSIONLESS, LENGTH, UNITS, type Dimension } from './expr';
+
+export { detectProfiles, curvesFromSolved, regionKey, type ProfileAnalysis, type DetectedRegion, type ProfileIssue } from './sketch/profiles';
+export { buildGraph, findCycles, topologicalOrder, directDependents, featureReferences, type Graph, type GraphIssue } from './graph/graph';
+export { resolveRef, trackShape, DEFAULT_RESOLVE_OPTIONS, type ResolveResult, type ResolveOptions, type TrackedShape } from './provenance/provenance';
+
+export type * from './contracts/kernel';
+export { KernelError, type GeometryKernel } from './contracts/kernel';
+export type { SketchSolver, SolveRequest, SolveResult, SolveStatus, SolverEntity, SolverConstraint, SolverConstraintKind } from './contracts/solver';
+
+export { serializeProject, parseProject, documentChecksum, PROJECT_FORMAT, PROJECT_FORMAT_VERSION, ProjectFileError, type ProjectEnvelope, type ProjectFileErrorCode } from './persistence/envelope';
+export { MemoryProjectStore, type ProjectStore, type ProjectRecord, type ProjectSummary, type AutosaveRecord, type SnapshotRecord, type SnapshotSummary } from './persistence/project-store';
+
+export { EditError, type Diagnostic, type Span } from './core/diagnostics';
+export { canonicalJson } from './core/canonical';
+export { sha256Hex } from './core/sha256';

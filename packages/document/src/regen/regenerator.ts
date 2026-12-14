@@ -244,7 +244,6 @@ export class Regenerator {
   }
 
   private async run(doc0: ModelDocument, options: RegenOptions, isCurrent: () => boolean, dryRun: boolean): Promise<RegenRun> {
-    if (!isCurrent()) throw new Superseded();
     const doc = applyConfiguration(doc0, options.configurationId);
     const resolve = options.resolve ?? DEFAULT_RESOLVE_OPTIONS;
     const graph = buildGraph(doc);
@@ -429,7 +428,6 @@ export class Regenerator {
 
     let entry: Entry;
     try {
-      if (!isCurrent()) throw new Superseded();
       if (f.suppressed) {
         const out = passThrough(f, ctx);
         entry = makeEntry(cacheKey, { state: 'suppressed' }, out);

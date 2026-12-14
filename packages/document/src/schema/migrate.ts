@@ -111,6 +111,8 @@ function wrapUnknownKind(f: unknown): Feature {
   if (!isRecord(f)) throw new SchemaError('INVALID_DOCUMENT', 'a feature entry is not an object');
   const kind = String(f.kind);
   if (KNOWN_KINDS.has(kind)) return f as unknown as Feature;
+  // Already wrapped by an earlier load: keep the original kind and raw data, do not nest them.
+  if (kind === 'unknown' && typeof f.originalKind === 'string') return f as unknown as Feature;
   return {
     id: String(f.id),
     name: String(f.name ?? kind),

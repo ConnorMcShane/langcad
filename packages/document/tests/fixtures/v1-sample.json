@@ -1,0 +1,429 @@
+{
+  "format": "sketch-studio.project",
+  "formatVersion": 1,
+  "schemaVersion": 1,
+  "savedAt": "2026-12-14T00:00:00.000Z",
+  "checksum": "aa49321c09aea8698ba4fa2db5926e7e918d5cee8cfcd39380de2ff6d44db79e",
+  "document": {
+    "format": "sketch-studio.document",
+    "schemaVersion": 1,
+    "id": "doc-sample",
+    "name": "Sample",
+    "displayLengthUnit": "mm",
+    "parameters": [
+      {
+        "id": "pW",
+        "name": "width",
+        "kind": "length",
+        "expr": "40 mm",
+        "scope": {
+          "kind": "global"
+        }
+      },
+      {
+        "id": "pH",
+        "name": "height",
+        "kind": "length",
+        "expr": "20 mm",
+        "scope": {
+          "kind": "global"
+        }
+      },
+      {
+        "id": "pD",
+        "name": "depth",
+        "kind": "length",
+        "expr": "10 mm",
+        "scope": {
+          "kind": "global"
+        }
+      },
+      {
+        "id": "pD2",
+        "name": "depth2",
+        "kind": "length",
+        "expr": "12 mm",
+        "scope": {
+          "kind": "global"
+        }
+      },
+      {
+        "id": "pC",
+        "name": "chamfer",
+        "kind": "length",
+        "expr": "1.5 mm",
+        "scope": {
+          "kind": "global"
+        }
+      },
+      {
+        "id": "pFR",
+        "name": "fillet_radius",
+        "kind": "length",
+        "expr": "min(height, depth) / 5",
+        "scope": {
+          "kind": "global"
+        }
+      }
+    ],
+    "features": [
+      {
+        "id": "s1",
+        "name": "Sketch s1",
+        "kind": "sketch",
+        "suppressed": false,
+        "plane": {
+          "kind": "origin",
+          "plane": "XY"
+        },
+        "entities": [
+          {
+            "id": "ep1",
+            "kind": "point",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "ep2",
+            "kind": "point",
+            "x": 40,
+            "y": 0
+          },
+          {
+            "id": "ep3",
+            "kind": "point",
+            "x": 40,
+            "y": 20
+          },
+          {
+            "id": "ep4",
+            "kind": "point",
+            "x": 0,
+            "y": 20
+          },
+          {
+            "id": "e1",
+            "kind": "line",
+            "start": "ep1",
+            "end": "ep2"
+          },
+          {
+            "id": "e2",
+            "kind": "line",
+            "start": "ep2",
+            "end": "ep3"
+          },
+          {
+            "id": "e3",
+            "kind": "line",
+            "start": "ep3",
+            "end": "ep4"
+          },
+          {
+            "id": "e4",
+            "kind": "line",
+            "start": "ep4",
+            "end": "ep1"
+          }
+        ],
+        "constraints": [
+          {
+            "id": "ec1",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontalDistance",
+              "a": {
+                "entity": "ep1",
+                "point": "self"
+              },
+              "b": {
+                "entity": "ep2",
+                "point": "self"
+              },
+              "value": {
+                "expr": "width"
+              }
+            }
+          },
+          {
+            "id": "ec2",
+            "enabled": true,
+            "constraint": {
+              "kind": "verticalDistance",
+              "a": {
+                "entity": "ep2",
+                "point": "self"
+              },
+              "b": {
+                "entity": "ep3",
+                "point": "self"
+              },
+              "value": {
+                "expr": "height"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "f2",
+        "name": "Extrude 1",
+        "kind": "extrude",
+        "suppressed": false,
+        "profiles": [
+          {
+            "sketchId": "s1",
+            "outer": [
+              "e1",
+              "e2",
+              "e3",
+              "e4"
+            ],
+            "holes": []
+          }
+        ],
+        "direction": {
+          "kind": "oneSide",
+          "flip": false
+        },
+        "extent": {
+          "kind": "blind",
+          "distance": {
+            "expr": "depth"
+          }
+        },
+        "operation": "newBody"
+      },
+      {
+        "id": "f3",
+        "name": "Fillet 1",
+        "kind": "fillet",
+        "suppressed": false,
+        "target": "f2",
+        "edges": [
+          {
+            "featureId": "f2",
+            "type": "edge",
+            "key": "f2/cap:top&f2/lat:e1",
+            "fingerprint": {
+              "type": "edge",
+              "geom": "line",
+              "length": 40,
+              "centroid": [
+                20,
+                0,
+                10
+              ]
+            },
+            "cardinality": "one"
+          },
+          {
+            "featureId": "f2",
+            "type": "edge",
+            "key": "f2/cap:top&f2/lat:e2",
+            "fingerprint": {
+              "type": "edge",
+              "geom": "line",
+              "length": 20,
+              "centroid": [
+                40,
+                10,
+                10
+              ]
+            },
+            "cardinality": "one"
+          }
+        ],
+        "radius": {
+          "expr": "fillet_radius"
+        }
+      },
+      {
+        "id": "s4",
+        "name": "Sketch s4",
+        "kind": "sketch",
+        "suppressed": false,
+        "plane": {
+          "kind": "origin",
+          "plane": "XY"
+        },
+        "entities": [
+          {
+            "id": "qp1",
+            "kind": "point",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "qp2",
+            "kind": "point",
+            "x": 40,
+            "y": 0
+          },
+          {
+            "id": "qp3",
+            "kind": "point",
+            "x": 40,
+            "y": 20
+          },
+          {
+            "id": "qp4",
+            "kind": "point",
+            "x": 0,
+            "y": 20
+          },
+          {
+            "id": "q1",
+            "kind": "line",
+            "start": "qp1",
+            "end": "qp2"
+          },
+          {
+            "id": "q2",
+            "kind": "line",
+            "start": "qp2",
+            "end": "qp3"
+          },
+          {
+            "id": "q3",
+            "kind": "line",
+            "start": "qp3",
+            "end": "qp4"
+          },
+          {
+            "id": "q4",
+            "kind": "line",
+            "start": "qp4",
+            "end": "qp1"
+          }
+        ],
+        "constraints": [
+          {
+            "id": "qc1",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontalDistance",
+              "a": {
+                "entity": "qp1",
+                "point": "self"
+              },
+              "b": {
+                "entity": "qp2",
+                "point": "self"
+              },
+              "value": {
+                "expr": "30 mm"
+              }
+            }
+          },
+          {
+            "id": "qc2",
+            "enabled": true,
+            "constraint": {
+              "kind": "verticalDistance",
+              "a": {
+                "entity": "qp2",
+                "point": "self"
+              },
+              "b": {
+                "entity": "qp3",
+                "point": "self"
+              },
+              "value": {
+                "expr": "15 mm"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "f5",
+        "name": "Extrude 2",
+        "kind": "extrude",
+        "suppressed": false,
+        "profiles": [
+          {
+            "sketchId": "s4",
+            "outer": [
+              "q1",
+              "q2",
+              "q3",
+              "q4"
+            ],
+            "holes": []
+          }
+        ],
+        "direction": {
+          "kind": "oneSide",
+          "flip": false
+        },
+        "extent": {
+          "kind": "blind",
+          "distance": {
+            "expr": "depth2"
+          }
+        },
+        "operation": "newBody"
+      },
+      {
+        "id": "f6",
+        "name": "Chamfer 1",
+        "kind": "chamfer",
+        "suppressed": false,
+        "target": "f5",
+        "edges": [
+          {
+            "featureId": "f5",
+            "type": "edge",
+            "key": "f5/cap:top&f5/lat:q1",
+            "fingerprint": {
+              "type": "edge",
+              "geom": "line",
+              "length": 30,
+              "centroid": [
+                15,
+                0,
+                12
+              ]
+            },
+            "cardinality": "one"
+          }
+        ],
+        "distance": {
+          "expr": "chamfer"
+        }
+      }
+    ],
+    "rollbackFeatureId": null,
+    "bodies": [
+      {
+        "id": "f2",
+        "name": "Body A",
+        "visible": true
+      },
+      {
+        "id": "f5",
+        "name": "Body B",
+        "visible": true
+      }
+    ],
+    "configurations": [
+      {
+        "id": "default",
+        "name": "Default",
+        "parameterOverrides": {},
+        "suppressionOverrides": {}
+      },
+      {
+        "id": "thin",
+        "name": "Thin",
+        "parameterOverrides": {
+          "pD": "4 mm"
+        },
+        "suppressionOverrides": {}
+      }
+    ],
+    "activeConfigurationId": "default",
+    "components": []
+  }
+}

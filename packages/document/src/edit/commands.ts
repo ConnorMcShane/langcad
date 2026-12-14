@@ -1,0 +1,153 @@
+// Pure edit commands: each takes a document and returns the next document, or throws an EditError
+// with a stable code. Nothing here touches the regenerator or the store. The store applies these
+// through transactions, so UI and AI edits share one path.
+
+import { EditError } from '../core/diagnostics';
+import { buildGraph, directDependents, findCycles, featureReferences } from '../graph/graph';
+import { parameterNameIssue } from '../params/parameters';
+import type { Feature, Id, ModelDocument, Parameter, ProfileRef } from '../schema/types';
+
+function indexOf(doc: ModelDocument, id: Id): number {
+  const i = doc.features.findIndex((f) => f.id === id);
+  if (i < 0) throw new EditError('NO_SUCH_FEATURE', `no feature ${id}`);
+  return i;
+}
+
+/** Throws CYCLE when the document's dependency graph is cyclic. */
+export function assertAcyclic(doc: ModelDocument): void {
+  const cycles = findCycles(buildGraph(doc));
+  if (cycles.length > 0) throw new EditError('CYCLE', `dependency cycle: ${cycles[0]!.join(' -> ')}`);
+}
+
+export function addFeature(doc: ModelDocument, feature: Feature, index?: number): ModelDocument {
+  if (doc.features.some((f) => f.id === feature.id)) throw new EditError('DUPLICATE_ID', `feature ${feature.id} already exists`);
+  const at = index ?? doc.features.length;
+  if (!Number.isInteger(at) || at < 0 || at > doc.features.length) throw new EditError('BAD_INDEX', `index ${at} is out of range`);
+  const next = { ...doc, features: [...doc.features.slice(0, at), feature, ...doc.features.slice(at)] };
+  assertAcyclic(next);
+  return next;
+}
+
+/** Replaces a feature with `change(feature)`. The id and kind must not change. */
+export function editFeature(doc: ModelDocument, id: Id, change: (f: Feature) => Feature): ModelDocument {
+  const i = indexOf(doc, id);
+  const before = doc.features[i]!;
+  const after = change(before);
+  if (after.id !== id) throw new EditError('ID_CHANGED', 'a feature keeps its id');
+  if (after.kind !== before.kind) throw new EditError('KIND_CHANGED', 'a feature keeps its kind');
+  const next = { ...doc, features: doc.features.map((f, j) => (j === i ? after : f)) };
+  assertAcyclic(next);
+  return next;
+}
+
+export function renameFeature(doc: ModelDocument, id: Id, name: string): ModelDocument {
+  const trimmed = name.trim();
+  if (trimmed.length === 0) throw new EditError('BAD_NAME', 'a feature needs a name');
+  return editFeature(doc, id, (f) => ({ ...f, name: trimmed }));
+}
+
+export function setSuppressed(doc: ModelDocument, id: Id, suppressed: boolean): ModelDocument {
+  return editFeature(doc, id, (f) => ({ ...f, suppressed }) as Feature);
+}
+
+export function setRollback(doc: ModelDocument, featureId: Id | null): ModelDocument {
+  if (featureId !== null) indexOf(doc, featureId);
+  return { ...doc, rollbackFeatureId: featureId };
+}
+
+export interface DeleteResult {
+  readonly document: ModelDocument;
+  /** Features removed. Empty when the delete was refused for dependents. */
+  readonly removed: readonly Id[];
+  /** Features that read the deleted one directly. Reported whether or not the delete went ahead. */
+  readonly dependents: readonly Id[];
+}
+
+/**
+ * Deletes a feature. Its direct dependents are reported. Without `cascade` the document is left
+ * unchanged when there are dependents, so the caller can show them and ask. With `cascade` the
+ * dependents are removed too, transitively.
+ */
+export function deleteFeature(doc: ModelDocument, id: Id, options: { cascade?: boolean } = {}): DeleteResult {
+  indexOf(doc, id);
+  const dependents = directDependents(doc, id);
+  if (dependents.length > 0 && !options.cascade) return { document: doc, removed: [], dependents };
+
+  const doomed = new Set<Id>([id]);
+  const queue = [id];
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    for (const d of directDependents(doc, cur)) {
+      if (!doomed.has(d)) {
+        doomed.add(d);
+        queue.push(d);
+      }
+    }
+  }
+  const removed = doc.features.filter((f) => doomed.has(f.id)).map((f) => f.id);
+  const next: ModelDocument = {
+    ...doc,
+    features: doc.features.filter((f) => !doomed.has(f.id)),
+    bodies: doc.bodies.filter((b) => !doomed.has(b.id)),
+    rollbackFeatureId: doc.rollbackFeatureId !== null && doomed.has(doc.rollbackFeatureId) ? null : doc.rollbackFeatureId,
+    parameters: doc.parameters.filter((p) => p.scope.kind !== 'feature' || !doomed.has(p.scope.featureId)),
+  };
+  assertAcyclic(next);
+  return { document: next, removed, dependents };
+}
+
+/**
+ * Moves a feature to a new tree position. Refused when the move changes which feature writes a
+ * body that another feature reads, when a feature would come before one it references, or when
+ * the move creates a cycle.
+ */
+export function moveFeature(doc: ModelDocument, id: Id, toIndex: number): ModelDocument {
+  const from = indexOf(doc, id);
+  if (!Number.isInteger(toIndex) || toIndex < 0 || toIndex >= doc.features.length) throw new EditError('BAD_INDEX', `index ${toIndex} is out of range`);
+  const list = doc.features.slice();
+  const [moved] = list.splice(from, 1);
+  list.splice(toIndex, 0, moved!);
+  const next = { ...doc, features: list };
+
+  const before = buildGraph(doc).bodyInputs;
+  const after = buildGraph(next).bodyInputs;
+  for (const f of doc.features) {
+    const a = before.get(f.id) ?? new Map();
+    const b = after.get(f.id) ?? new Map();
+    const same = a.size === b.size && [...a].every(([body, writer]) => b.get(body) === writer);
+    if (!same) throw new EditError('CHANGES_BODY_INPUT', `moving ${id} would change the body that ${f.id} reads`);
+  }
+  const pos = new Map(list.map((f, i) => [f.id, i] as const));
+  for (const f of list) {
+    for (const ref of featureReferences(f).features) {
+      const p = pos.get(ref);
+      if (p !== undefined && p > (pos.get(f.id) ?? 0)) throw new EditError('BEFORE_DEPENDENCY', `${f.id} would come before ${ref}, which it references`);
+    }
+  }
+  assertAcyclic(next);
+  return next;
+}
+
+/** Replaces the profile selection of an extrude or a revolve. Every sketch must exist. */
+export function setProfiles(doc: ModelDocument, featureId: Id, profiles: readonly ProfileRef[]): ModelDocument {
+  for (const p of profiles) {
+    const sketch = doc.features.find((f) => f.id === p.sketchId);
+    if (!sketch || sketch.kind !== 'sketch') throw new EditError('NOT_A_SKETCH', `${p.sketchId} is not a sketch`);
+  }
+  return editFeature(doc, featureId, (f) => {
+    if (f.kind !== 'extrude' && f.kind !== 'revolve') throw new EditError('NO_PROFILES', `${f.id} has no profile`);
+    return { ...f, profiles: profiles.map((p) => ({ sketchId: p.sketchId, outer: [...p.outer], holes: p.holes.map((h) => [...h]) })) };
+  });
+}
+
+export function addParameter(doc: ModelDocument, p: Parameter): ModelDocument {
+  const issue = parameterNameIssue(doc, p.name);
+  if (issue) throw new EditError(issue.code, issue.message);
+  if (doc.parameters.some((x) => x.id === p.id)) throw new EditError('DUPLICATE_ID', `parameter ${p.id} already exists`);
+  return { ...doc, parameters: [...doc.parameters, p] };
+}
+
+export function setParameterExpr(doc: ModelDocument, paramId: Id, expr: string): ModelDocument {
+  if (!doc.parameters.some((p) => p.id === paramId)) throw new EditError('NO_SUCH_PARAMETER', `no parameter ${paramId}`);
+  return { ...doc, parameters: doc.parameters.map((p) => (p.id === paramId ? { ...p, expr } : p)) };
+}
