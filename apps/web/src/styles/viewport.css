@@ -1,0 +1,159 @@
+/* Viewport overlays: canvas host, floating tools, view cube, empty note, status bar. */
+
+.viewport-host {
+  position: absolute;
+  inset: 0 0 var(--status-h) 0;
+}
+
+.viewport-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+
+.viewport-toolbar {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg-panel-raised) 86%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Empty part note: centred, quiet, and it never intercepts the pointer */
+.viewport-empty {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--status-h) + 14px);
+  z-index: 1;
+  transform: translateX(-50%);
+  max-width: 420px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg-panel-raised) 70%, transparent);
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+}
+
+.viewport-empty-title {
+  margin: 0 0 2px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-2);
+}
+
+.viewport-empty p.muted {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+/* Status bar along the bottom of the viewport */
+.viewport-status {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--status-h);
+  padding: 0 10px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  background: color-mix(in srgb, var(--bg-chrome) 80%, transparent);
+  border-top: 1px solid var(--border-faint);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  pointer-events: none;
+}
+
+.viewport-status-right {
+  display: inline-flex;
+  gap: 6px;
+}
+
+/* View cube: CSS 3D faces rotated by the viewport each frame */
+.view-cube {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  z-index: 2;
+  width: 104px;
+  height: 104px;
+}
+
+.cube-scene {
+  position: absolute;
+  inset: 0;
+  perspective: 280px;
+}
+
+.cube {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+
+/* Cube regions: faces carry a label, edges and corners are transparent hot zones */
+.cube-region {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cube-face-text);
+  cursor: pointer;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: background 120ms ease, box-shadow 120ms ease;
+}
+
+.cube-face {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--cube-face-bg);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cube-edge,
+.cube-corner {
+  border-radius: 3px;
+}
+
+.cube-region:hover {
+  background: var(--cube-face-hover);
+}
+
+.cube-region:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Error state inside the viewport column */
+.viewport-error {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: auto;
+}

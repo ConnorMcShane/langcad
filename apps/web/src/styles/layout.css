@@ -1,0 +1,265 @@
+/* Global reset and the three-area workbench layout (spec 8.1). */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-ui);
+  font-size: var(--fs-md);
+  line-height: 1.35;
+  color: var(--text);
+  background: var(--bg-chrome);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+.app {
+  display: grid;
+  grid-template-rows: var(--topbar-h) minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  min-width: 720px;
+  background: var(--bg-chrome);
+}
+
+.workbench {
+  display: grid;
+  grid-template-columns:
+    var(--left-col, 248px) var(--left-handle, 6px) minmax(0, 1fr) var(--right-handle, 6px) var(--right-col, 300px);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+}
+
+.workbench > .panel-left {
+  grid-column: 1;
+}
+.workbench > .resize-left {
+  grid-column: 2;
+}
+.workbench > .viewport {
+  grid-column: 3;
+}
+.workbench > .resize-right {
+  grid-column: 4;
+}
+.workbench > .panel-right {
+  grid-column: 5;
+}
+
+/* Top bar */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--topbar-h);
+  padding: 0 8px 0 10px;
+  background: var(--bg-chrome);
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+
+.topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--text-on-accent);
+  background: linear-gradient(135deg, #7fb2ff, var(--accent-strong));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+.brand-name {
+  font-weight: 650;
+  font-size: var(--fs-lg);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.topbar-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border-strong);
+  margin: 0 4px;
+}
+
+.doc-name {
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  margin-right: 6px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34c17b;
+  box-shadow: 0 0 0 3px rgba(52, 193, 123, 0.18);
+}
+
+/* Side panels */
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-panel);
+  border-color: var(--border);
+  overflow: hidden;
+}
+
+.panel-left {
+  border-right: 1px solid var(--border);
+}
+
+.panel-right {
+  border-left: 1px solid var(--border);
+}
+
+.panel.is-collapsed {
+  background: var(--bg-chrome);
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: var(--panel-header-h);
+  padding: 0 4px 0 10px;
+  flex: none;
+  background: var(--bg-panel-raised);
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-title {
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.panel-header-tabs {
+  padding: 0 4px 0 6px;
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0 12px;
+  outline: none;
+}
+
+.panel-rail {
+  display: flex;
+  justify-content: center;
+  padding-top: 6px;
+  height: 100%;
+}
+
+.section-title {
+  padding: 10px 10px 4px;
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.section-title-muted {
+  color: var(--text-3);
+}
+
+/* Resize handles sit between a panel and the viewport */
+.resize-handle {
+  position: relative;
+  width: 100%;
+  cursor: col-resize;
+  background: transparent;
+  touch-action: none;
+  outline: none;
+}
+
+.resize-handle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: var(--border);
+  transition: background 120ms ease, width 120ms ease;
+}
+
+.resize-handle:hover::after,
+.resize-handle.is-dragging::after,
+.resize-handle:focus-visible::after {
+  width: 2px;
+  background: var(--accent);
+}
+
+.resize-handle:focus-visible {
+  box-shadow: inset var(--focus-ring);
+}
+
+/* Viewport column */
+.viewport {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--viewport-bg-top), var(--viewport-bg-bottom));
+}

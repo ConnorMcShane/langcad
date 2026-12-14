@@ -1,0 +1,137 @@
+/** Movement, in CSS pixels, before a press counts as a drag rather than a click. */
+export const CLICK_SLOP_PX = 4;
+
+export interface ViewportInputHandlers {
+  orbit(dxPx: number, dyPx: number): void;
+  pan(dxPx: number, dyPx: number): void;
+  zoom(deltaY: number, xPx: number, yPx: number): void;
+  click(xPx: number, yPx: number): void;
+  hover(xPx: number, yPx: number): void;
+  leave(): void;
+  dragStateChanged(dragging: boolean): void;
+}
+
+interface Drag {
+  pointerId: number;
+  mode: 'orbit' | 'pan';
+  lastX: number;
+  lastY: number;
+  startX: number;
+  startY: number;
+  moved: boolean;
+}
+
+/**
+ * Translates browser pointer and wheel events into viewport intents.
+ * Left drag orbits. Middle or right drag, or Shift with left, pans.
+ * A left press and release without much movement is a click.
+ */
+export class ViewportInput {
+  private drag: Drag | null = null;
+  private disposed = false;
+
+  private readonly onPointerDown = (e: PointerEvent): void => {
+    if (this.disposed) return;
+    const mode: Drag['mode'] | null =
+      e.button === 0 && !e.shiftKey ? 'orbit' : e.button === 1 || e.button === 2 || e.shiftKey ? 'pan' : null;
+    if (!mode) return;
+    this.drag = {
+      pointerId: e.pointerId,
+      mode,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false,
+    };
+    this.el.setPointerCapture(e.pointerId);
+    this.handlers.dragStateChanged(true);
+    e.preventDefault();
+  };
+
+  private readonly onPointerMove = (e: PointerEvent): void => {
+    if (this.disposed) return;
+    const drag = this.drag;
+    if (!drag || drag.pointerId !== e.pointerId) {
+      const p = this.local(e);
+      this.handlers.hover(p.x, p.y);
+      return;
+    }
+    const dx = e.clientX - drag.lastX;
+    const dy = e.clientY - drag.lastY;
+    drag.lastX = e.clientX;
+    drag.lastY = e.clientY;
+    if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > CLICK_SLOP_PX) {
+      drag.moved = true;
+    }
+    if (!drag.moved) return;
+    if (drag.mode === 'orbit') this.handlers.orbit(dx, dy);
+    else this.handlers.pan(dx, dy);
+  };
+
+  private readonly onPointerUp = (e: PointerEvent): void => {
+    const drag = this.drag;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    this.drag = null;
+    if (this.el.hasPointerCapture(e.pointerId)) this.el.releasePointerCapture(e.pointerId);
+    this.handlers.dragStateChanged(false);
+    if (!drag.moved && drag.mode === 'orbit') {
+      const p = this.local(e);
+      this.handlers.click(p.x, p.y);
+    }
+  };
+
+  /** Pointer position relative to the canvas, in CSS pixels. */
+  private local(e: { clientX: number; clientY: number }): { x: number; y: number } {
+    const rect = this.el.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  private readonly onPointerLeave = (): void => {
+    if (!this.drag) this.handlers.leave();
+  };
+
+  private readonly onWheel = (e: WheelEvent): void => {
+    if (this.disposed) return;
+    e.preventDefault();
+    const p = this.local(e);
+    this.handlers.zoom(normaliseWheel(e), p.x, p.y);
+  };
+
+  private readonly onContextMenu = (e: Event): void => {
+    e.preventDefault();
+  };
+
+  constructor(
+    private readonly el: HTMLElement,
+    private readonly handlers: ViewportInputHandlers,
+  ) {
+    el.addEventListener('pointerdown', this.onPointerDown);
+    el.addEventListener('pointermove', this.onPointerMove);
+    el.addEventListener('pointerup', this.onPointerUp);
+    el.addEventListener('pointercancel', this.onPointerUp);
+    el.addEventListener('pointerleave', this.onPointerLeave);
+    el.addEventListener('wheel', this.onWheel, { passive: false });
+    el.addEventListener('contextmenu', this.onContextMenu);
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.el.removeEventListener('pointerdown', this.onPointerDown);
+    this.el.removeEventListener('pointermove', this.onPointerMove);
+    this.el.removeEventListener('pointerup', this.onPointerUp);
+    this.el.removeEventListener('pointercancel', this.onPointerUp);
+    this.el.removeEventListener('pointerleave', this.onPointerLeave);
+    this.el.removeEventListener('wheel', this.onWheel);
+    this.el.removeEventListener('contextmenu', this.onContextMenu);
+    this.drag = null;
+  }
+}
+
+/** Converts a wheel event to a vertical delta in pixels, whatever the device reports. */
+function normaliseWheel(e: WheelEvent): number {
+  if (e.deltaMode === 1) return e.deltaY * 16;
+  if (e.deltaMode === 2) return e.deltaY * 800;
+  return e.deltaY;
+}

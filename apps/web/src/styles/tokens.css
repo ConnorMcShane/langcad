@@ -1,0 +1,90 @@
+/*
+ * Design tokens. Every colour, size and radius in the app comes from here.
+ * The dark theme is the default. [data-theme='light'] overrides the same names.
+ * viewport-palette.ts mirrors the grid and highlight colours for WebGL.
+ */
+:root {
+  color-scheme: dark;
+
+  --font-ui: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --fs-xs: 10.5px;
+  --fs-sm: 11.5px;
+  --fs-md: 12.5px;
+  --fs-lg: 14px;
+
+  --topbar-h: 38px;
+  --panel-header-h: 30px;
+  --row-h: 24px;
+  --status-h: 22px;
+  --radius: 4px;
+  --radius-lg: 7px;
+
+  --bg-chrome: #13161c;
+  --bg-panel: #1a1e26;
+  --bg-panel-raised: #212632;
+  --bg-hover: rgba(160, 180, 220, 0.09);
+  --bg-active: rgba(92, 150, 255, 0.16);
+  --bg-input: #12151b;
+  --bg-scrim: rgba(6, 8, 12, 0.55);
+
+  --border: #2a303c;
+  --border-strong: #3a4352;
+  --border-faint: #222834;
+
+  --text: #e6eaf1;
+  --text-2: #aab3c2;
+  --text-3: #7b8597;
+  --text-on-accent: #04101f;
+
+  --accent: #5c9bff;
+  --accent-strong: #3d84f5;
+  --accent-soft: rgba(92, 155, 255, 0.18);
+  --focus-ring: 0 0 0 2px rgba(92, 155, 255, 0.85);
+  --selection-amber: #f5b642;
+
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+
+  --viewport-bg-top: #1d2230;
+  --viewport-bg-bottom: #11141b;
+  --cube-face-bg: rgba(33, 39, 52, 0.82);
+  --cube-face-text: #d7deea;
+  --cube-face-hover: rgba(92, 155, 255, 0.32);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-chrome: #e9ecf2;
+  --bg-panel: #f6f7f9;
+  --bg-panel-raised: #ffffff;
+  --bg-hover: rgba(30, 60, 110, 0.07);
+  --bg-active: rgba(31, 111, 235, 0.12);
+  --bg-input: #ffffff;
+  --bg-scrim: rgba(20, 26, 38, 0.35);
+
+  --border: #d3d9e3;
+  --border-strong: #b9c2d0;
+  --border-faint: #e0e5ec;
+
+  --text: #1b2231;
+  --text-2: #4a5466;
+  --text-3: #7a8496;
+  --text-on-accent: #ffffff;
+
+  --accent: #1f6feb;
+  --accent-strong: #1a5fd0;
+  --accent-soft: rgba(31, 111, 235, 0.12);
+  --focus-ring: 0 0 0 2px rgba(31, 111, 235, 0.7);
+  --selection-amber: #e08a00;
+
+  --shadow-lg: 0 16px 40px rgba(20, 30, 50, 0.18), 0 2px 6px rgba(20, 30, 50, 0.08);
+  --shadow-sm: 0 1px 2px rgba(20, 30, 50, 0.08);
+
+  --viewport-bg-top: #fbfcfe;
+  --viewport-bg-bottom: #e4e9f1;
+  --cube-face-bg: rgba(255, 255, 255, 0.86);
+  --cube-face-text: #2a3446;
+  --cube-face-hover: rgba(31, 111, 235, 0.22);
+}
