@@ -3,7 +3,7 @@
  * box size and returns a positive volume, and it returns an invalid solid for NaN without an error,
  * so every number is checked here first.
  */
-import { KernelError } from './errors.js';
+import { DEGENERATE_CAUSE, INPUT_CAUSE, KernelError } from './errors.js';
 import type { PlanarProfile, Point2, ProfileLoop, ProfileSegment, Vec3 } from './types.js';
 
 /** Smallest length the kernel is asked to build (model millimetres). Below this, geometry is degenerate. */
@@ -18,11 +18,11 @@ export const CLOSE_TOL = 1e-6;
 const ARC_SAMPLES = 48;
 
 export function invalid(feature: string, message: string): KernelError {
-  return new KernelError({ reason: 'INVALID_INPUT', feature, message });
+  return new KernelError({ reason: 'INVALID_INPUT', feature, message, likelyCause: INPUT_CAUSE });
 }
 
 export function degenerate(feature: string, message: string): KernelError {
-  return new KernelError({ reason: 'DEGENERATE_GEOMETRY', feature, message });
+  return new KernelError({ reason: 'DEGENERATE_GEOMETRY', feature, message, likelyCause: DEGENERATE_CAUSE });
 }
 
 export function finite(feature: string, name: string, value: unknown): number {

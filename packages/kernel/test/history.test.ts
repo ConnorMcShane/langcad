@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { KernelSession } from '../src/session.js';
 import { close, rectProfile } from './helpers.js';
-import type { HistoryMapping, KernelResult, OutSubshape, ShapeToken, SubshapeAddr } from '../src/contract.js';
+import type { HistoryMapping, KernelResult, OutSubshape, ShapeToken } from '../src/contract.js';
 
 let s: KernelSession;
 beforeAll(async () => {
@@ -161,9 +161,15 @@ describe('extrude: which profile segment made which side face', () => {
       expect(gen.length, `profile edge ${edge}`).toBe(1);
       expect(gen[0]!.to.length).toBe(1);
     }
-    // The bottom cap is the profile face, modified; the top cap is generated from it.
-    expect(mapsOf(e, 0, 'face', 0, 'modified').length).toBe(1);
-    expect(mapsOf(e, 0, 'face', 0, 'generated').length).toBe(1);
+    // OCCT reports the profile face three ways. It is `modified` onto the bottom cap (firstShape), and
+    // `generated` onto the top cap (lastShape) and onto the solid. The bottom cap is also `same` by
+    // IsSame, because the sweep reuses the profile's surface. Assert each relation by its origin.
+    const bottomCap = mapsOf(e, 0, 'face', 0, 'modified');
+    expect(bottomCap.length).toBe(1);
+    expect(e.faces[bottomCap[0]!.to[0]!.index]!.origin).toBe('cap:bottom');
+    const faceGen = mapsOf(e, 0, 'face', 0, 'generated').filter((m) => m.to.some((t) => t.kind === 'face'));
+    expect(faceGen.length).toBe(1);
+    expect(e.faces[faceGen[0]!.to[0]!.index]!.origin).toBe('cap:top');
   });
 
   it('a full revolve generates the solid from the profile face and one face per segment', async () => {
@@ -188,12 +194,89 @@ describe('extrude: which profile segment made which side face', () => {
   });
 });
 
+describe('partial revolve caps', () => {
+  it('the profile face is modified onto the start cap and generated onto the end cap, by angle', async () => {
+    const profile = {
+      frame: { origin: [0, 0, 0] as const, xDir: [1, 0, 0] as const, normal: [0, 1, 0] as const },
+      outer: {
+        kind: 'path' as const,
+        start: [2, 0] as const,
+        segments: [
+          { kind: 'line' as const, to: [4, 0] as const, label: 'bottom' },
+          { kind: 'line' as const, to: [4, 5] as const, label: 'outer' },
+          { kind: 'line' as const, to: [2, 5] as const, label: 'top' },
+          { kind: 'line' as const, to: [2, 0] as const, label: 'inner' },
+        ],
+      },
+    };
+    const f = await s.run({ op: 'profileFace', profile }, []);
+    const r = await s.run({ op: 'revolve', origin: [0, 0, 0], direction: [0, 0, 1], angle: Math.PI / 2 }, [f.shape]);
+    // Pappus: area 10 times the centroid's path length 3 * (pi/2) gives 15 pi.
+    close(s.properties(r.shape).volume, 15 * Math.PI, 1e-9);
+    expect(r.faces.length).toBe(6);
+    // The start cap lies at the profile (y = 0); the end cap lies at 90 degrees (x = 0, y = 3).
+    const start = mapsOf(r, 0, 'face', 0, 'modified');
+    expect(start.length).toBe(1);
+    const startCap = r.faces[start[0]!.to[0]!.index]!;
+    expect(startCap.origin).toBe('cap:bottom');
+    close(startCap.fingerprint.centroid[1], 0, 0, 1e-9);
+    const end = mapsOf(r, 0, 'face', 0, 'generated').filter((m) => m.to.some((t) => t.kind === 'face'));
+    expect(end.length).toBe(1);
+    const endCap = r.faces[end[0]!.to[0]!.index]!;
+    expect(endCap.origin).toBe('cap:top');
+    close(endCap.fingerprint.centroid[0], 0, 0, 1e-9);
+    close(endCap.fingerprint.centroid[1], 3, 1e-9);
+    everyInputAccounted(r, 0, 1, 4);
+  });
+});
+
+describe('unify', () => {
+  it('two fused cubes with a coplanar seam: 10 faces merge to 6; the seam edges are deleted', async () => {
+    const a = await s.run({ op: 'box', x: 10, y: 10, z: 10 }, []);
+    const b0 = await s.run({ op: 'box', x: 10, y: 10, z: 10 }, []);
+    const b = await s.run({ op: 'translate', x: 10, y: 0, z: 0 }, [b0.shape]);
+    const fused = await s.run({ op: 'fuse' }, [a.shape, b.shape]);
+    expect(fused.faces.length).toBe(10);
+    const u = await s.run({ op: 'unify' }, [fused.shape]);
+    expect(u.faces.length).toBe(6);
+    close(s.properties(u.shape).volume, 2000, 1e-9);
+    expect(s.properties(u.shape).valid).toBe(true);
+
+    // Every input face has a modified relation onto a result face.
+    for (const f of fused.faces) expect(mapsOf(u, 0, 'face', f.index, 'modified').length, `face ${f.index}`).toBe(1);
+    // The two top halves (z = 10, 100 mm^2 each) merge into one 200 mm^2 face: both map to the same result face.
+    const topHalves = fused.faces.filter((f) => f.fingerprint.geom === 'plane' && Math.abs(f.fingerprint.centroid[2] - 10) < 1e-6);
+    expect(topHalves.length).toBe(2);
+    const targets = topHalves.map((f) => mapsOf(u, 0, 'face', f.index, 'modified')[0]!.to[0]!.index);
+    expect(targets[0]).toBe(targets[1]);
+    // A missing area is NaN here, so the close check fails rather than passing silently.
+    close(u.faces[targets[0]!]!.fingerprint.area ?? Number.NaN, 200, 1e-9);
+    // The four seam edges lie on the x = 10 plane (length 10) and are removed; no face is deleted.
+    const seams = fused.edges.filter((e) => Math.abs(e.fingerprint.centroid[0] - 10) < 1e-6);
+    expect(seams.length).toBe(4);
+    for (const seam of seams) {
+      close(seam.fingerprint.length ?? 0, 10, 1e-9);
+      expect(mapsOf(u, 0, 'edge', seam.index, 'deleted').length, `seam edge ${seam.index}`).toBe(1);
+    }
+    expect(u.history.filter((m) => m.relation === 'deleted' && m.from.kind === 'face').length).toBe(0);
+  });
+});
+
 describe('shell', () => {
-  it('removing the top face deletes it; the other faces are modified into the walls', async () => {
+  it('removing the top face: OCCT reports it modified onto the wall rim in the same plane, not deleted', async () => {
     const b = await s.run({ op: 'box', x: 20, y: 20, z: 10 }, []);
     const top = find(b.faces, isPlane(10), 'top face');
     const sh = await s.run({ op: 'shell', thickness: 1, faces: [{ input: 0, kind: 'face', index: top }] }, [b.shape]);
-    expect(mapsOf(sh, 0, 'face', top, 'deleted').length).toBe(1);
+    expect(mapsOf(sh, 0, 'face', top, 'deleted').length).toBe(0);
+    const rim = mapsOf(sh, 0, 'face', top, 'modified');
+    expect(rim.length).toBe(1);
+    const target = sh.faces[rim[0]!.to[0]!.index]!;
+    // The rim is the 20 x 20 top minus the 18 x 18 opening: in the plane z = 10, area 400 - 324 = 76.
+    expect(target.fingerprint.geom).toBe('plane');
+    expect(target.fingerprint.centroid[2]).toBeCloseTo(10, 6);
+    expect(target.fingerprint.area).toBeCloseTo(76, 6);
+    // Volume is the 20 x 20 x 10 box minus the inner 18 x 18 x 9 cavity: 4000 - 2916.
+    close(s.properties(sh.shape).volume, 1084, 1e-9);
     everyInputAccounted(sh, 0, 6, 12);
   });
 });

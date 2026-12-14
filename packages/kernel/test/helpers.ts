@@ -1,7 +1,6 @@
 /** Shared test helpers. Every test runs the real kernel (occt-wasm 5.27.0) in Node. */
 import { KernelSession } from '../src/session.js';
 import type { Vec3, PlanarProfile } from '../src/types.js';
-import type { ShapeToken } from '../src/contract.js';
 import { expect } from 'vitest';
 
 export async function session(): Promise<KernelSession> {
@@ -33,12 +32,3 @@ export function close(actual: number, expected: number, relTol = 1e-6, absTol = 
 export function sameVec(a: Vec3, b: Vec3, tol = 1e-6): void {
   for (let i = 0; i < 3; i++) close(a[i]!, b[i]!, 0, tol);
 }
-
-/** Extrude a rectangle into a box-like prism and return its token. */
-export async function prism(s: KernelSession, w: number, h: number, d: number): Promise<ShapeToken> {
-  const f = await s.run({ op: 'profileFace', profile: rectProfile(0, 0, w, h) }, []);
-  const e = await s.run({ op: 'extrude', mode: { kind: 'oneSide', distance: d } }, [f.shape]);
-  return e.shape;
-}
-
-export const UNIT_BOX = 'box';

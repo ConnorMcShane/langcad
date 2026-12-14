@@ -110,26 +110,42 @@ describe('profiles and sweeps', () => {
     expect(s.properties(e.shape).faces).toBe(4);
   });
 
-  it('half disc with an 8-point interpolated spline: area within 2e-4 of pi r^2 / 2 (measured 1.6e-4)', async () => {
+  it('half disc by interpolated splines: the relative area error converges as points are added', async () => {
+    // Spline from the start (0, -r) through n points on the circle to the top (0, r); a line closes it.
+    // Each row is [interior points, bound on the relative error]. Measured: 3 -> 4.4e-3, 7 -> 1.6e-4, 15 -> 3.4e-6.
     const r = 5;
-    const q = (a: number): [number, number] => [r * Math.cos(a), r * Math.sin(a)];
-    // The spline runs from the start (0, -r) through points on the circle to the top (0, r); a line closes it.
-    const through = [-3, -2, -1, 0, 1, 2, 3].map((k) => q((k * Math.PI) / 8)).concat([[0, r] as [number, number]]);
-    const profile = {
-      frame: { origin: [0, 0, 0] as const, xDir: [1, 0, 0] as const, normal: [0, 0, 1] as const },
-      outer: {
-        kind: 'path' as const,
-        start: [0, -r] as const,
-        segments: [
-          { kind: 'spline' as const, through },
-          { kind: 'line' as const, to: [0, -r] as const },
-        ],
-      },
-    };
-    const f = await s.run({ op: 'profileFace', profile }, []);
-    const area = s.properties(f.shape).area;
     const exact = (Math.PI * r * r) / 2;
-    expect(Math.abs(area - exact) / exact).toBeLessThan(2e-4);
+    const rows: [number, number][] = [
+      [3, 5e-3],
+      [7, 2e-4],
+      [15, 1e-5],
+    ];
+    const errors: number[] = [];
+    for (const [n, bound] of rows) {
+      const through: [number, number][] = [];
+      for (let k = 1; k <= n; k++) {
+        const a = -Math.PI / 2 + (k * Math.PI) / (n + 1);
+        through.push([r * Math.cos(a), r * Math.sin(a)]);
+      }
+      through.push([0, r]);
+      const profile = {
+        frame: { origin: [0, 0, 0] as const, xDir: [1, 0, 0] as const, normal: [0, 0, 1] as const },
+        outer: {
+          kind: 'path' as const,
+          start: [0, -r] as const,
+          segments: [
+            { kind: 'spline' as const, through },
+            { kind: 'line' as const, to: [0, -r] as const },
+          ],
+        },
+      };
+      const f = await s.run({ op: 'profileFace', profile }, []);
+      const err = Math.abs(s.properties(f.shape).area - exact) / exact;
+      errors.push(err);
+      expect(err, `${n} interior points`).toBeLessThan(bound);
+    }
+    // Refining the points must shrink the error at every step, not just sit under a threshold.
+    for (let i = 1; i < errors.length; i++) expect(errors[i]!).toBeLessThan(errors[i - 1]!);
   });
 
   it('a profile on a tilted frame extrudes along its normal', async () => {

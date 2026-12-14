@@ -94,6 +94,7 @@ function reasonFor(feature: string, e: unknown): KernelReason {
     revolve: 'CONSTRUCTION_FAILED',
     primitive: 'CONSTRUCTION_FAILED',
     profile: 'CONSTRUCTION_FAILED',
+    measure: 'INVALID_RESULT',
   };
   if (byFeature[feature]) return byFeature[feature]!;
   if (e instanceof OcctError) {
@@ -329,32 +330,42 @@ export class OcctAdapter {
 
   // ---- measurement --------------------------------------------------------------------------
 
+  /** Queries on a body. A library failure here means the body has no usable geometry; it becomes a typed error. */
+  private measure<T>(fn: () => T): T {
+    return this.run('measure', fn);
+  }
+
   volume(h: Handle): number {
-    return this.#k.getVolume(h as never);
+    return this.measure(() => this.#k.getVolume(h as never));
   }
   area(h: Handle): number {
-    return this.#k.getSurfaceArea(h as never);
+    return this.measure(() => this.#k.getSurfaceArea(h as never));
   }
   length(h: Handle): number {
-    return this.#k.getLength(h as never);
+    return this.measure(() => this.#k.getLength(h as never));
   }
   centerOfMass(h: Handle): Vec3 {
-    return t(this.#k.getCenterOfMass(h as never));
+    return this.measure(() => t(this.#k.getCenterOfMass(h as never)));
   }
   surfaceCenter(face: Handle): Vec3 {
-    return t(this.#k.getSurfaceCenterOfMass(face as never));
+    return this.measure(() => t(this.#k.getSurfaceCenterOfMass(face as never)));
   }
   linearCenter(edge: Handle): Vec3 {
-    return t(this.#k.getLinearCenterOfMass(edge as never));
+    return this.measure(() => t(this.#k.getLinearCenterOfMass(edge as never)));
   }
   bbox(h: Handle): { min: Vec3; max: Vec3 } {
-    const b = this.#k.getBoundingBox(h as never, { precise: true });
-    return { min: [b.xmin, b.ymin, b.zmin], max: [b.xmax, b.ymax, b.zmax] };
+    return this.measure(() => {
+      const b = this.#k.getBoundingBox(h as never, { precise: true });
+      return { min: [b.xmin, b.ymin, b.zmin], max: [b.xmax, b.ymax, b.zmax] };
+    });
   }
   vertexPoint(vertex: Handle): Vec3 {
-    return t(this.#k.vertexPosition(vertex as never));
+    return this.measure(() => t(this.#k.vertexPosition(vertex as never)));
   }
   surface(face: Handle): RawSurface {
+    return this.measure(() => this.#surface(face));
+  }
+  #surface(face: Handle): RawSurface {
     const kind = this.#k.surfaceType(face as never);
     const d = this.#k.surfaceData(face as never);
     const out: RawSurface = { kind };
@@ -379,6 +390,9 @@ export class OcctAdapter {
     return t(this.#k.surfaceNormal(face as never, (uv.uMin + uv.uMax) / 2, (uv.vMin + uv.vMax) / 2));
   }
   curve(edge: Handle): RawCurve {
+    return this.measure(() => this.#curve(edge));
+  }
+  #curve(edge: Handle): RawCurve {
     const kind = this.#k.curveType(edge as never);
     const out: RawCurve = { kind };
     if (kind === 'circle' || kind === 'ellipse') {
@@ -394,8 +408,10 @@ export class OcctAdapter {
     return out;
   }
   curveMidpoint(edge: Handle): Vec3 {
-    const p = this.#k.curveParameters(edge as never);
-    return t(this.#k.curvePointAtParam(edge as never, (p.first + p.last) / 2));
+    return this.measure(() => {
+      const p = this.#k.curveParameters(edge as never);
+      return t(this.#k.curvePointAtParam(edge as never, (p.first + p.last) / 2));
+    });
   }
 
   // ---- tessellation -------------------------------------------------------------------------

@@ -1,11 +1,31 @@
-// Test-only page: runs the kernel worker in Chromium and publishes results and timings on window.__kernelProbe.
-import { createKernelClient, type KernelClient } from '../src/index.js';
-import type { BodyRef } from './types.js';
+// Test-only page: runs the kernel worker in Chromium. It publishes results on window.__kernelProbe for the
+// Playwright spec in e2e/worker.e2e.ts. Every round checks the cut volume against the analytic value, and
+// releases every token it made.
+import { createKernelClient, type KernelClient, type ShapeToken } from '../src/index.js';
 
 const out = document.getElementById('out')!;
-const timings: Record<string, number> = {};
+const ROUNDS = 20;
+/** Analytic volume of a 20 x 20 x 10 box with a through hole of r = 4 (height 10): 4000 - 16 pi 10. */
+const CUT_VOLUME = 4000 - 16 * Math.PI * 10;
 
-/** Main-thread ticker: the longest gap between timer ticks while the worker is busy. */
+type Probe = {
+  ready: boolean;
+  timings: Record<string, number[]>;
+  rounds: number;
+  cutVolume?: number;
+  faces?: number;
+  triangles?: number;
+  historyMappings?: number;
+  maxGapMs?: number;
+  ticks?: number;
+  sessionId?: string;
+  error?: string;
+};
+
+const probe: Probe = { ready: false, timings: {}, rounds: 0 };
+(window as unknown as { __kernelProbe: Probe }).__kernelProbe = probe;
+
+/** Main-thread ticker: the longest gap between timer ticks. A busy main thread shows up as a long gap. */
 function startTicker(): () => { maxGapMs: number; ticks: number } {
   let last = performance.now();
   let maxGap = 0;
@@ -28,45 +48,57 @@ function startTicker(): () => { maxGapMs: number; ticks: number } {
 async function time<T>(name: string, fn: () => Promise<T>): Promise<T> {
   const t0 = performance.now();
   const v = await fn();
-  timings[name] = performance.now() - t0;
+  (probe.timings[name] ??= []).push(performance.now() - t0);
   return v;
 }
 
-async function run(client: KernelClient) {
-  const box = await time('box', () => client.run({ op: 'box', x: 20, y: 20, z: 10 }, []));
-  const cyl = await time('cylinder', () => client.run({ op: 'cylinder', radius: 4, height: 12 }, []));
-  void (cyl as unknown as BodyRef);
-  const cut = await time('cutWithHistory', () => client.run({ op: 'cut' }, [box.shape, cyl.shape]));
-  const props = await client.properties(cut.shape);
-  const tess = await time('tessellate', () => client.tessellate(cut.shape, 0.05, 0.5));
-  return { cutVolume: props.volume, faces: props.faces, triangles: tess.triangleCount, historyMappings: cut.history.length };
+async function round(client: KernelClient): Promise<void> {
+  const made: ShapeToken[] = [];
+  try {
+    const box = await time('box', () => client.run({ op: 'box', x: 20, y: 20, z: 10 }, []));
+    made.push(box.shape);
+    const cyl0 = await time('cylinder', () => client.run({ op: 'cylinder', radius: 4, height: 12 }, []));
+    made.push(cyl0.shape);
+    const tool = await time('translate', () => client.run({ op: 'translate', x: 10, y: 10, z: -1 }, [cyl0.shape]));
+    made.push(tool.shape);
+    const cut = await time('cut', () => client.run({ op: 'cut' }, [box.shape, tool.shape]));
+    made.push(cut.shape);
+    const props = await time('properties', () => client.properties(cut.shape));
+    const tess = await time('tessellate', () => client.tessellate(cut.shape, 0.05, 0.5));
+    if (Math.abs(props.volume - CUT_VOLUME) > 1e-6) {
+      throw new Error(`cut volume ${props.volume}, expected ${CUT_VOLUME}`);
+    }
+    probe.cutVolume = props.volume;
+    probe.faces = props.faces;
+    probe.triangles = tess.triangleCount;
+    probe.historyMappings = cut.history.length;
+  } finally {
+    for (const t of made) await client.release(t);
+  }
 }
 
 const client = createKernelClient({
-  onCrash: (e) => ((window as unknown as { __kernelProbe: { crash?: string } }).__kernelProbe.crash = e.message),
+  onCrash: (e) => {
+    probe.error = `worker crashed: ${e.message}`;
+  },
 });
-(window as unknown as { __kernelProbe: unknown }).__kernelProbe = { timings, ready: false };
 
 const stop = startTicker();
-const t0 = performance.now();
 try {
-  // Several rounds keep the worker busy long enough to observe the main thread.
-  let summary: unknown = null;
-  for (let i = 0; i < 20; i++) summary = await run(client);
-  const ticker = stop();
-  const probe = {
-    timings,
-    ready: true,
-    summary,
-    totalMs: performance.now() - t0,
-    ticker,
-    sessionId: client.sessionId,
-  };
-  Object.assign((window as unknown as { __kernelProbe: object }).__kernelProbe, probe);
-  out.textContent = JSON.stringify(probe, null, 2);
+  for (let i = 0; i < ROUNDS; i++) {
+    await round(client);
+    probe.rounds = i + 1;
+  }
+  const gap = stop();
+  probe.maxGapMs = gap.maxGapMs;
+  probe.ticks = gap.ticks;
+  probe.sessionId = client.sessionId;
+  const stats = await client.stats();
+  if (stats.tokens !== 0) probe.error = `tokens left after rounds: ${stats.tokens}`;
 } catch (e) {
   stop();
-  const message = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
-  Object.assign((window as unknown as { __kernelProbe: object }).__kernelProbe, { ready: true, error: message });
-  out.textContent = message;
+  probe.error = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+} finally {
+  probe.ready = true;
+  out.textContent = JSON.stringify(probe, null, 2);
 }

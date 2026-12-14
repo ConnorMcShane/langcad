@@ -111,8 +111,15 @@ export class KernelClient implements GeometryKernel {
     return this.#call('exportStl', [token, linearDeflection], options);
   }
 
+  /**
+   * The bytes are moved to the worker, not copied. If `bytes` is the whole of its buffer, that buffer is
+   * detached in this thread afterwards. A view into a larger buffer is copied first, so the rest of that
+   * buffer stays usable.
+   */
   importStl(bytes: Uint8Array, options: CallOptions = {}): Promise<ShapeToken> {
-    return this.#call('importStl', [bytes], options, [bytes.buffer as ArrayBuffer]);
+    const whole = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength;
+    const owned = whole ? bytes : bytes.slice();
+    return this.#call('importStl', [owned], options, [owned.buffer as ArrayBuffer]);
   }
 
   // ---- transport ----------------------------------------------------------------------------

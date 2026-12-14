@@ -4,7 +4,7 @@
  * Everything created on the way is released before the call returns, on success or failure.
  */
 import { OcctAdapter, type Handle, type RawEvolution } from './occt/adapter.js';
-import { KernelError, likelyCauseFor } from './errors.js';
+import { KernelError, likelyCauseFor, type KernelReason } from './errors.js';
 import { decodeHistory, type DecodedHistory } from './history.js';
 import { assembleTessellation } from './tessellation.js';
 import { checkProfile, degenerate, invalid, length, nonZeroDistance, point2, unitVec3, vec3 } from './validate.js';
@@ -14,6 +14,17 @@ import type { ExtrudeMode, PlanarProfile, Properties, ProfileLoop, TessellationR
 export type { Handle } from './occt/adapter.js';
 
 const SHELL_TOLERANCE = 1e-6;
+
+/** The failure reason when an operation leaves no faces at all. */
+const EMPTY_RESULT_REASON: Readonly<Record<'fuse' | 'cut' | 'intersect' | 'fillet' | 'chamfer' | 'shell' | 'unify', KernelReason>> = {
+  fuse: 'BOOLEAN_FAILED',
+  cut: 'BOOLEAN_FAILED',
+  intersect: 'BOOLEAN_FAILED',
+  fillet: 'FILLET_FAILED',
+  chamfer: 'CHAMFER_FAILED',
+  shell: 'SHELL_FAILED',
+  unify: 'INVALID_RESULT',
+};
 
 /** Owns handles created during one operation. Released on close unless kept; a failed call releases kept ones too. */
 export class Scope {
@@ -441,6 +452,15 @@ export class Kernel {
     s.own(raw.result);
     // Booleans and edge features return a compound around one solid. Hand out the solid, and remap history.
     const unwrapped = this.#unwrapSingleSolid(raw.result, s);
+    // A tangent contact (two solids meeting at one point, edge or face) can leave no solid at all.
+    // Report it as the operation's failure rather than handing out an empty shape.
+    if (this.#occt.subShapeCount(unwrapped.body, 'face') === 0) {
+      throw new KernelError({
+        reason: EMPTY_RESULT_REASON[operation],
+        feature,
+        message: `${operation} left no faces: the result is empty`,
+      });
+    }
     if (!this.#occt.isValid(unwrapped.body)) {
       throw new KernelError({ reason: 'INVALID_RESULT', feature, message: `${operation} produced a shape that fails validity` });
     }

@@ -72,30 +72,6 @@ export interface Properties {
   vertices: number;
 }
 
-export type SurfaceKind = 'plane' | 'cylinder' | 'cone' | 'sphere' | 'torus' | 'bspline' | 'other';
-export type CurveKind = 'line' | 'circle' | 'ellipse' | 'bspline' | 'other';
-
-/** Face and edge descriptors used for picking and reference matching. Positions are transient. */
-export interface FaceDescriptor {
-  index: number;
-  surface: SurfaceKind;
-  area: number;
-  centroid: Vec3;
-  normal: Vec3;
-  axis?: Vec3;
-  radius?: number;
-  fingerprint: string;
-}
-
-export interface EdgeDescriptor {
-  index: number;
-  curve: CurveKind;
-  length: number;
-  centroid: Vec3;
-  radius?: number;
-  axis?: Vec3;
-  fingerprint: string;
-}
 
 /** Triangle mesh and edge polylines with maps back to topology. All arrays are typed and transferable. */
 export interface TessellationResult {

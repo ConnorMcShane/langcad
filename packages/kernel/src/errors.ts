@@ -149,7 +149,16 @@ export const LIKELY_CAUSE: Readonly<Record<string, string>> = {
   exportStep: 'The shape holds no geometry the STEP writer accepts.',
   exportStl: 'The shape is empty, or it has no triangulation at this deflection.',
   history: 'An operation produced an edge or face the history could not match to its inputs.',
+  measure: 'The body has no usable geometry, usually because an earlier operation produced an empty result.',
 };
+
+/** Cause for a value that is missing, not finite, or outside the range the kernel builds. */
+export const INPUT_CAUSE =
+  'A value is missing, not a finite number, or outside the range the kernel builds (1e-6 mm to 1e6 mm). Check the number and its unit (mm).';
+
+/** Cause for geometry with no length, area or direction: repeated points, zero-length segments, zero vectors. */
+export const DEGENERATE_CAUSE =
+  'Two points coincide, or a segment, arc, or vector has no length. Remove the repeated point, or give the vector a length.';
 
 export function likelyCauseFor(feature: string): string {
   return LIKELY_CAUSE[feature] ?? 'The kernel rejected the input. Check the parameters, then try a simpler input.';

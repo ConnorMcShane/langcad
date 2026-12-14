@@ -30,8 +30,6 @@ export type {
   ExtrudeMode,
   BoundingBox,
   Properties,
-  SurfaceKind,
-  CurveKind,
   TessellationResult,
 } from './types.js';
 export { MIN_LENGTH, MAX_LENGTH } from './validate.js';
