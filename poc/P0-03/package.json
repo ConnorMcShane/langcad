@@ -1,0 +1,23 @@
+{
+  "name": "p0-03-brepjs-poc",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "P0-03 brepjs investigation: hands-on checks in Node",
+  "scripts": {
+    "check": "node --expose-gc scripts/run-all.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "sizes": "node bundle/measure.mjs",
+    "browser": "npm run check --prefix browser"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "brepjs": "20.32.2",
+    "occt-wasm": "5.27.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

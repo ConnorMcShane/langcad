@@ -1,0 +1,15 @@
+import { parentPort } from 'node:worker_threads';
+import { init_planegcs_module, GcsWrapper, Algorithm, DebugMode } from '@salusoft89/planegcs';
+const t0 = performance.now();
+const mod = await init_planegcs_module();
+const loadMs = performance.now() - t0;
+const w = new GcsWrapper(new mod.GcsSystem(), mod);
+w.debug_mode = DebugMode.NoDebug;
+w.push_primitive({ id: '0', type: 'point', x: 0, y: 0, fixed: false } as never);
+w.push_primitive({ id: '1', type: 'point', x: 9, y: 1, fixed: false } as never);
+w.push_primitive({ id: 'd', type: 'p2p_distance', p1_id: '0', p2_id: '1', distance: 10 } as never);
+w.push_primitive({ id: 'c', type: 'coordinate_x', p_id: '0', x: 0 } as never);
+const st = w.solve(Algorithm.DogLeg);
+w.apply_solution();
+const p = w.sketch_index.get_primitive('1') as { x: number; y: number };
+parentPort!.postMessage({ inWorker: true, loadMs: Math.round(loadMs), status: st, p1: [p.x, p.y], dof: w.gcs.dof() });

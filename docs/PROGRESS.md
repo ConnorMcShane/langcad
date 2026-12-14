@@ -2,7 +2,7 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-**Current phase:** 0, research and architecture validation. Nothing has been started.
+**Current phase:** 0, research and architecture validation. Wave 1 is running.
 
 ## Mission board
 
@@ -12,19 +12,19 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 
 | ID | Mission | Agent | Depends on | Status |
 |---|---|---|---|---|
-| P0-00 | Run `git init` if needed, add `.gitignore` (including `.claude/worktrees/` and `node_modules/`), make the first commit. Worktrees need it. | `integrator` | - | ready |
+| P0-00 | Run `git init` if needed, add `.gitignore` (including `.claude/worktrees/` and `node_modules/`), make the first commit. Worktrees need it. | `integrator` | - | merged |
 
 ### Wave 1: research and app shell (4 at a time, in this order)
 
 | ID | Mission | Agent | Depends on | Status |
 |---|---|---|---|---|
-| P0-S1 | Runnable app shell and workspace, so there is always a local build | `frontend-engineer` | P0-00 | ready |
-| P0-01 | OCCT bindings: occt-wasm, OpenCascade.js, direct compile, others (4.1) | `researcher` | P0-00 | ready |
-| P0-03 | brepjs special investigation (4.1) | `researcher` | P0-00 | ready |
-| P0-05 | Sketch solvers: SolveSpace, planegcs, others, custom (4.2) | `researcher` | P0-00 | ready |
-| P0-08 | Parametric architecture and topological naming (4.3) | `researcher` | P0-00 | ready |
+| P0-S1 | Runnable app shell and workspace, so there is always a local build | `frontend-engineer` | P0-00 | running |
+| P0-01 | OCCT bindings: occt-wasm, OpenCascade.js, direct compile, others (4.1) | `researcher` | P0-00 | running |
+| P0-03 | brepjs special investigation (4.1) | `researcher` | P0-00 | done |
+| P0-05 | Sketch solvers: SolveSpace, planegcs, others, custom (4.2) | `researcher` | P0-00 | done |
+| P0-08 | Parametric architecture and topological naming (4.3) | `researcher` | P0-00 | running |
 | P0-10 | Viewport rendering, picking and selection (4.5) | `researcher` | P0-00 | ready |
-| P0-11 | LLM provider abstraction, llama.cpp and local models (4.6, 4.7) | `researcher` | P0-00 | ready |
+| P0-11 | LLM provider abstraction, llama.cpp and local models (4.6, 4.7) | `researcher` | P0-00 | running |
 | P0-13 | Image-to-CAD feasibility (4.8) | `researcher` | P0-00 | ready |
 | P0-14 | Licence audit (4.9) | `researcher` | P0-01, 03, 05 | blocked |
 

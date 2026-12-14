@@ -1,0 +1,10 @@
+import { init, box, cylinder, cut, measureVolume, getKernelCapabilities } from 'brepjs';
+const t0 = performance.now();
+const kid = await init();
+console.log('kernel', kid, 'init ms', (performance.now() - t0).toFixed(0));
+const b = box(40, 20, 10);
+const c = cylinder(5, 30, { at: [20, 10, -5] });
+const r = cut(b, c);
+console.log('cut ok?', r.ok, r.ok ? '' : r.error);
+if (r.ok) console.log('vol', measureVolume(r.value));
+console.log(JSON.stringify(getKernelCapabilities(), null, 1).slice(0, 1500));

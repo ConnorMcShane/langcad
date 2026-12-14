@@ -1,0 +1,429 @@
+{
+  "generated": "2026-12-14T21:02:19.657Z",
+  "pass": 90,
+  "fail": 2,
+  "results": {
+    "01-solids.mjs": {
+      "exitCode": 0,
+      "rows": [
+        {
+          "pass": true,
+          "line": "[PASS] solids / box minus cylinder volume measured=7214.6018 analytic=7214.6018 relErrPct=1.2606305e-14 tolPct=0.01"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] solids / box minus cylinder timing coldMs=66.84675 medianMs=3.309167"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] solids / fillet 4 vertical edges r=2 volume measured=7965.6637 analytic=7965.6637 relErrPct=1.1417689e-14 tolPct=0.01"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] solids / fillet timing coldMs=36.506667 medianMs=4.700291"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] solids / chamfer 4 vertical edges d=2 volume measured=7920 analytic=7920 relErrPct=1.1483519e-14 tolPct=0.01"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] solids / chamfer timing coldMs=4.29025 medianMs=3.8075"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] solids / shell (open top, wall 1) volume measured=1844 analytic=1844 relErrPct=9.8643677e-14 tolPct=0.05"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] solids / shell timing coldMs=34.048792 medianMs=9.328875"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] solids / revolve annulus 5..10 x 20 volume measured=4712.389 analytic=4712.389 relErrPct=0 tolPct=0.05"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] solids / revolve timing coldMs=11.124625 medianMs=0.697416"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] solids / ruled loft frustum volume measured=14000 analytic=14000 relErrPct=0 tolPct=0.05"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] solids / loft timing coldMs=16.289542 medianMs=2.14525"
+        }
+      ],
+      "stderrTail": ""
+    },
+    "02-sketch-sweep-thread.mjs": {
+      "exitCode": 0,
+      "rows": [
+        {
+          "pass": true,
+          "line": "[PASS] sketch-sweep-thread / sketch L-profile with hole, extruded 4 volume measured=2286.9027 analytic=2286.9027 relErrPct=0 tolPct=0.05"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] sketch-sweep-thread / sketch extrude timing coldMs=41.057417 medianMs=2.57475"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] sketch-sweep-thread / helical pipe sweep volume (pi*rc^2*L) measured=792.0646 analytic=792.06441 relErrPct=0.000023881082 tolPct=1"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] sketch-sweep-thread / helical sweep validity note=\"isValid()\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] sketch-sweep-thread / helical sweep timing coldMs=68.086958 medianMs=31.890875"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] sketch-sweep-thread / thread() ridge volume, sectionsPerTurn=20 vs exact helicoid measured=163.53179 analytic=166.25308 relErrPct=1.6368357 tolPct=2.5"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] sketch-sweep-thread / thread() chord-model prediction, sectionsPerTurn=20 predictedByChordModel=163.51833 measured=163.53179 note=\"informational\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] sketch-sweep-thread / thread() validity, sectionsPerTurn=20 coldMs=81.8175 medianMs=57.481"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] sketch-sweep-thread / thread() ridge volume, sectionsPerTurn=40 vs exact helicoid measured=165.57024 analytic=166.25308 relErrPct=0.41072648 tolPct=2.5"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] sketch-sweep-thread / thread() chord-model prediction, sectionsPerTurn=40 predictedByChordModel=165.56939 measured=165.57024 note=\"informational\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] sketch-sweep-thread / thread() validity, sectionsPerTurn=40 coldMs=126.96842 medianMs=94.200834"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] sketch-sweep-thread / thread() ridge volume, sectionsPerTurn=80 vs exact helicoid measured=166.08221 analytic=166.25308 relErrPct=0.10277668 tolPct=0.5"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] sketch-sweep-thread / thread() chord-model prediction, sectionsPerTurn=80 predictedByChordModel=166.08216 measured=166.08221 note=\"informational\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] sketch-sweep-thread / thread() validity, sectionsPerTurn=80 coldMs=187.79617 medianMs=185.00646"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] sketch-sweep-thread / kernel capabilities caps={\"exact\":true,\"brepExport\":true,\"exactMeasurement\":true,\"tessellationModel\":\"extract-time\",\"nativeHistory\":true,\"sewKeepsOrientation\":true,\"placementSharesGeometry\":true}"
+        }
+      ],
+      "stderrTail": ""
+    },
+    "03-mesh-io.mjs": {
+      "exitCode": 0,
+      "rows": [
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / reference solid faces faces=7 note=\"box has 6 faces; the bore adds one cylindrical face, so 7 expected\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / mesh face groups cover all triangles triangles=520 groupTriangles=520 groups=7"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / mesh faceId values are kernel hashes (transient) sampleFaceIds=[1287673467,503743161,759721308] note=\"faceId = faceHash from the kernel; not persistent\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / mesh triangle area vs analytic surface area measured=2957.1122 analytic=2957.0796 relErrPct=0.0011005246 tolPct=0.5"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / kernel measureArea vs analytic surface area measured=2957.0796 analytic=2957.0796 relErrPct=0 tolPct=0.01"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / mesh timing (tol 0.01) coldMs=15.672333 medianMs=0.815208 triangles=520"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / STEP blob size bytes=19029 type=\"application/step\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / STEP re-import volume vs original measured=7214.6018 analytic=7214.6018 relErrPct=3.9079545e-13 tolPct=0.001"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / STEP re-import face count faces=7"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / STEP export timing coldMs=42.578125 medianMs=4.473083"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / STEP import timing coldMs=89.291041 medianMs=11.15025"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / STL binary size = 84 + 50*triangles bytes=26084 triangles=520"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / STL default export format startsWith=\"solid\" bytes=95449 facets=520"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / STL re-import volume (sewn) vs original measured=7214.9273 analytic=7214.6018 relErrPct=0.0045112297 tolPct=1"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / 3MF is a zip container (PK signature) bytes=62023"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / 3MF re-import volume vs original measured=7214.9273 analytic=7214.6018 relErrPct=0.0045112297 tolPct=1"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] mesh-io / 3MF export timing coldMs=5.32325 medianMs=3.093709"
+        }
+      ],
+      "stderrTail": ""
+    },
+    "04-refs-history-errors.mjs": {
+      "exitCode": 0,
+      "rows": [
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / ref to box:top resolves on the source shape roleNames=\"box:back,box:bottom,box:front,box:left,box:right,box:top\" resolvedOk=true reason=undefined"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / ref survives parameter edit by semantic name (box height 10->12) reason=undefined"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / top-face ref survives fillet via evolution roles reason=undefined modifiedCount=6 generatedCount=0"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / derived fillet-face ref resolves on the filleted source reason=undefined surfaceType={\"ok\":true,\"value\":\"CYLINDRE\"}"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / derived fillet-face ref survives parameter edit (rebuilt shape, h=12) reason=undefined"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / top-face ref reports broken after top is removed by shell reason=\"deleted\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / mesh faceId across identical rebuild (informational) sameIdsOnIdenticalRebuild=false idsA=[1287673467,830395340,503743161,75450432,918982828,134914176] idsB0=[700327374,1698679020,1548265881,1399028221,1644453913,1993124701] note=\"hashes differ between two identical builds, so they cannot serve as references\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / mesh faceId changes after parameter edit idsA=[1287673467,830395340,503743161,75450432,918982828,134914176] idsB=[800314471,1270735018,510551558,463940684,2039692578,1989490688] note=\"raw faceIds are not persistent references\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / history replay succeeds steps=2 error=undefined"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / replayed fillet volume (r=2) measured=7965.6637 analytic=7965.6637 relErrPct=1.1417689e-14 tolPct=0.01"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / modifyStep replays from the edited step (r=3) error=undefined"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / edited fillet volume (r=3) measured=7922.7433 analytic=7922.7433 relErrPct=0 tolPct=0.01"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / failed step fails the whole replay (no suppression, no rollback) code=\"REPLAY_STEP_FAILED\" message=\"Step s2 (fillet) failed: fillet step failed: FILLET_FAILED Fillet operation failed: filletWithHistory: operation failed [faulty edges: 148,150,152,154]\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / impossible fillet returns Err (not throw) code=\"FILLET_FAILED\" kind=\"KERNEL_OPERATION\" suggestion=undefined"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / primitive input probe box(-1,2,3) label=\"box(-1,2,3)\" outcome=\"returned\" valid=true volume=6"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / primitive input probe box(0,2,3) label=\"box(0,2,3)\" outcome=\"threw\" errorClass=\"Error\" message=\"makeBox: Standard_DomainError\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / primitive input probe cylinder(0,5) label=\"cylinder(0,5)\" outcome=\"returned\" valid=false volume=0"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / primitive input probe box(NaN,2,3) label=\"box(NaN,2,3)\" outcome=\"returned\" valid=false volume=0"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / BrepErrorCode table is exported count=153"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / defineParams/resolveParams accepts valid input value={\"width\":60,\"holes\":4}"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / defineParams/resolveParams rejects out-of-range input code=\"PARAM_OUT_OF_RANGE\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] refs-history-errors / disposal accounting: undeleted handles stay live until delete() afterLeak={\"liveHandles\":50,\"peakHandles\":50,\"gcCollected\":0,\"scopeEnters\":0,\"scopeExits\":0} afterDelete={\"liveHandles\":0,\"peakHandles\":50,\"gcCollected\":0,\"scopeEnters\":0,\"scopeExits\":0}"
+        }
+      ],
+      "stderrTail": ""
+    },
+    "05-disposal-worker.mjs": {
+      "exitCode": 0,
+      "rows": [
+        {
+          "pass": false,
+          "line": "[FAIL] disposal-worker / FinalizationRegistry safety net reclaims undeleted handles after gc() gcExposed=true created=200 wrappersStillAlive=200 stats={\"liveHandles\":200,\"peakHandles\":200,\"gcCollected\":0,\"scopeEnters\":0,\"scopeExits\":0} note=\"defect observed on brepjs 20.32.2 / Node 25.9; cause in 06-finalizer-repro.mjs\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] disposal-worker / withScope releases handles on exit scoped={\"liveHandles\":0,\"peakHandles\":100,\"gcCollected\":0,\"scopeEnters\":1,\"scopeExits\":1}"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] disposal-worker / kernel runs in a worker_thread and returns the same volume workerVolume=7214.6018 workerMs=88.720333 workerStats={\"liveHandles\":3,\"peakHandles\":3,\"gcCollected\":0,\"scopeEnters\":0,\"scopeExits\":0} note=\"Node worker_threads, not a browser Web Worker\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] disposal-worker / main thread keeps ticking while the worker runs the kernel timerTicksDuringJob=28 jobMs=6.978708"
+        }
+      ],
+      "stderrTail": ""
+    },
+    "06-finalizer-repro.mjs": {
+      "exitCode": 0,
+      "rows": [
+        {
+          "pass": false,
+          "line": "[FAIL] finalizer-repro / pattern A (held value shares scope with handle-capturing closure) aliveAfterGc=100 of=100 note=\"brepjs createHandle pattern: handles are never reclaimed\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] finalizer-repro / pattern B (held value built in its own scope) aliveAfterGc=0 of=100 note=\"same finalizer, handles reclaimed\""
+        }
+      ],
+      "stderrTail": ""
+    },
+    "07-escape-hatch.mjs": {
+      "exitCode": 0,
+      "rows": [
+        {
+          "pass": true,
+          "line": "[PASS] escape-hatch / default kernel adapter id kernelId=\"occt-wasm\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] escape-hatch / shape.wrapped is a raw occt-wasm handle object wrapped={\"__occtWasm\":true,\"type\":\"solid\",\"id\":1}"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] escape-hatch / adapter.oc is the Emscripten module (not the kernel) hasGetExceptionMessage=true hasMakeBoxOnModule=false"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] escape-hatch / adapter.k (private) is the occt-wasm kernel methodCount=261"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] escape-hatch / raw makeBox/getVolume through adapter.k rawVol=8000 rawId=2"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] escape-hatch / standalone OcctKernel (no brepjs) makes a box with the same volume volume=8000 methodCount=236"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] escape-hatch / brepjs volume unaffected by raw calls "
+        }
+      ],
+      "stderrTail": ""
+    },
+    "08-csg-ir-params.mjs": {
+      "exitCode": 0,
+      "rows": [
+        {
+          "pass": true,
+          "line": "[PASS] csg-ir-params / CSG IR evaluates with named param w=40 error=undefined"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] csg-ir-params / CSG IR cut volume w=40 (8000-785.398 scale) measured=7214.6018 analytic=7214.6018 relErrPct=1.2606305e-14 tolPct=0.01"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] csg-ir-params / CSG IR re-evaluate w=60 (parametric edit) measured=11214.602 analytic=11214.602 relErrPct=0 tolPct=0.01"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] csg-ir-params / CSG IR subtree cache reused on parametric edit before={\"hits\":0,\"misses\":4,\"entries\":4,\"evictions\":0} after={\"hits\":1,\"misses\":6,\"entries\":6,\"evictions\":0} note=\"cylinder subtree is independent of w, so it should hit the cache\""
+        },
+        {
+          "pass": true,
+          "line": "[PASS] csg-ir-params / CSG IR serialises to a JSON envelope bytes=331"
+        }
+      ],
+      "stderrTail": ""
+    },
+    "09-robustness.mjs": {
+      "exitCode": 0,
+      "rows": [
+        {
+          "pass": true,
+          "line": "[PASS] robustness / coplanar through-slot box cut volume measured=7000 analytic=7000 relErrPct=0 tolPct=0.01"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] robustness / cylinder straddling a side face: cut volume measured=7607.3009 analytic=7607.3009 relErrPct=1.195555e-14 tolPct=0.01"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] robustness / cylinder straddling a side face: result valid "
+        },
+        {
+          "pass": true,
+          "line": "[PASS] robustness / overlapping box union volume measured=15000 analytic=15000 relErrPct=0 tolPct=0.01"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] robustness / fillet all edges of box-minus-cylinder, r=1 edges=15 code=undefined message=undefined volume=7141.7664 valid=true"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] robustness / chamfer all edges of box-minus-cylinder, d=1 code=undefined volume=7046.4248"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] robustness / fillet radius = half height on 4 edges (degenerate) outcome=\"err\" code=\"FILLET_FAILED\" valid=undefined"
+        },
+        {
+          "pass": true,
+          "line": "[PASS] robustness / fillet vertical edges of a fused body (edges from the result) edges=5 code=undefined volume=10002.035"
+        }
+      ],
+      "stderrTail": ""
+    }
+  }
+}
