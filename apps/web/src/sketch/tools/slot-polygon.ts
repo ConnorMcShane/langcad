@@ -34,6 +34,8 @@ function slotCurves(g: SlotGeometry): Curve[] {
 export class SlotTool extends BaseTool {
   private c1: { p: Vec2; snap: SnapResult } | null = null;
   private c2: { p: Vec2; snap: SnapResult } | null = null;
+  /** The centre-to-centre length when it was typed. Becomes a distance constraint. */
+  private typedLength: number | null = null;
 
   constructor(ctx: ToolContext) {
     super('slot', ctx);
@@ -76,6 +78,7 @@ export class SlotTool extends BaseTool {
       const dir = this.pointer ? sub(this.pointer.point, this.c1.p) : { x: 1, y: 0 };
       const at = polar(this.c1.p, length, angleOf(dir));
       this.c2 = { p: at, snap: freeSnap(at) };
+      this.typedLength = length;
       this.numeric.clear();
       return {};
     }
@@ -118,9 +121,15 @@ export class SlotTool extends BaseTool {
     b.constrain({ kind: 'tangent', a: bottom, b: arc2 });
     b.constrain({ kind: 'equal', a: arc1, b: arc2 });
     if (typedWidth !== undefined) b.constrain({ kind: 'radius', entity: arc1, value: lengthExpr(typedWidth / 2) });
+    if (this.typedLength !== null) {
+      b.constrain({ kind: 'distance', a: { entity: id1, point: 'self' }, b: { entity: id2, point: 'self' }, value: lengthExpr(this.typedLength) });
+    }
+    b.onCircle(id1, r, c1.snap);
+    b.onCircle(id2, r, c2.snap);
     b.deferImplied(snap);
     this.c1 = null;
     this.c2 = null;
+    this.typedLength = null;
     this.numeric.clear();
     return { commit: { kind: 'add', batch: b.build() } };
   }
@@ -128,6 +137,7 @@ export class SlotTool extends BaseTool {
   protected stepBack(): ToolResult {
     if (this.c2) {
       this.c2 = null;
+      this.typedLength = null;
       this.numeric.clear();
       return {};
     }
@@ -243,11 +253,17 @@ export class PolygonTool extends BaseTool {
       const p = polar(centre.p, r, theta0 + (2 * Math.PI * k) / n);
       ids.push(b.point(p, k === 0 ? snap : null));
     }
+    // Construction spokes from the centre to every vertex. Equal spokes put every vertex on one circle.
+    const spokes: string[] = [];
+    for (let k = 0; k < n; k++) spokes.push(b.line(cId, ids[k]!, null, true));
+    for (let k = 0; k + 1 < spokes.length; k++) b.constrain({ kind: 'equal', a: spokes[k]!, b: spokes[k + 1]! });
+    // Equal sides, so the equal spokes make the vertices equally spaced: a regular polygon.
     const lines: string[] = [];
     for (let k = 0; k < n; k++) lines.push(b.line(ids[k]!, ids[(k + 1) % n]!));
     for (let k = 0; k + 1 < lines.length; k++) b.constrain({ kind: 'equal', a: lines[k]!, b: lines[k + 1]! });
-    const circle = b.circle(cId, r, true);
-    if (typedR !== null) b.constrain({ kind: 'radius', entity: circle, value: lengthExpr(r) });
+    if (typedR !== null) {
+      b.constrain({ kind: 'distance', a: { entity: cId, point: 'self' }, b: { entity: ids[0]!, point: 'self' }, value: lengthExpr(r) });
+    }
     b.deferImplied(snap);
     this.centre = null;
     this.sides = n;

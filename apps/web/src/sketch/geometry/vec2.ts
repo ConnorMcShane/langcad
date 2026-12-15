@@ -124,7 +124,19 @@ export function lineIntersection(p1: Vec2, d1: Vec2, p2: Vec2, d2: Vec2): Vec2 |
 }
 
 /** Circumcentre of three points, or null when they are collinear. */
+/**
+ * Sine of the angle at `a` below which three points count as collinear. The
+ * test is relative, so it does not depend on the drawing's scale.
+ */
+export const COLLINEAR_SIN = 1e-3;
+
+/** Circumcentre of three points, or null when they coincide or lie (nearly) on one line. */
 export function circumcentre(a: Vec2, b: Vec2, c: Vec2): Vec2 | null {
+  const ab = Math.hypot(b.x - a.x, b.y - a.y);
+  const ac = Math.hypot(c.x - a.x, c.y - a.y);
+  if (ab < 1e-12 || ac < 1e-12) return null;
+  const cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  if (Math.abs(cross) <= COLLINEAR_SIN * ab * ac) return null;
   const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
   if (Math.abs(d) < 1e-12) return null;
   const a2 = dot(a, a);

@@ -12,7 +12,7 @@ import type { Id } from '../model/types';
 import { BaseTool } from './base';
 import { BatchBuilder } from './builder';
 import type { NumericFieldSpec } from './numeric';
-import { MIN_LENGTH } from './tolerances';
+import { MIN_LENGTH, threePointError } from './tolerances';
 import { EMPTY_PREVIEW, type PointerSample, type SketchPreview, type ToolContext, type ToolResult } from './types';
 
 const XY: readonly NumericFieldSpec[] = [
@@ -21,6 +21,8 @@ const XY: readonly NumericFieldSpec[] = [
 ];
 const RADIUS: readonly NumericFieldSpec[] = [{ label: 'Radius', unit: 'mm' }];
 const SWEEP: readonly NumericFieldSpec[] = [{ label: 'Sweep', unit: 'deg' }];
+/** Relative distance from the radius within which a snapped end point counts as on it. */
+const ARC_RIM_TOLERANCE = 1e-3;
 
 interface Placed {
   readonly p: Vec2;
@@ -52,12 +54,13 @@ export class ArcThreePointTool extends BaseTool {
     const [start, end] = this.placed as [Placed, Placed];
     const through = sample.point;
     const found = arcThroughPoints(start.p, through, end.p);
-    if (!found) return { error: 'The three points lie on one line. Move the middle point off the line.' };
+    if (!found) return { error: threePointError(start.p, through, end.p) };
     const b = new BatchBuilder(this.ctx.ids);
     const centre = b.point(found.arc.c);
     const sId = b.point(start.p, start.snap);
     const eId = b.point(end.p, end.snap);
     b.arc(centre, found.startIsFirst ? sId : eId, found.startIsFirst ? eId : sId);
+    b.onCircle(centre, found.arc.r, sample.snap);
     b.deferImplied(start.snap);
     b.deferImplied(end.snap);
     b.deferImplied(sample.snap);
@@ -160,12 +163,20 @@ export class ArcCentreTool extends BaseTool {
     const centre = this.centre;
     const start = this.start;
     if (!centre || !start) return {};
-    const arc = arcCentreStartEnd(centre.p, start.p, end);
-    if (!arc || dist(start.p, end) < MIN_LENGTH) return { error: 'The end point must be away from the start point.' };
+    // The end lies on the arc's radius, so it is projected onto that circle before it is stored.
+    const r = dist(centre.p, start.p);
+    const rim = polar(centre.p, r, angleOf(sub(end, centre.p)));
+    const arc = arcCentreStartEnd(centre.p, start.p, rim);
+    if (!arc || dist(start.p, rim) < MIN_LENGTH) return { error: 'The end point must be away from the start point.' };
+    // An end snapped to an existing point is kept only when that point is on the radius, or the solver would be given a conflict.
+    const snapsToPoint = endSnap.implies.some((i) => i.kind === 'coincident');
+    if (snapsToPoint && dist(end, rim) > ARC_RIM_TOLERANCE * r) {
+      return { error: 'That point is not on the arc radius. Snap to a point on the radius, or move off the point.' };
+    }
     const b = new BatchBuilder(this.ctx.ids);
     const cId = b.point(centre.p, centre.snap);
     const sId = b.point(start.p, start.snap);
-    const eId = b.point(end, endSnap);
+    const eId = b.point(rim, endSnap);
     b.arc(cId, sId, eId);
     b.deferImplied(endSnap);
     this.centre = null;

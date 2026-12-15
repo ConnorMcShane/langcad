@@ -5,7 +5,7 @@ import type { Anchor, SnapResult } from '../snap/types';
 import { BaseTool } from './base';
 import { BatchBuilder, lengthExpr } from './builder';
 import type { NumericFieldSpec } from './numeric';
-import { MIN_LENGTH } from './tolerances';
+import { MIN_LENGTH, threePointError } from './tolerances';
 import { EMPTY_PREVIEW, type PointerSample, type SketchPreview, type ToolContext, type ToolResult } from './types';
 
 const XY: readonly NumericFieldSpec[] = [
@@ -63,6 +63,7 @@ export class CircleCentreTool extends BaseTool {
     if (this.numeric.value(0) !== null) {
       b.constrain({ kind: 'radius', entity: circleId, value: lengthExpr(r) });
     }
+    b.onCircle(cId, r, snap);
     b.deferImplied(snap);
     b.deferImplied(centre.snap);
     this.centre = null;
@@ -128,10 +129,14 @@ export class CircleThreePointTool extends BaseTool {
     }
     const [a, b] = this.points as [{ p: Vec2; snap: SnapResult }, { p: Vec2; snap: SnapResult }];
     const centre = circumcentre(a.p, b.p, sample.point);
-    if (!centre) return { error: 'The three points lie on one line. Move the third point off the line.' };
+    if (!centre) return { error: threePointError(a.p, b.p, sample.point) };
+    const r = dist(centre, a.p);
     const batch = new BatchBuilder(this.ctx.ids);
     const cId = batch.point(centre);
-    batch.circle(cId, dist(centre, a.p));
+    batch.circle(cId, r);
+    batch.onCircle(cId, r, a.snap);
+    batch.onCircle(cId, r, b.snap);
+    batch.onCircle(cId, r, sample.snap);
     batch.deferImplied(a.snap);
     batch.deferImplied(b.snap);
     batch.deferImplied(sample.snap);

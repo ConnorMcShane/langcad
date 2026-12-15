@@ -168,12 +168,14 @@ export function onCurveCandidates(scene: SnapScene, cursor: Vec2, tol: number): 
  * axes align, the snap is their intersection and reports both constraints.
  */
 export function alignmentCandidates(scene: SnapScene, anchors: readonly Anchor[], cursor: Vec2, tol: number): SnapResult[] {
-  const sources: { p: Vec2; id: string | null }[] = [
-    ...anchors.map((a) => ({ p: a.p, id: a.ref?.entity ?? null })),
-    ...scene.points.map((p) => ({ p: p.p, id: p.id })),
+  // `anchor` is set when the source is the tool's own start point. Only that source can
+  // make a segment horizontal or vertical, because the segment runs from it.
+  const sources: { p: Vec2; id: string | null; anchor: boolean }[] = [
+    ...anchors.map((a) => ({ p: a.p, id: a.ref?.entity ?? null, anchor: true })),
+    ...scene.points.map((p) => ({ p: p.p, id: p.id, anchor: false })),
   ];
-  let bestH: { y: number; from: { p: Vec2; id: string | null }; d: number } | null = null;
-  let bestV: { x: number; from: { p: Vec2; id: string | null }; d: number } | null = null;
+  let bestH: { y: number; from: (typeof sources)[number]; d: number } | null = null;
+  let bestV: { x: number; from: (typeof sources)[number]; d: number } | null = null;
   for (const s of sources) {
     const dy = Math.abs(s.p.y - cursor.y);
     if (dy <= tol && (!bestH || dy < bestH.d)) bestH = { y: s.p.y, from: s, d: dy };
@@ -183,8 +185,8 @@ export function alignmentCandidates(scene: SnapScene, anchors: readonly Anchor[]
   if (!bestH && !bestV) return [];
   const point = { x: bestV ? bestV.x : cursor.x, y: bestH ? bestH.y : cursor.y };
   const implies: ImpliedConstraint[] = [];
-  if (bestH) implies.push({ kind: 'horizontal' });
-  if (bestV) implies.push({ kind: 'vertical' });
+  if (bestH?.from.anchor) implies.push({ kind: 'horizontal' });
+  if (bestV?.from.anchor) implies.push({ kind: 'vertical' });
   const from = (bestH?.from ?? bestV?.from)!.p;
   const ids = [bestH?.from.id, bestV?.from.id].filter((x): x is string => typeof x === 'string');
   return [make('alignment', point, implies, ids, { from, to: point })];

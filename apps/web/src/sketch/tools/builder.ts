@@ -79,8 +79,33 @@ export class BatchBuilder {
     }
   }
 
+  /**
+   * A point that lies on a circle with this centre and radius, but is not an
+   * entity (a three-point circle's point, for example). An endpoint snap there
+   * becomes a distance from the centre equal to the radius, which the solver can hold.
+   */
+  onCircle(centre: Id, radius: number, snap: SnapResult | null | undefined): void {
+    for (const imp of snap?.implies ?? []) {
+      if (imp.kind === 'coincident') {
+        this.constrain({ kind: 'distance', a: { entity: centre, point: 'self' }, b: imp.with, value: lengthExpr(radius) });
+      }
+    }
+  }
+
   build(): SketchBatch {
-    return { entities: [...this.entities], constraints: [...this.constraints], deferred: [...this.deferred] };
+    // One relation can be recorded twice: once for the point it belongs to, and once from the snap.
+    // Keep the entry that names the point, and report each relation once.
+    const named = new Set(this.deferred.filter((d) => d.point !== null).map((d) => `${d.kind}|${d.entity ?? ''}`));
+    const seen = new Set<string>();
+    const deferred = this.deferred.filter((d) => {
+      const rel = `${d.kind}|${d.entity ?? ''}`;
+      if (d.point === null && named.has(rel)) return false;
+      const key = `${rel}|${d.point ?? ''}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return { entities: [...this.entities], constraints: [...this.constraints], deferred };
   }
 
   private pointImplied(pointId: Id, imp: ImpliedConstraint): void {

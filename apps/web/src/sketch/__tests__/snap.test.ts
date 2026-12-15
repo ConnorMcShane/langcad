@@ -137,6 +137,15 @@ describe('snap engine: each type', () => {
     const r = q(entities, { x: 0.3, y: 0.3 }, { anchors: [], settings: settings(null, ['alignment']) });
     expect(r.kind).toBe('alignment');
     expect(r.point).toEqual({ x: 0, y: 0 });
+    // Aligned with a scene point, not with the tool's own start, so no segment relation is implied.
+    expect(r.implies).toEqual([]);
+  });
+
+  it('alignment with the tool start implies horizontal and vertical', () => {
+    const entities: SketchEntity[] = [{ id: 'p', kind: 'point', x: 50, y: 50 }];
+    const anchor = { p: { x: 0, y: 0 }, ref: null };
+    const r = q(entities, { x: 0.3, y: 0.3 }, { anchors: [anchor], settings: settings(null, ['alignment']) });
+    expect(r.kind).toBe('alignment');
     expect(r.implies.map((i) => i.kind).sort()).toEqual(['horizontal', 'vertical']);
   });
 

@@ -272,13 +272,15 @@ describe('slot tool', () => {
 });
 
 describe('polygon tool', () => {
-  it('a hexagon by default: six lines, equal sides and a construction circle', () => {
+  it('a hexagon by default: six sides and six construction spokes, all equal', () => {
     const b = batchOf(clicks(make('polygon'), [[0, 0], [10, 0]]));
-    expect(b.entities.filter((e) => e.kind === 'line')).toHaveLength(6);
-    expect(b.constraints.filter((c) => c.constraint.kind === 'equal')).toHaveLength(5);
-    const circle = b.entities.find((e) => e.kind === 'circle') as { construction?: boolean; radius: number };
-    expect(circle.construction).toBe(true);
-    expect(circle.radius).toBeCloseTo(10);
+    const sides = b.entities.filter((e) => e.kind === 'line' && !e.construction);
+    const spokes = b.entities.filter((e) => e.kind === 'line' && e.construction);
+    expect(sides).toHaveLength(6);
+    expect(spokes).toHaveLength(6);
+    // Five equal-spoke and five equal-side constraints. No construction circle: the spokes put the vertices on one circle.
+    expect(b.constraints.filter((c) => c.constraint.kind === 'equal')).toHaveLength(10);
+    expect(b.entities.some((e) => e.kind === 'circle')).toBe(false);
   });
 
   it('typed sides change the count, then a click places the vertex', () => {
@@ -286,7 +288,7 @@ describe('polygon tool', () => {
     clicks(t, [[0, 0]]);
     t.handle({ type: 'char', ch: '5' });
     const b = batchOf(clicks(t, [[10, 0]]));
-    expect(b.entities.filter((e) => e.kind === 'line')).toHaveLength(5);
+    expect(b.entities.filter((e) => e.kind === 'line' && !e.construction)).toHaveLength(5);
   });
 
   it('fewer than three sides is refused', () => {

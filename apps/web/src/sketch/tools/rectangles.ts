@@ -63,19 +63,23 @@ export function addRectangle(
   b.constrain({ kind: 'vertical', line: l2 });
   b.constrain({ kind: 'horizontal', line: l3 });
   b.constrain({ kind: 'vertical', line: l4 });
+  // A distance runs from the point further along the negative axis to the one further along the positive axis,
+  // so the stored value is always positive, whichever way the rectangle was drawn.
+  const [wa, wb] = p2.x >= p1.x ? [s1, e1] : [e1, s1];
+  const [ha, hb] = p3.y >= p2.y ? [s2, e2] : [e2, s2];
   if (typed.width !== null) {
     b.constrain({
       kind: 'horizontalDistance',
-      a: { entity: s1, point: 'self' },
-      b: { entity: e1, point: 'self' },
+      a: { entity: wa, point: 'self' },
+      b: { entity: wb, point: 'self' },
       value: lengthExpr(Math.abs(typed.width)),
     });
   }
   if (typed.height !== null) {
     b.constrain({
       kind: 'verticalDistance',
-      a: { entity: s2, point: 'self' },
-      b: { entity: e2, point: 'self' },
+      a: { entity: ha, point: 'self' },
+      b: { entity: hb, point: 'self' },
       value: lengthExpr(Math.abs(typed.height)),
     });
   }
