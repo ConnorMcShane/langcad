@@ -22,7 +22,7 @@ import type { Vec2 } from '../sketch/geometry/vec2';
 import type { Id, SketchBatch, SketchConstraint, SketchEntity } from '../sketch/model/types';
 import { validateBatch } from '../sketch/host/validate';
 import { unitForKind } from '../sketch/geometry/dimension-value';
-import type { OpResult, PreviewOutcome, ModellingController } from './modelling-controller';
+import type { PreviewOutcome, ModellingController } from './modelling-controller';
 import {
   NOT_DECIDED_CODES,
   movedPoint,
@@ -33,7 +33,7 @@ import {
 } from './document-sketch-host-map';
 
 /** The part of the modelling controller the host uses. Structural, so tests can pass the real controller. */
-export type SketchDocumentPort = Pick<ModellingController, 'preview' | 'commitPreview' | 'discardPreview' | 'getState'>;
+export type SketchDocumentPort = Pick<ModellingController, 'preview' | 'discardPreview' | 'getState' | 'edit'>;
 
 /** The sketch being edited. `isNew` is true when the sketch is not in the document yet. */
 export interface SketchTarget {
@@ -70,23 +70,32 @@ interface Want {
 
 type Listener = (s: SketchSnapshot) => void;
 
-/** The change a sketch feature makes to the document: added when new, its entities and constraints replaced otherwise. */
-function documentChange(target: SketchTarget, model: SketchModel): (doc: ModelDocument) => ModelDocument {
+/**
+ * The change a sketch feature makes to the document: added when new, its entities and constraints replaced otherwise.
+ * A preview (`full` false) evaluates only the features up to and including the sketch, so the solid before the sketch
+ * is the one shown and nothing after it is rebuilt on every frame. Finish uses `full` true: the whole document is
+ * regenerated once, as one undo step.
+ */
+function documentChange(target: SketchTarget, model: SketchModel, full: boolean): (doc: ModelDocument) => ModelDocument {
   return (doc) => {
-    const exists = doc.features.some((f) => f.id === target.sketchId);
-    if (exists) {
-      return editFeature(doc, target.sketchId, (f) => ({ ...f, entities: [...model.entities], constraints: [...model.constraints] }) as Feature);
+    const index = doc.features.findIndex((f) => f.id === target.sketchId);
+    let next: ModelDocument;
+    if (index >= 0) {
+      const replaced = editFeature(doc, target.sketchId, (f) => ({ ...f, entities: [...model.entities], constraints: [...model.constraints] }) as Feature);
+      next = full ? replaced : { ...replaced, features: replaced.features.slice(0, index + 1) };
+    } else {
+      const feature: SketchFeature = {
+        id: target.sketchId,
+        kind: 'sketch',
+        name: target.name,
+        suppressed: false,
+        plane: target.plane,
+        entities: [...model.entities] as SketchFeature['entities'],
+        constraints: [...model.constraints] as SketchFeature['constraints'],
+      };
+      next = addFeature(doc, feature);
     }
-    const feature: SketchFeature = {
-      id: target.sketchId,
-      kind: 'sketch',
-      name: target.name,
-      suppressed: false,
-      plane: target.plane,
-      entities: [...model.entities] as SketchFeature['entities'],
-      constraints: [...model.constraints] as SketchFeature['constraints'],
-    };
-    return addFeature(doc, feature);
+    return next;
   };
 }
 
@@ -120,6 +129,8 @@ export class DocumentSketchHost implements SketchHost {
   private idleWaiters: (() => void)[] = [];
   /** Undo and redo pressed while work is pending. Each runs, in order, when the sketch is idle. */
   private queued: ('undo' | 'redo')[] = [];
+  /** A problem in a feature after the sketch, found by the full rebuild on Finish. Null when none. */
+  dependantProblem: string | null = null;
   private cached: SketchSnapshot;
   private revision = 0;
   private readonly listeners = new Set<Listener>();
@@ -338,7 +349,7 @@ export class DocumentSketchHost implements SketchHost {
       return { ok: false, message: this.states.diagnostics[0]?.message ?? 'The sketch does not solve yet. Fix it, or cancel.' };
     }
     if (!this.lastSent || !this.lastSent.ok || this.lastSent.model !== this.confirmed) {
-      const outcome = await this.port.preview('Edit sketch', documentChange(this.target, this.confirmed));
+      const outcome = await this.port.preview('Edit sketch', documentChange(this.target, this.confirmed, false));
       if (outcome.status === 'refused') return { ok: false, message: outcome.message };
       if (outcome.status === 'shown') {
         const fe = outcome.preview.features[this.target.sketchId];
@@ -346,8 +357,15 @@ export class DocumentSketchHost implements SketchHost {
       }
       if (outcome.status === 'superseded') return { ok: false, message: 'The sketch changed while it was checked. Try Finish again.' };
     }
-    const committed: OpResult = this.target.isNew || this.changedSinceStart() ? await this.port.commitPreview() : { ok: true };
-    if (!committed.ok) return { ok: false, message: committed.message };
+    // The sketch is checked. Discard the preview and make the change as one edit: the whole document is regenerated
+    // once, so features after the sketch are rebuilt too. A problem there is reported, not hidden.
+    this.port.discardPreview();
+    const changed = this.target.isNew || this.changedSinceStart();
+    if (changed) {
+      const ok = await this.port.edit('Edit sketch', documentChange(this.target, this.confirmed, true));
+      if (!ok) return { ok: false, message: this.port.getState().error?.message ?? 'The sketch could not be kept.' };
+    }
+    this.dependantProblem = this.port.getState().error?.message ?? null;
     this.finished = true;
     this.disposed = true;
     this.notify();
@@ -440,7 +458,7 @@ export class DocumentSketchHost implements SketchHost {
     this.sending = true;
     let outcome: PreviewOutcome;
     try {
-      outcome = await this.port.preview('Edit sketch', documentChange(this.target, want.model));
+      outcome = await this.port.preview('Edit sketch', documentChange(this.target, want.model, false));
     } catch (err) {
       outcome = { status: 'refused', code: 'INTERNAL', message: err instanceof Error ? err.message : String(err) };
     }

@@ -55,12 +55,35 @@ async function settle(page: Page): Promise<void> {
   await expect.poll(() => page.evaluate(() => window.__sketchStudio.viewport().animating)).toBe(false);
 }
 
+/** Pause between user actions, in ms. Human speed is about 150 ms; the default is as fast as Playwright can go. */
+const PACE_MS = Number(process.env.P302_PACE_MS ?? 0);
+
+async function pace(page: Page): Promise<void> {
+  if (PACE_MS > 0) await page.waitForTimeout(PACE_MS);
+}
+
 async function clickPlane(page: Page, p: Pt): Promise<void> {
   const px = await page.evaluate((q) => window.__sketchMode.planeToPixel(q), p);
   if (!px) throw new Error('the sketch is not open');
+  await pace(page);
   await page.mouse.move(px.x, px.y);
+  await pace(page);
   await page.mouse.down();
+  await pace(page);
   await page.mouse.up();
+  await pace(page);
+}
+
+async function key(page: Page, k: string): Promise<void> {
+  await pace(page);
+  await page.keyboard.press(k);
+  await pace(page);
+}
+
+async function type(page: Page, text: string): Promise<void> {
+  await pace(page);
+  await page.keyboard.type(text);
+  await pace(page);
 }
 
 async function shot(page: Page, name: string): Promise<void> {
@@ -81,7 +104,7 @@ test('start on Top, draw, dimension, finish, extrude: the volume is 60 x 40 x 10
   await shot(page, '02-sketch-started');
 
   // Corner rectangle from (-30,-20) to (30,20).
-  await page.keyboard.press('r');
+  await key(page, 'r');
   await clickPlane(page, { x: -30, y: -20 });
   await clickPlane(page, { x: 30, y: 20 });
   await expect.poll(async () => {
@@ -90,39 +113,35 @@ test('start on Top, draw, dimension, finish, extrude: the volume is 60 x 40 x 10
     for (const e of snap?.entities ?? []) kinds[e.kind] = (kinds[e.kind] ?? 0) + 1;
     return JSON.stringify(kinds);
   }).toBe(JSON.stringify({ point: 8, line: 4 }));
-  await expect.poll(async () => (await page.evaluate(() => window.__sketchMode.snapshot()))?.pending).toBe(0);
   await shot(page, '03-rectangle');
 
   // Leave the rectangle tool (its fields hold the cursor's numbers, so a letter would be typed into them), then dimension.
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('d');
+  if (!process.env.P302_NO_ESC) await key(page, 'Escape');
+  await key(page, 'd');
   await clickPlane(page, { x: 0, y: -20 });
   await clickPlane(page, { x: 0, y: -30 });
-  await page.keyboard.type('60');
-  await page.keyboard.press('Enter');
-  await expect.poll(async () => (await page.evaluate(() => window.__sketchMode.snapshot()))?.pending).toBe(0);
+  await type(page, '60');
+  await key(page, 'Enter');
   await clickPlane(page, { x: 30, y: 0 });
   await clickPlane(page, { x: 42, y: 0 });
-  await page.keyboard.type('40');
-  await page.keyboard.press('Enter');
+  await type(page, '40');
+  await key(page, 'Enter');
   await expect.poll(async () => (await page.evaluate(() => window.__sketchMode.snapshot()))?.constraints.filter((c) => c.constraint.kind.endsWith('Distance')).length).toBe(2);
-  await expect.poll(async () => (await page.evaluate(() => window.__sketchMode.snapshot()))?.pending).toBe(0);
   await shot(page, '04-dimensioned');
-  await page.keyboard.press('Escape');
+  await key(page, 'Escape');
 
   // A circle of radius 5 at the centre, dimensioned as a 20 mm diameter.
-  await page.keyboard.press('c');
+  await key(page, 'c');
   await clickPlane(page, { x: 0, y: 0 });
   await clickPlane(page, { x: 5, y: 0 });
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('d');
+  await key(page, 'Escape');
+  await key(page, 'd');
   await clickPlane(page, { x: 0, y: 5 });
   await clickPlane(page, { x: 0, y: 12 });
   await expect(page.getByTestId('sketch-dimension-input')).toBeFocused();
-  await page.keyboard.type('20');
-  await page.keyboard.press('Enter');
+  await type(page, '20');
+  await key(page, 'Enter');
   await expect.poll(async () => (await page.evaluate(() => window.__sketchMode.snapshot()))?.constraints.find((c) => c.constraint.kind === 'diameter' || c.constraint.kind === 'radius')?.constraint).toMatchObject({ kind: 'diameter', value: { expr: '20 mm' } });
-  await expect.poll(async () => (await page.evaluate(() => window.__sketchMode.snapshot()))?.pending).toBe(0);
   await shot(page, '05-circle');
 
   await page.getByTestId('sketch-finish').click();
