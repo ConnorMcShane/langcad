@@ -192,9 +192,12 @@ export class SketchController {
     };
   }
 
-  /** Canvas pixels of a sketch-plane point, for tests and the dev page. */
+  /** Client (window) pixels of a sketch-plane point: where a pointer over that point would be. For tests and the dev page. */
   planeToPixel(p: { x: number; y: number }): { x: number; y: number } | null {
-    return this.host ? this.project(p) : null;
+    if (!this.host) return null;
+    const c = this.project(p);
+    const rect = this.opts.canvas.getBoundingClientRect();
+    return { x: c.x + rect.left, y: c.y + rect.top };
   }
 
   /** Canvas pixels of a sketch-plane point, from the last rendered frame. */

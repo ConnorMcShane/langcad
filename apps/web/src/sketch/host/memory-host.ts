@@ -90,7 +90,10 @@ export class MemorySketchHost implements SketchHost {
     const lit = parseLiteral(expr);
     if (!lit) return { ok: false, error: 'Enter a number, optionally with a unit, such as 40 mm.' };
     if (lit.value <= 0) return { ok: false, error: 'A dimension must be greater than zero.' };
-    this.constraints = this.constraints.map((x) => (x.id === constraintId ? { ...x, constraint: { ...k, value: { expr: expr.trim() } } } : x));
+    // A bare number takes the unit of its dimension: degrees for angles, millimetres otherwise.
+    const unit = k.kind === 'angle' ? 'deg' : 'mm';
+    const stored = /[a-zA-Z°]/.test(expr) ? expr.trim() : `${expr.trim()} ${unit}`;
+    this.constraints = this.constraints.map((x) => (x.id === constraintId ? { ...x, constraint: { ...k, value: { expr: stored } } } : x));
     this.commit();
     return { ok: true };
   }

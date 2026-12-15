@@ -84,18 +84,20 @@ function dimensionOf(sketch: ResolvedSketch, c: SketchConstraint): DimensionGrap
       const a = pointOfSel(sketch, k.a);
       const b = pointOfSel(sketch, k.b);
       if (!a || !b) return null;
-      const y = Math.max(a.y, b.y) + DIM_OFFSET;
+      // Sits below the lower of the two points, so it stays outside the measured geometry.
+      const y = Math.min(a.y, b.y) - DIM_OFFSET;
       return make(
         'horizontal',
         k.value.expr,
-        [[a, { x: a.x, y: y + EXTENSION }], [b, { x: b.x, y: y + EXTENSION }], [{ x: a.x, y }, { x: b.x, y }]],
-        { x: (a.x + b.x) / 2, y: y + 1.5 },
+        [[a, { x: a.x, y: y - EXTENSION }], [b, { x: b.x, y: y - EXTENSION }], [{ x: a.x, y }, { x: b.x, y }]],
+        { x: (a.x + b.x) / 2, y: y - 1.5 },
       );
     }
     case 'verticalDistance': {
       const a = pointOfSel(sketch, k.a);
       const b = pointOfSel(sketch, k.b);
       if (!a || !b) return null;
+      // Sits to the right of the rightmost point, outside the measured geometry.
       const x = Math.max(a.x, b.x) + DIM_OFFSET;
       return make(
         'vertical',

@@ -104,7 +104,7 @@ export class SketchSession {
     private readonly host: SketchHost,
     options: SessionOptions = {},
   ) {
-    this.ids = options.ids ?? createIdSource(1);
+    this.ids = options.ids ?? this.freshIds(host);
     this.settings = {
       grid: options.settings?.grid ?? null,
       enabled: options.settings?.enabled ?? ALL_SNAPS,
@@ -163,6 +163,26 @@ export class SketchSession {
   }
 
   /** Switches to a tool, or back to select. Any tool in progress is dropped. */
+  /**
+   * Ids that never collide with ids the host already holds. The counter is
+   * shared across tools; a candidate is skipped while the host has it.
+   */
+  private freshIds(host: SketchHost): IdSource {
+    const base = createIdSource(1);
+    return {
+      next: (prefix: string): Id => {
+        const snap = host.snapshot();
+        const taken = new Set<string>([
+          ...snap.entities.map((e) => e.id),
+          ...snap.constraints.map((c) => c.id),
+        ]);
+        let id = base.next(prefix);
+        while (taken.has(id)) id = base.next(prefix);
+        return id;
+      },
+    };
+  }
+
   setMode(mode: SketchMode): void {
     this.tool = mode === 'select' ? null : createTool(mode, { ids: this.ids, sketch: () => this.resolved() });
     this.mode = mode;
@@ -297,7 +317,7 @@ export class SketchSession {
     return {
       mode: this.mode,
       toolName: info ? info.label : 'Select',
-      stage: this.tool ? this.tool.stage() : 'Select',
+      stage: this.tool ? this.tool.stage() : 'Idle',
       hint: this.tool ? this.tool.hint() : this.selection.length ? 'Drag a point to move it. Delete removes the selection. Esc clears it.' : 'Choose a tool, or click geometry to select it.',
       hud: this.tool ? this.tool.hud() : null,
       error: this.error,
