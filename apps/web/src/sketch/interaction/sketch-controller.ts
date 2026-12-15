@@ -1,0 +1,288 @@
+/**
+ * Glue between the browser, the viewport and the headless session. It is the
+ * only sketch code that touches DOM events and the Three.js scene. Opening a
+ * sketch moves the camera to look at its plane, and closing it restores the
+ * previous view. React hears about changes through `onChange` and only when the
+ * UI-visible state changes, so pointer moves never re-render React.
+ */
+import type { SceneViewport } from '../../viewport/scene-viewport';
+import type { OrbitState } from '../../viewport/camera-math';
+import { projectWorld, type OverlayView, type ViewportOverlay } from '../../viewport/overlay-stack';
+import type { Theme } from '../../state/workspace-store';
+import { sketchViewState } from '../camera/sketch-camera';
+import { dimensionGraphics, constraintBadges } from '../geometry/dimensions';
+import { planeToWorld, rayToPlane } from '../plane/frame';
+import type { SketchHost, SketchSnapshot } from '../host/sketch-host';
+import { pickSketch } from '../render/picking';
+import { SketchAnnotations } from '../render/annotations';
+import { SketchLayer } from '../render/sketch-layer';
+import { SKETCH_PALETTES } from '../render/palette';
+import { MAX_PICK_PX, TOLERANCE_PX } from './constants';
+import { SketchSession, type PointerInput, type SessionKey, type SessionView } from './session';
+
+export interface SketchControllerOptions {
+  readonly viewport: SceneViewport;
+  /** Element the canvas sits in. Annotations are added to it. */
+  readonly host: HTMLElement;
+  readonly canvas: HTMLElement;
+  readonly theme: Theme;
+  /** Called when the UI-visible state changes, and when Escape asks to leave the sketch. */
+  readonly onChange: (kind: 'state' | 'exit') => void;
+}
+
+export class SketchController {
+  private host: SketchHost | null = null;
+  private session: SketchSession | null = null;
+  private layer: SketchLayer | null = null;
+  private annotations: SketchAnnotations | null = null;
+  private removeOverlay: (() => void) | null = null;
+  private restoreOrbit: OrbitState | null = null;
+  private teardown: (() => void)[] = [];
+  private grabbed = false;
+  private lastView: OverlayView | null = null;
+  private theme: Theme;
+
+  constructor(private readonly opts: SketchControllerOptions) {
+    this.theme = opts.theme;
+  }
+
+  get isOpen(): boolean {
+    return this.session !== null;
+  }
+
+  /** The session the UI reads. Null when no sketch is open. */
+  get current(): SketchSession | null {
+    return this.session;
+  }
+
+  view(): SessionView | null {
+    return this.session?.view() ?? null;
+  }
+
+  /** Opens a sketch on the host's plane and turns the camera to face it. */
+  open(host: SketchHost): void {
+    this.close();
+    const { viewport } = this.opts;
+    this.host = host;
+    const snapshot = host.snapshot();
+    this.restoreOrbit = viewport.orbit;
+    viewport.animateCameraTo(sketchViewState(snapshot.frame, viewport.orbit));
+
+    const palette = SKETCH_PALETTES[this.theme];
+    this.layer = new SketchLayer(palette);
+    this.annotations = new SketchAnnotations(this.opts.host, {
+      onEdit: (id, expr) => {
+        const r = this.session?.editDimension(id, expr);
+        return r && !r.ok ? r.error : null;
+      },
+    });
+    const annotations = this.annotations;
+    const layer = this.layer;
+    const overlay: ViewportOverlay = {
+      object: layer.object,
+      update: (view) => {
+        this.lastView = view;
+        layer.update(view);
+        annotations.place(view);
+      },
+    };
+    this.removeOverlay = viewport.addOverlay(overlay);
+    viewport.setPointerInterceptor((kind, e) => this.intercept(kind, e));
+
+    this.session = new SketchSession(host);
+    const session = this.session;
+    const offSession = session.subscribe(() => this.onSessionChange());
+    const offHost = host.subscribe(() => this.rebuild());
+    const offGrid = viewport.onGridSpacing((spacing) => session.setGrid(spacing));
+    const key = (e: KeyboardEvent) => this.onKey(e);
+    const dbl = (e: MouseEvent) => this.onDouble(e);
+    window.addEventListener('keydown', key);
+    this.opts.canvas.addEventListener('dblclick', dbl);
+    this.teardown = [
+      offSession,
+      offHost,
+      offGrid,
+      () => window.removeEventListener('keydown', key),
+      () => this.opts.canvas.removeEventListener('dblclick', dbl),
+    ];
+    this.rebuild();
+    this.onSessionChange();
+  }
+
+  /** Closes the sketch, removes its layer and restores the camera. */
+  close(): void {
+    if (!this.session) return;
+    for (const f of this.teardown) f();
+    this.teardown = [];
+    this.opts.viewport.setPointerInterceptor(null);
+    this.removeOverlay?.();
+    this.removeOverlay = null;
+    this.layer?.dispose();
+    this.annotations?.dispose();
+    this.session.dispose();
+    this.layer = null;
+    this.annotations = null;
+    this.session = null;
+    this.host = null;
+    this.grabbed = false;
+    if (this.restoreOrbit) this.opts.viewport.animateCameraTo(this.restoreOrbit);
+    this.restoreOrbit = null;
+    this.opts.onChange('state');
+  }
+
+  setTheme(theme: Theme): void {
+    this.theme = theme;
+    this.layer?.setPalette(SKETCH_PALETTES[theme]);
+    this.opts.viewport.invalidateFrame();
+  }
+
+  /** Routes the viewport's pointer events. Left button goes to the sketch; middle and right keep orbiting and panning. */
+  private intercept(kind: 'down' | 'move' | 'up', e: PointerEvent): boolean {
+    const session = this.session;
+    if (!session) return false;
+    if (kind === 'move') {
+      if (e.buttons & 6) return false;
+      const input = this.inputFrom(e);
+      if (input) session.pointerMove(input);
+      this.refreshPreview();
+      return true;
+    }
+    if (kind === 'down') {
+      if (e.button !== 0) return false;
+      const input = this.inputFrom(e);
+      if (!input) return false;
+      this.grabbed = true;
+      session.pointerDown(input);
+      this.refreshPreview();
+      return true;
+    }
+    if (!this.grabbed) return false;
+    this.grabbed = false;
+    const input = this.inputFrom(e);
+    if (input) session.pointerUp(input);
+    this.refreshPreview();
+    return true;
+  }
+
+  private onDouble(e: MouseEvent): void {
+    const session = this.session;
+    if (!session) return;
+    const input = this.inputFrom(e);
+    if (input) session.doubleClick(input);
+    this.refreshPreview();
+  }
+
+  /** Builds the session's pointer input from a browser event. Null when the pointer is not over the sketch plane. */
+  private inputFrom(e: MouseEvent): PointerInput | null {
+    const host = this.host;
+    if (!host) return null;
+    const rect = this.opts.canvas.getBoundingClientRect();
+    const px = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    const ray = this.opts.viewport.rayAt(px.x, px.y);
+    const hit = rayToPlane(host.snapshot().frame, ray.origin, ray.direction);
+    if (!hit) return null;
+    const session = this.session!;
+    const picked = pickSketch(session.resolved(), (p) => this.project(p), px, MAX_PICK_PX);
+    return {
+      cursor: hit.point,
+      tolerance: TOLERANCE_PX * this.opts.viewport.worldPerPixel,
+      suppress: e.altKey,
+      hit: picked?.entityId ?? null,
+      additive: e.shiftKey,
+    };
+  }
+
+  /** Canvas pixels of a sketch-plane point, for tests and the dev page. */
+  planeToPixel(p: { x: number; y: number }): { x: number; y: number } | null {
+    return this.host ? this.project(p) : null;
+  }
+
+  /** Canvas pixels of a sketch-plane point, from the last rendered frame. */
+  private project(p: { x: number; y: number }): { x: number; y: number } {
+    const host = this.host;
+    const view = this.lastView;
+    if (!host) return { x: 0, y: 0 };
+    const world = planeToWorld(host.snapshot().frame, p);
+    if (view) return projectWorld(view, world);
+    return this.opts.viewport.projectToCanvas(world);
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    const session = this.session;
+    if (!session || e.ctrlKey || e.metaKey) return;
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+    let key: SessionKey | null = null;
+    switch (e.key) {
+      case 'Escape':
+        key = { key: 'Escape' };
+        break;
+      case 'Enter':
+        key = { key: 'Enter' };
+        break;
+      case 'Backspace':
+        key = { key: 'Backspace' };
+        break;
+      case 'Delete':
+        key = { key: 'Delete' };
+        break;
+      case 'Tab':
+        key = { key: 'Tab' };
+        break;
+      default:
+        if (e.key.length === 1) key = { key: 'char', ch: e.key, shift: e.shiftKey };
+    }
+    if (!key) return;
+    if (key.key === 'char' && e.altKey) return;
+    e.preventDefault();
+    const action = session.key(key);
+    this.refreshPreview();
+    if (action === 'exit') this.opts.onChange('exit');
+  }
+
+  private onSessionChange(): void {
+    this.opts.onChange('state');
+    this.refreshPreview();
+  }
+
+  /** Rebuilds the sketch geometry and annotations. Runs when the host changes. */
+  private rebuild(): void {
+    const session = this.session;
+    const host = this.host;
+    if (!session || !host || !this.layer || !this.annotations) return;
+    const snapshot: SketchSnapshot = host.snapshot();
+    const sketch = session.resolved();
+    const dims = dimensionGraphics(sketch, snapshot.constraints);
+    const badges = constraintBadges(sketch, snapshot.constraints);
+    const view = session.view();
+    this.layer.rebuild({
+      frame: snapshot.frame,
+      sketch,
+      states: snapshot.states,
+      selection: new Set(view.selection),
+      hover: view.hover,
+      dimensions: dims,
+    });
+    this.annotations.setContent(snapshot.frame, dims, badges);
+    this.refreshPreview();
+  }
+
+  /** Updates the preview, snap marker and HUD. Cheap enough to run on every pointer move. */
+  private refreshPreview(): void {
+    const session = this.session;
+    const layer = this.layer;
+    const annotations = this.annotations;
+    if (!session || !layer || !annotations) return;
+    const view = session.view();
+    layer.setPreview(view.preview);
+    annotations.setSnap(view.snap, view.snapLabel);
+    annotations.setHud(view.hud);
+    annotations.setCursor(this.cursorPx(view));
+    this.opts.viewport.invalidateFrame();
+  }
+
+  private cursorPx(view: SessionView): { x: number; y: number } | null {
+    if (!view.cursor || !this.host) return null;
+    return this.project(view.cursor);
+  }
+}

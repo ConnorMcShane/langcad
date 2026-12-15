@@ -55,6 +55,8 @@ import { VIEWPORT_PALETTES, type ViewportPalette } from './viewport-palette';
 import { cubeRotationRows, type Rows3 } from './view-cube-math';
 import { SectionCap, type SectionPlane } from './section';
 import { VisualResources } from './visual-resources';
+import { OverlayStack, type ViewportOverlay } from './overlay-stack';
+import type { OrbitState } from './camera-math';
 
 /**
  * Camera commands. `view` uses a named standard view, `orient` looks from any
@@ -163,6 +165,8 @@ export class SceneViewport {
   private readonly unsubscribeCatalog: () => void;
   private readonly cameraListeners = new Set<(frame: CameraFrame) => void>();
   private readonly gridListeners = new Set<(spacing: number) => void>();
+  private readonly overlays = new OverlayStack();
+  private interceptor: ((kind: 'down' | 'move' | 'up', e: PointerEvent) => boolean) | null = null;
 
   private frameId = 0;
   private width = 1;
@@ -258,6 +262,7 @@ export class SceneViewport {
       dragStateChanged: (dragging) => {
         this.renderer.domElement.style.cursor = dragging ? 'grabbing' : '';
       },
+      intercept: (kind, e) => this.interceptor?.(kind, e) ?? false,
     });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -268,6 +273,52 @@ export class SceneViewport {
     this.unsubscribeCatalog = catalog.subscribe((next, prev) => this.onCatalogChange(next.bodies, prev.bodies));
     this.onCatalogChange(catalog.getState().bodies, {});
     this.applyHighlights();
+    this.invalidate();
+  }
+
+  /** Adds an overlay drawn after the bodies. Returns a function that removes it. */
+  addOverlay(overlay: ViewportOverlay): () => void {
+    const remove = this.overlays.add(overlay);
+    this.invalidate();
+    return remove;
+  }
+
+  /**
+   * Lets another controller take pointer events (the sketch while it draws).
+   * Return true from the function to take an event. Pass null to clear it.
+   */
+  setPointerInterceptor(fn: ((kind: 'down' | 'move' | 'up', e: PointerEvent) => boolean) | null): void {
+    this.interceptor = fn;
+  }
+
+  /** Current orbit state, so a temporary view (the sketch camera) can be restored afterwards. */
+  get orbit(): OrbitState {
+    return this.rig.state;
+  }
+
+  /** Animates the camera to an orbit state, as the standard views do. */
+  animateCameraTo(state: OrbitState): void {
+    if (this.disposed) return;
+    this.rig.animateTo(state, performance.now());
+    this.invalidate();
+  }
+
+  /** World units covered by one canvas pixel at the target depth. */
+  get worldPerPixel(): number {
+    return worldPerPixel(this.rig.state.distance, this.height);
+  }
+
+  /** Ray through a canvas pixel, in world space. */
+  rayAt(xPx: number, yPx: number): { origin: Vec3; direction: Vec3 } {
+    this.applyCamera();
+    this.ndc.set((xPx / this.width) * 2 - 1, -(yPx / this.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.ndc, this.camera);
+    const { origin, direction } = this.raycaster.ray;
+    return { origin: [origin.x, origin.y, origin.z], direction: [direction.x, direction.y, direction.z] };
+  }
+
+  /** Schedules a frame. Overlays call this after their content changes. */
+  invalidateFrame(): void {
     this.invalidate();
   }
 
@@ -472,6 +523,8 @@ export class SceneViewport {
     this.bodies.clear();
     this.section.dispose();
     this.resources.dispose();
+    this.overlays.dispose();
+    this.interceptor = null;
     this.builder.dispose();
     this.tracker.disposeAll();
     this.renderer.dispose();
@@ -786,6 +839,7 @@ export class SceneViewport {
     this.rig.step(now);
     this.applyCamera();
     this.renderer.render(this.scene, this.camera);
+    this.overlays.render(this.renderer, { camera: this.camera, width: this.width, height: this.height, worldPerPixel: worldPerPixel(this.rig.state.distance, this.height) });
     const frame = this.cameraFrame();
     for (const listener of this.cameraListeners) listener(frame);
     if (this.rig.animating) this.invalidate();

@@ -10,6 +10,11 @@ export interface ViewportInputHandlers {
   hover(xPx: number, yPx: number): void;
   leave(): void;
   dragStateChanged(dragging: boolean): void;
+  /**
+   * Optional. Return true to take the event for another controller (the sketch
+   * while it draws). Taken events are not used for orbit, pan, click or hover.
+   */
+  intercept?(kind: 'down' | 'move' | 'up', e: PointerEvent): boolean;
 }
 
 interface Drag {
@@ -35,6 +40,7 @@ export class ViewportInput {
 
   private readonly onPointerDown = (e: PointerEvent): void => {
     if (this.disposed) return;
+    if (this.handlers.intercept?.('down', e)) return;
     const mode: Drag['mode'] | null =
       e.button === 0 && !e.shiftKey ? 'orbit' : e.button === 1 || e.button === 2 || e.shiftKey ? 'pan' : null;
     if (!mode) return;
@@ -56,6 +62,7 @@ export class ViewportInput {
 
   private readonly onPointerMove = (e: PointerEvent): void => {
     if (this.disposed) return;
+    if (this.handlers.intercept?.('move', e)) return;
     const drag = this.drag;
     if (!drag || drag.pointerId !== e.pointerId) {
       const p = this.local(e);
@@ -75,6 +82,7 @@ export class ViewportInput {
   };
 
   private readonly onPointerUp = (e: PointerEvent): void => {
+    if (this.handlers.intercept?.('up', e)) return;
     const drag = this.drag;
     if (!drag || drag.pointerId !== e.pointerId) return;
     this.drag = null;
