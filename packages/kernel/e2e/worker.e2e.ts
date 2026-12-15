@@ -1,5 +1,5 @@
 /**
- * The kernel worker in Chromium (port 5210). The probe page runs 20 rounds of box, cylinder, translate, cut,
+ * The kernel worker in Chromium (its own Vite page on a free per-run port). The probe page runs 20 rounds of box, cylinder, translate, cut,
  * properties and tessellate through the typed client. This spec checks the analytic results from inside the
  * browser, that no page error occurred, that the session released everything, and that the main thread kept
  * ticking while the worker was busy. It prints per-operation timings for P0-30.

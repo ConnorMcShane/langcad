@@ -293,6 +293,12 @@ test.describe('workspace shell', () => {
     expect(JSON.parse(stored ?? '{}').state.theme).toBe('light');
   });
 
+  test('the privacy badge says the model stays on this computer, and the document is not saved', async ({ page }) => {
+    await gotoWorkspace(page);
+    await expect(page.getByTestId('privacy-badge')).toHaveAttribute('title', 'Your design stays on this computer.');
+    await expect(page.locator('.doc-name')).toHaveAttribute('title', 'This document is not saved yet. Reloading the page loses it.');
+  });
+
   test('the shortcut sheet opens with ? and closes with Escape', async ({ page }) => {
     await gotoWorkspace(page);
     await page.locator('.viewport-canvas').focus();

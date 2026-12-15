@@ -1,4 +1,4 @@
-// Runs the real solver worker in Chromium (served by vite.test-page.config.ts on port 5220).
+// Runs the real solver worker in Chromium (served by vite.test-page.config.ts on a free per-run port).
 import { expect, test } from '@playwright/test';
 
 interface Report {

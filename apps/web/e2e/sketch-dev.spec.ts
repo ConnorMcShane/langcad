@@ -42,6 +42,9 @@ async function openDev(page: Page, theme: 'dark' | 'light' = 'dark'): Promise<vo
   }, theme);
   await page.goto('/dev/sketch.html');
   await expect(page.getByTestId('sketch-toolbar')).toBeVisible();
+  // The seed above is saved at version 0 on purpose. Assert the theme it sets is applied, so the page is
+  // known to read the old save rather than silently using the default.
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
   await page.waitForFunction(() => Boolean((window as unknown as { __sketchDev?: unknown }).__sketchDev));
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __sketchDev: { viewport(): { animating: boolean } } }).__sketchDev.viewport())).animating).toBe(false);
 }
