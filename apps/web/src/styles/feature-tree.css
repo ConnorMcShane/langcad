@@ -765,3 +765,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A notice from a command that did nothing (for example undo while a dialog is open). */
+.viewport-notice {
+  margin-right: 10px;
+  color: var(--tone-warn);
+}

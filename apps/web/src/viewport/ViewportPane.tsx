@@ -64,6 +64,7 @@ export function ViewportPane() {
   const section = useWorkspace((s) => s.section);
   const hover = useWorkspace((s) => s.hover);
   const selection = useWorkspace((s) => s.selection);
+  const notice = useWorkspace((s) => s.notice);
   const bodyNames = useStore(bodyCatalog, (s) => s.bodies);
   const hasBodies = Object.keys(bodyNames).length > 0;
 
@@ -181,6 +182,7 @@ export function ViewportPane() {
       <div className="viewport-status">
         <span>Z up · {MODEL_UNIT}</span>
         <span className="viewport-status-mid" data-testid="pick-status" aria-live="polite">
+          {notice ? <span className="viewport-notice" data-testid="viewport-notice" role="status">{notice}</span> : null}
           {hoverText ? <span>Hover: {hoverText}</span> : null}
           <span>{selectionText}</span>
           <span className="muted">

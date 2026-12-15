@@ -76,6 +76,8 @@ export interface WorkspaceState {
   dialogPicks: readonly TopoPick[];
   /** Transient. Whether an open dialog shows its result (picks are then not shown or changed). */
   dialogResultShown: boolean;
+  /** Transient. A short message about the last command that did nothing, shown in the viewport status line. */
+  notice: string | null;
   /** Transient. The feature highlighted in the tree (picked there, or owning the selected face or edge). */
   featureSelection: string | null;
   /** Transient. Bodies hidden with their tree toggle. Hidden bodies are not drawn and cannot be picked. */
@@ -108,6 +110,8 @@ export interface WorkspaceActions {
   /** Replaces the selection with the given items, in order. */
   selectItems(items: readonly SelectionItem[]): void;
   setFeatureSelection(featureId: string | null): void;
+  /** Shows a message for a few seconds. A newer message replaces it. */
+  showNotice(text: string): void;
   /** Adds a pick, or removes it when the same edge or face is already picked. */
   togglePick(pick: TopoPick): void;
   setDialogPicks(picks: readonly TopoPick[]): void;
@@ -126,6 +130,10 @@ export function clampPanelWidth(width: number): number {
   if (!Number.isFinite(width)) return PANEL_DEFAULT_WIDTH.left;
   return Math.round(Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, width)));
 }
+
+/** How long a notice stays in the status line. */
+const NOTICE_MS = 4000;
+let noticeSeq = 0;
 
 export const WORKSPACE_STATE_VERSION = 1;
 
@@ -148,6 +156,7 @@ export function initialWorkspaceState(): WorkspaceState {
     pickKind: null,
     dialogPicks: [],
     dialogResultShown: false,
+    notice: null,
     featureSelection: null,
     hiddenBodies: [],
   };
@@ -230,6 +239,13 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
           }),
         setDialogPicks: (dialogPicks) => set({ dialogPicks: [...dialogPicks] }),
         setDialogResultShown: (dialogResultShown) => set({ dialogResultShown }),
+        showNotice: (text) => {
+          const id = ++noticeSeq;
+          set({ notice: text });
+          setTimeout(() => {
+            if (id === noticeSeq) set({ notice: null });
+          }, NOTICE_MS);
+        },
         setFeatureSelection: (featureSelection) => set((s) => (s.featureSelection === featureSelection ? s : { featureSelection })),
         setBodyVisible: (bodyId, visible) =>
           set((s) => {
