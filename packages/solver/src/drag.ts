@@ -8,8 +8,10 @@
 //     no arc flipped: sweeps are NOT normalised during a drag, so passing through zero or through 2 pi is a flip), and
 //     (c) move each variable by at most a small multiple of the pointer step (continuity). A rejected candidate halves
 //     the step and retries from the last accepted state.
-//   - When the step gets too small, or the move runs out of its time budget, the frame reports 'stalled' and holds the
-//     last valid geometry. The geometry handed back is always a state that satisfies every constraint.
+//   - When the step gets too small, or the move runs out of its time budget, the frame is 'ok' at the nearest valid
+//     position if it made progress, and 'stalled' (holding the last valid geometry) only if no valid step existed.
+//   - Lines, radii, arc lengths and centre distances may not collapse below max(0.001 mm, 0.1 percent of their drag-start
+//     size). A frame that would cross that limit is invalid, like a flip.
 //   - No full analysis (rank, DOF, redundancy) runs during a move.
 
 import { pinsIndependent, type Sparse } from './analysis';
@@ -25,7 +27,7 @@ const CONTINUITY_FACTOR = 10;
 const CONTINUITY_FLOOR = 1e-6;
 const MIN_STEP = 1 / 256;
 const MAX_CALLS_PER_MOVE = 96;
-/** Wall-clock budget of one pointer move. A move that runs longer holds the last valid frame and reports 'stalled'. */
+/** Wall-clock budget of one pointer move. A move that runs longer stops at its last valid position. */
 export const MOVE_BUDGET_MS = 150;
 
 export interface DragSession {
@@ -123,6 +125,47 @@ function pinRows(model: Model, specs: readonly PinSpec[]): Sparse[] {
   return rows;
 }
 
+interface Guard {
+  /** Smallest allowed value of the measure during the drag. */
+  readonly min: number;
+  readonly measure: (v: Float64Array) => number;
+  readonly what: string;
+}
+
+/** Smallest allowed value during a drag: 0.1 percent of the drag-start size, never below 0.001 mm, and never above the start. */
+function limitFor(size0: number): number {
+  return Math.min(size0, Math.max(0.001, 0.001 * size0));
+}
+
+/**
+ * Lengths that a drag must not collapse: every line, every radius, every arc length, and the distance between every
+ * pair of curve centres that starts apart (concentric curves stay concentric).
+ */
+export function dragGuards(model: Model, v0: Float64Array): Guard[] {
+  const out: Guard[] = [];
+  const dist = (ia: number, ib: number) => (v: Float64Array) => Math.hypot(v[ib]! - v[ia]!, v[ib + 1]! - v[ia + 1]!);
+  for (const l of model.lines) {
+    const m = dist(model.points[l.a]!.xi, model.points[l.b]!.xi);
+    out.push({ min: limitFor(m(v0)), measure: m, what: `line ${l.id}` });
+  }
+  for (const c of model.curves) {
+    out.push({ min: limitFor(v0[c.r]!), measure: (v) => v[c.r]!, what: `radius of ${c.id}` });
+    if (c.kind === 'arc') {
+      const len = (v: Float64Array) => v[c.r]! * (v[c.aei]! - v[c.asi]!);
+      out.push({ min: limitFor(len(v0)), measure: len, what: `arc ${c.id}` });
+    }
+  }
+  for (let i = 0; i < model.curves.length; i++) {
+    for (let j = i + 1; j < model.curves.length; j++) {
+      const a = model.points[model.curves[i]!.c]!, b = model.points[model.curves[j]!.c]!;
+      const m = dist(a.xi, b.xi);
+      const d0 = m(v0);
+      if (d0 > 0) out.push({ min: limitFor(d0), measure: m, what: `centres of ${model.curves[i]!.id} and ${model.curves[j]!.id}` });
+    }
+  }
+  return out;
+}
+
 /** Variable vector of a solved geometry (sweeps normalised to [0, 2 pi)), in the model's layout. */
 function variablesFrom(model: Model, points: Readonly<Record<Id, Point2>>, radii: Readonly<Record<Id, number>>): Float64Array {
   const v = new Float64Array(model.nVars);
@@ -177,6 +220,7 @@ class Session implements DragSession {
   private readonly diagnostics: Diagnostic[] = [];
   private ended = false;
   private readonly startInfo: Diagnostic[] = [];
+  private readonly guards: Guard[];
 
   constructor(
     private readonly mod: PgModule,
@@ -187,6 +231,7 @@ class Session implements DragSession {
     mode: PinMode,
   ) {
     this.mode = mode;
+    this.guards = dragGuards(model, v0);
     this.accepted = Float64Array.from(v0);
     this.pointer = hp.grab;
     if (mode === 'temporary') {
@@ -282,7 +327,8 @@ class Session implements DragSession {
     }
     // Raw sweeps (no normalisation): a flip through zero or through 2 pi, and any collapsed line, circle or arc, is invalid.
     const valid = firstDegeneracy(this.model, v) === null;
-    const ok = resid <= VERIFY_TOL && pinsOk && disp <= allowance && valid;
+    const guardsOk = this.guards.every((g) => g.measure(v) >= g.min - 1e-12);
+    const ok = resid <= VERIFY_TOL && pinsOk && disp <= allowance && valid && guardsOk;
     return { ok, v, disp };
   }
 
@@ -293,12 +339,10 @@ class Session implements DragSession {
     let pAcc = this.pointer;
     let h = 1;
     let steps = 0;
-    let stalled = false;
     let maxDisp = 0;
     let guard = 0;
     while (Math.hypot(target.x - pAcc.x, target.y - pAcc.y) > 1e-12) {
       if (++guard > MAX_CALLS_PER_MOVE || performance.now() - t0 > MOVE_BUDGET_MS) {
-        stalled = true;
         break;
       }
       const pc: Point2 = { x: pAcc.x + h * (target.x - pAcc.x), y: pAcc.y + h * (target.y - pAcc.y) };
@@ -317,19 +361,23 @@ class Session implements DragSession {
       } else {
         h /= 2;
         if (h < MIN_STEP) {
-          stalled = true;
           break;
         }
       }
     }
+    // 'ok' whenever the frame made progress, even if it stopped short of the pointer: the geometry is then the nearest
+    // valid position. 'stalled' only when no valid step existed at all, and the last valid geometry is held.
+    const reached = Math.hypot(target.x - pAcc.x, target.y - pAcc.y) <= 1e-12;
+    const progressed = pAcc.x !== this.pointer.x || pAcc.y !== this.pointer.y;
+    const stalledFrame = !reached && !progressed;
     this.pointer = pAcc;
     const diag: Diagnostic[] = [...this.diagnostics];
     this.diagnostics.length = 0;
-    if (stalled) {
+    if (stalledFrame) {
       diag.push({
         severity: 'warning',
         code: 'drag-stalled',
-        message: 'The pointer moved to a position the sketch cannot take without collapsing or flipping an entity, or it moved further than the sketch can follow in one step. The geometry is held at the last valid position.',
+        message: 'No valid geometry is one step from here: the pointer position would collapse a line, radius or arc, or flip an arc. The geometry is held at the last valid position.',
         constraintIds: [],
         entityIds: [],
       });
@@ -338,7 +386,7 @@ class Session implements DragSession {
     if (this.built) this.restore(this.built, this.accepted);
     const g = geometryOf(this.model, this.accepted);
     return {
-      status: stalled ? 'stalled' : 'ok',
+      status: stalledFrame ? 'stalled' : 'ok',
       solved: true,
       pinMode: this.mode,
       points: g.points,

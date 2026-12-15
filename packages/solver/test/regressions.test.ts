@@ -3,11 +3,12 @@
 
 import { describe, expect, test } from 'vitest';
 import { beginDrag } from '../src/drag';
+import { createSolver } from '../src/solver';
 import { SolverHost } from '../src/host';
 import { loadPlanegcs } from '../src/planegcs';
 import { solveSketch } from '../src/solve';
 import { validateSketch, isValid } from '../src/validate';
-import type { DragFrame, Point2, SketchEntity, SketchInput, SolveResult } from '../src/types';
+import type { DragFrame, Point2, SketchConstraint, SketchEntity, SketchInput, SolveResult } from '../src/types';
 import { arc, chain, con, line, pt, rectangle, sketch } from './fixtures';
 import { maxIndependent, type Geometry } from './independent';
 
@@ -274,4 +275,179 @@ describe('randomised: profiles with small errors, dimension changes and point dr
     }
     expect(steps).toBeGreaterThan(75);
   }, 120_000);
+});
+
+// ---- Round 2. Conflicts need evidence; drags keep lengths above the limit; arcs above 1 percent are flagged.
+function plantedSketch(rnd: () => number): SketchInput {
+  const n = 3 + Math.floor(rnd() * 4);
+  const truth: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    truth.push([Math.cos((i * 2 * Math.PI) / n) * (10 + rnd() * 20), Math.sin((i * 2 * Math.PI) / n) * (10 + rnd() * 20)]);
+  }
+  const ents: SketchEntity[] = [];
+  for (let i = 0; i < n; i++) ents.push(pt(`p${i}`, (rnd() * 2 - 1) * 300, (rnd() * 2 - 1) * 300));
+  ents[0] = pt('p0', truth[0]![0], truth[0]![1]);
+  const cons = [con({ kind: 'fixed', point: P('p0') }, 'f0')];
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (rnd() < 0.55 || j === i + 1 || i === 0) {
+        const d = Math.hypot(truth[i]![0] - truth[j]![0], truth[i]![1] - truth[j]![1]);
+        cons.push(con({ kind: 'distance', a: P(`p${i}`), b: P(`p${j}`), value: d }, `d${i}_${j}`));
+      }
+    }
+  }
+  return sketch(ents, cons);
+}
+
+describe('round 2: conflicts need evidence', () => {
+  test('300 seeded planted-consistent sketches from far starts: zero false conflicts', async () => {
+    const mod = await modP;
+    const rnd = prng(99);
+    let falseConflicts = 0;
+    let solved = 0;
+    for (let t = 0; t < 300; t++) {
+      const r = solveSketch(mod, plantedSketch(rnd));
+      if (r.status === 'over' || r.conflicting.length > 0) falseConflicts++;
+      if (r.solved) solved++;
+    }
+    expect(falseConflicts).toBe(0);
+    expect(solved).toBeGreaterThanOrEqual(285);
+  }, 300_000);
+
+  test('a real 300-line conflict is named in under 500 ms, after a warm-up solve', async () => {
+    const host = new SolverHost(() => loadPlanegcs());
+    await host.handle({ id: 0, op: 'solve', payload: { sketch: chain(20, true, 0) } });
+    const base = chain(300, true, 0);
+    const s = sketch([...base.entities], [...base.constraints, con({ kind: 'distance', a: P('p0'), b: P('p1'), value: 25 }, 'bad')]);
+    const t0 = performance.now();
+    const res = await host.handle({ id: 1, op: 'solve', payload: { sketch: s } });
+    const ms = performance.now() - t0;
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const r = res.result as SolveResult;
+    expect(r.status).toBe('over');
+    expect(r.conflicting).toEqual(expect.arrayContaining(['bad', 'len0']));
+    expect(r.conflictMinimal).toBe(true);
+    expect(ms).toBeLessThan(500);
+  }, 60_000);
+
+  test('a conflict that is too large to isolate is reported as not-converged, never as a conflict', async () => {
+    const host = new SolverHost(() => loadPlanegcs());
+    const n = 300;
+    const ents: SketchEntity[] = [];
+    const cs: SketchConstraint[] = [con({ kind: 'fixed', point: P('p0') }, 'fix0')];
+    for (let i = 0; i <= n; i++) ents.push(pt(`p${i}`, i * 10 + (i ? 0.1 : 0), (i % 2) * 0.1));
+    for (let i = 0; i < n; i++) {
+      ents.push(line(`l${i}`, `p${i}`, `p${i + 1}`));
+      cs.push(con({ kind: 'distance', a: P(`p${i}`), b: P(`p${i + 1}`), value: 10 }, `len${i}`));
+      cs.push(con({ kind: 'horizontal', line: `l${i}` }, `h${i}`));
+    }
+    cs.push(con({ kind: 'horizontalDistance', a: P('p0'), b: P(`p${n}`), value: 10 * n - 100 }, 'hd'));
+    const res = await host.handle({ id: 1, op: 'solve', payload: { sketch: sketch(ents, cs) } });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const r = res.result as SolveResult;
+    expect(r.status).toBe('failed');
+    expect(r.conflicting).toEqual([]);
+    expect(r.conflictMinimal).toBeNull();
+    expect(r.diagnostics.map((d) => d.code)).toContain('not-converged');
+    expect(r.diagnostics.map((d) => d.code)).not.toContain('conflict');
+  }, 120_000);
+
+  test('createSolver recovers from the planegcs abort and names the conflict without throwing', async () => {
+    const solver = await createSolver();
+    const base = chain(300, true, 0);
+    const s = sketch([...base.entities], [...base.constraints, con({ kind: 'distance', a: P('p0'), b: P('p1'), value: 25 }, 'bad')]);
+    const r = await solver.solve(s);
+    expect(r.status).toBe('over');
+    expect(r.conflicting).toContain('bad');
+  }, 60_000);
+});
+
+describe('round 2: drag status and limits', () => {
+  test('an end point dragged along its own circle is ok at every frame and reaches the pointer', async () => {
+    const mod = await modP;
+    const e60 = [10 * Math.cos(Math.PI / 3), 10 * Math.sin(Math.PI / 3)];
+    const base = sketch(
+      [pt('O', 0, 0), pt('S0', 10, 0), pt('E0', e60[0]!, e60[1]!), arc('a', 'O', 'S0', 'E0'), line('lnk', 'E0', 'S0')],
+      [con({ kind: 'fixed', point: P('O') }, 'fO'), con({ kind: 'radius', entity: 'a', value: 10 }, 'rA')],
+    );
+    const b = beginDrag(mod, base, { kind: 'point', point: 'E0' }, { x: e60[0]!, y: e60[1]! });
+    expect(b.ok).toBe(true);
+    if (!b.ok) return;
+    for (let i = 1; i <= 10; i++) {
+      const a = ((60 - i * 5) * Math.PI) / 180;
+      const pointer = { x: 10 * Math.cos(a), y: 10 * Math.sin(a) };
+      const f = b.session.move(pointer);
+      expect(f.status).toBe('ok');
+      expect(Math.hypot(f.points.E0!.x - pointer.x, f.points.E0!.y - pointer.y)).toBeLessThan(1e-5);
+    }
+    b.session.end();
+  });
+
+  test('a pointer past the reachable range: frames stop at the nearest valid position, stalled only without progress', async () => {
+    const mod = await modP;
+    const e60 = [10 * Math.cos(Math.PI / 3), 10 * Math.sin(Math.PI / 3)];
+    const base = sketch(
+      [pt('O', 0, 0), pt('S0', 10, 0), pt('E0', e60[0]!, e60[1]!), arc('a', 'O', 'S0', 'E0'), line('lnk', 'E0', 'S0')],
+      [con({ kind: 'fixed', point: P('O') }, 'fO'), con({ kind: 'radius', entity: 'a', value: 10 }, 'rA')],
+    );
+    const b = beginDrag(mod, base, { kind: 'point', point: 'E0' }, { x: e60[0]!, y: e60[1]! });
+    expect(b.ok).toBe(true);
+    if (!b.ok) return;
+    let prev = { x: e60[0]!, y: e60[1]! };
+    for (const pointer of [{ x: 0.5, y: 0.3 }, { x: -1, y: -1 }, { x: -4, y: -6 }, { x: -8, y: -6 }]) {
+      const f = b.session.move(pointer);
+      expectNoCollapse(f.radii);
+      if (f.status === 'stalled') {
+        expect(f.points.E0).toEqual(prev);
+      } else {
+        expect(f.status).toBe('ok');
+      }
+      prev = f.points.E0!;
+    }
+    b.session.end();
+  });
+
+  test('dragging slot centre C2 onto C1: lines, radii and centre distance stay above the drag limit', async () => {
+    const mod = await modP;
+    const s = slot({ radiusDim: false, equal: false, dims: false });
+    const pos = (id: string) => {
+      const e = s.entities.find((x) => x.id === id);
+      return e && e.kind === 'point' ? { x: e.x, y: e.y } : { x: NaN, y: NaN };
+    };
+    const c1 = pos('C1');
+    const c2 = pos('C2');
+    const d0 = Math.hypot(c2.x - c1.x, c2.y - c1.y);
+    const b = beginDrag(mod, s, { kind: 'point', point: 'C2' }, c2);
+    expect(b.ok).toBe(true);
+    if (!b.ok) return;
+    const limit = (size0: number) => Math.min(size0, Math.max(0.001, 0.001 * size0));
+    for (let i = 1; i <= 12; i++) {
+      const f = b.session.move({ x: c2.x - 3.5 * i, y: c2.y });
+      const cd = Math.hypot(f.points.C2!.x - f.points.C1!.x, f.points.C2!.y - f.points.C1!.y);
+      expect(cd).toBeGreaterThanOrEqual(limit(d0) - 1e-9);
+      for (const e of s.entities) {
+        if (e.kind !== 'line') continue;
+        const a = f.points[e.start]!, z = f.points[e.end]!;
+        const len0 = Math.hypot(pos(e.end).x - pos(e.start).x, pos(e.end).y - pos(e.start).y);
+        expect(Math.hypot(z.x - a.x, z.y - a.y)).toBeGreaterThanOrEqual(limit(len0) - 1e-9);
+      }
+      expectNoCollapse(f.radii);
+    }
+    b.session.end();
+  });
+});
+
+describe('round 2: arc end point diagnostics', () => {
+  test('an arc 5 percent off is accepted with an arc-mismatch warning; 0.5 percent is accepted silently; 20 percent is refused', () => {
+    const arcAt = (gap: number) => sketch([pt('C', 0, 0), pt('S', 10, 0), pt('E', 0, 10 * (1 + gap)), arc('A', 'C', 'S', 'E')], []);
+    const five = validateSketch(arcAt(0.05));
+    expect(isValid(five)).toBe(true);
+    expect(five.map((d) => d.code)).toContain('arc-mismatch');
+    const half = validateSketch(arcAt(0.005));
+    expect(isValid(half)).toBe(true);
+    expect(half.map((d) => d.code)).not.toContain('arc-mismatch');
+    expect(isValid(validateSketch(arcAt(0.2)))).toBe(false);
+  });
 });

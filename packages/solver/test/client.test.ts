@@ -197,14 +197,14 @@ describe('public surface', () => {
     expect(b && b.kind === 'point' ? Math.hypot(b.x, b.y) : NaN).toBeCloseTo(10, 6);
   });
 
-  test('createSolver gives a synchronous solve and drag for the same sketch', async () => {
+  test('createSolver gives an async solve and drag for the same sketch', async () => {
     const solver = await api.createSolver();
     const s = rectangle(40, 25);
-    const r = solver.solve(s);
+    const r = await solver.solve(s);
     expect(r.status).toBe('fully');
-    const b = solver.beginDrag(s, { kind: 'point', point: 'P2' }, { x: 40.3, y: 24.8 });
+    const b = await solver.beginDrag(s, { kind: 'point', point: 'P2' }, { x: 40.3, y: 24.8 });
     expect(b.ok).toBe(true);
-    if (b.ok) b.session.end();
+    if (b.ok) await b.drag.end();
   });
 
   test('applySolution returns the input unchanged when the sketch did not solve', async () => {

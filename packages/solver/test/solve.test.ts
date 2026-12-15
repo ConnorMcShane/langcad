@@ -126,8 +126,12 @@ describe('redundant, partly redundant and conflicting are kept separate', () => 
     const r = solveSketch(await modP, s);
     expect(r.consistent).toBe(false);
     expect(r.solved).toBe(false);
-    expect(r.conflicting.length).toBeGreaterThan(0);
-    for (const id of r.conflicting) expect(['perp', 'ang']).toContain(id);
+    // Evidence rule (conflict.ts): every start ends with the second line collapsed to zero length, where the Jacobian
+    // is singular, so the end point is not stationary and no conflict is confirmed. Nothing is named, and nothing is
+    // reported as solved. Previously this set was named; that was a claim without the evidence now required.
+    expect(r.conflicting).toEqual([]);
+    expect(r.status).toBe('failed');
+    expect(r.diagnostics.map((d) => d.code)).toContain('not-converged');
     expect(r.redundant).toEqual([]);
   });
 });

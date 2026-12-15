@@ -6,7 +6,7 @@
 // reported in `redundant` and `partlyRedundant` and never changes the status.
 
 import { analyse } from './analysis';
-import { nameConflict, type ConflictBudget } from './conflict';
+import { nameConflict, perturbedModel, rng, RESTARTS, type ConflictBudget } from './conflict';
 import { maxResidual } from './equations';
 import { firstDegeneracy, MIN_SIZE, normaliseSweeps, VERIFY_TOL, type Degeneracy } from './geometry';
 import { lower, type Model } from './model';
@@ -25,7 +25,7 @@ export interface SolveOptions {
 }
 
 /** Time and solver-call budget for naming a conflict. Solves are on subsystems of at most MAX_NEIGHBOURHOOD constraints. */
-export const CONFLICT_BUDGET: ConflictBudget = { budgetMs: 400, maxSolves: 60 };
+export const CONFLICT_BUDGET: ConflictBudget = { budgetMs: 400, maxSolves: 1500 };
 
 const now = (): number => performance.now();
 
@@ -78,6 +78,13 @@ export function solveSketch(mod: PgModule, sketch: SketchInput, options: SolveOp
   let degenerate: Degeneracy | null = null;
   if (!options.afterAbort) {
     let a = attempt(mod, model, [], false);
+    // A consistent sketch can fail to converge from the drawn geometry. Try perturbed starts before giving up; the
+    // best end point is kept, and a verified one ends the search.
+    const rnd = rng(4242);
+    for (let k = 0; a.resid > VERIFY_TOL && k < RESTARTS; k++) {
+      const b = attempt(mod, perturbedModel(model, rnd), [], false);
+      if (b.resid < a.resid) a = b;
+    }
     if (a.resid <= VERIFY_TOL) {
       normaliseSweeps(model, a.v as Float64Array);
       degenerate = firstDegeneracy(model, a.v);
@@ -287,9 +294,20 @@ function degenerateResult(sketch: SketchInput, model: Model, diagnostics: Diagno
   };
 }
 
+function notConvergedMessage(reason: 'solve-limit' | 'time-limit' | 'no-evidence', resid: number): string {
+  switch (reason) {
+    case 'solve-limit':
+      return 'The solver did not converge, and the search for a conflicting set stopped at its solve limit before it could decide. No conflict was named. The sketch is left unchanged.';
+    case 'time-limit':
+      return `The solver did not converge, and the search for a conflicting set stopped at its time limit (${CONFLICT_BUDGET.budgetMs} ms) before it could decide. No conflict was named. The sketch is left unchanged.`;
+    case 'no-evidence':
+      return `The solver did not converge from the drawn geometry or from ${RESTARTS} other starting positions${Number.isFinite(resid) ? ` (largest remaining error ${resid.toExponential(2)})` : ''}. No conflicting set could be confirmed, so no constraint is named. The constraints may be consistent but hard to solve. The sketch is left unchanged.`;
+  }
+}
+
 /**
- * Result for a system with no verified solution. The conflict is named on small subsystems (conflict.ts). When the
- * caller says the full solve aborted, the redundancy analysis is skipped: there is no solution to analyse.
+ * Result for a system with no verified solution. A conflict is named only with evidence (conflict.ts). Otherwise the
+ * result says why no conflict was named, and nothing is reported as a conflict.
  */
 function inconsistentResult(
   mod: PgModule,
@@ -303,24 +321,27 @@ function inconsistentResult(
   const g = inputGeometry(sketch);
   const out = [...diagnostics];
   const fromSolver = chosen ? conflictIds(chosen.conflicting, chosen.tagToCid) : [];
-  const report = nameConflict(mod, sketch, fromSolver, CONFLICT_BUDGET);
-  const conflicting = report ? report.ids : [];
-  if (!report) {
-    out.push({
-      severity: 'error',
-      code: 'not-converged',
-      message: `The solver could not find a geometry that satisfies all constraints (largest remaining error ${Number.isFinite(resid) ? resid.toExponential(2) : 'unknown'}). No conflicting set was found within the time limit. The sketch is left unchanged.`,
-      constraintIds: [],
-      entityIds: [],
-    });
-  } else {
+  const outcome = nameConflict(mod, sketch, fromSolver, CONFLICT_BUDGET);
+  const named = outcome.kind === 'conflict' ? outcome.report : null;
+  const conflicting = named ? named.ids : [];
+  if (named) {
     const names = conflicting.map((c) => `'${c}' (${describe(findConstraint(sketch, c))})`);
-    const note = report.minimal ? '' : ' This set may include constraints that are not needed for the conflict, because the search ran out of time.';
+    const note = named.minimal
+      ? ''
+      : ' The search stopped at its limit before every constraint was confirmed as needed, so this set may include constraints that are not part of the conflict.';
     out.push({
       severity: 'error',
       code: 'conflict',
-      message: `Constraints ${names.join(', ')} conflict: no geometry satisfies all of them together. Change the value of one, or delete one. The sketch is left unchanged.${note}`,
+      message: `Constraints ${names.join(', ')} appear to conflict: several starting positions stopped at the same error, which cannot be reduced from there. This is local evidence, not a proof. Change the value of one, or delete one. The sketch is left unchanged.${note}`,
       constraintIds: conflicting,
+      entityIds: [],
+    });
+  } else {
+    out.push({
+      severity: 'error',
+      code: 'not-converged',
+      message: notConvergedMessage(outcome.kind === 'none' ? outcome.reason : 'no-evidence', resid),
+      constraintIds: [],
       entityIds: [],
     });
   }
@@ -332,7 +353,7 @@ function inconsistentResult(
     redundant: [],
     partlyRedundant: [],
     conflicting,
-    conflictMinimal: report ? report.minimal : null,
+    conflictMinimal: named ? named.minimal : null,
     inactive: model.inactive,
     points: g.points,
     radii: g.radii,

@@ -125,7 +125,8 @@ export type DiagnosticCode =
   | 'not-solved'
   | 'drag-stalled'
   | 'drag-pins-temporary'
-  | 'inactive';
+  | 'inactive'
+  | 'arc-mismatch';
 
 export interface Diagnostic {
   readonly severity: 'error' | 'warning' | 'info';
@@ -163,7 +164,12 @@ export interface SolveResult {
   readonly redundant: readonly Id[];
   /** Constraints with some, but not all, of their equations redundant. */
   readonly partlyRedundant: readonly Id[];
-  /** Constraints that cannot all hold together. Kept separate from `redundant`. Non-empty only when status is 'over'. */
+  /**
+   * Constraints that appear to conflict. Kept separate from `redundant`. Non-empty only when status is 'over'.
+   * Evidence rule: the drawn start and several perturbed starts all fail, and the best end point is stationary (the
+   * gradient of the squared residuals vanishes while the residual does not). That is local evidence, not a proof:
+   * a consistent sketch that is very hard to solve can look the same. Without that evidence nothing is reported here.
+   */
   readonly conflicting: readonly Id[];
   /**
    * Whether `conflicting` is minimal: no constraint in it can be removed while the rest stays inconsistent. False when
