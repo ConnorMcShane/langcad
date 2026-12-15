@@ -24,7 +24,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.json --noEmit",
     "test": "npm run test --workspaces --if-present",
     "test:e2e": "playwright test",
-    "check": "npm run typecheck && npm run test && npm run build && npm run test:e2e"
+    "check": "npm run typecheck && npm run test && npm run build && npm run test:e2e && npm run test:e2e:prod",
+    "test:e2e:prod": "playwright test --config playwright.production.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.59.0",

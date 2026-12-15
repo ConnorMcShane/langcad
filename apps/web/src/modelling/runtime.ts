@@ -1,13 +1,17 @@
 // The app's modelling controller, created once. It wires the kernel worker (through KernelGeometry, under a supervisor
-// that can stop it), the interim sketch solver and the viewport's body catalog. The worker starts with the first
-// regeneration, not at page load, so an empty document costs nothing.
+// that can stop it), the sketch solver worker (through SketchSolverAdapter) and the viewport's body catalog. Each worker
+// starts with its first use, not at page load, so an empty document costs nothing.
 
 import { KernelClient } from '@cad/kernel';
+import { createBrowserSolverEndpoint, createSolverClient } from '@cad/solver';
 import { bodyCatalog } from '../viewport/body-catalog';
-import { InterimSketchSolver } from './interim-sketch-solver';
 import { KernelGeometry } from './kernel-adapter';
 import { KernelSupervisor, type RealWorker } from './kernel-supervisor';
 import { createModellingController, type ModellingController } from './modelling-controller';
+import { SKETCH_SOLVE_LIMIT_MS, SketchSolverAdapter } from './sketch-solver-adapter';
+
+/** The sketch solver of the running app. Its worker starts with the first sketch solve. */
+export const sketchSolver = new SketchSolverAdapter(createSolverClient(createBrowserSolverEndpoint, { timeoutMs: SKETCH_SOLVE_LIMIT_MS }));
 
 const supervisor = new KernelSupervisor(
   () => new Worker(new URL('./kernel-worker-entry.ts', import.meta.url), { type: 'module' }) as unknown as RealWorker,
@@ -26,7 +30,7 @@ export function createAppModelling(): ModellingController {
   });
   controller = createModellingController({
     kernel: new KernelGeometry(client),
-    solver: new InterimSketchSolver(),
+    solver: sketchSolver,
     catalog: bodyCatalog,
     restartKernel: (reason) => supervisor.restart(reason),
   });

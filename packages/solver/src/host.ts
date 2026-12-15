@@ -45,10 +45,14 @@ export class SolverHost {
     return this.sessions.size;
   }
 
-  /** Handles one request. Requests are serialised, so a retry never interleaves with another request. */
-  handle(msg: RequestMessage): Promise<ResponseMessage> {
+  /**
+   * Handles one request. Requests are serialised, so a retry never interleaves with another request.
+   * `accepted` is called once the worker starts the request (after the planegcs module is ready, for requests that need
+   * it). The client's time limit for a request starts there, so time spent behind another request does not count.
+   */
+  handle(msg: RequestMessage, accepted?: (id: number) => void): Promise<ResponseMessage> {
     if (msg.op === 'solve') this.latestSolve = msg.id;
-    const run = this.chain.then(() => this.process(msg));
+    const run = this.chain.then(() => this.process(msg, accepted));
     this.chain = run.catch(() => undefined);
     return run;
   }
@@ -69,11 +73,17 @@ export class SolverHost {
     this.recreated++;
   }
 
-  private async process(msg: RequestMessage): Promise<ResponseMessage> {
+  private async process(msg: RequestMessage, accepted?: (id: number) => void): Promise<ResponseMessage> {
     if (msg.op === 'solve' && this.latestSolve !== msg.id) {
+      accepted?.(msg.id);
       const p = msg.payload as OpMap['solve']['req'];
       return { id: msg.id, ok: true, result: supersededResult(p.sketch) };
     }
+    if (msg.op !== 'suggest') {
+      // Loading planegcs is part of the start, not of the request's own time. A failed load is reported by dispatch.
+      await this.module().catch(() => undefined);
+    }
+    accepted?.(msg.id);
     try {
       return { id: msg.id, ok: true, result: await this.dispatch(msg, false) };
     } catch (e) {
