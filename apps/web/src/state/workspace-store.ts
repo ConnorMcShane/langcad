@@ -15,6 +15,12 @@ export type Theme = 'dark' | 'light';
 export type Projection = 'perspective' | 'orthographic';
 export type PanelSide = 'left' | 'right';
 export type RightTab = 'assistant' | 'properties';
+/** Origin planes: 'auto' fades them once a body exists (the default), 'show' keeps them, 'hide' removes them. */
+export type OriginPlanesMode = 'auto' | 'show' | 'hide';
+/** The feature dialog open in the left panel: a new feature of a kind, or an existing feature being edited. */
+export type FeatureDialogState = { readonly mode: 'create'; readonly kind: 'extrude' | 'revolve' | 'fillet' | 'chamfer' | 'shell' } | { readonly mode: 'edit'; readonly featureId: string };
+/** What a click in the viewport adds to the selection while a dialog waits for picks. */
+export type PickKind = 'edge' | 'face';
 
 export interface PanelLayout {
   width: number;
@@ -56,6 +62,16 @@ export interface WorkspaceState {
   section: SectionSettings;
   /** Transient. Whether the keyboard shortcut dialog is open. */
   shortcutsOpen: boolean;
+  /** Persisted. Whether origin planes are faded, shown or hidden. */
+  originPlanes: OriginPlanesMode;
+  /** Transient. The feature dialog in the left panel, or null. */
+  featureDialog: FeatureDialogState | null;
+  /** Transient. While a dialog waits for picks, the kind of item a viewport click adds. Null otherwise. */
+  pickKind: PickKind | null;
+  /** Transient. The feature highlighted in the tree (picked there, or owning the selected face or edge). */
+  featureSelection: string | null;
+  /** Transient. Bodies hidden with their tree toggle. Hidden bodies are not drawn and cannot be picked. */
+  hiddenBodies: readonly string[];
 }
 
 export interface WorkspaceActions {
@@ -78,6 +94,13 @@ export interface WorkspaceActions {
   toggleSelectionFilter(kind: FilterKind): void;
   setSection(patch: Partial<SectionSettings>): void;
   setShortcutsOpen(open: boolean): void;
+  setOriginPlanes(mode: OriginPlanesMode): void;
+  setFeatureDialog(dialog: FeatureDialogState | null): void;
+  setPickKind(kind: PickKind | null): void;
+  /** Replaces the selection with the given items, in order. */
+  selectItems(items: readonly SelectionItem[]): void;
+  setFeatureSelection(featureId: string | null): void;
+  setBodyVisible(bodyId: string, visible: boolean): void;
 }
 
 export type WorkspaceStore = WorkspaceState & WorkspaceActions;
@@ -108,6 +131,11 @@ export function initialWorkspaceState(): WorkspaceState {
     selectionFilter: { ...ALL_FILTERS_ON },
     section: { ...INITIAL_SECTION },
     shortcutsOpen: false,
+    originPlanes: 'auto',
+    featureDialog: null,
+    pickKind: null,
+    featureSelection: null,
+    hiddenBodies: [],
   };
 }
 
@@ -172,10 +200,24 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
         toggleSelectionFilter: (kind) => set((s) => filterPatch(s, kind, !s.selectionFilter[kind])),
         setSection: (patch) => set((s) => ({ section: { ...s.section, ...sanitiseSection(patch, s.section) } })),
         setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
+        setOriginPlanes: (originPlanes) => set({ originPlanes }),
+        setFeatureDialog: (featureDialog) => set((s) => ({ featureDialog, pickKind: featureDialog === null ? null : s.pickKind })),
+        setPickKind: (pickKind) => set({ pickKind }),
+        selectItems: (items) => set({ selection: [...items] }),
+        setFeatureSelection: (featureSelection) => set((s) => (s.featureSelection === featureSelection ? s : { featureSelection })),
+        setBodyVisible: (bodyId, visible) =>
+          set((s) => {
+            const hidden = s.hiddenBodies.filter((id) => id !== bodyId);
+            if (visible) return hidden.length === s.hiddenBodies.length ? s : { hiddenBodies: hidden };
+            return { hiddenBodies: [...hidden, bodyId] };
+          }),
       }),
       {
         name: WORKSPACE_STORAGE_KEY,
         version: WORKSPACE_STATE_VERSION,
+        // Stored state from an older build (version 0) is kept, and merge below checks each field. Without a migrate
+        // function the store logs that the state could not be migrated, which it can.
+        migrate: (persisted) => persisted as Partial<WorkspaceStore>,
         storage: createJSONStorage(() => storage ?? noStorage),
         partialize: (s) => ({
           theme: s.theme,
@@ -183,6 +225,7 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
           leftPanel: s.leftPanel,
           rightPanel: s.rightPanel,
           treeExpanded: s.treeExpanded,
+          originPlanes: s.originPlanes,
         }),
         merge: (persisted, current) => {
           const p = (persisted ?? {}) as Partial<WorkspaceState>;
@@ -197,6 +240,7 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
               tab: p.rightPanel?.tab === 'assistant' ? 'assistant' : 'properties',
             },
             treeExpanded: { ...current.treeExpanded, ...(p.treeExpanded ?? {}) },
+            originPlanes: p.originPlanes === 'show' || p.originPlanes === 'hide' || p.originPlanes === 'auto' ? p.originPlanes : current.originPlanes,
           };
         },
       },

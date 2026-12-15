@@ -64,6 +64,7 @@ import {
   type ModelDocument,
   type ParamKind,
   type RegenRun,
+  type SketchOutput,
   type SketchSolver,
   type StoreEvent,
   type TessellationQuality,
@@ -135,6 +136,8 @@ export interface ModellingState {
   readonly error: ModellingError | null;
   /** The bodies the viewport shows, by body id. */
   readonly bodies: Readonly<Record<Id, PublishedBody>>;
+  /** The sketches of the latest committed run: their regions (profiles) and solved geometry. */
+  readonly sketches: ReadonlyMap<Id, SketchOutput>;
   /** The value of each parameter in the latest committed run, by parameter id. Empty before the first run. */
   readonly paramValues: ReadonlyMap<Id, Value>;
   /** Why a parameter's expression could not be evaluated, by parameter id. */
@@ -284,6 +287,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
     features: {},
     error: null,
     bodies: {},
+    sketches: new Map(),
     paramValues: new Map(),
     paramIssues: {},
     preview: null,
@@ -407,6 +411,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
       features,
       status,
       error: firstError(run),
+      sketches: run.current.sketches,
       paramValues: run.current.paramValues,
       paramIssues,
       rebuildCancelled: false,

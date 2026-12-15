@@ -67,6 +67,13 @@ async function topOf(page: Page): Promise<number> {
   return b.max[2];
 }
 
+/** Sets the sample's depth parameter from the parameter table, the way a user does: type an expression and press Enter. */
+async function setDepth(page: Page, expr: string): Promise<void> {
+  const field = page.getByTestId('param-expr-depth');
+  await field.fill(expr);
+  await field.press('Enter');
+}
+
 /** The top face's world point clear of the hole, at the given depth. */
 const topPoint = (depth: number): Point => [8, 4, depth];
 
@@ -92,8 +99,7 @@ test.describe('sample part', () => {
     await expect.poll(async () => (await hook(page).state()).status).toBe('ok');
     const before = await topOf(page);
 
-    await page.getByTestId('depth-input').fill('30');
-    await page.getByTestId('depth-input').press('Enter');
+    await setDepth(page, '30');
     await expect.poll(() => topOf(page)).toBeCloseTo(30, 3);
     expect(before).toBeCloseTo(20, 3);
 
@@ -138,8 +144,7 @@ test.describe('sample part', () => {
     expect(first).toMatch(/^face:f1:\d+$/);
     expect(await keyOf(first!)).toBe('f1/cap:top');
 
-    await page.getByTestId('depth-input').fill('30');
-    await page.getByTestId('depth-input').press('Enter');
+    await setDepth(page, '30');
     await expect.poll(() => topOf(page)).toBeCloseTo(30, 3);
     await expect.poll(async () => (await hook(page).selection()).length).toBeGreaterThan(0);
     const after = (await hook(page).selection())[0]!;
@@ -176,14 +181,12 @@ test.describe('typed lengths and the kernel worker', () => {
     await page.getByTestId('sample-part').click();
     await expect.poll(async () => (await hook(page).state()).status).toBe('ok');
 
-    await page.getByTestId('depth-input').fill('1 in');
-    await page.getByTestId('depth-input').press('Enter');
+    await setDepth(page, '1 in');
     await expect.poll(() => topOf(page)).toBeCloseTo(25.4, 3);
 
-    await page.getByTestId('depth-input').fill('30 kg');
-    await page.getByTestId('depth-input').press('Enter');
-    await expect(page.getByTestId('depth-error')).toContainText('does not know');
-    await expect(page.getByTestId('depth-input')).toHaveAttribute('aria-invalid', 'true');
+    await setDepth(page, '30 kg');
+    await expect(page.getByTestId('param-error-depth')).toBeVisible();
+    await expect(page.getByTestId('param-expr-depth')).toHaveValue('30 kg');
     expect(await topOf(page)).toBeCloseTo(25.4, 3);
     expect(errors).toEqual([]);
   });
@@ -192,9 +195,8 @@ test.describe('typed lengths and the kernel worker', () => {
     const errors = await open(page);
     await page.getByTestId('sample-part').click();
     await expect.poll(async () => (await hook(page).state()).status).toBe('ok');
-    await page.getByTestId('depth-input').fill('0.0000001 mm');
-    await page.getByTestId('depth-input').press('Enter');
-    await expect(page.getByTestId('depth-error')).toContainText('below the smallest length the kernel builds');
+    await setDepth(page, '0.0000001 mm');
+    await expect(page.getByTestId('feature-row-f1')).toHaveAttribute('data-status', 'Failed');
     expect(await topOf(page)).toBeCloseTo(20, 3);
     expect(errors).toEqual([]);
   });
@@ -227,12 +229,11 @@ test.describe('typed lengths and the kernel worker', () => {
     await page.getByTestId('sample-part').click();
     await expect.poll(async () => (await hook(page).state()).status).toBe('ok');
     // The viewport starts its own pick-index worker too, so pick the kernel's worker by its module path.
-    const kernel = workers.find((w) => w.url().includes('kernel/src/worker'));
+    const kernel = workers.find((w) => /kernel-worker-entry|kernel\/src\/worker/.test(w.url()));
     if (!kernel) throw new Error('no kernel worker was started');
     await kernel.evaluate(() => self.close());
 
-    await page.getByTestId('depth-input').fill('27');
-    await page.getByTestId('depth-input').press('Enter');
+    await setDepth(page, '27');
     await expect.poll(() => topOf(page), { timeout: 20_000 }).toBeCloseTo(27, 3);
     await expect(page.getByTestId('part-status')).toContainText('restarted');
     expect(errors).toEqual([]);

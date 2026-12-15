@@ -1,0 +1,363 @@
+// The feature history of the left panel: every feature in order, with its status, and the rollback bar. Each row
+// selects its feature (and so highlights its faces), edits, renames, suppresses or deletes it, and can be moved by
+// dragging or with Alt+Up and Alt+Down. The rollback bar moves with the arrow keys when it has focus.
+//
+// The tree holds no CAD rules. It reads the modelling state and calls the controller; refusals come back as words.
+
+import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useStore } from 'zustand';
+import type { Feature, Id } from '@cad/document';
+import { modelling } from '../../modelling/runtime';
+import { bodyCatalog } from '../../viewport/body-catalog';
+import { deleteWarning, dependencyNames, faceSelectionsOf, featureIcon, featureRows, owningFeature, selectionsForRefs, type FeatureRow } from '../../modelling/feature-model';
+import type { TopologyKeys } from '../../model/selection';
+import { draftFromFeature } from '../../modelling/feature-forms';
+import { useWorkspace, workspaceStore } from '../../state/workspace-store';
+import { Icon } from '../../ui/Icon';
+import { ToolButton } from '../../ui/ToolButton';
+import { openFeatureDialog, pickKindOf } from '../dialogs/dialog-session';
+import type { DialogKind } from '../../modelling/feature-forms';
+import type { OpResult } from '../../modelling/modelling-controller';
+
+/** The dialog a feature kind opens, or null for kinds that have no dialog yet. */
+function dialogKindOf(kind: Feature['kind']): DialogKind | null {
+  return kind === 'extrude' || kind === 'revolve' || kind === 'fillet' || kind === 'chamfer' || kind === 'shell' ? kind : null;
+}
+
+const TONE_CLASS: Record<FeatureRow['status']['tone'], string> = {
+  ok: 'is-ok',
+  pending: 'is-muted',
+  error: 'is-error',
+  blocked: 'is-blocked',
+  muted: 'is-muted',
+  warn: 'is-warn',
+};
+
+export function FeatureTree() {
+  const doc = useStore(modelling.store, (s) => s.document);
+  const features = useStore(modelling.store, (s) => s.features);
+  const busy = useStore(modelling.store, (s) => s.busy);
+  const preview = useStore(modelling.store, (s) => s.preview);
+  const dialog = useWorkspace((s) => s.featureDialog);
+  const featureSelection = useWorkspace((s) => s.featureSelection);
+  const rows = useMemo(() => featureRows(doc, features), [doc, features]);
+  const [confirm, setConfirm] = useState<Id | null>(null);
+  const [renaming, setRenaming] = useState<Id | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [dragId, setDragId] = useState<Id | null>(null);
+  const [focusId, setFocusId] = useState<Id | null>(null);
+  const buttonRefs = useRef(new Map<Id, HTMLButtonElement>());
+  const barRef = useRef<HTMLLIElement | null>(null);
+  const locked = dialog !== null || preview !== null;
+
+  // A face or edge picked in the viewport highlights the feature that made it in the tree.
+  useEffect(
+    () =>
+      workspaceStore.subscribe((s, p) => {
+        if (s.selection === p.selection) return;
+        const owner = owningFeature(s.selection[s.selection.length - 1]);
+        if (owner !== null && owner !== workspaceStore.getState().featureSelection) workspaceStore.getState().setFeatureSelection(owner);
+      }),
+    [],
+  );
+
+  const report = (result: OpResult) => setNotice(result.ok ? null : result.message);
+
+  const select = (feature: Feature) => {
+    const ws = workspaceStore.getState();
+    ws.setFeatureSelection(feature.id);
+    if (dialog === null) ws.selectItems(faceSelectionsOf(feature.id, bodyKeys()));
+    setFocusId(feature.id);
+  };
+
+  const edit = (feature: Feature) => {
+    if (!dialogKindOf(feature.kind)) return;
+    const draft = draftFromFeature(feature);
+    if (!draft) return;
+    const pick = pickKindOf(feature.kind);
+    const initial =
+      feature.kind === 'fillet' || feature.kind === 'chamfer'
+        ? selectionsForRefs(feature.edges, 'edge', bodyKeys())
+        : feature.kind === 'shell'
+          ? selectionsForRefs(feature.openFaces, 'face', bodyKeys())
+          : [];
+    openFeatureDialog({ mode: 'edit', featureId: feature.id }, pick, initial);
+  };
+
+  const toggleSuppressed = async (feature: Feature) => {
+    setNotice(null);
+    report(await modelling.setSuppressed(feature.id, !feature.suppressed));
+  };
+
+  const commitRename = async (feature: Feature, name: string) => {
+    setRenaming(null);
+    if (name.trim() === feature.name) return;
+    report(await modelling.renameFeature(feature.id, name));
+  };
+
+  const remove = async (feature: Feature) => {
+    setConfirm(null);
+    const cascade = dependencyNames(doc, feature.id).dependents.length > 0;
+    report(await modelling.deleteFeature(feature.id, cascade));
+    if (workspaceStore.getState().featureSelection === feature.id) workspaceStore.getState().setFeatureSelection(null);
+  };
+
+  const move = async (feature: Feature, from: number, to: number) => {
+    if (to < 0 || to >= doc.features.length || to === from) return;
+    report(await modelling.moveFeature(feature.id, to));
+    setFocusId(feature.id);
+    requestAnimationFrame(() => buttonRefs.current.get(feature.id)?.focus());
+  };
+
+  const setRollbackTo = async (position: number) => {
+    // position is how many features stay active: n means the end of the tree (no rollback).
+    const n = doc.features.length;
+    const clamped = Math.max(1, Math.min(n, position));
+    report(await modelling.setRollback(clamped === n ? null : doc.features[clamped - 1]!.id));
+  };
+
+  const rollbackPosition = doc.rollbackFeatureId === null ? doc.features.length : doc.features.findIndex((f) => f.id === doc.rollbackFeatureId) + 1;
+
+  const onRowKey = (event: KeyboardEvent<HTMLElement>, row: FeatureRow, feature: Feature) => {
+    if (renaming === row.id) return;
+    const i = row.index;
+    if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      event.preventDefault();
+      void move(feature, i, event.key === 'ArrowUp' ? i - 1 : i + 1);
+      return;
+    }
+    let next: number | null = null;
+    if (event.key === 'ArrowDown') next = i + 1;
+    else if (event.key === 'ArrowUp') next = i - 1;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = doc.features.length - 1;
+    if (next !== null) {
+      event.preventDefault();
+      const target = doc.features[next];
+      if (target) buttonRefs.current.get(target.id)?.focus();
+      return;
+    }
+    if (event.key === 'F2') {
+      event.preventDefault();
+      setRenaming(row.id);
+    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      setConfirm(row.id);
+    } else if (event.key === ' ' && !event.shiftKey) {
+      event.preventDefault();
+      void toggleSuppressed(feature);
+    }
+  };
+
+  const onBarKey = (event: KeyboardEvent<HTMLLIElement>) => {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      void setRollbackTo(rollbackPosition + (event.key === 'ArrowUp' ? -1 : 1));
+    } else if (event.key === 'End' || event.key === 'Enter') {
+      event.preventDefault();
+      void setRollbackTo(doc.features.length);
+    }
+  };
+
+  /** The stable keys of every shown body's faces and edges, for picking a feature's own faces. */
+  const bodyKeys = (): Record<string, TopologyKeys> => {
+    const out: Record<string, TopologyKeys> = {};
+    for (const [id, mesh] of Object.entries(bodyCatalog.getState().bodies)) {
+      out[id] = { faces: mesh.faces.map((f) => f.key), edges: mesh.edges.map((e) => e.key), vertices: [] };
+    }
+    return out;
+  };
+
+  const onDrop = (event: DragEvent<HTMLElement>, target: FeatureRow) => {
+    event.preventDefault();
+    const from = dragId;
+    setDragId(null);
+    if (!from || from === target.id) return;
+    const feature = doc.features.find((f) => f.id === from);
+    if (feature) void move(feature, doc.features.indexOf(feature), target.index);
+  };
+
+  const rollbackBar = (position: number) => (
+    <li
+      key="rollback-bar"
+      ref={barRef}
+      className="rollback-bar"
+      role="separator"
+      aria-label={`Rollback bar. Features after it are rolled back. Position ${position} of ${doc.features.length}.`}
+      aria-valuemin={1}
+      aria-valuemax={doc.features.length}
+      aria-valuenow={position}
+      tabIndex={0}
+      data-testid="rollback-bar"
+      onKeyDown={onBarKey}
+    >
+      <Icon name="rollback" size={12} />
+      <span>{position === doc.features.length ? 'Roll back' : 'Rolled back below'}</span>
+      {position !== doc.features.length ? (
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => void setRollbackTo(doc.features.length)}
+          data-testid="rollback-end"
+        >
+          Roll to end
+        </button>
+      ) : null}
+    </li>
+  );
+
+  return (
+    <section className="feature-tree-section" aria-label="Feature history">
+      <div className="section-title">
+        <span>Feature history</span>
+        <span className="section-count">{doc.features.length}</span>
+      </div>
+
+      <div className="feature-toolbar" role="toolbar" aria-label="Create a feature">
+        {(['extrude', 'revolve', 'fillet', 'chamfer', 'shell'] as DialogKind[]).map((kind) => (
+          <ToolButton
+            key={kind}
+            label={`New ${kind}`}
+            shortcut={undefined}
+            onActivate={() => openFeatureDialog({ mode: 'create', kind }, pickKindOf(kind))}
+            disabled={locked || busy}
+            testId={`new-${kind}`}
+          >
+            <Icon name={kind} size={15} />
+          </ToolButton>
+        ))}
+      </div>
+
+      {notice ? (
+        <p className="tree-notice" role="alert" data-testid="tree-notice">
+          {notice}
+        </p>
+      ) : null}
+
+      {rows.length === 0 ? (
+        <p className="tree-empty muted" data-testid="feature-empty">
+          No features yet. Create one with the buttons above, or load the sample part.
+        </p>
+      ) : (
+        <ul className="feature-list" aria-label="Features in order">
+          {rows.map((row) => {
+            const feature = doc.features[row.index]!;
+            const selected = featureSelection === row.id;
+            const isRenaming = renaming === row.id;
+            const showBar = rollbackPosition === row.index + 1 && rollbackPosition < doc.features.length;
+            return (
+              <Fragment key={row.id}>
+                <li
+                  className={`feature-row ${selected ? 'is-selected' : ''} ${row.rolledBack ? 'is-rolled-back' : ''} ${TONE_CLASS[row.status.tone]} ${dragId === row.id ? 'is-dragging' : ''}`}
+                  data-testid={`feature-row-${row.id}`}
+                  data-status={row.status.label}
+                  draggable={!locked && !isRenaming}
+                  onDragStart={(e) => {
+                    setDragId(row.id);
+                    e.dataTransfer.setData('text/plain', row.id);
+                    e.dataTransfer.effectAllowed = 'move';
+                  }}
+                  onDragOver={(e) => {
+                    if (dragId) e.preventDefault();
+                  }}
+                  onDrop={(e) => onDrop(e, row)}
+                  onDragEnd={() => setDragId(null)}
+                >
+                  <div className="feature-row-main">
+                    <Icon name={featureIcon(row.kind)} size={14} className="tree-icon" />
+                    {isRenaming ? (
+                      <input
+                        className="rename-input"
+                        aria-label={`Rename ${row.name}`}
+                        defaultValue={row.name}
+                        autoFocus
+                        data-testid={`rename-${row.id}`}
+                        onBlur={(e) => void commitRename(feature, e.currentTarget.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                          if (e.key === 'Escape') {
+                            e.stopPropagation();
+                            setRenaming(null);
+                          }
+                        }}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        ref={(el) => {
+                          if (el) buttonRefs.current.set(row.id, el);
+                          else buttonRefs.current.delete(row.id);
+                        }}
+                        className="feature-name"
+                        aria-pressed={selected}
+                        aria-describedby={`status-${row.id}`}
+                        tabIndex={focusId === null ? (row.index === 0 ? 0 : -1) : focusId === row.id ? 0 : -1}
+                        data-testid={`feature-select-${row.id}`}
+                        onFocus={() => setFocusId(row.id)}
+                        onClick={() => select(feature)}
+                        onDoubleClick={() => edit(feature)}
+                        onKeyDown={(e) => onRowKey(e, row, feature)}
+                      >
+                        <span className="feature-title">{row.name}</span>
+                        <span className="feature-kind">{row.kind === 'unknown' ? 'Unsupported' : ''}</span>
+                      </button>
+                    )}
+                    <span id={`status-${row.id}`} className={`status-chip ${TONE_CLASS[row.status.tone]}`}>
+                      {row.status.label}
+                    </span>
+                  </div>
+                  <div className="feature-row-actions">
+                    {dialogKindOf(row.kind) && !locked ? (
+                      <ToolButton label={`Edit ${row.name}`} onActivate={() => edit(feature)} className="row-action" testId={`edit-${row.id}`}>
+                        <Icon name="sliders" size={13} />
+                      </ToolButton>
+                    ) : null}
+                    <ToolButton
+                      label={feature.suppressed ? `Unsuppress ${row.name}` : `Suppress ${row.name}`}
+                      pressed={feature.suppressed}
+                      onActivate={() => void toggleSuppressed(feature)}
+                      disabled={locked}
+                      className="row-action"
+                      testId={`suppress-${row.id}`}
+                    >
+                      <Icon name={feature.suppressed ? 'eye-off' : 'eye'} size={13} />
+                    </ToolButton>
+                    <ToolButton label={`Rename ${row.name}`} onActivate={() => setRenaming(row.id)} disabled={locked} className="row-action" testId={`rename-button-${row.id}`}>
+                      <Icon name="pencil" size={13} />
+                    </ToolButton>
+                    <ToolButton label={`Delete ${row.name}`} onActivate={() => setConfirm(row.id)} disabled={locked} className="row-action" testId={`delete-${row.id}`}>
+                      <Icon name="trash" size={13} />
+                    </ToolButton>
+                  </div>
+                  {row.status.detail && row.status.tone !== 'ok' ? (
+                    <p className="feature-detail" data-testid={`detail-${row.id}`}>
+                      {row.status.detail}
+                    </p>
+                  ) : null}
+                  {confirm === row.id ? (
+                    <div className="confirm-box" role="group" aria-label={`Delete ${row.name}`}>
+                      <p>
+                        {deleteWarning(doc, row.id) ?? `Delete ${row.name}?`}
+                      </p>
+                      <div className="confirm-actions">
+                        <button type="button" className="btn btn-danger" data-testid={`confirm-delete-${row.id}`} onClick={() => void remove(feature)} autoFocus>
+                          Delete
+                        </button>
+                        <button type="button" className="btn" onClick={() => setConfirm(null)}>
+                          Keep it
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </li>
+                {showBar ? rollbackBar(rollbackPosition) : null}
+              </Fragment>
+            );
+          })}
+          {rollbackPosition === doc.features.length && doc.features.length > 0 ? rollbackBar(rollbackPosition) : null}
+        </ul>
+      )}
+    </section>
+  );
+}
+

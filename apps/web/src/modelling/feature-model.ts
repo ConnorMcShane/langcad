@@ -1,7 +1,7 @@
 // The feature tree's view of a document: names, kinds, statuses and dependencies, in plain words.
 // Pure TypeScript with no React. The tree and the properties panel read these; nothing here changes the model.
 
-import { directDependents, featureReferences, type Feature, type FeatureState, type Id, type ModelDocument } from '@cad/document';
+import { directDependents, featureReferences, type Feature, type FeatureState, type Id, type ModelDocument, type TopoRef } from '@cad/document';
 import type { SelectionItem, TopologyKeys } from '../model/selection';
 
 export type FeatureKindName = Feature['kind'];
@@ -212,4 +212,28 @@ export function bodyOfFeature(feature: Feature): Id | undefined {
   if (feature.kind === 'extrude' || feature.kind === 'revolve') return feature.operation === 'newBody' ? feature.id : feature.target;
   if (feature.kind === 'fillet' || feature.kind === 'chamfer' || feature.kind === 'shell') return feature.target;
   return undefined;
+}
+
+/**
+ * The viewport selection that matches stored references: each reference's key is found in the shown body's keys.
+ * A reference whose key is not shown is left out; the dialog then says the item must be picked again.
+ */
+export function selectionsForRefs(
+  refs: readonly TopoRef[],
+  kind: 'face' | 'edge',
+  bodies: Readonly<Record<string, TopologyKeys | undefined>>,
+): SelectionItem[] {
+  const out: SelectionItem[] = [];
+  for (const ref of refs) {
+    for (const [bodyId, keys] of Object.entries(bodies)) {
+      if (!keys) continue;
+      const table = kind === 'face' ? keys.faces : keys.edges;
+      const index = table.indexOf(ref.key);
+      if (index >= 0) {
+        out.push({ kind, bodyId, index, key: ref.key });
+        break;
+      }
+    }
+  }
+  return out;
 }

@@ -33,7 +33,7 @@ describe('statusText', () => {
 
   it('a sketch in the part is said to be checked as stored, not solved', () => {
     const text = statusText({ ...base, status: 'ok', error: null, bodies: { f1: {} as never }, document: blockWithHolePart(emptyDocument()) });
-    expect(text).toContain('checked against their stored geometry');
+    expect(text).toContain('shown as stored');
   });
 
   it('a part with no sketch makes no sketch claim', () => {

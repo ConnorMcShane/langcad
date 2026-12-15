@@ -171,6 +171,8 @@ export class SceneViewport {
   private readonly input: ViewportInput;
   private readonly resizeObserver: ResizeObserver;
   private readonly unsubscribeStore: () => void;
+  /** Bodies the tree hides. Mirrors the workspace store's list. */
+  private hiddenBodies = new Set<string>();
   private readonly unsubscribeCatalog: () => void;
   private readonly cameraListeners = new Set<(frame: CameraFrame) => void>();
   private readonly gridListeners = new Set<(spacing: number) => void>();
@@ -252,6 +254,11 @@ export class SceneViewport {
       click: (x, y, additive) => {
         const item = this.pickAt(x, y);
         const s = this.store.getState();
+        // A dialog that waits for picks adds to the selection, and only items of the kind it asked for.
+        if (s.pickKind !== null) {
+          if (item && (item.kind === s.pickKind)) s.toggleSelected(item);
+          return;
+        }
         if (additive) {
           if (item) s.toggleSelected(item);
         } else {
@@ -431,6 +438,7 @@ export class SceneViewport {
     let pendingDepth = Infinity;
     if (range) {
       for (const [id, rec] of this.bodies) {
+        if (this.hiddenBodies.has(id)) continue;
         if (!rec.bvh) {
           if (!rec.error && rec.bounds) pendingDepth = Math.min(pendingDepth, rayBoundsEntry(rec.bounds, o, d) ?? Infinity);
           continue;
@@ -566,6 +574,7 @@ export class SceneViewport {
     const tol2 = VERTEX_TOLERANCE_PX * VERTEX_TOLERANCE_PX;
     const list: Candidate[] = [];
     for (const [id, rec] of this.bodies) {
+      if (this.hiddenBodies.has(id)) continue;
       const v = rec.mesh.vertices;
       const n = v.length / 3;
       for (let i = 0; i < n; i++) {
@@ -593,6 +602,7 @@ export class SceneViewport {
     const list: Candidate[] = [];
     const section = ctx.section;
     for (const [id, rec] of this.bodies) {
+      if (this.hiddenBodies.has(id)) continue;
       const seg = rec.visual.segments;
       const pos = seg.positions;
       const count = pos.length / 6;
@@ -675,7 +685,19 @@ export class SceneViewport {
     return out;
   }
 
+  /** Hidden bodies are not drawn and cannot be picked. Their state is kept, so showing them again is immediate. */
+  private syncHiddenBodies(hidden: readonly string[]): void {
+    this.hiddenBodies = new Set(hidden);
+    for (const [id, rec] of this.bodies) rec.visual.root.visible = !this.hiddenBodies.has(id);
+    this.invalidate();
+  }
+
   private onStoreChange(next: WorkspaceStore, prev: WorkspaceStore): void {
+    if (next.originPlanes !== prev.originPlanes) {
+      this.origin.setPlanesMode(next.originPlanes);
+      this.invalidate();
+    }
+    if (next.hiddenBodies !== prev.hiddenBodies) this.syncHiddenBodies(next.hiddenBodies);
     if (next.projection !== prev.projection) {
       this.projection = next.projection;
       this.camera = this.projection === 'perspective' ? this.perspective : this.orthographic;
@@ -734,6 +756,7 @@ export class SceneViewport {
       cancelDeadline: null,
       error: null,
     };
+    visual.root.visible = !this.hiddenBodies.has(mesh.bodyId);
     this.bodies.set(mesh.bodyId, rec);
     rec.cancelDeadline = pickIndexDeadline(
       PICK_INDEX_TIMEOUT_MS,

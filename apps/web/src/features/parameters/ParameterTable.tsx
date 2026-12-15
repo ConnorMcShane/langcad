@@ -1,0 +1,309 @@
+// The parameter table of the left panel: every named value, its expression, its live value, and who uses it.
+// Names, expressions and deletion go through the controller, which refuses in words. An expression is checked here
+// first, with the document's parser, so the error sits beside the field before anything changes.
+
+import { useState, type KeyboardEvent } from 'react';
+import { useStore } from 'zustand';
+import { parameterUsage, type Id, type ModelDocument, type Parameter, type ParamKind, type Value } from '@cad/document';
+import { modelling } from '../../modelling/runtime';
+import { checkScalar, dimensionOfKind, envFromValues } from '../../modelling/feature-forms';
+import { formatMm } from '../../modelling/length-input';
+import { nodeName } from '../../modelling/feature-model';
+import { useWorkspace, workspaceStore } from '../../state/workspace-store';
+import { Icon } from '../../ui/Icon';
+import { ToolButton } from '../../ui/ToolButton';
+
+/** A parameter value as the table shows it: a length in mm, an angle in degrees, a plain number. */
+export function formatParamValue(v: Value | undefined, kind: ParamKind): string {
+  if (!v) return '–';
+  if (v.kind === 'bool') return v.value ? 'true' : 'false';
+  if (kind === 'angle') return `${formatMm((v.value * 180) / Math.PI)} deg`;
+  if (kind === 'length') return `${formatMm(v.value)} mm`;
+  return formatMm(v.value);
+}
+
+/** The names of the features, parameters and configurations that read a parameter. Empty when none does. */
+export function usersOf(doc: ModelDocument, paramId: Id): string[] {
+  const u = parameterUsage(doc, paramId);
+  return [
+    ...u.readBy.map((id) => nodeName(doc, `p:${id}`)),
+    ...u.featuresUsing.map((id) => nodeName(doc, `f:${id}`)),
+    ...u.configurationsOverriding.map((id) => `configuration ${id}`),
+  ];
+}
+
+export function ParameterTable() {
+  const doc = useStore(modelling.store, (s) => s.document);
+  const values = useStore(modelling.store, (s) => s.paramValues);
+  const issues = useStore(modelling.store, (s) => s.paramIssues);
+  const open = useWorkspace((s) => s.treeExpanded.parameters ?? true);
+  const [adding, setAdding] = useState<{ name: string; expr: string; kind: ParamKind; error: string | null }>({ name: '', expr: '10 mm', kind: 'length', error: null });
+  const env = envFromValues(doc, values);
+
+  const add = async () => {
+    const name = adding.name.trim();
+    if (name === '') {
+      setAdding({ ...adding, error: 'Give the parameter a name, such as wall.' });
+      return;
+    }
+    const check = dimensionOfKind(adding.kind);
+    let expr = adding.expr;
+    if (check) {
+      const c = checkScalar(adding.expr, check, env);
+      if (!c.ok) {
+        setAdding({ ...adding, error: c.message });
+        return;
+      }
+      expr = c.expr;
+    }
+    const r = await modelling.addParameter(name, adding.kind, expr);
+    if (r.ok) setAdding({ name: '', expr: adding.kind === 'angle' ? '45 deg' : '10 mm', kind: adding.kind, error: null });
+    else setAdding({ ...adding, error: r.message });
+  };
+
+  const onAddKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      void add();
+    }
+  };
+
+  return (
+    <section className="parameters-section" aria-label="Parameters">
+      <div className="section-title section-toggle">
+        <button
+          type="button"
+          className="section-toggle-button"
+          aria-expanded={open}
+          aria-controls="parameter-table-body"
+          onClick={() => workspaceStore.getState().setTreeExpanded('parameters', !open)}
+        >
+          <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
+          Parameters
+        </button>
+        <span className="section-count">{doc.parameters.length}</span>
+      </div>
+      {open ? (
+        <div id="parameter-table-body" className="parameter-body">
+          {doc.parameters.length === 0 ? (
+            <p className="muted tree-empty" data-testid="parameters-empty">
+              No parameters. A parameter is a named value that features can use, such as wall = 2 mm.
+            </p>
+          ) : (
+            <table className="param-table" aria-label="Parameters">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Expression</th>
+                  <th scope="col">Value</th>
+                  <th scope="col">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {doc.parameters.map((p) => (
+                  <ParameterRow key={p.id} param={p} doc={doc} value={values.get(p.id)} issue={issues[p.id] ?? null} env={env} />
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          <form
+            className="param-add"
+            aria-label="Add a parameter"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void add();
+            }}
+          >
+            <label className="param-add-field">
+              <span className="sr-only">New parameter name</span>
+              <input
+                type="text"
+                placeholder="name"
+                value={adding.name}
+                data-testid="param-new-name"
+                aria-invalid={adding.error ? true : undefined}
+                onChange={(e) => setAdding({ ...adding, name: e.target.value, error: null })}
+                onKeyDown={onAddKey}
+              />
+            </label>
+            <label className="param-add-field">
+              <span className="sr-only">New parameter expression</span>
+              <input
+                type="text"
+                placeholder="value"
+                value={adding.expr}
+                data-testid="param-new-expr"
+                aria-invalid={adding.error ? true : undefined}
+                onChange={(e) => setAdding({ ...adding, expr: e.target.value, error: null })}
+                onKeyDown={onAddKey}
+              />
+            </label>
+            <label className="param-add-field param-kind">
+              <span className="sr-only">Kind</span>
+              <select value={adding.kind} data-testid="param-new-kind" onChange={(e) => setAdding({ ...adding, kind: e.target.value as ParamKind, expr: e.target.value === 'angle' ? '45 deg' : e.target.value === 'number' ? '1' : '10 mm', error: null })}>
+                <option value="length">Length</option>
+                <option value="angle">Angle</option>
+                <option value="number">Number</option>
+              </select>
+            </label>
+            <button type="submit" className="btn" data-testid="param-add">
+              Add
+            </button>
+          </form>
+          {adding.error ? (
+            <p className="field-error" role="alert" data-testid="param-add-error">
+              {adding.error}
+            </p>
+          ) : null}
+          <p className="field-hint">An expression can use other parameters, for example wall * 2.</p>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function ParameterRow({
+  param,
+  doc,
+  value,
+  issue,
+  env,
+}: {
+  param: Parameter;
+  doc: ModelDocument;
+  value: Value | undefined;
+  issue: string | null;
+  env: ReturnType<typeof envFromValues>;
+}) {
+  const [name, setName] = useState(param.name);
+  const [expr, setExpr] = useState(param.expr);
+  const [error, setError] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const users = usersOf(doc, param.id);
+  const dim = dimensionOfKind(param.kind);
+  const live = dim ? checkScalar(expr, dim, env) : null;
+  const message = error ?? (live && !live.ok ? live.message : null) ?? issue;
+
+  const commitName = async () => {
+    const next = name.trim();
+    if (next === param.name) return;
+    const r = await modelling.renameParameter(param.id, next);
+    if (!r.ok) {
+      setError(r.message);
+      setName(param.name);
+    } else setError(null);
+  };
+
+  const commitExpr = async () => {
+    if (expr.trim() === param.expr) return;
+    if (dim) {
+      const c = checkScalar(expr, dim, env);
+      if (!c.ok) {
+        setError(c.message);
+        return;
+      }
+      const r = await modelling.setParameterExpression(param.id, c.expr);
+      if (!r.ok) setError(r.message);
+      else setError(null);
+      return;
+    }
+    const r = await modelling.setParameterExpression(param.id, expr.trim());
+    setError(r.ok ? null : r.message);
+  };
+
+  const remove = async () => {
+    const r = await modelling.deleteParameter(param.id);
+    setRefusal(r.ok ? null : r.message);
+  };
+
+  const onKey = (e: KeyboardEvent<HTMLInputElement>, commit: () => void) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.currentTarget.blur();
+      commit();
+    }
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      setName(param.name);
+      setExpr(param.expr);
+      setError(null);
+    }
+  };
+
+  const id = param.id;
+  return (
+    <>
+      <tr className={message ? 'has-error' : undefined} data-testid={`param-row-${param.name}`}>
+        <td>
+          <input
+            type="text"
+            className="param-input param-name"
+            aria-label={`Name of ${param.name}`}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `param-error-${id}` : undefined}
+            value={name}
+            data-testid={`param-name-${param.name}`}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() => void commitName()}
+            onKeyDown={(e) => onKey(e, () => void commitName())}
+          />
+        </td>
+        <td>
+          <input
+            type="text"
+            className="param-input param-expr"
+            aria-label={`Expression for ${param.name}`}
+            aria-invalid={message ? true : undefined}
+            aria-describedby={message ? `param-error-${id}` : undefined}
+            value={expr}
+            data-testid={`param-expr-${param.name}`}
+            onChange={(e) => {
+              setExpr(e.target.value);
+              setError(null);
+            }}
+            onBlur={() => void commitExpr()}
+            onKeyDown={(e) => onKey(e, () => void commitExpr())}
+          />
+        </td>
+        <td className="param-value" data-testid={`param-value-${param.name}`}>
+          {value ? formatParamValue(value, param.kind) : '–'}
+        </td>
+        <td className="param-actions">
+          <ToolButton
+            label={users.length > 0 ? `Delete ${param.name}. Used by ${users.join(', ')}.` : `Delete ${param.name}`}
+            onActivate={() => void remove()}
+            className="row-action"
+            testId={`param-delete-${param.name}`}
+          >
+            <Icon name="trash" size={13} />
+          </ToolButton>
+        </td>
+      </tr>
+      {message ? (
+        <tr className="param-error-row">
+          <td colSpan={4}>
+            <p className="field-error" id={`param-error-${id}`} role="alert" data-testid={`param-error-${param.name}`}>
+              {message}
+            </p>
+          </td>
+        </tr>
+      ) : null}
+      <tr className="param-users-row">
+        <td colSpan={4}>
+          <span className="param-users" data-testid={`param-users-${param.name}`}>
+            {users.length === 0 ? 'Not used' : `Used by ${users.join(', ')}`}
+          </span>
+          {refusal ? (
+            <span className="field-error" role="alert" data-testid={`param-refusal-${param.name}`}>
+              {' '}
+              {refusal}
+            </span>
+          ) : null}
+        </td>
+      </tr>
+    </>
+  );
+}
