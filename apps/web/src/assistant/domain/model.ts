@@ -1,0 +1,35 @@
+// Types the conversation store and its views share. Plain data only, so the store can be tested without React.
+
+export type ImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
+
+export interface AttachedImage {
+  id: string;
+  /** The file name as the user chose it. It is shown in the composer and never sent to a model. */
+  name: string;
+  mediaType: ImageMediaType;
+  /** Size of the file in bytes. */
+  bytes: number;
+  /** The image as standard base64, without a data-URL prefix. This is what a model request carries. */
+  base64: string;
+  /** A data URL for the thumbnail. */
+  previewUrl: string;
+}
+
+export type MessageStatus = 'complete' | 'streaming' | 'stopped' | 'failed';
+
+export interface MessageError {
+  message: string;
+  retryable: boolean;
+  code?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  images: AttachedImage[];
+  status: MessageStatus;
+  /** Short notes from the model or the page, such as a length cut-off or a tool request this version cannot run. */
+  notices: string[];
+  error?: MessageError;
+}

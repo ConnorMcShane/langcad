@@ -1,0 +1,60 @@
+// The assistant tab. It mounts the store's views and nothing else: the store owns the rules (see store/).
+// Dropping image files anywhere on the panel attaches them.
+
+import { useEffect, useState, type DragEvent } from 'react';
+import { followConnectivity, getAssistantStore, useAssistant } from '../store';
+import { ClearButton, Composer } from './Composer';
+import { ModelPicker } from './ModelPicker';
+import { CloudNote } from './CloudNote';
+import { StatusArea } from './Status';
+import { Transcript } from './Transcript';
+import './assistant.css';
+
+export function AssistantPanel() {
+  const store = getAssistantStore();
+  const announcement = useAssistant((s) => s.announcement);
+  const [dropping, setDropping] = useState(false);
+
+  useEffect(() => {
+    const dispose = followConnectivity(store);
+    if (store.getState().backend.phase !== 'up') void store.getState().refresh();
+    return dispose;
+  }, [store]);
+
+  const onDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (!Array.from(e.dataTransfer.types).includes('Files')) return;
+    e.preventDefault(); // without this the browser would open the dropped file
+    e.dataTransfer.dropEffect = 'copy';
+    setDropping(true);
+  };
+
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+    if (!Array.from(e.dataTransfer.types).includes('Files')) return;
+    e.preventDefault();
+    setDropping(false);
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length > 0) void store.getState().addImages(files);
+  };
+
+  return (
+    <div
+      className={`assistant ${dropping ? 'is-dropping' : ''}`}
+      data-testid="assistant-panel"
+      onDragOver={onDragOver}
+      onDragLeave={() => setDropping(false)}
+      onDrop={onDrop}
+    >
+      <div className="assistant-toolbar">
+        <ModelPicker />
+        <ClearButton />
+      </div>
+      <StatusArea />
+      <CloudNote />
+      <Transcript />
+      <Composer />
+      <div className="visually-hidden" role="status" aria-live="polite" data-testid="assistant-announcer">
+        {announcement}
+      </div>
+    </div>
+  );
+}

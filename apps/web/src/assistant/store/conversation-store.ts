@@ -1,0 +1,479 @@
+// The assistant's state and its rules: the conversation, the model choice, the draft, attachments, one turn at a time,
+// stop, retry and clear. Plain Zustand, so React reads it and tests drive it with a fake client. History is kept in
+// memory only, so reloading the page starts a new conversation.
+
+import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { LLMModel } from '@cad/ai';
+import type { AssistantClient, TurnBody } from '../client/assistant-client';
+import { AssistantError } from '../client/errors';
+import type { TurnFrame, WireError } from '../protocol/events';
+import type { Health, LlamaView, ProviderChoice, ProviderInfo } from '../protocol/responses';
+import { DEFAULT_LOCAL_MODEL, LOCAL_PROVIDER, SYSTEM_PROMPT, TURN_OPTIONS, isCloud } from '../domain/config';
+import { buildHistory } from '../domain/history';
+import { imageCapableFor, sendGate, type GateInput } from '../domain/gates';
+import { readImageFile, roomFor, type ImageSourceLike } from '../domain/attachments';
+import type { AttachedImage, ChatMessage } from '../domain/model';
+
+export type BackendPhase = 'checking' | 'up' | 'down';
+
+export interface ActiveTurn {
+  requestId: string;
+  assistantId: string;
+  phase: 'sending' | 'streaming' | 'stopping';
+}
+
+export interface ConversationState {
+  online: boolean;
+  backend: { phase: BackendPhase; message?: string };
+  health: Health | undefined;
+  providers: ProviderInfo[];
+  local: LlamaView | undefined;
+  modelsByProvider: Partial<Record<ProviderChoice, LLMModel[]>>;
+  modelsError: Partial<Record<ProviderChoice, string>>;
+  provider: ProviderChoice;
+  model: string;
+  messages: ChatMessage[];
+  draft: string;
+  pendingImages: AttachedImage[];
+  /** Why the last attachment was refused, shown next to the composer. */
+  attachmentNotice: string | undefined;
+  /** Why the last action was refused or failed, shown above the composer. */
+  notice: string | undefined;
+  turn: ActiveTurn | undefined;
+  /** What a screen reader should hear next. Set only when a reply finishes, never per token. */
+  announcement: string;
+}
+
+export interface ConversationActions {
+  setOnline(online: boolean): void;
+  refresh(): Promise<void>;
+  chooseModel(provider: ProviderChoice, model?: string): Promise<void>;
+  setDraft(text: string): void;
+  addImages(files: readonly ImageSourceLike[]): Promise<void>;
+  removeImage(id: string): void;
+  send(): Promise<void>;
+  retry(): Promise<void>;
+  stop(): void;
+  clear(): void;
+  startLocal(): Promise<void>;
+  stopLocal(): Promise<void>;
+  dismissNotice(): void;
+}
+
+export type ConversationStore = ConversationState & ConversationActions;
+export type ConversationStoreApi = StoreApi<ConversationStore>;
+
+export interface ConversationDeps {
+  client: AssistantClient;
+  /** Fresh ids for messages and attachments. */
+  newId?: () => string;
+  /** Fresh request ids. They must match the backend's pattern, 8 to 64 letters, digits, dashes or underscores. */
+  newRequestId?: () => string;
+  systemPrompt?: string;
+  /** How often to ask the backend how a model start is going, in ms. */
+  pollMs?: number;
+}
+
+const DEFAULT_POLL_MS = 1500;
+const NOTICE_LIMIT = 3;
+
+function randomId(prefix: string): string {
+  const uuid = globalThis.crypto?.randomUUID?.();
+  return `${prefix}${uuid ?? Math.random().toString(36).slice(2) + Date.now().toString(36)}`.replace(/[^A-Za-z0-9_-]/g, '');
+}
+
+export function messageOf(e: unknown): string {
+  if (e instanceof AssistantError) return e.message;
+  if (e instanceof Error) return e.message;
+  return 'Something went wrong.';
+}
+
+function errorFromWire(e: WireError): ChatMessage['error'] {
+  return { message: e.message, retryable: e.retryable, code: e.code };
+}
+
+export function defaultModelFor(provider: ProviderChoice, models: readonly LLMModel[] | undefined): string {
+  if (provider === LOCAL_PROVIDER) {
+    return models?.find((m) => m.id === DEFAULT_LOCAL_MODEL)?.id ?? models?.[0]?.id ?? DEFAULT_LOCAL_MODEL;
+  }
+  return models?.[0]?.id ?? '';
+}
+
+export function createConversationStore(deps: ConversationDeps): ConversationStoreApi {
+  const client = deps.client;
+  const newId = deps.newId ?? (() => randomId('m-'));
+  const newRequestId = deps.newRequestId ?? (() => randomId('turn-'));
+  const systemPrompt = deps.systemPrompt ?? SYSTEM_PROMPT;
+  const pollMs = deps.pollMs ?? DEFAULT_POLL_MS;
+
+  /** The one turn in flight. Kept outside the state, because an AbortController is not data. */
+  let active: { requestId: string; assistantId: string; controller: AbortController; userStopped: boolean } | undefined;
+  /** Incremented to end an earlier start-progress poll. */
+  let pollGeneration = 0;
+
+  const store: StoreApi<ConversationStore> = createStore<ConversationStore>()((set, get) => {
+    const updateMessage = (id: string, patch: (m: ChatMessage) => ChatMessage) => {
+      set((s) => ({ messages: s.messages.map((m) => (m.id === id ? patch(m) : m)) }));
+    };
+
+    const isActive = (requestId: string) => active?.requestId === requestId;
+
+    const addNotice = (m: ChatMessage, note: string): ChatMessage => {
+      if (m.notices.includes(note) || m.notices.length >= NOTICE_LIMIT) return m;
+      return { ...m, notices: [...m.notices, note] };
+    };
+
+    function apply(assistantId: string, frame: TurnFrame): void {
+      switch (frame.type) {
+        case 'start':
+          set((s) => (s.turn ? { turn: { ...s.turn, phase: 'streaming' } } : {}));
+          return;
+        case 'text_delta':
+          updateMessage(assistantId, (m) => (m.status === 'streaming' ? { ...m, text: m.text + frame.text } : m));
+          return;
+        case 'tool_call_start':
+          updateMessage(assistantId, (m) =>
+            addNotice(m, 'The model asked to use a tool. Tools are not connected in this version, so nothing was run.'),
+          );
+          return;
+        case 'finish':
+          if (frame.reason === 'length') {
+            updateMessage(assistantId, (m) => addNotice(m, 'The reply reached its length limit and was cut off.'));
+          } else if (frame.reason === 'refusal') {
+            updateMessage(assistantId, (m) => addNotice(m, 'The model declined to answer this request.'));
+          }
+          return;
+        case 'notice':
+          updateMessage(assistantId, (m) => addNotice(m, frame.message));
+          return;
+        case 'error':
+          updateMessage(assistantId, (m) =>
+            m.status === 'streaming' ? { ...m, status: 'failed', error: errorFromWire(frame.error) } : m,
+          );
+          return;
+        default:
+          // usage, reasoning and tool argument frames need no display in this version.
+          return;
+      }
+    }
+
+    /** Sends one request for an empty reply message and settles that message when the turn ends. */
+    async function runTurn(assistantId: string): Promise<void> {
+      const before = get();
+      const index = before.messages.findIndex((m) => m.id === assistantId);
+      const history = buildHistory(before.messages.slice(0, Math.max(0, index)));
+      const last = history[history.length - 1];
+      if (!last || last.role !== 'user') {
+        updateMessage(assistantId, (m) => ({ ...m, status: 'failed', error: { message: 'There is no message to answer.', retryable: false } }));
+        return;
+      }
+
+      const requestId = newRequestId();
+      const controller = new AbortController();
+      active = { requestId, assistantId, controller, userStopped: false };
+      set({ turn: { requestId, assistantId, phase: 'sending' }, announcement: '', notice: undefined });
+
+      const body: TurnBody = {
+        requestId,
+        provider: before.provider,
+        model: before.model,
+        system: systemPrompt,
+        messages: history,
+        maxOutputTokens: TURN_OPTIONS.maxOutputTokens,
+        thinking: TURN_OPTIONS.thinking,
+      };
+
+      let outcome: 'complete' | 'stopped' | 'failed' = 'failed';
+      try {
+        const end = await client.streamTurn(body, {
+          signal: controller.signal,
+          onFrame: (frame) => {
+            if (isActive(requestId)) apply(assistantId, frame);
+          },
+        });
+        if (!isActive(requestId)) return;
+        if (end.status === 'cancelled') outcome = 'stopped';
+        else if (end.status === 'ok') outcome = 'complete';
+        updateMessage(assistantId, (m) => {
+          if (m.status !== 'streaming') return m;
+          if (outcome === 'complete') return { ...m, status: 'complete' };
+          if (outcome === 'stopped') return { ...m, status: 'stopped' };
+          return { ...m, status: 'failed', error: { message: `The reply ended with an error (${end.status}).`, retryable: true, code: end.status } };
+        });
+      } catch (e) {
+        if (!isActive(requestId)) return;
+        const userStopped = active?.userStopped === true;
+        const aborted = userStopped || (e instanceof AssistantError && e.kind === 'aborted');
+        if (aborted) {
+          outcome = 'stopped';
+          updateMessage(assistantId, (m) => (m.status === 'streaming' ? { ...m, status: 'stopped' } : m));
+        } else {
+          outcome = 'failed';
+          const err = e instanceof AssistantError ? e : undefined;
+          const message = messageOf(e);
+          updateMessage(assistantId, (m) =>
+            m.status === 'streaming'
+              ? { ...m, status: 'failed', error: { message, retryable: err?.retryable ?? true, ...(err?.code ? { code: err.code } : {}) } }
+              : m,
+          );
+          if (err?.kind === 'unreachable') set({ backend: { phase: 'down', message } });
+        }
+      } finally {
+        if (isActive(requestId)) {
+          active = undefined;
+          set({
+            turn: undefined,
+            announcement: outcome === 'complete' ? 'Reply ready.' : outcome === 'stopped' ? 'Reply stopped.' : 'Reply failed.',
+          });
+        }
+      }
+    }
+
+    /** Refuses the send when the gate says no. Otherwise returns true and the caller may start a turn. */
+    async function admit(hasText: boolean, imageCount: number): Promise<boolean> {
+      // A stale "down" must not block a retry: check the backend once before refusing.
+      if (get().backend.phase !== 'up') await get().refresh();
+      const s = get();
+      const gate = sendGate(gateInput(s, hasText, imageCount));
+      if (!gate.ok) {
+        set({ notice: gate.reason });
+        return false;
+      }
+      return true;
+    }
+
+    function gateInput(s: ConversationStore, hasText: boolean, imageCount: number): GateInput {
+      return {
+        online: s.online,
+        backend: s.backend.phase,
+        provider: s.provider,
+        model: s.model,
+        providers: s.providers,
+        local: s.local,
+        busy: s.turn !== undefined,
+        hasText,
+        imageCount,
+        imageCapable: imageCapable(s),
+      };
+    }
+
+    function imageCapable(s: ConversationStore): boolean | undefined {
+      return imageCapableFor(s);
+    }
+
+    async function ensureModels(provider: ProviderChoice): Promise<void> {
+      if (get().modelsByProvider[provider]) return;
+      if (isCloud(provider) && !get().providers.find((p) => p.id === provider)?.available) return;
+      try {
+        const models = await client.models(provider);
+        set((s) => {
+          const modelsByProvider = { ...s.modelsByProvider, [provider]: models };
+          const modelsError = { ...s.modelsError };
+          delete modelsError[provider];
+          const next: Partial<ConversationState> = { modelsByProvider, modelsError };
+          if (s.provider === provider && s.model === '') next.model = defaultModelFor(provider, models);
+          return next;
+        });
+      } catch (e) {
+        set((s) => ({ modelsError: { ...s.modelsError, [provider]: messageOf(e) } }));
+      }
+    }
+
+    function pollStart(modelId: string): void {
+      const generation = ++pollGeneration;
+      const tick = async (): Promise<void> => {
+        await new Promise((r) => setTimeout(r, pollMs));
+        if (generation !== pollGeneration) return;
+        if (get().local?.state.status !== 'starting') return;
+        try {
+          const view = await client.localStatus();
+          if (generation === pollGeneration && view.state.status === 'starting' && view.state.modelId === modelId) {
+            set({ local: view });
+          }
+        } catch {
+          // The start request reports the failure itself. Progress is only a nicety.
+        }
+        void tick();
+      };
+      void tick();
+    }
+
+    return {
+      online: true,
+      backend: { phase: 'checking' },
+      health: undefined,
+      providers: [],
+      local: undefined,
+      modelsByProvider: {},
+      modelsError: {},
+      provider: LOCAL_PROVIDER,
+      model: DEFAULT_LOCAL_MODEL,
+      messages: [],
+      draft: '',
+      pendingImages: [],
+      attachmentNotice: undefined,
+      notice: undefined,
+      turn: undefined,
+      announcement: '',
+
+      setOnline(online) {
+        set({ online });
+      },
+
+      async refresh() {
+        if (get().backend.phase !== 'up') set({ backend: { phase: 'checking' } });
+        try {
+          const [health, providers, local] = await Promise.all([client.health(), client.providers(), client.localStatus()]);
+          set({ backend: { phase: 'up' }, health, providers, local });
+          await ensureModels(get().provider);
+        } catch (e) {
+          set({ backend: { phase: 'down', message: messageOf(e) } });
+        }
+      },
+
+      async chooseModel(provider, model) {
+        const known = get().modelsByProvider[provider];
+        set({ provider, model: model ?? defaultModelFor(provider, known), notice: undefined, attachmentNotice: undefined });
+        await ensureModels(provider);
+        if (get().provider === provider && get().model === '') {
+          set({ model: defaultModelFor(provider, get().modelsByProvider[provider]) });
+        }
+      },
+
+      setDraft(text) {
+        set({ draft: text });
+      },
+
+      async addImages(files) {
+        for (const file of files) {
+          const s = get();
+          if (imageCapable(s) === false) {
+            set({ attachmentNotice: 'The selected model cannot read images. Choose a model that can, or send text only.' });
+            return;
+          }
+          // The file's own limits are checked first, inside readImageFile, before any bytes are kept.
+          const result = await readImageFile(file, newId());
+          if (!result.ok) {
+            set({ attachmentNotice: result.reason });
+            continue;
+          }
+          // Re-read the state after the read: another file may have been added while this one was loading.
+          const now = get();
+          const conversationBytes = [...now.messages.flatMap((m) => m.images), ...now.pendingImages].reduce((n, img) => n + img.bytes, 0);
+          const room = roomFor({ count: now.pendingImages.length, conversationBytes }, result.image.bytes);
+          if (room) {
+            set({ attachmentNotice: room });
+            return;
+          }
+          set({ pendingImages: [...now.pendingImages, result.image], attachmentNotice: undefined });
+        }
+      },
+
+      removeImage(id) {
+        set((s) => ({ pendingImages: s.pendingImages.filter((img) => img.id !== id), attachmentNotice: undefined }));
+      },
+
+      async send() {
+        const s = get();
+        const text = s.draft.trim();
+        const images = s.pendingImages;
+        if (s.turn || (text === '' && images.length === 0)) return;
+        if (!(await admit(text !== '', images.length))) return;
+        const user: ChatMessage = { id: newId(), role: 'user', text, images, status: 'complete', notices: [] };
+        const reply: ChatMessage = { id: newId(), role: 'assistant', text: '', images: [], status: 'streaming', notices: [] };
+        set((cur) => ({
+          messages: [...cur.messages, user, reply],
+          draft: '',
+          pendingImages: [],
+          attachmentNotice: undefined,
+          notice: undefined,
+        }));
+        await runTurn(reply.id);
+      },
+
+      async retry() {
+        if (get().turn) return;
+        const failed = [...get().messages].reverse().find((m) => m.role === 'assistant' && m.status === 'failed');
+        if (!failed) return;
+        if (!(await admit(true, 0))) return;
+        set((cur) => ({
+          messages: cur.messages.map((m) => (m.id === failed.id ? { ...m, text: '', status: 'streaming', error: undefined, notices: [] } : m)),
+          notice: undefined,
+        }));
+        await runTurn(failed.id);
+      },
+
+      stop() {
+        if (!active) return;
+        active.userStopped = true;
+        const requestId = active.requestId;
+        active.controller.abort();
+        set((s) => (s.turn ? { turn: { ...s.turn, phase: 'stopping' } } : {}));
+        // Closing the connection already stops the backend. The explicit cancel is a belt and braces step.
+        void client.cancelTurn(requestId);
+      },
+
+      clear() {
+        if (active) {
+          active.userStopped = true;
+          active.controller.abort();
+          void client.cancelTurn(active.requestId);
+          active = undefined;
+        }
+        pollGeneration++;
+        set({ messages: [], pendingImages: [], attachmentNotice: undefined, notice: undefined, turn: undefined, announcement: '' });
+      },
+
+      async startLocal() {
+        const s = get();
+        if (s.provider !== LOCAL_PROVIDER || s.backend.phase !== 'up') return;
+        if (s.local?.state.status === 'starting' || s.local?.state.status === 'stopping') return;
+        const modelId = s.model;
+        set((cur) => ({
+          notice: undefined,
+          local: { state: { status: 'starting', modelId }, models: cur.local?.models ?? [] },
+        }));
+        pollStart(modelId);
+        try {
+          const view = await client.startLocalModel(modelId);
+          pollGeneration++;
+          set({ local: view, notice: view.error ? view.error.message : undefined });
+        } catch (e) {
+          pollGeneration++;
+          set({ notice: messageOf(e) });
+          if (e instanceof AssistantError && e.kind === 'unreachable') set({ backend: { phase: 'down', message: messageOf(e) } });
+          // Read the real state back, so the screen never shows "loading" for a model that stopped.
+          try {
+            set({ local: await client.localStatus() });
+          } catch {
+            // The backend is unreachable; the backend notice already says so.
+          }
+        }
+      },
+
+      async stopLocal() {
+        if (get().turn) get().stop();
+        pollGeneration++;
+        const current = get().local?.state;
+        const modelId: string = (current && 'modelId' in current ? current.modelId : undefined) ?? get().model;
+        set((cur) => (cur.local ? { local: { ...cur.local, state: { status: 'stopping', modelId } } } : {}));
+        try {
+          set({ local: await client.stopLocalModel() });
+        } catch (e) {
+          set({ notice: messageOf(e) });
+          try {
+            set({ local: await client.localStatus() });
+          } catch {
+            // Backend unreachable: the backend notice covers it.
+          }
+        }
+      },
+
+      dismissNotice() {
+        set({ notice: undefined, attachmentNotice: undefined });
+      },
+    };
+  });
+
+  return store;
+}
