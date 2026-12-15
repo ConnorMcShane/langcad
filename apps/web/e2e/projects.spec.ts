@@ -13,7 +13,7 @@ type Hook = {
 interface ProjectsHook {
   setStorageFault(code: string | null): void;
   damageSavedFile(id: string): Promise<boolean>;
-  controller: { state: { projectId: string | null } };
+  controller: { state: { projectId: string | null; busy: boolean } };
 }
 
 const status = (page: Page) => page.getByTestId('save-status');
