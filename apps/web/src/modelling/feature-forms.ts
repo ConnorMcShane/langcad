@@ -1,0 +1,369 @@
+// Turns the values of a feature dialog into a feature for the document, and reads a feature back into dialog values.
+// Pure TypeScript with no React. Every check a dialog shows beside a field is made here, with the same expression
+// parser the document uses, so a value that the dialog accepts is one the document will evaluate.
+
+import {
+  ANGLE,
+  DIMENSIONLESS,
+  ExpressionError,
+  LENGTH,
+  evaluateQuantity,
+  type BodyOperation,
+  type ChamferFeature,
+  type Dimension,
+  type Env,
+  type Feature,
+  type FilletFeature,
+  type Id,
+  type ModelDocument,
+  type ProfileRef,
+  type ExtrudeExtent,
+  type ExtrudeDirection,
+  type ExtrudeFeature,
+  type RevolveFeature,
+  type ShellFeature,
+  type TopoRef,
+  type Value,
+} from '@cad/document';
+import { formatMm } from './length-input';
+
+/** A body and a topology index picked in the viewport. The reference is made from it when the dialog builds. */
+export interface Pick {
+  readonly bodyId: Id;
+  readonly index: number;
+}
+
+/** Field name to the message shown beside it. Field names match the dialog's inputs. */
+export type FieldErrors = Partial<Record<'name' | 'profiles' | 'axis' | 'distance' | 'distance2' | 'angle' | 'size' | 'thickness' | 'edges' | 'faces' | 'target' | 'operation' | 'direction', string>>;
+
+export type BuildResult<F extends Feature = Feature> = { readonly ok: true; readonly feature: F } | { readonly ok: false; readonly errors: FieldErrors; readonly message: string };
+
+export interface ExtrudeDraft {
+  readonly kind: 'extrude';
+  readonly name: string;
+  readonly profiles: readonly ProfileRef[];
+  readonly direction: ExtrudeDirection['kind'];
+  readonly flip: boolean;
+  readonly extent: ExtrudeExtent['kind'];
+  readonly distance: string;
+  readonly distance2: string;
+  readonly operation: BodyOperation;
+  readonly target: Id | '';
+}
+
+export interface RevolveDraft {
+  readonly kind: 'revolve';
+  readonly name: string;
+  readonly profiles: readonly ProfileRef[];
+  readonly axisSketch: Id | '';
+  readonly axisLine: Id | '';
+  readonly angle: string;
+  readonly operation: BodyOperation;
+  readonly target: Id | '';
+}
+
+export interface EdgeDraft {
+  readonly kind: 'fillet' | 'chamfer';
+  readonly name: string;
+  readonly size: string;
+}
+
+export interface ShellDraft {
+  readonly kind: 'shell';
+  readonly name: string;
+  readonly thickness: string;
+}
+
+export type FeatureDraft = ExtrudeDraft | RevolveDraft | EdgeDraft | ShellDraft;
+
+/** What the build needs from outside the form: the document, the values of parameters, and a reference resolver. */
+export interface BuildContext {
+  readonly doc: ModelDocument;
+  readonly featureId: Id;
+  readonly env: Env;
+  /** Returns the reference for a picked edge or face, or undefined when the body no longer has it. */
+  readonly refOf: (pick: Pick, kind: 'face' | 'edge') => TopoRef | undefined;
+}
+
+/** Parameter values by name, for the expression checks. Parameters without a value (their expression is broken) are left out. */
+export function envFromValues(doc: ModelDocument, values: ReadonlyMap<Id, Value>): Env {
+  const env = new Map<string, Value>();
+  for (const p of doc.parameters) {
+    const v = values.get(p.id);
+    if (v) env.set(p.name, v);
+  }
+  return env;
+}
+
+/** The dimension a parameter kind takes. */
+export function dimensionOfKind(kind: 'length' | 'angle' | 'number' | 'boolean'): Dimension | undefined {
+  if (kind === 'length') return LENGTH;
+  if (kind === 'angle') return ANGLE;
+  if (kind === 'number') return DIMENSIONLESS;
+  return undefined;
+}
+
+/** A message for an expression error, in words a user can act on. */
+export function expressionMessage(err: unknown, expected?: Dimension): string {
+  if (!(err instanceof ExpressionError)) return 'This value is not a number.';
+  switch (err.code) {
+    case 'UNKNOWN_IDENTIFIER':
+      return 'Unknown name. Use a parameter from the table, or a number with a unit such as 25 mm.';
+    case 'UNKNOWN_FUNCTION':
+      return 'Unknown function. Functions include sqrt, sin, cos, min and max.';
+    case 'UNIT_MISMATCH':
+      return expected === ANGLE ? 'Use an angle, such as 45 deg.' : expected === LENGTH ? 'Use a length, such as 25 mm, 1 in or 2.5 cm.' : 'The units do not match.';
+    case 'DIVISION_BY_ZERO':
+      return 'Division by zero.';
+    case 'PARSE':
+      return 'Not understood. Check the brackets and operators.';
+    default:
+      return err.message;
+  }
+}
+
+export type ScalarCheck = { readonly ok: true; readonly expr: string; readonly value: number } | { readonly ok: false; readonly message: string };
+
+const PLAIN_NUMBER = /^\s*[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?\s*$/i;
+
+/**
+ * Checks a typed dimension and returns the expression the document stores. A bare number takes the unit of the
+ * expected dimension (mm or deg), so "25" means 25 mm in a length field. A value that is not a number of the
+ * expected dimension is refused with the reason.
+ */
+export function checkScalar(text: string, expected: Dimension, env: Env): ScalarCheck {
+  const src = text.trim();
+  if (src === '') return { ok: false, message: expected === ANGLE ? 'Enter an angle, such as 45 deg.' : 'Enter a length, such as 25 mm.' };
+  const unit = expected === ANGLE ? 'deg' : 'mm';
+  try {
+    const q = evaluateQuantity(src, env);
+    if (!Number.isFinite(q.value)) return { ok: false, message: 'This value is not finite.' };
+    if (q.dim.length === 0 && q.dim.angle === 0) {
+      // Dimensionless: a bare number, or an expression of plain numbers. It takes the unit of the field.
+      if (expected === DIMENSIONLESS) return { ok: true, expr: src, value: q.value };
+      const expr = PLAIN_NUMBER.test(src) ? `${src.trim()} ${unit}` : `(${src}) * 1 ${unit}`;
+      // The value is read back from the stored expression, so it is in canonical units (mm or radians).
+      return { ok: true, expr, value: evaluateQuantity(expr, env, expected).value };
+    }
+    const dimOk = expected === LENGTH ? q.dim.length === 1 && q.dim.angle === 0 : expected === ANGLE ? q.dim.angle === 1 && q.dim.length === 0 : q.dim.length === 0 && q.dim.angle === 0;
+    if (!dimOk) return { ok: false, message: expected === ANGLE ? 'Use an angle, such as 45 deg.' : 'Use a length, such as 25 mm, 1 in or 2.5 cm.' };
+    return { ok: true, expr: src, value: q.value };
+  } catch (err) {
+    return { ok: false, message: expressionMessage(err, expected) };
+  }
+}
+
+/** A length must be above zero. */
+function positiveLength(text: string, env: Env): ScalarCheck {
+  const c = checkScalar(text, LENGTH, env);
+  if (!c.ok) return c;
+  if (!(c.value > 0)) return { ok: false, message: 'Enter a length greater than 0.' };
+  return c;
+}
+
+function nameCheck(name: string): string | undefined {
+  return name.trim() === '' ? 'Give the feature a name.' : undefined;
+}
+
+function fail(errors: FieldErrors, message?: string): { ok: false; errors: FieldErrors; message: string } {
+  const first = Object.values(errors)[0] ?? 'Check the highlighted fields.';
+  return { ok: false, errors, message: message ?? first };
+}
+
+function bodyChoice(operation: BodyOperation, target: Id | '', errors: FieldErrors): Id | undefined {
+  if (operation === 'newBody') return undefined;
+  if (!target) errors.target = 'Choose the body to join, cut or intersect with.';
+  return target || undefined;
+}
+
+export function buildExtrude(d: ExtrudeDraft, ctx: BuildContext): BuildResult<ExtrudeFeature> {
+  const errors: FieldErrors = {};
+  const nm = nameCheck(d.name);
+  if (nm) errors.name = nm;
+  if (d.profiles.length === 0 || d.profiles.some((p) => p.outer.length === 0)) errors.profiles = 'Select a profile: a closed region of a sketch.';
+  const target = bodyChoice(d.operation, d.target, errors);
+  if (d.extent === 'throughAll' && d.direction !== 'oneSide') errors.direction = 'Through all works in one direction only.';
+  let distance: string | undefined;
+  let distance2: string | undefined;
+  if (d.extent === 'blind') {
+    const a = positiveLength(d.distance, ctx.env);
+    if (a.ok) distance = a.expr;
+    else errors.distance = a.message;
+    if (d.direction === 'twoSided') {
+      const b = checkScalar(d.distance2, LENGTH, ctx.env);
+      if (b.ok && b.value < 0) errors.distance2 = 'The second distance cannot be negative.';
+      else if (b.ok) distance2 = b.expr;
+      else errors.distance2 = b.message;
+    }
+  }
+  if (Object.keys(errors).length > 0) return fail(errors);
+  const extent: ExtrudeExtent = d.extent === 'throughAll' ? { kind: 'throughAll' } : { kind: 'blind', distance: { expr: distance! }, ...(distance2 !== undefined ? { distance2: { expr: distance2 } } : {}) };
+  const direction: ExtrudeDirection = d.direction === 'symmetric' ? { kind: 'symmetric' } : d.direction === 'twoSided' ? { kind: 'twoSided', flip: d.flip } : { kind: 'oneSide', flip: d.flip };
+  const feature: ExtrudeFeature = {
+    id: ctx.featureId,
+    name: d.name.trim(),
+    kind: 'extrude',
+    suppressed: false,
+    profiles: d.profiles.map((p) => ({ sketchId: p.sketchId, outer: [...p.outer], holes: p.holes.map((h) => [...h]) })),
+    direction,
+    extent,
+    operation: d.operation,
+    ...(target !== undefined ? { target } : {}),
+  };
+  return { ok: true, feature };
+}
+
+export function buildRevolve(d: RevolveDraft, ctx: BuildContext): BuildResult<RevolveFeature> {
+  const errors: FieldErrors = {};
+  const nm = nameCheck(d.name);
+  if (nm) errors.name = nm;
+  if (d.profiles.length === 0 || d.profiles.some((p) => p.outer.length === 0)) errors.profiles = 'Select a profile: a closed region of a sketch.';
+  if (!d.axisSketch || !d.axisLine) errors.axis = 'Choose a line of the profile sketch as the axis.';
+  else if (d.profiles.length > 0 && d.profiles[0]!.sketchId !== d.axisSketch) errors.axis = 'The axis must be a line of the profile sketch.';
+  const target = bodyChoice(d.operation, d.target, errors);
+  const a = checkScalar(d.angle, ANGLE, ctx.env);
+  let angle: string | undefined;
+  if (!a.ok) errors.angle = a.message;
+  else if (!(a.value > 0)) errors.angle = 'Enter an angle greater than 0.';
+  else if (a.value > 2 * Math.PI + 1e-9) errors.angle = 'An angle cannot exceed a full turn, 360 deg.';
+  else angle = a.expr;
+  if (Object.keys(errors).length > 0) return fail(errors);
+  const feature: RevolveFeature = {
+    id: ctx.featureId,
+    name: d.name.trim(),
+    kind: 'revolve',
+    suppressed: false,
+    profiles: d.profiles.map((p) => ({ sketchId: p.sketchId, outer: [...p.outer], holes: p.holes.map((h) => [...h]) })),
+    axis: { kind: 'sketchLine', sketchId: d.axisSketch, lineId: d.axisLine },
+    angle: { expr: angle! },
+    operation: d.operation,
+    ...(target !== undefined ? { target } : {}),
+  };
+  return { ok: true, feature };
+}
+
+/** The body the picked items share, or an error when they are on different bodies or none is picked. */
+function bodyOfPicks(picks: readonly Pick[], errors: FieldErrors, field: 'edges' | 'faces', what: string): Id | undefined {
+  if (picks.length === 0) {
+    errors[field] = `Pick at least one ${what} in the viewport.`;
+    return undefined;
+  }
+  const bodies = new Set(picks.map((p) => p.bodyId));
+  if (bodies.size > 1) {
+    errors[field] = `The ${what}s must all be on one body.`;
+    return undefined;
+  }
+  return picks[0]!.bodyId;
+}
+
+export function buildEdgeOp(d: EdgeDraft, picks: readonly Pick[], ctx: BuildContext): BuildResult<FilletFeature | ChamferFeature> {
+  const errors: FieldErrors = {};
+  const nm = nameCheck(d.name);
+  if (nm) errors.name = nm;
+  const target = bodyOfPicks(picks, errors, 'edges', 'edge');
+  const size = positiveLength(d.size, ctx.env);
+  if (!size.ok) errors.size = size.message;
+  let refs: TopoRef[] = [];
+  if (picks.length > 0 && !errors.edges) {
+    const resolved = picks.map((p) => ctx.refOf(p, 'edge'));
+    if (resolved.some((r) => r === undefined)) errors.edges = 'One of the edges is no longer on the model. Pick it again.';
+    else refs = resolved as TopoRef[];
+  }
+  if (Object.keys(errors).length > 0 || target === undefined || !size.ok) return fail(errors);
+  const common = { id: ctx.featureId, name: d.name.trim(), suppressed: false, target, edges: refs };
+  if (d.kind === 'fillet') return { ok: true, feature: { ...common, kind: 'fillet', radius: { expr: size.expr } } };
+  return { ok: true, feature: { ...common, kind: 'chamfer', distance: { expr: size.expr } } };
+}
+
+export function buildShell(d: ShellDraft, picks: readonly Pick[], ctx: BuildContext): BuildResult<ShellFeature> {
+  const errors: FieldErrors = {};
+  const nm = nameCheck(d.name);
+  if (nm) errors.name = nm;
+  const target = bodyOfPicks(picks, errors, 'faces', 'face');
+  const t = positiveLength(d.thickness, ctx.env);
+  if (!t.ok) errors.thickness = t.message;
+  let refs: TopoRef[] = [];
+  if (picks.length > 0 && !errors.faces) {
+    const resolved = picks.map((p) => ctx.refOf(p, 'face'));
+    if (resolved.some((r) => r === undefined)) errors.faces = 'One of the faces is no longer on the model. Pick it again.';
+    else refs = resolved as TopoRef[];
+  }
+  if (Object.keys(errors).length > 0 || target === undefined || !t.ok) return fail(errors);
+  return {
+    ok: true,
+    feature: { id: ctx.featureId, name: d.name.trim(), kind: 'shell', suppressed: false, target, openFaces: refs, thickness: { expr: t.expr }, direction: 'inward' },
+  };
+}
+
+/** The draft that reproduces a feature, for editing it. Unknown or unsupported features give null. */
+export function draftFromFeature(f: Feature): FeatureDraft | null {
+  switch (f.kind) {
+    case 'extrude':
+      return {
+        kind: 'extrude',
+        name: f.name,
+        profiles: f.profiles,
+        direction: f.direction.kind,
+        flip: 'flip' in f.direction ? f.direction.flip : false,
+        extent: f.extent.kind,
+        distance: f.extent.kind === 'blind' ? (f.extent.distance.expr) : '',
+        distance2: f.extent.kind === 'blind' && f.extent.distance2 ? (f.extent.distance2.expr) : '',
+        operation: f.operation,
+        target: f.target ?? '',
+      };
+    case 'revolve':
+      return {
+        kind: 'revolve',
+        name: f.name,
+        profiles: f.profiles,
+        axisSketch: f.axis.sketchId,
+        axisLine: f.axis.lineId,
+        angle: (f.angle.expr),
+        operation: f.operation,
+        target: f.target ?? '',
+      };
+    case 'fillet':
+      return { kind: 'fillet', name: f.name, size: (f.radius.expr) };
+    case 'chamfer':
+      return { kind: 'chamfer', name: f.name, size: (f.distance.expr) };
+    case 'shell':
+      return { kind: 'shell', name: f.name, thickness: (f.thickness.expr) };
+    default:
+      return null;
+  }
+}
+
+/** A length in mm, as a number, for showing in a field that has a live value. */
+export function describeLength(mm: number): string {
+  return `${formatMm(mm)} mm`;
+}
+
+/** Feature kinds a dialog can create or edit. Everything else is shown in the tree but has no dialog. */
+export const DIALOG_KINDS = ['extrude', 'revolve', 'fillet', 'chamfer', 'shell'] as const;
+export type DialogKind = (typeof DIALOG_KINDS)[number];
+
+/** The default draft for a new feature of a kind. */
+export function defaultDraft(kind: DialogKind, name: string, firstBody: Id | ''): FeatureDraft {
+  switch (kind) {
+    case 'extrude':
+      return {
+        kind,
+        name,
+        profiles: [],
+        direction: 'oneSide',
+        flip: false,
+        extent: 'blind',
+        distance: '10 mm',
+        distance2: '0 mm',
+        operation: 'newBody',
+        target: firstBody,
+      };
+    case 'revolve':
+      return { kind, name, profiles: [], axisSketch: '', axisLine: '', angle: '360 deg', operation: 'newBody', target: firstBody };
+    case 'fillet':
+    case 'chamfer':
+      return { kind, name, size: '1 mm' };
+    case 'shell':
+      return { kind, name, thickness: '1 mm' };
+  }
+}

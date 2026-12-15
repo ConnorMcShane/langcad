@@ -33,7 +33,7 @@ export interface DocumentPreview {
   readonly run: RegenRun;
 }
 
-export type ChangeReason = 'edit' | 'undo' | 'redo' | 'commit' | 'load';
+export type ChangeReason = 'edit' | 'undo' | 'redo' | 'commit' | 'load' | 'rebuild';
 
 export type StoreEvent =
   | { readonly type: 'document'; readonly revision: number; readonly reason: ChangeReason }
@@ -221,6 +221,32 @@ export class DocumentStore {
     if (!this.history.redo()) return null;
     this.clearPreview();
     return this.changed('redo');
+  }
+
+  /**
+   * Regenerates the current document without changing it: no undo step, and the revision does not move.
+   * Used after a cancelled rebuild, when the user asks for the model to be built again.
+   */
+  async rebuild(): Promise<RegenRun> {
+    this.assertLive();
+    this.clearPreview();
+    const gen = ++this.docGen;
+    const doc = this.history.doc;
+    const job = this.regen.regenerate(doc, { generation: gen, isCurrent: () => gen === this.docGen });
+    this.latestCommitted = job;
+    const run = await job;
+    if (run.current.status === 'superseded') return this.latestCommitted!;
+    this.lastRun = run;
+    this.emit({ type: 'result', revision: this.rev, run });
+    return run;
+  }
+
+  /**
+   * Stops the committed regeneration in progress: it is superseded at its next kernel call, so it changes nothing
+   * and is not retried. The document keeps its last edit. The caller decides what to show.
+   */
+  cancelRun(): void {
+    this.docGen++;
   }
 
   /** Replaces the document with a saved one. Clears the undo history. */
