@@ -200,12 +200,18 @@ async function main(): Promise<void> {
       let endedAt = 0;
       let status = 'open';
       let count = 0;
-      const timer = setTimeout(() => {
+      // Abort after five text chunks have arrived. The timer is only a safety net if none arrive.
+      const abortNow = () => {
+        if (abortAt) return;
         abortAt = performance.now();
         ac.abort();
-      }, 2500);
+      };
+      const timer = setTimeout(abortNow, 30_000);
       for await (const e of provider.stream({ model: MODEL_ID, messages: [{ role: 'user', content: [{ type: 'text', text: 'Write a long story about a bridge, at least 800 words.' }] }], maxOutputTokens: 2000, signal: ac.signal })) {
-        if (e.type === 'text_delta') count += 1;
+        if (e.type === 'text_delta') {
+          count += 1;
+          if (count === 5) abortNow();
+        }
         if (e.type === 'error') status = e.error.code;
         if (e.type === 'finish') status = e.reason;
       }
