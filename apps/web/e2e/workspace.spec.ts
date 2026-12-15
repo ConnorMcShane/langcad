@@ -302,11 +302,12 @@ test.describe('workspace shell', () => {
     await expect(page.getByTestId('shortcuts-dialog')).toHaveCount(0);
   });
 
-  test('the empty part states that nothing is modelled yet, and the assistant is marked as not connected', async ({ page }) => {
+  test('the empty part states that nothing is modelled yet, and the assistant says it cannot see or change the model', async ({ page }) => {
     await gotoWorkspace(page);
     await expect(page.locator('.viewport-empty')).toContainText('Empty part');
     await page.getByTestId('tab-assistant').click();
-    await expect(page.getByRole('tabpanel')).toContainText('Assistant not connected');
-    await expect(page.getByRole('tabpanel').locator('input, textarea')).toHaveCount(0);
+    // The assistant is chat only. Its panel must say, in visible text, that it cannot see or change the model.
+    await expect(page.getByRole('tabpanel').getByTestId('scope-note')).toHaveText(/cannot see or change your model/);
+    await expect(page.getByRole('tabpanel')).toContainText('cannot see or change your model');
   });
 });

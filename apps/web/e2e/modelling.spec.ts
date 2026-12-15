@@ -90,6 +90,8 @@ test.describe('sample part', () => {
     const errors = await open(page);
     await page.getByTestId('sample-part').click();
     await expect.poll(async () => (await hook(page).state()).status).toBe('ok');
+    // The body is published a moment after the status turns ok, so wait for it rather than reading it once.
+    await expect.poll(() => topOf(page)).toBeCloseTo(20, 3);
     const before = await topOf(page);
 
     await page.getByTestId('depth-input').fill('30');
