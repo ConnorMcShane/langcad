@@ -38,7 +38,13 @@ function userContent(parts: ContentPart[]): unknown {
   return out;
 }
 
-export function toChatBody(req: LLMRequest): Wire {
+export interface ChatBodyOptions {
+  // The chat template raises an error for reasoning_effort "none" (GET /props, chat_template_caps).
+  // In that case the field is omitted and enable_thinking false still turns thinking off.
+  rejectsReasoningEffortNone?: boolean;
+}
+
+export function toChatBody(req: LLMRequest, opts: ChatBodyOptions = {}): Wire {
   const messages: Wire[] = [];
   if (req.system) messages.push({ role: 'system', content: req.system });
   for (const m of req.messages as Message[]) {
@@ -81,13 +87,13 @@ export function toChatBody(req: LLMRequest): Wire {
   if (req.parallelToolCalls !== undefined) body.parallel_tool_calls = req.parallelToolCalls;
   // Local models default to thinking off: a reasoning model that thinks by default can spend the whole
   // output budget on reasoning and return no answer. reasoning_effort "none" and enable_thinking false are the
-  // two switches llama-server documents for the chat template (llama.cpp server README, verified on b13269).
-  // llama-server has no per-request reasoning budget; --reasoning-budget is a server start flag, so the
-  // output budget (max_tokens) is shared by reasoning and answer.
+  // two switches llama-server documents (llama.cpp server README). Some templates reject "none", so it is
+  // omitted for those; enable_thinking false is always sent. llama-server has no per-request reasoning budget
+  // (--reasoning-budget is a server start flag), so max_tokens is shared by reasoning and answer.
   if (req.thinking === 'on') {
     body.chat_template_kwargs = { enable_thinking: true };
   } else {
-    body.reasoning_effort = 'none';
+    if (!opts.rejectsReasoningEffortNone) body.reasoning_effort = 'none';
     body.chat_template_kwargs = { enable_thinking: false };
   }
   if (req.output?.kind === 'json_schema') {
@@ -292,8 +298,33 @@ export function capabilitiesFor(m: LlamaModelInfo, contextSize: number): LLMCapa
   };
 }
 
+// True only when the server says the chat template raises on reasoning_effort "none". Anything else is false.
+export async function readRejectsNone(fetchFn: typeof fetch, ep: LlamaEndpoint): Promise<boolean> {
+  try {
+    const res = await fetchFn(`${ep.baseUrl}/props`, { method: 'GET', headers: { authorization: `Bearer ${ep.apiKey}`, accept: 'application/json' } });
+    if (!res.ok) return false;
+    const body = (await res.json()) as { chat_template_caps?: { reasoning_effort_rejected?: unknown } };
+    const rejected = body.chat_template_caps?.reasoning_effort_rejected;
+    return Array.isArray(rejected) && rejected.includes('none');
+  } catch {
+    return false;
+  }
+}
+
 export function createLlamaProvider(deps: LlamaDeps): LLMProvider {
   const find = (id: string) => deps.models.find((m) => m.id === id);
+
+  // GET /props once per model start. The cache key is the run key, which changes on every start.
+  // A failed read is not an error for the chat: the field is then sent, as before.
+  const templateCache = new Map<string, Promise<boolean>>();
+  const rejectsNone = (ep: LlamaEndpoint): Promise<boolean> => {
+    let v = templateCache.get(ep.apiKey);
+    if (!v) {
+      v = readRejectsNone(deps.fetch, ep);
+      templateCache.set(ep.apiKey, v);
+    }
+    return v;
+  };
   const secrets = (): string[] => {
     const e = deps.endpoint();
     return e ? [e.apiKey] : [];
@@ -332,12 +363,13 @@ export function createLlamaProvider(deps: LlamaDeps): LLMProvider {
       yield { type: 'error', error: new LLMError('overloaded', 'the local model is not running. Start it from the model menu.', { provider: 'llamacpp', retryable: true }) };
       return;
     }
+    const omit = await rejectsNone(ep);
     let res: Response;
     try {
       res = await deps.fetch(`${ep.baseUrl}/v1/chat/completions`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'text/event-stream', authorization: `Bearer ${ep.apiKey}` },
-        body: jsonBody(toChatBody(req)),
+        body: jsonBody(toChatBody(req, { rejectsReasoningEffortNone: omit })),
         ...(req.signal ? { signal: req.signal } : {}),
       });
     } catch {

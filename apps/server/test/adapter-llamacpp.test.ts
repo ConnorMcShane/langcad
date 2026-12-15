@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { collect, StreamAccumulator, type LLMRequest } from '@cad/ai';
 import { createLlamaProvider, toChatBody, type LlamaModelInfo } from '../src/adapters/llamacpp.js';
 import { collectEvents, fixture, hangingResponse, jsonResponse, scriptedFetch, sseResponse } from './helpers.js';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const fixtureJson = (name: string): unknown => JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', name), 'utf8'));
 
 const ENDPOINT = { baseUrl: 'http://127.0.0.1:8181', apiKey: 'local-run-key-0123456789abcdef' };
 const models: LlamaModelInfo[] = [
@@ -10,9 +15,23 @@ const models: LlamaModelInfo[] = [
 ];
 const user = (text: string): LLMRequest['messages'][number] => ({ role: 'user', content: [{ type: 'text', text }] });
 
-function provider(handlers: Parameters<typeof scriptedFetch>[0], ready = true) {
+const PROPS_ACCEPT = fixtureJson('llamacpp/props-reasoning-accepted.json');
+
+// GET /props is answered here and kept out of the scripted sequence, so existing cases keep their order.
+function provider(handlers: Parameters<typeof scriptedFetch>[0], ready = true, props: unknown = PROPS_ACCEPT) {
   const s = scriptedFetch(handlers);
-  return { ...s, p: createLlamaProvider({ fetch: s.fetch, endpoint: () => (ready ? ENDPOINT : undefined), models, contextSize: 16384 }) };
+  let propsCalls = 0;
+  const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.endsWith('/props')) {
+      propsCalls += 1;
+      if (props === 'error') throw new TypeError('connection refused');
+      return jsonResponse(props);
+    }
+    return s.fetch(input, init);
+  }) as typeof fetch;
+  const p = createLlamaProvider({ fetch: fetchFn, endpoint: () => (ready ? ENDPOINT : undefined), models, contextSize: 16384 });
+  return { ...s, p, propsCalls: () => propsCalls };
 }
 
 describe('llama.cpp: streams', () => {
@@ -163,5 +182,34 @@ describe('llama.cpp: thinking control (review item 1)', () => {
     const err = events.find((e) => e.type === 'error');
     expect(err?.type === 'error' && err.error.code).toBe('output_budget_exhausted');
     expect(events.some((e) => e.type === 'finish')).toBe(false);
+  });
+});
+
+describe('llama.cpp: reasoning_effort follows the template (follow-up 2)', () => {
+  it('omits reasoning_effort when the template rejects "none", and still sends enable_thinking false', async () => {
+    const { p, calls } = provider([() => sseResponse(fixture('llamacpp/text.sse'))], true, fixtureJson('llamacpp/props-reasoning-rejected.json'));
+    await collectEvents(p.stream({ model: 'gemma-4-e4b', messages: [user('hi')] }));
+    expect(calls[0]?.body).not.toHaveProperty('reasoning_effort');
+    expect(calls[0]?.body).toMatchObject({ chat_template_kwargs: { enable_thinking: false } });
+  });
+
+  it('sends reasoning_effort none when the template accepts it', async () => {
+    const { p, calls } = provider([() => sseResponse(fixture('llamacpp/text.sse'))]);
+    await collectEvents(p.stream({ model: 'gemma-4-e4b', messages: [user('hi')] }));
+    expect(calls[0]?.body).toMatchObject({ reasoning_effort: 'none', chat_template_kwargs: { enable_thinking: false } });
+  });
+
+  it('reads /props once per model start, not once per request', async () => {
+    const { p, propsCalls } = provider([() => sseResponse(fixture('llamacpp/text.sse')), () => sseResponse(fixture('llamacpp/text.sse'))]);
+    await collectEvents(p.stream({ model: 'gemma-4-e4b', messages: [user('one')] }));
+    await collectEvents(p.stream({ model: 'gemma-4-e4b', messages: [user('two')] }));
+    expect(propsCalls()).toBe(1);
+  });
+
+  it('still chats, sending reasoning_effort, when /props cannot be read', async () => {
+    const { p, calls } = provider([() => sseResponse(fixture('llamacpp/text.sse'))], true, 'error');
+    const events = await collectEvents(p.stream({ model: 'gemma-4-e4b', messages: [user('hi')] }));
+    expect(events.some((e) => e.type === 'text_delta')).toBe(true);
+    expect(calls[0]?.body).toMatchObject({ reasoning_effort: 'none' });
   });
 });

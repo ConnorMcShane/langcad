@@ -105,6 +105,16 @@ export type LLMErrorCode =
   | 'tool_unsettled' // a tool call neither finished nor failed in time; its effect is unknown
   | 'output_budget_exhausted'; // the turn ended by length with only reasoning and no answer
 
+// A tool call that did not settle in time. Its effect on the model is unknown until `settled` resolves.
+// Contract for the caller (the modelling controller, a later mission): hold the model edit lock until every
+// pending call's `settled` has resolved before applying another edit. runAgent never starts another call
+// while one is pending, and it never reports such a call to the model as finished or failed.
+export interface PendingToolCall {
+  callId: string;
+  name: string;
+  settled: Promise<void>;
+}
+
 export interface LLMErrorDetail {
   provider: ProviderId | 'agent';
   status?: number;

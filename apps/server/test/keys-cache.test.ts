@@ -69,3 +69,43 @@ describe('key store caches presence (item 10)', () => {
     expect(kc.runs).toBe(0);
   });
 });
+
+describe('an absent Keychain item is re-checked later (follow-up 1)', () => {
+  it('finds a key added after an earlier absent check, once the recheck interval has passed', async () => {
+    let value: string | undefined;
+    let runs = 0;
+    let clock = 1_000_000;
+    const store = createKeyStore({
+      env: {},
+      keychainService: 'svc',
+      absentRecheckMs: 60_000,
+      now: () => clock,
+      runKeychain: async () => {
+        runs += 1;
+        return value;
+      },
+    });
+    expect(await store.status('openai')).toBe('none');
+    value = 'sk-kc-KEY-888888888';
+    // Within the interval: no new Keychain read, so no repeated prompting.
+    clock += 30_000;
+    expect(await store.status('openai')).toBe('none');
+    expect(await store.lookup('openai')).toBeUndefined();
+    expect(runs).toBe(1);
+    // After the interval: a chat call and a listing both see the key.
+    clock += 31_000;
+    expect(await store.lookup('openai')).toEqual({ key: 'sk-kc-KEY-888888888', source: 'keychain' });
+    expect(await store.status('openai')).toBe('keychain');
+    expect(runs).toBe(2);
+  });
+
+  it('a listing after the interval re-checks an absent item too', async () => {
+    let value: string | undefined;
+    let clock = 0;
+    const store = createKeyStore({ env: {}, keychainService: 'svc', absentRecheckMs: 1_000, now: () => clock, runKeychain: async () => value });
+    expect(await store.status('anthropic')).toBe('none');
+    value = 'sk-kc-KEY-999999999';
+    clock = 1_001;
+    expect(await store.status('anthropic')).toBe('keychain');
+  });
+});

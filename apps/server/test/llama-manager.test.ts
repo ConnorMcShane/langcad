@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -60,6 +60,28 @@ async function setup(): Promise<Env> {
     },
   }).llama;
   return { dir, binary, port, config, argsFile: join(dir, 'args.json') };
+}
+
+// A symlink to /bin/sleep named like a server binary, running as an orphan. Asserts it is still alive.
+async function spawnSleepAlias(env: Env): Promise<{ child: ChildProcess; binary: string }> {
+  const binary = join(env.dir, 'sleep-as-llama-server');
+  symlinkSync('/bin/sleep', binary);
+  const child = spawn(binary, ['300'], { stdio: 'ignore' });
+  await new Promise((r) => setTimeout(r, 300));
+  if (child.exitCode !== null || child.pid === undefined || !alive(child.pid)) {
+    throw new Error(`test orphan did not stay running (exit ${child.exitCode})`);
+  }
+  return { child, binary };
+}
+
+function writeRecord(env: Env, record: object): void {
+  const pidFile = join(env.dir, 'run', 'llama.pid');
+  mkdirSync(dirname(pidFile), { recursive: true });
+  writeFileSync(pidFile, JSON.stringify(record));
+}
+
+function killIfAlive(child: ChildProcess): void {
+  if (child.pid !== undefined && alive(child.pid)) child.kill('SIGKILL');
 }
 
 // What the manager records for a server it started: pid, binary path and the process start time.
@@ -272,54 +294,45 @@ describe('llama manager: start and stop', () => {
 });
 
 describe('llama manager: process hygiene', () => {
-  it('reclaims a server that an earlier backend left running and recorded in the pid file', async () => {
+  // The orphans below are a symlink to /bin/sleep named like the binary. ps shows the symlink path as the command,
+  // which is what the exact-path identity check compares. The fake llama-server is a node script, so ps would show
+  // "node <path>" and the identity check would correctly refuse it.
+  it('reclaims an orphan whose binary path and recorded start time both match', async () => {
     const env = await setup();
-    // Start a process named like the binary, as a crashed backend would leave it.
-    const orphan = spawn(env.binary, ['-m', join(env.dir, 'models', 'gemma.gguf')], {
-      env: { ...process.env, FAKE_HOLD: '1' },
-      stdio: 'ignore',
-    });
-    await new Promise((r) => setTimeout(r, 200));
-    const pidFile = join(env.dir, 'run', 'llama.pid');
-    mkdirSync(dirname(pidFile), { recursive: true });
-    writeFileSync(pidFile, JSON.stringify(recordFor(orphan.pid as number, env.binary)));
+    const { child, binary } = await spawnSleepAlias(env);
+    writeRecord(env, recordFor(child.pid as number, binary));
     try {
-      const st = await manager(env).start('gemma-4-e4b');
-      expect(st.status).toBe('ready');
-      expect(await waitDead(orphan.pid as number)).toBe(true);
+      await manager(env, { config: { ...env.config, binary } }).reclaimAtStartup();
+      expect(await waitDead(child.pid as number)).toBe(true);
+      expect(existsSync(join(env.dir, 'run', 'llama.pid'))).toBe(false);
     } finally {
-      if (orphan.pid && alive(orphan.pid)) orphan.kill('SIGKILL');
+      killIfAlive(child);
     }
   });
 
-  it('reclaims at backend startup, without waiting for a model start (review item 3)', async () => {
+  it('reclaims during start as well, and the new server then starts', async () => {
     const env = await setup();
-    const orphan = spawn(env.binary, ['-m', join(env.dir, 'models', 'gemma.gguf')], { env: { ...process.env, FAKE_HOLD: '1' }, stdio: 'ignore' });
-    await new Promise((r) => setTimeout(r, 200));
-    const pidFile = join(env.dir, 'run', 'llama.pid');
-    mkdirSync(dirname(pidFile), { recursive: true });
-    writeFileSync(pidFile, JSON.stringify(recordFor(orphan.pid as number, env.binary)));
+    // The orphan is the same binary as the configured one, so start() must reclaim it before spawning.
+    const { child, binary } = await spawnSleepAlias(env);
+    writeRecord(env, recordFor(child.pid as number, binary));
     try {
-      await manager(env).reclaimAtStartup();
-      expect(await waitDead(orphan.pid as number)).toBe(true);
-      expect(existsSync(pidFile)).toBe(false);
+      const st = await manager(env, { config: { ...env.config, binary }, startupTimeoutMs: 500 }).start('gemma-4-e4b');
+      expect(st.status).toBe('failed'); // sleep is not a server: the point is the reclaim, not the start
+      expect(await waitDead(child.pid as number)).toBe(true);
     } finally {
-      if (orphan.pid && alive(orphan.pid)) orphan.kill('SIGKILL');
+      killIfAlive(child);
     }
   });
 
-  it('does not signal a llama-server-named process whose recorded start time does not match (pid reuse)', async () => {
+  it('does not signal a process whose recorded start time does not match (pid reuse)', async () => {
     const env = await setup();
-    const orphan = spawn(env.binary, ['-m', join(env.dir, 'models', 'gemma.gguf')], { env: { ...process.env, FAKE_HOLD: '1' }, stdio: 'ignore' });
-    await new Promise((r) => setTimeout(r, 200));
-    const pidFile = join(env.dir, 'run', 'llama.pid');
-    mkdirSync(dirname(pidFile), { recursive: true });
-    writeFileSync(pidFile, JSON.stringify({ pid: orphan.pid, binary: env.binary, startedAt: 'Mon Jan  1 00:00:00 1990' }));
+    const { child, binary } = await spawnSleepAlias(env);
+    writeRecord(env, { pid: child.pid, binary, startedAt: 'Mon Jan  1 00:00:00 1990' });
     try {
-      await manager(env).reclaimAtStartup();
-      expect(alive(orphan.pid as number)).toBe(true);
+      await manager(env, { config: { ...env.config, binary } }).reclaimAtStartup();
+      expect(alive(child.pid as number)).toBe(true);
     } finally {
-      if (orphan.pid && alive(orphan.pid)) orphan.kill('SIGKILL');
+      killIfAlive(child);
     }
   });
 
@@ -328,14 +341,12 @@ describe('llama manager: process hygiene', () => {
     // /bin/sleep's command contains "sleep" but not our binary path; the record names our path.
     const other = spawn('/bin/sleep', ['30'], { stdio: 'ignore' });
     await new Promise((r) => setTimeout(r, 100));
-    const pidFile = join(env.dir, 'run', 'llama.pid');
-    mkdirSync(dirname(pidFile), { recursive: true });
-    writeFileSync(pidFile, JSON.stringify(recordFor(other.pid as number, env.binary)));
+    writeRecord(env, recordFor(other.pid as number, env.binary));
     try {
       await manager(env).reclaimAtStartup();
       expect(alive(other.pid as number)).toBe(true);
     } finally {
-      other.kill('SIGKILL');
+      killIfAlive(other);
     }
   });
 

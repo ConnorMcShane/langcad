@@ -15,6 +15,7 @@ import { checkCapabilities, StreamAccumulator } from './core.js';
 import { formatIssues, type ToolRegistry } from './tools.js';
 import type {
   ContentPart,
+  PendingToolCall,
   FinishReason,
   JsonValue,
   LLMError,
@@ -67,6 +68,8 @@ export interface AgentResult {
   steps: number;
   finish?: FinishReason;
   error?: LLMError;
+  // Set when a tool call did not settle. The caller must keep its edit lock until each settled promise resolves.
+  pendingTools?: PendingToolCall[];
 }
 
 export type AgentEvent =
@@ -194,6 +197,7 @@ export async function* runAgent(opts: AgentOptions): AsyncGenerator<AgentEvent, 
       if (res.kind === 'unsettled') {
         // The executor is still running and may yet change the model. Stop here; do not tell the model the outcome.
         yield finish('error', {
+          pendingTools: [{ callId: call.callId, name: call.name, settled: res.settled }],
           error: new LLMErrorClass(
             'tool_unsettled',
             clip(`The tool "${call.name}" did not finish within ${settleGraceMs} ms after its ${toolTimeoutMs} ms timeout. Its outcome is unknown, so the run was stopped before any further tool call.`),
@@ -226,7 +230,7 @@ export async function* runAgent(opts: AgentOptions): AsyncGenerator<AgentEvent, 
 
 type CallOutcome = { ok: true; content: ToolResultPart[] } | { ok: false; message: string };
 
-type CallResult = { kind: 'outcome'; outcome: CallOutcome } | { kind: 'unsettled' };
+type CallResult = { kind: 'outcome'; outcome: CallOutcome } | { kind: 'unsettled'; settled: Promise<void> };
 
 type Settled = { ok: true; value: ToolOutcome } | { ok: false; error: unknown };
 
@@ -267,7 +271,7 @@ async function runOneCall(
 
   // The executor was told to stop. Wait for it to settle before anything else runs.
   const late = await waitWithin(work, settleGraceMs);
-  if (late === undefined) return { kind: 'unsettled' };
+  if (late === undefined) return { kind: 'unsettled', settled: work.then(() => undefined) };
   return { kind: 'outcome', outcome: fromSettled(late, call, runSignal, timeout, toolTimeoutMs) };
 }
 

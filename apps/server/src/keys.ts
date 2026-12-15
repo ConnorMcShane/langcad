@@ -42,15 +42,35 @@ export function createKeyStore(opts: {
   env: NodeJS.ProcessEnv;
   keychainService: string;
   runKeychain?: SecurityRunner;
+  // How long an "absent" Keychain result is trusted before the item is looked for again. Default one minute.
+  absentRecheckMs?: number;
+  now?: () => number;
 }): KeyStore {
   const seen = new Set<string>();
   const runKeychain = opts.runKeychain ?? (process.platform === 'darwin' ? keychainRunner() : async () => undefined);
-  // Presence of a Keychain item, per provider. 'unknown' means not yet checked since the last invalidate.
-  const keychainPresence = new Map<'anthropic' | 'openai', 'present' | 'absent'>();
+  const absentRecheckMs = opts.absentRecheckMs ?? 60_000;
+  const now = opts.now ?? Date.now;
+  // Keychain presence per provider. A present item is trusted until an auth error invalidates it. An absent one
+  // is trusted for absentRecheckMs, so a key added later is found without reading the Keychain on every call.
+  const presence = new Map<'anthropic' | 'openai', { state: 'present' | 'absent'; at: number }>();
 
   const envKey = (provider: 'anthropic' | 'openai'): string | undefined => {
     const v = opts.env[ENV_NAMES[provider]];
     return v && v.trim() !== '' ? v.trim() : undefined;
+  };
+
+  // Runs the Keychain and records what it found. Returns the value, if any.
+  const check = async (provider: 'anthropic' | 'openai'): Promise<string | undefined> => {
+    const found = await runKeychain(opts.keychainService, provider);
+    if (found) seen.add(found);
+    presence.set(provider, { state: found ? 'present' : 'absent', at: now() });
+    return found || undefined;
+  };
+
+  // True when the cached absent result is too old to trust.
+  const absentExpired = (provider: 'anthropic' | 'openai'): boolean => {
+    const e = presence.get(provider);
+    return e !== undefined && e.state === 'absent' && now() - e.at >= absentRecheckMs;
   };
 
   return {
@@ -60,14 +80,11 @@ export function createKeyStore(opts: {
         seen.add(fromEnv); // scrubbing must know the value even when only status was asked
         return 'env';
       }
-      let presence = keychainPresence.get(provider);
-      if (presence === undefined) {
-        const found = await runKeychain(opts.keychainService, provider);
-        if (found) seen.add(found);
-        presence = found ? 'present' : 'absent';
-        keychainPresence.set(provider, presence);
+      const e = presence.get(provider);
+      if (e === undefined || absentExpired(provider)) {
+        return (await check(provider)) ? 'keychain' : 'none';
       }
-      return presence === 'present' ? 'keychain' : 'none';
+      return e.state === 'present' ? 'keychain' : 'none';
     },
     async lookup(provider) {
       const fromEnv = envKey(provider);
@@ -75,18 +92,14 @@ export function createKeyStore(opts: {
         seen.add(fromEnv);
         return { key: fromEnv, source: 'env' };
       }
-      if (keychainPresence.get(provider) === 'absent') return undefined;
-      // Presence says the item may exist: read the value now, on use.
-      const fromKeychain = await runKeychain(opts.keychainService, provider);
-      keychainPresence.set(provider, fromKeychain ? 'present' : 'absent');
-      if (fromKeychain) {
-        seen.add(fromKeychain);
-        return { key: fromKeychain, source: 'keychain' };
-      }
-      return undefined;
+      const e = presence.get(provider);
+      // Absent and still fresh: no Keychain read. Otherwise read the value now, on use.
+      if (e !== undefined && e.state === 'absent' && !absentExpired(provider)) return undefined;
+      const fromKeychain = await check(provider);
+      return fromKeychain ? { key: fromKeychain, source: 'keychain' } : undefined;
     },
     invalidate(provider) {
-      keychainPresence.delete(provider);
+      presence.delete(provider);
     },
     knownSecrets: () => [...seen],
   };

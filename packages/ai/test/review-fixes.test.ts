@@ -146,3 +146,39 @@ describe('reasoning signatures round-trip (items 5 and 6)', () => {
     ]);
   });
 });
+
+describe('an unsettled tool hands its pending work to the caller (follow-up 5)', () => {
+  it('returns the pending call, and its settled promise resolves when the executor finally finishes', async () => {
+    const reg = new ToolRegistry();
+    reg.register({
+      name: 'set_width',
+      description: 'd',
+      inputSchema: { type: 'object', properties: { width: { type: 'number' } }, required: ['width'], additionalProperties: false },
+    });
+    let finish: ((o: ToolOutcome) => void) | undefined;
+    const exec: ToolExecutor = { execute: () => new Promise<ToolOutcome>((r) => (finish = r)) };
+    const provider = new FakeProvider([toolTurn([{ callId: 'a', name: 'set_width', args: '{"width":1}' }])]);
+    let result: AgentResult | undefined;
+    for await (const ev of runAgent({
+      provider,
+      model: 'fake-model',
+      tools: reg,
+      executor: exec,
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'go' }] }],
+      toolTimeoutMs: 10,
+      settleGraceMs: 10,
+    })) {
+      if (ev.type === 'done') result = ev.result;
+    }
+    expect(result?.error?.code).toBe('tool_unsettled');
+    const pending = result?.pendingTools ?? [];
+    expect(pending.map((p) => [p.callId, p.name])).toEqual([['a', 'set_width']]);
+    let settled = false;
+    void pending[0]?.settled.then(() => (settled = true));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(settled).toBe(false);
+    finish?.({ ok: true, content: [{ type: 'text', text: 'done late' }] });
+    await pending[0]?.settled;
+    expect(settled).toBe(true);
+  });
+});
