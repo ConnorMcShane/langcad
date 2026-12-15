@@ -76,8 +76,29 @@
   background: color-mix(in srgb, var(--bg-chrome) 80%, transparent);
   border-top: 1px solid var(--border-faint);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   user-select: none;
   pointer-events: none;
+}
+
+/* The status items keep their words on one line; the middle item gives way first when the pane is narrow. */
+.viewport-status > * {
+  flex-shrink: 0;
+}
+
+.viewport-status {
+  container-type: inline-size;
+}
+
+.viewport-status > .viewport-status-mid {
+  flex-shrink: 1;
+}
+
+/* Below this width the selection text is dropped rather than cut mid-word. The left and right items stay. */
+@container (max-width: 560px) {
+  .viewport-status .viewport-status-mid {
+    display: none;
+  }
 }
 
 .viewport-status-right {
