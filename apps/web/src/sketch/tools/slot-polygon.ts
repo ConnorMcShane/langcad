@@ -124,8 +124,6 @@ export class SlotTool extends BaseTool {
     if (this.typedLength !== null) {
       b.constrain({ kind: 'distance', a: { entity: id1, point: 'self' }, b: { entity: id2, point: 'self' }, value: lengthExpr(this.typedLength) });
     }
-    b.onCircle(id1, r, c1.snap);
-    b.onCircle(id2, r, c2.snap);
     b.deferImplied(snap);
     this.c1 = null;
     this.c2 = null;

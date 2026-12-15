@@ -53,3 +53,15 @@ export function rayBoundsEntry(b: Bounds, origin: Vec3, dir: Vec3): number | nul
   if (tFar < 0) return null;
   return Math.max(tNear, 0);
 }
+
+/**
+ * Time limit for a pick index. If it is still pending when the limit passes,
+ * `onExpire` runs once, so a worker that never replies cannot block picking
+ * for good. Returns a function that cancels the deadline.
+ */
+export function pickIndexDeadline(ms: number, isPending: () => boolean, onExpire: () => void): () => void {
+  const handle = setTimeout(() => {
+    if (isPending()) onExpire();
+  }, ms);
+  return () => clearTimeout(handle);
+}

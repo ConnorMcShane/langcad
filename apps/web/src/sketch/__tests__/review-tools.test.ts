@@ -156,27 +156,48 @@ describe('item 6: a polygon stays regular', () => {
   });
 });
 
-describe('item 7: endpoint snaps become real constraints in circles and arcs', () => {
-  it('a three-point circle through an existing point keeps the relation as a distance from the centre', () => {
+describe('item 7: a rim point on a circle that is not an entity is reported as not kept', () => {
+  const endpoint = (x: number, y: number) => ({ kind: 'endpoint' as const, point: { x, y }, priority: 10, implies: [{ kind: 'coincident' as const, with: { entity: 'p9', point: 'self' as const } }], entityIds: ['p9'] });
+
+  it('a three-point circle through an existing point keeps the geometry, defers the relation, and adds no distance', () => {
     const t = createTool('circleThreePoint', ctx());
-    const endpoint = (x: number, y: number) => ({ kind: 'endpoint' as const, point: { x, y }, priority: 10, implies: [{ kind: 'coincident' as const, with: { entity: 'p9', point: 'self' as const } }], entityIds: ['p9'] });
     t.handle(ptr(0, 0, endpoint(0, 0)));
     t.handle(ptr(10, 0));
     const r = t.handle(ptr(0, 10));
     const batch = (r.commit as { batch: SketchBatch }).batch;
-    expect(batch.deferred).toEqual([]);
-    const d = batch.constraints.find((c) => c.constraint.kind === 'distance');
-    expect(d).toBeTruthy();
-    expect((d!.constraint as { b: { entity: string } }).b.entity).toBe('p9');
+    expect(kinds(batch)).not.toContain('distance');
+    expect(batch.deferred).toEqual([{ kind: 'onEntity', point: 'p9', entity: null }]);
+    const circle = batch.entities.find((e) => e.kind === 'circle') as { radius: number };
+    expect(circle.radius).toBeCloseTo(5 * Math.SQRT2, 6);
   });
 
-  it('a circle centre-radius with an endpoint snap at the rim keeps it', () => {
+  it('a centre-radius circle with its rim snapped to a point defers the relation', () => {
     const t = createTool('circleCentre', ctx());
     t.handle(ptr(0, 0));
-    const endpoint = { kind: 'endpoint' as const, point: { x: 10, y: 0 }, priority: 10, implies: [{ kind: 'coincident' as const, with: { entity: 'p9', point: 'self' as const } }], entityIds: ['p9'] };
-    const r = t.handle(ptr(10, 0, endpoint));
+    const r = t.handle(ptr(10, 0, endpoint(10, 0)));
     const batch = (r.commit as { batch: SketchBatch }).batch;
-    expect(kinds(batch)).toContain('distance');
+    expect(kinds(batch)).not.toContain('distance');
+    expect(batch.deferred).toEqual([{ kind: 'onEntity', point: 'p9', entity: null }]);
+  });
+
+  it('after the relation is not kept, resizing the circle leaves no contradictory constraint', () => {
+    const host = new MemorySketchHost(frame, { entities: [{ id: 'p9', kind: 'point', x: 10, y: 0 }] });
+    const s = new SketchSession(host, { ids: createIdSource(1) });
+    s.setMode('circleCentre');
+    click(s, 0, 0);
+    s.pointerMove(inp(10, 0.1));
+    expect(s.view().snap.kind).toBe('endpoint');
+    click(s, 10, 0.1);
+    expect(s.view().notice).toContain('point on curve');
+    const circle = host.snapshot().entities.find((e) => e.kind === 'circle')!;
+    const radius = host.addEntities({
+      entities: [],
+      constraints: [{ id: 'rk', enabled: true, constraint: { kind: 'radius', entity: circle.id, value: { expr: '20 mm' } } }],
+      deferred: [],
+    });
+    expect(radius.ok).toBe(true);
+    const distances = host.snapshot().constraints.filter((c) => c.constraint.kind === 'distance');
+    expect(distances).toEqual([]);
   });
 });
 

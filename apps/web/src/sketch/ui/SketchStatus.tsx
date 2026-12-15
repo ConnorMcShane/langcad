@@ -23,6 +23,11 @@ export function SketchStatus({ view }: SketchStatusProps) {
           {view.error}
         </span>
       ) : null}
+      {view.notice ? (
+        <span className="sk-notice" data-testid="sketch-notice">
+          {view.notice}
+        </span>
+      ) : null}
       <span className="sk-status-solve" data-testid="sketch-solve-status" style={{ marginLeft: 'auto' }}>
         {view.status}
       </span>

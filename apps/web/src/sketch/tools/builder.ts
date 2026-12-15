@@ -80,15 +80,16 @@ export class BatchBuilder {
   }
 
   /**
-   * A point that lies on a circle with this centre and radius, but is not an
-   * entity (a three-point circle's point, for example). An endpoint snap there
-   * becomes a distance from the centre equal to the radius, which the solver can hold.
+   * A point on a circle or arc that is not an entity (a three-point circle's
+   * point, or the rim point of a centre-radius circle). Its snapped relation to
+   * an existing point is point-on-curve: the schema cannot hold it until the
+   * curve is an entity, so it is recorded as deferred and reported as not kept.
+   * The point itself is stored exactly, with no literal radius, so resizing the
+   * circle cannot contradict a constraint.
    */
-  onCircle(centre: Id, radius: number, snap: SnapResult | null | undefined): void {
+  onRim(snap: SnapResult | null | undefined): void {
     for (const imp of snap?.implies ?? []) {
-      if (imp.kind === 'coincident') {
-        this.constrain({ kind: 'distance', a: { entity: centre, point: 'self' }, b: imp.with, value: lengthExpr(radius) });
-      }
+      if (imp.kind === 'coincident') this.deferred.push({ kind: 'onEntity', point: imp.with.entity, entity: null });
     }
   }
 

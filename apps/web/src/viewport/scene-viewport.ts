@@ -47,7 +47,7 @@ import {
 } from './pick-math';
 import { createPickIndexBuilder, type PickIndexBuilder } from './picking/pick-index-builder';
 import { attachPickIndex, raycastTriangles } from './picking/bvh-index';
-import { positionBounds, rayBoundsEntry, type Bounds } from './picking/pending-guard';
+import { pickIndexDeadline, positionBounds, rayBoundsEntry, type Bounds } from './picking/pending-guard';
 import { isPointHidden, occluderOver, type EyeModel, type OccluderScene } from './occlusion';
 import { rangeOwner } from './range-lookup';
 import { ResourceTracker } from './resource-tracker';
@@ -131,8 +131,13 @@ interface BodyRecord {
   bvh: MeshBVH | null;
   /** Bounds of the body's positions, used to refuse picks that would fall through behind it while its index builds. */
   bounds: Bounds | null;
+  /** Cancels the time limit on the pick index build. */
+  cancelDeadline: (() => void) | null;
   error: string | null;
 }
+
+/** How long a pick index may take to build before the body is reported as failed. */
+const PICK_INDEX_TIMEOUT_MS = 30_000;
 
 /**
  * The 3D viewport. It is plain Three.js in a non-React class. It renders on
@@ -726,11 +731,21 @@ export class SceneViewport {
       faceCounts,
       bvh: null,
       bounds: positionBounds(mesh.positions),
+      cancelDeadline: null,
       error: null,
     };
     this.bodies.set(mesh.bodyId, rec);
+    rec.cancelDeadline = pickIndexDeadline(
+      PICK_INDEX_TIMEOUT_MS,
+      () => !this.disposed && this.bodies.get(mesh.bodyId) === rec && !rec.bvh && !rec.error,
+      () => {
+        rec.error = 'Picking index did not finish in time. The body cannot be picked.';
+        this.invalidate();
+      },
+    );
     this.builder.build(mesh.bodyId, mesh.positions, mesh.indices).then(
       (data) => {
+        rec.cancelDeadline?.();
         if (this.disposed || this.bodies.get(mesh.bodyId) !== rec) return;
         rec.bvh = attachPickIndex(visual.faceMesh.geometry, data);
         // The pointer may already be over the body: pick hover again now that its faces can be hit.
@@ -738,6 +753,7 @@ export class SceneViewport {
         this.invalidate();
       },
       (err: unknown) => {
+        rec.cancelDeadline?.();
         if (this.disposed || this.bodies.get(mesh.bodyId) !== rec) return;
         rec.error = err instanceof Error ? err.message : 'Picking index failed to build.';
         this.invalidate();
@@ -748,6 +764,7 @@ export class SceneViewport {
   private removeBody(bodyId: string): void {
     const rec = this.bodies.get(bodyId);
     if (!rec) return;
+    rec.cancelDeadline?.();
     rec.visual.dispose();
     this.bodies.delete(bodyId);
   }

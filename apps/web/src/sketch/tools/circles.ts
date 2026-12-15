@@ -63,7 +63,7 @@ export class CircleCentreTool extends BaseTool {
     if (this.numeric.value(0) !== null) {
       b.constrain({ kind: 'radius', entity: circleId, value: lengthExpr(r) });
     }
-    b.onCircle(cId, r, snap);
+    b.onRim(snap);
     b.deferImplied(snap);
     b.deferImplied(centre.snap);
     this.centre = null;
@@ -140,9 +140,9 @@ export class CircleThreePointTool extends BaseTool {
     const batch = new BatchBuilder(this.ctx.ids);
     const cId = batch.point(centre);
     batch.circle(cId, r);
-    batch.onCircle(cId, r, a.snap);
-    batch.onCircle(cId, r, b.snap);
-    batch.onCircle(cId, r, sample.snap);
+    batch.onRim(a.snap);
+    batch.onRim(b.snap);
+    batch.onRim(sample.snap);
     batch.deferImplied(a.snap);
     batch.deferImplied(b.snap);
     batch.deferImplied(sample.snap);

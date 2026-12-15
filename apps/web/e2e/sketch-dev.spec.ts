@@ -334,3 +334,14 @@ test('every tool draws once on the Front and Right planes', async ({ page }) => 
     await expect(page.getByTestId('sketch-error')).toHaveCount(0);
   }
 });
+
+test('a point placed on a line shows the relation as not kept, in the status bar', async ({ page }) => {
+  await openDev(page);
+  await page.keyboard.press('p');
+  // The sample's bottom edge runs from (0,0) to (60,0). Hover off its midpoint, so the on-curve snap wins over midpoint.
+  await hoverAt(page, { x: 20, y: 0.2 });
+  await expect.poll(async () => (await view(page))?.snapLabel).toBe('On curve');
+  await clickAt(page, { x: 20, y: 0.2 });
+  await expect(page.getByTestId('sketch-notice')).toContainText('Not kept: point on curve');
+  await expect(page.getByTestId('sketch-status')).toContainText('Not kept: point on curve');
+});

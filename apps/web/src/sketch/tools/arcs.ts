@@ -60,7 +60,7 @@ export class ArcThreePointTool extends BaseTool {
     const sId = b.point(start.p, start.snap);
     const eId = b.point(end.p, end.snap);
     b.arc(centre, found.startIsFirst ? sId : eId, found.startIsFirst ? eId : sId);
-    b.onCircle(centre, found.arc.r, sample.snap);
+    b.onRim(sample.snap);
     b.deferImplied(start.snap);
     b.deferImplied(end.snap);
     b.deferImplied(sample.snap);

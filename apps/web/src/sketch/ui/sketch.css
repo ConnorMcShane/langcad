@@ -185,3 +185,9 @@
 .sk-status .sk-error {
   color: var(--danger, #ff6b6b);
 }
+
+/* Relations the schema cannot keep yet. A warning, not an error: the geometry is still drawn. */
+.sk-status .sk-notice {
+  color: var(--text-2);
+  font-style: italic;
+}
