@@ -1,33 +1,74 @@
 /**
- * In-memory SketchHost for the dev page and tests. It stores coordinates
- * directly and has no solver, so its states are UNSOLVED unless a fixture
- * supplies them. Dragging moves the point and does not re-solve constraints.
+ * In-memory SketchHost for the dev page and tests. It follows ADR-008: each
+ * edit is an operation checked against the optimistic state, queued as a
+ * pending ticket, and confirmed or rolled back when the test (or a real
+ * document) settles it. It has no solver, so its states are UNSOLVED unless a
+ * fixture supplies them.
+ *
+ * `settle: 'immediate'` (the default) accepts every ticket at once.
+ * `settle: 'manual'` leaves tickets pending until `settle()` is called, which
+ * is how tests simulate late acceptance and late rejection.
  */
 import { parseLiteral } from '../geometry/dimensions';
 import type { Vec2 } from '../geometry/vec2';
 import type { SketchPlaneFrame } from '../plane/frame';
 import type { Id, SketchBatch, SketchConstraint, SketchEntity } from '../model/types';
-import { UNSOLVED, type HostResult, type SketchHost, type SketchSnapshot, type SketchStates } from './sketch-host';
+import {
+  UNSOLVED,
+  type SketchHost,
+  type SketchSnapshot,
+  type SketchStates,
+  type SketchTicket,
+  type SubmitResult,
+  type HostResult,
+  type TicketOutcome,
+} from './sketch-host';
 import { validateBatch } from './validate';
 
 type Listener = (snapshot: SketchSnapshot) => void;
 
+interface Model {
+  readonly entities: readonly SketchEntity[];
+  readonly constraints: readonly SketchConstraint[];
+}
+
+/** One edit. `check` runs against the optimistic state; `apply` returns the next state. */
+interface Op {
+  check(m: Model): string | null;
+  apply(m: Model): Model;
+}
+
+interface Pending {
+  readonly id: number;
+  readonly op: Op;
+  readonly resolve: (o: TicketOutcome) => void;
+}
+
+export interface MemoryHostOptions {
+  readonly settle?: 'immediate' | 'manual';
+}
+
 export class MemorySketchHost implements SketchHost {
-  private entities: SketchEntity[];
-  private constraints: SketchConstraint[];
+  private confirmed: Model;
+  private current: Model;
+  private pending: Pending[] = [];
+  private nextTicket = 1;
   private selection: Id[] = [];
   private states: SketchStates = UNSOLVED;
   private revision = 0;
-  private drag: { pointId: Id } | null = null;
+  private drag: { pointId: Id; start: Vec2; at: Vec2 } | null = null;
   private cached: SketchSnapshot;
   private readonly listeners = new Set<Listener>();
+  private readonly settleMode: 'immediate' | 'manual';
 
   constructor(
     private readonly frame: SketchPlaneFrame,
     initial: { entities?: readonly SketchEntity[]; constraints?: readonly SketchConstraint[] } = {},
+    options: MemoryHostOptions = {},
   ) {
-    this.entities = [...(initial.entities ?? [])];
-    this.constraints = [...(initial.constraints ?? [])];
+    this.confirmed = { entities: [...(initial.entities ?? [])], constraints: [...(initial.constraints ?? [])] };
+    this.current = this.confirmed;
+    this.settleMode = options.settle ?? 'immediate';
     this.cached = this.build();
   }
 
@@ -42,84 +83,132 @@ export class MemorySketchHost implements SketchHost {
     };
   }
 
-  addEntities(batch: SketchBatch): HostResult {
-    const error = validateBatch({ entities: this.entities, constraints: this.constraints }, batch);
-    if (error) return { ok: false, error };
-    this.entities = [...this.entities, ...batch.entities];
-    this.constraints = [...this.constraints, ...batch.constraints];
-    this.commit();
-    return { ok: true };
+  /** Ids of tickets waiting to settle, oldest first. For tests of late outcomes. */
+  pendingTicketIds(): readonly number[] {
+    return this.pending.map((p) => p.id);
   }
 
-  setConstruction(ids: readonly Id[], value: boolean): HostResult {
-    const set = new Set(ids);
-    const missing = ids.filter((id) => !this.entities.some((e) => e.id === id));
-    if (missing.length) return { ok: false, error: `No entity ${missing[0]} in the sketch.` };
-    this.entities = this.entities.map((e) => (set.has(e.id) ? { ...e, construction: value } : e));
+  /**
+   * Settles a ticket. Accepted tickets must settle oldest first, because each
+   * builds on the one before. A rejection removes that edit, and later edits
+   * are checked again against the rolled-back state; any that fail are rejected too.
+   */
+  settle(ticketId: number, outcome: TicketOutcome): void {
+    const index = this.pending.findIndex((p) => p.id === ticketId);
+    if (index < 0) throw new Error(`Ticket ${ticketId} is not pending.`);
+    if (outcome.status === 'accepted') {
+      if (index !== 0) throw new Error('Accepted tickets must settle oldest first.');
+      const [done] = this.pending.splice(0, 1);
+      this.confirmed = done!.op.apply(this.confirmed);
+      done!.resolve(outcome);
+      this.rebuildCurrent();
+      this.commit();
+      return;
+    }
+    const [rejected] = this.pending.splice(index, 1);
+    rejected!.resolve(outcome);
+    this.rebuildCurrent();
     this.commit();
-    return { ok: true };
+  }
+
+  addEntities(batch: SketchBatch): SubmitResult {
+    return this.submit({
+      check: (m) => validateBatch(m, batch) ?? null,
+      apply: (m) => ({ entities: [...m.entities, ...batch.entities], constraints: [...m.constraints, ...batch.constraints] }),
+    });
+  }
+
+  setConstruction(ids: readonly Id[], value: boolean): SubmitResult {
+    const set = new Set(ids);
+    return this.submit({
+      check: (m) => {
+        const missing = ids.find((id) => !m.entities.some((e) => e.id === id));
+        return missing ? `No entity ${missing} in the sketch.` : null;
+      },
+      apply: (m) => ({ entities: m.entities.map((e) => (set.has(e.id) ? { ...e, construction: value } : e)), constraints: m.constraints }),
+    });
   }
 
   dragBegin(pointId: Id): HostResult {
     if (this.drag) return { ok: false, error: 'A drag is already in progress.' };
-    const e = this.entities.find((x) => x.id === pointId);
+    const e = this.current.entities.find((x) => x.id === pointId);
     if (!e || e.kind !== 'point') return { ok: false, error: 'Only point entities can be dragged here.' };
-    this.drag = { pointId };
+    this.drag = { pointId, start: { x: e.x, y: e.y }, at: { x: e.x, y: e.y } };
+    this.commit();
     return { ok: true };
   }
 
   dragMove(p: Vec2): HostResult {
     if (!this.drag) return { ok: false, error: 'No drag in progress.' };
-    const id = this.drag.pointId;
-    this.entities = this.entities.map((e) => (e.id === id && e.kind === 'point' ? { ...e, x: p.x, y: p.y } : e));
+    this.drag = { ...this.drag, at: p };
     this.commit();
     return { ok: true };
   }
 
-  dragEnd(): HostResult {
-    if (!this.drag) return { ok: false, error: 'No drag in progress.' };
+  dragEnd(): SubmitResult {
+    const drag = this.drag;
+    if (!drag) return { ok: false, error: 'No drag in progress.' };
     this.drag = null;
-    return { ok: true };
+    const { pointId, start, at } = drag;
+    if (start.x === at.x && start.y === at.y) {
+      this.commit();
+      return this.acceptedTicket();
+    }
+    return this.submit({
+      check: (m) => (m.entities.some((e) => e.id === pointId && e.kind === 'point') ? null : `Point ${pointId} is gone.`),
+      apply: (m) => ({ entities: m.entities.map((e) => (e.id === pointId && e.kind === 'point' ? { ...e, x: at.x, y: at.y } : e)), constraints: m.constraints }),
+    });
   }
 
-  editDimension(constraintId: Id, expr: string): HostResult {
-    const c = this.constraints.find((x) => x.id === constraintId);
-    if (!c) return { ok: false, error: `No constraint ${constraintId}.` };
-    const k = c.constraint;
-    if (!('value' in k)) return { ok: false, error: 'That constraint has no dimension.' };
-    const lit = parseLiteral(expr);
-    if (!lit) return { ok: false, error: 'Enter a number, optionally with a unit, such as 40 mm.' };
-    if (lit.value <= 0) return { ok: false, error: 'A dimension must be greater than zero.' };
-    // A bare number takes the unit of its dimension: degrees for angles, millimetres otherwise.
-    const unit = k.kind === 'angle' ? 'deg' : 'mm';
-    const stored = /[a-zA-Z°]/.test(expr) ? expr.trim() : `${expr.trim()} ${unit}`;
-    this.constraints = this.constraints.map((x) => (x.id === constraintId ? { ...x, constraint: { ...k, value: { expr: stored } } } : x));
-    this.commit();
-    return { ok: true };
+  editDimension(constraintId: Id, expr: string): SubmitResult {
+    return this.submit({
+      check: (m) => {
+        const c = m.constraints.find((x) => x.id === constraintId);
+        if (!c) return `No constraint ${constraintId}.`;
+        if (!('value' in c.constraint)) return 'That constraint has no dimension.';
+        const lit = parseLiteral(expr);
+        if (!lit) return 'Enter a number, optionally with a unit, such as 40 mm.';
+        if (lit.value <= 0) return 'A dimension must be greater than zero.';
+        return null;
+      },
+      apply: (m) => {
+        const c = m.constraints.find((x) => x.id === constraintId)!;
+        const k = c.constraint as SketchConstraint['constraint'] & { value: { expr: string } };
+        const stored = normaliseExpr(expr, k.kind === 'angle' ? 'deg' : 'mm');
+        return {
+          entities: m.entities,
+          constraints: m.constraints.map((x) => (x.id === constraintId ? { ...x, constraint: { ...k, value: { expr: stored } } } : x)),
+        };
+      },
+    });
   }
 
-  deleteItems(ids: readonly Id[]): HostResult {
-    const gone = new Set(ids);
-    // Cascade: a point takes with it the lines, circles and arcs that use it.
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const e of this.entities) {
-        if (gone.has(e.id)) continue;
-        const refs = entityRefs(e);
-        if (refs.some((r) => gone.has(r))) {
-          gone.add(e.id);
-          changed = true;
+  deleteItems(ids: readonly Id[]): SubmitResult {
+    const apply = (m: Model): Model => {
+      const gone = new Set(ids);
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const e of m.entities) {
+          if (gone.has(e.id)) continue;
+          if (entityRefs(e).some((r) => gone.has(r))) {
+            gone.add(e.id);
+            changed = true;
+          }
         }
       }
-    }
-    const before = this.entities.length + this.constraints.length;
-    this.entities = this.entities.filter((e) => !gone.has(e.id));
-    this.constraints = this.constraints.filter((c) => !gone.has(c.id) && !constraintTouches(c, gone));
-    if (this.entities.length + this.constraints.length === before) return { ok: false, error: 'Nothing to delete.' };
-    this.selection = this.selection.filter((id) => !gone.has(id));
-    this.commit();
-    return { ok: true };
+      return {
+        entities: m.entities.filter((e) => !gone.has(e.id)),
+        constraints: m.constraints.filter((c) => !gone.has(c.id) && !constraintTouches(c, gone)),
+      };
+    };
+    return this.submit({
+      check: (m) => {
+        const after = apply(m);
+        return after.entities.length + after.constraints.length === m.entities.length + m.constraints.length ? 'Nothing to delete.' : null;
+      },
+      apply,
+    });
   }
 
   setSelection(ids: readonly Id[]): void {
@@ -127,20 +216,67 @@ export class MemorySketchHost implements SketchHost {
     this.commit();
   }
 
-  /** Fixture hook for the dev page: supplies solver states so the colours can be checked. Not a solver. */
+  /** Fixture hook for the dev page and tests: supplies solver results. Not a solver. */
   setFixtureStates(states: SketchStates): void {
     this.states = states;
     this.commit();
   }
 
+  private submit(spec: { check(m: Model): string | null; apply(m: Model): Model }): SubmitResult {
+    const error = spec.check(this.current);
+    if (error) return { ok: false, error };
+    const op: Op = { check: spec.check, apply: spec.apply };
+    const id = this.nextTicket++;
+    let resolve!: (o: TicketOutcome) => void;
+    const settled = new Promise<TicketOutcome>((r) => {
+      resolve = r;
+    });
+    this.pending.push({ id, op, resolve });
+    this.current = spec.apply(this.current);
+    if (this.settleMode === 'immediate') {
+      this.settle(id, { status: 'accepted' });
+    } else {
+      this.commit();
+    }
+    return { ok: true, ticket: { id, settled } satisfies SketchTicket };
+  }
+
+  private acceptedTicket(): SubmitResult {
+    const id = this.nextTicket++;
+    return { ok: true, ticket: { id, settled: Promise.resolve({ status: 'accepted' }) } };
+  }
+
+  /** Re-derives the optimistic state from the confirmed one. A pending edit that no longer checks is rejected. */
+  private rebuildCurrent(): void {
+    let m = this.confirmed;
+    const keep: Pending[] = [];
+    for (const p of this.pending) {
+      const err = p.op.check(m);
+      if (err) {
+        p.resolve({ status: 'rejected', error: `Rejected after an earlier change: ${err}` });
+        continue;
+      }
+      m = p.op.apply(m);
+      keep.push(p);
+    }
+    this.pending = keep;
+    this.current = m;
+  }
+
   private build(): SketchSnapshot {
+    const drag = this.drag;
+    const entities = drag
+      ? this.current.entities.map((e) => (e.id === drag.pointId && e.kind === 'point' ? { ...e, x: drag.at.x, y: drag.at.y } : e))
+      : this.current.entities;
     return {
       revision: this.revision,
       frame: this.frame,
-      entities: this.entities,
-      constraints: this.constraints,
+      entities,
+      constraints: this.current.constraints,
       states: this.states,
-      selection: this.selection,
+      selection: this.selection.filter((id) => entities.some((e) => e.id === id) || this.current.constraints.some((c) => c.id === id)),
+      pending: this.pending.length,
+      transient: drag !== null,
     };
   }
 
@@ -149,6 +285,12 @@ export class MemorySketchHost implements SketchHost {
     this.cached = this.build();
     for (const l of this.listeners) l(this.cached);
   }
+}
+
+/** Adds the unit when a bare number is typed, and writes the degree sign as `deg`, which the document grammar accepts. */
+export function normaliseExpr(expr: string, unit: 'mm' | 'deg'): string {
+  const trimmed = expr.trim().replace(/°/g, ' deg');
+  return /[a-zA-Z]/.test(trimmed) ? trimmed.replace(/\s+/g, ' ') : `${trimmed} ${unit}`;
 }
 
 function entityRefs(e: SketchEntity): Id[] {

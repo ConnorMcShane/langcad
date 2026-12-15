@@ -137,7 +137,7 @@ export class SketchLayer implements ViewportOverlay {
     const dims = new SegmentBatch();
     for (const rc of input.sketch.curves) {
       const colour = this.entityColour(rc.entityId, rc.construction, input);
-      const emphasised = input.selection.has(rc.entityId) || input.hover === rc.entityId || input.states.conflictEntityIds.includes(rc.entityId);
+      const emphasised = input.selection.has(rc.entityId) || input.hover === rc.entityId || input.states.mobility[rc.entityId] === 'conflict';
       const batch = rc.construction ? dashed : emphasised ? emph : solid;
       const pts = polylineOf(rc.curve);
       for (let i = 0; i + 1 < pts.length; i++) batch.add(pts[i]!, pts[i + 1]!, colour);
@@ -220,10 +220,11 @@ export class SketchLayer implements ViewportOverlay {
     const p = this.palette;
     if (input.selection.has(id)) return p.selected;
     if (input.hover === id) return p.hover;
-    if (input.states.conflictEntityIds.includes(id)) return p.conflict;
+    const mobility = input.states.mobility[id];
+    if (mobility === 'conflict') return p.conflict;
     if (construction) return p.construction;
-    if (input.states.fullEntityIds.includes(id)) return p.fully;
-    if (input.states.underEntityIds.includes(id)) return p.under;
+    if (mobility === 'fixed') return p.fully;
+    if (mobility === 'free' || mobility === 'partial') return p.under;
     return p.ink;
   }
 

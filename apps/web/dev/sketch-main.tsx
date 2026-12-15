@@ -15,7 +15,7 @@ import type { SessionView } from '../src/sketch/interaction/session';
 import { toolForKey, type ToolInfo } from '../src/sketch/tools/catalog';
 import { SketchToolbar } from '../src/sketch/ui/SketchToolbar';
 import { SketchStatus } from '../src/sketch/ui/SketchStatus';
-import type { SketchStates } from '../src/sketch/host/sketch-host';
+import { UNSOLVED, type Mobility, type SketchStates } from '../src/sketch/host/sketch-host';
 import type { ReferenceId } from '../src/model/reference-geometry';
 
 type PlaneId = Exclude<ReferenceId, 'origin'>;
@@ -38,16 +38,16 @@ function fixtureStates(host: MemorySketchHost): SketchStates {
   const snap = host.snapshot();
   const lines = snap.entities.filter((e) => e.kind === 'line').map((e) => e.id);
   const circles = snap.entities.filter((e) => e.kind === 'circle').map((e) => e.id);
+  const mobility: Record<string, Mobility> = {};
+  for (const id of lines.slice(0, 2)) mobility[id] = 'free';
+  for (const id of lines.slice(2)) mobility[id] = 'fixed';
+  for (const id of circles) mobility[id] = 'conflict';
   return {
+    ...UNSOLVED,
     status: 'under',
     dof: 4,
-    underEntityIds: lines.slice(0, 2),
-    fullEntityIds: lines.slice(2),
-    conflictEntityIds: circles,
-    conflictConstraintIds: [],
-    redundantConstraintIds: [],
+    mobility,
     diagnostics: [{ severity: 'warning', message: 'Fixture colours: no solver is connected.', constraintIds: [], entityIds: [] }],
-    points: null,
   };
 }
 

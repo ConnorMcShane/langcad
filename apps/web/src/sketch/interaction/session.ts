@@ -9,8 +9,8 @@ import type { Vec2 } from '../geometry/vec2';
 import { freeSnap, resolveSnap, SNAP_LABELS } from '../snap/engine';
 import { buildSnapScene } from '../snap/scene';
 import type { Anchor, SnapResult, SnapScene, SnapSettings } from '../snap/types';
-import type { Id, IdSource } from '../model/types';
-import type { HostResult, SketchHost, SketchSnapshot } from '../host/sketch-host';
+import type { DeferredConstraint, Id, IdSource, SketchBatch } from '../model/types';
+import type { HostResult, SketchHost, SketchSnapshot, SketchTicket, SubmitResult, TicketOutcome } from '../host/sketch-host';
 import { createTool, toolForKey, toolInfo } from '../tools/catalog';
 import type { NumericHud } from '../tools/numeric';
 import { EMPTY_PREVIEW, type PointerSample, type SketchPreview, type SketchTool, type ToolKind, type ToolResult } from '../tools/types';
@@ -60,6 +60,10 @@ export interface SessionView {
   readonly cursor: Vec2 | null;
   /** The sketch's solver status, for the status bar. */
   readonly status: string;
+  /** Edits the host has not settled yet. */
+  readonly pending: number;
+  /** Relations the schema cannot hold yet, shown as not kept. Null when everything was kept. */
+  readonly notice: string | null;
 }
 
 export interface SessionOptions {
@@ -91,6 +95,9 @@ export class SketchSession {
   private snap: SnapResult = freeSnap({ x: 0, y: 0 });
   private hover: Id | null = null;
   private error: string | null = null;
+  private notice: string | null = null;
+  /** Tickets made by the current tool. A rejection of one of them resets the tool. */
+  private toolTickets: SketchTicket[] = [];
   private dragPoint: Id | null = null;
   private selection: Id[] = [];
   private snapshot: SketchSnapshot;
@@ -187,6 +194,8 @@ export class SketchSession {
     this.tool = mode === 'select' ? null : createTool(mode, { ids: this.ids, sketch: () => this.resolved() });
     this.mode = mode;
     this.error = null;
+    this.notice = null;
+    this.toolTickets = [];
     this.dragPoint = null;
     this.notifyIfChanged();
   }
@@ -224,7 +233,7 @@ export class SketchSession {
   pointerUp(input: PointerInput): void {
     if (this.dragPoint === null) return;
     this.cursor = input.cursor;
-    this.hostReport(this.host.dragEnd());
+    this.track(this.host.dragEnd(), false);
     this.dragPoint = null;
     this.notifyIfChanged();
   }
@@ -294,9 +303,9 @@ export class SketchSession {
     this.notifyIfChanged();
   }
 
-  editDimension(constraintId: Id, expr: string): HostResult {
+  editDimension(constraintId: Id, expr: string): SubmitResult {
     const result = this.host.editDimension(constraintId, expr);
-    this.hostReport(result);
+    this.track(result, false);
     this.notifyIfChanged();
     return result;
   }
@@ -304,7 +313,7 @@ export class SketchSession {
   deleteSelection(): HostResult {
     if (this.selection.length === 0) return { ok: false, error: 'Select something to delete first.' };
     const result = this.host.deleteItems(this.selection);
-    this.hostReport(result);
+    this.track(result, false);
     if (result.ok) this.setSelection([]);
     this.notifyIfChanged();
     return result;
@@ -328,7 +337,9 @@ export class SketchSession {
       selection: this.selection,
       dragging: this.dragPoint !== null,
       cursor: this.cursor,
-      status: statusText(states.status, states.dof),
+      status: this.snapshot.pending > 0 ? `${statusText(states.status, states.dof)}, updating` : statusText(states.status, states.dof),
+      pending: this.snapshot.pending,
+      notice: this.notice,
     };
   }
 
@@ -356,10 +367,59 @@ export class SketchSession {
     this.error = result.error ?? null;
     if (result.commit) {
       const c = result.commit;
+      if (c.kind === 'add') this.noticeFor(c.batch);
       const r = c.kind === 'add' ? this.host.addEntities(c.batch) : this.host.setConstruction(c.ids, c.value);
-      this.hostReport(r);
+      this.track(r, true);
     }
     if (result.cancelled) this.setMode('select');
+  }
+
+  /** Records the relations of a batch that the schema cannot keep yet, so the user sees them as not kept. */
+  private noticeFor(batch: SketchBatch): void {
+    const seen = new Set<string>();
+    const parts: string[] = [];
+    for (const d of batch.deferred) {
+      const text = deferredText(d);
+      if (!seen.has(text)) {
+        seen.add(text);
+        parts.push(text);
+      }
+    }
+    this.notice = parts.length ? `Not kept: ${parts.join('; ')}. The schema cannot hold this relation yet.` : null;
+  }
+
+  /**
+   * Records a host answer. A synchronous refusal is shown at once. An accepted
+   * ticket is dropped from the tool's list. A rejected ticket that the current
+   * tool built on resets that tool, so no stale chain is left behind.
+   */
+  private track(result: SubmitResult, fromTool: boolean): void {
+    if (!result.ok) {
+      this.error = result.error;
+      this.notifyIfChanged();
+      return;
+    }
+    this.error = null;
+    const ticket = result.ticket;
+    if (fromTool) this.toolTickets = [...this.toolTickets, ticket];
+    void ticket.settled.then((outcome) => this.onSettled(ticket, outcome));
+    this.notifyIfChanged();
+  }
+
+  private onSettled(ticket: SketchTicket, outcome: TicketOutcome): void {
+    if (outcome.status === 'accepted') {
+      this.toolTickets = this.toolTickets.filter((t) => t !== ticket);
+      this.notifyIfChanged();
+      return;
+    }
+    const builtOn = this.toolTickets.includes(ticket);
+    if (builtOn && this.tool) {
+      const mode = this.mode;
+      this.tool = createTool(mode as ToolKind, { ids: this.ids, sketch: () => this.resolved() });
+      this.toolTickets = [];
+    }
+    this.error = outcome.error;
+    this.notifyIfChanged();
   }
 
   private hostReport(result: HostResult): void {
@@ -414,7 +474,7 @@ export class SketchSession {
   private signature(): string {
     const v = this.view();
     const hud = v.hud ? v.hud.fields.map((f) => `${f.label}=${f.text}${f.active ? '*' : ''}`).join(',') : '';
-    return [v.mode, v.stage, v.hint, v.error ?? '', hud, v.selection.join(','), v.dragging, v.snapLabel, v.hover ?? '', v.status].join('|');
+    return [v.mode, v.stage, v.hint, v.error ?? '', hud, v.selection.join(','), v.dragging, v.snapLabel, v.hover ?? '', v.status, v.notice ?? ''].join('|');
   }
 }
 
@@ -430,5 +490,11 @@ function statusText(status: SketchSnapshot['states']['status'], dof: number | nu
       return 'Over-constrained';
     case 'failed':
       return 'Solve failed';
+    case 'notConverged':
+      return 'Solver has not converged';
   }
+}
+
+function deferredText(d: DeferredConstraint): string {
+  return d.kind === 'onEntity' ? 'point on curve' : 'point at origin';
 }
