@@ -219,7 +219,7 @@ test.describe('assistant panel', () => {
     await expect(page.getByTestId('cloud-note')).toContainText('charged');
     await expect(page.getByTestId('privacy-badge')).toHaveAttribute(
       'title',
-      'Your model stays on this computer. Messages and images you send in the assistant go to Anthropic.',
+      'Your design stays on this computer. Messages and images you send in the assistant go to Anthropic.',
     );
     await expect(page.locator('input[type=password]')).toHaveCount(0);
     await expect(page.getByTestId('send-message')).toBeDisabled();
@@ -533,6 +533,43 @@ test.describe('assistant draft confirmation and the standing line', () => {
     const body = backend.callsTo('/api/chat/stream').at(-1)?.body as { provider: string; messages: unknown };
     expect(body.provider).toBe('anthropic');
     expect(JSON.stringify(body.messages)).toContain('typed on this Mac');
+  });
+
+  test('after a send to a company, switching back to this Mac says so, and stopping the inclusion works from there', async ({ page }) => {
+    watch(page);
+    backend.keys.anthropic = 'env';
+    backend.turn = replyWith('Ok.');
+    await openAssistant(page, backend.url);
+    await startLocalModel(page);
+    await send(page, 'local note');
+    await expect(page.getByTestId('message-assistant')).toHaveAttribute('data-status', 'complete');
+    await expect(page.getByTestId('local-note')).toContainText('New messages stay on this Mac.');
+    await expect(page.getByTestId('sent-status')).toHaveCount(0);
+
+    await page.getByTestId('model-picker').selectOption('anthropic|');
+    await page.getByTestId('load-models').click();
+    await send(page, 'cloud question');
+    await expect(page.getByTestId('message-assistant').last()).toHaveAttribute('data-status', 'complete');
+
+    // The cloud question was written for Anthropic, so it counts as sent to it, even after the model is back on this Mac.
+    await page.getByTestId('model-picker').selectOption('llamacpp|gemma-4-e4b');
+    await expect(page.getByTestId('local-note')).toContainText('New messages stay on this Mac.');
+    await expect(page.getByTestId('sent-status')).toContainText('Earlier messages were sent to Anthropic.');
+    await expect(page.getByTestId('included-status')).toHaveCount(0);
+
+    // Include the local note for Anthropic, switch back here, and stop from this Mac.
+    await page.getByTestId('model-picker').selectOption('anthropic|anthropic-model-a');
+    await page.getByTestId('include-earlier').click();
+    await page.getByTestId('model-picker').selectOption('llamacpp|gemma-4-e4b');
+    await expect(page.getByTestId('included-status')).toContainText('Earlier messages are included in what Anthropic receives.');
+    await expect(page.getByTestId('local-note')).toContainText('Stopping affects future messages only');
+    await page.getByTestId('stop-including').click();
+    await expect(page.getByTestId('included-status')).toHaveCount(0);
+
+    await page.getByTestId('model-picker').selectOption('anthropic|anthropic-model-a');
+    // The local message and its reply are held back again.
+    await expect(page.getByTestId('share-status')).toContainText('2 messages');
+    await expect(page.getByTestId('share-status')).toContainText('stay on this Mac');
   });
 
   test('after earlier messages are included, a standing line says so and a button stops it', async ({ page }) => {

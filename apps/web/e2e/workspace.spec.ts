@@ -295,7 +295,7 @@ test.describe('workspace shell', () => {
 
   test('the privacy badge says the model stays on this computer, and the document is not saved', async ({ page }) => {
     await gotoWorkspace(page);
-    await expect(page.getByTestId('privacy-badge')).toHaveAttribute('title', 'Your model stays on this computer.');
+    await expect(page.getByTestId('privacy-badge')).toHaveAttribute('title', 'Your design stays on this computer.');
     await expect(page.locator('.doc-name')).toHaveAttribute('title', 'This document is not saved yet. Reloading the page loses it.');
   });
 

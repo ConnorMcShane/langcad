@@ -1,11 +1,12 @@
-// Shown for as long as a cloud provider is selected. Messages leave the Mac and may cost money, and the note says so
-// without waiting for the first send. It shows what is held back, and, once earlier messages are included, a standing
-// line saying so with a way to stop. Every count comes from shareView, the function that builds the request.
+// The sharing note, shown for every model. On a cloud model it says what leaves the Mac, what is held back, and what is
+// included. On this Mac it says new messages stay here, and still says what earlier messages were sent to a company, and
+// whether any are included, so the user can stop the inclusion from here too (ADR-010). Every count comes from the
+// sharing functions, the same ones that build the request.
 
 import { useMemo } from 'react';
-import { isCloud } from '../domain/config';
+import { CLOUD_PROVIDERS, isCloud } from '../domain/config';
 import { imageCapableFor } from '../domain/gates';
-import { shareView } from '../domain/sharing';
+import { includedCompanies, sentToCompanies, shareView } from '../domain/sharing';
 import type { ProviderChoice } from '../protocol/responses';
 import { useAssistant, getAssistantStore } from '../store';
 import { CloudIcon } from './icons';
@@ -14,6 +15,24 @@ const NAME: Record<ProviderChoice, string> = { llamacpp: 'this Mac', anthropic: 
 
 function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
+}
+
+/** "Anthropic", or "Anthropic and OpenAI". */
+function listNames(providers: readonly ProviderChoice[]): string {
+  return providers.map((p) => NAME[p]).join(' and ');
+}
+
+/** The standing line for included messages, with the way to stop. Stopping affects future messages only. */
+function IncludedStatus({ text }: { text: string }) {
+  return (
+    <>
+      <p data-testid="included-status">{text}</p>
+      <button type="button" className="btn" data-testid="stop-including" onClick={() => getAssistantStore().getState().stopIncluding()}>
+        Stop including them
+      </button>
+      <p className="assistant-hint">Stopping affects future messages only. It cannot recall what was already sent.</p>
+    </>
+  );
 }
 
 export function CloudNote() {
@@ -26,9 +45,36 @@ export function CloudNote() {
     if (!isCloud(provider)) return undefined;
     return shareView(provider, messages, imageCapableFor({ provider, model, modelsByProvider, local }));
   }, [provider, messages, model, modelsByProvider, local]);
-  if (!isCloud(provider) || !view) return null;
+  const sent = useMemo(() => sentToCompanies(messages), [messages]);
+  const included = useMemo(() => includedCompanies(messages), [messages]);
+
+  // Companies that already received earlier messages. The selected company is covered by the cloud text below.
+  const sentCompanies = CLOUD_PROVIDERS.filter((p) => sent[p] && p !== provider);
+  const sentLine = sentCompanies.length > 0 ? `Earlier messages were sent to ${listNames(sentCompanies)}.` : null;
+
+  if (!isCloud(provider) || !view) {
+    const includedLine = included.length > 0 ? `Earlier messages are included in what ${listNames(included)} receives.` : null;
+    return (
+      <div className="assistant-note" role="note" data-testid="local-note">
+        <div className="assistant-note-body">
+          <p>
+            <strong>New messages stay on this Mac.</strong>
+          </p>
+          {sentLine ? <p data-testid="sent-status">{sentLine}</p> : null}
+          {includedLine ? <IncludedStatus text={includedLine} /> : null}
+        </div>
+      </div>
+    );
+  }
+
   const company = NAME[provider];
-  const { held, included } = view;
+  const { held, included: includedNow } = view;
+  const cloudIncludedLine =
+    includedNow.messages > 0
+      ? `${plural(includedNow.messages, 'earlier message', 'earlier messages')}${includedNow.images > 0 ? ` and ${plural(includedNow.images, 'image', 'images')}` : ''} are included in what ${company} receives.`
+      : included.length > 0
+        ? `Earlier messages are included in what ${listNames(included)} receives.`
+        : null;
   return (
     <div className="assistant-note is-cloud" role="note" data-testid="cloud-note">
       <span className="assistant-note-icon">
@@ -39,17 +85,8 @@ export function CloudNote() {
           <strong>Messages leave this Mac.</strong> Your messages and attached images go to {company} over the internet, and each reply may be
           charged to your {company} account.
         </p>
-        {included.messages > 0 || included.images > 0 ? (
-          <>
-            <p data-testid="included-status">
-              {plural(included.messages, 'earlier message', 'earlier messages')}
-              {included.images > 0 ? ` and ${plural(included.images, 'image', 'images')}` : ''} are included in what {company} receives.
-            </p>
-            <button type="button" className="btn" data-testid="stop-including" onClick={() => getAssistantStore().getState().stopIncluding()}>
-              Stop including them
-            </button>
-          </>
-        ) : null}
+        {sentLine ? <p data-testid="sent-status">{sentLine}</p> : null}
+        {cloudIncludedLine ? <IncludedStatus text={cloudIncludedLine} /> : null}
         {held.messages > 0 || held.images > 0 ? (
           <>
             <p data-testid="share-status">

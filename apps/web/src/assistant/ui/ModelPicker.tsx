@@ -101,7 +101,7 @@ export function ModelPicker() {
         </div>
       ) : null}
       <p id={`${id}-note`} className="assistant-hint">
-        {isCloud(provider) ? 'Cloud model. Read the note below before sending.' : 'Runs on this Mac. Messages do not leave the Mac.'}
+        {isCloud(provider) ? 'Cloud model. Read the note below before sending.' : 'Runs on this Mac.'}
       </p>
     </div>
   );
