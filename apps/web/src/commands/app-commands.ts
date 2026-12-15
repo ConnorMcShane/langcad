@@ -1,6 +1,7 @@
 import { workspaceStore } from '../state/workspace-store';
 import { closeFeatureDialog } from '../features/dialogs/dialog-session';
 import { modelling } from '../modelling/runtime';
+import { sketchMode } from '../sketch-mode';
 import { runViewportCommand } from '../viewport/viewport-registry';
 import { createCommands, type CommandDef } from './commands';
 
@@ -10,12 +11,20 @@ export const appCommands: readonly CommandDef[] = createCommands({
   runViewport: runViewportCommand,
   // Undo and redo say why they did nothing: a dialog is open, or there is nothing to step back to.
   undo: () => {
+    if (sketchMode.active) {
+      void sketchMode.undo();
+      return;
+    }
     if (workspaceStore.getState().featureDialog) return workspaceStore.getState().showNotice('Undo is not available while a feature dialog is open. Press OK or Cancel first.');
     void modelling.undo().then((ok) => {
       if (!ok) workspaceStore.getState().showNotice('Nothing to undo.');
     });
   },
   redo: () => {
+    if (sketchMode.active) {
+      void sketchMode.redo();
+      return;
+    }
     if (workspaceStore.getState().featureDialog) return workspaceStore.getState().showNotice('Redo is not available while a feature dialog is open. Press OK or Cancel first.');
     void modelling.redo().then((ok) => {
       if (!ok) workspaceStore.getState().showNotice('Nothing to redo.');

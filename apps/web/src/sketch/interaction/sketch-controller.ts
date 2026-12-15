@@ -271,7 +271,7 @@ export class SketchController {
 
   private onKey(e: KeyboardEvent): void {
     const session = this.session;
-    if (!session) return;
+    if (!session || e.defaultPrevented) return;
     const target = e.target as HTMLElement | null;
     // Keys in a text box are the box's own. Keys in a menu belong to the menu.
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;

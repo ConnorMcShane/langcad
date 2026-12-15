@@ -58,7 +58,6 @@ const C = (id: string, kind: SketchConstraint['constraint']['kind'], body: Recor
 function rectangleBatch(width = '60 mm', height = '40 mm'): SketchBatch {
   const a = { entity: 'pa', point: 'self' } as const;
   const b = { entity: 'pb', point: 'self' } as const;
-  const d = { entity: 'pd', point: 'self' } as const;
   return {
     deferred: [],
     entities: [P('pa', 0, 0), P('pb', 60, 0), P('pc', 60, 40), P('pd', 0, 40), L('l1', 'pa', 'pb'), L('l2', 'pb', 'pc'), L('l3', 'pc', 'pd'), L('l4', 'pd', 'pa')],

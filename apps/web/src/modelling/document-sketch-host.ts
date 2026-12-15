@@ -130,8 +130,8 @@ export class DocumentSketchHost implements SketchHost {
     this.initialModel = this.confirmed;
     this.current = this.confirmed;
     this.cached = this.build();
-    // A sketch that already exists is solved once so its states are shown.
-    if (!target.isNew) this.touch();
+    // Solved once on open, so the states (and the status in the box) are the solver's, even for an empty sketch.
+    this.touch();
   }
 
   get sketchId(): Id {

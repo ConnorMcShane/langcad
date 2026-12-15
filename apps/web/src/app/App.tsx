@@ -3,6 +3,8 @@ import { installKeyboardShortcuts } from '../commands/keyboard';
 import { modelling } from '../modelling/runtime';
 import { installUnloadGuard } from '../modelling/unload-guard';
 import { appCommands } from '../commands/app-commands';
+import { installSketchShortcuts } from '../sketch-mode';
+import { SketchToolbarRow } from '../sketch-mode/SketchToolbarRow';
 import { useWorkspace, type PanelLayout } from '../state/workspace-store';
 import { ViewportPane } from '../viewport/ViewportPane';
 import { LeftPanel } from './LeftPanel';
@@ -34,11 +36,13 @@ export function App() {
   }, [theme]);
 
   useEffect(() => installKeyboardShortcuts(window, appCommands), []);
+  useEffect(() => installSketchShortcuts(window), []);
   useEffect(() => installUnloadGuard(window, () => modelling.getState().document.features.length > 0), []);
 
   return (
     <div className="app">
       <TopBar />
+      <SketchToolbarRow />
       <div className="workbench" style={columnVars(left, right)} data-left-collapsed={left.collapsed} data-right-collapsed={right.collapsed}>
         <LeftPanel />
         <ResizeHandle side="left" hidden={left.collapsed} />

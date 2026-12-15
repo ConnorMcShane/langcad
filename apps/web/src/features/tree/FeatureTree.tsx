@@ -7,6 +7,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
 import type { Feature, Id } from '@cad/document';
+import { sketchMode } from '../../sketch-mode';
 import { modelling } from '../../modelling/runtime';
 import { bodyCatalog } from '../../viewport/body-catalog';
 import { deleteWarning, dependencyNames, faceSelectionsOf, featureIcon, featureRows, owningFeature, type FeatureRow } from '../../modelling/feature-model';
@@ -83,6 +84,10 @@ export function FeatureTree() {
   };
 
   const edit = (feature: Feature) => {
+    if (feature.kind === 'sketch') {
+      void sketchMode.editSketch(feature.id);
+      return;
+    }
     if (!dialogKindOf(feature.kind)) return;
     const draft = draftFromFeature(feature);
     if (!draft) return;
