@@ -1,20 +1,68 @@
-// The full solve: validate, lower, solve with planegcs, verify every residual on the returned geometry, then
-// analyse rank, DOF, redundancy and mobility. The input sketch is never mutated. On any failure the result
-// carries the input coordinates with `solved: false`, so the caller's geometry stays as it was.
+// The full solve: validate, lower, solve with planegcs, verify every residual on the returned geometry, check that the
+// geometry is not degenerate, then analyse rank, DOF, redundancy and mobility. The input sketch is never mutated. On
+// any failure the result carries the input coordinates with `solved: false`, so the caller's geometry stays as it was.
+//
+// Status: 'over' only when constraints conflict; 'under' or 'fully' from the degrees of freedom. Harmless redundancy is
+// reported in `redundant` and `partlyRedundant` and never changes the status.
 
 import { analyse } from './analysis';
+import { nameConflict, type ConflictBudget } from './conflict';
 import { maxResidual } from './equations';
+import { firstDegeneracy, MIN_SIZE, normaliseSweeps, VERIFY_TOL, type Degeneracy } from './geometry';
 import { lower, type Model } from './model';
-import { build, destroy, readVariables, runSolve, type PgModule } from './planegcs';
+import { build, destroy, readVariables, runSolve, type PgModule, type PinSpec } from './planegcs';
 import { isValid, validateSketch } from './validate';
 import type { Diagnostic, Id, Point2, SketchConstraint, SketchEntity, SketchInput, SolveResult, SolveStatus } from './types';
 
-/** Acceptance threshold for residuals at a returned solution: mm for lengths, radians for angles, dimensionless for ratios. */
-export const VERIFY_TOL = 1e-6;
+export { VERIFY_TOL } from './geometry';
+
+export interface SolveOptions {
+  /**
+   * Set by the host after the full planegcs solve aborted (WASM out of memory on an inconsistent system). The full solve
+   * is skipped and the conflict is named on small subsystems only, on a fresh module.
+   */
+  readonly afterAbort?: boolean;
+}
+
+/** Time and solver-call budget for naming a conflict. Solves are on subsystems of at most MAX_NEIGHBOURHOOD constraints. */
+export const CONFLICT_BUDGET: ConflictBudget = { budgetMs: 400, maxSolves: 60 };
 
 const now = (): number => performance.now();
 
-export function solveSketch(mod: PgModule, sketch: SketchInput): SolveResult {
+interface Attempt {
+  readonly v: Float64Array;
+  readonly resid: number;
+  readonly conflicting: readonly string[];
+  readonly tagToCid: ReadonlyMap<string, string>;
+}
+
+/** Dogleg from the drawn geometry, then Levenberg-Marquardt if the residual is not yet within tolerance. Keeps the better. */
+function attempt(mod: PgModule, model: Model, pins: readonly PinSpec[], temporaryPins: boolean): Attempt {
+  let best: Attempt | null = null;
+  for (const alg of ['dogleg', 'levenberg-marquardt'] as const) {
+    const b = build(mod, model, pins, temporaryPins);
+    const run = runSolve(b, alg);
+    const v = readVariables(b, model);
+    const cur: Attempt = { v, resid: maxResidual(model, v), conflicting: run.conflicting, tagToCid: b.tagToCid };
+    destroy(b);
+    if (!best || cur.resid <= best.resid) best = cur;
+    if (best.resid <= VERIFY_TOL) break;
+  }
+  return best!;
+}
+
+/** Temporary radius pins at the drawn radius of every curve whose radius collapsed, so the retry stays near the drawing. */
+function drawnRadiusPins(model: Model, v: Float64Array): PinSpec[] {
+  const pins: PinSpec[] = [];
+  model.curves.forEach((c, i) => {
+    if (!(v[c.r]! >= MIN_SIZE)) {
+      pins.push({ kind: 'radius', name: `__drawn_r_${i}`, curve: i, value: model.x0[c.r]! });
+    }
+  });
+  return pins;
+}
+
+export function solveSketch(mod: PgModule, sketch: SketchInput, options: SolveOptions = {}): SolveResult {
   const t0 = now();
   const diagnostics: Diagnostic[] = validateSketch(sketch);
   if (!isValid(diagnostics)) {
@@ -26,66 +74,62 @@ export function solveSketch(mod: PgModule, sketch: SketchInput): SolveResult {
   const lowerMs = now() - tl;
 
   const ts = now();
-  let built = build(mod, model);
-  let run = runSolve(built, 'dogleg');
-  let v = readVariables(built, model);
-  let resid = maxResidual(model, v);
-  let tagToCid = built.tagToCid;
-  destroy(built);
-  if (!(resid <= VERIFY_TOL)) {
-    // Second attempt from the same start with Levenberg-Marquardt. Accepted only if it is no worse.
-    built = build(mod, model);
-    const run2 = runSolve(built, 'levenberg-marquardt');
-    const v2 = readVariables(built, model);
-    const r2 = maxResidual(model, v2);
-    if (r2 <= resid) {
-      run = run2;
-      v = v2;
-      resid = r2;
-      tagToCid = built.tagToCid;
+  let chosen: Attempt | null = null;
+  let degenerate: Degeneracy | null = null;
+  if (!options.afterAbort) {
+    let a = attempt(mod, model, [], false);
+    if (a.resid <= VERIFY_TOL) {
+      normaliseSweeps(model, a.v as Float64Array);
+      degenerate = firstDegeneracy(model, a.v);
+      if (degenerate) {
+        // The solver found a valid equation solution that collapses a curve (for example a slot without a radius
+        // dimension). Retry with the drawn radii held, which keeps the solution near the drawing.
+        const pins = drawnRadiusPins(model, a.v);
+        if (pins.length > 0) {
+          const b = attempt(mod, model, pins, true);
+          if (b.resid <= VERIFY_TOL) {
+            normaliseSweeps(model, b.v as Float64Array);
+            const d2 = firstDegeneracy(model, b.v);
+            if (!d2) { a = b; degenerate = null; } else degenerate = d2;
+          }
+        }
+      }
     }
-    destroy(built);
+    chosen = a;
   }
   const solveMs = now() - ts;
 
-  const consistent = resid <= VERIFY_TOL;
-  if (!consistent) {
-    // planegcs names conflicts only sometimes. When it does not, isolate them from the sketch itself.
-    const fromSolver = conflictIds(run.conflicting, tagToCid);
-    const named = fromSolver.length > 0 ? fromSolver : isolateConflict(mod, sketch);
-    return inconsistentResult(sketch, model, diagnostics, named, resid, v, { lowerMs, solveMs, t0 });
+  if (!chosen || chosen.resid > VERIFY_TOL || degenerate) {
+    const resid = chosen ? chosen.resid : NaN;
+    if (degenerate && chosen && chosen.resid <= VERIFY_TOL) {
+      return degenerateResult(sketch, model, diagnostics, degenerate, { lowerMs, solveMs, t0 });
+    }
+    return inconsistentResult(mod, sketch, model, diagnostics, chosen, resid, { lowerMs, solveMs, t0 });
   }
 
+  const v = chosen.v;
   const ta = now();
   const an = analyse(model, v);
   const analyzeMs = now() - ta;
 
-  const redundant = an.redundant;
-  const partly = an.partlyRedundant;
   const dof = an.dof;
-
-  let status: SolveStatus;
-  if (redundant.length > 0 || partly.length > 0) status = 'over';
-  else if (dof > 0) status = 'under';
-  else status = 'fully';
+  const status: SolveStatus = dof > 0 ? 'under' : 'fully';
 
   const out = [...diagnostics];
-  for (const cid of redundant) {
-    const sc = sketch.constraints.find((c) => c.id === cid);
+  for (const cid of an.redundant) {
     out.push({
       severity: 'warning',
       code: 'redundant',
-      message: `Constraint '${cid}' (${describe(sc)}) is redundant: the other constraints already imply it. Deleting it does not change the sketch.`,
+      message: `Constraint '${cid}' (${describe(findConstraint(sketch, cid))}) is redundant: the other constraints already imply it. Deleting it does not change the sketch.`,
       constraintIds: [cid],
       entityIds: [],
     });
   }
-  for (const cid of partly) {
-    const sc = sketch.constraints.find((c) => c.id === cid);
+  for (const cid of an.partlyRedundant) {
     out.push({
       severity: 'warning',
       code: 'redundant',
-      message: `Constraint '${cid}' (${describe(sc)}) is partly redundant: part of what it says is already implied by other constraints.`,
+      message: `Constraint '${cid}' (${describe(findConstraint(sketch, cid))}) is partly redundant: part of what it says is already implied by other constraints.`,
       constraintIds: [cid],
       entityIds: [],
     });
@@ -100,7 +144,7 @@ export function solveSketch(mod: PgModule, sketch: SketchInput): SolveResult {
       constraintIds: [],
       entityIds: movable,
     });
-  } else if (status === 'fully') {
+  } else {
     out.push({ severity: 'info', code: 'fully-constrained', message: 'The sketch is fully constrained: no entity can move without breaking a constraint.', constraintIds: [], entityIds: [] });
   }
 
@@ -110,17 +154,22 @@ export function solveSketch(mod: PgModule, sketch: SketchInput): SolveResult {
     solved: true,
     dof,
     consistent: true,
-    redundant,
-    partlyRedundant: partly,
+    redundant: an.redundant,
+    partlyRedundant: an.partlyRedundant,
     conflicting: [],
+    conflictMinimal: null,
     inactive: model.inactive,
     points,
     radii,
     mobility: an.mobility,
-    residualMax: resid,
+    residualMax: chosen.resid,
     diagnostics: out,
     timings: { lowerMs, solveMs, analyzeMs, totalMs: now() - t0 },
   };
+}
+
+function findConstraint(sketch: SketchInput, id: Id): SketchConstraint | undefined {
+  return sketch.constraints.find((c) => c.id === id);
 }
 
 export function describe(sc: SketchConstraint | undefined): string {
@@ -178,6 +227,7 @@ function failed(sketch: SketchInput, diagnostics: Diagnostic[], timings: SolveRe
     redundant: [],
     partlyRedundant: [],
     conflicting: [],
+    conflictMinimal: null,
     inactive: sketch.constraints.filter((c) => !c.enabled).map((c) => c.id),
     points: g.points,
     radii: g.radii,
@@ -200,99 +250,94 @@ function conflictIds(conflictTags: readonly string[], tagToCid: ReadonlyMap<stri
   return out;
 }
 
-/** Largest residual of the sketch with only the given constraints enforced (dogleg, then Levenberg-Marquardt). */
-function residualWith(mod: PgModule, sketch: SketchInput, cs: readonly SketchConstraint[]): number {
-  const model = lower({ entities: sketch.entities, constraints: cs });
-  let best = Infinity;
-  for (const alg of ['dogleg', 'levenberg-marquardt'] as const) {
-    const b = build(mod, model);
-    runSolve(b, alg);
-    best = Math.min(best, maxResidual(model, readVariables(b, model)));
-    destroy(b);
-    if (best <= VERIFY_TOL) break;
-  }
-  return best;
+interface Timing {
+  readonly lowerMs: number;
+  readonly solveMs: number;
+  readonly t0: number;
 }
 
-/** Solver calls allowed for isolating a conflict when planegcs does not name one. Bounds the cost on big sketches. */
-const CONFLICT_BUDGET = 25;
+function degenerateResult(sketch: SketchInput, model: Model, diagnostics: Diagnostic[], d: Degeneracy, t: Timing): SolveResult {
+  const g = inputGeometry(sketch);
+  return {
+    status: 'failed',
+    solved: false,
+    dof: null,
+    consistent: true,
+    redundant: [],
+    partlyRedundant: [],
+    conflicting: [],
+    conflictMinimal: null,
+    inactive: model.inactive,
+    points: g.points,
+    radii: g.radii,
+    mobility: [],
+    residualMax: NaN,
+    diagnostics: [
+      ...diagnostics,
+      {
+        severity: 'error',
+        code: 'degenerate-geometry',
+        message: `The constraints can only be met by collapsing ${d.id} (${d.what}). The sketch is left unchanged. Give ${d.id} a size, or change the constraints that force it to zero.`,
+        constraintIds: [],
+        entityIds: [d.id],
+      },
+    ],
+    timings: { lowerMs: t.lowerMs, solveMs: t.solveMs, analyzeMs: 0, totalMs: now() - t.t0 },
+  };
+}
 
 /**
- * Names constraints that cannot hold together. The smallest inconsistent prefix of the enabled constraints is found by
- * bisection; its last constraint is necessary. A deletion filter then drops constraints whose removal keeps the set
- * inconsistent. Every intermediate set is inconsistent, so the result is always a conflict; it is minimal unless the
- * budget runs out first.
+ * Result for a system with no verified solution. The conflict is named on small subsystems (conflict.ts). When the
+ * caller says the full solve aborted, the redundancy analysis is skipped: there is no solution to analyse.
  */
-function isolateConflict(mod: PgModule, sketch: SketchInput): Id[] {
-  const enabled = sketch.constraints.filter((c) => c.enabled);
-  const bad = (cs: readonly SketchConstraint[]) => residualWith(mod, sketch, cs) > VERIFY_TOL;
-  if (!bad(enabled)) return [];
-  let lo = 0;
-  let hi = enabled.length;
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (bad(enabled.slice(0, mid))) hi = mid;
-    else lo = mid;
-  }
-  let keep = enabled.slice(0, hi);
-  let budget = CONFLICT_BUDGET;
-  const candidates = keep.slice(0, -1);
-  for (const cand of candidates) {
-    if (budget-- <= 0) break;
-    const trial = keep.filter((c) => c !== cand);
-    if (bad(trial)) keep = trial;
-  }
-  return keep.map((c) => c.id);
-}
-
 function inconsistentResult(
+  mod: PgModule,
   sketch: SketchInput,
   model: Model,
   diagnostics: Diagnostic[],
-  conflicting: Id[],
+  chosen: Attempt | null,
   resid: number,
-  v: Float64Array,
-  t: { lowerMs: number; solveMs: number; t0: number },
+  t: Timing,
 ): SolveResult {
   const g = inputGeometry(sketch);
   const out = [...diagnostics];
-  if (conflicting.length === 0) {
+  const fromSolver = chosen ? conflictIds(chosen.conflicting, chosen.tagToCid) : [];
+  const report = nameConflict(mod, sketch, fromSolver, CONFLICT_BUDGET);
+  const conflicting = report ? report.ids : [];
+  if (!report) {
     out.push({
       severity: 'error',
       code: 'not-converged',
-      message: `The solver could not find a geometry that satisfies all constraints (largest remaining error ${resid.toExponential(2)}). The sketch is left unchanged.`,
+      message: `The solver could not find a geometry that satisfies all constraints (largest remaining error ${Number.isFinite(resid) ? resid.toExponential(2) : 'unknown'}). No conflicting set was found within the time limit. The sketch is left unchanged.`,
       constraintIds: [],
       entityIds: [],
     });
   } else {
-    const names = conflicting.map((c) => `'${c}' (${describe(sketch.constraints.find((s) => s.id === c))})`);
+    const names = conflicting.map((c) => `'${c}' (${describe(findConstraint(sketch, c))})`);
+    const note = report.minimal ? '' : ' This set may include constraints that are not needed for the conflict, because the search ran out of time.';
     out.push({
       severity: 'error',
       code: 'conflict',
-      message: `Constraints ${names.join(', ')} conflict: no geometry satisfies all of them together. Change the value of one, or delete one. The sketch is left unchanged.`,
+      message: `Constraints ${names.join(', ')} conflict: no geometry satisfies all of them together. Change the value of one, or delete one. The sketch is left unchanged.${note}`,
       constraintIds: conflicting,
       entityIds: [],
     });
   }
-  // Redundancy is a property of the Jacobian, so it is still reported. Conflicting constraints are excluded from it.
-  const an = analyse(model, v);
-  const redundant = an.redundant.filter((c) => !conflicting.includes(c));
-  const partly = an.partlyRedundant.filter((c) => !conflicting.includes(c));
-  const status: SolveStatus = conflicting.length > 0 ? 'over' : 'failed';
   return {
-    status,
+    status: conflicting.length > 0 ? 'over' : 'failed',
     solved: false,
     dof: null,
     consistent: false,
-    redundant,
-    partlyRedundant: partly,
+    redundant: [],
+    partlyRedundant: [],
     conflicting,
+    conflictMinimal: report ? report.minimal : null,
     inactive: model.inactive,
     points: g.points,
     radii: g.radii,
     mobility: [],
     residualMax: resid,
     diagnostics: out,
-    timings: { lowerMs: t.lowerMs, solveMs: t.solveMs, analyzeMs: 0, totalMs: performance.now() - t.t0 },
+    timings: { lowerMs: t.lowerMs, solveMs: t.solveMs, analyzeMs: 0, totalMs: now() - t.t0 },
   };
 }

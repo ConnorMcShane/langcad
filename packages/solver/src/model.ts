@@ -8,6 +8,7 @@
 // tie its end points to its centre, radius and angles. Those rows count toward DOF (an arc has 5 DOF).
 
 import type { ConstraintKind, Id, PointSel, SketchConstraint, SketchEntity, SketchInput } from './types';
+import { wrapTurn } from './geometry';
 
 export interface PointRec {
   readonly id: Id;
@@ -190,8 +191,11 @@ export function lower(sketch: SketchInput): Model {
       const asi = nVars++;
       const aei = nVars++;
       x0[r] = r0;
-      x0[asi] = Math.atan2(sp.y0 - cp.y0, sp.x0 - cp.x0);
-      x0[aei] = Math.atan2(ep.y0 - cp.y0, ep.x0 - cp.x0);
+      // Counter-clockwise from start to end: the end angle is placed so that the sweep lies in [0, 2 pi).
+      const a0 = Math.atan2(sp.y0 - cp.y0, sp.x0 - cp.x0);
+      const a1 = Math.atan2(ep.y0 - cp.y0, ep.x0 - cp.x0);
+      x0[asi] = a0;
+      x0[aei] = a0 + wrapTurn(a1 - a0);
       curveIndex.set(e.id, curves.length);
       curves.push({ id: e.id, kind: 'arc', pg: `a:${e.id}`, c, r, s, e: en, asi, aei, r0 });
       entityVars.set(e.id, [cp.xi, cp.xi + 1, sp.xi, sp.xi + 1, ep.xi, ep.xi + 1, r, asi, aei]);

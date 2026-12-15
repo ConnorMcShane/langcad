@@ -21,15 +21,23 @@ const publish = (): void => {
 };
 publish();
 
-const worker = new Worker(new URL('../src/worker/solver.worker.ts', import.meta.url), { type: 'module' });
-const endpoint: MessageEndpoint & { onmessage: ((ev: { data: unknown }) => void) | null } = {
-  onmessage: null,
-  postMessage: (m: unknown) => worker.postMessage(m),
-  terminate: () => worker.terminate(),
+// The worker is created on first use and recreated by the client after an error.
+const connect = (): MessageEndpoint => {
+  const worker = new Worker(new URL('../src/worker/solver.worker.ts', import.meta.url), { type: 'module' });
+  const endpoint: MessageEndpoint = {
+    onmessage: null,
+    onerror: null,
+    onmessageerror: null,
+    postMessage: (m: unknown) => worker.postMessage(m),
+    terminate: () => worker.terminate(),
+  };
+  worker.onmessage = (ev: MessageEvent) => endpoint.onmessage?.({ data: ev.data });
+  worker.onerror = (ev: ErrorEvent) => endpoint.onerror?.({ message: ev.message });
+  worker.onmessageerror = (ev: MessageEvent) => endpoint.onmessageerror?.(ev);
+  return endpoint;
 };
-worker.onmessage = (ev: MessageEvent) => endpoint.onmessage?.({ data: ev.data });
 
-const client = createSolverClient(endpoint);
+const client = createSolverClient(connect);
 
 async function run(): Promise<void> {
   const rect = await client.solve(rectangle(40, 25));

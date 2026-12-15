@@ -4,22 +4,11 @@ import { loadPlanegcs } from '../planegcs';
 import { SolverHost } from '../host';
 import type { RequestMessage, ResponseMessage } from '../protocol';
 
-const hostPromise = loadPlanegcs(wasmUrl).then((mod) => new SolverHost(mod));
+// The module is loaded on first use and recreated by the host after a WASM abort.
+const host = new SolverHost(() => loadPlanegcs(wasmUrl));
 
 self.onmessage = (ev: MessageEvent<RequestMessage>) => {
-  const msg = ev.data;
-  void hostPromise.then(
-    (host) => {
-      const reply: ResponseMessage = host.handle(msg);
-      self.postMessage(reply);
-    },
-    (e: unknown) => {
-      const reply: ResponseMessage = {
-        id: msg.id,
-        ok: false,
-        error: `The solver could not start (${e instanceof Error ? e.message : String(e)}). The sketch is unchanged.`,
-      };
-      self.postMessage(reply);
-    },
-  );
+  void host.handle(ev.data).then((reply: ResponseMessage) => {
+    self.postMessage(reply);
+  });
 };

@@ -20,11 +20,12 @@ function inProcess(host: SolverHost): MessageEndpoint & { delivered: number } {
     onmessage: null as ((ev: { data: unknown }) => void) | null,
     delivered: 0,
     postMessage(message: unknown): void {
-      const reply = host.handle(message as RequestMessage);
-      setTimeout(() => {
-        ep.delivered++;
-        ep.onmessage?.({ data: reply });
-      }, 0);
+      void host.handle(message as RequestMessage).then((reply) => {
+        setTimeout(() => {
+          ep.delivered++;
+          ep.onmessage?.({ data: reply });
+        }, 0);
+      });
     },
     terminate(): void {
       ep.onmessage = null;
@@ -37,8 +38,8 @@ describe('solver client over the message protocol', () => {
   test('solve returns the same result as a direct call', async () => {
     const mod = await modP;
     const s = rectangle(40, 25);
-    const ep = inProcess(new SolverHost(mod));
-    const client = createSolverClient(ep);
+    const ep = inProcess(new SolverHost(async () => mod));
+    const client = createSolverClient(() => ep);
     const viaClient: SolveResult = await client.solve(s);
     const direct = solveSketch(mod, s);
     expect(viaClient.status).toBe(direct.status);
@@ -50,9 +51,9 @@ describe('solver client over the message protocol', () => {
   test('latest-wins: moves issued while one is in flight are replaced, and only the newest is applied', async () => {
     const mod = await modP;
     const s = chain(10, false, 1);
-    const host = new SolverHost(mod);
+    const host = new SolverHost(async () => mod);
     const ep = inProcess(host);
-    const client = createSolverClient(ep);
+    const client = createSolverClient(() => ep);
     const g = solveSketch(mod, s).points.p5!;
     await client.drag.begin(s, { kind: 'point', point: 'p5' }, g);
     const pointers = [1, 2, 3, 4, 5].map((i) => ({ x: g.x + 0.1 * i, y: g.y }));
@@ -71,8 +72,8 @@ describe('solver client over the message protocol', () => {
   test('a drag that is ended while a move is pending resolves that move as superseded', async () => {
     const mod = await modP;
     const s = chain(10, false, 1);
-    const ep = inProcess(new SolverHost(mod));
-    const client = createSolverClient(ep);
+    const ep = inProcess(new SolverHost(async () => mod));
+    const client = createSolverClient(() => ep);
     const g = solveSketch(mod, s).points.p5!;
     await client.drag.begin(s, { kind: 'point', point: 'p5' }, g);
     const first = client.drag.move({ x: g.x + 0.1, y: g.y });
@@ -89,28 +90,86 @@ describe('solver client over the message protocol', () => {
     const mod = await modP;
     const base = rectangle(40, 25);
     const bad = sketch([...base.entities], [...base.constraints, con({ kind: 'horizontalDistance', a: { entity: 'P0', point: 'self' }, b: { entity: 'P1', point: 'self' }, value: 50 }, 'wbad')]);
-    const host = new SolverHost(mod);
-    const client = createSolverClient(inProcess(host));
+    const host = new SolverHost(async () => mod);
+    const client = createSolverClient(() => inProcess(host));
     const r = await client.drag.begin(bad, { kind: 'point', point: 'P2' }, { x: 40.3, y: 24.8 });
     expect(r.ok).toBe(false);
     expect(host.openSessions).toBe(0);
     client.dispose();
   });
 
-  test('a request for an unknown drag session returns a plain error and the host keeps running', () => {
-    return modP.then((mod) => {
-      const host = new SolverHost(mod);
-      const r = host.handle({ id: 9, op: 'dragMove', payload: { session: 999, pointer: { x: 0, y: 0 } } });
-      expect(r.ok).toBe(false);
-      if (!r.ok) expect(r.error).toContain('The sketch is unchanged');
-      const ok = host.handle({ id: 10, op: 'solve', payload: { sketch: sketch([pt('A', 0, 0)], []) } });
-      expect(ok.ok).toBe(true);
+  test('a request for an unknown drag session returns a plain error and the host keeps running', async () => {
+    const mod = await modP;
+    const host = new SolverHost(async () => mod);
+    const r = await host.handle({ id: 9, op: 'dragMove', payload: { session: 999, pointer: { x: 0, y: 0 } } });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain('The sketch is unchanged');
+    const ok = await host.handle({ id: 10, op: 'solve', payload: { sketch: sketch([pt('A', 0, 0)], []) } });
+    expect(ok.ok).toBe(true);
+  });
+
+  test('a drag begin ends the previous drag of the same client', async () => {
+    const mod = await modP;
+    const s = chain(10, false, 1);
+    const host = new SolverHost(async () => mod);
+    const client = createSolverClient(() => inProcess(host));
+    const g = solveSketch(mod, s).points.p5!;
+    await client.drag.begin(s, { kind: 'point', point: 'p5' }, g);
+    expect(host.openSessions).toBe(1);
+    const again = await client.drag.begin(s, { kind: 'point', point: 'p5' }, g);
+    expect(again.ok).toBe(true);
+    expect(host.openSessions).toBe(1);
+    client.dispose();
+  });
+
+  test('an endpoint error rejects every pending call and the next call restarts the endpoint', async () => {
+    const mod = await modP;
+    const host = new SolverHost(async () => mod);
+    const made: Array<MessageEndpoint & { delivered: number }> = [];
+    const client = createSolverClient(() => {
+      const ep = inProcess(host);
+      made.push(ep);
+      return ep;
     });
+    const pending = client.solve(sketch([pt('A', 0, 0)], []));
+    made[0]!.onmessage = null;
+    made[0]!.onerror?.({ message: 'boom' });
+    await expect(pending).rejects.toThrow(/boom/);
+    const r = await client.solve(sketch([pt('A', 0, 0)], []));
+    expect(r.status).toBe('fully');
+    expect(made.length).toBe(2);
+    client.dispose();
+  });
+
+  test('a message that cannot be read rejects pending calls and restarts on next use', async () => {
+    const mod = await modP;
+    const host = new SolverHost(async () => mod);
+    const made: Array<MessageEndpoint & { delivered: number }> = [];
+    const client = createSolverClient(() => {
+      const ep = inProcess(host);
+      made.push(ep);
+      return ep;
+    });
+    const pending = client.solve(sketch([pt('A', 0, 0)], []));
+    made[0]!.onmessage = null;
+    made[0]!.onmessageerror?.(new Error('bad payload'));
+    await expect(pending).rejects.toThrow(/could not be read/);
+    const r = await client.solve(sketch([pt('A', 0, 0)], []));
+    expect(r.status).toBe('fully');
+    client.dispose();
+  });
+
+  test('a move with no drag in progress resolves as an error instead of waiting', async () => {
+    const mod = await modP;
+    const client = createSolverClient(() => inProcess(new SolverHost(async () => mod)));
+    const r = await client.drag.move({ x: 1, y: 1 });
+    expect(r.kind).toBe('error');
+    client.dispose();
   });
 
   test('after dispose, calls reject', async () => {
     const mod = await modP;
-    const client = createSolverClient(inProcess(new SolverHost(mod)));
+    const client = createSolverClient(() => inProcess(new SolverHost(async () => mod)));
     client.dispose();
     await expect(client.solve(sketch([pt('A', 0, 0)], []))).rejects.toThrow();
   });

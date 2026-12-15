@@ -13,6 +13,8 @@ import type {
 } from './types';
 
 export const MIN_LENGTH = 1e-7; // mm. Shorter lines, radii and arcs are degenerate.
+/** Relative mismatch between an arc's end point distances from its centre that is still accepted. */
+export const ARC_RADIUS_MISMATCH = 0.1;
 
 const KIND_NAMES: Record<SketchEntity['kind'], string> = {
   point: 'point',
@@ -117,8 +119,10 @@ export function validateSketch(sketch: SketchInput): Diagnostic[] {
       const re = Math.hypot(t.x - c.x, t.y - c.y);
       if (rs < MIN_LENGTH || Math.hypot(t.x - s.x, t.y - s.y) < MIN_LENGTH) {
         out.push(err('degenerate-geometry', `Arc '${e.id}' has no sweep: its start and end are in the same place.`, [], [e.id]));
-      } else if (Math.abs(rs - re) > 1e-6 * Math.max(1, rs)) {
-        out.push(err('degenerate-geometry', `Arc '${e.id}' has end points at different distances from its centre (${rs.toFixed(6)} mm and ${re.toFixed(6)} mm).`, [], [e.id]));
+      } else if (Math.abs(rs - re) > ARC_RADIUS_MISMATCH * Math.max(rs, re)) {
+        // A slightly unequal pair is accepted: the solver's arc rules pull both end points onto one radius. Only a
+        // grossly inconsistent arc (more than 10% apart) is refused.
+        out.push(err('degenerate-geometry', `Arc '${e.id}' has end points at very different distances from its centre (${rs.toFixed(6)} mm and ${re.toFixed(6)} mm).`, [], [e.id]));
       }
     } else if (e.kind === 'spline') {
       if (e.controlPoints.length < 2) {

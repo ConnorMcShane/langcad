@@ -103,6 +103,11 @@ export interface SketchInput {
   readonly constraints: readonly SketchConstraint[];
 }
 
+/**
+ * 'fully': the constraints determine every coordinate. 'under': some freedom remains (see `dof`).
+ * 'over': some constraints conflict (see `conflicting`). Redundant constraints never make the status 'over'.
+ * 'failed': no solution was found and no conflict was named, or the input was invalid.
+ */
 export type SolveStatus = 'under' | 'fully' | 'over' | 'failed';
 
 export type DiagnosticCode =
@@ -158,8 +163,13 @@ export interface SolveResult {
   readonly redundant: readonly Id[];
   /** Constraints with some, but not all, of their equations redundant. */
   readonly partlyRedundant: readonly Id[];
-  /** Constraints that cannot all hold together. Kept separate from `redundant`. */
+  /** Constraints that cannot all hold together. Kept separate from `redundant`. Non-empty only when status is 'over'. */
   readonly conflicting: readonly Id[];
+  /**
+   * Whether `conflicting` is minimal: no constraint in it can be removed while the rest stays inconsistent. False when
+   * the search ran out of its time or solve budget first. Null when there is no conflict to report.
+   */
+  readonly conflictMinimal: boolean | null;
   readonly inactive: readonly Id[];
   /** Solved coordinates of every point (including spline control points), or the input values when not solved. */
   readonly points: Readonly<Record<Id, Point2>>;
