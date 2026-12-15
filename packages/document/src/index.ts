@@ -9,7 +9,7 @@ export { DocumentStore, syncInto, type DocumentPreview, type DocumentStoreOption
 export { DocumentHistory, type Preview, type Transaction, type TransactionOrigin } from './store/history';
 
 export * from './edit/commands';
-export { renameParameter, deleteParameter, unusedParameters, parameterUsage, dependencyListing, parameterNameIssue, rangeIssue, type ParameterUsage, type DependencyEdge } from './params/parameters';
+export { renameParameter, deleteParameter, unusedParameters, parameterUsage, dependencyListing, parameterNameIssue, parameterCycle, rangeIssue, type ParameterUsage, type DependencyEdge } from './params/parameters';
 
 export { Regenerator, type RegenOptions, type RegeneratorDeps, type RegenResult, type RegenRun, type RegenStats, type FeatureState, type BodyState, type RefIssue, type SketchOutput } from './regen';
 export { applyConfiguration } from './regen/configuration';

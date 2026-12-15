@@ -154,6 +154,25 @@ describe('controller: previews', () => {
   });
 });
 
+describe('controller: parameter cycles', () => {
+  it('a parameter that reads itself through another is refused with the path, and nothing changes', async () => {
+    const h = await sampleHarness();
+    const depth = h.ctl.getState().document.parameters.find((p) => p.name === 'depth')!;
+    const added = await h.ctl.addParameter('wide', 'length', 'depth * 2');
+    expect(added.ok).toBe(true);
+    const wide = h.ctl.getState().document.parameters.find((p) => p.name === 'wide')!;
+    const before = h.ctl.getState().document;
+    const out = await h.ctl.setParameterExpression(depth.id, `wide + 1 mm`);
+    expect(out.ok).toBe(false);
+    if (!out.ok) {
+      expect(out.code).toBe('PARAMETER_CYCLE');
+      expect(out.message).toBe('depth depends on wide, which depends on depth');
+    }
+    expect(h.ctl.getState().document).toBe(before);
+    expect(wide.expr).toBe('depth * 2');
+  });
+});
+
 describe('controller: input picks', () => {
   it('a pick is a key in the input body: it still names the same edge after a fillet on that edge previews', async () => {
     const h = await sampleHarness();

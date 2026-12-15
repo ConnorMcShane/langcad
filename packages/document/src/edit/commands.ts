@@ -4,7 +4,7 @@
 
 import { EditError } from '../core/diagnostics';
 import { buildGraph, directDependents, findCycles, featureReferences } from '../graph/graph';
-import { parameterNameIssue } from '../params/parameters';
+import { parameterCycle, parameterNameIssue } from '../params/parameters';
 import type { Feature, Id, ModelDocument, Parameter, ProfileRef } from '../schema/types';
 
 function indexOf(doc: ModelDocument, id: Id): number {
@@ -140,14 +140,21 @@ export function setProfiles(doc: ModelDocument, featureId: Id, profiles: readonl
   });
 }
 
+/** Refuses a parameter set in which some parameter reads itself through others. The message gives the path. */
+function refuseCycles(doc: ModelDocument): ModelDocument {
+  const cycle = parameterCycle(doc);
+  if (cycle) throw new EditError('PARAMETER_CYCLE', cycle);
+  return doc;
+}
+
 export function addParameter(doc: ModelDocument, p: Parameter): ModelDocument {
   const issue = parameterNameIssue(doc, p.name);
   if (issue) throw new EditError(issue.code, issue.message);
   if (doc.parameters.some((x) => x.id === p.id)) throw new EditError('DUPLICATE_ID', `parameter ${p.id} already exists`);
-  return { ...doc, parameters: [...doc.parameters, p] };
+  return refuseCycles({ ...doc, parameters: [...doc.parameters, p] });
 }
 
 export function setParameterExpr(doc: ModelDocument, paramId: Id, expr: string): ModelDocument {
   if (!doc.parameters.some((p) => p.id === paramId)) throw new EditError('NO_SUCH_PARAMETER', `no parameter ${paramId}`);
-  return { ...doc, parameters: doc.parameters.map((p) => (p.id === paramId ? { ...p, expr } : p)) };
+  return refuseCycles({ ...doc, parameters: doc.parameters.map((p) => (p.id === paramId ? { ...p, expr } : p)) });
 }

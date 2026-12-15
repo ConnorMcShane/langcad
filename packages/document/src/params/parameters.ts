@@ -65,6 +65,44 @@ export function parameterNameIssue(doc: ModelDocument, name: string, paramId?: I
   return null;
 }
 
+/**
+ * The first cycle among the parameters' expressions, in words: "a depends on b, which depends on a". Null when no
+ * parameter reads itself through others. Only parameter names count; functions and unknown names are not followed.
+ */
+export function parameterCycle(doc: Pick<ModelDocument, 'parameters'>): string | null {
+  const byName = new Map(doc.parameters.map((p) => [p.name, p]));
+  const reads = (name: string): string[] => {
+    const p = byName.get(name);
+    if (!p) return [];
+    try {
+      return [...referencedNames(p.expr)].filter((n) => byName.has(n));
+    } catch {
+      return [];
+    }
+  };
+  const onPath: string[] = [];
+  const done = new Set<string>();
+  const visit = (name: string): string[] | null => {
+    if (onPath.includes(name)) return [...onPath.slice(onPath.indexOf(name)), name];
+    if (done.has(name)) return null;
+    onPath.push(name);
+    for (const next of reads(name)) {
+      const cycle = visit(next);
+      if (cycle) return cycle;
+    }
+    onPath.pop();
+    done.add(name);
+    return null;
+  };
+  for (const p of doc.parameters) {
+    const cycle = visit(p.name);
+    if (!cycle) continue;
+    if (cycle.length === 2) return `${cycle[0]} depends on itself`;
+    return cycle.slice(1).reduce((text, next, i) => `${text}${i === 0 ? ' depends on ' : ', which depends on '}${next}`, `${cycle[0]}`);
+  }
+  return null;
+}
+
 /** Range check: a declared min must not exceed max. */
 export function rangeIssue(p: Pick<Parameter, 'name' | 'min' | 'max'>): Diagnostic | null {
   if (p.min !== undefined && p.max !== undefined && p.min > p.max) {
