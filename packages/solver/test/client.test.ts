@@ -3,36 +3,16 @@
 
 import { describe, expect, test } from 'vitest';
 import * as api from '../src/index';
-import { createSolverClient, type MessageEndpoint } from '../src/client';
+import { createSolverClient } from '../src/client';
 import { SolverHost } from '../src/host';
 import { loadPlanegcs } from '../src/planegcs';
 import { solveSketch } from '../src/solve';
 import { applySolution } from '../src/apply';
-import type { RequestMessage } from '../src/protocol';
 import type { SolveResult } from '../src/types';
 import { chain, con, line, pt, rectangle, sketch } from './fixtures';
+import { inProcess, type TestEndpoint } from './endpoints';
 
 const modP = loadPlanegcs();
-
-/** Endpoint that answers each request on a later macrotask, the way a worker does. */
-function inProcess(host: SolverHost): MessageEndpoint & { delivered: number } {
-  const ep = {
-    onmessage: null as ((ev: { data: unknown }) => void) | null,
-    delivered: 0,
-    postMessage(message: unknown): void {
-      void host.handle(message as RequestMessage).then((reply) => {
-        setTimeout(() => {
-          ep.delivered++;
-          ep.onmessage?.({ data: reply });
-        }, 0);
-      });
-    },
-    terminate(): void {
-      ep.onmessage = null;
-    },
-  };
-  return ep;
-}
 
 describe('solver client over the message protocol', () => {
   test('solve returns the same result as a direct call', async () => {
@@ -125,7 +105,7 @@ describe('solver client over the message protocol', () => {
   test('an endpoint error rejects every pending call and the next call restarts the endpoint', async () => {
     const mod = await modP;
     const host = new SolverHost(async () => mod);
-    const made: Array<MessageEndpoint & { delivered: number }> = [];
+    const made: TestEndpoint[] = [];
     const client = createSolverClient(() => {
       const ep = inProcess(host);
       made.push(ep);
@@ -144,7 +124,7 @@ describe('solver client over the message protocol', () => {
   test('a message that cannot be read rejects pending calls and restarts on next use', async () => {
     const mod = await modP;
     const host = new SolverHost(async () => mod);
-    const made: Array<MessageEndpoint & { delivered: number }> = [];
+    const made: TestEndpoint[] = [];
     const client = createSolverClient(() => {
       const ep = inProcess(host);
       made.push(ep);

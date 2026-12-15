@@ -172,7 +172,9 @@ describe('solve results carry the proof', () => {
     expect(r.status).toBe('failed');
     expect(r.conflicting).toEqual([]);
     expect(r.diagnostics.map((d) => d.code)).not.toContain('conflict');
-    expect(r.diagnostics.find((d) => d.code === 'not-converged')?.message).toMatch(/time limit/);
+    // Its own code, so that a stop at the time limit is never taken for a true failure to converge.
+    expect(r.diagnostics.find((d) => d.code === 'time-limit')?.message).toMatch(/time limit/);
+    expect(r.diagnostics.map((d) => d.code)).not.toContain('not-converged');
   });
 });
 

@@ -372,7 +372,6 @@ function failedSolve(
   t: { lowerMs: number; solveMs: number; t0: number },
 ): SolveResult {
   const suspects = suspectsOf(sketch, model, core.chosen, options.changed ?? []);
-  const likely = suspectText(suspects);
   const g = inputGeometry(sketch);
   const out = [...diagnostics];
   const resid = core.chosen ? core.chosen.resid : NaN;
@@ -380,7 +379,7 @@ function failedSolve(
     out.push({
       severity: 'error',
       code: 'degenerate-geometry',
-      message: `The best solution found collapses ${core.degenerate.id} (${core.degenerate.what}), which is not a valid solution. This does not prove a conflict. ${likely} The sketch is left unchanged.`,
+      message: `The best solution found collapses ${core.degenerate.id} (${core.degenerate.what}), which is not a valid solution. This does not prove a conflict. The sketch is left unchanged.`,
       constraintIds: suspects.map((s) => s.id),
       entityIds: [core.degenerate.id],
     });
@@ -388,7 +387,7 @@ function failedSolve(
     out.push({
       severity: 'error',
       code: 'solver-error',
-      message: `The solver ran out of memory on this sketch, so it could not solve it. This does not prove a conflict. ${likely} The sketch is left unchanged.`,
+      message: `The solver stopped unexpectedly on this sketch, so it could not solve it. This does not prove a conflict. The sketch is left unchanged.`,
       constraintIds: suspects.map((s) => s.id),
       entityIds: [],
     });
@@ -396,7 +395,7 @@ function failedSolve(
     out.push({
       severity: 'error',
       code: 'not-converged',
-      message: `The solver did not converge from the drawn geometry or from ${SOLVE_RESTARTS} other starting positions${Number.isFinite(resid) ? ` (largest remaining error ${resid.toExponential(2)})` : ''}. This does not prove a conflict. ${likely} The sketch is left unchanged.`,
+      message: `The solver did not converge from the drawn geometry or from ${SOLVE_RESTARTS} other starting positions${Number.isFinite(resid) ? ` (largest remaining error ${resid.toExponential(2)})` : ''}. This does not prove a conflict. The sketch is left unchanged.`,
       constraintIds: suspects.map((s) => s.id),
       entityIds: [],
     });
@@ -420,11 +419,6 @@ function failedSolve(
   };
 }
 
-function suspectText(suspects: readonly Suspect[]): string {
-  if (suspects.length === 0) return 'No constraint can be singled out.';
-  return `Likely causes, most likely first: ${suspects.map((s) => `'${s.id}' (${s.reason})`).join('; ')}.`;
-}
-
 /**
  * Likely causes of a failed solve, ranked: constraints the caller changed, then the constraints the solver reported as
  * unsatisfied, then the constraints with the largest remaining error. These are guesses, not proofs.
@@ -438,9 +432,9 @@ function suspectsOf(sketch: SketchInput, model: Model, chosen: Attempt | null, c
     seen.add(id);
     out.push({ id, reason });
   };
-  for (const id of changed) add(id, 'edited or added in this request');
+  for (const id of changed) add(id, 'changed in this edit');
   if (chosen) {
-    for (const id of conflictIds(chosen.conflicting, chosen.tagToCid)) add(id, 'the solver reported it as unsatisfied with the others');
+    for (const id of conflictIds(chosen.conflicting, chosen.tagToCid)) add(id, 'unsatisfied together with the others');
     const err = new Map<Id, number>();
     for (const { cid, row } of allRows(model, chosen.v)) {
       const id = cid.startsWith('#arc:') ? cid.slice('#arc:'.length) : cid;
@@ -450,7 +444,7 @@ function suspectsOf(sketch: SketchInput, model: Model, chosen: Attempt | null, c
       .filter(([, e]) => e > VERIFY_TOL)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
-      .forEach(([id, e]) => add(id, `largest remaining error ${e.toExponential(1)}`));
+      .forEach(([id]) => add(id, 'still off by the most after the solve'));
   }
   return out.slice(0, MAX_SUSPECTS);
 }
@@ -478,7 +472,9 @@ function stoppedResult(sketch: SketchInput, diagnostics: Diagnostic[], reason: '
     residualMax: NaN,
     diagnostics: [
       ...diagnostics,
-      { severity: 'info', code: reason === 'superseded' ? 'superseded' : 'not-converged', message, constraintIds: [], entityIds: [] },
+      reason === 'superseded'
+        ? { severity: 'info', code: 'superseded', message, constraintIds: [], entityIds: [] }
+        : { severity: 'error', code: 'time-limit', message, constraintIds: [], entityIds: [] },
     ],
     timings: { lowerMs: 0, solveMs: 0, analyzeMs: 0, totalMs },
   };

@@ -152,7 +152,7 @@ Full audit: `RESEARCH/LICENCE_AUDIT.md`.
 - Each session has its own journal slot, so leftovers from a crashed session never block the current one.
 - A copy is removed only when the same content is stored elsewhere, the same session stored newer work, the user discards or recovers it, or the documented limit on kept versions prunes it.
 - The limit on kept autosaves applies within one session. Another session's newest unsaved copy stays until the user recovers or discards it; at most 10 such copies are kept per project, and removing one beyond that is reported.
-- Saving over a file with different content keeps the replaced file as a history copy. If there is no room for it, the app asks, and the user can save anyway; a save is never impossible only because history cannot be kept.
+- Saving over a file with different content keeps the replaced file as a history copy. If there is no room for it, the app asks, and the user can save anyway; a save is never impossible only because history cannot be kept. An autosave with the same content does not count as history, because autosaves are pruned.
 - Opening a project offers every unsaved copy that differs from the saved file, newest first. Times affect the order shown, never what is kept.
 
 **Why:** revision numbers from two sessions can be equal while the content differs. Review found a sequence in which the user's latest edits were discarded because an older session had reached the same number.

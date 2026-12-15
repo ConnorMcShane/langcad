@@ -3,7 +3,7 @@ import { useStore } from 'zustand';
 import { MODEL_UNIT } from '@cad/config';
 import { appCommands } from '../commands/app-commands';
 import { commandById, type CommandId } from '../commands/commands';
-import { holdKernelRequests, modelling } from '../modelling/runtime';
+import { holdKernelRequests, modelling, sketchSolver } from '../modelling/runtime';
 import { describeSelection, type FilterKind } from '../model/selection';
 import { useWorkspace, workspaceStore, type SectionSettings } from '../state/workspace-store';
 import { Icon, type IconName } from '../ui/Icon';
@@ -27,6 +27,8 @@ function installDebugHook(viewport: SceneViewport): () => void {
     stats: () => viewport.resourceStats(),
     workspace: () => workspaceStore.getState(),
     modelling: () => modelling.getState(),
+    /** The sketch solver's counts and solve times in ms (the last and the slowest). */
+    solver: () => sketchSolver.stats,
     /** Holds each kernel request this many ms, so a rebuild runs long enough to cancel (0 restores normal speed). */
     holdKernel: (ms: number) => holdKernelRequests(ms),
     /** The bodies on screen: bounds and face keys, for checks of what the user sees. */

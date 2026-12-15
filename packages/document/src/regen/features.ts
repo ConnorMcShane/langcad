@@ -5,7 +5,9 @@
 import type { Span } from '../core/diagnostics';
 import { ExpressionError, type Env, ANGLE, LENGTH, type Dimension, evaluateQuantity } from '../expr';
 import { isKernelFailure, type Bounds, type BooleanKind, type KernelOp, type KernelResult, type PlaneFrame, type ProfileCurve, type ProfileRegion, type ShapeToken, type SubshapeAddr, type V3 } from '../contracts/kernel';
-import { isSketchUnsupported, type SolveRequest, type SolveResult, type SolverConstraintKind, type SolverEntity, type SolverConstraint } from '../contracts/solver';
+import { describeConstraint, conflictSentence, technicalDetail, TIME_LIMIT_SENTENCE, TOO_SLOW_SENTENCE, SOLVER_STOPPED_SENTENCE, unsolvedSentence } from './sketch-messages';
+import { isSketchSolverFailure, isSketchUnsupported, type SolveOptions, type SolveRequest, type SolveResult, type SolverConstraintKind, type SolverEntity, type SolverConstraint } from '../contracts/solver';
+import { canonicalJson } from '../core/canonical';
 import { curvesFromSolved, detectProfiles, regionKey, sortedUnique, type DetectedRegion, type DetectedLoop, type LoopPiece, type ProfileAnalysis, type ProfileIssue } from '../sketch/profiles';
 import { resolveRef, trackShape, type ResolveOptions, type TrackedShape } from '../provenance/provenance';
 import type {
@@ -51,7 +53,9 @@ export interface EvalContext {
   /** Kernel call, gated by supersession and counted by the regenerator. */
   readonly kernel: (op: KernelOp, inputs: readonly ShapeToken[]) => Promise<KernelResult>;
   /** Solver call, gated the same way. */
-  readonly solve: (req: SolveRequest) => Promise<SolveResult>;
+  readonly solve: (req: SolveRequest, options?: SolveOptions) => Promise<SolveResult>;
+  /** The request the sketch feature was last committed with, if any. Used only to name the constraints that changed. */
+  readonly previousSolve: (featureId: Id) => SolveRequest | undefined;
   /** The body as this feature sees it (the last writer before it, after rollback). */
   readonly bodyFor: (bodyId: Id) => BodyState | undefined;
   /** The output of an upstream feature, when that feature produced one. */
@@ -67,6 +71,13 @@ export class FeatureFailure extends Error {
     this.state = state;
   }
 }
+
+/**
+ * Failures whose cause is the moment, not the sketch: a solve that ran past its limit, a solver that stopped
+ * unexpectedly, or a solver that stopped at its own time limit. The same values may solve with another try, so
+ * the regenerator never remembers them, and everything that depends on them is solved again next time.
+ */
+export const TRANSIENT_FEATURE_CODES: ReadonlySet<string> = new Set(['SKETCH_TOO_SLOW', 'SKETCH_SOLVER_FAILED', 'SKETCH_TIME_LIMIT']);
 
 function fail(code: string, message: string, span?: Span): FeatureFailure {
   return new FeatureFailure({ state: 'error', code, message, span });
@@ -113,12 +124,48 @@ export function planeFrame(plane: PlaneRef, ctx: EvalContext): PlaneFrame {
 }
 
 /** Maps a schema constraint to the solver shape, evaluating its dimension in canonical units. */
+/** The centre and radius of a circle or arc from its stored geometry, or undefined for anything else. */
+function radialOf(entities: readonly SolverEntity[], id: string): { cx: number; cy: number; r: number } | undefined {
+  const e = entities.find((x) => x.id === id);
+  if (!e || (e.kind !== 'circle' && e.kind !== 'arc')) return undefined;
+  const c = entities.find((x) => x.id === e.center);
+  if (!c || c.kind !== 'point') return undefined;
+  if (e.kind === 'circle') return { cx: c.x, cy: c.y, r: e.radius };
+  const s = entities.find((x) => x.id === e.start);
+  if (!s || s.kind !== 'point') return undefined;
+  return { cx: c.x, cy: c.y, r: Math.hypot(s.x - c.x, s.y - c.y) };
+}
+
+/**
+ * Whether two radial curves touch from inside, from their stored geometry: the centres are closer than the larger
+ * radius. An internal tangent has centre distance |r1 - r2|, and an external one r1 + r2, so the larger radius is the
+ * test. Undefined when either curve is not a circle or arc with a centre that is in the sketch.
+ */
+export function tangentIsInternal(entities: readonly SolverEntity[], a: string, b: string): boolean | undefined {
+  const A = radialOf(entities, a);
+  const B = radialOf(entities, b);
+  if (!A || !B) return undefined;
+  return Math.hypot(A.cx - B.cx, A.cy - B.cy) < Math.max(A.r, B.r);
+}
+
+/** A tangent constraint with its internal flag derived from the stored geometry; other constraints unchanged. */
+function withDerivedInternal(k: SolverConstraintKind, entities: readonly SolverEntity[]): SolverConstraintKind {
+  if (k.kind !== 'tangent') return k;
+  const internal = tangentIsInternal(entities, k.a, k.b);
+  return internal === undefined ? k : { ...k, internal };
+}
+
 export function toSolverKind(k: SketchConstraintKind, env: Env): SolverConstraintKind {
   switch (k.kind) {
     case 'distance':
-    case 'horizontalDistance':
-    case 'verticalDistance':
       return { kind: k.kind, a: k.a, b: k.b, value: scalar(k.value, LENGTH, env) };
+    case 'horizontalDistance':
+    case 'verticalDistance': {
+      // Horizontal and vertical dimensions are positive (ADR-008). A negative one is the same dimension with its two
+      // points in the other order, so the solver receives the positive one with the points swapped.
+      const value = scalar(k.value, LENGTH, env);
+      return value < 0 ? { kind: k.kind, a: k.b, b: k.a, value: -value } : { kind: k.kind, a: k.a, b: k.b, value };
+    }
     case 'radius':
     case 'diameter':
       return { kind: k.kind, entity: k.entity, value: scalar(k.value, LENGTH, env) };
@@ -129,6 +176,27 @@ export function toSolverKind(k: SketchConstraintKind, env: Env): SolverConstrain
   }
 }
 
+/**
+ * Constraint ids whose definition differs from the previous request, or that are new. Only ranks the suspects of a failed
+ * solve; it never changes a solved result.
+ */
+export function changedConstraintIds(previous: SolveRequest, current: SolveRequest): Id[] {
+  const before = new Map(previous.constraints.map((c) => [c.id, canonicalJson(c.constraint)] as const));
+  return current.constraints.filter((c) => before.get(c.id) !== canonicalJson(c.constraint)).map((c) => c.id);
+}
+
+/**
+ * The sentence for a sketch the solver could not solve. Constraints are named by `describe` (what they are), and entities
+ * by `entityOf`. Suspects appear in one list, and a guess is never called a proof (ADR-009).
+ */
+export function notSolvedMessage(
+  res: SolveResult,
+  describe: (id: string) => string = () => 'a constraint',
+  entityOf: (id: string) => SolverEntity | undefined = () => undefined,
+): string {
+  return unsolvedSentence(res, describe, entityOf);
+}
+
 export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Outcome> {
   const frame = planeFrame(f.plane, ctx);
   const entities: SolverEntity[] = [...f.entities];
@@ -136,7 +204,7 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
   for (const c of f.constraints) {
     if (!c.enabled) continue;
     try {
-      constraints.push({ id: c.id, constraint: toSolverKind(c.constraint, ctx.values) });
+      constraints.push({ id: c.id, constraint: withDerivedInternal(toSolverKind(c.constraint, ctx.values), entities) });
     } catch (err) {
       if (err instanceof ExpressionError) {
         throw new FeatureFailure({ state: 'error', code: err.code, message: `constraint ${c.id}: ${err.message}`, span: err.span, constraintIds: [c.id] });
@@ -144,23 +212,52 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
       throw err;
     }
   }
+  const request: SolveRequest = { entities, constraints };
+  // Plain names for the messages: what each constraint and entity is, from the request the solver sees.
+  const described = new Map(constraints.map((c) => [c.id, describeConstraint(c.constraint)]));
+  const describe = (id: string): string => described.get(id) ?? 'a constraint';
+  const entityById = new Map(entities.map((e) => [e.id, e]));
+  const entityOf = (id: string): SolverEntity | undefined => entityById.get(id);
+  const previous = ctx.previousSolve(f.id);
+  const changed = previous ? changedConstraintIds(previous, request) : [];
   let res: SolveResult;
   try {
-    res = await ctx.solve({ entities, constraints });
+    res = await ctx.solve(request, changed.length > 0 ? { changed } : undefined);
   } catch (err) {
     // A solver that cannot handle this sketch says so, and the feature is unsupported, not failed.
     if (isSketchUnsupported(err)) throw unsupported(`sketch: ${err.reason}`);
+    // Too slow or stopped: the sketch is unchanged and nothing was proved, so the feature fails with a plain message.
+    if (isSketchSolverFailure(err)) {
+      const tooSlow = err.reason === 'TIMED_OUT';
+      throw new FeatureFailure({
+        state: 'error',
+        code: tooSlow ? 'SKETCH_TOO_SLOW' : 'SKETCH_SOLVER_FAILED',
+        message: tooSlow ? TOO_SLOW_SENTENCE : SOLVER_STOPPED_SENTENCE,
+        detail: err.message,
+      });
+    }
     throw err;
   }
   if (res.status === 'conflicting') {
+    const proof = res.diagnostics.find((d) => d.code === 'CONFLICT');
     throw new FeatureFailure({
       state: 'error',
       code: 'SKETCH_CONFLICT',
-      message: `conflicting constraints: ${res.conflicting.join(', ')}`,
+      message: conflictSentence(res.conflicting.map(describe)),
+      detail: proof?.message,
       constraintIds: res.conflicting,
     });
   }
-  if (res.status === 'failed') throw fail('SKETCH_NOT_SOLVED', 'the sketch solver did not converge');
+  if (res.status === 'failed') {
+    const limit = res.diagnostics.find((d) => d.code === 'TIME_LIMIT');
+    if (limit) throw new FeatureFailure({ state: 'error', code: 'SKETCH_TIME_LIMIT', message: TIME_LIMIT_SENTENCE, detail: limit.message });
+    throw new FeatureFailure({
+      state: 'error',
+      code: 'SKETCH_NOT_SOLVED',
+      message: unsolvedSentence(res, describe, entityOf),
+      detail: technicalDetail(res),
+    });
+  }
 
   let analysis: ProfileAnalysis;
   try {
@@ -170,6 +267,7 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
   }
   const sketch: SketchOutput = {
     frame,
+    request,
     status: res.status,
     dof: res.dof,
     redundant: res.redundant,

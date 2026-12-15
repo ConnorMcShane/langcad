@@ -16,7 +16,7 @@ export function statusText(s: Pick<ModellingState, 'busy' | 'status' | 'error' |
     return `Failed: ${why}.${cause} The last valid model is still shown.${restarts}`;
   }
   const n = Object.keys(s.bodies).length;
-  const sketches = s.document.features.some((f) => f.kind === 'sketch') ? ' Sketches are shown as stored.' : '';
+  const sketches = s.document.features.some((f) => f.kind === 'sketch') ? ' Sketches are solved from their constraints; a sketch that cannot be solved is reported as a failure.' : '';
   return `${n} ${n === 1 ? 'body' : 'bodies'} shown. All features built.${sketches}${restarts}`;
 }
 
