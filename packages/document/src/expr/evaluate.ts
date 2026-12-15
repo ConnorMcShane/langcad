@@ -196,8 +196,17 @@ function evaluateBinary(node: Extract<Node, { type: 'binary' }>, env: Env): Valu
   }
 }
 
-/** Evaluates a syntax tree in an environment of named values. */
+/**
+ * Evaluates a syntax tree in an environment of named values. A numeric result that is not finite
+ * (overflow, or a division that produced infinity) is NON_FINITE, at the span of the node.
+ */
 export function evaluate(node: Node, env: Env): Value {
+  const v = evaluateNode(node, env);
+  if (v.kind === 'num' && !Number.isFinite(v.value)) throw new ExpressionError('NON_FINITE', 'result is not a finite number', node.span);
+  return v;
+}
+
+function evaluateNode(node: Node, env: Env): Value {
   switch (node.type) {
     case 'num':
       return { kind: 'num', value: node.value, dim: node.dim };

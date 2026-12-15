@@ -46,7 +46,10 @@ function tokenize(src: string): Tok[] {
       const m = NUMBER_RE.exec(src);
       const text = m![0];
       i += text.length;
-      out.push({ k: 'num', text, value: Number(text), span: { start, end: i } });
+      const value = Number(text);
+      // A literal such as 1e400 is not a number. Refuse it here, where its span is known.
+      if (!Number.isFinite(value)) throw new ExpressionError('NON_FINITE', 'number literal is too large', { start, end: i });
+      out.push({ k: 'num', text, value, span: { start, end: i } });
       continue;
     }
     if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c === '_') {
