@@ -152,11 +152,15 @@ describe('profile detection: errors', () => {
     expect(regions.map((r) => r.outer.entities.join(','))).toEqual(['e1,e2,e3,e4']);
   });
 
-  it('a rectangle whose top edge crosses its own bottom-right diagonal is self-intersecting', () => {
+  it('a rectangle whose top edge crosses its own bottom-right diagonal is self-intersecting, and its two triangles are regions', () => {
+    // Crossings are split, not excluded (P0-27 review). The bowtie's two triangles are closed
+    // minimal faces of the arrangement, so each is a region with area 25.
     const curves = [line('b1', 0, 0, 10, 0), line('b2', 10, 0, 0, 10), line('b3', 0, 10, 10, 10), line('b4', 10, 10, 0, 0)];
     const { regions, issues } = detectProfiles(curves);
-    expect(regions).toEqual([]);
     expect(issues.some((i) => i.code === 'SELF_INTERSECTING')).toBe(true);
+    expect(regions).toHaveLength(2);
+    expect(regions.map((r) => r.area).sort((a, b) => a - b)).toEqual([25, 25]);
+    expect(regions.every((r) => r.holes.length === 0)).toBe(true);
   });
 
   it('collinear overlapping lines are an OVERLAP error', () => {

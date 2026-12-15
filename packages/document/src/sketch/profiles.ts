@@ -1,19 +1,27 @@
 // Closed regions with holes, detected from solved sketch curves (pure geometry, no kernel).
 //
-// Method:
-//   1. Pairwise intersections. Crossings and overlaps are errors, and the curves involved are
-//      left out of the region search (the issue names them). A touch (an endpoint on another
-//      curve, or tangent contact) splits the curves at that point; a shared endpoint does nothing.
+// Method (the planar arrangement of the curves):
+//   1. Pairwise intersections. A crossing is reported (SELF_INTERSECTING) and does not remove
+//      either curve. An overlap is split at the ends of the shared stretch. A tangent touch splits
+//      the curves at the touch point. A shared endpoint does nothing.
 //   2. Curves are split at their split points into pieces. Circles always split at angle 0 and
-//      π, so every piece is a plain arc between two vertices.
-//   3. Vertices are merged by distance (POINT_TOL). Pieces that dangle (a vertex with one piece)
-//      are pruned and reported as OPEN_PROFILE, along with their entity ids.
+//      pi, so every piece is a plain arc between two vertices.
+//   3. Vertices are merged by distance (POINT_TOL). Pieces that meet another piece between the
+//      same vertices with the same midpoint are coincident. Opposite directions are the two sides
+//      of a shared edge: one graph edge, with the other piece as its twin. The same direction puts
+//      two pieces on one side: an OVERLAP. Pieces that dangle are pruned and reported as
+//      OPEN_PROFILE.
 //   4. Planar face tracing on the half-edge graph. Faces that have positive area are bounded
 //      face outers (counter-clockwise walks). Clockwise simple cycles are hole boundaries, and
 //      each belongs to the smallest outer that contains it. Clockwise cycles inside no outer
-//      bound the unbounded face and are dropped.
-//   5. Each bounded face is a region: an outer loop plus its holes. Loops are identified by the
-//      sorted sketch entity ids that bound them, which is what features store.
+//      bound the unbounded face and are dropped. Every bounded face is a region: the minimal
+//      closed faces of the arrangement, so two circles that cross give three regions.
+//   5. Loops are identified by piece ids (the region key is made of them). An entity whose every
+//      piece is in a loop is named by the entity id. Part of an entity is named `entity.index`,
+//      where index is the piece's position among the entity's surviving pieces, by parameter.
+//      Ids are stable while the geometry is unchanged. Moving a crossing changes the split points,
+//      and with them the piece indices, so the keys of the affected regions change too.
+//      A shared edge is one geometric edge, but each side's loop names the piece on its own side.
 //
 // Splines are approximated by the polyline through their solved control points.
 
@@ -23,6 +31,8 @@ import {
   dist,
   intersectShapes,
   isClosed,
+  onShape,
+  paramOf,
   type Pt,
   POINT_TOL,
   pointAt,
@@ -46,6 +56,8 @@ export type LoopCurve =
 
 export interface LoopPiece {
   readonly entity: string;
+  /** The id this piece is known by in region keys: the entity, or `entity.index` for part of it. */
+  readonly id: string;
   /** Position of this piece among the pieces of its entity, by parameter. */
   readonly index: number;
   /** How many pieces the entity has in the whole sketch. 1 means the label needs no suffix. */
@@ -54,7 +66,7 @@ export interface LoopPiece {
 }
 
 export interface DetectedLoop {
-  /** Sorted, unique sketch entity ids that bound the loop. */
+  /** Sorted, unique piece ids that bound the loop (see LoopPiece.id). */
   readonly entities: readonly string[];
   readonly pieces: readonly LoopPiece[];
 }
@@ -158,6 +170,11 @@ interface Edge {
   readonly t1: number;
   readonly u: number;
   readonly v: number;
+  /**
+   * A shared edge: the piece of the other side, which runs the opposite way between the same
+   * vertices. The two pieces are one edge of the graph. Each side's loop names its own piece.
+   */
+  twin?: Edge;
 }
 
 interface Cycle {
@@ -172,37 +189,58 @@ function fail(code: ProfileIssueCode, entities: readonly string[], message: stri
   return point ? { code, entities: sortedUnique(entities), point, message } : { code, entities: sortedUnique(entities), message };
 }
 
-/** Detects closed regions with holes, and reports open, crossing, overlapping and degenerate input. */
-export function detectProfiles(curves: readonly SolvedCurve[]): ProfileAnalysis {
-  const issues: ProfileIssue[] = [];
-  const bad = new Set<string>();
+function midpoint(e: Edge): Pt {
+  return pointAt(e.shape, (e.t0 + e.t1) / 2);
+}
 
-  // Pass 1: crossings and overlaps. Those curves take no part in the region search.
-  for (let i = 0; i < curves.length; i++) {
-    for (let j = i + 1; j < curves.length; j++) {
-      const A = curves[i]!;
-      const B = curves[j]!;
-      const r = intersectShapes(A.shape, B.shape);
-      if (r.overlap) {
-        bad.add(A.id);
-        bad.add(B.id);
-        issues.push(fail('OVERLAP', [A.id, B.id], `${A.id} and ${B.id} lie on top of each other`));
-      }
-      for (const h of r.hits) {
-        if (atEnd(A.shape, h.p) || atEnd(B.shape, h.p)) continue;
-        if (h.tangent) continue;
-        if (crossingAngle(A.shape, h.ta, B.shape, h.tb) <= 1e-9) continue;
-        bad.add(A.id);
-        bad.add(B.id);
-        issues.push(fail('SELF_INTERSECTING', [A.id, B.id], `${A.id} crosses ${B.id}`, h.p));
+/**
+ * Coincident pieces. Two pieces between the same vertices with the same midpoint lie on one
+ * curve. Opposite directions are the two sides of a shared edge, so they become one edge with a
+ * twin. The same direction puts two pieces on one side: an OVERLAP, and both are dropped. Three
+ * or more coincident pieces are also an OVERLAP.
+ */
+function mergeCoincident(raw: readonly Edge[], issues: ProfileIssue[]): Edge[] {
+  const groups = new Map<string, Edge[]>();
+  for (const e of raw) {
+    const key = `${Math.min(e.u, e.v)}|${Math.max(e.u, e.v)}`;
+    groups.set(key, [...(groups.get(key) ?? []), e]);
+  }
+  const out: Edge[] = [];
+  for (const list of groups.values()) {
+    const clusters: Edge[][] = [];
+    for (const e of list) {
+      const m = midpoint(e);
+      const c = clusters.find((cl) => dist(midpoint(cl[0]!), m) <= POINT_TOL);
+      if (c) c.push(e);
+      else clusters.push([e]);
+    }
+    for (const cl of clusters) {
+      const [a, b] = cl;
+      if (cl.length === 1) {
+        out.push(a!);
+      } else if (cl.length === 2 && a!.u !== a!.v && b!.u === a!.v && b!.v === a!.u) {
+        a!.twin = b;
+        out.push(a!);
+      } else {
+        const ids = cl.map((e) => e.entity);
+        issues.push(fail('OVERLAP', ids, `${sortedUnique(ids).join(' and ')} lie on top of each other`));
       }
     }
   }
-  const good = curves.filter((c) => !bad.has(c.id));
+  return out;
+}
+
+/**
+ * Detects closed regions with holes, and reports open, crossing, overlapping and degenerate input.
+ * Crossings and overlaps do not remove curves: the curves are split there, and the regions are
+ * the minimal closed faces of the resulting planar arrangement.
+ */
+export function detectProfiles(curves: readonly SolvedCurve[]): ProfileAnalysis {
+  const issues: ProfileIssue[] = [];
 
   // Degenerate curves (zero-length lines, zero-sweep arcs) cannot bound anything.
   const usable: SolvedCurve[] = [];
-  for (const c of good) {
+  for (const c of curves) {
     const s = c.shape;
     if (s.kind === 'line' && dist(s.a, s.b) <= POINT_TOL) {
       issues.push(fail('DEGENERATE', [c.id], `${c.id} has zero length`));
@@ -213,30 +251,49 @@ export function detectProfiles(curves: readonly SolvedCurve[]): ProfileAnalysis 
     }
   }
 
-  // Pass 2: split points from touches (endpoint on a curve, or tangent contact).
-  const splits: number[][] = usable.map((c) => (isClosed(c.shape) ? [0, 0.5, 1] : [0, 1]));
+  // Pass 1: pairwise. A crossing is reported. An overlap is noted, and split at its ends in pass 2.
+  const pairs: { i: number; j: number; overlap: boolean; hits: ReturnType<typeof intersectShapes>['hits'] }[] = [];
   for (let i = 0; i < usable.length; i++) {
     for (let j = i + 1; j < usable.length; j++) {
       const A = usable[i]!;
       const B = usable[j]!;
-      for (const h of intersectShapes(A.shape, B.shape).hits) {
-        const aEnd = atEnd(A.shape, h.p);
-        const bEnd = atEnd(B.shape, h.p);
-        if (aEnd && bEnd) continue;
-        if (!aEnd) splits[i]!.push(h.ta);
-        if (!bEnd) splits[j]!.push(h.tb);
+      const r = intersectShapes(A.shape, B.shape);
+      pairs.push({ i, j, overlap: r.overlap, hits: r.hits });
+      for (const h of r.hits) {
+        if (atEnd(A.shape, h.p) || atEnd(B.shape, h.p)) continue;
+        if (h.tangent) continue;
+        if (crossingAngle(A.shape, h.ta, B.shape, h.tb) <= 1e-9) continue;
+        issues.push(fail('SELF_INTERSECTING', [A.id, B.id], `${A.id} crosses ${B.id}`, h.p));
       }
     }
   }
 
-  // Pieces and vertices.
+  // Pass 2: split points. Every hit that is not a shared endpoint splits both curves. Along an
+  // overlap, every end of one curve that lies on the other splits the other.
+  const splits: number[][] = usable.map((c) => (isClosed(c.shape) ? [0, 0.5, 1] : [0, 1]));
+  for (const { i, j, overlap, hits } of pairs) {
+    const A = usable[i]!;
+    const B = usable[j]!;
+    for (const h of hits) {
+      const aEnd = atEnd(A.shape, h.p);
+      const bEnd = atEnd(B.shape, h.p);
+      if (aEnd && bEnd) continue;
+      if (!aEnd) splits[i]!.push(h.ta);
+      if (!bEnd) splits[j]!.push(h.tb);
+    }
+    if (overlap) {
+      for (const p of [pointAt(A.shape, 0), pointAt(A.shape, 1)]) if (onShape(B.shape, p)) splits[j]!.push(paramOf(B.shape, p));
+      for (const p of [pointAt(B.shape, 0), pointAt(B.shape, 1)]) if (onShape(A.shape, p)) splits[i]!.push(paramOf(A.shape, p));
+    }
+  }
+
+  // Pieces and vertices. Vertices are merged by distance.
   const verts: Pt[] = [];
   const vertexOf = (p: Pt): number => {
     for (let k = 0; k < verts.length; k++) if (dist(verts[k]!, p) <= POINT_TOL) return k;
     verts.push(p);
     return verts.length - 1;
   };
-  const pieceCount = new Map<string, number>();
   const rawEdges: Edge[] = [];
   usable.forEach((c, i) => {
     const ts = [...new Set(splits[i]!.map((t) => Math.round(t * 1e9) / 1e9))].sort((a, b) => a - b);
@@ -244,18 +301,13 @@ export function detectProfiles(curves: readonly SolvedCurve[]): ProfileAnalysis 
     for (const t of ts) if (cleaned.length === 0 || t - cleaned[cleaned.length - 1]! > 1e-9) cleaned.push(t);
     if (cleaned[0]! > 0) cleaned.unshift(0);
     if (cleaned[cleaned.length - 1]! < 1) cleaned.push(1);
-    let made = 0;
     for (let k = 0; k + 1 < cleaned.length; k++) {
       const t0 = cleaned[k]!;
       const t1 = cleaned[k + 1]!;
       rawEdges.push({ entity: c.id, shape: c.shape, t0, t1, u: vertexOf(pointAt(c.shape, t0)), v: vertexOf(pointAt(c.shape, t1)) });
-      made++;
     }
-    pieceCount.set(c.id, made);
   });
-
-  // A closed spline is one piece from a vertex to itself. Tracing handles such self-loops.
-  let edges = rawEdges;
+  const edges = mergeCoincident(rawEdges, issues);
 
   // Prune dangling pieces (repeatedly): these are open profiles.
   const alive = edges.map(() => true);
@@ -278,6 +330,7 @@ export function detectProfiles(curves: readonly SolvedCurve[]): ProfileAnalysis 
     alive[k] = false;
     const e = edges[k]!;
     dangling.add(e.entity);
+    if (e.twin) dangling.add(e.twin.entity);
     deg[e.u]!--;
     deg[e.v]!--;
     for (const y of [e.u, e.v]) if (deg[y] === 1) queue.push(y);
@@ -285,29 +338,35 @@ export function detectProfiles(curves: readonly SolvedCurve[]): ProfileAnalysis 
   for (const id of [...dangling].sort()) {
     issues.push(fail('OPEN_PROFILE', [id], `${id} is not part of a closed loop`));
   }
-  edges = edges.filter((_, k) => alive[k]);
+  const live = edges.filter((_, k) => alive[k]);
 
-  // Piece index among an entity's pieces, by parameter. Labels depend on it.
-  const pieceIndex = new Map<Edge, number>();
+  // Every surviving piece of the sketch (a shared edge contributes both of its pieces), with its
+  // index among the pieces of its entity, by parameter. Piece ids and labels depend on these.
+  const pieces: Edge[] = live.flatMap((e) => (e.twin ? [e, e.twin] : [e]));
   const byEntity = new Map<string, Edge[]>();
-  for (const e of edges) {
-    const list = byEntity.get(e.entity) ?? [];
-    list.push(e);
-    byEntity.set(e.entity, list);
-  }
+  for (const p of pieces) byEntity.set(p.entity, [...(byEntity.get(p.entity) ?? []), p]);
+  const pieceIndex = new Map<Edge, number>();
   for (const list of byEntity.values()) {
-    list.sort((a, b) => a.t0 - b.t0).forEach((e, k) => pieceIndex.set(e, k));
+    list.sort((a, b) => a.t0 - b.t0).forEach((p, k) => pieceIndex.set(p, k));
   }
+  const countOf = (entity: string): number => byEntity.get(entity)?.length ?? 0;
 
-  // Half-edges and their sorted outgoing lists.
-  const heCount = edges.length * 2;
-  const heStart = (h: number): number => (h % 2 === 0 ? edges[h >> 1]!.u : edges[h >> 1]!.v);
-  const heEnd = (h: number): number => (h % 2 === 0 ? edges[h >> 1]!.v : edges[h >> 1]!.u);
+  // Half-edges. Half-edge 2k is edge k from u to v, 2k+1 from v to u. The piece that bounds a
+  // half-edge is the edge itself, or for a shared edge, its twin on the backward side. Its
+  // direction is the traversal direction, so the twin is always walked forward.
+  const heCount = live.length * 2;
+  const piece = (h: number): Edge => {
+    const e = live[h >> 1]!;
+    return h % 2 === 0 ? e : (e.twin ?? e);
+  };
+  const loopForward = (h: number): boolean => h % 2 === 0 || live[h >> 1]!.twin !== undefined;
+  const heStart = (h: number): number => (h % 2 === 0 ? live[h >> 1]!.u : live[h >> 1]!.v);
+  const heEnd = (h: number): number => (h % 2 === 0 ? live[h >> 1]!.v : live[h >> 1]!.u);
   // Direction of a half-edge as seen from its start vertex, taken from a short probe along the
   // piece rather than from the tangent. Two pieces that leave a vertex tangent to each other
   // (a circle touching a line) differ only in curvature, which a probe sees and a tangent does not.
   const heAngle = (h: number): number => {
-    const e = edges[h >> 1]!;
+    const e = live[h >> 1]!;
     const forward = h % 2 === 0;
     const v = pointAt(e.shape, forward ? e.t0 : e.t1);
     const probeT = forward ? e.t0 + probeStep(e) : e.t1 - probeStep(e);
@@ -332,7 +391,7 @@ export function detectProfiles(curves: readonly SolvedCurve[]): ProfileAnalysis 
   };
 
   const heSamples = (h: number): Pt[] => {
-    const e = edges[h >> 1]!;
+    const e = live[h >> 1]!;
     const pts = h % 2 === 0 ? sampleRange(e.shape, e.t0, e.t1) : sampleRange(e.shape, e.t0, e.t1).reverse();
     return pts;
   };
@@ -357,12 +416,12 @@ export function detectProfiles(curves: readonly SolvedCurve[]): ProfileAnalysis 
         const s = heSamples(h);
         for (let k = samples.length === 0 ? 0 : 1; k < s.length; k++) samples.push(s[k]!);
       }
-      const area = cyc.reduce((acc, h) => acc + heArea(edges[h >> 1]!, h % 2 === 0), 0);
+      const area = cyc.reduce((acc, h) => acc + heArea(piece(h), loopForward(h)), 0);
       if (samples.length > 1 && dist(samples[0]!, samples[samples.length - 1]!) > POINT_TOL) {
         // A simple cycle closes by construction; this check guards against a broken walk.
         throw new Error('internal: a profile cycle did not close');
       }
-      const edgeKey = sortedUnique(cyc.map((h) => edges[h >> 1]!.entity)).join(',');
+      const edgeKey = sortedUnique(cyc.map((h) => piece(h).entity)).join(',');
       cycles.push({ hes: cyc, area, samples, edgeKey: `${edgeKey}#${cyc.map((h) => h >> 1).sort((a, b) => a - b).join(',')}` });
     }
   }
@@ -382,16 +441,27 @@ export function detectProfiles(curves: readonly SolvedCurve[]): ProfileAnalysis 
     if (best) holesOf.get(best)!.push(w);
   }
 
+  // A loop names an entity when it uses every piece of it, and a single piece otherwise.
   const toLoop = (cyc: Cycle): DetectedLoop => {
-    const pieces: LoopPiece[] = cyc.hes.map((h) => {
-      const e = edges[h >> 1]!;
-      const forward = h % 2 === 0;
-      const count = pieceCount.get(e.entity) ?? 1;
-      return { entity: e.entity, index: pieceIndex.get(e) ?? 0, count, curve: loopCurve(e, forward) };
+    const used = new Map<string, Set<Edge>>();
+    for (const h of cyc.hes) {
+      const p = piece(h);
+      used.set(p.entity, (used.get(p.entity) ?? new Set<Edge>()).add(p));
+    }
+    const loopPieces: LoopPiece[] = cyc.hes.map((h) => {
+      const p = piece(h);
+      const index = pieceIndex.get(p) ?? 0;
+      const whole = used.get(p.entity)!.size === countOf(p.entity);
+      return {
+        entity: p.entity,
+        index,
+        count: countOf(p.entity),
+        id: whole ? p.entity : pieceId(p.entity, index),
+        curve: loopCurve(p, loopForward(h)),
+      };
     });
-    const merged = mergeFullCircle(pieces, byEntity);
-    const entities = sortedUnique(merged.map((p) => p.entity));
-    return { entities, pieces: merged };
+    const merged = mergeFullCircle(loopPieces);
+    return { entities: sortedUnique(merged.map((p) => p.id)), pieces: merged };
   };
 
   const regions: DetectedRegion[] = outers.map((o) => {
@@ -415,6 +485,11 @@ export function detectProfiles(curves: readonly SolvedCurve[]): ProfileAnalysis 
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
   return { regions: finalRegions, issues: sortIssues(issues) };
+}
+
+/** The id of one piece of an entity, used in region keys when a loop takes part of the entity. */
+export function pieceId(entity: string, index: number): string {
+  return `${entity}.${index}`;
 }
 
 function sortIssues(issues: ProfileIssue[]): ProfileIssue[] {
@@ -542,14 +617,12 @@ function loopCurve(e: Edge, forward: boolean): LoopCurve {
   return { kind: 'spline', points: ordered.map((p) => [p.x, p.y] as const) };
 }
 
-/** Two pieces that together are one whole circle become one circle curve. */
-function mergeFullCircle(pieces: LoopPiece[], byEntity: Map<string, Edge[]>): LoopPiece[] {
+/** Two arcs that together make a whole circle become one circle curve. */
+function mergeFullCircle(pieces: LoopPiece[]): LoopPiece[] {
   if (pieces.length !== 2) return pieces;
   const [p, q] = pieces as [LoopPiece, LoopPiece];
-  if (p.entity !== q.entity || p.count !== 2) return pieces;
-  const list = byEntity.get(p.entity);
-  const shape = list?.[0]?.shape;
-  if (!shape || shape.kind !== 'arc' || !isClosed(shape)) return pieces;
+  if (p.entity !== q.entity || p.id !== q.id || p.id !== p.entity) return pieces;
   if (p.curve.kind !== 'arc' || q.curve.kind !== 'arc') return pieces;
-  return [{ entity: p.entity, index: 0, count: 1, curve: { kind: 'circle', center: p.curve.center, radius: p.curve.radius } }];
+  if (Math.abs(Math.abs(p.curve.sweep) + Math.abs(q.curve.sweep) - Math.PI * 2) > 1e-9) return pieces;
+  return [{ entity: p.entity, index: 0, count: 1, id: p.entity, curve: { kind: 'circle', center: p.curve.center, radius: p.curve.radius } }];
 }
