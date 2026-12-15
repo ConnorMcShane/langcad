@@ -10,10 +10,10 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P2-01b solver in the document | own worktree | `solver-engineer` | building: adapter, hard time limit, interim solver removed |
-| P6-03 chat panel | `worktree-agent-aeeff89bddeebf032` 04009cb | reviewer `a1f982120f14de844` | confirming the fixes, then merge |
-| P2-02 feature tree | `worktree-agent-afee2cd09f866e3ab`, was 01c8e2f | author `afee2cd09f866e3ab`, then reviewer `a75d483c882729d38` | fixing: fillet, chamfer and shell could not be created by picking; two weakened tests to restore; visual faults |
-| P2-03a saving | `worktree-agent-af3825a03bfdb7b9d`, was 69d582b | author `af3825a03bfdb7b9d`, then reviewer `abcb7e53259182c27` | two fixes for when storage is full; take-over of a frozen tab if small |
+| P2-01b solver in the document | `worktree-agent-a2d58ea228996ae9a` b304a07 | `reviewer` | review |
+| OPS-01, OPS-02 | own worktree | `implementer` | free test ports per run, saved settings migration, true privacy wording |
+| P2-02 feature tree | `worktree-agent-afee2cd09f866e3ab` 9ea6703 | integrator | approved, merging |
+| P2-03a saving | `worktree-agent-af3825a03bfdb7b9d`, was 9cc8716 | author `af3825a03bfdb7b9d`, then reviewer `abcb7e53259182c27` | reworking how copies are identified (ADR-011), with a randomised no-loss test |
 
 Then: P3-02 once P2-01b is merged; P2-03b once saving is merged.
 
@@ -77,10 +77,12 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | P3-02 | Connect sketch mode to the document and solver: constraints, dimensions, dragging, DOF colours | `frontend-engineer` | P2-01b, P3-01 | blocked |
 | P2-03a | `packages/persistence`: local autosave, recovery, project files | `parametric-engineer` | P0-27 | fixing review findings |
 | P2-03b | Save, open and export in the app; STL and STEP from the kernel | `kernel-engineer` | P2-01a, P2-03a | blocked |
-| P6-03 | Assistant chat panel connected to the local backend, chat only | `ai-engineer` | P6-01 | running |
+| P6-03 | Assistant chat panel connected to the local backend, chat only | `ai-engineer` | P6-01 | merged 62592ca |
 | P6-02 | CAD tools for the assistant. First: the modelling controller needs a per-document edit lock held until every started edit settles, including after `tool_unsettled` | `ai-engineer` | P2-01a, P6-01 | blocked |
-| OPS-01 | Let test servers pick free ports, so agents can run `npm run check` at the same time (5199, 5210 and 5220 are fixed today and have cost several reruns) | `implementer` | a free slot | ready |
-| OPS-02 | The app logs "State loaded from storage couldn't be migrated" in e2e. Find which saved setting is dropped when its version changes, and migrate it instead | `frontend-engineer` | a free slot | ready |
+| OPS-01 | Free test ports per run | `implementer` | - | building |
+| OPS-02 | Migrate saved settings instead of dropping them; privacy wording true with cloud models | `implementer` | - | building |
+| P2-03c | Take over a project held by a frozen tab: Web Locks `steal`, old token revoked, the old tab's unsaved edits kept as a recovery copy. Two-page Chromium test | `parametric-engineer` | P2-03a | blocked |
+| P2-02b | Feature panel visual pass: fillet and chamfer toolbar icons still look the same in the 250 and 400 px screenshots; parameter names truncated at 250 px and below; "Fade when solid" hardly fades; tooltips clipped at the window edge; icons over the Built badge while renaming; unrounded numbers; repeated red and grey messages; revolve axes to be described and highlighted. Tests: cover a kernel failure marking its feature Failed again, correct the chamfer volume comment in feature-picks.spec.ts (the chamfer follows the tangent chain), and test Cancel during a dialog preview | `frontend-engineer` | P2-02 | blocked |
 | QA-01 | End-to-end: sketch, constrain, extrude, cut, fillet, change a parameter, save, reopen | `qa-engineer` | P2-02, P3-02 | blocked |
 | P6-01 | `packages/ai` types and `apps/server` with llama.cpp, Anthropic and OpenAI adapters | `ai-engineer` | - | merged (c2e0b66) |
 | REL-01 | Licence duties from ADR-007 | `implementer` | before release | blocked |

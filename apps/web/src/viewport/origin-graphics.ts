@@ -1,3 +1,4 @@
+import type { OriginPlanesMode } from '../state/workspace-store';
 import {
   BufferGeometry,
   CanvasTexture,
@@ -79,6 +80,8 @@ export class OriginGraphics {
   private readonly tracker: ResourceTracker;
   private highlights: HighlightMap = {};
   private bodiesPresent = false;
+  /** 'auto' fades the plane fills once a body exists; 'show' keeps them; 'hide' removes the planes from view and from picking. */
+  private planesMode: OriginPlanesMode = 'auto';
 
   constructor(scene: Scene, tracker: ResourceTracker, palette: ViewportPalette) {
     this.tracker = tracker;
@@ -150,6 +153,13 @@ export class OriginGraphics {
     this.applyHighlights();
   }
 
+  /** The user's choice from the feature tree: fade (auto), show or hide the origin planes. */
+  setPlanesMode(mode: OriginPlanesMode): void {
+    if (mode === this.planesMode) return;
+    this.planesMode = mode;
+    this.applyHighlights();
+  }
+
   /** Applies hover and selection highlights. Ids that are not listed are idle. */
   setHighlights(map: HighlightMap): void {
     this.highlights = map;
@@ -158,6 +168,7 @@ export class OriginGraphics {
 
   /** Returns the reference id under the ray and the distance to it, or null. */
   pick(raycaster: Raycaster): { id: ReferenceId; distance: number } | null {
+    if (this.planesMode === 'hide') return null;
     const hits: Intersection[] = raycaster.intersectObjects(this.pickables, false);
     const first = hits[0];
     if (!first) return null;
@@ -175,7 +186,9 @@ export class OriginGraphics {
       const color = state === 'selected' ? palette.highlight : state === 'hover' ? palette.hover : base;
       plane.fill.color.setHex(color);
       plane.fill.opacity = state === 'selected' ? 0.26 : state === 'hover' ? 0.17 : 0.07;
-      plane.fill.visible = !this.bodiesPresent || state !== 'idle';
+      const fading = this.planesMode === 'auto' && this.bodiesPresent && state === 'idle';
+      plane.fill.visible = this.planesMode !== 'hide' && !fading;
+      plane.edges.visible = this.planesMode !== 'hide';
       plane.edgeMaterial.color.setHex(state === 'idle' ? base : color);
       plane.edgeMaterial.opacity = state === 'idle' ? 0.45 : 0.95;
     }

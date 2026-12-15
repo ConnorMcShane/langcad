@@ -67,8 +67,8 @@ test.describe('sketch solver', () => {
     expect(before.solves).toBeGreaterThanOrEqual(1);
     expect(before.failures + before.timeouts).toBe(0);
 
-    await page.getByTestId('width-input').fill('50');
-    await page.getByTestId('width-input').press('Enter');
+    await page.getByTestId('param-expr-width').fill('50 mm');
+    await page.getByTestId('param-expr-width').press('Enter');
     await expect.poll(() => debug(page).maxX()).toBeCloseTo(50, 3);
     await expect(page.getByTestId('part-status')).toContainText('Sketches are solved from their constraints');
     const after = await debug(page).solver();

@@ -50,9 +50,39 @@ export const UNITS: Readonly<Record<string, UnitDef>> = {
   cm: { dim: LENGTH, factor: 10 },
   m: { dim: LENGTH, factor: 1000 },
   in: { dim: LENGTH, factor: 25.4 },
+  ft: { dim: LENGTH, factor: 304.8 },
   rad: { dim: ANGLE, factor: 1 },
   deg: { dim: ANGLE, factor: Math.PI / 180 },
 };
+
+/**
+ * Units of other physical quantities. The model has no such dimension, so these are named in a message rather than
+ * computed: "kg is a mass unit, not a length".
+ */
+export const OTHER_UNIT_KINDS: Readonly<Record<string, string>> = {
+  kg: 'mass',
+  g: 'mass',
+  lb: 'mass',
+  s: 'time',
+  min: 'time',
+  h: 'time',
+};
+
+/**
+ * The words for a unit that cannot be used in a field of the expected dimension. `code` is the expression error code.
+ * Lengths and angles name the units they take, so the user knows what to type instead.
+ */
+export function unitProblemText(code: 'WRONG_UNIT' | 'UNKNOWN_UNIT', message: string, expected: Dimension): string {
+  if (dimEquals(expected, LENGTH)) {
+    const hint = 'Lengths use mm, cm, m, in or ft.';
+    return code === 'WRONG_UNIT' ? `${message}, not a length. ${hint}` : `${message}. ${hint}`;
+  }
+  if (dimEquals(expected, ANGLE)) {
+    const hint = 'Angles use deg or rad.';
+    return code === 'WRONG_UNIT' ? `${message}, not an angle. ${hint}` : `${message}. ${hint}`;
+  }
+  return message;
+}
 
 export function isUnitSymbol(s: string): boolean {
   return Object.prototype.hasOwnProperty.call(UNITS, s);

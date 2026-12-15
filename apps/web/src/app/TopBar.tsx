@@ -27,7 +27,7 @@ export function TopBar() {
         </span>
         <span className="brand-name">{PRODUCT_NAME}</span>
         <span className="topbar-sep" aria-hidden="true" />
-        <span className="doc-name" title="This document is not saved yet. Save and open arrive in a later mission.">
+        <span className="doc-name" title="This document is not saved yet. Saving and opening files are not available in this version.">
           {docName}
         </span>
       </div>

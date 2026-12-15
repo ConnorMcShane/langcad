@@ -380,9 +380,15 @@ describe('providers and local model routes', () => {
     const s = await call(h.port, { method: 'POST', path: '/api/llama/stop', headers: JSON_HDR, body: '{}' });
     expect(JSON.parse(s.text)).toMatchObject({ state: { status: 'stopped' } });
     const st = await call(h.port, { path: '/api/llama/status' });
-    const body = JSON.parse(st.text) as { models: Array<{ id: string; capabilities: { imageInput: boolean } }> };
+    const body = JSON.parse(st.text) as { models: Array<{ id: string; capabilities: { imageInput: boolean }; hasVision: boolean; imageInputNote?: string }> };
     expect(body.models.map((m) => m.id)).toEqual(['gemma-4-e4b', 'qwen3.5-9b', 'qwen3.5-4b']);
     expect(body.models[0]?.capabilities.imageInput).toBe(true);
+    // hasVision and capabilities.imageInput must agree for every model.
+    for (const m of body.models) expect(m.hasVision).toBe(m.capabilities.imageInput);
+    // Qwen has a projector file installed, but image input is untested: it is off and labelled as such.
+    expect(body.models[1]).toMatchObject({ hasVision: false, imageInputNote: 'not tested' });
+    expect(body.models[2]).toMatchObject({ hasVision: false, imageInputNote: 'not tested' });
+    expect(body.models[0]?.imageInputNote).toBeUndefined();
   });
 
   it('unknown routes return 404', async () => {

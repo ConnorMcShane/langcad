@@ -17,6 +17,17 @@ export interface TopologyKeys {
  * one. A replace of the body re-finds the item by key, because its index can
  * change. An item without a key is dropped on replace. Equality ignores the key.
  */
+/**
+ * A picked edge or face of a dialog's input body. The key is the stable topology key, so the pick still means the same
+ * edge after the preview has consumed it. The index is valid only while the input body is shown.
+ */
+export interface TopoPick {
+  readonly kind: 'edge' | 'face';
+  readonly bodyId: string;
+  readonly index: number;
+  readonly key: string;
+}
+
 export type SelectionItem =
   | { kind: 'reference'; id: ReferenceId }
   | { kind: 'body'; bodyId: string }

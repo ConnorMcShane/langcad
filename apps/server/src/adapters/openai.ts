@@ -17,7 +17,7 @@ import {
   type ParsedArgs,
 } from '@cad/ai';
 import type { SseMessage } from '../sse.js';
-import type { KeyStore } from '../keys.js';
+import { missingKeyMessage, type KeyStore } from '../keys.js';
 import { driveStream, httpError, jsonBody, readErrorBody, type StreamReducer } from './common.js';
 
 type Wire = Record<string, unknown>;
@@ -315,7 +315,7 @@ export function createOpenAIProvider(deps: OpenAIDeps): LLMProvider {
 
   async function getModels(): Promise<LLMModel[]> {
     const key = await deps.keys.lookup('openai');
-    if (!key) throw new LLMError('auth', 'no OpenAI API key is configured', { provider: 'openai', retryable: false });
+    if (!key) throw new LLMError('auth', missingKeyMessage(deps.keys, 'openai', 'OpenAI'), { provider: 'openai', retryable: false });
     const res = await deps.fetch(`${deps.baseUrl}/v1/models`, { method: 'GET', headers: { authorization: `Bearer ${key.key}` } });
     if (!res.ok) {
       const err = httpError('openai', res.status, await readErrorBody(res, secrets()), OPENAI_ERROR_TYPES);
@@ -340,7 +340,7 @@ export function createOpenAIProvider(deps: OpenAIDeps): LLMProvider {
     }
     const key = await deps.keys.lookup('openai');
     if (!key) {
-      yield { type: 'error', error: new LLMError('auth', 'no OpenAI API key: set OPENAI_API_KEY or add a Keychain item', { provider: 'openai', retryable: false }) };
+      yield { type: 'error', error: new LLMError('auth', missingKeyMessage(deps.keys, 'openai', 'OpenAI', ': set OPENAI_API_KEY or add a Keychain item'), { provider: 'openai', retryable: false }) };
       return;
     }
     let res: Response;

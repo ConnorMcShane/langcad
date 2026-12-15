@@ -151,7 +151,7 @@ describe('modelling controller: typed lengths', () => {
     await expect(h.ctl.setLengthParameter('depth', '30 kg')).resolves.toBe(false);
     expect(h.ctl.getState().document).toBe(before);
     expect(h.ctl.getState().error).toMatchObject({ source: 'input', code: 'INVALID_LENGTH' });
-    expect(h.ctl.getState().error?.message).toContain('does not know');
+    expect(h.ctl.getState().error?.message).toBe('kg is a mass unit, not a length. Lengths use mm, cm, m, in or ft.');
     expect(topOf(h)).toBeCloseTo(20, 4);
   });
 

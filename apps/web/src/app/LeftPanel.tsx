@@ -2,27 +2,26 @@ import { appCommands } from '../commands/app-commands';
 import { commandById } from '../commands/commands';
 import { OriginTree } from '../features/origin/OriginTree';
 import { PartControls } from '../features/part/PartControls';
-import { useWorkspace } from '../state/workspace-store';
-import { Icon, type IconName } from '../ui/Icon';
+import { RebuildStatus } from '../features/part/RebuildStatus';
+import { FeatureDialog } from '../features/dialogs/FeatureDialog';
+import { BodiesSection } from '../features/tree/BodiesSection';
+import { FeatureTree } from '../features/tree/FeatureTree';
+import { ParameterTable } from '../features/parameters/ParameterTable';
+import { workspaceStore, useWorkspace, type OriginPlanesMode } from '../state/workspace-store';
+import { Icon } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 import { PanelRail } from './PanelRail';
 
-interface PlannedItem {
-  label: string;
-  icon: IconName;
-  phase: string;
-}
-
-/** Feature families from spec section 8.1 that are not built yet. Shown plainly, with no controls. */
-const PLANNED: PlannedItem[] = [
-  { label: 'Feature history', icon: 'history', phase: 'Phase 2' },
-  { label: 'Sketches', icon: 'sketch', phase: 'Phase 3' },
-  { label: 'Bodies', icon: 'body', phase: 'Phase 4' },
-  { label: 'Components', icon: 'component', phase: 'Later' },
+const ORIGIN_MODES: { value: OriginPlanesMode; label: string }[] = [
+  { value: 'auto', label: 'Fade when solid' },
+  { value: 'show', label: 'Always show' },
+  { value: 'hide', label: 'Hide' },
 ];
 
 export function LeftPanel() {
   const { width, collapsed } = useWorkspace((s) => s.leftPanel);
+  const dialog = useWorkspace((s) => s.featureDialog);
+  const originPlanes = useWorkspace((s) => s.originPlanes);
   const toggle = commandById(appCommands, 'panel.left');
 
   if (collapsed) {
@@ -43,21 +42,37 @@ export function LeftPanel() {
       </header>
 
       <div className="panel-body">
-        <div className="section-title">Origin</div>
-        <OriginTree />
+        <RebuildStatus />
+        {dialog ? (
+          <FeatureDialog />
+        ) : (
+          <>
+            <PartControls />
 
-        <PartControls />
+            <div className="section-title origin-title">
+              <span>Origin</span>
+              <label className="origin-mode">
+                <span className="sr-only">Origin planes</span>
+                <select
+                  value={originPlanes}
+                  data-testid="origin-planes"
+                  onChange={(e) => workspaceStore.getState().setOriginPlanes(e.target.value as OriginPlanesMode)}
+                >
+                  {ORIGIN_MODES.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <OriginTree />
 
-        <div className="section-title section-title-muted">Not built yet</div>
-        <ul className="planned-list" aria-label="Feature families not built yet">
-          {PLANNED.map((item) => (
-            <li key={item.label} className="planned-row">
-              <Icon name={item.icon} size={14} className="tree-icon" />
-              <span className="tree-label">{item.label}</span>
-              <span className="tag">{item.phase}</span>
-            </li>
-          ))}
-        </ul>
+            <BodiesSection />
+            <FeatureTree />
+            <ParameterTable />
+          </>
+        )}
       </div>
     </aside>
   );

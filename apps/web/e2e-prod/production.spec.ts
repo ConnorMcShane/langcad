@@ -29,8 +29,8 @@ test('the sketch solver worker and its WASM load from the production build, and 
   expect(worker.every((r) => r.status() === 200)).toBe(true);
 
   // A change to the width is solved in the worker: the part is still built, and nothing is reported as failed.
-  await page.getByTestId('width-input').fill('50');
-  await page.getByTestId('width-input').press('Enter');
+  await page.getByTestId('param-expr-width').fill('50 mm');
+  await page.getByTestId('param-expr-width').press('Enter');
   await expect(page.getByTestId('part-status')).toContainText('All features built');
   await expect(page.getByTestId('part-status')).not.toContainText('Failed');
   expect(errors).toEqual([]);
