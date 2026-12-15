@@ -50,6 +50,9 @@ export interface AgentOptions {
   messages: Message[]; // history, ending with the user's request
   maxSteps?: number; // model calls per run, default 8
   toolTimeoutMs?: number; // per tool call, default 30000
+  // After a timeout or cancel, how long to wait for the executor to settle before the run stops.
+  // The next call never starts while an earlier executor may still change the model.
+  settleGraceMs?: number; // default 10000
   maxOutputTokens?: number;
   toolChoice?: ToolChoice;
   thinking?: 'off' | 'on';
@@ -75,6 +78,7 @@ export type AgentEvent =
 
 const DEFAULT_MAX_STEPS = 8;
 const DEFAULT_TOOL_TIMEOUT_MS = 30_000;
+const DEFAULT_SETTLE_GRACE_MS = 10_000;
 const MAX_TOOL_MESSAGE = 1000;
 
 function clip(s: string): string {
@@ -85,6 +89,7 @@ function clip(s: string): string {
 export async function* runAgent(opts: AgentOptions): AsyncGenerator<AgentEvent, void> {
   const maxSteps = opts.maxSteps ?? DEFAULT_MAX_STEPS;
   const toolTimeoutMs = opts.toolTimeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS;
+  const settleGraceMs = opts.settleGraceMs ?? DEFAULT_SETTLE_GRACE_MS;
   const signal = opts.signal ?? new AbortController().signal;
   const history: Message[] = [...opts.messages];
   let steps = 0;
@@ -185,11 +190,23 @@ export async function* runAgent(opts: AgentOptions): AsyncGenerator<AgentEvent, 
         return;
       }
       yield { type: 'tool_start', callId: call.callId, name: call.name };
-      const outcome = await runOneCall(call, turn.malformed, opts, signal, toolTimeoutMs);
+      const res = await runOneCall(call, turn.malformed, opts, signal, toolTimeoutMs, settleGraceMs);
+      if (res.kind === 'unsettled') {
+        // The executor is still running and may yet change the model. Stop here; do not tell the model the outcome.
+        yield finish('error', {
+          error: new LLMErrorClass(
+            'tool_unsettled',
+            clip(`The tool "${call.name}" did not finish within ${settleGraceMs} ms after its ${toolTimeoutMs} ms timeout. Its outcome is unknown, so the run was stopped before any further tool call.`),
+            { provider: opts.provider.id, retryable: false },
+          ),
+        });
+        return;
+      }
       if (signal.aborted) {
         yield finish('cancelled');
         return;
       }
+      const outcome = res.outcome;
       if (outcome.ok) {
         resultParts.push({ type: 'tool_result', callId: call.callId, content: outcome.content });
         yield { type: 'tool_result', callId: call.callId, name: call.name, isError: false };
@@ -209,52 +226,86 @@ export async function* runAgent(opts: AgentOptions): AsyncGenerator<AgentEvent, 
 
 type CallOutcome = { ok: true; content: ToolResultPart[] } | { ok: false; message: string };
 
+type CallResult = { kind: 'outcome'; outcome: CallOutcome } | { kind: 'unsettled' };
+
+type Settled = { ok: true; value: ToolOutcome } | { ok: false; error: unknown };
+
 async function runOneCall(
   call: Extract<ContentPart, { type: 'tool_call' }>,
   malformed: Map<string, string>,
   opts: AgentOptions,
   runSignal: AbortSignal,
   toolTimeoutMs: number,
-): Promise<CallOutcome> {
+  settleGraceMs: number,
+): Promise<CallResult> {
+  const reject = (message: string): CallResult => ({ kind: 'outcome', outcome: { ok: false, message: clip(message) } });
   const raw = malformed.get(call.callId);
   if (raw !== undefined) {
-    return { ok: false, message: clip(`The arguments for "${call.name}" were not valid JSON. Send a complete JSON object.\nReceived: ${raw.slice(0, 200)}`) };
+    return reject(`The arguments for "${call.name}" were not valid JSON. Send a complete JSON object.\nReceived: ${raw.slice(0, 200)}`);
   }
   if (!opts.tools.get(call.name)) {
-    return { ok: false, message: `Unknown tool "${clip(call.name)}". Available tools: ${opts.tools.list().map((t) => t.name).join(', ')}` };
+    return reject(`Unknown tool "${call.name}". Available tools: ${opts.tools.list().map((t) => t.name).join(', ')}`);
   }
   const v = opts.tools.validate(call.name, call.input);
   if (!v.ok) {
-    return { ok: false, message: clip(`Invalid arguments for "${call.name}":\n${formatIssues(v.issues)}`) };
+    return reject(`Invalid arguments for "${call.name}":\n${formatIssues(v.issues)}`);
   }
+
   const timeout = AbortSignal.timeout(toolTimeoutMs);
   const toolSignal = AbortSignal.any([runSignal, timeout]);
-  try {
-    const result = await raceAbort(opts.executor.execute({ callId: call.callId, name: call.name, input: v.input }, { signal: toolSignal }), toolSignal);
-    if (!result.ok) return { ok: false, message: clip(result.message) };
-    return { ok: true, content: result.content };
-  } catch (e) {
-    if (runSignal.aborted) return { ok: false, message: 'cancelled' };
-    if (timeout.aborted) return { ok: false, message: `"${call.name}" timed out after ${toolTimeoutMs} ms` };
-    const msg = e instanceof Error ? e.message : String(e);
-    return { ok: false, message: clip(`"${call.name}" failed: ${msg}`) };
-  }
+  // Keep the executor's promise even after we stop waiting for it, so a late result never becomes unhandled.
+  const work: Promise<Settled> = Promise.resolve()
+    .then(() => opts.executor.execute({ callId: call.callId, name: call.name, input: v.input }, { signal: toolSignal }))
+    .then(
+      (value): Settled => ({ ok: true, value }),
+      (error: unknown): Settled => ({ ok: false, error }),
+    );
+  const aborted = whenAborted(toolSignal);
+
+  const first = await Promise.race([work, aborted]);
+  if (first !== 'aborted') return { kind: 'outcome', outcome: fromSettled(first, call, runSignal, timeout, toolTimeoutMs) };
+
+  // The executor was told to stop. Wait for it to settle before anything else runs.
+  const late = await waitWithin(work, settleGraceMs);
+  if (late === undefined) return { kind: 'unsettled' };
+  return { kind: 'outcome', outcome: fromSettled(late, call, runSignal, timeout, toolTimeoutMs) };
 }
 
-// Resolves when the work finishes or when the signal fires, whichever is first.
-function raceAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(signal.reason ?? new Error('aborted'));
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(signal.reason ?? new Error('aborted'));
-    signal.addEventListener('abort', onAbort, { once: true });
+function fromSettled(
+  s: Settled,
+  call: Extract<ContentPart, { type: 'tool_call' }>,
+  runSignal: AbortSignal,
+  timeout: AbortSignal,
+  toolTimeoutMs: number,
+): CallOutcome {
+  if (s.ok) {
+    // A result that arrives after the timeout is still the real outcome: its effect has happened.
+    if (s.value.ok) return { ok: true, content: s.value.content };
+    return { ok: false, message: clip(s.value.message) };
+  }
+  if (runSignal.aborted) return { ok: false, message: 'cancelled' };
+  if (timeout.aborted) return { ok: false, message: clip(`"${call.name}" timed out after ${toolTimeoutMs} ms and then failed`) };
+  const msg = s.error instanceof Error ? s.error.message : String(s.error);
+  return { ok: false, message: clip(`"${call.name}" failed: ${msg}`) };
+}
+
+function whenAborted(signal: AbortSignal): Promise<'aborted'> {
+  if (signal.aborted) return Promise.resolve('aborted');
+  return new Promise((resolve) => signal.addEventListener('abort', () => resolve('aborted'), { once: true }));
+}
+
+// Resolves with the value, or undefined if it has not arrived within ms.
+function waitWithin<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(undefined), ms);
     work.then(
       (v) => {
-        signal.removeEventListener('abort', onAbort);
+        clearTimeout(timer);
         resolve(v);
       },
-      (e: unknown) => {
-        signal.removeEventListener('abort', onAbort);
-        reject(e);
+      () => {
+        clearTimeout(timer);
+        resolve(undefined);
       },
     );
   });

@@ -80,6 +80,10 @@ export type LLMStreamEvent =
   | { type: 'tool_call_end'; index: number; callId: string; args: ParsedArgs }
   | { type: 'usage'; inputTokens?: number; outputTokens?: number }
   | { type: 'finish'; reason: FinishReason; rawReason?: string }
+  // A reasoning block closed with its signature (Anthropic) or its opaque item (OpenAI). Must round-trip unchanged.
+  | { type: 'reasoning_signature'; index: number; signature: string; provider?: ProviderId }
+  // A non-fatal notice to the caller, e.g. a request field the provider ignores.
+  | { type: 'notice'; code: string; message: string }
   | { type: 'error'; error: LLMError };
 
 // ---- Errors -------------------------------------------------------------------------------------
@@ -97,7 +101,9 @@ export type LLMErrorCode =
   | 'cancelled'
   | 'connection'
   | 'server'
-  | 'unknown';
+  | 'unknown'
+  | 'tool_unsettled' // a tool call neither finished nor failed in time; its effect is unknown
+  | 'output_budget_exhausted'; // the turn ended by length with only reasoning and no answer
 
 export interface LLMErrorDetail {
   provider: ProviderId | 'agent';

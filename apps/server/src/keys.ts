@@ -1,5 +1,5 @@
-// API keys come from environment variables or the macOS Keychain. They are read per use, cached nowhere,
-// and never returned by any endpoint. Only "where it came from" is reported.
+// API keys come from environment variables or the macOS Keychain. Only the presence of a Keychain item is cached,
+// never the key value. Keys are read on use and never returned by any endpoint. Only "where it came from" is reported.
 
 import { execFile } from 'node:child_process';
 import type { ProviderId } from '@cad/ai';
@@ -7,8 +7,12 @@ import type { ProviderId } from '@cad/ai';
 export type KeySource = 'env' | 'keychain' | 'none';
 
 export interface KeyStore {
-  // Returns the key and where it was found. Undefined when no source has it.
+  // Where a key comes from, without the key. Uses the cached presence, so health checks do not read the Keychain.
+  status(provider: 'anthropic' | 'openai'): Promise<KeySource>;
+  // Returns the key for one request. Reads the environment, then the Keychain only if presence says it may be there.
   lookup(provider: 'anthropic' | 'openai'): Promise<{ key: string; source: 'env' | 'keychain' } | undefined>;
+  // Forgets the cached presence. The next status or lookup checks again. Call after an auth error.
+  invalidate(provider: 'anthropic' | 'openai'): void;
   // Every key value this store has returned, so logs and error text can be scrubbed.
   knownSecrets(): string[];
 }
@@ -41,19 +45,44 @@ export function createKeyStore(opts: {
 }): KeyStore {
   const seen = new Set<string>();
   const runKeychain = opts.runKeychain ?? (process.platform === 'darwin' ? keychainRunner() : async () => undefined);
+  // Presence of a Keychain item, per provider. 'unknown' means not yet checked since the last invalidate.
+  const keychainPresence = new Map<'anthropic' | 'openai', 'present' | 'absent'>();
+
+  const envKey = (provider: 'anthropic' | 'openai'): string | undefined => {
+    const v = opts.env[ENV_NAMES[provider]];
+    return v && v.trim() !== '' ? v.trim() : undefined;
+  };
+
   return {
-    async lookup(provider) {
-      const fromEnv = opts.env[ENV_NAMES[provider]];
-      if (fromEnv && fromEnv.trim() !== '') {
-        seen.add(fromEnv.trim());
-        return { key: fromEnv.trim(), source: 'env' };
+    async status(provider) {
+      if (envKey(provider) !== undefined) return 'env';
+      let presence = keychainPresence.get(provider);
+      if (presence === undefined) {
+        const found = await runKeychain(opts.keychainService, provider);
+        if (found) seen.add(found);
+        presence = found ? 'present' : 'absent';
+        keychainPresence.set(provider, presence);
       }
+      return presence === 'present' ? 'keychain' : 'none';
+    },
+    async lookup(provider) {
+      const fromEnv = envKey(provider);
+      if (fromEnv !== undefined) {
+        seen.add(fromEnv);
+        return { key: fromEnv, source: 'env' };
+      }
+      if (keychainPresence.get(provider) === 'absent') return undefined;
+      // Presence says the item may exist: read the value now, on use.
       const fromKeychain = await runKeychain(opts.keychainService, provider);
+      keychainPresence.set(provider, fromKeychain ? 'present' : 'absent');
       if (fromKeychain) {
         seen.add(fromKeychain);
         return { key: fromKeychain, source: 'keychain' };
       }
       return undefined;
+    },
+    invalidate(provider) {
+      keychainPresence.delete(provider);
     },
     knownSecrets: () => [...seen],
   };

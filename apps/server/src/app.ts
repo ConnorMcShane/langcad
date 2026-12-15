@@ -49,9 +49,9 @@ export function createApp(deps: AppDeps): App {
   const streams = new Map<string, AbortController>();
   const secrets = () => deps.keys.knownSecrets();
 
+  // Health reads the cached presence only. It never reads the Keychain per request.
   async function sourceOf(p: 'anthropic' | 'openai'): Promise<'env' | 'keychain' | 'none'> {
-    const found = await deps.keys.lookup(p);
-    return found ? found.source : 'none';
+    return deps.keys.status(p);
   }
 
   async function providerList() {

@@ -118,3 +118,93 @@ describe('openai responses: outbound mapping', () => {
     expect(body.text).toEqual({ format: { type: 'json_schema', name: 'plan', schema: { type: 'object' }, strict: true } });
   });
 });
+
+describe('openai: review fixes', () => {
+  const sig = JSON.stringify({ type: 'reasoning', id: 'rs_fixture_1', summary: [], encrypted_content: 'FIXTURE-ENC-0001' });
+
+  it('stores reasoning items with encrypted_content from the stream (item 6)', async () => {
+    const { fetch } = scriptedFetch([() => sseResponse(fixture('openai/reasoning-items.sse'))]);
+    const p = createOpenAIProvider({ fetch, keys: fakeKeys({ openai: 'sk-test-KEY-0123456789abcdef' }), baseUrl: 'https://api.openai.com' });
+    const res = await collect('gpt-5-mini', p.stream({ model: 'gpt-5-mini', messages: [user('width?')] }));
+    const reasoning = res.message.content.find((c) => c.type === 'reasoning');
+    expect(reasoning).toMatchObject({ type: 'reasoning', provider: 'openai' });
+    expect(JSON.parse((reasoning as { signature: string }).signature)).toMatchObject({ id: 'rs_fixture_1', encrypted_content: 'FIXTURE-ENC-0001' });
+  });
+
+  it('sends the reasoning item back, before the function call, with store false (item 6)', () => {
+    const body = toResponsesBody({
+      model: 'gpt-5-mini',
+      messages: [
+        user('width?'),
+        {
+          role: 'assistant',
+          content: [
+            { type: 'reasoning', text: '', provider: 'openai', signature: sig },
+            { type: 'tool_call', callId: 'call_fixture_1', name: 'set_width', input: { width: 40 } },
+          ],
+        },
+        { role: 'tool', content: [{ type: 'tool_result', callId: 'call_fixture_1', content: [{ type: 'text', text: 'ok' }] }] },
+      ],
+    });
+    expect(body.store).toBe(false);
+    const input = body.input as Array<Record<string, unknown>>;
+    const types = input.map((i) => i.type ?? i.role);
+    expect(types).toEqual(['user', 'reasoning', 'function_call', 'function_call_output']);
+    expect(input[1]).toMatchObject({ type: 'reasoning', encrypted_content: 'FIXTURE-ENC-0001' });
+  });
+
+  it('drops a reasoning signature that is not a reasoning item or came from another provider', () => {
+    const body = toResponsesBody({
+      model: 'gpt-5-mini',
+      messages: [
+        user('hi'),
+        {
+          role: 'assistant',
+          content: [
+            { type: 'reasoning', text: 'x', provider: 'openai', signature: '{"type":"function_call","id":"fc_1"}' },
+            { type: 'reasoning', text: 'y', provider: 'anthropic', signature: sig },
+            { type: 'text', text: 'answer' },
+          ],
+        },
+      ],
+    });
+    const input = body.input as Array<Record<string, unknown>>;
+    expect(JSON.stringify(input)).not.toContain('encrypted_content');
+    expect(JSON.stringify(input)).not.toContain('"fc_1"');
+  });
+
+  it('maps incomplete reason content_filter to refusal (item 8)', async () => {
+    const { fetch } = scriptedFetch([() => sseResponse(fixture('openai/content-filter-incomplete.sse'))]);
+    const p = createOpenAIProvider({ fetch, keys: fakeKeys({ openai: 'sk-test-KEY-0123456789abcdef' }), baseUrl: 'https://api.openai.com' });
+    const events = await collectEvents(p.stream({ model: 'gpt-5-mini', messages: [user('x')] }));
+    expect(events).toContainEqual({ type: 'finish', reason: 'refusal', rawReason: 'content_filter' });
+  });
+
+  it('classifies an in-stream insufficient_quota as permission and not retryable (item 8)', async () => {
+    const { fetch } = scriptedFetch([() => sseResponse(fixture('openai/insufficient-quota-failed.sse'))]);
+    const p = createOpenAIProvider({ fetch, keys: fakeKeys({ openai: 'sk-test-KEY-0123456789abcdef' }), baseUrl: 'https://api.openai.com' });
+    const events = await collectEvents(p.stream({ model: 'gpt-5-mini', messages: [user('x')] }));
+    const err = events.find((e) => e.type === 'error');
+    expect(err?.type === 'error' && err.error.code).toBe('permission');
+    expect(err?.type === 'error' && err.error.detail.retryable).toBe(false);
+  });
+
+  it('reports a length stop with only reasoning as output_budget_exhausted (item 1)', async () => {
+    const sse = [
+      'event: response.created',
+      'data: {"type":"response.created","response":{"id":"r","model":"gpt-5-mini","status":"in_progress"}}',
+      '',
+      'event: response.output_item.done',
+      'data: {"type":"response.output_item.done","output_index":0,"item":{"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"E"}}',
+      '',
+      'event: response.incomplete',
+      'data: {"type":"response.incomplete","response":{"id":"r","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}',
+      '',
+      '',
+    ].join('\n');
+    const { fetch } = scriptedFetch([() => sseResponse(sse)]);
+    const p = createOpenAIProvider({ fetch, keys: fakeKeys({ openai: 'sk-test-KEY-0123456789abcdef' }), baseUrl: 'https://api.openai.com' });
+    const events = await collectEvents(p.stream({ model: 'gpt-5-mini', messages: [user('x')], maxOutputTokens: 10 }));
+    expect(events.find((e) => e.type === 'error' && e.error.code === 'output_budget_exhausted')).toBeDefined();
+  });
+});

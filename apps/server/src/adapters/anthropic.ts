@@ -69,7 +69,21 @@ function messagesToWire(messages: Message[]): Array<{ role: 'user' | 'assistant'
   return out;
 }
 
-export function toAnthropicBody(req: LLMRequest): Wire {
+// From 2026-10-21 the Messages API rejects temperature, top_p and top_k with a 400, even at their defaults.
+// Versions are YYYY-MM-DD strings, so a string comparison orders them. Source: the 2026-10-21 migration guide,
+// https://platform.claude.com/docs/en/api/migration-2026-10-21
+export const SAMPLING_REMOVED_FROM = '2026-10-21';
+
+export function samplingIgnored(anthropicVersion: string): boolean {
+  return anthropicVersion >= SAMPLING_REMOVED_FROM;
+}
+
+// Fields the request asked for that this version will not send. The caller is told about each one.
+export function ignoredFields(req: LLMRequest, anthropicVersion: string): string[] {
+  return req.temperature !== undefined && samplingIgnored(anthropicVersion) ? ['temperature'] : [];
+}
+
+export function toAnthropicBody(req: LLMRequest, anthropicVersion = SAMPLING_REMOVED_FROM): Wire {
   const body: Wire = {
     model: req.model,
     max_tokens: req.maxOutputTokens ?? 4096,
@@ -98,7 +112,7 @@ export function toAnthropicBody(req: LLMRequest): Wire {
   if (req.output?.kind === 'json_schema') {
     body.output_config = { format: { type: 'json_schema', schema: req.output.schema } };
   }
-  if (req.temperature !== undefined) body.temperature = req.temperature;
+  if (req.temperature !== undefined && !samplingIgnored(anthropicVersion)) body.temperature = req.temperature;
   if (req.thinking === 'off') body.thinking = { type: 'disabled' };
   return body;
 }
@@ -112,6 +126,7 @@ const STOP: Record<string, FinishReason> = {
   max_tokens: 'length',
   pause_turn: 'paused',
   refusal: 'refusal',
+  model_context_window_exceeded: 'length',
 };
 
 export const ANTHROPIC_ERROR_TYPES: Record<string, { code: LLMError['code']; retryable: boolean }> = {
@@ -133,6 +148,9 @@ class AnthropicReducer implements StreamReducer {
   private stop: FinishReason | undefined;
   private rawStop: string | undefined;
   private usage: { inputTokens?: number; outputTokens?: number } = {};
+  private sawText = false;
+  private sawReasoning = false;
+  private sawTool = false;
 
   handle(msg: SseMessage): LLMStreamEvent[] {
     let ev: Record<string, unknown>;
@@ -153,6 +171,7 @@ class AnthropicReducer implements StreamReducer {
         const index = Number(ev.index);
         const cb = ev.content_block as { type?: string; id?: string; name?: string } | undefined;
         if (cb?.type === 'tool_use' && cb.id && cb.name) {
+          this.sawTool = true;
           this.blocks.set(index, { kind: 'tool', callId: cb.id, raw: '' });
           out.push({ type: 'tool_call_start', index, callId: cb.id, name: cb.name });
         } else if (cb?.type === 'text') this.blocks.set(index, { kind: 'text' });
@@ -164,8 +183,16 @@ class AnthropicReducer implements StreamReducer {
         const index = Number(ev.index);
         const d = ev.delta as Record<string, unknown> | undefined;
         const b = this.blocks.get(index);
-        if (d?.type === 'text_delta' && typeof d.text === 'string') out.push({ type: 'text_delta', index, text: d.text });
-        else if (d?.type === 'thinking_delta' && typeof d.thinking === 'string') out.push({ type: 'reasoning_delta', index, text: d.thinking });
+        if (d?.type === 'text_delta' && typeof d.text === 'string') {
+          this.sawText = true;
+          out.push({ type: 'text_delta', index, text: d.text });
+        } else if (d?.type === 'thinking_delta' && typeof d.thinking === 'string') {
+          this.sawReasoning = true;
+          out.push({ type: 'reasoning_delta', index, text: d.thinking });
+        } else if (d?.type === 'signature_delta' && typeof d.signature === 'string' && b?.kind === 'reasoning') {
+          // The signature must come back unchanged with the thinking text, or the API rejects the next request.
+          out.push({ type: 'reasoning_signature', index, signature: d.signature, provider: 'anthropic' });
+        }
         else if (d?.type === 'input_json_delta' && typeof d.partial_json === 'string' && b?.kind === 'tool') {
           b.raw += d.partial_json;
           out.push({ type: 'tool_call_args_delta', index, callId: b.callId, partialJson: d.partial_json });
@@ -193,6 +220,18 @@ class AnthropicReducer implements StreamReducer {
       }
       case 'message_stop':
         this.finished = true;
+        // The token limit ran out inside thinking: no answer and no tool call. Report it, not an empty reply.
+        if (this.stop === 'length' && this.sawReasoning && !this.sawText && !this.sawTool) {
+          return [
+            {
+              type: 'error',
+              error: new LLMError('output_budget_exhausted', 'the model used its whole output budget on thinking and wrote no answer. Raise the output limit or turn thinking off.', {
+                provider: 'anthropic',
+                retryable: false,
+              }),
+            },
+          ];
+        }
         out.push({ type: 'finish', reason: this.stop ?? 'stop', ...(this.rawStop ? { rawReason: this.rawStop } : {}) });
         return out;
       case 'ping':
@@ -295,6 +334,12 @@ export function createAnthropicProvider(deps: AnthropicDeps): LLMProvider {
   let cache: { at: number; models: LLMModel[] } | undefined;
   const secrets = () => deps.keys.knownSecrets();
 
+  // An auth failure may mean the key was rotated or removed. Forget the cached presence so the next use re-checks.
+  const authAware = (err: LLMError): LLMError => {
+    if (err.code === 'auth') deps.keys.invalidate('anthropic');
+    return err;
+  };
+
   const headers = (key: string) => ({
     'content-type': 'application/json',
     'x-api-key': key,
@@ -307,7 +352,7 @@ export function createAnthropicProvider(deps: AnthropicDeps): LLMProvider {
     if (!key) throw new LLMError('auth', 'no Anthropic API key is configured', { provider: 'anthropic', retryable: false });
     const res = await deps.fetch(`${deps.baseUrl}/v1/models?limit=100`, { method: 'GET', headers: headers(key.key) });
     if (!res.ok) {
-      throw httpError('anthropic', res.status, await readErrorBody(res, secrets()), ANTHROPIC_ERROR_TYPES);
+      throw authAware(httpError('anthropic', res.status, await readErrorBody(res, secrets()), ANTHROPIC_ERROR_TYPES));
     }
     const body = (await res.json()) as { data?: AnthropicModelInfo[] };
     const models: LLMModel[] = (body.data ?? []).map((m) => {
@@ -335,6 +380,9 @@ export function createAnthropicProvider(deps: AnthropicDeps): LLMProvider {
       yield { type: 'error', error: problems[0] as LLMError };
       return;
     }
+    for (const field of ignoredFields(req, deps.anthropicVersion)) {
+      yield { type: 'notice', code: 'ignored_field', message: `anthropic ignored "${field}": API version ${deps.anthropicVersion} does not accept it` };
+    }
     const key = await deps.keys.lookup('anthropic');
     if (!key) {
       yield { type: 'error', error: new LLMError('auth', 'no Anthropic API key: set ANTHROPIC_API_KEY or add a Keychain item', { provider: 'anthropic', retryable: false }) };
@@ -346,7 +394,7 @@ export function createAnthropicProvider(deps: AnthropicDeps): LLMProvider {
       res = await deps.fetch(`${deps.baseUrl}/v1/messages`, {
         method: 'POST',
         headers: { ...headers(key.key), accept: 'text/event-stream' },
-        body: jsonBody(toAnthropicBody(req)),
+        body: jsonBody(toAnthropicBody(req, deps.anthropicVersion)),
         ...(req.signal ? { signal: req.signal } : {}),
       });
     } catch (e) {
@@ -354,7 +402,7 @@ export function createAnthropicProvider(deps: AnthropicDeps): LLMProvider {
       return;
     }
     if (!res.ok) {
-      yield { type: 'error', error: httpError('anthropic', res.status, await readErrorBody(res, secrets()), ANTHROPIC_ERROR_TYPES) };
+      yield { type: 'error', error: authAware(httpError('anthropic', res.status, await readErrorBody(res, secrets()), ANTHROPIC_ERROR_TYPES)) };
       return;
     }
     yield* driveStream(res, createAnthropicReducer(), ctx);

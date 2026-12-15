@@ -1,7 +1,7 @@
 // Generic tool registry. It holds definitions and validates arguments. It holds no CAD tools:
 // those are defined by a later mission and passed in as ordinary ToolDef values plus an executor.
 
-import { assertSupportedSchema, SchemaError, validateJson, type ValidationIssue } from './schema.js';
+import { assertSupportedSchema, cloneJson, SchemaError, validateJson, type ValidationIssue } from './schema.js';
 import type { JsonSchema, JsonValue, ToolDef } from './types.js';
 
 const NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
@@ -41,7 +41,7 @@ export class ToolRegistry {
     const def = this.tools.get(name);
     if (!def) return { ok: false, issues: [{ path: '$', message: `unknown tool "${name}"` }] };
     const issues = validateJson(def.inputSchema, input);
-    return issues.length === 0 ? { ok: true, input } : { ok: false, issues };
+    return issues.length === 0 ? { ok: true, input: cloneJson(input) } : { ok: false, issues };
   }
 }
 

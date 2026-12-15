@@ -1,0 +1,9 @@
+: UNCONFIRMED SHAPE. The saved docs show response.failed carries an error object; the exact error.code value for quota is not in the saved pages.
+: Event names: https://developers.openai.com/api/docs/guides/streaming-responses (response.failed, error)
+: The code "insufficient_quota" is the one named in the adapter's error table. Treat this fixture as a shape to check on a live build.
+event: response.created
+data: {"type":"response.created","response":{"id":"resp_fixture_q","model":"gpt-5-mini","status":"in_progress"}}
+
+event: response.failed
+data: {"type":"response.failed","response":{"id":"resp_fixture_q","status":"failed","error":{"code":"insufficient_quota","message":"You exceeded your current quota."}}}
+

@@ -151,10 +151,10 @@ function walk(schema: unknown, v: JsonValue, path: string, out: ValidationIssue[
   if (typeof v === 'object' && v !== null && !Array.isArray(v)) {
     const props = (s.properties ?? {}) as Record<string, unknown>;
     for (const r of (s.required as string[] | undefined) ?? []) {
-      if (!(r in v)) out.push({ path: `${path}.${r}`, message: 'is required' });
+      if (!Object.hasOwn(v, r)) out.push({ path: `${path}.${r}`, message: 'is required' });
     }
     for (const [k, val] of Object.entries(v)) {
-      if (k in props) walk(props[k], val, `${path}.${k}`, out);
+      if (Object.hasOwn(props, k)) walk(props[k], val, `${path}.${k}`, out);
       else if (s.additionalProperties === false) out.push({ path: `${path}.${k}`, message: 'is not an allowed property' });
       else if (s.additionalProperties !== undefined && s.additionalProperties !== true) {
         walk(s.additionalProperties, val, `${path}.${k}`, out);
@@ -170,4 +170,23 @@ function walk(schema: unknown, v: JsonValue, path: string, out: ValidationIssue[
     const n = (s.oneOf as unknown[]).filter((sub) => validateJson(sub as JsonSchema, v).length === 0).length;
     if (n !== 1) out.push({ path, message: `must match exactly one allowed form (matched ${n})` });
   }
+}
+
+// Deep copy of a parsed JSON value. Keys are defined as own data properties, so a key such as "__proto__"
+// stays an ordinary key and never changes a prototype. Validated arguments are returned as this copy.
+export function cloneJson(v: JsonValue): JsonValue {
+  if (Array.isArray(v)) return v.map((x) => cloneJson(x));
+  if (typeof v === 'object' && v !== null) {
+    const out: Record<string, JsonValue> = {};
+    for (const k of Object.keys(v)) {
+      Object.defineProperty(out, k, {
+        value: cloneJson((v as Record<string, JsonValue>)[k] as JsonValue),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
+    return out;
+  }
+  return v;
 }

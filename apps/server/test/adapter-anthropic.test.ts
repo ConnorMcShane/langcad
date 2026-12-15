@@ -186,3 +186,41 @@ describe('anthropic: outbound mapping and capabilities', () => {
     expect(calls[0]?.headers['x-api-key']).toBe(KEY);
   });
 });
+
+describe('anthropic: review fixes', () => {
+  it('never sends temperature on API version 2026-10-21 and tells the caller it was ignored (item 4)', async () => {
+    const { fetch, calls } = scriptedFetch([anthropicModelsEmpty, () => sseResponse(fixture('anthropic/text.sse'))]);
+    const p = createAnthropicProvider({ ...base, fetch, keys: fakeKeys({ anthropic: KEY }) });
+    const events = await collectEvents(p.stream({ model: 'claude-haiku-5-5', messages: [user('hi')], temperature: 0.2 }));
+    expect(calls[1]?.body).not.toHaveProperty('temperature');
+    expect(events).toContainEqual(expect.objectContaining({ type: 'notice', code: 'ignored_field' }));
+    expect(JSON.stringify(events)).not.toContain(KEY);
+  });
+
+  it('keeps temperature only for a version before 2026-10-21', () => {
+    const body = toAnthropicBody({ model: 'claude-haiku-5-5', messages: [user('hi')], temperature: 0.2 }, '2023-06-01');
+    expect(body.temperature).toBe(0.2);
+  });
+
+  it('captures signature_delta and returns it on the thinking block (item 5)', async () => {
+    const { fetch } = scriptedFetch([anthropicModelsEmpty, () => sseResponse(fixture('anthropic/thinking-signature.sse'))]);
+    const p = createAnthropicProvider({ ...base, fetch, keys: fakeKeys({ anthropic: KEY }) });
+    const res = await collect('claude-haiku-5-5', p.stream({ model: 'claude-haiku-5-5', messages: [user('width?')], thinking: 'on' }));
+    expect(res.message.content).toEqual([
+      { type: 'reasoning', text: 'The width is 40.', signature: 'FIXTURE-SIG-0001', provider: 'anthropic' },
+      { type: 'text', text: '40 mm.' },
+    ]);
+    const body = toAnthropicBody({
+      model: 'claude-haiku-5-5',
+      messages: [user('width?'), res.message, user('again')],
+    });
+    expect(JSON.stringify(body.messages)).toContain('"signature":"FIXTURE-SIG-0001"');
+  });
+
+  it('maps stop_reason model_context_window_exceeded to length (item 8)', async () => {
+    const { fetch } = scriptedFetch([anthropicModelsEmpty, () => sseResponse(fixture('anthropic/context-window-exceeded.sse'))]);
+    const p = createAnthropicProvider({ ...base, fetch, keys: fakeKeys({ anthropic: KEY }) });
+    const events = await collectEvents(p.stream({ model: 'claude-haiku-5-5', messages: [user('long')] }));
+    expect(events).toContainEqual({ type: 'finish', reason: 'length', rawReason: 'model_context_window_exceeded' });
+  });
+});

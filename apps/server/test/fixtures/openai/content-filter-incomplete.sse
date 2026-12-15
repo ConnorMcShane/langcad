@@ -1,0 +1,10 @@
+: UNCONFIRMED SHAPE. The saved Responses docs do not show incomplete_details.reason "content_filter".
+: The chat finish_reason "content_filter" is documented ("content_filter means content was omitted"):
+: https://developers.openai.com/api/docs/guides/streaming-responses
+: Event shape (response.incomplete with incomplete_details) follows https://developers.openai.com/api/docs/guides/reasoning
+event: response.created
+data: {"type":"response.created","response":{"id":"resp_fixture_cf","model":"gpt-5-mini","status":"in_progress"}}
+
+event: response.incomplete
+data: {"type":"response.incomplete","response":{"id":"resp_fixture_cf","model":"gpt-5-mini","status":"incomplete","incomplete_details":{"reason":"content_filter"},"usage":{"input_tokens":12,"output_tokens":0}}}
+

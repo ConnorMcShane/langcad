@@ -134,3 +134,34 @@ describe('llama.cpp: token counts', () => {
     expect(res.usage).toEqual({ inputTokens: 21, outputTokens: 7 });
   });
 });
+
+describe('llama.cpp: thinking control (review item 1)', () => {
+  it('turns thinking off by default with reasoning_effort none and enable_thinking false', () => {
+    const body = toChatBody({ model: 'gemma-4-e4b', messages: [user('hi')] });
+    expect(body.reasoning_effort).toBe('none');
+    expect(body.chat_template_kwargs).toEqual({ enable_thinking: false });
+  });
+
+  it('sends enable_thinking true and no "none" effort when thinking is on', () => {
+    const body = toChatBody({ model: 'gemma-4-e4b', messages: [user('hi')], thinking: 'on' });
+    expect(body.reasoning_effort).toBeUndefined();
+    expect(body.chat_template_kwargs).toEqual({ enable_thinking: true });
+  });
+
+  it('reports a turn that ends by length with only reasoning as output_budget_exhausted, not an empty answer', async () => {
+    const sse = [
+      'data: {"id":"x","model":"gemma","choices":[{"index":0,"delta":{"reasoning_content":"let me think about it"},"finish_reason":null}]}',
+      '',
+      'data: {"id":"x","model":"gemma","choices":[{"index":0,"delta":{},"finish_reason":"length"}]}',
+      '',
+      'data: [DONE]',
+      '',
+      '',
+    ].join('\n');
+    const { p } = provider([() => sseResponse(sse)]);
+    const events = await collectEvents(p.stream({ model: 'gemma-4-e4b', messages: [user('hi')], maxOutputTokens: 20 }));
+    const err = events.find((e) => e.type === 'error');
+    expect(err?.type === 'error' && err.error.code).toBe('output_budget_exhausted');
+    expect(events.some((e) => e.type === 'finish')).toBe(false);
+  });
+});

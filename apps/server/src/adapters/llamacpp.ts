@@ -79,6 +79,17 @@ export function toChatBody(req: LLMRequest): Wire {
     body.tool_choice = tc.type === 'tool' ? { type: 'function', function: { name: tc.name } } : tc.type;
   }
   if (req.parallelToolCalls !== undefined) body.parallel_tool_calls = req.parallelToolCalls;
+  // Local models default to thinking off: a reasoning model that thinks by default can spend the whole
+  // output budget on reasoning and return no answer. reasoning_effort "none" and enable_thinking false are the
+  // two switches llama-server documents for the chat template (llama.cpp server README, verified on b13269).
+  // llama-server has no per-request reasoning budget; --reasoning-budget is a server start flag, so the
+  // output budget (max_tokens) is shared by reasoning and answer.
+  if (req.thinking === 'on') {
+    body.chat_template_kwargs = { enable_thinking: true };
+  } else {
+    body.reasoning_effort = 'none';
+    body.chat_template_kwargs = { enable_thinking: false };
+  }
   if (req.output?.kind === 'json_schema') {
     // Grammar-based. llama.cpp drops this when a tool grammar is active, so the capability gate refuses that mix.
     body.response_format = { type: 'json_schema', json_schema: { name: req.output.name, schema: req.output.schema, strict: true } };
@@ -115,6 +126,8 @@ class ChatReducer implements StreamReducer {
   private finish: FinishReason | undefined;
   private rawFinish: string | undefined;
   private usage: { inputTokens?: number; outputTokens?: number } | undefined;
+  private sawText = false;
+  private sawReasoning = false;
 
   handle(msg: SseMessage): LLMStreamEvent[] {
     if (msg.data.trim() === '[DONE]') return this.close();
@@ -142,8 +155,14 @@ class ChatReducer implements StreamReducer {
     const choices = Array.isArray(chunk.choices) ? (chunk.choices as Array<Record<string, unknown>>) : [];
     for (const choice of choices) {
       const d = (choice.delta ?? {}) as { content?: string | null; reasoning_content?: string | null; tool_calls?: Array<Record<string, unknown>> };
-      if (typeof d.reasoning_content === 'string' && d.reasoning_content) out.push({ type: 'reasoning_delta', index: 1, text: d.reasoning_content });
-      if (typeof d.content === 'string' && d.content) out.push({ type: 'text_delta', index: 0, text: d.content });
+      if (typeof d.reasoning_content === 'string' && d.reasoning_content) {
+        this.sawReasoning = true;
+        out.push({ type: 'reasoning_delta', index: 1, text: d.reasoning_content });
+      }
+      if (typeof d.content === 'string' && d.content) {
+        this.sawText = true;
+        out.push({ type: 'text_delta', index: 0, text: d.content });
+      }
       for (const tc of d.tool_calls ?? []) out.push(...this.toolDelta(tc));
       if (typeof choice.finish_reason === 'string') {
         this.finish = FINISH[choice.finish_reason] ?? 'stop';
@@ -190,6 +209,19 @@ class ChatReducer implements StreamReducer {
     for (const c of this.calls.values()) out.push({ type: 'tool_call_end', index: c.streamIndex, callId: c.callId, args: parseArgs(c.raw) });
     this.calls.clear();
     if (this.usage) out.push({ type: 'usage', ...this.usage });
+    // The output budget ran out inside reasoning: there is no answer and no tool call to act on.
+    // Say so, instead of returning an empty answer.
+    if (this.finish === 'length' && this.sawReasoning && !this.sawText && !out.some((e) => e.type === 'tool_call_end')) {
+      out.push({
+        type: 'error',
+        error: new LLMError(
+          'output_budget_exhausted',
+          'the model used its whole output budget on reasoning and wrote no answer. Raise the output limit or turn thinking off.',
+          { provider: 'llamacpp', retryable: false },
+        ),
+      });
+      return out;
+    }
     if (this.finish === undefined) {
       out.push({ type: 'error', error: new LLMError('connection', 'the stream ended before the model finished', { provider: 'llamacpp', retryable: true }) });
       return out;

@@ -62,14 +62,12 @@ export interface ErrorBody {
   requestId?: string;
 }
 
-// Reads at most a few KB of an error body. Provider error text is scrubbed before it is kept.
+const ERROR_BODY_BYTES = 4096;
+
+// Reads at most ERROR_BODY_BYTES of an error body. The read stops at the limit, so an endless body cannot
+// grow memory or hold the request open. Provider error text is scrubbed before it is kept.
 export async function readErrorBody(res: Response, secrets: string[]): Promise<ErrorBody> {
-  let text = '';
-  try {
-    text = (await res.text()).slice(0, 4096);
-  } catch {
-    text = '';
-  }
+  const text = await readBounded(res, ERROR_BODY_BYTES);
   const requestId = res.headers.get('request-id') ?? res.headers.get('x-request-id') ?? undefined;
   let type: string | undefined;
   let code: string | undefined;
@@ -90,6 +88,28 @@ export async function readErrorBody(res: Response, secrets: string[]): Promise<E
   if (type !== undefined) out.type = type;
   if (code !== undefined) out.code = code;
   if (requestId !== undefined) out.requestId = requestId;
+  return out;
+}
+
+async function readBounded(res: Response, limit: number): Promise<string> {
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let total = 0;
+  let out = '';
+  try {
+    while (total < limit) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const take = value.byteLength > limit - total ? value.subarray(0, limit - total) : value;
+      total += take.byteLength;
+      out += decoder.decode(take, { stream: total < limit });
+    }
+  } catch {
+    // A broken body keeps whatever arrived before the error.
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
   return out;
 }
 

@@ -7,6 +7,7 @@ import {
   collect,
   LLMError,
   type ContentPart,
+  type FinishReason,
   type JsonValue,
   type LLMCapabilities,
   type LLMModel,
@@ -26,6 +27,21 @@ type Wire = Record<string, unknown>;
 
 const dataUrl = (s: { mediaType: string; data: string }) => `data:${s.mediaType};base64,${s.data}`;
 
+// A reasoning signature is the whole reasoning item as JSON (see the reducer). Only a well-formed item from
+// this provider goes back to the API. Anything else in the history is dropped, not sent as input.
+export function reasoningItemFromSignature(signature: string | undefined): Wire | undefined {
+  if (signature === undefined) return undefined;
+  try {
+    const item = JSON.parse(signature) as unknown;
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) return undefined;
+    const o = item as Wire;
+    if (o.type !== 'reasoning' || typeof o.id !== 'string') return undefined;
+    return o;
+  } catch {
+    return undefined;
+  }
+}
+
 export function toResponsesBody(req: LLMRequest): Wire {
   const input: Wire[] = [];
   for (const m of req.messages as Message[]) {
@@ -43,10 +59,17 @@ export function toResponsesBody(req: LLMRequest): Wire {
       }
       if (late.length) input.push({ role: 'user', content: late });
     } else if (m.role === 'assistant') {
-      const texts = m.content.filter((p): p is Extract<ContentPart, { type: 'text' }> => p.type === 'text');
-      if (texts.length) input.push({ role: 'assistant', content: texts.map((t) => ({ type: 'output_text', text: t.text })) });
+      // Keep the order the model produced: reasoning item, then text, then calls. A reasoning item must
+      // precede the function call it belongs to when store is false.
       for (const p of m.content) {
-        if (p.type === 'tool_call') input.push({ type: 'function_call', call_id: p.callId, name: p.name, arguments: JSON.stringify(p.input) });
+        if (p.type === 'reasoning') {
+          const item = p.provider === 'openai' ? reasoningItemFromSignature(p.signature) : undefined;
+          if (item) input.push(item);
+        } else if (p.type === 'text') {
+          input.push({ role: 'assistant', content: [{ type: 'output_text', text: p.text }] });
+        } else if (p.type === 'tool_call') {
+          input.push({ type: 'function_call', call_id: p.callId, name: p.name, arguments: JSON.stringify(p.input) });
+        }
       }
     } else {
       const parts: Wire[] = [];
@@ -107,6 +130,8 @@ class ResponsesReducer implements StreamReducer {
   finished = false;
   private calls = new Map<number, OpenCall>();
   private sawCall = false;
+  private sawText = false;
+  private sawReasoning = false;
   private usage: { inputTokens?: number; outputTokens?: number } | undefined;
 
   handle(msg: SseMessage): LLMStreamEvent[] {
@@ -134,8 +159,25 @@ class ResponsesReducer implements StreamReducer {
         return out;
       }
       case 'response.output_text.delta':
-        if (typeof ev.delta === 'string') out.push({ type: 'text_delta', index: Number(ev.output_index ?? 0), text: ev.delta });
+        if (typeof ev.delta === 'string') {
+          this.sawText = true;
+          out.push({ type: 'text_delta', index: Number(ev.output_index ?? 0), text: ev.delta });
+        }
         return out;
+      case 'response.output_item.done': {
+        // A reasoning item is returned whole, with encrypted_content when store is false. It must go back
+        // unchanged with the tool outputs, so keep the full item as the signature.
+        // Source: https://developers.openai.com/api/docs/guides/reasoning
+        const item = ev.item as { type?: string; id?: unknown; summary?: Array<{ text?: unknown }> } | undefined;
+        if (item?.type === 'reasoning' && typeof item.id === 'string') {
+          const index = Number(ev.output_index);
+          const summary = (item.summary ?? []).map((x) => (typeof x.text === 'string' ? x.text : '')).join('');
+          this.sawReasoning = true;
+          out.push({ type: 'reasoning_delta', index, text: summary });
+          out.push({ type: 'reasoning_signature', index, signature: JSON.stringify(item), provider: 'openai' });
+        }
+        return out;
+      }
       case 'response.function_call_arguments.delta': {
         const index = Number(ev.output_index);
         const c = this.calls.get(index);
@@ -166,18 +208,30 @@ class ResponsesReducer implements StreamReducer {
       case 'response.incomplete': {
         this.closeOpenCalls(out);
         const reason = (ev.response as { incomplete_details?: { reason?: string } } | undefined)?.incomplete_details?.reason ?? 'unknown';
-        out.push({ type: 'finish', reason: reason === 'max_output_tokens' ? 'length' : 'stop', rawReason: reason });
         this.finished = true;
+        if (reason === 'max_output_tokens' && this.sawReasoning && !this.sawText && !this.sawCall) {
+          return [
+            {
+              type: 'error',
+              error: new LLMError('output_budget_exhausted', 'the model used its whole output budget on reasoning and wrote no answer. Raise the output limit or turn thinking off.', {
+                provider: 'openai',
+                retryable: false,
+              }),
+            },
+          ];
+        }
+        const mapped: FinishReason = reason === 'max_output_tokens' ? 'length' : reason === 'content_filter' ? 'refusal' : 'stop';
+        out.push({ type: 'finish', reason: mapped, rawReason: reason });
         return out;
       }
       case 'response.failed': {
         const err = (ev.response as { error?: { message?: string; code?: string } } | undefined)?.error;
-        return this.fail('server', err?.message ?? 'the response failed', err?.code);
+        return this.failCoded(err?.message ?? 'the response failed', err?.code);
       }
       case 'error': {
         const message = typeof ev.message === 'string' ? ev.message : 'provider error';
         const code = typeof ev.code === 'string' ? ev.code : undefined;
-        return this.fail('server', message, code);
+        return this.failCoded(message, code);
       }
       default:
         return out; // in_progress, output_item.done, content_part, reasoning and refusal events
@@ -202,9 +256,17 @@ class ResponsesReducer implements StreamReducer {
     if (u) this.usage = { inputTokens: u.input_tokens, outputTokens: u.output_tokens };
   }
 
-  private fail(code: LLMError['code'], message: string, providerType?: string): LLMStreamEvent[] {
+  // In-stream failures are classified by their error code, as HTTP errors are. A code the table does not know
+  // is not retried. A failure with no code at all is a server failure.
+  private failCoded(message: string, providerType: string | undefined): LLMStreamEvent[] {
+    if (providerType === undefined) return this.fail('server', message);
+    const m = OPENAI_ERROR_TYPES[providerType];
+    return this.fail(m?.code ?? 'unknown', message, providerType, m?.retryable ?? false);
+  }
+
+  private fail(code: LLMError['code'], message: string, providerType?: string, retryable = code === 'server'): LLMStreamEvent[] {
     this.finished = true;
-    const detail: { provider: 'openai'; retryable: boolean; providerType?: string } = { provider: 'openai', retryable: code === 'server' };
+    const detail: { provider: 'openai'; retryable: boolean; providerType?: string } = { provider: 'openai', retryable };
     if (providerType) detail.providerType = providerType;
     return [{ type: 'error', error: new LLMError(code, message, detail) }];
   }
@@ -256,7 +318,11 @@ export function createOpenAIProvider(deps: OpenAIDeps): LLMProvider {
     const key = await deps.keys.lookup('openai');
     if (!key) throw new LLMError('auth', 'no OpenAI API key is configured', { provider: 'openai', retryable: false });
     const res = await deps.fetch(`${deps.baseUrl}/v1/models`, { method: 'GET', headers: { authorization: `Bearer ${key.key}` } });
-    if (!res.ok) throw httpError('openai', res.status, await readErrorBody(res, secrets()), OPENAI_ERROR_TYPES);
+    if (!res.ok) {
+      const err = httpError('openai', res.status, await readErrorBody(res, secrets()), OPENAI_ERROR_TYPES);
+      if (err.code === 'auth') deps.keys.invalidate('openai');
+      throw err;
+    }
     const body = (await res.json()) as { data?: Array<{ id: string }> };
     return (body.data ?? [])
       .filter((m) => /^(gpt-|o\d)/.test(m.id))
@@ -296,7 +362,9 @@ export function createOpenAIProvider(deps: OpenAIDeps): LLMProvider {
       return;
     }
     if (!res.ok) {
-      yield { type: 'error', error: httpError('openai', res.status, await readErrorBody(res, secrets()), OPENAI_ERROR_TYPES) };
+      const err = httpError('openai', res.status, await readErrorBody(res, secrets()), OPENAI_ERROR_TYPES);
+      if (err.code === 'auth') deps.keys.invalidate('openai');
+      yield { type: 'error', error: err };
       return;
     }
     yield* driveStream(res, createResponsesReducer(), { provider: 'openai', secrets, ...(req.signal ? { signal: req.signal } : {}) });

@@ -202,13 +202,27 @@ describe('agent loop', () => {
     expect(provider.remainingTurns).toBe(1);
   });
 
-  it('times out a slow tool and reports the timeout to the model', async () => {
+  it('times out a tool that honours its abort and reports the timeout to the model', async () => {
     const provider = new FakeProvider([toolTurn([{ callId: 't', name: 'set_width', args: '{"width":9}' }]), textTurn('Timed out.')]);
-    const exec = new RecordingExecutor(() => new Promise<ToolOutcome>(() => undefined));
+    const exec = new RecordingExecutor(
+      (_call, signal) =>
+        new Promise<ToolOutcome>((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('stopped')), { once: true });
+        }),
+    );
     const { result } = await run({ provider, executor: exec, toolTimeoutMs: 20 });
     const [res] = toolResultsIn(result.messages);
     expect(JSON.stringify(res)).toContain('timed out after 20 ms');
     expect(result.status).toBe('completed');
+  });
+
+  it('stops the run as unsettled when a tool ignores its timeout, and never reports it as failed', async () => {
+    const provider = new FakeProvider([toolTurn([{ callId: 't', name: 'set_width', args: '{"width":9}' }]), textTurn('never')]);
+    const exec = new RecordingExecutor(() => new Promise<ToolOutcome>(() => undefined));
+    const { result } = await run({ provider, executor: exec, toolTimeoutMs: 20, settleGraceMs: 20 });
+    expect(result.status).toBe('error');
+    expect(result.error?.code).toBe('tool_unsettled');
+    expect(provider.remainingTurns).toBe(1);
   });
 
   it('cancels during a streaming turn and reports cancelled', async () => {

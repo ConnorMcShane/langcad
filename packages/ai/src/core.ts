@@ -35,7 +35,7 @@ export class ArgAccumulator {
 
 type Slot =
   | { kind: 'text'; text: string }
-  | { kind: 'reasoning'; text: string }
+  | { kind: 'reasoning'; text: string; signature?: string; provider?: ProviderId }
   | { kind: 'call'; callId: string; name: string; acc: ArgAccumulator; done: false }
   | { kind: 'call-done'; callId: string; name: string; input: JsonValue };
 
@@ -99,6 +99,17 @@ export class StreamAccumulator {
         }
         return;
       }
+      case 'reasoning_signature': {
+        const pos = this.byIndex.get(ev.index);
+        const s = pos === undefined ? undefined : this.slots[pos];
+        if (s && s.kind === 'reasoning') {
+          s.signature = ev.signature;
+          if (ev.provider !== undefined) s.provider = ev.provider;
+        }
+        return;
+      }
+      case 'notice':
+        return;
       case 'usage':
         this.usage = { inputTokens: ev.inputTokens, outputTokens: ev.outputTokens };
         return;
@@ -144,8 +155,12 @@ export class StreamAccumulator {
       switch (s.kind) {
         case 'text':
           return { type: 'text', text: s.text };
-        case 'reasoning':
-          return { type: 'reasoning', text: s.text };
+        case 'reasoning': {
+          const part: ContentPart = { type: 'reasoning', text: s.text };
+          if (s.signature !== undefined) part.signature = s.signature;
+          if (s.provider !== undefined) part.provider = s.provider;
+          return part;
+        }
         case 'call-done':
           return { type: 'tool_call', callId: s.callId, name: s.name, input: s.input };
         case 'call': {

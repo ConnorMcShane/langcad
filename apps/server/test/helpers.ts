@@ -101,11 +101,17 @@ function safeParse(s: string): unknown {
 export function fakeKeys(map: Partial<Record<'anthropic' | 'openai', string>>): KeyStore {
   const seen = new Set<string>();
   return {
+    async status(provider) {
+      return map[provider] ? 'env' : 'none';
+    },
     async lookup(provider) {
       const v = map[provider];
       if (!v) return undefined;
       seen.add(v);
       return { key: v, source: 'env' };
+    },
+    invalidate() {
+      // Nothing cached in the fake.
     },
     knownSecrets: () => [...seen],
   };
