@@ -27,6 +27,8 @@ interface SketchDevHook {
   } | null;
   planeToPixel(p: Pt): Pt | null;
   isOpen(): boolean;
+  select(ids: string[]): void;
+  viewport(): { target: number[]; azimuth: number; polar: number; distance: number; animating: boolean };
 }
 
 async function openDev(page: Page, theme: 'dark' | 'light' = 'dark'): Promise<void> {
@@ -207,4 +209,127 @@ test('screenshots of the sketch in both themes', async ({ page }) => {
   await page.getByRole('button', { name: 'Show solver colours (fixture)' }).click();
   await page.keyboard.press('Escape');
   await page.screenshot({ path: `${SHOTS}/light-fixture.png` });
+});
+
+async function cameraOf(page: Page) {
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __sketchDev: SketchDevHook }).__sketchDev.viewport())).animating).toBe(false);
+  return page.evaluate(() => {
+    const v = (window as unknown as { __sketchDev: SketchDevHook }).__sketchDev.viewport();
+    return { target: v.target, azimuth: v.azimuth, polar: v.polar, distance: v.distance };
+  });
+}
+
+test('the scene stays visible behind an open sketch', async ({ page }) => {
+  await openDev(page);
+  await page.getByTestId('sketch-clear').click();
+  await expect.poll(async () => (await snapshot(page))?.entities.length).toBe(0);
+  const canvas = page.locator('.sk-dev-viewport canvas');
+  const png = (await canvas.screenshot()).toString('base64');
+  // Count edges: neighbouring pixels that differ strongly. A flat background has none; grid lines and axes have many.
+  const differing = await page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    const { data: d, width: w, height: h } = ctx.getImageData(0, 0, c.width, c.height);
+    let n = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x + 1 < w; x++) {
+        const i = (y * w + x) * 4;
+        const j = i + 4;
+        if (Math.abs(d[i]! - d[j]!) + Math.abs(d[i + 1]! - d[j + 1]!) + Math.abs(d[i + 2]! - d[j + 2]!) > 30) n++;
+      }
+    }
+    return n;
+  }, png);
+  expect(differing).toBeGreaterThan(300);
+});
+
+test('closing returns to the view from before the sketch, even after a plane switch during the animation', async ({ page }) => {
+  await openDev(page);
+  await page.getByTestId('sketch-toggle').click();
+  const before = await cameraOf(page);
+  await page.getByTestId('sketch-toggle').click();
+  await page.waitForTimeout(120);
+  await page.getByTestId('plane-right').click();
+  await cameraOf(page);
+  await page.getByTestId('sketch-toggle').click();
+  const after = await cameraOf(page);
+  expect(after.distance).toBeCloseTo(before.distance, 3);
+  expect(after.azimuth).toBeCloseTo(before.azimuth, 3);
+  expect(after.polar).toBeCloseTo(before.polar, 3);
+  for (let i = 0; i < 3; i++) expect(after.target[i]).toBeCloseTo(before.target[i]!, 3);
+});
+
+test('a point drag released outside the canvas ends there', async ({ page }) => {
+  await openDev(page);
+  const b = await pixel(page, { x: 60, y: 0 });
+  await page.mouse.move(b.x, b.y);
+  await page.mouse.down();
+  const to = await pixel(page, { x: 66, y: 0 });
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  // Release on the toolbar, outside the canvas.
+  await page.mouse.move(to.x, 5);
+  await page.mouse.up();
+  await expect.poll(async () => (await view(page))?.dragging).toBe(false);
+  const released = (await snapshot(page))!.entities.find((e) => e.id === 'b') as { x: number; y: number };
+  // Moving back over the canvas must not move the point: the drag has ended.
+  await page.mouse.move(b.x, b.y, { steps: 3 });
+  const after = (await snapshot(page))!.entities.find((e) => e.id === 'b') as { x: number; y: number };
+  expect(after.x).toBeCloseTo(released.x, 6);
+  expect(after.y).toBeCloseTo(released.y, 6);
+  expect(released.x).toBeGreaterThan(62);
+});
+
+test('an open dimension edit keeps its typed text when the sketch changes elsewhere', async ({ page }) => {
+  await openDev(page);
+  await page.locator('.sk-dim[data-constraint="dw"]').dblclick();
+  const input = page.getByTestId('sketch-dimension-input');
+  await input.fill('75');
+  await page.evaluate(() => (window as unknown as { __sketchDev: SketchDevHook }).__sketchDev.select(['l1']));
+  await expect(page.getByTestId('sketch-dimension-input')).toHaveValue('75');
+  await expect(page.getByTestId('sketch-dimension-input')).toBeFocused();
+  // Exactly one element stands for the dimension while it is edited: the input, not a second label.
+  await expect(page.locator('[data-testid="sketch-dimension"][data-constraint="dw"]')).toHaveCount(0);
+  await input.press('Enter');
+  await expect.poll(async () => (await snapshot(page))?.constraints.find((c) => c.id === 'dw')?.constraint.value?.expr).toBe('75 mm');
+  // After the edit there is one label for the dimension, showing the new value.
+  await expect(page.locator('[data-testid="sketch-dimension"][data-constraint="dw"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid="sketch-dimension"][data-constraint="dw"]')).toHaveText('75');
+});
+
+test('every tool draws once on the Front and Right planes', async ({ page }) => {
+  await openDev(page);
+  await page.getByTestId('sketch-clear').click();
+  const at = (x: number, y: number) => ({ x, y });
+  for (const plane of ['plane-front', 'plane-right'] as const) {
+    await page.getByTestId(plane).click();
+    await expect.poll(async () => (await cameraOf(page)).distance).toBeGreaterThan(0);
+    const start = (await snapshot(page))!.entities.length;
+    // Escape in a tool steps back; a chain ends with one Escape. Escape with no tool would leave the sketch, so it is not sent here.
+    const draw = async (key: string, pts: Pt[], shift = false, chained = false) => {
+      if (shift) await page.keyboard.down('Shift');
+      await page.keyboard.press(key);
+      if (shift) await page.keyboard.up('Shift');
+      for (const p of pts) await clickAt(page, p);
+      if (chained) await page.keyboard.press('Escape');
+    };
+    await draw('p', [at(-30, -25)]);
+    await draw('l', [at(-30, -20), at(-10, -20)], false, true);
+    await draw('r', [at(-30, -5), at(-12, 8)]);
+    await draw('c', [at(-20, 20), at(-14, 20)]);
+    await draw('c', [at(0, 20), at(6, 26), at(12, 20)], true);
+    await draw('a', [at(16, 20), at(24, 20), at(20, 25)]);
+    await draw('a', [at(25, -28), at(31, -28), at(25, -22)], true);
+    await draw('s', [at(-30, 30), at(-20, 30), at(-25, 33)]);
+    await draw('g', [at(30, 12), at(34, 12)]);
+    await draw('y', [at(-35, 5), at(-10, 5), at(-10, 25)], false, true);
+    await draw('t', [at(-10, -20), at(-4, -12)]);
+    expect((await snapshot(page))!.entities.length).toBeGreaterThan(start + 12);
+    await expect(page.getByTestId('sketch-error')).toHaveCount(0);
+  }
 });

@@ -209,3 +209,14 @@ describe('item 14: parallel sides are asserted', () => {
     expect(par!.constraint).toMatchObject({ kind: 'parallel', b: 'l1' });
   });
 });
+
+describe('polish: the typed-size box shows the live measured value', () => {
+  it('a rectangle shows its width and height as it is drawn, before anything is typed', () => {
+    const t = createTool('rectangleCorner', ctx());
+    t.handle(ptr(50, 50));
+    t.handle({ type: 'move', sample: { cursor: { x: 10, y: 20 }, point: { x: 10, y: 20 }, snap: free, hitEntity: null } });
+    const hud = t.hud();
+    expect(hud!.fields.map((f) => f.text)).toEqual(['', '']);
+    expect(hud!.fields.map((f) => f.measured)).toEqual([40, 30]);
+  });
+});

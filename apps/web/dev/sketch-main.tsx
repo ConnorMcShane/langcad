@@ -98,6 +98,8 @@ function SketchDevPage() {
       view: () => controller.view(),
       isOpen: () => controller.isOpen,
       snapshot: () => memoryHostRef.current?.snapshot() ?? null,
+      // A change made from outside the sketch (no focus change), to test that open edits survive it.
+      select: (ids: string[]) => memoryHostRef.current?.setSelection(ids),
       planeToPixel: (p: { x: number; y: number }) => controller.planeToPixel(p),
       viewport: () => viewport.snapshot(),
       stats: () => viewport.resourceStats(),
@@ -130,7 +132,6 @@ function SketchDevPage() {
     const old = memoryHostRef.current;
     if (!controller || !old) return;
     const snap = old.snapshot();
-    controller.close();
     const next = new MemorySketchHost(frameFromReferencePlane(id), { entities: snap.entities, constraints: snap.constraints });
     memoryHostRef.current = next;
     setPlane(id);
@@ -142,7 +143,6 @@ function SketchDevPage() {
     const controller = controllerRef.current;
     if (!controller) return;
     const frame = memoryHostRef.current?.snapshot().frame ?? frameFromReferencePlane(plane);
-    controller.close();
     const next = new MemorySketchHost(frame, { entities: SAMPLE_ENTITIES, constraints: SAMPLE_CONSTRAINTS });
     memoryHostRef.current = next;
     controller.open(next);
@@ -154,7 +154,6 @@ function SketchDevPage() {
     const controller = controllerRef.current;
     if (!controller) return;
     const frame = memoryHostRef.current?.snapshot().frame ?? frameFromReferencePlane(plane);
-    controller.close();
     const next = new MemorySketchHost(frame);
     memoryHostRef.current = next;
     controller.open(next);

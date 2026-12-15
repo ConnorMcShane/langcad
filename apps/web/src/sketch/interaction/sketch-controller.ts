@@ -6,7 +6,7 @@
  * UI-visible state changes, so pointer moves never re-render React.
  */
 import type { SceneViewport } from '../../viewport/scene-viewport';
-import type { OrbitState } from '../../viewport/camera-math';
+import type { OrbitState, Vec3 } from '../../viewport/camera-math';
 import { projectWorld, type OverlayView, type ViewportOverlay } from '../../viewport/overlay-stack';
 import type { Theme } from '../../state/workspace-store';
 import { sketchViewState } from '../camera/sketch-camera';
@@ -59,13 +59,18 @@ export class SketchController {
     return this.session?.view() ?? null;
   }
 
-  /** Opens a sketch on the host's plane and turns the camera to face it. */
+  /**
+   * Opens a sketch on the host's plane and turns the camera to face it. When a
+   * sketch is already open (a plane switch), only the plane changes: the view
+   * saved at the first open is kept, so closing still returns to it.
+   */
   open(host: SketchHost): void {
-    this.close();
     const { viewport } = this.opts;
+    const wasOpen = this.session !== null;
+    this.teardownSession();
+    if (!wasOpen) this.restoreOrbit = cloneOrbit(viewport.orbit);
     this.host = host;
     const snapshot = host.snapshot();
-    this.restoreOrbit = viewport.orbit;
     viewport.animateCameraTo(sketchViewState(snapshot.frame, viewport.orbit));
 
     const palette = SKETCH_PALETTES[this.theme];
@@ -85,6 +90,8 @@ export class SketchController {
         layer.update(view);
         annotations.place(view);
       },
+      // Viewport disposal closes the sketch, which removes its listeners and releases its objects.
+      dispose: () => this.close(),
     };
     this.removeOverlay = viewport.addOverlay(overlay);
     viewport.setPointerInterceptor((kind, e) => this.intercept(kind, e));
@@ -96,21 +103,33 @@ export class SketchController {
     const offGrid = viewport.onGridSpacing((spacing) => session.setGrid(spacing));
     const key = (e: KeyboardEvent) => this.onKey(e);
     const dbl = (e: MouseEvent) => this.onDouble(e);
+    const lost = () => this.endGrab(null);
     window.addEventListener('keydown', key);
     this.opts.canvas.addEventListener('dblclick', dbl);
+    this.opts.canvas.addEventListener('lostpointercapture', lost);
     this.teardown = [
       offSession,
       offHost,
       offGrid,
       () => window.removeEventListener('keydown', key),
       () => this.opts.canvas.removeEventListener('dblclick', dbl),
+      () => this.opts.canvas.removeEventListener('lostpointercapture', lost),
     ];
     this.rebuild();
     this.onSessionChange();
   }
 
-  /** Closes the sketch, removes its layer and restores the camera. */
+  /** Closes the sketch, removes its layer and returns the camera to the view from before it opened. */
   close(): void {
+    if (!this.session) return;
+    this.teardownSession();
+    if (this.restoreOrbit) this.opts.viewport.animateCameraTo(this.restoreOrbit);
+    this.restoreOrbit = null;
+    this.opts.onChange('state');
+  }
+
+  /** Removes the session, its overlay and its listeners. The camera is left alone. */
+  private teardownSession(): void {
     if (!this.session) return;
     for (const f of this.teardown) f();
     this.teardown = [];
@@ -125,9 +144,6 @@ export class SketchController {
     this.session = null;
     this.host = null;
     this.grabbed = false;
-    if (this.restoreOrbit) this.opts.viewport.animateCameraTo(this.restoreOrbit);
-    this.restoreOrbit = null;
-    this.opts.onChange('state');
   }
 
   setTheme(theme: Theme): void {
@@ -136,11 +152,20 @@ export class SketchController {
     this.opts.viewport.invalidateFrame();
   }
 
-  /** Routes the viewport's pointer events. Left button goes to the sketch; middle and right keep orbiting and panning. */
+  /**
+   * Routes the viewport's pointer events. Left button goes to the sketch; middle
+   * and right keep orbiting and panning. A press captures the pointer, so a drag
+   * keeps its events when the pointer leaves the canvas, and it ends on release.
+   */
   private intercept(kind: 'down' | 'move' | 'up', e: PointerEvent): boolean {
     const session = this.session;
     if (!session) return false;
     if (kind === 'move') {
+      // A grab whose button was released outside the canvas ends here, not on some later move.
+      if (this.grabbed && (e.buttons & 1) === 0) {
+        this.endGrab(e);
+        return true;
+      }
       if (e.buttons & 6) return false;
       const input = this.inputFrom(e);
       if (input) session.pointerMove(input);
@@ -152,16 +177,25 @@ export class SketchController {
       const input = this.inputFrom(e);
       if (!input) return false;
       this.grabbed = true;
+      this.opts.canvas.setPointerCapture?.(e.pointerId);
       session.pointerDown(input);
       this.refreshPreview();
       return true;
     }
     if (!this.grabbed) return false;
-    this.grabbed = false;
-    const input = this.inputFrom(e);
-    if (input) session.pointerUp(input);
-    this.refreshPreview();
+    this.endGrab(e);
     return true;
+  }
+
+  /** Ends a press: the session sees the release and the capture is let go. */
+  private endGrab(e: PointerEvent | null): void {
+    const session = this.session;
+    if (!this.grabbed || !session) return;
+    this.grabbed = false;
+    const input = e ? this.inputFrom(e) : null;
+    if (input) session.pointerUp(input);
+    else session.endDrag();
+    this.refreshPreview();
   }
 
   private onDouble(e: MouseEvent): void {
@@ -288,4 +322,10 @@ export class SketchController {
     if (!view.cursor || !this.host) return null;
     return this.project(view.cursor);
   }
+}
+
+/** A copy of a camera state. The viewport's own state object is live and changes during animations. */
+function cloneOrbit(o: OrbitState): OrbitState {
+  const target: Vec3 = [o.target[0], o.target[1], o.target[2]];
+  return { ...o, target };
 }

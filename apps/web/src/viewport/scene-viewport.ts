@@ -47,6 +47,7 @@ import {
 } from './pick-math';
 import { createPickIndexBuilder, type PickIndexBuilder } from './picking/pick-index-builder';
 import { attachPickIndex, raycastTriangles } from './picking/bvh-index';
+import { positionBounds, rayBoundsEntry, type Bounds } from './picking/pending-guard';
 import { isPointHidden, occluderOver, type EyeModel, type OccluderScene } from './occlusion';
 import { rangeOwner } from './range-lookup';
 import { ResourceTracker } from './resource-tracker';
@@ -128,6 +129,8 @@ interface BodyRecord {
   faceCounts: Uint32Array;
   /** Set when the BVH build finishes. Until then faces of this body cannot be picked. */
   bvh: MeshBVH | null;
+  /** Bounds of the body's positions, used to refuse picks that would fall through behind it while its index builds. */
+  bounds: Bounds | null;
   error: string | null;
 }
 
@@ -418,9 +421,14 @@ export class SceneViewport {
     let surfaceDepth = Infinity;
     let faceBody: string | null = null;
     let faceIndex = -1;
+    // A body whose index is still building cannot be hit. Its bounds stand in, so nothing behind it can be picked.
+    let pendingDepth = Infinity;
     if (range) {
       for (const [id, rec] of this.bodies) {
-        if (!rec.bvh) continue;
+        if (!rec.bvh) {
+          if (!rec.error && rec.bounds) pendingDepth = Math.min(pendingDepth, rayBoundsEntry(rec.bounds, o, d) ?? Infinity);
+          continue;
+        }
         const hit = raycastTriangles(rec.bvh, o, d, range.near, range.far);
         if (!hit || hit.distance >= surfaceDepth) continue;
         surfaceDepth = hit.distance;
@@ -449,10 +457,12 @@ export class SceneViewport {
     this.raycaster.near = this.camera.near;
     this.raycaster.far = Infinity;
     const ref = this.origin.pick(this.raycaster);
-    if (ref && ref.distance < surfaceDepth - 1e-6) {
+    const blockDepth = Math.min(surfaceDepth, pendingDepth);
+    if (ref && ref.distance < blockDepth - 1e-6) {
       return { kind: 'reference', id: ref.id as ReferenceId };
     }
-    return topo ?? (ref ? { kind: 'reference', id: ref.id as ReferenceId } : null);
+    // A pending body in front of the planes hides them: nothing is picked rather than a plane behind it.
+    return topo ?? (ref && pendingDepth === Infinity ? { kind: 'reference', id: ref.id as ReferenceId } : null);
   }
 
   /** True once the body's BVH is ready, so its faces can be picked. */
@@ -715,6 +725,7 @@ export class SceneViewport {
       faceStarts,
       faceCounts,
       bvh: null,
+      bounds: positionBounds(mesh.positions),
       error: null,
     };
     this.bodies.set(mesh.bodyId, rec);
@@ -722,6 +733,8 @@ export class SceneViewport {
       (data) => {
         if (this.disposed || this.bodies.get(mesh.bodyId) !== rec) return;
         rec.bvh = attachPickIndex(visual.faceMesh.geometry, data);
+        // The pointer may already be over the body: pick hover again now that its faces can be hit.
+        this.hoverDirty = true;
         this.invalidate();
       },
       (err: unknown) => {

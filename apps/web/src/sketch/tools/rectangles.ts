@@ -155,6 +155,12 @@ export class CornerRectangleTool extends BaseTool {
     return this.cancel();
   }
 
+  protected override measured(): readonly (number | null)[] {
+    if (!this.first) return this.pointer ? [this.pointer.point.x, this.pointer.point.y] : [];
+    const c = this.pointer?.point ?? this.first.p;
+    return [Math.abs(c.x - this.first.p.x), Math.abs(c.y - this.first.p.y)];
+  }
+
   preview(): SketchPreview {
     if (!this.first) return EMPTY_PREVIEW;
     const cur = this.pointer?.point ?? this.first.p;
@@ -251,6 +257,12 @@ export class CentreRectangleTool extends BaseTool {
       return {};
     }
     return this.cancel();
+  }
+
+  protected override measured(): readonly (number | null)[] {
+    if (!this.centre) return this.pointer ? [this.pointer.point.x, this.pointer.point.y] : [];
+    const c = this.pointer?.point ?? this.centre.p;
+    return [2 * Math.abs(c.x - this.centre.p.x), 2 * Math.abs(c.y - this.centre.p.y)];
   }
 
   preview(): SketchPreview {

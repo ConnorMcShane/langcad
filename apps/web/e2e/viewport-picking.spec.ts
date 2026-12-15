@@ -305,10 +305,22 @@ test.describe('viewport picking on the box fixture', () => {
     // The top face is now the last face (index 6). Its key carries the selection and the hover there.
     await page.getByTestId('dev-replace-reordered').click();
     await expect.poll(async () => (await hook(page).snapshot()).selection).toEqual(['face:box-hole:6']);
+    // Wait for the replaced body's pick index, as the sibling tests do, before the pointer goes back over the face.
+    await expect.poll(async () => (await hook(page).snapshot()).bodies.find((b) => b.id === 'box-hole')?.pickReady ?? false, { timeout: 10_000 }).toBe(true);
     // The click on the dev bar moved the pointer off the canvas, which clears hover. Move back over the face.
     expect((await hook(page).snapshot()).hover).toBeNull();
     await page.mouse.move(hoverAt.x, hoverAt.y);
     await expect.poll(async () => (await hook(page).snapshot()).hover).toBe('face:box-hole:6');
+  });
+
+  test('hover picks the replaced body by itself once its index is ready, without a pointer move', async ({ page }) => {
+    await frameTop(page);
+    const hoverAt = await pagePoint(page, [14, -8, 20]);
+    await page.mouse.move(hoverAt.x, hoverAt.y);
+    // A DOM click leaves the pointer where it is, over the face, while the new body's index builds.
+    await page.getByTestId('dev-replace-reordered').evaluate((el) => (el as HTMLElement).click());
+    await expect.poll(async () => (await hook(page).snapshot()).bodies.find((b) => b.id === 'box-hole')?.pickReady ?? false, { timeout: 10_000 }).toBe(true);
+    await expect.poll(async () => (await hook(page).snapshot()).hover, { timeout: 5_000 }).toBe('face:box-hole:6');
   });
 
   test('replacing the box fifty times does not grow GPU resources', async ({ page }) => {

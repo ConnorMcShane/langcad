@@ -11,7 +11,8 @@ export interface NumericFieldSpec {
 }
 
 export interface NumericHud {
-  readonly fields: readonly { label: string; unit: string; text: string; active: boolean; value: number | null }[];
+  /** `measured` is the live value from the pointer, shown greyed while nothing is typed. Null when there is none. */
+  readonly fields: readonly { label: string; unit: string; text: string; active: boolean; value: number | null; measured: number | null }[];
   /** Set when the typed text does not parse. */
   readonly error: string | null;
 }
@@ -96,6 +97,7 @@ export class NumericEntry {
       text: this.texts[i] ?? '',
       active: i === this.active,
       value: this.value(i),
+      measured: null as number | null,
     }));
     return { fields, error: null };
   }

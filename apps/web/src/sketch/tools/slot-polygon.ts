@@ -149,6 +149,13 @@ export class SlotTool extends BaseTool {
     return this.cancel();
   }
 
+  protected override measured(): readonly (number | null)[] {
+    if (!this.pointer) return [];
+    if (!this.c1) return [this.pointer.point.x, this.pointer.point.y];
+    if (!this.c2) return [dist(this.pointer.point, this.c1.p)];
+    return [2 * Math.abs(signedAxisOffset(this.c1.p, this.c2.p, this.pointer.point))];
+  }
+
   preview(): SketchPreview {
     if (!this.c1) return EMPTY_PREVIEW;
     const cur = this.pointer?.point ?? this.c1.p;
@@ -278,6 +285,12 @@ export class PolygonTool extends BaseTool {
       return {};
     }
     return this.cancel();
+  }
+
+  protected override measured(): readonly (number | null)[] {
+    if (!this.pointer) return [];
+    if (!this.centre) return [this.pointer.point.x, this.pointer.point.y];
+    return [this.sideCount(), dist(this.pointer.point, this.centre.p)];
   }
 
   preview(): SketchPreview {

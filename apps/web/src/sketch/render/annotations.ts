@@ -41,12 +41,14 @@ const MARKERS: Partial<Record<SnapKind, string>> = {
 
 export class SketchAnnotations {
   readonly root: HTMLDivElement;
-  private readonly labelEls = new Map<Id, { el: HTMLButtonElement; at: Vec2; value: DimensionGraphic }>();
+  /** The element shown for each dimension: its label, or the input while that dimension is being edited. */
+  private readonly labelEls = new Map<Id, { el: HTMLElement; at: Vec2; value: DimensionGraphic }>();
   private readonly badgeEls: { el: HTMLSpanElement; at: Vec2 }[] = [];
   private readonly marker: SVGSVGElement;
   private readonly snapText: HTMLSpanElement;
   private readonly hud: HTMLDivElement;
   private frame: SketchPlaneFrame | null = null;
+  /** The dimension being edited. Its input survives content changes, so typed text is never lost. */
   private editing: Id | null = null;
   private snapPlane: Vec2 | null = null;
 
@@ -83,25 +85,26 @@ export class SketchAnnotations {
   /** Rebuilds the labels and badges. Called when the sketch or its states change. */
   setContent(frame: SketchPlaneFrame, dimensions: readonly DimensionGraphic[], badges: readonly ConstraintBadge[]): void {
     this.frame = frame;
-    for (const { el } of this.labelEls.values()) el.remove();
+    const editingId = this.editing;
+    const editor = editingId !== null ? this.labelEls.get(editingId)?.el ?? null : null;
+    for (const { el } of this.labelEls.values()) if (el !== editor) el.remove();
     this.labelEls.clear();
     for (const b of this.badgeEls) b.el.remove();
     this.badgeEls.length = 0;
     for (const d of dimensions) {
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.className = `sk-dim sk-dim-${d.kind}`;
-      el.dataset.testid = 'sketch-dimension';
-      el.dataset.constraint = d.constraintId;
-      el.dataset.value = d.expr;
-      el.title = 'Double-click to edit';
-      el.textContent = formatValue(d.kind, d.value, d.expr);
-      el.addEventListener('dblclick', (e) => {
-        e.stopPropagation();
-        this.beginEdit(d.constraintId);
-      });
+      if (editor && d.constraintId === editingId) {
+        // Keep the open input and its typed text. Only its place and value follow the sketch.
+        this.labelEls.set(d.constraintId, { el: editor, at: d.label, value: d });
+        continue;
+      }
+      const el = this.makeLabel(d);
       this.root.appendChild(el);
       this.labelEls.set(d.constraintId, { el, at: d.label, value: d });
+    }
+    if (editingId !== null && !this.labelEls.has(editingId)) {
+      // The dimension was removed while it was being edited.
+      editor?.remove();
+      this.editing = null;
     }
     for (const b of badges) {
       const el = document.createElement('span');
@@ -113,7 +116,22 @@ export class SketchAnnotations {
       this.root.appendChild(el);
       this.badgeEls.push({ el, at: b.at });
     }
-    if (this.editing && !this.labelEls.has(this.editing)) this.editing = null;
+  }
+
+  private makeLabel(d: DimensionGraphic): HTMLButtonElement {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = `sk-dim sk-dim-${d.kind}`;
+    el.dataset.testid = 'sketch-dimension';
+    el.dataset.constraint = d.constraintId;
+    el.dataset.value = d.expr;
+    el.title = 'Double-click to edit';
+    el.textContent = formatValue(d.kind, d.value, d.expr);
+    el.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      this.beginEdit(d.constraintId);
+    });
+    return el;
   }
 
   /** Moves every annotation to its projected place for the current camera. */
@@ -132,7 +150,8 @@ export class SketchAnnotations {
     if (this.snapPlane) {
       const q = to(this.snapPlane);
       this.marker.style.transform = `translate(${(q.x - 8).toFixed(1)}px, ${(q.y - 8).toFixed(1)}px)`;
-      this.snapText.style.transform = `translate(${(q.x + 10).toFixed(1)}px, ${(q.y + 8).toFixed(1)}px)`;
+      // Above and to the right of the snap point. The HUD sits below the cursor, so the two never overlap.
+      this.snapText.style.transform = `translate(${(q.x + 12).toFixed(1)}px, ${(q.y - 30).toFixed(1)}px)`;
     }
   }
 
@@ -167,7 +186,15 @@ export class SketchAnnotations {
         label.textContent = f.label;
         const value = document.createElement('span');
         value.className = 'sk-hud-value';
-        value.textContent = f.text === '' ? '—' : f.text;
+        if (f.text !== '') {
+          value.textContent = f.text;
+        } else if (f.measured !== null) {
+          // Live measurement from the pointer, shown greyed until a value is typed.
+          value.textContent = f.measured.toFixed(2);
+          value.classList.add('is-measured');
+        } else {
+          value.textContent = '—';
+        }
         row.append(label, value);
         if (f.unit) {
           const unit = document.createElement('span');
@@ -192,36 +219,41 @@ export class SketchAnnotations {
     return this.editing;
   }
 
-  /** Opens the label of a dimension for editing. */
+  /** Opens the label of a dimension for editing. Enter applies it, Escape or blur cancels it. */
   beginEdit(constraintId: Id): void {
     const entry = this.labelEls.get(constraintId);
-    if (!entry) return;
+    if (!entry || this.editing !== null) return;
     this.editing = constraintId;
-    const { el, value } = entry;
     const input = document.createElement('input');
     input.className = 'sk-dim-input';
     input.dataset.testid = 'sketch-dimension-input';
-    input.value = value.expr;
+    input.value = entry.value.expr;
     input.setAttribute('aria-label', 'Dimension value');
-    el.replaceWith(input);
+    entry.el.replaceWith(input);
+    this.labelEls.set(constraintId, { ...entry, el: input });
     input.focus();
     input.select();
     let done = false;
     const finish = (commit: boolean) => {
       if (done) return;
-      done = true;
+      const current = this.labelEls.get(constraintId);
+      if (!current) return;
       const text = input.value.trim();
-      if (commit && text !== '' && text !== value.expr) {
+      if (commit && text !== '' && text !== current.value.expr) {
         const err = this.callbacks.onEdit(constraintId, text);
         if (err) {
           input.setAttribute('aria-invalid', 'true');
           input.title = err;
-          done = false;
           return;
         }
       }
+      done = true;
+      // The edit may have rebuilt the sketch, so the label is made from the latest entry.
+      const latest = this.labelEls.get(constraintId) ?? current;
+      const label = this.makeLabel(latest.value);
+      input.replaceWith(label);
+      this.labelEls.set(constraintId, { ...latest, el: label });
       this.editing = null;
-      input.replaceWith(el);
     };
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {

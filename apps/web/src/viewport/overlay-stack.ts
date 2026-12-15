@@ -18,6 +18,8 @@ export interface ViewportOverlay {
   readonly object: Object3D;
   /** Called on every rendered frame, before the overlay is drawn. */
   update?(view: OverlayView): void;
+  /** Releases the overlay's GPU objects and listeners. Called when the viewport is disposed. */
+  dispose?(): void;
 }
 
 export class OverlayStack {
@@ -42,12 +44,18 @@ export class OverlayStack {
   render(renderer: WebGLRenderer, view: OverlayView): void {
     if (this.overlays.size === 0) return;
     for (const o of this.overlays) o.update?.(view);
+    // Draw over the scene without clearing it: only depth is reset, so the model and grid stay visible behind.
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
     renderer.clearDepth();
     renderer.render(this.scene, view.camera);
+    renderer.autoClear = autoClear;
   }
 
   dispose(): void {
+    const all = [...this.overlays];
     this.overlays.clear();
+    for (const o of all) o.dispose?.();
     this.scene.clear();
   }
 }

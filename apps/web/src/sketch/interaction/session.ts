@@ -233,6 +233,12 @@ export class SketchSession {
   pointerUp(input: PointerInput): void {
     if (this.dragPoint === null) return;
     this.cursor = input.cursor;
+    this.endDrag();
+  }
+
+  /** Ends a point drag as one ticket. Used on release, and when the pointer is lost before a release. */
+  endDrag(): void {
+    if (this.dragPoint === null) return;
     this.track(this.host.dragEnd(), false);
     this.dragPoint = null;
     this.notifyIfChanged();

@@ -68,7 +68,15 @@ export abstract class BaseTool implements SketchTool {
 
   hud(): NumericHud | null {
     this.syncFields();
-    return this.numeric.fieldCount === 0 ? null : this.numeric.hud();
+    if (this.numeric.fieldCount === 0) return null;
+    const hud = this.numeric.hud();
+    const measured = this.measured();
+    return { ...hud, fields: hud.fields.map((f, i) => ({ ...f, measured: measured[i] ?? null })) };
+  }
+
+  /** The live value of each field from the pointer, in the field's unit. Shown while the field is untyped. */
+  protected measured(): readonly (number | null)[] {
+    return [];
   }
 
   /** The typed value of field `index`, if any, otherwise the fallback. */

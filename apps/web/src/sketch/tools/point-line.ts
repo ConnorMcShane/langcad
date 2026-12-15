@@ -58,6 +58,10 @@ export class PointTool extends BaseTool {
     return { commit: { kind: 'add', batch: b.build() } };
   }
 
+  protected override measured(): readonly (number | null)[] {
+    return this.pointer ? [this.pointer.point.x, this.pointer.point.y] : [];
+  }
+
   preview(): SketchPreview {
     const at = this.numeric.hasInput() ? this.typedPoint() : this.pointer?.point ?? null;
     return at ? { ...EMPTY_PREVIEW, points: [at] } : EMPTY_PREVIEW;
@@ -191,6 +195,13 @@ export class LineTool extends BaseTool {
       this.chainFirst = this.chainFirst ?? startId;
     }
     return { commit: { kind: 'add', batch: b.build() } };
+  }
+
+  protected override measured(): readonly (number | null)[] {
+    if (!this.pointer) return [];
+    if (!this.chain) return [this.pointer.point.x, this.pointer.point.y];
+    const v = sub(this.pointer.point, this.chain.p);
+    return [Math.hypot(v.x, v.y), (angleOf(v) * 180) / Math.PI];
   }
 
   preview(): SketchPreview {

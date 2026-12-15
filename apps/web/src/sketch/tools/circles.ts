@@ -80,6 +80,12 @@ export class CircleCentreTool extends BaseTool {
     return this.cancel();
   }
 
+  protected override measured(): readonly (number | null)[] {
+    if (!this.pointer) return [];
+    if (!this.centre) return [this.pointer.point.x, this.pointer.point.y];
+    return [dist(this.pointer.point, this.centre.p)];
+  }
+
   preview(): SketchPreview {
     if (!this.centre) return EMPTY_PREVIEW;
     const cur = this.pointer?.point ?? this.centre.p;
