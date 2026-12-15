@@ -1,5 +1,6 @@
 import { serializeProject, type ModelDocument } from '@cad/document';
 import type { DocumentSource } from '../src/autosave';
+import type { RecoveryStore, StoredVersion } from '../src/recovery-store';
 import { emptyDocument } from '../src/repository';
 
 /** Lets pending promise continuations run. Real timers, so it never depends on the fake clock. */
@@ -70,4 +71,9 @@ export async function writerFor(h: MemoryRepositoryHandle, projectId: string, cl
   const s = await Session.open({ repository: h.repository, projectId, locks: new MemoryWriterLocks(), clock: clock ?? new FakeClock() });
   if (!s.ok || s.value.writeToken === null) throw new Error('expected a writer session');
   return { session: s.value, token: s.value.writeToken };
+}
+
+/** The autosaved versions of a project, oldest first. File copies (replaced saved content) are left out. */
+export async function autosaves(h: { recovery: RecoveryStore }, projectId: string): Promise<StoredVersion[]> {
+  return (await h.recovery.versions(projectId)).filter((v) => v.origin !== 'file');
 }

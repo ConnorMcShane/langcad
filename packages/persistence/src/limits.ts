@@ -8,7 +8,10 @@ export const PROJECT_FILE_EXTENSION = `.${STORAGE_PREFIX}.json`;
 /** Largest envelope accepted for storing, autosaving, exporting or importing. */
 export const MAX_PROJECT_BYTES = 10 * 1024 * 1024;
 
-/** Autosaved versions kept per project. Older ones are pruned, oldest first. */
+/**
+ * Autosaved versions kept per project. Older ones are pruned, oldest first. Separately, the newest file copy
+ * (the saved content that the last save replaced) is kept as history.
+ */
 export const VERSIONS_PER_PROJECT = 5;
 
 /** Longest project name, in characters after trimming. */

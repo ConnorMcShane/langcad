@@ -9,7 +9,7 @@ import type { ProjectRepository, OpenedProject, ProjectSummaryInfo } from './rep
 import { failure, ok, PersistenceError, type Outcome } from './result';
 import type { JournalWrite } from './journal';
 import type { WriterLease, WriterLocks } from './locks';
-import { issueWriteToken, type WriteToken } from './token';
+import { issueWriteToken, newSessionId, type WriteToken } from './token';
 import { readProjectText } from './validate';
 
 export type ReadOnlyReason = 'held-by-another-tab' | 'coordination-unavailable';
@@ -67,7 +67,8 @@ export class ProjectSession {
   /** Opens the project and takes the writer lock if no other tab holds it. The project is readable either way. */
   static async open(options: OpenSessionOptions): Promise<Outcome<ProjectSession>> {
     const lock = await acquireWriter(options.locks, options.projectId);
-    const token = lock.lease ? issueWriteToken(options.projectId) : null;
+    // A new session id for every writer: versions and journal slots are kept apart by it.
+    const token = lock.lease ? issueWriteToken(options.projectId, newSessionId()) : null;
     const opened = await options.repository.open(options.projectId, token ?? undefined);
     if (!opened.ok) {
       lock.lease?.release();
@@ -79,6 +80,11 @@ export class ProjectSession {
 
   get writable(): boolean {
     return this.mode.kind === 'writer';
+  }
+
+  /** The writer session's id, or null for a read-only session. */
+  get sessionId(): string | null {
+    return this.token?.sessionId ?? null;
   }
 
   /** The write token, or null for a read-only session. Revoked when the session closes. */
@@ -99,12 +105,10 @@ export class ProjectSession {
     if (this.mode.kind !== 'writer' || this.token === null) return readOnlyFailure(this.mode);
     if (this.controller) return failure('UNKNOWN', 'a document is already attached to this session');
     this.source = source;
-    const highest = await this.repository.highestRevision(this.projectId);
-    if (!highest.ok) return highest;
     const token = this.token;
     const repository = this.repository;
-    // The first stored revision after this attach is highest + 1, whatever the document's own counter says.
-    const revisionBase = highest.value + 1 - source.revision;
+    // Revisions order work only within this session, so a session starts from its own counter.
+    const revisionBase = 0;
     this.controller = new AutosaveController({
       ...options,
       source,
@@ -183,7 +187,7 @@ export class ProjectSession {
     if (this.closed) return ok(undefined);
     if (this.mode.kind !== 'writer' || this.token === null) return readOnlyFailure(this.mode);
     this.controller?.discard();
-    const cleared = await this.repository.discardJournal(this.token);
+    const cleared = await this.repository.discardUnsaved(this.token);
     this.closed = true;
     this.token.revoke();
     this.lease?.release();

@@ -4,6 +4,7 @@ import { PROJECT_FILE_EXTENSION } from '../src/limits';
 import { emptyDocument } from '../src/repository';
 import { createMemoryRepository, type MemoryRepositoryHandle } from '../src/testing';
 import { docText, writerFor } from './helpers';
+import { readProjectText } from '../src/validate';
 
 /** Creates a project and returns its id, failing the test if the setup fails. */
 async function make(h: MemoryRepositoryHandle, name: string): Promise<string> {
@@ -118,7 +119,7 @@ describe('project repository (memory stores)', () => {
     expect((await h.repository.delete(token)).ok).toBe(true);
     const list = await h.repository.list();
     expect(list.ok && list.value).toEqual([]);
-    expect(await h.recovery.versionsNewestFirst(id)).toEqual([]);
+    expect(await h.recovery.versions(id)).toEqual([]);
     const damaged = await h.repository.damagedCopies(id);
     expect(damaged.ok && damaged.value.map((d) => d.code)).toEqual(['MALFORMED']);
   });
@@ -134,16 +135,21 @@ describe('project repository (memory stores)', () => {
     expect((await h.projects.loadProject(id))?.name).toBe('Ordered delete');
   });
 
-  it('removes recovery data left behind by a project that no longer exists, at startup', async () => {
+  it('ready() deletes no stored version, and copies an orphan journal slot into recovery before clearing it', async () => {
     const h = createMemoryRepository();
-    const orphan = docText('ghost', 'ghost');
-    await h.recovery.addVersion({ projectId: 'ghost', revision: 1, savedAt: 'x', text: orphan }, 5, false);
+    const checksumOf = (text: string) => (readProjectText(text) as { ok: true; value: { checksum: string } }).value.checksum;
+    const stored = docText('ghost', 'ghost');
+    await h.recovery.addVersion({ projectId: 'ghost', sessionId: 's0', revision: 1, checksum: checksumOf(stored), savedAt: 'x', text: stored }, 5, false);
+    const unsaved = docText('ghost', 'ghost, unsaved');
+    h.journal.write({ projectId: 'ghost', sessionId: 'dead', revision: 4, checksum: checksumOf(unsaved), savedAt: 'x', text: unsaved });
     const kept = await make(h, 'Alive');
     const { token } = await writerFor(h, kept);
     await h.repository.autosave(token, 1, docText(kept, 'Alive'));
     expect((await h.repository.ready()).ok).toBe(true);
-    expect(await h.recovery.versionsNewestFirst('ghost')).toEqual([]);
-    expect((await h.recovery.versionsNewestFirst(kept)).length).toBe(1);
+    // The stored version stays. The orphan slot's content is copied into recovery first, then the slot is cleared.
+    const ghost = await h.recovery.versions('ghost');
+    expect(ghost.map((v) => v.text)).toEqual([stored, unsaved]);
+    expect(h.journal.list()).toEqual([]);
   });
 
   it('imports under a new id each time, and reports the reason for a bad file', async () => {
@@ -188,7 +194,7 @@ describe('project repository (memory stores)', () => {
     const forged = { ...token, projectId: 'nope' } as typeof token;
     const save = await h.repository.save(forged, docText('x', 'x'), 1);
     expect(!save.ok).toBe(true);
-    expect(await h.recovery.versionsNewestFirst('nope')).toEqual([]);
+    expect(await h.recovery.versions('nope')).toEqual([]);
   });
 
   it('never replaces a record from a newer build', async () => {
@@ -245,8 +251,7 @@ describe('project repository (memory stores)', () => {
     const rec = await h.projects.loadProject(id);
     expect(rec).toMatchObject({ savedRevision: 7 });
     expect((rec as { savedChecksum?: string }).savedChecksum).toMatch(/^[0-9a-f]{64}$/);
-    const highest = await h.repository.highestRevision(id);
-    expect(highest.ok && highest.value).toBe(7);
+    expect(rec).toMatchObject({ savedSessionId: token.sessionId });
   });
 
   it('a session-less caller cannot write: a token from another project or a revoked one is refused', async () => {

@@ -10,12 +10,15 @@ import {
   bindPageLifecycle,
   createIndexedDbRepository,
   emptyDocument,
+  localStorageJournal,
   ProjectSession,
   readProjectText,
   requestPersistentStorage,
   systemClock,
   type ProjectRepository,
 } from '../src/index';
+import { FaultyRecoveryStore } from '../src/testing';
+import { issueWriteToken } from '../src/token';
 import { openDB } from 'idb';
 import type { WriteToken } from '../src/index';
 
@@ -34,6 +37,10 @@ interface Current {
 
 let repo: ProjectRepository | null = null;
 let current: Current | null = null;
+/** The fault wrapper around the recovery store, so a test can make autosave and recovery writes fail. */
+let faulty: FaultyRecoveryStore | null = null;
+/** Revisions for the timing autosaves. They only need to be above this session's earlier autosaves. */
+let timingRevision = 1_000_000;
 
 // Whether this page was restored from the back-forward cache. Set on every page load.
 (window as unknown as { __restoredFromCache: boolean }).__restoredFromCache = false;
@@ -46,7 +53,14 @@ function describeError(e: { code: string; message: string; retryable?: boolean }
 }
 
 async function init() {
-  const r = await createIndexedDbRepository({ dbName: DB_NAME, openTimeoutMs: 5000 });
+  const r = await createIndexedDbRepository({
+    dbName: DB_NAME,
+    openTimeoutMs: 5000,
+    wrapRecovery: (store) => {
+      faulty = new FaultyRecoveryStore(store);
+      return faulty;
+    },
+  });
   if (!r.ok) return describeError(r.error);
   const ready = await r.value.ready();
   if (!ready.ok) return describeError(ready.error);
@@ -99,6 +113,8 @@ async function open(projectId: string, useRecovery = false) {
     mode: session.value.mode,
     saved: opened.saved.status === 'ok' ? { status: 'ok', name: opened.saved.project.document.name } : { status: 'unreadable', code: opened.saved.error.code },
     recovery: opened.recovery ? { revision: opened.recovery.revision, name: opened.recovery.project.document.name, reason: opened.recovery.reason } : null,
+    copies: opened.copies.map((c) => ({ name: c.project.document.name, sessionId: c.sessionId, revision: c.revision, savedAt: c.savedAt, source: c.source })),
+    journal: opened.journal,
     unreadableVersions: opened.unreadableVersions.map((v) => ({ revision: v.revision, code: v.error.code })),
     notes: opened.notes,
     loadedName: store.document.name,
@@ -179,17 +195,50 @@ async function close() {
   return r.ok ? { ok: true } : describeError(r.error);
 }
 
-/** True when this page is a journal entry for the project in localStorage. */
+/** True when any session's journal slot for the project is in localStorage. */
 function journalPresent(projectId: string): boolean {
-  return localStorage.getItem(`sketch-studio-3d.journal.${projectId}`) !== null;
+  const prefix = `sketch-studio-3d.journal.${projectId}.`;
+  return Object.keys(localStorage).some((k) => k.startsWith(prefix));
 }
 
-/** Changes the newest autosaved version on disk so its checksum no longer matches. */
+/** Makes recovery writes fail with QUOTA_EXCEEDED while on, as a full IndexedDB would. */
+function setRecoveryQuota(on: boolean): void {
+  if (!faulty) throw new Error('call init first');
+  faulty.failWith = on ? 'QUOTA_EXCEEDED' : null;
+}
+
+/**
+ * Stores autosaves 1..n for a session that is not open in any tab, as a crashed tab leaves them. Every
+ * autosave has the same savedAt, so only the session and revision order them.
+ */
+async function seedDeadSession(projectId: string, sessionId: string, n: number, prefix: string): Promise<void> {
+  const token = issueWriteToken(projectId, sessionId);
+  for (let r = 1; r <= n; r++) {
+    const text = serializeProject(emptyDocument(projectId, `${prefix}${r}`), '2026-01-01T00:00:00.000Z');
+    const stored = await needRepo().autosave(token, r, text);
+    if (!stored.ok) throw new Error(`seed failed at ${r}: ${stored.error.message}`);
+  }
+}
+
+/** Leaves an unmoved journal entry for a session that is not open, as a crashed tab's page-leave write does. */
+function seedDeadJournal(projectId: string, sessionId: string, revision: number, name: string): string {
+  const text = serializeProject(emptyDocument(projectId, name), '2026-01-01T00:00:00.000Z');
+  const parsed = readProjectText(text);
+  if (!parsed.ok) throw new Error('seed is not a valid project');
+  const journal = localStorageJournal();
+  if (!journal) throw new Error('no localStorage journal in this page');
+  const written = journal.write({ projectId, sessionId, revision, checksum: parsed.value.checksum, savedAt: '2026-01-01T00:00:00.000Z', text });
+  if (written !== 'written') throw new Error(`seed journal was ${written}`);
+  return written;
+}
+
+/** Changes the newest autosaved version on disk so its checksum no longer matches. File copies are skipped. */
 async function corruptNewestVersion(projectId: string): Promise<number> {
   const db = await openDB(`${DB_NAME}-recovery`);
   try {
     const tx = db.transaction('versions', 'readwrite');
-    const cursor = await tx.objectStore('versions').index('byProject').openCursor(projectId, 'prev');
+    let cursor = await tx.objectStore('versions').index('byProject').openCursor(projectId, 'prev');
+    while (cursor && cursor.value.origin === 'file') cursor = await cursor.continue();
     if (!cursor) throw new Error('no autosaved version to corrupt');
     const revision = cursor.value.revision as number;
     await cursor.update({ ...cursor.value, text: cursor.value.text.replace(/"name": "[^"]*"/, '"name": "Corrupted on disk"') });
@@ -245,9 +294,8 @@ async function timeAutosave(features: number) {
   const t1 = performance.now();
   const parsed = readProjectText(text);
   const t2 = performance.now();
-  const top = await needRepo().highestRevision(c.projectId);
-  if (!top.ok) return describeError(top.error);
-  const stored = await needRepo().autosave(token, top.value + 1, text);
+  timingRevision += 1;
+  const stored = await needRepo().autosave(token, timingRevision, text);
   const t3 = performance.now();
   if (!stored.ok) return describeError(stored.error);
   return {
@@ -281,6 +329,9 @@ const harness = {
   close,
   journalPresent,
   corruptNewestVersion,
+  setRecoveryQuota,
+  seedDeadSession,
+  seedDeadJournal,
   damagedCount,
   exportFile,
   importFile,

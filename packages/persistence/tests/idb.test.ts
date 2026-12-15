@@ -62,7 +62,7 @@ describe('IndexedDB repository', () => {
     await second.close();
   });
 
-  it('autosaved versions survive a reload, and the revision check holds across connections', async () => {
+  it("autosaved versions survive a reload, and the same session's revision check holds across connections", async () => {
     const name = uniqueName();
     const a = await repoFor(name);
     const created = await a.create('Versions');
@@ -73,8 +73,8 @@ describe('IndexedDB repository', () => {
     const b = await repoFor(name);
     const stale = await b.autosave(token, 2, docText(id, 'stale'));
     expect(!stale.ok && stale.error.code).toBe('STALE_REVISION');
-    const highest = await b.highestRevision(id);
-    expect(highest.ok && highest.value).toBe(3);
+    const opened = await b.open(id);
+    expect(opened.ok && opened.value.recovery?.revision).toBe(3);
     await a.close();
     await b.close();
   });

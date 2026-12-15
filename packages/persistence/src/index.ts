@@ -14,6 +14,7 @@ export {
   type ProjectRepository,
   type ProjectSummaryInfo,
   type OpenedProject,
+  type JournalReport,
   type SavedState,
   type RecoveryCandidate,
   type ExportedFile,
@@ -24,10 +25,10 @@ export {
   type RepositoryOptions,
 } from './repository';
 
-export { type RecoveryStore, type VersionRecord, type DamagedRecord, RECLAIM_KEEP } from './recovery-store';
+export { type RecoveryStore, type VersionRecord, type StoredVersion, type AddResult, type DamagedRecord, RECLAIM_KEEP, FILE_COPIES_KEPT } from './recovery-store';
 export { openRecoveryDatabase, IndexedDbRecoveryStore } from './recovery-idb';
 
-export { type JournalStore, type JournalEntry, type JournalSlot, type JournalWrite, JOURNAL_MAX_BYTES, localStorageJournal, StorageJournal } from './journal';
+export { type JournalStore, type JournalEntry, type JournalSlot, type JournalListing, type JournalWrite, JOURNAL_MAX_BYTES, localStorageJournal, StorageJournal } from './journal';
 
 export {
   AutosaveController,
@@ -43,7 +44,7 @@ export {
 export { systemClock, type Clock, type TimerId } from './clock';
 
 export { ProjectSession, writerLockKey, type SessionMode, type ReadOnlyReason, type OpenSessionOptions, type AttachOptions } from './session';
-export { type WriteToken } from './token';
+export { type WriteToken, newSessionId } from './token';
 export { WebWriterLocks, browserWriterLocks, type WriterLease, type WriterLocks } from './locks';
 
 export { requestPersistentStorage, storageEstimate, browserStorageManager, type PersistenceStatus, type StorageManagerLike } from './storage';

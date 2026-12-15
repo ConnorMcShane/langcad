@@ -1,33 +1,32 @@
-// The journal: a synchronous copy of unsaved edits, kept in localStorage, one slot per project.
+// The journal: a synchronous copy of unsaved edits in localStorage, one slot per writer session and
+// project. A page that is leaving writes its own slot synchronously (pagehide, beforeunload, or a
+// failed close), because IndexedDB cannot finish in a page being torn down.
 //
-// IndexedDB writes cannot finish once a page is being torn down, so the page writes the journal
-// with a synchronous call when it is leaving (pagehide, beforeunload). On the next open by the
-// writer, a journal newer than everything stored is moved into recovery, then cleared.
-//
-// Rules:
-//   - A journal write never replaces a newer entry, and never replaces an unreadable slot. That slot
-//     is kept as a damaged copy when the project is opened by its writer.
-//   - An entry above JOURNAL_MAX_BYTES, or one that localStorage refuses, is reported as 'too-large',
-//     so the UI can warn before the tab closes.
+// Slots are keyed by (projectId, sessionId), so an entry left by a dead session never blocks or
+// replaces the entry of a live one. A session replaces only its own slot, and only with its own
+// newer entry (same session, higher revision). Nothing else writes to or clears another session's slot
+// except the repository, which clears a slot only when its checksum is stored elsewhere, or when the
+// user discards it, or when a newer entry of the same session supersedes it.
 
 import { STORAGE_PREFIX } from '@cad/config';
 import { utf8ByteLength } from './bytes';
 
 export interface JournalEntry {
   readonly projectId: string;
-  /** Effective revision, the same numbering as autosaves. */
+  readonly sessionId: string;
+  /** Revision within the session. Orders work only inside one session. */
   readonly revision: number;
   /** Checksum of the document, as recorded in the project envelope. */
   readonly checksum: string;
   readonly savedAt: string;
-  /** A complete project envelope, as the repository would store it. */
+  /** A complete project envelope. */
   readonly text: string;
 }
 
 export type JournalSlot = { readonly kind: 'none' } | { readonly kind: 'entry'; readonly entry: JournalEntry } | { readonly kind: 'unreadable'; readonly raw: string };
 
 /**
- * 'written' and 'kept' both leave a journal entry at least as new as the edits. The others do not:
+ * 'written' and 'kept' both leave an entry at least as new as the edits, for this session. The others do not:
  *   'too-large'    the entry is over the size limit (JOURNAL_MAX_BYTES). Storage has room; the document is too big.
  *   'storage-full' localStorage is full or refused the write (quota, or access denied).
  *   'refused'      the slot holds an unreadable entry, or the token or input is not valid.
@@ -36,13 +35,21 @@ export type JournalSlot = { readonly kind: 'none' } | { readonly kind: 'entry'; 
  */
 export type JournalWrite = 'written' | 'kept' | 'too-large' | 'storage-full' | 'refused' | 'unsupported' | 'nothing';
 
+export interface JournalListing {
+  readonly projectId: string;
+  readonly sessionId: string;
+  readonly slot: JournalSlot;
+  /** Size of the stored text, in UTF-8 bytes. */
+  readonly bytes: number;
+}
+
 export interface JournalStore {
-  read(projectId: string): JournalSlot;
-  /** Never replaces a newer entry, and never replaces an unreadable slot. */
+  read(projectId: string, sessionId: string): JournalSlot;
+  /** Only replaces the same session's slot, and only with a newer entry. */
   write(entry: JournalEntry): 'written' | 'kept' | 'too-large' | 'storage-full' | 'refused';
-  clear(projectId: string): void;
-  /** Every project id that has a slot. */
-  ids(): string[];
+  clear(projectId: string, sessionId: string): void;
+  /** Every slot in the store, readable or not. */
+  list(): JournalListing[];
 }
 
 /** Largest journal entry, in UTF-8 bytes. Leaves room in localStorage's roughly 5 MB for other slots. */
@@ -52,24 +59,25 @@ export interface SlotStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
-  /** Every key in the storage, for finding slots. Storage without it reports no slots from ids(). */
+  /** Every key in the storage, for listing slots. Storage without it lists nothing. */
   keys?(): string[];
 }
 
 const FORMAT = 'sketch-studio.journal';
 
-function parseSlot(projectId: string, raw: string): JournalSlot {
+function parseSlot(projectId: string, sessionId: string, raw: string): JournalSlot {
   try {
     const v = JSON.parse(raw) as Record<string, unknown>;
     if (
       v.format === FORMAT &&
       v.projectId === projectId &&
+      v.sessionId === sessionId &&
       typeof v.revision === 'number' &&
       typeof v.checksum === 'string' &&
       typeof v.savedAt === 'string' &&
       typeof v.text === 'string'
     ) {
-      return { kind: 'entry', entry: { projectId, revision: v.revision, checksum: v.checksum, savedAt: v.savedAt, text: v.text } };
+      return { kind: 'entry', entry: { projectId, sessionId, revision: v.revision, checksum: v.checksum, savedAt: v.savedAt, text: v.text } };
     }
   } catch {
     // fall through: an unreadable slot is reported, not treated as empty
@@ -77,27 +85,39 @@ function parseSlot(projectId: string, raw: string): JournalSlot {
   return { kind: 'unreadable', raw };
 }
 
-/** Journal over any key-value storage with the localStorage interface. */
+/** Journal over any key-value storage with the localStorage interface. `base` is the key prefix. */
 export class StorageJournal implements JournalStore {
   constructor(
     private readonly storage: SlotStorage,
-    private readonly keyOf: (projectId: string) => string,
+    private readonly base: string,
     private readonly maxBytes: number = JOURNAL_MAX_BYTES,
   ) {}
 
-  read(projectId: string): JournalSlot {
-    const raw = this.storage.getItem(this.keyOf(projectId));
-    return raw === null ? { kind: 'none' } : parseSlot(projectId, raw);
+  private keyOf(projectId: string, sessionId: string): string {
+    return `${this.base}${projectId}.${sessionId}`;
+  }
+
+  read(projectId: string, sessionId: string): JournalSlot {
+    const raw = this.storage.getItem(this.keyOf(projectId, sessionId));
+    return raw === null ? { kind: 'none' } : parseSlot(projectId, sessionId, raw);
   }
 
   write(entry: JournalEntry): 'written' | 'kept' | 'too-large' | 'storage-full' | 'refused' {
-    const current = this.read(entry.projectId);
+    const current = this.read(entry.projectId, entry.sessionId);
     if (current.kind === 'unreadable') return 'refused';
     if (current.kind === 'entry' && current.entry.revision >= entry.revision) return 'kept';
-    const raw = JSON.stringify({ format: FORMAT, projectId: entry.projectId, revision: entry.revision, checksum: entry.checksum, savedAt: entry.savedAt, text: entry.text });
+    const raw = JSON.stringify({
+      format: FORMAT,
+      projectId: entry.projectId,
+      sessionId: entry.sessionId,
+      revision: entry.revision,
+      checksum: entry.checksum,
+      savedAt: entry.savedAt,
+      text: entry.text,
+    });
     if (utf8ByteLength(raw) > this.maxBytes) return 'too-large';
     try {
-      this.storage.setItem(this.keyOf(entry.projectId), raw);
+      this.storage.setItem(this.keyOf(entry.projectId, entry.sessionId), raw);
       return 'written';
     } catch {
       // Quota or refusal. Nothing was written, so the older slot content is intact.
@@ -105,17 +125,29 @@ export class StorageJournal implements JournalStore {
     }
   }
 
-  clear(projectId: string): void {
-    this.storage.removeItem(this.keyOf(projectId));
+  clear(projectId: string, sessionId: string): void {
+    this.storage.removeItem(this.keyOf(projectId, sessionId));
   }
 
-  ids(): string[] {
-    const probe = this.keyOf('');
-    const out: string[] = [];
+  list(): JournalListing[] {
+    const out: JournalListing[] = [];
     for (const key of this.storage.keys?.() ?? []) {
-      if (key.startsWith(probe)) out.push(key.slice(probe.length));
+      if (!key.startsWith(this.base)) continue;
+      const rest = key.slice(this.base.length);
+      const cut = rest.lastIndexOf('.');
+      if (cut <= 0) continue;
+      const projectId = rest.slice(0, cut);
+      const sessionId = rest.slice(cut + 1);
+      const raw = this.storage.getItem(key);
+      if (raw === null) continue;
+      out.push({ projectId, sessionId, slot: parseSlot(projectId, sessionId, raw), bytes: utf8ByteLength(raw) });
     }
     return out;
+  }
+
+  /** Test hook: writes a raw slot, possibly corrupt. */
+  writeRaw(projectId: string, sessionId: string, raw: string): void {
+    this.storage.setItem(this.keyOf(projectId, sessionId), raw);
   }
 }
 
@@ -123,7 +155,7 @@ export class StorageJournal implements JournalStore {
 export function localStorageJournal(storage?: SlotStorage): JournalStore | null {
   const target = storage ?? safeLocalStorage();
   if (!target) return null;
-  return new StorageJournal(target, (id) => `${STORAGE_PREFIX}.journal.${id}`);
+  return new StorageJournal(target, `${STORAGE_PREFIX}.journal.`);
 }
 
 function safeLocalStorage(): SlotStorage | null {
@@ -143,8 +175,6 @@ function safeLocalStorage(): SlotStorage | null {
 
 /** An in-memory journal with the same rules. For tests and for browsers that have no localStorage. */
 export class MemoryJournal extends StorageJournal {
-  private readonly cells: Map<string, string>;
-
   constructor(opts: { maxBytes?: number } = {}) {
     const cells = new Map<string, string>();
     super(
@@ -154,14 +184,8 @@ export class MemoryJournal extends StorageJournal {
         removeItem: (k) => void cells.delete(k),
         keys: () => [...cells.keys()],
       },
-      (id) => `memory.journal.${id}`,
+      'memory.journal.',
       opts.maxBytes,
     );
-    this.cells = cells;
-  }
-
-  /** Test hook: writes a raw, possibly corrupt, slot. */
-  writeRaw(projectId: string, raw: string): void {
-    this.cells.set(`memory.journal.${projectId}`, raw);
   }
 }

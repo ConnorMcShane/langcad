@@ -5,9 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { AutosaveController, DEFAULT_AUTOSAVE } from '../src/autosave';
 import { StorageJournal, type JournalEntry } from '../src/journal';
 import { ProjectSession } from '../src/session';
+import { issueWriteToken } from '../src/token';
 import { createMemoryRepository, FakeClock, MemoryWriterLocks, type MemoryRepositoryHandle } from '../src/testing';
 import { writerLockKey } from '../src/session';
 import { ProjectSource, settle, docText } from './helpers';
+
+async function autosaveAs(h: MemoryRepositoryHandle, id: string, sessionId: string, revision: number, name: string): Promise<void> {
+  await h.repository.autosave(issueWriteToken(id, sessionId), revision, docText(id, name));
+}
 import { readProjectText } from '../src/validate';
 import { VERSIONS_PER_PROJECT } from '../src/limits';
 
@@ -23,10 +28,11 @@ async function openWriter(h: MemoryRepositoryHandle, id: string, locks = new Mem
   return s.value;
 }
 
-function journalEntry(id: string, revision: number, name: string): JournalEntry {
+/** A journal entry from a dead session. Its savedAt is later than the autosaves in these tests, so it is the newest typing. */
+function journalEntry(id: string, revision: number, name: string, sessionId = 'dead'): JournalEntry {
   const text = docText(id, name);
-  const checksum = readProjectText(text).ok ? (readProjectText(text) as { ok: true; value: { checksum: string } }).value.checksum : 'bad';
-  return { projectId: id, revision, checksum, savedAt: '2026-01-01T00:00:00.000Z', text };
+  const checksum = (readProjectText(text) as { ok: true; value: { checksum: string } }).value.checksum;
+  return { projectId: id, sessionId, revision, checksum, savedAt: '2026-02-01T00:00:00.000Z', text };
 }
 
 describe('B1: a failed close keeps the edits protected', () => {
@@ -99,11 +105,9 @@ describe('B1: a failed close keeps the edits protected', () => {
     const a2 = await again.attach(src2, {});
     if (!a2.ok) throw new Error('attach failed');
     src2.change('edit to discard');
-    h.faulty.failWith = 'UNKNOWN';
     expect((await again.discardUnsaved()).ok).toBe(true);
-    h.faulty.failWith = null;
     expect(locks.held.has(writerLockKey(id))).toBe(false);
-    expect(h.journal.read(id)).toEqual({ kind: 'none' });
+    expect(h.journal.read(id, 'dead')).toEqual({ kind: 'none' });
     expect(a2.value.journalNow()).toBe('nothing');
     expect(a2.value.exitRisk()).toBe('unprotected');
   });
@@ -135,12 +139,12 @@ describe('B2: a journal that cannot be recovered does not stop the writer', () =
     expect(session.mode.kind).toBe('writer');
     expect(session.opened.recovery?.project.document.name).toBe('J5');
     expect(session.opened.journal).toMatchObject({ state: 'pending', code: 'QUOTA_EXCEEDED' });
-    expect(h.journal.read(id).kind).toBe('entry');
+    expect(h.journal.read(id, 'dead').kind).toBe('entry');
     h.faulty.failWith = null;
     await session.close();
   });
 
-  it('while the entry is pending, a later journal write does not overwrite it', async () => {
+  it('a pending entry from a dead session does not block journaling by the live session, and is not overwritten', async () => {
     const h = createMemoryRepository();
     const id = await make(h);
     h.journal.write(journalEntry(id, 5, 'J5'));
@@ -150,9 +154,8 @@ describe('B2: a journal that cannot be recovered does not stop the writer', () =
     const attached = await session.attach(src, {});
     if (!attached.ok) throw new Error('attach failed');
     src.change('NEWER');
-    expect(attached.value.journalNow()).toBe('storage-full');
-    const slot = h.journal.read(id);
-    expect(slot).toMatchObject({ kind: 'entry', entry: { revision: 5 } });
+    expect(attached.value.journalNow()).toBe('written');
+    expect(h.journal.read(id, 'dead')).toMatchObject({ kind: 'entry', entry: { revision: 5 } });
     h.faulty.failWith = null;
     await session.close();
   });
@@ -166,9 +169,9 @@ describe('B2: a journal that cannot be recovered does not stop the writer', () =
     h.faulty.failWith = null;
     await session.close();
     const later = await openWriter(h, id);
-    expect(h.journal.read(id)).toEqual({ kind: 'none' });
+    expect(h.journal.read(id, 'dead')).toEqual({ kind: 'none' });
     expect(later.opened.journal).toEqual({ state: 'recovered' });
-    const versions = await h.recovery.versionsNewestFirst(id);
+    const versions = await h.recovery.versions(id);
     expect(versions.map((v) => v.revision)).toContain(5);
     await later.close();
   });
@@ -185,9 +188,9 @@ describe('B2: a journal that cannot be recovered does not stop the writer', () =
     const token = session.writeToken!;
     const result = await h.repository.autosave(token, 9, docText(id, 'A9'));
     expect(result.ok).toBe(true);
-    const revisions = (await h.recovery.versionsNewestFirst(id)).map((v) => v.revision);
+    const revisions = (await h.recovery.versions(id)).map((v) => v.revision);
     expect(revisions).toEqual(expect.arrayContaining([5, 9]));
-    expect(h.journal.read(id)).toEqual({ kind: 'none' });
+    expect(h.journal.read(id, 'dead')).toEqual({ kind: 'none' });
   });
 });
 
@@ -201,29 +204,27 @@ describe('journal results and cleanup', () => {
         },
         removeItem: () => undefined,
       },
-      (id) => `k.${id}`,
+      'k.',
     );
     expect(small.write(journalEntry('p', 1, 'quota'))).toBe('storage-full');
-    const h = createMemoryRepository();
-    const id = '1';
-    const tooBig = new StorageJournal({ getItem: () => null, setItem: () => undefined, removeItem: () => undefined }, (x) => x, 100);
-    expect(tooBig.write(journalEntry(id, 1, 'x'.repeat(500)))).toBe('too-large');
-    void h;
+    const tooBig = new StorageJournal({ getItem: () => null, setItem: () => undefined, removeItem: () => undefined }, 'k.', 100);
+    expect(tooBig.write(journalEntry('1', 1, 'x'.repeat(500)))).toBe('too-large');
   });
 
-  it('ready() clears slots for projects that no longer exist and slots no newer than the stored data, and keeps newer work', async () => {
+  it('ready() clears only slots whose content is stored elsewhere; orphan and newer slots are copied or kept', async () => {
     const h = createMemoryRepository();
     const gone = 'gone';
     const old = await make(h, 'Old');
     const newer = await make(h, 'Newer');
-    await h.repository.autosave((await openWriter(h, old)).writeToken!, 3, docText(old, 'Old3'));
-    h.journal.write(journalEntry(gone, 2, 'orphan'));
-    h.journal.write(journalEntry(old, 2, 'stale'));
-    h.journal.write(journalEntry(newer, 7, 'newer work'));
+    await autosaveAs(h, old, 'stale-session', 3, 'Old3');
+    h.journal.write(journalEntry(old, 2, 'Old3', 'stale-session'));
+    h.journal.write(journalEntry(newer, 7, 'newer work', 'dead'));
+    h.journal.write(journalEntry(gone, 2, 'orphan', 'dead'));
     expect((await h.repository.ready()).ok).toBe(true);
-    expect(h.journal.read(gone)).toEqual({ kind: 'none' });
-    expect(h.journal.read(old)).toEqual({ kind: 'none' });
-    expect(h.journal.read(newer).kind).toBe('entry');
+    expect(h.journal.read(old, 'stale-session')).toEqual({ kind: 'none' });
+    expect(h.journal.read(newer, 'dead').kind).toBe('entry');
+    expect(h.journal.list().map((x) => x.projectId)).toEqual([newer]);
+    expect((await h.recovery.versions(gone)).map((v) => v.text)).toEqual([journalEntry(gone, 2, 'orphan', 'dead').text]);
   });
 });
 

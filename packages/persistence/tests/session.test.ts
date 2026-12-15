@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ProjectSession, writerLockKey } from '../src/session';
 import { createMemoryRepository, FakeClock, MemoryWriterLocks, type MemoryRepositoryHandle } from '../src/testing';
-import { ProjectSource, settle } from './helpers';
+import { ProjectSource, settle, autosaves } from './helpers';
 
 async function make(h: MemoryRepositoryHandle, name = 'Part'): Promise<string> {
   const created = await h.repository.create(name);
@@ -100,7 +100,7 @@ describe('"saved" is derived from checksums, never asserted by the caller', () =
     clock.advance(60_000);
     await settle();
     expect(s.autosave?.current.status).toBe('saved');
-    expect((await h.recovery.versionsNewestFirst(id))).toEqual([]);
+    expect((await autosaves(h, id))).toEqual([]);
     await s.close();
   });
 
@@ -115,13 +115,13 @@ describe('"saved" is derived from checksums, never asserted by the caller', () =
     expect(s.autosave?.current.status).toBe('unsaved');
     clock.advance(1000);
     await settle();
-    expect((await h.recovery.versionsNewestFirst(id)).length).toBe(1);
+    expect((await autosaves(h, id)).length).toBe(1);
     await s.close();
   });
 });
 
 describe('writer session: autosave, save and recovery across sessions', () => {
-  it('stored revisions keep rising across sessions, so no autosave is refused as stale', async () => {
+  it('each writer session counts its own revisions, so a new session is never refused as stale by an earlier one', async () => {
     const h = createMemoryRepository();
     const id = await make(h);
     const clock = new FakeClock();
@@ -134,7 +134,7 @@ describe('writer session: autosave, save and recovery across sessions', () => {
       sourceA.change(`edit ${i}`);
       await a.autosave?.flush();
     }
-    const afterA = await h.repository.highestRevision(id);
+    const sessionA = a.sessionId;
     await a.close();
 
     const b = await openSession(h, id, locks, clock);
@@ -143,8 +143,9 @@ describe('writer session: autosave, save and recovery across sessions', () => {
     sourceB.change('next session edit');
     const state = await b.autosave!.flush();
     expect(state.status).toBe('saved');
-    const afterB = await h.repository.highestRevision(id);
-    expect(afterA.ok && afterB.ok && afterB.value).toBeGreaterThan(afterA.ok ? afterA.value : Infinity);
+    const stored = await autosaves(h, id);
+    expect(stored.filter((v) => v.sessionId === sessionA).map((v) => v.revision)).toEqual([1, 2, 3, 4]);
+    expect(stored.filter((v) => v.sessionId === b.sessionId).length).toBe(1);
     await b.close();
   });
 
@@ -163,7 +164,7 @@ describe('writer session: autosave, save and recovery across sessions', () => {
 
     const next = await openSession(h, id, locks, clock);
     expect(next.opened.recovery?.project.document.name).toBe('unsaved work');
-    expect(next.opened.notes.join(' ')).toContain('Recovery available');
+    expect(next.opened.notes.join(' ')).toContain('unsaved copy');
     await next.close();
   });
 

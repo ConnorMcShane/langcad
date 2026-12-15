@@ -1,7 +1,7 @@
 import { MemoryProjectStore, type ProjectStore } from '@cad/document';
-import { MemoryJournal } from '../journal';
+import { MemoryJournal, type JournalEntry, type JournalListing, type JournalSlot, type JournalStore } from '../journal';
 import { MemoryRecoveryStore } from '../recovery-memory';
-import type { AddResult, DamagedRecord, RecoveryStore, VersionRecord } from '../recovery-store';
+import { decideAdd, type AddResult, type DamagedRecord, type RecoveryStore, type StoredVersion, type VersionRecord } from '../recovery-store';
 import { StoreProjectRepository, type ProjectRepository } from '../repository';
 import { PersistenceError, type StorageErrorCode } from '../result';
 import type { WriterLease, WriterLocks } from '../locks';
@@ -49,17 +49,24 @@ export class FaultyRecoveryStore implements RecoveryStore {
   }
 
   async addVersion(rec: VersionRecord, keep: number, reclaim: boolean): Promise<AddResult> {
-    this.check(!(this.onlyWhenReclaimFalse && reclaim));
+    // A duplicate or stale add writes nothing in a real store, so it cannot fail for lack of room.
+    const writes = decideAdd(await this.inner.versions(rec.projectId), rec) === 'add';
+    if (writes) this.check(!(this.onlyWhenReclaimFalse && reclaim));
     return this.inner.addVersion(rec, keep, reclaim);
   }
-  versionsNewestFirst(projectId: string): Promise<VersionRecord[]> {
-    return this.inner.versionsNewestFirst(projectId);
-  }
-  highestVersionRevision(projectId: string): Promise<number | null> {
-    return this.inner.highestVersionRevision(projectId);
+  versions(projectId: string): Promise<StoredVersion[]> {
+    return this.inner.versions(projectId);
   }
   versionProjectIds(): Promise<string[]> {
     return this.inner.versionProjectIds();
+  }
+  async deleteSessionVersions(projectId: string, sessionId: string): Promise<number> {
+    this.check();
+    return this.inner.deleteSessionVersions(projectId, sessionId);
+  }
+  async deleteVersions(projectId: string): Promise<void> {
+    this.check();
+    return this.inner.deleteVersions(projectId);
   }
   async addDamaged(rec: DamagedRecord): Promise<boolean> {
     this.check();
@@ -68,21 +75,46 @@ export class FaultyRecoveryStore implements RecoveryStore {
   damaged(projectId?: string): Promise<DamagedRecord[]> {
     return this.inner.damaged(projectId);
   }
-  async deleteVersions(projectId: string): Promise<void> {
-    this.check();
-    return this.inner.deleteVersions(projectId);
-  }
   close(): Promise<void> {
     return this.inner.close();
+  }
+}
+
+/**
+ * Wraps a JournalStore and makes its writes report 'storage-full' while `failWrites` is set, as a full
+ * localStorage does. Reads and clears pass through.
+ */
+export class FaultyJournal implements JournalStore {
+  failWrites = false;
+
+  constructor(private readonly inner: JournalStore) {}
+
+  read(projectId: string, sessionId: string): JournalSlot {
+    return this.inner.read(projectId, sessionId);
+  }
+  write(entry: JournalEntry): 'written' | 'kept' | 'too-large' | 'storage-full' | 'refused' {
+    if (this.failWrites) return 'storage-full';
+    return this.inner.write(entry);
+  }
+  clear(projectId: string, sessionId: string): void {
+    this.inner.clear(projectId, sessionId);
+  }
+  list(): JournalListing[] {
+    return this.inner.list();
   }
 }
 
 export interface MemoryRepositoryHandle {
   readonly repository: ProjectRepository;
   readonly projects: ProjectStore;
+  /** The raw in-memory recovery store, for inspection. */
   readonly recovery: MemoryRecoveryStore;
+  /** Wraps `recovery`: set failWith to make recovery writes fail. The repository uses this one. */
   readonly faulty: FaultyRecoveryStore;
+  /** The raw in-memory journal, for inspection and seeding. */
   readonly journal: MemoryJournal;
+  /** Wraps `journal`: set failWrites to make journal writes report storage-full. The repository uses this one. */
+  readonly journalFault: FaultyJournal;
 }
 
 /** A repository over in-memory stores, with deterministic ids and timestamps. */
@@ -91,6 +123,7 @@ export function createMemoryRepository(options: { maxBytes?: number; keepVersion
   const recovery = new MemoryRecoveryStore();
   const faulty = new FaultyRecoveryStore(recovery);
   const journal = new MemoryJournal();
+  const journalFault = new FaultyJournal(journal);
   let seconds = 0;
   let ids = 0;
   return {
@@ -98,10 +131,11 @@ export function createMemoryRepository(options: { maxBytes?: number; keepVersion
     recovery,
     faulty,
     journal,
+    journalFault,
     repository: new StoreProjectRepository({
       projects,
       recovery: faulty,
-      journal,
+      journal: journalFault,
       now: () => new Date(Date.UTC(2026, 0, 1) + seconds++ * 1000).toISOString(),
       newId: () => `p${++ids}`,
       maxBytes: options.maxBytes,

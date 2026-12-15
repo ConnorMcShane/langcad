@@ -100,7 +100,7 @@ test.describe('persistence in Chromium', () => {
     await boot(page);
     const offered = await call<{ ok: boolean; recovery: { name: string; revision: number } | null; notes: string[] }>(page, 'open', created.id);
     expect(offered.recovery?.name).toBe('Typed but not saved');
-    expect(offered.notes.join(' ')).toContain('Recovery available');
+    expect(offered.notes.join(' ')).toContain('unsaved copy');
     expect(await call(page, 'close')).toEqual({ ok: true });
 
     const recovered = await call<{ ok: boolean; loadedName: string }>(page, 'open', created.id, true);
@@ -272,6 +272,34 @@ test.describe('persistence in Chromium', () => {
     }
     testInfo.annotations.push({ type: 'timing', description: JSON.stringify(runs) });
     for (const r of runs as { autosaveMs: number }[]) expect(r.autosaveMs).toBeLessThan(2000);
+    await call(page, 'close');
+  });
+
+  test('V7 in Chromium: the latest typing is offered first; an older session\'s unmoved entry follows it', async ({ page }) => {
+    await boot(page);
+    const created = await call<{ id: string }>(page, 'create', 'Part');
+    const id = created.id;
+    // A crashed session left ten autosaves and one journal entry (revision 12) that nothing has moved yet.
+    await call(page, 'seedDeadSession', id, 'dead-a', 10, 'A');
+    await call(page, 'seedDeadJournal', id, 'dead-a', 12, 'X-unsaved-from-A');
+    // Recovery writes fail from here until the edit is typed: the save of Y and the open cannot store copies.
+    await call(page, 'setRecoveryQuota', true);
+    expect(await call(page, 'open', id)).toMatchObject({ ok: true, mode: { kind: 'writer' } });
+    await call(page, 'editModel', 'Y-user-saved');
+    expect(await call(page, 'save')).toMatchObject({ ok: true });
+    await call(page, 'setRecoveryQuota', false);
+    await call(page, 'editModel', 'Z-user-typed');
+    expect(await call(page, 'flush')).toMatchObject({ status: 'saved' });
+    await call(page, 'close');
+
+    // Another open, as after a reload: the saved file is Y, the newest offer is Z, then X.
+    const again = await call<any>(page, 'open', id);
+    expect(again).toMatchObject({ ok: true, mode: { kind: 'writer' } });
+    expect(again.saved).toEqual({ status: 'ok', name: 'Y-user-saved' });
+    expect(again.recovery?.name).toBe('Z-user-typed');
+    expect(again.copies.slice(0, 2).map((c: { name: string }) => c.name)).toEqual(['Z-user-typed', 'X-unsaved-from-A']);
+    // The writer's open moved the unmoved entry into recovery now that storage works, so it is listed as a version.
+    expect(again.copies[1]).toMatchObject({ sessionId: 'dead-a', revision: 12, source: 'version' });
     await call(page, 'close');
   });
 });

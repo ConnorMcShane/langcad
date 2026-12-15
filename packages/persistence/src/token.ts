@@ -1,18 +1,28 @@
 // Write tokens. Every write to a project needs one, and only a writer ProjectSession is issued one.
-// A read-only tab therefore cannot write by accident: it has no token, and the repository refuses
-// any caller without a live token for that project. Tokens are revoked when the session closes.
+// A token belongs to one writer session: it carries the session id that every version and journal
+// entry from that session is stored under. A read-only tab has no token, so it cannot write.
+// Tokens are revoked when the session closes.
 import { PersistenceError } from './result';
 
 const ISSUE = Symbol('write-token-issue');
 
+/** A random id for one writer session. Revisions order work only within one session. */
+export function newSessionId(): string {
+  const c = globalThis.crypto;
+  const bytes = c.getRandomValues(new Uint8Array(12));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export class WriteToken {
   readonly projectId: string;
+  readonly sessionId: string;
   private live = true;
 
   /** Only issueWriteToken creates one; a hand-made object is not an instance of this class. */
-  constructor(projectId: string, issue: symbol) {
+  constructor(projectId: string, sessionId: string, issue: symbol) {
     if (issue !== ISSUE) throw new Error('write tokens are issued by a writer ProjectSession only');
     this.projectId = projectId;
+    this.sessionId = sessionId;
   }
 
   get valid(): boolean {
@@ -25,9 +35,9 @@ export class WriteToken {
   }
 }
 
-/** Issues a token for one project. Internal: called by ProjectSession after the writer lock is taken. */
-export function issueWriteToken(projectId: string): WriteToken {
-  return new WriteToken(projectId, ISSUE);
+/** Issues a token for one project and writer session. Internal: called by ProjectSession after the writer lock is taken. */
+export function issueWriteToken(projectId: string, sessionId: string = newSessionId()): WriteToken {
+  return new WriteToken(projectId, sessionId, ISSUE);
 }
 
 /**

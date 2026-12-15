@@ -23,6 +23,8 @@ export interface ProjectRecord extends ProjectSummary {
    */
   readonly savedRevision?: number;
   readonly savedChecksum?: string;
+  /** Optional. The writer session that made the last explicit save. Revisions are only compared within one session. */
+  readonly savedSessionId?: string;
 }
 
 export interface AutosaveRecord {
