@@ -10,7 +10,8 @@
     "packages/ai",
     "packages/config",
     "packages/document",
-    "packages/kernel"
+    "packages/kernel",
+    "packages/solver"
   ],
   "engines": {
     "node": ">=22"
