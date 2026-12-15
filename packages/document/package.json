@@ -1,0 +1,25 @@
+{
+  "name": "@cad/document",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Headless parametric document, expressions, regeneration, undo and persistence. Owns the GeometryKernel and SketchSolver contracts.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./indexeddb": "./src/storage/indexeddb.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cad/kernel": "0.1.0",
+    "fake-indexeddb": "^6.2.9"
+  },
+  "dependencies": {
+    "idb": "^8.0.4",
+    "immer": "^11.2.14"
+  }
+}

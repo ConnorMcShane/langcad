@@ -1,0 +1,50 @@
+{
+  "id": "legacy-1",
+  "name": "Legacy part",
+  "parameters": [
+    { "id": "pW", "name": "width", "kind": "length", "expr": "40 mm", "scope": { "kind": "global" } }
+  ],
+  "features": [
+    {
+      "id": "s1",
+      "name": "Sketch 1",
+      "kind": "sketch",
+      "suppressed": false,
+      "plane": { "kind": "origin", "plane": "XY" },
+      "entities": [],
+      "constraints": [
+        { "id": "c1", "enabled": true, "constraint": { "kind": "distance", "a": { "entity": "p1", "point": "self" }, "b": { "entity": "p2", "point": "self" }, "value": 40 } },
+        { "id": "c2", "enabled": true, "constraint": { "kind": "angle", "a": "l1", "b": "l2", "value": 90 } }
+      ]
+    },
+    {
+      "id": "f2",
+      "name": "Extrude 1",
+      "kind": "extrude",
+      "suppressed": false,
+      "profiles": [{ "sketchId": "s1", "regionKey": "outer" }],
+      "extent": { "kind": "blind", "distance": 10, "symmetric": true },
+      "operation": "newBody"
+    },
+    {
+      "id": "f3",
+      "name": "Fillet 1",
+      "kind": "fillet",
+      "suppressed": false,
+      "target": "f2",
+      "edges": [],
+      "radius": 2
+    },
+    {
+      "id": "f4",
+      "name": "Spin",
+      "kind": "revolve",
+      "suppressed": false,
+      "profiles": [{ "sketchId": "s1", "regionKey": "outer" }],
+      "axis": { "kind": "sketchLine", "sketchId": "s1", "lineId": "l1" },
+      "angle": 90,
+      "operation": "newBody"
+    }
+  ],
+  "rollbackFeatureId": null
+}
