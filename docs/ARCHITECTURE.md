@@ -8,6 +8,7 @@
 |---|---|---|
 | `packages/config` | Product name and storage keys | nothing |
 | `packages/document` | Schema, parameters, expressions, dependency graph, regeneration, undo, topology references, persistence format. Owns the `GeometryKernel` and `SketchSolver` interfaces it calls | `config` |
+| `packages/persistence` | Local projects in IndexedDB: saving, autosave, emergency journal, recovery copies, writer lock, project files (ADR-011) | `config`, `document` |
 | `packages/solver` | planegcs behind a sketch solver API, with its worker | nothing |
 | `packages/kernel` | occt-wasm behind a geometry API, with its worker | nothing |
 | `packages/ai` | Provider-neutral AI types, CAD tool schemas, assistant loop | `document` |

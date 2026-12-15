@@ -13,9 +13,9 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 | P2-01b solver in the document | `worktree-agent-a2d58ea228996ae9a`, was b304a07 | author `a2d58ea228996ae9a`, then reviewer `af546a17a51a4937f` | fixing: transient failures cached, counters, internal tangency, plain wording |
 | P2-02b feature panel visuals | own worktree | `frontend-engineer` | building |
 | P3-05 Dimension tool, grouped toolbar | own worktree `agent-a803a81febc3e8a81` | `frontend-engineer` | building. Asked for by the user |
-| P2-03a saving | `worktree-agent-af3825a03bfdb7b9d` 9d76d60 | integrator | approved, merging |
+| P2-03b save, open, recover | own worktree | `frontend-engineer` | building |
 
-Then: P3-02 once P2-01b is merged; P2-03b once saving is merged.
+Then: P3-02 once P2-01b is merged; P2-03d (export) as soon as a slot is free.
 
 ## Mission board
 
@@ -75,13 +75,14 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | P2-01b | Solver adapter: map planegcs results to the document contract, including diagnostics and mobility. Also give the contract a status for "checked as stored, not solved", or remove the interim solver. Enforce a hard time limit by restarting the solver worker: single calls can take 2 s. Pass the changed constraint ids so that suspects are useful | `solver-engineer` | P0-25, P2-01a | building |
 | P2-02 | Feature tree, feature dialogs, parameter table, undo and redo in the UI | `frontend-engineer` | P2-01a | merged b95bbf1 |
 | P3-02 | Connect sketch mode to the document and solver: constraints, dimensions, dragging, DOF colours | `frontend-engineer` | P2-01b, P3-01 | blocked |
-| P2-03a | `packages/persistence`: local autosave, recovery, project files | `parametric-engineer` | P0-27 | fixing review findings |
-| P2-03b | Save, open and export in the app; STL and STEP from the kernel | `kernel-engineer` | P2-01a, P2-03a | blocked |
+| P2-03a | `packages/persistence`: local autosave, recovery, project files | `parametric-engineer` | P0-27 | merged ea6c55a |
+| P2-03b | Save, open, recover and project files in the app | `frontend-engineer` | P2-03a | building |
+| P2-03d | Export STL (with a quality choice) and STEP from the kernel, in the project menu | `kernel-engineer` | P2-03b | ready: kernel part first |
 | P6-03 | Assistant chat panel connected to the local backend, chat only | `ai-engineer` | P6-01 | merged 62592ca |
 | P6-02 | CAD tools for the assistant. First: the modelling controller needs a per-document edit lock held until every started edit settles, including after `tool_unsettled` | `ai-engineer` | P2-01a, P6-01 | blocked |
 | OPS-01 | Free test ports per run | `implementer` | - | merged b1f7ba5 |
 | OPS-02 | Migrate saved settings instead of dropping them; privacy wording true with cloud models | `implementer` | - | merged b1f7ba5 |
-| P2-03c | Take over a project held by a frozen tab: Web Locks `steal`, old token revoked, the old tab's unsaved edits kept as a recovery copy. Two-page Chromium test | `parametric-engineer` | P2-03a | blocked |
+| P2-03c | Take over a project held by a frozen tab: Web Locks `steal`, old token revoked, the old tab's unsaved edits kept as a recovery copy. Two-page Chromium test | `parametric-engineer` | P2-03a | ready |
 | P2-02b | Feature panel visual pass: fillet and chamfer toolbar icons still look the same in the 250 and 400 px screenshots; parameter names truncated at 250 px and below; "Fade when solid" hardly fades; tooltips clipped at the window edge; icons over the Built badge while renaming; unrounded numbers; repeated red and grey messages; revolve axes to be described and highlighted. Tests: cover a kernel failure marking its feature Failed again, correct the chamfer volume comment in feature-picks.spec.ts (the chamfer follows the tangent chain), and test Cancel during a dialog preview | `frontend-engineer` | P2-02 | building |
 | P3-05 | Dimension tool (D) and edit box on the label; Onshape-style toolbar, one button per shape with a method dropdown (user request, 2026-12-15) | `frontend-engineer` | P3-01 | building |
 | P3-06 | Constraint tools in the sketch toolbar, as in Onshape: coincident, parallel, perpendicular, tangent, equal, horizontal, vertical, midpoint, symmetric, concentric, fix | `frontend-engineer` | P3-02, P3-05 | blocked |
@@ -98,7 +99,6 @@ None yet.
 
 ## Blockers and open questions
 
-- When P2-03a merges: add its row to `ARCHITECTURE.md`, export a project file extension from `packages/config`, and check spec section 12 against the accepted rule that autosaves are kept after an explicit save.
 - Tidy up in P2-02: the app logs "State loaded from storage couldn't be migrated" for old saved UI settings, and the sketch "Not kept" notice mentions the schema. Reword it for users.
 - Known kernel limit: a shell fails when a fillet touches an edge of the face being opened. Other faces work. Not caused by our adapter or face references.
 - Known limit: dragging in a 300-entity loosely constrained sketch takes about 104 ms a frame (100 entities: 5 ms).
