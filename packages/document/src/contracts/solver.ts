@@ -88,3 +88,19 @@ export interface SketchSolver {
   solve(request: SolveRequest, options?: { readonly signal?: AbortSignal }): Promise<SolveResult>;
   dispose(): Promise<void>;
 }
+
+/**
+ * A solver that cannot handle a sketch throws this, rather than guessing a result. The interim solver
+ * (apps/web) throws it for any constraint it cannot verify. Recognised by name, like kernel failures.
+ * The document layer reports the feature as unsupported.
+ */
+export interface SketchUnsupportedError extends Error {
+  readonly name: 'SketchUnsupported';
+  readonly reason: string;
+}
+
+export function isSketchUnsupported(err: unknown): err is SketchUnsupportedError {
+  if (typeof err !== 'object' || err === null) return false;
+  const e = err as { name?: unknown; reason?: unknown };
+  return e.name === 'SketchUnsupported' && typeof e.reason === 'string';
+}

@@ -8,6 +8,7 @@
 //   - treats a release of an unknown token as a no-op, as the contract requires.
 
 import { KernelSession } from '../../../kernel/src/session';
+import type { TessellationResult } from '../../../kernel/src/types';
 import type {
   Bounds,
   GeometryKernel,
@@ -174,37 +175,57 @@ export class RealKernel implements GeometryKernel {
   }
 
   async tessellate(token: ShapeToken, quality: TessellationQuality): Promise<TessellatedBody> {
-    const t = this.session.tessellate(token, quality.linear, quality.angular);
-    const faces = [];
-    for (let f = 0; f < t.faceCount; f++) {
-      const positions: number[] = [];
-      const indices: number[] = [];
-      for (let tri = 0; tri < t.triangleCount; tri++) {
-        if (t.triangleFace[tri] !== f) continue;
-        for (let k = 0; k < 3; k++) {
-          const vi = t.indices[3 * tri + k]!;
-          positions.push(t.positions[3 * vi]!, t.positions[3 * vi + 1]!, t.positions[3 * vi + 2]!);
-          indices.push(indices.length);
-        }
-      }
-      faces.push({ index: f, positions: new Float32Array(positions), indices: new Uint32Array(indices) });
-    }
-    const vertices = [];
-    for (let v = 0; v < t.vertexCount; v++) {
-      vertices.push({ index: v, position: [t.vertexPositions[3 * v]!, t.vertexPositions[3 * v + 1]!, t.vertexPositions[3 * v + 2]!] as V3 });
-    }
-    return { faces, edges: [], vertices };
+    return tessellatedBodyOf(this.session.tessellate(token, quality.linear, quality.angular));
   }
 
   async dispose(): Promise<void> {
     await this.session.dispose();
   }
 
-  private wrap(r: { shape: ShapeToken; faces: KernelResult['faces']; edges: KernelResult['edges']; history: KernelResult['history'] }): KernelResult {
-    const bbox = this.session.properties(r.shape).bbox;
-    const bounds: Bounds = { min: [...bbox.min] as unknown as V3, max: [...bbox.max] as unknown as V3 };
-    return { shape: r.shape, faces: r.faces, edges: r.edges, history: r.history, bounds };
+  private wrap(r: { shape: ShapeToken; faces: KernelResult['faces']; edges: KernelResult['edges']; history: KernelResult['history']; bounds: Bounds }): KernelResult {
+    return { shape: r.shape, faces: r.faces, edges: r.edges, history: r.history, bounds: r.bounds };
   }
+}
+
+/**
+ * The contract's display geometry from the kernel's tessellation. Faces are split out of the shared vertex
+ * list, so no vertex is shared between faces. Edge polylines are copied per edge position.
+ */
+function tessellatedBodyOf(t: TessellationResult): TessellatedBody {
+  const faces: TessellatedBody['faces'][number][] = [];
+  for (let f = 0; f < t.faceCount; f++) {
+    const first = t.faceTriangles[2 * f]!;
+    const count = t.faceTriangles[2 * f + 1]!;
+    const local = new Map<number, number>();
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const indices: number[] = [];
+    for (let tri = first; tri < first + count; tri++) {
+      for (let k = 0; k < 3; k++) {
+        const g = t.indices[3 * tri + k]!;
+        let l = local.get(g);
+        if (l === undefined) {
+          l = local.size;
+          local.set(g, l);
+          positions.push(t.positions[3 * g]!, t.positions[3 * g + 1]!, t.positions[3 * g + 2]!);
+          normals.push(t.normals[3 * g]!, t.normals[3 * g + 1]!, t.normals[3 * g + 2]!);
+        }
+        indices.push(l);
+      }
+    }
+    faces.push({ index: f, positions: new Float32Array(positions), normals: new Float32Array(normals), indices: new Uint32Array(indices) });
+  }
+  const edges: TessellatedBody['edges'][number][] = [];
+  for (let e = 0; e < t.edgeCount; e++) {
+    const first = t.edgePointRanges[2 * e]!;
+    const count = t.edgePointRanges[2 * e + 1]!;
+    edges.push({ index: e, points: t.edgePoints.slice(3 * first, 3 * (first + count)) });
+  }
+  const vertices: TessellatedBody['vertices'][number][] = [];
+  for (let v = 0; v < t.vertexCount; v++) {
+    vertices.push({ index: v, position: [t.vertexPositions[3 * v]!, t.vertexPositions[3 * v + 1]!, t.vertexPositions[3 * v + 2]!] as V3 });
+  }
+  return { faces, edges, vertices };
 }
 
 function addr(a: SubshapeAddr): SubshapeAddr {

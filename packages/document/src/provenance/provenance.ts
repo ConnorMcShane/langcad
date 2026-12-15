@@ -255,3 +255,14 @@ export function countRelations(history: readonly HistoryMapping[]): Record<strin
   for (const h of history) out[h.relation] = (out[h.relation] ?? 0) + 1;
   return out;
 }
+
+/**
+ * A topology reference to a tracked face or edge, as a feature stores it. The feature it names is the one that
+ * made the sub-shape, so the dependency graph orders the new feature after it. Undefined when the shape has no
+ * such sub-shape. The reference is built from the tracked key and fingerprint, never from the kernel index.
+ */
+export function topoRefTo(shape: TrackedShape, kind: 'face' | 'edge', index: number): TopoRef | undefined {
+  const item = shape.items.find((i) => i.kind === kind && i.index === index);
+  if (!item) return undefined;
+  return { featureId: item.createdBy, type: kind, key: item.key, fingerprint: item.fingerprint, cardinality: 'one' };
+}
