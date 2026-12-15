@@ -110,8 +110,8 @@ export interface SketchSolver {
 }
 
 /**
- * A solver that cannot handle a sketch throws this, rather than guessing a result. The interim solver
- * (apps/web) throws it for any constraint it cannot verify. Recognised by name, like kernel failures.
+ * A solver that cannot handle a sketch throws this, rather than guessing a result. The app's adapter (apps/web) throws it
+ * for a constraint kind the solver package cannot express, naming the kind.
  * The document layer reports the feature as unsupported.
  */
 export interface SketchUnsupportedError extends Error {
