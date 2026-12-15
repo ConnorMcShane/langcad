@@ -331,29 +331,29 @@ export function FeatureTree() {
                     ) : null}
                   </div>
                   {isRenaming ? null : (
-                  <div className="feature-row-actions">
-                    {dialogKindOf(row.kind) && !locked ? (
-                      <ToolButton label={`Edit ${row.name}`} onActivate={() => edit(feature)} className="row-action" testId={`edit-${row.id}`}>
-                        <Icon name="sliders" size={13} />
+                    <div className="feature-row-actions">
+                      {dialogKindOf(row.kind) && !locked ? (
+                        <ToolButton label={`Edit ${row.name}`} onActivate={() => edit(feature)} className="row-action" testId={`edit-${row.id}`}>
+                          <Icon name="sliders" size={13} />
+                        </ToolButton>
+                      ) : null}
+                      <ToolButton
+                        label={feature.suppressed ? `Unsuppress ${row.name}` : `Suppress ${row.name}`}
+                        pressed={feature.suppressed}
+                        onActivate={() => void toggleSuppressed(feature)}
+                        disabled={locked}
+                        className="row-action"
+                        testId={`suppress-${row.id}`}
+                      >
+                        <Icon name={feature.suppressed ? 'eye-off' : 'eye'} size={13} />
                       </ToolButton>
-                    ) : null}
-                    <ToolButton
-                      label={feature.suppressed ? `Unsuppress ${row.name}` : `Suppress ${row.name}`}
-                      pressed={feature.suppressed}
-                      onActivate={() => void toggleSuppressed(feature)}
-                      disabled={locked}
-                      className="row-action"
-                      testId={`suppress-${row.id}`}
-                    >
-                      <Icon name={feature.suppressed ? 'eye-off' : 'eye'} size={13} />
-                    </ToolButton>
-                    <ToolButton label={`Rename ${row.name}`} onActivate={() => setRenaming(row.id)} disabled={locked} className="row-action" testId={`rename-button-${row.id}`}>
-                      <Icon name="pencil" size={13} />
-                    </ToolButton>
-                    <ToolButton label={`Delete ${row.name}`} onActivate={() => setConfirm(row.id)} disabled={locked} className="row-action" testId={`delete-${row.id}`}>
-                      <Icon name="trash" size={13} />
-                    </ToolButton>
-                  </div>
+                      <ToolButton label={`Rename ${row.name}`} onActivate={() => setRenaming(row.id)} disabled={locked} className="row-action" testId={`rename-button-${row.id}`}>
+                        <Icon name="pencil" size={13} />
+                      </ToolButton>
+                      <ToolButton label={`Delete ${row.name}`} onActivate={() => setConfirm(row.id)} disabled={locked} className="row-action" testId={`delete-${row.id}`}>
+                        <Icon name="trash" size={13} />
+                      </ToolButton>
+                    </div>
                   )}
                   {row.status.detail && row.status.tone !== 'ok' ? (
                     <p className="feature-detail" data-testid={`detail-${row.id}`}>

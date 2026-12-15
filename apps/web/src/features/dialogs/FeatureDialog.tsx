@@ -333,7 +333,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
           Object.values(errors).includes(result.message) ? null : <p className="dialog-hint">{result.message}</p>
         ) : previewStatus && previewStatus.tone !== 'ok' ? (
           <p className="dialog-error" role="alert" data-testid="dialog-preview-error">
-            {previewStatus.label}. {previewStatus.detail}
+            {previewStatus.label}. {sentence(previewStatus.detail ?? '')}
           </p>
         ) : preview ? (
           <p className="dialog-ok" data-testid="dialog-preview-ok">
@@ -354,6 +354,12 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
       </footer>
     </form>
   );
+}
+
+/** The text as one sentence: a full stop is added when the message has none. */
+function sentence(text: string): string {
+  const t = text.trim();
+  return t === '' || /[.!?]$/.test(t) ? t : `${t}.`;
 }
 
 function previewLabel(session: Session): string {
