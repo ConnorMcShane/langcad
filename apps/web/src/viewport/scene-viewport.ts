@@ -47,6 +47,7 @@ import {
 } from './pick-math';
 import { createPickIndexBuilder, type PickIndexBuilder } from './picking/pick-index-builder';
 import { attachPickIndex, raycastTriangles } from './picking/bvh-index';
+import { pickIndexDeadline, positionBounds, rayBoundsEntry, type Bounds } from './picking/pending-guard';
 import { isPointHidden, occluderOver, type EyeModel, type OccluderScene } from './occlusion';
 import { rangeOwner } from './range-lookup';
 import { ResourceTracker } from './resource-tracker';
@@ -55,6 +56,8 @@ import { VIEWPORT_PALETTES, type ViewportPalette } from './viewport-palette';
 import { cubeRotationRows, type Rows3 } from './view-cube-math';
 import { SectionCap, type SectionPlane } from './section';
 import { VisualResources } from './visual-resources';
+import { OverlayStack, type ViewportOverlay } from './overlay-stack';
+import type { OrbitState } from './camera-math';
 
 /**
  * Camera commands. `view` uses a named standard view, `orient` looks from any
@@ -126,8 +129,15 @@ interface BodyRecord {
   faceCounts: Uint32Array;
   /** Set when the BVH build finishes. Until then faces of this body cannot be picked. */
   bvh: MeshBVH | null;
+  /** Bounds of the body's positions, used to refuse picks that would fall through behind it while its index builds. */
+  bounds: Bounds | null;
+  /** Cancels the time limit on the pick index build. */
+  cancelDeadline: (() => void) | null;
   error: string | null;
 }
+
+/** How long a pick index may take to build before the body is reported as failed. */
+const PICK_INDEX_TIMEOUT_MS = 30_000;
 
 /**
  * The 3D viewport. It is plain Three.js in a non-React class. It renders on
@@ -163,6 +173,8 @@ export class SceneViewport {
   private readonly unsubscribeCatalog: () => void;
   private readonly cameraListeners = new Set<(frame: CameraFrame) => void>();
   private readonly gridListeners = new Set<(spacing: number) => void>();
+  private readonly overlays = new OverlayStack();
+  private interceptor: ((kind: 'down' | 'move' | 'up', e: PointerEvent) => boolean) | null = null;
 
   private frameId = 0;
   private width = 1;
@@ -258,6 +270,7 @@ export class SceneViewport {
       dragStateChanged: (dragging) => {
         this.renderer.domElement.style.cursor = dragging ? 'grabbing' : '';
       },
+      intercept: (kind, e) => this.interceptor?.(kind, e) ?? false,
     });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -268,6 +281,52 @@ export class SceneViewport {
     this.unsubscribeCatalog = catalog.subscribe((next, prev) => this.onCatalogChange(next.bodies, prev.bodies));
     this.onCatalogChange(catalog.getState().bodies, {});
     this.applyHighlights();
+    this.invalidate();
+  }
+
+  /** Adds an overlay drawn after the bodies. Returns a function that removes it. */
+  addOverlay(overlay: ViewportOverlay): () => void {
+    const remove = this.overlays.add(overlay);
+    this.invalidate();
+    return remove;
+  }
+
+  /**
+   * Lets another controller take pointer events (the sketch while it draws).
+   * Return true from the function to take an event. Pass null to clear it.
+   */
+  setPointerInterceptor(fn: ((kind: 'down' | 'move' | 'up', e: PointerEvent) => boolean) | null): void {
+    this.interceptor = fn;
+  }
+
+  /** Current orbit state, so a temporary view (the sketch camera) can be restored afterwards. */
+  get orbit(): OrbitState {
+    return this.rig.state;
+  }
+
+  /** Animates the camera to an orbit state, as the standard views do. */
+  animateCameraTo(state: OrbitState): void {
+    if (this.disposed) return;
+    this.rig.animateTo(state, performance.now());
+    this.invalidate();
+  }
+
+  /** World units covered by one canvas pixel at the target depth. */
+  get worldPerPixel(): number {
+    return worldPerPixel(this.rig.state.distance, this.height);
+  }
+
+  /** Ray through a canvas pixel, in world space. */
+  rayAt(xPx: number, yPx: number): { origin: Vec3; direction: Vec3 } {
+    this.applyCamera();
+    this.ndc.set((xPx / this.width) * 2 - 1, -(yPx / this.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.ndc, this.camera);
+    const { origin, direction } = this.raycaster.ray;
+    return { origin: [origin.x, origin.y, origin.z], direction: [direction.x, direction.y, direction.z] };
+  }
+
+  /** Schedules a frame. Overlays call this after their content changes. */
+  invalidateFrame(): void {
     this.invalidate();
   }
 
@@ -367,9 +426,14 @@ export class SceneViewport {
     let surfaceDepth = Infinity;
     let faceBody: string | null = null;
     let faceIndex = -1;
+    // A body whose index is still building cannot be hit. Its bounds stand in, so nothing behind it can be picked.
+    let pendingDepth = Infinity;
     if (range) {
       for (const [id, rec] of this.bodies) {
-        if (!rec.bvh) continue;
+        if (!rec.bvh) {
+          if (!rec.error && rec.bounds) pendingDepth = Math.min(pendingDepth, rayBoundsEntry(rec.bounds, o, d) ?? Infinity);
+          continue;
+        }
         const hit = raycastTriangles(rec.bvh, o, d, range.near, range.far);
         if (!hit || hit.distance >= surfaceDepth) continue;
         surfaceDepth = hit.distance;
@@ -398,10 +462,12 @@ export class SceneViewport {
     this.raycaster.near = this.camera.near;
     this.raycaster.far = Infinity;
     const ref = this.origin.pick(this.raycaster);
-    if (ref && ref.distance < surfaceDepth - 1e-6) {
+    const blockDepth = Math.min(surfaceDepth, pendingDepth);
+    if (ref && ref.distance < blockDepth - 1e-6) {
       return { kind: 'reference', id: ref.id as ReferenceId };
     }
-    return topo ?? (ref ? { kind: 'reference', id: ref.id as ReferenceId } : null);
+    // A pending body in front of the planes hides them: nothing is picked rather than a plane behind it.
+    return topo ?? (ref && pendingDepth === Infinity ? { kind: 'reference', id: ref.id as ReferenceId } : null);
   }
 
   /** True once the body's BVH is ready, so its faces can be picked. */
@@ -472,6 +538,8 @@ export class SceneViewport {
     this.bodies.clear();
     this.section.dispose();
     this.resources.dispose();
+    this.overlays.dispose();
+    this.interceptor = null;
     this.builder.dispose();
     this.tracker.disposeAll();
     this.renderer.dispose();
@@ -662,16 +730,30 @@ export class SceneViewport {
       faceStarts,
       faceCounts,
       bvh: null,
+      bounds: positionBounds(mesh.positions),
+      cancelDeadline: null,
       error: null,
     };
     this.bodies.set(mesh.bodyId, rec);
+    rec.cancelDeadline = pickIndexDeadline(
+      PICK_INDEX_TIMEOUT_MS,
+      () => !this.disposed && this.bodies.get(mesh.bodyId) === rec && !rec.bvh && !rec.error,
+      () => {
+        rec.error = 'Picking index did not finish in time. The body cannot be picked.';
+        this.invalidate();
+      },
+    );
     this.builder.build(mesh.bodyId, mesh.positions, mesh.indices).then(
       (data) => {
+        rec.cancelDeadline?.();
         if (this.disposed || this.bodies.get(mesh.bodyId) !== rec) return;
         rec.bvh = attachPickIndex(visual.faceMesh.geometry, data);
+        // The pointer may already be over the body: pick hover again now that its faces can be hit.
+        this.hoverDirty = true;
         this.invalidate();
       },
       (err: unknown) => {
+        rec.cancelDeadline?.();
         if (this.disposed || this.bodies.get(mesh.bodyId) !== rec) return;
         rec.error = err instanceof Error ? err.message : 'Picking index failed to build.';
         this.invalidate();
@@ -682,6 +764,7 @@ export class SceneViewport {
   private removeBody(bodyId: string): void {
     const rec = this.bodies.get(bodyId);
     if (!rec) return;
+    rec.cancelDeadline?.();
     rec.visual.dispose();
     this.bodies.delete(bodyId);
   }
@@ -786,6 +869,7 @@ export class SceneViewport {
     this.rig.step(now);
     this.applyCamera();
     this.renderer.render(this.scene, this.camera);
+    this.overlays.render(this.renderer, { camera: this.camera, width: this.width, height: this.height, worldPerPixel: worldPerPixel(this.rig.state.distance, this.height) });
     const frame = this.cameraFrame();
     for (const listener of this.cameraListeners) listener(frame);
     if (this.rig.animating) this.invalidate();
