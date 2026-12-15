@@ -1,0 +1,461 @@
+/* Project name, menu, status, dialogs and notices. Colours and sizes come from tokens.css, as everywhere else. */
+
+.project-menu {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.project-name-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.project-name {
+  min-width: 80px;
+  max-width: 320px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 560;
+  text-overflow: ellipsis;
+}
+
+.project-name:hover {
+  border-color: var(--border);
+  background: var(--bg-input);
+}
+
+.project-name:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg-input);
+  box-shadow: var(--focus-ring);
+}
+
+.project-name[aria-invalid='true'] {
+  border-color: #d9534f;
+}
+
+.project-menu-button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 24px;
+  margin-left: 2px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.project-menu-button:hover,
+.project-menu-button[aria-expanded='true'] {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.project-menu-button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.project-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 120;
+  width: 260px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel-raised);
+  box-shadow: var(--shadow-lg);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-item:hover:not(:disabled),
+.menu-item:focus-visible {
+  background: var(--bg-active);
+  outline: none;
+}
+
+.menu-item:disabled {
+  color: var(--text-3);
+  cursor: default;
+}
+
+.menu-item kbd {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.menu-note {
+  margin: 6px 8px 4px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+.save-status {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 420px;
+}
+
+.save-status::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--text-3);
+  vertical-align: middle;
+}
+
+.save-status.is-saved::before {
+  background: #3fb27f;
+}
+
+.save-status.is-saving::before {
+  background: var(--accent);
+}
+
+.save-status.is-kept::before {
+  background: var(--selection-amber);
+}
+
+.save-status.is-notProtected {
+  color: #d9534f;
+}
+
+.save-status.is-notProtected::before {
+  background: #d9534f;
+}
+
+.name-error {
+  margin-left: 8px;
+  color: #d9534f;
+  font-size: var(--fs-xs);
+}
+
+/* Dialogs */
+
+.project-dialog {
+  width: min(620px, calc(100vw - 32px));
+}
+
+.project-dialog .dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.project-dialog .dialog-footer,
+.dialog-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.footer-spacer {
+  flex: 1;
+}
+
+.dialog-lead {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-md);
+  line-height: 1.5;
+}
+
+.dialog-note {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.btn.is-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.btn.is-primary:hover {
+  background: var(--accent-strong);
+  color: var(--text-on-accent);
+}
+
+.btn.is-danger {
+  border-color: #c9473f;
+  color: #d9534f;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.project-search {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-md);
+}
+
+.project-empty {
+  margin: 8px 0;
+  color: var(--text-3);
+  font-size: var(--fs-md);
+}
+
+.project-empty.is-error {
+  color: #d9534f;
+}
+
+.project-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 52vh;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 0;
+  border-bottom: 1px solid var(--border-faint);
+}
+
+.project-row:last-child {
+  border-bottom: 0;
+}
+
+.project-row.is-renaming {
+  flex-wrap: wrap;
+  padding: 6px 8px;
+}
+
+.project-row-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.project-row-open:hover,
+.project-row-open:focus-visible {
+  background: var(--bg-hover);
+  outline: none;
+}
+
+.project-row-open:focus-visible {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.project-row-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-md);
+  font-weight: 560;
+}
+
+.project-row-meta {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.project-row-marks {
+  display: flex;
+  gap: 4px;
+}
+
+.project-row-marks .tag {
+  margin-left: 0;
+}
+
+.tag.is-recovery {
+  border-color: var(--selection-amber);
+  color: var(--selection-amber);
+}
+
+.project-rename {
+  flex: 1;
+  min-width: 160px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+}
+
+.copy-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  max-height: 40vh;
+  overflow: auto;
+}
+
+.copy-row {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--border-faint);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.copy-row:last-child {
+  border-bottom: 0;
+}
+
+.copy-row:hover,
+.copy-row:focus-visible {
+  background: var(--bg-hover);
+  outline: none;
+}
+
+.copy-row.is-checked {
+  background: var(--bg-active);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.copy-name {
+  font-size: var(--fs-md);
+  font-weight: 560;
+}
+
+.copy-meta,
+.copy-detail {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+/* Recovery is a panel, not a modal: the viewport stays visible while the user looks at a copy. */
+.project-floating {
+  position: fixed;
+  top: calc(var(--topbar-h) + 12px);
+  left: 50%;
+  z-index: 90;
+  transform: translateX(-50%);
+}
+
+.project-floating .project-dialog,
+.project-floating.project-floating-recovery .dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.project-floating .dialog {
+  box-shadow: var(--shadow-lg);
+}
+
+/* Notices */
+
+.project-notices {
+  position: fixed;
+  top: calc(var(--topbar-h) + 10px);
+  right: 12px;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(440px, calc(100vw - 260px));
+  pointer-events: none;
+}
+
+.project-notice {
+  pointer-events: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg-panel-raised);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+
+.project-notice p {
+  margin: 0 0 6px;
+  line-height: 1.45;
+}
+
+.project-notice.is-warn {
+  border-left-color: var(--selection-amber);
+}
+
+.project-notice.is-error {
+  border-left-color: #d9534f;
+}
+
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.notice-actions .icon-only {
+  margin-left: auto;
+}

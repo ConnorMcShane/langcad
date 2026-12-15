@@ -1,7 +1,9 @@
 import { useEffect, type CSSProperties } from 'react';
 import { installKeyboardShortcuts } from '../commands/keyboard';
-import { modelling } from '../modelling/runtime';
 import { installUnloadGuard } from '../modelling/unload-guard';
+import { projects } from '../projects/runtime';
+import { installProjectShortcuts } from '../projects/shortcuts';
+import { ProjectDialogs, ProjectNotices } from '../projects/ui/ProjectDialogs';
 import { appCommands } from '../commands/app-commands';
 import { useWorkspace, type PanelLayout } from '../state/workspace-store';
 import { ViewportPane } from '../viewport/ViewportPane';
@@ -34,7 +36,12 @@ export function App() {
   }, [theme]);
 
   useEffect(() => installKeyboardShortcuts(window, appCommands), []);
-  useEffect(() => installUnloadGuard(window, () => modelling.getState().document.features.length > 0), []);
+  useEffect(() => installProjectShortcuts(window, projects), []);
+  useEffect(() => {
+    void projects.start();
+  }, []);
+  // Warns only when unsaved work would be lost. The project layer writes its journal first, so a kept copy does not warn.
+  useEffect(() => installUnloadGuard(window, () => projects.leaveRisk()), []);
 
   return (
     <div className="app">
@@ -46,6 +53,8 @@ export function App() {
         <ResizeHandle side="right" hidden={right.collapsed} />
         <RightPanel />
       </div>
+      <ProjectNotices />
+      <ProjectDialogs />
       {shortcutsOpen ? <ShortcutsDialog /> : null}
     </div>
   );

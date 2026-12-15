@@ -59,6 +59,23 @@ export function ShortcutsDialog() {
             );
           })}
           <section className="shortcut-group">
+            <h3>File</h3>
+            <dl>
+              <div className="shortcut-row">
+                <dt>Save project</dt>
+                <dd>
+                  <kbd>Ctrl/⌘ S</kbd>
+                </dd>
+              </div>
+              <div className="shortcut-row">
+                <dt>Open project</dt>
+                <dd>
+                  <kbd>Ctrl/⌘ O</kbd>
+                </dd>
+              </div>
+            </dl>
+          </section>
+          <section className="shortcut-group">
             <h3>Mouse</h3>
             <dl>
               {MOUSE.map(([k, v]) => (

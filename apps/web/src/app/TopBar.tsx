@@ -3,20 +3,20 @@ import { PRODUCT_NAME } from '@cad/config';
 import { appCommands } from '../commands/app-commands';
 import { commandById } from '../commands/commands';
 import { modelling } from '../modelling/runtime';
+import { ProjectMenu } from '../projects/ui/ProjectMenu';
 import { useWorkspace } from '../state/workspace-store';
 import { useAssistant } from '../assistant/store';
 import { sharingCompany } from '../assistant/store/selectors';
 import { Icon } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 
-/** The document's name, its undo and redo, and the privacy badge. Saving is not built yet, and the title says so. */
+/** The product mark, the project name and menu with its save status, undo and redo, the privacy badge, theme and help. */
 export function TopBar() {
   const theme = useWorkspace((s) => s.theme);
   const themeCommand = commandById(appCommands, 'appearance.theme');
   const helpCommand = commandById(appCommands, 'help.shortcuts');
   const undoCommand = commandById(appCommands, 'edit.undo');
   const redoCommand = commandById(appCommands, 'edit.redo');
-  const docName = useStore(modelling.store, (s) => s.document.name);
   const canUndo = useStore(modelling.store, (s) => s.canUndo);
   const canRedo = useStore(modelling.store, (s) => s.canRedo);
   const nextTheme = theme === 'dark' ? 'light' : 'dark';
@@ -35,9 +35,7 @@ export function TopBar() {
         </span>
         <span className="brand-name">{PRODUCT_NAME}</span>
         <span className="topbar-sep" aria-hidden="true" />
-        <span className="doc-name" title="This document is not saved yet. Reloading the page loses it.">
-          {docName}
-        </span>
+        <ProjectMenu />
       </div>
 
       <div className="topbar-actions">
