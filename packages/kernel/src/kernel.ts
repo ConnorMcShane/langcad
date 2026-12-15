@@ -371,6 +371,13 @@ export class Kernel {
     };
   }
 
+  /** Axis-aligned bounds of a body, from the kernel's precise bounding box. Every result reports them (ADR-006). */
+  bounds(body: Handle, s: Scope): { min: Vec3; max: Vec3 } {
+    void s;
+    const bb = this.#occt.bbox(body);
+    return { min: [bb.min[0], bb.min[1], bb.min[2]], max: [bb.max[0], bb.max[1], bb.max[2]] };
+  }
+
   shapeType(body: Handle): string {
     return this.#occt.shapeType(body);
   }

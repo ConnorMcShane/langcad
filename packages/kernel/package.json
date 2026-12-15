@@ -6,7 +6,8 @@
   "description": "Geometry kernel adapter over occt-wasm 5.27.0 (ADR-002). Only this package may import occt-wasm; its types never leave it.",
   "exports": {
     ".": "./src/index.ts",
-    "./worker": "./src/worker.ts"
+    "./worker": "./src/worker.ts",
+    "./testing": "./src/testing/in-process-worker.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

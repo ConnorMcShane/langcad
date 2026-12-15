@@ -28,8 +28,8 @@ class FakeWorker implements WorkerLike {
   /** `trapFirstRun` makes the first run reject with a WebAssembly trap, as a corrupt module would. */
   constructor(options: { trapFirstRun?: boolean } = {}) {
     this.#dispatcher = createDispatcher({
-      createSession: async () => {
-        const session = await KernelSession.create();
+      createSession: async (sessionId) => {
+        const session = await KernelSession.create(sessionId ? { sessionId } : {});
         if (options.trapFirstRun) {
           const real = session.run.bind(session);
           let armed = true;
@@ -231,7 +231,9 @@ describe('crash recovery', () => {
     expect(crashes).toHaveLength(1);
     expect(crashes[0]!.code).toBe('WORKER_CRASHED');
     expect(workers[0]!.terminated).toBe(true);
-    expect(client.sessionId).toBe('');
+    // ADR-006: the replacement worker has its own session. The id is never empty while the client is live.
+    expect(client.sessionId).not.toBe(oldSession);
+    expect(client.sessionId).not.toBe('');
 
     const next = await client.run({ op: 'box', x: 2, y: 2, z: 2 }, []);
     expect(workers).toHaveLength(2);
@@ -311,7 +313,6 @@ describe('review fixes: transport and recovery', () => {
     await client.run({ op: 'box', x: 1, y: 1, z: 1 }, []);
     const oldSession = client.sessionId;
     workers[0]!.crash();
-    expect(client.sessionId).toBe('');
     await client.run({ op: 'box', x: 1, y: 1, z: 1 }, []);
     const current = client.sessionId;
     expect(current).not.toBe(oldSession);
@@ -396,5 +397,46 @@ describe('review fixes: worker side', () => {
     } finally {
       adapter.dispose();
     }
+  });
+});
+
+describe('session identity and release (ADR-006)', () => {
+  it('the first message to a worker names its session; every token and result carries that id, and no second init is sent', async () => {
+    const workers: FakeWorker[] = [];
+    const client = newClient(workers);
+    const id = client.sessionId;
+    expect(id).not.toBe('');
+    const r = await client.run({ op: 'box', x: 1, y: 2, z: 3 }, []);
+    const again = await client.run({ op: 'box', x: 1, y: 1, z: 1 }, []);
+    expect(workers[0]!.sent[0]).toEqual({ type: 'init', sessionId: id });
+    expect(workers[0]!.sent.filter((m) => m.type === 'init')).toHaveLength(1);
+    expect(client.sessionId).toBe(id);
+    expect(r.shape.startsWith(`${id}:`)).toBe(true);
+    expect(again.shape.startsWith(`${id}:`)).toBe(true);
+    // Every result carries the bounds of its body (ADR-006).
+    expect(r.bounds.min).toEqual([0, 0, 0]);
+    close(r.bounds.max[0], 1, 1e-9);
+    close(r.bounds.max[1], 2, 1e-9);
+    close(r.bounds.max[2], 3, 1e-9);
+    await client.dispose();
+  });
+
+  it('releasing a token twice, or after the worker restarted, is a no-op rather than an error', async () => {
+    const workers: FakeWorker[] = [];
+    const client = newClient(workers);
+    const r = await client.run({ op: 'box', x: 1, y: 1, z: 1 }, []);
+    await client.release(r.shape);
+    await expect(client.release(r.shape)).resolves.toBeUndefined();
+    workers[0]!.crash();
+    await expect(client.release(r.shape)).resolves.toBeUndefined();
+    await client.dispose();
+  });
+
+  it('after dispose, release resolves: every token is gone with the client', async () => {
+    const client = newClient();
+    const r = await client.run({ op: 'box', x: 1, y: 1, z: 1 }, []);
+    await client.dispose();
+    await expect(client.release(r.shape)).resolves.toBeUndefined();
+    expect(client.sessionId).toBe('');
   });
 });

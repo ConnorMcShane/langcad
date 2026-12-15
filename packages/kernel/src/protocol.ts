@@ -30,7 +30,16 @@ export interface CancelMessage {
   id: number;
 }
 
-export type ToWorker = RequestMessage | CancelMessage;
+/**
+ * First message the client sends to a new worker: the id its session must use. The client chooses it, so
+ * the id is known before the worker has built anything, and a restarted worker always has a new one.
+ */
+export interface InitMessage {
+  type: 'init';
+  sessionId: string;
+}
+
+export type ToWorker = InitMessage | RequestMessage | CancelMessage;
 
 export type FromWorker =
   /** Sent once the session exists. Carries its id, which prefixes every token. */

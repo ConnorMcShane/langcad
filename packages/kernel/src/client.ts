@@ -45,6 +45,14 @@ function sendFailure(method: SessionMethod, e: unknown): KernelError {
   return new KernelError({ reason: 'KERNEL_INTERNAL', feature: method, message: `the message could not be posted: ${detail}` });
 }
 
+let sessionSerial = 0;
+
+/** A new session id for a new worker. Unique within this page, and never reused, so a restarted worker cannot match an old token. */
+function newSessionId(): string {
+  sessionSerial++;
+  return `s${sessionSerial}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 /** The default worker: a module worker that loads the kernel from ./worker.ts. */
 function defaultWorker(): WorkerLike {
   return new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike;
@@ -66,8 +74,19 @@ export class KernelClient implements GeometryKernel {
     this.#onCrash = options.onCrash;
   }
 
-  /** Id of the current worker's session. Empty until the worker has started, and after a crash. */
+  /**
+   * Id of the current worker's session (ADR-006). It is assigned when a worker starts, so it is known at once
+   * and is never empty while the client is live: reading it starts a worker when none is running. A crash
+   * changes it, because the replacement worker has a new session. Empty only after dispose.
+   */
   get sessionId(): string {
+    if (!this.#worker && !this.#disposed) {
+      try {
+        this.#ensureWorker();
+      } catch {
+        // A worker that refuses its first message is reported by the next request, which fails with a typed error.
+      }
+    }
     return this.#sessionId;
   }
 
@@ -87,7 +106,9 @@ export class KernelClient implements GeometryKernel {
     return this.#call<KernelResult>('run', [op, [...inputs]], options);
   }
 
+  /** Frees a token. Releasing a token that is not live, or any token after dispose, is a no-op (ADR-006). */
   release(token: ShapeToken): Promise<void> {
+    if (this.#disposed) return Promise.resolve();
     return this.#call<void>('release', [token]);
   }
 
@@ -147,7 +168,12 @@ export class KernelClient implements GeometryKernel {
     if (options.signal?.aborted) {
       return Promise.reject(new KernelError({ reason: 'CANCELLED', feature: method, message: 'cancelled before it was sent' }));
     }
-    const worker = this.#ensureWorker();
+    let worker: WorkerLike;
+    try {
+      worker = this.#ensureWorker();
+    } catch (e) {
+      return Promise.reject(sendFailure(method, e));
+    }
     const id = this.#nextId++;
     return new Promise<T>((resolve, reject) => {
       const pending: Pending = { resolve: resolve as (v: unknown) => void, reject, cancelRequested: false, signal: options.signal };
@@ -179,12 +205,21 @@ export class KernelClient implements GeometryKernel {
     if (this.#worker) return this.#worker;
     const worker = this.#createWorker();
     this.#worker = worker;
+    this.#sessionId = newSessionId();
     // Listeners are bound to this worker. A message from a worker that has been replaced or stopped is ignored,
     // so a late 'ready' cannot change the session id of the current worker.
     worker.addEventListener('message', (event) => {
       if (worker === this.#worker) this.#onMessage(event.data as FromWorker | undefined, worker);
     });
     worker.addEventListener('error', (event) => this.#onWorkerError(worker, event.message ?? 'worker error'));
+    // The first message names the session. It precedes every request, so the worker's session carries this id.
+    // If the worker refuses even this, it is unusable: stop it, and the caller reports the failure.
+    try {
+      worker.postMessage({ type: 'init', sessionId: this.#sessionId } satisfies ToWorker);
+    } catch (e) {
+      this.#stopWorker();
+      throw e;
+    }
     return worker;
   }
 
@@ -192,7 +227,8 @@ export class KernelClient implements GeometryKernel {
     if (!data) return;
     switch (data.type) {
       case 'ready':
-        this.#sessionId = data.sessionId;
+        // The worker confirms the session it built. It carries the id this client sent with `init`, so there
+        // is nothing to record here: a mismatch would be a protocol fault, and is ignored rather than adopted.
         return;
       case 'response': {
         const pending = this.#settle(data.id);
