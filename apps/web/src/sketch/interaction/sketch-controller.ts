@@ -36,6 +36,8 @@ export class SketchController {
   private session: SketchSession | null = null;
   private layer: SketchLayer | null = null;
   private annotations: SketchAnnotations | null = null;
+  /** Kept here, not in the annotation layer, so it survives reopening a sketch. */
+  private symbolsShown = true;
   private removeOverlay: (() => void) | null = null;
   private restoreOrbit: OrbitState | null = null;
   private teardown: (() => void)[] = [];
@@ -82,6 +84,10 @@ export class SketchController {
         return r && !r.ok ? r.error : null;
       },
       onLabelClick: (id) => this.onLabelClick(id),
+      onBadgeClick: (id) => {
+        this.session?.setSelection([id]);
+        this.refreshPreview();
+      },
       onLabelDoubleClick: (id) => {
         this.annotations?.beginEdit(id);
         this.refreshPreview();
@@ -91,6 +97,7 @@ export class SketchController {
         this.session?.cancelDimensionValue();
       },
     });
+    this.annotations.setSymbolsShown(this.symbolsShown);
     const annotations = this.annotations;
     const layer = this.layer;
     const overlay: ViewportOverlay = {
@@ -258,6 +265,13 @@ export class SketchController {
    * A label click: with the Dimension tool, it opens the label for editing; otherwise
    * it selects the dimension, so Enter or Delete can act on it.
    */
+  /** Shows or hides every constraint symbol, from one toggle. Hidden symbols stay in the document. */
+  setSymbolsShown(shown: boolean): void {
+    this.symbolsShown = shown;
+    this.annotations?.setSymbolsShown(shown);
+    this.opts.viewport.invalidateFrame();
+  }
+
   private onLabelClick(id: Id): void {
     const session = this.session;
     if (!session) return;
@@ -359,6 +373,7 @@ export class SketchController {
     annotations.setSnap(view.snap, view.snapLabel);
     annotations.setHud(view.hud);
     annotations.setSelection(view.selection);
+    annotations.setToolActive(session.getMode() !== 'select');
     annotations.setValueBox(view.valueBox);
     annotations.setCursor(this.cursorPx(view));
     this.opts.viewport.invalidateFrame();

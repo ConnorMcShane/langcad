@@ -183,6 +183,13 @@ function badgeOf(sketch: ResolvedSketch, id: Id, k: SketchConstraintKind): Const
       return at(anchorOfEntity(sketch, k.b), '—', 'Collinear');
     case 'fixed':
       return at(pointOfSel(sketch, k.point), '⚓', 'Fixed');
+    case 'coincident':
+      return at(pointOfSel(sketch, k.a), '●', 'Coincident');
+    case 'symmetric': {
+      const a = pointOfSel(sketch, k.a);
+      const b = pointOfSel(sketch, k.b);
+      return at(a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null, '↔', 'Symmetric');
+    }
     default:
       return null;
   }

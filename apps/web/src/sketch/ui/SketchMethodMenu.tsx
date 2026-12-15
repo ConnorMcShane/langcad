@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { ToolGroupId, ToolInfo } from '../tools/catalog';
+import type { ToolInfo } from '../tools/catalog';
 import type { ToolKind } from '../tools/types';
 import { SketchToolIcon } from './SketchIcons';
 
 export interface SketchMethodMenuProps {
-  readonly groupId: ToolGroupId;
+  readonly groupId: string;
   readonly groupLabel: string;
   readonly methods: readonly ToolInfo[];
   /** The method the group's main button shows. It is checked in the menu. */
-  readonly current: ToolKind;
+  readonly current: ToolKind | null;
   readonly anchor: RefObject<HTMLButtonElement | null>;
   /** Which item takes focus when the menu opens. */
   readonly focusOn: 'pointer' | 'first' | 'last' | 'checked';

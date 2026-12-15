@@ -81,7 +81,9 @@ export interface SketchBatch {
 /** What a tool hands to the host. */
 export type SketchCommit =
   | { readonly kind: 'add'; readonly batch: SketchBatch }
-  | { readonly kind: 'construction'; readonly ids: readonly Id[]; readonly value: boolean };
+  | { readonly kind: 'construction'; readonly ids: readonly Id[]; readonly value: boolean }
+  /** Replaces the expression of an existing dimension. Used when a dimension is placed on geometry that already has one. */
+  | { readonly kind: 'edit'; readonly id: Id; readonly expr: string };
 
 /** Source of new ids. The host decides the id scheme; tools only ask for fresh ones. */
 export interface IdSource {

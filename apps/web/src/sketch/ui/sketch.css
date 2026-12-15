@@ -96,14 +96,40 @@
   position: absolute;
   left: 0;
   top: 0;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 3px;
-  border-radius: 3px;
-  background: var(--accent-soft);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid rgba(92, 155, 255, 0.45);
+  border-radius: 4px;
+  background: var(--bg-panel);
   color: var(--accent);
-  font: 700 10px/14px var(--font-mono);
+  font: 700 11px/16px var(--font-mono);
   text-align: center;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: var(--shadow-sm);
+}
+
+.sk-badge:hover {
+  background: var(--accent-soft);
+}
+
+.sk-badge.is-selected {
+  background: var(--accent);
+  color: var(--bg-panel);
+}
+
+.sk-badge:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* One toggle hides every constraint symbol. */
+.sk-symbols-hidden .sk-badge {
+  display: none;
+}
+
+.sk-tool-active .sk-badge {
   pointer-events: none;
 }
 
@@ -183,12 +209,18 @@
   gap: 2px;
   padding: 3px 6px;
   min-width: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   /* The labels follow the toolbar's own width, so a narrow panel or 200% zoom collapses them to icons. */
   container-type: inline-size;
 }
 
 /* A thin rule between sections. The page supplies the bar's own background and edge. */
+.sk-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .sk-toolbar .sk-sep {
   width: 1px;
   align-self: stretch;
@@ -283,6 +315,24 @@
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
   margin-left: -1px;
+}
+
+.sk-more-dots {
+  font: 700 14px/1 var(--font-ui);
+  letter-spacing: 1px;
+  height: 24px;
+  line-height: 20px;
+}
+
+.sk-chip-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  font: 700 12px/1 var(--font-mono);
 }
 
 .sk-chevron {

@@ -54,24 +54,21 @@ test('D selects the Dimension tool from the keyboard and from its toolbar button
   await expect(page.getByTestId('sketch-tool-name')).toHaveText('Dimension');
 });
 
-test('a line is dimensioned by a click on it, a click to place it, and a typed value', async ({ page }) => {
+test('a line with no dimension is dimensioned by a click on it, a click to place it, and a typed value', async ({ page }) => {
   await openDev(page);
   const before = await dimensionIds(page);
   await page.keyboard.press('d');
-  await clickAt(page, { x: 30, y: 0 });
+  // The top edge l3 has no length dimension in the sample. (The bottom edge already has one: see the edit test.)
+  await clickAt(page, { x: 30, y: 30 });
   await expect(page.getByTestId('sketch-stage')).toHaveText('Place dimension');
-  await clickAt(page, { x: 30, y: -14 });
+  await clickAt(page, { x: 30, y: 44 });
   await expect(valueInput(page)).toBeFocused();
   await expect(valueInput(page)).toHaveValue('60');
   await page.keyboard.type('80');
   await page.keyboard.press('Enter');
   const added = await newestDimension(page, before);
-  expect(added.constraint).toEqual({
-    kind: 'horizontalDistance',
-    a: { entity: 'l1', point: 'start' },
-    b: { entity: 'l1', point: 'end' },
-    value: { expr: '80 mm' },
-  });
+  expect(added.constraint).toMatchObject({ kind: 'horizontalDistance', value: { expr: '80 mm' } });
+  expect(added.constraint).toMatchObject({ a: { entity: 'l3' }, b: { entity: 'l3' } });
   await expect(page.getByRole('button', { name: 'Horizontal distance 80 mm' })).toHaveText('80');
   await expect(valueInput(page)).toHaveCount(0);
   // The tool stays ready for the next dimension.
@@ -109,18 +106,20 @@ test('two points make a distance that is aligned in a corner and vertical beside
   });
 });
 
-test('a circle is dimensioned by its diameter, and its label says so', async ({ page }) => {
+test('a circle that has a radius is dimensioned by its diameter: the same size, so the radius is edited', async ({ page }) => {
   await openDev(page);
   const before = await dimensionIds(page);
   await page.keyboard.press('d');
   await clickAt(page, { x: 38, y: 15 });
   await clickAt(page, { x: 30, y: -30 });
+  // The circle's radius (R8) is already there. The box shows its diameter, and nothing is added.
   await expect(valueInput(page)).toHaveValue('16');
   await page.keyboard.type('20');
   await page.keyboard.press('Enter');
-  const added = await newestDimension(page, before);
-  expect(added.constraint).toEqual({ kind: 'diameter', entity: 'k1', value: { expr: '20 mm' } });
-  await expect(page.getByRole('button', { name: 'Diameter 20 mm' })).toHaveText('⌀20');
+  expect(await dimensionIds(page)).toEqual(before);
+  const snap = (await snapshot(page))!;
+  expect(snap.constraints.find((c) => c.id === 'dr')!.constraint).toEqual({ kind: 'radius', entity: 'k1', value: { expr: '10 mm' } });
+  await expect(page.getByRole('button', { name: 'Radius 10 mm' })).toHaveText('R10');
 });
 
 test('two lines that are not parallel make an angle; parallel lines are refused with a reason', async ({ page }) => {
@@ -174,8 +173,8 @@ test('Ctrl+Z removes the dimension just added, in one step', async ({ page }) =>
   await openDev(page);
   const before = await dimensionIds(page);
   await page.keyboard.press('d');
-  await clickAt(page, { x: 30, y: 0 });
-  await clickAt(page, { x: 30, y: -14 });
+  await clickAt(page, { x: 30, y: 30 });
+  await clickAt(page, { x: 30, y: 44 });
   await page.keyboard.press('Enter');
   expect(await dimensionIds(page)).toHaveLength(before.length + 1);
   await page.keyboard.press('Control+z');

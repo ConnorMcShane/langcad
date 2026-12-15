@@ -8,11 +8,12 @@
 import type { Curve } from '../geometry/curves';
 import type { ResolvedSketch } from '../geometry/resolve';
 import { dimensionGraphics } from '../geometry/dimensions';
-import { parseDimensionValue, formatMeasure } from '../geometry/dimension-value';
+import { displayValue, formatMeasure, parseDimensionValue } from '../geometry/dimension-value';
 import type { Vec2 } from '../geometry/vec2';
 import type { Anchor } from '../snap/types';
 import type { Id, SketchBatch, SketchConstraint } from '../model/types';
 import { BaseTool } from './base';
+import { findSameRelation, physicalSelKey } from './constraint-choice';
 import {
   DIMENSION_NAMES,
   chooseDimension,
@@ -32,6 +33,13 @@ interface Placed {
   readonly candidate: DimensionCandidate;
   readonly text: string;
   readonly error: string | null;
+  /** The dimension already on this geometry, when there is one: the box edits it instead of adding another. */
+  readonly existingId: Id | null;
+  /**
+   * Converts between a radius and a diameter of one circle, which state one size:
+   * 2 when the box shows a diameter for a stored radius, 0.5 for the reverse, else 1.
+   */
+  readonly sizeFactor: number;
 }
 
 export class DimensionTool extends BaseTool {
@@ -99,7 +107,22 @@ export class DimensionTool extends BaseTool {
     const r = chooseDimension(targets, at);
     if (!r.ok) return { error: r.error };
     this.placements++;
-    this.placed = { id: this.placements, at, candidate: r.candidate, text: formatMeasure(r.candidate.measure), error: null };
+    const existing = findSameRelation(this.ctx.constraints?.() ?? [], constraintKindOf(r.candidate, '0 mm'), physicalSelKey(sketch));
+    const existingExpr = existing && 'value' in existing.constraint ? existing.constraint.value.expr : null;
+    const unit = measureUnit(r.candidate);
+    const existingKind = existing?.constraint.kind;
+    const sizeFactor =
+      existingKind === 'radius' && r.candidate.kind === 'diameter' ? 2 : existingKind === 'diameter' && r.candidate.kind === 'radius' ? 0.5 : 1;
+    const shown = existingExpr !== null ? displayValue(existingExpr, unit) : null;
+    this.placed = {
+      id: this.placements,
+      at,
+      candidate: r.candidate,
+      text: formatMeasure(shown !== null ? shown * sizeFactor : r.candidate.measure),
+      error: null,
+      existingId: existing?.id ?? null,
+      sizeFactor,
+    };
     return { error: null };
   }
 
@@ -110,6 +133,14 @@ export class DimensionTool extends BaseTool {
     if (!parsed.ok) {
       this.placed = { ...p, error: parsed.error };
       return { error: parsed.error };
+    }
+    if (p.existingId) {
+      // The geometry already has this dimension: it is edited, and no second one is added.
+      this.reset();
+      // The stored size is in the existing dimension's kind: a typed diameter for a radius is halved.
+      // The factor shows the stored size, so the typed value is divided by it to store it.
+      const expr = p.sizeFactor === 1 ? parsed.expr : `${parsed.value / p.sizeFactor} mm`;
+      return { commit: { kind: 'edit', id: p.existingId, expr }, error: null };
     }
     const constraint: SketchConstraint = {
       id: this.ctx.ids.next('d'),

@@ -65,6 +65,7 @@ function SketchDevPage() {
   const [view, setView] = useState<SessionView | null>(null);
   const [plane, setPlane] = useState<PlaneId>('plane-xy');
   const [message, setMessage] = useState<string | null>(null);
+  const [symbolsShown, setSymbolsShown] = useState(true);
   const theme = useWorkspace((s) => s.theme);
 
   useEffect(() => {
@@ -231,7 +232,15 @@ function SketchDevPage() {
         ) : null}
       </header>
       <div className="sk-dev-toolbar-frame">
-        <SketchToolbar mode={mode} onPick={pickTool} />
+        <SketchToolbar
+          mode={mode}
+          onPick={pickTool}
+          symbolsShown={symbolsShown}
+          onToggleSymbols={(shown) => {
+            setSymbolsShown(shown);
+            controllerRef.current?.setSymbolsShown(shown);
+          }}
+        />
       </div>
       <section className="viewport sk-dev-viewport" aria-label="Sketch viewport">
         <div ref={hostRef} className="viewport-host" />
