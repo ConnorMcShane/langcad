@@ -2,7 +2,7 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-**Current phase:** first usable modeller. `main` is at 27544f1: app shell, viewport, kernel, document engine and sketch tools are merged.
+**Current phase:** first usable modeller. `main` is at c2e0b66: app shell, viewport, kernel, document engine, sketch tools and AI backend are merged.
 
 ## In flight (2026-12-15, resumed 12:45)
 
@@ -12,7 +12,7 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 |---|---|---|---|
 | P2-01a sample part | `worktree-agent-a91eaf4939877897d`, was 828604c | author `a91eaf4939877897d`, then reviewer `ae23fa542ce4f402d` | fixing 8 findings: plane picks, silent worker death, units. Merge this first, then restart and check the live app |
 | P0-25 solver | `worktree-agent-a472b1ae9706ad6b4`, was 4284449 | author `a472b1ae9706ad6b4`, then reviewer `a28bfbbd11b4d356a` | implementing ADR-009. The reviewer's generator is scratchpad `probe/fz.ts` |
-| P6-01 AI backend | `worktree-agent-af4ee2cc7dfde0cbb`, approved at b6e2591 | author `af4ee2cc7dfde0cbb` | small follow-ups, then merge |
+| P2-03a saving | `worktree-agent-af3825a03bfdb7b9d` f55e8da | reviewer `abcb7e53259182c27` | first review: trying to lose data |
 
 Then: P2-01b, P2-02 and P2-03 can start once P2-01a is merged.
 
@@ -74,11 +74,12 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | P2-01b | Solver adapter: map planegcs results to the document contract, including diagnostics and mobility | `solver-engineer` | P0-25, P2-01a | blocked |
 | P2-02 | Feature tree, feature dialogs, parameter table, undo and redo in the UI | `frontend-engineer` | P2-01a | blocked |
 | P3-02 | Connect sketch mode to the document and solver: constraints, dimensions, dragging, DOF colours | `frontend-engineer` | P2-01b, P3-01 | blocked |
-| P2-03a | `packages/persistence`: local autosave, recovery, project files | `parametric-engineer` | P0-27 | running |
+| P2-03a | `packages/persistence`: local autosave, recovery, project files | `parametric-engineer` | P0-27 | review: f55e8da |
 | P2-03b | Save, open and export in the app; STL and STEP from the kernel | `kernel-engineer` | P2-01a, P2-03a | blocked |
+| P6-03 | Assistant chat panel connected to the local backend, chat only | `ai-engineer` | P6-01 | running |
 | P6-02 | CAD tools for the assistant. First: the modelling controller needs a per-document edit lock held until every started edit settles, including after `tool_unsettled` | `ai-engineer` | P2-01a, P6-01 | blocked |
 | QA-01 | End-to-end: sketch, constrain, extrude, cut, fillet, change a parameter, save, reopen | `qa-engineer` | P2-02, P3-02 | blocked |
-| P6-01 | `packages/ai` types and `apps/server` with llama.cpp, Anthropic and OpenAI adapters | `ai-engineer` | - | approved, small follow-ups, then merge |
+| P6-01 | `packages/ai` types and `apps/server` with llama.cpp, Anthropic and OpenAI adapters | `ai-engineer` | - | merged (c2e0b66) |
 | REL-01 | Licence duties from ADR-007 | `implementer` | before release | blocked |
 
 ## Completed missions
@@ -87,6 +88,7 @@ None yet.
 
 ## Blockers and open questions
 
+- When P2-03a merges: add its row to `ARCHITECTURE.md`, export a project file extension from `packages/config`, and settle spec 7.3 (autosaves are kept after an explicit save).
 - Tidy up in P2-02: the app logs "State loaded from storage couldn't be migrated" for old saved UI settings, and the sketch "Not kept" notice mentions the schema. Reword it for users.
 - Known kernel limit: a shell fails when a fillet touches an edge of the face being opened. Other faces work. Not caused by our adapter or face references.
 - Being fixed in P2-01a: origin planes take clicks meant for the model.
