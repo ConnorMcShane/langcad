@@ -45,6 +45,11 @@ OPEN: <failures, gaps, risks, follow-up missions>
 
 Report only what you verified. A partial result described accurately is useful; an overstated one is not.
 
+## Machine rules
+
+- **Never run `brew install`, `upgrade`, `reinstall` or `cleanup`.** On macOS 14 Homebrew rebuilds shared libraries from source, and on 2026-12-14 this broke Node for every agent. Use project npm packages or official release downloads, and ask the orchestrator first.
+- Port 5173 belongs to the user's live app. Never bind it or stop its server.
+
 ## Engineering rules
 
 - CAD geometry logic stays out of React components. Provider-specific AI logic stays out of the CAD domain.

@@ -1,0 +1,48 @@
+/** Messages between the client and the kernel worker. Plain data only, so they structured-clone. */
+import type { SerializedKernelError } from './errors.js';
+
+/** Session methods a client may call. Each returns plain data or typed arrays. */
+export const SESSION_METHODS = [
+  'run',
+  'release',
+  'dispose',
+  'stats',
+  'properties',
+  'describe',
+  'tessellate',
+  'exportStep',
+  'importStep',
+  'exportStl',
+  'importStl',
+] as const;
+
+export type SessionMethod = (typeof SESSION_METHODS)[number];
+
+export interface RequestMessage {
+  type: 'request';
+  id: number;
+  method: SessionMethod;
+  args: unknown[];
+}
+
+export interface CancelMessage {
+  type: 'cancel';
+  id: number;
+}
+
+export type ToWorker = RequestMessage | CancelMessage;
+
+export type FromWorker =
+  /** Sent once the session exists. Carries its id, which prefixes every token. */
+  | { type: 'ready'; sessionId: string }
+  | { type: 'response'; id: number; ok: true; value: unknown }
+  | { type: 'response'; id: number; ok: false; error: SerializedKernelError }
+  /** Reply to a cancel. `cancelled` is true only if the request was still queued and has been dropped. */
+  | { type: 'cancel-ack'; id: number; cancelled: boolean };
+
+/** The part of a DOM or Node worker the client uses. */
+export interface WorkerLike {
+  postMessage(message: unknown, transfer?: Transferable[]): void;
+  terminate(): void;
+  addEventListener(type: 'message' | 'error', listener: (event: { data?: unknown; message?: string }) => void): void;
+}

@@ -1,0 +1,12 @@
+{
+  "name": "p0-01-occt-wasm",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "P0-01 proof of concept: occt-wasm 5.27.0 in Node (bench, history, failure probes)",
+  "scripts": {
+    "bench": "node bench.mjs",
+    "history": "node history.mjs",
+    "failure": "node failure.mjs"
+  }
+}

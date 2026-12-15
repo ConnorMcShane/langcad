@@ -1,0 +1,4 @@
+occt-wasm bench exit 0
+replicad bench exit 0
+opencascade-js bench exit 0
+Browser check: start 'npx vite build && npx vite preview --port 5192 --strictPort' in vite-worker, then run node check.mjs http://localhost:5192/

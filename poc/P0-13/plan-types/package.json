@@ -1,0 +1,7 @@
+{
+  "name": "p0-13-plan-types",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "P0-13: typed image-to-CAD modelling plan. Type-check only; no runtime dependencies."
+}

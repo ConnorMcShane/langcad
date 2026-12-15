@@ -1,7 +1,19 @@
 import { useCallback, useRef, useState, type KeyboardEvent } from 'react';
 import { ORIGIN_ID, REFERENCE_PLANES, type ReferenceId } from '../../model/reference-geometry';
+import type { SelectionItem } from '../../model/selection';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
+import { planeFillColor, VIEWPORT_PALETTES } from '../../viewport/viewport-palette';
+
+/** The selection item for a reference id, as the store holds it. */
+function refItem(id: ReferenceId): SelectionItem {
+  return { kind: 'reference', id };
+}
+
+/** The reference id of a selection item, or null when it is topology. */
+function refId(item: SelectionItem | null): ReferenceId | null {
+  return item?.kind === 'reference' ? item.id : null;
+}
 
 const ORIGIN_TREE_KEY = ORIGIN_ID;
 
@@ -13,7 +25,9 @@ const ORIGIN_TREE_KEY = ORIGIN_ID;
 export function OriginTree() {
   const expanded = useWorkspace((s) => s.treeExpanded[ORIGIN_TREE_KEY] ?? true);
   const selection = useWorkspace((s) => s.selection);
-  const hover = useWorkspace((s) => s.hover);
+  const hover = useWorkspace((s) => refId(s.hover));
+  const theme = useWorkspace((s) => s.theme);
+  const selectedIds = new Set(selection.map((i) => refId(i)).filter((id): id is ReferenceId => id !== null));
   const [focusId, setFocusId] = useState<ReferenceId>(ORIGIN_ID);
   const rowRefs = useRef(new Map<ReferenceId, HTMLDivElement>());
 
@@ -27,7 +41,7 @@ export function OriginTree() {
   }, []);
 
   const select = (id: ReferenceId) => {
-    workspaceStore.getState().select(id);
+    workspaceStore.getState().select(refItem(id));
     setFocusId(id);
   };
 
@@ -78,7 +92,7 @@ export function OriginTree() {
   };
 
   const rowProps = (id: ReferenceId) => ({
-    selected: selection === id,
+    selected: selectedIds.has(id),
     hovered: hover === id,
     focusable: focusId === id ? 0 : -1,
     onFocus: () => setFocusId(id),
@@ -87,9 +101,9 @@ export function OriginTree() {
       select(id);
       rowRefs.current.get(id)?.focus();
     },
-    onMouseEnter: () => workspaceStore.getState().setHover(id),
+    onMouseEnter: () => workspaceStore.getState().setHover(refItem(id)),
     onMouseLeave: () => {
-      if (workspaceStore.getState().hover === id) workspaceStore.getState().setHover(null);
+      if (refId(workspaceStore.getState().hover) === id) workspaceStore.getState().setHover(null);
     },
     ref: (el: HTMLDivElement | null) => {
       if (el) rowRefs.current.set(id, el);
@@ -153,7 +167,12 @@ export function OriginTree() {
                 onMouseEnter={p.onMouseEnter}
                 onMouseLeave={p.onMouseLeave}
               >
-                <Icon name="plane" size={14} className="tree-icon" style={{ color: swatch(plane.color) }} />
+                <Icon
+                  name="plane"
+                  size={14}
+                  className="tree-icon"
+                  style={{ color: swatch(planeFillColor(VIEWPORT_PALETTES[theme], plane.id)) }}
+                />
                 <span className="tree-label">{plane.label}</span>
                 <span className="tree-detail">{plane.plane} plane</span>
               </div>

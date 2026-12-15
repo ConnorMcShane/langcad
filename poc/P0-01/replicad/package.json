@@ -1,0 +1,11 @@
+{
+  "name": "p0-01-replicad",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "P0-01 proof of concept: replicad 1.2.2 on replicad-opencascadejs 1.2.1 in Node",
+  "scripts": {
+    "bench": "node bench.mjs",
+    "failure": "node failure.mjs"
+  }
+}

@@ -1,0 +1,2 @@
+threw OcctError code= CONSTRUCTION_FAILED operation= fillet message= fillet: operation failed
+kernel still usable, box volume 6
