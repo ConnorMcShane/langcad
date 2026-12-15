@@ -41,7 +41,8 @@ export interface ImageSourceLike {
   arrayBuffer(): Promise<ArrayBuffer>;
 }
 
-export type ImageReadResult = { ok: true; image: AttachedImage } | { ok: false; reason: string };
+/** A read image. The store adds the provider it was attached under. */
+export type ImageReadResult = { ok: true; image: Omit<AttachedImage, 'origin'> } | { ok: false; reason: string };
 
 export async function readImageFile(file: ImageSourceLike, id: string): Promise<ImageReadResult> {
   if (file.size > IMAGE_LIMITS.maxBytes) {

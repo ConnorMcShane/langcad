@@ -5,6 +5,7 @@ import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from 'reac
 import { IMAGE_LIMITS, formatMegabytes } from '../domain/attachments';
 import { DEV_FAULT_MARKER } from '../domain/config';
 import { imageCapableFor, sendGate } from '../domain/gates';
+import { describeHeld } from '../domain/sharing';
 import { useAssistant, getAssistantStore } from '../store';
 import type { ConversationStore } from '../store/conversation-store';
 import { ToolButton } from '../../ui/ToolButton';
@@ -12,6 +13,7 @@ import { Icon } from '../../ui/Icon';
 import { ClearIcon, PaperclipIcon, SendIcon, StopIcon } from './icons';
 
 const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
+const CONFIRM_NAME = { llamacpp: 'this Mac', anthropic: 'Anthropic', openai: 'OpenAI' } as const;
 
 function gateOf(s: ConversationStore) {
   return sendGate({
@@ -33,6 +35,7 @@ export function Composer() {
   const draft = useAssistant((s) => s.draft);
   if (import.meta.env.DEV && draft.includes(DEV_FAULT_MARKER)) throw new Error('test fault in the composer');
   const pending = useAssistant((s) => s.pendingImages);
+  const confirm = useAssistant((s) => s.confirm);
   const notice = useAssistant((s) => s.notice);
   const attachmentNotice = useAssistant((s) => s.attachmentNotice);
   const turn = useAssistant((s) => s.turn);
@@ -81,6 +84,21 @@ export function Composer() {
         else void store.getState().send();
       }}
     >
+      {confirm ? (
+        <section className="assistant-confirm" role="group" aria-labelledby="assistant-confirm-text" data-testid="send-confirm">
+          <p id="assistant-confirm-text">
+            {describeHeld(confirm.provider, { textFrom: confirm.textFrom, images: confirm.images, imageFrom: confirm.imageFrom })}
+          </p>
+          <div className="assistant-actions-row">
+            <button type="button" className="btn" data-testid="confirm-send" onClick={() => void store.getState().confirmSend()}>
+              Send to {CONFIRM_NAME[confirm.provider]}
+            </button>
+            <button type="button" className="btn btn-quiet" data-testid="cancel-send" onClick={() => store.getState().cancelConfirm()}>
+              Cancel
+            </button>
+          </div>
+        </section>
+      ) : null}
       {pending.length > 0 ? (
         <ul className="assistant-chips" aria-label="Images to send">
           {pending.map((img) => (

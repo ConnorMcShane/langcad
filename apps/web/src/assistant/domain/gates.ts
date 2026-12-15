@@ -56,6 +56,10 @@ export function sendGate(i: GateInput): Gate {
   if (i.imageCount > 0 && i.imageCapable === false) {
     return no('The selected model cannot read images. Remove the images or choose a model that can.');
   }
+  // A cloud model whose list has not loaded has unknown image support. Images are not sent to it on a guess.
+  if (i.imageCount > 0 && i.imageCapable === undefined && (i.provider === 'anthropic' || i.provider === 'openai')) {
+    return no(`Image support for ${NAME[i.provider]} is not known until its model list is loaded. Load the model list to send images.`);
+  }
   return ok;
 }
 

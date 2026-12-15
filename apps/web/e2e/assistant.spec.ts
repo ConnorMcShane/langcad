@@ -409,7 +409,7 @@ test.describe('assistant review fixes', () => {
     await expect(page.getByTestId('message-assistant')).toHaveAttribute('data-status', 'complete');
 
     await page.getByTestId('model-picker').selectOption('anthropic|');
-    await expect(page.getByTestId('share-status')).toContainText('2 messages and 0 images');
+    await expect(page.getByTestId('share-status')).toContainText('2 messages from this conversation');
     // The earlier question and its reply are both marked.
     await expect(page.getByTestId('not-shared')).toHaveCount(2);
     await expect(page.getByTestId('not-shared').first()).toContainText('Not shared with Anthropic');
@@ -491,6 +491,62 @@ test.describe('assistant review fixes', () => {
       for (const r of ratios) expect(r).toBeGreaterThanOrEqual(4.5);
     });
   }
+});
+
+test.describe('assistant draft confirmation and the standing line', () => {
+  test.beforeEach(async () => {
+    backend = await FakeAssistantBackend.start();
+  });
+
+  test.afterEach(async () => {
+    await backend.close();
+    expect(problems, 'console errors or warnings').toEqual([]);
+  });
+
+  test('a draft typed on this Mac asks before it goes to a cloud company; cancel keeps it and nothing is posted', async ({ page }) => {
+    watch(page);
+    backend.keys.anthropic = 'env';
+    backend.turn = replyWith('Cloud answer.');
+    await openAssistant(page, backend.url);
+    await startLocalModel(page);
+    await page.getByTestId('composer-input').fill('typed on this Mac');
+    await page.getByTestId('model-picker').selectOption('anthropic|');
+    await page.getByTestId('load-models').click();
+    await expect(page.getByTestId('model-picker')).toHaveValue('anthropic|anthropic-model-a');
+
+    await page.getByTestId('send-message').click();
+    await expect(page.getByTestId('send-confirm')).toContainText('You wrote this while using the model on this Mac. Send it to Anthropic?');
+    expect(backend.callsTo('/api/chat/stream').filter((c) => (c.body as { provider: string }).provider === 'anthropic')).toHaveLength(0);
+
+    await page.getByTestId('cancel-send').click();
+    await expect(page.getByTestId('send-confirm')).toHaveCount(0);
+    await expect(page.getByTestId('composer-input')).toHaveValue('typed on this Mac');
+    expect(backend.callsTo('/api/chat/stream')).toHaveLength(0);
+
+    await page.getByTestId('send-message').click();
+    await page.getByTestId('confirm-send').click();
+    await expect(page.getByTestId('message-assistant').last()).toHaveAttribute('data-status', 'complete');
+    const body = backend.callsTo('/api/chat/stream').at(-1)?.body as { provider: string; messages: unknown };
+    expect(body.provider).toBe('anthropic');
+    expect(JSON.stringify(body.messages)).toContain('typed on this Mac');
+  });
+
+  test('after earlier messages are included, a standing line says so and a button stops it', async ({ page }) => {
+    watch(page);
+    backend.keys.anthropic = 'env';
+    backend.turn = replyWith('Ok.');
+    await openAssistant(page, backend.url);
+    await startLocalModel(page);
+    await send(page, 'earlier on this Mac');
+    await expect(page.getByTestId('message-assistant')).toHaveAttribute('data-status', 'complete');
+    await page.getByTestId('model-picker').selectOption('anthropic|');
+    await page.getByTestId('load-models').click();
+    await page.getByTestId('include-earlier').click();
+    await expect(page.getByTestId('included-status')).toContainText('2 earlier messages are included in what Anthropic receives');
+    await page.getByTestId('stop-including').click();
+    await expect(page.getByTestId('included-status')).toHaveCount(0);
+    await expect(page.getByTestId('share-status')).toBeVisible();
+  });
 });
 
 // One real run through the real backend and Gemma, for a human check. It is skipped unless asked for, because it loads

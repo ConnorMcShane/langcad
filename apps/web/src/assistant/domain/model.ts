@@ -15,6 +15,8 @@ export interface AttachedImage {
   base64: string;
   /** A data URL for the thumbnail. */
   previewUrl: string;
+  /** The provider selected when the image was attached. A held image needs the user's word before it is sent. */
+  origin: ProviderChoice;
 }
 
 export type MessageStatus = 'complete' | 'streaming' | 'stopped' | 'failed';

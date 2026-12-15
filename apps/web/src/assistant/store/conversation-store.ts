@@ -10,7 +10,7 @@ import type { TurnFrame, WireError } from '../protocol/events';
 import type { Health, LlamaView, ProviderChoice, ProviderInfo } from '../protocol/responses';
 import { DEFAULT_LOCAL_MODEL, HISTORY_LIMITS, LOCAL_PROVIDER, SYSTEM_PROMPT, TURN_OPTIONS, isCloud } from '../domain/config';
 import { buildHistory } from '../domain/history';
-import { mayBeSentTo, notSharedWith } from '../domain/sharing';
+import { heldDraft, isHeld, mayBeSentTo, type HeldDraft } from '../domain/sharing';
 import { imageCapableFor, sendGate, type GateInput } from '../domain/gates';
 import { readImageFile, roomFor, type ImageSourceLike } from '../domain/attachments';
 import type { AttachedImage, ChatMessage } from '../domain/model';
@@ -21,6 +21,14 @@ export interface ActiveTurn {
   requestId: string;
   assistantId: string;
   phase: 'sending' | 'streaming' | 'stopping';
+}
+
+/** A send that needs the user's word first: some of the draft was written under a provider that may not share with this one. */
+export interface PendingConfirm {
+  provider: ProviderChoice;
+  textFrom?: ProviderChoice;
+  images: number;
+  imageFrom: ProviderChoice[];
 }
 
 export interface ConversationState {
@@ -35,6 +43,10 @@ export interface ConversationState {
   model: string;
   messages: ChatMessage[];
   draft: string;
+  /** The provider the draft text was written under. Cleared when the box is emptied. */
+  draftOrigin: ProviderChoice | undefined;
+  /** Set when a held draft is waiting for the user to confirm, or cancel, before it is sent. */
+  confirm: PendingConfirm | undefined;
   pendingImages: AttachedImage[];
   /** Why the last attachment was refused, shown next to the composer. */
   attachmentNotice: string | undefined;
@@ -53,6 +65,11 @@ export interface ConversationActions {
   loadModels(provider: ProviderChoice): Promise<void>;
   /** Includes the earlier messages that a cloud provider does not yet receive, after the user has seen the counts. */
   includeEarlier(): void;
+  /** Takes the earlier messages back out of what the cloud company receives. */
+  stopIncluding(): void;
+  /** Sends the held draft after the user has confirmed it. */
+  confirmSend(): Promise<void>;
+  cancelConfirm(): void;
   setDraft(text: string): void;
   addImages(files: readonly ImageSourceLike[]): Promise<void>;
   removeImage(id: string): void;
@@ -98,10 +115,10 @@ function errorFromWire(e: WireError): ChatMessage['error'] {
 }
 
 /** The note shown when images earlier in the conversation cannot go to a model that cannot read them. */
-export function droppedImagesNote(count: number): string {
-  return count === 1
-    ? '1 earlier image was not sent, because this model cannot read images.'
-    : `${count} earlier images were not sent, because this model cannot read images.`;
+export function droppedImagesNote(count: number, reason: 'cannot-read' | 'unknown' | undefined): string {
+  const noun = count === 1 ? '1 earlier image was' : `${count} earlier images were`;
+  if (reason === 'unknown') return `${noun} not sent, because this cloud model's image support is not known. Load its model list to include images.`;
+  return `${noun} not sent, because this model cannot read images.`;
 }
 
 export function defaultModelFor(provider: ProviderChoice, models: readonly LLMModel[] | undefined): string {
@@ -194,7 +211,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       active = { requestId, assistantId, controller, userStopped: false };
       set({ turn: { requestId, assistantId, phase: 'sending' }, announcement: '', notice: undefined });
       if (history.droppedImages > 0) {
-        const note = droppedImagesNote(history.droppedImages);
+        const note = droppedImagesNote(history.droppedImages, history.droppedReason);
         updateMessage(assistantId, (m) => addNotice(m, note));
       }
 
@@ -260,6 +277,56 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
           });
         }
       }
+    }
+
+    /**
+     * The one way a draft leaves the page: the button, Enter and confirmSend all come here. It reads one snapshot, checks
+     * the gate, and asks before sending anything written under a provider that may not share with the current one.
+     */
+    async function sendDraft(confirmedFor: ProviderChoice | undefined): Promise<void> {
+      const s0 = get();
+      const snap = { provider: s0.provider, model: s0.model, draft: s0.draft, images: s0.pendingImages };
+      const text = snap.draft.trim();
+      if (s0.turn || (text === '' && snap.images.length === 0)) return;
+      if (!(await admit(text !== '', snap.images.length))) return;
+
+      // Nothing may have changed while the gate waited on the backend. If it did, the draft is kept and nothing is sent.
+      const now = get();
+      if (now.provider !== snap.provider || now.model !== snap.model) {
+        set({ notice: 'The model changed while the message was being checked, so nothing was sent. Check the model and send again.' });
+        return;
+      }
+      if (now.draft !== snap.draft || now.pendingImages !== snap.images) {
+        set({ notice: 'The message changed while it was being checked, so nothing was sent. Send again when it is ready.' });
+        return;
+      }
+
+      const held: HeldDraft = heldDraft(snap.provider, now.draftOrigin, text !== '', snap.images.map((i) => i.origin));
+      if (isHeld(held) && confirmedFor !== snap.provider) {
+        set({
+          confirm: {
+            provider: snap.provider,
+            ...(held.textFrom ? { textFrom: held.textFrom } : {}),
+            images: held.images,
+            imageFrom: held.imageFrom,
+          },
+          notice: undefined,
+        });
+        return;
+      }
+
+      const user: ChatMessage = { id: newId(), role: 'user', text, images: snap.images, status: 'complete', notices: [], origin: snap.provider };
+      const reply: ChatMessage = { id: newId(), role: 'assistant', text: '', images: [], status: 'streaming', notices: [], origin: snap.provider };
+      set((cur) => ({
+        messages: [...cur.messages, user, reply],
+        draft: '',
+        draftOrigin: undefined,
+        confirm: undefined,
+        pendingImages: [],
+        attachmentNotice: undefined,
+        notice: undefined,
+      }));
+      await runTurn(reply.id);
     }
 
     /** Refuses the send when the gate says no. Otherwise returns true and the caller may start a turn. */
@@ -343,6 +410,8 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       model: DEFAULT_LOCAL_MODEL,
       messages: [],
       draft: '',
+      draftOrigin: undefined,
+      confirm: undefined,
       pendingImages: [],
       attachmentNotice: undefined,
       notice: undefined,
@@ -372,7 +441,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
           return;
         }
         const known = get().modelsByProvider[provider];
-        set({ provider, model: model ?? defaultModelFor(provider, known), notice: undefined, attachmentNotice: undefined });
+        set({ provider, model: model ?? defaultModelFor(provider, known), notice: undefined, attachmentNotice: undefined, confirm: undefined });
         // Local models are listed from the backend. A cloud provider is not contacted until loadModels is called.
         if (!isCloud(provider)) await ensureModels(provider);
       },
@@ -392,22 +461,39 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       },
 
       includeEarlier() {
-        const s = get();
-        if (!isCloud(s.provider)) return;
-        const pending = notSharedWith(s.provider, s.messages).map((m) => m.id);
-        if (pending.length === 0) return;
-        const ids = new Set(pending);
-        const provider = s.provider;
+        const provider = get().provider;
+        if (!isCloud(provider)) return;
         set((cur) => ({
-          messages: cur.messages.map((m) => (ids.has(m.id) ? { ...m, sharedWith: provider } : m)),
+          messages: cur.messages.map((m) =>
+            !mayBeSentTo(provider, m) && (m.text.trim() !== '' || m.images.length > 0) ? { ...m, sharedWith: provider } : m,
+          ),
+        }));
+      },
+
+      stopIncluding() {
+        const provider = get().provider;
+        if (!isCloud(provider)) return;
+        set((cur) => ({
+          messages: cur.messages.map((m) => {
+            if (m.sharedWith !== provider) return m;
+            const { sharedWith: _dropped, ...rest } = m;
+            return rest as ChatMessage;
+          }),
         }));
       },
 
       setDraft(text) {
-        set({ draft: text });
+        // Text keeps the provider it was first written under, until the box is emptied.
+        const origin = text.trim() === '' ? undefined : (get().draftOrigin ?? get().provider);
+        set({ draft: text, draftOrigin: origin, confirm: undefined });
+      },
+
+      cancelConfirm() {
+        set({ confirm: undefined });
       },
 
       async addImages(files) {
+        const attachedUnder = get().provider;
         for (const file of files) {
           const s = get();
           if (imageCapable(s) === false) {
@@ -428,30 +514,22 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
             set({ attachmentNotice: room });
             return;
           }
-          set({ pendingImages: [...now.pendingImages, result.image], attachmentNotice: undefined });
+          set({ pendingImages: [...now.pendingImages, { ...result.image, origin: attachedUnder }], attachmentNotice: undefined, confirm: undefined });
         }
       },
 
       removeImage(id) {
-        set((s) => ({ pendingImages: s.pendingImages.filter((img) => img.id !== id), attachmentNotice: undefined }));
+        set((s) => ({ pendingImages: s.pendingImages.filter((img) => img.id !== id), attachmentNotice: undefined, confirm: undefined }));
       },
 
-      async send() {
-        const s = get();
-        const text = s.draft.trim();
-        const images = s.pendingImages;
-        if (s.turn || (text === '' && images.length === 0)) return;
-        if (!(await admit(text !== '', images.length))) return;
-        const user: ChatMessage = { id: newId(), role: 'user', text, images, status: 'complete', notices: [], origin: s.provider };
-        const reply: ChatMessage = { id: newId(), role: 'assistant', text: '', images: [], status: 'streaming', notices: [], origin: s.provider };
-        set((cur) => ({
-          messages: [...cur.messages, user, reply],
-          draft: '',
-          pendingImages: [],
-          attachmentNotice: undefined,
-          notice: undefined,
-        }));
-        await runTurn(reply.id);
+      send() {
+        return sendDraft(undefined);
+      },
+
+      async confirmSend() {
+        const c = get().confirm;
+        if (!c || c.provider !== get().provider) return;
+        await sendDraft(c.provider);
       },
 
       async retry() {

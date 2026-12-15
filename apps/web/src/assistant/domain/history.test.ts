@@ -7,7 +7,7 @@ const LOCAL: HistoryScope = { provider: 'llamacpp', imageInput: true };
 const historyOf = (msgs: ChatMessage[], limits: Parameters<typeof buildHistory>[2] = BIG_LIMITS) =>
   buildHistory(msgs, LOCAL, limits).messages;
 
-const img = (id: string, base64 = 'QUJD'): AttachedImage => ({ id, name: `${id}.png`, mediaType: 'image/png', bytes: 3, base64, previewUrl: '' });
+const img = (id: string, base64 = 'QUJD'): AttachedImage => ({ id, name: `${id}.png`, mediaType: 'image/png', bytes: 3, base64, previewUrl: '', origin: 'llamacpp' });
 
 let n = 0;
 function msg(role: 'user' | 'assistant', text: string, extra: Partial<ChatMessage> = {}): ChatMessage {

@@ -6,6 +6,7 @@ import type { TurnEnd, TurnFrame } from '../protocol/events';
 import type { Health, LlamaView, ProviderInfo } from '../protocol/responses';
 import { SYSTEM_PROMPT } from '../domain/config';
 import { createConversationStore, type ConversationStoreApi } from './conversation-store';
+import { shareView } from '../domain/sharing';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
 const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
@@ -768,5 +769,203 @@ describe('rendering: unchanged messages keep their identity while a reply stream
     const after = store.getState().messages;
     expect(after[0]).toBe(before[0]);
     expect(after[1]).toBe(before[1]);
+  });
+});
+
+// ---- Unsent drafts, the share count, the standing line, unknown image support and one snapshot per send ----
+
+
+describe('an unsent draft follows the provider it was written under (ADR-010)', () => {
+  it('asks before a draft typed on this Mac goes to a cloud company, and sends nothing until the user confirms', async () => {
+    const client = fakeClient({ providers: READY_PROVIDERS });
+    const store = makeStore(client);
+    await readyLocal(store, client);
+    store.getState().setDraft('typed on this Mac');
+    await withCloud('anthropic', client, store);
+    const before = client.bodies.length;
+    await store.getState().send();
+    expect(client.bodies.length).toBe(before);
+    expect(store.getState().confirm).toMatchObject({ provider: 'anthropic', textFrom: 'llamacpp', images: 0 });
+    expect(store.getState().draft).toBe('typed on this Mac');
+    await store.getState().confirmSend();
+    const body = client.bodies[client.bodies.length - 1]!;
+    expect(client.bodies.length).toBe(before + 1);
+    expect(body.provider).toBe('anthropic');
+    expect(sentText(body)).toContain('typed on this Mac');
+    expect(store.getState().confirm).toBeUndefined();
+  });
+
+  it('asks before an image attached on this Mac goes to a cloud company; cancel keeps the draft, and images can be removed one by one', async () => {
+    const client = fakeClient({ providers: READY_PROVIDERS });
+    const store = makeStore(client);
+    await readyLocal(store, client);
+    await store.getState().addImages([png('one.png'), png('two.png')]);
+    await withCloud('anthropic', client, store);
+    const before = client.bodies.length;
+    await store.getState().send();
+    expect(client.bodies.length).toBe(before);
+    expect(store.getState().confirm).toMatchObject({ provider: 'anthropic', images: 2, imageFrom: ['llamacpp'] });
+    store.getState().cancelConfirm();
+    expect(store.getState().confirm).toBeUndefined();
+    expect(store.getState().pendingImages).toHaveLength(2);
+    expect(client.bodies.length).toBe(before);
+    store.getState().removeImage(store.getState().pendingImages[0]!.id);
+    await store.getState().send();
+    expect(client.bodies.length).toBe(before);
+    expect(store.getState().confirm).toMatchObject({ images: 1 });
+    await store.getState().confirmSend();
+    expect(client.bodies.length).toBe(before + 1);
+    expect(client.bodies[client.bodies.length - 1]!.messages).toBeDefined();
+  });
+
+  it('asks when a draft written for one cloud company is sent to another', async () => {
+    const client = fakeClient({ providers: READY_PROVIDERS });
+    const store = makeStore(client);
+    await withCloud('anthropic', client, store);
+    store.getState().setDraft('written for anthropic');
+    await store.getState().chooseModel('openai');
+    await store.getState().loadModels('openai');
+    const before = client.bodies.length;
+    await store.getState().send();
+    expect(client.bodies.length).toBe(before);
+    expect(store.getState().confirm).toMatchObject({ provider: 'openai', textFrom: 'anthropic' });
+  });
+
+  it('switching back to the original provider clears the need to ask', async () => {
+    const client = fakeClient({ providers: READY_PROVIDERS });
+    const store = makeStore(client);
+    await withCloud('anthropic', client, store);
+    store.getState().setDraft('stays with anthropic');
+    await store.getState().chooseModel('openai');
+    await store.getState().loadModels('openai');
+    await store.getState().chooseModel('anthropic');
+    await store.getState().loadModels('anthropic');
+    const before = client.bodies.length;
+    await store.getState().send();
+    expect(store.getState().confirm).toBeUndefined();
+    expect(client.bodies.length).toBe(before + 1);
+  });
+
+  it('text edited after a switch keeps its origin, unless the box was emptied first', async () => {
+    const client = fakeClient({ providers: READY_PROVIDERS });
+    const store = makeStore(client);
+    await readyLocal(store, client);
+    store.getState().setDraft('a');
+    await withCloud('anthropic', client, store);
+    store.getState().setDraft('a more');
+    await store.getState().send();
+    expect(store.getState().confirm).toMatchObject({ textFrom: 'llamacpp' });
+    store.getState().cancelConfirm();
+    store.getState().setDraft('');
+    store.getState().setDraft('fresh text');
+    const before = client.bodies.length;
+    await store.getState().send();
+    expect(store.getState().confirm).toBeUndefined();
+    expect(client.bodies.length).toBe(before + 1);
+  });
+
+  it('the send button and Enter take the same guard, so repeated sends never skip the question', async () => {
+    const client = fakeClient({ providers: READY_PROVIDERS });
+    const store = makeStore(client);
+    await readyLocal(store, client);
+    store.getState().setDraft('held');
+    await withCloud('anthropic', client, store);
+    const before = client.bodies.length;
+    await Promise.all([store.getState().send(), store.getState().send()]);
+    expect(client.bodies.length).toBe(before);
+    expect(store.getState().confirm).toBeDefined();
+  });
+
+  it('a provider change while the send is being checked sends nothing and says so', async () => {
+    const client = fakeClient({ providers: READY_PROVIDERS });
+    const store = makeStore(client);
+    await withCloud('anthropic', client, store);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    const originalHealth = client.health.bind(client);
+    client.health = async () => {
+      await gate;
+      return originalHealth();
+    };
+    store.setState({ backend: { phase: 'down' } });
+    store.getState().setDraft('sent while the model changes');
+    const sending = store.getState().send();
+    await store.getState().chooseModel('openai', 'openai-a');
+    release();
+    await sending;
+    expect(client.bodies.filter((b) => b.messages.length > 0)).toHaveLength(0);
+    expect(store.getState().provider).toBe('openai');
+    expect(store.getState().notice).toMatch(/model changed/);
+    expect(store.getState().draft).toBe('sent while the model changes');
+  });
+});
+
+describe('the share count is the request, and the standing line says what is included', () => {
+  it('counts exactly what the request would carry, skipping a failed reply, and matches the body after inclusion', async () => {
+    let fail = true;
+    const client = fakeClient({
+      providers: READY_PROVIDERS,
+      stream: async (body, o) => {
+        if (fail) {
+          fail = false;
+          o.onFrame({ type: 'error', error: { code: 'upstream', message: 'x', retryable: true } } as TurnFrame);
+          return { type: 'end', requestId: body.requestId, status: 'error', events: 1 } as TurnEnd;
+        }
+        o.onFrame({ type: 'text_delta', index: 0, text: 'ok' });
+        o.onFrame({ type: 'finish', reason: 'stop' });
+        return { type: 'end', requestId: body.requestId, status: 'ok', events: 2 };
+      },
+    });
+    const store = makeStore(client);
+    await readyLocal(store, client);
+    await store.getState().addImages([png('one.png')]);
+    await say(store, 'one');
+    await flush();
+    await say(store, 'two');
+    await flush();
+    await withCloud('anthropic', client, store);
+    const held = shareView('anthropic', store.getState().messages, true);
+    // "one" and "two" are sent; the failed reply to "one" is not. The reply to "two" is.
+    expect(held.held).toEqual({ messages: 3, images: 1 });
+    expect(held.included).toEqual({ messages: 0, images: 0 });
+    store.getState().includeEarlier();
+    const afterInclude = shareView('anthropic', store.getState().messages, true);
+    expect(afterInclude.included).toEqual(held.held);
+    await say(store, 'after inclusion');
+    const body = client.bodies[client.bodies.length - 1]!;
+    expect(JSON.stringify(body.messages)).toContain('"type":"image"');
+    expect(JSON.stringify(body.messages)).toContain('one');
+    expect(JSON.stringify(body.messages)).not.toContain('"text":"ok"}],"role":"assistant"');
+  });
+
+  it('stopping the inclusion takes the earlier messages out of what the company receives', async () => {
+    const client = fakeClient({ providers: READY_PROVIDERS });
+    const store = makeStore(client);
+    await readyLocal(store, client);
+    await say(store, 'earlier local');
+    await flush();
+    await withCloud('anthropic', client, store);
+    store.getState().includeEarlier();
+    await say(store, 'with inclusion');
+    expect(sentText(client.bodies[client.bodies.length - 1]!)).toContain('earlier local');
+    store.getState().stopIncluding();
+    expect(shareView('anthropic', store.getState().messages, true).included.messages).toBe(0);
+    await say(store, 'without inclusion');
+    expect(sentText(client.bodies[client.bodies.length - 1]!)).not.toContain('earlier local');
+  });
+});
+
+describe('images for a cloud model whose image support is not known', () => {
+  it('does not send an image to a cloud model until its model list says it can read images', async () => {
+    const client = fakeClient({ providers: READY_PROVIDERS });
+    const store = makeStore(client);
+    await store.getState().refresh();
+    await store.getState().chooseModel('anthropic', 'claude-unlisted');
+    await store.getState().addImages([png('p.png')]);
+    store.getState().setDraft('describe this');
+    const before = client.bodies.length;
+    await store.getState().send();
+    expect(client.bodies.length).toBe(before);
+    expect(store.getState().notice).toMatch(/[Ii]mage support.*not known.*model list/);
   });
 });
