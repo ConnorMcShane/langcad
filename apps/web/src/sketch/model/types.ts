@@ -1,0 +1,106 @@
+/**
+ * Sketch model types. These mirror the sketch part of the document schema
+ * (packages/document, schema/types.ts) structurally. Nothing is imported from
+ * the document or solver packages; a later mission maps between them.
+ */
+import type { SketchPlaneFrame } from '../plane/frame';
+
+export type Id = string;
+
+export interface ScalarInput {
+  /** An expression such as "40 mm" or "30 deg". */
+  readonly expr: string;
+}
+
+export type PointRole = 'self' | 'start' | 'end' | 'center';
+
+export interface PointSel {
+  readonly entity: Id;
+  readonly point: PointRole;
+}
+
+export type SketchEntity =
+  | { readonly id: Id; readonly kind: 'point'; readonly x: number; readonly y: number; readonly construction?: boolean }
+  | { readonly id: Id; readonly kind: 'line'; readonly start: Id; readonly end: Id; readonly construction?: boolean }
+  | { readonly id: Id; readonly kind: 'circle'; readonly center: Id; readonly radius: number; readonly construction?: boolean }
+  /** Counter-clockwise from start to end around center. */
+  | { readonly id: Id; readonly kind: 'arc'; readonly center: Id; readonly start: Id; readonly end: Id; readonly construction?: boolean }
+  | { readonly id: Id; readonly kind: 'spline'; readonly controlPoints: readonly Id[]; readonly construction?: boolean };
+
+export type SketchEntityKind = SketchEntity['kind'];
+
+/** The 18 constraint kinds of spec 6.3, with the same field names as the document schema. */
+export type SketchConstraintKind =
+  | { readonly kind: 'coincident'; readonly a: PointSel; readonly b: PointSel }
+  | { readonly kind: 'horizontal'; readonly line: Id }
+  | { readonly kind: 'vertical'; readonly line: Id }
+  | { readonly kind: 'parallel'; readonly a: Id; readonly b: Id }
+  | { readonly kind: 'perpendicular'; readonly a: Id; readonly b: Id }
+  | { readonly kind: 'tangent'; readonly a: Id; readonly b: Id }
+  | { readonly kind: 'equal'; readonly a: Id; readonly b: Id }
+  | { readonly kind: 'concentric'; readonly a: Id; readonly b: Id }
+  | { readonly kind: 'midpoint'; readonly point: PointSel; readonly line: Id }
+  | { readonly kind: 'symmetric'; readonly a: PointSel; readonly b: PointSel; readonly about: Id | PointSel }
+  | { readonly kind: 'collinear'; readonly a: Id; readonly b: Id }
+  | { readonly kind: 'fixed'; readonly point: PointSel }
+  | { readonly kind: 'distance'; readonly a: PointSel; readonly b: PointSel; readonly value: ScalarInput }
+  | { readonly kind: 'horizontalDistance'; readonly a: PointSel; readonly b: PointSel; readonly value: ScalarInput }
+  | { readonly kind: 'verticalDistance'; readonly a: PointSel; readonly b: PointSel; readonly value: ScalarInput }
+  | { readonly kind: 'angle'; readonly a: Id; readonly b: Id; readonly value: ScalarInput }
+  | { readonly kind: 'radius'; readonly entity: Id; readonly value: ScalarInput }
+  | { readonly kind: 'diameter'; readonly entity: Id; readonly value: ScalarInput };
+
+export type SketchConstraintKindName = SketchConstraintKind['kind'];
+
+export interface SketchConstraint {
+  readonly id: Id;
+  /** `false` keeps the constraint as a reference: it is shown but not sent to the solver. */
+  readonly enabled: boolean;
+  readonly constraint: SketchConstraintKind;
+}
+
+/**
+ * A relation the drawing implied but the schema cannot yet express (point on
+ * curve, point at origin). It is reported, not stored, until the schema grows.
+ */
+export interface DeferredConstraint {
+  readonly kind: 'onEntity' | 'atOrigin';
+  /** The point the relation is about, when it is a point entity. */
+  readonly point: Id | null;
+  /** The curve the point lies on, for onEntity. */
+  readonly entity: Id | null;
+}
+
+/** Entities and constraints created by one tool commit. */
+export interface SketchBatch {
+  readonly entities: readonly SketchEntity[];
+  readonly constraints: readonly SketchConstraint[];
+  readonly deferred: readonly DeferredConstraint[];
+}
+
+/** What a tool hands to the host. */
+export type SketchCommit =
+  | { readonly kind: 'add'; readonly batch: SketchBatch }
+  | { readonly kind: 'construction'; readonly ids: readonly Id[]; readonly value: boolean };
+
+/** Source of new ids. The host decides the id scheme; tools only ask for fresh ones. */
+export interface IdSource {
+  next(prefix: string): Id;
+}
+
+/** Deterministic id source for tests and the dev host: p1, l2, ... */
+export function createIdSource(start = 1): IdSource {
+  let n = start;
+  return {
+    next(prefix: string): Id {
+      return `${prefix}${n++}`;
+    },
+  };
+}
+
+/** A sketch as the sketcher sees it: plane frame plus schema-shaped entities and constraints. */
+export interface SketchDocumentView {
+  readonly frame: SketchPlaneFrame;
+  readonly entities: readonly SketchEntity[];
+  readonly constraints: readonly SketchConstraint[];
+}
