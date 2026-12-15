@@ -97,7 +97,7 @@ export function ModelPicker() {
           >
             Load models from {GROUP_NAME[provider]}
           </button>
-          <p className="assistant-hint">This contacts {GROUP_NAME[provider]}, a company, to list its models. Nothing is sent to it yet.</p>
+          <p className="assistant-hint">Loading the list contacts {GROUP_NAME[provider]}, a company. No messages are sent to it.</p>
         </div>
       ) : null}
       <p id={`${id}-note`} className="assistant-hint">

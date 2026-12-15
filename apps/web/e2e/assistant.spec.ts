@@ -217,6 +217,10 @@ test.describe('assistant panel', () => {
     await expect(page.getByTestId('no-key')).toContainText('ANTHROPIC_API_KEY');
     await expect(page.getByTestId('cloud-note')).toContainText('Messages leave this Mac');
     await expect(page.getByTestId('cloud-note')).toContainText('charged');
+    await expect(page.getByTestId('privacy-badge')).toHaveAttribute(
+      'title',
+      'Your model stays on this computer. Messages and images you send in the assistant go to Anthropic.',
+    );
     await expect(page.locator('input[type=password]')).toHaveCount(0);
     await expect(page.getByTestId('send-message')).toBeDisabled();
     expect(backend.calls.some((c) => c.path.includes('/models') && c.path.includes('anthropic'))).toBe(false);
