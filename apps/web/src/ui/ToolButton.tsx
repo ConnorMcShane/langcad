@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 
-export type TipSide = 'below' | 'above' | 'left' | 'right';
+/** Where the tooltip sits. 'below-end' aligns its right edge with the button, for controls at the window edge. */
+export type TipSide = 'below' | 'below-end' | 'above' | 'left' | 'right';
 
 export interface ToolButtonProps {
   label: string;

@@ -8,6 +8,7 @@ import {
   Group,
   LineBasicMaterial,
   LineSegments,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
@@ -20,43 +21,64 @@ import {
   type Intersection,
 } from 'three';
 import {
-  AXIS_COLORS,
   ORIGIN_AXIS_HALF_LENGTH,
   ORIGIN_ID,
   ORIGIN_PLANE_SIZE,
   REFERENCE_PLANES,
   type ReferenceId,
+  type ReferencePlaneDef,
 } from '../model/reference-geometry';
 import type { ResourceTracker } from './resource-tracker';
-import type { ViewportPalette } from './viewport-palette';
+import { planeFillColor, type ViewportPalette } from './viewport-palette';
 
 export type Highlight = 'idle' | 'hover' | 'selected';
-export type HighlightMap = Partial<Record<ReferenceId, Highlight>>;
+/** Highlight state keyed by selection key. Only reference keys are read here. */
+export type HighlightMap = Readonly<Record<string, Highlight | undefined>>;
 
 const ORIGIN_MARKER_RADIUS = 2.2;
 const ARROW_LENGTH = 6;
 const ARROW_RADIUS = 1.6;
+const LABEL_OFFSET = 6;
+
+type AxisName = 'x' | 'y' | 'z';
 
 interface PlaneVisual {
-  id: Exclude<ReferenceId, 'origin'>;
+  id: ReferencePlaneDef['id'];
   mesh: Mesh;
   fill: MeshBasicMaterial;
   edges: LineSegments;
   edgeMaterial: LineBasicMaterial;
-  baseColor: number;
+}
+
+interface AxisVisual {
+  name: AxisName;
+  line: LineBasicMaterial;
+  cone: MeshBasicMaterial;
+  label: LabelVisual;
+}
+
+interface LabelVisual {
+  text: string;
+  canvas: HTMLCanvasElement;
+  texture: CanvasTexture;
+  material: SpriteMaterial;
 }
 
 /**
  * Origin visuals: three axes with arrows and labels, the origin marker and the
  * three translucent origin planes. Pure Three.js, with no React and no store.
+ * Colours come from the palette, so the labels are redrawn when the theme changes.
  */
 export class OriginGraphics {
   readonly group = new Group();
   private readonly planes: PlaneVisual[] = [];
+  private readonly axes: AxisVisual[] = [];
   private readonly marker: Mesh;
   private readonly markerMaterial: MeshBasicMaterial;
   private palette: ViewportPalette;
   private readonly tracker: ResourceTracker;
+  private highlights: HighlightMap = {};
+  private bodiesPresent = false;
 
   constructor(scene: Scene, tracker: ResourceTracker, palette: ViewportPalette) {
     this.tracker = tracker;
@@ -72,7 +94,7 @@ export class OriginGraphics {
       const geom = tracker.track(new PlaneGeometry(ORIGIN_PLANE_SIZE, ORIGIN_PLANE_SIZE));
       const fill = tracker.track(
         new MeshBasicMaterial({
-          color: def.color,
+          color: planeFillColor(palette, def.id),
           transparent: true,
           opacity: 0.07,
           side: DoubleSide,
@@ -83,105 +105,125 @@ export class OriginGraphics {
       mesh.name = def.id;
       mesh.userData.referenceId = def.id;
       mesh.renderOrder = 2;
-      orientPlane(mesh, def.id);
+      orientPlane(mesh, def);
 
       const edgeGeom = tracker.track(new EdgesGeometry(geom));
       const edgeMaterial = tracker.track(
-        new LineBasicMaterial({ color: def.color, transparent: true, opacity: 0.45, depthWrite: false }),
+        new LineBasicMaterial({ color: planeFillColor(palette, def.id), transparent: true, opacity: 0.45, depthWrite: false }),
       );
       const edges = new LineSegments(edgeGeom, edgeMaterial);
       edges.renderOrder = 3;
       mesh.add(edges);
 
       this.group.add(mesh);
-      this.planes.push({ id: def.id, mesh, fill, edges, edgeMaterial, baseColor: def.color });
+      this.planes.push({ id: def.id, mesh, fill, edges, edgeMaterial });
     }
 
     scene.add(this.group);
   }
 
-  /** Meshes that can be hit by the pointer, used for hover and click picking. */
+  /** Meshes that can be hit by the pointer: the origin marker and the three planes. */
   get pickables(): Mesh[] {
     return [this.marker, ...this.planes.map((p) => p.mesh)];
   }
 
+  /** Applies a new palette: axis and label colours, plane fills and the origin marker. */
   setPalette(palette: ViewportPalette): void {
     this.palette = palette;
+    for (const axis of this.axes) {
+      const color = axisColor(palette, axis.name);
+      axis.line.color.setHex(color);
+      axis.cone.color.setHex(color);
+      redrawLabel(axis.label, color);
+    }
+    this.applyHighlights();
+  }
+
+  /**
+   * Tells the origin whether any body exists. When one does, the plane fills are
+   * hidden unless the plane is hovered or selected, so they never tint a solid.
+   * The outlines stay, so the planes remain visible as faint reference edges.
+   */
+  setBodiesPresent(present: boolean): void {
+    if (present === this.bodiesPresent) return;
+    this.bodiesPresent = present;
+    this.applyHighlights();
   }
 
   /** Applies hover and selection highlights. Ids that are not listed are idle. */
   setHighlights(map: HighlightMap): void {
+    this.highlights = map;
+    this.applyHighlights();
+  }
+
+  /** Returns the reference id under the ray and the distance to it, or null. */
+  pick(raycaster: Raycaster): { id: ReferenceId; distance: number } | null {
+    const hits: Intersection[] = raycaster.intersectObjects(this.pickables, false);
+    const first = hits[0];
+    if (!first) return null;
+    if (first.object === this.marker) return { id: ORIGIN_ID, distance: first.distance };
+    const id = first.object.userData.referenceId as ReferenceId | undefined;
+    return id ? { id, distance: first.distance } : null;
+  }
+
+  private applyHighlights(): void {
+    const map = this.highlights;
+    const palette = this.palette;
     for (const plane of this.planes) {
       const state = map[plane.id] ?? 'idle';
-      const accent = state === 'selected';
-      const color = accent ? this.palette.highlight : plane.baseColor;
+      const base = planeFillColor(palette, plane.id);
+      const color = state === 'selected' ? palette.highlight : state === 'hover' ? palette.hover : base;
       plane.fill.color.setHex(color);
       plane.fill.opacity = state === 'selected' ? 0.26 : state === 'hover' ? 0.17 : 0.07;
-      plane.edgeMaterial.color.setHex(color);
+      plane.fill.visible = !this.bodiesPresent || state !== 'idle';
+      plane.edgeMaterial.color.setHex(state === 'idle' ? base : color);
       plane.edgeMaterial.opacity = state === 'idle' ? 0.45 : 0.95;
     }
     const originState = map[ORIGIN_ID] ?? 'idle';
     this.markerMaterial.color.setHex(
-      originState === 'idle' ? this.palette.originMarker : this.palette.highlight,
+      originState === 'idle' ? palette.originMarker : originState === 'hover' ? palette.hover : palette.highlight,
     );
     this.marker.scale.setScalar(originState === 'idle' ? 1 : 1.35);
-  }
-
-  /** Returns the reference id under the ray, nearest first, or null. */
-  pick(raycaster: Raycaster): ReferenceId | null {
-    const hits: Intersection[] = raycaster.intersectObjects(this.pickables, false);
-    const first = hits[0];
-    if (!first) return null;
-    if (first.object === this.marker) return ORIGIN_ID;
-    const id = first.object.userData.referenceId as ReferenceId | undefined;
-    return id ?? null;
   }
 
   private buildAxes(): Group {
     const g = new Group();
     g.name = 'axes';
     const L = ORIGIN_AXIS_HALF_LENGTH;
-    const axes: { dir: Vector3; color: number; label: string }[] = [
-      { dir: new Vector3(1, 0, 0), color: AXIS_COLORS.x, label: 'X' },
-      { dir: new Vector3(0, 1, 0), color: AXIS_COLORS.y, label: 'Y' },
-      { dir: new Vector3(0, 0, 1), color: AXIS_COLORS.z, label: 'Z' },
+    const axes: { name: AxisName; dir: Vector3; label: string }[] = [
+      { name: 'x', dir: new Vector3(1, 0, 0), label: 'X' },
+      { name: 'y', dir: new Vector3(0, 1, 0), label: 'Y' },
+      { name: 'z', dir: new Vector3(0, 0, 1), label: 'Z' },
     ];
 
     for (const axis of axes) {
       const d = axis.dir;
+      const color = axisColor(this.palette, axis.name);
       const positions = new Float32BufferAttribute([-d.x * L, -d.y * L, -d.z * L, d.x * L, d.y * L, d.z * L], 3);
       const lineGeom = this.tracker.track(new BufferGeometry());
       lineGeom.setAttribute('position', positions);
-      const lineMat = this.tracker.track(
-        new LineBasicMaterial({ color: axis.color, transparent: true, opacity: 0.9 }),
-      );
+      const lineMat = this.tracker.track(new LineBasicMaterial({ color, transparent: true, opacity: 0.9 }));
       g.add(new LineSegments(lineGeom, lineMat));
 
       const coneGeom = this.tracker.track(new ConeGeometry(ARROW_RADIUS, ARROW_LENGTH, 12));
-      const coneMat = this.tracker.track(new MeshBasicMaterial({ color: axis.color }));
+      const coneMat = this.tracker.track(new MeshBasicMaterial({ color }));
       const cone = new Mesh(coneGeom, coneMat);
       // ConeGeometry points along +Y, so rotate it onto the axis, then move it to the tip.
       cone.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), d);
       cone.position.copy(d.clone().multiplyScalar(L + ARROW_LENGTH / 2));
       g.add(cone);
 
-      g.add(this.buildLabel(axis.label, axis.color, d.clone().multiplyScalar(L + ARROW_LENGTH + 6)));
+      const label = this.buildLabel(axis.label, color, d.clone().multiplyScalar(L + ARROW_LENGTH + LABEL_OFFSET));
+      g.add(label.sprite);
+      this.axes.push({ name: axis.name, line: lineMat, cone: coneMat, label: label.visual });
     }
     return g;
   }
 
-  private buildLabel(text: string, color: number, position: Vector3): Sprite {
+  private buildLabel(text: string, color: number, position: Vector3): { sprite: Sprite; visual: LabelVisual } {
     const canvas = document.createElement('canvas');
     canvas.width = 64;
     canvas.height = 64;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.font = '600 44px ui-sans-serif, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
-      ctx.fillText(text, 32, 34);
-    }
     const texture = this.tracker.track(new CanvasTexture(canvas));
     const material = this.tracker.track(
       new SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false }),
@@ -190,7 +232,9 @@ export class OriginGraphics {
     sprite.position.copy(position);
     sprite.scale.setScalar(7);
     sprite.renderOrder = 5;
-    return sprite;
+    const visual: LabelVisual = { text, canvas, texture, material };
+    redrawLabel(visual, color);
+    return { sprite, visual };
   }
 
   private buildMarker(): Mesh {
@@ -204,8 +248,32 @@ export class OriginGraphics {
   }
 }
 
-/** Places a plane so that its drawn square spans the two axes it names. */
-function orientPlane(mesh: Mesh, id: Exclude<ReferenceId, 'origin'>): void {
-  if (id === 'plane-xz') mesh.rotation.x = Math.PI / 2;
-  if (id === 'plane-yz') mesh.rotation.y = Math.PI / 2;
+function axisColor(palette: ViewportPalette, axis: AxisName): number {
+  return axis === 'x' ? palette.axisX : axis === 'y' ? palette.axisY : palette.axisZ;
+}
+
+/** Redraws a label's canvas in the given colour and marks the texture for upload. */
+function redrawLabel(label: LabelVisual, color: number): void {
+  const ctx = label.canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, label.canvas.width, label.canvas.height);
+    ctx.font = '600 44px ui-sans-serif, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+    ctx.fillText(label.text, 32, 34);
+  }
+  label.texture.needsUpdate = true;
+}
+
+/**
+ * Orients an origin plane so that its local x is the frame's x, its local y is
+ * the frame's y and its local z is the frame's normal. The drawn square then
+ * spans the two in-plane axes, and its normal points where the frame says.
+ */
+function orientPlane(mesh: Mesh, def: ReferencePlaneDef): void {
+  const x = new Vector3(...def.frame.x);
+  const y = new Vector3(...def.frame.y);
+  const n = new Vector3(...def.frame.normal);
+  mesh.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, y, n));
 }

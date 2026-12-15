@@ -2,7 +2,14 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
 import { useStore } from 'zustand';
 import { WORKSPACE_STORAGE_KEY } from '@cad/config';
-import type { ReferenceId } from '../model/reference-geometry';
+import {
+  ALL_FILTERS_ON,
+  isSameSelection,
+  toggleSelection,
+  type FilterKind,
+  type SelectionFilter,
+  type SelectionItem,
+} from '../model/selection';
 
 export type Theme = 'dark' | 'light';
 export type Projection = 'perspective' | 'orthographic';
@@ -18,6 +25,16 @@ export interface RightPanelLayout extends PanelLayout {
   tab: RightTab;
 }
 
+/** Section view settings. The viewport turns them into one clipping plane. `axis` is the plane normal. */
+export interface SectionSettings {
+  enabled: boolean;
+  axis: 'x' | 'y' | 'z';
+  /** Offset of the plane along its normal, in model units. */
+  offset: number;
+  /** When true the kept side is the other side of the plane. */
+  flipped: boolean;
+}
+
 export interface WorkspaceState {
   /** Persisted. */
   theme: Theme;
@@ -29,10 +46,14 @@ export interface WorkspaceState {
   rightPanel: RightPanelLayout;
   /** Persisted. Expansion state of feature-tree nodes, keyed by node id. */
   treeExpanded: Record<string, boolean>;
-  /** Transient. The single selected reference item, or null. */
-  selection: ReferenceId | null;
-  /** Transient. The reference item under the pointer in the tree or viewport. */
-  hover: ReferenceId | null;
+  /** Transient. The selected items, in the order they were picked. Reference items, bodies and topology share one list. */
+  selection: SelectionItem[];
+  /** Transient. The item under the pointer in the tree or viewport, or null. */
+  hover: SelectionItem | null;
+  /** Transient. Which kinds the viewport picks. At least one is always on. */
+  selectionFilter: SelectionFilter;
+  /** Transient. Section view settings. */
+  section: SectionSettings;
   /** Transient. Whether the keyboard shortcut dialog is open. */
   shortcutsOpen: boolean;
 }
@@ -47,9 +68,15 @@ export interface WorkspaceActions {
   togglePanel(side: PanelSide): void;
   setRightTab(tab: RightTab): void;
   setTreeExpanded(id: string, expanded: boolean): void;
-  select(id: ReferenceId | null): void;
+  /** Replaces the selection with one item, or clears it when given null. */
+  select(item: SelectionItem | null): void;
+  /** Adds the item to the selection, or removes it when already selected (Shift-click). */
+  toggleSelected(item: SelectionItem): void;
   clearSelection(): void;
-  setHover(id: ReferenceId | null): void;
+  setHover(item: SelectionItem | null): void;
+  setSelectionFilter(kind: FilterKind, enabled: boolean): void;
+  toggleSelectionFilter(kind: FilterKind): void;
+  setSection(patch: Partial<SectionSettings>): void;
   setShortcutsOpen(open: boolean): void;
 }
 
@@ -67,6 +94,8 @@ export function clampPanelWidth(width: number): number {
 
 export const WORKSPACE_STATE_VERSION = 1;
 
+export const INITIAL_SECTION: SectionSettings = { enabled: false, axis: 'z', offset: 0, flipped: false };
+
 export function initialWorkspaceState(): WorkspaceState {
   return {
     theme: 'dark',
@@ -74,8 +103,10 @@ export function initialWorkspaceState(): WorkspaceState {
     leftPanel: { width: PANEL_DEFAULT_WIDTH.left, collapsed: false },
     rightPanel: { width: PANEL_DEFAULT_WIDTH.right, collapsed: false, tab: 'properties' },
     treeExpanded: { origin: true },
-    selection: null,
+    selection: [],
     hover: null,
+    selectionFilter: { ...ALL_FILTERS_ON },
+    section: { ...INITIAL_SECTION },
     shortcutsOpen: false,
   };
 }
@@ -127,9 +158,19 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
         setTreeExpanded: (id, expanded) =>
           set((s) => ({ treeExpanded: { ...s.treeExpanded, [id]: expanded } })),
 
-        select: (selection) => set({ selection }),
-        clearSelection: () => set({ selection: null }),
-        setHover: (hover) => set({ hover }),
+        select: (item) => set({ selection: item ? [item] : [] }),
+        toggleSelected: (item) => set((s) => ({ selection: toggleSelection(s.selection, item) })),
+        clearSelection: () => set((s) => (s.selection.length === 0 ? s : { selection: [] })),
+        setHover: (item) =>
+          set((s) => {
+            if (item === null && s.hover === null) return s;
+            if (item && s.hover && isSameSelection(item, s.hover)) return s;
+            return { hover: item };
+          }),
+        setSelectionFilter: (kind, enabled) =>
+          set((s) => filterPatch(s, kind, enabled)),
+        toggleSelectionFilter: (kind) => set((s) => filterPatch(s, kind, !s.selectionFilter[kind])),
+        setSection: (patch) => set((s) => ({ section: { ...s.section, ...sanitiseSection(patch, s.section) } })),
         setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
       }),
       {
@@ -161,6 +202,31 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
       },
     ),
   );
+}
+
+/**
+ * Turns a filter change into a state patch. The last enabled filter cannot be
+ * switched off, so the viewport always has something it can pick. Returns the
+ * same state when nothing changes, so subscribers are not woken.
+ */
+function filterPatch(
+  s: Pick<WorkspaceState, 'selectionFilter'>,
+  kind: FilterKind,
+  enabled: boolean,
+): Partial<WorkspaceState> | Pick<WorkspaceState, 'selectionFilter'> {
+  const next: SelectionFilter = { ...s.selectionFilter, [kind]: enabled };
+  if (!next.face && !next.edge && !next.vertex && !next.body) return s;
+  if (next[kind] === s.selectionFilter[kind]) return s;
+  return { selectionFilter: next };
+}
+
+function sanitiseSection(patch: Partial<SectionSettings>, current: SectionSettings): Partial<SectionSettings> {
+  const out: Partial<SectionSettings> = {};
+  if (typeof patch.enabled === 'boolean') out.enabled = patch.enabled;
+  if (patch.axis === 'x' || patch.axis === 'y' || patch.axis === 'z') out.axis = patch.axis;
+  if (typeof patch.flipped === 'boolean') out.flipped = patch.flipped;
+  if (typeof patch.offset === 'number') out.offset = Number.isFinite(patch.offset) ? patch.offset : current.offset;
+  return out;
 }
 
 function sanitisePanel<T extends PanelLayout>(value: Partial<PanelLayout> | undefined, fallback: T): T {

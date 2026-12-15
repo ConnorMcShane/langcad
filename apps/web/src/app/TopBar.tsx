@@ -33,7 +33,7 @@ export function TopBar() {
           label={`Switch to ${nextTheme} theme`}
           shortcut={themeCommand.shortcut}
           onActivate={() => themeCommand.run()}
-          tipSide="below"
+          tipSide="below-end"
           testId="theme-toggle"
         >
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
@@ -42,7 +42,7 @@ export function TopBar() {
           label={helpCommand.label}
           shortcut={helpCommand.shortcut}
           onActivate={() => helpCommand.run()}
-          tipSide="below"
+          tipSide="below-end"
           testId="help-button"
         >
           <Icon name="help" />

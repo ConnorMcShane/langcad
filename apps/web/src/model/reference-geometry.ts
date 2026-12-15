@@ -9,30 +9,56 @@ import type { StandardView, Vec3 } from '../viewport/camera-math';
 export const ORIGIN_ID = 'origin';
 export type ReferenceId = 'origin' | 'plane-xy' | 'plane-xz' | 'plane-yz';
 
+/**
+ * A right-handed sketch frame. `x` and `y` are the in-plane axes and `normal`
+ * is the sketch normal, so that x cross y = normal. The frame is stored in full
+ * so that sketches and views never have to re-derive a sign.
+ */
+export interface SketchFrame {
+  x: Vec3;
+  y: Vec3;
+  normal: Vec3;
+}
+
 export interface ReferencePlaneDef {
   id: Exclude<ReferenceId, 'origin'>;
   /** Onshape-style label used in the feature tree. */
   label: string;
   /** Plane name, e.g. "XY". */
   plane: 'XY' | 'XZ' | 'YZ';
-  normal: Vec3;
-  /** Standard view that looks straight at the plane. */
+  frame: SketchFrame;
+  /** Standard view that looks straight at the plane, with +x to the right and +y up. */
   view: StandardView;
-  /** RGB colour as 0xRRGGBB. The colour matches the axis along the normal. */
-  color: number;
 }
 
+/**
+ * Each frame is seen from its named view: Top looks down from +Z, Front looks
+ * from -Y (so its normal is -Y), Right looks from +X. In every case +x is to the
+ * right on screen and +y is up.
+ */
 export const REFERENCE_PLANES: readonly ReferencePlaneDef[] = [
-  { id: 'plane-xy', label: 'Top', plane: 'XY', normal: [0, 0, 1], view: 'top', color: 0x3b82f6 },
-  { id: 'plane-xz', label: 'Front', plane: 'XZ', normal: [0, 1, 0], view: 'front', color: 0x22c55e },
-  { id: 'plane-yz', label: 'Right', plane: 'YZ', normal: [1, 0, 0], view: 'right', color: 0xef4444 },
+  {
+    id: 'plane-xy',
+    label: 'Top',
+    plane: 'XY',
+    frame: { x: [1, 0, 0], y: [0, 1, 0], normal: [0, 0, 1] },
+    view: 'top',
+  },
+  {
+    id: 'plane-xz',
+    label: 'Front',
+    plane: 'XZ',
+    frame: { x: [1, 0, 0], y: [0, 0, 1], normal: [0, -1, 0] },
+    view: 'front',
+  },
+  {
+    id: 'plane-yz',
+    label: 'Right',
+    plane: 'YZ',
+    frame: { x: [0, 1, 0], y: [0, 0, 1], normal: [1, 0, 0] },
+    view: 'right',
+  },
 ];
-
-export const AXIS_COLORS = {
-  x: 0xef4444,
-  y: 0x22c55e,
-  z: 0x3b82f6,
-} as const;
 
 /** Edge length of each drawn origin plane, in model units (mm). */
 export const ORIGIN_PLANE_SIZE = 100;

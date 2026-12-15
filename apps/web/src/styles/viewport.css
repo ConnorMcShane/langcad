@@ -157,3 +157,94 @@
   justify-content: center;
   overflow: auto;
 }
+
+/* Toolbar divider between view tools and selection filters */
+.toolbar-divider {
+  align-self: center;
+  width: 16px;
+  height: 1px;
+  margin: 2px 0;
+  background: var(--border-strong);
+}
+
+/* Section card: one clipping plane, drawn at the top centre of the viewport */
+.section-card {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel-raised);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.section-title {
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+}
+
+.segmented button {
+  min-width: 26px;
+  height: 22px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segmented button:hover {
+  background: var(--bg-hover);
+}
+
+.segmented button.is-on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.segmented button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.section-slider {
+  width: 170px;
+  accent-color: var(--accent);
+}
+
+.section-value {
+  min-width: 78px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text);
+  text-align: right;
+}
+
+.viewport-status-mid {
+  display: inline-flex;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}

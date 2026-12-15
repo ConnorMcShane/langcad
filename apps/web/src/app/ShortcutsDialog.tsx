@@ -10,7 +10,9 @@ const MOUSE: [string, string][] = [
   ['Orbit', 'Left drag on empty space'],
   ['Pan', 'Middle or right drag, or Shift + left drag'],
   ['Zoom', 'Scroll wheel, towards the cursor'],
-  ['Select', 'Click the origin or a plane. Click empty space to clear.'],
+  ['Select', 'Click an item. Vertices and edges win over faces. Click empty space to clear.'],
+  ['Multi-select', 'Shift + click adds or removes an item'],
+  ['Cancel', 'Escape clears the selection'],
 ];
 
 export function ShortcutsDialog() {
