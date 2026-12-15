@@ -118,6 +118,8 @@ export class DocumentSketchHost implements SketchHost {
   private disposed = false;
   private finished = false;
   private idleWaiters: (() => void)[] = [];
+  /** Undo and redo pressed while work is pending. Each runs, in order, when the sketch is idle. */
+  private queued: ('undo' | 'redo')[] = [];
   private cached: SketchSnapshot;
   private revision = 0;
   private readonly listeners = new Set<Listener>();
@@ -281,18 +283,42 @@ export class DocumentSketchHost implements SketchHost {
   }
 
   /** Reverts the last accepted edit inside this sketch. Refused while an edit is still being checked. */
+  /**
+   * Reverts the last accepted edit. While an edit is still being solved, the undo waits in a queue and runs when the
+   * sketch is idle, so a press is never lost. Refused only when there is nothing to undo.
+   */
   undo(): HostResult {
     if (this.disposed) return { ok: false, error: 'The sketch is closed.' };
-    if (this.pending.length > 0) return { ok: false, error: 'Wait for the change to finish before undoing.' };
+    if (!this.isIdle()) {
+      if (this.history.length + this.pendingUndoCount() === 0) return { ok: false, error: 'Nothing to undo in this sketch.' };
+      this.queued.push('undo');
+      return { ok: true };
+    }
+    return this.runUndo();
+  }
+
+  redo(): HostResult {
+    if (this.disposed) return { ok: false, error: 'The sketch is closed.' };
+    if (!this.isIdle()) {
+      if (this.redoStack.length === 0) return { ok: false, error: 'Nothing to redo in this sketch.' };
+      this.queued.push('redo');
+      return { ok: true };
+    }
+    return this.runRedo();
+  }
+
+  private pendingUndoCount(): number {
+    return this.queued.filter((q) => q === 'undo').length;
+  }
+
+  private runUndo(): HostResult {
     const target = this.history.pop();
     if (!target) return { ok: false, error: 'Nothing to undo in this sketch.' };
     this.addOp('undo', () => null, () => target, () => this.history.push(target));
     return { ok: true };
   }
 
-  redo(): HostResult {
-    if (this.disposed) return { ok: false, error: 'The sketch is closed.' };
-    if (this.pending.length > 0) return { ok: false, error: 'Wait for the change to finish before redoing.' };
+  private runRedo(): HostResult {
     const target = this.redoStack.pop();
     if (!target) return { ok: false, error: 'Nothing to redo in this sketch.' };
     this.addOp('redo', () => null, () => target, () => this.redoStack.push(target));
@@ -535,7 +561,15 @@ export class DocumentSketchHost implements SketchHost {
   }
 
   private checkIdle(): void {
-    if (!this.isIdle() || this.idleWaiters.length === 0) return;
+    if (!this.isIdle()) return;
+    // Queued undo and redo run first, one at a time: each one makes the sketch busy until it is solved.
+    const next = this.queued.shift();
+    if (next) {
+      if (next === 'undo') this.runUndo();
+      else this.runRedo();
+      return;
+    }
+    if (this.idleWaiters.length === 0) return;
     const ready = this.idleWaiters;
     this.idleWaiters = [];
     for (const r of ready) r();

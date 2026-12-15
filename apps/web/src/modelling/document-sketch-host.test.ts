@@ -149,6 +149,25 @@ describe('DocumentSketchHost', () => {
     expect(host.snapshot().entities.find((x) => x.id === 'pc')).toMatchObject({ x: 80, y: 40 });
   });
 
+  it('an undo pressed while an edit is still solving queues, and runs once the sketch is idle', async () => {
+    const ctl = setup();
+    const host = new DocumentSketchHost(ctl, target());
+    const r = host.addEntities(rectangleBatch());
+    if (!r.ok) throw new Error(r.error);
+    await settleAll(r.ticket);
+    await ctl.settled();
+    const e = host.editDimension('w', '80');
+    if (!e.ok) throw new Error(e.error);
+    // Pressed before the solve of the edit has come back: queued, not refused.
+    expect(host.undo()).toEqual({ ok: true });
+    await settleAll(e.ticket);
+    await ctl.settled();
+    await new Promise((res) => setTimeout(res, 0));
+    await ctl.settled();
+    expect(host.snapshot().pending).toBe(0);
+    expect(host.snapshot().entities.find((x) => x.id === 'pc')).toMatchObject({ x: 60, y: 40 });
+  });
+
   it('a dimension can use a parameter from the document', async () => {
     const ctl = setup();
     const p = await ctl.addParameter('width', 'length', '60 mm');
