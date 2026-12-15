@@ -230,7 +230,9 @@ function SketchDevPage() {
           </span>
         ) : null}
       </header>
-      <SketchToolbar mode={mode} onPick={pickTool} />
+      <div className="sk-dev-toolbar-frame">
+        <SketchToolbar mode={mode} onPick={pickTool} />
+      </div>
       <section className="viewport sk-dev-viewport" aria-label="Sketch viewport">
         <div ref={hostRef} className="viewport-host" />
       </section>

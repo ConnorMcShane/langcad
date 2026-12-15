@@ -181,29 +181,35 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 4px 6px;
+  padding: 3px 6px;
+  min-width: 0;
   flex-wrap: wrap;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-panel);
   /* The labels follow the toolbar's own width, so a narrow panel or 200% zoom collapses them to icons. */
   container-type: inline-size;
 }
 
+/* A thin rule between sections. The page supplies the bar's own background and edge. */
 .sk-toolbar .sk-sep {
   width: 1px;
-  height: 36px;
-  margin: 0 5px;
+  align-self: stretch;
+  margin: 6px 5px;
   background: var(--border);
 }
 
 .sk-tool-icon {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* The small points at vertices, in the accent colour. */
+.sk-tool-icon .sk-pt {
+  fill: var(--accent);
+  stroke: none;
 }
 
 /* A toolbar button: icon above a short label. */
@@ -213,8 +219,8 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-width: 46px;
-  height: 44px;
+  min-width: 48px;
+  height: 52px;
   padding: 4px 6px 3px;
   border: 1px solid transparent;
   border-radius: var(--radius);

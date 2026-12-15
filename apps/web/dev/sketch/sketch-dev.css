@@ -66,3 +66,10 @@
 .sk-dev-viewport .viewport-host {
   inset: 0;
 }
+
+/* The page's own frame for the toolbar. The toolbar component draws no edge or background. */
+.sk-dev-toolbar-frame {
+  min-width: 0;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+}

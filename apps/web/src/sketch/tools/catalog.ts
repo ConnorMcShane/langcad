@@ -21,7 +21,9 @@ export type ToolGroupId = 'line' | 'rectangle' | 'circle' | 'arc' | 'polygon' | 
  * Where a group sits on the toolbar. Groups in one section sit together. Each
  * section is separated from the next. Dimension has a section of its own.
  */
-export type ToolSection = 'draw' | 'modify' | 'dimension';
+// 'constrain' is reserved for the Constraints split button (P3-06). It has no
+// groups yet, so nothing is shown for it: no empty buttons.
+export type ToolSection = 'draw' | 'modify' | 'dimension' | 'constrain';
 
 export interface ToolGroupInfo {
   readonly id: ToolGroupId;
