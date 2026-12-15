@@ -58,7 +58,7 @@ After a merge that changes dependencies, the orchestrator restarts it. A 200 res
 - **Register through folders, not shared lists.** Features, tools, commands and providers each live in their own file and are discovered or code-generated. A central list that every mission must edit causes conflicts.
 - **Dependencies:** a mission adds packages only if its brief says so. The integrator regenerates the lockfile after conflicts.
 - **Merge often.** Worktrees branch from the local HEAD at launch, so unmerged work is invisible to new agents.
-- **Worktrees start without `node_modules`.** Run `npm ci --prefer-offline` first, and use distinct ports for dev servers.
+- **Worktrees start without `node_modules`.** Run `npm ci --prefer-offline` first, and again after merging `main`, and use distinct ports for dev servers. A missing package does not fail: Node silently finds the main checkout's copy, which can load two versions of a library.
 
 ## Mission template
 
