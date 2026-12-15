@@ -314,7 +314,7 @@ export function normaliseExpr(expr: string, unit: 'mm' | 'deg'): string {
   return /[a-zA-Z]/.test(trimmed) ? trimmed.replace(/\s+/g, ' ') : `${trimmed} ${unit}`;
 }
 
-function entityRefs(e: SketchEntity): Id[] {
+export function entityRefs(e: SketchEntity): Id[] {
   switch (e.kind) {
     case 'point':
       return [];
@@ -329,7 +329,7 @@ function entityRefs(e: SketchEntity): Id[] {
   }
 }
 
-function constraintTouches(c: SketchConstraint, gone: ReadonlySet<Id>): boolean {
+export function constraintTouches(c: SketchConstraint, gone: ReadonlySet<Id>): boolean {
   const k = c.constraint;
   const sel = (s: { entity: Id } | undefined) => (s ? gone.has(s.entity) : false);
   switch (k.kind) {

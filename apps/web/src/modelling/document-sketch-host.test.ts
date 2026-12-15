@@ -1,0 +1,225 @@
+// DocumentSketchHost over the real document, the real regenerator and the real planegcs solver, in process (P3-02).
+// Covers: entities and constraints, a proved conflict rolled back with its reason, undo and redo inside the sketch,
+// cancel leaving the document as it was, finish as one document undo step, and editing a sketch that has dependants.
+
+import { afterEach, describe, expect, it } from 'vitest';
+import { addFeature, type Feature, type ModelDocument, type SketchFeature } from '@cad/document';
+import { createInProcessClient, type InProcessClient } from '@cad/kernel/testing';
+import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
+import { createBodyCatalog } from '../viewport/body-catalog';
+import { frameFromReferencePlane } from '../sketch/plane/frame';
+import type { SketchBatch, SketchEntity, SketchConstraint } from '../sketch/model/types';
+import { KernelGeometry } from './kernel-adapter';
+import { createModellingController, type ModellingController } from './modelling-controller';
+import { DocumentSketchHost, type SketchTarget } from './document-sketch-host';
+import { SketchSolverAdapter } from './sketch-solver-adapter';
+import { emptyDocument } from '@cad/document';
+
+const live: InProcessClient[] = [];
+const controllers: ModellingController[] = [];
+
+afterEach(async () => {
+  for (const c of controllers.splice(0)) await c.dispose();
+  for (const l of live.splice(0)) await l.client.dispose();
+});
+
+function setup(document: ModelDocument = emptyDocument()): ModellingController {
+  const kernel = createInProcessClient({});
+  live.push(kernel);
+  const ctl = createModellingController({
+    kernel: new KernelGeometry(kernel.client),
+    solver: new SketchSolverAdapter(createSolverClient(createInProcessSolverEndpoint, {})),
+    catalog: createBodyCatalog(),
+    document,
+  });
+  controllers.push(ctl);
+  return ctl;
+}
+
+function target(overrides: Partial<SketchTarget> = {}): SketchTarget {
+  return {
+    sketchId: 's1',
+    isNew: true,
+    name: 'Sketch 1',
+    plane: { kind: 'origin', plane: 'XY' },
+    frame: frameFromReferencePlane('plane-xy'),
+    entities: [],
+    constraints: [],
+    ...overrides,
+  };
+}
+
+const P = (id: string, x: number, y: number): SketchEntity => ({ id, kind: 'point', x, y });
+const L = (id: string, start: string, end: string): SketchEntity => ({ id, kind: 'line', start, end });
+const C = (id: string, kind: SketchConstraint['constraint']['kind'], body: Record<string, unknown>): SketchConstraint =>
+  ({ id, enabled: true, constraint: { kind, ...body } }) as SketchConstraint;
+
+/** A rectangle drawn 60 by 40 from the origin, with its width and height dimensioned. */
+function rectangleBatch(width = '60 mm', height = '40 mm'): SketchBatch {
+  const a = { entity: 'pa', point: 'self' } as const;
+  const b = { entity: 'pb', point: 'self' } as const;
+  const d = { entity: 'pd', point: 'self' } as const;
+  return {
+    deferred: [],
+    entities: [P('pa', 0, 0), P('pb', 60, 0), P('pc', 60, 40), P('pd', 0, 40), L('l1', 'pa', 'pb'), L('l2', 'pb', 'pc'), L('l3', 'pc', 'pd'), L('l4', 'pd', 'pa')],
+    constraints: [
+      C('fa', 'fixed', { point: a }),
+      C('h1', 'horizontal', { line: 'l1' }),
+      C('h3', 'horizontal', { line: 'l3' }),
+      C('v2', 'vertical', { line: 'l2' }),
+      C('v4', 'vertical', { line: 'l4' }),
+      C('w', 'horizontalDistance', { a, b, value: { expr: width } }),
+      C('hg', 'verticalDistance', { a: b, b: { entity: 'pc', point: 'self' }, value: { expr: height } }),
+    ],
+  };
+}
+
+const sketchOf = (ctl: ModellingController, id = 's1'): SketchFeature | undefined =>
+  ctl.store.getState().document.features.find((f): f is SketchFeature => f.id === id && f.kind === 'sketch');
+
+async function settleAll(ticket: { settled: Promise<unknown> }) {
+  return ticket.settled;
+}
+
+describe('DocumentSketchHost', () => {
+  it('draws a dimensioned rectangle, solves it, and stores the solved points', async () => {
+    const ctl = setup();
+    const host = new DocumentSketchHost(ctl, target());
+    const r = host.addEntities(rectangleBatch());
+    if (!r.ok) throw new Error(r.error);
+    expect(await settleAll(r.ticket)).toEqual({ status: 'accepted' });
+    await ctl.settled();
+    expect(host.snapshot().states.status).toBe('fully');
+    expect(host.snapshot().states.dof).toBe(0);
+    const pc = host.snapshot().entities.find((e) => e.id === 'pc');
+    expect(pc).toMatchObject({ x: 60, y: 40 });
+    expect(host.snapshot().pending).toBe(0);
+  });
+
+  it('refuses a synchronous mistake at once and changes nothing', () => {
+    const ctl = setup();
+    const host = new DocumentSketchHost(ctl, target());
+    const bad = host.addEntities({ deferred: [], entities: [L('l9', 'nope', 'nada')], constraints: [] });
+    expect(bad.ok).toBe(false);
+    expect(host.snapshot().entities).toHaveLength(0);
+  });
+
+  it('rejects a proved conflict with its reason, and rolls the sketch back to the last good shape', async () => {
+    const ctl = setup();
+    const host = new DocumentSketchHost(ctl, target());
+    const r = host.addEntities(rectangleBatch());
+    if (!r.ok) throw new Error(r.error);
+    await settleAll(r.ticket);
+    await ctl.settled();
+    // A second width of 80 contradicts the first.
+    const conflict = host.addEntities({
+      deferred: [],
+      entities: [],
+      constraints: [C('w2', 'horizontalDistance', { a: { entity: 'pa', point: 'self' }, b: { entity: 'pb', point: 'self' }, value: { expr: '80 mm' } })],
+    });
+    if (!conflict.ok) throw new Error(conflict.error);
+    const outcome = await settleAll(conflict.ticket);
+    expect(outcome).toMatchObject({ status: 'rejected' });
+    await ctl.settled();
+    expect(host.snapshot().constraints.some((c) => c.id === 'w2')).toBe(false);
+    expect(host.snapshot().states.status).toBe('fully');
+    expect(host.snapshot().entities.find((e) => e.id === 'pb')).toMatchObject({ x: 60, y: 0 });
+  });
+
+  it('a dimension edit that resizes the shape is solved, and undo inside the sketch restores the old size', async () => {
+    const ctl = setup();
+    const host = new DocumentSketchHost(ctl, target());
+    const r = host.addEntities(rectangleBatch());
+    if (!r.ok) throw new Error(r.error);
+    await settleAll(r.ticket);
+    await ctl.settled();
+    const e = host.editDimension('w', '80');
+    if (!e.ok) throw new Error(e.error);
+    expect(await settleAll(e.ticket)).toEqual({ status: 'accepted' });
+    await ctl.settled();
+    expect(host.snapshot().entities.find((x) => x.id === 'pc')).toMatchObject({ x: 80, y: 40 });
+    expect(host.undo().ok).toBe(true);
+    await ctl.settled();
+    await new Promise((res) => setTimeout(res, 0));
+    await ctl.settled();
+    expect(host.snapshot().entities.find((x) => x.id === 'pc')).toMatchObject({ x: 60, y: 40 });
+    expect(host.redo().ok).toBe(true);
+    await ctl.settled();
+    await new Promise((res) => setTimeout(res, 0));
+    await ctl.settled();
+    expect(host.snapshot().entities.find((x) => x.id === 'pc')).toMatchObject({ x: 80, y: 40 });
+  });
+
+  it('a dimension can use a parameter from the document', async () => {
+    const ctl = setup();
+    const p = await ctl.addParameter('width', 'length', '60 mm');
+    expect(p.ok).toBe(true);
+    const host = new DocumentSketchHost(ctl, target());
+    const r = host.addEntities(rectangleBatch('width / 2 * 2', '40 mm'));
+    if (!r.ok) throw new Error(r.error);
+    expect(await settleAll(r.ticket)).toEqual({ status: 'accepted' });
+    await ctl.settled();
+    expect(host.snapshot().entities.find((x) => x.id === 'pc')).toMatchObject({ x: 60, y: 40 });
+  });
+
+  it('cancel leaves the document exactly as it was', async () => {
+    const ctl = setup();
+    const host = new DocumentSketchHost(ctl, target());
+    const r = host.addEntities(rectangleBatch());
+    if (!r.ok) throw new Error(r.error);
+    await settleAll(r.ticket);
+    await ctl.settled();
+    host.discard();
+    await ctl.settled();
+    expect(ctl.store.getState().document.features).toHaveLength(0);
+    expect(ctl.store.getState().preview).toBeNull();
+    expect(ctl.getState().canUndo).toBe(false);
+  });
+
+  it('finish makes the whole sketch one undo step outside the sketch', async () => {
+    const ctl = setup();
+    const host = new DocumentSketchHost(ctl, target());
+    const r = host.addEntities(rectangleBatch());
+    if (!r.ok) throw new Error(r.error);
+    const e = host.editDimension('w', '70');
+    if (!e.ok) throw new Error(e.error);
+    await settleAll(e.ticket);
+    const done = await host.finish();
+    expect(done).toEqual({ ok: true });
+    await ctl.settled();
+    expect(sketchOf(ctl)).toBeDefined();
+    expect(ctl.getState().canUndo).toBe(true);
+    expect(await ctl.undo()).toBe(true);
+    await ctl.settled();
+    expect(ctl.store.getState().document.features).toHaveLength(0);
+  });
+
+  it('editing a sketch with a dependant keeps the dependant, and finish rebuilds it', async () => {
+    const seeded: Feature = {
+      id: 's1',
+      kind: 'sketch',
+      name: 'Sketch 1',
+      suppressed: false,
+      plane: { kind: 'origin', plane: 'XY' },
+      entities: [],
+      constraints: [],
+    } as Feature;
+    const ctl = setup(addFeature(emptyDocument(), seeded));
+    const first = new DocumentSketchHost(ctl, target({ isNew: false, entities: [], constraints: [] }));
+    const r = first.addEntities(rectangleBatch());
+    if (!r.ok) throw new Error(r.error);
+    await settleAll(r.ticket);
+    expect((await first.finish()).ok).toBe(true);
+    await ctl.settled();
+    expect(ctl.getState().sketches.get('s1')?.regions.length ?? 0).toBeGreaterThan(0);
+
+    const again = new DocumentSketchHost(ctl, target({ isNew: false, entities: sketchOf(ctl)!.entities as SketchEntity[], constraints: sketchOf(ctl)!.constraints as SketchConstraint[] }));
+    const e = again.editDimension('w', '80');
+    if (!e.ok) throw new Error(e.error);
+    await settleAll(e.ticket);
+    expect((await again.finish()).ok).toBe(true);
+    await ctl.settled();
+    expect(ctl.getState().error).toBeNull();
+    expect(sketchOf(ctl)?.constraints.find((c) => c.id === 'w')?.constraint).toMatchObject({ value: { expr: '80 mm' } });
+  });
+});

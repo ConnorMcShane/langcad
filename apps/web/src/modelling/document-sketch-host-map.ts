@@ -1,0 +1,139 @@
+// Pure mapping between the sketch layer's model and the document's sketch feature (P3-02). No React, no store, no solver.
+//
+//   - planes: the sketch frame ids (plane-xy, ...) and the document's origin planes (XY, ...), both ways.
+//   - entities and constraints: the sketch layer uses the schema's shapes, so they pass through unchanged. A kind the
+//     schema cannot hold is never created by the tools (the session says "Not kept" for those), so nothing is dropped here.
+//   - solver results: SketchOutput (points, radii, degrees of freedom, per-entity mobility) become SketchStates. A solve
+//     the solver could not decide is never a conflict (ADR-009); only a proved conflict is.
+//   - write-back: solved coordinates are stored in the entities, so what is drawn and what an extrude uses are the same.
+
+import type { Feature, PlaneRef, SketchOutput, SolveDiagnostic } from '@cad/document';
+import type { ReferenceId } from '../model/reference-geometry';
+import type { Vec2 } from '../sketch/geometry/vec2';
+import type { Id, SketchConstraint, SketchEntity } from '../sketch/model/types';
+import type { Mobility, SketchDiagnostic, SketchStates, SketchSolveStatus } from '../sketch/host/sketch-host';
+
+/** The sketch model the host edits: the same shape as a sketch feature's entities and constraints. */
+export interface SketchModel {
+  readonly entities: readonly SketchEntity[];
+  readonly constraints: readonly SketchConstraint[];
+}
+
+export type OriginPlaneName = 'XY' | 'XZ' | 'YZ';
+
+const FRAME_OF_ORIGIN: Record<OriginPlaneName, Exclude<ReferenceId, 'origin'>> = {
+  XY: 'plane-xy',
+  XZ: 'plane-xz',
+  YZ: 'plane-yz',
+};
+
+/** The document's plane reference for one of the three origin planes, by sketch frame id. Null for any other id. */
+export function planeRefOfFrame(frameId: string): PlaneRef | null {
+  for (const [plane, id] of Object.entries(FRAME_OF_ORIGIN) as [OriginPlaneName, string][]) {
+    if (id === frameId) return { kind: 'origin', plane };
+  }
+  return null;
+}
+
+/** The sketch frame id of a plane reference, when this build can draw on it. Faces and reference planes are not yet supported. */
+export function frameIdOfPlaneRef(plane: PlaneRef): Exclude<ReferenceId, 'origin'> | null {
+  return plane.kind === 'origin' ? FRAME_OF_ORIGIN[plane.plane] : null;
+}
+
+/** Degrees of freedom an entity of this kind has on its own, before constraints. Used to tell free from partly fixed. */
+export function fullDofOf(e: SketchEntity): number {
+  switch (e.kind) {
+    case 'point':
+      return 2;
+    case 'line':
+      return 4;
+    case 'circle':
+      return 3;
+    case 'arc':
+      return 5;
+    case 'spline':
+      return 2 * e.controlPoints.length;
+  }
+}
+
+/** Free: all of the entity's own freedom remains. Fixed: none remains. Partial: some is removed. */
+export function mobilityOf(entities: readonly SketchEntity[], freeDof: Readonly<Record<Id, number>>): Record<Id, Mobility> {
+  const out: Record<Id, Mobility> = {};
+  for (const e of entities) {
+    const dof = freeDof[e.id];
+    if (dof === undefined) continue;
+    out[e.id] = dof <= 0 ? 'fixed' : dof >= fullDofOf(e) ? 'free' : 'partial';
+  }
+  return out;
+}
+
+function diagnosticsOf(list: readonly SolveDiagnostic[]): SketchDiagnostic[] {
+  return list.map((d) => ({
+    severity: d.code === 'REDUNDANT' ? 'info' : 'warning',
+    message: d.message,
+    constraintIds: [...d.constraints],
+    entityIds: [...(d.entities ?? [])],
+  }));
+}
+
+/** The states of a sketch the solver has solved. Points and radii are not included: the host writes them into the entities. */
+export function statesFromSolve(out: SketchOutput, entities: readonly SketchEntity[]): SketchStates {
+  return {
+    status: out.dof === 0 ? 'fully' : 'under',
+    dof: out.dof,
+    mobility: mobilityOf(entities, out.mobility),
+    conflictConstraintIds: [],
+    redundantConstraintIds: [...out.redundant],
+    diagnostics: diagnosticsOf(out.diagnostics),
+    points: null,
+    radii: null,
+  };
+}
+
+/** Feature error codes that mean "the solver could not decide", as opposed to a proved conflict or a bad input. */
+export const NOT_DECIDED_CODES: ReadonlySet<string> = new Set(['SKETCH_NOT_SOLVED', 'SKETCH_TIME_LIMIT', 'SKETCH_TOO_SLOW', 'SKETCH_SOLVER_FAILED']);
+
+/** The status for a solve that was not decided: not converged, or the solver stopped. Never a conflict. */
+export function undecidedStatus(code: string): SketchSolveStatus {
+  return code === 'SKETCH_NOT_SOLVED' ? 'notConverged' : 'failed';
+}
+
+/** Copies the solved coordinates and radii into the entities, so the stored sketch is the drawn one. Pure. */
+export function writeBackSolved(
+  model: SketchModel,
+  points: Readonly<Record<Id, Vec2>>,
+  radii: Readonly<Record<Id, number>> | undefined,
+): SketchModel {
+  return {
+    constraints: model.constraints,
+    entities: model.entities.map((e) => {
+      if (e.kind === 'point') {
+        const p = points[e.id];
+        return p ? { ...e, x: p.x, y: p.y } : e;
+      }
+      if (e.kind === 'circle') {
+        const r = radii?.[e.id];
+        return r !== undefined ? { ...e, radius: r } : e;
+      }
+      return e;
+    }),
+  };
+}
+
+/** Moves one point to a position, for a drag frame. The stored model is not changed. */
+export function movedPoint(model: SketchModel, pointId: Id, at: Vec2): SketchModel {
+  return {
+    constraints: model.constraints,
+    entities: model.entities.map((e) => (e.id === pointId && e.kind === 'point' ? { ...e, x: at.x, y: at.y } : e)),
+  };
+}
+
+/** The next name for a new sketch: "Sketch n", one more than the largest n in use. */
+export function nextSketchName(features: readonly Feature[]): string {
+  let max = 0;
+  for (const f of features) {
+    const m = /^Sketch (\d+)$/.exec(f.name);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `Sketch ${max + 1}`;
+}
