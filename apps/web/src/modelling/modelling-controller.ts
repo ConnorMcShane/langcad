@@ -30,6 +30,8 @@
 //   setLengthParameter(name, text) parses typed text ('1 in', '2.5 cm', '25') to mm, range-checks, then sets it
 //   loadSample()                   the block with hole and fillet, into an empty document. One undo step.
 //   undo() / redo()                one step back or forward. Resolves once shown.
+//   loadProject(text)              replaces the document with a stored project text. Clears undo. Used by the project layer.
+//   documentSource()               revision, serialize and subscribe for autosave (the project layer's DocumentSource)
 //   feature and parameter operations  rename, suppress, delete (with cascade), move, roll back; add, rename, delete and
 //                                  set the expression of parameters. Each is one undo step and returns OpResult.
 //   topoRef(bodyId, kind, index)   a topology reference to a face or edge of a shown body, or undefined
@@ -77,6 +79,14 @@ import type { BodyCatalogStore } from '../viewport/body-catalog';
 import { buildDisplayMesh } from './display-mesh-builder';
 import { formatMm, parseLengthMm } from './length-input';
 import { plainFailure } from './feature-model';
+
+/** The document as the project layer sees it. Structurally the same as the persistence package's DocumentSource. */
+export interface ModellingDocumentSource {
+  /** Monotonic. Rises on every committed document change (edit, undo, redo, commit and load). */
+  readonly revision: number;
+  serialize(savedAt: string): string;
+  subscribe(listener: () => void): () => void;
+}
 
 /** A problem the user should see. `featureId` names the feature when the problem belongs to one. */
 export interface ModellingError {
@@ -192,6 +202,10 @@ export interface ModellingController {
   loadSample(): Promise<boolean>;
   undo(): Promise<boolean>;
   redo(): Promise<boolean>;
+  /** Replaces the document with a stored project (its text, already checked by the project layer). Clears the undo history. */
+  loadProject(text: string): Promise<OpResult>;
+  /** The document as the persistence layer sees it: a revision that rises on every change, and the project text. */
+  documentSource(): ModellingDocumentSource;
   topoRef(bodyId: Id, kind: 'face' | 'edge', index: number): TopoRef | undefined;
   /**
    * Opens the input view for a dialog: the bodies just before the feature (the committed model when featureId is null,
@@ -701,6 +715,29 @@ export function createModellingController(options: ModellingOptions): ModellingC
       const ok = await call(() => store.redo());
       await settled();
       return ok;
+    },
+
+    async loadProject(text) {
+      if (disposed) return { ok: false, code: 'DISPOSED', message: 'The model is closed.' };
+      await settled();
+      const ok = await call(() => store.load(text));
+      await settled();
+      if (ok) return { ok: true };
+      const e = ctl.getState().error;
+      return { ok: false, code: e?.code ?? 'INTERNAL', message: e?.message ?? 'The project could not be shown.' };
+    },
+
+    documentSource(): ModellingDocumentSource {
+      return {
+        get revision() {
+          return store.revision;
+        },
+        serialize: (savedAt) => store.serialize(savedAt),
+        subscribe: (listener) =>
+          store.subscribe((event) => {
+            if (event.type === 'document') listener();
+          }),
+      };
     },
 
     topoRef(bodyId, kind, index) {

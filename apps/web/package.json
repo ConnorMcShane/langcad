@@ -15,6 +15,7 @@
     "@cad/config": "*",
     "@cad/document": "*",
     "@cad/kernel": "*",
+    "@cad/persistence": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0",
