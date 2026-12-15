@@ -6,6 +6,8 @@ import { e2eCacheDir, e2eIdentityPlugin } from '../../scripts/e2e-ports.mjs';
 
 /** Default dev port. Override with CAD_DEV_PORT (e.g. 5180 for a worktree). 5173 is reserved for the main checkout. */
 const port = Number(process.env.CAD_DEV_PORT ?? 5173);
+/** The e2e service this server answers as (scripts/e2e-ports.mjs). The production check's preview sets 'prod'; otherwise 'web'. */
+const e2eService = process.env.CAD_E2E_SERVICE ?? 'web';
 
 /** Injects central config values into index.html: the product name and the persisted-workspace key. */
 function injectConfig(): Plugin {
@@ -20,9 +22,9 @@ function injectConfig(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), injectConfig(), e2eIdentityPlugin('web')],
+  plugins: [react(), injectConfig(), e2eIdentityPlugin(e2eService)],
   // One dev cache per port, so a developer's server can run beside another. An e2e run gets its own cache directory.
-  cacheDir: e2eCacheDir('web', `node_modules/.vite-${port}`),
+  cacheDir: e2eCacheDir(e2eService, `node_modules/.vite-${port}`),
   server: {
     host: 'localhost',
     port,

@@ -31,9 +31,11 @@ describe('statusText', () => {
     expect(text).not.toContain('nope');
   });
 
-  it('a sketch in the part is said to be checked as stored, not solved', () => {
+  it('a sketch in the part is said to be solved from its constraints, and never as checked against stored geometry', () => {
     const text = statusText({ ...base, status: 'ok', error: null, bodies: { f1: {} as never }, document: blockWithHolePart(emptyDocument()) });
-    expect(text).toContain('shown as stored');
+    expect(text).toContain('Sketches are solved from their constraints');
+    expect(text).not.toContain('stored geometry');
+    expect(text).not.toContain('no sketch solver');
   });
 
   it('a part with no sketch makes no sketch claim', () => {
