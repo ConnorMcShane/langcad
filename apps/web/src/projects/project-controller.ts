@@ -53,7 +53,7 @@ export type DialogState =
   | { readonly kind: 'unsaved'; readonly target: Target; readonly protection: 'kept' | 'unprotected' }
   /** HISTORY_UNAVAILABLE: the previous version cannot be kept. The user saves anyway, or not. */
   | { readonly kind: 'history'; readonly target: Target | null }
-  | { readonly kind: 'delete'; readonly id: string; readonly name: string; readonly current: boolean };
+  | { readonly kind: 'delete'; readonly id: string; readonly name: string; readonly current: boolean; readonly back: 'open' | null };
 
 export type NoticeAction = 'retry' | 'make-copy' | 'download' | 'new' | 'open' | 'review-copies';
 
@@ -206,8 +206,29 @@ export class ProjectController {
       }
       this.deps.lastProject.clear();
     }
+    // The browser can lose the last-project key when it dies (localStorage is written lazily). The newest project that
+    // has unsaved copies is then opened, so that the work is offered, not hidden behind a new untitled project.
+    const withCopies = await this.newestWithCopies();
+    if (withCopies) {
+      const r = await this.activate(withCopies);
+      if (r.ok) return;
+    }
     const fresh = await this.createNew();
     if (!fresh.ok) await this.enterUnprotected(this.storageReason(fresh.error), ['retry']);
+  }
+
+  /** The newest project that has unsaved copies, or null. Read only: nothing is changed in storage. */
+  private async newestWithCopies(): Promise<string | null> {
+    const repo = this.repo;
+    if (!repo) return null;
+    const listed = await repo.list();
+    if (!listed.ok) return null;
+    const newest = listed.value.slice().sort((a, b) => (a.modifiedAt < b.modifiedAt ? 1 : a.modifiedAt > b.modifiedAt ? -1 : 0));
+    for (const project of newest) {
+      const opened = await repo.open(project.id);
+      if (opened.ok && opened.value.copies.length > 0) return project.id;
+    }
+    return null;
   }
 
   // ---------- commands: the project ----------
@@ -327,11 +348,11 @@ export class ProjectController {
   }
 
   /** Asks for confirmation before a project is deleted. */
-  askDelete(id: string): void {
+  askDelete(id: string, back: 'open' | null = null): void {
     const row = this.state.list.rows.find((r) => r.id === id);
     const current = this.current?.id === id;
     const name = current ? this.deps.modelling.getState().document.name : (row?.name ?? 'this project');
-    this.patch({ dialog: { kind: 'delete', id, name, current } });
+    this.patch({ dialog: { kind: 'delete', id, name, current, back } });
   }
 
   /** Deletes a project and its unsaved copies. The open project is replaced by another project, or by a new one. */
@@ -367,7 +388,9 @@ export class ProjectController {
           deleted = false;
           this.notify('error', operationMessage(r.error), []);
         }
-        this.patch({ dialog: null });
+        // Back to the Open list when the question came from it.
+        const back = this.state.dialog?.kind === 'delete' ? this.state.dialog.back : null;
+        this.patch({ dialog: back === 'open' ? { kind: 'open' } : null });
       }
       await this.refreshList();
       return deleted;
@@ -539,6 +562,10 @@ export class ProjectController {
       return;
     }
     if (dialog?.kind === 'unsaved' || dialog?.kind === 'history') this.pendingTarget = null;
+    if (dialog?.kind === 'delete' && dialog.back === 'open') {
+      this.patch({ dialog: { kind: 'open' } });
+      return;
+    }
     this.patch({ dialog: null });
   }
 
@@ -655,6 +682,8 @@ export class ProjectController {
       this.notify('error', operationMessage(opened.error), ['new', 'retry']);
       return false;
     }
+    // The Open list has done its job once the project it chose is open.
+    if (this.state.dialog?.kind === 'open') this.patch({ dialog: null });
     return true;
   }
 
@@ -703,7 +732,8 @@ export class ProjectController {
     if (saved.status !== 'ok') {
       const newer = saved.error.code === 'NEWER_FORMAT';
       this.reason = newer ? 'this project was saved by a newer version of the app' : 'the saved file cannot be read';
-      this.patch({ mode: 'blocked', projectId: id, copies: opened.copies, previewCopyId: null, dialog: null });
+      // A dialog the user opened while the switch ran stays open: only the recovery panel is set here.
+      this.patch({ mode: 'blocked', projectId: id, copies: opened.copies, previewCopyId: null });
       const text = newer
         ? 'This project was saved by a newer version of the app, so it cannot be opened here. Nothing was changed.'
         : `This project cannot be read: its saved file is damaged. ${opened.notes.some((n) => n.includes('could not be kept')) ? 'A copy of the damaged file could not be kept.' : 'A copy of the damaged file was kept, and nothing was overwritten.'}`;
@@ -721,7 +751,8 @@ export class ProjectController {
       this.reason = 'this project is open in another tab';
     }
     const copies = opened.copies;
-    this.patch({ projectId: id, copies, previewCopyId: null, dialog: copies.length > 0 && session.value.writable ? { kind: 'recovery' } : null });
+    this.patch({ projectId: id, copies, previewCopyId: null });
+    if (copies.length > 0 && session.value.writable) this.patch({ dialog: { kind: 'recovery' } });
     if (opened.journal.state === 'pending') {
       this.notify('warn', 'Some unsaved edits could not be moved into recovery yet. They are kept, and offered next time.', []);
     }

@@ -116,6 +116,14 @@ function OpenDialog() {
   const q = query.trim().toLowerCase();
   const rows = q ? list.rows.filter((r) => r.name.toLowerCase().includes(q)) : list.rows;
 
+  // The list loads after the dialog opens, so the focus moves to the first project once it is there.
+  useEffect(() => {
+    if (list.loading || list.rows.length === 0) return;
+    const active = document.activeElement as HTMLElement | null;
+    const onClose = !active || active === document.body || (active.getAttribute('aria-label') ?? '').startsWith('Close ');
+    if (onClose) document.querySelector<HTMLElement>('[data-testid="open-dialog"] .project-row-open')?.focus();
+  }, [list.loading, list.rows.length]);
+
   return (
     <Frame title="Open project" titleId="open-project-title" modal testId="open-dialog" initialFocus="input[type='search'], .project-row-open" onEscape={() => projects.closeDialog()}>
       <div className="dialog-body project-list-body">
@@ -236,7 +244,7 @@ function ProjectListRow(props: {
         type="button"
         className="icon-only"
         aria-label={`Delete ${row.name}`}
-        onClick={() => projects.askDelete(row.id)}
+        onClick={() => projects.askDelete(row.id, 'open')}
       >
         ⌫
       </button>
@@ -328,7 +336,7 @@ function CopyRow(props: { copy: RecoveryCandidate; checked: boolean; onPick: () 
         }}
       >
         <span className="copy-name">{props.copy.project.document.name}</span>
-        <span className="copy-meta">Saved {formatWhen(props.copy.savedAt)}</span>
+        <span className="copy-meta">Autosaved {formatWhen(props.copy.savedAt)}</span>
       </button>
     </li>
   );
