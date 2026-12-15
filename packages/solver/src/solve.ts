@@ -6,7 +6,7 @@
 // reported in `redundant` and `partlyRedundant` and never changes the status.
 
 import { analyse } from './analysis';
-import { nameConflict, perturbedModel, rng, RESTARTS, type ConflictBudget } from './conflict';
+import { nameConflict, perturbedModel, rng, type ConflictBudget } from './conflict';
 import { maxResidual } from './equations';
 import { firstDegeneracy, MIN_SIZE, normaliseSweeps, VERIFY_TOL, type Degeneracy } from './geometry';
 import { lower, type Model } from './model';
@@ -25,7 +25,10 @@ export interface SolveOptions {
 }
 
 /** Time and solver-call budget for naming a conflict. Solves are on subsystems of at most MAX_NEIGHBOURHOOD constraints. */
-export const CONFLICT_BUDGET: ConflictBudget = { budgetMs: 400, maxSolves: 1500 };
+/** Perturbed starts for the full solve before any conflict is named. */
+const SOLVE_RESTARTS = 4;
+
+export const CONFLICT_BUDGET: ConflictBudget = { budgetMs: 400, maxSolves: 6000 };
 
 const now = (): number => performance.now();
 
@@ -81,7 +84,7 @@ export function solveSketch(mod: PgModule, sketch: SketchInput, options: SolveOp
     // A consistent sketch can fail to converge from the drawn geometry. Try perturbed starts before giving up; the
     // best end point is kept, and a verified one ends the search.
     const rnd = rng(4242);
-    for (let k = 0; a.resid > VERIFY_TOL && k < RESTARTS; k++) {
+    for (let k = 0; a.resid > VERIFY_TOL && k < SOLVE_RESTARTS; k++) {
       const b = attempt(mod, perturbedModel(model, rnd), [], false);
       if (b.resid < a.resid) a = b;
     }
@@ -108,11 +111,10 @@ export function solveSketch(mod: PgModule, sketch: SketchInput, options: SolveOp
   const solveMs = now() - ts;
 
   if (!chosen || chosen.resid > VERIFY_TOL || degenerate) {
+    // A collapsed solution is not a solution: conflict naming runs first, and the degeneracy is reported only when no
+    // conflict is confirmed.
     const resid = chosen ? chosen.resid : NaN;
-    if (degenerate && chosen && chosen.resid <= VERIFY_TOL) {
-      return degenerateResult(sketch, model, diagnostics, degenerate, { lowerMs, solveMs, t0 });
-    }
-    return inconsistentResult(mod, sketch, model, diagnostics, chosen, resid, { lowerMs, solveMs, t0 });
+    return inconsistentResult(mod, sketch, model, diagnostics, chosen, resid, degenerate, { lowerMs, solveMs, t0 });
   }
 
   const v = chosen.v;
@@ -264,35 +266,6 @@ interface Timing {
   readonly t0: number;
 }
 
-function degenerateResult(sketch: SketchInput, model: Model, diagnostics: Diagnostic[], d: Degeneracy, t: Timing): SolveResult {
-  const g = inputGeometry(sketch);
-  return {
-    status: 'failed',
-    solved: false,
-    dof: null,
-    consistent: true,
-    redundant: [],
-    partlyRedundant: [],
-    conflicting: [],
-    conflictMinimal: null,
-    inactive: model.inactive,
-    points: g.points,
-    radii: g.radii,
-    mobility: [],
-    residualMax: NaN,
-    diagnostics: [
-      ...diagnostics,
-      {
-        severity: 'error',
-        code: 'degenerate-geometry',
-        message: `The constraints can only be met by collapsing ${d.id} (${d.what}). The sketch is left unchanged. Give ${d.id} a size, or change the constraints that force it to zero.`,
-        constraintIds: [],
-        entityIds: [d.id],
-      },
-    ],
-    timings: { lowerMs: t.lowerMs, solveMs: t.solveMs, analyzeMs: 0, totalMs: now() - t.t0 },
-  };
-}
 
 function notConvergedMessage(reason: 'solve-limit' | 'time-limit' | 'no-evidence', resid: number): string {
   switch (reason) {
@@ -301,7 +274,7 @@ function notConvergedMessage(reason: 'solve-limit' | 'time-limit' | 'no-evidence
     case 'time-limit':
       return `The solver did not converge, and the search for a conflicting set stopped at its time limit (${CONFLICT_BUDGET.budgetMs} ms) before it could decide. No conflict was named. The sketch is left unchanged.`;
     case 'no-evidence':
-      return `The solver did not converge from the drawn geometry or from ${RESTARTS} other starting positions${Number.isFinite(resid) ? ` (largest remaining error ${resid.toExponential(2)})` : ''}. No conflicting set could be confirmed, so no constraint is named. The constraints may be consistent but hard to solve. The sketch is left unchanged.`;
+      return `The solver did not converge from the drawn geometry or from ${SOLVE_RESTARTS} other starting positions${Number.isFinite(resid) ? ` (largest remaining error ${resid.toExponential(2)})` : ''}. No conflicting set could be confirmed, so no constraint is named. The constraints may be consistent but hard to solve. The sketch is left unchanged.`;
   }
 }
 
@@ -316,6 +289,7 @@ function inconsistentResult(
   diagnostics: Diagnostic[],
   chosen: Attempt | null,
   resid: number,
+  degenerate: Degeneracy | null,
   t: Timing,
 ): SolveResult {
   const g = inputGeometry(sketch);
@@ -335,6 +309,14 @@ function inconsistentResult(
       message: `Constraints ${names.join(', ')} appear to conflict: several starting positions stopped at the same error, which cannot be reduced from there. This is local evidence, not a proof. Change the value of one, or delete one. The sketch is left unchanged.${note}`,
       constraintIds: conflicting,
       entityIds: [],
+    });
+  } else if (degenerate) {
+    out.push({
+      severity: 'error',
+      code: 'degenerate-geometry',
+      message: `The constraints can only be met by collapsing ${degenerate.id} (${degenerate.what}). No conflicting set was confirmed. The sketch is left unchanged. Give ${degenerate.id} a size, or change the constraints that force it to zero.`,
+      constraintIds: [],
+      entityIds: [degenerate.id],
     });
   } else {
     out.push({

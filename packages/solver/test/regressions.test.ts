@@ -9,7 +9,7 @@ import { loadPlanegcs } from '../src/planegcs';
 import { solveSketch } from '../src/solve';
 import { validateSketch, isValid } from '../src/validate';
 import type { DragFrame, Point2, SketchConstraint, SketchEntity, SketchInput, SolveResult } from '../src/types';
-import { arc, chain, con, line, pt, rectangle, sketch } from './fixtures';
+import { arc, chain, circle, con, line, pt, rectangle, sketch } from './fixtures';
 import { maxIndependent, type Geometry } from './independent';
 
 const modP = loadPlanegcs();
@@ -451,3 +451,193 @@ describe('round 2: arc end point diagnostics', () => {
     expect(isValid(validateSketch(arcAt(0.2)))).toBe(false);
   });
 });
+
+// ---- Round 3: named conflicts, including sets where the best end point collapses.
+function namedConflict(entities: SketchEntity[], cs: SketchConstraint[]): Promise<SolveResult> {
+  return modP.then((mod) => solveSketch(mod, sketch(entities, cs)));
+}
+
+describe('round 3: named conflicts, exact ids', () => {
+
+  test('perpendicular and a 45 degree angle between the same lines', async () => {
+    const r = await namedConflict(
+      [pt('A', 0, 0), pt('B', 10, 0), line('L1', 'A', 'B'), pt('C', 0, 5), pt('D', 3, 9), line('L2', 'C', 'D')],
+      [con({ kind: 'fixed', point: P('A') }, 'fA'), con({ kind: 'fixed', point: P('B') }, 'fB'), con({ kind: 'fixed', point: P('C') }, 'fC'),
+        con({ kind: 'perpendicular', a: 'L1', b: 'L2' }, 'perp'), con({ kind: 'angle', a: 'L1', b: 'L2', value: Math.PI / 4 }, 'ang')],
+    );
+    expect(r.status).toBe('over');
+    expect([...r.conflicting].sort()).toEqual(['ang', 'perp']);
+    expect(r.conflictMinimal).toBe(true);
+  });
+
+  test('parallel and perpendicular between two lines', async () => {
+    const r = await namedConflict(
+      [pt('A', 0, 0), pt('B', 10, 0), line('L1', 'A', 'B'), pt('C', 0, 5), pt('D', 3, 9), line('L2', 'C', 'D')],
+      [con({ kind: 'parallel', a: 'L1', b: 'L2' }, 'par'), con({ kind: 'perpendicular', a: 'L1', b: 'L2' }, 'perp')],
+    );
+    expect(r.status).toBe('over');
+    expect([...r.conflicting].sort()).toEqual(['par', 'perp']);
+  });
+
+  test('horizontal and vertical on one line', async () => {
+    const r = await namedConflict(
+      [pt('A', 0, 0), pt('B', 10, 0), line('L', 'A', 'B')],
+      [con({ kind: 'horizontal', line: 'L' }, 'h'), con({ kind: 'vertical', line: 'L' }, 'v')],
+    );
+    expect(r.status).toBe('over');
+    expect([...r.conflicting].sort()).toEqual(['h', 'v']);
+  });
+
+  test('two different angles between the same lines', async () => {
+    const r = await namedConflict(
+      [pt('A', 0, 0), pt('B', 10, 0), line('L1', 'A', 'B'), pt('C', 0, 5), pt('D', 3, 9), line('L2', 'C', 'D')],
+      [con({ kind: 'fixed', point: P('A') }, 'fA'), con({ kind: 'fixed', point: P('B') }, 'fB'), con({ kind: 'fixed', point: P('C') }, 'fC'),
+        con({ kind: 'angle', a: 'L1', b: 'L2', value: Math.PI / 6 }, 'a30'), con({ kind: 'angle', a: 'L1', b: 'L2', value: Math.PI / 3 }, 'a60')],
+    );
+    expect(r.status).toBe('over');
+    expect([...r.conflicting].sort()).toEqual(['a30', 'a60']);
+  });
+
+  test('two different lengths on one line', async () => {
+    const r = await namedConflict(
+      [pt('A', 0, 0), pt('B', 10, 0)],
+      [con({ kind: 'fixed', point: P('A') }, 'fA'), con({ kind: 'distance', a: P('A'), b: P('B'), value: 10 }, 'd10'), con({ kind: 'distance', a: P('A'), b: P('B'), value: 12 }, 'd12')],
+    );
+    expect(r.status).toBe('over');
+    expect([...r.conflicting].sort()).toEqual(['d10', 'd12']);
+  });
+
+  test('two different radii on one circle', async () => {
+    const r = await namedConflict(
+      [pt('O', 0, 0), circle('K', 'O', 6)],
+      [con({ kind: 'fixed', point: P('O') }, 'fO'), con({ kind: 'radius', entity: 'K', value: 5 }, 'r5'), con({ kind: 'radius', entity: 'K', value: 7 }, 'r7')],
+    );
+    expect(r.status).toBe('over');
+    expect([...r.conflicting].sort()).toEqual(['r5', 'r7']);
+  });
+
+  test('a rectangle whose opposite sides have different lengths', async () => {
+    const r = await namedConflict(
+      [pt('P0', 0, 0), pt('P1', 40, 0), pt('P2', 40, 25), pt('P3', 0, 25), line('s01', 'P0', 'P1'), line('s12', 'P1', 'P2'), line('s23', 'P2', 'P3'), line('s30', 'P3', 'P0')],
+      [con({ kind: 'fixed', point: P('P0') }, 'fix'), con({ kind: 'horizontal', line: 's01' }, 'h01'), con({ kind: 'vertical', line: 's12' }, 'v12'),
+        con({ kind: 'horizontal', line: 's23' }, 'h23'), con({ kind: 'vertical', line: 's30' }, 'v30'),
+        con({ kind: 'distance', a: P('P0'), b: P('P1'), value: 40 }, 'w40'), con({ kind: 'distance', a: P('P2'), b: P('P3'), value: 30 }, 'w30')],
+    );
+    expect(r.status).toBe('over');
+    // Minimal set: the two lengths, the bottom side, the right side and the left side. The top horizontal is not needed:
+    // with the left side vertical, a 40 mm bottom and a 30 mm top already cannot close, so it is left out.
+    expect([...r.conflicting].sort()).toEqual(['h01', 'v12', 'v30', 'w30', 'w40']);
+    expect(r.conflictMinimal).toBe(true);
+  });
+
+  test('a triangle with sides 10, 10 and 30', async () => {
+    const r = await namedConflict(
+      [pt('A', 0, 0), pt('B', 10, 0), pt('C', 5, 5), line('AB', 'A', 'B'), line('BC', 'B', 'C'), line('CA', 'C', 'A')],
+      [con({ kind: 'fixed', point: P('A') }, 'fix'), con({ kind: 'distance', a: P('A'), b: P('B'), value: 10 }, 'ab'),
+        con({ kind: 'distance', a: P('B'), b: P('C'), value: 10 }, 'bc'), con({ kind: 'distance', a: P('C'), b: P('A'), value: 30 }, 'ca')],
+    );
+    expect(r.status).toBe('over');
+    expect([...r.conflicting].sort()).toEqual(['ab', 'bc', 'ca']);
+    expect(r.conflictMinimal).toBe(true);
+  });
+});
+
+/**
+ * Planted-consistent sketch on a grid, so that horizontal, vertical, parallel, perpendicular, equal-length, angle,
+ * radius and equal-radius constraints all hold exactly at the planted geometry. Starts are far from it.
+ */
+function gridPlanted(rnd: () => number): { sketch: SketchInput; truth: Geometry } {
+  const n = 4 + Math.floor(rnd() * 4);
+  const truth: [number, number][] = [];
+  for (let i = 0; i < n; i++) truth.push([10 * Math.floor(rnd() * 4), 10 * Math.floor(rnd() * 4)]);
+  const lineEnds: [number, number][] = [];
+  const m = 3 + Math.floor(rnd() * 4);
+  for (let k = 0; k < m; k++) {
+    const i = Math.floor(rnd() * n);
+    const j = Math.floor(rnd() * n);
+    const d = Math.hypot(truth[i]![0] - truth[j]![0], truth[i]![1] - truth[j]![1]);
+    if (i !== j && d > 0) lineEnds.push([i, j]);
+  }
+  const circles: { c: number; r: number }[] = [];
+  const nc = Math.floor(rnd() * 3);
+  for (let k = 0; k < nc; k++) circles.push({ c: Math.floor(rnd() * n), r: rnd() < 0.5 ? 5 : 10 });
+
+  const ents: SketchEntity[] = [];
+  for (let i = 0; i < n; i++) {
+    if (i === 0) ents.push(pt('p0', truth[0]![0], truth[0]![1]));
+    else ents.push(pt(`p${i}`, (rnd() * 2 - 1) * 300, (rnd() * 2 - 1) * 300));
+  }
+  lineEnds.forEach(([i, j], k) => ents.push(line(`l${k}`, `p${i}`, `p${j}`)));
+  circles.forEach((c, k) => ents.push(circle(`c${k}`, `p${c.c}`, 1 + rnd() * 40)));
+
+  const cs: SketchConstraint[] = [con({ kind: 'fixed', point: P('p0') }, 'f0')];
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (rnd() < 0.4) {
+        const d = Math.hypot(truth[i]![0] - truth[j]![0], truth[i]![1] - truth[j]![1]);
+        if (d > 0) cs.push(con({ kind: 'distance', a: P(`p${i}`), b: P(`p${j}`), value: d }, `d${i}_${j}`));
+      }
+    }
+  }
+  const dir = (k: number) => {
+    const [i, j] = lineEnds[k]!;
+    return [truth[j]![0] - truth[i]![0], truth[j]![1] - truth[i]![1]] as const;
+  };
+  lineEnds.forEach((_, k) => {
+    const [dx, dy] = dir(k);
+    if (dy === 0 && rnd() < 0.8) cs.push(con({ kind: 'horizontal', line: `l${k}` }, `h${k}`));
+    if (dx === 0 && rnd() < 0.8) cs.push(con({ kind: 'vertical', line: `l${k}` }, `v${k}`));
+  });
+  for (let a = 0; a < lineEnds.length; a++) {
+    for (let b = a + 1; b < lineEnds.length; b++) {
+      const [ax, ay] = dir(a);
+      const [bx, by] = dir(b);
+      const cross = ax * by - ay * bx;
+      const dot = ax * bx + ay * by;
+      const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+      if (Math.abs(cross) < 1e-9 && rnd() < 0.7) cs.push(con({ kind: 'parallel', a: `l${a}`, b: `l${b}` }, `par${a}_${b}`));
+      if (Math.abs(dot) < 1e-9 && rnd() < 0.7) cs.push(con({ kind: 'perpendicular', a: `l${a}`, b: `l${b}` }, `perp${a}_${b}`));
+      if (Math.abs(cross) >= 1e-9 && Math.abs(dot) >= 1e-9 && rnd() < 0.3) {
+        cs.push(con({ kind: 'angle', a: `l${a}`, b: `l${b}`, value: Math.atan2(cross, dot) }, `ang${a}_${b}`));
+      }
+      if (Math.abs(la - lb) < 1e-9 && rnd() < 0.7) cs.push(con({ kind: 'equal', a: `l${a}`, b: `l${b}` }, `eql${a}_${b}`));
+    }
+  }
+  circles.forEach((c, k) => {
+    if (rnd() < 0.6) cs.push(con({ kind: 'radius', entity: `c${k}`, value: c.r }, `rad${k}`));
+  });
+  for (let a = 0; a < circles.length; a++) {
+    for (let b = a + 1; b < circles.length; b++) {
+      if (circles[a]!.r === circles[b]!.r && rnd() < 0.7) cs.push(con({ kind: 'equal', a: `c${a}`, b: `c${b}` }, `eqr${a}_${b}`));
+    }
+  }
+  const truthPoints: Record<string, Point2> = {};
+  truth.forEach((q, i) => (truthPoints[`p${i}`] = { x: q[0], y: q[1] }));
+  const truthRadii: Record<string, number> = {};
+  circles.forEach((c, k) => (truthRadii[`c${k}`] = c.r));
+  return { sketch: sketch(ents, cs), truth: { points: truthPoints, radii: truthRadii } };
+}
+
+test('round 3: 300 seeded grid-planted sketches with angle, parallel, perpendicular, H/V, equal and radius: zero false conflicts', async () => {
+  const mod = await modP;
+  const rnd = prng(20260615);
+  let falseConflicts = 0;
+  let solved = 0;
+  let badPlanted = 0;
+  const examples: string[] = [];
+  for (let t = 0; t < 300; t++) {
+    const { sketch: s, truth } = gridPlanted(rnd);
+    // The generator's own geometry must satisfy every constraint, or the case proves nothing.
+    if (maxIndependent(s, truth) > 1e-9) badPlanted++;
+    const r = solveSketch(mod, s);
+    if (r.status === 'over' || r.conflicting.length > 0) {
+      falseConflicts++;
+      if (examples.length < 3) examples.push(`case ${t}: ${JSON.stringify(r.conflicting)}`);
+    }
+    if (r.solved) solved++;
+  }
+  expect(badPlanted).toBe(0);
+  expect(examples).toEqual([]);
+  expect(falseConflicts).toBe(0);
+  expect(solved).toBeGreaterThanOrEqual(200);
+}, 300_000);

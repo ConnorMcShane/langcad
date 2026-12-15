@@ -1,7 +1,7 @@
 // Naming the constraints that cannot hold together.
 //
 // Evidence rule. A set of constraints is reported as conflicting only when the solver has positive local evidence:
-//   1. the drawn start and RESTARTS perturbed starts, each run with dogleg and with Levenberg-Marquardt, all end
+//   1. the drawn start and EVIDENCE_RESTARTS perturbed starts, then the incremental starts, each run with dogleg and with Levenberg-Marquardt, all end
 //      without reaching the verification tolerance, and
 //   2. the best of those end points is stationary: the gradient of the sum of squared residuals (J'r) is near zero
 //      while the residual is not. Nothing can be done locally from there.
@@ -20,15 +20,34 @@
 import { allRows, maxResidual } from './equations';
 import { lower, type Model } from './model';
 import { build, destroy, readVariables, runSolve, type PgModule } from './planegcs';
-import { VERIFY_TOL } from './geometry';
+import { firstDegeneracy, MIN_SIZE, normaliseSweeps, VERIFY_TOL } from './geometry';
 import type { Id, SketchConstraint, SketchEntity, SketchInput } from './types';
 
 /** Constraints in one checked set at most. Larger sets are not solved. */
 export const MAX_NEIGHBOURHOOD = 40;
 /** Seeds tried before giving up. */
 const MAX_SEEDS = 12;
-/** Perturbed starts tried after the drawn one, per check. */
-export const RESTARTS = 4;
+/**
+ * Perturbed starts tried after the drawn one, per evidence check (each with dogleg and Levenberg-Marquardt). Several
+ * starts were needed: with 5 or 12, planted-consistent sketches still produced stationary local minima and false
+ * conflicts; with 24 the grid fuzz (300 cases) gives none.
+ */
+export const EVIDENCE_RESTARTS = 24;
+/** Sets whose solutions (without one constraint each) start further evidence checks. */
+const INCREMENTAL_STARTS = 12;
+/**
+ * Incremental starts cost one sub-set search per constraint, so they run only on sets this small. Large sets keep the
+ * random starts alone, which keeps the 300-line conflict inside its time limit.
+ */
+const INCREMENTAL_MAX_CONSTRAINTS = 40;
+/** Starts per sub-set when looking for its solution to seed the full set. */
+const SUB_STARTS = 4;
+/** A stable small number per constraint, to vary the sub-set starts. */
+function k0(c: SketchConstraint): number {
+  let h = 0;
+  for (const ch of c.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
 /** Stationarity: |J'r| must be at most this times (1 + |J| |r|). */
 const STATIONARY_TOL = 1e-6;
 
@@ -98,23 +117,207 @@ export function perturbedModel(model: Model, rnd: () => number): Model {
   };
 }
 
-/** True when the gradient of the sum of squared residuals at v is near zero while the residual is not. */
-export function stationaryAt(model: Model, v: Float64Array): boolean {
-  const g = new Float64Array(model.nVars);
+function dot(a: Float64Array, b: Float64Array): number {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += a[i]! * b[i]!;
+  return s;
+}
+
+/**
+ * True when the gradient of the sum of squared residuals at v is near zero while the residual is not. Rows whose
+ * constraint id satisfies `isSize` are not residuals of the sketch: they fix a size for the test (see collapsedVerdict).
+ * Their gradients define the directions the stationarity is measured off, so a point is stationary on the set where
+ * the sizes hold, whatever the multipliers on the size rows are.
+ */
+export function stationaryAt(model: Model, v: Float64Array, isSize?: (cid: string) => boolean): boolean {
+  const n = model.nVars;
+  const g = new Float64Array(n);
+  const sizeGrads: Float64Array[] = [];
   let rn = 0;
   let jf = 0;
-  for (const { row } of allRows(model, v)) {
+  for (const { cid, row } of allRows(model, v)) {
     rn += row.value * row.value;
+    if (isSize?.(cid)) {
+      const sg = new Float64Array(n);
+      for (let k = 0; k < row.cols.length; k++) sg[row.cols[k]!] = sg[row.cols[k]!]! + row.vals[k]!;
+      sizeGrads.push(sg);
+    }
     for (let k = 0; k < row.cols.length; k++) {
       const val = row.vals[k]!;
-      g[row.cols[k]!] = g[row.cols[k]!]! + row.value * val;
       jf += val * val;
+      if (!isSize?.(cid)) g[row.cols[k]!] = g[row.cols[k]!]! + row.value * val;
     }
   }
-  let gn = 0;
-  for (const x of g) gn += x * x;
-  return Math.sqrt(gn) <= STATIONARY_TOL * (1 + Math.sqrt(jf) * Math.sqrt(rn));
+  // Orthonormal basis of the size gradients, then remove their span from the gradient.
+  const basis: Float64Array[] = [];
+  for (const sg of sizeGrads) {
+    const w = Float64Array.from(sg);
+    for (const q of basis) {
+      const d = dot(w, q);
+      for (let i = 0; i < n; i++) w[i] = w[i]! - d * q[i]!;
+    }
+    const wn = Math.sqrt(dot(w, w));
+    if (wn > 1e-12 * (1 + Math.sqrt(dot(sg, sg)))) {
+      for (let i = 0; i < n; i++) w[i] = w[i]! / wn;
+      basis.push(w);
+    }
+  }
+  for (const q of basis) {
+    const d = dot(g, q);
+    for (let i = 0; i < n; i++) g[i] = g[i]! - d * q[i]!;
+  }
+  return Math.sqrt(dot(g, g)) <= STATIONARY_TOL * (1 + Math.sqrt(jf) * Math.sqrt(rn));
 }
+
+/**
+ * The same model started from another model's solution: points and curves are matched by id, and anything the other
+ * model does not have keeps its drawn value.
+ */
+function startFromSolution(model: Model, sub: Model, vSub: Float64Array): Model {
+  const x0 = Float64Array.from(model.x0);
+  const pts = new Map(sub.points.map((p) => [p.id, p.xi] as const));
+  for (const p of model.points) {
+    const j = pts.get(p.id);
+    if (j !== undefined) {
+      x0[p.xi] = vSub[j]!;
+      x0[p.xi + 1] = vSub[j + 1]!;
+    }
+  }
+  const crv = new Map(sub.curves.map((c) => [c.id, c.r] as const));
+  for (const c of model.curves) {
+    const j = crv.get(c.id);
+    if (j !== undefined) x0[c.r] = vSub[j]!;
+  }
+  return { ...model, x0, points: model.points.map((p) => ({ ...p, x0: x0[p.xi]!, y0: x0[p.xi + 1]! })) };
+}
+
+/** Sum of squared residuals at x. */
+function costOf(model: Model, x: Float64Array): number {
+  let f = 0;
+  for (const { row } of allRows(model, x)) f += row.value * row.value;
+  return f;
+}
+
+/** Solves M d = b by Gaussian elimination with partial pivoting. M is n by n, row-major, and is overwritten. */
+function solveDense(M: Float64Array, b: Float64Array, n: number): Float64Array {
+  const x = Float64Array.from(b);
+  for (let k = 0; k < n; k++) {
+    let p = k;
+    for (let i = k + 1; i < n; i++) if (Math.abs(M[i * n + k]!) > Math.abs(M[p * n + k]!)) p = i;
+    if (p !== k) {
+      for (let j = 0; j < n; j++) {
+        const t = M[k * n + j]!;
+        M[k * n + j] = M[p * n + j]!;
+        M[p * n + j] = t;
+      }
+      const t = x[k]!;
+      x[k] = x[p]!;
+      x[p] = t;
+    }
+    const piv = M[k * n + k]!;
+    if (piv === 0) continue;
+    for (let i = k + 1; i < n; i++) {
+      const f = M[i * n + k]! / piv;
+      if (f === 0) continue;
+      for (let j = k; j < n; j++) M[i * n + j] = M[i * n + j]! - f * M[k * n + j]!;
+      x[i] = x[i]! - f * x[k]!;
+    }
+  }
+  for (let i = n - 1; i >= 0; i--) {
+    let s = x[i]!;
+    for (let j = i + 1; j < n; j++) s -= M[i * n + j]! * x[j]!;
+    const piv = M[i * n + i]!;
+    x[i] = piv === 0 ? 0 : s / piv;
+  }
+  return x;
+}
+
+/**
+ * A start where each collapsing size holds at its target: a line's end point sits at the target length in a random
+ * direction from its start, a curve's radius is the target. Everything else keeps the collapsed values.
+ */
+function sizedStart(
+  m: Model,
+  collapsed: Float64Array,
+  sizes: readonly { kind: 'distance' | 'radius'; entity: Id; a?: Id; b?: Id; drawn: number }[],
+  target: SizeTarget,
+  rnd: () => number,
+): Float64Array {
+  const x = Float64Array.from(collapsed);
+  for (const z of sizes) {
+    const t = target(z);
+    if (z.kind === 'distance') {
+      const ia = m.points[m.pointIndex.get(z.a!)!]!.xi;
+      const ib = m.points[m.pointIndex.get(z.b!)!]!.xi;
+      const phi = rnd() * 2 * Math.PI;
+      x[ib] = x[ia]! + t * Math.cos(phi);
+      x[ib + 1] = x[ia + 1]! + t * Math.sin(phi);
+    } else {
+      const ci = m.curveIndex.get(z.entity)!;
+      x[m.curves[ci]!.r] = t;
+    }
+  }
+  return x;
+}
+
+/**
+ * Damped Gauss-Newton on the sum of squared residuals, from v. Dense, for sets of at most MAX_NEIGHBOURHOOD constraints.
+ * Used to bring a candidate to a stationary point before the stationarity test: the solver's own stopping rule can
+ * leave a residual gradient that is not zero, and the test must not depend on where the solver happened to stop.
+ */
+function refine(model: Model, v: Float64Array, iters = 30): Float64Array {
+  const n = model.nVars;
+  let x = Float64Array.from(v);
+  let f = costOf(model, x);
+  let mu = 1e-3;
+  for (let it = 0; it < iters; it++) {
+    const A = new Float64Array(n * n);
+    const g = new Float64Array(n);
+    for (const { row } of allRows(model, x)) {
+      for (let i = 0; i < row.cols.length; i++) {
+        const ci = row.cols[i]!;
+        g[ci] = g[ci]! + row.vals[i]! * row.value;
+        for (let j = 0; j < row.cols.length; j++) A[ci * n + row.cols[j]!] = A[ci * n + row.cols[j]!]! + row.vals[i]! * row.vals[j]!;
+      }
+    }
+    let gn = 0;
+    for (const q of g) gn += q * q;
+    if (Math.sqrt(gn) < 1e-13) break;
+    let accepted = false;
+    for (let tries = 0; tries < 12 && !accepted; tries++) {
+      const M = Float64Array.from(A);
+      for (let i = 0; i < n; i++) M[i * n + i] = M[i * n + i]! + mu * (1 + A[i * n + i]!) + 1e-12;
+      const rhs = Float64Array.from(g, (q) => -q);
+      const d = solveDense(M, rhs, n);
+      const xt = Float64Array.from(x, (xi, i) => xi + d[i]!);
+      const ft = costOf(model, xt);
+      if (Number.isFinite(ft) && ft < f) {
+        x = xt;
+        f = ft;
+        mu = Math.max(mu * 0.3, 1e-12);
+        accepted = true;
+      } else {
+        mu *= 10;
+      }
+    }
+    if (!accepted) break;
+  }
+  return x;
+}
+
+/** Sizes tried on a ladder when a best end point collapses: the drawn size times each factor. */
+/**
+ * Size targets tried on the ladder: the drawn size times each relative factor, then absolute sizes in mm. The absolute
+ * part matters because a drawn size can be far from a legitimate one (random starts draw long lines).
+ */
+const SIZE_FACTORS = [1e-3, 1, 0.5, 2, 0.1, 10, 0.02, 50];
+const SIZE_ABSOLUTE_MM = [0.01, 0.1, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
+type SizeTarget = (z: { drawn: number }) => number;
+const SIZE_LADDER: SizeTarget[] = [
+  ...SIZE_FACTORS.map((f) => (z: { drawn: number }) => f * z.drawn),
+  ...SIZE_ABSOLUTE_MM.map((mm) => () => mm),
+];
+const SIZE_PREFIX = '__size';
 
 /** Entity ids a constraint refers to directly (not through lines or circles). */
 export function refsOf(k: SketchConstraint['constraint']): Id[] {
@@ -214,6 +417,12 @@ class Search {
     return { entities: this.sketch.entities.filter((e) => ids.has(e.id)), constraints: cs };
   }
 
+  /** Damped Gauss-Newton refinement of an end point (see refine). */
+  polish(model: Model, v: Float64Array): Float64Array {
+    this.solves++;
+    return refine(model, v);
+  }
+
   /**
    * Evidence for a set: 'consistent' when some start converges, 'conflict' when none does and the best end point is
    * stationary, otherwise 'unknown'. The budget ends a check early with 'unknown'.
@@ -222,7 +431,7 @@ class Search {
     const model = lower(this.subsketch(cs));
     const rnd = rng(cs.length * 7919 + 17);
     let best: { resid: number; v: Float64Array } | null = null;
-    for (let k = 0; k <= RESTARTS; k++) {
+    for (let k = 0; k <= EVIDENCE_RESTARTS; k++) {
       const m = k === 0 ? model : perturbedModel(model, rnd);
       for (const alg of ['dogleg', 'levenberg-marquardt'] as const) {
         if (this.exhausted()) return 'unknown';
@@ -232,11 +441,132 @@ class Search {
         const v = readVariables(b, m);
         destroy(b);
         const r = maxResidual(model, v);
-        if (r <= VERIFY_TOL) return 'consistent';
+        const vn = Float64Array.from(v);
+        normaliseSweeps(model, vn);
+        // A converged end point that collapses a curve (zero-length line, zero radius) satisfies the equations but is not
+        // a solution. It becomes the candidate for the collapse path.
+        if (r <= VERIFY_TOL && firstDegeneracy(model, vn) === null) return 'consistent';
         if (!best || r < best.resid) best = { resid: r, v };
       }
     }
-    return best && stationaryAt(model, best.v) ? 'conflict' : 'unknown';
+    // Incremental starts: the solution of the set without one constraint, used as the start for the full set. Random
+    // starts can share one stationary local minimum; these starts sit near the constraints' common geometry.
+    const incremental = cs.length <= INCREMENTAL_MAX_CONSTRAINTS ? cs.slice(0, INCREMENTAL_STARTS) : [];
+    for (const c of incremental) {
+      if (this.exhausted()) return 'unknown';
+      const sub = cs.filter((x) => x !== c);
+      const mSub0 = lower(this.subsketch(sub));
+      // The sub-set's own solution, found from a few starts; the first non-degenerate one is used.
+      let vSub: Float64Array | null = null;
+      const subRnd = rng(cs.length * 104729 + k0(c));
+      for (let j = 0; j < SUB_STARTS && vSub === null; j++) {
+        const mSub = j === 0 ? mSub0 : perturbedModel(mSub0, subRnd);
+        for (const alg of ['levenberg-marquardt', 'dogleg'] as const) {
+          if (this.exhausted()) return 'unknown';
+          this.solves++;
+          const b0 = build(this.mod, mSub);
+          runSolve(b0, alg);
+          const v0 = readVariables(b0, mSub);
+          destroy(b0);
+          const vn0 = Float64Array.from(v0);
+          normaliseSweeps(mSub0, vn0);
+          if (maxResidual(mSub0, v0) <= VERIFY_TOL && firstDegeneracy(mSub0, vn0) === null) {
+            vSub = v0;
+            break;
+          }
+        }
+      }
+      if (vSub === null) continue;
+      const start = startFromSolution(model, mSub0, vSub);
+      for (const alg of ['dogleg', 'levenberg-marquardt'] as const) {
+        if (this.exhausted()) return 'unknown';
+        this.solves++;
+        const b = build(this.mod, start);
+        runSolve(b, alg);
+        const v = readVariables(b, start);
+        destroy(b);
+        const vn = Float64Array.from(v);
+        normaliseSweeps(model, vn);
+        const r = maxResidual(model, v);
+        if (r <= VERIFY_TOL && firstDegeneracy(model, vn) === null) return 'consistent';
+        if (!best || r < best.resid) best = { resid: r, v };
+      }
+    }
+    if (!best) return 'unknown';
+    const vv = this.polish(model, best.v);
+    normaliseSweeps(model, vv);
+    const degenerate = firstDegeneracy(model, vv) !== null;
+    if (!degenerate && maxResidual(model, vv) <= VERIFY_TOL) return 'consistent';
+    if (!degenerate) return stationaryAt(model, vv) ? 'conflict' : 'unknown';
+    return this.collapsedVerdict(cs, model, vv);
+  }
+
+  /**
+   * The best end point collapses a line or a curve, where the Jacobian is singular and stationarity says nothing. The
+   * collapsing sizes are fixed at the drawn size times each ladder factor (one factor for all of them at a time). For
+   * every factor the sized system must have no solution, and its best end point must be non-degenerate and stationary
+   * on the set where the sizes hold. The size rows are never reported: they are only a way to ask whether the
+   * constraints can hold at a non-collapsed size. A factor that has a solution means the sizes must change, so no
+   * conflict is claimed. The ladder samples sizes; it does not prove that no other size works.
+   */
+  private collapsedVerdict(cs: readonly SketchConstraint[], model: Model, v: Float64Array): Verdict {
+    const sizes: { kind: 'distance' | 'radius'; entity: Id; a?: Id; b?: Id; drawn: number }[] = [];
+    for (const l of model.lines) {
+      const pa = model.points[l.a]!, pb = model.points[l.b]!;
+      const len = Math.hypot(v[pb.xi]! - v[pa.xi]!, v[pb.xi + 1]! - v[pa.xi + 1]!);
+      if (len < MIN_SIZE) {
+        const drawn = Math.hypot(model.x0[pb.xi]! - model.x0[pa.xi]!, model.x0[pb.xi + 1]! - model.x0[pa.xi + 1]!);
+        sizes.push({ kind: 'distance', entity: l.id, a: pa.id, b: pb.id, drawn });
+      }
+    }
+    for (const c of model.curves) {
+      if (!(v[c.r]! >= MIN_SIZE)) sizes.push({ kind: 'radius', entity: c.id, drawn: model.x0[c.r]! });
+    }
+    if (sizes.length === 0 || sizes.some((z) => !(z.drawn > MIN_SIZE))) return 'unknown';
+    // A factor whose best end point still collapses is skipped: the sized geometry is not checkable there. At least one
+    // factor must be checked non-degenerately, so a collapse alone is never enough.
+    let checked = 0;
+    for (const [k, target] of SIZE_LADDER.entries()) {
+      if (this.exhausted()) return 'unknown';
+      const extra: SketchConstraint[] = sizes.map((z, i) => ({
+        id: `${SIZE_PREFIX}${i}`,
+        enabled: true,
+        constraint: z.kind === 'distance'
+          ? { kind: 'distance', a: { entity: z.a!, point: 'self' }, b: { entity: z.b!, point: 'self' }, value: target(z) }
+          : { kind: 'radius', entity: z.entity, value: target(z) },
+      }));
+      const m = lower(this.subsketch([...cs, ...extra]));
+      let best: { resid: number; v: Float64Array } | null = null;
+      for (const alg of ['dogleg', 'levenberg-marquardt'] as const) {
+        if (this.exhausted()) return 'unknown';
+        this.solves++;
+        const b = build(this.mod, m);
+        runSolve(b, alg);
+        const v2 = readVariables(b, m);
+        destroy(b);
+        const r = maxResidual(m, v2);
+        // A converged point is a sized solution only when it is non-degenerate: a collapsed line satisfies parallel and
+        // perpendicular at zero residual, and that says nothing about the sized set.
+        const vn2 = Float64Array.from(v2);
+        normaliseSweeps(m, vn2);
+        if (r <= VERIFY_TOL && firstDegeneracy(m, vn2) === null) return 'unknown';
+        if (!best || r < best.resid) best = { resid: r, v: v2 };
+      }
+      if (!best) return 'unknown';
+      let pv = this.polish(m, best.v);
+      normaliseSweeps(m, pv);
+      if (firstDegeneracy(m, pv) !== null) {
+        // The least-squares minimum collapses. Restart from a geometry where each collapsing size holds at its target,
+        // in a random direction, and refine from there; that minimum can be non-degenerate.
+        pv = refine(m, sizedStart(m, best.v, sizes, target, rng(k * 131 + 7)), 60);
+        normaliseSweeps(m, pv);
+      }
+      if (firstDegeneracy(m, pv) !== null) continue;
+      if (maxResidual(m, pv) <= VERIFY_TOL) return 'unknown';
+      if (!stationaryAt(m, pv, (cid) => cid.startsWith(SIZE_PREFIX))) return 'unknown';
+      checked++;
+    }
+    return checked > 0 ? 'conflict' : 'unknown';
   }
 
   /**
