@@ -11,7 +11,7 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
 | P2-05 top toolbar, features list, parts (includes P2-02b) | `p2-02b-feature-visuals` 1080e91 | author `a8cea2d239bab394b` | first version seen; changes asked for: one-line parameters, picking from the list in a dialog, plane names in the plane, cause of one failing section test. Then review |
-| P3-02 sketching in the app | own worktree, stacked on P2-01b, P3-05 and the P2-05 mode contract | `frontend-engineer` `a435ce95411636355` | building |
+| P3-02 sketching in the app | `p3-02-sketch-in-app` a4e4fac | author `a435ce95411636355` | first end-to-end path works (Sketch, draw, dimension, Finish, Extrude, volume checked). Now: lost clicks during a solve, solving only the open sketch, dragging, cancel, undo and reopen in the browser, view cube hit areas |
 | P3-05 then P3-06: dimension fixes, then constraint tools | `p3-05-dimension-toolbar`, was 32db6f6 | author `a803a81febc3e8a81` | building: shape names on buttons, edit an existing dimension, More menu, constraints |
 | P2-03b save, open, recover | `p2-03b-save-open` abae744 | `a037e882fdd6a02b0` | building |
 
@@ -87,6 +87,7 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | P2-05 | Layout from the user's screenshots: top toolbar by mode, one features list with default geometry, parts below, dialog box in the viewport, plane names | `frontend-engineer` | P2-02 | building |
 | P3-05 | Dimension tool (D) and edit box on the label; Onshape-style toolbar, one button per shape with a method dropdown (user request, 2026-12-15) | `frontend-engineer` | P3-01 | building |
 | P3-06 | Constraint tools in the sketch toolbar, as in Onshape: coincident, parallel, perpendicular, tangent, equal, horizontal, vertical, midpoint, symmetric, concentric, fix | `frontend-engineer` | P3-02, P3-05 | building |
+| P3-07 | Sketch on a flat face of the solid, and have it follow that face when the part changes. The document refuses face planes today (`planeFrame` in regen/features.ts) | `parametric-engineer` | P3-02 | blocked |
 | P2-04 | Warn when a cut no longer touches the body; today the hole vanishes and the status still says all features are built | `kernel-engineer` | P2-01b | blocked |
 | OPS-03 | Solver test "300-line chain" fails when the machine is busy (1452 ms against 1000). Measure it in a way that load does not break. Delete the stray `packages/document/tests/units-and-names.test.ts-e` | `solver-engineer` | a free slot | ready |
 | P6-04 | Chat follow-ups: "Earlier messages were sent to X" also shows when they were included but nothing was sent yet; keep the conversation and draft across a reload; test with real cloud keys once the user adds them | `ai-engineer` | a free slot | ready |
