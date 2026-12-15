@@ -94,3 +94,9 @@ Opus does not take over the coding at any step.
 ```
 grep -rhoE '"model":"claude-[^"]+"' ~/.claude/projects/*sketch-studio-3d*/*/subagents/ | sort | uniq -c
 ```
+
+## Shared places
+
+- The scratchpad is shared. Put the mission id in every log and probe file name, or two agents write into one file and the evidence is mixed.
+- Edit only under your own worktree path. A stray edit in the main checkout reaches the user's live app.
+- A new worktree may start from another branch. Check `git log -1` against `main`, and create a branch from `main` rather than resetting one that holds commits.

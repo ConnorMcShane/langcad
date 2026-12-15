@@ -1,0 +1,27 @@
+{
+  "name": "@cad/persistence",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Headless project storage: IndexedDB repository, autosave controller, recovery, project files and single-writer tab lock. Builds on the envelope and store in @cad/document.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run && playwright test -c playwright.config.ts",
+    "test:unit": "vitest run",
+    "test:browser": "playwright test -c playwright.config.ts"
+  },
+  "dependencies": {
+    "@cad/config": "*",
+    "@cad/document": "*",
+    "idb": "^8.0.4"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.9",
+    "vite": "^8.0.0"
+  }
+}

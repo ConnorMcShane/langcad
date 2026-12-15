@@ -16,6 +16,15 @@ export interface ProjectSummary {
 export interface ProjectRecord extends ProjectSummary {
   /** The serialized envelope, from serializeProject. */
   readonly text: string;
+  /**
+   * Optional. Revision of the last explicit save, and the checksum of the saved document. Stored in
+   * the same record as the text, so one atomic write covers both, and a crash cannot leave them apart.
+   * Records written before these fields existed have neither.
+   */
+  readonly savedRevision?: number;
+  readonly savedChecksum?: string;
+  /** Optional. The writer session that made the last explicit save. Revisions are only compared within one session. */
+  readonly savedSessionId?: string;
 }
 
 export interface AutosaveRecord {

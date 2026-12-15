@@ -11,6 +11,7 @@
     "packages/config",
     "packages/document",
     "packages/kernel",
+    "packages/persistence",
     "packages/solver"
   ],
   "engines": {
