@@ -141,7 +141,10 @@ async function main(): Promise<void> {
       const outTokens = usage?.outputTokens ?? 0;
       const genSeconds = (end - firstAt) / 1000;
       const tps = outTokens > 0 && genSeconds > 0 ? outTokens / genSeconds : 0;
-      results.streamedReply = { text: textOf(events).trim(), outputTokens: outTokens, tokensPerSecond: Math.round(tps * 10) / 10, finish: events.find((e) => e.type === 'finish') };
+      const counts: Record<string, number> = {};
+      for (const e of events) counts[e.type] = (counts[e.type] ?? 0) + 1;
+      const reasoning = events.map((e) => (e.type === "reasoning_delta" ? e.text : "")).join("");
+      results.streamedReply = { eventCounts: counts, reasoningChars: reasoning.length, reasoningPreview: reasoning.slice(0, 200), text: textOf(events).trim(), outputTokens: outTokens, tokensPerSecond: Math.round(tps * 10) / 10, finish: events.find((e) => e.type === 'finish') };
       log('1 stream', `"${textOf(events).trim()}" (${outTokens} tokens, ${Math.round(tps * 10) / 10} tok/s)`);
     }
 

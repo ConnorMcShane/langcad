@@ -152,6 +152,11 @@ class ChatReducer implements StreamReducer {
     }
     const u = chunk.usage as { prompt_tokens?: number; completion_tokens?: number } | undefined;
     if (u) this.usage = { inputTokens: u.prompt_tokens, outputTokens: u.completion_tokens };
+    // llama-server also reports its own counts in "timings" on the final chunks. Use them when usage is absent.
+    const t = chunk.timings as { prompt_n?: number; predicted_n?: number } | undefined;
+    if (t && !u && (typeof t.prompt_n === "number" || typeof t.predicted_n === "number")) {
+      this.usage = { inputTokens: t.prompt_n, outputTokens: t.predicted_n };
+    }
     return out;
   }
 

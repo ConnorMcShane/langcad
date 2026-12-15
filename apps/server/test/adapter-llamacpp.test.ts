@@ -118,3 +118,19 @@ describe('llama.cpp: outbound mapping', () => {
     expect(body.response_format).toMatchObject({ type: 'json_schema' });
   });
 });
+
+describe('llama.cpp: token counts', () => {
+  it('takes token counts from llama-server timings when the chunk has no usage object', async () => {
+    const text = [
+      'data: {"model":"gemma","choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":null}]}',
+      '',
+      'data: {"model":"gemma","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"timings":{"prompt_n":21,"predicted_n":7,"predicted_per_second":30.5}}',
+      '',
+      'data: [DONE]',
+      '',
+    ].join('\n');
+    const { p } = provider([() => sseResponse(text)]);
+    const res = await collect('gemma-4-e4b', p.stream({ model: 'gemma-4-e4b', messages: [user('go')] }));
+    expect(res.usage).toEqual({ inputTokens: 21, outputTokens: 7 });
+  });
+});
