@@ -9,11 +9,11 @@ function fakeKeychain(initial: { value?: string } = {}) {
   const access: KeychainAccess = {
     exists: async () => {
       state.exists += 1;
-      return state.value !== undefined;
+      return state.value !== undefined ? 'present' : 'absent';
     },
     read: async () => {
       state.read += 1;
-      return state.value;
+      return state.value !== undefined ? { kind: 'value', value: state.value } : { kind: 'absent' };
     },
   };
   return { access, state };
@@ -120,17 +120,86 @@ describe('the macOS access never asks for the secret when only presence is neede
       calls.push(args);
       return { ok: true, stdout: args.includes('-w') ? 'sk-fake-KEY-121212121\n' : 'attributes only' };
     });
-    expect(await access.exists('svc', 'openai')).toBe(true);
+    expect(await access.exists('svc', 'openai')).toBe('present');
     expect(calls[0]).toEqual(['find-generic-password', '-s', 'svc', '-a', 'openai']);
-    expect(await access.read('svc', 'openai')).toBe('sk-fake-KEY-121212121');
+    expect(await access.read('svc', 'openai')).toEqual({ kind: 'value', value: 'sk-fake-KEY-121212121' });
     expect(calls[1]).toEqual(['find-generic-password', '-s', 'svc', '-a', 'openai', '-w']);
   });
 
-  it('treats a failed or empty answer as absent', async () => {
+  it('treats a failure with no exit status as unavailable, and an empty value as absent', async () => {
     const access = keychainAccess(async () => ({ ok: false, stdout: '' }));
-    expect(await access.exists('svc', 'openai')).toBe(false);
-    expect(await access.read('svc', 'openai')).toBeUndefined();
+    expect(await access.exists('svc', 'openai')).toBe('unavailable');
+    expect(await access.read('svc', 'openai')).toEqual({ kind: 'unavailable' });
     const empty = keychainAccess(async () => ({ ok: true, stdout: '\n' }));
-    expect(await empty.read('svc', 'openai')).toBeUndefined();
+    expect(await empty.read('svc', 'openai')).toEqual({ kind: 'absent' });
+  });
+});
+
+describe('a locked or denied Keychain is not reported as no key (item 9)', () => {
+  // The security tool exits 44 when the item is not found. Any other failure means the item could not be asked about.
+  const exitWith = (code: number) => async () => ({ ok: false, stdout: '', code });
+
+  it('maps exit 44 to absent, and an exit status of 0 to present, from the attributes-only call', async () => {
+    expect(await keychainAccess(exitWith(44)).exists('svc', 'openai')).toBe('absent');
+    expect(await keychainAccess(async () => ({ ok: true, stdout: 'attrs' })).exists('svc', 'openai')).toBe('present');
+  });
+
+  it('maps a locked Keychain (36), denied access (51) and a cancelled prompt (128) to unavailable', async () => {
+    for (const code of [36, 51, 128]) {
+      expect(await keychainAccess(exitWith(code)).exists('svc', 'openai'), `exit ${code}`).toBe('unavailable');
+    }
+    expect(await keychainAccess(async () => ({ ok: false, stdout: '' })).exists('svc', 'openai')).toBe('unavailable');
+  });
+
+  it('reads the value only through the -w call, and reports unavailable for a locked read', async () => {
+    const calls: string[][] = [];
+    const locked = keychainAccess(async (args) => {
+      calls.push(args);
+      return { ok: false, stdout: '', code: 36 };
+    });
+    expect(await locked.read('svc', 'openai')).toEqual({ kind: 'unavailable' });
+    expect(calls[0]).toContain('-w');
+  });
+
+  it('a locked Keychain makes the provider unavailable with a distinct reason, and the key store says so', async () => {
+    const store = createKeyStore({ env: {}, keychainService: 'svc', keychain: keychainAccess(exitWith(36)) });
+    expect(await store.status('anthropic')).toBe('unavailable');
+    expect(await store.lookup('anthropic')).toBeUndefined();
+    expect(store.missingReason('anthropic')).toBe('unavailable');
+  });
+
+  it('a denied read on use reports unavailable, not absent', async () => {
+    const store = createKeyStore({
+      env: {},
+      keychainService: 'svc',
+      keychain: { exists: async () => 'present', read: async () => ({ kind: 'unavailable' }) },
+    });
+    expect(await store.status('openai')).toBe('keychain');
+    expect(await store.lookup('openai')).toBeUndefined();
+    expect(store.missingReason('openai')).toBe('unavailable');
+  });
+
+  it('an absent item reports absent, not unavailable', async () => {
+    const store = createKeyStore({ env: {}, keychainService: 'svc', keychain: keychainAccess(exitWith(44)) });
+    expect(await store.status('openai')).toBe('none');
+    expect(store.missingReason('openai')).toBe('absent');
+  });
+
+  it('an unavailable result is rechecked after the interval, like an absent one', async () => {
+    let code = 36;
+    let clock = 0;
+    const store = createKeyStore({
+      env: {},
+      keychainService: 'svc',
+      absentRecheckMs: 1_000,
+      now: () => clock,
+      keychain: keychainAccess(async () => ({ ok: false, stdout: '', code })),
+    });
+    expect(await store.status('openai')).toBe('unavailable');
+    code = 44;
+    clock = 500;
+    expect(await store.status('openai')).toBe('unavailable'); // still within the interval
+    clock = 1_001;
+    expect(await store.status('openai')).toBe('none');
   });
 });

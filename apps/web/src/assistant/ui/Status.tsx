@@ -54,6 +54,24 @@ export function NoKey({ provider }: { provider: 'anthropic' | 'openai' }) {
   );
 }
 
+export function KeychainLocked({ provider }: { provider: 'anthropic' | 'openai' }) {
+  const help = KEY_HELP[provider];
+  return (
+    <section className="assistant-card is-warning" aria-labelledby="assistant-keychain-title" data-testid="keychain-locked">
+      <h3 id="assistant-keychain-title">{help.name} key could not be read</h3>
+      <p>
+        The backend found that a key may be stored in the macOS Keychain, but the Keychain is locked or access to it was denied. This is not the
+        same as having no key. Unlock the Keychain, or allow the backend access to the item, then choose Check again.
+      </p>
+      <div className="assistant-actions-row">
+        <button type="button" className="btn" onClick={() => void getAssistantStore().getState().refresh()}>
+          Check again
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function LocalModelStatus() {
   const provider = useAssistant((s) => s.provider);
   const model = useAssistant((s) => s.model);
@@ -146,7 +164,9 @@ export function StatusArea() {
       );
     }
     const info = providers.find((p) => p.id === provider);
-    if (info && !info.available && (provider === 'anthropic' || provider === 'openai')) return <NoKey provider={provider} />;
+    if (info && !info.available && (provider === 'anthropic' || provider === 'openai')) {
+      return info.reason?.startsWith('Keychain') ? <KeychainLocked provider={provider} /> : <NoKey provider={provider} />;
+    }
   }
   const error = modelsError[provider];
   return (

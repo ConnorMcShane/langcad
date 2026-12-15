@@ -1,3 +1,13 @@
+.assistant {
+  /* Muted text for hints and captions. The shared --text-3 is below 4.5:1 on some assistant surfaces, so the assistant
+     sets its own values here, chosen to be at least 4.5:1 on every surface it uses, including the amber note. */
+  --assistant-muted: #959ead;
+}
+
+:root[data-theme='light'] .assistant {
+  --assistant-muted: #5a6376;
+}
+
 /* Assistant tab. Colours and sizes come from tokens.css, so both themes follow the rest of the app. */
 
 .visually-hidden {
@@ -95,7 +105,7 @@
   margin: 0;
   font-size: var(--fs-xs);
   line-height: 1.4;
-  color: var(--text-3);
+  color: var(--assistant-muted);
 }
 
 .assistant-hint.is-warning {
@@ -105,7 +115,7 @@
 .assistant-status-line {
   margin: 0;
   font-size: var(--fs-sm);
-  color: var(--text-3);
+  color: var(--assistant-muted);
 }
 
 .assistant-status-bar {
@@ -301,7 +311,7 @@
   border-radius: 3px;
   border: 1px solid var(--border-strong);
   font-size: 10px;
-  color: var(--text-3);
+  color: var(--assistant-muted);
 }
 
 .assistant-badge.is-error {
@@ -340,7 +350,7 @@
   align-items: center;
   gap: 2px;
   margin: 0;
-  color: var(--text-3);
+  color: var(--assistant-muted);
 }
 
 .assistant-dots {
@@ -407,7 +417,7 @@
   margin: 0;
   padding-left: 16px;
   font-size: var(--fs-sm);
-  color: var(--text-3);
+  color: var(--assistant-muted);
 }
 
 .assistant-error {
@@ -627,7 +637,7 @@
   border: 0;
   border-radius: 3px;
   background: transparent;
-  color: var(--text-3);
+  color: var(--assistant-muted);
   cursor: pointer;
 }
 
@@ -653,4 +663,32 @@
 
 .assistant-composer .assistant-hint[role='status'] {
   flex-basis: auto;
+}
+
+.assistant-muted-text {
+  margin: 0;
+  color: var(--assistant-muted);
+}
+
+.assistant-plain {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+
+.assistant-note-body {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.assistant-note-body p {
+  margin: 0;
+}
+
+.assistant-list-action {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
 }

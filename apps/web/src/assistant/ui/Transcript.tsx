@@ -1,18 +1,32 @@
 // The conversation. It is the scroll container, so it can keep the newest text in view while a reply streams.
 // It is not a live region: a screen reader hears about a reply once it finishes, through the panel's announcer.
 
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { EmptyState } from '../../ui/EmptyState';
+import { DEV_FAULT_MARKER, isCloud } from '../domain/config';
 import type { ChatMessage } from '../domain/model';
+import { mayBeSentTo } from '../domain/sharing';
+import type { ProviderChoice } from '../protocol/responses';
 import { useAssistant, getAssistantStore } from '../store';
+import { ErrorBoundary } from './ErrorBoundary';
 import { Markdown } from './Markdown';
 import { RetryIcon } from './icons';
+
+const COMPANY: Record<ProviderChoice, string> = { llamacpp: 'this Mac', anthropic: 'Anthropic', openai: 'OpenAI' };
+
+interface RowProps {
+  message: ChatMessage;
+  canRetry: boolean;
+  /** Set when the current cloud provider may not receive this message. It is then marked as not shared. */
+  notSharedWith: ProviderChoice | undefined;
+}
 
 export function Transcript() {
   const messages = useAssistant((s) => s.messages);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const lastText = messages[messages.length - 1]?.text.length ?? 0;
+  const provider = useAssistant((s) => s.provider);
 
   useEffect(() => {
     const el = scroller.current;
@@ -37,7 +51,7 @@ export function Transcript() {
       ) : (
         <ol className="assistant-messages" aria-label="Conversation">
           {messages.map((m) => (
-            <MessageRow key={m.id} message={m} canRetry={m.id === lastFailed} />
+            <MessageRow key={m.id} message={m} canRetry={m.id === lastFailed} notSharedWith={isCloud(provider) && !mayBeSentTo(provider, m) ? provider : undefined} />
           ))}
         </ol>
       )}
@@ -45,7 +59,28 @@ export function Transcript() {
   );
 }
 
-function MessageRow({ message, canRetry }: { message: ChatMessage; canRetry: boolean }) {
+/** Renders one message. A failure here shows that message as plain text, and nothing else is affected. */
+export const MessageRow = memo(function MessageRow({ message, canRetry, notSharedWith }: RowProps) {
+  return (
+    <ErrorBoundary fallback={() => <PlainMessage message={message} />}>
+      <MessageBody message={message} canRetry={canRetry} notSharedWith={notSharedWith} />
+    </ErrorBoundary>
+  );
+});
+
+function PlainMessage({ message }: { message: ChatMessage }) {
+  return (
+    <li className={`assistant-msg is-${message.role} is-${message.status}`} data-testid={`message-${message.role}`} data-status={message.status}>
+      <div className="assistant-msg-head">
+        <span className="assistant-msg-role">{message.role === 'user' ? 'You' : 'Assistant'}</span>
+      </div>
+      <p className="assistant-plain" data-testid="message-plain">{message.text}</p>
+    </li>
+  );
+}
+
+function MessageBody({ message, canRetry, notSharedWith }: RowProps) {
+  if (import.meta.env.DEV && message.text.includes(DEV_FAULT_MARKER)) throw new Error('test fault in a message');
   const turnActive = useAssistant((s) => s.turn !== undefined);
   const isUser = message.role === 'user';
   const streaming = message.status === 'streaming';
@@ -55,6 +90,11 @@ function MessageRow({ message, canRetry }: { message: ChatMessage; canRetry: boo
         <span className="assistant-msg-role">{isUser ? 'You' : 'Assistant'}</span>
         {message.status === 'stopped' ? <span className="assistant-badge">Stopped</span> : null}
         {message.status === 'failed' ? <span className="assistant-badge is-error">Failed</span> : null}
+        {notSharedWith ? (
+          <span className="assistant-badge" data-testid="not-shared">
+            Not shared with {COMPANY[notSharedWith]}
+          </span>
+        ) : null}
       </div>
 
       {message.images.length > 0 ? (
@@ -84,7 +124,7 @@ function MessageRow({ message, canRetry }: { message: ChatMessage; canRetry: boo
           {streaming ? <span className="assistant-caret" aria-hidden="true" /> : null}
         </>
       ) : message.status === 'stopped' ? (
-        <p className="muted">Stopped before a reply arrived.</p>
+        <p className="assistant-muted-text">Stopped before a reply arrived.</p>
       ) : null}
 
       {message.notices.length > 0 ? (

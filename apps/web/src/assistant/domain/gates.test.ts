@@ -35,7 +35,8 @@ describe('sendGate', () => {
       [{ backend: 'down' }, 'The assistant backend is not running.'],
       [{ local: stopped }, 'The local model is not running. Start it first.'],
       [{ local: { state: { status: 'starting', modelId: 'gemma-4-e4b' }, models: [] } }, 'The local model is loading. Wait for it to finish.'],
-      [{ provider: 'openai', model: '', providers: [{ id: 'openai', displayName: 'OpenAI', available: true }] }, 'Choose a model.'],
+      [{ provider: 'openai', model: '', providers: [{ id: 'openai', displayName: 'OpenAI', available: true }] }, 'Load the model list for OpenAI first.'],
+      [{ provider: 'anthropic', providers: [{ id: 'anthropic', displayName: 'Anthropic', available: false, reason: 'Keychain locked or access denied' }] }, "Anthropic's key could not be read: the macOS Keychain is locked or access was denied."],
       [{ imageCount: 1, imageCapable: false }, 'The selected model cannot read images. Remove the images or choose a model that can.'],
     ];
     for (const [patch, reason] of cases) {

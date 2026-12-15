@@ -408,7 +408,7 @@ describe('conversation store: models and providers', () => {
     expect(client.calls).not.toContain('stream');
   });
 
-  it('loads a cloud model list only after the user picks that provider, and then picks its first model', async () => {
+  it('does not contact a cloud provider when it is chosen, only when the user asks for its models', async () => {
     const client = fakeClient({
       providers: [
         { id: 'llamacpp', displayName: 'Local', available: true },
@@ -420,8 +420,25 @@ describe('conversation store: models and providers', () => {
     await store.getState().refresh();
     expect(client.calls).not.toContain('models:anthropic');
     await store.getState().chooseModel('anthropic');
+    expect(client.calls).not.toContain('models:anthropic');
+    expect(store.getState().model).toBe('');
+    await store.getState().loadModels('anthropic');
     expect(client.calls).toContain('models:anthropic');
     expect(store.getState().model).toBe('claude-x');
+  });
+
+  it('does not list cloud models on a refresh while a cloud provider is selected', async () => {
+    const client = fakeClient({
+      providers: [
+        { id: 'llamacpp', displayName: 'Local', available: true },
+        { id: 'anthropic', displayName: 'Anthropic', available: true },
+      ],
+    });
+    const store = makeStore(client);
+    await store.getState().chooseModel('anthropic');
+    await store.getState().refresh();
+    await store.getState().refresh();
+    expect(client.calls.filter((c) => c === 'models:anthropic')).toEqual([]);
   });
 
   it('refuses images for a model that cannot read them', async () => {
@@ -513,5 +530,243 @@ describe('conversation store: starting the local model', () => {
     await store.getState().stopLocal();
     expect(client.calls).toContain('stop');
     expect(store.getState().local?.state.status).toBe('stopped');
+  });
+});
+
+// ---- Sharing with cloud companies, images for text-only models, dropped connections and renders ----
+
+const READY_PROVIDERS: ProviderInfo[] = [
+  { id: 'llamacpp', displayName: 'Local', available: true },
+  { id: 'anthropic', displayName: 'Anthropic', available: true },
+  { id: 'openai', displayName: 'OpenAI', available: true },
+];
+
+const png = (name = 'part.png') => ({ name, size: PNG.length, arrayBuffer: async () => PNG.slice().buffer });
+
+/** The text of every message in one request body, as one string, for "does this text leave the Mac" checks. */
+function sentText(body: TurnBody): string {
+  return JSON.stringify(body.messages);
+}
+
+/** Sends one message and waits for the reply to finish. */
+async function say(store: ConversationStoreApi, text: string): Promise<void> {
+  store.getState().setDraft(text);
+  await store.getState().send();
+}
+
+/** A client whose cloud model list is loaded, the way the panel does it when the user asks. */
+async function withCloud(provider: 'anthropic' | 'openai', client: ReturnType<typeof fakeClient>, store: ConversationStoreApi): Promise<void> {
+  client.setProviders(READY_PROVIDERS);
+  await store.getState().refresh();
+  await store.getState().chooseModel(provider);
+  await store.getState().loadModels(provider);
+}
+
+describe('sharing: a cloud request carries only what was written for it, or explicitly included', () => {
+  it('starts a fresh context when switching from this Mac to a cloud company, and marks the earlier messages as not shared', async () => {
+    const client = fakeClient({ providers: READY_PROVIDERS });
+    const store = makeStore(client);
+    await readyLocal(store, client);
+    await say(store, 'local secret question');
+    await flush();
+    await withCloud('anthropic', client, store);
+    await say(store, 'anthropic question');
+    const body = client.bodies[client.bodies.length - 1]!;
+    expect(body.provider).toBe('anthropic');
+    expect(sentText(body)).not.toContain('local secret question');
+    expect(sentText(body)).toContain('anthropic question');
+    // The earlier message stays on screen and is still in the store, marked as not shared.
+    const earlier = store.getState().messages.find((m) => m.text === 'local secret question');
+    expect(earlier?.origin).toBe('llamacpp');
+    expect(earlier?.sharedWith).toBeUndefined();
+  });
+
+  it('does not send anthropic messages to openai, and does not send them after a switch back and forth', async () => {
+    const client = fakeClient({ providers: READY_PROVIDERS });
+    const store = makeStore(client);
+    await withCloud('anthropic', client, store);
+    await say(store, 'anthropic only');
+    await flush();
+    await store.getState().chooseModel('openai');
+    await store.getState().loadModels('openai');
+    await say(store, 'openai question');
+    expect(sentText(client.bodies[client.bodies.length - 1]!)).not.toContain('anthropic only');
+    await store.getState().chooseModel('anthropic');
+    await store.getState().loadModels('anthropic');
+    await say(store, 'back to anthropic');
+    const body = client.bodies[client.bodies.length - 1]!;
+    expect(sentText(body)).toContain('anthropic only');
+    expect(sentText(body)).not.toContain('openai question');
+  });
+
+  it('includes earlier messages only after includeEarlier, and only for the company that was chosen', async () => {
+    const client = fakeClient({ providers: READY_PROVIDERS });
+    const store = makeStore(client);
+    await readyLocal(store, client);
+    await say(store, 'earlier local note');
+    await flush();
+    await withCloud('openai', client, store);
+    await say(store, 'before inclusion');
+    expect(sentText(client.bodies[client.bodies.length - 1]!)).not.toContain('earlier local note');
+    store.getState().includeEarlier();
+    await say(store, 'after inclusion');
+    const body = client.bodies[client.bodies.length - 1]!;
+    expect(body.provider).toBe('openai');
+    expect(sentText(body)).toContain('earlier local note');
+    // Included for OpenAI only: switching to Anthropic does not carry it.
+    await store.getState().chooseModel('anthropic');
+    await store.getState().loadModels('anthropic');
+    await say(store, 'to anthropic');
+    expect(sentText(client.bodies[client.bodies.length - 1]!)).not.toContain('earlier local note');
+  });
+
+  it('retries after a switch without sending another company\'s earlier messages', async () => {
+    let failNext = true;
+    const client = fakeClient({
+      providers: READY_PROVIDERS,
+      stream: async (body, o) => {
+        if (failNext) {
+          failNext = false;
+          o.onFrame({ type: 'error', error: { code: 'upstream', message: 'upstream failed', retryable: true } } as TurnFrame);
+          return { type: 'end', requestId: body.requestId, status: 'error', events: 1 } as TurnEnd;
+        }
+        o.onFrame({ type: 'text_delta', index: 0, text: 'ok' });
+        o.onFrame({ type: 'finish', reason: 'stop' });
+        return { type: 'end', requestId: body.requestId, status: 'ok', events: 2 };
+      },
+    });
+    const store = makeStore(client);
+    await withCloud('anthropic', client, store);
+    await say(store, 'anthropic asked');
+    await flush();
+    expect(store.getState().messages.some((m) => m.status === 'failed')).toBe(true);
+    await store.getState().chooseModel('openai');
+    await store.getState().loadModels('openai');
+    // The retry does not send it: the message was written for Anthropic, and the reply says why.
+    await store.getState().retry();
+    expect(client.bodies).toHaveLength(1);
+    expect(store.getState().messages.find((m) => m.role === 'assistant' && m.status === 'failed')?.error?.message).toMatch(/written for another company/);
+    // Once the user includes the earlier messages for OpenAI, the retry carries them to OpenAI, and only to OpenAI.
+    store.getState().includeEarlier();
+    await store.getState().retry();
+    const retried = client.bodies[client.bodies.length - 1]!;
+    expect(client.bodies).toHaveLength(2);
+    expect(retried.provider).toBe('openai');
+    expect(sentText(retried)).toContain('anthropic asked');
+  });
+
+  it('a local request may carry the earlier cloud messages, because nothing leaves this Mac', async () => {
+    const client = fakeClient({ providers: READY_PROVIDERS });
+    const store = makeStore(client);
+    await withCloud('anthropic', client, store);
+    await say(store, 'cloud note');
+    await flush();
+    await store.getState().chooseModel('llamacpp');
+    await readyLocal(store, client);
+    await say(store, 'local follow up');
+    expect(sentText(client.bodies[client.bodies.length - 1]!)).toContain('cloud note');
+  });
+
+  it('refuses to change the provider while a reply is in flight, so a request cannot change company half way', async () => {
+    let release: () => void = () => undefined;
+    const client = fakeClient({
+      providers: READY_PROVIDERS,
+      stream: async (body, o) => {
+        await new Promise<void>((r) => (release = r));
+        o.onFrame({ type: 'finish', reason: 'stop' });
+        return { type: 'end', requestId: body.requestId, status: 'ok', events: 1 };
+      },
+    });
+    const store = makeStore(client);
+    await withCloud('anthropic', client, store);
+    store.getState().setDraft('long one');
+    const sending = store.getState().send();
+    await flush();
+    await store.getState().chooseModel('openai');
+    expect(store.getState().provider).toBe('anthropic');
+    expect(store.getState().notice).toMatch(/Wait for the reply/);
+    release();
+    await sending;
+  });
+});
+
+describe('images for a model that cannot read them', () => {
+  it('leaves earlier images out of the request for a text-only model, and says so in the transcript', async () => {
+    const client = fakeClient({ providers: [{ id: 'llamacpp', displayName: 'Local', available: true }] });
+    const store = makeStore(client);
+    await readyLocal(store, client);
+    await store.getState().addImages([png('one.png')]);
+    store.getState().setDraft('what is in this?');
+    await store.getState().send();
+    await flush();
+    store.getState().setDraft('and now?');
+    await store.getState().chooseModel('llamacpp', 'qwen3.5-4b');
+    await store.getState().stopLocal();
+    await store.getState().startLocal();
+    await store.getState().send();
+    const body = client.bodies[client.bodies.length - 1]!;
+    expect(JSON.stringify(body.messages)).not.toContain('"type":"image"');
+    expect(sentText(body)).toContain('what is in this?');
+    const reply = store.getState().messages[store.getState().messages.length - 1]!;
+    expect(reply.notices.join(' ')).toMatch(/1 earlier image was not sent, because this model cannot read images/);
+  });
+
+  it('keeps earlier images for a model that reads them', async () => {
+    const client = fakeClient({ providers: [{ id: 'llamacpp', displayName: 'Local', available: true }] });
+    const store = makeStore(client);
+    await readyLocal(store, client);
+    await store.getState().addImages([png('keep.png')]);
+    await say(store, 'with an image');
+    await flush();
+    await say(store, 'follow up');
+    expect(JSON.stringify(client.bodies[client.bodies.length - 1]!.messages)).toContain('"type":"image"');
+  });
+});
+
+describe('a dropped connection checks the backend', () => {
+  it('shows the backend as down when the connection drops and the backend no longer answers', async () => {
+    const client = fakeClient({
+      providers: READY_PROVIDERS,
+      stream: async () => {
+        throw new AssistantError({ kind: 'dropped', message: 'The reply stopped arriving.' });
+      },
+    });
+    const store = makeStore(client);
+    await withCloud('anthropic', client, store);
+    client.setBackend(false);
+    await say(store, 'hello');
+    await flush();
+    expect(store.getState().backend.phase).toBe('down');
+  });
+
+  it('stays up when the connection drops but the backend still answers', async () => {
+    const client = fakeClient({
+      providers: READY_PROVIDERS,
+      stream: async () => {
+        throw new AssistantError({ kind: 'dropped', message: 'The reply stopped arriving.' });
+      },
+    });
+    const store = makeStore(client);
+    await withCloud('anthropic', client, store);
+    await say(store, 'hello');
+    await flush();
+    expect(store.getState().backend.phase).toBe('up');
+    expect(client.calls).toContain('health');
+  });
+});
+
+describe('rendering: unchanged messages keep their identity while a reply streams', () => {
+  it('changes only the streaming message object, so the other rows do not re-render', async () => {
+    const client = fakeClient({ providers: [{ id: 'llamacpp', displayName: 'Local', available: true }] });
+    const store = makeStore(client);
+    await readyLocal(store, client);
+    await say(store, 'first');
+    await flush();
+    const before = store.getState().messages;
+    await say(store, 'second');
+    await flush();
+    const after = store.getState().messages;
+    expect(after[0]).toBe(before[0]);
+    expect(after[1]).toBe(before[1]);
   });
 });

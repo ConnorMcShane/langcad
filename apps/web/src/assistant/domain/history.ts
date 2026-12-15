@@ -1,14 +1,30 @@
-// Turns the page's messages into the shared Message type (packages/ai) for one request. The newest messages are kept;
-// older ones are dropped when the budget is spent. Failed replies are not sent back to the model.
+// Turns the page's messages into the shared Message type (packages/ai) for one request. This is where the privacy rule
+// (sharing.ts) and the model's abilities are enforced, so the store cannot send what this file leaves out. The newest
+// messages are kept; older ones are dropped when the budget is spent. Failed replies are not sent back to the model.
 
 import type { ContentPart, Message } from '@cad/ai';
 import type { ChatMessage } from './model';
+import type { ProviderChoice } from '../protocol/responses';
 import { HISTORY_LIMITS } from './config';
+import { mayBeSentTo } from './sharing';
 
 export interface HistoryLimits {
   maxMessages: number;
   maxTextChars: number;
   maxImageChars: number;
+}
+
+export interface HistoryScope {
+  /** The provider the request goes to. A cloud provider receives only messages that may be sent to it. */
+  provider: ProviderChoice;
+  /** Whether the model reads images. false leaves every image out of the request. undefined means the backend decides. */
+  imageInput: boolean | undefined;
+}
+
+export interface History {
+  messages: Message[];
+  /** Images in messages that may be sent, which were left out because the model cannot read them. */
+  droppedImages: number;
 }
 
 interface Item {
@@ -18,16 +34,22 @@ interface Item {
   imageChars: number;
 }
 
-export function buildHistory(messages: readonly ChatMessage[], limits: HistoryLimits = HISTORY_LIMITS): Message[] {
+export function buildHistory(messages: readonly ChatMessage[], scope: HistoryScope, limits: HistoryLimits = HISTORY_LIMITS): History {
   const items: Item[] = [];
+  let droppedImages = 0;
   for (const m of messages) {
     if (m.role === 'assistant' && (m.status === 'failed' || m.status === 'streaming')) continue;
+    if (!mayBeSentTo(scope.provider, m)) continue;
     const parts: ContentPart[] = [];
     let imageChars = 0;
     if (m.role === 'user') {
-      for (const img of m.images) {
-        parts.push({ type: 'image', source: { kind: 'base64', mediaType: img.mediaType, data: img.base64 } });
-        imageChars += img.base64.length;
+      if (scope.imageInput === false) {
+        droppedImages += m.images.length;
+      } else {
+        for (const img of m.images) {
+          parts.push({ type: 'image', source: { kind: 'base64', mediaType: img.mediaType, data: img.base64 } });
+          imageChars += img.base64.length;
+        }
       }
     }
     const text = m.text.trim();
@@ -63,5 +85,5 @@ export function buildHistory(messages: readonly ChatMessage[], limits: HistoryLi
       out.push({ role: it.role, content: [...it.parts] } as Message);
     }
   }
-  return out;
+  return { messages: out, droppedImages };
 }

@@ -139,6 +139,7 @@ test.describe('assistant panel', () => {
     backend.keys.anthropic = 'env';
     await openAssistant(page, backend.url);
     await page.getByTestId('model-picker').selectOption('anthropic|');
+    await page.getByTestId('load-models').click();
     await expect(page.getByTestId('model-picker')).toHaveValue('anthropic|anthropic-model-a');
     await context.setOffline(true);
     await expect(page.getByRole('status').filter({ hasText: 'You are offline' })).toBeVisible();
@@ -228,6 +229,8 @@ test.describe('assistant panel', () => {
     await openAssistant(page, backend.url);
     await page.getByTestId('model-picker').selectOption('anthropic|');
     await expect(page.getByTestId('cloud-note')).toBeVisible();
+    expect(backend.calls.some((c) => c.path.includes('/models') && c.path.includes('anthropic'))).toBe(false);
+    await page.getByTestId('load-models').click();
     await expect(page.getByTestId('model-picker')).toHaveValue('anthropic|anthropic-model-a');
     await send(page, 'hello cloud');
     await expect(page.getByTestId('message-assistant')).toContainText('Cloud says hi.');
@@ -340,6 +343,152 @@ test.describe('assistant panel', () => {
       const dir = process.env.ASSISTANT_SHOTS ?? 'test-results/assistant-shots';
       mkdirSync(dir, { recursive: true });
       await page.locator('.panel-right').screenshot({ path: join(dir, `assistant-${theme}.png`) });
+    });
+  }
+});
+
+// Review fixes: hostile output, error boundaries, the sharing choice, dropped connections, a locked Keychain, contrast.
+const FAULT = '[[assistant-test-fault]]';
+const EXPECTED_FAULT_LOGS = /test fault|assistant render failed|above error occurred|error boundary|Uncaught Error|Consider adding/;
+
+test.describe('assistant review fixes', () => {
+  test.beforeEach(async () => {
+    backend = await FakeAssistantBackend.start();
+  });
+
+  test.afterEach(async () => {
+    await backend.close();
+    expect(problems, 'console errors or warnings').toEqual([]);
+  });
+
+  test('1,500 nested quote markers in a reply render as text and do not crash the panel', async ({ page }) => {
+    watch(page);
+    backend.turn = replyWith(`${'>'.repeat(1500)} deep text after the markers`);
+    await openAssistant(page, backend.url);
+    await startLocalModel(page);
+    await send(page, 'nest');
+    const reply = page.getByTestId('message-assistant');
+    await expect(reply).toHaveAttribute('data-status', 'complete');
+    await expect(reply).toContainText('deep text after the markers');
+    await expect(page.getByTestId('assistant-failed')).toHaveCount(0);
+  });
+
+  test('a message that fails to render is shown as plain text, and the rest of the assistant keeps working', async ({ page }) => {
+    watch(page, (t) => EXPECTED_FAULT_LOGS.test(t));
+    // The fault marker is in the reply, not the composer: a composer fault would take the whole panel down, which is tested separately.
+    backend.turn = replyWith(`${FAULT} keep this text`);
+    await openAssistant(page, backend.url);
+    await startLocalModel(page);
+    await send(page, 'question');
+    await expect(page.getByTestId('message-plain')).toContainText('keep this text');
+    await expect(page.getByTestId('assistant-failed')).toHaveCount(0);
+    backend.turn = replyWith('Still working.');
+    await send(page, 'next question');
+    await expect(page.getByTestId('message-assistant').last()).toContainText('Still working.');
+    await expect(page.getByTestId('assistant-failed')).toHaveCount(0);
+  });
+
+  test('a failure in the panel shows a reset screen, and reset clears the draft and the conversation without touching the workspace', async ({ page }) => {
+    watch(page, (t) => EXPECTED_FAULT_LOGS.test(t));
+    await openAssistant(page, backend.url);
+    await page.getByTestId('composer-input').fill(`${FAULT} draft`);
+    await expect(page.getByTestId('assistant-failed')).toBeVisible();
+    await expect(page.locator('.viewport-empty, canvas').first()).toBeVisible();
+    await page.getByTestId('assistant-reset').click();
+    await expect(page.getByTestId('assistant-panel')).toBeVisible();
+    await expect(page.getByTestId('composer-input')).toHaveValue('');
+  });
+
+  test('a cloud company receives only what was written for it, and earlier messages go only after the user includes them', async ({ page }) => {
+    watch(page);
+    backend.keys.anthropic = 'env';
+    backend.turn = replyWith('Answer.');
+    await openAssistant(page, backend.url);
+    await startLocalModel(page);
+    await send(page, 'local secret note');
+    await expect(page.getByTestId('message-assistant')).toHaveAttribute('data-status', 'complete');
+
+    await page.getByTestId('model-picker').selectOption('anthropic|');
+    await expect(page.getByTestId('share-status')).toContainText('2 messages and 0 images');
+    // The earlier question and its reply are both marked.
+    await expect(page.getByTestId('not-shared')).toHaveCount(2);
+    await expect(page.getByTestId('not-shared').first()).toContainText('Not shared with Anthropic');
+    await page.getByTestId('load-models').click();
+    await expect(page.getByTestId('model-picker')).toHaveValue('anthropic|anthropic-model-a');
+
+    await send(page, 'cloud question');
+    await expect(page.getByTestId('message-assistant').last()).toHaveAttribute('data-status', 'complete');
+    const first = backend.callsTo('/api/chat/stream').at(-1)?.body as { provider: string; messages: unknown };
+    expect(first.provider).toBe('anthropic');
+    expect(JSON.stringify(first.messages)).not.toContain('local secret note');
+    expect(JSON.stringify(first.messages)).toContain('cloud question');
+
+    await page.getByTestId('include-earlier').click();
+    await send(page, 'after including');
+    await expect(page.getByTestId('message-assistant').last()).toHaveAttribute('data-status', 'complete');
+    const second = backend.callsTo('/api/chat/stream').at(-1)?.body as { provider: string; messages: unknown };
+    expect(second.provider).toBe('anthropic');
+    expect(JSON.stringify(second.messages)).toContain('local secret note');
+  });
+
+  test('a connection that drops mid-reply shows the backend-down state when the backend no longer answers', async ({ page }) => {
+    // The drop itself is logged by the browser as a failed or incomplete response, which is the point of the test.
+    watch(page, (t) => /ERR_FAILED|ERR_INCOMPLETE_CHUNKED|Failed to load resource/.test(t));
+    backend.turn = dropMidReply();
+    await openAssistant(page, backend.url);
+    await startLocalModel(page);
+    // The health check fails, as it would if the backend had stopped.
+    await page.route('**/api/health', (route) => route.abort());
+    await send(page, 'will drop');
+    await expect(page.getByTestId('backend-down')).toBeVisible();
+  });
+
+  test('a locked Keychain is reported as locked, not as a missing key', async ({ page }) => {
+    watch(page);
+    backend.keys.anthropic = 'unavailable';
+    await openAssistant(page, backend.url);
+    await page.getByTestId('model-picker').selectOption('anthropic|');
+    await expect(page.getByTestId('keychain-locked')).toContainText('could not be read');
+    await expect(page.getByTestId('keychain-locked')).toContainText('not the same as having no key');
+    await expect(page.getByTestId('no-key')).toHaveCount(0);
+  });
+
+  for (const theme of ['dark', 'light'] as const) {
+    test(`hint text meets 4.5 to 1 contrast in the ${theme} theme`, async ({ page }) => {
+      watch(page);
+      await openAssistant(page, backend.url);
+      const current = await page.locator('html').getAttribute('data-theme');
+      if (current !== theme) await page.getByTestId('theme-toggle').click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const ratios = await page.evaluate(() => {
+        const parse = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
+        const lum = (rgb: number[]) => {
+          const f = (v: number) => {
+            const x = v / 255;
+            return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * f(rgb[0] ?? 0) + 0.7152 * f(rgb[1] ?? 0) + 0.0722 * f(rgb[2] ?? 0);
+        };
+        const out: number[] = [];
+        for (const el of Array.from(document.querySelectorAll<HTMLElement>('.assistant .assistant-hint'))) {
+          const fg = parse(getComputedStyle(el).color);
+          let node: HTMLElement | null = el;
+          let bg: number[] = [255, 255, 255];
+          while (node) {
+            const p = parse(getComputedStyle(node).backgroundColor);
+            if (p.length >= 3 && (p.length === 3 || (p[3] ?? 1) > 0)) {
+              bg = p.slice(0, 3);
+              break;
+            }
+            node = node.parentElement;
+          }
+          const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a) as [number, number];
+          out.push((hi + 0.05) / (lo + 0.05));
+        }
+        return out;
+      });
+      expect(ratios.length).toBeGreaterThan(0);
+      for (const r of ratios) expect(r).toBeGreaterThanOrEqual(4.5);
     });
   }
 });

@@ -101,6 +101,7 @@ function safeParse(s: string): unknown {
 export function fakeKeys(map: Partial<Record<'anthropic' | 'openai', string>>): KeyStore {
   const seen = new Set<string>();
   return {
+    missingReason: () => 'absent',
     async status(provider) {
       const v = map[provider];
       if (!v) return 'none';

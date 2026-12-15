@@ -1,7 +1,7 @@
 // Renders a parsed reply with React elements. Every string becomes a text node, so nothing here can inject markup.
 
-import { useMemo } from 'react';
-import { parseBlocks, type Block, type Inline } from '../domain/markdown';
+import { useMemo, useRef } from 'react';
+import { parseMarkdownIncremental, type Block, type Inline, type MarkdownCache } from '../domain/markdown';
 
 function Inlines({ nodes }: { nodes: Inline[] }) {
   return (
@@ -66,7 +66,16 @@ function BlockView({ block }: { block: Block }) {
   }
 }
 
+/**
+ * Renders a reply. While it streams, finished blocks come from the cache and only the open block is parsed again, so a
+ * long reply costs little per token.
+ */
 export function Markdown({ source }: { source: string }) {
-  const blocks = useMemo(() => parseBlocks(source), [source]);
+  const cache = useRef<MarkdownCache | undefined>(undefined);
+  const blocks = useMemo(() => {
+    const r = parseMarkdownIncremental(source, cache.current);
+    cache.current = r.cache;
+    return r.blocks;
+  }, [source]);
   return <div className="assistant-md">{blocks.map((b, i) => <BlockView key={i} block={b} />)}</div>;
 }

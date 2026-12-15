@@ -8,8 +8,9 @@ import type { AssistantClient, TurnBody } from '../client/assistant-client';
 import { AssistantError } from '../client/errors';
 import type { TurnFrame, WireError } from '../protocol/events';
 import type { Health, LlamaView, ProviderChoice, ProviderInfo } from '../protocol/responses';
-import { DEFAULT_LOCAL_MODEL, LOCAL_PROVIDER, SYSTEM_PROMPT, TURN_OPTIONS, isCloud } from '../domain/config';
+import { DEFAULT_LOCAL_MODEL, HISTORY_LIMITS, LOCAL_PROVIDER, SYSTEM_PROMPT, TURN_OPTIONS, isCloud } from '../domain/config';
 import { buildHistory } from '../domain/history';
+import { mayBeSentTo, notSharedWith } from '../domain/sharing';
 import { imageCapableFor, sendGate, type GateInput } from '../domain/gates';
 import { readImageFile, roomFor, type ImageSourceLike } from '../domain/attachments';
 import type { AttachedImage, ChatMessage } from '../domain/model';
@@ -48,6 +49,10 @@ export interface ConversationActions {
   setOnline(online: boolean): void;
   refresh(): Promise<void>;
   chooseModel(provider: ProviderChoice, model?: string): Promise<void>;
+  /** Asks a cloud provider for its model list. Called only from a button the user presses. */
+  loadModels(provider: ProviderChoice): Promise<void>;
+  /** Includes the earlier messages that a cloud provider does not yet receive, after the user has seen the counts. */
+  includeEarlier(): void;
   setDraft(text: string): void;
   addImages(files: readonly ImageSourceLike[]): Promise<void>;
   removeImage(id: string): void;
@@ -90,6 +95,13 @@ export function messageOf(e: unknown): string {
 
 function errorFromWire(e: WireError): ChatMessage['error'] {
   return { message: e.message, retryable: e.retryable, code: e.code };
+}
+
+/** The note shown when images earlier in the conversation cannot go to a model that cannot read them. */
+export function droppedImagesNote(count: number): string {
+  return count === 1
+    ? '1 earlier image was not sent, because this model cannot read images.'
+    : `${count} earlier images were not sent, because this model cannot read images.`;
 }
 
 export function defaultModelFor(provider: ProviderChoice, models: readonly LLMModel[] | undefined): string {
@@ -161,10 +173,19 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
     async function runTurn(assistantId: string): Promise<void> {
       const before = get();
       const index = before.messages.findIndex((m) => m.id === assistantId);
-      const history = buildHistory(before.messages.slice(0, Math.max(0, index)));
-      const last = history[history.length - 1];
+      const history = buildHistory(
+        before.messages.slice(0, Math.max(0, index)),
+        { provider: before.provider, imageInput: imageCapable(before) },
+        HISTORY_LIMITS,
+      );
+      const last = history.messages[history.messages.length - 1];
       if (!last || last.role !== 'user') {
-        updateMessage(assistantId, (m) => ({ ...m, status: 'failed', error: { message: 'There is no message to answer.', retryable: false } }));
+        // The message was written for another company, so the privacy rule left it out of this request.
+        const withheld = before.messages.slice(0, Math.max(0, index)).some((m) => m.role === 'user' && !mayBeSentTo(before.provider, m));
+        const message = withheld && isCloud(before.provider)
+          ? `This message was written for another company, so it is not sent to ${before.provider === 'openai' ? 'OpenAI' : 'Anthropic'}. Include the earlier messages to send it, or write a new message.`
+          : 'There is no message to answer.';
+        updateMessage(assistantId, (m) => ({ ...m, status: 'failed', error: { message, retryable: false } }));
         return;
       }
 
@@ -172,13 +193,17 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       const controller = new AbortController();
       active = { requestId, assistantId, controller, userStopped: false };
       set({ turn: { requestId, assistantId, phase: 'sending' }, announcement: '', notice: undefined });
+      if (history.droppedImages > 0) {
+        const note = droppedImagesNote(history.droppedImages);
+        updateMessage(assistantId, (m) => addNotice(m, note));
+      }
 
       const body: TurnBody = {
         requestId,
         provider: before.provider,
         model: before.model,
         system: systemPrompt,
-        messages: history,
+        messages: history.messages,
         maxOutputTokens: TURN_OPTIONS.maxOutputTokens,
         thinking: TURN_OPTIONS.thinking,
       };
@@ -211,6 +236,14 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
           outcome = 'failed';
           const err = e instanceof AssistantError ? e : undefined;
           const message = messageOf(e);
+          // A dropped connection may mean the backend has stopped. Ask it once, and show the backend state if it is gone.
+          if (err?.kind === 'dropped' || err?.kind === 'timeout') {
+            try {
+              await client.health();
+            } catch (probe) {
+              set({ backend: { phase: 'down', message: messageOf(probe) } });
+            }
+          }
           updateMessage(assistantId, (m) =>
             m.status === 'streaming'
               ? { ...m, status: 'failed', error: { message, retryable: err?.retryable ?? true, ...(err?.code ? { code: err.code } : {}) } }
@@ -325,19 +358,49 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
         try {
           const [health, providers, local] = await Promise.all([client.health(), client.providers(), client.localStatus()]);
           set({ backend: { phase: 'up' }, health, providers, local });
-          await ensureModels(get().provider);
+          // A cloud provider is contacted only when the user asks for its model list.
+          if (!isCloud(get().provider)) await ensureModels(get().provider);
         } catch (e) {
           set({ backend: { phase: 'down', message: messageOf(e) } });
         }
       },
 
       async chooseModel(provider, model) {
+        // The provider decides what a request may contain, so it cannot change while a reply is in flight.
+        if (get().turn) {
+          set({ notice: 'Wait for the reply to finish before changing the model.' });
+          return;
+        }
         const known = get().modelsByProvider[provider];
         set({ provider, model: model ?? defaultModelFor(provider, known), notice: undefined, attachmentNotice: undefined });
+        // Local models are listed from the backend. A cloud provider is not contacted until loadModels is called.
+        if (!isCloud(provider)) await ensureModels(provider);
+      },
+
+      async loadModels(provider) {
+        if (!isCloud(provider)) return;
+        if (!get().providers.find((p) => p.id === provider)?.available) return;
+        set((s) => {
+          const modelsError = { ...s.modelsError };
+          delete modelsError[provider];
+          return { modelsError };
+        });
         await ensureModels(provider);
         if (get().provider === provider && get().model === '') {
           set({ model: defaultModelFor(provider, get().modelsByProvider[provider]) });
         }
+      },
+
+      includeEarlier() {
+        const s = get();
+        if (!isCloud(s.provider)) return;
+        const pending = notSharedWith(s.provider, s.messages).map((m) => m.id);
+        if (pending.length === 0) return;
+        const ids = new Set(pending);
+        const provider = s.provider;
+        set((cur) => ({
+          messages: cur.messages.map((m) => (ids.has(m.id) ? { ...m, sharedWith: provider } : m)),
+        }));
       },
 
       setDraft(text) {
@@ -379,8 +442,8 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
         const images = s.pendingImages;
         if (s.turn || (text === '' && images.length === 0)) return;
         if (!(await admit(text !== '', images.length))) return;
-        const user: ChatMessage = { id: newId(), role: 'user', text, images, status: 'complete', notices: [] };
-        const reply: ChatMessage = { id: newId(), role: 'assistant', text: '', images: [], status: 'streaming', notices: [] };
+        const user: ChatMessage = { id: newId(), role: 'user', text, images, status: 'complete', notices: [], origin: s.provider };
+        const reply: ChatMessage = { id: newId(), role: 'assistant', text: '', images: [], status: 'streaming', notices: [], origin: s.provider };
         set((cur) => ({
           messages: [...cur.messages, user, reply],
           draft: '',

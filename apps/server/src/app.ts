@@ -14,7 +14,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { LLMError, type LLMProvider, type LLMStreamEvent, type ProviderId } from '@cad/ai';
 import type { AiConfig } from './config.js';
-import type { KeyStore } from './keys.js';
+import type { KeyStore, KeySource } from './keys.js';
 import { redact, type Logger } from './logger.js';
 import { guard, readJson, send, type Policy } from './security.js';
 import { formatSse } from './sse.js';
@@ -50,8 +50,13 @@ export function createApp(deps: AppDeps): App {
   const secrets = () => deps.keys.knownSecrets();
 
   // Health reads the cached presence only. It never reads the Keychain per request.
-  async function sourceOf(p: 'anthropic' | 'openai'): Promise<'env' | 'keychain' | 'none'> {
+  async function sourceOf(p: 'anthropic' | 'openai'): Promise<KeySource> {
     return deps.keys.status(p);
+  }
+
+  // The reason shown for a provider with no usable key. A locked or denied Keychain is not "no API key".
+  function noKeyReason(src: KeySource): string {
+    return src === 'unavailable' ? 'Keychain locked or access denied' : 'no API key';
   }
 
   async function providerList() {
@@ -59,8 +64,8 @@ export function createApp(deps: AppDeps): App {
     const openai = await sourceOf('openai');
     const st = deps.llama.status();
     return [
-      { id: 'anthropic', displayName: 'Anthropic', available: anthropic !== 'none', reason: anthropic === 'none' ? 'no API key' : undefined },
-      { id: 'openai', displayName: 'OpenAI', available: openai !== 'none', reason: openai === 'none' ? 'no API key' : undefined },
+      { id: 'anthropic', displayName: 'Anthropic', available: anthropic !== 'none' && anthropic !== 'unavailable', reason: anthropic === 'env' || anthropic === 'keychain' ? undefined : noKeyReason(anthropic) },
+      { id: 'openai', displayName: 'OpenAI', available: openai !== 'none' && openai !== 'unavailable', reason: openai === 'env' || openai === 'keychain' ? undefined : noKeyReason(openai) },
       {
         id: 'llamacpp',
         displayName: 'Local model (llama.cpp)',

@@ -9,9 +9,45 @@ import { CloudNote } from './CloudNote';
 import { ScopeNote } from './ScopeNote';
 import { StatusArea } from './Status';
 import { Transcript } from './Transcript';
+import { ErrorBoundary } from './ErrorBoundary';
 import './assistant.css';
 
+/** The assistant's own failure screen. It clears the conversation, so the next render starts from a clean state. */
+function PanelFailure({ reset }: { reset: () => void }) {
+  return (
+    <div className="assistant" data-testid="assistant-failed-panel">
+    <section className="assistant-card is-warning" role="alert" data-testid="assistant-failed">
+      <h3>The assistant hit an error</h3>
+      <p>The CAD workspace is unaffected. Reset the assistant to continue. The conversation is cleared.</p>
+      <div className="assistant-actions-row">
+        <button
+          type="button"
+          className="btn"
+          data-testid="assistant-reset"
+          onClick={() => {
+            // Clears the conversation and the draft, so the fault that caused this screen does not come back on reset.
+            getAssistantStore().getState().clear();
+            getAssistantStore().setState({ draft: '', pendingImages: [], attachmentNotice: undefined });
+            reset();
+          }}
+        >
+          Reset assistant
+        </button>
+      </div>
+    </section>
+    </div>
+  );
+}
+
 export function AssistantPanel() {
+  return (
+    <ErrorBoundary fallback={(_error, reset) => <PanelFailure reset={reset} />} onError={(e) => console.error('assistant render failed', e)}>
+      <AssistantPanelBody />
+    </ErrorBoundary>
+  );
+}
+
+function AssistantPanelBody() {
   const store = getAssistantStore();
   const announcement = useAssistant((s) => s.announcement);
   const [dropping, setDropping] = useState(false);

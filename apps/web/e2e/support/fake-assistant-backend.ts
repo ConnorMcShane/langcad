@@ -52,7 +52,7 @@ function caps(imageInput: boolean) {
 export class FakeAssistantBackend {
   readonly calls: RecordedCall[] = [];
   /** Which cloud keys the fake pretends the backend has. Values are never used or sent. */
-  keys: { anthropic: 'env' | 'none'; openai: 'env' | 'none' } = { anthropic: 'none', openai: 'none' };
+  keys: { anthropic: 'env' | 'none' | 'unavailable'; openai: 'env' | 'none' | 'unavailable' } = { anthropic: 'none', openai: 'none' };
   /** How long a model start takes, in ms. */
   startDelayMs = 150;
   /** When set, the next start fails with this reason. */
@@ -135,8 +135,8 @@ export class FakeAssistantBackend {
       const ready = this.local.status === 'ready';
       return json(res, 200, {
         providers: [
-          { id: 'anthropic', displayName: 'Anthropic', available: this.keys.anthropic === 'env', ...(this.keys.anthropic === 'env' ? {} : { reason: 'no API key' }) },
-          { id: 'openai', displayName: 'OpenAI', available: this.keys.openai === 'env', ...(this.keys.openai === 'env' ? {} : { reason: 'no API key' }) },
+          { id: 'anthropic', displayName: 'Anthropic', available: this.keys.anthropic === 'env', ...(this.keys.anthropic === 'env' ? {} : { reason: this.keys.anthropic === 'unavailable' ? 'Keychain locked or access denied' : 'no API key' }) },
+          { id: 'openai', displayName: 'OpenAI', available: this.keys.openai === 'env', ...(this.keys.openai === 'env' ? {} : { reason: this.keys.openai === 'unavailable' ? 'Keychain locked or access denied' : 'no API key' }) },
           { id: 'llamacpp', displayName: 'Local model (llama.cpp)', available: ready, ...(ready ? {} : { reason: `local model is ${this.local.status}` }) },
         ],
       });

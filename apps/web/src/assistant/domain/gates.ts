@@ -21,6 +21,7 @@ export interface GateInput {
 export type Gate = { ok: true } | { ok: false; reason: string };
 
 const ok: Gate = { ok: true };
+const NAME: Record<'anthropic' | 'openai', string> = { anthropic: 'Anthropic', openai: 'OpenAI' };
 const no = (reason: string): Gate => ({ ok: false, reason });
 
 /** Whether the chosen model reads images: true or false when known, undefined while the list has not loaded. */
@@ -48,7 +49,9 @@ export function sendGate(i: GateInput): Gate {
   if (isCloud(i.provider) && !i.online) return no('You are offline. Cloud models need an internet connection.');
   const provider = providerReady(i);
   if (!provider.ok) return provider;
-  if (i.model === '') return no('Choose a model.');
+  if (i.model === '') {
+    return no(i.provider === 'anthropic' || i.provider === 'openai' ? `Load the model list for ${NAME[i.provider]} first.` : 'Choose a model.');
+  }
   if (!i.hasText && i.imageCount === 0) return no('Type a message or attach an image.');
   if (i.imageCount > 0 && i.imageCapable === false) {
     return no('The selected model cannot read images. Remove the images or choose a model that can.');
@@ -67,6 +70,11 @@ export function providerReady(i: Pick<GateInput, 'provider' | 'model' | 'provide
   }
   const info = i.providers.find((p) => p.id === i.provider);
   if (!info) return no('This provider is not known to the backend.');
-  if (!info.available) return no(info.reason === 'no API key' ? `${info.displayName} has no API key on the backend.` : `${info.displayName} is not available.`);
+  if (!info.available) {
+    if (info.reason?.startsWith('Keychain')) {
+      return no(`${info.displayName}'s key could not be read: the macOS Keychain is locked or access was denied.`);
+    }
+    return no(info.reason === 'no API key' ? `${info.displayName} has no API key on the backend.` : `${info.displayName} is not available.`);
+  }
   return ok;
 }

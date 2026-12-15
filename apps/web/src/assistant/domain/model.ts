@@ -1,5 +1,7 @@
 // Types the conversation store and its views share. Plain data only, so the store can be tested without React.
 
+import type { ProviderChoice } from '../protocol/responses';
+
 export type ImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
 
 export interface AttachedImage {
@@ -32,4 +34,8 @@ export interface ChatMessage {
   /** Short notes from the model or the page, such as a length cut-off or a tool request this version cannot run. */
   notices: string[];
   error?: MessageError;
+  /** The provider this message was written for: the one selected when it was sent, or the one that answered it. */
+  origin: ProviderChoice;
+  /** Set when the user chose to include this earlier message in requests to this cloud provider. */
+  sharedWith?: ProviderChoice;
 }

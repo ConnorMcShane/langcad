@@ -12,6 +12,8 @@ const GROUP_LABEL: Record<ProviderChoice, string> = {
   openai: 'Sent to OpenAI, a company',
 };
 
+const GROUP_NAME: Record<ProviderChoice, string> = { llamacpp: 'this Mac', anthropic: 'Anthropic', openai: 'OpenAI' };
+
 const SEP = '|';
 
 interface Option {
@@ -28,6 +30,7 @@ export function ModelPicker() {
   const modelsByProvider = useAssistant((s) => s.modelsByProvider);
   const local = useAssistant((s) => s.local);
   const busy = useAssistant((s) => s.turn !== undefined);
+  const cloudListMissing = isCloud(provider) && (modelsByProvider[provider]?.length ?? 0) === 0 && providers.find((p) => p.id === provider)?.available === true;
 
   const groups: { provider: ProviderChoice; options: Option[] }[] = [];
 
@@ -43,8 +46,10 @@ export function ModelPicker() {
     const models = modelsByProvider[p] ?? [];
     const options: Option[] = models.map((m) => ({ value: `${p}${SEP}${m.id}`, label: m.displayName ?? m.id }));
     if (options.length === 0) {
-      if (info?.available) options.push({ value: `${p}${SEP}`, label: 'Choose to load models' });
-      else options.push({ value: `${p}${SEP}`, label: 'No API key on the backend (see below)' });
+      // A cloud provider's list is loaded only when the user asks (the button below), never when it is chosen.
+      // Selectable, so the provider can be chosen and its status explained. Choosing it contacts nothing.
+      if (info?.available) options.push({ value: `${p}${SEP}`, label: 'Model list not loaded' });
+      else options.push({ value: `${p}${SEP}`, label: 'No key on the backend (see below)' });
     }
     groups.push({ provider: p, options });
   }
@@ -81,6 +86,20 @@ export function ModelPicker() {
           </optgroup>
         ))}
       </select>
+      {cloudListMissing ? (
+        <div className="assistant-list-action">
+          <button
+            type="button"
+            className="btn"
+            data-testid="load-models"
+            disabled={busy}
+            onClick={() => void getAssistantStore().getState().loadModels(provider)}
+          >
+            Load models from {GROUP_NAME[provider]}
+          </button>
+          <p className="assistant-hint">This contacts {GROUP_NAME[provider]}, a company, to list its models. Nothing is sent to it yet.</p>
+        </div>
+      ) : null}
       <p id={`${id}-note`} className="assistant-hint">
         {isCloud(provider) ? 'Cloud model. Read the note below before sending.' : 'Runs on this Mac. Messages do not leave the Mac.'}
       </p>

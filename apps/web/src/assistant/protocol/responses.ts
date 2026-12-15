@@ -5,7 +5,8 @@ import type { LLMCapabilities, LLMModel } from '@cad/ai';
 import { ProtocolError } from './events';
 
 export type ProviderChoice = 'llamacpp' | 'anthropic' | 'openai';
-export type KeySource = 'env' | 'keychain' | 'none';
+/** 'unavailable': the backend could not ask the macOS Keychain (locked, or access denied). Not the same as 'none'. */
+export type KeySource = 'env' | 'keychain' | 'none' | 'unavailable';
 
 export type LocalModelState =
   | { status: 'stopped' }
@@ -56,7 +57,7 @@ function str(o: Obj, key: string, what: string): string {
   return o[key] as string;
 }
 
-export const KEY_SOURCES: readonly KeySource[] = ['env', 'keychain', 'none'];
+export const KEY_SOURCES: readonly KeySource[] = ['env', 'keychain', 'none', 'unavailable'];
 export const PROVIDER_IDS: readonly ProviderChoice[] = ['llamacpp', 'anthropic', 'openai'];
 
 export function parseLocalState(v: unknown): LocalModelState {

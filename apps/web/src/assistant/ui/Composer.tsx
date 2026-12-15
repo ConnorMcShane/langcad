@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { IMAGE_LIMITS, formatMegabytes } from '../domain/attachments';
+import { DEV_FAULT_MARKER } from '../domain/config';
 import { imageCapableFor, sendGate } from '../domain/gates';
 import { useAssistant, getAssistantStore } from '../store';
 import type { ConversationStore } from '../store/conversation-store';
@@ -30,6 +31,7 @@ function gateOf(s: ConversationStore) {
 export function Composer() {
   const store = getAssistantStore();
   const draft = useAssistant((s) => s.draft);
+  if (import.meta.env.DEV && draft.includes(DEV_FAULT_MARKER)) throw new Error('test fault in the composer');
   const pending = useAssistant((s) => s.pendingImages);
   const notice = useAssistant((s) => s.notice);
   const attachmentNotice = useAssistant((s) => s.attachmentNotice);

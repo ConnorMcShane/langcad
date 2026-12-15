@@ -34,6 +34,12 @@ export const SYSTEM_PROMPT = [
 
 export const TURN_OPTIONS = { maxOutputTokens: 1024, thinking: 'off' } as const;
 
+/**
+ * Development and end-to-end tests only. A message or a draft containing this marker makes the view throw, so the error
+ * boundaries can be exercised in a real browser. Both checks sit behind import.meta.env.DEV, so production never has them.
+ */
+export const DEV_FAULT_MARKER = '[[assistant-test-fault]]';
+
 /** Limits on the history sent with each request. The backend refuses bodies above 16 MiB. */
 export const HISTORY_LIMITS = {
   maxMessages: 60,
