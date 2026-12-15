@@ -1,9 +1,13 @@
 /**
- * DOM annotations for the sketch: editable dimension labels, constraint badges,
- * the snap marker with its name, and the typed-entry HUD. They sit in a layer
- * over the canvas and are positioned from the camera each frame. No React
- * renders happen here: elements are created when the sketch content changes and
- * only moved afterwards.
+ * DOM annotations for the sketch: dimension labels, the dimension value box,
+ * constraint badges, the snap marker with its name, and the typed-entry HUD.
+ * They sit in a layer over the canvas and are positioned from the camera every
+ * frame. No React renders happen here. A label keeps its element while its
+ * dimension is unchanged, so an open click or a double-click is not lost to a
+ * rebuild.
+ *
+ * Every dimension label and every editor is centred on its anchor point in the
+ * sketch, so a box opened over a label covers that label at any zoom or pan.
  */
 import type { OverlayView } from '../../viewport/overlay-stack';
 import { projectWorld } from '../../viewport/overlay-stack';
@@ -14,10 +18,19 @@ import { planeToWorld, type SketchPlaneFrame } from '../plane/frame';
 import type { Id } from '../model/types';
 import type { SnapKind, SnapResult } from '../snap/types';
 import type { NumericHud } from '../tools/numeric';
+import type { ValueBoxView } from '../tools/types';
 
 export interface AnnotationCallbacks {
   /** Applies an edited dimension. Returns an error message, or null when accepted. */
   onEdit(constraintId: Id, expr: string): string | null;
+  /** A label was clicked (not double-clicked). */
+  onLabelClick(constraintId: Id): void;
+  /** A label was double-clicked. */
+  onLabelDoubleClick(constraintId: Id): void;
+  /** The value box committed. Returns an error message, or null when accepted. */
+  onValueCommit(text: string): string | null;
+  /** The value box was dismissed (Escape, or focus left it). */
+  onValueCancel(): void;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -39,18 +52,64 @@ const MARKERS: Partial<Record<SnapKind, string>> = {
   none: '',
 };
 
+/** What a dimension measures, in words, for the label's accessible name. */
+const KIND_NAMES: Record<DimensionGraphic['kind'], string> = {
+  linear: 'Distance',
+  horizontal: 'Horizontal distance',
+  vertical: 'Vertical distance',
+  angle: 'Angle',
+  radius: 'Radius',
+  diameter: 'Diameter',
+};
+
+interface LabelEntry {
+  el: HTMLElement;
+  /** Anchor in sketch-plane mm. The label is centred on it. */
+  at: Vec2;
+  value: DimensionGraphic;
+  /** True while this entry's element is the open editor rather than a label. */
+  editing: boolean;
+  /** Measured size in pixels, read once the element is in the DOM. */
+  size: { w: number; h: number } | null;
+}
+
+/** The open editor: a label being edited, or the value box of a placed dimension. */
+interface Editor {
+  readonly kind: 'label' | 'value';
+  /** Constraint id, for a label. */
+  readonly id: Id | null;
+  /** Anchor, for a value box. */
+  readonly at: Vec2 | null;
+  readonly wrap: HTMLDivElement;
+  readonly input: HTMLInputElement;
+  readonly error: HTMLDivElement;
+  readonly unit: HTMLSpanElement;
+  /** Set once the editor has been settled, so removing it does not report a cancel. */
+  settled: boolean;
+  /**
+   * False until the box has had focus on a later frame. The press that opened a
+   * value box is followed by the browser moving focus off the canvas, which must
+   * not count as the user leaving the box.
+   */
+  armed: boolean;
+  size: { w: number; h: number } | null;
+  /** For a value box: the placement it shows, so an unchanged box is not rebuilt. */
+  valueId: number | null;
+}
+
 export class SketchAnnotations {
   readonly root: HTMLDivElement;
-  /** The element shown for each dimension: its label, or the input while that dimension is being edited. */
-  private readonly labelEls = new Map<Id, { el: HTMLElement; at: Vec2; value: DimensionGraphic }>();
+  private readonly labelEls = new Map<Id, LabelEntry>();
   private readonly badgeEls: { el: HTMLSpanElement; at: Vec2 }[] = [];
   private readonly marker: SVGSVGElement;
   private readonly snapText: HTMLSpanElement;
   private readonly hud: HTMLDivElement;
   private frame: SketchPlaneFrame | null = null;
-  /** The dimension being edited. Its input survives content changes, so typed text is never lost. */
-  private editing: Id | null = null;
+  private lastView: OverlayView | null = null;
+  private editor: Editor | null = null;
+  private selection = new Set<Id>();
   private snapPlane: Vec2 | null = null;
+  private editorSeq = 0;
 
   constructor(
     container: HTMLElement,
@@ -82,30 +141,35 @@ export class SketchAnnotations {
     this.root.appendChild(this.hud);
   }
 
-  /** Rebuilds the labels and badges. Called when the sketch or its states change. */
+  /**
+   * Updates the labels and badges. A label whose dimension is unchanged keeps its
+   * element, so clicks on it and an open edit of it are not lost.
+   */
   setContent(frame: SketchPlaneFrame, dimensions: readonly DimensionGraphic[], badges: readonly ConstraintBadge[]): void {
     this.frame = frame;
-    const editingId = this.editing;
-    const editor = editingId !== null ? this.labelEls.get(editingId)?.el ?? null : null;
-    for (const { el } of this.labelEls.values()) if (el !== editor) el.remove();
-    this.labelEls.clear();
-    for (const b of this.badgeEls) b.el.remove();
-    this.badgeEls.length = 0;
+    const kept = new Set<Id>();
     for (const d of dimensions) {
-      if (editor && d.constraintId === editingId) {
-        // Keep the open input and its typed text. Only its place and value follow the sketch.
-        this.labelEls.set(d.constraintId, { el: editor, at: d.label, value: d });
+      const prev = this.labelEls.get(d.constraintId);
+      if (prev && (prev.editing || sameLabel(prev.value, d))) {
+        prev.at = d.label;
+        prev.value = d;
+        kept.add(d.constraintId);
         continue;
       }
+      if (prev) prev.el.remove();
       const el = this.makeLabel(d);
       this.root.appendChild(el);
-      this.labelEls.set(d.constraintId, { el, at: d.label, value: d });
+      this.labelEls.set(d.constraintId, { el, at: d.label, value: d, editing: false, size: null });
+      kept.add(d.constraintId);
     }
-    if (editingId !== null && !this.labelEls.has(editingId)) {
-      // The dimension was removed while it was being edited.
-      editor?.remove();
-      this.editing = null;
+    for (const [id, entry] of [...this.labelEls]) {
+      if (kept.has(id)) continue;
+      if (entry.editing) this.closeLabelEditor();
+      else entry.el.remove();
+      this.labelEls.delete(id);
     }
+    for (const b of this.badgeEls) b.el.remove();
+    this.badgeEls.length = 0;
     for (const b of badges) {
       const el = document.createElement('span');
       el.className = 'sk-badge';
@@ -116,6 +180,23 @@ export class SketchAnnotations {
       this.root.appendChild(el);
       this.badgeEls.push({ el, at: b.at });
     }
+    this.selection = new Set([...this.selection].filter((id) => this.labelEls.has(id)));
+    this.paintSelection();
+  }
+
+  /** Marks the labels of the selected dimensions. */
+  setSelection(ids: readonly Id[]): void {
+    this.selection = new Set(ids.filter((id) => this.labelEls.has(id)));
+    this.paintSelection();
+  }
+
+  private paintSelection(): void {
+    for (const [id, entry] of this.labelEls) {
+      if (entry.editing) continue;
+      const on = this.selection.has(id);
+      entry.el.classList.toggle('is-selected', on);
+      entry.el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
   }
 
   private makeLabel(d: DimensionGraphic): HTMLButtonElement {
@@ -125,28 +206,38 @@ export class SketchAnnotations {
     el.dataset.testid = 'sketch-dimension';
     el.dataset.constraint = d.constraintId;
     el.dataset.value = d.expr;
-    el.title = 'Double-click to edit';
     el.textContent = formatValue(d.kind, d.value, d.expr);
+    el.setAttribute('aria-label', accessibleName(d));
+    el.title = 'Double-click, or press Enter, to edit';
+    const id = d.constraintId;
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.callbacks.onLabelClick(id);
+    });
     el.addEventListener('dblclick', (e) => {
       e.stopPropagation();
-      this.beginEdit(d.constraintId);
+      this.callbacks.onLabelDoubleClick(id);
     });
     return el;
   }
 
   /** Moves every annotation to its projected place for the current camera. */
   place(view: OverlayView): void {
+    this.lastView = view;
     const frame = this.frame;
     if (!frame) return;
     const to = (p: Vec2) => projectWorld(view, planeToWorld(frame, p));
-    for (const { el, at } of this.labelEls.values()) {
-      const q = to(at);
-      el.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px)`;
+    for (const entry of this.labelEls.values()) {
+      if (entry.editing) continue;
+      const q = to(entry.at);
+      if (!entry.size) entry.size = { w: entry.el.offsetWidth, h: entry.el.offsetHeight };
+      entry.el.style.transform = `translate(${(q.x - entry.size.w / 2).toFixed(1)}px, ${(q.y - entry.size.h / 2).toFixed(1)}px)`;
     }
     for (const b of this.badgeEls) {
       const q = to(b.at);
       b.el.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px)`;
     }
+    this.placeEditor(to);
     if (this.snapPlane) {
       const q = to(this.snapPlane);
       this.marker.style.transform = `translate(${(q.x - 8).toFixed(1)}px, ${(q.y - 8).toFixed(1)}px)`;
@@ -155,9 +246,28 @@ export class SketchAnnotations {
     }
   }
 
+  /** Centres the open editor on its anchor, kept inside the sketch area. */
+  private placeEditor(to: (p: Vec2) => Vec2): void {
+    const ed = this.editor;
+    if (!ed) return;
+    const anchor = ed.kind === 'label' ? (ed.id !== null ? this.labelEls.get(ed.id)?.at ?? null : null) : ed.at;
+    if (!anchor) return;
+    if (!ed.size) ed.size = { w: ed.wrap.offsetWidth, h: ed.wrap.offsetHeight };
+    const q = to(anchor);
+    const { w, h } = ed.size;
+    let x = q.x - w / 2;
+    let y = q.y - h / 2;
+    const maxX = this.root.clientWidth - w - 4;
+    const maxY = this.root.clientHeight - h - 4;
+    if (this.root.clientWidth > 0) x = Math.min(Math.max(4, x), Math.max(4, maxX));
+    if (this.root.clientHeight > 0) y = Math.min(Math.max(4, y), Math.max(4, maxY));
+    ed.wrap.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  }
+
   /** Shows the snap marker at the snapped point. A free result hides it. */
   setSnap(snap: SnapResult, label: string): void {
-    if (snap.kind === 'none') {
+    // While a value box is open the placement is fixed, so the snap marker would only clutter it.
+    if (snap.kind === 'none' || this.editor?.kind === 'value') {
       this.snapPlane = null;
       this.marker.style.display = 'none';
       this.snapText.style.display = 'none';
@@ -214,63 +324,245 @@ export class SketchAnnotations {
     this.hud.style.transform = `translate(${(px.x + 18).toFixed(1)}px, ${(px.y + 18).toFixed(1)}px)`;
   }
 
-  /** The label for a dimension being edited, if any. */
+  /** Whether a dimension label is shown for this constraint. */
+  hasLabel(constraintId: Id): boolean {
+    return this.labelEls.has(constraintId);
+  }
+
+  /** The constraint whose label is being edited, if any. */
   get editingConstraint(): Id | null {
-    return this.editing;
+    return this.editor?.kind === 'label' ? this.editor.id : null;
+  }
+
+  /** Shows the value box of a placed dimension, or removes it when `box` is null. */
+  setValueBox(box: ValueBoxView | null): void {
+    const ed = this.editor;
+    if (!box) {
+      if (ed?.kind === 'value') this.closeEditor();
+      return;
+    }
+    if (ed?.kind === 'value' && ed.valueId === box.id) {
+      this.setEditorError(ed, box.error);
+      if (ed.unit.textContent !== unitText(box.unit)) ed.unit.textContent = unitText(box.unit);
+      return;
+    }
+    if (ed) this.closeEditor();
+    const editor = this.openEditor({
+      kind: 'value',
+      id: null,
+      at: box.at,
+      text: box.text,
+      unit: box.unit,
+      label: `${box.what} value`,
+    });
+    editor.valueId = box.id;
+    this.setEditorError(editor, box.error);
+    this.refocus(editor);
+    this.placeNow();
   }
 
   /** Opens the label of a dimension for editing. Enter applies it, Escape or blur cancels it. */
   beginEdit(constraintId: Id): void {
     const entry = this.labelEls.get(constraintId);
-    if (!entry || this.editing !== null) return;
-    this.editing = constraintId;
+    if (!entry || this.editor) return;
+    const d = entry.value;
+    const unit: 'mm' | 'deg' = d.kind === 'angle' ? 'deg' : 'mm';
+    const editor = this.openEditor({ kind: 'label', id: constraintId, at: null, text: d.expr, unit, label: `${KIND_NAMES[d.kind]} value` });
+    entry.editing = true;
+    entry.el.replaceWith(editor.wrap);
+    entry.el = editor.wrap;
+    entry.size = null;
+    this.refocus(editor);
+    this.placeNow();
+  }
+
+  /** Builds an editor element and puts it in the sketch layer. It is not yet tied to a label. */
+  private openEditor(spec: { kind: 'label' | 'value'; id: Id | null; at: Vec2 | null; text: string; unit: 'mm' | 'deg'; label: string }): Editor {
+    const wrap = document.createElement('div');
+    wrap.className = 'sk-dim-editor';
+    wrap.dataset.testid = 'sketch-dimension-editor';
     const input = document.createElement('input');
     input.className = 'sk-dim-input';
     input.dataset.testid = 'sketch-dimension-input';
-    input.value = entry.value.expr;
-    input.setAttribute('aria-label', 'Dimension value');
-    entry.el.replaceWith(input);
-    this.labelEls.set(constraintId, { ...entry, el: input });
-    input.focus();
-    input.select();
-    let done = false;
-    const finish = (commit: boolean) => {
-      if (done) return;
-      const current = this.labelEls.get(constraintId);
-      if (!current) return;
-      const text = input.value.trim();
-      if (commit && text !== '' && text !== current.value.expr) {
-        const err = this.callbacks.onEdit(constraintId, text);
-        if (err) {
-          input.setAttribute('aria-invalid', 'true');
-          input.title = err;
-          return;
-        }
+    input.type = 'text';
+    input.value = spec.text;
+    input.setAttribute('aria-label', spec.label);
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    const errorId = `sk-dim-error-${++this.editorSeq}`;
+    const unit = document.createElement('span');
+    unit.className = 'sk-dim-unit';
+    unit.textContent = unitText(spec.unit);
+    const error = document.createElement('div');
+    error.className = 'sk-dim-error';
+    error.id = errorId;
+    error.dataset.testid = 'sketch-dimension-error';
+    error.setAttribute('role', 'alert');
+    error.hidden = true;
+    input.setAttribute('aria-describedby', errorId);
+    wrap.append(input, unit, error);
+    this.root.appendChild(wrap);
+    const editor: Editor = { kind: spec.kind, id: spec.id, at: spec.at, wrap, input, error, unit, settled: false, armed: false, size: null, valueId: null };
+    this.editor = editor;
+    if (spec.kind === 'value') {
+      // Measured now, so the box can be centred on its anchor before the next frame.
+      editor.size = { w: wrap.offsetWidth, h: wrap.offsetHeight };
+    }
+    input.addEventListener('keydown', (e) => this.onEditorKey(editor, e));
+    input.addEventListener('blur', () => this.onEditorBlur(editor));
+    input.addEventListener('input', () => this.setEditorError(editor, null));
+    return editor;
+  }
+
+  private onEditorKey(editor: Editor, e: KeyboardEvent): void {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      this.commitEditor(editor);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      this.cancelEditor(editor);
+    }
+  }
+
+  private onEditorBlur(editor: Editor): void {
+    if (editor.settled || this.editor !== editor) return;
+    // Focus that moves away during the opening press is given back on the next frame, not treated as a cancel.
+    if (!editor.armed) return;
+    this.cancelEditor(editor);
+  }
+
+  private commitEditor(editor: Editor): void {
+    if (editor.settled) return;
+    const text = editor.input.value.trim();
+    if (editor.kind === 'value') {
+      const err = this.callbacks.onValueCommit(text);
+      if (err !== null) {
+        this.setEditorError(editor, err);
+        return;
       }
-      done = true;
-      // The edit may have rebuilt the sketch, so the label is made from the latest entry.
-      const latest = this.labelEls.get(constraintId) ?? current;
-      const label = this.makeLabel(latest.value);
-      input.replaceWith(label);
-      this.labelEls.set(constraintId, { ...latest, el: label });
-      this.editing = null;
+      // Accepted: the tool has dropped the placement, so the box closes on the next refresh.
+      this.closeEditor();
+      return;
+    }
+    const id = editor.id!;
+    const entry = this.labelEls.get(id);
+    if (!entry) {
+      this.closeEditor();
+      return;
+    }
+    if (text === '' || text === entry.value.expr) {
+      this.closeLabelEditor();
+      return;
+    }
+    const err = this.callbacks.onEdit(id, text);
+    if (err) {
+      this.setEditorError(editor, err);
+      return;
+    }
+    this.closeLabelEditor();
+  }
+
+  private cancelEditor(editor: Editor): void {
+    if (editor.settled) return;
+    if (editor.kind === 'value') {
+      this.closeEditor();
+      this.callbacks.onValueCancel();
+      return;
+    }
+    this.closeLabelEditor();
+  }
+
+  /** Shows a refusal next to the box, in words, and marks the field invalid. An empty error clears it. */
+  private setEditorError(editor: Editor, message: string | null): void {
+    if (!message) {
+      editor.error.hidden = true;
+      editor.error.textContent = '';
+      editor.input.removeAttribute('aria-invalid');
+      return;
+    }
+    editor.error.hidden = false;
+    editor.error.textContent = message;
+    editor.input.setAttribute('aria-invalid', 'true');
+  }
+
+  /** Puts the caret in the box. Focus is also asked for on the next frame, after the pointer events that opened it. */
+  private refocus(editor: Editor): void {
+    const focus = () => {
+      if (this.editor !== editor || editor.settled) return;
+      editor.input.focus();
+      editor.input.select();
     };
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        finish(true);
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        finish(false);
-      }
+    focus();
+    requestAnimationFrame(() => {
+      if (this.editor !== editor || editor.settled) return;
+      editor.armed = true;
+      if (document.activeElement !== editor.input) focus();
     });
-    input.addEventListener('blur', () => finish(false));
+  }
+
+  /** Removes a label editor and puts the label back. */
+  private closeLabelEditor(): void {
+    const ed = this.editor;
+    if (!ed || ed.kind !== 'label') return;
+    ed.settled = true;
+    const id = ed.id!;
+    const entry = this.labelEls.get(id);
+    this.editor = null;
+    if (!entry) {
+      ed.wrap.remove();
+      return;
+    }
+    const label = this.makeLabel(entry.value);
+    ed.wrap.replaceWith(label);
+    entry.el = label;
+    entry.editing = false;
+    entry.size = null;
+    this.paintSelection();
+    this.placeNow();
+  }
+
+  /** Removes the value box. A label editor is closed through closeLabelEditor, so its label comes back. */
+  private closeEditor(): void {
+    const ed = this.editor;
+    if (!ed) return;
+    if (ed.kind === 'label') {
+      this.closeLabelEditor();
+      return;
+    }
+    ed.settled = true;
+    ed.wrap.remove();
+    this.editor = null;
+  }
+
+  /** Positions annotations straight away, for changes made outside a camera frame, such as opening an editor. */
+  private placeNow(): void {
+    if (this.lastView) this.place(this.lastView);
   }
 
   dispose(): void {
+    if (this.editor) this.editor.settled = true;
+    this.editor = null;
     this.root.remove();
     this.labelEls.clear();
     this.badgeEls.length = 0;
   }
+}
+
+/** Whether two dimension graphics show the same label, so the element can be kept. */
+function sameLabel(a: DimensionGraphic, b: DimensionGraphic): boolean {
+  return a.kind === b.kind && a.expr === b.expr && a.value === b.value && a.unit === b.unit;
+}
+
+function unitText(unit: 'mm' | 'deg'): string {
+  return unit === 'deg' ? '°' : 'mm';
+}
+
+/** "Horizontal distance 60 mm": what is measured, and its value. */
+function accessibleName(d: DimensionGraphic): string {
+  const what = KIND_NAMES[d.kind];
+  if (d.value === null) return `${what} ${d.expr}`;
+  const v = Number(d.value.toFixed(3)).toString();
+  return d.unit === 'deg' ? `${what} ${v} degrees` : `${what} ${v} mm`;
 }

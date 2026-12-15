@@ -104,4 +104,6 @@ export interface SketchHost {
   /** Deletes entities and constraints as one ticket. Entities that depend on a deleted point go with it. */
   deleteItems(ids: readonly Id[]): SubmitResult;
   setSelection(ids: readonly Id[]): void;
+  /** Reverts the last settled edit, as one step. Optional: a host without history leaves it out. */
+  undo?(): HostResult;
 }

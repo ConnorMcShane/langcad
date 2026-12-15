@@ -4,6 +4,7 @@
  * constraints it gives a badge position. Pure maths, so it is unit tested.
  */
 import type { Id, SketchConstraint, SketchConstraintKind } from '../model/types';
+import { displayValue, unitForKind } from './dimension-value';
 import { pointOfSel, type ResolvedSketch } from './resolve';
 import { add, angleOf, dist, lineIntersection, midpoint, perp, polar, scale, sub, unit, type Vec2 } from './vec2';
 
@@ -66,8 +67,10 @@ export function dimensionGraphics(sketch: ResolvedSketch, constraints: readonly 
 function dimensionOf(sketch: ResolvedSketch, c: SketchConstraint): DimensionGraphic | null {
   const k = c.constraint;
   const make = (kind: DimensionKind, expr: string, lines: Vec2[][], label: Vec2): DimensionGraphic => {
-    const lit = parseLiteral(expr);
-    return { constraintId: c.id, kind, expr, value: lit?.value ?? null, unit: lit?.unit ?? '', label, lines };
+    // The label shows the value in display units, so "1.5 in" reads as its millimetre value.
+    const unit = unitForKind(kind === 'angle' ? 'angle' : 'linear');
+    const value = displayValue(expr, unit);
+    return { constraintId: c.id, kind, expr, value, unit: value === null ? '' : unit, label, lines };
   };
   switch (k.kind) {
     case 'distance': {

@@ -33,6 +33,7 @@
 .sk-dev-btn {
   height: 24px;
   padding: 0 9px;
+  white-space: nowrap;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-panel-raised);
@@ -64,4 +65,11 @@
 
 .sk-dev-viewport .viewport-host {
   inset: 0;
+}
+
+/* The page's own frame for the toolbar. The toolbar component draws no edge or background. */
+.sk-dev-toolbar-frame {
+  min-width: 0;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
 }
