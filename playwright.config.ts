@@ -22,12 +22,26 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
+    {
+      // Solver worker test page (packages/solver), port 5220.
+      name: 'solver-worker',
+      testDir: 'packages/solver/e2e',
+      use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5220' },
+    },
   ],
-  webServer: {
-    command: 'npm run dev --workspace @cad/web',
-    url: `http://localhost:${E2E_PORT}`,
-    env: { CAD_DEV_PORT: String(E2E_PORT) },
-    reuseExistingServer: false,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: 'npm run dev --workspace @cad/web',
+      url: `http://localhost:${E2E_PORT}`,
+      env: { CAD_DEV_PORT: String(E2E_PORT) },
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      command: 'npm run test-page --workspace @cad/solver',
+      url: 'http://localhost:5220',
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+  ],
 });
