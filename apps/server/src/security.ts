@@ -58,7 +58,9 @@ export function send(res: ServerResponse, status: number, body?: unknown): void 
     return;
   }
   res.statusCode = status;
-  res.setHeader('Cache-Control', 'no-store');
+  // An oversized upload may be unread, so the connection is not reused.
+  if (status === 413) res.setHeader("Connection", "close");
+  res.setHeader("Cache-Control", "no-store");
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (body === undefined) {
     res.end();
@@ -77,21 +79,26 @@ export async function readJson(req: IncomingMessage, maxBytes: number): Promise<
   if (!/^application\/json(;|$)/i.test(type)) return { ok: false, status: 415, reason: 'content-type must be application/json' };
   const declared = Number(req.headers['content-length'] ?? '0');
   if (Number.isFinite(declared) && declared > maxBytes) return { ok: false, status: 413, reason: 'body too large' };
+  // Past the limit the rest of the body is read and discarded, so the 413 reaches the client intact.
+  // A body far beyond the limit is abandoned instead of drained.
   const chunks: Buffer[] = [];
   let total = 0;
+  let overflow = false;
   try {
     for await (const chunk of req) {
       const b = chunk as Buffer;
       total += b.length;
-      if (total > maxBytes) {
+      if (total > maxBytes) overflow = true;
+      if (total > maxBytes * 4) {
         req.destroy();
         return { ok: false, status: 413, reason: 'body too large' };
       }
-      chunks.push(b);
+      if (!overflow) chunks.push(b);
     }
   } catch {
     return { ok: false, status: 400, reason: 'could not read body' };
   }
+  if (overflow) return { ok: false, status: 413, reason: 'body too large' };
   try {
     return { ok: true, value: JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown };
   } catch {

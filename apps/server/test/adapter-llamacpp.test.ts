@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collect, StreamAccumulator, type LLMRequest, type LLMStreamEvent } from '@cad/ai';
+import { collect, StreamAccumulator, type LLMRequest } from '@cad/ai';
 import { createLlamaProvider, toChatBody, type LlamaModelInfo } from '../src/adapters/llamacpp.js';
 import { collectEvents, fixture, hangingResponse, jsonResponse, scriptedFetch, sseResponse } from './helpers.js';
 
@@ -118,5 +118,3 @@ describe('llama.cpp: outbound mapping', () => {
     expect(body.response_format).toMatchObject({ type: 'json_schema' });
   });
 });
-
-export type { LLMStreamEvent };

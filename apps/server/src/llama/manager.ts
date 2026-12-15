@@ -31,6 +31,7 @@ export interface LlamaManagerOptions {
   log?: (line: string) => void;
   healthPollMs?: number;
   stopGraceMs?: number;
+  startupTimeoutMs?: number; // overrides llama.startupTimeoutSec; tests only
   // Test hook: called with the child process after spawn.
   onSpawn?: (child: ChildProcess) => void;
 }
@@ -118,6 +119,7 @@ export class LlamaManager {
   private readonly env: NodeJS.ProcessEnv;
   private readonly healthPollMs: number;
   private readonly stopGraceMs: number;
+  private readonly startupTimeoutMs: number;
 
   constructor(private readonly opts: LlamaManagerOptions) {
     this.fetchFn = opts.fetchFn ?? fetch;
@@ -126,6 +128,7 @@ export class LlamaManager {
     this.env = opts.env ?? process.env;
     this.healthPollMs = opts.healthPollMs ?? 250;
     this.stopGraceMs = opts.stopGraceMs ?? 5000;
+    this.startupTimeoutMs = opts.startupTimeoutMs ?? this.opts.config.startupTimeoutSec * 1000;
   }
 
   status(): LlamaState {
@@ -194,7 +197,7 @@ export class LlamaManager {
       if (this.state.modelId === modelId) return this.state;
       await this.stopNow();
     }
-    this.reclaimOrphan();
+    await this.reclaimOrphan();
     const problem = preflight(this.opts.config, model);
     if (problem) {
       this.setState({ status: 'failed', modelId, reason: problem });
@@ -234,10 +237,8 @@ export class LlamaManager {
         this.child = undefined;
         this.removePidFile();
         this.key = '';
-        if (this.state.status === 'stopping' || this.state.status === 'stopped') {
-          this.setState({ status: 'stopped' });
-          return;
-        }
+        // A requested stop publishes 'stopped' itself, once the process has gone.
+        if (this.state.status === 'stopping' || this.state.status === 'stopped') return;
         const last = this.stderrTail.slice(-3).join(' | ');
         const why = `llama-server exited (${signal ? `signal ${signal}` : `code ${code}`})${last ? `: ${last}` : ''}`;
         this.setState({ status: 'failed', modelId, reason: this.scrub(why) });
@@ -251,7 +252,7 @@ export class LlamaManager {
     child.stdout?.on('data', (b: Buffer) => this.capture(b));
     child.stderr?.on('data', (b: Buffer) => this.capture(b));
 
-    const deadline = Date.now() + this.opts.config.startupTimeoutSec * 1000;
+    const deadline = Date.now() + this.startupTimeoutMs;
     while (Date.now() < deadline) {
       if (this.cancelRequested) break;
       if (this.state.status !== "starting" || this.child !== child) return this.state;
@@ -343,22 +344,46 @@ export class LlamaManager {
     rmSync(this.opts.pidFile, { force: true });
   }
 
-  private reclaimOrphan(): void {
+  // Stops a server that an earlier, hard-killed backend left behind. Resolves only once it has exited,
+  // so the port check that follows is not racing the old process.
+  private async reclaimOrphan(): Promise<void> {
     if (!existsSync(this.opts.pidFile)) return;
     const pid = Number(readFileSync(this.opts.pidFile, 'utf8').trim());
     this.removePidFile();
-    if (!Number.isInteger(pid) || pid <= 1) return;
+    if (!Number.isInteger(pid) || pid <= 1 || !isAlive(pid)) return;
     const expected = basename(this.opts.config.binary);
-    execFile('/bin/ps', ['-o', 'command=', '-p', String(pid)], (err, stdout) => {
-      if (err || !stdout.includes(expected)) return; // not ours, or already gone
-      this.log(`stopping an orphaned llama-server (pid ${pid}) left by an earlier run`);
+    const command = await psCommand(pid);
+    if (!command.includes(expected)) return; // not ours: the pid was reused by something else
+    this.log(`stopping an orphaned llama-server (pid ${pid}) left by an earlier run`);
+    try {
+      process.kill(pid, 'SIGTERM');
+    } catch {
+      return;
+    }
+    for (let i = 0; i < 30 && isAlive(pid); i++) await sleep(100);
+    if (isAlive(pid)) {
       try {
-        process.kill(pid, 'SIGTERM');
+        process.kill(pid, 'SIGKILL');
       } catch {
         // gone
       }
-    });
+    }
   }
+}
+
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function psCommand(pid: number): Promise<string> {
+  return new Promise((resolveP) => {
+    execFile('/bin/ps', ['-o', 'command=', '-p', String(pid)], (err, stdout) => resolveP(err ? '' : stdout));
+  });
 }
 
 export function sleep(ms: number): Promise<void> {
