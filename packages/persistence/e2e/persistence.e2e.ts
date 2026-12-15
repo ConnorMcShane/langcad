@@ -1,7 +1,8 @@
-// Real Chromium: IndexedDB, Web Locks and storage. The page is the persistence harness, on port 5220.
-import { expect, test, type Page } from '@playwright/test';
+// Real Chromium: IndexedDB, Web Locks, localStorage and the page lifecycle. The page is the
+// persistence harness, served on port 5220 (never 5173 or 5199).
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
-/** Opens the harness page and initialises the repository. Each call to this file's page starts from a fresh origin. */
+/** Opens the harness page and initialises the repository. */
 async function boot(page: Page): Promise<void> {
   await page.goto('/index.html');
   await page.waitForFunction(() => (window as unknown as { harness?: unknown }).harness !== undefined);
@@ -23,11 +24,46 @@ function call<T = any>(page: Page, method: string, ...args: unknown[]): Promise<
 /** Waits until the autosave controller reports saved at a revision of at least `minRevision`. */
 async function waitSaved(page: Page, minRevision = 0): Promise<void> {
   await expect
-    .poll(async () => {
-      const s = await call<{ status: string; revision?: number }>(page, 'autosaveState');
-      return s.status === 'saved' && (s.revision ?? 0) >= minRevision;
-    }, { timeout: 10_000 })
+    .poll(
+      async () => {
+        const s = await call<{ status: string; revision?: number }>(page, 'autosaveState');
+        return s.status === 'saved' && (s.revision ?? 0) >= minRevision;
+      },
+      { timeout: 10_000 },
+    )
     .toBe(true);
+}
+
+/**
+ * Opens the newest state as the writer. The previous page's writer lock is released when its document
+ * goes away, which can take a moment, so this retries until the tab is the writer.
+ */
+async function openWhenWritable(page: Page, projectId: string): Promise<any> {
+  let result: any = null;
+  await expect
+    .poll(
+      async () => {
+        result = await call(page, 'openLatest', projectId);
+        return result.mode?.kind;
+      },
+      { timeout: 5000 },
+    )
+    .toBe('writer');
+  return result;
+}
+
+/** Leaves the page in one of three ways, and returns the page to use next. */
+async function leave(context: BrowserContext, page: Page, how: 'close' | 'navigate' | 'reload'): Promise<Page> {
+  if (how === 'close') {
+    await page.close({ runBeforeUnload: true });
+    return context.newPage();
+  }
+  if (how === 'navigate') {
+    await page.goto('/other.html');
+    return page;
+  }
+  await page.reload();
+  return page;
 }
 
 test.describe('persistence in Chromium', () => {
@@ -38,8 +74,8 @@ test.describe('persistence in Chromium', () => {
     const opened = await call<{ ok: boolean; mode: { kind: string }; recovery: unknown }>(page, 'open', created.id);
     expect(opened).toMatchObject({ ok: true, mode: { kind: 'writer' }, recovery: null });
 
-    await call(page, 'rename', 'Bracket v2');
-    await call(page, 'rename', 'Bracket v3');
+    await call(page, 'editModel', 'Bracket v2');
+    await call(page, 'editModel', 'Bracket v3');
     const saved = await call<{ ok: boolean }>(page, 'save');
     expect(saved.ok).toBe(true);
     const beforeReload = await call<string>(page, 'documentJson');
@@ -56,7 +92,7 @@ test.describe('persistence in Chromium', () => {
     await boot(page);
     const created = await call<{ id: string }>(page, 'create', 'Plate');
     await call(page, 'open', created.id);
-    await call(page, 'rename', 'Typed but not saved');
+    await call(page, 'editModel', 'Typed but not saved');
     await waitSaved(page, 1);
 
     // Simulate a closed tab: reload without an explicit save or a close.
@@ -94,9 +130,9 @@ test.describe('persistence in Chromium', () => {
     await boot(page);
     const created = await call<{ id: string }>(page, 'create', 'Ledger');
     await call(page, 'open', created.id);
-    await call(page, 'rename', 'First autosave');
+    await call(page, 'editModel', 'First autosave');
     await waitSaved(page, 1);
-    await call(page, 'rename', 'Second autosave');
+    await call(page, 'editModel', 'Second autosave');
     await waitSaved(page, 2);
     await call(page, 'close');
 
@@ -129,5 +165,113 @@ test.describe('persistence in Chromium', () => {
     expect(imported.id).not.toBe(created.id);
     const list = await call<{ projects: unknown[] }>(page, 'list');
     expect(list.projects).toHaveLength(2);
+  });
+
+  // ----- review additions -----
+
+  for (const how of ['close', 'navigate', 'reload'] as const) {
+    for (const ms of [0, 20, 200, 1000]) {
+      test(`an edit left ${ms} ms after it was made, by ${how}, is not lost`, async ({ context, page }) => {
+        await boot(page);
+        const created = await call<{ id: string }>(page, 'create', `Matrix ${how} ${ms}`);
+        expect(await call(page, 'open', created.id)).toMatchObject({ ok: true, mode: { kind: 'writer' } });
+        await call(page, 'editModel', 'Edited before leaving');
+        await page.waitForTimeout(ms);
+
+        const next = await leave(context, page, how);
+        await boot(next);
+        const latest = await openWhenWritable(next, created.id);
+        expect(latest.loadedName).toBe('Edited before leaving');
+        expect(await call(next, 'journalPresent', created.id)).toBe(false);
+        await call(next, 'close');
+        if (next !== page) await next.close();
+      });
+    }
+  }
+
+  test('two tabs: the read-only tab is refused rename and delete; the writer renames; the next writer renames and deletes', async ({ context, page }) => {
+    await boot(page);
+    const created = await call<{ id: string }>(page, 'create', 'Two tabs');
+    expect(await call(page, 'open', created.id)).toMatchObject({ ok: true, mode: { kind: 'writer' } });
+
+    const second = await context.newPage();
+    await boot(second);
+    expect(await call(second, 'open', created.id)).toMatchObject({ ok: true, mode: { kind: 'readOnly' } });
+    expect(await call(second, 'renameProject', 'Blocked')).toMatchObject({ ok: false, code: 'READ_ONLY' });
+    expect(await call(second, 'deleteProject')).toMatchObject({ ok: false, code: 'READ_ONLY' });
+
+    expect(await call(page, 'renameProject', 'Renamed by A')).toMatchObject({ ok: true, name: 'Renamed by A' });
+    await call(page, 'close');
+
+    const writer = await openWhenWritable(second, created.id);
+    expect(writer.mode.kind).toBe('writer');
+    expect(await call(second, 'renameProject', 'Renamed by B')).toMatchObject({ ok: true, name: 'Renamed by B' });
+    const listed = await call<{ projects: { id: string; name: string }[] }>(second, 'list');
+    expect(listed.projects.map((p) => p.name)).toEqual(['Renamed by B']);
+    expect(await call(second, 'deleteProject')).toEqual({ ok: true });
+
+    const after = await call<{ projects: unknown[] }>(page, 'list');
+    expect(after.projects).toEqual([]);
+    expect(await call(page, 'open', created.id)).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    await second.close();
+  });
+
+  test('export, reload, then import gives back the same model as a new project', async ({ page }) => {
+    await boot(page);
+    const created = await call<{ id: string }>(page, 'create', 'Round trip');
+    await call(page, 'open', created.id);
+    await call(page, 'editModel', 'Round trip edited');
+    expect(await call(page, 'save')).toMatchObject({ ok: true });
+    const original = await call<string>(page, 'documentJson');
+    const exported = await call<{ ok: boolean; text: string }>(page, 'exportFile', created.id);
+    expect(exported.ok).toBe(true);
+    await call(page, 'close');
+
+    await page.reload();
+    await boot(page);
+    const imported = await call<{ ok: boolean; id: string; name: string }>(page, 'importFile', exported.text);
+    expect(imported).toMatchObject({ ok: true, name: 'Round trip edited' });
+    expect(imported.id).not.toBe(created.id);
+    const reopened = await call<{ ok: boolean; mode: { kind: string }; loadedName: string }>(page, 'open', imported.id);
+    expect(reopened).toMatchObject({ ok: true, mode: { kind: 'writer' }, loadedName: 'Round trip edited' });
+    const strip = (json: string) => {
+      const d = JSON.parse(json) as Record<string, unknown>;
+      delete d.id;
+      return d;
+    };
+    expect(strip(await call<string>(page, 'documentJson'))).toEqual(strip(original));
+    await call(page, 'close');
+  });
+
+  test('back-forward cache: a page restored from the cache keeps its model', async ({ page }) => {
+    await boot(page);
+    const created = await call<{ id: string }>(page, 'create', 'Cached');
+    await call(page, 'open', created.id);
+    await call(page, 'editModel', 'Cached model');
+    await call(page, 'save');
+    await page.goto('/other.html');
+    await page.goBack();
+    if (!(await call<boolean>(page, 'restoredFromCache'))) {
+      // Not restored in headless Chromium here, even with the writer lock released. The cause is not
+      // identified, so this stays a skip rather than a pass.
+      test.skip(true, 'this Chromium run did not restore the page from the back-forward cache');
+    }
+    expect(await call<string>(page, 'documentJson')).toContain('"name":"Cached model"');
+    await call(page, 'close');
+  });
+
+  test('an autosave of a 1,000-feature model is timed on the main thread', async ({ page }, testInfo) => {
+    await boot(page);
+    const created = await call<{ id: string }>(page, 'create', 'Large');
+    expect(await call(page, 'open', created.id)).toMatchObject({ ok: true, mode: { kind: 'writer' } });
+    const runs: unknown[] = [];
+    for (let i = 0; i < 3; i++) {
+      const t = await call<{ ok: boolean; valid: boolean; features: number; serializeMs: number; validateMs: number; autosaveMs: number }>(page, 'timeAutosave', 1000);
+      expect(t).toMatchObject({ ok: true, valid: true, features: 1000 });
+      runs.push(t);
+    }
+    testInfo.annotations.push({ type: 'timing', description: JSON.stringify(runs) });
+    for (const r of runs as { autosaveMs: number }[]) expect(r.autosaveMs).toBeLessThan(2000);
+    await call(page, 'close');
   });
 });

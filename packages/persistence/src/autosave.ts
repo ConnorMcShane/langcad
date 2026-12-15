@@ -1,16 +1,20 @@
 // Autosave controller. Independent of React and of any particular store: it needs a source with a
 // revision and a serialise method, and a sink that persists one version.
 //
-//   - A change schedules a save after `debounceMs` of quiet, and never later than `maxDelayMs` after
-//     the first unsaved change.
+//   - A change schedules a save after `debounceMs` of quiet (500 ms), and never later than
+//     `maxDelayMs` (3 s) after the first unsaved change.
 //   - Saves never overlap: each one waits for the previous one to finish.
 //   - A failed save that is retryable is retried with exponential backoff, up to `maxAttempts`.
 //     Anything else is published as failed and waits for the next change or a flush.
 //   - The sink gets an effective revision, `source.revision + revisionBase`, so the stored revision
 //     rises across sessions. The session sets the base from what is already stored.
-//   - Flush writes now. Hiding the page flushes.
+//   - Leaving the page: IndexedDB writes cannot finish in a page being torn down, so the controller
+//     also writes the journal synchronously (journalNow), on pagehide and beforeunload. exitRisk
+//     says whether the unsaved edits are protected at that moment.
+//   - Hiding the page flushes to IndexedDB, too.
 
 import { type Clock, type TimerId } from './clock';
+import type { JournalWrite } from './journal';
 import { ok, failure, type Outcome, PersistenceError } from './result';
 
 export interface DocumentSource {
@@ -30,22 +34,30 @@ export type AutosaveState =
   | { readonly status: 'saving'; readonly revision: number }
   | { readonly status: 'failed'; readonly reason: PersistenceError; readonly attempts: number; readonly nextRetryAt: number | null };
 
+/** 'safe': nothing unsaved. 'journaled': unsaved, but a synchronous copy is in localStorage. 'unprotected': unsaved, no copy. */
+export type ExitRisk = 'safe' | 'journaled' | 'unprotected';
+
 export interface AutosaveOptions {
   readonly source: DocumentSource;
   readonly sink: AutosaveSink;
   readonly clock: Clock;
-  /** Added to source.revision to get the stored revision. See session.attach. */
+  /** Added to source.revision to get the stored revision. Set by the session. */
   readonly revisionBase: number;
-  /** True when the source already matches what is stored. The state starts as saved. */
-  readonly clean?: boolean;
+  /**
+   * True when the source already matches the stored file. Set by the session, which compares checksums.
+   * It is never set by a caller about a document it did not check.
+   */
+  readonly startSaved?: boolean;
+  /** Synchronous journal write. Absent when the browser has no journal. */
+  readonly journal?: (revision: number, text: string) => JournalWrite;
   readonly debounceMs?: number;
   readonly maxDelayMs?: number;
   readonly retry?: { readonly baseMs: number; readonly maxMs: number; readonly maxAttempts: number };
 }
 
 export const DEFAULT_AUTOSAVE = {
-  debounceMs: 1500,
-  maxDelayMs: 10_000,
+  debounceMs: 500,
+  maxDelayMs: 3000,
   retry: { baseMs: 1000, maxMs: 30_000, maxAttempts: 6 },
 } as const;
 
@@ -57,12 +69,15 @@ export class AutosaveController {
   private readonly sink: AutosaveSink;
   private readonly clock: Clock;
   private readonly base: number;
+  private readonly journal: ((revision: number, text: string) => JournalWrite) | undefined;
   private readonly debounceMs: number;
   private readonly maxDelayMs: number;
   private readonly retry: { baseMs: number; maxMs: number; maxAttempts: number };
   private readonly listeners = new Set<AutosaveListener>();
-  /** Source revision last persisted. -1 when nothing is persisted yet. */
+  /** Source revision last persisted to the store. -1 when nothing is persisted yet. */
   private savedSource: number;
+  /** The last synchronous journal attempt, and the source revision it covered. */
+  private lastJournal: { source: number; result: JournalWrite } | null = null;
   /** Clock time of the first change that is not yet persisted. */
   private firstDirtyAt: number | null = null;
   private debounceTimer: TimerId | null = null;
@@ -77,10 +92,11 @@ export class AutosaveController {
     this.sink = options.sink;
     this.clock = options.clock;
     this.base = options.revisionBase;
+    this.journal = options.journal;
     this.debounceMs = options.debounceMs ?? DEFAULT_AUTOSAVE.debounceMs;
     this.maxDelayMs = options.maxDelayMs ?? DEFAULT_AUTOSAVE.maxDelayMs;
     this.retry = { ...(options.retry ?? DEFAULT_AUTOSAVE.retry) };
-    if (options.clean) {
+    if (options.startSaved) {
       this.savedSource = this.source.revision;
       this.state = { status: 'saved', revision: this.effective(), savedAt: new Date(this.clock.now()).toISOString() };
     } else {
@@ -98,7 +114,7 @@ export class AutosaveController {
     return this.state;
   }
 
-  /** Starts watching the source. A non-clean start schedules a save straight away. */
+  /** Starts watching the source. A non-saved start schedules a save straight away. */
   start(): void {
     if (this.unsubscribe !== null || this.disposed) return;
     this.unsubscribe = this.source.subscribe(() => this.onSourceChange());
@@ -128,6 +144,31 @@ export class AutosaveController {
   }
 
   /**
+   * Writes the journal now, synchronously. Call it when the page is leaving. Returns what happened:
+   * 'nothing' when there are no unsaved edits. Never throws, and never waits.
+   */
+  journalNow(): JournalWrite {
+    if (this.disposed || this.source.revision === this.savedSource) return 'nothing';
+    const r = this.source.revision;
+    if (!this.journal) {
+      this.lastJournal = { source: r, result: 'unsupported' };
+      return 'unsupported';
+    }
+    const text = this.source.serialize(new Date(this.clock.now()).toISOString());
+    const result = this.journal(r + this.base, text);
+    this.lastJournal = { source: r, result };
+    return result;
+  }
+
+  /** Whether the unsaved edits would survive the page going away right now. See ExitRisk. */
+  exitRisk(): ExitRisk {
+    if (this.disposed || this.source.revision === this.savedSource) return 'safe';
+    const j = this.lastJournal;
+    if (j !== null && j.source === this.source.revision && (j.result === 'written' || j.result === 'kept')) return 'journaled';
+    return 'unprotected';
+  }
+
+  /**
    * Runs an explicit save through the same queue, so it never overlaps an autosave. The callback gets
    * the revision and text to store. On success the controller treats the source as saved.
    */
@@ -145,7 +186,7 @@ export class AutosaveController {
     return result;
   }
 
-  /** Called by the host when the page is hidden or unloading. The write is started; the host does not wait. */
+  /** Called by the host when the page is hidden. The write is started; the host does not wait. */
   notifyVisibility(hidden: boolean): void {
     if (hidden) void this.flush();
   }
@@ -276,18 +317,27 @@ export class AutosaveController {
   }
 }
 
-/** Connects a controller to page visibility. Returns a function that removes the listeners. */
+/**
+ * Connects a controller to the page lifecycle:
+ *   visibilitychange (hidden) flushes to IndexedDB;
+ *   pagehide and beforeunload write the journal synchronously, because a flush cannot finish in time.
+ * Returns a function that removes the listeners.
+ */
 export function bindPageLifecycle(
   controller: AutosaveController,
   doc: Pick<EventTarget, 'addEventListener' | 'removeEventListener'> & { readonly visibilityState: string },
   win: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>,
 ): () => void {
   const onVisibility = () => controller.notifyVisibility(doc.visibilityState === 'hidden');
-  const onHide = () => controller.notifyVisibility(true);
+  const onLeave = () => {
+    controller.journalNow();
+  };
   doc.addEventListener('visibilitychange', onVisibility);
-  win.addEventListener('pagehide', onHide);
+  win.addEventListener('pagehide', onLeave);
+  win.addEventListener('beforeunload', onLeave);
   return () => {
     doc.removeEventListener('visibilitychange', onVisibility);
-    win.removeEventListener('pagehide', onHide);
+    win.removeEventListener('pagehide', onLeave);
+    win.removeEventListener('beforeunload', onLeave);
   };
 }

@@ -1,7 +1,7 @@
 // Validation of stored or imported project text, through the document package only. Every project
 // text passes here before it is saved, exported, autosaved or shown, so a bad write is refused
 // and a bad read is reported instead of loaded.
-import { documentChecksum, parseProject, ProjectFileError, PROJECT_FORMAT_VERSION, SCHEMA_VERSION, SchemaError, type ModelDocument } from '@cad/document';
+import { documentChecksum, parseProject, PROJECT_FORMAT, ProjectFileError, PROJECT_FORMAT_VERSION, SCHEMA_VERSION, SchemaError, type ModelDocument } from '@cad/document';
 import { MAX_PROJECT_BYTES } from './limits';
 import { utf8ByteLength } from './bytes';
 import { failure, ok, type Outcome, type StorageErrorCode } from './result';
@@ -47,7 +47,11 @@ export function readProjectText(text: string, maxBytes: number = MAX_PROJECT_BYT
 
   try {
     const parsed = parseProject(text);
-    return ok({ document: parsed.document, checksum: documentChecksum(parsed.document), savedAt: parsed.savedAt });
+    // An envelope's checksum was just verified against the document by parseProject, so it is reused.
+    // Only a bare document needs its checksum computed here. One hash per read, not two.
+    const envelope = isRecord(raw) && raw.format === PROJECT_FORMAT;
+    const checksum = envelope ? (raw as Record<string, unknown>).checksum as string : documentChecksum(parsed.document);
+    return ok({ document: parsed.document, checksum, savedAt: parsed.savedAt });
   } catch (err) {
     if (err instanceof ProjectFileError) {
       if (err.code === 'CHECKSUM') return failure('CHECKSUM_MISMATCH', err.message);

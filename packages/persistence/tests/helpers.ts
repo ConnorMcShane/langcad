@@ -58,3 +58,16 @@ export function docText(id: string, name: string, savedAt = '2026-01-01T00:00:00
 export function docWith(doc: ModelDocument, name: string): ModelDocument {
   return { ...doc, name };
 }
+
+import type { ProjectSession } from '../src/session';
+import { ProjectSession as Session } from '../src/session';
+import { MemoryWriterLocks, type MemoryRepositoryHandle } from '../src/testing';
+import type { WriteToken } from '../src/token';
+
+/** Opens a writer session on a project in a fresh lock space, and returns its write token. */
+export async function writerFor(h: MemoryRepositoryHandle, projectId: string, clock?: import('../src/clock').Clock): Promise<{ session: ProjectSession; token: WriteToken }> {
+  const { FakeClock } = await import('../src/testing');
+  const s = await Session.open({ repository: h.repository, projectId, locks: new MemoryWriterLocks(), clock: clock ?? new FakeClock() });
+  if (!s.ok || s.value.writeToken === null) throw new Error('expected a writer session');
+  return { session: s.value, token: s.value.writeToken };
+}

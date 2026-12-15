@@ -4,17 +4,28 @@ import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
 import { describe, expect, it } from 'vitest';
 import { createIndexedDbRepository, type ProjectRepository } from '../src/index';
+import { MemoryJournal } from '../src/journal';
+import type { WriteToken } from '../src/token';
+import { ProjectSession } from '../src/session';
+import { FakeClock, MemoryWriterLocks } from '../src/testing';
 import { docText } from './helpers';
 
 let counter = 0;
 const uniqueName = () => `persistence-test-${Date.now()}-${++counter}`;
 
 async function repoFor(name: string): Promise<ProjectRepository> {
-  const r = await createIndexedDbRepository({ dbName: name, newId: () => `id-${Math.random().toString(36).slice(2)}` });
+  const r = await createIndexedDbRepository({ dbName: name, newId: () => `id-${Math.random().toString(36).slice(2)}`, journal: new MemoryJournal() });
   if (!r.ok) throw new Error(`open failed: ${r.error.message}`);
   const ready = await r.value.ready();
   if (!ready.ok) throw new Error(`not ready: ${ready.error.message}`);
   return r.value;
+}
+
+/** A writer token for a project, from a session in a fresh lock space. */
+async function tokenFor(repo: ProjectRepository, projectId: string): Promise<WriteToken> {
+  const s = await ProjectSession.open({ repository: repo, projectId, locks: new MemoryWriterLocks(), clock: new FakeClock() });
+  if (!s.ok || s.value.writeToken === null) throw new Error('expected a writer');
+  return s.value.writeToken;
 }
 
 /** Rewrites the newest stored version of a project directly in IndexedDB, as bit rot or a bad write would. */
@@ -36,8 +47,9 @@ describe('IndexedDB repository', () => {
     const first = await repoFor(name);
     const created = await first.create('Persistent');
     if (!created.ok) throw new Error('create failed');
+    const token = await tokenFor(first, created.value.id);
     const text = docText(created.value.id, 'Persistent edited', '2026-03-03T00:00:00.000Z');
-    expect((await first.save(created.value.id, text, { revision: 4 })).ok).toBe(true);
+    expect((await first.save(token, text, 4)).ok).toBe(true);
     await first.close();
 
     const second = await repoFor(name);
@@ -56,9 +68,10 @@ describe('IndexedDB repository', () => {
     const created = await a.create('Versions');
     if (!created.ok) throw new Error('create failed');
     const id = created.value.id;
-    for (const rev of [1, 2, 3]) expect((await a.autosave(id, rev, docText(id, `r${rev}`))).ok).toBe(true);
+    const token = await tokenFor(a, id);
+    for (const rev of [1, 2, 3]) expect((await a.autosave(token, rev, docText(id, `r${rev}`))).ok).toBe(true);
     const b = await repoFor(name);
-    const stale = await b.autosave(id, 2, docText(id, 'stale'));
+    const stale = await b.autosave(token, 2, docText(id, 'stale'));
     expect(!stale.ok && stale.error.code).toBe('STALE_REVISION');
     const highest = await b.highestRevision(id);
     expect(highest.ok && highest.value).toBe(3);
@@ -73,7 +86,8 @@ describe('IndexedDB repository', () => {
     const created = await a.create('Race');
     if (!created.ok) throw new Error('create failed');
     const id = created.value.id;
-    const results = await Promise.all([a.autosave(id, 5, docText(id, 'one')), b.autosave(id, 5, docText(id, 'two'))]);
+    const token = await tokenFor(a, id);
+    const results = await Promise.all([a.autosave(token, 5, docText(id, 'one')), b.autosave(token, 5, docText(id, 'two'))]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(results.filter((r) => !r.ok && r.error.code === 'STALE_REVISION')).toHaveLength(1);
     await a.close();
@@ -86,9 +100,10 @@ describe('IndexedDB repository', () => {
     const created = await repo.create('Rot');
     if (!created.ok) throw new Error('create failed');
     const id = created.value.id;
-    await repo.save(id, docText(id, 'Rot'), { revision: 1 });
-    await repo.autosave(id, 2, docText(id, 'Readable previous'));
-    await repo.autosave(id, 3, docText(id, 'Will rot'));
+    const token = await tokenFor(repo, id);
+    await repo.save(token, docText(id, 'Rot'), 1);
+    await repo.autosave(token, 2, docText(id, 'Readable previous'));
+    await repo.autosave(token, 3, docText(id, 'Will rot'));
     await repo.close();
     const damagedRevision = await damageNewestVersion(name, id);
 
@@ -100,21 +115,21 @@ describe('IndexedDB repository', () => {
     const copies = await reopened.damagedCopies(id);
     expect(copies.ok && copies.value.map((c) => [c.origin, c.revision, c.code])).toEqual([['version', damagedRevision, 'CHECKSUM_MISMATCH']]);
 
-    // The copy is still there after a second open, and is not duplicated.
     await reopened.open(id);
     const again = await reopened.damagedCopies(id);
     expect(again.ok && again.value.length).toBe(1);
     await reopened.close();
   });
 
-  it('deleting a project removes it everywhere it is stored, and keeps its damaged copy', async () => {
+  it('deleting a project removes it everywhere it is stored', async () => {
     const name = uniqueName();
     const repo = await repoFor(name);
     const created = await repo.create('Gone');
     if (!created.ok) throw new Error('create failed');
     const id = created.value.id;
-    await repo.autosave(id, 1, docText(id, 'Gone'));
-    expect((await repo.delete(id)).ok).toBe(true);
+    const token = await tokenFor(repo, id);
+    await repo.autosave(token, 1, docText(id, 'Gone'));
+    expect((await repo.delete(token)).ok).toBe(true);
     const list = await repo.list();
     expect(list.ok && list.value).toEqual([]);
     const opened = await repo.open(id);

@@ -24,7 +24,7 @@ describe('save, load and undo round-trip exactly', () => {
     const store = newStore(sampleDocument());
     const session = await ProjectSession.open({ repository: h.repository, projectId: id, locks: new MemoryWriterLocks(), clock: new FakeClock() });
     if (!session.ok) throw new Error('open failed');
-    const attached = await session.value.attach(store, { clean: false, debounceMs: 60_000, maxDelayMs: 60_000 });
+    const attached = await session.value.attach(store, { debounceMs: 60_000, maxDelayMs: 60_000 });
     if (!attached.ok) throw new Error('attach failed');
 
     await store.transact('Edit name', 'user', (d) => {

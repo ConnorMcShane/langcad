@@ -1,19 +1,24 @@
-// Recovery storage: autosaved versions, damaged copies and per-project metadata. This is the
-// persistence layer's own database, separate from the document package's project database, so the
-// document package's schema version is not touched.
+// Recovery storage: autosaved versions and damaged copies. This is the persistence layer's own
+// database, separate from the document package's project database. The saved revision and checksum
+// live in the project record itself (see ProjectRecord in @cad/document), so one write covers both.
 //
 // Rules every implementation keeps:
-//   - addVersion refuses a revision that is not above the project's highest stored revision (the
-//     check and the write are one step).
-//   - Pruning keeps the newest `keep` versions of a project and never touches other projects.
+//   - addVersion checks the revision and writes in one step. A revision not above the highest stored
+//     one is refused and nothing is written.
+//   - addVersion adds the new version and prunes in ONE transaction. Either both happen or neither
+//     does. Pruning keeps the newest `keep` versions normally, and `RECLAIM_KEEP` when `reclaim` is
+//     set (the retry after a quota failure). A failed write leaves every readable version in place.
 //   - Damaged copies are never deleted by this package: not by pruning, not by a later autosave,
-//     not by a save, and not by deleteProject. They are the only copy of unreadable data.
+//     not by a save, and not by deleting a project. They are the only copy of unreadable data.
 
 import type { StorageErrorCode } from './result';
 
+/** Versions kept after a reclaim: the new one plus the one before it. */
+export const RECLAIM_KEEP = 2;
+
 export interface VersionRecord {
   readonly projectId: string;
-  /** Effective revision: rises across sessions and across explicit saves. */
+  /** Effective revision: rises across sessions and explicit saves. */
   readonly revision: number;
   readonly savedAt: string;
   readonly text: string;
@@ -21,8 +26,8 @@ export interface VersionRecord {
 
 export interface DamagedRecord {
   readonly projectId: string;
-  /** 'project' is the saved record; 'version' is an autosaved version. */
-  readonly origin: 'project' | 'version';
+  /** 'project' is the saved record; 'version' is an autosaved version; 'journal' is a localStorage slot. */
+  readonly origin: 'project' | 'version' | 'journal';
   readonly revision: number | null;
   readonly savedAt: string;
   readonly text: string;
@@ -33,28 +38,18 @@ export interface DamagedRecord {
   readonly capturedAt: string;
 }
 
-export interface ProjectMeta {
-  readonly projectId: string;
-  /** Effective revision of the last explicit save, or null when the project was never saved by a session. */
-  readonly savedRevision: number | null;
-  readonly savedChecksum: string | null;
-}
-
 export interface RecoveryStore {
-  /** Returns false, and writes nothing, when `rec.revision` is not above the project's highest stored revision. */
-  addVersion(rec: VersionRecord, keep: number): Promise<boolean>;
+  addVersion(rec: VersionRecord, keep: number, reclaim: boolean): Promise<boolean>;
   /** Newest first. */
   versionsNewestFirst(projectId: string): Promise<VersionRecord[]>;
   /** Highest version revision stored for a project, or null when there are none. */
   highestVersionRevision(projectId: string): Promise<number | null>;
-  /** Drops all but the newest `keep` versions of the project. Returns how many were removed. */
-  pruneVersions(projectId: string, keep: number): Promise<number>;
+  /** Every project id that has at least one stored version. */
+  versionProjectIds(): Promise<string[]>;
   /** Keeps a damaged copy. Returns false when an identical copy is already kept for the project. */
   addDamaged(rec: DamagedRecord): Promise<boolean>;
   damaged(projectId?: string): Promise<DamagedRecord[]>;
-  getMeta(projectId: string): Promise<ProjectMeta | undefined>;
-  setMeta(meta: ProjectMeta): Promise<void>;
-  /** Removes versions and metadata. Damaged copies stay, by design. */
-  deleteProject(projectId: string): Promise<void>;
+  /** Removes the project's versions. Damaged copies stay. */
+  deleteVersions(projectId: string): Promise<void>;
   close(): Promise<void>;
 }

@@ -1,5 +1,6 @@
 // Public surface of @cad/persistence. Headless: no React, no DOM types in the signatures, and no
 // kernel. The save and open UI uses ProjectRepository, ProjectSession and requestPersistentStorage.
+// Writes need a WriteToken, which only a writer ProjectSession issues (see ProjectSession.writeToken).
 //
 // Stored data is the document package's project envelope only. Never kernel tokens, triangle
 // indices or meshes.
@@ -19,16 +20,30 @@ export {
   StoreProjectRepository,
   createIndexedDbRepository,
   emptyDocument,
+  newProjectId,
   type RepositoryOptions,
 } from './repository';
 
-export { type RecoveryStore, type VersionRecord, type DamagedRecord, type ProjectMeta } from './recovery-store';
+export { type RecoveryStore, type VersionRecord, type DamagedRecord, RECLAIM_KEEP } from './recovery-store';
 export { openRecoveryDatabase, IndexedDbRecoveryStore } from './recovery-idb';
 
-export { AutosaveController, bindPageLifecycle, DEFAULT_AUTOSAVE, type AutosaveState, type AutosaveSink, type AutosaveOptions, type AutosaveListener, type DocumentSource } from './autosave';
+export { type JournalStore, type JournalEntry, type JournalSlot, type JournalWrite, JOURNAL_MAX_BYTES, localStorageJournal, StorageJournal } from './journal';
+
+export {
+  AutosaveController,
+  bindPageLifecycle,
+  DEFAULT_AUTOSAVE,
+  type AutosaveState,
+  type AutosaveSink,
+  type AutosaveOptions,
+  type AutosaveListener,
+  type DocumentSource,
+  type ExitRisk,
+} from './autosave';
 export { systemClock, type Clock, type TimerId } from './clock';
 
-export { ProjectSession, writerLockKey, type SessionMode, type ReadOnlyReason, type OpenSessionOptions } from './session';
+export { ProjectSession, writerLockKey, type SessionMode, type ReadOnlyReason, type OpenSessionOptions, type AttachOptions } from './session';
+export { type WriteToken } from './token';
 export { WebWriterLocks, browserWriterLocks, type WriterLease, type WriterLocks } from './locks';
 
 export { requestPersistentStorage, storageEstimate, browserStorageManager, type PersistenceStatus, type StorageManagerLike } from './storage';

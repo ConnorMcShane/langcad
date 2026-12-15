@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { VERSIONS_PER_PROJECT } from '../src/limits';
 import { createMemoryRepository, type MemoryRepositoryHandle } from '../src/testing';
-import { docText } from './helpers';
+import { docText, writerFor } from './helpers';
+import type { WriteToken } from '../src/token';
 
 async function make(h: MemoryRepositoryHandle, name = 'Part'): Promise<string> {
   const created = await h.repository.create(name);
@@ -9,9 +10,13 @@ async function make(h: MemoryRepositoryHandle, name = 'Part'): Promise<string> {
   return created.value.id;
 }
 
+async function writer(h: MemoryRepositoryHandle, id: string): Promise<WriteToken> {
+  return (await writerFor(h, id)).token;
+}
+
 /** Autosaves a version whose name is `name` at effective revision `rev`. */
-async function autosaveNamed(h: MemoryRepositoryHandle, id: string, rev: number, name: string): Promise<void> {
-  const r = await h.repository.autosave(id, rev, docText(id, name, `2026-01-01T00:00:${String(rev).padStart(2, '0')}.000Z`));
+async function autosaveNamed(h: MemoryRepositoryHandle, token: WriteToken, rev: number, name: string): Promise<void> {
+  const r = await h.repository.autosave(token, rev, docText(token.projectId, name, `2026-01-01T00:00:${String(rev).padStart(2, '0')}.000Z`));
   if (!r.ok) throw new Error(`autosave ${rev} failed: ${r.error.message}`);
 }
 
@@ -19,11 +24,7 @@ async function autosaveNamed(h: MemoryRepositoryHandle, id: string, rev: number,
 async function corruptNewest(h: MemoryRepositoryHandle, id: string): Promise<number> {
   const newest = (await h.recovery.versionsNewestFirst(id))[0];
   if (!newest) throw new Error('no versions to corrupt');
-  const tampered = newest.text.replace(/"name": "[^"]*"/, '"name": "Damaged on disk"');
-  const list = (h.recovery as unknown as { versions: { projectId: string; revision: number; text: string }[] }).versions;
-  const hit = list.find((v) => v.projectId === id && v.revision === newest.revision);
-  if (!hit) throw new Error('version not found');
-  hit.text = tampered;
+  h.recovery.tamper(id, newest.revision, (t) => t.replace(/"name": "[^"]*"/, '"name": "Damaged on disk"'));
   return newest.revision;
 }
 
@@ -31,7 +32,8 @@ describe('autosaved versions', () => {
   it('keeps only the newest few versions per project, newest first', async () => {
     const h = createMemoryRepository();
     const id = await make(h);
-    for (let rev = 1; rev <= VERSIONS_PER_PROJECT + 3; rev++) await autosaveNamed(h, id, rev, `r${rev}`);
+    const t = await writer(h, id);
+    for (let rev = 1; rev <= VERSIONS_PER_PROJECT + 3; rev++) await autosaveNamed(h, t, rev, `r${rev}`);
     const versions = await h.recovery.versionsNewestFirst(id);
     expect(versions.map((v) => v.revision)).toEqual([8, 7, 6, 5, 4]);
   });
@@ -39,10 +41,11 @@ describe('autosaved versions', () => {
   it('refuses an autosave whose revision is not above the stored one, and writes nothing', async () => {
     const h = createMemoryRepository();
     const id = await make(h);
-    await autosaveNamed(h, id, 5, 'five');
-    const stale = await h.repository.autosave(id, 4, docText(id, 'four'));
+    const t = await writer(h, id);
+    await autosaveNamed(h, t, 5, 'five');
+    const stale = await h.repository.autosave(t, 4, docText(id, 'four'));
     expect(!stale.ok && stale.error.code).toBe('STALE_REVISION');
-    const same = await h.repository.autosave(id, 5, docText(id, 'again'));
+    const same = await h.repository.autosave(t, 5, docText(id, 'again'));
     expect(!same.ok && same.error.code).toBe('STALE_REVISION');
     expect((await h.recovery.versionsNewestFirst(id)).map((v) => v.revision)).toEqual([5]);
   });
@@ -50,31 +53,49 @@ describe('autosaved versions', () => {
   it('refuses an unreadable autosave before writing it, so the newest good version stays', async () => {
     const h = createMemoryRepository();
     const id = await make(h);
-    await autosaveNamed(h, id, 1, 'good');
-    const bad = await h.repository.autosave(id, 2, '{"half a write');
+    const t = await writer(h, id);
+    await autosaveNamed(h, t, 1, 'good');
+    const bad = await h.repository.autosave(t, 2, '{"half a write');
     expect(!bad.ok && bad.error.code).toBe('MALFORMED');
     expect((await h.recovery.versionsNewestFirst(id)).map((v) => v.revision)).toEqual([1]);
   });
 
-  it('on quota, prunes to the newest version and retries once', async () => {
+  it('a failed autosave never leaves fewer readable versions than before (the failure rolls back)', async () => {
     const h = createMemoryRepository();
     const id = await make(h);
-    await autosaveNamed(h, id, 1, 'one');
-    await autosaveNamed(h, id, 2, 'two');
+    const t = await writer(h, id);
+    for (const rev of [1, 2, 3, 4, 5]) await autosaveNamed(h, t, rev, `v${rev}`);
+    const before = await h.recovery.versionsNewestFirst(id);
     h.faulty.failWith = 'QUOTA_EXCEEDED';
-    h.faulty.failNext = 1;
-    await autosaveNamed(h, id, 3, 'three');
-    expect((await h.recovery.versionsNewestFirst(id)).map((v) => v.revision)).toEqual([3, 2]);
+    const r = await h.repository.autosave(t, 6, docText(id, 'v6'));
+    expect(!r.ok && r.error.code).toBe('QUOTA_EXCEEDED');
+    expect(await h.recovery.versionsNewestFirst(id)).toEqual(before);
   });
 
-  it('reports QUOTA_EXCEEDED when the retry after pruning also fails', async () => {
+  it('on quota, makes room in the same transaction as the new version: the new one is stored, older ones may go', async () => {
     const h = createMemoryRepository();
     const id = await make(h);
-    await autosaveNamed(h, id, 1, 'one');
+    const t = await writer(h, id);
+    for (const rev of [1, 2, 3, 4, 5]) await autosaveNamed(h, t, rev, `v${rev}`);
     h.faulty.failWith = 'QUOTA_EXCEEDED';
-    const r = await h.repository.autosave(id, 2, docText(id, 'two'));
+    h.faulty.onlyWhenReclaimFalse = true;
+    const r = await h.repository.autosave(t, 6, docText(id, 'v6'));
+    expect(r.ok).toBe(true);
+    const kept = (await h.recovery.versionsNewestFirst(id)).map((v) => v.revision);
+    expect(kept[0]).toBe(6);
+    expect(kept.length).toBeLessThanOrEqual(2);
+  });
+
+  it('reports QUOTA_EXCEEDED when even making room fails, and the readable versions are untouched', async () => {
+    const h = createMemoryRepository();
+    const id = await make(h);
+    const t = await writer(h, id);
+    await autosaveNamed(h, t, 1, 'one');
+    await autosaveNamed(h, t, 2, 'two');
+    h.faulty.failWith = 'QUOTA_EXCEEDED';
+    const r = await h.repository.autosave(t, 3, docText(id, 'three'));
     expect(!r.ok && r.error.code).toBe('QUOTA_EXCEEDED');
-    expect((await h.recovery.versionsNewestFirst(id)).map((v) => v.revision)).toEqual([1]);
+    expect((await h.recovery.versionsNewestFirst(id)).map((v) => v.revision)).toEqual([2, 1]);
   });
 });
 
@@ -82,9 +103,10 @@ describe('opening a project with recovery', () => {
   it('offers the newest autosave when it differs from the saved file and is newer', async () => {
     const h = createMemoryRepository();
     const id = await make(h, 'Saved name');
+    const t = await writer(h, id);
     const saved = docText(id, 'Saved name');
-    await h.repository.save(id, saved, { revision: 2 });
-    await autosaveNamed(h, id, 3, 'Unsaved edit');
+    await h.repository.save(t, saved, 2);
+    await autosaveNamed(h, t, 3, 'Unsaved edit');
     const opened = await h.repository.open(id);
     if (!opened.ok) throw new Error('open failed');
     expect(opened.value.recovery?.revision).toBe(3);
@@ -96,9 +118,9 @@ describe('opening a project with recovery', () => {
   it('offers nothing when the newest autosave matches the saved file', async () => {
     const h = createMemoryRepository();
     const id = await make(h);
-    const text = docText(id, 'Same');
-    await autosaveNamed(h, id, 1, 'Same');
-    await h.repository.save(id, text, { revision: 1 });
+    const t = await writer(h, id);
+    await autosaveNamed(h, t, 1, 'Same');
+    await h.repository.save(t, docText(id, 'Same'), 1);
     const opened = await h.repository.open(id);
     if (!opened.ok) throw new Error('open failed');
     expect(opened.value.recovery).toBeNull();
@@ -107,8 +129,9 @@ describe('opening a project with recovery', () => {
   it('does not offer an autosave older than the last explicit save', async () => {
     const h = createMemoryRepository();
     const id = await make(h);
-    await autosaveNamed(h, id, 1, 'Older autosave');
-    await h.repository.save(id, docText(id, 'Explicit save'), { revision: 5 });
+    const t = await writer(h, id);
+    await autosaveNamed(h, t, 1, 'Older autosave');
+    await h.repository.save(t, docText(id, 'Explicit save'), 5);
     const opened = await h.repository.open(id);
     if (!opened.ok) throw new Error('open failed');
     expect(opened.value.recovery).toBeNull();
@@ -117,9 +140,10 @@ describe('opening a project with recovery', () => {
   it('when the newest autosave is corrupt, offers the previous readable one and says what happened', async () => {
     const h = createMemoryRepository();
     const id = await make(h);
-    await h.repository.save(id, docText(id, 'Saved'), { revision: 1 });
-    await autosaveNamed(h, id, 2, 'Readable previous');
-    await autosaveNamed(h, id, 3, 'Newest, will be damaged');
+    const t = await writer(h, id);
+    await h.repository.save(t, docText(id, 'Saved'), 1);
+    await autosaveNamed(h, t, 2, 'Readable previous');
+    await autosaveNamed(h, t, 3, 'Newest, will be damaged');
     const bad = await corruptNewest(h, id);
 
     const opened = await h.repository.open(id);
@@ -139,23 +163,24 @@ describe('opening a project with recovery', () => {
   it('keeps the damaged copy through later autosaves, and never deletes it', async () => {
     const h = createMemoryRepository();
     const id = await make(h);
-    await autosaveNamed(h, id, 1, 'first');
-    await autosaveNamed(h, id, 2, 'second');
+    const t = await writer(h, id);
+    await autosaveNamed(h, t, 1, 'first');
+    await autosaveNamed(h, t, 2, 'second');
     await corruptNewest(h, id);
     await h.repository.open(id);
-    await autosaveNamed(h, id, 3, 'third');
-    await autosaveNamed(h, id, 4, 'fourth');
+    await autosaveNamed(h, t, 3, 'third');
+    await autosaveNamed(h, t, 4, 'fourth');
     const copies = await h.repository.damagedCopies(id);
     expect(copies.ok && copies.value.map((c) => c.revision)).toEqual([2]);
     const again = await h.repository.open(id);
     expect(again.ok && again.value.unreadableVersions.length).toBe(0);
-    expect(copies.ok && copies.value.length).toBe(1);
   });
 
   it('when the saved file is unreadable, still offers the newest readable autosave', async () => {
     const h = createMemoryRepository();
     const id = await make(h);
-    await autosaveNamed(h, id, 1, 'Rescue me');
+    const t = await writer(h, id);
+    await autosaveNamed(h, t, 1, 'Rescue me');
     const corrupt = docText(id, 'Broken').replace('"Broken"', '"Edited"');
     await h.projects.saveProject({ id, name: 'Part', updatedAt: 'x', text: corrupt });
 
@@ -180,8 +205,9 @@ describe('opening a project with recovery', () => {
   it('counts an explicit save toward the highest revision, so later autosaves stay above it', async () => {
     const h = createMemoryRepository();
     const id = await make(h);
-    await autosaveNamed(h, id, 2, 'a');
-    await h.repository.save(id, docText(id, 'b'), { revision: 9 });
+    const t = await writer(h, id);
+    await autosaveNamed(h, t, 2, 'a');
+    await h.repository.save(t, docText(id, 'b'), 9);
     const highest = await h.repository.highestRevision(id);
     expect(highest.ok && highest.value).toBe(9);
   });

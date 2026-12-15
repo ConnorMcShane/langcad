@@ -12,7 +12,12 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   outputDir: '../../test-results/persistence',
-  use: { baseURL: `http://localhost:${PERSISTENCE_PORT}`, trace: 'retain-on-failure' },
+  use: {
+    baseURL: `http://localhost:${PERSISTENCE_PORT}`,
+    trace: 'retain-on-failure',
+    // Playwright turns the back-forward cache off by default. A user's Chromium has it on, so it is left on here.
+    launchOptions: { ignoreDefaultArgs: ['--disable-back-forward-cache'] },
+  },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: `npx vite --config browser/vite.config.ts --port ${PERSISTENCE_PORT} --strictPort`,

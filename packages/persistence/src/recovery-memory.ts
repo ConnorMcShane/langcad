@@ -1,17 +1,20 @@
 // In-memory RecoveryStore with the same rules as the IndexedDB one. Used by unit tests and by the
 // testing entry point.
-import type { DamagedRecord, ProjectMeta, RecoveryStore, VersionRecord } from './recovery-store';
+import { RECLAIM_KEEP, type DamagedRecord, type RecoveryStore, type VersionRecord } from './recovery-store';
 
 export class MemoryRecoveryStore implements RecoveryStore {
   private versions: VersionRecord[] = [];
   private damagedCopies: DamagedRecord[] = [];
-  private metas = new Map<string, ProjectMeta>();
 
-  async addVersion(rec: VersionRecord, keep: number): Promise<boolean> {
+  async addVersion(rec: VersionRecord, keep: number, reclaim: boolean): Promise<boolean> {
+    // One synchronous step: check, add and prune cannot interleave with another call.
     const highest = await this.highestVersionRevision(rec.projectId);
     if (highest !== null && rec.revision <= highest) return false;
-    this.versions.push({ ...rec });
-    await this.pruneVersions(rec.projectId, keep);
+    const next = [...this.versions, { ...rec }];
+    const mine = next.filter((v) => v.projectId === rec.projectId);
+    const limit = reclaim ? RECLAIM_KEEP : keep;
+    const drop = new Set(mine.slice(0, Math.max(0, mine.length - limit)));
+    this.versions = next.filter((v) => !drop.has(v));
     return true;
   }
 
@@ -24,11 +27,8 @@ export class MemoryRecoveryStore implements RecoveryStore {
     return list.length === 0 ? null : Math.max(...list.map((v) => v.revision));
   }
 
-  async pruneVersions(projectId: string, keep: number): Promise<number> {
-    const mine = this.versions.filter((v) => v.projectId === projectId);
-    const drop = new Set(mine.slice(0, Math.max(0, mine.length - keep)));
-    this.versions = this.versions.filter((v) => !drop.has(v));
-    return drop.size;
+  async versionProjectIds(): Promise<string[]> {
+    return [...new Set(this.versions.map((v) => v.projectId))];
   }
 
   async addDamaged(rec: DamagedRecord): Promise<boolean> {
@@ -41,19 +41,17 @@ export class MemoryRecoveryStore implements RecoveryStore {
     return this.damagedCopies.filter((d) => projectId === undefined || d.projectId === projectId).map((d) => ({ ...d }));
   }
 
-  async getMeta(projectId: string): Promise<ProjectMeta | undefined> {
-    const m = this.metas.get(projectId);
-    return m ? { ...m } : undefined;
-  }
-
-  async setMeta(meta: ProjectMeta): Promise<void> {
-    this.metas.set(meta.projectId, { ...meta });
-  }
-
-  async deleteProject(projectId: string): Promise<void> {
+  async deleteVersions(projectId: string): Promise<void> {
     this.versions = this.versions.filter((v) => v.projectId !== projectId);
-    this.metas.delete(projectId);
   }
 
   async close(): Promise<void> {}
+
+  /** Test hook: changes the stored text of one version, as bit rot would. */
+  tamper(projectId: string, revision: number, change: (text: string) => string): void {
+    const hit = this.versions.find((v) => v.projectId === projectId && v.revision === revision);
+    if (!hit) throw new Error(`no version ${revision} for ${projectId}`);
+    const index = this.versions.indexOf(hit);
+    this.versions[index] = { ...hit, text: change(hit.text) };
+  }
 }

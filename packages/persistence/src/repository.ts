@@ -1,12 +1,18 @@
 // The project repository. The interface is what the UI and tests use. StoreProjectRepository builds
-// it from two stores: the document package's ProjectStore (projects, via IndexedDbProjectStore) and
-// the RecoveryStore in this package (autosaved versions, damaged copies, metadata).
+// it from the document package's ProjectStore (projects, via IndexedDbProjectStore), a RecoveryStore
+// (autosaved versions and damaged copies), and an optional journal (localStorage).
 //
 // Rules:
-//   - Only text that passes readProjectText is ever written. A bad write is refused, and the last
-//     good record stays.
-//   - Before a save replaces a record that cannot be read, that record is kept as a damaged copy.
-//     A record from a newer build is never replaced at all.
+//   - Writes to a project need a WriteToken, which only a writer ProjectSession is issued. Without a
+//     live token for that project the write is refused with READ_ONLY.
+//   - Only text that passes readProjectText is written. A bad write is refused, and the last good
+//     record stays.
+//   - A save or autosave older than the highest revision already stored is refused (STALE_REVISION).
+//   - A save writes the text, revision and checksum in ONE project record write.
+//   - Before a write replaces a record that cannot be read, that record is kept as a damaged copy.
+//     A record from a newer build is never replaced.
+//   - Deleting a project removes its recovery data first, so a failure in between leaves it whole.
+//     ready() removes recovery data whose project no longer exists.
 //   - Import and duplicate always create a new project id, and the document inside gets that id.
 //   - Writes run one at a time through a queue inside this process. Cross-tab writes are prevented
 //     by the writer lock in session.ts.
@@ -14,11 +20,13 @@
 import { serializeProject, type ModelDocument, DOCUMENT_FORMAT, SCHEMA_VERSION, sha256Hex, type ProjectStore, type ProjectSummary } from '@cad/document';
 import { IndexedDbProjectStore } from '@cad/document/indexeddb';
 import { utf8ByteLength } from './bytes';
+import { localStorageJournal, type JournalEntry, type JournalStore, type JournalWrite } from './journal';
 import { checkName, safeFileStem } from './names';
 import { MAX_PROJECT_BYTES, OPEN_TIMEOUT_MS, PROJECT_FILE_EXTENSION, VERSIONS_PER_PROJECT } from './limits';
 import { openRecoveryDatabase } from './recovery-idb';
 import type { DamagedRecord, RecoveryStore } from './recovery-store';
-import { attempt, failure, ok, PersistenceError, toPersistenceError, withDeadline, type Outcome } from './result';
+import { attempt, failure, PersistenceError, toPersistenceError, withDeadline, type Outcome } from './result';
+import { writeRefusal, type WriteToken } from './token';
 import { readProjectText, type ValidProject } from './validate';
 
 export interface ProjectSummaryInfo {
@@ -65,16 +73,19 @@ export interface ProjectRepository {
   ready(): Promise<Outcome<void>>;
   create(name: string, document?: ModelDocument): Promise<Outcome<ProjectSummaryInfo>>;
   list(): Promise<Outcome<ProjectSummaryInfo[]>>;
-  open(id: string): Promise<Outcome<OpenedProject>>;
-  /** Explicit save. `revision` is the effective revision the text corresponds to. */
-  save(id: string, text: string, options?: { readonly revision?: number | null }): Promise<Outcome<ProjectSummaryInfo>>;
-  rename(id: string, name: string): Promise<Outcome<ProjectSummaryInfo>>;
+  /** Reads a project. With the writer's token, a journal newer than the stored data is recovered first. */
+  open(id: string, token?: WriteToken): Promise<Outcome<OpenedProject>>;
+  /** Explicit save. `revision` is the effective revision the text corresponds to. Refused when older than stored. */
+  save(token: WriteToken, text: string, revision: number): Promise<Outcome<ProjectSummaryInfo>>;
+  rename(token: WriteToken, name: string): Promise<Outcome<ProjectSummaryInfo>>;
   duplicate(id: string, name?: string): Promise<Outcome<ProjectSummaryInfo>>;
-  delete(id: string): Promise<Outcome<void>>;
+  delete(token: WriteToken): Promise<Outcome<void>>;
   exportFile(id: string): Promise<Outcome<ExportedFile>>;
   importFile(text: string, options?: { readonly name?: string }): Promise<Outcome<ProjectSummaryInfo>>;
-  /** Stores an autosaved version. Refused, and nothing written, if the text is unreadable or the revision is stale. */
-  autosave(id: string, revision: number, text: string): Promise<Outcome<void>>;
+  /** Stores an autosaved version. Refused, and nothing lost, if the text is unreadable or the revision is stale. */
+  autosave(token: WriteToken, revision: number, text: string): Promise<Outcome<void>>;
+  /** Synchronous journal write for a page that is leaving. Never throws. */
+  writeJournal(token: WriteToken, revision: number, text: string): JournalWrite;
   /** Highest effective revision known for a project: from its autosaves or its last explicit save. */
   highestRevision(id: string): Promise<Outcome<number>>;
   damagedCopies(projectId?: string): Promise<Outcome<DamagedRecord[]>>;
@@ -84,6 +95,8 @@ export interface ProjectRepository {
 export interface RepositoryOptions {
   readonly projects: ProjectStore;
   readonly recovery: RecoveryStore;
+  /** Null when the browser has no localStorage: the journal is then unavailable, and reported as such. */
+  readonly journal?: JournalStore | null;
   /** ISO timestamp for savedAt and updatedAt. */
   readonly now: () => string;
   /** Returns a new opaque id for a project. */
@@ -117,8 +130,14 @@ export class StoreProjectRepository implements ProjectRepository {
   }
 
   async ready(): Promise<Outcome<void>> {
-    const probe = await attempt(() => withDeadline(this.opts.projects.listProjects(), this.openTimeoutMs, 'opening the project database'));
-    return probe.ok ? ok(undefined) : probe;
+    return attempt(async () => {
+      // Version ids first, then project ids. A project in the first list must have existed before its
+      // versions were written, so it is in the second list unless it was deleted. Nothing live is removed.
+      const recoveryIds = await this.opts.recovery.versionProjectIds();
+      const projects = await withDeadline(this.opts.projects.listProjects(), this.openTimeoutMs, 'opening the project database');
+      const live = new Set(projects.map((p) => p.id));
+      for (const id of recoveryIds) if (!live.has(id)) await this.opts.recovery.deleteVersions(id);
+    });
   }
 
   async create(name: string, document?: ModelDocument): Promise<Outcome<ProjectSummaryInfo>> {
@@ -145,14 +164,17 @@ export class StoreProjectRepository implements ProjectRepository {
     });
   }
 
-  async open(id: string): Promise<Outcome<OpenedProject>> {
-    return attempt(async () => this.openInternal(id));
+  async open(id: string, token?: WriteToken): Promise<Outcome<OpenedProject>> {
+    return attempt(async () => this.openInternal(id, token));
   }
 
-  private async openInternal(id: string): Promise<OpenedProject> {
+  private async openInternal(id: string, token?: WriteToken): Promise<OpenedProject> {
+    const notes: string[] = [];
+    // A writer first settles its journal, so the journal's edits are in the recovery versions below.
+    if (token !== undefined && writeRefusal(token, id) === null) await this.recoverJournal(id, notes);
+
     const rec = await this.opts.projects.loadProject(id);
     if (!rec) throw new PersistenceError('NOT_FOUND', `no project with id ${id}`);
-    const notes: string[] = [];
 
     const saved = readProjectText(rec.text, this.maxBytes);
     let savedState: SavedState;
@@ -164,10 +186,10 @@ export class StoreProjectRepository implements ProjectRepository {
       notes.push(`The saved project could not be read (${describeError(saved.error)}). A copy was kept and nothing was overwritten.`);
     }
 
-    const meta = await this.opts.recovery.getMeta(id);
     const versions = await this.opts.recovery.versionsNewestFirst(id);
     const unreadableVersions: { revision: number; savedAt: string; error: PersistenceError }[] = [];
     let recovery: RecoveryCandidate | null = null;
+    const savedRevision = rec.savedRevision ?? null;
 
     for (const version of versions) {
       const parsed = readProjectText(version.text, this.maxBytes);
@@ -177,7 +199,6 @@ export class StoreProjectRepository implements ProjectRepository {
         notes.push(`Autosave revision ${version.revision} (${version.savedAt}) could not be read (${describeError(parsed.error)}). It was kept as a damaged copy.`);
         continue;
       }
-      const savedRevision = meta?.savedRevision ?? null;
       if (saved.ok && parsed.value.checksum === saved.value.checksum) {
         if (unreadableVersions.length > 0) notes.push('The saved file is intact and matches the newest readable autosave, so nothing needs recovering.');
         break;
@@ -200,24 +221,57 @@ export class StoreProjectRepository implements ProjectRepository {
     if (!saved.ok && recovery === null && unreadableVersions.length === 0) notes.push('No autosave exists for this project.');
     if (!saved.ok && recovery === null && unreadableVersions.length > 0) notes.push('No readable autosave exists for this project.');
 
-    return {
-      id,
-      name: rec.name,
-      modifiedAt: rec.updatedAt,
-      saved: savedState,
-      recovery,
-      unreadableVersions,
-      notes,
-    };
+    return { id, name: rec.name, modifiedAt: rec.updatedAt, saved: savedState, recovery, unreadableVersions, notes };
   }
 
-  async save(id: string, text: string, options: { readonly revision?: number | null } = {}): Promise<Outcome<ProjectSummaryInfo>> {
+  /**
+   * Moves a journal entry newer than everything stored into the recovery versions, then clears the slot.
+   * An unreadable slot, or an entry whose checksum does not match, is kept as a damaged copy and cleared.
+   * A failure to store the entry leaves the slot in place, and is noted.
+   */
+  private async recoverJournal(id: string, notes: string[]): Promise<void> {
+    const journal = this.opts.journal;
+    if (!journal) return;
+    const slot = journal.read(id);
+    if (slot.kind === 'none') return;
+    if (slot.kind === 'unreadable') {
+      await this.keepDamaged({ projectId: id, origin: 'journal', revision: null, savedAt: '', text: slot.raw, error: new PersistenceError('MALFORMED', 'the journal slot is not readable') });
+      journal.clear(id);
+      notes.push('An unreadable journal entry was kept as a damaged copy.');
+      return;
+    }
+    const { entry } = slot;
+    const parsed = readProjectText(entry.text, this.maxBytes);
+    if (!parsed.ok || parsed.value.checksum !== entry.checksum) {
+      const error = parsed.ok ? new PersistenceError('CHECKSUM_MISMATCH', 'the journal checksum does not match its document') : parsed.error;
+      await this.keepDamaged({ projectId: id, origin: 'journal', revision: entry.revision, savedAt: entry.savedAt, text: entry.text, error });
+      journal.clear(id);
+      notes.push(`Journal revision ${entry.revision} could not be read (${describeError(error)}). It was kept as a damaged copy.`);
+      return;
+    }
+    const highest = await this.highestStored(id);
+    if (entry.revision > highest) {
+      const stored = await this.opts.recovery.addVersion({ projectId: id, revision: entry.revision, savedAt: entry.savedAt, text: entry.text }, this.keep, false);
+      if (!stored) return;
+      notes.push(`Recovered unsaved edits from the journal (revision ${entry.revision}).`);
+    }
+    journal.clear(id);
+  }
+
+  async save(token: WriteToken, text: string, revision: number): Promise<Outcome<ProjectSummaryInfo>> {
+    const refused = writeRefusal(token);
+    if (refused) return { ok: false, error: refused };
+    const id = token.projectId;
     const parsed = readProjectText(text, this.maxBytes);
     if (!parsed.ok) return parsed;
     return this.exclusive(() =>
       attempt(async () => {
         const existing = await this.opts.projects.loadProject(id);
         if (!existing) throw new PersistenceError('NOT_FOUND', `no project with id ${id}`);
+        const highest = await this.highestStored(id);
+        if (revision < highest) {
+          throw new PersistenceError('STALE_REVISION', `save revision ${revision} is older than the stored revision ${highest}`);
+        }
         const current = readProjectText(existing.text, this.maxBytes);
         if (!current.ok) {
           if (current.error.code === 'NEWER_FORMAT') throw current.error;
@@ -225,22 +279,27 @@ export class StoreProjectRepository implements ProjectRepository {
           await this.keepDamaged({ projectId: id, origin: 'project', revision: null, savedAt: existing.updatedAt, text: existing.text, error: current.error });
         }
         const savedAt = parsed.value.savedAt ?? this.opts.now();
-        await this.opts.projects.saveProject({ id, name: existing.name, updatedAt: savedAt, text });
-        const revision = options.revision ?? null;
-        const previous = await this.opts.recovery.getMeta(id);
-        await this.opts.recovery.setMeta({
-          projectId: id,
-          savedRevision: revision ?? previous?.savedRevision ?? null,
+        // One write: the text, the saved revision and the checksum together.
+        await this.opts.projects.saveProject({
+          id,
+          name: existing.name,
+          updatedAt: savedAt,
+          text,
+          savedRevision: revision,
           savedChecksum: parsed.value.checksum,
         });
+        this.clearJournalUpTo(id, revision);
         return summaryOf(id, existing.name, savedAt, text);
       }),
     );
   }
 
-  async rename(id: string, name: string): Promise<Outcome<ProjectSummaryInfo>> {
+  async rename(token: WriteToken, name: string): Promise<Outcome<ProjectSummaryInfo>> {
+    const refused = writeRefusal(token);
+    if (refused) return { ok: false, error: refused };
     const checked = checkName(name);
     if (!checked.ok) return checked;
+    const id = token.projectId;
     return this.exclusive(() =>
       attempt(async () => {
         const existing = await this.opts.projects.loadProject(id);
@@ -266,11 +325,16 @@ export class StoreProjectRepository implements ProjectRepository {
     });
   }
 
-  async delete(id: string): Promise<Outcome<void>> {
+  async delete(token: WriteToken): Promise<Outcome<void>> {
+    const refused = writeRefusal(token);
+    if (refused) return { ok: false, error: refused };
+    const id = token.projectId;
     return this.exclusive(() =>
       attempt(async () => {
+        // Recovery data goes first. If this fails, the project is still whole. Damaged copies stay.
+        await this.opts.recovery.deleteVersions(id);
         await this.opts.projects.deleteProject(id);
-        await this.opts.recovery.deleteProject(id);
+        this.opts.journal?.clear(id);
       }),
     );
   }
@@ -298,33 +362,50 @@ export class StoreProjectRepository implements ProjectRepository {
     });
   }
 
-  async autosave(id: string, revision: number, text: string): Promise<Outcome<void>> {
+  async autosave(token: WriteToken, revision: number, text: string): Promise<Outcome<void>> {
+    const refused = writeRefusal(token);
+    if (refused) return { ok: false, error: refused };
+    const id = token.projectId;
     const parsed = readProjectText(text, this.maxBytes);
     if (!parsed.ok) return parsed;
     return this.exclusive(() =>
       attempt(async () => {
         if (!(await this.opts.projects.loadProject(id))) throw new PersistenceError('NOT_FOUND', `no project with id ${id}`);
+        if (revision <= (await this.highestStored(id))) throw new PersistenceError('STALE_REVISION', `autosave revision ${revision} is not above the stored revision`);
         const record = { projectId: id, revision, savedAt: parsed.value.savedAt ?? this.opts.now(), text };
+        let stored: boolean;
         try {
-          if (await this.opts.recovery.addVersion(record, this.keep)) return;
+          stored = await this.opts.recovery.addVersion(record, this.keep, false);
         } catch (err) {
           if (toPersistenceError(err).code !== 'QUOTA_EXCEEDED') throw err;
-          // Out of room: keep only the newest saved version, then try once more.
-          await this.opts.recovery.pruneVersions(id, 1);
-          if (await this.opts.recovery.addVersion(record, this.keep)) return;
-          throw new PersistenceError('QUOTA_EXCEEDED', 'the browser has no room left for an autosave');
+          // Out of room. The retry deletes older versions in the same transaction as the add, so a
+          // failure there rolls back and every readable version stays.
+          stored = await this.opts.recovery.addVersion(record, this.keep, true);
         }
-        throw new PersistenceError('STALE_REVISION', `autosave revision ${revision} is not above the stored revision`);
+        if (!stored) throw new PersistenceError('STALE_REVISION', `autosave revision ${revision} is not above the stored revision`);
+        this.clearJournalUpTo(id, revision);
       }),
     );
   }
 
+  writeJournal(token: WriteToken, revision: number, text: string): JournalWrite {
+    if (writeRefusal(token) !== null) return 'refused';
+    const journal = this.opts.journal;
+    if (!journal) return 'unsupported';
+    const parsed = readProjectText(text, this.maxBytes);
+    if (!parsed.ok) return 'refused';
+    const entry: JournalEntry = {
+      projectId: token.projectId,
+      revision,
+      checksum: parsed.value.checksum,
+      savedAt: parsed.value.savedAt ?? this.opts.now(),
+      text,
+    };
+    return journal.write(entry);
+  }
+
   async highestRevision(id: string): Promise<Outcome<number>> {
-    return attempt(async () => {
-      const top = await this.opts.recovery.highestVersionRevision(id);
-      const meta = await this.opts.recovery.getMeta(id);
-      return Math.max(top ?? 0, meta?.savedRevision ?? 0);
-    });
+    return attempt(() => this.highestStored(id));
   }
 
   async damagedCopies(projectId?: string): Promise<Outcome<DamagedRecord[]>> {
@@ -340,6 +421,21 @@ export class StoreProjectRepository implements ProjectRepository {
 
   // ---------- internals ----------
 
+  /** Highest revision stored in any form: an autosave version, or the last explicit save. */
+  private async highestStored(id: string): Promise<number> {
+    const top = await this.opts.recovery.highestVersionRevision(id);
+    const rec = await this.opts.projects.loadProject(id);
+    return Math.max(top ?? 0, rec?.savedRevision ?? 0);
+  }
+
+  /** Drops the journal slot when it holds nothing newer than `revision`, which is now stored. */
+  private clearJournalUpTo(id: string, revision: number): void {
+    const journal = this.opts.journal;
+    if (!journal) return;
+    const slot = journal.read(id);
+    if (slot.kind === 'entry' && slot.entry.revision <= revision) journal.clear(id);
+  }
+
   private async writeNewProject(id: string, name: string, text: string, savedAt: string): Promise<Outcome<ProjectSummaryInfo>> {
     const size = utf8ByteLength(text);
     if (size > this.maxBytes) return failure('TOO_LARGE', `the project is ${size} bytes, over the ${this.maxBytes} byte limit`);
@@ -352,7 +448,7 @@ export class StoreProjectRepository implements ProjectRepository {
   /** Keeps an unreadable record before it is replaced or left behind. A failure here is an error, never silently skipped. */
   private async keepDamaged(args: {
     projectId: string;
-    origin: 'project' | 'version';
+    origin: 'project' | 'version' | 'journal';
     revision: number | null;
     savedAt: string;
     text: string;
@@ -404,9 +500,12 @@ export function newProjectId(): string {
 
 /**
  * Opens the repository over IndexedDB: projects in the document package's database, recovery in
- * "<dbName>-recovery". Failures come back as typed results, including UNAVAILABLE in private mode.
+ * "<dbName>-recovery", and the journal in localStorage when the browser has it.
+ * Failures come back as typed results, including UNAVAILABLE in private mode.
  */
-export async function createIndexedDbRepository(options: { dbName?: string; now?: () => string; newId?: () => string } = {}): Promise<Outcome<ProjectRepository>> {
+export async function createIndexedDbRepository(
+  options: { dbName?: string; now?: () => string; newId?: () => string; journal?: JournalStore | null; openTimeoutMs?: number } = {},
+): Promise<Outcome<ProjectRepository>> {
   const dbName = options.dbName ?? 'sketch-studio';
   if (typeof indexedDB === 'undefined') return failure('UNAVAILABLE', 'IndexedDB is not available in this context');
   return attempt(async () => {
@@ -414,7 +513,7 @@ export async function createIndexedDbRepository(options: { dbName?: string; now?
     let recovery: RecoveryStore;
     try {
       // Probing at once attaches a handler to the store's open promise, so a refused open is never unhandled.
-      await withDeadline(projects.listProjects(), OPEN_TIMEOUT_MS, 'opening the project database');
+      await withDeadline(projects.listProjects(), options.openTimeoutMs ?? OPEN_TIMEOUT_MS, 'opening the project database');
       recovery = await openRecoveryDatabase(dbName);
     } catch (err) {
       await projects.close().catch(() => undefined);
@@ -423,8 +522,10 @@ export async function createIndexedDbRepository(options: { dbName?: string; now?
     return new StoreProjectRepository({
       projects,
       recovery,
+      journal: options.journal === undefined ? localStorageJournal() : options.journal,
       now: options.now ?? (() => new Date().toISOString()),
-      newId: options.newId ?? (() => globalThis.crypto.randomUUID()),
+      newId: options.newId ?? newProjectId,
+      openTimeoutMs: options.openTimeoutMs,
     });
   });
 }

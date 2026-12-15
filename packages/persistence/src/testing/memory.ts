@@ -1,6 +1,7 @@
 import { MemoryProjectStore, type ProjectStore } from '@cad/document';
+import { MemoryJournal } from '../journal';
 import { MemoryRecoveryStore } from '../recovery-memory';
-import type { DamagedRecord, ProjectMeta, RecoveryStore, VersionRecord } from '../recovery-store';
+import type { DamagedRecord, RecoveryStore, VersionRecord } from '../recovery-store';
 import { StoreProjectRepository, type ProjectRepository } from '../repository';
 import { PersistenceError, type StorageErrorCode } from '../result';
 import type { WriterLease, WriterLocks } from '../locks';
@@ -25,19 +26,20 @@ export class MemoryWriterLocks implements WriterLocks {
 }
 
 /**
- * Wraps a RecoveryStore and makes its writes fail on request. Set `failWith` to a code to make
- * addVersion, addDamaged and setMeta throw a PersistenceError with that code. Set it to null to
- * restore them. Reads always pass through.
+ * Wraps a RecoveryStore and makes its writes fail on request. Set `failWith` to a code to make the
+ * writes throw a PersistenceError with that code. Set it to null to restore them. Reads pass through.
+ * `failNext` limits the failure to the next N writes. `onlyWhenReclaimFalse` fails only the ordinary
+ * add, so the reclaim retry can be tested on its own.
  */
 export class FaultyRecoveryStore implements RecoveryStore {
   failWith: StorageErrorCode | null = null;
-  /** Make only the next N writes fail, then recover. */
   failNext = 0;
+  onlyWhenReclaimFalse = false;
 
   constructor(private readonly inner: RecoveryStore) {}
 
-  private check(): void {
-    if (this.failWith === null) return;
+  private check(applies = true): void {
+    if (this.failWith === null || !applies) return;
     const code = this.failWith;
     if (this.failNext > 0) {
       this.failNext--;
@@ -46,9 +48,9 @@ export class FaultyRecoveryStore implements RecoveryStore {
     throw new PersistenceError(code, `injected ${code}`, code === 'UNKNOWN');
   }
 
-  async addVersion(rec: VersionRecord, keep: number): Promise<boolean> {
-    this.check();
-    return this.inner.addVersion(rec, keep);
+  async addVersion(rec: VersionRecord, keep: number, reclaim: boolean): Promise<boolean> {
+    this.check(!(this.onlyWhenReclaimFalse && reclaim));
+    return this.inner.addVersion(rec, keep, reclaim);
   }
   versionsNewestFirst(projectId: string): Promise<VersionRecord[]> {
     return this.inner.versionsNewestFirst(projectId);
@@ -56,8 +58,8 @@ export class FaultyRecoveryStore implements RecoveryStore {
   highestVersionRevision(projectId: string): Promise<number | null> {
     return this.inner.highestVersionRevision(projectId);
   }
-  async pruneVersions(projectId: string, keep: number): Promise<number> {
-    return this.inner.pruneVersions(projectId, keep);
+  versionProjectIds(): Promise<string[]> {
+    return this.inner.versionProjectIds();
   }
   async addDamaged(rec: DamagedRecord): Promise<boolean> {
     this.check();
@@ -66,15 +68,9 @@ export class FaultyRecoveryStore implements RecoveryStore {
   damaged(projectId?: string): Promise<DamagedRecord[]> {
     return this.inner.damaged(projectId);
   }
-  getMeta(projectId: string): Promise<ProjectMeta | undefined> {
-    return this.inner.getMeta(projectId);
-  }
-  async setMeta(meta: ProjectMeta): Promise<void> {
+  async deleteVersions(projectId: string): Promise<void> {
     this.check();
-    return this.inner.setMeta(meta);
-  }
-  deleteProject(projectId: string): Promise<void> {
-    return this.inner.deleteProject(projectId);
+    return this.inner.deleteVersions(projectId);
   }
   close(): Promise<void> {
     return this.inner.close();
@@ -86,8 +82,7 @@ export interface MemoryRepositoryHandle {
   readonly projects: ProjectStore;
   readonly recovery: MemoryRecoveryStore;
   readonly faulty: FaultyRecoveryStore;
-  /** Advances the timestamps used by the repository, one second per call. */
-  tick(): void;
+  readonly journal: MemoryJournal;
 }
 
 /** A repository over in-memory stores, with deterministic ids and timestamps. */
@@ -95,23 +90,22 @@ export function createMemoryRepository(options: { maxBytes?: number; keepVersion
   const projects = new MemoryProjectStore();
   const recovery = new MemoryRecoveryStore();
   const faulty = new FaultyRecoveryStore(recovery);
+  const journal = new MemoryJournal();
   let seconds = 0;
   let ids = 0;
-  const handle: MemoryRepositoryHandle = {
+  return {
     projects,
     recovery,
     faulty,
-    tick: () => {
-      seconds++;
-    },
+    journal,
     repository: new StoreProjectRepository({
       projects,
       recovery: faulty,
-      now: () => new Date(Date.UTC(2026, 0, 1) + seconds * 1000).toISOString(),
+      journal,
+      now: () => new Date(Date.UTC(2026, 0, 1) + seconds++ * 1000).toISOString(),
       newId: () => `p${++ids}`,
       maxBytes: options.maxBytes,
       keepVersions: options.keepVersions,
     }),
   };
-  return handle;
 }

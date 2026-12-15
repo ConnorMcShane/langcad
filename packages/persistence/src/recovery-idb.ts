@@ -2,19 +2,17 @@
 //
 //   versions   key: seq (auto)   index byProject   one record per autosaved version
 //   damaged    key: seq (auto)   index byProject   unreadable copies, kept for the user
-//   meta       key: projectId                       last explicit save's revision and checksum
 //
-// Every write is one transaction. Autosave's stale check and its write happen in one transaction,
-// so two connections cannot replace a newer version with an older one.
+// Every write is one transaction. The stale check, the add and the pruning happen in one transaction,
+// so two connections cannot replace a newer version with an older one, and a failed write rolls back.
 
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 import { PersistenceError, toPersistenceError } from './result';
-import type { DamagedRecord, ProjectMeta, RecoveryStore, VersionRecord } from './recovery-store';
+import { RECLAIM_KEEP, type DamagedRecord, type RecoveryStore, type VersionRecord } from './recovery-store';
 
 interface RecoverySchema extends DBSchema {
   versions: { key: number; value: VersionRecord & { seq?: number }; indexes: { byProject: string } };
   damaged: { key: number; value: DamagedRecord & { seq?: number }; indexes: { byProject: string } };
-  meta: { key: string; value: ProjectMeta };
 }
 
 const DB_VERSION = 1;
@@ -37,7 +35,6 @@ export function openRecoveryDatabase(dbName: string): Promise<IndexedDbRecoveryS
           versions.createIndex('byProject', 'projectId');
           const damaged = db.createObjectStore('damaged', { keyPath: 'seq', autoIncrement: true });
           damaged.createIndex('byProject', 'projectId');
-          db.createObjectStore('meta', { keyPath: 'projectId' });
         },
         blocked() {
           finish(() => reject(new PersistenceError('BLOCKED', 'the recovery database cannot upgrade while another tab has it open', true)));
@@ -68,7 +65,7 @@ export function openRecoveryDatabase(dbName: string): Promise<IndexedDbRecoveryS
 export class IndexedDbRecoveryStore implements RecoveryStore {
   constructor(private readonly db: IDBPDatabase<RecoverySchema>) {}
 
-  async addVersion(rec: VersionRecord, keep: number): Promise<boolean> {
+  async addVersion(rec: VersionRecord, keep: number, reclaim: boolean): Promise<boolean> {
     const tx = this.db.transaction(['versions'], 'readwrite');
     const store = tx.objectStore('versions');
     const index = store.index('byProject');
@@ -79,7 +76,8 @@ export class IndexedDbRecoveryStore implements RecoveryStore {
     }
     await store.add({ ...rec });
     const keys = await index.getAllKeys(rec.projectId);
-    for (const key of keys.slice(0, Math.max(0, keys.length - keep))) await store.delete(key);
+    const limit = reclaim ? RECLAIM_KEEP : keep;
+    for (const key of keys.slice(0, Math.max(0, keys.length - limit))) await store.delete(key);
     await tx.done;
     return true;
   }
@@ -102,14 +100,15 @@ export class IndexedDbRecoveryStore implements RecoveryStore {
     return cursor ? cursor.value.revision : null;
   }
 
-  async pruneVersions(projectId: string, keep: number): Promise<number> {
-    const tx = this.db.transaction(['versions'], 'readwrite');
-    const store = tx.objectStore('versions');
-    const keys = await store.index('byProject').getAllKeys(projectId);
-    const drop = keys.slice(0, Math.max(0, keys.length - keep));
-    for (const key of drop) await store.delete(key);
-    await tx.done;
-    return drop.length;
+  async versionProjectIds(): Promise<string[]> {
+    const ids = new Set<string>();
+    const index = this.db.transaction('versions').store.index('byProject');
+    let cursor = await index.openKeyCursor();
+    while (cursor) {
+      ids.add(String(cursor.key));
+      cursor = await cursor.continue();
+    }
+    return [...ids];
   }
 
   async addDamaged(rec: DamagedRecord): Promise<boolean> {
@@ -131,19 +130,10 @@ export class IndexedDbRecoveryStore implements RecoveryStore {
     return rows.map(({ seq: _seq, ...rest }) => rest);
   }
 
-  async getMeta(projectId: string): Promise<ProjectMeta | undefined> {
-    return this.db.get('meta', projectId);
-  }
-
-  async setMeta(meta: ProjectMeta): Promise<void> {
-    await this.db.put('meta', { ...meta });
-  }
-
-  async deleteProject(projectId: string): Promise<void> {
-    const tx = this.db.transaction(['versions', 'meta'], 'readwrite');
+  async deleteVersions(projectId: string): Promise<void> {
+    const tx = this.db.transaction(['versions'], 'readwrite');
     const versions = tx.objectStore('versions');
     for (const key of await versions.index('byProject').getAllKeys(projectId)) await versions.delete(key);
-    await tx.objectStore('meta').delete(projectId);
     await tx.done;
   }
 

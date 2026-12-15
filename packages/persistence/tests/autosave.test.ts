@@ -37,7 +37,7 @@ class RecordingSink implements AutosaveSink {
   }
 }
 
-function setup(options: { clean?: boolean; debounceMs?: number; maxDelayMs?: number; revisionBase?: number; retry?: { baseMs: number; maxMs: number; maxAttempts: number } } = {}) {
+function setup(options: { startSaved?: boolean; debounceMs?: number; maxDelayMs?: number; revisionBase?: number; retry?: { baseMs: number; maxMs: number; maxAttempts: number } } = {}) {
   const clock = new FakeClock();
   const source = new FakeSource();
   const sink = new RecordingSink(clock);
@@ -47,9 +47,9 @@ function setup(options: { clean?: boolean; debounceMs?: number; maxDelayMs?: num
     sink,
     clock,
     revisionBase: options.revisionBase ?? 0,
-    clean: options.clean,
-    debounceMs: options.debounceMs ?? 1500,
-    maxDelayMs: options.maxDelayMs ?? 10_000,
+    startSaved: options.startSaved,
+    debounceMs: options.debounceMs ?? 500,
+    maxDelayMs: options.maxDelayMs ?? 3000,
     retry: options.retry,
   });
   controller.subscribe((s) => states.push(s));
@@ -61,12 +61,12 @@ describe('autosave controller', () => {
   it('waits for the debounce, then writes once with the latest content', async () => {
     const { clock, source, sink, controller } = setup();
     source.change('a');
-    clock.advance(1499);
+    clock.advance(499);
     await settle();
     expect(sink.writes).toHaveLength(0);
     clock.advance(1);
     await settle();
-    expect(sink.writes.map((w) => [w.at, w.revision])).toEqual([[1500, 1]]);
+    expect(sink.writes.map((w) => [w.at, w.revision])).toEqual([[500, 1]]);
     expect(sink.writes[0]!.text).toContain('"content":"a"');
     expect(controller.current.status).toBe('saved');
   });
@@ -188,7 +188,7 @@ describe('autosave controller', () => {
   });
 
   it('flush on a clean document writes nothing', async () => {
-    const { sink, controller, clock } = setup({ clean: true });
+    const { sink, controller, clock } = setup({ startSaved: true });
     expect(controller.current.status).toBe('saved');
     await controller.flush();
     clock.advance(10_000);
@@ -197,7 +197,7 @@ describe('autosave controller', () => {
   });
 
   it('a clean start writes nothing until the document changes', async () => {
-    const { clock, source, sink, controller } = setup({ clean: true });
+    const { clock, source, sink, controller } = setup({ startSaved: true });
     clock.advance(20_000);
     await settle();
     expect(sink.writes).toHaveLength(0);
@@ -219,8 +219,31 @@ describe('autosave controller', () => {
     expect(sink.writes).toHaveLength(1);
   });
 
-  it('binds visibilitychange and pagehide to a flush, and unbinds them', async () => {
-    const { source, sink, controller } = setup();
+  it('hiding the page flushes to IndexedDB; leaving writes the journal synchronously and does not wait; unbinding removes all', async () => {
+    const clock = new FakeClock();
+    const source = new FakeSource();
+    const sink = { writes: [] as { at: number; revision: number; text: string }[], write: async () => ok(undefined) };
+    const journalWrites: { revision: number; text: string }[] = [];
+    const store = { writes: [] as number[] };
+    const controller = new AutosaveController({
+      source,
+      clock,
+      revisionBase: 0,
+      sink: {
+        write: async (revision, text) => {
+          store.writes.push(revision);
+          sink.writes.push({ at: clock.now(), revision, text });
+          return ok(undefined);
+        },
+      },
+      journal: (revision, text) => {
+        journalWrites.push({ revision, text });
+        return 'written';
+      },
+      debounceMs: 60_000,
+      maxDelayMs: 60_000,
+    });
+    controller.start();
     const docListeners = new Map<string, () => void>();
     const winListeners = new Map<string, () => void>();
     const doc = {
@@ -237,11 +260,13 @@ describe('autosave controller', () => {
     doc.visibilityState = 'hidden';
     docListeners.get('visibilitychange')!();
     await settle();
-    expect(sink.writes).toHaveLength(1);
+    expect(store.writes).toEqual([1]);
     source.change('b');
+    expect(controller.exitRisk()).toBe('unprotected');
     winListeners.get('pagehide')!();
-    await settle();
-    expect(sink.writes).toHaveLength(2);
+    expect(journalWrites.map((j) => j.revision)).toEqual([2]);
+    expect(controller.exitRisk()).toBe('journaled');
+    expect(store.writes).toEqual([1]);
     unbind();
     expect(docListeners.size + winListeners.size).toBe(0);
   });
