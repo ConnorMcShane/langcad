@@ -24,8 +24,23 @@ export interface DocumentSource {
   subscribe(listener: () => void): () => void;
 }
 
+/** What a successful write reports back. `reclaimed` counts older versions removed to make room. */
+export interface AutosaveWriteInfo {
+  readonly reclaimed?: number;
+}
+
 export interface AutosaveSink {
-  write(revision: number, text: string): Promise<Outcome<void>>;
+  write(revision: number, text: string): Promise<Outcome<AutosaveWriteInfo | void>>;
+}
+
+/** Something the UI should say, that is not a state change. */
+export type AutosaveNotice = { readonly kind: 'reclaimed'; readonly removed: number };
+
+/** Bounds for the timings. Values outside them are clamped, not refused. */
+export const AUTOSAVE_LIMITS = { minDebounceMs: 50, maxDebounceMs: 5000, maxDelayCapMs: 30_000 } as const;
+
+function clamp(value: number, low: number, high: number): number {
+  return Math.min(high, Math.max(low, value));
 }
 
 export type AutosaveState =
@@ -53,6 +68,7 @@ export interface AutosaveOptions {
   readonly debounceMs?: number;
   readonly maxDelayMs?: number;
   readonly retry?: { readonly baseMs: number; readonly maxMs: number; readonly maxAttempts: number };
+  readonly onNotice?: (notice: AutosaveNotice) => void;
 }
 
 export const DEFAULT_AUTOSAVE = {
@@ -86,6 +102,8 @@ export class AutosaveController {
   private chain: Promise<void> = Promise.resolve();
   private unsubscribe: (() => void) | null = null;
   private disposed = false;
+  private discarded = false;
+  private readonly onNotice: ((notice: AutosaveNotice) => void) | undefined;
 
   constructor(options: AutosaveOptions) {
     this.source = options.source;
@@ -93,8 +111,9 @@ export class AutosaveController {
     this.clock = options.clock;
     this.base = options.revisionBase;
     this.journal = options.journal;
-    this.debounceMs = options.debounceMs ?? DEFAULT_AUTOSAVE.debounceMs;
-    this.maxDelayMs = options.maxDelayMs ?? DEFAULT_AUTOSAVE.maxDelayMs;
+    this.debounceMs = clamp(options.debounceMs ?? DEFAULT_AUTOSAVE.debounceMs, AUTOSAVE_LIMITS.minDebounceMs, AUTOSAVE_LIMITS.maxDebounceMs);
+    this.maxDelayMs = clamp(options.maxDelayMs ?? DEFAULT_AUTOSAVE.maxDelayMs, this.debounceMs, AUTOSAVE_LIMITS.maxDelayCapMs);
+    this.onNotice = options.onNotice;
     this.retry = { ...(options.retry ?? DEFAULT_AUTOSAVE.retry) };
     if (options.startSaved) {
       this.savedSource = this.source.revision;
@@ -112,6 +131,11 @@ export class AutosaveController {
 
   get current(): AutosaveState {
     return this.state;
+  }
+
+  /** The debounce and max delay in use, after clamping. */
+  get timing(): { readonly debounceMs: number; readonly maxDelayMs: number } {
+    return { debounceMs: this.debounceMs, maxDelayMs: this.maxDelayMs };
   }
 
   /** Starts watching the source. A non-saved start schedules a save straight away. */
@@ -148,7 +172,7 @@ export class AutosaveController {
    * 'nothing' when there are no unsaved edits. Never throws, and never waits.
    */
   journalNow(): JournalWrite {
-    if (this.disposed || this.source.revision === this.savedSource) return 'nothing';
+    if (this.discarded || this.source.revision === this.savedSource) return 'nothing';
     const r = this.source.revision;
     if (!this.journal) {
       this.lastJournal = { source: r, result: 'unsupported' };
@@ -162,7 +186,8 @@ export class AutosaveController {
 
   /** Whether the unsaved edits would survive the page going away right now. See ExitRisk. */
   exitRisk(): ExitRisk {
-    if (this.disposed || this.source.revision === this.savedSource) return 'safe';
+    // Disposing the controller does not make unsaved changes safe. Only a save does.
+    if (this.source.revision === this.savedSource) return 'safe';
     const j = this.lastJournal;
     if (j !== null && j.source === this.source.revision && (j.result === 'written' || j.result === 'kept')) return 'journaled';
     return 'unprotected';
@@ -189,6 +214,19 @@ export class AutosaveController {
   /** Called by the host when the page is hidden. The write is started; the host does not wait. */
   notifyVisibility(hidden: boolean): void {
     if (hidden) void this.flush();
+  }
+
+  /**
+   * Gives up the unsaved edits, on the user's explicit request. Stops autosave. Afterwards the edits are
+   * neither journaled nor saved: exitRisk stays 'unprotected' and journalNow writes nothing.
+   */
+  discard(): void {
+    this.discarded = true;
+    this.clearTimers();
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+    this.disposed = true;
+    this.listeners.clear();
   }
 
   async dispose(): Promise<void> {
@@ -270,6 +308,8 @@ export class AutosaveController {
     if (outcome.ok) {
       this.attempts = 0;
       this.savedSource = r;
+      const removed = outcome.value?.reclaimed ?? 0;
+      if (removed > 0) this.onNotice?.({ kind: 'reclaimed', removed });
       if (this.source.revision === r) {
         this.setState({ status: 'saved', revision: stored, savedAt: new Date(this.clock.now()).toISOString() });
       } else {

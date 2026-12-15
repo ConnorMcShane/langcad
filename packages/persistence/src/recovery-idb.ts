@@ -8,7 +8,7 @@
 
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 import { PersistenceError, toPersistenceError } from './result';
-import { RECLAIM_KEEP, type DamagedRecord, type RecoveryStore, type VersionRecord } from './recovery-store';
+import { RECLAIM_KEEP, type AddResult, type DamagedRecord, type RecoveryStore, type VersionRecord } from './recovery-store';
 
 interface RecoverySchema extends DBSchema {
   versions: { key: number; value: VersionRecord & { seq?: number }; indexes: { byProject: string } };
@@ -65,21 +65,22 @@ export function openRecoveryDatabase(dbName: string): Promise<IndexedDbRecoveryS
 export class IndexedDbRecoveryStore implements RecoveryStore {
   constructor(private readonly db: IDBPDatabase<RecoverySchema>) {}
 
-  async addVersion(rec: VersionRecord, keep: number, reclaim: boolean): Promise<boolean> {
+  async addVersion(rec: VersionRecord, keep: number, reclaim: boolean): Promise<AddResult> {
     const tx = this.db.transaction(['versions'], 'readwrite');
     const store = tx.objectStore('versions');
     const index = store.index('byProject');
     const newest = await index.openCursor(rec.projectId, 'prev');
     if (newest && newest.value.revision >= rec.revision) {
       await tx.done;
-      return false;
+      return { stored: false, pruned: 0 };
     }
     await store.add({ ...rec });
     const keys = await index.getAllKeys(rec.projectId);
     const limit = reclaim ? RECLAIM_KEEP : keep;
-    for (const key of keys.slice(0, Math.max(0, keys.length - limit))) await store.delete(key);
+    const doomed = keys.slice(0, Math.max(0, keys.length - limit));
+    for (const key of doomed) await store.delete(key);
     await tx.done;
-    return true;
+    return { stored: true, pruned: doomed.length };
   }
 
   async versionsNewestFirst(projectId: string): Promise<VersionRecord[]> {

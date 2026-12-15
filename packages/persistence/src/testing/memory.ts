@@ -1,7 +1,7 @@
 import { MemoryProjectStore, type ProjectStore } from '@cad/document';
 import { MemoryJournal } from '../journal';
 import { MemoryRecoveryStore } from '../recovery-memory';
-import type { DamagedRecord, RecoveryStore, VersionRecord } from '../recovery-store';
+import type { AddResult, DamagedRecord, RecoveryStore, VersionRecord } from '../recovery-store';
 import { StoreProjectRepository, type ProjectRepository } from '../repository';
 import { PersistenceError, type StorageErrorCode } from '../result';
 import type { WriterLease, WriterLocks } from '../locks';
@@ -48,7 +48,7 @@ export class FaultyRecoveryStore implements RecoveryStore {
     throw new PersistenceError(code, `injected ${code}`, code === 'UNKNOWN');
   }
 
-  async addVersion(rec: VersionRecord, keep: number, reclaim: boolean): Promise<boolean> {
+  async addVersion(rec: VersionRecord, keep: number, reclaim: boolean): Promise<AddResult> {
     this.check(!(this.onlyWhenReclaimFalse && reclaim));
     return this.inner.addVersion(rec, keep, reclaim);
   }

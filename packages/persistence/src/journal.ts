@@ -26,14 +26,23 @@ export interface JournalEntry {
 
 export type JournalSlot = { readonly kind: 'none' } | { readonly kind: 'entry'; readonly entry: JournalEntry } | { readonly kind: 'unreadable'; readonly raw: string };
 
-/** 'written' and 'kept' both leave a journal entry at least as new as the edits. Others do not. */
-export type JournalWrite = 'written' | 'kept' | 'too-large' | 'refused' | 'unsupported' | 'nothing';
+/**
+ * 'written' and 'kept' both leave a journal entry at least as new as the edits. The others do not:
+ *   'too-large'    the entry is over the size limit (JOURNAL_MAX_BYTES). Storage has room; the document is too big.
+ *   'storage-full' localStorage is full or refused the write (quota, or access denied).
+ *   'refused'      the slot holds an unreadable entry, or the token or input is not valid.
+ *   'unsupported'  the browser has no localStorage.
+ *   'nothing'      there are no unsaved edits.
+ */
+export type JournalWrite = 'written' | 'kept' | 'too-large' | 'storage-full' | 'refused' | 'unsupported' | 'nothing';
 
 export interface JournalStore {
   read(projectId: string): JournalSlot;
   /** Never replaces a newer entry, and never replaces an unreadable slot. */
-  write(entry: JournalEntry): 'written' | 'kept' | 'too-large' | 'refused';
+  write(entry: JournalEntry): 'written' | 'kept' | 'too-large' | 'storage-full' | 'refused';
   clear(projectId: string): void;
+  /** Every project id that has a slot. */
+  ids(): string[];
 }
 
 /** Largest journal entry, in UTF-8 bytes. Leaves room in localStorage's roughly 5 MB for other slots. */
@@ -43,6 +52,8 @@ export interface SlotStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  /** Every key in the storage, for finding slots. Storage without it reports no slots from ids(). */
+  keys?(): string[];
 }
 
 const FORMAT = 'sketch-studio.journal';
@@ -79,7 +90,7 @@ export class StorageJournal implements JournalStore {
     return raw === null ? { kind: 'none' } : parseSlot(projectId, raw);
   }
 
-  write(entry: JournalEntry): 'written' | 'kept' | 'too-large' | 'refused' {
+  write(entry: JournalEntry): 'written' | 'kept' | 'too-large' | 'storage-full' | 'refused' {
     const current = this.read(entry.projectId);
     if (current.kind === 'unreadable') return 'refused';
     if (current.kind === 'entry' && current.entry.revision >= entry.revision) return 'kept';
@@ -89,12 +100,22 @@ export class StorageJournal implements JournalStore {
       this.storage.setItem(this.keyOf(entry.projectId), raw);
       return 'written';
     } catch {
-      return 'too-large';
+      // Quota or refusal. Nothing was written, so the older slot content is intact.
+      return 'storage-full';
     }
   }
 
   clear(projectId: string): void {
     this.storage.removeItem(this.keyOf(projectId));
+  }
+
+  ids(): string[] {
+    const probe = this.keyOf('');
+    const out: string[] = [];
+    for (const key of this.storage.keys?.() ?? []) {
+      if (key.startsWith(probe)) out.push(key.slice(probe.length));
+    }
+    return out;
   }
 }
 
@@ -107,8 +128,14 @@ export function localStorageJournal(storage?: SlotStorage): JournalStore | null 
 
 function safeLocalStorage(): SlotStorage | null {
   try {
-    const ls = (globalThis as { localStorage?: SlotStorage }).localStorage;
-    return ls ?? null;
+    const ls = (globalThis as { localStorage?: Storage }).localStorage;
+    if (!ls) return null;
+    return {
+      getItem: (k) => ls.getItem(k),
+      setItem: (k, v) => ls.setItem(k, v),
+      removeItem: (k) => ls.removeItem(k),
+      keys: () => Array.from({ length: ls.length }, (_, i) => ls.key(i)).filter((k): k is string => k !== null),
+    };
   } catch {
     return null;
   }
@@ -125,6 +152,7 @@ export class MemoryJournal extends StorageJournal {
         getItem: (k) => cells.get(k) ?? null,
         setItem: (k, v) => void cells.set(k, v),
         removeItem: (k) => void cells.delete(k),
+        keys: () => [...cells.keys()],
       },
       (id) => `memory.journal.${id}`,
       opts.maxBytes,

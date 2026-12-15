@@ -24,8 +24,8 @@ import { localStorageJournal, type JournalEntry, type JournalStore, type Journal
 import { checkName, safeFileStem } from './names';
 import { MAX_PROJECT_BYTES, OPEN_TIMEOUT_MS, PROJECT_FILE_EXTENSION, VERSIONS_PER_PROJECT } from './limits';
 import { openRecoveryDatabase } from './recovery-idb';
-import type { DamagedRecord, RecoveryStore } from './recovery-store';
-import { attempt, failure, PersistenceError, toPersistenceError, withDeadline, type Outcome } from './result';
+import type { AddResult, DamagedRecord, RecoveryStore } from './recovery-store';
+import { attempt, failure, ok, PersistenceError, toPersistenceError, withDeadline, type Outcome, type StorageErrorCode } from './result';
 import { writeRefusal, type WriteToken } from './token';
 import { readProjectText, type ValidProject } from './validate';
 
@@ -51,6 +51,13 @@ export interface RecoveryCandidate {
   readonly reason: string;
 }
 
+/** State of the journal slot found when the writer opened the project. */
+export type JournalReport =
+  | { readonly state: 'none' }
+  | { readonly state: 'recovered' }
+  /** The journal holds edits that could not be moved into recovery. They are offered, and kept until a move succeeds. */
+  | { readonly state: 'pending'; readonly code: StorageErrorCode; readonly message: string };
+
 export interface OpenedProject {
   readonly id: string;
   readonly name: string;
@@ -62,6 +69,8 @@ export interface OpenedProject {
   readonly unreadableVersions: readonly { readonly revision: number; readonly savedAt: string; readonly error: PersistenceError }[];
   /** Plain-language account of what was found and what was done. Shown to the user as it is. */
   readonly notes: readonly string[];
+  /** What happened to the journal slot on this open. */
+  readonly journal: JournalReport;
 }
 
 export interface ExportedFile {
@@ -83,7 +92,9 @@ export interface ProjectRepository {
   exportFile(id: string): Promise<Outcome<ExportedFile>>;
   importFile(text: string, options?: { readonly name?: string }): Promise<Outcome<ProjectSummaryInfo>>;
   /** Stores an autosaved version. Refused, and nothing lost, if the text is unreadable or the revision is stale. */
-  autosave(token: WriteToken, revision: number, text: string): Promise<Outcome<void>>;
+  autosave(token: WriteToken, revision: number, text: string): Promise<Outcome<{ readonly reclaimed: number }>>;
+  /** Discards the journal slot on the user's explicit request. Edits held only there are lost. */
+  discardJournal(token: WriteToken): Promise<Outcome<void>>;
   /** Synchronous journal write for a page that is leaving. Never throws. */
   writeJournal(token: WriteToken, revision: number, text: string): JournalWrite;
   /** Highest effective revision known for a project: from its autosaves or its last explicit save. */
@@ -112,6 +123,8 @@ function describeError(error: PersistenceError): string {
 
 export class StoreProjectRepository implements ProjectRepository {
   private queue: Promise<unknown> = Promise.resolve();
+  /** Projects whose journal entry could not be moved into recovery. Such an entry is never cleared or overwritten. */
+  private readonly pending = new Set<string>();
   private readonly maxBytes: number;
   private readonly keep: number;
   private readonly openTimeoutMs: number;
@@ -137,6 +150,7 @@ export class StoreProjectRepository implements ProjectRepository {
       const projects = await withDeadline(this.opts.projects.listProjects(), this.openTimeoutMs, 'opening the project database');
       const live = new Set(projects.map((p) => p.id));
       for (const id of recoveryIds) if (!live.has(id)) await this.opts.recovery.deleteVersions(id);
+      await this.cleanJournal(live);
     });
   }
 
@@ -170,8 +184,14 @@ export class StoreProjectRepository implements ProjectRepository {
 
   private async openInternal(id: string, token?: WriteToken): Promise<OpenedProject> {
     const notes: string[] = [];
+    let journal: JournalReport = { state: 'none' };
+    let pendingOffer: RecoveryCandidate | null = null;
     // A writer first settles its journal, so the journal's edits are in the recovery versions below.
-    if (token !== undefined && writeRefusal(token, id) === null) await this.recoverJournal(id, notes);
+    if (token !== undefined && writeRefusal(token, id) === null) {
+      const settled = await this.recoverJournal(id, notes);
+      journal = settled.report;
+      pendingOffer = settled.candidate;
+    }
 
     const rec = await this.opts.projects.loadProject(id);
     if (!rec) throw new PersistenceError('NOT_FOUND', `no project with id ${id}`);
@@ -182,8 +202,12 @@ export class StoreProjectRepository implements ProjectRepository {
       savedState = { status: 'ok', text: rec.text, project: saved.value };
     } else {
       savedState = { status: 'unreadable', error: saved.error };
-      await this.keepDamaged({ projectId: id, origin: 'project', revision: null, savedAt: rec.updatedAt, text: rec.text, error: saved.error });
-      notes.push(`The saved project could not be read (${describeError(saved.error)}). A copy was kept and nothing was overwritten.`);
+      const kept = await this.tryKeepDamaged({ projectId: id, origin: 'project', revision: null, savedAt: rec.updatedAt, text: rec.text, error: saved.error });
+      notes.push(
+        kept
+          ? `The saved project could not be read (${describeError(saved.error)}). A copy was kept and nothing was overwritten.`
+          : `The saved project could not be read (${describeError(saved.error)}), and a copy could not be kept. Nothing was overwritten.`,
+      );
     }
 
     const versions = await this.opts.recovery.versionsNewestFirst(id);
@@ -195,8 +219,8 @@ export class StoreProjectRepository implements ProjectRepository {
       const parsed = readProjectText(version.text, this.maxBytes);
       if (!parsed.ok) {
         unreadableVersions.push({ revision: version.revision, savedAt: version.savedAt, error: parsed.error });
-        await this.keepDamaged({ projectId: id, origin: 'version', revision: version.revision, savedAt: version.savedAt, text: version.text, error: parsed.error });
-        notes.push(`Autosave revision ${version.revision} (${version.savedAt}) could not be read (${describeError(parsed.error)}). It was kept as a damaged copy.`);
+        const kept = await this.tryKeepDamaged({ projectId: id, origin: 'version', revision: version.revision, savedAt: version.savedAt, text: version.text, error: parsed.error });
+        notes.push(`Autosave revision ${version.revision} (${version.savedAt}) could not be read (${describeError(parsed.error)}). ${kept ? 'It was kept as a damaged copy.' : 'A copy could not be kept.'}`);
         continue;
       }
       if (saved.ok && parsed.value.checksum === saved.value.checksum) {
@@ -220,42 +244,125 @@ export class StoreProjectRepository implements ProjectRepository {
     }
     if (!saved.ok && recovery === null && unreadableVersions.length === 0) notes.push('No autosave exists for this project.');
     if (!saved.ok && recovery === null && unreadableVersions.length > 0) notes.push('No readable autosave exists for this project.');
+    // A pending journal entry is newer than everything stored, so it is the offer.
+    if (pendingOffer !== null) recovery = pendingOffer;
 
-    return { id, name: rec.name, modifiedAt: rec.updatedAt, saved: savedState, recovery, unreadableVersions, notes };
+    return { id, name: rec.name, modifiedAt: rec.updatedAt, saved: savedState, recovery, unreadableVersions, notes, journal };
   }
 
   /**
-   * Moves a journal entry newer than everything stored into the recovery versions, then clears the slot.
-   * An unreadable slot, or an entry whose checksum does not match, is kept as a damaged copy and cleared.
-   * A failure to store the entry leaves the slot in place, and is noted.
+   * Settles the journal slot for a project. An entry no newer than the stored data is cleared. An
+   * unreadable or checksum-mismatched entry is kept as a damaged copy and cleared. A newer entry is
+   * moved into recovery; if that fails (storage full), the slot is KEPT, its content is offered as the
+   * recovery candidate, and the project is marked pending. Pending entries are never cleared or overwritten.
+   * Storage errors are reported, never thrown: the writer can always open.
    */
-  private async recoverJournal(id: string, notes: string[]): Promise<void> {
+  private async recoverJournal(id: string, notes: string[]): Promise<{ report: JournalReport; candidate: RecoveryCandidate | null }> {
+    const none: { report: JournalReport; candidate: RecoveryCandidate | null } = { report: { state: 'none' }, candidate: null };
     const journal = this.opts.journal;
-    if (!journal) return;
+    if (!journal) return none;
     const slot = journal.read(id);
-    if (slot.kind === 'none') return;
+    if (slot.kind === 'none') {
+      this.pending.delete(id);
+      return none;
+    }
     if (slot.kind === 'unreadable') {
-      await this.keepDamaged({ projectId: id, origin: 'journal', revision: null, savedAt: '', text: slot.raw, error: new PersistenceError('MALFORMED', 'the journal slot is not readable') });
+      const kept = await this.tryKeepDamaged({ projectId: id, origin: 'journal', revision: null, savedAt: '', text: slot.raw, error: new PersistenceError('MALFORMED', 'the journal slot is not readable') });
+      if (!kept) {
+        this.pending.add(id);
+        notes.push('An unreadable journal entry could not be kept as a damaged copy, so it was left in place.');
+        return { report: { state: 'pending', code: 'UNKNOWN', message: 'unreadable journal entry' }, candidate: null };
+      }
       journal.clear(id);
+      this.pending.delete(id);
       notes.push('An unreadable journal entry was kept as a damaged copy.');
-      return;
+      return none;
     }
     const { entry } = slot;
     const parsed = readProjectText(entry.text, this.maxBytes);
     if (!parsed.ok || parsed.value.checksum !== entry.checksum) {
       const error = parsed.ok ? new PersistenceError('CHECKSUM_MISMATCH', 'the journal checksum does not match its document') : parsed.error;
-      await this.keepDamaged({ projectId: id, origin: 'journal', revision: entry.revision, savedAt: entry.savedAt, text: entry.text, error });
+      const kept = await this.tryKeepDamaged({ projectId: id, origin: 'journal', revision: entry.revision, savedAt: entry.savedAt, text: entry.text, error });
+      if (!kept) {
+        // The copy could not be stored, so the slot is not cleared. The writer still opens.
+        this.pending.add(id);
+        notes.push(`Journal revision ${entry.revision} could not be read, and a copy could not be kept (${describeError(error)}). It was left in place.`);
+        return { report: { state: 'pending', code: error.code, message: error.message }, candidate: null };
+      }
       journal.clear(id);
+      this.pending.delete(id);
       notes.push(`Journal revision ${entry.revision} could not be read (${describeError(error)}). It was kept as a damaged copy.`);
-      return;
+      return none;
     }
-    const highest = await this.highestStored(id);
-    if (entry.revision > highest) {
-      const stored = await this.opts.recovery.addVersion({ projectId: id, revision: entry.revision, savedAt: entry.savedAt, text: entry.text }, this.keep, false);
-      if (!stored) return;
+    if (entry.revision <= (await this.highestStored(id))) {
+      journal.clear(id);
+      this.pending.delete(id);
+      return none;
+    }
+    const moved = await this.moveJournalEntry(id, entry);
+    if (moved.ok) {
+      journal.clear(id);
+      this.pending.delete(id);
       notes.push(`Recovered unsaved edits from the journal (revision ${entry.revision}).`);
+      return { report: { state: 'recovered' }, candidate: null };
     }
-    journal.clear(id);
+    this.pending.add(id);
+    notes.push(`Unsaved edits from the journal (revision ${entry.revision}) are kept, not recovered yet (${describeError(moved.error)}). They are offered now and retried later.`);
+    return {
+      report: { state: 'pending', code: moved.error.code, message: moved.error.message },
+      candidate: {
+        revision: entry.revision,
+        savedAt: entry.savedAt,
+        text: entry.text,
+        project: parsed.value,
+        reason: 'the journal holds unsaved edits that could not be stored in recovery yet',
+      },
+    };
+  }
+
+  /** Stores a journal entry as a recovery version. On quota, retries with reclaim, which prunes in the same step. */
+  private async moveJournalEntry(id: string, entry: JournalEntry): Promise<Outcome<void>> {
+    const record = { projectId: id, revision: entry.revision, savedAt: entry.savedAt, text: entry.text };
+    try {
+      await this.opts.recovery.addVersion(record, this.keep, false);
+      return ok(undefined);
+    } catch (err) {
+      const first = toPersistenceError(err);
+      if (first.code !== 'QUOTA_EXCEEDED') return failure(first.code, first.message, first.retryable);
+    }
+    try {
+      await this.opts.recovery.addVersion(record, this.keep, true);
+      return ok(undefined);
+    } catch (err) {
+      const second = toPersistenceError(err);
+      return failure(second.code, second.message, second.retryable);
+    }
+  }
+
+  /**
+   * Ready-time cleanup. A slot for a project that no longer exists is kept as a damaged copy, then cleared
+   * (nothing is dropped silently). A slot no newer than the stored data is cleared. A pending slot and a
+   * slot holding newer work are left alone.
+   */
+  private async cleanJournal(live: Set<string>): Promise<void> {
+    const journal = this.opts.journal;
+    if (!journal) return;
+    for (const id of journal.ids()) {
+      const slot = journal.read(id);
+      if (slot.kind === 'none') continue;
+      if (!live.has(id)) {
+        try {
+          const text = slot.kind === 'entry' ? slot.entry.text : slot.raw;
+          const revision = slot.kind === 'entry' ? slot.entry.revision : null;
+          await this.keepDamaged({ projectId: id, origin: 'journal', revision, savedAt: '', text, error: new PersistenceError('NOT_FOUND', 'the journal entry is for a project that no longer exists') });
+          journal.clear(id);
+        } catch {
+          // Keeping the copy failed, so the slot stays where it is.
+        }
+        continue;
+      }
+      if (slot.kind === 'entry' && !this.pending.has(id) && slot.entry.revision <= (await this.highestStored(id))) journal.clear(id);
+    }
   }
 
   async save(token: WriteToken, text: string, revision: number): Promise<Outcome<ProjectSummaryInfo>> {
@@ -362,7 +469,7 @@ export class StoreProjectRepository implements ProjectRepository {
     });
   }
 
-  async autosave(token: WriteToken, revision: number, text: string): Promise<Outcome<void>> {
+  async autosave(token: WriteToken, revision: number, text: string): Promise<Outcome<{ readonly reclaimed: number }>> {
     const refused = writeRefusal(token);
     if (refused) return { ok: false, error: refused };
     const id = token.projectId;
@@ -370,38 +477,57 @@ export class StoreProjectRepository implements ProjectRepository {
     if (!parsed.ok) return parsed;
     return this.exclusive(() =>
       attempt(async () => {
+        // A journal entry that could not be moved earlier is retried before anything else.
+        if (this.pending.has(id)) await this.recoverJournal(id, []);
         if (!(await this.opts.projects.loadProject(id))) throw new PersistenceError('NOT_FOUND', `no project with id ${id}`);
         if (revision <= (await this.highestStored(id))) throw new PersistenceError('STALE_REVISION', `autosave revision ${revision} is not above the stored revision`);
         const record = { projectId: id, revision, savedAt: parsed.value.savedAt ?? this.opts.now(), text };
-        let stored: boolean;
+        let result: AddResult;
+        let reclaimed = 0;
         try {
-          stored = await this.opts.recovery.addVersion(record, this.keep, false);
+          result = await this.opts.recovery.addVersion(record, this.keep, false);
         } catch (err) {
           if (toPersistenceError(err).code !== 'QUOTA_EXCEEDED') throw err;
           // Out of room. The retry deletes older versions in the same transaction as the add, so a
           // failure there rolls back and every readable version stays.
-          stored = await this.opts.recovery.addVersion(record, this.keep, true);
+          result = await this.opts.recovery.addVersion(record, this.keep, true);
+          reclaimed = result.pruned;
         }
-        if (!stored) throw new PersistenceError('STALE_REVISION', `autosave revision ${revision} is not above the stored revision`);
+        if (!result.stored) throw new PersistenceError('STALE_REVISION', `autosave revision ${revision} is not above the stored revision`);
         this.clearJournalUpTo(id, revision);
+        return { reclaimed };
       }),
     );
   }
 
+  /**
+   * Synchronous journal write for a page that is leaving. Never throws. A pending entry (one that could not
+   * be moved into recovery) is not overwritten: the result is 'storage-full' until it is moved.
+   */
   writeJournal(token: WriteToken, revision: number, text: string): JournalWrite {
     if (writeRefusal(token) !== null) return 'refused';
     const journal = this.opts.journal;
     if (!journal) return 'unsupported';
+    const id = token.projectId;
+    if (this.pending.has(id) && journal.read(id).kind === 'entry') return 'storage-full';
     const parsed = readProjectText(text, this.maxBytes);
     if (!parsed.ok) return 'refused';
     const entry: JournalEntry = {
-      projectId: token.projectId,
+      projectId: id,
       revision,
       checksum: parsed.value.checksum,
       savedAt: parsed.value.savedAt ?? this.opts.now(),
       text,
     };
     return journal.write(entry);
+  }
+
+  async discardJournal(token: WriteToken): Promise<Outcome<void>> {
+    const refused = writeRefusal(token);
+    if (refused) return { ok: false, error: refused };
+    this.pending.delete(token.projectId);
+    this.opts.journal?.clear(token.projectId);
+    return ok(undefined);
   }
 
   async highestRevision(id: string): Promise<Outcome<number>> {
@@ -428,10 +554,10 @@ export class StoreProjectRepository implements ProjectRepository {
     return Math.max(top ?? 0, rec?.savedRevision ?? 0);
   }
 
-  /** Drops the journal slot when it holds nothing newer than `revision`, which is now stored. */
+  /** Drops the journal slot when it holds nothing newer than `revision`, which is now stored. A pending slot is never dropped. */
   private clearJournalUpTo(id: string, revision: number): void {
     const journal = this.opts.journal;
-    if (!journal) return;
+    if (!journal || this.pending.has(id)) return;
     const slot = journal.read(id);
     if (slot.kind === 'entry' && slot.entry.revision <= revision) journal.clear(id);
   }
@@ -443,6 +569,16 @@ export class StoreProjectRepository implements ProjectRepository {
       await this.opts.projects.saveProject({ id, name, updatedAt: savedAt, text });
       return summaryOf(id, name, savedAt, text);
     });
+  }
+
+  /** Like keepDamaged, but reports failure instead of throwing. Used on open, where the writer must still open. */
+  private async tryKeepDamaged(args: Parameters<StoreProjectRepository['keepDamaged']>[0]): Promise<boolean> {
+    try {
+      await this.keepDamaged(args);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /** Keeps an unreadable record before it is replaced or left behind. A failure here is an error, never silently skipped. */

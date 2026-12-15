@@ -38,8 +38,14 @@ export interface DamagedRecord {
   readonly capturedAt: string;
 }
 
+/** `stored` is false when the revision was not above the stored one, and nothing was written. `pruned` counts versions removed in the same step. */
+export interface AddResult {
+  readonly stored: boolean;
+  readonly pruned: number;
+}
+
 export interface RecoveryStore {
-  addVersion(rec: VersionRecord, keep: number, reclaim: boolean): Promise<boolean>;
+  addVersion(rec: VersionRecord, keep: number, reclaim: boolean): Promise<AddResult>;
   /** Newest first. */
   versionsNewestFirst(projectId: string): Promise<VersionRecord[]>;
   /** Highest version revision stored for a project, or null when there are none. */

@@ -4,9 +4,10 @@
 // tab crashes.
 import { STORAGE_PREFIX } from '@cad/config';
 import type { Clock } from './clock';
-import { AutosaveController, type AutosaveOptions, type DocumentSource } from './autosave';
+import { AutosaveController, type AutosaveNotice, type AutosaveOptions, type DocumentSource } from './autosave';
 import type { ProjectRepository, OpenedProject, ProjectSummaryInfo } from './repository';
 import { failure, ok, PersistenceError, type Outcome } from './result';
+import type { JournalWrite } from './journal';
 import type { WriterLease, WriterLocks } from './locks';
 import { issueWriteToken, type WriteToken } from './token';
 import { readProjectText } from './validate';
@@ -28,7 +29,25 @@ export function writerLockKey(projectId: string): string {
 }
 
 /** Options a caller may set for autosave. Source, sink, clock, base and the saved state are the session's. */
-export type AttachOptions = Partial<Pick<AutosaveOptions, 'debounceMs' | 'maxDelayMs' | 'retry'>>;
+export type AttachOptions = Partial<Pick<AutosaveOptions, 'debounceMs' | 'maxDelayMs' | 'retry'>> & {
+  /** Told what the UI should say, e.g. that quota reclaim removed older versions. */
+  readonly onNotice?: (notice: AutosaveNotice) => void;
+};
+
+/** The journal result, as a typed failure for close(). Only the non-protecting results are mapped. */
+function journalFailure(result: JournalWrite, flushReason: string | null): Outcome<never> {
+  const suffix = flushReason === null ? '' : ` (the last autosave failed: ${flushReason})`;
+  switch (result) {
+    case 'too-large':
+      return failure('TOO_LARGE', `the unsaved edits are over the journal size limit and cannot be protected; export them or discard them${suffix}`);
+    case 'unsupported':
+      return failure('UNAVAILABLE', `this browser has no localStorage, so the unsaved edits cannot be protected; export them or discard them${suffix}`, false);
+    case 'refused':
+      return failure('CORRUPT', `the journal slot holds an entry that cannot be replaced; export the edits or discard them${suffix}`);
+    default:
+      return failure('QUOTA_EXCEEDED', `storage is full, so the unsaved edits cannot be protected; free space, export, or discard${suffix}`, true);
+  }
+}
 
 export class ProjectSession {
   private controller: AutosaveController | null = null;
@@ -42,6 +61,7 @@ export class ProjectSession {
     readonly opened: OpenedProject,
     private lease: WriterLease | null,
     private readonly token: WriteToken | null,
+    private source: DocumentSource | null = null,
   ) {}
 
   /** Opens the project and takes the writer lock if no other tab holds it. The project is readable either way. */
@@ -78,6 +98,7 @@ export class ProjectSession {
     if (this.closed) return failure('UNKNOWN', 'the session is closed');
     if (this.mode.kind !== 'writer' || this.token === null) return readOnlyFailure(this.mode);
     if (this.controller) return failure('UNKNOWN', 'a document is already attached to this session');
+    this.source = source;
     const highest = await this.repository.highestRevision(this.projectId);
     if (!highest.ok) return highest;
     const token = this.token;
@@ -91,6 +112,7 @@ export class ProjectSession {
       revisionBase,
       startSaved: this.matchesSavedFile(source),
       sink: { write: (revision, text) => repository.autosave(token, revision, text) },
+      onNotice: options.onNotice,
       journal: (revision, text) => repository.writeJournal(token, revision, text),
     });
     this.controller.start();
@@ -122,23 +144,51 @@ export class ProjectSession {
     return ok(summary);
   }
 
+  /** The current document as a project envelope, for the user to export when storage is not working. Null before attach. */
+  unsavedText(): string | null {
+    if (this.source === null) return null;
+    return this.source.serialize(new Date(this.clock.now()).toISOString());
+  }
+
   /**
-   * Flushes autosave, stops it, releases the writer lock and revokes the token. Safe to call twice.
-   * Flushing first means edits made before close are in IndexedDB when this resolves, if IndexedDB works.
+   * Closes the session. The autosave is flushed to IndexedDB. If that fails, the edits are written to the
+   * journal before anything is released. If neither works, the result is returned as a typed failure and
+   * the session stays OPEN with its lock and token, so the user can retry, export with unsavedText(), or
+   * discardUnsaved(). Calling it again after success does nothing.
    */
   async close(): Promise<Outcome<void>> {
     if (this.closed) return ok(undefined);
-    this.closed = true;
-    let result: Outcome<void> = ok(undefined);
     if (this.controller) {
       const state = await this.controller.flush();
-      if (state.status === 'failed') result = failure('UNKNOWN', `the last autosave failed: ${state.reason.message}`);
+      if (state.status !== 'saved') {
+        const journal = this.controller.journalNow();
+        if (journal !== 'written' && journal !== 'kept' && journal !== 'nothing') {
+          return journalFailure(journal, state.status === 'failed' ? state.reason.message : null);
+        }
+      }
       await this.controller.dispose();
     }
+    this.closed = true;
     this.token?.revoke();
     this.lease?.release();
     this.lease = null;
-    return result;
+    return ok(undefined);
+  }
+
+  /**
+   * Gives up the unsaved edits, on the user's explicit request. Clears the journal slot for this project,
+   * stops autosave, releases the lock and revokes the token. The edits are lost; the saved file is unchanged.
+   */
+  async discardUnsaved(): Promise<Outcome<void>> {
+    if (this.closed) return ok(undefined);
+    if (this.mode.kind !== 'writer' || this.token === null) return readOnlyFailure(this.mode);
+    this.controller?.discard();
+    const cleared = await this.repository.discardJournal(this.token);
+    this.closed = true;
+    this.token.revoke();
+    this.lease?.release();
+    this.lease = null;
+    return cleared;
   }
 }
 

@@ -38,6 +38,7 @@ describe('journal slot rules', () => {
       getItem: (k: string) => store.get(k) ?? null,
       setItem: (k: string, v: string) => void store.set(k, v),
       removeItem: (k: string) => void store.delete(k),
+      keys: () => [...store.keys()],
     };
     const j = localStorageJournal(fake)!;
     expect(j.write(entryFor('p1', 3, 'a'))).toBe('written');
@@ -48,15 +49,16 @@ describe('journal slot rules', () => {
     expect(j.read('p2')).toMatchObject({ kind: 'entry' });
   });
 
-  it('reports a quota failure as too-large instead of throwing', () => {
+  it('reports a quota failure as storage-full instead of throwing', () => {
     const fake = {
       getItem: () => null,
       setItem: () => {
         throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
       },
       removeItem: () => undefined,
+      keys: () => [],
     };
-    expect(localStorageJournal(fake)!.write(entryFor('p', 1, 'x'))).toBe('too-large');
+    expect(localStorageJournal(fake)!.write(entryFor('p', 1, 'x'))).toBe('storage-full');
   });
 
   it('a corrupt slot is reported as unreadable, not as empty', () => {
