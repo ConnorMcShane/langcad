@@ -10,7 +10,7 @@ import { Icon, type IconName } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 import { ViewCube } from './ViewCube';
 import { bodyCatalog } from './body-catalog';
-import { boundsOf, type DisplayMesh } from './display-mesh';
+import { boundsOf, volumeOf, type DisplayMesh } from './display-mesh';
 import type { Vec3 } from './camera-math';
 import { SceneViewport } from './scene-viewport';
 import { sectionPlaneFor } from './section-settings';
@@ -31,7 +31,7 @@ function installDebugHook(viewport: SceneViewport): () => void {
       Object.fromEntries(
         Object.entries(bodyCatalog.getState().bodies).map(([id, m]) => [
           id,
-          { bounds: boundsOf(m), faceKeys: m.faces.map((f) => f.key ?? null) },
+          { bounds: boundsOf(m), volume: volumeOf(m), faceKeys: m.faces.map((f) => f.key ?? null) },
         ]),
       ),
   };

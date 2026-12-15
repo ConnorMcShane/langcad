@@ -740,9 +740,7 @@
 }
 
 .view-choice input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
+  margin: 0 6px 0 0;
 }
 
 .view-choice.is-selected {
