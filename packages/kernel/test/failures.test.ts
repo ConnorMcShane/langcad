@@ -257,13 +257,22 @@ describe('unknown tokens', () => {
     expect(err.feature).toBe('session');
   });
 
-  it('a released token is UNKNOWN_TOKEN, and its handle is gone from the count', async () => {
+  it('a released token is UNKNOWN_TOKEN for use, and its handle is gone from the count', async () => {
     const b = await s.run({ op: 'box', x: 1, y: 1, z: 1 }, []);
     const before = s.stats().liveHandles;
     await s.release(b.shape);
     expect(s.stats().liveHandles).toBeLessThan(before);
     const err = await failure(() => s.properties(b.shape));
     expect(err.code).toBe('UNKNOWN_TOKEN');
+  });
+
+  it('releasing a released token, or a token that was never issued, is a no-op (ADR-006)', async () => {
+    const b = await s.run({ op: 'box', x: 1, y: 1, z: 1 }, []);
+    await s.release(b.shape);
+    const count = s.stats().liveHandles;
+    await expect(s.release(b.shape)).resolves.toBeUndefined();
+    await expect(s.release('nope:1' as ShapeToken)).resolves.toBeUndefined();
+    expect(s.stats().liveHandles).toBe(count);
   });
 
   it('a token from another session is UNKNOWN_TOKEN', async () => {

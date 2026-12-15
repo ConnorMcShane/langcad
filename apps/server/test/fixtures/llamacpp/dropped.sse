@@ -1,0 +1,2 @@
+data: {"object":"chat.completion.chunk","model":"gemma","choices":[{"index":0,"delta":{"content":"Half a sen"},"finish_reason":null}]}
+

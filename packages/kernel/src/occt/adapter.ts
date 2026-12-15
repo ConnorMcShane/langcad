@@ -1,3 +1,4 @@
+/// <reference path="../env.d.ts" />
 /**
  * The only module that imports occt-wasm (ADR-002). It returns plain numbers, arrays and typed
  * arrays. Its handles are opaque numbers the caller must release. Library errors become KernelError

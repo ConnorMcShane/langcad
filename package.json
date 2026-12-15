@@ -5,7 +5,9 @@
   "type": "module",
   "description": "Local-first browser parametric CAD workspace (monorepo root)",
   "workspaces": [
+    "apps/server",
     "apps/web",
+    "packages/ai",
     "packages/config",
     "packages/document",
     "packages/kernel",
@@ -16,6 +18,7 @@
   },
   "scripts": {
     "dev": "npm run dev --workspace @cad/web",
+    "dev:ai": "npm run dev --workspace @cad/server",
     "build": "npm run build --workspace @cad/web",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.json --noEmit",
     "test": "npm run test --workspaces --if-present",

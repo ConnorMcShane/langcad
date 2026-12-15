@@ -1,0 +1,119 @@
+/**
+ * Turns schema-shaped sketch entities into positions and curves, so the snap,
+ * render and pick code work on geometry rather than ids. Pure maths.
+ *
+ * Positions come from the point entities. The solver is not involved: the
+ * dev host stores coordinates directly, and the later solver mission will
+ * feed solved coordinates through the same shape.
+ */
+import type { Id, SketchEntity } from '../model/types';
+import { arcCentreStartEnd, type ArcCurve, type CircleCurve, type Curve, type LineCurve } from './curves';
+import { angleOf, sub, type Vec2 } from './vec2';
+
+export interface ResolvedCurve {
+  readonly entityId: Id;
+  readonly curve: Curve;
+  readonly construction: boolean;
+}
+
+export interface ResolvedSketch {
+  readonly points: ReadonlyMap<Id, Vec2>;
+  /** Point entities with their construction flag, keyed by id. */
+  readonly pointEntities: ReadonlyMap<Id, { construction: boolean }>;
+  readonly curves: readonly ResolvedCurve[];
+  readonly curveById: ReadonlyMap<Id, ResolvedCurve>;
+  readonly entities: ReadonlyMap<Id, SketchEntity>;
+  /** Plain-language problems, such as an entity that references a missing point. */
+  readonly problems: readonly string[];
+}
+
+/**
+ * Resolves entities to geometry. `solved` overrides point positions when a
+ * solver has moved them; points without an override keep their stored coordinates.
+ */
+export function resolveSketch(entities: readonly SketchEntity[], solved?: Readonly<Record<Id, Vec2>> | null): ResolvedSketch {
+  const points = new Map<Id, Vec2>();
+  const pointEntities = new Map<Id, { construction: boolean }>();
+  const byId = new Map<Id, SketchEntity>();
+  for (const e of entities) {
+    byId.set(e.id, e);
+    if (e.kind === 'point') {
+      points.set(e.id, solved?.[e.id] ?? { x: e.x, y: e.y });
+      pointEntities.set(e.id, { construction: e.construction === true });
+    }
+  }
+  const problems: string[] = [];
+  const curves: ResolvedCurve[] = [];
+  for (const e of entities) {
+    if (e.kind === 'point' || e.kind === 'spline') continue;
+    const construction = e.construction === true;
+    const need = (pid: Id): Vec2 | null => {
+      const p = points.get(pid);
+      if (!p) problems.push(`${e.id} refers to missing point ${pid}`);
+      return p ?? null;
+    };
+    let curve: Curve | null = null;
+    if (e.kind === 'line') {
+      const a = need(e.start);
+      const b = need(e.end);
+      if (a && b) curve = { kind: 'line', a, b } satisfies LineCurve;
+    } else if (e.kind === 'circle') {
+      const c = need(e.center);
+      if (c) curve = { kind: 'circle', c, r: e.radius } satisfies CircleCurve;
+    } else if (e.kind === 'arc') {
+      const c = need(e.center);
+      const s = need(e.start);
+      const t = need(e.end);
+      if (c && s && t) {
+        const arc = arcCentreStartEnd(c, s, t);
+        if (arc) curve = arc satisfies ArcCurve;
+        else problems.push(`${e.id} has a zero radius`);
+      }
+    }
+    if (curve) {
+      const rc: ResolvedCurve = { entityId: e.id, curve, construction };
+      curves.push(rc);
+    }
+  }
+  const curveById = new Map(curves.map((c) => [c.entityId, c] as const));
+  return { points, pointEntities, curves, curveById, entities: byId, problems };
+}
+
+/** Angle of a point seen from a centre, in radians. */
+export function angleFrom(centre: Vec2, p: Vec2): number {
+  return angleOf(sub(p, centre));
+}
+
+/** Ids of the point entities an entity depends on. Used to find what to move when a point is dragged. */
+export function pointsOfEntity(entity: SketchEntity): Id[] {
+  switch (entity.kind) {
+    case 'point':
+      return [entity.id];
+    case 'line':
+      return [entity.start, entity.end];
+    case 'circle':
+      return [entity.center];
+    case 'arc':
+      return [entity.center, entity.start, entity.end];
+    case 'spline':
+      return [...entity.controlPoints];
+  }
+}
+
+/** Position of a point selector: a point entity, or the start, end or centre of a line, arc or circle. */
+export function pointOfSel(sketch: ResolvedSketch, sel: { entity: Id; point: 'self' | 'start' | 'end' | 'center' }): Vec2 | null {
+  const e = sketch.entities.get(sel.entity);
+  if (!e) return null;
+  if (e.kind === 'point') return sketch.points.get(e.id) ?? null;
+  if (e.kind === 'line') {
+    if (sel.point === 'start') return sketch.points.get(e.start) ?? null;
+    if (sel.point === 'end') return sketch.points.get(e.end) ?? null;
+    return null;
+  }
+  if (e.kind === 'circle' || e.kind === 'arc') {
+    if (sel.point === 'center') return sketch.points.get(e.center) ?? null;
+    if (sel.point === 'start' && e.kind === 'arc') return sketch.points.get(e.start) ?? null;
+    if (sel.point === 'end' && e.kind === 'arc') return sketch.points.get(e.end) ?? null;
+  }
+  return null;
+}

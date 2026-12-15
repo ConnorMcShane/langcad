@@ -30,11 +30,26 @@ export interface CancelMessage {
   id: number;
 }
 
-export type ToWorker = RequestMessage | CancelMessage;
+/**
+ * First message the client sends to a new worker: the id its session must use. The client chooses it, so
+ * the id is known before the worker has built anything, and a restarted worker always has a new one.
+ */
+export interface InitMessage {
+  type: 'init';
+  sessionId: string;
+}
+
+export type ToWorker = InitMessage | RequestMessage | CancelMessage;
 
 export type FromWorker =
   /** Sent once the session exists. Carries its id, which prefixes every token. */
   | { type: 'ready'; sessionId: string }
+  /**
+   * The worker has taken the request and is about to compute it, sent before any WASM call. A worker that is
+   * busy in WASM cannot answer a heartbeat, but it has already acknowledged, so the client's operation limit
+   * is the only wait that matters from then on.
+   */
+  | { type: 'ack'; id: number }
   | { type: 'response'; id: number; ok: true; value: unknown }
   | { type: 'response'; id: number; ok: false; error: SerializedKernelError }
   /** Reply to a cancel. `cancelled` is true only if the request was still queued and has been dropped. */

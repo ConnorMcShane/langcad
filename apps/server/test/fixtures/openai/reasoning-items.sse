@@ -1,0 +1,27 @@
+: Event names and the full item on response.output_item.done: https://developers.openai.com/api/docs/guides/function-calling and https://developers.openai.com/api/docs/guides/streaming-responses
+: A reasoning item with encrypted_content in stateless mode (store false): https://developers.openai.com/api/docs/guides/reasoning ("Preserve reasoning without stored responses")
+: The encrypted_content value is a made-up test string. The reasoning item shape (id, type, summary, encrypted_content) follows the reasoning guide.
+event: response.created
+data: {"type":"response.created","response":{"id":"resp_fixture_r1","model":"gpt-5-mini","status":"in_progress"}}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","output_index":0,"item":{"type":"reasoning","id":"rs_fixture_1","summary":[]}}
+
+event: response.output_item.done
+data: {"type":"response.output_item.done","output_index":0,"item":{"type":"reasoning","id":"rs_fixture_1","summary":[],"encrypted_content":"FIXTURE-ENC-0001"}}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","id":"fc_fixture_1","call_id":"call_fixture_1","name":"set_width","arguments":"","status":"in_progress"}}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","item_id":"fc_fixture_1","output_index":1,"delta":"{\"width\":40}"}
+
+event: response.function_call_arguments.done
+data: {"type":"response.function_call_arguments.done","item_id":"fc_fixture_1","output_index":1,"arguments":"{\"width\":40}"}
+
+event: response.output_item.done
+data: {"type":"response.output_item.done","output_index":1,"item":{"type":"function_call","id":"fc_fixture_1","call_id":"call_fixture_1","name":"set_width","arguments":"{\"width\":40}","status":"completed"}}
+
+event: response.completed
+data: {"type":"response.completed","response":{"id":"resp_fixture_r1","model":"gpt-5-mini","status":"completed","usage":{"input_tokens":40,"output_tokens":30}}}
+

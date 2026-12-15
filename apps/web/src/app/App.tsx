@@ -1,5 +1,7 @@
 import { useEffect, type CSSProperties } from 'react';
 import { installKeyboardShortcuts } from '../commands/keyboard';
+import { modelling } from '../modelling/runtime';
+import { installUnloadGuard } from '../modelling/unload-guard';
 import { appCommands } from '../commands/app-commands';
 import { useWorkspace, type PanelLayout } from '../state/workspace-store';
 import { ViewportPane } from '../viewport/ViewportPane';
@@ -32,6 +34,7 @@ export function App() {
   }, [theme]);
 
   useEffect(() => installKeyboardShortcuts(window, appCommands), []);
+  useEffect(() => installUnloadGuard(window, () => modelling.getState().document.features.length > 0), []);
 
   return (
     <div className="app">

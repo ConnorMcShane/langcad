@@ -1,0 +1,16 @@
+data: {"object":"chat.completion.chunk","model":"qwen","choices":[{"index":0,"delta":{"content":"Two edits."},"finish_reason":null}]}
+
+data: {"object":"chat.completion.chunk","model":"qwen","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"set_width","arguments":""}}]},"finish_reason":null}]}
+
+data: {"object":"chat.completion.chunk","model":"qwen","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"width\":"}}]},"finish_reason":null}]}
+
+data: {"object":"chat.completion.chunk","model":"qwen","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":" 40, \"units\""}}]},"finish_reason":null}]}
+
+data: {"object":"chat.completion.chunk","model":"qwen","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":": \"mm\"}"}}]},"finish_reason":null}]}
+
+data: {"object":"chat.completion.chunk","model":"qwen","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_2","type":"function","function":{"name":"set_hole","arguments":{"diameter":3.5}}}]},"finish_reason":null}]}
+
+data: {"object":"chat.completion.chunk","model":"qwen","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":410,"completion_tokens":60}}
+
+data: [DONE]
+

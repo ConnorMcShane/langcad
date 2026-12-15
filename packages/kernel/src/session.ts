@@ -155,10 +155,13 @@ export class KernelSession implements GeometryKernel {
     this.releaseSync(token);
   }
 
+  /**
+   * Frees a token. A token this session does not hold (never issued, already released, or from another
+   * session) is a no-op, as ADR-006 requires: the caller's intent, that the token be gone, already holds.
+   */
   releaseSync(token: ShapeToken): void {
-    this.#assertOpen();
-    const rec = this.#tokens.get(token);
-    if (!rec) throw this.#unknown(token);
+    const rec = typeof token === 'string' ? this.#tokens.get(token) : undefined;
+    if (!rec) return;
     this.#tokens.delete(token);
     this.#kernel.release(rec.handle);
   }
@@ -303,13 +306,14 @@ export class KernelSession implements GeometryKernel {
     }
   }
 
-  /** Describe the body once and assemble the contract result. */
+  /** Describe the body once and assemble the contract result, bounds included (ADR-006). */
   #result(token: ShapeToken, body: Handle, history: HistoryMapping[], origins: { face: number; origin: string }[] = []): KernelResult {
     const d = this.#kernel.scoped((s) => this.#kernel.describe(body, s));
+    const bounds = this.#kernel.scoped((s) => this.#kernel.bounds(body, s));
     const faces: OutSubshape[] = d.faces.map((f) => {
       const o = origins.find((x) => x.face === f.index);
       return o ? { ...f, origin: o.origin } : f;
     });
-    return { shape: token, faces, edges: d.edges, history };
+    return { shape: token, faces, edges: d.edges, history, bounds };
   }
 }

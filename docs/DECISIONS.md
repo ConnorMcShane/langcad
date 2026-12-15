@@ -98,3 +98,31 @@ Full audit: `RESEARCH/LICENCE_AUDIT.md`.
 - Generate `THIRD_PARTY_NOTICES` from the production dependencies, keep licence comments in the build (`comments.legal: true`), and check licences automatically.
 
 **Open for the user:** the app's own licence. The audit's reading is that the LGPL parts allow any choice, including closed source, if the duties above are met. A lawyer should confirm before a commercial release.
+
+## ADR-008: how sketch mode talks to the document and solver
+
+**Date:** 2026-12-15. **Status:** accepted.
+
+**Decision:** sketch edits are optimistic. `SketchHost` checks ids and references at once, and later reports whether the solver and document accepted the change.
+
+- **Edits:** a call that passes the checks returns a ticket and updates the snapshot immediately. One tool action is one ticket and one undo step.
+- **Outcomes:** each ticket settles exactly once, as accepted, or as rejected with a message. Before a rejection is reported, the host has already rolled its snapshot back. A tool that was building on a rejected ticket returns to its start state.
+- **Dragging:** frames are temporary solver results and never enter the document. Only the end of the drag makes a transaction, with one ticket.
+- **Solver results in the snapshot:** points, radii, degrees of freedom, per-entity mobility and diagnostics. The sketch status has a separate "not converged" value. It is never shown as a conflict.
+- **Horizontal and vertical dimensions** are positive. The tool orders the two points so that the second is further along the positive axis.
+- **Units** are stored in a form the document's expression parser accepts: `mm` and `deg`, not `°`.
+- **Relations the schema cannot hold yet** (point on curve, origin reference) are shown to the user as not kept. They are never dropped silently. Mission P3-03 adds them.
+
+**Why:** solving and regeneration run in workers, so the final answer is always late. Waiting for it on every click would make drawing feel slow, and ignoring it would let the sketch and document drift apart.
+
+## ADR-009: only report a sketch conflict that can be proved
+
+**Date:** 2026-12-15. **Status:** accepted. Replaces the evidence search built in P0-25 rounds 1 to 3.
+
+**Decision:** failure to converge is never treated as proof of a conflict.
+
+- **Proved conflict (status `over`):** found by exact rules, with no numerical search. The rules cover contradictory directions (parallel, perpendicular, angle, horizontal, vertical), contradictory values for one size, contradictory horizontal and vertical offsets, and distances that break the triangle inequality. The named constraints are the ones the rule used.
+- **Everything else (status `failed`, not converged):** the sketch keeps its last solved geometry. The solver may list suspects, starting with the constraint that was just added or changed. They are labelled as likely, never as proved.
+- **Time:** both steps are bounded, and a newer request can interrupt them.
+
+**Why:** restarts with a stationarity test passed the author's 300 random sketches but reported false conflicts in about 12% of 1,705 new ones. Blaming correct constraints is worse than admitting uncertainty. In normal use the sketch was solved before the last edit, so that edit is the best lead.

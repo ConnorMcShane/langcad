@@ -3,7 +3,7 @@
  * Operations are the unit of work. Tokens are valid only in the session that issued them and are
  * never persisted. History is positional, and unchanged sub-shapes are reported as `same`.
  */
-import type { Vec3, PlanarProfile, ExtrudeMode } from './types.js';
+import type { Vec3, PlanarProfile, ExtrudeMode, BoundingBox } from './types.js';
 
 export type ShapeToken = string;
 export type TopoType = 'face' | 'edge' | 'vertex';
@@ -58,6 +58,8 @@ export interface KernelResult {
   faces: OutSubshape[];
   edges: OutSubshape[];
   history: HistoryMapping[];
+  /** Bounds of the result in mm. Every result carries them, so through-all operations need no fixed distance (ADR-006). */
+  bounds: BoundingBox;
 }
 
 /** Operations the kernel runs. `inputs` tokens are passed in the order the op names them. */
@@ -94,6 +96,7 @@ export interface GeometryKernel {
   readonly sessionId: string;
   readonly capabilities: KernelCapabilities;
   run(op: KernelOp, inputs: readonly ShapeToken[], options?: { readonly signal?: AbortSignal }): Promise<KernelResult>;
+  /** Frees a token. Releasing a token that is not live is a no-op (ADR-006). */
   release(token: ShapeToken): Promise<void>;
   dispose(): Promise<void>;
 }

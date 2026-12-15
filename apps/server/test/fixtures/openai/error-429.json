@@ -1,0 +1,1 @@
+{"error":{"message":"Rate limit reached for gpt-5-mini. Bearer sk-proj-FIXTURE-KEY-0002 is not echoed by real providers but is here to test scrubbing.","type":"requests","param":null,"code":"rate_limit_exceeded"}}
