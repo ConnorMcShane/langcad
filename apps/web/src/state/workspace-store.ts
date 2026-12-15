@@ -23,6 +23,12 @@ export type FeatureDialogState = { readonly mode: 'create'; readonly kind: 'extr
 /** What a click in the viewport adds to the selection while a dialog waits for picks. */
 export type PickKind = 'edge' | 'face';
 
+/**
+ * Transient. The mode the toolbar, shortcuts and viewport follow. `part` is the feature modelling mode. `sketch` is a
+ * sketch being drawn on `sketchId`; `isNew` is true for a sketch that is not yet in the feature list.
+ */
+export type WorkspaceMode = { readonly kind: 'part' } | { readonly kind: 'sketch'; readonly sketchId: string; readonly isNew: boolean };
+
 export interface PanelLayout {
   width: number;
   collapsed: boolean;
@@ -82,6 +88,8 @@ export interface WorkspaceState {
   featureSelection: string | null;
   /** Transient. Bodies hidden with their tree toggle. Hidden bodies are not drawn and cannot be picked. */
   hiddenBodies: readonly string[];
+  /** Transient. The current mode: part modelling, or drawing a sketch. See WorkspaceMode. */
+  mode: WorkspaceMode;
 }
 
 export interface WorkspaceActions {
@@ -117,6 +125,7 @@ export interface WorkspaceActions {
   setDialogPicks(picks: readonly TopoPick[]): void;
   setDialogResultShown(shown: boolean): void;
   setBodyVisible(bodyId: string, visible: boolean): void;
+  setMode(mode: WorkspaceMode): void;
 }
 
 export type WorkspaceStore = WorkspaceState & WorkspaceActions;
@@ -159,6 +168,7 @@ export function initialWorkspaceState(): WorkspaceState {
     notice: null,
     featureSelection: null,
     hiddenBodies: [],
+    mode: { kind: 'part' },
   };
 }
 
@@ -247,6 +257,7 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
           }, NOTICE_MS);
         },
         setFeatureSelection: (featureSelection) => set((s) => (s.featureSelection === featureSelection ? s : { featureSelection })),
+        setMode: (mode) => set({ mode }),
         setBodyVisible: (bodyId, visible) =>
           set((s) => {
             const hidden = s.hiddenBodies.filter((id) => id !== bodyId);

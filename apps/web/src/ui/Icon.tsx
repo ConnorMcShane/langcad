@@ -60,8 +60,22 @@ const PATHS: Record<IconName, ReactElement> = {
       <path d="M12 4.5 12 2.5M10.5 3.5 12 4.5 13.5 3.5" />
     </>
   ),
-  fillet: <path d="M3 13V6.5A3.5 3.5 0 0 1 6.5 3H13" />,
-  chamfer: <path d="M3 13V6L6 3H13" />,
+  // Fillet and chamfer are the same block corner, seen flat: a rounded corner for a fillet, a straight cut for a
+  // chamfer. The treated edge is drawn in the accent colour, so the two read apart at 14 px.
+  fillet: (
+    <>
+      <path d="M2.5 13.5v-6.5a5.5 5.5 0 0 1 5.5-5.5h5.5v12z" fill="currentColor" fillOpacity="0.16" />
+      <path d="M2.5 13.5v-6.5a5.5 5.5 0 0 1 5.5-5.5h5.5v12z" />
+      <path d="M2.5 7a5.5 5.5 0 0 1 5.5-5.5" strokeWidth={2.4} style={{ stroke: 'var(--accent)' }} />
+    </>
+  ),
+  chamfer: (
+    <>
+      <path d="M2.5 13.5v-6.5l6-6h5.5v12z" fill="currentColor" fillOpacity="0.16" />
+      <path d="M2.5 13.5v-6.5l6-6h5.5v12z" />
+      <path d="M2.5 7l6-6" strokeWidth={2.4} style={{ stroke: 'var(--accent)' }} />
+    </>
+  ),
   shell: (
     <>
       <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
