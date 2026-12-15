@@ -102,7 +102,6 @@ async function lastFeature(page: Page) {
 
 const BACK_TOP_EDGE: Point = [20, 20, 20];
 const RIGHT_TOP_EDGE: Point = [40, 10, 20];
-const TOP_FACE: Point = [8, 4, 20];
 const RIGHT_FACE: Point = [40, 10, 10];
 const BACK_FACE: Point = [20, 20, 10];
 
