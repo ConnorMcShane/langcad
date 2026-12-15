@@ -28,8 +28,14 @@ describe('parseLengthMm', () => {
     if (!r.ok) expect(r.message).toContain('Enter a length');
   });
 
-  it('a unit the parser does not know is refused, and the message lists the units that are accepted', () => {
+  it('a unit of another quantity is refused by name, and the message says which units lengths use', () => {
     const r = parseLengthMm('30 kg');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toBe('kg is a mass unit, not a length. Lengths use mm, cm, m, in or ft.');
+  });
+
+  it('an unknown unit is refused, and the message lists the units that are accepted', () => {
+    const r = parseLengthMm('30 furlong');
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.message).toContain('does not know');

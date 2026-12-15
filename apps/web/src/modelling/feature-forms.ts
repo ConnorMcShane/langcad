@@ -24,8 +24,9 @@ import {
   type ShellFeature,
   type TopoRef,
   type Value,
+  unitProblemText,
 } from '@cad/document';
-import { formatMm } from './length-input';
+import { LENGTH_LIMITS_MM, formatMm } from './length-input';
 
 /**
  * A body and a topology pick of its input. The key is the stable topology key; the reference is made from it when the
@@ -115,6 +116,9 @@ export function expressionMessage(err: unknown, expected?: Dimension): string {
       return 'Unknown name. Use a parameter from the table, or a number with a unit such as 25 mm.';
     case 'UNKNOWN_FUNCTION':
       return 'Unknown function. Functions include sqrt, sin, cos, min and max.';
+    case 'WRONG_UNIT':
+    case 'UNKNOWN_UNIT':
+      return unitProblemText(err.code, err.message, expected ?? LENGTH);
     case 'UNIT_MISMATCH':
       return expected === ANGLE ? 'Use an angle, such as 45 deg.' : expected === LENGTH ? 'Use a length, such as 25 mm, 1 in or 2.5 cm.' : 'The units do not match.';
     case 'DIVISION_BY_ZERO':
@@ -136,6 +140,14 @@ const PLAIN_NUMBER = /^\s*[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?\s*$/i;
  * expected dimension is refused with the reason.
  */
 export function checkScalar(text: string, expected: Dimension, env: Env): ScalarCheck {
+  const c = checkScalarUnderLimit(text, expected, env);
+  // Zero and negative lengths have their own messages; this is for a positive length too small to build.
+  if (!c.ok || expected !== LENGTH || c.value <= 0 || c.value >= LENGTH_LIMITS_MM.min) return c;
+  // The kernel cannot build a feature smaller than its smallest length; the message says so in the user's own terms.
+  return { ok: false, message: `${text.trim()} is below the smallest length the kernel builds, ${LENGTH_LIMITS_MM.min.toFixed(6)} mm.` };
+}
+
+function checkScalarUnderLimit(text: string, expected: Dimension, env: Env): ScalarCheck {
   const src = text.trim();
   if (src === '') return { ok: false, message: expected === ANGLE ? 'Enter an angle, such as 45 deg.' : 'Enter a length, such as 25 mm.' };
   const unit = expected === ANGLE ? 'deg' : 'mm';

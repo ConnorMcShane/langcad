@@ -3,7 +3,7 @@
 // returns a new one (or a report). The store applies the result as one transaction.
 
 import { type Diagnostic, EditError } from '../core/diagnostics';
-import { isValidParameterName, referencedNames, renameIdentifiers } from '../expr';
+import { parameterNameRefusal, referencedNames, renameIdentifiers } from '../expr';
 import { buildGraph, featureNode, paramNode } from '../graph/graph';
 import type { Id, ModelDocument, Parameter } from '../schema/types';
 
@@ -56,13 +56,22 @@ function expressionSites(doc: ModelDocument): { where: string; expr: string }[] 
 
 /** Null when the name is usable for `paramId`, otherwise the reason it is not. */
 export function parameterNameIssue(doc: ModelDocument, name: string, paramId?: Id): Diagnostic | null {
-  if (!isValidParameterName(name)) {
-    return { code: 'INVALID_NAME', message: `'${name}' is not a valid parameter name (letters, digits and underscore; not a constant or function)` };
-  }
+  const refusal = parameterNameRefusal(name);
+  if (refusal) return refusal;
   if (doc.parameters.some((p) => p.name === name && p.id !== paramId)) {
     return { code: 'DUPLICATE_NAME', message: `a parameter named '${name}' already exists` };
   }
   return null;
+}
+
+/**
+ * A dependency path in words, from the first name back to itself: "a depends on b, which depends on a".
+ * A path of one name is a parameter that depends on itself.
+ */
+export function chainText(path: readonly string[]): string {
+  if (path.length < 2 || (path.length === 2 && path[0] === path[1])) return `${path[0] ?? ''} depends on itself`;
+  if (path.length === 2) return `${path[0]} depends on ${path[1]}`;
+  return path.slice(1).reduce((text, next, i) => `${text}${i === 0 ? ' depends on ' : ', which depends on '}${next}`, `${path[0]}`);
 }
 
 /**
@@ -97,8 +106,7 @@ export function parameterCycle(doc: Pick<ModelDocument, 'parameters'>): string |
   for (const p of doc.parameters) {
     const cycle = visit(p.name);
     if (!cycle) continue;
-    if (cycle.length === 2) return `${cycle[0]} depends on itself`;
-    return cycle.slice(1).reduce((text, next, i) => `${text}${i === 0 ? ' depends on ' : ', which depends on '}${next}`, `${cycle[0]}`);
+    return chainText(cycle);
   }
   return null;
 }

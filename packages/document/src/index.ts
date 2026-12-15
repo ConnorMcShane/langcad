@@ -9,13 +9,13 @@ export { DocumentStore, syncInto, type DocumentPreview, type DocumentStoreOption
 export { DocumentHistory, type Preview, type Transaction, type TransactionOrigin } from './store/history';
 
 export * from './edit/commands';
-export { renameParameter, deleteParameter, unusedParameters, parameterUsage, dependencyListing, parameterNameIssue, parameterCycle, rangeIssue, type ParameterUsage, type DependencyEdge } from './params/parameters';
+export { renameParameter, deleteParameter, unusedParameters, parameterUsage, dependencyListing, parameterNameIssue, parameterCycle, chainText, rangeIssue, type ParameterUsage, type DependencyEdge } from './params/parameters';
 
 export { Regenerator, type RegenOptions, type RegeneratorDeps, type RegenResult, type RegenRun, type RegenStats, type FeatureState, type BodyState, type RefIssue, type SketchOutput } from './regen';
 export { applyConfiguration } from './regen/configuration';
 
 export { evaluateQuantity, evaluateSource, parseExpression, referencedNames, renameIdentifiers, identifierUses, ExpressionError, type ExprErrorCode, type Value, type Env, type Quantity } from './expr';
-export { ANGLE, DIMENSIONLESS, LENGTH, UNITS, type Dimension } from './expr';
+export { ANGLE, DIMENSIONLESS, LENGTH, OTHER_UNIT_KINDS, UNITS, unitProblemText, parameterNameRefusal, type Dimension } from './expr';
 
 export { detectProfiles, curvesFromSolved, regionKey, type ProfileAnalysis, type DetectedRegion, type ProfileIssue } from './sketch/profiles';
 export { buildGraph, findCycles, topologicalOrder, directDependents, featureReferences, type Graph, type GraphIssue } from './graph/graph';

@@ -52,7 +52,7 @@ describe('parameter cycles', () => {
       ...sampleDocument(),
       parameters: [
         { id: 'a', name: 'a', kind: 'length' as const, expr: 'sqrt(b) * 1 mm', scope: { kind: 'global' as const } },
-        { id: 'b', name: 'b', kind: 'dimensionless' as const, expr: '4', scope: { kind: 'global' as const } },
+        { id: 'b', name: 'b', kind: 'number' as const, expr: '4', scope: { kind: 'global' as const } },
       ],
     };
     expect(parameterCycle(doc)).toBeNull();

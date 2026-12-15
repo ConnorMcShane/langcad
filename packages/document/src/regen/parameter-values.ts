@@ -3,7 +3,8 @@
 // blocked by the regenerator, not here.
 
 import type { Diagnostic, Span } from '../core/diagnostics';
-import { ExpressionError, type Value, type Env, evaluateSource, ANGLE, DIMENSIONLESS, LENGTH, dimEquals, formatDimension, type Dimension } from '../expr';
+import { ExpressionError, type Value, type Env, evaluateSource, ANGLE, DIMENSIONLESS, LENGTH, dimEquals, formatDimension, unitProblemText, type Dimension } from '../expr';
+import { chainText } from '../params/parameters';
 import { type Graph, topologicalOrder } from '../graph/graph';
 import type { Id, ModelDocument, Parameter, ParamKind } from '../schema/types';
 
@@ -61,6 +62,12 @@ function checkParameter(p: Parameter, v: Value): void {
   }
 }
 
+function dimensionOfKind(kind: ParamKind): Dimension {
+  if (kind === 'length') return LENGTH;
+  if (kind === 'angle') return ANGLE;
+  return DIMENSIONLESS;
+}
+
 export function evaluateParameters(doc: ModelDocument, graph: Graph, cyclic: ReadonlySet<string>, cycleOf: ReadonlyMap<string, readonly string[]>): ParameterValues {
   const paramsById = new Map(doc.parameters.map((p) => [p.id, p] as const));
   const values = new Map<string, Value>();
@@ -81,7 +88,12 @@ export function evaluateParameters(doc: ModelDocument, graph: Graph, cyclic: Rea
     } catch (err) {
       failing.add(node);
       if (err instanceof ExpressionError || err instanceof ParameterFailure) {
-        issues.set(id, { code: err.code, message: err.message, span: err.span });
+        // A unit problem is said in the words of the parameter's kind: "kg is a mass unit, not a length. ...".
+        const message =
+          err instanceof ExpressionError && (err.code === 'WRONG_UNIT' || err.code === 'UNKNOWN_UNIT')
+            ? unitProblemText(err.code, err.message, dimensionOfKind(p.kind))
+            : err.message;
+        issues.set(id, { code: err.code, message, span: err.span });
       } else {
         throw err;
       }
@@ -92,7 +104,10 @@ export function evaluateParameters(doc: ModelDocument, graph: Graph, cyclic: Rea
     const id = node.slice(2);
     if (!paramsById.has(id)) continue;
     failing.add(node);
-    issues.set(id, { code: 'CYCLE', message: `cycle: ${(cycleOf.get(node) ?? []).join(' -> ')}` });
+    // The cycle is named by parameter, in order: "a depends on b, which depends on a".
+    const names = (cycleOf.get(node) ?? []).filter((n) => n.startsWith('p:')).map((n) => paramsById.get(n.slice(2))?.name ?? n.slice(2));
+    const text = names.length > 0 ? `cycle: ${chainText([...names, names[0]!])}` : 'cycle: parameters depend on each other';
+    issues.set(id, { code: 'CYCLE', message: text });
   }
   return { env: values, byId, issues, failing };
 }
