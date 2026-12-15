@@ -10,7 +10,7 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P2-05 top toolbar, features list, parts (includes P2-02b) | `p2-02b-feature-visuals` aeef455 | `a8cea2d239bab394b` | building |
+| P2-05 top toolbar, features list, parts (includes P2-02b) | `p2-02b-feature-visuals` 1080e91 | author `a8cea2d239bab394b` | first version seen; changes asked for: one-line parameters, picking from the list in a dialog, plane names in the plane, cause of one failing section test. Then review |
 | P3-02 sketching in the app | own worktree, stacked on P2-01b, P3-05 and the P2-05 mode contract | `frontend-engineer` `a435ce95411636355` | building |
 | P3-05 then P3-06: dimension fixes, then constraint tools | `p3-05-dimension-toolbar`, was 32db6f6 | author `a803a81febc3e8a81` | building: shape names on buttons, edit an existing dimension, More menu, constraints |
 | P2-03b save, open, recover | `p2-03b-save-open` abae744 | `a037e882fdd6a02b0` | building |
