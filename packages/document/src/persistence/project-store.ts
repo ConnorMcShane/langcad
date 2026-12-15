@@ -1,0 +1,125 @@
+// Project storage interface: saved projects, autosave (one recovery copy per project) and version
+// snapshots. The IndexedDB adapter (entry point "./indexeddb") and the in-memory store both
+// implement it, and the contract tests run against both.
+//
+// Rules every implementation keeps:
+//   - Each write is one atomic step, so a crash leaves the old record or the new one.
+//   - Autosave never replaces a newer revision with an older one. The refusal is reported.
+//   - Deleting a project also deletes its autosave and snapshots.
+
+export interface ProjectSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly updatedAt: string;
+}
+
+export interface ProjectRecord extends ProjectSummary {
+  /** The serialized envelope, from serializeProject. */
+  readonly text: string;
+}
+
+export interface AutosaveRecord {
+  readonly projectId: string;
+  /** Increases with every committed change. Tells a recovery copy from the saved file. */
+  readonly revision: number;
+  readonly savedAt: string;
+  readonly text: string;
+}
+
+export interface SnapshotSummary {
+  readonly projectId: string;
+  readonly seq: number;
+  readonly label: string;
+  readonly savedAt: string;
+}
+
+export interface SnapshotRecord extends SnapshotSummary {
+  readonly text: string;
+}
+
+export interface ProjectStore {
+  saveProject(record: ProjectRecord): Promise<void>;
+  loadProject(id: string): Promise<ProjectRecord | undefined>;
+  listProjects(): Promise<ProjectSummary[]>;
+  /** Copies a project under a new id and name. Returns false when the id is taken. */
+  duplicateProject(fromId: string, toId: string, name: string, updatedAt: string): Promise<boolean>;
+  deleteProject(id: string): Promise<void>;
+
+  /** Returns false when the write was refused because a newer revision is stored. */
+  putAutosave(record: AutosaveRecord): Promise<boolean>;
+  getAutosave(projectId: string): Promise<AutosaveRecord | undefined>;
+  clearAutosave(projectId: string): Promise<void>;
+
+  addSnapshot(projectId: string, label: string, savedAt: string, text: string): Promise<SnapshotSummary>;
+  listSnapshots(projectId: string): Promise<SnapshotSummary[]>;
+  getSnapshot(projectId: string, seq: number): Promise<SnapshotRecord | undefined>;
+}
+
+/** An in-memory ProjectStore with the same rules as the IndexedDB adapter. */
+export class MemoryProjectStore implements ProjectStore {
+  private readonly projects = new Map<string, ProjectRecord>();
+  private readonly autosaves = new Map<string, AutosaveRecord>();
+  private readonly snapshots = new Map<string, SnapshotRecord[]>();
+  private nextSeq = 1;
+
+  async saveProject(record: ProjectRecord): Promise<void> {
+    this.projects.set(record.id, { ...record });
+  }
+
+  async loadProject(id: string): Promise<ProjectRecord | undefined> {
+    const p = this.projects.get(id);
+    return p ? { ...p } : undefined;
+  }
+
+  async listProjects(): Promise<ProjectSummary[]> {
+    return [...this.projects.values()]
+      .map(({ id, name, updatedAt }) => ({ id, name, updatedAt }))
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
+
+  async duplicateProject(fromId: string, toId: string, name: string, updatedAt: string): Promise<boolean> {
+    const src = this.projects.get(fromId);
+    if (!src || this.projects.has(toId)) return false;
+    this.projects.set(toId, { id: toId, name, updatedAt, text: src.text });
+    return true;
+  }
+
+  async deleteProject(id: string): Promise<void> {
+    this.projects.delete(id);
+    this.autosaves.delete(id);
+    this.snapshots.delete(id);
+  }
+
+  async putAutosave(record: AutosaveRecord): Promise<boolean> {
+    const prev = this.autosaves.get(record.projectId);
+    if (prev && prev.revision > record.revision) return false;
+    this.autosaves.set(record.projectId, { ...record });
+    return true;
+  }
+
+  async getAutosave(projectId: string): Promise<AutosaveRecord | undefined> {
+    const a = this.autosaves.get(projectId);
+    return a ? { ...a } : undefined;
+  }
+
+  async clearAutosave(projectId: string): Promise<void> {
+    this.autosaves.delete(projectId);
+  }
+
+  async addSnapshot(projectId: string, label: string, savedAt: string, text: string): Promise<SnapshotSummary> {
+    const list = this.snapshots.get(projectId) ?? [];
+    const rec: SnapshotRecord = { projectId, seq: this.nextSeq++, label, savedAt, text };
+    list.push(rec);
+    this.snapshots.set(projectId, list);
+    return { projectId, seq: rec.seq, label, savedAt };
+  }
+
+  async listSnapshots(projectId: string): Promise<SnapshotSummary[]> {
+    return (this.snapshots.get(projectId) ?? []).map(({ projectId: p, seq, label, savedAt }) => ({ projectId: p, seq, label, savedAt }));
+  }
+
+  async getSnapshot(projectId: string, seq: number): Promise<SnapshotRecord | undefined> {
+    const s = (this.snapshots.get(projectId) ?? []).find((x) => x.seq === seq);
+    return s ? { ...s } : undefined;
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "format": "sketch-studio.project",
+  "formatVersion": 1,
+  "schemaVersion": 1,
+  "savedAt": "2026-12-14T00:00:00.000Z",
+  "checksum": "0000000000000000000000000000000000000000000000000000000000000000",
+  "document": {
+    "format": "sketch-studio.document",
+    "schemaVersion": 1,
+    "id": "future",
+    "name": "Written by a newer build",
+    "displayLengthUnit": "mm",
+    "parameters": [],
+    "features": [
+      { "id": "x1", "name": "Loft 1", "kind": "loft", "suppressed": false, "sections": [1, 2], "guide": { "curves": ["c1"] } }
+    ],
+    "rollbackFeatureId": null,
+    "bodies": [],
+    "configurations": [],
+    "activeConfigurationId": "default",
+    "components": []
+  }
+}

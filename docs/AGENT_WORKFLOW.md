@@ -49,6 +49,8 @@ If usage limits interrupt a wave, record the running missions in `docs/PROGRESS.
 
 The user always has a running copy at http://localhost:5173, served from the main checkout with `npm run dev`. Port 5173 is reserved for it. Agents use other ports and never stop that server.
 
+After a merge that changes dependencies, the orchestrator restarts it. A 200 response is not enough, because the dev server also answers 200 when the app fails to load. Load the page in a browser and check for errors.
+
 ## Avoiding collisions
 
 - **One owner per file.** Two running missions never list the same file.
