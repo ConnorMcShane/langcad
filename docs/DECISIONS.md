@@ -141,3 +141,16 @@ Full audit: `RESEARCH/LICENCE_AUDIT.md`.
 - The same rule will apply to model data once the assistant can see the design.
 
 **Why:** local models are offered as private. Forwarding that conversation because a menu changed would break the promise without the user noticing.
+
+## ADR-011: unsaved copies are identified by session and content, not by revision number
+
+**Date:** 2026-12-15. **Status:** accepted.
+
+**Decision:** every writer session has its own id. Autosaves, emergency journal entries and saved files carry the session id, revision and checksum.
+
+- A revision number orders work only within one session.
+- Each session has its own journal slot, so leftovers from a crashed session never block the current one.
+- A copy is removed only when the same content is stored elsewhere, the same session stored newer work, the user discards or recovers it, or the documented limit on kept versions prunes it.
+- Opening a project offers every unsaved copy that differs from the saved file, newest first. Times affect the order shown, never what is kept.
+
+**Why:** revision numbers from two sessions can be equal while the content differs. Review found a sequence in which the user's latest edits were discarded because an older session had reached the same number.
