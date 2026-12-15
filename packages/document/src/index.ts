@@ -22,7 +22,7 @@ export { buildGraph, findCycles, topologicalOrder, directDependents, featureRefe
 export { resolveRef, trackShape, DEFAULT_RESOLVE_OPTIONS, type ResolveResult, type ResolveOptions, type TrackedShape } from './provenance/provenance';
 
 export type * from './contracts/kernel';
-export { KernelError, type GeometryKernel } from './contracts/kernel';
+export { isKernelFailure, KERNEL_ERROR_CODES, type GeometryKernel } from './contracts/kernel';
 export type { SketchSolver, SolveRequest, SolveResult, SolveStatus, SolverEntity, SolverConstraint, SolverConstraintKind } from './contracts/solver';
 
 export { serializeProject, parseProject, documentChecksum, PROJECT_FORMAT, PROJECT_FORMAT_VERSION, ProjectFileError, type ProjectEnvelope, type ProjectFileErrorCode } from './persistence/envelope';

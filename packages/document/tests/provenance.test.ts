@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FakeKernel } from '../src/testing/fake-kernel';
-import type { KernelOp, KernelResult, PlaneFrame, ProfileRegion } from '../src/contracts/kernel';
+import type { HistoryMapping, KernelResult, OutSubshape, PlaneFrame, ProfileRegion, V3 } from '../src/contracts/kernel';
 import {
   edgeKeyFromFaces,
   fingerprintScore,
@@ -12,7 +12,7 @@ import {
 } from '../src/provenance/provenance';
 import type { Fingerprint, TopoRef } from '../src/schema/types';
 
-const XY: PlaneFrame = { origin: [0, 0, 0], xDir: [1, 0, 0], yDir: [0, 1, 0], normal: [0, 0, 1] };
+const XY: PlaneFrame = { origin: [0, 0, 0], xDir: [1, 0, 0], normal: [0, 0, 1] };
 
 /** The 40 x 20 rectangle used by the body fixtures, with creation labels e1..e4. */
 export const RECT: ProfileRegion = {
@@ -26,7 +26,7 @@ export const RECT: ProfileRegion = {
 };
 
 async function box(k: FakeKernel, depth = 10): Promise<KernelResult> {
-  return k.run({ op: 'extrude', frame: XY, regions: [RECT], from: 0, to: depth } as KernelOp, []);
+  return k.run({ op: 'extrude', frame: XY, region: RECT, from: 0, to: depth }, []);
 }
 
 const fp = (centroid: [number, number, number], area: number, axis: [number, number, number] = [0, 0, 1]): Fingerprint => ({
@@ -36,6 +36,19 @@ const fp = (centroid: [number, number, number], area: number, axis: [number, num
   centroid,
   axis,
 });
+
+/** A kernel result built by hand, for tracking cases a fake kernel cannot produce. */
+function hand(history: HistoryMapping[], faces: OutSubshape[], edges: OutSubshape[] = []): KernelResult {
+  return { shape: 'hand', faces, edges, history, bounds: { min: [0, 0, 0], max: [1, 1, 1] } };
+}
+
+function face(index: number, f: Fingerprint, origin?: string): OutSubshape {
+  return { kind: 'face', index, origin, fingerprint: { type: 'face', geom: 'plane', area: f.area, centroid: f.centroid as V3 } };
+}
+
+function edge(index: number, faces: [number, number]): OutSubshape {
+  return { kind: 'edge', index, faces, fingerprint: { type: 'edge', geom: 'line', length: 1, centroid: [0, 0, 0] } };
+}
 
 const ref = (key: string, f: Fingerprint, cardinality: 'one' | 'many' = 'one'): TopoRef => ({ featureId: 'f2', type: 'face', key, fingerprint: f, cardinality });
 
@@ -106,22 +119,54 @@ describe('provenance: fake kernel history', () => {
     expect(res.history.filter((h) => h.relation === 'same')).toHaveLength(4 + 11);
   });
 
-  it('a merge maps both input faces to one output face', async () => {
+  it('unify keeps every face and maps each face to itself', async () => {
     const k = new FakeKernel();
     const b = await box(k);
-    const res = await k.run({ op: 'unifyFaces', a: 2, b: 4 }, [b.shape]);
-    const targets = res.history.filter((h) => h.relation === 'modified').map((h) => h.to[0]!.index);
-    expect(new Set(targets).size).toBe(1);
-    expect(res.faces).toHaveLength(5);
+    const res = await k.run({ op: 'unify' }, [b.shape]);
+    expect(res.faces).toHaveLength(6);
+    expect(res.history.filter((h) => h.relation === 'same')).toHaveLength(6);
+    expect(res.bounds).toEqual({ min: [0, 0, 0], max: [40, 20, 10] });
   });
 
-  it('a split maps one input face to two output faces', async () => {
-    const k = new FakeKernel();
-    const b = await box(k);
-    const res = await k.run({ op: 'splitFace', face: 0 }, [b.shape]);
-    const split = res.history.find((h) => h.relation === 'modified' && h.from.index === 0)!;
-    expect(split.to).toHaveLength(2);
-    expect(res.faces).toHaveLength(7);
+  it('a split maps one input face to two output faces, and the two halves get distinct keys', () => {
+    const input = hand([{ relation: 'same', from: { input: 0, kind: 'face', index: 0 }, to: [{ kind: 'face', index: 0 }] }], [
+      face(0, fp([0, 0, 0], 200), 'lat:e1'),
+    ]);
+    const base = trackShape('f2', input, []);
+    const halves = hand(
+      [{ relation: 'modified', from: { input: 0, kind: 'face', index: 0 }, to: [{ kind: 'face', index: 0 }, { kind: 'face', index: 1 }] }],
+      [face(0, fp([0, 0, 0], 100)), face(1, fp([30, 0, 0], 100))],
+    );
+    const keys = trackShape('f3', halves, [base]).items.filter((i) => i.kind === 'face').map((i) => i.key);
+    expect(new Set(keys).size).toBe(2);
+    expect(keys.every((key) => key.startsWith('f2/lat:e1~'))).toBe(true);
+  });
+
+  it('one input face can carry several relations at once, and each is tracked', () => {
+    const base = trackShape('f2', hand([], [face(0, fp([0, 0, 0], 100), 'lat:x'), face(1, fp([0, 0, 10], 50), 'lat:y')]), []);
+    const res = hand(
+      [
+        { relation: 'same', from: { input: 0, kind: 'face', index: 0 }, to: [{ kind: 'face', index: 0 }] },
+        { relation: 'generated', from: { input: 0, kind: 'face', index: 1 }, to: [{ kind: 'face', index: 1 }] },
+      ],
+      [face(0, fp([0, 0, 0], 100)), face(1, fp([0, 0, 10], 50))],
+    );
+    const keys = trackShape('f3', res, [base]).items.map((i) => i.key);
+    expect(keys).toEqual(['f2/lat:x', 'f3/gen:(f2/lat:y)']);
+  });
+
+  it('a fillet face with no origin and no history is keyed from the edge between its two neighbours', () => {
+    const base = trackShape('f2', hand([], [face(0, fp([0, 0, 0], 100), 'lat:e1'), face(1, fp([10, 0, 0], 100), 'lat:e2')]), []);
+    const rounded = hand(
+      [
+        { relation: 'same', from: { input: 0, kind: 'face', index: 0 }, to: [{ kind: 'face', index: 0 }] },
+        { relation: 'same', from: { input: 0, kind: 'face', index: 1 }, to: [{ kind: 'face', index: 1 }] },
+      ],
+      [face(0, fp([0, 0, 0], 100)), face(1, fp([10, 0, 0], 100)), face(2, fp([9, 0, 1], 3))],
+      [edge(0, [0, 2]), edge(1, [1, 2])],
+    );
+    const fillet = trackShape('f6', rounded, [base]).items.find((i) => i.kind === 'face' && i.index === 2)!;
+    expect(fillet.key).toBe('f6/gen:(f2/lat:e1&f2/lat:e2)');
   });
 
   it('an impossible fillet fails with FAILED_OPERATION and does not register a result', async () => {
@@ -135,7 +180,7 @@ describe('provenance: fake kernel history', () => {
 
   it('a revolve through a full turn maps the profile face to the solid', async () => {
     const k = new FakeKernel();
-    const res = await k.run({ op: 'revolve', frame: XY, regions: [RECT], axisOrigin: [0, 0, 0], axisDir: [0, 1, 0], angle: Math.PI * 2 }, []);
+    const res = await k.run({ op: 'revolve', frame: XY, region: RECT, axisOrigin: [0, 0, 0], axisDir: [0, 1, 0], angle: Math.PI * 2 }, []);
     expect(res.history.every((h) => h.to.every((t) => t.kind === 'solid'))).toBe(true);
     expect(res.faces.some((f) => f.origin === 'cap:start')).toBe(false);
   });

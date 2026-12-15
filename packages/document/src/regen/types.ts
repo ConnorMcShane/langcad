@@ -2,8 +2,8 @@
 // can read. Kernel tokens appear only inside BodyState, and only while their result is held.
 
 import type { Diagnostic } from '../core/diagnostics';
-import type { PlaneFrame, ShapeToken } from '../contracts/kernel';
-import type { SolveStatus } from '../contracts/solver';
+import type { Bounds, PlaneFrame, ShapeToken } from '../contracts/kernel';
+import type { SolveDiagnostic, SolveStatus } from '../contracts/solver';
 import type { GraphIssue } from '../graph/graph';
 import type { DetectedRegion, ProfileIssue } from '../sketch/profiles';
 import type { TrackedShape } from '../provenance/provenance';
@@ -15,6 +15,8 @@ export interface BodyState {
   readonly token: ShapeToken;
   readonly sessionId: string;
   readonly tracked: TrackedShape;
+  /** Bounds of the body as the kernel reported them, in model coordinates (mm). */
+  readonly bounds: Bounds;
 }
 
 /** What a sketch produced: its plane, the solved coordinates and the regions found. */
@@ -23,6 +25,10 @@ export interface SketchOutput {
   readonly status: SolveStatus;
   readonly dof: number;
   readonly redundant: readonly Id[];
+  /** Solver findings, kept for the interface. Redundancy is a finding, not a failure. */
+  readonly diagnostics: readonly SolveDiagnostic[];
+  /** Remaining degrees of freedom per entity. */
+  readonly mobility: Readonly<Record<Id, number>>;
   readonly points: Readonly<Record<Id, { readonly x: number; readonly y: number }>>;
   readonly regions: readonly DetectedRegion[];
   readonly issues: readonly ProfileIssue[];
@@ -43,6 +49,8 @@ export type FeatureState =
       readonly span?: { readonly start: number; readonly end: number };
       /** Constraint ids for a sketch conflict, so the UI can highlight them. */
       readonly constraintIds?: readonly Id[];
+      /** For a kernel failure: the kernel error code (FAILED_OPERATION, WORKER_CRASHED, ...). */
+      readonly kernelCode?: string;
     }
   | { readonly state: 'referenceIssue'; readonly issues: readonly RefIssue[] }
   /** `because` lists the nodes (`p:<id>` or `f:<id>`) whose failure or absence blocks this feature. */

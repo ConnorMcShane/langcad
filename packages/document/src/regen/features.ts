@@ -4,7 +4,7 @@
 
 import type { Span } from '../core/diagnostics';
 import { ExpressionError, type Env, ANGLE, LENGTH, type Dimension, evaluateQuantity } from '../expr';
-import { KernelError, type KernelOp, type KernelResult, type PlaneFrame, type ProfileCurve, type ProfileRegion, type ShapeToken, type SubshapeAddr, type V3 } from '../contracts/kernel';
+import { isKernelFailure, type Bounds, type BooleanKind, type KernelOp, type KernelResult, type PlaneFrame, type ProfileCurve, type ProfileRegion, type ShapeToken, type SubshapeAddr, type V3 } from '../contracts/kernel';
 import type { SolveRequest, SolveResult, SolverConstraintKind, SolverEntity, SolverConstraint } from '../contracts/solver';
 import { curvesFromSolved, detectProfiles, regionKey, sortedUnique, type DetectedRegion, type DetectedLoop, type LoopPiece, type ProfileAnalysis, type ProfileIssue } from '../sketch/profiles';
 import { resolveRef, trackShape, type ResolveOptions, type TrackedShape } from '../provenance/provenance';
@@ -166,6 +166,8 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
     status: res.status,
     dof: res.dof,
     redundant: res.redundant,
+    diagnostics: res.diagnostics,
+    mobility: res.mobility,
     points: res.points,
     regions: analysis.regions,
     issues: analysis.issues,
@@ -247,34 +249,81 @@ export function selectProfiles(profiles: readonly ProfileRef[], ctx: EvalContext
 
 // ---------- creation: extrude and revolve ----------
 
+/** A solid during a feature: its token, its provenance, and its bounds. */
+export interface Solid {
+  readonly token: ShapeToken;
+  readonly tracked: TrackedShape;
+  readonly bounds: Bounds;
+}
+
+function solidOf(featureId: Id, r: KernelResult, inputs: readonly TrackedShape[]): Solid {
+  return { token: r.shape, tracked: trackShape(featureId, r, inputs), bounds: r.bounds };
+}
+
+/** One binary boolean step. Provenance is carried from both inputs into the result. */
+async function booleanStep(ctx: EvalContext, featureId: Id, kind: BooleanKind, a: Solid, b: Solid): Promise<Solid> {
+  const r = await ctx.kernel({ op: 'boolean', kind }, [a.token, b.token]);
+  return solidOf(featureId, r, [a.tracked, b.tracked]);
+}
+
+/**
+ * Sweeps every region of the profile in its own kernel operation, then joins the sweeps one by
+ * one. A kernel step makes one region at a time (ADR-006).
+ */
+async function sweepRegions(
+  featureId: Id,
+  regions: readonly ProfileRegion[],
+  ctx: EvalContext,
+  step: (region: ProfileRegion) => KernelOp,
+): Promise<Solid> {
+  let acc: Solid | undefined;
+  for (const region of regions) {
+    const r = await ctx.kernel(step(region), []);
+    const sweep = solidOf(featureId, r, []);
+    acc = acc === undefined ? sweep : await booleanStep(ctx, featureId, 'fuse', acc, sweep);
+  }
+  if (acc === undefined) throw fail('NO_PROFILE', 'the profile has no regions');
+  return acc;
+}
+
 /** Combines a newly created solid into the feature's body, or makes it a new body. */
-async function applyCreation(f: ExtrudeFeature | RevolveFeature, created: KernelResult, ctx: EvalContext): Promise<FeatureOutput> {
+async function applyCreation(f: ExtrudeFeature | RevolveFeature, created: Solid, ctx: EvalContext): Promise<FeatureOutput> {
   if (f.operation === 'newBody') {
-    return outputOf([{ bodyId: f.id, token: created.shape, sessionId: ctx.sessionId, tracked: trackShape(f.id, created, []) }]);
+    return outputOf([{ bodyId: f.id, token: created.token, sessionId: ctx.sessionId, tracked: created.tracked, bounds: created.bounds }]);
   }
   if (f.target === undefined) throw fail('NO_TARGET', `operation ${f.operation} needs a target body`);
   const target = ctx.bodyFor(f.target);
   if (!target) throw fail('NO_TARGET_BODY', `body ${f.target} is not available`);
-  const tool: TrackedShape = trackShape(f.id, created, []);
-  const kind = f.operation === 'join' ? 'fuse' : f.operation === 'cut' ? 'cut' : 'common';
-  const combined = await ctx.kernel({ op: 'boolean', kind }, [target.token, created.shape]);
-  return outputOf([
-    {
-      bodyId: target.bodyId,
-      token: combined.shape,
-      sessionId: ctx.sessionId,
-      tracked: trackShape(f.id, combined, [target.tracked, tool]),
-    },
-  ]);
+  const kind: BooleanKind = f.operation === 'join' ? 'fuse' : f.operation === 'cut' ? 'cut' : 'intersect';
+  const combined = await booleanStep(ctx, f.id, kind, target, created);
+  return outputOf([{ bodyId: target.bodyId, token: combined.token, sessionId: ctx.sessionId, tracked: combined.tracked, bounds: combined.bounds }]);
 }
 
-function extrudeRange(f: ExtrudeFeature, env: Env): { from: number; to: number | null } {
+/**
+ * The distance a through-all extrusion needs: far enough to pass every corner of the target
+ * body's bounds, measured along the frame normal, plus a 1 mm margin. Computed, never fixed.
+ */
+export function throughAllDistance(frame: PlaneFrame, bounds: Bounds): number {
+  const n = frame.normal;
+  let far = 0;
+  for (const x of [bounds.min[0], bounds.max[0]])
+    for (const y of [bounds.min[1], bounds.max[1]])
+      for (const z of [bounds.min[2], bounds.max[2]]) {
+        const t = (x - frame.origin[0]) * n[0] + (y - frame.origin[1]) * n[1] + (z - frame.origin[2]) * n[2];
+        far = Math.max(far, Math.abs(t));
+      }
+  return far + 1;
+}
+
+function extrudeRange(f: ExtrudeFeature, env: Env, frame: PlaneFrame, throughBounds: Bounds | undefined): { from: number; to: number } {
   const dir = f.direction;
   const ext = f.extent;
   if (ext.kind === 'toFace') throw unsupported('extent to face');
   if (ext.kind === 'throughAll') {
-    if (dir.kind !== 'oneSide' || dir.flip) throw fail('BAD_EXTENT', 'through all needs a one-sided extrusion in the normal direction');
-    return { from: 0, to: null };
+    if (dir.kind !== 'oneSide') throw fail('BAD_EXTENT', 'through all needs a one-sided extrusion');
+    if (throughBounds === undefined) throw fail('NO_TARGET_BODY', 'through all measures the target body, and there is none');
+    const far = throughAllDistance(frame, throughBounds);
+    return dir.flip ? { from: -far, to: 0 } : { from: 0, to: far };
   }
   const d1 = positive(ext.distance, LENGTH, env, 'distance');
   switch (dir.kind) {
@@ -290,10 +339,22 @@ function extrudeRange(f: ExtrudeFeature, env: Env): { from: number; to: number |
   }
 }
 
+/** Bounds of the body an extrude or revolve will combine with, when it has one. */
+function targetBoundsOf(f: ExtrudeFeature | RevolveFeature, ctx: EvalContext): Bounds | undefined {
+  if (f.operation === 'newBody' || f.target === undefined) return undefined;
+  return ctx.bodyFor(f.target)?.bounds;
+}
+
 export async function evalExtrude(f: ExtrudeFeature, ctx: EvalContext): Promise<Outcome> {
   const sel = selectProfiles(f.profiles, ctx);
-  const range = extrudeRange(f, ctx.values);
-  const created = await ctx.kernel({ op: 'extrude', frame: sel.frame, regions: sel.regions, from: range.from, to: range.to }, []);
+  const range = extrudeRange(f, ctx.values, sel.frame, targetBoundsOf(f, ctx));
+  const created = await sweepRegions(f.id, sel.regions, ctx, (region) => ({
+    op: 'extrude',
+    frame: sel.frame,
+    region,
+    from: range.from,
+    to: range.to,
+  }));
   return { state: { state: 'ok' }, out: await applyCreation(f, created, ctx) };
 }
 
@@ -313,10 +374,15 @@ export async function evalRevolve(f: RevolveFeature, ctx: EvalContext): Promise<
   if (Math.hypot(...delta) === 0) throw fail('AXIS_INVALID', 'the axis line has zero length');
   const angle = positive(f.angle, ANGLE, ctx.values, 'angle');
   if (angle > 2 * Math.PI + 1e-9) throw fail('BAD_ANGLE', 'the revolve angle cannot exceed a full turn', whole(f.angle.expr));
-  const created = await ctx.kernel(
-    { op: 'revolve', frame: sel.frame, regions: sel.regions, axisOrigin, axisDir: unitVector(delta), angle },
-    [],
-  );
+  const axisDir = unitVector(delta);
+  const created = await sweepRegions(f.id, sel.regions, ctx, (region) => ({
+    op: 'revolve',
+    frame: sel.frame,
+    region,
+    axisOrigin,
+    axisDir,
+    angle,
+  }));
   return { state: { state: 'ok' }, out: await applyCreation(f, created, ctx) };
 }
 
@@ -354,18 +420,19 @@ export async function evalEdgeOp(f: FilletFeature | ChamferFeature, ctx: EvalCon
   const edges: SubshapeAddr[] = resolveAll(f.edges, input.tracked, ctx.resolve).map((index) => ({ input: 0, kind: 'edge', index }));
   const op: KernelOp = f.kind === 'fillet' ? { op: 'fillet', radius: size, edges } : { op: 'chamfer', distance: size, edges };
   const result = await ctx.kernel(op, [input.token]);
-  const body: BodyState = { bodyId: input.bodyId, token: result.shape, sessionId: ctx.sessionId, tracked: trackShape(f.id, result, [input.tracked]) };
-  return { state: { state: 'ok' }, out: outputOf([body]) };
+  const solid = solidOf(f.id, result, [input.tracked]);
+  return { state: { state: 'ok' }, out: outputOf([{ bodyId: input.bodyId, token: solid.token, sessionId: ctx.sessionId, tracked: solid.tracked, bounds: solid.bounds }]) };
 }
 
 export async function evalShell(f: ShellFeature, ctx: EvalContext): Promise<Outcome> {
   const input = ctx.bodyFor(f.target);
   if (!input) throw fail('NO_TARGET_BODY', `body ${f.target} is not available`);
+  if (f.direction !== 'inward') throw unsupported('outward shell');
   const thickness = positive(f.thickness, LENGTH, ctx.values, 'thickness');
   const openFaces: SubshapeAddr[] = resolveAll(f.openFaces, input.tracked, ctx.resolve).map((index) => ({ input: 0, kind: 'face', index }));
-  const result = await ctx.kernel({ op: 'shell', thickness, inward: f.direction === 'inward', openFaces }, [input.token]);
-  const body: BodyState = { bodyId: input.bodyId, token: result.shape, sessionId: ctx.sessionId, tracked: trackShape(f.id, result, [input.tracked]) };
-  return { state: { state: 'ok' }, out: outputOf([body]) };
+  const result = await ctx.kernel({ op: 'shell', thickness, openFaces }, [input.token]);
+  const solid = solidOf(f.id, result, [input.tracked]);
+  return { state: { state: 'ok' }, out: outputOf([{ bodyId: input.bodyId, token: solid.token, sessionId: ctx.sessionId, tracked: solid.tracked, bounds: solid.bounds }]) };
 }
 
 export async function evalBoolean(f: BooleanFeature, ctx: EvalContext): Promise<Outcome> {
@@ -373,21 +440,14 @@ export async function evalBoolean(f: BooleanFeature, ctx: EvalContext): Promise<
   if (!target) throw fail('NO_TARGET_BODY', `body ${f.target} is not available`);
   if (f.tools.length === 0) throw fail('NO_TOOLS', 'a boolean needs at least one tool body');
   if (f.tools.includes(f.target)) throw fail('SELF_BOOLEAN', 'a body cannot be combined with itself');
-  const tools: BodyState[] = [];
+  const kind: BooleanKind = f.op === 'union' ? 'fuse' : f.op === 'subtract' ? 'cut' : 'intersect';
+  let acc: Solid = target;
   for (const t of f.tools) {
-    const b = ctx.bodyFor(t);
-    if (!b) throw fail('NO_TOOL_BODY', `tool body ${t} is not available`);
-    tools.push(b);
+    const tool = ctx.bodyFor(t);
+    if (!tool) throw fail('NO_TOOL_BODY', `tool body ${t} is not available`);
+    acc = await booleanStep(ctx, f.id, kind, acc, tool);
   }
-  const kind = f.op === 'union' ? 'fuse' : f.op === 'subtract' ? 'cut' : 'common';
-  const result = await ctx.kernel({ op: 'boolean', kind }, [target.token, ...tools.map((t) => t.token)]);
-  const body: BodyState = {
-    bodyId: target.bodyId,
-    token: result.shape,
-    sessionId: ctx.sessionId,
-    tracked: trackShape(f.id, result, [target.tracked, ...tools.map((t) => t.tracked)]),
-  };
-  return { state: { state: 'ok' }, out: outputOf([body]) };
+  return { state: { state: 'ok' }, out: outputOf([{ bodyId: target.bodyId, token: acc.token, sessionId: ctx.sessionId, tracked: acc.tracked, bounds: acc.bounds }]) };
 }
 
 // ---------- dispatch ----------
@@ -433,10 +493,15 @@ export async function evaluateActive(f: Feature, ctx: EvalContext): Promise<Outc
   }
 }
 
-/** Converts an evaluator exception into a feature state. Supersession and bugs are rethrown. */
+/**
+ * Converts an evaluator exception into a feature state. Kernel failures keep their code, and
+ * any other exception becomes an INTERNAL error on this feature, so one failing feature never
+ * rejects a whole regeneration. Supersession is handled by the caller before this is reached.
+ */
 export function toState(err: unknown): FeatureState {
   if (err instanceof FeatureFailure) return err.state;
   if (err instanceof ExpressionError) return { state: 'error', code: err.code, message: err.message, span: err.span };
-  if (err instanceof KernelError) return { state: 'error', code: 'KERNEL_FAILED', message: err.message };
-  throw err;
+  if (isKernelFailure(err)) return { state: 'error', code: 'KERNEL_FAILED', kernelCode: err.code, message: err.message };
+  const message = err instanceof Error ? err.message : String(err);
+  return { state: 'error', code: 'INTERNAL', message: message || 'unexpected error' };
 }

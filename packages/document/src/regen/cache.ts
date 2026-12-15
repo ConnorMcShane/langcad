@@ -105,11 +105,34 @@ export class TokenLedger {
     return this.orphans.size;
   }
 
-  /** Releases every orphaned token that is still unheld. Returns how many were freed. */
-  async flush(kernel: GeometryKernel): Promise<number> {
+  /**
+   * Releases every orphaned token that is still unheld. A failed release does not stop the rest:
+   * every token is attempted once, and the failures are returned with the count freed.
+   */
+  async flush(kernel: GeometryKernel): Promise<{ freed: number; failed: { token: ShapeToken; error: unknown }[] }> {
     const todo = [...this.orphans].filter((t) => !this.refs.has(t));
     this.orphans.clear();
-    for (const t of todo) await kernel.release(t);
-    return todo.length;
+    const failed: { token: ShapeToken; error: unknown }[] = [];
+    let freed = 0;
+    for (const t of todo) {
+      try {
+        await kernel.release(t);
+        freed++;
+      } catch (error) {
+        failed.push({ token: t, error });
+      }
+    }
+    return { freed, failed };
+  }
+
+  /**
+   * Forgets every token without releasing it. Used when the kernel session that issued the tokens
+   * is gone: the tokens are stale, and must not be released into a different session.
+   */
+  abandon(): number {
+    const n = this.refs.size + this.orphans.size;
+    this.refs.clear();
+    this.orphans.clear();
+    return n;
   }
 }

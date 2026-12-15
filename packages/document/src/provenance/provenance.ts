@@ -176,6 +176,9 @@ export function trackShape(featureId: string, result: KernelResult, inputs: read
     });
   }
 
+  // Faces keyed by history so far. A face that has no origin and no history (a fillet or chamfer
+  // face) is keyed from the source edge: the edge between its two keyed neighbours.
+  const historyKeys = [...faceKeys];
   for (let i = 0; i < nFaces; i++) {
     if (faceKeys[i] !== undefined) continue;
     const cands = candidates[i]!;
@@ -192,7 +195,14 @@ export function trackShape(featureId: string, result: KernelResult, inputs: read
       faceCreator[i] = featureId;
       continue;
     }
-    faceKeys[i] = newFaceKey(featureId, result.faces[i]!.origin ?? `unlabeled:${i}`);
+    const origin = result.faces[i]!.origin;
+    if (origin !== undefined) {
+      faceKeys[i] = newFaceKey(featureId, origin);
+      faceCreator[i] = featureId;
+      continue;
+    }
+    const sourceEdge = sourceEdgeKey(i, result, historyKeys);
+    faceKeys[i] = sourceEdge !== undefined ? generatedKey(featureId, sourceEdge) : newFaceKey(featureId, `unlabeled:${i}`);
     faceCreator[i] = featureId;
   }
 
@@ -215,6 +225,25 @@ export function trackShape(featureId: string, result: KernelResult, inputs: read
     });
   });
   return { items, aliases };
+}
+
+/**
+ * The key of the edge a face was made from, when the face sits between exactly two keyed
+ * neighbours (a fillet or chamfer face sits between the two faces of the rounded edge).
+ */
+function sourceEdgeKey(face: number, result: KernelResult, keys: readonly (string | undefined)[]): string | undefined {
+  const others = new Set<string>();
+  for (const e of result.edges) {
+    if (!e.faces) continue;
+    const [a, b] = e.faces;
+    const other = a === face ? b : b === face ? a : undefined;
+    if (other === undefined) continue;
+    const k = keys[other];
+    if (k !== undefined) others.add(k);
+  }
+  if (others.size !== 2) return undefined;
+  const [ka, kb] = [...others].sort();
+  return edgeKeyFromFaces(ka!, kb!);
 }
 
 /** A tracked shape with no sub-shapes, used as the input of a creation operation. */

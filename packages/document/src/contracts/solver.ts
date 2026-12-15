@@ -61,6 +61,14 @@ export interface SolveRequest {
  */
 export type SolveStatus = 'solved' | 'redundant' | 'conflicting' | 'failed';
 
+/** A human-readable finding about the constraints. Redundancy is a finding, not an error state. */
+export interface SolveDiagnostic {
+  readonly code: 'REDUNDANT' | 'CONFLICT' | 'NOT_CONVERGED';
+  readonly message: string;
+  /** Constraint ids the finding is about. */
+  readonly constraints: readonly SolverId[];
+}
+
 export interface SolveResult {
   readonly status: SolveStatus;
   /** Remaining degrees of freedom. -1 when conflicting or failed. */
@@ -71,6 +79,9 @@ export interface SolveResult {
   readonly radii: Readonly<Record<SolverId, number>>;
   readonly redundant: readonly SolverId[];
   readonly conflicting: readonly SolverId[];
+  readonly diagnostics: readonly SolveDiagnostic[];
+  /** Remaining degrees of freedom per entity. 0 means the entity is fully determined. */
+  readonly mobility: Readonly<Record<SolverId, number>>;
 }
 
 export interface SketchSolver {

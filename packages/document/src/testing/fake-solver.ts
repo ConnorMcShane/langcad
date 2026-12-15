@@ -232,15 +232,28 @@ function solveSketch(request: SolveRequest): SolveResult {
 
   if (!converged || conflicting.length > 0) {
     if (conflicting.length > 0 && cost > RESIDUAL_TOL) {
-      return { status: 'conflicting', dof: -1, points, radii, redundant: [], conflicting: uniq(conflicting) };
+      const cf = uniq(conflicting);
+      return {
+        status: 'conflicting',
+        dof: -1,
+        points,
+        radii,
+        redundant: [],
+        conflicting: cf,
+        diagnostics: [{ code: 'CONFLICT', message: `conflicting constraints: ${cf.join(', ')}`, constraints: cf }],
+        mobility: {},
+      };
     }
     if (!converged) return failed();
   }
 
-  // Jacobian at the solution, for the rank.
+  // Jacobian at the solution, for the rank and for which variables are determined.
   const Jfinal = jacobian(x, res);
   const rank = matrixRank(Jfinal, x.length);
   const redundant = redundantConstraints(rows, Jfinal, x.length);
+  const undetermined = undeterminedVariables(Jfinal, names);
+  const mobility = mobilityOf(request.entities, undetermined);
+  const diagnostics = redundant.map((id) => ({ code: 'REDUNDANT' as const, message: `constraint ${id} adds no new equation`, constraints: [id] }));
   return {
     status: redundant.length > 0 ? 'redundant' : 'solved',
     dof: x.length - rank,
@@ -248,10 +261,21 @@ function solveSketch(request: SolveRequest): SolveResult {
     radii,
     redundant,
     conflicting: [],
+    diagnostics,
+    mobility,
   };
 
   function failed(): SolveResult {
-    return { status: 'failed', dof: -1, points: {}, radii: {}, redundant: [], conflicting: [] };
+    return {
+      status: 'failed',
+      dof: -1,
+      points: {},
+      radii: {},
+      redundant: [],
+      conflicting: [],
+      diagnostics: [{ code: 'NOT_CONVERGED', message: 'the solver did not converge', constraints: [] }],
+      mobility: {},
+    };
   }
 }
 
@@ -383,3 +407,58 @@ function redundantConstraints(rows: readonly Row[], J: number[][], cols: number)
   });
   return out;
 }
+
+/**
+ * Variables that no constraint determines: the unit vector of the variable lies outside the row
+ * space of the Jacobian at the solution. Gram-Schmidt on the rows gives an orthonormal row basis.
+ */
+function undeterminedVariables(J: number[][], names: readonly string[]): Set<string> {
+  const basis: number[][] = [];
+  for (const row of J) {
+    const v = row.slice();
+    for (const b of basis) {
+      const d = v.reduce((acc, x, i) => acc + x * b[i]!, 0);
+      for (let i = 0; i < v.length; i++) v[i] = v[i]! - d * b[i]!;
+    }
+    const norm = Math.hypot(...v);
+    if (norm > 1e-9) basis.push(v.map((x) => x / norm));
+  }
+  const out = new Set<string>();
+  names.forEach((name, j) => {
+    const e: number[] = names.map((_, i) => (i === j ? 1 : 0));
+    for (const b of basis) {
+      const d = e.reduce((acc, x, i) => acc + x * b[i]!, 0);
+      for (let i = 0; i < e.length; i++) e[i] = e[i]! - d * b[i]!;
+    }
+    if (Math.hypot(...e) > 1e-7) out.add(name);
+  });
+  return out;
+}
+
+/** Remaining degrees of freedom of each entity, from its own variables and its points'. */
+function mobilityOf(entities: readonly SolverEntity[], undetermined: ReadonlySet<string>): Record<SolverId, number> {
+  const pointDof = (id: SolverId): number => (undetermined.has(`${id}.x`) ? 1 : 0) + (undetermined.has(`${id}.y`) ? 1 : 0);
+  const radiusDof = (id: SolverId): number => (undetermined.has(`${id}.r`) ? 1 : 0);
+  const out: Record<SolverId, number> = {};
+  for (const e of entities) {
+    switch (e.kind) {
+      case 'point':
+        out[e.id] = pointDof(e.id);
+        break;
+      case 'line':
+        out[e.id] = pointDof(e.start) + pointDof(e.end);
+        break;
+      case 'circle':
+        out[e.id] = pointDof(e.center) + radiusDof(e.id);
+        break;
+      case 'arc':
+        out[e.id] = pointDof(e.center) + pointDof(e.start) + pointDof(e.end) + radiusDof(e.id);
+        break;
+      case 'spline':
+        out[e.id] = e.controlPoints.reduce((acc, p) => acc + pointDof(p), 0);
+        break;
+    }
+  }
+  return out;
+}
+

@@ -1,28 +1,41 @@
 // GeometryKernel: the contract between the document layer and any B-rep binding (occt-wasm
 // in packages/kernel, or a fake in tests). It is owned by this package. A binding is
-// structurally compatible with it and does not import this package.
+// structurally compatible with it and does not import this package. Revision: ADR-006 (2026-12-15).
 //
 // Rules for every binding:
-//   1. Operations are the unit of work. The document layer builds a KernelOp from a feature and
-//      never calls a binding's booleans or fillets directly.
-//   2. Shape tokens are valid only in the session that issued them. They are never persisted.
+//   1. Operations are small single steps. The document layer composes them: one profile region
+//      per sweep, several sweeps joined with fuse, booleans binary, and face and edge keys carried
+//      through each step by the document layer's history.
+//   2. Shape tokens are valid only in the session that issued them. They are never persisted. A new
+//      session makes every earlier token stale. Releasing an unknown token is a no-op.
 //   3. History is positional: indices into the input and output sub-shape lists, in the order
-//      the binding reports them. Unchanged sub-shapes are reported with relation 'same'.
+//      the binding reports them. Unchanged sub-shapes are reported with relation 'same'. One input
+//      sub-shape may appear in several mappings (for example 'same' and 'generated').
 //   4. Creation labels (`origin`) on new faces come from the operation adapter, carried in the
 //      profile geometry, never from the kernel's index order.
-//   5. Cancellation is checked before an operation starts. A running operation is not interrupted.
-//   6. Errors are KernelError: FAILED_OPERATION for an impossible geometric request, INVALID_INPUT
-//      for a bad request or token, CANCELLED when the signal fired first.
+//   5. Every KernelResult carries the bounds of the result, so the document layer can size
+//      through-all operations. Nothing uses a fixed large distance.
+//   6. Errors are recognised by name and code, never by class: an error is a KernelError when its
+//      `name` is 'KernelError' and its `code` is one of KERNEL_ERROR_CODES. See `isKernelFailure`.
+//   7. Shell is inward only. Outward shell is not offered and the document layer reports it as
+//      unsupported.
 
 export type V2 = readonly [number, number];
 export type V3 = readonly [number, number, number];
 
-/** A plane in model coordinates (Z-up, right-handed, mm). Local x and y span the plane. */
+/**
+ * A plane in model coordinates (Z-up, right-handed, mm). The y direction is always
+ * normal x xDir, so a frame is fully described by origin, xDir and normal.
+ */
 export interface PlaneFrame {
   readonly origin: V3;
   readonly xDir: V3;
-  readonly yDir: V3;
   readonly normal: V3;
+}
+
+export interface Bounds {
+  readonly min: V3;
+  readonly max: V3;
 }
 
 export type ShapeToken = string;
@@ -37,7 +50,7 @@ export interface SubshapeAddr {
 }
 
 /**
- * An output sub-shape. `kind: 'solid'` is the result solid itself, which is how a full revolve
+ * An output sub-shape. `kind: 'solid'` is the result solid itself, which is how a revolve
  * reports that a profile face became a solid. Its index is always 0.
  */
 export interface OutAddr {
@@ -45,17 +58,13 @@ export interface OutAddr {
   readonly index: number;
 }
 
-/**
- * Extrude and revolve take no input shapes. Their history may still name the profile faces as
- * input 0 (an implicit input). The document layer ignores history that names a missing input.
- */
 export type HistoryRelation = 'same' | 'modified' | 'generated' | 'deleted';
 
 /**
  * One input sub-shape and what became of it. Relations can fan out and in:
  * - a split: one input face maps to several output faces (`to` has several entries);
  * - a merge: several input faces point at one output face (the same `to` in several mappings);
- * - a revolve: a profile face maps to `{ kind: 'solid', index: 0 }`.
+ * - an input may have several mappings at once, for example 'same' and 'generated'.
  * Empty `to` is only valid for 'deleted'.
  */
 export interface HistoryMapping {
@@ -64,7 +73,10 @@ export interface HistoryMapping {
   readonly to: readonly OutAddr[];
 }
 
-/** Plane-local curve of one profile edge. `label` is the creation label of the face it sweeps. */
+/**
+ * Plane-local curve of one profile edge. `label` is the creation label of the face it sweeps.
+ * Curves of one region are in loop order.
+ */
 export type ProfileCurve =
   | { readonly kind: 'line'; readonly label: string; readonly start: V2; readonly end: V2 }
   /** Sweep is signed: positive counter-clockwise, in radians. */
@@ -72,7 +84,7 @@ export type ProfileCurve =
   | { readonly kind: 'circle'; readonly label: string; readonly center: V2; readonly radius: number }
   | { readonly kind: 'spline'; readonly label: string; readonly points: readonly V2[] };
 
-/** A closed region in plane-local coordinates. Curves are in loop order. */
+/** A closed region in plane-local coordinates: one outer loop and any holes. */
 export interface ProfileRegion {
   readonly outer: readonly ProfileCurve[];
   readonly holes: readonly (readonly ProfileCurve[])[];
@@ -101,24 +113,24 @@ export interface KernelResult {
   readonly faces: readonly OutSubshape[];
   readonly edges: readonly OutSubshape[];
   readonly history: readonly HistoryMapping[];
+  readonly bounds: Bounds;
 }
 
-export type BooleanKind = 'fuse' | 'cut' | 'common';
+export type BooleanKind = 'fuse' | 'cut' | 'intersect';
 
 export type KernelOp =
-  /** Extrudes regions along the frame normal from `from` to `to` (mm). `to: null` means unbounded. */
-  | { readonly op: 'extrude'; readonly frame: PlaneFrame; readonly regions: readonly ProfileRegion[]; readonly from: number; readonly to: number | null }
-  /** Revolves regions about an axis (model coordinates) by `angle` radians. */
-  | { readonly op: 'revolve'; readonly frame: PlaneFrame; readonly regions: readonly ProfileRegion[]; readonly axisOrigin: V3; readonly axisDir: V3; readonly angle: number }
-  /** Combines inputs[0] with every later input. */
+  /** Sweeps one region along the frame normal from `from` to `to` (mm, signed along the normal). */
+  | { readonly op: 'extrude'; readonly frame: PlaneFrame; readonly region: ProfileRegion; readonly from: number; readonly to: number }
+  /** Revolves one region about an axis (model coordinates) by `angle` radians. */
+  | { readonly op: 'revolve'; readonly frame: PlaneFrame; readonly region: ProfileRegion; readonly axisOrigin: V3; readonly axisDir: V3; readonly angle: number }
+  /** Combines inputs[0] with inputs[1]. Binary: chain several for more bodies. */
   | { readonly op: 'boolean'; readonly kind: BooleanKind }
   | { readonly op: 'fillet'; readonly radius: number; readonly edges: readonly SubshapeAddr[] }
   | { readonly op: 'chamfer'; readonly distance: number; readonly edges: readonly SubshapeAddr[] }
-  /** Removes `openFaces` and offsets the rest by `thickness`. `inward` offsets into the solid. */
-  | { readonly op: 'shell'; readonly thickness: number; readonly inward: boolean; readonly openFaces: readonly SubshapeAddr[] }
-  /** Maintenance and test operations: a face split in two, and a merge of two faces. */
-  | { readonly op: 'splitFace'; readonly face: number }
-  | { readonly op: 'unifyFaces'; readonly a: number; readonly b: number };
+  /** Removes `openFaces` and offsets the rest inward by `thickness`. */
+  | { readonly op: 'shell'; readonly thickness: number; readonly openFaces: readonly SubshapeAddr[] }
+  /** Merges coplanar and co-cylindrical faces of the whole body. */
+  | { readonly op: 'unify' };
 
 export interface KernelCapabilities {
   readonly name: string;
@@ -126,22 +138,46 @@ export interface KernelCapabilities {
   readonly history: boolean;
 }
 
+export interface TessellationQuality {
+  /** Maximum chordal deviation, mm. */
+  readonly linear: number;
+  /** Maximum angular deviation, radians. */
+  readonly angular: number;
+}
+
+/** Display geometry by position. The document layer keys each position (see the viewport). */
+export interface TessellatedBody {
+  readonly faces: readonly { readonly index: number; readonly positions: Float32Array; readonly indices: Uint32Array }[];
+  readonly edges: readonly { readonly index: number; readonly points: Float32Array }[];
+  readonly vertices: readonly { readonly index: number; readonly position: V3 }[];
+}
+
 export interface GeometryKernel {
   readonly sessionId: string;
   readonly capabilities: KernelCapabilities;
   run(op: KernelOp, inputs: readonly ShapeToken[], options?: { readonly signal?: AbortSignal }): Promise<KernelResult>;
-  /** Frees a token. Releasing an unknown token is an error-free no-op. */
+  /** Frees a token. Releasing an unknown token is a harmless no-op. */
   release(token: ShapeToken): Promise<void>;
+  tessellate(token: ShapeToken, quality: TessellationQuality): Promise<TessellatedBody>;
   dispose(): Promise<void>;
 }
 
-export type KernelErrorCode = 'FAILED_OPERATION' | 'INVALID_INPUT' | 'CANCELLED';
+export const KERNEL_ERROR_CODES = ['FAILED_OPERATION', 'INVALID_INPUT', 'CANCELLED', 'WORKER_CRASHED', 'UNKNOWN_TOKEN'] as const;
+export type KernelErrorCode = (typeof KERNEL_ERROR_CODES)[number];
 
-export class KernelError extends Error {
+/** A kernel failure as seen by the document layer. Any binding's error with this shape qualifies. */
+export interface KernelFailure extends Error {
+  readonly name: 'KernelError';
   readonly code: KernelErrorCode;
-  constructor(code: KernelErrorCode, message: string) {
-    super(message);
-    this.name = 'KernelError';
-    this.code = code;
-  }
+  readonly reason?: string;
+}
+
+/**
+ * True when `err` is a kernel failure. Recognised by name and code, never by class: the kernel
+ * package and this package do not share classes.
+ */
+export function isKernelFailure(err: unknown): err is KernelFailure {
+  if (typeof err !== 'object' || err === null) return false;
+  const e = err as { name?: unknown; code?: unknown };
+  return e.name === 'KernelError' && typeof e.code === 'string' && (KERNEL_ERROR_CODES as readonly string[]).includes(e.code);
 }

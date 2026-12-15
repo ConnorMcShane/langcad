@@ -5,7 +5,7 @@
 // in contracts/kernel.ts, so provenance tests exercise the real tracking code.
 
 import {
-  KernelError,
+  type Bounds,
   type GeometryKernel,
   type HistoryMapping,
   type KernelCapabilities,
@@ -14,6 +14,8 @@ import {
   type OutAddr,
   type OutSubshape,
   type PlaneFrame,
+  type TessellatedBody,
+  type TessellationQuality,
   type ProfileCurve,
   type ProfileRegion,
   type ShapeToken,
@@ -41,6 +43,17 @@ interface FSolid {
   readonly faces: readonly FFace[];
   readonly edges: readonly FEdge[];
   readonly minDim: number;
+  readonly bounds: Bounds;
+}
+
+/** The fake's error. Recognised by name and code, as the document layer recognises any binding's. */
+export class KernelError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'KernelError';
+    this.code = code;
+  }
 }
 
 export interface FakeKernelOptions {
@@ -49,9 +62,6 @@ export interface FakeKernelOptions {
   /** Extra failure rule. Returning a message makes the operation fail with that message. */
   readonly failWhen?: (op: KernelOp) => string | undefined;
 }
-
-/** Length used for an unbounded extrusion. Large enough to contain any test sketch. */
-export const UNBOUNDED_MM = 1000;
 
 let sessionCounter = 0;
 
@@ -79,25 +89,24 @@ export class FakeKernel implements GeometryKernel {
     if (failure) throw new KernelError('FAILED_OPERATION', failure);
     const solids = inputs.map((t) => {
       const s = this.shapes.get(t);
-      if (!s) throw new KernelError('INVALID_INPUT', `unknown or released token ${t}`);
+      if (!s) throw new KernelError('UNKNOWN_TOKEN', `unknown or released token ${t}`);
       return s;
     });
     switch (op.op) {
       case 'extrude':
-        return this.store(prism(op.frame, op.regions, op.from, op.to), []);
+        return this.store(prism(op.frame, [op.region], op.from, op.to), []);
       case 'revolve':
-        return this.store(...revolve(op.frame, op.regions, op.angle));
+        return this.store(...revolve(op.frame, [op.region], op.angle));
       case 'boolean':
+        if (solids.length !== 2) throw new KernelError('INVALID_INPUT', 'boolean takes exactly two inputs');
         return this.store(...booleanOp(solids, op.kind));
       case 'fillet':
       case 'chamfer':
         return this.store(...this.edgeOp(solids, op.edges, op.op === 'fillet' ? op.radius : op.distance, op.op));
       case 'shell':
         return this.store(...shell(solids, op.thickness, op.openFaces));
-      case 'splitFace':
-        return this.store(...splitFace(one(solids), op.face));
-      case 'unifyFaces':
-        return this.store(...unifyFaces(one(solids), op.a, op.b));
+      case 'unify':
+        return this.store(...unifyBody(one(solids)));
     }
   }
 
@@ -125,11 +134,22 @@ export class FakeKernel implements GeometryKernel {
       faces: [e.a, e.b],
       fingerprint: { type: 'edge', geom: 'line', length: e.length, centroid: e.mid },
     }));
-    return { shape: token, faces, edges, history };
+    return { shape: token, faces, edges, history, bounds: solid.bounds };
   }
 
+  /** Releasing an unknown token is a no-op, as the contract requires. */
   async release(token: ShapeToken): Promise<void> {
     this.shapes.delete(token);
+  }
+
+  async tessellate(token: ShapeToken, _quality: TessellationQuality): Promise<TessellatedBody> {
+    const solid = this.shapes.get(token);
+    if (!solid) throw new KernelError('UNKNOWN_TOKEN', `unknown or released token ${token}`);
+    return {
+      faces: solid.faces.map((_, index) => ({ index, positions: new Float32Array(0), indices: new Uint32Array(0) })),
+      edges: solid.edges.map((_, index) => ({ index, points: new Float32Array(0) })),
+      vertices: [],
+    };
   }
 
   async dispose(): Promise<void> {
@@ -151,11 +171,17 @@ function one(solids: FSolid[]): FSolid {
 // ---------- geometry helpers ----------
 
 function toModel(frame: PlaneFrame, p: V2, z: number): V3 {
+  const y = cross(frame.normal, frame.xDir);
   return [
-    frame.origin[0] + p[0] * frame.xDir[0] + p[1] * frame.yDir[0] + z * frame.normal[0],
-    frame.origin[1] + p[0] * frame.xDir[1] + p[1] * frame.yDir[1] + z * frame.normal[1],
-    frame.origin[2] + p[0] * frame.xDir[2] + p[1] * frame.yDir[2] + z * frame.normal[2],
+    frame.origin[0] + p[0] * frame.xDir[0] + p[1] * y[0] + z * frame.normal[0],
+    frame.origin[1] + p[0] * frame.xDir[1] + p[1] * y[1] + z * frame.normal[1],
+    frame.origin[2] + p[0] * frame.xDir[2] + p[1] * y[2] + z * frame.normal[2],
   ];
+}
+
+/** y = normal x x, the frame's only y direction (ADR-006). */
+function cross(a: V3, b: V3): V3 {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
 /** Samples a curve into a polyline in plane-local coordinates. */
@@ -221,8 +247,8 @@ function geomOf(c: ProfileCurve): string {
  * face per curve (labelled by the curve's creation label). Edges: bottom and top edges of every
  * curve, and one vertical edge per vertex of every loop.
  */
-function prism(frame: PlaneFrame, regions: readonly ProfileRegion[], from: number, to: number | null): FSolid {
-  const top = to ?? from + UNBOUNDED_MM;
+function prism(frame: PlaneFrame, regions: readonly ProfileRegion[], from: number, to: number): FSolid {
+  const top = to;
   const height = top - from;
   if (height <= 0) throw new KernelError('FAILED_OPERATION', 'extrusion has no thickness');
   const faces: FFace[] = [];
@@ -266,7 +292,9 @@ function prism(frame: PlaneFrame, regions: readonly ProfileRegion[], from: numbe
   });
   const width = maxX - minX;
   const depth = maxY - minY;
-  return { faces, edges, minDim: Math.min(width, depth, height) };
+  const corners: V3[] = [];
+  for (const x of [minX, maxX]) for (const y of [minY, maxY]) for (const z of [from, top]) corners.push(toModel(frame, [x, y], z));
+  return { faces, edges, minDim: Math.min(width, depth, height), bounds: boundsOf(corners) };
 }
 
 function negate(v: V3): V3 {
@@ -290,12 +318,16 @@ function revolve(frame: PlaneFrame, regions: readonly ProfileRegion[], angle: nu
       faces.push({ origin: 'cap:end', normal: frame.normal, area: regionArea(r), centroid: toModel(frame, centroidOf(r.outer), 0), geom: 'plane' });
     }
   }
-  return [{ faces, edges: [], minDim: 1 }, history];
+  // The profile swept about the axis stays within the sphere of its farthest point from the origin.
+  const reach = Math.max(1e-6, ...regions.flatMap((r) => [...r.outer, ...r.holes.flat()]).flatMap(sampleCurve).map((p) => Math.hypot(p[0], p[1])));
+  const o = frame.origin;
+  const bounds: Bounds = { min: [o[0] - reach, o[1] - reach, o[2] - reach], max: [o[0] + reach, o[1] + reach, o[2] + reach] };
+  return [{ faces, edges: [], minDim: 1, bounds }, history];
 }
 
 // ---------- booleans ----------
 
-function booleanOp(solids: FSolid[], kind: 'fuse' | 'cut' | 'common'): [FSolid, HistoryMapping[]] {
+function booleanOp(solids: FSolid[], kind: 'fuse' | 'cut' | 'intersect'): [FSolid, HistoryMapping[]] {
   const [a, ...rest] = solids;
   if (!a) throw new KernelError('INVALID_INPUT', 'boolean needs at least one input');
   const history: HistoryMapping[] = [];
@@ -315,7 +347,8 @@ function booleanOp(solids: FSolid[], kind: 'fuse' | 'cut' | 'common'): [FSolid, 
   } else {
     rest.forEach((t, ti) => t.faces.forEach((_, i) => history.push({ relation: 'deleted', from: { input: ti + 1, kind: 'face', index: i }, to: [] })));
   }
-  return [{ faces, edges, minDim: Math.min(a.minDim, ...rest.map((t) => t.minDim)) }, history];
+  const bounds = kind === 'fuse' ? unionBounds(solids.map((t) => t.bounds)) : kind === 'intersect' ? intersectBounds(solids.map((t) => t.bounds)) : a.bounds;
+  return [{ faces, edges, minDim: Math.min(a.minDim, ...rest.map((t) => t.minDim)), bounds }, history];
 }
 
 // ---------- edge rounding, shell and maintenance ----------
@@ -372,7 +405,7 @@ function edgeRound(solid: FSolid, edges: readonly SubshapeAddr[], size: number, 
     if (removed.has(i)) continue;
     history.push({ relation: 'same', from: { input: 0, kind: 'edge', index: i }, to: [{ kind: 'edge', index: keepIndex.get(i)! }] });
   }
-  return [{ faces, edges: keep, minDim: solid.minDim }, history];
+  return [{ faces, edges: keep, minDim: solid.minDim, bounds: solid.bounds }, history];
 }
 
 /** Shell: open faces are removed, the rest are kept, and one inner face is generated per open face. */
@@ -401,50 +434,37 @@ function shell(solids: FSolid[], thickness: number, openFaces: readonly Subshape
     faces.push({ origin: 'shell', area: f.area, centroid: f.centroid, geom: f.geom });
     history.push({ relation: 'generated', from: { input: 0, kind: 'face', index: i }, to: [to] });
   }
-  return [{ faces, edges: [], minDim: solid.minDim - 2 * thickness }, history];
+  return [{ faces, edges: [], minDim: solid.minDim - 2 * thickness, bounds: solid.bounds }, history];
 }
 
-function splitFace(solid: FSolid, face: number): [FSolid, HistoryMapping[]] {
-  const f = solid.faces[face];
-  if (!f) throw new KernelError('INVALID_INPUT', `no face ${face}`);
-  const half: FFace = { ...f, area: f.area / 2 };
-  const faces = solid.faces.map((x, i) => (i === face ? half : x));
-  const second: FFace = { ...half, centroid: [f.centroid[0] + 0.25, f.centroid[1], f.centroid[2]] };
-  faces.push(second);
-  const history: HistoryMapping[] = [
-    {
-      relation: 'modified',
-      from: { input: 0, kind: 'face', index: face },
-      to: [
-        { kind: 'face', index: face },
-        { kind: 'face', index: faces.length - 1 },
-      ],
-    },
-  ];
-  for (let i = 0; i < solid.faces.length; i++) {
-    if (i !== face) history.push({ relation: 'same', from: { input: 0, kind: 'face', index: i }, to: [{ kind: 'face', index: i }] });
+/** Whole-body unify: the faces are unchanged, every face maps to itself. */
+function unifyBody(solid: FSolid): [FSolid, HistoryMapping[]] {
+  const history: HistoryMapping[] = solid.faces.map((_, i) => ({ relation: 'same', from: { input: 0, kind: 'face', index: i }, to: [{ kind: 'face', index: i }] }));
+  return [{ ...solid }, history];
+}
+
+function boundsOf(points: readonly V3[]): Bounds {
+  const min: [number, number, number] = [Infinity, Infinity, Infinity];
+  const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  for (const p of points)
+    for (let i = 0; i < 3; i++) {
+      min[i] = Math.min(min[i]!, p[i]!);
+      max[i] = Math.max(max[i]!, p[i]!);
+    }
+  return { min, max };
+}
+
+function unionBounds(bs: readonly Bounds[]): Bounds {
+  return boundsOf(bs.flatMap((b) => [b.min, b.max]));
+}
+
+function intersectBounds(bs: readonly Bounds[]): Bounds {
+  const min: [number, number, number] = [0, 0, 0];
+  const max: [number, number, number] = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    min[i] = Math.max(...bs.map((b) => b.min[i]!));
+    max[i] = Math.min(...bs.map((b) => b.max[i]!));
   }
-  // Adjacency is not modelled after split and unify in this fake; edges are cleared.
-  return [{ faces, edges: [], minDim: solid.minDim }, history];
+  return { min, max };
 }
 
-function unifyFaces(solid: FSolid, a: number, b: number): [FSolid, HistoryMapping[]] {
-  const fa = solid.faces[a];
-  const fb = solid.faces[b];
-  if (!fa || !fb) throw new KernelError('INVALID_INPUT', 'unify needs two faces');
-  const merged: FFace = { ...fa, area: fa.area + fb.area };
-  const faces: FFace[] = [];
-  const newIndex = new Map<number, number>();
-  solid.faces.forEach((f, i) => {
-    if (i === b) return;
-    newIndex.set(i, faces.length);
-    faces.push(i === a ? merged : f);
-  });
-  const outA = newIndex.get(a)!;
-  const history: HistoryMapping[] = [
-    { relation: 'modified', from: { input: 0, kind: 'face', index: a }, to: [{ kind: 'face', index: outA }] },
-    { relation: 'modified', from: { input: 0, kind: 'face', index: b }, to: [{ kind: 'face', index: outA }] },
-  ];
-  for (const [i, j] of newIndex) if (i !== a) history.push({ relation: 'same', from: { input: 0, kind: 'face', index: i }, to: [{ kind: 'face', index: j }] });
-  return [{ faces, edges: [], minDim: solid.minDim }, history];
-}

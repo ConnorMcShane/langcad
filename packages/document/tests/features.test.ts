@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Regenerator, type RegenResult } from '../src/regen';
+import { throughAllDistance } from '../src/regen/features';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { replaceFeature, sampleDocument } from '../src/testing/fixtures';
@@ -37,7 +38,6 @@ describe('extrude: direction and extent arithmetic', () => {
     ['symmetric', { direction: { kind: 'symmetric' } }, [-5, 5]],
     ['two sided', { direction: { kind: 'twoSided', flip: false }, extent: { kind: 'blind', distance: { expr: 'depth' }, distance2: { expr: '4 mm' } } }, [-4, 10]],
     ['two sided, flipped', { direction: { kind: 'twoSided', flip: true }, extent: { kind: 'blind', distance: { expr: 'depth' }, distance2: { expr: '4 mm' } } }, [-10, 4]],
-    ['through all', { direction: { kind: 'oneSide', flip: false }, extent: { kind: 'throughAll' } }, [0, null]],
   ];
   for (const [name, patch, [from, to]] of cases) {
     it(`${name} gives the kernel the range [${from}, ${to ?? 'unbounded'}]`, async () => {
@@ -50,11 +50,26 @@ describe('extrude: direction and extent arithmetic', () => {
     });
   }
 
-  it('a flipped one-sided through-all is refused, because the kernel has no unbounded negative side here', async () => {
-    const { regen } = setup();
-    const doc = withExtrude(sampleDocument(), 'f2', (f) => ({ ...f, direction: { kind: 'oneSide', flip: true }, extent: { kind: 'throughAll' } }) as Feature);
+  it('through all on a new body is refused: there is no body to measure', async () => {
+    const { kernel, regen } = setup();
+    const doc = withExtrude(sampleDocument(), 'f2', (f) => ({ ...f, extent: { kind: 'throughAll' } }) as Feature);
     const run = await regen.regenerate(doc, { generation: 1 });
-    expect(stateOf(run.current, 'f2')).toMatchObject({ state: 'error', code: 'BAD_EXTENT' });
+    expect(stateOf(run.current, 'f2')).toMatchObject({ state: 'error', code: 'NO_TARGET_BODY' });
+    // Only the other body's single sweep reaches the kernel.
+    expect(kernel.ops.filter((o) => o.op === 'extrude')).toHaveLength(1);
+  });
+
+  it('through all measures the target body: the distance is its farthest corner plus 1 mm, never a fixed number', async () => {
+    const { kernel, regen } = setup();
+    const base = await regen.regenerate(sampleDocument(), { generation: 1 });
+    const target = base.current.bodies.get('f2')!;
+    const doc = withExtrude(sampleDocument(), 'f5', (f) => ({ ...f, operation: 'cut', target: 'f2', extent: { kind: 'throughAll' } }) as Feature);
+    const run = await regen.regenerate(doc, { generation: 2 });
+    expect(stateOf(run.current, 'f5')).toEqual({ state: 'ok' });
+    const op = kernel.ops.filter((o) => o.op === 'extrude').at(-1) as Extract<KernelOp, { op: 'extrude' }>;
+    expect(op.from).toBe(0);
+    expect(op.to).toBe(throughAllDistance(op.frame, target.bounds));
+    expect(op.to).toBeLessThan(1000);
   });
 
   it('a distance with the wrong dimension is a unit error that points at the expression', async () => {
@@ -153,8 +168,26 @@ describe('features: creation and body operations', () => {
     const run = await regen.regenerate(doc, { generation: 1 });
     expect(stateOf(run.current, 'f8')).toEqual({ state: 'ok' });
     const op = kernel.ops.find((o) => o.op === 'shell') as Extract<KernelOp, { op: 'shell' }>;
-    expect(op.inward).toBe(true);
+    expect(op).not.toHaveProperty('inward');
     expect(op.openFaces).toEqual([{ input: 0, kind: 'face', index: 1 }]);
+  });
+
+  it('an outward shell is reported as unsupported, and the kernel is never asked for it', async () => {
+    const { kernel, regen } = setup();
+    const doc = addFeature(sampleDocument(), {
+      id: 'f8',
+      name: 'Shell',
+      kind: 'shell',
+      suppressed: false,
+      target: 'f2',
+      openFaces: [{ featureId: 'f2', type: 'face', key: 'f2/cap:top', fingerprint: { type: 'face', geom: 'plane', area: 800, centroid: [20, 10, 10], axis: [0, 0, 1] }, cardinality: 'one' }],
+      thickness: { expr: '1 mm' },
+      direction: 'outward',
+    });
+    const run = await regen.regenerate(doc, { generation: 1 });
+    expect(stateOf(run.current, 'f8')).toEqual({ state: 'unsupported', kind: 'outward shell' });
+    expect(kernel.ops.some((o) => o.op === 'shell')).toBe(false);
+    expect(run.current.status).toBe('failed');
   });
 });
 

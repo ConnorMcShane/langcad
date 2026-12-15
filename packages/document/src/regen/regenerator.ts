@@ -70,7 +70,16 @@ class Superseded extends Error {
   }
 }
 
-const DEFAULT_CACHE_LIMIT = 256;
+/** The kernel session changed under a run. Every token of the run is stale. */
+class SessionChanged extends Error {
+  constructor() {
+    super('kernel session changed');
+    this.name = 'SessionChanged';
+  }
+}
+
+const DEFAULT_CACHE_LIMIT = 64;
+const MAX_SESSION_RETRIES = 3;
 
 function makeEntry(cacheKey: string, state: FeatureState, out?: FeatureOutput): Entry {
   const tokens = out ? [...new Set([...out.bodies.values()].map((b) => b.token))] : [];
@@ -132,6 +141,9 @@ export class Regenerator {
   private viewport: RegenResult | null = null;
   private currentEntries: Entry[] = [];
   private queue: Promise<unknown> = Promise.resolve();
+  /** The kernel session the committed state belongs to. null before the first run. */
+  private session: string | null = null;
+  private releaseFailures = 0;
 
   constructor(deps: RegeneratorDeps) {
     this.kernel = deps.kernel;
@@ -154,6 +166,11 @@ export class Regenerator {
     return this.ledger.pending;
   }
 
+  /** Releases that the kernel refused. Each token is dropped after one attempt. */
+  get failedReleases(): number {
+    return this.releaseFailures;
+  }
+
   /** Runs are serialised: a second call waits for the first to finish. */
   regenerate(doc: ModelDocument, options: RegenOptions): Promise<RegenRun> {
     const job = this.queue.then(() => this.runOnce(doc, options));
@@ -174,35 +191,66 @@ export class Regenerator {
     this.viewport = null;
     this.currentEntries = [];
     this.prevDefs = new Map();
-    await this.ledger.flush(this.kernel);
+    await this.flushReleases();
   }
 
   private async runOnce(doc: ModelDocument, options: RegenOptions): Promise<RegenRun> {
     const isCurrent = options.isCurrent ?? (() => true);
     const dryRun = options.dryRun ?? false;
-    try {
-      return await this.run(doc, options, isCurrent, dryRun);
-    } catch (err) {
-      if (!(err instanceof Superseded)) throw err;
-      this.swap(this.currentEntries, []);
-      this.currentEntries = [];
-      await this.ledger.flush(this.kernel);
-      const empty: RegenResult = {
-        generation: options.generation,
-        status: 'superseded',
-        dryRun,
-        features: new Map(),
-        outputs: new Map(),
-        paramIssues: new Map(),
-        paramValues: new Map(),
-        graphIssues: [],
-        bodies: new Map(),
-        sketches: new Map(),
-        cycles: [],
-        stats: { dirty: 0, evaluated: 0, reused: 0, kernelCalls: 0, solverCalls: 0, recomputed: [] },
-      };
-      return { current: empty, viewport: this.viewport };
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.run(doc, options, isCurrent, dryRun);
+      } catch (err) {
+        if (err instanceof SessionChanged && attempt < MAX_SESSION_RETRIES) {
+          // The session that issued the tokens is gone. Forget them and run again on the new one.
+          this.forgetSession();
+          continue;
+        }
+        if (!(err instanceof Superseded) && !(err instanceof SessionChanged)) throw err;
+        if (err instanceof SessionChanged) this.forgetSession();
+        break;
+      }
     }
+    this.swap(this.currentEntries, []);
+    this.currentEntries = [];
+    await this.flushReleases();
+    const empty: RegenResult = {
+      generation: options.generation,
+      status: 'superseded',
+      dryRun,
+      features: new Map(),
+      outputs: new Map(),
+      paramIssues: new Map(),
+      paramValues: new Map(),
+      graphIssues: [],
+      bodies: new Map(),
+      sketches: new Map(),
+      cycles: [],
+      stats: { dirty: 0, evaluated: 0, reused: 0, kernelCalls: 0, solverCalls: 0, recomputed: [] },
+    };
+    return { current: empty, viewport: this.viewport };
+  }
+
+  /** Drops every holder's entries. Tokens are forgotten, not released: their session is gone. */
+  private abandonAll(): void {
+    this.cache.clear();
+    this.committed = new Map();
+    this.committedList = [];
+    this.viewportEntries = [];
+    this.viewport = null;
+    this.currentEntries = [];
+    this.prevDefs = new Map();
+    this.ledger.abandon();
+  }
+
+  private forgetSession(): void {
+    this.abandonAll();
+    this.session = null;
+  }
+
+  private async flushReleases(): Promise<void> {
+    const r = await this.ledger.flush(this.kernel);
+    this.releaseFailures += r.failed.length;
   }
 
   /** Replaces a holder's entries: retain the new ones first, then release the old ones. */
@@ -244,6 +292,10 @@ export class Regenerator {
   }
 
   private async run(doc0: ModelDocument, options: RegenOptions, isCurrent: () => boolean, dryRun: boolean): Promise<RegenRun> {
+    // A new kernel session makes every earlier result stale. Nothing from the old session is reused.
+    const session = this.kernel.sessionId;
+    if (this.session !== null && this.session !== session) this.abandonAll();
+    this.session = session;
     const doc = applyConfiguration(doc0, options.configurationId);
     const resolve = options.resolve ?? DEFAULT_RESOLVE_OPTIONS;
     const graph = buildGraph(doc);
@@ -293,20 +345,28 @@ export class Regenerator {
 
       const deps = [...(graph.deps.get(node) ?? [])].sort();
       const blockers = deps.filter((d) => unavailable.has(d));
-      const depKeys = deps.filter((d) => d.startsWith('f:')).map((d) => entries.get(d.slice(2))?.cacheKey ?? 'missing');
-      const cacheKey = sha256Hex(canonicalJson({ def: defs.get(node), depKeys, session: this.kernel.sessionId }));
+      // An input's key includes whether it is available, so a blocked or rolled-back input
+      // changes the key of everything downstream of it.
+      const depKeys = deps
+        .filter((d) => d.startsWith('f:'))
+        .map((d) => {
+          const e = entries.get(d.slice(2));
+          return e ? `${e.cacheKey}|${makesUnavailable(e) ? 'unavailable' : 'available'}` : 'missing';
+        });
+      const cacheKey = sha256Hex(canonicalJson({ def: defs.get(node), depKeys, session }));
 
       let entry: Entry;
       if (blockers.length > 0) {
         entry = f.suppressed ? makeEntry(cacheKey, { state: 'suppressed' }) : makeEntry(cacheKey, { state: 'blocked', because: blockers });
-      } else if (!dirty.has(node) && this.committed.has(id)) {
+      } else if (this.committed.get(id)?.cacheKey === cacheKey) {
+        // Same content address as the committed entry: the same result, nothing to recompute.
         entry = this.committed.get(id)!;
         reused++;
       } else if (this.cache.get(cacheKey) !== undefined) {
         entry = this.cache.get(cacheKey)!;
         reused++;
       } else {
-        entry = await this.evaluate(f, cacheKey, doc, graph, entries, pv, isCurrent, counters, resolve);
+        entry = await this.evaluate(f, cacheKey, session, doc, graph, entries, pv, isCurrent, counters, resolve);
         recomputed.push(id);
         this.remember(cacheKey, entry);
       }
@@ -369,6 +429,7 @@ export class Regenerator {
 
     // 5. Commit. The last check is the supersession gate: a superseded run changes nothing.
     if (!isCurrent()) throw new Superseded();
+    if (this.kernel.sessionId !== session) throw new SessionChanged();
     const currentList = [...entries.values()];
     this.swap(this.currentEntries, currentList);
     this.currentEntries = currentList;
@@ -384,13 +445,14 @@ export class Regenerator {
         this.viewport = result;
       }
     }
-    await this.ledger.flush(this.kernel);
+    await this.flushReleases();
     return { current: result, viewport: this.viewport };
   }
 
   private async evaluate(
     f: Feature,
     cacheKey: string,
+    session: string,
     doc: ModelDocument,
     graph: Graph,
     entries: Map<Id, Entry>,
@@ -400,23 +462,31 @@ export class Regenerator {
     resolve: ResolveOptions,
   ): Promise<Entry> {
     const made: ShapeToken[] = [];
+    const checkSession = (): void => {
+      if (this.kernel.sessionId !== session) throw new SessionChanged();
+    };
     const ctx: EvalContext = {
       doc,
       features: new Map(doc.features.map((x) => [x.id, x] as const)),
       values: pv.env,
       resolve,
-      sessionId: this.kernel.sessionId,
+      sessionId: session,
       kernel: async (op: KernelOp, inputs: readonly ShapeToken[]): Promise<KernelResult> => {
         if (!isCurrent()) throw new Superseded();
+        checkSession();
         counters.kernelCalls++;
         const r = await this.kernel.run(op, inputs);
+        checkSession();
         made.push(r.shape);
         return r;
       },
       solve: async (req: SolveRequest): Promise<SolveResult> => {
         if (!isCurrent()) throw new Superseded();
+        checkSession();
         counters.solverCalls++;
-        return this.solver.solve(req);
+        const r = await this.solver.solve(req);
+        checkSession();
+        return r;
       },
       bodyFor: (bodyId: Id): BodyState | undefined => {
         const writer = graph.bodyInputs.get(f.id)?.get(bodyId);
@@ -426,24 +496,28 @@ export class Regenerator {
       upstream: (featureId: Id): FeatureOutput | undefined => entries.get(featureId)?.out,
     };
 
-    let entry: Entry;
+    // Every token this evaluation made is freed unless the returned entry keeps it. The `finally`
+    // covers every exit: a result, a failure state, supersession and session change.
+    let kept: readonly ShapeToken[] = [];
     try {
-      if (f.suppressed) {
-        const out = passThrough(f, ctx);
-        entry = makeEntry(cacheKey, { state: 'suppressed' }, out);
-      } else {
-        const outcome: Outcome = await evaluateActive(f, ctx);
-        entry = makeEntry(cacheKey, outcome.state, outcome.out);
+      let entry: Entry;
+      try {
+        if (f.suppressed) {
+          const out = passThrough(f, ctx);
+          entry = makeEntry(cacheKey, { state: 'suppressed' }, out);
+        } else {
+          const outcome: Outcome = await evaluateActive(f, ctx);
+          entry = makeEntry(cacheKey, outcome.state, outcome.out);
+        }
+      } catch (err) {
+        if (err instanceof Superseded || err instanceof SessionChanged) throw err;
+        entry = makeEntry(cacheKey, toState(err));
       }
-    } catch (err) {
-      if (err instanceof Superseded) {
-        this.orphan(made, []);
-        throw err;
-      }
-      entry = makeEntry(cacheKey, toState(err));
+      kept = entry.tokens;
+      return entry;
+    } finally {
+      this.orphan(made, kept);
     }
-    this.orphan(made, entry.tokens);
-    return entry;
   }
 
   /** Tokens made during an evaluation that did not end up in the entry are freed at the next flush. */
