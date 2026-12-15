@@ -185,8 +185,9 @@ test.describe('typed lengths and the kernel worker', () => {
     await expect.poll(() => topOf(page)).toBeCloseTo(25.4, 3);
 
     await setDepth(page, '30 kg');
-    await expect(page.getByTestId('param-error-depth')).toBeVisible();
-    await expect(page.getByTestId('param-expr-depth')).toHaveValue('30 kg');
+    await expect(page.getByTestId('param-error-depth')).toContainText('kg is a mass unit, not a length. Lengths use mm, cm, m, in or ft.');
+    await expect(page.getByTestId('param-expr-depth')).toHaveAttribute('aria-invalid', 'true');
+    expect(await topOf(page)).toBeCloseTo(25.4, 3);
     expect(await topOf(page)).toBeCloseTo(25.4, 3);
     expect(errors).toEqual([]);
   });
@@ -196,7 +197,7 @@ test.describe('typed lengths and the kernel worker', () => {
     await page.getByTestId('sample-part').click();
     await expect.poll(async () => (await hook(page).state()).status).toBe('ok');
     await setDepth(page, '0.0000001 mm');
-    await expect(page.getByTestId('feature-row-f1')).toHaveAttribute('data-status', 'Failed');
+    await expect(page.getByTestId('param-error-depth')).toContainText('below the smallest length the kernel builds');
     expect(await topOf(page)).toBeCloseTo(20, 3);
     expect(errors).toEqual([]);
   });
