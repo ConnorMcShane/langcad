@@ -65,7 +65,7 @@ export interface ConversationActions {
   loadModels(provider: ProviderChoice): Promise<void>;
   /** Includes the earlier messages that a cloud provider does not yet receive, after the user has seen the counts. */
   includeEarlier(): void;
-  /** Takes the earlier messages back out of what the cloud company receives. */
+  /** Takes the earlier messages back out of what every cloud company receives from now on. Works from any state. */
   stopIncluding(): void;
   /** Sends the held draft after the user has confirmed it. */
   confirmSend(): Promise<void>;
@@ -471,11 +471,11 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       },
 
       stopIncluding() {
-        const provider = get().provider;
-        if (!isCloud(provider)) return;
+        // Works from any state, including after the model has changed back to this Mac. It affects future messages
+        // only: what a company has already received cannot be taken back.
         set((cur) => ({
           messages: cur.messages.map((m) => {
-            if (m.sharedWith !== provider) return m;
+            if (!m.sharedWith) return m;
             const { sharedWith: _dropped, ...rest } = m;
             return rest as ChatMessage;
           }),

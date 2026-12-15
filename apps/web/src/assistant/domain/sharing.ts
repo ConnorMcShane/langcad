@@ -2,7 +2,7 @@
 // buildHistory, the same function that builds the request, so the number shown is the number sent.
 
 import type { ProviderChoice } from '../protocol/responses';
-import { HISTORY_LIMITS, isCloud } from './config';
+import { CLOUD_PROVIDERS, HISTORY_LIMITS, isCloud } from './config';
 import { buildHistory } from './history';
 import type { ChatMessage } from './model';
 import { mayBeSentTo } from './sharing-rule';
@@ -50,6 +50,31 @@ export function shareView(provider: ProviderChoice, messages: readonly ChatMessa
     included.images += s.images;
   }
   return { held, included };
+}
+
+/**
+ * What each cloud company has already received from this conversation: the user's messages that were written for it,
+ * or included for it. Replies are not counted, because they came from the company. Used after the model changes back
+ * to this Mac, so the user still sees what was sent. Only companies with something sent appear.
+ */
+export function sentToCompanies(messages: readonly ChatMessage[]): Partial<Record<ProviderChoice, ShareCount>> {
+  const out: Partial<Record<ProviderChoice, ShareCount>> = {};
+  for (const company of CLOUD_PROVIDERS) {
+    for (const m of messages) {
+      if (m.role !== 'user' || (m.origin !== company && m.sharedWith !== company)) continue;
+      if (m.text.trim() === '' && m.images.length === 0) continue;
+      const count = out[company] ?? { messages: 0, images: 0 };
+      out[company] = { messages: count.messages + 1, images: count.images + m.images.length };
+    }
+  }
+  return out;
+}
+
+/** The companies that currently receive at least one earlier message the user included. */
+export function includedCompanies(messages: readonly ChatMessage[]): ProviderChoice[] {
+  const found = new Set<ProviderChoice>();
+  for (const m of messages) if (m.role === 'user' && m.sharedWith) found.add(m.sharedWith);
+  return CLOUD_PROVIDERS.filter((p) => found.has(p));
 }
 
 /** The draft as it stands: what was written or attached under another provider, and so needs the user's word. */

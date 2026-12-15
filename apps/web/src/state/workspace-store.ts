@@ -257,11 +257,8 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
       {
         name: WORKSPACE_STORAGE_KEY,
         version: WORKSPACE_STATE_VERSION,
-        // Stored state from an older build (version 0) is kept, and merge below checks each field. Without a migrate
-        // function the store logs that the state could not be migrated, which it can.
-        migrate: (persisted) => persisted as Partial<WorkspaceStore>,
         storage: createJSONStorage(() => storage ?? noStorage),
-        partialize: (s) => ({
+        partialize: (s): PersistedWorkspace => ({
           theme: s.theme,
           projection: s.projection,
           leftPanel: s.leftPanel,
@@ -269,22 +266,9 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
           treeExpanded: s.treeExpanded,
           originPlanes: s.originPlanes,
         }),
-        merge: (persisted, current) => {
-          const p = (persisted ?? {}) as Partial<WorkspaceState>;
-          return {
-            ...current,
-            theme: p.theme === 'light' || p.theme === 'dark' ? p.theme : current.theme,
-            projection:
-              p.projection === 'perspective' || p.projection === 'orthographic' ? p.projection : current.projection,
-            leftPanel: sanitisePanel(p.leftPanel, current.leftPanel),
-            rightPanel: {
-              ...sanitisePanel(p.rightPanel, current.rightPanel),
-              tab: p.rightPanel?.tab === 'assistant' ? 'assistant' : 'properties',
-            },
-            treeExpanded: { ...current.treeExpanded, ...(p.treeExpanded ?? {}) },
-            originPlanes: p.originPlanes === 'show' || p.originPlanes === 'hide' || p.originPlanes === 'auto' ? p.originPlanes : current.originPlanes,
-          };
-        },
+        // Version changes are migrated, not discarded: every valid saved setting is kept and the rest take defaults.
+        migrate: (persisted) => validatePersisted(persisted),
+        merge: (persisted, current) => ({ ...current, ...validatePersisted(persisted) }),
       },
     ),
   );
@@ -315,12 +299,67 @@ function sanitiseSection(patch: Partial<SectionSettings>, current: SectionSettin
   return out;
 }
 
-function sanitisePanel<T extends PanelLayout>(value: Partial<PanelLayout> | undefined, fallback: T): T {
-  if (!value) return fallback;
+/** The settings that survive a reload. Everything else is transient and never saved. */
+export type PersistedWorkspace = Pick<
+  WorkspaceState,
+  'theme' | 'projection' | 'leftPanel' | 'rightPanel' | 'treeExpanded' | 'originPlanes'
+>;
+
+type Validator<K extends keyof PersistedWorkspace> = (raw: unknown, fallback: PersistedWorkspace[K]) => PersistedWorkspace[K];
+
+/**
+ * One validator per persisted setting. The mapped type requires a key for every PersistedWorkspace field, so a new
+ * persisted setting without a validator does not compile. validatePersisted and partialize are typed the same way.
+ */
+const PERSISTED_VALIDATORS: { [K in keyof PersistedWorkspace]: Validator<K> } = {
+  theme: (raw, fallback) => (raw === 'light' || raw === 'dark' ? raw : fallback),
+  projection: (raw, fallback) => (raw === 'perspective' || raw === 'orthographic' ? raw : fallback),
+  originPlanes: (raw, fallback) => (raw === 'auto' || raw === 'show' || raw === 'hide' ? raw : fallback),
+  leftPanel: (raw, fallback) => validatePanel(raw, fallback),
+  rightPanel: (raw, fallback) => ({
+    ...validatePanel(raw, fallback),
+    tab: isRecord(raw) && raw.tab === 'assistant' ? 'assistant' : 'properties',
+  }),
+  treeExpanded: (raw, fallback) => {
+    const expanded: Record<string, boolean> = { ...fallback };
+    if (isRecord(raw)) {
+      for (const [id, open] of Object.entries(raw)) {
+        if (typeof open === 'boolean') expanded[id] = open;
+      }
+    }
+    return expanded;
+  },
+};
+
+/**
+ * Turns any value read from storage into complete persisted settings. Each valid setting is kept; a missing or
+ * invalid one takes its default. Works for damaged values, and for values written by another version of the app:
+ * a version change is migrated this way, never discarded.
+ */
+export function validatePersisted(raw: unknown): PersistedWorkspace {
+  const defaults = initialWorkspaceState();
+  const p = isRecord(raw) ? raw : {};
+  return {
+    theme: PERSISTED_VALIDATORS.theme(p.theme, defaults.theme),
+    projection: PERSISTED_VALIDATORS.projection(p.projection, defaults.projection),
+    originPlanes: PERSISTED_VALIDATORS.originPlanes(p.originPlanes, defaults.originPlanes),
+    leftPanel: PERSISTED_VALIDATORS.leftPanel(p.leftPanel, defaults.leftPanel),
+    rightPanel: PERSISTED_VALIDATORS.rightPanel(p.rightPanel, defaults.rightPanel),
+    treeExpanded: PERSISTED_VALIDATORS.treeExpanded(p.treeExpanded, defaults.treeExpanded),
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Width and collapsed flag from storage; each invalid field takes the fallback's value. */
+function validatePanel<T extends PanelLayout>(value: unknown, fallback: T): T {
+  const v = isRecord(value) ? value : {};
   return {
     ...fallback,
-    width: typeof value.width === 'number' ? clampPanelWidth(value.width) : fallback.width,
-    collapsed: typeof value.collapsed === 'boolean' ? value.collapsed : fallback.collapsed,
+    width: typeof v.width === 'number' && Number.isFinite(v.width) ? clampPanelWidth(v.width) : fallback.width,
+    collapsed: typeof v.collapsed === 'boolean' ? v.collapsed : fallback.collapsed,
   };
 }
 

@@ -4,10 +4,12 @@ import { appCommands } from '../commands/app-commands';
 import { commandById } from '../commands/commands';
 import { modelling } from '../modelling/runtime';
 import { useWorkspace } from '../state/workspace-store';
+import { useAssistant } from '../assistant/store';
+import { sharingCompany } from '../assistant/store/selectors';
 import { Icon } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 
-/** The document's name and its undo and redo. Save and open are not built yet, and the title says so. */
+/** The document's name, its undo and redo, and the privacy badge. Saving is not built yet, and the title says so. */
 export function TopBar() {
   const theme = useWorkspace((s) => s.theme);
   const themeCommand = commandById(appCommands, 'appearance.theme');
@@ -18,6 +20,12 @@ export function TopBar() {
   const canUndo = useStore(modelling.store, (s) => s.canUndo);
   const canRedo = useStore(modelling.store, (s) => s.canRedo);
   const nextTheme = theme === 'dark' ? 'light' : 'dark';
+  // Where assistant messages go depends on the selected model. The badge says so, and names the company when it is one.
+  // The design sentence stays true only while the assistant cannot see the design. Revisit it when it can (P6-02).
+  const company = useAssistant(sharingCompany);
+  const privacy = company
+    ? `Your design stays on this computer. Messages and images you send in the assistant go to ${company}.`
+    : 'Your design stays on this computer.';
 
   return (
     <header className="topbar">
@@ -27,7 +35,7 @@ export function TopBar() {
         </span>
         <span className="brand-name">{PRODUCT_NAME}</span>
         <span className="topbar-sep" aria-hidden="true" />
-        <span className="doc-name" title="This document is not saved yet. Saving and opening files are not available in this version.">
+        <span className="doc-name" title="This document is not saved yet. Reloading the page loses it.">
           {docName}
         </span>
       </div>
@@ -39,7 +47,7 @@ export function TopBar() {
         <ToolButton label={redoCommand.label} shortcut={redoCommand.shortcut} disabled={!canRedo} onActivate={() => redoCommand.run()} tipSide="below-end" testId="redo-button">
           <Icon name="redo" />
         </ToolButton>
-        <span className="status-chip" title="Everything stays in this browser. Nothing is uploaded.">
+        <span className="status-chip" title={privacy} data-testid="privacy-badge">
           <span className="status-dot" aria-hidden="true" />
           Local workspace
         </span>

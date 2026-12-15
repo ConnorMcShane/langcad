@@ -6,7 +6,7 @@ import type { TurnEnd, TurnFrame } from '../protocol/events';
 import type { Health, LlamaView, ProviderInfo } from '../protocol/responses';
 import { SYSTEM_PROMPT } from '../domain/config';
 import { createConversationStore, type ConversationStoreApi } from './conversation-store';
-import { shareView } from '../domain/sharing';
+import { includedCompanies, sentToCompanies, shareView } from '../domain/sharing';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
 const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
@@ -967,5 +967,37 @@ describe('images for a cloud model whose image support is not known', () => {
     await store.getState().send();
     expect(client.bodies.length).toBe(before);
     expect(store.getState().notice).toMatch(/[Ii]mage support.*not known.*model list/);
+  });
+});
+
+describe('sharing after the model changes back to this Mac (ADR-010)', () => {
+  it('still says what was sent to a company, and stopping the inclusion works from this Mac', async () => {
+    const client = fakeClient({ providers: READY_PROVIDERS });
+    const store = makeStore(client);
+    await readyLocal(store, client);
+    await say(store, 'earlier local');
+    await flush();
+    await withCloud('anthropic', client, store);
+    await say(store, 'cloud question');
+    await flush();
+    // The cloud question was written for Anthropic, so it counts as sent to it. The local message did not go anywhere.
+    expect(sentToCompanies(store.getState().messages).anthropic).toEqual({ messages: 1, images: 0 });
+    expect(sentToCompanies(store.getState().messages).openai).toBeUndefined();
+
+    await store.getState().chooseModel('llamacpp', 'gemma');
+    expect(store.getState().provider).toBe('llamacpp');
+    expect(sentToCompanies(store.getState().messages).anthropic).toEqual({ messages: 1, images: 0 });
+
+    await withCloud('anthropic', client, store);
+    store.getState().includeEarlier();
+    await store.getState().chooseModel('llamacpp', 'gemma');
+    expect(includedCompanies(store.getState().messages)).toEqual(['anthropic']);
+
+    store.getState().stopIncluding();
+    expect(includedCompanies(store.getState().messages)).toEqual([]);
+    // Stopping changes what future messages carry. What was already sent to the company is still counted as sent.
+    expect(sentToCompanies(store.getState().messages).anthropic).toEqual({ messages: 1, images: 0 });
+    await withCloud('anthropic', client, store);
+    expect(shareView('anthropic', store.getState().messages, true).included.messages).toBe(0);
   });
 });
