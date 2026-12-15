@@ -6,8 +6,8 @@
 //   - addVersion refuses a revision that is not above the project's highest stored revision (the
 //     check and the write are one step).
 //   - Pruning keeps the newest `keep` versions of a project and never touches other projects.
-//   - Damaged copies are never deleted by pruning, by a later autosave, or by a save. Only
-//     deleteProject removes them, and it keeps them (see deleteProject).
+//   - Damaged copies are never deleted by this package: not by pruning, not by a later autosave,
+//     not by a save, and not by deleteProject. They are the only copy of unreadable data.
 
 import type { StorageErrorCode } from './result';
 
@@ -54,7 +54,7 @@ export interface RecoveryStore {
   damaged(projectId?: string): Promise<DamagedRecord[]>;
   getMeta(projectId: string): Promise<ProjectMeta | undefined>;
   setMeta(meta: ProjectMeta): Promise<void>;
-  /** Removes versions and metadata. Damaged copies stay. */
+  /** Removes versions and metadata. Damaged copies stay, by design. */
   deleteProject(projectId: string): Promise<void>;
   close(): Promise<void>;
 }
