@@ -126,3 +126,16 @@ Full audit: `RESEARCH/LICENCE_AUDIT.md`.
 - **Time:** both steps are bounded, and a newer request can interrupt them.
 
 **Why:** restarts with a stationarity test passed the author's 300 random sketches but reported false conflicts in about 12% of 1,705 new ones. Blaming correct constraints is worse than admitting uncertainty. In normal use the sketch was solved before the last edit, so that edit is the best lead.
+
+## ADR-010: earlier chat messages do not follow a switch to a cloud model
+
+**Date:** 2026-12-15. **Status:** accepted.
+
+**Decision:** a message is sent only to the provider it was written for, unless the user chooses otherwise.
+
+- Switching from a local model to a cloud provider, or between cloud providers, starts a fresh context. Earlier messages stay visible and are marked as not shared.
+- The user can include them through a deliberate action that names the company and states how many messages and images would be sent.
+- The conversation store enforces this. The interface only presents it.
+- The same rule will apply to model data once the assistant can see the design.
+
+**Why:** local models are offered as private. Forwarding that conversation because a menu changed would break the promise without the user noticing.
