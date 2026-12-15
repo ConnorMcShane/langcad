@@ -1,6 +1,7 @@
 import { appCommands } from '../commands/app-commands';
 import { commandById } from '../commands/commands';
 import { OriginTree } from '../features/origin/OriginTree';
+import { PartControls } from '../features/part/PartControls';
 import { useWorkspace } from '../state/workspace-store';
 import { Icon, type IconName } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
@@ -44,6 +45,8 @@ export function LeftPanel() {
       <div className="panel-body">
         <div className="section-title">Origin</div>
         <OriginTree />
+
+        <PartControls />
 
         <div className="section-title section-title-muted">Not built yet</div>
         <ul className="planned-list" aria-label="Feature families not built yet">

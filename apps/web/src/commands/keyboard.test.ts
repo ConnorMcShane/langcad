@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { StateStorage } from 'zustand/middleware';
 import { createWorkspaceStore } from '../state/workspace-store';
 import { createCommands, commandById, type CommandDef } from './commands';
-import { findCommandForKey, isEditableTarget, keyFromEvent, type KeyLike } from './keyboard';
+import { chordFromEvent, findCommandForChord, findCommandForKey, isEditableTarget, keyFromEvent, type KeyLike } from './keyboard';
 
 const noStorage: StateStorage = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
 
@@ -13,8 +13,10 @@ function key(k: string, mods: Partial<KeyLike> = {}): KeyLike {
 function setup() {
   const store = createWorkspaceStore({ storage: noStorage });
   const runViewport = vi.fn();
-  const commands = createCommands({ store, runViewport });
-  return { store, runViewport, commands };
+  const undo = vi.fn();
+  const redo = vi.fn();
+  const commands = createCommands({ store, runViewport, undo, redo });
+  return { store, runViewport, commands, undo, redo };
 }
 
 describe('keyFromEvent', () => {
@@ -109,5 +111,30 @@ describe('isEditableTarget', () => {
   it('treats buttons and the canvas as not editable', () => {
     expect(isEditableTarget({ tagName: 'BUTTON' } as unknown as EventTarget)).toBe(false);
     expect(isEditableTarget(null)).toBe(false);
+  });
+});
+
+describe('undo and redo chords', () => {
+  it('Cmd+Z and Shift+Cmd+Z reach undo and redo, and Ctrl works the same way', () => {
+    const { commands, undo, redo } = setup();
+    findCommandForChord(commands, key('z', { metaKey: true }))?.run();
+    expect(undo).toHaveBeenCalledTimes(1);
+    findCommandForChord(commands, key('Z', { metaKey: true, shiftKey: true }))?.run();
+    expect(redo).toHaveBeenCalledTimes(1);
+    findCommandForChord(commands, key('z', { ctrlKey: true }))?.run();
+    expect(undo).toHaveBeenCalledTimes(2);
+  });
+
+  it('chords with Alt, or with no Cmd or Ctrl, are not undo', () => {
+    const { commands } = setup();
+    expect(findCommandForChord(commands, key('z', { metaKey: true, altKey: true }))).toBeUndefined();
+    expect(findCommandForChord(commands, key('z'))).toBeUndefined();
+    expect(chordFromEvent(key('z'))).toBeNull();
+  });
+
+  it('a plain key does not match a chord command, and a chord does not match a plain key binding', () => {
+    const { commands } = setup();
+    expect(findCommandForKey(commands, key('z', { metaKey: true }))).toBeUndefined();
+    expect(findCommandForChord(commands, key('f'))).toBeUndefined();
   });
 });

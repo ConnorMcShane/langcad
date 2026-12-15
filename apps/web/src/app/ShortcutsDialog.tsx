@@ -4,7 +4,7 @@ import { type CommandGroup } from '../commands/commands';
 import { workspaceStore } from '../state/workspace-store';
 import { Icon } from '../ui/Icon';
 
-const GROUPS: CommandGroup[] = ['View', 'Panels', 'Selection', 'Appearance', 'Help'];
+const GROUPS: CommandGroup[] = ['View', 'Panels', 'Selection', 'Edit', 'Appearance', 'Help'];
 
 const MOUSE: [string, string][] = [
   ['Orbit', 'Left drag on empty space'],

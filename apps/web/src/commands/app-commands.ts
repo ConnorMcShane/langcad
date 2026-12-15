@@ -1,4 +1,5 @@
 import { workspaceStore } from '../state/workspace-store';
+import { modelling } from '../modelling/runtime';
 import { runViewportCommand } from '../viewport/viewport-registry';
 import { createCommands, type CommandDef } from './commands';
 
@@ -6,4 +7,6 @@ import { createCommands, type CommandDef } from './commands';
 export const appCommands: readonly CommandDef[] = createCommands({
   store: workspaceStore,
   runViewport: runViewportCommand,
+  undo: () => void modelling.undo(),
+  redo: () => void modelling.redo(),
 });

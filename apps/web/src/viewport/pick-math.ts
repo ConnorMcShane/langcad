@@ -136,3 +136,13 @@ export function resolvePick(candidates: PickCandidates, filter: SelectionFilter)
   if (filter.body && candidates.bodyId) return { kind: 'body', bodyId: candidates.bodyId };
   return null;
 }
+
+/**
+ * The item a pointer resolves to once vertices and edges have been tried. A reference plane is a fallback: it is
+ * picked only where no body is under the pointer. When a body is under the pointer, the result is the body's own
+ * pick, or null if the filter excludes it. The plane is never picked in front of a body, even a nearer one.
+ */
+export function choosePick<T, R>(topo: T | null, reference: R | null, bodyUnder: boolean): T | R | null {
+  if (bodyUnder) return topo;
+  return reference;
+}

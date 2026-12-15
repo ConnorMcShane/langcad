@@ -36,6 +36,7 @@ import { buildHighlights } from './highlight';
 import { OriginGraphics, type HighlightMap } from './origin-graphics';
 import {
   clipRange,
+  choosePick,
   clipSegmentKept,
   EDGE_TOLERANCE_PX,
   isKept,
@@ -456,18 +457,17 @@ export class SceneViewport {
     const topo = resolvePick(candidates, filter);
     if (topo && (topo.kind === 'vertex' || topo.kind === 'edge')) return topo;
 
-    // Origin and planes are not topology. They win only when nearer than the surface.
-    // A plane that passes through the eye (a top view puts the XZ and YZ planes there) gives a
-    // zero-distance hit. The camera near distance excludes it, so such a plane cannot steal clicks.
+    // Origin and planes are not topology. They are a fallback: picked only where no body is under the pointer.
+    // A body is under the pointer when a surface is hit, or when a body whose pick index is still building has
+    // bounds the ray enters (its triangles cannot be hit yet, so a plane behind it must not be picked). A plane
+    // that passes through the eye (a top view puts the XZ and YZ planes there) is excluded by the camera near
+    // distance, so it cannot steal clicks either.
+    const bodyUnder = faceBody !== null || pendingDepth !== Infinity;
     this.raycaster.near = this.camera.near;
     this.raycaster.far = Infinity;
     const ref = this.origin.pick(this.raycaster);
-    const blockDepth = Math.min(surfaceDepth, pendingDepth);
-    if (ref && ref.distance < blockDepth - 1e-6) {
-      return { kind: 'reference', id: ref.id as ReferenceId };
-    }
-    // A pending body in front of the planes hides them: nothing is picked rather than a plane behind it.
-    return topo ?? (ref && pendingDepth === Infinity ? { kind: 'reference', id: ref.id as ReferenceId } : null);
+    const reference: SelectionItem | null = ref ? { kind: 'reference', id: ref.id as ReferenceId } : null;
+    return choosePick(topo, reference, bodyUnder);
   }
 
   /** True once the body's BVH is ready, so its faces can be picked. */

@@ -8,7 +8,8 @@ import { SESSION_METHODS, type FromWorker, type SessionMethod, type ToWorker } f
 import type { KernelSession } from './session.js';
 
 export interface DispatcherOptions {
-  createSession: () => Promise<KernelSession>;
+  /** Creates the session. `sessionId` is the id the client sent with `init`, or undefined when it sent none. */
+  createSession: (sessionId: string | undefined) => Promise<KernelSession>;
   post: (message: FromWorker, transfer?: Transferable[]) => void;
 }
 
@@ -55,12 +56,14 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
   const queue: { id: number; method: SessionMethod; args: unknown[] }[] = [];
   let running = false;
   let sessionPromise: Promise<KernelSession> | undefined;
+  /** The id from `init`. Only read when the session is first created. */
+  let requestedSessionId: string | undefined;
   /** Set after a WebAssembly trap or a WORKER_CRASHED reply. The module is no longer trusted, so no request runs. */
   let poisoned: string | undefined;
 
   const session = (): Promise<KernelSession> => {
     if (!sessionPromise) {
-      sessionPromise = options.createSession().then((s) => {
+      sessionPromise = options.createSession(requestedSessionId).then((s) => {
         options.post({ type: 'ready', sessionId: s.sessionId });
         return s;
       });
@@ -85,6 +88,8 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
       refuse(job.id);
       return;
     }
+    // Acknowledge before anything can block: session creation, then the WASM call.
+    options.post({ type: 'ack', id: job.id });
     try {
       const s = await session();
       let value: unknown;
@@ -147,6 +152,13 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
 
   return {
     receive(message: ToWorker): void {
+      if (message.type === 'init') {
+        // Only before the session exists: an id cannot change under a live session.
+        if (sessionPromise === undefined && typeof message.sessionId === 'string' && message.sessionId.length > 0) {
+          requestedSessionId = message.sessionId;
+        }
+        return;
+      }
       if (poisoned !== undefined && message.type === 'request') {
         refuse(message.id);
         return;

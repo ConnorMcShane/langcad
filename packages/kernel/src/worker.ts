@@ -8,7 +8,7 @@ import { KernelSession } from './session.js';
 import type { FromWorker, ToWorker } from './protocol.js';
 
 const dispatcher = createDispatcher({
-  createSession: () => KernelSession.create({ wasm: new URL(occtWasmUrl, self.location.href).href }),
+  createSession: (sessionId) => KernelSession.create({ wasm: new URL(occtWasmUrl, self.location.href).href, ...(sessionId ? { sessionId } : {}) }),
   post: (message: FromWorker, transfer?: Transferable[]) => {
     (self as unknown as { postMessage(m: unknown, t?: Transferable[]): void }).postMessage(message, transfer ?? []);
   },
