@@ -8,7 +8,7 @@ Status: **measured in headless Chromium only.** The GPU was SwiftShader (softwar
 
 - **Pick with the BVH (three-mesh-bvh 0.10.1, MIT), not an id-buffer.** Per-query cost is in the tens of microseconds at 100k and 500k triangles, and it does not depend on a full scene render or a GPU readback. The BVH index is built off the main thread in a worker from the same positions and indices that are displayed.
 - **Edges and vertices are picked from the display data, not the BVH.** Edge segments and vertex points are read from `DisplayMesh.edgePoints` and `DisplayMesh.vertices`, projected to pixels, and compared with a pixel tolerance (edge 5 px, vertex 8 px). Vertices win over edges, and edges win over faces, when they are within tolerance.
-- **Occlusion is per candidate.** A candidate edge or vertex is rejected when a BVH ray from the eye to the candidate hits a face in front of it, with slack `max(2 * chordTolerance, distance * 1e-4, 1e-6)`. A depth slack on the pointer ray was tried first and failed on tilted faces (an edge on a tilted face was rejected), so it was dropped.
+- **Occlusion is per candidate.** A candidate edge or vertex is rejected when a BVH ray from the eye to the candidate hits a face in front of it, with slack `max(2 * chordTolerance, modelScale * 1e-5, 1e-6)` (see section 3a). A depth slack on the pointer ray was tried first and failed on tilted faces (an edge on a tilted face was rejected), so it was dropped.
 - **Selection holds range keys only.** `SelectionItem` is a discriminated union (`reference | body | face | edge | vertex`) with `bodyId` and `index`. Triangle indices are never stored. A face is resolved from a triangle through `faceOfTriangle` over sorted face ranges.
 - **Section is one plane.** It is a three.js clipping plane with a stencil-based cap. Kept side is `dot(p, n) <= offset`. The plane is shared by all bodies.
 
@@ -54,6 +54,18 @@ The BVH is chosen for these reasons:
 4. Memory grows with triangles, but it is a few MB at the sizes measured and it can be built off the main thread.
 
 The ID buffer stays as a fallback candidate only. If a real-GPU run shows the ID buffer is faster by more than about 5x for a 500k case, revisit this decision, since it would also need a second render pass.
+
+### Hover cost on the 500k fixture (review fix 9)
+
+A pick was timed in the page over 40 pointer positions on the 500k sphere, using the same `pickAt` path as hover. Median 0.5 ms, p95 2.2 ms, worst 5.2 ms (one sample). The scan is linear in vertices and segments. Median and p95 are under the 4 ms budget, so screen-bound culling was not added. It is the next step if a body above about 1M vertices shows a p95 above 4 ms.
+
+## 3a. Occlusion and keys after review
+
+- **Slack** is `max(2 * chordTolerance, modelScale * 1e-5, 1e-6)`. It no longer scales with the 1e5 back-off distance (which gave 10 mm, enough to see through a 5 mm plate). Orthographic rays start at the near plane, so surfaces in front of it do not occlude.
+- **Section cap** is an occluder. A point behind the cut is hidden only where the cut passes through a closed solid. Parity of distinct crossings (shared-edge hits counted once) decides it, so a through-hole stays see-through.
+- **Stable keys.** Faces, edges and vertices may carry an optional key, unique within the body. A selection or hover stores the key with the index. On a replace it is re-found by key, or dropped if it has no key or the key is gone. The fixtures show this: a replace that reverses face order keeps the top face selected.
+- **Reference planes** ignore hits at the camera near distance. A plane through the eye gives a zero-distance hit, which would otherwise steal clicks.
+- **Worker.** A worker error rejects its pending builds and discards the worker. The next build starts a new one. A second failure rejects that build. A new build for a body supersedes the queued ones, and the worker is told to skip them.
 
 ## 4. Tessellation quality and adaptive quality
 
