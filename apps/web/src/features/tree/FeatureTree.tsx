@@ -48,6 +48,8 @@ export function FeatureTree() {
   const [focusId, setFocusId] = useState<Id | null>(null);
   const buttonRefs = useRef(new Map<Id, HTMLButtonElement>());
   const barRef = useRef<HTMLLIElement | null>(null);
+  // The bar is moved by the keyboard. Moving it remounts it in its new row, so focus is put back on it after the move.
+  const barHadFocus = useRef(false);
   const locked = dialog !== null || preview !== null;
 
   // A face or edge picked in the viewport highlights the feature that made it in the tree.
@@ -106,7 +108,10 @@ export function FeatureTree() {
     // position is how many features stay active: n means the end of the tree (no rollback).
     const n = doc.features.length;
     const clamped = Math.max(1, Math.min(n, position));
-    report(await modelling.setRollback(clamped === n ? null : doc.features[clamped - 1]!.id));
+    const result = await modelling.setRollback(clamped === n ? null : doc.features[clamped - 1]!.id);
+    // A refused move does not remount the bar, so it keeps its focus without a restore.
+    if (!result.ok) barHadFocus.current = false;
+    report(result);
   };
 
   const rollbackPosition = doc.rollbackFeatureId === null ? doc.features.length : doc.features.findIndex((f) => f.id === doc.rollbackFeatureId) + 1;
@@ -142,12 +147,21 @@ export function FeatureTree() {
     }
   };
 
+  // Focus goes back to the bar once it has been moved to its new row.
+  useEffect(() => {
+    if (!barHadFocus.current) return;
+    barHadFocus.current = false;
+    barRef.current?.focus();
+  }, [rollbackPosition]);
+
   const onBarKey = (event: KeyboardEvent<HTMLLIElement>) => {
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       event.preventDefault();
+      barHadFocus.current = true;
       void setRollbackTo(rollbackPosition + (event.key === 'ArrowUp' ? -1 : 1));
     } else if (event.key === 'End' || event.key === 'Enter') {
       event.preventDefault();
+      barHadFocus.current = true;
       void setRollbackTo(doc.features.length);
     }
   };

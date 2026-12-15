@@ -132,13 +132,19 @@ test.describe('feature tree', () => {
     await loadSample(page);
     const bar = page.getByTestId('rollback-bar');
     await bar.focus();
+    // The bar moves between rows, and keeps the focus each time: no refocusing between presses.
     await page.keyboard.press('ArrowUp');
     await expect.poll(async () => (await hook(page).state()).document.rollbackFeatureId).toBe('f2');
+    await expect(page.getByTestId('rollback-bar')).toBeFocused();
     await expect(page.getByTestId('feature-row-f3')).toHaveAttribute('data-status', 'Rolled back');
     await expect(page.getByTestId('feature-row-f1')).toHaveAttribute('data-status', 'Built');
-    await page.getByTestId('rollback-bar').focus();
+    await page.keyboard.press('ArrowUp');
+    // The order is Block profile, Block, Top plane, Hole profile, Hole, Fillet: one step up from Hole is Hole profile.
+    await expect.poll(async () => (await hook(page).state()).document.rollbackFeatureId).toBe('s2');
+    await expect(page.getByTestId('rollback-bar')).toBeFocused();
     await page.keyboard.press('End');
     await expect.poll(async () => (await hook(page).state()).document.rollbackFeatureId).toBeNull();
+    await expect(page.getByTestId('rollback-bar')).toBeFocused();
     await expect(page.getByTestId('feature-row-f3')).toHaveAttribute('data-status', 'Built');
     expect(errors).toEqual([]);
   });
