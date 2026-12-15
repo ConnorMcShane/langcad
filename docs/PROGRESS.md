@@ -10,12 +10,12 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P0-25 solver | `worktree-agent-a472b1ae9706ad6b4` c39a049 | integrator | merging. The last blocker came from the reviewer's probe, which moved a fixed point; the proof guard was kept. e2e must pass during the merge |
+| P2-01b solver in the document | own worktree | `solver-engineer` | building: adapter, hard time limit, interim solver removed |
 | P6-03 chat panel | `worktree-agent-aeeff89bddeebf032` 04009cb | reviewer `a1f982120f14de844` | confirming the fixes, then merge |
 | P2-02 feature tree | `worktree-agent-afee2cd09f866e3ab`, was 01c8e2f | author `afee2cd09f866e3ab`, then reviewer `a75d483c882729d38` | fixing: fillet, chamfer and shell could not be created by picking; two weakened tests to restore; visual faults |
-| P2-03a saving | `worktree-agent-af3825a03bfdb7b9d` 69d582b | reviewer `abcb7e53259182c27` | re-review: closing the tab, the emergency journal, stale revisions |
+| P2-03a saving | `worktree-agent-af3825a03bfdb7b9d`, was 69d582b | author `af3825a03bfdb7b9d`, then reviewer `abcb7e53259182c27` | two fixes for when storage is full; take-over of a frozen tab if small |
 
-Then: P2-01b once the solver is merged; P2-03b once saving is merged.
+Then: P3-02 once P2-01b is merged; P2-03b once saving is merged.
 
 ## Mission board
 
@@ -51,7 +51,7 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | P0-22 | `PARAMETRIC_ARCHITECTURE.md` | `researcher` | P0-08 | done, written by P0-08 |
 | P0-23 | Kernel proof of concept, leading candidate (5.2 checklist) | `kernel-engineer` | P0-01, 03 | merged |
 | P0-24 | Kernel proof of concept, runner-up (5.2 checklist) | `kernel-engineer` | P0-01, 03 | dropped: P0-01 ran replicad through the basic checks |
-| P0-25 | Solver proof of concept, leading candidate | `solver-engineer` | P0-05 | review: 5a66446, exact rules (ADR-009) |
+| P0-25 | Solver proof of concept, leading candidate | `solver-engineer` | P0-05 | merged f451135 (ADR-009) |
 | P0-26 | Solver proof of concept, runner-up | `solver-engineer` | P0-05 | dropped: P0-05 already compared the custom solver |
 | P0-27 | Headless parameter and regeneration prototype | `parametric-engineer` | P0-08 | merged |
 | P0-28 | Selection prototype in Three.js | `frontend-engineer` | P0-10, 23 | merged, combined with P0-10 |
@@ -72,7 +72,7 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | P3-03 | Add point-on-curve and origin-reference constraints to the document schema, solver and sketch tools | `solver-engineer` | P0-25, P2-01a, P3-01 | blocked |
 | P3-04 | Trim, extend, sketch fillet, offset (interfaces exist in `tools/planned.ts`) | `frontend-engineer` | P3-02 | blocked |
 | P2-01a | Document engine connected to the real kernel worker and viewport, with a sample part and undo/redo | `parametric-engineer` | P0-27 | merged (a0db927), checked in the live app |
-| P2-01b | Solver adapter: map planegcs results to the document contract, including diagnostics and mobility. Also give the contract a status for "checked as stored, not solved", or remove the interim solver. Enforce a hard time limit by restarting the solver worker: single calls can take 2 s. Pass the changed constraint ids so that suspects are useful | `solver-engineer` | P0-25, P2-01a | blocked |
+| P2-01b | Solver adapter: map planegcs results to the document contract, including diagnostics and mobility. Also give the contract a status for "checked as stored, not solved", or remove the interim solver. Enforce a hard time limit by restarting the solver worker: single calls can take 2 s. Pass the changed constraint ids so that suspects are useful | `solver-engineer` | P0-25, P2-01a | building |
 | P2-02 | Feature tree, feature dialogs, parameter table, undo and redo in the UI | `frontend-engineer` | P2-01a | fixing review findings |
 | P3-02 | Connect sketch mode to the document and solver: constraints, dimensions, dragging, DOF colours | `frontend-engineer` | P2-01b, P3-01 | blocked |
 | P2-03a | `packages/persistence`: local autosave, recovery, project files | `parametric-engineer` | P0-27 | fixing review findings |
@@ -80,6 +80,7 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | P6-03 | Assistant chat panel connected to the local backend, chat only | `ai-engineer` | P6-01 | running |
 | P6-02 | CAD tools for the assistant. First: the modelling controller needs a per-document edit lock held until every started edit settles, including after `tool_unsettled` | `ai-engineer` | P2-01a, P6-01 | blocked |
 | OPS-01 | Let test servers pick free ports, so agents can run `npm run check` at the same time (5199, 5210 and 5220 are fixed today and have cost several reruns) | `implementer` | a free slot | ready |
+| OPS-02 | The app logs "State loaded from storage couldn't be migrated" in e2e. Find which saved setting is dropped when its version changes, and migrate it instead | `frontend-engineer` | a free slot | ready |
 | QA-01 | End-to-end: sketch, constrain, extrude, cut, fillet, change a parameter, save, reopen | `qa-engineer` | P2-02, P3-02 | blocked |
 | P6-01 | `packages/ai` types and `apps/server` with llama.cpp, Anthropic and OpenAI adapters | `ai-engineer` | - | merged (c2e0b66) |
 | REL-01 | Licence duties from ADR-007 | `implementer` | before release | blocked |
