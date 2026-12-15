@@ -1,7 +1,7 @@
 import { MemoryProjectStore, type ProjectStore } from '@cad/document';
 import { MemoryJournal, type JournalEntry, type JournalListing, type JournalSlot, type JournalStore } from '../journal';
 import { MemoryRecoveryStore } from '../recovery-memory';
-import { decideAdd, type AddResult, type DamagedRecord, type PrunePolicy, type RecoveryStore, type StoredVersion, type VersionRecord } from '../recovery-store';
+import { decideAdd, type AddResult, type DamagedRecord, type PruneResult, type PrunePolicy, type RecoveryStore, type StoredVersion, type VersionRecord } from '../recovery-store';
 import { StoreProjectRepository, type ProjectRepository, type RepositoryOptions } from '../repository';
 import { PersistenceError, type StorageErrorCode } from '../result';
 import type { WriterLease, WriterLocks } from '../locks';
@@ -35,8 +35,20 @@ export class FaultyRecoveryStore implements RecoveryStore {
   failWith: StorageErrorCode | null = null;
   failNext = 0;
   onlyWhenReclaimFalse = false;
+  /** When set, every call, reads included, fails as an unavailable database would. */
+  unavailable = false;
 
   constructor(private readonly inner: RecoveryStore) {}
+
+  private gate(): void {
+    if (this.unavailable) throw new PersistenceError('UNAVAILABLE', 'the recovery database is unavailable in this test');
+  }
+
+  async prune(projectId: string, policy: PrunePolicy): Promise<PruneResult> {
+    this.gate();
+    this.check();
+    return this.inner.prune(projectId, policy);
+  }
 
   private check(applies = true): void {
     if (this.failWith === null || !applies) return;
@@ -49,6 +61,7 @@ export class FaultyRecoveryStore implements RecoveryStore {
   }
 
   async addVersion(rec: VersionRecord, policy: PrunePolicy): Promise<AddResult> {
+    this.gate();
     // A duplicate or stale add writes nothing in a real store, so it cannot fail for lack of room.
     const writes = decideAdd(await this.inner.versions(rec.projectId), rec) === 'add';
     if (writes) this.check(!(this.onlyWhenReclaimFalse && policy.reclaim));
@@ -56,28 +69,35 @@ export class FaultyRecoveryStore implements RecoveryStore {
   }
 
   async deleteVersion(projectId: string, seq: number): Promise<boolean> {
+    this.gate();
     this.check();
     return this.inner.deleteVersion(projectId, seq);
   }
   versions(projectId: string): Promise<StoredVersion[]> {
+    this.gate();
     return this.inner.versions(projectId);
   }
   versionProjectIds(): Promise<string[]> {
+    this.gate();
     return this.inner.versionProjectIds();
   }
   async deleteSessionVersions(projectId: string, sessionId: string): Promise<number> {
+    this.gate();
     this.check();
     return this.inner.deleteSessionVersions(projectId, sessionId);
   }
   async deleteVersions(projectId: string): Promise<void> {
+    this.gate();
     this.check();
     return this.inner.deleteVersions(projectId);
   }
   async addDamaged(rec: DamagedRecord): Promise<boolean> {
+    this.gate();
     this.check();
     return this.inner.addDamaged(rec);
   }
   damaged(projectId?: string): Promise<DamagedRecord[]> {
+    this.gate();
     return this.inner.damaged(projectId);
   }
   close(): Promise<void> {
@@ -123,7 +143,9 @@ export interface MemoryRepositoryHandle {
 }
 
 /** A repository over in-memory stores, with deterministic ids and timestamps. */
-export function createMemoryRepository(options: { maxBytes?: number; keepVersions?: number; onNotice?: RepositoryOptions['onNotice'] } = {}): MemoryRepositoryHandle {
+export function createMemoryRepository(
+  options: { maxBytes?: number; keepVersions?: number; otherCopiesLimit?: number; onNotice?: RepositoryOptions['onNotice'] } = {},
+): MemoryRepositoryHandle {
   const projects = new MemoryProjectStore();
   const recovery = new MemoryRecoveryStore();
   const faulty = new FaultyRecoveryStore(recovery);
@@ -145,6 +167,7 @@ export function createMemoryRepository(options: { maxBytes?: number; keepVersion
       newId: () => `p${++ids}`,
       maxBytes: options.maxBytes,
       keepVersions: options.keepVersions,
+      otherCopiesLimit: options.otherCopiesLimit,
       onNotice: options.onNotice,
     }),
   };

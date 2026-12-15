@@ -90,7 +90,7 @@ export interface ProjectRepository {
   /** Reads a project. With the writer's token, the journal slots are settled first (moved or cleared). */
   open(id: string, token?: WriteToken): Promise<Outcome<OpenedProject>>;
   /** Explicit save. `revision` is the session's revision the text corresponds to. */
-  save(token: WriteToken, text: string, revision: number): Promise<Outcome<ProjectSummaryInfo>>;
+  save(token: WriteToken, text: string, revision: number, options?: SaveOptions): Promise<Outcome<SaveResult>>;
   rename(token: WriteToken, name: string): Promise<Outcome<ProjectSummaryInfo>>;
   duplicate(id: string, name?: string): Promise<Outcome<ProjectSummaryInfo>>;
   delete(token: WriteToken): Promise<Outcome<void>>;
@@ -125,6 +125,31 @@ export interface RecoveryNotice {
   readonly removed: readonly RemovedCopy[];
 }
 
+/** Options for an explicit save. */
+export interface SaveOptions {
+  /**
+   * Save even when the previous version cannot be kept as history (no room, or the recovery database is
+   * unavailable). The result then says the previous version was not kept. Not needed when that content is
+   * already stored somewhere in the project.
+   */
+  readonly replaceWithoutHistory?: boolean;
+}
+
+/** What happened to the content that the save replaced. */
+export type PreviousVersion =
+  /** Nothing was replaced: the saved file had the same content, or there was no readable file. */
+  | 'none'
+  /** The replaced content was kept as a history copy (or as a damaged copy). */
+  | 'kept'
+  /** The replaced content already exists as a stored copy, so no history copy was needed. */
+  | 'already-stored'
+  /** The user chose replaceWithoutHistory, and the replaced content could not be kept. */
+  | 'not-kept';
+
+export interface SaveResult extends ProjectSummaryInfo {
+  readonly previousVersion: PreviousVersion;
+}
+
 export interface RepositoryOptions {
   readonly projects: ProjectStore;
   /** Called after a write removed another session's copies. Never called for this session's own pruning. */
@@ -138,6 +163,11 @@ export interface RepositoryOptions {
   readonly newId: () => string;
   readonly maxBytes?: number;
   readonly keepVersions?: number;
+  /**
+   * The limit on other sessions' copies per project. Unset in production, which uses OTHER_SESSION_COPIES_LIMIT.
+   * Only the test harness sets it, so the cap can be reached by a short random sequence.
+   */
+  readonly otherCopiesLimit?: number;
   readonly openTimeoutMs?: number;
 }
 
@@ -228,6 +258,9 @@ export class StoreProjectRepository implements ProjectRepository {
     // A writer first settles the journal, so the copies below include what could be moved.
     if (token !== undefined && writeRefusal(token, id) === null) journal = await this.settleJournal(id, notes, token.sessionId);
 
+    // The writer applies the limits before listing copies, so the list shows what is kept.
+    if (token !== undefined && writeRefusal(token, id) === null) await this.enforceLimits(id, token.sessionId, notes);
+
     const rec = await this.opts.projects.loadProject(id);
     if (!rec) throw new PersistenceError('NOT_FOUND', `no project with id ${id}`);
 
@@ -246,10 +279,12 @@ export class StoreProjectRepository implements ProjectRepository {
     }
     const savedChecksum = saved.ok ? saved.value.checksum : null;
 
-    const stored = await this.opts.recovery.versions(id);
+    // A broken recovery database does not stop the project from opening: the saved file is still shown.
+    const stored = await this.storedVersions(id);
+    if (stored === null) notes.push('The unsaved copies could not be read (the recovery database is unavailable). Saving still works.');
     const unreadableVersions: { revision: number; savedAt: string; error: PersistenceError }[] = [];
     const found: RecoveryCandidate[] = [];
-    for (const v of stored) {
+    for (const v of stored ?? []) {
       const parsed = readProjectText(v.text, this.maxBytes);
       if (!parsed.ok) {
         unreadableVersions.push({ revision: v.revision, savedAt: v.savedAt, error: parsed.error });
@@ -260,7 +295,7 @@ export class StoreProjectRepository implements ProjectRepository {
       // File copies are history: kept for recovery, never offered as unsaved work.
       if (v.origin !== 'file') found.push(candidate('version', `v${v.seq}`, v, parsed.value));
     }
-    const storedChecksums = new Set(stored.map((v) => v.checksum));
+    const storedChecksums = new Set((stored ?? []).map((v) => v.checksum));
     for (const item of this.opts.journal?.list() ?? []) {
       if (item.projectId !== id || item.slot.kind !== 'entry') continue;
       const e = item.slot.entry;
@@ -304,7 +339,8 @@ export class StoreProjectRepository implements ProjectRepository {
     const rec = await this.opts.projects.loadProject(id);
     if (!rec) return { state: 'none' };
     const saved = readProjectText(rec.text, this.maxBytes);
-    const stored = await this.opts.recovery.versions(id);
+    // Unreadable recovery means nothing is known to be stored elsewhere: the entries stay pending, and are offered.
+    const stored = (await this.storedVersions(id)) ?? [];
     const slots = journal.list().filter((item) => item.projectId === id).sort(compareSlots);
     let pending = 0;
     let lastError: PersistenceError | null = null;
@@ -370,12 +406,40 @@ export class StoreProjectRepository implements ProjectRepository {
     return stored.ok ? ok(stored.value.result) : stored;
   }
 
+  private policy(writerSession: string, reclaim: boolean): PrunePolicy {
+    return { writerSession, keep: this.keep, reclaim, othersLimit: this.opts.otherCopiesLimit };
+  }
+
+  /** Every stored version of a project, or null when the recovery database cannot be read. Never throws. */
+  private async storedVersions(id: string): Promise<StoredVersion[] | null> {
+    try {
+      return await this.opts.recovery.versions(id);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Applies the prune rules when a writer opens: the limit on other sessions' copies, and the file-copy limit,
+   * reported the same way as a write. Best-effort: a failure is noted, and the writer still opens.
+   */
+  private async enforceLimits(id: string, writerSession: string, notes: string[]): Promise<void> {
+    try {
+      const r = await this.opts.recovery.prune(id, this.policy(writerSession, false));
+      if (r.removedOthers.length > 0 && r.removedOthersReason !== null) {
+        this.opts.onNotice?.({ kind: 'other-copies-removed', projectId: id, reason: r.removedOthersReason, removed: r.removedOthers });
+      }
+    } catch (err) {
+      notes.push(`The stored copies could not be checked for the limit (${describeError(toPersistenceError(err))}). Saving still works.`);
+    }
+  }
+
   /**
    * Stores one version for `writerSession`. On quota, retries with reclaim, which prunes in the same step.
    * `reclaimed` is true when the retry was needed. Removed copies of other sessions are reported via onNotice.
    */
   private async storeVersion(record: VersionRecord, writerSession: string): Promise<Outcome<{ result: AddResult; reclaimed: boolean }>> {
-    const policy = (reclaim: boolean): PrunePolicy => ({ writerSession, keep: this.keep, reclaim });
+    const policy = (reclaim: boolean): PrunePolicy => this.policy(writerSession, reclaim);
     let result: AddResult;
     let reclaimed = false;
     try {
@@ -446,12 +510,12 @@ export class StoreProjectRepository implements ProjectRepository {
         journal.clear(projectId, sessionId);
         continue;
       }
-      const versions = await this.opts.recovery.versions(projectId);
+      const versions = (await this.storedVersions(projectId)) ?? [];
       if (this.storedElsewhere(slot.entry, saved?.ok ? saved.value.checksum : null, versions)) journal.clear(projectId, sessionId);
     }
   }
 
-  async save(token: WriteToken, text: string, revision: number): Promise<Outcome<ProjectSummaryInfo>> {
+  async save(token: WriteToken, text: string, revision: number, options: SaveOptions = {}): Promise<Outcome<SaveResult>> {
     const refused = writeRefusal(token);
     if (refused) return { ok: false, error: refused };
     const id = token.projectId;
@@ -465,32 +529,24 @@ export class StoreProjectRepository implements ProjectRepository {
         if (existing.savedSessionId === token.sessionId && existing.savedRevision !== undefined && revision < existing.savedRevision) {
           throw new PersistenceError('STALE_REVISION', `save revision ${revision} is older than this session's last save (${existing.savedRevision})`);
         }
-        // This session's own autosaves are newer work than an explicit save at a lower revision.
-        const ownNewer = (await this.opts.recovery.versions(id)).some((v) => v.sessionId === token.sessionId && v.revision > revision);
-        if (ownNewer) throw new PersistenceError('STALE_REVISION', `save revision ${revision} is older than this session's stored autosave`);
+        // This session's own autosaves are newer work than an explicit save at a lower revision. If the recovery
+        // database cannot be read, the check cannot run; the newer autosaves stay stored either way, so the save proceeds.
+        const stored = await this.storedVersions(id);
+        if (stored?.some((v) => v.sessionId === token.sessionId && v.revision > revision)) {
+          throw new PersistenceError('STALE_REVISION', `save revision ${revision} is older than this session's stored autosave`);
+        }
         const current = readProjectText(existing.text, this.maxBytes);
+        let previousVersion: PreviousVersion = 'none';
         if (!current.ok) {
           if (current.error.code === 'NEWER_FORMAT') throw current.error;
-          // Keep the unreadable record before it is replaced. If the copy cannot be kept, the save is refused.
-          await this.keepDamaged({ projectId: id, origin: 'project', revision: null, savedAt: existing.updatedAt, text: existing.text, error: current.error });
-        }
-        // A readable file that this save replaces is kept as a 'file' copy, so no save from any session drops
-        // content silently. It is history, not offered on open. If the copy cannot be stored, the save is refused
-        // and the file stays.
-        if (current.ok && current.value.checksum !== parsed.value.checksum) {
-          const replaced = await this.storeVersion(
-            {
-              projectId: id,
-              sessionId: existing.savedSessionId ?? '',
-              revision: existing.savedRevision ?? 0,
-              checksum: current.value.checksum,
-              savedAt: existing.updatedAt,
-              text: existing.text,
-              origin: 'file',
-            },
-            token.sessionId,
-          );
-          if (!replaced.ok) throw replaced.error;
+          // Keep the unreadable record before it is replaced. If it cannot be kept, the save is refused unless the user chose otherwise.
+          const kept = await this.tryKeepDamaged({ projectId: id, origin: 'project', revision: null, savedAt: existing.updatedAt, text: existing.text, error: current.error });
+          previousVersion = this.previousOutcome(kept, options);
+        } else if (current.value.checksum !== parsed.value.checksum) {
+          // A readable file that this save replaces is kept as a 'file' copy, so no save from any session drops
+          // content silently. It is history, not offered on open.
+          const replaced = await this.keepReplaced(id, existing, current.value.checksum, token.sessionId, stored);
+          previousVersion = replaced === 'stored' ? 'kept' : replaced === 'already-stored' ? 'already-stored' : this.previousOutcome(false, options);
         }
         const savedAt = parsed.value.savedAt ?? this.opts.now();
         // One write: the text, the revision, the checksum and the session together.
@@ -504,8 +560,51 @@ export class StoreProjectRepository implements ProjectRepository {
           savedSessionId: token.sessionId,
         });
         this.clearAfterSave(id, token.sessionId, revision, parsed.value.checksum);
-        return summaryOf(id, existing.name, savedAt, text);
+        return { ...summaryOf(id, existing.name, savedAt, text), previousVersion };
       }),
+    );
+  }
+
+  /**
+   * Stores the file copy of the replaced content. 'already-stored' when identical history is already kept: a file
+   * copy with that content. An autosave with the same content does not count, because its own session's pruning
+   * may remove it, and then the replaced file would be lost. 'failed' when it could not be stored.
+   */
+  private async keepReplaced(
+    id: string,
+    existing: { updatedAt: string; savedSessionId?: string; savedRevision?: number; text: string },
+    checksum: string,
+    writerSession: string,
+    stored: readonly StoredVersion[] | null,
+  ): Promise<'stored' | 'already-stored' | 'failed'> {
+    if (stored?.some((v) => v.origin === 'file' && v.checksum === checksum)) return 'already-stored';
+    const replaced = await this.storeVersion(
+      {
+        projectId: id,
+        sessionId: existing.savedSessionId ?? '',
+        revision: existing.savedRevision ?? 0,
+        checksum,
+        savedAt: existing.updatedAt,
+        text: existing.text,
+        origin: 'file',
+      },
+      writerSession,
+    );
+    if (!replaced.ok) return 'failed';
+    // A duplicate file copy means identical history is already kept; a stale result cannot happen for file copies.
+    return replaced.value.result.stored ? 'stored' : 'already-stored';
+  }
+
+  /**
+   * What a save reports when the replaced content could not be kept as history. Refused by default, with nothing
+   * written; accepted, and reported as not kept, when the user asked for replaceWithoutHistory.
+   */
+  private previousOutcome(kept: boolean, options: SaveOptions): PreviousVersion {
+    if (kept) return 'kept';
+    if (options.replaceWithoutHistory) return 'not-kept';
+    throw new PersistenceError(
+      'HISTORY_UNAVAILABLE',
+      'The previous version cannot be kept as history (there is no room, or the recovery database is unavailable), so nothing was saved. Save anyway?',
     );
   }
 

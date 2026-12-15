@@ -20,6 +20,7 @@ import {
 import { FaultyRecoveryStore } from '../src/testing';
 import { issueWriteToken } from '../src/token';
 import { openDB } from 'idb';
+import type { RecoveryCandidate } from '../src/repository';
 import type { WriteToken } from '../src/index';
 
 const DB_NAME = 'persistence-e2e';
@@ -37,6 +38,8 @@ interface Current {
 
 let repo: ProjectRepository | null = null;
 let current: Current | null = null;
+/** The unsaved copies the current page was offered at open, so a test can recover one by id. */
+let offered: readonly RecoveryCandidate[] = [];
 /** The fault wrapper around the recovery store, so a test can make autosave and recovery writes fail. */
 let faulty: FaultyRecoveryStore | null = null;
 /** Revisions for the timing autosaves. They only need to be above this session's earlier autosaves. */
@@ -108,12 +111,13 @@ async function open(projectId: string, useRecovery = false) {
     unbind = bindPageLifecycle(controller, document, window);
   }
   current = { session: session.value, store, controller, projectId, unbind };
+  offered = opened.copies;
   return {
     ok: true,
     mode: session.value.mode,
     saved: opened.saved.status === 'ok' ? { status: 'ok', name: opened.saved.project.document.name } : { status: 'unreadable', code: opened.saved.error.code },
     recovery: opened.recovery ? { revision: opened.recovery.revision, name: opened.recovery.project.document.name, reason: opened.recovery.reason } : null,
-    copies: opened.copies.map((c) => ({ name: c.project.document.name, sessionId: c.sessionId, revision: c.revision, savedAt: c.savedAt, source: c.source })),
+    copies: opened.copies.map((c) => ({ id: c.id, name: c.project.document.name, sessionId: c.sessionId, revision: c.revision, savedAt: c.savedAt, source: c.source })),
     journal: opened.journal,
     unreadableVersions: opened.unreadableVersions.map((v) => ({ revision: v.revision, code: v.error.code })),
     notes: opened.notes,
@@ -177,9 +181,28 @@ async function flush() {
   return s.status === 'failed' ? { status: s.status, code: s.reason.code } : { status: s.status, revision: s.revision };
 }
 
-async function save() {
-  const r = await needCurrent().session.save();
-  return r.ok ? { ok: true, sizeBytes: r.value.sizeBytes } : describeError(r.error);
+async function save(options?: { replaceWithoutHistory?: boolean }) {
+  const r = await needCurrent().session.save(options ?? {});
+  return r.ok ? { ok: true, sizeBytes: r.value.sizeBytes, previousVersion: r.value.previousVersion } : describeError(r.error);
+}
+
+/** Discards one offered copy by its id. Needs the writer token; the other copies stay. */
+async function discardCopy(copyId: string) {
+  const token = needCurrent().session.writeToken;
+  if (token === null) return { ok: false, code: 'READ_ONLY', message: 'this tab is read-only', retryable: false };
+  const r = await needRepo().discardCopy(token, copyId);
+  return r.ok ? { ok: true } : describeError(r.error);
+}
+
+/** Recovers one offered copy into the open document, as the user does by choosing it. The autosave then stores it. */
+async function recoverCopy(copyId: string) {
+  const copy = offered.find((c) => c.id === copyId);
+  if (!copy) return { ok: false, code: 'NOT_FOUND', message: `no offered copy ${copyId}`, retryable: false };
+  const doc = copy.project.document;
+  await needCurrent().store.transact('Recover copy', 'user', (draft) => {
+    Object.assign(draft, doc);
+  });
+  return { ok: true, name: needCurrent().store.document.name, revision: needCurrent().store.revision };
 }
 
 function documentJson(): string {
@@ -325,6 +348,8 @@ const harness = {
   autosaveState,
   flush,
   save,
+  discardCopy,
+  recoverCopy,
   documentJson,
   close,
   journalPresent,

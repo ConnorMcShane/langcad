@@ -21,6 +21,8 @@ import { readProjectText } from '../src/validate';
 import { docText } from './helpers';
 
 const STEPS = 40;
+/** The test-only lower limit on other sessions' copies. Production uses OTHER_SESSION_COPIES_LIMIT. */
+const LOW_OTHERS_LIMIT = 3;
 const FAST_SEQUENCES = 200;
 const FULL_SEQUENCES = Number(process.env.MODEL_SEQUENCES ?? '0');
 const SEQUENCES = FULL_SEQUENCES > 0 ? FULL_SEQUENCES : FAST_SEQUENCES;
@@ -35,7 +37,7 @@ interface Item {
   readonly checksum: string;
   readonly kind: Kind;
   /** null while the item is expected to stay recoverable; otherwise the documented reason it may go. */
-  resolved: 'superseded' | 'file' | 'capped' | 'discarded' | null;
+  resolved: 'superseded' | 'file' | 'capped' | 'discarded' | 'replaced' | null;
 }
 
 interface Writer {
@@ -77,6 +79,7 @@ const STEP_WEIGHTS: [string, number][] = [
   ['journalFault', 3],
   ['reclaimOnly', 2],
   ['discardCopy', 3],
+  ['recoveryDown', 3],
 ];
 const NEEDS_WRITER = new Set(['edit', 'autosave', 'journal', 'save', 'crash', 'discard', 'recover', 'discardCopy']);
 
@@ -112,7 +115,7 @@ class ModelFailure extends Error {}
 class Sequence {
   /** Notices the repository gave during the current step. */
   notices: RecoveryNotice[] = [];
-  readonly h: MemoryRepositoryHandle = createMemoryRepository({ onNotice: (n) => this.notices.push(n) });
+  readonly h: MemoryRepositoryHandle;
   readonly items: Item[] = [];
   /** Checksums of content that has been the saved file at some point. That content is history, not an unsaved copy. */
   readonly everSaved = new Set<string>();
@@ -123,10 +126,15 @@ class Sequence {
   /** Session ids come from a seeded generator, so the settle order (sorted by session id) reproduces from the seed. */
   private readonly sessionRng: () => number;
   private id = '';
-  stats = { steps: 0, offered: 0, resolved: { superseded: 0, file: 0, capped: 0, discarded: 0 }, quota: 0 };
+  stats = { steps: 0, offered: 0, resolved: { superseded: 0, file: 0, capped: 0, discarded: 0, replaced: 0 }, quota: 0 };
 
-  constructor(readonly seed: number) {
+  constructor(
+    readonly seed: number,
+    /** The limit on other sessions' copies for this sequence. Production's value, or a lower test-only one. */
+    readonly othersLimit: number = OTHER_SESSION_COPIES_LIMIT,
+  ) {
     this.sessionRng = rngFor(seed + 1_000_003);
+    this.h = createMemoryRepository({ onNotice: (n) => this.notices.push(n), otherCopiesLimit: othersLimit });
   }
 
   private mintSession(): string {
@@ -182,9 +190,26 @@ class Sequence {
       const ownLimit = policy.reclaim ? RECLAIM_KEEP : policy.keep;
       if (ownCount > ownLimit) this.anomalies.push(`${ownCount} of the writer's autosaves kept, over the limit of ${ownLimit}`);
       const otherCount = after.filter((v) => v.origin !== 'file' && !isOwn(v)).length;
-      if (otherCount > OTHER_SESSION_COPIES_LIMIT) this.anomalies.push(`${otherCount} other sessions' copies kept, over the limit of ${OTHER_SESSION_COPIES_LIMIT}`);
+      if (otherCount > this.othersLimit) this.anomalies.push(`${otherCount} other sessions' copies kept, over the limit of ${this.othersLimit}`);
       const files = after.filter((v) => v.origin === 'file').length;
       if (files > FILE_COPIES_KEPT) this.anomalies.push(`${files} file copies kept, over the limit of ${FILE_COPIES_KEPT}`);
+      return result;
+    };
+    // A writer's open applies the same limits. Its removals are checked the same way as an add's.
+    const prune = store.prune.bind(store);
+    store.prune = async (projectId, policy: PrunePolicy) => {
+      const before = await this.h.recovery.versions(projectId);
+      const result = await prune(projectId, policy);
+      const after = await this.h.recovery.versions(projectId);
+      const kept = new Set(after.map((v) => v.seq));
+      for (const v of before) {
+        if (kept.has(v.seq)) continue;
+        const kind = v.origin === 'file' ? 'file' : v.sessionId === policy.writerSession ? 'own' : 'other';
+        this.removals.push({ seq: v.seq, checksum: v.checksum, sessionId: v.sessionId, by: 'add', kind });
+        if (kind === 'other' && !result.removedOthers.some((r) => r.checksum === v.checksum)) this.anomalies.push("another session's copy was removed at open without being reported");
+      }
+      const otherCount = after.filter((v) => v.origin !== 'file' && v.sessionId !== policy.writerSession).length;
+      if (otherCount > this.othersLimit) this.anomalies.push(`${otherCount} other sessions' copies kept at open, over the limit of ${this.othersLimit}`);
       return result;
     };
     const deleteSession = store.deleteSessionVersions.bind(store);
@@ -322,13 +347,46 @@ class Sequence {
       }
       case 'save': {
         if (!w) return;
-        const r = await repo.save(w.token, w.current, w.rev);
-        this.trace.push(`save rev=${w.rev} ${r.ok ? 'written' : `failed ${r.error.code}`}`);
+        const before = await this.state();
+        const withoutHistory = rng() < 0.3;
+        const r = await repo.save(w.token, w.current, w.rev, withoutHistory ? { replaceWithoutHistory: true } : {});
+        this.trace.push(`save rev=${w.rev}${withoutHistory ? ' replaceWithoutHistory' : ''} ${r.ok ? `written, previous ${r.value.previousVersion}` : `failed ${r.error.code}`}`);
         if (r.ok) {
           const checksum = checksumOf(w.current);
           this.everSaved.add(checksum);
           this.items.push({ session: w.session, rev: w.rev, checksum, kind: 'save', resolved: null });
+          // The user chose to replace content that could not be kept: it loses its protection, as the user chose.
+          if (r.value.previousVersion === 'not-kept' && before.savedChecksum !== null) {
+            for (const item of this.items) {
+              if (item.resolved === null && item.checksum === before.savedChecksum) {
+                item.resolved = 'replaced';
+                this.stats.resolved.replaced += 1;
+              }
+            }
+          }
+          return;
         }
+        // Only a refusal for lack of history is expected here. It must write nothing, and it must not refuse when
+        // the replaced content is already stored as a copy.
+        if (r.error.code === 'HISTORY_UNAVAILABLE') {
+          const after = await this.state();
+          // With the recovery database unavailable, the save cannot see the stored copy, so refusing is correct there.
+          const readable = !h.faulty.unavailable;
+          if (readable && before.savedChecksum !== null && before.versions.some((v) => v.origin === 'file' && v.checksum === before.savedChecksum)) {
+            this.anomalies.push('a save was refused although the replaced content is already kept as a history copy');
+          }
+          const same =
+            after.savedChecksum === before.savedChecksum &&
+            after.savedRevision === before.savedRevision &&
+            after.savedSessionId === before.savedSessionId &&
+            after.versions.length === before.versions.length;
+          if (!same) this.anomalies.push('a refused save changed the store');
+        }
+        return;
+      }
+      case 'recoveryDown': {
+        h.faulty.unavailable = !h.faulty.unavailable;
+        this.trace.push(`recovery database ${h.faulty.unavailable ? 'unavailable' : 'back'}`);
         return;
       }
       case 'crash': {
@@ -347,7 +405,7 @@ class Sequence {
         this.offers = opened.value.copies.map((c) => ({ id: c.id, sessionId: c.sessionId, checksum: c.checksum, text: c.text }));
         this.everSaved.add(checksumOf(opened.value.saved.text));
         this.trace.push(`reopen as ${session.slice(0, 4)}, offers ${this.offers.length}`);
-        this.lastOpenCopies = opened.value.copies.map((c) => ({ checksum: c.checksum, savedAt: c.savedAt, sessionId: c.sessionId, revision: c.revision }));
+        this.lastOpenCopies = h.faulty.unavailable ? null : opened.value.copies.map((c) => ({ checksum: c.checksum, savedAt: c.savedAt, sessionId: c.sessionId, revision: c.revision }));
         this.lastOpenStep = i;
         return;
       }
@@ -355,7 +413,7 @@ class Sequence {
         const opened = await repo.open(this.id);
         if (!opened.ok) throw new Error(`read-only open failed: ${opened.error.code}`);
         this.trace.push(`read-only open, offers ${opened.value.copies.length}`);
-        this.lastOpenCopies = opened.value.copies.map((c) => ({ checksum: c.checksum, savedAt: c.savedAt, sessionId: c.sessionId, revision: c.revision }));
+        this.lastOpenCopies = h.faulty.unavailable ? null : opened.value.copies.map((c) => ({ checksum: c.checksum, savedAt: c.savedAt, sessionId: c.sessionId, revision: c.revision }));
         this.lastOpenStep = i;
         return;
       }
@@ -462,7 +520,16 @@ class Sequence {
     for (const item of this.items) {
       if (item.resolved !== null) continue;
       if (this.recoverable(item.checksum, after)) continue;
-      const superseded = this.items.some((j) => j !== item && j.session === item.session && j.rev >= item.rev);
+      // The per-project limit on other sessions' copies: removed only when reported through onNotice. The store's
+      // notice is its own statement of the reason, so this is checked before the newer-work rule.
+      // Identical content is one copy: the notice may name another session's copy of the same content, which was the last one.
+      if (item.kind !== 'save' && this.notices.some((n) => n.removed.some((r) => r.checksum === item.checksum))) {
+        item.resolved = 'capped';
+        this.stats.resolved.capped += 1;
+        continue;
+      }
+      // Newer work of the same session that is still stored: this copy was superseded by it.
+      const superseded = this.items.some((j) => j !== item && j.session === item.session && j.rev >= item.rev && this.recoverable(j.checksum, after));
       if (superseded) {
         item.resolved = 'superseded';
         this.stats.resolved.superseded += 1;
@@ -473,12 +540,6 @@ class Sequence {
       if (this.everSaved.has(item.checksum) && this.removals.some((r) => r.kind === 'file' && r.checksum === item.checksum)) {
         item.resolved = 'file';
         this.stats.resolved.file += 1;
-        continue;
-      }
-      // The per-project limit on other sessions' copies: removed only when reported through onNotice.
-      if (item.kind !== 'save' && this.notices.some((n) => n.removed.some((r) => r.checksum === item.checksum && r.sessionId === item.session && r.revision === item.rev))) {
-        item.resolved = 'capped';
-        this.stats.resolved.capped += 1;
         continue;
       }
       // The user discarded a stored copy of this content, in this step. Once-saved content has no other protection
@@ -515,26 +576,40 @@ class Sequence {
   }
 }
 
-async function runSequence(seed: number): Promise<Sequence> {
-  const seq = new Sequence(seed);
+async function runSequence(seed: number, othersLimit: number): Promise<Sequence> {
+  const seq = new Sequence(seed, othersLimit);
   await seq.run(STEPS);
   return seq;
 }
 
+/** Runs the seeds of one range with one limit on other sessions' copies, and prints the totals. */
+async function runRange(othersLimit: number, label: string) {
+  const totals = { steps: 0, offered: 0, superseded: 0, file: 0, capped: 0, discarded: 0, replaced: 0 };
+  for (let seed = FIRST_SEED; seed < FIRST_SEED + SEQUENCES; seed++) {
+    const seq = await runSequence(seed, othersLimit);
+    totals.steps += seq.stats.steps;
+    totals.offered += seq.stats.offered;
+    totals.superseded += seq.stats.resolved.superseded;
+    totals.file += seq.stats.resolved.file;
+    totals.capped += seq.stats.resolved.capped;
+    totals.discarded += seq.stats.resolved.discarded;
+    totals.replaced += seq.stats.resolved.replaced;
+  }
+  console.log(`model ${label}: seeds ${FIRST_SEED}..${FIRST_SEED + SEQUENCES - 1}, ${SEQUENCES} sequences, limit ${othersLimit}, ${totals.steps} steps, ${totals.offered} offer checks, resolved: superseded ${totals.superseded}, file history ${totals.file}, capped ${totals.capped}, discarded ${totals.discarded}, replaced ${totals.replaced}`);
+  return totals;
+}
+
 describe('randomised sessions keep stored content recoverable', () => {
   it(`runs ${SEQUENCES} seeded sequences of ${STEPS} steps with no violation`, async () => {
-    const totals = { steps: 0, offered: 0, superseded: 0, file: 0, capped: 0, discarded: 0 };
-    for (let seed = FIRST_SEED; seed < FIRST_SEED + SEQUENCES; seed++) {
-      const seq = await runSequence(seed);
-      totals.steps += seq.stats.steps;
-      totals.offered += seq.stats.offered;
-      totals.superseded += seq.stats.resolved.superseded;
-      totals.file += seq.stats.resolved.file;
-      totals.capped += seq.stats.resolved.capped;
-      totals.discarded += seq.stats.resolved.discarded;
-    }
-    console.log(`model: seeds ${FIRST_SEED}..${FIRST_SEED + SEQUENCES - 1}, ${SEQUENCES} sequences, ${totals.steps} steps, ${totals.offered} offer checks, resolved: superseded ${totals.superseded}, file history ${totals.file}, capped ${totals.capped}, discarded ${totals.discarded}`);
+    const totals = await runRange(OTHER_SESSION_COPIES_LIMIT, 'production limit');
     expect(totals.steps).toBe(SEQUENCES * STEPS);
+  }, 900_000);
+
+  it(`runs ${SEQUENCES} seeded sequences with a test-only limit of ${LOW_OTHERS_LIMIT}, so the cap is reached`, async () => {
+    const totals = await runRange(LOW_OTHERS_LIMIT, 'low limit');
+    expect(totals.steps).toBe(SEQUENCES * STEPS);
+    // The cap must actually be exercised, or this run proves nothing about it.
+    expect(totals.capped).toBeGreaterThan(0);
   }, 900_000);
 
   it('a failing seed is reported by number, with its trace', async () => {

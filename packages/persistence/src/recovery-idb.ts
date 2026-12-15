@@ -8,7 +8,7 @@
 
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 import { PersistenceError, toPersistenceError } from './result';
-import { decideAdd, duplicateOf, removedCopy, revisionAfterDuplicate, versionsToPrune, type AddResult, type DamagedRecord, type PrunePolicy, type RecoveryStore, type StoredVersion, type VersionRecord } from './recovery-store';
+import { decideAdd, duplicateOf, removedCopy, revisionAfterDuplicate, versionsToPrune, type AddResult, type DamagedRecord, type PruneResult, type PrunePolicy, type RecoveryStore, type StoredVersion, type VersionRecord } from './recovery-store';
 
 interface RecoverySchema extends DBSchema {
   versions: { key: number; value: StoredVersion; indexes: { byProject: string } };
@@ -91,6 +91,15 @@ export class IndexedDbRecoveryStore implements RecoveryStore {
     for (const seq of plan.seqs) await store.delete(seq);
     await tx.done;
     return { stored: true, pruned: plan.seqs.length, removedOthers: plan.removedOthers.map(removedCopy), removedOthersReason: plan.removedOthersReason };
+  }
+
+  async prune(projectId: string, policy: PrunePolicy): Promise<PruneResult> {
+    const tx = this.db.transaction(['versions'], 'readwrite');
+    const store = tx.objectStore('versions');
+    const plan = versionsToPrune(await store.index('byProject').getAll(projectId), policy);
+    for (const seq of plan.seqs) await store.delete(seq);
+    await tx.done;
+    return { pruned: plan.seqs.length, removedOthers: plan.removedOthers.map(removedCopy), removedOthersReason: plan.removedOthersReason };
   }
 
   async deleteVersion(projectId: string, seq: number): Promise<boolean> {

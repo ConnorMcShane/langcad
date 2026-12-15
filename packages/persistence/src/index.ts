@@ -18,6 +18,9 @@ export {
   type SavedState,
   type RecoveryCandidate,
   type RecoveryNotice,
+  type SaveOptions,
+  type SaveResult,
+  type PreviousVersion,
   type ExportedFile,
   StoreProjectRepository,
   createIndexedDbRepository,
@@ -37,6 +40,7 @@ export {
   RECLAIM_KEEP,
   FILE_COPIES_KEPT,
   OTHER_SESSION_COPIES_LIMIT,
+  type PruneResult,
 } from './recovery-store';
 export { openRecoveryDatabase, IndexedDbRecoveryStore } from './recovery-idb';
 

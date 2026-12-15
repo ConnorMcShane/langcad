@@ -5,7 +5,7 @@
 import { STORAGE_PREFIX } from '@cad/config';
 import type { Clock } from './clock';
 import { AutosaveController, type AutosaveNotice, type AutosaveOptions, type DocumentSource } from './autosave';
-import type { ProjectRepository, OpenedProject, ProjectSummaryInfo } from './repository';
+import type { ProjectRepository, OpenedProject, SaveOptions, SaveResult } from './repository';
 import { failure, ok, PersistenceError, type Outcome } from './result';
 import type { JournalWrite } from './journal';
 import type { WriterLease, WriterLocks } from './locks';
@@ -131,15 +131,18 @@ export class ProjectSession {
     return probe.ok && probe.value.checksum === saved.project.checksum;
   }
 
-  /** Explicit save of the attached document. Serialised with autosave. Refused for a read-only session. */
-  async save(): Promise<Outcome<ProjectSummaryInfo>> {
+  /**
+   * Explicit save of the attached document. Serialised with autosave. Refused for a read-only session.
+   * Refused with HISTORY_UNAVAILABLE when the previous version cannot be kept, unless `replaceWithoutHistory` is set.
+   */
+  async save(options: SaveOptions = {}): Promise<Outcome<SaveResult>> {
     if (this.closed) return failure('UNKNOWN', 'the session is closed');
     if (this.mode.kind !== 'writer' || this.token === null) return readOnlyFailure(this.mode);
     if (!this.controller) return failure('UNKNOWN', 'attach a document before saving');
     const token = this.token;
-    let summary: ProjectSummaryInfo | null = null;
+    let summary: SaveResult | null = null;
     const result = await this.controller.saveExplicitly(async (revision, text) => {
-      const saved = await this.repository.save(token, text, revision);
+      const saved = await this.repository.save(token, text, revision, options);
       if (saved.ok) summary = saved.value;
       return saved.ok ? ok(undefined) : saved;
     });

@@ -1,6 +1,6 @@
 // In-memory RecoveryStore with the same rules as the IndexedDB one. Used by unit tests and by the
 // testing entry point.
-import { decideAdd, duplicateOf, removedCopy, revisionAfterDuplicate, versionsToPrune, type AddResult, type DamagedRecord, type PrunePolicy, type RecoveryStore, type StoredVersion, type VersionRecord } from './recovery-store';
+import { decideAdd, duplicateOf, removedCopy, revisionAfterDuplicate, versionsToPrune, type AddResult, type DamagedRecord, type PruneResult, type PrunePolicy, type RecoveryStore, type StoredVersion, type VersionRecord } from './recovery-store';
 
 export class MemoryRecoveryStore implements RecoveryStore {
   private all: StoredVersion[] = [];
@@ -29,6 +29,16 @@ export class MemoryRecoveryStore implements RecoveryStore {
     const drop = new Set(plan.seqs);
     this.all = this.all.filter((v) => !drop.has(v.seq));
     return { stored: true, pruned: drop.size, removedOthers: plan.removedOthers.map(removedCopy), removedOthersReason: plan.removedOthersReason };
+  }
+
+  async prune(projectId: string, policy: PrunePolicy): Promise<PruneResult> {
+    const plan = versionsToPrune(
+      this.all.filter((v) => v.projectId === projectId),
+      policy,
+    );
+    const drop = new Set(plan.seqs);
+    this.all = this.all.filter((v) => !drop.has(v.seq));
+    return { pruned: drop.size, removedOthers: plan.removedOthers.map(removedCopy), removedOthersReason: plan.removedOthersReason };
   }
 
   async deleteVersion(projectId: string, seq: number): Promise<boolean> {

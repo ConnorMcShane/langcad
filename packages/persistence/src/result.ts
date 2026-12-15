@@ -25,6 +25,11 @@ export type StorageErrorCode =
   | 'READ_ONLY'
   /** A write would replace a newer recovery revision with an older one. */
   | 'STALE_REVISION'
+  /**
+   * Saving over a file with different content needs its previous version kept as history, and there is no room
+   * or the recovery database is unavailable. Nothing was written. Save again with replaceWithoutHistory to save anyway.
+   */
+  | 'HISTORY_UNAVAILABLE'
   | 'UNKNOWN';
 
 export class PersistenceError extends Error {

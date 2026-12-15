@@ -302,4 +302,66 @@ test.describe('persistence in Chromium', () => {
     expect(again.copies[1]).toMatchObject({ sessionId: 'dead-a', revision: 12, source: 'version' });
     await call(page, 'close');
   });
+
+  /** Types and flushes n edits: each one is an autosave in this tab, as a user typing would make it. */
+  async function typeAndFlush(page: Page, n: number, prefix: string): Promise<void> {
+    for (let i = 1; i <= n; i++) {
+      await call(page, 'editModel', `${prefix}${i}`);
+      expect(await call(page, 'flush')).toMatchObject({ status: 'saved' });
+    }
+  }
+
+  test('R5 in Chromium: an ignored offer survives 50 autosaves in another tab, and discarding it by id removes only that copy', async ({ page }) => {
+    await boot(page);
+    const { id } = await call<{ id: string }>(page, 'create', 'Part');
+    // A crashed tab left three autosaves. Nothing is recovered from them on the next open.
+    await call(page, 'seedDeadSession', id, 'dead-a', 3, 'A');
+    const offered = await call<any>(page, 'open', id);
+    expect(offered).toMatchObject({ ok: true, mode: { kind: 'writer' } });
+    expect(offered.copies[0]).toMatchObject({ name: 'A3', sessionId: 'dead-a', revision: 3 });
+    // The offer is ignored: this tab works on the saved file and autosaves 50 times.
+    await typeAndFlush(page, 50, 'L');
+    await call(page, 'close');
+
+    // Reopen: the crashed tab's newest copy is still offered, and the newest copy comes first.
+    const again = await call<any>(page, 'open', id);
+    expect(again).toMatchObject({ ok: true, mode: { kind: 'writer' } });
+    expect(again.copies[0]).toMatchObject({ name: 'L50' });
+    const dead = again.copies.find((c: { name: string }) => c.name === 'A3');
+    expect(dead).toMatchObject({ sessionId: 'dead-a', revision: 3 });
+
+    // Discard that one copy by id. The other copies stay.
+    expect(await call(page, 'discardCopy', dead.id)).toEqual({ ok: true });
+    await call(page, 'close');
+    const after = await call<any>(page, 'open', id);
+    const names = after.copies.map((c: { name: string }) => c.name);
+    expect(names).not.toContain('A3');
+    expect(names[0]).toBe('L50');
+    expect(names.length).toBeGreaterThan(1);
+    await call(page, 'close');
+  });
+
+  test('R5 in Chromium: the same offer, recovered after 50 autosaves, is stored by this tab and is no longer offered from the crashed tab', async ({ page }) => {
+    await boot(page);
+    const { id } = await call<{ id: string }>(page, 'create', 'Part');
+    await call(page, 'seedDeadSession', id, 'dead-a', 3, 'A');
+    expect(await call(page, 'open', id)).toMatchObject({ ok: true, mode: { kind: 'writer' } });
+    await typeAndFlush(page, 50, 'L');
+    await call(page, 'close');
+
+    const again = await call<any>(page, 'open', id);
+    const dead = again.copies.find((c: { name: string }) => c.name === 'A3');
+    expect(dead).toBeDefined();
+    expect(await call(page, 'recoverCopy', dead.id)).toMatchObject({ ok: true, name: 'A3' });
+    expect(await call(page, 'flush')).toMatchObject({ status: 'saved' });
+    await call(page, 'close');
+
+    // The recovered content is now this tab's own copy: offered once, from this session, and the saved file is untouched.
+    const after = await call<any>(page, 'open', id);
+    const a3 = after.copies.filter((c: { name: string }) => c.name === 'A3');
+    expect(a3).toHaveLength(1);
+    expect(a3[0].sessionId).not.toBe('dead-a');
+    expect(after.saved).toEqual({ status: 'ok', name: 'Part' });
+    await call(page, 'close');
+  });
 });

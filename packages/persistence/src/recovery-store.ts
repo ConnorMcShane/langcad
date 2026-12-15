@@ -65,6 +65,18 @@ export interface PrunePolicy {
   readonly writerSession: string;
   readonly keep: number;
   readonly reclaim: boolean;
+  /**
+   * The limit on other sessions' copies. Unset in production, which uses OTHER_SESSION_COPIES_LIMIT. Only the
+   * test harness sets it, so the cap can be reached by a short random sequence.
+   */
+  readonly othersLimit?: number;
+}
+
+/** The result of a prune on its own (a writer opening a project), with the same reporting as an add. */
+export interface PruneResult {
+  readonly pruned: number;
+  readonly removedOthers: readonly RemovedCopy[];
+  readonly removedOthersReason: 'cap' | 'reclaim' | null;
 }
 
 export interface DamagedRecord {
@@ -83,6 +95,8 @@ export interface DamagedRecord {
 
 export interface RecoveryStore {
   addVersion(rec: VersionRecord, policy: PrunePolicy): Promise<AddResult>;
+  /** Applies the prune rules to a project without adding anything. A writer runs it when it opens. */
+  prune(projectId: string, policy: PrunePolicy): Promise<PruneResult>;
   /** Removes one version by its store sequence number, if it belongs to the project. Returns whether it was removed. */
   deleteVersion(projectId: string, seq: number): Promise<boolean>;
   /** Every version of a project, oldest first. */
@@ -198,7 +212,7 @@ export function versionsToPrune(existing: readonly StoredVersion[], policy: Prun
     }
   }
   const remaining = others.filter((v) => !dropped.has(v));
-  const excess = remaining.length - OTHER_SESSION_COPIES_LIMIT;
+  const excess = remaining.length - (policy.othersLimit ?? OTHER_SESSION_COPIES_LIMIT);
   if (excess > 0) {
     const candidates = [
       ...remaining.filter((v) => !newest.has(v) && v !== pinned).sort(byTime),

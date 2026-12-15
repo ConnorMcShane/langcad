@@ -239,7 +239,8 @@ describe('project repository (memory stores)', () => {
     await h.projects.saveProject({ id, name: 'Protected', updatedAt: 'x', text: corrupt });
     h.faulty.failWith = 'QUOTA_EXCEEDED';
     const refused = await h.repository.save(token, docText(id, 'New'), 1);
-    expect(!refused.ok && refused.error.code).toBe('QUOTA_EXCEEDED');
+    // Round 5: the refusal is typed. The previous version could not be kept, so nothing was written.
+    expect(!refused.ok && refused.error.code).toBe('HISTORY_UNAVAILABLE');
     expect((await h.projects.loadProject(id))?.text).toBe(corrupt);
   });
 
