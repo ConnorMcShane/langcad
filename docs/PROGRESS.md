@@ -10,10 +10,10 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P2-01b solver in the document | `worktree-agent-a2d58ea228996ae9a` b304a07 | `reviewer` | review |
-| OPS-01, OPS-02 | own worktree | `implementer` | free test ports per run, saved settings migration, true privacy wording |
-| P2-02 feature tree | `worktree-agent-afee2cd09f866e3ab` 9ea6703 | reviewer `a75d483c882729d38` | re-check of picking and restored tests, then merge; visual leftovers go to P2-02b |
-| P2-03a saving | `worktree-agent-af3825a03bfdb7b9d`, was 9cc8716 | author `af3825a03bfdb7b9d`, then reviewer `abcb7e53259182c27` | reworking how copies are identified (ADR-011), with a randomised no-loss test |
+| P2-01b solver in the document | `worktree-agent-a2d58ea228996ae9a`, was b304a07 | author `a2d58ea228996ae9a`, then reviewer `af546a17a51a4937f` | fixing: transient failures cached, counters, internal tangency, plain wording |
+| OPS-01, OPS-02 | `ops-01-02-ports-migrate-copy` 679d304 | `reviewer` | review |
+| P3-05 Dimension tool, grouped toolbar | own worktree `agent-a803a81febc3e8a81` | `frontend-engineer` | building. Asked for by the user |
+| P2-03a saving | `worktree-agent-af3825a03bfdb7b9d` | author `af3825a03bfdb7b9d`, then reviewer `abcb7e53259182c27` | pruning per session (ADR-011) |
 
 Then: P3-02 once P2-01b is merged; P2-03b once saving is merged.
 
@@ -73,7 +73,7 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | P3-04 | Trim, extend, sketch fillet, offset (interfaces exist in `tools/planned.ts`) | `frontend-engineer` | P3-02 | blocked |
 | P2-01a | Document engine connected to the real kernel worker and viewport, with a sample part and undo/redo | `parametric-engineer` | P0-27 | merged (a0db927), checked in the live app |
 | P2-01b | Solver adapter: map planegcs results to the document contract, including diagnostics and mobility. Also give the contract a status for "checked as stored, not solved", or remove the interim solver. Enforce a hard time limit by restarting the solver worker: single calls can take 2 s. Pass the changed constraint ids so that suspects are useful | `solver-engineer` | P0-25, P2-01a | building |
-| P2-02 | Feature tree, feature dialogs, parameter table, undo and redo in the UI | `frontend-engineer` | P2-01a | fixing review findings |
+| P2-02 | Feature tree, feature dialogs, parameter table, undo and redo in the UI | `frontend-engineer` | P2-01a | merged b95bbf1 |
 | P3-02 | Connect sketch mode to the document and solver: constraints, dimensions, dragging, DOF colours | `frontend-engineer` | P2-01b, P3-01 | blocked |
 | P2-03a | `packages/persistence`: local autosave, recovery, project files | `parametric-engineer` | P0-27 | fixing review findings |
 | P2-03b | Save, open and export in the app; STL and STEP from the kernel | `kernel-engineer` | P2-01a, P2-03a | blocked |
@@ -82,7 +82,11 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | OPS-01 | Free test ports per run | `implementer` | - | building |
 | OPS-02 | Migrate saved settings instead of dropping them; privacy wording true with cloud models | `implementer` | - | building |
 | P2-03c | Take over a project held by a frozen tab: Web Locks `steal`, old token revoked, the old tab's unsaved edits kept as a recovery copy. Two-page Chromium test | `parametric-engineer` | P2-03a | blocked |
-| P2-02b | Feature panel visual pass: fillet and chamfer toolbar icons still look the same in the 250 and 400 px screenshots; parameter names truncated at 250 px and below; "Fade when solid" hardly fades; tooltips clipped at the window edge; icons over the Built badge while renaming; unrounded numbers; repeated red and grey messages; revolve axes to be described and highlighted | `frontend-engineer` | P2-02 | blocked |
+| P2-02b | Feature panel visual pass: fillet and chamfer toolbar icons still look the same in the 250 and 400 px screenshots; parameter names truncated at 250 px and below; "Fade when solid" hardly fades; tooltips clipped at the window edge; icons over the Built badge while renaming; unrounded numbers; repeated red and grey messages; revolve axes to be described and highlighted. Tests: cover a kernel failure marking its feature Failed again, correct the chamfer volume comment in feature-picks.spec.ts (the chamfer follows the tangent chain), and test Cancel during a dialog preview | `frontend-engineer` | P2-02 | ready |
+| P3-05 | Dimension tool (D) and edit box on the label; Onshape-style toolbar, one button per shape with a method dropdown (user request, 2026-12-15) | `frontend-engineer` | P3-01 | building |
+| P3-06 | Constraint tools in the sketch toolbar, as in Onshape: coincident, parallel, perpendicular, tangent, equal, horizontal, vertical, midpoint, symmetric, concentric, fix | `frontend-engineer` | P3-02, P3-05 | blocked |
+| P2-04 | Warn when a cut no longer touches the body; today the hole vanishes and the status still says all features are built | `kernel-engineer` | P2-01b | blocked |
+| OPS-03 | Solver test "300-line chain" fails when the machine is busy (1452 ms against 1000). Measure it in a way that load does not break. Delete the stray `packages/document/tests/units-and-names.test.ts-e` | `solver-engineer` | a free slot | ready |
 | QA-01 | End-to-end: sketch, constrain, extrude, cut, fillet, change a parameter, save, reopen | `qa-engineer` | P2-02, P3-02 | blocked |
 | P6-01 | `packages/ai` types and `apps/server` with llama.cpp, Anthropic and OpenAI adapters | `ai-engineer` | - | merged (c2e0b66) |
 | REL-01 | Licence duties from ADR-007 | `implementer` | before release | blocked |

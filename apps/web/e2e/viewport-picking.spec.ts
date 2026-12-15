@@ -139,7 +139,7 @@ test.describe('viewport picking on the box fixture', () => {
     await frameTop(page);
     await clickWorld(page, [10, -10, 20]);
     await expect.poll(async () => (await hook(page).snapshot()).selection).toEqual(['face:box-hole:0']);
-    await expect(page.getByRole('tabpanel')).toContainText('Face 1');
+    await expect(page.getByRole('tabpanel')).toContainText('Plane face');
     await expect(page.getByRole('tabpanel')).toContainText('Plane');
   });
 
@@ -147,7 +147,7 @@ test.describe('viewport picking on the box fixture', () => {
     await frameIso(page);
     await clickWorld(page, [0, -20, 20]);
     await expect.poll(async () => (await hook(page).snapshot()).selection).toEqual(['edge:box-hole:0']);
-    await expect(page.getByRole('tabpanel')).toContainText('Edge 1');
+    await expect(page.getByRole('tabpanel')).toContainText('Line edge');
 
     // Three pixels off the edge is still inside the 5 px tolerance.
     await page.keyboard.press('Escape');

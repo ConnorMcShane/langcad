@@ -2,7 +2,7 @@
 // knows (mm, cm, m, in) and the value is converted by it. Limits belong here, not in the UI: the kernel's smallest and
 // largest lengths. Output is fixed notation, because the expression language has no exponent form for tiny values.
 
-import { evaluateQuantity, ExpressionError, UNITS, type Dimension } from '@cad/document';
+import { evaluateQuantity, ExpressionError, LENGTH, OTHER_UNIT_KINDS, UNITS, unitProblemText, type Dimension } from '@cad/document';
 
 /** The kernel's length range in mm (packages/kernel/src/validate.ts: MIN_LENGTH, MAX_LENGTH). */
 export const LENGTH_LIMITS_MM = { min: 1e-6, max: 1e6 } as const;
@@ -30,6 +30,8 @@ export function parseLengthMm(text: string): LengthParse {
   // A number followed by a word that is not a unit: name the unit, whatever the parser's own error says.
   const unitWord = /^[-+]?(?:\d+\.?\d*|\.\d+)\s*([A-Za-z]+)$/.exec(src);
   if (unitWord && !Object.prototype.hasOwnProperty.call(UNITS, unitWord[1]!)) {
+    const other = Object.prototype.hasOwnProperty.call(OTHER_UNIT_KINDS, unitWord[1]!) ? OTHER_UNIT_KINDS[unitWord[1]!] : undefined;
+    if (other) return refuse(unitProblemText('WRONG_UNIT', `${unitWord[1]} is a ${other} unit`, LENGTH));
     return refuse(`"${src}" has a unit this does not know (${unitWord[1]}). Lengths take ${LENGTH_UNITS.join(', ')}.`);
   }
   let mm: number;
@@ -41,6 +43,7 @@ export function parseLengthMm(text: string): LengthParse {
     mm = q.value;
   } catch (err) {
     if (err instanceof ExpressionError) {
+      if (err.code === 'WRONG_UNIT' || err.code === 'UNKNOWN_UNIT') return refuse(unitProblemText(err.code, err.message, LENGTH));
       if (err.code === 'UNKNOWN_IDENTIFIER') {
         return refuse(`"${src}" has a unit or name this does not know. Lengths take ${LENGTH_UNITS.join(', ')}.`);
       }
