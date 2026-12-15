@@ -54,6 +54,15 @@ export interface SolverStats {
   readonly maxMs: number | null;
 }
 
+type Outcome = 'solves' | 'failures' | 'timeouts' | 'cancelled';
+
+/** The counter a failed solve belongs to: a cancellation, a run past its limit, or any other failure. */
+function outcomeOf(err: unknown): Outcome {
+  if ((err as Error).name === 'AbortError') return 'cancelled';
+  if ((err as { reason?: unknown }).reason === 'TIMED_OUT') return 'timeouts';
+  return 'failures';
+}
+
 export class SketchSolverAdapter implements SketchSolver {
   readonly #client: SolverClient;
   #stats: SolverStats = { solves: 0, failures: 0, timeouts: 0, cancelled: 0, lastMs: null, maxMs: null };
@@ -78,7 +87,7 @@ export class SketchSolverAdapter implements SketchSolver {
       answer = await this.#client.solve(sketch, changed ? { changed } : {}, callOptions);
     } catch (err) {
       const mapped = contractFailure(err);
-      this.#count(mapped === err ? 'failures' : (mapped as Error).name === 'AbortError' ? 'cancelled' : 'timeouts', null);
+      this.#count(outcomeOf(mapped), null);
       throw mapped;
     }
     const ms = performance.now() - started;
@@ -91,14 +100,14 @@ export class SketchSolverAdapter implements SketchSolver {
     return fromSolverResult(answer, request);
   }
 
-  #count(which: 'solves' | 'failures' | 'timeouts' | 'cancelled', ms: number | null): void {
+  /** Adds one to the counter of an outcome. A solve answered with a time reports that time as the last and slowest. */
+  #count(which: Outcome, ms: number | null): void {
     const s = this.#stats;
-    const prev = which === 'solves' ? s.solves + 1 : s[which];
     this.#stats = {
-      solves: which === 'solves' ? prev : s.solves,
-      failures: which === 'failures' ? prev : s.failures,
-      timeouts: which === 'timeouts' ? prev : s.timeouts,
-      cancelled: which === 'cancelled' ? prev : s.cancelled,
+      solves: s.solves + (which === 'solves' ? 1 : 0),
+      failures: s.failures + (which === 'failures' ? 1 : 0),
+      timeouts: s.timeouts + (which === 'timeouts' ? 1 : 0),
+      cancelled: s.cancelled + (which === 'cancelled' ? 1 : 0),
       lastMs: ms ?? s.lastMs,
       maxMs: ms === null ? s.maxMs : Math.max(s.maxMs ?? 0, ms),
     };

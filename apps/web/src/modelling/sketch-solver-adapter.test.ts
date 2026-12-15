@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { isSketchSolverFailure, isSketchUnsupported, type SolveRequest, type SolverEntity, type SolverConstraint } from '@cad/document';
-import { createInProcessSolverEndpoint, createSolverClient, type MessageEndpoint, type SolverClient } from '@cad/solver';
+import { SolverFailure, createInProcessSolverEndpoint, createSolverClient, type MessageEndpoint, type SolverClient } from '@cad/solver';
 import { SketchSolverAdapter } from './sketch-solver-adapter';
 
 const A = { entity: 'p1', point: 'self' } as const;
@@ -188,6 +188,91 @@ describe('conflicts, redundancy and under-constraint', () => {
     expect(r.dof).toBeGreaterThan(0);
     expect(r.mobility.p3).toBeGreaterThan(0);
     expect(r.mobility.p1).toBe(0);
+    client.dispose();
+  });
+});
+
+describe('solver statistics: one counter per outcome, and each outcome counted once', () => {
+  it('a solve that is answered counts as a solve, with its time, and no failure', async () => {
+    const { adapter, client } = adapterWith();
+    expect(adapter.stats).toEqual({ solves: 0, failures: 0, timeouts: 0, cancelled: 0, lastMs: null, maxMs: null });
+    await adapter.solve(rectangle());
+    expect(adapter.stats.solves).toBe(1);
+    expect(adapter.stats.failures + adapter.stats.timeouts + adapter.stats.cancelled).toBe(0);
+    expect(adapter.stats.lastMs).toBeGreaterThanOrEqual(0);
+    expect(adapter.stats.maxMs).toBe(adapter.stats.lastMs);
+    client.dispose();
+  });
+
+  it('a worker that stops is counted as a failure, and not as a timeout', async () => {
+    const endpoints: MessageEndpoint[] = [];
+    const { adapter, client } = adapterWith({}, () => {
+      const ep = createInProcessSolverEndpoint();
+      endpoints.push(ep);
+      return ep;
+    });
+    const pending = adapter.solve(rectangle());
+    endpoints[0]!.onerror?.({ message: 'out of memory' });
+    await rejectionOf(pending);
+    expect(adapter.stats.failures).toBe(1);
+    expect(adapter.stats.timeouts).toBe(0);
+    expect(adapter.stats.solves).toBe(0);
+    client.dispose();
+  });
+
+  it('a solve past its time limit is counted as a timeout, and not as a failure', async () => {
+    const { adapter, client } = adapterWith({ timeoutMs: 1 });
+    const bigEntities: SolverEntity[] = [];
+    const bigConstraints: SolverConstraint[] = [{ id: 'fix', constraint: { kind: 'fixed', point: { entity: 'p0', point: 'self' } } }];
+    for (let i = 0; i <= 300; i++) bigEntities.push({ id: `p${i}`, kind: 'point', x: i * 10 + 0.3 * (i % 2), y: 0.2 * (i % 3) });
+    for (let i = 0; i < 300; i++) bigConstraints.push({ id: `d${i}`, constraint: { kind: 'distance', a: { entity: `p${i}`, point: 'self' }, b: { entity: `p${i + 1}`, point: 'self' }, value: 10 } });
+    await rejectionOf(adapter.solve({ entities: bigEntities, constraints: bigConstraints }));
+    expect(adapter.stats.timeouts).toBe(1);
+    expect(adapter.stats.failures).toBe(0);
+    client.dispose();
+  });
+
+  it('a solve cancelled by its signal is counted as cancelled', async () => {
+    const { adapter, client } = adapterWith();
+    const controller = new AbortController();
+    const pending = adapter.solve(rectangle(), { signal: controller.signal });
+    controller.abort();
+    await rejectionOf(pending);
+    expect(adapter.stats.cancelled).toBe(1);
+    expect(adapter.stats.failures + adapter.stats.timeouts).toBe(0);
+    client.dispose();
+  });
+
+  it('a solve that a newer one replaced is counted as cancelled, once', async () => {
+    const fake = {
+      solve: async () => ({ status: 'failed', diagnostics: [{ severity: 'info', code: 'superseded', message: 'replaced', constraintIds: [], entityIds: [] }] }),
+      dispose: () => undefined,
+    } as unknown as SolverClient;
+    const adapter = new SketchSolverAdapter(fake);
+    await rejectionOf(adapter.solve(rectangle()));
+    expect(adapter.stats.cancelled).toBe(1);
+    expect(adapter.stats.solves).toBe(0);
+  });
+
+  it('counts accumulate: two failures and then a solve give failures 2 and solves 1', async () => {
+    const { adapter, client } = adapterWith();
+    let calls = 0;
+    const flaky: SolverClient = {
+      ...client,
+      solve: (sketch, changed, call) => {
+        calls++;
+        if (calls <= 2) return Promise.reject(new SolverFailure('WORKER_FAILED', 'The solver stopped unexpectedly.'));
+        return client.solve(sketch, changed, call);
+      },
+    };
+    const counted = new SketchSolverAdapter(flaky);
+    await rejectionOf(counted.solve(rectangle()));
+    await rejectionOf(counted.solve(rectangle()));
+    await counted.solve(rectangle());
+    expect(counted.stats.failures).toBe(2);
+    expect(counted.stats.solves).toBe(1);
+    expect(counted.stats.timeouts).toBe(0);
+    expect(adapter.stats.solves).toBe(0);
     client.dispose();
   });
 });
