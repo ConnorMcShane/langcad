@@ -11,7 +11,7 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
 | P2-01b solver in the document | own worktree | `solver-engineer` | building: adapter, hard time limit, interim solver removed |
-| P6-03 chat panel | `worktree-agent-aeeff89bddeebf032` 04009cb | reviewer `a1f982120f14de844` | confirming the fixes, then merge |
+| P6-03 chat panel | `worktree-agent-aeeff89bddeebf032`, was 04009cb | author `aeeff89bddeebf032`, then reviewer `a1f982120f14de844` | fixing: an unsent draft must not follow a switch to a cloud model without asking |
 | P2-02 feature tree | `worktree-agent-afee2cd09f866e3ab`, was 01c8e2f | author `afee2cd09f866e3ab`, then reviewer `a75d483c882729d38` | fixing: fillet, chamfer and shell could not be created by picking; two weakened tests to restore; visual faults |
 | P2-03a saving | `worktree-agent-af3825a03bfdb7b9d`, was 69d582b | author `af3825a03bfdb7b9d`, then reviewer `abcb7e53259182c27` | two fixes for when storage is full; take-over of a frozen tab if small |
 
