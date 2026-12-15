@@ -13,6 +13,7 @@ import { sketchViewState } from '../camera/sketch-camera';
 import { dimensionGraphics, constraintBadges } from '../geometry/dimensions';
 import { planeToWorld, rayToPlane } from '../plane/frame';
 import type { SketchHost, SketchSnapshot } from '../host/sketch-host';
+import type { Id } from '../model/types';
 import { pickSketch } from '../render/picking';
 import { SketchAnnotations } from '../render/annotations';
 import { SketchLayer } from '../render/sketch-layer';
@@ -79,6 +80,15 @@ export class SketchController {
       onEdit: (id, expr) => {
         const r = this.session?.editDimension(id, expr);
         return r && !r.ok ? r.error : null;
+      },
+      onLabelClick: (id) => this.onLabelClick(id),
+      onLabelDoubleClick: (id) => {
+        this.annotations?.beginEdit(id);
+        this.refreshPreview();
+      },
+      onValueCommit: (text) => this.session?.commitDimensionValue(text) ?? null,
+      onValueCancel: () => {
+        this.session?.cancelDimensionValue();
       },
     });
     const annotations = this.annotations;
@@ -244,11 +254,45 @@ export class SketchController {
     return this.opts.viewport.projectToCanvas(world);
   }
 
+  /**
+   * A label click: with the Dimension tool, it opens the label for editing; otherwise
+   * it selects the dimension, so Enter or Delete can act on it.
+   */
+  private onLabelClick(id: Id): void {
+    const session = this.session;
+    if (!session) return;
+    if (session.getMode() === 'dimension') {
+      this.annotations?.beginEdit(id);
+      this.refreshPreview();
+      return;
+    }
+    session.setSelection([id]);
+  }
+
   private onKey(e: KeyboardEvent): void {
     const session = this.session;
-    if (!session || e.ctrlKey || e.metaKey) return;
+    if (!session) return;
     const target = e.target as HTMLElement | null;
+    // Keys in a text box are the box's own. Keys in a menu belong to the menu.
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+    if (target?.closest?.('[role="menu"]')) return;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      session.undo();
+      this.refreshPreview();
+      return;
+    }
+    if (e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Enter' && session.getMode() === 'select') {
+      // Enter on a selected dimension edits it.
+      const sel = session.view().selection;
+      if (sel.length === 1 && this.annotations?.hasLabel(sel[0]!)) {
+        e.preventDefault();
+        this.annotations.beginEdit(sel[0]!);
+        this.refreshPreview();
+        return;
+      }
+    }
     let key: SessionKey | null = null;
     switch (e.key) {
       case 'Escape':
@@ -314,6 +358,8 @@ export class SketchController {
     layer.setPreview(view.preview);
     annotations.setSnap(view.snap, view.snapLabel);
     annotations.setHud(view.hud);
+    annotations.setSelection(view.selection);
+    annotations.setValueBox(view.valueBox);
     annotations.setCursor(this.cursorPx(view));
     this.opts.viewport.invalidateFrame();
   }

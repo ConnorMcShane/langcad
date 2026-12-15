@@ -15,7 +15,13 @@ const PATHS: Record<ToolKind, string> = {
   slot: '<path d="M8 7h8a5 5 0 0 1 0 10H8a5 5 0 0 1 0-10z"/>',
   polygon: '<path d="M12 4l7 5-2.7 8.5H7.7L5 9z"/>',
   construction: '<path d="M4 16L20 8" stroke-dasharray="3 2.5"/><circle cx="4" cy="16" r="1.4"/><circle cx="20" cy="8" r="1.4"/>',
+  dimension: '<path d="M4 4v16M20 4v16"/><path d="M4 12h16"/><path d="M4 12l3.2-2.3v4.6zM20 12l-3.2-2.3v4.6z" fill="currentColor"/>',
 };
+
+/** Disclosure arrow for a split button's menu. */
+export function SketchChevron() {
+  return <svg className="sk-chevron" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M3 4.5l3 3 3-3" /></svg>;
+}
 
 export function SketchToolIcon({ kind }: { kind: ToolKind }) {
   return (

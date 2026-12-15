@@ -165,7 +165,17 @@ export class SketchLayer implements ViewportOverlay {
       for (let i = 0; i + 1 < pts.length; i++) solid.add(pts[i]!, pts[i + 1]!, this.palette.preview);
     }
     for (const g of preview.guides) guide.add(g.from, g.to, this.palette.guide);
+    // Geometry a tool is about to use (picked, or under the pointer) is drawn emphasised.
+    const emph = new SegmentBatch();
+    const curves = this.input?.sketch.curveById;
+    for (const id of preview.highlights ?? []) {
+      const rc = curves?.get(id);
+      if (!rc) continue;
+      const pts = polylineOf(rc.curve);
+      for (let i = 0; i + 1 < pts.length; i++) emph.add(pts[i]!, pts[i + 1]!, this.palette.preview);
+    }
     this.addBatch(this.previewGroup, solid, this.materials.preview, false);
+    this.addBatch(this.previewGroup, emph, this.materials.emph, false);
     this.addBatch(this.previewGroup, guide, this.materials.guide, true);
     if (preview.points.length) {
       const pos: number[] = [];

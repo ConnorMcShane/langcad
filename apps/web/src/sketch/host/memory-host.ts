@@ -9,7 +9,7 @@
  * `settle: 'manual'` leaves tickets pending until `settle()` is called, which
  * is how tests simulate late acceptance and late rejection.
  */
-import { parseLiteral } from '../geometry/dimensions';
+import { parseDimensionValue, unitForKind } from '../geometry/dimension-value';
 import type { Vec2 } from '../geometry/vec2';
 import type { SketchPlaneFrame } from '../plane/frame';
 import type { Id, SketchBatch, SketchConstraint, SketchEntity } from '../model/types';
@@ -60,6 +60,8 @@ export class MemorySketchHost implements SketchHost {
   private cached: SketchSnapshot;
   private readonly listeners = new Set<Listener>();
   private readonly settleMode: 'immediate' | 'manual';
+  /** Confirmed models before each accepted edit, newest last. Undo pops one. */
+  private history: Model[] = [];
 
   constructor(
     private readonly frame: SketchPlaneFrame,
@@ -99,6 +101,7 @@ export class MemorySketchHost implements SketchHost {
     if (outcome.status === 'accepted') {
       if (index !== 0) throw new Error('Accepted tickets must settle oldest first.');
       const [done] = this.pending.splice(0, 1);
+      this.history.push(this.confirmed);
       this.confirmed = done!.op.apply(this.confirmed);
       done!.resolve(outcome);
       this.rebuildCurrent();
@@ -161,23 +164,30 @@ export class MemorySketchHost implements SketchHost {
   }
 
   editDimension(constraintId: Id, expr: string): SubmitResult {
+    // The value is read by the document's expression language, in the unit of the dimension. The dev host has no parameters.
+    const unitOf = (m: Model): 'mm' | 'deg' | null => {
+      const c = m.constraints.find((x) => x.id === constraintId);
+      if (!c || !('value' in c.constraint)) return null;
+      return unitForKind(c.constraint.kind === 'angle' ? 'angle' : 'linear');
+    };
     return this.submit({
       check: (m) => {
         const c = m.constraints.find((x) => x.id === constraintId);
         if (!c) return `No constraint ${constraintId}.`;
-        if (!('value' in c.constraint)) return 'That constraint has no dimension.';
-        const lit = parseLiteral(expr);
-        if (!lit) return 'Enter a number, optionally with a unit, such as 40 mm.';
-        if (lit.value <= 0) return 'A dimension must be greater than zero.';
-        return null;
+        const unit = unitOf(m);
+        if (!unit) return 'That constraint has no dimension.';
+        const parsed = parseDimensionValue(expr, unit);
+        return parsed.ok ? null : parsed.error;
       },
       apply: (m) => {
         const c = m.constraints.find((x) => x.id === constraintId)!;
         const k = c.constraint as SketchConstraint['constraint'] & { value: { expr: string } };
-        const stored = normaliseExpr(expr, k.kind === 'angle' ? 'deg' : 'mm');
+        const unit = unitOf(m)!;
+        const stored = parseDimensionValue(expr, unit);
+        const storedExpr = stored.ok ? stored.expr : expr;
         return {
           entities: m.entities,
-          constraints: m.constraints.map((x) => (x.id === constraintId ? { ...x, constraint: { ...k, value: { expr: stored } } } : x)),
+          constraints: m.constraints.map((x) => (x.id === constraintId ? { ...x, constraint: { ...k, value: { expr: storedExpr } } } : x)),
         };
       },
     });
@@ -214,6 +224,17 @@ export class MemorySketchHost implements SketchHost {
   setSelection(ids: readonly Id[]): void {
     this.selection = [...ids];
     this.commit();
+  }
+
+  /** Reverts the last accepted edit. Refused while edits are pending, so no ticket is left without a state. */
+  undo(): HostResult {
+    if (this.pending.length > 0) return { ok: false, error: 'Wait for the pending change to finish before undoing.' };
+    const previous = this.history.pop();
+    if (!previous) return { ok: false, error: 'Nothing to undo.' };
+    this.confirmed = previous;
+    this.rebuildCurrent();
+    this.commit();
+    return { ok: true };
   }
 
   /** Fixture hook for the dev page and tests: supplies solver results. Not a solver. */

@@ -179,7 +179,9 @@ function SketchDevPage() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (!e.shiftKey && (e.target as HTMLElement | null)?.tagName === 'INPUT') return;
+      // Keys typed in a text box, or in a menu, never select a tool.
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable || t.closest?.('[role="menu"]'))) return;
       const kind = toolForKey(e.key, e.shiftKey);
       if (kind && !controllerRef.current?.isOpen) ensureOpen();
     };
