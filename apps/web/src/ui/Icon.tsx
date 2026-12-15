@@ -1,6 +1,11 @@
 import type { ReactElement, SVGProps } from 'react';
 
 export type IconName =
+  | 'face'
+  | 'edge'
+  | 'vertex'
+  | 'section'
+  | 'flip'
   | 'logo'
   | 'panel-left'
   | 'panel-right'
@@ -24,6 +29,37 @@ export type IconName =
   | 'target';
 
 const PATHS: Record<IconName, ReactElement> = {
+  face: (
+    <>
+      <path d="M2.5 4.5 8 2l5.5 2.5V11L8 14 2.5 11z" fill="currentColor" fillOpacity="0.25" />
+      <path d="M2.5 4.5 8 7l5.5-2.5M8 7v7" />
+    </>
+  ),
+  edge: (
+    <>
+      <path d="M4 11.5 12 4.5" />
+      <rect x="2" y="10" width="3.2" height="3.2" rx="0.6" />
+      <rect x="10.8" y="2.8" width="3.2" height="3.2" rx="0.6" />
+    </>
+  ),
+  vertex: (
+    <>
+      <circle cx="8" cy="8" r="4.6" strokeOpacity="0.5" />
+      <circle cx="8" cy="8" r="2" fill="currentColor" stroke="none" />
+    </>
+  ),
+  section: (
+    <>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
+      <path d="M2.5 8h11" strokeDasharray="2 1.6" />
+    </>
+  ),
+  flip: (
+    <>
+      <path d="M2.5 5.5h8.5M9 3l2.5 2.5L9 8" />
+      <path d="M13.5 10.5H5M7 8l-2.5 2.5L7 13" />
+    </>
+  ),
   logo: (
     <>
       <path d="M8 1.5 14 5v6l-6 3.5L2 11V5z" />

@@ -5,7 +5,8 @@ export interface ViewportInputHandlers {
   orbit(dxPx: number, dyPx: number): void;
   pan(dxPx: number, dyPx: number): void;
   zoom(deltaY: number, xPx: number, yPx: number): void;
-  click(xPx: number, yPx: number): void;
+  /** A left click without drag. `additive` is true when Shift is held (multi-select). */
+  click(xPx: number, yPx: number, additive: boolean): void;
   hover(xPx: number, yPx: number): void;
   leave(): void;
   dragStateChanged(dragging: boolean): void;
@@ -13,6 +14,8 @@ export interface ViewportInputHandlers {
 
 interface Drag {
   pointerId: number;
+  button: number;
+  shift: boolean;
   mode: 'orbit' | 'pan';
   lastX: number;
   lastY: number;
@@ -24,7 +27,7 @@ interface Drag {
 /**
  * Translates browser pointer and wheel events into viewport intents.
  * Left drag orbits. Middle or right drag, or Shift with left, pans.
- * A left press and release without much movement is a click.
+ * A left press and release without much movement is a click. Shift makes it additive.
  */
 export class ViewportInput {
   private drag: Drag | null = null;
@@ -37,6 +40,8 @@ export class ViewportInput {
     if (!mode) return;
     this.drag = {
       pointerId: e.pointerId,
+      button: e.button,
+      shift: e.shiftKey,
       mode,
       lastX: e.clientX,
       lastY: e.clientY,
@@ -75,9 +80,10 @@ export class ViewportInput {
     this.drag = null;
     if (this.el.hasPointerCapture(e.pointerId)) this.el.releasePointerCapture(e.pointerId);
     this.handlers.dragStateChanged(false);
-    if (!drag.moved && drag.mode === 'orbit') {
+    // A left press and release without drag is a click, with or without Shift (Shift-drag pans, Shift-click adds).
+    if (!drag.moved && drag.button === 0) {
       const p = this.local(e);
-      this.handlers.click(p.x, p.y);
+      this.handlers.click(p.x, p.y, drag.shift);
     }
   };
 

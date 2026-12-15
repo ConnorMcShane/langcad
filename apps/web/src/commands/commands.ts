@@ -17,7 +17,12 @@ export type CommandId =
   | 'view.iso'
   | 'view.fit'
   | 'view.projection'
+  | 'view.section'
   | 'selection.cancel'
+  | 'selection.filter.body'
+  | 'selection.filter.face'
+  | 'selection.filter.edge'
+  | 'selection.filter.vertex'
   | 'panel.left'
   | 'panel.right'
   | 'appearance.theme'
@@ -51,6 +56,14 @@ const STANDARD_VIEW_COMMANDS: { id: CommandId; view: StandardView; label: string
   { id: 'view.iso', view: 'iso', label: 'Isometric view', key: '0' },
 ];
 
+/** Selection filters, each with its key. A toggle changes what the pointer can pick. */
+const FILTER_COMMANDS: { id: CommandId; kind: 'body' | 'face' | 'edge' | 'vertex'; label: string; key: string }[] = [
+  { id: 'selection.filter.body', kind: 'body', label: 'Body', key: 'b' },
+  { id: 'selection.filter.face', kind: 'face', label: 'Face', key: 'a' },
+  { id: 'selection.filter.edge', kind: 'edge', label: 'Edge', key: 'e' },
+  { id: 'selection.filter.vertex', kind: 'vertex', label: 'Vertex', key: 'v' },
+];
+
 export function createCommands(ctx: CommandContext): CommandDef[] {
   const { store, runViewport } = ctx;
   const views: CommandDef[] = STANDARD_VIEW_COMMANDS.map((v) => ({
@@ -80,6 +93,25 @@ export function createCommands(ctx: CommandContext): CommandDef[] {
       key: 'p',
       run: () => store.getState().toggleProjection(),
     },
+    {
+      id: 'view.section',
+      label: 'Section view on or off',
+      group: 'View',
+      shortcut: 'S',
+      key: 's',
+      run: () => {
+        const s = store.getState();
+        s.setSection({ enabled: !s.section.enabled });
+      },
+    },
+    ...FILTER_COMMANDS.map((f) => ({
+      id: f.id,
+      label: `Select ${f.label.toLowerCase()}s`,
+      group: 'Selection' as const,
+      shortcut: f.key.toUpperCase(),
+      key: f.key,
+      run: () => store.getState().toggleSelectionFilter(f.kind),
+    })),
     {
       id: 'selection.cancel',
       label: 'Close dialog or clear selection',
