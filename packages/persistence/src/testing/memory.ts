@@ -1,8 +1,8 @@
 import { MemoryProjectStore, type ProjectStore } from '@cad/document';
 import { MemoryJournal, type JournalEntry, type JournalListing, type JournalSlot, type JournalStore } from '../journal';
 import { MemoryRecoveryStore } from '../recovery-memory';
-import { decideAdd, type AddResult, type DamagedRecord, type RecoveryStore, type StoredVersion, type VersionRecord } from '../recovery-store';
-import { StoreProjectRepository, type ProjectRepository } from '../repository';
+import { decideAdd, type AddResult, type DamagedRecord, type PrunePolicy, type RecoveryStore, type StoredVersion, type VersionRecord } from '../recovery-store';
+import { StoreProjectRepository, type ProjectRepository, type RepositoryOptions } from '../repository';
 import { PersistenceError, type StorageErrorCode } from '../result';
 import type { WriterLease, WriterLocks } from '../locks';
 
@@ -48,11 +48,16 @@ export class FaultyRecoveryStore implements RecoveryStore {
     throw new PersistenceError(code, `injected ${code}`, code === 'UNKNOWN');
   }
 
-  async addVersion(rec: VersionRecord, keep: number, reclaim: boolean): Promise<AddResult> {
+  async addVersion(rec: VersionRecord, policy: PrunePolicy): Promise<AddResult> {
     // A duplicate or stale add writes nothing in a real store, so it cannot fail for lack of room.
     const writes = decideAdd(await this.inner.versions(rec.projectId), rec) === 'add';
-    if (writes) this.check(!(this.onlyWhenReclaimFalse && reclaim));
-    return this.inner.addVersion(rec, keep, reclaim);
+    if (writes) this.check(!(this.onlyWhenReclaimFalse && policy.reclaim));
+    return this.inner.addVersion(rec, policy);
+  }
+
+  async deleteVersion(projectId: string, seq: number): Promise<boolean> {
+    this.check();
+    return this.inner.deleteVersion(projectId, seq);
   }
   versions(projectId: string): Promise<StoredVersion[]> {
     return this.inner.versions(projectId);
@@ -118,7 +123,7 @@ export interface MemoryRepositoryHandle {
 }
 
 /** A repository over in-memory stores, with deterministic ids and timestamps. */
-export function createMemoryRepository(options: { maxBytes?: number; keepVersions?: number } = {}): MemoryRepositoryHandle {
+export function createMemoryRepository(options: { maxBytes?: number; keepVersions?: number; onNotice?: RepositoryOptions['onNotice'] } = {}): MemoryRepositoryHandle {
   const projects = new MemoryProjectStore();
   const recovery = new MemoryRecoveryStore();
   const faulty = new FaultyRecoveryStore(recovery);
@@ -140,6 +145,7 @@ export function createMemoryRepository(options: { maxBytes?: number; keepVersion
       newId: () => `p${++ids}`,
       maxBytes: options.maxBytes,
       keepVersions: options.keepVersions,
+      onNotice: options.onNotice,
     }),
   };
 }

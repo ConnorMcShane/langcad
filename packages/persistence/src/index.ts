@@ -17,6 +17,7 @@ export {
   type JournalReport,
   type SavedState,
   type RecoveryCandidate,
+  type RecoveryNotice,
   type ExportedFile,
   StoreProjectRepository,
   createIndexedDbRepository,
@@ -25,7 +26,18 @@ export {
   type RepositoryOptions,
 } from './repository';
 
-export { type RecoveryStore, type VersionRecord, type StoredVersion, type AddResult, type DamagedRecord, RECLAIM_KEEP, FILE_COPIES_KEPT } from './recovery-store';
+export {
+  type RecoveryStore,
+  type VersionRecord,
+  type StoredVersion,
+  type AddResult,
+  type DamagedRecord,
+  type PrunePolicy,
+  type RemovedCopy,
+  RECLAIM_KEEP,
+  FILE_COPIES_KEPT,
+  OTHER_SESSION_COPIES_LIMIT,
+} from './recovery-store';
 export { openRecoveryDatabase, IndexedDbRecoveryStore } from './recovery-idb';
 
 export { type JournalStore, type JournalEntry, type JournalSlot, type JournalListing, type JournalWrite, JOURNAL_MAX_BYTES, localStorageJournal, StorageJournal } from './journal';

@@ -139,7 +139,7 @@ describe('project repository (memory stores)', () => {
     const h = createMemoryRepository();
     const checksumOf = (text: string) => (readProjectText(text) as { ok: true; value: { checksum: string } }).value.checksum;
     const stored = docText('ghost', 'ghost');
-    await h.recovery.addVersion({ projectId: 'ghost', sessionId: 's0', revision: 1, checksum: checksumOf(stored), savedAt: 'x', text: stored }, 5, false);
+    await h.recovery.addVersion({ projectId: 'ghost', sessionId: 's0', revision: 1, checksum: checksumOf(stored), savedAt: 'x', text: stored }, { writerSession: '', keep: 5, reclaim: false });
     const unsaved = docText('ghost', 'ghost, unsaved');
     h.journal.write({ projectId: 'ghost', sessionId: 'dead', revision: 4, checksum: checksumOf(unsaved), savedAt: 'x', text: unsaved });
     const kept = await make(h, 'Alive');

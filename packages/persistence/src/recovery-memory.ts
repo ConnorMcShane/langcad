@@ -1,21 +1,40 @@
 // In-memory RecoveryStore with the same rules as the IndexedDB one. Used by unit tests and by the
 // testing entry point.
-import { decideAdd, RECLAIM_KEEP, seqsToPrune, type AddResult, type DamagedRecord, type RecoveryStore, type StoredVersion, type VersionRecord } from './recovery-store';
+import { decideAdd, duplicateOf, removedCopy, revisionAfterDuplicate, versionsToPrune, type AddResult, type DamagedRecord, type PrunePolicy, type RecoveryStore, type StoredVersion, type VersionRecord } from './recovery-store';
 
 export class MemoryRecoveryStore implements RecoveryStore {
   private all: StoredVersion[] = [];
   private nextSeq = 1;
   private damagedCopies: DamagedRecord[] = [];
 
-  async addVersion(rec: VersionRecord, keep: number, reclaim: boolean): Promise<AddResult> {
+  async addVersion(rec: VersionRecord, policy: PrunePolicy): Promise<AddResult> {
     // One synchronous step: check, add and prune cannot interleave with another call.
     const mine = this.all.filter((v) => v.projectId === rec.projectId);
+    const dup = duplicateOf(mine, rec);
+    if (dup) {
+      const bump = revisionAfterDuplicate(dup, rec);
+      const row = this.all.find((v) => v.seq === dup.seq);
+      if (bump && row) Object.assign(row, bump);
+      return { stored: false, reason: 'duplicate' };
+    }
     const decision = decideAdd(mine, rec);
     if (decision !== 'add') return { stored: false, reason: decision };
-    this.all.push({ ...rec, seq: this.nextSeq++ });
-    const drop = new Set(seqsToPrune(this.all.filter((v) => v.projectId === rec.projectId), reclaim ? RECLAIM_KEEP : keep));
+    const seq = this.nextSeq++;
+    this.all.push({ ...rec, seq });
+    const plan = versionsToPrune(
+      this.all.filter((v) => v.projectId === rec.projectId),
+      policy,
+      seq,
+    );
+    const drop = new Set(plan.seqs);
     this.all = this.all.filter((v) => !drop.has(v.seq));
-    return { stored: true, pruned: drop.size };
+    return { stored: true, pruned: drop.size, removedOthers: plan.removedOthers.map(removedCopy), removedOthersReason: plan.removedOthersReason };
+  }
+
+  async deleteVersion(projectId: string, seq: number): Promise<boolean> {
+    const before = this.all.length;
+    this.all = this.all.filter((v) => !(v.projectId === projectId && v.seq === seq));
+    return this.all.length < before;
   }
 
   async versions(projectId: string): Promise<StoredVersion[]> {
@@ -31,7 +50,8 @@ export class MemoryRecoveryStore implements RecoveryStore {
 
   async deleteSessionVersions(projectId: string, sessionId: string): Promise<number> {
     const before = this.all.length;
-    this.all = this.all.filter((v) => !(v.projectId === projectId && v.sessionId === sessionId));
+    // File copies are history of the saved file, not this session's unsaved work: they stay.
+    this.all = this.all.filter((v) => !(v.projectId === projectId && v.sessionId === sessionId && v.origin !== 'file'));
     return before - this.all.length;
   }
 

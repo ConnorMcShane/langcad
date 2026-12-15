@@ -8,7 +8,7 @@
 
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 import { PersistenceError, toPersistenceError } from './result';
-import { decideAdd, RECLAIM_KEEP, seqsToPrune, type AddResult, type DamagedRecord, type RecoveryStore, type StoredVersion, type VersionRecord } from './recovery-store';
+import { decideAdd, duplicateOf, removedCopy, revisionAfterDuplicate, versionsToPrune, type AddResult, type DamagedRecord, type PrunePolicy, type RecoveryStore, type StoredVersion, type VersionRecord } from './recovery-store';
 
 interface RecoverySchema extends DBSchema {
   versions: { key: number; value: StoredVersion; indexes: { byProject: string } };
@@ -65,22 +65,44 @@ export function openRecoveryDatabase(dbName: string): Promise<IndexedDbRecoveryS
 export class IndexedDbRecoveryStore implements RecoveryStore {
   constructor(private readonly db: IDBPDatabase<RecoverySchema>) {}
 
-  async addVersion(rec: VersionRecord, keep: number, reclaim: boolean): Promise<AddResult> {
+  async addVersion(rec: VersionRecord, policy: PrunePolicy): Promise<AddResult> {
     const tx = this.db.transaction(['versions'], 'readwrite');
     const store = tx.objectStore('versions');
     const existing = await store.index('byProject').getAll(rec.projectId);
+    const dup = duplicateOf(existing, rec);
+    if (dup) {
+      const bump = revisionAfterDuplicate(dup, rec);
+      if (bump) {
+        const row = await store.get(dup.seq);
+        if (row) await store.put({ ...row, ...bump });
+      }
+      await tx.done;
+      return { stored: false, reason: 'duplicate' };
+    }
     const decision = decideAdd(existing, rec);
     if (decision !== 'add') {
       await tx.done;
       return { stored: false, reason: decision };
     }
     // No seq property: the store assigns it, so the key is auto-increment.
-    await store.add({ ...rec } as StoredVersion);
+    const seq = await store.add({ ...rec } as StoredVersion);
     const after = await store.index('byProject').getAll(rec.projectId);
-    const doomed = seqsToPrune(after, reclaim ? RECLAIM_KEEP : keep);
-    for (const seq of doomed) await store.delete(seq);
+    const plan = versionsToPrune(after, policy, seq);
+    for (const seq of plan.seqs) await store.delete(seq);
     await tx.done;
-    return { stored: true, pruned: doomed.length };
+    return { stored: true, pruned: plan.seqs.length, removedOthers: plan.removedOthers.map(removedCopy), removedOthersReason: plan.removedOthersReason };
+  }
+
+  async deleteVersion(projectId: string, seq: number): Promise<boolean> {
+    const tx = this.db.transaction(['versions'], 'readwrite');
+    const row = await tx.objectStore('versions').get(seq);
+    if (!row || row.projectId !== projectId) {
+      await tx.done;
+      return false;
+    }
+    await tx.objectStore('versions').delete(seq);
+    await tx.done;
+    return true;
   }
 
   async versions(projectId: string): Promise<StoredVersion[]> {
@@ -105,7 +127,7 @@ export class IndexedDbRecoveryStore implements RecoveryStore {
     const rows = await store.index('byProject').getAll(projectId);
     let removed = 0;
     for (const row of rows) {
-      if (row.sessionId === sessionId) {
+      if (row.sessionId === sessionId && row.origin !== 'file') {
         await store.delete(row.seq);
         removed++;
       }

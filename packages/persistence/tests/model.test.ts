@@ -4,15 +4,17 @@
 //   Any content reported as 'written', 'stored' or 'journaled' stays recoverable until one of:
 //     - it is superseded by newer work stored from the same session (revision >= its own),
 //     - the same content is stored elsewhere (saved file or a version with the same checksum),
-//     - it is pruned by the documented keep-N limit (a version removed while a newer one is added),
-//     - the user discards it (discardUnsaved by the session that wrote it).
+//     - it is a replaced saved file beyond the newest one (history, pruned by the file-copy limit),
+//     - it is another session's newest copy removed by the per-project limit, reported through onNotice,
+//     - the user discards it (discardUnsaved by the session that wrote it, or discardCopy by id).
+// Pruning of another session's copies is otherwise not allowed: the live session prunes only its own versions.
 //
 // Sequences are deterministic: sequence N uses seed N. A failure names the seed and prints the trace.
 // The default run uses a fast subset. Set MODEL_SEQUENCES=5000 to run the full set. Set MODEL_TRACE=1 to print
 // the store after every step of every sequence (verbose).
 import { describe, expect, it } from 'vitest';
-import { VERSIONS_PER_PROJECT } from '../src/limits';
-import { FILE_COPIES_KEPT } from '../src/recovery-store';
+import { FILE_COPIES_KEPT, OTHER_SESSION_COPIES_LIMIT, RECLAIM_KEEP, type PrunePolicy } from '../src/recovery-store';
+import type { RecoveryNotice } from '../src/repository';
 import { createMemoryRepository, type MemoryRepositoryHandle } from '../src/testing';
 import { issueWriteToken, type WriteToken } from '../src/token';
 import { readProjectText } from '../src/validate';
@@ -22,6 +24,8 @@ const STEPS = 40;
 const FAST_SEQUENCES = 200;
 const FULL_SEQUENCES = Number(process.env.MODEL_SEQUENCES ?? '0');
 const SEQUENCES = FULL_SEQUENCES > 0 ? FULL_SEQUENCES : FAST_SEQUENCES;
+/** First seed. MODEL_SEED_START=5001 runs a fresh range; seeds N..N+SEQUENCES-1 are used. */
+const FIRST_SEED = Number(process.env.MODEL_SEED_START ?? '1');
 
 type Kind = 'autosave' | 'journal' | 'save';
 
@@ -31,7 +35,7 @@ interface Item {
   readonly checksum: string;
   readonly kind: Kind;
   /** null while the item is expected to stay recoverable; otherwise the documented reason it may go. */
-  resolved: 'superseded' | 'pruned' | 'discarded' | null;
+  resolved: 'superseded' | 'file' | 'capped' | 'discarded' | null;
 }
 
 interface Writer {
@@ -42,6 +46,7 @@ interface Writer {
 }
 
 interface VersionRow {
+  readonly origin: 'autosave' | 'file';
   readonly seq: number;
   readonly sessionId: string;
   readonly revision: number;
@@ -71,8 +76,9 @@ const STEP_WEIGHTS: [string, number][] = [
   ['quota', 4],
   ['journalFault', 3],
   ['reclaimOnly', 2],
+  ['discardCopy', 3],
 ];
-const NEEDS_WRITER = new Set(['edit', 'autosave', 'journal', 'save', 'crash', 'discard', 'recover']);
+const NEEDS_WRITER = new Set(['edit', 'autosave', 'journal', 'save', 'crash', 'discard', 'recover', 'discardCopy']);
 
 /** A small, fixed PRNG (mulberry32), so every sequence is reproducible from its seed. */
 function rngFor(seed: number): () => number {
@@ -104,18 +110,20 @@ function checksumOf(text: string): string {
 class ModelFailure extends Error {}
 
 class Sequence {
-  readonly h: MemoryRepositoryHandle = createMemoryRepository();
+  /** Notices the repository gave during the current step. */
+  notices: RecoveryNotice[] = [];
+  readonly h: MemoryRepositoryHandle = createMemoryRepository({ onNotice: (n) => this.notices.push(n) });
   readonly items: Item[] = [];
   /** Checksums of content that has been the saved file at some point. That content is history, not an unsaved copy. */
   readonly everSaved = new Set<string>();
   readonly trace: string[] = [];
   writer: Writer | null = null;
-  offers: { checksum: string; text: string }[] = [];
+  offers: { id: string; sessionId: string; checksum: string; text: string }[] = [];
   private names = 0;
   /** Session ids come from a seeded generator, so the settle order (sorted by session id) reproduces from the seed. */
   private readonly sessionRng: () => number;
   private id = '';
-  stats = { steps: 0, offered: 0, resolved: { superseded: 0, pruned: 0, discarded: 0 }, quota: 0 };
+  stats = { steps: 0, offered: 0, resolved: { superseded: 0, file: 0, capped: 0, discarded: 0 }, quota: 0 };
 
   constructor(readonly seed: number) {
     this.sessionRng = rngFor(seed + 1_000_003);
@@ -128,7 +136,7 @@ class Sequence {
   }
 
   /** Every version removal the store reports during the current step, with the operation that caused it. */
-  removals: { seq: number; checksum: string; sessionId: string; by: 'add' | 'discard' }[] = [];
+  removals: { seq: number; checksum: string; sessionId: string; by: 'add' | 'discard'; kind: 'own' | 'file' | 'other' | 'discard' }[] = [];
   /** Problems seen at the store boundary (a removal the store did not document). Reported by check(). */
   anomalies: string[] = [];
 
@@ -147,27 +155,35 @@ class Sequence {
   private observeStore(): void {
     const store = this.h.faulty;
     const add = store.addVersion.bind(store);
-    store.addVersion = async (rec, keep, reclaim) => {
+    store.addVersion = async (rec, policy: PrunePolicy) => {
       const before = await this.h.recovery.versions(this.id);
-      const result = await add(rec, keep, reclaim);
+      const result = await add(rec, policy);
       const after = await this.h.recovery.versions(this.id);
       const kept = new Set(after.map((v) => v.seq));
       const removed = before.filter((v) => !kept.has(v.seq));
+      const isOwn = (v: { origin?: string; sessionId: string }) => v.origin !== 'file' && v.sessionId === policy.writerSession;
+      const reported = result.stored ? result.removedOthers : [];
+      for (const v of removed) {
+        const kind = v.origin === 'file' ? 'file' : isOwn(v) ? 'own' : 'other';
+        this.removals.push({ seq: v.seq, checksum: v.checksum, sessionId: v.sessionId, by: 'add', kind });
+        if (kind === 'other' && !reported.some((r) => r.checksum === v.checksum)) this.anomalies.push("another session's copy was removed without being reported");
+      }
       if (removed.length > 0) {
         const maxBefore = before.reduce((m, v) => Math.max(m, v.seq), 0);
         if (!after.some((v) => v.seq > maxBefore)) this.anomalies.push(`${removed.length} version(s) removed by an add that stored nothing`);
-        // Each group is pruned oldest first: autosaves against the limit, file copies all but the newest.
-        for (const isFile of [false, true]) {
-          const group = (vs: typeof before) => vs.filter((v) => (v.origin === 'file') === isFile);
-          const gone = group(removed);
-          const oldest = group(before).slice(0, gone.length).map((v) => v.seq);
-          if (JSON.stringify(oldest) !== JSON.stringify(gone.map((v) => v.seq))) this.anomalies.push(`pruning removed a ${isFile ? 'file copy' : 'version'} that was not among the oldest`);
+        // The writer's own pruning removes its oldest autosaves.
+        const ownBefore = before.filter(isOwn).sort((a, b) => a.revision - b.revision);
+        const ownGone = removed.filter(isOwn).sort((a, b) => a.revision - b.revision);
+        if (JSON.stringify(ownBefore.slice(0, ownGone.length).map((v) => v.seq)) !== JSON.stringify(ownGone.map((v) => v.seq))) {
+          this.anomalies.push("the writer's own pruning removed a newer version than one it kept");
         }
-        for (const v of removed) this.removals.push({ seq: v.seq, checksum: v.checksum, sessionId: v.sessionId, by: 'add' });
       }
-      const autosaves = after.filter((v) => v.origin !== 'file').length;
+      const ownCount = after.filter(isOwn).length;
+      const ownLimit = policy.reclaim ? RECLAIM_KEEP : policy.keep;
+      if (ownCount > ownLimit) this.anomalies.push(`${ownCount} of the writer's autosaves kept, over the limit of ${ownLimit}`);
+      const otherCount = after.filter((v) => v.origin !== 'file' && !isOwn(v)).length;
+      if (otherCount > OTHER_SESSION_COPIES_LIMIT) this.anomalies.push(`${otherCount} other sessions' copies kept, over the limit of ${OTHER_SESSION_COPIES_LIMIT}`);
       const files = after.filter((v) => v.origin === 'file').length;
-      if (autosaves > VERSIONS_PER_PROJECT) this.anomalies.push(`${autosaves} autosaves kept, over the limit of ${VERSIONS_PER_PROJECT}`);
       if (files > FILE_COPIES_KEPT) this.anomalies.push(`${files} file copies kept, over the limit of ${FILE_COPIES_KEPT}`);
       return result;
     };
@@ -177,18 +193,37 @@ class Sequence {
       const count = await deleteSession(projectId, sessionId);
       const after = await this.h.recovery.versions(projectId);
       const kept = new Set(after.map((v) => v.seq));
-      for (const v of before) if (!kept.has(v.seq)) this.removals.push({ seq: v.seq, checksum: v.checksum, sessionId: v.sessionId, by: 'discard' });
+      for (const v of before) if (!kept.has(v.seq)) this.removals.push({ seq: v.seq, checksum: v.checksum, sessionId: v.sessionId, by: 'discard', kind: 'discard' });
       return count;
     };
+    const deleteOne = store.deleteVersion.bind(store);
+    store.deleteVersion = async (projectId, seq) => {
+      const before = await this.h.recovery.versions(projectId);
+      const ok = await deleteOne(projectId, seq);
+      const after = await this.h.recovery.versions(projectId);
+      const kept = new Set(after.map((v) => v.seq));
+      for (const v of before) if (!kept.has(v.seq)) this.removals.push({ seq: v.seq, checksum: v.checksum, sessionId: v.sessionId, by: 'discard', kind: 'discard' });
+      return ok;
+    };
+  }
+
+  /** Each edit gets a later savedAt, as a real clock would give: equal times would tie-break on checksum. */
+  /** The user discarded this copy: it is resolved and counted once, when the discard succeeds. */
+  private markDiscarded(item: Item): void {
+    if (item.resolved !== null) return;
+    item.resolved = 'discarded';
+    this.stats.resolved.discarded += 1;
   }
 
   private nextText(): string {
     this.names += 1;
-    return docText(this.id, `c${this.names}`);
+    const savedAt = new Date(Date.UTC(2026, 0, 1) + this.names * 1000).toISOString();
+    return docText(this.id, `c${this.names}`, savedAt);
   }
 
   async state(): Promise<StoreState> {
     const versions = (await this.h.recovery.versions(this.id)).map((v) => ({
+      origin: v.origin === 'file' ? ('file' as const) : ('autosave' as const),
       seq: v.seq,
       sessionId: v.sessionId,
       revision: v.revision,
@@ -225,7 +260,7 @@ class Sequence {
     const describe = (st: StoreState | null) =>
       st
         ? [
-            `    versions: ${st.versions.map((v) => `${v.seq}:${v.sessionId.slice(0, 4)}@${v.revision}=${v.checksum.slice(0, 6)}`).join(' ') || '(none)'}`,
+            `    versions: ${st.versions.map((v) => `${v.seq}:${v.origin === 'file' ? 'FILE ' : ''}${v.sessionId.slice(0, 4)}@${v.revision}=${v.checksum.slice(0, 6)}`).join(' ') || '(none)'}`,
             `    journal: ${st.journal.map((j) => `${j.sessionId.slice(0, 4)}:${j.kind}=${j.checksum?.slice(0, 6) ?? '-'}`).join(' ') || '(none)'}`,
             `    saved: ${st.savedChecksum?.slice(0, 6) ?? '-'} by ${st.savedSessionId?.slice(0, 4) ?? '-'}@${st.savedRevision ?? '-'}`,
           ].join('\n')
@@ -251,7 +286,7 @@ class Sequence {
       const before = await this.state();
       await this.perform(step, rng, i);
       const after = await this.state();
-      if (process.env.MODEL_TRACE === '1') console.log(`[seed ${this.seed}] step ${i} ${step}: versions ${after.versions.map((v) => `${v.seq}:${v.sessionId.slice(0, 4)}@${v.revision}=${v.checksum.slice(0, 6)}`).join(' ') || '-'} | journal ${after.journal.map((j) => `${j.sessionId.slice(0, 4)}=${j.checksum?.slice(0, 6) ?? '-'}`).join(' ') || '-'} | saved ${after.savedChecksum?.slice(0, 6) ?? '-'}@${after.savedSessionId?.slice(0, 4) ?? '-'}`);
+      if (process.env.MODEL_TRACE === '1') console.log(`[seed ${this.seed}] step ${i} ${step}: versions ${after.versions.map((v) => `${v.seq}:${v.origin === 'file' ? 'FILE ' : ''}${v.sessionId.slice(0, 4)}@${v.revision}=${v.checksum.slice(0, 6)}`).join(' ') || '-'} | journal ${after.journal.map((j) => `${j.sessionId.slice(0, 4)}=${j.checksum?.slice(0, 6) ?? '-'}`).join(' ') || '-'} | saved ${after.savedChecksum?.slice(0, 6) ?? '-'}@${after.savedSessionId?.slice(0, 4) ?? '-'}`);
       await this.check(step, i, before, after);
     }
   }
@@ -259,6 +294,7 @@ class Sequence {
   private async perform(step: string, rng: () => number, i: number): Promise<void> {
     this.removals = [];
     this.anomalies = [];
+    this.notices = [];
     const h = this.h;
     const repo = h.repository;
     const w = this.writer;
@@ -308,7 +344,7 @@ class Sequence {
         if (!opened.ok) throw new Error(`reopen failed: ${opened.error.code}`);
         if (opened.value.saved.status !== 'ok') throw new Error('the saved file is unreadable, which the model never writes');
         this.writer = { token, session, rev: 0, current: opened.value.saved.text };
-        this.offers = opened.value.copies.map((c) => ({ checksum: c.checksum, text: c.text }));
+        this.offers = opened.value.copies.map((c) => ({ id: c.id, sessionId: c.sessionId, checksum: c.checksum, text: c.text }));
         this.everSaved.add(checksumOf(opened.value.saved.text));
         this.trace.push(`reopen as ${session.slice(0, 4)}, offers ${this.offers.length}`);
         this.lastOpenCopies = opened.value.copies.map((c) => ({ checksum: c.checksum, savedAt: c.savedAt, sessionId: c.sessionId, revision: c.revision }));
@@ -334,10 +370,23 @@ class Sequence {
         this.trace.push(`discard by ${w.session.slice(0, 4)} ${r.ok ? 'ok' : `failed ${r.error.code}`}`);
         if (!r.ok) return;
         for (const item of this.items) {
-          if (item.session === w.session && item.kind !== 'save') item.resolved = item.resolved ?? 'discarded';
+          if (item.session === w.session && item.kind !== 'save') this.markDiscarded(item);
         }
         const rec = await h.projects.loadProject(this.id);
         w.current = rec?.text ?? w.current;
+        return;
+      }
+      case 'discardCopy': {
+        if (!w || this.offers.length === 0) return;
+        const pick = this.offers[Math.floor(rng() * this.offers.length)];
+        if (!pick) return;
+        const r = await repo.discardCopy(w.token, pick.id);
+        this.trace.push(`discard copy ${pick.id} of session ${pick.sessionId.slice(0, 4)} ${r.ok ? 'ok' : `failed ${r.error.code}`}`);
+        if (!r.ok) return;
+        for (const item of this.items) {
+          if (item.session === pick.sessionId && item.checksum === pick.checksum && item.kind !== 'save') this.markDiscarded(item);
+        }
+        this.offers = this.offers.filter((o) => o !== pick);
         return;
       }
       case 'recover': {
@@ -391,12 +440,23 @@ class Sequence {
     const unexplained = before.versions.filter((v) => !keptSeqs.has(v.seq) && !removedSeqs.has(v.seq));
     if (unexplained.length > 0) this.fail(i, `${unexplained.length} version(s) vanished in '${step}' with no recorded add or discard`);
     for (const r of this.removals) {
-      if (r.by === 'discard' && r.sessionId !== (this.writer?.session ?? '')) this.fail(i, 'discard removed a version of another session');
+      if (step === 'discard' && r.by === 'discard' && r.sessionId !== (this.writer?.session ?? '')) this.fail(i, 'discard removed a version of another session');
     }
-    const removedChecksums = new Set(this.removals.map((r) => r.checksum));
 
     // 3. The saved file is what the model last wrote.
     if (step === 'save' && after.savedChecksum === null) this.fail(i, 'the saved record has no checksum');
+
+    // 4a. Once-saved content loses its history protection when its file copy is pruned by the file-copy limit.
+    // From then on it is protected only by unsaved copies of it, which follow their own session's rules.
+    for (const r of this.removals) {
+      if (r.kind !== 'file') continue;
+      for (const item of this.items) {
+        if (item.resolved === null && item.checksum === r.checksum) {
+          item.resolved = 'file';
+          this.stats.resolved.file += 1;
+        }
+      }
+    }
 
     // 4. Every stored item stays recoverable, unless it has a documented reason to be gone.
     for (const item of this.items) {
@@ -408,9 +468,24 @@ class Sequence {
         this.stats.resolved.superseded += 1;
         continue;
       }
-      if (removedChecksums.has(item.checksum)) {
-        item.resolved = 'pruned';
-        this.stats.resolved.pruned += 1;
+      // Content that was once the saved file is history. A replaced file beyond the newest one is pruned by the
+      // documented file-copy limit, whichever item (save, or an unsaved copy cleared as already saved) held it.
+      if (this.everSaved.has(item.checksum) && this.removals.some((r) => r.kind === 'file' && r.checksum === item.checksum)) {
+        item.resolved = 'file';
+        this.stats.resolved.file += 1;
+        continue;
+      }
+      // The per-project limit on other sessions' copies: removed only when reported through onNotice.
+      if (item.kind !== 'save' && this.notices.some((n) => n.removed.some((r) => r.checksum === item.checksum && r.sessionId === item.session && r.revision === item.rev))) {
+        item.resolved = 'capped';
+        this.stats.resolved.capped += 1;
+        continue;
+      }
+      // The user discarded a stored copy of this content, in this step. Once-saved content has no other protection
+      // after its file history is pruned, so any copy the user discards counts; other content needs its own session's.
+      if (this.removals.some((r) => r.by === 'discard' && r.checksum === item.checksum && (r.sessionId === item.session || this.everSaved.has(item.checksum)))) {
+        item.resolved = 'discarded';
+        this.stats.resolved.discarded += 1;
         continue;
       }
       this.fail(i, `content of ${item.kind} rev=${item.rev} (session ${item.session.slice(0, 4)}) is no longer recoverable after '${step}'`);
@@ -448,16 +523,17 @@ async function runSequence(seed: number): Promise<Sequence> {
 
 describe('randomised sessions keep stored content recoverable', () => {
   it(`runs ${SEQUENCES} seeded sequences of ${STEPS} steps with no violation`, async () => {
-    const totals = { steps: 0, offered: 0, superseded: 0, pruned: 0, discarded: 0 };
-    for (let seed = 1; seed <= SEQUENCES; seed++) {
+    const totals = { steps: 0, offered: 0, superseded: 0, file: 0, capped: 0, discarded: 0 };
+    for (let seed = FIRST_SEED; seed < FIRST_SEED + SEQUENCES; seed++) {
       const seq = await runSequence(seed);
       totals.steps += seq.stats.steps;
       totals.offered += seq.stats.offered;
       totals.superseded += seq.stats.resolved.superseded;
-      totals.pruned += seq.stats.resolved.pruned;
+      totals.file += seq.stats.resolved.file;
+      totals.capped += seq.stats.resolved.capped;
       totals.discarded += seq.stats.resolved.discarded;
     }
-    console.log(`model: ${SEQUENCES} sequences, ${totals.steps} steps, ${totals.offered} offer checks, resolved by supersession ${totals.superseded}, pruning ${totals.pruned}`);
+    console.log(`model: seeds ${FIRST_SEED}..${FIRST_SEED + SEQUENCES - 1}, ${SEQUENCES} sequences, ${totals.steps} steps, ${totals.offered} offer checks, resolved: superseded ${totals.superseded}, file history ${totals.file}, capped ${totals.capped}, discarded ${totals.discarded}`);
     expect(totals.steps).toBe(SEQUENCES * STEPS);
   }, 900_000);
 

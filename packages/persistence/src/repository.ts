@@ -20,7 +20,7 @@ import { localStorageJournal, type JournalEntry, type JournalStore, type Journal
 import { checkName, safeFileStem } from './names';
 import { MAX_PROJECT_BYTES, OPEN_TIMEOUT_MS, PROJECT_FILE_EXTENSION, VERSIONS_PER_PROJECT } from './limits';
 import { openRecoveryDatabase } from './recovery-idb';
-import type { AddResult, DamagedRecord, RecoveryStore, VersionRecord } from './recovery-store';
+import type { AddResult, DamagedRecord, PrunePolicy, RecoveryStore, RemovedCopy, StoredVersion, VersionRecord } from './recovery-store';
 import { attempt, failure, ok, PersistenceError, toPersistenceError, withDeadline, type Outcome, type StorageErrorCode } from './result';
 import { writeRefusal, type WriteToken } from './token';
 import { readProjectText, type ValidProject } from './validate';
@@ -105,12 +105,30 @@ export interface ProjectRepository {
   writeJournal(token: WriteToken, revision: number, text: string): JournalWrite;
   /** The user discards this session's unsaved work: its journal slot and its unsaved versions. */
   discardUnsaved(token: WriteToken): Promise<Outcome<void>>;
+  /**
+   * The user discards one offered copy by its id (RecoveryCandidate.id), including a copy of another session.
+   * Requires the writer's token. Returns NOT_FOUND when no such copy is stored.
+   */
+  discardCopy(token: WriteToken, copyId: string): Promise<Outcome<void>>;
   damagedCopies(projectId?: string): Promise<Outcome<DamagedRecord[]>>;
   close(): Promise<void>;
 }
 
+/**
+ * Told to the user when a write removed copies of another session to make room: they were over the per-project
+ * limit, or quota reclaim removed them. The removed copies carry their times.
+ */
+export interface RecoveryNotice {
+  readonly kind: 'other-copies-removed';
+  readonly projectId: string;
+  readonly reason: 'cap' | 'reclaim';
+  readonly removed: readonly RemovedCopy[];
+}
+
 export interface RepositoryOptions {
   readonly projects: ProjectStore;
+  /** Called after a write removed another session's copies. Never called for this session's own pruning. */
+  readonly onNotice?: (notice: RecoveryNotice) => void;
   readonly recovery: RecoveryStore;
   /** Null when the browser has no localStorage: the journal is then unavailable, and reported as such. */
   readonly journal?: JournalStore | null;
@@ -129,6 +147,19 @@ function describeError(error: PersistenceError): string {
 
 function isQuota(err: unknown): boolean {
   return toPersistenceError(err).code === 'QUOTA_EXCEEDED';
+}
+
+/**
+ * The canonical order in which journal slots are moved: savedAt, then checksum, then session id. The stored kept
+ * set does not depend on this order, but a fixed order keeps stores identical across runs.
+ */
+function compareSlots(a: { sessionId: string; slot: { kind: string; entry?: { savedAt: string; checksum: string }; raw?: string } }, b: typeof a): number {
+  const key = (x: typeof a): [string, string] => (x.slot.kind === 'entry' && x.slot.entry ? [x.slot.entry.savedAt, x.slot.entry.checksum] : ['', x.slot.raw ?? '']);
+  const [sa, ca] = key(a);
+  const [sb, cb] = key(b);
+  if (sa !== sb) return sa < sb ? -1 : 1;
+  if (ca !== cb) return ca < cb ? -1 : 1;
+  return a.sessionId < b.sessionId ? -1 : a.sessionId > b.sessionId ? 1 : 0;
 }
 
 /** Orders copies for display: newest savedAt first, then session id, then revision (newest first). */
@@ -195,7 +226,7 @@ export class StoreProjectRepository implements ProjectRepository {
     const notes: string[] = [];
     let journal: JournalReport = { state: 'none' };
     // A writer first settles the journal, so the copies below include what could be moved.
-    if (token !== undefined && writeRefusal(token, id) === null) journal = await this.settleJournal(id, notes);
+    if (token !== undefined && writeRefusal(token, id) === null) journal = await this.settleJournal(id, notes, token.sessionId);
 
     const rec = await this.opts.projects.loadProject(id);
     if (!rec) throw new PersistenceError('NOT_FOUND', `no project with id ${id}`);
@@ -267,15 +298,14 @@ export class StoreProjectRepository implements ProjectRepository {
    *     all clear the slot. A storage failure keeps the slot and counts it as pending.
    * Slots are visited in session-id order, so the result does not depend on clocks.
    */
-  private async settleJournal(id: string, notes: string[]): Promise<JournalReport> {
+  private async settleJournal(id: string, notes: string[], writerSession: string): Promise<JournalReport> {
     const journal = this.opts.journal;
     if (!journal) return { state: 'none' };
     const rec = await this.opts.projects.loadProject(id);
     if (!rec) return { state: 'none' };
     const saved = readProjectText(rec.text, this.maxBytes);
-    const known = new Set((await this.opts.recovery.versions(id)).map((v) => v.checksum));
-    if (saved.ok) known.add(saved.value.checksum);
-    const slots = journal.list().filter((item) => item.projectId === id).sort((a, b) => (a.sessionId < b.sessionId ? -1 : a.sessionId > b.sessionId ? 1 : 0));
+    const stored = await this.opts.recovery.versions(id);
+    const slots = journal.list().filter((item) => item.projectId === id).sort(compareSlots);
     let pending = 0;
     let lastError: PersistenceError | null = null;
     let recovered = false;
@@ -309,11 +339,11 @@ export class StoreProjectRepository implements ProjectRepository {
           continue;
         }
         const e = item.slot.entry;
-        if (known.has(e.checksum)) {
+        if (this.storedElsewhere(e, saved.ok ? saved.value.checksum : null, stored)) {
           journal.clear(id, item.sessionId);
           continue;
         }
-        const moved = await this.moveEntry(id, e);
+        const moved = await this.moveEntry(id, e, writerSession);
         if (!moved.ok) {
           pending++;
           lastError = moved.error;
@@ -322,7 +352,6 @@ export class StoreProjectRepository implements ProjectRepository {
         }
         journal.clear(id, item.sessionId);
         if (moved.value.stored) {
-          known.add(e.checksum);
           recovered = true;
           notes.push(`Recovered unsaved edits from session ${item.sessionId} (revision ${e.revision}) out of the journal.`);
         }
@@ -335,27 +364,49 @@ export class StoreProjectRepository implements ProjectRepository {
     return recovered ? { state: 'recovered' } : { state: 'none' };
   }
 
-  /** Stores a journal entry as a version. On quota, retries with reclaim, which prunes in the same step. */
-  private async moveEntry(id: string, e: JournalEntry): Promise<Outcome<AddResult>> {
-    return this.storeVersion({ projectId: id, sessionId: e.sessionId, revision: e.revision, checksum: e.checksum, savedAt: e.savedAt, text: e.text, origin: 'autosave' });
+  /** Stores a journal entry as a version, on behalf of `writerSession` ('' when there is no writer). */
+  private async moveEntry(id: string, e: JournalEntry, writerSession: string): Promise<Outcome<AddResult>> {
+    const stored = await this.storeVersion({ projectId: id, sessionId: e.sessionId, revision: e.revision, checksum: e.checksum, savedAt: e.savedAt, text: e.text, origin: 'autosave' }, writerSession);
+    return stored.ok ? ok(stored.value.result) : stored;
   }
 
-  /** Stores one version. On quota, retries with reclaim, which prunes in the same step. */
-  private async storeVersion(record: VersionRecord): Promise<Outcome<AddResult>> {
+  /**
+   * Stores one version for `writerSession`. On quota, retries with reclaim, which prunes in the same step.
+   * `reclaimed` is true when the retry was needed. Removed copies of other sessions are reported via onNotice.
+   */
+  private async storeVersion(record: VersionRecord, writerSession: string): Promise<Outcome<{ result: AddResult; reclaimed: boolean }>> {
+    const policy = (reclaim: boolean): PrunePolicy => ({ writerSession, keep: this.keep, reclaim });
+    let result: AddResult;
+    let reclaimed = false;
     try {
-      return ok(await this.opts.recovery.addVersion(record, this.keep, false));
+      result = await this.opts.recovery.addVersion(record, policy(false));
     } catch (err) {
       if (!isQuota(err)) {
         const first = toPersistenceError(err);
         return failure(first.code, first.message, first.retryable);
       }
+      try {
+        result = await this.opts.recovery.addVersion(record, policy(true));
+        reclaimed = true;
+      } catch (second) {
+        const e2 = toPersistenceError(second);
+        return failure(e2.code, e2.message, e2.retryable);
+      }
     }
-    try {
-      return ok(await this.opts.recovery.addVersion(record, this.keep, true));
-    } catch (err) {
-      const second = toPersistenceError(err);
-      return failure(second.code, second.message, second.retryable);
+    if (result.stored && result.removedOthers.length > 0 && result.removedOthersReason !== null) {
+      this.opts.onNotice?.({ kind: 'other-copies-removed', projectId: record.projectId, reason: result.removedOthersReason, removed: result.removedOthers });
     }
+    return ok({ result, reclaimed });
+  }
+
+  /**
+   * True when an entry's content is safely stored: it is the saved file, or a file copy (history of the saved
+   * file), or this entry's own session has stored that content. Another session's copy does not count: that
+   * session's own pruning may remove it.
+   */
+  private storedElsewhere(e: { sessionId: string; checksum: string }, savedChecksum: string | null, stored: readonly StoredVersion[]): boolean {
+    if (savedChecksum === e.checksum) return true;
+    return stored.some((v) => v.checksum === e.checksum && (v.origin === 'file' || v.sessionId === e.sessionId));
   }
 
   /**
@@ -366,7 +417,7 @@ export class StoreProjectRepository implements ProjectRepository {
   private async cleanJournal(live: Set<string>): Promise<void> {
     const journal = this.opts.journal;
     if (!journal) return;
-    for (const item of journal.list()) {
+    for (const item of [...journal.list()].sort(compareSlots)) {
       const { projectId, sessionId, slot } = item;
       if (slot.kind === 'none') continue;
       if (!live.has(projectId)) {
@@ -381,7 +432,7 @@ export class StoreProjectRepository implements ProjectRepository {
             if (await this.tryKeepDamaged({ projectId, origin: 'journal', revision: slot.entry.revision, savedAt: slot.entry.savedAt, text: slot.entry.text, error })) journal.clear(projectId, sessionId);
             continue;
           }
-          const moved = await this.moveEntry(projectId, slot.entry);
+          const moved = await this.moveEntry(projectId, slot.entry, '');
           if (moved.ok) journal.clear(projectId, sessionId);
         } catch {
           // Storage refused the copy, so the slot stays where it is.
@@ -396,7 +447,7 @@ export class StoreProjectRepository implements ProjectRepository {
         continue;
       }
       const versions = await this.opts.recovery.versions(projectId);
-      if (versions.some((v) => v.checksum === slot.entry.checksum)) journal.clear(projectId, sessionId);
+      if (this.storedElsewhere(slot.entry, saved?.ok ? saved.value.checksum : null, versions)) journal.clear(projectId, sessionId);
     }
   }
 
@@ -427,15 +478,18 @@ export class StoreProjectRepository implements ProjectRepository {
         // content silently. It is history, not offered on open. If the copy cannot be stored, the save is refused
         // and the file stays.
         if (current.ok && current.value.checksum !== parsed.value.checksum) {
-          const replaced = await this.storeVersion({
-            projectId: id,
-            sessionId: existing.savedSessionId ?? '',
-            revision: existing.savedRevision ?? 0,
-            checksum: current.value.checksum,
-            savedAt: existing.updatedAt,
-            text: existing.text,
-            origin: 'file',
-          });
+          const replaced = await this.storeVersion(
+            {
+              projectId: id,
+              sessionId: existing.savedSessionId ?? '',
+              revision: existing.savedRevision ?? 0,
+              checksum: current.value.checksum,
+              savedAt: existing.updatedAt,
+              text: existing.text,
+              origin: 'file',
+            },
+            token.sessionId,
+          );
           if (!replaced.ok) throw replaced.error;
         }
         const savedAt = parsed.value.savedAt ?? this.opts.now();
@@ -542,7 +596,7 @@ export class StoreProjectRepository implements ProjectRepository {
     return this.exclusive(() =>
       attempt(async () => {
         // Other sessions' pending slots are settled first: moved if they can be, and only then cleared.
-        await this.settleJournal(id, []);
+        await this.settleJournal(id, [], token.sessionId);
         if (!(await this.opts.projects.loadProject(id))) throw new PersistenceError('NOT_FOUND', `no project with id ${id}`);
         const record: VersionRecord = {
           projectId: id,
@@ -552,16 +606,11 @@ export class StoreProjectRepository implements ProjectRepository {
           savedAt: parsed.value.savedAt ?? this.opts.now(),
           text,
         };
-        let result: AddResult;
-        let reclaimed = 0;
-        try {
-          result = await this.opts.recovery.addVersion(record, this.keep, false);
-        } catch (err) {
-          if (!isQuota(err)) throw err;
-          // Out of room. The retry prunes in the same transaction as the add, so a failure rolls back.
-          result = await this.opts.recovery.addVersion(record, this.keep, true);
-          reclaimed = result.stored ? result.pruned : 0;
-        }
+        // Out of room, the retry prunes in the same transaction as the add, so a failure rolls back.
+        const stored = await this.storeVersion(record, token.sessionId);
+        if (!stored.ok) throw stored.error;
+        const { result } = stored.value;
+        const reclaimed = stored.value.reclaimed && result.stored ? result.pruned : 0;
         if (!result.stored && result.reason === 'stale') {
           throw new PersistenceError('STALE_REVISION', `autosave revision ${revision} is not above this session's stored revision`);
         }
@@ -588,6 +637,25 @@ export class StoreProjectRepository implements ProjectRepository {
       text,
     };
     return journal.write(entry);
+  }
+
+  async discardCopy(token: WriteToken, copyId: string): Promise<Outcome<void>> {
+    const refused = writeRefusal(token);
+    if (refused) return { ok: false, error: refused };
+    const id = token.projectId;
+    return this.exclusive(() =>
+      attempt(async () => {
+        const version = /^v(\d+)$/.exec(copyId);
+        if (version) {
+          if (!(await this.opts.recovery.deleteVersion(id, Number(version[1])))) throw new PersistenceError('NOT_FOUND', `no unsaved copy ${copyId}`);
+          return;
+        }
+        const journalCopy = /^j:(.+)$/.exec(copyId);
+        const slot = journalCopy && this.opts.journal ? this.opts.journal.read(id, journalCopy[1] ?? '') : null;
+        if (!journalCopy || !slot || slot.kind !== 'entry') throw new PersistenceError('NOT_FOUND', `no unsaved copy ${copyId}`);
+        this.opts.journal?.clear(id, journalCopy[1] ?? '');
+      }),
+    );
   }
 
   async discardUnsaved(token: WriteToken): Promise<Outcome<void>> {
@@ -634,7 +702,7 @@ export class StoreProjectRepository implements ProjectRepository {
       // Best effort: if the copy cannot be stored now, the first save that replaces it is refused instead.
       const parsed = readProjectText(text, this.maxBytes);
       if (parsed.ok) {
-        await this.storeVersion({ projectId: id, sessionId: '', revision: 0, checksum: parsed.value.checksum, savedAt, text, origin: 'file' }).catch(() => undefined);
+        await this.storeVersion({ projectId: id, sessionId: '', revision: 0, checksum: parsed.value.checksum, savedAt, text, origin: 'file' }, '').catch(() => undefined);
       }
       return summaryOf(id, name, savedAt, text);
     });
