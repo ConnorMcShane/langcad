@@ -1,0 +1,14 @@
+{
+  "name": "p0-01-opencascade-js",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "P0-01 proof of concept: opencascade.js 1.1.1 raw bindings in Node (needs vendor/ .mjs shim)",
+  "scripts": {
+    "prebench": "node make-shim.mjs",
+    "bench": "node bench.mjs",
+    "failure": "node failure.mjs",
+    "pretest": "node make-shim.mjs",
+    "prefailure": "node make-shim.mjs"
+  }
+}

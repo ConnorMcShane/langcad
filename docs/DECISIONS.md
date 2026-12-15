@@ -15,3 +15,53 @@
 - It still has to be proven in a browser worker under Vite.
 
 **Rejected:** SolveSpace, because GPL-3.0 would apply to the whole distributed app. A custom solver remains the fallback.
+
+## ADR-002: occt-wasm is the geometry kernel binding
+
+**Date:** 2026-12-14. **Status:** accepted, subject to the P0-23 proof of concept.
+
+**Decision:** build on `occt-wasm`, pinned to exactly 5.27.0, inside a dedicated module worker and behind our own kernel adapter. `brepjs` 20.32.2 may be used inside the adapter where it clearly saves work (for example threads and 3MF). Neither library's types may appear outside `packages/kernel`.
+
+**Why:** it passed all volume, STEP, tessellation and browser-worker checks; needs no special cross-origin headers; has TypeScript types; and is the only candidate exposing typed OCCT operation history, which persistent face and edge references need. Details are in `RESEARCH/GEOMETRY_KERNEL_COMPARISON.md` and `RESEARCH/notes/P0-03-brepjs.md`.
+
+**Risks:**
+- One effective maintainer and frequent breaking releases. The adapter and exact pin contain this. replicad is the fallback.
+- The operation-history output was unclear in the first tests. P0-23 has since decoded it from the library source, including booleans and split faces; its automated tests are still to pass.
+- Kernel handles must be freed explicitly.
+- It contains OCCT under LGPL-2.1 with the OCCT exception. Load the WASM from its own URL and ship the notices. P0-14 confirms.
+
+**Rejected:** opencascade.js (last release March 2023, no types) and chili3d (AGPL-3.0). A direct OCCT compile is a last resort.
+
+## ADR-003: one internal AI schema, adapters in a local backend
+
+**Date:** 2026-12-14. **Status:** accepted.
+
+**Decision:** messages, tools, stream events, errors and capabilities use our own types. Adapters for Anthropic, OpenAI and llama.cpp translate them inside a small Node backend on 127.0.0.1, which also holds the API keys. The browser never holds keys or calls a model server directly.
+
+**Changes from the spec's example interface (5.5):** `getCapabilities(model)` is asynchronous and per model, because providers report capabilities that way. `generate()` is built on `stream()`.
+
+**Consequences:**
+- llama.cpp cannot combine a JSON schema with tools, so plans are submitted through a `submit_plan` tool.
+- Recommended local model: Gemma 4 E4B, pending the P0-11b benchmark against Qwen3.5 9B and 4B. All three are in `~/models`.
+- llama.cpp is the official release build b13269, at `~/models/llama.cpp/llama-server`. Homebrew cannot install it on macOS 14.
+- First check on 2026-12-14: Gemma turned "Make the wall thickness 3mm" into the correct `modify_parameter` call at 25 tokens per second, with other agents running.
+
+Details: `RESEARCH/LLM_PROVIDER_ARCHITECTURE.md` and `RESEARCH/LOCAL_AI_MODELS.md`.
+
+## ADR-004: parametric document design
+
+**Date:** 2026-12-14. **Status:** accepted, subject to P0-27.
+
+**Decision:** follow `RESEARCH/PARAMETRIC_ARCHITECTURE.md`: a plain JSON document, our own expression parser with units, a dependency graph with cached incremental regeneration, patch-based undo in which one AI request is one step, and provenance keys with a fingerprint fallback for faces and edges.
+
+**Open risks:** boolean history from occt-wasm is undecoded (P0-23), and the fingerprint thresholds are untested on real geometry.
+
+## ADR-005: first version of image-to-CAD
+
+**Date:** 2026-12-14. **Status:** accepted for Phase 7.
+
+**Decision:** a language model proposes a typed modelling plan; code measures, validates and builds it. No dimension enters the model unless the user confirms it or code measures it with a known error. Version one covers dimensioned drawings and one calibrated photo of a flat profile. Mesh fitting follows.
+
+**Not in version one:** 3D from uncalibrated photos, multi-photo reconstruction and freeform shapes. These remain requirements in the spec and are deferred, not dropped.
+
+**Excluded for licensing:** CAD-Recode and cadrille (non-commercial).

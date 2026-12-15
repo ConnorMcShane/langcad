@@ -1,0 +1,47 @@
+{
+  "default": {
+    "type": "result",
+    "crossOriginIsolated": false,
+    "hasSharedArrayBuffer": false,
+    "ok": true,
+    "occt": {
+      "initMs": 713.2999999821186,
+      "cutVolume": 3497.345175425632,
+      "expectedVolume": 3497.345175425633,
+      "relErr": 2.600528847319856e-16
+    },
+    "replicad": {
+      "initMs": 828.7999999821186,
+      "cutVolume": 3497.345175425632,
+      "expectedVolume": 3497.345175425633,
+      "relErr": 2.600528847319856e-16
+    },
+    "pageCrossOriginIsolated": false,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "badResponses": []
+  },
+  "vite-url": {
+    "type": "result",
+    "crossOriginIsolated": false,
+    "hasSharedArrayBuffer": false,
+    "ok": true,
+    "occt": {
+      "initMs": 824.6999999880791,
+      "cutVolume": 3497.345175425632,
+      "expectedVolume": 3497.345175425633,
+      "relErr": 2.600528847319856e-16
+    },
+    "replicad": {
+      "initMs": 904.1999999880791,
+      "cutVolume": 3497.345175425632,
+      "expectedVolume": 3497.345175425633,
+      "relErr": 2.600528847319856e-16
+    },
+    "pageCrossOriginIsolated": false,
+    "consoleErrors": [],
+    "badResponses": []
+  }
+}
+ALL MODES PASS

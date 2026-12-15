@@ -1,0 +1,2 @@
+threw Exception message= [object WebAssembly.Exception]
+still usable, box volume 5.999999999999999

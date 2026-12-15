@@ -1,0 +1,115 @@
+wrote vendor/opencascade.wasm.mjs
+{
+  "candidate": "opencascade.js@1.1.1 (raw bindings)",
+  "checks": [
+    {
+      "check": "wasm load (module init, cold, ms)",
+      "actual": 888.7,
+      "pass": true
+    },
+    {
+      "check": "volume after cut",
+      "actual": 3497.345175425632,
+      "expected": 3497.345175425633,
+      "relErr": 2.601e-16,
+      "pass": true
+    },
+    {
+      "check": "volume after fillet",
+      "actual": 3463.0088815692243,
+      "expected": 3463.0088815692247,
+      "relErr": 1.313e-16,
+      "pass": true
+    },
+    {
+      "check": "volume after chamfer",
+      "actual": 3449.3953134036697,
+      "expected": 3449.3953134036688,
+      "relErr": 2.637e-16,
+      "pass": true
+    },
+    {
+      "check": "bbox x",
+      "actual": 20,
+      "expected": 20,
+      "relErr": 0,
+      "pass": true
+    },
+    {
+      "check": "bbox y",
+      "actual": 20,
+      "expected": 20,
+      "relErr": 0,
+      "pass": true
+    },
+    {
+      "check": "bbox z",
+      "actual": 10,
+      "expected": 10,
+      "relErr": 0,
+      "pass": true
+    },
+    {
+      "check": "STEP re-import volume",
+      "actual": 3449.39531340368,
+      "expected": 3449.3953134036697,
+      "relErr": 3.032e-15,
+      "pass": true
+    },
+    {
+      "check": "mesh volume vs analytic (tessellated)",
+      "actual": 3450.0712965322255,
+      "expected": 3449.3953134036688,
+      "relErr": 0.000196,
+      "pass": true
+    }
+  ]
+}
+ALL CHECKS PASS
+{
+  "wasmLoadMs": 888.7,
+  "timesMs": {
+    "makeBox": {
+      "cold": 3.59,
+      "median": 0.5
+    },
+    "makeCylinder": {
+      "cold": 4.13,
+      "median": 0.12
+    },
+    "cut (boolean)": {
+      "cold": 329.17,
+      "median": 88.89
+    },
+    "fillet 4 edges": {
+      "cold": 91.91,
+      "median": 41.47
+    },
+    "chamfer rim": {
+      "cold": 8.36,
+      "median": 6.12
+    },
+    "tessellate (0.01)": {
+      "cold": 59.06,
+      "median": 29.05
+    },
+    "exportSTEP": {
+      "cold": 151.85,
+      "median": 43.98
+    },
+    "importSTEP": {
+      "cold": 660.5,
+      "median": 144.12
+    }
+  },
+  "mesh": {
+    "triangles": 866
+  },
+  "sizes": {
+    "wasmBytes": 65864037,
+    "wasmGzip": 13726832,
+    "wasmBrotli": 9465008,
+    "jsGlueBytes": 331065
+  },
+  "rss": 1114030080
+}
