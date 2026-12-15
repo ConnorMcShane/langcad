@@ -49,7 +49,14 @@ interface PlaneVisual {
   fill: MeshBasicMaterial;
   edges: LineSegments;
   edgeMaterial: LineBasicMaterial;
+  /** The plane's name, drawn at its top-left corner. It stays visible when the fill fades. */
+  name: Sprite;
+  nameVisual: LabelVisual;
 }
+
+/** Side of a default plane, in model units. The name sits this far in from the top-left corner. */
+const PLANE_NAME_INSET = 7;
+const PLANE_NAME_SCALE = 9;
 
 interface AxisVisual {
   name: AxisName;
@@ -118,8 +125,13 @@ export class OriginGraphics {
       edges.renderOrder = 3;
       mesh.add(edges);
 
+      // The name is part of the plane: it is a child of the plane, so it sits in the plane's own corner.
+      const nameLabel = this.buildLabel(def.label, planeFillColor(palette, def.id), new Vector3(-ORIGIN_PLANE_SIZE / 2 + PLANE_NAME_INSET, ORIGIN_PLANE_SIZE / 2 - PLANE_NAME_INSET, 0));
+      nameLabel.sprite.scale.setScalar(PLANE_NAME_SCALE);
+      mesh.add(nameLabel.sprite);
+
       this.group.add(mesh);
-      this.planes.push({ id: def.id, mesh, fill, edges, edgeMaterial });
+      this.planes.push({ id: def.id, mesh, fill, edges, edgeMaterial, name: nameLabel.sprite, nameVisual: nameLabel.visual });
     }
 
     scene.add(this.group);
@@ -139,6 +151,7 @@ export class OriginGraphics {
       axis.cone.color.setHex(color);
       redrawLabel(axis.label, color);
     }
+    for (const plane of this.planes) redrawLabel(plane.nameVisual, planeFillColor(palette, plane.id));
     this.applyHighlights();
   }
 
@@ -191,6 +204,7 @@ export class OriginGraphics {
       plane.edges.visible = this.planesMode !== 'hide';
       plane.edgeMaterial.color.setHex(state === 'idle' ? base : color);
       plane.edgeMaterial.opacity = state === 'idle' ? 0.45 : 0.95;
+      plane.name.visible = this.planesMode !== 'hide';
     }
     const originState = map[ORIGIN_ID] ?? 'idle';
     this.markerMaterial.color.setHex(

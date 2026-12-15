@@ -301,6 +301,34 @@ test.describe('feature dialogs', () => {
     expect(errors).toEqual([]);
   });
 
+  test('an undo or redo updates an untouched parameter box; focusing and leaving it adds no undo step', async ({ page }) => {
+    const errors = await open(page);
+    await loadSample(page);
+    await paramExpr(page, 'depth', '70 mm');
+    await expect(page.getByTestId('param-value-depth')).toContainText('70 mm');
+    await page.getByTestId('undo-button').click();
+    await expect(page.getByTestId('param-expr-depth')).toHaveValue('20 mm');
+    await expect(page.getByTestId('param-value-depth')).toContainText('20 mm');
+    // Focus and leave the untouched box: no edit. An edit would clear the redo step, so redo must stay available.
+    const docBefore = JSON.stringify((await hook(page).state()).document);
+    await page.getByTestId('param-expr-depth').focus();
+    await page.getByTestId('param-expr-depth').blur();
+    await expect(page.getByTestId('param-expr-depth')).toHaveValue('20 mm');
+    expect((await hook(page).state()).canRedo).toBe(true);
+    expect(JSON.stringify((await hook(page).state()).document)).toBe(docBefore);
+    await expect(page.getByTestId('param-value-depth')).toContainText('20 mm');
+
+    await page.getByTestId('redo-button').click();
+    await expect(page.getByTestId('param-expr-depth')).toHaveValue('70 mm');
+    await expect(page.getByTestId('param-value-depth')).toContainText('70 mm');
+    await page.getByTestId('param-expr-depth').focus();
+    await page.getByTestId('param-expr-depth').blur();
+    await expect(page.getByTestId('param-expr-depth')).toHaveValue('70 mm');
+    expect((await hook(page).state()).canUndo).toBe(true);
+    expect((await hook(page).state()).canRedo).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
   test('Cancel while the preview is still being built leaves no preview, no feature and no trace', async ({ page }) => {
     const errors = await open(page);
     await loadSample(page);

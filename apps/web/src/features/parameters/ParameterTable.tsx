@@ -2,7 +2,7 @@
 // Names, expressions and deletion go through the controller, which refuses in words. An expression is checked here
 // first, with the document's parser, so the error sits beside the field before anything changes.
 
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
 import { parameterUsage, type Id, type ModelDocument, type Parameter, type ParamKind, type Value } from '@cad/document';
 import { modelling } from '../../modelling/runtime';
@@ -168,6 +168,16 @@ function ParameterRow({
 }) {
   const [name, setName] = useState(param.name);
   const [expr, setExpr] = useState(param.expr);
+  // A box the user has typed in is "dirty": its text is theirs until it is committed or dropped. An untouched box
+  // follows the document, so an undo, a redo or a load shows the new value. Leaving an untouched box never edits.
+  const nameDirty = useRef(false);
+  const exprDirty = useRef(false);
+  useEffect(() => {
+    if (!nameDirty.current) setName(param.name);
+  }, [param.name]);
+  useEffect(() => {
+    if (!exprDirty.current) setExpr(param.expr);
+  }, [param.expr]);
   const [error, setError] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const users = usersOf(doc, param.id);
@@ -176,7 +186,9 @@ function ParameterRow({
   const message = error ?? (live && !live.ok ? live.message : null) ?? issue;
 
   const commitName = async () => {
+    if (!nameDirty.current) return;
     const next = name.trim();
+    nameDirty.current = false;
     if (next === param.name) return;
     const r = await modelling.renameParameter(param.id, next);
     if (!r.ok) {
@@ -186,19 +198,29 @@ function ParameterRow({
   };
 
   const commitExpr = async () => {
-    if (expr.trim() === param.expr) return;
+    if (!exprDirty.current) return;
+    if (expr.trim() === param.expr) {
+      exprDirty.current = false;
+      return;
+    }
     if (dim) {
       const c = checkScalar(expr, dim, env);
+      // A refused text stays in the box, with its message, until the user changes or drops it.
       if (!c.ok) {
         setError(c.message);
         return;
       }
+      exprDirty.current = false;
       const r = await modelling.setParameterExpression(param.id, c.expr);
-      if (!r.ok) setError(r.message);
-      else setError(null);
+      if (!r.ok) {
+        setError(r.message);
+        exprDirty.current = true;
+      } else setError(null);
       return;
     }
+    exprDirty.current = false;
     const r = await modelling.setParameterExpression(param.id, expr.trim());
+    if (!r.ok) exprDirty.current = true;
     setError(r.ok ? null : r.message);
   };
 
@@ -215,6 +237,8 @@ function ParameterRow({
     }
     if (e.key === 'Escape') {
       e.stopPropagation();
+      nameDirty.current = false;
+      exprDirty.current = false;
       setName(param.name);
       setExpr(param.expr);
       setError(null);
@@ -235,7 +259,10 @@ function ParameterRow({
           aria-describedby={error ? errorId : undefined}
           value={name}
           data-testid={`param-name-${param.name}`}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            nameDirty.current = true;
+            setName(e.target.value);
+          }}
           onBlur={() => void commitName()}
           onKeyDown={(e) => onKey(e, () => void commitName())}
         />
@@ -258,6 +285,7 @@ function ParameterRow({
           value={expr}
           data-testid={`param-expr-${param.name}`}
           onChange={(e) => {
+            exprDirty.current = true;
             setExpr(e.target.value);
             setError(null);
           }}
