@@ -70,7 +70,7 @@ export const VIEWPORT_PALETTES: Record<Theme, ViewportPalette> = {
     body: 0xc3ccd9,
     edge: 0x1b2230,
     vertex: 0x1b2230,
-    cap: 0x3d4a5e,
+    cap: 0xc9d3e1,
     planeTop: 0x2563eb,
     planeFront: 0x16a34a,
     planeRight: 0xdc2626,

@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, FrontSide, Ray } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Ray } from 'three';
 import { MeshBVH, type SerializedBVH } from 'three-mesh-bvh';
 
 /**
@@ -77,6 +77,32 @@ export function raycastTriangles(
     y: hit.point.y,
     z: hit.point.z,
   };
+}
+
+/**
+ * Number of distinct surface crossings (both sides) along the ray beyond `minT`. For a
+ * closed body, an odd count from a point means the point is inside the solid.
+ */
+export function countCrossings(
+  bvh: MeshBVH,
+  origin: readonly [number, number, number],
+  dir: readonly [number, number, number],
+  minT: number,
+): number {
+  scratchRay.origin.set(origin[0], origin[1], origin[2]);
+  scratchRay.direction.set(dir[0], dir[1], dir[2]);
+  const hits = bvh.raycast(scratchRay, DoubleSide);
+  // A ray through a shared edge or vertex hits several triangles at one distance. Those are one crossing.
+  const distances: number[] = [];
+  for (const hit of hits) if (hit.distance > minT) distances.push(hit.distance);
+  distances.sort((a, b) => a - b);
+  let n = 0;
+  let last = -Infinity;
+  for (const d of distances) {
+    if (d - last > 1e-7 * Math.max(1, d)) n++;
+    last = d;
+  }
+  return n;
 }
 
 function now(): number {

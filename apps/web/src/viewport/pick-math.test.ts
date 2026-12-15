@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import {
   clipRange,
-  depthAlongRay,
+  clipSegmentKept,
   EDGE_TOLERANCE_PX,
   isKept,
-  isOccluded,
   occlusionSlack,
   pointSegment2D,
   projectToScreen,
@@ -60,19 +59,19 @@ describe('pointSegment2D', () => {
   });
 });
 
-describe('occlusion', () => {
-  it('treats a point just behind the surface as occluded only beyond the slack', () => {
-    const slack = occlusionSlack(0.05, 100);
-    expect(isOccluded(100 + slack * 0.5, 100, slack)).toBe(false);
-    expect(isOccluded(100 + slack * 2, 100, slack)).toBe(true);
+describe('occlusionSlack', () => {
+  it('is at least twice the chord tolerance, so tessellation cannot hide an edge on its own face', () => {
+    expect(occlusionSlack(0.05, 30)).toBeCloseTo(0.1);
   });
 
-  it('is never occluded when nothing is hit', () => {
-    expect(isOccluded(1e9, Infinity, occlusionSlack(0, 1e9))).toBe(false);
+  it('scales with the model size, not with the view distance', () => {
+    // A 5 mm plate in an orthographic view: the slack must stay far below its thickness.
+    expect(occlusionSlack(0, 30)).toBeLessThan(0.01);
+    expect(occlusionSlack(0, 1e5)).toBeCloseTo(1);
   });
 
-  it('measures depth along a unit ray direction', () => {
-    expect(depthAlongRay([0, 0, 0], [0, 1, 0], [3, 7, 1])).toBeCloseTo(7);
+  it('never returns zero', () => {
+    expect(occlusionSlack(0, 0)).toBeGreaterThan(0);
   });
 });
 
@@ -94,6 +93,26 @@ describe('clipRange (section)', () => {
 
   it('keeps the whole ray when it is entirely on the kept side and parallel to the plane', () => {
     expect(clipRange([0, 0, -5], [1, 0, 0], [0, 0, 1], 0, 0, 50)).toEqual({ near: 0, far: 50 });
+  });
+});
+
+describe('clipSegmentKept', () => {
+  it('keeps a segment that lies wholly on the kept side unchanged', () => {
+    expect(clipSegmentKept([0, 0, -1], [5, 0, -2], [0, 0, 1], 0)).toEqual([[0, 0, -1], [5, 0, -2]]);
+  });
+
+  it('drops a segment that lies wholly on the removed side', () => {
+    expect(clipSegmentKept([0, 0, 1], [5, 0, 2], [0, 0, 1], 0)).toBeNull();
+  });
+
+  it('trims a segment that crosses the cut to its kept part', () => {
+    const out = clipSegmentKept([0, 0, 10], [0, 0, -10], [0, 0, 1], 0);
+    expect(out).toEqual([[0, 0, 0], [0, 0, -10]]);
+  });
+
+  it('trims from the other end when the removed end is the second point', () => {
+    const out = clipSegmentKept([0, 0, -10], [0, 0, 10], [0, 0, 1], 0);
+    expect(out).toEqual([[0, 0, -10], [0, 0, 0]]);
   });
 });
 

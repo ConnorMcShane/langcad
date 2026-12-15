@@ -78,6 +78,7 @@ export class OriginGraphics {
   private palette: ViewportPalette;
   private readonly tracker: ResourceTracker;
   private highlights: HighlightMap = {};
+  private bodiesPresent = false;
 
   constructor(scene: Scene, tracker: ResourceTracker, palette: ViewportPalette) {
     this.tracker = tracker;
@@ -138,6 +139,17 @@ export class OriginGraphics {
     this.applyHighlights();
   }
 
+  /**
+   * Tells the origin whether any body exists. When one does, the plane fills are
+   * hidden unless the plane is hovered or selected, so they never tint a solid.
+   * The outlines stay, so the planes remain visible as faint reference edges.
+   */
+  setBodiesPresent(present: boolean): void {
+    if (present === this.bodiesPresent) return;
+    this.bodiesPresent = present;
+    this.applyHighlights();
+  }
+
   /** Applies hover and selection highlights. Ids that are not listed are idle. */
   setHighlights(map: HighlightMap): void {
     this.highlights = map;
@@ -163,6 +175,7 @@ export class OriginGraphics {
       const color = state === 'selected' ? palette.highlight : state === 'hover' ? palette.hover : base;
       plane.fill.color.setHex(color);
       plane.fill.opacity = state === 'selected' ? 0.26 : state === 'hover' ? 0.17 : 0.07;
+      plane.fill.visible = !this.bodiesPresent || state !== 'idle';
       plane.edgeMaterial.color.setHex(state === 'idle' ? base : color);
       plane.edgeMaterial.opacity = state === 'idle' ? 0.45 : 0.95;
     }

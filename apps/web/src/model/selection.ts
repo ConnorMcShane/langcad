@@ -1,17 +1,28 @@
 import { findReferencePlane, ORIGIN_ID, type ReferenceId } from './reference-geometry';
 
+/** Stable keys of one body's topology. Mirrors viewport TopologyKeys, kept here so the model has no viewport import. */
+export interface TopologyKeys {
+  faces: readonly (string | undefined)[];
+  edges: readonly (string | undefined)[];
+  vertices: readonly (string | undefined)[];
+}
+
 /**
  * A selectable thing. Reference items (origin and planes) keep their stable
  * ids. Body topology is addressed by the body's stable id plus the topology
  * index of the face, edge or vertex. Triangle and segment indices never appear
  * here: the viewport maps them to topology indices by range lookup.
+ *
+ * `key` is the topology item's stable key from the display mesh, when it has
+ * one. A replace of the body re-finds the item by key, because its index can
+ * change. An item without a key is dropped on replace. Equality ignores the key.
  */
 export type SelectionItem =
   | { kind: 'reference'; id: ReferenceId }
   | { kind: 'body'; bodyId: string }
-  | { kind: 'face'; bodyId: string; index: number }
-  | { kind: 'edge'; bodyId: string; index: number }
-  | { kind: 'vertex'; bodyId: string; index: number };
+  | { kind: 'face'; bodyId: string; index: number; key?: string | undefined }
+  | { kind: 'edge'; bodyId: string; index: number; key?: string | undefined }
+  | { kind: 'vertex'; bodyId: string; index: number; key?: string | undefined };
 
 export type SelectionKind = SelectionItem['kind'];
 /** Kinds that the selection filter can switch off. References are not filtered. */
@@ -73,31 +84,40 @@ export function describeSelection(item: SelectionItem, bodyName?: (bodyId: strin
   }
 }
 
-/** Minimal view of a body's topology counts, used to drop selections that no longer exist. */
-export interface BodyTopologyCounts {
-  faces: number;
-  edges: number;
-  vertices: number;
-}
-
 /**
- * Removes selection items that refer to bodies or topology indices which no
- * longer exist, for example after a body is replaced with fewer faces. Returns
- * the same array when nothing changed, so store subscribers are not woken.
+ * Re-points selection and hover items at a body's current topology after it
+ * changed. An item with a key moves to the index that carries the same key. An
+ * item without a key, or whose key is gone, is dropped. Body and reference items
+ * are kept while their body exists. Returns the same array when nothing changed,
+ * so store subscribers are not woken.
  */
-export function pruneSelection(
+export function remapSelection(
   list: readonly SelectionItem[],
-  bodies: Readonly<Record<string, BodyTopologyCounts>>,
+  keys: Readonly<Record<string, TopologyKeys | undefined>>,
 ): SelectionItem[] {
-  const kept = list.filter((item) => {
-    if (item.kind === 'reference') return true;
-    const counts = bodies[item.bodyId];
-    if (!counts) return false;
-    if (item.kind === 'body') return true;
-    if (item.kind === 'face') return item.index < counts.faces;
-    if (item.kind === 'edge') return item.index < counts.edges;
-    return item.index < counts.vertices;
-  });
-  return kept.length === list.length ? (list as SelectionItem[]) : kept;
+  const out: SelectionItem[] = [];
+  let changed = false;
+  for (const item of list) {
+    const next = remapItem(item, keys);
+    if (next !== item) changed = true;
+    if (next) out.push(next);
+  }
+  return changed ? out : (list as SelectionItem[]);
 }
 
+/** Remaps one item. Returns the same object when it is unchanged, or null when it is dropped. */
+export function remapItem(
+  item: SelectionItem,
+  keys: Readonly<Record<string, TopologyKeys | undefined>>,
+): SelectionItem | null {
+  if (item.kind === 'reference') return item;
+  const body = keys[item.bodyId];
+  if (!body) return null;
+  if (item.kind === 'body') return item;
+  if (item.key === undefined) return null;
+  const table = item.kind === 'face' ? body.faces : item.kind === 'edge' ? body.edges : body.vertices;
+  if (table[item.index] === item.key) return item;
+  const index = table.indexOf(item.key);
+  if (index < 0) return null;
+  return { ...item, index };
+}

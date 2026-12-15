@@ -9,6 +9,8 @@ import '../src/styles/components.css';
 import '../src/styles/viewport.css';
 import './styles.css';
 import { boxWithHole } from './fixtures/box-hole';
+import { plate } from './fixtures/plate';
+import { permuteFaces } from './fixtures/permute-faces';
 import { LARGE_SPHERE, uvSphere } from './fixtures/uv-sphere';
 import { runPickingBenchmark, type BenchResult } from './bench/picking-bench';
 
@@ -61,6 +63,19 @@ function DevBar() {
           onClick={() => put(uvSphere(LARGE_SPHERE), 'Large generated mesh (500k triangles)')}
         >
           Large mesh 500k
+        </button>
+        <button type="button" data-testid="dev-load-plate" onClick={() => put(plate('plate', [120, 120, 0]), '5 mm plate (off the origin planes)')}>
+          5 mm plate
+        </button>
+        <button
+          type="button"
+          data-testid="dev-replace-reordered"
+          onClick={() => {
+            // Same geometry, faces stored in reverse: every face index changes, but the keys do not.
+            put(permuteFaces(boxWithHole(), [6, 5, 4, 3, 2, 1, 0]), 'Box with hole, faces reordered');
+          }}
+        >
+          Replace box, faces reordered
         </button>
         <button type="button" data-testid="dev-replace" onClick={replace}>
           Replace box x{REPLACE_COUNT}

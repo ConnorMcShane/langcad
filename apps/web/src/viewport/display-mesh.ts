@@ -1,4 +1,5 @@
 import type { Vec3 } from './camera-math';
+import type { TopologyKeys } from '../model/selection';
 
 /**
  * The display geometry of one body, as the viewport needs it. The kernel
@@ -37,6 +38,11 @@ export interface DisplayMesh {
   edges: DisplayEdge[];
   /** 3 floats per vertex point. */
   vertices: Float32Array;
+  /**
+   * Optional stable keys, parallel to vertices. A key survives a replace of the
+   * body, so a selection can follow its vertex to its new index. Keys must be unique.
+   */
+  vertexKeys?: readonly string[];
 }
 
 export type SurfaceKind = 'plane' | 'cylinder' | 'cone' | 'sphere' | 'torus' | 'bspline' | 'other';
@@ -74,12 +80,25 @@ export interface DisplayFace {
   firstTriangle: number;
   triangleCount: number;
   descriptor: FaceDescriptor;
+  /** Optional stable key, for example "top" or "f2/lat". Unique within the body's faces. */
+  key?: string;
 }
 
 export interface DisplayEdge {
   firstPoint: number;
   pointCount: number;
   descriptor: EdgeDescriptor;
+  /** Optional stable key, for example "e3". Unique within the body's edges. */
+  key?: string;
+}
+
+export function topologyKeys(mesh: DisplayMesh): TopologyKeys {
+  const vertexCount = Math.floor(mesh.vertices.length / 3);
+  return {
+    faces: mesh.faces.map((f) => f.key),
+    edges: mesh.edges.map((e) => e.key),
+    vertices: Array.from({ length: vertexCount }, (_, i) => mesh.vertexKeys?.[i]),
+  };
 }
 
 /** A segment list built from the edge polylines. Segment s joins two consecutive points of one edge. */
@@ -178,6 +197,14 @@ export function validateDisplayMesh(mesh: DisplayMesh): string[] {
     previousPointEnd = edge.firstPoint + edge.pointCount;
   }
 
+  const vertexCountInMesh = Math.floor(mesh.vertices.length / 3);
+  if (mesh.vertexKeys && mesh.vertexKeys.length !== vertexCountInMesh) {
+    errors.push(`${id}: vertexKeys must have one entry per vertex.`);
+  }
+  errors.push(...duplicateKeys(id, 'face', mesh.faces.map((f) => f.key)));
+  errors.push(...duplicateKeys(id, 'edge', mesh.edges.map((e) => e.key)));
+  errors.push(...duplicateKeys(id, 'vertex', mesh.vertexKeys ?? []));
+
   const finite = (arr: ArrayLike<number>) => {
     for (let i = 0; i < arr.length; i++) if (!Number.isFinite(arr[i]!)) return false;
     return true;
@@ -186,6 +213,16 @@ export function validateDisplayMesh(mesh: DisplayMesh): string[] {
     errors.push(`${id}: coordinates must be finite numbers.`);
   }
   return errors;
+}
+
+function duplicateKeys(id: string, kind: string, keys: readonly (string | undefined)[]): string[] {
+  const seen = new Set<string>();
+  for (const key of keys) {
+    if (key === undefined) continue;
+    if (seen.has(key)) return [`${id}: ${kind} key "${key}" is used more than once.`];
+    seen.add(key);
+  }
+  return [];
 }
 
 /**

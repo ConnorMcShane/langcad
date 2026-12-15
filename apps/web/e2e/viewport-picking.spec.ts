@@ -18,6 +18,9 @@ interface ViewportSnapshot {
   highlights: Record<string, 'hover' | 'selected'>;
   bodies: { id: string; pickReady: boolean; error: string | null }[];
   section: { normal: Point; offset: number } | null;
+  contentRadius: number;
+  capRadius: number;
+  axisColors: { x: number; y: number; z: number };
 }
 
 interface DebugHook {
@@ -45,6 +48,17 @@ async function openFixtures(page: Page): Promise<void> {
   await page.getByTestId('dev-load-box').click();
   await expect
     .poll(async () => (await hook(page).snapshot()).bodies.find((b) => b.id === 'box-hole')?.pickReady ?? false, {
+      timeout: 10_000,
+    })
+    .toBe(true);
+}
+
+async function loadPlate(page: Page): Promise<void> {
+  // The plate sits where the box is, so the box is removed first and the plate is the only body.
+  await page.getByTestId('dev-clear').click();
+  await page.getByTestId('dev-load-plate').click();
+  await expect
+    .poll(async () => (await hook(page).snapshot()).bodies.find((b) => b.id === 'plate')?.pickReady ?? false, {
       timeout: 10_000,
     })
     .toBe(true);
@@ -151,10 +165,19 @@ test.describe('viewport picking on the box fixture', () => {
     await frameIso(page);
     // The back bottom edge (edge 6) is behind the box in this view. Its pixel shows the top face.
     await clickWorld(page, [0, 20, 0]);
-    await expect.poll(async () => (await hook(page).snapshot()).selection).not.toEqual([]);
-    const now = (await hook(page).snapshot()).selection;
-    expect(now).not.toContain('edge:box-hole:6');
-    expect(now).toEqual(['face:box-hole:0']);
+    await expect.poll(async () => (await hook(page).snapshot()).selection).toEqual(['face:box-hole:0']);
+  });
+
+  test('orthographic: a 5 mm plate does not let its bottom edge through the top face', async ({ page }) => {
+    await loadPlate(page);
+    await page.locator('.viewport-canvas').focus();
+    await page.keyboard.press('p');
+    await frameIso(page);
+    await expect.poll(async () => (await hook(page).snapshot()).projection).toBe('orthographic');
+    // The plate is centred at (120, 120, 0), clear of the origin planes. The middle of its back bottom
+    // edge (edge 6) lies 5 mm under the top face, and its pixel must pick the top face.
+    await clickWorld(page, [120, 150, 0]);
+    await expect.poll(async () => (await hook(page).snapshot()).selection).toEqual(['face:plate:0']);
   });
 
   test('a hovered face is pre-highlighted, which shows in the pixels', async ({ page }) => {
@@ -235,6 +258,57 @@ test.describe('viewport picking on the box fixture', () => {
     if (!box) throw new Error('no canvas');
     const px = await canvasPixel(page, Math.round(p.x - box.x), Math.round(p.y - box.y));
     expect(Math.min(...px)).toBeGreaterThan(150);
+  });
+
+  test('a point behind the section cap is not picked, but the hole stays see-through', async ({ page }) => {
+    await frameTop(page);
+    await page.locator('.viewport-canvas').focus();
+    await page.keyboard.press('s');
+    await page.getByTestId('section-offset').fill('10');
+    await expect.poll(async () => (await hook(page).snapshot()).section?.offset).toBe(10);
+    await settle(page);
+    // The back bottom edge lies under the cut, in solid material, so the cap hides it.
+    await clickWorld(page, [0, 20, 0]);
+    await page.waitForTimeout(150);
+    const now = (await hook(page).snapshot()).selection;
+    expect(now.some((k) => k.startsWith('edge:'))).toBe(false);
+    expect(now.some((k) => k.startsWith('face:'))).toBe(false);
+  });
+
+  test('the section cap grows to cover a larger replacement', async ({ page }) => {
+    await frameTop(page);
+    await page.locator('.viewport-canvas').focus();
+    await page.keyboard.press('s');
+    await page.getByTestId('section-offset').fill('5');
+    await expect.poll(async () => (await hook(page).snapshot()).section?.offset).toBe(5);
+    const before = await hook(page).snapshot();
+    await page.getByTestId('dev-load-large').click();
+    await expect
+      .poll(async () => (await hook(page).snapshot()).bodies.find((b) => b.id === 'uv-sphere-500k')?.pickReady ?? false, {
+        timeout: 60_000,
+      })
+      .toBe(true);
+    const after = await hook(page).snapshot();
+    expect(after.contentRadius).toBeGreaterThan(before.contentRadius);
+    expect(after.capRadius).toBeGreaterThanOrEqual(after.contentRadius);
+  });
+
+  test('selection and hover follow their face by key through a replace that reorders faces', async ({ page }) => {
+    await frameTop(page);
+    // The camera's top view is oblique (it sits at +x, -y), so this point is on the eye's side of both origin planes.
+    const hoverAt = await pagePoint(page, [14, -8, 20]);
+    await clickWorld(page, [10, -10, 20]);
+    await expect.poll(async () => (await hook(page).snapshot()).selection).toEqual(['face:box-hole:0']);
+    await page.mouse.move(hoverAt.x, hoverAt.y);
+    await expect.poll(async () => (await hook(page).snapshot()).hover).toBe('face:box-hole:0');
+
+    // The top face is now the last face (index 6). Its key carries the selection and the hover there.
+    await page.getByTestId('dev-replace-reordered').click();
+    await expect.poll(async () => (await hook(page).snapshot()).selection).toEqual(['face:box-hole:6']);
+    // The click on the dev bar moved the pointer off the canvas, which clears hover. Move back over the face.
+    expect((await hook(page).snapshot()).hover).toBeNull();
+    await page.mouse.move(hoverAt.x, hoverAt.y);
+    await expect.poll(async () => (await hook(page).snapshot()).hover).toBe('face:box-hole:6');
   });
 
   test('replacing the box fifty times does not grow GPU resources', async ({ page }) => {

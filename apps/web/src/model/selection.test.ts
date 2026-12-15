@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   describeSelection,
   isSameSelection,
-  pruneSelection,
+  remapItem,
+  remapSelection,
   selectionKey,
   toggleSelection,
   type SelectionItem,
@@ -49,22 +50,52 @@ describe('describeSelection', () => {
   });
 });
 
-describe('pruneSelection', () => {
-  const counts = { box: { faces: 7, edges: 14, vertices: 10 } };
+describe('remapSelection (keyed replace)', () => {
+  const keys = {
+    box: {
+      faces: ['top', 'bottom', 'side', undefined],
+      edges: ['e0', 'e1'],
+      vertices: ['v0', undefined],
+    },
+  };
 
-  it('drops items whose body or index no longer exists, and keeps references', () => {
-    const list: SelectionItem[] = [
-      face('box', 6),
-      face('box', 7),
-      edge('gone', 0),
-      { kind: 'reference', id: 'plane-yz' },
-      { kind: 'vertex', bodyId: 'box', index: 9 },
-    ];
-    expect(pruneSelection(list, counts)).toEqual([face('box', 6), { kind: 'reference', id: 'plane-yz' }, { kind: 'vertex', bodyId: 'box', index: 9 }]);
+  it('moves a keyed face to the index that now carries its key', () => {
+    const reordered = { box: { ...keys.box, faces: ['side', 'top', 'bottom', undefined] } };
+    const out = remapSelection([{ kind: 'face', bodyId: 'box', index: 0, key: 'top' }], reordered);
+    expect(out).toEqual([{ kind: 'face', bodyId: 'box', index: 1, key: 'top' }]);
   });
 
-  it('returns the same array when nothing is removed, so subscribers are not woken', () => {
-    const list: SelectionItem[] = [face('box', 0)];
-    expect(pruneSelection(list, counts)).toBe(list);
+  it('drops an item without a key, and an item whose key is gone', () => {
+    const list: SelectionItem[] = [
+      { kind: 'face', bodyId: 'box', index: 3 },
+      { kind: 'edge', bodyId: 'box', index: 0, key: 'gone' },
+      { kind: 'vertex', bodyId: 'box', index: 1 },
+    ];
+    expect(remapSelection(list, keys)).toEqual([]);
+  });
+
+  it('drops items of a body that no longer exists, and keeps references and bodies while the body exists', () => {
+    const list: SelectionItem[] = [
+      { kind: 'face', bodyId: 'gone', index: 0, key: 'top' },
+      { kind: 'reference', id: 'plane-yz' },
+      { kind: 'body', bodyId: 'box' },
+    ];
+    expect(remapSelection(list, keys)).toEqual([{ kind: 'reference', id: 'plane-yz' }, { kind: 'body', bodyId: 'box' }]);
+  });
+
+  it('returns the same array when every item is unchanged, so subscribers are not woken', () => {
+    const list: SelectionItem[] = [{ kind: 'edge', bodyId: 'box', index: 1, key: 'e1' }];
+    expect(remapSelection(list, keys)).toBe(list);
+  });
+
+  it('remaps hover in the same way', () => {
+    const hover: SelectionItem = { kind: 'vertex', bodyId: 'box', index: 0, key: 'v0' };
+    expect(remapItem(hover, { box: { faces: [], edges: [], vertices: ['x', 'v0'] } })).toEqual({
+      kind: 'vertex',
+      bodyId: 'box',
+      index: 1,
+      key: 'v0',
+    });
+    expect(remapItem(hover, {})).toBeNull();
   });
 });

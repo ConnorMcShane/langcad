@@ -41,6 +41,7 @@ export class SectionCap {
   private readonly scene: Scene;
   private section: SectionPlane | null = null;
   private readonly plane = new Plane();
+  private coverRadius = 1;
 
   constructor(scene: Scene, palette: ViewportPalette) {
     this.scene = scene;
@@ -65,6 +66,11 @@ export class SectionCap {
 
   get active(): boolean {
     return this.section !== null;
+  }
+
+  /** Half-size the cap is drawn to cover, in model units. The cap must be refreshed when the content grows. */
+  get capRadius(): number {
+    return this.coverRadius;
   }
 
   get current(): SectionPlane | null {
@@ -97,7 +103,8 @@ export class SectionCap {
     );
     this.mesh.position.copy(origin);
     this.mesh.quaternion.copy(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(n[0], n[1], n[2])));
-    this.mesh.scale.setScalar(Math.max(extent, 1) * 2.5);
+    this.coverRadius = Math.max(extent, 1);
+    this.mesh.scale.setScalar(this.coverRadius * 2.5);
     this.mesh.visible = true;
   }
 

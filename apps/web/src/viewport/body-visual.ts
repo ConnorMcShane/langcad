@@ -206,9 +206,11 @@ export class BodyVisual {
       color: palette.body,
       roughness: 0.58,
       metalness: 0.02,
+      // Faces are pushed back in depth, so edges and vertex markers that lie on them win ties.
+      // That keeps lines whole (no z-fighting) and stops markers from being half buried.
       polygonOffset: true,
-      polygonOffsetFactor: 1,
-      polygonOffsetUnits: 1,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 6,
     });
     // Every body shares one program, so the cache key is fixed.
     material.customProgramCacheKey = () => 'cad-face-highlight';

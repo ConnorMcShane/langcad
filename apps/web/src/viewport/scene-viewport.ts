@@ -13,7 +13,7 @@ import {
 } from 'three';
 import type { MeshBVH } from 'three-mesh-bvh';
 import { EMPTY_PART_FIT_RADIUS, type ReferenceId } from '../model/reference-geometry';
-import { pruneSelection, selectionKey, type SelectionItem } from '../model/selection';
+import { remapItem, remapSelection, selectionKey, type SelectionItem, type TopologyKeys } from '../model/selection';
 import type { Projection, WorkspaceStore, WorkspaceStoreApi } from '../state/workspace-store';
 import {
   FOV_DEG,
@@ -31,14 +31,14 @@ import { CameraRig } from './camera-rig';
 import { AdaptiveGrid } from './adaptive-grid';
 import { bodyCatalog, type BodyCatalogStore } from './body-catalog';
 import { BodyVisual, NO_HIGHLIGHT } from './body-visual';
-import { boundsOf, topologyCounts, type DisplayMesh, type EdgeSegments } from './display-mesh';
+import { boundsOf, topologyCounts, topologyKeys, type DisplayMesh, type EdgeSegments } from './display-mesh';
 import { buildHighlights } from './highlight';
 import { OriginGraphics, type HighlightMap } from './origin-graphics';
 import {
   clipRange,
+  clipSegmentKept,
   EDGE_TOLERANCE_PX,
   isKept,
-  occlusionSlack,
   pointSegment2D,
   projectToScreen,
   resolvePick,
@@ -47,6 +47,7 @@ import {
 } from './pick-math';
 import { createPickIndexBuilder, type PickIndexBuilder } from './picking/pick-index-builder';
 import { attachPickIndex, raycastTriangles } from './picking/bvh-index';
+import { isPointHidden, occluderOver, type EyeModel, type OccluderScene } from './occlusion';
 import { rangeOwner } from './range-lookup';
 import { ResourceTracker } from './resource-tracker';
 import { ViewportInput } from './viewport-input';
@@ -95,6 +96,12 @@ export interface ViewportSnapshot {
   hover: string | null;
   bodies: BodySnapshot[];
   section: SectionPlane | null;
+  /** Radius of the content, used for fit and as the model scale for picking slack. */
+  contentRadius: number;
+  /** Half-size the section cap is currently drawn to. It must cover the content. */
+  capRadius: number;
+  /** Axis colours in use, as 0xRRGGBB. */
+  axisColors: { x: number; y: number; z: number };
 }
 
 /** GPU and scene counts, for the resource-growth test and the dev page. */
@@ -146,6 +153,8 @@ export class SceneViewport {
   private readonly builder: PickIndexBuilder;
   private readonly bodies = new Map<string, BodyRecord>();
   private readonly raycaster = new Raycaster();
+  private readonly occluders: OccluderScene = occluderOver(() => this.readyBvhs());
+  private readonly scratchForward = new Vector3();
   private readonly ndc = new Vector2();
   private readonly viewProj = new Matrix4();
   private readonly input: ViewportInput;
@@ -352,7 +361,7 @@ export class SceneViewport {
     const vp = this.viewProj.elements;
     const section = this.sectionSnapshot;
     const range = section ? clipRange(o, d, section.normal, section.offset, 0, Infinity) : { near: 0, far: Infinity };
-    const ctx: OcclusionContext = { vp, o, d, section, eye: this.cameraEye(), perspective: this.camera === this.perspective };
+    const ctx: OcclusionContext = { vp, section, eye: this.eyeModel(), scene: this.occluders, modelScale: this.contentRadius };
 
     // Nearest surface along the ray. It occludes edges and vertices behind it.
     let surfaceDepth = Infinity;
@@ -371,7 +380,7 @@ export class SceneViewport {
 
     const candidates: PickCandidates = { vertex: null, edge: null, face: null, bodyId: null };
     if (faceBody && faceIndex >= 0) {
-      candidates.face = { kind: 'face', bodyId: faceBody, index: faceIndex };
+      candidates.face = this.topologyItem('face', faceBody, faceIndex);
       candidates.bodyId = faceBody;
     } else if (faceBody) {
       candidates.bodyId = faceBody;
@@ -384,7 +393,9 @@ export class SceneViewport {
     if (topo && (topo.kind === 'vertex' || topo.kind === 'edge')) return topo;
 
     // Origin and planes are not topology. They win only when nearer than the surface.
-    this.raycaster.near = 0;
+    // A plane that passes through the eye (a top view puts the XZ and YZ planes there) gives a
+    // zero-distance hit. The camera near distance excludes it, so such a plane cannot steal clicks.
+    this.raycaster.near = this.camera.near;
     this.raycaster.far = Infinity;
     const ref = this.origin.pick(this.raycaster);
     if (ref && ref.distance < surfaceDepth - 1e-6) {
@@ -440,6 +451,9 @@ export class SceneViewport {
         error: rec.error,
       })),
       section: this.sectionSnapshot,
+      contentRadius: this.contentRadius,
+      capRadius: this.section.capRadius,
+      axisColors: { x: this.palette.axisX, y: this.palette.axisY, z: this.palette.axisZ },
     };
   }
 
@@ -496,98 +510,101 @@ export class SceneViewport {
         const dy = sp.sy - y;
         const d2 = dx * dx + dy * dy;
         if (d2 > tol2) continue;
-        insertCandidate(list, { item: { kind: 'vertex', bodyId: id, index: i }, d2, p: [px, py, pz], chord: rec.mesh.chordTolerance });
-      }
-    }
-    return this.firstVisible(list, ctx);
-  }
-
-  /** Nearest visible edge segment inside the pixel tolerance. */
-  private nearestVisibleEdge(x: number, y: number, ctx: OcclusionContext): SelectionItem | null {
-    const tol2 = EDGE_TOLERANCE_PX * EDGE_TOLERANCE_PX;
-    const list: Candidate[] = [];
-    for (const [id, rec] of this.bodies) {
-      const seg = rec.visual.segments;
-      const pos = seg.positions;
-      const count = pos.length / 6;
-      for (let s = 0; s < count; s++) {
-        const o6 = s * 6;
-        const ax = pos[o6]!;
-        const ay = pos[o6 + 1]!;
-        const az = pos[o6 + 2]!;
-        const bx = pos[o6 + 3]!;
-        const by = pos[o6 + 4]!;
-        const bz = pos[o6 + 5]!;
-        const a = projectToScreen(ctx.vp, ax, ay, az, this.width, this.height);
-        if (a.w <= 0) continue;
-        const b = projectToScreen(ctx.vp, bx, by, bz, this.width, this.height);
-        if (b.w <= 0) continue;
-        // Cheap reject: the segment's screen box must reach the pointer's tolerance.
-        if (
-          Math.max(a.sx, b.sx) < x - EDGE_TOLERANCE_PX ||
-          Math.min(a.sx, b.sx) > x + EDGE_TOLERANCE_PX ||
-          Math.max(a.sy, b.sy) < y - EDGE_TOLERANCE_PX ||
-          Math.min(a.sy, b.sy) > y + EDGE_TOLERANCE_PX
-        ) {
-          continue;
-        }
-        const { dist2, t } = pointSegment2D(x, y, a.sx, a.sy, b.sx, b.sy);
-        if (dist2 > tol2) continue;
-        const edge = rangeOwner(seg.edgeFirstSegment, seg.edgeSegmentCount, s);
-        if (edge < 0) continue;
-        const p: Vec3 = [ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t];
-        insertCandidate(list, { item: { kind: 'edge', bodyId: id, index: edge }, d2: dist2, p, chord: rec.mesh.chordTolerance });
+        list.push({ item: this.topologyItem('vertex', id, i), d2, p: [px, py, pz], chord: rec.mesh.chordTolerance });
       }
     }
     return this.firstVisible(list, ctx);
   }
 
   /**
-   * The first candidate, nearest first, that is not hidden. A candidate is hidden
-   * when a surface lies between the eye and that candidate's own point. The test
-   * uses the eye-to-point ray, not the pointer ray, so an edge that lies on a
-   * face is not rejected by the depth of a neighbouring pixel.
+   * Nearest visible edge inside the pixel tolerance. A segment that crosses the
+   * section is clipped to its kept part first, so the shown part stays pickable.
+   */
+  private nearestVisibleEdge(x: number, y: number, ctx: OcclusionContext): SelectionItem | null {
+    const tol2 = EDGE_TOLERANCE_PX * EDGE_TOLERANCE_PX;
+    const list: Candidate[] = [];
+    const section = ctx.section;
+    for (const [id, rec] of this.bodies) {
+      const seg = rec.visual.segments;
+      const pos = seg.positions;
+      const count = pos.length / 6;
+      for (let s = 0; s < count; s++) {
+        const o6 = s * 6;
+        let a: Vec3 = [pos[o6]!, pos[o6 + 1]!, pos[o6 + 2]!];
+        let b: Vec3 = [pos[o6 + 3]!, pos[o6 + 4]!, pos[o6 + 5]!];
+        if (section) {
+          const kept = clipSegmentKept(a, b, section.normal, section.offset);
+          if (!kept) continue;
+          [a, b] = kept;
+        }
+        const pa = projectToScreen(ctx.vp, a[0], a[1], a[2], this.width, this.height);
+        if (pa.w <= 0) continue;
+        const pb = projectToScreen(ctx.vp, b[0], b[1], b[2], this.width, this.height);
+        if (pb.w <= 0) continue;
+        // Cheap reject: the segment's screen box must reach the pointer's tolerance.
+        if (
+          Math.max(pa.sx, pb.sx) < x - EDGE_TOLERANCE_PX ||
+          Math.min(pa.sx, pb.sx) > x + EDGE_TOLERANCE_PX ||
+          Math.max(pa.sy, pb.sy) < y - EDGE_TOLERANCE_PX ||
+          Math.min(pa.sy, pb.sy) > y + EDGE_TOLERANCE_PX
+        ) {
+          continue;
+        }
+        const { dist2, t } = pointSegment2D(x, y, pa.sx, pa.sy, pb.sx, pb.sy);
+        if (dist2 > tol2) continue;
+        const edge = rangeOwner(seg.edgeFirstSegment, seg.edgeSegmentCount, s);
+        if (edge < 0) continue;
+        const p: Vec3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+        list.push({ item: this.topologyItem('edge', id, edge), d2: dist2, p, chord: rec.mesh.chordTolerance });
+      }
+    }
+    return this.firstVisible(list, ctx);
+  }
+
+  /**
+   * The first visible candidate, nearest in pixels first. Every candidate is
+   * tried in turn until one is visible, so a visible edge is never lost behind
+   * nearer hidden ones. Points on the removed side of a section are skipped.
    */
   private firstVisible(list: Candidate[], ctx: OcclusionContext): SelectionItem | null {
+    list.sort((a, b) => a.d2 - b.d2);
     for (const c of list) {
-      // Points on the removed side of a section are not pickable.
       if (ctx.section && !isKept(c.p, ctx.section.normal, ctx.section.offset)) continue;
-      if (!this.isHidden(c.p, c.chord, ctx)) return c.item;
+      const hidden = isPointHidden(
+        c.p,
+        { eye: ctx.eye, modelScale: ctx.modelScale, chordTolerance: c.chord, section: ctx.section },
+        ctx.scene,
+      );
+      if (!hidden) return c.item;
     }
     return null;
   }
 
-  /** True when a body surface lies between the eye and the point, beyond the tessellation slack. */
-  private isHidden(p: Vec3, chord: number, ctx: OcclusionContext): boolean {
-    let origin: Vec3;
-    let dir: Vec3;
-    let dist: number;
-    if (ctx.perspective) {
-      origin = ctx.eye;
-      const v: Vec3 = [p[0] - ctx.eye[0], p[1] - ctx.eye[1], p[2] - ctx.eye[2]];
-      dist = Math.hypot(v[0], v[1], v[2]);
-      if (dist <= 0) return false;
-      dir = [v[0] / dist, v[1] / dist, v[2] / dist];
-    } else {
-      // Orthographic rays are parallel. Start far behind the point so every surface in front is in range.
-      dir = ctx.d;
-      dist = ORTHO_BACK_DISTANCE;
-      origin = [p[0] - dir[0] * dist, p[1] - dir[1] * dist, p[2] - dir[2] * dist];
-    }
-    const far = dist - occlusionSlack(chord, dist);
-    const range = ctx.section ? clipRange(origin, dir, ctx.section.normal, ctx.section.offset, 0, far) : { near: 0, far };
-    if (!range) return false;
-    for (const rec of this.bodies.values()) {
-      if (!rec.bvh) continue;
-      if (raycastTriangles(rec.bvh, origin, dir, range.near, range.far)) return true;
-    }
-    return false;
+  /** A topology item with its stable key, read from the body's current mesh. */
+  private topologyItem(kind: 'face' | 'edge' | 'vertex', bodyId: string, index: number): SelectionItem {
+    const mesh = this.bodies.get(bodyId)?.mesh;
+    const key =
+      kind === 'face' ? mesh?.faces[index]?.key : kind === 'edge' ? mesh?.edges[index]?.key : mesh?.vertexKeys?.[index];
+    return { kind, bodyId, index, key };
   }
 
-  /** Camera position, for the eye-to-point occlusion rays. */
-  private cameraEye(): Vec3 {
+  /** The eye for occlusion: the camera position for perspective, and the near plane along the view for orthographic. */
+  private eyeModel(): EyeModel {
     const p = this.camera.position;
-    return [p.x, p.y, p.z];
+    this.camera.getWorldDirection(this.scratchForward);
+    return {
+      perspective: this.camera === this.perspective,
+      eye: [p.x, p.y, p.z],
+      viewDir: [this.scratchForward.x, this.scratchForward.y, this.scratchForward.z],
+      near: this.camera.near,
+    };
+  }
+
+  /** Bodies whose index is ready. Bodies still building are not occluders. */
+  private readyBvhs(): MeshBVH[] {
+    const out: MeshBVH[] = [];
+    for (const rec of this.bodies.values()) if (rec.bvh) out.push(rec.bvh);
+    return out;
   }
 
   private onStoreChange(next: WorkspaceStore, prev: WorkspaceStore): void {
@@ -648,7 +665,7 @@ export class SceneViewport {
       error: null,
     };
     this.bodies.set(mesh.bodyId, rec);
-    this.builder.build(mesh.positions, mesh.indices).then(
+    this.builder.build(mesh.bodyId, mesh.positions, mesh.indices).then(
       (data) => {
         if (this.disposed || this.bodies.get(mesh.bodyId) !== rec) return;
         rec.bvh = attachPickIndex(visual.faceMesh.geometry, data);
@@ -669,17 +686,24 @@ export class SceneViewport {
     this.bodies.delete(bodyId);
   }
 
-  /** Recomputes fit bounds, drops selections that no longer exist, and refreshes highlights. */
+  /**
+   * Recomputes fit bounds, re-points selection and hover by key, refreshes the
+   * section cap to the new content, and refreshes highlights.
+   */
   private afterBodiesChanged(): void {
     this.updateContentBounds();
-    const counts: Record<string, { faces: number; edges: number; vertices: number }> = {};
-    for (const [id, rec] of this.bodies) counts[id] = topologyCounts(rec.mesh);
+    const keys: Record<string, TopologyKeys> = {};
+    for (const [id, rec] of this.bodies) keys[id] = topologyKeys(rec.mesh);
     const state = this.store.getState();
-    const selection = pruneSelection(state.selection, counts);
+    const selection = remapSelection(state.selection, keys);
     if (selection !== state.selection) this.store.setState({ selection });
-    if (state.hover && state.hover.kind !== 'reference' && !counts[state.hover.bodyId]) {
-      this.store.setState({ hover: null });
+    if (state.hover) {
+      const hover = remapItem(state.hover, keys);
+      if (hover !== state.hover) this.store.setState({ hover });
     }
+    // The cap is sized from the content, so it must grow when a body is replaced by a larger one.
+    if (this.sectionSnapshot) this.section.set(this.sectionSnapshot, this.contentRadius, this.contentCenter);
+    this.origin.setBodiesPresent(this.bodies.size > 0);
     this.applyHighlights();
     this.invalidate();
   }
@@ -713,7 +737,10 @@ export class SceneViewport {
   /** Pushes the store's selection and hover into every body and the origin. */
   private applyHighlights(): void {
     const s = this.store.getState();
-    const showVertices = s.selectionFilter.vertex;
+    // Every vertex marker is shown only when vertices are the only kind being picked. Otherwise
+    // markers appear just for hovered or selected bodies and vertices.
+    const f = s.selectionFilter;
+    const showVertices = f.vertex && !f.face && !f.edge && !f.body;
     const result = buildHighlights(s.selection, s.hover, () => showVertices);
     for (const [id, rec] of this.bodies) {
       rec.visual.applyHighlight(result.bodies.get(id) ?? NO_HIGHLIGHT);
@@ -828,20 +855,18 @@ export class SceneViewport {
 }
 
 /** Distance behind a point from which orthographic occlusion rays start. Far beyond any scene. */
-const ORTHO_BACK_DISTANCE = 1e5;
-
+/** What the pointer test needs, gathered once per pick. */
 interface OcclusionContext {
   /** Column-major view-projection matrix. */
   vp: ArrayLike<number>;
-  /** Pointer ray origin and unit direction. */
-  o: Vec3;
-  d: Vec3;
   section: SectionPlane | null;
-  eye: Vec3;
-  perspective: boolean;
+  eye: EyeModel;
+  scene: OccluderScene;
+  /** Model size, for the depth slack. */
+  modelScale: number;
 }
 
-/** A pickable edge or vertex in pixels, kept for the occlusion pass. */
+/** A pick candidate in pixels, with the world point to test for occlusion. */
 interface Candidate {
   item: SelectionItem;
   /** Squared pixel distance to the pointer. */
@@ -850,17 +875,6 @@ interface Candidate {
   p: Vec3;
   /** Chord tolerance of the body, for the slack. */
   chord: number;
-}
-
-const MAX_CANDIDATES = 12;
-
-/** Keeps the list sorted by pixel distance and at most MAX_CANDIDATES long. */
-function insertCandidate(list: Candidate[], c: Candidate): void {
-  if (list.length >= MAX_CANDIDATES && c.d2 >= list[list.length - 1]!.d2) return;
-  let i = list.length;
-  while (i > 0 && list[i - 1]!.d2 > c.d2) i--;
-  list.splice(i, 0, c);
-  if (list.length > MAX_CANDIDATES) list.pop();
 }
 
 /** Per-face first triangle and count, as typed arrays, for range lookup. */

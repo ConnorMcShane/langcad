@@ -53,9 +53,11 @@ export class VisualResources {
   constructor(palette: ViewportPalette) {
     this.palette = palette;
     const t = this.tracker;
-    this.edgeMaterial = t.track(lineMaterial(palette.edge, EDGE_WIDTH_PX.base));
-    this.edgeHoverMaterial = t.track(lineMaterial(palette.hover, EDGE_WIDTH_PX.highlight));
-    this.edgeSelectMaterial = t.track(lineMaterial(palette.highlight, EDGE_WIDTH_PX.highlight));
+    // Highlight overlays sit on top of the base edge they replace: each layer is pulled a little
+    // further toward the viewer, so the overlay wins the depth test instead of z-fighting.
+    this.edgeMaterial = t.track(lineMaterial(palette.edge, EDGE_WIDTH_PX.base, -1, -2));
+    this.edgeHoverMaterial = t.track(lineMaterial(palette.hover, EDGE_WIDTH_PX.highlight, -2, -8));
+    this.edgeSelectMaterial = t.track(lineMaterial(palette.highlight, EDGE_WIDTH_PX.highlight, -2, -8));
 
     this.discTexture = t.track(discTexture());
     this.pointMaterial = t.track(pointsMaterial(palette.vertex, VERTEX_SIZE_PX.base, this.discTexture));
@@ -119,9 +121,13 @@ export class VisualResources {
   }
 }
 
-function lineMaterial(color: number, cssWidth: number): LineMaterial {
+function lineMaterial(color: number, cssWidth: number, offsetFactor: number, offsetUnits: number): LineMaterial {
   const m = new LineMaterial({ color, linewidth: cssWidth, worldUnits: false, transparent: false });
   m.userData.cssWidth = cssWidth;
+  // Line overlays are triangles on screen, so a polygon offset moves them in depth.
+  m.polygonOffset = true;
+  m.polygonOffsetFactor = offsetFactor;
+  m.polygonOffsetUnits = offsetUnits;
   return m;
 }
 

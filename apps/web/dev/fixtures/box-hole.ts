@@ -42,6 +42,10 @@ export const BOX_VERTEX = {
   seamTop: 8,
 } as const;
 
+/** Stable keys, in the same order as the face and vertex arrays. They survive a replace of the body. */
+export const BOX_FACE_KEYS = ['top', 'bottom', '+x', '-x', '+y', '-y', 'hole'] as const;
+export const BOX_VERTEX_KEYS = ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'seam-top', 'seam-bottom'] as const;
+
 export function boxWithHole(bodyId = 'box-hole'): DisplayMesh {
   const a = BOX_HALF;
   const H = BOX_HEIGHT;
@@ -204,9 +208,10 @@ export function boxWithHole(bodyId = 'box-hole'): DisplayMesh {
     positions: new Float32Array(sink.positions),
     normals: new Float32Array(sink.normals),
     indices: new Uint32Array(sink.indices),
-    faces,
+    faces: faces.map((f, i) => ({ ...f, key: BOX_FACE_KEYS[i] })),
     edgePoints: new Float32Array(edgePoints),
-    edges,
+    edges: edges.map((e, i) => ({ ...e, key: `e${i}` })),
     vertices: new Float32Array(vertices),
+    vertexKeys: BOX_VERTEX_KEYS,
   };
 }

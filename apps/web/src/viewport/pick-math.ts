@@ -54,24 +54,15 @@ export function pointSegment2D(
   return { dist2: qx * qx + qy * qy, t };
 }
 
-/** Distance along a ray of a point, for ordering along the view ray. `dir` must be unit length. */
-export function depthAlongRay(origin: Vec3, dir: Vec3, p: Vec3): number {
-  return (p[0] - origin[0]) * dir[0] + (p[1] - origin[1]) * dir[1] + (p[2] - origin[2]) * dir[2];
-}
-
 /**
- * Depth slack for occlusion. A tessellated surface lies within the chord
- * tolerance of the true surface, so an edge that lies on the front face can
- * sit a little behind the triangle the ray hits. The slack absorbs that, and
- * also grows with distance so that far points are not rejected by rounding.
+ * Depth slack for occlusion, in model units. A tessellated surface lies within
+ * the chord tolerance of the true surface, so an edge that lies on a face can
+ * sit a little behind the triangle a ray hits. The slack absorbs that. It is
+ * scaled by the model's size, not by the view distance, so a thin part keeps a
+ * small slack even in orthographic views, where the eye is far away.
  */
-export function occlusionSlack(chordTolerance: number, depth: number): number {
-  return Math.max(2 * chordTolerance, Math.abs(depth) * 1e-4, 1e-6);
-}
-
-/** True when a point at `depth` is behind the nearest surface at `surfaceDepth`. */
-export function isOccluded(depth: number, surfaceDepth: number, slack: number): boolean {
-  return depth > surfaceDepth + slack;
+export function occlusionSlack(chordTolerance: number, modelScale: number): number {
+  return Math.max(2 * chordTolerance, Math.abs(modelScale) * 1e-5, 1e-6);
 }
 
 /**
@@ -101,6 +92,21 @@ export function clipRange(
   // Moving from the clipped side into the kept side at the crossing.
   const n = Math.max(near, tCross);
   return n <= far ? { near: n, far } : null;
+}
+
+/**
+ * The part of segment a-b on the kept side of a section plane, or null when
+ * the whole segment is removed. A segment that crosses the cut keeps its kept
+ * part, so an edge is pickable on the side that is still shown.
+ */
+export function clipSegmentKept(a: Vec3, b: Vec3, normal: Vec3, offset: number): [Vec3, Vec3] | null {
+  const sa = a[0] * normal[0] + a[1] * normal[1] + a[2] * normal[2] - offset;
+  const sb = b[0] * normal[0] + b[1] * normal[1] + b[2] * normal[2] - offset;
+  if (sa > 0 && sb > 0) return null;
+  if (sa <= 0 && sb <= 0) return [a, b];
+  const t = sa / (sa - sb);
+  const x: Vec3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  return sa > 0 ? [x, b] : [a, x];
 }
 
 /** True when a world point is on the kept side of a section plane. */
