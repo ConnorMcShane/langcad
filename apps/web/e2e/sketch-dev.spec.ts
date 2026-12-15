@@ -19,7 +19,8 @@ interface SketchDevHook {
     error: string | null;
     snapLabel: string;
     selection: string[];
-    hud: { fields: { label: string; text: string; active: boolean }[] } | null;
+    dragging: boolean;
+    hud: { fields: { label: string; text: string; active: boolean; measured: number | null }[] } | null;
   } | null;
   snapshot(): {
     entities: { id: string; kind: string; start?: string; end?: string; x?: number; y?: number; construction?: boolean }[];
