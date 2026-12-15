@@ -2,7 +2,7 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-**Current phase:** first usable modeller. `main` is at c2e0b66: app shell, viewport, kernel, document engine, sketch tools and AI backend are merged.
+**Current phase:** first usable modeller. `main` is at a0db927: the app builds a real parametric part. Sketch tools and AI backend are merged but not connected.
 
 ## In flight (2026-12-15, resumed 12:45)
 
@@ -10,11 +10,12 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P2-01a sample part | `worktree-agent-a91eaf4939877897d`, was 828604c | author `a91eaf4939877897d`, then reviewer `ae23fa542ce4f402d` | fixing 8 findings: plane picks, silent worker death, units. Merge this first, then restart and check the live app |
-| P0-25 solver | `worktree-agent-a472b1ae9706ad6b4`, was 4284449 | author `a472b1ae9706ad6b4`, then reviewer `a28bfbbd11b4d356a` | implementing ADR-009. The reviewer's generator is scratchpad `probe/fz.ts` |
-| P2-03a saving | `worktree-agent-af3825a03bfdb7b9d` f55e8da | reviewer `abcb7e53259182c27` | first review: trying to lose data |
+| P2-01b solver in the document | own worktree | `solver-engineer` | building: adapter, hard time limit, interim solver removed |
+| P6-03 chat panel | `worktree-agent-aeeff89bddeebf032` 3f99e16 | reviewer `a1f982120f14de844` | short privacy re-check, then merge |
+| P2-02 feature tree | `worktree-agent-afee2cd09f866e3ab`, was 01c8e2f | author `afee2cd09f866e3ab`, then reviewer `a75d483c882729d38` | fixing: fillet, chamfer and shell could not be created by picking; two weakened tests to restore; visual faults |
+| P2-03a saving | `worktree-agent-af3825a03bfdb7b9d`, was 9cc8716 | author `af3825a03bfdb7b9d`, then reviewer `abcb7e53259182c27` | reworking how copies are identified (ADR-011), with a randomised no-loss test |
 
-Then: P2-01b, P2-02 and P2-03 can start once P2-01a is merged.
+Then: P3-02 once P2-01b is merged; P2-03b once saving is merged.
 
 ## Mission board
 
@@ -50,7 +51,7 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | P0-22 | `PARAMETRIC_ARCHITECTURE.md` | `researcher` | P0-08 | done, written by P0-08 |
 | P0-23 | Kernel proof of concept, leading candidate (5.2 checklist) | `kernel-engineer` | P0-01, 03 | merged |
 | P0-24 | Kernel proof of concept, runner-up (5.2 checklist) | `kernel-engineer` | P0-01, 03 | dropped: P0-01 ran replicad through the basic checks |
-| P0-25 | Solver proof of concept, leading candidate | `solver-engineer` | P0-05 | fixing: 4284449 reported false conflicts in 12% of fresh sketches. Replacing the search with exact rules (ADR-009) |
+| P0-25 | Solver proof of concept, leading candidate | `solver-engineer` | P0-05 | merged f451135 (ADR-009) |
 | P0-26 | Solver proof of concept, runner-up | `solver-engineer` | P0-05 | dropped: P0-05 already compared the custom solver |
 | P0-27 | Headless parameter and regeneration prototype | `parametric-engineer` | P0-08 | merged |
 | P0-28 | Selection prototype in Three.js | `frontend-engineer` | P0-10, 23 | merged, combined with P0-10 |
@@ -70,14 +71,17 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | P3-01 | Sketch drawing layer and tools in the viewport | `frontend-engineer` | P0-10 | merged (27544f1) |
 | P3-03 | Add point-on-curve and origin-reference constraints to the document schema, solver and sketch tools | `solver-engineer` | P0-25, P2-01a, P3-01 | blocked |
 | P3-04 | Trim, extend, sketch fillet, offset (interfaces exist in `tools/planned.ts`) | `frontend-engineer` | P3-02 | blocked |
-| P2-01a | Document engine connected to the real kernel worker and viewport, with a sample part and undo/redo | `parametric-engineer` | P0-27 | fixing 8 review findings |
-| P2-01b | Solver adapter: map planegcs results to the document contract, including diagnostics and mobility | `solver-engineer` | P0-25, P2-01a | blocked |
-| P2-02 | Feature tree, feature dialogs, parameter table, undo and redo in the UI | `frontend-engineer` | P2-01a | blocked |
+| P2-01a | Document engine connected to the real kernel worker and viewport, with a sample part and undo/redo | `parametric-engineer` | P0-27 | merged (a0db927), checked in the live app |
+| P2-01b | Solver adapter: map planegcs results to the document contract, including diagnostics and mobility. Also give the contract a status for "checked as stored, not solved", or remove the interim solver. Enforce a hard time limit by restarting the solver worker: single calls can take 2 s. Pass the changed constraint ids so that suspects are useful | `solver-engineer` | P0-25, P2-01a | building |
+| P2-02 | Feature tree, feature dialogs, parameter table, undo and redo in the UI | `frontend-engineer` | P2-01a | fixing review findings |
 | P3-02 | Connect sketch mode to the document and solver: constraints, dimensions, dragging, DOF colours | `frontend-engineer` | P2-01b, P3-01 | blocked |
-| P2-03a | `packages/persistence`: local autosave, recovery, project files | `parametric-engineer` | P0-27 | review: f55e8da |
+| P2-03a | `packages/persistence`: local autosave, recovery, project files | `parametric-engineer` | P0-27 | fixing review findings |
 | P2-03b | Save, open and export in the app; STL and STEP from the kernel | `kernel-engineer` | P2-01a, P2-03a | blocked |
 | P6-03 | Assistant chat panel connected to the local backend, chat only | `ai-engineer` | P6-01 | running |
 | P6-02 | CAD tools for the assistant. First: the modelling controller needs a per-document edit lock held until every started edit settles, including after `tool_unsettled` | `ai-engineer` | P2-01a, P6-01 | blocked |
+| OPS-01 | Let test servers pick free ports, so agents can run `npm run check` at the same time (5199, 5210 and 5220 are fixed today and have cost several reruns) | `implementer` | a free slot | ready |
+| OPS-02 | The app logs "State loaded from storage couldn't be migrated" in e2e. Find which saved setting is dropped when its version changes, and migrate it instead | `frontend-engineer` | a free slot | ready |
+| P2-03c | Take over a project held by a frozen tab: Web Locks `steal`, old token revoked, the old tab's unsaved edits kept as a recovery copy. Two-page Chromium test | `parametric-engineer` | P2-03a | blocked |
 | QA-01 | End-to-end: sketch, constrain, extrude, cut, fillet, change a parameter, save, reopen | `qa-engineer` | P2-02, P3-02 | blocked |
 | P6-01 | `packages/ai` types and `apps/server` with llama.cpp, Anthropic and OpenAI adapters | `ai-engineer` | - | merged (c2e0b66) |
 | REL-01 | Licence duties from ADR-007 | `implementer` | before release | blocked |
@@ -88,10 +92,9 @@ None yet.
 
 ## Blockers and open questions
 
-- When P2-03a merges: add its row to `ARCHITECTURE.md`, export a project file extension from `packages/config`, and settle spec 7.3 (autosaves are kept after an explicit save).
+- When P2-03a merges: add its row to `ARCHITECTURE.md`, export a project file extension from `packages/config`, and check spec section 12 against the accepted rule that autosaves are kept after an explicit save.
 - Tidy up in P2-02: the app logs "State loaded from storage couldn't be migrated" for old saved UI settings, and the sketch "Not kept" notice mentions the schema. Reword it for users.
 - Known kernel limit: a shell fails when a fillet touches an edge of the face being opened. Other faces work. Not caused by our adapter or face references.
-- Being fixed in P2-01a: origin planes take clicks meant for the model.
 - Known limit: dragging in a 300-entity loosely constrained sketch takes about 104 ms a frame (100 entities: 5 ms).
 - Sketch polish to do: the typed-size box shows a dash instead of the live value, and the snap label overlaps it.
 - Solved: "Multiple instances of Three.js" in a worktree came from a stale `node_modules` there. Node then finds packages in the main checkout. See the worktree rule in `AGENT_WORKFLOW.md`.
