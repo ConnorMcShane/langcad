@@ -431,13 +431,45 @@ export async function evalEdgeOp(f: FilletFeature | ChamferFeature, ctx: EvalCon
   return { state: { state: 'ok' }, out: outputOf([{ bodyId: input.bodyId, token: solid.token, sessionId: ctx.sessionId, tracked: solid.tracked, bounds: solid.bounds }]) };
 }
 
+/**
+ * The hint for a shell that fails because a fillet or chamfer touches the open face. Measured in the kernel
+ * (apps/web kernel-adapter tests and the document shell-hint test): the shell fails at every thickness then. Shelling
+ * first and filleting the rim after works for radii below the wall thickness, so that order is the suggestion.
+ */
+export const SHELL_AFTER_FILLET_HINT =
+  'A fillet or chamfer touches the open face, and the kernel cannot shell the solid at this thickness. Shell first, then fillet the rim: ' +
+  'in tests with a 2 mm wall, radii of 0.5 to 1.5 mm built and a radius equal to the wall did not.';
+
+/** True when an edge joins the given face to a fillet or chamfer face. Edge keys are "faceA&faceB"; blend faces carry "/gen:". */
+export function blendTouchesFace(tracked: TrackedShape, faceKey: string): boolean {
+  return tracked.items.some((item) => {
+    if (item.kind !== 'edge' || !item.key.includes('/gen:')) return false;
+    return item.key.startsWith(`${faceKey}&`) || item.key.endsWith(`&${faceKey}`);
+  });
+}
+
+/** A kernel shell failure, with the cause named when a blend touches an open face. Anything else passes through. */
+function shellFailure(err: unknown, f: ShellFeature, tracked: TrackedShape): unknown {
+  if (!isKernelFailure(err) || err.code !== 'FAILED_OPERATION') return err;
+  if (!f.openFaces.some((ref) => blendTouchesFace(tracked, ref.key))) return err;
+  // The kernel's own message is kept as it is. The cause is the blend, so the explanation goes in likelyCause.
+  return Object.assign(new Error(err.message), {
+    name: 'KernelError',
+    code: 'FAILED_OPERATION',
+    reason: 'SHELL_FAILED',
+    likelyCause: SHELL_AFTER_FILLET_HINT,
+  });
+}
+
 export async function evalShell(f: ShellFeature, ctx: EvalContext): Promise<Outcome> {
   const input = ctx.bodyFor(f.target);
   if (!input) throw fail('NO_TARGET_BODY', `body ${f.target} is not available`);
   if (f.direction !== 'inward') throw unsupported('outward shell');
   const thickness = positive(f.thickness, LENGTH, ctx.values, 'thickness');
   const openFaces: SubshapeAddr[] = resolveAll(f.openFaces, input.tracked, ctx.resolve).map((index) => ({ input: 0, kind: 'face', index }));
-  const result = await ctx.kernel({ op: 'shell', thickness, openFaces }, [input.token]);
+  const result = await ctx.kernel({ op: 'shell', thickness, openFaces }, [input.token]).catch((err: unknown) => {
+    throw shellFailure(err, f, input.tracked);
+  });
   const solid = solidOf(f.id, result, [input.tracked]);
   return { state: { state: 'ok' }, out: outputOf([{ bodyId: input.bodyId, token: solid.token, sessionId: ctx.sessionId, tracked: solid.tracked, bounds: solid.bounds }]) };
 }
@@ -508,7 +540,16 @@ export async function evaluateActive(f: Feature, ctx: EvalContext): Promise<Outc
 export function toState(err: unknown): FeatureState {
   if (err instanceof FeatureFailure) return err.state;
   if (err instanceof ExpressionError) return { state: 'error', code: err.code, message: err.message, span: err.span };
-  if (isKernelFailure(err)) return { state: 'error', code: 'KERNEL_FAILED', kernelCode: err.code, message: err.message };
+  if (isKernelFailure(err)) {
+    const cause = (err as { likelyCause?: unknown }).likelyCause;
+    return {
+      state: 'error',
+      code: 'KERNEL_FAILED',
+      kernelCode: err.code,
+      message: err.message,
+      ...(typeof cause === 'string' && cause.length > 0 ? { likelyCause: cause } : {}),
+    };
+  }
   const message = err instanceof Error ? err.message : String(err);
   return { state: 'error', code: 'INTERNAL', message: message || 'unexpected error' };
 }

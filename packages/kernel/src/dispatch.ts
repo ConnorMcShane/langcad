@@ -88,6 +88,8 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
       refuse(job.id);
       return;
     }
+    // Acknowledge before anything can block: session creation, then the WASM call.
+    options.post({ type: 'ack', id: job.id });
     try {
       const s = await session();
       let value: unknown;

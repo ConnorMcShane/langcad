@@ -47,8 +47,11 @@ export class InProcessWorker implements WorkerLike {
     });
   }
 
+  /** True after silentDeath: the worker takes nothing and answers nothing, and raises no error event. */
+  dead = false;
+
   postMessage(message: unknown, transfer: Transferable[] = []): void {
-    if (this.terminated) return;
+    if (this.terminated || this.dead) return;
     const sent = message as ToWorker;
     this.sent.push(sent);
     const copy = structuredClone(message, { transfer }) as ToWorker;
@@ -58,7 +61,7 @@ export class InProcessWorker implements WorkerLike {
   }
 
   #fromWorker(message: FromWorker, transfer: Transferable[]): void {
-    if (this.terminated) return;
+    if (this.terminated || this.dead) return;
     const copy = structuredClone(message, { transfer }) as FromWorker;
     setTimeout(() => {
       if (this.terminated) return;
@@ -78,6 +81,14 @@ export class InProcessWorker implements WorkerLike {
   /** Simulates the worker dying outside a request, as an out-of-memory kill would. */
   crash(message = 'simulated crash'): void {
     for (const l of this.#listeners.error) l({ message });
+  }
+
+  /**
+   * Simulates a worker that stops without any error event, as a worker that closes itself or is killed does. Nothing
+   * more is delivered, so only the client's time limits can tell it has gone.
+   */
+  silentDeath(): void {
+    this.dead = true;
   }
 }
 

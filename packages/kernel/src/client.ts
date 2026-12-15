@@ -3,6 +3,11 @@
  * viewport needs. Requests carry ids. Cancel drops a queued request (a started one runs to completion).
  * If the worker crashes, its in-flight requests fail with WORKER_CRASHED, its tokens are gone, and the next
  * call starts a fresh worker with a new session id.
+ *
+ * A worker that dies without an error event (for example it closes itself, or is killed) is detected by time.
+ * The worker acknowledges each request before it computes. The oldest unanswered request has a short limit to
+ * be acknowledged, since the worker should be idle; once acknowledged it has a generous limit to answer, since
+ * a healthy WASM operation blocks the worker's event loop. Either limit expiring is a WORKER_CRASHED.
  */
 import { KernelError, type SerializedKernelError } from './errors.js';
 import type { GeometryKernel, KernelOp, KernelResult, ShapeToken } from './contract.js';
@@ -16,7 +21,14 @@ export interface KernelClientOptions {
   createWorker?: () => WorkerLike;
   /** Called after each crash, with the error the in-flight requests received. */
   onCrash?: (error: KernelError) => void;
+  /** How long the oldest unanswered request may wait for the worker to start it. Default 3 s. */
+  ackTimeoutMs?: number;
+  /** How long a started request may run before the worker is judged dead. Default 120 s: a healthy operation can be long. */
+  operationTimeoutMs?: number;
 }
+
+const DEFAULT_ACK_TIMEOUT_MS = 3_000;
+const DEFAULT_OPERATION_TIMEOUT_MS = 120_000;
 
 export interface CallOptions {
   signal?: AbortSignal;
@@ -28,6 +40,10 @@ interface Pending {
   cancelRequested: boolean;
   signal: AbortSignal | undefined;
   onAbort?: () => void;
+  /** True once the worker has acknowledged the request, so it is being computed. */
+  acked: boolean;
+  /** The running limit for this request: the ack limit, then the operation limit. Only the oldest request has one. */
+  timer?: ReturnType<typeof setTimeout>;
 }
 
 /** A postMessage that threw. DataCloneError means an argument cannot be sent; anything else is a client fault. */
@@ -62,6 +78,8 @@ export class KernelClient implements GeometryKernel {
   readonly capabilities = { name: 'occt-wasm 5.27.0', history: true } as const;
   readonly #createWorker: () => WorkerLike;
   readonly #onCrash: ((error: KernelError) => void) | undefined;
+  readonly #ackTimeoutMs: number;
+  readonly #operationTimeoutMs: number;
   readonly #pending = new Map<number, Pending>();
   #worker: WorkerLike | null = null;
   #sessionId = '';
@@ -72,21 +90,17 @@ export class KernelClient implements GeometryKernel {
   constructor(options: KernelClientOptions = {}) {
     this.#createWorker = options.createWorker ?? defaultWorker;
     this.#onCrash = options.onCrash;
+    this.#ackTimeoutMs = options.ackTimeoutMs ?? DEFAULT_ACK_TIMEOUT_MS;
+    this.#operationTimeoutMs = options.operationTimeoutMs ?? DEFAULT_OPERATION_TIMEOUT_MS;
   }
 
   /**
-   * Id of the current worker's session (ADR-006). It is assigned when a worker starts, so it is known at once
-   * and is never empty while the client is live: reading it starts a worker when none is running. A crash
-   * changes it, because the replacement worker has a new session. Empty only after dispose.
+   * Id of the current worker's session (ADR-006). It is assigned when a worker starts and changes when a crash
+   * replaces the worker. Reading it never starts a worker: with no worker running it is ''. A regeneration that
+   * reads '' and then starts a worker sees a different id after its first call, and retries (SessionChanged).
+   * Empty after dispose.
    */
   get sessionId(): string {
-    if (!this.#worker && !this.#disposed) {
-      try {
-        this.#ensureWorker();
-      } catch {
-        // A worker that refuses its first message is reported by the next request, which fails with a typed error.
-      }
-    }
     return this.#sessionId;
   }
 
@@ -106,9 +120,14 @@ export class KernelClient implements GeometryKernel {
     return this.#call<KernelResult>('run', [op, [...inputs]], options);
   }
 
-  /** Frees a token. Releasing a token that is not live, or any token after dispose, is a no-op (ADR-006). */
+  /**
+   * Frees a token. Releasing a token that is not live, or any token after dispose, is a no-op (ADR-006). A token
+   * of a session that has ended (a crashed worker) is already gone, so it is released without starting a worker.
+   */
   release(token: ShapeToken): Promise<void> {
-    if (this.#disposed) return Promise.resolve();
+    if (this.#disposed || !this.#worker || typeof token !== 'string' || !token.startsWith(`${this.#sessionId}:`)) {
+      return Promise.resolve();
+    }
     return this.#call<void>('release', [token]);
   }
 
@@ -176,7 +195,7 @@ export class KernelClient implements GeometryKernel {
     }
     const id = this.#nextId++;
     return new Promise<T>((resolve, reject) => {
-      const pending: Pending = { resolve: resolve as (v: unknown) => void, reject, cancelRequested: false, signal: options.signal };
+      const pending: Pending = { resolve: resolve as (v: unknown) => void, reject, cancelRequested: false, signal: options.signal, acked: false };
       if (options.signal) {
         pending.onAbort = () => this.#requestCancel(id);
         options.signal.addEventListener('abort', pending.onAbort, { once: true });
@@ -189,8 +208,28 @@ export class KernelClient implements GeometryKernel {
         // The message never left: drop the pending entry and its abort listener, and fail with a typed error.
         this.#settle(id);
         reject(sendFailure(method, e));
+        return;
       }
+      this.#armHead();
     });
+  }
+
+  /**
+   * Runs the limit of the oldest unanswered request. The worker answers requests in order, so that request is the
+   * one that should be running or next. Before its acknowledgement it gets the ack limit; after it, the operation limit.
+   */
+  #armHead(): void {
+    if (!this.#worker) return;
+    const head = this.#pending.values().next().value as Pending | undefined;
+    if (!head || head.timer !== undefined) return;
+    const limit = head.acked ? this.#operationTimeoutMs : this.#ackTimeoutMs;
+    const stage = head.acked ? 'finish the operation' : 'start the request';
+    head.timer = setTimeout(() => this.#onSilent(head, stage, limit), limit);
+  }
+
+  #onSilent(pending: Pending, stage: string, limit: number): void {
+    if (![...this.#pending.values()].includes(pending) || !this.#worker) return;
+    this.#onWorkerError(this.#worker, `the kernel worker did not ${stage} within ${Math.round(limit / 1000)} s, so it is treated as stopped`);
   }
 
   #requestCancel(id: number): void {
@@ -230,6 +269,15 @@ export class KernelClient implements GeometryKernel {
         // The worker confirms the session it built. It carries the id this client sent with `init`, so there
         // is nothing to record here: a mismatch would be a protocol fault, and is ignored rather than adopted.
         return;
+      case 'ack': {
+        const pending = this.#pending.get(data.id);
+        if (!pending || pending.acked) return;
+        pending.acked = true;
+        if (pending.timer !== undefined) clearTimeout(pending.timer);
+        pending.timer = undefined;
+        this.#armHead();
+        return;
+      }
       case 'response': {
         const pending = this.#settle(data.id);
         if (data.ok) {
@@ -255,7 +303,10 @@ export class KernelClient implements GeometryKernel {
     const pending = this.#pending.get(id);
     if (!pending) return undefined;
     this.#pending.delete(id);
+    if (pending.timer !== undefined) clearTimeout(pending.timer);
+    pending.timer = undefined;
     if (pending.signal && pending.onAbort) pending.signal.removeEventListener('abort', pending.onAbort);
+    this.#armHead();
     return pending;
   }
 
@@ -280,6 +331,10 @@ export class KernelClient implements GeometryKernel {
     this.#worker?.terminate();
     this.#worker = null;
     this.#sessionId = '';
+    for (const pending of this.#pending.values()) {
+      if (pending.timer !== undefined) clearTimeout(pending.timer);
+      pending.timer = undefined;
+    }
   }
 }
 
