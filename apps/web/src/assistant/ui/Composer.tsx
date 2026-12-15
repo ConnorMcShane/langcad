@@ -106,7 +106,7 @@ export function Composer() {
           className="assistant-input"
           aria-label="Message"
           aria-describedby="assistant-composer-hint"
-          placeholder="Ask about your design"
+          placeholder="Ask a general CAD question. It cannot see your model."
           rows={1}
           value={draft}
           data-testid="composer-input"

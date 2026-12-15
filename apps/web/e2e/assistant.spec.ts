@@ -73,7 +73,7 @@ test.describe('assistant panel', () => {
     watch(page);
     await openAssistant(page, backend.url);
     await expect(page.getByTestId('model-stopped')).toContainText('Gemma 4 E4B is not running');
-    await expect(page.getByText('Ask about your design')).toBeVisible();
+    await expect(page.getByText('Ask a general CAD question')).toBeVisible();
     await expect(page.getByTestId('send-message')).toBeDisabled();
     const paths = backend.calls.map((c) => `${c.method} ${c.path}`);
     expect(paths).toEqual(expect.arrayContaining(['GET /api/health', 'GET /api/providers', 'GET /api/llama/status']));
@@ -349,21 +349,29 @@ test.describe('assistant panel', () => {
 test.describe('real local model', () => {
   test.skip(process.env.CAD_ASSISTANT_REAL !== '1', 'set CAD_ASSISTANT_REAL=1 with the real backend running');
 
-  test('starts Gemma, answers one message, and stops it', async ({ page }) => {
+  test('starts Gemma, answers one message, and stops it', async ({ page }, testInfo) => {
     test.setTimeout(420_000);
     watch(page);
     await openAssistant(page);
     await expect(page.getByTestId('model-stopped').or(page.getByTestId('model-ready'))).toBeVisible({ timeout: 20_000 });
-    if (await page.getByTestId('start-model').isVisible()) {
-      await page.getByTestId('start-model').click();
+    try {
+      if (await page.getByTestId('start-model').isVisible()) {
+        await page.getByTestId('start-model').click();
+      }
+      await expect(page.getByTestId('model-ready')).toBeVisible({ timeout: 300_000 });
+      await send(page, 'How do I fillet an edge?');
+      await expect(page.getByTestId('message-assistant')).toHaveAttribute('data-status', 'complete', { timeout: 240_000 });
+      const text = await page.getByTestId('message-assistant').innerText();
+      // The reply is attached to the test report so it can be read after the run.
+      await testInfo.attach('real-reply.txt', { body: text, contentType: 'text/plain' });
+      expect(text.trim().length).toBeGreaterThan(5);
+    } finally {
+      // Always stop the model, even when a step above failed.
+      if (await page.getByTestId('stop-model').isVisible()) {
+        await page.getByTestId('stop-model').click();
+        await expect(page.getByTestId('model-stopped')).toBeVisible({ timeout: 60_000 });
+      }
     }
-    await expect(page.getByTestId('model-ready')).toBeVisible({ timeout: 300_000 });
-    await send(page, 'Reply with one short sentence: what is a fillet?');
-    await expect(page.getByTestId('message-assistant')).toHaveAttribute('data-status', 'complete', { timeout: 240_000 });
-    const text = await page.getByTestId('message-assistant').innerText();
-    expect(text.trim().length).toBeGreaterThan(5);
-    await page.getByTestId('stop-model').click();
-    await expect(page.getByTestId('model-stopped')).toBeVisible({ timeout: 60_000 });
     expect(problems, 'console errors or warnings').toEqual([]);
   });
 });

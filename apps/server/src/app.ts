@@ -73,11 +73,15 @@ export function createApp(deps: AppDeps): App {
   function llamaView(st: LlamaState) {
     return {
       state: st,
+      // hasVision follows the capability flag, which is the one the adapter enforces. A projector file alone
+      // does not make a model able to see images. Where a projector is installed but image input is not tested,
+      // the view says so.
       models: deps.config.llama.models.map((m) => ({
         id: m.id,
         displayName: m.displayName,
         capabilities: m.capabilities,
-        hasVision: m.mmproj !== undefined,
+        hasVision: m.capabilities.imageInput,
+        ...(!m.capabilities.imageInput && m.mmproj !== undefined ? { imageInputNote: 'not tested' } : {}),
       })),
     };
   }

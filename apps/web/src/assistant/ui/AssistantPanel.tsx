@@ -6,6 +6,7 @@ import { followConnectivity, getAssistantStore, useAssistant } from '../store';
 import { ClearButton, Composer } from './Composer';
 import { ModelPicker } from './ModelPicker';
 import { CloudNote } from './CloudNote';
+import { ScopeNote } from './ScopeNote';
 import { StatusArea } from './Status';
 import { Transcript } from './Transcript';
 import './assistant.css';
@@ -48,6 +49,7 @@ export function AssistantPanel() {
         <ModelPicker />
         <ClearButton />
       </div>
+      <ScopeNote />
       <StatusArea />
       <CloudNote />
       <Transcript />

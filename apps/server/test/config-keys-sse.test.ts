@@ -79,7 +79,7 @@ describe('keys', () => {
     const store = createKeyStore({
       env: { ANTHROPIC_API_KEY: 'sk-env-KEY-111111111' },
       keychainService: 'svc',
-      runKeychain: async () => 'sk-keychain-KEY-22222',
+      keychain: { exists: async () => true, read: async () => 'sk-keychain-KEY-22222' },
     });
     expect(await store.lookup('anthropic')).toEqual({ key: 'sk-env-KEY-111111111', source: 'env' });
     expect(await store.lookup('openai')).toEqual({ key: 'sk-keychain-KEY-22222', source: 'keychain' });
@@ -87,7 +87,7 @@ describe('keys', () => {
   });
 
   it('returns undefined when neither source has a key, and ignores blank env values', async () => {
-    const store = createKeyStore({ env: { OPENAI_API_KEY: '   ' }, keychainService: 'svc', runKeychain: async () => undefined });
+    const store = createKeyStore({ env: { OPENAI_API_KEY: '   ' }, keychainService: 'svc', keychain: { exists: async () => false, read: async () => undefined } });
     expect(await store.lookup('openai')).toBeUndefined();
     expect(await store.lookup('anthropic')).toBeUndefined();
   });
