@@ -137,3 +137,40 @@ export function nextSketchName(features: readonly Feature[]): string {
   }
   return `Sketch ${max + 1}`;
 }
+
+/** A grab of the sketch: what moves, where the press was, and where the cursor is now. Points are in sketch mm. */
+export interface DragGrab {
+  readonly kind: 'point' | 'line' | 'circle';
+  readonly id: Id;
+  readonly press: Vec2;
+  readonly cursor: Vec2;
+  /** The coordinates of the points the grab moves, as they were at the press. */
+  readonly starts: Readonly<Record<Id, Vec2>>;
+  /** For a circle: its centre point, whose position fixes where the radius is measured from. */
+  readonly centreId?: Id;
+}
+
+/**
+ * The model with a grab applied. A point goes to the cursor; a line moves by the cursor's travel; a circle's radius is
+ * the distance from its centre to the cursor. Pure: the stored model is not changed.
+ */
+export function moveModel(model: SketchModel, g: DragGrab): SketchModel {
+  const dx = g.cursor.x - g.press.x;
+  const dy = g.cursor.y - g.press.y;
+  const centre = g.centreId !== undefined ? g.starts[g.centreId] : undefined;
+  return {
+    constraints: model.constraints,
+    entities: model.entities.map((e) => {
+      if (e.kind === 'point') {
+        if (g.kind === 'point' && e.id === g.id) return { ...e, x: g.cursor.x, y: g.cursor.y };
+        const s = g.starts[e.id];
+        if (g.kind === 'line' && s) return { ...e, x: s.x + dx, y: s.y + dy };
+        return e;
+      }
+      if (e.kind === 'circle' && g.kind === 'circle' && e.id === g.id && centre) {
+        return { ...e, radius: Math.max(0.01, Math.hypot(g.cursor.x - centre.x, g.cursor.y - centre.y)) };
+      }
+      return e;
+    }),
+  };
+}

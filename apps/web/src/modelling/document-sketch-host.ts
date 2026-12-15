@@ -25,7 +25,8 @@ import { unitForKind } from '../sketch/geometry/dimension-value';
 import type { PreviewOutcome, ModellingController } from './modelling-controller';
 import {
   NOT_DECIDED_CODES,
-  movedPoint,
+  moveModel,
+  type DragGrab,
   statesFromSolve,
   undecidedStatus,
   writeBackSolved,
@@ -117,7 +118,7 @@ export class DocumentSketchHost implements SketchHost {
   private redoStack: SketchModel[] = [];
   private states: SketchStates = UNSOLVED;
   private dragStates: SketchStates | null = null;
-  private drag: { pointId: Id; start: Vec2; at: Vec2 } | null = null;
+  private drag: DragGrab | null = null;
   private selection: Id[] = [];
   private rev = 0;
   private sentRev = -1;
@@ -250,19 +251,58 @@ export class DocumentSketchHost implements SketchHost {
     );
   }
 
-  dragBegin(pointId: Id): HostResult {
+  /**
+   * Grabs a point, a line or a circle. A point moves to the cursor; a line moves with it; a circle's radius follows it.
+   * A grab that the constraints fix is refused, with the reason, so the shape does not seem to ignore the mouse.
+   */
+  dragBegin(id: Id): HostResult {
     if (this.drag) return { ok: false, error: 'A drag is already in progress.' };
-    const e = this.current.entities.find((x) => x.id === pointId);
-    if (!e || e.kind !== 'point') return { ok: false, error: 'Only points can be dragged.' };
-    const drawn = this.dragStates?.points?.[pointId] ?? { x: e.x, y: e.y };
-    this.drag = { pointId, start: { x: e.x, y: e.y }, at: { x: drawn.x, y: drawn.y } };
+    const entity = this.current.entities.find((x) => x.id === id);
+    if (!entity) return { ok: false, error: 'Nothing to drag there.' };
+    const point = (pid: Id) => {
+      const p = this.current.entities.find((x) => x.id === pid);
+      return p && p.kind === 'point' ? { x: p.x, y: p.y } : null;
+    };
+    const mobility = this.dragStates?.mobility ?? this.states.mobility;
+    let starts: Record<Id, Vec2> = {};
+    let centreId: Id | undefined;
+    switch (entity.kind) {
+      case 'point': {
+        const at = point(entity.id);
+        if (!at) return { ok: false, error: 'Nothing to drag there.' };
+        starts = { [entity.id]: at };
+        break;
+      }
+      case 'line': {
+        const a = point(entity.start);
+        const b = point(entity.end);
+        if (!a || !b) return { ok: false, error: 'Nothing to drag there.' };
+        starts = { [entity.start]: a, [entity.end]: b };
+        break;
+      }
+      case 'circle': {
+        const c = point(entity.center);
+        if (!c) return { ok: false, error: 'Nothing to drag there.' };
+        starts = { [entity.center]: c };
+        centreId = entity.center;
+        break;
+      }
+      default:
+        return { ok: false, error: 'This kind of geometry cannot be dragged. Change it with its dimensions.' };
+    }
+    if (mobility[id] === 'fixed') {
+      const what = entity.kind === 'point' ? 'This point' : entity.kind === 'line' ? 'This line' : 'This circle';
+      return { ok: false, error: `${what} cannot move: its constraints fix it. Remove a constraint to move it.` };
+    }
+    const first = Object.values(starts)[0] ?? { x: 0, y: 0 };
+    this.drag = { kind: entity.kind, id, press: first, cursor: first, starts, ...(centreId ? { centreId } : {}) };
     this.notify();
     return { ok: true };
   }
 
   dragMove(p: Vec2): HostResult {
     if (!this.drag) return { ok: false, error: 'No drag in progress.' };
-    this.drag = { ...this.drag, at: { x: p.x, y: p.y } };
+    this.drag = { ...this.drag, cursor: { x: p.x, y: p.y } };
     this.rev++;
     this.notify();
     void this.pump();
@@ -274,17 +314,18 @@ export class DocumentSketchHost implements SketchHost {
     if (!drag) return { ok: false, error: 'No drag in progress.' };
     this.drag = null;
     this.dragStates = null;
-    const { pointId, start, at } = drag;
-    if (start.x === at.x && start.y === at.y) {
+    const moved = drag.cursor.x !== drag.press.x || drag.cursor.y !== drag.press.y;
+    if (!moved) {
       this.rev++;
       this.notify();
       void this.pump();
       return { ok: true, ticket: this.acceptedTicket() };
     }
+    const final = drag;
     return this.submit(
       'edit',
-      (m) => (m.entities.some((e) => e.id === pointId && e.kind === 'point') ? null : `Point ${pointId} is gone.`),
-      (m) => movedPoint(m, pointId, at),
+      (m) => (m.entities.some((e) => e.id === final.id) ? null : `${final.id} is gone.`),
+      (m) => moveModel(m, final),
     );
   }
 
@@ -450,7 +491,7 @@ export class DocumentSketchHost implements SketchHost {
     }
     const want: Want = {
       rev: this.rev,
-      model: this.drag ? movedPoint(this.current, this.drag.pointId, this.drag.at) : this.current,
+      model: this.drag ? moveModel(this.current, this.drag) : this.current,
       ops: [...this.pending],
       drag: this.drag !== null,
     };

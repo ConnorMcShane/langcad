@@ -149,6 +149,41 @@ describe('DocumentSketchHost', () => {
     expect(host.snapshot().entities.find((x) => x.id === 'pc')).toMatchObject({ x: 80, y: 40 });
   });
 
+  it('a fixed shape refuses the grab with the reason; a free line moves as one undo step', async () => {
+    const ctl = setup();
+    const fixed = new DocumentSketchHost(ctl, target());
+    const r = fixed.addEntities(rectangleBatch());
+    if (!r.ok) throw new Error(r.error);
+    await settleAll(r.ticket);
+    await ctl.settled();
+    const side = fixed.snapshot().entities.find((x) => x.kind === 'line')!.id;
+    const refused = fixed.dragBegin(side);
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.error).toMatch(/cannot move: its constraints fix it/);
+
+    const free = new DocumentSketchHost(ctl, { ...target(), sketchId: 'free', name: 'Sketch 2' });
+    const f = free.addEntities({
+      entities: [
+        { id: 'fa', kind: 'point', x: 0, y: 0 },
+        { id: 'fb', kind: 'point', x: 10, y: 0 },
+        { id: 'fl', kind: 'line', start: 'fa', end: 'fb' },
+      ],
+      constraints: [],
+    });
+    if (!f.ok) throw new Error(f.error);
+    await settleAll(f.ticket);
+    await ctl.settled();
+    expect(free.dragBegin('fl').ok).toBe(true);
+    free.dragMove({ x: 5, y: 5 });
+    const done = free.dragEnd();
+    expect(done.ok).toBe(true);
+    if (done.ok && done.ticket) await settleAll(done.ticket);
+    await ctl.settled();
+    expect(free.snapshot().pending).toBe(0);
+    expect(free.snapshot().entities.find((x) => x.id === 'fa')).toMatchObject({ x: 5, y: 5 });
+    expect(free.snapshot().entities.find((x) => x.id === 'fb')).toMatchObject({ x: 15, y: 5 });
+  });
+
   it('an undo pressed while an edit is still solving queues, and runs once the sketch is idle', async () => {
     const ctl = setup();
     const host = new DocumentSketchHost(ctl, target());

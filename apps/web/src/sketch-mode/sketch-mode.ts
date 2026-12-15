@@ -8,7 +8,7 @@
 // Escape with work in the sketch finishes it, so nothing is lost silently. Escape with nothing drawn cancels.
 
 import type { SceneViewport } from '../viewport/scene-viewport';
-import type { SelectionItem } from '../model/selection';
+import type { SelectionFilter, SelectionItem } from '../model/selection';
 import { REFERENCE_PLANES, type ReferenceId } from '../model/reference-geometry';
 import { frameFromReferencePlane } from '../sketch/plane/frame';
 import { SketchController } from '../sketch/interaction/sketch-controller';
@@ -20,7 +20,8 @@ import type { Id } from '../sketch/model/types';
 import type { ToolKind } from '../sketch/tools/types';
 import type { ModellingController } from '../modelling/modelling-controller';
 
-export const PICK_MESSAGE = 'Pick a plane or a flat face';
+/** The prompt while waiting for a plane. Faces are not offered until the document supports sketches on them (P3-07). */
+export const PICK_MESSAGE = 'Pick a plane';
 export const FACE_NOT_SUPPORTED = 'Sketches on a face of the solid are not supported yet. Pick a plane.';
 
 export type SketchPhase = 'idle' | 'picking' | 'sketching';
@@ -92,6 +93,8 @@ export class SketchModeManager {
   private controller: SketchController | null = null;
   private host: DocumentSketchHost | null = null;
   private unsubscribers: (() => void)[] = [];
+  /** The viewport's selection filter before a plane pick turned the others off. Null when not picking. */
+  private savedFilter: SelectionFilter | null = null;
 
   constructor(private readonly deps: SketchModeDeps) {}
 
@@ -147,18 +150,35 @@ export class SketchModeManager {
         this.beginNew(frameId);
         return this.phase() === 'sketching' ? 'started' : 'refused';
       }
-      if (item.kind === 'face') {
-        this.emit({ phase: 'picking', message: FACE_NOT_SUPPORTED, messageTone: 'error' });
-        return 'refused';
-      }
     }
-    this.emit({ phase: 'picking', message: PICK_MESSAGE, messageTone: 'info', sketchId: null, name: '', planeLabel: '' });
+    this.enterPicking();
     return 'picking';
+  }
+
+  /** Waits for a plane. Faces cannot be picked meanwhile: the viewport's face, edge, vertex and body filters are off. */
+  private enterPicking(): void {
+    const ws = this.deps.workspace.getState();
+    if (!this.savedFilter) this.savedFilter = { ...ws.selectionFilter };
+    ws.setSelectionFilter('face', false);
+    ws.setSelectionFilter('edge', false);
+    ws.setSelectionFilter('vertex', false);
+    ws.setSelectionFilter('body', false);
+    this.emit({ phase: 'picking', message: PICK_MESSAGE, messageTone: 'info', sketchId: null, name: '', planeLabel: '' });
+  }
+
+  private leavePicking(): void {
+    if (this.savedFilter) {
+      const saved = this.savedFilter;
+      this.savedFilter = null;
+      const ws = this.deps.workspace.getState();
+      for (const kind of ['face', 'edge', 'vertex', 'body'] as const) ws.setSelectionFilter(kind, saved[kind]);
+    }
   }
 
   /** Stops waiting for a plane. Nothing changes. */
   cancelPick(): void {
     if (this.state.phase !== 'picking') return;
+    this.leavePicking();
     this.emit({ ...IDLE, toolVersion: this.state.toolVersion });
   }
 
@@ -272,11 +292,8 @@ export class SketchModeManager {
       const frameId = frameOfSelection(item);
       if (frameId) {
         this.deps.workspace.getState().clearSelection();
+        this.leavePicking();
         this.beginNew(frameId);
-        return;
-      }
-      if (item.kind === 'face') {
-        this.emit({ message: FACE_NOT_SUPPORTED, messageTone: 'error' });
         return;
       }
     }
@@ -345,7 +362,8 @@ export class SketchModeManager {
     const host = this.host;
     if (!host) return;
     const snap = host.snapshot();
-    const status = statusFor(snap.states.status, snap.states.dof, snap.pending);
+    // An empty sketch has nothing to solve: it says so, rather than "Fully defined".
+    const status = snap.entities.length === 0 ? { text: 'Empty sketch', tone: 'idle' as const } : statusFor(snap.states.status, snap.states.dof, snap.pending);
     const plane = REFERENCE_PLANES.find((p) => p.id === host.info.frame.id);
     this.emit({
       phase: 'sketching',
