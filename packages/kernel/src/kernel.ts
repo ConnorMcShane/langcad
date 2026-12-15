@@ -1,0 +1,556 @@
+/**
+ * The kernel: operations on opaque handles, with validation, typed errors, scoped disposal and
+ * decoded history. Handles returned to the caller are owned by the caller, who must release them.
+ * Everything created on the way is released before the call returns, on success or failure.
+ */
+import { OcctAdapter, type Handle, type RawEvolution } from './occt/adapter.js';
+import { KernelError, likelyCauseFor, type KernelReason } from './errors.js';
+import { decodeHistory, type DecodedHistory } from './history.js';
+import { assembleTessellation } from './tessellation.js';
+import { MIN_VOLUME, checkProfile, degenerate, invalid, length, nonZeroDistance, point2, unitVec3, vec3 } from './validate.js';
+import type { HistoryMapping, OutSubshape, TopoType, Fingerprint } from './contract.js';
+import type { ExtrudeMode, PlanarProfile, Properties, ProfileLoop, TessellationResult, Vec3 } from './types.js';
+
+export type { Handle } from './occt/adapter.js';
+
+const SHELL_TOLERANCE = 1e-6;
+/** |direction . normal| below this means the direction is in the profile plane. */
+const PARALLEL_TOL = 1e-9;
+
+/** A result whose volume is not above MIN_VOLUME is flat or empty, whatever the kernel reported. */
+function assertHasVolume(volume: number, feature: string, reason: KernelReason, message: string): void {
+  if (!(Math.abs(volume) > MIN_VOLUME)) throw new KernelError({ reason, feature, message: `${message} (volume ${volume} mm^3)` });
+}
+
+/** The failure reason when an operation leaves no faces at all. */
+const EMPTY_RESULT_REASON: Readonly<Record<'fuse' | 'cut' | 'intersect' | 'fillet' | 'chamfer' | 'shell' | 'unify', KernelReason>> = {
+  fuse: 'BOOLEAN_FAILED',
+  cut: 'BOOLEAN_FAILED',
+  intersect: 'BOOLEAN_FAILED',
+  fillet: 'FILLET_FAILED',
+  chamfer: 'CHAMFER_FAILED',
+  shell: 'SHELL_FAILED',
+  unify: 'INVALID_RESULT',
+};
+
+/** Owns handles created during one operation. Released on close unless kept; a failed call releases kept ones too. */
+export class Scope {
+  readonly #occt: OcctAdapter;
+  readonly #owned = new Set<Handle>();
+  readonly #kept = new Set<Handle>();
+
+  constructor(occt: OcctAdapter) {
+    this.#occt = occt;
+  }
+
+  own(h: Handle): Handle {
+    this.#owned.add(h);
+    return h;
+  }
+
+  /** Hand a handle to the caller: it is no longer released by this scope when the call succeeds. */
+  keep(h: Handle): Handle {
+    this.#owned.delete(h);
+    this.#kept.add(h);
+    return h;
+  }
+
+  close(succeeded: boolean): void {
+    for (const h of this.#owned) this.#occt.release(h);
+    this.#owned.clear();
+    if (!succeeded) {
+      for (const h of this.#kept) this.#occt.release(h);
+    }
+    this.#kept.clear();
+  }
+}
+
+/** A face made from a profile: the segments it was built from, mapped to edge positions of the face. */
+export interface ProfileFace {
+  face: Handle;
+  /** Outward plane normal of the frame the profile was drawn on. */
+  normal: Vec3;
+  /** One entry per profile segment (outer loop first, then holes). `edge` is the position in the face. */
+  segments: { label: string; edge: number }[];
+}
+
+/** A solid made by a sweep, with the face each segment's side became and the caps' origins. */
+export interface SweepResult {
+  body: Handle;
+  history: HistoryMapping[];
+  /** Result face positions labelled by the operation: 'cap:bottom', 'cap:top', 'lat:<segment label>'. */
+  origins: { face: number; origin: string }[];
+}
+
+export interface BodyResult {
+  body: Handle;
+  history: HistoryMapping[];
+}
+
+export interface KernelOptions {
+  /** A URL or path to occt-wasm.wasm, or its bytes. */
+  wasm?: string | URL | ArrayBuffer | Uint8Array;
+}
+
+export class Kernel {
+  readonly #occt: OcctAdapter;
+
+  private constructor(occt: OcctAdapter) {
+    this.#occt = occt;
+  }
+
+  static async create(options: KernelOptions = {}): Promise<Kernel> {
+    return new Kernel(await OcctAdapter.create(options));
+  }
+
+  /** Arena handles alive in the library. Used by the leak tests. */
+  get liveHandles(): number {
+    return this.#occt.liveHandles;
+  }
+
+  dispose(): void {
+    this.#occt.dispose();
+  }
+
+  release(h: Handle): void {
+    this.#occt.release(h);
+  }
+
+  /** Run `fn` with a scope. The scope's intermediates are released whether or not `fn` throws. */
+  scoped<T>(fn: (s: Scope) => T): T {
+    const s = new Scope(this.#occt);
+    let ok = false;
+    try {
+      const out = fn(s);
+      ok = true;
+      return out;
+    } finally {
+      s.close(ok);
+    }
+  }
+
+  // ---- primitives ---------------------------------------------------------------------------
+
+  box(x: number, y: number, z: number): Handle {
+    return this.#occt.box(length('box', 'x', x), length('box', 'y', y), length('box', 'z', z));
+  }
+
+  cylinder(radius: number, height: number): Handle {
+    return this.#occt.cylinder(length('cylinder', 'radius', radius), length('cylinder', 'height', height));
+  }
+
+  sphere(radius: number): Handle {
+    return this.#occt.sphere(length('sphere', 'radius', radius));
+  }
+
+  /** A moved copy of a body. Topology is unchanged, so each face and edge is `modified` into the same position. */
+  translateBody(h: Handle, d: Vec3, s: Scope): BodyResult {
+    vec3('translate', 'offset', d);
+    const body = s.own(this.#occt.translate(h, d));
+    const faces = this.#occt.subShapeCount(h, 'face');
+    const edges = this.#occt.subShapeCount(h, 'edge');
+    const history: HistoryMapping[] = [];
+    for (let i = 0; i < faces; i++) history.push({ relation: 'modified', from: { input: 0, kind: 'face', index: i }, to: [{ kind: 'face', index: i }] });
+    for (let i = 0; i < edges; i++) history.push({ relation: 'modified', from: { input: 0, kind: 'edge', index: i }, to: [{ kind: 'edge', index: i }] });
+    return { body: s.keep(body), history };
+  }
+
+  // ---- profiles -----------------------------------------------------------------------------
+
+  /** A planar profile as a face, with each profile segment traced to its face edge. */
+  profileFace(profile: PlanarProfile, s: Scope, keep = true): ProfileFace {
+    checkProfile(profile);
+    const o = vec3('profile', 'frame.origin', profile.frame.origin);
+    const n = unitVec3('profile', 'frame.normal', profile.frame.normal);
+    const xRaw = vec3('profile', 'frame.xDir', profile.frame.xDir);
+    const dot = xRaw[0] * n[0] + xRaw[1] * n[1] + xRaw[2] * n[2];
+    const xp: Vec3 = [xRaw[0] - dot * n[0], xRaw[1] - dot * n[1], xRaw[2] - dot * n[2]];
+    const xl = Math.hypot(...xp);
+    if (xl < 1e-7) throw degenerate('profile', 'frame.xDir is parallel to frame.normal');
+    const x: Vec3 = [xp[0] / xl, xp[1] / xl, xp[2] / xl];
+    const y: Vec3 = [n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0]];
+    const to3 = (p: readonly [number, number]): Vec3 => [
+      o[0] + p[0] * x[0] + p[1] * y[0],
+      o[1] + p[0] * x[1] + p[1] * y[1],
+      o[2] + p[0] * x[2] + p[1] * y[2],
+    ];
+
+    const labelled: { label: string; edge: Handle }[] = [];
+    const loopWire = (loop: ProfileLoop, index: number): Handle => {
+      if (loop.kind === 'circle') {
+        const label = loop.label ?? `loop${index}`;
+        const e = s.own(this.#occt.circleEdge(to3(loop.center), n, loop.radius));
+        labelled.push({ label, edge: e });
+        return s.own(this.#occt.wire([e]));
+      }
+      const edges: Handle[] = [];
+      let cur = point2('profile', 'start', loop.start);
+      loop.segments.forEach((seg, i) => {
+        const label = seg.label ?? `loop${index}.${i}`;
+        let e: Handle;
+        if (seg.kind === 'line') {
+          e = this.#occt.lineEdge(to3(cur), to3(seg.to));
+          cur = seg.to;
+        } else if (seg.kind === 'arc') {
+          e = this.#occt.arcEdge(to3(cur), to3(seg.via), to3(seg.to));
+          cur = seg.to;
+        } else {
+          e = this.#occt.splineEdge([to3(cur), ...seg.through.map(to3)]);
+          cur = seg.through[seg.through.length - 1]!;
+        }
+        s.own(e);
+        edges.push(e);
+        labelled.push({ label, edge: e });
+      });
+      return s.own(this.#occt.wire(edges));
+    };
+
+    const outer = loopWire(profile.outer, 0);
+    let face = s.own(this.#occt.face(outer));
+    const holes = (profile.holes ?? []).map((h, i) => loopWire(h, i + 1));
+    if (holes.length > 0) face = s.own(this.#occt.addHoles(face, holes));
+    if (!this.#occt.isValid(face)) {
+      throw new KernelError({ reason: 'CONSTRUCTION_FAILED', feature: 'profile', message: 'the loops did not form a valid planar face' });
+    }
+    // makeWire copies edges, so the handles made above are not the face's own edges. Match by curve midpoint.
+    const faceEdges = this.#occt.subShapes(face, 'edge').map((e) => s.own(e));
+    const faceMids = faceEdges.map((e) => this.#occt.curveMidpoint(e));
+    const used = new Set<number>();
+    const segments = labelled.map(({ label, edge }) => {
+      const m = this.#occt.curveMidpoint(edge);
+      const pos = faceMids.findIndex((f, j) => !used.has(j) && Math.hypot(f[0] - m[0], f[1] - m[1], f[2] - m[2]) < 1e-6);
+      if (pos < 0) {
+        throw new KernelError({
+          reason: 'INVALID_RESULT',
+          feature: 'profile',
+          message: `segment ${label} has no matching edge in the face the kernel built`,
+        });
+      }
+      used.add(pos);
+      return { label, edge: pos };
+    });
+    return { face: keep ? s.keep(face) : face, normal: n, segments };
+  }
+
+  // ---- sweeps -------------------------------------------------------------------------------
+
+  extrude(profile: ProfileFace, mode: ExtrudeMode, s: Scope): SweepResult {
+    let face = profile.face;
+    let v: Vec3;
+    const n = profile.normal;
+    if (mode.kind === 'oneSide') {
+      const d = length('extrude', 'distance', mode.distance);
+      const dir = mode.direction ? unitVec3('extrude', 'direction', mode.direction) : n;
+      // A direction in the profile plane sweeps the face into itself: the solid would have no volume.
+      if (Math.abs(dir[0] * n[0] + dir[1] * n[1] + dir[2] * n[2]) < PARALLEL_TOL) {
+        throw degenerate('extrude', 'the direction lies in the profile plane, so the extrusion has no volume');
+      }
+      v = [dir[0] * d, dir[1] * d, dir[2] * d];
+    } else if (mode.kind === 'symmetric') {
+      const d = length('extrude', 'distance', mode.distance);
+      face = s.own(this.#occt.translate(face, [-n[0] * d * 0.5, -n[1] * d * 0.5, -n[2] * d * 0.5]));
+      v = [n[0] * d, n[1] * d, n[2] * d];
+    } else {
+      const a = length('extrude', 'distanceA', mode.distanceA);
+      const b = length('extrude', 'distanceB', mode.distanceB);
+      face = s.own(this.#occt.translate(face, [-n[0] * b, -n[1] * b, -n[2] * b]));
+      v = [n[0] * (a + b), n[1] * (a + b), n[2] * (a + b)];
+    }
+    const raw = this.#occt.extrudeWithHistory(face, v);
+    s.own(raw.result);
+    return this.#sweep(raw, face, profile, 'extrude', s);
+  }
+
+  revolve(profile: ProfileFace, origin: Vec3, direction: Vec3, angle: number, s: Scope): SweepResult {
+    const o = vec3('revolve', 'origin', origin);
+    const d = unitVec3('revolve', 'direction', direction);
+    if (!Number.isFinite(angle) || angle <= 0 || angle > 2 * Math.PI + 1e-9) {
+      throw invalid('revolve', `angle must be in (0, 2*PI], got ${angle}`);
+    }
+    const raw = this.#occt.revolveWithHistory(profile.face, o, d, angle);
+    s.own(raw.result);
+    return this.#sweep(raw, profile.face, profile, 'revolve', s);
+  }
+
+  #sweep(raw: RawEvolution, input: Handle, profile: ProfileFace, feature: string, s: Scope): SweepResult {
+    const body = raw.result;
+    if (!this.#occt.isValid(body)) {
+      throw new KernelError({ reason: 'INVALID_RESULT', feature, message: 'the swept solid fails validity' });
+    }
+    assertHasVolume(this.#occt.volume(body), feature, 'DEGENERATE_GEOMETRY', 'the swept solid has no volume');
+    const decoded = this.#decode(feature === 'extrude' ? 'extrude' : 'revolve', raw, [input], s, body, body, true);
+    // The side each profile segment swept into: the faces generated from that profile edge.
+    const origins: { face: number; origin: string }[] = [];
+    for (const seg of profile.segments) {
+      for (const m of decoded.mappings) {
+        if (m.relation === 'generated' && m.from.kind === 'edge' && m.from.index === seg.edge && m.from.input === 0) {
+          for (const to of m.to) if (to.kind === 'face') origins.push({ face: to.index, origin: `lat:${seg.label}` });
+        }
+      }
+    }
+    for (const m of decoded.mappings) {
+      if (m.from.kind === 'face' && m.from.input === 0 && m.relation === 'modified') {
+        for (const to of m.to) origins.push({ face: to.index, origin: 'cap:bottom' });
+      }
+      if (m.from.kind === 'face' && m.from.input === 0 && m.relation === 'generated') {
+        for (const to of m.to) origins.push({ face: to.index, origin: 'cap:top' });
+      }
+    }
+    if (decoded.unaccounted.length > 0) {
+      throw new KernelError({
+        reason: 'INVALID_RESULT',
+        feature: 'history',
+        message: `${decoded.unaccounted.length} input sub-shape(s) have no history relation`,
+      });
+    }
+    return { body: s.keep(body), history: decoded.mappings, origins };
+  }
+
+  // ---- booleans, edge features, shell -------------------------------------------------------
+
+  boolean(op: 'fuse' | 'cut' | 'intersect', a: Handle, b: Handle, s: Scope): BodyResult {
+    const raw = this.#occt.boolean(op, a, b);
+    return this.#finishBody(raw, [a, b], op, s, 'boolean');
+  }
+
+  fillet(solid: Handle, edgePositions: readonly number[], radius: number, s: Scope): BodyResult {
+    const r = length('fillet', 'radius', radius);
+    const edges = this.#pick(solid, 'edge', edgePositions, 'fillet', s);
+    // Faulty edges come back as the kernel's handles. Map each to its position in the body, not its place in the list.
+    const edgeIds = new Map(edges.map((h, i) => [h as number, edgePositions[i]!]));
+    try {
+      const raw = this.#occt.fillet(solid, edges, r, (ids) => ids.map((id) => edgeIds.get(id)).filter((i): i is number => i !== undefined));
+      return this.#finishBody(raw, [solid], 'fillet', s, 'fillet');
+    } catch (e) {
+      throw this.#withSizeHint(e, solid, r, 'fillet');
+    }
+  }
+
+  chamfer(solid: Handle, edgePositions: readonly number[], distance: number, s: Scope): BodyResult {
+    const d = length('chamfer', 'distance', distance);
+    const edges = this.#pick(solid, 'edge', edgePositions, 'chamfer', s);
+    // Faulty edges come back as the kernel's handles. Map each to its position in the body, not its place in the list.
+    const edgeIds = new Map(edges.map((h, i) => [h as number, edgePositions[i]!]));
+    try {
+      const raw = this.#occt.chamfer(solid, edges, d, (ids) => ids.map((id) => edgeIds.get(id)).filter((i): i is number => i !== undefined));
+      return this.#finishBody(raw, [solid], 'chamfer', s, 'chamfer');
+    } catch (e) {
+      throw this.#withSizeHint(e, solid, d, 'chamfer');
+    }
+  }
+
+  shell(solid: Handle, facePositions: readonly number[], thickness: number, s: Scope): BodyResult {
+    const t = nonZeroDistance('shell', 'thickness', thickness);
+    const faces = this.#pick(solid, 'face', facePositions, 'shell', s);
+    const raw = this.#occt.shell(solid, faces, t, SHELL_TOLERANCE);
+    return this.#finishBody(raw, [solid], 'shell', s, 'shell');
+  }
+
+  unify(solid: Handle, s: Scope): BodyResult {
+    const raw = this.#occt.unifyWithHistory(solid);
+    return this.#finishBody(raw, [solid], 'unify', s, 'unify');
+  }
+
+  // ---- measurement and description ----------------------------------------------------------
+
+  properties(body: Handle, s: Scope): Properties {
+    const faces = this.#occt.subShapeCount(body, 'face');
+    const edges = this.#occt.subShapeCount(body, 'edge');
+    const vertices = this.#occt.subShapeCount(body, 'vertex');
+    const bb = this.#occt.bbox(body);
+    void s;
+    return {
+      volume: this.#occt.volume(body),
+      area: this.#occt.area(body),
+      bbox: bb,
+      centerOfMass: this.#occt.centerOfMass(body),
+      valid: this.#occt.isValid(body),
+      faces,
+      edges,
+      vertices,
+    };
+  }
+
+  shapeType(body: Handle): string {
+    return this.#occt.shapeType(body);
+  }
+
+  /** Face and edge fingerprints, computed once from the body. Positions are the body's getSubShapes order. */
+  describe(body: Handle, s: Scope): { faces: OutSubshape[]; edges: OutSubshape[] } {
+    const faceHandles = this.#occt.subShapes(body, 'face').map((h) => s.own(h));
+    const faces = faceHandles.map((f, index): OutSubshape => {
+      const surf = this.#occt.surface(f);
+      const normal = surf.kind === 'plane' && surf.axis ? surf.axis : this.#occt.surfaceNormalAtCentre(f);
+      const fp: Fingerprint = {
+        type: 'face',
+        geom: surf.kind,
+        area: this.#occt.area(f),
+        centroid: this.#occt.surfaceCenter(f),
+        axis: surf.kind === 'plane' ? normal : (surf.axis ?? normal),
+        ...(surf.radius !== undefined ? { radius: surf.radius } : {}),
+      };
+      return { kind: 'face', index, fingerprint: fp };
+    });
+    const edgeHandles = this.#occt.subShapes(body, 'edge').map((h) => s.own(h));
+    const adjacency = this.#occt.edgeFaces(body);
+    const edges = edgeHandles.map((e, index): OutSubshape => {
+      const c = this.#occt.curve(e);
+      const fp: Fingerprint = {
+        type: 'edge',
+        geom: c.kind,
+        length: this.#occt.length(e),
+        centroid: this.#occt.curveMidpoint(e),
+        ...(c.axis ? { axis: c.axis } : {}),
+        ...(c.radius !== undefined ? { radius: c.radius } : {}),
+      };
+      const adj = adjacency[index] ?? [];
+      return { kind: 'edge', index, fingerprint: fp, faces: [adj[0] ?? -1, adj[1] ?? -1] };
+    });
+    return { faces, edges };
+  }
+
+  /** Triangulation, edge polylines and vertices, with maps back to face and edge positions. */
+  tessellate(body: Handle, linearDeflection: number, angularDeflection: number, s: Scope): TessellationResult {
+    const lin = length('tessellate', 'linearDeflection', linearDeflection);
+    if (!(angularDeflection > 0 && angularDeflection < Math.PI)) {
+      throw invalid('tessellate', `angularDeflection must be in (0, PI), got ${angularDeflection}`);
+    }
+    const mesh = this.#occt.mesh(body, lin, angularDeflection);
+    const lines = this.#occt.edgePolylines(body);
+    const vertexHandles = this.#occt.subShapes(body, 'vertex').map((v) => s.own(v));
+    const vertices = new Float32Array(vertexHandles.length * 3);
+    vertexHandles.forEach((v, i) => vertices.set(this.#occt.vertexPoint(v), 3 * i));
+    return assembleTessellation(mesh, lines, vertices, {
+      faces: this.#occt.subShapeCount(body, 'face'),
+      edges: this.#occt.subShapeCount(body, 'edge'),
+      vertices: vertexHandles.length,
+    });
+  }
+
+  exportStep(body: Handle): string {
+    return this.#occt.exportStep(body);
+  }
+
+  importStep(text: string, s: Scope): Handle {
+    if (text.trim().length === 0) throw invalid('importStep', 'the STEP text is empty');
+    return s.keep(this.#occt.importStep(text));
+  }
+
+  exportStl(body: Handle, linearDeflection: number): Uint8Array {
+    return this.#occt.exportStl(body, length('exportStl', 'linearDeflection', linearDeflection));
+  }
+
+  importStl(bytes: Uint8Array, s: Scope): Handle {
+    if (bytes.byteLength < 84) throw invalid('importStl', 'the STL is shorter than its 84-byte header');
+    return s.keep(this.#occt.importStl(bytes));
+  }
+
+  // ---- internals ----------------------------------------------------------------------------
+
+  /** Sub-shape handles of `body` at the given positions, owned by the scope. */
+  #pick(body: Handle, kind: TopoType, positions: readonly number[], feature: string, s: Scope): Handle[] {
+    const all = this.#occt.subShapes(body, kind as 'edge' | 'face').map((h) => s.own(h));
+    if (positions.length === 0) throw invalid(feature, `at least one ${kind} is required`);
+    const seen = new Set<number>();
+    return positions.map((p) => {
+      if (!Number.isInteger(p) || p < 0 || p >= all.length) {
+        throw invalid(feature, `${kind} ${String(p)} is outside 0..${all.length - 1} of this body`);
+      }
+      if (seen.has(p)) throw invalid(feature, `${kind} ${p} is listed twice`);
+      seen.add(p);
+      return all[p]!;
+    });
+  }
+
+  #finishBody(raw: RawEvolution, inputs: Handle[], operation: 'fuse' | 'cut' | 'intersect' | 'fillet' | 'chamfer' | 'shell' | 'unify', s: Scope, feature: string): BodyResult {
+    s.own(raw.result);
+    // Booleans and edge features return a compound around one solid. Hand out the solid, and remap history.
+    const unwrapped = this.#unwrapSingleSolid(raw.result, s);
+    // A tangent contact (two solids meeting at one point, edge or face) can leave no solid at all.
+    // Report it as the operation's failure rather than handing out an empty shape.
+    if (this.#occt.subShapeCount(unwrapped.body, 'face') === 0) {
+      throw new KernelError({
+        reason: EMPTY_RESULT_REASON[operation],
+        feature,
+        message: `${operation} left no faces: the result is empty`,
+      });
+    }
+    assertHasVolume(this.#occt.volume(unwrapped.body), feature, EMPTY_RESULT_REASON[operation], `${operation} left a solid with no volume`);
+    if (!this.#occt.isValid(unwrapped.body)) {
+      throw new KernelError({ reason: 'INVALID_RESULT', feature, message: `${operation} produced a shape that fails validity` });
+    }
+    const decoded = this.#decode(operation, raw, inputs, s, raw.result, unwrapped.body, false, unwrapped);
+    if (decoded.unaccounted.length > 0) {
+      throw new KernelError({
+        reason: 'INVALID_RESULT',
+        feature: 'history',
+        message: `${decoded.unaccounted.length} input sub-shape(s) have no history relation after ${operation}`,
+      });
+    }
+    return { body: s.keep(unwrapped.body), history: decoded.mappings };
+  }
+
+  /** If `result` is a compound holding exactly one solid, return that solid and the position maps for it. */
+  #unwrapSingleSolid(result: Handle, s: Scope): { body: Handle; maps: ((kind: TopoType | 'solid', p: number) => number) | null } {
+    if (this.#occt.shapeType(result) !== 'compound' || this.#occt.subShapeCount(result, 'solid') !== 1) {
+      return { body: result, maps: null };
+    }
+    const solid = s.own(this.#occt.subShapes(result, 'solid')[0]!);
+    const faceMap = this.#occt.indexedIn(solid, result, 'face');
+    const edgeMap = this.#occt.indexedIn(solid, result, 'edge');
+    const vertexMap = this.#occt.indexedIn(solid, result, 'vertex');
+    const maps = (kind: TopoType | 'solid', p: number): number => {
+      if (kind === 'solid') return p === 0 ? 0 : -1;
+      const table = kind === 'face' ? faceMap : kind === 'edge' ? edgeMap : vertexMap;
+      return table[p] ?? -1;
+    };
+    return { body: solid, maps };
+  }
+
+  #decode(
+    operation: DecodedOperation,
+    raw: RawEvolution,
+    inputs: Handle[],
+    s: Scope,
+    result: Handle,
+    body: Handle,
+    sweep: boolean,
+    unwrapped?: { body: Handle; maps: ((kind: TopoType | 'solid', p: number) => number) | null },
+  ): DecodedHistory {
+    void body;
+    const remap = unwrapped?.maps ?? ((_: TopoType | 'solid', p: number) => p);
+    // Unchanged positions are read from the raw result, the same coordinates as the lists.
+    const unchangedFaces = inputs.map((h) => this.#occt.indexedIn(result, h, 'face'));
+    const unchangedEdges = inputs.map((h) => this.#occt.indexedIn(result, h, 'edge'));
+    void s;
+    void operation;
+    return decodeHistory({
+      lists: raw,
+      inputFaceCounts: raw.inputShapes.filter((_, i) => i % 3 === 1),
+      inputEdgeCounts: raw.inputShapes.filter((_, i) => i % 3 === 2),
+      unchangedFaces,
+      unchangedEdges,
+      remap,
+      sweep,
+    });
+  }
+
+  #withSizeHint(e: unknown, solid: Handle, size: number, feature: string): unknown {
+    if (!(e instanceof KernelError) || e.feature !== feature || e.code !== 'FAILED_OPERATION') return e;
+    const bb = this.#occt.bbox(solid);
+    const minExtent = Math.min(bb.max[0] - bb.min[0], bb.max[1] - bb.min[1], bb.max[2] - bb.min[2]);
+    const hint =
+      size >= minExtent / 2
+        ? ` The ${feature} size ${size} mm is at least half the body's smallest extent (${minExtent} mm).`
+        : '';
+    return new KernelError({
+      reason: e.reason,
+      feature,
+      message: e.message.slice(feature.length + 2),
+      likelyCause: `${likelyCauseFor(feature)}${hint}`,
+      ...(e.faultyEdges ? { faultyEdges: e.faultyEdges } : {}),
+    });
+  }
+}
+
+type DecodedOperation = 'extrude' | 'revolve' | 'fuse' | 'cut' | 'intersect' | 'fillet' | 'chamfer' | 'shell' | 'unify';

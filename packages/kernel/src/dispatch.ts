@@ -1,0 +1,178 @@
+/**
+ * Worker-side request handling. Requests run one at a time in arrival order. Between requests the
+ * dispatcher yields to the event loop, so a cancel that arrives while a request is queued is seen before
+ * that request starts. A request that has started runs to completion (WASM calls are synchronous).
+ */
+import { KernelError, isWasmTrap, type SerializedKernelError } from './errors.js';
+import { SESSION_METHODS, type FromWorker, type SessionMethod, type ToWorker } from './protocol.js';
+import type { KernelSession } from './session.js';
+
+export interface DispatcherOptions {
+  createSession: () => Promise<KernelSession>;
+  post: (message: FromWorker, transfer?: Transferable[]) => void;
+}
+
+export interface Dispatcher {
+  receive(message: ToWorker): void;
+  /** Resolves when the session exists. Used by tests. */
+  ready(): Promise<KernelSession>;
+}
+
+const yieldToEventLoop = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/** Every ArrayBuffer reachable from a response value, so the worker can transfer rather than copy. */
+export function transferablesOf(value: unknown, depth = 0): Transferable[] {
+  if (depth > 3 || value === null || typeof value !== 'object') return [];
+  if (value instanceof ArrayBuffer) return [value];
+  if (ArrayBuffer.isView(value)) return [value.buffer as ArrayBuffer];
+  const out: Transferable[] = [];
+  for (const v of Object.values(value)) out.push(...transferablesOf(v, depth + 1));
+  return out;
+}
+
+function serializeError(e: unknown): SerializedKernelError {
+  if (e instanceof KernelError) return e.serialize();
+  if (isWasmTrap(e)) {
+    return {
+      code: 'WORKER_CRASHED',
+      reason: 'WORKER_CRASHED',
+      feature: 'kernel',
+      message: `the kernel trapped inside WebAssembly (${e instanceof Error ? e.message : String(e)})`,
+      likelyCause: 'An internal fault in the kernel module. The worker is being replaced; rebuild the bodies from the document.',
+    };
+  }
+  const message = e instanceof Error ? e.message : String(e);
+  return {
+    code: 'FAILED_OPERATION',
+    reason: 'KERNEL_INTERNAL',
+    feature: 'kernel',
+    message,
+    likelyCause: 'The kernel raised an error it does not classify. Report it with the operation that caused it.',
+  };
+}
+
+export function createDispatcher(options: DispatcherOptions): Dispatcher {
+  const queue: { id: number; method: SessionMethod; args: unknown[] }[] = [];
+  let running = false;
+  let sessionPromise: Promise<KernelSession> | undefined;
+  /** Set after a WebAssembly trap or a WORKER_CRASHED reply. The module is no longer trusted, so no request runs. */
+  let poisoned: string | undefined;
+
+  const session = (): Promise<KernelSession> => {
+    if (!sessionPromise) {
+      sessionPromise = options.createSession().then((s) => {
+        options.post({ type: 'ready', sessionId: s.sessionId });
+        return s;
+      });
+      // A failed start is reported to each request as it runs; keep the rejection from going unhandled here.
+      sessionPromise.catch(() => undefined);
+    }
+    return sessionPromise;
+  };
+
+  /** Answer a request without running it: the module is no longer trusted. */
+  const refuse = (id: number): void => {
+    options.post({
+      type: 'response',
+      id,
+      ok: false,
+      error: { code: 'WORKER_CRASHED', reason: 'WORKER_CRASHED', feature: 'kernel', message: `the worker stopped after a fault: ${poisoned}`, likelyCause: 'The kernel module faulted earlier. The client replaces the worker; no request runs on this one.' },
+    });
+  };
+
+  const runOne = async (job: { id: number; method: SessionMethod; args: unknown[] }): Promise<void> => {
+    if (poisoned !== undefined) {
+      refuse(job.id);
+      return;
+    }
+    try {
+      const s = await session();
+      let value: unknown;
+      switch (job.method) {
+        case 'run':
+          value = await s.run(job.args[0] as never, job.args[1] as string[], {});
+          break;
+        case 'release':
+          value = await s.release(job.args[0] as string);
+          break;
+        case 'dispose':
+          value = s.disposeSync();
+          break;
+        case 'stats':
+          value = s.stats();
+          break;
+        case 'properties':
+          value = s.properties(job.args[0] as string);
+          break;
+        case 'describe':
+          value = s.describe(job.args[0] as string);
+          break;
+        case 'tessellate':
+          value = s.tessellate(job.args[0] as string, job.args[1] as number, job.args[2] as number);
+          break;
+        case 'exportStep':
+          value = s.exportStep(job.args[0] as string);
+          break;
+        case 'importStep':
+          value = s.importStep(job.args[0] as string);
+          break;
+        case 'exportStl':
+          value = s.exportStl(job.args[0] as string, job.args[1] as number);
+          break;
+        case 'importStl':
+          value = s.importStl(job.args[0] as Uint8Array);
+          break;
+      }
+      options.post({ type: 'response', id: job.id, ok: true, value }, transferablesOf(value));
+    } catch (e) {
+      const error = serializeError(e);
+      if (error.reason === 'WORKER_CRASHED') poisoned = error.message;
+      options.post({ type: 'response', id: job.id, ok: false, error });
+    }
+  };
+
+  const pump = async (): Promise<void> => {
+    if (running) return;
+    running = true;
+    try {
+      while (queue.length > 0) {
+        await yieldToEventLoop();
+        const job = queue.shift();
+        if (job) await runOne(job);
+      }
+    } finally {
+      running = false;
+    }
+  };
+
+  return {
+    receive(message: ToWorker): void {
+      if (poisoned !== undefined && message.type === 'request') {
+        refuse(message.id);
+        return;
+      }
+      if (message.type === 'cancel') {
+        const at = queue.findIndex((j) => j.id === message.id);
+        if (at >= 0) {
+          queue.splice(at, 1);
+          options.post({ type: 'cancel-ack', id: message.id, cancelled: true });
+        } else {
+          options.post({ type: 'cancel-ack', id: message.id, cancelled: false });
+        }
+        return;
+      }
+      if (!(SESSION_METHODS as readonly string[]).includes(message.method)) {
+        options.post({
+          type: 'response',
+          id: message.id,
+          ok: false,
+          error: { code: 'INVALID_INPUT', reason: 'INVALID_INPUT', feature: 'protocol', message: `unknown method ${String(message.method)}`, likelyCause: 'The client sent a method this worker does not implement.' },
+        });
+        return;
+      }
+      queue.push({ id: message.id, method: message.method, args: message.args });
+      void pump();
+    },
+    ready: () => session(),
+  };
+}
