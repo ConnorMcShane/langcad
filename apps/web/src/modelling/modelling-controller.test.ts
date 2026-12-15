@@ -24,10 +24,11 @@ afterEach(async () => {
   for (const h of harnesses.splice(0)) await h.ctl.dispose();
 });
 
-function setup(cacheLimit?: number): Harness {
+function setup(cacheLimit?: number, limits: { ackTimeoutMs?: number; operationTimeoutMs?: number } = {}): Harness {
   const crashes: number[] = [];
   let ctl: ModellingController | null = null;
   const live = createInProcessClient({
+    ...limits,
     onCrash: () => {
       crashes.push(1);
       ctl?.reportKernelCrash();
@@ -141,6 +142,37 @@ describe('modelling controller: depth, undo and redo', () => {
   });
 });
 
+describe('modelling controller: typed lengths', () => {
+  it('a refused entry changes nothing: the document is the same object and the reason is reported', async () => {
+    const h = setup();
+    await h.ctl.loadSample();
+    const before = h.ctl.getState().document;
+    await expect(h.ctl.setLengthParameter('depth', '30 kg')).resolves.toBe(false);
+    expect(h.ctl.getState().document).toBe(before);
+    expect(h.ctl.getState().error).toMatchObject({ source: 'input', code: 'INVALID_LENGTH' });
+    expect(h.ctl.getState().error?.message).toContain('does not know');
+    expect(topOf(h)).toBeCloseTo(20, 4);
+  });
+
+  it('a typed length in inches is converted to mm before it is written', async () => {
+    const h = setup();
+    await h.ctl.loadSample();
+    await expect(h.ctl.setLengthParameter('depth', '1 in')).resolves.toBe(true);
+    expect(topOf(h)).toBeCloseTo(25.4, 4);
+    const depth = h.ctl.getState().document.parameters.find((p) => p.name === 'depth');
+    expect(depth?.expr).toBe('25.4 mm');
+  });
+
+  it('a value below the kernel minimum is refused before any kernel work, so no fixed-point text "1e-7" is written', async () => {
+    const h = setup();
+    await h.ctl.loadSample();
+    const before = h.ctl.getState().revision;
+    await expect(h.ctl.setLengthParameter('depth', '0.0000001 mm')).resolves.toBe(false);
+    expect(h.ctl.getState().revision).toBe(before);
+    expect(h.ctl.getState().error?.message).toContain('below the smallest length');
+  });
+});
+
 describe('modelling controller: superseded runs', () => {
   it('two depth edits in a row: the first run is dropped, and the viewport never shows its depth', async () => {
     const h = setup();
@@ -172,6 +204,8 @@ describe('modelling controller: failure keeps the last valid model', () => {
     expect(bad.status).toBe('failed');
     expect(bad.features.f3).toMatchObject({ state: 'error', kernelCode: 'FAILED_OPERATION' });
     expect(bad.error).toMatchObject({ source: 'feature', featureId: 'f3', code: 'FAILED_OPERATION' });
+    // The kernel's own explanation comes with the error, so the user sees why the fillet cannot be made.
+    expect(bad.error?.likelyCause).toContain('radius is larger');
     // The viewport still shows the last fully valid body, the one from before the failed edit.
     expect(shownMesh(h)).toBe(good);
     expect(bad.bodies.f1).toBeDefined();
@@ -243,6 +277,22 @@ describe('modelling controller: kernel worker crash', () => {
     expect(topOf(h)).toBeCloseTo(26, 4);
     await h.ctl.undo();
     expect(topOf(h)).toBeCloseTo(20, 4);
+  });
+});
+
+describe('modelling controller: a worker that stops silently', () => {
+  it('is replaced after the ack limit, the edit completes on a new worker, and the state reports the restart', async () => {
+    const h = setup(undefined, { ackTimeoutMs: 150, operationTimeoutMs: 5000 });
+    await h.ctl.loadSample();
+    h.live.workers.at(-1)!.silentDeath();
+    const started = Date.now();
+    await expect(h.ctl.setLengthParameter('depth', '26 mm')).resolves.toBe(true);
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(h.live.workers).toHaveLength(2);
+    expect(h.crashes).toHaveLength(1);
+    expect(h.ctl.getState().kernelRestarts).toBe(1);
+    expect(h.ctl.getState().status).toBe('ok');
+    expect(topOf(h)).toBeCloseTo(26, 4);
   });
 });
 

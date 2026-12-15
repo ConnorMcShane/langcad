@@ -147,3 +147,94 @@ test.describe('sample part', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('picking the sample part from the default view', () => {
+  test('a click on the front face picks the body, not the XZ reference plane in front of it', async ({ page }) => {
+    const errors = await open(page);
+    await page.getByTestId('sample-part').click();
+    await expect.poll(async () => (await hook(page).state()).status).toBe('ok');
+    await expect.poll(async () => (await hook(page).state()).busy).toBe(false);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.getByTestId('fit-view').click();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __sketchStudio: DebugHook }).__sketchStudio.viewport().animating))
+      .toBe(false);
+
+    // The front face (y = 0) is in the XZ plane. From the default camera that plane is between the eye and the face.
+    const at = await pagePoint(page, [20, 0, 10]);
+    await page.mouse.click(at.x, at.y);
+    await expect.poll(async () => (await hook(page).selection()).length).toBeGreaterThan(0);
+    const [sel] = await hook(page).selection();
+    expect(sel).toMatch(/^(face|edge|vertex|body):f1/);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('typed lengths and the kernel worker', () => {
+  test('a length typed in inches is converted; a unit the parser does not know is refused and changes nothing', async ({ page }) => {
+    const errors = await open(page);
+    await page.getByTestId('sample-part').click();
+    await expect.poll(async () => (await hook(page).state()).status).toBe('ok');
+
+    await page.getByTestId('depth-input').fill('1 in');
+    await page.getByTestId('depth-input').press('Enter');
+    await expect.poll(() => topOf(page)).toBeCloseTo(25.4, 3);
+
+    await page.getByTestId('depth-input').fill('30 kg');
+    await page.getByTestId('depth-input').press('Enter');
+    await expect(page.getByTestId('depth-error')).toContainText('does not know');
+    await expect(page.getByTestId('depth-input')).toHaveAttribute('aria-invalid', 'true');
+    expect(await topOf(page)).toBeCloseTo(25.4, 3);
+    expect(errors).toEqual([]);
+  });
+
+  test('a value below the kernel minimum is refused with the minimum, and the field is not written as an exponent', async ({ page }) => {
+    const errors = await open(page);
+    await page.getByTestId('sample-part').click();
+    await expect.poll(async () => (await hook(page).state()).status).toBe('ok');
+    await page.getByTestId('depth-input').fill('0.0000001 mm');
+    await page.getByTestId('depth-input').press('Enter');
+    await expect(page.getByTestId('depth-error')).toContainText('below the smallest length the kernel builds');
+    expect(await topOf(page)).toBeCloseTo(20, 3);
+    expect(errors).toEqual([]);
+  });
+
+  test('reloading an edited part asks first; reloading an empty part does not', async ({ page }) => {
+    const errors = await open(page);
+    const dialogs: string[] = [];
+    page.on('dialog', (d) => {
+      dialogs.push(d.type());
+      void d.dismiss();
+    });
+    // Empty: no prompt.
+    await page.reload();
+    await expect(page.getByTestId('viewport-canvas')).toBeVisible();
+    expect(dialogs).toEqual([]);
+
+    await page.getByTestId('sample-part').click();
+    await expect.poll(async () => (await hook(page).state()).status).toBe('ok');
+    // A dismissed prompt cancels the reload, so the navigation promise may never resolve: do not wait on it.
+    void page.reload().catch(() => undefined);
+    await expect.poll(() => dialogs.length, { timeout: 10_000 }).toBeGreaterThan(0);
+    expect(dialogs[0]).toBe('beforeunload');
+    expect(errors).toEqual([]);
+  });
+
+  test('a worker that closes itself is replaced by the next edit, which completes and says so', async ({ page }) => {
+    const errors = await open(page);
+    const workers: { url(): string; evaluate: (fn: () => void) => Promise<void> }[] = [];
+    page.on('worker', (w) => workers.push(w));
+    await page.getByTestId('sample-part').click();
+    await expect.poll(async () => (await hook(page).state()).status).toBe('ok');
+    // The viewport starts its own pick-index worker too, so pick the kernel's worker by its module path.
+    const kernel = workers.find((w) => w.url().includes('kernel/src/worker'));
+    if (!kernel) throw new Error('no kernel worker was started');
+    await kernel.evaluate(() => self.close());
+
+    await page.getByTestId('depth-input').fill('27');
+    await page.getByTestId('depth-input').press('Enter');
+    await expect.poll(() => topOf(page), { timeout: 20_000 }).toBeCloseTo(27, 3);
+    await expect(page.getByTestId('part-status')).toContainText('restarted');
+    expect(errors).toEqual([]);
+  });
+});

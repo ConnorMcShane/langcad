@@ -1,33 +1,29 @@
-// The Part section of the feature panel: load the sample part, change its depth, and say what state the model is in.
-// It is deliberately small. The feature tree and the parameter table are the next mission. The controls call the
-// modelling controller only, so the UI never touches the document, the kernel or the solver directly.
+// The Part section of the feature panel: load the sample part, set its depth, and say what state the model is in.
+// It is deliberately small. Parsing, units and limits live in the modelling layer (length-input.ts); this component
+// only passes text to the controller and shows what it reports.
 
 import { useState, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
 import { SAMPLE_PARAMETERS } from '@cad/document';
 import { modelling } from '../../modelling/runtime';
+import { lengthText } from '../../modelling/length-input';
 import type { ModellingState } from '../../modelling/modelling-controller';
 
-const MM = /^\s*(-?\d+(?:\.\d+)?)\s*mm\s*$/;
-
-/** The depth as a plain number of mm, when its expression is a plain length in mm. */
-export function depthMm(expr: string | undefined): string {
-  if (expr === undefined) return '';
-  const m = MM.exec(expr);
-  return m ? m[1]! : expr;
-}
-
 /** The status line: what the model is doing, and what the user can rely on. */
-export function statusText(s: Pick<ModellingState, 'busy' | 'status' | 'error' | 'bodies' | 'kernelRestarts'>): string {
+export function statusText(s: Pick<ModellingState, 'busy' | 'status' | 'error' | 'bodies' | 'kernelRestarts' | 'document'>): string {
   const restarts = s.kernelRestarts > 0 ? ` The kernel was restarted ${s.kernelRestarts} time${s.kernelRestarts === 1 ? '' : 's'}.` : '';
   if (s.busy) return `Regenerating.${restarts}`;
   if (s.status === 'empty') return 'Empty part. Load the sample part to start.';
   if (s.status === 'failed') {
-    const why = s.error ? s.error.message : 'a feature failed';
-    return `Failed: ${why}. The last valid model is still shown.${restarts}`;
+    const why = s.error && s.error.source !== 'input' ? s.error.message : 'a feature failed';
+    const cause = s.error?.likelyCause ? ` Likely cause: ${s.error.likelyCause}` : '';
+    return `Failed: ${why}.${cause} The last valid model is still shown.${restarts}`;
   }
   const n = Object.keys(s.bodies).length;
-  return `${n} ${n === 1 ? 'body' : 'bodies'} shown. All features built.${restarts}`;
+  const sketches = s.document.features.some((f) => f.kind === 'sketch')
+    ? ' Sketches are checked against their stored geometry; no sketch solver is running yet.'
+    : '';
+  return `${n} ${n === 1 ? 'body' : 'bodies'} shown. All features built.${sketches}${restarts}`;
 }
 
 export function PartControls() {
@@ -37,32 +33,23 @@ export function PartControls() {
   const error = useStore(modelling.store, (s) => s.error);
   const bodies = useStore(modelling.store, (s) => s.bodies);
   const kernelRestarts = useStore(modelling.store, (s) => s.kernelRestarts);
+  /** The text being typed. null when the field shows the model's depth. A refused entry stays here, so it can be fixed. */
   const [draft, setDraft] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState<string | null>(null);
 
   const depth = document.parameters.find((p) => p.name === SAMPLE_PARAMETERS.depth);
-  const current = depthMm(depth?.expr);
-  const shown = draft ?? current;
+  const shown = draft ?? (depth ? lengthText(depth.expr) : '');
+  const refused = error?.source === 'input' ? error.message : null;
   const empty = document.features.length === 0;
 
   const commit = async () => {
     if (draft === null) return;
-    const value = Number(draft);
-    if (!Number.isFinite(value) || value <= 0 || value > 1000) {
-      setInvalid('Enter a depth between 0 and 1000 mm.');
-      return;
-    }
-    setInvalid(null);
-    setDraft(null);
-    await modelling.setParameter(SAMPLE_PARAMETERS.depth, `${value} mm`);
+    const ok = await modelling.setLengthParameter(SAMPLE_PARAMETERS.depth, draft);
+    if (ok) setDraft(null);
   };
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') void commit();
-    if (e.key === 'Escape') {
-      setDraft(null);
-      setInvalid(null);
-    }
+    if (e.key === 'Escape') setDraft(null);
   };
 
   return (
@@ -77,26 +64,25 @@ export function PartControls() {
         <label className="part-field">
           <span>Depth (mm)</span>
           <input
-            type="number"
+            type="text"
             inputMode="decimal"
-            min={0}
-            step={1}
             value={shown}
             data-testid="depth-input"
-            aria-invalid={invalid !== null}
+            aria-invalid={refused !== null}
+            aria-describedby={refused ? 'depth-error' : undefined}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKey}
             onBlur={() => void commit()}
           />
         </label>
       ) : null}
-      {invalid ? (
-        <p className="part-error" role="alert">
-          {invalid}
+      {refused ? (
+        <p className="part-error" role="alert" id="depth-error" data-testid="depth-error">
+          {refused}
         </p>
       ) : null}
       <p className="part-status" role="status" data-testid="part-status" data-status={status}>
-        {statusText({ busy, status, error, bodies, kernelRestarts })}
+        {statusText({ busy, status, error, bodies, kernelRestarts, document })}
       </p>
     </section>
   );

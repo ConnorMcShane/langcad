@@ -169,6 +169,24 @@ describe('KernelGeometry: operations', () => {
     await kernel.release(box.shape);
   });
 
+  it('shell first, then a fillet on the rim: builds for a radius below the 2 mm wall, and fails at the wall', async () => {
+    // The order the shell failure hint suggests. Measured here on the real kernel, so the hint stays honest.
+    fresh();
+    const box = await kernel.run({ op: 'extrude', frame: FRAME, region: rect(40, 20), from: 0, to: 20 }, []);
+    const top = box.faces.find((f) => f.fingerprint.geom === 'plane' && Math.abs(f.fingerprint.centroid[2] - 20) < 1e-6)!;
+    const shelled = await kernel.run({ op: 'shell', thickness: 2, openFaces: [{ input: 0, kind: 'face', index: top.index }] }, [box.shape]);
+    const rim = shelled.edges.find((e) => e.fingerprint.geom === 'line' && Math.abs(e.fingerprint.centroid[1]) < 1e-3 && Math.abs(e.fingerprint.centroid[2] - 20) < 1e-3)!;
+    expect(rim).toBeDefined();
+    const ok = await kernel.run({ op: 'fillet', radius: 1, edges: [{ input: 0, kind: 'edge', index: rim.index }] }, [shelled.shape]);
+    expect(ok.bounds.max[2]).toBeCloseTo(20, 6);
+    await kernel.release(ok.shape);
+    const err = await kernel.run({ op: 'fillet', radius: 2, edges: [{ input: 0, kind: 'edge', index: rim.index }] }, [shelled.shape]).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toMatchObject({ code: 'FAILED_OPERATION' });
+  });
+
   it('unify merges the coplanar faces of a fuse of two boxes that share a plane', async () => {
     fresh();
     const a = await kernel.run({ op: 'extrude', frame: FRAME, region: rect(10, 10), from: 0, to: 10 }, []);

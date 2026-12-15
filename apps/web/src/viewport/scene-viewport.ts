@@ -37,10 +37,12 @@ import { OriginGraphics, type HighlightMap } from './origin-graphics';
 import {
   clipRange,
   clipSegmentKept,
+  choosePick,
   EDGE_TOLERANCE_PX,
   isKept,
   pointSegment2D,
   projectToScreen,
+  rayEntersBox,
   resolvePick,
   VERTEX_TOLERANCE_PX,
   type PickCandidates,
@@ -126,6 +128,8 @@ interface BodyRecord {
   faceCounts: Uint32Array;
   /** Set when the BVH build finishes. Until then faces of this body cannot be picked. */
   bvh: MeshBVH | null;
+  /** Bounds of the body's positions. Used to refuse reference-plane picks behind a body whose index is building. */
+  bounds: { min: Vec3; max: Vec3 } | null;
   error: string | null;
 }
 
@@ -392,16 +396,24 @@ export class SceneViewport {
     const topo = resolvePick(candidates, filter);
     if (topo && (topo.kind === 'vertex' || topo.kind === 'edge')) return topo;
 
-    // Origin and planes are not topology. They win only when nearer than the surface.
-    // A plane that passes through the eye (a top view puts the XZ and YZ planes there) gives a
-    // zero-distance hit. The camera near distance excludes it, so such a plane cannot steal clicks.
+    // Origin and planes are not topology. They are a fallback: picked only where no body is under the pointer,
+    // whether or not a plane is nearer. A body under the pointer is either a surface hit, or a body whose pick
+    // index is still building and whose bounds the ray enters (its triangles cannot be hit yet).
+    const bodyUnder = faceBody !== null || this.pendingBodyUnder(o, d);
     this.raycaster.near = this.camera.near;
     this.raycaster.far = Infinity;
     const ref = this.origin.pick(this.raycaster);
-    if (ref && ref.distance < surfaceDepth - 1e-6) {
-      return { kind: 'reference', id: ref.id as ReferenceId };
+    const reference: SelectionItem | null = ref ? { kind: 'reference', id: ref.id as ReferenceId } : null;
+    return choosePick(topo, reference, bodyUnder);
+  }
+
+  /** True when a body without a pick index yet has bounds the ray enters. */
+  private pendingBodyUnder(origin: Vec3, dir: Vec3): boolean {
+    for (const rec of this.bodies.values()) {
+      if (rec.bvh || !rec.bounds) continue;
+      if (rayEntersBox(rec.bounds.min, rec.bounds.max, origin, dir)) return true;
     }
-    return topo ?? (ref ? { kind: 'reference', id: ref.id as ReferenceId } : null);
+    return false;
   }
 
   /** True once the body's BVH is ready, so its faces can be picked. */
@@ -662,6 +674,7 @@ export class SceneViewport {
       faceStarts,
       faceCounts,
       bvh: null,
+      bounds: boundsOf(mesh),
       error: null,
     };
     this.bodies.set(mesh.bodyId, rec);

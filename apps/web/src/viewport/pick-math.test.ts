@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import {
+  choosePick,
   clipRange,
   clipSegmentKept,
   EDGE_TOLERANCE_PX,
@@ -8,10 +9,12 @@ import {
   occlusionSlack,
   pointSegment2D,
   projectToScreen,
+  rayEntersBox,
   resolvePick,
   VERTEX_TOLERANCE_PX,
 } from './pick-math';
-import type { SelectionFilter } from '../model/selection';
+import type { ReferenceId } from '../model/reference-geometry';
+import type { SelectionFilter, SelectionItem } from '../model/selection';
 
 const ALL: SelectionFilter = { face: true, edge: true, vertex: true, body: true };
 
@@ -153,5 +156,38 @@ describe('resolvePick priority', () => {
   it('uses the documented pixel tolerances', () => {
     expect(EDGE_TOLERANCE_PX).toBe(5);
     expect(VERTEX_TOLERANCE_PX).toBe(8);
+  });
+});
+
+describe('choosePick: reference planes are a fallback', () => {
+  it('a body under the pointer beats a plane, even when the plane is nearer', () => {
+    const face: SelectionItem = { kind: 'face', bodyId: 'f1', index: 3 };
+    const plane: SelectionItem = { kind: 'reference', id: 'plane-xz' as ReferenceId };
+    expect(choosePick(face, plane, true)).toBe(face);
+  });
+
+  it('a body under the pointer that the filter excludes gives null, not the plane behind it', () => {
+    const plane: SelectionItem = { kind: 'reference', id: 'plane-xz' as ReferenceId };
+    expect(choosePick(null, plane, true)).toBeNull();
+  });
+
+  it('with no body under the pointer, the plane is picked', () => {
+    const plane: SelectionItem = { kind: 'reference', id: 'plane-xz' as ReferenceId };
+    expect(choosePick(null, plane, false)).toBe(plane);
+    expect(choosePick(null, null, false)).toBeNull();
+  });
+});
+
+describe('rayEntersBox', () => {
+  const min: [number, number, number] = [0, 0, 0];
+  const max: [number, number, number] = [10, 10, 10];
+  it('a ray through the box enters it, and a ray beside it does not', () => {
+    expect(rayEntersBox(min, max, [5, 5, -20], [0, 0, 1])).toBe(true);
+    expect(rayEntersBox(min, max, [20, 5, -20], [0, 0, 1])).toBe(false);
+  });
+
+  it('a ray that starts inside the box enters it, and a box behind the origin does not count', () => {
+    expect(rayEntersBox(min, max, [5, 5, 5], [0, 0, 1])).toBe(true);
+    expect(rayEntersBox(min, max, [5, 5, 20], [0, 0, 1])).toBe(false);
   });
 });

@@ -19,6 +19,7 @@
 //   getState()                     the current ModellingState
 //   edit(label, change, origin?)   one undoable edit: change returns the next document. Resolves once shown.
 //   setParameter(name, expr)       edits one parameter's expression, for example '25 mm'
+//   setLengthParameter(name, text) parses typed text ('1 in', '2.5 cm', '25') to mm, range-checks, then sets it
 //   loadSample()                   the block with hole and fillet, into an empty document. One undo step.
 //   undo() / redo()                one step back or forward. Resolves once shown.
 //   topoRef(bodyId, kind, index)   a topology reference to a face or edge of a shown body, or undefined
@@ -50,12 +51,15 @@ import {
 } from '@cad/document';
 import type { BodyCatalogStore } from '../viewport/body-catalog';
 import { buildDisplayMesh } from './display-mesh-builder';
+import { formatMm, parseLengthMm } from './length-input';
 
 /** A problem the user should see. `featureId` names the feature when the problem belongs to one. */
 export interface ModellingError {
-  readonly source: 'feature' | 'edit' | 'tessellation';
+  readonly source: 'feature' | 'edit' | 'tessellation' | 'input';
   readonly code: string;
   readonly message: string;
+  /** What most likely caused it, from the kernel or the feature layer. Shown with the message. */
+  readonly likelyCause?: string;
   readonly featureId?: Id;
 }
 
@@ -104,6 +108,8 @@ export interface ModellingController {
   getState(): ModellingState;
   edit(label: string, change: (doc: ModelDocument) => ModelDocument, origin?: TransactionOrigin): Promise<boolean>;
   setParameter(name: string, expr: string): Promise<boolean>;
+  /** Sets a length parameter from text the user typed: parsed, converted to mm and range-checked. Refusals change nothing. */
+  setLengthParameter(name: string, text: string): Promise<boolean>;
   loadSample(): Promise<boolean>;
   undo(): Promise<boolean>;
   redo(): Promise<boolean>;
@@ -186,7 +192,13 @@ export function createModellingController(options: ModellingOptions): ModellingC
       if (!s) continue;
       switch (s.state) {
         case 'error':
-          return { source: 'feature', code: s.kernelCode ?? s.code, message: `${f.name}: ${s.message}`, featureId: f.id };
+          return {
+            source: 'feature',
+            code: s.kernelCode ?? s.code,
+            message: `${f.name}: ${s.message}`,
+            ...(s.likelyCause ? { likelyCause: s.likelyCause } : {}),
+            featureId: f.id,
+          };
         case 'referenceIssue':
           return { source: 'feature', code: 'REFERENCE_ISSUE', message: `${f.name}: ${s.issues.length} reference(s) lost or ambiguous`, featureId: f.id };
         case 'unsupported':
@@ -276,7 +288,15 @@ export function createModellingController(options: ModellingOptions): ModellingC
       return true;
     } catch (err) {
       const code = err instanceof EditError ? err.code : isKernelFailure(err) ? err.code : 'INTERNAL';
-      patch({ error: { source: 'edit', code, message: err instanceof Error ? err.message : String(err) } });
+      const cause = isKernelFailure(err) ? (err as { likelyCause?: unknown }).likelyCause : undefined;
+      patch({
+        error: {
+          source: 'edit',
+          code,
+          message: err instanceof Error ? err.message : String(err),
+          ...(typeof cause === 'string' ? { likelyCause: cause } : {}),
+        },
+      });
       return false;
     } finally {
       busyCalls--;
@@ -297,6 +317,16 @@ export function createModellingController(options: ModellingOptions): ModellingC
       const ok = await call(() => store.apply(label, origin, change));
       await settled();
       return ok;
+    },
+
+    async setLengthParameter(name, text) {
+      const parsed = parseLengthMm(text);
+      if (!parsed.ok) {
+        // Refused before any edit: the document is unchanged, and the message says what to type instead.
+        patch({ error: { source: 'input', code: 'INVALID_LENGTH', message: parsed.message } });
+        return false;
+      }
+      return controller.setParameter(name, `${formatMm(parsed.mm)} mm`);
     },
 
     async setParameter(name, expr) {

@@ -6,6 +6,11 @@
 // constraint the stored geometry does not satisfy, is refused with SketchUnsupportedError. Nothing is moved, and
 // nothing is guessed, so a sketch that needs solving is reported rather than silently changed.
 //
+// What the result means. The document contract's status 'solved' means converged and consistent. This solver
+// converges nothing: it checks the stored geometry against the constraints and returns it. So 'solved' here means
+// only "every enabled constraint holds for the stored geometry". The contract has no status for that, so the app
+// says it in the status line (features/part/PartControls.tsx). The contract needs a value for it: see the report.
+//
 // Degrees of freedom and mobility are estimates from counts (unknowns minus equations). They are exact only when
 // the constraints are independent, and this solver cannot detect redundancy, so it reports none.
 //

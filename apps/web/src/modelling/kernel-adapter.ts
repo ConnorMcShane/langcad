@@ -53,6 +53,17 @@ export class KernelGeometry implements GeometryKernel {
 
   async run(op: KernelOp, inputs: readonly ShapeToken[], options: { readonly signal?: AbortSignal } = {}): Promise<KernelResult> {
     const callOptions: CallOptions = options.signal ? { signal: options.signal } : {};
+    const result = await this.#dispatch(op, inputs, callOptions);
+    // An abort that arrives after the result is complete still counts: the caller asked to stop, so the result is
+    // released and not returned. A sweep does this itself (#sweep); this covers the other operations.
+    if (options.signal?.aborted) {
+      await this.#releaseQuietly(result.shape);
+      throw abortError('the operation was cancelled after it finished, so its result was discarded');
+    }
+    return result;
+  }
+
+  async #dispatch(op: KernelOp, inputs: readonly ShapeToken[], callOptions: CallOptions): Promise<KernelResult> {
     switch (op.op) {
       case 'extrude':
         return this.#sweep(op.frame, op.region, op.from, callOptions, () => ({
