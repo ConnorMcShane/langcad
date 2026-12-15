@@ -303,8 +303,7 @@ export class StoreProjectRepository implements ProjectRepository {
     if (!parsed.ok) return parsed;
     return this.exclusive(() =>
       attempt(async () => {
-        const known = await this.opts.projects.listProjects();
-        if (!known.some((p) => p.id === id)) throw new PersistenceError('NOT_FOUND', `no project with id ${id}`);
+        if (!(await this.opts.projects.loadProject(id))) throw new PersistenceError('NOT_FOUND', `no project with id ${id}`);
         const record = { projectId: id, revision, savedAt: parsed.value.savedAt ?? this.opts.now(), text };
         try {
           if (await this.opts.recovery.addVersion(record, this.keep)) return;
@@ -393,6 +392,14 @@ export function emptyDocument(id: string, name: string): ModelDocument {
     activeConfigurationId: 'default',
     components: [],
   };
+}
+
+/** A random id. randomUUID needs a secure context, so a getRandomValues fallback covers plain http. */
+export function newProjectId(): string {
+  const c = globalThis.crypto;
+  if (typeof c.randomUUID === 'function') return c.randomUUID();
+  const bytes = c.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /**
