@@ -26,6 +26,14 @@ function installDebugHook(viewport: SceneViewport): () => void {
     stats: () => viewport.resourceStats(),
     workspace: () => workspaceStore.getState(),
     modelling: () => modelling.getState(),
+    /** The bodies on screen: bounds and face keys, for checks of what the user sees. */
+    bodies: () =>
+      Object.fromEntries(
+        Object.entries(bodyCatalog.getState().bodies).map(([id, m]) => [
+          id,
+          { bounds: boundsOf(m), faceKeys: m.faces.map((f) => f.key ?? null) },
+        ]),
+      ),
   };
   return () => {
     delete w.__sketchStudio;
