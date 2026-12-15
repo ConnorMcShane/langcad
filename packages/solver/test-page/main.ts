@@ -1,6 +1,6 @@
 // Runs the real solver worker in the page: solve, invalid input, and a driven drag on a 100-line chain.
 // Results go to window.__solverReport and to the <pre> element, for the Playwright test to read.
-import { createSolverClient, type MessageEndpoint } from '../src/client';
+import { createSolverClient, isSolverFailure, type MessageEndpoint } from '../src/client';
 import type { DragFrame, Point2, SketchInput } from '../src/types';
 import { chain, rectangle, sketch, pt } from '../test/fixtures';
 
@@ -11,6 +11,8 @@ interface Report {
   chain?: { status: string; dof: number | null; residualMax: number; solved: boolean; totalMs: number };
   invalid?: { solved: boolean; status: string };
   drag?: { pinMode: string; frames: number; maxError: number; statuses: string[]; frameMs: number[] };
+  timeout?: { reason: string; limitMs: number | null; message: string; afterSolved: boolean };
+  killed?: { reason: string; elapsedMs: number; afterSolved: boolean };
 }
 
 const report: Report = { done: false };
@@ -21,9 +23,12 @@ const publish = (): void => {
 };
 publish();
 
-// The worker is created on first use and recreated by the client after an error.
+// The worker is created on first use and recreated by the client after an error. `current` is the worker in use, so the
+// test can stop it from outside, as a browser might.
+let current: Worker | null = null;
 const connect = (): MessageEndpoint => {
   const worker = new Worker(new URL('../src/worker/solver.worker.ts', import.meta.url), { type: 'module' });
+  current = worker;
   const endpoint: MessageEndpoint = {
     onmessage: null,
     onerror: null,
@@ -75,6 +80,29 @@ async function run(): Promise<void> {
   }
   await client.drag.end();
   report.drag = { pinMode: began.pinMode, frames: statuses.length, maxError, statuses, frameMs };
+
+  // A solve past its limit: a typed failure, the worker restarted, and the next solve answered.
+  try {
+    await client.solve(chain(300, true, 1), undefined, { timeoutMs: 1 });
+    report.timeout = { reason: 'answered', limitMs: null, message: '', afterSolved: false };
+  } catch (e) {
+    const f = isSolverFailure(e) ? e : null;
+    const after = await client.solve(rectangle(40, 25));
+    report.timeout = { reason: f?.reason ?? 'other', limitMs: f?.limitMs ?? null, message: e instanceof Error ? e.message : String(e), afterSolved: after.solved };
+  }
+
+  // A worker stopped from outside while a solve is in flight: the solve fails with a typed reason, and does not hang.
+  const killAt = performance.now();
+  const pending = client.solve(chain(300, true, 1));
+  setTimeout(() => current?.terminate(), 30);
+  try {
+    await pending;
+    report.killed = { reason: 'answered', elapsedMs: performance.now() - killAt, afterSolved: false };
+  } catch (e) {
+    const elapsedMs = performance.now() - killAt;
+    const after = await client.solve(rectangle(40, 25));
+    report.killed = { reason: isSolverFailure(e) ? e.reason : 'other', elapsedMs, afterSolved: after.solved };
+  }
   report.done = true;
 }
 
