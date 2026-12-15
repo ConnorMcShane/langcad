@@ -8,7 +8,8 @@
     "apps/web",
     "packages/config",
     "packages/document",
-    "packages/kernel"
+    "packages/kernel",
+    "packages/persistence"
   ],
   "engines": {
     "node": ">=22"
