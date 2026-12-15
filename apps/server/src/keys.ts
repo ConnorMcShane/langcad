@@ -55,7 +55,11 @@ export function createKeyStore(opts: {
 
   return {
     async status(provider) {
-      if (envKey(provider) !== undefined) return 'env';
+      const fromEnv = envKey(provider);
+      if (fromEnv !== undefined) {
+        seen.add(fromEnv); // scrubbing must know the value even when only status was asked
+        return 'env';
+      }
       let presence = keychainPresence.get(provider);
       if (presence === undefined) {
         const found = await runKeychain(opts.keychainService, provider);

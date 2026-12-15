@@ -102,7 +102,10 @@ export function fakeKeys(map: Partial<Record<'anthropic' | 'openai', string>>): 
   const seen = new Set<string>();
   return {
     async status(provider) {
-      return map[provider] ? 'env' : 'none';
+      const v = map[provider];
+      if (!v) return 'none';
+      seen.add(v);
+      return 'env';
     },
     async lookup(provider) {
       const v = map[provider];

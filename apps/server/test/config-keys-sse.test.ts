@@ -158,3 +158,11 @@ describe('sse parser', () => {
     expect(out).toEqual([]);
   });
 });
+
+describe('shipped config (review item 9)', () => {
+  it('allows only the live app origins, not the 5199 test port', () => {
+    const cfg = loadConfig(DEFAULT_CONFIG_PATH);
+    expect(cfg.server.allowedOrigins.some((o) => o.includes(':5199'))).toBe(false);
+    expect(cfg.server.allowedOrigins).toContain('http://localhost:5173');
+  });
+});

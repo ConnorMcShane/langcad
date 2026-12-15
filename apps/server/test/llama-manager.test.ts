@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -60,6 +60,12 @@ async function setup(): Promise<Env> {
     },
   }).llama;
   return { dir, binary, port, config, argsFile: join(dir, 'args.json') };
+}
+
+// What the manager records for a server it started: pid, binary path and the process start time.
+function recordFor(pid: number, binary: string) {
+  const startedAt = execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)]).toString().trim();
+  return { pid, binary, startedAt };
 }
 
 function manager(env: Env, extra: Partial<ConstructorParameters<typeof LlamaManager>[0]> = {}, pids: number[] = []): LlamaManager {
@@ -276,7 +282,7 @@ describe('llama manager: process hygiene', () => {
     await new Promise((r) => setTimeout(r, 200));
     const pidFile = join(env.dir, 'run', 'llama.pid');
     mkdirSync(dirname(pidFile), { recursive: true });
-    writeFileSync(pidFile, `${orphan.pid}\n`);
+    writeFileSync(pidFile, JSON.stringify(recordFor(orphan.pid as number, env.binary)));
     try {
       const st = await manager(env).start('gemma-4-e4b');
       expect(st.status).toBe('ready');
@@ -286,12 +292,59 @@ describe('llama manager: process hygiene', () => {
     }
   });
 
+  it('reclaims at backend startup, without waiting for a model start (review item 3)', async () => {
+    const env = await setup();
+    const orphan = spawn(env.binary, ['-m', join(env.dir, 'models', 'gemma.gguf')], { env: { ...process.env, FAKE_HOLD: '1' }, stdio: 'ignore' });
+    await new Promise((r) => setTimeout(r, 200));
+    const pidFile = join(env.dir, 'run', 'llama.pid');
+    mkdirSync(dirname(pidFile), { recursive: true });
+    writeFileSync(pidFile, JSON.stringify(recordFor(orphan.pid as number, env.binary)));
+    try {
+      await manager(env).reclaimAtStartup();
+      expect(await waitDead(orphan.pid as number)).toBe(true);
+      expect(existsSync(pidFile)).toBe(false);
+    } finally {
+      if (orphan.pid && alive(orphan.pid)) orphan.kill('SIGKILL');
+    }
+  });
+
+  it('does not signal a llama-server-named process whose recorded start time does not match (pid reuse)', async () => {
+    const env = await setup();
+    const orphan = spawn(env.binary, ['-m', join(env.dir, 'models', 'gemma.gguf')], { env: { ...process.env, FAKE_HOLD: '1' }, stdio: 'ignore' });
+    await new Promise((r) => setTimeout(r, 200));
+    const pidFile = join(env.dir, 'run', 'llama.pid');
+    mkdirSync(dirname(pidFile), { recursive: true });
+    writeFileSync(pidFile, JSON.stringify({ pid: orphan.pid, binary: env.binary, startedAt: 'Mon Jan  1 00:00:00 1990' }));
+    try {
+      await manager(env).reclaimAtStartup();
+      expect(alive(orphan.pid as number)).toBe(true);
+    } finally {
+      if (orphan.pid && alive(orphan.pid)) orphan.kill('SIGKILL');
+    }
+  });
+
+  it('does not signal a process whose command is only a substring match of the binary (review item 3)', async () => {
+    const env = await setup();
+    // /bin/sleep's command contains "sleep" but not our binary path; the record names our path.
+    const other = spawn('/bin/sleep', ['30'], { stdio: 'ignore' });
+    await new Promise((r) => setTimeout(r, 100));
+    const pidFile = join(env.dir, 'run', 'llama.pid');
+    mkdirSync(dirname(pidFile), { recursive: true });
+    writeFileSync(pidFile, JSON.stringify(recordFor(other.pid as number, env.binary)));
+    try {
+      await manager(env).reclaimAtStartup();
+      expect(alive(other.pid as number)).toBe(true);
+    } finally {
+      other.kill('SIGKILL');
+    }
+  });
+
   it('ignores a pid file whose process is not llama-server', async () => {
     const env = await setup();
     const unrelated = spawn('/bin/sleep', ['30'], { stdio: 'ignore' });
     const pidFile = join(env.dir, 'run', 'llama.pid');
     mkdirSync(dirname(pidFile), { recursive: true });
-    writeFileSync(pidFile, `${unrelated.pid}\n`);
+    writeFileSync(pidFile, `${unrelated.pid}\n`); // an old-format pid file: cannot be verified, so never signalled
     try {
       await manager(env).start('gemma-4-e4b');
       expect(alive(unrelated.pid as number)).toBe(true);
@@ -342,7 +395,7 @@ function readyLine(runner: ChildProcess, pidFile: string): Promise<number> {
       out += b.toString();
       if (out.includes('READY ready') && existsSync(pidFile)) {
         clearTimeout(timer);
-        resolveP(Number(readFileSync(pidFile, 'utf8').trim()));
+        resolveP((JSON.parse(readFileSync(pidFile, 'utf8')) as { pid: number }).pid);
       }
     });
     runner.stderr?.on('data', (b: Buffer) => (out += b.toString()));

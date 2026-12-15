@@ -57,9 +57,16 @@ export function main(): void {
     setTimeout(() => process.exit(0), 1000).unref();
   });
 
-  server.listen(config.server.port, BIND_HOST, () => {
-    logger.info(`AI backend listening on http://${BIND_HOST}:${config.server.port} (loopback only)`);
-  });
+  // Reclaim a leftover llama-server from an earlier backend before accepting requests. Identified by exact
+  // binary path and recorded start time; anything else is left alone.
+  llama
+    .reclaimAtStartup()
+    .catch((e: unknown) => logger.info(`could not check for an orphaned llama-server: ${e instanceof Error ? e.message : String(e)}`))
+    .finally(() => {
+      server.listen(config.server.port, BIND_HOST, () => {
+        logger.info(`AI backend listening on http://${BIND_HOST}:${config.server.port} (loopback only)`);
+      });
+    });
 }
 
 const isEntry = process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));

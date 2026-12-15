@@ -6,7 +6,6 @@ import {
   checkCapabilities,
   collect,
   LLMError,
-  type ContentPart,
   type FinishReason,
   type JsonValue,
   type LLMCapabilities,

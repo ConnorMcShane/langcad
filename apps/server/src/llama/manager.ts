@@ -9,7 +9,7 @@ import { spawn, execFile, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { accessSync, constants, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import type { AiConfig, LlamaModelConfig } from '../config.js';
 import { BIND_HOST, expandHome } from '../config.js';
 import { scrubbedEnv } from '../keys.js';
@@ -131,6 +131,12 @@ export class LlamaManager {
     this.startupTimeoutMs = opts.startupTimeoutMs ?? this.opts.config.startupTimeoutSec * 1000;
   }
 
+  // Called once when the backend starts. Stops a llama-server that an earlier, hard-killed backend left behind,
+  // so it does not hold the port or memory until the next model start.
+  reclaimAtStartup(): Promise<void> {
+    return this.serial(() => this.reclaimOrphan());
+  }
+
   status(): LlamaState {
     return this.state;
   }
@@ -228,7 +234,7 @@ export class LlamaManager {
     this.opts.onSpawn?.(child);
     this.setState({ status: 'starting', modelId });
     this.log(`llama-server starting for ${modelId} on ${BIND_HOST}:${this.opts.config.port}`);
-    this.writePidFile(child.pid);
+    await this.writePidFile(child.pid);
 
     const exited = new Promise<void>((resolveExit) => {
       child.once('exit', (code, signal) => {
@@ -333,11 +339,17 @@ export class LlamaManager {
   }
 
   // ---- pid file: lets a restarted backend reclaim a server its last incarnation left behind ----
+  // The file records the pid, the absolute binary path and the process start time. A later backend signals the
+  // pid only if the live process still has that exact command path and start time, so a reused pid or a
+  // user's own llama-server is never touched.
 
-  private writePidFile(pid: number | undefined): void {
+  private async writePidFile(pid: number | undefined): Promise<void> {
     if (pid === undefined) return;
+    const startedAt = await psField(pid, 'lstart=');
+    if (startedAt === '') return; // cannot be identified later, so do not record it
+    const record: PidRecord = { pid, binary: resolve(this.opts.config.binary), startedAt };
     mkdirSync(dirname(this.opts.pidFile), { recursive: true });
-    writeFileSync(this.opts.pidFile, `${pid}\n`, { mode: 0o600 });
+    writeFileSync(this.opts.pidFile, `${JSON.stringify(record)}\n`, { mode: 0o600 });
   }
 
   private removePidFile(): void {
@@ -348,27 +360,50 @@ export class LlamaManager {
   // so the port check that follows is not racing the old process.
   private async reclaimOrphan(): Promise<void> {
     if (!existsSync(this.opts.pidFile)) return;
-    const pid = Number(readFileSync(this.opts.pidFile, 'utf8').trim());
+    const record = readPidRecord(this.opts.pidFile);
     this.removePidFile();
-    if (!Number.isInteger(pid) || pid <= 1 || !isAlive(pid)) return;
-    const expected = basename(this.opts.config.binary);
-    const command = await psCommand(pid);
-    if (!command.includes(expected)) return; // not ours: the pid was reused by something else
-    this.log(`stopping an orphaned llama-server (pid ${pid}) left by an earlier run`);
+    if (!record || record.pid <= 1 || !isAlive(record.pid)) return;
+    const binary = resolve(this.opts.config.binary);
+    const [command, startedAt] = await Promise.all([psField(record.pid, 'command='), psField(record.pid, 'lstart=')]);
+    const isOurBinary = record.binary === binary && (command === binary || command.startsWith(`${binary} `));
+    if (!isOurBinary || startedAt !== record.startedAt) {
+      this.log(`pid file names pid ${record.pid}, which is not the llama-server it recorded. Left alone.`);
+      return;
+    }
+    this.log(`stopping an orphaned llama-server (pid ${record.pid}) left by an earlier run`);
     try {
-      process.kill(pid, 'SIGTERM');
+      process.kill(record.pid, 'SIGTERM');
     } catch {
       return;
     }
-    for (let i = 0; i < 30 && isAlive(pid); i++) await sleep(100);
-    if (isAlive(pid)) {
+    for (let i = 0; i < 30 && isAlive(record.pid); i++) await sleep(100);
+    if (isAlive(record.pid)) {
       try {
-        process.kill(pid, 'SIGKILL');
+        process.kill(record.pid, 'SIGKILL');
       } catch {
         // gone
       }
     }
   }
+}
+
+interface PidRecord {
+  pid: number;
+  binary: string;
+  startedAt: string;
+}
+
+// Returns a record only if the file has the full shape. An old or damaged file is treated as no record.
+function readPidRecord(path: string): PidRecord | undefined {
+  try {
+    const v = JSON.parse(readFileSync(path, 'utf8')) as Partial<PidRecord>;
+    if (Number.isInteger(v.pid) && typeof v.binary === 'string' && typeof v.startedAt === 'string' && v.startedAt !== '') {
+      return { pid: v.pid as number, binary: v.binary, startedAt: v.startedAt };
+    }
+  } catch {
+    // not JSON
+  }
+  return undefined;
 }
 
 function isAlive(pid: number): boolean {
@@ -380,9 +415,10 @@ function isAlive(pid: number): boolean {
   }
 }
 
-function psCommand(pid: number): Promise<string> {
+// One field of ps for one pid, trimmed. Empty when the process is gone.
+function psField(pid: number, field: 'command=' | 'lstart='): Promise<string> {
   return new Promise((resolveP) => {
-    execFile('/bin/ps', ['-o', 'command=', '-p', String(pid)], (err, stdout) => resolveP(err ? '' : stdout));
+    execFile('/bin/ps', ['-o', field, '-p', String(pid)], (err, stdout) => resolveP(err ? '' : stdout.trim()));
   });
 }
 
