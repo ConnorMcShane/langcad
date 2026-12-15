@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest';
+import { collect, StreamAccumulator, type LLMRequest, type LLMStreamEvent } from '@cad/ai';
+import { createLlamaProvider, toChatBody, type LlamaModelInfo } from '../src/adapters/llamacpp.js';
+import { collectEvents, fixture, hangingResponse, jsonResponse, scriptedFetch, sseResponse } from './helpers.js';
+
+const ENDPOINT = { baseUrl: 'http://127.0.0.1:8181', apiKey: 'local-run-key-0123456789abcdef' };
+const models: LlamaModelInfo[] = [
+  { id: 'gemma-4-e4b', displayName: 'Gemma', capabilities: { tools: true, parallelToolCalls: false, imageInput: true, reasoningBlocks: false, structuredOutput: 'grammar' } },
+  { id: 'text-only', displayName: 'Text', capabilities: { tools: true, parallelToolCalls: false, imageInput: false, reasoningBlocks: false, structuredOutput: 'grammar' } },
+];
+const user = (text: string): LLMRequest['messages'][number] => ({ role: 'user', content: [{ type: 'text', text }] });
+
+function provider(handlers: Parameters<typeof scriptedFetch>[0], ready = true) {
+  const s = scriptedFetch(handlers);
+  return { ...s, p: createLlamaProvider({ fetch: s.fetch, endpoint: () => (ready ? ENDPOINT : undefined), models, contextSize: 16384 }) };
+}
+
+describe('llama.cpp: streams', () => {
+  it('streams text and usage from the local endpoint with the run key', async () => {
+    const { p, calls } = provider([() => sseResponse(fixture('llamacpp/text.sse'))]);
+    const res = await collect('gemma-4-e4b', p.stream({ model: 'gemma-4-e4b', messages: [user('width?')] }));
+    expect(res.finish).toBe('stop');
+    expect(res.message.content).toEqual([{ type: 'text', text: 'The plate is 40 mm.' }]);
+    expect(res.usage).toEqual({ inputTokens: 300, outputTokens: 12 });
+    expect(calls[0]?.url).toBe('http://127.0.0.1:8181/v1/chat/completions');
+    expect(calls[0]?.headers.authorization).toBe(`Bearer ${ENDPOINT.apiKey}`);
+    expect(calls[0]?.rawBody).not.toContain(ENDPOINT.apiKey);
+  });
+
+  it('assembles tool calls by index; accepts an object-valued arguments variant', async () => {
+    const { p } = provider([() => sseResponse(fixture('llamacpp/tool-calls.sse'), { chunk: 13 })]);
+    const res = await collect('gemma-4-e4b', p.stream({ model: 'gemma-4-e4b', messages: [user('go')] }));
+    expect(res.finish).toBe('tool_calls');
+    expect(res.message.content).toEqual([
+      { type: 'text', text: 'Two edits.' },
+      { type: 'tool_call', callId: 'call_1', name: 'set_width', input: { width: 40, units: 'mm' } },
+      { type: 'tool_call', callId: 'call_2', name: 'set_hole', input: { diameter: 3.5 } },
+    ]);
+  });
+
+  it('keeps truncated arguments as malformed', async () => {
+    const { p } = provider([() => sseResponse(fixture('llamacpp/malformed-args.sse'))]);
+    const acc = new StreamAccumulator('gemma-4-e4b');
+    for await (const e of p.stream({ model: 'gemma-4-e4b', messages: [user('go')] })) acc.push(e);
+    const r = acc.result();
+    expect(r.malformed.get('call_9')).toBe('{"width":');
+  });
+
+  it('maps a context-size error chunk to context_too_long and does not retry it', async () => {
+    const { p } = provider([() => sseResponse(fixture('llamacpp/context-error.sse'))]);
+    const events = await collectEvents(p.stream({ model: 'gemma-4-e4b', messages: [user('go')] }));
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ type: 'error', error: { code: 'context_too_long', detail: { retryable: false, providerType: 'exceed_context_size_error' } } });
+  });
+
+  it('reports a dropped stream as a connection error', async () => {
+    const { p } = provider([() => sseResponse(fixture('llamacpp/dropped.sse'))]);
+    await expect(collect('gemma-4-e4b', p.stream({ model: 'gemma-4-e4b', messages: [user('go')] }))).rejects.toMatchObject({ code: 'connection' });
+  });
+
+  it('cancels a hanging stream when the signal aborts', async () => {
+    const ac = new AbortController();
+    const { p } = provider([(c) => hangingResponse(c.signal, 'data: {"choices":[{"index":0,"delta":{"content":"x"}}]}\n\n')]);
+    setTimeout(() => ac.abort(), 20);
+    const events = await collectEvents(p.stream({ model: 'gemma-4-e4b', messages: [user('go')], signal: ac.signal }));
+    expect(events.at(-1)).toMatchObject({ type: 'error', error: { code: 'cancelled' } });
+  });
+});
+
+describe('llama.cpp: failures and gates', () => {
+  it('maps a 503 "Loading model" response to a retryable overloaded error', async () => {
+    const { p } = provider([() => jsonResponse(JSON.parse(fixture('llamacpp/error-503-loading.json')), 503)]);
+    const events = await collectEvents(p.stream({ model: 'gemma-4-e4b', messages: [user('go')] }));
+    expect(events[0]).toMatchObject({ type: 'error', error: { code: 'overloaded', detail: { status: 503, retryable: true } } });
+  });
+
+  it('reports "not running" without a network call when the model is not ready', async () => {
+    const { p, calls } = provider([], false);
+    const events = await collectEvents(p.stream({ model: 'gemma-4-e4b', messages: [user('go')] }));
+    expect(calls).toHaveLength(0);
+    expect(events[0]).toMatchObject({ type: 'error', error: { code: 'overloaded', message: expect.stringContaining('not running') } });
+  });
+
+  it('refuses an image for a text-only local model before sending anything', async () => {
+    const { p, calls } = provider([]);
+    const events = await collectEvents(
+      p.stream({ model: 'text-only', messages: [{ role: 'user', content: [{ type: 'image', source: { kind: 'base64', mediaType: 'image/png', data: 'AAA=' } }] }] }),
+    );
+    expect(calls).toHaveLength(0);
+    expect(events[0]).toMatchObject({ type: 'error', error: { code: 'unsupported_capability' } });
+  });
+
+  it('lists the configured local models with their capabilities', async () => {
+    const { p } = provider([]);
+    const list = await p.getModels();
+    expect(list.map((m) => m.id)).toEqual(['gemma-4-e4b', 'text-only']);
+    expect(list[0]?.capabilities).toMatchObject({ imageInput: true, structuredOutput: 'grammar', contextWindowTokens: 16384 });
+  });
+});
+
+describe('llama.cpp: outbound mapping', () => {
+  it('uses JSON-string arguments, tool_call_id on results, and data-URL images', () => {
+    const body = toChatBody({
+      model: 'gemma-4-e4b',
+      system: 'sys',
+      messages: [
+        { role: 'user', content: [{ type: 'image', source: { kind: 'base64', mediaType: 'image/jpeg', data: 'BBB=' } }, { type: 'text', text: 'what is this' }] },
+        { role: 'assistant', content: [{ type: 'tool_call', callId: 'c1', name: 'x', input: { a: 2 } }] },
+        { role: 'tool', content: [{ type: 'tool_result', callId: 'c1', content: [{ type: 'text', text: 'done' }] }] },
+      ],
+      output: { kind: 'json_schema', name: 'p', schema: { type: 'object' } },
+    });
+    const msgs = body.messages as Array<Record<string, unknown>>;
+    expect(msgs[0]).toEqual({ role: 'system', content: 'sys' });
+    expect(msgs[1]).toMatchObject({ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,BBB=' } }, { type: 'text', text: 'what is this' }] });
+    expect(msgs[2]).toEqual({ role: 'assistant', content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'x', arguments: '{"a":2}' } }] });
+    expect(msgs[3]).toEqual({ role: 'tool', tool_call_id: 'c1', content: 'done' });
+    expect(body.response_format).toMatchObject({ type: 'json_schema' });
+  });
+});
+
+export type { LLMStreamEvent };
