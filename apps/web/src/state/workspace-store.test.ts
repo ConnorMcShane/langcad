@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { StateStorage } from 'zustand/middleware';
 import { WORKSPACE_STORAGE_KEY } from '@cad/config';
 import type { SelectionItem } from '../model/selection';
@@ -7,6 +7,7 @@ import {
   PANEL_MAX_WIDTH,
   PANEL_MIN_WIDTH,
   clampPanelWidth,
+  WORKSPACE_STATE_VERSION,
   createWorkspaceStore,
   initialWorkspaceState,
 } from './workspace-store';
@@ -253,6 +254,97 @@ describe('persistence', () => {
     expect(s.leftPanel).toEqual({ width: PANEL_DEFAULT_WIDTH.left, collapsed: false });
     expect(s.rightPanel.width).toBe(PANEL_MAX_WIDTH);
     expect(s.rightPanel.collapsed).toBe(true);
+    expect(s.rightPanel.tab).toBe('properties');
+  });
+});
+
+describe('saved settings from another version or a damaged save', () => {
+  it('keeps every saved setting when the stored version is older, and saves it again at the current version', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const storage = memoryStorage({
+        [WORKSPACE_STORAGE_KEY]: JSON.stringify({
+          state: {
+            theme: 'light',
+            projection: 'orthographic',
+            leftPanel: { width: 300, collapsed: true },
+            rightPanel: { width: 260, collapsed: false, tab: 'assistant' },
+            treeExpanded: { origin: false, body1: true },
+          },
+          version: 0,
+        }),
+      });
+      const s = createWorkspaceStore({ storage }).getState();
+      expect(s.theme).toBe('light');
+      expect(s.projection).toBe('orthographic');
+      expect(s.leftPanel).toEqual({ width: 300, collapsed: true });
+      expect(s.rightPanel).toEqual({ width: 260, collapsed: false, tab: 'assistant' });
+      expect(s.treeExpanded).toEqual({ origin: false, body1: true });
+      expect(errors).not.toHaveBeenCalled();
+
+      const saved = JSON.parse(storage.data.get(WORKSPACE_STORAGE_KEY) ?? '{}');
+      expect(saved.version).toBe(WORKSPACE_STATE_VERSION);
+      expect(saved.state.theme).toBe('light');
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it('keeps the valid settings of a newer version and defaults only the ones it does not understand', () => {
+    const storage = memoryStorage({
+      [WORKSPACE_STORAGE_KEY]: JSON.stringify({
+        state: {
+          theme: 'light',
+          projection: 'isometric',
+          leftPanel: { width: 280, collapsed: false, pinned: true },
+          rightPanel: { width: 9999, collapsed: true, tab: 'assistant' },
+          treeExpanded: { origin: true },
+          somethingNew: { a: 1 },
+        },
+        version: 7,
+      }),
+    });
+    const s = createWorkspaceStore({ storage }).getState();
+    expect(s.theme).toBe('light');
+    expect(s.projection).toBe('perspective');
+    expect(s.leftPanel).toEqual({ width: 280, collapsed: false });
+    expect(s.rightPanel).toEqual({ width: PANEL_MAX_WIDTH, collapsed: true, tab: 'assistant' });
+    expect(s.treeExpanded).toEqual({ origin: true });
+  });
+
+  it('keeps the valid parts of a damaged save and defaults the rest', () => {
+    const storage = memoryStorage({
+      [WORKSPACE_STORAGE_KEY]: JSON.stringify({
+        state: {
+          theme: 'light',
+          projection: 42,
+          leftPanel: 'left',
+          rightPanel: { width: Number.NaN, collapsed: 'no', tab: 'properties' },
+          treeExpanded: { origin: 'yes', body1: false, body2: 1, list: [true] },
+        },
+        version: 1,
+      }),
+    });
+    const s = createWorkspaceStore({ storage }).getState();
+    expect(s.theme).toBe('light');
+    expect(s.projection).toBe('perspective');
+    expect(s.leftPanel).toEqual({ width: PANEL_DEFAULT_WIDTH.left, collapsed: false });
+    expect(s.rightPanel).toEqual({ width: PANEL_DEFAULT_WIDTH.right, collapsed: false, tab: 'properties' });
+    expect(s.treeExpanded).toEqual({ origin: true, body1: false });
+  });
+
+  it('starts with every default when the saved text is not JSON, and does not throw', () => {
+    const storage = memoryStorage({ [WORKSPACE_STORAGE_KEY]: '{"state": {"theme": "li' });
+    const s = createWorkspaceStore({ storage }).getState();
+    expect(s.theme).toBe('dark');
+    expect(s.leftPanel).toEqual({ width: PANEL_DEFAULT_WIDTH.left, collapsed: false });
+    expect(s.treeExpanded).toEqual({ origin: true });
+  });
+
+  it('starts with every default when the saved state is not an object', () => {
+    const storage = memoryStorage({ [WORKSPACE_STORAGE_KEY]: JSON.stringify({ state: [1, 2], version: 1 }) });
+    const s = createWorkspaceStore({ storage }).getState();
+    expect(s.theme).toBe('dark');
     expect(s.rightPanel.tab).toBe('properties');
   });
 });

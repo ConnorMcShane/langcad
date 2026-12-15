@@ -184,21 +184,9 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
           rightPanel: s.rightPanel,
           treeExpanded: s.treeExpanded,
         }),
-        merge: (persisted, current) => {
-          const p = (persisted ?? {}) as Partial<WorkspaceState>;
-          return {
-            ...current,
-            theme: p.theme === 'light' || p.theme === 'dark' ? p.theme : current.theme,
-            projection:
-              p.projection === 'perspective' || p.projection === 'orthographic' ? p.projection : current.projection,
-            leftPanel: sanitisePanel(p.leftPanel, current.leftPanel),
-            rightPanel: {
-              ...sanitisePanel(p.rightPanel, current.rightPanel),
-              tab: p.rightPanel?.tab === 'assistant' ? 'assistant' : 'properties',
-            },
-            treeExpanded: { ...current.treeExpanded, ...(p.treeExpanded ?? {}) },
-          };
-        },
+        // Version changes are migrated, not discarded: every valid saved setting is kept and the rest take defaults.
+        migrate: (persisted) => validatePersisted(persisted),
+        merge: (persisted, current) => ({ ...current, ...validatePersisted(persisted) }),
       },
     ),
   );
@@ -229,12 +217,46 @@ function sanitiseSection(patch: Partial<SectionSettings>, current: SectionSettin
   return out;
 }
 
-function sanitisePanel<T extends PanelLayout>(value: Partial<PanelLayout> | undefined, fallback: T): T {
-  if (!value) return fallback;
+/** The settings that survive a reload. Everything else is transient and never saved. */
+type PersistedWorkspace = Pick<WorkspaceState, 'theme' | 'projection' | 'leftPanel' | 'rightPanel' | 'treeExpanded'>;
+
+/**
+ * Turns any value read from storage into complete persisted settings. Each valid setting is kept; a missing or
+ * invalid one takes its default. Works for damaged values, and for values written by another version of the app:
+ * a version change is migrated this way, never discarded. Tree expansion keeps only string keys with boolean values.
+ */
+function validatePersisted(raw: unknown): PersistedWorkspace {
+  const defaults = initialWorkspaceState();
+  const p = isRecord(raw) ? raw : {};
+  const rightTab = isRecord(p.rightPanel) && p.rightPanel.tab === 'assistant' ? 'assistant' : 'properties';
+
+  const treeExpanded: Record<string, boolean> = { ...defaults.treeExpanded };
+  if (isRecord(p.treeExpanded)) {
+    for (const [id, open] of Object.entries(p.treeExpanded)) {
+      if (typeof open === 'boolean') treeExpanded[id] = open;
+    }
+  }
+
+  return {
+    theme: p.theme === 'light' || p.theme === 'dark' ? p.theme : defaults.theme,
+    projection: p.projection === 'perspective' || p.projection === 'orthographic' ? p.projection : defaults.projection,
+    leftPanel: validatePanel(p.leftPanel, defaults.leftPanel),
+    rightPanel: { ...validatePanel(p.rightPanel, defaults.rightPanel), tab: rightTab },
+    treeExpanded,
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Width and collapsed flag from storage; each invalid field takes the fallback's value. */
+function validatePanel<T extends PanelLayout>(value: unknown, fallback: T): T {
+  const v = isRecord(value) ? value : {};
   return {
     ...fallback,
-    width: typeof value.width === 'number' ? clampPanelWidth(value.width) : fallback.width,
-    collapsed: typeof value.collapsed === 'boolean' ? value.collapsed : fallback.collapsed,
+    width: typeof v.width === 'number' && Number.isFinite(v.width) ? clampPanelWidth(v.width) : fallback.width,
+    collapsed: typeof v.collapsed === 'boolean' ? v.collapsed : fallback.collapsed,
   };
 }
 
