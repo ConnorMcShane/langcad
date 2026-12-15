@@ -42,7 +42,10 @@ export type IconName =
   | 'warning'
   | 'ban'
   | 'rollback'
-  | 'grip';
+  | 'grip'
+  | 'check'
+  | 'more'
+  | 'filter';
 
 const PATHS: Record<IconName, ReactElement> = {
   extrude: (
@@ -114,6 +117,15 @@ const PATHS: Record<IconName, ReactElement> = {
     </>
   ),
   rollback: <path d="M2 8h12M5 5l-3 3 3 3" />,
+  check: <path d="M3 8.5 6.5 12 13 4.5" />,
+  filter: <path d="M2.5 3h11L9.5 8.5V13l-3 1.5V8.5z" />,
+  more: (
+    <>
+      <circle cx="3.5" cy="8" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="8" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="12.5" cy="8" r="0.9" fill="currentColor" stroke="none" />
+    </>
+  ),
   grip: (
     <>
       <circle cx="6" cy="4.5" r="0.6" fill="currentColor" />

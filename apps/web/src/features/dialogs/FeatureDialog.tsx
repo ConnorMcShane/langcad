@@ -34,6 +34,7 @@ import { defaultFeatureName, featureStatus, featureKindLabel } from '../../model
 import { formatMm } from '../../modelling/length-input';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
+import { ToolButton } from '../../ui/ToolButton';
 import { bodyCatalog } from '../../viewport/body-catalog';
 import { closeFeatureDialog, pickKindOf } from './dialog-session';
 import { axisLinesOf, axisWorldSegment, showSegment, type AxisLine } from './axis-highlight';
@@ -271,6 +272,14 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         <h2 id={titleId} className="dialog-title">
           {draft.name || kindLabel}
         </h2>
+        <div className="dialog-actions">
+          <ToolButton label="Cancel" shortcut="Esc" onActivate={() => closeFeatureDialog()} testId="dialog-cancel" className="dialog-cross">
+            <Icon name="close" size={14} />
+          </ToolButton>
+          <ToolButton label="OK" onActivate={() => void ok()} disabled={busyOk} testId="dialog-ok" className="dialog-tick">
+            <Icon name="check" size={15} />
+          </ToolButton>
+        </div>
       </header>
 
       {pick ? (
@@ -344,14 +353,6 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         )}
       </div>
 
-      <footer className="dialog-footer">
-        <button type="button" className="btn" onClick={() => closeFeatureDialog()} data-testid="dialog-cancel">
-          Cancel
-        </button>
-        <button type="submit" className="btn btn-primary" disabled={busyOk} data-testid="dialog-ok">
-          OK
-        </button>
-      </footer>
     </form>
   );
 }

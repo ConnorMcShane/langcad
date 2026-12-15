@@ -5,6 +5,7 @@ import { installUnloadGuard } from '../modelling/unload-guard';
 import { appCommands } from '../commands/app-commands';
 import { useWorkspace, type PanelLayout } from '../state/workspace-store';
 import { ViewportPane } from '../viewport/ViewportPane';
+import { CommandToolbar } from './CommandToolbar';
 import { LeftPanel } from './LeftPanel';
 import { ResizeHandle } from './ResizeHandle';
 import { RightPanel } from './RightPanel';
@@ -39,6 +40,7 @@ export function App() {
   return (
     <div className="app">
       <TopBar />
+      <CommandToolbar />
       <div className="workbench" style={columnVars(left, right)} data-left-collapsed={left.collapsed} data-right-collapsed={right.collapsed}>
         <LeftPanel />
         <ResizeHandle side="left" hidden={left.collapsed} />

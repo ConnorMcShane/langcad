@@ -375,28 +375,126 @@
 }
 
 /* The rollback bar sits between two rows, or after the last one. It is a separator for screen readers. */
+/* The rollback line: a plain thick line between features. Drag it to a row, or use the arrow keys when it has focus.
+   Its words sit beside it in small type, and show only as text to screen readers when there is nothing rolled back. */
 .rollback-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 18px;
-  margin: 2px 4px;
-  padding: 0 6px;
-  border-top: 2px dashed var(--accent);
-  color: var(--accent);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  cursor: ns-resize;
+  position: relative;
+  height: 14px;
+  margin: 4px 6px;
   list-style: none;
+  cursor: grab;
   border-radius: var(--radius);
 }
 
-.rollback-bar span {
-  flex: 1;
+.rollback-bar::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 5px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.rollback-bar > svg {
+  display: none;
+}
+
+.rollback-bar > span {
+  position: absolute;
+  left: 0;
+  top: 8px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
 }
 
 .rollback-bar .link-button {
-  margin-left: auto;
+  position: absolute;
+  right: 0;
+  top: 8px;
+  font-size: var(--fs-xs);
+}
+
+.rollback-bar:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.rollback-bar[aria-valuenow]:not([aria-valuenow='']) {
+  min-height: 14px;
+}
+
+/* Left panel sections */
+.filter-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 8px 4px;
+  padding: 0 8px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text-3);
+}
+
+.filter-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  outline: none;
+}
+
+.filter-field input::placeholder {
+  color: var(--text-3);
+}
+
+.filter-field:focus-within {
+  box-shadow: var(--focus-ring);
+}
+
+.features-section {
+  margin-top: 6px;
+  border-top: 1px solid var(--border-faint);
+  padding-top: 4px;
+}
+
+.features-title {
+  padding: 0 8px;
+}
+
+.features-title .origin-mode select {
+  font-size: var(--fs-xs);
+}
+
+/* A feature used by another feature is dimmed, as the reference does for sketches that are consumed. */
+.feature-row.is-used .feature-name {
+  color: var(--text-3);
+}
+
+.feature-row.is-used .tree-icon {
+  opacity: 0.6;
+}
+
+.tree-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 8px;
+  font-size: var(--fs-sm);
+}
+
+.part-status {
+  margin: 4px 8px 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
 }
 
 /* Bodies */
