@@ -1,0 +1,193 @@
+/* Sketch chrome: annotations over the canvas, the toolbar strip and the status bar. */
+
+.sk-annotations {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  font-family: var(--font-ui);
+}
+
+.sk-dim {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-panel-raised);
+  color: var(--text);
+  font: 600 var(--fs-sm) var(--font-mono);
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: default;
+  box-shadow: var(--shadow-sm);
+  transform-origin: 0 0;
+}
+
+.sk-dim:hover {
+  border-color: var(--accent);
+}
+
+.sk-dim-input {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 84px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text);
+  font: 600 var(--fs-sm) var(--font-mono);
+  pointer-events: auto;
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.sk-dim-input[aria-invalid='true'] {
+  border-color: #ff6b6b;
+}
+
+.sk-badge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 700 10px/14px var(--font-mono);
+  text-align: center;
+  pointer-events: none;
+}
+
+.sk-snap-marker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--selection-amber);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.sk-snap-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0 5px;
+  border-radius: var(--radius);
+  background: var(--bg-panel-raised);
+  color: var(--text-2);
+  font: 500 var(--fs-xs) var(--font-ui);
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sk-hud {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-panel-raised);
+  box-shadow: var(--shadow-sm);
+  font: 500 var(--fs-sm) var(--font-mono);
+  pointer-events: none;
+}
+
+.sk-hud-field {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 0 4px;
+  border-radius: 3px;
+  color: var(--text-2);
+}
+
+.sk-hud-field.is-active {
+  background: var(--accent-soft);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.sk-hud-label {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.sk-hud-value {
+  min-width: 36px;
+  text-align: right;
+}
+
+.sk-hud-unit {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+.sk-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+.sk-toolbar .sk-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.sk-tool-icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sk-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--status-h);
+  padding: 0 10px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-chrome);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.sk-status strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.sk-status .sk-error {
+  color: var(--danger, #ff6b6b);
+}
+
+/* Relations the schema cannot keep yet. A warning, not an error: the geometry is still drawn. */
+.sk-status .sk-notice {
+  color: var(--text-2);
+  font-style: italic;
+}

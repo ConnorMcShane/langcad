@@ -138,30 +138,6 @@ export function resolvePick(candidates: PickCandidates, filter: SelectionFilter)
 }
 
 /**
- * True when the ray enters the axis-aligned box. A ray that starts inside counts. Used for a body whose pick index
- * is still building: its triangles cannot be hit yet, so a reference plane behind it must not be picked.
- */
-export function rayEntersBox(min: Vec3, max: Vec3, origin: Vec3, dir: Vec3): boolean {
-  let tNear = -Infinity;
-  let tFar = Infinity;
-  for (let k = 0; k < 3; k++) {
-    const o = origin[k]!;
-    const d = dir[k]!;
-    if (Math.abs(d) < 1e-12) {
-      if (o < min[k]! || o > max[k]!) return false;
-      continue;
-    }
-    let t1 = (min[k]! - o) / d;
-    let t2 = (max[k]! - o) / d;
-    if (t1 > t2) [t1, t2] = [t2, t1];
-    tNear = Math.max(tNear, t1);
-    tFar = Math.min(tFar, t2);
-    if (tNear > tFar) return false;
-  }
-  return tFar >= 0;
-}
-
-/**
  * The item a pointer resolves to once vertices and edges have been tried. A reference plane is a fallback: it is
  * picked only where no body is under the pointer. When a body is under the pointer, the result is the body's own
  * pick, or null if the filter excludes it. The plane is never picked in front of a body, even a nearer one.

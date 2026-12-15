@@ -1,0 +1,67 @@
+/* Development page chrome only. Not part of the production build. */
+.sk-dev {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-chrome);
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+
+.sk-dev-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--topbar-h);
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-panel);
+  font-size: var(--fs-sm);
+}
+
+.sk-dev-title {
+  font-weight: 600;
+  margin-right: 8px;
+}
+
+.sk-dev-planes {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.sk-dev-btn {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-panel-raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sk-dev-btn[aria-pressed='true'] {
+  background: var(--bg-active);
+  border-color: var(--accent);
+}
+
+.sk-dev-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.sk-dev-msg {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+
+.sk-dev-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.sk-dev-viewport .viewport-host {
+  inset: 0;
+}

@@ -1,0 +1,24 @@
+{
+  "name": "@cad/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local AI backend on 127.0.0.1: provider adapters, API keys and llama.cpp lifecycle (ADR-003).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "dev": "tsx src/main.ts",
+    "smoke:gemma": "tsx scripts/smoke-gemma.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cad/ai": "*",
+    "@cad/config": "*"
+  },
+  "devDependencies": {
+    "tsx": "^4.0.0"
+  }
+}

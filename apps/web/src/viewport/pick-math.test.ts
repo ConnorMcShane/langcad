@@ -9,7 +9,6 @@ import {
   occlusionSlack,
   pointSegment2D,
   projectToScreen,
-  rayEntersBox,
   resolvePick,
   VERTEX_TOLERANCE_PX,
 } from './pick-math';
@@ -178,16 +177,3 @@ describe('choosePick: reference planes are a fallback', () => {
   });
 });
 
-describe('rayEntersBox', () => {
-  const min: [number, number, number] = [0, 0, 0];
-  const max: [number, number, number] = [10, 10, 10];
-  it('a ray through the box enters it, and a ray beside it does not', () => {
-    expect(rayEntersBox(min, max, [5, 5, -20], [0, 0, 1])).toBe(true);
-    expect(rayEntersBox(min, max, [20, 5, -20], [0, 0, 1])).toBe(false);
-  });
-
-  it('a ray that starts inside the box enters it, and a box behind the origin does not count', () => {
-    expect(rayEntersBox(min, max, [5, 5, 5], [0, 0, 1])).toBe(true);
-    expect(rayEntersBox(min, max, [5, 5, 20], [0, 0, 1])).toBe(false);
-  });
-});
