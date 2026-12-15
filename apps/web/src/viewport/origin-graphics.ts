@@ -57,6 +57,8 @@ interface PlaneVisual {
 /** Side of a default plane, in model units. The name sits this far in from the top-left corner. */
 const PLANE_NAME_INSET = 7;
 const PLANE_NAME_SCALE = 9;
+/** Canvas width of a plane name, in pixels. */
+const PLANE_NAME_WIDTH = 192;
 
 interface AxisVisual {
   name: AxisName;
@@ -126,8 +128,10 @@ export class OriginGraphics {
       mesh.add(edges);
 
       // The name is part of the plane: it is a child of the plane, so it sits in the plane's own corner.
-      const nameLabel = this.buildLabel(def.label, planeFillColor(palette, def.id), new Vector3(-ORIGIN_PLANE_SIZE / 2 + PLANE_NAME_INSET, ORIGIN_PLANE_SIZE / 2 - PLANE_NAME_INSET, 0));
-      nameLabel.sprite.scale.setScalar(PLANE_NAME_SCALE);
+      // The canvas is wider than a label so that words such as "Front" are not clipped. Its scale keeps the height fixed.
+      const nameLabel = this.buildLabel(def.label, planeFillColor(palette, def.id), new Vector3(-ORIGIN_PLANE_SIZE / 2 + PLANE_NAME_INSET, ORIGIN_PLANE_SIZE / 2 - PLANE_NAME_INSET, 0), PLANE_NAME_WIDTH);
+      nameLabel.sprite.scale.set(PLANE_NAME_SCALE * (PLANE_NAME_WIDTH / 64), PLANE_NAME_SCALE, 1);
+      nameLabel.sprite.center.set(0, 1);
       mesh.add(nameLabel.sprite);
 
       this.group.add(mesh);
@@ -247,9 +251,9 @@ export class OriginGraphics {
     return g;
   }
 
-  private buildLabel(text: string, color: number, position: Vector3): { sprite: Sprite; visual: LabelVisual } {
+  private buildLabel(text: string, color: number, position: Vector3, width = 64): { sprite: Sprite; visual: LabelVisual } {
     const canvas = document.createElement('canvas');
-    canvas.width = 64;
+    canvas.width = width;
     canvas.height = 64;
     const texture = this.tracker.track(new CanvasTexture(canvas));
     const material = this.tracker.track(
@@ -288,7 +292,7 @@ function redrawLabel(label: LabelVisual, color: number): void {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
-    ctx.fillText(label.text, 32, 34);
+    ctx.fillText(label.text, label.canvas.width / 2, 34);
   }
   label.texture.needsUpdate = true;
 }
