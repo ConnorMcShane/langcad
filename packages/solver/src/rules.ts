@@ -58,16 +58,28 @@ export function findProof(sketch: SketchInput): Proof | null {
   for (const [rule, check] of rules) {
     const first = check(enabled);
     if (!first) continue;
-    const w = minimise(check, enabled, first);
-    return { rule, ids: enabled.filter((c) => w.ids.has(c.id)).map((c) => c.id), reason: w.reason };
+    const named = minimise(check, enabled, first);
+    // Guard: the named set must prove the conflict when the rule is run on it alone. A proof that does not hold on its
+    // own set is not reported (round 4 review: a witness named constraints that a rerun on them could not reproduce).
+    const again = check(named.set);
+    if (!again) continue;
+    return { rule, ids: named.set.map((c) => c.id), reason: again.reason };
   }
   return null;
 }
 
-/** Deletion filter: drop each constraint in turn while the rest still contradicts. Returns the last witness found. */
-function minimise(check: Check, cs: readonly SketchConstraint[], first: Witness): Witness {
-  let w = first;
-  let set = cs.filter((c) => w.ids.has(c.id));
+/**
+ * Deletion filter. Returns a set that the rule proves on its own, with no single constraint removable: every set the
+ * rule was run on that reported a conflict is kept whole, never reduced to the witness's ids (which are only the
+ * constraints the argument named, not every constraint it read).
+ */
+function minimise(check: Check, cs: readonly SketchConstraint[], first: Witness): { set: SketchConstraint[]; reason: string } {
+  // Start from the witness's constraints when they prove on their own (the usual case, and cheap); otherwise from all.
+  const named = cs.filter((c) => first.ids.has(c.id));
+  let set: SketchConstraint[] = cs.slice();
+  let reason = first.reason;
+  const small = check(named);
+  if (small) { set = named; reason = small.reason; }
   let improved = true;
   while (improved) {
     improved = false;
@@ -75,14 +87,14 @@ function minimise(check: Check, cs: readonly SketchConstraint[], first: Witness)
       const trial = set.filter((_, j) => j !== i);
       const w2 = check(trial);
       if (w2) {
-        w = w2;
-        set = trial.filter((c) => w2.ids.has(c.id));
+        set = trial;
+        reason = w2.reason;
         improved = true;
         break;
       }
     }
   }
-  return w;
+  return { set, reason };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

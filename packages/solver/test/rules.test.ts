@@ -197,3 +197,48 @@ describe('angles that meet exactly', () => {
     ).toBeNull();
   });
 });
+
+// Regression (round 4 review, reviewer's repro seed 993001 + 400). Two fixed points, a distance between a third point and
+// one of them, and a vertical distance from the third point to the other. Forced y of the third point is 3916.94, which
+// is 928.25 above the first fixed point; the distance allows 900.12. Named set must be exactly these four constraints,
+// and each must be needed. The coordinates are the geometry the solver received, before any start perturbation.
+describe('regression: a named set proves itself', () => {
+  const entities = (): SketchEntity[] => [
+    pt('p3', 1570.82905102529, 2988.6873998640854),
+    pt('p4', 1616.2340208984206, 3841.251990942049),
+    pt('p9', 2713.079869838998, 2950.956453996506),
+  ];
+  const cons = (): SketchConstraint[] => [
+    con({ kind: 'distance', a: P('p3'), b: P('p4'), value: 900.1216971143288 }, 'c2'),
+    con({ kind: 'fixed', point: P('p3') }, 'c3'),
+    con({ kind: 'verticalDistance', a: P('p4'), b: P('p9'), value: -965.9844241273247 }, 'c8'),
+    con({ kind: 'fixed', point: P('p9') }, 'c11'),
+  ];
+
+  test('the forced offset exceeds the distance, so the four constraints cannot all hold', () => {
+    const y4 = 2950.956453996506 + 965.9844241273247; // p9.y plus the vertical distance: forced y of p4
+    const dy = Math.abs(y4 - 2988.6873998640854); // p3.y
+    expect(dy).toBeGreaterThan(900.1216971143288);
+  });
+
+  test('the proof names exactly the four constraints', () => {
+    const p = proofOf(entities(), cons());
+    expect(p?.rule).toBe('offset');
+    expect([...(p?.ids ?? [])].sort()).toEqual(['c11', 'c2', 'c3', 'c8']);
+  });
+
+  test('the named set proves itself and removing any one constraint removes the proof', () => {
+    const named = cons();
+    expect(proofOf(entities(), named)?.ids.length).toBe(4);
+    for (const c of named) {
+      expect(proofOf(entities(), named.filter((x) => x.id !== c.id))).toBeNull();
+    }
+  });
+
+  test('solve reports over with the same named set', async () => {
+    const mod = await modP;
+    const r = solveSketch(mod, { entities: entities(), constraints: cons() } as never);
+    expect(r.status).toBe('over');
+    expect([...r.conflicting].sort()).toEqual(['c11', 'c2', 'c3', 'c8']);
+  });
+});

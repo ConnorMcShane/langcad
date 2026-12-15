@@ -7,6 +7,11 @@ import { describe, expect, test } from 'vitest';
 import { loadPlanegcs } from '../src/planegcs';
 import { solveSketch } from '../src/solve';
 import { perturb, planted, pointCloud, rng } from './planted';
+import { findProof, type Proof } from '../src/rules';
+import { build, destroy, readVariables, runSolve } from '../src/planegcs';
+import { lower } from '../src/model';
+import { maxResidual } from '../src/equations';
+import { firstDegeneracy, normaliseSweeps, VERIFY_TOL } from '../src/geometry';
 
 const modP = loadPlanegcs();
 const DIM = new Set(['distance', 'horizontalDistance', 'verticalDistance', 'radius', 'diameter', 'angle']);
@@ -94,4 +99,87 @@ describe('injected contradictions of a known kind are proved and named', () => {
     expect(proved).toBe(30);
     expect(named).toBe(30);
   }, 300_000);
+});
+
+// Property (round 4): every proof is self-proving and minimal. The named constraints, run through the rules on their own,
+// prove the same rule and set, and removing any one of them removes the proof.
+function assertSelfProving(entities: unknown[], constraints: { id: string; enabled: boolean }[], proof: Proof): void {
+  const named = constraints.filter((c) => c.enabled && proof.ids.includes(c.id));
+  expect(named.length).toBe(proof.ids.length);
+  const again = findProof({ entities, constraints: named } as never);
+  expect(again).not.toBeNull();
+  expect(again?.rule).toBe(proof.rule);
+  expect([...(again?.ids ?? [])].sort()).toEqual([...proof.ids].sort());
+  for (const c of named) {
+    expect(findProof({ entities, constraints: named.filter((x) => x.id !== c.id) } as never)).toBeNull();
+  }
+}
+
+// Independent check: planegcs restarts on the named constraints alone. True when some start reaches a valid solution.
+async function someRestartSolves(entities: any[], named: any[], seed: number, tries: number): Promise<boolean> {
+  const mod = await loadPlanegcs();
+  const r = rng(seed);
+  const fixed = new Set<string>(named.filter((c: any) => c.constraint.kind === 'fixed').map((c: any) => c.constraint.point.entity));
+  for (let i = 0; i < tries; i++) {
+    const e2 = i === 0 ? entities : perturb(entities, i % 2 ? 'large' : 'small', r, fixed);
+    const model = lower({ entities: e2, constraints: named } as never);
+    for (const alg of ['dogleg', 'levenberg-marquardt'] as const) {
+      const b = build(mod, model);
+      runSolve(b, alg);
+      const v = readVariables(b, model);
+      destroy(b);
+      const vn = Float64Array.from(v);
+      normaliseSweeps(model, vn);
+      if (maxResidual(model, v) <= VERIFY_TOL && firstDegeneracy(model, vn) === null) return true;
+    }
+  }
+  return false;
+}
+
+describe('every proof is self-proving and minimal', () => {
+  const FACTORS = [0.1, 0.5, 0.8, 1.25, 2, 10];
+  const EDITABLE = new Set(['distance', 'radius', 'diameter', 'horizontalDistance', 'verticalDistance']);
+
+  test('edited planted sketches (fixed seeds)', async () => {
+    let proofs = 0;
+    for (let i = 0; i < 80; i++) {
+      const p = planted(540000 + i);
+      const rnd = rng(540000 * 7 + i);
+      const dims = p.constraints.filter((c: { constraint: { kind: string; value?: number } }) => EDITABLE.has(c.constraint.kind) && c.constraint.value !== 0);
+      if (dims.length === 0) continue;
+      const c0 = dims[Math.floor(rnd() * dims.length)] as { id: string; constraint: { value: number } };
+      const f = FACTORS[Math.floor(rnd() * FACTORS.length)]!;
+      const cons = p.constraints.map((c: { id: string; constraint: { value?: number } }) =>
+        c.id === c0.id ? { ...c, constraint: { ...c.constraint, value: c0.constraint.value * f } } : c,
+      );
+      const proof = findProof({ entities: p.entities, constraints: cons } as never);
+      if (!proof) continue;
+      proofs++;
+      assertSelfProving(p.entities, cons as never, proof);
+      const named = (cons as { id: string }[]).filter((c) => proof.ids.includes(c.id));
+      expect(await someRestartSolves(p.entities, named, 550000 + i, 12)).toBe(false);
+    }
+    expect(proofs).toBeGreaterThan(0);
+  });
+
+  test('injected duplicate dimensions (fixed seeds)', () => {
+    let proofs = 0;
+    for (let i = 0; i < 60; i++) {
+      const p = planted(541000 + i);
+      const rnd = rng(541000 * 7 + i);
+      const dims = p.constraints.filter((c: { constraint: { kind: string; value?: number } }) => EDITABLE.has(c.constraint.kind) && c.constraint.value !== 0);
+      if (dims.length === 0) continue;
+      const c0 = dims[Math.floor(rnd() * dims.length)] as { constraint: { value: number } & Record<string, unknown> };
+      const delta = (rnd() < 0.5 ? -1 : 1) * (0.02 + 0.28 * rnd());
+      const injected = { id: 'x_inject', enabled: true, constraint: { ...c0.constraint, value: c0.constraint.value * (1 + delta) } };
+      const cons = [...p.constraints, injected];
+      const proof = findProof({ entities: p.entities, constraints: cons } as never);
+      expect(proof).not.toBeNull();
+      if (!proof) continue;
+      proofs++;
+      expect(proof.ids).toContain('x_inject');
+      assertSelfProving(p.entities, cons as never, proof);
+    }
+    expect(proofs).toBeGreaterThan(0);
+  });
 });
