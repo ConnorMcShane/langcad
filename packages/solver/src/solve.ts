@@ -83,10 +83,11 @@ export function solveSketch(mod: PgModule, sketch: SketchInput, options: SolveOp
       degenerate = firstDegeneracy(model, a.v);
       if (degenerate) {
         // The solver found a valid equation solution that collapses a curve (for example a slot without a radius
-        // dimension). Retry with the drawn radii held, which keeps the solution near the drawing.
+        // dimension). Retry with the drawn radii held by hard pins (soft pins were ignored by planegcs for arcs), which
+        // keeps the solution near the drawing. The pins are not part of the verified sketch: the residuals are the sketch's.
         const pins = drawnRadiusPins(model, a.v);
         if (pins.length > 0) {
-          const b = attempt(mod, model, pins, true);
+          const b = attempt(mod, model, pins, false);
           if (b.resid <= VERIFY_TOL) {
             normaliseSweeps(model, b.v as Float64Array);
             const d2 = firstDegeneracy(model, b.v);

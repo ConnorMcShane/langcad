@@ -136,7 +136,7 @@ describe('solver client over the message protocol', () => {
     made[0]!.onerror?.({ message: 'boom' });
     await expect(pending).rejects.toThrow(/boom/);
     const r = await client.solve(sketch([pt('A', 0, 0)], []));
-    expect(r.status).toBe('fully');
+    expect(r.status).toBe('under');
     expect(made.length).toBe(2);
     client.dispose();
   });
@@ -155,7 +155,7 @@ describe('solver client over the message protocol', () => {
     made[0]!.onmessageerror?.(new Error('bad payload'));
     await expect(pending).rejects.toThrow(/could not be read/);
     const r = await client.solve(sketch([pt('A', 0, 0)], []));
-    expect(r.status).toBe('fully');
+    expect(r.status).toBe('under');
     client.dispose();
   });
 

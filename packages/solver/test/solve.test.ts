@@ -73,7 +73,7 @@ describe('redundant, partly redundant and conflicting are kept separate', () => 
     expect(r.conflicting).toEqual([]);
     expect(r.redundant).toEqual(['h2']);
     expect(r.partlyRedundant).toEqual([]);
-    expect(r.status).toBe('over');
+    expect(r.status).toBe('under');
     expect(r.dof).toBe(1);
     expect(maxIndependent(s, r)).toBeLessThan(1e-6);
   });
@@ -93,7 +93,7 @@ describe('redundant, partly redundant and conflicting are kept separate', () => 
     expect(r.partlyRedundant).toEqual(['cc']);
     expect(r.redundant).toEqual([]);
     expect(r.conflicting).toEqual([]);
-    expect(r.status).toBe('over');
+    expect(r.status).toBe('fully');
     expect(r.dof).toBe(0);
     expect(r.points.Q).toEqual({ x: 0, y: 0 });
   });

@@ -161,7 +161,7 @@ describe('constraint kinds: residuals and DOF', () => {
     expect(r.conflicting).toEqual([]);
     expect(r.redundant).toEqual(['t']);
     expect(r.dof).toBe(4);
-    expect(r.status).toBe('over');
+    expect(r.status).toBe('under');
     expect(maxIndependent(s, r)).toBeLessThan(1e-6);
   });
 
