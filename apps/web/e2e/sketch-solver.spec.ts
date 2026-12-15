@@ -74,6 +74,7 @@ test.describe('sketch solver', () => {
     const after = await debug(page).solver();
     expect(after.solves).toBeGreaterThan(before.solves);
     expect(after.timeouts).toBe(0);
+    expect(after.failures).toBe(0);
     // The solve times the app measured in this browser, printed for the record.
     console.log(`SKETCH_SOLVE_MS last=${after.lastMs?.toFixed(2)} slowest=${after.maxMs?.toFixed(2)} solves=${after.solves} timeouts=${after.timeouts}`);
     testInfo.annotations.push({ type: 'solve-time', description: `last ${after.lastMs?.toFixed(1)} ms, slowest ${after.maxMs?.toFixed(1)} ms` });
@@ -89,6 +90,12 @@ test.describe('sketch solver', () => {
     await page.keyboard.press('Meta+z');
     await expect.poll(() => debug(page).maxX()).toBeCloseTo(40, 3);
     await page.keyboard.press('Meta+Shift+z');
+    await expect.poll(() => debug(page).maxX()).toBeCloseTo(50, 3);
+    // A width that is not a length is refused in its own row: the depth row is not marked, and the shape stays at the last good width.
+    await page.getByTestId('param-expr-width').fill('5 kg');
+    await page.getByTestId('param-expr-width').press('Enter');
+    await expect(page.getByTestId('param-expr-width')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByTestId('param-expr-depth')).not.toHaveAttribute('aria-invalid', 'true');
     await expect.poll(() => debug(page).maxX()).toBeCloseTo(50, 3);
     expect(errors).toEqual([]);
   });
