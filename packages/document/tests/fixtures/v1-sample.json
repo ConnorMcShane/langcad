@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "schemaVersion": 1,
   "savedAt": "2026-12-14T00:00:00.000Z",
-  "checksum": "aa49321c09aea8698ba4fa2db5926e7e918d5cee8cfcd39380de2ff6d44db79e",
+  "checksum": "e0864bebfc80a0c7e97e02cf841b43389c954778e740b1ca20e6c30affeaff0d",
   "document": {
     "format": "sketch-studio.document",
     "schemaVersion": 1,
@@ -127,6 +127,49 @@
           }
         ],
         "constraints": [
+          {
+            "id": "ec0",
+            "enabled": true,
+            "constraint": {
+              "kind": "fixed",
+              "point": {
+                "entity": "ep1",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "ec5",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontal",
+              "line": "e1"
+            }
+          },
+          {
+            "id": "ec6",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontal",
+              "line": "e3"
+            }
+          },
+          {
+            "id": "ec7",
+            "enabled": true,
+            "constraint": {
+              "kind": "vertical",
+              "line": "e2"
+            }
+          },
+          {
+            "id": "ec8",
+            "enabled": true,
+            "constraint": {
+              "kind": "vertical",
+              "line": "e4"
+            }
+          },
           {
             "id": "ec1",
             "enabled": true,
@@ -298,6 +341,49 @@
           }
         ],
         "constraints": [
+          {
+            "id": "qc0",
+            "enabled": true,
+            "constraint": {
+              "kind": "fixed",
+              "point": {
+                "entity": "qp1",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "qc5",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontal",
+              "line": "q1"
+            }
+          },
+          {
+            "id": "qc6",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontal",
+              "line": "q3"
+            }
+          },
+          {
+            "id": "qc7",
+            "enabled": true,
+            "constraint": {
+              "kind": "vertical",
+              "line": "q2"
+            }
+          },
+          {
+            "id": "qc8",
+            "enabled": true,
+            "constraint": {
+              "kind": "vertical",
+              "line": "q4"
+            }
+          },
           {
             "id": "qc1",
             "enabled": true,

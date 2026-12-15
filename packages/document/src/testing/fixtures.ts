@@ -45,6 +45,13 @@ function rectangleSketch(id: string, linePrefix: string, width: string, height: 
     plane: { kind: 'origin', plane: 'XY' },
     entities,
     constraints: [
+      // The rectangle is fully determined: a fixed corner, horizontal and vertical sides, and the
+      // two dimensions. Without the orientation constraints the solver may skew it.
+      { id: `${linePrefix}c0`, enabled: true, constraint: { kind: 'fixed', point: { entity: pts[0]!, point: 'self' } } },
+      { id: `${linePrefix}c5`, enabled: true, constraint: { kind: 'horizontal', line: lines[0]! } },
+      { id: `${linePrefix}c6`, enabled: true, constraint: { kind: 'horizontal', line: lines[2]! } },
+      { id: `${linePrefix}c7`, enabled: true, constraint: { kind: 'vertical', line: lines[1]! } },
+      { id: `${linePrefix}c8`, enabled: true, constraint: { kind: 'vertical', line: lines[3]! } },
       {
         id: `${linePrefix}c1`,
         enabled: true,

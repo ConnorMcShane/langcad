@@ -15,6 +15,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@cad/kernel": "0.1.0",
     "fake-indexeddb": "^6.2.9"
   },
   "dependencies": {
