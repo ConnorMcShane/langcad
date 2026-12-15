@@ -1,0 +1,11 @@
+{
+  "_source": "GET /props shape and chat_template_caps.reasoning_effort_rejected from https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md (section GET /props). Values are test data.",
+  "default_generation_settings": {},
+  "total_slots": 1,
+  "chat_template_caps": {
+    "reasoning_effort_levels": ["minimal", "low", "medium", "high"],
+    "reasoning_effort_rejected": ["none"]
+  },
+  "modalities": { "vision": true },
+  "is_sleeping": false
+}

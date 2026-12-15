@@ -1,0 +1,27 @@
+event: response.created
+data: {"type":"response.created","response":{"id":"resp_2","object":"response","model":"gpt-5-mini","status":"in_progress","output":[]}}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","response_id":"resp_2","output_index":0,"item":{"type":"function_call","id":"fc_A","call_id":"call_A","name":"set_width","arguments":""}}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","response_id":"resp_2","item_id":"fc_A","output_index":0,"delta":"{\"width\":"}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","response_id":"resp_2","item_id":"fc_A","output_index":0,"delta":" 40}"}
+
+event: response.function_call_arguments.done
+data: {"type":"response.function_call_arguments.done","response_id":"resp_2","item_id":"fc_A","output_index":0,"arguments":"{\"width\": 40}"}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","response_id":"resp_2","output_index":1,"item":{"type":"function_call","id":"fc_B","call_id":"call_B","name":"set_hole","arguments":""}}
+
+event: response.function_call_arguments.delta
+data: {"type":"response.function_call_arguments.delta","response_id":"resp_2","item_id":"fc_B","output_index":1,"delta":"{\"diameter\":3.5}"}
+
+event: response.function_call_arguments.done
+data: {"type":"response.function_call_arguments.done","response_id":"resp_2","item_id":"fc_B","output_index":1,"arguments":"{\"diameter\":3.5}"}
+
+event: response.completed
+data: {"type":"response.completed","response":{"id":"resp_2","object":"response","model":"gpt-5-mini","status":"completed","usage":{"input_tokens":200,"output_tokens":50}}}
+
