@@ -11,7 +11,7 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
 | P2-01b solver in the document | `worktree-agent-a2d58ea228996ae9a`, was b304a07 | author `a2d58ea228996ae9a`, then reviewer `af546a17a51a4937f` | fixing: transient failures cached, counters, internal tangency, plain wording |
-| OPS-01, OPS-02 | `ops-01-02-ports-migrate-copy` 679d304 | `reviewer` | review |
+| OPS-01, OPS-02 | `ops-01-02-ports-migrate-copy`, was 679d304 | author `a33cdd4ffa7d36381`, then reviewer `ab9907f4bff005801` | fixing: privacy wording after switching back, a new saved setting, proof of server identity |
 | P3-05 Dimension tool, grouped toolbar | own worktree `agent-a803a81febc3e8a81` | `frontend-engineer` | building. Asked for by the user |
 | P2-03a saving | `worktree-agent-af3825a03bfdb7b9d` | author `af3825a03bfdb7b9d`, then reviewer `abcb7e53259182c27` | pruning per session (ADR-011) |
 
