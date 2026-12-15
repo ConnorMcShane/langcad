@@ -889,6 +889,8 @@ export async function createIndexedDbRepository(
     openTimeoutMs?: number;
     /** Test seam: wraps the recovery store, for example to inject storage faults. Not used by the app. */
     wrapRecovery?: (store: RecoveryStore) => RecoveryStore;
+    /** Told when another session's unsaved copies were removed at the limit or by quota reclaim. */
+    onNotice?: RepositoryOptions['onNotice'];
   } = {},
 ): Promise<Outcome<ProjectRepository>> {
   const dbName = options.dbName ?? 'sketch-studio';
@@ -911,6 +913,7 @@ export async function createIndexedDbRepository(
       now: options.now ?? (() => new Date().toISOString()),
       newId: options.newId ?? newProjectId,
       openTimeoutMs: options.openTimeoutMs,
+      onNotice: options.onNotice,
     });
   });
 }
