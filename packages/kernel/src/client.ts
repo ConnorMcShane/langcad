@@ -30,6 +30,21 @@ interface Pending {
   onAbort?: () => void;
 }
 
+/** A postMessage that threw. DataCloneError means an argument cannot be sent; anything else is a client fault. */
+function sendFailure(method: SessionMethod, e: unknown): KernelError {
+  const name = e instanceof Error ? e.name : '';
+  const detail = e instanceof Error ? e.message : String(e);
+  if (name === 'DataCloneError') {
+    return new KernelError({
+      reason: 'INVALID_INPUT',
+      feature: method,
+      message: `the arguments cannot be sent to the worker: ${detail}`,
+      likelyCause: 'An argument holds a value that cannot be copied or transferred, such as a SharedArrayBuffer that is not allowed to move, or a function.',
+    });
+  }
+  return new KernelError({ reason: 'KERNEL_INTERNAL', feature: method, message: `the message could not be posted: ${detail}` });
+}
+
 /** The default worker: a module worker that loads the kernel from ./worker.ts. */
 function defaultWorker(): WorkerLike {
   return new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike;
@@ -117,7 +132,8 @@ export class KernelClient implements GeometryKernel {
    * buffer stays usable.
    */
   importStl(bytes: Uint8Array, options: CallOptions = {}): Promise<ShapeToken> {
-    const whole = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength;
+    // A SharedArrayBuffer cannot be transferred, and a view into a larger buffer must not detach it: copy both.
+    const whole = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength && !(bytes.buffer instanceof SharedArrayBuffer);
     const owned = whole ? bytes : bytes.slice();
     return this.#call('importStl', [owned], options, [owned.buffer as ArrayBuffer]);
   }
@@ -141,7 +157,13 @@ export class KernelClient implements GeometryKernel {
       }
       this.#pending.set(id, pending);
       const message: ToWorker = { type: 'request', id, method, args };
-      worker.postMessage(message, transfer);
+      try {
+        worker.postMessage(message, transfer);
+      } catch (e) {
+        // The message never left: drop the pending entry and its abort listener, and fail with a typed error.
+        this.#settle(id);
+        reject(sendFailure(method, e));
+      }
     });
   }
 
@@ -157,12 +179,16 @@ export class KernelClient implements GeometryKernel {
     if (this.#worker) return this.#worker;
     const worker = this.#createWorker();
     this.#worker = worker;
-    worker.addEventListener('message', (event) => this.#onMessage(event.data as FromWorker | undefined));
+    // Listeners are bound to this worker. A message from a worker that has been replaced or stopped is ignored,
+    // so a late 'ready' cannot change the session id of the current worker.
+    worker.addEventListener('message', (event) => {
+      if (worker === this.#worker) this.#onMessage(event.data as FromWorker | undefined, worker);
+    });
     worker.addEventListener('error', (event) => this.#onWorkerError(worker, event.message ?? 'worker error'));
     return worker;
   }
 
-  #onMessage(data: FromWorker | undefined): void {
+  #onMessage(data: FromWorker | undefined, worker: WorkerLike): void {
     if (!data) return;
     switch (data.type) {
       case 'ready':
@@ -170,9 +196,14 @@ export class KernelClient implements GeometryKernel {
         return;
       case 'response': {
         const pending = this.#settle(data.id);
-        if (!pending) return;
-        if (data.ok) pending.resolve(data.value);
-        else pending.reject(KernelError.from(data.error as SerializedKernelError));
+        if (data.ok) {
+          pending?.resolve(data.value);
+          return;
+        }
+        const error = KernelError.from(data.error as SerializedKernelError);
+        pending?.reject(error);
+        // The worker reports a WebAssembly trap as WORKER_CRASHED and stops serving: replace it now.
+        if (error.reason === 'WORKER_CRASHED') this.#onWorkerError(worker, error.message);
         return;
       }
       case 'cancel-ack': {

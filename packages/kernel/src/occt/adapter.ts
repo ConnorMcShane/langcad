@@ -5,7 +5,7 @@
  */
 import { OcctError, OcctErrorCode, OcctKernel, JoinType } from 'occt-wasm';
 import occtModuleFactory from 'occt-wasm/dist/occt-wasm.js';
-import { KernelError, type KernelReason } from '../errors.js';
+import { KernelError, isWasmTrap, type KernelReason } from '../errors.js';
 import type { Vec3 } from '../types.js';
 
 /** An arena handle of the kernel. Opaque outside this file. Owned by whoever created it until released. */
@@ -65,6 +65,15 @@ const silent = (): void => undefined;
 /** Map a library error onto a KernelError. The feature decides the code, so the message names what failed. */
 export function toKernelError(feature: string, e: unknown, faultyEdges?: readonly number[]): KernelError {
   if (e instanceof KernelError) return e;
+  if (isWasmTrap(e)) {
+    // The module trapped mid-call. Its state is unknown, so the worker is replaced; bodies do not survive.
+    return new KernelError({
+      reason: 'WORKER_CRASHED',
+      feature,
+      message: `the kernel trapped inside WebAssembly (${e instanceof Error ? e.message : String(e)})`,
+      likelyCause: 'An internal fault in the kernel module. The worker is being replaced; rebuild the bodies from the document.',
+    });
+  }
   const raw = e instanceof Error ? e.message : String(e);
   const message = raw.replace(/\s*\[faulty edges:[^\]]*\]/, '').replace(/^[\w]+: /, '').trim() || 'operation failed';
   const reason = reasonFor(feature, e);

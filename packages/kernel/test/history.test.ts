@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { KernelSession } from '../src/session.js';
-import { close, rectProfile } from './helpers.js';
+import { close, rectProfile, relationsByInput } from './helpers.js';
 import type { HistoryMapping, KernelResult, OutSubshape, ShapeToken } from '../src/contract.js';
 
 let s: KernelSession;
@@ -24,9 +24,27 @@ function mapsOf(r: KernelResult, input: number, kind: 'face' | 'edge', index: nu
 }
 
 /** Every input face and edge of the given input has at least one mapping. */
+/**
+ * Every input face and edge of the given input has a relation that is not contradictory, and the history names
+ * no sub-shape the input does not have. A 'deleted' relation counts only with no same or modified beside it.
+ */
 function everyInputAccounted(r: KernelResult, input: number, faces: number, edges: number): void {
-  for (let i = 0; i < faces; i++) expect(mapsOf(r, input, 'face', i).length, `input ${input} face ${i}`).toBeGreaterThan(0);
-  for (let i = 0; i < edges; i++) expect(mapsOf(r, input, 'edge', i).length, `input ${input} edge ${i}`).toBeGreaterThan(0);
+  const rel = relationsByInput(r.history);
+  const check = (kind: 'face' | 'edge', count: number) => {
+    for (let i = 0; i < count; i++) {
+      const set = rel.get(`${input}:${kind}:${i}`);
+      expect(set, `input ${input} ${kind} ${i} has no relation`).toBeDefined();
+      expect(set!.size, `input ${input} ${kind} ${i}`).toBeGreaterThan(0);
+      expect(set!.has('deleted') && (set!.has('same') || set!.has('modified')), `input ${input} ${kind} ${i} is deleted and kept`).toBe(false);
+    }
+  };
+  check('face', faces);
+  check('edge', edges);
+  for (const key of rel.keys()) {
+    const [i, kind, index] = key.split(':');
+    const limit = kind === 'face' ? faces : edges;
+    if (Number(i) === input) expect(Number(index) < limit, `history names ${kind} ${index} of input ${input}, which has ${limit}`).toBe(true);
+  }
 }
 
 /** Position of the face or edge in `list` that matches the predicate. */
@@ -52,7 +70,8 @@ describe('boolean cut (box minus through cylinder)', () => {
     const cut = await s.run({ op: 'cut' }, [box.shape, tool]);
     const toolFaces = s.describe(tool).faces;
     everyInputAccounted(cut, 0, 6, 12);
-    everyInputAccounted(cut, 1, 3, 2);
+    // The tool cylinder: 3 faces, and 3 edges (two circles and the seam).
+    everyInputAccounted(cut, 1, 3, 3);
 
     const top = find(box.faces, isPlane(10), 'top face');
     const bottom = find(box.faces, isPlane(0), 'bottom face');

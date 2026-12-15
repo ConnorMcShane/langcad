@@ -242,7 +242,10 @@ describe('booleans', () => {
     const u = await s.run({ op: 'fuse' }, [a, b]);
     const p = s.properties(u.shape);
     close(p.volume, 8 + 27, 1e-9);
-    expect(u.shape).toBeDefined();
+    // Both solids are there: the bbox spans the 2 mm box at x in [0, 2] and the 3 mm box at x in [10, 13].
+    close(p.bbox.min[0], 0, 0, 1e-9);
+    close(p.bbox.max[0], 13, 0, 1e-9);
+    close(p.bbox.max[1], 3, 0, 1e-9);
     expect(s.tessellate(u.shape, 0.1, 0.5).faceCount).toBe(12);
   });
 });
@@ -259,7 +262,10 @@ describe('edge features', () => {
     close(p.volume, 4000 - (1 - Math.PI / 4) * 4 * 10, 1e-9);
     expect(p.faces).toBe(7);
     expect(p.valid).toBe(true);
-    expect(f.faces.find((x) => x.fingerprint.geom === 'cylinder')).toBeDefined();
+    // The rounded face is a cylinder of radius r = 2 spanning a quarter turn: area (pi r / 2) * h.
+    const rounded = f.faces.find((x) => x.fingerprint.geom === 'cylinder');
+    expect(rounded?.fingerprint.radius).toBeCloseTo(2, 9);
+    close(rounded?.fingerprint.area ?? Number.NaN, (Math.PI * 2 * 10) / 2, 1e-9);
   });
 
   it('chamfer one vertical edge by 1: removes a triangular prism of area 1/2, volume 3995', async () => {

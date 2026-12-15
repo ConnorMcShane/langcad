@@ -3,7 +3,7 @@
  * dispatcher yields to the event loop, so a cancel that arrives while a request is queued is seen before
  * that request starts. A request that has started runs to completion (WASM calls are synchronous).
  */
-import { KernelError, type SerializedKernelError } from './errors.js';
+import { KernelError, isWasmTrap, type SerializedKernelError } from './errors.js';
 import { SESSION_METHODS, type FromWorker, type SessionMethod, type ToWorker } from './protocol.js';
 import type { KernelSession } from './session.js';
 
@@ -32,6 +32,15 @@ export function transferablesOf(value: unknown, depth = 0): Transferable[] {
 
 function serializeError(e: unknown): SerializedKernelError {
   if (e instanceof KernelError) return e.serialize();
+  if (isWasmTrap(e)) {
+    return {
+      code: 'WORKER_CRASHED',
+      reason: 'WORKER_CRASHED',
+      feature: 'kernel',
+      message: `the kernel trapped inside WebAssembly (${e instanceof Error ? e.message : String(e)})`,
+      likelyCause: 'An internal fault in the kernel module. The worker is being replaced; rebuild the bodies from the document.',
+    };
+  }
   const message = e instanceof Error ? e.message : String(e);
   return {
     code: 'FAILED_OPERATION',
@@ -46,6 +55,8 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
   const queue: { id: number; method: SessionMethod; args: unknown[] }[] = [];
   let running = false;
   let sessionPromise: Promise<KernelSession> | undefined;
+  /** Set after a WebAssembly trap or a WORKER_CRASHED reply. The module is no longer trusted, so no request runs. */
+  let poisoned: string | undefined;
 
   const session = (): Promise<KernelSession> => {
     if (!sessionPromise) {
@@ -59,7 +70,21 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
     return sessionPromise;
   };
 
+  /** Answer a request without running it: the module is no longer trusted. */
+  const refuse = (id: number): void => {
+    options.post({
+      type: 'response',
+      id,
+      ok: false,
+      error: { code: 'WORKER_CRASHED', reason: 'WORKER_CRASHED', feature: 'kernel', message: `the worker stopped after a fault: ${poisoned}`, likelyCause: 'The kernel module faulted earlier. The client replaces the worker; no request runs on this one.' },
+    });
+  };
+
   const runOne = async (job: { id: number; method: SessionMethod; args: unknown[] }): Promise<void> => {
+    if (poisoned !== undefined) {
+      refuse(job.id);
+      return;
+    }
     try {
       const s = await session();
       let value: unknown;
@@ -100,7 +125,9 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
       }
       options.post({ type: 'response', id: job.id, ok: true, value }, transferablesOf(value));
     } catch (e) {
-      options.post({ type: 'response', id: job.id, ok: false, error: serializeError(e) });
+      const error = serializeError(e);
+      if (error.reason === 'WORKER_CRASHED') poisoned = error.message;
+      options.post({ type: 'response', id: job.id, ok: false, error });
     }
   };
 
@@ -120,6 +147,10 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
 
   return {
     receive(message: ToWorker): void {
+      if (poisoned !== undefined && message.type === 'request') {
+        refuse(message.id);
+        return;
+      }
       if (message.type === 'cancel') {
         const at = queue.findIndex((j) => j.id === message.id);
         if (at >= 0) {

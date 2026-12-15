@@ -8,7 +8,7 @@ import { Kernel, type Handle, type ProfileFace, type SweepResult, type BodyResul
 import { KernelError } from './errors.js';
 import type { GeometryKernel, HistoryMapping, KernelOp, KernelResult, OutSubshape, ShapeToken, SubshapeAddr } from './contract.js';
 import type { ExtrudeMode, PlanarProfile, Properties, TessellationResult, Vec3 } from './types.js';
-import { invalid } from './validate.js';
+import { invalid, vec3 } from './validate.js';
 
 interface TokenRecord {
   handle: Handle;
@@ -54,6 +54,10 @@ export class KernelSession implements GeometryKernel {
   /** The synchronous form of `run`, used by the worker. */
   runSync(op: KernelOp, inputs: readonly ShapeToken[], signal?: AbortSignal): KernelResult {
     this.#assertOpen();
+    if (typeof op !== 'object' || op === null || typeof (op as { op?: unknown }).op !== 'string') {
+      throw invalid('run', 'the operation must be an object with an `op` name');
+    }
+    if (!Array.isArray(inputs)) throw invalid(op.op, 'inputs must be an array of tokens');
     if (signal?.aborted) throw new KernelError({ reason: 'CANCELLED', feature: op.op, message: 'cancelled before it started' });
     const handles = inputs.map((t) => this.#resolve(t));
     const need = (n: number) => {
@@ -71,7 +75,7 @@ export class KernelSession implements GeometryKernel {
         return this.#primitive(() => this.#kernel.sphere(op.radius));
       case 'translate': {
         need(1);
-        const d = [op.x, op.y, op.z] as const;
+        const d = vec3('translate', 'offset', [op.x, op.y, op.z]);
         return this.#finishBody(handles, (s) => this.#kernel.translateBody(handles[0]!, d, s));
       }
       case 'profileFace': {
@@ -96,11 +100,13 @@ export class KernelSession implements GeometryKernel {
             ],
           },
         };
-        return this.#kernel.scoped((s) => {
+        // The sweep is finished outside the scope: #finishSweep owns the body from then on, so a failure there
+        // must not also be released by the scope.
+        const swept = this.#kernel.scoped((s) => {
           const pf = this.#kernel.profileFace(profile, s, false);
-          const swept = this.#kernel.extrude(this.#asProfile(pf), { kind: 'oneSide', distance: d, direction: [0, 0, 1] }, s);
-          return this.#finishSweep(swept);
+          return this.#kernel.extrude(this.#asProfile(pf), { kind: 'oneSide', distance: d, direction: [0, 0, 1] }, s);
         });
+        return this.#finishSweep(swept);
       }
       case 'extrude': {
         need(1);
@@ -138,6 +144,10 @@ export class KernelSession implements GeometryKernel {
       case 'unify':
         need(1);
         return this.#finishBody(handles, (s) => this.#kernel.unify(handles[0]!, s));
+      default: {
+        const unknown: never = op;
+        throw invalid('run', `unknown operation ${String((unknown as { op?: unknown }).op)}`);
+      }
     }
   }
 

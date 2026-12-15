@@ -10,6 +10,8 @@ import type { PlanarProfile, Point2, ProfileLoop, ProfileSegment, Vec3 } from '.
 export const MIN_LENGTH = 1e-6;
 /** Largest length accepted (model millimetres). Beyond this the kernel's tolerances lose meaning. */
 export const MAX_LENGTH = 1e6;
+/** A solid with less volume than this (mm^3) is flat or empty. Equal to MIN_LENGTH cubed. */
+export const MIN_VOLUME = MIN_LENGTH ** 3;
 /** Two points closer than this are the same point. */
 export const POINT_TOL = 1e-7;
 /** A loop's last point must lie this close to its start. */
@@ -23,6 +25,16 @@ export function invalid(feature: string, message: string): KernelError {
 
 export function degenerate(feature: string, message: string): KernelError {
   return new KernelError({ reason: 'DEGENERATE_GEOMETRY', feature, message, likelyCause: DEGENERATE_CAUSE });
+}
+
+/**
+ * A coordinate: finite, and within MAX_LENGTH of the origin. This is the modelling limit: every coordinate and
+ * every size is at most 1e6 mm in magnitude. Beyond it the kernel's tolerances no longer mean anything.
+ */
+export function coordinate(feature: string, name: string, value: unknown): number {
+  const x = finite(feature, name, value);
+  if (Math.abs(x) > MAX_LENGTH) throw invalid(feature, `${name} must be within ${MAX_LENGTH} mm of the origin, got ${x}`);
+  return x;
 }
 
 export function finite(feature: string, name: string, value: unknown): number {
@@ -57,7 +69,7 @@ export function vec3(feature: string, name: string, value: unknown): Vec3 {
     throw invalid(feature, `${name} must be [x, y, z]`);
   }
   const [x, y, z] = value as number[];
-  return [finite(feature, `${name}.x`, x), finite(feature, `${name}.y`, y), finite(feature, `${name}.z`, z)];
+  return [coordinate(feature, `${name}.x`, x), coordinate(feature, `${name}.y`, y), coordinate(feature, `${name}.z`, z)];
 }
 
 export function unitVec3(feature: string, name: string, value: unknown): Vec3 {
@@ -70,7 +82,7 @@ export function unitVec3(feature: string, name: string, value: unknown): Vec3 {
 export function point2(feature: string, name: string, value: unknown): Point2 {
   if (!Array.isArray(value) || value.length !== 2) throw invalid(feature, `${name} must be [x, y]`);
   const [x, y] = value as number[];
-  return [finite(feature, `${name}.x`, x), finite(feature, `${name}.y`, y)];
+  return [coordinate(feature, `${name}.x`, x), coordinate(feature, `${name}.y`, y)];
 }
 
 /** Indices into a list of `count` items: integers, in range, no duplicates, at least one. */
@@ -211,8 +223,8 @@ function insidePolygon(p: P, poly: readonly P[]): boolean {
 function checkLoopShape(feature: string, loop: ProfileLoop, loopIndex: number): void {
   const where = `loop ${loopIndex}`;
   if (loop.kind === 'circle') {
-    finite(feature, `${where} centre x`, loop.center[0]);
-    finite(feature, `${where} centre y`, loop.center[1]);
+    coordinate(feature, `${where} centre x`, loop.center[0]);
+    coordinate(feature, `${where} centre y`, loop.center[1]);
     if (!(loop.radius >= MIN_LENGTH)) throw degenerate(feature, `${where} circle radius must be at least ${MIN_LENGTH} mm`);
     return;
   }

@@ -45,6 +45,8 @@ export interface DecodedHistory {
   mappings: HistoryMapping[];
   /** Input sub-shapes that have no relation at all. Empty means the history is complete. */
   unaccounted: SubshapeAddr[];
+  /** Input sub-shapes the library reported deleted but the result still holds, or that were also modified. Dropped. */
+  contradictions: SubshapeAddr[];
 }
 
 /** TopAbs_ShapeEnum values the contract expresses. Shell, compound and wire are dropped. */
@@ -93,14 +95,17 @@ function decodePairs(list: readonly number[]): { input: number; position: number
 export function decodeHistory(input: DecodeInput): DecodedHistory {
   const { lists, remap } = input;
   const mappings: HistoryMapping[] = [];
-  const touched = new Set<string>();
+  /** Input sub-shapes with a same, modified or generated relation (or a deleted one that was kept). */
+  const accounted = new Set<string>();
+  /** Input sub-shapes with a modified relation. */
+  const modified = new Set<string>();
   const key = (kind: TopoType, i: number, p: number) => `${kind}:${i}:${p}`;
-  const mark = (kind: TopoType, i: number, p: number) => touched.add(key(kind, i, p));
 
   const push = (relation: HistoryMapping['relation'], kind: TopoType, i: number, p: number, to: OutAddr[]) => {
-    if (to.length === 0 && relation !== 'deleted') return;
+    if (to.length === 0) return;
     mappings.push({ relation, from: { input: i, kind, index: p }, to });
-    mark(kind, i, p);
+    accounted.add(key(kind, i, p));
+    if (relation === 'modified') modified.add(key(kind, i, p));
   };
 
   // Same: unchanged sub-shapes, from the library's own IsSame-based lookup.
@@ -132,9 +137,6 @@ export function decodeHistory(input: DecodeInput): DecodedHistory {
   // Generated: new result sub-shapes made from the input. For a boolean these are section edges and vertices.
   for (const r of decodeRecords(lists.generatedIndexed)) push('generated', 'face', r.input, r.position, mapRefs(r.refs));
   for (const r of decodeRecords(lists.edgeGeneratedIndexed)) push('generated', 'edge', r.input, r.position, mapRefs(r.refs));
-  // Deleted: gone from the result.
-  for (const p of decodePairs(lists.deletedIndexed)) push('deleted', 'face', p.input, p.position, []);
-  for (const p of decodePairs(lists.edgeDeletedIndexed)) push('deleted', 'edge', p.input, p.position, []);
 
   if (input.sweep) {
     // The library names the caps of a sweep directly. The profile (input 0 face 0) becomes the first cap.
@@ -144,12 +146,32 @@ export function decodeHistory(input: DecodeInput): DecodedHistory {
     if (last.length > 0) push('generated', 'face', 0, 0, last.map((p) => ({ kind: 'face' as const, index: p })));
   }
 
+  // Deleted. The library's IsDeleted is not reliable for edges: OCCT's BRepFilletAPI_MakeFillet::IsDeleted is
+  // !(faceMap.Contains(F) || IsSplit(F)), and its face map holds faces only, so every edge the builder did not
+  // split reads as deleted, including edges that are still in the result. So a deleted claim is kept only when
+  // the sub-shape is absent from the result (no IsSame match) and has no modified relation. Claims that
+  // contradict the result are dropped and listed in `contradictions`, so they never count as accounted.
+  const contradictions: SubshapeAddr[] = [];
+  const deletedClaims: { kind: TopoType; i: number; p: number }[] = [
+    ...decodePairs(lists.deletedIndexed).map((p) => ({ kind: 'face' as const, i: p.input, p: p.position })),
+    ...decodePairs(lists.edgeDeletedIndexed).map((p) => ({ kind: 'edge' as const, i: p.input, p: p.position })),
+  ];
+  for (const c of deletedClaims) {
+    const unchanged = (c.kind === 'face' ? input.unchangedFaces : input.unchangedEdges)[c.i]?.[c.p] ?? -1;
+    if (unchanged >= 0 || modified.has(key(c.kind, c.i, c.p))) {
+      contradictions.push({ input: c.i, kind: c.kind, index: c.p });
+      continue;
+    }
+    mappings.push({ relation: 'deleted', from: { input: c.i, kind: c.kind, index: c.p }, to: [] });
+    accounted.add(key(c.kind, c.i, c.p));
+  }
+
   const unaccounted: SubshapeAddr[] = [];
   input.inputFaceCounts.forEach((n, i) => {
-    for (let p = 0; p < n; p++) if (!touched.has(key('face', i, p))) unaccounted.push({ input: i, kind: 'face', index: p });
+    for (let p = 0; p < n; p++) if (!accounted.has(key('face', i, p))) unaccounted.push({ input: i, kind: 'face', index: p });
   });
   input.inputEdgeCounts.forEach((n, i) => {
-    for (let p = 0; p < n; p++) if (!touched.has(key('edge', i, p))) unaccounted.push({ input: i, kind: 'edge', index: p });
+    for (let p = 0; p < n; p++) if (!accounted.has(key('edge', i, p))) unaccounted.push({ input: i, kind: 'edge', index: p });
   });
-  return { mappings, unaccounted };
+  return { mappings, unaccounted, contradictions };
 }

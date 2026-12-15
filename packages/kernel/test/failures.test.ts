@@ -7,7 +7,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { KernelSession } from '../src/session.js';
 import { KernelError } from '../src/errors.js';
 import { close, rectProfile } from './helpers.js';
-import type { ShapeToken } from '../src/contract.js';
+import type { KernelOp, ShapeToken } from '../src/contract.js';
 
 let s: KernelSession;
 beforeAll(async () => {
@@ -289,5 +289,78 @@ describe('kernel stays usable', () => {
     close(s.properties(b.shape).volume, 120, 1e-9);
     await s.release(b.shape);
     expect(s.stats().liveHandles).toBe(baseline);
+  });
+});
+
+describe('faulty edges of a failing multi-edge fillet', () => {
+  it('names the failing edge by its body position, not by its place in the request', async () => {
+    const box = await s.run({ op: 'box', x: 20, y: 20, z: 10 }, []);
+    const vertical = box.edges.find((e) => Math.abs(e.fingerprint.centroid[0]) < 1e-6 && Math.abs(e.fingerprint.centroid[1]) < 1e-6 && Math.abs((e.fingerprint.length ?? 0) - 10) < 1e-9)!;
+    // A 20 mm top edge at (10, 0, 10): r = 11 is deeper than the 10 mm side faces it rounds.
+    const topEdge = box.edges.find((e) => e.fingerprint.geom === 'line' && Math.abs(e.fingerprint.centroid[0] - 10) < 1e-6 && Math.abs(e.fingerprint.centroid[1]) < 1e-6 && Math.abs(e.fingerprint.centroid[2] - 10) < 1e-6)!;
+    expect(topEdge.index).not.toBe(1);
+    // The vertical edge is listed first, so the top edge is second in the request: its list index is 1.
+    const err = await failure(() =>
+      s.run(
+        { op: 'fillet', radius: 11, edges: [vertical.index, topEdge.index].map((index) => ({ input: 0, kind: 'edge' as const, index })) },
+        [box.shape],
+      ),
+    );
+    expect(err.reason).toBe('FILLET_FAILED');
+    expect(err.faultyEdges).toEqual([topEdge.index]);
+  });
+
+  it('a four-edge fillet that fails reports only requested edges, by body position, with no repeats', async () => {
+    const box = await s.run({ op: 'box', x: 20, y: 20, z: 10 }, []);
+    const topEdges = box.edges.filter((e) => e.fingerprint.geom === 'line' && Math.abs(e.fingerprint.centroid[2] - 10) < 1e-6 && Math.abs((e.fingerprint.length ?? 0) - 20) < 1e-6);
+    // The four 20 mm edges on the top face: two along x, two along y.
+    expect(topEdges.length).toBe(4);
+    const err = await failure(() =>
+      s.run({ op: 'fillet', radius: 11, edges: topEdges.map((e) => ({ input: 0, kind: 'edge' as const, index: e.index })) }, [box.shape]),
+    );
+    expect(err.reason).toBe('FILLET_FAILED');
+    // Every reported position is one of the requested edges, and no position repeats.
+    expect(err.faultyEdges).toBeDefined();
+    expect(err.faultyEdges!.length).toBeGreaterThan(0);
+    expect(new Set(err.faultyEdges).size).toBe(err.faultyEdges!.length);
+    for (const p of err.faultyEdges!) expect(topEdges.map((e) => e.index)).toContain(p);
+  });
+});
+
+describe('input checks added in review', () => {
+  it('an extrusion direction lying in the profile plane is DEGENERATE_GEOMETRY and leaves no handle behind', async () => {
+    const f = await s.run({ op: 'profileFace', profile: rectProfile(0, 0, 2, 3) }, []);
+    const before = s.stats().liveHandles;
+    const err = await failure(() =>
+      s.run({ op: 'extrude', mode: { kind: 'oneSide', distance: 4, direction: [1, 0, 0] } }, [f.shape]),
+    );
+    expect(err.code).toBe('INVALID_INPUT');
+    expect(err.reason).toBe('DEGENERATE_GEOMETRY');
+    expect(err.message).toContain('profile plane');
+    expect(s.stats().liveHandles).toBe(before);
+  });
+
+  it('an operation name the kernel does not know is INVALID_INPUT', async () => {
+    const err = await failure(() => s.run({ op: 'explode' } as unknown as KernelOp, []));
+    expect(err.code).toBe('INVALID_INPUT');
+    expect(err.message).toContain('explode');
+  });
+
+  it('inputs that are not an array are INVALID_INPUT, not an internal error', async () => {
+    const err = await failure(() => s.run({ op: 'cut' }, 'nope' as unknown as ShapeToken[]));
+    expect(err.code).toBe('INVALID_INPUT');
+    expect(err.reason).toBe('INVALID_INPUT');
+  });
+
+  it('a translation or profile coordinate beyond the 1e6 mm modelling limit is INVALID_INPUT', async () => {
+    const b = await s.run({ op: 'box', x: 1, y: 1, z: 1 }, []);
+    const far = await failure(() => s.run({ op: 'translate', x: 1e7, y: 0, z: 0 }, [b.shape]));
+    expect(far.code).toBe('INVALID_INPUT');
+    expect(far.message).toContain('1000000 mm');
+    const profile = await failure(() =>
+      s.run({ op: 'profileFace', profile: { ...rectProfile(0, 0, 2, 3), outer: { kind: 'path', start: [0, 0], segments: [
+        { kind: 'line', to: [2e6, 0] }, { kind: 'line', to: [2e6, 3] }, { kind: 'line', to: [0, 3] }, { kind: 'line', to: [0, 0] } ] } } }, []),
+    );
+    expect(profile.code).toBe('INVALID_INPUT');
   });
 });

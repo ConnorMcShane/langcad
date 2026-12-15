@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { KernelClient } from '../src/client.js';
 import { createDispatcher, transferablesOf, type Dispatcher } from '../src/dispatch.js';
+import { OcctAdapter } from '../src/occt/adapter.js';
 import { KernelSession } from '../src/session.js';
 import { KernelError } from '../src/errors.js';
 import type { FromWorker, ToWorker, WorkerLike } from '../src/protocol.js';
@@ -24,9 +25,24 @@ class FakeWorker implements WorkerLike {
   readonly #listeners: Record<'message' | 'error', Listener[]> = { message: [], error: [] };
   readonly #dispatcher: Dispatcher;
 
-  constructor() {
+  /** `trapFirstRun` makes the first run reject with a WebAssembly trap, as a corrupt module would. */
+  constructor(options: { trapFirstRun?: boolean } = {}) {
     this.#dispatcher = createDispatcher({
-      createSession: () => KernelSession.create(),
+      createSession: async () => {
+        const session = await KernelSession.create();
+        if (options.trapFirstRun) {
+          const real = session.run.bind(session);
+          let armed = true;
+          (session as unknown as { run: KernelSession['run'] }).run = (op, inputs, o) => {
+            if (armed) {
+              armed = false;
+              return Promise.reject(new WebAssembly.RuntimeError('unreachable'));
+            }
+            return real(op, inputs, o);
+          };
+        }
+        return session;
+      },
       post: (message, transfer = []) => this.#fromWorker(message, transfer),
     });
   }
@@ -62,18 +78,30 @@ class FakeWorker implements WorkerLike {
     this.#listeners[type].push(listener);
   }
 
+  /** Deliver a message to the client as if this worker had sent it, even after it was terminated. */
+  emitRaw(data: unknown): void {
+    for (const l of this.#listeners.message) l({ data });
+  }
+
   /** Simulate the worker dying. */
   crash(message = 'simulated crash'): void {
     for (const l of this.#listeners.error) l({ message });
   }
 }
 
+/** A worker whose postMessage refuses the message, as it does for a value that cannot be cloned. */
+class RefusingWorker extends FakeWorker {
+  override postMessage(): void {
+    throw Object.assign(new Error('[object Object] could not be cloned.'), { name: 'DataCloneError' });
+  }
+}
+
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-function newClient(workers: FakeWorker[] = [], onCrash?: (e: KernelError) => void): KernelClient {
+function newClient(workers: FakeWorker[] = [], onCrash?: (e: KernelError) => void, make: () => FakeWorker = () => new FakeWorker()): KernelClient {
   return new KernelClient({
     createWorker: () => {
-      const w = new FakeWorker();
+      const w = make();
       workers.push(w);
       return w;
     },
@@ -241,5 +269,132 @@ describe('dispatcher', () => {
     const d = createDispatcher({ createSession: () => KernelSession.create(), post: (m) => posted.push(m) });
     d.receive({ type: 'cancel', id: 99 });
     expect(posted).toEqual([{ type: 'cancel-ack', id: 99, cancelled: false }]);
+  });
+});
+
+describe('review fixes: transport and recovery', () => {
+  it('a postMessage that throws fails the request with a typed error, leaves nothing pending, and a later abort sends nothing', async () => {
+    const workers: FakeWorker[] = [];
+    const client = newClient(workers, undefined, () => new RefusingWorker());
+    const ac = new AbortController();
+    const err = await client.run({ op: 'box', x: 1, y: 1, z: 1 }, [], { signal: ac.signal }).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(KernelError);
+    expect((err as KernelError).reason).toBe('INVALID_INPUT');
+    expect((err as KernelError).feature).toBe('run');
+    expect(client.inFlight).toBe(0);
+    ac.abort();
+    expect(workers[0]!.sent.filter((m) => m.type === 'cancel')).toHaveLength(0);
+    await client.dispose();
+  });
+
+  it('importStl on a SharedArrayBuffer view copies it, because a SharedArrayBuffer cannot be transferred', async () => {
+    const workers: FakeWorker[] = [];
+    const client = newClient(workers);
+    const box = await client.run({ op: 'box', x: 20, y: 20, z: 10 }, []);
+    const bytes = await client.exportStl(box.shape, 0.1);
+    const shared = new SharedArrayBuffer(bytes.byteLength);
+    const view = new Uint8Array(shared);
+    view.set(bytes);
+    const token = await client.importStl(view);
+    close((await client.properties(token)).volume, 4000, 1e-6);
+    // The shared bytes are still there for the caller.
+    expect(view.byteLength).toBe(bytes.byteLength);
+    await client.dispose();
+  });
+
+  it('a late ready from a terminated worker cannot change the session id of the current worker', async () => {
+    const workers: FakeWorker[] = [];
+    const client = newClient(workers);
+    await client.run({ op: 'box', x: 1, y: 1, z: 1 }, []);
+    const oldSession = client.sessionId;
+    workers[0]!.crash();
+    expect(client.sessionId).toBe('');
+    await client.run({ op: 'box', x: 1, y: 1, z: 1 }, []);
+    const current = client.sessionId;
+    expect(current).not.toBe(oldSession);
+    // The old worker is still wired to the client. Its late message must be ignored.
+    workers[0]!.emitRaw({ type: 'ready', sessionId: 'stale-session' });
+    expect(client.sessionId).toBe(current);
+    await client.dispose();
+  });
+
+  it('a WebAssembly trap is WORKER_CRASHED: the request fails, the worker is replaced, and the next call works', async () => {
+    const workers: FakeWorker[] = [];
+    const crashes: KernelError[] = [];
+    // Only the first worker traps; its replacement must be healthy.
+    let made = 0;
+    const client = newClient(workers, (e) => crashes.push(e), () => new FakeWorker({ trapFirstRun: made++ === 0 }));
+    const err = await client.run({ op: 'box', x: 2, y: 2, z: 2 }, []).then(() => null, (e: unknown) => e);
+    expect(err).toBeInstanceOf(KernelError);
+    expect((err as KernelError).code).toBe('WORKER_CRASHED');
+    expect(client.crashes).toBe(1);
+    expect(crashes).toHaveLength(1);
+    expect(workers[0]!.terminated).toBe(true);
+    const next = await client.run({ op: 'box', x: 2, y: 2, z: 2 }, []);
+    expect(workers).toHaveLength(2);
+    close((await client.properties(next.shape)).volume, 8, 1e-9);
+    await client.dispose();
+  });
+
+  it('requests queued behind a trapped request are refused as WORKER_CRASHED, not run on the faulty module', async () => {
+    const workers: FakeWorker[] = [];
+    const client = newClient(workers, undefined, () => new FakeWorker({ trapFirstRun: true }));
+    const first = client.run({ op: 'box', x: 1, y: 1, z: 1 }, []).then(() => null, (e: unknown) => e);
+    const second = client.run({ op: 'box', x: 2, y: 2, z: 2 }, []).then(() => null, (e: unknown) => e);
+    const [a, b] = await Promise.all([first, second]);
+    expect((a as KernelError).code).toBe('WORKER_CRASHED');
+    expect((b as KernelError).code).toBe('WORKER_CRASHED');
+    expect(client.crashes).toBe(1);
+    await client.dispose();
+  });
+});
+
+describe('review fixes: worker side', () => {
+  it('after a trap, the dispatcher refuses every later request without running it', async () => {
+    const posted: FromWorker[] = [];
+    let runs = 0;
+    const d = createDispatcher({
+      createSession: async () => {
+        const session = await KernelSession.create();
+        const real = session.run.bind(session);
+        (session as unknown as { run: KernelSession['run'] }).run = (op, inputs, o) => {
+          runs++;
+          if (runs === 1) return Promise.reject(new WebAssembly.RuntimeError('memory access out of bounds'));
+          return real(op, inputs, o);
+        };
+        return session;
+      },
+      post: (m) => posted.push(m),
+    });
+    d.receive({ type: 'request', id: 1, method: 'run', args: [{ op: 'box', x: 1, y: 1, z: 1 }, []] });
+    await new Promise((r) => setTimeout(r, 50));
+    d.receive({ type: 'request', id: 2, method: 'run', args: [{ op: 'box', x: 1, y: 1, z: 1 }, []] });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(runs).toBe(1);
+    const replies = posted.filter((m): m is Extract<FromWorker, { type: 'response' }> => m.type === 'response');
+    expect(replies.map((r) => (r.ok ? 'ok' : r.error.reason))).toEqual(['WORKER_CRASHED', 'WORKER_CRASHED']);
+  });
+
+  it('an OCCT adapter call that traps maps to WORKER_CRASHED with the feature named', async () => {
+    const adapter = await OcctAdapter.create();
+    try {
+      let caught: unknown;
+      try {
+        adapter.run('fillet', () => {
+          throw new WebAssembly.RuntimeError('unreachable');
+        });
+      } catch (e) {
+        caught = e;
+      }
+      expect(caught).toBeInstanceOf(KernelError);
+      expect((caught as KernelError).reason).toBe('WORKER_CRASHED');
+      expect((caught as KernelError).feature).toBe('fillet');
+      expect((caught as KernelError).message).toContain('unreachable');
+    } finally {
+      adapter.dispose();
+    }
   });
 });

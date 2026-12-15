@@ -125,6 +125,11 @@ export class KernelError extends Error {
   }
 }
 
+/** A WebAssembly trap (unreachable, out-of-bounds memory, abort): the module state can no longer be trusted. */
+export function isWasmTrap(e: unknown): boolean {
+  return typeof WebAssembly !== 'undefined' && e instanceof WebAssembly.RuntimeError;
+}
+
 export function isKernelError(e: unknown): e is KernelError {
   return e instanceof KernelError;
 }

@@ -7,13 +7,20 @@ import { OcctAdapter, type Handle, type RawEvolution } from './occt/adapter.js';
 import { KernelError, likelyCauseFor, type KernelReason } from './errors.js';
 import { decodeHistory, type DecodedHistory } from './history.js';
 import { assembleTessellation } from './tessellation.js';
-import { checkProfile, degenerate, invalid, length, nonZeroDistance, point2, unitVec3, vec3 } from './validate.js';
+import { MIN_VOLUME, checkProfile, degenerate, invalid, length, nonZeroDistance, point2, unitVec3, vec3 } from './validate.js';
 import type { HistoryMapping, OutSubshape, TopoType, Fingerprint } from './contract.js';
 import type { ExtrudeMode, PlanarProfile, Properties, ProfileLoop, TessellationResult, Vec3 } from './types.js';
 
 export type { Handle } from './occt/adapter.js';
 
 const SHELL_TOLERANCE = 1e-6;
+/** |direction . normal| below this means the direction is in the profile plane. */
+const PARALLEL_TOL = 1e-9;
+
+/** A result whose volume is not above MIN_VOLUME is flat or empty, whatever the kernel reported. */
+function assertHasVolume(volume: number, feature: string, reason: KernelReason, message: string): void {
+  if (!(Math.abs(volume) > MIN_VOLUME)) throw new KernelError({ reason, feature, message: `${message} (volume ${volume} mm^3)` });
+}
 
 /** The failure reason when an operation leaves no faces at all. */
 const EMPTY_RESULT_REASON: Readonly<Record<'fuse' | 'cut' | 'intersect' | 'fillet' | 'chamfer' | 'shell' | 'unify', KernelReason>> = {
@@ -234,6 +241,10 @@ export class Kernel {
     if (mode.kind === 'oneSide') {
       const d = length('extrude', 'distance', mode.distance);
       const dir = mode.direction ? unitVec3('extrude', 'direction', mode.direction) : n;
+      // A direction in the profile plane sweeps the face into itself: the solid would have no volume.
+      if (Math.abs(dir[0] * n[0] + dir[1] * n[1] + dir[2] * n[2]) < PARALLEL_TOL) {
+        throw degenerate('extrude', 'the direction lies in the profile plane, so the extrusion has no volume');
+      }
       v = [dir[0] * d, dir[1] * d, dir[2] * d];
     } else if (mode.kind === 'symmetric') {
       const d = length('extrude', 'distance', mode.distance);
@@ -266,6 +277,7 @@ export class Kernel {
     if (!this.#occt.isValid(body)) {
       throw new KernelError({ reason: 'INVALID_RESULT', feature, message: 'the swept solid fails validity' });
     }
+    assertHasVolume(this.#occt.volume(body), feature, 'DEGENERATE_GEOMETRY', 'the swept solid has no volume');
     const decoded = this.#decode(feature === 'extrude' ? 'extrude' : 'revolve', raw, [input], s, body, body, true);
     // The side each profile segment swept into: the faces generated from that profile edge.
     const origins: { face: number; origin: string }[] = [];
@@ -304,9 +316,10 @@ export class Kernel {
   fillet(solid: Handle, edgePositions: readonly number[], radius: number, s: Scope): BodyResult {
     const r = length('fillet', 'radius', radius);
     const edges = this.#pick(solid, 'edge', edgePositions, 'fillet', s);
-    const edgeIds = new Map(edges.map((h, i) => [h as number, i]));
+    // Faulty edges come back as the kernel's handles. Map each to its position in the body, not its place in the list.
+    const edgeIds = new Map(edges.map((h, i) => [h as number, edgePositions[i]!]));
     try {
-      const raw = this.#occt.fillet(solid, edges, r, (ids) => ids.map((id) => edgeIds.get(id) ?? -1).filter((i) => i >= 0));
+      const raw = this.#occt.fillet(solid, edges, r, (ids) => ids.map((id) => edgeIds.get(id)).filter((i): i is number => i !== undefined));
       return this.#finishBody(raw, [solid], 'fillet', s, 'fillet');
     } catch (e) {
       throw this.#withSizeHint(e, solid, r, 'fillet');
@@ -316,9 +329,10 @@ export class Kernel {
   chamfer(solid: Handle, edgePositions: readonly number[], distance: number, s: Scope): BodyResult {
     const d = length('chamfer', 'distance', distance);
     const edges = this.#pick(solid, 'edge', edgePositions, 'chamfer', s);
-    const edgeIds = new Map(edges.map((h, i) => [h as number, i]));
+    // Faulty edges come back as the kernel's handles. Map each to its position in the body, not its place in the list.
+    const edgeIds = new Map(edges.map((h, i) => [h as number, edgePositions[i]!]));
     try {
-      const raw = this.#occt.chamfer(solid, edges, d, (ids) => ids.map((id) => edgeIds.get(id) ?? -1).filter((i) => i >= 0));
+      const raw = this.#occt.chamfer(solid, edges, d, (ids) => ids.map((id) => edgeIds.get(id)).filter((i): i is number => i !== undefined));
       return this.#finishBody(raw, [solid], 'chamfer', s, 'chamfer');
     } catch (e) {
       throw this.#withSizeHint(e, solid, d, 'chamfer');
@@ -461,6 +475,7 @@ export class Kernel {
         message: `${operation} left no faces: the result is empty`,
       });
     }
+    assertHasVolume(this.#occt.volume(unwrapped.body), feature, EMPTY_RESULT_REASON[operation], `${operation} left a solid with no volume`);
     if (!this.#occt.isValid(unwrapped.body)) {
       throw new KernelError({ reason: 'INVALID_RESULT', feature, message: `${operation} produced a shape that fails validity` });
     }
