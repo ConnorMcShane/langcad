@@ -26,9 +26,11 @@ export type CommandId =
   | 'panel.left'
   | 'panel.right'
   | 'appearance.theme'
+  | 'edit.undo'
+  | 'edit.redo'
   | 'help.shortcuts';
 
-export type CommandGroup = 'View' | 'Panels' | 'Appearance' | 'Selection' | 'Help';
+export type CommandGroup = 'View' | 'Panels' | 'Appearance' | 'Selection' | 'Edit' | 'Help';
 
 export interface CommandDef {
   id: CommandId;
@@ -38,12 +40,17 @@ export interface CommandDef {
   shortcut?: string;
   /** Normalised key that triggers the command, see keyFromEvent. */
   key?: string;
+  /** A chord with Cmd or Ctrl, normalised as in chordFromEvent, for example "mod+z" or "mod+shift+z". */
+  chord?: string;
   run(): void;
 }
 
 export interface CommandContext {
   store: WorkspaceStoreApi;
   runViewport(command: ViewportCommand): void;
+  /** The document's undo and redo. Commands are no-ops for the document when these are not wired. */
+  undo(): void;
+  redo(): void;
 }
 
 const STANDARD_VIEW_COMMANDS: { id: CommandId; view: StandardView; label: string; key: string }[] = [
@@ -147,6 +154,22 @@ export function createCommands(ctx: CommandContext): CommandDef[] {
       shortcut: 'T',
       key: 't',
       run: () => store.getState().toggleTheme(),
+    },
+    {
+      id: 'edit.undo',
+      label: 'Undo',
+      group: 'Edit',
+      shortcut: 'Cmd+Z',
+      chord: 'mod+z',
+      run: () => ctx.undo(),
+    },
+    {
+      id: 'edit.redo',
+      label: 'Redo',
+      group: 'Edit',
+      shortcut: 'Shift+Cmd+Z',
+      chord: 'mod+shift+z',
+      run: () => ctx.redo(),
     },
     {
       id: 'help.shortcuts',

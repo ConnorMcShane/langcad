@@ -504,3 +504,50 @@ kbd {
   margin: 6px 0 0;
   font-size: var(--fs-xs);
 }
+
+/* Part controls (feature panel): sample, depth and status */
+.part-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 0 14px;
+}
+
+.part-row {
+  display: flex;
+  gap: 8px;
+}
+
+.part-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-sm);
+}
+
+.part-field input {
+  width: 88px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-panel-raised);
+  color: var(--text);
+  font: inherit;
+}
+
+.part-field input[aria-invalid='true'] {
+  border-color: var(--danger, #c0392b);
+}
+
+.part-status,
+.part-error {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+
+.part-error {
+  color: var(--danger, #c0392b);
+}

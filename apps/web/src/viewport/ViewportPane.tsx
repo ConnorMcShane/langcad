@@ -3,6 +3,7 @@ import { useStore } from 'zustand';
 import { MODEL_UNIT } from '@cad/config';
 import { appCommands } from '../commands/app-commands';
 import { commandById, type CommandId } from '../commands/commands';
+import { modelling } from '../modelling/runtime';
 import { describeSelection, type FilterKind } from '../model/selection';
 import { useWorkspace, workspaceStore, type SectionSettings } from '../state/workspace-store';
 import { Icon, type IconName } from '../ui/Icon';
@@ -24,6 +25,7 @@ function installDebugHook(viewport: SceneViewport): () => void {
     pickCanvas: (x: number, y: number) => viewport.pickAt(x, y),
     stats: () => viewport.resourceStats(),
     workspace: () => workspaceStore.getState(),
+    modelling: () => modelling.getState(),
   };
   return () => {
     delete w.__sketchStudio;

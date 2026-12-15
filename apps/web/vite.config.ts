@@ -39,5 +39,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'dev/**/*.test.ts'],
     environment: 'node',
+    // Some tests load the kernel's WASM module and run real operations, which takes seconds.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
   },
 });

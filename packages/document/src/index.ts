@@ -25,7 +25,7 @@ export { emptyDocument, blockWithHolePart, setSampleParameter, SAMPLE_PARAMETERS
 
 export type * from './contracts/kernel';
 export { isKernelFailure, KERNEL_ERROR_CODES, type GeometryKernel } from './contracts/kernel';
-export { isSketchUnsupported, type SketchSolver, type SketchUnsupportedError, type SolveRequest, type SolveResult, type SolveStatus, type SolverEntity, type SolverConstraint, type SolverConstraintKind } from './contracts/solver';
+export { isSketchUnsupported, type SketchSolver, type SketchUnsupportedError, type SolveRequest, type SolveResult, type SolveStatus, type SolverEntity, type SolverConstraint, type SolverConstraintKind, type SolverPointSel } from './contracts/solver';
 
 export { serializeProject, parseProject, documentChecksum, PROJECT_FORMAT, PROJECT_FORMAT_VERSION, ProjectFileError, type ProjectEnvelope, type ProjectFileErrorCode } from './persistence/envelope';
 export { MemoryProjectStore, type ProjectStore, type ProjectRecord, type ProjectSummary, type AutosaveRecord, type SnapshotRecord, type SnapshotSummary } from './persistence/project-store';
