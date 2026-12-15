@@ -9,7 +9,7 @@ import { useStore } from 'zustand';
 import type { Feature, Id } from '@cad/document';
 import { modelling } from '../../modelling/runtime';
 import { bodyCatalog } from '../../viewport/body-catalog';
-import { deleteWarning, dependencyNames, faceSelectionsOf, featureIcon, featureRows, owningFeature, selectionsForRefs, type FeatureRow } from '../../modelling/feature-model';
+import { deleteWarning, dependencyNames, faceSelectionsOf, featureIcon, featureRows, owningFeature, type FeatureRow } from '../../modelling/feature-model';
 import type { TopologyKeys } from '../../model/selection';
 import { draftFromFeature } from '../../modelling/feature-forms';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
@@ -74,14 +74,7 @@ export function FeatureTree() {
     if (!dialogKindOf(feature.kind)) return;
     const draft = draftFromFeature(feature);
     if (!draft) return;
-    const pick = pickKindOf(feature.kind);
-    const initial =
-      feature.kind === 'fillet' || feature.kind === 'chamfer'
-        ? selectionsForRefs(feature.edges, 'edge', bodyKeys())
-        : feature.kind === 'shell'
-          ? selectionsForRefs(feature.openFaces, 'face', bodyKeys())
-          : [];
-    openFeatureDialog({ mode: 'edit', featureId: feature.id }, pick, initial);
+    openFeatureDialog({ mode: 'edit', featureId: feature.id }, pickKindOf(feature.kind));
   };
 
   const toggleSuppressed = async (feature: Feature) => {

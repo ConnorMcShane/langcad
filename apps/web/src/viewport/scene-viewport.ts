@@ -256,7 +256,9 @@ export class SceneViewport {
         const s = this.store.getState();
         // A dialog that waits for picks adds to the selection, and only items of the kind it asked for.
         if (s.pickKind !== null) {
-          if (item && (item.kind === s.pickKind)) s.toggleSelected(item);
+          // Picks go to the dialog, and only on the input body: the result has its own topology.
+          if (!item || item.kind !== s.pickKind || item.key === undefined || s.dialogResultShown) return;
+          s.togglePick({ kind: item.kind, bodyId: item.bodyId, index: item.index, key: item.key });
           return;
         }
         if (additive) {
@@ -693,6 +695,10 @@ export class SceneViewport {
   }
 
   private onStoreChange(next: WorkspaceStore, prev: WorkspaceStore): void {
+    if (next.dialogPicks !== prev.dialogPicks || next.dialogResultShown !== prev.dialogResultShown || next.pickKind !== prev.pickKind) {
+      this.applyHighlights();
+      this.invalidate();
+    }
     if (next.originPlanes !== prev.originPlanes) {
       this.origin.setPlanesMode(next.originPlanes);
       this.invalidate();
@@ -847,7 +853,10 @@ export class SceneViewport {
     // markers appear just for hovered or selected bodies and vertices.
     const f = s.selectionFilter;
     const showVertices = f.vertex && !f.face && !f.edge && !f.body;
-    const result = buildHighlights(s.selection, s.hover, () => showVertices);
+    // A dialog's picks are highlighted on the input body, which is the body shown while they can be changed.
+    const picked: SelectionItem[] =
+      s.pickKind !== null && !s.dialogResultShown ? s.dialogPicks.map((p) => ({ kind: p.kind, bodyId: p.bodyId, index: p.index, key: p.key })) : [];
+    const result = buildHighlights(picked.length > 0 ? [...s.selection, ...picked] : s.selection, s.hover, () => showVertices);
     for (const [id, rec] of this.bodies) {
       rec.visual.applyHighlight(result.bodies.get(id) ?? NO_HIGHLIGHT);
     }

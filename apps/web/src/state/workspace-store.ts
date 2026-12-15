@@ -9,6 +9,7 @@ import {
   type FilterKind,
   type SelectionFilter,
   type SelectionItem,
+  type TopoPick,
 } from '../model/selection';
 
 export type Theme = 'dark' | 'light';
@@ -68,6 +69,13 @@ export interface WorkspaceState {
   featureDialog: FeatureDialogState | null;
   /** Transient. While a dialog waits for picks, the kind of item a viewport click adds. Null otherwise. */
   pickKind: PickKind | null;
+  /**
+   * Transient. The picks of the open dialog, kept apart from the selection so a preview that consumes an edge does not
+   * drop it. Each pick is a key in the input body; the dialog resolves it when it builds.
+   */
+  dialogPicks: readonly TopoPick[];
+  /** Transient. Whether an open dialog shows its result (picks are then not shown or changed). */
+  dialogResultShown: boolean;
   /** Transient. The feature highlighted in the tree (picked there, or owning the selected face or edge). */
   featureSelection: string | null;
   /** Transient. Bodies hidden with their tree toggle. Hidden bodies are not drawn and cannot be picked. */
@@ -100,6 +108,10 @@ export interface WorkspaceActions {
   /** Replaces the selection with the given items, in order. */
   selectItems(items: readonly SelectionItem[]): void;
   setFeatureSelection(featureId: string | null): void;
+  /** Adds a pick, or removes it when the same edge or face is already picked. */
+  togglePick(pick: TopoPick): void;
+  setDialogPicks(picks: readonly TopoPick[]): void;
+  setDialogResultShown(shown: boolean): void;
   setBodyVisible(bodyId: string, visible: boolean): void;
 }
 
@@ -134,6 +146,8 @@ export function initialWorkspaceState(): WorkspaceState {
     originPlanes: 'auto',
     featureDialog: null,
     pickKind: null,
+    dialogPicks: [],
+    dialogResultShown: false,
     featureSelection: null,
     hiddenBodies: [],
   };
@@ -201,9 +215,21 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
         setSection: (patch) => set((s) => ({ section: { ...s.section, ...sanitiseSection(patch, s.section) } })),
         setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
         setOriginPlanes: (originPlanes) => set({ originPlanes }),
-        setFeatureDialog: (featureDialog) => set((s) => ({ featureDialog, pickKind: featureDialog === null ? null : s.pickKind })),
+        setFeatureDialog: (featureDialog) =>
+          set((s) =>
+            featureDialog === null
+              ? { featureDialog, pickKind: null, dialogPicks: [], dialogResultShown: false }
+              : { featureDialog, pickKind: s.pickKind },
+          ),
         setPickKind: (pickKind) => set({ pickKind }),
         selectItems: (items) => set({ selection: [...items] }),
+        togglePick: (pick) =>
+          set((s) => {
+            const same = (p: TopoPick) => p.kind === pick.kind && p.bodyId === pick.bodyId && p.key === pick.key;
+            return { dialogPicks: s.dialogPicks.some(same) ? s.dialogPicks.filter((p) => !same(p)) : [...s.dialogPicks, pick] };
+          }),
+        setDialogPicks: (dialogPicks) => set({ dialogPicks: [...dialogPicks] }),
+        setDialogResultShown: (dialogResultShown) => set({ dialogResultShown }),
         setFeatureSelection: (featureSelection) => set((s) => (s.featureSelection === featureSelection ? s : { featureSelection })),
         setBodyVisible: (bodyId, visible) =>
           set((s) => {

@@ -27,10 +27,14 @@ import {
 } from '@cad/document';
 import { formatMm } from './length-input';
 
-/** A body and a topology index picked in the viewport. The reference is made from it when the dialog builds. */
+/**
+ * A body and a topology pick of its input. The key is the stable topology key; the reference is made from it when the
+ * dialog builds, against the input body, so the pick holds after the preview has consumed the edge.
+ */
 export interface Pick {
   readonly bodyId: Id;
   readonly index: number;
+  readonly key: string;
 }
 
 /** Field name to the message shown beside it. Field names match the dialog's inputs. */

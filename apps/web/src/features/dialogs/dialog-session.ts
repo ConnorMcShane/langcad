@@ -6,7 +6,7 @@ import type { FeatureDialogState, PickKind } from '../../state/workspace-store';
 
 import { workspaceStore } from '../../state/workspace-store';
 import { modelling } from '../../modelling/runtime';
-import type { FilterKind, SelectionFilter, SelectionItem } from '../../model/selection';
+import type { FilterKind, SelectionFilter } from '../../model/selection';
 
 /** The kind of item a dialog's viewport picks: edges for fillet and chamfer, faces for shell, none for the rest. */
 export function pickKindOf(kind: string): PickKind | null {
@@ -18,7 +18,7 @@ export function pickKindOf(kind: string): PickKind | null {
 let savedFilter: SelectionFilter | null = null;
 
 /** Opens a dialog. Any dialog that is already open is closed first. */
-export function openFeatureDialog(dialog: FeatureDialogState, pick: PickKind | null, initialSelection: readonly SelectionItem[] = []): void {
+export function openFeatureDialog(dialog: FeatureDialogState, pick: PickKind | null): void {
   if (workspaceStore.getState().featureDialog) closeFeatureDialog();
   const s = workspaceStore.getState();
   if (pick) {
@@ -27,7 +27,6 @@ export function openFeatureDialog(dialog: FeatureDialogState, pick: PickKind | n
     const next: SelectionFilter = { face: only === 'face', edge: only === 'edge', vertex: false, body: false };
     workspaceStore.setState({ selectionFilter: next });
   }
-  workspaceStore.getState().selectItems(initialSelection);
   workspaceStore.getState().setFeatureDialog(dialog);
   workspaceStore.getState().setPickKind(pick);
 }
@@ -37,6 +36,7 @@ export function closeFeatureDialog(): void {
   const s = workspaceStore.getState();
   if (!s.featureDialog && s.pickKind === null) return;
   modelling.discardPreview();
+  modelling.endInput();
   if (savedFilter) {
     workspaceStore.setState({ selectionFilter: savedFilter });
     savedFilter = null;

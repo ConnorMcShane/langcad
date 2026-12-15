@@ -1,7 +1,8 @@
 // The feature dialog, shown at the top of the left panel the way Onshape shows its feature editors. One component serves
 // extrude, revolve, fillet, chamfer and shell, for a new feature or an edit. While it is open:
 //   - every valid change is previewed in the viewport (the modelling layer draws it, the dialog only asks for it);
-//   - picks come from the viewport selection (edges or faces, as the kind needs) and are listed with a remove button;
+//   - picks are the dialog's own list (edges or faces, as the kind needs), made by clicking the input body; each is listed
+//     with Show and Remove, and it is kept by key so a preview that consumes it does not lose it;
 //   - OK commits the preview as one undo step; Cancel, Escape and a click on the dialog's close button discard it.
 // Every number field takes an expression, a parameter name or a number with a unit (see feature-forms.ts).
 
@@ -35,7 +36,7 @@ import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
 import { bodyCatalog } from '../../viewport/body-catalog';
 import { closeFeatureDialog, pickKindOf } from './dialog-session';
-import type { SelectionItem } from '../../model/selection';
+import type { TopoPick } from '../../model/selection';
 import type { FeatureDialogState } from '../../state/workspace-store';
 
 const PREVIEW_DELAY_MS = 180;
@@ -60,8 +61,6 @@ export function FeatureDialog() {
   const paramValues = useStore(modelling.store, (s) => s.paramValues);
   const preview = useStore(modelling.store, (s) => s.preview);
   const bodies = useStore(modelling.store, (s) => s.bodies);
-  const selection = useWorkspace((s) => s.selection);
-  const pick = dialog ? (dialog.mode === 'create' ? pickKindOf(dialog.kind) : null) : null;
 
   // A session is made once per opening of the dialog (the dialog object changes when it opens).
   const current = useMemo(() => (dialog ? makeSession(dialog, modelling.getState().document) : null), [dialog]);
@@ -89,8 +88,7 @@ export function FeatureDialog() {
       paramValues={paramValues}
       preview={preview}
       bodies={bodies}
-      selection={selection}
-      pick={pick}
+      pick={pickKindOf(current.kind)}
     />
   );
 }
@@ -119,38 +117,76 @@ interface BodyProps {
   paramValues: ReturnType<typeof modelling.getState>['paramValues'];
   preview: ReturnType<typeof modelling.getState>['preview'];
   bodies: ReturnType<typeof modelling.getState>['bodies'];
-  selection: readonly SelectionItem[];
   pick: 'edge' | 'face' | null;
 }
 
-function DialogBody({ session, doc, sketches, paramValues, preview, bodies, selection, pick }: BodyProps) {
+type InputState = { readonly status: 'loading' } | { readonly status: 'ready' } | { readonly status: 'failed'; readonly message: string };
+
+function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick }: BodyProps) {
   const [draft, setDraft] = useState<FeatureDraft>(session.initial);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [busyOk, setBusyOk] = useState(false);
+  const [input, setInput] = useState<InputState>(pick ? { status: 'loading' } : { status: 'ready' });
+  // A feature that picks shows its input body first, so its picks can be made on the body they refer to. The result
+  // is one click away and is what OK applies.
+  const [resultView, setResultView] = useState(false);
+  const showResult = pick ? resultView : true;
+  const dialogPicks = useWorkspace((s) => s.dialogPicks);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const seq = useRef(0);
   const titleId = 'dialog-title';
+  const inputReady = input.status === 'ready';
 
   const env = useMemo(() => envFromValues(doc, paramValues), [doc, paramValues]);
-  const picks: Pick[] = useMemo(() => {
-    if (!pick) return [];
-    return selection.flatMap((i) => (isTopo(i) && i.kind === pick ? [{ bodyId: i.bodyId, index: i.index }] : []));
-  }, [pick, selection]);
+  const picks: TopoPick[] = useMemo(() => (pick ? dialogPicks.filter((p) => p.kind === pick) : []), [pick, dialogPicks]);
 
   const ctx: BuildContext = {
     doc,
     featureId: session.featureId,
     env,
-    refOf: (p, kind) => modelling.topoRef(p.bodyId, kind, p.index),
+    refOf: (p, kind) => modelling.inputTopoRef(p.bodyId, kind, p.key),
   };
   const result = buildDraft(draft, picks, ctx);
   const errors: FieldErrors = result.ok ? {} : result.errors;
 
+  // Load the input body once per opening. An edited feature starts with the picks it stored.
+  useEffect(() => {
+    if (!pick) return;
+    let cancelled = false;
+    const original = session.editing ? session.original : null;
+    void modelling.beginInput(original ? original.id : null).then((res) => {
+      if (cancelled) return;
+      if (!res.ok) {
+        setInput({ status: 'failed', message: res.message });
+        return;
+      }
+      const refs = original && 'openFaces' in original ? original.openFaces : original && 'edges' in original ? original.edges : [];
+      workspaceStore.getState().setDialogPicks(modelling.inputPicksFor(pick, refs));
+      setInput({ status: 'ready' });
+    });
+    return () => {
+      cancelled = true;
+    };
+    // Opened once per dialog session; the session is replaced when the dialog opens again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The viewport shows the input or the result, as the user chose. Picks belong to the input view only.
+  useEffect(() => {
+    if (!pick) return;
+    workspaceStore.getState().setDialogResultShown(showResult);
+    modelling.setResultShown(showResult);
+  }, [pick, showResult]);
+
   // Live preview: each valid change is shown after a short pause. A change that is not valid discards the preview,
   // so the viewport never shows a result the dialog does not describe.
-  const draftKey = JSON.stringify(draft) + '|' + picks.map((p) => `${p.bodyId}:${p.index}`).join(',');
+  const draftKey = JSON.stringify(draft) + '|' + picks.map((p) => `${p.bodyId}:${p.key}`).join(',');
   useEffect(() => {
+    if (!inputReady) return;
     if (timer.current) clearTimeout(timer.current);
+    const mine = ++seq.current;
     timer.current = setTimeout(() => {
+      if (mine !== seq.current) return;
       const r = buildDraft(draft, picks, ctx);
       if (!r.ok) {
         modelling.discardPreview();
@@ -163,7 +199,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, sele
     };
     // The preview depends on the draft and the picks. The context is rebuilt on each render and is read here on purpose.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftKey, env]);
+  }, [draftKey, env, inputReady]);
 
   const update = (patch: Partial<FeatureDraft>) => {
     setSubmitError(null);
@@ -171,7 +207,10 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, sele
   };
 
   const ok = async () => {
-    if (busyOk) return;
+    if (busyOk || !inputReady) return;
+    // OK takes what is typed now: a pending live preview is cancelled, not allowed to run after this one.
+    if (timer.current) clearTimeout(timer.current);
+    seq.current++;
     if (!result.ok) {
       setSubmitError(result.message);
       return;
@@ -179,7 +218,8 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, sele
     setBusyOk(true);
     setSubmitError(null);
     try {
-      const out = await modelling.preview(previewLabel(session), changeFor(session, result.feature));
+      let out = await modelling.preview(previewLabel(session), changeFor(session, result.feature));
+      if (out.status === 'superseded') out = await modelling.preview(previewLabel(session), changeFor(session, result.feature));
       if (out.status === 'unchanged') {
         closeFeatureDialog();
         return;
@@ -232,6 +272,25 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, sele
         </h2>
       </header>
 
+      {pick ? (
+        <div className="view-toggle" role="radiogroup" aria-label="Viewport shows">
+          <label className={`view-choice ${showResult ? '' : 'is-selected'}`}>
+            <input type="radio" name="dialog-view" checked={!showResult} onChange={() => setResultView(false)} data-testid="view-input" />
+            Input
+          </label>
+          <label className={`view-choice ${showResult ? 'is-selected' : ''}`}>
+            <input type="radio" name="dialog-view" checked={showResult} onChange={() => setResultView(true)} data-testid="view-result" />
+            Result
+          </label>
+        </div>
+      ) : null}
+
+      {input.status === 'failed' ? (
+        <p className="dialog-error" role="alert" data-testid="input-error">
+          {input.message}
+        </p>
+      ) : null}
+
       <div className="dialog-fields">
         <TextField label="Name" testId="dialog-name" value={draft.name} onChange={(v) => update({ name: v })} error={errors.name} />
 
@@ -243,7 +302,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, sele
         ) : null}
         {draft.kind === 'fillet' || draft.kind === 'chamfer' ? (
           <>
-            <PickList title="Edges" kind="edge" items={selection} picks={picks} error={errors.edges} doc={doc} />
+            <PickList title="Edges" kind="edge" picks={picks} error={errors.edges} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
             <ScalarField
               label={draft.kind === 'fillet' ? 'Radius' : 'Distance'}
               testId="field-size"
@@ -257,7 +316,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, sele
         ) : null}
         {draft.kind === 'shell' ? (
           <>
-            <PickList title="Open faces" kind="face" items={selection} picks={picks} error={errors.faces} doc={doc} />
+            <PickList title="Open faces" kind="face" picks={picks} error={errors.faces} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
             <ScalarField label="Thickness" testId="field-thickness" text={(draft as ShellDraft).thickness} dim={LENGTH} env={env} error={errors.thickness} onChange={(v) => update({ thickness: v } as Partial<ShellDraft>)} />
             <p className="field-note">Direction: inward. The wall grows into the solid. Outward shelling is not available yet.</p>
           </>
@@ -637,24 +696,32 @@ function ProfileList({
   );
 }
 
-/** The viewport picks shown as a list, each with a remove button. The count says how many are needed. */
+/** Shows a pick in the viewport: switches to the input view, then highlights it. */
+function showPick(pick: TopoPick, setResultView: (v: boolean) => void): void {
+  setResultView(false);
+  workspaceStore.getState().select({ kind: pick.kind, bodyId: pick.bodyId, index: pick.index, key: pick.key });
+}
+
+/** The picks of the dialog as a list, each with Show and Remove. The count says how many are picked. */
 function PickList({
   title,
   kind,
-  items: selection,
   picks,
   error,
   doc,
+  resultShown,
+  onShow,
 }: {
   title: string;
   kind: 'edge' | 'face';
-  items: readonly SelectionItem[];
-  picks: readonly Pick[];
+  picks: readonly TopoPick[];
   error?: string | undefined;
   doc: ReturnType<typeof modelling.getState>['document'];
+  resultShown: boolean;
+  onShow: (pick: TopoPick) => void;
 }) {
-  const items = selection.filter((i): i is TopoSelection => isTopo(i) && i.kind === kind);
   const noun = kind === 'edge' ? 'edge' : 'face';
+  const word = kind === 'edge' ? 'Edge' : 'Face';
   return (
     <fieldset className="dialog-fieldset">
       <legend>
@@ -662,29 +729,35 @@ function PickList({
       </legend>
       {picks.length === 0 ? (
         <p className="field-hint" data-testid={`${kind}-empty`}>
-          Click {noun}s in the viewport to pick them. Click a picked {noun} again to remove it.
+          {resultShown ? `Switch to Input to pick ${noun}s.` : `Click ${noun}s in the viewport to pick them. Click a picked ${noun} again to remove it.`}
         </p>
       ) : (
         <ul className="pick-list" aria-label={`Picked ${title.toLowerCase()}`}>
-          {items.map((item) => (
-            <li key={`${item.bodyId}:${item.kind}:${item.index}`} className="pick-item">
+          {picks.map((p, n) => (
+            <li key={p.key} className="pick-item">
               <span>
-                {kind === 'edge' ? 'Edge' : 'Face'} {item.index + 1} on {bodyName(doc, item.bodyId)}
-                <span className="muted"> · {describeTopology(item)}</span>
+                {word} {p.index + 1} on {bodyName(doc, p.bodyId)}
+                {resultShown ? null : <span className="muted"> · {describeTopology(p)}</span>}
               </span>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={`Remove ${noun} ${item.index + 1}`}
-                data-testid={`remove-${kind}-${item.index}`}
-                onClick={() => workspaceStore.getState().toggleSelected(item)}
-              >
-                <Icon name="close" size={12} />
-              </button>
+              <span className="pick-actions">
+                <button type="button" className="link-button" aria-label={`Show ${noun} ${p.index + 1} in the viewport`} data-testid={`show-${kind}-${n}`} onClick={() => onShow(p)}>
+                  Show
+                </button>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={`Remove ${noun} ${p.index + 1}`}
+                  data-testid={`remove-${kind}-${n}`}
+                  onClick={() => workspaceStore.getState().togglePick(p)}
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </span>
             </li>
           ))}
         </ul>
       )}
+      {resultShown && picks.length > 0 ? <p className="field-note">The result is shown. Switch to Input to change these {noun}s.</p> : null}
       {error ? (
         <p className="field-error" role="alert" data-testid={`${kind}-error`}>
           {error}
@@ -694,24 +767,15 @@ function PickList({
   );
 }
 
-type TopoSelection = Extract<SelectionItem, { kind: 'edge' | 'face' }>;
-
-function isTopo(item: SelectionItem): item is TopoSelection {
-  return item.kind === 'edge' || item.kind === 'face';
-}
-
-/** A short description of a picked face or edge, from the shown body's descriptors. */
-function describeTopology(item: TopoSelection): string {
+/** A short description of a picked face or edge, from the shown body's descriptors. Only meaningful on the input view. */
+function describeTopology(item: TopoPick): string {
   const mesh = bodyCatalog.getState().bodies[item.bodyId];
   if (!mesh) return 'not shown';
   if (item.kind === 'edge') {
     const e = mesh.edges[item.index];
     return e ? `${e.descriptor.curve === 'line' ? 'straight' : e.descriptor.curve} edge` : 'edge';
   }
-  if (item.kind === 'face') {
-    const f = mesh.faces[item.index];
-    return f ? `${f.descriptor.surface} face` : 'face';
-  }
-  return '';
+  const f = mesh.faces[item.index];
+  return f ? `${f.descriptor.surface} face` : 'face';
 }
 

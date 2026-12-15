@@ -38,6 +38,7 @@
 //   dispose()                      removes the bodies, releases the tokens and stops the worker
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { TopoPick } from '../model/selection';
 import {
   BodyRevisions,
   DocumentStore,
@@ -192,6 +193,19 @@ export interface ModellingController {
   undo(): Promise<boolean>;
   redo(): Promise<boolean>;
   topoRef(bodyId: Id, kind: 'face' | 'edge', index: number): TopoRef | undefined;
+  /**
+   * Opens the input view for a dialog: the bodies just before the feature (the committed model when featureId is null,
+   * the model with the feature and everything after it removed otherwise). Resolves with an error when it cannot be built.
+   */
+  beginInput(featureId: Id | null): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
+  /** Closes the input view. The committed model is shown again. */
+  endInput(): void;
+  /** Shows the result of the active preview (true) or the input bodies (false). */
+  setResultShown(shown: boolean): void;
+  /** A topology reference for a pick of the input body, by its key. Undefined when the key is not in the input. */
+  inputTopoRef(bodyId: Id, kind: 'face' | 'edge', key: string): TopoRef | undefined;
+  /** The picks in the input body that match stored references (used to show a feature's edges when it is edited). */
+  inputPicksFor(kind: 'face' | 'edge', refs: readonly TopoRef[]): TopoPick[];
   settled(): Promise<void>;
   reportKernelCrash(): void;
   dispose(): Promise<void>;
@@ -265,6 +279,12 @@ export function createModellingController(options: ModellingOptions): ModellingC
   let wanted = new Map<Id, BodyState>();
   /** The last committed run whose bodies were shown. A discarded preview returns to it. */
   let committedBodies = new Map<Id, BodyState>();
+  /** The bodies a dialog picks from: the model just before its feature. Null when no dialog is open. */
+  let inputBodies: Map<Id, BodyState> | null = null;
+  /** The bodies of the active preview, or null when there is none. */
+  let previewBodies: Map<Id, BodyState> | null = null;
+  /** Whether the result is on screen. Dialogs show the input until the user asks for the result. */
+  let resultShown = true;
   /** Bodies on screen. */
   const shown = new Map<Id, Shown>();
   /** Tessellations in progress, by body id, each for one state. */
@@ -386,6 +406,12 @@ export function createModellingController(options: ModellingOptions): ModellingC
     }
   };
 
+  /** Shows the bodies the current view calls for: the input while a dialog is picking, else the result, else the committed model. */
+  const refreshDisplay = () => {
+    if (inputBodies && !resultShown) showBodies(inputBodies);
+    else showBodies(previewBodies ?? committedBodies);
+  };
+
   /** Makes `next` the set of bodies on screen: removes the ones that left, and tessellates the ones whose state is new. */
   const showBodies = (next: Map<Id, BodyState>) => {
     wanted = next;
@@ -416,7 +442,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
       paramIssues,
       rebuildCancelled: false,
     });
-    showBodies(committedBodies);
+    refreshDisplay();
   };
 
   const unsubscribe = store.subscribe((event: StoreEvent) => {
@@ -429,7 +455,8 @@ export function createModellingController(options: ModellingOptions): ModellingC
       // A preview dropped by the store (an edit, undo or load replaced it) puts the committed model back.
       if (event.preview === null && !committing && ctl.getState().preview !== null) {
         patch({ preview: null });
-        showBodies(committedBodies);
+        previewBodies = null;
+        refreshDisplay();
       }
       return;
     }
@@ -495,7 +522,8 @@ export function createModellingController(options: ModellingOptions): ModellingC
         const p = await store.preview(label, 'user', change);
         if (p === null) {
           patch({ preview: null });
-          showBodies(committedBodies);
+          previewBodies = null;
+          refreshDisplay();
           return { status: 'unchanged' };
         }
         const error = firstError(p.run);
@@ -508,7 +536,8 @@ export function createModellingController(options: ModellingOptions): ModellingC
         };
         patch({ preview: state });
         // A failing preview keeps the committed model on screen; a valid one shows its own bodies.
-        showBodies(p.run.current.status === 'ok' ? new Map(p.run.current.bodies) : committedBodies);
+        previewBodies = p.run.current.status === 'ok' ? new Map(p.run.current.bodies) : committedBodies;
+        refreshDisplay();
         return { status: 'shown', preview: state };
       } catch (err) {
         if (err instanceof EditError && err.code === 'PREVIEW_SUPERSEDED') return { status: 'superseded' };
@@ -528,6 +557,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
       const ok = await call(() => store.commit(active.id));
       committing = false;
       patch({ preview: null });
+      previewBodies = null;
       await settled();
       if (ok) return { ok: true };
       const e = ctl.getState().error;
@@ -538,7 +568,8 @@ export function createModellingController(options: ModellingOptions): ModellingC
       if (ctl.getState().preview === null && store.pendingPreview === null) return;
       if (store.pendingPreview) store.discard(store.pendingPreview.id);
       patch({ preview: null });
-      showBodies(committedBodies);
+      previewBodies = null;
+      refreshDisplay();
     },
 
     cancelRebuild() {
@@ -547,6 +578,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
       if (store.pendingPreview) {
         store.discard(store.pendingPreview.id);
         patch({ preview: null });
+        previewBodies = null;
       }
       // The committed run is superseded at its next kernel call, so it is not retried on the new worker. Then the
       // worker is stopped, which fails its request at once.
@@ -665,6 +697,76 @@ export function createModellingController(options: ModellingOptions): ModellingC
     topoRef(bodyId, kind, index) {
       const state = wanted.get(bodyId);
       return state ? topoRefTo(state.tracked, kind, index) : undefined;
+    },
+
+    async beginInput(featureId) {
+      if (disposed) return { ok: false, message: 'The model is closed.' };
+      if (store.pendingPreview) {
+        store.discard(store.pendingPreview.id);
+        previewBodies = null;
+        patch({ preview: null });
+      }
+      if (featureId === null) {
+        inputBodies = new Map(committedBodies);
+      } else {
+        const idx = store.document.features.findIndex((f) => f.id === featureId);
+        if (idx < 0) return { ok: false, message: 'This feature no longer exists.' };
+        busyCalls++;
+        refreshBusy();
+        try {
+          // The model with this feature and the ones after it removed. Its bodies are the input of the feature.
+          const p = await store.preview('Show input', 'user', (doc) => ({ ...doc, features: doc.features.slice(0, idx) }));
+          if (p === null) {
+            inputBodies = new Map(committedBodies);
+          } else {
+            store.discard(p.id);
+            if (p.run.current.status !== 'ok') {
+              return { ok: false, message: 'Features before this one do not build, so the body it works on cannot be shown.' };
+            }
+            inputBodies = new Map(p.run.current.bodies);
+          }
+        } catch (err) {
+          return { ok: false, message: errorMessage(err).message };
+        } finally {
+          busyCalls--;
+          refreshBusy();
+        }
+      }
+      resultShown = false;
+      refreshDisplay();
+      return { ok: true };
+    },
+
+    endInput() {
+      inputBodies = null;
+      resultShown = true;
+      refreshDisplay();
+    },
+
+    setResultShown(shown) {
+      resultShown = shown;
+      refreshDisplay();
+    },
+
+    inputTopoRef(bodyId, kind, key) {
+      const state = inputBodies?.get(bodyId);
+      const index = state?.tracked.items.find((i) => i.kind === kind && i.key === key)?.index;
+      return state && index !== undefined ? topoRefTo(state.tracked, kind, index) : undefined;
+    },
+
+    inputPicksFor(kind, refs) {
+      const out: TopoPick[] = [];
+      if (!inputBodies) return out;
+      for (const ref of refs) {
+        for (const [bodyId, state] of inputBodies) {
+          const item = state.tracked.items.find((i) => i.kind === kind && i.key === ref.key);
+          if (item) {
+            out.push({ kind, bodyId, index: item.index, key: item.key });
+            break;
+          }
+        }
+      }
+      return out;
     },
 
     settled,

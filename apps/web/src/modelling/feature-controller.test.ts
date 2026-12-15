@@ -154,6 +154,38 @@ describe('controller: previews', () => {
   });
 });
 
+describe('controller: input picks', () => {
+  it('a pick is a key in the input body: it still names the same edge after a fillet on that edge previews', async () => {
+    const h = await sampleHarness();
+    const input = await h.ctl.beginInput(null);
+    expect(input.ok).toBe(true);
+    await waitFor(() => shownMesh(h, 'f1') !== undefined, 'the input body');
+    const mesh = shownMesh(h, 'f1')!;
+    const key = mesh.edges[0]!.key!;
+    expect(key).toBeTruthy();
+
+    // The reference is made from the input body, by key, before the preview exists.
+    const ref = h.ctl.inputTopoRef('f1', 'edge', key);
+    expect(ref).toBeDefined();
+    expect(ref!.key).toBe(key);
+
+    // A fillet on that edge is previewed. The edge is gone from the result, but the pick still resolves on the input.
+    const fillet: FilletFeature = { id: 'fx', name: 'Fillet X', kind: 'fillet', target: 'f1', edges: [ref!], radius: { expr: '1 mm' }, suppressed: false };
+    const out = await h.ctl.preview('Fillet X', (d) => addFeature(d, fillet));
+    expect(out.status).toBe('shown');
+    expect(h.ctl.inputTopoRef('f1', 'edge', key)?.key).toBe(key);
+
+    // Showing the result does not change which edge the pick means.
+    h.ctl.setResultShown(true);
+    expect(h.ctl.inputTopoRef('f1', 'edge', key)?.key).toBe(key);
+    h.ctl.setResultShown(false);
+    await h.ctl.preview('Fillet X', (d) => addFeature(d, fillet));
+    h.ctl.endInput();
+    h.ctl.discardPreview();
+    expect(h.ctl.inputTopoRef('f1', 'edge', key)).toBeUndefined();
+  });
+});
+
 describe('controller: features', () => {
   it('renames, suppresses and unsuppresses a feature, each as one undo step', async () => {
     const h = await sampleHarness();

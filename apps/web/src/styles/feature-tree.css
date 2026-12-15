@@ -717,3 +717,53 @@
 .dialog-footer .btn {
   min-width: 72px;
 }
+
+/* Input and Result: which body the viewport shows while a feature dialog is open. */
+.view-toggle {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+}
+
+.view-choice {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: calc(var(--radius) - 1px);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.view-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.view-choice.is-selected {
+  background: var(--bg-active);
+  color: var(--text);
+}
+
+.view-choice:focus-within {
+  box-shadow: var(--focus-ring);
+}
+
+.pick-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.pick-item > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

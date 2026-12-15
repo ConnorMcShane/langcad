@@ -111,7 +111,7 @@ describe('revolve', () => {
 });
 
 describe('fillet, chamfer and shell', () => {
-  const picks = [{ bodyId: 'f1', index: 3 }];
+  const picks = [{ bodyId: 'f1', index: 3, key: 'f1/edge:3' }];
 
   it('a fillet takes its edges as references and its radius as an expression', () => {
     const r = buildEdgeOp({ kind: 'fillet', name: 'Fillet 1', size: 'fillet_radius' }, picks, ctx());
@@ -120,7 +120,7 @@ describe('fillet, chamfer and shell', () => {
   });
 
   it('edges from two bodies are refused, and no edge picked is refused with a reason', () => {
-    const two = buildEdgeOp({ kind: 'chamfer', name: 'C', size: '1 mm' }, [picks[0]!, { bodyId: 'f2', index: 1 }], ctx());
+    const two = buildEdgeOp({ kind: 'chamfer', name: 'C', size: '1 mm' }, [picks[0]!, { bodyId: 'f2', index: 1, key: 'f2/edge:1' }], ctx());
     expect(errOf(two, 'edges')).toMatch(/one body/);
     const none = buildEdgeOp({ kind: 'chamfer', name: 'C', size: '1 mm' }, [], ctx());
     expect(errOf(none, 'edges')).toMatch(/Pick at least one edge/);
@@ -132,7 +132,7 @@ describe('fillet, chamfer and shell', () => {
   });
 
   it('a shell needs an open face and a positive thickness, and is inward', () => {
-    const r = buildShell({ kind: 'shell', name: 'Shell 1', thickness: '2 mm' }, [{ bodyId: 'f1', index: 0 }], ctx());
+    const r = buildShell({ kind: 'shell', name: 'Shell 1', thickness: '2 mm' }, [{ bodyId: 'f1', index: 0, key: 'f1/face:0' }], ctx());
     expect(r.ok && r.feature).toMatchObject({ kind: 'shell', direction: 'inward', thickness: { expr: '2 mm' } });
     const none = buildShell({ kind: 'shell', name: 'S', thickness: '2 mm' }, [], ctx());
     expect(errOf(none, 'faces')).toMatch(/Pick at least one face/);
@@ -145,7 +145,7 @@ describe('editing a feature', () => {
     const f3 = features.find((f) => f.id === 'f3') as Feature;
     const draft = draftFromFeature(f3);
     expect(draft).toMatchObject({ kind: 'fillet', size: 'fillet_radius' });
-    const again = buildEdgeOp(draft as never, [{ bodyId: 'f1', index: 1 }], ctx(true, 'f3'));
+    const again = buildEdgeOp(draft as never, [{ bodyId: 'f1', index: 1, key: 'f1/edge:1' }], ctx(true, 'f3'));
     expect(again.ok).toBe(true);
   });
 
