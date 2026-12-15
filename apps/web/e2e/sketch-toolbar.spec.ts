@@ -107,7 +107,7 @@ test('keyboard: Escape closes the menu and returns focus to its arrow, and does 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu', { name: 'Line methods' })).toHaveCount(0);
   await expect(page.getByTestId('sketch-group-line-menu')).toBeFocused();
-  expect(await page.evaluate(() => window.__sketchDev.isOpen())).toBe(true);
+  expect(await page.evaluate(() => (window as unknown as { __sketchDev: { isOpen(): boolean } }).__sketchDev.isOpen())).toBe(true);
   await expect(page.getByTestId('sketch-group-line-menu')).toHaveAttribute('aria-expanded', 'false');
 });
 
@@ -118,7 +118,7 @@ test('keyboard: Escape with the menu open, focused on its main part, closes the 
   await page.getByTestId('sketch-group-line-menu').focus();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu', { name: 'Line methods' })).toHaveCount(0);
-  expect(await page.evaluate(() => window.__sketchDev.isOpen())).toBe(true);
+  expect(await page.evaluate(() => (window as unknown as { __sketchDev: { isOpen(): boolean } }).__sketchDev.isOpen())).toBe(true);
 });
 
 test('a click outside closes the menu, and the sketch keeps its tool', async ({ page }) => {
@@ -144,7 +144,7 @@ test('toolbar items are one tab stop, and the arrow keys move between them', asy
   await page.keyboard.press('End');
   await expect(page.getByTestId('sketch-tool-dimension')).toBeFocused();
   // Only the focused item is in the tab order.
-  const tabbable = await page.evaluate(() => Array.from(document.querySelectorAll('[data-testid="sketch-toolbar"] [data-roving]')).filter((el) => el.tabIndex === 0).length);
+  const tabbable = await page.evaluate(() => Array.from(document.querySelectorAll('[data-testid="sketch-toolbar"] [data-roving]')).filter((el) => (el as HTMLElement).tabIndex === 0).length);
   expect(tabbable).toBe(1);
 });
 
@@ -165,7 +165,7 @@ test('a keyboard shortcut selects the method, and the toolbar shows that method 
     await page.keyboard.press('Escape');
     await expect(toolName(page)).toHaveText('Select');
   }
-  expect(await page.evaluate(() => window.__sketchDev.isOpen())).toBe(true);
+  expect(await page.evaluate(() => (window as unknown as { __sketchDev: { isOpen(): boolean } }).__sketchDev.isOpen())).toBe(true);
 });
 
 test('every menu is placed inside a narrow window, including the arrows at its right edge', async ({ page }) => {
