@@ -19,11 +19,13 @@ export { ANGLE, DIMENSIONLESS, LENGTH, UNITS, type Dimension } from './expr';
 
 export { detectProfiles, curvesFromSolved, regionKey, type ProfileAnalysis, type DetectedRegion, type ProfileIssue } from './sketch/profiles';
 export { buildGraph, findCycles, topologicalOrder, directDependents, featureReferences, type Graph, type GraphIssue } from './graph/graph';
-export { resolveRef, trackShape, DEFAULT_RESOLVE_OPTIONS, type ResolveResult, type ResolveOptions, type TrackedShape } from './provenance/provenance';
+export { resolveRef, trackShape, topoRefTo, DEFAULT_RESOLVE_OPTIONS, type ResolveResult, type ResolveOptions, type TrackedShape } from './provenance/provenance';
+export { displayKeysOf, BodyRevisions, type BodyDisplayKeys } from './display/keys';
+export { emptyDocument, blockWithHolePart, setSampleParameter, SAMPLE_PARAMETERS } from './samples/block-part';
 
 export type * from './contracts/kernel';
 export { isKernelFailure, KERNEL_ERROR_CODES, type GeometryKernel } from './contracts/kernel';
-export type { SketchSolver, SolveRequest, SolveResult, SolveStatus, SolverEntity, SolverConstraint, SolverConstraintKind } from './contracts/solver';
+export { isSketchUnsupported, type SketchSolver, type SketchUnsupportedError, type SolveRequest, type SolveResult, type SolveStatus, type SolverEntity, type SolverConstraint, type SolverConstraintKind } from './contracts/solver';
 
 export { serializeProject, parseProject, documentChecksum, PROJECT_FORMAT, PROJECT_FORMAT_VERSION, ProjectFileError, type ProjectEnvelope, type ProjectFileErrorCode } from './persistence/envelope';
 export { MemoryProjectStore, type ProjectStore, type ProjectRecord, type ProjectSummary, type AutosaveRecord, type SnapshotRecord, type SnapshotSummary } from './persistence/project-store';

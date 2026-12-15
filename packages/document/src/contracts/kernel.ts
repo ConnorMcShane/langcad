@@ -145,9 +145,13 @@ export interface TessellationQuality {
   readonly angular: number;
 }
 
-/** Display geometry by position. The document layer keys each position (see the viewport). */
+/**
+ * Display geometry by position. The document layer keys each position (see display/keys.ts). Entries are in
+ * position order: `faces[i]` is face position i, `edges[i]` is edge position i, `vertices[i]` is vertex i.
+ * Each face has its own vertices (not shared with another face), with unit normals per vertex.
+ */
 export interface TessellatedBody {
-  readonly faces: readonly { readonly index: number; readonly positions: Float32Array; readonly indices: Uint32Array }[];
+  readonly faces: readonly { readonly index: number; readonly positions: Float32Array; readonly normals: Float32Array; readonly indices: Uint32Array }[];
   readonly edges: readonly { readonly index: number; readonly points: Float32Array }[];
   readonly vertices: readonly { readonly index: number; readonly position: V3 }[];
 }

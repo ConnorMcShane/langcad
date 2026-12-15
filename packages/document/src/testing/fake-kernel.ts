@@ -146,7 +146,7 @@ export class FakeKernel implements GeometryKernel {
     const solid = this.shapes.get(token);
     if (!solid) throw new KernelError('UNKNOWN_TOKEN', `unknown or released token ${token}`);
     return {
-      faces: solid.faces.map((_, index) => ({ index, positions: new Float32Array(0), indices: new Uint32Array(0) })),
+      faces: solid.faces.map((_, index) => ({ index, positions: new Float32Array(0), normals: new Float32Array(0), indices: new Uint32Array(0) })),
       edges: solid.edges.map((_, index) => ({ index, points: new Float32Array(0) })),
       vertices: [],
     };

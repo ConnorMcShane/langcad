@@ -5,7 +5,7 @@
 import type { Span } from '../core/diagnostics';
 import { ExpressionError, type Env, ANGLE, LENGTH, type Dimension, evaluateQuantity } from '../expr';
 import { isKernelFailure, type Bounds, type BooleanKind, type KernelOp, type KernelResult, type PlaneFrame, type ProfileCurve, type ProfileRegion, type ShapeToken, type SubshapeAddr, type V3 } from '../contracts/kernel';
-import type { SolveRequest, SolveResult, SolverConstraintKind, SolverEntity, SolverConstraint } from '../contracts/solver';
+import { isSketchUnsupported, type SolveRequest, type SolveResult, type SolverConstraintKind, type SolverEntity, type SolverConstraint } from '../contracts/solver';
 import { curvesFromSolved, detectProfiles, regionKey, sortedUnique, type DetectedRegion, type DetectedLoop, type LoopPiece, type ProfileAnalysis, type ProfileIssue } from '../sketch/profiles';
 import { resolveRef, trackShape, type ResolveOptions, type TrackedShape } from '../provenance/provenance';
 import type {
@@ -144,7 +144,14 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
       throw err;
     }
   }
-  const res = await ctx.solve({ entities, constraints });
+  let res: SolveResult;
+  try {
+    res = await ctx.solve({ entities, constraints });
+  } catch (err) {
+    // A solver that cannot handle this sketch says so, and the feature is unsupported, not failed.
+    if (isSketchUnsupported(err)) throw unsupported(`sketch: ${err.reason}`);
+    throw err;
+  }
   if (res.status === 'conflicting') {
     throw new FeatureFailure({
       state: 'error',
