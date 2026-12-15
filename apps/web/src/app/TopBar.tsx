@@ -1,14 +1,22 @@
+import { useStore } from 'zustand';
 import { PRODUCT_NAME } from '@cad/config';
 import { appCommands } from '../commands/app-commands';
 import { commandById } from '../commands/commands';
+import { modelling } from '../modelling/runtime';
 import { useWorkspace } from '../state/workspace-store';
 import { Icon } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 
+/** The document's name and its undo and redo. Save and open are not built yet, and the title says so. */
 export function TopBar() {
   const theme = useWorkspace((s) => s.theme);
   const themeCommand = commandById(appCommands, 'appearance.theme');
   const helpCommand = commandById(appCommands, 'help.shortcuts');
+  const undoCommand = commandById(appCommands, 'edit.undo');
+  const redoCommand = commandById(appCommands, 'edit.redo');
+  const docName = useStore(modelling.store, (s) => s.document.name);
+  const canUndo = useStore(modelling.store, (s) => s.canUndo);
+  const canRedo = useStore(modelling.store, (s) => s.canRedo);
   const nextTheme = theme === 'dark' ? 'light' : 'dark';
 
   return (
@@ -19,12 +27,18 @@ export function TopBar() {
         </span>
         <span className="brand-name">{PRODUCT_NAME}</span>
         <span className="topbar-sep" aria-hidden="true" />
-        <span className="doc-name" title="No document is open. Save and load arrive with the document engine.">
-          Untitled part studio
+        <span className="doc-name" title="This document is not saved yet. Save and open arrive in a later mission.">
+          {docName}
         </span>
       </div>
 
       <div className="topbar-actions">
+        <ToolButton label={undoCommand.label} shortcut={undoCommand.shortcut} disabled={!canUndo} onActivate={() => undoCommand.run()} tipSide="below-end" testId="undo-button">
+          <Icon name="undo" />
+        </ToolButton>
+        <ToolButton label={redoCommand.label} shortcut={redoCommand.shortcut} disabled={!canRedo} onActivate={() => redoCommand.run()} tipSide="below-end" testId="redo-button">
+          <Icon name="redo" />
+        </ToolButton>
         <span className="status-chip" title="Everything stays in this browser. Nothing is uploaded.">
           <span className="status-dot" aria-hidden="true" />
           Local workspace

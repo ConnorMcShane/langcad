@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import {
+  choosePick,
   clipRange,
   clipSegmentKept,
   EDGE_TOLERANCE_PX,
@@ -11,7 +12,8 @@ import {
   resolvePick,
   VERTEX_TOLERANCE_PX,
 } from './pick-math';
-import type { SelectionFilter } from '../model/selection';
+import type { ReferenceId } from '../model/reference-geometry';
+import type { SelectionFilter, SelectionItem } from '../model/selection';
 
 const ALL: SelectionFilter = { face: true, edge: true, vertex: true, body: true };
 
@@ -155,3 +157,23 @@ describe('resolvePick priority', () => {
     expect(VERTEX_TOLERANCE_PX).toBe(8);
   });
 });
+
+describe('choosePick: reference planes are a fallback', () => {
+  it('a body under the pointer beats a plane, even when the plane is nearer', () => {
+    const face: SelectionItem = { kind: 'face', bodyId: 'f1', index: 3 };
+    const plane: SelectionItem = { kind: 'reference', id: 'plane-xz' as ReferenceId };
+    expect(choosePick(face, plane, true)).toBe(face);
+  });
+
+  it('a body under the pointer that the filter excludes gives null, not the plane behind it', () => {
+    const plane: SelectionItem = { kind: 'reference', id: 'plane-xz' as ReferenceId };
+    expect(choosePick(null, plane, true)).toBeNull();
+  });
+
+  it('with no body under the pointer, the plane is picked', () => {
+    const plane: SelectionItem = { kind: 'reference', id: 'plane-xz' as ReferenceId };
+    expect(choosePick(null, plane, false)).toBe(plane);
+    expect(choosePick(null, null, false)).toBeNull();
+  });
+});
+

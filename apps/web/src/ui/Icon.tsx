@@ -26,7 +26,9 @@ export type IconName =
   | 'component'
   | 'sparkle'
   | 'sliders'
-  | 'target';
+  | 'target'
+  | 'undo'
+  | 'redo';
 
 const PATHS: Record<IconName, ReactElement> = {
   face: (
@@ -163,6 +165,8 @@ const PATHS: Record<IconName, ReactElement> = {
       <path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3" />
     </>
   ),
+  undo: <path d="M5.5 4 2.5 7l3 3M2.5 7h7.5a3.5 3.5 0 0 1 0 7H7" />,
+  redo: <path d="M10.5 4l3 3-3 3M13.5 7H6a3.5 3.5 0 0 0 0 7h3" />,
 };
 
 export interface IconProps extends SVGProps<SVGSVGElement> {

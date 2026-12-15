@@ -18,7 +18,7 @@
 
 import { canonicalJson } from '../core/canonical';
 import { sha256Hex } from '../core/sha256';
-import type { GeometryKernel, KernelOp, KernelResult, ShapeToken } from '../contracts/kernel';
+import { isKernelFailure, type GeometryKernel, type KernelOp, type KernelResult, type ShapeToken } from '../contracts/kernel';
 import type { SketchSolver, SolveRequest, SolveResult } from '../contracts/solver';
 import { type Value } from '../expr';
 import {
@@ -202,8 +202,10 @@ export class Regenerator {
         return await this.run(doc, options, isCurrent, dryRun);
       } catch (err) {
         if (err instanceof SessionChanged && attempt < MAX_SESSION_RETRIES) {
-          // The session that issued the tokens is gone. Forget them and run again on the new one.
+          // The session that issued the tokens is gone. Forget them and run again on the new one. Tokens of the
+          // session that is running now are not stale: they are released into it.
           this.forgetSession();
+          await this.flushReleases();
           continue;
         }
         if (!(err instanceof Superseded) && !(err instanceof SessionChanged)) throw err;
@@ -232,7 +234,7 @@ export class Regenerator {
   }
 
   /** Drops every holder's entries. Tokens are forgotten, not released: their session is gone. */
-  private abandonAll(): void {
+  private abandonAll(liveSession?: string): void {
     this.cache.clear();
     this.committed = new Map();
     this.committedList = [];
@@ -240,11 +242,11 @@ export class Regenerator {
     this.viewport = null;
     this.currentEntries = [];
     this.prevDefs = new Map();
-    this.ledger.abandon();
+    this.ledger.abandon(liveSession ? (t) => t.startsWith(`${liveSession}:`) : undefined);
   }
 
   private forgetSession(): void {
-    this.abandonAll();
+    this.abandonAll(this.kernel.sessionId);
     this.session = null;
   }
 
@@ -475,9 +477,18 @@ export class Regenerator {
         if (!isCurrent()) throw new Superseded();
         checkSession();
         counters.kernelCalls++;
-        const r = await this.kernel.run(op, inputs);
-        checkSession();
+        let r: KernelResult;
+        try {
+          r = await this.kernel.run(op, inputs);
+        } catch (err) {
+          // A worker that stopped during this call is replaced by the kernel client. Its session has changed,
+          // so the run is retried on the new one, not reported as a failed feature.
+          if (isKernelFailure(err) && err.code === 'WORKER_CRASHED' && this.kernel.sessionId !== session) throw new SessionChanged();
+          throw err;
+        }
+        // The token is recorded before the session check: a stale result still has to be freed.
         made.push(r.shape);
+        checkSession();
         return r;
       },
       solve: async (req: SolveRequest): Promise<SolveResult> => {

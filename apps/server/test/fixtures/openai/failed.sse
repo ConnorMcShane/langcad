@@ -1,0 +1,6 @@
+event: response.created
+data: {"type":"response.created","response":{"id":"resp_4","model":"gpt-5-mini","status":"in_progress"}}
+
+event: response.failed
+data: {"type":"response.failed","response":{"id":"resp_4","status":"failed","error":{"code":"server_error","message":"The server had an error while processing your request."}}}
+

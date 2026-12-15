@@ -1,0 +1,47 @@
+{
+  "server": {
+    "port": 5174,
+    "allowedOrigins": ["http://localhost:5173", "http://127.0.0.1:5173"],
+    "maxBodyBytes": 16777216,
+    "maxConcurrentStreams": 2
+  },
+  "keychainService": "sketch-studio-3d.ai",
+  "providers": {
+    "anthropic": { "baseUrl": "https://api.anthropic.com", "anthropicVersion": "2026-10-21" },
+    "openai": { "baseUrl": "https://api.openai.com" }
+  },
+  "llama": {
+    "binary": "~/models/llama.cpp/llama-server",
+    "port": 8181,
+    "contextSize": 16384,
+    "parallel": 1,
+    "cacheRamMiB": 1024,
+    "startupTimeoutSec": 180,
+    "models": [
+      {
+        "id": "gemma-4-e4b",
+        "displayName": "Gemma 4 E4B (local, recommended)",
+        "dir": "~/models/gemma-4-E4B",
+        "model": "gemma-4-E4B-it-Q4_0.gguf",
+        "mmproj": "mmproj-gemma-4-E4B-it-Q8_0.gguf",
+        "capabilities": { "tools": true, "parallelToolCalls": false, "imageInput": true, "reasoningBlocks": false, "structuredOutput": "grammar" }
+      },
+      {
+        "id": "qwen3.5-9b",
+        "displayName": "Qwen3.5 9B (local)",
+        "dir": "~/models/qwen3.5-9B",
+        "model": "Qwen3.5-9B-Q4_K_M.gguf",
+        "mmproj": "mmproj-F16.gguf",
+        "capabilities": { "tools": true, "parallelToolCalls": false, "imageInput": false, "reasoningBlocks": true, "structuredOutput": "grammar" }
+      },
+      {
+        "id": "qwen3.5-4b",
+        "displayName": "Qwen3.5 4B (local)",
+        "dir": "~/models/qwen3.5-4B",
+        "model": "Qwen3.5-4B-Q4_K_M.gguf",
+        "mmproj": "mmproj-F16.gguf",
+        "capabilities": { "tools": true, "parallelToolCalls": false, "imageInput": false, "reasoningBlocks": true, "structuredOutput": "grammar" }
+      }
+    ]
+  }
+}

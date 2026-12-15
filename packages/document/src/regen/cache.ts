@@ -128,11 +128,15 @@ export class TokenLedger {
   /**
    * Forgets every token without releasing it. Used when the kernel session that issued the tokens
    * is gone: the tokens are stale, and must not be released into a different session.
+   * `isLive` names the tokens that belong to a session still running. Those are not stale: they become
+   * orphans, so the next flush releases them into their own session.
    */
-  abandon(): number {
+  abandon(isLive?: (token: ShapeToken) => boolean): number {
     const n = this.refs.size + this.orphans.size;
+    const live = isLive ? [...this.refs.keys(), ...this.orphans].filter(isLive) : [];
     this.refs.clear();
     this.orphans.clear();
+    for (const t of live) this.orphans.add(t);
     return n;
   }
 }

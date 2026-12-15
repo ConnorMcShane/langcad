@@ -18,6 +18,12 @@ type Listener = (event: { data?: unknown; message?: string }) => void;
 /** A worker whose messages cross a structured-clone boundary, one macrotask later. */
 class FakeWorker implements WorkerLike {
   terminated = false;
+  /** 'silent': the worker takes messages and never answers, and raises no error event, as a dead worker does. */
+  readonly #silent: boolean;
+  /** Delays responses (not acknowledgements), so a test can make a request take long after it started. */
+  readonly #responseDelayMs: number;
+  /** Acknowledges requests, then never answers them: a worker that stops in the middle of an operation. */
+  readonly #dropResponses: boolean;
   /** Client-to-worker messages as posted. */
   readonly sent: ToWorker[] = [];
   /** Worker-to-client messages that carried transferables, with whether their buffers were detached after posting. */
@@ -26,10 +32,13 @@ class FakeWorker implements WorkerLike {
   readonly #dispatcher: Dispatcher;
 
   /** `trapFirstRun` makes the first run reject with a WebAssembly trap, as a corrupt module would. */
-  constructor(options: { trapFirstRun?: boolean } = {}) {
+  constructor(options: { trapFirstRun?: boolean; silent?: boolean; responseDelayMs?: number; dropResponses?: boolean } = {}) {
+    this.#dropResponses = options.dropResponses ?? false;
+    this.#silent = options.silent ?? false;
+    this.#responseDelayMs = options.responseDelayMs ?? 0;
     this.#dispatcher = createDispatcher({
-      createSession: async () => {
-        const session = await KernelSession.create();
+      createSession: async (sessionId) => {
+        const session = await KernelSession.create(sessionId ? { sessionId } : {});
         if (options.trapFirstRun) {
           const real = session.run.bind(session);
           let armed = true;
@@ -47,10 +56,14 @@ class FakeWorker implements WorkerLike {
     });
   }
 
+  /** Worker-to-client messages as sent, in order. */
+  readonly received: FromWorker[] = [];
+
   postMessage(message: unknown, transfer: Transferable[] = []): void {
     if (this.terminated) return;
     const sent = message as ToWorker;
     this.sent.push(sent);
+    if (this.#silent) return;
     const copy = structuredClone(message, { transfer }) as ToWorker;
     setTimeout(() => {
       if (!this.terminated) this.#dispatcher.receive(copy);
@@ -59,15 +72,18 @@ class FakeWorker implements WorkerLike {
 
   #fromWorker(message: FromWorker, transfer: Transferable[]): void {
     if (this.terminated) return;
+    this.received.push(message);
+    if (this.#dropResponses && message.type === 'response') return;
     const copy = structuredClone(message, { transfer }) as FromWorker;
     if (transfer.length > 0) {
       const buffers = transfer as ArrayBuffer[];
       this.transfers.push({ type: message.type, count: transfer.length, detached: buffers.every((b) => b.byteLength === 0) });
     }
+    const delay = copy.type === 'response' ? this.#responseDelayMs : 0;
     setTimeout(() => {
       if (this.terminated) return;
       for (const l of this.#listeners.message) l({ data: copy });
-    }, 0);
+    }, delay);
   }
 
   terminate(): void {
@@ -231,6 +247,7 @@ describe('crash recovery', () => {
     expect(crashes).toHaveLength(1);
     expect(crashes[0]!.code).toBe('WORKER_CRASHED');
     expect(workers[0]!.terminated).toBe(true);
+    // ADR-006: the replacement worker has its own session. Until the next call starts it, there is no session.
     expect(client.sessionId).toBe('');
 
     const next = await client.run({ op: 'box', x: 2, y: 2, z: 2 }, []);
@@ -311,7 +328,6 @@ describe('review fixes: transport and recovery', () => {
     await client.run({ op: 'box', x: 1, y: 1, z: 1 }, []);
     const oldSession = client.sessionId;
     workers[0]!.crash();
-    expect(client.sessionId).toBe('');
     await client.run({ op: 'box', x: 1, y: 1, z: 1 }, []);
     const current = client.sessionId;
     expect(current).not.toBe(oldSession);
@@ -369,13 +385,18 @@ describe('review fixes: worker side', () => {
       },
       post: (m) => posted.push(m),
     });
+    const responses = () => posted.filter((m): m is Extract<FromWorker, { type: 'response' }> => m.type === 'response');
+    // Wait on the observable event (a reply for each request), not on a fixed delay: WASM session creation
+    // takes a variable time under load, so a fixed delay made this test flaky.
+    const until = async (done: () => boolean) => {
+      for (let i = 0; i < 1000 && !done(); i++) await new Promise((r) => setTimeout(r, 5));
+    };
     d.receive({ type: 'request', id: 1, method: 'run', args: [{ op: 'box', x: 1, y: 1, z: 1 }, []] });
-    await new Promise((r) => setTimeout(r, 50));
+    await until(() => responses().some((r) => r.id === 1));
     d.receive({ type: 'request', id: 2, method: 'run', args: [{ op: 'box', x: 1, y: 1, z: 1 }, []] });
-    await new Promise((r) => setTimeout(r, 50));
+    await until(() => responses().some((r) => r.id === 2));
     expect(runs).toBe(1);
-    const replies = posted.filter((m): m is Extract<FromWorker, { type: 'response' }> => m.type === 'response');
-    expect(replies.map((r) => (r.ok ? 'ok' : r.error.reason))).toEqual(['WORKER_CRASHED', 'WORKER_CRASHED']);
+    expect(responses().map((r) => (r.ok ? 'ok' : r.error.reason))).toEqual(['WORKER_CRASHED', 'WORKER_CRASHED']);
   });
 
   it('an OCCT adapter call that traps maps to WORKER_CRASHED with the feature named', async () => {
@@ -396,5 +417,124 @@ describe('review fixes: worker side', () => {
     } finally {
       adapter.dispose();
     }
+  });
+});
+
+describe('session identity and release (ADR-006)', () => {
+  it('the first message to a worker names its session; every token and result carries that id, and no second init is sent', async () => {
+    const workers: FakeWorker[] = [];
+    const client = newClient(workers);
+    // Reading the id starts no worker.
+    expect(client.sessionId).toBe('');
+    expect(workers).toHaveLength(0);
+    const r = await client.run({ op: 'box', x: 1, y: 2, z: 3 }, []);
+    const id = client.sessionId;
+    expect(id).not.toBe('');
+    const again = await client.run({ op: 'box', x: 1, y: 1, z: 1 }, []);
+    expect(workers[0]!.sent[0]).toEqual({ type: 'init', sessionId: id });
+    expect(workers[0]!.sent.filter((m) => m.type === 'init')).toHaveLength(1);
+    expect(client.sessionId).toBe(id);
+    expect(r.shape.startsWith(`${id}:`)).toBe(true);
+    expect(again.shape.startsWith(`${id}:`)).toBe(true);
+    // Every result carries the bounds of its body (ADR-006).
+    expect(r.bounds.min).toEqual([0, 0, 0]);
+    close(r.bounds.max[0], 1, 1e-9);
+    close(r.bounds.max[1], 2, 1e-9);
+    close(r.bounds.max[2], 3, 1e-9);
+    await client.dispose();
+  });
+
+  it('releasing a token twice, or after the worker restarted, is a no-op rather than an error', async () => {
+    const workers: FakeWorker[] = [];
+    const client = newClient(workers);
+    const r = await client.run({ op: 'box', x: 1, y: 1, z: 1 }, []);
+    await client.release(r.shape);
+    await expect(client.release(r.shape)).resolves.toBeUndefined();
+    workers[0]!.crash();
+    await expect(client.release(r.shape)).resolves.toBeUndefined();
+    await client.dispose();
+  });
+
+  it('after dispose, release resolves: every token is gone with the client', async () => {
+    const client = newClient();
+    const r = await client.run({ op: 'box', x: 1, y: 1, z: 1 }, []);
+    await client.dispose();
+    await expect(client.release(r.shape)).resolves.toBeUndefined();
+    expect(client.sessionId).toBe('');
+  });
+});
+
+describe('silent workers and limits', () => {
+  /** A client whose n-th worker is built by `make(n)`, with short limits so the tests run quickly. */
+  function timed(make: (n: number) => FakeWorker, limits: { ackTimeoutMs?: number; operationTimeoutMs?: number }) {
+    const workers: FakeWorker[] = [];
+    const crashes: KernelError[] = [];
+    const client = new KernelClient({
+      createWorker: () => {
+        const w = make(workers.length);
+        workers.push(w);
+        return w;
+      },
+      onCrash: (e) => crashes.push(e),
+      ...limits,
+    });
+    return { client, workers, crashes };
+  }
+
+  it('a worker that never acknowledges is stopped after the ack limit, and its request fails with WORKER_CRASHED', async () => {
+    const { client, workers, crashes } = timed((n) => new FakeWorker({ silent: n === 0 }), { ackTimeoutMs: 100, operationTimeoutMs: 5000 });
+    const started = Date.now();
+    await expect(client.run({ op: 'box', x: 1, y: 2, z: 3 }, [])).rejects.toMatchObject({ code: 'WORKER_CRASHED', reason: 'WORKER_CRASHED' });
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(workers[0]!.terminated).toBe(true);
+    expect(crashes).toHaveLength(1);
+    expect(crashes[0]!.message).toContain('did not start the request within');
+    expect(client.sessionId).toBe('');
+    // The next call starts a fresh worker, which answers.
+    const next = await client.run({ op: 'box', x: 2, y: 2, z: 2 }, []);
+    expect(next.shape).toMatch(/:\d+$/);
+    expect(workers).toHaveLength(2);
+  });
+
+  it('a worker that acknowledges and then stops is stopped after the operation limit, not the ack limit', async () => {
+    const { client, workers, crashes } = timed((n) => new FakeWorker({ dropResponses: n === 0 }), { ackTimeoutMs: 1000, operationTimeoutMs: 150 });
+    await expect(client.run({ op: 'box', x: 1, y: 2, z: 3 }, [])).rejects.toMatchObject({ code: 'WORKER_CRASHED' });
+    expect(workers[0]!.terminated).toBe(true);
+    expect(crashes[0]!.message).toContain('did not finish the operation within');
+  });
+
+  it('a healthy operation longer than the ack limit is not stopped, and a request queued behind it is not either', async () => {
+    // Responses take 300 ms; the ack limit is 120 ms. The first request is acknowledged at once, so only the operation
+    // limit applies to it. The second waits in the queue: its ack limit starts only when it becomes the oldest.
+    const { client, workers, crashes } = timed(() => new FakeWorker({ responseDelayMs: 300 }), { ackTimeoutMs: 120, operationTimeoutMs: 5000 });
+    const [a, b] = await Promise.all([
+      client.run({ op: 'box', x: 1, y: 2, z: 3 }, []),
+      client.run({ op: 'box', x: 4, y: 5, z: 6 }, []),
+    ]);
+    expect(a.shape).not.toBe(b.shape);
+    expect(workers).toHaveLength(1);
+    expect(crashes).toHaveLength(0);
+  });
+
+  it('reading the session id and releasing a token after a crash start no worker', async () => {
+    const { client, workers } = timed(() => new FakeWorker(), { ackTimeoutMs: 3000, operationTimeoutMs: 5000 });
+    const first = await client.run({ op: 'box', x: 1, y: 2, z: 3 }, []);
+    workers[0]!.crash();
+    expect(client.sessionId).toBe('');
+    await client.release(first.shape);
+    expect(workers).toHaveLength(1);
+    expect(client.sessionId).toBe('');
+  });
+});
+
+describe('worker acknowledgement', () => {
+  it('the worker acknowledges each request before it answers, so the client can tell a busy worker from a dead one', async () => {
+    const workers: FakeWorker[] = [];
+    const client = newClient(workers);
+    await client.run({ op: 'box', x: 1, y: 2, z: 3 }, []);
+    const w = workers[0]!;
+    const sentIds = w.sent.filter((m) => m.type === 'request').map((m) => (m as { id: number }).id);
+    expect(sentIds).toHaveLength(1);
+    expect(w.received.filter((m) => m.type === 'ack').map((m) => m.id)).toEqual(sentIds);
   });
 });
