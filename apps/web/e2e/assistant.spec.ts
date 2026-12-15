@@ -1,7 +1,7 @@
 // Assistant panel in Chromium, against the fake backend in ./support. No model runs and no provider is contacted.
 // The one real-model run is at the end and runs only when CAD_ASSISTANT_REAL=1 is set and the real backend is up.
 
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { FakeAssistantBackend, dropMidReply, failOnce, noticeThenReply, replyWith, slowReply } from './support/fake-assistant-backend';
@@ -329,7 +329,7 @@ test.describe('assistant panel', () => {
   for (const theme of ['dark', 'light'] as const) {
     test(`captures the panel in the ${theme} theme`, async ({ page }) => {
       watch(page);
-      backend.turn = replyWith('**Fillets** round inside corners.\n\n- Select the edge\n- Enter a radius');
+      backend.turn = replyWith('I do not know how to fillet an edge in this version. It cannot do that yet.');
       await openAssistant(page, backend.url);
       await startLocalModel(page);
       await send(page, 'How do I fillet an edge?');
@@ -364,6 +364,9 @@ test.describe('real local model', () => {
       const text = await page.getByTestId('message-assistant').innerText();
       // The reply is attached to the test report so it can be read after the run.
       await testInfo.attach('real-reply.txt', { body: text, contentType: 'text/plain' });
+      const dir = process.env.ASSISTANT_SHOTS ?? 'test-results/assistant-shots';
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'real-reply.txt'), text);
       expect(text.trim().length).toBeGreaterThan(5);
     } finally {
       // Always stop the model, even when a step above failed.
