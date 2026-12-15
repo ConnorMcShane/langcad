@@ -3,7 +3,7 @@
 // The app's dev server (5173) and the web e2e server are never touched.
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
-import { e2eRun, e2eCacheDir } from '../../scripts/e2e-ports.mjs';
+import { e2eRun, e2eCacheDir, e2eIdentityPlugin } from '../../scripts/e2e-ports.mjs';
 
 const { ports } = await e2eRun([{ name: 'solver' }]);
 const port = ports.solver!;
@@ -24,4 +24,5 @@ export default defineConfig({
   worker: {
     format: 'es',
   },
+  plugins: [e2eIdentityPlugin('solver')],
 });

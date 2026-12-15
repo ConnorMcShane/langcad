@@ -10,8 +10,17 @@ export interface E2ERun {
   ports: Record<string, number>;
 }
 
+export interface E2EIdentityPlugin {
+  name: string;
+  configureServer(server: any): void;
+  configurePreviewServer(server: any): void;
+}
+
 export const RESERVED_PORTS: readonly number[];
 export const RUN_ENV: string;
 
 export function e2eRun(services: E2EService[]): Promise<E2ERun>;
 export function e2eCacheDir(service: string, fallback: string): string;
+export function e2eReadyUrl(service: string): string;
+export function e2eIdentityPlugin(service: string): E2EIdentityPlugin;
+export function verifyE2EIdentity(): Promise<void>;

@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { e2eRun } from './scripts/e2e-ports.mjs';
+import { e2eReadyUrl, e2eRun } from './scripts/e2e-ports.mjs';
 
 // Free ports for this run (see scripts/e2e-ports.mjs). CAD_DEV_PORT still overrides the web port.
 const { ports } = await e2eRun([
@@ -16,6 +16,7 @@ const SOLVER_PORT = ports.solver!;
 export default defineConfig({
   testDir: 'apps/web/e2e',
   fullyParallel: true,
+  globalSetup: './scripts/e2e-global-setup.mjs',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
@@ -39,14 +40,14 @@ export default defineConfig({
   webServer: [
     {
       command: 'npm run dev --workspace @cad/web',
-      url: `http://localhost:${WEB_PORT}`,
+      url: e2eReadyUrl('web'),
       env: { CAD_DEV_PORT: String(WEB_PORT) },
       reuseExistingServer: false,
       timeout: 120_000,
     },
     {
       command: 'npm run test-page --workspace @cad/solver',
-      url: `http://localhost:${SOLVER_PORT}`,
+      url: e2eReadyUrl('solver'),
       reuseExistingServer: false,
       timeout: 120_000,
     },
