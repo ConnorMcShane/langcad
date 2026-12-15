@@ -5,11 +5,12 @@
   "type": "module",
   "description": "Local-first browser parametric CAD workspace (monorepo root)",
   "workspaces": [
-    "apps/web",
     "apps/server",
+    "apps/web",
+    "packages/ai",
     "packages/config",
-    "packages/kernel",
-    "packages/ai"
+    "packages/document",
+    "packages/kernel"
   ],
   "engines": {
     "node": ">=22"

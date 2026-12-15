@@ -84,3 +84,17 @@ Details: `RESEARCH/LLM_PROVIDER_ARCHITECTURE.md` and `RESEARCH/LOCAL_AI_MODELS.m
 - **Solver:** harmless redundancy is not an error state. The document keeps the solver's diagnostics and mobility for the interface.
 
 **Why:** key tracking already exists in the document engine, so composing there avoids a second implementation of history inside the kernel.
+
+## ADR-007: licence obligations before distribution
+
+**Date:** 2026-12-15. **Status:** accepted. These apply before the app is shared in any form. Local development is unaffected.
+
+Full audit: `RESEARCH/LICENCE_AUDIT.md`.
+
+**Required before release:**
+- Serve the kernel and solver WASM files, with their loader scripts, from configurable URLs so a user can replace them.
+- Ship the LGPL texts, the OCCT exception and notice, and links to the exact source versions.
+- Find out which Eigen and Boost versions are inside planegcs 1.3.0, which omits their notices. Rebuild it ourselves if its maintainer cannot say.
+- Generate `THIRD_PARTY_NOTICES` from the production dependencies, keep licence comments in the build (`comments.legal: true`), and check licences automatically.
+
+**Open for the user:** the app's own licence. The audit's reading is that the LGPL parts allow any choice, including closed source, if the duties above are met. A lawyer should confirm before a commercial release.
