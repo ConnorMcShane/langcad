@@ -260,6 +260,26 @@ export function buildEdgeSegments(mesh: DisplayMesh): EdgeSegments {
 }
 
 /** Axis-aligned bounds of a body's positions, or null when it has no vertices. */
+/**
+ * The enclosed volume of a closed triangle mesh, in mm³, by the divergence theorem. Signed per triangle, so a mesh whose
+ * faces point outward gives a positive value. Used by checks of what a feature removed.
+ */
+export function volumeOf(mesh: DisplayMesh): number {
+  const p = mesh.positions;
+  const idx = mesh.indices;
+  let sum = 0;
+  for (let t = 0; t + 2 < idx.length; t += 3) {
+    const a = idx[t]! * 3;
+    const b = idx[t + 1]! * 3;
+    const c = idx[t + 2]! * 3;
+    const ax = p[a]!, ay = p[a + 1]!, az = p[a + 2]!;
+    const bx = p[b]!, by = p[b + 1]!, bz = p[b + 2]!;
+    const cx = p[c]!, cy = p[c + 1]!, cz = p[c + 2]!;
+    sum += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx);
+  }
+  return sum / 6;
+}
+
 export function boundsOf(mesh: DisplayMesh): { min: Vec3; max: Vec3 } | null {
   const p = mesh.positions;
   if (p.length < 3) return null;

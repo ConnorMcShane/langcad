@@ -51,6 +51,8 @@ export interface CommandContext {
   /** The document's undo and redo. Commands are no-ops for the document when these are not wired. */
   undo(): void;
   redo(): void;
+  /** Closes an open feature dialog. Returns true when there was one to close, so Escape does nothing else. */
+  cancelDialog?(): boolean;
 }
 
 const STANDARD_VIEW_COMMANDS: { id: CommandId; view: StandardView; label: string; key: string }[] = [
@@ -128,6 +130,7 @@ export function createCommands(ctx: CommandContext): CommandDef[] {
       run: () => {
         const s = store.getState();
         if (s.shortcutsOpen) s.setShortcutsOpen(false);
+        else if (ctx.cancelDialog?.()) return;
         else s.clearSelection();
       },
     },

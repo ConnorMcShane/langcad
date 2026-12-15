@@ -3,7 +3,7 @@
 // returns a new one (or a report). The store applies the result as one transaction.
 
 import { type Diagnostic, EditError } from '../core/diagnostics';
-import { isValidParameterName, referencedNames, renameIdentifiers } from '../expr';
+import { parameterNameRefusal, referencedNames, renameIdentifiers } from '../expr';
 import { buildGraph, featureNode, paramNode } from '../graph/graph';
 import type { Id, ModelDocument, Parameter } from '../schema/types';
 
@@ -56,11 +56,57 @@ function expressionSites(doc: ModelDocument): { where: string; expr: string }[] 
 
 /** Null when the name is usable for `paramId`, otherwise the reason it is not. */
 export function parameterNameIssue(doc: ModelDocument, name: string, paramId?: Id): Diagnostic | null {
-  if (!isValidParameterName(name)) {
-    return { code: 'INVALID_NAME', message: `'${name}' is not a valid parameter name (letters, digits and underscore; not a constant or function)` };
-  }
+  const refusal = parameterNameRefusal(name);
+  if (refusal) return refusal;
   if (doc.parameters.some((p) => p.name === name && p.id !== paramId)) {
     return { code: 'DUPLICATE_NAME', message: `a parameter named '${name}' already exists` };
+  }
+  return null;
+}
+
+/**
+ * A dependency path in words, from the first name back to itself: "a depends on b, which depends on a".
+ * A path of one name is a parameter that depends on itself.
+ */
+export function chainText(path: readonly string[]): string {
+  if (path.length < 2 || (path.length === 2 && path[0] === path[1])) return `${path[0] ?? ''} depends on itself`;
+  if (path.length === 2) return `${path[0]} depends on ${path[1]}`;
+  return path.slice(1).reduce((text, next, i) => `${text}${i === 0 ? ' depends on ' : ', which depends on '}${next}`, `${path[0]}`);
+}
+
+/**
+ * The first cycle among the parameters' expressions, in words: "a depends on b, which depends on a". Null when no
+ * parameter reads itself through others. Only parameter names count; functions and unknown names are not followed.
+ */
+export function parameterCycle(doc: Pick<ModelDocument, 'parameters'>): string | null {
+  const byName = new Map(doc.parameters.map((p) => [p.name, p]));
+  const reads = (name: string): string[] => {
+    const p = byName.get(name);
+    if (!p) return [];
+    try {
+      return [...referencedNames(p.expr)].filter((n) => byName.has(n));
+    } catch {
+      return [];
+    }
+  };
+  const onPath: string[] = [];
+  const done = new Set<string>();
+  const visit = (name: string): string[] | null => {
+    if (onPath.includes(name)) return [...onPath.slice(onPath.indexOf(name)), name];
+    if (done.has(name)) return null;
+    onPath.push(name);
+    for (const next of reads(name)) {
+      const cycle = visit(next);
+      if (cycle) return cycle;
+    }
+    onPath.pop();
+    done.add(name);
+    return null;
+  };
+  for (const p of doc.parameters) {
+    const cycle = visit(p.name);
+    if (!cycle) continue;
+    return chainText(cycle);
   }
   return null;
 }
