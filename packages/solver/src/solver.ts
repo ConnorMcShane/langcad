@@ -6,7 +6,7 @@
 import { SolverHost } from './host';
 import { loadPlanegcs } from './planegcs';
 import type { RequestMessage, OpMap } from './protocol';
-import type { DragFrame, DragHandle, Diagnostic, Point2, SketchInput, SolveResult, PinMode } from './types';
+import type { DragFrame, DragHandle, Diagnostic, Point2, SketchInput, SolveRequestOptions, SolveResult, PinMode } from './types';
 
 export interface SolverDrag {
   /** Moves the dragged handle to the pointer. Resolves with the frame; 'stalled' only when no valid step existed. */
@@ -19,7 +19,7 @@ export type SolverDragBegin =
   | { readonly ok: false; readonly diagnostics: readonly Diagnostic[] };
 
 export interface Solver {
-  solve(sketch: SketchInput): Promise<SolveResult>;
+  solve(sketch: SketchInput, options?: SolveRequestOptions): Promise<SolveResult>;
   beginDrag(sketch: SketchInput, handle: DragHandle, grab: Point2): Promise<SolverDragBegin>;
 }
 
@@ -32,7 +32,7 @@ export async function createSolver(options: { wasmUrl?: string } = {}): Promise<
     return reply.result as OpMap[K]['res'];
   }
   return {
-    solve: (sketch) => call('solve', { sketch }),
+    solve: (sketch, options) => call('solve', { sketch, ...options }),
     async beginDrag(sketch, handle, grab) {
       const b = await call('dragBegin', { sketch, handle, grab });
       if (!b.ok) return { ok: false, diagnostics: b.diagnostics };

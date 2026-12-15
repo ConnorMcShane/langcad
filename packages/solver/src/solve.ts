@@ -1,36 +1,84 @@
-// The full solve: validate, lower, solve with planegcs, verify every residual on the returned geometry, check that the
-// geometry is not degenerate, then analyse rank, DOF, redundancy and mobility. The input sketch is never mutated. On
-// any failure the result carries the input coordinates with `solved: false`, so the caller's geometry stays as it was.
-//
-// Status: 'over' only when constraints conflict; 'under' or 'fully' from the degrees of freedom. Harmless redundancy is
-// reported in `redundant` and `partlyRedundant` and never changes the status.
+// The full solve, following ADR-009. In order:
+//   1. validate the input;
+//   2. exact rules (rules.ts): a proved conflict gives status 'over', named by the rule, with no solver call;
+//   3. planegcs from the drawn geometry, with perturbed restarts, verifying every residual on the returned geometry and
+//      rejecting collapsed geometry; if a dimension changed since the last solve and the direct solve fails, the new
+//      value is stepped in from the old one;
+//   4. otherwise status 'failed' with suspects: a likely cause, labelled as such, never a proof.
+// Every planegcs call is checked against the wall-time budget and against a newer request, so a solve stops between
+// calls. The input sketch is never mutated, and a failed solve returns the input coordinates (`solved: false`).
 
 import { analyse } from './analysis';
-import { nameConflict, perturbedModel, rng, type ConflictBudget } from './conflict';
-import { maxResidual } from './equations';
+import { allRows, maxResidual } from './equations';
 import { firstDegeneracy, MIN_SIZE, normaliseSweeps, VERIFY_TOL, type Degeneracy } from './geometry';
 import { lower, type Model } from './model';
 import { build, destroy, readVariables, runSolve, type PgModule, type PinSpec } from './planegcs';
+import { findProof, type Proof } from './rules';
+import { perturbedModel, rng } from './starts';
 import { isValid, validateSketch } from './validate';
-import type { Diagnostic, Id, Point2, SketchConstraint, SketchEntity, SketchInput, SolveResult, SolveStatus } from './types';
+import type {
+  Diagnostic,
+  Id,
+  Point2,
+  SketchConstraint,
+  SketchEntity,
+  SketchInput,
+  SolveResult,
+  SolveStatus,
+  SolveTimings,
+  Suspect,
+} from './types';
 
 export { VERIFY_TOL } from './geometry';
 
 export interface SolveOptions {
-  /**
-   * Set by the host after the full planegcs solve aborted (WASM out of memory on an inconsistent system). The full solve
-   * is skipped and the conflict is named on small subsystems only, on a fresh module.
-   */
+  /** Set by the host after a WASM abort: the planegcs solve is skipped, and the result explains the failure. */
   readonly afterAbort?: boolean;
+  /** Constraint ids just added or edited. They rank first among suspects. */
+  readonly changed?: readonly Id[];
+  /** The sketch as it was last solved. Dimensions that differ from it are stepped in if the direct solve fails. */
+  readonly previous?: SketchInput;
+  /** Returns true when a newer request has replaced this one. Checked between solver calls. */
+  readonly superseded?: () => boolean;
+  /** Wall-time bound in milliseconds. Default: budgetFor(sketch). */
+  readonly budgetMs?: number;
 }
 
-/** Time and solver-call budget for naming a conflict. Solves are on subsystems of at most MAX_NEIGHBOURHOOD constraints. */
-/** Perturbed starts for the full solve before any conflict is named. */
+/** Perturbed starts tried after the drawn geometry, when that does not converge. */
 const SOLVE_RESTARTS = 4;
-
-export const CONFLICT_BUDGET: ConflictBudget = { budgetMs: 400, maxSolves: 6000 };
+/** Steps used to move a dimension from its old value to its new one, when the direct solve fails. */
+const STEPS = 4;
+/** Wall-time budget per 100 entities (at least one unit). */
+const MS_PER_100_ENTITIES = 300;
+const MAX_SUSPECTS = 5;
 
 const now = (): number => performance.now();
+
+/** Wall-time budget for a sketch: 300 ms for up to 100 entities, scaled up in steps of 100 above that. */
+export function budgetFor(sketch: SketchInput): number {
+  return MS_PER_100_ENTITIES * Math.max(1, Math.ceil(sketch.entities.length / 100));
+}
+
+/** Thrown between solver calls when the solve must stop. Caught by solveSketch and turned into a result. */
+class StopSignal extends Error {
+  constructor(readonly reason: 'superseded' | 'time-limit') {
+    super(reason);
+  }
+}
+
+class Budget {
+  private readonly deadline: number;
+  constructor(
+    readonly budgetMs: number,
+    private readonly superseded?: () => boolean,
+  ) {
+    this.deadline = now() + budgetMs;
+  }
+  check(): void {
+    if (this.superseded?.()) throw new StopSignal('superseded');
+    if (now() > this.deadline) throw new StopSignal('time-limit');
+  }
+}
 
 interface Attempt {
   readonly v: Float64Array;
@@ -39,11 +87,12 @@ interface Attempt {
   readonly tagToCid: ReadonlyMap<string, string>;
 }
 
-/** Dogleg from the drawn geometry, then Levenberg-Marquardt if the residual is not yet within tolerance. Keeps the better. */
-function attempt(mod: PgModule, model: Model, pins: readonly PinSpec[], temporaryPins: boolean): Attempt {
+/** Dogleg from the given start, then Levenberg-Marquardt if the residual is not yet within tolerance. Keeps the better. */
+function attempt(mod: PgModule, model: Model, pins: readonly PinSpec[], budget: Budget): Attempt {
   let best: Attempt | null = null;
   for (const alg of ['dogleg', 'levenberg-marquardt'] as const) {
-    const b = build(mod, model, pins, temporaryPins);
+    budget.check();
+    const b = build(mod, model, pins, false);
     const run = runSolve(b, alg);
     const v = readVariables(b, model);
     const cur: Attempt = { v, resid: maxResidual(model, v), conflicting: run.conflicting, tagToCid: b.tagToCid };
@@ -65,63 +114,166 @@ function drawnRadiusPins(model: Model, v: Float64Array): PinSpec[] {
   return pins;
 }
 
+interface Core {
+  /** The best attempt, or null when no planegcs call was made. */
+  readonly chosen: Attempt | null;
+  /** A verified solution that collapses a curve: not a valid solution. */
+  readonly degenerate: Degeneracy | null;
+  /** True when a verified, non-degenerate solution was found. */
+  readonly ok: boolean;
+}
+
+/** Solves one model from its drawn geometry, with restarts and the drawn-radius retry. */
+function solveCore(mod: PgModule, model: Model, budget: Budget, afterAbort: boolean): Core {
+  if (afterAbort) return { chosen: null, degenerate: null, ok: false };
+  let a = attempt(mod, model, [], budget);
+  const rnd = rng(4242);
+  for (let k = 0; a.resid > VERIFY_TOL && k < SOLVE_RESTARTS; k++) {
+    budget.check();
+    const b = attempt(mod, perturbedModel(model, rnd), [], budget);
+    if (b.resid < a.resid) a = b;
+  }
+  if (a.resid > VERIFY_TOL) return { chosen: a, degenerate: null, ok: false };
+  normaliseSweeps(model, a.v as Float64Array);
+  const degenerate = firstDegeneracy(model, a.v);
+  if (!degenerate) return { chosen: a, degenerate: null, ok: true };
+  // The equations hold but a curve collapsed (for example a slot without a radius dimension). Retry with the drawn radii
+  // held by hard pins (soft pins were ignored by planegcs for arcs). The pins are not part of the verified sketch.
+  const pins = drawnRadiusPins(model, a.v);
+  if (pins.length > 0) {
+    budget.check();
+    const b = attempt(mod, model, pins, budget);
+    if (b.resid <= VERIFY_TOL) {
+      normaliseSweeps(model, b.v as Float64Array);
+      const d2 = firstDegeneracy(model, b.v);
+      if (!d2) return { chosen: b, degenerate: null, ok: true };
+    }
+  }
+  return { chosen: a, degenerate, ok: false };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Dimension stepping
+
+const DIMENSION_KINDS = new Set(['distance', 'horizontalDistance', 'verticalDistance', 'radius', 'diameter', 'angle']);
+
+interface DimensionChange {
+  readonly id: Id;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** Dimensions that differ between the last solved sketch and this one, matched by constraint id. */
+function dimensionChanges(prev: SketchInput, cur: SketchInput): DimensionChange[] {
+  const before = new Map<Id, SketchConstraint>(prev.constraints.map((c) => [c.id, c] as const));
+  const out: DimensionChange[] = [];
+  for (const c of cur.constraints) {
+    if (!c.enabled || !DIMENSION_KINDS.has(c.constraint.kind)) continue;
+    const p = before.get(c.id);
+    if (!p || !p.enabled || p.constraint.kind !== c.constraint.kind) continue;
+    const from = (p.constraint as { value: number }).value;
+    const to = (c.constraint as { value: number }).value;
+    if (Math.abs(to - from) > 1e-12 * Math.max(1, Math.abs(to), Math.abs(from))) out.push({ id: c.id, from, to });
+  }
+  return out;
+}
+
+function withValues(sketch: SketchInput, values: ReadonlyMap<Id, number>): SketchInput {
+  return {
+    ...sketch,
+    constraints: sketch.constraints.map((c) =>
+      values.has(c.id)
+        ? ({ ...c, constraint: { ...c.constraint, value: values.get(c.id)! } } as SketchConstraint)
+        : c,
+    ),
+  };
+}
+
+/** The sketch with each point and circle moved to its solved position and radius. Arcs take their radius from points. */
+function applyGeometry(sketch: SketchInput, model: Model, v: Float64Array): SketchInput {
+  const xy = new Map(model.points.map((p) => [p.id, { x: v[p.xi]!, y: v[p.xi + 1]! }] as const));
+  const rad = new Map(model.curves.filter((c) => c.kind === 'circle').map((c) => [c.id, v[c.r]!] as const));
+  const entities: SketchEntity[] = sketch.entities.map((e) => {
+    if (e.kind === 'point' && xy.has(e.id)) return { ...e, x: xy.get(e.id)!.x, y: xy.get(e.id)!.y };
+    if (e.kind === 'circle' && rad.has(e.id)) return { ...e, radius: rad.get(e.id)! };
+    return e;
+  });
+  return { ...sketch, entities };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Entry point
+
 export function solveSketch(mod: PgModule, sketch: SketchInput, options: SolveOptions = {}): SolveResult {
   const t0 = now();
   const diagnostics: Diagnostic[] = validateSketch(sketch);
   if (!isValid(diagnostics)) {
     return failed(sketch, diagnostics, { lowerMs: 0, solveMs: 0, analyzeMs: 0, totalMs: now() - t0 });
   }
+  const budget = new Budget(options.budgetMs ?? budgetFor(sketch), options.superseded);
+  try {
+    budget.check();
+    const proof = findProof(sketch);
+    if (proof) return overResult(sketch, diagnostics, proof, now() - t0);
+    return solveOrExplain(mod, sketch, options, budget, diagnostics, t0);
+  } catch (e) {
+    if (e instanceof StopSignal) return stoppedResult(sketch, diagnostics, e.reason, budget.budgetMs, now() - t0);
+    throw e;
+  }
+}
 
+function solveOrExplain(
+  mod: PgModule,
+  sketch: SketchInput,
+  options: SolveOptions,
+  budget: Budget,
+  diagnostics: Diagnostic[],
+  t0: number,
+): SolveResult {
+  const afterAbort = options.afterAbort ?? false;
   const tl = now();
-  const model = lower(sketch);
+  const model0 = lower(sketch);
   const lowerMs = now() - tl;
 
   const ts = now();
-  let chosen: Attempt | null = null;
-  let degenerate: Degeneracy | null = null;
-  if (!options.afterAbort) {
-    let a = attempt(mod, model, [], false);
-    // A consistent sketch can fail to converge from the drawn geometry. Try perturbed starts before giving up; the
-    // best end point is kept, and a verified one ends the search.
-    const rnd = rng(4242);
-    for (let k = 0; a.resid > VERIFY_TOL && k < SOLVE_RESTARTS; k++) {
-      const b = attempt(mod, perturbedModel(model, rnd), [], false);
-      if (b.resid < a.resid) a = b;
-    }
-    if (a.resid <= VERIFY_TOL) {
-      normaliseSweeps(model, a.v as Float64Array);
-      degenerate = firstDegeneracy(model, a.v);
-      if (degenerate) {
-        // The solver found a valid equation solution that collapses a curve (for example a slot without a radius
-        // dimension). Retry with the drawn radii held by hard pins (soft pins were ignored by planegcs for arcs), which
-        // keeps the solution near the drawing. The pins are not part of the verified sketch: the residuals are the sketch's.
-        const pins = drawnRadiusPins(model, a.v);
-        if (pins.length > 0) {
-          const b = attempt(mod, model, pins, false);
-          if (b.resid <= VERIFY_TOL) {
-            normaliseSweeps(model, b.v as Float64Array);
-            const d2 = firstDegeneracy(model, b.v);
-            if (!d2) { a = b; degenerate = null; } else degenerate = d2;
-          }
-        }
+  let step = { sketch, model: model0, core: solveCore(mod, model0, budget, afterAbort) };
+  if (!step.core.ok && !afterAbort && options.previous) {
+    const changes = dimensionChanges(options.previous, sketch);
+    if (changes.length > 0) {
+      // Each step solves from the geometry the previous step reached, so the solver follows the dimension.
+      let base = sketch;
+      for (let k = 1; k <= STEPS; k++) {
+        const values = new Map(changes.map((c) => [c.id, c.from + ((c.to - c.from) * k) / STEPS] as const));
+        const s2 = withValues(base, values);
+        const m2 = lower(s2);
+        const core = solveCore(mod, m2, budget, false);
+        step = { sketch: s2, model: m2, core };
+        if (!core.ok || !core.chosen) break;
+        base = applyGeometry(s2, m2, core.chosen.v as Float64Array);
       }
     }
-    chosen = a;
   }
   const solveMs = now() - ts;
 
-  if (!chosen || chosen.resid > VERIFY_TOL || degenerate) {
-    // A collapsed solution is not a solution: conflict naming runs first, and the degeneracy is reported only when no
-    // conflict is confirmed.
-    const resid = chosen ? chosen.resid : NaN;
-    return inconsistentResult(mod, sketch, model, diagnostics, chosen, resid, degenerate, { lowerMs, solveMs, t0 });
+  if (step.core.ok && step.core.chosen) {
+    return solvedResult(sketch, step.model, step.core.chosen, diagnostics, { lowerMs, solveMs, t0 });
   }
+  return failedSolve(sketch, step.model, step.core, options, diagnostics, { lowerMs, solveMs, t0 });
+}
 
-  const v = chosen.v;
+// ---------------------------------------------------------------------------------------------------------------------
+// Results
+
+function solvedResult(
+  sketch: SketchInput,
+  model: Model,
+  chosen: Attempt,
+  diagnostics: Diagnostic[],
+  t: { lowerMs: number; solveMs: number; t0: number },
+): SolveResult {
   const ta = now();
-  const an = analyse(model, v);
+  const an = analyse(model, chosen.v);
   const analyzeMs = now() - ta;
-
   const dof = an.dof;
   const status: SolveStatus = dof > 0 ? 'under' : 'fully';
 
@@ -158,7 +310,7 @@ export function solveSketch(mod: PgModule, sketch: SketchInput, options: SolveOp
     out.push({ severity: 'info', code: 'fully-constrained', message: 'The sketch is fully constrained: no entity can move without breaking a constraint.', constraintIds: [], entityIds: [] });
   }
 
-  const { points, radii } = geometryOf(model, v);
+  const { points, radii } = geometryOf(model, chosen.v);
   return {
     status,
     solved: true,
@@ -167,15 +319,174 @@ export function solveSketch(mod: PgModule, sketch: SketchInput, options: SolveOp
     redundant: an.redundant,
     partlyRedundant: an.partlyRedundant,
     conflicting: [],
-    conflictMinimal: null,
+    suspects: [],
     inactive: model.inactive,
     points,
     radii,
     mobility: an.mobility,
     residualMax: chosen.resid,
     diagnostics: out,
-    timings: { lowerMs, solveMs, analyzeMs, totalMs: now() - t0 },
+    timings: { lowerMs: t.lowerMs, solveMs: t.solveMs, analyzeMs, totalMs: now() - t.t0 },
   };
+}
+
+/** Status 'over', from a proof. Nothing is solved: the input coordinates are returned unchanged. */
+function overResult(sketch: SketchInput, diagnostics: Diagnostic[], proof: Proof, totalMs: number): SolveResult {
+  const names = proof.ids.map((c) => `'${c}' (${describe(findConstraint(sketch, c))})`);
+  const model = lower(sketch);
+  const g = inputGeometry(sketch);
+  return {
+    status: 'over',
+    solved: false,
+    dof: null,
+    consistent: false,
+    redundant: [],
+    partlyRedundant: [],
+    conflicting: proof.ids,
+    suspects: [],
+    inactive: model.inactive,
+    points: g.points,
+    radii: g.radii,
+    mobility: [],
+    residualMax: maxResidual(model, model.x0),
+    diagnostics: [
+      ...diagnostics,
+      {
+        severity: 'error',
+        code: 'conflict',
+        message: `Constraints ${names.join(', ')} cannot all hold. ${proof.reason} Change the value of one, or delete one. The sketch is left unchanged.`,
+        constraintIds: proof.ids,
+        entityIds: [],
+      },
+    ],
+    timings: { lowerMs: 0, solveMs: 0, analyzeMs: 0, totalMs },
+  };
+}
+
+function failedSolve(
+  sketch: SketchInput,
+  model: Model,
+  core: Core,
+  options: SolveOptions,
+  diagnostics: Diagnostic[],
+  t: { lowerMs: number; solveMs: number; t0: number },
+): SolveResult {
+  const suspects = suspectsOf(sketch, model, core.chosen, options.changed ?? []);
+  const likely = suspectText(suspects);
+  const g = inputGeometry(sketch);
+  const out = [...diagnostics];
+  const resid = core.chosen ? core.chosen.resid : NaN;
+  if (core.degenerate) {
+    out.push({
+      severity: 'error',
+      code: 'degenerate-geometry',
+      message: `The best solution found collapses ${core.degenerate.id} (${core.degenerate.what}), which is not a valid solution. This does not prove a conflict. ${likely} The sketch is left unchanged.`,
+      constraintIds: suspects.map((s) => s.id),
+      entityIds: [core.degenerate.id],
+    });
+  } else if (!core.chosen) {
+    out.push({
+      severity: 'error',
+      code: 'solver-error',
+      message: `The solver ran out of memory on this sketch, so it could not solve it. This does not prove a conflict. ${likely} The sketch is left unchanged.`,
+      constraintIds: suspects.map((s) => s.id),
+      entityIds: [],
+    });
+  } else {
+    out.push({
+      severity: 'error',
+      code: 'not-converged',
+      message: `The solver did not converge from the drawn geometry or from ${SOLVE_RESTARTS} other starting positions${Number.isFinite(resid) ? ` (largest remaining error ${resid.toExponential(2)})` : ''}. This does not prove a conflict. ${likely} The sketch is left unchanged.`,
+      constraintIds: suspects.map((s) => s.id),
+      entityIds: [],
+    });
+  }
+  return {
+    status: 'failed',
+    solved: false,
+    dof: null,
+    consistent: true,
+    redundant: [],
+    partlyRedundant: [],
+    conflicting: [],
+    suspects,
+    inactive: model.inactive,
+    points: g.points,
+    radii: g.radii,
+    mobility: [],
+    residualMax: resid,
+    diagnostics: out,
+    timings: { lowerMs: t.lowerMs, solveMs: t.solveMs, analyzeMs: 0, totalMs: now() - t.t0 },
+  };
+}
+
+function suspectText(suspects: readonly Suspect[]): string {
+  if (suspects.length === 0) return 'No constraint can be singled out.';
+  return `Likely causes, most likely first: ${suspects.map((s) => `'${s.id}' (${s.reason})`).join('; ')}.`;
+}
+
+/**
+ * Likely causes of a failed solve, ranked: constraints the caller changed, then the constraints the solver reported as
+ * unsatisfied, then the constraints with the largest remaining error. These are guesses, not proofs.
+ */
+function suspectsOf(sketch: SketchInput, model: Model, chosen: Attempt | null, changed: readonly Id[]): Suspect[] {
+  const enabled = new Set(sketch.constraints.filter((c) => c.enabled).map((c) => c.id));
+  const out: Suspect[] = [];
+  const seen = new Set<Id>();
+  const add = (id: Id, reason: string) => {
+    if (!enabled.has(id) || seen.has(id)) return;
+    seen.add(id);
+    out.push({ id, reason });
+  };
+  for (const id of changed) add(id, 'edited or added in this request');
+  if (chosen) {
+    for (const id of conflictIds(chosen.conflicting, chosen.tagToCid)) add(id, 'the solver reported it as unsatisfied with the others');
+    const err = new Map<Id, number>();
+    for (const { cid, row } of allRows(model, chosen.v)) {
+      const id = cid.startsWith('#arc:') ? cid.slice('#arc:'.length) : cid;
+      err.set(id, Math.max(err.get(id) ?? 0, Math.abs(row.value)));
+    }
+    [...err.entries()]
+      .filter(([, e]) => e > VERIFY_TOL)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .forEach(([id, e]) => add(id, `largest remaining error ${e.toExponential(1)}`));
+  }
+  return out.slice(0, MAX_SUSPECTS);
+}
+
+/** Result when the solve was stopped between solver calls. The sketch is unchanged. */
+function stoppedResult(sketch: SketchInput, diagnostics: Diagnostic[], reason: 'superseded' | 'time-limit', budgetMs: number, totalMs: number): SolveResult {
+  const g = inputGeometry(sketch);
+  const message =
+    reason === 'superseded'
+      ? 'A newer edit replaced this solve before it finished. This does not prove anything about the sketch. The sketch is left unchanged.'
+      : `The solve stopped at its time limit (${budgetMs} ms) before it could decide. This does not prove a conflict. The sketch is left unchanged.`;
+  return {
+    status: 'failed',
+    solved: false,
+    dof: null,
+    consistent: true,
+    redundant: [],
+    partlyRedundant: [],
+    conflicting: [],
+    suspects: [],
+    inactive: sketch.constraints.filter((c) => !c.enabled).map((c) => c.id),
+    points: g.points,
+    radii: g.radii,
+    mobility: [],
+    residualMax: NaN,
+    diagnostics: [
+      ...diagnostics,
+      { severity: 'info', code: reason === 'superseded' ? 'superseded' : 'not-converged', message, constraintIds: [], entityIds: [] },
+    ],
+    timings: { lowerMs: 0, solveMs: 0, analyzeMs: 0, totalMs },
+  };
+}
+
+/** The result for a request replaced by a newer one before it started. */
+export function supersededResult(sketch: SketchInput): SolveResult {
+  return stoppedResult(sketch, [], 'superseded', 0, 0);
 }
 
 function findConstraint(sketch: SketchInput, id: Id): SketchConstraint | undefined {
@@ -227,7 +538,7 @@ function inputGeometry(sketch: SketchInput): { points: Record<Id, Point2>; radii
 }
 
 /** Result for input that failed validation: nothing is solved, and the input coordinates are returned unchanged. */
-function failed(sketch: SketchInput, diagnostics: Diagnostic[], timings: SolveResult['timings']): SolveResult {
+function failed(sketch: SketchInput, diagnostics: Diagnostic[], t: SolveTimings): SolveResult {
   const g = inputGeometry(sketch);
   return {
     status: 'failed',
@@ -237,14 +548,14 @@ function failed(sketch: SketchInput, diagnostics: Diagnostic[], timings: SolveRe
     redundant: [],
     partlyRedundant: [],
     conflicting: [],
-    conflictMinimal: null,
+    suspects: [],
     inactive: sketch.constraints.filter((c) => !c.enabled).map((c) => c.id),
     points: g.points,
     radii: g.radii,
     mobility: [],
     residualMax: NaN,
     diagnostics,
-    timings,
+    timings: t,
   };
 }
 
@@ -258,90 +569,4 @@ function conflictIds(conflictTags: readonly string[], tagToCid: ReadonlyMap<stri
     if (!out.includes(cid)) out.push(cid);
   }
   return out;
-}
-
-interface Timing {
-  readonly lowerMs: number;
-  readonly solveMs: number;
-  readonly t0: number;
-}
-
-
-function notConvergedMessage(reason: 'solve-limit' | 'time-limit' | 'no-evidence', resid: number): string {
-  switch (reason) {
-    case 'solve-limit':
-      return 'The solver did not converge, and the search for a conflicting set stopped at its solve limit before it could decide. No conflict was named. The sketch is left unchanged.';
-    case 'time-limit':
-      return `The solver did not converge, and the search for a conflicting set stopped at its time limit (${CONFLICT_BUDGET.budgetMs} ms) before it could decide. No conflict was named. The sketch is left unchanged.`;
-    case 'no-evidence':
-      return `The solver did not converge from the drawn geometry or from ${SOLVE_RESTARTS} other starting positions${Number.isFinite(resid) ? ` (largest remaining error ${resid.toExponential(2)})` : ''}. No conflicting set could be confirmed, so no constraint is named. The constraints may be consistent but hard to solve. The sketch is left unchanged.`;
-  }
-}
-
-/**
- * Result for a system with no verified solution. A conflict is named only with evidence (conflict.ts). Otherwise the
- * result says why no conflict was named, and nothing is reported as a conflict.
- */
-function inconsistentResult(
-  mod: PgModule,
-  sketch: SketchInput,
-  model: Model,
-  diagnostics: Diagnostic[],
-  chosen: Attempt | null,
-  resid: number,
-  degenerate: Degeneracy | null,
-  t: Timing,
-): SolveResult {
-  const g = inputGeometry(sketch);
-  const out = [...diagnostics];
-  const fromSolver = chosen ? conflictIds(chosen.conflicting, chosen.tagToCid) : [];
-  const outcome = nameConflict(mod, sketch, fromSolver, CONFLICT_BUDGET);
-  const named = outcome.kind === 'conflict' ? outcome.report : null;
-  const conflicting = named ? named.ids : [];
-  if (named) {
-    const names = conflicting.map((c) => `'${c}' (${describe(findConstraint(sketch, c))})`);
-    const note = named.minimal
-      ? ''
-      : ' The search stopped at its limit before every constraint was confirmed as needed, so this set may include constraints that are not part of the conflict.';
-    out.push({
-      severity: 'error',
-      code: 'conflict',
-      message: `Constraints ${names.join(', ')} appear to conflict: several starting positions stopped at the same error, which cannot be reduced from there. This is local evidence, not a proof. Change the value of one, or delete one. The sketch is left unchanged.${note}`,
-      constraintIds: conflicting,
-      entityIds: [],
-    });
-  } else if (degenerate) {
-    out.push({
-      severity: 'error',
-      code: 'degenerate-geometry',
-      message: `The constraints can only be met by collapsing ${degenerate.id} (${degenerate.what}). No conflicting set was confirmed. The sketch is left unchanged. Give ${degenerate.id} a size, or change the constraints that force it to zero.`,
-      constraintIds: [],
-      entityIds: [degenerate.id],
-    });
-  } else {
-    out.push({
-      severity: 'error',
-      code: 'not-converged',
-      message: notConvergedMessage(outcome.kind === 'none' ? outcome.reason : 'no-evidence', resid),
-      constraintIds: [],
-      entityIds: [],
-    });
-  }
-  return {
-    status: conflicting.length > 0 ? 'over' : 'failed',
-    solved: false,
-    dof: null,
-    consistent: false,
-    redundant: [],
-    partlyRedundant: [],
-    conflicting,
-    conflictMinimal: named ? named.minimal : null,
-    inactive: model.inactive,
-    points: g.points,
-    radii: g.radii,
-    mobility: [],
-    residualMax: resid,
-    diagnostics: out,
-    timings: { lowerMs: t.lowerMs, solveMs: t.solveMs, analyzeMs: 0, totalMs: now() - t.t0 },
-  };
 }

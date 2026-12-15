@@ -183,7 +183,6 @@ describe('item 3: conflict naming on a 300-entity chain', () => {
     ]);
     const r = solveSketch(mod, s);
     expect(r.status).toBe('over');
-    expect(r.conflictMinimal).toBe(true);
     expect([...r.conflicting].sort()).toEqual(['d10', 'd12']);
   });
 });
@@ -277,7 +276,7 @@ describe('randomised: profiles with small errors, dimension changes and point dr
   }, 120_000);
 });
 
-// ---- Round 2. Conflicts need evidence; drags keep lengths above the limit; arcs above 1 percent are flagged.
+// ---- Round 2. Conflicts need a proof (ADR-009); drags keep lengths above the limit; arcs above 1 percent are flagged.
 function plantedSketch(rnd: () => number): SketchInput {
   const n = 3 + Math.floor(rnd() * 4);
   const truth: [number, number][] = [];
@@ -299,7 +298,7 @@ function plantedSketch(rnd: () => number): SketchInput {
   return sketch(ents, cons);
 }
 
-describe('round 2: conflicts need evidence', () => {
+describe('round 2: conflicts need a proof', () => {
   test('300 seeded planted-consistent sketches from far starts: zero false conflicts', async () => {
     const mod = await modP;
     const rnd = prng(99);
@@ -327,11 +326,10 @@ describe('round 2: conflicts need evidence', () => {
     const r = res.result as SolveResult;
     expect(r.status).toBe('over');
     expect(r.conflicting).toEqual(expect.arrayContaining(['bad', 'len0']));
-    expect(r.conflictMinimal).toBe(true);
     expect(ms).toBeLessThan(500);
   }, 60_000);
 
-  test('a conflict that is too large to isolate is reported as not-converged, never as a conflict', async () => {
+  test('a large consistent sketch that the solver cannot finish is never reported as a conflict', async () => {
     const host = new SolverHost(() => loadPlanegcs());
     const n = 300;
     const ents: SketchEntity[] = [];
@@ -347,10 +345,11 @@ describe('round 2: conflicts need evidence', () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     const r = res.result as SolveResult;
+    // The sketch is consistent (horizontal steps of 10 can run either way to reach 2900 in 300 steps), so no proof exists.
+    // The solver may fail or run out of memory on it; either way the result must not claim a conflict.
     expect(r.status).toBe('failed');
     expect(r.conflicting).toEqual([]);
-    expect(r.conflictMinimal).toBeNull();
-    expect(r.diagnostics.map((d) => d.code)).toContain('not-converged');
+    expect(r.diagnostics.map((d) => d.code).some((c) => c === 'not-converged' || c === 'solver-error')).toBe(true);
     expect(r.diagnostics.map((d) => d.code)).not.toContain('conflict');
   }, 120_000);
 
@@ -467,7 +466,6 @@ describe('round 3: named conflicts, exact ids', () => {
     );
     expect(r.status).toBe('over');
     expect([...r.conflicting].sort()).toEqual(['ang', 'perp']);
-    expect(r.conflictMinimal).toBe(true);
   });
 
   test('parallel and perpendicular between two lines', async () => {
@@ -527,7 +525,6 @@ describe('round 3: named conflicts, exact ids', () => {
     // Minimal set: the two lengths, the bottom side, the right side and the left side. The top horizontal is not needed:
     // with the left side vertical, a 40 mm bottom and a 30 mm top already cannot close, so it is left out.
     expect([...r.conflicting].sort()).toEqual(['h01', 'v12', 'v30', 'w30', 'w40']);
-    expect(r.conflictMinimal).toBe(true);
   });
 
   test('a triangle with sides 10, 10 and 30', async () => {
@@ -538,7 +535,6 @@ describe('round 3: named conflicts, exact ids', () => {
     );
     expect(r.status).toBe('over');
     expect([...r.conflicting].sort()).toEqual(['ab', 'bc', 'ca']);
-    expect(r.conflictMinimal).toBe(true);
   });
 });
 

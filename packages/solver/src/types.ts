@@ -105,8 +105,10 @@ export interface SketchInput {
 
 /**
  * 'fully': the constraints determine every coordinate. 'under': some freedom remains (see `dof`).
- * 'over': some constraints conflict (see `conflicting`). Redundant constraints never make the status 'over'.
- * 'failed': no solution was found and no conflict was named, or the input was invalid.
+ * 'over': some constraints cannot all hold, proved by an exact rule (see `conflicting`). Redundant constraints never make
+ *          the status 'over', and a failed solve is never 'over' (ADR-009).
+ * 'failed': no valid solution was found and nothing was proved (see `suspects`), or the input was invalid, or the solve
+ *           was stopped by its time limit or by a newer request.
  */
 export type SolveStatus = 'under' | 'fully' | 'over' | 'failed';
 
@@ -126,7 +128,8 @@ export type DiagnosticCode =
   | 'drag-stalled'
   | 'drag-pins-temporary'
   | 'inactive'
-  | 'arc-mismatch';
+  | 'arc-mismatch'
+  | 'superseded';
 
 export interface Diagnostic {
   readonly severity: 'error' | 'warning' | 'info';
@@ -152,6 +155,20 @@ export interface SolveTimings {
   readonly totalMs: number;
 }
 
+/** Constraint that a failed solve points at. A guess, labelled as such. */
+export interface Suspect {
+  readonly id: Id;
+  readonly reason: string;
+}
+
+/** Optional context for a solve request. Neither changes what is solved, only how a failure is explained and retried. */
+export interface SolveRequestOptions {
+  /** Constraint ids just added or edited. They rank first among suspects. */
+  readonly changed?: readonly Id[];
+  /** The sketch as it was last solved. A dimension that differs from it is stepped from its old value if the direct solve fails. */
+  readonly previous?: SketchInput;
+}
+
 export interface SolveResult {
   readonly status: SolveStatus;
   /** True when `points` and `radii` hold a valid solution that the caller may apply. */
@@ -165,17 +182,16 @@ export interface SolveResult {
   /** Constraints with some, but not all, of their equations redundant. */
   readonly partlyRedundant: readonly Id[];
   /**
-   * Constraints that appear to conflict. Kept separate from `redundant`. Non-empty only when status is 'over'.
-   * Evidence rule: the drawn start and several perturbed starts all fail, and the best end point is stationary (the
-   * gradient of the squared residuals vanishes while the residual does not). That is local evidence, not a proof:
-   * a consistent sketch that is very hard to solve can look the same. Without that evidence nothing is reported here.
+   * Constraints that cannot all hold, proved by an exact rule (ADR-009). Non-empty only when status is 'over'. The set is
+   * minimal for the rule that proved it. No numerical search is involved, so a failed solve never fills this field.
    */
   readonly conflicting: readonly Id[];
   /**
-   * Whether `conflicting` is minimal: no constraint in it can be removed while the rest stays inconsistent. False when
-   * the search ran out of its time or solve budget first. Null when there is no conflict to report.
+   * Constraints that are likely behind a failed solve, most likely first. Only for status 'failed', and only a guess:
+   * it is never a proof. Ranked: constraints passed as `changed`, then constraints the solver reported as unsatisfied,
+   * then the largest remaining error at the last attempt.
    */
-  readonly conflictMinimal: boolean | null;
+  readonly suspects: readonly Suspect[];
   readonly inactive: readonly Id[];
   /** Solved coordinates of every point (including spline control points), or the input values when not solved. */
   readonly points: Readonly<Record<Id, Point2>>;

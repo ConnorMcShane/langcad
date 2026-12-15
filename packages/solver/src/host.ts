@@ -4,12 +4,15 @@
 //
 // WASM aborts: planegcs runs out of its fixed heap on some inconsistent systems and the module aborts. An aborted
 // module cannot be used again, so the host drops it and loads a fresh one. A solve that aborted is retried once in
-// fallback mode: the full planegcs solve is skipped and the conflict is named on small subsystems (conflict.ts).
+// fallback mode: the planegcs solve is skipped and the result explains the failure without a proof (ADR-009).
 // Open drag sessions belong to the dead module, so they are closed.
+//
+// Superseding: a solve request that a newer solve request has replaced is answered without running. A running solve
+// checks for a newer request between solver calls and stops there.
 
 import { beginDrag, type DragSession } from './drag';
 import { suggestConstraints } from './suggest';
-import { solveSketch } from './solve';
+import { solveSketch, supersededResult } from './solve';
 import type { PgModule } from './planegcs';
 import type { OpMap, RequestMessage, ResponseMessage } from './protocol';
 
@@ -33,6 +36,8 @@ export class SolverHost {
   private chain: Promise<unknown> = Promise.resolve();
   /** Number of planegcs modules recreated after a WASM abort. */
   recreated = 0;
+  /** Id of the newest solve request received. Older solves stop when it changes. */
+  private latestSolve = 0;
 
   constructor(private readonly load: ModuleLoader) {}
 
@@ -42,6 +47,7 @@ export class SolverHost {
 
   /** Handles one request. Requests are serialised, so a retry never interleaves with another request. */
   handle(msg: RequestMessage): Promise<ResponseMessage> {
+    if (msg.op === 'solve') this.latestSolve = msg.id;
     const run = this.chain.then(() => this.process(msg));
     this.chain = run.catch(() => undefined);
     return run;
@@ -64,6 +70,10 @@ export class SolverHost {
   }
 
   private async process(msg: RequestMessage): Promise<ResponseMessage> {
+    if (msg.op === 'solve' && this.latestSolve !== msg.id) {
+      const p = msg.payload as OpMap['solve']['req'];
+      return { id: msg.id, ok: true, result: supersededResult(p.sketch) };
+    }
     try {
       return { id: msg.id, ok: true, result: await this.dispatch(msg, false) };
     } catch (e) {
@@ -82,7 +92,13 @@ export class SolverHost {
     switch (msg.op as keyof OpMap) {
       case 'solve': {
         const p = msg.payload as OpMap['solve']['req'];
-        return solveSketch(await this.module(), p.sketch, { afterAbort });
+        const id = msg.id;
+        return solveSketch(await this.module(), p.sketch, {
+          afterAbort,
+          changed: p.changed,
+          previous: p.previous,
+          superseded: () => this.latestSolve !== id,
+        });
       }
       case 'suggest': {
         const p = msg.payload as OpMap['suggest']['req'];

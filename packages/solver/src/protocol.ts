@@ -1,13 +1,13 @@
 // Message protocol between the client and the worker. Plain data only: no planegcs types, no functions.
 
-import type { ConstraintSuggestion, Diagnostic, DragFrame, DragHandle, Point2, SketchInput, SolveResult, SuggestTolerances } from './types';
+import type { ConstraintSuggestion, Diagnostic, DragFrame, DragHandle, Id, Point2, SketchInput, SolveResult, SuggestTolerances } from './types';
 
 export type DragBeginWire =
   | { readonly ok: true; readonly session: number; readonly pinMode: 'driving' | 'temporary'; readonly diagnostics: readonly Diagnostic[] }
   | { readonly ok: false; readonly diagnostics: readonly Diagnostic[] };
 
 export interface OpMap {
-  solve: { req: { sketch: SketchInput }; res: SolveResult };
+  solve: { req: { sketch: SketchInput; changed?: readonly Id[]; previous?: SketchInput }; res: SolveResult };
   suggest: { req: { sketch: SketchInput; entityId: string; tol: SuggestTolerances }; res: ConstraintSuggestion[] };
   dragBegin: { req: { sketch: SketchInput; handle: DragHandle; grab: Point2 }; res: DragBeginWire };
   dragMove: { req: { session: number; pointer: Point2 }; res: DragFrame };

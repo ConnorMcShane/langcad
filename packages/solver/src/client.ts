@@ -10,7 +10,7 @@
 // so only the newest pointer position is sent next. A replaced move resolves as 'superseded'.
 // A new drag.begin ends the previous drag first.
 
-import type { ConstraintSuggestion, DragFrame, DragHandle, Point2, SketchInput, SolveResult, SuggestTolerances } from './types';
+import type { ConstraintSuggestion, DragFrame, DragHandle, Point2, SketchInput, SolveRequestOptions, SolveResult, SuggestTolerances } from './types';
 import type { DragBeginWire, OpMap, RequestMessage, ResponseMessage } from './protocol';
 
 export interface MessageEndpoint {
@@ -31,7 +31,7 @@ export type DragMoveResult =
 export type DragBeginResult = DragBeginWire;
 
 export interface SolverClient {
-  solve(sketch: SketchInput): Promise<SolveResult>;
+  solve(sketch: SketchInput, options?: SolveRequestOptions): Promise<SolveResult>;
   suggest(sketch: SketchInput, entityId: string, tol: SuggestTolerances): Promise<ConstraintSuggestion[]>;
   drag: {
     begin(sketch: SketchInput, handle: DragHandle, grab: Point2): Promise<DragBeginResult>;
@@ -140,7 +140,7 @@ export function createSolverClient(connect: () => MessageEndpoint): SolverClient
   }
 
   return {
-    solve: (sketch) => call('solve', { sketch }).then((r) => r as SolveResult),
+    solve: (sketch, options) => call('solve', { sketch, ...options }).then((r) => r as SolveResult),
     suggest: (sketch, entityId, tol) => call('suggest', { sketch, entityId, tol }),
     drag: {
       async begin(sketch, handle, grab) {
