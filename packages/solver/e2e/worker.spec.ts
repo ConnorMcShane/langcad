@@ -8,6 +8,8 @@ interface Report {
   chain?: { status: string; dof: number | null; residualMax: number; solved: boolean; totalMs: number };
   invalid?: { solved: boolean; status: string };
   drag?: { pinMode: string; frames: number; maxError: number; statuses: string[]; frameMs: number[] };
+  timeout?: { reason: string; limitMs: number | null; message: string; afterSolved: boolean };
+  killed?: { reason: string; elapsedMs: number; afterSolved: boolean };
 }
 
 test('the solver worker solves, refuses invalid input and drags in Chromium', async ({ page }) => {
@@ -42,4 +44,14 @@ test('the solver worker solves, refuses invalid input and drags in Chromium', as
   expect(report.drag?.frames).toBe(20);
   expect(report.drag?.statuses.every((s) => s === 'ok')).toBe(true);
   expect(report.drag?.maxError).toBeLessThan(1e-6);
+  console.log(`SOLVER_WORKER_REPORT ${JSON.stringify({ chain: report.chain, timeout: report.timeout, killed: report.killed })}`);
+  expect(report.timeout?.reason).toBe('TIMED_OUT');
+  expect(report.timeout?.limitMs).toBe(1);
+  expect(report.timeout?.message).toMatch(/sketch is unchanged/);
+  expect(report.timeout?.afterSolved).toBe(true);
+
+  // Stopped from outside: the failure arrives within the limit (plus the ack wait), and the next solve is answered.
+  expect(['TIMED_OUT', 'NOT_STARTED']).toContain(report.killed?.reason);
+  expect(report.killed?.elapsedMs).toBeLessThan(10_000);
+  expect(report.killed?.afterSolved).toBe(true);
 });

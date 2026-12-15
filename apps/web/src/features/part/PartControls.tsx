@@ -21,7 +21,7 @@ export function statusText(s: Pick<ModellingState, 'busy' | 'status' | 'error' |
   }
   const n = Object.keys(s.bodies).length;
   const sketches = s.document.features.some((f) => f.kind === 'sketch')
-    ? ' Sketches are checked against their stored geometry; no sketch solver is running yet.'
+    ? ' Sketches are solved from their constraints; a sketch that cannot be solved is reported as a failure.'
     : '';
   return `${n} ${n === 1 ? 'body' : 'bodies'} shown. All features built.${sketches}${restarts}`;
 }
@@ -35,9 +35,13 @@ export function PartControls() {
   const kernelRestarts = useStore(modelling.store, (s) => s.kernelRestarts);
   /** The text being typed. null when the field shows the model's depth. A refused entry stays here, so it can be fixed. */
   const [draft, setDraft] = useState<string | null>(null);
+  /** The same for the width, which drives a dimension of the block's sketch. */
+  const [widthDraft, setWidthDraft] = useState<string | null>(null);
 
   const depth = document.parameters.find((p) => p.name === SAMPLE_PARAMETERS.depth);
+  const width = document.parameters.find((p) => p.name === SAMPLE_PARAMETERS.width);
   const shown = draft ?? (depth ? lengthText(depth.expr) : '');
+  const shownWidth = widthDraft ?? (width ? lengthText(width.expr) : '');
   const refused = error?.source === 'input' ? error.message : null;
   const empty = document.features.length === 0;
 
@@ -47,9 +51,20 @@ export function PartControls() {
     if (ok) setDraft(null);
   };
 
+  const commitWidth = async () => {
+    if (widthDraft === null) return;
+    const ok = await modelling.setLengthParameter(SAMPLE_PARAMETERS.width, widthDraft);
+    if (ok) setWidthDraft(null);
+  };
+
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') void commit();
     if (e.key === 'Escape') setDraft(null);
+  };
+
+  const onWidthKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') void commitWidth();
+    if (e.key === 'Escape') setWidthDraft(null);
   };
 
   return (
@@ -73,6 +88,21 @@ export function PartControls() {
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKey}
             onBlur={() => void commit()}
+          />
+        </label>
+      ) : null}
+      {width ? (
+        <label className="part-field">
+          <span>Width (mm)</span>
+          <input
+            type="text"
+            inputMode="decimal"
+            value={shownWidth}
+            data-testid="width-input"
+            aria-invalid={refused !== null}
+            onChange={(e) => setWidthDraft(e.target.value)}
+            onKeyDown={onWidthKey}
+            onBlur={() => void commitWidth()}
           />
         </label>
       ) : null}

@@ -7,9 +7,10 @@ import { addFeature, type FilletFeature } from '@cad/document';
 import { createInProcessClient, type InProcessClient } from '@cad/kernel/testing';
 import { createBodyCatalog, type BodyCatalogStore } from '../viewport/body-catalog';
 import { boundsOf, type DisplayMesh } from '../viewport/display-mesh';
-import { InterimSketchSolver } from './interim-sketch-solver';
+import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
 import { KernelGeometry } from './kernel-adapter';
 import { createModellingController, type ModellingController } from './modelling-controller';
+import { SketchSolverAdapter } from './sketch-solver-adapter';
 
 interface Harness {
   readonly ctl: ModellingController;
@@ -37,7 +38,7 @@ function setup(cacheLimit?: number, limits: { ackTimeoutMs?: number; operationTi
   const catalog = createBodyCatalog();
   ctl = createModellingController({
     kernel: new KernelGeometry(live.client),
-    solver: new InterimSketchSolver(),
+    solver: new SketchSolverAdapter(createSolverClient(createInProcessSolverEndpoint)),
     catalog,
     ...(cacheLimit !== undefined ? { cacheLimit } : {}),
   });
