@@ -65,3 +65,22 @@ Details: `RESEARCH/LLM_PROVIDER_ARCHITECTURE.md` and `RESEARCH/LOCAL_AI_MODELS.m
 **Not in version one:** 3D from uncalibrated photos, multi-photo reconstruction and freeform shapes. These remain requirements in the spec and are deferred, not dropped.
 
 **Excluded for licensing:** CAD-Recode and cadrille (non-commercial).
+
+## ADR-006: the boundary between the document engine and the geometry kernel
+
+**Date:** 2026-12-15. **Status:** accepted.
+
+**Decision:** the kernel offers small, single-step operations. The document engine composes them and carries face and edge keys through each step.
+
+- **Profiles:** one region per sweep. A feature using several regions runs several sweeps, then joins them.
+- **Booleans:** two bodies at a time, chained by the document engine.
+- **Through-all:** the document engine computes a finite distance from the body's bounds, so every kernel result includes bounds. No fixed large number.
+- **Frames:** origin, x direction and normal. The y direction is always normal × x.
+- **Shell:** inward only for now. Outward shell is reported as unsupported until the kernel has it.
+- **Whole-body unify** replaces the split and pairwise-unify operations.
+- **Display meshes:** the kernel interface includes tessellation by position. The document engine supplies the stable key for each position.
+- **Errors:** recognised by name and code, never by class, because the packages do not share classes. Codes include `WORKER_CRASHED` and `UNKNOWN_TOKEN`.
+- **Sessions:** a new kernel session makes every earlier result stale. Releasing an unknown handle is harmless.
+- **Solver:** harmless redundancy is not an error state. The document keeps the solver's diagnostics and mobility for the interface.
+
+**Why:** key tracking already exists in the document engine, so composing there avoids a second implementation of history inside the kernel.
