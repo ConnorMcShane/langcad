@@ -10,7 +10,7 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P2-01b solver in the document. **Most urgent: it unblocks sketching in the app** | `worktree-agent-a2d58ea228996ae9a` c1f0bb8 | author `a2d58ea228996ae9a`, then reviewer `af546a17a51a4937f` | finishing review fixes |
+| P2-01b solver in the document. **Most urgent: it unblocks sketching in the app** | `worktree-agent-a2d58ea228996ae9a` e244399 | reviewer `af546a17a51a4937f` | quick re-check, then merge |
 | P2-05 top toolbar, features list, parts (includes P2-02b) | `p2-02b-feature-visuals` aeef455 | `a8cea2d239bab394b` | building |
 | P3-05 Dimension tool, grouped toolbar | `p3-05-dimension-toolbar` 86d4501 | `a803a81febc3e8a81` | final check, then review, then P3-06 |
 | P2-03b save, open, recover | `p2-03b-save-open` abae744 | `a037e882fdd6a02b0` | building |
