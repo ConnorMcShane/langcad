@@ -21,7 +21,6 @@ interface StudioHook {
   workspace(): { mode: { kind: string } };
 }
 
-const sketchMode = (page: Page) => page.evaluate(() => (window as unknown as { __sketchMode: SketchModeHook }).__sketchMode.state());
 
 declare global {
   interface Window {
