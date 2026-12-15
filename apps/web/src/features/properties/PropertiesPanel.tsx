@@ -1,5 +1,7 @@
 import { useStore } from 'zustand';
 import { MODEL_UNIT } from '@cad/config';
+import { modelling } from '../../modelling/runtime';
+import { dependencyNames, featureStatus, owningFeature, featureKindLabel } from '../../modelling/feature-model';
 import { findReferencePlane, ORIGIN_ID, ORIGIN_PLANE_SIZE, type ReferenceId } from '../../model/reference-geometry';
 import { describeSelection, selectionKey, type SelectionItem } from '../../model/selection';
 import { useWorkspace } from '../../state/workspace-store';
@@ -12,18 +14,21 @@ import type { Vec3 } from '../../viewport/camera-math';
 
 /**
  * Properties tab. Shows the selection. Reference items show their frame. Body
- * topology shows facts from the display descriptors that the kernel supplies.
- * Feature parameters will appear here once features exist (Phase 2 onwards).
+ * topology shows facts from the display descriptors that the kernel supplies,
+ * and the feature that made it. With nothing selected, a feature picked in the
+ * tree shows what it uses and what uses it.
  */
 export function PropertiesPanel() {
   const selection = useWorkspace((s) => s.selection);
+  const featureSelection = useWorkspace((s) => s.featureSelection);
 
   if (selection.length === 0) {
+    if (featureSelection) return <FeatureCard featureId={featureSelection} />;
     return (
       <EmptyState
         icon="sliders"
         title="Nothing selected"
-        body="Select an item in the feature tree or the viewport. Shift-click adds to the selection. Feature parameters will show here once features exist."
+        body="Select a feature or a body in the feature panel, or an item in the viewport. Shift-click adds to the selection."
       />
     );
   }
@@ -62,7 +67,30 @@ function SingleSelection({ item }: { item: SelectionItem }) {
 }
 
 function bodyName(bodyId: string): string {
-  return bodyId;
+  return modelling.getState().document.features.find((f) => f.id === bodyId)?.name ?? bodyId;
+}
+
+/** A feature as the properties panel shows it: its kind and status, what it uses and what uses it. */
+function FeatureCard({ featureId }: { featureId: string }) {
+  const doc = useStore(modelling.store, (s) => s.document);
+  const features = useStore(modelling.store, (s) => s.features);
+  const feature = doc.features.find((f) => f.id === featureId);
+  if (!feature) {
+    return (
+      <EmptyState icon="target" title="Feature not found" body="The feature was deleted. Select another one in the feature panel." />
+    );
+  }
+  const status = featureStatus(doc, feature, features[featureId]);
+  const deps = dependencyNames(doc, featureId);
+  const rows: [string, string][] = [
+    ['Type', featureKindLabel(feature.kind)],
+    ['Status', status.label + (status.detail ? `. ${status.detail}` : '')],
+    ['Uses', deps.dependsOn.length ? deps.dependsOn.join(', ') : 'Nothing'],
+    ['Used by', deps.dependents.length ? deps.dependents.join(', ') : 'Nothing'],
+  ];
+  return (
+    <PropertyCard title={feature.name} subtitle="Feature" rows={rows} action={{ label: 'Isometric view', run: () => runViewportCommand({ type: 'view', view: 'iso' }) }} />
+  );
 }
 
 function ReferenceCard({ id }: { id: ReferenceId }) {
@@ -124,16 +152,17 @@ function TopologyCard({ item }: { item: Exclude<SelectionItem, { kind: 'referenc
     );
   }
 
-  if (item.kind === 'body') return <BodyCard mesh={mesh} />;
+  if (item.kind === 'body') return <BodyCard mesh={mesh} name={bodyName(mesh.bodyId)} />;
+  const owner = ownerName(item);
   if (item.kind === 'face') {
     const face = mesh.faces[item.index];
     if (!face) return <MissingCard />;
-    return <FaceCard mesh={mesh} index={item.index} descriptor={face.descriptor} triangles={face.triangleCount} />;
+    return <FaceCard descriptor={face.descriptor} triangles={face.triangleCount} owner={owner} />;
   }
   if (item.kind === 'edge') {
     const edge = mesh.edges[item.index];
     if (!edge) return <MissingCard />;
-    return <EdgeCard mesh={mesh} index={item.index} descriptor={edge.descriptor} points={edge.pointCount} />;
+    return <EdgeCard descriptor={edge.descriptor} owner={owner} />;
   }
   if (item.index >= topologyCounts(mesh).vertices) return <MissingCard />;
   const x = mesh.vertices[item.index * 3] ?? 0;
@@ -149,7 +178,7 @@ function TopologyCard({ item }: { item: Exclude<SelectionItem, { kind: 'referenc
   );
 }
 
-function BodyCard({ mesh }: { mesh: DisplayMesh }) {
+function BodyCard({ mesh, name }: { mesh: DisplayMesh; name: string }) {
   const counts = topologyCounts(mesh);
   const b = boundsOf(mesh);
   const size = b
@@ -157,7 +186,7 @@ function BodyCard({ mesh }: { mesh: DisplayMesh }) {
     : '–';
   return (
     <PropertyCard
-      title={mesh.bodyId}
+      title={name}
       subtitle="Body"
       rows={[
         ['Faces', String(counts.faces)],
@@ -171,19 +200,26 @@ function BodyCard({ mesh }: { mesh: DisplayMesh }) {
   );
 }
 
+/** The feature that made a face or an edge, by name. Falls back to the body when the key names no feature. */
+function ownerName(item: SelectionItem & { bodyId: string }): string {
+  const doc = modelling.getState().document;
+  const id = owningFeature(item);
+  const feature = id ? doc.features.find((f) => f.id === id) : undefined;
+  return feature ? feature.name : bodyName(item.bodyId);
+}
+
 function FaceCard({
-  mesh,
-  index,
   descriptor,
   triangles,
+  owner,
 }: {
-  mesh: DisplayMesh;
-  index: number;
   descriptor: FaceDescriptor;
   triangles: number;
+  owner: string;
 }) {
   const rows: [string, string][] = [
     ['Surface', surfaceLabel(descriptor.surface)],
+    ['Made by', owner],
     ['Area', `${formatNumber(descriptor.area)} mm²`],
     ['Centroid', `${formatVector(descriptor.centroid)} ${MODEL_UNIT}`],
     ['Triangles', triangles.toLocaleString('en-US')],
@@ -195,8 +231,8 @@ function FaceCard({
   const normal = descriptor.normal;
   return (
     <PropertyCard
-      title={`Face ${index + 1}`}
-      subtitle={`Face · ${mesh.bodyId}`}
+      title={`${surfaceLabel(descriptor.surface)} face`}
+      subtitle={`Face · ${owner}`}
       rows={rows}
       action={
         normal
@@ -208,20 +244,16 @@ function FaceCard({
 }
 
 function EdgeCard({
-  mesh,
-  index,
   descriptor,
-  points,
+  owner,
 }: {
-  mesh: DisplayMesh;
-  index: number;
   descriptor: EdgeDescriptor;
-  points: number;
+  owner: string;
 }) {
   const rows: [string, string][] = [
     ['Curve', curveLabel(descriptor.curve)],
+    ['Made by', owner],
     ['Length', `${formatNumber(descriptor.length)} ${MODEL_UNIT}`],
-    ['Polyline points', String(points)],
   ];
   if (descriptor.radius !== undefined) rows.push(['Radius', `${formatNumber(descriptor.radius)} ${MODEL_UNIT}`]);
   if (descriptor.center) rows.push(['Centre', `${formatVector(descriptor.center)} ${MODEL_UNIT}`]);
@@ -229,8 +261,8 @@ function EdgeCard({
   const direction = descriptor.direction;
   return (
     <PropertyCard
-      title={`Edge ${index + 1}`}
-      subtitle={`Edge · ${mesh.bodyId}`}
+      title={`${curveLabel(descriptor.curve)} edge`}
+      subtitle={`Edge · ${owner}`}
       rows={rows}
       action={
         direction

@@ -15,7 +15,7 @@
 
 import type { Span } from '../core/diagnostics';
 import { ExpressionError, type Node } from './ast';
-import { DIMENSIONLESS, dimPow, isUnitSymbol, UNITS } from './units';
+import { DIMENSIONLESS, dimPow, isUnitSymbol, OTHER_UNIT_KINDS, UNITS } from './units';
 
 type Tok =
   | { readonly k: 'num'; readonly text: string; readonly value: number; readonly span: Span }
@@ -182,6 +182,12 @@ class Parser {
 
   private numberWithUnit(t: Extract<Tok, { k: 'num' }>): Node {
     const after = this.peek();
+    // A word after a number that is not a unit of this model: named, so the user learns why it is refused.
+    if (after.k === 'id' && !isUnitSymbol(after.text)) {
+      const kind = Object.prototype.hasOwnProperty.call(OTHER_UNIT_KINDS, after.text) ? OTHER_UNIT_KINDS[after.text] : undefined;
+      if (kind) throw new ExpressionError('WRONG_UNIT', `${after.text} is a ${kind} unit`, after.span);
+      throw new ExpressionError('UNKNOWN_UNIT', `${after.text} is not a unit this app knows`, after.span);
+    }
     if (after.k === 'id' && isUnitSymbol(after.text)) {
       this.next();
       let exponent = 1;

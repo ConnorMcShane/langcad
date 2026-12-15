@@ -4,54 +4,79 @@
 // What it owns:
 //   - the DocumentStore: one undo step per edit, incremental regeneration, supersession;
 //   - the kernel, injected by the caller (KernelGeometry over the worker in the app);
-//   - tessellation: each body the last valid run shows is tessellated in the worker, and its display mesh is
-//     published to the body catalog the viewport reads. A body is replaced only when its new mesh is ready, so
-//     the last valid model stays on screen while a change is computed.
+//   - tessellation: each body the shown run has is tessellated in the worker, and its display mesh is published to the
+//     body catalog the viewport reads. A body is replaced only when its new mesh is ready, so the last valid model
+//     stays on screen while a change is computed;
+//   - previews: a dialog's proposed change is shown as the bodies it would produce, and is committed or discarded as
+//     one step. Discarding puts the committed bodies back.
 //
 // What it guarantees:
 //   - a result from a superseded run is dropped: its body state is no longer wanted, so its tessellation is ignored;
 //   - a feature that fails leaves the last valid bodies published, and the feature's state and the error are reported;
 //   - a body that leaves the model is removed from the catalog, which frees its viewport resources;
-//   - keys come from the document (display/keys.ts), so the viewport can follow a selection across a regeneration.
+//   - keys come from the document (display/keys.ts), so the viewport can follow a selection across a regeneration;
+//   - cancelRebuild() stops the kernel worker at once. The document keeps the edit, the last completed model stays on
+//     screen, and rebuild() builds it again.
 //
-// Public interface (the feature tree and sketch missions build on it):
+// Public interface:
 //   store                          read-only Zustand store of ModellingState (subscribe with useStore)
 //   getState()                     the current ModellingState
 //   edit(label, change, origin?)   one undoable edit: change returns the next document. Resolves once shown.
+//   preview(label, change)         a proposed edit, shown but not committed. Resolves with the preview or a refusal.
+//   commitPreview() / discardPreview()  make the active preview one undo step, or drop it.
+//   cancelRebuild()                stops a long rebuild: discards a preview, restarts the kernel, keeps the last model.
+//   rebuild()                      builds the current document again (after a cancel, or to retry a failure).
 //   setParameter(name, expr)       edits one parameter's expression, for example '25 mm'
 //   setLengthParameter(name, text) parses typed text ('1 in', '2.5 cm', '25') to mm, range-checks, then sets it
 //   loadSample()                   the block with hole and fillet, into an empty document. One undo step.
 //   undo() / redo()                one step back or forward. Resolves once shown.
+//   feature and parameter operations  rename, suppress, delete (with cascade), move, roll back; add, rename, delete and
+//                                  set the expression of parameters. Each is one undo step and returns OpResult.
 //   topoRef(bodyId, kind, index)   a topology reference to a face or edge of a shown body, or undefined
 //   settled()                      resolves when no edit, regeneration or tessellation is in flight
 //   reportKernelCrash()            called when the kernel worker was replaced (counted in the state)
 //   dispose()                      removes the bodies, releases the tokens and stops the worker
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { TopoPick } from '../model/selection';
 import {
   BodyRevisions,
   DocumentStore,
   EditError,
+  addParameter,
   blockWithHolePart,
+  deleteFeature,
+  deleteParameter,
   displayKeysOf,
   emptyDocument,
   isKernelFailure,
+  moveFeature,
+  parameterUsage,
+  renameFeature,
+  renameParameter,
+  setParameterExpr,
+  setRollback,
+  setSuppressed,
   topoRefTo,
   type BodyState,
   type FeatureState,
   type GeometryKernel,
   type Id,
   type ModelDocument,
+  type ParamKind,
   type RegenRun,
+  type SketchOutput,
   type SketchSolver,
   type StoreEvent,
   type TessellationQuality,
   type TopoRef,
   type TransactionOrigin,
+  type Value,
 } from '@cad/document';
 import type { BodyCatalogStore } from '../viewport/body-catalog';
 import { buildDisplayMesh } from './display-mesh-builder';
 import { formatMm, parseLengthMm } from './length-input';
+import { plainFailure } from './feature-model';
 
 /** A problem the user should see. `featureId` names the feature when the problem belongs to one. */
 export interface ModellingError {
@@ -63,6 +88,9 @@ export interface ModellingError {
   readonly featureId?: Id;
 }
 
+/** The result of a feature or parameter operation. A refusal carries the reason in words. */
+export type OpResult = { readonly ok: true } | { readonly ok: false; readonly message: string; readonly code: string };
+
 /** A body the viewport shows: its revision and how many keyed positions it has. */
 export interface PublishedBody {
   readonly revision: number;
@@ -71,21 +99,54 @@ export interface PublishedBody {
   readonly vertices: number;
 }
 
+/** A proposed change that is shown in the viewport but not yet committed. */
+export interface PreviewState {
+  readonly id: string;
+  readonly label: string;
+  /** 'ok' when every feature of the proposed document builds; 'failed' when one does not (the committed bodies stay shown). */
+  readonly status: 'ok' | 'failed';
+  /** The state of each feature in the proposed document. */
+  readonly features: Readonly<Record<Id, FeatureState>>;
+  /** The first problem in document order, or null. */
+  readonly error: ModellingError | null;
+}
+
+export type PreviewOutcome =
+  | { readonly status: 'shown'; readonly preview: PreviewState }
+  /** The change does nothing, so there is nothing to show. Any earlier preview was dropped. */
+  | { readonly status: 'unchanged' }
+  /** A newer preview replaced this one before it finished. Nothing was shown. */
+  | { readonly status: 'superseded' }
+  /** The change cannot be made. Nothing was shown, and the reason is in `message`. */
+  | { readonly status: 'refused'; readonly code: string; readonly message: string };
+
 export interface ModellingState {
   /** The document as edited so far, including changes the last run has not shown yet. */
   readonly document: ModelDocument;
   /** Rises on every document change (edit, undo, redo). */
   readonly revision: number;
-  /** True while an edit, a regeneration or a tessellation is in flight. */
+  /** True while an edit, a regeneration, a preview or a tessellation is in flight. */
   readonly busy: boolean;
+  /** When the current busy period began (ms since epoch), or null when idle. The UI offers Cancel after a second. */
+  readonly busySince: number | null;
   /** 'empty': no features. 'ok': every feature built. 'failed': a feature failed; the last valid bodies stay shown. */
   readonly status: 'empty' | 'ok' | 'failed';
-  /** The state of each feature in the latest run. Empty before the first run. */
+  /** The state of each feature in the latest committed run. Empty before the first run. */
   readonly features: Readonly<Record<Id, FeatureState>>;
   /** The first problem in document order, or null. */
   readonly error: ModellingError | null;
   /** The bodies the viewport shows, by body id. */
   readonly bodies: Readonly<Record<Id, PublishedBody>>;
+  /** The sketches of the latest committed run: their regions (profiles) and solved geometry. */
+  readonly sketches: ReadonlyMap<Id, SketchOutput>;
+  /** The value of each parameter in the latest committed run, by parameter id. Empty before the first run. */
+  readonly paramValues: ReadonlyMap<Id, Value>;
+  /** Why a parameter's expression could not be evaluated, by parameter id. */
+  readonly paramIssues: Readonly<Record<Id, string>>;
+  /** The active preview, or null. */
+  readonly preview: PreviewState | null;
+  /** True after the user cancelled a rebuild: the document has the edit, the shown model is the last completed one. */
+  readonly rebuildCancelled: boolean;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   /** How many times the kernel worker was replaced in this session. */
@@ -101,19 +162,50 @@ export interface ModellingOptions {
   readonly cacheLimit?: number;
   /** Tessellation quality for a body. Default: see defaultQuality. */
   readonly quality?: (bounds: BodyState['bounds']) => TessellationQuality;
+  /** Stops the kernel worker now, failing its requests with the reason. Returns false when no worker was running. */
+  readonly restartKernel?: (reason: string) => boolean;
 }
 
 export interface ModellingController {
   readonly store: StoreApi<ModellingState>;
   getState(): ModellingState;
   edit(label: string, change: (doc: ModelDocument) => ModelDocument, origin?: TransactionOrigin): Promise<boolean>;
+  preview(label: string, change: (doc: ModelDocument) => ModelDocument): Promise<PreviewOutcome>;
+  commitPreview(): Promise<OpResult>;
+  discardPreview(): void;
+  cancelRebuild(): void;
+  rebuild(): Promise<OpResult>;
   setParameter(name: string, expr: string): Promise<boolean>;
   /** Sets a length parameter from text the user typed: parsed, converted to mm and range-checked. Refusals change nothing. */
   setLengthParameter(name: string, text: string): Promise<boolean>;
+  addParameter(name: string, kind: ParamKind, expr: string): Promise<OpResult>;
+  renameParameter(paramId: Id, name: string): Promise<OpResult>;
+  setParameterExpression(paramId: Id, expr: string): Promise<OpResult>;
+  deleteParameter(paramId: Id): Promise<OpResult>;
+  renameFeature(featureId: Id, name: string): Promise<OpResult>;
+  setSuppressed(featureId: Id, suppressed: boolean): Promise<OpResult>;
+  /** Deletes a feature. With `cascade`, the features that use it are deleted too. Refused, and nothing changes, without it. */
+  deleteFeature(featureId: Id, cascade: boolean): Promise<OpResult>;
+  moveFeature(featureId: Id, toIndex: number): Promise<OpResult>;
+  /** Puts the rollback bar after a feature, or at the end of the tree when null. */
+  setRollback(featureId: Id | null): Promise<OpResult>;
   loadSample(): Promise<boolean>;
   undo(): Promise<boolean>;
   redo(): Promise<boolean>;
   topoRef(bodyId: Id, kind: 'face' | 'edge', index: number): TopoRef | undefined;
+  /**
+   * Opens the input view for a dialog: the bodies just before the feature (the committed model when featureId is null,
+   * the model with the feature and everything after it removed otherwise). Resolves with an error when it cannot be built.
+   */
+  beginInput(featureId: Id | null): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
+  /** Closes the input view. The committed model is shown again. */
+  endInput(): void;
+  /** Shows the result of the active preview (true) or the input bodies (false). */
+  setResultShown(shown: boolean): void;
+  /** A topology reference for a pick of the input body, by its key. Undefined when the key is not in the input. */
+  inputTopoRef(bodyId: Id, kind: 'face' | 'edge', key: string): TopoRef | undefined;
+  /** The picks in the input body that match stored references (used to show a feature's edges when it is edited). */
+  inputPicksFor(kind: 'face' | 'edge', refs: readonly TopoRef[]): TopoPick[];
   settled(): Promise<void>;
   reportKernelCrash(): void;
   dispose(): Promise<void>;
@@ -131,6 +223,47 @@ interface Shown {
   readonly body: PublishedBody;
 }
 
+/** Words for an edit error code. The message is kept for anything not listed, and it never shows internal names. */
+export function plainEditMessage(code: string, message: string): string {
+  switch (code) {
+    case 'BAD_INDEX':
+      return 'That position is not in the feature tree.';
+    case 'CHANGES_BODY_INPUT':
+      return 'Moving the feature there would change the body another feature builds on. Choose a different position.';
+    case 'BEFORE_DEPENDENCY':
+      return 'That feature uses a feature below this position. Choose a position after it.';
+    case 'CYCLE':
+      return 'That would make two features depend on each other. Change the references first.';
+    case 'BAD_NAME':
+      return 'Give the feature a name.';
+    case 'NO_SUCH_FEATURE':
+      return 'That feature no longer exists.';
+    case 'NO_SUCH_PARAMETER':
+      return 'That parameter no longer exists.';
+    case 'DUPLICATE_NAME':
+      return 'Another parameter already has that name.';
+    case 'INVALID_NAME':
+      return 'Use letters, digits and underscores for a name, and do not start with a digit.';
+    case 'PARAMETER_IN_USE':
+      return 'This parameter is still used. Remove those uses first.';
+    case 'NO_PROFILE':
+    case 'NO_TARGET':
+      return 'Choose the profile or body this feature needs.';
+    default:
+      return message;
+  }
+}
+
+function errorMessage(err: unknown): { code: string; message: string; likelyCause?: string } {
+  if (err instanceof EditError) return { code: err.code, message: plainEditMessage(err.code, err.message) };
+  if (isKernelFailure(err)) {
+    const cause = (err as { likelyCause?: unknown }).likelyCause;
+    return { code: err.code, message: plainFailure(err.message), ...(typeof cause === 'string' ? { likelyCause: cause } : {}) };
+  }
+  if (err instanceof Error) return { code: 'INTERNAL', message: err.message };
+  return { code: 'INTERNAL', message: String(err) };
+}
+
 export function createModellingController(options: ModellingOptions): ModellingController {
   const { kernel, solver, catalog } = options;
   const quality = options.quality ?? defaultQuality;
@@ -142,16 +275,28 @@ export function createModellingController(options: ModellingOptions): ModellingC
     ...(options.cacheLimit !== undefined ? { cacheLimit: options.cacheLimit } : {}),
   });
 
-  /** The bodies the last fully valid run shows, by id. A tessellation is kept only while its state is here. */
+  /** The bodies the viewport should show, by id. Set by the committed run, or by the active preview. */
   let wanted = new Map<Id, BodyState>();
+  /** The last committed run whose bodies were shown. A discarded preview returns to it. */
+  let committedBodies = new Map<Id, BodyState>();
+  /** The bodies a dialog picks from: the model just before its feature. Null when no dialog is open. */
+  let inputBodies: Map<Id, BodyState> | null = null;
+  /** The bodies of the active preview, or null when there is none. */
+  let previewBodies: Map<Id, BodyState> | null = null;
+  /** Whether the result is on screen. Dialogs show the input until the user asks for the result. */
+  let resultShown = true;
   /** Bodies on screen. */
   const shown = new Map<Id, Shown>();
   /** Tessellations in progress, by body id, each for one state. */
   const inFlight = new Map<Id, BodyState>();
-  /** Edits, undo and redo in progress. They run regenerations, so they count as busy. */
+  /** Edits, undo, redo and previews in progress. They run regenerations, so they count as busy. */
   let busyCalls = 0;
   let kernelRestarts = 0;
+  /** Set by a Cancel: the crash its restart causes is one restart already counted, so it is not counted again. */
+  let crashFromCancel = false;
   let disposed = false;
+  let cancelRequested = false;
+  let committing = false;
   let waiters: (() => void)[] = [];
 
   const first = store.document;
@@ -159,10 +304,16 @@ export function createModellingController(options: ModellingOptions): ModellingC
     document: first,
     revision: store.revision,
     busy: false,
+    busySince: null,
     status: first.features.length === 0 ? 'empty' : 'ok',
     features: {},
     error: null,
     bodies: {},
+    sketches: new Map(),
+    paramValues: new Map(),
+    paramIssues: {},
+    preview: null,
+    rebuildCancelled: false,
     canUndo: false,
     canRedo: false,
     kernelRestarts: 0,
@@ -171,7 +322,8 @@ export function createModellingController(options: ModellingOptions): ModellingC
 
   const refreshBusy = () => {
     const busy = busyCalls > 0 || inFlight.size > 0;
-    if (ctl.getState().busy !== busy) patch({ busy });
+    const cur = ctl.getState();
+    if (cur.busy !== busy) patch({ busy, busySince: busy ? Date.now() : null });
     if (!busy && waiters.length > 0) {
       const ready = waiters;
       waiters = [];
@@ -195,16 +347,21 @@ export function createModellingController(options: ModellingOptions): ModellingC
           return {
             source: 'feature',
             code: s.kernelCode ?? s.code,
-            message: `${f.name}: ${s.message}`,
+            message: `${f.name}: ${plainFailure(s.message, f.name)}`,
             ...(s.likelyCause ? { likelyCause: s.likelyCause } : {}),
             featureId: f.id,
           };
         case 'referenceIssue':
-          return { source: 'feature', code: 'REFERENCE_ISSUE', message: `${f.name}: ${s.issues.length} reference(s) lost or ambiguous`, featureId: f.id };
+          return {
+            source: 'feature',
+            code: 'REFERENCE_ISSUE',
+            message: `${f.name}: ${s.issues.length} selected ${s.issues.length === 1 ? 'edge or face is' : 'edges or faces are'} no longer found`,
+            featureId: f.id,
+          };
         case 'unsupported':
-          return { source: 'feature', code: 'UNSUPPORTED', message: `${f.name}: ${s.kind} is not supported yet`, featureId: f.id };
+          return { source: 'feature', code: 'UNSUPPORTED', message: `${f.name}: ${s.kind} is not available in this version`, featureId: f.id };
         case 'cycle':
-          return { source: 'feature', code: 'CYCLE', message: `${f.name}: part of a dependency cycle`, featureId: f.id };
+          return { source: 'feature', code: 'CYCLE', message: `${f.name}: two features depend on each other`, featureId: f.id };
         default:
           break;
       }
@@ -241,23 +398,25 @@ export function createModellingController(options: ModellingOptions): ModellingC
       publishBodies();
     } catch (err) {
       if (disposed || wanted.get(id) !== state) return;
-      const code = isKernelFailure(err) ? err.code : 'INTERNAL';
-      patch({ error: { source: 'tessellation', code, message: err instanceof Error ? err.message : String(err) } });
+      // The kernel was stopped (a cancel or a crash). The shown mesh stays; the next rebuild gives new states to show.
+      if (isKernelFailure(err) && err.code === 'WORKER_CRASHED') return;
+      const e = errorMessage(err);
+      patch({ error: { source: 'tessellation', code: e.code, message: e.message } });
     } finally {
       if (inFlight.get(id) === state) inFlight.delete(id);
       refreshBusy();
     }
   };
 
-  /** Shows the bodies of a run: removes the ones that left, and tessellates the ones whose state is new. */
-  const applyRun = (run: RegenRun) => {
-    const features: Record<Id, FeatureState> = {};
-    for (const [id, s] of run.current.features) features[id] = s;
-    const status = store.document.features.length === 0 ? 'empty' : run.current.status === 'ok' ? 'ok' : 'failed';
-    patch({ features, status, error: firstError(run) });
+  /** Shows the bodies the current view calls for: the input while a dialog is picking, else the result, else the committed model. */
+  const refreshDisplay = () => {
+    if (inputBodies && !resultShown) showBodies(inputBodies);
+    else showBodies(previewBodies ?? committedBodies);
+  };
 
-    // The viewport shows the last fully valid run. The current run may be newer, and failing.
-    wanted = new Map(run.viewport?.bodies ?? []);
+  /** Makes `next` the set of bodies on screen: removes the ones that left, and tessellates the ones whose state is new. */
+  const showBodies = (next: Map<Id, BodyState>) => {
+    wanted = next;
     for (const id of [...shown.keys()]) if (!wanted.has(id)) removeBody(id);
     for (const [id, state] of wanted) {
       if (shown.get(id)?.state === state) continue;
@@ -268,10 +427,39 @@ export function createModellingController(options: ModellingOptions): ModellingC
     refreshBusy();
   };
 
+  /** Shows the bodies of a committed run. The viewport shows the last fully valid run; the current one may be failing. */
+  const applyRun = (run: RegenRun) => {
+    const features: Record<Id, FeatureState> = {};
+    for (const [id, s] of run.current.features) features[id] = s;
+    const status = store.document.features.length === 0 ? 'empty' : run.current.status === 'ok' ? 'ok' : 'failed';
+    const paramIssues: Record<Id, string> = {};
+    for (const [id, d] of run.current.paramIssues) paramIssues[id] = d.message;
+    committedBodies = new Map(run.viewport?.bodies ?? []);
+    patch({
+      features,
+      status,
+      error: firstError(run),
+      sketches: run.current.sketches,
+      paramValues: run.current.paramValues,
+      paramIssues,
+      rebuildCancelled: false,
+    });
+    refreshDisplay();
+  };
+
   const unsubscribe = store.subscribe((event: StoreEvent) => {
     if (disposed) return;
     if (event.type === 'document') {
       patch({ document: store.document, revision: store.revision, canUndo: store.canUndo, canRedo: store.canRedo });
+      return;
+    }
+    if (event.type === 'preview') {
+      // A preview dropped by the store (an edit, undo or load replaced it) puts the committed model back.
+      if (event.preview === null && !committing && ctl.getState().preview !== null) {
+        patch({ preview: null });
+        previewBodies = null;
+        refreshDisplay();
+      }
       return;
     }
     // Only the result of the latest revision is shown. The store already drops superseded runs; this keeps the
@@ -287,19 +475,15 @@ export function createModellingController(options: ModellingOptions): ModellingC
       await work();
       return true;
     } catch (err) {
-      const code = err instanceof EditError ? err.code : isKernelFailure(err) ? err.code : 'INTERNAL';
-      const cause = isKernelFailure(err) ? (err as { likelyCause?: unknown }).likelyCause : undefined;
-      patch({
-        error: {
-          source: 'edit',
-          code,
-          message: err instanceof Error ? err.message : String(err),
-          ...(typeof cause === 'string' ? { likelyCause: cause } : {}),
-        },
-      });
+      const e = errorMessage(err);
+      patch({ error: { source: 'edit', code: e.code, message: e.message, ...(e.likelyCause ? { likelyCause: e.likelyCause } : {}) } });
       return false;
     } finally {
       busyCalls--;
+      if (cancelRequested) {
+        cancelRequested = false;
+        patch({ rebuildCancelled: true });
+      }
       refreshBusy();
     }
   };
@@ -307,6 +491,19 @@ export function createModellingController(options: ModellingOptions): ModellingC
   const settled = async (): Promise<void> => {
     while (ctl.getState().busy) await new Promise<void>((resolve) => waiters.push(resolve));
   };
+
+  /** Runs one document edit as one undo step and reports the outcome as an OpResult. */
+  const op = async (label: string, change: (doc: ModelDocument) => ModelDocument): Promise<OpResult> => {
+    if (disposed) return { ok: false, code: 'DISPOSED', message: 'The model is closed.' };
+    if (ctl.getState().preview !== null) return { ok: false, code: 'PREVIEW_ACTIVE', message: 'Finish or cancel the dialog first.' };
+    const ok = await call(() => store.apply(label, 'user', change));
+    await settled();
+    if (ok) return { ok: true };
+    const e = ctl.getState().error;
+    return { ok: false, code: e?.code ?? 'INTERNAL', message: e?.message ?? 'The change was refused.' };
+  };
+
+  const newParameterId = (): Id => `p_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
   const controller: ModellingController = {
     store: ctl,
@@ -317,6 +514,97 @@ export function createModellingController(options: ModellingOptions): ModellingC
       const ok = await call(() => store.apply(label, origin, change));
       await settled();
       return ok;
+    },
+
+    async preview(label, change) {
+      if (disposed) return { status: 'refused', code: 'DISPOSED', message: 'The model is closed.' };
+      busyCalls++;
+      refreshBusy();
+      try {
+        const p = await store.preview(label, 'user', change);
+        if (p === null) {
+          patch({ preview: null });
+          previewBodies = null;
+          refreshDisplay();
+          return { status: 'unchanged' };
+        }
+        const error = firstError(p.run);
+        const state: PreviewState = {
+          id: p.id,
+          label,
+          status: p.run.current.status === 'ok' ? 'ok' : 'failed',
+          features: Object.fromEntries(p.run.current.features),
+          error,
+        };
+        patch({ preview: state });
+        // A failing preview keeps the committed model on screen; a valid one shows its own bodies.
+        previewBodies = p.run.current.status === 'ok' ? new Map(p.run.current.bodies) : committedBodies;
+        refreshDisplay();
+        return { status: 'shown', preview: state };
+      } catch (err) {
+        if (err instanceof EditError && err.code === 'PREVIEW_SUPERSEDED') return { status: 'superseded' };
+        const e = errorMessage(err);
+        return { status: 'refused', code: e.code, message: e.message };
+      } finally {
+        busyCalls--;
+        refreshBusy();
+      }
+    },
+
+    async commitPreview() {
+      const state = ctl.getState();
+      const active = store.pendingPreview;
+      if (!state.preview || !active || active.id !== state.preview.id) return { ok: false, code: 'NO_PREVIEW', message: 'There is nothing to apply.' };
+      committing = true;
+      const ok = await call(() => store.commit(active.id));
+      committing = false;
+      patch({ preview: null });
+      previewBodies = null;
+      await settled();
+      if (ok) return { ok: true };
+      const e = ctl.getState().error;
+      return { ok: false, code: e?.code ?? 'INTERNAL', message: e?.message ?? 'The change could not be applied.' };
+    },
+
+    discardPreview() {
+      if (ctl.getState().preview === null && store.pendingPreview === null) return;
+      if (store.pendingPreview) store.discard(store.pendingPreview.id);
+      patch({ preview: null });
+      previewBodies = null;
+      refreshDisplay();
+    },
+
+    cancelRebuild() {
+      if (!ctl.getState().busy) return;
+      cancelRequested = true;
+      if (store.pendingPreview) {
+        store.discard(store.pendingPreview.id);
+        patch({ preview: null });
+        previewBodies = null;
+      }
+      // The committed run is superseded at its next kernel call, so it is not retried on the new worker. Then the
+      // worker is stopped, which fails its request at once.
+      store.cancelRun();
+      // The restart reaches the client as a crash, synchronously, so the flag is set before the restart is asked for.
+      crashFromCancel = true;
+      setTimeout(() => {
+        crashFromCancel = false;
+      }, 2000);
+      if (options.restartKernel?.('The rebuild was cancelled by the user.')) {
+        kernelRestarts++;
+        patch({ kernelRestarts });
+      } else {
+        crashFromCancel = false;
+      }
+    },
+
+    async rebuild() {
+      if (disposed) return { ok: false, code: 'DISPOSED', message: 'The model is closed.' };
+      const ok = await call(() => store.rebuild());
+      await settled();
+      if (ok) return { ok: true };
+      const e = ctl.getState().error;
+      return { ok: false, code: e?.code ?? 'INTERNAL', message: e?.message ?? 'The model could not be rebuilt.' };
     },
 
     async setLengthParameter(name, text) {
@@ -337,23 +625,79 @@ export function createModellingController(options: ModellingOptions): ModellingC
       });
     },
 
+    async addParameter(name, kind, expr) {
+      const id = newParameterId();
+      return op(`Add ${name}`, (doc) => addParameter(doc, { id, name: name.trim(), kind, expr, scope: { kind: 'global' } }));
+    },
+
+    async renameParameter(paramId, name) {
+      const p = store.document.parameters.find((x) => x.id === paramId);
+      return op(`Rename ${p?.name ?? 'parameter'}`, (doc) => renameParameter(doc, paramId, name.trim()));
+    },
+
+    async setParameterExpression(paramId, expr) {
+      const p = store.document.parameters.find((x) => x.id === paramId);
+      return op(`Set ${p?.name ?? 'parameter'}`, (doc) => setParameterExpr(doc, paramId, expr));
+    },
+
+    async deleteParameter(paramId) {
+      const doc = store.document;
+      const p = doc.parameters.find((x) => x.id === paramId);
+      if (!p) return { ok: false, code: 'NO_SUCH_PARAMETER', message: 'That parameter no longer exists.' };
+      const u = parameterUsage(doc, paramId);
+      const users = [
+        ...u.readBy.map((id) => doc.parameters.find((x) => x.id === id)?.name ?? 'a parameter'),
+        ...u.featuresUsing.map((id) => doc.features.find((x) => x.id === id)?.name ?? 'a feature'),
+        ...u.configurationsOverriding.map((id) => `configuration ${id}`),
+      ];
+      if (users.length > 0) {
+        return { ok: false, code: 'PARAMETER_IN_USE', message: `${p.name} is used by ${[...new Set(users)].join(', ')}. Remove those uses first.` };
+      }
+      return op(`Delete ${p.name}`, (d) => deleteParameter(d, paramId));
+    },
+
+    async renameFeature(featureId, name) {
+      return op('Rename feature', (doc) => renameFeature(doc, featureId, name));
+    },
+
+    async setSuppressed(featureId, suppressed) {
+      return op(suppressed ? 'Suppress feature' : 'Unsuppress feature', (doc) => setSuppressed(doc, featureId, suppressed));
+    },
+
+    async deleteFeature(featureId, cascade) {
+      const name = store.document.features.find((f) => f.id === featureId)?.name ?? 'feature';
+      const result = deleteFeature(store.document, featureId, { cascade });
+      if (result.removed.length === 0 && result.dependents.length > 0) {
+        return { ok: false, code: 'HAS_DEPENDENTS', message: `${name} is used by ${result.dependents.length} other feature(s). Delete those too, or remove the references first.` };
+      }
+      return op(`Delete ${name}`, (doc) => deleteFeature(doc, featureId, { cascade }).document);
+    },
+
+    async moveFeature(featureId, toIndex) {
+      return op('Move feature', (doc) => moveFeature(doc, featureId, toIndex));
+    },
+
+    async setRollback(featureId) {
+      return op(featureId === null ? 'Roll forward to the end' : 'Roll back', (doc) => setRollback(doc, featureId));
+    },
+
     async loadSample() {
       if (store.document.features.length > 0) {
-        patch({ error: { source: 'edit', code: 'NOT_EMPTY', message: 'the sample part loads into an empty document' } });
+        patch({ error: { source: 'edit', code: 'NOT_EMPTY', message: 'The sample part loads into an empty document.' } });
         return false;
       }
       return controller.edit('Sample part', (doc) => blockWithHolePart(doc));
     },
 
     async undo() {
-      if (disposed || !store.canUndo) return false;
+      if (disposed || !store.canUndo || ctl.getState().preview !== null) return false;
       const ok = await call(() => store.undo());
       await settled();
       return ok;
     },
 
     async redo() {
-      if (disposed || !store.canRedo) return false;
+      if (disposed || !store.canRedo || ctl.getState().preview !== null) return false;
       const ok = await call(() => store.redo());
       await settled();
       return ok;
@@ -364,9 +708,83 @@ export function createModellingController(options: ModellingOptions): ModellingC
       return state ? topoRefTo(state.tracked, kind, index) : undefined;
     },
 
+    async beginInput(featureId) {
+      if (disposed) return { ok: false, message: 'The model is closed.' };
+      if (store.pendingPreview) {
+        store.discard(store.pendingPreview.id);
+        previewBodies = null;
+        patch({ preview: null });
+      }
+      if (featureId === null) {
+        inputBodies = new Map(committedBodies);
+      } else {
+        const idx = store.document.features.findIndex((f) => f.id === featureId);
+        if (idx < 0) return { ok: false, message: 'This feature no longer exists.' };
+        busyCalls++;
+        refreshBusy();
+        try {
+          // The model with this feature and the ones after it removed. Its bodies are the input of the feature.
+          const p = await store.preview('Show input', 'user', (doc) => ({ ...doc, features: doc.features.slice(0, idx) }));
+          if (p === null) {
+            inputBodies = new Map(committedBodies);
+          } else {
+            store.discard(p.id);
+            if (p.run.current.status !== 'ok') {
+              return { ok: false, message: 'Features before this one do not build, so the body it works on cannot be shown.' };
+            }
+            inputBodies = new Map(p.run.current.bodies);
+          }
+        } catch (err) {
+          return { ok: false, message: errorMessage(err).message };
+        } finally {
+          busyCalls--;
+          refreshBusy();
+        }
+      }
+      resultShown = false;
+      refreshDisplay();
+      return { ok: true };
+    },
+
+    endInput() {
+      inputBodies = null;
+      resultShown = true;
+      refreshDisplay();
+    },
+
+    setResultShown(shown) {
+      resultShown = shown;
+      refreshDisplay();
+    },
+
+    inputTopoRef(bodyId, kind, key) {
+      const state = inputBodies?.get(bodyId);
+      const index = state?.tracked.items.find((i) => i.kind === kind && i.key === key)?.index;
+      return state && index !== undefined ? topoRefTo(state.tracked, kind, index) : undefined;
+    },
+
+    inputPicksFor(kind, refs) {
+      const out: TopoPick[] = [];
+      if (!inputBodies) return out;
+      for (const ref of refs) {
+        for (const [bodyId, state] of inputBodies) {
+          const item = state.tracked.items.find((i) => i.kind === kind && i.key === ref.key);
+          if (item) {
+            out.push({ kind, bodyId, index: item.index, key: item.key });
+            break;
+          }
+        }
+      }
+      return out;
+    },
+
     settled,
 
     reportKernelCrash() {
+      if (crashFromCancel) {
+        crashFromCancel = false;
+        return;
+      }
       kernelRestarts++;
       patch({ kernelRestarts });
     },
@@ -377,6 +795,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
       unsubscribe();
       for (const id of [...shown.keys()]) removeBody(id);
       wanted = new Map();
+      committedBodies = new Map();
       await store.dispose();
       await kernel.dispose();
       refreshBusy();

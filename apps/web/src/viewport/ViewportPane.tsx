@@ -3,14 +3,14 @@ import { useStore } from 'zustand';
 import { MODEL_UNIT } from '@cad/config';
 import { appCommands } from '../commands/app-commands';
 import { commandById, type CommandId } from '../commands/commands';
-import { modelling } from '../modelling/runtime';
+import { holdKernelRequests, modelling } from '../modelling/runtime';
 import { describeSelection, type FilterKind } from '../model/selection';
 import { useWorkspace, workspaceStore, type SectionSettings } from '../state/workspace-store';
 import { Icon, type IconName } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 import { ViewCube } from './ViewCube';
 import { bodyCatalog } from './body-catalog';
-import { boundsOf, type DisplayMesh } from './display-mesh';
+import { boundsOf, volumeOf, type DisplayMesh } from './display-mesh';
 import type { Vec3 } from './camera-math';
 import { SceneViewport } from './scene-viewport';
 import { sectionPlaneFor } from './section-settings';
@@ -26,12 +26,14 @@ function installDebugHook(viewport: SceneViewport): () => void {
     stats: () => viewport.resourceStats(),
     workspace: () => workspaceStore.getState(),
     modelling: () => modelling.getState(),
+    /** Holds each kernel request this many ms, so a rebuild runs long enough to cancel (0 restores normal speed). */
+    holdKernel: (ms: number) => holdKernelRequests(ms),
     /** The bodies on screen: bounds and face keys, for checks of what the user sees. */
     bodies: () =>
       Object.fromEntries(
         Object.entries(bodyCatalog.getState().bodies).map(([id, m]) => [
           id,
-          { bounds: boundsOf(m), faceKeys: m.faces.map((f) => f.key ?? null) },
+          { bounds: boundsOf(m), volume: volumeOf(m), faceKeys: m.faces.map((f) => f.key ?? null) },
         ]),
       ),
   };
@@ -62,6 +64,7 @@ export function ViewportPane() {
   const section = useWorkspace((s) => s.section);
   const hover = useWorkspace((s) => s.hover);
   const selection = useWorkspace((s) => s.selection);
+  const notice = useWorkspace((s) => s.notice);
   const bodyNames = useStore(bodyCatalog, (s) => s.bodies);
   const hasBodies = Object.keys(bodyNames).length > 0;
 
@@ -111,7 +114,10 @@ export function ViewportPane() {
 
   const run = (id: CommandId) => () => commandById(appCommands, id).run();
   const orthographic = projection === 'orthographic';
-  const hoverText = hover ? describeSelection(hover, (id) => id) : null;
+  const selectionText0 = selection.length === 1 ? describeSelection(selection[0]!, (id) => id) : null;
+  // Hover says what is under the pointer; it is not repeated when it names the item already selected.
+  const hoverRaw = hover ? describeSelection(hover, (id) => id) : null;
+  const hoverText = hoverRaw && hoverRaw !== selectionText0 ? hoverRaw : null;
   const selectionText =
     selection.length === 0 ? 'No selection' : selection.length === 1 ? describeSelection(selection[0]!, (id) => id) : `${selection.length} selected`;
   const enabledFilters = Object.values(filter).filter(Boolean).length;
@@ -179,6 +185,7 @@ export function ViewportPane() {
       <div className="viewport-status">
         <span>Z up · {MODEL_UNIT}</span>
         <span className="viewport-status-mid" data-testid="pick-status" aria-live="polite">
+          {notice ? <span className="viewport-notice" data-testid="viewport-notice" role="status">{notice}</span> : null}
           {hoverText ? <span>Hover: {hoverText}</span> : null}
           <span>{selectionText}</span>
           <span className="muted">

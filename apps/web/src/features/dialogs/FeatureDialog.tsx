@@ -1,0 +1,781 @@
+// The feature dialog, shown at the top of the left panel the way Onshape shows its feature editors. One component serves
+// extrude, revolve, fillet, chamfer and shell, for a new feature or an edit. While it is open:
+//   - every valid change is previewed in the viewport (the modelling layer draws it, the dialog only asks for it);
+//   - picks are the dialog's own list (edges or faces, as the kind needs), made by clicking the input body; each is listed
+//     with Show and Remove, and it is kept by key so a preview that consumes it does not lose it;
+//   - OK commits the preview as one undo step; Cancel, Escape and a click on the dialog's close button discard it.
+// Every number field takes an expression, a parameter name or a number with a unit (see feature-forms.ts).
+
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useStore } from 'zustand';
+import { regionKey, ANGLE, LENGTH, addFeature, editFeature, type BodyOperation, type DetectedRegion, type Dimension, type Feature, type Id, type ProfileRef } from '@cad/document';
+import { modelling } from '../../modelling/runtime';
+import {
+  buildEdgeOp,
+  buildExtrude,
+  buildRevolve,
+  buildShell,
+  checkScalar,
+  defaultDraft,
+  draftFromFeature,
+  envFromValues,
+  type BuildContext,
+  type BuildResult,
+  type DialogKind,
+  type ExtrudeDraft,
+  type FeatureDraft,
+  type FieldErrors,
+  type Pick,
+  type RevolveDraft,
+  type EdgeDraft,
+  type ShellDraft,
+} from '../../modelling/feature-forms';
+import { defaultFeatureName, featureStatus, featureKindLabel } from '../../modelling/feature-model';
+import { formatMm } from '../../modelling/length-input';
+import { useWorkspace, workspaceStore } from '../../state/workspace-store';
+import { Icon } from '../../ui/Icon';
+import { bodyCatalog } from '../../viewport/body-catalog';
+import { closeFeatureDialog, pickKindOf } from './dialog-session';
+import type { TopoPick } from '../../model/selection';
+import type { FeatureDialogState } from '../../state/workspace-store';
+
+const PREVIEW_DELAY_MS = 180;
+
+/** The dialog's own state: the draft values, the new feature's id, and whether an OK is in progress. */
+interface Session {
+  readonly kind: DialogKind;
+  readonly featureId: Id;
+  readonly editing: boolean;
+  readonly initial: FeatureDraft;
+  readonly original: Feature | null;
+}
+
+function newFeatureId(kind: DialogKind): Id {
+  return `${kind}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function FeatureDialog() {
+  const dialog = useWorkspace((s) => s.featureDialog);
+  const doc = useStore(modelling.store, (s) => s.document);
+  const sketches = useStore(modelling.store, (s) => s.sketches);
+  const paramValues = useStore(modelling.store, (s) => s.paramValues);
+  const preview = useStore(modelling.store, (s) => s.preview);
+  const bodies = useStore(modelling.store, (s) => s.bodies);
+
+  // A session is made once per opening of the dialog (the dialog object changes when it opens).
+  const current = useMemo(() => (dialog ? makeSession(dialog, modelling.getState().document) : null), [dialog]);
+  const feature = current?.editing && current.original ? (doc.features.find((f) => f.id === current.original!.id) ?? null) : null;
+
+  if (!dialog || !current) return null;
+  if (current.editing && !feature) {
+    return (
+      <section className="feature-dialog" aria-labelledby="dialog-title" data-testid="feature-dialog">
+        <h2 id="dialog-title" className="dialog-title">Edit feature</h2>
+        <p className="dialog-error" role="alert">This feature no longer exists. Close this and select another one.</p>
+        <div className="dialog-footer">
+          <button type="button" className="btn" onClick={() => closeFeatureDialog()} data-testid="dialog-cancel">Close</button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <DialogBody
+      key={current.featureId}
+      session={current}
+      doc={doc}
+      sketches={sketches}
+      paramValues={paramValues}
+      preview={preview}
+      bodies={bodies}
+      pick={pickKindOf(current.kind)}
+    />
+  );
+}
+
+function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modelling.getState>['document']): Session {
+  if (dialog.mode === 'edit') {
+    const original = doc.features.find((f) => f.id === dialog.featureId) ?? null;
+    const draft = original ? draftFromFeature(original) : null;
+    const kind = (original && (original.kind === 'extrude' || original.kind === 'revolve' || original.kind === 'fillet' || original.kind === 'chamfer' || original.kind === 'shell') ? original.kind : 'extrude') as DialogKind;
+    return { kind, featureId: dialog.featureId, editing: true, initial: draft ?? defaultDraft(kind, '', ''), original };
+  }
+  const firstBody = Object.keys(modelling.getState().bodies)[0] ?? '';
+  return {
+    kind: dialog.kind,
+    featureId: newFeatureId(dialog.kind),
+    editing: false,
+    initial: defaultDraft(dialog.kind, defaultFeatureName(doc, dialog.kind), firstBody),
+    original: null,
+  };
+}
+
+interface BodyProps {
+  session: Session;
+  doc: ReturnType<typeof modelling.getState>['document'];
+  sketches: ReturnType<typeof modelling.getState>['sketches'];
+  paramValues: ReturnType<typeof modelling.getState>['paramValues'];
+  preview: ReturnType<typeof modelling.getState>['preview'];
+  bodies: ReturnType<typeof modelling.getState>['bodies'];
+  pick: 'edge' | 'face' | null;
+}
+
+type InputState = { readonly status: 'loading' } | { readonly status: 'ready' } | { readonly status: 'failed'; readonly message: string };
+
+function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick }: BodyProps) {
+  const [draft, setDraft] = useState<FeatureDraft>(session.initial);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [busyOk, setBusyOk] = useState(false);
+  const [input, setInput] = useState<InputState>(pick ? { status: 'loading' } : { status: 'ready' });
+  // A feature that picks shows its input body first, so its picks can be made on the body they refer to. The result
+  // is one click away and is what OK applies.
+  const [resultView, setResultView] = useState(false);
+  const showResult = pick ? resultView : true;
+  const dialogPicks = useWorkspace((s) => s.dialogPicks);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const seq = useRef(0);
+  const titleId = 'dialog-title';
+  const inputReady = input.status === 'ready';
+
+  const env = useMemo(() => envFromValues(doc, paramValues), [doc, paramValues]);
+  const picks: TopoPick[] = useMemo(() => (pick ? dialogPicks.filter((p) => p.kind === pick) : []), [pick, dialogPicks]);
+
+  const ctx: BuildContext = {
+    doc,
+    featureId: session.featureId,
+    env,
+    refOf: (p, kind) => modelling.inputTopoRef(p.bodyId, kind, p.key),
+  };
+  const result = buildDraft(draft, picks, ctx);
+  const errors: FieldErrors = result.ok ? {} : result.errors;
+
+  // Load the input body once per opening. An edited feature starts with the picks it stored.
+  useEffect(() => {
+    if (!pick) return;
+    let cancelled = false;
+    const original = session.editing ? session.original : null;
+    void modelling.beginInput(original ? original.id : null).then((res) => {
+      if (cancelled) return;
+      if (!res.ok) {
+        setInput({ status: 'failed', message: res.message });
+        return;
+      }
+      const refs = original && 'openFaces' in original ? original.openFaces : original && 'edges' in original ? original.edges : [];
+      workspaceStore.getState().setDialogPicks(modelling.inputPicksFor(pick, refs));
+      setInput({ status: 'ready' });
+    });
+    return () => {
+      cancelled = true;
+    };
+    // Opened once per dialog session; the session is replaced when the dialog opens again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The viewport shows the input or the result, as the user chose. Picks belong to the input view only.
+  useEffect(() => {
+    if (!pick) return;
+    workspaceStore.getState().setDialogResultShown(showResult);
+    modelling.setResultShown(showResult);
+  }, [pick, showResult]);
+
+  // Live preview: each valid change is shown after a short pause. A change that is not valid discards the preview,
+  // so the viewport never shows a result the dialog does not describe.
+  const draftKey = JSON.stringify(draft) + '|' + picks.map((p) => `${p.bodyId}:${p.key}`).join(',');
+  useEffect(() => {
+    if (!inputReady) return;
+    if (timer.current) clearTimeout(timer.current);
+    const mine = ++seq.current;
+    timer.current = setTimeout(() => {
+      if (mine !== seq.current) return;
+      const r = buildDraft(draft, picks, ctx);
+      if (!r.ok) {
+        modelling.discardPreview();
+        return;
+      }
+      void modelling.preview(previewLabel(session), changeFor(session, r.feature));
+    }, PREVIEW_DELAY_MS);
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+    // The preview depends on the draft and the picks. The context is rebuilt on each render and is read here on purpose.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey, env, inputReady]);
+
+  const update = (patch: Partial<FeatureDraft>) => {
+    setSubmitError(null);
+    setDraft((d) => ({ ...d, ...patch }) as FeatureDraft);
+  };
+
+  const ok = async () => {
+    if (busyOk || !inputReady) return;
+    // OK takes what is typed now: a pending live preview is cancelled, not allowed to run after this one.
+    if (timer.current) clearTimeout(timer.current);
+    seq.current++;
+    if (!result.ok) {
+      setSubmitError(result.message);
+      return;
+    }
+    setBusyOk(true);
+    setSubmitError(null);
+    try {
+      let out = await modelling.preview(previewLabel(session), changeFor(session, result.feature));
+      if (out.status === 'superseded') out = await modelling.preview(previewLabel(session), changeFor(session, result.feature));
+      if (out.status === 'unchanged') {
+        closeFeatureDialog();
+        return;
+      }
+      if (out.status === 'refused') {
+        setSubmitError(out.message);
+        return;
+      }
+      if (out.status === 'superseded') {
+        setSubmitError('The model changed while this was being checked. Press OK again.');
+        return;
+      }
+      const committed = await modelling.commitPreview();
+      if (!committed.ok) {
+        setSubmitError(committed.message);
+        return;
+      }
+      closeFeatureDialog();
+    } finally {
+      setBusyOk(false);
+    }
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeFeatureDialog();
+    }
+  };
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void ok();
+  };
+
+  const kindLabel = featureKindLabel(session.kind);
+  const previewFeature = preview?.features[session.featureId];
+  const previewStatus = previewFeature ? featureStatus(doc, { name: draft.name } as Feature, previewFeature) : null;
+
+  return (
+    <form className="feature-dialog" aria-labelledby={titleId} data-testid="feature-dialog" data-kind={session.kind} onSubmit={onSubmit} onKeyDown={onKeyDown}>
+      <header className="dialog-head">
+        <span className="dialog-kind">
+          <Icon name={session.kind} size={14} />
+          {session.editing ? 'Edit' : 'New'} {kindLabel.toLowerCase()}
+        </span>
+        <h2 id={titleId} className="dialog-title">
+          {draft.name || kindLabel}
+        </h2>
+      </header>
+
+      {pick ? (
+        <div className="view-toggle" role="radiogroup" aria-label="Viewport shows">
+          <label className={`view-choice ${showResult ? '' : 'is-selected'}`}>
+            <input type="radio" name="dialog-view" checked={!showResult} onChange={() => setResultView(false)} data-testid="view-input" />
+            Input
+          </label>
+          <label className={`view-choice ${showResult ? 'is-selected' : ''}`}>
+            <input type="radio" name="dialog-view" checked={showResult} onChange={() => setResultView(true)} data-testid="view-result" />
+            Result
+          </label>
+        </div>
+      ) : null}
+
+      {input.status === 'failed' ? (
+        <p className="dialog-error" role="alert" data-testid="input-error">
+          {input.message}
+        </p>
+      ) : null}
+
+      <div className="dialog-fields">
+        <TextField label="Name" testId="dialog-name" value={draft.name} onChange={(v) => update({ name: v })} error={errors.name} />
+
+        {draft.kind === 'extrude' ? (
+          <ExtrudeFields draft={draft} update={update as (p: Partial<ExtrudeDraft>) => void} errors={errors} env={env} doc={doc} sketches={sketches} bodies={bodies} />
+        ) : null}
+        {draft.kind === 'revolve' ? (
+          <RevolveFields draft={draft} update={update as (p: Partial<RevolveDraft>) => void} errors={errors} env={env} doc={doc} sketches={sketches} bodies={bodies} />
+        ) : null}
+        {draft.kind === 'fillet' || draft.kind === 'chamfer' ? (
+          <>
+            <PickList title="Edges" kind="edge" picks={picks} error={errors.edges} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
+            <ScalarField
+              label={draft.kind === 'fillet' ? 'Radius' : 'Distance'}
+              testId="field-size"
+              text={(draft as EdgeDraft).size}
+              dim={LENGTH}
+              env={env}
+              error={errors.size}
+              onChange={(v) => update({ size: v } as Partial<EdgeDraft>)}
+            />
+          </>
+        ) : null}
+        {draft.kind === 'shell' ? (
+          <>
+            <PickList title="Open faces" kind="face" picks={picks} error={errors.faces} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
+            <ScalarField label="Thickness" testId="field-thickness" text={(draft as ShellDraft).thickness} dim={LENGTH} env={env} error={errors.thickness} onChange={(v) => update({ thickness: v } as Partial<ShellDraft>)} />
+            <p className="field-note">Direction: inward. The wall grows into the solid. Outward shelling is not available yet.</p>
+          </>
+        ) : null}
+      </div>
+
+      <div className="dialog-status" role="status" aria-live="polite" data-testid="dialog-status">
+        {submitError ? (
+          <p className="dialog-error" role="alert" data-testid="dialog-error">
+            {submitError}
+          </p>
+        ) : !result.ok ? (
+          <p className="dialog-hint">{result.message}</p>
+        ) : previewStatus && previewStatus.tone !== 'ok' ? (
+          <p className="dialog-error" role="alert" data-testid="dialog-preview-error">
+            {previewStatus.label}. {previewStatus.detail}
+          </p>
+        ) : preview ? (
+          <p className="dialog-ok" data-testid="dialog-preview-ok">
+            Preview builds. Press OK to apply.
+          </p>
+        ) : (
+          <p className="dialog-hint">Checking the change.</p>
+        )}
+      </div>
+
+      <footer className="dialog-footer">
+        <button type="button" className="btn" onClick={() => closeFeatureDialog()} data-testid="dialog-cancel">
+          Cancel
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={busyOk} data-testid="dialog-ok">
+          OK
+        </button>
+      </footer>
+    </form>
+  );
+}
+
+function previewLabel(session: Session): string {
+  return session.editing ? `Edit ${session.kind}` : `New ${session.kind}`;
+}
+
+/** The document change that makes the feature: added at the end of the tree, or replacing the edited feature. */
+function changeFor(session: Session, feature: Feature): (doc: ReturnType<typeof modelling.getState>['document']) => ReturnType<typeof modelling.getState>['document'] {
+  if (session.editing) return (d) => editFeature(d, session.featureId, () => feature);
+  return (d) => addFeature(d, feature);
+}
+
+function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext): BuildResult {
+  switch (draft.kind) {
+    case 'extrude':
+      return buildExtrude(draft, ctx);
+    case 'revolve':
+      return buildRevolve(draft, ctx);
+    case 'fillet':
+    case 'chamfer':
+      return buildEdgeOp(draft, picks, ctx);
+    case 'shell':
+      return buildShell(draft, picks, ctx);
+  }
+}
+
+// ---------- fields ----------
+
+function FieldShell({ id, label, error, children, hint }: { id: string; label: string; error?: string | undefined; children: ReactNode; hint?: string }) {
+  return (
+    <div className={`dialog-field ${error ? 'has-error' : ''}`}>
+      <label htmlFor={id} className="dialog-label">
+        {label}
+      </label>
+      {children}
+      {error ? (
+        <p className="field-error" id={`${id}-error`} role="alert" data-testid={`${id}-error`}>
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="field-hint" id={`${id}-hint`}>
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function TextField({ label, value, onChange, error, testId }: { label: string; value: string; onChange: (v: string) => void; error?: string | undefined; testId: string }) {
+  const id = `${testId}-input`;
+  return (
+    <FieldShell id={id} label={label} error={error}>
+      <input
+        id={id}
+        type="text"
+        className="dialog-input"
+        value={value}
+        data-testid={testId}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </FieldShell>
+  );
+}
+
+/** A dimension field. The live value is shown beside the field: "= 20 mm", or the reason it is not valid. */
+function ScalarField({
+  label,
+  text,
+  dim,
+  env,
+  error,
+  onChange,
+  testId,
+}: {
+  label: string;
+  text: string;
+  dim: Dimension;
+  env: ReturnType<typeof envFromValues>;
+  error?: string | undefined;
+  onChange: (v: string) => void;
+  testId: string;
+}) {
+  const id = `${testId}-input`;
+  const check = checkScalar(text, dim, env);
+  const live = check.ok ? (dim === LENGTH ? `= ${formatMm(check.value)} mm` : `= ${formatMm((check.value * 180) / Math.PI)} deg`) : null;
+  const message = error ?? (check.ok ? undefined : check.message);
+  return (
+    <FieldShell id={id} label={label} error={message}>
+      <div className="expr-row">
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          className="dialog-input"
+          value={text}
+          data-testid={testId}
+          aria-invalid={message ? true : undefined}
+          aria-describedby={message ? `${id}-error` : live ? `${id}-live` : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {live && !message ? (
+          <span className="expr-live" id={`${id}-live`} data-testid={`${testId}-live`}>
+            {live}
+          </span>
+        ) : null}
+      </div>
+    </FieldShell>
+  );
+}
+
+function bodyName(doc: ReturnType<typeof modelling.getState>['document'], bodyId: string): string {
+  return doc.features.find((f) => f.id === bodyId)?.name ?? bodyId;
+}
+
+function ExtrudeFields({
+  draft,
+  update,
+  errors,
+  env,
+  doc,
+  sketches,
+  bodies,
+}: {
+  draft: ExtrudeDraft;
+  update: (p: Partial<ExtrudeDraft>) => void;
+  errors: FieldErrors;
+  env: ReturnType<typeof envFromValues>;
+  doc: ReturnType<typeof modelling.getState>['document'];
+  sketches: ReturnType<typeof modelling.getState>['sketches'];
+  bodies: ReturnType<typeof modelling.getState>['bodies'];
+}) {
+  const throughAll = draft.extent === 'throughAll';
+  return (
+    <>
+      <ProfileList label="Profile" profiles={draft.profiles} error={errors.profiles} doc={doc} sketches={sketches} onChange={(profiles) => update({ profiles })} />
+      <div className="dialog-row">
+        <FieldShell id="extent-select" label="End condition">
+          <select id="extent-select" className="dialog-input" value={draft.extent} data-testid="field-extent" onChange={(e) => update({ extent: e.target.value as ExtrudeDraft['extent'] })}>
+            <option value="blind">Distance</option>
+            <option value="throughAll">Through all</option>
+          </select>
+        </FieldShell>
+        <FieldShell id="direction-select" label="Direction" error={errors.direction}>
+          <select
+            id="direction-select"
+            className="dialog-input"
+            value={draft.direction}
+            data-testid="field-direction"
+            aria-describedby={errors.direction ? 'direction-select-error' : undefined}
+            onChange={(e) => update({ direction: e.target.value as ExtrudeDraft['direction'] })}
+          >
+            <option value="oneSide">One side</option>
+            <option value="symmetric" disabled={throughAll}>
+              Symmetric
+            </option>
+            <option value="twoSided" disabled={throughAll}>
+              Two sides
+            </option>
+          </select>
+        </FieldShell>
+      </div>
+      {draft.direction !== 'symmetric' ? (
+        <label className="check-row">
+          <input type="checkbox" checked={draft.flip} data-testid="field-flip" onChange={(e) => update({ flip: e.target.checked })} />
+          Reverse direction
+        </label>
+      ) : null}
+      {!throughAll ? (
+        <ScalarField label={draft.direction === 'symmetric' ? 'Distance (both sides)' : 'Distance'} testId="field-distance" text={draft.distance} dim={LENGTH} env={env} error={errors.distance} onChange={(v) => update({ distance: v })} />
+      ) : null}
+      {draft.direction === 'twoSided' && !throughAll ? (
+        <ScalarField label="Second distance" testId="field-distance2" text={draft.distance2} dim={LENGTH} env={env} error={errors.distance2} onChange={(v) => update({ distance2: v })} />
+      ) : null}
+      <OperationFields operation={draft.operation} target={draft.target} error={errors.target} doc={doc} bodies={bodies} onChange={(p) => update(p)} />
+    </>
+  );
+}
+
+function RevolveFields({
+  draft,
+  update,
+  errors,
+  env,
+  doc,
+  sketches,
+  bodies,
+}: {
+  draft: RevolveDraft;
+  update: (p: Partial<RevolveDraft>) => void;
+  errors: FieldErrors;
+  env: ReturnType<typeof envFromValues>;
+  doc: ReturnType<typeof modelling.getState>['document'];
+  sketches: ReturnType<typeof modelling.getState>['sketches'];
+  bodies: ReturnType<typeof modelling.getState>['bodies'];
+}) {
+  const profileSketch = draft.profiles[0]?.sketchId;
+  const sketch = profileSketch ? doc.features.find((f) => f.id === profileSketch) : undefined;
+  const lines = sketch && sketch.kind === 'sketch' ? sketch.entities.filter((e) => e.kind === 'line') : [];
+  return (
+    <>
+      <ProfileList label="Profile" profiles={draft.profiles} error={errors.profiles} doc={doc} sketches={sketches} onChange={(profiles) => update({ profiles })} />
+      <FieldShell id="axis-select" label="Axis" error={errors.axis} hint={profileSketch ? undefined : 'Choose a profile first.'}>
+        <select
+          id="axis-select"
+          className="dialog-input"
+          value={draft.axisLine}
+          data-testid="field-axis"
+          disabled={!profileSketch}
+          onChange={(e) => update({ axisSketch: profileSketch ?? '', axisLine: e.target.value })}
+        >
+          <option value="">Choose a line</option>
+          {lines.map((l, i) => (
+            <option key={l.id} value={l.id}>
+              Line {i + 1}
+            </option>
+          ))}
+        </select>
+      </FieldShell>
+      <ScalarField label="Angle" testId="field-angle" text={draft.angle} dim={ANGLE} env={env} error={errors.angle} onChange={(v) => update({ angle: v })} />
+      <OperationFields operation={draft.operation} target={draft.target} error={errors.target} doc={doc} bodies={bodies} onChange={(p) => update(p)} />
+    </>
+  );
+}
+
+function OperationFields({
+  operation,
+  target,
+  error,
+  doc,
+  bodies,
+  onChange,
+}: {
+  operation: BodyOperation;
+  target: string;
+  error?: string | undefined;
+  doc: ReturnType<typeof modelling.getState>['document'];
+  bodies: ReturnType<typeof modelling.getState>['bodies'];
+  onChange: (p: { operation?: BodyOperation; target?: Id | '' }) => void;
+}) {
+  const ops: { value: BodyOperation; label: string }[] = [
+    { value: 'newBody', label: 'New body' },
+    { value: 'join', label: 'Join' },
+    { value: 'cut', label: 'Cut' },
+    { value: 'intersect', label: 'Intersect' },
+  ];
+  const bodyIds = Object.keys(bodies);
+  return (
+    <fieldset className="dialog-fieldset">
+      <legend>Operation</legend>
+      <div className="op-row" role="radiogroup" aria-label="Operation">
+        {ops.map((o) => (
+          <label key={o.value} className={`op-choice ${operation === o.value ? 'is-selected' : ''}`}>
+            <input type="radio" name="operation" value={o.value} checked={operation === o.value} data-testid={`op-${o.value}`} onChange={() => onChange({ operation: o.value })} />
+            {o.label}
+          </label>
+        ))}
+      </div>
+      {operation !== 'newBody' ? (
+        <FieldShell id="target-select" label="Body" error={error}>
+          <select id="target-select" className="dialog-input" value={target} data-testid="field-target" onChange={(e) => onChange({ target: e.target.value })}>
+            <option value="">Choose a body</option>
+            {bodyIds.map((id) => (
+              <option key={id} value={id}>
+                {bodyName(doc, id)}
+              </option>
+            ))}
+          </select>
+        </FieldShell>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** Profiles: the closed regions of sketches, with a checkbox per region. A feature uses one sketch. */
+function ProfileList({
+  label,
+  profiles,
+  error,
+  doc,
+  sketches,
+  onChange,
+}: {
+  label: string;
+  profiles: readonly ProfileRef[];
+  error?: string | undefined;
+  doc: ReturnType<typeof modelling.getState>['document'];
+  sketches: ReturnType<typeof modelling.getState>['sketches'];
+  onChange: (profiles: ProfileRef[]) => void;
+}) {
+  const chosen = new Set(profiles.map((p) => regionKey(p.outer, p.holes)));
+  const sketchFeatures = doc.features.filter((f): f is Extract<Feature, { kind: 'sketch' }> => f.kind === 'sketch');
+  const toggle = (sketchId: Id, region: DetectedRegion) => {
+    const key = region.key;
+    const ref: ProfileRef = { sketchId, outer: [...region.outer.entities], holes: region.holes.map((h) => [...h.entities]) };
+    if (chosen.has(key)) {
+      onChange(profiles.filter((p) => regionKey(p.outer, p.holes) !== key));
+      return;
+    }
+    // One sketch per feature: picking a region of another sketch starts the selection again.
+    const base = profiles.length > 0 && profiles[0]!.sketchId !== sketchId ? [] : [...profiles];
+    onChange([...base, ref]);
+  };
+  const any = sketchFeatures.some((s) => (sketches.get(s.id)?.regions.length ?? 0) > 0);
+  return (
+    <fieldset className="dialog-fieldset" aria-describedby={error ? 'profile-error' : undefined}>
+      <legend>{label}</legend>
+      {!any ? (
+        <p className="field-hint" data-testid="profile-empty">
+          No closed sketch regions yet. Sketches are drawn in sketch mode, which is not available in this version. The sample part has regions to use.
+        </p>
+      ) : (
+        <ul className="region-list" aria-label="Sketch regions">
+          {sketchFeatures.flatMap((s) => {
+            const regions = sketches.get(s.id)?.regions ?? [];
+            return regions.map((r, i) => {
+              const on = chosen.has(r.key);
+              const id = `region-${s.id}-${i}`;
+              return (
+                <li key={id}>
+                  <label className="check-row">
+                    <input type="checkbox" id={id} checked={on} data-testid={id} onChange={() => toggle(s.id, r)} />
+                    <span>
+                      {s.name}, region {i + 1}
+                      <span className="muted"> · {formatMm(r.area)} mm²{r.ambiguous ? ' · ambiguous' : ''}</span>
+                    </span>
+                  </label>
+                </li>
+              );
+            });
+          })}
+        </ul>
+      )}
+      {error ? (
+        <p className="field-error" id="profile-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** Shows a pick in the viewport: switches to the input view, then highlights it. */
+function showPick(pick: TopoPick, setResultView: (v: boolean) => void): void {
+  setResultView(false);
+  workspaceStore.getState().select({ kind: pick.kind, bodyId: pick.bodyId, index: pick.index, key: pick.key });
+}
+
+/** The picks of the dialog as a list, each with Show and Remove. The count says how many are picked. */
+function PickList({
+  title,
+  kind,
+  picks,
+  error,
+  doc,
+  resultShown,
+  onShow,
+}: {
+  title: string;
+  kind: 'edge' | 'face';
+  picks: readonly TopoPick[];
+  error?: string | undefined;
+  doc: ReturnType<typeof modelling.getState>['document'];
+  resultShown: boolean;
+  onShow: (pick: TopoPick) => void;
+}) {
+  const noun = kind === 'edge' ? 'edge' : 'face';
+  const word = kind === 'edge' ? 'Edge' : 'Face';
+  return (
+    <fieldset className="dialog-fieldset">
+      <legend>
+        {title} <span className="muted" data-testid={`${kind}-count`}>({picks.length} picked)</span>
+      </legend>
+      {picks.length === 0 ? (
+        <p className="field-hint" data-testid={`${kind}-empty`}>
+          {resultShown ? `Switch to Input to pick ${noun}s.` : `Click ${noun}s in the viewport to pick them. Click a picked ${noun} again to remove it.`}
+        </p>
+      ) : (
+        <ul className="pick-list" aria-label={`Picked ${title.toLowerCase()}`}>
+          {picks.map((p, n) => (
+            <li key={p.key} className="pick-item">
+              <span>
+                {word} {p.index + 1} on {bodyName(doc, p.bodyId)}
+                {resultShown ? null : <span className="muted"> · {describeTopology(p)}</span>}
+              </span>
+              <span className="pick-actions">
+                <button type="button" className="link-button" aria-label={`Show ${noun} ${p.index + 1} in the viewport`} data-testid={`show-${kind}-${n}`} onClick={() => onShow(p)}>
+                  Show
+                </button>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={`Remove ${noun} ${p.index + 1}`}
+                  data-testid={`remove-${kind}-${n}`}
+                  onClick={() => workspaceStore.getState().togglePick(p)}
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {resultShown && picks.length > 0 ? <p className="field-note">The result is shown. Switch to Input to change these {noun}s.</p> : null}
+      {error ? (
+        <p className="field-error" role="alert" data-testid={`${kind}-error`}>
+          {error}
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** A short description of a picked face or edge, from the shown body's descriptors. Only meaningful on the input view. */
+function describeTopology(item: TopoPick): string {
+  const mesh = bodyCatalog.getState().bodies[item.bodyId];
+  if (!mesh) return 'not shown';
+  if (item.kind === 'edge') {
+    const e = mesh.edges[item.index];
+    return e ? `${e.descriptor.curve === 'line' ? 'straight' : e.descriptor.curve} edge` : 'edge';
+  }
+  const f = mesh.faces[item.index];
+  return f ? `${f.descriptor.surface} face` : 'face';
+}
+

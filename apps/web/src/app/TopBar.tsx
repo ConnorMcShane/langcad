@@ -21,10 +21,11 @@ export function TopBar() {
   const canRedo = useStore(modelling.store, (s) => s.canRedo);
   const nextTheme = theme === 'dark' ? 'light' : 'dark';
   // Where assistant messages go depends on the selected model. The badge says so, and names the company when it is one.
+  // The design sentence stays true only while the assistant cannot see the design. Revisit it when it can (P6-02).
   const company = useAssistant(sharingCompany);
   const privacy = company
-    ? `Your model stays on this computer. Messages and images you send in the assistant go to ${company}.`
-    : 'Your model stays on this computer.';
+    ? `Your design stays on this computer. Messages and images you send in the assistant go to ${company}.`
+    : 'Your design stays on this computer.';
 
   return (
     <header className="topbar">

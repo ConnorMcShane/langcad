@@ -10,6 +10,7 @@ import {
   WORKSPACE_STATE_VERSION,
   createWorkspaceStore,
   initialWorkspaceState,
+  validatePersisted,
 } from './workspace-store';
 
 function memoryStorage(seed?: Record<string, string>): StateStorage & { data: Map<string, string> } {
@@ -346,5 +347,49 @@ describe('saved settings from another version or a damaged save', () => {
     const s = createWorkspaceStore({ storage }).getState();
     expect(s.theme).toBe('dark');
     expect(s.rightPanel.tab).toBe('properties');
+  });
+});
+
+describe('every persisted setting has a validator', () => {
+  it('keeps origin planes across a reload, and falls back to auto for an invalid value', () => {
+    const storage = memoryStorage();
+    createWorkspaceStore({ storage }).getState().setOriginPlanes('show');
+    expect(createWorkspaceStore({ storage }).getState().originPlanes).toBe('show');
+
+    const damaged = memoryStorage({
+      [WORKSPACE_STORAGE_KEY]: JSON.stringify({ state: { originPlanes: 'sometimes' }, version: 1 }),
+    });
+    expect(createWorkspaceStore({ storage: damaged }).getState().originPlanes).toBe('auto');
+  });
+
+  it('round-trips every persisted setting, so a new one cannot be dropped on load without a test failing', () => {
+    const storage = memoryStorage();
+    const store = createWorkspaceStore({ storage });
+    store.getState().setTheme('light');
+    store.getState().setProjection('orthographic');
+    store.getState().setPanelWidth('left', 330);
+    store.getState().setPanelCollapsed('right', true);
+    store.getState().setRightTab('assistant');
+    store.getState().setTreeExpanded('body-1', false);
+    store.getState().setOriginPlanes('hide');
+
+    const saved = JSON.parse(storage.data.get(WORKSPACE_STORAGE_KEY) ?? '{}');
+    // If a persisted field is added, this list must change too, and the new field needs a validator and a value here.
+    expect(Object.keys(saved.state).sort()).toEqual(
+      ['leftPanel', 'originPlanes', 'projection', 'rightPanel', 'theme', 'treeExpanded'],
+    );
+    const restored = createWorkspaceStore({ storage }).getState();
+    expect(restored.theme).toBe('light');
+    expect(restored.projection).toBe('orthographic');
+    expect(restored.leftPanel).toEqual({ width: 330, collapsed: false });
+    expect(restored.rightPanel).toEqual({ width: PANEL_DEFAULT_WIDTH.right, collapsed: true, tab: 'assistant' });
+    expect(restored.treeExpanded).toMatchObject({ 'body-1': false });
+    expect(restored.originPlanes).toBe('hide');
+  });
+
+  it('validatePersisted returns every persisted key, so none is left out of a saved state', () => {
+    expect(Object.keys(validatePersisted({})).sort()).toEqual(
+      ['leftPanel', 'originPlanes', 'projection', 'rightPanel', 'theme', 'treeExpanded'],
+    );
   });
 });

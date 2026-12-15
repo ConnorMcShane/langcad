@@ -2,7 +2,7 @@
 // replace the hand-written one without changing the evaluator.
 
 import type { Diagnostic, Span } from '../core/diagnostics';
-import type { Dimension } from './units';
+import { OTHER_UNIT_KINDS, UNITS, type Dimension } from './units';
 
 export type ExprErrorCode =
   | 'PARSE'
@@ -10,6 +10,8 @@ export type ExprErrorCode =
   | 'UNKNOWN_FUNCTION'
   | 'ARITY'
   | 'UNIT_MISMATCH'
+  | 'UNKNOWN_UNIT'
+  | 'WRONG_UNIT'
   | 'TYPE'
   | 'DIVISION_BY_ZERO'
   | 'NON_FINITE';
@@ -60,7 +62,23 @@ export const FUNCTION_NAMES: ReadonlySet<string> = new Set([
 /** Constants and literals that cannot be used as parameter names. */
 export const RESERVED_NAMES: ReadonlySet<string> = new Set(['pi', 'e', 'true', 'false']);
 
-/** Whether a name may be used for a parameter: an identifier that is not reserved or a function. */
+/**
+ * Why a name cannot be a parameter's name, or null when it can. Each reason says what the name is, so the user can
+ * choose another: a unit, a function or a constant, or characters an identifier cannot use.
+ */
+export function parameterNameRefusal(name: string): { code: 'INVALID_NAME' | 'RESERVED_NAME'; message: string } | null {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+    return { code: 'INVALID_NAME', message: `'${name}' is not a valid parameter name (letters, digits and underscore; it cannot start with a digit)` };
+  }
+  if (Object.prototype.hasOwnProperty.call(UNITS, name) || Object.prototype.hasOwnProperty.call(OTHER_UNIT_KINDS, name)) {
+    return { code: 'RESERVED_NAME', message: `${name} is a unit name, so it cannot be a parameter name` };
+  }
+  if (FUNCTION_NAMES.has(name)) return { code: 'RESERVED_NAME', message: `${name} is a function name, so it cannot be a parameter name` };
+  if (RESERVED_NAMES.has(name)) return { code: 'RESERVED_NAME', message: `${name} is a constant, so it cannot be a parameter name` };
+  return null;
+}
+
+/** Whether a name may be used for a parameter: an identifier that is not reserved, a unit or a function. */
 export function isValidParameterName(name: string): boolean {
-  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !RESERVED_NAMES.has(name) && !FUNCTION_NAMES.has(name);
+  return parameterNameRefusal(name) === null;
 }
