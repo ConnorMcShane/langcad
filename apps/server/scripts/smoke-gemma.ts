@@ -120,7 +120,7 @@ async function main(): Promise<void> {
     const st = await manager.start(MODEL_ID);
     summary.loadSeconds = Math.round((performance.now() - t0) / 100) / 10;
     if (st.status !== 'ready') throw new Error(`model did not start: ${st.status === 'failed' ? st.reason : st.status}`);
-    const pid = Number(readFileSync(pidFile, 'utf8').trim());
+    const pid = (JSON.parse(readFileSync(pidFile, 'utf8')) as { pid: number }).pid; // the manager writes a JSON record
     sampler = setInterval(() => {
       void rssMiB(pid).then((m) => {
         if (m > peak) peak = m;
