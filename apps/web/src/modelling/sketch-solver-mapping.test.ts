@@ -73,6 +73,14 @@ describe('toSolverSketch: the request becomes the solver input, id for id', () =
     expect(sketch.constraints[17]).toEqual({ id: 'k18', enabled: true, constraint: { kind: 'diameter', entity: 'circ', value: 10 } });
   });
 
+  it('a tangent constraint keeps its internal flag when it has one, and sends none when it has none', () => {
+    const inside = toSolverSketch({ entities: [], constraints: [{ id: 't', constraint: { kind: 'tangent', a: 'c1', b: 'c2', internal: true } as SolverConstraintKind }] });
+    expect(inside.constraints[0]!.constraint).toEqual({ kind: 'tangent', a: 'c1', b: 'c2', internal: true });
+    const outside = toSolverSketch({ entities: [], constraints: [{ id: 't', constraint: { kind: 'tangent', a: 'c1', b: 'c2' } }] });
+    expect(outside.constraints[0]!.constraint).toEqual({ kind: 'tangent', a: 'c1', b: 'c2' });
+    expect('internal' in outside.constraints[0]!.constraint).toBe(false);
+  });
+
   it('a symmetric constraint about a point keeps the point selection', () => {
     const about = { entity: 'c', point: 'self' } as const;
     const sketch = toSolverSketch({ entities: [], constraints: [{ id: 's', constraint: { kind: 'symmetric', a: A, b: B, about } }] });

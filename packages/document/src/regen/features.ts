@@ -123,6 +123,37 @@ export function planeFrame(plane: PlaneRef, ctx: EvalContext): PlaneFrame {
 }
 
 /** Maps a schema constraint to the solver shape, evaluating its dimension in canonical units. */
+/** The centre and radius of a circle or arc from its stored geometry, or undefined for anything else. */
+function radialOf(entities: readonly SolverEntity[], id: string): { cx: number; cy: number; r: number } | undefined {
+  const e = entities.find((x) => x.id === id);
+  if (!e || (e.kind !== 'circle' && e.kind !== 'arc')) return undefined;
+  const c = entities.find((x) => x.id === e.center);
+  if (!c || c.kind !== 'point') return undefined;
+  if (e.kind === 'circle') return { cx: c.x, cy: c.y, r: e.radius };
+  const s = entities.find((x) => x.id === e.start);
+  if (!s || s.kind !== 'point') return undefined;
+  return { cx: c.x, cy: c.y, r: Math.hypot(s.x - c.x, s.y - c.y) };
+}
+
+/**
+ * Whether two radial curves touch from inside, from their stored geometry: the centres are closer than the larger
+ * radius. An internal tangent has centre distance |r1 - r2|, and an external one r1 + r2, so the larger radius is the
+ * test. Undefined when either curve is not a circle or arc with a centre that is in the sketch.
+ */
+export function tangentIsInternal(entities: readonly SolverEntity[], a: string, b: string): boolean | undefined {
+  const A = radialOf(entities, a);
+  const B = radialOf(entities, b);
+  if (!A || !B) return undefined;
+  return Math.hypot(A.cx - B.cx, A.cy - B.cy) < Math.max(A.r, B.r);
+}
+
+/** A tangent constraint with its internal flag derived from the stored geometry; other constraints unchanged. */
+function withDerivedInternal(k: SolverConstraintKind, entities: readonly SolverEntity[]): SolverConstraintKind {
+  if (k.kind !== 'tangent') return k;
+  const internal = tangentIsInternal(entities, k.a, k.b);
+  return internal === undefined ? k : { ...k, internal };
+}
+
 export function toSolverKind(k: SketchConstraintKind, env: Env): SolverConstraintKind {
   switch (k.kind) {
     case 'distance':
@@ -167,7 +198,7 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
   for (const c of f.constraints) {
     if (!c.enabled) continue;
     try {
-      constraints.push({ id: c.id, constraint: toSolverKind(c.constraint, ctx.values) });
+      constraints.push({ id: c.id, constraint: withDerivedInternal(toSolverKind(c.constraint, ctx.values), entities) });
     } catch (err) {
       if (err instanceof ExpressionError) {
         throw new FeatureFailure({ state: 'error', code: err.code, message: `constraint ${c.id}: ${err.message}`, span: err.span, constraintIds: [c.id] });

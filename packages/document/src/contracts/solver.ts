@@ -28,7 +28,12 @@ export type SolverConstraintKind =
   | { readonly kind: 'vertical'; readonly line: SolverId }
   | { readonly kind: 'parallel'; readonly a: SolverId; readonly b: SolverId }
   | { readonly kind: 'perpendicular'; readonly a: SolverId; readonly b: SolverId }
-  | { readonly kind: 'tangent'; readonly a: SolverId; readonly b: SolverId }
+  /**
+   * `internal`: for two radial curves (circles or arcs), whether they touch from inside (true) or outside (false).
+   * Absent, the solver treats the tangency as external. The document layer sets it from the stored geometry: centres
+   * closer than the larger radius are internal. Only the flag decides which tangency is solved.
+   */
+  | { readonly kind: 'tangent'; readonly a: SolverId; readonly b: SolverId; readonly internal?: boolean }
   | { readonly kind: 'equal'; readonly a: SolverId; readonly b: SolverId }
   | { readonly kind: 'concentric'; readonly a: SolverId; readonly b: SolverId }
   | { readonly kind: 'midpoint'; readonly point: SolverPointSel; readonly line: SolverId }

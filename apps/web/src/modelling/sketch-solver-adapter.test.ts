@@ -3,7 +3,7 @@
 // of kinds the solver cannot express, time limits and restarts, crashes, cancellation, determinism, and hard geometry.
 
 import { describe, expect, it } from 'vitest';
-import { isSketchSolverFailure, isSketchUnsupported, type SolveRequest, type SolverEntity, type SolverConstraint } from '@cad/document';
+import { isSketchSolverFailure, isSketchUnsupported, type SolveRequest, type SolverConstraintKind, type SolverEntity, type SolverConstraint } from '@cad/document';
 import { SolverFailure, createInProcessSolverEndpoint, createSolverClient, type MessageEndpoint, type SolverClient } from '@cad/solver';
 import { SketchSolverAdapter } from './sketch-solver-adapter';
 
@@ -188,6 +188,76 @@ describe('conflicts, redundancy and under-constraint', () => {
     expect(r.dof).toBeGreaterThan(0);
     expect(r.mobility.p3).toBeGreaterThan(0);
     expect(r.mobility.p1).toBe(0);
+    client.dispose();
+  });
+});
+
+/**
+ * Two curves tangent at one point, with the small one's centre on a horizontal line from the fixed origin. The centre
+ * starts at x = 3.4 (inside, since a radius 5 curve and a radius 2 curve touch internally at centre distance 3), so an
+ * internal tangency solves to x = 3 and an external one to x = 7. Only the flag tells them apart.
+ */
+function tangentPair(small: 'circle' | 'arc', big: 'circle' | 'arc', internal: boolean | undefined, smallCentreX = 3.4): SolveRequest {
+  const entities: SolverEntity[] = [
+    { id: 'p0', kind: 'point', x: 0, y: 0 },
+    { id: 'p1', kind: 'point', x: smallCentreX, y: 0 },
+    { id: 'l0', kind: 'line', start: 'p0', end: 'p1' },
+  ];
+  const constraints: SolverConstraint[] = [
+    { id: 'fix', constraint: { kind: 'fixed', point: { entity: 'p0', point: 'self' } } },
+    { id: 'h0', constraint: { kind: 'horizontal', line: 'l0' } },
+  ];
+  if (big === 'circle') {
+    entities.push({ id: 'big', kind: 'circle', center: 'p0', radius: 5 });
+  } else {
+    entities.push({ id: 'pa', kind: 'point', x: 5, y: 0 }, { id: 'pb', kind: 'point', x: 0, y: 5 });
+    entities.push({ id: 'big', kind: 'arc', center: 'p0', start: 'pa', end: 'pb' });
+  }
+  constraints.push({ id: 'rBig', constraint: { kind: 'radius', entity: 'big', value: 5 } });
+  if (small === 'circle') {
+    entities.push({ id: 'sm', kind: 'circle', center: 'p1', radius: 2 });
+  } else {
+    entities.push({ id: 'ps', kind: 'point', x: smallCentreX + 2, y: 0 }, { id: 'pe', kind: 'point', x: smallCentreX, y: 2 });
+    entities.push({ id: 'sm', kind: 'arc', center: 'p1', start: 'ps', end: 'pe' });
+  }
+  constraints.push({ id: 'rSmall', constraint: { kind: 'radius', entity: 'sm', value: 2 } });
+  const tangent: SolverConstraintKind = internal === undefined ? { kind: 'tangent', a: 'big', b: 'sm' } : { kind: 'tangent', a: 'big', b: 'sm', internal };
+  constraints.push({ id: 'tan', constraint: tangent });
+  return { entities, constraints };
+}
+
+describe('tangency: an internal tangent stays inside, and the flag decides which tangency is solved (real planegcs)', () => {
+  it('circle inside circle: the small centre stays at centre distance 3 (5 - 2), not 7 (5 + 2)', async () => {
+    const { adapter, client } = adapterWith();
+    const res = await adapter.solve(tangentPair('circle', 'circle', true));
+    expect(res.status).toBe('solved');
+    expect(res.points.p1!.x).toBeCloseTo(3, 4);
+    expect(res.points.p1!.y).toBeCloseTo(0, 4);
+    client.dispose();
+  });
+
+  it('circle outside circle, with the flag false: the same geometry solves externally, to centre distance 7', async () => {
+    const { adapter, client } = adapterWith();
+    const res = await adapter.solve(tangentPair('circle', 'circle', false, 6.6));
+    expect(res.status).toBe('solved');
+    expect(res.points.p1!.x).toBeCloseTo(7, 4);
+    client.dispose();
+  });
+
+  it('circle inside arc: the internal tangency solves to centre distance 3', async () => {
+    const { adapter, client } = adapterWith();
+    const res = await adapter.solve(tangentPair('arc', 'circle', true));
+    expect(res.status).toBe('solved');
+    expect(res.points.p1!.x).toBeCloseTo(3, 4);
+    client.dispose();
+  });
+
+  it('arc inside arc: the internal tangency solves to centre distance 3', async () => {
+    const { adapter, client } = adapterWith();
+    const req = tangentPair('arc', 'arc', true);
+    const res = await adapter.solve(req);
+    expect(res.status).toBe('solved');
+    expect(res.points.p1!.x).toBeCloseTo(3, 4);
     client.dispose();
   });
 });

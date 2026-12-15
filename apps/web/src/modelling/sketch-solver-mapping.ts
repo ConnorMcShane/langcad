@@ -62,7 +62,7 @@ function constraintToSolver(k: SolverConstraintKind): ConstraintKind {
     case 'perpendicular':
       return { kind: 'perpendicular', a: k.a, b: k.b };
     case 'tangent':
-      return { kind: 'tangent', a: k.a, b: k.b };
+      return k.internal === undefined ? { kind: 'tangent', a: k.a, b: k.b } : { kind: 'tangent', a: k.a, b: k.b, internal: k.internal };
     case 'equal':
       return { kind: 'equal', a: k.a, b: k.b };
     case 'concentric':
