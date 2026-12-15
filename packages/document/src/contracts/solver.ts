@@ -63,8 +63,12 @@ export type SolveStatus = 'solved' | 'redundant' | 'conflicting' | 'failed';
 
 /** A human-readable finding about the constraints. Redundancy is a finding, not an error state. */
 export interface SolveDiagnostic {
-  /** INVALID_INPUT: the sketch is malformed (for example a constraint names an entity that is not in it). */
-  readonly code: 'REDUNDANT' | 'CONFLICT' | 'NOT_CONVERGED' | 'INVALID_INPUT';
+  /**
+   * INVALID_INPUT: the sketch is malformed (for example a constraint names an entity that is not in it).
+   * TIME_LIMIT: the solver stopped at its own time limit before it could decide. Not a proof and not a failure to
+   * converge on this geometry: the same sketch may solve with more time, so the result is never remembered.
+   */
+  readonly code: 'REDUNDANT' | 'CONFLICT' | 'NOT_CONVERGED' | 'INVALID_INPUT' | 'TIME_LIMIT';
   readonly message: string;
   /** Constraint ids the finding is about. */
   readonly constraints: readonly SolverId[];

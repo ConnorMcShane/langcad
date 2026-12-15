@@ -255,6 +255,8 @@ describe('fromSolverResult: the solver answer becomes the contract result', () =
       'invalid-combination': 'INVALID_INPUT',
       'invalid-value': 'INVALID_INPUT',
       'arc-mismatch': 'INVALID_INPUT',
+      // A stop at the solver's own time limit has its own contract code, so it is never read as a true failure to converge.
+      'time-limit': 'TIME_LIMIT',
     };
     for (const [code, expected] of Object.entries(codes)) {
       const r = fromSolverResult(

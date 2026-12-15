@@ -35,7 +35,7 @@ import { DEFAULT_RESOLVE_OPTIONS, type ResolveOptions } from '../provenance/prov
 import type { Feature, Id, ModelDocument, Parameter } from '../schema/types';
 import { applyConfiguration } from './configuration';
 import { LruCache, TokenLedger } from './cache';
-import { type EvalContext, type FeatureOutput, type Outcome, evaluateActive, passThrough, toState } from './features';
+import { type EvalContext, type FeatureOutput, type Outcome, TRANSIENT_FEATURE_CODES, evaluateActive, passThrough, toState } from './features';
 import { evaluateParameters, type ParameterValues } from './parameter-values';
 import type { BodyState, FeatureState, RegenResult, RegenRun, SketchOutput } from './types';
 
@@ -61,6 +61,11 @@ interface Entry {
   readonly state: FeatureState;
   readonly out?: FeatureOutput;
   readonly tokens: readonly ShapeToken[];
+  /**
+   * True when the result depends on the moment: a transient failure, or an input that is volatile. Volatile results
+   * are neither remembered nor reused, so the same values are tried again when they come round.
+   */
+  readonly volatile: boolean;
 }
 
 /** How often a running solve checks whether a newer run has replaced it. */
@@ -84,9 +89,14 @@ class SessionChanged extends Error {
 const DEFAULT_CACHE_LIMIT = 64;
 const MAX_SESSION_RETRIES = 3;
 
-function makeEntry(cacheKey: string, state: FeatureState, out?: FeatureOutput): Entry {
+function makeEntry(cacheKey: string, state: FeatureState, out?: FeatureOutput, volatile = false): Entry {
   const tokens = out ? [...new Set([...out.bodies.values()].map((b) => b.token))] : [];
-  return { cacheKey, state, out, tokens };
+  return { cacheKey, state, out, tokens, volatile };
+}
+
+/** A failure that came from the moment (see TRANSIENT_FEATURE_CODES), not from the values. */
+function isTransient(s: FeatureState): boolean {
+  return s.state === 'error' && TRANSIENT_FEATURE_CODES.has(s.code);
 }
 
 /** Whether a node with this entry blocks its dependents. */
@@ -359,21 +369,26 @@ export class Regenerator {
           return e ? `${e.cacheKey}|${makesUnavailable(e) ? 'unavailable' : 'available'}` : 'missing';
         });
       const cacheKey = sha256Hex(canonicalJson({ def: defs.get(node), depKeys, session }));
+      // An input that is volatile makes this node volatile too: its result is only as good as that input's moment.
+      const volatileInput = deps.some((d) => d.startsWith('f:') && entries.get(d.slice(2))?.volatile === true);
 
       let entry: Entry;
       if (blockers.length > 0) {
-        entry = f.suppressed ? makeEntry(cacheKey, { state: 'suppressed' }) : makeEntry(cacheKey, { state: 'blocked', because: blockers });
-      } else if (this.committed.get(id)?.cacheKey === cacheKey) {
+        entry = f.suppressed
+          ? makeEntry(cacheKey, { state: 'suppressed' }, undefined, volatileInput)
+          : makeEntry(cacheKey, { state: 'blocked', because: blockers }, undefined, volatileInput);
+      } else if (!volatileInput && this.committed.get(id)?.cacheKey === cacheKey && !this.committed.get(id)!.volatile) {
         // Same content address as the committed entry: the same result, nothing to recompute.
         entry = this.committed.get(id)!;
         reused++;
-      } else if (this.cache.get(cacheKey) !== undefined) {
+      } else if (!volatileInput && this.cache.get(cacheKey) !== undefined) {
         entry = this.cache.get(cacheKey)!;
         reused++;
       } else {
-        entry = await this.evaluate(f, cacheKey, session, doc, graph, entries, pv, isCurrent, counters, resolve);
+        const fresh = await this.evaluate(f, cacheKey, session, doc, graph, entries, pv, isCurrent, counters, resolve);
+        entry = volatileInput || isTransient(fresh.state) ? { ...fresh, volatile: true } : fresh;
         recomputed.push(id);
-        this.remember(cacheKey, entry);
+        if (!entry.volatile) this.remember(cacheKey, entry);
       }
       entries.set(id, entry);
       if (makesUnavailable(entry)) unavailable.add(node);

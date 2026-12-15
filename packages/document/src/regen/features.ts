@@ -71,6 +71,13 @@ export class FeatureFailure extends Error {
   }
 }
 
+/**
+ * Failures whose cause is the moment, not the sketch: a solve that ran past its limit, a solver that stopped
+ * unexpectedly, or a solver that stopped at its own time limit. The same values may solve with another try, so
+ * the regenerator never remembers them, and everything that depends on them is solved again next time.
+ */
+export const TRANSIENT_FEATURE_CODES: ReadonlySet<string> = new Set(['SKETCH_TOO_SLOW', 'SKETCH_SOLVER_FAILED', 'SKETCH_TIME_LIMIT']);
+
 function fail(code: string, message: string, span?: Span): FeatureFailure {
   return new FeatureFailure({ state: 'error', code, message, span });
 }
@@ -192,7 +199,11 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
       constraintIds: res.conflicting,
     });
   }
-  if (res.status === 'failed') throw fail('SKETCH_NOT_SOLVED', notSolvedMessage(res));
+  if (res.status === 'failed') {
+    const limit = res.diagnostics.find((d) => d.code === 'TIME_LIMIT');
+    if (limit) throw fail('SKETCH_TIME_LIMIT', limit.message);
+    throw fail('SKETCH_NOT_SOLVED', notSolvedMessage(res));
+  }
 
   let analysis: ProfileAnalysis;
   try {

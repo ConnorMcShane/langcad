@@ -111,6 +111,7 @@ const DIAGNOSTIC_CODE: Partial<Record<DiagnosticCode, SolveDiagnostic['code']>> 
   'invalid-combination': 'INVALID_INPUT',
   'invalid-value': 'INVALID_INPUT',
   'arc-mismatch': 'INVALID_INPUT',
+  'time-limit': 'TIME_LIMIT',
 };
 
 function statusOf(res: SolverResult): SolveStatus {

@@ -175,6 +175,76 @@ describe('sketch solver contract: the constraints that changed', () => {
   });
 });
 
+/** Times out on its first call only, and solves every later call with the fake solver. */
+function timesOutOnce(): ScriptedSolver {
+  const real = new FakeSolver();
+  let first = true;
+  return new ScriptedSolver(async (req) => {
+    if (first) {
+      first = false;
+      throw Object.assign(new Error('The solve ran for more than 1 s, so the solver was stopped and restarted. The sketch is unchanged.'), {
+        name: 'SketchSolverFailure',
+        reason: 'TIMED_OUT',
+        limitMs: 1000,
+      });
+    }
+    return real.solve(req);
+  });
+}
+
+describe('sketch solver contract: transient failures are never remembered', () => {
+  it('a width that timed out is solved again when it is set again, and the features downstream recover', async () => {
+    const solver = timesOutOnce();
+    const regen = new Regenerator({ kernel: new FakeKernel(), solver });
+    const doc = blockWithHolePart(emptyDocument());
+    const at33 = setSampleParameter(doc, 'width', '33 mm');
+    const slow = await regen.regenerate(at33, { generation: 1 });
+    expect(slow.current.features.get('s1')).toMatchObject({ state: 'error', code: 'SKETCH_TOO_SLOW' });
+    const back = await regen.regenerate(doc, { generation: 2 });
+    expect(back.current.status).toBe('ok');
+    const again = await regen.regenerate(at33, { generation: 3 });
+    expect(again.current.features.get('s1')).toMatchObject({ state: 'ok' });
+    expect(again.current.sketches.get('s1')!.points.ep2!.x).toBeCloseTo(33, 6);
+    expect(again.current.status).toBe('ok');
+    expect([...again.current.features.values()].every((st) => st.state === 'ok' || st.state === 'suppressed')).toBe(true);
+  });
+
+  it('a solver that stops at its own time limit is SKETCH_TIME_LIMIT, not SKETCH_NOT_SOLVED, and is solved again later', async () => {
+    const real = new FakeSolver();
+    let first = true;
+    const solver = new ScriptedSolver(async (req) => {
+      if (first) {
+        first = false;
+        return {
+          ...failedWith('The solve stopped at its time limit (1000 ms) before it could decide. This does not prove a conflict.'),
+          diagnostics: [{ code: 'TIME_LIMIT', message: 'The solve stopped at its time limit (1000 ms) before it could decide. This does not prove a conflict.', constraints: [] }],
+        };
+      }
+      return real.solve(req);
+    });
+    const regen = new Regenerator({ kernel: new FakeKernel(), solver });
+    const doc = blockWithHolePart(emptyDocument());
+    const stopped = await regen.regenerate(doc, { generation: 1 });
+    expect(stopped.current.features.get('s1')).toMatchObject({ state: 'error', code: 'SKETCH_TIME_LIMIT' });
+    const callsBefore = solver.calls.length;
+    const again = await regen.regenerate(doc, { generation: 2 });
+    expect(solver.calls.length).toBeGreaterThan(callsBefore);
+    expect(again.current.features.get('s1')).toMatchObject({ state: 'ok' });
+  });
+
+  it('the same document regenerated after a timeout tries the solve again, rather than reusing the failure', async () => {
+    const solver = timesOutOnce();
+    const regen = new Regenerator({ kernel: new FakeKernel(), solver });
+    const at33 = setSampleParameter(blockWithHolePart(emptyDocument()), 'width', '33 mm');
+    const first = await regen.regenerate(at33, { generation: 1 });
+    expect(first.current.features.get('s1')).toMatchObject({ code: 'SKETCH_TOO_SLOW' });
+    const callsBefore = solver.calls.length;
+    const second = await regen.regenerate(at33, { generation: 2 });
+    expect(solver.calls.length).toBeGreaterThan(callsBefore);
+    expect(second.current.features.get('s1')).toMatchObject({ state: 'ok' });
+  });
+});
+
 describe('sample block width drives the sketch', () => {
   it('a width of 50 mm moves the solved corner of the block sketch to 50 mm, through the solver', async () => {
     const regen = new Regenerator({ kernel: new FakeKernel(), solver: new FakeSolver() });

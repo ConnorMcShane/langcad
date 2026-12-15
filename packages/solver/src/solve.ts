@@ -388,7 +388,7 @@ function failedSolve(
     out.push({
       severity: 'error',
       code: 'solver-error',
-      message: `The solver ran out of memory on this sketch, so it could not solve it. This does not prove a conflict. ${likely} The sketch is left unchanged.`,
+      message: `The solver stopped unexpectedly on this sketch, so it could not solve it. This does not prove a conflict. ${likely} The sketch is left unchanged.`,
       constraintIds: suspects.map((s) => s.id),
       entityIds: [],
     });
@@ -478,7 +478,9 @@ function stoppedResult(sketch: SketchInput, diagnostics: Diagnostic[], reason: '
     residualMax: NaN,
     diagnostics: [
       ...diagnostics,
-      { severity: 'info', code: reason === 'superseded' ? 'superseded' : 'not-converged', message, constraintIds: [], entityIds: [] },
+      reason === 'superseded'
+        ? { severity: 'info', code: 'superseded', message, constraintIds: [], entityIds: [] }
+        : { severity: 'error', code: 'time-limit', message, constraintIds: [], entityIds: [] },
     ],
     timings: { lowerMs: 0, solveMs: 0, analyzeMs: 0, totalMs },
   };
