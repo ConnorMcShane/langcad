@@ -282,3 +282,29 @@ test.describe('face picks for shell', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('OK pressed straight after typing', () => {
+  test('OK within the live-preview pause applies what is typed, with no "model changed" message', async ({ page }) => {
+    const errors = await open(page);
+    await loadSample(page);
+    const before = (await model(page)).document.features.length;
+    await page.getByTestId('new-extrude').click();
+    await page.getByTestId('region-s1-0').check();
+    // The kernel is held, so the OK preview takes longer than the live preview's pause: the pause ends during OK.
+    await page.evaluate(() => (window as unknown as { __sketchStudio: { holdKernel(ms: number): void } }).__sketchStudio.holdKernel(400));
+    await setField(page, 'field-distance', '35 mm');
+    // No wait: the live preview's pause has not ended when OK is pressed.
+    await page.getByTestId('dialog-ok').click();
+    await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+    await page.evaluate(() => (window as unknown as { __sketchStudio: { holdKernel(ms: number): void } }).__sketchStudio.holdKernel(0));
+    await expect.poll(async () => (await model(page)).document.features.length).toBe(before + 1);
+    const created = await lastFeature(page);
+    expect(created.kind).toBe('extrude');
+    // The new body is its own body, named by the feature, and its top is at the typed distance.
+    await expect
+      .poll(() => page.evaluate((id) => (window as unknown as { __sketchStudio: Hook }).__sketchStudio.bodies()[id]?.bounds?.max[2] ?? null, created.id))
+      .toBeCloseTo(35, 3);
+    await expect(page.getByText(/changed while/)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});
