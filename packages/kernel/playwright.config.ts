@@ -1,7 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
+import { e2eRun } from '../../scripts/e2e-ports.mjs';
 
-/** Browser test for the kernel worker. Its own Vite page on port 5210; never port 5173. */
-const KERNEL_PORT = 5210;
+/** Browser test for the kernel worker. Its own Vite page on a free per-run port (see scripts/e2e-ports.mjs); never port 5173. */
+const { ports } = await e2eRun([{ name: 'kernel' }]);
+const KERNEL_PORT = ports.kernel!;
 
 export default defineConfig({
   testDir: 'e2e',

@@ -2,6 +2,7 @@ import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 import { PRODUCT_NAME, WORKSPACE_STORAGE_KEY } from '@cad/config';
+import { e2eCacheDir } from '../../scripts/e2e-ports.mjs';
 
 /** Default dev port. Override with CAD_DEV_PORT (e.g. 5180 for a worktree). 5173 is reserved for the main checkout. */
 const port = Number(process.env.CAD_DEV_PORT ?? 5173);
@@ -20,8 +21,8 @@ function injectConfig(): Plugin {
 
 export default defineConfig({
   plugins: [react(), injectConfig()],
-  // One dev cache per port, so the e2e server (5199) can run beside a developer's server.
-  cacheDir: `node_modules/.vite-${port}`,
+  // One dev cache per port, so a developer's server can run beside another. An e2e run gets its own cache directory.
+  cacheDir: e2eCacheDir('web', `node_modules/.vite-${port}`),
   server: {
     host: 'localhost',
     port,
