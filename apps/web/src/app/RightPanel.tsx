@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent } from 'react';
-import { AssistantPanel } from '../features/assistant/AssistantPanel';
+import { AssistantPanel } from '../assistant/ui/AssistantPanel';
 import { PropertiesPanel } from '../features/properties/PropertiesPanel';
 import { appCommands } from '../commands/app-commands';
 import { commandById } from '../commands/commands';

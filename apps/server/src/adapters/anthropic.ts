@@ -19,7 +19,7 @@ import {
   type ToolResultPart,
 } from '@cad/ai';
 import type { SseMessage } from '../sse.js';
-import type { KeyStore } from '../keys.js';
+import { missingKeyMessage, type KeyStore } from '../keys.js';
 import { driveStream, httpError, jsonBody, readErrorBody, type StreamReducer } from './common.js';
 
 type Wire = Record<string, unknown>;
@@ -349,7 +349,7 @@ export function createAnthropicProvider(deps: AnthropicDeps): LLMProvider {
   async function getModels(): Promise<LLMModel[]> {
     if (cache && now() - cache.at < MODELS_TTL_MS) return cache.models;
     const key = await deps.keys.lookup('anthropic');
-    if (!key) throw new LLMError('auth', 'no Anthropic API key is configured', { provider: 'anthropic', retryable: false });
+    if (!key) throw new LLMError('auth', missingKeyMessage(deps.keys, 'anthropic', 'Anthropic'), { provider: 'anthropic', retryable: false });
     const res = await deps.fetch(`${deps.baseUrl}/v1/models?limit=100`, { method: 'GET', headers: headers(key.key) });
     if (!res.ok) {
       throw authAware(httpError('anthropic', res.status, await readErrorBody(res, secrets()), ANTHROPIC_ERROR_TYPES));
@@ -385,7 +385,7 @@ export function createAnthropicProvider(deps: AnthropicDeps): LLMProvider {
     }
     const key = await deps.keys.lookup('anthropic');
     if (!key) {
-      yield { type: 'error', error: new LLMError('auth', 'no Anthropic API key: set ANTHROPIC_API_KEY or add a Keychain item', { provider: 'anthropic', retryable: false }) };
+      yield { type: 'error', error: new LLMError('auth', missingKeyMessage(deps.keys, 'anthropic', 'Anthropic', ': set ANTHROPIC_API_KEY or add a Keychain item'), { provider: 'anthropic', retryable: false }) };
       return;
     }
     const ctx = { provider: 'anthropic' as const, secrets, ...(req.signal ? { signal: req.signal } : {}) };
