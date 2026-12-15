@@ -124,7 +124,8 @@ export function validateSketch(sketch: SketchInput): Diagnostic[] {
       } else if (Math.abs(rs - re) > ARC_RADIUS_MISMATCH * Math.max(rs, re)) {
         // A slightly unequal pair is accepted: the solver's arc rules pull both end points onto one radius. Only a
         // grossly inconsistent arc (more than 10% apart) is refused.
-        out.push(err('degenerate-geometry', `Arc '${e.id}' has end points at very different distances from its centre (${rs.toFixed(6)} mm and ${re.toFixed(6)} mm).`, [], [e.id]));
+        // An input error: the arc as drawn is not an arc (its end points are not on one radius), so nothing is solved.
+        out.push(err('arc-mismatch', `Arc '${e.id}' has end points at very different distances from its centre (${rs.toFixed(6)} mm and ${re.toFixed(6)} mm).`, [], [e.id]));
       }
       if (rs >= MIN_LENGTH && re >= MIN_LENGTH) {
         const gap = Math.abs(rs - re) / Math.max(rs, re);

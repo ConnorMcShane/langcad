@@ -41,8 +41,14 @@ export type SolverConstraintKind =
   | { readonly kind: 'collinear'; readonly a: SolverId; readonly b: SolverId }
   | { readonly kind: 'fixed'; readonly point: SolverPointSel }
   | { readonly kind: 'distance'; readonly a: SolverPointSel; readonly b: SolverPointSel; readonly value: number }
+  /** Horizontal and vertical distances are positive: `a` is at the left (or lower) end, `b` at the right (or upper) end. */
   | { readonly kind: 'horizontalDistance'; readonly a: SolverPointSel; readonly b: SolverPointSel; readonly value: number }
   | { readonly kind: 'verticalDistance'; readonly a: SolverPointSel; readonly b: SolverPointSel; readonly value: number }
+  /**
+   * `value` is radians, measured from the direction of line `a` (start to end) to the direction of line `b`, counter-
+   * clockwise positive in the sketch plane (x right, y up). The result is taken in (-pi, pi]: a negative value turns
+   * clockwise. Reversing either line's direction changes the angle by pi.
+   */
   | { readonly kind: 'angle'; readonly a: SolverId; readonly b: SolverId; readonly value: number }
   | { readonly kind: 'radius'; readonly entity: SolverId; readonly value: number }
   | { readonly kind: 'diameter'; readonly entity: SolverId; readonly value: number };
@@ -74,9 +80,14 @@ export interface SolveDiagnostic {
    * converge on this geometry: the same sketch may solve with more time, so the result is never remembered.
    */
   readonly code: 'REDUNDANT' | 'CONFLICT' | 'NOT_CONVERGED' | 'INVALID_INPUT' | 'TIME_LIMIT';
+  /** The solver's own wording: technical, for the detail of a message. The app writes its own sentences from the fields below. */
   readonly message: string;
   /** Constraint ids the finding is about. */
   readonly constraints: readonly SolverId[];
+  /** Entity ids the finding is about, when it is about entities (for example an arc whose end points are off its radius). */
+  readonly entities?: readonly SolverId[];
+  /** For INVALID_INPUT: why the sketch is not valid as drawn. */
+  readonly cause?: 'reference' | 'combination' | 'value' | 'arc-endpoints';
 }
 
 /** A constraint that may be behind a failed solve. A guess, never a proof (ADR-009): it is shown as likely, not as a conflict. */

@@ -125,7 +125,7 @@ function limitText(ms: number): string {
 function failureFor(reason: SolverFailureReason, detail: string, limitMs: number | null): SolverFailure {
   switch (reason) {
     case 'TIMED_OUT':
-      return new SolverFailure(reason, `The solve ran for more than ${limitText(limitMs ?? 0)}, so the solver was stopped and restarted. The sketch is unchanged.`, limitMs);
+      return new SolverFailure(reason, `The solver did not answer within ${limitText(limitMs ?? 0)}, so it was stopped and restarted. The sketch is unchanged.`, limitMs);
     case 'NOT_STARTED':
       return new SolverFailure(reason, `The solver did not start the solve within ${limitText(limitMs ?? 0)}, so it was restarted. The sketch is unchanged.`, limitMs);
     case 'CANCELLED':

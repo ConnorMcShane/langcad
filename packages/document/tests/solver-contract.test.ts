@@ -99,7 +99,8 @@ describe('sketch solver contract: typed failures become plain feature errors', (
     expect(run.current.features.get('s1')).toEqual({
       state: 'error',
       code: 'SKETCH_TOO_SLOW',
-      message: 'The solve ran for more than 1 s, so the solver was stopped and restarted. The sketch is unchanged.',
+      message: 'The sketch took too long to solve, so the solver was stopped and restarted.',
+      detail: 'The solve ran for more than 1 s, so the solver was stopped and restarted. The sketch is unchanged.',
     });
   });
 
@@ -121,7 +122,7 @@ describe('sketch solver contract: suspects are likely, never proved', () => {
     const state = run.current.features.get('s1');
     expect(state).toMatchObject({ state: 'error', code: 'SKETCH_NOT_SOLVED' });
     if (state?.state !== 'error') throw new Error('expected an error state');
-    expect(state.message).toContain('Likely causes, not proved: \'k_width\' (edited in this request)');
+    expect(state.message).toContain('Likely causes, not proved: the 40 mm horizontal distance (edited in this request).');
     expect(state.constraintIds).toBeUndefined();
   });
 
@@ -130,7 +131,9 @@ describe('sketch solver contract: suspects are likely, never proved', () => {
       ...failedWith('x'),
       diagnostics: [{ code: 'INVALID_INPUT', message: 'Constraint k1 refers to entity e9, which is not in the sketch.', constraints: ['k1'] }],
     };
-    expect(notSolvedMessage(invalid)).toBe('The sketch cannot be solved: Constraint k1 refers to entity e9, which is not in the sketch.');
+    expect(notSolvedMessage({ ...invalid, diagnostics: [{ ...invalid.diagnostics[0]!, cause: 'reference' }] }, () => 'the 5 mm radius')).toBe(
+      'The sketch cannot be solved: the 5 mm radius refers to an entity that is not in the sketch.',
+    );
     const guess = failedWith('The solver did not converge.', [{ id: 'c3', reason: 'largest remaining error 1.0e-2' }]);
     const text = notSolvedMessage(guess);
     expect(text).toContain('not proved');

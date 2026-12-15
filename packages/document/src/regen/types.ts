@@ -48,6 +48,8 @@ export type FeatureState =
       readonly state: 'error';
       readonly code: string;
       readonly message: string;
+      /** Technical detail (residuals, time limits, the solver's wording), kept apart from the sentence in `message`. */
+      readonly detail?: string;
       readonly span?: { readonly start: number; readonly end: number };
       /** Constraint ids for a sketch conflict, so the UI can highlight them. */
       readonly constraintIds?: readonly Id[];

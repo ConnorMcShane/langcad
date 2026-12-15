@@ -226,6 +226,26 @@ function tangentPair(small: 'circle' | 'arc', big: 'circle' | 'arc', internal: b
   return { entities, constraints };
 }
 
+describe('arcs whose end points are not on their radius are input errors (real planegcs)', () => {
+  it('an arc with end points 5 mm and 2 mm from its centre is refused as an input error, not as a failure to converge', async () => {
+    const { adapter, client } = adapterWith();
+    const req: SolveRequest = {
+      entities: [
+        { id: 'p0', kind: 'point', x: 0, y: 0 },
+        { id: 'ps', kind: 'point', x: 5, y: 0 },
+        { id: 'pe', kind: 'point', x: 0, y: 2 },
+        { id: 'a1', kind: 'arc', center: 'p0', start: 'ps', end: 'pe' },
+      ],
+      constraints: [],
+    };
+    const res = await adapter.solve(req);
+    expect(res.status).toBe('failed');
+    expect(res.diagnostics.map((d) => d.code)).toEqual(['INVALID_INPUT']);
+    expect(res.diagnostics[0]).toMatchObject({ cause: 'arc-endpoints', entities: ['a1'] });
+    client.dispose();
+  });
+});
+
 describe('tangency: an internal tangent stays inside, and the flag decides which tangency is solved (real planegcs)', () => {
   it('circle inside circle: the small centre stays at centre distance 3 (5 - 2), not 7 (5 + 2)', async () => {
     const { adapter, client } = adapterWith();

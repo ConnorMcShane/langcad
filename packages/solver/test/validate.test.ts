@@ -53,7 +53,7 @@ describe('invalid combinations are refused with plain messages', () => {
   refused('zero-length line', sketch([pt('A', 2, 2), pt('B', 2, 2), line('L', 'A', 'B')], []), 'degenerate-geometry');
   refused('zero-radius circle', sketch([pt('C', 0, 0), circle('K', 'C', 0)], []), 'invalid-value');
   refused('arc whose end points are at different distances from the centre',
-    sketch([pt('C', 0, 0), pt('S', 5, 0), pt('E', 0, 6), arc('A', 'C', 'S', 'E')], []), 'degenerate-geometry');
+    sketch([pt('C', 0, 0), pt('S', 5, 0), pt('E', 0, 6), arc('A', 'C', 'S', 'E')], []), 'arc-mismatch');
 });
 
 describe('valid sketches pass validation', () => {

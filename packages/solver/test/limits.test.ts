@@ -46,6 +46,9 @@ describe('time limits and restarts (real planegcs)', () => {
     expect(failed.reason).toBe('TIMED_OUT');
     expect(failed.limitMs).toBe(1);
     expect(failed.message).toMatch(/stopped and restarted/);
+    // It did not answer in time. That is true whether it was slow or was stopped from outside, so the words do not claim it ran long.
+    expect(failed.message).toMatch(/did not answer within 1 ms/);
+    expect(failed.message).not.toMatch(/ran for more than/);
     const answered: SolveResult = await quick;
     expect(answered.solved).toBe(true);
     expect(answered.status).toBe('fully');

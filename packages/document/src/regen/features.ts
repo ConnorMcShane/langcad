@@ -5,6 +5,7 @@
 import type { Span } from '../core/diagnostics';
 import { ExpressionError, type Env, ANGLE, LENGTH, type Dimension, evaluateQuantity } from '../expr';
 import { isKernelFailure, type Bounds, type BooleanKind, type KernelOp, type KernelResult, type PlaneFrame, type ProfileCurve, type ProfileRegion, type ShapeToken, type SubshapeAddr, type V3 } from '../contracts/kernel';
+import { describeConstraint, conflictSentence, technicalDetail, TIME_LIMIT_SENTENCE, TOO_SLOW_SENTENCE, SOLVER_STOPPED_SENTENCE, unsolvedSentence } from './sketch-messages';
 import { isSketchSolverFailure, isSketchUnsupported, type SolveOptions, type SolveRequest, type SolveResult, type SolverConstraintKind, type SolverEntity, type SolverConstraint } from '../contracts/solver';
 import { canonicalJson } from '../core/canonical';
 import { curvesFromSolved, detectProfiles, regionKey, sortedUnique, type DetectedRegion, type DetectedLoop, type LoopPiece, type ProfileAnalysis, type ProfileIssue } from '../sketch/profiles';
@@ -157,9 +158,14 @@ function withDerivedInternal(k: SolverConstraintKind, entities: readonly SolverE
 export function toSolverKind(k: SketchConstraintKind, env: Env): SolverConstraintKind {
   switch (k.kind) {
     case 'distance':
-    case 'horizontalDistance':
-    case 'verticalDistance':
       return { kind: k.kind, a: k.a, b: k.b, value: scalar(k.value, LENGTH, env) };
+    case 'horizontalDistance':
+    case 'verticalDistance': {
+      // Horizontal and vertical dimensions are positive (ADR-008). A negative one is the same dimension with its two
+      // points in the other order, so the solver receives the positive one with the points swapped.
+      const value = scalar(k.value, LENGTH, env);
+      return value < 0 ? { kind: k.kind, a: k.b, b: k.a, value: -value } : { kind: k.kind, a: k.a, b: k.b, value };
+    }
     case 'radius':
     case 'diameter':
       return { kind: k.kind, entity: k.entity, value: scalar(k.value, LENGTH, env) };
@@ -179,16 +185,16 @@ export function changedConstraintIds(previous: SolveRequest, current: SolveReque
   return current.constraints.filter((c) => before.get(c.id) !== canonicalJson(c.constraint)).map((c) => c.id);
 }
 
-/** The text of a sketch the solver could not solve. It names what the solver found, and never calls a guess a proof. */
-export function notSolvedMessage(res: SolveResult): string {
-  const invalid = res.diagnostics.filter((d) => d.code === 'INVALID_INPUT');
-  if (invalid.length > 0) return `The sketch cannot be solved: ${invalid.map((d) => d.message).join(' ')}`;
-  const notConverged = res.diagnostics.find((d) => d.code === 'NOT_CONVERGED');
-  const base = notConverged ? notConverged.message : 'The sketch could not be solved.';
-  const suspects = res.suspects ?? [];
-  if (suspects.length === 0) return base;
-  const likely = suspects.map((s) => `'${s.id}' (${s.reason})`).join('; ');
-  return `${base} Likely causes, not proved: ${likely}.`;
+/**
+ * The sentence for a sketch the solver could not solve. Constraints are named by `describe` (what they are), and entities
+ * by `entityOf`. Suspects appear in one list, and a guess is never called a proof (ADR-009).
+ */
+export function notSolvedMessage(
+  res: SolveResult,
+  describe: (id: string) => string = () => 'a constraint',
+  entityOf: (id: string) => SolverEntity | undefined = () => undefined,
+): string {
+  return unsolvedSentence(res, describe, entityOf);
 }
 
 export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Outcome> {
@@ -207,6 +213,11 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
     }
   }
   const request: SolveRequest = { entities, constraints };
+  // Plain names for the messages: what each constraint and entity is, from the request the solver sees.
+  const described = new Map(constraints.map((c) => [c.id, describeConstraint(c.constraint)]));
+  const describe = (id: string): string => described.get(id) ?? 'a constraint';
+  const entityById = new Map(entities.map((e) => [e.id, e]));
+  const entityOf = (id: string): SolverEntity | undefined => entityById.get(id);
   const previous = ctx.previousSolve(f.id);
   const changed = previous ? changedConstraintIds(previous, request) : [];
   let res: SolveResult;
@@ -217,7 +228,13 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
     if (isSketchUnsupported(err)) throw unsupported(`sketch: ${err.reason}`);
     // Too slow or stopped: the sketch is unchanged and nothing was proved, so the feature fails with a plain message.
     if (isSketchSolverFailure(err)) {
-      throw fail(err.reason === 'TIMED_OUT' ? 'SKETCH_TOO_SLOW' : 'SKETCH_SOLVER_FAILED', err.message);
+      const tooSlow = err.reason === 'TIMED_OUT';
+      throw new FeatureFailure({
+        state: 'error',
+        code: tooSlow ? 'SKETCH_TOO_SLOW' : 'SKETCH_SOLVER_FAILED',
+        message: tooSlow ? TOO_SLOW_SENTENCE : SOLVER_STOPPED_SENTENCE,
+        detail: err.message,
+      });
     }
     throw err;
   }
@@ -226,14 +243,20 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
     throw new FeatureFailure({
       state: 'error',
       code: 'SKETCH_CONFLICT',
-      message: `The sketch cannot be solved: ${proof ? proof.message : `constraints ${res.conflicting.join(', ')} contradict each other.`}`,
+      message: conflictSentence(res.conflicting.map(describe)),
+      detail: proof?.message,
       constraintIds: res.conflicting,
     });
   }
   if (res.status === 'failed') {
     const limit = res.diagnostics.find((d) => d.code === 'TIME_LIMIT');
-    if (limit) throw fail('SKETCH_TIME_LIMIT', limit.message);
-    throw fail('SKETCH_NOT_SOLVED', notSolvedMessage(res));
+    if (limit) throw new FeatureFailure({ state: 'error', code: 'SKETCH_TIME_LIMIT', message: TIME_LIMIT_SENTENCE, detail: limit.message });
+    throw new FeatureFailure({
+      state: 'error',
+      code: 'SKETCH_NOT_SOLVED',
+      message: unsolvedSentence(res, describe, entityOf),
+      detail: technicalDetail(res),
+    });
   }
 
   let analysis: ProfileAnalysis;

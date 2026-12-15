@@ -114,6 +114,14 @@ const DIAGNOSTIC_CODE: Partial<Record<DiagnosticCode, SolveDiagnostic['code']>> 
   'time-limit': 'TIME_LIMIT',
 };
 
+/** Why an input error is invalid, for the document's plain sentence. */
+const INPUT_CAUSE: Partial<Record<DiagnosticCode, NonNullable<SolveDiagnostic['cause']>>> = {
+  'invalid-reference': 'reference',
+  'invalid-combination': 'combination',
+  'invalid-value': 'value',
+  'arc-mismatch': 'arc-endpoints',
+};
+
 function statusOf(res: SolverResult): SolveStatus {
   if (res.status === 'over') return 'conflicting';
   if (res.status === 'failed') return 'failed';
@@ -136,13 +144,25 @@ export function fromSolverResult(res: SolverResult, request: SolveRequest): Solv
     if (!constraintIds.has(id)) throw unknownId('constraint', id);
     return id;
   };
+  const checkEntity = (id: string): string => {
+    if (!entityIds.has(id)) throw unknownId('entity', id);
+    return id;
+  };
   const status = statusOf(res);
 
   const diagnostics: SolveDiagnostic[] = [];
   for (const d of res.diagnostics as readonly Diagnostic[]) {
     const code = DIAGNOSTIC_CODE[d.code];
-    if (!code) continue;
-    diagnostics.push({ code, message: d.message, constraints: d.constraintIds.map(checkConstraint) });
+    // An arc-mismatch warning is an accepted arc. Only the error (end points far off the radius) is an input error.
+    if (!code || (d.code === 'arc-mismatch' && d.severity !== 'error')) continue;
+    const cause = INPUT_CAUSE[d.code];
+    diagnostics.push({
+      code,
+      message: d.message,
+      constraints: d.constraintIds.map(checkConstraint),
+      ...(d.entityIds.length > 0 ? { entities: d.entityIds.map(checkEntity) } : {}),
+      ...(cause ? { cause } : {}),
+    });
   }
   // Partly redundant constraints are redundancy findings too. They are reported, but not as fully redundant.
   for (const id of res.partlyRedundant) {

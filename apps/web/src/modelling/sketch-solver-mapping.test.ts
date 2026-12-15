@@ -139,6 +139,17 @@ function answer(partial: Partial<SolverResult>): SolverResult {
   };
 }
 
+/** The arc a1 used by the arc tests: centre p0, end points ps and pe. */
+const withArc: SolveRequest = {
+  entities: [
+    { id: 'p0', kind: 'point', x: 0, y: 0 },
+    { id: 'ps', kind: 'point', x: 5, y: 0 },
+    { id: 'pe', kind: 'point', x: 0, y: 5 },
+    { id: 'a1', kind: 'arc', center: 'p0', start: 'ps', end: 'pe' },
+  ],
+  constraints: [],
+};
+
 const twoPoints: SolveRequest = {
   entities: [
     { id: 'a', kind: 'point', x: 0, y: 0 },
@@ -251,7 +262,7 @@ describe('fromSolverResult: the solver answer becomes the contract result', () =
       }),
       twoPoints,
     );
-    expect(r.diagnostics).toEqual([{ code: 'INVALID_INPUT', message: 'k1 refers to e9, which is not in the sketch.', constraints: ['k1'] }]);
+    expect(r.diagnostics).toEqual([{ code: 'INVALID_INPUT', cause: 'reference', message: 'k1 refers to e9, which is not in the sketch.', constraints: ['k1'] }]);
   });
 
   it('every diagnostic code the solver uses for a non-converged or invalid sketch maps to a contract code', () => {
@@ -272,6 +283,51 @@ describe('fromSolverResult: the solver answer becomes the contract result', () =
         twoPoints,
       );
       expect(r.diagnostics[0]?.code, code).toBe(expected);
+    }
+  });
+
+  it('an input error says why it is invalid, and which entities it is about', () => {
+    const r = fromSolverResult(
+      answer({
+        status: 'failed',
+        solved: false,
+        dof: null,
+        diagnostics: [
+          { severity: 'error', code: 'arc-mismatch', message: "Arc 'a1' has end points at very different distances from its centre.", constraintIds: [], entityIds: ['a1'] },
+        ],
+      }),
+      withArc,
+    );
+    expect(r.diagnostics).toEqual([
+      { code: 'INVALID_INPUT', cause: 'arc-endpoints', message: "Arc 'a1' has end points at very different distances from its centre.", constraints: [], entities: ['a1'] },
+    ]);
+  });
+
+  it('an arc-mismatch warning (a small mismatch, accepted) is not reported as an input error', () => {
+    const r = fromSolverResult(
+      answer({
+        status: 'under',
+        solved: true,
+        dof: 0,
+        diagnostics: [{ severity: 'warning', code: 'arc-mismatch', message: 'Arc a1 is slightly off.', constraintIds: [], entityIds: ['a1'] }],
+      }),
+      withArc,
+    );
+    expect(r.diagnostics).toEqual([]);
+  });
+
+  it('each input error code gives its cause: a missing reference, an impossible combination, a bad value', () => {
+    const causes: [string, string][] = [
+      ['invalid-reference', 'reference'],
+      ['invalid-combination', 'combination'],
+      ['invalid-value', 'value'],
+    ];
+    for (const [code, cause] of causes) {
+      const r = fromSolverResult(
+        answer({ status: 'failed', solved: false, dof: null, diagnostics: [{ severity: 'error', code: code as never, message: code, constraintIds: [], entityIds: [] }] }),
+        twoPoints,
+      );
+      expect(r.diagnostics[0]).toMatchObject({ code: 'INVALID_INPUT', cause });
     }
   });
 
