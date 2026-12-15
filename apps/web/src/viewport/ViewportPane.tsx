@@ -114,7 +114,10 @@ export function ViewportPane() {
 
   const run = (id: CommandId) => () => commandById(appCommands, id).run();
   const orthographic = projection === 'orthographic';
-  const hoverText = hover ? describeSelection(hover, (id) => id) : null;
+  const selectionText0 = selection.length === 1 ? describeSelection(selection[0]!, (id) => id) : null;
+  // Hover says what is under the pointer; it is not repeated when it names the item already selected.
+  const hoverRaw = hover ? describeSelection(hover, (id) => id) : null;
+  const hoverText = hoverRaw && hoverRaw !== selectionText0 ? hoverRaw : null;
   const selectionText =
     selection.length === 0 ? 'No selection' : selection.length === 1 ? describeSelection(selection[0]!, (id) => id) : `${selection.length} selected`;
   const enabledFilters = Object.values(filter).filter(Boolean).length;

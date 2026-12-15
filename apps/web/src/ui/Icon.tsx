@@ -61,7 +61,7 @@ const PATHS: Record<IconName, ReactElement> = {
     </>
   ),
   fillet: <path d="M3 13V6.5A3.5 3.5 0 0 1 6.5 3H13" />,
-  chamfer: <path d="M3 13V5.5L5.5 3H13" />,
+  chamfer: <path d="M3 13V6L6 3H13" />,
   shell: (
     <>
       <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
