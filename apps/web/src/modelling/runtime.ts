@@ -9,11 +9,17 @@ import { KernelGeometry } from './kernel-adapter';
 import { KernelSupervisor, type RealWorker } from './kernel-supervisor';
 import { createModellingController, type ModellingController } from './modelling-controller';
 
+const supervisor = new KernelSupervisor(
+  () => new Worker(new URL('./kernel-worker-entry.ts', import.meta.url), { type: 'module' }) as unknown as RealWorker,
+);
+
+/** Development hook: holds each kernel request for this many milliseconds (0 for normal operation). */
+export function holdKernelRequests(ms: number): void {
+  supervisor.delayMs = ms;
+}
+
 export function createAppModelling(): ModellingController {
   let controller: ModellingController | null = null;
-  const supervisor = new KernelSupervisor(
-    () => new Worker(new URL('./kernel-worker-entry.ts', import.meta.url), { type: 'module' }) as unknown as RealWorker,
-  );
   const client = new KernelClient({
     createWorker: supervisor.start,
     onCrash: () => controller?.reportKernelCrash(),

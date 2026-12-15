@@ -22,10 +22,14 @@ type ErrorListener = (event: WorkerEvent) => void;
 export class SupervisedWorker {
   readonly #real: RealWorker;
   readonly #errorListeners: ErrorListener[] = [];
+  readonly #delay: () => number;
+  readonly #timers = new Set<ReturnType<typeof setTimeout>>();
   #stopped = false;
 
-  constructor(real: RealWorker) {
+  /** `delay` is read on each request. It is zero outside development and tests, which is the normal path. */
+  constructor(real: RealWorker, delay: () => number = () => 0) {
     this.#real = real;
+    this.#delay = delay;
     real.addEventListener('error', (event) => {
       if (this.#stopped) return;
       for (const l of this.#errorListeners) l(event);
@@ -38,7 +42,17 @@ export class SupervisedWorker {
 
   postMessage(message: unknown, transfer?: Transferable[]): void {
     if (this.#stopped) return;
-    this.#real.postMessage(message, transfer);
+    const ms = this.#delay();
+    if (ms <= 0) {
+      this.#real.postMessage(message, transfer);
+      return;
+    }
+    // Held back on purpose (development hook), in order: a later message never overtakes an earlier one.
+    const timer = setTimeout(() => {
+      this.#timers.delete(timer);
+      if (!this.#stopped) this.#real.postMessage(message, transfer);
+    }, ms);
+    this.#timers.add(timer);
   }
 
   addEventListener(type: 'message' | 'error', listener: (event: WorkerEvent) => void): void {
@@ -49,6 +63,8 @@ export class SupervisedWorker {
   terminate(): void {
     if (this.#stopped) return;
     this.#stopped = true;
+    for (const t of this.#timers) clearTimeout(t);
+    this.#timers.clear();
     this.#real.terminate();
   }
 
@@ -64,15 +80,24 @@ export class KernelSupervisor {
   readonly #create: () => RealWorker;
   #current: SupervisedWorker | null = null;
   #starts = 0;
+  #delayMs = 0;
 
   constructor(create: () => RealWorker) {
     this.#create = create;
   }
 
+  /**
+   * Development hook: holds each request this long before it reaches the worker, so a rebuild can be seen to run
+   * long enough to cancel. Zero is the normal path.
+   */
+  set delayMs(ms: number) {
+    this.#delayMs = Math.max(0, ms);
+  }
+
   /** Starts a worker. Called by the kernel client when it needs one. */
   start = (): SupervisedWorker => {
     this.#starts++;
-    const w = new SupervisedWorker(this.#create());
+    const w = new SupervisedWorker(this.#create(), () => this.#delayMs);
     this.#current = w;
     return w;
   };

@@ -292,6 +292,8 @@ export function createModellingController(options: ModellingOptions): ModellingC
   /** Edits, undo, redo and previews in progress. They run regenerations, so they count as busy. */
   let busyCalls = 0;
   let kernelRestarts = 0;
+  /** Set by a Cancel: the crash its restart causes is one restart already counted, so it is not counted again. */
+  let crashFromCancel = false;
   let disposed = false;
   let cancelRequested = false;
   let committing = false;
@@ -583,9 +585,16 @@ export function createModellingController(options: ModellingOptions): ModellingC
       // The committed run is superseded at its next kernel call, so it is not retried on the new worker. Then the
       // worker is stopped, which fails its request at once.
       store.cancelRun();
+      // The restart reaches the client as a crash, synchronously, so the flag is set before the restart is asked for.
+      crashFromCancel = true;
+      setTimeout(() => {
+        crashFromCancel = false;
+      }, 2000);
       if (options.restartKernel?.('The rebuild was cancelled by the user.')) {
         kernelRestarts++;
         patch({ kernelRestarts });
+      } else {
+        crashFromCancel = false;
       }
     },
 
@@ -772,6 +781,10 @@ export function createModellingController(options: ModellingOptions): ModellingC
     settled,
 
     reportKernelCrash() {
+      if (crashFromCancel) {
+        crashFromCancel = false;
+        return;
+      }
       kernelRestarts++;
       patch({ kernelRestarts });
     },

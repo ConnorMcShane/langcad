@@ -316,7 +316,14 @@ describe('controller: cancel a long rebuild', () => {
       workers.push(w);
       return w;
     });
-    const client = new KernelClient({ createWorker: supervisor.start, ackTimeoutMs: 60_000, operationTimeoutMs: 120_000 });
+    // Wired as the app wires it: the client reports the crash that a restart causes, to the controller.
+    let late: ModellingController | null = null;
+    const client = new KernelClient({
+      createWorker: supervisor.start,
+      ackTimeoutMs: 60_000,
+      operationTimeoutMs: 120_000,
+      onCrash: () => late?.reportKernelCrash(),
+    });
     const catalog = createBodyCatalog();
     const ctl = createModellingController({
       kernel: new KernelGeometry(client),
@@ -324,6 +331,7 @@ describe('controller: cancel a long rebuild', () => {
       catalog,
       restartKernel: (reason) => supervisor.restart(reason),
     });
+    late = ctl;
     harnesses.push({ ctl, catalog });
     await ctl.loadSample();
     expect(ctl.getState().status).toBe('ok');
