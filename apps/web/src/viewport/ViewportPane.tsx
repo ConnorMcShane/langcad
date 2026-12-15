@@ -178,7 +178,7 @@ export function ViewportPane() {
       {hasBodies ? null : (
         <div className="viewport-empty" aria-live="polite">
           <p className="viewport-empty-title">Empty part</p>
-          <p className="muted">No bodies or sketches yet. Modelling tools arrive in later phases.</p>
+          <p className="muted">Nothing is modelled yet. Load the sample part in the feature panel to see a model.</p>
         </div>
       )}
 

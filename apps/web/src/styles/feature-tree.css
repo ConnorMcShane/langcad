@@ -105,7 +105,39 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  padding: 0 10px 6px;
+  padding: 0 10px 2px;
+  container-type: inline-size;
+}
+
+/* Icon buttons with a short text label, shown only where the toolbar has room for all five. */
+.feature-toolbar .tool-button.has-text {
+  width: auto;
+  height: 26px;
+  padding: 0 6px 0 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
+.feature-toolbar .tool-text {
+  display: none;
+  white-space: nowrap;
+}
+
+@container (min-width: 330px) {
+  .feature-toolbar .tool-text {
+    display: inline;
+  }
+}
+
+.tree-hint {
+  margin: 0;
+  padding: 2px 10px 8px;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--text-3);
 }
 
 .feature-list,
@@ -424,26 +456,37 @@
   padding: 0 8px 10px;
 }
 
-.param-table {
-  width: 100%;
-  border-collapse: collapse;
+.param-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Each parameter takes two lines: the name has the full width of the panel, and the expression and its value share the
+   second line. Nothing is cut off at narrow panel widths. */
+.param-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0 6px;
+  border-bottom: 1px solid var(--border-faint);
   font-size: var(--fs-sm);
 }
 
-.param-table th {
-  padding: 2px 4px 4px;
-  text-align: left;
-  font-weight: 500;
-  color: var(--text-3);
-  font-size: var(--fs-xs);
+.param-item:last-child {
+  border-bottom: 0;
 }
 
-.param-table td {
-  padding: 2px 2px;
-  vertical-align: middle;
+.param-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 
 .param-input {
+  flex: 1;
+  min-width: 0;
   width: 100%;
 }
 
@@ -452,28 +495,32 @@
 }
 
 .param-value {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
-  padding-left: 6px;
+  text-align: right;
 }
 
-.param-actions {
-  width: 26px;
+.param-line .row-action {
+  flex: none;
 }
 
-.param-table tr.has-error .param-input {
+.param-item.has-error .param-input {
   border-color: var(--tone-error);
 }
 
-.param-error-row td,
-.param-users-row td {
-  padding: 0 2px;
-}
-
 .param-users {
+  margin: 0;
   font-size: var(--fs-xs);
   color: var(--text-3);
+}
+
+.param-item .field-error {
+  margin: 0;
 }
 
 .param-add {
@@ -770,4 +817,38 @@
 .viewport-notice {
   margin-right: 10px;
   color: var(--tone-warn);
+}
+
+/* Revolve axis: each sketch line is one choice, described in words. Hover and focus highlight it in the viewport. */
+.axis-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.axis-choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.axis-choice:hover {
+  background: var(--bg-hover);
+}
+
+.axis-choice.is-selected {
+  background: var(--bg-active);
+}
+
+.axis-choice:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.axis-choice input {
+  margin: 0;
 }
