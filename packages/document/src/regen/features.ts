@@ -5,7 +5,8 @@
 import type { Span } from '../core/diagnostics';
 import { ExpressionError, type Env, ANGLE, LENGTH, type Dimension, evaluateQuantity } from '../expr';
 import { isKernelFailure, type Bounds, type BooleanKind, type KernelOp, type KernelResult, type PlaneFrame, type ProfileCurve, type ProfileRegion, type ShapeToken, type SubshapeAddr, type V3 } from '../contracts/kernel';
-import { isSketchUnsupported, type SolveRequest, type SolveResult, type SolverConstraintKind, type SolverEntity, type SolverConstraint } from '../contracts/solver';
+import { isSketchSolverFailure, isSketchUnsupported, type SolveOptions, type SolveRequest, type SolveResult, type SolverConstraintKind, type SolverEntity, type SolverConstraint } from '../contracts/solver';
+import { canonicalJson } from '../core/canonical';
 import { curvesFromSolved, detectProfiles, regionKey, sortedUnique, type DetectedRegion, type DetectedLoop, type LoopPiece, type ProfileAnalysis, type ProfileIssue } from '../sketch/profiles';
 import { resolveRef, trackShape, type ResolveOptions, type TrackedShape } from '../provenance/provenance';
 import type {
@@ -51,7 +52,9 @@ export interface EvalContext {
   /** Kernel call, gated by supersession and counted by the regenerator. */
   readonly kernel: (op: KernelOp, inputs: readonly ShapeToken[]) => Promise<KernelResult>;
   /** Solver call, gated the same way. */
-  readonly solve: (req: SolveRequest) => Promise<SolveResult>;
+  readonly solve: (req: SolveRequest, options?: SolveOptions) => Promise<SolveResult>;
+  /** The request the sketch feature was last committed with, if any. Used only to name the constraints that changed. */
+  readonly previousSolve: (featureId: Id) => SolveRequest | undefined;
   /** The body as this feature sees it (the last writer before it, after rollback). */
   readonly bodyFor: (bodyId: Id) => BodyState | undefined;
   /** The output of an upstream feature, when that feature produced one. */
@@ -129,6 +132,27 @@ export function toSolverKind(k: SketchConstraintKind, env: Env): SolverConstrain
   }
 }
 
+/**
+ * Constraint ids whose definition differs from the previous request, or that are new. Only ranks the suspects of a failed
+ * solve; it never changes a solved result.
+ */
+export function changedConstraintIds(previous: SolveRequest, current: SolveRequest): Id[] {
+  const before = new Map(previous.constraints.map((c) => [c.id, canonicalJson(c.constraint)] as const));
+  return current.constraints.filter((c) => before.get(c.id) !== canonicalJson(c.constraint)).map((c) => c.id);
+}
+
+/** The text of a sketch the solver could not solve. It names what the solver found, and never calls a guess a proof. */
+export function notSolvedMessage(res: SolveResult): string {
+  const invalid = res.diagnostics.filter((d) => d.code === 'INVALID_INPUT');
+  if (invalid.length > 0) return `The sketch cannot be solved: ${invalid.map((d) => d.message).join(' ')}`;
+  const notConverged = res.diagnostics.find((d) => d.code === 'NOT_CONVERGED');
+  const base = notConverged ? notConverged.message : 'The sketch could not be solved.';
+  const suspects = res.suspects ?? [];
+  if (suspects.length === 0) return base;
+  const likely = suspects.map((s) => `'${s.id}' (${s.reason})`).join('; ');
+  return `${base} Likely causes, not proved: ${likely}.`;
+}
+
 export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Outcome> {
   const frame = planeFrame(f.plane, ctx);
   const entities: SolverEntity[] = [...f.entities];
@@ -144,23 +168,31 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
       throw err;
     }
   }
+  const request: SolveRequest = { entities, constraints };
+  const previous = ctx.previousSolve(f.id);
+  const changed = previous ? changedConstraintIds(previous, request) : [];
   let res: SolveResult;
   try {
-    res = await ctx.solve({ entities, constraints });
+    res = await ctx.solve(request, changed.length > 0 ? { changed } : undefined);
   } catch (err) {
     // A solver that cannot handle this sketch says so, and the feature is unsupported, not failed.
     if (isSketchUnsupported(err)) throw unsupported(`sketch: ${err.reason}`);
+    // Too slow or stopped: the sketch is unchanged and nothing was proved, so the feature fails with a plain message.
+    if (isSketchSolverFailure(err)) {
+      throw fail(err.reason === 'TIMED_OUT' ? 'SKETCH_TOO_SLOW' : 'SKETCH_SOLVER_FAILED', err.message);
+    }
     throw err;
   }
   if (res.status === 'conflicting') {
+    const proof = res.diagnostics.find((d) => d.code === 'CONFLICT');
     throw new FeatureFailure({
       state: 'error',
       code: 'SKETCH_CONFLICT',
-      message: `conflicting constraints: ${res.conflicting.join(', ')}`,
+      message: `The sketch cannot be solved: ${proof ? proof.message : `constraints ${res.conflicting.join(', ')} contradict each other.`}`,
       constraintIds: res.conflicting,
     });
   }
-  if (res.status === 'failed') throw fail('SKETCH_NOT_SOLVED', 'the sketch solver did not converge');
+  if (res.status === 'failed') throw fail('SKETCH_NOT_SOLVED', notSolvedMessage(res));
 
   let analysis: ProfileAnalysis;
   try {
@@ -170,6 +202,7 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
   }
   const sketch: SketchOutput = {
     frame,
+    request,
     status: res.status,
     dof: res.dof,
     redundant: res.redundant,

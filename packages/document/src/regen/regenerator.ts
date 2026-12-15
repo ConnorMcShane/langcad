@@ -19,7 +19,7 @@
 import { canonicalJson } from '../core/canonical';
 import { sha256Hex } from '../core/sha256';
 import { isKernelFailure, type GeometryKernel, type KernelOp, type KernelResult, type ShapeToken } from '../contracts/kernel';
-import type { SketchSolver, SolveRequest, SolveResult } from '../contracts/solver';
+import type { SketchSolver, SolveOptions, SolveRequest, SolveResult } from '../contracts/solver';
 import { type Value } from '../expr';
 import {
   buildGraph,
@@ -62,6 +62,9 @@ interface Entry {
   readonly out?: FeatureOutput;
   readonly tokens: readonly ShapeToken[];
 }
+
+/** How often a running solve checks whether a newer run has replaced it. */
+const SUPERSEDE_POLL_MS = 10;
 
 class Superseded extends Error {
   constructor() {
@@ -451,6 +454,28 @@ export class Regenerator {
     return { current: result, viewport: this.viewport };
   }
 
+  /**
+   * One solver call that is cancelled when the run is superseded. A planegcs call cannot be interrupted, but the solver
+   * client restarts its worker on abort, so the run ends here and the newer run is not kept waiting behind this one.
+   */
+  private async solveUntilSuperseded(req: SolveRequest, changed: readonly Id[] | undefined, isCurrent: () => boolean): Promise<SolveResult> {
+    const controller = new AbortController();
+    const timer = setInterval(() => {
+      if (!isCurrent()) controller.abort();
+    }, SUPERSEDE_POLL_MS);
+    try {
+      const options: SolveOptions = changed ? { signal: controller.signal, changed } : { signal: controller.signal };
+      const r = await this.solver.solve(req, options);
+      if (controller.signal.aborted) throw new Superseded();
+      return r;
+    } catch (err) {
+      if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) throw new Superseded();
+      throw err;
+    } finally {
+      clearInterval(timer);
+    }
+  }
+
   private async evaluate(
     f: Feature,
     cacheKey: string,
@@ -491,14 +516,15 @@ export class Regenerator {
         checkSession();
         return r;
       },
-      solve: async (req: SolveRequest): Promise<SolveResult> => {
+      solve: async (req: SolveRequest, options?: SolveOptions): Promise<SolveResult> => {
         if (!isCurrent()) throw new Superseded();
         checkSession();
         counters.solverCalls++;
-        const r = await this.solver.solve(req);
+        const r = await this.solveUntilSuperseded(req, options?.changed, isCurrent);
         checkSession();
         return r;
       },
+      previousSolve: (featureId: Id): SolveRequest | undefined => this.committed.get(featureId)?.out?.sketch?.request,
       bodyFor: (bodyId: Id): BodyState | undefined => {
         const writer = graph.bodyInputs.get(f.id)?.get(bodyId);
         if (writer === undefined) return undefined;

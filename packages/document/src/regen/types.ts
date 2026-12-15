@@ -3,7 +3,7 @@
 
 import type { Diagnostic } from '../core/diagnostics';
 import type { Bounds, PlaneFrame, ShapeToken } from '../contracts/kernel';
-import type { SolveDiagnostic, SolveStatus } from '../contracts/solver';
+import type { SolveDiagnostic, SolveRequest, SolveStatus } from '../contracts/solver';
 import type { GraphIssue } from '../graph/graph';
 import type { DetectedRegion, ProfileIssue } from '../sketch/profiles';
 import type { TrackedShape } from '../provenance/provenance';
@@ -22,6 +22,8 @@ export interface BodyState {
 /** What a sketch produced: its plane, the solved coordinates and the regions found. */
 export interface SketchOutput {
   readonly frame: PlaneFrame;
+  /** The solver request this output came from. The next regeneration uses it to find the constraints that changed. */
+  readonly request?: SolveRequest;
   readonly status: SolveStatus;
   readonly dof: number;
   readonly redundant: readonly Id[];

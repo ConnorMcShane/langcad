@@ -63,10 +63,17 @@ export type SolveStatus = 'solved' | 'redundant' | 'conflicting' | 'failed';
 
 /** A human-readable finding about the constraints. Redundancy is a finding, not an error state. */
 export interface SolveDiagnostic {
-  readonly code: 'REDUNDANT' | 'CONFLICT' | 'NOT_CONVERGED';
+  /** INVALID_INPUT: the sketch is malformed (for example a constraint names an entity that is not in it). */
+  readonly code: 'REDUNDANT' | 'CONFLICT' | 'NOT_CONVERGED' | 'INVALID_INPUT';
   readonly message: string;
   /** Constraint ids the finding is about. */
   readonly constraints: readonly SolverId[];
+}
+
+/** A constraint that may be behind a failed solve. A guess, never a proof (ADR-009): it is shown as likely, not as a conflict. */
+export interface SolveSuspect {
+  readonly id: SolverId;
+  readonly reason: string;
 }
 
 export interface SolveResult {
@@ -82,10 +89,23 @@ export interface SolveResult {
   readonly diagnostics: readonly SolveDiagnostic[];
   /** Remaining degrees of freedom per entity. 0 means the entity is fully determined. */
   readonly mobility: Readonly<Record<SolverId, number>>;
+  /**
+   * Only for status 'failed': constraints that are likely behind the failure, most likely first. Guesses, not proofs.
+   * Absent when the solver does not rank them.
+   */
+  readonly suspects?: readonly SolveSuspect[];
+}
+
+/** Options for one solve. None of them changes the solved coordinates; they only let a failed solve say more. */
+export interface SolveOptions {
+  /** Aborting cancels the solve. The caller treats an AbortError as superseded (see regen). */
+  readonly signal?: AbortSignal;
+  /** Constraint ids added or edited since the sketch was last solved. They rank first among suspects. */
+  readonly changed?: readonly SolverId[];
 }
 
 export interface SketchSolver {
-  solve(request: SolveRequest, options?: { readonly signal?: AbortSignal }): Promise<SolveResult>;
+  solve(request: SolveRequest, options?: SolveOptions): Promise<SolveResult>;
   dispose(): Promise<void>;
 }
 
@@ -103,4 +123,22 @@ export function isSketchUnsupported(err: unknown): err is SketchUnsupportedError
   if (typeof err !== 'object' || err === null) return false;
   const e = err as { name?: unknown; reason?: unknown };
   return e.name === 'SketchUnsupported' && typeof e.reason === 'string';
+}
+
+/**
+ * The solver could not answer in time or stopped unexpectedly. The sketch is unchanged. Not a conflict: nothing was
+ * proved about the constraints. `TIMED_OUT`: the solve ran past its limit and the solver was restarted.
+ * `WORKER_FAILED`: the solver stopped, or did not start. Recognised by name and reason.
+ */
+export interface SketchSolverFailure extends Error {
+  readonly name: 'SketchSolverFailure';
+  readonly reason: 'TIMED_OUT' | 'WORKER_FAILED';
+  /** The limit that was exceeded, in ms, for TIMED_OUT. */
+  readonly limitMs?: number;
+}
+
+export function isSketchSolverFailure(err: unknown): err is SketchSolverFailure {
+  if (typeof err !== 'object' || err === null) return false;
+  const e = err as { name?: unknown; reason?: unknown };
+  return e.name === 'SketchSolverFailure' && (e.reason === 'TIMED_OUT' || e.reason === 'WORKER_FAILED');
 }
