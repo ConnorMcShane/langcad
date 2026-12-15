@@ -6,8 +6,10 @@
   "description": "Local-first browser parametric CAD workspace (monorepo root)",
   "workspaces": [
     "apps/web",
+    "apps/server",
     "packages/config",
-    "packages/kernel"
+    "packages/kernel",
+    "packages/ai"
   ],
   "engines": {
     "node": ">=22"
