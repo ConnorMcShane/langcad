@@ -10,13 +10,12 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P2-01b solver in the document. **Most urgent: it unblocks sketching in the app** | `worktree-agent-a2d58ea228996ae9a` e244399 | reviewer `af546a17a51a4937f` | quick re-check, then merge |
-| P2-05 top toolbar, features list, parts (includes P2-02b) | `p2-02b-feature-visuals` aeef455 | `a8cea2d239bab394b` | building |
-| P3-02 sketching in the app | own worktree, stacked on P2-01b, P3-05 and the P2-05 mode contract | `frontend-engineer` `a435ce95411636355` | building |
-| P3-05 Dimension tool, grouped toolbar | `p3-05-dimension-toolbar` 32db6f6 | author `a803a81febc3e8a81` | written, full check passed. Waiting for a slot. Two changes first: button labels must be Rectangle, Circle and Arc, not the method name; dimensioning something already dimensioned edits that dimension. Then review |
-| P2-03b save, open, recover | `p2-03b-save-open` abae744 | `a037e882fdd6a02b0` | building |
+| P2-05 top toolbar, features list, parts (includes P2-02b) | `p2-02b-feature-visuals` 1080e91 | author `a8cea2d239bab394b` | first version seen; changes asked for: one-line parameters, picking from the list in a dialog, plane names in the plane, cause of one failing section test. Then review |
+| P3-02 sketching in the app | `p3-02-sketch-in-app` df4d57b | author `a435ce95411636355` | only the open sketch is solved while editing, undo queues, view cube fixed. Now: reproduce lost clicks on a slowed page, then the browser path (planes in the viewport, cancel, undo, reopen, dragging, extrude) |
+| P3-05 and P3-06 Dimension tool, sketch toolbar, 11 constraint tools | `p3-05-dimension-toolbar` 0e03c07 | author `a803a81febc3e8a81`, then reviewer `a5cbe9becc387f59f` | fixing the review: duplicate sizes, certain contradictions refused, Enter and Space on buttons, symbols taking clicks |
+| P2-03b save, open, recover | `p2-03b-save-open` 326bf20 (based on 1f42f39) | reviewer `ab58a39399f816d2e`; author `a037e882fdd6a02b0` | full check passed; in review. Before merging: take in main (conflicts in apps/web/package.json, the lock file, TopBar.tsx and App.tsx), and keep the storage fault hooks out of the production build |
 
-Then: P3-02 once P2-01b is merged; P2-03d (export) as soon as a slot is free.
+Next for a free slot: review of P3-05 and P2-05, P3-03 (missing dimension kinds), P2-03d (export).
 
 ## Mission board
 
@@ -70,10 +69,10 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | ID | Mission | Agent | Depends on | Status |
 |---|---|---|---|---|
 | P3-01 | Sketch drawing layer and tools in the viewport | `frontend-engineer` | P0-10 | merged (27544f1) |
-| P3-03 | Additive schema and solver support: point to line distance, distance between parallel lines, stored placement of dimension labels, point on curve, and origin references. The first two are everyday dimensions in Onshape; the tool refuses them in words today | `solver-engineer` | P2-01b | ready once P2-01b is merged |
+| P3-03 | Additive schema and solver support: point to line distance, distance between parallel lines, stored placement of dimension labels, point on curve, and origin references. The first two are everyday dimensions in Onshape; the tool refuses them in words today | `solver-engineer` | P2-01b | ready |
 | P3-04 | Trim, extend, sketch fillet, offset (interfaces exist in `tools/planned.ts`) | `frontend-engineer` | P3-02 | blocked |
 | P2-01a | Document engine connected to the real kernel worker and viewport, with a sample part and undo/redo | `parametric-engineer` | P0-27 | merged (a0db927), checked in the live app |
-| P2-01b | Solver adapter: map planegcs results to the document contract, including diagnostics and mobility. Also give the contract a status for "checked as stored, not solved", or remove the interim solver. Enforce a hard time limit by restarting the solver worker: single calls can take 2 s. Pass the changed constraint ids so that suspects are useful | `solver-engineer` | P0-25, P2-01a | building |
+| P2-01b | Solver adapter: map planegcs results to the document contract, including diagnostics and mobility. Also give the contract a status for "checked as stored, not solved", or remove the interim solver. Enforce a hard time limit by restarting the solver worker: single calls can take 2 s. Pass the changed constraint ids so that suspects are useful | `solver-engineer` | P0-25, P2-01a | merged 57e4ba7 |
 | P2-02 | Feature tree, feature dialogs, parameter table, undo and redo in the UI | `frontend-engineer` | P2-01a | merged b95bbf1 |
 | P3-02 | Start, edit and finish a sketch in the app, as in `docs/UI_LAYOUT.md`: pick a plane or face, sketch tools in the top toolbar, real document host (ADR-008), solver, dimensions that resize, dragging, DOF colours, extrude the result | `frontend-engineer` | P2-01b, P2-05 mode contract, P3-05 | building |
 | P2-03a | `packages/persistence`: local autosave, recovery, project files | `parametric-engineer` | P0-27 | merged ea6c55a |
@@ -87,7 +86,8 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | P2-02b | Feature panel visual pass: fillet and chamfer toolbar icons still look the same in the 250 and 400 px screenshots; parameter names truncated at 250 px and below; "Fade when solid" hardly fades; tooltips clipped at the window edge; icons over the Built badge while renaming; unrounded numbers; repeated red and grey messages; revolve axes to be described and highlighted. Tests: cover a kernel failure marking its feature Failed again, correct the chamfer volume comment in feature-picks.spec.ts (the chamfer follows the tangent chain), and test Cancel during a dialog preview | `frontend-engineer` | P2-02 | building |
 | P2-05 | Layout from the user's screenshots: top toolbar by mode, one features list with default geometry, parts below, dialog box in the viewport, plane names | `frontend-engineer` | P2-02 | building |
 | P3-05 | Dimension tool (D) and edit box on the label; Onshape-style toolbar, one button per shape with a method dropdown (user request, 2026-12-15) | `frontend-engineer` | P3-01 | building |
-| P3-06 | Constraint tools in the sketch toolbar, as in Onshape: coincident, parallel, perpendicular, tangent, equal, horizontal, vertical, midpoint, symmetric, concentric, fix | `frontend-engineer` | P3-02, P3-05 | blocked |
+| P3-06 | Constraint tools in the sketch toolbar, as in Onshape: coincident, parallel, perpendicular, tangent, equal, horizontal, vertical, midpoint, symmetric, concentric, fix | `frontend-engineer` | P3-02, P3-05 | in review |
+| P3-07 | Sketch on a flat face of the solid, and have it follow that face when the part changes. The document refuses face planes today (`planeFrame` in regen/features.ts) | `parametric-engineer` | P3-02 | blocked |
 | P2-04 | Warn when a cut no longer touches the body; today the hole vanishes and the status still says all features are built | `kernel-engineer` | P2-01b | blocked |
 | OPS-03 | Solver test "300-line chain" fails when the machine is busy (1452 ms against 1000). Measure it in a way that load does not break. Delete the stray `packages/document/tests/units-and-names.test.ts-e` | `solver-engineer` | a free slot | ready |
 | P6-04 | Chat follow-ups: "Earlier messages were sent to X" also shows when they were included but nothing was sent yet; keep the conversation and draft across a reload; test with real cloud keys once the user adds them | `ai-engineer` | a free slot | ready |
