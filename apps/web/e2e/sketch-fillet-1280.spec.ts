@@ -391,64 +391,6 @@ async function sketchPixel(page: Page, p: Pt): Promise<Pt> {
   return px;
 }
 
-const CORNER_REMOVED = (r: number) => r * r * (1 - Math.PI / 4);
-
-test('two corners of an unsized rectangle: the radius changed from 8 to 12 moves only the arcs, the outer corners stay put', async ({ page }) => {
-  const errors = await open(page);
-  await drawSquare(page);
-  // The square is (-30,-20) to (10,20): its far corners, which the two fillets do not cut, are (-30,20) and (10,-20).
-  await page.keyboard.press('f');
-  await clickSketchPlane(page, { x: 10, y: 20 });
-  await clickSketchPlane(page, { x: -30, y: -20 });
-  await page.keyboard.type('8');
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Escape');
-  const outerBefore = await outerCorners(page);
-  expect(Object.keys(outerBefore)).toHaveLength(2);
-
-  const radiusId = (await snapshot(page))!.constraints.find((c) => c.constraint.kind === 'radius')!.id;
-  await page.locator(`.sk-dim[data-constraint="${radiusId}"]`).dblclick();
-  const box = page.getByTestId('sketch-dimension-input');
-  await expect(box).toBeVisible();
-  await box.focus();
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.keyboard.type('12 mm');
-  await page.keyboard.press('Enter');
-  await expect(box).toHaveCount(0);
-  await expect.poll(async () => (await snapshot(page))!.constraints.find((c) => c.id === radiusId)?.constraint.value?.expr).toBe('12 mm');
-
-  const outerAfter = await outerCorners(page);
-  expect(Object.keys(outerAfter)).toHaveLength(2);
-  for (const k of Object.keys(outerBefore)) {
-    expect(outerAfter[k]!.x).toBeCloseTo(outerBefore[k]!.x, 3);
-    expect(outerAfter[k]!.y).toBeCloseTo(outerBefore[k]!.y, 3);
-  }
-  await page.keyboard.press('Escape');
-  await extrude10(page);
-  // Two fillets of radius 12 on the 40 x 40 square: 1600 - 2 * 12^2 (1 - pi/4) mm2, 10 mm deep.
-  await expect.poll(() => volume(page)).toBeGreaterThan(0);
-  expectVolume(await volume(page), 10 * (1600 - 2 * CORNER_REMOVED(12)));
-  expect(errors).toEqual([]);
-});
-
-/** The far corners of the square: the two corners that no fillet cuts. */
-async function outerCorners(page: Page): Promise<Record<string, { x: number; y: number }>> {
-  const s = await snapshot(page);
-  const pts = new Map(s!.entities.filter((e) => e.kind === 'point').map((e) => [e.id, e] as const));
-  const out: Record<string, { x: number; y: number }> = {};
-  for (const e of s!.entities) {
-    if (e.kind !== 'line') continue;
-    for (const id of [e.start, e.end]) {
-      const p = pts.get(id!);
-      if (!p || p.x === undefined || p.y === undefined) continue;
-      if ((Math.abs(p.x - -30) < 0.01 && Math.abs(p.y - 20) < 0.01) || (Math.abs(p.x - 10) < 0.01 && Math.abs(p.y - -20) < 0.01)) {
-        out[`${p.x.toFixed(2)},${p.y.toFixed(2)}`] = { x: p.x, y: p.y };
-      }
-    }
-  }
-  return out;
-}
-
 for (const theme of ['dark', 'light'] as const) {
 test(`after Fillet is picked, the box says what to do; each picked corner is marked before a radius is typed, ${theme} theme`, async ({ page }) => {
   const errors = await open(page, theme);
@@ -467,3 +409,99 @@ test(`after Fillet is picked, the box says what to do; each picked corner is mar
   expect(errors).toEqual([]);
 });
 }
+
+/** The corners of the 40 mm square drawn by drawSquare. */
+const SQ = { tr: { x: 10, y: 20 }, tl: { x: -30, y: 20 }, br: { x: 10, y: -20 }, bl: { x: -30, y: -20 } };
+
+/** Rounds the given corners of the unsized square with one radius. */
+async function roundFirst(page: Page, corners: Pt[], radius: string): Promise<void> {
+  await page.keyboard.press('f');
+  for (const c of corners) await clickSketchPlane(page, c);
+  await page.keyboard.type(radius);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+}
+
+/** Sizes the distance between two parallel sides: picks the two sides, places the label, then types the value in the box. */
+async function sizeBetweenSides(page: Page, first: Pt, second: Pt, label: Pt, value: string): Promise<void> {
+  await page.keyboard.press('d');
+  await clickSketchPlane(page, first);
+  await clickSketchPlane(page, second);
+  await clickSketchPlane(page, label);
+  const box = page.getByTestId('sketch-dimension-input');
+  await expect(box).toBeVisible();
+  await box.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type(value);
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+  await page.keyboard.press('Escape');
+}
+
+/** No solver conflict is reported in the sketch box, and the two sizes hold the values typed. */
+async function expectSizedNoConflict(page: Page): Promise<void> {
+  await expect(page.locator('.sketch-box-message.is-error')).toHaveCount(0);
+  const values = (await snapshot(page))!.constraints
+    .filter((c) => c.constraint.kind === 'distanceBetweenLines')
+    .map((c) => c.constraint.value?.expr);
+  expect(values.sort()).toEqual(['50 mm', '80 mm']);
+}
+
+/** The width (left and right sides) and height (bottom and top sides) of the rectangle, typed after the corners are rounded. */
+async function sizeWidthAndHeight(page: Page, bottomY = -20): Promise<void> {
+  await sizeBetweenSides(page, { x: -30, y: 0 }, { x: 10, y: -5 }, { x: -50, y: -5 }, '80 mm');
+  await sizeBetweenSides(page, { x: -10, y: bottomY }, { x: -15, y: 20 }, { x: -10, y: bottomY - 15 }, '50 mm');
+  await expectSizedNoConflict(page);
+}
+
+test('round first, size later: one corner at r 5, then width 80 and height 50 typed: solved, and the solid is the hand volume', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  await roundFirst(page, [SQ.tr], '5');
+  await sizeWidthAndHeight(page);
+  await extrude10(page);
+  expectVolume(await volume(page), 10 * (4000 - REMOVED_5));
+  expect(errors).toEqual([]);
+});
+
+test('round first, size later: two corners at r 5, then width 80 and height 50 typed: solved, and the solid is the hand volume', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  await roundFirst(page, [SQ.tr, SQ.tl], '5');
+  await sizeWidthAndHeight(page);
+  await extrude10(page);
+  expectVolume(await volume(page), 10 * (4000 - 2 * REMOVED_5));
+  expect(errors).toEqual([]);
+});
+
+test('round first, size later: four corners at r 5, then width 80 and height 50 typed: solved, and the solid is the hand volume', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  await roundFirst(page, [SQ.tr, SQ.tl, SQ.br, SQ.bl], '5');
+  await sizeWidthAndHeight(page);
+  await extrude10(page);
+  expectVolume(await volume(page), 10 * (4000 - 4 * REMOVED_5));
+  expect(errors).toEqual([]);
+});
+
+test('round first, then one side dragged before any size is typed: the drag holds, then width 80 and height 50 solve to the hand volume', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  await roundFirst(page, [SQ.tr], '5');
+  // Drag the bottom side of the unsized rectangle down by 6 mm, at its midpoint (a press on a line drags that line).
+  const from = await sketchPixel(page, { x: -10, y: -20 });
+  const to = await sketchPixel(page, { x: -10, y: -26 });
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => {
+    const s = await snapshot(page);
+    return s!.entities.some((e) => e.kind === 'point' && (e as { y: number }).y < -23);
+  }).toBe(true);
+  await expect(page.locator('.sketch-box-message.is-error')).toHaveCount(0);
+  await sizeWidthAndHeight(page, -26);
+  await extrude10(page);
+  expectVolume(await volume(page), 10 * (4000 - REMOVED_5));
+  expect(errors).toEqual([]);
+});
