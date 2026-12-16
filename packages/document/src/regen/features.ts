@@ -29,6 +29,7 @@ import type {
   ReferencePlaneFeature,
 } from '../schema/types';
 import { ORIGIN_FRAMES, localToModel, offsetFrame, unitVector } from './frames';
+import { evalHole } from './holes';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
 
 /** What a successful feature evaluation produced. */
@@ -79,7 +80,7 @@ export class FeatureFailure extends Error {
  */
 export const TRANSIENT_FEATURE_CODES: ReadonlySet<string> = new Set(['SKETCH_TOO_SLOW', 'SKETCH_SOLVER_FAILED', 'SKETCH_TIME_LIMIT']);
 
-function fail(code: string, message: string, span?: Span): FeatureFailure {
+export function fail(code: string, message: string, span?: Span): FeatureFailure {
   return new FeatureFailure({ state: 'error', code, message, span });
 }
 
@@ -91,11 +92,11 @@ function whole(expr: string): Span {
   return { start: 0, end: expr.length };
 }
 
-function scalar(input: ScalarInput, expected: Dimension, env: Env): number {
+export function scalar(input: ScalarInput, expected: Dimension, env: Env): number {
   return evaluateQuantity(input.expr, env, expected).value;
 }
 
-function positive(input: ScalarInput, expected: Dimension, env: Env, what: string): number {
+export function positive(input: ScalarInput, expected: Dimension, env: Env, what: string): number {
   const v = scalar(input, expected, env);
   if (!(v > 0)) throw fail('NON_POSITIVE', `${what} must be greater than zero`, whole(input.expr));
   return v;
@@ -623,7 +624,7 @@ export async function evaluateActive(f: Feature, ctx: EvalContext): Promise<Outc
     case 'boolean':
       return evalBoolean(f, ctx);
     case 'hole':
-      throw unsupported('hole');
+      return evalHole(f, ctx);
     case 'pattern':
       throw unsupported('pattern');
     case 'unknown':

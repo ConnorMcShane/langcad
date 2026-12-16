@@ -197,17 +197,35 @@ export interface BooleanFeature extends FeatureBase {
   readonly tools: readonly Id[];
 }
 
+/**
+ * A hole. Its centres are point entities of `sketchId`, and the sketch's plane gives the hole axis, so a hole on a
+ * face is a sketch on that face. One feature may hold several holes. Each hole goes into the material unless `flip`.
+ * `face` and `at` are the placement of the first version. Nothing writes them now, and a hole that has only them is
+ * reported as unsupported.
+ */
 export interface HoleFeature extends FeatureBase {
   readonly kind: 'hole';
   readonly target: Id;
-  readonly face: TopoRef;
-  readonly at: readonly [ScalarInput, ScalarInput];
+  readonly sketchId?: Id;
+  readonly points?: readonly Id[];
+  readonly flip?: boolean;
   readonly diameter: ScalarInput;
-  readonly depth: { readonly kind: 'blind'; readonly depth: ScalarInput } | { readonly kind: 'through' };
-  readonly head?: { readonly kind: 'counterbore'; readonly diameter: ScalarInput; readonly depth: ScalarInput } | { readonly kind: 'countersink'; readonly diameter: ScalarInput; readonly angleDeg: ScalarInput };
+  readonly depth: HoleDepth;
+  readonly head?: HoleHead;
   /** Reserved for spec 6.5. */
   readonly thread?: { readonly standard: 'ISO-metric' | 'UNC' | 'UNF' | 'BSP' | 'NPT' | 'custom'; readonly designation: string; readonly handed: 'right' | 'left'; readonly cosmetic: boolean };
+  /** First-version placement, not written by this build. */
+  readonly face?: TopoRef;
+  readonly at?: readonly [ScalarInput, ScalarInput];
 }
+
+/** `drillPointAngle` is the included angle of a drill point (118 deg is typical). Absent means a flat bottom. */
+export type HoleDepth = { readonly kind: 'blind'; readonly depth: ScalarInput; readonly drillPointAngle?: ScalarInput } | { readonly kind: 'through' };
+
+export type HoleHead =
+  | { readonly kind: 'counterbore'; readonly diameter: ScalarInput; readonly depth: ScalarInput }
+  /** `angleDeg` is the included angle of the countersink (90 deg is typical). */
+  | { readonly kind: 'countersink'; readonly diameter: ScalarInput; readonly angleDeg: ScalarInput };
 
 export interface ShellFeature extends FeatureBase {
   readonly kind: 'shell';
