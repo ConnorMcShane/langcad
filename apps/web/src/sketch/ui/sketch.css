@@ -133,6 +133,22 @@
   pointer-events: none;
 }
 
+/* Too crowded for a chip: a dot, still clickable. Too crowded for a dot: hidden until its geometry is hovered or selected. */
+.sk-badge.sk-badge-dot {
+  min-width: 0;
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0;
+  color: transparent;
+  background: var(--accent);
+}
+
+.sk-badge.sk-badge-off {
+  display: none;
+}
+
 .sk-snap-marker {
   position: absolute;
   left: 0;
@@ -366,7 +382,7 @@
 
 .sk-menu-item {
   display: grid;
-  grid-template-columns: 18px 1fr auto;
+  grid-template-columns: 18px 12px 1fr auto;
   align-items: center;
   gap: 10px;
   min-height: 30px;
@@ -384,6 +400,10 @@
 .sk-menu-item:focus-visible {
   outline: none;
   background: var(--bg-active);
+}
+
+.sk-menu-tick {
+  color: var(--accent);
 }
 
 .sk-menu-item[aria-checked='true'] .sk-menu-name {

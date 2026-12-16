@@ -84,8 +84,10 @@ export class SketchController {
         return r && !r.ok ? r.error : null;
       },
       onLabelClick: (id) => this.onLabelClick(id),
-      onBadgeClick: (id) => {
-        this.session?.setSelection([id]);
+      onBadgeClick: (id, client) => {
+        // Geometry wins: a click within pick distance of a point or curve selects it, and the symbol only when nothing is there.
+        const geometry = this.geometryAtClient(client.x, client.y);
+        this.session?.setSelection([geometry ?? id]);
         this.refreshPreview();
       },
       onLabelDoubleClick: (id) => {
@@ -223,6 +225,15 @@ export class SketchController {
     this.refreshPreview();
   }
 
+  /** The id of the point or curve under a client position, within pick distance. Null when nothing is there. */
+  private geometryAtClient(clientX: number, clientY: number): Id | null {
+    const session = this.session;
+    if (!session) return null;
+    const rect = this.opts.canvas.getBoundingClientRect();
+    const px = { x: clientX - rect.left, y: clientY - rect.top };
+    return pickSketch(session.resolved(), (p) => this.project(p), px, MAX_PICK_PX)?.entityId ?? null;
+  }
+
   /** Builds the session's pointer input from a browser event. Null when the pointer is not over the sketch plane. */
   private inputFrom(e: MouseEvent): PointerInput | null {
     const host = this.host;
@@ -290,6 +301,10 @@ export class SketchController {
     // Keys in a text box are the box's own. Keys in a menu belong to the menu.
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
     if (target?.closest?.('[role="menu"]')) return;
+    // Enter and Space on a focused button (a toolbar button or arrow) are the button's own: they click it.
+    // Labels and symbols are the sketch's own buttons: Enter on a selected label still edits it.
+    const onToolbar = target?.tagName === 'BUTTON' && !!target.closest?.('.sk-toolbar');
+    if (onToolbar && (e.key === 'Enter' || e.key === ' ')) return;
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       session.undo();
@@ -373,6 +388,7 @@ export class SketchController {
     annotations.setSnap(view.snap, view.snapLabel);
     annotations.setHud(view.hud);
     annotations.setSelection(view.selection);
+    annotations.setEmphasis(view.hover ? [view.hover, ...view.selection] : view.selection);
     annotations.setToolActive(session.getMode() !== 'select');
     annotations.setValueBox(view.valueBox);
     annotations.setCursor(this.cursorPx(view));

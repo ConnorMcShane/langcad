@@ -68,7 +68,8 @@ test('a line with no dimension is dimensioned by a click on it, a click to place
   await page.keyboard.press('Enter');
   const added = await newestDimension(page, before);
   expect(added.constraint).toMatchObject({ kind: 'horizontalDistance', value: { expr: '80 mm' } });
-  expect(added.constraint).toMatchObject({ a: { entity: 'l3' }, b: { entity: 'l3' } });
+  // l3 runs c to d, so left to right the first point is its end d and the second its start c (M5: exact roles).
+  expect(added.constraint).toMatchObject({ a: { entity: 'l3', point: 'end' }, b: { entity: 'l3', point: 'start' } });
   await expect(page.getByRole('button', { name: 'Horizontal distance 80 mm' })).toHaveText('80');
   await expect(valueInput(page)).toHaveCount(0);
   // The tool stays ready for the next dimension.
@@ -118,7 +119,8 @@ test('a circle that has a radius is dimensioned by its diameter: the same size, 
   await page.keyboard.press('Enter');
   expect(await dimensionIds(page)).toEqual(before);
   const snap = (await snapshot(page))!;
-  expect(snap.constraints.find((c) => c.id === 'dr')!.constraint).toEqual({ kind: 'radius', entity: 'k1', value: { expr: '10 mm' } });
+  // The typed diameter is kept as an expression: the stored radius is (20 mm) / 2, with no rounding (M1).
+  expect(snap.constraints.find((c) => c.id === 'dr')!.constraint).toEqual({ kind: 'radius', entity: 'k1', value: { expr: '(20 mm) / 2' } });
   await expect(page.getByRole('button', { name: 'Radius 10 mm' })).toHaveText('R10');
 });
 

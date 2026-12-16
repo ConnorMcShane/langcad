@@ -10,6 +10,7 @@ import { BaseTool } from './base';
 import {
   acceptFor,
   buildConstraint,
+  contradictionFor,
   findSameRelation,
   isRepeat,
   methodName,
@@ -19,6 +20,7 @@ import {
   pickFromEntity,
   promptFor,
   refusalFor,
+  selfRefusal,
   type ConstraintMethod,
   type Pick,
 } from './constraint-choice';
@@ -43,7 +45,16 @@ export class ConstraintTool extends BaseTool {
   protected press(sample: PointerSample): ToolResult {
     const sketch = this.ctx.sketch();
     const hit = sample.hitEntity ? sketch.entities.get(sample.hitEntity) : undefined;
-    const pick = hit ? pickFromEntity(hit, sketch, acceptFor(this.method, this.picks), sample.point, true) : null;
+    const accept = acceptFor(this.method, this.picks);
+    // A circle's edge is not a point of the circle. Only its centre is, and a click near the centre means the centre.
+    if (hit?.kind === 'circle' && accept.point && !accept.curve && !accept.line) {
+      const centre = sketch.points.get(hit.center);
+      const r = hit.radius;
+      if (!centre || Math.hypot(sample.point.x - centre.x, sample.point.y - centre.y) > r / 4) {
+        return { error: 'Point on a circle is not available yet.' };
+      }
+    }
+    const pick = hit ? pickFromEntity(hit, sketch, accept, sample.point, true) : null;
     if (!pick) return { error: refusalFor(this.method, this.picks) };
     return this.add(pick);
   }
@@ -78,8 +89,12 @@ export class ConstraintTool extends BaseTool {
       return { error: null };
     }
     this.picks = [];
+    const self = selfRefusal(this.method, next, this.ctx.sketch());
+    if (self) return { error: self };
     const constraint = buildConstraint(this.method, next);
     if (!constraint) return { error: refusalFor(this.method, next) };
+    const contradiction = contradictionFor(constraint, this.ctx.constraints?.() ?? []);
+    if (contradiction) return { error: contradiction };
     if (findSameRelation(this.ctx.constraints?.() ?? [], constraint, physicalSelKey(this.ctx.sketch()))) {
       return { error: `${methodName(this.method)} is already on this geometry.` };
     }

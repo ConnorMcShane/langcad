@@ -13,7 +13,7 @@ import type { Vec2 } from '../geometry/vec2';
 import type { Anchor } from '../snap/types';
 import type { Id, SketchBatch, SketchConstraint } from '../model/types';
 import { BaseTool } from './base';
-import { findSameRelation, physicalSelKey } from './constraint-choice';
+import { findEquivalentRelation } from './constraint-choice';
 import {
   DIMENSION_NAMES,
   chooseDimension,
@@ -107,7 +107,7 @@ export class DimensionTool extends BaseTool {
     const r = chooseDimension(targets, at);
     if (!r.ok) return { error: r.error };
     this.placements++;
-    const existing = findSameRelation(this.ctx.constraints?.() ?? [], constraintKindOf(r.candidate, '0 mm'), physicalSelKey(sketch));
+    const existing = findEquivalentRelation(this.ctx.constraints?.() ?? [], constraintKindOf(r.candidate, '0 mm'), sketch);
     const existingExpr = existing && 'value' in existing.constraint ? existing.constraint.value.expr : null;
     const unit = measureUnit(r.candidate);
     const existingKind = existing?.constraint.kind;
@@ -138,8 +138,9 @@ export class DimensionTool extends BaseTool {
       // The geometry already has this dimension: it is edited, and no second one is added.
       this.reset();
       // The stored size is in the existing dimension's kind: a typed diameter for a radius is halved.
-      // The factor shows the stored size, so the typed value is divided by it to store it.
-      const expr = p.sizeFactor === 1 ? parsed.expr : `${parsed.value / p.sizeFactor} mm`;
+      // The stored size is the typed expression converted: a typed diameter for a stored radius is "(d) / 2",
+      // a typed radius for a stored diameter is "(r) * 2". The expression is kept, so no rounding enters the value.
+      const expr = p.sizeFactor === 1 ? parsed.expr : p.sizeFactor === 2 ? `(${parsed.expr}) / 2` : `(${parsed.expr}) * 2`;
       return { commit: { kind: 'edit', id: p.existingId, expr }, error: null };
     }
     const constraint: SketchConstraint = {

@@ -304,7 +304,8 @@ describe('dimensions on geometry that already has one', () => {
     expect(session.commitDimensionValue('20')).toBeNull();
     const dims = allConstraints(host).filter((c) => 'value' in c.constraint);
     expect(dims).toHaveLength(1);
-    expect(dims[0]!.constraint).toMatchObject({ kind: 'radius', value: { expr: '10 mm' } });
+    // Kept as the typed expression, converted: no rounded number is stored (see review-fixes.test.ts).
+    expect(dims[0]!.constraint).toMatchObject({ kind: 'radius', value: { expr: '(20 mm) / 2' } });
   });
 
   const dimensioned = () => {

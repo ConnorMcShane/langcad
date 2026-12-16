@@ -9,6 +9,7 @@
  * Every dimension label and every editor is centred on its anchor point in the
  * sketch, so a box opened over a label covers that label at any zoom or pan.
  */
+import { placeSymbol } from './symbol-layout';
 import type { OverlayView } from '../../viewport/overlay-stack';
 import { projectWorld } from '../../viewport/overlay-stack';
 import type { ConstraintBadge, DimensionGraphic } from '../geometry/dimensions';
@@ -28,7 +29,7 @@ export interface AnnotationCallbacks {
   /** A label was double-clicked. */
   onLabelDoubleClick(constraintId: Id): void;
   /** A constraint symbol was clicked. */
-  onBadgeClick(constraintId: Id): void;
+  onBadgeClick(constraintId: Id, client: { x: number; y: number }): void;
   /** The value box committed. Returns an error message, or null when accepted. */
   onValueCommit(text: string): string | null;
   /** The value box was dismissed (Escape, or focus left it). */
@@ -69,8 +70,10 @@ interface BadgeEntry {
   readonly el: HTMLButtonElement;
   readonly at: Vec2;
   readonly id: Id;
+  readonly refs: readonly Id[];
   size: { w: number; h: number } | null;
 }
+
 
 interface Rect {
   readonly x: number;
@@ -79,26 +82,7 @@ interface Rect {
   readonly h: number;
 }
 
-/** Offsets tried in order for a constraint symbol, in pixels from its anchor. The first clear one is used. */
-const SYMBOL_OFFSETS: readonly (readonly [number, number])[] = [
-  [0, 0],
-  [0, -16],
-  [0, 16],
-  [16, 0],
-  [-16, 0],
-  [16, -16],
-  [-16, 16],
-  [16, 16],
-  [-16, -16],
-  [0, -32],
-  [0, 32],
-  [32, 0],
-  [-32, 0],
-];
 
-function overlaps(a: Rect, b: Rect): boolean {
-  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-}
 
 interface LabelEntry {
   el: HTMLElement;
@@ -147,6 +131,7 @@ export class SketchAnnotations {
   private lastView: OverlayView | null = null;
   private editor: Editor | null = null;
   private selection = new Set<Id>();
+  private emphasis = new Set<Id>();
   private snapPlane: Vec2 | null = null;
   private editorSeq = 0;
 
@@ -221,10 +206,11 @@ export class SketchAnnotations {
       const id = b.constraintId;
       el.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.callbacks.onBadgeClick(id);
+        // The controller decides between the geometry under the pointer and this symbol.
+        this.callbacks.onBadgeClick(id, { x: e.clientX, y: e.clientY });
       });
       this.root.appendChild(el);
-      this.badgeEls.push({ el, at: b.at, id, size: null });
+      this.badgeEls.push({ el, at: b.at, id, refs: b.refs, size: null });
     }
     this.selection = new Set([...this.selection].filter((id) => this.labelEls.has(id) || this.badgeEls.some((b) => b.id === id)));
     this.paintSelection();
@@ -246,6 +232,11 @@ export class SketchAnnotations {
 
   get symbolsVisible(): boolean {
     return this.symbolsShown;
+  }
+
+  /** The hovered and selected sketch items. Their symbols are shown at full size, even where space is short. */
+  setEmphasis(ids: readonly Id[]): void {
+    this.emphasis = new Set(ids);
   }
 
   /** Marks the labels of the selected dimensions. */
@@ -320,25 +311,24 @@ export class SketchAnnotations {
    */
   private placeBadges(to: (p: Vec2) => Vec2, labelRects: readonly Rect[]): void {
     const taken: Rect[] = [...labelRects];
-    for (const b of this.badgeEls) {
-      if (!this.symbolsShown) break;
+    // Lit symbols (their geometry hovered or selected) are placed first, so they keep their room.
+    const lit = (b: BadgeEntry) => b.refs.some((r) => this.emphasis.has(r)) || this.selection.has(b.id);
+    const order = [...this.badgeEls.filter(lit), ...this.badgeEls.filter((b) => !lit(b))];
+    for (const b of order) {
+      b.el.classList.remove('sk-badge-dot', 'sk-badge-off');
+      if (!this.symbolsShown) continue;
       if (!b.size) b.size = { w: b.el.offsetWidth || 18, h: b.el.offsetHeight || 18 };
-      const q = to(b.at);
-      const { w, h } = b.size;
-      let chosen: Rect | null = null;
-      for (const [dx, dy] of SYMBOL_OFFSETS) {
-        const r = { x: q.x + dx - w / 2, y: q.y + dy - h / 2, w, h };
-        if (!taken.some((t) => overlaps(r, t))) {
-          chosen = r;
-          break;
-        }
+      const placement = placeSymbol(to(b.at), b.size, taken, lit(b));
+      if (placement.kind === 'hidden') {
+        b.el.classList.add('sk-badge-off');
+        continue;
       }
-      const r = chosen ?? { x: q.x - w / 2, y: q.y - h / 2, w, h };
+      if (placement.kind === 'dot') b.el.classList.add('sk-badge-dot');
+      const r = placement.rect;
       taken.push(r);
       b.el.style.transform = `translate(${r.x.toFixed(1)}px, ${r.y.toFixed(1)}px)`;
     }
   }
-
   /** Centres the open editor on its anchor, kept inside the sketch area. */
   private placeEditor(to: (p: Vec2) => Vec2): void {
     const ed = this.editor;

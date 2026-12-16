@@ -74,18 +74,26 @@ test('press then pick: each constraint adds exactly one relation to the geometry
   expect(coincident.kind).toBe('coincident');
   await page.keyboard.press('Escape');
 
-  // Horizontal, on the right edge l2 (which has a vertical already, so it is a new relation).
+  // Horizontal on the right edge l2: l2 is vertical already, so this is refused in words and nothing is added.
   before = await idsOf(page);
   await press(page, 'h');
   await clickAt(page, { x: 60, y: 15 });
-  expect(await added(page, before)).toEqual({ kind: 'horizontal', line: 'l2' });
+  await expect(page.getByTestId('sketch-error')).toHaveText('This line is already vertical.');
+  expect(await idsOf(page)).toEqual(before);
   await page.keyboard.press('Escape');
 
-  // Vertical, on the bottom edge l1.
-  before = await idsOf(page);
+  // Vertical on the bottom edge l1: l1 is horizontal already, refused the same way.
   await press(page, 'i');
   await clickAt(page, { x: 30, y: 0 });
-  expect(await added(page, before)).toEqual({ kind: 'vertical', line: 'l1' });
+  await expect(page.getByTestId('sketch-error')).toHaveText('This line is already horizontal.');
+  expect(await idsOf(page)).toEqual(before);
+  await page.keyboard.press('Escape');
+
+  // Fixed, on the top-left point a: a free point, so the relation is added.
+  before = await idsOf(page);
+  await press(page, 'z');
+  await clickAt(page, { x: 0, y: 0 });
+  expect((await added(page, before)).kind).toBe('fixed');
   await page.keyboard.press('Escape');
 
   // Parallel: the bottom and the top edge.
@@ -182,12 +190,12 @@ test('the same relation is not added twice, whichever way the picks come', async
 
 test('select first, then press the method: the selection is the picks, and the constraint is added at once', async ({ page }) => {
   await openDev(page);
-  // Select the right edge l2, then press H. No pick is needed after the key.
-  await clickAt(page, { x: 60, y: 15 });
+  // Select the point a, then press Z (fix). No pick is needed after the key.
+  await clickAt(page, { x: 0, y: 0 });
   const before = await idsOf(page);
-  await press(page, 'h');
-  expect(await added(page, before)).toEqual({ kind: 'horizontal', line: 'l2' });
-  await expect(toolName(page)).toHaveText('Horizontal');
+  await press(page, 'z');
+  expect((await added(page, before)).kind).toBe('fixed');
+  await expect(toolName(page)).toHaveText('Fix');
 });
 
 test('select two lines, then press the method: parallel is added with the two picks', async ({ page }) => {
@@ -211,14 +219,14 @@ test('a selection that does not fit the method says why in the status bar', asyn
 test('symbols are selected by click, deleted by Delete, and the delete is one undo step', async ({ page }) => {
   await openDev(page);
   const before = await idsOf(page);
-  await press(page, 'h');
-  await clickAt(page, { x: 60, y: 15 });
+  await press(page, 'z');
+  await clickAt(page, { x: 0, y: 0 });
   await page.keyboard.press('Escape');
   const id = (await idsOf(page)).find((x) => !before.includes(x))!;
   const symbol = page.locator(`[data-testid="sketch-badge"][data-constraint="${id}"]`);
   await expect(symbol).toHaveCount(1);
-  await expect(symbol).toHaveAttribute('aria-label', 'Horizontal constraint');
-  await expect(symbol).toHaveAttribute('title', 'Horizontal');
+  await expect(symbol).toHaveAttribute('aria-label', 'Fixed constraint');
+  await expect(symbol).toHaveAttribute('title', 'Fixed');
   await expect(symbol).toHaveCSS('cursor', 'pointer');
   await symbol.click();
   await expect(symbol).toHaveAttribute('aria-pressed', 'true');

@@ -384,3 +384,90 @@ export function methodName(method: ConstraintMethod): string {
       return 'Fix';
   }
 }
+
+/**
+ * The existing constraints that a new one contradicts, for relations that are certainly impossible
+ * on the same items. Anything else is left to the solver. Returns the plain-words reason, or null.
+ */
+export function contradictionFor(k: SketchConstraintKind, constraints: readonly { readonly constraint: SketchConstraintKind }[]): string | null {
+  const has = (pred: (c: SketchConstraintKind) => boolean) => constraints.some((c) => pred(c.constraint));
+  const samePair = (x: string, y: string, a: string, b: string) => (x === a && y === b) || (x === b && y === a);
+  const horizontal = (line: string) => has((c) => c.kind === 'horizontal' && c.line === line);
+  const vertical = (line: string) => has((c) => c.kind === 'vertical' && c.line === line);
+  const pairHas = (kind: 'parallel' | 'perpendicular', a: string, b: string) =>
+    has((c) => (c.kind === kind && 'a' in c && samePair(c.a, c.b, a, b)));
+  switch (k.kind) {
+    case 'horizontal':
+      return vertical(k.line) ? 'This line is already vertical.' : null;
+    case 'vertical':
+      return horizontal(k.line) ? 'This line is already horizontal.' : null;
+    case 'perpendicular':
+      if (pairHas('parallel', k.a, k.b)) return 'These lines are already parallel.';
+      if (horizontal(k.a) && horizontal(k.b)) return 'Both lines are horizontal, so they cannot be perpendicular.';
+      if (vertical(k.a) && vertical(k.b)) return 'Both lines are vertical, so they cannot be perpendicular.';
+      return null;
+    case 'parallel':
+      if (pairHas('perpendicular', k.a, k.b)) return 'These lines are already perpendicular.';
+      if ((horizontal(k.a) && vertical(k.b)) || (vertical(k.a) && horizontal(k.b))) return 'A horizontal line cannot be parallel to a vertical line.';
+      return null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Refusals that depend on the picks themselves: a line's two ends as coincident, and a line's end as the
+ * midpoint of that line. Null when the picks are fine.
+ */
+export function selfRefusal(method: ConstraintMethod, picks: readonly Pick[], sketch: ResolvedSketch): string | null {
+  if (method === 'coincident' && picks.length === 2) {
+    const [p, q] = picks;
+    if (p?.kind === 'point' && q?.kind === 'point' && p.sel.entity === q.sel.entity && sketch.entities.get(p.sel.entity)?.kind === 'line') {
+      return "A line's two ends cannot be coincident.";
+    }
+  }
+  if (method === 'midpoint' && picks.length === 2) {
+    const point = picks.find((p) => p.kind === 'point');
+    const line = picks.find((p) => p.kind === 'line');
+    if (point?.kind === 'point' && line?.kind === 'line' && point.sel.entity === line.id && point.sel.point !== 'self') {
+      return "A line's end cannot be its own midpoint.";
+    }
+  }
+  return null;
+}
+
+/** The point entities a line joins, as physical ids, when some line joins exactly these two points. */
+function lineJoining(sketch: ResolvedSketch, a: string, b: string): string | null {
+  for (const e of sketch.entities.values()) {
+    if (e.kind !== 'line') continue;
+    if ((e.start === a && e.end === b) || (e.start === b && e.end === a)) return e.id;
+  }
+  return null;
+}
+
+/**
+ * The constraint that already states the same size, counting the geometry. Horizontal, vertical and
+ * aligned distances between two points are different sizes, except when the two points are the ends of
+ * a line that is already held horizontal (or vertical): then aligned and horizontal (vertical) are one size.
+ */
+export function findEquivalentRelation<T extends { readonly constraint: SketchConstraintKind }>(
+  constraints: readonly T[],
+  k: SketchConstraintKind,
+  sketch: ResolvedSketch,
+): T | undefined {
+  const phys = physicalSelKey(sketch);
+  const keys = new Set<string>([relationKey(k, phys)]);
+  if ((k.kind === 'distance' || k.kind === 'horizontalDistance' || k.kind === 'verticalDistance') && k.a && k.b) {
+    const a = phys(k.a);
+    const b = phys(k.b);
+    const line = lineJoining(sketch, a, b);
+    if (line) {
+      const held = (kind: 'horizontal' | 'vertical') => constraints.some((c) => c.constraint.kind === kind && c.constraint.line === line);
+      const alike: ('distance' | 'horizontalDistance' | 'verticalDistance')[] = [];
+      if (held('horizontal')) alike.push('distance', 'horizontalDistance');
+      if (held('vertical')) alike.push('distance', 'verticalDistance');
+      for (const kind of alike) keys.add(relationKey({ kind, a: k.a, b: k.b, value: { expr: '0 mm' } }, phys));
+    }
+  }
+  return constraints.find((c) => keys.has(relationKey(c.constraint, phys)));
+}

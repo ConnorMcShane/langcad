@@ -147,6 +147,9 @@ export function SketchMethodMenu({ groupId, groupLabel, methods, current, anchor
           onClick={() => onChoose(m)}
         >
           <SketchToolIcon kind={m.kind} />
+          <svg className="sk-menu-tick" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+            {m.kind === current ? <path d="M2 6.5 4.8 9 10 3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /> : null}
+          </svg>
           <span className="sk-menu-name">{m.label}</span>
           <kbd className="sk-menu-key">{m.shortcut}</kbd>
         </button>
