@@ -9,7 +9,7 @@ interface LocalWindow {
     planeToPixel(p: Pt): Pt | null;
     snapshot(): { entities: { kind: string; x?: number; y?: number }[] } | null;
   };
-  __sketchStudio: { viewport(): { animating: boolean } };
+  __sketchStudio: { viewport(): { animating: boolean }; project(p: [number, number, number]): Pt };
 }
 
 async function open(page: Page): Promise<void> {
@@ -87,5 +87,60 @@ test.describe('a parameter while a sketch is open', () => {
     await expect(page.getByTestId('sketch-box')).toBeVisible();
     await expect(page.getByText('Finish or cancel', { exact: false })).toHaveCount(0);
     await expect.poll(() => sketchWidth(page)).toBeCloseTo(80, 1);
+  });
+});
+
+test.describe('an extrude from a sketch on a face', () => {
+  test('joins the face body by default, and reversing its direction makes it a Cut', async ({ page }) => {
+    test.setTimeout(120_000);
+    await open(page);
+
+    // A 60 x 40 block: a rectangle on Top, extruded 10 mm as a new body.
+    await page.getByTestId('sketch-start').click();
+    await page.locator('[data-reference-id="plane-xy"]').first().click();
+    await expect(page.getByTestId('sketch-box')).toBeVisible();
+    await settleCamera(page);
+    await page.keyboard.press('r');
+    await clickPlane(page, { x: -30, y: -20 });
+    await clickPlane(page, { x: 30, y: 20 });
+    await page.keyboard.press('Escape');
+    await page.getByTestId('sketch-finish').click();
+    await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+    await page.getByTestId('new-extrude').click();
+    await expect(page.getByTestId('feature-dialog')).toBeVisible();
+    await page.getByTestId('field-distance').fill('10 mm');
+    await page.getByTestId('dialog-ok').click();
+    await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+
+    // A circle on the block's top face: Sketch, then a real click on the top face in the 3D view.
+    await page.getByTestId('sketch-start').click();
+    await settleCamera(page);
+    const box = await page.getByTestId('viewport-canvas').boundingBox();
+    const top = await page.evaluate(() => (window as unknown as LocalWindow).__sketchStudio.project([-20, 10, 10]));
+    await page.mouse.move(box!.x + top.x, box!.y + top.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.getByTestId('sketch-box')).toBeVisible();
+    await settleCamera(page);
+    await page.keyboard.press('c');
+    await clickPlane(page, { x: 0, y: 0 });
+    await clickPlane(page, { x: 8, y: 0 });
+    await page.keyboard.press('Escape');
+    await page.getByTestId('sketch-finish').click();
+    await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+
+    // The extrude of that circle starts as a Join on the block, pointing out of the solid.
+    await page.getByTestId('new-extrude').click();
+    await expect(page.getByTestId('feature-dialog')).toBeVisible();
+    await expect(page.getByTestId('op-join')).toBeChecked();
+    await expect(page.getByTestId('field-target')).not.toHaveValue('');
+    await expect(page.getByTestId('field-flip')).not.toBeChecked();
+
+    // Reverse direction into the body: the operation becomes a Cut. Reversing back returns it to a Join.
+    await page.getByTestId('field-flip').check();
+    await expect(page.getByTestId('op-cut')).toBeChecked();
+    await page.getByTestId('field-flip').uncheck();
+    await expect(page.getByTestId('op-join')).toBeChecked();
+    await page.getByTestId('dialog-cancel').click();
   });
 });
