@@ -288,4 +288,37 @@ test.describe('sketch path with real input', () => {
     await page.keyboard.press('Escape');
     await page.getByTestId('sketch-cancel').click();
   });
+
+  test('a sketch edit that breaks a feature after it is shown when the sketch is finished', async ({ page }) => {
+    await open(page);
+    await page.locator('[data-reference-id="plane-xy"]').first().click();
+    await page.getByTestId('sketch-start').click();
+    await settle(page);
+    await drawRectangle(page);
+    await page.getByTestId('sketch-finish').click();
+    await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+    await page.getByTestId('new-extrude').click();
+    await expect(page.getByTestId('feature-dialog')).toBeVisible();
+    const regions = page.locator('input[data-testid^="region-sk_"]');
+    if (!(await regions.first().isChecked())) await regions.first().check();
+    await page.getByTestId('field-distance').fill('10 mm');
+    await page.getByTestId('dialog-ok').click();
+    await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+
+    // Reopen the sketch and delete its bottom side: the profile is now open, so the extrude cannot be rebuilt.
+    await page.locator('[data-testid^="feature-select-"]').filter({ hasText: 'Sketch 1' }).first().dblclick();
+    await expect(page.getByTestId('sketch-box')).toBeVisible();
+    await settle(page);
+    const bottom = await planePx(page, { x: 0, y: -20 });
+    await page.mouse.move(bottom.x, bottom.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.keyboard.press('Delete');
+    await expect.poll(async () => (await page.evaluate(() => window.__sketchMode.snapshot()))!.entities.length).toBeLessThan(12);
+    await page.getByTestId('sketch-finish').click();
+    await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+    const notice = page.getByTestId('viewport-notice');
+    await expect(notice).toContainText('Note:');
+    await shot(page, '06-dependent-problem', 'dark');
+  });
 });
