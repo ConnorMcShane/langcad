@@ -111,7 +111,11 @@ function sectionCurves(key: string, spec: HoleCutSpec): ProfileCurve[] {
  * Cuts every hole of the set from the target body, one at a time. Each cut must touch the body. Returns the body after
  * the last cut. Throws FeatureFailure for a hole that misses or cannot be built, and never leaves a token behind.
  */
-export async function cutHoleSet(input: HoleSetInput, ctx: EvalContext): Promise<BodyState> {
+/**
+ * The checks and the cut geometry a hole set needs before any kernel call: its extent, its cut spec and its axis.
+ * Throws FeatureFailure for a bad size, a bad head, or no material ahead of the plane.
+ */
+export function cutPlan(input: HoleSetInput): { ext: AxisExtent; spec: HoleCutSpec; axis: V3 } {
   if (input.depth.kind === 'blind' && !(input.depth.depth > 0)) throw fail('NON_POSITIVE', `hole "${input.name}": the depth must be greater than zero`);
   const ext = axisExtent(input.frame, input.target.bounds, input.flip);
   const spec = cutSpecFor(input, ext);
@@ -127,8 +131,11 @@ export async function cutHoleSet(input: HoleSetInput, ctx: EvalContext): Promise
       likelyCause: 'The hole points away from the material, or its sketch plane is outside the body.',
     });
   }
+  return { ext, spec, axis: axisOf(input.frame, ext.sign) };
+}
 
-  const axis = axisOf(input.frame, ext.sign);
+export async function cutHoleSet(input: HoleSetInput, ctx: EvalContext): Promise<BodyState> {
+  const { spec, axis } = cutPlan(input);
   let acc: BodyState = input.target;
   for (let k = 0; k < input.points.length; k++) {
     const p = input.points[k]!;
@@ -163,17 +170,17 @@ export async function cutHoleSet(input: HoleSetInput, ctx: EvalContext): Promise
   return acc;
 }
 
-interface Cutter {
+export interface Cutter {
   readonly token: ShapeToken;
   readonly tracked: TrackedShape;
   /** Positions of the cutter's side faces (the walls, not the caps), in the cutter's own face order. */
   readonly walls: ReadonlySet<number>;
 }
 
-const WALL_ROLES: ReadonlySet<string> = new Set(['wall', 'counterbore-wall', 'countersink', 'drill-point']);
+export const WALL_ROLES: ReadonlySet<string> = new Set(['wall', 'counterbore-wall', 'countersink', 'drill-point']);
 
 /** One hole's cutter: its section revolved a full turn about its axis. */
-async function revolveCutter(input: HoleSetInput, p: HolePoint, centre: V3, axis: V3, spec: HoleCutSpec, ctx: EvalContext): Promise<Cutter> {
+export async function revolveCutter(input: HoleSetInput, p: HolePoint, centre: V3, axis: V3, spec: HoleCutSpec, ctx: EvalContext): Promise<Cutter> {
   const frame: PlaneFrame = { origin: centre, xDir: axis, normal: input.frame.xDir };
   const r = await ctx.kernel(
     { op: 'revolve', frame, region: { outer: sectionCurves(p.key, spec), holes: [] }, axisOrigin: centre, axisDir: axis, angle: FULL_TURN },
