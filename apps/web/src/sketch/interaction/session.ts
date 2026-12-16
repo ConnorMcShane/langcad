@@ -377,7 +377,7 @@ export class SketchSession {
       selection: this.selection,
       dragging: this.dragPoint !== null,
       cursor: this.cursor,
-      status: this.snapshot.pending > 0 ? `${statusText(states.status, states.dof)}, updating` : statusText(states.status, states.dof),
+      status: this.statusLine(states),
       pending: this.snapshot.pending,
       notice: this.noticeText(states.status),
       valueBox: this.tool?.valueBox?.() ?? null,
@@ -385,6 +385,12 @@ export class SketchSession {
   }
 
   /** The deferred-relation notice and the size notice, joined. The size notice needs the solver to be missing. */
+  private statusLine(states: SketchSnapshot['states']): string {
+    const empty = emptyStatus(this.snapshot.entities.length, states.status);
+    const base = empty ?? statusText(states.status, states.dof);
+    return this.snapshot.pending > 0 && !empty ? `${base}, updating` : base;
+  }
+
   private noticeText(status: SketchSnapshot['states']['status']): string | null {
     const parts: string[] = [];
     if (this.notice) parts.push(this.notice);
@@ -528,6 +534,11 @@ export class SketchSession {
     const box = v.valueBox ? `${v.valueBox.id}:${v.valueBox.error ?? ''}:${v.valueBox.text}` : '';
     return [v.mode, v.stage, v.hint, v.error ?? '', hud, v.selection.join(','), v.dragging, v.snapLabel, v.hover ?? '', v.status, v.notice ?? '', box].join('|');
   }
+}
+
+/** An empty sketch says so, rather than "Fully constrained". Real solver outcomes (failed, not converged) keep their text. */
+function emptyStatus(entities: number, status: SketchSnapshot['states']['status']): string | null {
+  return entities === 0 && (status === 'fully' || status === 'under') ? 'Empty sketch' : null;
 }
 
 function statusText(status: SketchSnapshot['states']['status'], dof: number | null): string {
