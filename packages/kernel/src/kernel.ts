@@ -92,6 +92,9 @@ export interface KernelOptions {
   wasm?: string | URL | ArrayBuffer | Uint8Array;
 }
 
+/** The angular deflection (radians) used when a caller gives none: occt-wasm's documented meshing default (TessellateOptions). */
+const DEFAULT_STL_ANGULAR = 0.5;
+
 export class Kernel {
   readonly #occt: OcctAdapter;
 
@@ -443,8 +446,39 @@ export class Kernel {
     return s.keep(this.#occt.importStep(text));
   }
 
-  exportStl(body: Handle, linearDeflection: number): Uint8Array {
-    return this.#occt.exportStl(body, length('exportStl', 'linearDeflection', linearDeflection));
+  exportStl(body: Handle, linearDeflection: number, angularDeflection = DEFAULT_STL_ANGULAR): Uint8Array {
+    return this.exportStlParts([body], linearDeflection, angularDeflection);
+  }
+
+  /**
+   * Several bodies as one binary STL, in millimetres. Each body is copied and triangulated at the given linear and
+   * angular deflection, so the file does not depend on what was meshed before (the writer would reuse a finer mesh).
+   * The copies are joined in a compound for the writer only: they are not fused, so each keeps its own closed surface,
+   * and overlapping bodies stay as separate shells.
+   */
+  exportStlParts(bodies: readonly Handle[], linearDeflection: number, angularDeflection = DEFAULT_STL_ANGULAR): Uint8Array {
+    if (bodies.length === 0) throw invalid('exportStl', 'there are no bodies to export');
+    const lin = length('exportStl', 'linearDeflection', linearDeflection);
+    if (!(angularDeflection > 0 && angularDeflection < Math.PI)) {
+      throw invalid('exportStl', `angularDeflection must be in (0, PI), got ${angularDeflection}`);
+    }
+    return this.scoped((s) => {
+      const meshed = bodies.map((b) => {
+        const copy = s.own(this.#occt.copy(b));
+        this.#occt.meshForExport(copy, lin, angularDeflection);
+        return copy;
+      });
+      return this.#occt.exportStl(meshed.length === 1 ? meshed[0]! : s.own(this.#occt.compound(meshed)), lin);
+    });
+  }
+
+  /**
+   * Several parts as one STEP file in millimetres (see OcctAdapter.exportStepParts). Each part is named after its name,
+   * and the file's top product takes `productName`.
+   */
+  exportStepParts(parts: readonly { handle: Handle; name: string }[], productName: string): string {
+    if (parts.length === 0) throw invalid('exportStep', 'there are no bodies to export');
+    return this.scoped((s) => this.#occt.exportStepParts(parts, productName, parts.length > 1 ? s.own(this.#occt.compound([])) : undefined));
   }
 
   importStl(bytes: Uint8Array, s: Scope): Handle {

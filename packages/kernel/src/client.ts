@@ -171,6 +171,16 @@ export class KernelClient implements GeometryKernel {
    * detached in this thread afterwards. A view into a larger buffer is copied first, so the rest of that
    * buffer stays usable.
    */
+  /** Several bodies as one binary STL (every body kept, not fused), triangulated at the given deflections. Millimetres. */
+  exportStlParts(tokens: readonly ShapeToken[], linearDeflection: number, angularDeflection: number, options: CallOptions = {}): Promise<Uint8Array> {
+    return this.#call('exportStlParts', [[...tokens], linearDeflection, angularDeflection], options);
+  }
+
+  /** Several parts as one STEP text in millimetres, each named, under a top product named `productName`. */
+  exportStepParts(parts: readonly { token: ShapeToken; name: string }[], productName: string, options: CallOptions = {}): Promise<string> {
+    return this.#call('exportStepParts', [parts.map((p) => ({ token: p.token, name: p.name })), productName], options);
+  }
+
   importStl(bytes: Uint8Array, options: CallOptions = {}): Promise<ShapeToken> {
     // A SharedArrayBuffer cannot be transferred, and a view into a larger buffer must not detach it: copy both.
     const whole = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength && !(bytes.buffer instanceof SharedArrayBuffer);
