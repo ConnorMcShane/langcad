@@ -240,7 +240,8 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     if (timer.current) clearTimeout(timer.current);
     seq.current++;
     if (!result.ok) {
-      setSubmitError(result.message);
+      // A field error already says it beside its field; the submit line repeats it only for a message no field shows.
+      if (!Object.values(errors).includes(result.message)) setSubmitError(result.message);
       return;
     }
     setBusyOk(true);
