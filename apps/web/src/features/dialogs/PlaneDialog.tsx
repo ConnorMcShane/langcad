@@ -13,6 +13,7 @@ import { workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
 import { closePlaneDialog } from './dialog-session';
+import { clearViewOfDialog, keepViewOfDialog } from './dialog-view';
 import { ScalarField, TextField } from './fields';
 import { baseChoices, baseKey, distanceExpr, readDistance } from './plane-form';
 
@@ -81,6 +82,14 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
   // Leaving the dialog by any way discards its preview.
   useEffect(() => () => modelling.discardPreview(), []);
 
+  // The plane dialog picks faces: the view moves clear of its box when the part is under it (as the hole dialog does).
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => clearViewOfDialog('plane-dialog-box'));
+    return () => cancelAnimationFrame(frame);
+    // Opened once per dialog session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // A flat face is picked in the view: only faces are picked while this waits, and the first face that can take a plane
   // becomes the base. The filters are put back when the pick ends.
   useEffect(() => {
@@ -132,6 +141,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
   };
   const done = (featureId: string | null) => {
     setBusy(false);
+    keepViewOfDialog();
     closePlaneDialog();
     if (featureId) workspaceStore.getState().setFeatureSelection(featureId);
   };

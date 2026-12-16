@@ -148,6 +148,20 @@ const PICK_INDEX_TIMEOUT_MS = 30_000;
  * catalog, and each body is added, replaced or removed on its own. Call
  * dispose() to release everything.
  */
+
+/** True when two orbit states are the same view (target, direction and distance), within a tiny tolerance. */
+function sameOrbit(a: OrbitState, b: OrbitState): boolean {
+  const e = 1e-6;
+  return (
+    Math.abs(a.target[0] - b.target[0]) < e &&
+    Math.abs(a.target[1] - b.target[1]) < e &&
+    Math.abs(a.target[2] - b.target[2]) < e &&
+    Math.abs(a.azimuth - b.azimuth) < e &&
+    Math.abs(a.polar - b.polar) < e &&
+    Math.abs(a.distance - b.distance) < e
+  );
+}
+
 export class SceneViewport {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
@@ -168,6 +182,8 @@ export class SceneViewport {
   private readonly occluders: OccluderScene = occluderOver(() => this.readyBvhs());
   /** Distance along a ray to the nearest offset plane it crosses, or null. Set by the offset plane view. */
   private offsetPlanePick: ((origin: Vec3, dir: Vec3) => number | null) | null = null;
+  /** The view before the last dialog move, and where that move took it. Null when none is pending. */
+  private dialogView: { from: OrbitState; to: OrbitState } | null = null;
   private readonly scratchForward = new Vector3();
   private readonly ndc = new Vector2();
   private readonly viewProj = new Matrix4();
@@ -361,6 +377,7 @@ export class SceneViewport {
    */
   clearLeftOf(leftPx: number): boolean {
     if (this.disposed) return false;
+    this.dialogView = null;
     let min: [number, number, number] | null = null;
     let max: [number, number, number] | null = null;
     for (const rec of this.bodies.values()) {
@@ -397,8 +414,28 @@ export class SceneViewport {
       state.target[1] - right.y * step,
       state.target[2] - right.z * step,
     ];
-    this.animateCameraTo({ ...state, target: target as typeof state.target });
+    const moved = { ...state, target: target as typeof state.target };
+    this.dialogView = { from: this.rig.destination, to: moved };
+    this.animateCameraTo(moved);
     return true;
+  }
+
+  /**
+   * Puts the view back where it was before clearLeftOf moved it, if the user has not moved it since. Returns true when a
+   * move back began. Used when a dialog that moved the view is cancelled. The record is used once.
+   */
+  restoreDialogView(): boolean {
+    const rec = this.dialogView;
+    this.dialogView = null;
+    if (!rec || this.disposed) return false;
+    if (!sameOrbit(this.rig.destination, rec.to)) return false;
+    this.animateCameraTo(rec.from);
+    return true;
+  }
+
+  /** Forgets the view move of a dialog that was kept (its OK), so a later cancel does not undo it. */
+  forgetDialogView(): void {
+    this.dialogView = null;
   }
 
   /** Schedules a frame. Overlays call this after their content changes. */
