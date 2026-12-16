@@ -1,10 +1,13 @@
 // Sketch planes on a flat face of a body. Pure data in, pure data out: no kernel, no solver, no UI.
 //
-// Frame rule. A sketch must not flip or spin when its part is resized, so every choice below depends on the face's
-// plane and never on its extent:
+// Frame rule. A sketch must not flip or spin when its part is resized or turned, so every choice below is fixed when
+// the sketch is placed and stored in the plane reference:
 //   normal  n  = the face's outward unit normal, as the kernel reports it (the solid lies on the other side).
-//   xDir       = the world axis X, Y or Z whose projection onto the face plane is longest, projected and normalised.
-//                On a tie the first of X, Y, Z wins. A resize keeps n, so xDir does not change.
+//   xAxis      = the world axis X, Y or Z that gives the x direction. It is chosen once, when the sketch is placed: the axis
+//                whose projection onto the face plane is longest (on a tie, the first of X, Y, Z). It is stored in the plane
+//                reference as a world axis, not a vector, so it cannot change later. A reference without a stored axis
+//                (an older one) takes the longest projection of the face's current normal instead.
+//   xDir       = the stored axis projected onto the face plane and normalised.
 //   origin     = the foot of the perpendicular from the model origin onto the face plane. A resize in x or y leaves it
 //                where it was. A change of height moves it along n, with the face.
 //   y          = n x xDir (ADR-006), so the frame is right-handed: xDir x y = n.
@@ -16,28 +19,34 @@
 // every regeneration the key must match exactly (or match an alias from a merge). Nothing else is accepted:
 //   - no fingerprint fallback: a face whose key has gone is lost, never replaced by a face that looks similar;
 //   - a face whose key names several pieces (a split) is ambiguous, never one of the pieces;
-//   - a curved face is refused, and so is a flat face whose outward normal has turned (the key now names another face).
+//   - a curved face is refused; so is a face that has turned more than TURN_LIMIT_DEGREES from where it was picked (the
+//     key still names it, but it has become too different to trust); and so is a stored axis whose projection has become
+//     shorter than SHORTEST_AXIS_PROJECTION, because the direction on the face is then no longer reliable.
 // Each refusal is a plain sentence, for the sketch's error state and for the interface.
 
 import type { PlaneFrame, V3 } from '../contracts/kernel';
 import { SPLIT_SEPARATOR, topoRefTo, type TrackedShape, type TrackedSubshape } from '../provenance/provenance';
-import type { Id, PlaneRef, TopoRef } from '../schema/types';
+import type { Id, PlaneRef, TopoRef, WorldAxis } from '../schema/types';
 
 export type FacePlaneRef = Extract<PlaneRef, { readonly kind: 'face' }>;
 
-export const FACE_ISSUE_CODES = ['FACE_LOST', 'FACE_AMBIGUOUS', 'FACE_NOT_FLAT', 'FACE_CHANGED'] as const;
+export const FACE_ISSUE_CODES = ['FACE_LOST', 'FACE_AMBIGUOUS', 'FACE_NOT_FLAT', 'FACE_CHANGED', 'FACE_AXIS_TOO_SHORT'] as const;
 export type FaceIssueCode = (typeof FACE_ISSUE_CODES)[number];
 
-/** Cosine below which a stored outward normal and the current one count as different directions. */
-const SAME_DIRECTION = 1 - 1e-6;
+/** A face whose outward normal has turned by more than this, from the one it had when picked, is no longer the same face. */
+export const TURN_LIMIT_DEGREES = 60;
+const TURN_LIMIT_COS = Math.cos((TURN_LIMIT_DEGREES * Math.PI) / 180);
+/** The stored axis must still project onto the face at least this long (unit length is 1). */
+export const SHORTEST_AXIS_PROJECTION = 0.5;
 /** Projections closer than this count as equal, so the tie rule decides. */
 const TIE = 1e-9;
 
-const WORLD_AXES: readonly V3[] = [
-  [1, 0, 0],
-  [0, 1, 0],
-  [0, 0, 1],
-];
+const AXIS_VECTOR: Readonly<Record<WorldAxis, V3>> = {
+  X: [1, 0, 0],
+  Y: [0, 1, 0],
+  Z: [0, 0, 1],
+};
+const AXIS_ORDER: readonly WorldAxis[] = ['X', 'Y', 'Z'];
 
 function dot(a: V3, b: V3): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -49,24 +58,40 @@ function unit(v: V3): V3 {
   return [v[0] / len, v[1] / len, v[2] / len];
 }
 
+/** A world axis projected onto the plane with unit normal `n`: its vector and its length. */
+export function projectedAxis(axis: WorldAxis, n: V3): { readonly vec: V3; readonly length: number } {
+  const e = AXIS_VECTOR[axis];
+  const d = dot(e, n);
+  const vec: V3 = [e[0] - d * n[0], e[1] - d * n[1], e[2] - d * n[2]];
+  return { vec, length: Math.hypot(vec[0], vec[1], vec[2]) };
+}
+
 /**
- * The frame of a flat face from a point on it and its outward normal. The point may be the face's centroid: the
- * centroid of a planar region lies in its plane. Pure: the same plane always gives the same frame.
+ * The world axis whose projection onto the plane with normal `normal` is longest. On a tie the first of X, Y, Z wins.
+ * Used once, when a sketch is placed, and for references that have no stored axis.
  */
-export function frameOnFace(pointOnPlane: V3, outwardNormal: V3): PlaneFrame {
-  const n = unit(outwardNormal);
-  let xDir: V3 | undefined;
+export function chooseXAxis(normal: V3): WorldAxis {
+  const n = unit(normal);
+  let best: WorldAxis = AXIS_ORDER[0]!;
   let longest = -1;
-  for (const axis of WORLD_AXES) {
-    const d = dot(axis, n);
-    const p: V3 = [axis[0] - d * n[0], axis[1] - d * n[1], axis[2] - d * n[2]];
-    const len = Math.hypot(p[0], p[1], p[2]);
-    if (len > longest + TIE) {
-      longest = len;
-      xDir = p;
+  for (const axis of AXIS_ORDER) {
+    const { length } = projectedAxis(axis, n);
+    if (length > longest + TIE) {
+      longest = length;
+      best = axis;
     }
   }
-  const x = unit(xDir!);
+  return best;
+}
+
+/**
+ * The frame of a flat face from a point on it, its outward normal and the x axis. The point may be the face's centroid:
+ * the centroid of a planar region lies in its plane. Pure: the same inputs always give the same frame.
+ */
+export function frameOnFace(pointOnPlane: V3, outwardNormal: V3, xAxis?: WorldAxis): PlaneFrame {
+  const n = unit(outwardNormal);
+  const axis = xAxis ?? chooseXAxis(n);
+  const x = unit(projectedAxis(axis, n).vec);
   // The foot of the origin on the plane: the plane is { p : p . n = c } with c = pointOnPlane . n, and origin = c n.
   const c = dot(pointOnPlane, n);
   return { origin: [c * n[0], c * n[1], c * n[2]], xDir: x, normal: n };
@@ -92,21 +117,23 @@ export const FACE_MESSAGES = {
   lost: 'The face this sketch was placed on no longer exists. An earlier change removed it. Undo that change, or place the sketch on another face.',
   ambiguous: 'The face this sketch was placed on has been split into several faces, so it is not clear which one the sketch means. Place the sketch on the face again.',
   notFlat: (geom: string): string => `This sketch is on a curved face (${describeCurved(geom)}), and a sketch needs a flat face. Place it on a flat face instead.`,
-  changed: 'The face this sketch was placed on now faces another way, so it is no longer the same face. Place the sketch on the face again.',
+  changed: `The face this sketch was placed on has turned more than ${TURN_LIMIT_DEGREES} degrees, or now faces the other way, so it is no longer treated as the same face. Place the sketch on the face again.`,
+  axisTooShort: 'The face this sketch was placed on has turned so far that the sketch\'s direction on it is no longer reliable. Place the sketch on the face again.',
   notInBody: 'That face is not part of this body.',
   sharedName: 'Two faces of this body share one name, so the sketch cannot tell them apart.',
   noDirection: 'The kernel did not report the direction of this face.',
 } as const;
 
 export type FaceResolution =
-  | { readonly ok: true; readonly face: TrackedSubshape; readonly frame: PlaneFrame }
+  | { readonly ok: true; readonly face: TrackedSubshape; readonly frame: PlaneFrame; readonly xAxis: WorldAxis }
   | { readonly ok: false; readonly code: FaceIssueCode; readonly message: string };
 
 /**
  * Finds the face a stored reference names, by provenance key only, and checks that it is still the same flat face. Never
- * chooses between candidates: anything other than one exact match is a refusal.
+ * chooses between candidates: anything other than one exact match is a refusal. `xAxis` is the axis stored when the
+ * sketch was placed; without it the x direction follows the face's current normal.
  */
-export function resolveFaceForSketch(ref: TopoRef, body: TrackedShape): FaceResolution {
+export function resolveFaceForSketch(ref: TopoRef, body: TrackedShape, xAxis?: WorldAxis): FaceResolution {
   const faces = body.items.filter((i) => i.kind === 'face');
   const exact = faces.filter((i) => i.key === ref.key);
   let found: TrackedSubshape | undefined;
@@ -126,17 +153,22 @@ export function resolveFaceForSketch(ref: TopoRef, body: TrackedShape): FaceReso
   if (geom !== 'plane') return { ok: false, code: 'FACE_NOT_FLAT', message: FACE_MESSAGES.notFlat(geom) };
   const now = found.fingerprint.axis;
   if (!now || !(Math.hypot(now[0], now[1], now[2]) > 0)) return { ok: false, code: 'FACE_NOT_FLAT', message: FACE_MESSAGES.noDirection };
+  const normal = unit(now);
   const before = ref.fingerprint.axis;
-  if (before && Math.hypot(before[0], before[1], before[2]) > 0 && dot(unit(before), unit(now)) < SAME_DIRECTION) {
+  if (before && Math.hypot(before[0], before[1], before[2]) > 0 && dot(unit(before), normal) < TURN_LIMIT_COS) {
     return { ok: false, code: 'FACE_CHANGED', message: FACE_MESSAGES.changed };
   }
-  return { ok: true, face: found, frame: frameOnFace(found.fingerprint.centroid, now) };
+  const axis = xAxis ?? chooseXAxis(normal);
+  if (projectedAxis(axis, normal).length < SHORTEST_AXIS_PROJECTION) {
+    return { ok: false, code: 'FACE_AXIS_TOO_SHORT', message: FACE_MESSAGES.axisTooShort };
+  }
+  return { ok: true, face: found, frame: frameOnFace(found.fingerprint.centroid, normal, axis), xAxis: axis };
 }
 
 export type FaceSketchOffer =
   | {
       readonly ok: true;
-      /** The plane to store in a sketch feature. It names the body and the face's provenance key, never a kernel index. */
+      /** The plane to store in a sketch feature. It names the body, the face's provenance key and the chosen x axis. */
       readonly plane: FacePlaneRef;
       /** The frame the sketch will have, as the rule above gives it now. */
       readonly frame: PlaneFrame;
@@ -152,7 +184,8 @@ export type FaceSketchOffer =
 /**
  * For the interface: can a sketch go on this picked face, what is the stable reference, and what is the frame. `body`
  * is the body state the user picked on (its id and tracked sub-shapes); `faceIndex` is the picked face's position.
- * The offer is only made when the reference it returns resolves to the same face right now.
+ * The x axis is chosen here, once, and stored in the reference. The offer is only made when that reference resolves to
+ * the same face right now.
  */
 export function sketchOnFace(body: { readonly bodyId: Id; readonly tracked: TrackedShape }, faceIndex: number): FaceSketchOffer {
   const item = body.tracked.items.find((i) => i.kind === 'face' && i.index === faceIndex);
@@ -161,10 +194,13 @@ export function sketchOnFace(body: { readonly bodyId: Id; readonly tracked: Trac
     return { ok: false, code: 'SHARED_NAME', reason: FACE_MESSAGES.sharedName };
   }
   if (item.fingerprint.geom !== 'plane') return { ok: false, code: 'FACE_NOT_FLAT', reason: FACE_MESSAGES.notFlat(item.fingerprint.geom) };
+  const normal = item.fingerprint.axis;
+  if (!normal || !(Math.hypot(normal[0], normal[1], normal[2]) > 0)) return { ok: false, code: 'FACE_NOT_FLAT', reason: FACE_MESSAGES.noDirection };
   const ref = topoRefTo(body.tracked, 'face', faceIndex);
   if (!ref) return { ok: false, code: 'NOT_IN_BODY', reason: FACE_MESSAGES.notInBody };
-  const check = resolveFaceForSketch(ref, body.tracked);
+  const xAxis = chooseXAxis(normal);
+  const check = resolveFaceForSketch(ref, body.tracked, xAxis);
   if (!check.ok) return { ok: false, code: check.code, reason: check.message };
-  const plane: FacePlaneRef = { kind: 'face', target: body.bodyId, face: ref };
+  const plane: FacePlaneRef = { kind: 'face', target: body.bodyId, face: ref, xAxis };
   return { ok: true, plane, frame: check.frame, faceKey: item.key };
 }

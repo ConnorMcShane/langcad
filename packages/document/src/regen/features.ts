@@ -132,7 +132,7 @@ export function planeFrame(plane: PlaneRef, ctx: EvalContext): PlaneFrame {
 function faceSketchFrame(plane: FacePlaneRef, ctx: EvalContext): PlaneFrame {
   const body = ctx.bodyFor(plane.target);
   if (!body) throw fail('NO_TARGET_BODY', `body ${plane.target} is not available, so the face cannot be found`);
-  const r = resolveFaceForSketch(plane.face, body.tracked);
+  const r = resolveFaceForSketch(plane.face, body.tracked, plane.xAxis);
   if (!r.ok) throw new FeatureFailure({ state: 'error', code: r.code, message: r.message });
   return r.frame;
 }

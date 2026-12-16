@@ -9,7 +9,7 @@ export { DocumentStore, syncInto, type DocumentPreview, type DocumentStoreOption
 export { DocumentHistory, type Preview, type Transaction, type TransactionOrigin } from './store/history';
 
 export * from './edit/commands';
-export { sketchOnFace, resolveFaceForSketch, frameOnFace, FACE_ISSUE_CODES, FACE_MESSAGES, type FaceSketchOffer, type FaceResolution, type FaceIssueCode, type FacePlaneRef } from './regen/face-plane';
+export { sketchOnFace, resolveFaceForSketch, frameOnFace, chooseXAxis, projectedAxis, FACE_ISSUE_CODES, FACE_MESSAGES, TURN_LIMIT_DEGREES, SHORTEST_AXIS_PROJECTION, type FaceSketchOffer, type FaceResolution, type FaceIssueCode, type FacePlaneRef } from './regen/face-plane';
 export { renameParameter, deleteParameter, unusedParameters, parameterUsage, dependencyListing, parameterNameIssue, parameterCycle, chainText, rangeIssue, type ParameterUsage, type DependencyEdge } from './params/parameters';
 
 export { Regenerator, type RegenOptions, type RegeneratorDeps, type RegenResult, type RegenRun, type RegenStats, type FeatureState, type BodyState, type RefIssue, type SketchOutput } from './regen';

@@ -39,10 +39,17 @@ export type OriginPlane = 'XY' | 'YZ' | 'XZ';
  * and `face` is the stable reference to the face (see regen/face-plane.ts for the frame rule and the failure states).
  * The body is named so that the dependency graph orders the sketch after every feature that changes that body.
  */
+/** One of the world axes. A sketch on a face stores which axis gives its x direction (see regen/face-plane.ts). */
+export type WorldAxis = 'X' | 'Y' | 'Z';
+
 export type PlaneRef =
   | { readonly kind: 'origin'; readonly plane: OriginPlane }
   | { readonly kind: 'referencePlane'; readonly featureId: Id }
-  | { readonly kind: 'face'; readonly target: Id; readonly face: TopoRef };
+  /**
+   * `xAxis`, when stored, is the world axis chosen when the sketch was placed. It keeps the x direction from changing
+   * when the face turns. Absent (older references), the x direction is found from the face's current normal.
+   */
+  | { readonly kind: 'face'; readonly target: Id; readonly face: TopoRef; readonly xAxis?: WorldAxis };
 
 export type PointRole = 'self' | 'start' | 'end' | 'center';
 

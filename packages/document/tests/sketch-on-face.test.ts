@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { addFeature, editFeature, moveFeature, setRollback } from '../src/edit/commands';
 import { Regenerator, type RegenResult } from '../src/regen';
-import { sketchOnFace, resolveFaceForSketch, frameOnFace, type FaceSketchOffer } from '../src/regen/face-plane';
+import { chooseXAxis, sketchOnFace, resolveFaceForSketch, frameOnFace, type FacePlaneRef, type FaceSketchOffer } from '../src/regen/face-plane';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument, setParamExpr } from '../src/testing/fixtures';
 import { buildGraph, directDependents } from '../src/graph/graph';
@@ -416,7 +416,7 @@ describe('the query: can a sketch go on a picked face', () => {
     expect(offer.plane.target).toBe('f2');
     expect(offer.plane.face.key).toBe('f2/cap:top');
     expect(offer.plane.face.featureId).toBe('f2');
-    expect(Object.keys(offer.plane)).toEqual(['kind', 'target', 'face']);
+    expect(Object.keys(offer.plane)).toEqual(['kind', 'target', 'face', 'xAxis']);
     expect(Object.keys(offer.plane.face)).not.toContain('index');
     expect(offer.faceKey).toBe('f2/cap:top');
     // The offer's reference resolves to the same face on the body it was made from.
@@ -504,5 +504,90 @@ describe('save, load and undo round-trip a sketch on a face', () => {
     expect(migrateDocument(doc).features.length).toBe(doc.features.length);
     const run = await newRegen().regenerate(doc, { generation: 1 });
     expect(run.current.status).toBe('ok');
+  });
+});
+
+// ---------- the x axis is chosen once, when the sketch is placed, and kept (P3-07a part 1) ----------
+
+describe('the x axis is chosen when the sketch is placed and stored, so a turning face does not spin the sketch', () => {
+  /** A one-face body whose only face has this outward normal. */
+  function oneFace(normal: V3, key = 'K'): TrackedShape {
+    return {
+      items: [
+        {
+          kind: 'face',
+          index: 0,
+          key,
+          createdBy: 'b',
+          fingerprint: { type: 'face', geom: 'plane', area: 100, centroid: [0, 0, 0], axis: [...normal] as [number, number, number] },
+        },
+      ],
+      aliases: new Map(),
+    };
+  }
+  // A face whose normal has no X component: n = (0.6, 0.8 cos p, 0.8 sin p). Its projections of Y and Z cross at p = 45 degrees.
+  const placedNormal: V3 = [0.6, 0.8 * Math.cos(Math.PI / 6), 0.8 * Math.sin(Math.PI / 6)];
+  const turnedNormal: V3 = [0.6, 0.8 * Math.cos(Math.PI / 3), 0.8 * Math.sin(Math.PI / 3)];
+
+  it('the placed face gets the axis with the longest projection, and that choice is stored in the plane', () => {
+    expect(chooseXAxis(placedNormal)).toBe('Z');
+    const offer = sketchOnFace({ bodyId: 'b', tracked: oneFace(placedNormal) }, 0);
+    expect(offer.ok).toBe(true);
+    if (!offer.ok) throw new Error('unreachable');
+    expect(offer.plane.xAxis).toBe('Z');
+    expect(Object.keys(offer.plane)).toEqual(['kind', 'target', 'face', 'xAxis']);
+  });
+
+  it('after the face turns past the default crossover, the sketch keeps the stored axis: the x direction does not change', () => {
+    const offer = sketchOnFace({ bodyId: 'b', tracked: oneFace(placedNormal) }, 0);
+    if (!offer.ok) throw new Error(offer.reason);
+    // Without a stored axis the rule would now pick Y: the sketch would turn by 90 degrees.
+    expect(chooseXAxis(turnedNormal)).toBe('Y');
+
+    const later = resolveFaceForSketch(offer.plane.face, oneFace(turnedNormal), offer.plane.xAxis);
+    expect(later.ok).toBe(true);
+    if (!later.ok) throw new Error('unreachable');
+    // The x direction is the Z axis projected onto the turned face, not the Y axis.
+    const [nx, ny, nz] = turnedNormal as [number, number, number];
+    const zProj = [-nz * nx, -nz * ny, 1 - nz * nz];
+    const len = Math.hypot(zProj[0]!, zProj[1]!, zProj[2]!);
+    for (let i = 0; i < 3; i++) expect(later.frame.xDir[i]).toBeCloseTo(zProj[i]! / len, 9);
+    expect(later.xAxis).toBe('Z');
+  });
+
+  it('a stored axis whose projection has become too short is refused with a sentence, not used', () => {
+    // The stored direction is +Z. This face turned until it is nearly parallel to Z: the Z projection is only 0.4 long.
+    const steep: V3 = [0.4, 0, Math.sqrt(1 - 0.16)];
+    const stored = { kind: 'face' as const, target: 'b', face: { featureId: 'b', type: 'face' as const, key: 'K', fingerprint: { type: 'face' as const, geom: 'plane', centroid: [0, 0, 0] as V3, axis: [0, 0, 1] as V3 }, cardinality: 'one' as const } };
+    const r = resolveFaceForSketch(stored.face, oneFace(steep), 'Z');
+    expect(r).toMatchObject({ ok: false, code: 'FACE_AXIS_TOO_SHORT' });
+    if (!r.ok) expect(r.message).toMatch(/no longer reliable/);
+  });
+
+  it('a face turned more than 60 degrees from where it was picked is refused as changed', () => {
+    const top: V3 = [0, 0, 1];
+    const sideways: V3 = [1, 0, 0];
+    const stored = { featureId: 'b', type: 'face' as const, key: 'K', fingerprint: { type: 'face' as const, geom: 'plane', centroid: [0, 0, 0] as V3, axis: top }, cardinality: 'one' as const };
+    expect(resolveFaceForSketch(stored, oneFace(sideways), 'X')).toMatchObject({ ok: false, code: 'FACE_CHANGED' });
+    // A 23 degree turn is the same face.
+    expect(resolveFaceForSketch(stored, oneFace(turnedNormal), 'Z').ok).toBe(true);
+  });
+
+  it('a sketch on a real top face stores X, and its boss is still placed and sized as before', async () => {
+    const top = offerOn((await newRegen().regenerate(block(), { generation: 0 })).current, 'f2', 'f2/cap:top');
+    expect(top.plane.xAxis).toBe('X');
+    const regen = newRegen();
+    const doc = withFeatures(block(), [circleSketch('sf', top.plane, 20, 10, 5), extrudeCircle('fb', 'sf', '5 mm', 'join', 'f2')]);
+    const run = await regen.regenerate(doc, { generation: 1 });
+    expect(run.current.features.get('fb')).toEqual({ state: 'ok' });
+    expect(volumeOf(kernel, run.current.bodies.get('f2')!.token)).toBeCloseTo(8000 + 25 * PI * 5, 2);
+  });
+
+  it('a stored axis is what the rebuild uses: a sketch stored with Y gets the Y direction on the real top face', async () => {
+    const top = offerOn((await newRegen().regenerate(block(), { generation: 0 })).current, 'f2', 'f2/cap:top');
+    const yFirst: FacePlaneRef = { ...top.plane, xAxis: 'Y' };
+    const run = await newRegen().regenerate(withFeatures(block(), [circleSketch('sy', yFirst, 20, 10, 5)]), { generation: 1 });
+    expect(run.current.features.get('sy')).toEqual({ state: 'ok' });
+    expectFrame(run.current.sketches.get('sy')!.frame, [0, 0, 10], [0, 1, 0], [0, 0, 1]);
   });
 });
