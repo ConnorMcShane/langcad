@@ -191,6 +191,8 @@ export class ProjectController {
   private persistenceRequested = false;
   /** The notice shown while autosave is failing, so that it is not repeated on every retry. */
   private failureNoticeId: number | null = null;
+  /** Work typed into the unprotected document, kept until storage works and it can be saved as its own project. */
+  private unprotectedWork: string | null = null;
   /** Why the project is not protected in modes other than writer. */
   private reason: string | null = null;
   private readonly fileExtension: string;
@@ -264,6 +266,8 @@ export class ProjectController {
   }
 
   private async boot(): Promise<void> {
+    // Work typed into the unprotected document (after a failed start) is kept, and never replaced by a load.
+    if (this.current === null && this.state.mode === 'unprotected' && this.isDirty()) this.unprotectedWork = this.currentText();
     this.patch({ mode: 'starting', slow: false });
     this.clearBootRetry();
     this.slowTimer = this.deps.clock.setTimer(() => {
@@ -282,6 +286,23 @@ export class ProjectController {
     }
     this.patch({ storageAvailable: true });
     this.bootAttempts = 0;
+
+    if (this.unprotectedWork !== null) {
+      // The work made while unprotected becomes its own project, with its own copy. The saved project is not loaded over it.
+      const work = this.unprotectedWork;
+      const made = await this.resolveTarget({ kind: 'file', text: work });
+      if (!made.ok) return void (await this.enterUnprotected(this.storageReason(made.error), ['retry'], true));
+      const shown = await this.activate(made.value);
+      if (!shown.ok) return void (await this.enterUnprotected(this.storageReason(shown.error), ['retry'], true));
+      this.unprotectedWork = null;
+      const name = this.deps.modelling.getState().document.name;
+      this.notify(
+        'info',
+        `The work you made while the project could not be opened is kept as its own project, "${name}", with its own copy. Your earlier project is still under Open.`,
+        ['open'],
+      );
+      return;
+    }
 
     let missing = false;
     const last = this.deps.lastProject.get();
@@ -778,6 +799,11 @@ export class ProjectController {
     });
   }
 
+  /** Recomputes the status words. Called when something outside the project layer changes, such as a sketch. */
+  refreshStatus(): void {
+    this.refresh();
+  }
+
   dismissNotice(id: number): void {
     this.patch({ notices: this.state.notices.filter((n) => n.id !== id) });
   }
@@ -1103,7 +1129,7 @@ export class ProjectController {
     }
     cur.controller = attached.value;
     cur.unbind = this.deps.bindLifecycle?.(attached.value) ?? null;
-    // Each change of a small document goes to the synchronous journal at once, so a crash loses at most that change.
+    // Each change of a small document goes to the synchronous journal at once, so closing or crashing a tab loses at most that change. A whole-browser kill can still lose the last edits, because browsers flush their storage lazily: the autosave bound of 3 s is the most the app can promise.
     const unjournal = source.subscribe(() => {
       const controller = cur.controller;
       if (controller && this.deps.modelling.documentSource().serialize(this.nowIso()).length <= this.journalLimit) controller.journalNow();
@@ -1237,7 +1263,8 @@ export class ProjectController {
   private async enterUnprotected(reason: string, actions: NoticeAction[], keepDocument = false): Promise<void> {
     this.current = null;
     this.reason = reason;
-    if (!keepDocument) {
+    // Work typed into the document is never replaced by a blank one.
+    if (!keepDocument && !this.isDirty()) {
       const text = this.blankText(this.deps.modelling.getState().document.id ?? 'untitled', UNTITLED_NAME);
       const loaded = await this.load(text);
       if (loaded.ok) this.baseline = this.deps.modelling.documentSource().revision;
@@ -1309,7 +1336,7 @@ export class ProjectController {
     const autosave: AutosaveState | null = cur?.controller?.current ?? null;
     const mode = this.state.mode;
     const failure = autosave?.status === 'failed' ? autosave.reason : null;
-    const status = statusView({
+    const computed = statusView({
       mode,
       dirty,
       saving: this.state.saving,
@@ -1318,6 +1345,8 @@ export class ProjectController {
       autosaveStored: autosave?.status === 'saved',
       reason: this.reason,
     });
+    // A changed sketch is not in the saved file: plain "Saved" would say otherwise.
+    const status = computed.kind === 'saved' && this.sketchUnfinished() ? { ...computed, text: 'Saved, except the open sketch' } : computed;
     const reason = mode === 'writer' || mode === 'starting' ? (failure ? notProtectedReason(failure) : null) : this.reason;
     const dirtyChanged = dirty !== this.state.dirty;
     const statusChanged = status.text !== this.state.status.text || status.kind !== this.state.status.kind;

@@ -284,6 +284,16 @@ export class SketchModeManager {
     return this.controller?.planeToPixel(p) ?? null;
   }
 
+  /**
+   * True when the open sketch has changes that are not in the document: a new sketch with entities, or an existing sketch
+   * that was changed since it was opened. An existing sketch opened and left alone has none.
+   */
+  hasUnsavedWork(): boolean {
+    const host = this.host;
+    if (!host) return false;
+    return host.info.isNew ? host.snapshot().entities.length > 0 : host.changedSinceStart();
+  }
+
   /** The host's snapshot, for tests and debugging. */
   snapshot() {
     return this.host?.snapshot() ?? null;

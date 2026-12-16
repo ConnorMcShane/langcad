@@ -85,7 +85,8 @@ async function launchOwnBrowser(profile: string): Promise<{ child: ChildProcess;
   const child = spawn(
     chromium.executablePath(),
     ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--window-size=1280,800', 'about:blank'],
-    { stdio: 'ignore' },
+    // Its own process group, so that its helper processes can be ended with it, by this one process id.
+    { stdio: 'ignore', detached: true },
   );
   const portFile = join(profile, 'DevToolsActivePort');
   const deadline = Date.now() + 30_000;
@@ -98,12 +99,31 @@ async function launchOwnBrowser(profile: string): Promise<{ child: ChildProcess;
   return { child, browser };
 }
 
-/** SIGKILL to the one process this test launched, and the wait for it to be gone. */
-async function killLaunched(child: ChildProcess): Promise<void> {
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  const gone = new Promise<void>((resolve) => child.once('exit', () => resolve()));
-  child.kill('SIGKILL');
-  await gone;
+/** True while any process of the group led by this pid is alive. */
+function groupAlive(pid: number): boolean {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Ends the browser this test launched, with all its helper processes: SIGKILL to its process group, by the process id
+ * of the launched child. Waits until none of the group is left. Nothing is found or ended by name.
+ */
+async function endLaunched(child: ChildProcess): Promise<void> {
+  const pid = child.pid;
+  if (pid === undefined) return;
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    // The group has already ended.
+  }
+  const deadline = Date.now() + 10_000;
+  while (groupAlive(pid) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
+  expect(groupAlive(pid), 'the test browser and its helpers have ended').toBe(false);
 }
 
 async function projectId(page: Page): Promise<string> {
@@ -185,7 +205,7 @@ test.describe('saving, recovery and reloads', () => {
       await expectMaxZ(page, 35);
       await page.waitForTimeout(3_500);
     } finally {
-      await killLaunched(first.child);
+      await endLaunched(first.child);
     }
 
     const second = await launchOwnBrowser(profile);
@@ -203,8 +223,9 @@ test.describe('saving, recovery and reloads', () => {
       await expectMaxZ(page, 35);
       expect(await featureCount(page)).toBe(6);
     } finally {
-      await killLaunched(second.child);
+      // The second browser is not killed: it is closed through its own connection, and then its group is checked.
       await second.browser.close().catch(() => undefined);
+      await endLaunched(second.child);
     }
   });
 

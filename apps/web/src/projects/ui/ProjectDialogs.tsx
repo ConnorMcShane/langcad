@@ -427,7 +427,7 @@ function QuestionDialog() {
       <Frame title="Finish the sketch first?" titleId="question-title" modal testId="sketch-dialog" initialFocus="[data-testid='sketch-question-finish']" onEscape={() => projects.resolveSketch('cancel')}>
         <div className="dialog-body">
           <p className="dialog-lead">
-            The sketch in progress is not part of the project yet. Switching now would drop it. Finish it first, discard it, or go back and keep sketching.
+            The sketch on screen has changes that are not in the project yet. Switching now would drop them. Finish the sketch first, discard its changes, or keep sketching.
           </p>
         </div>
         <footer className="dialog-footer">

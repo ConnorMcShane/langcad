@@ -82,7 +82,7 @@ export const projects = new ProjectController({
   modelling,
   // An unfinished sketch with work in it is not in the document. The project layer asks before it is dropped.
   sketch: {
-    unfinished: () => (sketchMode.snapshot()?.entities.length ?? 0) > 0,
+    unfinished: () => sketchMode.hasUnsavedWork(),
     finish: () => sketchMode.finish(),
     discard: () => sketchMode.cancel(),
   },
@@ -103,6 +103,9 @@ export const projects = new ProjectController({
   download,
   bindLifecycle: (controller) => bindPageLifecycle(controller, document, window),
 });
+
+// The status words follow the sketch: a changed sketch open means the plain word "Saved" is not shown.
+sketchMode.subscribe(() => projects.refreshStatus());
 
 // The developer and test hook (window.__sketchProjects) exists only in development builds.
 if (import.meta.env.DEV) void import('./debug-hook').then((hook) => hook.installDebugHook(projects));

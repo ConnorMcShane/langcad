@@ -42,9 +42,9 @@ test('an unfinished sketch: saving keeps the finished model, a switch asks first
   page.on('dialog', (d) => void d.accept());
   await open(page);
   await drawUnfinishedSketch(page);
-  // Saving with a sketch open saves the finished document: nothing was added, so the status stays Saved.
+  // Saving with a sketch open saves the finished document. The open sketch is not saved, so the status says so.
   await page.keyboard.press('Control+s');
-  await expect(status(page)).toHaveText('Saved');
+  await expect(status(page)).toHaveText('Saved, except the open sketch');
   expect(await featureCount(page)).toBe(0);
 
   await page.getByTestId('project-menu-button').click();

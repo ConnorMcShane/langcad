@@ -816,18 +816,22 @@ describe('review: copies, the saved file, switching, storage and files', () => {
 });
 
 describe('review: an unfinished sketch', () => {
-  it('is not in the saved file: saving keeps the finished model, and the status stays Saved', async () => {
+  it('is not in the saved file: saving keeps the finished model, and the status does not say plain Saved', async () => {
     const shared = newShared();
     const sketch = fakeSketch(true);
     const t = tab(shared, { sketch });
     await t.controller.start();
     await edit(t, 'Finished');
     await t.controller.save();
-    expect(t.controller.state.status.text).toBe('Saved');
+    // The finished document is saved, but the open sketch is not: the word "Saved" alone would say otherwise.
+    expect(t.controller.state.status.text).toBe('Saved, except the open sketch');
     expect(t.controller.isDirty()).toBe(false);
     const stored = await shared.repo.repository.open(t.controller.state.projectId!);
     expect(stored.ok && stored.value.saved.status === 'ok' && stored.value.saved.text.includes('Finished')).toBe(true);
     expect(sketch.open).toBe(true);
+    sketch.open = false;
+    t.controller.refreshStatus();
+    expect(t.controller.state.status.text).toBe('Saved');
   });
 
   it('asks before a switch drops it, and cancelling keeps the sketch and the project', async () => {
@@ -909,5 +913,46 @@ describe('review: an unfinished sketch', () => {
     expect(t.controller.state.projectId).toBe(id);
     await t.controller.resolveUnsaved('keep');
     expect(t.controller.state.projectId).not.toBe(id);
+  });
+});
+
+describe('review: work made while the project could not be opened', () => {
+  it('Try again keeps that work as its own project and does not load the saved one over it', async () => {
+    const shared = newShared();
+    const writer = tab(shared);
+    await writer.controller.start();
+    await edit(writer, 'Earlier');
+    await writer.controller.save();
+    const earlierId = writer.controller.state.projectId;
+    let refuse = true;
+    const t = tab(shared, { createRepository: async (base) => (refuse ? failure('UNAVAILABLE', 'refused for a test') : ok(base)) });
+    await t.controller.start();
+    expect(t.controller.state.mode).toBe('unprotected');
+    await edit(t, 'Typed while unprotected');
+    refuse = false;
+    await t.controller.retry();
+    expect(t.controller.state.mode).toBe('writer');
+    expect(t.modelling.getState().document.name).toBe('Typed while unprotected');
+    expect(t.controller.state.projectId).not.toBe(earlierId);
+    expect(t.controller.state.dirty).toBe(false);
+    expect(t.controller.state.notices.some((n) => /its own project/.test(n.text))).toBe(true);
+    const listed = await shared.repo.repository.list();
+    expect(listed.ok && listed.value.some((p) => p.id === earlierId)).toBe(true);
+  });
+
+  it('the automatic retry of a blocked start keeps that work the same way', async () => {
+    const shared = newShared();
+    const writer = tab(shared);
+    await writer.controller.start();
+    await edit(writer, 'Earlier');
+    await writer.controller.save();
+    let blocked = true;
+    const t = tab(shared, { createRepository: async (base) => (blocked ? failure('BLOCKED', 'held by another tab') : ok(base)) });
+    await t.controller.start();
+    await edit(t, 'Auto kept');
+    blocked = false;
+    shared.clock.advance(5000);
+    await until(() => t.controller.state.mode === 'writer');
+    expect(t.modelling.getState().document.name).toBe('Auto kept');
   });
 });
