@@ -489,16 +489,35 @@ describe('patterns: the same operation again, and the timing of a large circular
   });
 
   it('a circular pattern of 50 holes is timed: 50 holes of d = 2 mm on a 30 mm radius in a 100 x 100 mm block', async () => {
-    const regen = newRegen();
+    // The kernel is wrapped to count the booleans. The seed hole is a feature of its own and cuts once; the 49 other
+    // holes are one body boolean, and their 49 cutters are fused among themselves in 48 fuses. Counts are checked; the
+    // seconds are reported, with a loose bound.
+    const calls = { cut: 0, fuse: 0 };
+    const counted = new Proxy(kernel, {
+      get(target, prop) {
+        if (prop === 'run') {
+          return (op: { op: string; kind?: string }, inputs: readonly unknown[], options: unknown) => {
+            if (op.op === 'boolean' && op.kind === 'cut') calls.cut++;
+            if (op.op === 'boolean' && op.kind === 'fuse') calls.fuse++;
+            return target.run(op as never, inputs as never, options as never);
+          };
+        }
+        const v: unknown = Reflect.get(target, prop);
+        return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+      },
+    }) as unknown as RealKernel;
+    const regen = new Regenerator({ kernel: counted, solver: new FakeSolver() });
+    regens.push(regen);
     const doc = holePatternDoc([at('h1', '30 mm', '0 mm')], '2 mm', { type: 'circular', axis: { kind: 'originAxis', axis: 'Z' }, count: { expr: '50' }, angle: { expr: '360 deg' } }, 100, 100);
     const started = Date.now();
-    // The measured time is reported in the mission report; the bound only catches a regression by an order of magnitude.
     const run = await regen.regenerate(doc, { generation: 1 });
     const seconds = (Date.now() - started) / 1000;
     expect(run.current.features.get('pat')).toEqual({ state: 'ok' });
     // Each hole removes pi * 1^2 * 10 = 10 pi.
     expect(volumeIn(run.current)).toBeCloseTo(100 * 100 * 10 - 50 * 10 * PI, 2);
     expect(faceCount(run.current)).toBe(6 + 50);
+    expect(calls.cut).toBe(2);
+    expect(calls.fuse).toBe(48);
     expect(seconds).toBeLessThan(120);
   }, 180_000);
 });

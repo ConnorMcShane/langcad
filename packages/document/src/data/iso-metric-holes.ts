@@ -1,21 +1,26 @@
 // ISO metric hole sizes for the hole tool, as plain data. All lengths are millimetres.
 //
-// Clearance holes: ISO 273:1979, "Fasteners - Clearance holes for bolts and screws", fine, medium and coarse series.
-// They are named here close, normal and loose. The normal-fit values for M2 to M12 agree with the public charts that
-// quote ISO 273 and ASME B18.2.8 (checked on 2026-12-16 against the Albany County Fasteners clearance hole chart, which
-// labels the series H12, H13 and H14, and an Ames Metric Clearance Hole Chart). M2.5 is from the same ISO 273 table
-// and was not checked against a second chart. Confirm every value against the purchased standard before a
-// safety-critical use.
+// Clearance holes. The series names come from ISO 273:1979 (fine, medium, coarse), named here close, normal and loose.
+// The values were read on 2026-12-16 from the Ames Metric Clearance Hole Chart (amesweb.info/Screws/metric-clearance-hole-chart.aspx),
+// which cites ASME B18.2.8, not ISO 273: close, normal and loose columns for M2, M2.5, M3, M4, M5, M6, M8, M10 and M12 all
+// match. The Albany County Fasteners chart (series labelled H12, H13, H14) agreed with the normal column for M2 to M12
+// when checked earlier. M2.5 has only the Ames chart as a source. Confirm the values against the purchased standard
+// before a safety-critical use.
 //
-// Tapping drill: the usual drill for a coarse ISO metric thread (about 75 % thread depth), as in the tapping-drill tables
-// of Machinery's Handbook. These values were typed from that practice and were NOT checked against a table in this
-// build: confirm them before use. It is not a clearance hole. Do not use it for a bolt that passes through.
+// Tapping drill: read on 2026-12-16 from the Ames Metric Tap Drill Chart, "Coarse Thread" (amesweb.info/Screws/metric-tap-drill-chart.aspx).
+// Every row matches: M2 1.60, M2.5 2.05, M3 2.50, M4 3.30, M5 4.20, M6 5.00, M8 6.80, M10 8.50, M12 10.20. That chart does
+// not state its percentage of thread engagement, so the basis is the coarse-thread practice of about 75 %. Disagreements
+// found, not resolved here: the Wikipedia "Drill and tap size chart" lists M8 as 6.9 and M12 as 10.5 with no cited basis
+// (the page is tagged as disputed), and a search summary cited Drill America and McMaster-Carr at 6.7 for M8. The HPA Fab
+// tapping guide could not be read by the fetch tool. Use the tap drill for a threaded hole only. It is not a clearance
+// hole; do not use it for a bolt that passes through.
 //
 // The hole tool takes these numbers as typed millimetre expressions. It never reads this file at run time.
 
 export const ISO_METRIC_HOLE_SOURCES = {
-  clearance: 'ISO 273:1979 fine, medium and coarse clearance series, named close, normal and loose',
-  tapDrill: 'coarse-thread tapping drill sizes (about 75 % thread depth), as in Machinery’s Handbook; not yet checked against a table',
+  clearance:
+    'ISO 273:1979 fine, medium and coarse series, named close, normal and loose; values as printed in the Ames Metric Clearance Hole Chart (ASME B18.2.8), read 2026-12-16',
+  tapDrill: 'coarse-thread tap drill sizes as printed in the Ames Metric Tap Drill Chart (Coarse Thread), read 2026-12-16',
 } as const;
 
 export interface IsoMetricHole {

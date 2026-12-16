@@ -12,7 +12,8 @@
 import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileRegion, type ProfileCurve, type V3, type HistoryMapping, type OutSubshape, type ShapeToken } from '../contracts/kernel';
 import { ANGLE, DIMENSIONLESS, LENGTH } from '../expr';
 import { resolveAll, type EvalContext, type Outcome, FeatureFailure, fail, scalar, outputOf, selectProfiles, extrudeRange } from './features';
-import { cutHoleSet, holeGeometryOf, type HoleGeometry } from './holes';
+import { cutHoleSet, holeGeometryOf, type HoleGeometry, type HoleSetInput } from './holes';
+import { batchHoleCut } from './batch-holes';
 import { matrix12, moveFrame, rangeAfter, rotation, translation, unit, type Transform } from './transforms';
 import { trackShape, type TrackedShape, type TrackedSubshape } from '../provenance/provenance';
 import type { AxisRef, ExtrudeFeature, PatternFeature, TopoRef, TopoType } from '../schema/types';
@@ -47,6 +48,17 @@ export async function evalPattern(f: PatternFeature, ctx: EvalContext): Promise<
   const axis = axisFor(f, input, ctx);
   const transforms = transformsFor(f, axis, count, ctx);
   const seeds = seedsOf(f, ctx);
+
+  // Holes only: one body boolean for every instance, if every part of it is clean. Otherwise, one hole at a time below,
+  // which names the instance that misses or fails.
+  if (seeds.length > 0 && seeds.every((seed) => seed.kind === 'hole')) {
+    const sets: HoleSetInput[] = [];
+    for (let i = 1; i < count; i++) {
+      for (const seed of seeds) sets.push(holeSetFor(f, seed, input, transforms[i]!, `#${i + 1}`, `instance ${i + 1} of ${count}`));
+    }
+    const batched = await batchHoleCut(input, sets, f.id, ctx);
+    if (batched) return { state: { state: 'ok' }, out: outputOf([batched]) };
+  }
 
   let acc: BodyState = input;
   for (let i = 1; i < count; i++) {
@@ -220,25 +232,25 @@ export async function bodyInstance(f: PatternFeature, input: BodyState, acc: Bod
 
 /** One seed instance, joined: the seed's sweep or hole moved by the transform, then cut or joined as the seed does. */
 export async function seedInstance(f: PatternFeature, seed: Seed, acc: BodyState, tr: Transform, tag: string, where: string, ctx: EvalContext): Promise<BodyState> {
-  if (seed.kind === 'hole') {
-    const g = seed.geometry;
-    return cutHoleSet(
-      {
-        creatorId: f.id,
-        name: seed.name,
-        target: acc,
-        frame: moveFrame(g.frame, tr),
-        points: g.points.map((p) => ({ ...p, key: `${p.key}${tag}` })),
-        diameter: g.diameter,
-        depth: g.depth,
-        ...(g.head ? { head: g.head } : {}),
-        flip: g.flip,
-        where: () => where,
-      },
-      ctx,
-    );
-  }
+  if (seed.kind === 'hole') return cutHoleSet(holeSetFor(f, seed, acc, tr, tag, where), ctx);
   return extrudeInstance(f, seed.feature, acc, tr, tag, where, ctx);
+}
+
+/** The hole set of one instance of a hole seed: its frame and points moved by `tr`, its keys tagged, cut from `target`. */
+export function holeSetFor(f: PatternFeature, seed: Seed & { readonly kind: 'hole' }, target: BodyState, tr: Transform, tag: string, where: string): HoleSetInput {
+  const g = seed.geometry;
+  return {
+    creatorId: f.id,
+    name: seed.name,
+    target,
+    frame: moveFrame(g.frame, tr),
+    points: g.points.map((p) => ({ ...p, key: `${p.key}${tag}` })),
+    diameter: g.diameter,
+    depth: g.depth,
+    ...(g.head ? { head: g.head } : {}),
+    flip: g.flip,
+    where: () => where,
+  };
 }
 
 /**

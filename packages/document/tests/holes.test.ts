@@ -291,6 +291,24 @@ describe('holes: the ISO metric table and the editing command', () => {
     }
   });
 
+  it('every row matches the printed charts read on 2026-12-16: Ames tap drill (coarse) and Ames clearance (ASME B18.2.8)', () => {
+    // [designation, pitch, tap drill, close, normal, loose] as printed on the two Ames charts.
+    const printed: [string, number, number, number, number, number, number][] = [
+      ['M2', 0.4, 1.6, 2.2, 2.4, 2.6, 2],
+      ['M2.5', 0.45, 2.05, 2.7, 2.9, 3.1, 2.5],
+      ['M3', 0.5, 2.5, 3.2, 3.4, 3.6, 3],
+      ['M4', 0.7, 3.3, 4.3, 4.5, 4.8, 4],
+      ['M5', 0.8, 4.2, 5.3, 5.5, 5.8, 5],
+      ['M6', 1, 5, 6.4, 6.6, 7, 6],
+      ['M8', 1.25, 6.8, 8.4, 9, 10, 8],
+      ['M10', 1.5, 8.5, 10.5, 11, 12, 10],
+      ['M12', 1.75, 10.2, 13, 13.5, 14.5, 12],
+    ];
+    for (const [designation, pitch, tapDrill, close, normal, loose, nominal] of printed) {
+      expect(isoMetricHole(designation)).toEqual({ designation, nominal, pitch, tapDrill, clearance: { close, normal, loose } });
+    }
+  });
+
   it('addHole refuses a point that is not a point of the sketch, and a sketch that does not exist', () => {
     const doc = holeDoc([at('h1', '20 mm', '10 mm')], {});
     const hole = doc.features.find((f) => f.id === 'hole') as HoleFeature;
