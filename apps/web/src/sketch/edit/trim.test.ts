@@ -299,3 +299,24 @@ describe('ends that meet after a cut are joined', () => {
     expect(edit.addConstraints.filter((c) => c.constraint.kind === 'coincident')).toHaveLength(0);
   });
 });
+
+describe('an end that lands in the middle of a curve gets point-on-curve', () => {
+  it('a trimmed end on the middle of a whole line is related to it once, and nothing else is added', () => {
+    // l1 (0,0)-(10,0) is cut at x=4 by the middle of l2 (4,-5)-(4,5). l2 is not trimmed, so the new end at (4,0) is mid-curve.
+    const m = model([P('a1', 0, 0), P('a2', 10, 0), L('l1', 'a1', 'a2'), P('b1', 4, -5), P('b2', 4, 5), L('l2', 'b1', 'b2')]);
+    const edit = expectEdit(planTrim(resolveSketch(m.entities), m, [{ entityId: 'l1', at: at(2, 0) }], createIdSource(50)));
+    const rels = edit.addConstraints.filter((c) => c.constraint.kind === 'pointOnCurve');
+    expect(rels).toHaveLength(1);
+    const r = rels[0]!.constraint as { point: { entity: string }; curve: string };
+    expect(r.curve).toBe('l2');
+    expect(edit.addConstraints.filter((c) => c.constraint.kind === 'coincident')).toHaveLength(0);
+    const after = applied(m, edit);
+    expect(after.constraints.filter((c) => c.constraint.kind === 'pointOnCurve')).toHaveLength(1);
+  });
+
+  it('an end that is already an end of the curve it lands on gets no point-on-curve', () => {
+    const m = model([P('a1', 0, 0), P('a2', 10, 0), L('l1', 'a1', 'a2'), P('b1', 4, -5), P('b2', 4, 5), L('l2', 'b1', 'b2')]);
+    const edit = expectEdit(planTrim(resolveSketch(m.entities), m, [{ entityId: 'l1', at: at(2, 0) }], createIdSource(50)));
+    expect(edit.addConstraints.filter((c) => c.constraint.kind === 'pointOnCurve' && (c.constraint as { curve: string }).curve === 'l1')).toHaveLength(0);
+  });
+});

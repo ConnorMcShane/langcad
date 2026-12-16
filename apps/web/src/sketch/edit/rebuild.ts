@@ -14,6 +14,8 @@
 import type { Id, IdSource, PointSel, SketchConstraint, SketchConstraintKind, SketchEdit, SketchEntity } from '../model/types';
 import { validateBatch } from '../host/validate';
 import type { ArcCurve, LineCurve } from '../geometry/curves';
+import { distanceToCurve } from '../geometry/curves';
+import { resolveSketch } from '../geometry/resolve';
 
 export interface EditPiece {
   readonly curve: LineCurve | ArcCurve;
@@ -215,6 +217,33 @@ export function joinEnds(
       union(p, q);
     }
   }
+
+  // An end that lands in the middle of another curve gets point-on-curve, once. An end that is already an end of that
+  // curve, or joined to one, is on it already, so no relation is added there, and nor is a second one for a joined point.
+  const sketch = resolveSketch(entities);
+  const onCurve: { point: Id; curve: Id }[] = [];
+  for (const c of constraints) {
+    if (c.constraint.kind !== 'pointOnCurve') continue;
+    const pt = pointOf(c.constraint.point);
+    if (pt) onCurve.push({ point: pt, curve: c.constraint.curve });
+  }
+  for (const p of newPoints) {
+    const here = pos.get(p);
+    if (!here) continue;
+    for (const [cid, rc] of sketch.curveById) {
+      const ownEnds = entities.flatMap((e) => (e.id === cid && (e.kind === 'line' || e.kind === 'arc') ? [e.start, e.end] : []));
+      if (ownEnds.some((e) => find(e) === find(p))) continue;
+      if (distanceToCurve(rc.curve, here) > JOIN_TOLERANCE) continue;
+      if (onCurve.some((o) => o.curve === cid && find(o.point) === find(p))) continue;
+      const rel: SketchConstraint = {
+        id: ids.next('c'),
+        enabled: true,
+        constraint: { kind: 'pointOnCurve', point: { entity: p, point: 'self' }, curve: cid },
+      };
+      out.push(rel);
+      onCurve.push({ point: p, curve: cid });
+    }
+  }
   return out;
 }
 
@@ -275,6 +304,12 @@ function entitiesOf(k: SketchConstraintKind): Id[] {
     case 'radius':
     case 'diameter':
       return [k.entity];
+    case 'distanceToLine':
+      return [...sel(k.a), k.line];
+    case 'distanceBetweenLines':
+      return [k.a, k.b];
+    case 'pointOnCurve':
+      return [...sel(k.point), k.curve];
   }
 }
 
@@ -386,6 +421,21 @@ function mapKind(k: SketchConstraintKind, m: Mapper): SketchConstraintKind | nul
     case 'diameter': {
       const entity = ent(k.entity);
       return entity ? { ...k, entity } : null;
+    }
+    case 'distanceToLine': {
+      const a = sel(k.a);
+      const line = ent(k.line);
+      return a && line ? { ...k, a, line } : null;
+    }
+    case 'distanceBetweenLines': {
+      const a = ent(k.a);
+      const b = ent(k.b);
+      return a && b ? { ...k, a, b } : null;
+    }
+    case 'pointOnCurve': {
+      const point = sel(k.point);
+      const curve = ent(k.curve);
+      return point && curve ? { ...k, point, curve } : null;
     }
   }
 }
