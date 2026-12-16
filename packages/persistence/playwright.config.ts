@@ -1,7 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
+import { e2eReadyUrl, e2eRun } from '../../scripts/e2e-ports.mjs';
 
-/** Browser test for persistence in real Chromium. Its own Vite harness on port 5220; never 5173 or 5199. */
-const PERSISTENCE_PORT = 5220;
+/**
+ * Browser test for persistence in real Chromium. Its own Vite harness runs on a free per-run port
+ * (see scripts/e2e-ports.mjs), never on a fixed one, so it cannot collide with the live app or another run.
+ */
+const { ports } = await e2eRun([{ name: 'persistence' }]);
+const PERSISTENCE_PORT = ports.persistence!;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -12,6 +17,7 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   outputDir: '../../test-results/persistence',
+  globalSetup: '../../scripts/e2e-global-setup.mjs',
   use: {
     baseURL: `http://localhost:${PERSISTENCE_PORT}`,
     trace: 'retain-on-failure',
@@ -21,7 +27,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: `npx vite --config browser/vite.config.ts --port ${PERSISTENCE_PORT} --strictPort`,
-    url: `http://localhost:${PERSISTENCE_PORT}/index.html`,
+    url: e2eReadyUrl('persistence'),
     reuseExistingServer: false,
     timeout: 120_000,
   },
