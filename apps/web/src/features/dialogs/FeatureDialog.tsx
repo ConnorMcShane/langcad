@@ -34,8 +34,11 @@ import { defaultFeatureName, featureStatus, featureKindLabel } from '../../model
 import { formatMm } from '../../modelling/length-input';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
+import { ToolButton } from '../../ui/ToolButton';
 import { bodyCatalog } from '../../viewport/body-catalog';
-import { closeFeatureDialog, pickKindOf } from './dialog-session';
+import { useRegionPick, useRegionsHover, workspaceHover } from '../../sketch-regions';
+import { defaultRegion } from '../../sketch-regions/finished-sketch';
+import { closeFeatureDialog, pickKindOf, setListPicker, type ListItem, type ListPickResult } from './dialog-session';
 import { axisLinesOf, axisWorldSegment, showSegment, type AxisLine } from './axis-highlight';
 import type { TopoPick } from '../../model/selection';
 import type { FeatureDialogState } from '../../state/workspace-store';
@@ -102,11 +105,21 @@ function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modellin
     return { kind, featureId: dialog.featureId, editing: true, initial: draft ?? defaultDraft(kind, '', ''), original };
   }
   const firstBody = Object.keys(modelling.getState().bodies)[0] ?? '';
+  const base = defaultDraft(dialog.kind, defaultFeatureName(doc, dialog.kind), firstBody);
+  // A new extrude or revolve starts with the sketch that is selected (a sketch just finished is), using its largest
+  // region: the outer boundary, not a hole inside it.
+  // The sketch to start from: the selected one, else the most recently finished sketch that has regions.
+  const selectedId = workspaceStore.getState().featureSelection;
+  const sketchFeatures = modelling.getState().document.features.filter((f) => f.kind === 'sketch');
+  const selected = selectedId && sketchFeatures.some((f) => f.id === selectedId) ? selectedId : [...sketchFeatures].reverse().find((f) => (modelling.getState().sketches.get(f.id)?.regions.length ?? 0) > 0)?.id ?? null;
+  const regions = selected ? (modelling.getState().sketches.get(selected)?.regions ?? []) : [];
+  const region = defaultRegion(regions) ?? undefined;
+  const initial = selected && region && (dialog.kind === 'extrude' || dialog.kind === 'revolve') ? ({ ...base, profiles: [profileRefOf(selected, region)] } as FeatureDraft) : base;
   return {
     kind: dialog.kind,
     featureId: newFeatureId(dialog.kind),
     editing: false,
-    initial: defaultDraft(dialog.kind, defaultFeatureName(doc, dialog.kind), firstBody),
+    initial,
     original: null,
   };
 }
@@ -127,6 +140,8 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   const [draft, setDraft] = useState<FeatureDraft>(session.initial);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [busyOk, setBusyOk] = useState(false);
+  // Pick requirements ("Pick at least one edge") are said only after the user tries to finish, not while they pick.
+  const [attempted, setAttempted] = useState(false);
   const [input, setInput] = useState<InputState>(pick ? { status: 'loading' } : { status: 'ready' });
   // A feature that picks shows its input body first, so its picks can be made on the body they refer to. The result
   // is one click away and is what OK applies.
@@ -207,13 +222,31 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     setDraft((d) => ({ ...d, ...patch }) as FeatureDraft);
   };
 
+  // Rows of the feature list can fill this dialog's fields. The handler reads the latest draft and document, because it
+  // is registered once. Its note says what was taken, or why a row does not fit the field.
+  const [listNote, setListNote] = useState<{ text: string; ok: boolean } | null>(null);
+  const latest = useRef({ draft, doc, sketches, update });
+  latest.current = { draft, doc, sketches, update };
+  useEffect(() => {
+    const offer = (item: ListItem): ListPickResult => {
+      const { draft: d, doc: document, sketches: sk, update: set } = latest.current;
+      const result = offerFromList(d, document, sk, item, set);
+      setListNote({ text: result.message ?? `${item.name} chosen.`, ok: result.ok });
+      return result;
+    };
+    setListPicker(offer);
+    return () => setListPicker(null);
+  }, []);
+
   const ok = async () => {
     if (busyOk || !inputReady) return;
+    setAttempted(true);
     // OK takes what is typed now: a pending live preview is cancelled, not allowed to run after this one.
     if (timer.current) clearTimeout(timer.current);
     seq.current++;
     if (!result.ok) {
-      setSubmitError(result.message);
+      // A field error already says it beside its field; the submit line repeats it only for a message no field shows.
+      if (!Object.values(errors).includes(result.message)) setSubmitError(result.message);
       return;
     }
     setBusyOk(true);
@@ -264,13 +297,21 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   return (
     <form className="feature-dialog" aria-labelledby={titleId} data-testid="feature-dialog" data-kind={session.kind} onSubmit={onSubmit} onKeyDown={onKeyDown}>
       <header className="dialog-head">
-        <span className="dialog-kind">
+        <span className="dialog-kind" title={`${session.editing ? 'Edit' : 'New'} ${kindLabel.toLowerCase()}`}>
           <Icon name={session.kind} size={14} />
-          {session.editing ? 'Edit' : 'New'} {kindLabel.toLowerCase()}
+          <span className="sr-only">{session.editing ? 'Edit' : 'New'} {kindLabel.toLowerCase()}</span>
         </span>
-        <h2 id={titleId} className="dialog-title">
+        <h2 id={titleId} className="dialog-title" title={draft.name || kindLabel}>
           {draft.name || kindLabel}
         </h2>
+        <div className="dialog-actions">
+          <ToolButton label="Cancel" shortcut="Esc" onActivate={() => closeFeatureDialog()} testId="dialog-cancel" className="dialog-cross">
+            <Icon name="close" size={14} />
+          </ToolButton>
+          <ToolButton label="OK" onActivate={() => void ok()} disabled={busyOk} testId="dialog-ok" className="dialog-tick">
+            <Icon name="check" size={15} />
+          </ToolButton>
+        </div>
       </header>
 
       {pick ? (
@@ -286,6 +327,12 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         </div>
       ) : null}
 
+      {listNote ? (
+        <p className={listNote.ok ? 'dialog-list-note' : 'dialog-list-note is-refused'} role="status" data-testid="dialog-list-note">
+          {listNote.text}
+        </p>
+      ) : null}
+
       {input.status === 'failed' ? (
         <p className="dialog-error" role="alert" data-testid="input-error">
           {input.message}
@@ -296,14 +343,14 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         <TextField label="Name" testId="dialog-name" value={draft.name} onChange={(v) => update({ name: v })} error={errors.name} />
 
         {draft.kind === 'extrude' ? (
-          <ExtrudeFields draft={draft} update={update as (p: Partial<ExtrudeDraft>) => void} errors={errors} env={env} doc={doc} sketches={sketches} bodies={bodies} />
+          <ExtrudeFields draft={draft} update={update as (p: Partial<ExtrudeDraft>) => void} errors={attempted ? errors : {}} env={env} doc={doc} sketches={sketches} bodies={bodies} />
         ) : null}
         {draft.kind === 'revolve' ? (
-          <RevolveFields draft={draft} update={update as (p: Partial<RevolveDraft>) => void} errors={errors} env={env} doc={doc} sketches={sketches} bodies={bodies} />
+          <RevolveFields draft={draft} update={update as (p: Partial<RevolveDraft>) => void} errors={attempted ? errors : {}} env={env} doc={doc} sketches={sketches} bodies={bodies} />
         ) : null}
         {draft.kind === 'fillet' || draft.kind === 'chamfer' ? (
           <>
-            <PickList title="Edges" kind="edge" picks={picks} error={errors.edges} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
+            <PickList title="Edges" kind="edge" picks={picks} error={attempted ? errors.edges : undefined} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
             <ScalarField
               label={draft.kind === 'fillet' ? 'Radius' : 'Distance'}
               testId="field-size"
@@ -317,7 +364,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         ) : null}
         {draft.kind === 'shell' ? (
           <>
-            <PickList title="Open faces" kind="face" picks={picks} error={errors.faces} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
+            <PickList title="Open faces" kind="face" picks={picks} error={attempted ? errors.faces : undefined} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
             <ScalarField label="Thickness" testId="field-thickness" text={(draft as ShellDraft).thickness} dim={LENGTH} env={env} error={errors.thickness} onChange={(v) => update({ thickness: v } as Partial<ShellDraft>)} />
             <p className="field-note">Direction: inward. The wall grows into the solid.</p>
           </>
@@ -344,14 +391,6 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         )}
       </div>
 
-      <footer className="dialog-footer">
-        <button type="button" className="btn" onClick={() => closeFeatureDialog()} data-testid="dialog-cancel">
-          Cancel
-        </button>
-        <button type="submit" className="btn btn-primary" disabled={busyOk} data-testid="dialog-ok">
-          OK
-        </button>
-      </footer>
     </form>
   );
 }
@@ -710,7 +749,18 @@ function formatArea(mm2: number): string {
   return (Math.round(mm2 * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
-/** Profiles: the closed regions of sketches, with a checkbox per region. A feature uses one sketch. */
+/** Describes a region in words the list can show: what it bounds, and how many holes it has. */
+function describeRegion(r: DetectedRegion, index: number): string {
+  const holes = r.holes.length;
+  const shape = holes === 0 ? 'closed shape' : `outer boundary, ${holes === 1 ? '1 hole' : `${holes} holes`} left open`;
+  return `Region ${index + 1}: ${shape}`;
+}
+
+/**
+ * Profiles: the closed regions of sketches. A region is picked by clicking it in the 3D view (click again to remove
+ * it), or by its checkbox here. Hovering a row highlights its region in the view, and the other way round. The list
+ * owns its choice: the viewport reaches it through the region pick.
+ */
 function ProfileList({
   label,
   profiles,
@@ -739,35 +789,49 @@ function ProfileList({
     const base = profiles.length > 0 && profiles[0]!.sketchId !== sketchId ? [] : [...profiles];
     onChange([...base, ref]);
   };
+  // The viewport's region pick calls back here with a sketch and a region key.
+  const toggleByKey = (sketchId: Id, key: string) => {
+    const region = sketches.get(sketchId)?.regions.find((r) => r.key === key);
+    if (region) toggle(sketchId, region);
+  };
+  const chosenRegions = profiles.map((p) => ({ sketchId: p.sketchId, key: regionKey(p.outer, p.holes) }));
+  useRegionPick(chosenRegions, toggleByKey);
   const any = sketchFeatures.some((s) => (sketches.get(s.id)?.regions.length ?? 0) > 0);
+  const hover = useRegionsHover();
   return (
     <fieldset className="dialog-fieldset" aria-describedby={error ? 'profile-error' : undefined}>
       <legend>{label}</legend>
       {!any ? (
         <p className="field-hint" data-testid="profile-empty">
-          No closed sketch regions yet. The sample part has regions to use.
+          No closed sketch regions yet. Finish a sketch with a closed shape to use it here.
         </p>
       ) : (
-        <ul className="region-list" aria-label="Sketch regions">
-          {sketchFeatures.flatMap((s) => {
-            const regions = sketches.get(s.id)?.regions ?? [];
-            return regions.map((r, i) => {
-              const on = chosen.has(r.key);
-              const id = `region-${s.id}-${i}`;
-              return (
-                <li key={id}>
-                  <label className="check-row">
-                    <input type="checkbox" id={id} checked={on} data-testid={id} onChange={() => toggle(s.id, r)} />
-                    <span>
-                      {s.name}, region {i + 1}
-                      <span className="muted"> · {formatArea(r.area)} mm²{r.ambiguous ? ' · ambiguous' : ''}</span>
-                    </span>
-                  </label>
-                </li>
-              );
-            });
-          })}
-        </ul>
+        <>
+          <p className="field-hint" data-testid="profile-hint">
+            Click a region in the view to choose it. Click it again to remove it.
+          </p>
+          <ul className="region-list" aria-label="Sketch regions">
+            {sketchFeatures.flatMap((s) => {
+              const regions = sketches.get(s.id)?.regions ?? [];
+              return regions.map((r, i) => {
+                const on = chosen.has(r.key);
+                const id = `region-${s.id}-${i}`;
+                const lit = hover !== null && hover.sketchId === s.id && hover.key === r.key;
+                return (
+                  <li key={id} className={lit ? 'is-hovered' : undefined}>
+                    <label className="check-row" onMouseEnter={() => workspaceHover(s.id, r.key)} onMouseLeave={() => workspaceHover(null, null)}>
+                      <input type="checkbox" id={id} checked={on} data-testid={id} onChange={() => toggle(s.id, r)} />
+                      <span>
+                        {s.name}, {describeRegion(r, i)}
+                        <span className="muted"> · {formatArea(r.area)} mm²{r.ambiguous ? ' · ambiguous' : ''}</span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              });
+            })}
+          </ul>
+        </>
       )}
       {error ? (
         <p className="field-error" id="profile-error" role="alert">
@@ -778,6 +842,47 @@ function ProfileList({
   );
 }
 
+
+/** A profile ref for a sketch region, as the profile list builds it. */
+function profileRefOf(sketchId: Id, region: DetectedRegion): ProfileRef {
+  return { sketchId, outer: [...region.outer.entities], holes: region.holes.map((h) => [...h.entities]) };
+}
+
+/**
+ * Takes a feature-list row into the dialog. A sketch fills the Profile of an extrude or revolve, with its first closed
+ * region. Anything else is refused with the reason, and the draft is left as it was.
+ */
+function offerFromList(
+  draft: FeatureDraft,
+  doc: ReturnType<typeof modelling.getState>['document'],
+  sketches: ReturnType<typeof modelling.getState>['sketches'],
+  item: ListItem,
+  update: (patch: Partial<FeatureDraft>) => void,
+): ListPickResult {
+  const profiled = draft.kind === 'extrude' || draft.kind === 'revolve';
+  if (item.kind === 'plane' || item.kind === 'feature') {
+    if (!profiled) return { ok: false, message: 'Edges and faces are picked in the viewport. The list cannot fill them.' };
+    return {
+      ok: false,
+      message: item.kind === 'plane' ? `${item.name} does not fill a field in this feature. Pick a sketch for the profile.` : `${item.name} is a feature, not a profile. Pick a sketch.`,
+    };
+  }
+  if (!profiled) return { ok: false, message: 'Edges and faces are picked in the viewport. The list cannot fill them.' };
+  const feature = doc.features.find((f) => f.id === item.id);
+  const region = sketches.get(item.id)?.regions[0];
+  if (!feature || feature.kind !== 'sketch' || !region) return { ok: false, message: `${item.name} has no closed region to use as a profile.` };
+  const first = draft.profiles[0];
+  if (first && first.sketchId === item.id && regionKey(first.outer, first.holes) === region.key && draft.profiles.length === 1) {
+    return { ok: false, message: `${item.name}, region 1, is already the profile.` };
+  }
+  update({ profiles: [profileRefOf(item.id, region)] } as Partial<FeatureDraft>);
+  return {
+    ok: true,
+    message: `Profile set to ${item.name}, region 1.${draft.kind === 'revolve' ? ' Now choose an axis line.' : ''}`,
+  };
+}
+
+/** Shows a pick in the viewport: switches to the input view, then highlights it. */
 /** Shows a pick in the viewport: switches to the input view, then highlights it. */
 function showPick(pick: TopoPick, setResultView: (v: boolean) => void): void {
   setResultView(false);

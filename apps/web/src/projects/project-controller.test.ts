@@ -238,6 +238,23 @@ describe('first visit and the saved state', () => {
   });
 });
 
+describe('the leave guard while the project is still opening', () => {
+  it('a blank document that nobody has touched is not at risk, before the first start finishes', () => {
+    // A reload during "Opening": the page has not loaded any project yet, and nothing is typed. No prompt.
+    const t = tab(newShared());
+    expect(t.controller.state.mode).toBe('starting');
+    expect(t.controller.leaveRisk()).toBe(false);
+  });
+
+  it('work typed before the first start finishes is at risk, and is still asked about', async () => {
+    const t = tab(newShared());
+    const started = t.controller.start();
+    await edit(t, 'Typed too early');
+    expect(t.controller.leaveRisk()).toBe(true);
+    await started;
+  });
+});
+
 describe('reload, recovery and restore', () => {
   it('after a reload, the unsaved copy is offered newest first, and restoring it brings the same model back', async () => {
     const shared = newShared();

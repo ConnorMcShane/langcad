@@ -185,6 +185,9 @@ test.describe('parameters', () => {
   test('adding a parameter and deleting it while unused works, and one undo brings the add back', async ({ page }) => {
     const errors = await open(page);
     await loadSample(page);
+    // The add row is closed until the + in the Parameters header opens it.
+    await expect(page.getByTestId('param-new-name')).toHaveCount(0);
+    await page.getByTestId('param-add-toggle').click();
     await page.getByTestId('param-new-name').fill('wall');
     await page.getByTestId('param-new-expr').fill('4 mm');
     await page.getByTestId('param-add').click();
@@ -298,6 +301,34 @@ test.describe('feature dialogs', () => {
     await paramExpr(page, 'fillet_radius', '2 mm');
     await expect(page.getByTestId('feature-row-f3')).toHaveAttribute('data-status', 'Built');
     await expect(page.getByTestId(`feature-row-${joinId}`)).toHaveAttribute('data-status', 'Built');
+    expect(errors).toEqual([]);
+  });
+
+  test('an undo or redo updates an untouched parameter box; focusing and leaving it adds no undo step', async ({ page }) => {
+    const errors = await open(page);
+    await loadSample(page);
+    await paramExpr(page, 'depth', '70 mm');
+    await expect(page.getByTestId('param-value-depth')).toContainText('70 mm');
+    await page.getByTestId('undo-button').click();
+    await expect(page.getByTestId('param-expr-depth')).toHaveValue('20 mm');
+    await expect(page.getByTestId('param-value-depth')).toContainText('20 mm');
+    // Focus and leave the untouched box: no edit. An edit would clear the redo step, so redo must stay available.
+    const docBefore = JSON.stringify((await hook(page).state()).document);
+    await page.getByTestId('param-expr-depth').focus();
+    await page.getByTestId('param-expr-depth').blur();
+    await expect(page.getByTestId('param-expr-depth')).toHaveValue('20 mm');
+    expect((await hook(page).state()).canRedo).toBe(true);
+    expect(JSON.stringify((await hook(page).state()).document)).toBe(docBefore);
+    await expect(page.getByTestId('param-value-depth')).toContainText('20 mm');
+
+    await page.getByTestId('redo-button').click();
+    await expect(page.getByTestId('param-expr-depth')).toHaveValue('70 mm');
+    await expect(page.getByTestId('param-value-depth')).toContainText('70 mm');
+    await page.getByTestId('param-expr-depth').focus();
+    await page.getByTestId('param-expr-depth').blur();
+    await expect(page.getByTestId('param-expr-depth')).toHaveValue('70 mm');
+    expect((await hook(page).state()).canUndo).toBe(true);
+    expect((await hook(page).state()).canRedo).toBe(false);
     expect(errors).toEqual([]);
   });
 

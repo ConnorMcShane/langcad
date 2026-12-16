@@ -314,6 +314,16 @@ export class SceneViewport {
     return this.rig.state;
   }
 
+  /**
+   * Completes a camera turn that is still running, so a press lands where the view now shows the drawing. Returns true
+   * when a turn was completed.
+   */
+  finishCameraTurn(): boolean {
+    if (this.disposed || !this.rig.finish()) return false;
+    this.invalidate();
+    return true;
+  }
+
   /** Animates the camera to an orbit state, as the standard views do. */
   animateCameraTo(state: OrbitState): void {
     if (this.disposed) return;
@@ -900,6 +910,7 @@ export class SceneViewport {
     }
     this.rig.step(now);
     this.applyCamera();
+    this.origin.orient(this.camera);
     this.renderer.render(this.scene, this.camera);
     this.overlays.render(this.renderer, { camera: this.camera, width: this.width, height: this.height, worldPerPixel: worldPerPixel(this.rig.state.distance, this.height) });
     const frame = this.cameraFrame();

@@ -1,9 +1,25 @@
-import { useCallback, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { ORIGIN_ID, REFERENCE_PLANES, type ReferenceId } from '../../model/reference-geometry';
 import type { SelectionItem } from '../../model/selection';
-import { useWorkspace, workspaceStore } from '../../state/workspace-store';
+import { offerListPick } from '../dialogs/dialog-session';
+import { useWorkspace, workspaceStore, type OriginPlanesMode } from '../../state/workspace-store';
+import { ContextMenu } from '../../ui/ContextMenu';
 import { Icon } from '../../ui/Icon';
+import { ToolButton } from '../../ui/ToolButton';
 import { planeFillColor, VIEWPORT_PALETTES } from '../../viewport/viewport-palette';
+
+/** The choices for the default planes: how their fill behaves. Offered from the Origin row's options menu. */
+export const ORIGIN_MODES: { value: OriginPlanesMode; label: string }[] = [
+  { value: 'auto', label: 'Fade when solid' },
+  { value: 'show', label: 'Always show' },
+  { value: 'hide', label: 'Hide' },
+];
+
+/** The name a reference id has in the tree: Origin, or the plane's label. */
+function refName(id: ReferenceId): string {
+  if (id === ORIGIN_ID) return 'Origin';
+  return REFERENCE_PLANES.find((p) => p.id === id)?.label ?? 'Plane';
+}
 
 /** The selection item for a reference id, as the store holds it. */
 function refItem(id: ReferenceId): SelectionItem {
@@ -41,6 +57,11 @@ export function OriginTree() {
   }, []);
 
   const select = (id: ReferenceId) => {
+    // While a dialog is open, a plane or the origin offers itself to the dialog instead of selecting in the viewport.
+    if (offerListPick({ kind: 'plane', id, name: refName(id) }) !== null) {
+      setFocusId(id);
+      return;
+    }
     workspaceStore.getState().select(refItem(id));
     setFocusId(id);
   };
@@ -112,6 +133,16 @@ export function OriginTree() {
   });
 
   const origin = rowProps(ORIGIN_ID);
+  const originPlanes = useWorkspace((s) => s.originPlanes);
+  const modeLabel = ORIGIN_MODES.find((m) => m.value === originPlanes)?.label ?? 'Fade when solid';
+  // The options menu opens from the row's button, from a right click, or from the keyboard (Shift+F10 or the Menu key).
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const originRow = useRef<HTMLDivElement | null>(null);
+  const openAt = (x: number, y: number) => setMenu({ x, y });
+  const openFromRow = () => {
+    const r = originRow.current?.getBoundingClientRect();
+    if (r) openAt(r.left + 24, r.bottom);
+  };
 
   return (
     <div role="tree" aria-label="Origin" className="tree">
@@ -124,10 +155,24 @@ export function OriginTree() {
         className={rowClass(origin.selected, origin.hovered)}
         data-testid="tree-origin"
         data-reference-id={ORIGIN_ID}
-        ref={origin.ref}
+        ref={(el) => {
+          originRow.current = el;
+          origin.ref(el);
+        }}
         onFocus={origin.onFocus}
-        onKeyDown={origin.onKeyDown}
+        onKeyDown={(e) => {
+          if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+            e.preventDefault();
+            openFromRow();
+            return;
+          }
+          origin.onKeyDown(e);
+        }}
         onClick={origin.onClick}
+        onContextMenu={(e: MouseEvent) => {
+          e.preventDefault();
+          openAt(e.clientX, e.clientY);
+        }}
         onMouseEnter={origin.onMouseEnter}
         onMouseLeave={origin.onMouseLeave}
       >
@@ -144,8 +189,33 @@ export function OriginTree() {
           <Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={12} />
         </button>
         <Icon name="origin" size={14} className="tree-icon" />
-        <span className="tree-label">Origin</span>
+        <span className="tree-label" title={`Default planes: ${modeLabel}`}>
+          Origin
+        </span>
+        <span className="tree-row-action" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+          <ToolButton
+            label={`Origin options. Default planes: ${modeLabel}`}
+            onActivate={openFromRow}
+            className="row-action origin-options"
+            testId="origin-options"
+          >
+            <Icon name="more" size={13} />
+          </ToolButton>
+        </span>
       </div>
+      {menu ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          label="Origin options"
+          onClose={() => setMenu(null)}
+          items={ORIGIN_MODES.map((m) => ({
+            label: m.value === originPlanes ? `${m.label} (current)` : m.label,
+            onSelect: () => workspaceStore.getState().setOriginPlanes(m.value),
+            testId: `origin-planes-${m.value}`,
+          }))}
+        />
+      ) : null}
 
       {expanded
         ? REFERENCE_PLANES.map((plane) => {
@@ -173,8 +243,9 @@ export function OriginTree() {
                   className="tree-icon"
                   style={{ color: swatch(planeFillColor(VIEWPORT_PALETTES[theme], plane.id)) }}
                 />
-                <span className="tree-label">{plane.label}</span>
-                <span className="tree-detail">{plane.plane} plane</span>
+                <span className="tree-label" title={`${plane.label}: ${plane.plane} plane`}>
+                  {plane.label}
+                </span>
               </div>
             );
           })
