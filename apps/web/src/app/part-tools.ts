@@ -8,12 +8,6 @@ import type { DialogKind } from '../modelling/feature-forms';
 import type { IconName } from '../ui/Icon';
 import { startSketch } from './start-sketch';
 
-/**
- * The Sketch button stays out of the catalogue until startSketch is implemented. Set this to true in the mission that
- * connects sketching, so that no button ships before it works.
- */
-export const SKETCH_TOOL_AVAILABLE = false;
-
 /** What the toolbar knows that decides whether a tool is off. */
 export interface PartToolState {
   readonly canUndo: boolean;
@@ -60,6 +54,18 @@ export function partTools(): readonly PartTool[] {
   const redo = commandById(appCommands, 'edit.redo');
   const all: PartTool[] = [
     {
+      id: 'sketch',
+      label: 'Sketch',
+      text: 'Sketch',
+      icon: 'sketch',
+      group: 'sketch',
+      testId: 'sketch-start',
+      shortcut: 'Shift+S',
+      help: 'Draw a sketch on a plane or a flat face.',
+      disabled: (s) => s.locked || s.busy,
+      run: () => startSketch(),
+    },
+    {
       id: 'undo',
       label: undo.label,
       text: 'Undo',
@@ -83,23 +89,11 @@ export function partTools(): readonly PartTool[] {
       disabled: (s) => !s.canRedo,
       run: () => redo.run(),
     },
-    {
-      id: 'sketch',
-      label: 'Sketch',
-      text: 'Sketch',
-      icon: 'sketch',
-      group: 'sketch',
-      testId: 'sketch-button',
-      shortcut: 'Shift+S',
-      help: 'Draw a sketch on a plane or a flat face.',
-      disabled: (s) => s.locked || s.busy,
-      run: () => startSketch(),
-    },
     featureTool('extrude', 'Extrude', 'Extrude a closed sketch region into a body, or add it to one.'),
     featureTool('revolve', 'Revolve', 'Turn a closed sketch region around a line of its sketch.'),
     featureTool('fillet', 'Fillet', 'Round the picked edges with a radius.'),
     featureTool('chamfer', 'Chamfer', 'Cut the picked edges at a straight bevel.'),
     featureTool('shell', 'Shell', 'Hollow a body, leaving open the picked faces.'),
   ];
-  return all.filter((t) => t.id !== 'sketch' || SKETCH_TOOL_AVAILABLE);
+  return all;
 }

@@ -4,6 +4,8 @@ import { MODEL_UNIT } from '@cad/config';
 import { appCommands } from '../commands/app-commands';
 import { commandById, type CommandId } from '../commands/commands';
 import { holdKernelRequests, modelling, sketchSolver } from '../modelling/runtime';
+import { sketchMode } from '../sketch-mode';
+import { SketchBox } from '../sketch-mode/SketchBox';
 import { describeSelection, type FilterKind } from '../model/selection';
 import { useWorkspace, workspaceStore, type SectionSettings } from '../state/workspace-store';
 import { Icon, type IconName } from '../ui/Icon';
@@ -83,12 +85,14 @@ export function ViewportPane() {
       return;
     }
     attachViewport(vp);
+    sketchMode.attach(vp, host);
     const unsubscribeGrid = vp.onGridSpacing(setGridSpacing);
     setViewport(vp);
     const removeDebugHook = import.meta.env.DEV ? installDebugHook(vp) : () => undefined;
     return () => {
       removeDebugHook();
       unsubscribeGrid();
+      sketchMode.detach(vp);
       detachViewport(vp);
       setViewport(null);
       vp.dispose();
@@ -129,6 +133,7 @@ export function ViewportPane() {
   return (
     <section className="viewport" aria-label="3D viewport">
       <div ref={hostRef} className="viewport-host" />
+      <SketchBox />
 
       <div className="viewport-toolbar" role="toolbar" aria-label="View tools" aria-orientation="vertical">
         <ToolButton label="Fit view" shortcut="F" onActivate={run('view.fit')} tipSide="right" testId="fit-view">

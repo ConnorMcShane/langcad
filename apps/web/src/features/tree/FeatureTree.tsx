@@ -7,6 +7,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
 import type { Feature, Id } from '@cad/document';
+import { sketchMode } from '../../sketch-mode';
 import { modelling } from '../../modelling/runtime';
 import { bodyCatalog } from '../../viewport/body-catalog';
 import { deleteWarning, dependencyNames, faceSelectionsOf, featureIcon, featureRows, owningFeature, type FeatureRow } from '../../modelling/feature-model';
@@ -101,6 +102,10 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
   };
 
   const edit = (feature: Feature) => {
+    if (feature.kind === 'sketch') {
+      void sketchMode.editSketch(feature.id);
+      return;
+    }
     if (!dialogKindOf(feature.kind)) return;
     const draft = draftFromFeature(feature);
     if (!draft) return;
@@ -354,7 +359,7 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                   </div>
                   {isRenaming ? null : (
                     <div className="feature-row-actions">
-                      {dialogKindOf(row.kind) && !locked ? (
+                      {(dialogKindOf(row.kind) || row.kind === 'sketch') && !locked ? (
                         <ToolButton label={`Edit ${row.name}`} onActivate={() => edit(feature)} className="row-action" testId={`edit-${row.id}`}>
                           <Icon name="sliders" size={13} />
                         </ToolButton>
@@ -437,7 +442,7 @@ function RowMenu({
   const feature = modelling.getState().document.features.find((f) => f.id === row.id);
   if (!feature) return null;
   const items: ContextMenuItem[] = [];
-  if (kindOf(feature.kind) && !locked) items.push({ label: 'Edit', onSelect: () => edit(feature), testId: `menu-edit-${row.id}` });
+  if ((kindOf(feature.kind) || feature.kind === 'sketch') && !locked) items.push({ label: 'Edit', onSelect: () => edit(feature), testId: `menu-edit-${row.id}` });
   items.push({ label: 'Rename', onSelect: () => setRename(row.id), disabled: locked, testId: `menu-rename-${row.id}` });
   items.push({
     label: feature.suppressed ? 'Unsuppress' : 'Suppress',

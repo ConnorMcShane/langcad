@@ -3,6 +3,7 @@ import { installKeyboardShortcuts } from '../commands/keyboard';
 import { modelling } from '../modelling/runtime';
 import { installUnloadGuard } from '../modelling/unload-guard';
 import { appCommands } from '../commands/app-commands';
+import { installSketchShortcuts } from '../sketch-mode';
 import { useWorkspace, type PanelLayout } from '../state/workspace-store';
 import { ViewportPane } from '../viewport/ViewportPane';
 import { CommandToolbar } from './CommandToolbar';
@@ -35,6 +36,7 @@ export function App() {
   }, [theme]);
 
   useEffect(() => installKeyboardShortcuts(window, appCommands), []);
+  useEffect(() => installSketchShortcuts(window), []);
   useEffect(() => installUnloadGuard(window, () => modelling.getState().document.features.length > 0), []);
 
   return (

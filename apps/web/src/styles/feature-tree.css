@@ -750,8 +750,24 @@
 
 .dialog-head {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The title takes the free width and shortens with an ellipsis, so the tick and the cross stay on the same line. */
+.dialog-head .dialog-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dialog-head .dialog-kind {
+  flex: none;
+  color: var(--text-3);
 }
 
 .dialog-kind {

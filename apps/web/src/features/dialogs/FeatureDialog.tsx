@@ -103,11 +103,18 @@ function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modellin
     return { kind, featureId: dialog.featureId, editing: true, initial: draft ?? defaultDraft(kind, '', ''), original };
   }
   const firstBody = Object.keys(modelling.getState().bodies)[0] ?? '';
+  const base = defaultDraft(dialog.kind, defaultFeatureName(doc, dialog.kind), firstBody);
+  // A new extrude or revolve starts with the sketch that is selected (a sketch just finished is), using its largest
+  // region: the outer boundary, not a hole inside it.
+  const selected = workspaceStore.getState().featureSelection;
+  const regions = selected ? (modelling.getState().sketches.get(selected)?.regions ?? []) : [];
+  const region = regions.reduce<(typeof regions)[number] | undefined>((best, r) => (best === undefined || r.area > best.area ? r : best), undefined);
+  const initial = selected && region && (dialog.kind === 'extrude' || dialog.kind === 'revolve') ? ({ ...base, profiles: [profileRefOf(selected, region)] } as FeatureDraft) : base;
   return {
     kind: dialog.kind,
     featureId: newFeatureId(dialog.kind),
     editing: false,
-    initial: defaultDraft(dialog.kind, defaultFeatureName(doc, dialog.kind), firstBody),
+    initial,
     original: null,
   };
 }
@@ -128,6 +135,8 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   const [draft, setDraft] = useState<FeatureDraft>(session.initial);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [busyOk, setBusyOk] = useState(false);
+  // Pick requirements ("Pick at least one edge") are said only after the user tries to finish, not while they pick.
+  const [attempted, setAttempted] = useState(false);
   const [input, setInput] = useState<InputState>(pick ? { status: 'loading' } : { status: 'ready' });
   // A feature that picks shows its input body first, so its picks can be made on the body they refer to. The result
   // is one click away and is what OK applies.
@@ -226,6 +235,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
 
   const ok = async () => {
     if (busyOk || !inputReady) return;
+    setAttempted(true);
     // OK takes what is typed now: a pending live preview is cancelled, not allowed to run after this one.
     if (timer.current) clearTimeout(timer.current);
     seq.current++;
@@ -281,11 +291,11 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   return (
     <form className="feature-dialog" aria-labelledby={titleId} data-testid="feature-dialog" data-kind={session.kind} onSubmit={onSubmit} onKeyDown={onKeyDown}>
       <header className="dialog-head">
-        <span className="dialog-kind">
+        <span className="dialog-kind" title={`${session.editing ? 'Edit' : 'New'} ${kindLabel.toLowerCase()}`}>
           <Icon name={session.kind} size={14} />
-          {session.editing ? 'Edit' : 'New'} {kindLabel.toLowerCase()}
+          <span className="sr-only">{session.editing ? 'Edit' : 'New'} {kindLabel.toLowerCase()}</span>
         </span>
-        <h2 id={titleId} className="dialog-title">
+        <h2 id={titleId} className="dialog-title" title={draft.name || kindLabel}>
           {draft.name || kindLabel}
         </h2>
         <div className="dialog-actions">
@@ -334,7 +344,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         ) : null}
         {draft.kind === 'fillet' || draft.kind === 'chamfer' ? (
           <>
-            <PickList title="Edges" kind="edge" picks={picks} error={errors.edges} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
+            <PickList title="Edges" kind="edge" picks={picks} error={attempted ? errors.edges : undefined} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
             <ScalarField
               label={draft.kind === 'fillet' ? 'Radius' : 'Distance'}
               testId="field-size"
@@ -348,7 +358,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         ) : null}
         {draft.kind === 'shell' ? (
           <>
-            <PickList title="Open faces" kind="face" picks={picks} error={errors.faces} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
+            <PickList title="Open faces" kind="face" picks={picks} error={attempted ? errors.faces : undefined} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
             <ScalarField label="Thickness" testId="field-thickness" text={(draft as ShellDraft).thickness} dim={LENGTH} env={env} error={errors.thickness} onChange={(v) => update({ thickness: v } as Partial<ShellDraft>)} />
             <p className="field-note">Direction: inward. The wall grows into the solid.</p>
           </>
