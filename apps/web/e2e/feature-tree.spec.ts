@@ -3,6 +3,7 @@
 // and undo for each. No console errors on the way.
 
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { checkRegion } from './region-rows';
 
 interface ModelState {
   status: 'empty' | 'ok' | 'failed';
@@ -205,7 +206,7 @@ test.describe('feature dialogs', () => {
     const before = (await hook(page).state()).document.features.length;
     await page.getByTestId('new-extrude').click();
     await expect(page.getByTestId('feature-dialog')).toBeVisible();
-    await page.getByTestId('region-s1-0').check();
+    await checkRegion(page, 'region-s1-0');
     await page.getByTestId('field-distance').fill('depth * 2');
     await expect(page.getByTestId('dialog-preview-ok')).toBeVisible();
     await page.getByTestId('op-newBody').check();
@@ -229,7 +230,7 @@ test.describe('feature dialogs', () => {
     const bodiesBefore = Object.keys(await hook(page).bodies()).sort();
 
     await page.getByTestId('new-extrude').click();
-    await page.getByTestId('region-s1-0').check();
+    await checkRegion(page, 'region-s1-0');
     await page.getByTestId('field-distance').fill('35 mm');
     await expect(page.getByTestId('dialog-preview-ok')).toBeVisible();
     await page.getByTestId('dialog-cancel').click();
@@ -240,7 +241,7 @@ test.describe('feature dialogs', () => {
     expect((await hook(page).state()).canUndo).toBe(before.canUndo);
 
     await page.getByTestId('new-extrude').click();
-    await page.getByTestId('region-s1-0').check();
+    await checkRegion(page, 'region-s1-0');
     await page.getByTestId('feature-dialog').press('Escape');
     await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
     expect((await hook(page).state()).document.features.length).toBe(before.document.features.length);
@@ -251,7 +252,7 @@ test.describe('feature dialogs', () => {
     const errors = await open(page);
     await loadSample(page);
     await page.getByTestId('new-extrude').click();
-    await page.getByTestId('region-s1-0').check();
+    await checkRegion(page, 'region-s1-0');
     await page.getByTestId('field-distance').fill('depth');
     await expect(page.getByTestId('field-distance-live')).toContainText('20 mm');
     await page.getByTestId('field-distance').fill('45 deg');
@@ -279,7 +280,7 @@ test.describe('feature dialogs', () => {
     await loadSample(page);
     // A join onto the block comes after the fillet and uses its body, so the fillet's failure reaches it.
     await page.getByTestId('new-extrude').click();
-    await page.getByTestId('region-s1-0').check();
+    await checkRegion(page, 'region-s1-0');
     await page.getByTestId('op-join').check();
     await page.getByTestId('field-target').selectOption('f1');
     await page.getByTestId('field-distance').fill('5 mm');
@@ -339,7 +340,7 @@ test.describe('feature dialogs', () => {
     const bodiesBefore = Object.keys(await hook(page).bodies()).sort();
 
     await page.getByTestId('new-extrude').click();
-    await page.getByTestId('region-s1-0').check();
+    await checkRegion(page, 'region-s1-0');
     await page.getByTestId('field-distance').fill('35 mm');
     // Cancel at once, before the preview's short delay has passed, so the preview is never started.
     await page.getByTestId('dialog-cancel').click();
