@@ -60,7 +60,7 @@ async function clickSketchPlane(page: Page, p: Pt): Promise<void> {
 
 async function drawOverlappingSquares(page: Page): Promise<void> {
   await page.getByTestId('sketch-start').click();
-  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane');
+  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
   await page.getByTestId('tree-plane-xy').click();
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   await expect(page.getByTestId('sketch-plane')).toHaveText('Top');
@@ -174,6 +174,7 @@ for (const theme of ['dark', 'light'] as const) {
     await page.waitForTimeout(150);
     mkdirSync(SHOTS, { recursive: true });
     await page.screenshot({ path: SHOTS + `trim-preview-1280-${theme}.png` });
+    await page.screenshot({ path: SHOTS + `trim-preview-zoom-${theme}.png`, clip: { x: 440, y: 250, width: 380, height: 300 } });
     expect(errors).toEqual([]);
   });
 }

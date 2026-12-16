@@ -53,7 +53,7 @@ async function sketchSignature(page: Page): Promise<string> {
 /** The square's three sides as a chain, and its left side stopping 6 mm short of the bottom corner. */
 async function drawSquareWithShortSide(page: Page): Promise<void> {
   await page.getByTestId('sketch-start').click();
-  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane');
+  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
   await page.getByTestId('tree-plane-xy').click();
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   await expect(page.getByTestId('sketch-plane')).toHaveText('Top');
