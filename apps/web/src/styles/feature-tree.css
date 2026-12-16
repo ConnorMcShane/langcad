@@ -1010,3 +1010,19 @@
 .axis-choice input {
   margin: 0;
 }
+
+/* The Origin row's options button appears when the row is hovered or focused, as the feature rows' actions do. */
+.tree-row-action {
+  display: inline-flex;
+  margin-left: auto;
+}
+
+.tree-row-action .origin-options {
+  opacity: 0;
+}
+
+.tree-row:hover .origin-options,
+.tree-row:focus-within .origin-options,
+.origin-options:focus-visible {
+  opacity: 1;
+}
