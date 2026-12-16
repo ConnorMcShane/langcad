@@ -287,9 +287,7 @@ async function sizeSide(page: Page, on: Pt, label: Pt, value: string): Promise<v
   await expect(box).toHaveCount(0);
 }
 
-const PLATE_4_FILLET_5 = 10 * (4000 - 4 * REMOVED_5);
 const PLATE_4_FILLET_5_W100 = 10 * (5000 - 4 * REMOVED_5);
-const PLATE_4_CHAMFER_5 = 10 * (4000 - 4 * 12.5);
 const PLATE_4_CHAMFER_5_W100 = 10 * (5000 - 4 * 12.5);
 
 /** The four corners of the plate, picked with real clicks. */
