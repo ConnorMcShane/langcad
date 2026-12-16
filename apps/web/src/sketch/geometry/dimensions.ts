@@ -77,7 +77,9 @@ function dimensionOf(sketch: ResolvedSketch, c: SketchConstraint, scope: SizeSco
     // The label shows the value in display units, so "1.5 in" reads as its millimetre value.
     const unit = unitForKind(kind === 'angle' ? 'angle' : 'linear');
     const value = displayValue(expr, unit, scope);
-    return { constraintId: c.id, kind, expr, value, named: readsNames(expr), unit: value === null ? '' : unit, label, lines };
+    // P3-03b: a label the user dragged keeps its offset from the default place, so it moves with its geometry.
+    const at = c.labelOffset ? { x: label.x + c.labelOffset.dx, y: label.y + c.labelOffset.dy } : label;
+    return { constraintId: c.id, kind, expr, value, named: readsNames(expr), unit: value === null ? '' : unit, label: at, lines };
   };
   switch (k.kind) {
     case 'distance': {

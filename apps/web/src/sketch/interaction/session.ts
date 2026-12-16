@@ -352,6 +352,14 @@ export class SketchSession {
     this.notifyIfChanged();
   }
 
+  /** P3-03b. Moves a size's label by a drag. One ticket, so one undo step; the size itself does not change. */
+  moveDimensionLabel(constraintId: Id, delta: Vec2): SubmitResult {
+    const result = this.host.moveLabel(constraintId, delta);
+    this.track(result, false);
+    this.notifyIfChanged();
+    return result;
+  }
+
   editDimension(constraintId: Id, expr: string): SubmitResult {
     const result = this.host.editDimension(constraintId, expr);
     if (result.ok) this.sizeChanged = true;

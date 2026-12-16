@@ -25,8 +25,10 @@ test('the sketch solver worker and its WASM load from the production build, and 
 
   // The built body must exist and be 40 mm wide. The debug hook (window.__sketchStudio) is dev-only, so the body is read
   // from what the user sees: select it in the Parts list, and read its bounding box in the Properties panel.
+  // The first build can take longer than the default 5 s under load (measured: 2 to 5 s on main and on this branch, with
+  // the machine at load 20 to 25). The 60 s here is the same budget the check above gives the build.
   const bodyRow = page.locator('[data-testid^="body-select-"]');
-  await expect(bodyRow).toHaveCount(1);
+  await expect(bodyRow).toHaveCount(1, { timeout: 60_000 });
   await bodyRow.first().click();
   const boundingBox = page.locator('.property-row', { hasText: 'Bounding box' }).locator('dd');
   await expect(boundingBox).toHaveText(/^40(\.0+)?, /);

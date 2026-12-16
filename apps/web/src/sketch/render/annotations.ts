@@ -28,6 +28,8 @@ export interface AnnotationCallbacks {
   onEdit(constraintId: Id, expr: string): string | null;
   /** A label was clicked (not double-clicked). */
   onLabelClick(constraintId: Id): void;
+  /** P3-03b. A label was dragged by delta (sketch mm). Returns an error message, or null when accepted. */
+  onLabelDrag(constraintId: Id, delta: Vec2): string | null;
   /** A label was double-clicked. */
   onLabelDoubleClick(constraintId: Id): void;
   /** A constraint symbol was clicked. */
@@ -129,6 +131,9 @@ interface Editor {
   valueId: number | null;
 }
 
+/** Pixels a label must move before a press becomes a drag rather than a click. */
+const LABEL_DRAG_SLOP = 3;
+
 export class SketchAnnotations {
   readonly root: HTMLDivElement;
   private readonly labelEls = new Map<Id, LabelEntry>();
@@ -139,6 +144,10 @@ export class SketchAnnotations {
   private readonly hud: HTMLDivElement;
   private frame: SketchPlaneFrame | null = null;
   private lastView: OverlayView | null = null;
+  /** The label drag in progress (P3-03b): its press, where it started, and the move so far, in sketch mm. */
+  private drag: { id: Id; pointer: number; start: Vec2; base: Vec2; delta: Vec2; moved: boolean } | null = null;
+  /** Set when a drag has just ended, so the click that follows its release is not taken as a click. */
+  private dragEnded = false;
   private editor: Editor | null = null;
   private selection = new Set<Id>();
   private emphasis = new Set<Id>();
@@ -269,6 +278,65 @@ export class SketchAnnotations {
     }
   }
 
+  private readonly onDragMove = (e: PointerEvent): void => {
+    const d = this.drag;
+    if (!d || e.pointerId !== d.pointer) return;
+    const px = { x: e.clientX - d.start.x, y: e.clientY - d.start.y };
+    if (!d.moved && Math.hypot(px.x, px.y) < LABEL_DRAG_SLOP) return;
+    d.moved = true;
+    d.delta = this.pixelsToPlane(d.base, px);
+    const entry = this.labelEls.get(d.id);
+    if (!entry) return;
+    entry.at = { x: d.base.x + d.delta.x, y: d.base.y + d.delta.y };
+    if (this.lastView) this.place(this.lastView);
+  };
+
+  private readonly onDragEnd = (e: PointerEvent): void => {
+    const d = this.drag;
+    if (!d || e.pointerId !== d.pointer) return;
+    window.removeEventListener('pointermove', this.onDragMove);
+    window.removeEventListener('pointerup', this.onDragEnd);
+    window.removeEventListener('pointercancel', this.onDragEnd);
+    this.drag = null;
+    if (!d.moved) return;
+    const entry = this.labelEls.get(d.id);
+    // A cancelled drag, or one the document refuses, puts the label back where it was.
+    const error = e.type === 'pointerup' ? this.callbacks.onLabelDrag(d.id, d.delta) : 'cancelled';
+    if (error && entry) {
+      entry.at = d.base;
+      if (this.lastView) this.place(this.lastView);
+    }
+    this.dragEnded = true;
+  };
+
+  private onLabelPointerDown(id: Id, e: PointerEvent): void {
+    const entry = this.labelEls.get(id);
+    if (e.button !== 0 || !entry || entry.editing) return;
+    e.stopPropagation();
+    this.dragEnded = false;
+    this.drag = { id, pointer: e.pointerId, start: { x: e.clientX, y: e.clientY }, base: entry.at, delta: { x: 0, y: 0 }, moved: false };
+    window.addEventListener('pointermove', this.onDragMove);
+    window.addEventListener('pointerup', this.onDragEnd);
+    window.addEventListener('pointercancel', this.onDragEnd);
+  }
+
+  /** A pixel move on screen, as the move on the sketch plane in millimetres, at the place the label is. */
+  private pixelsToPlane(at: Vec2, px: Vec2): Vec2 {
+    const frame = this.frame;
+    const view = this.lastView;
+    if (!frame || !view) return { x: 0, y: 0 };
+    const to = (p: Vec2) => projectWorld(view, planeToWorld(frame, p));
+    const o = to(at);
+    const ux = to({ x: at.x + 1, y: at.y });
+    const uy = to({ x: at.x, y: at.y + 1 });
+    const ex = { x: ux.x - o.x, y: ux.y - o.y };
+    const ey = { x: uy.x - o.x, y: uy.y - o.y };
+    // Solve px = a * ex + b * ey for the millimetre move (a, b). The mapping is linear near a label.
+    const det = ex.x * ey.y - ey.x * ex.y;
+    if (Math.abs(det) < 1e-12) return { x: 0, y: 0 };
+    return { x: (px.x * ey.y - ey.x * px.y) / det, y: (ex.x * px.y - px.x * ex.y) / det };
+  }
+
   private makeLabel(d: DimensionGraphic): HTMLButtonElement {
     const el = document.createElement('button');
     el.type = 'button';
@@ -280,8 +348,14 @@ export class SketchAnnotations {
     el.setAttribute('aria-label', accessibleName(d));
     el.title = 'Double-click, or press Enter, to edit';
     const id = d.constraintId;
+    el.addEventListener('pointerdown', (e) => this.onLabelPointerDown(id, e));
     el.addEventListener('click', (e) => {
       e.stopPropagation();
+      // The click that ends a drag is not a click on the label.
+      if (this.dragEnded) {
+        this.dragEnded = false;
+        return;
+      }
       this.callbacks.onLabelClick(id);
     });
     el.addEventListener('dblclick', (e) => {

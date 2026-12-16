@@ -105,6 +105,18 @@ export interface SketchConstraint {
   /** `false` makes the constraint a reference: it is kept but not sent to the solver. */
   readonly enabled: boolean;
   readonly constraint: SketchConstraintKind;
+  /**
+   * Added in P3-03b, optional: where a size's label sits, as an offset in sketch millimetres from the label's default place.
+   * The label moves with its geometry, and keeps the user's place. It is presentation only: the solver and the solid never
+   * read it, and the regenerator leaves it out of the definition it keys results by, so moving a label rebuilds nothing.
+   */
+  readonly labelOffset?: LabelOffset;
+}
+
+/** Added in P3-03b. A label's offset from its default place, in sketch millimetres. */
+export interface LabelOffset {
+  readonly dx: number;
+  readonly dy: number;
 }
 
 // ---------- topology references ----------
