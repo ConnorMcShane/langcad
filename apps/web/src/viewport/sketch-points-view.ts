@@ -8,10 +8,11 @@ import { planeToWorld, type DisplaySketch } from '../sketch-regions/finished-ske
 import type { RegionsStore } from '../sketch-regions/regions-store';
 import { isChosen, nearestPoint, type PointPickStore, type PointRef } from '../sketch-points/point-pick';
 
-const PLAIN_COLOUR = 0xdfe7f1;
+// Mid blue-grey: it reads on the dark background and on the light one.
+const PLAIN_COLOUR = 0x5b6b82;
 const CHOSEN_COLOUR = 0x3d8bfd;
 const HOVER_COLOUR = 0xffffff;
-const PLAIN_SIZE = 7;
+const PLAIN_SIZE = 8;
 const CHOSEN_SIZE = 9;
 const HOVER_SIZE = 15;
 const PICK_RADIUS_PX = 10;

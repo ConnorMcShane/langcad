@@ -26,7 +26,7 @@ const BLOCK_VOLUME = 40 * 20 * 10;
 /** The volume a through hole of diameter d takes out of thickness t: pi d^2 t / 4. */
 const holeVolume = (d: number, t: number) => (Math.PI * d * d * t) / 4;
 
-async function open(page: Page): Promise<string[]> {
+async function open(page: Page, theme: 'dark' | 'light' = 'dark'): Promise<string[]> {
   const errors: string[] = [];
   page.on('console', (msg: ConsoleMessage) => {
     if (msg.type() !== 'error' && msg.type() !== 'warning') return;
@@ -35,13 +35,13 @@ async function open(page: Page): Promise<string[]> {
   });
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.addInitScript(() => {
+  await page.addInitScript((t) => {
     if (!window.sessionStorage.getItem('holes-1280-init')) {
       window.localStorage.clear();
-      window.localStorage.setItem('sketch-studio-3d.workspace.v1', JSON.stringify({ state: { theme: 'dark' }, version: 0 }));
+      window.localStorage.setItem('sketch-studio-3d.workspace.v1', JSON.stringify({ state: { theme: t }, version: 0 }));
       window.sessionStorage.setItem('holes-1280-init', '1');
     }
-  });
+  }, theme);
   await page.goto('/');
   await expect(page.getByTestId('viewport-canvas')).toBeVisible();
   await expect(page.getByTestId('sketch-start')).toBeEnabled();
@@ -176,5 +176,106 @@ test('four M5 normal holes from sketch points, picked in the view: 8000 - 4 x pi
   const volume = (await bodyVolumes(page))[0]!;
   expect(Math.abs(volume - (BLOCK_VOLUME - 4 * holeVolume(5.5, 10))) / volume).toBeLessThan(0.001);
   await page.screenshot({ path: SHOTS + 'hole-four-m5.png' });
+
+  // One undo step removes the holes; redo brings them back with the same volume.
+  await page.getByTestId('undo-button').click();
+  await waitIdle(page);
+  await expect.poll(async () => (await bodyVolumes(page))[0]).toBe(BLOCK_VOLUME);
+  await page.getByTestId('redo-button').click();
+  await waitIdle(page);
+  await expect.poll(async () => (await bodyVolumes(page))[0]).toBeCloseTo(volume, 3);
+
+  // The document is saved on this computer; a reload shows the same holes.
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.reload();
+  await expect(page.getByTestId('project-name')).toBeVisible();
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await expect.poll(async () => (await bodyVolumes(page))[0] ?? 0, { timeout: 20_000 }).toBeCloseTo(volume, 3);
+  expect(errors).toEqual([]);
+});
+
+test('a counterbore on two M5 points: 8000 - 2 x (pi x 4.75^2 x 5 + pi x 2.75^2 x 5) mm3', async ({ page }) => {
+  const errors = await open(page);
+  await makeBlock(page);
+  await makePointSketch(page);
+  await waitIdle(page);
+
+  await page.getByTestId('new-hole').click();
+  await expect(page.getByTestId('feature-dialog')).toBeVisible();
+  await settle(page);
+  // Two points on the same side are 24 mm apart, so their 9.5 mm counterbores do not meet.
+  if ((await pointsCovered(page, [[-12, -4, 0], [12, -4, 0]])).length > 0) await panView(page, 260, 0);
+  await clickWorld(page, [-12, -4, 0]);
+  await clickWorld(page, [12, -4, 0]);
+  await expect(page.getByTestId('hole-points-count')).toHaveText('(2 picked)');
+  await page.getByTestId('field-hole-head').selectOption('counterbore');
+  await expect(page.getByTestId('field-head-diameter')).toHaveValue('9.5 mm');
+  await page.getByTestId('field-head-diameter').fill('9.5 mm');
+  await page.getByTestId('field-head-depth').fill('5 mm');
+  await expect(page.getByTestId('dialog-status')).toContainText('Preview builds');
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await waitIdle(page);
+  const removed = 2 * (Math.PI * 4.75 * 4.75 * 5 + Math.PI * 2.75 * 2.75 * 5);
+  const volume = (await bodyVolumes(page))[0]!;
+  expect(Math.abs(volume - (BLOCK_VOLUME - removed)) / volume).toBeLessThan(0.001);
+  await page.screenshot({ path: SHOTS + 'hole-counterbore.png' });
+  expect(errors).toEqual([]);
+});
+
+test('a through hole follows the block when it gets thicker: 40 x 20 x 14 - 4 x pi x 2.75^2 x 14 mm3', async ({ page }) => {
+  const errors = await open(page);
+  await makeBlock(page);
+  await makePointSketch(page);
+  await waitIdle(page);
+  await page.getByTestId('new-hole').click();
+  await expect(page.getByTestId('feature-dialog')).toBeVisible();
+  await settle(page);
+  const points = [[-12, -4, 0], [12, -4, 0], [-12, 4, 0], [12, 4, 0]] as [number, number, number][];
+  if ((await pointsCovered(page, points)).length > 0) await panView(page, 260, 0);
+  for (const p of points) await clickWorld(page, p);
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await waitIdle(page);
+
+  // Edit the extrude to 14 mm, by double-clicking it in the feature list.
+  await page.getByText('Extrude 1', { exact: true }).first().dblclick();
+  await expect(page.getByTestId('feature-dialog')).toBeVisible();
+  await page.getByTestId('field-distance').fill('14 mm');
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await waitIdle(page);
+  const volume = (await bodyVolumes(page))[0]!;
+  const expected = 40 * 20 * 14 - 4 * holeVolume(5.5, 14);
+  expect(Math.abs(volume - expected) / volume).toBeLessThan(0.001);
+  expect(errors).toEqual([]);
+});
+
+test('light theme: the hole dialog is on screen, its header stays visible, and an empty pick says what to do', async ({ page }) => {
+  const errors = await open(page, 'light');
+  await makeBlock(page);
+  await makePointSketch(page);
+  await waitIdle(page);
+  await page.getByTestId('new-hole').click();
+  const dialog = page.getByTestId('feature-dialog');
+  await expect(dialog).toBeVisible();
+  await settle(page);
+  // OK with no point chosen: the field says what to do, and nothing is made.
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('hole-points-error')).toContainText('Choose at least one point');
+  await expect(dialog).toBeVisible();
+  // The dialog box and its tick and cross are inside the window.
+  const box = await page.getByTestId('dialog-box').boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(1280);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(800);
+  const ok = await page.getByTestId('dialog-ok').boundingBox();
+  expect(ok!.y).toBeGreaterThanOrEqual(0);
+  await page.screenshot({ path: SHOTS + 'hole-dialog-light-empty.png' });
+  await page.getByTestId('dialog-cancel').click();
+  await expect(dialog).toHaveCount(0);
   expect(errors).toEqual([]);
 });
