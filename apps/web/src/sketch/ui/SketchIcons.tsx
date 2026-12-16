@@ -7,6 +7,8 @@ import type { ToolKind } from '../tools/types';
  * own drawings, not Onshape artwork.
  */
 const PATHS: Record<ToolKind, string> = {
+  fillet: '<path d="M4 20V12a8 8 0 0 1 8-8h8"/><path d="M4 20v-2" stroke-dasharray="1.5 1.5"/>',
+  chamfer: '<path d="M4 20V9l5-5h11"/>',
   point: '<circle class="sk-pt" cx="12" cy="12" r="2.6"/>',
   line: '<path d="M5 19L19 5"/><circle class="sk-pt" cx="5" cy="19" r="1.7"/><circle class="sk-pt" cx="19" cy="5" r="1.7"/>',
   polyline:

@@ -39,7 +39,9 @@ export type ToolKind =
   | 'symmetric'
   | 'fixed'
   | 'trim'
-  | 'extend';
+  | 'extend'
+  | 'fillet'
+  | 'chamfer';
 
 /** One pointer position, already snapped by the engine. */
 export interface PointerSample {
