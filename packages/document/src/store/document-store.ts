@@ -207,8 +207,12 @@ export class DocumentStore {
     if (next.parameters === this.history.doc.parameters) return next;
     if (!next.features.some((f) => f.kind === 'sketch')) return next;
     const gen = ++this.writeBackGen;
-    const run = await this.regen.regenerate(next, { generation: gen, dryRun: true, isCurrent: () => gen === this.writeBackGen });
-    if (run.current.status !== 'ok') return next;
+    const run = await this.regen.regenerate(next, {
+      generation: gen,
+      dryRun: true,
+      sketchesOnly: true,
+      isCurrent: () => gen === this.writeBackGen,
+    });
     return writeSolvedSketches(next, run.current);
   }
 

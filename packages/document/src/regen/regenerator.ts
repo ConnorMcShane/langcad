@@ -36,7 +36,7 @@ import { DEFAULT_RESOLVE_OPTIONS, type ResolveOptions } from '../provenance/prov
 import type { Feature, Id, ModelDocument, Parameter } from '../schema/types';
 import { applyConfiguration } from './configuration';
 import { LruCache, TokenLedger } from './cache';
-import { type EvalContext, type FeatureOutput, type Outcome, TRANSIENT_FEATURE_CODES, evaluateActive, passThrough, toState } from './features';
+import { type EvalContext, FeatureFailure, type FeatureOutput, type Outcome, TRANSIENT_FEATURE_CODES, evaluateActive, passThrough, toState } from './features';
 import { evaluateParameters, type ParameterValues } from './parameter-values';
 import type { BodyState, FeatureState, RegenResult, RegenRun, SketchOutput } from './types';
 
@@ -47,6 +47,12 @@ export interface RegenOptions {
   readonly resolve?: ResolveOptions;
   /** A preview: computed and returned, but the committed state and the viewport do not change. */
   readonly dryRun?: boolean;
+  /**
+   * With dryRun: solves the sketches only and never calls the kernel. A feature that needs the kernel fails in this run
+   * and its result is not remembered in the cache, so a later run never reuses it. Sketch results and the solver's
+   * previous requests are kept, which is what a parameter edit needs to store the solved positions it moves.
+   */
+  readonly sketchesOnly?: boolean;
 }
 
 export interface RegeneratorDeps {
@@ -361,6 +367,7 @@ export class Regenerator {
     }
 
     const counters = { kernelCalls: 0, solverCalls: 0 };
+    const sketchesOnly = options.sketchesOnly === true && dryRun;
     const recomputed: Id[] = [];
     let reused = 0;
 
@@ -404,10 +411,10 @@ export class Regenerator {
         entry = this.cache.get(cacheKey)!;
         reused++;
       } else {
-        const fresh = await this.evaluate(f, cacheKey, session, doc, graph, entries, pv, isCurrent, counters, resolve);
+        const fresh = await this.evaluate(f, cacheKey, session, doc, graph, entries, pv, isCurrent, counters, resolve, sketchesOnly);
         entry = volatileInput || isTransient(fresh.state) ? { ...fresh, volatile: true } : fresh;
         recomputed.push(id);
-        if (!entry.volatile) this.remember(cacheKey, entry);
+        if (!entry.volatile && !sketchesOnly) this.remember(cacheKey, entry);
       }
       entries.set(id, entry);
       if (makesUnavailable(entry)) unavailable.add(node);
@@ -522,6 +529,7 @@ export class Regenerator {
     isCurrent: () => boolean,
     counters: { kernelCalls: number; solverCalls: number },
     resolve: ResolveOptions,
+    sketchesOnly: boolean,
   ): Promise<Entry> {
     const made: ShapeToken[] = [];
     const checkSession = (): void => {
@@ -535,6 +543,7 @@ export class Regenerator {
       sessionId: session,
       kernel: async (op: KernelOp, inputs: readonly ShapeToken[]): Promise<KernelResult> => {
         if (!isCurrent()) throw new Superseded();
+        if (sketchesOnly) throw new FeatureFailure({ state: 'error', code: 'SKETCHES_ONLY', message: 'the kernel is not run in a sketches-only check' });
         checkSession();
         counters.kernelCalls++;
         let r: KernelResult;
