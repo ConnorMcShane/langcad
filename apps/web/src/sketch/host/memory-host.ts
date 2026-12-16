@@ -361,6 +361,12 @@ export function constraintTouches(c: SketchConstraint, gone: ReadonlySet<Id>): b
     case 'radius':
     case 'diameter':
       return gone.has(k.entity);
+    case 'distanceToLine':
+      return sel(k.a) || gone.has(k.line);
+    case 'distanceBetweenLines':
+      return gone.has(k.a) || gone.has(k.b);
+    case 'pointOnCurve':
+      return sel(k.point) || gone.has(k.curve);
     case 'angle':
     case 'parallel':
     case 'perpendicular':

@@ -6,6 +6,7 @@
  * dev host stores coordinates directly, and the later solver mission will
  * feed solved coordinates through the same shape.
  */
+import { SKETCH_ORIGIN_ID } from '@cad/document';
 import type { Id, SketchEntity } from '../model/types';
 import { arcCentreStartEnd, type ArcCurve, type CircleCurve, type Curve, type LineCurve } from './curves';
 import { angleOf, sub, type Vec2 } from './vec2';
@@ -102,6 +103,8 @@ export function pointsOfEntity(entity: SketchEntity): Id[] {
 
 /** Position of a point selector: a point entity, or the start, end or centre of a line, arc or circle. */
 export function pointOfSel(sketch: ResolvedSketch, sel: { entity: Id; point: 'self' | 'start' | 'end' | 'center' }): Vec2 | null {
+  // The sketch origin is the point (0, 0) of the plane. It is a reference, not an entity.
+  if (sel.entity === SKETCH_ORIGIN_ID) return sel.point === 'self' ? { x: 0, y: 0 } : null;
   const e = sketch.entities.get(sel.entity);
   if (!e) return null;
   if (e.kind === 'point') return sketch.points.get(e.id) ?? null;

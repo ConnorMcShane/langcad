@@ -74,7 +74,17 @@ export const SIZE_SAVED_NOTICE = 'Size saved. The shape will not move until the 
 
 /** Tools that pick a curve by where the pointer is, so a snap mark over the sketch would only be noise. */
 const CURVE_PICKING = new Set<string>(['trim', 'extend']);
-const DIMENSIONAL = new Set<SketchConstraintKind['kind']>(['distance', 'horizontalDistance', 'verticalDistance', 'angle', 'radius', 'diameter']);
+
+const DIMENSIONAL = new Set<SketchConstraintKind['kind']>([
+  'distance',
+  'horizontalDistance',
+  'verticalDistance',
+  'distanceToLine',
+  'distanceBetweenLines',
+  'angle',
+  'radius',
+  'diameter',
+]);
 
 export interface SessionOptions {
   readonly ids?: IdSource;

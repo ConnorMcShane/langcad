@@ -7,7 +7,7 @@ import type { Id, SketchConstraint, SketchConstraintKind } from '../model/types'
 import { displayValue, unitForKind } from './dimension-value';
 import { NO_SIZE_SCOPE, readsNames, type SizeScope } from '@cad/document';
 import { pointOfSel, type ResolvedSketch } from './resolve';
-import { add, angleOf, dist, lineIntersection, midpoint, perp, polar, scale, sub, unit, type Vec2 } from './vec2';
+import { add, angleOf, dist, lineIntersection, midpoint, perp, polar, projectOnLine, scale, sub, unit, type Vec2 } from './vec2';
 
 /** Offset of a dimension line from the measured geometry, in mm. */
 export const DIM_OFFSET = 8;
@@ -116,6 +116,25 @@ function dimensionOf(sketch: ResolvedSketch, c: SketchConstraint, scope: SizeSco
         { x: x + 1.5, y: (a.y + b.y) / 2 },
       );
     }
+    case 'distanceToLine': {
+      // The measured segment runs from the point to its foot on the line. The label sits beside it.
+      const p = pointOfSel(sketch, k.a);
+      const rc = sketch.curveById.get(k.line);
+      if (!p || !rc || rc.curve.kind !== 'line') return null;
+      const foot = projectOnLine(p, rc.curve.a, rc.curve.b);
+      if (dist(p, foot) < 1e-9) return null;
+      return make('linear', k.value.expr, [[p, foot]], add(midpoint(p, foot), scale(perp(unit(sub(foot, p))), 1.5)));
+    }
+    case 'distanceBetweenLines': {
+      // From the start of the second line to the first line, as the solver measures it.
+      const la = sketch.curveById.get(k.a);
+      const lb = sketch.curveById.get(k.b);
+      if (!la || !lb || la.curve.kind !== 'line' || lb.curve.kind !== 'line') return null;
+      const s = lb.curve.a;
+      const foot = projectOnLine(s, la.curve.a, la.curve.b);
+      if (dist(s, foot) < 1e-9) return null;
+      return make('linear', k.value.expr, [[s, foot]], add(midpoint(s, foot), scale(perp(unit(sub(foot, s))), 1.5)));
+    }
     case 'angle': {
       const la = sketch.curveById.get(k.a);
       const lb = sketch.curveById.get(k.b);
@@ -198,6 +217,8 @@ function badgeOf(sketch: ResolvedSketch, id: Id, k: SketchConstraintKind): Const
       return at(anchorOfEntity(sketch, k.line), 'M', 'Midpoint');
     case 'collinear':
       return at(anchorOfEntity(sketch, k.b), '—', 'Collinear');
+    case 'pointOnCurve':
+      return at(pointOfSel(sketch, k.point), '•', 'On curve');
     case 'fixed':
       return at(pointOfSel(sketch, k.point), '⚓', 'Fixed');
     case 'coincident':

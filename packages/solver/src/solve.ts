@@ -14,6 +14,7 @@ import { firstDegeneracy, MIN_SIZE, normaliseSweeps, VERIFY_TOL, type Degeneracy
 import { lower, type Model } from './model';
 import { build, destroy, readVariables, runSolve, type PgModule, type PinSpec } from './planegcs';
 import { findProof, type Proof } from './rules';
+import { SKETCH_ORIGIN_ID } from './types';
 import { perturbedModel, rng } from './starts';
 import { isValid, validateSketch } from './validate';
 import type {
@@ -506,7 +507,8 @@ export function describe(sc: SketchConstraint | undefined): string {
 /** Coordinates of every point and radius of every circle and arc, from a variable vector. */
 export function geometryOf(model: Model, v: Float64Array): { points: Record<Id, Point2>; radii: Record<Id, number> } {
   const points: Record<Id, Point2> = {};
-  for (const p of model.points) points[p.id] = { x: v[p.xi]!, y: v[p.xi + 1]! };
+  // The origin is not an entity, so it is not reported.
+  for (const p of model.points) if (p.id !== SKETCH_ORIGIN_ID) points[p.id] = { x: v[p.xi]!, y: v[p.xi + 1]! };
   const radii: Record<Id, number> = {};
   for (const c of model.curves) radii[c.id] = v[c.r]!;
   return { points, radii };
@@ -561,6 +563,8 @@ function conflictIds(conflictTags: readonly string[], tagToCid: ReadonlyMap<stri
   for (const tag of conflictTags) {
     const raw = tagToCid.get(tag);
     if (raw === undefined) continue;
+    // The origin's implicit row is never a user constraint, so it is not reported.
+    if (raw === '#origin') continue;
     const cid = raw.startsWith('#arc:') ? raw.slice('#arc:'.length) : raw;
     if (!out.includes(cid)) out.push(cid);
   }

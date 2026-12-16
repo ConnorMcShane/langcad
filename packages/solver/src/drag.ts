@@ -20,6 +20,7 @@ import { firstDegeneracy, wrapTurn } from './geometry';
 import { lower, type Model } from './model';
 import { build, destroy, readVariables, runSolve, setPinValue, type Built, type PgModule, type PinSpec } from './planegcs';
 import { geometryOf, solveSketch, VERIFY_TOL } from './solve';
+import { SKETCH_ORIGIN_ID } from './types';
 import type { Diagnostic, DragFrame, DragHandle, DragRefused, Id, PinMode, Point2, SketchInput } from './types';
 
 /** Allowed motion of any variable per unit of pointer motion in one step. */
@@ -170,7 +171,8 @@ export function dragGuards(model: Model, v0: Float64Array): Guard[] {
 function variablesFrom(model: Model, points: Readonly<Record<Id, Point2>>, radii: Readonly<Record<Id, number>>): Float64Array {
   const v = new Float64Array(model.nVars);
   for (const p of model.points) {
-    const q = points[p.id]!;
+    // The origin is not an entity: its fixed position is (0, 0).
+    const q = p.id === SKETCH_ORIGIN_ID ? { x: 0, y: 0 } : points[p.id]!;
     v[p.xi] = q.x;
     v[p.xi + 1] = q.y;
   }
