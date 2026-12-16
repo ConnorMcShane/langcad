@@ -27,6 +27,7 @@ import {
   unitProblemText,
 } from '@cad/document';
 import { LENGTH_LIMITS_MM, formatMm } from './length-input';
+import { defaultHoleDraft, draftFromHole, type HoleDraft } from './hole-forms';
 
 /**
  * A body and a topology pick of its input. The key is the stable topology key; the reference is made from it when the
@@ -39,7 +40,16 @@ export interface Pick {
 }
 
 /** Field name to the message shown beside it. Field names match the dialog's inputs. */
-export type FieldErrors = Partial<Record<'name' | 'profiles' | 'axis' | 'distance' | 'distance2' | 'angle' | 'size' | 'thickness' | 'edges' | 'faces' | 'target' | 'operation' | 'direction', string>>;
+export type FieldErrors = Partial<
+  Record<
+    | 'name' | 'profiles' | 'axis' | 'distance' | 'distance2' | 'angle' | 'size' | 'thickness' | 'edges' | 'faces' | 'target' | 'operation' | 'direction'
+    // Holes (P4-02).
+    | 'points' | 'diameter' | 'depth' | 'drillAngle' | 'headDiameter' | 'headDepth' | 'headAngle'
+    // Patterns and mirrors (P4-02).
+    | 'features' | 'count' | 'spacing' | 'plane' | 'join',
+    string
+  >
+>;
 
 export type BuildResult<F extends Feature = Feature> = { readonly ok: true; readonly feature: F } | { readonly ok: false; readonly errors: FieldErrors; readonly message: string };
 
@@ -79,7 +89,7 @@ export interface ShellDraft {
   readonly thickness: string;
 }
 
-export type FeatureDraft = ExtrudeDraft | RevolveDraft | EdgeDraft | ShellDraft;
+export type FeatureDraft = ExtrudeDraft | RevolveDraft | EdgeDraft | ShellDraft | HoleDraft;
 
 /** What the build needs from outside the form: the document, the values of parameters, and a reference resolver. */
 export interface BuildContext {
@@ -170,18 +180,18 @@ function checkScalarUnderLimit(text: string, expected: Dimension, env: Env): Sca
 }
 
 /** A length must be above zero. */
-function positiveLength(text: string, env: Env): ScalarCheck {
+export function positiveLength(text: string, env: Env): ScalarCheck {
   const c = checkScalar(text, LENGTH, env);
   if (!c.ok) return c;
   if (!(c.value > 0)) return { ok: false, message: 'Enter a length greater than 0.' };
   return c;
 }
 
-function nameCheck(name: string): string | undefined {
+export function nameCheck(name: string): string | undefined {
   return name.trim() === '' ? 'Give the feature a name.' : undefined;
 }
 
-function fail(errors: FieldErrors, message?: string): { ok: false; errors: FieldErrors; message: string } {
+export function fail(errors: FieldErrors, message?: string): { ok: false; errors: FieldErrors; message: string } {
   const first = Object.values(errors)[0] ?? 'Check the highlighted fields.';
   return { ok: false, errors, message: message ?? first };
 }
@@ -344,6 +354,8 @@ export function draftFromFeature(f: Feature): FeatureDraft | null {
       return { kind: 'chamfer', name: f.name, size: (f.distance.expr) };
     case 'shell':
       return { kind: 'shell', name: f.name, thickness: (f.thickness.expr) };
+    case 'hole':
+      return draftFromHole(f);
     default:
       return null;
   }
@@ -355,7 +367,7 @@ export function describeLength(mm: number): string {
 }
 
 /** Feature kinds a dialog can create or edit. Everything else is shown in the tree but has no dialog. */
-export const DIALOG_KINDS = ['extrude', 'revolve', 'fillet', 'chamfer', 'shell'] as const;
+export const DIALOG_KINDS = ['extrude', 'revolve', 'fillet', 'chamfer', 'shell', 'hole'] as const;
 export type DialogKind = (typeof DIALOG_KINDS)[number];
 
 /** The default draft for a new feature of a kind. */
@@ -381,5 +393,7 @@ export function defaultDraft(kind: DialogKind, name: string, firstBody: Id | '')
       return { kind, name, size: '1 mm' };
     case 'shell':
       return { kind, name, thickness: '1 mm' };
+    case 'hole':
+      return defaultHoleDraft(name, firstBody);
   }
 }

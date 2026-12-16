@@ -6,16 +6,15 @@
 //   - OK commits the preview as one undo step; Cancel, Escape and a click on the dialog's close button discard it.
 // Every number field takes an expression, a parameter name or a number with a unit (see feature-forms.ts).
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
-import { regionKey, ANGLE, LENGTH, addFeature, editFeature, type BodyOperation, type DetectedRegion, type Dimension, type Feature, type Id, type ProfileRef } from '@cad/document';
+import { regionKey, ANGLE, LENGTH, addFeature, addHole, editFeature, type BodyOperation, type DetectedRegion, type Feature, type Id, type ProfileRef } from '@cad/document';
 import { modelling } from '../../modelling/runtime';
 import {
   buildEdgeOp,
   buildExtrude,
   buildRevolve,
   buildShell,
-  checkScalar,
   defaultDraft,
   draftFromFeature,
   envFromValues,
@@ -30,8 +29,10 @@ import {
   type EdgeDraft,
   type ShellDraft,
 } from '../../modelling/feature-forms';
-import { defaultFeatureName, featureStatus, featureKindLabel } from '../../modelling/feature-model';
-import { formatMm } from '../../modelling/length-input';
+import { defaultFeatureName, featureStatus, featureKindLabel, plainFailure } from '../../modelling/feature-model';
+import { buildHole, holeFieldOf, type HoleDraft } from '../../modelling/hole-forms';
+import { separatePoints } from '../../sketch-points/separate-points';
+import { HoleFields, type EngineIssue } from './HoleFields';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
@@ -39,6 +40,7 @@ import { bodyCatalog } from '../../viewport/body-catalog';
 import { useRegionPick, useRegionsHover, workspaceHover } from '../../sketch-regions';
 import { defaultRegion } from '../../sketch-regions/finished-sketch';
 import { closeFeatureDialog, pickKindOf, setListPicker, type ListItem, type ListPickResult } from './dialog-session';
+import { FieldShell, ScalarField, TextField, bodyName } from './fields';
 import { axisLinesOf, axisWorldSegment, showSegment, type AxisLine } from './axis-highlight';
 import type { TopoPick } from '../../model/selection';
 import type { FeatureDialogState } from '../../state/workspace-store';
@@ -215,7 +217,9 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         modelling.discardPreview();
         return;
       }
-      void modelling.preview(previewLabel(session), changeFor(session, r.feature));
+      void modelling.preview(previewLabel(session), changeFor(session, r.feature)).then((o) => {
+        if (mine === seq.current) setRefusal(o.status === 'refused' ? { code: o.code, message: o.message } : null);
+      });
     }, PREVIEW_DELAY_MS);
     return () => {
       if (timer.current) clearTimeout(timer.current);
@@ -240,6 +244,8 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   // Rows of the feature list can fill this dialog's fields. The handler reads the latest draft and document, because it
   // is registered once. Its note says what was taken, or why a row does not fit the field.
   const [listNote, setListNote] = useState<{ text: string; ok: boolean } | null>(null);
+  const [refusal, setRefusal] = useState<{ code: string; message: string } | null>(null);
+  const [pointNotice, setPointNotice] = useState<string | null>(null);
   const latest = useRef({ draft, doc, sketches, update });
   latest.current = { draft, doc, sketches, update };
   useEffect(() => {
@@ -308,6 +314,11 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   const kindLabel = featureKindLabel(session.kind);
   const previewFeature = preview?.features[session.featureId];
   const previewStatus = previewFeature ? featureStatus(doc, { name: draft.name } as Feature, previewFeature) : null;
+  // The engine's failure for this feature, placed beside its field when the engine says which one.
+  const engineIssue: EngineIssue | null =
+    previewFeature && previewFeature.state === 'error'
+      ? { field: draft.kind === 'hole' ? holeFieldOf(previewFeature.code, draft.head, previewFeature.message) : undefined, message: plainFailure(previewFeature.message, draft.name) }
+      : null;
 
   return (
     <form className="feature-dialog" aria-labelledby={titleId} data-testid="feature-dialog" data-kind={session.kind} onSubmit={onSubmit} onKeyDown={onKeyDown}>
@@ -377,6 +388,21 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
             />
           </>
         ) : null}
+        {draft.kind === 'hole' ? (
+          <HoleFields
+            draft={draft}
+            update={update as (p: Partial<HoleDraft>) => void}
+            errors={attempted ? errors : {}}
+            issue={engineIssue}
+            env={env}
+            doc={doc}
+            sketches={sketches}
+            bodies={bodies}
+            notice={pointNotice}
+            onTogglePoint={(sketchId, pointId) => togglePoint(draft, sketchId, pointId, update, setPointNotice)}
+            onTakeSketch={(sketchId) => takeSketch(doc, sketchId, update, setPointNotice)}
+          />
+        ) : null}
         {draft.kind === 'shell' ? (
           <>
             <PickList title="Open faces" kind="face" picks={picks} error={attempted ? errors.faces : undefined} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
@@ -391,6 +417,8 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
           <p className="dialog-error" role="alert" data-testid="dialog-error">
             {submitError}
           </p>
+        ) : refusal && !engineIssue?.field ? (
+          <p className="dialog-error" role="alert" data-testid="dialog-refused">{sentence(refusal.message)}</p>
         ) : !result.ok ? (
           Object.values(errors).includes(result.message) ? null : <p className="dialog-hint">{result.message}</p>
         ) : previewStatus && previewStatus.tone !== 'ok' ? (
@@ -423,7 +451,34 @@ function previewLabel(session: Session): string {
 /** The document change that makes the feature: added at the end of the tree, or replacing the edited feature. */
 function changeFor(session: Session, feature: Feature): (doc: ReturnType<typeof modelling.getState>['document']) => ReturnType<typeof modelling.getState>['document'] {
   if (session.editing) return (d) => editFeature(d, session.featureId, () => feature);
+  if (feature.kind === 'hole') return (d) => addHole(d, feature);
   return (d) => addFeature(d, feature);
+}
+
+/** Points of one sketch, by id, as the document stores them (construction points are not offered). */
+function pointIdsOf(doc: ReturnType<typeof modelling.getState>['document'], sketchId: Id): Id[] {
+  const f = doc.features.find((x) => x.id === sketchId);
+  if (!f || f.kind !== 'sketch') return [];
+  return separatePoints(f.entities).map((e) => e.id);
+}
+
+/** A click on a point: it is added or removed. A point of another sketch starts the choice again, with a note saying so. */
+function togglePoint(draft: HoleDraft, sketchId: Id, pointId: Id, update: (p: Partial<FeatureDraft>) => void, note: (n: string | null) => void): void {
+  if (draft.sketchId !== '' && draft.sketchId !== sketchId) {
+    update({ sketchId, points: [pointId] } as Partial<FeatureDraft>);
+    note('Holes take points from one sketch, so the choice started again on the other sketch.');
+    return;
+  }
+  note(null);
+  const has = draft.points.includes(pointId);
+  const points = has ? draft.points.filter((p) => p !== pointId) : [...draft.points, pointId];
+  update({ sketchId, points } as Partial<FeatureDraft>);
+}
+
+/** Every point of a sketch, taken at once. */
+function takeSketch(doc: ReturnType<typeof modelling.getState>['document'], sketchId: Id, update: (p: Partial<FeatureDraft>) => void, note: (n: string | null) => void): void {
+  update({ sketchId, points: pointIdsOf(doc, sketchId) } as Partial<FeatureDraft>);
+  note(null);
 }
 
 function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext): BuildResult {
@@ -437,97 +492,9 @@ function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext): Buil
       return buildEdgeOp(draft, picks, ctx);
     case 'shell':
       return buildShell(draft, picks, ctx);
+    case 'hole':
+      return buildHole(draft, ctx);
   }
-}
-
-// ---------- fields ----------
-
-function FieldShell({ id, label, error, children, hint }: { id: string; label: string; error?: string | undefined; children: ReactNode; hint?: string }) {
-  return (
-    <div className={`dialog-field ${error ? 'has-error' : ''}`}>
-      <label htmlFor={id} className="dialog-label">
-        {label}
-      </label>
-      {children}
-      {error ? (
-        <p className="field-error" id={`${id}-error`} role="alert" data-testid={`${id}-error`}>
-          {error}
-        </p>
-      ) : hint ? (
-        <p className="field-hint" id={`${id}-hint`}>
-          {hint}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function TextField({ label, value, onChange, error, testId }: { label: string; value: string; onChange: (v: string) => void; error?: string | undefined; testId: string }) {
-  const id = `${testId}-input`;
-  return (
-    <FieldShell id={id} label={label} error={error}>
-      <input
-        id={id}
-        type="text"
-        className="dialog-input"
-        value={value}
-        data-testid={testId}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </FieldShell>
-  );
-}
-
-/** A dimension field. The live value is shown beside the field: "= 20 mm", or the reason it is not valid. */
-function ScalarField({
-  label,
-  text,
-  dim,
-  env,
-  error,
-  onChange,
-  testId,
-}: {
-  label: string;
-  text: string;
-  dim: Dimension;
-  env: ReturnType<typeof envFromValues>;
-  error?: string | undefined;
-  onChange: (v: string) => void;
-  testId: string;
-}) {
-  const id = `${testId}-input`;
-  const check = checkScalar(text, dim, env);
-  const live = check.ok ? (dim === LENGTH ? `= ${formatMm(check.value)} mm` : `= ${formatMm((check.value * 180) / Math.PI)} deg`) : null;
-  const message = error ?? (check.ok ? undefined : check.message);
-  return (
-    <FieldShell id={id} label={label} error={message}>
-      <div className="expr-row">
-        <input
-          id={id}
-          type="text"
-          inputMode="decimal"
-          className="dialog-input"
-          value={text}
-          data-testid={testId}
-          aria-invalid={message ? true : undefined}
-          aria-describedby={message ? `${id}-error` : live ? `${id}-live` : undefined}
-          onChange={(e) => onChange(e.target.value)}
-        />
-        {live && !message ? (
-          <span className="expr-live" id={`${id}-live`} data-testid={`${testId}-live`}>
-            {live}
-          </span>
-        ) : null}
-      </div>
-    </FieldShell>
-  );
-}
-
-function bodyName(doc: ReturnType<typeof modelling.getState>['document'], bodyId: string): string {
-  return doc.features.find((f) => f.id === bodyId)?.name ?? bodyId;
 }
 
 function ExtrudeFields({
@@ -874,6 +841,13 @@ function offerFromList(
   item: ListItem,
   update: (patch: Partial<FeatureDraft>) => void,
 ): ListPickResult {
+  if (draft.kind === 'hole') {
+    if (item.kind !== 'sketch') return { ok: false, message: `${item.name} does not fill a hole. Pick a sketch, or click points in the view.` };
+    const points = pointIdsOf(doc, item.id);
+    if (points.length === 0) return { ok: false, message: `${item.name} has no points to drill. Add points to it first.` };
+    update({ sketchId: item.id, points } as Partial<FeatureDraft>);
+    return { ok: true, message: `${item.name}: ${points.length} ${points.length === 1 ? 'point' : 'points'} taken.` };
+  }
   const profiled = draft.kind === 'extrude' || draft.kind === 'revolve';
   if (item.kind === 'plane' || item.kind === 'feature') {
     if (!profiled) return { ok: false, message: 'Edges and faces are picked in the viewport. The list cannot fill them.' };

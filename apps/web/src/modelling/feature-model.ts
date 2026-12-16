@@ -35,7 +35,7 @@ export function featureKindLabel(kind: FeatureKindName): string {
 }
 
 /** Which icon the tree shows for a kind. Names are in ui/Icon. */
-export function featureIcon(kind: FeatureKindName): 'sketch' | 'extrude' | 'revolve' | 'fillet' | 'chamfer' | 'shell' | 'plane' | 'body' {
+export function featureIcon(kind: FeatureKindName): 'sketch' | 'extrude' | 'revolve' | 'fillet' | 'chamfer' | 'shell' | 'hole' | 'pattern' | 'mirror' | 'plane' | 'body' {
   switch (kind) {
     case 'sketch':
       return 'sketch';
@@ -49,6 +49,10 @@ export function featureIcon(kind: FeatureKindName): 'sketch' | 'extrude' | 'revo
       return 'chamfer';
     case 'shell':
       return 'shell';
+    case 'hole':
+      return 'hole';
+    case 'pattern':
+      return 'pattern';
     case 'referencePlane':
       return 'plane';
     default:

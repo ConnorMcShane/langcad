@@ -185,6 +185,12 @@
 /* Tick and cross sit in the header, so the lower part of the box stays clear for picking in the viewport. */
 .dialog-box .dialog-head {
   align-items: center;
+  /* The tick and cross stay in view while the fields scroll under them. */
+  position: sticky;
+  top: -2px;
+  z-index: 1;
+  padding-top: 2px;
+  background: var(--bg-panel-raised);
 }
 
 .dialog-box .dialog-actions {
