@@ -17,6 +17,8 @@ import type { Vec3 } from './camera-math';
 import { SceneViewport } from './scene-viewport';
 import { sectionPlaneFor } from './section-settings';
 import { attachViewport, detachViewport } from './viewport-registry';
+import { attachRegionView } from './sketch-regions-view';
+import { regionsStore } from '../sketch-regions';
 
 /** Developer hook for end-to-end tests. Exposed in development builds only. */
 function installDebugHook(viewport: SceneViewport): () => void {
@@ -84,6 +86,8 @@ export function ViewportPane() {
     }
     attachViewport(vp);
     sketchMode.attach(vp, host);
+    const canvas = host.querySelector('canvas');
+    const detachRegions = canvas ? attachRegionView(vp, canvas, regionsStore) : () => undefined;
     const unsubscribeGrid = vp.onGridSpacing(setGridSpacing);
     setViewport(vp);
     const removeDebugHook = import.meta.env.DEV ? installDebugHook(vp) : () => undefined;
@@ -91,6 +95,7 @@ export function ViewportPane() {
       removeDebugHook();
       unsubscribeGrid();
       sketchMode.detach(vp);
+      detachRegions();
       detachViewport(vp);
       setViewport(null);
       vp.dispose();

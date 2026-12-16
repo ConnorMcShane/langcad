@@ -3,7 +3,6 @@ import type { DetectedRegion, SketchOutput } from '@cad/document';
 import type { SketchEntity } from '../sketch/model/types';
 import { buildDisplaySketch, pickRegion, regionAt } from './finished-sketch';
 
-const line = (id: string, a: [number, number], b: [number, number]) => ({ id, kind: 'line' as const, pieces: { kind: 'line' as const, start: a, end: b } });
 const piece = (entity: string, curve: DetectedRegion['outer']['pieces'][number]['curve']) => ({ entity, id: entity, index: 0, count: 1, curve });
 
 function plateWithHole(): { entities: SketchEntity[]; output: SketchOutput } {

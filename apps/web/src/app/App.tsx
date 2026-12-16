@@ -1,5 +1,6 @@
 import { useEffect, type CSSProperties } from 'react';
 import { installKeyboardShortcuts } from '../commands/keyboard';
+import { startFinishedSketches } from '../sketch-regions';
 import { modelling } from '../modelling/runtime';
 import { installUnloadGuard } from '../modelling/unload-guard';
 import { appCommands } from '../commands/app-commands';
@@ -37,6 +38,7 @@ export function App() {
 
   useEffect(() => installKeyboardShortcuts(window, appCommands), []);
   useEffect(() => installSketchShortcuts(window), []);
+  useEffect(() => startFinishedSketches(), []);
   useEffect(() => installUnloadGuard(window, () => modelling.getState().document.features.length > 0), []);
 
   return (
