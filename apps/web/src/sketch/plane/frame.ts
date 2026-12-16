@@ -73,3 +73,14 @@ export function isValidFrame(frame: SketchPlaneFrame, eps = 1e-6): boolean {
   const orthogonal = Math.abs(frame.x[0] * frame.y[0] + frame.x[1] * frame.y[1] + frame.x[2] * frame.y[2]) < eps;
   return unitX && unitY && orthogonal && Math.abs(sameSign - 1) < eps;
 }
+
+/**
+ * The frame of a sketch on a face of a body (P3-07b), from the document's frame: origin, x direction and outward normal.
+ * y is normal × x, so x × y equals the normal, as for the reference planes. `faceKey` makes the id stable for the face.
+ */
+export function frameOnFace(faceKey: string, label: string, doc: { readonly origin: Vec3; readonly xDir: Vec3; readonly normal: Vec3 }): SketchPlaneFrame {
+  const n = doc.normal;
+  const x = doc.xDir;
+  const y: Vec3 = [n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0]];
+  return { id: `face:${faceKey}`, label, origin: doc.origin, x, y, normal: n };
+}

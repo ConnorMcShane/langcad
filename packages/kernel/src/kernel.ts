@@ -390,13 +390,15 @@ export class Kernel {
     const faceHandles = this.#occt.subShapes(body, 'face').map((h) => s.own(h));
     const faces = faceHandles.map((f, index): OutSubshape => {
       const surf = this.#occt.surface(f);
-      const normal = surf.kind === 'plane' && surf.axis ? surf.axis : this.#occt.surfaceNormalAtCentre(f);
+      // The face's outward normal. A plane's own (surface) normal ignores the face's orientation, so a face that bounds
+      // the solid from the other side would point inwards. surfaceNormal takes the orientation into account.
+      const normal = surf.kind === 'plane' ? this.#occt.surfaceNormalAtCentre(f) : (surf.axis ?? this.#occt.surfaceNormalAtCentre(f));
       const fp: Fingerprint = {
         type: 'face',
         geom: surf.kind,
         area: this.#occt.area(f),
         centroid: this.#occt.surfaceCenter(f),
-        axis: surf.kind === 'plane' ? normal : (surf.axis ?? normal),
+        axis: normal,
         ...(surf.radius !== undefined ? { radius: surf.radius } : {}),
       };
       return { kind: 'face', index, fingerprint: fp };

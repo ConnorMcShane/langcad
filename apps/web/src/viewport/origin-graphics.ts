@@ -13,6 +13,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  Object3D,
   PlaneGeometry,
   Raycaster,
   Scene,
@@ -32,6 +33,7 @@ import {
 } from '../model/reference-geometry';
 import type { ResourceTracker } from './resource-tracker';
 import { planeFillColor, type ViewportPalette } from './viewport-palette';
+import { axisPointsAtViewer, type AxisName as SketchAxisName, type Vec3 as PlaneVec3 } from './sketch-plane-view';
 
 export type Highlight = 'idle' | 'hover' | 'selected';
 /** Highlight state keyed by selection key. Only reference keys are read here. */
@@ -39,6 +41,8 @@ export type HighlightMap = Readonly<Record<string, Highlight | undefined>>;
 
 const ORIGIN_MARKER_RADIUS = 2.2;
 const ARROW_LENGTH = 6;
+/** Scale of the origin marker during a sketch: small, so it does not cover the drawing. */
+const SKETCH_MARKER_SCALE = 0.4;
 const ARROW_RADIUS = 1.6;
 const LABEL_OFFSET = 6;
 
@@ -82,6 +86,8 @@ interface AxisVisual {
   line: LineBasicMaterial;
   cone: MeshBasicMaterial;
   label: LabelVisual;
+  /** The line, arrow and label of this axis, hidden together while a sketch looks along it. */
+  parts: Object3D[];
 }
 
 interface LabelVisual {
@@ -108,6 +114,8 @@ export class OriginGraphics {
   private bodiesPresent = false;
   /** 'auto' fades the plane fills once a body exists; 'show' keeps them; 'hide' removes the planes from view and from picking. */
   private planesMode: OriginPlanesMode = 'auto';
+  private sketchHidden = false;
+  private sketchNormal: PlaneVec3 | null = null;
 
   constructor(scene: Scene, tracker: ResourceTracker, palette: ViewportPalette) {
     this.tracker = tracker;
@@ -188,6 +196,30 @@ export class OriginGraphics {
     this.applyHighlights();
   }
 
+  /**
+   * The normal of the sketch plane that is open, or null. While a sketch is open, the axis that points at the viewer is not
+   * drawn (its arrow would sit over the drawing), and the origin marker is small.
+   */
+  setSketchNormal(normal: PlaneVec3 | null): void {
+    this.sketchNormal = normal;
+    for (const axis of this.axes) {
+      const hidden = normal !== null && axisPointsAtViewer(axis.name as SketchAxisName, normal);
+      for (const part of axis.parts) part.visible = !hidden;
+    }
+    this.applyHighlights();
+  }
+
+  /** True while a sketch on a face is open (P3-07b): the planes are out of view and out of picking, whatever the user chose. */
+  setSketchHidden(hidden: boolean): void {
+    if (hidden === this.sketchHidden) return;
+    this.sketchHidden = hidden;
+    this.applyHighlights();
+  }
+
+  private planesHidden(): boolean {
+    return this.planesMode === 'hide' || this.sketchHidden;
+  }
+
   /** The user's choice from the feature tree: fade (auto), show or hide the origin planes. */
   setPlanesMode(mode: OriginPlanesMode): void {
     if (mode === this.planesMode) return;
@@ -203,7 +235,7 @@ export class OriginGraphics {
 
   /** Returns the reference id under the ray and the distance to it, or null. */
   pick(raycaster: Raycaster): { id: ReferenceId; distance: number } | null {
-    if (this.planesMode === 'hide') return null;
+    if (this.planesHidden()) return null;
     const hits: Intersection[] = raycaster.intersectObjects(this.pickables, false);
     const first = hits[0];
     if (!first) return null;
@@ -224,17 +256,17 @@ export class OriginGraphics {
       // stronger, so the plane under the pointer is clear.
       const idle = this.planesMode === 'auto' && this.bodiesPresent ? PLANE_FILL_OPACITY_WITH_SOLID : PLANE_FILL_OPACITY;
       plane.fill.opacity = state === 'selected' ? 0.26 : state === 'hover' ? 0.14 : idle;
-      plane.fill.visible = this.planesMode !== 'hide';
-      plane.edges.visible = this.planesMode !== 'hide';
+      plane.fill.visible = !this.planesHidden();
+      plane.edges.visible = !this.planesHidden();
       plane.edgeMaterial.color.setHex(state === 'idle' ? base : color);
       plane.edgeMaterial.opacity = state === 'idle' ? 0.5 : 0.95;
-      for (const n of plane.names) n.label.visible = plane.facing && this.planesMode !== 'hide';
+      for (const n of plane.names) n.label.visible = plane.facing && !this.planesHidden();
     }
     const originState = map[ORIGIN_ID] ?? 'idle';
     this.markerMaterial.color.setHex(
       originState === 'idle' ? palette.originMarker : originState === 'hover' ? palette.hover : palette.highlight,
     );
-    this.marker.scale.setScalar(originState === 'idle' ? 1 : 1.35);
+    this.marker.scale.setScalar((this.sketchNormal ? SKETCH_MARKER_SCALE : 1) * (originState === 'idle' ? 1 : 1.35));
   }
 
   private buildAxes(): Group {
@@ -254,7 +286,8 @@ export class OriginGraphics {
       const lineGeom = this.tracker.track(new BufferGeometry());
       lineGeom.setAttribute('position', positions);
       const lineMat = this.tracker.track(new LineBasicMaterial({ color, transparent: true, opacity: 0.9 }));
-      g.add(new LineSegments(lineGeom, lineMat));
+      const line = new LineSegments(lineGeom, lineMat);
+      g.add(line);
 
       const coneGeom = this.tracker.track(new ConeGeometry(ARROW_RADIUS, ARROW_LENGTH, 12));
       const coneMat = this.tracker.track(new MeshBasicMaterial({ color }));
@@ -266,7 +299,7 @@ export class OriginGraphics {
 
       const label = this.buildLabel(axis.label, color, d.clone().multiplyScalar(L + ARROW_LENGTH + LABEL_OFFSET));
       g.add(label.sprite);
-      this.axes.push({ name: axis.name, line: lineMat, cone: coneMat, label: label.visual });
+      this.axes.push({ name: axis.name, line: lineMat, cone: coneMat, label: label.visual, parts: [line, cone, label.sprite] });
     }
     return g;
   }
@@ -293,7 +326,7 @@ export class OriginGraphics {
    * frame, with the camera the frame uses.
    */
   orient(camera: { position: Vector3 }): void {
-    if (this.planesMode === 'hide') return;
+    if (this.planesHidden()) return;
     const eye = camera.position.clone().normalize();
     for (const plane of this.planes) {
       plane.facing = Math.abs(eye.dot(plane.normal)) >= PLANE_NAME_MIN_COS;

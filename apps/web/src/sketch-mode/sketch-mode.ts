@@ -10,7 +10,9 @@
 import type { SceneViewport } from '../viewport/scene-viewport';
 import type { SelectionFilter, SelectionItem } from '../model/selection';
 import { REFERENCE_PLANES, type ReferenceId } from '../model/reference-geometry';
-import { frameFromReferencePlane } from '../sketch/plane/frame';
+import { frameFromReferencePlane, frameOnFace, type SketchPlaneFrame } from '../sketch/plane/frame';
+import { faceFrameExtent, faceViewState } from '../sketch/camera/sketch-camera';
+import type { FaceMark } from '../viewport/body-visual';
 import { SketchController } from '../sketch/interaction/sketch-controller';
 import type { SketchSolveStatus } from '../sketch/host/sketch-host';
 import { DocumentSketchHost, type SketchDocumentPort, type SketchTarget } from '../modelling/document-sketch-host';
@@ -19,10 +21,12 @@ import type { WorkspaceStoreApi } from '../state/workspace-store';
 import type { Id } from '../sketch/model/types';
 import type { ToolKind } from '../sketch/tools/types';
 import type { ModellingController } from '../modelling/modelling-controller';
+import type { FacePlaneRef, PlaneRef } from '@cad/document';
 
-/** The prompt while waiting for a plane. Faces are not offered until the document supports sketches on them (P3-07). */
-export const PICK_MESSAGE = 'Pick a plane';
-export const FACE_NOT_SUPPORTED = 'Sketches on a face of the solid are not supported yet. Pick a plane.';
+/** The prompt while waiting for a plane. A flat face of the solid is also accepted (P3-07b); the prompt names planes only. */
+export const PICK_MESSAGE = 'Pick a plane or a flat face';
+/** Label of a sketch frame on a face, in the box. */
+const FACE_LABEL = 'Face';
 
 export type SketchPhase = 'idle' | 'picking' | 'sketching';
 
@@ -82,7 +86,7 @@ export function statusFor(status: SketchSolveStatus, dof: number | null, pending
 
 export interface SketchModeDeps {
   readonly workspace: WorkspaceStoreApi;
-  readonly modelling: SketchDocumentPort & Pick<ModellingController, 'undo' | 'redo' | 'store'>;
+  readonly modelling: SketchDocumentPort & Pick<ModellingController, 'undo' | 'redo' | 'store' | 'sketchOnFace' | 'faceSketchFrame' | 'getState' | 'changeSketchPlane'>;
 }
 
 export class SketchModeManager {
@@ -97,6 +101,8 @@ export class SketchModeManager {
   private unsubscribers: (() => void)[] = [];
   /** The viewport's selection filter before a plane pick turned the others off. Null when not picking. */
   private savedFilter: SelectionFilter | null = null;
+  /** The sketch whose plane is being changed (P3-07b): the next plane or face picked becomes its plane. Null otherwise. */
+  private replacing: Id | null = null;
 
   constructor(private readonly deps: SketchModeDeps) {}
 
@@ -145,6 +151,7 @@ export class SketchModeManager {
   /** The Sketch command. Uses a selected plane, asks for one, or says why it cannot. */
   startSketch(): 'started' | 'picking' | 'refused' {
     if (this.host) return 'refused';
+    if (this.replacing) return 'picking';
     const selected = this.deps.workspace.getState().selection;
     for (const item of selected) {
       const frameId = frameOfSelection(item);
@@ -153,22 +160,45 @@ export class SketchModeManager {
         return this.phase() === 'sketching' ? 'started' : 'refused';
       }
     }
-    this.enterPicking();
+    const face = selected.find((item): item is FaceItem => item.kind === 'face');
+    if (face && this.beginOnFace(face)) return 'started';
+    // A face that cannot take a sketch leaves the reason in the box, and the pick waits for another plane or face.
+    this.enterPicking(face ? this.faceRefusal : null);
     return 'picking';
   }
 
-  /** Waits for a plane. Faces cannot be picked meanwhile: the viewport's face, edge, vertex and body filters are off. */
-  private enterPicking(): void {
+  /**
+   * Waits for a plane or a flat face. Faces are the only solid topology the viewport picks meanwhile: the edge, vertex and
+   * body filters are off. A refusal (a curved face, say) is shown in place of the prompt.
+   */
+  private enterPicking(refusal: string | null = null, prompt: string = PICK_MESSAGE): void {
     const ws = this.deps.workspace.getState();
     if (!this.savedFilter) this.savedFilter = { ...ws.selectionFilter };
-    ws.setSelectionFilter('face', false);
+    ws.setSelectionFilter('face', true);
     ws.setSelectionFilter('edge', false);
     ws.setSelectionFilter('vertex', false);
     ws.setSelectionFilter('body', false);
-    this.emit({ phase: 'picking', message: PICK_MESSAGE, messageTone: 'info', sketchId: null, name: '', planeLabel: '' });
+    this.viewport?.setFaceChoice((bodyId, index) => this.choiceMark(bodyId, index));
+    this.emit({
+      phase: 'picking',
+      message: refusal ?? prompt,
+      messageTone: refusal ? 'error' : 'info',
+      sketchId: null,
+      name: '',
+      planeLabel: '',
+    });
   }
 
+  /** While choosing: a hovered face that takes a sketch is a 'choice', one that does not is 'refused' (the document decides). */
+  private choiceMark(bodyId: string, index: number): FaceMark | null {
+    return this.deps.modelling.sketchOnFace(bodyId, index).ok ? 'choice' : 'refused';
+  }
+
+  /** The refusal of the last face tried, for the box. Set by beginOnFace and read once by startSketch. */
+  private faceRefusal: string | null = null;
+
   private leavePicking(): void {
+    this.viewport?.setFaceChoice(null);
     if (this.savedFilter) {
       const saved = this.savedFilter;
       this.savedFilter = null;
@@ -180,11 +210,43 @@ export class SketchModeManager {
   /** Stops waiting for a plane. Nothing changes. */
   cancelPick(): void {
     if (this.state.phase !== 'picking') return;
+    this.replacing = null;
     this.leavePicking();
     this.emit({ ...IDLE, toolVersion: this.state.toolVersion });
   }
 
-  /** Opens an existing sketch again, in sketch mode. Another open sketch is finished first. */
+  /**
+   * Waits for a new plane for an existing sketch (P3-07b): the next origin plane, or flat face, picked becomes its plane, as
+   * one undo step. Refused while another sketch is open. Escape stops waiting, and nothing changes.
+   */
+  choosePlaneFor(sketchId: Id): boolean {
+    if (this.host || this.replacing) return false;
+    const feature = this.deps.modelling.getState().document.features.find((f) => f.id === sketchId);
+    if (!feature || feature.kind !== 'sketch') return false;
+    this.replacing = sketchId;
+    this.enterPicking(null, `Pick a new plane or a flat face for ${feature.name}`);
+    return true;
+  }
+
+  /** Finishes a plane change: the sketch takes the plane, or the document's sentence is shown as a notice. */
+  private replacePlane(plane: PlaneRef): void {
+    const sketchId = this.replacing;
+    if (!sketchId) return;
+    this.replacing = null;
+    this.leavePicking();
+    this.deps.workspace.getState().clearSelection();
+    this.emit({ ...IDLE, toolVersion: this.state.toolVersion });
+    void this.deps.modelling.changeSketchPlane(sketchId, plane).then((res) => {
+      const ws = this.deps.workspace.getState();
+      if (res.ok) ws.setFeatureSelection(sketchId);
+      else ws.showNotice(res.message);
+    });
+  }
+
+  /**
+   * Opens an existing sketch again, in sketch mode. Another open sketch is finished first. A sketch on a face opens on that
+   * face as the body is now. When the face is gone, it opens on the plane it was last built on, with the reason in the box.
+   */
   async editSketch(featureId: Id): Promise<boolean> {
     if (this.host) {
       const ok = await this.finish();
@@ -193,20 +255,37 @@ export class SketchModeManager {
     const feature = this.deps.modelling.getState().document.features.find((f) => f.id === featureId);
     if (!feature || feature.kind !== 'sketch') return false;
     const sketch = feature as unknown as { entities: SketchTarget['entities']; constraints: SketchTarget['constraints']; plane: SketchTarget['plane']; name: string };
-    const frameId = frameIdOfPlaneRef(sketch.plane);
-    if (!frameId) {
-      this.emit({ message: FACE_NOT_SUPPORTED, messageTone: 'error' });
-      return false;
+    let frame: SketchPlaneFrame;
+    let note: string | null = null;
+    if (sketch.plane.kind === 'face') {
+      const plane: FacePlaneRef = sketch.plane;
+      const now = this.deps.modelling.faceSketchFrame(plane);
+      if (now.ok) {
+        frame = frameOnFace(plane.face.key, FACE_LABEL, now.frame);
+      } else {
+        const last = this.deps.modelling.getState().sketches.get(featureId)?.frame;
+        if (!last) {
+          this.emit({ message: now.message, messageTone: 'error' });
+          return false;
+        }
+        frame = frameOnFace(plane.face.key, FACE_LABEL, last);
+        note = `${now.message} The sketch is shown on the plane it was last built on.`;
+      }
+    } else {
+      const frameId = frameIdOfPlaneRef(sketch.plane);
+      if (!frameId) return false;
+      frame = frameFromReferencePlane(frameId);
     }
     this.open({
       sketchId: featureId,
       isNew: false,
       name: sketch.name,
       plane: sketch.plane,
-      frame: frameFromReferencePlane(frameId),
+      frame,
       entities: sketch.entities,
       constraints: sketch.constraints,
     });
+    if (note) this.emit({ message: note, messageTone: 'error' });
     return true;
   }
 
@@ -302,6 +381,11 @@ export class SketchModeManager {
     return host.info.isNew ? host.snapshot().entities.length > 0 : host.changedSinceStart();
   }
 
+  /** The frame of the open sketch (origin, x, y, normal), or null. For tests and debugging. */
+  openFrame(): SketchPlaneFrame | null {
+    return this.host?.info.frame ?? null;
+  }
+
   /** The host's snapshot, for tests and debugging. */
   snapshot() {
     return this.host?.snapshot() ?? null;
@@ -316,12 +400,53 @@ export class SketchModeManager {
         this.beginNew(frameId);
         return;
       }
+      if (item.kind === 'face') {
+        this.deps.workspace.getState().clearSelection();
+        if (this.beginOnFace(item)) return;
+        // Refused: the reason is in the box, and the pick keeps waiting.
+        this.emit({ message: this.faceRefusal, messageTone: 'error' });
+        return;
+      }
     }
+  }
+
+  /**
+   * Starts a new sketch on a flat face of a body. The document decides whether the face can take one (plane, name, frame);
+   * a refusal leaves its sentence in `faceRefusal` and starts nothing. Returns true when the sketch opened.
+   */
+  private beginOnFace(item: FaceItem): boolean {
+    const offer = this.deps.modelling.sketchOnFace(item.bodyId, item.index);
+    if (!offer.ok) {
+      this.faceRefusal = offer.reason;
+      return false;
+    }
+    this.faceRefusal = null;
+    if (this.replacing) {
+      this.replacePlane(offer.plane);
+      return true;
+    }
+    this.leavePicking();
+    const features = this.deps.modelling.getState().document.features;
+    const sketchId = `sk_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    this.open({
+      sketchId,
+      isNew: true,
+      name: nextSketchName(features),
+      plane: offer.plane,
+      frame: frameOnFace(offer.faceKey, FACE_LABEL, offer.frame),
+      entities: [],
+      constraints: [],
+    });
+    return this.host !== null;
   }
 
   private beginNew(frameId: Exclude<ReferenceId, 'origin'>): void {
     const plane = planeRefOfFrame(frameId);
     if (!plane) return;
+    if (this.replacing) {
+      this.replacePlane(plane);
+      return;
+    }
     const features = this.deps.modelling.getState().document.features;
     const sketchId = `sk_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     this.open({
@@ -356,6 +481,19 @@ export class SketchModeManager {
     this.deps.workspace.getState().setMode({ kind: 'sketch', sketchId: target.sketchId, isNew: target.isNew });
     this.deps.workspace.getState().clearSelection();
     this.controller.open(host);
+    // The grid lies in the sketch plane, as the snap lattice does; the axis that points at the viewer is not drawn.
+    viewport.setSketchPlane(host.info.frame);
+    // A sketch on a face: the part is drawn quiet, the origin planes leave the view, the face is tinted, and the camera
+    // turns to the face and fills the view with it (P3-07b). The controller's own view is replaced by this one.
+    if (target.plane.kind === 'face') {
+      const focus = { bodyId: target.plane.target, key: target.plane.face.key };
+      viewport.setSketchFocus(focus);
+      const points = viewport.faceVertices(focus.bodyId, focus.key);
+      if (points && points.length > 0) {
+        const { centre, radius } = faceFrameExtent(target.frame, points);
+        viewport.animateCameraTo(faceViewState(target.frame, centre, radius, viewport.aspectRatio));
+      }
+    }
     this.emit({ phase: 'sketching', message: null, toolVersion: this.state.toolVersion + 1 });
     this.refresh();
   }
@@ -363,6 +501,8 @@ export class SketchModeManager {
   /** Ends the sketch on screen: the camera goes back, the mode goes back to part, and the sketch is selected when kept. */
   private close(keptId: Id | null): void {
     this.controller?.close();
+    this.viewport?.setSketchFocus(null);
+    this.viewport?.setSketchPlane(null);
     this.host = null;
     const ws = this.deps.workspace.getState();
     ws.setMode({ kind: 'part' });
@@ -406,6 +546,8 @@ export class SketchModeManager {
   }
 }
 
+type FaceItem = Extract<SelectionItem, { kind: 'face' }>;
+
 /** The sketch frame id of a selected reference plane, or null for anything else. */
 export function frameOfSelection(item: SelectionItem): Exclude<ReferenceId, 'origin'> | null {
   if (item.kind !== 'reference') return null;
@@ -418,6 +560,7 @@ function installDebugHook(m: SketchModeManager): void {
   w.__sketchMode = {
     state: () => m.getState(),
     snapshot: () => m.snapshot(),
+    frame: () => m.openFrame(),
     planeToPixel: (p: { x: number; y: number }) => m.planeToPixel(p),
     tool: () => m.toolMode(),
   };

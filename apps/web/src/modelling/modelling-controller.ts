@@ -56,6 +56,7 @@ import {
   moveFeature,
   parameterUsage,
   renameFeature,
+  setSketchPlane,
   renameParameter,
   setParameterExpr,
   setRollback,
@@ -76,6 +77,15 @@ import {
   type TopoRef,
   type TransactionOrigin,
   type Value,
+} from '@cad/document';
+import {
+  FACE_MESSAGES,
+  resolveFaceForSketch,
+  sketchOnFace,
+  type FaceResolution,
+  type FacePlaneRef,
+  type FaceSketchOffer,
+  type PlaneRef,
 } from '@cad/document';
 import type { BodyCatalogStore } from '../viewport/body-catalog';
 import { buildDisplayMesh } from './display-mesh-builder';
@@ -221,6 +231,8 @@ export interface ModellingController {
   setParameterExpression(paramId: Id, expr: string): Promise<OpResult>;
   deleteParameter(paramId: Id): Promise<OpResult>;
   renameFeature(featureId: Id, name: string): Promise<OpResult>;
+  /** Puts a sketch on another plane: an origin plane, or a flat face of a body (P3-07b). One undo step. Refused in words otherwise. */
+  changeSketchPlane(sketchId: Id, plane: PlaneRef): Promise<OpResult>;
   setSuppressed(featureId: Id, suppressed: boolean): Promise<OpResult>;
   /** Deletes a feature. With `cascade`, the features that use it are deleted too. Refused, and nothing changes, without it. */
   deleteFeature(featureId: Id, cascade: boolean): Promise<OpResult>;
@@ -241,6 +253,10 @@ export interface ModellingController {
   /** The document as the persistence layer sees it: a revision that rises on every change, and the project text. */
   documentSource(): ModellingDocumentSource;
   topoRef(bodyId: Id, kind: 'face' | 'edge', index: number): TopoRef | undefined;
+  /** The sketch offer for a face of a shown body (P3-07b): its plane and frame, or the sentence for why not. Pure: the document decides. */
+  sketchOnFace(bodyId: Id, faceIndex: number): FaceSketchOffer;
+  /** The frame of a sketch on a face, as its body is now, or the reason the face cannot be found. */
+  faceSketchFrame(plane: FacePlaneRef): FaceResolution;
   /** The bodies of the last valid model with their tokens, the kernel they live in, and the latest run's status. */
   builtModel(): BuiltModel;
   /**
@@ -749,6 +765,10 @@ export function createModellingController(options: ModellingOptions): ModellingC
       return op('Rename feature', (doc) => renameFeature(doc, featureId, name));
     },
 
+    async changeSketchPlane(sketchId, plane) {
+      return op('Change sketch plane', (doc) => setSketchPlane(doc, sketchId, plane));
+    },
+
     async setSuppressed(featureId, suppressed) {
       return op(suppressed ? 'Suppress feature' : 'Unsuppress feature', (doc) => setSuppressed(doc, featureId, suppressed));
     },
@@ -827,6 +847,18 @@ export function createModellingController(options: ModellingOptions): ModellingC
     topoRef(bodyId, kind, index) {
       const state = wanted.get(bodyId);
       return state ? topoRefTo(state.tracked, kind, index) : undefined;
+    },
+
+    sketchOnFace(bodyId, faceIndex) {
+      const state = wanted.get(bodyId);
+      if (!state) return { ok: false, code: 'NOT_IN_BODY', reason: FACE_MESSAGES.notInBody };
+      return sketchOnFace({ bodyId, tracked: state.tracked }, faceIndex);
+    },
+
+    faceSketchFrame(plane) {
+      const state = wanted.get(plane.target);
+      if (!state) return { ok: false, code: 'FACE_LOST', message: FACE_MESSAGES.lost };
+      return resolveFaceForSketch(plane.face, state.tracked, plane.xAxis);
     },
 
     builtModel(): BuiltModel {
