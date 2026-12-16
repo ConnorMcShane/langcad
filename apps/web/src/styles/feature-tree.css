@@ -58,9 +58,6 @@
 
 .origin-mode select,
 .dialog-input,
-.param-input,
-.param-add input,
-.param-add select,
 .rename-input {
   height: 24px;
   min-width: 0;
@@ -545,15 +542,35 @@
   color: var(--text-3);
 }
 
-/* Parameters */
+/* Parameters: one line each. The name is on the left, the expression on the right, both as plain text with a thin
+   underline until hover or focus. The value shows only when it differs from the expression. */
 .parameters-section {
   border-top: 1px solid var(--border-faint);
-  margin-top: 6px;
-  padding-top: 4px;
+  margin-top: 4px;
+  padding-top: 2px;
+}
+
+.parameters-section .section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.parameters-section > .section-title {
+  padding-top: 2px;
+}
+
+.parameters-section .section-count {
+  margin-right: auto;
+}
+
+.section-add {
+  width: 22px;
+  height: 22px;
 }
 
 .parameter-body {
-  padding: 0 8px 10px;
+  padding: 0 8px 6px;
 }
 
 .param-list {
@@ -562,81 +579,111 @@
   padding: 0;
 }
 
-/* Each parameter takes two lines: the name has the full width of the panel, and the expression and its value share the
-   second line. Nothing is cut off at narrow panel widths. */
 .param-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 4px 0 6px;
-  border-bottom: 1px solid var(--border-faint);
+  gap: 1px;
+  padding: 2px 0;
   font-size: var(--fs-sm);
-}
-
-.param-item:last-child {
-  border-bottom: 0;
 }
 
 .param-line {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
+  height: 24px;
 }
 
 .param-input {
-  flex: 1;
+  height: 22px;
   min-width: 0;
-  width: 100%;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--border-faint);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+}
+
+.param-input:hover {
+  border-bottom-color: var(--border-strong);
+}
+
+.param-input:focus {
+  outline: none;
+  border-bottom-color: var(--accent);
+  background: var(--bg-input);
 }
 
 .param-name {
+  flex: 1 1 0;
   font-weight: 600;
 }
 
+.param-expr {
+  flex: 0 1 38%;
+  min-width: 56px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .param-value {
-  flex: none;
-  max-width: 45%;
+  flex: 0 1 auto;
+  max-width: 30%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text-2);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
   font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
-.param-line .row-action {
+.param-value.is-same {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Delete appears on hover or focus of the row; the context menu has it too. */
+.param-delete {
   flex: none;
+  opacity: 0;
+}
+
+.param-item:hover .param-delete,
+.param-item:focus-within .param-delete,
+.param-delete:focus-visible {
+  opacity: 1;
 }
 
 .param-item.has-error .param-input {
-  border-color: var(--tone-error);
+  border-bottom-color: var(--tone-error);
 }
 
-.param-users {
-  margin: 0;
+.param-item .param-error {
+  margin: 0 0 2px;
   font-size: var(--fs-xs);
-  color: var(--text-3);
-}
-
-.param-item .field-error {
-  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .param-add {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
   gap: 4px;
-  margin-top: 8px;
+  align-items: center;
+  margin: 2px 0 6px;
 }
 
 .param-add .param-add-field {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
   min-width: 0;
-  font-size: var(--fs-xs);
-  color: var(--text-3);
 }
 
 .param-add input,
@@ -644,14 +691,25 @@
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-}
-
-.param-add .param-add-button {
-  grid-column: 1 / -1;
-}
-
-.param-add .btn {
   height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+
+.param-add .param-add-submit {
+  height: 24px;
+}
+
+.param-add .param-add-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
 }
 
 /* Rebuild status */

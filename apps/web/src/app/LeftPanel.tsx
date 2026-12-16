@@ -7,18 +7,12 @@ import { FeatureTree } from '../features/tree/FeatureTree';
 import { ParameterTable } from '../features/parameters/ParameterTable';
 import { modelling } from '../modelling/runtime';
 import { useStore } from 'zustand';
-import { workspaceStore, useWorkspace, type OriginPlanesMode } from '../state/workspace-store';
+import { useWorkspace } from '../state/workspace-store';
 import { Icon } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 import { PanelRail } from './PanelRail';
 import { commandById } from '../commands/commands';
 import { appCommands } from '../commands/app-commands';
-
-const ORIGIN_MODES: { value: OriginPlanesMode; label: string }[] = [
-  { value: 'auto', label: 'Fade when solid' },
-  { value: 'show', label: 'Always show' },
-  { value: 'hide', label: 'Hide' },
-];
 
 /**
  * The model tree, top to bottom, as in the reference layout: Parameters, a filter, one Features list (the origin group,
@@ -27,7 +21,6 @@ const ORIGIN_MODES: { value: OriginPlanesMode; label: string }[] = [
  */
 export function LeftPanel() {
   const { width, collapsed } = useWorkspace((s) => s.leftPanel);
-  const originPlanes = useWorkspace((s) => s.originPlanes);
   const featureCount = useStore(modelling.store, (s) => s.document.features.length);
   const [filter, setFilter] = useState('');
   const toggle = commandById(appCommands, 'panel.left');
@@ -68,21 +61,7 @@ export function LeftPanel() {
 
         <section className="features-section" aria-label="Features">
           <div className="section-title features-title">
-            <span>Features ({featureCount})</span>
-            <label className="origin-mode">
-              <span className="sr-only">Origin planes</span>
-              <select
-                value={originPlanes}
-                data-testid="origin-planes"
-                onChange={(e) => workspaceStore.getState().setOriginPlanes(e.target.value as OriginPlanesMode)}
-              >
-                {ORIGIN_MODES.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <span title="Sketches and features in the list. The default planes are not counted.">Features ({featureCount})</span>
           </div>
           <OriginTree />
           <FeatureTree filter={filter} />

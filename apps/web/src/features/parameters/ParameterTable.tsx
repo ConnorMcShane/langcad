@@ -1,6 +1,6 @@
-// The parameter table of the left panel: every named value, its expression, its live value, and who uses it.
-// Names, expressions and deletion go through the controller, which refuses in words. An expression is checked here
-// first, with the document's parser, so the error sits beside the field before anything changes.
+// The parameter table of the left panel: every named value on one line, its expression, its value when that differs,
+// and who uses it. Names, expressions and deletion go through the controller, which refuses in words. An expression is
+// checked here first, with the document's parser, so the error sits under the row before anything changes.
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
@@ -10,6 +10,7 @@ import { checkScalar, dimensionOfKind, envFromValues } from '../../modelling/fea
 import { formatMm } from '../../modelling/length-input';
 import { nodeName } from '../../modelling/feature-model';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
+import { ContextMenu } from '../../ui/ContextMenu';
 import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
 
@@ -32,11 +33,17 @@ export function usersOf(doc: ModelDocument, paramId: Id): string[] {
   ];
 }
 
+/** The default kind text for the add row, so that the expression matches the kind. */
+function defaultExprFor(kind: ParamKind): string {
+  return kind === 'angle' ? '45 deg' : kind === 'number' ? '1' : '10 mm';
+}
+
 export function ParameterTable() {
   const doc = useStore(modelling.store, (s) => s.document);
   const values = useStore(modelling.store, (s) => s.paramValues);
   const issues = useStore(modelling.store, (s) => s.paramIssues);
   const open = useWorkspace((s) => s.treeExpanded.parameters ?? true);
+  const [addOpen, setAddOpen] = useState(false);
   const [adding, setAdding] = useState<{ name: string; expr: string; kind: ParamKind; error: string | null }>({ name: '', expr: '10 mm', kind: 'length', error: null });
   const env = envFromValues(doc, values);
 
@@ -57,14 +64,20 @@ export function ParameterTable() {
       expr = c.expr;
     }
     const r = await modelling.addParameter(name, adding.kind, expr);
-    if (r.ok) setAdding({ name: '', expr: adding.kind === 'angle' ? '45 deg' : '10 mm', kind: adding.kind, error: null });
-    else setAdding({ ...adding, error: r.message });
+    if (r.ok) {
+      setAdding({ name: '', expr: defaultExprFor(adding.kind), kind: adding.kind, error: null });
+      setAddOpen(false);
+    } else setAdding({ ...adding, error: r.message });
   };
 
   const onAddKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
       void add();
+    }
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      setAddOpen(false);
     }
   };
 
@@ -82,12 +95,80 @@ export function ParameterTable() {
           Parameters
         </button>
         <span className="section-count">{doc.parameters.length}</span>
+        <ToolButton
+          label="Add a parameter"
+          pressed={addOpen}
+          onActivate={() => {
+            setAddOpen((v) => !v);
+            if (!open) workspaceStore.getState().setTreeExpanded('parameters', true);
+          }}
+          className="section-add"
+          testId="param-add-toggle"
+        >
+          <Icon name="plus" size={12} />
+        </ToolButton>
       </div>
       {open ? (
         <div id="parameter-table-body" className="parameter-body">
+          {addOpen ? (
+            <form
+              className="param-add"
+              aria-label="Add a parameter"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void add();
+              }}
+            >
+              <label className="param-add-field">
+                <span className="sr-only">New parameter name</span>
+                <input
+                  type="text"
+                  placeholder="name"
+                  value={adding.name}
+                  data-testid="param-new-name"
+                  autoFocus
+                  aria-invalid={adding.error ? true : undefined}
+                  onChange={(e) => setAdding({ ...adding, name: e.target.value, error: null })}
+                  onKeyDown={onAddKey}
+                />
+              </label>
+              <label className="param-add-field">
+                <span className="sr-only">New parameter expression</span>
+                <input
+                  type="text"
+                  placeholder="value"
+                  value={adding.expr}
+                  data-testid="param-new-expr"
+                  aria-invalid={adding.error ? true : undefined}
+                  onChange={(e) => setAdding({ ...adding, expr: e.target.value, error: null })}
+                  onKeyDown={onAddKey}
+                />
+              </label>
+              <label className="param-add-field param-kind">
+                <span className="sr-only">Kind</span>
+                <select
+                  value={adding.kind}
+                  data-testid="param-new-kind"
+                  onChange={(e) => setAdding({ ...adding, kind: e.target.value as ParamKind, expr: defaultExprFor(e.target.value as ParamKind), error: null })}
+                >
+                  <option value="length">Length</option>
+                  <option value="angle">Angle</option>
+                  <option value="number">Number</option>
+                </select>
+              </label>
+              <button type="submit" className="btn param-add-submit" data-testid="param-add">
+                Add
+              </button>
+              {adding.error ? (
+                <p className="field-error param-add-error" role="alert" data-testid="param-add-error">
+                  {adding.error}
+                </p>
+              ) : null}
+            </form>
+          ) : null}
           {doc.parameters.length === 0 ? (
             <p className="muted tree-empty" data-testid="parameters-empty">
-              No parameters. A parameter is a named value that features can use, such as wall = 2 mm.
+              No parameters yet. Use + to add one.
             </p>
           ) : (
             <ul className="param-list" aria-label="Parameters">
@@ -96,57 +177,6 @@ export function ParameterTable() {
               ))}
             </ul>
           )}
-
-          <form
-            className="param-add"
-            aria-label="Add a parameter"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void add();
-            }}
-          >
-            <label className="param-add-field">
-              <span className="sr-only">New parameter name</span>
-              <input
-                type="text"
-                placeholder="name"
-                value={adding.name}
-                data-testid="param-new-name"
-                aria-invalid={adding.error ? true : undefined}
-                onChange={(e) => setAdding({ ...adding, name: e.target.value, error: null })}
-                onKeyDown={onAddKey}
-              />
-            </label>
-            <label className="param-add-field">
-              <span className="sr-only">New parameter expression</span>
-              <input
-                type="text"
-                placeholder="value"
-                value={adding.expr}
-                data-testid="param-new-expr"
-                aria-invalid={adding.error ? true : undefined}
-                onChange={(e) => setAdding({ ...adding, expr: e.target.value, error: null })}
-                onKeyDown={onAddKey}
-              />
-            </label>
-            <label className="param-add-field param-kind">
-              <span className="sr-only">Kind</span>
-              <select value={adding.kind} data-testid="param-new-kind" onChange={(e) => setAdding({ ...adding, kind: e.target.value as ParamKind, expr: e.target.value === 'angle' ? '45 deg' : e.target.value === 'number' ? '1' : '10 mm', error: null })}>
-                <option value="length">Length</option>
-                <option value="angle">Angle</option>
-                <option value="number">Number</option>
-              </select>
-            </label>
-            <button type="submit" className="btn" data-testid="param-add">
-              Add
-            </button>
-          </form>
-          {adding.error ? (
-            <p className="field-error" role="alert" data-testid="param-add-error">
-              {adding.error}
-            </p>
-          ) : null}
-          <p className="field-hint">An expression can use other parameters, for example wall * 2.</p>
         </div>
       ) : null}
     </section>
@@ -172,6 +202,7 @@ function ParameterRow({
   // follows the document, so an undo, a redo or a load shows the new value. Leaving an untouched box never edits.
   const nameDirty = useRef(false);
   const exprDirty = useRef(false);
+  const nameInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!nameDirty.current) setName(param.name);
   }, [param.name]);
@@ -180,10 +211,15 @@ function ParameterRow({
   }, [param.expr]);
   const [error, setError] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const users = usersOf(doc, param.id);
+  const usersText = users.length === 0 ? 'Not used' : `Used by ${users.join(', ')}`;
   const dim = dimensionOfKind(param.kind);
   const live = dim ? checkScalar(expr, dim, env) : null;
   const message = error ?? (live && !live.ok ? live.message : null) ?? issue;
+  const valueText = formatParamValue(value, param.kind);
+  // The value is shown only when it says something the expression does not: "wall * 2" shows "4 mm".
+  const valueDiffers = valueText !== '–' && valueText !== param.expr.trim();
 
   const commitName = async () => {
     if (!nameDirty.current) return;
@@ -245,12 +281,20 @@ function ParameterRow({
     }
   };
 
-  const id = param.id;
-  const errorId = `param-error-${id}`;
+  const errorId = `param-error-${param.id}`;
   return (
-    <li className={`param-item ${message ? 'has-error' : ''}`} data-testid={`param-row-${param.name}`}>
+    <li
+      className={`param-item ${message ? 'has-error' : ''}`}
+      data-testid={`param-row-${param.name}`}
+      title={usersText}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setMenu({ x: e.clientX, y: e.clientY });
+      }}
+    >
       <div className="param-line">
         <input
+          ref={nameInput}
           type="text"
           className="param-input param-name"
           aria-label={`Name of ${param.name}`}
@@ -266,20 +310,11 @@ function ParameterRow({
           onBlur={() => void commitName()}
           onKeyDown={(e) => onKey(e, () => void commitName())}
         />
-        <ToolButton
-          label={users.length > 0 ? `Delete ${param.name}. Used by ${users.join(', ')}.` : `Delete ${param.name}`}
-          onActivate={() => void remove()}
-          className="row-action"
-          testId={`param-delete-${param.name}`}
-        >
-          <Icon name="trash" size={13} />
-        </ToolButton>
-      </div>
-      <div className="param-line">
         <input
           type="text"
           className="param-input param-expr"
           aria-label={`Expression for ${param.name}`}
+          title={`${param.name} = ${expr}`}
           aria-invalid={message ? true : undefined}
           aria-describedby={message ? errorId : undefined}
           value={expr}
@@ -292,22 +327,43 @@ function ParameterRow({
           onBlur={() => void commitExpr()}
           onKeyDown={(e) => onKey(e, () => void commitExpr())}
         />
-        <span className="param-value" data-testid={`param-value-${param.name}`}>
-          {value ? formatParamValue(value, param.kind) : '–'}
+        {/* The value is always in the document for tests and screen readers; it is drawn only when it differs. */}
+        <span className={`param-value ${valueDiffers ? '' : 'is-same'}`} data-testid={`param-value-${param.name}`}>
+          {valueDiffers ? `= ${valueText}` : valueText}
         </span>
+        <ToolButton
+          label={users.length > 0 ? `Delete ${param.name}. Used by ${users.join(', ')}.` : `Delete ${param.name}`}
+          onActivate={() => void remove()}
+          className="row-action param-delete"
+          testId={`param-delete-${param.name}`}
+        >
+          <Icon name="trash" size={13} />
+        </ToolButton>
       </div>
       {message ? (
-        <p className="field-error" id={errorId} role="alert" data-testid={`param-error-${param.name}`}>
+        <p className="field-error param-error" id={errorId} role="alert" data-testid={`param-error-${param.name}`}>
           {message}
         </p>
       ) : null}
-      <p className="param-users" data-testid={`param-users-${param.name}`}>
-        {users.length === 0 ? 'Not used' : `Used by ${users.join(', ')}`}
+      <p className="sr-only" data-testid={`param-users-${param.name}`}>
+        {usersText}
       </p>
       {refusal ? (
-        <p className="field-error" role="alert" data-testid={`param-refusal-${param.name}`}>
+        <p className="field-error param-error" role="alert" data-testid={`param-refusal-${param.name}`}>
           {refusal}
         </p>
+      ) : null}
+      {menu ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          label={`${param.name} actions`}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: 'Edit name', onSelect: () => nameInput.current?.focus(), testId: `menu-param-edit-${param.name}` },
+            { label: 'Delete', onSelect: () => void remove(), testId: `menu-param-delete-${param.name}` },
+          ]}
+        />
       ) : null}
     </li>
   );

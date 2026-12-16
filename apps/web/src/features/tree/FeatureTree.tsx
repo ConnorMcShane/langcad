@@ -16,7 +16,7 @@ import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
 import { ContextMenu, type ContextMenuItem } from '../../ui/ContextMenu';
-import { openFeatureDialog, pickKindOf } from '../dialogs/dialog-session';
+import { offerListPick, openFeatureDialog, pickKindOf } from '../dialogs/dialog-session';
 import type { DialogKind } from '../../modelling/feature-forms';
 import type { OpResult } from '../../modelling/modelling-controller';
 
@@ -89,6 +89,11 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
   const report = (result: OpResult) => setNotice(result.ok ? null : result.message);
 
   const select = (feature: Feature) => {
+    // While a dialog is open, the row offers itself to the dialog. The dialog fills a field or says why not.
+    if (offerListPick({ kind: feature.kind === 'sketch' ? 'sketch' : 'feature', id: feature.id, name: feature.name }) !== null) {
+      setFocusId(feature.id);
+      return;
+    }
     const ws = workspaceStore.getState();
     ws.setFeatureSelection(feature.id);
     if (dialog === null) ws.selectItems(faceSelectionsOf(feature.id, bodyKeys()));
@@ -220,6 +225,7 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
       className="rollback-bar"
       role="separator"
       aria-label={`Rollback bar. Features after it are rolled back. Position ${position} of ${doc.features.length}.`}
+      title={position === doc.features.length ? 'Roll back: drag to move the line. Features below it are rolled back.' : 'Rolled back below this line. Drag it down to roll forward.'}
       aria-valuemin={1}
       aria-valuemax={doc.features.length}
       aria-valuenow={position}
@@ -235,7 +241,8 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
       onDragEnd={() => setBarDragging(false)}
     >
       <Icon name="rollback" size={12} />
-      <span>{position === doc.features.length ? 'Roll back' : 'Rolled back below'}</span>
+      {/* The words are the tooltip and the accessible name, not a line of text under the bar. */}
+      <span className="sr-only">{position === doc.features.length ? 'Roll back' : 'Rolled back below'}</span>
       {position !== doc.features.length ? (
         <button
           type="button"

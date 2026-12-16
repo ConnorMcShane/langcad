@@ -36,7 +36,7 @@ import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
 import { bodyCatalog } from '../../viewport/body-catalog';
-import { closeFeatureDialog, pickKindOf } from './dialog-session';
+import { closeFeatureDialog, pickKindOf, setListPicker, type ListItem, type ListPickResult } from './dialog-session';
 import { axisLinesOf, axisWorldSegment, showSegment, type AxisLine } from './axis-highlight';
 import type { TopoPick } from '../../model/selection';
 import type { FeatureDialogState } from '../../state/workspace-store';
@@ -208,6 +208,22 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     setDraft((d) => ({ ...d, ...patch }) as FeatureDraft);
   };
 
+  // Rows of the feature list can fill this dialog's fields. The handler reads the latest draft and document, because it
+  // is registered once. Its note says what was taken, or why a row does not fit the field.
+  const [listNote, setListNote] = useState<{ text: string; ok: boolean } | null>(null);
+  const latest = useRef({ draft, doc, sketches, update });
+  latest.current = { draft, doc, sketches, update };
+  useEffect(() => {
+    const offer = (item: ListItem): ListPickResult => {
+      const { draft: d, doc: document, sketches: sk, update: set } = latest.current;
+      const result = offerFromList(d, document, sk, item, set);
+      setListNote({ text: result.message ?? `${item.name} chosen.`, ok: result.ok });
+      return result;
+    };
+    setListPicker(offer);
+    return () => setListPicker(null);
+  }, []);
+
   const ok = async () => {
     if (busyOk || !inputReady) return;
     // OK takes what is typed now: a pending live preview is cancelled, not allowed to run after this one.
@@ -293,6 +309,12 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
             Result
           </label>
         </div>
+      ) : null}
+
+      {listNote ? (
+        <p className={listNote.ok ? 'dialog-list-note' : 'dialog-list-note is-refused'} role="status" data-testid="dialog-list-note">
+          {listNote.text}
+        </p>
       ) : null}
 
       {input.status === 'failed' ? (
@@ -731,7 +753,7 @@ function ProfileList({
   const sketchFeatures = doc.features.filter((f): f is Extract<Feature, { kind: 'sketch' }> => f.kind === 'sketch');
   const toggle = (sketchId: Id, region: DetectedRegion) => {
     const key = region.key;
-    const ref: ProfileRef = { sketchId, outer: [...region.outer.entities], holes: region.holes.map((h) => [...h.entities]) };
+    const ref = profileRefOf(sketchId, region);
     if (chosen.has(key)) {
       onChange(profiles.filter((p) => regionKey(p.outer, p.holes) !== key));
       return;
@@ -777,6 +799,45 @@ function ProfileList({
       ) : null}
     </fieldset>
   );
+}
+
+/** A profile ref for a sketch region, as the profile list builds it. */
+function profileRefOf(sketchId: Id, region: DetectedRegion): ProfileRef {
+  return { sketchId, outer: [...region.outer.entities], holes: region.holes.map((h) => [...h.entities]) };
+}
+
+/**
+ * Takes a feature-list row into the dialog. A sketch fills the Profile of an extrude or revolve, with its first closed
+ * region. Anything else is refused with the reason, and the draft is left as it was.
+ */
+function offerFromList(
+  draft: FeatureDraft,
+  doc: ReturnType<typeof modelling.getState>['document'],
+  sketches: ReturnType<typeof modelling.getState>['sketches'],
+  item: ListItem,
+  update: (patch: Partial<FeatureDraft>) => void,
+): ListPickResult {
+  const profiled = draft.kind === 'extrude' || draft.kind === 'revolve';
+  if (item.kind === 'plane' || item.kind === 'feature') {
+    if (!profiled) return { ok: false, message: 'Edges and faces are picked in the viewport. The list cannot fill them.' };
+    return {
+      ok: false,
+      message: item.kind === 'plane' ? `${item.name} does not fill a field in this feature. Pick a sketch for the profile.` : `${item.name} is a feature, not a profile. Pick a sketch.`,
+    };
+  }
+  if (!profiled) return { ok: false, message: 'Edges and faces are picked in the viewport. The list cannot fill them.' };
+  const feature = doc.features.find((f) => f.id === item.id);
+  const region = sketches.get(item.id)?.regions[0];
+  if (!feature || feature.kind !== 'sketch' || !region) return { ok: false, message: `${item.name} has no closed region to use as a profile.` };
+  const first = draft.profiles[0];
+  if (first && first.sketchId === item.id && regionKey(first.outer, first.holes) === region.key && draft.profiles.length === 1) {
+    return { ok: false, message: `${item.name}, region 1, is already the profile.` };
+  }
+  update({ profiles: [profileRefOf(item.id, region)] } as Partial<FeatureDraft>);
+  return {
+    ok: true,
+    message: `Profile set to ${item.name}, region 1.${draft.kind === 'revolve' ? ' Now choose an axis line.' : ''}`,
+  };
 }
 
 /** Shows a pick in the viewport: switches to the input view, then highlights it. */

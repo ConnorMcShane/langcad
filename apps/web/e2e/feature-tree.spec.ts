@@ -185,6 +185,9 @@ test.describe('parameters', () => {
   test('adding a parameter and deleting it while unused works, and one undo brings the add back', async ({ page }) => {
     const errors = await open(page);
     await loadSample(page);
+    // The add row is closed until the + in the Parameters header opens it.
+    await expect(page.getByTestId('param-new-name')).toHaveCount(0);
+    await page.getByTestId('param-add-toggle').click();
     await page.getByTestId('param-new-name').fill('wall');
     await page.getByTestId('param-new-expr').fill('4 mm');
     await page.getByTestId('param-add').click();

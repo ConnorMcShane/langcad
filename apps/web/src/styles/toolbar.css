@@ -226,3 +226,18 @@
 .dialog-box a {
   pointer-events: auto;
 }
+
+/* What a feature-list row did to the open dialog: taken (quiet) or refused with the reason (warning text). */
+.dialog-box .dialog-list-note {
+  margin: 0 0 8px;
+  padding: 4px 8px;
+  border-left: 2px solid var(--accent);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.dialog-box .dialog-list-note.is-refused {
+  border-left-color: var(--tone-warn);
+  color: var(--text);
+}
