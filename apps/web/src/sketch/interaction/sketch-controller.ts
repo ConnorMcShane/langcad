@@ -180,6 +180,9 @@ export class SketchController {
   private intercept(kind: 'down' | 'move' | 'up', e: PointerEvent): boolean {
     const session = this.session;
     if (!session) return false;
+    // A press while the camera is still turning to the plane: the turn completes first, so the press is placed on the
+    // drawing as the user now sees it, not on the view the turn was leaving.
+    if (kind === 'down') this.opts.viewport.finishCameraTurn();
     if (kind === 'move') {
       // A grab whose button was released outside the canvas ends here, not on some later move.
       if (this.grabbed && (e.buttons & 1) === 0) {
