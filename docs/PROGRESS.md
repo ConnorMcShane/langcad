@@ -4,16 +4,16 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-16, 21:20)
+## In flight (2026-12-16, 21:51)
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-04b, merged as 5fac27b (21:18), tried by hand. Now: sizes survive a fillet, chamfer by side distance, separate Trim and Fillet buttons, outer sides stay when a radius changes, prompt and corner marks; then offset and mirror | `p3-04b-sketch-fillet` | `a435ce95411636355` | running |
-| POL-02 notices cover tools; "Empty part" shown while a part rebuilds; long region list in the extrude dialog | `pol-02-notices` | `a803a81febc3e8a81` | fb00613, final full check running |
+| P3-04b round 2: sizes survive a fillet, chamfer by side distance, separate buttons, hint and marks (46a4c2c). Sent back to remove the hidden `fixed` pins; then p3-04c offset and mirror | `p3-04b-sketch-fillet` | `a435ce95411636355` | running |
+| P5-01 custom planes (offset first, then angled). POL-02 merged as 32164f8 (21:50), tried by hand; leftover on this branch: "Empty part" still flashes between the rebuild and the body | `p5-01-planes` | `a803a81febc3e8a81` | running |
 | P4-02b. Found by hand after 89e2e56: (1) Pattern says "click a face", but a click counts only after Pick faces; (2) the view is not moved aside although half of the part is behind the Pattern dialog; (3) Hole should pick the points of the sketch that was just finished, or selected. Then Mirror | `p4-02b-pattern-mirror` | `a1e578a95935c4054` | Hole and Pattern merged 89e2e56, tried by hand with an M5 counterbore and three copies. Open: overlapping holes in one batch are untested; countersink sizes have one source |
-| P3-03b label position, point on curve, collinear, stale label, only the circle moves | `p3-03b-labels` e8a8002 | `adecb30dcb81cda84` | full check passed (306); the last item is proven with the fake solver only: real-app test and real solver timing, then the merge |
+| P3-03b label position, point on curve, collinear, stale label, hold rule (plate stays, circle moves) | `p3-03b-labels` 68f2acd | `adecb30dcb81cda84` | full e2e 337 passed; open: same shape after reload, production.spec.ts:8 failed 2 of 6 (compare with main). Then the hold rule also for radius changes |
 
 Next for a free slot: review of P3-02, then R5 (booleans, measure, 3MF). Integrators: a symlinked node_modules resolves @cad/* to main and makes the results invalid; run npm ci in the worktree. Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 
