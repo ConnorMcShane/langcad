@@ -105,3 +105,12 @@ test.describe('picking from the feature list while a dialog is open', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('an empty part', () => {
+  test('the viewport says what to do, and the part line says it is empty', async ({ page }) => {
+    const errors = await open(page);
+    await expect(page.getByTestId('part-status')).toContainText('Empty part.');
+    await expect(page.getByText('Nothing is modelled yet. Load the sample part in the feature panel to see a model.')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});
