@@ -3,7 +3,7 @@
 // stores anything: caching, ordering and commits belong to the regenerator.
 
 import type { Span } from '../core/diagnostics';
-import { ExpressionError, type Env, ANGLE, LENGTH, type Dimension, evaluateQuantity } from '../expr';
+import { ExpressionError, type Env, ANGLE, LENGTH, type Dimension, evaluateQuantity, readsNames } from '../expr';
 import { isKernelFailure, type Bounds, type BooleanKind, type KernelOp, type KernelResult, type PlaneFrame, type ProfileCurve, type ProfileRegion, type ShapeToken, type SubshapeAddr, type V3 } from '../contracts/kernel';
 import { describeConstraint, conflictSentence, technicalDetail, TIME_LIMIT_SENTENCE, TOO_SLOW_SENTENCE, SOLVER_STOPPED_SENTENCE, unsolvedSentence } from './sketch-messages';
 import { isSketchSolverFailure, isSketchUnsupported, type SolveOptions, type SolveRequest, type SolveResult, type SolverConstraintKind, type SolverEntity, type SolverConstraint } from '../contracts/solver';
@@ -163,7 +163,9 @@ function sizeOf(input: ScalarInput, expected: Dimension, env: Env, what: string)
   const v = scalar(input, expected, env);
   if (!(v > 0)) {
     const shown = expected.angle ? `${Number(((v * 180) / Math.PI).toFixed(3))} deg` : `${Number(v.toFixed(3))} mm`;
-    throw new ExpressionError('NON_POSITIVE', `the ${what} is ${shown}, and a size must be greater than zero`, whole(input.expr));
+    // In the user's words: the kind of size, the name it reads (when it reads one), its value, and the rule.
+    const named = readsNames(input.expr) ? ` "${input.expr}"` : '';
+    throw new ExpressionError('NON_POSITIVE', `the ${what}${named} is ${shown}. A size must be greater than zero.`, whole(input.expr));
   }
   return v;
 }
@@ -221,7 +223,8 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
       constraints.push({ id: c.id, constraint: withDerivedInternal(toSolverKind(c.constraint, ctx.values), entities) });
     } catch (err) {
       if (err instanceof ExpressionError) {
-        throw new FeatureFailure({ state: 'error', code: err.code, message: `constraint ${c.id}: ${err.message}`, span: err.span, constraintIds: [c.id] });
+        // Named by the sketch, not by the constraint's internal id: the user sees the sketch's name and the size's words.
+        throw new FeatureFailure({ state: 'error', code: err.code, message: `${f.name}: ${err.message}`, span: err.span, constraintIds: [c.id] });
       }
       throw err;
     }

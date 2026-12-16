@@ -101,8 +101,8 @@ describe('a size that a parameter makes zero or negative makes the sketch imposs
   it('refuses a radius, diameter or distance that is not positive, with the reason', async () => {
     const { toSolverKind } = await import('../src/regen/features');
     const env = new Map([['hole', { kind: 'num' as const, value: -4, dim: LENGTH }]]);
-    expect(() => toSolverKind({ kind: 'diameter', entity: 'c', value: { expr: 'hole' } }, env)).toThrow(/a size must be greater than zero/);
-    expect(() => toSolverKind({ kind: 'radius', entity: 'c', value: { expr: 'hole' } }, env)).toThrow(/the radius is -4 mm/);
+    expect(() => toSolverKind({ kind: 'diameter', entity: 'c', value: { expr: 'hole' } }, env)).toThrow('the diameter "hole" is -4 mm. A size must be greater than zero.');
+    expect(() => toSolverKind({ kind: 'radius', entity: 'c', value: { expr: '-4 mm' } }, new Map())).toThrow('the radius is -4 mm. A size must be greater than zero.');
     expect(() => toSolverKind({ kind: 'distance', a: { entity: 'l', point: 'start' }, b: { entity: 'l', point: 'end' }, value: { expr: 'hole' } }, env)).toThrow(/greater than zero/);
   });
   it('keeps the ADR-008 reorder for a negative horizontal distance, and refuses zero', async () => {

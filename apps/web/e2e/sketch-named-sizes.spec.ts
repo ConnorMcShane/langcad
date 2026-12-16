@@ -127,11 +127,11 @@ async function sketchNamedRectangle(page: Page, finish = true): Promise<void> {
   await expect(page.getByTestId('sketch-box')).toHaveCount(0);
 }
 
-async function extrudeAll(page: Page): Promise<void> {
+async function extrudeAll(page: Page, distance = '10 mm'): Promise<void> {
   await page.getByTestId('new-extrude').click();
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await page.locator('input[data-testid^="region-sk_"]').first().check();
-  await page.getByTestId('field-distance').fill('10 mm');
+  await page.getByTestId('field-distance').fill(distance);
   await page.getByTestId('dialog-ok').click();
   await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
 }
@@ -281,6 +281,61 @@ test.describe('typing a name in a size', () => {
   });
 });
 
+/** Each body's extent along x, sorted: a width the solids follow. */
+async function bodyWidths(page: Page): Promise<number[]> {
+  return page.evaluate(() =>
+    Object.values((window as unknown as HookWindow).__sketchStudio.bodies())
+      .map((b) => Math.round((b.bounds.max[0]! - b.bounds.min[0]!) * 1000) / 1000)
+      .sort((a, b) => a - b),
+  );
+}
+
+test.describe('two closed sketches that use one parameter', () => {
+  test('both sketches re-solve and both solids follow the parameter; one undo restores both', async ({ page }) => {
+    test.setTimeout(240000);
+    const errors = await open(page);
+    await addParameter(page, 'width', '60 mm');
+
+    // Sketch 1 on Top: 60 x 40, extruded 10 mm.
+    await sketchNamedRectangle(page);
+    await extrudeAll(page);
+    await expect.poll(() => bodyWidths(page)).toEqual([60]);
+
+    // Sketch 2 on Front, above the first solid: 60 wide (named "width") x 20 high, extruded 5 mm.
+    await page.getByTestId('sketch-start').click();
+    await page.locator('[data-reference-id="plane-xz"]').first().click();
+    await expect(page.getByTestId('sketch-box')).toBeVisible();
+    await settle(page);
+    await page.keyboard.press('r');
+    await clickPlane(page, { x: -30, y: 30 });
+    await clickPlane(page, { x: 30, y: 50 });
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('d');
+    await clickPlane(page, { x: 0, y: 30 });
+    await clickPlane(page, { x: 0, y: 20 });
+    await page.keyboard.type('width');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => liveSizeExprs(page)).toEqual(['width']);
+    await page.getByTestId('sketch-finish').click();
+    await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+    await extrudeAll(page, '5 mm');
+    await expect.poll(() => bodyWidths(page)).toEqual([60, 60]);
+    await shot(page, '09-two-sketches-60');
+
+    // The one parameter changes: both closed sketches re-solve, and both solids follow.
+    await page.getByTestId('param-expr-width').fill('80 mm');
+    await page.getByTestId('param-expr-width').press('Enter');
+    await expect.poll(() => bodyWidths(page)).toEqual([80, 80]);
+    await expect.poll(() => sketchExprs(page)).toEqual(['width', '40 mm', 'width']);
+
+    // One undo step restores both.
+    await page.getByTestId('undo-button').click();
+    await expect.poll(() => bodyWidths(page)).toEqual([60, 60]);
+    await expect.poll(() => sketchExprs(page)).toEqual(['width', '40 mm', 'width']);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe('a value that makes the sketch impossible', () => {
   test('a hole sized by a parameter that goes negative: the feature says so, the last good solid stays, and a positive value returns', async ({ page }) => {
     test.setTimeout(180000);
@@ -310,7 +365,8 @@ test.describe('a value that makes the sketch impossible', () => {
 
     await page.getByTestId('param-expr-hole').fill('-4 mm');
     await page.getByTestId('param-expr-hole').press('Enter');
-    await expect.poll(() => featureErrors(page)).toContainEqual(expect.stringMatching(/greater than zero/));
+    await expect.poll(() => featureErrors(page)).toContainEqual('Sketch 1: the diameter "hole" is -4 mm. A size must be greater than zero.');
+    await expect(page.getByText('Sketch 1: the diameter "hole" is -4 mm. A size must be greater than zero.').first()).toBeVisible();
     // The last good solid stays on screen: the impossible value does not replace it with a different shape.
     expect(Math.abs((await bodyVolume(page)).volume - good) / good).toBeLessThan(0.001);
     await shot(page, '08-impossible');
