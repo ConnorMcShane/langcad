@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 17:55
+Updated: 2026-12-16 21:51
 
 ## Releases
 
@@ -55,6 +55,9 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-16 16:39 | Sketch on a face of the part, and sizes driven by names |
 | 2026-12-16 17:29 | Named sizes can change while sketching, and extrudes from a face join or cut by themselves |
 | 2026-12-16 17:53 | Sizes from a hole to an edge, and between parallel lines |
+| 2026-12-16 18:21 | Hole button with screw sizes, and patterns in a line or around an axis |
+| 2026-12-16 21:18 | Trim, extend, and rounded or cut corners in sketches |
+| 2026-12-16 21:50 | Messages no longer cover the tools, and Extrude lists the current sketch first |
 
 ## Features
 
@@ -69,7 +72,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | See finished sketches in the 3D view | live | R2 | |
 | Click a region to extrude it | live | R2 | |
 | Sketch on a face of the solid | live | R4 | |
-| Custom, offset and angled sketch planes | engine | R5 | Offset planes work underneath |
+| Custom, offset and angled sketch planes | building | R5 | Offset planes work underneath |
 | Copy edges of the solid into a sketch | planned | R4 | |
 
 ### Sketch shapes
@@ -83,9 +86,9 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Polygon, slot and point | live | R1 | |
 | Construction lines | live | R1 | |
 | Snapping to points and alignment | live | R1 | |
-| Trim and extend | built | R4 | |
-| Offset | planned | R4 | |
-| Sketch fillet and chamfer | planned | R4 | |
+| Trim and extend | live | R4 | |
+| Offset | building | R4 | |
+| Sketch fillet and chamfer | live | R4 | |
 | Mirror and patterns in a sketch | planned | R4 | |
 | Rounded rectangle and ellipse | planned | R4 | |
 | Spline | planned | R6 | |
@@ -114,8 +117,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Revolve and revolve cut | live | R0 | |
 | Fillet, chamfer and shell | live | R0 | |
 | Combine parts: union, subtract, intersect | engine | R5 | Works inside extrude and revolve |
-| Hole, counterbore and countersink | building | R5 | |
-| Linear and circular patterns | building | R5 | |
+| Hole, counterbore and countersink | live | R5 | |
+| Linear and circular patterns | live | R5 | |
 | Mirror, move, rotate and scale | planned | R5 | |
 | Split and delete parts | planned | R5 | |
 | Sweep and loft | planned | R6 | |

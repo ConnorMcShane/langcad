@@ -902,6 +902,19 @@
   padding: 2px 0;
 }
 
+/* The dialog box lets the pointer through except on its controls; the fold of other sketches must take it. */
+.region-others summary {
+  pointer-events: auto;
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  padding: 2px 0;
+}
+
+.region-others[open] summary {
+  margin-bottom: 2px;
+}
+
 .pick-item {
   display: flex;
   align-items: center;

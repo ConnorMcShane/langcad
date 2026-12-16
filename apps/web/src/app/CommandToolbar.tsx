@@ -13,7 +13,7 @@ import '../sketch/ui/sketch.css';
 import { useWorkspace } from '../state/workspace-store';
 import { Icon } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
-import { partTools, type PartTool, type PartToolGroup, type PartToolState } from './part-tools';
+import { partTools, type PartTool, type PartToolGroup, type PartToolMethod, type PartToolState } from './part-tools';
 
 /** The element the sketch toolbar renders into while a sketch is open. */
 export const SKETCH_SLOT_ID = 'sketch-toolbar-slot';
@@ -192,6 +192,7 @@ function groupName(group: PartToolGroup): string {
 }
 
 function ToolItem({ tool, state, tabIndex, onFocus }: { tool: PartTool; state: PartToolState; tabIndex: number; onFocus: () => void }) {
+  if (tool.methods) return <SplitItem tool={tool} methods={tool.methods} state={state} tabIndex={tabIndex} onFocus={onFocus} />;
   return (
     <span className="command-item" data-tool-id={tool.id} onFocus={onFocus}>
       <ToolButton
@@ -206,6 +207,87 @@ function ToolItem({ tool, state, tabIndex, onFocus }: { tool: PartTool; state: P
       >
         <Icon name={tool.icon} size={15} />
       </ToolButton>
+    </span>
+  );
+}
+
+/**
+ * A split tool: its button runs the first method; the arrow opens a menu of the methods (Linear, Circular). The arrow opens
+ * with Enter, Space or Down; Escape closes the menu and returns focus to the arrow; Down and Up move between the methods.
+ */
+function SplitItem({ tool, methods, state, tabIndex, onFocus }: { tool: PartTool; methods: readonly PartToolMethod[]; state: PartToolState; tabIndex: number; onFocus: () => void }) {
+  const [open, setOpen] = useState(false);
+  const arrowRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const disabled = tool.disabled(state);
+  useEffect(() => {
+    if (open) listRef.current?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
+  }, [open]);
+  const close = () => {
+    setOpen(false);
+    arrowRef.current?.focus();
+  };
+  const onMenuKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])'));
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+      items[next]?.focus();
+    } else if (e.key === 'Tab') {
+      setOpen(false);
+    }
+  };
+  return (
+    <span className="command-item command-split" data-tool-id={tool.id} onFocus={onFocus}>
+      <ToolButton label={tool.label} text={tool.text} disabled={disabled} onActivate={() => methods[0]!.run()} tipSide="below" testId={tool.testId} tabIndex={tabIndex}>
+        <Icon name={tool.icon} size={15} />
+      </ToolButton>
+      <button
+        ref={arrowRef}
+        type="button"
+        className="command-split-arrow"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`${tool.label} methods`}
+        title={`${tool.label}: choose Linear or Circular`}
+        disabled={disabled}
+        tabIndex={-1}
+        data-testid={`${tool.testId}-menu`}
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
+      >
+        <span aria-hidden="true">&#9662;</span>
+      </button>
+      {open ? (
+        <ul className="command-menu command-split-menu" role="menu" aria-label={`${tool.label} methods`} ref={listRef} onKeyDown={onMenuKeyDown}>
+          {methods.map((m) => (
+            <li key={m.id} role="none">
+              <button
+                type="button"
+                role="menuitem"
+                title={m.help}
+                data-testid={m.testId}
+                onClick={() => {
+                  setOpen(false);
+                  m.run();
+                }}
+              >
+                <span>{m.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </span>
   );
 }
@@ -233,25 +315,37 @@ function MoreMenu({ tools, state, onClose }: { tools: readonly PartTool[]; state
   };
   return (
     <ul className="command-menu" role="menu" aria-label="More tools" ref={listRef} onKeyDown={onKeyDown}>
-      {tools.map((t) => (
-        <li key={t.id} role="none">
-          <button
-            type="button"
-            role="menuitem"
-            disabled={t.disabled(state)}
-            data-testid={`more-${t.id}`}
-            title={t.help}
-            onClick={() => {
-              onClose();
-              t.run();
-            }}
-          >
-            <Icon name={t.icon} size={14} />
-            <span>{t.label}</span>
-            {t.shortcut ? <kbd>{t.shortcut}</kbd> : null}
-          </button>
-        </li>
-      ))}
+      {tools.flatMap((t) =>
+        t.methods
+          ? // A split tool lists each of its methods, so each one is one menu item.
+            t.methods.map((m) => (
+              <li key={m.testId} role="none">
+                <button type="button" role="menuitem" disabled={t.disabled(state)} data-testid={`more-${m.id}`} title={m.help} onClick={() => { onClose(); m.run(); }}>
+                  <Icon name={t.icon} size={14} />
+                  <span>{m.label}</span>
+                </button>
+              </li>
+            ))
+          : [
+              <li key={t.id} role="none">
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={t.disabled(state)}
+                  data-testid={`more-${t.id}`}
+                  title={t.help}
+                  onClick={() => {
+                    onClose();
+                    t.run();
+                  }}
+                >
+                  <Icon name={t.icon} size={14} />
+                  <span>{t.label}</span>
+                  {t.shortcut ? <kbd>{t.shortcut}</kbd> : null}
+                </button>
+              </li>,
+            ],
+      )}
     </ul>
   );
 }

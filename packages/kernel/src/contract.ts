@@ -16,9 +16,11 @@ export interface Fingerprint {
   area?: number;
   length?: number;
   centroid: Vec3;
-  /** Unit normal for planes, axis for cylinders, cones, spheres and circles. */
+  /** Unit normal for planes, axis for cylinders, cones, spheres, circles and lines. */
   axis?: Vec3;
   radius?: number;
+  /** A point on the axis of a cylinder, cone, sphere or torus, or the centre of a circle. Not set for planes or lines. */
+  location?: Vec3;
 }
 
 /** A sub-shape of one input, by input number, kind and position in that input. */
@@ -85,7 +87,9 @@ export type KernelOp =
   /** Remove faces of input 0 and hollow it to `thickness`. */
   | { op: 'shell'; thickness: number; faces: SubshapeAddr[] }
   /** Merge same-domain faces of input 0 (whole body, OCCT unifySameDomain). */
-  | { op: 'unify' };
+  | { op: 'unify' }
+  /** Transform input 0 by a 3x4 row-major affine matrix (12 numbers: rotation, mirror, translation or scale). Returns a new body. */
+  | { op: 'transform'; matrix: readonly number[] };
 
 export interface KernelCapabilities {
   readonly name: string;

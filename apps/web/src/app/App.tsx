@@ -4,7 +4,7 @@ import { startFinishedSketches } from '../sketch-regions';
 import { installUnloadGuard } from '../modelling/unload-guard';
 import { projects } from '../projects/runtime';
 import { installProjectShortcuts } from '../projects/shortcuts';
-import { ProjectDialogs, ProjectNotices } from '../projects/ui/ProjectDialogs';
+import { ProjectDialogs } from '../projects/ui/ProjectDialogs';
 import { appCommands } from '../commands/app-commands';
 import { installSketchShortcuts } from '../sketch-mode';
 import { useWorkspace, type PanelLayout } from '../state/workspace-store';
@@ -59,7 +59,6 @@ export function App() {
         <ResizeHandle side="right" hidden={right.collapsed} />
         <RightPanel />
       </div>
-      <ProjectNotices />
       <ProjectDialogs />
       {shortcutsOpen ? <ShortcutsDialog /> : null}
     </div>
