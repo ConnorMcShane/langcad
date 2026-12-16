@@ -44,6 +44,8 @@ export interface ToolGroupInfo {
   /** The group's name, for its menu and its accessible name. */
   readonly label: string;
   readonly section: ToolSection;
+  /** Shows the current method's short name on the main button, not the group name: the tool itself, as in Onshape. */
+  readonly showMethod?: boolean;
 }
 
 export interface ToolInfo {
@@ -72,7 +74,7 @@ export const TOOL_GROUPS: readonly ToolGroupInfo[] = [
   { id: 'polygon', label: 'Polygon', section: 'draw' },
   { id: 'slot', label: 'Slot', section: 'draw' },
   { id: 'point', label: 'Point', section: 'draw' },
-  { id: 'modify', label: 'Modify', section: 'modify' },
+  { id: 'modify', label: 'Modify', section: 'modify', showMethod: true },
   { id: 'construction', label: 'Construction', section: 'modify' },
   { id: 'dimension', label: 'Dimension', section: 'dimension' },
   { id: 'constraints', label: 'Constraints', section: 'constrain' },

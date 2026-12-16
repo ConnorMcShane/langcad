@@ -251,3 +251,51 @@ describe('trim: the constraints that remain', () => {
   });
 });
 
+
+describe('ends that meet after a cut are joined', () => {
+  const coincidentPairs = (constraints: readonly SketchConstraint[]) =>
+    constraints
+      .filter((c) => c.constraint.kind === 'coincident')
+      .map((c) => {
+        const k = c.constraint as { a: { entity: string }; b: { entity: string } };
+        return [k.a.entity, k.b.entity].sort().join('|');
+      })
+      .sort();
+
+  it('two lines cut at the same crossing: their new ends are joined by one coincident relation', () => {
+    // L1 (0,0)-(10,0) and L2 (4,-5)-(4,5) cross at (4,0). Each loses the piece on its near side of the crossing.
+    const m = model([P('a1', 0, 0), P('a2', 10, 0), L('l1', 'a1', 'a2'), P('b1', 4, -5), P('b2', 4, 5), L('l2', 'b1', 'b2')]);
+    const s = resolveSketch(m.entities);
+    const first = expectEdit(planTrim(s, m, [{ entityId: 'l1', at: at(2, 0) }], createIdSource(50)));
+    const afterFirst = applied(m, first);
+    const second = expectEdit(planTrim(resolveSketch(afterFirst.entities), afterFirst, [{ entityId: 'l2', at: at(4, -3) }], createIdSource(80)));
+    const after = applied(afterFirst, second);
+    const joins = second.addConstraints.filter((c) => c.constraint.kind === 'coincident');
+    expect(joins).toHaveLength(1);
+    // The two ends that meet are the ones at the crossing.
+    const sk = resolveSketch(after.entities);
+    const k = joins[0]!.constraint as { a: { entity: string }; b: { entity: string } };
+    const pa = sk.points.get(k.a.entity)!;
+    const pb = sk.points.get(k.b.entity)!;
+    expect(Math.hypot(pa.x - 4, pa.y)).toBeLessThan(1e-6);
+    expect(Math.hypot(pb.x - 4, pb.y)).toBeLessThan(1e-6);
+    expect(coincidentPairs(after.constraints)).toHaveLength(1);
+  });
+
+  it('a cut that leaves no new end at another end adds no relation', () => {
+    const m = model([P('p1', 0, 0), P('p2', 10, 0), L('l1', 'p1', 'p2'), P('p3', 4, -5), P('p4', 4, 5), L('l2', 'p3', 'p4')]);
+    const edit = expectEdit(planTrim(resolveSketch(m.entities), m, [{ entityId: 'l1', at: at(2, 0) }], createIdSource(50)));
+    expect(edit.addConstraints.filter((c) => c.constraint.kind === 'coincident')).toHaveLength(0);
+  });
+
+  it('a relation that already joins the two ends is not added again', () => {
+    const m = model(
+      [P('a1', 0, 0), P('a2', 10, 0), L('l1', 'a1', 'a2'), P('b1', 4, -5), P('b2', 4, 5), L('l2', 'b1', 'b2')],
+      [{ id: 'k0', enabled: true, constraint: { kind: 'coincident', a: { entity: 'l1', point: 'end' }, b: { entity: 'l2', point: 'start' } } }],
+    );
+    const edit = expectEdit(planTrim(resolveSketch(m.entities), m, [{ entityId: 'l1', at: at(9, 0) }], createIdSource(50)));
+    // The end at 10 was joined to l2's start, which is not at the crossing: the existing relation is dropped with the end.
+    expect(edit.removeIds).toContain('k0');
+    expect(edit.addConstraints.filter((c) => c.constraint.kind === 'coincident')).toHaveLength(0);
+  });
+});

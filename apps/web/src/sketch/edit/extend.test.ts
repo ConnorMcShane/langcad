@@ -44,6 +44,21 @@ describe('extend', () => {
     expect(c.kind === 'line' && c.a).toEqual({ x: 0, y: 0 });
   });
 
+  it('an extended end that lands exactly on another end is joined by one coincident relation', () => {
+    // The wall now starts at (10,0), exactly where l1 is extended to.
+    const m = model([P('p1', 0, 0), P('p2', 4, 0), L('l1', 'p1', 'p2'), P('p3', 10, 0), P('p4', 10, 5), L('wall', 'p3', 'p4')]);
+    const edit = expectEdit(planExtend(resolveSketch(m.entities), m, 'l1', at(3.5, 0), createIdSource(50)));
+    const joins = edit.addConstraints.filter((c) => c.constraint.kind === 'coincident');
+    expect(joins).toHaveLength(1);
+    const after = applied(m, edit);
+    expect(after.constraints.filter((c) => c.constraint.kind === 'coincident')).toHaveLength(1);
+  });
+
+  it('an extended end that lands in the middle of a curve adds no coincident relation', () => {
+    const edit = expectEdit(planExtend(resolveSketch(base.entities), base, 'l1', at(3.5, 0), createIdSource(50)));
+    expect(edit.addConstraints.filter((c) => c.constraint.kind === 'coincident')).toHaveLength(0);
+  });
+
   it('extends the start when the pick is on the start', () => {
     const m = model([P('p1', 0, 0), P('p2', 4, 0), L('l1', 'p1', 'p2'), P('p3', -5, -5), P('p4', -5, 5), L('wall', 'p3', 'p4')]);
     const edit = expectEdit(planExtend(resolveSketch(m.entities), m, 'l1', at(0.5, 0), createIdSource(50)));

@@ -120,6 +120,12 @@ export function buildEdit(model: EditModel, replacements: readonly EditReplaceme
   const removed = new Set(uniqueRemove);
   const keptEntities = model.entities.filter((e) => !removed.has(e.id));
   const keptConstraints = model.constraints.filter((c) => !removed.has(c.id));
+  // Ends that the edit made, which lie exactly on another end that remains, are joined: the relation is true at once and
+  // moves nothing. A pair that is already joined, directly or through others, gets no second relation.
+  const newPoints = addEntities.filter((e) => e.kind === 'point').map((e) => e.id);
+  const joins = joinEnds([...keptEntities, ...addEntities], [...keptConstraints, ...addConstraints], newPoints, ids);
+  addConstraints.push(...joins);
+
   // The whole remaining sketch must hold together: no entity or constraint may refer to something that is gone.
   const problem = validateBatch(
     { entities: [], constraints: [] },
@@ -132,6 +138,84 @@ export function buildEdit(model: EditModel, replacements: readonly EditReplaceme
   if (problem) return { error: `The edit would leave the sketch with a broken reference: ${problem}` };
 
   return { removeIds: uniqueRemove, addEntities, addConstraints, droppedSizes };
+}
+
+const JOIN_TOLERANCE = 1e-6;
+
+/**
+ * Coincident relations for the new points that sit on another end (a line or arc end, or a free point). The relations
+ * form a forest over the joined points: an existing relation counts, so the result has no redundant cycle.
+ */
+export function joinEnds(
+  entities: readonly SketchEntity[],
+  constraints: readonly SketchConstraint[],
+  newPoints: readonly Id[],
+  ids: IdSource,
+): SketchConstraint[] {
+  const pos = new Map<Id, { x: number; y: number }>();
+  const centres = new Set<Id>();
+  for (const e of entities) {
+    if (e.kind === 'point') pos.set(e.id, { x: e.x, y: e.y });
+    if (e.kind === 'circle' || e.kind === 'arc') centres.add(e.center);
+  }
+  // Ends: the start and end of every line and arc, and every point that is not only a centre.
+  const ends = new Set<Id>();
+  for (const e of entities) {
+    if (e.kind === 'line') {
+      ends.add(e.start);
+      ends.add(e.end);
+    } else if (e.kind === 'arc') {
+      ends.add(e.start);
+      ends.add(e.end);
+    }
+  }
+  for (const e of entities) if (e.kind === 'point' && !centres.has(e.id)) ends.add(e.id);
+
+  const parent = new Map<Id, Id>();
+  const find = (x: Id): Id => {
+    let r = x;
+    while (parent.has(r) && parent.get(r) !== r) r = parent.get(r)!;
+    return r;
+  };
+  const union = (a: Id, b: Id) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent.set(ra, rb);
+  };
+  const pointOf = (sel: { entity: Id; point: string }): Id | null => {
+    const e = entities.find((x) => x.id === sel.entity);
+    if (!e) return null;
+    if (e.kind === 'point') return e.id;
+    if (e.kind === 'line') return sel.point === 'start' ? e.start : sel.point === 'end' ? e.end : null;
+    if (e.kind === 'arc') return sel.point === 'start' ? e.start : sel.point === 'end' ? e.end : sel.point === 'center' ? e.center : null;
+    return null;
+  };
+  for (const c of constraints) {
+    if (c.constraint.kind !== 'coincident') continue;
+    const a = pointOf(c.constraint.a);
+    const b = pointOf(c.constraint.b);
+    if (a && b) union(a, b);
+  }
+
+  const out: SketchConstraint[] = [];
+  for (const p of newPoints) {
+    const here = pos.get(p);
+    if (!here) continue;
+    for (const q of ends) {
+      if (q === p) continue;
+      const there = pos.get(q);
+      if (!there) continue;
+      if (Math.hypot(here.x - there.x, here.y - there.y) > JOIN_TOLERANCE) continue;
+      if (find(p) === find(q)) continue;
+      out.push({
+        id: ids.next('c'),
+        enabled: true,
+        constraint: { kind: 'coincident', a: { entity: p, point: 'self' }, b: { entity: q, point: 'self' } },
+      });
+      union(p, q);
+    }
+  }
+  return out;
 }
 
 function pointFor(out: SketchEntity[], ids: IdSource, at: { x: number; y: number }): Id {
