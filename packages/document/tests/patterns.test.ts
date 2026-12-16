@@ -2,7 +2,6 @@
 // calculations; the base is a centred 40 x 20 x 10 mm block, so the origin axis runs through the middle of it.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { writeFileSync } from 'node:fs';
 import { Regenerator, type RegenResult } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument } from '../src/testing/fixtures';
@@ -265,6 +264,56 @@ describe('patterns: hole patterns on the real kernel', () => {
   });
 });
 
+/** A centre hole of d = 4 mm at the origin, then six satellite holes about it. The axis comes from the centre hole. */
+function boreDoc(axis: 'cylinder' | 'edge', ref: TopoRef | undefined): ModelDocument {
+  const base = centredBlock(40, 20);
+  const centre: HoleFeature = { id: 'hc', name: 'Bore', kind: 'hole', suppressed: false, target: 'blk', sketchId: 'sc', points: ['c0'], diameter: { expr: '4 mm' }, depth: { kind: 'through' } };
+  const satellite: HoleFeature = { id: 'hole', name: 'Satellites', kind: 'hole', suppressed: false, target: 'blk', sketchId: 'sh', points: ['h1'], diameter: { expr: '4 mm' }, depth: { kind: 'through' } };
+  const axisRef = axis === 'cylinder' && ref ? { kind: 'cylinder' as const, face: ref } : axis === 'edge' && ref ? { kind: 'edge' as const, edge: ref } : { kind: 'originAxis' as const, axis: 'Z' as const };
+  const pattern: PatternFeature = {
+    id: 'pat',
+    name: 'Satellite pattern',
+    kind: 'pattern',
+    suppressed: false,
+    seedFeatureIds: ['hole'],
+    spec: { type: 'circular', axis: axisRef, count: { expr: '6' }, angle: { expr: '360 deg' } },
+    target: 'blk',
+  };
+  return {
+    ...base,
+    features: [...base.features, pointSketch('sc', XY, [at('c0', '0 mm', '0 mm')]), pointSketch('sh', XY, [at('h1', '7 mm', '0 mm')]), centre, satellite, pattern],
+  };
+}
+
+describe('patterns: axes from a cylindrical face and from a circular edge', () => {
+  it('a circular pattern about the axis of a cylindrical face: 6 satellites about the centre bore', async () => {
+    const regen = newRegen();
+    // The centre bore alone: find its wall by its stable name, then pattern about it.
+    const bore = await regen.regenerate(boreDoc('cylinder', undefined), { generation: 1 });
+    expect(bore.current.status).toBe('ok');
+    const wall = bore.current.bodies.get('blk')!.tracked.items.find((i) => i.kind === 'face' && i.key.includes('lat:c0/') && i.fingerprint.geom === 'cylinder');
+    expect(wall, 'the bore wall must be tracked').toBeDefined();
+    const ref: TopoRef = { featureId: 'hc', type: 'face', key: wall!.key, fingerprint: wall!.fingerprint, cardinality: 'one' };
+    const run = await regen.regenerate(boreDoc('cylinder', ref), { generation: 2 });
+    expect(run.current.features.get('pat')).toEqual({ state: 'ok' });
+    // Bore 40 pi, then six satellites of 40 pi each.
+    expect(volumeIn(run.current)).toBeCloseTo(8000 - 7 * 40 * PI, 2);
+    expect(faceCount(run.current)).toBe(6 + 7);
+  });
+
+  it('a circular pattern about a circular edge: the top rim of the centre bore gives the same satellites', async () => {
+    const regen = newRegen();
+    const bore = await regen.regenerate(boreDoc('edge', undefined), { generation: 1 });
+    expect(bore.current.status).toBe('ok');
+    const rim = bore.current.bodies.get('blk')!.tracked.items.find((i) => i.kind === 'edge' && i.key.includes('lat:c0/') && i.fingerprint.geom === 'circle' && i.fingerprint.centroid[2] > 9.5);
+    expect(rim, 'the bore rim must be tracked').toBeDefined();
+    const ref: TopoRef = { featureId: 'hc', type: 'edge', key: rim!.key, fingerprint: rim!.fingerprint, cardinality: 'one' };
+    const run = await regen.regenerate(boreDoc('edge', ref), { generation: 2 });
+    expect(run.current.features.get('pat')).toEqual({ state: 'ok' });
+    expect(volumeIn(run.current)).toBeCloseTo(8000 - 7 * 40 * PI, 2);
+  });
+});
+
 describe('patterns: extrudes that join, and whole bodies', () => {
   it('a boss joined to the top face, patterned 6 times about the origin axis: adds 6 * 2 x 2 x 3 mm', async () => {
     const base = centredBlock(40, 20);
@@ -402,16 +451,13 @@ describe('patterns: the same operation again, and the timing of a large circular
     const regen = newRegen();
     const doc = holePatternDoc([at('h1', '30 mm', '0 mm')], '2 mm', { type: 'circular', axis: { kind: 'originAxis', axis: 'Z' }, count: { expr: '50' }, angle: { expr: '360 deg' } }, 100, 100);
     const started = Date.now();
+    // The measured time is reported in the mission report; the bound only catches a regression by an order of magnitude.
     const run = await regen.regenerate(doc, { generation: 1 });
     const seconds = (Date.now() - started) / 1000;
     expect(run.current.features.get('pat')).toEqual({ state: 'ok' });
     // Each hole removes pi * 1^2 * 10 = 10 pi.
     expect(volumeIn(run.current)).toBeCloseTo(100 * 100 * 10 - 50 * 10 * PI, 2);
     expect(faceCount(run.current)).toBe(6 + 50);
-    writeFileSync(
-      '/private/tmp/claude-501/s/468759476169/scratchpad/p4-01-timing.txt',
-      `circular pattern, 50 holes, d = 2 mm, 100 x 100 x 10 mm block: ${seconds.toFixed(2)} s in the test run (kernel in WebAssembly, one regenerate)\n`,
-    );
     expect(seconds).toBeLessThan(120);
   }, 180_000);
 });
