@@ -206,8 +206,37 @@ export class KernelSession implements GeometryKernel {
     return this.#issue({ handle: h });
   }
 
-  exportStl(token: ShapeToken, linearDeflection: number): Uint8Array {
-    return this.#kernel.exportStl(this.#resolve(token), linearDeflection);
+  exportStl(token: ShapeToken, linearDeflection: number, angularDeflection?: number): Uint8Array {
+    return this.exportStlParts([token], linearDeflection, angularDeflection);
+  }
+
+  /**
+   * Several live bodies as one binary STL in millimetres, triangulated at `linearDeflection` (mm) and
+   * `angularDeflection` (radians). Every body is kept; see Kernel.exportStlParts.
+   */
+  exportStlParts(tokens: readonly ShapeToken[], linearDeflection: number, angularDeflection?: number): Uint8Array {
+    this.#assertOpen();
+    if (!Array.isArray(tokens)) throw invalid('exportStl', 'the bodies must be an array of tokens');
+    return this.#kernel.exportStlParts(
+      tokens.map((t) => this.#resolve(t)),
+      linearDeflection,
+      angularDeflection,
+    );
+  }
+
+  /**
+   * Several live bodies as one STEP text in millimetres. Each part is named by its `name`; the file's top product is
+   * `productName`. See Kernel.exportStepParts for how one or several parts are written.
+   */
+  exportStepParts(parts: readonly { token: ShapeToken; name: string }[], productName: string): string {
+    this.#assertOpen();
+    if (!Array.isArray(parts)) throw invalid('exportStep', 'the parts must be an array of { token, name }');
+    if (typeof productName !== 'string') throw invalid('exportStep', 'the product name must be a string');
+    const resolved = parts.map((p) => {
+      if (typeof p?.name !== 'string') throw invalid('exportStep', 'each part needs a name');
+      return { handle: this.#resolve(p.token), name: p.name };
+    });
+    return this.#kernel.exportStepParts(resolved, productName);
   }
 
   importStl(bytes: Uint8Array): ShapeToken {

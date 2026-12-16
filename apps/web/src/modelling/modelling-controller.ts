@@ -35,6 +35,7 @@
 //   feature and parameter operations  rename, suppress, delete (with cascade), move, roll back; add, rename, delete and
 //                                  set the expression of parameters. Each is one undo step and returns OpResult.
 //   topoRef(bodyId, kind, index)   a topology reference to a face or edge of a shown body, or undefined
+//   builtModel()                   the last valid model's bodies with their kernel tokens, for export (read-only)
 //   settled()                      resolves when no edit, regeneration or tessellation is in flight
 //   reportKernelCrash()            called when the kernel worker was replaced (counted in the state)
 //   dispose()                      removes the bodies, releases the tokens and stops the worker
@@ -67,6 +68,7 @@ import {
   type ModelDocument,
   type ParamKind,
   type RegenRun,
+  type ShapeToken,
   type SketchOutput,
   type SketchSolver,
   type StoreEvent,
@@ -178,6 +180,30 @@ export interface ModellingOptions {
   readonly restartKernel?: (reason: string) => boolean;
 }
 
+/** A body of the last valid model, with the kernel token that holds it. Tokens are valid only in `sessionId`'s kernel. */
+export interface BuiltBody {
+  readonly bodyId: Id;
+  /** The name the Bodies list shows: the name of the feature that made the body. */
+  readonly name: string;
+  readonly token: ShapeToken;
+  readonly sessionId: string;
+  readonly bounds: BodyState['bounds'];
+}
+
+/**
+ * The model an export reads. `status` is the latest run's: 'failed' means a feature failed and `bodies` are the last
+ * valid model, which is still on screen. `kernel` is the kernel the tokens belong to; read it with the bodies.
+ */
+export interface BuiltModel {
+  readonly status: 'empty' | 'ok' | 'failed';
+  /** Set when status is 'failed': the feature (when known, with its name) and the problem in words. */
+  readonly failure: { readonly featureId: Id | null; readonly featureName: string | null; readonly message: string; readonly likelyCause?: string } | null;
+  readonly bodies: readonly BuiltBody[];
+  readonly kernel: GeometryKernel;
+  /** True while an edit, regeneration or tessellation is in flight. Call settled() first to read a finished model. */
+  readonly busy: boolean;
+}
+
 export interface ModellingController {
   readonly store: StoreApi<ModellingState>;
   getState(): ModellingState;
@@ -215,6 +241,8 @@ export interface ModellingController {
   /** The document as the persistence layer sees it: a revision that rises on every change, and the project text. */
   documentSource(): ModellingDocumentSource;
   topoRef(bodyId: Id, kind: 'face' | 'edge', index: number): TopoRef | undefined;
+  /** The bodies of the last valid model with their tokens, the kernel they live in, and the latest run's status. */
+  builtModel(): BuiltModel;
   /**
    * Opens the input view for a dialog: the bodies just before the feature (the committed model when featureId is null,
    * the model with the feature and everything after it removed otherwise). Resolves with an error when it cannot be built.
@@ -790,6 +818,29 @@ export function createModellingController(options: ModellingOptions): ModellingC
     topoRef(bodyId, kind, index) {
       const state = wanted.get(bodyId);
       return state ? topoRefTo(state.tracked, kind, index) : undefined;
+    },
+
+    builtModel(): BuiltModel {
+      const state = ctl.getState();
+      const names = new Map(store.document.features.map((f) => [f.id, f.name] as const));
+      const bodies: BuiltBody[] = [...committedBodies].map(([bodyId, b]) => ({
+        bodyId,
+        name: names.get(bodyId) ?? bodyId,
+        token: b.token,
+        sessionId: b.sessionId,
+        bounds: b.bounds,
+      }));
+      const err = state.error;
+      const failure =
+        state.status === 'failed'
+          ? {
+              featureId: err?.featureId ?? null,
+              featureName: err?.featureId ? (names.get(err.featureId) ?? null) : null,
+              message: err?.message ?? 'a feature failed',
+              ...(err?.likelyCause ? { likelyCause: err.likelyCause } : {}),
+            }
+          : null;
+      return { status: state.status, failure, bodies, kernel: options.kernel, busy: state.busy };
     },
 
     async beginInput(featureId) {
