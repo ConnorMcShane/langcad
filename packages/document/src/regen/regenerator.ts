@@ -18,7 +18,7 @@
 
 import { canonicalJson } from '../core/canonical';
 import { sha256Hex } from '../core/sha256';
-import { isKernelFailure, type GeometryKernel, type KernelOp, type KernelResult, type ShapeToken } from '../contracts/kernel';
+import { isKernelFailure, type GeometryKernel, type KernelOp, type KernelResult, type PlaneFrame, type ShapeToken } from '../contracts/kernel';
 import type { SketchSolver, SolveOptions, SolveRequest, SolveResult } from '../contracts/solver';
 import { type Value } from '../expr';
 import {
@@ -36,7 +36,7 @@ import { DEFAULT_RESOLVE_OPTIONS, type ResolveOptions } from '../provenance/prov
 import type { Feature, Id, ModelDocument, Parameter } from '../schema/types';
 import { applyConfiguration } from './configuration';
 import { LruCache, TokenLedger } from './cache';
-import { type EvalContext, type FeatureOutput, type Outcome, TRANSIENT_FEATURE_CODES, evaluateActive, passThrough, toState } from './features';
+import { type EvalContext, FeatureFailure, type FeatureOutput, type Outcome, TRANSIENT_FEATURE_CODES, evaluateActive, passThrough, toState } from './features';
 import { evaluateParameters, type ParameterValues } from './parameter-values';
 import type { BodyState, FeatureState, RegenResult, RegenRun, SketchOutput } from './types';
 
@@ -47,6 +47,12 @@ export interface RegenOptions {
   readonly resolve?: ResolveOptions;
   /** A preview: computed and returned, but the committed state and the viewport do not change. */
   readonly dryRun?: boolean;
+  /**
+   * With dryRun: solves the sketches only and never calls the kernel. A feature that needs the kernel fails in this run
+   * and its result is not remembered in the cache, so a later run never reuses it. Sketch results and the solver's
+   * previous requests are kept, which is what a parameter edit needs to store the solved positions it moves.
+   */
+  readonly sketchesOnly?: boolean;
 }
 
 export interface RegeneratorDeps {
@@ -127,6 +133,16 @@ function featureDefinition(f: Feature): Record<string, unknown> {
   const { name: _name, comment: _comment, ...rest } = f as Feature & { name: string; comment?: string };
   void _name;
   void _comment;
+  // P3-03b: where a size's label sits is presentation. Leaving it out keeps a label-only change from rebuilding the sketch
+  // or anything that depends on it.
+  if (f.kind === 'sketch') {
+    const constraints = f.constraints.map((c) => {
+      const { labelOffset: _label, ...kept } = c;
+      void _label;
+      return kept;
+    });
+    return { ...rest, constraints } as Record<string, unknown>;
+  }
   return rest as Record<string, unknown>;
 }
 
@@ -151,6 +167,12 @@ export class Regenerator {
   /** Committed entries by feature id, and the same entries as a list for holder accounting. */
   private committed = new Map<Id, Entry>();
   private committedList: Entry[] = [];
+  /**
+   * The sketch request of each feature at its last run, preview or commit (P3-03b). A size placed in an open sketch is
+   * compared with this, so the change is seen while the sketch is only previewed, and a new sketch (not committed yet) has
+   * a previous request after its first run.
+   */
+  private lastRequest = new Map<Id, SolveRequest>();
   private viewportEntries: Entry[] = [];
   private viewport: RegenResult | null = null;
   private currentEntries: Entry[] = [];
@@ -201,6 +223,7 @@ export class Regenerator {
     this.swap(this.currentEntries, []);
     this.committed = new Map();
     this.committedList = [];
+    this.lastRequest = new Map();
     this.viewportEntries = [];
     this.viewport = null;
     this.currentEntries = [];
@@ -241,6 +264,7 @@ export class Regenerator {
       graphIssues: [],
       bodies: new Map(),
       sketches: new Map(),
+      planes: new Map(),
       cycles: [],
       stats: { dirty: 0, evaluated: 0, reused: 0, kernelCalls: 0, solverCalls: 0, recomputed: [] },
     };
@@ -252,6 +276,7 @@ export class Regenerator {
     this.cache.clear();
     this.committed = new Map();
     this.committedList = [];
+    this.lastRequest = new Map();
     this.viewportEntries = [];
     this.viewport = null;
     this.currentEntries = [];
@@ -343,6 +368,7 @@ export class Regenerator {
     }
 
     const counters = { kernelCalls: 0, solverCalls: 0 };
+    const sketchesOnly = options.sketchesOnly === true && dryRun;
     const recomputed: Id[] = [];
     let reused = 0;
 
@@ -386,10 +412,10 @@ export class Regenerator {
         entry = this.cache.get(cacheKey)!;
         reused++;
       } else {
-        const fresh = await this.evaluate(f, cacheKey, session, doc, graph, entries, pv, isCurrent, counters, resolve);
+        const fresh = await this.evaluate(f, cacheKey, session, doc, graph, entries, pv, isCurrent, counters, resolve, sketchesOnly);
         entry = volatileInput || isTransient(fresh.state) ? { ...fresh, volatile: true } : fresh;
         recomputed.push(id);
-        if (!entry.volatile) this.remember(cacheKey, entry);
+        if (!entry.volatile && !sketchesOnly) this.remember(cacheKey, entry);
       }
       entries.set(id, entry);
       if (makesUnavailable(entry)) unavailable.add(node);
@@ -414,11 +440,13 @@ export class Regenerator {
     const states = new Map<Id, FeatureState>();
     const outputs = new Map<Id, { bodies: Id[] }>();
     const sketches = new Map<Id, SketchOutput>();
+    const planes = new Map<Id, PlaneFrame>();
     for (const [id, e] of entries) {
       states.set(id, e.state);
       if (e.out) {
         outputs.set(id, { bodies: [...e.out.bodies.keys()] });
         if (e.out.sketch) sketches.set(id, e.out.sketch);
+        if (e.out.frame) planes.set(id, e.out.frame);
       }
     }
     const paramIssues = new Map(pv.issues);
@@ -442,6 +470,7 @@ export class Regenerator {
       graphIssues: graph.issues,
       bodies,
       sketches,
+      planes,
       cycles,
       stats,
     };
@@ -452,6 +481,9 @@ export class Regenerator {
     const currentList = [...entries.values()];
     this.swap(this.currentEntries, currentList);
     this.currentEntries = currentList;
+    const requests = new Map<Id, SolveRequest>();
+    for (const [id, e] of entries) if (e.out?.sketch?.request) requests.set(id, e.out.sketch.request);
+    this.lastRequest = requests;
     if (!dryRun) {
       const committedList = [...entries.values()];
       this.swap(this.committedList, committedList);
@@ -501,6 +533,7 @@ export class Regenerator {
     isCurrent: () => boolean,
     counters: { kernelCalls: number; solverCalls: number },
     resolve: ResolveOptions,
+    sketchesOnly: boolean,
   ): Promise<Entry> {
     const made: ShapeToken[] = [];
     const checkSession = (): void => {
@@ -514,6 +547,7 @@ export class Regenerator {
       sessionId: session,
       kernel: async (op: KernelOp, inputs: readonly ShapeToken[]): Promise<KernelResult> => {
         if (!isCurrent()) throw new Superseded();
+        if (sketchesOnly) throw new FeatureFailure({ state: 'error', code: 'SKETCHES_ONLY', message: 'the kernel is not run in a sketches-only check' });
         checkSession();
         counters.kernelCalls++;
         let r: KernelResult;
@@ -538,7 +572,7 @@ export class Regenerator {
         checkSession();
         return r;
       },
-      previousSolve: (featureId: Id): SolveRequest | undefined => this.committed.get(featureId)?.out?.sketch?.request,
+      previousSolve: (featureId: Id): SolveRequest | undefined => this.lastRequest.get(featureId),
       bodyFor: (bodyId: Id): BodyState | undefined => {
         const writer = graph.bodyInputs.get(f.id)?.get(bodyId);
         if (writer === undefined) return undefined;

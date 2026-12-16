@@ -18,7 +18,8 @@ import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
 import { ContextMenu, type ContextMenuItem } from '../../ui/ContextMenu';
 import { regionsStore, workspaceHover } from '../../sketch-regions';
-import { offerListPick, openFeatureDialog, pickKindOf } from '../dialogs/dialog-session';
+import { offerListPick, openFeatureDialog, openPlaneDialog, pickKindOf } from '../dialogs/dialog-session';
+import { planeVisibility } from '../../modelling/plane-visibility';
 import type { DialogKind } from '../../modelling/feature-forms';
 import type { OpResult } from '../../modelling/modelling-controller';
 
@@ -66,6 +67,7 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
   );
   // Sketches the user hid from the 3D view with their row's eye button.
   const hiddenSketches = useStore(regionsStore, (s) => s.hidden);
+  const hiddenPlanes = useStore(planeVisibility, (s) => s.hidden);
   const [menu, setMenu] = useState<{ row: FeatureRow; x: number; y: number } | null>(null);
   const [barDragging, setBarDragging] = useState(false);
   const [confirm, setConfirm] = useState<Id | null>(null);
@@ -93,6 +95,11 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
   const report = (result: OpResult) => setNotice(result.ok ? null : result.message);
 
   const select = (feature: Feature) => {
+    // A sketch that is waiting for a plane takes an offset plane from its row.
+    if (feature.kind === 'referencePlane' && sketchMode.offerReferencePlane(feature.id)) {
+      setFocusId(feature.id);
+      return;
+    }
     // While a dialog is open, the row offers itself to the dialog. The dialog fills a field or says why not.
     if (offerListPick({ kind: feature.kind === 'sketch' ? 'sketch' : 'feature', id: feature.id, name: feature.name }) !== null) {
       setFocusId(feature.id);
@@ -113,6 +120,10 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
   const edit = (feature: Feature) => {
     if (feature.kind === 'sketch') {
       void sketchMode.editSketch(feature.id);
+      return;
+    }
+    if (feature.kind === 'referencePlane') {
+      openPlaneDialog({ mode: 'edit', featureId: feature.id });
       return;
     }
     if (!dialogKindOf(feature.kind)) return;
@@ -332,6 +343,17 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                       >
                         <Icon name={hiddenSketches.has(row.id) ? 'eye-off' : 'eye'} size={14} />
                       </ToolButton>
+                    ) : row.kind === 'referencePlane' ? (
+                      // An offset plane's icon is its show and hide eye, as a sketch's is.
+                      <ToolButton
+                        label={hiddenPlanes.has(row.id) ? `Show ${row.name} in the view` : `Hide ${row.name} in the view`}
+                        pressed={hiddenPlanes.has(row.id)}
+                        onActivate={() => planeVisibility.getState().toggle(row.id)}
+                        className="row-eye"
+                        testId={`plane-visible-${row.id}`}
+                      >
+                        <Icon name={hiddenPlanes.has(row.id) ? 'eye-off' : 'eye'} size={14} />
+                      </ToolButton>
                     ) : (
                       <Icon name={featureIcon(row.kind)} size={14} className="tree-icon" />
                     )}
@@ -383,7 +405,7 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                   </div>
                   {isRenaming ? null : (
                     <div className="feature-row-actions">
-                      {(dialogKindOf(row.kind) || row.kind === 'sketch') && !locked ? (
+                      {(dialogKindOf(row.kind) || row.kind === 'sketch' || row.kind === 'referencePlane') && !locked ? (
                         <ToolButton label={`Edit ${row.name}`} onActivate={() => edit(feature)} className="row-action" testId={`edit-${row.id}`}>
                           <Icon name="sliders" size={13} />
                         </ToolButton>

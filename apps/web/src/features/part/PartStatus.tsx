@@ -4,6 +4,7 @@
 import { useStore } from 'zustand';
 import { modelling } from '../../modelling/runtime';
 import { partIsRebuilding } from '../../modelling/part-rebuilding';
+import { bodyCatalog } from '../../viewport/body-catalog';
 
 export interface PartStatusInput {
   readonly status: string;
@@ -28,7 +29,8 @@ export function PartStatus() {
   const status = useStore(modelling.store, (s) => s.status);
   const restarts = useStore(modelling.store, (s) => s.kernelRestarts);
   const busy = useStore(modelling.store, (s) => s.busy);
-  const rebuilding = useStore(modelling.store, partIsRebuilding);
+  const shown = useStore(bodyCatalog, (c) => Object.keys(c.bodies).length > 0);
+  const rebuilding = useStore(modelling.store, (s) => partIsRebuilding(s, shown));
   const parts = partStatusLines({ status, kernelRestarts: restarts, busy, rebuilding });
   if (parts.length === 0) return null;
   return (

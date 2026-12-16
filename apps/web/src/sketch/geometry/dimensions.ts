@@ -77,7 +77,9 @@ function dimensionOf(sketch: ResolvedSketch, c: SketchConstraint, scope: SizeSco
     // The label shows the value in display units, so "1.5 in" reads as its millimetre value.
     const unit = unitForKind(kind === 'angle' ? 'angle' : 'linear');
     const value = displayValue(expr, unit, scope);
-    return { constraintId: c.id, kind, expr, value, named: readsNames(expr), unit: value === null ? '' : unit, label, lines };
+    // P3-03b: a label the user dragged keeps its offset from the default place, so it moves with its geometry.
+    const at = c.labelOffset ? { x: label.x + c.labelOffset.dx, y: label.y + c.labelOffset.dy } : label;
+    return { constraintId: c.id, kind, expr, value, named: readsNames(expr), unit: value === null ? '' : unit, label: at, lines };
   };
   switch (k.kind) {
     case 'distance': {
@@ -141,11 +143,29 @@ function dimensionOf(sketch: ResolvedSketch, c: SketchConstraint, scope: SizeSco
       if (!pair) return null;
       const la = sketch.curveById.get(pair.copy);
       const lb = sketch.curveById.get(pair.original);
+      // A circle or an arc: the radial distance along one ray, labelled just outside the larger outline (clear of both).
+      if (la && lb && (la.curve.kind === 'circle' || la.curve.kind === 'arc') && la.curve.kind === lb.curve.kind) {
+        const cc = la.curve;
+        const oc = lb.curve;
+        if (cc.kind !== oc.kind) return null;
+        const theta = cc.kind === 'arc' ? cc.a0 + cc.sweep / 2 : 0;
+        const r0 = oc.r;
+        const r1 = cc.r;
+        if (Math.abs(r1 - r0) < 1e-9) return null;
+        const from = polar(cc.c, r0, theta);
+        const to = polar(cc.c, r1, theta);
+        return make('linear', k.value.expr, [[from, to]], polar(cc.c, Math.max(r0, r1) + 2.5, theta));
+      }
       if (!la || !lb || la.curve.kind !== 'line' || lb.curve.kind !== 'line') return null;
-      const s = la.curve.a;
-      const foot = projectOnLine(s, lb.curve.a, lb.curve.b);
-      if (dist(s, foot) < 1e-9) return null;
-      return make('linear', k.value.expr, [[s, foot]], add(midpoint(s, foot), scale(perp(unit(sub(foot, s))), 1.5)));
+      // Measured at the copy's middle, so the label never sits on a corner. The dimension line lies beyond the copy, away
+      // from the original, as the point-to-point distance does, and the label beyond it.
+      const mid = midpoint(la.curve.a, la.curve.b);
+      const foot = projectOnLine(mid, lb.curve.a, lb.curve.b);
+      if (dist(mid, foot) < 1e-9) return null;
+      const n = unit(sub(mid, foot));
+      const ext = scale(n, DIM_OFFSET + EXTENSION);
+      const far = (p: Vec2): Vec2 => add(p, scale(n, DIM_OFFSET));
+      return make('linear', k.value.expr, [[foot, add(foot, ext)], [mid, add(mid, ext)], [far(foot), far(mid)]], add(midpoint(far(foot), far(mid)), scale(n, 1.5)));
     }
     case 'angle': {
       const la = sketch.curveById.get(k.a);

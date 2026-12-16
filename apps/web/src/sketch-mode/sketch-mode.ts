@@ -10,7 +10,7 @@
 import type { SceneViewport } from '../viewport/scene-viewport';
 import type { SelectionFilter, SelectionItem } from '../model/selection';
 import { REFERENCE_PLANES, type ReferenceId } from '../model/reference-geometry';
-import { frameFromReferencePlane, frameOnFace, type SketchPlaneFrame } from '../sketch/plane/frame';
+import { frameFromReferencePlane, frameOnFace, frameOnReference, type SketchPlaneFrame } from '../sketch/plane/frame';
 import { faceFrameExtent, faceViewState } from '../sketch/camera/sketch-camera';
 import type { FaceMark } from '../viewport/body-visual';
 import { SketchController } from '../sketch/interaction/sketch-controller';
@@ -236,6 +236,43 @@ export class SketchModeManager {
     return true;
   }
 
+  /**
+   * While a sketch waits for a plane (or is changing its plane), a reference plane row of the feature list is that plane.
+   * Returns false when no plane is being chosen, so the row keeps its normal behaviour.
+   */
+  offerReferencePlane(featureId: Id): boolean {
+    if (!this.replacing && this.phase() !== 'picking') return false;
+    this.beginOnReference(featureId);
+    return true;
+  }
+
+  /** Starts a sketch on an offset plane of the document, or moves the sketch being re-planed onto it. */
+  private beginOnReference(featureId: Id): void {
+    const state = this.deps.modelling.getState();
+    const feature = state.document.features.find((f) => f.id === featureId);
+    const built = state.planes.get(featureId);
+    if (!feature || feature.kind !== 'referencePlane' || !built) {
+      this.emit({ message: 'That plane is not built. Fix its error first.', messageTone: 'error' });
+      return;
+    }
+    const plane: PlaneRef = { kind: 'referencePlane', featureId };
+    if (this.replacing) {
+      this.replacePlane(plane);
+      return;
+    }
+    this.leavePicking();
+    const sketchId = `sk_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    this.open({
+      sketchId,
+      isNew: true,
+      name: nextSketchName(state.document.features),
+      plane,
+      frame: frameOnReference(featureId, feature.name, built),
+      entities: [],
+      constraints: [],
+    });
+  }
+
   /** Finishes a plane change: the sketch takes the plane, or the document's sentence is shown as a notice. */
   private replacePlane(plane: PlaneRef): void {
     const sketchId = this.replacing;
@@ -279,6 +316,16 @@ export class SketchModeManager {
         frame = frameOnFace(plane.face.key, FACE_LABEL, last);
         note = `${now.message} The sketch is shown on the plane it was last built on.`;
       }
+    } else if (sketch.plane.kind === 'referencePlane') {
+      // An offset plane: the document's frame for it now. A plane that is not built has no frame to draw on.
+      const planeId = sketch.plane.featureId;
+      const built = this.deps.modelling.getState().planes.get(planeId);
+      const planeName = this.deps.modelling.getState().document.features.find((f) => f.id === planeId)?.name ?? 'Plane';
+      if (!built) {
+        this.emit({ message: 'The plane this sketch is on is not built. Fix its error first.', messageTone: 'error' });
+        return false;
+      }
+      frame = frameOnReference(planeId, planeName, built);
     } else {
       const frameId = frameIdOfPlaneRef(sketch.plane);
       if (!frameId) return false;

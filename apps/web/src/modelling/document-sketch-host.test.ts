@@ -295,4 +295,31 @@ describe('DocumentSketchHost grabs a side of a free rectangle', () => {
     await ctl.settled();
     expect(pts()).toEqual({ q1: [-30, -20], q2: [30, -20], q3: [30, 20], q4: [-30, 20] });
   });
+  it('P3-03b: a dragged size label is stored on its constraint, the geometry does not move, and one undo removes it', async () => {
+    const ctl = setup();
+    const host = new DocumentSketchHost(ctl, target());
+    const r = host.addEntities(rectangleBatch());
+    if (!r.ok) throw new Error(r.error);
+    await settleAll(r.ticket);
+    await ctl.settled();
+    const before = JSON.stringify(host.snapshot().entities);
+    const moved = host.moveLabel('w', { x: 4, y: -2 });
+    if (!moved.ok) throw new Error(moved.error);
+    expect(await settleAll(moved.ticket)).toEqual({ status: 'accepted' });
+    await ctl.settled();
+    expect(host.snapshot().constraints.find((c) => c.id === 'w')).toMatchObject({ labelOffset: { dx: 4, dy: -2 } });
+    expect(JSON.stringify(host.snapshot().entities)).toBe(before);
+    expect(host.snapshot().states.status).toBe('fully');
+    // A second drag adds to the first; a drag that did not move makes no ticket.
+    const again = host.moveLabel('w', { x: 1, y: 0 });
+    if (!again.ok) throw new Error(again.error);
+    await settleAll(again.ticket);
+    await ctl.settled();
+    expect(host.snapshot().constraints.find((c) => c.id === 'w')).toMatchObject({ labelOffset: { dx: 5, dy: -2 } });
+    expect(host.undo().ok).toBe(true);
+    await ctl.settled();
+    expect(host.snapshot().constraints.find((c) => c.id === 'w')).toMatchObject({ labelOffset: { dx: 4, dy: -2 } });
+    expect(host.moveLabel('nope', { x: 1, y: 1 })).toMatchObject({ ok: false });
+  });
+
 });

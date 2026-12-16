@@ -301,12 +301,78 @@ function chainOf(input: OffsetInput, joins: Joins, pieces: Map<Id, Piece>): { it
   return { error: 'This chain is open at both ends. Offset one line, or a closed outline.' };
 }
 
+/**
+ * A circle: its copy has the same centre (a new point at the same place, joined by the concentric relation of the expansion)
+ * and radius R - side * distance. Inside when the pointer is inside the circle; the copy is refused if it would vanish.
+ */
+function planCircle(input: OffsetInput, circle: Extract<SketchEntity, { kind: 'circle' }>): OffsetPlan | { error: string } {
+  const c = input.sketch.points.get(circle.center);
+  if (!c) return { error: 'The circle has no centre in the sketch.' };
+  const R = circle.radius;
+  const inside = Math.hypot(input.pointer.x - c.x, input.pointer.y - c.y) < R;
+  const side: 1 | -1 = inside ? 1 : -1;
+  const r2 = R - side * input.mm;
+  if (r2 <= EPS) {
+    return { error: `A distance of ${input.mm} mm is too large: the circle inside vanishes at that distance. The largest that works is ${Math.floor((R - 1e-6) * 100) / 100} mm.` };
+  }
+  const centre = input.ids.next('p');
+  const copy = input.ids.next('o');
+  const addEntities: SketchEntity[] = [
+    { id: centre, kind: 'point', x: c.x, y: c.y },
+    { id: copy, kind: 'circle', center: centre, radius: r2 },
+  ];
+  const addConstraints: SketchConstraint[] = [
+    { id: input.ids.next('c'), enabled: true, constraint: { kind: 'offset', pairs: [{ original: circle.id, copy, side }], value: { expr: input.expr } } },
+  ];
+  const curves: Curve[] = [{ kind: 'circle', c: { x: c.x, y: c.y }, r: r2 }];
+  return { edit: { removeIds: [], addEntities, addConstraints, droppedSizes: [] }, curves };
+}
+
+/**
+ * An open arc (one piece): the copy has the same centre, its radius is R - side * distance, and its ends lie on the same
+ * radii as the original's ends, so each end is the distance from the original's end (the expansion ties it).
+ */
+function planOpenArc(input: OffsetInput, piece: Piece): OffsetPlan | { error: string } {
+  const sk = input.sketch;
+  const c = sk.points.get(piece.centre!);
+  const a = sk.points.get(piece.s);
+  const b = sk.points.get(piece.e);
+  if (!c || !a || !b) return { error: 'The arc has a point missing from the sketch.' };
+  const R = Math.hypot(a.x - c.x, a.y - c.y);
+  const inside = Math.hypot(input.pointer.x - c.x, input.pointer.y - c.y) < R;
+  const side: 1 | -1 = inside ? 1 : -1;
+  const r2 = R - side * input.mm;
+  if (r2 <= EPS) {
+    return { error: `A distance of ${input.mm} mm is too large: the arc vanishes at that distance. The largest that works is ${Math.floor((R - 1e-6) * 100) / 100} mm.` };
+  }
+  const scale = r2 / R;
+  const at = (p: Vec2): Vec2 => ({ x: c.x + (p.x - c.x) * scale, y: c.y + (p.y - c.y) * scale });
+  const s2 = at(a);
+  const e2 = at(b);
+  const centre = input.ids.next('p');
+  const sp = input.ids.next('p');
+  const ep = input.ids.next('p');
+  const copy = input.ids.next('a');
+  const addEntities: SketchEntity[] = [
+    { id: centre, kind: 'point', x: c.x, y: c.y },
+    { id: sp, kind: 'point', x: s2.x, y: s2.y },
+    { id: ep, kind: 'point', x: e2.x, y: e2.y },
+    { id: copy, kind: 'arc', center: centre, start: sp, end: ep },
+  ];
+  const addConstraints: SketchConstraint[] = [
+    { id: input.ids.next('c'), enabled: true, constraint: { kind: 'offset', pairs: [{ original: piece.id, copy, side }], value: { expr: input.expr } } },
+  ];
+  const sweep = ccwSweep(Math.atan2(a.y - c.y, a.x - c.x), Math.atan2(b.y - c.y, b.x - c.x));
+  const curves: Curve[] = [{ kind: 'arc', c: { x: c.x, y: c.y }, r: r2, a0: Math.atan2(s2.y - c.y, s2.x - c.x), sweep }];
+  return { edit: { removeIds: [], addEntities, addConstraints, droppedSizes: [] }, curves };
+}
+
 export function planOffset(input: OffsetInput): OffsetPlan | { error: string } {
   const { sketch, ids } = input;
   if (!(input.mm > 0)) return { error: 'The distance must be more than zero.' };
   const picked = input.entities.find((e) => e.id === input.pick);
   if (!picked) return { error: 'Pick a line or an arc to offset.' };
-  if (picked.kind === 'circle') return { error: 'Offset of a circle is not in this version. Offset a line, or a closed outline of lines and arcs.' };
+  if (picked.kind === 'circle') return planCircle(input, picked);
   if (picked.kind !== 'line' && picked.kind !== 'arc') return { error: 'Pick a line or an arc to offset.' };
   const byId = new Map(input.entities.map((e) => [e.id, e] as const));
 
@@ -343,9 +409,9 @@ export function planOffset(input: OffsetInput): OffsetPlan | { error: string } {
   const curves: Curve[] = [];
 
   if (!closed) {
+    if (items[0]!.piece.kind === 'arc') return planOpenArc(input, items[0]!.piece);
     // One line: the copy is parallel to it at the distance, on the pointer's side, and its ends are tied square to the
     // original's ends by the offset relation (no joints, so the ends are free).
-    if (items[0]!.piece.kind !== 'line') return { error: 'An open arc cannot be offset in this version. Offset a line, or a closed outline.' };
     const piece = items[0]!.piece;
     const a = frame.pos(piece.s);
     const b = frame.pos(piece.e);
@@ -408,16 +474,7 @@ export function planOffset(input: OffsetInput): OffsetPlan | { error: string } {
         curves.push({ kind: 'arc', c: copy.c, r: copy.r, a0: copy.a0, sweep: copy.sweep } as ArcCurve);
       }
     });
-    // Each arc copy is tangent to the copy line that meets it at its start.
-    items.forEach((it, i) => {
-      if (it.piece.kind !== 'arc') return;
-      const joint = frame.groupAt(it.piece.s);
-      const lineIdx = items.findIndex((other, j) => other.piece.kind === 'line' && j !== i && (frame.groupAt(other.piece.s) === joint || frame.groupAt(other.piece.e) === joint));
-      if (lineIdx < 0) return;
-      const arcCopy = addEntities.find((e) => e.kind === 'arc' && e.id === pairs.find((p) => p.original === it.piece.id)?.copy);
-      const lineCopy = pairs.find((p) => p.original === items[lineIdx]!.piece.id)?.copy;
-      if (arcCopy && lineCopy) addConstraints.push({ id: ids.next('c'), enabled: true, constraint: { kind: 'tangent', a: arcCopy.id, b: lineCopy } });
-    });
+    // Arc copies need no tangent relation: their radius relation (from the expansion) and the joint points give the tangency.
   }
 
   addConstraints.push({

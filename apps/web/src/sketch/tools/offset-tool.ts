@@ -42,7 +42,7 @@ export class OffsetTool extends BaseTool {
   protected override press(sample: PointerSample): ToolResult {
     const id = sample.hitEntity;
     const e = id ? this.ctx.sketch().entities.get(id) : undefined;
-    if (!id || !e || (e.kind !== 'line' && e.kind !== 'arc')) return { error: 'Click a line or an arc to offset. A closed outline is offset as a whole.' };
+    if (!id || !e || (e.kind !== 'line' && e.kind !== 'arc' && e.kind !== 'circle')) return { error: 'Click a line, an arc or a circle to offset. A closed outline is offset as a whole.' };
     this.pick = id;
     this.cursor = sample.cursor;
     return { error: null };
@@ -60,6 +60,11 @@ export class OffsetTool extends BaseTool {
       const l = Math.hypot(t.x - s.x, t.y - s.y);
       if (l < 1e-6) return [null];
       return [Math.abs((this.cursor.x - s.x) * -(t.y - s.y) + (this.cursor.y - s.y) * (t.x - s.x)) / l];
+    }
+    if (e.kind === 'circle') {
+      const c = sketch.points.get(e.center);
+      if (!c) return [null];
+      return [Math.abs(Math.hypot(this.cursor.x - c.x, this.cursor.y - c.y) - e.radius)];
     }
     if (e.kind === 'arc') {
       const c = sketch.points.get(e.center);

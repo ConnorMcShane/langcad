@@ -8,13 +8,15 @@ import type { ResolvedSketch } from '../geometry/resolve';
 import type { Vec2 } from '../geometry/vec2';
 import type { Id, PointRole, PointSel, SketchConstraintKind, SketchEntity } from '../model/types';
 
-/** The eleven constraint methods, in the order the Constraints menu lists them. */
+/** The thirteen constraint methods, in the order the Constraints menu lists them. */
 export const CONSTRAINT_METHODS = [
   'coincident',
+  'pointOnCurve',
   'horizontal',
   'vertical',
   'parallel',
   'perpendicular',
+  'collinear',
   'tangent',
   'equal',
   'midpoint',
@@ -72,7 +74,12 @@ export function acceptFor(method: ConstraintMethod, picks: readonly Pick[]): Acc
     case 'vertical':
     case 'parallel':
     case 'perpendicular':
+    case 'collinear':
       return LINE;
+    case 'pointOnCurve':
+      // The point first (a point, or the end of a line); then a line, circle or arc to put it on.
+      if (!first) return POINT;
+      return { ...NONE, line: true, curve: true };
     case 'concentric':
       return CURVE;
     case 'equal':
@@ -103,6 +110,11 @@ export function refusalFor(method: ConstraintMethod, picks: readonly Pick[]): st
       return 'Parallel needs two lines.';
     case 'perpendicular':
       return 'Perpendicular needs two lines.';
+    case 'collinear':
+      return 'Collinear needs two lines.';
+    case 'pointOnCurve':
+      if (!first) return 'Point on curve needs a point first, or the end of a line.';
+      return 'Point on curve needs a line, circle or arc for the second pick.';
     case 'equal':
       if (!first) return 'Equal needs two lines, or two circles or arcs.';
       return first.kind === 'line' ? 'Equal needs a second line.' : 'Equal needs a second circle or arc.';
@@ -136,6 +148,10 @@ export function promptFor(method: ConstraintMethod, picks: readonly Pick[]): str
       return n === 0 ? 'Pick the first line.' : 'Pick the second line.';
     case 'perpendicular':
       return n === 0 ? 'Pick the first line.' : 'Pick the second line.';
+    case 'collinear':
+      return n === 0 ? 'Pick the first line.' : 'Pick the second line.';
+    case 'pointOnCurve':
+      return n === 0 ? 'Pick the point, or the end of a line.' : 'Pick the line, circle or arc.';
     case 'equal':
       if (n === 0) return 'Pick a line, or a circle or arc.';
       return picks[0]!.kind === 'line' ? 'Pick the second line.' : 'Pick the second circle or arc.';
@@ -276,6 +292,16 @@ export function buildConstraint(method: ConstraintMethod, picks: readonly Pick[]
       if (!a || !b) return null;
       return { kind: method, a, b };
     }
+    case 'collinear': {
+      const a = line(0);
+      const b = line(1);
+      return a && b ? { kind: 'collinear', a, b } : null;
+    }
+    case 'pointOnCurve': {
+      const p = sel(0);
+      const c = line(1);
+      return p && c ? { kind: 'pointOnCurve', point: p, curve: c } : null;
+    }
     case 'midpoint': {
       const p = picks.find((x) => x.kind === 'point');
       const l = picks.find((x) => x.kind === 'line');
@@ -388,6 +414,10 @@ export function methodName(method: ConstraintMethod): string {
       return 'Parallel';
     case 'perpendicular':
       return 'Perpendicular';
+    case 'collinear':
+      return 'Collinear';
+    case 'pointOnCurve':
+      return 'Point on curve';
     case 'tangent':
       return 'Tangent';
     case 'equal':

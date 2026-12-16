@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 22:47
+Updated: 2026-12-16 23:34
 
 ## Releases
 
@@ -60,6 +60,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-16 21:50 | Messages no longer cover the tools, and Extrude lists the current sketch first |
 | 2026-12-16 22:27 | Mirror button, and quicker picking in Pattern and Hole |
 | 2026-12-16 22:45 | Sizes survive rounded corners, and Trim and Fillet have their own buttons |
+| 2026-12-16 23:06 | Plane button: sketch at any distance from a plane or a face |
+| 2026-12-16 23:33 | Size labels can be dragged, only the hole moves when its distance changes, and two new constraints |
 
 ## Features
 
@@ -74,7 +76,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | See finished sketches in the 3D view | live | R2 | |
 | Click a region to extrude it | live | R2 | |
 | Sketch on a face of the solid | live | R4 | |
-| Custom, offset and angled sketch planes | building | R5 | Offset planes work underneath |
+| Sketch planes at a distance from a plane or face | live | R5 | |
+| Angled sketch planes | building | R5 | |
 | Copy edges of the solid into a sketch | planned | R4 | |
 
 ### Sketch shapes
@@ -106,7 +109,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Point to line, and between parallel lines | live | R4 | |
 | Real constraint solver | live | R0 | Used by the sample part |
 | 11 constraint tools with symbols | live | R2 | Coincident, horizontal, vertical, parallel, perpendicular, tangent, equal, midpoint, concentric, symmetric, fix |
-| Collinear and point on curve | built | R4 | |
+| Collinear and point on curve | live | R4 | |
 | Shows what is free or fully defined | live | R1 | |
 | Explains conflicting constraints | live | R0 | In plain words |
 | Automatic constraint suggestions | planned | R4 | |
@@ -118,7 +121,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Extrude and extrude cut | live | R0 | |
 | Revolve and revolve cut | live | R0 | |
 | Fillet, chamfer and shell | live | R0 | |
-| Combine parts: union, subtract, intersect | engine | R5 | Works inside extrude and revolve |
+| Combine parts: union, subtract, intersect | building | R5 | Works inside extrude and revolve |
 | Hole, counterbore and countersink | live | R5 | |
 | Linear and circular patterns | live | R5 | |
 | Mirror a feature or the whole part | live | R5 | |

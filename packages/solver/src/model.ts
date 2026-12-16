@@ -255,9 +255,13 @@ export function lower(sketch: SketchInput): Model {
   }
 
   const explicitParallel = new Set<string>();
+  // The axis each line is held to by an enabled horizontal or vertical constraint (P3-03b). Two lines on the same axis are
+  // parallel already, so an implicit parallel between them would be redundant.
+  const axisOf = new Map<Id, 'h' | 'v'>();
   for (const sc of sketch.constraints) {
     const k = sc.constraint;
     if (sc.enabled && k.kind === 'parallel') explicitParallel.add([k.a, k.b].sort().join('|'));
+    if (sc.enabled && (k.kind === 'horizontal' || k.kind === 'vertical') && 'line' in k) axisOf.set(k.line, k.kind === 'horizontal' ? 'h' : 'v');
   }
 
   for (const sc of sketch.constraints) {
@@ -347,7 +351,8 @@ export function lower(sketch: SketchInput): Model {
           const lb = k as { readonly a: Id; readonly b: Id; readonly value: number };
           const [s] = lineEnds(lb.b);
           pushEq(cid, { t: 'distLine', p: pt(s), l: lineRef(lb.a), d: lb.value });
-          if (!explicitParallel.has([lb.a, lb.b].sort().join('|'))) {
+          const sameAxis = axisOf.get(lb.a) !== undefined && axisOf.get(lb.a) === axisOf.get(lb.b);
+          if (!explicitParallel.has([lb.a, lb.b].sort().join('|')) && !sameAxis) {
             pushEq(cid, { t: 'par', a: lineRef(lb.a), b: lineRef(lb.b) });
           }
         } else {

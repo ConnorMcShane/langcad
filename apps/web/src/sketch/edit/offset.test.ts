@@ -90,7 +90,8 @@ describe('offset of a closed outline', () => {
       const s = byId.get(a.start) as { x: number; y: number };
       expect(Math.hypot(s.x - c.x, s.y - c.y)).toBeCloseTo(3, 6);
     }
-    expect(edit.addConstraints.filter((c) => c.constraint.kind === 'tangent')).toHaveLength(4);
+    // No tangent relations: each copy arc's radius comes from the expansion, and its joints lie on the copy lines.
+    expect(edit.addConstraints.filter((c) => c.constraint.kind === 'tangent')).toHaveLength(0);
     // An arc is counter-clockwise, so its left is towards the centre: the inward copies are side +1 as well.
     const arcPairs = (edit.addConstraints.at(-1)!.constraint as unknown as { pairs: { side: number }[] }).pairs;
     expect(arcPairs.map((p) => p.side)).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);
@@ -104,10 +105,48 @@ describe('offset of a closed outline', () => {
   });
 });
 
+describe('circles and open arcs: a copy with the same centre', () => {
+  // Circle of radius 8 about the origin; the pointer inside, so the copy is inward: radius 8 - 2 = 6, same centre.
+  it('a circle inward 2 mm: the copy has a new centre point at the same place and radius 6', () => {
+    const circle: SketchEntity[] = [P('c', 0, 0), { id: 'o', kind: 'circle', center: 'c', radius: 8 }];
+    const edit = expectEdit(planOffset(input(circle, 'o', { x: 1, y: 1 }, 2)));
+    const copy = edit.addEntities.find((e) => e.kind === 'circle') as { center: string; radius: number };
+    expect(copy.radius).toBe(6);
+    const centre = edit.addEntities.find((e) => e.id === copy.center) as { x: number; y: number };
+    expect([centre.x, centre.y]).toEqual([0, 0]);
+    expect((edit.addConstraints[0]!.constraint as unknown as { pairs: { side: number }[] }).pairs[0]!.side).toBe(1);
+  });
+
+  it('a circle outward when the pointer is outside it: radius 10', () => {
+    const circle: SketchEntity[] = [P('c', 0, 0), { id: 'o', kind: 'circle', center: 'c', radius: 8 }];
+    const edit = expectEdit(planOffset(input(circle, 'o', { x: 20, y: 0 }, 2)));
+    expect((edit.addEntities.find((e) => e.kind === 'circle') as { radius: number }).radius).toBe(10);
+  });
+
+  // The circle's radius is 8: at 9 mm inward it vanishes; the largest that works is 8 mm.
+  it('refuses a circle distance that makes it vanish, and names the largest that works', () => {
+    const circle: SketchEntity[] = [P('c', 0, 0), { id: 'o', kind: 'circle', center: 'c', radius: 8 }];
+    const r = planOffset(input(circle, 'o', { x: 1, y: 1 }, 9));
+    expect('error' in r && r.error).toContain('The largest that works is 7.99 mm');
+  });
+
+  // Open arc from (5,0) to (0,5) about the origin, radius 5, pointer inside: copy radius 3, ends on the same rays.
+  it('an open arc inward 2 mm: the copy has the same centre, radius 3, and its ends on the same rays', () => {
+    const arc: SketchEntity[] = [P('c', 0, 0), P('s', 5, 0), P('e', 0, 5), { id: 'a', kind: 'arc', center: 'c', start: 's', end: 'e' }];
+    const edit = expectEdit(planOffset(input(arc, 'a', { x: 1, y: 1 }, 2)));
+    const pt = (id: string) => edit.addEntities.find((e) => e.id === id) as { x: number; y: number };
+    const copy = edit.addEntities.find((e) => e.kind === 'arc') as { center: string; start: string; end: string };
+    expect([pt(copy.center).x, pt(copy.center).y]).toEqual([0, 0]);
+    expect(Math.hypot(pt(copy.start).x, pt(copy.start).y)).toBeCloseTo(3, 6);
+    expect(Math.hypot(pt(copy.end).x, pt(copy.end).y)).toBeCloseTo(3, 6);
+    expect(pt(copy.start).y).toBeCloseTo(0, 9);
+    expect(pt(copy.end).x).toBeCloseTo(0, 9);
+  });
+});
+
 describe('the offset is refused in plain words', () => {
-  it('a circle, an open arc, and a zero distance', () => {
-    const circle: SketchEntity[] = [P('c', 0, 0), { id: 'o', kind: 'circle', center: 'c', radius: 5 }];
-    expect('error' in planOffset(input(circle, 'o', { x: 0, y: 0 }, 2))).toBe(true);
+  it('a zero distance, and a pick that is not in the sketch', () => {
     expect('error' in planOffset(input(square(), 'l1', { x: 20, y: 20 }, 0))).toBe(true);
+    expect('error' in planOffset(input(square(), 'nothere', { x: 20, y: 20 }, 2))).toBe(true);
   });
 });

@@ -558,20 +558,14 @@ async function newLineYs(page: Page, beforeIds: string[]): Promise<number[]> {
 test('offset: a closed square offset from one side is its outline: 5 mm inwards is four copies with one distance, edited to 8 mm, undo is one step, and it survives a save and a reload', async ({ page }) => {
   const errors = await open(page);
   await drawSquare(page);
-  // Fix the bottom-left corner and size both pairs of sides: otherwise the solver stretches the free sides when the
-  // distance changes. The bottom side is picked at x = -22, clear of the height size's extension lines at x = -10.
-  await page.keyboard.press('z');
-  await clickSketchPlane(page, { x: -30, y: -20 });
-  await page.keyboard.press('Escape');
-  await sizeBetweenSides(page, { x: -30, y: 0 }, { x: 10, y: -5 }, { x: -50, y: -5 }, '40 mm');
-  await sizeBetweenSides(page, { x: -22, y: -20 }, { x: -15, y: 20 }, { x: -10, y: -35 }, '40 mm');
+  // A plain, unsized square: the offset holds the originals where they are (P3-03b hold rule) and moves the copies.
   const drawn = await signature(page);
   const before = (await snapshot(page))!.entities.filter((e) => e.kind === 'line').map((e) => e.id);
 
   await page.keyboard.press('Shift+O');
   await expect.poll(() => page.evaluate(() => (window as unknown as LocalWindow).__sketchMode.tool())).toBe('offset');
-  await clickSketchPlane(page, { x: -22, y: -20 });
-  const inside = await sketchPixel(page, { x: -22, y: -12 });
+  await clickSketchPlane(page, { x: -10, y: -20 });
+  const inside = await sketchPixel(page, { x: -10, y: -12 });
   await page.mouse.move(inside.x, inside.y, { steps: 3 });
   await page.keyboard.type('5');
   await page.keyboard.press('Enter');

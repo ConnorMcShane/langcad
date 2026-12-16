@@ -51,17 +51,39 @@ describe('the offset expansion', () => {
     ]);
   });
 
-  it('an arc pair is concentric; its radius follows from the copy line it is tangent to, which the sketch holds', () => {
+  it('an arc pair is concentric; its radius is the original radius plus the distance outwards (side -1); each free end is tied at the distance', () => {
+    // Original radius 5 (centre at the origin); the copy's own ends are free. Side -1 is outside: radius 5 + 5 = 10.
     const entities: SolverEntity[] = [
       { id: 'c', kind: 'point', x: 0, y: 0 },
       { id: 'cc', kind: 'point', x: 0, y: 0 },
       { id: 's', kind: 'point', x: 5, y: 0 },
       { id: 'e', kind: 'point', x: 0, y: 5 },
+      { id: 'bs', kind: 'point', x: 10, y: 0 },
+      { id: 'be', kind: 'point', x: 0, y: 10 },
       { id: 'A', kind: 'arc', center: 'c', start: 's', end: 'e' },
-      { id: 'B', kind: 'arc', center: 'cc', start: 's', end: 'e' },
+      { id: 'B', kind: 'arc', center: 'cc', start: 'bs', end: 'be' },
     ];
     const parts = offsetParts('off', offset([{ original: 'A', copy: 'B', side: -1 }]), entities, [], env);
-    expect(parts.map((p) => p.constraint)).toEqual([{ kind: 'concentric', a: 'A', b: 'B' }]);
+    expect(parts.map((p) => p.constraint)).toEqual([
+      { kind: 'concentric', a: 'A', b: 'B' },
+      { kind: 'radius', entity: 'B', value: 10 },
+      { kind: 'distance', a: { entity: 's', point: 'self' }, b: { entity: 'bs', point: 'self' }, value: 5 },
+      { kind: 'distance', a: { entity: 'e', point: 'self' }, b: { entity: 'be', point: 'self' }, value: 5 },
+    ]);
+  });
+
+  it('a circle pair is concentric with the radius less the distance inside (side 1): radius 8 - 5 = 3', () => {
+    const entities: SolverEntity[] = [
+      { id: 'c', kind: 'point', x: 0, y: 0 },
+      { id: 'cc', kind: 'point', x: 0, y: 0 },
+      { id: 'O', kind: 'circle', center: 'c', radius: 8 },
+      { id: 'I', kind: 'circle', center: 'cc', radius: 8 },
+    ];
+    const parts = offsetParts('off', offset([{ original: 'O', copy: 'I', side: 1 }]), entities, [], env);
+    expect(parts.map((p) => p.constraint)).toEqual([
+      { kind: 'concentric', a: 'O', b: 'I' },
+      { kind: 'radius', entity: 'I', value: 3 },
+    ]);
   });
 
   it('a pair whose copy is not in the sketch is skipped; a pair of a line and an arc is skipped too', () => {
