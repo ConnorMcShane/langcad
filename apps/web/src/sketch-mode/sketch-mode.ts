@@ -466,7 +466,9 @@ export class SketchModeManager {
     if (!viewport || !container) return;
     const canvas = container.querySelector('canvas');
     if (!canvas) return;
-    const host = new DocumentSketchHost(this.deps.modelling, target);
+    // The host is told when the document changes (a parameter edited over the sketch), so it solves again.
+    const modelling = this.deps.modelling;
+    const host = new DocumentSketchHost({ ...modelling, subscribe: (listener) => modelling.store.subscribe(() => listener()) }, target);
     this.host = host;
     if (!this.controller) {
       this.controller = new SketchController({
