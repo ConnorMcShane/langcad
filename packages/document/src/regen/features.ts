@@ -346,6 +346,55 @@ export const MAX_PLAN_SOLVES = 1;
 const MAX_RIGID_GROUP = 12;
 
 /**
+ * The corner rule (P3-03c). A changed radius of an arc moves that arc and every arc equal to it, with their points. A changed
+ * chamfer leg moves the cut end it is measured from. Those points are the only ones that move; every other point is held, so
+ * the outer sides of a rounded or chamfered plate stay where they are, and no relation is added to the sketch. Returns the
+ * changed constraints the rule covers and the points that move, or null when no changed size is a corner size.
+ */
+function cornerRule(f: SketchFeature, changedSet: ReadonlySet<Id>, fixedPoints: ReadonlySet<Id>): { covered: Set<Id>; moving: Set<Id> } | null {
+  const covered = new Set<Id>();
+  const moving = new Set<Id>();
+  const arcs = new Map<Id, Extract<SketchFeature['entities'][number], { kind: 'arc' }>>();
+  const lines = new Map<Id, Extract<SketchFeature['entities'][number], { kind: 'line' }>>();
+  for (const e of f.entities) {
+    if (e.kind === 'arc') arcs.set(e.id, e);
+    else if (e.kind === 'line') lines.set(e.id, e);
+  }
+  for (const c of f.constraints) {
+    if (!c.enabled || !changedSet.has(c.id)) continue;
+    const k = c.constraint;
+    if (k.kind === 'radius' && arcs.has(k.entity)) {
+      covered.add(c.id);
+      // The arcs equal to this one (a corner's partner in one edit) change with it.
+      const group = new Set<Id>([k.entity]);
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const d of f.constraints) {
+          if (!d.enabled || d.constraint.kind !== 'equal') continue;
+          const { a, b } = d.constraint;
+          if (group.has(a) === group.has(b) || !arcs.has(a) || !arcs.has(b)) continue;
+          group.add(a);
+          group.add(b);
+          grew = true;
+        }
+      }
+      for (const id of group) {
+        const arc = arcs.get(id)!;
+        for (const p of [arc.center, arc.start, arc.end]) moving.add(p);
+      }
+    } else if (k.kind === 'distanceToLine' && (k.a.point === 'start' || k.a.point === 'end') && lines.has(k.a.entity)) {
+      const line = lines.get(k.a.entity)!;
+      const end = k.a.point === 'start' ? line.start : line.end;
+      if (fixedPoints.has(end)) continue;
+      covered.add(c.id);
+      moving.add(end);
+    }
+  }
+  return covered.size > 0 ? { covered, moving } : null;
+}
+
+/**
  * The one plan for a sketch whose sizes changed (P3-03b). Each changed point-to-line size holds the reference line's connected
  * part where it is, so the point moves and the plate does not. For two parallel lines (distance between lines), the first
  * line is held at its ends, so the second moves. If a changed size's point is fixed, the point cannot move, so the reference
@@ -361,8 +410,9 @@ function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: Solve
   const heldEntities = new Set<Id>();
   const rigid: { group: Id[]; mover: Id }[] = [];
   let pinned = false;
+  const corner = cornerRule(f, changedSet, fixedPoints);
   for (const c of f.constraints) {
-    if (!c.enabled || !changedSet.has(c.id)) continue;
+    if (!c.enabled || !changedSet.has(c.id) || corner?.covered.has(c.id)) continue;
     const k = c.constraint;
     if (k.kind === 'distanceToLine') {
       const part = connectedPart(f, k.line, changedSet);
@@ -378,6 +428,14 @@ function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: Solve
         heldEntities.add(line.start);
         heldEntities.add(line.end);
       }
+    }
+  }
+  if (corner) {
+    for (const e of f.entities) {
+      for (const p of pointsOfEntity(e)) if (!corner.moving.has(p)) held.add(p);
+    }
+    for (const e of f.entities) {
+      if (pointsOfEntity(e).every((p) => held.has(p))) heldEntities.add(e.id);
     }
   }
   if (pinned) {
