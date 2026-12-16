@@ -86,12 +86,27 @@ export interface SketchBatch {
   readonly deferred: readonly DeferredConstraint[];
 }
 
+/**
+ * One edit of existing geometry (trim, extend, and later fillet, offset, mirror). The host applies it as one step.
+ * `removeIds` lists entities, points and constraints to take out first. An id listed there may come back in
+ * `addEntities` or `addConstraints`: that is a replacement that keeps the id, so references to it stay valid.
+ */
+export interface SketchEdit {
+  readonly removeIds: readonly Id[];
+  readonly addEntities: readonly SketchEntity[];
+  readonly addConstraints: readonly SketchConstraint[];
+  /** Sizes the edit could not keep, for one sentence to the user. */
+  readonly droppedSizes: readonly { readonly id: Id; readonly label: string }[];
+}
+
 /** What a tool hands to the host. */
 export type SketchCommit =
   | { readonly kind: 'add'; readonly batch: SketchBatch }
   | { readonly kind: 'construction'; readonly ids: readonly Id[]; readonly value: boolean }
   /** Replaces the expression of an existing dimension. Used when a dimension is placed on geometry that already has one. */
-  | { readonly kind: 'edit'; readonly id: Id; readonly expr: string };
+  | { readonly kind: 'edit'; readonly id: Id; readonly expr: string }
+  /** A modify operation on existing geometry, such as trim or extend. `label` names it in messages. */
+  | { readonly kind: 'replace'; readonly edit: SketchEdit; readonly label: string };
 
 /** Source of new ids. The host decides the id scheme; tools only ask for fresh ones. */
 export interface IdSource {
