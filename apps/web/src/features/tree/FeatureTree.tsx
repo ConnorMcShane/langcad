@@ -7,6 +7,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
 import type { Feature, Id } from '@cad/document';
+import { sketchMode } from '../../sketch-mode';
 import { modelling } from '../../modelling/runtime';
 import { bodyCatalog } from '../../viewport/body-catalog';
 import { deleteWarning, dependencyNames, faceSelectionsOf, featureIcon, featureRows, owningFeature, type FeatureRow } from '../../modelling/feature-model';
@@ -22,6 +23,16 @@ import type { OpResult } from '../../modelling/modelling-controller';
 /** The dialog a feature kind opens, or null for kinds that have no dialog yet. */
 function dialogKindOf(kind: Feature['kind']): DialogKind | null {
   return kind === 'extrude' || kind === 'revolve' || kind === 'fillet' || kind === 'chamfer' || kind === 'shell' ? kind : null;
+}
+
+/**
+ * The state a row shows as a chip. A built feature shows nothing: the state is still announced to screen readers.
+ * A rebuild shows on the rows it has not finished yet. Failed, blocked, suppressed and other states always show.
+ */
+function chipOf(status: FeatureRow['status'], busy: boolean): string | null {
+  if (status.tone === 'ok') return null;
+  if (status.tone === 'pending') return busy ? 'Rebuilding' : status.label;
+  return status.label;
 }
 
 const TONE_CLASS: Record<FeatureRow['status']['tone'], string> = {
@@ -73,6 +84,10 @@ export function FeatureTree() {
   };
 
   const edit = (feature: Feature) => {
+    if (feature.kind === 'sketch') {
+      void sketchMode.editSketch(feature.id);
+      return;
+    }
     if (!dialogKindOf(feature.kind)) return;
     const draft = draftFromFeature(feature);
     if (!draft) return;
@@ -225,6 +240,7 @@ export function FeatureTree() {
           <ToolButton
             key={kind}
             label={`New ${kind}`}
+            text={kind.charAt(0).toUpperCase() + kind.slice(1)}
             shortcut={undefined}
             onActivate={() => openFeatureDialog({ mode: 'create', kind }, pickKindOf(kind))}
             disabled={locked || busy}
@@ -234,6 +250,7 @@ export function FeatureTree() {
           </ToolButton>
         ))}
       </div>
+      <p className="tree-hint">Adds a feature at the end of the history. Double-click a feature to edit it.</p>
 
       {notice ? (
         <p className="tree-notice" role="alert" data-testid="tree-notice">
@@ -309,33 +326,40 @@ export function FeatureTree() {
                         <span className="feature-kind">{row.kind === 'unknown' ? 'Unsupported' : ''}</span>
                       </button>
                     )}
-                    <span id={`status-${row.id}`} className={`status-chip ${TONE_CLASS[row.status.tone]}`}>
+                    <span id={`status-${row.id}`} className="sr-only">
                       {row.status.label}
                     </span>
-                  </div>
-                  <div className="feature-row-actions">
-                    {dialogKindOf(row.kind) && !locked ? (
-                      <ToolButton label={`Edit ${row.name}`} onActivate={() => edit(feature)} className="row-action" testId={`edit-${row.id}`}>
-                        <Icon name="sliders" size={13} />
-                      </ToolButton>
+                    {chipOf(row.status, busy) ? (
+                      <span className={`status-chip ${TONE_CLASS[row.status.tone]}`} aria-hidden="true">
+                        {chipOf(row.status, busy)}
+                      </span>
                     ) : null}
-                    <ToolButton
-                      label={feature.suppressed ? `Unsuppress ${row.name}` : `Suppress ${row.name}`}
-                      pressed={feature.suppressed}
-                      onActivate={() => void toggleSuppressed(feature)}
-                      disabled={locked}
-                      className="row-action"
-                      testId={`suppress-${row.id}`}
-                    >
-                      <Icon name={feature.suppressed ? 'eye-off' : 'eye'} size={13} />
-                    </ToolButton>
-                    <ToolButton label={`Rename ${row.name}`} onActivate={() => setRenaming(row.id)} disabled={locked} className="row-action" testId={`rename-button-${row.id}`}>
-                      <Icon name="pencil" size={13} />
-                    </ToolButton>
-                    <ToolButton label={`Delete ${row.name}`} onActivate={() => setConfirm(row.id)} disabled={locked} className="row-action" testId={`delete-${row.id}`}>
-                      <Icon name="trash" size={13} />
-                    </ToolButton>
                   </div>
+                  {isRenaming ? null : (
+                    <div className="feature-row-actions">
+                      {dialogKindOf(row.kind) && !locked ? (
+                        <ToolButton label={`Edit ${row.name}`} onActivate={() => edit(feature)} className="row-action" testId={`edit-${row.id}`}>
+                          <Icon name="sliders" size={13} />
+                        </ToolButton>
+                      ) : null}
+                      <ToolButton
+                        label={feature.suppressed ? `Unsuppress ${row.name}` : `Suppress ${row.name}`}
+                        pressed={feature.suppressed}
+                        onActivate={() => void toggleSuppressed(feature)}
+                        disabled={locked}
+                        className="row-action"
+                        testId={`suppress-${row.id}`}
+                      >
+                        <Icon name={feature.suppressed ? 'eye-off' : 'eye'} size={13} />
+                      </ToolButton>
+                      <ToolButton label={`Rename ${row.name}`} onActivate={() => setRenaming(row.id)} disabled={locked} className="row-action" testId={`rename-button-${row.id}`}>
+                        <Icon name="pencil" size={13} />
+                      </ToolButton>
+                      <ToolButton label={`Delete ${row.name}`} onActivate={() => setConfirm(row.id)} disabled={locked} className="row-action" testId={`delete-${row.id}`}>
+                        <Icon name="trash" size={13} />
+                      </ToolButton>
+                    </div>
+                  )}
                   {row.status.detail && row.status.tone !== 'ok' ? (
                     <p className="feature-detail" data-testid={`detail-${row.id}`}>
                       {row.status.detail}

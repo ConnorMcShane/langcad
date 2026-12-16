@@ -133,7 +133,8 @@ test('a polyline closes when its last segment ends on its first point', async ({
   const snap = (await snapshot(page))!;
   expect(snap.entities.filter((e) => e.kind === 'line').length).toBe(8);
   await expect(page.getByTestId('sketch-stage')).toHaveText('Start point');
-  await expect(page.getByTestId('sketch-tool-name')).toHaveText('Polyline');
+  // Renamed from 'Polyline' to 'Closed chain' in P3-05, the name the toolbar menu gives this method.
+  await expect(page.getByTestId('sketch-tool-name')).toHaveText('Closed chain');
 });
 
 test('a tangent arc starts at a line end and is tangent to the line', async ({ page }) => {

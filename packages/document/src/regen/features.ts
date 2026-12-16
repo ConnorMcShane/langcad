@@ -274,6 +274,7 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
     diagnostics: res.diagnostics,
     mobility: res.mobility,
     points: res.points,
+    radii: res.radii,
     regions: analysis.regions,
     issues: analysis.issues,
   };

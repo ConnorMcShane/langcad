@@ -34,7 +34,7 @@
 
   --text: #e6eaf1;
   --text-2: #aab3c2;
-  --text-3: #7b8597;
+  --text-3: #8f99ab;
   --text-on-accent: #04101f;
 
   --accent: #5c9bff;
@@ -70,10 +70,10 @@
 
   --text: #1b2231;
   --text-2: #4a5466;
-  --text-3: #7a8496;
+  --text-3: #5a6478;
   --text-on-accent: #ffffff;
 
-  --accent: #1f6feb;
+  --accent: #1a5fd0;
   --accent-strong: #1a5fd0;
   --accent-soft: rgba(31, 111, 235, 0.12);
   --focus-ring: 0 0 0 2px rgba(31, 111, 235, 0.7);

@@ -45,7 +45,14 @@ export abstract class BaseTool implements SketchTool {
       case 'char':
         this.numeric.type(event.ch);
         return {};
+      case 'value':
+        return this.value(event.text);
     }
+  }
+
+  /** The value box committed with this text. Only tools with a value box override it. */
+  protected value(_text: string): ToolResult {
+    return {};
   }
 
   /** Typed-entry fields for the current stage. Empty when the stage takes no numbers. */

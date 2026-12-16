@@ -9,11 +9,11 @@ import type { Vec2 } from '../geometry/vec2';
 import { freeSnap, resolveSnap, SNAP_LABELS } from '../snap/engine';
 import { buildSnapScene } from '../snap/scene';
 import type { Anchor, SnapResult, SnapScene, SnapSettings } from '../snap/types';
-import type { DeferredConstraint, Id, IdSource, SketchBatch } from '../model/types';
+import type { DeferredConstraint, Id, IdSource, SketchBatch, SketchConstraintKind } from '../model/types';
 import type { HostResult, SketchHost, SketchSnapshot, SketchTicket, SubmitResult, TicketOutcome } from '../host/sketch-host';
 import { createTool, toolForKey, toolInfo } from '../tools/catalog';
 import type { NumericHud } from '../tools/numeric';
-import { EMPTY_PREVIEW, type PointerSample, type SketchPreview, type SketchTool, type ToolKind, type ToolResult } from '../tools/types';
+import { EMPTY_PREVIEW, type PointerSample, type SketchPreview, type SketchTool, type ToolKind, type ToolResult, type ValueBoxView } from '../tools/types';
 import { createIdSource } from '../model/types';
 
 export type SketchMode = ToolKind | 'select';
@@ -62,9 +62,16 @@ export interface SessionView {
   readonly status: string;
   /** Edits the host has not settled yet. */
   readonly pending: number;
-  /** Relations the schema cannot hold yet, shown as not kept. Null when everything was kept. */
+  /** Relations the schema cannot hold yet, and a size saved while no solver is connected. Null when there is nothing to say. */
   readonly notice: string | null;
+  /** The value box for a dimension that has just been placed, or null. */
+  readonly valueBox: ValueBoxView | null;
 }
+
+/** Shown after a size changes while no solver is connected, so the shape is not taken to have moved. */
+export const SIZE_SAVED_NOTICE = 'Size saved. The shape will not move until the solver is connected.';
+
+const DIMENSIONAL = new Set<SketchConstraintKind['kind']>(['distance', 'horizontalDistance', 'verticalDistance', 'angle', 'radius', 'diameter']);
 
 export interface SessionOptions {
   readonly ids?: IdSource;
@@ -96,6 +103,8 @@ export class SketchSession {
   private hover: Id | null = null;
   private error: string | null = null;
   private notice: string | null = null;
+  /** True once a dimension was added or edited in this sketch. The notice shows while no solver is connected. */
+  private sizeChanged = false;
   /** Tickets made by the current tool. A rejection of one of them resets the tool. */
   private toolTickets: SketchTicket[] = [];
   private dragPoint: Id | null = null;
@@ -311,7 +320,32 @@ export class SketchSession {
 
   editDimension(constraintId: Id, expr: string): SubmitResult {
     const result = this.host.editDimension(constraintId, expr);
+    if (result.ok) this.sizeChanged = true;
     this.track(result, false);
+    this.notifyIfChanged();
+    return result;
+  }
+
+  /** Commits the value box of the dimension tool. Returns the refusal to show in the box, or null when accepted. */
+  commitDimensionValue(text: string): string | null {
+    if (!this.tool) return null;
+    this.applyResult(this.tool.handle({ type: 'value', text }));
+    this.notifyIfChanged();
+    return this.error;
+  }
+
+  /** Escape or a click away from the value box: nothing is added. */
+  cancelDimensionValue(): void {
+    if (!this.tool) return;
+    this.applyResult(this.tool.handle({ type: 'escape' }));
+    this.notifyIfChanged();
+  }
+
+  /** Reverts the last accepted edit, if the host keeps a history. */
+  undo(): HostResult {
+    if (!this.host.undo) return { ok: false, error: 'Undo is not available for this sketch.' };
+    const result = this.host.undo();
+    this.error = result.ok ? null : result.error;
     this.notifyIfChanged();
     return result;
   }
@@ -343,10 +377,25 @@ export class SketchSession {
       selection: this.selection,
       dragging: this.dragPoint !== null,
       cursor: this.cursor,
-      status: this.snapshot.pending > 0 ? `${statusText(states.status, states.dof)}, updating` : statusText(states.status, states.dof),
+      status: this.statusLine(states),
       pending: this.snapshot.pending,
-      notice: this.notice,
+      notice: this.noticeText(states.status),
+      valueBox: this.tool?.valueBox?.() ?? null,
     };
+  }
+
+  /** The deferred-relation notice and the size notice, joined. The size notice needs the solver to be missing. */
+  private statusLine(states: SketchSnapshot['states']): string {
+    const empty = emptyStatus(this.snapshot.entities.length, states.status);
+    const base = empty ?? statusText(states.status, states.dof);
+    return this.snapshot.pending > 0 && !empty ? `${base}, updating` : base;
+  }
+
+  private noticeText(status: SketchSnapshot['states']['status']): string | null {
+    const parts: string[] = [];
+    if (this.notice) parts.push(this.notice);
+    if (this.sizeChanged && status === 'unsolved') parts.push(SIZE_SAVED_NOTICE);
+    return parts.length ? parts.join(' ') : null;
   }
 
   /** Text for the tool's current anchors, used by the snap engine. */
@@ -375,6 +424,7 @@ export class SketchSession {
       const c = result.commit;
       if (c.kind === 'add') this.noticeFor(c.batch);
       const r = c.kind === 'add' ? this.host.addEntities(c.batch) : this.host.setConstruction(c.ids, c.value);
+      if (r.ok && c.kind === 'add' && c.batch.constraints.some((k) => DIMENSIONAL.has(k.constraint.kind))) this.sizeChanged = true;
       this.track(r, true);
     }
     if (result.cancelled) this.setMode('select');
@@ -435,9 +485,9 @@ export class SketchSession {
   private selectAt(input: PointerInput): void {
     const hit = input.hit;
     const e = hit ? this.resolved().entities.get(hit) : undefined;
-    if (hit && e?.kind === 'point') {
-      // Dragging starts on a press so it follows the pointer from the first move.
-      const r = this.host.dragBegin(hit);
+    if (hit && (e?.kind === 'point' || e?.kind === 'line' || e?.kind === 'circle')) {
+      // Dragging starts on a press so it follows the pointer from the first move. A fixed shape refuses, with the reason.
+      const r = this.host.dragBegin(hit, input.cursor);
       this.hostReport(r);
       if (r.ok) this.dragPoint = hit;
     }
@@ -464,7 +514,8 @@ export class SketchSession {
   private onHostChange(snapshot: SketchSnapshot): void {
     this.snapshot = snapshot;
     // Keep only the selection the host still knows about.
-    const known = new Set(snapshot.entities.map((e) => e.id));
+    // Dimensions are selectable too, so their constraint ids are known as well.
+    const known = new Set([...snapshot.entities.map((e) => e.id), ...snapshot.constraints.map((c) => c.id)]);
     this.selection = this.selection.filter((id) => known.has(id));
     this.notifyIfChanged();
   }
@@ -480,8 +531,14 @@ export class SketchSession {
   private signature(): string {
     const v = this.view();
     const hud = v.hud ? v.hud.fields.map((f) => `${f.label}=${f.text}${f.active ? '*' : ''}`).join(',') : '';
-    return [v.mode, v.stage, v.hint, v.error ?? '', hud, v.selection.join(','), v.dragging, v.snapLabel, v.hover ?? '', v.status, v.notice ?? ''].join('|');
+    const box = v.valueBox ? `${v.valueBox.id}:${v.valueBox.error ?? ''}:${v.valueBox.text}` : '';
+    return [v.mode, v.stage, v.hint, v.error ?? '', hud, v.selection.join(','), v.dragging, v.snapLabel, v.hover ?? '', v.status, v.notice ?? '', box].join('|');
   }
+}
+
+/** An empty sketch says so, rather than "Fully constrained". Real solver outcomes (failed, not converged) keep their text. */
+function emptyStatus(entities: number, status: SketchSnapshot['states']['status']): string | null {
+  return entities === 0 && (status === 'fully' || status === 'under') ? 'Empty sketch' : null;
 }
 
 function statusText(status: SketchSnapshot['states']['status'], dof: number | null): string {

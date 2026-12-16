@@ -202,8 +202,9 @@ test.describe('edge picks for fillet and chamfer', () => {
     const created = await lastFeature(page);
     expect(created.kind).toBe('chamfer');
     expect(created.edges).toHaveLength(2);
-    // A 1 mm chamfer on 40 mm and 20 mm edges is 0.5 * 1 * 60 = 30 mm³ along the edges. The measured removal is
-    // about 39 mm³: the extra is where the two chamfers meet at the corner, which this check does not model exactly.
+    // A 1 mm chamfer removes 0.5 * 1 * 1 = 0.5 mm³ per mm of edge, so the 40 mm and 20 mm picked edges give 30 mm³.
+    // The chamfer also follows the tangent chain down the 18 mm vertical edge (0.5 * 18 = 9 mm³), so the measured
+    // removal is about 39 mm³. This check bounds the removal rather than modelling the chain exactly.
     await expect.poll(async () => vol0 - (await volumeF1(page))).toBeGreaterThan(25);
     expect(vol0 - (await volumeF1(page))).toBeLessThan(45);
 

@@ -90,23 +90,11 @@ export function ParameterTable() {
               No parameters. A parameter is a named value that features can use, such as wall = 2 mm.
             </p>
           ) : (
-            <table className="param-table" aria-label="Parameters">
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Expression</th>
-                  <th scope="col">Value</th>
-                  <th scope="col">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {doc.parameters.map((p) => (
-                  <ParameterRow key={p.id} param={p} doc={doc} value={values.get(p.id)} issue={issues[p.id] ?? null} env={env} />
-                ))}
-              </tbody>
-            </table>
+            <ul className="param-list" aria-label="Parameters">
+              {doc.parameters.map((p) => (
+                <ParameterRow key={p.id} param={p} doc={doc} value={values.get(p.id)} issue={issues[p.id] ?? null} env={env} />
+              ))}
+            </ul>
           )}
 
           <form
@@ -234,76 +222,65 @@ function ParameterRow({
   };
 
   const id = param.id;
+  const errorId = `param-error-${id}`;
   return (
-    <>
-      <tr className={message ? 'has-error' : undefined} data-testid={`param-row-${param.name}`}>
-        <td>
-          <input
-            type="text"
-            className="param-input param-name"
-            aria-label={`Name of ${param.name}`}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? `param-error-${id}` : undefined}
-            value={name}
-            data-testid={`param-name-${param.name}`}
-            onChange={(e) => setName(e.target.value)}
-            onBlur={() => void commitName()}
-            onKeyDown={(e) => onKey(e, () => void commitName())}
-          />
-        </td>
-        <td>
-          <input
-            type="text"
-            className="param-input param-expr"
-            aria-label={`Expression for ${param.name}`}
-            aria-invalid={message ? true : undefined}
-            aria-describedby={message ? `param-error-${id}` : undefined}
-            value={expr}
-            data-testid={`param-expr-${param.name}`}
-            onChange={(e) => {
-              setExpr(e.target.value);
-              setError(null);
-            }}
-            onBlur={() => void commitExpr()}
-            onKeyDown={(e) => onKey(e, () => void commitExpr())}
-          />
-        </td>
-        <td className="param-value" data-testid={`param-value-${param.name}`}>
+    <li className={`param-item ${message ? 'has-error' : ''}`} data-testid={`param-row-${param.name}`}>
+      <div className="param-line">
+        <input
+          type="text"
+          className="param-input param-name"
+          aria-label={`Name of ${param.name}`}
+          title={name}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          value={name}
+          data-testid={`param-name-${param.name}`}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => void commitName()}
+          onKeyDown={(e) => onKey(e, () => void commitName())}
+        />
+        <ToolButton
+          label={users.length > 0 ? `Delete ${param.name}. Used by ${users.join(', ')}.` : `Delete ${param.name}`}
+          onActivate={() => void remove()}
+          className="row-action"
+          testId={`param-delete-${param.name}`}
+        >
+          <Icon name="trash" size={13} />
+        </ToolButton>
+      </div>
+      <div className="param-line">
+        <input
+          type="text"
+          className="param-input param-expr"
+          aria-label={`Expression for ${param.name}`}
+          aria-invalid={message ? true : undefined}
+          aria-describedby={message ? errorId : undefined}
+          value={expr}
+          data-testid={`param-expr-${param.name}`}
+          onChange={(e) => {
+            setExpr(e.target.value);
+            setError(null);
+          }}
+          onBlur={() => void commitExpr()}
+          onKeyDown={(e) => onKey(e, () => void commitExpr())}
+        />
+        <span className="param-value" data-testid={`param-value-${param.name}`}>
           {value ? formatParamValue(value, param.kind) : '–'}
-        </td>
-        <td className="param-actions">
-          <ToolButton
-            label={users.length > 0 ? `Delete ${param.name}. Used by ${users.join(', ')}.` : `Delete ${param.name}`}
-            onActivate={() => void remove()}
-            className="row-action"
-            testId={`param-delete-${param.name}`}
-          >
-            <Icon name="trash" size={13} />
-          </ToolButton>
-        </td>
-      </tr>
+        </span>
+      </div>
       {message ? (
-        <tr className="param-error-row">
-          <td colSpan={4}>
-            <p className="field-error" id={`param-error-${id}`} role="alert" data-testid={`param-error-${param.name}`}>
-              {message}
-            </p>
-          </td>
-        </tr>
+        <p className="field-error" id={errorId} role="alert" data-testid={`param-error-${param.name}`}>
+          {message}
+        </p>
       ) : null}
-      <tr className="param-users-row">
-        <td colSpan={4}>
-          <span className="param-users" data-testid={`param-users-${param.name}`}>
-            {users.length === 0 ? 'Not used' : `Used by ${users.join(', ')}`}
-          </span>
-          {refusal ? (
-            <span className="field-error" role="alert" data-testid={`param-refusal-${param.name}`}>
-              {' '}
-              {refusal}
-            </span>
-          ) : null}
-        </td>
-      </tr>
-    </>
+      <p className="param-users" data-testid={`param-users-${param.name}`}>
+        {users.length === 0 ? 'Not used' : `Used by ${users.join(', ')}`}
+      </p>
+      {refusal ? (
+        <p className="field-error" role="alert" data-testid={`param-refusal-${param.name}`}>
+          {refusal}
+        </p>
+      ) : null}
+    </li>
   );
 }

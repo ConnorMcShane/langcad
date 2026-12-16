@@ -24,7 +24,8 @@ export type ToolKind =
   | 'arcTangent'
   | 'slot'
   | 'polygon'
-  | 'construction';
+  | 'construction'
+  | 'dimension';
 
 /** One pointer position, already snapped by the engine. */
 export interface PointerSample {
@@ -48,7 +49,9 @@ export type ToolEvent =
   | { readonly type: 'enter' }
   | { readonly type: 'backspace' }
   | { readonly type: 'next' }
-  | { readonly type: 'char'; readonly ch: string };
+  | { readonly type: 'char'; readonly ch: string }
+  /** The value box committed: the typed text, which is parsed by the tool. */
+  | { readonly type: 'value'; readonly text: string };
 
 export interface SketchPreview {
   readonly curves: readonly Curve[];
@@ -57,6 +60,23 @@ export interface SketchPreview {
   readonly labels: readonly { readonly at: Vec2; readonly text: string }[];
   /** Entity to highlight, for the construction tool. */
   readonly highlight: Id | null;
+  /** Entities to draw emphasised: the ones picked so far and the one under the pointer. */
+  readonly highlights?: readonly Id[];
+}
+
+/** The value box a tool asks for after a dimension is placed. Null when no box is open. */
+export interface ValueBoxView {
+  /** Changes for each placement, so the box is only rebuilt when a new one opens. */
+  readonly id: number;
+  /** Sketch plane point the box opens at. */
+  readonly at: Vec2;
+  /** The measured value, as text, selected when the box opens. */
+  readonly text: string;
+  readonly unit: 'mm' | 'deg';
+  /** The name of what is measured, for the box label. */
+  readonly what: string;
+  /** Set after a refused entry. */
+  readonly error: string | null;
 }
 
 export interface ToolResult {
@@ -85,6 +105,8 @@ export interface SketchTool {
   stage(): string;
   /** Typed-entry fields for the current stage, or null when the tool takes no numbers. */
   hud(): NumericHud | null;
+  /** The value box to show, or null. Only the dimension tool has one. */
+  valueBox?(): ValueBoxView | null;
 }
 
-export const EMPTY_PREVIEW: SketchPreview = { curves: [], points: [], guides: [], labels: [], highlight: null };
+export const EMPTY_PREVIEW: SketchPreview = { curves: [], points: [], guides: [], labels: [], highlight: null, highlights: [] };
