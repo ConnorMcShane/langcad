@@ -4,18 +4,19 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-16, 16:42)
+## In flight (2026-12-16, 17:33)
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-04 trim, extend, then sketch fillet, offset, mirror | `p3-04-sketch-edits` | `a435ce95411636355` | started; reports after trim and extend |
-| POL-01 rough edges found by hand after 6b77e05 | not started | `a803a81febc3e8a81` | (1) the left panel can scroll sideways and cut off its labels; (2) a parameter cannot be added or changed while a sketch is open; (3) after a save and reload the Unsaved copies dialog opens although the saved file is the newest; (4) extrude from a sketch on a face should start on Join, not New body |
-| P4-02 Hole, Pattern and Mirror buttons, with the engine P4-01 (eaecb39) | `p4-02-mechanical-ui` 99843a7 | `a1e578a95935c4054` | Hole done and accepted; pattern and mirror next. Open: overlapping holes in one batch are untested |
-| P3-03 point to line, parallel lines, origin | `p3-03-dimensions` f9359f4 | `adecb30dcb81cda84` | built; merging main 6b77e05, then the full check |
+| P3-04 trim, extend, then sketch fillet, offset, mirror | `p3-04-sketch-edits` 399c016 | `a435ce95411636355` | trim and extend work; joining the cut ends and a visible Trim button, then the full check |
+| POL-02 notices: they cover the Constraints button and part of the Assistant, and stay until closed (seen after Restore, 1280 px) | not started | any frontend-engineer | POL-01 merged as ec7aa38 and tried by hand |
+| P4-02 Hole, Pattern, Mirror, with the engine P4-01 (eaecb39) | `p4-02-mechanical-ui` b8e4c50 | `a1e578a95935c4054` | Hole and Pattern work; new screw head table without FreeCAD data (licence) and with clearance, view picks, then the full check; Mirror after. Open: overlapping holes in one batch are untested |
+| P3-03 point to line, parallel lines, origin | `p3-03-dimensions` cc0c97c | integrator `abeedd2b02bbc4268` | full check passed (298 browser tests); INT-24 merges it |
+| P3-03b stale label after a parameter change in an open sketch, stored label position, point on curve, collinear, less movement after a size change | `p3-03b-labels` | `adecb30dcb81cda84` | started |
 
-Next for a free slot: POL-01, review of P3-02. Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
+Next for a free slot: POL-02, review of P3-02. Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 
 ## Mission board
 

@@ -49,6 +49,7 @@ import type { DocumentHold, ModellingController, OpResult } from '../modelling/m
 import { copyNameFor, countWords, projectFileName, UNTITLED_NAME, validName } from './format';
 import { notProtectedReason, operationMessage, statusView } from './messages';
 import type { ProjectMode, StatusView } from './status';
+import { copiesToPrompt } from './recovery-prompt';
 
 /** Where the user is going when a question about the current project is answered. */
 export type Target = { readonly kind: 'open'; readonly id: string } | { readonly kind: 'new' } | { readonly kind: 'file'; readonly text: string };
@@ -1106,8 +1107,9 @@ export class ProjectController {
     const copies = opened.copies;
     this.patch({ projectId: id, copies, previewCopyId: null });
     // Copies the user has already seen are not offered again at start; the project menu still lists them.
-    const unseen = copies.filter((c) => !this.seen.has(seenKey(id, c.id)));
-    if (unseen.length > 0 && session.value.writable) this.patch({ dialog: { kind: 'recovery' } });
+    // Only a copy newer than the saved file is a reason to ask; the menu still lists them all (recovery-prompt.ts).
+    const prompt = copiesToPrompt(copies, opened.modifiedAt, (c) => this.seen.has(seenKey(id, c.id)));
+    if (prompt.length > 0 && session.value.writable) this.patch({ dialog: { kind: 'recovery' } });
     if (opened.journal.state === 'pending') {
       this.notify('warn', 'Some unsaved edits could not be moved into recovery yet. They are kept, and offered next time.', []);
     }

@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import { useStore } from 'zustand';
 import { regionKey, ANGLE, LENGTH, addFeature, addHole, addMirror, addPattern, editFeature, type BodyOperation, type DetectedRegion, type Feature, type Id, type ProfileRef } from '@cad/document';
 import { modelling } from '../../modelling/runtime';
+import { withFaceDefaults } from './face-extrude';
 import {
   buildEdgeOp,
   buildExtrude,
@@ -118,12 +119,6 @@ export function FeatureDialog() {
 }
 
 /** True when the extrude's profile is a sketch placed on a face of a body. */
-function sketchOnFaceOf(doc: ReturnType<typeof modelling.getState>['document'], draft: { readonly profiles: readonly { readonly sketchId: Id }[] }): boolean {
-  const id = draft.profiles[0]?.sketchId;
-  const feature = doc.features.find((f) => f.id === id);
-  return feature !== undefined && feature.kind === 'sketch' && feature.plane.kind === 'face';
-}
-
 function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modelling.getState>['document']): Session {
   if (dialog.mode === 'edit') {
     const original = doc.features.find((f) => f.id === dialog.featureId) ?? null;
@@ -141,7 +136,9 @@ function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modellin
   const selected = selectedId && sketchFeatures.some((f) => f.id === selectedId) ? selectedId : [...sketchFeatures].reverse().find((f) => (modelling.getState().sketches.get(f.id)?.regions.length ?? 0) > 0)?.id ?? null;
   const regions = selected ? (modelling.getState().sketches.get(selected)?.regions ?? []) : [];
   const region = defaultRegion(regions) ?? undefined;
-  const initial = selected && region && (dialog.kind === 'extrude' || dialog.kind === 'revolve') ? ({ ...base, profiles: [profileRefOf(selected, region)] } as FeatureDraft) : base;
+  const initial0 = selected && region && (dialog.kind === 'extrude' || dialog.kind === 'revolve') ? ({ ...base, profiles: [profileRefOf(selected, region)] } as FeatureDraft) : base;
+  // An extrude from a sketch on a face starts as a Join on that face's body (face-extrude.ts).
+  const initial = initial0.kind === 'extrude' ? withFaceDefaults(initial0, doc, { operation: false, target: false, flip: false }, false) : initial0;
   // A split tool (Pattern: Linear or Circular) starts with its method chosen.
   const seeded = dialog.kind === 'pattern' && dialog.method ? ({ ...initial, method: dialog.method } as FeatureDraft) : initial;
   return {
@@ -327,16 +324,19 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey, env, inputReady]);
 
-  // Reverse direction follows the operation for an extrude from a sketch on a face: that sketch's direction points out of
-  // the solid, so a Cut goes in and a Join goes out, unless the user has set the direction. An edited feature keeps its own.
-  const flipSetByUser = useRef(session.editing);
+  // An extrude from a sketch on a face joins that face's body, and a reversed direction makes it a Cut (face-extrude.ts).
+  // A field the user has set is kept. An edited feature keeps its own.
+  const choices = useRef({ operation: session.editing, target: session.editing, flip: session.editing });
   const update = (patch: Partial<FeatureDraft>) => {
     setSubmitError(null);
-    if ('flip' in patch) flipSetByUser.current = true;
+    if ('operation' in patch) choices.current.operation = true;
+    if ('target' in patch) choices.current.target = true;
+    if ('flip' in patch) choices.current.flip = true;
+    const reversed = 'flip' in patch;
     setDraft((d) => {
       const merged = { ...d, ...patch } as FeatureDraft;
-      if (flipSetByUser.current || merged.kind !== 'extrude') return merged;
-      return { ...merged, flip: merged.operation === 'cut' && sketchOnFaceOf(doc, merged) } as FeatureDraft;
+      if (session.editing || merged.kind !== 'extrude') return merged;
+      return withFaceDefaults(merged, doc, choices.current, reversed);
     });
   };
 
