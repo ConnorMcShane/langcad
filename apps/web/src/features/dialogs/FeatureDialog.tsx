@@ -97,6 +97,13 @@ export function FeatureDialog() {
   );
 }
 
+/** True when the extrude's profile is a sketch placed on a face of a body. */
+function sketchOnFaceOf(doc: ReturnType<typeof modelling.getState>['document'], draft: { readonly profiles: readonly { readonly sketchId: Id }[] }): boolean {
+  const id = draft.profiles[0]?.sketchId;
+  const feature = doc.features.find((f) => f.id === id);
+  return feature !== undefined && feature.kind === 'sketch' && feature.plane.kind === 'face';
+}
+
 function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modelling.getState>['document']): Session {
   if (dialog.mode === 'edit') {
     const original = doc.features.find((f) => f.id === dialog.featureId) ?? null;
@@ -217,9 +224,17 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey, env, inputReady]);
 
+  // Reverse direction follows the operation for an extrude from a sketch on a face: that sketch's direction points out of
+  // the solid, so a Cut goes in and a Join goes out, unless the user has set the direction. An edited feature keeps its own.
+  const flipSetByUser = useRef(session.editing);
   const update = (patch: Partial<FeatureDraft>) => {
     setSubmitError(null);
-    setDraft((d) => ({ ...d, ...patch }) as FeatureDraft);
+    if ('flip' in patch) flipSetByUser.current = true;
+    setDraft((d) => {
+      const merged = { ...d, ...patch } as FeatureDraft;
+      if (flipSetByUser.current || merged.kind !== 'extrude') return merged;
+      return { ...merged, flip: merged.operation === 'cut' && sketchOnFaceOf(doc, merged) } as FeatureDraft;
+    });
   };
 
   // Rows of the feature list can fill this dialog's fields. The handler reads the latest draft and document, because it

@@ -4,18 +4,18 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-15, resumed 23:15)
+## In flight (2026-12-16, 16:42)
 
-Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
+P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-08 with the new layout (P2-05, P2-02b) | `p3-08-regions` 1b0b14a | `a435ce95411636355` | joined with export and P3-09; full check running, then merge. P3-02 never had an independent review |
-| P3-10 sizes driven by names | `p3-10-named-sizes` | `a803a81febc3e8a81` | started. P3-09 and OPS-03 merged daae1bb. Two early failures of P3-09 ("Expected 2 Received 0", no .sk-dim) were never reproduced |
-| P3-07b sketch on a face, in the app | `p3-07b-face-picking` c3e9c4f | `af9d2b8cdb878cc84` | top and side faces work; improving the view, hover and choosing a new plane. Merge after P3-08 |
-| P4-01 holes, patterns and mirror, engine | `p4-01-holes-patterns` | newest kernel-engineer | started |
+| P3-04 trim, extend, then sketch fillet, offset, mirror | `p3-04-sketch-edits` | `a435ce95411636355` | started; reports after trim and extend |
+| POL-01 rough edges found by hand after 6b77e05 | not started | `a803a81febc3e8a81` | (1) the left panel can scroll sideways and cut off its labels; (2) a parameter cannot be added or changed while a sketch is open; (3) after a save and reload the Unsaved copies dialog opens although the saved file is the newest; (4) extrude from a sketch on a face should start on Join, not New body |
+| P4-02 Hole, Pattern and Mirror buttons, with the engine P4-01 (eaecb39) | `p4-02-mechanical-ui` 99843a7 | `a1e578a95935c4054` | Hole done and accepted; pattern and mirror next. Open: overlapping holes in one batch are untested |
+| P3-03 point to line, parallel lines, origin | `p3-03-dimensions` f9359f4 | `adecb30dcb81cda84` | built; merging main 6b77e05, then the full check |
 
-Next for a free slot: P3-07b (pick the face in the app), review of P3-02, P3-03 (missing dimension kinds), P3-04 (trim, extend, offset, mirror). Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
+Next for a free slot: POL-01, review of P3-02. Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 
 ## Mission board
 
@@ -69,8 +69,8 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | ID | Mission | Agent | Depends on | Status |
 |---|---|---|---|---|
 | P3-01 | Sketch drawing layer and tools in the viewport | `frontend-engineer` | P0-10 | merged (27544f1) |
-| P3-03 | Additive schema and solver support: point to line distance, distance between parallel lines, stored placement of dimension labels, point on curve, and origin references. The first two are everyday dimensions in Onshape; the tool refuses them in words today | `solver-engineer` | P2-01b | ready |
-| P3-04 | Trim, extend, sketch fillet, offset (interfaces exist in `tools/planned.ts`) | `frontend-engineer` | P3-02 | blocked |
+| P3-03 | Additive schema and solver support: point to line distance, distance between parallel lines, stored placement of dimension labels, point on curve, and origin references. The first two are everyday dimensions in Onshape; the tool refuses them in words today | `solver-engineer` | P2-01b | running |
+| P3-04 | Trim, extend, sketch fillet, offset (interfaces exist in `tools/planned.ts`) | `frontend-engineer` | P3-02 | running |
 | P2-01a | Document engine connected to the real kernel worker and viewport, with a sample part and undo/redo | `parametric-engineer` | P0-27 | merged (a0db927), checked in the live app |
 | P2-01b | Solver adapter: map planegcs results to the document contract, including diagnostics and mobility. Also give the contract a status for "checked as stored, not solved", or remove the interim solver. Enforce a hard time limit by restarting the solver worker: single calls can take 2 s. Pass the changed constraint ids so that suspects are useful | `solver-engineer` | P0-25, P2-01a | merged 57e4ba7 |
 | P2-02 | Feature tree, feature dialogs, parameter table, undo and redo in the UI | `frontend-engineer` | P2-01a | merged b95bbf1 |
@@ -83,8 +83,8 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | OPS-01 | Free test ports per run | `implementer` | - | merged b1f7ba5 |
 | OPS-02 | Migrate saved settings instead of dropping them; privacy wording true with cloud models | `implementer` | - | merged b1f7ba5 |
 | P2-03c | Take over a project held by a frozen tab: Web Locks `steal`, old token revoked, the old tab's unsaved edits kept as a recovery copy. Two-page Chromium test | `parametric-engineer` | P2-03a | ready |
-| P2-02b | Feature panel visual pass: fillet and chamfer toolbar icons still look the same in the 250 and 400 px screenshots; parameter names truncated at 250 px and below; "Fade when solid" hardly fades; tooltips clipped at the window edge; icons over the Built badge while renaming; unrounded numbers; repeated red and grey messages; revolve axes to be described and highlighted. Tests: cover a kernel failure marking its feature Failed again, correct the chamfer volume comment in feature-picks.spec.ts (the chamfer follows the tangent chain), and test Cancel during a dialog preview | `frontend-engineer` | P2-02 | building |
-| P2-05 | Layout from the user's screenshots: top toolbar by mode, one features list with default geometry, parts below, dialog box in the viewport, plane names | `frontend-engineer` | P2-02 | building |
+| P2-02b | Feature panel visual pass: fillet and chamfer toolbar icons still look the same in the 250 and 400 px screenshots; parameter names truncated at 250 px and below; "Fade when solid" hardly fades; tooltips clipped at the window edge; icons over the Built badge while renaming; unrounded numbers; repeated red and grey messages; revolve axes to be described and highlighted. Tests: cover a kernel failure marking its feature Failed again, correct the chamfer volume comment in feature-picks.spec.ts (the chamfer follows the tangent chain), and test Cancel during a dialog preview | `frontend-engineer` | P2-02 | merged 1fa954a |
+| P2-05 | Layout from the user's screenshots: top toolbar by mode, one features list with default geometry, parts below, dialog box in the viewport, plane names | `frontend-engineer` | P2-02 | merged 1fa954a |
 | P3-05 | Dimension tool (D) and edit box on the label; Onshape-style toolbar, one button per shape with a method dropdown (user request, 2026-12-15) | `frontend-engineer` | P3-01 | merged 744e5aa |
 | P3-06 | Constraint tools in the sketch toolbar, as in Onshape: coincident, parallel, perpendicular, tangent, equal, horizontal, vertical, midpoint, symmetric, concentric, fix | `frontend-engineer` | P3-02, P3-05 | merged 744e5aa |
 | P3-07 | Sketch on a flat face of the solid, and have it follow that face when the part changes. The document refuses face planes today (`planeFrame` in regen/features.ts) | `parametric-engineer` | P3-02 | building |

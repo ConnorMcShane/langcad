@@ -2,6 +2,7 @@
 // the solid follow when the parameter changes, one undo step at a time. Real clicks, real keys, at 1280 px.
 
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { settleCamera } from './camera-wait';
 import { mkdirSync } from 'node:fs';
 
 const SHOTS = 'test-results/sketch-named-sizes';
@@ -48,10 +49,6 @@ async function open(page: Page): Promise<string[]> {
   await expect(page.getByTestId('sketch-start')).toBeEnabled();
   mkdirSync(SHOTS, { recursive: true });
   return errors;
-}
-
-async function settle(page: Page): Promise<void> {
-  await expect.poll(() => page.evaluate(() => (window as unknown as HookWindow).__sketchStudio.viewport().animating)).toBe(false);
 }
 
 async function clickPlane(page: Page, p: Pt): Promise<void> {
@@ -104,7 +101,7 @@ async function sketchNamedRectangle(page: Page, finish = true): Promise<void> {
   await page.getByTestId('sketch-start').click();
   await page.locator('[data-reference-id="plane-xy"]').first().click();
   await expect(page.getByTestId('sketch-box')).toBeVisible();
-  await settle(page);
+  await settleCamera(page);
   await page.keyboard.press('r');
   await clickPlane(page, { x: -30, y: -20 });
   await clickPlane(page, { x: 30, y: 20 });
@@ -305,6 +302,7 @@ test.describe('the suggestion list stays on screen', () => {
       ['right', { x: 30, y: 0 }, { x: 42, y: 0 }],
       ['top', { x: 0, y: 20 }, { x: 0, y: 30 }],
       ['left', { x: -30, y: 0 }, { x: -42, y: 0 }],
+      ['low', { x: 0, y: -20 }, { x: 0, y: -80 }],
     ];
     for (const [name, pick, place] of edges) {
       await page.keyboard.press('d');
@@ -346,7 +344,7 @@ test.describe('two closed sketches that use one parameter', () => {
     await page.getByTestId('sketch-start').click();
     await page.locator('[data-reference-id="plane-xz"]').first().click();
     await expect(page.getByTestId('sketch-box')).toBeVisible();
-    await settle(page);
+    await settleCamera(page);
     await page.keyboard.press('r');
     await clickPlane(page, { x: -30, y: 30 });
     await clickPlane(page, { x: 30, y: 50 });
@@ -457,7 +455,7 @@ test.describe('arc and slot typed sizes, with plain numbers', () => {
     await page.getByTestId('sketch-start').click();
     await page.locator('[data-reference-id="plane-xy"]').first().click();
     await expect(page.getByTestId('sketch-box')).toBeVisible();
-    await settle(page);
+    await settleCamera(page);
 
     // Arc by centre: the centre is clicked, the radius typed, then the start and the end are clicked.
     await page.keyboard.press('Shift+A');

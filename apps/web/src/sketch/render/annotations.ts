@@ -585,6 +585,18 @@ export class SketchAnnotations {
     editor.list.replaceChildren(...items);
     editor.list.hidden = items.length === 0;
     editor.input.setAttribute('aria-expanded', String(items.length > 0));
+    this.fitSuggestions(editor);
+  }
+
+  /** Keeps the shown list inside the sketch area: above the box when it would run off the bottom, aligned right when it would run off the right. */
+  private fitSuggestions(editor: Editor): void {
+    const list = editor.list;
+    list.classList.remove('is-above', 'is-right');
+    if (list.hidden) return;
+    const root = this.root.getBoundingClientRect();
+    if (root.width === 0 || root.height === 0) return;
+    if (list.getBoundingClientRect().bottom > root.bottom - 4) list.classList.add('is-above');
+    if (list.getBoundingClientRect().right > root.right - 4) list.classList.add('is-right');
   }
 
   /** Completes the word before the caret with the chosen name. The box stays open; Enter commits it. */
@@ -714,7 +726,9 @@ export class SketchAnnotations {
     requestAnimationFrame(() => {
       if (this.editor !== editor || editor.settled) return;
       editor.armed = true;
-      if (document.activeElement !== editor.input) focus();
+      // Only when focus went nowhere: a Tab the user pressed before this frame keeps the focus where it went.
+      const active = document.activeElement;
+      if (active === null || active === document.body || active === document.documentElement) focus();
     });
   }
 

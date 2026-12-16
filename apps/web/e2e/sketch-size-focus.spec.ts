@@ -4,6 +4,7 @@
 // throughout.
 
 import { expect, test, type Page } from '@playwright/test';
+import { settleCamera } from './camera-wait';
 
 type Pt = { x: number; y: number };
 interface SketchModeHook {
@@ -40,6 +41,8 @@ async function sizeWaiting(page: Page, opensPage = true): Promise<void> {
   await page.locator('[data-reference-id="plane-xy"]').first().click();
   await page.getByTestId('sketch-start').click();
   await expect.poll(() => page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot() !== null)).toBe(true);
+  // The camera turns to the plane first; the presses below wait for it to end.
+  await settleCamera(page);
   await page.keyboard.press('r');
   await clickPlane(page, { x: -30, y: -20 });
   await clickPlane(page, { x: 30, y: 20 });
