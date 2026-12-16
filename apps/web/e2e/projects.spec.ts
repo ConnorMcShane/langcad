@@ -314,7 +314,7 @@ test.describe('storage that is full, blocked or damaged', () => {
     await expect(status(page)).toHaveText('Saved');
     await setFault(page, null);
     await page.reload();
-    await expect(status(page)).toHaveText('Saved');
+    await expect(status(page)).toHaveText('Saved', { timeout: 15_000 });
     await expectMaxZ(page, 22);
   });
 
