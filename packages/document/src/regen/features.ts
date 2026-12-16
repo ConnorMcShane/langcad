@@ -61,6 +61,11 @@ export interface EvalContext {
   readonly solve: (req: SolveRequest, options?: SolveOptions) => Promise<SolveResult>;
   /** The request the sketch feature was last committed with, if any. Used only to name the constraints that changed. */
   readonly previousSolve: (featureId: Id) => SolveRequest | undefined;
+  /**
+   * With no previous solve, every size of the sketch counts as changed, so its holds apply (P3-03c). Set for the solve that
+   * stores a new sketch's solution with an edit: the plate holds, and the sized parts move to their sizes.
+   */
+  readonly sizesAreNew: boolean;
   /** The body as this feature sees it (the last writer before it, after rollback). */
   readonly bodyFor: (bodyId: Id) => BodyState | undefined;
   /** The output of an upstream feature, when that feature produced one. */
@@ -233,6 +238,12 @@ export function notSolvedMessage(
   entityOf: (id: string) => SolverEntity | undefined = () => undefined,
 ): string {
   return unsolvedSentence(res, describe, entityOf);
+}
+
+/** The ids of a sketch's enabled size constraints (the ones a size can move a part through). */
+function sizeConstraintIds(f: SketchFeature): Id[] {
+  const SIZE = new Set(['distance', 'horizontalDistance', 'verticalDistance', 'distanceToLine', 'distanceBetweenLines', 'radius', 'diameter', 'angle']);
+  return f.constraints.filter((c) => c.enabled && SIZE.has(c.constraint.kind)).map((c) => c.id);
 }
 
 /** Entity ids a constraint refers to, as the sketch reads them (P3-03b). Mirrors the sketch's own reference rule. */
@@ -529,7 +540,7 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
   const entityById = new Map(entities.map((e) => [e.id, e]));
   const entityOf = (id: string): SolverEntity | undefined => entityById.get(id);
   const previous = ctx.previousSolve(f.id);
-  const changed = previous ? changedConstraintIds(previous, request) : [];
+  const changed = previous ? changedConstraintIds(previous, request) : ctx.sizesAreNew ? sizeConstraintIds(f) : [];
   let res: SolveResult;
   try {
     const plan = changed.length > 0 ? holdPlan(f, entities, constraints, changed) : null;

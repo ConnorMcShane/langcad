@@ -77,11 +77,50 @@ function at(doc: ModelDocument, id: string): { x: number; y: number } {
 }
 
 describe('P3-03b persistence: a parameter edit stores the solved sketch', () => {
-  it('an edit that adds the first sketch writes nothing back: one solve, the commit regeneration', async () => {
+  it('an edit that adds a sketch with a named size stores its solution: the circle is where the solver puts it', async () => {
+    // The fixture stores the circle at 15 mm from the edge; the store must write the solver's position back. A reload solves
+    // the stored document again, so the stored position must be a fixed point of the solver: a plain solve of it returns it.
     const solver = new CountingSolver(new FakeSolver());
     const store = new DocumentStore({ kernel: new FakeKernel(), solver, document: emptyDocument('doc-p3-03b-first', 'first') });
     await store.apply('Add plate', 'user', () => plateWithSizedHole('gap'));
+    expect(solver.calls).toBe(2);
+    expect(Math.abs(at(store.document, 'hc').x - -15)).toBeGreaterThan(1e-3);
+    const again = (await new Regenerator({ kernel: new FakeKernel(), solver: new FakeSolver() }).regenerate(store.document, { generation: 1 })).current.sketches.get('s1')!.points;
+    expect(Math.abs(again.hc!.x - at(store.document, 'hc').x)).toBeLessThan(1e-6);
+    expect(Math.abs(at(store.document, 'ep1').x + 30)).toBeLessThan(TOL);
+  });
+
+  it('an edit that adds a sketch with plain sizes commits at once: one solve, the commit regeneration', async () => {
+    const solver = new CountingSolver(new FakeSolver());
+    const store = new DocumentStore({ kernel: new FakeKernel(), solver, document: emptyDocument('doc-p3-03b-plain', 'plain') });
+    await store.apply('Add plate', 'user', () => plateWithSizedHole('12 mm'));
     expect(solver.calls).toBe(1);
+  });
+
+  it('two edits started one after the other, before the first is committed: both apply, in order, one undo step each', async () => {
+    const store = await opened(plateWithSizedHole('gap'));
+    const first = store.apply('Gap 14', 'user', setGap('14 mm'));
+    const second = store.apply('Gap 16', 'user', setGap('16 mm'));
+    await Promise.all([first, second]);
+    const expr = () => store.document.parameters.find((p) => p.name === 'gap')?.expr;
+    expect(expr()).toBe('16 mm');
+    expect(Math.abs(at(store.document, 'hc').x + 14)).toBeLessThan(TOL);
+    await store.undo();
+    expect(expr()).toBe('14 mm');
+    await store.undo();
+    expect(expr()).toBe('12 mm');
+  });
+
+  it('a solver that rejects: the edit is kept, and the regeneration says the sketch failed', async () => {
+    const failing: SketchSolver = {
+      solve: () => Promise.reject(new Error('solver unavailable')),
+      dispose: () => Promise.resolve(),
+    };
+    const store = new DocumentStore({ kernel: new FakeKernel(), solver: failing, document: plateWithSizedHole('gap') });
+    const run = await store.apply('Set gap', 'user', setGap('20 mm'));
+    expect(store.document.parameters.find((p) => p.name === 'gap')?.expr).toBe('20 mm');
+    expect(store.canUndo).toBe(true);
+    expect(run?.current.status).toBe('failed');
   });
 
   it('an edit on a document with a sketch solves it twice: the write-back dry run, then the commit', async () => {

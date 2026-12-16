@@ -21,7 +21,7 @@ import type { SketchSolver } from '../contracts/solver';
 import { Regenerator, type RegenResult, type RegenRun } from '../regen';
 import { parseProject, serializeProject } from '../persistence/envelope';
 import { canonicalJson } from '../core/canonical';
-import type { ModelDocument } from '../schema/types';
+import type { ModelDocument, SketchFeature } from '../schema/types';
 import { DocumentHistory, type Preview as HistoryPreview, type Transaction, type TransactionOrigin } from './history';
 
 /** Solved positions and radii closer than this to the stored values are not written (solver round-off). */
@@ -60,6 +60,32 @@ export function writeSolvedSketches(doc: ModelDocument, result: RegenResult): Mo
     return { ...f, entities };
   });
   return touched ? { ...doc, features } : doc;
+}
+
+/** How many times an edit is solved again when a change lands during its solve, before it is refused. */
+const MAX_APPLY_ATTEMPTS = 5;
+
+/** A size written as a plain number with an optional unit. Anything else (a name, a formula) is a named size. */
+const PLAIN_SIZE = /^\s*[-+]?\d+(\.\d+)?([eE][-+]?\d+)?\s*(mm|cm|m|in|deg)?\s*$/;
+
+/** Whether a sketch has a size written as a name or a formula, so a change to a parameter can move it. */
+function hasNamedSize(f: SketchFeature): boolean {
+  return [...JSON.stringify(f.constraints).matchAll(/"expr":"((?:[^"\\]|\\.)*)"/g)].some((m) => !PLAIN_SIZE.test(m[1]!));
+}
+
+/**
+ * Whether an edit can move a sketch: an existing sketch that changed, or any sketch when the parameters changed, and a new
+ * sketch that has a named size. Only those need their solution stored with the edit.
+ */
+function needsWriteBack(current: ModelDocument, next: ModelDocument): boolean {
+  const before = new Map(current.features.map((f) => [f.id, f] as const));
+  const paramsChanged = next.parameters !== current.parameters;
+  return next.features.some((f) => {
+    if (f.kind !== 'sketch') return false;
+    const old = before.get(f.id);
+    if (old) return paramsChanged || old !== f;
+    return hasNamedSize(f);
+  });
 }
 
 export interface DocumentPreview {
@@ -190,31 +216,32 @@ export class DocumentStore {
   }
 
   /**
-   * Applies a pure edit (see edit/commands) as one undo step, written back as minimal patches. An edit that changes the
-   * parameters can move a sketch (a size bound to a parameter): its solved positions are then written into the sketch in
-   * the same step, so the document stores the shape it shows. Without that, a reload would solve from the stale positions.
+   * Applies a pure edit (see edit/commands) as one undo step, written back as minimal patches. An edit that can move a sketch
+   * (a changed sketch, or a parameter it reads) has its solved positions written into the sketch in the same step, so the
+   * document stores the shape it shows. Without that, a reload would solve from the stale positions.
+   *
+   * The edit is computed from the document as it is when it is solved. A change that lands during the solve (another edit,
+   * or an undo) makes this edit start again from that document, so the edits keep their order and each is one undo step.
    */
   async apply(label: string, origin: TransactionOrigin, edit: (doc: ModelDocument) => ModelDocument): Promise<RegenRun | null> {
     this.assertLive();
-    const next = await this.withSolvedSketches(edit(this.history.doc));
-    return this.transact(label, origin, (draft) => syncInto(draft, next));
+    for (let attempt = 0; ; attempt++) {
+      const rev = this.revision;
+      const next = edit(this.history.doc);
+      const solved = await this.withSolvedSketches(next);
+      if (this.revision === rev) return this.transact(label, origin, (draft) => syncInto(draft, solved));
+      if (attempt + 1 >= MAX_APPLY_ATTEMPTS) throw new EditError('EDIT_BUSY', 'the document changed while this edit was being solved; try the edit again');
+    }
   }
 
-  private writeBackGen = 0;
-
-  /** The document with each sketch's solved points and radii written into its entities, when its solution moved. */
+  /**
+   * The document with each sketch's solved points and radii written into its entities, for the sketches an edit can move:
+   * a sketch that exists and changed (or the parameters changed), and a new sketch with a named size. A new sketch with only
+   * plain numbers is already where its size puts it, so it commits at once with no solve ahead of the commit.
+   */
   private async withSolvedSketches(next: ModelDocument): Promise<ModelDocument> {
-    // Only the sketches that exist now can move. An edit that adds the first sketches (the sample part) has none to write
-    // back, so it commits at once, with no solver round trip ahead of the commit.
-    if (next.parameters === this.history.doc.parameters) return next;
-    if (!this.history.doc.features.some((f) => f.kind === 'sketch')) return next;
-    const gen = ++this.writeBackGen;
-    const run = await this.regen.regenerate(next, {
-      generation: gen,
-      dryRun: true,
-      sketchesOnly: true,
-      isCurrent: () => gen === this.writeBackGen,
-    });
+    if (!needsWriteBack(this.history.doc, next)) return next;
+    const run = await this.regen.regenerate(next, { generation: 0, dryRun: true, sketchesOnly: true, isCurrent: () => true });
     return writeSolvedSketches(next, run.current);
   }
 
