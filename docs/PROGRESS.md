@@ -2,7 +2,7 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-**Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. Not yet possible in the app: export. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
+**Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
 ## In flight (2026-12-15, resumed 23:15)
 
@@ -10,11 +10,10 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P2-05 layout and P2-02b, shipping inside P3-08 | `p2-02b-feature-visuals` ec5886a | author `a8cea2d239bab394b`, finished | 231 of 232 browser tests; the failure is the lost size (P3-09) |
-| P3-08 finished sketches in 3D, regions picked by clicking, with the new layout | `p3-08-regions` 87e5677 | author `a435ce95411636355` | joining with saving (App.tsx, TopBar.tsx), then the full check and the merge. Then named sizes in dimensions on a new branch. P3-02 never had an independent review |
-| P3-09 sizes sometimes lost; then OPS-03 | `p3-09-lost-input` 3544028 | `a803a81febc3e8a81` | cause found: the box loses focus and the digits go to the camera keys. Returned because the fix trapped focus in the box. OPS-03 accepted (CPU time). Merge after P3-08 |
-| P3-07a and b, sketch on a face | `p3-07a-sketch-on-face` 8b76e99, then `p3-07b-face-picking` | `af9d2b8cdb878cc84` | engine part accepted; pinning the x axis (ADR-012), then picking the face in the app |
-| P2-03d STL and STEP export | `p2-03d-export` | newest kernel-engineer | started |
+| P3-08 with the new layout (P2-05, P2-02b) | `p3-08-regions` 1b0b14a | `a435ce95411636355` | joined with export and P3-09; full check running, then merge. P3-02 never had an independent review |
+| P3-10 sizes driven by names | `p3-10-named-sizes` | `a803a81febc3e8a81` | started. P3-09 and OPS-03 merged daae1bb. Two early failures of P3-09 ("Expected 2 Received 0", no .sk-dim) were never reproduced |
+| P3-07b sketch on a face, in the app | `p3-07b-face-picking` c3e9c4f | `af9d2b8cdb878cc84` | top and side faces work; improving the view, hover and choosing a new plane. Merge after P3-08 |
+| P4-01 holes, patterns and mirror, engine | `p4-01-holes-patterns` | newest kernel-engineer | started |
 
 Next for a free slot: P3-07b (pick the face in the app), review of P3-02, P3-03 (missing dimension kinds), P3-04 (trim, extend, offset, mirror). Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 
@@ -78,7 +77,7 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | P3-02 | Start, edit and finish a sketch in the app, as in `docs/UI_LAYOUT.md`: pick a plane or face, sketch tools in the top toolbar, real document host (ADR-008), solver, dimensions that resize, dragging, DOF colours, extrude the result | `frontend-engineer` | P2-01b, P2-05 mode contract, P3-05 | merged 6ebb5e0 |
 | P2-03a | `packages/persistence`: local autosave, recovery, project files | `parametric-engineer` | P0-27 | merged ea6c55a |
 | P2-03b | Save, open, recover and project files in the app | `frontend-engineer` | P2-03a | merged 0d9f243 |
-| P2-03d | Export STL (with a quality choice) and STEP from the kernel, in the project menu | `kernel-engineer` | P2-03b | building |
+| P2-03d | Export STL (with a quality choice) and STEP from the kernel, in the project menu | `kernel-engineer` | P2-03b | merged b9cdb8b |
 | P6-03 | Assistant chat panel connected to the local backend, chat only | `ai-engineer` | P6-01 | merged 62592ca |
 | P6-02 | CAD tools for the assistant. First: the modelling controller needs a per-document edit lock held until every started edit settles, including after `tool_unsettled` | `ai-engineer` | P2-01a, P6-01 | blocked |
 | OPS-01 | Free test ports per run | `implementer` | - | merged b1f7ba5 |
