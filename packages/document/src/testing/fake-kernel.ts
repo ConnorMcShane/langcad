@@ -329,13 +329,20 @@ function revolve(frame: PlaneFrame, regions: readonly ProfileRegion[], angle: nu
 
 // ---------- booleans ----------
 
+/** True when two boxes share some volume. Touching only at a face does not count. */
+function boxesOverlap(a: Bounds, b: Bounds): boolean {
+  return [0, 1, 2].every((i) => a.min[i]! < b.max[i]! && b.min[i]! < a.max[i]!);
+}
+
 function booleanOp(solids: FSolid[], kind: 'fuse' | 'cut' | 'intersect'): [FSolid, HistoryMapping[]] {
   const [a, ...rest] = solids;
   if (!a) throw new KernelError('INVALID_INPUT', 'boolean needs at least one input');
   const history: HistoryMapping[] = [];
   let faces: FFace[] = [...a.faces];
   let edges: FEdge[] = [...a.edges];
-  a.faces.forEach((_, i) => history.push({ relation: 'same', from: { input: 0, kind: 'face', index: i }, to: [{ kind: 'face', index: i }] }));
+  // The target's faces are modified when a tool overlaps it (the fake has no surface intersection, so the boxes decide).
+  const contact = rest.some((t) => boxesOverlap(a.bounds, t.bounds));
+  a.faces.forEach((_, i) => history.push({ relation: contact ? 'modified' : 'same', from: { input: 0, kind: 'face', index: i }, to: [{ kind: 'face', index: i }] }));
   a.edges.forEach((_, i) => history.push({ relation: 'same', from: { input: 0, kind: 'edge', index: i }, to: [{ kind: 'edge', index: i }] }));
   if (kind === 'fuse') {
     for (const [ti, t] of rest.entries()) {

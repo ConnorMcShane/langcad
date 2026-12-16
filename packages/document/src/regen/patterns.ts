@@ -9,11 +9,12 @@
 // instance 3 keeps its edge when the count changes. An instance that does not touch the body, or that the kernel cannot
 // build, is refused by a `where` label that names it ("instance 3 of 4", "the mirror image").
 
-import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileRegion, type ProfileCurve, type V3, type HistoryMapping, type OutSubshape, type ShapeToken } from '../contracts/kernel';
+import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileRegion, type ProfileCurve, type V3, type OutSubshape, type ShapeToken } from '../contracts/kernel';
 import { ANGLE, DIMENSIONLESS, LENGTH } from '../expr';
 import { resolveAll, type EvalContext, type Outcome, FeatureFailure, fail, scalar, outputOf, selectProfiles, extrudeRange } from './features';
 import { cutHoleSet, holeGeometryOf, type HoleGeometry, type HoleSetInput } from './holes';
 import { batchHoleCut } from './batch-holes';
+import { touches } from './touches';
 import { matrix12, moveFrame, rangeAfter, rotation, translation, unit, type Transform } from './transforms';
 import { trackShape, type TrackedShape, type TrackedSubshape } from '../provenance/provenance';
 import type { AxisRef, ExtrudeFeature, PatternFeature, TopoRef, TopoType } from '../schema/types';
@@ -201,10 +202,7 @@ function tagProfile(region: ProfileRegion, tag: string): ProfileRegion {
   return { outer: region.outer.map(relabel), holes: region.holes.map((h) => h.map(relabel)) };
 }
 
-/** Whether an operation changed the body, judged from its history: a face of either input was split, merged or made. */
-export function touches(history: readonly HistoryMapping[]): boolean {
-  return history.some((m) => m.from.kind === 'face' && (m.from.input === 0 || m.from.input === 1) && (m.relation === 'generated' || m.relation === 'modified') && m.to.length > 0);
-}
+export { touches } from './touches';
 
 /** Tracked shape with every key and alias prefixed, and every creator set to `creator`. */
 export function renamed(shape: TrackedShape, prefix: string, creator: string): TrackedShape {

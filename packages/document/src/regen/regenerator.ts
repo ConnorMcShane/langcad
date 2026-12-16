@@ -429,7 +429,7 @@ export class Regenerator {
       const written = writesBody(f);
       if (written !== undefined) finalWriters.set(written, f.id);
       if (createsBody(f)) finalWriters.set(f.id, f.id);
-      if (f.kind === 'boolean') for (const t of f.tools) finalWriters.delete(t);
+      if (f.kind === 'boolean' && !f.keepTools) for (const t of f.tools) finalWriters.delete(t);
     }
     const bodies = new Map<Id, BodyState>();
     for (const [body, writer] of finalWriters) {

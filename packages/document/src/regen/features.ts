@@ -31,6 +31,7 @@ import type {
 } from '../schema/types';
 import { ORIGIN_FRAMES, localToModel, offsetFrame, unitVector } from './frames';
 import { evalHole } from './holes';
+import { touches } from './touches';
 import { evalPattern } from './patterns';
 import { evalMirror } from './mirror';
 import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
@@ -625,6 +626,30 @@ async function booleanStep(ctx: EvalContext, featureId: Id, kind: BooleanKind, a
   return solidOf(featureId, r, [a.tracked, b.tracked]);
 }
 
+const EMPTY_MESSAGE: Record<BooleanKind, string> = {
+  fuse: 'The join left nothing.',
+  cut: 'Subtracting the tool body leaves nothing: the body would be empty. Nothing changed.',
+  intersect: 'The bodies share no volume, so the intersection is empty. Nothing changed.',
+};
+
+/**
+ * One combine step. Two things are refused in plain words: a result with no faces (a subtract that leaves nothing, or an
+ * intersect of bodies that share no volume), and a tool that does not touch the body, which would change nothing.
+ */
+async function combineStep(ctx: EvalContext, featureId: Id, kind: BooleanKind, a: Solid, b: Solid): Promise<Solid> {
+  let r: KernelResult;
+  try {
+    r = await ctx.kernel({ op: 'boolean', kind }, [a.token, b.token]);
+  } catch (err) {
+    if (isKernelFailure(err) && /left no faces/.test(err.message)) throw fail('BOOLEAN_EMPTY', EMPTY_MESSAGE[kind]);
+    throw err;
+  }
+  if (!touches(r.history)) {
+    throw fail('BOOLEAN_NO_CONTACT', 'The tool body does not touch the body, so there is nothing to combine. Nothing changed.');
+  }
+  return solidOf(featureId, r, [a.tracked, b.tracked]);
+}
+
 /**
  * Sweeps every region of the profile in its own kernel operation, then joins the sweeps one by
  * one. A kernel step makes one region at a time (ADR-006).
@@ -836,7 +861,7 @@ export async function evalBoolean(f: BooleanFeature, ctx: EvalContext): Promise<
   for (const t of f.tools) {
     const tool = ctx.bodyFor(t);
     if (!tool) throw fail('NO_TOOL_BODY', `tool body ${t} is not available`);
-    acc = await booleanStep(ctx, f.id, kind, acc, tool);
+    acc = await combineStep(ctx, f.id, kind, acc, tool);
   }
   return { state: { state: 'ok' }, out: outputOf([{ bodyId: target.bodyId, token: acc.token, sessionId: ctx.sessionId, tracked: acc.tracked, bounds: acc.bounds }]) };
 }

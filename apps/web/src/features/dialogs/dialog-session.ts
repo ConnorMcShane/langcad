@@ -11,7 +11,7 @@ import type { FilterKind, SelectionFilter } from '../../model/selection';
 /** The kind of item a dialog's viewport picks: edges for fillet and chamfer, faces for shell, none for the rest. */
 export function pickKindOf(kind: string): PickKind | null {
   if (kind === 'fillet' || kind === 'chamfer') return 'edge';
-  if (kind === 'shell' || kind === 'pattern' || kind === 'mirror') return 'face';
+  if (kind === 'shell' || kind === 'pattern' || kind === 'mirror' || kind === 'boolean') return 'face';
   return null;
 }
 

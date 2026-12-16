@@ -3,6 +3,7 @@ import type { ReactElement, SVGProps } from 'react';
 export type IconName =
   | 'hole'
   | 'pattern'
+  | 'boolean'
   | 'mirror'
   | 'face'
   | 'edge'
@@ -94,6 +95,13 @@ const PATHS: Record<IconName, ReactElement> = {
       <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
       <circle cx="8" cy="8" r="2.6" fill="currentColor" fillOpacity="0.16" style={{ stroke: 'var(--accent)' }} />
       <path d="M8 1.5v2M8 12.5v2" strokeDasharray="1.4 1.2" />
+    </>
+  ),
+  // A combine: two overlapping bodies (join, subtract and intersect are chosen in the dialog).
+  boolean: (
+    <>
+      <circle cx="5.8" cy="8" r="4" />
+      <circle cx="10.2" cy="8" r="4" strokeDasharray="1.4 1.2" />
     </>
   ),
   // A pattern: one shape, repeated along a line.
