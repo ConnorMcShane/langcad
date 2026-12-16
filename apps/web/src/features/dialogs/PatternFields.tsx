@@ -51,7 +51,7 @@ export function RepeatFields(props: RepeatProps & { whole: boolean; onWhole: (v:
           </p>
           <div className="dialog-row">
             <button type="button" className="btn" data-testid="repeat-pick-faces" onClick={props.onPickFaces}>
-              Pick faces in the view
+              Pick faces
             </button>
           </div>
           {rows.length === 0 ? (
@@ -175,7 +175,7 @@ export function PatternFields(props: {
           <div className="axis-pick" data-testid="axis-pick">
             <div className="dialog-row">
               <button type="button" className={`btn ${axisPicking ? 'is-selected' : ''}`} aria-pressed={axisPicking} data-testid="axis-pick-start" onClick={() => onAxisPicking(!axisPicking)}>
-                {axisPicking ? 'Picking: click the axis' : 'Pick the axis in the view'}
+                {axisPicking ? 'Click the axis' : 'Pick axis'}
               </button>
               <select className="dialog-input" aria-label="Pick kind" value={axisKind} data-testid="field-axis-kind" onChange={(e) => onAxisKind(e.target.value as 'edge' | 'face')}>
                 <option value="edge">Straight or circular edge</option>
@@ -265,7 +265,7 @@ export function MirrorFields(props: {
         {draft.planeMode === 'face' ? (
           <div className="axis-pick">
             <button type="button" className={`btn ${planePicking ? 'is-selected' : ''}`} aria-pressed={planePicking} data-testid="plane-pick-start" onClick={() => onPlanePicking(!planePicking)}>
-              {planePicking ? 'Picking: click a flat face' : 'Pick a flat face'}
+              {planePicking ? 'Click a flat face' : 'Pick face'}
             </button>
             <p className="field-hint" data-testid="plane-pick-label">
               {planeLabel ?? 'Nothing picked yet.'}

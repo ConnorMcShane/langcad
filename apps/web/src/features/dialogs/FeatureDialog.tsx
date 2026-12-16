@@ -229,7 +229,8 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   const env = useMemo(() => envFromValues(doc, paramValues), [doc, paramValues]);
   // A pattern or a mirror has three pick slots, seeds (faces), axis and plane (see pick-slots.ts). Other dialogs pick into the
   // store's one list, filtered by the kind they need.
-  const slots = usePickSlots('seeds', { onPick: () => setResultView(true) });
+  // A pattern or a mirror shows its result when a pick lands; other dialogs keep picking on the input.
+  const slots = usePickSlots('seeds', { onPick: repeatKind ? () => setResultView(true) : undefined });
   const [axisKind, setAxisKind] = useState<'edge' | 'face'>('edge');
   const picks: TopoPick[] = useMemo(() => (pick && !repeatKind ? dialogPicks.filter((p) => p.kind === pick) : []), [pick, repeatKind, dialogPicks]);
   const geomOf = (p: TopoPick): string => modelling.inputTopoRef(p.bodyId, p.kind, p.key)?.fingerprint.geom ?? '';
