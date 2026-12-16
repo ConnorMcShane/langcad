@@ -144,3 +144,42 @@ test.describe('an extrude from a sketch on a face', () => {
     await page.getByTestId('dialog-cancel').click();
   });
 });
+
+test.describe('the Unsaved copies dialog after a save and a reload', () => {
+  test('a reload after a later save does not ask about an unsaved copy that is older than the saved file', async ({ page }) => {
+    test.setTimeout(240_000);
+    page.on('dialog', (d) => void d.accept());
+    // Session A: the file is saved at 16:25:00; an edit made at 16:25:10 is autosaved but not saved, and the tab closes.
+    await page.clock.setFixedTime(new Date('2026-12-16T16:25:00'));
+    await open(page);
+    await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+    await addParameter(page, 'wall', '2 mm');
+    await page.keyboard.press('Control+s');
+    await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+    await page.clock.setFixedTime(new Date('2026-12-16T16:25:10'));
+    await addParameter(page, 'depth', '4 mm');
+    await page.waitForTimeout(4000);
+    await page.close();
+
+    // Session B (16:41): the copy is newer than the file, so it is offered. Decide later, change the part and save at 16:41. The copy is now older than the saved file.
+    const second = await page.context().newPage();
+    second.on('dialog', (d) => void d.accept());
+    await second.setViewportSize({ width: 1280, height: 800 });
+    await second.clock.setFixedTime(new Date('2026-12-16T16:41:00'));
+    await second.goto('/');
+    await expect(second.getByTestId('project-name')).toBeVisible();
+    await expect(second.getByTestId('recovery-dialog')).toBeVisible();
+    await second.getByTestId('copy-decide-later').click();
+    await expect(second.getByTestId('recovery-dialog')).toHaveCount(0);
+    await addParameter(second, 'height', '3 mm');
+    await second.keyboard.press('Control+s');
+    await expect(second.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+
+    // Reload: nothing is newer than the file saved at 16:41, so the dialog must stay closed.
+    await second.reload();
+    await expect(second.getByTestId('project-name')).toBeVisible();
+    await expect(second.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+    await second.waitForTimeout(1000);
+    await expect(second.getByTestId('recovery-dialog')).toHaveCount(0);
+  });
+});
