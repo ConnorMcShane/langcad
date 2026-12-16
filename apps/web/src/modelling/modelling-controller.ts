@@ -127,6 +127,8 @@ export interface PreviewState {
   readonly label: string;
   /** 'ok' when every feature of the proposed document builds; 'failed' when one does not (the committed bodies stay shown). */
   readonly status: 'ok' | 'failed';
+  /** The proposed document: the names of its features are what the parts list shows while the preview is up. */
+  readonly document: ModelDocument;
   /** The state of each feature in the proposed document. */
   readonly features: Readonly<Record<Id, FeatureState>>;
   /** The sketches of the proposed run: solved points, radii and regions (P3-02: the sketch host reads its solve from here). */
@@ -636,6 +638,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
           id: p.id,
           label,
           status: p.run.current.status === 'ok' ? 'ok' : 'failed',
+          document: p.document,
           features: Object.fromEntries(p.run.current.features),
           sketches: p.run.current.sketches,
           error,
