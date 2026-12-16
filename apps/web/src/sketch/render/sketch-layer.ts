@@ -85,6 +85,8 @@ export class SketchLayer implements ViewportOverlay {
     guide: LineMaterial;
   };
   private readonly points: PointsMaterial;
+  /** Picked positions a tool marks: larger than the sketch's own points, in the accent colour. */
+  private readonly marks: PointsMaterial;
   private readonly fill: MeshBasicMaterial;
   private input: LayerInput | null = null;
   private regions: SketchRegion[] = [];
@@ -106,11 +108,13 @@ export class SketchLayer implements ViewportOverlay {
       guide: mk({ linewidth: 1, dashed: true, dashSize: 5, gapSize: 4 }),
     };
     this.points = new PointsMaterial({ vertexColors: true, size: 6, sizeAttenuation: false, transparent: true, depthTest: false, depthWrite: false });
+    this.marks = new PointsMaterial({ color: palette.selected, size: 14, sizeAttenuation: false, transparent: true, depthTest: false, depthWrite: false });
     this.fill = new MeshBasicMaterial({ color: palette.region, transparent: true, opacity: palette.regionAlpha, side: DoubleSide, depthWrite: false, depthTest: false });
   }
 
   setPalette(palette: SketchPalette): void {
     this.palette = palette;
+    this.marks.color.setHex(palette.selected);
     this.fill.color.setHex(palette.region);
     this.fill.opacity = palette.regionAlpha;
     if (this.input) this.rebuild(this.input);
@@ -186,6 +190,13 @@ export class SketchLayer implements ViewportOverlay {
     this.addBatch(this.previewGroup, emph, this.materials.emph, false);
     this.addBatch(this.previewGroup, removal, this.materials.removal, false);
     this.addBatch(this.previewGroup, guide, this.materials.guide, true);
+    if (preview.marks?.length) {
+      const pos: number[] = [];
+      for (const p of preview.marks) pos.push(p.x, p.y, 0);
+      const g = new BufferGeometry();
+      g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+      this.previewGroup.add(new Points(g, this.marks));
+    }
     if (preview.points.length) {
       const pos: number[] = [];
       const col: number[] = [];

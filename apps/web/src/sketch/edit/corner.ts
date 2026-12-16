@@ -142,6 +142,9 @@ export function planCorners(
   if ('error' in built) return built;
   const { kept, extra } = keepSizes(model, built.droppedSizes, built.removeIds, sketch);
   const outcome = { ...built, droppedSizes: kept };
+  // The outer sides stay where they are: the far end of each cut side is fixed, unless it is a corner being rounded here or a
+  // size already fixes it. Without this the solver moves the sides to keep the arcs tangent.
+  const fixes = farEndFixes(model, sketch, cuts, cutsOn);
 
   // The cut points are the new points the edit made. A fillet or chamfer joins to them by identity, so it needs no coincident relation.
   const newPoint = (at: Vec2): Id | null => {
@@ -207,7 +210,7 @@ export function planCorners(
   return {
     removeIds: outcome.removeIds,
     addEntities: [...outcome.addEntities, ...addEntities],
-    addConstraints: [...outcome.addConstraints, ...addConstraints, ...extra],
+    addConstraints: [...outcome.addConstraints, ...addConstraints, ...extra, ...fixes],
     droppedSizes: outcome.droppedSizes,
   };
 }
@@ -224,6 +227,44 @@ function legPerpendicular(sketch: ResolvedSketch, model: EditModel, pick: Corner
   const Ua = unit(sub(farA, cut.corner));
   const Ub = unit(sub(farB, cut.corner));
   return d * Math.abs(Ua.x * Ub.y - Ua.y * Ub.x);
+}
+
+/** The far end of each cut side, fixed, when nothing else already fixes it or rounds it. */
+function farEndFixes(
+  model: EditModel,
+  sketch: ResolvedSketch,
+  cuts: readonly { pick: CornerPick; cut: CornerCut }[],
+  cutsOn: ReadonlyMap<Id, readonly { end: 'start' | 'end'; at: Vec2 }[]>,
+): SketchConstraint[] {
+  const out: SketchConstraint[] = [];
+  const done = new Set<string>();
+  const cornerPositions = cuts.map((c) => c.cut.corner);
+  const sized = (entity: Id, point: 'start' | 'end') =>
+    model.constraints.some((c) => {
+      const k = c.constraint;
+      const refs: PointSel[] =
+        k.kind === 'distance' || k.kind === 'horizontalDistance' || k.kind === 'verticalDistance' ? [k.a, k.b]
+        : k.kind === 'distanceToLine' ? [k.a]
+        : k.kind === 'fixed' ? [k.point]
+        : [];
+      return refs.some((r) => r.entity === entity && r.point === point);
+    });
+  for (const [line] of cutsOn) {
+    const e = model.entities.find((x) => x.id === line);
+    if (!e || e.kind !== 'line') continue;
+    for (const end of ['start', 'end'] as const) {
+      const cutHere = (cutsOn.get(line) ?? []).some((c) => c.end === end);
+      if (cutHere) continue;
+      const far = sketch.points.get(end === 'start' ? e.start : e.end);
+      if (!far) continue;
+      if (cornerPositions.some((p) => dist(p, far) < 1e-4)) continue;
+      const key = `${line}:${end}`;
+      if (done.has(key) || sized(line, end)) continue;
+      done.add(key);
+      out.push({ id: `fx-${line}-${end}`, enabled: true, constraint: { kind: 'fixed', point: { entity: line, point: end } } });
+    }
+  }
+  return out;
 }
 
 /** The points that coincide with `pt`, through coincident relations between points, line ends and arc ends. */

@@ -390,3 +390,80 @@ async function sketchPixel(page: Page, p: Pt): Promise<Pt> {
   if (!px) throw new Error('the sketch is not open');
   return px;
 }
+
+const CORNER_REMOVED = (r: number) => r * r * (1 - Math.PI / 4);
+
+test('two corners of an unsized rectangle: the radius changed from 8 to 12 moves only the arcs, the outer corners stay put', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  // The square is (-30,-20) to (10,20): its far corners, which the two fillets do not cut, are (-30,20) and (10,-20).
+  await page.keyboard.press('f');
+  await clickSketchPlane(page, { x: 10, y: 20 });
+  await clickSketchPlane(page, { x: -30, y: -20 });
+  await page.keyboard.type('8');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  const outerBefore = await outerCorners(page);
+  expect(Object.keys(outerBefore)).toHaveLength(2);
+
+  const radiusId = (await snapshot(page))!.constraints.find((c) => c.constraint.kind === 'radius')!.id;
+  await page.locator(`.sk-dim[data-constraint="${radiusId}"]`).dblclick();
+  const box = page.getByTestId('sketch-dimension-input');
+  await expect(box).toBeVisible();
+  await box.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('12 mm');
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+  await expect.poll(async () => (await snapshot(page))!.constraints.find((c) => c.id === radiusId)?.constraint.value?.expr).toBe('12 mm');
+
+  const outerAfter = await outerCorners(page);
+  expect(Object.keys(outerAfter)).toHaveLength(2);
+  for (const k of Object.keys(outerBefore)) {
+    expect(outerAfter[k]!.x).toBeCloseTo(outerBefore[k]!.x, 3);
+    expect(outerAfter[k]!.y).toBeCloseTo(outerBefore[k]!.y, 3);
+  }
+  await page.keyboard.press('Escape');
+  await extrude10(page);
+  // Two fillets of radius 12 on the 40 x 40 square: 1600 - 2 * 12^2 (1 - pi/4) mm2, 10 mm deep.
+  await expect.poll(() => volume(page)).toBeGreaterThan(0);
+  expectVolume(await volume(page), 10 * (1600 - 2 * CORNER_REMOVED(12)));
+  expect(errors).toEqual([]);
+});
+
+/** The far corners of the square: the two corners that no fillet cuts. */
+async function outerCorners(page: Page): Promise<Record<string, { x: number; y: number }>> {
+  const s = await snapshot(page);
+  const pts = new Map(s!.entities.filter((e) => e.kind === 'point').map((e) => [e.id, e] as const));
+  const out: Record<string, { x: number; y: number }> = {};
+  for (const e of s!.entities) {
+    if (e.kind !== 'line') continue;
+    for (const id of [e.start, e.end]) {
+      const p = pts.get(id!);
+      if (!p || p.x === undefined || p.y === undefined) continue;
+      if ((Math.abs(p.x - -30) < 0.01 && Math.abs(p.y - 20) < 0.01) || (Math.abs(p.x - 10) < 0.01 && Math.abs(p.y - -20) < 0.01)) {
+        out[`${p.x.toFixed(2)},${p.y.toFixed(2)}`] = { x: p.x, y: p.y };
+      }
+    }
+  }
+  return out;
+}
+
+for (const theme of ['dark', 'light'] as const) {
+test(`after Fillet is picked, the box says what to do; each picked corner is marked before a radius is typed, ${theme} theme`, async ({ page }) => {
+  const errors = await open(page, theme);
+  await drawSquare(page);
+  await page.keyboard.press('f');
+  await expect(page.getByTestId('sketch-box-hint')).toContainText('Click a corner');
+  await clickSketchPlane(page, { x: 10, y: 20 });
+  await expect(page.getByTestId('sketch-box-hint')).toContainText('1 corner picked');
+  await clickSketchPlane(page, { x: -30, y: -20 });
+  await expect(page.getByTestId('sketch-box-hint')).toContainText('2 corners picked');
+  const first = await sketchPixel(page, { x: 10, y: 20 });
+  const second = await sketchPixel(page, { x: -30, y: -20 });
+  await page.mouse.move(first.x + 120, first.y + 120);
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: SHOTS + `fillet-picked-${theme}.png`, clip: { x: Math.min(first.x, second.x) - 40, y: Math.min(first.y, second.y) - 40, width: Math.abs(first.x - second.x) + 80, height: Math.abs(first.y - second.y) + 80 } });
+  expect(errors).toEqual([]);
+});
+}

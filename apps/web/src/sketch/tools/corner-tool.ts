@@ -118,10 +118,16 @@ export class CornerTool extends BaseTool {
     const curves: Curve[] = [];
     const removals: Curve[] = [];
     const points: Vec2[] = [];
+    const marks: Vec2[] = [];
     const picks: CornerPick[] = [...this.picks];
     if (this.firstLine !== null && this.pointer) {
       const hit = this.pointer.hitEntity;
       if (hit && hit !== this.firstLine) picks.push({ a: this.firstLine, b: hit });
+    }
+    // Every picked corner is marked at once, so the user sees what was picked before a radius is typed.
+    for (const pick of this.picks) {
+      const c = cornerCut(sketch, model, pick, { kind: this.corner, mm: 1e-3 });
+      if (!('error' in c)) marks.push(c.corner);
     }
     if (size && size.mm > 0) {
       for (const pick of picks) {
@@ -133,7 +139,7 @@ export class CornerTool extends BaseTool {
         points.push(c.aCut, c.bCut);
       }
     }
-    return { ...EMPTY_PREVIEW, curves, removals, points };
+    return { ...EMPTY_PREVIEW, curves, removals, points, marks };
   }
 
   anchors(): readonly Anchor[] {
