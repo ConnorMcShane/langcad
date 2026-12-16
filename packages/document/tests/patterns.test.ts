@@ -6,7 +6,7 @@ import { Regenerator, type RegenResult } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
 import type { Feature, HoleFeature, ModelDocument, PatternFeature, PlaneRef, FilletFeature, TopoRef } from '../src/schema/types';
 import { RealKernel, volumeOf } from './support/real-kernel';
-import { centredBlock, pointSketch, rectangleFrom, topPlane, TOP, type PointSpec } from './support/mechanical-docs';
+import { centredBlock, circleSketch, pointSketch, rectangleFrom, topPlane, TOP, type PointSpec } from './support/mechanical-docs';
 
 const PI = Math.PI;
 const XY: PlaneRef = { kind: 'origin', plane: 'XY' };
@@ -33,6 +33,11 @@ function volumeIn(run: RegenResult, bodyId = 'blk'): number {
   const b = run.bodies.get(bodyId);
   if (!b) throw new Error(`no body ${bodyId} in the current run`);
   return volumeOf(kernel, b.token);
+}
+
+/** Planar faces of a body whose centroid lies at `value` on axis `idx` (0 = x, 1 = y, 2 = z). */
+function planarFacesAt(run: RegenResult, bodyId: string, idx: 0 | 1 | 2, value: number) {
+  return run.bodies.get(bodyId)!.tracked.items.filter((i) => i.kind === 'face' && i.fingerprint.geom === 'plane' && Math.abs(i.fingerprint.centroid[idx] - value) < 1e-6);
 }
 
 function faceCount(run: RegenResult, bodyId = 'blk'): number {
@@ -262,6 +267,64 @@ function boreDoc(axis: 'cylinder' | 'edge', ref: TopoRef | undefined): ModelDocu
     features: [...base.features, pointSketch('sc', XY, [at('c0', '0 mm', '0 mm')]), pointSketch('sh', XY, [at('h1', '7 mm', '0 mm')]), centre, satellite, pattern],
   };
 }
+
+describe('patterns: an instance that overhangs the edge of the body', () => {
+  it('a hole instance that straddles the x = 20 edge is allowed, because it removes material: it removes the segment inside the block', async () => {
+    // Seed at x = 17 (fully inside, removed 40 pi). Instance 2 at x = 21.5, 4.5 mm on: its centre is 1.5 mm outside the
+    // edge, so the part inside is the minor segment at distance d = 1.5 from the centre, with r = 2.
+    const r = 2;
+    const d = 1.5;
+    const segment = r * r * Math.acos(d / r) - d * Math.sqrt(r * r - d * d);
+    const doc = holePatternDoc([at('h1', '17 mm', '0 mm')], '4 mm', {
+      type: 'linear',
+      axis: { kind: 'originAxis', axis: 'X' },
+      count: { expr: '2' },
+      spacing: { expr: '4.5 mm' },
+    });
+    const run = await newRegen().regenerate(doc, { generation: 1 });
+    expect(run.current.features.get('pat')).toEqual({ state: 'ok' });
+    expect(volumeIn(run.current)).toBeCloseTo(8000 - 40 * PI - 10 * segment, 2);
+    // The overhanging wall is a partial cylinder: its centroid lies inside the block, on the x < 20 side.
+    const overhang = run.current.bodies.get('blk')!.tracked.items.filter((i) => i.kind === 'face' && i.fingerprint.geom === 'cylinder' && i.fingerprint.centroid[0] > 19);
+    expect(overhang).toHaveLength(1);
+    expect(overhang[0]!.fingerprint.centroid[0]).toBeLessThan(20);
+  });
+});
+
+describe('patterns: a pattern of a cut extrude', () => {
+  it('a 5 mm pocket of radius 1 cut from the top, patterned 3 times along X at 10 mm: removed = 3 * pi * 1^2 * 5 = 15 pi', async () => {
+    const base = centredBlock(40, 20);
+    const pocket: Feature = {
+      id: 'pocket',
+      name: 'Pocket',
+      kind: 'extrude',
+      suppressed: false,
+      profiles: [{ sketchId: 'spk', outer: ['spkr'], holes: [] }],
+      direction: { kind: 'oneSide', flip: true },
+      extent: { kind: 'blind', distance: { expr: '5 mm' } },
+      operation: 'cut',
+      target: 'blk',
+    };
+    const pattern: PatternFeature = {
+      id: 'pat',
+      name: 'Pocket row',
+      kind: 'pattern',
+      suppressed: false,
+      seedFeatureIds: ['pocket'],
+      spec: { type: 'linear', axis: { kind: 'originAxis', axis: 'X' }, count: { expr: '3' }, spacing: { expr: '10 mm' } },
+      target: 'blk',
+    };
+    const doc: ModelDocument = { ...base, features: [...base.features, topPlane(), circleSketch('spk', TOP, -10, 0, 1), pocket, pattern] };
+    const run = await newRegen().regenerate(doc, { generation: 1 });
+    expect(run.current.features.get('pocket')).toEqual({ state: 'ok' });
+    expect(run.current.features.get('pat')).toEqual({ state: 'ok' });
+    expect(volumeIn(run.current)).toBeCloseTo(8000 - 15 * PI, 3);
+    // Each pocket has a flat floor at z = 5 whose outward normal is +Z. The four side faces are also centred at z = 5,
+    // but their normals are horizontal, so only the floors pass this filter.
+    const floors = planarFacesAt(run.current, 'blk', 2, 5).filter((i) => i.fingerprint.axis !== undefined && Math.abs(i.fingerprint.axis[2]! - 1) < 1e-9);
+    expect(floors).toHaveLength(3);
+  });
+});
 
 describe('patterns: axes from a cylindrical face and from a circular edge', () => {
   it('a circular pattern about the axis of a cylindrical face: 6 satellites about the centre bore', async () => {
