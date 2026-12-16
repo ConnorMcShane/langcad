@@ -9,6 +9,7 @@ export { DocumentStore, syncInto, type DocumentPreview, type DocumentStoreOption
 export { DocumentHistory, type Preview, type Transaction, type TransactionOrigin } from './store/history';
 
 export * from './edit/commands';
+export * from './edit/planes';
 export { addHole, addPattern, addMirror } from './edit/mechanical';
 export { ISO_METRIC_HOLES, ISO_METRIC_HOLE_SOURCES, isoMetricHole, type IsoMetricHole } from './data/iso-metric-holes';
 export { sketchOnFace, resolveFaceForSketch, frameOnFace, chooseXAxis, projectedAxis, FACE_ISSUE_CODES, FACE_MESSAGES, TURN_LIMIT_DEGREES, SHORTEST_AXIS_PROJECTION, type FaceSketchOffer, type FaceResolution, type FaceIssueCode, type FacePlaneRef } from './regen/face-plane';
