@@ -18,12 +18,6 @@ interface LocalWindow {
   };
   __sketchStudio: { bodies(): Record<string, { volume: number }> };
 }
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p308/';
-const REMOVED_5 = 25 * (1 - Math.PI / 4);
-const REMOVED_8 = 64 * (1 - Math.PI / 4);
-const ONE_CORNER_5 = 10 * (1600 - REMOVED_5);
-const TWO_CORNERS_5 = 10 * (1600 - 2 * REMOVED_5);
-const ONE_CORNER_8 = 10 * (1600 - REMOVED_8);
 
 async function open(page: Page, theme: 'dark' | 'light' = 'dark'): Promise<string[]> {
   const errors: string[] = [];
@@ -69,9 +63,6 @@ async function drawSquare(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
 }
 
-async function signature(page: Page): Promise<string> {
-  return page.evaluate(() => JSON.stringify((window as unknown as LocalWindow).__sketchMode.snapshot()?.entities ?? null));
-}
 
 async function snapshot(page: Page) {
   return page.evaluate(() => (window as unknown as LocalWindow).__sketchMode.snapshot());
