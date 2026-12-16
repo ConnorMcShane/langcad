@@ -459,6 +459,50 @@ export class OcctAdapter {
   importStl(bytes: Uint8Array): Handle {
     return this.run('importStl', () => this.#k.importStl(bytes)) as unknown as Handle;
   }
+  /** A deep copy with no triangulation. The caller owns the copy and must release it. */
+  copy(h: Handle): Handle {
+    return this.run('exportStl', () => this.#k.copy(h as never)) as unknown as Handle;
+  }
+  /**
+   * Triangulates `h` at exactly these deflections. The STL writer reuses a triangulation that is finer than it asks for,
+   * so an export mesh is made here, on a copy that holds none, and the writer then writes that mesh.
+   */
+  meshForExport(h: Handle, linearDeflection: number, angularDeflection: number): void {
+    this.run('exportStl', () => this.#k.meshShape(h as never, { linearDeflection, angularDeflection }));
+  }
+  /** A compound around the given shapes. The caller owns the result and must release it. */
+  compound(shapes: readonly Handle[]): Handle {
+    return this.run('exportStl', () => this.#k.makeCompound(shapes as never[])) as unknown as Handle;
+  }
+  /**
+   * Writes STEP in millimetres through an XCAF document, so each part carries a name. One part is written as one
+   * product named `productName`. Several parts are written as an assembly: its top product is `productName`, and each
+   * part is added as a child of it, so its product takes that part's name. `emptyAssembly` is an empty compound the
+   * caller owns; it is the assembly's root and is only needed for several parts. The document is closed here.
+   */
+  exportStepParts(parts: readonly { handle: Handle; name: string }[], productName: string, emptyAssembly: Handle | undefined): string {
+    return this.run('exportStep', () => {
+      const doc = this.#k.createXCAFDocument();
+      try {
+        doc.setLengthUnit('mm');
+        if (parts.length === 1) {
+          doc.setName(doc.addShape(parts[0]!.handle as never), productName);
+        } else {
+          if (emptyAssembly === undefined) throw new Error('several parts need an assembly root');
+          const root = doc.addShape(emptyAssembly as never, { assembly: true });
+          doc.setName(root, productName);
+          // Each part is named through its own component, so the name cannot land on another part.
+          for (const part of parts) {
+            const component = doc.addChild(root, part.handle as never);
+            doc.setName(doc.getReferredLabel(component) ?? component, part.name);
+          }
+        }
+        return doc.exportSTEP({ unit: 'mm', schema: 'AP214' });
+      } finally {
+        doc[Symbol.dispose]();
+      }
+    });
+  }
 
   // ---- lookups used by the kernel -----------------------------------------------------------
 

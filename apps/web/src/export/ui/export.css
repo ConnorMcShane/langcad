@@ -1,0 +1,160 @@
+/* The Export dialog. It uses the project dialog's box and the feature dialogs' choices; colours come from tokens.css and the
+   tone colours in feature-tree.css, so both themes follow. */
+
+.export-dialog {
+  width: min(460px, calc(100vw - 32px));
+}
+
+.export-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.export-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.export-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.export-group legend,
+.export-field .dialog-label {
+  padding: 0 0 4px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.export-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.export-choices .op-choice {
+  height: 26px;
+}
+
+.export-choices .op-choice input {
+  margin: 0;
+}
+
+.export-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.export-field .dialog-input {
+  width: 100%;
+}
+
+.export-hint,
+.export-file {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.export-file {
+  color: var(--text-2);
+  word-break: break-all;
+}
+
+.export-note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.export-note.is-warn {
+  color: var(--tone-warn);
+}
+
+.export-note.is-ok {
+  color: var(--tone-ok);
+}
+
+.export-notice {
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-left-width: 3px;
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.export-notice p {
+  margin: 0;
+}
+
+.export-notice + .export-notice,
+.export-notice p + p {
+  margin-top: 4px;
+}
+
+.export-notice.is-warn {
+  border-left-color: var(--tone-warn);
+}
+
+.export-notice.is-error {
+  border-left-color: var(--tone-error);
+  color: var(--tone-error);
+}
+
+.export-cause {
+  color: var(--text-3);
+}
+
+.export-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.export-progress-bar {
+  position: relative;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--bg-input);
+}
+
+.export-progress-bar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 35%;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: export-sweep 1.2s ease-in-out infinite;
+}
+
+@keyframes export-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .export-progress-bar::before {
+    animation: none;
+    width: 100%;
+    opacity: 0.4;
+  }
+}
