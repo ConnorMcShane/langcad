@@ -80,6 +80,20 @@ describe('controller: previews', () => {
     expect(h.ctl.getState().canUndo).toBe(steps);
   });
 
+  it('a preview still building when it is discarded does not show afterwards (a cancelled dialog leaves no ghost)', async () => {
+    const h = await sampleHarness();
+    const pending = h.ctl.preview('Depth 30', (d) => ({
+      ...d,
+      parameters: d.parameters.map((p) => (p.name === SAMPLE_PARAMETERS.depth ? { ...p, expr: '30 mm' } : p)),
+    }));
+    // Discarded while the kernel is still rebuilding it.
+    h.ctl.discardPreview();
+    const out = await pending;
+    expect(out.status).not.toBe('shown');
+    expect(h.ctl.getState().preview).toBeNull();
+    await waitFor(() => Math.abs(topOf(h) - 20) < 1e-3, 'the committed body is still shown');
+  });
+
   it('committing a preview is one undo step; undo gives the model back', async () => {
     const h = await sampleHarness();
     const before = h.ctl.getState().document;

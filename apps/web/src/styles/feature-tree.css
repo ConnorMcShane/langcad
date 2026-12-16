@@ -58,9 +58,6 @@
 
 .origin-mode select,
 .dialog-input,
-.param-input,
-.param-add input,
-.param-add select,
 .rename-input {
   height: 24px;
   min-width: 0;
@@ -292,6 +289,10 @@
   color: var(--text-2);
 }
 
+.feature-detail-actions {
+  margin: 2px 8px 6px 30px;
+}
+
 .feature-row.is-blocked .feature-detail {
   color: var(--text-2);
 }
@@ -375,28 +376,126 @@
 }
 
 /* The rollback bar sits between two rows, or after the last one. It is a separator for screen readers. */
+/* The rollback line: a plain thick line between features. Drag it to a row, or use the arrow keys when it has focus.
+   Its words sit beside it in small type, and show only as text to screen readers when there is nothing rolled back. */
 .rollback-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 18px;
-  margin: 2px 4px;
-  padding: 0 6px;
-  border-top: 2px dashed var(--accent);
-  color: var(--accent);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  cursor: ns-resize;
+  position: relative;
+  height: 14px;
+  margin: 4px 6px;
   list-style: none;
+  cursor: grab;
   border-radius: var(--radius);
 }
 
-.rollback-bar span {
-  flex: 1;
+.rollback-bar::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 5px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.rollback-bar > svg {
+  display: none;
+}
+
+.rollback-bar > span {
+  position: absolute;
+  left: 0;
+  top: 8px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
 }
 
 .rollback-bar .link-button {
-  margin-left: auto;
+  position: absolute;
+  right: 0;
+  top: 8px;
+  font-size: var(--fs-xs);
+}
+
+.rollback-bar:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.rollback-bar[aria-valuenow]:not([aria-valuenow='']) {
+  min-height: 14px;
+}
+
+/* Left panel sections */
+.filter-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 8px 4px;
+  padding: 0 8px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text-3);
+}
+
+.filter-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  outline: none;
+}
+
+.filter-field input::placeholder {
+  color: var(--text-3);
+}
+
+.filter-field:focus-within {
+  box-shadow: var(--focus-ring);
+}
+
+.features-section {
+  margin-top: 6px;
+  border-top: 1px solid var(--border-faint);
+  padding-top: 4px;
+}
+
+.features-title {
+  padding: 0 8px;
+}
+
+.features-title .origin-mode select {
+  font-size: var(--fs-xs);
+}
+
+/* A feature used by another feature is dimmed, as the reference does for sketches that are consumed. */
+.feature-row.is-used .feature-name {
+  color: var(--text-3);
+}
+
+.feature-row.is-used .tree-icon {
+  opacity: 0.6;
+}
+
+.tree-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 8px;
+  font-size: var(--fs-sm);
+}
+
+.part-status {
+  margin: 4px 8px 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
 }
 
 /* Bodies */
@@ -447,15 +546,35 @@
   color: var(--text-3);
 }
 
-/* Parameters */
+/* Parameters: one line each. The name is on the left, the expression on the right, both as plain text with a thin
+   underline until hover or focus. The value shows only when it differs from the expression. */
 .parameters-section {
   border-top: 1px solid var(--border-faint);
-  margin-top: 6px;
-  padding-top: 4px;
+  margin-top: 4px;
+  padding-top: 2px;
+}
+
+.parameters-section .section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.parameters-section > .section-title {
+  padding-top: 2px;
+}
+
+.parameters-section .section-count {
+  margin-right: auto;
+}
+
+.section-add {
+  width: 22px;
+  height: 22px;
 }
 
 .parameter-body {
-  padding: 0 8px 10px;
+  padding: 0 8px 6px;
 }
 
 .param-list {
@@ -464,81 +583,111 @@
   padding: 0;
 }
 
-/* Each parameter takes two lines: the name has the full width of the panel, and the expression and its value share the
-   second line. Nothing is cut off at narrow panel widths. */
 .param-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 4px 0 6px;
-  border-bottom: 1px solid var(--border-faint);
+  gap: 1px;
+  padding: 2px 0;
   font-size: var(--fs-sm);
-}
-
-.param-item:last-child {
-  border-bottom: 0;
 }
 
 .param-line {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
+  height: 24px;
 }
 
 .param-input {
-  flex: 1;
+  height: 22px;
   min-width: 0;
-  width: 100%;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--border-faint);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+}
+
+.param-input:hover {
+  border-bottom-color: var(--border-strong);
+}
+
+.param-input:focus {
+  outline: none;
+  border-bottom-color: var(--accent);
+  background: var(--bg-input);
 }
 
 .param-name {
+  flex: 1 1 0;
   font-weight: 600;
 }
 
+.param-expr {
+  flex: 0 1 38%;
+  min-width: 56px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .param-value {
-  flex: none;
-  max-width: 45%;
+  flex: 0 1 auto;
+  max-width: 30%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text-2);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
   font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
-.param-line .row-action {
+.param-value.is-same {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Delete appears on hover or focus of the row; the context menu has it too. */
+.param-delete {
   flex: none;
+  opacity: 0;
+}
+
+.param-item:hover .param-delete,
+.param-item:focus-within .param-delete,
+.param-delete:focus-visible {
+  opacity: 1;
 }
 
 .param-item.has-error .param-input {
-  border-color: var(--tone-error);
+  border-bottom-color: var(--tone-error);
 }
 
-.param-users {
-  margin: 0;
+.param-item .param-error {
+  margin: 0 0 2px;
   font-size: var(--fs-xs);
-  color: var(--text-3);
-}
-
-.param-item .field-error {
-  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .param-add {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
   gap: 4px;
-  margin-top: 8px;
+  align-items: center;
+  margin: 2px 0 6px;
 }
 
 .param-add .param-add-field {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
   min-width: 0;
-  font-size: var(--fs-xs);
-  color: var(--text-3);
 }
 
 .param-add input,
@@ -546,14 +695,25 @@
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-}
-
-.param-add .param-add-button {
-  grid-column: 1 / -1;
-}
-
-.param-add .btn {
   height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+
+.param-add .param-add-submit {
+  height: 24px;
+}
+
+.param-add .param-add-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
 }
 
 /* Rebuild status */
@@ -594,8 +754,24 @@
 
 .dialog-head {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The title takes the free width and shortens with an ellipsis, so the tick and the cross stay on the same line. */
+.dialog-head .dialog-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dialog-head .dialog-kind {
+  flex: none;
+  color: var(--text-3);
 }
 
 .dialog-kind {
@@ -853,4 +1029,20 @@
 
 .axis-choice input {
   margin: 0;
+}
+
+/* The Origin row's options button appears when the row is hovered or focused, as the feature rows' actions do. */
+.tree-row-action {
+  display: inline-flex;
+  margin-left: auto;
+}
+
+.tree-row-action .origin-options {
+  opacity: 0;
+}
+
+.tree-row:hover .origin-options,
+.tree-row:focus-within .origin-options,
+.origin-options:focus-visible {
+  opacity: 1;
 }

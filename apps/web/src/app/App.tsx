@@ -1,14 +1,15 @@
 import { useEffect, type CSSProperties } from 'react';
 import { installKeyboardShortcuts } from '../commands/keyboard';
+import { startFinishedSketches } from '../sketch-regions';
 import { installUnloadGuard } from '../modelling/unload-guard';
 import { projects } from '../projects/runtime';
 import { installProjectShortcuts } from '../projects/shortcuts';
 import { ProjectDialogs, ProjectNotices } from '../projects/ui/ProjectDialogs';
 import { appCommands } from '../commands/app-commands';
 import { installSketchShortcuts } from '../sketch-mode';
-import { SketchToolbarRow } from '../sketch-mode/SketchToolbarRow';
 import { useWorkspace, type PanelLayout } from '../state/workspace-store';
 import { ViewportPane } from '../viewport/ViewportPane';
+import { CommandToolbar } from './CommandToolbar';
 import { LeftPanel } from './LeftPanel';
 import { ResizeHandle } from './ResizeHandle';
 import { RightPanel } from './RightPanel';
@@ -45,11 +46,12 @@ export function App() {
   }, []);
   // Warns only when unsaved work would be lost. The project layer writes its journal first, so a kept copy does not warn.
   useEffect(() => installUnloadGuard(window, () => projects.leaveRisk()), []);
+  useEffect(() => startFinishedSketches(), []);
 
   return (
     <div className="app">
       <TopBar />
-      <SketchToolbarRow />
+      <CommandToolbar />
       <div className="workbench" style={columnVars(left, right)} data-left-collapsed={left.collapsed} data-right-collapsed={right.collapsed}>
         <LeftPanel />
         <ResizeHandle side="left" hidden={left.collapsed} />

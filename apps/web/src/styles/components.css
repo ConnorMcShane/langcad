@@ -476,13 +476,6 @@ kbd {
 }
 
 /* Part controls (feature panel): sample, depth and status */
-.part-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 10px 14px;
-}
-
 .part-row {
   display: flex;
   gap: 8px;

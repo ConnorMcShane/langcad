@@ -276,6 +276,9 @@ test.describe('viewport picking on the box fixture', () => {
   });
 
   test('the section cap grows to cover a larger replacement', async ({ page }) => {
+    // The test waits up to 60 s for the 500k-triangle body to be pickable. The test timeout must cover that wait, or the
+    // test is cut off at the default 30 s while its own poll is still running.
+    test.setTimeout(90_000);
     await frameTop(page);
     await page.locator('.viewport-canvas').focus();
     await page.keyboard.press('s');

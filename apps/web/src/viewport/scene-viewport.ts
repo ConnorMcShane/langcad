@@ -30,7 +30,7 @@ import {
 import { CameraRig } from './camera-rig';
 import { AdaptiveGrid } from './adaptive-grid';
 import { bodyCatalog, type BodyCatalogStore } from './body-catalog';
-import { BodyVisual, NO_HIGHLIGHT } from './body-visual';
+import { BodyVisual, NO_HIGHLIGHT, type FaceMark } from './body-visual';
 import { boundsOf, topologyCounts, topologyKeys, type DisplayMesh, type EdgeSegments } from './display-mesh';
 import { buildHighlights } from './highlight';
 import { OriginGraphics, type HighlightMap } from './origin-graphics';
@@ -59,6 +59,7 @@ import { SectionCap, type SectionPlane } from './section';
 import { VisualResources } from './visual-resources';
 import { OverlayStack, type ViewportOverlay } from './overlay-stack';
 import type { OrbitState } from './camera-math';
+import type { GridPlaneFrame } from './sketch-plane-view';
 
 /**
  * Camera commands. `view` uses a named standard view, `orient` looks from any
@@ -193,6 +194,12 @@ export class SceneViewport {
   private hoverDirty = false;
   private sectionSnapshot: SectionPlane | null = null;
   private sectionActive = false;
+  /** True while a sketch on a face is open: the bodies are drawn quiet, so the face's outline shows (P3-07b). */
+  private quietBodies = false;
+  /** The face a sketch is open on, or null. See setSketchFocus. */
+  private sketchFocus: { readonly bodyId: string; readonly key: string } | null = null;
+  /** Gives a hovered face its choice mark while placing a sketch. See setFaceChoice. */
+  private faceChoice: ((bodyId: string, faceIndex: number) => FaceMark | null) | null = null;
 
   constructor(
     private readonly container: HTMLElement,
@@ -743,6 +750,73 @@ export class SceneViewport {
     this.afterBodiesChanged();
   }
 
+  /**
+   * The view while a sketch is open on a face (P3-07b): the bodies are drawn quiet (faint faces, edges as before), the
+   * origin planes are out of view, and the face is tinted as the one being drawn on. Null restores the normal view.
+   * The face is named by its stable key, so it is found again after a regeneration.
+   */
+  setSketchFocus(focus: { readonly bodyId: string; readonly key: string } | null): void {
+    this.sketchFocus = focus;
+    const quiet = focus !== null;
+    if (quiet !== this.quietBodies) {
+      this.quietBodies = quiet;
+      for (const rec of this.bodies.values()) rec.visual.setQuiet(quiet);
+    }
+    this.origin.setSketchHidden(quiet);
+    this.applyHighlights();
+    this.invalidate();
+  }
+
+  /**
+   * The sketch plane that is open, or null (P3-07b). While a sketch is open the grid lies in its plane, on the lattice the
+   * sketch snaps to, and the axis that points at the viewer is not drawn. Every sketch calls this, on a face or a plane.
+   */
+  setSketchPlane(plane: GridPlaneFrame | null): void {
+    this.grid.setPlane(plane);
+    this.origin.setSketchNormal(plane ? plane.normal : null);
+    this.invalidate();
+  }
+
+  /** The sketch plane the grid lies in, or null for the ground grid. For tests and debugging. */
+  gridPlane(): GridPlaneFrame | null {
+    return this.grid.sketchPlane;
+  }
+
+  /**
+   * Marks the faces a choice is about while a sketch is being placed: `verdict` says, for a hovered face, whether it
+   * takes a sketch ('choice') or refuses one ('refused'). Null turns the choice marks off.
+   */
+  setFaceChoice(verdict: ((bodyId: string, faceIndex: number) => FaceMark | null) | null): void {
+    this.faceChoice = verdict;
+    this.applyHighlights();
+    this.invalidate();
+  }
+
+  /** World positions of a face's vertices, by the face's stable key, or null when the body or face is not shown. */
+  faceVertices(bodyId: string, key: string): Vec3[] | null {
+    const rec = this.bodies.get(bodyId);
+    if (!rec) return null;
+    const faceIndex = rec.mesh.faces.findIndex((f) => f.key === key);
+    if (faceIndex < 0) return null;
+    const face = rec.mesh.faces[faceIndex]!;
+    const out: Vec3[] = [];
+    const seen = new Set<number>();
+    for (let t = face.firstTriangle; t < face.firstTriangle + face.triangleCount; t++) {
+      for (let k = 0; k < 3; k++) {
+        const v = rec.mesh.indices[t * 3 + k]!;
+        if (seen.has(v)) continue;
+        seen.add(v);
+        out.push([rec.mesh.positions[v * 3]!, rec.mesh.positions[v * 3 + 1]!, rec.mesh.positions[v * 3 + 2]!]);
+      }
+    }
+    return out;
+  }
+
+  /** Width over height of the view, for fitting a view to something. */
+  get aspectRatio(): number {
+    return this.height > 0 ? this.width / this.height : 1;
+  }
+
   /** Replaces one body: its old GPU resources are freed first, then the new ones are allocated. */
   private upsertBody(mesh: DisplayMesh): void {
     this.removeBody(mesh.bodyId);
@@ -750,6 +824,8 @@ export class SceneViewport {
     const planes = this.section.clippingPlanes;
     visual.setClipping(planes);
     visual.setSectionActive(planes.length > 0);
+    visual.setQuiet(this.quietBodies);
+    visual.setFaceMarks(this.marksFor(mesh.bodyId, mesh));
     const { faceStarts, faceCounts } = faceRanges(mesh);
     const rec: BodyRecord = {
       mesh,
@@ -859,13 +935,31 @@ export class SceneViewport {
     const result = buildHighlights(picked.length > 0 ? [...s.selection, ...picked] : s.selection, s.hover, () => showVertices);
     for (const [id, rec] of this.bodies) {
       rec.visual.applyHighlight(result.bodies.get(id) ?? NO_HIGHLIGHT);
+      rec.visual.setFaceMarks(this.marksFor(id));
     }
     this.highlightKeys = result.keys;
     this.origin.setHighlights(result.keys);
   }
 
+  /** The face marks of one body: the sketch's face, and the hovered face while choosing. */
+  private marksFor(bodyId: string, mesh: DisplayMesh | undefined = this.bodies.get(bodyId)?.mesh): ReadonlyMap<number, FaceMark> {
+    const marks = new Map<number, FaceMark>();
+    const focus = this.sketchFocus;
+    if (focus && focus.bodyId === bodyId && mesh) {
+      const index = mesh.faces.findIndex((f) => f.key === focus.key);
+      if (index >= 0) marks.set(index, 'focus');
+    }
+    const hover = this.store.getState().hover;
+    if (this.faceChoice && hover && hover.kind === 'face' && hover.bodyId === bodyId) {
+      const mark = this.faceChoice(bodyId, hover.index);
+      if (mark) marks.set(hover.index, mark);
+    }
+    return marks;
+  }
+
   private setHover(item: SelectionItem | null): void {
-    this.renderer.domElement.style.cursor = item ? 'pointer' : '';
+    const refused = item?.kind === 'face' && this.faceChoice?.(item.bodyId, item.index) === 'refused';
+    this.renderer.domElement.style.cursor = refused ? 'not-allowed' : item ? 'pointer' : '';
     const state = this.store.getState();
     const current = state.hover;
     const same = item && current ? selectionKey(item) === selectionKey(current) : item === current;
@@ -900,6 +994,7 @@ export class SceneViewport {
     }
     this.rig.step(now);
     this.applyCamera();
+    this.origin.orient(this.camera);
     this.renderer.render(this.scene, this.camera);
     this.overlays.render(this.renderer, { camera: this.camera, width: this.width, height: this.height, worldPerPixel: worldPerPixel(this.rig.state.distance, this.height) });
     const frame = this.cameraFrame();

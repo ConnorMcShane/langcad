@@ -11,18 +11,23 @@ import { useWorkspace, workspaceStore, type SectionSettings } from '../state/wor
 import { Icon, type IconName } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 import { ViewCube } from './ViewCube';
+import { FeatureDialog } from '../features/dialogs/FeatureDialog';
 import { bodyCatalog } from './body-catalog';
 import { boundsOf, volumeOf, type DisplayMesh } from './display-mesh';
 import type { Vec3 } from './camera-math';
 import { SceneViewport } from './scene-viewport';
 import { sectionPlaneFor } from './section-settings';
 import { attachViewport, detachViewport } from './viewport-registry';
+import { attachRegionView } from './sketch-regions-view';
+import { regionsStore } from '../sketch-regions';
 
 /** Developer hook for end-to-end tests. Exposed in development builds only. */
 function installDebugHook(viewport: SceneViewport): () => void {
   const w = window as unknown as { __sketchStudio?: unknown };
   w.__sketchStudio = {
     viewport: () => viewport.snapshot(),
+    /** The sketch plane the grid lies in (origin, x, y, normal), or null for the ground grid. */
+    gridPlane: () => viewport.gridPlane(),
     project: (p: Vec3) => viewport.projectToCanvas(p),
     pickCanvas: (x: number, y: number) => viewport.pickAt(x, y),
     stats: () => viewport.resourceStats(),
@@ -69,8 +74,11 @@ export function ViewportPane() {
   const hover = useWorkspace((s) => s.hover);
   const selection = useWorkspace((s) => s.selection);
   const notice = useWorkspace((s) => s.notice);
+  const featureDialog = useWorkspace((s) => s.featureDialog);
   const bodyNames = useStore(bodyCatalog, (s) => s.bodies);
   const hasBodies = Object.keys(bodyNames).length > 0;
+  const featureCount = useStore(modelling.store, (s) => s.document.features.length);
+  const partMode = useWorkspace((s) => s.mode.kind === 'part');
 
   useEffect(() => {
     const host = hostRef.current;
@@ -84,6 +92,8 @@ export function ViewportPane() {
     }
     attachViewport(vp);
     sketchMode.attach(vp, host);
+    const canvas = host.querySelector('canvas');
+    const detachRegions = canvas ? attachRegionView(vp, canvas, regionsStore) : () => undefined;
     const unsubscribeGrid = vp.onGridSpacing(setGridSpacing);
     setViewport(vp);
     const removeDebugHook = import.meta.env.DEV ? installDebugHook(vp) : () => undefined;
@@ -91,6 +101,7 @@ export function ViewportPane() {
       removeDebugHook();
       unsubscribeGrid();
       sketchMode.detach(vp);
+      detachRegions();
       detachViewport(vp);
       setViewport(null);
       vp.dispose();
@@ -178,14 +189,24 @@ export function ViewportPane() {
         })}
       </div>
 
+      {featureDialog ? (
+        <div className="dialog-box" data-testid="dialog-box">
+          <FeatureDialog />
+        </div>
+      ) : null}
+
       <ViewCube viewport={viewport} />
 
       {section.enabled ? <SectionCard section={section} bodies={bodyNames} /> : null}
 
-      {hasBodies ? null : (
+      {hasBodies || !partMode ? null : (
         <div className="viewport-empty" aria-live="polite">
           <p className="viewport-empty-title">Empty part</p>
-          <p className="muted">Nothing is modelled yet. Load the sample part in the feature panel to see a model.</p>
+          <p className="muted">
+            {featureCount === 0
+              ? 'Nothing is modelled yet. Choose Sketch in the toolbar and pick a plane to start. The Sample part button in the feature list loads an example.'
+              : 'Nothing is modelled yet. Choose Extrude or Revolve in the toolbar to make a solid from a sketch.'}
+          </p>
         </div>
       )}
 

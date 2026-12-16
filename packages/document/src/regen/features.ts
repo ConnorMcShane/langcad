@@ -31,6 +31,7 @@ import type {
 import { ORIGIN_FRAMES, localToModel, offsetFrame, unitVector } from './frames';
 import { evalHole } from './holes';
 import { evalPattern } from './patterns';
+import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
 
 /** What a successful feature evaluation produced. */
@@ -121,8 +122,21 @@ export function planeFrame(plane: PlaneRef, ctx: EvalContext): PlaneFrame {
       return frame;
     }
     case 'face':
-      throw unsupported('sketch on a face');
+      return faceSketchFrame(plane, ctx);
   }
+}
+
+/**
+ * The frame of a sketch on a face: the body as the sketch sees it (after the features before it), the face by its
+ * provenance key, and the frame rule in ./face-plane.ts. A refusal is an ordinary error on the sketch, and the features
+ * that depend on the sketch are blocked, as for any failed feature.
+ */
+function faceSketchFrame(plane: FacePlaneRef, ctx: EvalContext): PlaneFrame {
+  const body = ctx.bodyFor(plane.target);
+  if (!body) throw fail('NO_TARGET_BODY', FACE_MESSAGES.lost);
+  const r = resolveFaceForSketch(plane.face, body.tracked, plane.xAxis);
+  if (!r.ok) throw new FeatureFailure({ state: 'error', code: r.code, message: r.message });
+  return r.frame;
 }
 
 /** Maps a schema constraint to the solver shape, evaluating its dimension in canonical units. */

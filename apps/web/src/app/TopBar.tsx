@@ -1,8 +1,6 @@
-import { useStore } from 'zustand';
 import { PRODUCT_NAME } from '@cad/config';
 import { appCommands } from '../commands/app-commands';
 import { commandById } from '../commands/commands';
-import { modelling } from '../modelling/runtime';
 import { ProjectMenu } from '../projects/ui/ProjectMenu';
 import { useWorkspace } from '../state/workspace-store';
 import { useAssistant } from '../assistant/store';
@@ -10,15 +8,11 @@ import { sharingCompany } from '../assistant/store/selectors';
 import { Icon } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 
-/** The product mark, the project name and menu with its save status, undo and redo, the privacy badge, theme and help. */
+/** The product mark, the project name and menu with its save status, the privacy badge, theme and help. Undo and redo are on the command toolbar. */
 export function TopBar() {
   const theme = useWorkspace((s) => s.theme);
   const themeCommand = commandById(appCommands, 'appearance.theme');
   const helpCommand = commandById(appCommands, 'help.shortcuts');
-  const undoCommand = commandById(appCommands, 'edit.undo');
-  const redoCommand = commandById(appCommands, 'edit.redo');
-  const canUndo = useStore(modelling.store, (s) => s.canUndo);
-  const canRedo = useStore(modelling.store, (s) => s.canRedo);
   const nextTheme = theme === 'dark' ? 'light' : 'dark';
   // Where assistant messages go depends on the selected model. The badge says so, and names the company when it is one.
   // The design sentence stays true only while the assistant cannot see the design. Revisit it when it can (P6-02).
@@ -39,12 +33,6 @@ export function TopBar() {
       </div>
 
       <div className="topbar-actions">
-        <ToolButton label={undoCommand.label} shortcut={undoCommand.shortcut} disabled={!canUndo} onActivate={() => undoCommand.run()} tipSide="below-end" testId="undo-button">
-          <Icon name="undo" />
-        </ToolButton>
-        <ToolButton label={redoCommand.label} shortcut={redoCommand.shortcut} disabled={!canRedo} onActivate={() => redoCommand.run()} tipSide="below-end" testId="redo-button">
-          <Icon name="redo" />
-        </ToolButton>
         <span className="status-chip" title={privacy} data-testid="privacy-badge">
           <span className="status-dot" aria-hidden="true" />
           Local workspace
