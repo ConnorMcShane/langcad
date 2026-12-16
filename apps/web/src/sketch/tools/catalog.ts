@@ -99,10 +99,12 @@ export const TOOL_CATALOG: readonly ToolInfo[] = [
     help: 'Dimension existing geometry: a line for its length, two points for their distance, a circle for its diameter, an arc for its radius, or two lines for the angle between them.',
   },
   { kind: 'coincident', label: 'Coincident', short: 'Coincident', key: 'o', shift: false, shortcut: 'O', group: 'constraints', help: 'Join two points, or the end of a line, into one place. Pick a point, then a second point.' },
+  { kind: 'pointOnCurve', label: 'Point on curve', short: 'On curve', key: 'e', shift: false, shortcut: 'E', group: 'constraints', help: 'Put a point on a line, a circle or an arc. Pick the point (or the end of a line), then the line, circle or arc.' },
   { kind: 'horizontal', label: 'Horizontal', short: 'Horizontal', key: 'h', shift: false, shortcut: 'H', group: 'constraints', help: 'Make a line horizontal. Pick the line.' },
   { kind: 'vertical', label: 'Vertical', short: 'Vertical', key: 'i', shift: false, shortcut: 'I', group: 'constraints', help: 'Make a line vertical. Pick the line.' },
   { kind: 'parallel', label: 'Parallel', short: 'Parallel', key: 'k', shift: false, shortcut: 'K', group: 'constraints', help: 'Make two lines parallel. Pick the first line, then the second.' },
   { kind: 'perpendicular', label: 'Perpendicular', short: 'Perpendicular', key: 'n', shift: false, shortcut: 'N', group: 'constraints', help: 'Make two lines perpendicular. Pick the first line, then the second.' },
+  { kind: 'collinear', label: 'Collinear', short: 'Collinear', key: 'b', shift: false, shortcut: 'B', group: 'constraints', help: 'Put two lines on one line. Pick the first line, then the second.' },
   { kind: 'tangent', label: 'Tangent', short: 'Tangent', key: 'u', shift: false, shortcut: 'U', group: 'constraints', help: 'Make a line tangent to a circle or arc, or two circles or arcs tangent. Pick the first, then the second.' },
   { kind: 'equal', label: 'Equal', short: 'Equal', key: 'q', shift: false, shortcut: 'Q', group: 'constraints', help: 'Make two lines equal in length, or two circles or arcs equal in radius. Pick the first, then the second.' },
   { kind: 'midpoint', label: 'Midpoint', short: 'Midpoint', key: 'm', shift: false, shortcut: 'M', group: 'constraints', help: 'Put a point at the middle of a line. Pick a point, then a line.' },
@@ -169,6 +171,8 @@ export function createTool(kind: ToolKind, ctx: ToolContext): SketchTool {
     case 'midpoint':
     case 'concentric':
     case 'symmetric':
+    case 'pointOnCurve':
+    case 'collinear':
     case 'fixed':
       return new ConstraintTool(kind, ctx);
   }
