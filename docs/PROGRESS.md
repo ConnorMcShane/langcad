@@ -4,16 +4,17 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-16, 17:55)
+## In flight (2026-12-16, 18:24)
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-04 trim, extend, then sketch fillet, offset, mirror | `p3-04-sketch-edits` 110933a | `a435ce95411636355` | 306 browser tests pass; removal preview in red, fast drags, then the merge. Trim owns the E key |
+| P3-04 trim and extend | `p3-04-sketch-edits` 06eb42f | integrator `abeedd2b02bbc4268` | INT-26 merges it |
+| P3-04b sketch fillet and chamfer, then offset and mirror | `p3-04b-sketch-fillet` | `a435ce95411636355` | started |
 | POL-02 notices cover tools; "Empty part" shown while a part rebuilds; long region list in the extrude dialog | `pol-02-notices` | `a803a81febc3e8a81` | started |
-| P4-02 Hole, Pattern, Mirror, with the engine P4-01 (eaecb39) | `p4-02-mechanical-ui` 61de3b4 | `a1e578a95935c4054` | 18 document fixtures with a zero size, picking a hole wall or round face, counterbore table, then the full check; Mirror after. Open: overlapping holes in one batch are untested |
-| P3-03b label position, point on curve, collinear, stale label fixed (62e0b4a); then a changed size should move only the circle | `p3-03b-labels` | `adecb30dcb81cda84` | P3-03 merged as 44c12fa and tried by hand. Found by hand: placing a 12 mm size from a circle to the left edge made a free plate 2 mm narrower |
+| P4-02b, next free slot. Found by hand after 89e2e56: (1) Pattern says "click a face", but a click counts only after Pick faces; (2) the view is not moved aside although half of the part is behind the Pattern dialog; (3) Hole should pick the points of the sketch that was just finished, or selected. Then Mirror | not started | `a1e578a95935c4054` | Hole and Pattern merged 89e2e56, tried by hand with an M5 counterbore and three copies. Open: overlapping holes in one batch are untested; countersink sizes have one source |
+| P3-03b label position, point on curve, collinear, stale label, only the circle moves | `p3-03b-labels` cc20101 | `adecb30dcb81cda84` | full check passed (306); the last item is proven with the fake solver only: real-app test and real solver timing, then the merge |
 
 Next for a free slot: review of P3-02, then R5 (booleans, measure, 3MF). Integrators: a symlinked node_modules resolves @cad/* to main and makes the results invalid; run npm ci in the worktree. Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 

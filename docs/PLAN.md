@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 17:55
+Updated: 2026-12-16 18:24
 
 ## Releases
 
@@ -55,6 +55,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-16 16:39 | Sketch on a face of the part, and sizes driven by names |
 | 2026-12-16 17:29 | Named sizes can change while sketching, and extrudes from a face join or cut by themselves |
 | 2026-12-16 17:53 | Sizes from a hole to an edge, and between parallel lines |
+| 2026-12-16 18:21 | Hole button with screw sizes, and patterns in a line or around an axis |
 
 ## Features
 
@@ -114,8 +115,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Revolve and revolve cut | live | R0 | |
 | Fillet, chamfer and shell | live | R0 | |
 | Combine parts: union, subtract, intersect | engine | R5 | Works inside extrude and revolve |
-| Hole, counterbore and countersink | building | R5 | |
-| Linear and circular patterns | building | R5 | |
+| Hole, counterbore and countersink | live | R5 | |
+| Linear and circular patterns | live | R5 | |
 | Mirror, move, rotate and scale | planned | R5 | |
 | Split and delete parts | planned | R5 | |
 | Sweep and loft | planned | R6 | |
