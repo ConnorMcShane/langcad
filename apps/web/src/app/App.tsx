@@ -5,6 +5,8 @@ import { projects } from '../projects/runtime';
 import { installProjectShortcuts } from '../projects/shortcuts';
 import { ProjectDialogs, ProjectNotices } from '../projects/ui/ProjectDialogs';
 import { appCommands } from '../commands/app-commands';
+import { installSketchShortcuts } from '../sketch-mode';
+import { SketchToolbarRow } from '../sketch-mode/SketchToolbarRow';
 import { useWorkspace, type PanelLayout } from '../state/workspace-store';
 import { ViewportPane } from '../viewport/ViewportPane';
 import { LeftPanel } from './LeftPanel';
@@ -37,6 +39,7 @@ export function App() {
 
   useEffect(() => installKeyboardShortcuts(window, appCommands), []);
   useEffect(() => installProjectShortcuts(window, projects), []);
+  useEffect(() => installSketchShortcuts(window), []);
   useEffect(() => {
     void projects.start();
   }, []);
@@ -46,6 +49,7 @@ export function App() {
   return (
     <div className="app">
       <TopBar />
+      <SketchToolbarRow />
       <div className="workbench" style={columnVars(left, right)} data-left-collapsed={left.collapsed} data-right-collapsed={right.collapsed}>
         <LeftPanel />
         <ResizeHandle side="left" hidden={left.collapsed} />

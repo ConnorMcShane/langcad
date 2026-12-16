@@ -270,4 +270,56 @@ test.describe('feature dialogs', () => {
     await expect(page.getByTestId('feature-row-f3')).toHaveAttribute('data-status', 'Built');
     expect(errors).toEqual([]);
   });
+
+  test('a kernel failure marks its feature Failed and the later features that use its body Blocked; the last good model stays shown', async ({ page }) => {
+    const errors = await open(page);
+    await loadSample(page);
+    // A join onto the block comes after the fillet and uses its body, so the fillet's failure reaches it.
+    await page.getByTestId('new-extrude').click();
+    await page.getByTestId('region-s1-0').check();
+    await page.getByTestId('op-join').check();
+    await page.getByTestId('field-target').selectOption('f1');
+    await page.getByTestId('field-distance').fill('5 mm');
+    await expect(page.getByTestId('dialog-preview-ok')).toBeVisible();
+    await page.getByTestId('dialog-ok').click();
+    await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+    const joinId = (await hook(page).state()).document.features.at(-1)!.id;
+    await expect(page.getByTestId(`feature-row-${joinId}`)).toHaveAttribute('data-status', 'Built');
+    const goodTop = await topOf(page);
+
+    await paramExpr(page, 'fillet_radius', '100 mm');
+    await expect(page.getByTestId('feature-row-f3')).toHaveAttribute('data-status', 'Failed');
+    await expect(page.getByTestId('detail-f3')).toContainText('radius');
+    await expect(page.getByTestId(`feature-row-${joinId}`)).toHaveAttribute('data-status', /^Blocked by /);
+    await expect(page.getByTestId(`detail-${joinId}`)).toContainText('cannot build');
+    expect((await hook(page).state()).status).toBe('failed');
+    expect(await topOf(page)).toBeCloseTo(goodTop, 3);
+
+    await paramExpr(page, 'fillet_radius', '2 mm');
+    await expect(page.getByTestId('feature-row-f3')).toHaveAttribute('data-status', 'Built');
+    await expect(page.getByTestId(`feature-row-${joinId}`)).toHaveAttribute('data-status', 'Built');
+    expect(errors).toEqual([]);
+  });
+
+  test('Cancel while the preview is still being built leaves no preview, no feature and no trace', async ({ page }) => {
+    const errors = await open(page);
+    await loadSample(page);
+    const before = await hook(page).state();
+    const bodiesBefore = Object.keys(await hook(page).bodies()).sort();
+
+    await page.getByTestId('new-extrude').click();
+    await page.getByTestId('region-s1-0').check();
+    await page.getByTestId('field-distance').fill('35 mm');
+    // Cancel at once, before the preview's short delay has passed, so the preview is never started.
+    await page.getByTestId('dialog-cancel').click();
+    await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+    // A preview that was still pending must not start after the dialog has closed.
+    await page.waitForTimeout(450);
+    const after = await hook(page).state();
+    expect(after.preview).toBeNull();
+    expect(after.document.features.length).toBe(before.document.features.length);
+    expect(after.canUndo).toBe(before.canUndo);
+    expect(Object.keys(await hook(page).bodies()).sort()).toEqual(bodiesBefore);
+    expect(errors).toEqual([]);
+  });
 });

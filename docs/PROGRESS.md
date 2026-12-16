@@ -2,7 +2,7 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-**Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Not yet possible in the app: starting a sketch, saving. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
+**Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Not yet possible in the app: saving. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
 ## In flight (2026-12-15, resumed 23:15)
 
@@ -10,9 +10,9 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P2-05 top toolbar, features list, parts (includes P2-02b) | `p2-02b-feature-visuals` 1080e91 | author `a8cea2d239bab394b` | first version seen; changes asked for: one-line parameters, picking from the list in a dialog, plane names in the plane, cause of one failing section test. Then review |
-| P3-02 sketching in the app | `p3-02-sketch-in-app` df4d57b | author `a435ce95411636355` | only the open sketch is solved while editing, undo queues, view cube fixed. Now: reproduce lost clicks on a slowed page, then the browser path (planes in the viewport, cancel, undo, reopen, dragging, extrude) |
-| P3-05 and P3-06 Dimension tool, sketch toolbar, 11 constraint tools | `p3-05-dimension-toolbar` 0e03c07 | author `a803a81febc3e8a81`, then reviewer `a5cbe9becc387f59f` | fixing the review: duplicate sizes, certain contradictions refused, Enter and Space on buttons, symbols taking clicks |
+| P2-05 top toolbar, features list, parts (includes P2-02b) | `p2-02b-feature-visuals` 15c03f8 | author `a8cea2d239bab394b`, reviewer running | full check passed; in review. First of the four to merge. Required before merging (orchestrator): production.spec.ts only checks that no error is shown, which is true before anything is built; it must require the built body and its width of 40, then 50 mm. Also tidy the dialog header (title and buttons on one line) and show "Pick at least one edge" only after an attempt to finish |
+| P3-08 finished sketches visible in 3D, regions picked by clicking, then named sizes in dimensions | `p3-08-regions` | author `a435ce95411636355` | started. P3-02 merged 6ebb5e0 without an independent review, to get it to the user sooner; review it together with P3-08 |
+| P3-05 and P3-06 Dimension tool, sketch toolbar, 11 constraint tools | `p3-05-dimension-toolbar` 55bfd42 | reviewer `a5cbe9becc387f59f`; author `a803a81febc3e8a81` | all findings fixed; short re-check. Merges after P2-05. Parameter names in sizes are part of P3-02 |
 | P2-03b save, open, recover | `p2-03b-save-open` 326bf20 | author `a037e882fdd6a02b0`, then reviewer `ab58a39399f816d2e` | fixing the review, four high findings: one click deleted all copies, an old model shown as Saved, edits lost during a switch, Delete focused by default. Not to be merged before a re-check |
 
 Next for a free slot: review of P3-05 and P2-05, P3-03 (missing dimension kinds), P2-03d (export).
@@ -74,7 +74,7 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | P2-01a | Document engine connected to the real kernel worker and viewport, with a sample part and undo/redo | `parametric-engineer` | P0-27 | merged (a0db927), checked in the live app |
 | P2-01b | Solver adapter: map planegcs results to the document contract, including diagnostics and mobility. Also give the contract a status for "checked as stored, not solved", or remove the interim solver. Enforce a hard time limit by restarting the solver worker: single calls can take 2 s. Pass the changed constraint ids so that suspects are useful | `solver-engineer` | P0-25, P2-01a | merged 57e4ba7 |
 | P2-02 | Feature tree, feature dialogs, parameter table, undo and redo in the UI | `frontend-engineer` | P2-01a | merged b95bbf1 |
-| P3-02 | Start, edit and finish a sketch in the app, as in `docs/UI_LAYOUT.md`: pick a plane or face, sketch tools in the top toolbar, real document host (ADR-008), solver, dimensions that resize, dragging, DOF colours, extrude the result | `frontend-engineer` | P2-01b, P2-05 mode contract, P3-05 | building |
+| P3-02 | Start, edit and finish a sketch in the app, as in `docs/UI_LAYOUT.md`: pick a plane or face, sketch tools in the top toolbar, real document host (ADR-008), solver, dimensions that resize, dragging, DOF colours, extrude the result | `frontend-engineer` | P2-01b, P2-05 mode contract, P3-05 | merged 6ebb5e0 |
 | P2-03a | `packages/persistence`: local autosave, recovery, project files | `parametric-engineer` | P0-27 | merged ea6c55a |
 | P2-03b | Save, open, recover and project files in the app | `frontend-engineer` | P2-03a | building |
 | P2-03d | Export STL (with a quality choice) and STEP from the kernel, in the project menu | `kernel-engineer` | P2-03b | ready: kernel part first |

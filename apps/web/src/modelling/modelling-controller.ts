@@ -117,6 +117,8 @@ export interface PreviewState {
   readonly status: 'ok' | 'failed';
   /** The state of each feature in the proposed document. */
   readonly features: Readonly<Record<Id, FeatureState>>;
+  /** The sketches of the proposed run: solved points, radii and regions (P3-02: the sketch host reads its solve from here). */
+  readonly sketches: ReadonlyMap<Id, SketchOutput>;
   /** The first problem in document order, or null. */
   readonly error: ModellingError | null;
 }
@@ -583,6 +585,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
           label,
           status: p.run.current.status === 'ok' ? 'ok' : 'failed',
           features: Object.fromEntries(p.run.current.features),
+          sketches: p.run.current.sketches,
           error,
         };
         patch({ preview: state });
