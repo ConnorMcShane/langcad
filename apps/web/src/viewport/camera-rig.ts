@@ -43,6 +43,15 @@ export class CameraRig {
     this.current = state;
   }
 
+  /** Completes a running transition at once, at its target. Returns true when there was one to complete. */
+  finish(): boolean {
+    const tr = this.transition;
+    if (!tr) return false;
+    this.current = tr.to;
+    this.transition = null;
+    return true;
+  }
+
   /** Starts an eased transition to `to`. A new transition replaces any running one. */
   animateTo(to: OrbitState, nowMs: number, durationMs = VIEW_TRANSITION_MS): void {
     this.transition = { from: this.current, to, startMs: nowMs, durationMs: Math.max(1, durationMs) };
