@@ -33,7 +33,7 @@ export class CornerTool extends BaseTool {
   }
 
   protected fieldsFor(): readonly NumericFieldSpec[] {
-    return [{ label: this.corner === 'fillet' ? 'Radius' : 'Length', unit: 'mm' }];
+    return [{ label: this.corner === 'fillet' ? 'Radius' : 'Distance', unit: 'mm' }];
   }
 
   /** The two lines that end at the point under the cursor, when exactly two do. */
@@ -88,10 +88,10 @@ export class CornerTool extends BaseTool {
   }
 
   protected override enter(): ToolResult {
-    if (this.picks.length === 0) return { error: `Click a corner first. Then type the ${this.corner === 'fillet' ? 'radius' : 'length'} and press Enter.` };
+    if (this.picks.length === 0) return { error: `Click a corner first. Then type the ${this.corner === 'fillet' ? 'radius' : 'distance'} and press Enter.` };
     const size = this.size();
-    if (!size) return { error: `Type the ${this.corner === 'fillet' ? 'radius' : 'length'} in mm, then press Enter.` };
-    if (!(size.mm > 0)) return { error: `The ${this.corner === 'fillet' ? 'radius' : 'length'} must be more than zero.` };
+    if (!size) return { error: `Type the ${this.corner === 'fillet' ? 'radius' : 'distance'} in mm, then press Enter.` };
+    if (!(size.mm > 0)) return { error: `The ${this.corner === 'fillet' ? 'radius' : 'distance'} must be more than zero.` };
     const result = planCorners(this.ctx.sketch(), modelOf(this.ctx), this.picks, size, this.ctx.ids);
     if ('error' in result) return { error: result.error };
     const label = this.corner === 'fillet' ? 'Fillet' : 'Chamfer';
@@ -118,10 +118,16 @@ export class CornerTool extends BaseTool {
     const curves: Curve[] = [];
     const removals: Curve[] = [];
     const points: Vec2[] = [];
+    const marks: Vec2[] = [];
     const picks: CornerPick[] = [...this.picks];
     if (this.firstLine !== null && this.pointer) {
       const hit = this.pointer.hitEntity;
       if (hit && hit !== this.firstLine) picks.push({ a: this.firstLine, b: hit });
+    }
+    // Every picked corner is marked at once, so the user sees what was picked before a radius is typed.
+    for (const pick of this.picks) {
+      const c = cornerCut(sketch, model, pick, { kind: this.corner, mm: 1e-3 });
+      if (!('error' in c)) marks.push(c.corner);
     }
     if (size && size.mm > 0) {
       for (const pick of picks) {
@@ -133,7 +139,7 @@ export class CornerTool extends BaseTool {
         points.push(c.aCut, c.bCut);
       }
     }
-    return { ...EMPTY_PREVIEW, curves, removals, points };
+    return { ...EMPTY_PREVIEW, curves, removals, points, marks };
   }
 
   anchors(): readonly Anchor[] {
@@ -141,7 +147,7 @@ export class CornerTool extends BaseTool {
   }
 
   hint(): string {
-    const what = this.corner === 'fillet' ? 'radius' : 'length';
+    const what = this.corner === 'fillet' ? 'radius' : 'distance';
     if (this.picks.length === 0) return `Click a corner, or two lines that meet at one. Type the ${what}, then press Enter. Esc leaves.`;
     return `${this.picks.length} corner${this.picks.length === 1 ? '' : 's'} picked. Type the ${what} and press Enter to apply it to all of them.`;
   }

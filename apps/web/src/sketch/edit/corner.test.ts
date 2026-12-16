@@ -97,9 +97,9 @@ describe('fillet at a right-angle corner', () => {
 });
 
 describe('chamfer at a right-angle corner', () => {
-  it('a chamfer of length 5*sqrt(2) cuts 5 mm along each side, and the new line joins the cut points', () => {
+  it('a chamfer distance of 5 mm cuts 5 mm along each side, and the new line joins the cut points', () => {
     const m = square();
-    const edit = expectEdit(planCorners(resolveSketch(m.entities), m, [{ a: 'b', b: 'r' }], { kind: 'chamfer', mm: 5 * Math.SQRT2 }, createIdSource(50)));
+    const edit = expectEdit(planCorners(resolveSketch(m.entities), m, [{ a: 'b', b: 'r' }], { kind: 'chamfer', mm: 5 }, createIdSource(50)));
     const after = applied(m, edit);
     const line = after.entities.find((e) => e.kind === 'line' && e.id.startsWith('l') && e.id !== 'l') as { start: string; end: string } | undefined;
     expect(line).toBeDefined();
@@ -111,6 +111,64 @@ describe('chamfer at a right-angle corner', () => {
     expect(xs[1]).toBeCloseTo(40, 6);
     expect(ys[0]).toBeCloseTo(0, 6);
     expect(ys[1]).toBeCloseTo(5, 6);
-    expect(edit.addConstraints.some((c) => c.constraint.kind === 'distance')).toBe(true);
+    // Each leg is a distance from the cut on one side to the other side: 5 mm at a right angle.
+    const legs = edit.addConstraints.filter((c) => c.constraint.kind === 'distanceToLine');
+    expect(legs).toHaveLength(2);
+    expect(legs.map((c) => (c.constraint as { value: { expr: string } }).value.expr)).toEqual(['5 mm', '5 mm']);
+  });
+});
+
+describe('sizes survive a fillet', () => {
+  /** An 80 x 50 plate: b (bottom, 80 wide, sized) and l (left, 50 high, sized). */
+  const plate = (): EditModel => ({
+    entities: [
+      P('p1', 0, 0), P('p2', 80, 0), P('p3', 80, 50), P('p4', 0, 50),
+      L('b', 'p1', 'p2'), L('r', 'p2', 'p3'), L('t', 'p3', 'p4'), L('l', 'p4', 'p1'),
+    ],
+    constraints: [
+      { id: 'sw', enabled: true, constraint: { kind: 'horizontalDistance', a: { entity: 'b', point: 'start' }, b: { entity: 'b', point: 'end' }, value: { expr: '80 mm' } } },
+      { id: 'sh', enabled: true, constraint: { kind: 'verticalDistance', a: { entity: 'l', point: 'start' }, b: { entity: 'l', point: 'end' }, value: { expr: '50 mm' } } },
+    ],
+  });
+
+  it('a width whose end is cut is kept as the distance between the two end lines, with the same value and id', () => {
+    const m = plate();
+    const edit = expectEdit(planCorners(resolveSketch(m.entities), m, [{ a: 'b', b: 'r' }], { kind: 'fillet', mm: 5 }, createIdSource(50)));
+    expect(edit.droppedSizes.map((d) => d.id)).not.toContain('sw');
+    const kept = edit.addConstraints.find((c) => c.id === 'sw');
+    expect(kept && kept.constraint.kind).toBe('distanceBetweenLines');
+    if (kept && kept.constraint.kind === 'distanceBetweenLines') {
+      expect([kept.constraint.a, kept.constraint.b].sort()).toEqual(['l', 'r']);
+      expect(kept.constraint.value).toEqual({ expr: '80 mm' });
+    }
+  });
+
+  it('a rectangle drawn with its own lines, joined by coincident relations, keeps its width the same way', () => {
+    // The lines do not share point ids: each corner is a coincident relation between two line ends, as the rectangle tool makes them.
+    const m: EditModel = {
+      entities: [
+        P('q1', 0, 0), P('q2', 80, 0), P('q3', 80, 50), P('q4', 0, 50),
+        P('s1', 0, 0), P('s2', 80, 0), P('s3', 80, 50), P('s4', 0, 50),
+        L('b', 'q1', 'q2'), L('r', 's2', 's3'), L('t', 'q3', 'q4'), L('l', 's4', 's1'),
+      ],
+      constraints: [
+        { id: 'k1', enabled: true, constraint: { kind: 'coincident', a: { entity: 'b', point: 'end' }, b: { entity: 'r', point: 'start' } } },
+        { id: 'k2', enabled: true, constraint: { kind: 'coincident', a: { entity: 'r', point: 'end' }, b: { entity: 't', point: 'start' } } },
+        { id: 'k3', enabled: true, constraint: { kind: 'coincident', a: { entity: 't', point: 'end' }, b: { entity: 'l', point: 'start' } } },
+        { id: 'k4', enabled: true, constraint: { kind: 'coincident', a: { entity: 'l', point: 'end' }, b: { entity: 'b', point: 'start' } } },
+        { id: 'sw', enabled: true, constraint: { kind: 'horizontalDistance', a: { entity: 'b', point: 'start' }, b: { entity: 'b', point: 'end' }, value: { expr: '80 mm' } } },
+      ],
+    };
+    const edit = expectEdit(planCorners(resolveSketch(m.entities), m, [{ a: 'b', b: 'r' }], { kind: 'fillet', mm: 5 }, createIdSource(50)));
+    const kept = edit.addConstraints.find((c) => c.id === 'sw');
+    expect(kept && kept.constraint.kind).toBe('distanceBetweenLines');
+    expect(edit.droppedSizes).toHaveLength(0);
+  });
+
+  it('a size on a side that is not cut is left alone', () => {
+    const m = plate();
+    const edit = expectEdit(planCorners(resolveSketch(m.entities), m, [{ a: 'b', b: 'r' }], { kind: 'fillet', mm: 5 }, createIdSource(50)));
+    expect(edit.addConstraints.find((c) => c.id === 'sh')).toBeUndefined();
+    expect(edit.removeIds).not.toContain('sh');
   });
 });
