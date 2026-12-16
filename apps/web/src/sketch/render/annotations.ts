@@ -493,7 +493,7 @@ export class SketchAnnotations {
       editor.size = { w: wrap.offsetWidth, h: wrap.offsetHeight };
     }
     input.addEventListener('keydown', (e) => this.onEditorKey(editor, e));
-    input.addEventListener('blur', () => this.onEditorBlur(editor));
+    input.addEventListener('blur', (e) => this.onEditorBlur(editor, e as FocusEvent));
     input.addEventListener('input', () => this.setEditorError(editor, null));
     return editor;
   }
@@ -510,12 +510,15 @@ export class SketchAnnotations {
     }
   }
 
-  private onEditorBlur(editor: Editor): void {
+  private onEditorBlur(editor: Editor, e: FocusEvent): void {
     if (editor.settled || this.editor !== editor) return;
     if (editor.kind === 'value') {
-      // A placed size is not cancelled by focus moving: its keys belong to it. Focus goes back at once, so a
-      // digit typed next lands in the box. Only Escape, or the tool's own change, removes the box.
-      editor.input.focus();
+      // A placed size is never cancelled by focus moving. Focus that goes nowhere (no new target, the page still
+      // active) comes back to the box. Focus the user moved on purpose, to another control, stays where it went: the
+      // box stays open with its text. Escape, the tool's change, Finish and Cancel remove it (setValueBox(null)).
+      const to = e.relatedTarget as Element | null;
+      const nowhere = to === null || to === document.body || to === document.documentElement;
+      if (nowhere && document.hasFocus()) editor.input.focus();
       return;
     }
     // Focus that moves away during the opening press is given back on the next frame, not treated as a cancel.

@@ -295,6 +295,14 @@ export class SketchController {
     session.setSelection([id]);
   }
 
+  /** True when focus is on the page or the drawing itself, not in another control, menu or dialog. */
+  private drawingHasFocus(target: HTMLElement | null): boolean {
+    if (!target) return true;
+    if (target === document.body || target === document.documentElement) return true;
+    if (target === this.opts.canvas) return true;
+    return false;
+  }
+
   private onKey(e: KeyboardEvent): void {
     const session = this.session;
     if (!session || e.defaultPrevented) return;
@@ -306,7 +314,7 @@ export class SketchController {
     if (target?.closest?.('[role="menu"]')) return;
     // A placed size is waiting for its value: keys that reach no box are its keys, so a digit cannot fall through to a
     // global shortcut (0 to 6 are camera views) and Enter is not lost.
-    if (this.annotations?.hasPendingValue() && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (this.annotations?.hasPendingValue() && this.drawingHasFocus(target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (e.key.length === 1) {
         e.preventDefault();
         e.stopPropagation();
