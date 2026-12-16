@@ -302,6 +302,7 @@ test.describe('the suggestion list stays on screen', () => {
       ['right', { x: 30, y: 0 }, { x: 42, y: 0 }],
       ['top', { x: 0, y: 20 }, { x: 0, y: 30 }],
       ['left', { x: -30, y: 0 }, { x: -42, y: 0 }],
+      ['low', { x: 0, y: -20 }, { x: 0, y: -80 }],
     ];
     for (const [name, pick, place] of edges) {
       await page.keyboard.press('d');

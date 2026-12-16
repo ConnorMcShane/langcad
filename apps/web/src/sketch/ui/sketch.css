@@ -87,6 +87,17 @@
   display: none;
 }
 
+/* The list flips above its box, or aligns to the box's right edge, when it would leave the sketch area. */
+.sk-dim-suggest.is-above {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.sk-dim-suggest.is-right {
+  left: auto;
+  right: 0;
+}
+
 .sk-dim-suggest-item {
   padding: 3px 10px;
   color: var(--text);
