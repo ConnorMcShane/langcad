@@ -116,7 +116,7 @@
   opacity: 0.5;
 }
 
-/* The toolbar row is a third grid row between the top bar and the workbench (see layout.css). */
-.app {
+/* The toolbar row is a third grid row between the top bar and the workbench (see layout.css). Doubled class for specificity. */
+.app.app {
   grid-template-rows: var(--topbar-h) 54px minmax(0, 1fr);
 }
