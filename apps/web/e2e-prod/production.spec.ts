@@ -17,8 +17,9 @@ test('the sketch solver worker and its WASM load from the production build, and 
   await page.goto('/');
   await expect(page.getByTestId('viewport-canvas')).toBeVisible();
   await page.getByTestId('sample-part').click();
-  await expect(page.getByTestId('part-status')).toContainText('All features built', { timeout: 60_000 });
-  await expect(page.getByTestId('part-status')).toContainText('Sketches are solved from their constraints');
+  // A healthy part shows no status line, and no feature row is in error. The solver's own evidence is below.
+  await expect(page.locator('.feature-row.is-error')).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByTestId('part-status')).toHaveCount(0);
 
   // The solver's WASM and worker were requested and served.
   const planegcs = assets.filter((r) => /planegcs.*\.wasm/.test(r.url()));
@@ -31,7 +32,7 @@ test('the sketch solver worker and its WASM load from the production build, and 
   // A change to the width is solved in the worker: the part is still built, and nothing is reported as failed.
   await page.getByTestId('param-expr-width').fill('50 mm');
   await page.getByTestId('param-expr-width').press('Enter');
-  await expect(page.getByTestId('part-status')).toContainText('All features built');
-  await expect(page.getByTestId('part-status')).not.toContainText('Failed');
+  await expect(page.getByTestId('part-status')).toHaveCount(0);
+  await expect(page.locator('.feature-row.is-error')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
