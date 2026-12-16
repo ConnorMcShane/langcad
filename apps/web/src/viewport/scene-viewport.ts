@@ -193,6 +193,8 @@ export class SceneViewport {
   private hoverDirty = false;
   private sectionSnapshot: SectionPlane | null = null;
   private sectionActive = false;
+  /** True while a sketch on a face is open: the bodies are drawn quiet, so the face's outline shows (P3-07b). */
+  private quietBodies = false;
 
   constructor(
     private readonly container: HTMLElement,
@@ -743,6 +745,14 @@ export class SceneViewport {
     this.afterBodiesChanged();
   }
 
+  /** Draws every body quiet (faint faces, edges as before) or normal. Bodies made later follow the same setting. */
+  setQuietBodies(quiet: boolean): void {
+    if (quiet === this.quietBodies) return;
+    this.quietBodies = quiet;
+    for (const rec of this.bodies.values()) rec.visual.setQuiet(quiet);
+    this.invalidate();
+  }
+
   /** Replaces one body: its old GPU resources are freed first, then the new ones are allocated. */
   private upsertBody(mesh: DisplayMesh): void {
     this.removeBody(mesh.bodyId);
@@ -750,6 +760,7 @@ export class SceneViewport {
     const planes = this.section.clippingPlanes;
     visual.setClipping(planes);
     visual.setSectionActive(planes.length > 0);
+    visual.setQuiet(this.quietBodies);
     const { faceStarts, faceCounts } = faceRanges(mesh);
     const rec: BodyRecord = {
       mesh,

@@ -75,6 +75,14 @@ import {
   type TransactionOrigin,
   type Value,
 } from '@cad/document';
+import {
+  FACE_MESSAGES,
+  resolveFaceForSketch,
+  sketchOnFace,
+  type FaceResolution,
+  type FacePlaneRef,
+  type FaceSketchOffer,
+} from '@cad/document';
 import type { BodyCatalogStore } from '../viewport/body-catalog';
 import { buildDisplayMesh } from './display-mesh-builder';
 import { formatMm, parseLengthMm } from './length-input';
@@ -215,6 +223,10 @@ export interface ModellingController {
   /** The document as the persistence layer sees it: a revision that rises on every change, and the project text. */
   documentSource(): ModellingDocumentSource;
   topoRef(bodyId: Id, kind: 'face' | 'edge', index: number): TopoRef | undefined;
+  /** The sketch offer for a face of a shown body (P3-07b): its plane and frame, or the sentence for why not. Pure: the document decides. */
+  sketchOnFace(bodyId: Id, faceIndex: number): FaceSketchOffer;
+  /** The frame of a sketch on a face, as its body is now, or the reason the face cannot be found. */
+  faceSketchFrame(plane: FacePlaneRef): FaceResolution;
   /**
    * Opens the input view for a dialog: the bodies just before the feature (the committed model when featureId is null,
    * the model with the feature and everything after it removed otherwise). Resolves with an error when it cannot be built.
@@ -790,6 +802,18 @@ export function createModellingController(options: ModellingOptions): ModellingC
     topoRef(bodyId, kind, index) {
       const state = wanted.get(bodyId);
       return state ? topoRefTo(state.tracked, kind, index) : undefined;
+    },
+
+    sketchOnFace(bodyId, faceIndex) {
+      const state = wanted.get(bodyId);
+      if (!state) return { ok: false, code: 'NOT_IN_BODY', reason: FACE_MESSAGES.notInBody };
+      return sketchOnFace({ bodyId, tracked: state.tracked }, faceIndex);
+    },
+
+    faceSketchFrame(plane) {
+      const state = wanted.get(plane.target);
+      if (!state) return { ok: false, code: 'FACE_LOST', message: FACE_MESSAGES.lost };
+      return resolveFaceForSketch(plane.face, state.tracked, plane.xAxis);
     },
 
     async beginInput(featureId) {

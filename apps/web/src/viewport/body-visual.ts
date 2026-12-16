@@ -45,6 +45,8 @@ export const NO_HIGHLIGHT: BodyHighlight = {
 /** Face highlight codes, stored in the highlight texture. */
 const FACE_CODE_HOVER = 1;
 const FACE_CODE_SELECTED = 2;
+/** Opacity of the faces while a sketch on a face is open (see setQuiet). */
+const QUIET_OPACITY = 0.3;
 
 /**
  * One body in the scene: its shaded faces, edges, vertex markers, the
@@ -148,6 +150,15 @@ export class BodyVisual {
   /** Applies clipping planes to this body's materials. An empty list turns clipping off. */
   setClipping(planes: import('three').Plane[]): void {
     this.faceMaterial.clippingPlanes = planes;
+    this.faceMaterial.needsUpdate = true;
+  }
+
+  /** Faint faces while a sketch is open on a face: the outline (edges) stays as it is. */
+  setQuiet(quiet: boolean): void {
+    if (this.faceMaterial.opacity === (quiet ? QUIET_OPACITY : 1)) return;
+    this.faceMaterial.transparent = quiet;
+    this.faceMaterial.opacity = quiet ? QUIET_OPACITY : 1;
+    this.faceMaterial.depthWrite = !quiet;
     this.faceMaterial.needsUpdate = true;
   }
 
