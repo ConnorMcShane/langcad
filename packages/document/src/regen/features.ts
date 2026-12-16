@@ -29,7 +29,7 @@ import type {
   ReferencePlaneFeature,
 } from '../schema/types';
 import { ORIGIN_FRAMES, localToModel, offsetFrame, unitVector } from './frames';
-import { resolveFaceForSketch, type FacePlaneRef } from './face-plane';
+import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
 
 /** What a successful feature evaluation produced. */
@@ -131,7 +131,7 @@ export function planeFrame(plane: PlaneRef, ctx: EvalContext): PlaneFrame {
  */
 function faceSketchFrame(plane: FacePlaneRef, ctx: EvalContext): PlaneFrame {
   const body = ctx.bodyFor(plane.target);
-  if (!body) throw fail('NO_TARGET_BODY', `body ${plane.target} is not available, so the face cannot be found`);
+  if (!body) throw fail('NO_TARGET_BODY', FACE_MESSAGES.lost);
   const r = resolveFaceForSketch(plane.face, body.tracked, plane.xAxis);
   if (!r.ok) throw new FeatureFailure({ state: 'error', code: r.code, message: r.message });
   return r.frame;

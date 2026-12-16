@@ -21,7 +21,7 @@ import type { WorkspaceStoreApi } from '../state/workspace-store';
 import type { Id } from '../sketch/model/types';
 import type { ToolKind } from '../sketch/tools/types';
 import type { ModellingController } from '../modelling/modelling-controller';
-import type { FacePlaneRef } from '@cad/document';
+import type { FacePlaneRef, PlaneRef } from '@cad/document';
 
 /** The prompt while waiting for a plane. A flat face of the solid is also accepted (P3-07b); the prompt names planes only. */
 export const PICK_MESSAGE = 'Pick a plane or a flat face';
@@ -86,7 +86,7 @@ export function statusFor(status: SketchSolveStatus, dof: number | null, pending
 
 export interface SketchModeDeps {
   readonly workspace: WorkspaceStoreApi;
-  readonly modelling: SketchDocumentPort & Pick<ModellingController, 'undo' | 'redo' | 'store' | 'sketchOnFace' | 'faceSketchFrame' | 'getState'>;
+  readonly modelling: SketchDocumentPort & Pick<ModellingController, 'undo' | 'redo' | 'store' | 'sketchOnFace' | 'faceSketchFrame' | 'getState' | 'changeSketchPlane'>;
 }
 
 export class SketchModeManager {
@@ -101,6 +101,8 @@ export class SketchModeManager {
   private unsubscribers: (() => void)[] = [];
   /** The viewport's selection filter before a plane pick turned the others off. Null when not picking. */
   private savedFilter: SelectionFilter | null = null;
+  /** The sketch whose plane is being changed (P3-07b): the next plane or face picked becomes its plane. Null otherwise. */
+  private replacing: Id | null = null;
 
   constructor(private readonly deps: SketchModeDeps) {}
 
@@ -149,6 +151,7 @@ export class SketchModeManager {
   /** The Sketch command. Uses a selected plane, asks for one, or says why it cannot. */
   startSketch(): 'started' | 'picking' | 'refused' {
     if (this.host) return 'refused';
+    if (this.replacing) return 'picking';
     const selected = this.deps.workspace.getState().selection;
     for (const item of selected) {
       const frameId = frameOfSelection(item);
@@ -168,7 +171,7 @@ export class SketchModeManager {
    * Waits for a plane or a flat face. Faces are the only solid topology the viewport picks meanwhile: the edge, vertex and
    * body filters are off. A refusal (a curved face, say) is shown in place of the prompt.
    */
-  private enterPicking(refusal: string | null = null): void {
+  private enterPicking(refusal: string | null = null, prompt: string = PICK_MESSAGE): void {
     const ws = this.deps.workspace.getState();
     if (!this.savedFilter) this.savedFilter = { ...ws.selectionFilter };
     ws.setSelectionFilter('face', true);
@@ -178,7 +181,7 @@ export class SketchModeManager {
     this.viewport?.setFaceChoice((bodyId, index) => this.choiceMark(bodyId, index));
     this.emit({
       phase: 'picking',
-      message: refusal ?? PICK_MESSAGE,
+      message: refusal ?? prompt,
       messageTone: refusal ? 'error' : 'info',
       sketchId: null,
       name: '',
@@ -207,8 +210,37 @@ export class SketchModeManager {
   /** Stops waiting for a plane. Nothing changes. */
   cancelPick(): void {
     if (this.state.phase !== 'picking') return;
+    this.replacing = null;
     this.leavePicking();
     this.emit({ ...IDLE, toolVersion: this.state.toolVersion });
+  }
+
+  /**
+   * Waits for a new plane for an existing sketch (P3-07b): the next origin plane, or flat face, picked becomes its plane, as
+   * one undo step. Refused while another sketch is open. Escape stops waiting, and nothing changes.
+   */
+  choosePlaneFor(sketchId: Id): boolean {
+    if (this.host || this.replacing) return false;
+    const feature = this.deps.modelling.getState().document.features.find((f) => f.id === sketchId);
+    if (!feature || feature.kind !== 'sketch') return false;
+    this.replacing = sketchId;
+    this.enterPicking(null, `Pick a new plane or a flat face for ${feature.name}`);
+    return true;
+  }
+
+  /** Finishes a plane change: the sketch takes the plane, or the document's sentence is shown as a notice. */
+  private replacePlane(plane: PlaneRef): void {
+    const sketchId = this.replacing;
+    if (!sketchId) return;
+    this.replacing = null;
+    this.leavePicking();
+    this.deps.workspace.getState().clearSelection();
+    this.emit({ ...IDLE, toolVersion: this.state.toolVersion });
+    void this.deps.modelling.changeSketchPlane(sketchId, plane).then((res) => {
+      const ws = this.deps.workspace.getState();
+      if (res.ok) ws.setFeatureSelection(sketchId);
+      else ws.showNotice(res.message);
+    });
   }
 
   /**
@@ -389,6 +421,10 @@ export class SketchModeManager {
       return false;
     }
     this.faceRefusal = null;
+    if (this.replacing) {
+      this.replacePlane(offer.plane);
+      return true;
+    }
     this.leavePicking();
     const features = this.deps.modelling.getState().document.features;
     const sketchId = `sk_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -407,6 +443,10 @@ export class SketchModeManager {
   private beginNew(frameId: Exclude<ReferenceId, 'origin'>): void {
     const plane = planeRefOfFrame(frameId);
     if (!plane) return;
+    if (this.replacing) {
+      this.replacePlane(plane);
+      return;
+    }
     const features = this.deps.modelling.getState().document.features;
     const sketchId = `sk_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     this.open({

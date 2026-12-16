@@ -289,6 +289,10 @@
   color: var(--text-2);
 }
 
+.feature-detail-actions {
+  margin: 2px 8px 6px 30px;
+}
+
 .feature-row.is-blocked .feature-detail {
   color: var(--text-2);
 }

@@ -56,6 +56,7 @@ import {
   moveFeature,
   parameterUsage,
   renameFeature,
+  setSketchPlane,
   renameParameter,
   setParameterExpr,
   setRollback,
@@ -84,6 +85,7 @@ import {
   type FaceResolution,
   type FacePlaneRef,
   type FaceSketchOffer,
+  type PlaneRef,
 } from '@cad/document';
 import type { BodyCatalogStore } from '../viewport/body-catalog';
 import { buildDisplayMesh } from './display-mesh-builder';
@@ -229,6 +231,8 @@ export interface ModellingController {
   setParameterExpression(paramId: Id, expr: string): Promise<OpResult>;
   deleteParameter(paramId: Id): Promise<OpResult>;
   renameFeature(featureId: Id, name: string): Promise<OpResult>;
+  /** Puts a sketch on another plane: an origin plane, or a flat face of a body (P3-07b). One undo step. Refused in words otherwise. */
+  changeSketchPlane(sketchId: Id, plane: PlaneRef): Promise<OpResult>;
   setSuppressed(featureId: Id, suppressed: boolean): Promise<OpResult>;
   /** Deletes a feature. With `cascade`, the features that use it are deleted too. Refused, and nothing changes, without it. */
   deleteFeature(featureId: Id, cascade: boolean): Promise<OpResult>;
@@ -759,6 +763,10 @@ export function createModellingController(options: ModellingOptions): ModellingC
 
     async renameFeature(featureId, name) {
       return op('Rename feature', (doc) => renameFeature(doc, featureId, name));
+    },
+
+    async changeSketchPlane(sketchId, plane) {
+      return op('Change sketch plane', (doc) => setSketchPlane(doc, sketchId, plane));
     },
 
     async setSuppressed(featureId, suppressed) {
