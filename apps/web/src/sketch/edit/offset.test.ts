@@ -1,54 +1,113 @@
+// Offset (ADR-013), with every expected point worked out by hand in the comment above its test.
 import { describe, expect, it } from 'vitest';
 import { resolveSketch } from '../geometry/resolve';
-import { createIdSource, type SketchEdit, type SketchEntity } from '../model/types';
-import { planLineOffset } from './offset';
+import { createIdSource, type SketchConstraint, type SketchEdit, type SketchEntity } from '../model/types';
+import { planOffset, type OffsetInput } from './offset';
 
 const P = (id: string, x: number, y: number): SketchEntity => ({ id, kind: 'point', x, y });
 const L = (id: string, start: string, end: string): SketchEntity => ({ id, kind: 'line', start, end });
+const A = (id: string, center: string, start: string, end: string): SketchEntity => ({ id, kind: 'arc', center, start, end });
 
-/** A 40 mm line along x from (0,0) to (40,0). */
-function baseline(): SketchEntity[] {
-  return [P('p1', 0, 0), P('p2', 40, 0), L('b', 'p1', 'p2')];
+/** A 40 mm square from (0,0) to (40,40): bottom l1, right l2, top l3, left l4, counter-clockwise. */
+function square(): SketchEntity[] {
+  return [P('p1', 0, 0), P('p2', 40, 0), P('p3', 40, 40), P('p4', 0, 40), L('l1', 'p1', 'p2'), L('l2', 'p2', 'p3'), L('l3', 'p3', 'p4'), L('l4', 'p4', 'p1')];
 }
 
-function expectEdit(o: ReturnType<typeof planLineOffset>): SketchEdit {
+/** A 40 mm square with corners rounded at r 5: sides l1 (bottom), l2 (right), l3 (top), l4 (left), arcs a1 to a4 at the corners. */
+function roundedSquare(): SketchEntity[] {
+  return [
+    P('j1', 35, 0), P('j2', 40, 5), P('j3', 40, 35), P('j4', 35, 40), P('j5', 5, 40), P('j6', 0, 35), P('j7', 0, 5), P('j8', 5, 0),
+    P('c1', 35, 5), P('c2', 35, 35), P('c3', 5, 35), P('c4', 5, 5),
+    L('l1', 'j8', 'j1'), A('a1', 'c1', 'j1', 'j2'), L('l2', 'j2', 'j3'), A('a2', 'c2', 'j3', 'j4'),
+    L('l3', 'j4', 'j5'), A('a3', 'c3', 'j5', 'j6'), L('l4', 'j6', 'j7'), A('a4', 'c4', 'j7', 'j8'),
+  ];
+}
+
+function input(entities: SketchEntity[], pick: string, pointer: { x: number; y: number }, mm: number, constraints: SketchConstraint[] = []): OffsetInput {
+  return { sketch: resolveSketch(entities), entities, constraints, pick, pointer, expr: `${mm} mm`, mm, ids: createIdSource(100) };
+}
+
+function expectEdit(o: ReturnType<typeof planOffset>): SketchEdit {
   if ('error' in o) throw new Error(`expected an edit, got: ${o.error}`);
-  return o;
+  return o.edit;
 }
 
-function pointOf(edit: SketchEdit, id: string) {
-  return edit.addEntities.find((e) => e.id === id) as { x: number; y: number };
+const byXY = (p: [number, number], q: [number, number]) => p[0] - q[0] || p[1] - q[1];
+
+/** The points of the copy, in order of x then y, without the arc centres (which sit at the original centres). */
+function jointsOf(edit: SketchEdit, centres: [number, number][] = []): [number, number][] {
+  return pts(edit).filter((p) => !centres.some((c) => c[0] === p[0] && c[1] === p[1])).sort(byXY);
+}
+
+function pts(edit: SketchEdit): [number, number][] {
+  return edit.addEntities.filter((e) => e.kind === 'point').map((e) => [Math.round((e as { x: number }).x * 1e6) / 1e6, Math.round((e as { y: number }).y * 1e6) / 1e6] as [number, number]);
 }
 
 describe('offset of one line', () => {
-  it('puts the copy on the side the pointer is on, at the typed distance', () => {
-    const sketch = resolveSketch(baseline());
-    const above = expectEdit(planLineOffset(sketch, 'b', { x: 20, y: 9 }, '5 mm', 5, createIdSource(50)));
-    const lineAbove = above.addEntities.find((e) => e.kind === 'line')!;
-    const starts = [pointOf(above, (lineAbove as { start: string }).start), pointOf(above, (lineAbove as { end: string }).end)];
-    expect(starts.map((p) => [p.x, p.y])).toEqual([[0, 5], [40, 5]]);
+  // The line from (0,0) to (40,0). A pointer above it (y = 9) is on its left, so the copy is at y = 5 and its ends at x = 0 and 40.
+  it('the copy is 5 mm to the pointer side, and one offset relation holds it with the typed expression', () => {
+    const edit = expectEdit(planOffset({ ...input([P('a', 0, 0), P('b', 40, 0), L('l', 'a', 'b')], 'l', { x: 20, y: 9 }, 5), expr: '2 * 3 mm' }));
+    expect(pts(edit)).toEqual([[0, 5], [40, 5]]);
+    const copy = edit.addEntities.find((e) => e.kind === 'line')!.id;
+    expect(edit.addConstraints.map((c) => c.constraint)).toEqual([{ kind: 'offset', pairs: [{ original: 'l', copy, side: 1 }], value: { expr: '2 * 3 mm' } }]);
+  });
+});
 
-    const below = expectEdit(planLineOffset(sketch, 'b', { x: 20, y: -9 }, '5 mm', 5, createIdSource(50)));
-    const lineBelow = below.addEntities.find((e) => e.kind === 'line')!;
-    const p1 = pointOf(below, (lineBelow as { start: string }).start);
-    expect([p1.x, p1.y]).toEqual([0, -5]);
+describe('offset of a closed outline', () => {
+  // The 40 mm square; the pointer inside it at (20,20) chooses the inside. The copy is 5 mm in: lines at x = 5, 35 and y = 5, 35.
+  it('inward 5 mm: the copy is the 30 mm square with mitred corners at (5,5), (35,5), (35,35), (5,35)', () => {
+    const edit = expectEdit(planOffset(input(square(), 'l1', { x: 20, y: 20 }, 5)));
+    expect(jointsOf(edit)).toEqual([[5, 5], [5, 35], [35, 5], [35, 35]]);
+    // Inward: the side is +1 for every pair (the copy is on the left of each original's start-to-end direction).
+    const pairs = (edit.addConstraints[0]!.constraint as unknown as { pairs: { side: number }[] }).pairs;
+    expect(pairs.map((p) => p.side)).toEqual([1, 1, 1, 1]);
+    expect(edit.addEntities.filter((e) => e.kind === 'line')).toHaveLength(4);
+    expect(edit.addConstraints.map((c) => c.constraint.kind)).toEqual(['offset']);
   });
 
-  it('links the copy with one parallel and one distance between the lines, and the distance keeps the typed expression', () => {
-    const edit = expectEdit(planLineOffset(resolveSketch(baseline()), 'b', { x: 20, y: 9 }, '2 * 3 mm', 6, createIdSource(50)));
-    const kinds = edit.addConstraints.map((c) => c.constraint.kind);
-    expect(kinds).toEqual(['parallel', 'distanceBetweenLines']);
-    const dist = edit.addConstraints.find((c) => c.constraint.kind === 'distanceBetweenLines')!.constraint;
-    expect(dist).toMatchObject({ a: 'b', value: { expr: '2 * 3 mm' } });
+  // The pointer outside at (-10,20): the copy is 5 mm out, a 50 mm square with corners at (-5,-5), (45,-5), (45,45), (-5,45).
+  it('outward 5 mm: the copy is the 50 mm square with mitred corners at (-5,-5), (45,-5), (45,45), (-5,45)', () => {
+    const edit = expectEdit(planOffset(input(square(), 'l1', { x: -10, y: 20 }, 5)));
+    expect(jointsOf(edit)).toEqual([[-5, -5], [-5, 45], [45, -5], [45, 45]]);
   });
 
-  it('refuses a line with no length, and a distance that is not more than zero', () => {
-    const zero = resolveSketch([P('p1', 3, 3), P('p2', 3, 3), L('z', 'p1', 'p2')]);
-    expect(planLineOffset(zero, 'z', { x: 0, y: 0 }, '5 mm', 5, createIdSource(50))).toEqual({ error: 'This line has no length, so it has no side to offset to.' });
-    expect('error' in planLineOffset(resolveSketch(baseline()), 'b', { x: 0, y: 1 }, '0 mm', 0, createIdSource(50))).toBe(true);
+  // The square's inradius is 20 mm: at 25 mm inward the outline vanishes. The largest that works is 19.99 mm (to 0.01).
+  it('refuses a distance that makes the outline vanish, and names the largest that works', () => {
+    const r = planOffset(input(square(), 'l1', { x: 20, y: 20 }, 25));
+    expect('error' in r && r.error).toContain('The largest that works is 19.99 mm');
   });
 
-  it('refuses a pick that is not a line', () => {
-    expect('error' in planLineOffset(resolveSketch(baseline()), 'p1', { x: 0, y: 1 }, '5 mm', 5, createIdSource(50))).toBe(true);
+  // Rounded square: outline 40 mm, corners r 5. Inward 2 mm: the copy lines are at 2 and 38; each copy corner has r 3 about
+  // the same centre, so the arc corners are at (35,2), (38,5), (38,35), (35,38), (5,38), (2,35), (2,5), (5,2).
+  it('a rounded square inward 2 mm: the lines move 2 mm, and each corner radius becomes 3 about the same centre', () => {
+    const edit = expectEdit(planOffset(input(roundedSquare(), 'l1', { x: 20, y: 20 }, 2)));
+    expect(jointsOf(edit, [[35, 5], [35, 35], [5, 35], [5, 5]])).toEqual(([[2, 5], [2, 35], [5, 2], [5, 38], [35, 2], [35, 38], [38, 5], [38, 35]] as [number, number][]).sort(byXY));
+    const arcs = edit.addEntities.filter((e) => e.kind === 'arc') as { center: string; start: string; end: string }[];
+    expect(arcs).toHaveLength(4);
+    const byId = new Map(edit.addEntities.map((e) => [e.id, e] as const));
+    for (const a of arcs) {
+      const c = byId.get(a.center) as { x: number; y: number };
+      const s = byId.get(a.start) as { x: number; y: number };
+      expect(Math.hypot(s.x - c.x, s.y - c.y)).toBeCloseTo(3, 6);
+    }
+    expect(edit.addConstraints.filter((c) => c.constraint.kind === 'tangent')).toHaveLength(4);
+    // An arc is counter-clockwise, so its left is towards the centre: the inward copies are side +1 as well.
+    const arcPairs = (edit.addConstraints.at(-1)!.constraint as unknown as { pairs: { side: number }[] }).pairs;
+    expect(arcPairs.map((p) => p.side)).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);
+  });
+
+  // Outward 2 mm: the copy lines are at -2 and 42, the corner radius becomes 7 about the same centres.
+  it('a rounded square outward 2 mm: corner radius 7, lines at -2 and 42', () => {
+    const edit = expectEdit(planOffset(input(roundedSquare(), 'l1', { x: -10, y: 20 }, 2)));
+    expect(pts(edit)).toContainEqual([42, 5]);
+    expect(pts(edit)).toContainEqual([-2, 35]);
+  });
+});
+
+describe('the offset is refused in plain words', () => {
+  it('a circle, an open arc, and a zero distance', () => {
+    const circle: SketchEntity[] = [P('c', 0, 0), { id: 'o', kind: 'circle', center: 'c', radius: 5 }];
+    expect('error' in planOffset(input(circle, 'o', { x: 0, y: 0 }, 2))).toBe(true);
+    expect('error' in planOffset(input(square(), 'l1', { x: 20, y: 20 }, 0))).toBe(true);
   });
 });

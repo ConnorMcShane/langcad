@@ -423,6 +423,12 @@ async function roundFirst(page: Page, corners: Pt[], radius: string): Promise<vo
 }
 
 /** Sizes the distance between two parallel sides: picks the two sides, places the label, then types the value in the box. */
+/** The offset relation of the sketch, if there is one. */
+async function offsetOf(page: Page) {
+  const s = await snapshot(page);
+  return s!.constraints.find((c) => c.constraint.kind === 'offset') as (SketchCon & { constraint: { pairs?: unknown[] } }) | undefined;
+}
+
 async function sizeBetweenSides(page: Page, first: Pt, second: Pt, label: Pt, value: string): Promise<void> {
   await page.keyboard.press('d');
   await clickSketchPlane(page, first);
@@ -549,41 +555,44 @@ async function newLineYs(page: Page, beforeIds: string[]): Promise<number[]> {
   return ys.map((y) => Math.round(y * 1e4) / 1e4);
 }
 
-test('offset: the bottom side 5 mm inwards is parallel to it, its distance is edited afterwards and moves the copy, undo is one step, and it survives a save and a reload', async ({ page }) => {
+test('offset: a closed square offset from one side is its outline: 5 mm inwards is four copies with one distance, edited to 8 mm, undo is one step, and it survives a save and a reload', async ({ page }) => {
   const errors = await open(page);
   await drawSquare(page);
-  // Fix the bottom-left corner: otherwise the solver may slide the whole unfixed square to keep the new distance.
+  // Fix the bottom-left corner and size both pairs of sides: otherwise the solver stretches the free sides when the
+  // distance changes. The bottom side is picked at x = -22, clear of the height size's extension lines at x = -10.
   await page.keyboard.press('z');
   await clickSketchPlane(page, { x: -30, y: -20 });
   await page.keyboard.press('Escape');
+  await sizeBetweenSides(page, { x: -30, y: 0 }, { x: 10, y: -5 }, { x: -50, y: -5 }, '40 mm');
+  await sizeBetweenSides(page, { x: -22, y: -20 }, { x: -15, y: 20 }, { x: -10, y: -35 }, '40 mm');
   const drawn = await signature(page);
   const before = (await snapshot(page))!.entities.filter((e) => e.kind === 'line').map((e) => e.id);
 
-  await page.keyboard.press('b');
+  await page.keyboard.press('Shift+O');
   await expect.poll(() => page.evaluate(() => (window as unknown as LocalWindow).__sketchMode.tool())).toBe('offset');
-  await clickSketchPlane(page, { x: -10, y: -20 });
-  const inside = await sketchPixel(page, { x: -10, y: -12 });
+  await clickSketchPlane(page, { x: -22, y: -20 });
+  const inside = await sketchPixel(page, { x: -22, y: -12 });
   await page.mouse.move(inside.x, inside.y, { steps: 3 });
   await page.keyboard.type('5');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Escape');
   await expect.poll(() => signature(page)).not.toBe(drawn);
-  await expect.poll(async () => (await newLineYs(page, before)).sort((a, b) => a - b)).toEqual([-15, -15]);
+  // The four copy lines: the bottom and top copies at y = -15 and 15, each with two ends.
+  await expect.poll(async () => (await newLineYs(page, before)).sort((a, b) => a - b)).toEqual([-15, -15, -15, -15, 15, 15, 15, 15]);
 
-  // One visible distance, linked to the original: parallel, and the distance between the two lines.
-  const s = (await snapshot(page))!;
-  const dist = s.constraints.find((c) => c.constraint.kind === 'distanceBetweenLines' && c.constraint.value?.expr === '5 mm');
-  expect(dist).toBeDefined();
-  expect(s.constraints.some((c) => c.constraint.kind === 'parallel')).toBe(true);
+  // One offset relation holds the four pairs and one distance.
+  const off = (await offsetOf(page))!;
+  expect(off.constraint.value?.expr).toBe('5 mm');
+  expect((off.constraint as { pairs: unknown[] }).pairs).toHaveLength(4);
 
   // One undo step takes the offset away, and redo brings it back.
   await page.getByTestId('undo-button').click();
   await expect.poll(() => signature(page)).toBe(drawn);
   await page.getByTestId('redo-button').click();
-  await expect.poll(() => newLineYs(page, before)).toHaveLength(2);
+  await expect.poll(() => newLineYs(page, before)).toHaveLength(8);
 
-  // The distance is edited afterwards: the copy moves with it.
-  await page.locator(`.sk-dim[data-constraint="${dist!.id}"]`).dblclick();
+  // The distance is edited afterwards: all four copies move with it.
+  await page.locator(`.sk-dim[data-constraint="${off.id}"]`).dblclick();
   const box = page.getByTestId('sketch-dimension-input');
   await expect(box).toBeVisible();
   await box.focus();
@@ -591,7 +600,7 @@ test('offset: the bottom side 5 mm inwards is parallel to it, its distance is ed
   await page.keyboard.type('8 mm');
   await page.keyboard.press('Enter');
   await expect(box).toHaveCount(0);
-  await expect.poll(async () => (await newLineYs(page, before)).sort((a, b) => a - b)).toEqual([-12, -12]);
+  await expect.poll(async () => (await newLineYs(page, before)).sort((a, b) => a - b)).toEqual([-12, -12, -12, -12, 12, 12, 12, 12]);
 
   await page.keyboard.press('Escape');
   await page.getByTestId('sketch-finish').click();
@@ -600,11 +609,11 @@ test('offset: the bottom side 5 mm inwards is parallel to it, its distance is ed
   await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
   await page.reload();
   await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
-  // The saved sketch reopens with its copy at 8 mm, still parallel to the bottom side.
+  // The saved sketch reopens with its copies at 8 mm.
   await page.locator('[data-testid^="feature-select-"]', { hasText: 'Sketch 1' }).dblclick();
   await expect(page.getByTestId('sketch-box')).toBeVisible();
-  await expect.poll(async () => (await snapshot(page))!.constraints.some((c) => c.constraint.kind === 'distanceBetweenLines' && c.constraint.value?.expr === '8 mm')).toBe(true);
-  await expect.poll(async () => (await newLineYs(page, before)).sort((a, b) => a - b)).toEqual([-12, -12]);
+  await expect.poll(async () => (await offsetOf(page))?.constraint.value?.expr).toBe('8 mm');
+  await expect.poll(async () => (await newLineYs(page, before)).sort((a, b) => a - b)).toEqual([-12, -12, -12, -12, 12, 12, 12, 12]);
   await page.getByTestId('sketch-cancel').click();
   expect(errors).toEqual([]);
 });
