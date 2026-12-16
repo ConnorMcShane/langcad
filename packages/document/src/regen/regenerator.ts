@@ -126,6 +126,16 @@ function featureDefinition(f: Feature): Record<string, unknown> {
   const { name: _name, comment: _comment, ...rest } = f as Feature & { name: string; comment?: string };
   void _name;
   void _comment;
+  // P3-03b: where a size's label sits is presentation. Leaving it out keeps a label-only change from rebuilding the sketch
+  // or anything that depends on it.
+  if (f.kind === 'sketch') {
+    const constraints = f.constraints.map((c) => {
+      const { labelOffset: _label, ...kept } = c;
+      void _label;
+      return kept;
+    });
+    return { ...rest, constraints } as Record<string, unknown>;
+  }
   return rest as Record<string, unknown>;
 }
 

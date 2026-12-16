@@ -102,6 +102,8 @@ export interface SketchHost {
   dragEnd(): SubmitResult;
   /** Replaces the expression of a dimensional constraint, for example "40 mm" or "width / 2". */
   editDimension(constraintId: Id, expr: string): SubmitResult;
+  /** P3-03b. Moves a size's label by delta (sketch mm), as one ticket. A label is presentation: no size or solid changes. */
+  moveLabel(constraintId: Id, delta: Vec2): SubmitResult;
   /** The named values a size may read (parameters of the document). Optional: a host without parameters leaves it out. */
   sizeScope?(): SizeScope;
   /** Deletes entities and constraints as one ticket. Entities that depend on a deleted point go with it. */

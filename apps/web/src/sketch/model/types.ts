@@ -63,6 +63,8 @@ export interface SketchConstraint {
   /** `false` keeps the constraint as a reference: it is shown but not sent to the solver. */
   readonly enabled: boolean;
   readonly constraint: SketchConstraintKind;
+  /** P3-03b. Where a size's label sits, as an offset in sketch mm from its default place. Presentation only. */
+  readonly labelOffset?: { readonly dx: number; readonly dy: number };
 }
 
 /**

@@ -42,7 +42,7 @@ function setup(tool: string) {
   return { host, session };
 }
 
-function constraints(host: MemorySketchHost): SketchConstraint[] {
+function constraints(host: MemorySketchHost): readonly SketchConstraint[] {
   return host.snapshot().constraints;
 }
 

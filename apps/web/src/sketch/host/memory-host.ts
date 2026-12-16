@@ -163,6 +163,18 @@ export class MemorySketchHost implements SketchHost {
     });
   }
 
+  moveLabel(constraintId: Id, delta: Vec2): SubmitResult {
+    return this.submit({
+      check: (m) => (m.constraints.some((x) => x.id === constraintId && 'value' in x.constraint) ? null : `No dimension ${constraintId}.`),
+      apply: (m) => ({
+        entities: m.entities,
+        constraints: m.constraints.map((x) =>
+          x.id === constraintId ? { ...x, labelOffset: { dx: (x.labelOffset?.dx ?? 0) + delta.x, dy: (x.labelOffset?.dy ?? 0) + delta.y } } : x,
+        ),
+      }),
+    });
+  }
+
   editDimension(constraintId: Id, expr: string): SubmitResult {
     // The value is read by the document's expression language, in the unit of the dimension. The dev host has no parameters.
     const unitOf = (m: Model): 'mm' | 'deg' | null => {

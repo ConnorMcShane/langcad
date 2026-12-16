@@ -202,6 +202,22 @@ export class DocumentSketchHost implements SketchHost {
     return sizeScopeOf(s.document, s.paramValues, s.paramIssues);
   }
 
+  moveLabel(constraintId: Id, delta: Vec2): SubmitResult {
+    if (this.disposed) return { ok: false, error: 'The sketch is closed.' };
+    // A drag that did not move makes no ticket, so it adds no undo step.
+    if (delta.x === 0 && delta.y === 0) return { ok: true, ticket: this.acceptedTicket() };
+    return this.submit(
+      'edit',
+      (m) => (m.constraints.some((x) => x.id === constraintId && 'value' in x.constraint) ? null : `No dimension ${constraintId} in the sketch.`),
+      (m) => ({
+        entities: m.entities,
+        constraints: m.constraints.map((x) =>
+          x.id === constraintId ? { ...x, labelOffset: { dx: (x.labelOffset?.dx ?? 0) + delta.x, dy: (x.labelOffset?.dy ?? 0) + delta.y } } : x,
+        ),
+      }),
+    );
+  }
+
   editDimension(constraintId: Id, expr: string): SubmitResult {
     const unitOf = (m: SketchModel) => {
       const c = m.constraints.find((x) => x.id === constraintId);
