@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { ToolGroupId, ToolInfo } from '../tools/catalog';
+import type { ToolInfo } from '../tools/catalog';
 import type { ToolKind } from '../tools/types';
 import { SketchToolIcon } from './SketchIcons';
 
 export interface SketchMethodMenuProps {
-  readonly groupId: ToolGroupId;
+  readonly groupId: string;
   readonly groupLabel: string;
   readonly methods: readonly ToolInfo[];
   /** The method the group's main button shows. It is checked in the menu. */
-  readonly current: ToolKind;
+  readonly current: ToolKind | null;
   readonly anchor: RefObject<HTMLButtonElement | null>;
   /** Which item takes focus when the menu opens. */
   readonly focusOn: 'pointer' | 'first' | 'last' | 'checked';
@@ -144,11 +144,15 @@ export function SketchMethodMenu({ groupId, groupLabel, methods, current, anchor
           className="sk-menu-item"
           data-testid={`sketch-method-${m.kind}`}
           data-kind={m.kind}
+          aria-keyshortcuts={m.shortcut}
           onClick={() => onChoose(m)}
         >
           <SketchToolIcon kind={m.kind} />
+          <svg className="sk-menu-tick" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+            {m.kind === current ? <path d="M2 6.5 4.8 9 10 3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /> : null}
+          </svg>
           <span className="sk-menu-name">{m.label}</span>
-          <kbd className="sk-menu-key">{m.shortcut}</kbd>
+          <kbd className="sk-menu-key" aria-hidden="true">{m.shortcut}</kbd>
         </button>
       ))}
     </div>,

@@ -200,12 +200,14 @@ export class SketchSession {
   }
 
   setMode(mode: SketchMode): void {
-    this.tool = mode === 'select' ? null : createTool(mode, { ids: this.ids, sketch: () => this.resolved() });
+    this.tool = mode === 'select' ? null : this.makeTool(mode);
     this.mode = mode;
     this.error = null;
     this.notice = null;
     this.toolTickets = [];
     this.dragPoint = null;
+    // A constraint method chosen with geometry selected takes the selection as its picks.
+    if (this.tool?.preselect && this.selection.length > 0) this.applyResult(this.tool.preselect(this.selection));
     this.notifyIfChanged();
   }
 
@@ -423,7 +425,13 @@ export class SketchSession {
     if (result.commit) {
       const c = result.commit;
       if (c.kind === 'add') this.noticeFor(c.batch);
-      const r = c.kind === 'add' ? this.host.addEntities(c.batch) : this.host.setConstruction(c.ids, c.value);
+      const r =
+        c.kind === 'add'
+          ? this.host.addEntities(c.batch)
+          : c.kind === 'edit'
+            ? this.host.editDimension(c.id, c.expr)
+            : this.host.setConstruction(c.ids, c.value);
+      if (r.ok && c.kind === 'edit') this.sizeChanged = true;
       if (r.ok && c.kind === 'add' && c.batch.constraints.some((k) => DIMENSIONAL.has(k.constraint.kind))) this.sizeChanged = true;
       this.track(r, true);
     }
@@ -471,11 +479,19 @@ export class SketchSession {
     const builtOn = this.toolTickets.includes(ticket);
     if (builtOn && this.tool) {
       const mode = this.mode;
-      this.tool = createTool(mode as ToolKind, { ids: this.ids, sketch: () => this.resolved() });
+      this.tool = this.makeTool(mode as ToolKind);
       this.toolTickets = [];
     }
     this.error = outcome.error;
     this.notifyIfChanged();
+  }
+
+  private makeTool(mode: ToolKind) {
+    return createTool(mode, {
+      ids: this.ids,
+      sketch: () => this.resolved(),
+      constraints: () => this.host.snapshot().constraints,
+    });
   }
 
   private hostReport(result: HostResult): void {
