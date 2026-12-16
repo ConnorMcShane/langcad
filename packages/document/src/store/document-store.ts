@@ -204,8 +204,10 @@ export class DocumentStore {
 
   /** The document with each sketch's solved points and radii written into its entities, when its solution moved. */
   private async withSolvedSketches(next: ModelDocument): Promise<ModelDocument> {
+    // Only the sketches that exist now can move. An edit that adds the first sketches (the sample part) has none to write
+    // back, so it commits at once, with no solver round trip ahead of the commit.
     if (next.parameters === this.history.doc.parameters) return next;
-    if (!next.features.some((f) => f.kind === 'sketch')) return next;
+    if (!this.history.doc.features.some((f) => f.kind === 'sketch')) return next;
     const gen = ++this.writeBackGen;
     const run = await this.regen.regenerate(next, {
       generation: gen,

@@ -8,6 +8,20 @@ import { DocumentStore } from '../src/store/document-store';
 import { Regenerator, type RegenResult } from '../src/regen';
 import { serializeProject } from '../src/persistence/envelope';
 import { sampleDocument } from '../src/testing/fixtures';
+import type { SketchSolver, SolveOptions, SolveRequest, SolveResult } from '../src/contracts/solver';
+
+/** Counts the solver calls a store makes: the write-back's dry run and the commit's own regeneration each solve a sketch. */
+class CountingSolver implements SketchSolver {
+  calls = 0;
+  constructor(private readonly inner: SketchSolver) {}
+  solve(request: SolveRequest, options?: SolveOptions): Promise<SolveResult> {
+    this.calls++;
+    return this.inner.solve(request, options);
+  }
+  dispose(): Promise<void> {
+    return this.inner.dispose();
+  }
+}
 import { emptyDocument } from '../src/samples/block-part';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
@@ -63,6 +77,22 @@ function at(doc: ModelDocument, id: string): { x: number; y: number } {
 }
 
 describe('P3-03b persistence: a parameter edit stores the solved sketch', () => {
+  it('an edit that adds the first sketch writes nothing back: one solve, the commit regeneration', async () => {
+    const solver = new CountingSolver(new FakeSolver());
+    const store = new DocumentStore({ kernel: new FakeKernel(), solver, document: emptyDocument('doc-p3-03b-first', 'first') });
+    await store.apply('Add plate', 'user', () => plateWithSizedHole('gap'));
+    expect(solver.calls).toBe(1);
+  });
+
+  it('an edit on a document with a sketch solves it twice: the write-back dry run, then the commit', async () => {
+    const solver = new CountingSolver(new FakeSolver());
+    const store = new DocumentStore({ kernel: new FakeKernel(), solver, document: plateWithSizedHole('gap') });
+    await store.load(serializeProject(plateWithSizedHole('gap'), '2026-01-01T00:00:00.000Z'));
+    solver.calls = 0;
+    await store.apply('Set gap', 'user', setGap('20 mm'));
+    expect(solver.calls).toBe(2);
+  });
+
   it('the gap 12 -> 20 with the sketch closed: the stored plate keeps its corners and the hole sits 20 mm from the edge', async () => {
     const store = await opened(plateWithSizedHole('gap'));
     await store.apply('Set gap', 'user', setGap('20 mm'));
