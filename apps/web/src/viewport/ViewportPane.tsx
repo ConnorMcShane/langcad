@@ -20,7 +20,9 @@ import { SceneViewport } from './scene-viewport';
 import { sectionPlaneFor } from './section-settings';
 import { attachViewport, detachViewport } from './viewport-registry';
 import { attachRegionView } from './sketch-regions-view';
+import { attachPointView } from './sketch-points-view';
 import { regionsStore } from '../sketch-regions';
+import { pointPickStore } from '../sketch-points/point-pick';
 
 /** Developer hook for end-to-end tests. Exposed in development builds only. */
 function installDebugHook(viewport: SceneViewport): () => void {
@@ -98,6 +100,7 @@ export function ViewportPane() {
     sketchMode.attach(vp, host);
     const canvas = host.querySelector('canvas');
     const detachRegions = canvas ? attachRegionView(vp, canvas, regionsStore) : () => undefined;
+    const detachPoints = canvas ? attachPointView(vp, canvas, pointPickStore, regionsStore) : () => undefined;
     const unsubscribeGrid = vp.onGridSpacing(setGridSpacing);
     setViewport(vp);
     const removeDebugHook = import.meta.env.DEV ? installDebugHook(vp) : () => undefined;
@@ -106,6 +109,7 @@ export function ViewportPane() {
       unsubscribeGrid();
       sketchMode.detach(vp);
       detachRegions();
+      detachPoints();
       detachViewport(vp);
       setViewport(null);
       vp.dispose();

@@ -11,8 +11,24 @@ import type { FilterKind, SelectionFilter } from '../../model/selection';
 /** The kind of item a dialog's viewport picks: edges for fillet and chamfer, faces for shell, none for the rest. */
 export function pickKindOf(kind: string): PickKind | null {
   if (kind === 'fillet' || kind === 'chamfer') return 'edge';
-  if (kind === 'shell') return 'face';
+  if (kind === 'shell' || kind === 'pattern' || kind === 'mirror') return 'face';
   return null;
+}
+
+/**
+ * Changes what the viewport picks while a dialog is open, without closing it: only faces, or only edges. The filter is
+ * restored when the dialog closes. Pass null to stop picking, so the viewport selects as usual.
+ */
+export function setDialogPickKind(kind: PickKind | null): void {
+  const s = workspaceStore.getState();
+  if (kind === null) {
+    s.setPickKind(null);
+    s.setDialogPicks([]);
+    return;
+  }
+  if (!savedFilter) savedFilter = { ...s.selectionFilter };
+  workspaceStore.setState({ selectionFilter: { face: kind === 'face', edge: kind === 'edge', vertex: false, body: false } });
+  s.setPickKind(kind);
 }
 
 let savedFilter: SelectionFilter | null = null;

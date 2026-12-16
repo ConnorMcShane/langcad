@@ -352,6 +352,53 @@ export class SceneViewport {
     return { origin: [origin.x, origin.y, origin.z], direction: [direction.x, direction.y, direction.z] };
   }
 
+  /**
+   * Moves the view sideways, without turning it or changing its distance, so that the bodies lie right of `leftPx` (a
+   * dialog covers the left of the view). Does nothing when they already do, or when there are no bodies. Returns true
+   * when a move was started. Used when a dialog that picks points or faces opens, so what it needs is not covered.
+   */
+  clearLeftOf(leftPx: number): boolean {
+    if (this.disposed) return false;
+    let min: [number, number, number] | null = null;
+    let max: [number, number, number] | null = null;
+    for (const rec of this.bodies.values()) {
+      const b = boundsOf(rec.mesh);
+      if (!b) continue;
+      if (!min || !max) {
+        min = [...b.min] as [number, number, number];
+        max = [...b.max] as [number, number, number];
+      } else {
+        for (let k = 0; k < 3; k++) {
+          min[k] = Math.min(min[k]!, b.min[k]!);
+          max[k] = Math.max(max[k]!, b.max[k]!);
+        }
+      }
+    }
+    if (!min || !max) return false;
+    this.applyCamera();
+    let minX = Infinity;
+    let maxX = -Infinity;
+    for (const x of [min[0], max[0]]) for (const y of [min[1], max[1]]) for (const z of [min[2], max[2]]) {
+      const p = this.projectToCanvas([x, y, z]);
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+    }
+    if (minX >= leftPx + 12) return false;
+    const desired = leftPx + (this.width - leftPx) / 2;
+    const dpx = desired - (minX + maxX) / 2;
+    // Screen right is the camera's local x. Moving the target left moves the content right.
+    const right = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    const step = dpx * this.worldPerPixel;
+    const state = this.rig.state;
+    const target: [number, number, number] = [
+      state.target[0] - right.x * step,
+      state.target[1] - right.y * step,
+      state.target[2] - right.z * step,
+    ];
+    this.animateCameraTo({ ...state, target: target as typeof state.target });
+    return true;
+  }
+
   /** Schedules a frame. Overlays call this after their content changes. */
   invalidateFrame(): void {
     this.invalidate();

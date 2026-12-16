@@ -9,6 +9,7 @@ import type { Id, SketchEntity } from '../sketch/model/types';
 import { resolveSketch } from '../sketch/geometry/resolve';
 import { sampleCurve } from '../sketch/geometry/curves';
 import type { Vec2 } from '../sketch/geometry/vec2';
+import { separatePoints } from '../sketch-points/separate-points';
 
 export type Vec3 = readonly [number, number, number];
 
@@ -25,6 +26,13 @@ export interface DisplayRegion {
   readonly area: number;
 }
 
+/** A point entity of a finished sketch (not construction), at its solved position in plane-local millimetres. */
+export interface DisplayPoint {
+  readonly id: Id;
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface DisplaySketch {
   readonly sketchId: Id;
   readonly name: string;
@@ -32,6 +40,8 @@ export interface DisplaySketch {
   /** Every visible curve as a polyline in plane-local millimetres (construction geometry is left out). */
   readonly curves: readonly (readonly Vec2[])[];
   readonly regions: readonly DisplayRegion[];
+  /** The separate point entities a hole can be drilled at (not the end points of a curve), in entity order. */
+  readonly points: readonly DisplayPoint[];
 }
 
 type LoopPieceCurve = DetectedRegion['outer']['pieces'][number]['curve'];
@@ -109,7 +119,12 @@ export function buildDisplaySketch(input: { sketchId: Id; name: string; entities
     holes: r.holes.map((h) => loopPolygon(h.pieces)),
     area: r.area,
   }));
-  return { sketchId, name, frame: frameVectors(output.frame), curves, regions };
+  const points: DisplayPoint[] = [];
+  for (const e of separatePoints(entities)) {
+    const at = output.points?.[e.id];
+    if (at) points.push({ id: e.id, x: at.x, y: at.y });
+  }
+  return { sketchId, name, frame: frameVectors(output.frame), curves, regions, points };
 }
 
 function inside(poly: readonly Vec2[], p: Vec2): boolean {
