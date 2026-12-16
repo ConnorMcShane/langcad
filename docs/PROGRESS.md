@@ -2,7 +2,7 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-**Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:35. Not yet possible in the app: saving. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (paused, agent `a037e882fdd6a02b0`, uncommitted work in its worktree). The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
+**Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:35. Not yet possible in the app: saving. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 12:00, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
 ## In flight (2026-12-15, resumed 23:15)
 
@@ -12,7 +12,6 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 |---|---|---|---|
 | P2-05 top toolbar, features list, parts (includes P2-02b) | `p2-02b-feature-visuals` 15c03f8 | author `a8cea2d239bab394b`, reviewer running | full check passed; in review. First of the four to merge. Required before merging (orchestrator): production.spec.ts only checks that no error is shown, which is true before anything is built; it must require the built body and its width of 40, then 50 mm. Also tidy the dialog header (title and buttons on one line) and show "Pick at least one edge" only after an attempt to finish |
 | P3-08 finished sketches visible in 3D, regions picked by clicking, then named sizes in dimensions | `p3-08-regions` | author `a435ce95411636355` | started. P3-02 merged 6ebb5e0 without an independent review, to get it to the user sooner; review it together with P3-08 |
-| DEV-01 plan page at /dev/, drawn from docs/PLAN.md | `dev-01-plan-page` | `af3d090ab4d8a50f0` | building |
 | P3-05 and P3-06 Dimension tool, sketch toolbar, 11 constraint tools | `p3-05-dimension-toolbar` 55bfd42 | reviewer `a5cbe9becc387f59f`; author `a803a81febc3e8a81` | all findings fixed; short re-check. Merges after P2-05. Parameter names in sizes are part of P3-02 |
 | P2-03b save, open, recover | `p2-03b-save-open` 326bf20 | author `a037e882fdd6a02b0`, then reviewer `ab58a39399f816d2e` | fixing the review, four high findings: one click deleted all copies, an old model shown as Saved, edits lost during a switch, Delete focused by default. Not to be merged before a re-check |
 
