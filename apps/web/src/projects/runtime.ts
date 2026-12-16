@@ -4,6 +4,7 @@ import { CURRENT_PROJECT_STORAGE_KEY, PROJECT_DATABASE_NAME, STORAGE_PREFIX } fr
 import { bindPageLifecycle, browserStorageManager, browserWriterLocks, createIndexedDbRepository, systemClock } from '@cad/persistence';
 import { modelling } from '../modelling/runtime';
 import { ProjectController } from './project-controller';
+import { sketchMode } from '../sketch-mode';
 
 const SEEN_COPIES_STORAGE_PREFIX = `${STORAGE_PREFIX}.seen-copies.v1`;
 
@@ -79,6 +80,12 @@ function seenCopiesKey() {
 
 export const projects = new ProjectController({
   modelling,
+  // An unfinished sketch with work in it is not in the document. The project layer asks before it is dropped.
+  sketch: {
+    unfinished: () => (sketchMode.snapshot()?.entities.length ?? 0) > 0,
+    finish: () => sketchMode.finish(),
+    discard: () => sketchMode.cancel(),
+  },
   createRepository: async (onNotice) => {
     // The storage fault hook is a test seam: it is not in the production build (import.meta.env.DEV is false there).
     const wrapRecovery = import.meta.env.DEV ? (await import('./fault-hook')).wrapRecoveryForFaults : undefined;

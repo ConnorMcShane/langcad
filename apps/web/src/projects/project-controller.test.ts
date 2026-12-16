@@ -48,6 +48,39 @@ interface TabOptions {
   createRepository?: (base: ProjectRepository) => Promise<Outcome<ProjectRepository>>;
   /** The synchronous journal limit, in characters. Default: the controller's. */
   journalLimit?: number;
+  /** A sketch in progress: its work is not in the document until it is finished. */
+  sketch?: FakeSketch;
+}
+
+/** The fake of the sketch host: open with work, finishing may fail, and each call is counted. */
+interface FakeSketch {
+  open: boolean;
+  finishOk: boolean;
+  finished: number;
+  discarded: number;
+  unfinished(): boolean;
+  finish(): Promise<boolean>;
+  discard(): void;
+}
+
+function fakeSketch(open = false, finishOk = true): FakeSketch {
+  const sketch: FakeSketch = {
+    open,
+    finishOk,
+    finished: 0,
+    discarded: 0,
+    unfinished: () => sketch.open,
+    finish: async () => {
+      sketch.finished++;
+      if (sketch.finishOk) sketch.open = false;
+      return sketch.finishOk;
+    },
+    discard: () => {
+      sketch.discarded++;
+      sketch.open = false;
+    },
+  };
+  return sketch;
 }
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {
@@ -142,6 +175,7 @@ function tab(shared: Shared, options: TabOptions = {}): Tab {
     },
     locks: shared.locks,
     clock: shared.clock,
+    ...(options.sketch ? { sketch: options.sketch } : {}),
     lastProject: {
       get: () => shared.last.get(LAST_KEY) ?? null,
       set: (id) => shared.last.set(LAST_KEY, id),
@@ -778,5 +812,102 @@ describe('review: copies, the saved file, switching, storage and files', () => {
     await expectSavedHonest(t);
     await t.controller.deleteProject(one);
     await expectSavedHonest(t);
+  });
+});
+
+describe('review: an unfinished sketch', () => {
+  it('is not in the saved file: saving keeps the finished model, and the status stays Saved', async () => {
+    const shared = newShared();
+    const sketch = fakeSketch(true);
+    const t = tab(shared, { sketch });
+    await t.controller.start();
+    await edit(t, 'Finished');
+    await t.controller.save();
+    expect(t.controller.state.status.text).toBe('Saved');
+    expect(t.controller.isDirty()).toBe(false);
+    const stored = await shared.repo.repository.open(t.controller.state.projectId!);
+    expect(stored.ok && stored.value.saved.status === 'ok' && stored.value.saved.text.includes('Finished')).toBe(true);
+    expect(sketch.open).toBe(true);
+  });
+
+  it('asks before a switch drops it, and cancelling keeps the sketch and the project', async () => {
+    const shared = newShared();
+    const sketch = fakeSketch(true);
+    const t = tab(shared, { sketch });
+    await t.controller.start();
+    const id = t.controller.state.projectId;
+    await t.controller.newProject();
+    expect(t.controller.state.dialog?.kind).toBe('sketch');
+    expect(t.controller.state.projectId).toBe(id);
+    await t.controller.resolveSketch('cancel');
+    expect(t.controller.state.dialog).toBeNull();
+    expect(t.controller.state.projectId).toBe(id);
+    expect(sketch.open).toBe(true);
+    expect(sketch.discarded + sketch.finished).toBe(0);
+  });
+
+  it('finish: the sketch is finished first, then the switch goes on', async () => {
+    const shared = newShared();
+    const sketch = fakeSketch(true);
+    const t = tab(shared, { sketch });
+    await t.controller.start();
+    const id = t.controller.state.projectId;
+    await t.controller.newProject();
+    await t.controller.resolveSketch('finish');
+    expect(sketch.finished).toBe(1);
+    expect(t.controller.state.projectId).not.toBe(id);
+    expect(t.controller.state.dialog).toBeNull();
+  });
+
+  it('discard: the sketch is dropped only after the user chose it, then the switch goes on', async () => {
+    const shared = newShared();
+    const sketch = fakeSketch(true);
+    const t = tab(shared, { sketch });
+    await t.controller.start();
+    const id = t.controller.state.projectId;
+    await t.controller.newProject();
+    expect(sketch.discarded).toBe(0);
+    await t.controller.resolveSketch('discard');
+    expect(sketch.discarded).toBe(1);
+    expect(t.controller.state.projectId).not.toBe(id);
+  });
+
+  it('a sketch that cannot be finished stops the switch and says why', async () => {
+    const shared = newShared();
+    const sketch = fakeSketch(true, false);
+    const t = tab(shared, { sketch });
+    await t.controller.start();
+    const id = t.controller.state.projectId;
+    await t.controller.newProject();
+    await t.controller.resolveSketch('finish');
+    expect(t.controller.state.projectId).toBe(id);
+    expect(sketch.open).toBe(true);
+    expect(t.controller.state.notices.some((n) => /could not be finished/.test(n.text))).toBe(true);
+  });
+
+  it('a reload with an unfinished sketch is a risk; a closed sketch is not', async () => {
+    const shared = newShared();
+    const sketch = fakeSketch(true);
+    const t = tab(shared, { sketch });
+    await t.controller.start();
+    expect(t.controller.leaveRisk()).toBe(true);
+    sketch.open = false;
+    expect(t.controller.leaveRisk()).toBe(false);
+  });
+
+  it('with an unsaved document too, the sketch is asked about first, then the unsaved work', async () => {
+    const shared = newShared();
+    const sketch = fakeSketch(true);
+    const t = tab(shared, { sketch });
+    await t.controller.start();
+    const id = t.controller.state.projectId;
+    await edit(t, 'Dirty');
+    await t.controller.newProject();
+    expect(t.controller.state.dialog?.kind).toBe('sketch');
+    await t.controller.resolveSketch('discard');
+    expect(t.controller.state.dialog?.kind).toBe('unsaved');
+    expect(t.controller.state.projectId).toBe(id);
+    await t.controller.resolveUnsaved('keep');
+    expect(t.controller.state.projectId).not.toBe(id);
   });
 });

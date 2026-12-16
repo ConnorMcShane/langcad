@@ -63,7 +63,9 @@ export type DialogState =
   | { readonly kind: 'history'; readonly target: Target | null }
   | { readonly kind: 'delete'; readonly id: string; readonly name: string; readonly current: boolean; readonly back: 'open' | null }
   /** Deleting one unsaved copy, with its time in the question. */
-  | { readonly kind: 'delete-copy'; readonly copyId: string; readonly name: string; readonly savedAt: string };
+  | { readonly kind: 'delete-copy'; readonly copyId: string; readonly name: string; readonly savedAt: string }
+  /** An unfinished sketch has work that is not in the document. Asked before a switch drops it. */
+  | { readonly kind: 'sketch'; readonly target: Target };
 
 export type NoticeAction = 'retry' | 'make-copy' | 'download' | 'new' | 'open' | 'review-copies' | 'edit-here';
 
@@ -140,6 +142,11 @@ export interface ProjectDeps {
   readonly storage?: StorageManagerLike;
   /** Starts a file download. */
   readonly download: (filename: string, text: string) => void;
+  /**
+   * The sketch in progress, if any. Its work is not in the document until it is finished, so a switch, a new project
+   * or a reload would drop it: the user is asked first.
+   */
+  readonly sketch?: { unfinished(): boolean; finish(): Promise<boolean>; discard(): void };
   /** Connects the page's leave and hide events to an autosave controller. Returns the function that removes them. */
   readonly bindLifecycle?: (controller: AutosaveController) => () => void;
   /** Extension for project files. Defaults to the configured one. */
@@ -214,6 +221,11 @@ export class ProjectController {
     return this.store.getState();
   }
 
+  /** True when the page would lose work if it closed: an unfinished sketch with work in it (not in the document yet). */
+  private sketchUnfinished(): boolean {
+    return this.deps.sketch?.unfinished() ?? false;
+  }
+
   /**
    * True when the document differs from the saved project file, or no file is saved. A revision that matches the
    * baseline is not enough: the model must also equal the stored file's checksum (see matchesSavedFile).
@@ -234,6 +246,7 @@ export class ProjectController {
    * whose autosave is stored elsewhere does not warn.
    */
   leaveRisk(): boolean {
+    if (this.sketchUnfinished()) return true;
     const cur = this.current;
     if (cur?.controller) {
       cur.controller.journalNow();
@@ -352,6 +365,7 @@ export class ProjectController {
   /** New project. Asks first when the current project has unsaved changes. */
   newProject(): Promise<void> {
     return this.run(async () => {
+      if (await this.askAboutSketch({ kind: 'new' })) return;
       if (this.refusedByOpenDialog()) return;
       if (await this.askBeforeSwitch({ kind: 'new' })) return;
       await this.switchTo({ kind: 'new' });
@@ -365,6 +379,7 @@ export class ProjectController {
         this.patch({ dialog: null });
         return;
       }
+      if (await this.askAboutSketch({ kind: 'open', id })) return;
       if (this.refusedByOpenDialog()) return;
       if (await this.askBeforeSwitch({ kind: 'open', id })) return;
       await this.switchTo({ kind: 'open', id });
@@ -384,6 +399,7 @@ export class ProjectController {
         this.notify('error', operationMessage(parsed.error), []);
         return;
       }
+      if (await this.askAboutSketch({ kind: 'file', text })) return;
       if (this.refusedByOpenDialog()) return;
       if (await this.askBeforeSwitch({ kind: 'file', text })) return;
       await this.switchTo({ kind: 'file', text });
@@ -879,6 +895,45 @@ export class ProjectController {
       const status = await requestPersistentStorage(this.deps.storage);
       this.patch({ persistence: status.ok ? status.value : 'unknown' });
     }
+  }
+
+  /**
+   * Asks before a switch drops an unfinished sketch. Returns true when the question is shown (the caller stops).
+   * The question offers finishing the sketch (one undo step, then the switch goes on), discarding it, or cancelling.
+   */
+  private async askAboutSketch(target: Target): Promise<boolean> {
+    if (!this.sketchUnfinished()) return false;
+    this.pendingTarget = target;
+    this.patch({ dialog: { kind: 'sketch', target } });
+    return true;
+  }
+
+  /** Answers the sketch question: finish or discard the sketch, then carry on with the switch that was asked for. */
+  resolveSketch(choice: 'finish' | 'discard' | 'cancel'): Promise<void> {
+    return this.run(async () => {
+      const dialog = this.state.dialog;
+      if (!dialog || dialog.kind !== 'sketch') return;
+      const target = dialog.target;
+      if (choice === 'cancel') {
+        this.pendingTarget = null;
+        this.patch({ dialog: null });
+        return;
+      }
+      if (choice === 'finish') {
+        const finished = (await this.deps.sketch?.finish()) ?? true;
+        if (!finished) {
+          this.notify('error', 'The sketch could not be finished, so nothing was switched. Fix the sketch, or discard it.', []);
+          this.patch({ dialog: null });
+          return;
+        }
+      } else {
+        this.deps.sketch?.discard();
+      }
+      this.patch({ dialog: null });
+      this.pendingTarget = null;
+      if (await this.askBeforeSwitch(target)) return;
+      await this.switchTo(target);
+    });
   }
 
   /**

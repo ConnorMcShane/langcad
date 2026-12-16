@@ -422,6 +422,30 @@ function QuestionDialog() {
     );
   }
 
+  if (dialog.kind === 'sketch') {
+    return (
+      <Frame title="Finish the sketch first?" titleId="question-title" modal testId="sketch-dialog" initialFocus="[data-testid='sketch-question-finish']" onEscape={() => projects.resolveSketch('cancel')}>
+        <div className="dialog-body">
+          <p className="dialog-lead">
+            The sketch in progress is not part of the project yet. Switching now would drop it. Finish it first, discard it, or go back and keep sketching.
+          </p>
+        </div>
+        <footer className="dialog-footer">
+          <button type="button" className="btn" data-testid="sketch-question-keep" onClick={() => projects.resolveSketch('cancel')}>
+            Keep sketching
+          </button>
+          <span className="footer-spacer" />
+          <button type="button" className="btn is-danger" data-testid="sketch-question-discard" onClick={() => void projects.resolveSketch('discard')}>
+            Discard sketch
+          </button>
+          <button type="button" className="btn is-primary" data-testid="sketch-question-finish" onClick={() => void projects.resolveSketch('finish')}>
+            Finish sketch and continue
+          </button>
+        </footer>
+      </Frame>
+    );
+  }
+
   if (dialog.kind === 'delete-copy') {
     return (
       <Frame title="Delete this unsaved copy?" titleId="question-title" modal testId="delete-copy-dialog" initialFocus="[data-testid='delete-copy-cancel']" onEscape={() => projects.closeDialog()}>
