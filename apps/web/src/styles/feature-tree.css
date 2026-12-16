@@ -251,9 +251,10 @@
 /* The row's actions appear over the right end of the row on hover or focus, so the row keeps its height. */
 .feature-row-actions {
   position: absolute;
-  top: calc(var(--row-h) / 2 + 2px);
+  /* Centred by margin, not transform: a transform makes this box the containing block of its tooltip, and a hidden
+     tooltip then widens the panel. The buttons are 22 px high. */
+  top: calc(var(--row-h) / 2 + 2px - 11px);
   right: 4px;
-  transform: translateY(-50%);
   display: flex;
   gap: 0;
   padding-left: 4px;

@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 16:42
+Updated: 2026-12-16 17:33
 
 ## Releases
 
@@ -53,6 +53,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-16 12:28 | Typed sizes no longer get lost |
 | 2026-12-16 16:24 | New layout, click an area to extrude it, finished sketches in 3D |
 | 2026-12-16 16:39 | Sketch on a face of the part, and sizes driven by names |
+| 2026-12-16 17:29 | Named sizes can change while sketching, and extrudes from a face join or cut by themselves |
 
 ## Features
 
@@ -95,10 +96,10 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 |---|---|---|---|
 | Length, distance, radius, diameter and angle | live | R1 | Resizes the shape |
 | Named sizes in dimensions, such as width / 2 | live | R2 | |
-| Point to line, and between parallel lines | building | R4 | |
+| Point to line, and between parallel lines | built | R4 | |
 | Real constraint solver | live | R0 | Used by the sample part |
 | 11 constraint tools with symbols | live | R2 | Coincident, horizontal, vertical, parallel, perpendicular, tangent, equal, midpoint, concentric, symmetric, fix |
-| Collinear and point on curve | planned | R4 | |
+| Collinear and point on curve | building | R4 | |
 | Shows what is free or fully defined | live | R1 | |
 | Explains conflicting constraints | live | R0 | In plain words |
 | Automatic constraint suggestions | planned | R4 | |

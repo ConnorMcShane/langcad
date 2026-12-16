@@ -151,10 +151,13 @@ afterEach(async () => {
 });
 
 function newShared(): Shared {
+  // The clock starts at the time the test files are stamped with, so the copies made later are not older than the file.
+  const clock = new FakeClock();
+  clock.advance(Date.parse('2026-01-01T00:00:00.000Z'));
   return {
     repo: createMemoryRepository(),
     locks: new MemoryWriterLocks(),
-    clock: new FakeClock(),
+    clock,
     last: new Map(),
     downloads: [],
     seen: new Set(),

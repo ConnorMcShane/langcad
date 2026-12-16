@@ -216,6 +216,9 @@ export interface BuiltModel {
   readonly busy: boolean;
 }
 
+/** The label of a sketch's preview (the document-sketch host uses it), so the controller can tell it from a feature dialog's. */
+export const SKETCH_PREVIEW_LABEL = 'Edit sketch';
+
 export interface ModellingController {
   readonly store: StoreApi<ModellingState>;
   getState(): ModellingState;
@@ -579,10 +582,19 @@ export function createModellingController(options: ModellingOptions): ModellingC
     while (ctl.getState().busy) await new Promise<void>((resolve) => waiters.push(resolve));
   };
 
-  /** Runs one document edit as one undo step and reports the outcome as an OpResult. */
-  const op = async (label: string, change: (doc: ModelDocument) => ModelDocument): Promise<OpResult> => {
+  /**
+   * Runs one document edit as one undo step and reports the outcome as an OpResult. While a preview is up, the edit is
+   * refused, and the message names what is open. `overSketch` lets a parameter change through over an open sketch: the
+   * sketch's preview is dropped, the change is applied, and the sketch is sent again so its sizes follow the new value.
+   */
+  const op = async (label: string, change: (doc: ModelDocument) => ModelDocument, overSketch = false): Promise<OpResult> => {
     if (disposed) return { ok: false, code: 'DISPOSED', message: 'The model is closed.' };
-    if (ctl.getState().preview !== null) return { ok: false, code: 'PREVIEW_ACTIVE', message: 'Finish or cancel the dialog first.' };
+    const open = ctl.getState().preview;
+    if (open !== null && !(overSketch && open.label === SKETCH_PREVIEW_LABEL)) {
+      const what = open.label === SKETCH_PREVIEW_LABEL ? 'sketch' : 'feature dialog';
+      return { ok: false, code: 'PREVIEW_ACTIVE', message: `Finish or cancel the open ${what} first.` };
+    }
+    if (open !== null) controller.discardPreview();
     const ok = await call(() => store.apply(label, 'user', change));
     await settled();
     if (ok) return { ok: true };
@@ -735,17 +747,17 @@ export function createModellingController(options: ModellingOptions): ModellingC
 
     async addParameter(name, kind, expr) {
       const id = newParameterId();
-      return op(`Add ${name}`, (doc) => addParameter(doc, { id, name: name.trim(), kind, expr, scope: { kind: 'global' } }));
+      return op(`Add ${name}`, (doc) => addParameter(doc, { id, name: name.trim(), kind, expr, scope: { kind: 'global' } }), true);
     },
 
     async renameParameter(paramId, name) {
       const p = store.document.parameters.find((x) => x.id === paramId);
-      return op(`Rename ${p?.name ?? 'parameter'}`, (doc) => renameParameter(doc, paramId, name.trim()));
+      return op(`Rename ${p?.name ?? 'parameter'}`, (doc) => renameParameter(doc, paramId, name.trim()), true);
     },
 
     async setParameterExpression(paramId, expr) {
       const p = store.document.parameters.find((x) => x.id === paramId);
-      return op(`Set ${p?.name ?? 'parameter'}`, (doc) => setParameterExpr(doc, paramId, expr));
+      return op(`Set ${p?.name ?? 'parameter'}`, (doc) => setParameterExpr(doc, paramId, expr), true);
     },
 
     async deleteParameter(paramId) {
@@ -761,7 +773,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
       if (users.length > 0) {
         return { ok: false, code: 'PARAMETER_IN_USE', message: `${p.name} is used by ${[...new Set(users)].join(', ')}. Remove those uses first.` };
       }
-      return op(`Delete ${p.name}`, (d) => deleteParameter(d, paramId));
+      return op(`Delete ${p.name}`, (d) => deleteParameter(d, paramId), true);
     },
 
     async renameFeature(featureId, name) {
