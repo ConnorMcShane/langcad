@@ -10,7 +10,7 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P2-05 top toolbar, features list, parts (includes P2-02b) | `p2-02b-feature-visuals` 1080e91 | author `a8cea2d239bab394b` | first version seen; changes asked for: one-line parameters, picking from the list in a dialog, plane names in the plane, cause of one failing section test. Then review |
+| P2-05 top toolbar, features list, parts (includes P2-02b) | `p2-02b-feature-visuals` 15c03f8 | author `a8cea2d239bab394b`, reviewer running | full check passed; in review. First of the four to merge |
 | P3-02 sketching in the app | `p3-02-sketch-in-app` df4d57b | author `a435ce95411636355` | only the open sketch is solved while editing, undo queues, view cube fixed. Now: reproduce lost clicks on a slowed page, then the browser path (planes in the viewport, cancel, undo, reopen, dragging, extrude) |
 | P3-05 and P3-06 Dimension tool, sketch toolbar, 11 constraint tools | `p3-05-dimension-toolbar` 0e03c07 | author `a803a81febc3e8a81`, then reviewer `a5cbe9becc387f59f` | fixing the review: duplicate sizes, certain contradictions refused, Enter and Space on buttons, symbols taking clicks |
 | P2-03b save, open, recover | `p2-03b-save-open` 326bf20 | author `a037e882fdd6a02b0`, then reviewer `ab58a39399f816d2e` | fixing the review, four high findings: one click deleted all copies, an old model shown as Saved, edits lost during a switch, Delete focused by default. Not to be merged before a re-check |
