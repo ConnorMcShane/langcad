@@ -505,3 +505,106 @@ test('round first, then one side dragged before any size is typed: the drag hold
   expectVolume(await volume(page), 10 * (4000 - REMOVED_5));
   expect(errors).toEqual([]);
 });
+
+test('a fillet radius typed as a formula is stored as that formula and extrudes to its hand volume; an unknown name is refused in words', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  await page.keyboard.press('f');
+  await clickSketchPlane(page, { x: 10, y: 20 });
+  // A name that does not exist is refused in words, and nothing is made.
+  await page.keyboard.type('nothere * 2');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.sketch-box-message.is-error')).toBeVisible();
+  expect(((await snapshot(page))!.entities).some((e) => e.kind === 'arc')).toBe(false);
+  // A formula is read and stored as typed: 2 * 3 mm.
+  // Escape clears the field, then the picks, then the tool: letters typed while the field is open go to the field.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => (window as unknown as LocalWindow).__sketchMode.tool())).not.toBe('fillet');
+  await page.keyboard.press('f');
+  await clickSketchPlane(page, { x: 10, y: 20 });
+  await page.keyboard.type('2 * 3');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  const radii = (await snapshot(page))!.constraints.filter((c) => c.constraint.kind === 'radius').map((c) => c.constraint.value?.expr);
+  expect(radii).toHaveLength(1);
+  expect(radii[0]).toContain('2 * 3');
+  await extrude10(page);
+  expectVolume(await volume(page), 10 * (1600 - 36 * (1 - Math.PI / 4)));
+  expect(errors).toEqual([]);
+});
+
+/** The y values of the ends of the lines that were not there before, i.e. the offset copy. */
+async function newLineYs(page: Page, beforeIds: string[]): Promise<number[]> {
+  const s = (await snapshot(page)) as unknown as { entities: { id: string; kind: string; x?: number; y?: number; start?: string; end?: string }[]; states: { points: Record<string, { x: number; y: number }> | null } };
+  // The solved positions when the solver has moved them; the stored coordinates otherwise.
+  const solved = s.states.points ?? {};
+  const pts = new Map(s.entities.filter((e) => e.kind === 'point').map((e) => [e.id, e as { x: number; y: number }] as const));
+  const ys: number[] = [];
+  for (const e of s.entities) {
+    if (e.kind !== 'line' || beforeIds.includes(e.id)) continue;
+    for (const pid of [e.start!, e.end!]) ys.push((solved[pid] ?? pts.get(pid)!).y);
+  }
+  return ys.map((y) => Math.round(y * 1e4) / 1e4);
+}
+
+test('offset: the bottom side 5 mm inwards is parallel to it, its distance is edited afterwards and moves the copy, undo is one step, and it survives a save and a reload', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  // Fix the bottom-left corner: otherwise the solver may slide the whole unfixed square to keep the new distance.
+  await page.keyboard.press('z');
+  await clickSketchPlane(page, { x: -30, y: -20 });
+  await page.keyboard.press('Escape');
+  const drawn = await signature(page);
+  const before = (await snapshot(page))!.entities.filter((e) => e.kind === 'line').map((e) => e.id);
+
+  await page.keyboard.press('b');
+  await expect.poll(() => page.evaluate(() => (window as unknown as LocalWindow).__sketchMode.tool())).toBe('offset');
+  await clickSketchPlane(page, { x: -10, y: -20 });
+  const inside = await sketchPixel(page, { x: -10, y: -12 });
+  await page.mouse.move(inside.x, inside.y, { steps: 3 });
+  await page.keyboard.type('5');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => signature(page)).not.toBe(drawn);
+  await expect.poll(async () => (await newLineYs(page, before)).sort((a, b) => a - b)).toEqual([-15, -15]);
+
+  // One visible distance, linked to the original: parallel, and the distance between the two lines.
+  const s = (await snapshot(page))!;
+  const dist = s.constraints.find((c) => c.constraint.kind === 'distanceBetweenLines' && c.constraint.value?.expr === '5 mm');
+  expect(dist).toBeDefined();
+  expect(s.constraints.some((c) => c.constraint.kind === 'parallel')).toBe(true);
+
+  // One undo step takes the offset away, and redo brings it back.
+  await page.getByTestId('undo-button').click();
+  await expect.poll(() => signature(page)).toBe(drawn);
+  await page.getByTestId('redo-button').click();
+  await expect.poll(() => newLineYs(page, before)).toHaveLength(2);
+
+  // The distance is edited afterwards: the copy moves with it.
+  await page.locator(`.sk-dim[data-constraint="${dist!.id}"]`).dblclick();
+  const box = page.getByTestId('sketch-dimension-input');
+  await expect(box).toBeVisible();
+  await box.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('8 mm');
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+  await expect.poll(async () => (await newLineYs(page, before)).sort((a, b) => a - b)).toEqual([-12, -12]);
+
+  await page.keyboard.press('Escape');
+  await page.getByTestId('sketch-finish').click();
+  await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.reload();
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  // The saved sketch reopens with its copy at 8 mm, still parallel to the bottom side.
+  await page.locator('[data-testid^="feature-select-"]', { hasText: 'Sketch 1' }).dblclick();
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  await expect.poll(async () => (await snapshot(page))!.constraints.some((c) => c.constraint.kind === 'distanceBetweenLines' && c.constraint.value?.expr === '8 mm')).toBe(true);
+  await expect.poll(async () => (await newLineYs(page, before)).sort((a, b) => a - b)).toEqual([-12, -12]);
+  await page.getByTestId('sketch-cancel').click();
+  expect(errors).toEqual([]);
+});

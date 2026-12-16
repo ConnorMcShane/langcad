@@ -39,6 +39,7 @@ export type ToolKind =
   | 'symmetric'
   | 'fixed'
   | 'trim'
+  | 'offset'
   | 'extend'
   | 'fillet'
   | 'chamfer';
@@ -133,6 +134,8 @@ export interface SketchTool {
   stage(): string;
   /** Typed-entry fields for the current stage, or null when the tool takes no numbers. */
   hud(): NumericHud | null;
+  /** True when this key is typed into the tool's active field, rather than used as a tool shortcut. */
+  acceptsChar?(ch: string): boolean;
   /** The value box to show, or null. Only the dimension tool has one. */
   valueBox?(): ValueBoxView | null;
   /**

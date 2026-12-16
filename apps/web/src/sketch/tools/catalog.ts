@@ -15,6 +15,7 @@ import { LineTool, PointTool } from './point-line';
 import { ExtendTool } from './extend-tool';
 import { CornerTool } from './corner-tool';
 import { TrimTool } from './trim-tool';
+import { OffsetTool } from './offset-tool';
 import { PolygonTool, SlotTool } from './slot-polygon';
 import type { ToolContext, ToolKind, SketchTool } from './types';
 
@@ -97,6 +98,7 @@ export const TOOL_CATALOG: readonly ToolInfo[] = [
   { kind: 'polygon', label: 'Regular polygon', short: 'Polygon', key: 'g', shift: false, shortcut: 'G', group: 'polygon', help: 'Draw a regular polygon from its centre and a vertex. Type Sides and Radius.' },
   { kind: 'slot', label: 'Slot', short: 'Slot', key: 's', shift: false, shortcut: 'S', group: 'slot', help: 'Draw a slot from two end centres and a width. Its sides are tangent to the ends.' },
   { kind: 'trim', method: 'trim', label: 'Trim', short: 'Trim', key: 'e', shift: false, shortcut: 'E', group: 'modify', help: 'Remove a piece of a line, arc or circle, cut at the crossings with other geometry. Drag across several pieces to remove them all.' },
+  { kind: 'offset', method: 'offset', label: 'Offset', short: 'Offset', key: 'b', shift: false, shortcut: 'B', group: 'modify', help: 'Copy a line parallel to itself, at a distance you type. Click the line, move to the side, type the distance and press Enter. The copy stays parallel and at that distance; the distance can be edited later.' },
   { kind: 'fillet', method: 'fillet', label: 'Fillet', short: 'Fillet', key: 'f', shift: false, shortcut: 'F', group: 'corner', help: 'Round a corner, or several with one radius.' },
   { kind: 'chamfer', method: 'chamfer', label: 'Chamfer', short: 'Chamfer', key: 'f', shift: true, shortcut: 'Shift+F', group: 'corner', help: 'Cut a corner straight, or several with one length.' },
   { kind: 'extend', method: 'extend', label: 'Extend', short: 'Extend', key: 'e', shift: true, shortcut: 'Shift+E', group: 'modify', help: 'Lengthen the end of a line or arc nearest the pointer, up to the next curve it meets.' },
@@ -148,6 +150,8 @@ export function createTool(kind: ToolKind, ctx: ToolContext): SketchTool {
       return new PointTool(ctx);
     case 'trim':
       return new TrimTool(ctx);
+    case 'offset':
+      return new OffsetTool(ctx);
     case 'extend':
       return new ExtendTool(ctx);
     case 'fillet':

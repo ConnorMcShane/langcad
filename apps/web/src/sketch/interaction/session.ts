@@ -566,6 +566,8 @@ export class SketchSession {
   }
 
   private isEntryChar(ch: string): boolean {
+    // A tool whose active field takes names and formulas takes its letters; other tools take digits, a point and a minus.
+    if (this.tool?.acceptsChar) return this.tool.acceptsChar(ch);
     return /^[0-9.\-]$/.test(ch);
   }
 
