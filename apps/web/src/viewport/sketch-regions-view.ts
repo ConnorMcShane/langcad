@@ -137,7 +137,9 @@ export function attachRegionView(viewport: SceneViewport, canvas: HTMLCanvasElem
   const pick = (e: PointerEvent) => {
     const rect = canvas.getBoundingClientRect();
     const ray = viewport.rayAt(e.clientX - rect.left, e.clientY - rect.top);
-    return pickRegion(visibleSketches(regions), [ray.origin[0], ray.origin[1], ray.origin[2]], [ray.direction[0], ray.direction[1], ray.direction[2]]);
+    // Every finished sketch that is not hidden can be picked, even one a feature already uses: a dialog may reuse it.
+    const st = regions.getState();
+    return pickRegion(st.sketches.filter((d) => !st.hidden.has(d.sketchId)), [ray.origin[0], ray.origin[1], ray.origin[2]], [ray.direction[0], ray.direction[1], ray.direction[2]]);
   };
   const onDown = (e: PointerEvent) => {
     const s = regions.getState();

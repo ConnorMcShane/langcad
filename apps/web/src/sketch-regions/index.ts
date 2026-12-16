@@ -30,3 +30,11 @@ export function startFinishedSketches(): () => void {
     stopFollowing();
   };
 }
+
+/** Dialog hooks. A region list registers its choice while it is open, so the viewport can toggle regions for it. */
+export { useRegionPick, useRegionsHover } from './react';
+
+/** Sets the hover from a dialog row: the region is highlighted in the view. Null clears it. */
+export function workspaceHover(sketchId: string | null, key: string | null): void {
+  regionsStore.getState().setHover(sketchId === null ? null : { sketchId, key });
+}

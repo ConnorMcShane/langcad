@@ -166,3 +166,19 @@ export function pickRegion(sketches: readonly DisplaySketch[], origin: Vec3, dir
   }
   return best;
 }
+
+/**
+ * The region a new feature starts with, from a sketch's document regions. A single region is the answer. Several
+ * regions have one answer only when one of them is the outer boundary of the others: it has them all as holes, so the
+ * solid keeps its holes open. Otherwise (separate shapes) nothing is chosen, and the user clicks the region they want.
+ */
+export function defaultRegion(regions: readonly DetectedRegion[]): DetectedRegion | null {
+  if (regions.length === 0) return null;
+  if (regions.length === 1) return regions[0]!;
+  for (const candidate of regions) {
+    const holeIds = new Set(candidate.holes.map((h) => h.entities.join('|')));
+    const others = regions.filter((r) => r !== candidate);
+    if (others.every((r) => holeIds.has(r.outer.entities.join('|')))) return candidate;
+  }
+  return null;
+}

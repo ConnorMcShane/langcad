@@ -36,6 +36,8 @@ import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
 import { bodyCatalog } from '../../viewport/body-catalog';
+import { useRegionPick, useRegionsHover, workspaceHover } from '../../sketch-regions';
+import { defaultRegion } from '../../sketch-regions/finished-sketch';
 import { closeFeatureDialog, pickKindOf, setListPicker, type ListItem, type ListPickResult } from './dialog-session';
 import { axisLinesOf, axisWorldSegment, showSegment, type AxisLine } from './axis-highlight';
 import type { TopoPick } from '../../model/selection';
@@ -106,9 +108,12 @@ function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modellin
   const base = defaultDraft(dialog.kind, defaultFeatureName(doc, dialog.kind), firstBody);
   // A new extrude or revolve starts with the sketch that is selected (a sketch just finished is), using its largest
   // region: the outer boundary, not a hole inside it.
-  const selected = workspaceStore.getState().featureSelection;
+  // The sketch to start from: the selected one, else the most recently finished sketch that has regions.
+  const selectedId = workspaceStore.getState().featureSelection;
+  const sketchFeatures = modelling.getState().document.features.filter((f) => f.kind === 'sketch');
+  const selected = selectedId && sketchFeatures.some((f) => f.id === selectedId) ? selectedId : [...sketchFeatures].reverse().find((f) => (modelling.getState().sketches.get(f.id)?.regions.length ?? 0) > 0)?.id ?? null;
   const regions = selected ? (modelling.getState().sketches.get(selected)?.regions ?? []) : [];
-  const region = regions.reduce<(typeof regions)[number] | undefined>((best, r) => (best === undefined || r.area > best.area ? r : best), undefined);
+  const region = defaultRegion(regions) ?? undefined;
   const initial = selected && region && (dialog.kind === 'extrude' || dialog.kind === 'revolve') ? ({ ...base, profiles: [profileRefOf(selected, region)] } as FeatureDraft) : base;
   return {
     kind: dialog.kind,
@@ -338,10 +343,10 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         <TextField label="Name" testId="dialog-name" value={draft.name} onChange={(v) => update({ name: v })} error={errors.name} />
 
         {draft.kind === 'extrude' ? (
-          <ExtrudeFields draft={draft} update={update as (p: Partial<ExtrudeDraft>) => void} errors={errors} env={env} doc={doc} sketches={sketches} bodies={bodies} />
+          <ExtrudeFields draft={draft} update={update as (p: Partial<ExtrudeDraft>) => void} errors={attempted ? errors : {}} env={env} doc={doc} sketches={sketches} bodies={bodies} />
         ) : null}
         {draft.kind === 'revolve' ? (
-          <RevolveFields draft={draft} update={update as (p: Partial<RevolveDraft>) => void} errors={errors} env={env} doc={doc} sketches={sketches} bodies={bodies} />
+          <RevolveFields draft={draft} update={update as (p: Partial<RevolveDraft>) => void} errors={attempted ? errors : {}} env={env} doc={doc} sketches={sketches} bodies={bodies} />
         ) : null}
         {draft.kind === 'fillet' || draft.kind === 'chamfer' ? (
           <>
@@ -744,7 +749,18 @@ function formatArea(mm2: number): string {
   return (Math.round(mm2 * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
-/** Profiles: the closed regions of sketches, with a checkbox per region. A feature uses one sketch. */
+/** Describes a region in words the list can show: what it bounds, and how many holes it has. */
+function describeRegion(r: DetectedRegion, index: number): string {
+  const holes = r.holes.length;
+  const shape = holes === 0 ? 'closed shape' : `outer boundary, ${holes === 1 ? '1 hole' : `${holes} holes`} left open`;
+  return `Region ${index + 1}: ${shape}`;
+}
+
+/**
+ * Profiles: the closed regions of sketches. A region is picked by clicking it in the 3D view (click again to remove
+ * it), or by its checkbox here. Hovering a row highlights its region in the view, and the other way round. The list
+ * owns its choice: the viewport reaches it through the region pick.
+ */
 function ProfileList({
   label,
   profiles,
@@ -764,7 +780,7 @@ function ProfileList({
   const sketchFeatures = doc.features.filter((f): f is Extract<Feature, { kind: 'sketch' }> => f.kind === 'sketch');
   const toggle = (sketchId: Id, region: DetectedRegion) => {
     const key = region.key;
-    const ref = profileRefOf(sketchId, region);
+    const ref: ProfileRef = { sketchId, outer: [...region.outer.entities], holes: region.holes.map((h) => [...h.entities]) };
     if (chosen.has(key)) {
       onChange(profiles.filter((p) => regionKey(p.outer, p.holes) !== key));
       return;
@@ -773,35 +789,49 @@ function ProfileList({
     const base = profiles.length > 0 && profiles[0]!.sketchId !== sketchId ? [] : [...profiles];
     onChange([...base, ref]);
   };
+  // The viewport's region pick calls back here with a sketch and a region key.
+  const toggleByKey = (sketchId: Id, key: string) => {
+    const region = sketches.get(sketchId)?.regions.find((r) => r.key === key);
+    if (region) toggle(sketchId, region);
+  };
+  const chosenRegions = profiles.map((p) => ({ sketchId: p.sketchId, key: regionKey(p.outer, p.holes) }));
+  useRegionPick(chosenRegions, toggleByKey);
   const any = sketchFeatures.some((s) => (sketches.get(s.id)?.regions.length ?? 0) > 0);
+  const hover = useRegionsHover();
   return (
     <fieldset className="dialog-fieldset" aria-describedby={error ? 'profile-error' : undefined}>
       <legend>{label}</legend>
       {!any ? (
         <p className="field-hint" data-testid="profile-empty">
-          No closed sketch regions yet. The sample part has regions to use.
+          No closed sketch regions yet. Finish a sketch with a closed shape to use it here.
         </p>
       ) : (
-        <ul className="region-list" aria-label="Sketch regions">
-          {sketchFeatures.flatMap((s) => {
-            const regions = sketches.get(s.id)?.regions ?? [];
-            return regions.map((r, i) => {
-              const on = chosen.has(r.key);
-              const id = `region-${s.id}-${i}`;
-              return (
-                <li key={id}>
-                  <label className="check-row">
-                    <input type="checkbox" id={id} checked={on} data-testid={id} onChange={() => toggle(s.id, r)} />
-                    <span>
-                      {s.name}, region {i + 1}
-                      <span className="muted"> · {formatArea(r.area)} mm²{r.ambiguous ? ' · ambiguous' : ''}</span>
-                    </span>
-                  </label>
-                </li>
-              );
-            });
-          })}
-        </ul>
+        <>
+          <p className="field-hint" data-testid="profile-hint">
+            Click a region in the view to choose it. Click it again to remove it.
+          </p>
+          <ul className="region-list" aria-label="Sketch regions">
+            {sketchFeatures.flatMap((s) => {
+              const regions = sketches.get(s.id)?.regions ?? [];
+              return regions.map((r, i) => {
+                const on = chosen.has(r.key);
+                const id = `region-${s.id}-${i}`;
+                const lit = hover !== null && hover.sketchId === s.id && hover.key === r.key;
+                return (
+                  <li key={id} className={lit ? 'is-hovered' : undefined}>
+                    <label className="check-row" onMouseEnter={() => workspaceHover(s.id, r.key)} onMouseLeave={() => workspaceHover(null, null)}>
+                      <input type="checkbox" id={id} checked={on} data-testid={id} onChange={() => toggle(s.id, r)} />
+                      <span>
+                        {s.name}, {describeRegion(r, i)}
+                        <span className="muted"> · {formatArea(r.area)} mm²{r.ambiguous ? ' · ambiguous' : ''}</span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              });
+            })}
+          </ul>
+        </>
       )}
       {error ? (
         <p className="field-error" id="profile-error" role="alert">
@@ -811,6 +841,7 @@ function ProfileList({
     </fieldset>
   );
 }
+
 
 /** A profile ref for a sketch region, as the profile list builds it. */
 function profileRefOf(sketchId: Id, region: DetectedRegion): ProfileRef {
@@ -851,6 +882,7 @@ function offerFromList(
   };
 }
 
+/** Shows a pick in the viewport: switches to the input view, then highlights it. */
 /** Shows a pick in the viewport: switches to the input view, then highlights it. */
 function showPick(pick: TopoPick, setResultView: (v: boolean) => void): void {
   setResultView(false);
