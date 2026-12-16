@@ -777,6 +777,11 @@ export class SceneViewport {
     this.invalidate();
   }
 
+  /** The sketch plane the grid lies in, or null for the ground grid. For tests and debugging. */
+  gridPlane(): GridPlaneFrame | null {
+    return this.grid.sketchPlane;
+  }
+
   /**
    * Marks the faces a choice is about while a sketch is being placed: `verdict` says, for a hovered face, whether it
    * takes a sketch ('choice') or refuses one ('refused'). Null turns the choice marks off.

@@ -171,6 +171,11 @@ export class AdaptiveGrid {
     return null;
   }
 
+  /** The sketch plane the grid lies in, or null for the ground grid. */
+  get sketchPlane(): GridPlaneFrame | null {
+    return this.plane;
+  }
+
   /** Exposed for tests and debugging. */
   get spacing(): number {
     return this.uSpacing.value;
