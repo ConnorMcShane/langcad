@@ -87,6 +87,14 @@ function constraintToSolver(k: SolverConstraintKind): ConstraintKind {
       return { kind: 'radius', entity: k.entity, value: k.value };
     case 'diameter':
       return { kind: 'diameter', entity: k.entity, value: k.value };
+    // P3-03. A point to line size is the solver's distance to a line; two lines are its distance between lines (the solver
+    // makes them parallel); a point on a curve is the solver's coincidence with a curve.
+    case 'distanceToLine':
+      return { kind: 'distance', a: sel(k.a), line: k.line, value: k.value };
+    case 'distanceBetweenLines':
+      return { kind: 'distance', a: k.a, b: k.b, value: k.value };
+    case 'pointOnCurve':
+      return { kind: 'coincident', a: sel(k.point), curve: k.curve };
   }
   // A kind the contract does not know (a newer document): refused by name, never dropped.
   throw sketchUnsupported(`the constraint kind '${(k as { kind: string }).kind}' is not supported by the sketch solver`);

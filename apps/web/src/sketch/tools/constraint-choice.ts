@@ -354,6 +354,12 @@ export function relationKey(k: SketchConstraintKind, selKey: (s: PointSel) => st
     case 'radius':
     case 'diameter':
       return `size|${k.entity}`;
+    case 'distanceToLine':
+      return `distanceToLine|${selKey(k.a)}|${k.line}`;
+    case 'distanceBetweenLines':
+      return `distanceBetweenLines|${pair(k.a, k.b)}`;
+    case 'pointOnCurve':
+      return `pointOnCurve|${selKey(k.point)}|${k.curve}`;
   }
 }
 

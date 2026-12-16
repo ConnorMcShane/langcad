@@ -72,7 +72,16 @@ export interface SessionView {
 /** Shown after a size changes while no solver is connected, so the shape is not taken to have moved. */
 export const SIZE_SAVED_NOTICE = 'Size saved. The shape will not move until the solver is connected.';
 
-const DIMENSIONAL = new Set<SketchConstraintKind['kind']>(['distance', 'horizontalDistance', 'verticalDistance', 'angle', 'radius', 'diameter']);
+const DIMENSIONAL = new Set<SketchConstraintKind['kind']>([
+  'distance',
+  'horizontalDistance',
+  'verticalDistance',
+  'distanceToLine',
+  'distanceBetweenLines',
+  'angle',
+  'radius',
+  'diameter',
+]);
 
 export interface SessionOptions {
   readonly ids?: IdSource;

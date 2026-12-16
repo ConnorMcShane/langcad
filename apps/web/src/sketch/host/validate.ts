@@ -1,4 +1,5 @@
 /** Checks that a batch can be added to a sketch without dangling references. Pure. */
+import { SKETCH_ORIGIN_ID } from '@cad/document';
 import type { Id, PointSel, SketchBatch, SketchConstraint, SketchEntity } from '../model/types';
 
 /** The ids a constraint refers to, for reference checks. */
@@ -34,6 +35,12 @@ function constraintRefs(c: SketchConstraint): Id[] {
     case 'radius':
     case 'diameter':
       return [k.entity];
+    case 'distanceToLine':
+      return [...sel(k.a), k.line];
+    case 'distanceBetweenLines':
+      return [k.a, k.b];
+    case 'pointOnCurve':
+      return [...sel(k.point), k.curve];
   }
 }
 
@@ -65,7 +72,8 @@ export function validateBatch(
   const known = new Set<Id>([...existing.entities.map((e) => e.id), ...batch.entities.map((e) => e.id)]);
   for (const c of batch.constraints) {
     for (const r of constraintRefs(c)) {
-      if (!known.has(r)) return `Constraint ${c.id} refers to ${r}, which is not in the sketch.`;
+      // The sketch origin is a reference, not an entity: it is always known.
+      if (r !== SKETCH_ORIGIN_ID && !known.has(r)) return `Constraint ${c.id} refers to ${r}, which is not in the sketch.`;
     }
   }
   return null;

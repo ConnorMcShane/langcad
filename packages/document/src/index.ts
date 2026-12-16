@@ -1,7 +1,7 @@
 // Public surface of @cad/document. The UI and the AI assistant use DocumentStore and the types
 // below; they never call a kernel, a solver or a regenerator directly.
 
-export { DOCUMENT_FORMAT, SCHEMA_VERSION } from './schema/types';
+export { DOCUMENT_FORMAT, SCHEMA_VERSION, SKETCH_ORIGIN_ID } from './schema/types';
 export type * from './schema/types';
 export { migrateDocument, SchemaError, type MigrationStep } from './schema/migrate';
 

@@ -11,7 +11,7 @@ import { dimensionGraphics, parseLiteral } from '../geometry/dimensions';
 import { displayValue, formatMeasure, parseDimensionValue, type ValueUnit } from '../geometry/dimension-value';
 import type { Vec2 } from '../geometry/vec2';
 import type { Anchor } from '../snap/types';
-import { NO_SIZE_SCOPE, readsNames, scopeNames, type SizeScope } from '@cad/document';
+import { NO_SIZE_SCOPE, SKETCH_ORIGIN_ID, readsNames, scopeNames, type SizeScope } from '@cad/document';
 import type { Id, SketchBatch, SketchConstraint } from '../model/types';
 import { BaseTool } from './base';
 import { findEquivalentRelation } from './constraint-choice';
@@ -79,7 +79,8 @@ export class DimensionTool extends BaseTool {
     const sketch = this.ctx.sketch();
     // Two picks are complete: the next press places them.
     if (this.picks.length >= 2) return this.place(sample.point, sketch);
-    const hit = sample.hitEntity ? this.targetOf(sample.hitEntity, sketch) : null;
+    // The sketch origin is picked by its snap, since it is not an entity.
+    const hit = sample.hitEntity ? this.targetOf(sample.hitEntity, sketch) : sample.snap.kind === 'origin' ? this.targetOf(SKETCH_ORIGIN_ID, sketch) : null;
     if (this.picks.length === 0) {
       if (!hit) return { error: 'Pick a point, a line, a circle or an arc.' };
       this.picks = [hit.id];
@@ -91,14 +92,17 @@ export class DimensionTool extends BaseTool {
       return { error: 'That geometry is no longer in the sketch.' };
     }
     if (first.kind === 'point') {
-      if (!hit) return { error: 'Pick a second point. Distance to a line is not possible yet.' };
-      if (hit.kind !== 'point') return { error: unsupportedPairReason(first, hit) };
-      if (hit.id === first.id) return { error: 'Pick a different point.' };
-      this.picks = [first.id, hit.id];
-      return { error: null };
+      if (!hit) return { error: 'Pick a second point, or a line for the distance to it.' };
+      if (hit.kind === 'point') {
+        if (hit.id === first.id) return { error: 'Pick a different point.' };
+        this.picks = [first.id, hit.id];
+        return { error: null };
+      }
+      if (hit.kind !== 'line') return { error: unsupportedPairReason(first, hit) };
     }
-    if (first.kind === 'line' && hit && hit.kind === 'line' && hit.id !== first.id) {
-      // Two lines: the angle. A parallel pair is refused here, and the first line stays picked.
+    if (hit && hit.kind === 'line' && (first.kind === 'line' ? hit.id !== first.id : true)) {
+      // A line second: the angle or distance between two lines, or the distance from a point or a centre to the line.
+      // The check runs now, so a refused pair leaves the first pick in place with its reason.
       const r = chooseDimension([first, hit], this.pointer?.point ?? sample.point);
       if (!r.ok) return { error: r.error };
       this.picks = [first.id, hit.id];
@@ -262,8 +266,8 @@ export class DimensionTool extends BaseTool {
     if (this.placed) return 'Type a value and press Enter. Esc cancels.';
     if (this.picks.length === 0) return 'Pick a point, a line, a circle or an arc. Pick two points for the distance between them.';
     const first = this.picks.length === 1 ? this.firstKind() : null;
-    if (first === 'point') return 'Pick a second point. Distance to a line is not possible yet.';
-    if (first === 'line') return 'Click to place the length, or pick a second line for the angle.';
+    if (first === 'point') return 'Pick a second point, or a line for the distance from the point to it.';
+    if (first === 'line') return 'Click to place the length, or pick a second line for the angle or the distance between them.';
     const c = this.candidateAt(this.pointer?.point ?? null);
     if (c) return `Click to place the ${DIMENSION_NAMES[c.kind].toLowerCase()}. Where you click sets horizontal, vertical or aligned.`;
     return 'Click to place the dimension.';
@@ -274,7 +278,7 @@ export class DimensionTool extends BaseTool {
     if (this.placed) return 'Enter value';
     if (this.picks.length === 0) return 'Pick geometry';
     const first = this.picks.length === 1 ? this.firstKind() : null;
-    if (first === 'point') return 'Pick a second point';
+    if (first === 'point') return 'Pick a second point or a line';
     if (first === 'line') return 'Click to place the length';
     if (first === 'curve') return 'Click to place the size';
     const c = this.candidateAt(this.pointer?.point ?? null);
@@ -290,6 +294,10 @@ export class DimensionTool extends BaseTool {
 
   /** What an entity means to the tool: a point, a line, a circle or an arc, or null when it is not one of those. */
   private targetOf(id: Id, sketch: ResolvedSketch): (DimensionTarget & { readonly id: Id }) | null {
+    if (id === SKETCH_ORIGIN_ID) {
+      // The origin is a point at (0, 0) that the schema names by its reserved id.
+      return { kind: 'point', id, ref: { entity: SKETCH_ORIGIN_ID, point: 'self' }, at: { x: 0, y: 0 } };
+    }
     const e = sketch.entities.get(id);
     if (!e) return null;
     if (e.kind === 'point') {
@@ -312,7 +320,7 @@ export class DimensionTool extends BaseTool {
     if (e.kind === 'circle' || e.kind === 'arc') {
       const rc = sketch.curveById.get(id);
       if (!rc || (rc.curve.kind !== 'circle' && rc.curve.kind !== 'arc')) return null;
-      return { kind: e.kind, id, radius: rc.curve.r };
+      return { kind: e.kind, id, radius: rc.curve.r, centre: rc.curve.c };
     }
     return null;
   }

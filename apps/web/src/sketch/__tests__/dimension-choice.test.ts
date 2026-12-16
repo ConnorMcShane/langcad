@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MIN_ANGLE_DEG,
+  PARALLEL_TOLERANCE_DEG,
   chooseAngle,
   chooseDimension,
   chooseLineLength,
@@ -107,12 +107,12 @@ describe('chooseAngle: two lines', () => {
     expect(r.candidate.measure).toBeCloseTo(90, 9);
   });
 
-  it('parallel lines make no angle, and the reason names the distance that is not possible yet', () => {
+  it('parallel lines make no angle: the angle tool refuses them, and the distance between them is the dimension', () => {
     const r = chooseAngle(line('a', { x: 0, y: 0 }, { x: 10, y: 0 }), line('b', { x: 0, y: 5 }, { x: 10, y: 5 }));
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.error).toMatch(/parallel/);
-    expect(r.error).toMatch(/not possible yet/);
+    expect(r.error).toMatch(/distance/);
   });
 
   it('anti-parallel lines are parallel too', () => {
@@ -120,14 +120,14 @@ describe('chooseAngle: two lines', () => {
     expect(r.ok).toBe(false);
   });
 
-  it('nearly parallel lines below the minimum angle are refused as parallel', () => {
-    const eps = (MIN_ANGLE_DEG / 2) * (Math.PI / 180);
+  it('nearly parallel lines within the parallel tolerance are refused as an angle', () => {
+    const eps = (PARALLEL_TOLERANCE_DEG / 2) * (Math.PI / 180);
     const r = chooseAngle(line('a', { x: 0, y: 0 }, { x: 100, y: 0 }), line('b', { x: 0, y: 0 }, { x: 100, y: 100 * Math.tan(eps) }));
     expect(r.ok).toBe(false);
   });
 
-  it('nearly parallel lines above the minimum angle still give a small, valid angle', () => {
-    const angle = 0.05;
+  it('nearly parallel lines above the parallel tolerance still give a small, valid angle', () => {
+    const angle = 0.5;
     const t = Math.tan((angle * Math.PI) / 180);
     const r = chooseAngle(line('a', { x: 0, y: 0 }, { x: 100, y: 0 }), line('b', { x: 0, y: 0 }, { x: 100, y: 100 * t }));
     expect(r.ok).toBe(true);
@@ -152,12 +152,12 @@ describe('chooseDimension: the kind from the picks and the pointer', () => {
 
   it('one line is its length, one circle its diameter, one arc its radius', () => {
     expect(chooseDimension([line('l', { x: 0, y: 0 }, { x: 5, y: 0 })], pointer)).toMatchObject({ ok: true, candidate: { kind: 'distance' } });
-    expect(chooseDimension([{ kind: 'circle', id: 'k', radius: 4 }], pointer)).toMatchObject({ ok: true, candidate: { kind: 'diameter', measure: 8 } });
-    expect(chooseDimension([{ kind: 'arc', id: 'r', radius: 3 }], pointer)).toMatchObject({ ok: true, candidate: { kind: 'radius', measure: 3 } });
+    expect(chooseDimension([{ kind: 'circle', id: 'k', radius: 4, centre: { x: 0, y: 0 } }], pointer)).toMatchObject({ ok: true, candidate: { kind: 'diameter', measure: 8 } });
+    expect(chooseDimension([{ kind: 'arc', id: 'r', radius: 3, centre: { x: 0, y: 0 } }], pointer)).toMatchObject({ ok: true, candidate: { kind: 'radius', measure: 3 } });
   });
 
   it('a circle of zero radius has no size', () => {
-    const r = chooseDimension([{ kind: 'circle', id: 'k', radius: 0 }], pointer);
+    const r = chooseDimension([{ kind: 'circle', id: 'k', radius: 0, centre: { x: 0, y: 0 } }], pointer);
     expect(r.ok).toBe(false);
   });
 
@@ -173,21 +173,41 @@ describe('chooseDimension: the kind from the picks and the pointer', () => {
     expect(r.error).toMatch(/second point/);
   });
 
-  it('a point and a line is refused, saying that distance to a line is not possible yet', () => {
+  it('a point and a line is the perpendicular distance from the point to the line, in either pick order', () => {
     const picks: DimensionTarget[] = [pt('a', 0, 0), line('l', { x: 5, y: 5 }, { x: 9, y: 5 })];
     const r = chooseDimension(picks, pointer);
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(r.error).toMatch(/point to a line.*not possible yet/);
-    const reversed = chooseDimension([picks[1]!, picks[0]!], pointer);
-    expect(reversed.ok).toBe(false);
+    expect(r).toMatchObject({ ok: true, candidate: { kind: 'distanceToLine', a: { entity: 'a', point: 'self' }, line: 'l', measure: 5 } });
+    expect(chooseDimension([picks[1]!, picks[0]!], pointer)).toMatchObject({ ok: true, candidate: { kind: 'distanceToLine', measure: 5 } });
   });
 
-  it('two parallel lines are refused with a reason, not given an angle', () => {
-    const r = chooseDimension([line('a', { x: 0, y: 0 }, { x: 9, y: 0 }), line('b', { x: 0, y: 4 }, { x: 9, y: 4 })], pointer);
+  it('a point on the line has no distance to measure, and that is said', () => {
+    const r = chooseDimension([pt('a', 6, 5), line('l', { x: 5, y: 5 }, { x: 9, y: 5 })], pointer);
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(r.error).toMatch(/parallel/);
+    expect(r.error).toMatch(/on the line/);
+  });
+
+  it('a circle centre and a line is the distance from the centre to the line', () => {
+    const k = { kind: 'circle' as const, id: 'k', radius: 2, centre: { x: 10, y: 15 } };
+    const r = chooseDimension([k, line('l', { x: 0, y: 0 }, { x: 100, y: 0 })], pointer);
+    expect(r).toMatchObject({ ok: true, candidate: { kind: 'distanceToLine', a: { entity: 'k', point: 'center' }, line: 'l', measure: 15 } });
+  });
+
+  it('two parallel lines get the distance between them, measured from the second line to the first', () => {
+    const r = chooseDimension([line('a', { x: 0, y: 0 }, { x: 9, y: 0 }), line('b', { x: 0, y: 4 }, { x: 9, y: 4 })], pointer);
+    expect(r).toMatchObject({ ok: true, candidate: { kind: 'distanceBetweenLines', a: 'a', b: 'b', measure: 4 } });
+  });
+
+  it('two lines that are not parallel get their angle, and a tilt just above the tolerance is an angle', () => {
+    const r = chooseDimension([line('a', { x: 0, y: 0 }, { x: 10, y: 0 }), line('b', { x: 0, y: 0 }, { x: 10, y: 10 })], pointer);
+    expect(r.ok && r.candidate.kind === 'angle' && Math.abs(r.candidate.measure - 45) < 1e-9).toBe(true);
+  });
+
+  it('a line pair that lies on top of itself has no distance', () => {
+    const r = chooseDimension([line('a', { x: 0, y: 0 }, { x: 9, y: 0 }), line('b', { x: 2, y: 0 }, { x: 7, y: 0 })], pointer);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toMatch(/on top of each other/);
   });
 
   it('two points at one place are refused', () => {
