@@ -120,6 +120,8 @@ export interface WorkspaceActions {
   setFeatureSelection(featureId: string | null): void;
   /** Shows a message for a few seconds. A newer message replaces it. */
   showNotice(text: string): void;
+  /** Clears the message now, if it is still showing. */
+  clearNotice(): void;
   /** Adds a pick, or removes it when the same edge or face is already picked. */
   togglePick(pick: TopoPick): void;
   setDialogPicks(picks: readonly TopoPick[]): void;
@@ -249,6 +251,7 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
           }),
         setDialogPicks: (dialogPicks) => set({ dialogPicks: [...dialogPicks] }),
         setDialogResultShown: (dialogResultShown) => set({ dialogResultShown }),
+        clearNotice: () => set({ notice: null }),
         showNotice: (text) => {
           const id = ++noticeSeq;
           set({ notice: text });

@@ -233,7 +233,11 @@ export class ProjectController {
    * baseline is not enough: the model must also equal the stored file's checksum (see matchesSavedFile).
    */
   isDirty(): boolean {
-    if (this.deps.modelling.documentSource().revision !== this.baseline) return true;
+    const revision = this.deps.modelling.documentSource().revision;
+    // Before any project is opened there is no baseline. A blank document still at its starting revision has nothing
+    // to lose, so a reload while the project is still opening does not prompt.
+    if (this.baseline === -1 && this.savedChecksum === null && revision === 0) return false;
+    if (revision !== this.baseline) return true;
     return !this.matchesSavedFile();
   }
 
