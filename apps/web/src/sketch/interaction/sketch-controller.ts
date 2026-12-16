@@ -5,6 +5,7 @@
  * previous view. React hears about changes through `onChange` and only when the
  * UI-visible state changes, so pointer moves never re-render React.
  */
+import { NO_SIZE_SCOPE } from '@cad/document';
 import type { SceneViewport } from '../../viewport/scene-viewport';
 import type { OrbitState, Vec3 } from '../../viewport/camera-math';
 import { projectWorld, type OverlayView, type ViewportOverlay } from '../../viewport/overlay-stack';
@@ -98,6 +99,7 @@ export class SketchController {
       onValueCancel: () => {
         this.session?.cancelDimensionValue();
       },
+      sizeScope: () => this.session?.sizeScope() ?? NO_SIZE_SCOPE,
     });
     this.annotations.setSymbolsShown(this.symbolsShown);
     const annotations = this.annotations;
@@ -392,7 +394,7 @@ export class SketchController {
     if (!session || !host || !this.layer || !this.annotations) return;
     const snapshot: SketchSnapshot = host.snapshot();
     const sketch = session.resolved();
-    const dims = dimensionGraphics(sketch, snapshot.constraints);
+    const dims = dimensionGraphics(sketch, snapshot.constraints, session.sizeScope());
     const badges = constraintBadges(sketch, snapshot.constraints);
     const view = session.view();
     this.layer.rebuild({

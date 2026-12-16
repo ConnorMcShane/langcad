@@ -11,6 +11,7 @@ import { dimensionGraphics, parseLiteral } from '../geometry/dimensions';
 import { displayValue, formatMeasure, parseDimensionValue, type ValueUnit } from '../geometry/dimension-value';
 import type { Vec2 } from '../geometry/vec2';
 import type { Anchor } from '../snap/types';
+import { NO_SIZE_SCOPE, readsNames, scopeNames, type SizeScope } from '@cad/document';
 import type { Id, SketchBatch, SketchConstraint } from '../model/types';
 import { BaseTool } from './base';
 import { findEquivalentRelation } from './constraint-choice';
@@ -126,14 +127,16 @@ export class DimensionTool extends BaseTool {
     const existingKind = existing?.constraint.kind;
     const sizeFactor =
       existingKind === 'radius' && r.candidate.kind === 'diameter' ? 2 : existingKind === 'diameter' && r.candidate.kind === 'radius' ? 0.5 : 1;
-    const shown = existingExpr !== null ? displayValue(existingExpr, unit) : null;
+    const shown = existingExpr !== null ? displayValue(existingExpr, unit, this.scope()) : null;
     // A stored diameter kept as "(expr) / 2" comes back as the expression the user typed, not as a converted number.
     const typed = existingExpr !== null && sizeFactor === 2 ? halfOf(existingExpr) : null;
+    // A size that reads a name is opened as its expression, so it can be read and edited as typed.
+    const named = existingExpr !== null && readsNames(existingExpr) && sizeFactor === 1;
     this.placed = {
       id: this.placements,
       at,
       candidate: r.candidate,
-      text: typed !== null ? typedText(typed, unit) : formatMeasure(shown !== null ? shown * sizeFactor : r.candidate.measure),
+      text: typed !== null ? typedText(typed, unit) : named ? existingExpr : formatMeasure(shown !== null ? shown * sizeFactor : r.candidate.measure),
       error: null,
       existingId: existing?.id ?? null,
       sizeFactor,
@@ -149,7 +152,7 @@ export class DimensionTool extends BaseTool {
       this.reset();
       return {};
     }
-    const parsed = parseDimensionValue(text, measureUnit(p.candidate));
+    const parsed = parseDimensionValue(text, measureUnit(p.candidate), this.scope());
     if (!parsed.ok) {
       this.placed = { ...p, error: parsed.error };
       return { error: parsed.error };
@@ -193,6 +196,11 @@ export class DimensionTool extends BaseTool {
     this.placed = null;
   }
 
+  /** The named values a size may read, from the sketch host. */
+  private scope(): SizeScope {
+    return this.ctx.sizeScope?.() ?? NO_SIZE_SCOPE;
+  }
+
   /** The kind the picks make with the pointer where it is, or null when the picks are incomplete. */
   private candidateAt(pointer: Vec2 | null): DimensionCandidate | null {
     if (!pointer) return null;
@@ -223,7 +231,7 @@ export class DimensionTool extends BaseTool {
   valueBox(): ValueBoxView | null {
     const p = this.placed;
     if (!p) return null;
-    return { id: p.id, at: p.at, text: p.text, unit: measureUnit(p.candidate), what: DIMENSION_NAMES[p.candidate.kind], error: p.error };
+    return { id: p.id, at: p.at, text: p.text, unit: measureUnit(p.candidate), what: DIMENSION_NAMES[p.candidate.kind], error: p.error, names: scopeNames(this.scope()) };
   }
 
   preview(): SketchPreview {

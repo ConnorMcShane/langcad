@@ -155,22 +155,36 @@ function withDerivedInternal(k: SolverConstraintKind, entities: readonly SolverE
   return internal === undefined ? k : { ...k, internal };
 }
 
+/**
+ * A size must be greater than zero. A parameter that makes it zero or negative (for example "width" set to -10 mm)
+ * makes the sketch impossible, so the sketch feature fails with this reason instead of solving a different shape.
+ */
+function sizeOf(input: ScalarInput, expected: Dimension, env: Env, what: string): number {
+  const v = scalar(input, expected, env);
+  if (!(v > 0)) {
+    const shown = expected.angle ? `${Number(((v * 180) / Math.PI).toFixed(3))} deg` : `${Number(v.toFixed(3))} mm`;
+    throw new ExpressionError('NON_POSITIVE', `the ${what} is ${shown}, and a size must be greater than zero`, whole(input.expr));
+  }
+  return v;
+}
+
 export function toSolverKind(k: SketchConstraintKind, env: Env): SolverConstraintKind {
   switch (k.kind) {
     case 'distance':
-      return { kind: k.kind, a: k.a, b: k.b, value: scalar(k.value, LENGTH, env) };
+      return { kind: k.kind, a: k.a, b: k.b, value: sizeOf(k.value, LENGTH, env, 'distance') };
     case 'horizontalDistance':
     case 'verticalDistance': {
       // Horizontal and vertical dimensions are positive (ADR-008). A negative one is the same dimension with its two
-      // points in the other order, so the solver receives the positive one with the points swapped.
+      // points in the other order, so the solver receives the positive one with the points swapped. Zero is no dimension.
       const value = scalar(k.value, LENGTH, env);
+      if (value === 0) throw new ExpressionError('NON_POSITIVE', 'the distance is 0 mm, and a size must be greater than zero', whole(k.value.expr));
       return value < 0 ? { kind: k.kind, a: k.b, b: k.a, value: -value } : { kind: k.kind, a: k.a, b: k.b, value };
     }
     case 'radius':
     case 'diameter':
-      return { kind: k.kind, entity: k.entity, value: scalar(k.value, LENGTH, env) };
+      return { kind: k.kind, entity: k.entity, value: sizeOf(k.value, LENGTH, env, k.kind) };
     case 'angle':
-      return { kind: 'angle', a: k.a, b: k.b, value: scalar(k.value, ANGLE, env) };
+      return { kind: 'angle', a: k.a, b: k.b, value: sizeOf(k.value, ANGLE, env, 'angle') };
     default:
       return k;
   }
