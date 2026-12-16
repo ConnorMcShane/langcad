@@ -183,3 +183,59 @@ test.describe('the Unsaved copies dialog after a save and a reload', () => {
     await expect(second.getByTestId('recovery-dialog')).toHaveCount(0);
   });
 });
+
+test.describe('the left panel does not scroll sideways', () => {
+  for (const width of [1280, 1024]) {
+    test(`at ${width} px, after the Edit button of a long-named feature is scrolled into view, the panel stays at x = 0 and the labels stay in view`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript(() => {
+        if (!window.sessionStorage.getItem('pol-01-panel-init')) {
+          window.localStorage.clear();
+          window.localStorage.setItem('sketch-studio-3d.workspace.v1', JSON.stringify({ state: { theme: 'dark' }, version: 0 }));
+          window.sessionStorage.setItem('pol-01-panel-init', '1');
+        }
+      });
+      await page.goto('/');
+      await expect(page.getByTestId('sketch-start')).toBeEnabled();
+
+      // A block with a long name, so its row is as wide as a long name makes it.
+      await page.getByTestId('sketch-start').click();
+      await page.locator('[data-reference-id="plane-xy"]').first().click();
+      await expect(page.getByTestId('sketch-box')).toBeVisible();
+      await settleCamera(page);
+      await page.keyboard.press('r');
+      await clickPlane(page, { x: -30, y: -20 });
+      await clickPlane(page, { x: 30, y: 20 });
+      await page.keyboard.press('Escape');
+      await page.getByTestId('sketch-finish').click();
+      await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+      await page.getByTestId('new-extrude').click();
+      await expect(page.getByTestId('feature-dialog')).toBeVisible();
+      await page.getByTestId('dialog-name').fill('Bracket for the rear mounting face of the housing');
+      await page.getByTestId('field-distance').fill('10 mm');
+      await page.getByTestId('dialog-ok').click();
+      await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+
+      // The Edit button of the row is brought into view (keyboard focus scrolls it in).
+      const edit = page.locator('[data-testid^="edit-"]').first();
+      await edit.focus();
+      await page.waitForTimeout(300);
+
+      const panel = await page.locator('.panel-left .panel-body').first().evaluate((el) => {
+        const body = el as HTMLElement;
+        const labels = body.querySelector('.section-title') as HTMLElement | null;
+        const left = body.getBoundingClientRect().left;
+        return {
+          scrollLeft: body.scrollLeft,
+          overflowsX: body.scrollWidth > body.clientWidth + 1,
+          titleLeft: labels ? labels.getBoundingClientRect().left - left : 0,
+        };
+      });
+      expect(panel.scrollLeft).toBe(0);
+      expect(panel.overflowsX).toBe(false);
+      expect(panel.titleLeft).toBeGreaterThanOrEqual(0);
+      await page.screenshot({ path: `test-results/pol-01-panel-${width}.png` });
+    });
+  }
+});
