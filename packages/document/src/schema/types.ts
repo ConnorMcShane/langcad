@@ -34,10 +34,15 @@ export interface Parameter {
 
 export type OriginPlane = 'XY' | 'YZ' | 'XZ';
 
+/**
+ * Where a sketch lies. A `face` plane is a flat face of a body: `target` is the body (its id, as for fillet and shell),
+ * and `face` is the stable reference to the face (see regen/face-plane.ts for the frame rule and the failure states).
+ * The body is named so that the dependency graph orders the sketch after every feature that changes that body.
+ */
 export type PlaneRef =
   | { readonly kind: 'origin'; readonly plane: OriginPlane }
   | { readonly kind: 'referencePlane'; readonly featureId: Id }
-  | { readonly kind: 'face'; readonly face: TopoRef };
+  | { readonly kind: 'face'; readonly target: Id; readonly face: TopoRef };
 
 export type PointRole = 'self' | 'start' | 'end' | 'center';
 
@@ -94,7 +99,7 @@ export interface Fingerprint {
   readonly area?: number;
   readonly length?: number;
   readonly centroid: readonly [number, number, number];
-  /** Unit normal for planar faces, axis for cylinders and cones, direction for lines. */
+  /** Outward unit normal for planar faces (the side away from the solid), axis for cylinders and cones, direction for lines. */
   readonly axis?: readonly [number, number, number];
   readonly radius?: number;
 }
