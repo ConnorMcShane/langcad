@@ -5,7 +5,7 @@
 import { EditError } from '../core/diagnostics';
 import { buildGraph, directDependents, findCycles, featureReferences } from '../graph/graph';
 import { parameterCycle, parameterNameIssue } from '../params/parameters';
-import type { Feature, Id, ModelDocument, Parameter, ProfileRef } from '../schema/types';
+import type { Feature, Id, ModelDocument, Parameter, PlaneRef, ProfileRef } from '../schema/types';
 
 function indexOf(doc: ModelDocument, id: Id): number {
   const i = doc.features.findIndex((f) => f.id === id);
@@ -19,12 +19,33 @@ export function assertAcyclic(doc: ModelDocument): void {
   if (cycles.length > 0) throw new EditError('CYCLE', `dependency cycle: ${cycles[0]!.join(' -> ')}`);
 }
 
+/**
+ * Throws BEFORE_DEPENDENCY when a feature comes before a feature it references (a sketch's face, its profile, a
+ * reference plane). Unknown features are not evaluated, so they are not checked.
+ */
+export function assertReferencesEarlier(doc: ModelDocument): void {
+  const pos = new Map(doc.features.map((f, i) => [f.id, i] as const));
+  for (const f of doc.features) {
+    if (f.kind === 'unknown') continue;
+    for (const ref of featureReferences(f).features) {
+      const p = pos.get(ref);
+      if (p !== undefined && p > (pos.get(f.id) ?? 0)) throw new EditError('BEFORE_DEPENDENCY', `${f.id} would come before ${ref}, which it references`);
+    }
+    // A sketch on a face reads its body (P3-07a). The body is a body reference, so the check is made here as well.
+    if (f.kind === 'sketch' && f.plane.kind === 'face') {
+      const p = pos.get(f.plane.target);
+      if (p !== undefined && p > (pos.get(f.id) ?? 0)) throw new EditError('BEFORE_DEPENDENCY', `${f.id} would come before ${f.plane.target}, the body its face is on`);
+    }
+  }
+}
+
 export function addFeature(doc: ModelDocument, feature: Feature, index?: number): ModelDocument {
   if (doc.features.some((f) => f.id === feature.id)) throw new EditError('DUPLICATE_ID', `feature ${feature.id} already exists`);
   const at = index ?? doc.features.length;
   if (!Number.isInteger(at) || at < 0 || at > doc.features.length) throw new EditError('BAD_INDEX', `index ${at} is out of range`);
   const next = { ...doc, features: [...doc.features.slice(0, at), feature, ...doc.features.slice(at)] };
   assertAcyclic(next);
+  assertReferencesEarlier(next);
   return next;
 }
 
@@ -37,6 +58,7 @@ export function editFeature(doc: ModelDocument, id: Id, change: (f: Feature) => 
   if (after.kind !== before.kind) throw new EditError('KIND_CHANGED', 'a feature keeps its kind');
   const next = { ...doc, features: doc.features.map((f, j) => (j === i ? after : f)) };
   assertAcyclic(next);
+  assertReferencesEarlier(next);
   return next;
 }
 
@@ -117,18 +139,29 @@ export function moveFeature(doc: ModelDocument, id: Id, toIndex: number): ModelD
     const same = a.size === b.size && [...a].every(([body, writer]) => b.get(body) === writer);
     if (!same) throw new EditError('CHANGES_BODY_INPUT', `moving ${id} would change the body that ${f.id} reads`);
   }
-  const pos = new Map(list.map((f, i) => [f.id, i] as const));
-  for (const f of list) {
-    for (const ref of featureReferences(f).features) {
-      const p = pos.get(ref);
-      if (p !== undefined && p > (pos.get(f.id) ?? 0)) throw new EditError('BEFORE_DEPENDENCY', `${f.id} would come before ${ref}, which it references`);
-    }
-  }
+  assertReferencesEarlier(next);
   assertAcyclic(next);
   return next;
 }
 
 /** Replaces the profile selection of an extrude or a revolve. Every sketch must exist. */
+/**
+ * Puts a sketch on another plane (P3-07b): one of the origin planes, or a flat face of a body. The sketch keeps its entities,
+ * constraints and name. A face plane must come after its body, as any reference does; the same check as for an edit refuses
+ * a plane that would come before it. Nothing else changes, and the result is one edit.
+ */
+export function setSketchPlane(doc: ModelDocument, sketchId: Id, plane: PlaneRef): ModelDocument {
+  const sketch = doc.features.find((f) => f.id === sketchId);
+  if (!sketch || sketch.kind !== 'sketch') throw new EditError('NOT_A_SKETCH', `${sketchId} is not a sketch`);
+  if (plane.kind === 'face' && !doc.features.some((f) => f.id === plane.target)) {
+    throw new EditError('NO_SUCH_BODY', `body ${plane.target} is not in the document`);
+  }
+  return editFeature(doc, sketchId, (f) => {
+    if (f.kind !== 'sketch') throw new EditError('NOT_A_SKETCH', `${f.id} is not a sketch`);
+    return { ...f, plane };
+  });
+}
+
 export function setProfiles(doc: ModelDocument, featureId: Id, profiles: readonly ProfileRef[]): ModelDocument {
   for (const p of profiles) {
     const sketch = doc.features.find((f) => f.id === p.sketchId);

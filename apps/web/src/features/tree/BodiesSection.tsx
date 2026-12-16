@@ -3,6 +3,7 @@
 
 import { useStore } from 'zustand';
 import { modelling } from '../../modelling/runtime';
+import { partNameFor } from './part-name';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
@@ -15,7 +16,8 @@ export function BodiesSection({ filter = '' }: { filter?: string }) {
   const open = useWorkspace((s) => s.treeExpanded.parts ?? true);
   const query = filter.trim().toLowerCase();
   const ids = Object.keys(bodies);
-  const nameOf = (id: string) => doc.features.find((f) => f.id === id)?.name ?? id;
+  const preview = useStore(modelling.store, (s) => s.preview);
+  const nameOf = partNameFor(doc, preview?.document ?? null);
   const shown = query === '' ? ids : ids.filter((id) => nameOf(id).toLowerCase().includes(query) || 'part'.includes(query));
 
   return (

@@ -5,6 +5,7 @@
  */
 import type { Id, SketchConstraint, SketchConstraintKind } from '../model/types';
 import { displayValue, unitForKind } from './dimension-value';
+import { NO_SIZE_SCOPE, readsNames, type SizeScope } from '@cad/document';
 import { pointOfSel, type ResolvedSketch } from './resolve';
 import { add, angleOf, dist, lineIntersection, midpoint, perp, polar, scale, sub, unit, type Vec2 } from './vec2';
 
@@ -22,6 +23,8 @@ export interface DimensionGraphic {
   readonly expr: string;
   /** Numeric value parsed from a plain literal such as "40 mm" or "30 deg", or null for a general expression. */
   readonly value: number | null;
+  /** True when the expression reads a named value (a parameter). The label marks it "fx". */
+  readonly named: boolean;
   readonly unit: 'mm' | 'deg' | '';
   readonly label: Vec2;
   /** Polylines to draw: extension lines, the dimension line, angle arcs. */
@@ -48,31 +51,33 @@ export function parseLiteral(expr: string): { value: number; unit: 'mm' | 'deg' 
 }
 
 /** Display text for a dimension value, for example "40 mm", "30°", "R 12 mm". */
-export function formatValue(kind: DimensionKind, value: number | null, expr: string): string {
+export function formatValue(kind: DimensionKind, value: number | null, expr: string, named = false): string {
   if (value === null) return expr;
   const v = Number(value.toFixed(3)).toString();
-  if (kind === 'angle') return `${v}°`;
-  if (kind === 'radius') return `R${v}`;
-  if (kind === 'diameter') return `⌀${v}`;
-  return `${v}`;
+  // A size that reads a name is marked "fx", as in Onshape, so it is clear the value comes from an expression.
+  const prefix = named ? 'fx ' : '';
+  if (kind === 'angle') return `${prefix}${v}°`;
+  if (kind === 'radius') return `${prefix}R${v}`;
+  if (kind === 'diameter') return `${prefix}⌀${v}`;
+  return `${prefix}${v}`;
 }
 
-export function dimensionGraphics(sketch: ResolvedSketch, constraints: readonly SketchConstraint[]): DimensionGraphic[] {
+export function dimensionGraphics(sketch: ResolvedSketch, constraints: readonly SketchConstraint[], scope: SizeScope = NO_SIZE_SCOPE): DimensionGraphic[] {
   const out: DimensionGraphic[] = [];
   for (const c of constraints) {
-    const g = dimensionOf(sketch, c);
+    const g = dimensionOf(sketch, c, scope);
     if (g) out.push(g);
   }
   return out;
 }
 
-function dimensionOf(sketch: ResolvedSketch, c: SketchConstraint): DimensionGraphic | null {
+function dimensionOf(sketch: ResolvedSketch, c: SketchConstraint, scope: SizeScope): DimensionGraphic | null {
   const k = c.constraint;
   const make = (kind: DimensionKind, expr: string, lines: Vec2[][], label: Vec2): DimensionGraphic => {
     // The label shows the value in display units, so "1.5 in" reads as its millimetre value.
     const unit = unitForKind(kind === 'angle' ? 'angle' : 'linear');
-    const value = displayValue(expr, unit);
-    return { constraintId: c.id, kind, expr, value, unit: value === null ? '' : unit, label, lines };
+    const value = displayValue(expr, unit, scope);
+    return { constraintId: c.id, kind, expr, value, named: readsNames(expr), unit: value === null ? '' : unit, label, lines };
   };
   switch (k.kind) {
     case 'distance': {

@@ -10,6 +10,7 @@ import type { Vec2 } from '../geometry/vec2';
 import type { Anchor, SnapResult } from '../snap/types';
 import type { IdSource, Id, SketchCommit, SketchConstraint } from '../model/types';
 import type { NumericHud } from './numeric';
+import type { SizeScope } from '@cad/document';
 
 export type ToolKind =
   | 'point'
@@ -92,6 +93,8 @@ export interface ValueBoxView {
   readonly what: string;
   /** Set after a refused entry. */
   readonly error: string | null;
+  /** The named values the box suggests while a name is typed. */
+  readonly names?: readonly string[];
 }
 
 export interface ToolResult {
@@ -108,6 +111,8 @@ export interface ToolContext {
   readonly sketch: () => ResolvedSketch;
   /** The sketch's constraints, read to refuse a relation that is already there. */
   readonly constraints?: () => readonly SketchConstraint[];
+  /** The named values a size may read. Optional: without it a name in a size is refused. */
+  readonly sizeScope?: () => SizeScope;
 }
 
 export interface SketchTool {

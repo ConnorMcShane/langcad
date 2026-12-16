@@ -12,6 +12,7 @@
  * transaction as the rest of the app (one ticket, one undo step).
  */
 import type { Vec2 } from '../geometry/vec2';
+import type { SizeScope } from '@cad/document';
 import type { SketchPlaneFrame } from '../plane/frame';
 import type { Id, SketchBatch, SketchConstraint, SketchEdit, SketchEntity } from '../model/types';
 
@@ -103,8 +104,10 @@ export interface SketchHost {
   dragMove(p: Vec2): HostResult;
   /** Ends the drag and makes one ticket for the net move. */
   dragEnd(): SubmitResult;
-  /** Replaces the expression of a dimensional constraint, for example "40 mm". */
+  /** Replaces the expression of a dimensional constraint, for example "40 mm" or "width / 2". */
   editDimension(constraintId: Id, expr: string): SubmitResult;
+  /** The named values a size may read (parameters of the document). Optional: a host without parameters leaves it out. */
+  sizeScope?(): SizeScope;
   /** Deletes entities and constraints as one ticket. Entities that depend on a deleted point go with it. */
   deleteItems(ids: readonly Id[]): SubmitResult;
   /** Applies a modify edit (trim, extend) as one ticket: one undo step however many pieces it touches. */
