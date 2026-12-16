@@ -360,6 +360,8 @@ export function relationKey(k: SketchConstraintKind, selKey: (s: PointSel) => st
       return `distanceBetweenLines|${pair(k.a, k.b)}`;
     case 'pointOnCurve':
       return `pointOnCurve|${selKey(k.point)}|${k.curve}`;
+    case 'offset':
+      return `offset|${k.pairs.map((p) => `${p.original}>${p.copy}`).join(',')}`;
   }
 }
 

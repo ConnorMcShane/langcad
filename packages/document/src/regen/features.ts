@@ -21,6 +21,7 @@ import type {
   ProfileRef,
   RevolveFeature,
   ScalarInput,
+  SketchConstraint,
   SketchConstraintKind,
   SketchFeature,
   ShellFeature,
@@ -206,6 +207,9 @@ export function toSolverKind(k: SketchConstraintKind, env: Env): SolverConstrain
       return { kind: k.kind, a: k.a, line: k.line, value: sizeOf(k.value, LENGTH, env, 'distance from the line') };
     case 'distanceBetweenLines':
       return { kind: k.kind, a: k.a, b: k.b, value: sizeOf(k.value, LENGTH, env, 'distance between the lines') };
+    case 'offset':
+      // Expanded into several solver relations by offsetParts, which evalSketch calls instead.
+      throw new Error('an offset is expanded by offsetParts, not converted one-to-one');
     case 'angle':
       return { kind: 'angle', a: k.a, b: k.b, value: sizeOf(k.value, ANGLE, env, 'angle') };
     default:
@@ -234,6 +238,72 @@ export function notSolvedMessage(
   return unsolvedSentence(res, describe, entityOf);
 }
 
+/** The points an entity refers to, as the solver sees them. */
+function pointRefsOf(e: SolverEntity): string[] {
+  switch (e.kind) {
+    case 'line':
+      return [e.start, e.end];
+    case 'arc':
+      return [e.center, e.start, e.end];
+    case 'circle':
+      return [e.center];
+    case 'spline':
+      return [...e.controlPoints];
+    default:
+      return [];
+  }
+}
+
+/**
+ * ADR-013: the solver's relations for one offset. A pair of lines is distanceBetweenLines (which makes them parallel), and
+ * a copy end that is not joined to anything else is also tied at the same distance from the original's end, so the copy's
+ * end is square to the original. A pair of arcs or circles is concentric; its radius follows from the copy's tangency to
+ * the copy lines, which the sketch holds as ordinary relations. A pair whose ends are not in the sketch is skipped.
+ * Each relation gets an id derived from the offset's id (`id#n`), so a solver report names the offset.
+ */
+export function offsetParts(
+  id: Id,
+  k: Extract<SketchConstraintKind, { kind: 'offset' }>,
+  entities: readonly SolverEntity[],
+  constraints: readonly SketchConstraint[],
+  env: Env,
+): SolverConstraint[] {
+  const value = sizeOf(k.value, LENGTH, env, 'offset distance');
+  const byId = new Map(entities.map((e) => [e.id, e] as const));
+  const refs = new Map<string, number>();
+  for (const e of entities) for (const r of pointRefsOf(e)) refs.set(r, (refs.get(r) ?? 0) + 1);
+  const joined = new Set<string>();
+  for (const c of constraints) {
+    if (c.enabled && c.constraint.kind === 'coincident') {
+      joined.add(c.constraint.a.entity);
+      joined.add(c.constraint.b.entity);
+    }
+  }
+  const out: SolverConstraint[] = [];
+  const push = (constraint: SolverConstraintKind): void => {
+    out.push({ id: `${id}#${out.length}`, constraint });
+  };
+  for (const p of k.pairs) {
+    const o = byId.get(p.original);
+    const c = byId.get(p.copy);
+    if (!o || !c) continue;
+    if (o.kind === 'line' && c.kind === 'line') {
+      push({ kind: 'distanceBetweenLines', a: o.id, b: c.id, value });
+      const ends: [string, string][] = [
+        [o.start, c.start],
+        [o.end, c.end],
+      ];
+      for (const [oe, ce] of ends) {
+        const free = (refs.get(ce) ?? 0) <= 1 && !joined.has(ce);
+        if (free) push({ kind: 'distance', a: { entity: oe, point: 'self' }, b: { entity: ce, point: 'self' }, value });
+      }
+    } else if ((o.kind === 'arc' || o.kind === 'circle') && c.kind === o.kind) {
+      push({ kind: 'concentric', a: o.id, b: c.id });
+    }
+  }
+  return out;
+}
+
 export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Outcome> {
   const frame = planeFrame(f.plane, ctx);
   const entities: SolverEntity[] = [...f.entities];
@@ -241,6 +311,10 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
   for (const c of f.constraints) {
     if (!c.enabled) continue;
     try {
+      if (c.constraint.kind === 'offset') {
+        constraints.push(...offsetParts(c.id, c.constraint, entities, f.constraints, ctx.values));
+        continue;
+      }
       constraints.push({ id: c.id, constraint: withDerivedInternal(toSolverKind(c.constraint, ctx.values), entities) });
     } catch (err) {
       if (err instanceof ExpressionError) {

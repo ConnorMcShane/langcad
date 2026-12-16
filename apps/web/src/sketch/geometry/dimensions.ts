@@ -135,6 +135,18 @@ function dimensionOf(sketch: ResolvedSketch, c: SketchConstraint, scope: SizeSco
       if (dist(s, foot) < 1e-9) return null;
       return make('linear', k.value.expr, [[s, foot]], add(midpoint(s, foot), scale(perp(unit(sub(foot, s))), 1.5)));
     }
+    case 'offset': {
+      // One label for the whole offset, on its first pair: the distance from the original's line to the copy's.
+      const pair = k.pairs[0];
+      if (!pair) return null;
+      const la = sketch.curveById.get(pair.copy);
+      const lb = sketch.curveById.get(pair.original);
+      if (!la || !lb || la.curve.kind !== 'line' || lb.curve.kind !== 'line') return null;
+      const s = la.curve.a;
+      const foot = projectOnLine(s, lb.curve.a, lb.curve.b);
+      if (dist(s, foot) < 1e-9) return null;
+      return make('linear', k.value.expr, [[s, foot]], add(midpoint(s, foot), scale(perp(unit(sub(foot, s))), 1.5)));
+    }
     case 'angle': {
       const la = sketch.curveById.get(k.a);
       const lb = sketch.curveById.get(k.b);

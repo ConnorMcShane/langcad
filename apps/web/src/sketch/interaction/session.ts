@@ -81,6 +81,7 @@ const DIMENSIONAL = new Set<SketchConstraintKind['kind']>([
   'verticalDistance',
   'distanceToLine',
   'distanceBetweenLines',
+  'offset',
   'angle',
   'radius',
   'diameter',
