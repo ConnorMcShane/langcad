@@ -15,6 +15,7 @@ import { projectWorld } from '../../viewport/overlay-stack';
 import type { ConstraintBadge, DimensionGraphic } from '../geometry/dimensions';
 import { formatValue } from '../geometry/dimensions';
 import { parseDimensionValue } from '../geometry/dimension-value';
+import { nameCompletions, scopeNames, type SizeScope } from '@cad/document';
 import type { Vec2 } from '../geometry/vec2';
 import { planeToWorld, type SketchPlaneFrame } from '../plane/frame';
 import type { Id } from '../model/types';
@@ -33,6 +34,8 @@ export interface AnnotationCallbacks {
   onBadgeClick(constraintId: Id, client: { x: number; y: number }): void;
   /** The value box committed. Returns an error message, or null when accepted. */
   onValueCommit(text: string): string | null;
+  /** The named values a size may read, for the label editor and its suggestions. */
+  sizeScope(): SizeScope;
   /** The value box was dismissed (Escape, or focus left it). */
   onValueCancel(): void;
 }
@@ -107,6 +110,12 @@ interface Editor {
   readonly input: HTMLInputElement;
   readonly error: HTMLDivElement;
   readonly unit: HTMLSpanElement;
+  /** The names the editor suggests while a name is typed. */
+  readonly list: HTMLUListElement;
+  names: readonly string[];
+  /** The suggestions now listed, and the one the user chose with the arrow keys or the mouse (-1 for none). */
+  suggest: readonly string[];
+  choice: number;
   /** Set once the editor has been settled, so removing it does not report a cancel. */
   settled: boolean;
   /**
@@ -267,7 +276,7 @@ export class SketchAnnotations {
     el.dataset.testid = 'sketch-dimension';
     el.dataset.constraint = d.constraintId;
     el.dataset.value = d.expr;
-    el.textContent = formatValue(d.kind, d.value, d.expr);
+    el.textContent = formatValue(d.kind, d.value, d.expr, d.named);
     el.setAttribute('aria-label', accessibleName(d));
     el.title = 'Double-click, or press Enter, to edit';
     const id = d.constraintId;
@@ -428,6 +437,7 @@ export class SketchAnnotations {
     if (ed?.kind === 'value' && ed.valueId === box.id) {
       this.setEditorError(ed, box.error);
       if (ed.unit.textContent !== unitText(box.unit)) ed.unit.textContent = unitText(box.unit);
+      ed.names = box.names ?? [];
       return;
     }
     if (ed) this.closeEditor();
@@ -438,6 +448,7 @@ export class SketchAnnotations {
       text: box.text,
       unit: box.unit,
       label: `${box.what} value`,
+      names: box.names ?? [],
     });
     editor.valueId = box.id;
     this.setEditorError(editor, box.error);
@@ -451,7 +462,8 @@ export class SketchAnnotations {
     if (!entry || this.editor) return;
     const d = entry.value;
     const unit: 'mm' | 'deg' = d.kind === 'angle' ? 'deg' : 'mm';
-    const editor = this.openEditor({ kind: 'label', id: constraintId, at: null, text: d.expr, unit, label: `${KIND_NAMES[d.kind]} value` });
+    const names = scopeNames(this.callbacks.sizeScope());
+    const editor = this.openEditor({ kind: 'label', id: constraintId, at: null, text: d.expr, unit, label: `${KIND_NAMES[d.kind]} value`, names });
     entry.editing = true;
     entry.el.replaceWith(editor.wrap);
     entry.el = editor.wrap;
@@ -461,7 +473,7 @@ export class SketchAnnotations {
   }
 
   /** Builds an editor element and puts it in the sketch layer. It is not yet tied to a label. */
-  private openEditor(spec: { kind: 'label' | 'value'; id: Id | null; at: Vec2 | null; text: string; unit: 'mm' | 'deg'; label: string }): Editor {
+  private openEditor(spec: { kind: 'label' | 'value'; id: Id | null; at: Vec2 | null; text: string; unit: 'mm' | 'deg'; label: string; names: readonly string[] }): Editor {
     const wrap = document.createElement('div');
     wrap.className = 'sk-dim-editor';
     wrap.dataset.testid = 'sketch-dimension-editor';
@@ -484,9 +496,18 @@ export class SketchAnnotations {
     error.setAttribute('role', 'alert');
     error.hidden = true;
     input.setAttribute('aria-describedby', errorId);
-    wrap.append(input, unit, error);
+    // The names the box suggests while a name is typed. Mouse and arrow keys choose one; Enter with none chosen commits the text.
+    const list = document.createElement('ul');
+    list.className = 'sk-dim-suggest';
+    list.dataset.testid = 'sketch-name-suggestions';
+    list.setAttribute('role', 'listbox');
+    list.id = `${errorId}-names`;
+    list.hidden = true;
+    input.setAttribute('aria-controls', list.id);
+    input.setAttribute('aria-expanded', 'false');
+    wrap.append(input, unit, error, list);
     this.root.appendChild(wrap);
-    const editor: Editor = { kind: spec.kind, id: spec.id, at: spec.at, wrap, input, error, unit, settled: false, armed: false, size: null, valueId: null };
+    const editor: Editor = { kind: spec.kind, id: spec.id, at: spec.at, wrap, input, error, unit, list, names: spec.names, suggest: [], choice: -1, settled: false, armed: false, size: null, valueId: null };
     this.editor = editor;
     if (spec.kind === 'value') {
       // Measured now, so the box can be centred on its anchor before the next frame.
@@ -494,20 +515,105 @@ export class SketchAnnotations {
     }
     input.addEventListener('keydown', (e) => this.onEditorKey(editor, e));
     input.addEventListener('blur', (e) => this.onEditorBlur(editor, e as FocusEvent));
-    input.addEventListener('input', () => this.setEditorError(editor, null));
+    input.addEventListener('input', () => {
+      this.setEditorError(editor, null);
+      this.updateSuggestions(editor);
+    });
     return editor;
   }
 
   private onEditorKey(editor: Editor, e: KeyboardEvent): void {
+    const open = editor.suggest.length > 0;
+    if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const n = editor.suggest.length;
+      editor.choice = e.key === 'ArrowDown' ? (editor.choice + 1) % n : (editor.choice - 1 + n) % n;
+      this.paintSuggestions(editor);
+      return;
+    }
     if (e.key === 'Enter') {
       e.preventDefault();
       e.stopPropagation();
-      this.commitEditor(editor);
+      // A suggestion the user chose completes the name first; the next Enter commits. With none chosen, Enter commits.
+      if (open && editor.choice >= 0) {
+        this.acceptSuggestion(editor, editor.choice);
+      } else {
+        // Committing closes the list, so a refused value leaves only its message, and one Escape cancels the box.
+        this.hideSuggestions(editor);
+        this.commitEditor(editor);
+      }
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      this.cancelEditor(editor);
+      // The first Escape closes the suggestions; the next one cancels the box.
+      if (open) this.hideSuggestions(editor);
+      else this.cancelEditor(editor);
     }
+  }
+
+  /** Lists the names that match the word typed before the caret. */
+  private updateSuggestions(editor: Editor): void {
+    const caret = editor.input.selectionStart ?? editor.input.value.length;
+    const { matches } = nameCompletions(editor.input.value.slice(0, caret), editor.names);
+    editor.suggest = matches;
+    editor.choice = -1;
+    this.paintSuggestions(editor);
+  }
+
+  private hideSuggestions(editor: Editor): void {
+    editor.suggest = [];
+    editor.choice = -1;
+    this.paintSuggestions(editor);
+  }
+
+  private paintSuggestions(editor: Editor): void {
+    const items = editor.suggest.map((name, i) => {
+      const li = document.createElement('li');
+      li.className = 'sk-dim-suggest-item';
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', String(i === editor.choice));
+      if (i === editor.choice) li.classList.add('is-chosen');
+      li.textContent = name;
+      // The mouse press keeps focus in the box; the name is completed in place.
+      li.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        this.acceptSuggestion(editor, i);
+      });
+      return li;
+    });
+    editor.list.replaceChildren(...items);
+    editor.list.hidden = items.length === 0;
+    editor.input.setAttribute('aria-expanded', String(items.length > 0));
+    this.fitSuggestions(editor);
+  }
+
+  /** Keeps the shown list inside the sketch area: above the box when it would run off the bottom, aligned right when it would run off the right. */
+  private fitSuggestions(editor: Editor): void {
+    const list = editor.list;
+    list.classList.remove('is-above', 'is-right');
+    if (list.hidden) return;
+    const root = this.root.getBoundingClientRect();
+    if (root.width === 0 || root.height === 0) return;
+    if (list.getBoundingClientRect().bottom > root.bottom - 4) list.classList.add('is-above');
+    if (list.getBoundingClientRect().right > root.right - 4) list.classList.add('is-right');
+  }
+
+  /** Completes the word before the caret with the chosen name. The box stays open; Enter commits it. */
+  private acceptSuggestion(editor: Editor, i: number): void {
+    const name = editor.suggest[i];
+    if (name === undefined) return;
+    const input = editor.input;
+    const caret = input.selectionStart ?? input.value.length;
+    const before = input.value.slice(0, caret);
+    const after = input.value.slice(caret);
+    const word = /[A-Za-z_][A-Za-z0-9_]*$/.exec(before)?.[0] ?? '';
+    const next = before.slice(0, before.length - word.length) + name;
+    input.value = next + after;
+    input.setSelectionRange(next.length, next.length);
+    this.hideSuggestions(editor);
+    this.setEditorError(editor, null);
+    input.focus();
   }
 
   private onEditorBlur(editor: Editor, e: FocusEvent): void {
@@ -573,7 +679,7 @@ export class SketchAnnotations {
       return;
     }
     // The same check and words as the value box: an empty or invalid value is refused, the box stays open.
-    const parsed = parseDimensionValue(text, entry.value.kind === 'angle' ? 'deg' : 'mm');
+    const parsed = parseDimensionValue(text, entry.value.kind === 'angle' ? 'deg' : 'mm', this.callbacks.sizeScope());
     if (!parsed.ok) {
       this.setEditorError(editor, parsed.error);
       return;
@@ -620,7 +726,9 @@ export class SketchAnnotations {
     requestAnimationFrame(() => {
       if (this.editor !== editor || editor.settled) return;
       editor.armed = true;
-      if (document.activeElement !== editor.input) focus();
+      // Only when focus went nowhere: a Tab the user pressed before this frame keeps the focus where it went.
+      const active = document.activeElement;
+      if (active === null || active === document.body || active === document.documentElement) focus();
     });
   }
 
@@ -674,7 +782,7 @@ export class SketchAnnotations {
 
 /** Whether two dimension graphics show the same label, so the element can be kept. */
 function sameLabel(a: DimensionGraphic, b: DimensionGraphic): boolean {
-  return a.kind === b.kind && a.expr === b.expr && a.value === b.value && a.unit === b.unit;
+  return a.kind === b.kind && a.expr === b.expr && a.value === b.value && a.unit === b.unit && a.named === b.named;
 }
 
 function unitText(unit: 'mm' | 'deg'): string {
@@ -686,5 +794,6 @@ function accessibleName(d: DimensionGraphic): string {
   const what = KIND_NAMES[d.kind];
   if (d.value === null) return `${what} ${d.expr}`;
   const v = Number(d.value.toFixed(3)).toString();
-  return d.unit === 'deg' ? `${what} ${v} degrees` : `${what} ${v} mm`;
+  const shown = d.unit === 'deg' ? `${what} ${v} degrees` : `${what} ${v} mm`;
+  return d.named ? `${shown}, from ${d.expr}` : shown;
 }

@@ -4,6 +4,7 @@
 // The file is saved, the page is reloaded, and the face sketch still opens from the list and from a pick.
 
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { settleCamera } from './camera-wait';
 
 type Pt = { x: number; y: number };
 type V3 = [number, number, number];
@@ -51,10 +52,6 @@ async function open(page: Page): Promise<string[]> {
   await expect(page.getByTestId('viewport-canvas')).toBeVisible();
   await expect(page.getByTestId('sketch-start')).toBeEnabled();
   return errors;
-}
-
-async function settle(page: Page): Promise<void> {
-  await expect.poll(() => page.evaluate(() => (window as unknown as LocalWindow).__sketchStudio.viewport().animating)).toBe(false);
 }
 
 /** A real click at a canvas pixel (client coordinates). */
@@ -115,7 +112,7 @@ test('a sketch on a face: block, boss on top, pocket from a side face, curved wa
   await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
   await page.getByTestId('tree-plane-xy').click();
   await expect(page.getByTestId('sketch-box')).toBeVisible();
-  await settle(page);
+  await settleCamera(page);
   await page.keyboard.press('r');
   await clickPlane(page, { x: -30, y: -20 });
   await clickPlane(page, { x: 30, y: 20 });
@@ -127,17 +124,17 @@ test('a sketch on a face: block, boss on top, pocket from a side face, curved wa
   expectNear(await volumeOf(page), BLOCK_VOLUME);
 
   // 2. A circle on the top face: Sketch, then a real click on the top of the block.
-  await settle(page);
+  await settleCamera(page);
   await page.getByTestId('sketch-start').click();
   await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
-  await settle(page);
+  await settleCamera(page);
   await click(page, await worldPx(page, [-20, 10, 10]));
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   await expect(page.getByTestId('sketch-plane')).toHaveText('Face');
   const top = await frameNormal(page);
   expect(top).not.toBeNull();
   expect(top![2]).toBeCloseTo(1, 6);
-  await settle(page);
+  await settleCamera(page);
   await page.keyboard.press('c');
   await clickPlane(page, { x: 0, y: 0 });
   await clickPlane(page, { x: 8, y: 0 });
@@ -157,12 +154,12 @@ test('a sketch on a face: block, boss on top, pocket from a side face, curved wa
 
   // 4. A pocket from the right side face (x = 30), at its centre line, 4 mm radius. Cut goes in by default.
   await page.getByTestId('sketch-start').click();
-  await settle(page);
+  await settleCamera(page);
   await click(page, await worldPx(page, [30, 0, 5]));
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   const side = await frameNormal(page);
   expect(side![0]).toBeCloseTo(1, 6);
-  await settle(page);
+  await settleCamera(page);
   await page.keyboard.press('c');
   await clickPlane(page, { x: 0, y: 5 });
   await clickPlane(page, { x: 4, y: 5 });
@@ -183,7 +180,7 @@ test('a sketch on a face: block, boss on top, pocket from a side face, curved wa
 
   // 5. A curved wall of the boss: the pick is refused and the reason is in the box. No sketch starts.
   await page.getByTestId('sketch-start').click();
-  await settle(page);
+  await settleCamera(page);
   // Hovering the curved wall, before any click: the pointer says no, and the face is marked as refused.
   await page.mouse.move((await worldPx(page, [0, -8, 12.5])).x, (await worldPx(page, [0, -8, 12.5])).y);
   await expect(page.getByTestId('viewport-canvas')).toHaveCSS('cursor', 'not-allowed');
@@ -200,7 +197,7 @@ test('a sketch on a face: block, boss on top, pocket from a side face, curved wa
   await expect(page.getByTestId('sketch-box')).toHaveCount(0);
 
   // 5b. The other order: the flat top of the block is selected first, then Sketch starts the sketch on that face.
-  await settle(page);
+  await settleCamera(page);
   await click(page, await worldPx(page, [-20, 10, 10]));
   await expect.poll(() => page.evaluate(() => (window as unknown as LocalWindow).__sketchStudio.workspace().selection.length)).toBe(1);
   await page.getByTestId('sketch-start').click();

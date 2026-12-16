@@ -17,6 +17,7 @@ export { renameParameter, deleteParameter, unusedParameters, parameterUsage, dep
 export { Regenerator, type RegenOptions, type RegeneratorDeps, type RegenResult, type RegenRun, type RegenStats, type FeatureState, type BodyState, type RefIssue, type SketchOutput } from './regen';
 export { applyConfiguration } from './regen/configuration';
 
+export { NO_SIZE_SCOPE, checkSize, closestName, examplesFor, nameCompletions, readsNames, scopeNames, sizeValue, type BrokenName, type SizeCheck, type SizeErrorCode, type SizeScope, type SizeUnit } from './expr';
 export { evaluateQuantity, evaluateSource, parseExpression, referencedNames, renameIdentifiers, identifierUses, ExpressionError, type ExprErrorCode, type Value, type Env, type Quantity } from './expr';
 export { ANGLE, DIMENSIONLESS, LENGTH, OTHER_UNIT_KINDS, UNITS, unitProblemText, parameterNameRefusal, type Dimension } from './expr';
 

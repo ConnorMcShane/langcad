@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 12:36
+Updated: 2026-12-16 16:42
 
 ## Releases
 
@@ -20,7 +20,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 |---|---|---|---|---|---|
 | R0 | Foundations | Open the app, view and select a sample part, edit its sizes, add extrude, revolve, fillet, chamfer and shell, chat with a local AI | live | 2026-12-14 | 2026-12-15 |
 | R1 | Sketch in the app | Press Sketch, pick a plane, draw basic shapes, set sizes, drag, finish and extrude | live | 2026-12-16 | 2026-12-16 |
-| R2 | New layout and constraints | One toolbar on top that changes in sketch mode, one Features list, Parts below, 11 constraint tools | building | 2026-12-16 | 2026-12-17 |
+| R2 | New layout and constraints | One toolbar on top that changes in sketch mode, one Features list, Parts below, 11 constraint tools | live | 2026-12-16 | 2026-12-16 |
 | R3 | Save, open and export | Save and reopen projects, recover after a crash, export STL and STEP for printing | live | 2026-12-16 | 2026-12-18 |
 | R4 | Everyday sketching | Sketch on faces, trim, extend, offset, mirror, sketch fillets, missing dimension types | building | 2026-12-18 | 2026-12-20 |
 | R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | planned | 2026-12-20 | 2026-12-23 |
@@ -51,6 +51,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-16 11:53 | Save, open and recover projects |
 | 2026-12-16 12:23 | Export to STL and STEP |
 | 2026-12-16 12:28 | Typed sizes no longer get lost |
+| 2026-12-16 16:24 | New layout, click an area to extrude it, finished sketches in 3D |
+| 2026-12-16 16:39 | Sketch on a face of the part, and sizes driven by names |
 
 ## Features
 
@@ -62,9 +64,9 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Finish, cancel and reopen a sketch | live | R1 | |
 | Drag points, lines and circles | live | R1 | |
 | Undo inside a sketch | live | R1 | |
-| See finished sketches in the 3D view | building | R2 | |
-| Click a region to extrude it | building | R2 | Chosen from a list today |
-| Sketch on a face of the solid | building | R4 | |
+| See finished sketches in the 3D view | live | R2 | |
+| Click a region to extrude it | live | R2 | |
+| Sketch on a face of the solid | live | R4 | |
 | Custom, offset and angled sketch planes | engine | R5 | Offset planes work underneath |
 | Copy edges of the solid into a sketch | planned | R4 | |
 
@@ -79,8 +81,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Polygon, slot and point | live | R1 | |
 | Construction lines | live | R1 | |
 | Snapping to points and alignment | live | R1 | |
-| Trim, extend and offset | planned | R4 | |
-| Sketch fillet and chamfer | planned | R4 | |
+| Trim, extend and offset | building | R4 | |
+| Sketch fillet and chamfer | building | R4 | |
 | Mirror and patterns in a sketch | planned | R4 | |
 | Rounded rectangle and ellipse | planned | R4 | |
 | Spline | planned | R6 | |
@@ -92,8 +94,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Feature | Status | Release | Note |
 |---|---|---|---|
 | Length, distance, radius, diameter and angle | live | R1 | Resizes the shape |
-| Named sizes in dimensions, such as width / 2 | building | R2 | |
-| Point to line, and between parallel lines | planned | R4 | |
+| Named sizes in dimensions, such as width / 2 | live | R2 | |
+| Point to line, and between parallel lines | building | R4 | |
 | Real constraint solver | live | R0 | Used by the sample part |
 | 11 constraint tools with symbols | live | R2 | Coincident, horizontal, vertical, parallel, perpendicular, tangent, equal, midpoint, concentric, symmetric, fix |
 | Collinear and point on curve | planned | R4 | |
@@ -128,7 +130,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Undo and redo | live | R0 | |
 | Named sizes with units and formulas | live | R0 | |
 | Failed steps explained, last good shape kept | live | R0 | |
-| One Features list with planes, and Parts below | built | R2 | |
+| One Features list with planes, and Parts below | live | R2 | |
 | Sliders, limits and design variants | planned | R9 | |
 
 ### Workspace
@@ -138,8 +140,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 3D view, view cube, section view | live | R0 | |
 | Select faces, edges, points and parts | live | R0 | |
 | Light and dark themes, keyboard shortcuts | live | R0 | |
-| All tools in one top toolbar | built | R2 | Changes in sketch mode |
-| Right-click menus | built | R2 | |
+| All tools in one top toolbar | live | R2 | Changes in sketch mode |
+| Right-click menus | live | R2 | |
 | Measure distances and angles | planned | R5 | |
 | Search for a tool | planned | R5 | |
 

@@ -14,7 +14,8 @@
 //   - A drag is transient: its frames are previews that are never stored (dragStates). dragEnd makes one operation.
 //   - Finish commits the preview of the confirmed model as one document undo step. Cancel discards the preview, so the
 //     document is exactly as it was. Undo and redo inside the sketch step through the host's own accepted operations.
-import { addFeature, editFeature, type Feature, type ModelDocument, type PlaneRef, type SketchFeature, type SketchOutput } from '@cad/document';
+import { addFeature, editFeature, type Feature, type ModelDocument, type PlaneRef, type SketchFeature, type SketchOutput, type SizeScope } from '@cad/document';
+import { sizeScopeOf } from './size-scope';
 import { normaliseExpr, entityRefs, constraintTouches } from '../sketch/host/memory-host';
 import { UNSOLVED, type HostResult, type SketchHost, type SketchSnapshot, type SketchStates, type SketchTicket, type SubmitResult, type TicketOutcome } from '../sketch/host/sketch-host';
 import type { SketchPlaneFrame } from '../sketch/plane/frame';
@@ -195,6 +196,12 @@ export class DocumentSketchHost implements SketchHost {
     );
   }
 
+  /** The named values of the document's latest committed run. Sizes read them, so a parameter change reaches a size. */
+  sizeScope(): SizeScope {
+    const s = this.port.getState();
+    return sizeScopeOf(s.document, s.paramValues, s.paramIssues);
+  }
+
   editDimension(constraintId: Id, expr: string): SubmitResult {
     const unitOf = (m: SketchModel) => {
       const c = m.constraints.find((x) => x.id === constraintId);
@@ -205,7 +212,7 @@ export class DocumentSketchHost implements SketchHost {
     // The same rule as placing a dimension: a value that is zero, negative or not a length or angle is refused here,
     // with its reason, so the shape keeps its last good state instead of failing to solve.
     const target = this.current.constraints.find((x) => x.id === constraintId);
-    const parsed = parseDimensionValue(expr, target && 'value' in target.constraint && target.constraint.kind === 'angle' ? 'deg' : 'mm');
+    const parsed = parseDimensionValue(expr, target && 'value' in target.constraint && target.constraint.kind === 'angle' ? 'deg' : 'mm', this.sizeScope());
     if (!parsed.ok) return { ok: false, error: parsed.error };
     return this.submit(
       'edit',

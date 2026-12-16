@@ -4,6 +4,7 @@
 // Then the bottom of block B and its -X face are sketched on, with screenshots of the shading.
 
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { settleCamera } from './camera-wait';
 
 type Pt = { x: number; y: number };
 type V3 = [number, number, number];
@@ -41,10 +42,6 @@ async function open(page: Page): Promise<string[]> {
   await expect(page.getByTestId('viewport-canvas')).toBeVisible();
   await expect(page.getByTestId('sketch-start')).toBeEnabled();
   return errors;
-}
-
-async function settle(page: Page): Promise<void> {
-  await expect.poll(() => page.evaluate(() => (window as unknown as LocalWindow).__sketchStudio.viewport().animating)).toBe(false);
 }
 
 async function click(page: Page, px: Pt): Promise<void> {
@@ -100,7 +97,7 @@ test('a face sketch whose face is removed says so, changes to a new face, and bu
   await page.getByTestId('sketch-start').click();
   await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
   await page.getByTestId('tree-plane-xy').click();
-  await settle(page);
+  await settleCamera(page);
   await drawRectangle(page, { x: -30, y: -20 }, { x: 30, y: 20 });
   await page.getByTestId('sketch-finish').click();
   await expect(page.getByTestId('sketch-box')).toHaveCount(0);
@@ -110,22 +107,22 @@ test('a face sketch whose face is removed says so, changes to a new face, and bu
   // Block B: 20 x 20 x 10 beside it, a new body on Top.
   await page.getByTestId('sketch-start').click();
   await page.getByTestId('tree-plane-xy').click();
-  await settle(page);
+  await settleCamera(page);
   await drawRectangle(page, { x: 60, y: -10 }, { x: 80, y: 10 });
   await page.getByTestId('sketch-finish').click();
   await expect(page.getByTestId('sketch-box')).toHaveCount(0);
   await extrude(page, '10 mm');
   await expect.poll(() => page.evaluate(() => Object.keys((window as unknown as LocalWindow).__sketchStudio.bodies()).length)).toBe(2);
-  await settle(page);
+  await settleCamera(page);
 
   // A circle on the top of block A.
-  await settle(page);
+  await settleCamera(page);
   await page.getByTestId('sketch-start').click();
-  await settle(page);
+  await settleCamera(page);
   await click(page, await worldPx(page, [-20, 10, 10]));
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   await expect(page.getByTestId('sketch-plane')).toHaveText('Face');
-  await settle(page);
+  await settleCamera(page);
   await page.keyboard.press('c');
   await clickPlane(page, { x: 0, y: 0 });
   await clickPlane(page, { x: 8, y: 0 });
@@ -152,39 +149,39 @@ test('a face sketch whose face is removed says so, changes to a new face, and bu
   // The row's button: the top of block B, a flat face that takes the sketch. The sketch builds again.
   await page.getByTestId(`change-plane-${onTop.id}`).click();
   await expect(page.getByTestId('sketch-pick-prompt')).toContainText('Pick a new plane or a flat face for');
-  await settle(page);
+  await settleCamera(page);
   await click(page, await worldPx(page, [70, 0, 10]));
   await expect(page.getByTestId(`feature-row-${onTop.id}`)).toHaveAttribute('data-status', 'Built', { timeout: 15_000 });
   await expect(page.getByTestId(`detail-${onTop.id}`)).toHaveCount(0);
-  await settle(page);
+  await settleCamera(page);
   const moved = (await features(page)).find((f) => f.id === onTop.id) as unknown as { plane: { kind: string; target: string } };
   expect(moved.plane.kind).toBe('face');
   expect(moved.plane.target).not.toBe(blockA.id);
 
   // The bottom of block B: from below (Bottom view, key 6), a sketch on it has normal -Z.
   await page.keyboard.press('6');
-  await settle(page);
+  await settleCamera(page);
   await page.getByTestId('sketch-start').click();
-  await settle(page);
+  await settleCamera(page);
   await click(page, await worldPx(page, [70, 0, 0]));
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   await expect(page.getByTestId('sketch-plane')).toHaveText('Face');
   expect((await frameNormal(page))![2]).toBeCloseTo(-1, 6);
-  await settle(page);
+  await settleCamera(page);
   await page.screenshot({ path: SHOTS + 'bottom-face.png' });
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('sketch-box')).toHaveCount(0);
 
   // The -X face of block B: from the left (key 3), the sketch on it has normal -X.
   await page.keyboard.press('3');
-  await settle(page);
+  await settleCamera(page);
   await page.getByTestId('sketch-start').click();
-  await settle(page);
+  await settleCamera(page);
   await click(page, await worldPx(page, [60, 0, 5]));
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   const minusX = await frameNormal(page);
   expect(minusX![0]).toBeCloseTo(-1, 6);
-  await settle(page);
+  await settleCamera(page);
   await page.screenshot({ path: SHOTS + 'minus-x-face.png' });
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('sketch-box')).toHaveCount(0);

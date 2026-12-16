@@ -28,10 +28,10 @@ function installDebugHook(viewport: SceneViewport): () => void {
   const w = window as unknown as { __sketchStudio?: unknown };
   w.__sketchStudio = {
     viewport: () => viewport.snapshot(),
-    /** The sketch plane the grid lies in (origin, x, y, normal), or null for the ground grid. */
-    gridPlane: () => viewport.gridPlane(),
     /** Starts a camera turn by an azimuth step (radians), for the check of presses made during a turn. */
     turnCamera: (dAzimuth: number) => viewport.animateCameraTo({ ...viewport.orbit, azimuth: viewport.orbit.azimuth + dAzimuth }),
+    /** The sketch plane the grid lies in (origin, x, y, normal), or null for the ground grid. */
+    gridPlane: () => viewport.gridPlane(),
     project: (p: Vec3) => viewport.projectToCanvas(p),
     pickCanvas: (x: number, y: number) => viewport.pickAt(x, y),
     stats: () => viewport.resourceStats(),
