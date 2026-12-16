@@ -414,23 +414,22 @@
 
 /* Notices sit at the bottom centre of the window, above the status line and the empty-part note: no toolbar, panel or
    dialog is under them at 1024 px or 1280 px. They cover no status text. */
+/* The notices sit in the viewport's bottom column (viewport.css .viewport-foot), under the empty-part note. */
 .project-notices {
-  position: fixed;
-  left: 50%;
-  bottom: calc(var(--status-h) + 52px);
-  transform: translateX(-50%);
-  z-index: 95;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  /* A share of the window, so at 1024 px it stays between the two panels. */
-  width: min(440px, 40vw);
+  width: 100%;
   pointer-events: none;
 }
 
+/* One line for a plain message: the text, then its buttons and the cross on the same line. */
 .project-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   pointer-events: auto;
-  padding: 8px 10px;
+  padding: 5px 6px 5px 10px;
   border: 1px solid var(--border-strong);
   border-left: 3px solid var(--accent);
   border-radius: var(--radius);
@@ -441,8 +440,10 @@
 }
 
 .project-notice p {
-  margin: 0 0 6px;
-  line-height: 1.45;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.4;
 }
 
 .project-notice.is-warn {
@@ -455,8 +456,10 @@
 
 .notice-actions {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
 }
 

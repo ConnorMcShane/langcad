@@ -1,3 +1,4 @@
+import { ProjectNotices } from '../projects/ui/ProjectDialogs';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useStore } from 'zustand';
 import { MODEL_UNIT } from '@cad/config';
@@ -207,21 +208,24 @@ export function ViewportPane() {
 
       {section.enabled ? <SectionCard section={section} bodies={bodyNames} /> : null}
 
-      {hasBodies || !partMode ? null : rebuilding ? (
-        <div className="viewport-empty" aria-live="polite" data-testid="viewport-rebuilding">
-          <p className="viewport-empty-title">Rebuilding the part</p>
-          <p className="muted">The saved features are being built again. The model appears when they are done.</p>
-        </div>
-      ) : (
-        <div className="viewport-empty" aria-live="polite" data-testid="viewport-empty">
-          <p className="viewport-empty-title">Empty part</p>
-          <p className="muted">
-            {featureCount === 0
-              ? 'Nothing is modelled yet. Choose Sketch in the toolbar and pick a plane to start. The Sample part button in the feature list loads an example.'
-              : 'Nothing is modelled yet. Choose Extrude or Revolve in the toolbar to make a solid from a sketch.'}
-          </p>
-        </div>
-      )}
+      <div className="viewport-foot">
+        {hasBodies || !partMode ? null : rebuilding ? (
+          <div className="viewport-empty" aria-live="polite" data-testid="viewport-rebuilding">
+            <p className="viewport-empty-title">Rebuilding the part</p>
+            <p className="muted">The saved features are being built again. The model appears when they are done.</p>
+          </div>
+        ) : (
+          <div className="viewport-empty" aria-live="polite" data-testid="viewport-empty">
+            <p className="viewport-empty-title">Empty part</p>
+            <p className="muted">
+              {featureCount === 0
+                ? 'Nothing is modelled yet. Choose Sketch in the toolbar and pick a plane to start. The Sample part button in the feature list loads an example.'
+                : 'Nothing is modelled yet. Choose Extrude or Revolve in the toolbar to make a solid from a sketch.'}
+            </p>
+          </div>
+        )}
+        <ProjectNotices />
+      </div>
 
       <div className="viewport-status">
         <span>Z up · {MODEL_UNIT}</span>

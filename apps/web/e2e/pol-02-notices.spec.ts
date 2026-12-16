@@ -56,6 +56,32 @@ for (const width of [1280, 1024]) {
       await expect(page.getByTestId('project-notice-live')).toHaveText(/Made a copy/);
     });
 
+    test('in an empty part, the empty-part note sits fully above the notice, and returns when the notice goes', async ({ page }) => {
+      await open(page, width);
+      const note = page.getByTestId('viewport-empty');
+      await expect(note).toBeVisible();
+      const before = await note.boundingBox();
+      await makeCopy(page);
+      const notice = page.getByTestId('project-notice').filter({ hasText: 'Made a copy' });
+      const n = await notice.boundingBox();
+      const e = await note.boundingBox();
+      expect(before && e && n).toBeTruthy();
+      // The note's box and the notice's box do not overlap: the note is above the notice.
+      const overlap = e!.x < n!.x + n!.width && n!.x < e!.x + e!.width && e!.y < n!.y + n!.height && n!.y < e!.y + e!.height;
+      expect(overlap).toBe(false);
+      expect(e!.y + e!.height).toBeLessThanOrEqual(n!.y + 1);
+      // The notice is centred on the viewport, which the note is too.
+      const view = await page.getByRole('region', { name: '3D viewport' }).boundingBox();
+      const centre = (b: { x: number; width: number }) => b.x + b.width / 2;
+      expect(Math.abs(centre(n!) - (view!.x + view!.width / 2))).toBeLessThan(2);
+      expect(Math.abs(centre(e!) - centre(n!))).toBeLessThan(2);
+      // The notice is one line high: the text and the cross share a row.
+      expect(n!.height).toBeLessThan(48);
+      // The notice leaves by itself, and the note comes back to where it was.
+      await expect(notice).toHaveCount(0, { timeout: 12000 });
+      const after = await note.boundingBox();
+      expect(Math.abs(after!.y - before!.y)).toBeLessThan(2);
+    });
     test('a plain confirmation goes away by itself, and waits while the pointer is on it', async ({ page }) => {
       test.setTimeout(60_000);
       await open(page, width);

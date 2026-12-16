@@ -29,6 +29,30 @@
   box-shadow: var(--shadow-sm);
 }
 
+/* The bottom column of the viewport: the empty-part note, then any notices, centred on the viewport. The note moves
+   up while a notice is shown and comes back when it goes. It never intercepts the pointer; the notices do. */
+.viewport-foot {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--status-h) + 14px);
+  z-index: 1;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: min(440px, calc(100% - 24px));
+  pointer-events: none;
+}
+
+.viewport-foot .viewport-empty {
+  position: static;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  max-width: none;
+}
+
 /* Empty part note: centred, quiet, and it never intercepts the pointer */
 .viewport-empty {
   position: absolute;
