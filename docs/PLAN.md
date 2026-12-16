@@ -1,0 +1,172 @@
+# Plan
+
+The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator edits it after every merge.
+
+**Format.** Keep the headings `## Releases`, `## History` and `## Features`, and the table columns. Status is one of:
+
+- `live`: in the user's app now.
+- `built`: works on a branch, not in the app yet.
+- `building`: an agent is working on it.
+- `engine`: works underneath, but has no button yet.
+- `planned`: not started.
+
+Updated: 2026-12-16 11:15
+
+## Releases
+
+Dates after today are rough estimates from the pace so far: about 5 to 8 pieces of work a day, 4 agents at a time. They move when work pauses or a review finds something serious.
+
+| ID | Release | What you can do | Status | From | To |
+|---|---|---|---|---|---|
+| R0 | Foundations | Open the app, view and select a sample part, edit its sizes, add extrude, revolve, fillet, chamfer and shell, chat with a local AI | live | 2026-12-14 | 2026-12-15 |
+| R1 | Sketch in the app | Press Sketch, pick a plane, draw basic shapes, set sizes, drag, finish and extrude | building | 2026-12-16 | 2026-12-16 |
+| R2 | New layout and constraints | One toolbar on top that changes in sketch mode, one Features list, Parts below, 11 constraint tools | building | 2026-12-16 | 2026-12-17 |
+| R3 | Save, open and export | Save and reopen projects, recover after a crash, export STL and STEP for printing | building | 2026-12-17 | 2026-12-18 |
+| R4 | Everyday sketching | Sketch on faces, trim, extend, offset, mirror, sketch fillets, named sizes in dimensions, missing dimension types | planned | 2026-12-18 | 2026-12-20 |
+| R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | planned | 2026-12-20 | 2026-12-23 |
+| R6 | Sweeps, lofts and threads | Sweep, loft, helix, printable threads, rib, draft | planned | 2026-12-23 | 2026-12-28 |
+| R7 | AI that builds CAD | Ask in plain words and get normal, editable features | planned | 2026-12-28 | 2027-01-02 |
+| R8 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | planned | 2027-01-02 | 2027-01-09 |
+| R9 | Hardening | Print checks, speed, large models, full tests, documentation, licences | planned | 2027-01-09 | 2027-01-14 |
+
+## History
+
+| Date | What landed |
+|---|---|
+| 2026-12-14 21:06 | App shell and workspace |
+| 2026-12-15 07:43 | Solid modelling engine |
+| 2026-12-15 07:44 | 3D view, camera and selection |
+| 2026-12-15 08:05 | Feature history, parameters and expressions |
+| 2026-12-15 12:52 | Sketch drawing tools, on a test page |
+| 2026-12-15 13:08 | AI backend with local and cloud models |
+| 2026-12-15 13:18 | Sample part that rebuilds from its sizes |
+| 2026-12-15 17:49 | Sketch constraint solver |
+| 2026-12-15 18:16 | Assistant chat |
+| 2026-12-15 18:38 | Feature list, tool dialogs and parameter table |
+| 2026-12-15 19:10 | Saving engine |
+| 2026-12-15 23:26 | Solver connected to the part |
+
+## Features
+
+### Starting and editing sketches
+
+| Feature | Status | Release | Note |
+|---|---|---|---|
+| Start a sketch from the app | built | R1 | On Top, Front and Right |
+| Finish, cancel and reopen a sketch | built | R1 | |
+| Drag points, lines and circles | built | R1 | |
+| Undo inside a sketch | built | R1 | |
+| Sketch on a face of the solid | planned | R4 | |
+| Custom, offset and angled sketch planes | engine | R5 | Offset planes work underneath |
+| Copy edges of the solid into a sketch | planned | R4 | |
+
+### Sketch shapes
+
+| Feature | Status | Release | Note |
+|---|---|---|---|
+| Line and closed chain | built | R1 | |
+| Rectangle, by corner or centre | built | R1 | |
+| Circle, by centre or three points | built | R1 | |
+| Arc, three points, centre or tangent | built | R1 | |
+| Polygon, slot and point | built | R1 | |
+| Construction lines | built | R1 | |
+| Snapping to points and alignment | built | R1 | |
+| Trim, extend and offset | planned | R4 | |
+| Sketch fillet and chamfer | planned | R4 | |
+| Mirror and patterns in a sketch | planned | R4 | |
+| Rounded rectangle and ellipse | planned | R4 | |
+| Spline | planned | R6 | |
+| Text | planned | R6 | |
+| DXF and SVG import | planned | R6 | |
+
+### Dimensions and constraints
+
+| Feature | Status | Release | Note |
+|---|---|---|---|
+| Length, distance, radius, diameter and angle | built | R1 | Resizes the shape |
+| Named sizes in dimensions, such as width / 2 | planned | R4 | |
+| Point to line, and between parallel lines | planned | R4 | |
+| Real constraint solver | live | R0 | Used by the sample part |
+| 11 constraint tools with symbols | built | R2 | Coincident, horizontal, vertical, parallel, perpendicular, tangent, equal, midpoint, concentric, symmetric, fix |
+| Collinear and point on curve | planned | R4 | |
+| Shows what is free or fully defined | built | R1 | |
+| Explains conflicting constraints | live | R0 | In plain words |
+| Automatic constraint suggestions | planned | R4 | |
+
+### Solid modelling
+
+| Feature | Status | Release | Note |
+|---|---|---|---|
+| Extrude and extrude cut | live | R0 | |
+| Revolve and revolve cut | live | R0 | |
+| Fillet, chamfer and shell | live | R0 | |
+| Combine parts: union, subtract, intersect | engine | R5 | Works inside extrude and revolve |
+| Hole, counterbore and countersink | planned | R5 | |
+| Linear and circular patterns | planned | R5 | |
+| Mirror, move, rotate and scale | planned | R5 | |
+| Split and delete parts | planned | R5 | |
+| Sweep and loft | planned | R6 | |
+| Helix and threads | planned | R6 | ISO metric first, with printing clearance |
+| Rib, draft and thicken | planned | R6 | |
+| Extrude up to a face | planned | R5 | |
+| Surface tools | planned | R9 | After the solid tools |
+
+### Features list and parameters
+
+| Feature | Status | Release | Note |
+|---|---|---|---|
+| Edit, rename, suppress, delete, reorder | live | R0 | |
+| Roll back to an earlier step | live | R0 | |
+| Undo and redo | live | R0 | |
+| Named sizes with units and formulas | live | R0 | |
+| Failed steps explained, last good shape kept | live | R0 | |
+| One Features list with planes, and Parts below | built | R2 | |
+| Sliders, limits and design variants | planned | R9 | |
+
+### Workspace
+
+| Feature | Status | Release | Note |
+|---|---|---|---|
+| 3D view, view cube, section view | live | R0 | |
+| Select faces, edges, points and parts | live | R0 | |
+| Light and dark themes, keyboard shortcuts | live | R0 | |
+| All tools in one top toolbar | built | R2 | Changes in sketch mode |
+| Right-click menus | built | R2 | |
+| Measure distances and angles | planned | R5 | |
+| Search for a tool | planned | R5 | |
+
+### Saving and files
+
+| Feature | Status | Release | Note |
+|---|---|---|---|
+| Save, open, rename, copy and delete projects | building | R3 | Fixing problems found in review |
+| Autosave and crash recovery | building | R3 | |
+| Project files to download and open | building | R3 | |
+| STL and STEP export | engine | R3 | |
+| 3MF export | planned | R5 | |
+| STEP and STL import | engine | R5 | |
+| GLB and OBJ export | planned | R9 | |
+| Version history | planned | R9 | |
+
+### AI assistant
+
+| Feature | Status | Release | Note |
+|---|---|---|---|
+| Chat with a local model | live | R0 | Cannot see or change the model yet |
+| Attach images to a message | live | R0 | |
+| Claude and OpenAI models | live | R0 | Not yet tested with real keys |
+| AI reads the part and answers questions about it | planned | R7 | |
+| AI creates and edits features | planned | R7 | With a preview, and undo |
+| Photo to editable part | planned | R8 | |
+| Drawing to editable part | planned | R8 | |
+| Asks for missing sizes instead of guessing | planned | R8 | |
+
+### Printing and quality
+
+| Feature | Status | Release | Note |
+|---|---|---|---|
+| Checks that the solid is valid and watertight | planned | R9 | |
+| Thin walls, clearances and overhangs | planned | R9 | |
+| Automatic tests on every change | live | R0 | |
+| Speed tests on large parts | planned | R9 | |
+| User guide | planned | R9 | |
