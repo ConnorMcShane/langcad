@@ -35,7 +35,10 @@ import {
 } from './document-sketch-host-map';
 
 /** The part of the modelling controller the host uses. Structural, so tests can pass the real controller. */
-export type SketchDocumentPort = Pick<ModellingController, 'preview' | 'discardPreview' | 'getState' | 'edit'>;
+export type SketchDocumentPort = Pick<ModellingController, 'preview' | 'discardPreview' | 'getState' | 'edit'> & {
+  /** Told when the document changes (a parameter edited over the open sketch, or an undo). Optional for simple ports. */
+  subscribe?(listener: () => void): () => void;
+};
 
 /** The sketch being edited. `isNew` is true when the sketch is not in the document yet. */
 export interface SketchTarget {
@@ -136,6 +139,9 @@ export class DocumentSketchHost implements SketchHost {
   private cached: SketchSnapshot;
   private revision = 0;
   private readonly listeners = new Set<Listener>();
+  /** The document the sketch last solved against. A new document (a parameter changed) sends the sketch again. */
+  private seenDocument: ModelDocument;
+  private unsubscribeDocument: (() => void) | null = null;
 
   constructor(
     private readonly port: SketchDocumentPort,
@@ -144,9 +150,28 @@ export class DocumentSketchHost implements SketchHost {
     this.confirmed = { entities: [...target.entities], constraints: [...target.constraints] };
     this.initialModel = this.confirmed;
     this.current = this.confirmed;
+    this.seenDocument = port.getState().document;
+    this.unsubscribeDocument = port.subscribe?.(() => this.documentChanged()) ?? null;
     this.cached = this.build();
     // Solved once on open, so the states (and the status in the box) are the solver's, even for an empty sketch.
     this.touch();
+  }
+
+  /**
+   * The document changed while the sketch is open: a parameter was edited, or an undo was run. The sketch's preview was
+   * dropped with it, so the sketch is solved again against the new document, and its sizes follow the new values.
+   */
+  private documentChanged(): void {
+    if (this.disposed || this.finished) return;
+    const doc = this.port.getState().document;
+    if (doc === this.seenDocument) return;
+    this.seenDocument = doc;
+    this.touch();
+  }
+
+  private stopWatchingDocument(): void {
+    this.unsubscribeDocument?.();
+    this.unsubscribeDocument = null;
   }
 
   get sketchId(): Id {
@@ -456,6 +481,7 @@ export class DocumentSketchHost implements SketchHost {
     }
     // The sketch is checked. Discard the preview and make the change as one edit: the whole document is regenerated
     // once, so features after the sketch are rebuilt too. A problem there is reported, not hidden.
+    this.stopWatchingDocument();
     this.port.discardPreview();
     const changed = this.target.isNew || this.changedSinceStart();
     if (changed) {
@@ -473,6 +499,7 @@ export class DocumentSketchHost implements SketchHost {
   discard(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.stopWatchingDocument();
     this.port.discardPreview();
     for (const op of this.pending) op.resolve({ status: 'rejected', error: 'The sketch was cancelled.' });
     this.pending = [];
