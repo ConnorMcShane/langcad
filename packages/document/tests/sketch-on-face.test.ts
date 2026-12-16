@@ -379,6 +379,32 @@ describe('resolving a stored face never chooses between candidates', () => {
     expect(r).toMatchObject({ ok: false, code: 'FACE_AMBIGUOUS' });
   });
 
+  it('a split whose pieces all lie in the key piece\'s plane keeps the sketch on the piece with the key (it does not move)', () => {
+    // A slot cut through the top: the piece with the key and its sibling are both in z = 10, side by side.
+    const keyPiece = face(0, 'f2/cap:top', { centroid: [10, 10, 10] });
+    const sibling = face(1, 'f2/cap:top~1', { centroid: [30, 10, 10] });
+    const r = resolveFaceForSketch(ref, { items: [keyPiece, sibling], aliases: new Map() });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.face.index).toBe(0);
+      expect(r.frame.origin[2]).toBeCloseTo(10, 9);
+    }
+  });
+
+  it('a split with a piece that has left the key piece\'s plane is ambiguous, never the key piece', () => {
+    const keyPiece = face(0, 'f2/cap:top', { centroid: [10, 10, 10] });
+    const stepped = face(1, 'f2/cap:top~1', { centroid: [30, 10, 4] });
+    const r = resolveFaceForSketch(ref, { items: [keyPiece, stepped], aliases: new Map() });
+    expect(r).toMatchObject({ ok: false, code: 'FACE_AMBIGUOUS' });
+  });
+
+  it('a split with a sibling whose normal has turned is ambiguous, even if its centroid is in the plane', () => {
+    const keyPiece = face(0, 'f2/cap:top', { centroid: [10, 10, 10] });
+    const tilted = face(1, 'f2/cap:top~1', { centroid: [30, 10, 10], axis: [1, 0, 0] });
+    const r = resolveFaceForSketch(ref, { items: [keyPiece, tilted], aliases: new Map() });
+    expect(r).toMatchObject({ ok: false, code: 'FACE_AMBIGUOUS' });
+  });
+
   it('a missing key is lost, even when another face has exactly the same fingerprint', () => {
     const r = resolveFaceForSketch(ref, { items: [face(0, 'f9/cap:top')], aliases: new Map() });
     expect(r).toMatchObject({ ok: false, code: 'FACE_LOST' });

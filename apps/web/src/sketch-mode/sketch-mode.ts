@@ -481,6 +481,8 @@ export class SketchModeManager {
     this.deps.workspace.getState().setMode({ kind: 'sketch', sketchId: target.sketchId, isNew: target.isNew });
     this.deps.workspace.getState().clearSelection();
     this.controller.open(host);
+    // The grid lies in the sketch plane, as the snap lattice does; the axis that points at the viewer is not drawn.
+    viewport.setSketchPlane(host.info.frame);
     // A sketch on a face: the part is drawn quiet, the origin planes leave the view, the face is tinted, and the camera
     // turns to the face and fills the view with it (P3-07b). The controller's own view is replaced by this one.
     if (target.plane.kind === 'face') {
@@ -500,6 +502,7 @@ export class SketchModeManager {
   private close(keptId: Id | null): void {
     this.controller?.close();
     this.viewport?.setSketchFocus(null);
+    this.viewport?.setSketchPlane(null);
     this.host = null;
     const ws = this.deps.workspace.getState();
     ws.setMode({ kind: 'part' });

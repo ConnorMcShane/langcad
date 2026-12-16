@@ -59,6 +59,7 @@ import { SectionCap, type SectionPlane } from './section';
 import { VisualResources } from './visual-resources';
 import { OverlayStack, type ViewportOverlay } from './overlay-stack';
 import type { OrbitState } from './camera-math';
+import type { GridPlaneFrame } from './sketch-plane-view';
 
 /**
  * Camera commands. `view` uses a named standard view, `orient` looks from any
@@ -763,6 +764,16 @@ export class SceneViewport {
     }
     this.origin.setSketchHidden(quiet);
     this.applyHighlights();
+    this.invalidate();
+  }
+
+  /**
+   * The sketch plane that is open, or null (P3-07b). While a sketch is open the grid lies in its plane, on the lattice the
+   * sketch snaps to, and the axis that points at the viewer is not drawn. Every sketch calls this, on a face or a plane.
+   */
+  setSketchPlane(plane: GridPlaneFrame | null): void {
+    this.grid.setPlane(plane);
+    this.origin.setSketchNormal(plane ? plane.normal : null);
     this.invalidate();
   }
 

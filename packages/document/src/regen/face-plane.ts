@@ -18,7 +18,10 @@
 // Reference rule. A sketch on a face stores the face's provenance key and its fingerprint from when it was picked. On
 // every regeneration the key must match exactly (or match an alias from a merge). Nothing else is accepted:
 //   - no fingerprint fallback: a face whose key has gone is lost, never replaced by a face that looks similar;
-//   - a face whose key names several pieces (a split) is ambiguous, never one of the pieces;
+//   - a face whose key names several pieces (a split) is ambiguous, never one of the pieces. The one exception: a split
+//     whose pieces all lie in the plane of the piece that keeps the key. A slot cut through the face moves nothing in that
+//     plane, so both pieces are the same face for a sketch: the sketch stays on the piece with the key and does not move.
+//     A piece that has left the plane (a split that changed the plane) keeps the sketch ambiguous;
 //   - a curved face is refused; so is a face that has turned more than TURN_LIMIT_DEGREES from where it was picked (the
 //     key still names it, but it has become too different to trust); and so is a stored axis whose projection has become
 //     shorter than SHORTEST_AXIS_PROJECTION, because the direction on the face is then no longer reliable.
@@ -47,6 +50,20 @@ const AXIS_VECTOR: Readonly<Record<WorldAxis, V3>> = {
   Z: [0, 0, 1],
 };
 const AXIS_ORDER: readonly WorldAxis[] = ['X', 'Y', 'Z'];
+
+/** Pieces of a split lie in one plane: the same flat geometry, parallel normals, and the other's centroid on this plane. */
+const PLANE_PARALLEL_COS = 1 - 1e-6;
+const PLANE_TOLERANCE_MM = 1e-3;
+function sharesPlane(a: TrackedSubshape, b: TrackedSubshape): boolean {
+  const fa = a.fingerprint;
+  const fb = b.fingerprint;
+  if (fa.geom !== 'plane' || fb.geom !== 'plane' || !fa.axis || !fb.axis) return false;
+  if (!(Math.hypot(fa.axis[0], fa.axis[1], fa.axis[2]) > 0) || !(Math.hypot(fb.axis[0], fb.axis[1], fb.axis[2]) > 0)) return false;
+  const n = unit(fa.axis);
+  if (Math.abs(dot(n, unit(fb.axis))) < PLANE_PARALLEL_COS) return false;
+  const d: V3 = [fb.centroid[0] - fa.centroid[0], fb.centroid[1] - fa.centroid[1], fb.centroid[2] - fa.centroid[2]];
+  return Math.abs(dot(d, n)) <= PLANE_TOLERANCE_MM;
+}
 
 function dot(a: V3, b: V3): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -147,6 +164,14 @@ export function resolveFaceForSketch(ref: TopoRef, body: TrackedShape, xAxis?: W
     const pieces = faces.filter((i) => i.key.startsWith(ref.key + SPLIT_SEPARATOR));
     if (pieces.length > 0) return { ok: false, code: 'FACE_AMBIGUOUS', message: FACE_MESSAGES.ambiguous };
     return { ok: false, code: 'FACE_LOST', message: FACE_MESSAGES.lost };
+  }
+  if (found.key === ref.key) {
+    // The piece that keeps the key is the face only while every other piece of the split lies in its plane (see above).
+    const pieces = faces.filter((i) => i.key.startsWith(ref.key + SPLIT_SEPARATOR));
+    const keyPiece = found;
+    if (pieces.some((piece) => !sharesPlane(keyPiece, piece))) {
+      return { ok: false, code: 'FACE_AMBIGUOUS', message: FACE_MESSAGES.ambiguous };
+    }
   }
 
   const geom = found.fingerprint.geom;
