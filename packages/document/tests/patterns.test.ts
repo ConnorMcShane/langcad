@@ -4,10 +4,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator, type RegenResult } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
-import { sampleDocument } from '../src/testing/fixtures';
 import type { Feature, HoleFeature, ModelDocument, PatternFeature, PlaneRef, FilletFeature, TopoRef } from '../src/schema/types';
 import { RealKernel, volumeOf } from './support/real-kernel';
-import { pointSketch, rectangleFrom, topPlane, TOP, type PointSpec } from './support/mechanical-docs';
+import { centredBlock, pointSketch, rectangleFrom, topPlane, TOP, type PointSpec } from './support/mechanical-docs';
 
 const PI = Math.PI;
 const XY: PlaneRef = { kind: 'origin', plane: 'XY' };
@@ -40,27 +39,6 @@ function faceCount(run: RegenResult, bodyId = 'blk'): number {
   return run.bodies.get(bodyId)!.tracked.items.filter((i) => i.kind === 'face').length;
 }
 
-/** A centred block of w x h x 10 mm, with its origin at the middle of the bottom face. */
-function centredBlock(w: number, h: number): ModelDocument {
-  const base = sampleDocument({ fillet: false, chamfer: false });
-  return {
-    ...base,
-    parameters: [],
-    features: [
-      rectangleFrom('sb', XY, `${-w / 2} mm`, `${-h / 2} mm`, `${w} mm`, `${h} mm`),
-      {
-        id: 'blk',
-        name: 'Block',
-        kind: 'extrude',
-        suppressed: false,
-        profiles: [{ sketchId: 'sb', outer: ['l0', 'l1', 'l2', 'l3'], holes: [] }],
-        direction: { kind: 'oneSide', flip: false },
-        extent: { kind: 'blind', distance: { expr: '10 mm' } },
-        operation: 'newBody',
-      },
-    ],
-  };
-}
 
 /** Holes of diameter `d` through the block at the sketch points, then a pattern of them. */
 function holePatternDoc(points: readonly PointSpec[], d: string, spec: PatternFeature['spec'], w = 40, h = 20): ModelDocument {

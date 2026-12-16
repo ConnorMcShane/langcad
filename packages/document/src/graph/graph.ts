@@ -40,12 +40,13 @@ export interface Graph {
 
 /** Whether a feature creates a new body. Creation does not depend on suppression (see writesBody). */
 export function createsBody(f: Feature): boolean {
+  if (f.kind === 'pattern') return f.spec.type === 'mirror' && f.spec.join === false;
   return (f.kind === 'extrude' || f.kind === 'revolve') && f.operation === 'newBody';
 }
 
 /** The body a feature writes (replaces its contents). Suppressed writers pass their input through. */
 export function writesBody(f: Feature): string | undefined {
-  if (f.kind === 'pattern') return f.target;
+  if (f.kind === 'pattern') return createsBody(f) ? undefined : f.target;
   if (f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'hole' || f.kind === 'shell' || f.kind === 'boolean') return f.target;
   if ((f.kind === 'extrude' || f.kind === 'revolve') && f.operation !== 'newBody') return f.target;
   return undefined;

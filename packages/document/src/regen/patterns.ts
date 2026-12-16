@@ -1,13 +1,13 @@
 // Linear and circular patterns of features and of whole bodies.
 //
 // A pattern's instances are the pattern's own work: instance 1 is the original, already in the body, and instances 2..N
-// are made here. A feature instance is its sketch frame moved by the instance's transform (patterns.ts never moves a
+// are made here. A feature instance is its sketch frame moved by the instance's transform (this file never moves a
 // solid), then cut or joined the way the feature cuts or joins. A body instance is the input body moved by the kernel's
 // transform operation and joined to the result so far.
 //
-// Every face an instance makes is named "<pattern>/...#<instance number>", so a fillet on the third instance keeps its
-// edge when the count changes. An instance that does not touch the body, or that the kernel cannot build, is refused
-// by its number.
+// Every face an instance makes is named with its tag ("#2", ... for a pattern; "#m" for a mirror image), so a fillet on
+// instance 3 keeps its edge when the count changes. An instance that does not touch the body, or that the kernel cannot
+// build, is refused by a `where` label that names it ("instance 3 of 4", "the mirror image").
 
 import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileRegion, type ProfileCurve, type V3, type HistoryMapping, type OutSubshape, type ShapeToken } from '../contracts/kernel';
 import { ANGLE, DIMENSIONLESS, LENGTH } from '../expr';
@@ -22,8 +22,15 @@ import type { BodyState } from './types';
 export const MAX_PATTERN_COUNT = 500;
 const FULL_TURN = 2 * Math.PI;
 
-/** A feature the pattern repeats. */
-type Seed = { readonly kind: 'hole'; readonly name: string; readonly geometry: HoleGeometry } | { readonly kind: 'extrude'; readonly name: string; readonly feature: ExtrudeFeature };
+/** A feature the pattern or mirror repeats. */
+export type Seed = { readonly kind: 'hole'; readonly name: string; readonly geometry: HoleGeometry } | { readonly kind: 'extrude'; readonly name: string; readonly feature: ExtrudeFeature };
+
+/** A solid made by one seed, moved to an instance and not yet joined to anything. */
+export interface Tool {
+  readonly token: ShapeToken;
+  readonly tracked: TrackedShape;
+  readonly bounds: BodyState['bounds'];
+}
 
 export interface Axis {
   readonly point: V3;
@@ -31,7 +38,7 @@ export interface Axis {
 }
 
 export async function evalPattern(f: PatternFeature, ctx: EvalContext): Promise<Outcome> {
-  if (f.spec.type === 'mirror') throw fail('MIRROR_NOT_BUILT', `pattern "${f.name}" is a mirror, which this build does not make yet`);
+  if (f.spec.type === 'mirror') throw fail('MIRROR_DISPATCH', `pattern "${f.name}" is a mirror, and is evaluated as one`);
   if (f.target === undefined) throw fail('NO_TARGET', `pattern "${f.name}" needs a body to repeat into`);
   const input = ctx.bodyFor(f.target);
   if (!input) throw fail('NO_TARGET_BODY', `pattern "${f.name}" has no body to repeat: body ${f.target} is not available`);
@@ -45,21 +52,22 @@ export async function evalPattern(f: PatternFeature, ctx: EvalContext): Promise<
   for (let i = 1; i < count; i++) {
     const number = i + 1;
     const tr = transforms[i]!;
+    const where = `instance ${number} of ${count}`;
     try {
       if (seeds.length === 0) {
-        acc = await bodyInstance(f, input, acc, tr, number, count, ctx);
+        acc = await bodyInstance(f, input, acc, tr, `#${number}`, where, ctx);
       } else {
-        for (const seed of seeds) acc = await seedInstance(f, seed, acc, tr, number, count, ctx);
+        for (const seed of seeds) acc = await seedInstance(f, seed, acc, tr, `#${number}`, where, ctx);
       }
     } catch (err) {
-      throw instanceFailure(f, number, count, err);
+      throw instanceFailure(f, where, err);
     }
   }
   return { state: { state: 'ok' }, out: outputOf([acc]) };
 }
 
 function countOf(f: PatternFeature, ctx: EvalContext): number {
-  if (f.spec.type === 'mirror') throw fail('MIRROR_NOT_BUILT', `pattern "${f.name}" is a mirror`);
+  if (f.spec.type === 'mirror') throw fail('MIRROR_DISPATCH', `pattern "${f.name}" is a mirror`);
   const n = scalar(f.spec.count, DIMENSIONLESS, ctx.values);
   if (!Number.isInteger(n) || n < 2 || n > MAX_PATTERN_COUNT) {
     throw fail('PATTERN_COUNT', `pattern "${f.name}": the count must be a whole number from 2 to ${MAX_PATTERN_COUNT}, got ${n}`);
@@ -70,7 +78,7 @@ function countOf(f: PatternFeature, ctx: EvalContext): number {
 /** The pattern's axis, from its origin axis, edge or cylindrical face, in the target body as it is before the pattern. */
 function axisFor(f: PatternFeature, input: BodyState, ctx: EvalContext): Axis {
   const spec = f.spec;
-  if (spec.type === 'mirror') throw fail('MIRROR_NOT_BUILT', `pattern "${f.name}" is a mirror`);
+  if (spec.type === 'mirror') throw fail('MIRROR_DISPATCH', `pattern "${f.name}" is a mirror`);
   return axisOf(f, spec.axis, input, ctx);
 }
 
@@ -143,8 +151,11 @@ function transformsFor(f: PatternFeature, axis: Axis, count: number, ctx: EvalCo
   throw fail('PATTERN_KIND', `pattern "${f.name}" has an unknown kind of repeat`);
 }
 
-/** The features to repeat, in document order. Suppressed features are not repeated. */
-function seedsOf(f: PatternFeature, ctx: EvalContext): Seed[] {
+/**
+ * The features to repeat, in document order. Suppressed features are not repeated. A new-body extrude is refused for a
+ * pattern; a mirror may take one, as a separate body or joined.
+ */
+export function seedsOf(f: PatternFeature, ctx: EvalContext, allowNewBody = false): Seed[] {
   const out: Seed[] = [];
   for (const id of f.seedFeatureIds) {
     const s = ctx.features.get(id);
@@ -153,7 +164,7 @@ function seedsOf(f: PatternFeature, ctx: EvalContext): Seed[] {
     if (s.kind === 'hole') {
       out.push({ kind: 'hole', name: s.name, geometry: holeGeometryOf(s, ctx) });
     } else if (s.kind === 'extrude') {
-      if (s.operation === 'newBody') {
+      if (s.operation === 'newBody' && !allowNewBody) {
         throw fail('PATTERN_NEW_BODY', `pattern "${f.name}" cannot repeat ${s.name}: it makes a new body. Make it join or cut the body, then repeat it.`);
       }
       out.push({ kind: 'extrude', name: s.name, feature: s });
@@ -164,12 +175,7 @@ function seedsOf(f: PatternFeature, ctx: EvalContext): Seed[] {
   return out;
 }
 
-/** The instance's number as a suffix for face names. Instance 1 is the original, so the suffix starts at 2. */
-function tagOf(number: number): string {
-  return `#${number}`;
-}
-
-/** Labels the instance's faces: caps get the suffix, so no two instances share a name. */
+/** Labels the instance's faces: caps get the tag, so no two instances share a name. */
 function tagCaps(faces: readonly OutSubshape[], tag: string): OutSubshape[] {
   return faces.map((face) => {
     if (face.origin === undefined) return { ...face, origin: `unlabeled:${face.index}${tag}` };
@@ -184,12 +190,12 @@ function tagProfile(region: ProfileRegion, tag: string): ProfileRegion {
 }
 
 /** Whether an operation changed the body, judged from its history: a face of either input was split, merged or made. */
-function touches(history: readonly HistoryMapping[]): boolean {
+export function touches(history: readonly HistoryMapping[]): boolean {
   return history.some((m) => m.from.kind === 'face' && (m.from.input === 0 || m.from.input === 1) && (m.relation === 'generated' || m.relation === 'modified') && m.to.length > 0);
 }
 
 /** Tracked shape with every key and alias prefixed, and every creator set to `creator`. */
-function renamed(shape: TrackedShape, prefix: string, creator: string): TrackedShape {
+export function renamed(shape: TrackedShape, prefix: string, creator: string): TrackedShape {
   return {
     items: shape.items.map((i) => ({ ...i, key: `${prefix}${i.key}`, createdBy: creator })),
     aliases: new Map([...shape.aliases].map(([k, v]) => [`${prefix}${k}`, v] as const)),
@@ -197,12 +203,12 @@ function renamed(shape: TrackedShape, prefix: string, creator: string): TrackedS
 }
 
 /** A body instance: the input body moved by the transform, joined to the body so far. */
-async function bodyInstance(f: PatternFeature, input: BodyState, acc: BodyState, tr: Transform, number: number, count: number, ctx: EvalContext): Promise<BodyState> {
+export async function bodyInstance(f: PatternFeature, input: BodyState, acc: BodyState, tr: Transform, tag: string, where: string, ctx: EvalContext): Promise<BodyState> {
   const moved = await ctx.kernel({ op: 'transform', matrix: matrix12(tr) }, [input.token]);
-  // The copy is tracked under this instance's names: its faces start as the input's faces, so they need their own prefix.
-  const inst = renamed(trackShape(f.id, moved, [input.tracked]), `${f.id}${tagOf(number)}/`, f.id);
+  // The copy's faces start as the input's faces, so they get their own prefix before they meet the body.
+  const inst = renamed(trackShape(f.id, moved, [input.tracked]), `${f.id}${tag}/`, f.id);
   const joined = await ctx.kernel({ op: 'boolean', kind: 'fuse' }, [acc.token, moved.shape]);
-  if (!touches(joined.history)) throw missing(f, number, count, 'the body copy does not touch the body');
+  if (!touches(joined.history)) throw missing(f, where, 'the body copy does not touch the body');
   return {
     bodyId: input.bodyId,
     token: joined.shape,
@@ -212,9 +218,8 @@ async function bodyInstance(f: PatternFeature, input: BodyState, acc: BodyState,
   };
 }
 
-/** One feature instance: the seed's sweep or hole moved by the transform, then cut or joined as the seed does. */
-async function seedInstance(f: PatternFeature, seed: Seed, acc: BodyState, tr: Transform, number: number, count: number, ctx: EvalContext): Promise<BodyState> {
-  const tag = tagOf(number);
+/** One seed instance, joined: the seed's sweep or hole moved by the transform, then cut or joined as the seed does. */
+export async function seedInstance(f: PatternFeature, seed: Seed, acc: BodyState, tr: Transform, tag: string, where: string, ctx: EvalContext): Promise<BodyState> {
   if (seed.kind === 'hole') {
     const g = seed.geometry;
     return cutHoleSet(
@@ -228,39 +233,45 @@ async function seedInstance(f: PatternFeature, seed: Seed, acc: BodyState, tr: T
         depth: g.depth,
         ...(g.head ? { head: g.head } : {}),
         flip: g.flip,
-        where: () => `instance ${number} of ${count}`,
+        where: () => where,
       },
       ctx,
     );
   }
-  return extrudeInstance(f, seed.feature, acc, tr, number, count, ctx);
+  return extrudeInstance(f, seed.feature, acc, tr, tag, where, ctx);
 }
 
-async function extrudeInstance(f: PatternFeature, seed: ExtrudeFeature, acc: BodyState, tr: Transform, number: number, count: number, ctx: EvalContext): Promise<BodyState> {
-  const tag = tagOf(number);
+/**
+ * The solid one extrude makes, moved by `tr`: its regions are swept as the seed sweeps them, and fused together. Its
+ * faces carry `tag`. The solid is not joined to anything.
+ */
+export async function extrudeTool(f: PatternFeature, seed: ExtrudeFeature, tr: Transform, tag: string, bounds: BodyState['bounds'], ctx: EvalContext): Promise<Tool> {
   const sel = selectProfiles(seed.profiles, ctx);
-  const seedRange = extrudeRange(seed, ctx.values, sel.frame, acc.bounds);
+  const seedRange = extrudeRange(seed, ctx.values, sel.frame, bounds);
   const range = rangeAfter(tr, seedRange.from, seedRange.to);
   const frame: PlaneFrame = moveFrame(sel.frame, tr);
 
-  // The seed's regions, swept one at a time and joined, exactly as the seed sweeps them.
-  let tool: { token: ShapeToken; tracked: TrackedShape } | undefined;
+  let tool: Tool | undefined;
   for (const region of sel.regions) {
     const op: KernelOp = { op: 'extrude', frame, region: tagProfile(region, tag), from: range.from, to: range.to };
     const swept = await ctx.kernel(op, []);
     const tracked = trackShape(f.id, { ...swept, faces: tagCaps(swept.faces, tag) }, []);
     if (tool === undefined) {
-      tool = { token: swept.shape, tracked };
+      tool = { token: swept.shape, tracked, bounds: swept.bounds };
     } else {
       const fused = await ctx.kernel({ op: 'boolean', kind: 'fuse' }, [tool.token, swept.shape]);
-      tool = { token: fused.shape, tracked: trackShape(f.id, fused, [tool.tracked, tracked]) };
+      tool = { token: fused.shape, tracked: trackShape(f.id, fused, [tool.tracked, tracked]), bounds: fused.bounds };
     }
   }
   if (tool === undefined) throw fail('NO_PROFILE', `pattern "${f.name}": ${seed.name} has no region to repeat`);
+  return tool;
+}
 
-  const kind = seed.operation === 'join' ? 'fuse' : seed.operation === 'cut' ? 'cut' : 'intersect';
+async function extrudeInstance(f: PatternFeature, seed: ExtrudeFeature, acc: BodyState, tr: Transform, tag: string, where: string, ctx: EvalContext): Promise<BodyState> {
+  const tool = await extrudeTool(f, seed, tr, tag, acc.bounds, ctx);
+  const kind = seed.operation === 'cut' ? 'cut' : seed.operation === 'intersect' ? 'intersect' : 'fuse';
   const combined = await ctx.kernel({ op: 'boolean', kind }, [acc.token, tool.token]);
-  if (!touches(combined.history)) throw missing(f, number, count, `${seed.name} does not touch the body`);
+  if (!touches(combined.history)) throw missing(f, where, `${seed.name} does not touch the body`);
   return {
     bodyId: acc.bodyId,
     token: combined.shape,
@@ -270,17 +281,17 @@ async function extrudeInstance(f: PatternFeature, seed: ExtrudeFeature, acc: Bod
   };
 }
 
-function missing(f: PatternFeature, number: number, count: number, what: string): FeatureFailure {
+function missing(f: PatternFeature, where: string, what: string): FeatureFailure {
   return new FeatureFailure({
     state: 'error',
     code: 'PATTERN_INSTANCE_MISSES',
-    message: `pattern "${f.name}": instance ${number} of ${count} does not touch the body (${what}). Change the count or the spacing, or remove the instance.`,
+    message: `pattern "${f.name}": ${where} does not touch the body (${what}). Change the count or the spacing, or remove the instance.`,
     likelyCause: 'The repeat moves the feature past the edge of the body, or outside its material.',
   });
 }
 
-/** A kernel failure of one instance, named by its number. Other failures keep their meaning. */
-function instanceFailure(f: PatternFeature, number: number, count: number, err: unknown): unknown {
+/** A kernel failure of one instance, named by where it is. Other failures keep their meaning. */
+export function instanceFailure(f: PatternFeature, where: string, err: unknown): unknown {
   if (err instanceof FeatureFailure) return err;
   if (!isKernelFailure(err)) return err;
   const cause = (err as { likelyCause?: unknown }).likelyCause;
@@ -288,7 +299,7 @@ function instanceFailure(f: PatternFeature, number: number, count: number, err: 
     state: 'error',
     code: 'KERNEL_FAILED',
     kernelCode: err.code,
-    message: `pattern "${f.name}": instance ${number} of ${count} could not be built: ${err.message}`,
+    message: `pattern "${f.name}": ${where} could not be built: ${err.message}`,
     likelyCause:
       'The instance overlaps another feature, runs past an edge, or is at a tangent to a face. Reduce the count, change the spacing, or move the feature.' +
       (typeof cause === 'string' ? ` The kernel says: ${cause}` : ''),

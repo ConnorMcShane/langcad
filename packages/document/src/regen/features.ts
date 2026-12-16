@@ -31,6 +31,7 @@ import type {
 import { ORIGIN_FRAMES, localToModel, offsetFrame, unitVector } from './frames';
 import { evalHole } from './holes';
 import { evalPattern } from './patterns';
+import { evalMirror } from './mirror';
 import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
 
@@ -642,7 +643,7 @@ export async function evaluateActive(f: Feature, ctx: EvalContext): Promise<Outc
     case 'hole':
       return evalHole(f, ctx);
     case 'pattern':
-      return evalPattern(f, ctx);
+      return f.spec.type === 'mirror' ? evalMirror(f, ctx) : evalPattern(f, ctx);
     case 'unknown':
       throw unsupported(f.originalKind);
   }

@@ -84,3 +84,41 @@ export function blockWithTopPlane(extraParams: readonly Parameter[] = []): Model
   const base = sampleDocument({ fillet: false, chamfer: false });
   return { ...base, parameters: [...base.parameters, ...extraParams], features: [...base.features, topPlane()] };
 }
+
+/** A block of w x h x 10 mm with its origin at the middle of the bottom face: body `blk`, sketch `sb`. */
+export function centredBlock(w: number, h: number): ModelDocument {
+  const base = sampleDocument({ fillet: false, chamfer: false });
+  return {
+    ...base,
+    parameters: [],
+    features: [
+      rectangleFrom('sb', { kind: 'origin', plane: 'XY' }, `${-w / 2} mm`, `${-h / 2} mm`, `${w} mm`, `${h} mm`),
+      {
+        id: 'blk',
+        name: 'Block',
+        kind: 'extrude',
+        suppressed: false,
+        profiles: [{ sketchId: 'sb', outer: ['l0', 'l1', 'l2', 'l3'], holes: [] }],
+        direction: { kind: 'oneSide', flip: false },
+        extent: { kind: 'blind', distance: { expr: '10 mm' } },
+        operation: 'newBody',
+      },
+    ],
+  };
+}
+
+/** A sketch with one circle of radius r centred at (cx, cy) in its plane. Its outer loop is `${id}r`. */
+export function circleSketch(id: string, plane: PlaneRef, cx: number, cy: number, r: number): Feature {
+  return {
+    id,
+    name: `Sketch ${id}`,
+    kind: 'sketch',
+    suppressed: false,
+    plane,
+    entities: [
+      { id: `${id}c`, kind: 'point', x: cx, y: cy },
+      { id: `${id}r`, kind: 'circle', center: `${id}c`, radius: r },
+    ],
+    constraints: [],
+  };
+}

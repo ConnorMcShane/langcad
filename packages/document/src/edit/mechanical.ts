@@ -32,6 +32,27 @@ export function addHole(doc: ModelDocument, hole: HoleFeature, index?: number): 
 }
 
 /**
+ * Adds a mirror. Its plane is an origin plane, a reference plane (which must be in the document) or a flat face of a
+ * body (which must be in the document). It mirrors the features in `seedFeatureIds`, or the target body when there are none.
+ */
+export function addMirror(doc: ModelDocument, mirror: PatternFeature, index?: number): ModelDocument {
+  if (mirror.spec.type !== 'mirror') throw new EditError('NOT_A_MIRROR', `pattern ${mirror.id} is not a mirror`);
+  if (mirror.target === undefined) throw new EditError('NO_TARGET', `mirror ${mirror.id} needs the body it mirrors`);
+  if (!featureOf(doc, mirror.target)) throw new EditError('NO_SUCH_BODY', `no body ${mirror.target}`);
+  const plane = mirror.spec.plane;
+  if (plane.kind === 'referencePlane' && featureOf(doc, plane.featureId)?.kind !== 'referencePlane') {
+    throw new EditError('NO_SUCH_PLANE', `mirror ${mirror.id} uses reference plane ${plane.featureId}, which is not a reference plane in the document`);
+  }
+  if (plane.kind === 'face' && !featureOf(doc, plane.target)) {
+    throw new EditError('NO_SUCH_BODY', `the face of mirror ${mirror.id} is on body ${plane.target}, which is not in the document`);
+  }
+  for (const id of mirror.seedFeatureIds) {
+    if (!featureOf(doc, id)) throw new EditError('NO_SUCH_SEED', `mirror ${mirror.id} repeats ${id}, which is not in the document`);
+  }
+  return addFeature(doc, mirror, index);
+}
+
+/**
  * Adds a pattern. It repeats the features in `seedFeatureIds`, or the target body when there are none. Each seed must be
  * an earlier feature in the document, and the target body must exist. Counts, spacings and axes are checked when the
  * document regenerates, where the expressions are known.
