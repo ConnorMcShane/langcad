@@ -18,21 +18,41 @@ export interface PointSpec {
 }
 
 /** A sketch whose point entities are fixed by distances from its origin point `so`. Fully constrained. */
+const isZero = (expr: string): boolean => /^\s*-?0+(\.0+)?\s*(mm)?\s*$/.test(expr);
+
 export function pointSketch(id: string, plane: PlaneRef, points: readonly PointSpec[]): Feature {
   const entities: SketchEntity[] = [{ id: 'so', kind: 'point', x: 0, y: 0 }];
   const constraints: SketchConstraint[] = [{ id: `${id}-fix`, enabled: true, constraint: { kind: 'fixed', point: { entity: 'so', point: 'self' } } }];
+  // A zero size is refused (a size must be greater than zero), so a zero offset from the origin is a relation instead:
+  // coincident with the origin for (0, 0); a horizontal or vertical line from the origin for a zero y or x.
   for (const p of points) {
     entities.push({ id: p.id, kind: 'point', x: 5, y: 5 });
-    constraints.push({
-      id: `${id}-${p.id}-x`,
-      enabled: true,
-      constraint: { kind: 'horizontalDistance', a: { entity: 'so', point: 'self' }, b: { entity: p.id, point: 'self' }, value: { expr: p.x } },
-    });
-    constraints.push({
-      id: `${id}-${p.id}-y`,
-      enabled: true,
-      constraint: { kind: 'verticalDistance', a: { entity: 'so', point: 'self' }, b: { entity: p.id, point: 'self' }, value: { expr: p.y } },
-    });
+    const zeroX = isZero(p.x);
+    const zeroY = isZero(p.y);
+    if (zeroX && zeroY) {
+      constraints.push({ id: `${id}-${p.id}-o`, enabled: true, constraint: { kind: 'coincident', a: { entity: 'so', point: 'self' }, b: { entity: p.id, point: 'self' } } });
+      continue;
+    }
+    if (zeroY) {
+      entities.push({ id: `${p.id}-axis`, kind: 'line', start: 'so', end: p.id });
+      constraints.push({ id: `${id}-${p.id}-y`, enabled: true, constraint: { kind: 'horizontal', line: `${p.id}-axis` } });
+    } else {
+      constraints.push({
+        id: `${id}-${p.id}-y`,
+        enabled: true,
+        constraint: { kind: 'verticalDistance', a: { entity: 'so', point: 'self' }, b: { entity: p.id, point: 'self' }, value: { expr: p.y } },
+      });
+    }
+    if (zeroX) {
+      entities.push({ id: `${p.id}-col`, kind: 'line', start: 'so', end: p.id });
+      constraints.push({ id: `${id}-${p.id}-x`, enabled: true, constraint: { kind: 'vertical', line: `${p.id}-col` } });
+    } else {
+      constraints.push({
+        id: `${id}-${p.id}-x`,
+        enabled: true,
+        constraint: { kind: 'horizontalDistance', a: { entity: 'so', point: 'self' }, b: { entity: p.id, point: 'self' }, value: { expr: p.x } },
+      });
+    }
   }
   return { id, name: `Sketch ${id}`, kind: 'sketch', suppressed: false, plane, entities, constraints };
 }
