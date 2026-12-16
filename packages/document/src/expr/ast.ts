@@ -14,7 +14,8 @@ export type ExprErrorCode =
   | 'WRONG_UNIT'
   | 'TYPE'
   | 'DIVISION_BY_ZERO'
-  | 'NON_FINITE';
+  | 'NON_FINITE'
+  | 'NON_POSITIVE';
 
 /** An expression error with a stable code and the character span that caused it. */
 export class ExpressionError extends Error implements Diagnostic {

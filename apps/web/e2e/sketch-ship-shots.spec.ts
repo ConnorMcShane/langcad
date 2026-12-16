@@ -30,7 +30,7 @@ test('ship screenshots at 1440 by 900', async ({ page }) => {
   await page.screenshot({ path: `${SHOTS}/1-part.png` });
 
   await page.getByTestId('sketch-start').click();
-  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane');
+  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
   await page.screenshot({ path: `${SHOTS}/2-plane-choice.png` });
   await page.keyboard.press('Escape');
   await page.locator('[data-reference-id="plane-xy"]').first().click();

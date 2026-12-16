@@ -104,6 +104,12 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
     setFocusId(feature.id);
   };
 
+  /** Asks for a new plane for a sketch. The next origin plane or flat face picked becomes its plane (P3-07b). */
+  const changePlane = (feature: Feature) => {
+    if (feature.kind !== 'sketch') return;
+    if (!sketchMode.choosePlaneFor(feature.id)) setNotice('Finish the open sketch first.');
+  };
+
   const edit = (feature: Feature) => {
     if (feature.kind === 'sketch') {
       void sketchMode.editSketch(feature.id);
@@ -405,6 +411,13 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                       {row.status.detail}
                     </p>
                   ) : null}
+                  {row.kind === 'sketch' && feature.kind === 'sketch' && feature.plane.kind === 'face' && (row.status.tone === 'error' || row.status.tone === 'blocked') && !locked ? (
+                    <div className="feature-detail-actions">
+                      <button type="button" className="btn" data-testid={`change-plane-${row.id}`} onClick={() => changePlane(feature)}>
+                        Change plane
+                      </button>
+                    </div>
+                  ) : null}
                   {confirm === row.id ? (
                     <div className="confirm-box" role="group" aria-label={`Delete ${row.name}`}>
                       <p>
@@ -428,7 +441,7 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
           {query === '' && rollbackPosition === doc.features.length && doc.features.length > 0 ? rollbackBar(rollbackPosition) : null}
         </ul>
       )}
-      {menu ? <RowMenu menu={menu} onClose={() => setMenu(null)} dialogKindOf={dialogKindOf} edit={edit} setRename={setRenaming} toggle={toggleSuppressed} rollTo={(pos) => void setRollbackTo(pos)} askDelete={setConfirm} locked={locked} /> : null}
+      {menu ? <RowMenu menu={menu} onClose={() => setMenu(null)} dialogKindOf={dialogKindOf} edit={edit} setRename={setRenaming} toggle={toggleSuppressed} rollTo={(pos) => void setRollbackTo(pos)} askDelete={setConfirm} changePlane={changePlane} locked={locked} /> : null}
     </div>
   );
 }
@@ -444,6 +457,7 @@ function RowMenu({
   toggle,
   rollTo,
   askDelete,
+  changePlane,
   locked,
 }: {
   menu: { row: FeatureRow; x: number; y: number };
@@ -454,6 +468,7 @@ function RowMenu({
   toggle: (feature: Feature) => Promise<void>;
   rollTo: (position: number) => void;
   askDelete: (id: Id) => void;
+  changePlane: (feature: Feature) => void;
   locked: boolean;
 }) {
   const { row } = menu;
@@ -461,6 +476,7 @@ function RowMenu({
   if (!feature) return null;
   const items: ContextMenuItem[] = [];
   if ((kindOf(feature.kind) || feature.kind === 'sketch') && !locked) items.push({ label: 'Edit', onSelect: () => edit(feature), testId: `menu-edit-${row.id}` });
+  if (feature.kind === 'sketch' && !locked) items.push({ label: 'Change plane', onSelect: () => changePlane(feature), testId: `menu-change-plane-${row.id}` });
   items.push({ label: 'Rename', onSelect: () => setRename(row.id), disabled: locked, testId: `menu-rename-${row.id}` });
   items.push({
     label: feature.suppressed ? 'Unsuppress' : 'Suppress',

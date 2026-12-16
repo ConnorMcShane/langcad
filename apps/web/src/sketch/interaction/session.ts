@@ -15,6 +15,7 @@ import { createTool, toolForKey, toolInfo } from '../tools/catalog';
 import type { NumericHud } from '../tools/numeric';
 import { EMPTY_PREVIEW, type PointerSample, type SketchPreview, type SketchTool, type ToolKind, type ToolResult, type ValueBoxView } from '../tools/types';
 import { createIdSource } from '../model/types';
+import { NO_SIZE_SCOPE, type SizeScope } from '@cad/document';
 
 export type SketchMode = ToolKind | 'select';
 
@@ -486,11 +487,17 @@ export class SketchSession {
     this.notifyIfChanged();
   }
 
+  /** The named values a size may read, from the host. Empty for a host without parameters. */
+  sizeScope(): SizeScope {
+    return this.host.sizeScope?.() ?? NO_SIZE_SCOPE;
+  }
+
   private makeTool(mode: ToolKind) {
     return createTool(mode, {
       ids: this.ids,
       sketch: () => this.resolved(),
       constraints: () => this.host.snapshot().constraints,
+      sizeScope: () => this.sizeScope(),
     });
   }
 

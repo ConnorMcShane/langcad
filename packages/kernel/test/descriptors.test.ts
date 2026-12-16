@@ -81,3 +81,39 @@ describe('curved descriptors', () => {
     close(faces[0]!.fingerprint.area ?? Number.NaN, 100 * Math.PI, 1e-9);
   });
 });
+
+describe('planar face normals are outward', () => {
+  // Each plane of the box and of the pocket, as (axis index, coordinate of the plane, sign of the outward normal).
+  const expected: [number, number, number][] = [
+    [0, 0, -1],
+    [0, 40, 1],
+    [1, 0, -1],
+    [1, 20, 1],
+    [2, 0, -1],
+    [2, 10, 1],
+    [0, 15, 1],
+    [0, 25, -1],
+    [1, 5, 1],
+    [1, 15, -1],
+  ];
+
+  it('a box and a through pocket: every planar face has its outward normal, including the walls of the pocket', async () => {
+    const body = await s.run({ op: 'box', x: 40, y: 20, z: 10 }, []);
+    const tool = await s.run({ op: 'box', x: 10, y: 10, z: 30 }, []);
+    const moved = await s.run({ op: 'translate', x: 15, y: 5, z: -10 }, [tool.shape]);
+    const cut = await s.run({ op: 'cut' }, [body.shape, moved.shape]);
+    const planes = s.describe(cut.shape).faces.filter((f) => f.fingerprint.geom === 'plane');
+    expect(planes.length).toBe(10);
+    const matched: string[] = [];
+    for (const f of planes) {
+      const a = f.fingerprint.axis!;
+      const k = [0, 1, 2].find((i) => Math.abs(Math.abs(a[i]!) - 1) < 1e-9)!;
+      const c = f.fingerprint.centroid[k]!;
+      const hit = expected.find(([ek, ec]) => ek === k && Math.abs(ec - c) < 1e-6);
+      expect(hit, `no expected plane for axis ${k} at ${c}`).toBeDefined();
+      expect(Math.sign(a[k]!)).toBe(hit![2]);
+      matched.push(`${k}:${hit![1]}`);
+    }
+    expect(new Set(matched).size).toBe(10);
+  });
+});

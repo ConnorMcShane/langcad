@@ -105,3 +105,18 @@ describe('dimension labels show the value in display units', () => {
     expect(formatValue(g!.kind, g!.value, g!.expr)).toBe('wall * 2');
   });
 });
+
+describe('parseDimensionValue and displayValue with the document named values (P3-10)', () => {
+  const scope = {
+    env: new Map([['width', { kind: 'num' as const, value: 60, dim: { length: 1, angle: 0 } }]]),
+    broken: new Map([['loop', { message: 'Circular reference: loop depends on itself. Change one of the names in that loop.', circular: true }]]),
+  };
+  it('reads a name from the scope and keeps the expression', () => {
+    expect(parseDimensionValue('width / 2', 'mm', scope)).toEqual({ ok: true, expr: 'width / 2', value: 30, unit: 'mm' });
+    expect(displayValue('width * 2', 'mm', scope)).toBe(120);
+  });
+  it('refuses a name it cannot read, with the reason in words', () => {
+    expect(parseDimensionValue('loop', 'mm', scope)).toMatchObject({ ok: false, error: expect.stringMatching(/Circular reference/) });
+    expect(parseDimensionValue('widht', 'mm', scope)).toMatchObject({ ok: false, error: expect.stringMatching(/Did you mean width/) });
+  });
+});
