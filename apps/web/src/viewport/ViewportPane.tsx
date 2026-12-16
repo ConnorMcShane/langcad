@@ -4,6 +4,7 @@ import { MODEL_UNIT } from '@cad/config';
 import { appCommands } from '../commands/app-commands';
 import { commandById, type CommandId } from '../commands/commands';
 import { holdKernelRequests, modelling, sketchSolver } from '../modelling/runtime';
+import { partIsRebuilding } from '../modelling/part-rebuilding';
 import { sketchMode } from '../sketch-mode';
 import { SketchBox } from '../sketch-mode/SketchBox';
 import { describeSelection, type FilterKind } from '../model/selection';
@@ -80,6 +81,7 @@ export function ViewportPane() {
   const bodyNames = useStore(bodyCatalog, (s) => s.bodies);
   const hasBodies = Object.keys(bodyNames).length > 0;
   const featureCount = useStore(modelling.store, (s) => s.document.features.length);
+  const rebuilding = useStore(modelling.store, partIsRebuilding);
   const partMode = useWorkspace((s) => s.mode.kind === 'part');
 
   useEffect(() => {
@@ -201,8 +203,13 @@ export function ViewportPane() {
 
       {section.enabled ? <SectionCard section={section} bodies={bodyNames} /> : null}
 
-      {hasBodies || !partMode ? null : (
-        <div className="viewport-empty" aria-live="polite">
+      {hasBodies || !partMode ? null : rebuilding ? (
+        <div className="viewport-empty" aria-live="polite" data-testid="viewport-rebuilding">
+          <p className="viewport-empty-title">Rebuilding the part</p>
+          <p className="muted">The saved features are being built again. The model appears when they are done.</p>
+        </div>
+      ) : (
+        <div className="viewport-empty" aria-live="polite" data-testid="viewport-empty">
           <p className="viewport-empty-title">Empty part</p>
           <p className="muted">
             {featureCount === 0

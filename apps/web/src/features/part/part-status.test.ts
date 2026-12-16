@@ -20,3 +20,12 @@ describe('partStatusLines', () => {
     expect(partStatusLines({ status: 'empty', kernelRestarts: 0, busy: true })).toEqual([]);
   });
 });
+
+describe('partStatusLines while a saved part is rebuilt', () => {
+  it('says the part is being rebuilt, not that it is empty', () => {
+    expect(partStatusLines({ status: 'empty', kernelRestarts: 0, busy: false, rebuilding: true })).toEqual(['Rebuilding the part.']);
+  });
+  it('says nothing about emptiness once the part is built', () => {
+    expect(partStatusLines({ status: 'empty', kernelRestarts: 0, busy: false, rebuilding: false })).toEqual(['Empty part.']);
+  });
+});
