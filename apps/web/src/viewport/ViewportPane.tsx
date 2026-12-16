@@ -84,7 +84,8 @@ export function ViewportPane() {
   const bodyNames = useStore(bodyCatalog, (s) => s.bodies);
   const hasBodies = Object.keys(bodyNames).length > 0;
   const featureCount = useStore(modelling.store, (s) => s.document.features.length);
-  const rebuilding = useStore(modelling.store, partIsRebuilding);
+  // Rebuilding until the run's bodies are on screen: the view tessellates them after the run has reported.
+  const rebuilding = useStore(modelling.store, (s) => partIsRebuilding(s, hasBodies));
   const partMode = useWorkspace((s) => s.mode.kind === 'part');
 
   useEffect(() => {
