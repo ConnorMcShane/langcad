@@ -182,13 +182,18 @@ test('a plate, a circle sized by the parameter gap: 12, undo, redo, extrude, sav
   await page.getByTestId('sketch-dimension-input').fill('gap');
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await live(page))?.constraints.filter((c) => c.constraint.kind === 'distanceToLine').length).toBe(1);
+  // The constraint row appears before the solved positions are written back, so the read waits for them (under load the
+  // solve can finish after the row shows). The same tolerances as before; a shape that never settles fails here.
+  const centreId = (await live(page))!.entities.find((e) => e.id === sides.hole)!.center!;
+  await expect.poll(async () => {
+    const now = (await live(page))!;
+    return Math.abs(pointOf(now, centreId).x - -30 - 12);
+  }, { message: 'hole 12 mm from the left edge after placement', timeout: 15_000 }).toBeLessThan(TOL);
   const placed = (await live(page))!;
   for (const [id, p] of Object.entries(drawn)) {
     expect(Math.abs(pointOf(placed, id).x - p.x), `${id} x after placement`).toBeLessThan(TOL);
     expect(Math.abs(pointOf(placed, id).y - p.y), `${id} y after placement`).toBeLessThan(TOL);
   }
-  const centreId = placed.entities.find((e) => e.id === sides.hole)!.center!;
-  expect(Math.abs(pointOf(placed, centreId).x - -30 - 12), 'hole 12 mm from the left edge after placement').toBeLessThan(TOL);
 
   // Undo and redo the placement inside the sketch: the size goes and comes back, and the plate stays where it was.
   await page.keyboard.press('Meta+z');
