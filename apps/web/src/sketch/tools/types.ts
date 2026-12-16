@@ -8,7 +8,7 @@ import type { Curve } from '../geometry/curves';
 import type { ResolvedSketch } from '../geometry/resolve';
 import type { Vec2 } from '../geometry/vec2';
 import type { Anchor, SnapResult } from '../snap/types';
-import type { IdSource, Id, SketchCommit } from '../model/types';
+import type { IdSource, Id, SketchCommit, SketchConstraint } from '../model/types';
 import type { NumericHud } from './numeric';
 
 export type ToolKind =
@@ -25,7 +25,18 @@ export type ToolKind =
   | 'slot'
   | 'polygon'
   | 'construction'
-  | 'dimension';
+  | 'dimension'
+  | 'coincident'
+  | 'horizontal'
+  | 'vertical'
+  | 'parallel'
+  | 'perpendicular'
+  | 'tangent'
+  | 'equal'
+  | 'midpoint'
+  | 'concentric'
+  | 'symmetric'
+  | 'fixed';
 
 /** One pointer position, already snapped by the engine. */
 export interface PointerSample {
@@ -91,6 +102,8 @@ export interface ToolContext {
   readonly ids: IdSource;
   /** The current sketch geometry, read when a tool needs it (tangent arcs, construction toggles). */
   readonly sketch: () => ResolvedSketch;
+  /** The sketch's constraints, read to refuse a relation that is already there. */
+  readonly constraints?: () => readonly SketchConstraint[];
 }
 
 export interface SketchTool {
@@ -107,6 +120,11 @@ export interface SketchTool {
   hud(): NumericHud | null;
   /** The value box to show, or null. Only the dimension tool has one. */
   valueBox?(): ValueBoxView | null;
+  /**
+   * Applies the selection as the tool's first picks, when the tool is chosen with
+   * geometry already selected. Optional: tools that take no picks leave it out.
+   */
+  preselect?(ids: readonly Id[]): ToolResult;
 }
 
 export const EMPTY_PREVIEW: SketchPreview = { curves: [], points: [], guides: [], labels: [], highlight: null, highlights: [] };

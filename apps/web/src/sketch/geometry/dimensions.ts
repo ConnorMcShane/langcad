@@ -33,6 +33,8 @@ export interface ConstraintBadge {
   readonly text: string;
   readonly at: Vec2;
   readonly title: string;
+  /** The points and curves the constraint names. Hovering or selecting one of them shows this symbol. */
+  readonly refs: readonly Id[];
 }
 
 /** Parses a plain literal such as "40", "40 mm" or "30 deg". Anything else is an expression. */
@@ -144,7 +146,17 @@ export function constraintBadges(sketch: ResolvedSketch, constraints: readonly S
   const out: ConstraintBadge[] = [];
   for (const c of constraints) {
     const badge = badgeOf(sketch, c.id, c.constraint);
-    if (badge) out.push(badge);
+    if (badge) out.push({ ...badge, refs: refsIn(sketch, c.constraint) });
+  }
+  return out;
+}
+
+/** Every point or curve id a constraint names, found by walking its fields. Expressions never match an id. */
+function refsIn(sketch: ResolvedSketch, value: unknown, out: Id[] = []): Id[] {
+  if (typeof value === 'string') {
+    if ((sketch.entities.has(value) || sketch.curveById.has(value)) && !out.includes(value)) out.push(value);
+  } else if (value && typeof value === 'object') {
+    for (const v of Object.values(value)) refsIn(sketch, v, out);
   }
   return out;
 }
@@ -161,7 +173,7 @@ function anchorOfEntity(sketch: ResolvedSketch, id: Id): Vec2 | null {
 
 function badgeOf(sketch: ResolvedSketch, id: Id, k: SketchConstraintKind): ConstraintBadge | null {
   const at = (p: Vec2 | null, text: string, title: string): ConstraintBadge | null =>
-    p ? { constraintId: id, text, at: p, title } : null;
+    p ? { constraintId: id, text, at: p, title, refs: [] } : null;
   switch (k.kind) {
     case 'horizontal':
       return at(lineMidOffset(sketch, k.line, { x: 0, y: 1 }), 'H', 'Horizontal');
@@ -183,6 +195,13 @@ function badgeOf(sketch: ResolvedSketch, id: Id, k: SketchConstraintKind): Const
       return at(anchorOfEntity(sketch, k.b), '—', 'Collinear');
     case 'fixed':
       return at(pointOfSel(sketch, k.point), '⚓', 'Fixed');
+    case 'coincident':
+      return at(pointOfSel(sketch, k.a), '●', 'Coincident');
+    case 'symmetric': {
+      const a = pointOfSel(sketch, k.a);
+      const b = pointOfSel(sketch, k.b);
+      return at(a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null, '↔', 'Symmetric');
+    }
     default:
       return null;
   }

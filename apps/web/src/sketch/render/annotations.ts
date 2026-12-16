@@ -9,10 +9,12 @@
  * Every dimension label and every editor is centred on its anchor point in the
  * sketch, so a box opened over a label covers that label at any zoom or pan.
  */
+import { placeSymbol } from './symbol-layout';
 import type { OverlayView } from '../../viewport/overlay-stack';
 import { projectWorld } from '../../viewport/overlay-stack';
 import type { ConstraintBadge, DimensionGraphic } from '../geometry/dimensions';
 import { formatValue } from '../geometry/dimensions';
+import { parseDimensionValue } from '../geometry/dimension-value';
 import type { Vec2 } from '../geometry/vec2';
 import { planeToWorld, type SketchPlaneFrame } from '../plane/frame';
 import type { Id } from '../model/types';
@@ -27,6 +29,8 @@ export interface AnnotationCallbacks {
   onLabelClick(constraintId: Id): void;
   /** A label was double-clicked. */
   onLabelDoubleClick(constraintId: Id): void;
+  /** A constraint symbol was clicked. */
+  onBadgeClick(constraintId: Id, client: { x: number; y: number }): void;
   /** The value box committed. Returns an error message, or null when accepted. */
   onValueCommit(text: string): string | null;
   /** The value box was dismissed (Escape, or focus left it). */
@@ -61,6 +65,25 @@ const KIND_NAMES: Record<DimensionGraphic['kind'], string> = {
   radius: 'Radius',
   diameter: 'Diameter',
 };
+
+/** A symbol's element and its anchor in the sketch plane. */
+interface BadgeEntry {
+  readonly el: HTMLButtonElement;
+  readonly at: Vec2;
+  readonly id: Id;
+  readonly refs: readonly Id[];
+  size: { w: number; h: number } | null;
+}
+
+
+interface Rect {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+
 
 interface LabelEntry {
   el: HTMLElement;
@@ -100,7 +123,8 @@ interface Editor {
 export class SketchAnnotations {
   readonly root: HTMLDivElement;
   private readonly labelEls = new Map<Id, LabelEntry>();
-  private readonly badgeEls: { el: HTMLSpanElement; at: Vec2 }[] = [];
+  private readonly badgeEls: BadgeEntry[] = [];
+  private symbolsShown = true;
   private readonly marker: SVGSVGElement;
   private readonly snapText: HTMLSpanElement;
   private readonly hud: HTMLDivElement;
@@ -108,6 +132,7 @@ export class SketchAnnotations {
   private lastView: OverlayView | null = null;
   private editor: Editor | null = null;
   private selection = new Set<Id>();
+  private emphasis = new Set<Id>();
   private snapPlane: Vec2 | null = null;
   private editorSeq = 0;
 
@@ -171,22 +196,53 @@ export class SketchAnnotations {
     for (const b of this.badgeEls) b.el.remove();
     this.badgeEls.length = 0;
     for (const b of badges) {
-      const el = document.createElement('span');
+      const el = document.createElement('button');
+      el.type = 'button';
       el.className = 'sk-badge';
       el.dataset.testid = 'sketch-badge';
       el.dataset.constraint = b.constraintId;
       el.title = b.title;
+      el.setAttribute('aria-label', `${b.title} constraint`);
       el.textContent = b.text;
+      const id = b.constraintId;
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        // The controller decides between the geometry under the pointer and this symbol.
+        this.callbacks.onBadgeClick(id, { x: e.clientX, y: e.clientY });
+      });
       this.root.appendChild(el);
-      this.badgeEls.push({ el, at: b.at });
+      this.badgeEls.push({ el, at: b.at, id, refs: b.refs, size: null });
     }
-    this.selection = new Set([...this.selection].filter((id) => this.labelEls.has(id)));
+    this.selection = new Set([...this.selection].filter((id) => this.labelEls.has(id) || this.badgeEls.some((b) => b.id === id)));
     this.paintSelection();
+  }
+
+  /**
+   * While a tool is armed, symbols take no clicks: a click on a symbol places a point,
+   * as a click anywhere else on the sketch does. They are clickable in select mode.
+   */
+  setToolActive(active: boolean): void {
+    this.root.classList.toggle('sk-tool-active', active);
+  }
+
+  /** Shows or hides every constraint symbol. Hidden symbols take no clicks and no room. */
+  setSymbolsShown(shown: boolean): void {
+    this.symbolsShown = shown;
+    this.root.classList.toggle('sk-symbols-hidden', !shown);
+  }
+
+  get symbolsVisible(): boolean {
+    return this.symbolsShown;
+  }
+
+  /** The hovered and selected sketch items. Their symbols are shown at full size, even where space is short. */
+  setEmphasis(ids: readonly Id[]): void {
+    this.emphasis = new Set(ids);
   }
 
   /** Marks the labels of the selected dimensions. */
   setSelection(ids: readonly Id[]): void {
-    this.selection = new Set(ids.filter((id) => this.labelEls.has(id)));
+    this.selection = new Set(ids.filter((id) => this.labelEls.has(id) || this.badgeEls.some((b) => b.id === id)));
     this.paintSelection();
   }
 
@@ -196,6 +252,11 @@ export class SketchAnnotations {
       const on = this.selection.has(id);
       entry.el.classList.toggle('is-selected', on);
       entry.el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    for (const b of this.badgeEls) {
+      const on = this.selection.has(b.id);
+      b.el.classList.toggle('is-selected', on);
+      b.el.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
   }
 
@@ -227,16 +288,15 @@ export class SketchAnnotations {
     const frame = this.frame;
     if (!frame) return;
     const to = (p: Vec2) => projectWorld(view, planeToWorld(frame, p));
+    const labelRects: Rect[] = [];
     for (const entry of this.labelEls.values()) {
       if (entry.editing) continue;
       const q = to(entry.at);
       if (!entry.size) entry.size = { w: entry.el.offsetWidth, h: entry.el.offsetHeight };
       entry.el.style.transform = `translate(${(q.x - entry.size.w / 2).toFixed(1)}px, ${(q.y - entry.size.h / 2).toFixed(1)}px)`;
+      labelRects.push({ x: q.x - entry.size.w / 2, y: q.y - entry.size.h / 2, w: entry.size.w, h: entry.size.h });
     }
-    for (const b of this.badgeEls) {
-      const q = to(b.at);
-      b.el.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px)`;
-    }
+    this.placeBadges(to, labelRects);
     this.placeEditor(to);
     if (this.snapPlane) {
       const q = to(this.snapPlane);
@@ -246,6 +306,30 @@ export class SketchAnnotations {
     }
   }
 
+  /**
+   * Places the constraint symbols. Each takes the first offset from its anchor that
+   * does not cover a dimension label or an earlier symbol. Hidden symbols are skipped.
+   */
+  private placeBadges(to: (p: Vec2) => Vec2, labelRects: readonly Rect[]): void {
+    const taken: Rect[] = [...labelRects];
+    // Lit symbols (their geometry hovered or selected) are placed first, so they keep their room.
+    const lit = (b: BadgeEntry) => b.refs.some((r) => this.emphasis.has(r)) || this.selection.has(b.id);
+    const order = [...this.badgeEls.filter(lit), ...this.badgeEls.filter((b) => !lit(b))];
+    for (const b of order) {
+      b.el.classList.remove('sk-badge-dot', 'sk-badge-off');
+      if (!this.symbolsShown) continue;
+      if (!b.size) b.size = { w: b.el.offsetWidth || 18, h: b.el.offsetHeight || 18 };
+      const placement = placeSymbol(to(b.at), b.size, taken, lit(b));
+      if (placement.kind === 'hidden') {
+        b.el.classList.add('sk-badge-off');
+        continue;
+      }
+      if (placement.kind === 'dot') b.el.classList.add('sk-badge-dot');
+      const r = placement.rect;
+      taken.push(r);
+      b.el.style.transform = `translate(${r.x.toFixed(1)}px, ${r.y.toFixed(1)}px)`;
+    }
+  }
   /** Centres the open editor on its anchor, kept inside the sketch area. */
   private placeEditor(to: (p: Vec2) => Vec2): void {
     const ed = this.editor;
@@ -452,8 +536,14 @@ export class SketchAnnotations {
       this.closeEditor();
       return;
     }
-    if (text === '' || text === entry.value.expr) {
+    if (text === entry.value.expr) {
       this.closeLabelEditor();
+      return;
+    }
+    // The same check and words as the value box: an empty or invalid value is refused, the box stays open.
+    const parsed = parseDimensionValue(text, entry.value.kind === 'angle' ? 'deg' : 'mm');
+    if (!parsed.ok) {
+      this.setEditorError(editor, parsed.error);
       return;
     }
     const err = this.callbacks.onEdit(id, text);

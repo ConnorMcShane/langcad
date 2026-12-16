@@ -36,6 +36,8 @@ export class SketchController {
   private session: SketchSession | null = null;
   private layer: SketchLayer | null = null;
   private annotations: SketchAnnotations | null = null;
+  /** Kept here, not in the annotation layer, so it survives reopening a sketch. */
+  private symbolsShown = true;
   private removeOverlay: (() => void) | null = null;
   private restoreOrbit: OrbitState | null = null;
   private teardown: (() => void)[] = [];
@@ -82,6 +84,12 @@ export class SketchController {
         return r && !r.ok ? r.error : null;
       },
       onLabelClick: (id) => this.onLabelClick(id),
+      onBadgeClick: (id, client) => {
+        // Geometry wins: a click within pick distance of a point or curve selects it, and the symbol only when nothing is there.
+        const geometry = this.geometryAtClient(client.x, client.y);
+        this.session?.setSelection([geometry ?? id]);
+        this.refreshPreview();
+      },
       onLabelDoubleClick: (id) => {
         this.annotations?.beginEdit(id);
         this.refreshPreview();
@@ -91,6 +99,7 @@ export class SketchController {
         this.session?.cancelDimensionValue();
       },
     });
+    this.annotations.setSymbolsShown(this.symbolsShown);
     const annotations = this.annotations;
     const layer = this.layer;
     const overlay: ViewportOverlay = {
@@ -217,6 +226,15 @@ export class SketchController {
     this.refreshPreview();
   }
 
+  /** The id of the point or curve under a client position, within pick distance. Null when nothing is there. */
+  private geometryAtClient(clientX: number, clientY: number): Id | null {
+    const session = this.session;
+    if (!session) return null;
+    const rect = this.opts.canvas.getBoundingClientRect();
+    const px = { x: clientX - rect.left, y: clientY - rect.top };
+    return pickSketch(session.resolved(), (p) => this.project(p), px, MAX_PICK_PX)?.entityId ?? null;
+  }
+
   /** Builds the session's pointer input from a browser event. Null when the pointer is not over the sketch plane. */
   private inputFrom(e: MouseEvent): PointerInput | null {
     const host = this.host;
@@ -259,6 +277,13 @@ export class SketchController {
    * A label click: with the Dimension tool, it opens the label for editing; otherwise
    * it selects the dimension, so Enter or Delete can act on it.
    */
+  /** Shows or hides every constraint symbol, from one toggle. Hidden symbols stay in the document. */
+  setSymbolsShown(shown: boolean): void {
+    this.symbolsShown = shown;
+    this.annotations?.setSymbolsShown(shown);
+    this.opts.viewport.invalidateFrame();
+  }
+
   private onLabelClick(id: Id): void {
     const session = this.session;
     if (!session) return;
@@ -367,6 +392,8 @@ export class SketchController {
     annotations.setSnap(view.snap, view.snapLabel);
     annotations.setHud(view.hud);
     annotations.setSelection(view.selection);
+    annotations.setEmphasis(view.hover ? [view.hover, ...view.selection] : view.selection);
+    annotations.setToolActive(session.getMode() !== 'select');
     annotations.setValueBox(view.valueBox);
     annotations.setCursor(this.cursorPx(view));
     this.opts.viewport.invalidateFrame();

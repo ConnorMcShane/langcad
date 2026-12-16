@@ -91,6 +91,8 @@ export class SketchModeManager {
   private viewport: SceneViewport | null = null;
   private container: HTMLElement | null = null;
   private controller: SketchController | null = null;
+  /** The tool's refusal currently shown in the box, so that it is cleared when the tool clears it. */
+  private toolError: string | null = null;
   private host: DocumentSketchHost | null = null;
   private unsubscribers: (() => void)[] = [];
   /** The viewport's selection filter before a plane pick turned the others off. Null when not picking. */
@@ -355,7 +357,11 @@ export class SketchModeManager {
       this.onEscapeExit();
       return;
     }
-    this.emit({ toolVersion: this.state.toolVersion + 1 });
+    // A tool's refusal (in words) shows in the box message, and goes when the tool's error does.
+    const error = this.controller?.view()?.error ?? null;
+    const changed = error !== this.toolError;
+    this.toolError = error;
+    this.emit({ toolVersion: this.state.toolVersion + 1, ...(changed ? { message: error, messageTone: 'error' as const } : {}) });
   }
 
   private refresh(): void {
