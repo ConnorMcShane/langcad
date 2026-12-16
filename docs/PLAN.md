@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 21:51
+Updated: 2026-12-16 22:29
 
 ## Releases
 
@@ -58,6 +58,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-16 18:21 | Hole button with screw sizes, and patterns in a line or around an axis |
 | 2026-12-16 21:18 | Trim, extend, and rounded or cut corners in sketches |
 | 2026-12-16 21:50 | Messages no longer cover the tools, and Extrude lists the current sketch first |
+| 2026-12-16 22:27 | Mirror button, and quicker picking in Pattern and Hole |
 
 ## Features
 
@@ -89,7 +90,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Trim and extend | live | R4 | |
 | Offset | building | R4 | |
 | Sketch fillet and chamfer | live | R4 | |
-| Mirror and patterns in a sketch | planned | R4 | |
+| Mirror and patterns in a sketch | live | R4 | |
 | Rounded rectangle and ellipse | planned | R4 | |
 | Spline | planned | R6 | |
 | Text | planned | R6 | |
@@ -119,7 +120,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Combine parts: union, subtract, intersect | engine | R5 | Works inside extrude and revolve |
 | Hole, counterbore and countersink | live | R5 | |
 | Linear and circular patterns | live | R5 | |
-| Mirror, move, rotate and scale | planned | R5 | |
+| Mirror, move, rotate and scale | live | R5 | |
 | Split and delete parts | planned | R5 | |
 | Sweep and loft | planned | R6 | |
 | Helix and threads | planned | R6 | ISO metric first, with printing clearance |
