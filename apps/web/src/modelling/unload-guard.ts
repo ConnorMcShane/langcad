@@ -1,5 +1,5 @@
-// Warns before the page is left while the part has work that is not saved. Saving is not built yet, so any part
-// with features counts: reloading would lose it. The browser shows its own confirmation; the text is not ours to set.
+// Warns before the page is left while the part has work that would be lost. The caller decides what counts (the project
+// layer's leaveRisk: unsaved work that no copy keeps). The browser shows its own confirmation; the text is not ours to set.
 
 export interface UnloadEvent {
   returnValue?: unknown;

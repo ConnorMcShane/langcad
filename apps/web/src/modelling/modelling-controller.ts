@@ -30,6 +30,8 @@
 //   setLengthParameter(name, text) parses typed text ('1 in', '2.5 cm', '25') to mm, range-checks, then sets it
 //   loadSample()                   the block with hole and fillet, into an empty document. One undo step.
 //   undo() / redo()                one step back or forward. Resolves once shown.
+//   loadProject(text)              replaces the document with a stored project text. Clears undo. Used by the project layer.
+//   documentSource()               revision, serialize and subscribe for autosave (the project layer's DocumentSource)
 //   feature and parameter operations  rename, suppress, delete (with cascade), move, roll back; add, rename, delete and
 //                                  set the expression of parameters. Each is one undo step and returns OpResult.
 //   topoRef(bodyId, kind, index)   a topology reference to a face or edge of a shown body, or undefined
@@ -77,6 +79,14 @@ import type { BodyCatalogStore } from '../viewport/body-catalog';
 import { buildDisplayMesh } from './display-mesh-builder';
 import { formatMm, parseLengthMm } from './length-input';
 import { plainFailure } from './feature-model';
+
+/** The document as the project layer sees it. Structurally the same as the persistence package's DocumentSource. */
+export interface ModellingDocumentSource {
+  /** Monotonic. Rises on every committed document change (edit, undo, redo, commit and load). */
+  readonly revision: number;
+  serialize(savedAt: string): string;
+  subscribe(listener: () => void): () => void;
+}
 
 /** A problem the user should see. `featureId` names the feature when the problem belongs to one. */
 export interface ModellingError {
@@ -194,6 +204,16 @@ export interface ModellingController {
   loadSample(): Promise<boolean>;
   undo(): Promise<boolean>;
   redo(): Promise<boolean>;
+  /** Replaces the document with a stored project (its text, already checked by the project layer). Clears the undo history. */
+  loadProject(text: string): Promise<OpResult>;
+  /**
+   * Holds the document for a reason (for example a project switch): every change is refused, with the reason in the
+   * error, until the returned release is called. Resolves once the edits already started have finished. One holder at a
+   * time. The assistant's changes (P6-02) pass through the same check.
+   */
+  hold(reason: string): Promise<DocumentHold>;
+  /** The document as the persistence layer sees it: a revision that rises on every change, and the project text. */
+  documentSource(): ModellingDocumentSource;
   topoRef(bodyId: Id, kind: 'face' | 'edge', index: number): TopoRef | undefined;
   /**
    * Opens the input view for a dialog: the bodies just before the feature (the committed model when featureId is null,
@@ -214,6 +234,17 @@ export interface ModellingController {
 }
 
 /** Chordal tolerance 0.05 % of the body's diagonal, and never below 5 µm. Angular deflection 0.35 rad. */
+/** The holder's handle: release() ends the hold. load() replaces the document while held (the holder's own load). */
+export interface DocumentHold {
+  release(): void;
+  load(text: string): Promise<OpResult>;
+}
+
+/** The sentence shown when a change is refused because the document is held. */
+function heldMessage(reason: string): string {
+  return `Edits are paused while ${reason}. They can be made again once it is done.`;
+}
+
 export function defaultQuality(bounds: BodyState['bounds']): TessellationQuality {
   const d = Math.hypot(bounds.max[0] - bounds.min[0], bounds.max[1] - bounds.min[1], bounds.max[2] - bounds.min[2]);
   return { linear: Math.max(0.005, d * 0.0005), angular: 0.35 };
@@ -297,6 +328,8 @@ export function createModellingController(options: ModellingOptions): ModellingC
   /** Set by a Cancel: the crash its restart causes is one restart already counted, so it is not counted again. */
   let crashFromCancel = false;
   let disposed = false;
+  /** Why the document is held (see hold), or null. While held, every change is refused. */
+  let holdReason: string | null = null;
   let cancelRequested = false;
   let committing = false;
   let waiters: (() => void)[] = [];
@@ -470,7 +503,11 @@ export function createModellingController(options: ModellingOptions): ModellingC
   });
 
   /** Runs one store call as busy, and reports its failure in the state instead of throwing. */
-  const call = async (work: () => Promise<unknown>): Promise<boolean> => {
+  const call = async (work: () => Promise<unknown>, allowedWhileHeld = false): Promise<boolean> => {
+    if (holdReason !== null && !allowedWhileHeld) {
+      patch({ error: { source: 'edit', code: 'HELD', message: heldMessage(holdReason) } });
+      return false;
+    }
     busyCalls++;
     refreshBusy();
     try {
@@ -507,6 +544,17 @@ export function createModellingController(options: ModellingOptions): ModellingC
 
   const newParameterId = (): Id => `p_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
+  /** Replaces the document with a stored project text. `allowedWhileHeld` is for the holder only. */
+  const loadDocument = async (text: string, allowedWhileHeld: boolean): Promise<OpResult> => {
+    if (disposed) return { ok: false, code: 'DISPOSED', message: 'The model is closed.' };
+    await settled();
+    const ok = await call(() => store.load(text), allowedWhileHeld);
+    await settled();
+    if (ok) return { ok: true };
+    const e = ctl.getState().error;
+    return { ok: false, code: e?.code ?? 'INTERNAL', message: e?.message ?? 'The project could not be shown.' };
+  };
+
   const controller: ModellingController = {
     store: ctl,
     getState: () => ctl.getState(),
@@ -520,6 +568,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
 
     async preview(label, change) {
       if (disposed) return { status: 'refused', code: 'DISPOSED', message: 'The model is closed.' };
+      if (holdReason !== null) return { status: 'refused', code: 'HELD', message: heldMessage(holdReason) };
       busyCalls++;
       refreshBusy();
       try {
@@ -704,6 +753,38 @@ export function createModellingController(options: ModellingOptions): ModellingC
       const ok = await call(() => store.redo());
       await settled();
       return ok;
+    },
+
+    async hold(reason) {
+      if (holdReason !== null) throw new Error(`the model is already held (${holdReason})`);
+      holdReason = reason;
+      // Edits that already started finish first; no new change can start after this point.
+      await settled();
+      let released = false;
+      const release = () => {
+        if (released) return;
+        released = true;
+        if (holdReason === reason) holdReason = null;
+      };
+      return { release, load: (text: string) => loadDocument(text, true) };
+    },
+
+    async loadProject(text) {
+      if (holdReason !== null) return { ok: false, code: 'HELD', message: heldMessage(holdReason) };
+      return loadDocument(text, false);
+    },
+
+    documentSource(): ModellingDocumentSource {
+      return {
+        get revision() {
+          return store.revision;
+        },
+        serialize: (savedAt) => store.serialize(savedAt),
+        subscribe: (listener) =>
+          store.subscribe((event) => {
+            if (event.type === 'document') listener();
+          }),
+      };
     },
 
     topoRef(bodyId, kind, index) {
