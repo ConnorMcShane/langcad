@@ -51,11 +51,11 @@ export interface ToolInfo {
   readonly short: string;
   /** The method's name within its group, lower case, for tooltips such as "Rectangle: centre". */
   readonly method?: string;
-  /** Key without modifiers, lower case. */
-  readonly key: string;
+  /** Key without modifiers, lower case. Absent when the method has no keyboard shortcut. */
+  readonly key?: string;
   readonly shift: boolean;
-  /** Shown in the tooltip and the menu, for example "Shift+R". */
-  readonly shortcut: string;
+  /** Shown in the tooltip and the menu, for example "Shift+R". Absent with `key`. */
+  readonly shortcut?: string;
   readonly group: ToolGroupId;
   readonly help: string;
 }
@@ -99,7 +99,7 @@ export const TOOL_CATALOG: readonly ToolInfo[] = [
     help: 'Dimension existing geometry: a line for its length, two points for their distance, a circle for its diameter, an arc for its radius, or two lines for the angle between them.',
   },
   { kind: 'coincident', label: 'Coincident', short: 'Coincident', key: 'o', shift: false, shortcut: 'O', group: 'constraints', help: 'Join two points, or the end of a line, into one place. Pick a point, then a second point.' },
-  { kind: 'pointOnCurve', label: 'Point on curve', short: 'On curve', key: 'e', shift: false, shortcut: 'E', group: 'constraints', help: 'Put a point on a line, a circle or an arc. Pick the point (or the end of a line), then the line, circle or arc.' },
+  { kind: 'pointOnCurve', label: 'Point on curve', short: 'On curve', shift: false, group: 'constraints', help: 'Put a point on a line, a circle or an arc. Pick the point (or the end of a line), then the line, circle or arc.' },
   { kind: 'horizontal', label: 'Horizontal', short: 'Horizontal', key: 'h', shift: false, shortcut: 'H', group: 'constraints', help: 'Make a line horizontal. Pick the line.' },
   { kind: 'vertical', label: 'Vertical', short: 'Vertical', key: 'i', shift: false, shortcut: 'I', group: 'constraints', help: 'Make a line vertical. Pick the line.' },
   { kind: 'parallel', label: 'Parallel', short: 'Parallel', key: 'k', shift: false, shortcut: 'K', group: 'constraints', help: 'Make two lines parallel. Pick the first line, then the second.' },
@@ -127,7 +127,7 @@ export function methodsOf(group: ToolGroupId): readonly ToolInfo[] {
 /** The tool a key press selects, or null. */
 export function toolForKey(key: string, shiftKey: boolean): ToolKind | null {
   const k = key.toLowerCase();
-  const hit = TOOL_CATALOG.find((t) => t.key === k && t.shift === shiftKey);
+  const hit = TOOL_CATALOG.find((t) => t.key !== undefined && t.key === k && t.shift === shiftKey);
   return hit ? hit.kind : null;
 }
 

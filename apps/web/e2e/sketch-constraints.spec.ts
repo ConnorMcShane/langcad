@@ -160,7 +160,9 @@ test('P3-03b: point on curve puts a corner on the top edge; collinear stores two
   await openDev(page);
   // Point on curve: the corner a (0,0), then the top edge l3 at (30,30). The corner is an end, so the point pick takes it.
   let before = await idsOf(page);
-  await press(page, 'e');
+  // Point on curve has no shortcut: it is chosen from the Constraints menu.
+  await page.getByTestId('sketch-group-constraints-menu').click();
+  await page.getByRole('menu', { name: 'Constraints methods' }).getByRole('menuitemradio', { name: /Point on curve/ }).click();
   await expect(toolName(page)).toHaveText('Point on curve');
   await clickAt(page, { x: 0, y: 0 });
   await clickAt(page, { x: 30, y: 30 });

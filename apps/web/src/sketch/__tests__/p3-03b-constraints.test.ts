@@ -7,7 +7,7 @@ import { MemorySketchHost } from '../host/memory-host';
 import { SketchSession, type PointerInput } from '../interaction/session';
 import { createIdSource, type SketchConstraint, type SketchEntity } from '../model/types';
 import { CONSTRAINT_METHODS, acceptFor, buildConstraint, promptFor, refusalFor } from '../tools/constraint-choice';
-import { TOOL_CATALOG, methodsOf } from '../tools/catalog';
+import { TOOL_CATALOG, methodsOf, toolForKey } from '../tools/catalog';
 
 const frame = frameFromReferencePlane('plane-xy');
 const input = (x: number, y: number, extra: Partial<PointerInput> = {}): PointerInput => ({
@@ -35,10 +35,12 @@ const SHEET: SketchEntity[] = [
   { id: 'hole', kind: 'circle', center: 'hc', radius: 5 },
 ];
 
-function setup(tool: string) {
+/** Starts a tool by its shortcut key when it has one (B), or by its kind when it has none (point on curve). */
+function setup(tool: 'b' | 'pointOnCurve') {
   const host = new MemorySketchHost(frame, { entities: SHEET });
   const session = new SketchSession(host, { ids: createIdSource(100) });
-  session.key(ch(tool));
+  if (tool === 'b') session.key(ch('b'));
+  else session.setMode('pointOnCurve');
   return { host, session };
 }
 
@@ -48,7 +50,7 @@ function constraints(host: MemorySketchHost): readonly SketchConstraint[] {
 
 describe('constraint methods: point on curve and collinear', () => {
   it('a point on a line: the point, then the line body, stores pointOnCurve against the line', () => {
-    const { session, host } = setup('e');
+    const { session, host } = setup('pointOnCurve');
     session.pointerDown(input(30, 20, { hit: 'q' }));
     expect(session.view().error).toBeNull();
     session.pointerDown(input(30, 0, { hit: 'bottom' }));
@@ -57,14 +59,14 @@ describe('constraint methods: point on curve and collinear', () => {
   });
 
   it('a point on a circle: the point, then the circle, stores pointOnCurve against the circle', () => {
-    const { session, host } = setup('e');
+    const { session, host } = setup('pointOnCurve');
     session.pointerDown(input(30, 20, { hit: 'q' }));
     session.pointerDown(input(55, 30, { hit: 'hole' }));
     expect(constraints(host).at(-1)!.constraint).toEqual({ kind: 'pointOnCurve', point: { entity: 'q', point: 'self' }, curve: 'hole' });
   });
 
   it('the line body is not a point: as the first pick it is refused in words and nothing is stored', () => {
-    const { session, host } = setup('e');
+    const { session, host } = setup('pointOnCurve');
     const before = constraints(host).length;
     session.pointerDown(input(50, 0, { hit: 'bottom' }));
     expect(session.view().error).toContain('Point on curve needs a point first');
@@ -87,12 +89,16 @@ describe('constraint methods: point on curve and collinear', () => {
     expect(constraints(host).length).toBe(before);
   });
 
-  it('the two methods are in the Constraints menu, after the eleven existing ones, and every shortcut is unique', () => {
+  it('the two methods are in the Constraints menu with the thirteen, and point on curve has no shortcut to clash with Trim or Extend', () => {
+    expect(TOOL_CATALOG.find((t) => t.kind === 'pointOnCurve')!.key).toBeUndefined();
     expect(CONSTRAINT_METHODS).toHaveLength(13);
     expect(methodsOf('constraints').map((t) => t.kind)).toContain('pointOnCurve');
     expect(methodsOf('constraints').map((t) => t.kind)).toContain('collinear');
-    const keys = TOOL_CATALOG.map((t) => `${t.key}|${t.shift ? 'shift' : ''}`);
+    // Keys are unique across every sketch tool and constraint, and each key selects its own tool (no shadowing).
+    const keyed = TOOL_CATALOG.filter((t) => t.key !== undefined);
+    const keys = keyed.map((t) => `${t.key}|${t.shift ? 'shift' : ''}`);
     expect(new Set(keys).size).toBe(keys.length);
+    for (const t of keyed) expect(toolForKey(t.key!, t.shift)).toBe(t.kind);
   });
 
   it('each pick set makes its constraint, and the rules say what each step takes', () => {
