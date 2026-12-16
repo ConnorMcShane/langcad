@@ -273,3 +273,26 @@ describe('DocumentSketchHost', () => {
     expect(sketchOf(ctl)?.constraints.find((c) => c.id === 'w')?.constraint).toMatchObject({ value: { expr: '80 mm' } });
   });
 });
+
+describe('DocumentSketchHost grabs a side of a free rectangle', () => {
+  it('the side moves with the pointer, its ends move together, and one undo returns it', async () => {
+    const ctl = setup();
+    const host = new DocumentSketchHost(ctl, target());
+    const free = { deferred: [], constraints: [] as SketchConstraint[], entities: [P('q1', -30, -20), P('q2', 30, -20), P('q3', 30, 20), P('q4', -30, 20), L('ql1', 'q1', 'q2'), L('ql2', 'q2', 'q3'), L('ql3', 'q3', 'q4'), L('ql4', 'q4', 'q1')] } as SketchBatch;
+    const r = host.addEntities(free);
+    if (!r.ok) throw new Error(r.error);
+    await settleAll(r.ticket);
+    await ctl.settled();
+    const pts = () => Object.fromEntries(host.snapshot().entities.filter((e) => e.kind === 'point').map((e) => [e.id, [(e as { x: number }).x, (e as { y: number }).y]]));
+    expect(host.dragBegin('ql3', { x: 0, y: 20 })).toEqual({ ok: true });
+    host.dragMove({ x: 0, y: 28 });
+    const end = host.dragEnd();
+    expect(end.ok).toBe(true);
+    if (end.ok && end.ticket) await settleAll(end.ticket);
+    await ctl.settled();
+    expect(pts()).toEqual({ q1: [-30, -20], q2: [30, -20], q3: [30, 28], q4: [-30, 28] });
+    expect(host.undo()).toEqual({ ok: true });
+    await ctl.settled();
+    expect(pts()).toEqual({ q1: [-30, -20], q2: [30, -20], q3: [30, 20], q4: [-30, 20] });
+  });
+});

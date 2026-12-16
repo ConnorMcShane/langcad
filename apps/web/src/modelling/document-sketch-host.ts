@@ -260,7 +260,7 @@ export class DocumentSketchHost implements SketchHost {
    * Grabs a point, a line or a circle. A point moves to the cursor; a line moves with it; a circle's radius follows it.
    * A grab that the constraints fix is refused, with the reason, so the shape does not seem to ignore the mouse.
    */
-  dragBegin(id: Id): HostResult {
+  dragBegin(id: Id, at?: Vec2): HostResult {
     if (this.drag) return { ok: false, error: 'A drag is already in progress.' };
     const entity = this.current.entities.find((x) => x.id === id);
     if (!entity) return { ok: false, error: 'Nothing to drag there.' };
@@ -295,14 +295,42 @@ export class DocumentSketchHost implements SketchHost {
       default:
         return { ok: false, error: 'This kind of geometry cannot be dragged. Change it with its dimensions.' };
     }
+    starts = this.withCoincident(starts);
     if (mobility[id] === 'fixed') {
       const what = entity.kind === 'point' ? 'This point' : entity.kind === 'line' ? 'This line' : 'This circle';
       return { ok: false, error: `${what} cannot move: its constraints fix it. Remove a constraint to move it.` };
     }
+    // The press is where the pointer went down. Without it, the first endpoint stands in for it.
     const first = Object.values(starts)[0] ?? { x: 0, y: 0 };
-    this.drag = { kind: entity.kind, id, press: first, cursor: first, starts, ...(centreId ? { centreId } : {}) };
+    const press = at ? { x: at.x, y: at.y } : first;
+    this.drag = { kind: entity.kind, id, press, cursor: press, starts, ...(centreId ? { centreId } : {}) };
     this.notify();
     return { ok: true };
+  }
+
+  /** The grab's points with every point coincident with them, so the whole joint moves and the solver keeps its shape. */
+  private withCoincident(starts: Record<Id, Vec2>): Record<Id, Vec2> {
+    const out: Record<Id, Vec2> = { ...starts };
+    const queue = Object.keys(starts);
+    const pointAt = (pid: Id): Vec2 | null => {
+      const p = this.current.entities.find((x) => x.id === pid);
+      return p && p.kind === 'point' ? { x: p.x, y: p.y } : null;
+    };
+    while (queue.length > 0) {
+      const pid = queue.shift()!;
+      for (const c of this.current.constraints) {
+        if (!c.enabled || c.constraint.kind !== 'coincident') continue;
+        const pair = [c.constraint.a.entity, c.constraint.b.entity];
+        if (!pair.includes(pid)) continue;
+        const other = pair[0] === pid ? pair[1]! : pair[0]!;
+        if (out[other]) continue;
+        const at = pointAt(other);
+        if (!at) continue;
+        out[other] = at;
+        queue.push(other);
+      }
+    }
+    return out;
   }
 
   dragMove(p: Vec2): HostResult {

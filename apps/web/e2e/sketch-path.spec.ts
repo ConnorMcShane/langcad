@@ -321,4 +321,106 @@ test.describe('sketch path with real input', () => {
     await expect(notice).toContainText('Note:');
     await shot(page, '06-dependent-problem', 'dark');
   });
+
+  test.describe('dragging in the sketch', () => {
+    type Ent = { id: string; kind: string; x?: number; y?: number; start?: string; end?: string; radius?: number; center?: string };
+    const ents = (page: Page) => page.evaluate(() => (window.__sketchMode.snapshot()?.entities ?? []) as Ent[]);
+
+    async function openRectangle(page: Page): Promise<void> {
+      await open(page);
+      await page.locator('[data-reference-id="plane-xy"]').first().click();
+      await page.getByTestId('sketch-start').click();
+      await settle(page);
+      await drawRectangle(page);
+      await expect.poll(async () => (await ents(page)).filter((e) => e.kind === 'point').length).toBe(8);
+    }
+
+    async function dragPx(page: Page, from: Pt, to: Pt): Promise<void> {
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      for (let i = 1; i <= 8; i++) {
+        await page.mouse.move(from.x + ((to.x - from.x) * i) / 8, from.y + ((to.y - from.y) * i) / 8);
+      }
+      await page.mouse.up();
+    }
+
+    const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
+
+    test('a free corner moves with the pointer, and one undo returns it', async ({ page }) => {
+      await openRectangle(page);
+      const before = await ents(page);
+      const corner = before.find((e) => e.kind === 'point' && near(e.x!, 30) && near(e.y!, 20))!;
+      const from = await planePx(page, { x: 30, y: 20 });
+      const to = await planePx(page, { x: 40, y: 28 });
+      await dragPx(page, from, to);
+      // The right side is vertical, so the corner slides along it: y follows the pointer, x stays at 30.
+      await expect.poll(async () => (await ents(page)).find((e) => e.id === corner.id)!.y).toBeGreaterThan(26);
+      expect((await ents(page)).find((e) => e.id === corner.id)!.x).toBeCloseTo(30, 1);
+      await expect.poll(async () => (await page.evaluate(() => window.__sketchMode.snapshot()!.pending))).toBe(0);
+      await shot(page, '07-drag-corner', 'dark');
+      await page.keyboard.press('Control+z');
+      await expect.poll(async () => (await ents(page)).find((e) => e.id === corner.id)!.y).toBeCloseTo(20, 1);
+      expect((await ents(page)).length).toBe(before.length);
+    });
+
+    test('a horizontal side moves at right angles to itself, and one undo returns both ends', async ({ page }) => {
+      await openRectangle(page);
+      const before = await ents(page);
+      const pt = (x: number, y: number) => before.find((e) => e.kind === 'point' && near(e.x!, x) && near(e.y!, y))!;
+      const a = pt(-30, 20);
+      const b = pt(30, 20);
+      // Grab the top side away from the axes, and drag it up.
+      const from = await planePx(page, { x: 0, y: 20 });
+      await dragPx(page, from, await planePx(page, { x: 0, y: 28 }));
+      // The top side is horizontal and its sides are vertical: it moves up, and both ends move with it.
+      await expect.poll(async () => (await ents(page)).find((e) => e.id === a.id)!.y).toBeGreaterThan(26);
+      const now = await ents(page);
+      expect(now.find((e) => e.id === a.id)!.y).toBeCloseTo(now.find((e) => e.id === b.id)!.y!, 3);
+      expect(now.find((e) => e.id === a.id)!.x).toBeCloseTo(-30, 1);
+      await page.keyboard.press('Control+z');
+      await expect.poll(async () => (await ents(page)).find((e) => e.id === a.id)!.y).toBeCloseTo(20, 1);
+    });
+
+    test('a circle radius follows the pointer, and one undo returns it', async ({ page }) => {
+      await openRectangle(page);
+      await page.keyboard.press('c');
+      await clickPlane(page, { x: 0, y: 0 });
+      await clickPlane(page, { x: 5, y: 0 });
+      await page.keyboard.press('Escape');
+      await expect.poll(async () => (await ents(page)).some((e) => e.kind === 'circle')).toBe(true);
+      const circle = (await ents(page)).find((e) => e.kind === 'circle')!;
+      const r0 = circle.radius!;
+      const from = await planePx(page, { x: 5, y: 0 });
+      const to = await planePx(page, { x: 12, y: 0 });
+      await dragPx(page, from, to);
+      await expect.poll(async () => (await ents(page)).find((e) => e.id === circle.id)!.radius!).toBeGreaterThan(r0 + 3);
+      await page.keyboard.press('Control+z');
+      await expect.poll(async () => (await ents(page)).find((e) => e.id === circle.id)!.radius!).toBeCloseTo(r0, 1);
+    });
+
+    test('a drag released outside the canvas ends there, and the shape stays where it settled', async ({ page }) => {
+      await openRectangle(page);
+      const before = await ents(page);
+      const corner = before.find((e) => e.kind === 'point' && near(e.x!, 30) && near(e.y!, 20))!;
+      const from = await planePx(page, { x: 30, y: 20 });
+      const canvas = (await page.getByTestId('viewport-canvas').boundingBox())!;
+      // Release over the features panel, outside the canvas.
+      const outside = { x: 120, y: canvas.y + canvas.height / 2 };
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 20, from.y + 10, { steps: 4 });
+      await page.mouse.move(outside.x, outside.y, { steps: 6 });
+      await page.mouse.up();
+      await expect.poll(async () => (await page.evaluate(() => window.__sketchMode.snapshot()!.pending))).toBe(0);
+      const settled = (await ents(page)).find((e) => e.id === corner.id)!;
+      // The release made a move: the corner is no longer where it was drawn.
+      expect(Math.abs(settled.y! - 20)).toBeGreaterThan(1);
+      // Moving back over the canvas must not drag it any more.
+      await page.mouse.move(from.x + 60, from.y + 60, { steps: 4 });
+      const after = (await ents(page)).find((e) => e.id === corner.id)!;
+      expect(after.x).toBeCloseTo(settled.x!, 3);
+      expect(after.y).toBeCloseTo(settled.y!, 3);
+      await shot(page, '08-drag-released-outside', 'dark');
+    });
+  });
 });

@@ -485,9 +485,9 @@ export class SketchSession {
   private selectAt(input: PointerInput): void {
     const hit = input.hit;
     const e = hit ? this.resolved().entities.get(hit) : undefined;
-    if (hit && e?.kind === 'point') {
-      // Dragging starts on a press so it follows the pointer from the first move.
-      const r = this.host.dragBegin(hit);
+    if (hit && (e?.kind === 'point' || e?.kind === 'line' || e?.kind === 'circle')) {
+      // Dragging starts on a press so it follows the pointer from the first move. A fixed shape refuses, with the reason.
+      const r = this.host.dragBegin(hit, input.cursor);
       this.hostReport(r);
       if (r.ok) this.dragPoint = hit;
     }

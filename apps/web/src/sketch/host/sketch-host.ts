@@ -93,8 +93,8 @@ export interface SketchHost {
   /** Adds entities and constraints as one ticket. Rejected synchronously when an id is taken or a reference is missing. */
   addEntities(batch: SketchBatch): SubmitResult;
   setConstruction(ids: readonly Id[], value: boolean): SubmitResult;
-  /** Starts a drag of a point. Checked at once. Frames from dragMove are transient. */
-  dragBegin(pointId: Id): HostResult;
+  /** Starts a drag of a point, line or circle, from where the pointer pressed (sketch mm). Checked at once. Frames from dragMove are transient. */
+  dragBegin(id: Id, at?: Vec2): HostResult;
   /** Shows the point at p as a transient frame. Makes no ticket. */
   dragMove(p: Vec2): HostResult;
   /** Ends the drag and makes one ticket for the net move. */
