@@ -9,6 +9,14 @@
 
 export type Id = string;
 
+/**
+ * The sketch origin: the point (0, 0) of the plane-local coordinates. A constraint refers to it as
+ * `{ entity: SKETCH_ORIGIN_ID, point: 'self' }`. It is not one of `entities`, so it is never listed in `points`. It
+ * exists only when an enabled constraint uses it, and then it is fixed by an implicit equation (its two variables and
+ * that equation cancel in the degrees of freedom).
+ */
+export const SKETCH_ORIGIN_ID = '#origin';
+
 export interface Point2 {
   readonly x: number;
   readonly y: number;

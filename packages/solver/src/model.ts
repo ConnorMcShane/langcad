@@ -7,7 +7,7 @@
 // radius, start angle and end angle. An arc also carries its implicit `arcRules` equations (four rows), which
 // tie its end points to its centre, radius and angles. Those rows count toward DOF (an arc has 5 DOF).
 
-import type { ConstraintKind, Id, PointSel, SketchConstraint, SketchEntity, SketchInput } from './types';
+import { SKETCH_ORIGIN_ID, type ConstraintKind, type Id, type PointSel, type SketchConstraint, type SketchEntity, type SketchInput } from './types';
 import { wrapTurn } from './geometry';
 
 export interface PointRec {
@@ -103,8 +103,16 @@ export interface Model {
   readonly kindOfEntity: ReadonlyMap<Id, SketchEntity['kind']>;
 }
 
+/** True when a value (a constraint, or a part of one) selects the sketch origin anywhere inside it. */
+export function mentionsOrigin(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  if ((value as { entity?: unknown }).entity === SKETCH_ORIGIN_ID) return true;
+  return Object.values(value).some(mentionsOrigin);
+}
+
 /** Resolves a point selection to a point entity id. Assumes the selection was validated. */
 export function resolvePoint(sel: PointSel, byId: ReadonlyMap<Id, SketchEntity>): Id {
+  if (sel.entity === SKETCH_ORIGIN_ID) return SKETCH_ORIGIN_ID;
   const e = byId.get(sel.entity);
   if (!e) throw new Error(`unknown entity ${sel.entity}`);
   switch (e.kind) {
@@ -145,6 +153,9 @@ export function lower(sketch: SketchInput): Model {
       }
     }
   }
+  // The origin is a point at (0, 0) that is not an entity. It is added last, so entity point indices are unchanged.
+  const originUsed = sketch.constraints.some((sc) => sc.enabled && mentionsOrigin(sc.constraint));
+  if (originUsed) addPoint(SKETCH_ORIGIN_ID, 0, 0);
   const pt = (id: Id): number => {
     const i = pointIndex.get(id);
     if (i === undefined) throw new Error(`point ${id} is not in the model`);
@@ -236,7 +247,9 @@ export function lower(sketch: SketchInput): Model {
   const inactive: Id[] = [];
   const pushEq = (cid: Id, eq: Eq) => eqs.push({ cid, tag: `e${eqs.length}`, eq });
 
-  // Implicit arc rules come first, so user constraints are the ones reported as redundant.
+  // Implicit rules come first, so user constraints are the ones reported as redundant. The origin exists only when an
+  // enabled constraint uses it; then it is fixed at (0, 0) by an implicit row, so its two variables are not free.
+  if (originUsed) pushEq('#origin', { t: 'fix', p: pt(SKETCH_ORIGIN_ID), x: 0, y: 0 });
   for (const e of sketch.entities) {
     if (e.kind === 'arc') pushEq(`#arc:${e.id}`, { t: 'arcRules', cv: cv(e.id) });
   }

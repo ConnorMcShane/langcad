@@ -355,3 +355,29 @@ describe('fromSolverResult: the solver answer becomes the contract result', () =
     expect(Object.keys(back.mobility).sort()).toEqual(request.entities.map((e) => e.id).sort());
   });
 });
+
+describe('P3-03 kinds: point to line, two lines, a point on a curve, and the origin as a reference', () => {
+  const origin = { entity: '#origin', point: 'self' } as const;
+  const p = { entity: 'hc', point: 'self' } as const;
+
+  it('a point to line size is the solver distance to the line, with its value', () => {
+    const sketch = toSolverSketch({ entities: [], constraints: [{ id: 'd1', constraint: { kind: 'distanceToLine', a: p, line: 'e4', value: 10 } }] });
+    expect(sketch.constraints[0]!.constraint).toEqual({ kind: 'distance', a: p, line: 'e4', value: 10 });
+  });
+
+  it('a distance between two lines is the solver distance between the lines', () => {
+    const sketch = toSolverSketch({ entities: [], constraints: [{ id: 'd2', constraint: { kind: 'distanceBetweenLines', a: 'l1', b: 'l2', value: 40 } }] });
+    expect(sketch.constraints[0]!.constraint).toEqual({ kind: 'distance', a: 'l1', b: 'l2', value: 40 });
+  });
+
+  it('a point on a curve is the solver coincidence with a curve', () => {
+    const sketch = toSolverSketch({ entities: [], constraints: [{ id: 'on', constraint: { kind: 'pointOnCurve', point: p, curve: 'c1' } }] });
+    expect(sketch.constraints[0]!.constraint).toEqual({ kind: 'coincident', a: p, curve: 'c1' });
+  });
+
+  it('the origin selection passes through unchanged, and the origin is not sent as an entity', () => {
+    const sketch = toSolverSketch({ entities: [], constraints: [{ id: 'h', constraint: { kind: 'horizontalDistance', a: origin, b: p, value: 20 } }] });
+    expect(sketch.constraints[0]!.constraint).toEqual({ kind: 'horizontalDistance', a: origin, b: p, value: 20 });
+    expect(sketch.entities).toEqual([]);
+  });
+});

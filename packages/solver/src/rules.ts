@@ -13,7 +13,8 @@
 //              unknown and is enumerated). A distance must not be shorter than the offsets it spans.
 //   triangle   every distance is at most the shortest path through the other distances (the triangle inequality).
 
-import type { ConstraintKind, Id, PointSel, SketchConstraint, SketchEntity, SketchInput } from './types';
+import { mentionsOrigin } from './model';
+import { SKETCH_ORIGIN_ID, type ConstraintKind, type Id, type PointSel, type SketchConstraint, type SketchEntity, type SketchInput } from './types';
 
 export type ProofRule = 'size' | 'direction' | 'direction2' | 'offset' | 'triangle';
 
@@ -46,8 +47,10 @@ interface Ctx {
 /** The first contradictory rule in order, with its minimal witness. Null when no rule proves a conflict. */
 export function findProof(sketch: SketchInput): Proof | null {
   const ents = new Map<Id, SketchEntity>(sketch.entities.map((e) => [e.id, e] as const));
-  const ctx: Ctx = { ents };
   const enabled = sketch.constraints.filter((c) => c.enabled);
+  // The origin is a point at (0, 0) for the rules, as it is for the solver, when an enabled constraint uses it.
+  if (enabled.some((c) => mentionsOrigin(c.constraint))) ents.set(SKETCH_ORIGIN_ID, { id: SKETCH_ORIGIN_ID, kind: 'point', x: 0, y: 0 });
+  const ctx: Ctx = { ents };
   const rules: [ProofRule, Check][] = [
     ['size', (cs) => checkSizes(ctx, cs)],
     ['direction', (cs) => checkDirections(ctx, cs, 'pi')],
@@ -335,6 +338,11 @@ function checkDirections(ctx: Ctx, cs: readonly SketchConstraint[], pass: 'pi' |
     } else if (k.kind === 'angle') {
       const na = lineNode(k.a), nb = lineNode(k.b);
       if (na && nb) rels.push({ from: na.key, to: nb.key, c: k.value, cid: c.id });
+    } else if (k.kind === 'distance' && typeof (k as { a: unknown }).a === 'string' && typeof (k as { b?: unknown }).b === 'string') {
+      // A distance between two lines makes them parallel (the solver lowers it so), so it fixes their direction.
+      const lk = k as { readonly a: Id; readonly b: Id };
+      const na = lineNode(lk.a), nb = lineNode(lk.b);
+      if (na && nb) rels.push({ from: na.key, to: nb.key, c: 0, cid: c.id });
     } else if (k.kind === 'horizontal' || k.kind === 'vertical') {
       const pair = axisPair(ctx, k);
       if (!pair) continue;
@@ -374,7 +382,7 @@ function checkDirections(ctx: Ctx, cs: readonly SketchConstraint[], pass: 'pi' |
   const ids = new Set<Id>([r.cid]);
   pathIds(p, numRels, r.from, ids);
   pathIds(p, numRels, r.to, ids);
-  const what = pass === 'pi' ? 'parallel, perpendicular, horizontal, vertical and angle constraints' : 'angle constraints';
+  const what = pass === 'pi' ? 'parallel, perpendicular, horizontal, vertical, angle and distance-between-lines constraints' : 'angle constraints';
   const reason = `${what} fix the directions of the lines around a loop, and the turns around the loop do not add up. The directions cannot all hold together.`;
   return { ids, reason };
 }

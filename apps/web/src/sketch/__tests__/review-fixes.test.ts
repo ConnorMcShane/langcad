@@ -262,7 +262,7 @@ describe('L2: the stage text says what a click does next', () => {
     const { session } = setup();
     session.key(ch('d'));
     session.pointerDown(input(0, 0, { hit: 'a' }));
-    expect(session.view().stage).toBe('Pick a second point');
+    expect(session.view().stage).toBe('Pick a second point or a line');
   });
 
   it('after one line, a click places the length', () => {

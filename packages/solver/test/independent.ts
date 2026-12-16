@@ -2,7 +2,7 @@
 // point and radius values only. They do not use the solver's equations, gradients or lowering, so a bug in those
 // cannot hide here. Each function returns residual rows that are zero when the constraint holds.
 
-import type { ConstraintKind, Id, Point2, PointSel, SketchEntity, SketchInput } from '../src/types';
+import { SKETCH_ORIGIN_ID, type ConstraintKind, type Id, type Point2, type PointSel, type SketchEntity, type SketchInput } from '../src/types';
 
 export interface Geometry {
   readonly points: Readonly<Record<Id, Point2>>;
@@ -23,6 +23,8 @@ export function independentRows(sketch: SketchInput, g: Geometry, k: ConstraintK
     return p;
   };
   const sel = (s: PointSel): Point2 => {
+    // The sketch origin is the fixed point (0, 0) by definition, not a solved value.
+    if (s.entity === SKETCH_ORIGIN_ID) return { x: 0, y: 0 };
     const e = byId.get(s.entity);
     if (!e) throw new Error(`no entity ${s.entity}`);
     if (e.kind === 'point') return P(g.points[e.id]);

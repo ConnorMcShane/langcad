@@ -116,11 +116,22 @@ describe('dimension tool: adding a dimension to existing geometry', () => {
     expect(dimensions(host)[0]!.constraint).toEqual({ kind: 'diameter', entity: 'k', value: { expr: '20 mm' } });
   });
 
-  it('a point and a line are refused in words, and the hint says what is not possible yet', () => {
+  it('a point and a line make the distance from the point to the line, placed by the next press', () => {
+    const { session, host } = setup();
+    session.pointerDown(input(30, 15, { hit: 'o' }));
+    session.pointerDown(input(30, 0, { hit: 'l1' }));
+    expect(session.view().error).toBeNull();
+    session.pointerDown(input(70, 7));
+    expect(session.view().valueBox).toMatchObject({ text: '15', unit: 'mm', what: 'Distance to line', error: null });
+    session.commitDimensionValue('15');
+    expect(dimensions(host)[0]!.constraint).toMatchObject({ kind: 'distanceToLine', a: { entity: 'o', point: 'self' }, line: 'l1', value: { expr: '15 mm' } });
+  });
+
+  it('a point on the line has no distance to it, and the refusal says so', () => {
     const { session, host } = setup();
     session.pointerDown(input(0, 0, { hit: 'a' }));
     session.pointerDown(input(30, 0, { hit: 'l1' }));
-    expect(session.view().error).toMatch(/point to a line.*not possible yet/);
+    expect(session.view().error).toMatch(/on the line/);
     expect(session.view().valueBox).toBeNull();
     expect(dimensions(host)).toHaveLength(0);
   });

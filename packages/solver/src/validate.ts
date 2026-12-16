@@ -2,6 +2,7 @@
 // ids involved, so the UI can show it next to the constraint or entity. A sketch with any error is not solved,
 // and the caller's geometry stays as it was.
 
+import { SKETCH_ORIGIN_ID } from './types';
 import type {
   ConstraintKind,
   Diagnostic,
@@ -187,6 +188,13 @@ export function validateSketch(sketch: SketchInput): Diagnostic[] {
       return e;
     };
     const sel = (s: PointSel): Id | null => {
+      if (s.entity === SKETCH_ORIGIN_ID) {
+        if (s.point !== 'self') {
+          out.push(err('invalid-combination', `${label} selects the ${s.point} of the sketch origin. The origin is a point, so use 'self'.`, [cid]));
+          return null;
+        }
+        return SKETCH_ORIGIN_ID;
+      }
       const e = entity(s.entity);
       if (!e) return null;
       if (e.kind === 'point') {

@@ -51,7 +51,13 @@ export type SolverConstraintKind =
    */
   | { readonly kind: 'angle'; readonly a: SolverId; readonly b: SolverId; readonly value: number }
   | { readonly kind: 'radius'; readonly entity: SolverId; readonly value: number }
-  | { readonly kind: 'diameter'; readonly entity: SolverId; readonly value: number };
+  | { readonly kind: 'diameter'; readonly entity: SolverId; readonly value: number }
+  /** The perpendicular distance from a point to a line, on the side the point is on (value >= 0 and > 0 in the document). */
+  | { readonly kind: 'distanceToLine'; readonly a: SolverPointSel; readonly line: SolverId; readonly value: number }
+  /** The distance between two parallel lines, from the start of `b` to `a`. Makes the lines parallel. */
+  | { readonly kind: 'distanceBetweenLines'; readonly a: SolverId; readonly b: SolverId; readonly value: number }
+  /** A point lies on a line, a circle or an arc. */
+  | { readonly kind: 'pointOnCurve'; readonly point: SolverPointSel; readonly curve: SolverId };
 
 export interface SolverConstraint {
   readonly id: SolverId;

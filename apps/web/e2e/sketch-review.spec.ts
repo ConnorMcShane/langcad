@@ -189,7 +189,7 @@ test.describe('L1 to L4: words, labels and names', () => {
     await openDev(page);
     await page.keyboard.press('d');
     await clickAt(page, { x: 0, y: 0 });
-    await expect(page.getByTestId('sketch-stage')).toHaveText('Pick a second point');
+    await expect(page.getByTestId('sketch-stage')).toHaveText('Pick a second point or a line');
     await page.keyboard.press('Escape');
   });
 

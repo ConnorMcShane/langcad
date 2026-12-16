@@ -48,7 +48,13 @@ export type SketchConstraintKind =
   | { readonly kind: 'verticalDistance'; readonly a: PointSel; readonly b: PointSel; readonly value: ScalarInput }
   | { readonly kind: 'angle'; readonly a: Id; readonly b: Id; readonly value: ScalarInput }
   | { readonly kind: 'radius'; readonly entity: Id; readonly value: ScalarInput }
-  | { readonly kind: 'diameter'; readonly entity: Id; readonly value: ScalarInput };
+  | { readonly kind: 'diameter'; readonly entity: Id; readonly value: ScalarInput }
+  /** P3-03: perpendicular distance from a point or a circle's centre to a line. */
+  | { readonly kind: 'distanceToLine'; readonly a: PointSel; readonly line: Id; readonly value: ScalarInput }
+  /** P3-03: distance between two parallel lines, from the start of `b` to `a`. */
+  | { readonly kind: 'distanceBetweenLines'; readonly a: Id; readonly b: Id; readonly value: ScalarInput }
+  /** P3-03: a point lies on a line, circle or arc. */
+  | { readonly kind: 'pointOnCurve'; readonly point: PointSel; readonly curve: Id };
 
 export type SketchConstraintKindName = SketchConstraintKind['kind'];
 
