@@ -103,13 +103,16 @@ async function extrude(page: Page, options: { distance: string; operation?: 'joi
   await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
 }
 
+// The whole path is long (about 40 real-app steps with rebuilds), so it gets more than the default 30 s.
+test.setTimeout(120_000);
+
 test('a sketch on a face: block, boss on top, pocket from a side face, curved wall refused, height change, save and reload', async ({ page }) => {
   const errors = await open(page);
   await page.screenshot({ path: SHOTS + 'start.png' });
 
   // 1. A block: a 60 x 40 rectangle on Top, extruded 10 mm.
   await page.getByTestId('sketch-start').click();
-  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane');
+  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
   await page.getByTestId('tree-plane-xy').click();
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   await settle(page);
@@ -126,7 +129,7 @@ test('a sketch on a face: block, boss on top, pocket from a side face, curved wa
   // 2. A circle on the top face: Sketch, then a real click on the top of the block.
   await settle(page);
   await page.getByTestId('sketch-start').click();
-  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane');
+  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
   await settle(page);
   await click(page, await worldPx(page, [-20, 10, 10]));
   await expect(page.getByTestId('sketch-box')).toBeVisible();
@@ -181,6 +184,14 @@ test('a sketch on a face: block, boss on top, pocket from a side face, curved wa
   // 5. A curved wall of the boss: the pick is refused and the reason is in the box. No sketch starts.
   await page.getByTestId('sketch-start').click();
   await settle(page);
+  // Hovering the curved wall, before any click: the pointer says no, and the face is marked as refused.
+  await page.mouse.move((await worldPx(page, [0, -8, 12.5])).x, (await worldPx(page, [0, -8, 12.5])).y);
+  await expect(page.getByTestId('viewport-canvas')).toHaveCSS('cursor', 'not-allowed');
+  await page.screenshot({ path: SHOTS + 'hover-curved-refused.png' });
+  // Hovering a flat face that takes a sketch: the pointer is a pointer, and the face is marked as a choice.
+  await page.mouse.move((await worldPx(page, [-20, 10, 10])).x, (await worldPx(page, [-20, 10, 10])).y);
+  await expect(page.getByTestId('viewport-canvas')).toHaveCSS('cursor', 'pointer');
+  await page.screenshot({ path: SHOTS + 'hover-choice.png' });
   await click(page, await worldPx(page, [0, -8, 12.5]));
   await expect(page.getByTestId('sketch-pick-prompt')).toContainText('curved face');
   await expect(page.getByTestId('sketch-box')).toHaveAttribute('data-phase', 'picking');

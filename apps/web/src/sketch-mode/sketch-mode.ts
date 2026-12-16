@@ -11,6 +11,8 @@ import type { SceneViewport } from '../viewport/scene-viewport';
 import type { SelectionFilter, SelectionItem } from '../model/selection';
 import { REFERENCE_PLANES, type ReferenceId } from '../model/reference-geometry';
 import { frameFromReferencePlane, frameOnFace, type SketchPlaneFrame } from '../sketch/plane/frame';
+import { faceFrameExtent, faceViewState } from '../sketch/camera/sketch-camera';
+import type { FaceMark } from '../viewport/body-visual';
 import { SketchController } from '../sketch/interaction/sketch-controller';
 import type { SketchSolveStatus } from '../sketch/host/sketch-host';
 import { DocumentSketchHost, type SketchDocumentPort, type SketchTarget } from '../modelling/document-sketch-host';
@@ -22,7 +24,7 @@ import type { ModellingController } from '../modelling/modelling-controller';
 import type { FacePlaneRef } from '@cad/document';
 
 /** The prompt while waiting for a plane. A flat face of the solid is also accepted (P3-07b); the prompt names planes only. */
-export const PICK_MESSAGE = 'Pick a plane';
+export const PICK_MESSAGE = 'Pick a plane or a flat face';
 /** Label of a sketch frame on a face, in the box. */
 const FACE_LABEL = 'Face';
 
@@ -173,6 +175,7 @@ export class SketchModeManager {
     ws.setSelectionFilter('edge', false);
     ws.setSelectionFilter('vertex', false);
     ws.setSelectionFilter('body', false);
+    this.viewport?.setFaceChoice((bodyId, index) => this.choiceMark(bodyId, index));
     this.emit({
       phase: 'picking',
       message: refusal ?? PICK_MESSAGE,
@@ -183,10 +186,16 @@ export class SketchModeManager {
     });
   }
 
+  /** While choosing: a hovered face that takes a sketch is a 'choice', one that does not is 'refused' (the document decides). */
+  private choiceMark(bodyId: string, index: number): FaceMark | null {
+    return this.deps.modelling.sketchOnFace(bodyId, index).ok ? 'choice' : 'refused';
+  }
+
   /** The refusal of the last face tried, for the box. Set by beginOnFace and read once by startSketch. */
   private faceRefusal: string | null = null;
 
   private leavePicking(): void {
+    this.viewport?.setFaceChoice(null);
     if (this.savedFilter) {
       const saved = this.savedFilter;
       this.savedFilter = null;
@@ -432,8 +441,17 @@ export class SketchModeManager {
     this.deps.workspace.getState().setMode({ kind: 'sketch', sketchId: target.sketchId, isNew: target.isNew });
     this.deps.workspace.getState().clearSelection();
     this.controller.open(host);
-    // A sketch on a face keeps the part visible but quiet, so the face's outline can be drawn on (P3-07b).
-    viewport.setQuietBodies(target.plane.kind === 'face');
+    // A sketch on a face: the part is drawn quiet, the origin planes leave the view, the face is tinted, and the camera
+    // turns to the face and fills the view with it (P3-07b). The controller's own view is replaced by this one.
+    if (target.plane.kind === 'face') {
+      const focus = { bodyId: target.plane.target, key: target.plane.face.key };
+      viewport.setSketchFocus(focus);
+      const points = viewport.faceVertices(focus.bodyId, focus.key);
+      if (points && points.length > 0) {
+        const { centre, radius } = faceFrameExtent(target.frame, points);
+        viewport.animateCameraTo(faceViewState(target.frame, centre, radius, viewport.aspectRatio));
+      }
+    }
     this.emit({ phase: 'sketching', message: null, toolVersion: this.state.toolVersion + 1 });
     this.refresh();
   }
@@ -441,7 +459,7 @@ export class SketchModeManager {
   /** Ends the sketch on screen: the camera goes back, the mode goes back to part, and the sketch is selected when kept. */
   private close(keptId: Id | null): void {
     this.controller?.close();
-    this.viewport?.setQuietBodies(false);
+    this.viewport?.setSketchFocus(null);
     this.host = null;
     const ws = this.deps.workspace.getState();
     ws.setMode({ kind: 'part' });

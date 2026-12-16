@@ -88,7 +88,7 @@ test.describe('sketch path with real input', () => {
   test('a plane is picked by clicking it in the viewport, and the sketch opens on Top', async ({ page }) => {
     const errors = await open(page);
     await page.getByTestId('sketch-start').click();
-    await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane');
+    await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
     await settle(page);
     // The viewport centre is the origin, and the Top plane is drawn around it. Click inside the plane, not on an axis.
     const canvas = await page.getByTestId('viewport-canvas').boundingBox();

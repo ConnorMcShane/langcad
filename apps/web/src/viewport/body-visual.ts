@@ -45,8 +45,19 @@ export const NO_HIGHLIGHT: BodyHighlight = {
 /** Face highlight codes, stored in the highlight texture. */
 const FACE_CODE_HOVER = 1;
 const FACE_CODE_SELECTED = 2;
+/** Face marks (P3-07b): the face a sketch is on, a face that can take a sketch while choosing, and one that cannot. */
+const FACE_CODE_FOCUS = 3;
+const FACE_CODE_CHOICE = 4;
+const FACE_CODE_REFUSED = 5;
+const MARK_CODE: Readonly<Record<FaceMark, number>> = { focus: FACE_CODE_FOCUS, choice: FACE_CODE_CHOICE, refused: FACE_CODE_REFUSED };
+
+/**
+ * A mark on one face, drawn over its hover or selection state: 'focus' is the face a sketch is open on, 'choice' a face
+ * that takes a sketch (hovered while choosing), 'refused' a face that does not (hovered while choosing).
+ */
+export type FaceMark = 'focus' | 'choice' | 'refused';
 /** Opacity of the faces while a sketch on a face is open (see setQuiet). */
-const QUIET_OPACITY = 0.3;
+const QUIET_OPACITY = 0.4;
 
 /**
  * One body in the scene: its shaded faces, edges, vertex markers, the
@@ -76,6 +87,14 @@ export class BodyVisual {
   private readonly faceCodes: Uint8Array;
   private readonly hoverColor = new Color();
   private readonly selectColor = new Color();
+  private readonly choiceColor = new Color();
+  private readonly focusColor = new Color();
+  private readonly refusedColor = new Color(0xd14b4b);
+  private faceMarks: ReadonlyMap<number, FaceMark> = new Map();
+  /** The outline of the face a sketch is open on (its boundary), drawn in the select colour. */
+  private focusOutline: LineSegments2 | null = null;
+  private focusOutlineFace = -1;
+  private lastHighlight: BodyHighlight = NO_HIGHLIGHT;
   private readonly mesh: DisplayMesh;
   private readonly res: VisualResources;
   private hoverOverlay: LineSegments2 | null = null;
@@ -145,6 +164,8 @@ export class BodyVisual {
     this.faceMaterial.color.setHex(palette.body);
     this.hoverColor.setHex(palette.hover);
     this.selectColor.setHex(palette.highlight);
+    this.choiceColor.setHex(palette.highlight);
+    this.focusColor.setHex(palette.highlight);
   }
 
   /** Applies clipping planes to this body's materials. An empty list turns clipping off. */
@@ -168,6 +189,58 @@ export class BodyVisual {
     this.stencilFront.visible = active;
   }
 
+  /** Sets the marks on faces (see FaceMark). Replaces the previous marks; an empty map clears them. */
+  setFaceMarks(marks: ReadonlyMap<number, FaceMark>): void {
+    if (this.disposed) return;
+    if (sameMarks(marks, this.faceMarks)) return;
+    this.faceMarks = marks;
+    this.writeFaceCodes(this.lastHighlight);
+    let focus = -1;
+    for (const [f, m] of marks) if (m === 'focus') focus = f;
+    if (focus !== this.focusOutlineFace) this.setFocusOutline(focus);
+  }
+
+  /** Draws the boundary of one face (the edges used by one of its triangles only), or removes the outline for -1. */
+  private setFocusOutline(face: number): void {
+    this.focusOutlineFace = face;
+    if (this.focusOutline) {
+      this.root.remove(this.focusOutline);
+      this.focusOutline.geometry.dispose();
+      this.focusOutline = null;
+    }
+    const f = face >= 0 ? this.mesh.faces[face] : undefined;
+    if (!f) return;
+    const once = new Map<string, [number, number]>();
+    const seen = new Set<string>();
+    const idx = this.mesh.indices;
+    for (let t = f.firstTriangle; t < f.firstTriangle + f.triangleCount; t++) {
+      for (let k = 0; k < 3; k++) {
+        const a = idx[t * 3 + k]!;
+        const b = idx[t * 3 + ((k + 1) % 3)]!;
+        const key = a < b ? `${a}:${b}` : `${b}:${a}`;
+        if (seen.has(key)) {
+          once.delete(key);
+        } else {
+          seen.add(key);
+          once.set(key, [a, b]);
+        }
+      }
+    }
+    const positions: number[] = [];
+    const p = this.mesh.positions;
+    for (const [a, b] of once.values()) {
+      positions.push(p[a * 3]!, p[a * 3 + 1]!, p[a * 3 + 2]!, p[b * 3]!, p[b * 3 + 1]!, p[b * 3 + 2]!);
+    }
+    if (positions.length === 0) return;
+    const geometry = new LineSegmentsGeometry();
+    geometry.setPositions(new Float32Array(positions));
+    const line = new LineSegments2(geometry, this.res.edgeSelectMaterial);
+    line.renderOrder = 6;
+    line.name = `body:${this.mesh.bodyId}:focus-outline`;
+    this.root.add(line);
+    this.focusOutline = line;
+  }
+
   /**
    * Updates highlights. Unchanged highlights are skipped, so a pointer that
    * moves within one face costs nothing. Only the layers that changed are rebuilt.
@@ -175,6 +248,7 @@ export class BodyVisual {
   applyHighlight(h: BodyHighlight): void {
     if (this.disposed) return;
     const key = highlightKey(h);
+    this.lastHighlight = h;
     if (key === this.appliedKey) return;
     this.appliedKey = key;
 
@@ -198,6 +272,8 @@ export class BodyVisual {
     }
     this.hoverOverlay = this.selectOverlay = null;
     this.hoverPoints = this.selectPoints = null;
+    this.focusOutline?.geometry.dispose();
+    this.focusOutline = null;
     this.tracker.disposeAll();
   }
 
@@ -213,6 +289,8 @@ export class BodyVisual {
   private buildFaceMaterial(palette: ViewportPalette): MeshStandardMaterial {
     this.hoverColor.setHex(palette.hover);
     this.selectColor.setHex(palette.highlight);
+    this.choiceColor.setHex(palette.highlight);
+    this.focusColor.setHex(palette.highlight);
     const material = new MeshStandardMaterial({
       color: palette.body,
       roughness: 0.58,
@@ -230,6 +308,9 @@ export class BodyVisual {
       uFaceStateSize: { value: this.faceStateSize },
       uHoverColor: { value: this.hoverColor },
       uSelectColor: { value: this.selectColor },
+      uChoiceColor: { value: this.choiceColor },
+      uFocusColor: { value: this.focusColor },
+      uRefusedColor: { value: this.refusedColor },
     };
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -244,7 +325,10 @@ export class BodyVisual {
           uniform sampler2D uFaceStates;
           uniform vec2 uFaceStateSize;
           uniform vec3 uHoverColor;
-          uniform vec3 uSelectColor;`,
+          uniform vec3 uSelectColor;
+          uniform vec3 uChoiceColor;
+          uniform vec3 uFocusColor;
+          uniform vec3 uRefusedColor;`,
         )
         .replace(
           '#include <color_fragment>',
@@ -255,7 +339,10 @@ export class BodyVisual {
             float fy = floor(fid / uFaceStateSize.x);
             vec2 uv = (vec2(fx, fy) + 0.5) / uFaceStateSize;
             float code = floor(texture2D(uFaceStates, uv).r * 255.0 + 0.5);
-            if (code > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb, uSelectColor, 0.6);
+            if (code > 4.5) diffuseColor.rgb = mix(diffuseColor.rgb, uRefusedColor, 0.6);
+            else if (code > 3.5) diffuseColor.rgb = mix(diffuseColor.rgb, uChoiceColor, 0.6);
+            else if (code > 2.5) diffuseColor.rgb = mix(diffuseColor.rgb, uFocusColor, 0.3);
+            else if (code > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb, uSelectColor, 0.6);
             else if (code > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, uHoverColor, 0.4);
           }`,
         );
@@ -281,6 +368,9 @@ export class BodyVisual {
     }
     for (const [f, state] of h.faces) {
       if (f < faceCount) this.faceCodes[f * 4] = code(state);
+    }
+    for (const [f, mark] of this.faceMarks) {
+      if (f < faceCount) this.faceCodes[f * 4] = MARK_CODE[mark];
     }
     this.faceTexture.needsUpdate = true;
   }
@@ -400,6 +490,12 @@ function effectiveStates(
     if (out.get(k) !== 'selected') out.set(k, v);
   }
   return out;
+}
+
+function sameMarks(a: ReadonlyMap<number, FaceMark>, b: ReadonlyMap<number, FaceMark>): boolean {
+  if (a.size !== b.size) return false;
+  for (const [f, m] of a) if (b.get(f) !== m) return false;
+  return true;
 }
 
 function highlightKey(h: BodyHighlight): string {

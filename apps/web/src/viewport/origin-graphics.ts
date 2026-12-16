@@ -108,6 +108,7 @@ export class OriginGraphics {
   private bodiesPresent = false;
   /** 'auto' fades the plane fills once a body exists; 'show' keeps them; 'hide' removes the planes from view and from picking. */
   private planesMode: OriginPlanesMode = 'auto';
+  private sketchHidden = false;
 
   constructor(scene: Scene, tracker: ResourceTracker, palette: ViewportPalette) {
     this.tracker = tracker;
@@ -188,6 +189,17 @@ export class OriginGraphics {
     this.applyHighlights();
   }
 
+  /** True while a sketch on a face is open (P3-07b): the planes are out of view and out of picking, whatever the user chose. */
+  setSketchHidden(hidden: boolean): void {
+    if (hidden === this.sketchHidden) return;
+    this.sketchHidden = hidden;
+    this.applyHighlights();
+  }
+
+  private planesHidden(): boolean {
+    return this.planesMode === 'hide' || this.sketchHidden;
+  }
+
   /** The user's choice from the feature tree: fade (auto), show or hide the origin planes. */
   setPlanesMode(mode: OriginPlanesMode): void {
     if (mode === this.planesMode) return;
@@ -203,7 +215,7 @@ export class OriginGraphics {
 
   /** Returns the reference id under the ray and the distance to it, or null. */
   pick(raycaster: Raycaster): { id: ReferenceId; distance: number } | null {
-    if (this.planesMode === 'hide') return null;
+    if (this.planesHidden()) return null;
     const hits: Intersection[] = raycaster.intersectObjects(this.pickables, false);
     const first = hits[0];
     if (!first) return null;
@@ -224,11 +236,11 @@ export class OriginGraphics {
       // stronger, so the plane under the pointer is clear.
       const idle = this.planesMode === 'auto' && this.bodiesPresent ? PLANE_FILL_OPACITY_WITH_SOLID : PLANE_FILL_OPACITY;
       plane.fill.opacity = state === 'selected' ? 0.26 : state === 'hover' ? 0.14 : idle;
-      plane.fill.visible = this.planesMode !== 'hide';
-      plane.edges.visible = this.planesMode !== 'hide';
+      plane.fill.visible = !this.planesHidden();
+      plane.edges.visible = !this.planesHidden();
       plane.edgeMaterial.color.setHex(state === 'idle' ? base : color);
       plane.edgeMaterial.opacity = state === 'idle' ? 0.5 : 0.95;
-      for (const n of plane.names) n.label.visible = plane.facing && this.planesMode !== 'hide';
+      for (const n of plane.names) n.label.visible = plane.facing && !this.planesHidden();
     }
     const originState = map[ORIGIN_ID] ?? 'idle';
     this.markerMaterial.color.setHex(
@@ -293,7 +305,7 @@ export class OriginGraphics {
    * frame, with the camera the frame uses.
    */
   orient(camera: { position: Vector3 }): void {
-    if (this.planesMode === 'hide') return;
+    if (this.planesHidden()) return;
     const eye = camera.position.clone().normalize();
     for (const plane of this.planes) {
       plane.facing = Math.abs(eye.dot(plane.normal)) >= PLANE_NAME_MIN_COS;

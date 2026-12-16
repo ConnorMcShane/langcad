@@ -13,7 +13,7 @@ async function open(page: Page): Promise<void> {
 /** Starts a sketch on Top and draws a rectangle, so the sketch has work in it that is not in the document. */
 async function drawUnfinishedSketch(page: Page): Promise<void> {
   await page.getByTestId('sketch-start').click();
-  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane');
+  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
   await page.locator('[data-reference-id="plane-xy"]').first().click();
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   await page.keyboard.press('r');

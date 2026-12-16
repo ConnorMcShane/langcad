@@ -48,7 +48,7 @@ async function clickPlane(page: Page, p: Pt): Promise<void> {
 test('a plane picked in the feature list starts the sketch, and Cancel leaves nothing', async ({ page }) => {
   const errors = await open(page);
   await page.getByTestId('sketch-start').click();
-  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane');
+  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
 
   await page.getByTestId('tree-plane-xz').click();
   await expect(page.getByTestId('sketch-box')).toBeVisible();

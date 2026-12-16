@@ -58,7 +58,7 @@ test('an empty part at 1280 px: Sketch, Top, rectangle, circle, Finish, Extrude,
   await expect(page.locator('.viewport-empty')).toContainText('Choose Sketch in the toolbar');
 
   await page.getByTestId('sketch-start').click();
-  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane');
+  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
   await page.getByTestId('tree-plane-xy').click();
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   await expect(page.getByTestId('sketch-plane')).toHaveText('Top');
