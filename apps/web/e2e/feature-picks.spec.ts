@@ -3,6 +3,7 @@
 // Edited features keep the edges they were made with, and a depth change keeps them.
 
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { checkRegion } from './region-rows';
 
 type Point = [number, number, number];
 
@@ -289,7 +290,7 @@ test.describe('OK pressed straight after typing', () => {
     await loadSample(page);
     const before = (await model(page)).document.features.length;
     await page.getByTestId('new-extrude').click();
-    await page.getByTestId('region-s1-0').check();
+    await checkRegion(page, 'region-s1-0');
     // The kernel is held, so the OK preview takes longer than the live preview's pause: the pause ends during OK.
     await page.evaluate(() => (window as unknown as { __sketchStudio: { holdKernel(ms: number): void } }).__sketchStudio.holdKernel(400));
     await setField(page, 'field-distance', '35 mm');

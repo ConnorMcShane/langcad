@@ -7,6 +7,7 @@ import { modelling } from '../../modelling/runtime';
 import { projects } from '../runtime';
 import { countWords, formatWhen, validName } from '../format';
 import type { Notice, NoticeAction, ProjectRow } from '../project-controller';
+import { autoDismissMs } from '../notice-timing';
 import type { RecoveryCandidate } from '@cad/persistence';
 import { pickProjectFile, useProjectState } from './use-project-state';
 import './projects.css';
@@ -574,26 +575,58 @@ export function ProjectNotices() {
       ? { id: -1, tone: 'warn', text: 'This project is open in another tab, so this tab cannot save it. Make a copy to keep your changes here.', actions: ['make-copy'] }
       : null;
   const all = protectionNotice ? [protectionNotice, ...notices] : notices;
-  if (all.length === 0) return null;
+  // A live region that is always there: a notice that is added or removed is announced from it, as well as by its own role.
+  const latest = all.length > 0 ? all[all.length - 1]!.text : '';
   return (
-    <div className="project-notices" role="region" aria-label="Project messages">
-      {all.map((n) => (
-        <div key={n.id} className={`project-notice is-${n.tone}`} role={n.tone === 'error' ? 'alert' : 'status'} data-testid="project-notice">
-          <p>{n.text}</p>
-          <div className="notice-actions">
-            {n.actions.map((a) => (
-              <button key={a} type="button" className="btn" onClick={() => runAction(a)}>
-                {ACTION_LABEL[a]}
-              </button>
-            ))}
-            {n.id >= 0 ? (
-              <button type="button" className="icon-only" aria-label="Dismiss message" onClick={() => projects.dismissNotice(n.id)}>
-                ×
-              </button>
-            ) : null}
-          </div>
+    <>
+      <div role="status" aria-live="polite" className="sr-only" data-testid="project-notice-live">
+        {latest}
+      </div>
+      {all.length === 0 ? null : (
+        <div className="project-notices" role="region" aria-label="Project messages">
+          {all.map((n) => (
+            <NoticeCard key={n.id} notice={n} />
+          ))}
         </div>
-      ))}
+      )}
+    </>
+  );
+}
+
+/** One notice. A plain confirmation leaves by itself; the timer waits while the pointer or the keyboard focus is on it. */
+function NoticeCard({ notice: n }: { notice: Notice }) {
+  const [held, setHeld] = useState(false);
+  const ms = autoDismissMs(n);
+  useEffect(() => {
+    if (ms === null || held) return;
+    const timer = window.setTimeout(() => projects.dismissNotice(n.id), ms);
+    return () => window.clearTimeout(timer);
+  }, [ms, held, n.id]);
+  return (
+    <div
+      className={`project-notice is-${n.tone}`}
+      role={n.tone === 'error' ? 'alert' : 'status'}
+      data-testid="project-notice"
+      onPointerEnter={() => setHeld(true)}
+      onPointerLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHeld(false);
+      }}
+    >
+      <p>{n.text}</p>
+      <div className="notice-actions">
+        {n.actions.map((a) => (
+          <button key={a} type="button" className="btn" onClick={() => runAction(a)}>
+            {ACTION_LABEL[a]}
+          </button>
+        ))}
+        {n.id >= 0 ? (
+          <button type="button" className="icon-only" aria-label="Dismiss message" onClick={() => projects.dismissNotice(n.id)}>
+            ×
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
