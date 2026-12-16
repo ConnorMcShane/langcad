@@ -122,6 +122,7 @@ export type DiagnosticCode =
   | 'under-constrained'
   | 'fully-constrained'
   | 'not-converged'
+  | 'time-limit'
   | 'verification-failed'
   | 'solver-error'
   | 'not-solved'

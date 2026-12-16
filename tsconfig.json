@@ -1,7 +1,14 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
-  "include": ["playwright.config.ts", "apps/web/e2e"]
+  "include": [
+    "playwright.config.ts",
+    "playwright.production.config.ts",
+    "apps/web/e2e",
+    "apps/web/e2e-prod"
+  ]
 }

@@ -6,10 +6,11 @@ import { KernelClient } from '@cad/kernel';
 import { InProcessWorker, createInProcessClient, type InProcessClient } from '@cad/kernel/testing';
 import { createBodyCatalog, type BodyCatalogStore } from '../viewport/body-catalog';
 import { boundsOf, type DisplayMesh } from '../viewport/display-mesh';
-import { InterimSketchSolver } from './interim-sketch-solver';
+import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
 import { KernelGeometry } from './kernel-adapter';
 import { KernelSupervisor, type RealWorker, type WorkerEvent } from './kernel-supervisor';
 import { createModellingController, plainEditMessage, type ModellingController } from './modelling-controller';
+import { SketchSolverAdapter } from './sketch-solver-adapter';
 
 interface Harness {
   readonly ctl: ModellingController;
@@ -26,7 +27,7 @@ function setup(): Harness {
   let ctl: ModellingController | null = null;
   const live = createInProcessClient({ onCrash: () => ctl?.reportKernelCrash() });
   const catalog = createBodyCatalog();
-  ctl = createModellingController({ kernel: new KernelGeometry(live.client), solver: new InterimSketchSolver(), catalog });
+  ctl = createModellingController({ kernel: new KernelGeometry(live.client), solver: new SketchSolverAdapter(createSolverClient(createInProcessSolverEndpoint)), catalog });
   const h: Harness = { ctl, catalog, live };
   harnesses.push(h);
   return h;
@@ -327,7 +328,7 @@ describe('controller: cancel a long rebuild', () => {
     const catalog = createBodyCatalog();
     const ctl = createModellingController({
       kernel: new KernelGeometry(client),
-      solver: new InterimSketchSolver(),
+      solver: new SketchSolverAdapter(createSolverClient(createInProcessSolverEndpoint)),
       catalog,
       restartKernel: (reason) => supervisor.restart(reason),
     });
