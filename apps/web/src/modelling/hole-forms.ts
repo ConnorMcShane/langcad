@@ -5,6 +5,7 @@
 
 import { ANGLE, ISO_METRIC_HOLES, isoMetricHole, type HoleDepth, type HoleFeature, type HoleHead, type Id } from '@cad/document';
 import { checkScalar, fail, nameCheck, positiveLength, type BuildContext, type BuildResult, type FieldErrors } from './feature-forms';
+import { counterboreOf, countersinkOf } from './screw-heads';
 
 export const CUSTOM_SIZE = 'custom';
 
@@ -36,6 +37,11 @@ export interface HoleDraft {
   readonly headDiameter: string;
   readonly headDepth: string;
   readonly headAngle: string;
+  /**
+   * True when the user typed a head value. A screw size then no longer changes the head, and the dialog says so. False
+   * while the head values are the screw size's own (from the head table), so choosing a size sets them.
+   */
+  readonly headByHand: boolean;
   readonly depth: 'through' | 'blind';
   readonly depthValue: string;
   readonly drillPoint: boolean;
@@ -80,14 +86,32 @@ export function defaultHoleDraft(name: string, target: Id | ''): HoleDraft {
     fit: 'normal',
     diameter: screwDiameter('M5', 'normal') ?? '5.5 mm',
     head: 'simple',
-    headDiameter: '9.5 mm',
-    headDepth: '5 mm',
+    headDiameter: counterboreOf('M5')?.diameter ?? '8.5 mm',
+    headDepth: counterboreOf('M5')?.depth ?? '5 mm',
     headAngle: '90 deg',
+    headByHand: false,
     depth: 'through',
     depthValue: '10 mm',
     drillPoint: false,
     drillAngle: '118 deg',
   };
+}
+
+/**
+ * The head values a screw size gives for the head chosen, as the draft stores them. Undefined for a simple head or a custom
+ * size, where nothing is set from a table.
+ */
+export function headValuesFor(size: string, head: HoleHeadKind): { headDiameter: string; headDepth?: string; headAngle?: string } | undefined {
+  if (size === CUSTOM_SIZE) return undefined;
+  if (head === 'counterbore') {
+    const c = counterboreOf(size);
+    return c ? { headDiameter: c.diameter, headDepth: c.depth } : undefined;
+  }
+  if (head === 'countersink') {
+    const c = countersinkOf(size);
+    return c ? { headDiameter: c.diameter, headAngle: c.angle } : undefined;
+  }
+  return undefined;
 }
 
 /** The draft that reproduces a hole, for editing it. A diameter that is not a table value opens as a custom size. */
@@ -108,11 +132,22 @@ export function draftFromHole(f: HoleFeature): HoleDraft {
     headDiameter: head ? head.diameter.expr : base.headDiameter,
     headDepth: head?.kind === 'counterbore' ? head.depth.expr : base.headDepth,
     headAngle: head?.kind === 'countersink' ? head.angleDeg.expr : base.headAngle,
+    headByHand: headIsByHand(screw?.size ?? CUSTOM_SIZE, f),
     depth: depth.kind === 'through' ? 'through' : 'blind',
     depthValue: depth.kind === 'blind' ? depth.depth.expr : base.depthValue,
     drillPoint: depth.kind === 'blind' && depth.drillPointAngle !== undefined,
     drillAngle: depth.kind === 'blind' && depth.drillPointAngle ? depth.drillPointAngle.expr : base.drillAngle,
   };
+}
+
+/** True when a stored head is not the one the screw size gives: it was set by hand. */
+function headIsByHand(size: string, f: HoleFeature): boolean {
+  const head = f.head;
+  if (!head) return false;
+  const table = headValuesFor(size, head.kind);
+  if (!table) return true;
+  if (head.kind === 'counterbore') return head.diameter.expr !== table.headDiameter || head.depth.expr !== table.headDepth;
+  return head.diameter.expr !== table.headDiameter || head.angleDeg.expr !== table.headAngle;
 }
 
 /** Builds the hole feature from the draft. Every field's problem is reported beside it, in words. */

@@ -32,6 +32,7 @@ import {
 import { defaultFeatureName, featureStatus, featureKindLabel, plainFailure } from '../../modelling/feature-model';
 import { buildHole, holeFieldOf, type HoleDraft } from '../../modelling/hole-forms';
 import { separatePoints } from '../../sketch-points/separate-points';
+import { clearViewOfDialog } from './dialog-view';
 import { HoleFields, type EngineIssue } from './HoleFields';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
@@ -193,6 +194,18 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
       cancelled = true;
     };
     // Opened once per dialog session; the session is replaced when the dialog opens again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A dialog that picks (hole, pattern, mirror) moves the view clear of its box when the part would be under it.
+  // The view keeps its direction and distance. Once, when the dialog opens: the box is measured after it is drawn.
+  useEffect(() => {
+    if (session.kind !== 'hole') return;
+    const frame = requestAnimationFrame(() => {
+      clearViewOfDialog();
+    });
+    return () => cancelAnimationFrame(frame);
+    // Opened once per dialog session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

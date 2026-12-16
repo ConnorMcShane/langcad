@@ -3,6 +3,7 @@
 // the comments: the block is 40 x 20 x 10 = 8000 mm3, and a hole of diameter d through a thickness t takes pi d^2 t / 4.
 
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { settleCamera } from './camera-wait';
 
 type Pt = { x: number; y: number };
 interface StudioHook {
@@ -50,7 +51,7 @@ async function open(page: Page, theme: 'dark' | 'light' = 'dark'): Promise<strin
 
 /** Waits until the camera has stopped turning. Clicks on the drawing are made only after this. */
 async function settle(page: Page): Promise<void> {
-  await expect.poll(() => page.evaluate(() => (window as unknown as LocalWindow).__sketchStudio.viewport().animating)).toBe(false);
+  await settleCamera(page);
 }
 
 async function clickPlane(page: Page, p: Pt): Promise<void> {
@@ -91,19 +92,6 @@ async function pointsCovered(page: Page, points: [number, number, number][]): Pr
     if (!onCanvas) covered.push(p);
   }
   return covered;
-}
-
-/** Pans the view by a middle-button drag over the canvas, then waits for the camera to stop. */
-async function panView(page: Page, dx: number, dy: number): Promise<void> {
-  const box = await page.getByTestId('viewport-canvas').boundingBox();
-  if (!box) throw new Error('no canvas');
-  const x = box.x + box.width * 0.7;
-  const y = box.y + box.height * 0.5;
-  await page.mouse.move(x, y);
-  await page.mouse.down({ button: 'middle' });
-  await page.mouse.move(x + dx, y + dy, { steps: 8 });
-  await page.mouse.up({ button: 'middle' });
-  await settle(page);
 }
 
 async function bodyVolumes(page: Page): Promise<number[]> {
@@ -159,8 +147,7 @@ test('four M5 normal holes from sketch points, picked in the view: 8000 - 4 x pi
   await expect(dialog).toBeVisible();
   await settle(page);
   const points = [[-12, -4, 0], [12, -4, 0], [-12, 4, 0], [12, 4, 0]] as [number, number, number][];
-  // The dialog covers the left of the view. A point under it is not clickable, so the view is panned until all four show.
-  if ((await pointsCovered(page, points)).length > 0) await panView(page, 260, 0);
+  // The dialog moves the view clear of its box on opening, so every point can be clicked.
   expect(await pointsCovered(page, points)).toEqual([]);
   // Each point is clicked in the 3D view, not in the list.
   for (const p of points) await clickWorld(page, p);
@@ -195,7 +182,7 @@ test('four M5 normal holes from sketch points, picked in the view: 8000 - 4 x pi
   expect(errors).toEqual([]);
 });
 
-test('a counterbore on two M5 points: 8000 - 2 x (pi x 4.75^2 x 5 + pi x 2.75^2 x 5) mm3', async ({ page }) => {
+test('a counterbore on two M5 points takes the M5 socket head: 8000 - 2 x (pi x 4.25^2 x 5 + pi x 2.75^2 x 5) mm3', async ({ page }) => {
   const errors = await open(page);
   await makeBlock(page);
   await makePointSketch(page);
@@ -205,19 +192,20 @@ test('a counterbore on two M5 points: 8000 - 2 x (pi x 4.75^2 x 5 + pi x 2.75^2 
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await settle(page);
   // Two points on the same side are 24 mm apart, so their 9.5 mm counterbores do not meet.
-  if ((await pointsCovered(page, [[-12, -4, 0], [12, -4, 0]])).length > 0) await panView(page, 260, 0);
+  expect(await pointsCovered(page, [[-12, -4, 0], [12, -4, 0]])).toEqual([]);
   await clickWorld(page, [-12, -4, 0]);
   await clickWorld(page, [12, -4, 0]);
   await expect(page.getByTestId('hole-points-count')).toHaveText('(2 picked)');
   await page.getByTestId('field-hole-head').selectOption('counterbore');
-  await expect(page.getByTestId('field-head-diameter')).toHaveValue('9.5 mm');
-  await page.getByTestId('field-head-diameter').fill('9.5 mm');
-  await page.getByTestId('field-head-depth').fill('5 mm');
+  // ISO 4762 M5 socket head: 8.5 mm across, 5 mm high. The head sits flush, so that is the counterbore.
+  await expect(page.getByTestId('field-head-diameter')).toHaveValue('8.5 mm');
+  await expect(page.getByTestId('field-head-depth')).toHaveValue('5 mm');
+  await expect(page.getByTestId('hole-head-table')).toBeVisible();
   await expect(page.getByTestId('dialog-status')).toContainText('Preview builds');
   await page.getByTestId('dialog-ok').click();
   await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
   await waitIdle(page);
-  const removed = 2 * (Math.PI * 4.75 * 4.75 * 5 + Math.PI * 2.75 * 2.75 * 5);
+  const removed = 2 * (Math.PI * 4.25 * 4.25 * 5 + Math.PI * 2.75 * 2.75 * 5);
   const volume = (await bodyVolumes(page))[0]!;
   expect(Math.abs(volume - (BLOCK_VOLUME - removed)) / volume).toBeLessThan(0.001);
   await page.screenshot({ path: SHOTS + 'hole-counterbore.png' });
@@ -233,7 +221,7 @@ test('a through hole follows the block when it gets thicker: 40 x 20 x 14 - 4 x 
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await settle(page);
   const points = [[-12, -4, 0], [12, -4, 0], [-12, 4, 0], [12, 4, 0]] as [number, number, number][];
-  if ((await pointsCovered(page, points)).length > 0) await panView(page, 260, 0);
+  expect(await pointsCovered(page, points)).toEqual([]);
   for (const p of points) await clickWorld(page, p);
   await page.getByTestId('dialog-ok').click();
   await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
@@ -278,4 +266,30 @@ test('light theme: the hole dialog is on screen, its header stays visible, and a
   await page.getByTestId('dialog-cancel').click();
   await expect(dialog).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('a head typed by hand is kept when the screw size changes, and the reset takes the size table again', async ({ page }) => {
+  await open(page);
+  await makeBlock(page);
+  await makePointSketch(page);
+  await waitIdle(page);
+  await page.getByTestId('new-hole').click();
+  await expect(page.getByTestId('feature-dialog')).toBeVisible();
+  await settle(page);
+  await page.getByTestId('field-hole-head').selectOption('countersink');
+  await expect(page.getByTestId('field-head-diameter')).toHaveValue('10 mm');
+  await expect(page.getByTestId('field-head-angle')).toHaveValue('90 deg');
+  // Typed by hand: 11 mm. Changing the screw size to M6 must not overwrite it, and must say so.
+  await page.getByTestId('field-head-diameter').fill('11 mm');
+  await page.getByTestId('field-hole-size').selectOption('M6');
+  await expect(page.getByTestId('field-head-diameter')).toHaveValue('11 mm');
+  await expect(page.getByTestId('field-diameter')).toHaveValue('6.6 mm');
+  await expect(page.getByTestId('hole-head-by-hand')).toContainText('Head typed by hand');
+  await page.screenshot({ path: SHOTS + 'hole-head-by-hand.png' });
+  // The reset gives the M6 countersink: ISO 10642 M6, 12 mm.
+  await page.getByTestId('hole-head-reset').click();
+  await expect(page.getByTestId('field-head-diameter')).toHaveValue('12 mm');
+  await expect(page.getByTestId('hole-head-by-hand')).toHaveCount(0);
+  await page.getByTestId('dialog-cancel').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
 });
