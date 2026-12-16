@@ -2,7 +2,7 @@
 // shows its live value. Every dimension takes an expression or a parameter name (see modelling/feature-forms.ts).
 
 import type { ReactNode } from 'react';
-import { LENGTH, type Dimension } from '@cad/document';
+import { DIMENSIONLESS, LENGTH, type Dimension } from '@cad/document';
 import { checkScalar, envFromValues } from '../../modelling/feature-forms';
 import { formatMm } from '../../modelling/length-input';
 import { modelling } from '../../modelling/runtime';
@@ -65,7 +65,14 @@ export function ScalarField({
 }) {
   const id = `${testId}-input`;
   const check = checkScalar(text, dim, env);
-  const live = check.ok ? (dim === LENGTH ? `= ${formatMm(check.value)} mm` : `= ${formatMm((check.value * 180) / Math.PI)} deg`) : null;
+  // A length reads in mm, an angle in degrees, and a plain count as the number itself (a count of 3 is not 3 radians).
+  const live = check.ok
+    ? dim === LENGTH
+      ? `= ${formatMm(check.value)} mm`
+      : dim === DIMENSIONLESS
+        ? `= ${Number(check.value.toFixed(6))}`
+        : `= ${formatMm((check.value * 180) / Math.PI)} deg`
+    : null;
   const message = error ?? (check.ok ? undefined : check.message);
   return (
     <FieldShell id={id} label={label} error={message}>

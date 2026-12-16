@@ -19,7 +19,9 @@ export type RightTab = 'assistant' | 'properties';
 /** Origin planes: 'auto' fades them once a body exists (the default), 'show' keeps them, 'hide' removes them. */
 export type OriginPlanesMode = 'auto' | 'show' | 'hide';
 /** The feature dialog open in the left panel: a new feature of a kind, or an existing feature being edited. */
-export type FeatureDialogState = { readonly mode: 'create'; readonly kind: 'extrude' | 'revolve' | 'fillet' | 'chamfer' | 'shell' | 'hole' } | { readonly mode: 'edit'; readonly featureId: string };
+/** `method` picks the method of a split tool: a circular pattern, for example. */
+export type FeatureDialogState =
+  | { readonly mode: 'create'; readonly kind: 'extrude' | 'revolve' | 'fillet' | 'chamfer' | 'shell' | 'hole' | 'pattern' | 'mirror'; readonly method?: 'linear' | 'circular' } | { readonly mode: 'edit'; readonly featureId: string };
 /** What a click in the viewport adds to the selection while a dialog waits for picks. */
 export type PickKind = 'edge' | 'face';
 

@@ -19,6 +19,15 @@ export interface PartToolState {
 
 export type PartToolGroup = 'history' | 'sketch' | 'features' | 'edges';
 
+/** One method of a split tool (the arrow beside the button): it has its own label, help and run. */
+export interface PartToolMethod {
+  readonly id: string;
+  readonly label: string;
+  readonly help: string;
+  readonly testId: string;
+  readonly run: () => void;
+}
+
 export interface PartTool {
   readonly id: string;
   /** The accessible name, e.g. "New extrude". */
@@ -32,6 +41,28 @@ export interface PartTool {
   readonly help: string;
   readonly disabled: (s: PartToolState) => boolean;
   readonly run: () => void;
+  /** A split tool: the button runs the first method, and the arrow beside it lists them all. */
+  readonly methods?: readonly PartToolMethod[];
+}
+
+/** A pattern repeats holes or extrudes: linear (a row) or circular (around an axis). One split button, two methods. */
+function patternTool(): PartTool {
+  const open = (method: 'linear' | 'circular') => () => openFeatureDialog({ mode: 'create', kind: 'pattern', method }, pickKindOf('pattern'));
+  return {
+    id: 'pattern',
+    label: 'New pattern',
+    text: 'Pattern',
+    icon: 'pattern',
+    group: 'features',
+    testId: 'new-pattern',
+    help: 'Repeat holes or extrudes in a row, or around an axis.',
+    disabled: (s) => s.locked || s.busy,
+    run: open('linear'),
+    methods: [
+      { id: 'linear', label: 'Linear pattern', help: 'Copies in a row: a count and a spacing along a direction.', testId: 'new-pattern-linear', run: open('linear') },
+      { id: 'circular', label: 'Circular pattern', help: 'Copies around an axis: a count and an angle, or a full circle.', testId: 'new-pattern-circular', run: open('circular') },
+    ],
+  };
 }
 
 function featureTool(kind: DialogKind, text: string, help: string): PartTool {
@@ -92,6 +123,7 @@ export function partTools(): readonly PartTool[] {
     featureTool('extrude', 'Extrude', 'Extrude a closed sketch region into a body, or add it to one.'),
     featureTool('revolve', 'Revolve', 'Turn a closed sketch region around a line of its sketch.'),
     featureTool('hole', 'Hole', 'Drill holes at sketch points: simple, counterbored or countersunk, from a screw size or a diameter.'),
+    patternTool(),
     featureTool('fillet', 'Fillet', 'Round the picked edges with a radius.'),
     featureTool('chamfer', 'Chamfer', 'Cut the picked edges at a straight bevel.'),
     featureTool('shell', 'Shell', 'Hollow a body, leaving open the picked faces.'),

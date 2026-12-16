@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
-import { regionKey, ANGLE, LENGTH, addFeature, addHole, editFeature, type BodyOperation, type DetectedRegion, type Feature, type Id, type ProfileRef } from '@cad/document';
+import { regionKey, ANGLE, LENGTH, addFeature, addHole, addMirror, addPattern, editFeature, type BodyOperation, type DetectedRegion, type Feature, type Id, type ProfileRef } from '@cad/document';
 import { modelling } from '../../modelling/runtime';
 import {
   buildEdgeOp,
@@ -31,9 +31,26 @@ import {
 } from '../../modelling/feature-forms';
 import { defaultFeatureName, featureStatus, featureKindLabel, plainFailure } from '../../modelling/feature-model';
 import { buildHole, holeFieldOf, type HoleDraft } from '../../modelling/hole-forms';
+import {
+  axisChoiceOf,
+  axisPickOf,
+  buildMirror,
+  buildPattern,
+  isRepeatable,
+  mirrorFieldOf,
+  patternFieldOf,
+  planeChoiceOf,
+  seedIdsOf,
+  type AxisChoice,
+  type MirrorDraft,
+  type PatternDraft,
+  type PlaneChoice,
+} from '../../modelling/pattern-forms';
 import { separatePoints } from '../../sketch-points/separate-points';
 import { clearViewOfDialog } from './dialog-view';
 import { HoleFields, type EngineIssue } from './HoleFields';
+import { MirrorFields, PatternFields, type RepeatProps } from './PatternFields';
+import { samePick, usePickSlots } from './pick-slots';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
@@ -111,7 +128,7 @@ function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modellin
   if (dialog.mode === 'edit') {
     const original = doc.features.find((f) => f.id === dialog.featureId) ?? null;
     const draft = original ? draftFromFeature(original) : null;
-    const kind = (original && (original.kind === 'extrude' || original.kind === 'revolve' || original.kind === 'fillet' || original.kind === 'chamfer' || original.kind === 'shell') ? original.kind : 'extrude') as DialogKind;
+    const kind: DialogKind = original ? dialogKindOf(original) : 'extrude';
     return { kind, featureId: dialog.featureId, editing: true, initial: draft ?? defaultDraft(kind, '', ''), original };
   }
   const firstBody = Object.keys(modelling.getState().bodies)[0] ?? '';
@@ -125,14 +142,33 @@ function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modellin
   const regions = selected ? (modelling.getState().sketches.get(selected)?.regions ?? []) : [];
   const region = defaultRegion(regions) ?? undefined;
   const initial = selected && region && (dialog.kind === 'extrude' || dialog.kind === 'revolve') ? ({ ...base, profiles: [profileRefOf(selected, region)] } as FeatureDraft) : base;
+  // A split tool (Pattern: Linear or Circular) starts with its method chosen.
+  const seeded = dialog.kind === 'pattern' && dialog.method ? ({ ...initial, method: dialog.method } as FeatureDraft) : initial;
   return {
     kind: dialog.kind,
     featureId: newFeatureId(dialog.kind),
     editing: false,
-    initial,
+    initial: seeded,
     original: null,
   };
 }
+
+/** The dialog that edits a stored feature: a pattern or a mirror is told apart by its spec. */
+function dialogKindOf(f: Feature): DialogKind {
+  if (f.kind === 'pattern') return f.spec.type === 'mirror' ? 'mirror' : 'pattern';
+  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell') return f.kind;
+  return 'extrude';
+}
+
+/** The name a dialog shows for its kind. Mirror is a pattern in the document, with a different spec. */
+function dialogKindLabel(kind: DialogKind): string {
+  if (kind === 'mirror') return 'Mirror';
+  if (kind === 'pattern') return 'Pattern';
+  return featureKindLabel(kind);
+}
+
+/** The origin planes in the feature list, by row id. */
+const ORIGIN_PLANE_ROWS: Readonly<Record<string, 'XY' | 'XZ' | 'YZ'>> = { 'plane-xy': 'XY', 'plane-xz': 'XZ', 'plane-yz': 'YZ' };
 
 interface BodyProps {
   session: Session;
@@ -164,7 +200,24 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   const inputReady = input.status === 'ready';
 
   const env = useMemo(() => envFromValues(doc, paramValues), [doc, paramValues]);
-  const picks: TopoPick[] = useMemo(() => (pick ? dialogPicks.filter((p) => p.kind === pick) : []), [pick, dialogPicks]);
+  // A pattern or a mirror has three pick slots, seeds (faces), axis and plane (see pick-slots.ts). Other dialogs pick into the
+  // store's one list, filtered by the kind they need.
+  const repeatKind = session.kind === 'pattern' || session.kind === 'mirror';
+  const slots = usePickSlots('seeds');
+  const [axisKind, setAxisKind] = useState<'edge' | 'face'>('edge');
+  const picks: TopoPick[] = useMemo(() => (pick && !repeatKind ? dialogPicks.filter((p) => p.kind === pick) : []), [pick, repeatKind, dialogPicks]);
+  const geomOf = (p: TopoPick): string => modelling.inputTopoRef(p.bodyId, p.kind, p.key)?.fingerprint.geom ?? '';
+  const featureOfFace = (p: TopoPick): Id | undefined => modelling.inputTopoRef(p.bodyId, 'face', p.key)?.featureId;
+  const axisPickTop = repeatKind ? slots.picks.axis[0] : undefined;
+  const planePickTop = repeatKind ? slots.picks.plane[0] : undefined;
+  const faceFeatureIds: Id[] = slots.picks.seeds.map(featureOfFace).filter((x): x is Id => x !== undefined);
+  // What a repeat is built from: the seeds (ticked features and the features of the picked faces), and its axis or plane.
+  const listSeeds: readonly Id[] = draft.kind === 'pattern' || draft.kind === 'mirror' ? draft.seeds : [];
+  const repeatIn: RepeatInputs = {
+    seedIds: seedIdsOf(listSeeds, faceFeatureIds),
+    axis: draft.kind === 'pattern' ? axisChoiceOf(draft, axisPickTop ? axisPickOf(axisPickTop, geomOf(axisPickTop)) : undefined) : { kind: 'none' },
+    plane: draft.kind === 'mirror' ? planeChoiceOf(draft, planePickTop ? axisPickOf(planePickTop, geomOf(planePickTop)) : undefined) : { kind: 'none' },
+  };
 
   const ctx: BuildContext = {
     doc,
@@ -172,7 +225,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     env,
     refOf: (p, kind) => modelling.inputTopoRef(p.bodyId, kind, p.key),
   };
-  const result = buildDraft(draft, picks, ctx);
+  const result = buildDraft(draft, picks, ctx, repeatIn);
   const errors: FieldErrors = result.ok ? {} : result.errors;
 
   // Load the input body once per opening. An edited feature starts with the picks it stored.
@@ -218,14 +271,14 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
 
   // Live preview: each valid change is shown after a short pause. A change that is not valid discards the preview,
   // so the viewport never shows a result the dialog does not describe.
-  const draftKey = JSON.stringify(draft) + '|' + picks.map((p) => `${p.bodyId}:${p.key}`).join(',');
+  const draftKey = JSON.stringify(draft) + '|' + picks.map((p) => `${p.bodyId}:${p.key}`).join(',') + '|' + JSON.stringify(repeatIn);
   useEffect(() => {
     if (!inputReady) return;
     if (timer.current) clearTimeout(timer.current);
     const mine = ++seq.current;
     timer.current = setTimeout(() => {
       if (mine !== seq.current) return;
-      const r = buildDraft(draft, picks, ctx);
+      const r = buildDraft(draft, picks, ctx, repeatIn);
       if (!r.ok) {
         modelling.discardPreview();
         return;
@@ -253,6 +306,27 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
       return { ...merged, flip: merged.operation === 'cut' && sketchOnFaceOf(doc, merged) } as FeatureDraft;
     });
   };
+
+  // A feature row ticks the feature as a seed. Unticking also drops the picked faces that belong to it.
+  const toggleFeature = (id: Id) => {
+    if (draft.kind !== 'pattern' && draft.kind !== 'mirror') return;
+    const on = draft.seeds.includes(id) || faceFeatureIds.includes(id);
+    if (!on) {
+      update({ seeds: [...draft.seeds, id] } as Partial<FeatureDraft>);
+      return;
+    }
+    update({ seeds: draft.seeds.filter((x) => x !== id) } as Partial<FeatureDraft>);
+    slots.setSlotPicks('seeds', slots.picks.seeds.filter((p) => featureOfFace(p) !== id));
+  };
+  const repeatProps: RepeatProps = {
+    chosen: new Set(listSeeds),
+    faceFeatures: new Set(faceFeatureIds),
+    onToggle: toggleFeature,
+    facePicks: slots.picks.seeds,
+    faceLabel: (p) => `Face ${p.index + 1} on ${bodyName(doc, p.bodyId)}`,
+    onRemoveFace: (p) => slots.setSlotPicks('seeds', slots.picks.seeds.filter((q) => !samePick(q, p))),
+  };
+  const axisPickView = axisPickTop ? axisPickOf(axisPickTop, geomOf(axisPickTop)) : null;
 
   // Rows of the feature list can fill this dialog's fields. The handler reads the latest draft and document, because it
   // is registered once. Its note says what was taken, or why a row does not fit the field.
@@ -324,13 +398,13 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     void ok();
   };
 
-  const kindLabel = featureKindLabel(session.kind);
+  const kindLabel = dialogKindLabel(session.kind);
   const previewFeature = preview?.features[session.featureId];
   const previewStatus = previewFeature ? featureStatus(doc, { name: draft.name } as Feature, previewFeature) : null;
   // The engine's failure for this feature, placed beside its field when the engine says which one.
   const engineIssue: EngineIssue | null =
     previewFeature && previewFeature.state === 'error'
-      ? { field: draft.kind === 'hole' ? holeFieldOf(previewFeature.code, draft.head, previewFeature.message) : undefined, message: plainFailure(previewFeature.message, draft.name) }
+      ? { field: engineFieldOf(draft, previewFeature.code, previewFeature.message), message: plainFailure(previewFeature.message, draft.name) }
       : null;
 
   return (
@@ -416,6 +490,43 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
             onTakeSketch={(sketchId) => takeSketch(doc, sketchId, update, setPointNotice)}
           />
         ) : null}
+        {draft.kind === 'pattern' ? (
+          <PatternFields
+            draft={draft}
+            update={update as (p: Partial<PatternDraft>) => void}
+            errors={attempted ? errors : {}}
+            issue={engineIssue}
+            env={env}
+            doc={doc}
+            bodies={bodies}
+            repeat={repeatProps}
+            axisPick={axisPickView}
+            axisPicking={slots.slot === 'axis'}
+            axisKind={axisKind}
+            onAxisPicking={(v) => slots.enter(v ? 'axis' : 'seeds', v ? axisKind : 'face')}
+            onAxisKind={(k) => {
+              setAxisKind(k);
+              slots.setSlotPicks('axis', []);
+              if (slots.slot === 'axis') slots.enter('axis', k);
+            }}
+            onAxisLabel={(p) => `${p.topo === 'edge' ? 'Edge' : 'Face'} ${p.index + 1} on ${bodyName(doc, p.bodyId)}`}
+            onClearAxis={() => slots.setSlotPicks('axis', [])}
+          />
+        ) : null}
+        {draft.kind === 'mirror' ? (
+          <MirrorFields
+            draft={draft}
+            update={update as (p: Partial<MirrorDraft>) => void}
+            errors={attempted ? errors : {}}
+            issue={engineIssue}
+            doc={doc}
+            bodies={bodies}
+            repeat={repeatProps}
+            planeLabel={planePickTop ? `Face ${planePickTop.index + 1} on ${bodyName(doc, planePickTop.bodyId)}` : null}
+            planePicking={slots.slot === 'plane'}
+            onPlanePicking={(v) => slots.enter(v ? 'plane' : 'seeds', 'face')}
+          />
+        ) : null}
         {draft.kind === 'shell' ? (
           <>
             <PickList title="Open faces" kind="face" picks={picks} error={attempted ? errors.faces : undefined} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
@@ -465,6 +576,7 @@ function previewLabel(session: Session): string {
 function changeFor(session: Session, feature: Feature): (doc: ReturnType<typeof modelling.getState>['document']) => ReturnType<typeof modelling.getState>['document'] {
   if (session.editing) return (d) => editFeature(d, session.featureId, () => feature);
   if (feature.kind === 'hole') return (d) => addHole(d, feature);
+  if (feature.kind === 'pattern') return (d) => (feature.spec.type === 'mirror' ? addMirror(d, feature) : addPattern(d, feature));
   return (d) => addFeature(d, feature);
 }
 
@@ -494,7 +606,22 @@ function takeSketch(doc: ReturnType<typeof modelling.getState>['document'], sket
   note(null);
 }
 
-function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext): BuildResult {
+/** What a repeat is built from, read from the dialog's picks: the seed features, and the axis or plane. */
+interface RepeatInputs {
+  readonly seedIds: readonly Id[];
+  readonly axis: AxisChoice;
+  readonly plane: PlaneChoice;
+}
+
+/** The field an engine failure belongs to, for the kind of feature being edited. */
+function engineFieldOf(draft: FeatureDraft, code: string, message: string): EngineIssue['field'] {
+  if (draft.kind === 'hole') return holeFieldOf(code, draft.head, message);
+  if (draft.kind === 'pattern') return patternFieldOf(code);
+  if (draft.kind === 'mirror') return mirrorFieldOf(code);
+  return undefined;
+}
+
+function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext, repeat: RepeatInputs): BuildResult {
   switch (draft.kind) {
     case 'extrude':
       return buildExtrude(draft, ctx);
@@ -507,6 +634,10 @@ function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext): Buil
       return buildShell(draft, picks, ctx);
     case 'hole':
       return buildHole(draft, ctx);
+    case 'pattern':
+      return buildPattern(draft, repeat.seedIds, repeat.axis, ctx);
+    case 'mirror':
+      return buildMirror(draft, repeat.seedIds, repeat.plane, ctx);
   }
 }
 
@@ -854,6 +985,28 @@ function offerFromList(
   item: ListItem,
   update: (patch: Partial<FeatureDraft>) => void,
 ): ListPickResult {
+  if (draft.kind === 'pattern' || draft.kind === 'mirror') {
+    if (item.kind === 'feature') {
+      const f = doc.features.find((x) => x.id === item.id);
+      if (!f || !isRepeatable(f)) return { ok: false, message: `${item.name} is not a hole or an extrude, so it cannot be repeated. Pick a hole or an extrude.` };
+      if (draft.seeds.includes(item.id)) return { ok: false, message: `${item.name} is already chosen.` };
+      update({ seeds: [...draft.seeds, item.id] } as Partial<FeatureDraft>);
+      return { ok: true, message: `${item.name} chosen.` };
+    }
+    if (draft.kind === 'mirror' && item.kind === 'plane') {
+      const origin = ORIGIN_PLANE_ROWS[item.id];
+      if (origin) {
+        update({ planeMode: 'origin', originPlane: origin } as Partial<FeatureDraft>);
+        return { ok: true, message: `${item.name} is the mirror plane.` };
+      }
+      if (doc.features.some((f) => f.id === item.id && f.kind === 'referencePlane')) {
+        update({ planeMode: 'referencePlane', referenceId: item.id } as Partial<FeatureDraft>);
+        return { ok: true, message: `${item.name} is the mirror plane.` };
+      }
+      return { ok: false, message: `${item.name} cannot be a mirror plane.` };
+    }
+    return { ok: false, message: 'Edges and faces are picked in the viewport. The list cannot fill them.' };
+  }
   if (draft.kind === 'hole') {
     if (item.kind !== 'sketch') return { ok: false, message: `${item.name} does not fill a hole. Pick a sketch, or click points in the view.` };
     const points = pointIdsOf(doc, item.id);

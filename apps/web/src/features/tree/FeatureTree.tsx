@@ -24,7 +24,7 @@ import type { OpResult } from '../../modelling/modelling-controller';
 
 /** The dialog a feature kind opens, or null for kinds that have no dialog yet. */
 function dialogKindOf(kind: Feature['kind']): DialogKind | null {
-  return kind === 'extrude' || kind === 'revolve' || kind === 'fillet' || kind === 'chamfer' || kind === 'shell' || kind === 'hole' ? kind : null;
+  return kind === 'extrude' || kind === 'revolve' || kind === 'fillet' || kind === 'chamfer' || kind === 'shell' || kind === 'hole' || kind === 'pattern' ? kind : null;
 }
 
 /**

@@ -61,8 +61,9 @@ export function featureIcon(kind: FeatureKindName): 'sketch' | 'extrude' | 'revo
 }
 
 /** The next free default name for a new feature of a kind: "Extrude 3" when two extrudes exist. */
-export function defaultFeatureName(doc: ModelDocument, kind: FeatureKindName): string {
-  const label = featureKindLabel(kind);
+/** A mirror is a pattern in the document; its name still says Mirror. */
+export function defaultFeatureName(doc: ModelDocument, kind: FeatureKindName | 'mirror'): string {
+  const label = kind === 'mirror' ? 'Mirror' : featureKindLabel(kind);
   const taken = new Set(doc.features.map((f) => f.name));
   for (let n = 1; ; n++) {
     const name = `${label} ${n}`;
