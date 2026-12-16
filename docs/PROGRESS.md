@@ -10,10 +10,9 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-08 with the new layout (P2-05, P2-02b) | `p3-08-regions` 1b0b14a | `a435ce95411636355` | held: in sketch-size-focus the size box does not open in about 1 run of 3 on the joined branch. Suspect: presses while the camera still turns to the plane. Then the full check and the merge. P3-02 never had an independent review |
-| P3-10 sizes driven by names | `p3-10-named-sizes` b353d8b | `a803a81febc3e8a81` | accepted; clearer error text and join with P3-08. Later: names in the arc and slot fields |
-| P3-07b sketch on a face, in the app | `p3-07b-face-picking` afba04b | `af9d2b8cdb878cc84` | accepted; hiding the axis that covers the drawing, grid in the sketch plane, then the full check. Merge after P3-08 |
-| P4-01 holes, patterns and mirror, engine | `p4-01-holes-patterns` fb5ffab | `a5b54e9ed6441f20f` | holes and patterns accepted; now mirror, speed and the join with P3-07b. The interface part (P4-02) follows |
+| P3-10 named sizes, bundled with P3-07b (sketch on a face) | `p3-10-named-sizes` after 5c3ec05 | `a803a81febc3e8a81` | layout merged 1fa954a; full check of the bundle, then the merge |
+| P4-02 Hole, Pattern and Mirror buttons, with the engine P4-01 (eaecb39) | `p4-02-mechanical-ui` 99843a7 | `a1e578a95935c4054` | Hole done and accepted; pattern and mirror next. Open: overlapping holes in one batch are untested |
+| P3-03 point to line, parallel lines, origin, stored labels | `p3-03-dimensions` | newest solver-engineer | started, on top of P3-10 |
 
 Next for a free slot: P3-07b (pick the face in the app), review of P3-02, P3-03 (missing dimension kinds), P3-04 (trim, extend, offset, mirror). Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 
@@ -83,8 +82,8 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | OPS-01 | Free test ports per run | `implementer` | - | merged b1f7ba5 |
 | OPS-02 | Migrate saved settings instead of dropping them; privacy wording true with cloud models | `implementer` | - | merged b1f7ba5 |
 | P2-03c | Take over a project held by a frozen tab: Web Locks `steal`, old token revoked, the old tab's unsaved edits kept as a recovery copy. Two-page Chromium test | `parametric-engineer` | P2-03a | ready |
-| P2-02b | Feature panel visual pass: fillet and chamfer toolbar icons still look the same in the 250 and 400 px screenshots; parameter names truncated at 250 px and below; "Fade when solid" hardly fades; tooltips clipped at the window edge; icons over the Built badge while renaming; unrounded numbers; repeated red and grey messages; revolve axes to be described and highlighted. Tests: cover a kernel failure marking its feature Failed again, correct the chamfer volume comment in feature-picks.spec.ts (the chamfer follows the tangent chain), and test Cancel during a dialog preview | `frontend-engineer` | P2-02 | building |
-| P2-05 | Layout from the user's screenshots: top toolbar by mode, one features list with default geometry, parts below, dialog box in the viewport, plane names | `frontend-engineer` | P2-02 | building |
+| P2-02b | Feature panel visual pass: fillet and chamfer toolbar icons still look the same in the 250 and 400 px screenshots; parameter names truncated at 250 px and below; "Fade when solid" hardly fades; tooltips clipped at the window edge; icons over the Built badge while renaming; unrounded numbers; repeated red and grey messages; revolve axes to be described and highlighted. Tests: cover a kernel failure marking its feature Failed again, correct the chamfer volume comment in feature-picks.spec.ts (the chamfer follows the tangent chain), and test Cancel during a dialog preview | `frontend-engineer` | P2-02 | merged 1fa954a |
+| P2-05 | Layout from the user's screenshots: top toolbar by mode, one features list with default geometry, parts below, dialog box in the viewport, plane names | `frontend-engineer` | P2-02 | merged 1fa954a |
 | P3-05 | Dimension tool (D) and edit box on the label; Onshape-style toolbar, one button per shape with a method dropdown (user request, 2026-12-15) | `frontend-engineer` | P3-01 | merged 744e5aa |
 | P3-06 | Constraint tools in the sketch toolbar, as in Onshape: coincident, parallel, perpendicular, tangent, equal, horizontal, vertical, midpoint, symmetric, concentric, fix | `frontend-engineer` | P3-02, P3-05 | merged 744e5aa |
 | P3-07 | Sketch on a flat face of the solid, and have it follow that face when the part changes. The document refuses face planes today (`planeFrame` in regen/features.ts) | `parametric-engineer` | P3-02 | building |

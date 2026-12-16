@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 12:36
+Updated: 2026-12-16 16:26
 
 ## Releases
 
@@ -51,6 +51,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-16 11:53 | Save, open and recover projects |
 | 2026-12-16 12:23 | Export to STL and STEP |
 | 2026-12-16 12:28 | Typed sizes no longer get lost |
+| 2026-12-16 16:24 | New layout, click an area to extrude it, finished sketches in 3D |
 
 ## Features
 
@@ -62,9 +63,9 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Finish, cancel and reopen a sketch | live | R1 | |
 | Drag points, lines and circles | live | R1 | |
 | Undo inside a sketch | live | R1 | |
-| See finished sketches in the 3D view | building | R2 | |
-| Click a region to extrude it | building | R2 | Chosen from a list today |
-| Sketch on a face of the solid | building | R4 | |
+| See finished sketches in the 3D view | live | R2 | |
+| Click a region to extrude it | live | R2 | |
+| Sketch on a face of the solid | built | R4 | |
 | Custom, offset and angled sketch planes | engine | R5 | Offset planes work underneath |
 | Copy edges of the solid into a sketch | planned | R4 | |
 
@@ -92,8 +93,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Feature | Status | Release | Note |
 |---|---|---|---|
 | Length, distance, radius, diameter and angle | live | R1 | Resizes the shape |
-| Named sizes in dimensions, such as width / 2 | building | R2 | |
-| Point to line, and between parallel lines | planned | R4 | |
+| Named sizes in dimensions, such as width / 2 | built | R2 | |
+| Point to line, and between parallel lines | building | R4 | |
 | Real constraint solver | live | R0 | Used by the sample part |
 | 11 constraint tools with symbols | live | R2 | Coincident, horizontal, vertical, parallel, perpendicular, tangent, equal, midpoint, concentric, symmetric, fix |
 | Collinear and point on curve | planned | R4 | |
@@ -128,7 +129,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Undo and redo | live | R0 | |
 | Named sizes with units and formulas | live | R0 | |
 | Failed steps explained, last good shape kept | live | R0 | |
-| One Features list with planes, and Parts below | built | R2 | |
+| One Features list with planes, and Parts below | live | R2 | |
 | Sliders, limits and design variants | planned | R9 | |
 
 ### Workspace
@@ -138,8 +139,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 3D view, view cube, section view | live | R0 | |
 | Select faces, edges, points and parts | live | R0 | |
 | Light and dark themes, keyboard shortcuts | live | R0 | |
-| All tools in one top toolbar | built | R2 | Changes in sketch mode |
-| Right-click menus | built | R2 | |
+| All tools in one top toolbar | live | R2 | Changes in sketch mode |
+| Right-click menus | live | R2 | |
 | Measure distances and angles | planned | R5 | |
 | Search for a tool | planned | R5 | |
 
