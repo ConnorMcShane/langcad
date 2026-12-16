@@ -73,8 +73,10 @@ test('the wall of a hole is the seed: 2 copies at 22 mm, 36000 - 2 x pi x 10^2 x
 test('a round face is the circular axis: the wall of a 20 mm bore; 36000 - pi x 10^2 x 10 - 6 x pi x 2^2 x 10 mm3; saved, reloaded and edited', async ({ page }) => {
   const errors = await open(page);
   await makeBlock(page);
-  await makePointSketchAt(page, [[-16, 0], [0, 0]]);
+  // One sketch per hole: a new hole starts with the points of the sketch just finished, so each hole has one point.
+  await makePointSketchAt(page, [[-16, 0]]);
   await holeAt(page, [-16, 0, 0], { diameter: '4 mm' });
+  await makePointSketchAt(page, [[0, 0]]);
   await holeAt(page, [0, 0, 0], { diameter: '20 mm' });
   await expectVolume(page, BLOCK_VOLUME - WALL_VOLUME - SATELLITE_VOLUME);
 
