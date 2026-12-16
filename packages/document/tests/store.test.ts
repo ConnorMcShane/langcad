@@ -75,12 +75,13 @@ describe('document store: preview, commit and discard', () => {
     const { kernel, store } = newStore();
     await store.apply('seed', 'user', (d) => renameFeature(d, 'f5', 'Body B'));
     const committed = store.result!;
+    const revisionBefore = store.revision;
     const p = await store.preview('AI: thicker', 'ai', (d) => setParameterExpr(d, 'pD', '20 mm'));
     expect(p).not.toBeNull();
     expect(p!.run.current.dryRun).toBe(true);
     expect(p!.run.viewport!.generation).toBe(committed.current.generation);
     expect(store.document).not.toBe(p!.document);
-    expect(store.revision).toBe(1);
+    expect(store.revision).toBe(revisionBefore);
     expect(store.pendingPreview?.id).toBe(p!.id);
     expect(kernel.calls.length).toBeGreaterThan(0);
   });

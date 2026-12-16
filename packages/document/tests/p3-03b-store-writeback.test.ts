@@ -83,7 +83,7 @@ describe('P3-03b persistence: a parameter edit stores the solved sketch', () => 
     const solver = new CountingSolver(new FakeSolver());
     const store = new DocumentStore({ kernel: new FakeKernel(), solver, document: emptyDocument('doc-p3-03b-first', 'first') });
     await store.apply('Add plate', 'user', () => plateWithSizedHole('gap'));
-    expect(solver.calls).toBe(2);
+    expect(solver.calls).toBe(1);
     expect(Math.abs(at(store.document, 'hc').x - -15)).toBeGreaterThan(1e-3);
     const again = (await new Regenerator({ kernel: new FakeKernel(), solver: new FakeSolver() }).regenerate(store.document, { generation: 1 })).current.sketches.get('s1')!.points;
     expect(Math.abs(again.hc!.x - at(store.document, 'hc').x)).toBeLessThan(1e-6);
@@ -123,13 +123,33 @@ describe('P3-03b persistence: a parameter edit stores the solved sketch', () => 
     expect(run?.current.status).toBe('failed');
   });
 
-  it('an edit on a document with a sketch solves it twice: the write-back dry run, then the commit', async () => {
+  it('an edit on a document with a sketch solves the sketch once: the commit, whose solution is written into the same step', async () => {
     const solver = new CountingSolver(new FakeSolver());
     const store = new DocumentStore({ kernel: new FakeKernel(), solver, document: plateWithSizedHole('gap') });
     await store.load(serializeProject(plateWithSizedHole('gap'), '2026-01-01T00:00:00.000Z'));
     solver.calls = 0;
     await store.apply('Set gap', 'user', setGap('20 mm'));
-    expect(solver.calls).toBe(2);
+    expect(solver.calls).toBe(1);
+  });
+
+  it('the edit is committed before its solve finishes: the parameter is changed at once', async () => {
+    const store = await opened(plateWithSizedHole('gap'));
+    const pending = store.apply('Set gap', 'user', setGap('20 mm'));
+    expect(store.document.parameters.find((p) => p.name === 'gap')?.expr).toBe('20 mm');
+    await pending;
+  });
+
+  it('after the solve, the write-back is one undo step: undo returns the 12 mm shape', async () => {
+    const store = await opened(plateWithSizedHole('gap'));
+    const before = at(store.document, 'hc').x;
+    await store.apply('Set gap', 'user', setGap('20 mm'));
+    expect(Math.abs(at(store.document, 'hc').x - before)).toBeGreaterThan(1e-3);
+    await store.undo();
+    expect(store.document.parameters.find((p) => p.name === 'gap')?.expr).toBe('12 mm');
+    expect(store.undoLabels()).toHaveLength(0);
+    expect(store.canRedo).toBe(true);
+    await store.redo();
+    expect(store.document.parameters.find((p) => p.name === 'gap')?.expr).toBe('20 mm');
   });
 
   it('the gap 12 -> 20 with the sketch closed: the stored plate keeps its corners and the hole sits 20 mm from the edge', async () => {

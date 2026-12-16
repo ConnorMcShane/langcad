@@ -76,6 +76,21 @@ export class DocumentHistory<T extends object> {
     this.future = [];
   }
 
+  /**
+   * Rewrites the result of the last transaction as one step: the document it stores becomes `recipe` applied to the state
+   * before it, so one undo still returns to that state. Refuses (false) when the given transaction is no longer the last.
+   */
+  amendLast(transaction: Transaction, recipe: (draft: Draft<T>) => void): boolean {
+    const last = this.past[this.past.length - 1];
+    if (!last || last !== transaction) return false;
+    const base = applyPatches(this.current, last.inverse as Patch[]);
+    const [next, forward, inverse] = produceWithPatches(base, recipe);
+    if (forward.length === 0) return false;
+    this.past[this.past.length - 1] = { ...last, forward, inverse };
+    this.current = next;
+    return true;
+  }
+
   undo(): Transaction | null {
     const t = this.past.pop();
     if (!t) return null;
