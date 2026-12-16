@@ -23,6 +23,9 @@ interface StudioHook {
 }
 type HookWindow = { __sketchMode: SketchModeHook; __sketchStudio: StudioHook };
 
+// The mission's real-app size: 1280 px wide.
+test.use({ viewport: { width: 1280, height: 800 } });
+
 const RECT_VOLUME = (w: number, h: number, depth: number) => w * h * depth;
 
 async function open(page: Page): Promise<string[]> {
