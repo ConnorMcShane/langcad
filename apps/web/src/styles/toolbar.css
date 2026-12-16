@@ -255,6 +255,12 @@
   opacity: 0.45;
 }
 
+/* The plane dialog's pick button: a full-width button under its base list. */
+.dialog-box .plane-pick {
+  margin-top: 6px;
+  align-self: flex-start;
+}
+
 /* The box lets clicks through to the viewport wherever it has no control, so the model under it can still be picked.
    Its buttons, fields and labels take the pointer as usual. */
 .dialog-box {

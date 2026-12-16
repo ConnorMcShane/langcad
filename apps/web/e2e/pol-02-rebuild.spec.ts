@@ -28,6 +28,23 @@ test('a saved part that is rebuilt after a reload is never shown as empty beside
       window.localStorage.setItem('sketch-studio-3d.workspace.v1', JSON.stringify({ state: { theme: 'dark' }, version: 0 }));
       window.sessionStorage.setItem('pol-02-rebuild-init', '1');
     }
+    // Every change of the view is recorded as it happens, so no state between two samples can be missed.
+    document.addEventListener('DOMContentLoaded', () => {
+      const w = window as unknown as { __viewLog: Record<string, unknown>[] };
+      w.__viewLog = [];
+      const record = () => {
+        const sk = (window as unknown as { __sketchStudio?: { bodies(): Record<string, unknown> } }).__sketchStudio;
+        w.__viewLog.push({
+          t: performance.now(),
+          empty: Array.from(document.querySelectorAll('.viewport-empty-title')).some((el) => (el.textContent ?? '').includes('Empty part')),
+          rebuilding: document.querySelector('[data-testid="viewport-rebuilding"]') !== null,
+          rows: document.querySelectorAll('[data-testid^="feature-row-"]').length,
+          bodies: sk ? Object.keys(sk.bodies()).length : 0,
+        });
+      };
+      new MutationObserver(record).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+      record();
+    });
   });
   await page.goto('/');
   await expect(page.getByTestId('sketch-start')).toBeEnabled();
@@ -57,20 +74,14 @@ test('a saved part that is rebuilt after a reload is never shown as empty beside
   await page.reload();
   await expect(page.getByTestId('project-name')).toBeVisible();
 
-  // Sample the view while it rebuilds: the "Empty part" text must not show beside the feature rows.
-  const samples: { empty: boolean; rows: number; rebuilding: boolean }[] = [];
-  for (let i = 0; i < 25; i++) {
-    samples.push(
-      await page.evaluate(() => ({
-        empty: Array.from(document.querySelectorAll('.viewport-empty-title')).some((el) => (el.textContent ?? '').includes('Empty part')),
-        rows: document.querySelectorAll('[data-testid^="feature-row-"]').length,
-        rebuilding: document.querySelector('[data-testid="viewport-rebuilding"]') !== null,
-      })),
-    );
-    await page.waitForTimeout(120);
-  }
-  expect(samples.filter((s) => s.empty && s.rows > 0)).toEqual([]);
-  expect(samples.some((s) => s.rebuilding)).toBe(true);
+  // The view's changes, as recorded: the "Empty part" text is never shown beside a full feature list, and the rebuilding
+  // text stays until the bodies are on screen (no moment with neither).
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await expect.poll(() => page.evaluate(() => Object.keys((window as unknown as { __sketchStudio: { bodies(): object } }).__sketchStudio.bodies()).length), { timeout: 90_000 }).toBeGreaterThan(0);
+  const log = await page.evaluate(() => (window as unknown as { __viewLog: { empty: boolean; rebuilding: boolean; rows: number; bodies: number }[] }).__viewLog);
+  expect(log.filter((s) => s.empty && s.rows > 0)).toEqual([]);
+  expect(log.some((s) => s.rebuilding)).toBe(true);
+  expect(log.filter((s) => s.rows > 0 && !s.rebuilding && s.bodies === 0)).toEqual([]);
 
   // Back to full speed: the block is built and the rebuilding text goes away.
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });

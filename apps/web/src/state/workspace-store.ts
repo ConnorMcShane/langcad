@@ -22,6 +22,9 @@ export type OriginPlanesMode = 'auto' | 'show' | 'hide';
 /** `method` picks the method of a split tool: a circular pattern, for example. */
 export type FeatureDialogState =
   | { readonly mode: 'create'; readonly kind: 'extrude' | 'revolve' | 'fillet' | 'chamfer' | 'shell' | 'hole' | 'pattern' | 'mirror'; readonly method?: 'linear' | 'circular' } | { readonly mode: 'edit'; readonly featureId: string };
+/** The offset-plane dialog: a new plane, or an existing offset plane by its feature id. */
+export type PlaneDialogState = { readonly mode: 'create' } | { readonly mode: 'edit'; readonly featureId: string };
+
 /** What a click in the viewport adds to the selection while a dialog waits for picks. */
 export type PickKind = 'edge' | 'face';
 
@@ -75,6 +78,8 @@ export interface WorkspaceState {
   originPlanes: OriginPlanesMode;
   /** Transient. The feature dialog in the left panel, or null. */
   featureDialog: FeatureDialogState | null;
+  /** Transient. The offset-plane dialog: a new plane, or the edit of one. Its own dialog, not a feature dialog. */
+  planeDialog: PlaneDialogState | null;
   /** Transient. While a dialog waits for picks, the kind of item a viewport click adds. Null otherwise. */
   pickKind: PickKind | null;
   /**
@@ -116,6 +121,7 @@ export interface WorkspaceActions {
   setShortcutsOpen(open: boolean): void;
   setOriginPlanes(mode: OriginPlanesMode): void;
   setFeatureDialog(dialog: FeatureDialogState | null): void;
+  setPlaneDialog(dialog: PlaneDialogState | null): void;
   setPickKind(kind: PickKind | null): void;
   /** Replaces the selection with the given items, in order. */
   selectItems(items: readonly SelectionItem[]): void;
@@ -166,6 +172,7 @@ export function initialWorkspaceState(): WorkspaceState {
     shortcutsOpen: false,
     originPlanes: 'auto',
     featureDialog: null,
+    planeDialog: null,
     pickKind: null,
     dialogPicks: [],
     dialogResultShown: false,
@@ -244,6 +251,7 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
               ? { featureDialog, pickKind: null, dialogPicks: [], dialogResultShown: false }
               : { featureDialog, pickKind: s.pickKind },
           ),
+        setPlaneDialog: (planeDialog) => set({ planeDialog }),
         setPickKind: (pickKind) => set({ pickKind }),
         selectItems: (items) => set({ selection: [...items] }),
         togglePick: (pick) =>
