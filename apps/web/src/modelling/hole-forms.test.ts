@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDocument, type HoleFeature, type ModelDocument } from '@cad/document';
 import { buildHole, defaultHoleDraft, draftFromHole, headValuesFor, holeFieldOf, screwDiameter, screwOf, type HoleDraft } from './hole-forms';
-import { SCREW_HEADS, SCREW_HEAD_SOURCE } from './screw-heads';
+import { SCREW_HEADS, SCREW_HEAD_SOURCE, socketHeadWidthOf } from './screw-heads';
 import type { BuildContext } from './feature-forms';
 import { CUSTOM_SIZE } from './hole-forms';
 
@@ -93,23 +93,35 @@ describe('holeFieldOf', () => {
 });
 
 describe('screw head tables', () => {
-  it('takes the socket head diameter and height for a counterbore, and the 90 deg countersunk head for a countersink', () => {
-    expect(headValuesFor('M5', 'counterbore')).toEqual({ headDiameter: '8.5 mm', headDepth: '5 mm' });
-    expect(headValuesFor('M5', 'countersink')).toEqual({ headDiameter: '10 mm', headAngle: '90 deg' });
+  it('takes the countersink diameter from ISO 10642 for a countersink; a counterbore has no table value, so the user types it', () => {
+    expect(headValuesFor('M5', 'countersink')).toEqual({ headDiameter: '11.2 mm', headAngle: '90 deg' });
+    expect(headValuesFor('M5', 'counterbore')).toEqual({ headDiameter: '', headDepth: '' });
+    expect(headValuesFor('M2', 'countersink')).toEqual({ headDiameter: '', headAngle: '90 deg' });
     expect(headValuesFor('M5', 'simple')).toBeUndefined();
     expect(headValuesFor(CUSTOM_SIZE, 'counterbore')).toBeUndefined();
   });
 
-  it('has the nine sizes M2 to M12 and names its source', () => {
+  it('gives the ISO 4762 socket head width of M3 to M12, and none for M2 or M2.5', () => {
+    expect(socketHeadWidthOf('M3')).toBe(5.5);
+    expect(socketHeadWidthOf('M5')).toBe(8.5);
+    expect(socketHeadWidthOf('M12')).toBe(18);
+    expect(socketHeadWidthOf('M2')).toBeUndefined();
+    expect(socketHeadWidthOf('M2.5')).toBeUndefined();
+  });
+
+  it('names its source, which is one reference, and lists the sizes it covers', () => {
     expect(Object.keys(SCREW_HEADS)).toEqual(['M2', 'M2.5', 'M3', 'M4', 'M5', 'M6', 'M8', 'M10', 'M12']);
-    expect(SCREW_HEAD_SOURCE).toMatch(/iso4762def\.csv/);
-    expect(SCREW_HEAD_SOURCE).toMatch(/iso10642def\.csv/);
+    expect(SCREW_HEAD_SOURCE).toMatch(/Roymech/);
+    expect(SCREW_HEAD_SOURCE).toMatch(/cap_screws\.htm/);
+    expect(SCREW_HEAD_SOURCE).not.toMatch(/FreeCAD/);
   });
 
   it('reads a stored head as by hand only when it differs from the screw size table', () => {
     const base: HoleFeature = { id: 'h1', name: 'H', kind: 'hole', suppressed: false, target: 'b', sketchId: 's', points: ['p'], diameter: { expr: '5.5 mm' }, depth: { kind: 'through' } };
-    expect(draftFromHole({ ...base, head: { kind: 'counterbore', diameter: { expr: '8.5 mm' }, depth: { expr: '5 mm' } } }).headByHand).toBe(false);
-    expect(draftFromHole({ ...base, head: { kind: 'counterbore', diameter: { expr: '9.5 mm' }, depth: { expr: '5 mm' } } }).headByHand).toBe(true);
+    expect(draftFromHole({ ...base, head: { kind: 'countersink', diameter: { expr: '11.2 mm' }, angleDeg: { expr: '90 deg' } } }).headByHand).toBe(false);
+    expect(draftFromHole({ ...base, head: { kind: 'countersink', diameter: { expr: '12 mm' }, angleDeg: { expr: '90 deg' } } }).headByHand).toBe(true);
+    // A counterbore has no table value to differ from, so it is never by hand.
+    expect(draftFromHole({ ...base, head: { kind: 'counterbore', diameter: { expr: '9.5 mm' }, depth: { expr: '5 mm' } } }).headByHand).toBe(false);
     expect(draftFromHole(base).headByHand).toBe(false);
   });
 });

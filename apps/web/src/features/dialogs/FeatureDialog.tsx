@@ -167,6 +167,30 @@ function dialogKindLabel(kind: DialogKind): string {
   return featureKindLabel(kind);
 }
 
+/**
+ * An edited pattern or mirror keeps the picks it stored: an edge or round face for the axis, a flat face for the plane. They
+ * are found again on the input body, so OK and a count change need no new pick.
+ */
+function restoreStoredPicks(
+  original: Feature | null,
+  setSlotPicks: (slot: 'seeds' | 'axis' | 'plane', list: readonly TopoPick[]) => void,
+  setAxisKind: (k: 'edge' | 'face') => void,
+): void {
+  if (!original || original.kind !== 'pattern') return;
+  const spec = original.spec;
+  if (spec.type === 'mirror') {
+    if (spec.plane.kind === 'face') setSlotPicks('plane', modelling.inputPicksFor('face', [spec.plane.face]));
+    return;
+  }
+  if (spec.axis.kind === 'edge') {
+    setSlotPicks('axis', modelling.inputPicksFor('edge', [spec.axis.edge]));
+    setAxisKind('edge');
+  } else if (spec.axis.kind === 'cylinder') {
+    setSlotPicks('axis', modelling.inputPicksFor('face', [spec.axis.face]));
+    setAxisKind('face');
+  }
+}
+
 /** The origin planes in the feature list, by row id. */
 const ORIGIN_PLANE_ROWS: Readonly<Record<string, 'XY' | 'XZ' | 'YZ'>> = { 'plane-xy': 'XY', 'plane-xz': 'XZ', 'plane-yz': 'YZ' };
 
@@ -191,7 +215,10 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   const [input, setInput] = useState<InputState>(pick ? { status: 'loading' } : { status: 'ready' });
   // A feature that picks shows its input body first, so its picks can be made on the body they refer to. The result
   // is one click away and is what OK applies.
-  const [resultView, setResultView] = useState(false);
+  // A pattern or a mirror opens on its result, so the copies are seen as the fields are set. Its picks are made on the
+  // input: starting a pick switches to it.
+  const repeatKind = session.kind === 'pattern' || session.kind === 'mirror';
+  const [resultView, setResultView] = useState(repeatKind);
   const showResult = pick ? resultView : true;
   const dialogPicks = useWorkspace((s) => s.dialogPicks);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -202,8 +229,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   const env = useMemo(() => envFromValues(doc, paramValues), [doc, paramValues]);
   // A pattern or a mirror has three pick slots, seeds (faces), axis and plane (see pick-slots.ts). Other dialogs pick into the
   // store's one list, filtered by the kind they need.
-  const repeatKind = session.kind === 'pattern' || session.kind === 'mirror';
-  const slots = usePickSlots('seeds');
+  const slots = usePickSlots('seeds', { onPick: () => setResultView(true) });
   const [axisKind, setAxisKind] = useState<'edge' | 'face'>('edge');
   const picks: TopoPick[] = useMemo(() => (pick && !repeatKind ? dialogPicks.filter((p) => p.kind === pick) : []), [pick, repeatKind, dialogPicks]);
   const geomOf = (p: TopoPick): string => modelling.inputTopoRef(p.bodyId, p.kind, p.key)?.fingerprint.geom ?? '';
@@ -241,6 +267,12 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
       }
       const refs = original && 'openFaces' in original ? original.openFaces : original && 'edges' in original ? original.edges : [];
       workspaceStore.getState().setDialogPicks(modelling.inputPicksFor(pick, refs));
+      restoreStoredPicks(original, slots.setSlotPicks, setAxisKind);
+      // Loading the input switches the view to it; a repeat dialog opens on its result, so the copies are seen.
+      if (repeatKind) {
+        workspaceStore.getState().setDialogResultShown(true);
+        modelling.setResultShown(true);
+      }
       setInput({ status: 'ready' });
     });
     return () => {
@@ -319,6 +351,10 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     slots.setSlotPicks('seeds', slots.picks.seeds.filter((p) => featureOfFace(p) !== id));
   };
   const repeatProps: RepeatProps = {
+    onPickFaces: () => {
+      setResultView(false);
+      slots.enter('seeds', 'face');
+    },
     chosen: new Set(listSeeds),
     faceFeatures: new Set(faceFeatureIds),
     onToggle: toggleFeature,
@@ -503,7 +539,10 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
             axisPick={axisPickView}
             axisPicking={slots.slot === 'axis'}
             axisKind={axisKind}
-            onAxisPicking={(v) => slots.enter(v ? 'axis' : 'seeds', v ? axisKind : 'face')}
+            onAxisPicking={(v) => {
+              if (v) setResultView(false);
+              slots.enter(v ? 'axis' : 'seeds', v ? axisKind : 'face');
+            }}
             onAxisKind={(k) => {
               setAxisKind(k);
               slots.setSlotPicks('axis', []);
@@ -524,7 +563,10 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
             repeat={repeatProps}
             planeLabel={planePickTop ? `Face ${planePickTop.index + 1} on ${bodyName(doc, planePickTop.bodyId)}` : null}
             planePicking={slots.slot === 'plane'}
-            onPlanePicking={(v) => slots.enter(v ? 'plane' : 'seeds', 'face')}
+            onPlanePicking={(v) => {
+              if (v) setResultView(false);
+              slots.enter(v ? 'plane' : 'seeds', 'face');
+            }}
           />
         ) : null}
         {draft.kind === 'shell' ? (

@@ -182,7 +182,7 @@ test('four M5 normal holes from sketch points, picked in the view: 8000 - 4 x pi
   expect(errors).toEqual([]);
 });
 
-test('a counterbore on two M5 points takes the M5 socket head: 8000 - 2 x (pi x 4.25^2 x 5 + pi x 2.75^2 x 5) mm3', async ({ page }) => {
+test('a counterbore typed by the user, 9 mm by 5 mm, on two M5 points: 8000 - 2 x (pi x 4.5^2 x 5 + pi x 2.75^2 x 5) mm3', async ({ page }) => {
   const errors = await open(page);
   await makeBlock(page);
   await makePointSketch(page);
@@ -197,15 +197,17 @@ test('a counterbore on two M5 points takes the M5 socket head: 8000 - 2 x (pi x 
   await clickWorld(page, [12, -4, 0]);
   await expect(page.getByTestId('hole-points-count')).toHaveText('(2 picked)');
   await page.getByTestId('field-hole-head').selectOption('counterbore');
-  // ISO 4762 M5 socket head: 8.5 mm across, 5 mm high. The head sits flush, so that is the counterbore.
-  await expect(page.getByTestId('field-head-diameter')).toHaveValue('8.5 mm');
-  await expect(page.getByTestId('field-head-depth')).toHaveValue('5 mm');
-  await expect(page.getByTestId('hole-head-table')).toBeVisible();
+  // No reference gives a counterbore, so the user types it. The M5 socket head is 8.5 mm across, so 9 mm is wider.
+  await expect(page.getByTestId('field-head-diameter')).toHaveValue('');
+  await expect(page.getByTestId('hole-head-counterbore-note')).toContainText('8.5 mm');
+  await page.getByTestId('field-head-diameter').fill('9 mm');
+  await page.getByTestId('field-head-depth').fill('5 mm');
+  await expect(page.getByTestId('hole-head-table')).toHaveCount(0);
   await expect(page.getByTestId('dialog-status')).toContainText('Preview builds');
   await page.getByTestId('dialog-ok').click();
   await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
   await waitIdle(page);
-  const removed = 2 * (Math.PI * 4.25 * 4.25 * 5 + Math.PI * 2.75 * 2.75 * 5);
+  const removed = 2 * (Math.PI * 4.5 * 4.5 * 5 + Math.PI * 2.75 * 2.75 * 5);
   const volume = (await bodyVolumes(page))[0]!;
   expect(Math.abs(volume - (BLOCK_VOLUME - removed)) / volume).toBeLessThan(0.001);
   await page.screenshot({ path: SHOTS + 'hole-counterbore.png' });
@@ -277,18 +279,19 @@ test('a head typed by hand is kept when the screw size changes, and the reset ta
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await settle(page);
   await page.getByTestId('field-hole-head').selectOption('countersink');
-  await expect(page.getByTestId('field-head-diameter')).toHaveValue('10 mm');
+  // ISO 10642 M5: the maximum cone diameter is 11.2 mm, at 90 deg.
+  await expect(page.getByTestId('field-head-diameter')).toHaveValue('11.2 mm');
   await expect(page.getByTestId('field-head-angle')).toHaveValue('90 deg');
-  // Typed by hand: 11 mm. Changing the screw size to M6 must not overwrite it, and must say so.
-  await page.getByTestId('field-head-diameter').fill('11 mm');
+  // Typed by hand: 12 mm. Changing the screw size to M6 must not overwrite it, and must say so.
+  await page.getByTestId('field-head-diameter').fill('12 mm');
   await page.getByTestId('field-hole-size').selectOption('M6');
-  await expect(page.getByTestId('field-head-diameter')).toHaveValue('11 mm');
+  await expect(page.getByTestId('field-head-diameter')).toHaveValue('12 mm');
   await expect(page.getByTestId('field-diameter')).toHaveValue('6.6 mm');
   await expect(page.getByTestId('hole-head-by-hand')).toContainText('Head typed by hand');
   await page.screenshot({ path: SHOTS + 'hole-head-by-hand.png' });
-  // The reset gives the M6 countersink: ISO 10642 M6, 12 mm.
+  // The reset gives the M6 countersink: ISO 10642 M6 maximum cone diameter, 13.44 mm.
   await page.getByTestId('hole-head-reset').click();
-  await expect(page.getByTestId('field-head-diameter')).toHaveValue('12 mm');
+  await expect(page.getByTestId('field-head-diameter')).toHaveValue('13.44 mm');
   await expect(page.getByTestId('hole-head-by-hand')).toHaveCount(0);
   await page.getByTestId('dialog-cancel').click();
   await expect(page.getByTestId('feature-dialog')).toHaveCount(0);

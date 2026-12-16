@@ -6,6 +6,7 @@
 import { useEffect } from 'react';
 import { ANGLE, ISO_METRIC_HOLES, LENGTH, type Env, type Id, type ModelDocument, type SketchOutput } from '@cad/document';
 import { HOLE_FITS, CUSTOM_SIZE, headValuesFor, screwDiameter, type HoleDraft, type HoleFit, type HoleHeadKind } from '../../modelling/hole-forms';
+import { countersinkOf, socketHeadWidthOf } from '../../modelling/screw-heads';
 import type { FieldErrors } from '../../modelling/feature-forms';
 import { pointPickStore, type PointRef } from '../../sketch-points/point-pick';
 import { separatePoints } from '../../sketch-points/separate-points';
@@ -111,7 +112,14 @@ export function HoleFields(props: HoleFieldsProps) {
   // Typing a head value keeps it: a later screw size does not overwrite it, and the note says so.
   const typeHead = (patch: Partial<HoleDraft>) => update({ ...patch, headByHand: true });
   const resetHead = () => update({ ...(headValuesFor(draft.size, draft.head) ?? {}), headByHand: false });
-  const tableHead = screw && draft.head !== 'simple' ? headValuesFor(draft.size, draft.head) : undefined;
+  // Only a countersink has a table value. A counterbore has none: the user types it, with the socket head width beside it.
+  const tableHead = screw && draft.head === 'countersink' ? countersinkOf(draft.size) : undefined;
+  const headWidth = screw ? socketHeadWidthOf(draft.size) : undefined;
+  const counterboreNote = !screw
+    ? 'Custom size: type the counterbore diameter and depth.'
+    : headWidth !== undefined
+      ? `No reference gives this counterbore: type its diameter and depth. The ${draft.size} socket head is ${headWidth} mm across, so the counterbore must be wider.`
+      : `No reference gives this counterbore, or the ${draft.size} head width: type the diameter and depth.`;
   const setFit = (fit: HoleFit) => {
     const dia = screwDiameter(draft.size, fit);
     update({ fit, ...(dia !== undefined ? { diameter: dia } : {}) });
@@ -244,6 +252,9 @@ export function HoleFields(props: HoleFieldsProps) {
           <>
             <ScalarField label="Counterbore diameter" testId="field-head-diameter" text={draft.headDiameter} dim={LENGTH} env={env} error={errors.headDiameter ?? issueFor('headDiameter')} onChange={(v) => typeHead({ headDiameter: v })} />
             <ScalarField label="Counterbore depth" testId="field-head-depth" text={draft.headDepth} dim={LENGTH} env={env} error={errors.headDepth ?? issueFor('headDepth')} onChange={(v) => typeHead({ headDepth: v })} />
+            <p className="field-hint" data-testid="hole-head-counterbore-note">
+              {counterboreNote}
+            </p>
           </>
         ) : null}
         {draft.head === 'countersink' ? (
@@ -257,19 +268,24 @@ export function HoleFields(props: HoleFieldsProps) {
             Custom diameter: type the head sizes. A screw size fills them in from its table.
           </p>
         ) : null}
-        {draft.head !== 'simple' && draft.headByHand && tableHead ? (
+        {draft.head === 'countersink' && draft.size !== CUSTOM_SIZE && !tableHead ? (
+          <p className="field-hint" data-testid="hole-head-no-table">
+            No reference gives the countersink for {draft.size}: type its diameter.
+          </p>
+        ) : null}
+        {draft.head === 'countersink' && draft.headByHand && tableHead ? (
           <div className="hole-head-note" data-testid="hole-head-by-hand">
             <p className="field-hint">
-              Head typed by hand. {draft.size} would give {draft.head === 'counterbore' ? `${tableHead.headDiameter} by ${tableHead.headDepth}` : `${tableHead.headDiameter} at ${tableHead.headAngle}`}, and the screw size does not change what you typed.
+              Head typed by hand. {draft.size} would give {tableHead.diameter} at {tableHead.angle}, and the screw size does not change what you typed.
             </p>
             <button type="button" className="link-button" data-testid="hole-head-reset" onClick={resetHead}>
               Use the {draft.size} head
             </button>
           </div>
         ) : null}
-        {draft.head !== 'simple' && !draft.headByHand && tableHead ? (
+        {draft.head === 'countersink' && !draft.headByHand && tableHead ? (
           <p className="field-hint" data-testid="hole-head-table">
-            From the {draft.size} screw head table{draft.head === 'counterbore' ? ': the head sits flush' : ': 90 deg countersunk head'}. Type a value to set it by hand.
+            From the {draft.size} countersink in ISO 10642 (maximum cone diameter): 90 deg. Type a value to set it by hand.
           </p>
         ) : null}
       </fieldset>

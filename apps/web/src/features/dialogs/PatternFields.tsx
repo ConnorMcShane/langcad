@@ -21,6 +21,8 @@ export interface EngineIssue {
 
 /** What the repeat part shows and asks for. The dialog derives the seeds from the list and the picked faces. */
 export interface RepeatProps {
+  /** Starts picking faces in the view: the input is shown, and a click on a face adds its feature. */
+  readonly onPickFaces: () => void;
   /** Features ticked in the list. */
   readonly chosen: ReadonlySet<Id>;
   /** Features the picked faces belong to (they show as ticked too). */
@@ -47,6 +49,11 @@ export function RepeatFields(props: RepeatProps & { whole: boolean; onWhole: (v:
           <p className="field-hint" data-testid="repeat-hint">
             Tick the features in the list, or click a face of each one in the view. A feature is added with its faces.
           </p>
+          <div className="dialog-row">
+            <button type="button" className="btn" data-testid="repeat-pick-faces" onClick={props.onPickFaces}>
+              Pick faces in the view
+            </button>
+          </div>
           {rows.length === 0 ? (
             <p className="field-hint" data-testid="repeat-empty">
               Only holes and extrudes can be repeated, and there are none yet. Make one first, or choose Whole part.

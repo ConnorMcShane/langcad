@@ -1,0 +1,166 @@
+// Shared helpers for the pattern browser specs (P4-02). Real mouse clicks; volumes are read from the body on screen.
+
+import { expect, type ConsoleMessage, type Page } from '@playwright/test';
+import { settleCamera } from './camera-wait';
+
+export type Pt = { x: number; y: number };
+export interface StudioHook {
+  viewport(): { animating: boolean };
+  bodies(): Record<string, { volume: number; bounds: { min: number[]; max: number[] } }>;
+  project(p: [number, number, number]): Pt;
+  modelling(): { status: string; busy: boolean; document: { features: { id: string; name: string; kind: string }[] }; canUndo: boolean; canRedo: boolean };
+}
+export interface SketchModeHook {
+  planeToPixel(p: Pt): Pt | null;
+}
+export interface LocalWindow {
+  __sketchStudio: StudioHook;
+  __sketchMode: SketchModeHook;
+}
+
+export const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p402/';
+
+/** The block: 60 x 60 mm, 10 mm high. A ring of eight holes fits inside it. */
+export const BLOCK_VOLUME = 60 * 60 * 10;
+/** The volume one M5 normal hole (5.5 mm, the clearance) takes out of 10 mm: pi d^2 t / 4. */
+export const HOLE_VOLUME = (Math.PI * 5.5 * 5.5 * 10) / 4;
+/** A blind 12 mm hole, 3 mm deep from the top: pi x 6^2 x 3 mm3. The depth keeps its floor in view from the default camera. */
+export const BLIND_12_VOLUME = Math.PI * 6 * 6 * 3;
+
+export async function open(page: Page, theme: 'dark' | 'light' = 'dark'): Promise<string[]> {
+  const errors: string[] = [];
+  page.on('console', (msg: ConsoleMessage) => {
+    if (msg.type() !== 'error' && msg.type() !== 'warning') return;
+    if (/GL Driver Message/.test(msg.text())) return;
+    errors.push(`${msg.type()}: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript((t) => {
+    if (!window.sessionStorage.getItem('patterns-1280-init')) {
+      window.localStorage.clear();
+      window.localStorage.setItem('sketch-studio-3d.workspace.v1', JSON.stringify({ state: { theme: t }, version: 0 }));
+      window.sessionStorage.setItem('patterns-1280-init', '1');
+    }
+  }, theme);
+  await page.goto('/');
+  await expect(page.getByTestId('viewport-canvas')).toBeVisible();
+  await expect(page.getByTestId('sketch-start')).toBeEnabled();
+  return errors;
+}
+
+export async function clickPlane(page: Page, p: Pt): Promise<void> {
+  const px = await page.evaluate((q) => (window as unknown as LocalWindow).__sketchMode.planeToPixel(q), p);
+  if (!px) throw new Error('the sketch is not open');
+  await page.mouse.move(px.x, px.y);
+  await page.mouse.down();
+  await page.mouse.up();
+}
+
+/** A click on a world point: the canvas position plus the canvas's place in the page. */
+export async function clickWorld(page: Page, p: [number, number, number]): Promise<void> {
+  const box = await page.getByTestId('viewport-canvas').boundingBox();
+  if (!box) throw new Error('no canvas');
+  const c = await page.evaluate((q) => (window as unknown as LocalWindow).__sketchStudio.project(q), p);
+  await page.mouse.move(box.x + c.x, box.y + c.y);
+  await page.mouse.down();
+  await page.mouse.up();
+}
+
+export async function bodyVolumes(page: Page): Promise<number[]> {
+  return page.evaluate(() => Object.values((window as unknown as LocalWindow).__sketchStudio.bodies()).map((b) => b.volume));
+}
+
+/** The body's volume is read from its mesh, so it is compared within 0.1 %, as the holes spec does. */
+export async function expectVolume(page: Page, expected: number): Promise<void> {
+  await expect
+    .poll(async () => {
+      const v = (await bodyVolumes(page))[0] ?? 0;
+      return Math.abs(v - expected) / expected;
+    })
+    .toBeLessThan(0.001);
+}
+
+export async function waitIdle(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => (window as unknown as LocalWindow).__sketchStudio.modelling().busy)).toBe(false);
+}
+
+/** A 60 x 60 mm block from a rectangle on the Top plane, extruded 10 mm with real clicks. */
+export async function makeBlock(page: Page): Promise<void> {
+  await page.getByTestId('sketch-start').click();
+  await page.getByTestId('tree-plane-xy').click();
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  await settleCamera(page);
+  await page.keyboard.press('r');
+  await clickPlane(page, { x: -30, y: -30 });
+  await clickPlane(page, { x: 30, y: 30 });
+  await page.keyboard.press('Escape');
+  await page.getByTestId('sketch-finish').click();
+  await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+  await page.getByTestId('new-extrude').click();
+  await expect(page.getByTestId('feature-dialog')).toBeVisible();
+  await page.getByTestId('field-distance').fill('10 mm');
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await waitIdle(page);
+  await expect.poll(() => bodyVolumes(page).then((v) => v.length)).toBe(1);
+}
+
+/** One point at (-12, -4) on the Top plane, drawn with the Point tool. */
+export async function makePointSketch(page: Page): Promise<void> {
+  await page.getByTestId('sketch-start').click();
+  await page.getByTestId('tree-plane-xy').click();
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  await settleCamera(page);
+  await page.keyboard.press('p');
+  await clickPlane(page, { x: -12, y: -4 });
+  await page.keyboard.press('Escape');
+  await page.getByTestId('sketch-finish').click();
+  await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+}
+
+/** One M5 normal hole at the point, from the 3D view, then the dialog closes. */
+export async function makeHole(page: Page): Promise<void> {
+  await page.getByTestId('new-hole').click();
+  await expect(page.getByTestId('feature-dialog')).toBeVisible();
+  await settleCamera(page);
+  await clickWorld(page, [-12, -4, 0]);
+  await expect(page.getByTestId('hole-points-count')).toHaveText('(1 picked)');
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await waitIdle(page);
+}
+
+
+/** Points at the given (x, y) on the Top plane, drawn with the Point tool. */
+export async function makePointSketchAt(page: Page, points: [number, number][]): Promise<void> {
+  await page.getByTestId('sketch-start').click();
+  await page.getByTestId('tree-plane-xy').click();
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  await settleCamera(page);
+  await page.keyboard.press('p');
+  for (const [x, y] of points) await clickPlane(page, { x, y });
+  await page.keyboard.press('Escape');
+  await page.getByTestId('sketch-finish').click();
+  await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+}
+
+/**
+ * One hole at a sketch point, picked in the view. With a diameter it is a custom diameter; with a blind depth it stops at
+ * that depth from the top, 10 mm down, and otherwise it goes through.
+ */
+export async function holeAt(page: Page, p: [number, number, number], opts: { diameter?: string; blindDepth?: string } = {}): Promise<void> {
+  await page.getByTestId('new-hole').click();
+  await expect(page.getByTestId('feature-dialog')).toBeVisible();
+  await settleCamera(page);
+  await clickWorld(page, p);
+  await expect(page.getByTestId('hole-points-count')).toHaveText('(1 picked)');
+  if (opts.diameter) await page.getByTestId('field-diameter').fill(opts.diameter);
+  if (opts.blindDepth) {
+    await page.getByTestId('field-hole-depth').selectOption('blind');
+    await page.getByTestId('field-hole-depth-value').fill(opts.blindDepth);
+  }
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await waitIdle(page);
+}

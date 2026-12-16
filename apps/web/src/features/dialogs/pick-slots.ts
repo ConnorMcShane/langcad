@@ -25,8 +25,11 @@ function sameList(a: readonly TopoPick[], b: readonly TopoPick[]): boolean {
  * The slots of an open dialog. `enter(slot, kind)` makes a slot the one the viewport picks into, with the given kind of
  * pick. `setSlotPicks` replaces a slot's list (a pick removed from a row, or the list cleared when the kind changes).
  */
-export function usePickSlots(initialSlot: PickSlot) {
+export function usePickSlots(initialSlot: PickSlot, options: { readonly onPick?: () => void } = {}) {
   const dialogPicks = useWorkspace((s) => s.dialogPicks);
+  // A pick that arrives from the viewport (not a change of slot) is reported: the dialog can show its result then.
+  const onPick = useRef(options.onPick);
+  onPick.current = options.onPick;
   const [slot, setSlot] = useState<PickSlot>(initialSlot);
   const slotRef = useRef<PickSlot>(initialSlot);
   const lists = useRef<SlotPicks>({ seeds: [], axis: [], plane: [] });
@@ -35,8 +38,10 @@ export function usePickSlots(initialSlot: PickSlot) {
   // The active slot follows the viewport's picks.
   useEffect(() => {
     const current = slotRef.current;
-    if (sameList(lists.current[current], dialogPicks)) return;
+    const before = lists.current[current];
+    if (sameList(before, dialogPicks)) return;
     lists.current = { ...lists.current, [current]: dialogPicks };
+    if (dialogPicks.length > before.length) onPick.current?.();
     redraw();
   }, [dialogPicks]);
 
