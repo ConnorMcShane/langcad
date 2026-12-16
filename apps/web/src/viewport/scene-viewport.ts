@@ -166,6 +166,8 @@ export class SceneViewport {
   private readonly bodies = new Map<string, BodyRecord>();
   private readonly raycaster = new Raycaster();
   private readonly occluders: OccluderScene = occluderOver(() => this.readyBvhs());
+  /** Distance along a ray to the nearest offset plane it crosses, or null. Set by the offset plane view. */
+  private offsetPlanePick: ((origin: Vec3, dir: Vec3) => number | null) | null = null;
   private readonly scratchForward = new Vector3();
   private readonly ndc = new Vector2();
   private readonly viewProj = new Matrix4();
@@ -404,6 +406,11 @@ export class SceneViewport {
     this.invalidate();
   }
 
+  /** Lets offset planes take a pick from an origin plane behind them. Pass null to detach. */
+  setOffsetPlanePick(fn: ((origin: Vec3, dir: Vec3) => number | null) | null): void {
+    this.offsetPlanePick = fn;
+  }
+
   /** Subscribes to camera frames, used by the DOM view cube. Returns an unsubscribe function. */
   onCameraFrame(listener: (frame: CameraFrame) => void): () => void {
     this.cameraListeners.add(listener);
@@ -540,7 +547,10 @@ export class SceneViewport {
     this.raycaster.near = this.camera.near;
     this.raycaster.far = Infinity;
     const ref = this.origin.pick(this.raycaster);
-    const reference: SelectionItem | null = ref ? { kind: 'reference', id: ref.id as ReferenceId } : null;
+    // An offset plane in front of an origin plane takes the pick: the origin plane is hidden behind it.
+    const offsetDepth = this.offsetPlanePick ? this.offsetPlanePick(o, d) : null;
+    const hiddenByOffset = ref !== null && offsetDepth !== null && offsetDepth < ref.distance;
+    const reference: SelectionItem | null = ref && !hiddenByOffset ? { kind: 'reference', id: ref.id as ReferenceId } : null;
     return choosePick(topo, reference, bodyUnder);
   }
 

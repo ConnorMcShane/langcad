@@ -106,7 +106,7 @@ export function ViewportPane() {
     sketchMode.attach(vp, host);
     const canvas = host.querySelector('canvas');
     const detachRegions = canvas ? attachRegionView(vp, canvas, regionsStore) : () => undefined;
-    const detachPlanes = attachPlaneView(vp, modelling.store, planeVisibility);
+    const detachPlanes = canvas ? attachPlaneView(vp, canvas, modelling.store, planeVisibility, workspaceStore) : () => undefined;
     const detachPoints = canvas ? attachPointView(vp, canvas, pointPickStore, regionsStore) : () => undefined;
     const unsubscribeGrid = vp.onGridSpacing(setGridSpacing);
     setViewport(vp);
