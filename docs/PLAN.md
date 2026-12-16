@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 18:24
+Updated: 2026-12-16 21:20
 
 ## Releases
 
@@ -56,6 +56,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-16 17:29 | Named sizes can change while sketching, and extrudes from a face join or cut by themselves |
 | 2026-12-16 17:53 | Sizes from a hole to an edge, and between parallel lines |
 | 2026-12-16 18:21 | Hole button with screw sizes, and patterns in a line or around an axis |
+| 2026-12-16 21:18 | Trim, extend, and rounded or cut corners in sketches |
 
 ## Features
 
@@ -84,9 +85,9 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Polygon, slot and point | live | R1 | |
 | Construction lines | live | R1 | |
 | Snapping to points and alignment | live | R1 | |
-| Trim and extend | built | R4 | |
+| Trim and extend | live | R4 | |
 | Offset | planned | R4 | |
-| Sketch fillet and chamfer | planned | R4 | |
+| Sketch fillet and chamfer | live | R4 | |
 | Mirror and patterns in a sketch | planned | R4 | |
 | Rounded rectangle and ellipse | planned | R4 | |
 | Spline | planned | R6 | |

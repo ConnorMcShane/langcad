@@ -81,6 +81,7 @@ export class SketchLayer implements ViewportOverlay {
     dashed: LineMaterial;
     dim: LineMaterial;
     preview: LineMaterial;
+    removal: LineMaterial;
     guide: LineMaterial;
   };
   private readonly points: PointsMaterial;
@@ -101,6 +102,7 @@ export class SketchLayer implements ViewportOverlay {
       dashed: mk({ linewidth: 1.4, dashed: true, dashSize: 6, gapSize: 4 }),
       dim: mk({ linewidth: 1 }),
       preview: mk({ linewidth: 2.2 }),
+      removal: mk({ linewidth: 4.2 }),
       guide: mk({ linewidth: 1, dashed: true, dashSize: 5, gapSize: 4 }),
     };
     this.points = new PointsMaterial({ vertexColors: true, size: 6, sizeAttenuation: false, transparent: true, depthTest: false, depthWrite: false });
@@ -174,8 +176,15 @@ export class SketchLayer implements ViewportOverlay {
       const pts = polylineOf(rc.curve);
       for (let i = 0; i + 1 < pts.length; i++) emph.add(pts[i]!, pts[i + 1]!, this.palette.preview);
     }
+    // Pieces that will go: their own colour and weight, so a whole line is never mistaken for the removal.
+    const removal = new SegmentBatch();
+    for (const c of preview.removals ?? []) {
+      const pts = polylineOf(c);
+      for (let i = 0; i + 1 < pts.length; i++) removal.add(pts[i]!, pts[i + 1]!, this.palette.removal);
+    }
     this.addBatch(this.previewGroup, solid, this.materials.preview, false);
     this.addBatch(this.previewGroup, emph, this.materials.emph, false);
+    this.addBatch(this.previewGroup, removal, this.materials.removal, false);
     this.addBatch(this.previewGroup, guide, this.materials.guide, true);
     if (preview.points.length) {
       const pos: number[] = [];

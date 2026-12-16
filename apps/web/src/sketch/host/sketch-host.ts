@@ -14,7 +14,7 @@
 import type { Vec2 } from '../geometry/vec2';
 import type { SizeScope } from '@cad/document';
 import type { SketchPlaneFrame } from '../plane/frame';
-import type { Id, SketchBatch, SketchConstraint, SketchEntity } from '../model/types';
+import type { Id, SketchBatch, SketchConstraint, SketchEdit, SketchEntity } from '../model/types';
 
 /**
  * Solver status of the whole sketch. `unsolved` means no solver is connected, and no state is claimed.
@@ -71,6 +71,10 @@ export interface SketchSnapshot {
   readonly pending: number;
   /** True while a drag frame is shown. Drag frames are not in the document. */
   readonly transient: boolean;
+  /** Whether undo has an edit of this sketch to take back. The toolbar's Undo follows it. */
+  readonly canUndo: boolean;
+  /** Whether redo has an edit of this sketch to put back. */
+  readonly canRedo: boolean;
 }
 
 export type TicketOutcome = { readonly status: 'accepted' } | { readonly status: 'rejected'; readonly error: string };
@@ -106,6 +110,8 @@ export interface SketchHost {
   sizeScope?(): SizeScope;
   /** Deletes entities and constraints as one ticket. Entities that depend on a deleted point go with it. */
   deleteItems(ids: readonly Id[]): SubmitResult;
+  /** Applies a modify edit (trim, extend) as one ticket: one undo step however many pieces it touches. */
+  applyEdit(edit: SketchEdit): SubmitResult;
   setSelection(ids: readonly Id[]): void;
   /** Reverts the last settled edit, as one step. Optional: a host without history leaves it out. */
   undo?(): HostResult;

@@ -19,6 +19,8 @@ export interface SketchPalette {
   readonly construction: number;
   /** Tool preview and the geometry being drawn. */
   readonly preview: number;
+  /** Pieces a tool is about to remove (Trim). Red in both themes, and never used for anything else. */
+  readonly removal: number;
   /** Dashed inference lines. */
   readonly guide: number;
   /** Dimension lines and extension lines. */
@@ -42,6 +44,7 @@ export const SKETCH_PALETTES: Record<Theme, SketchPalette> = {
     hover: 0x9fd0ff,
     construction: 0x7d8799,
     preview: 0x9fd0ff,
+    removal: 0xff5c5c,
     guide: 0xf5b642,
     dimension: 0xaab3c2,
     region: 0x5c9bff,
@@ -59,6 +62,7 @@ export const SKETCH_PALETTES: Record<Theme, SketchPalette> = {
     hover: 0x3d8bfd,
     construction: 0x8a94a6,
     preview: 0x1f6feb,
+    removal: 0xd7261e,
     guide: 0xe08a00,
     dimension: 0x4a5466,
     region: 0x1f6feb,
