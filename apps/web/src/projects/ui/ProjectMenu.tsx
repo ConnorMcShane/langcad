@@ -1,11 +1,12 @@
 // The project name, its menu and the save status, at the top of the window. The name is edited in place. The menu is a
 // desktop-style menu: Enter or ArrowDown opens it, the arrow keys move, Escape closes it and returns to the button.
-// Export items (STL, STEP) are not listed yet: they belong to the export mission.
+// Export opens the Export dialog (STL or STEP of the built part).
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
 import { PROJECT_FILE_EXTENSION } from '@cad/config';
 import { modelling } from '../../modelling/runtime';
 import { projects } from '../runtime';
+import { ExportDialog } from '../../export/ui/ExportDialog';
 import { useProjectState, pickProjectFile } from './use-project-state';
 import './projects.css';
 
@@ -36,6 +37,7 @@ export function ProjectMenu() {
   const [draft, setDraft] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [focusIndex, setFocusIndex] = useState(-1);
+  const [exportOpen, setExportOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -48,6 +50,7 @@ export function ProjectMenu() {
     { id: 'save', label: 'Save', keys: SAVE_KEYS, disabled: !writer, title: writer ? undefined : 'This tab does not hold the project, so it cannot save it.', run: () => void projects.save() },
     { id: 'copy', label: 'Make a copy', disabled: !storageAvailable, run: () => void projects.makeCopy() },
     { id: 'download', label: 'Download project file', run: () => projects.downloadFile() },
+    { id: 'export', label: 'Export…', run: () => setExportOpen(true) },
     { id: 'import', label: 'Open project file…', disabled: !storageAvailable, run: () => pickProjectFile() },
     ...(copyCount > 0 ? [{ id: 'copies', label: `Unsaved copies (${copyCount})…`, run: () => projects.openRecovery() }] : []),
     { id: 'rename', label: 'Rename', run: () => focusName() },
@@ -212,6 +215,14 @@ export function ProjectMenu() {
         {status.text}
       </span>
       {nameError ? <span className="name-error" role="alert">{nameError}</span> : null}
+      {exportOpen ? (
+        <ExportDialog
+          onClose={() => {
+            setExportOpen(false);
+            buttonRef.current?.focus();
+          }}
+        />
+      ) : null}
       <input
         type="file"
         hidden

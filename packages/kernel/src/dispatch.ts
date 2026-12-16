@@ -118,11 +118,17 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
         case 'exportStep':
           value = s.exportStep(job.args[0] as string);
           break;
+        case 'exportStepParts':
+          value = s.exportStepParts(job.args[0] as { token: string; name: string }[], job.args[1] as string);
+          break;
+        case 'exportStlParts':
+          value = s.exportStlParts(job.args[0] as string[], job.args[1] as number, job.args[2] as number | undefined);
+          break;
         case 'importStep':
           value = s.importStep(job.args[0] as string);
           break;
         case 'exportStl':
-          value = s.exportStl(job.args[0] as string, job.args[1] as number);
+          value = s.exportStl(job.args[0] as string, job.args[1] as number, job.args[2] as number | undefined);
           break;
         case 'importStl':
           value = s.importStl(job.args[0] as Uint8Array);

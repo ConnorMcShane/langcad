@@ -13,6 +13,8 @@ export const SESSION_METHODS = [
   'exportStep',
   'importStep',
   'exportStl',
+  'exportStepParts',
+  'exportStlParts',
   'importStl',
 ] as const;
 
