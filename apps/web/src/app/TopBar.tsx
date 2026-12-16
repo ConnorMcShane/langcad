@@ -9,16 +9,12 @@ import { sharingCompany } from '../assistant/store/selectors';
 import { Icon } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 
-/** The document's name, its undo and redo, and the privacy badge. Saving is not built yet, and the title says so. */
+/** The document's name, the privacy badge, theme and help. Undo and redo are on the command toolbar. Saving is not built yet, and the title says so. */
 export function TopBar() {
   const theme = useWorkspace((s) => s.theme);
   const themeCommand = commandById(appCommands, 'appearance.theme');
   const helpCommand = commandById(appCommands, 'help.shortcuts');
-  const undoCommand = commandById(appCommands, 'edit.undo');
-  const redoCommand = commandById(appCommands, 'edit.redo');
   const docName = useStore(modelling.store, (s) => s.document.name);
-  const canUndo = useStore(modelling.store, (s) => s.canUndo);
-  const canRedo = useStore(modelling.store, (s) => s.canRedo);
   const nextTheme = theme === 'dark' ? 'light' : 'dark';
   // Where assistant messages go depends on the selected model. The badge says so, and names the company when it is one.
   // The design sentence stays true only while the assistant cannot see the design. Revisit it when it can (P6-02).
@@ -41,12 +37,6 @@ export function TopBar() {
       </div>
 
       <div className="topbar-actions">
-        <ToolButton label={undoCommand.label} shortcut={undoCommand.shortcut} disabled={!canUndo} onActivate={() => undoCommand.run()} tipSide="below-end" testId="undo-button">
-          <Icon name="undo" />
-        </ToolButton>
-        <ToolButton label={redoCommand.label} shortcut={redoCommand.shortcut} disabled={!canRedo} onActivate={() => redoCommand.run()} tipSide="below-end" testId="redo-button">
-          <Icon name="redo" />
-        </ToolButton>
         <span className="status-chip" title={privacy} data-testid="privacy-badge">
           <span className="status-dot" aria-hidden="true" />
           Local workspace

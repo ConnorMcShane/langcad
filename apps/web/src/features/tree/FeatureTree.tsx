@@ -16,7 +16,8 @@ import { draftFromFeature } from '../../modelling/feature-forms';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
-import { openFeatureDialog, pickKindOf } from '../dialogs/dialog-session';
+import { ContextMenu, type ContextMenuItem } from '../../ui/ContextMenu';
+import { offerListPick, openFeatureDialog, pickKindOf } from '../dialogs/dialog-session';
 import type { DialogKind } from '../../modelling/feature-forms';
 import type { OpResult } from '../../modelling/modelling-controller';
 
@@ -44,7 +45,7 @@ const TONE_CLASS: Record<FeatureRow['status']['tone'], string> = {
   warn: 'is-warn',
 };
 
-export function FeatureTree() {
+export function FeatureTree({ filter = '' }: { filter?: string }) {
   const doc = useStore(modelling.store, (s) => s.document);
   const features = useStore(modelling.store, (s) => s.features);
   const busy = useStore(modelling.store, (s) => s.busy);
@@ -52,6 +53,18 @@ export function FeatureTree() {
   const dialog = useWorkspace((s) => s.featureDialog);
   const featureSelection = useWorkspace((s) => s.featureSelection);
   const rows = useMemo(() => featureRows(doc, features), [doc, features]);
+  const query = filter.trim().toLowerCase();
+  const shownRows = useMemo(
+    () => (query === '' ? rows : rows.filter((r) => r.name.toLowerCase().includes(query) || r.kind.toLowerCase().includes(query))),
+    [rows, query],
+  );
+  // A sketch that a feature uses is dimmed: it is part of that feature now.
+  const usedSketches = useMemo(
+    () => new Set(doc.features.filter((f) => f.kind === 'sketch' && dependencyNames(doc, f.id).dependents.length > 0).map((f) => f.id)),
+    [doc],
+  );
+  const [menu, setMenu] = useState<{ row: FeatureRow; x: number; y: number } | null>(null);
+  const [barDragging, setBarDragging] = useState(false);
   const [confirm, setConfirm] = useState<Id | null>(null);
   const [renaming, setRenaming] = useState<Id | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -77,6 +90,11 @@ export function FeatureTree() {
   const report = (result: OpResult) => setNotice(result.ok ? null : result.message);
 
   const select = (feature: Feature) => {
+    // While a dialog is open, the row offers itself to the dialog. The dialog fills a field or says why not.
+    if (offerListPick({ kind: feature.kind === 'sketch' ? 'sketch' : 'feature', id: feature.id, name: feature.name }) !== null) {
+      setFocusId(feature.id);
+      return;
+    }
     const ws = workspaceStore.getState();
     ws.setFeatureSelection(feature.id);
     if (dialog === null) ws.selectItems(faceSelectionsOf(feature.id, bodyKeys()));
@@ -194,6 +212,12 @@ export function FeatureTree() {
     event.preventDefault();
     const from = dragId;
     setDragId(null);
+    if (barDragging) {
+      // Dropping the rollback line on a row rolls back everything after that row.
+      setBarDragging(false);
+      void setRollbackTo(target.index + 1);
+      return;
+    }
     if (!from || from === target.id) return;
     const feature = doc.features.find((f) => f.id === from);
     if (feature) void move(feature, doc.features.indexOf(feature), target.index);
@@ -206,15 +230,24 @@ export function FeatureTree() {
       className="rollback-bar"
       role="separator"
       aria-label={`Rollback bar. Features after it are rolled back. Position ${position} of ${doc.features.length}.`}
+      title={position === doc.features.length ? 'Roll back: drag to move the line. Features below it are rolled back.' : 'Rolled back below this line. Drag it down to roll forward.'}
       aria-valuemin={1}
       aria-valuemax={doc.features.length}
       aria-valuenow={position}
       tabIndex={0}
+      draggable={!locked}
       data-testid="rollback-bar"
       onKeyDown={onBarKey}
+      onDragStart={(e) => {
+        setBarDragging(true);
+        e.dataTransfer.setData('text/plain', 'rollback');
+        e.dataTransfer.effectAllowed = 'move';
+      }}
+      onDragEnd={() => setBarDragging(false)}
     >
       <Icon name="rollback" size={12} />
-      <span>{position === doc.features.length ? 'Roll back' : 'Rolled back below'}</span>
+      {/* The words are the tooltip and the accessible name, not a line of text under the bar. */}
+      <span className="sr-only">{position === doc.features.length ? 'Roll back' : 'Rolled back below'}</span>
       {position !== doc.features.length ? (
         <button
           type="button"
@@ -229,29 +262,7 @@ export function FeatureTree() {
   );
 
   return (
-    <section className="feature-tree-section" aria-label="Feature history">
-      <div className="section-title">
-        <span>Feature history</span>
-        <span className="section-count">{doc.features.length}</span>
-      </div>
-
-      <div className="feature-toolbar" role="toolbar" aria-label="Create a feature">
-        {(['extrude', 'revolve', 'fillet', 'chamfer', 'shell'] as DialogKind[]).map((kind) => (
-          <ToolButton
-            key={kind}
-            label={`New ${kind}`}
-            text={kind.charAt(0).toUpperCase() + kind.slice(1)}
-            shortcut={undefined}
-            onActivate={() => openFeatureDialog({ mode: 'create', kind }, pickKindOf(kind))}
-            disabled={locked || busy}
-            testId={`new-${kind}`}
-          >
-            <Icon name={kind} size={15} />
-          </ToolButton>
-        ))}
-      </div>
-      <p className="tree-hint">Adds a feature at the end of the history. Double-click a feature to edit it.</p>
-
+    <div className="feature-tree-section">
       {notice ? (
         <p className="tree-notice" role="alert" data-testid="tree-notice">
           {notice}
@@ -259,20 +270,31 @@ export function FeatureTree() {
       ) : null}
 
       {rows.length === 0 ? (
-        <p className="tree-empty muted" data-testid="feature-empty">
-          No features yet. Create one with the buttons above, or load the sample part.
+        <div className="tree-empty-state" data-testid="feature-empty">
+          <p className="muted">No features yet.</p>
+          <button type="button" className="btn" data-testid="sample-part" disabled={busy} onClick={() => void modelling.loadSample()}>
+            Sample part
+          </button>
+        </div>
+      ) : shownRows.length === 0 ? (
+        <p className="tree-empty muted" data-testid="feature-no-match">
+          Nothing matches “{filter.trim()}”.
         </p>
       ) : (
         <ul className="feature-list" aria-label="Features in order">
-          {rows.map((row) => {
+          {shownRows.map((row) => {
             const feature = doc.features[row.index]!;
             const selected = featureSelection === row.id;
             const isRenaming = renaming === row.id;
-            const showBar = rollbackPosition === row.index + 1 && rollbackPosition < doc.features.length;
+            const showBar = query === '' && rollbackPosition === row.index + 1 && rollbackPosition < doc.features.length;
             return (
               <Fragment key={row.id}>
                 <li
-                  className={`feature-row ${selected ? 'is-selected' : ''} ${row.rolledBack ? 'is-rolled-back' : ''} ${TONE_CLASS[row.status.tone]} ${dragId === row.id ? 'is-dragging' : ''}`}
+                  className={`feature-row ${selected ? 'is-selected' : ''} ${row.rolledBack ? 'is-rolled-back' : ''} ${TONE_CLASS[row.status.tone]} ${dragId === row.id ? 'is-dragging' : ''} ${usedSketches.has(row.id) ? 'is-used' : ''}`}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setMenu({ row, x: e.clientX, y: e.clientY });
+                  }}
                   data-testid={`feature-row-${row.id}`}
                   data-status={row.status.label}
                   draggable={!locked && !isRenaming}
@@ -282,7 +304,7 @@ export function FeatureTree() {
                     e.dataTransfer.effectAllowed = 'move';
                   }}
                   onDragOver={(e) => {
-                    if (dragId) e.preventDefault();
+                    if (dragId || barDragging) e.preventDefault();
                   }}
                   onDrop={(e) => onDrop(e, row)}
                   onDragEnd={() => setDragId(null)}
@@ -337,7 +359,7 @@ export function FeatureTree() {
                   </div>
                   {isRenaming ? null : (
                     <div className="feature-row-actions">
-                      {dialogKindOf(row.kind) && !locked ? (
+                      {(dialogKindOf(row.kind) || row.kind === 'sketch') && !locked ? (
                         <ToolButton label={`Edit ${row.name}`} onActivate={() => edit(feature)} className="row-action" testId={`edit-${row.id}`}>
                           <Icon name="sliders" size={13} />
                         </ToolButton>
@@ -385,10 +407,55 @@ export function FeatureTree() {
               </Fragment>
             );
           })}
-          {rollbackPosition === doc.features.length && doc.features.length > 0 ? rollbackBar(rollbackPosition) : null}
+          {query === '' && rollbackPosition === doc.features.length && doc.features.length > 0 ? rollbackBar(rollbackPosition) : null}
         </ul>
       )}
-    </section>
+      {menu ? <RowMenu menu={menu} onClose={() => setMenu(null)} dialogKindOf={dialogKindOf} edit={edit} setRename={setRenaming} toggle={toggleSuppressed} rollTo={(pos) => void setRollbackTo(pos)} askDelete={setConfirm} locked={locked} /> : null}
+    </div>
   );
 }
 
+
+/** The right-click menu of a feature row. Every item is an existing action of the row. */
+function RowMenu({
+  menu,
+  onClose,
+  dialogKindOf: kindOf,
+  edit,
+  setRename,
+  toggle,
+  rollTo,
+  askDelete,
+  locked,
+}: {
+  menu: { row: FeatureRow; x: number; y: number };
+  onClose: () => void;
+  dialogKindOf: (kind: Feature['kind']) => DialogKind | null;
+  edit: (feature: Feature) => void;
+  setRename: (id: Id) => void;
+  toggle: (feature: Feature) => Promise<void>;
+  rollTo: (position: number) => void;
+  askDelete: (id: Id) => void;
+  locked: boolean;
+}) {
+  const { row } = menu;
+  const feature = modelling.getState().document.features.find((f) => f.id === row.id);
+  if (!feature) return null;
+  const items: ContextMenuItem[] = [];
+  if ((kindOf(feature.kind) || feature.kind === 'sketch') && !locked) items.push({ label: 'Edit', onSelect: () => edit(feature), testId: `menu-edit-${row.id}` });
+  items.push({ label: 'Rename', onSelect: () => setRename(row.id), disabled: locked, testId: `menu-rename-${row.id}` });
+  items.push({
+    label: feature.suppressed ? 'Unsuppress' : 'Suppress',
+    onSelect: () => void toggle(feature),
+    disabled: locked,
+    testId: `menu-suppress-${row.id}`,
+  });
+  items.push({
+    label: 'Roll back to here',
+    onSelect: () => rollTo(row.index + 1),
+    disabled: locked || row.index + 1 === modelling.getState().document.features.length,
+    testId: `menu-rollback-${row.id}`,
+  });
+  items.push({ label: 'Delete', onSelect: () => askDelete(row.id), disabled: locked, testId: `menu-delete-${row.id}` });
+  return <ContextMenu x={menu.x} y={menu.y} label={`${row.name} actions`} items={items} onClose={onClose} />;
+}

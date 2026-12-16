@@ -16,6 +16,8 @@ export interface ToolButtonProps {
   tipSide?: TipSide;
   className?: string;
   testId?: string;
+  /** Roving tab stop for toolbars: only the active button is 0. Omitted means the default (0). */
+  tabIndex?: number;
 }
 
 /** How long the pointer or keyboard focus rests before the tooltip shows. */
@@ -83,6 +85,7 @@ export function ToolButton({
   tipSide = 'below',
   className = '',
   testId,
+  tabIndex,
 }: ToolButtonProps) {
   const tipId = useId();
   const hostRef = useRef<HTMLSpanElement>(null);
@@ -164,6 +167,7 @@ export function ToolButton({
         aria-pressed={pressed}
         disabled={disabled}
         data-testid={testId}
+        tabIndex={tabIndex}
         onClick={() => {
           dismissed.current = true;
           hide();

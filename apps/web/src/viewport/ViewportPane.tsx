@@ -11,6 +11,7 @@ import { useWorkspace, workspaceStore, type SectionSettings } from '../state/wor
 import { Icon, type IconName } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 import { ViewCube } from './ViewCube';
+import { FeatureDialog } from '../features/dialogs/FeatureDialog';
 import { bodyCatalog } from './body-catalog';
 import { boundsOf, volumeOf, type DisplayMesh } from './display-mesh';
 import type { Vec3 } from './camera-math';
@@ -71,6 +72,7 @@ export function ViewportPane() {
   const hover = useWorkspace((s) => s.hover);
   const selection = useWorkspace((s) => s.selection);
   const notice = useWorkspace((s) => s.notice);
+  const featureDialog = useWorkspace((s) => s.featureDialog);
   const bodyNames = useStore(bodyCatalog, (s) => s.bodies);
   const hasBodies = Object.keys(bodyNames).length > 0;
 
@@ -182,6 +184,12 @@ export function ViewportPane() {
           );
         })}
       </div>
+
+      {featureDialog ? (
+        <div className="dialog-box" data-testid="dialog-box">
+          <FeatureDialog />
+        </div>
+      ) : null}
 
       <ViewCube viewport={viewport} />
 
