@@ -10,6 +10,7 @@ import { emptyDocument } from '../src/samples/block-part';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import type { ModelDocument, SketchConstraint, SketchEntity } from '../src/schema/types';
+import type { SolveRequest } from '../src/contracts/solver';
 
 const P = (entity: string, point: 'self' | 'start' | 'end' | 'center' = 'self') => ({ entity, point });
 
@@ -168,5 +169,77 @@ describe('P3-03b item 3: a changed point-to-line size moves the circle, not the 
     expect(Math.abs(changed.points.ep3!.y - 30)).toBeLessThan(TOL);
     expect(Math.abs(changed.points.ep4!.y - 30)).toBeLessThan(TOL);
     expect(Math.abs(changed.points.ep3!.x - 60)).toBeLessThan(TOL);
+  });
+});
+
+/** A fake solver that records each request, and can make a plan (a request with a hold or rigid helper) come back conflicting. */
+function recordingSolver(failPlans = false) {
+  const solver = new FakeSolver();
+  const requests: SolveRequest[] = [];
+  const orig = solver.solve.bind(solver);
+  solver.solve = async (req: SolveRequest) => {
+    requests.push(req);
+    const r = await orig(req);
+    const isPlan = req.constraints.some((c) => c.id.startsWith('hold:') || c.id.startsWith('rigid:'));
+    return failPlans && isPlan ? { ...r, status: 'conflicting', conflicting: ['k_fail'] } : r;
+  };
+  const planCount = () => requests.filter((r) => r.constraints.some((c) => c.id.startsWith('hold:') || c.id.startsWith('rigid:'))).length;
+  return { solver, requests, planCount };
+}
+
+describe('P3-03b item 3: the plan runs only for a changed size, and at most once', () => {
+  it('a point moved with no size changed runs no plan (dragging the circle does not go through the holds)', async () => {
+    const p = plate(false);
+    const ents = [...p.entities, ...circle(15)];
+    const rec = recordingSolver();
+    const regen = new Regenerator({ kernel: new FakeKernel(), solver: rec.solver });
+    await regen.regenerate(build(ents, [...p.constraints, sizeLeft('15 mm')]), { generation: 1 });
+    const moved = ents.map((e) => (e.id === 'hc' ? { ...e, x: 14, y: 17 } : e)) as SketchEntity[];
+    const before = rec.planCount();
+    await regen.regenerate(build(moved, [...p.constraints, sizeLeft('15 mm')]), { generation: 2 });
+    expect(rec.planCount() - before).toBe(0);
+  });
+
+  it('ten sizes changed together: one plan at most, so at most two solves, and a plan that fails falls back to the plain answer', async () => {
+    const entities: SketchEntity[] = [...plate(false).entities];
+    const constraints: SketchConstraint[] = [...plate(false).constraints];
+    const sizes = (expr: string): SketchConstraint[] =>
+      Array.from({ length: 10 }, (_, i) => ({
+        id: `k_s${i}`,
+        enabled: true,
+        constraint: { kind: 'distanceToLine', a: P(`c${i}`), line: 'e4', value: { expr } },
+      }));
+    for (let i = 0; i < 10; i++) {
+      entities.push({ id: `c${i}`, kind: 'point', x: 15, y: 4 * i + 2 });
+      entities.push({ id: `h${i}`, kind: 'circle', center: `c${i}`, radius: 1 });
+    }
+    const rec = recordingSolver(true);
+    const regen = new Regenerator({ kernel: new FakeKernel(), solver: rec.solver });
+    await regen.regenerate(build(entities, [...constraints, ...sizes('15 mm')]), { generation: 1 });
+    const before = rec.requests.length;
+    const run = (await regen.regenerate(build(entities, [...constraints, ...sizes('12 mm')]), { generation: 2 })).current as RegenResult;
+    const solvesForChange = rec.requests.length - before;
+    expect(solvesForChange).toBeLessThanOrEqual(2);
+    expect(rec.planCount()).toBeGreaterThan(0);
+    // The failing plan is not used: the answer is the plain solve, where the free plate may slide. Each circle is still
+    // 12 mm from the plate's left edge, which is the corner ep1.
+    const sk = run.sketches.get('s1')!;
+    for (let i = 0; i < 10; i++) expect(Math.abs(sk.points[`c${i}`]!.x - sk.points.ep1!.x - 12)).toBeLessThan(TOL);
+  });
+});
+
+describe('P3-03b item 3: the change is seen during a preview, as in an open sketch', () => {
+  it('a new sketch, previewed as a dry run, then a size placed in a second dry run: the plate stays (the app preview path)', async () => {
+    const p = plate(false);
+    const ents = [...p.entities, ...circle(15)];
+    const rec = recordingSolver();
+    const regen = new Regenerator({ kernel: new FakeKernel(), solver: rec.solver });
+    // The rectangle alone is previewed first: no commit, so the committed state has no sketch at all.
+    await regen.regenerate(build(ents, [...p.constraints]), { generation: 1, dryRun: true });
+    const placed = (await regen.regenerate(build(ents, [...p.constraints, sizeLeft('15 mm')]), { generation: 2, dryRun: true })).current as RegenResult;
+    expect(rec.planCount()).toBeGreaterThan(0);
+    const sk = placed.sketches.get('s1')!;
+    for (const [id, x, y] of PLATE_CORNERS) expectAt(sk.points[id], x, y);
+    expectAt(sk.points.hc, 15, 20);
   });
 });

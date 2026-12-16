@@ -328,23 +328,36 @@ function connectedPart(f: SketchFeature, start: Id, skip: ReadonlySet<Id>): { en
   return { entities: seen, points: [...points].filter((p) => byId.get(p)?.kind === 'point') };
 }
 
-/** A solver request that holds a changed size's reference, or that holds the reference rigid (P3-03b). */
+/** A solver request for the plan of a changed size: its helpers are named `hold:` or `rigid:`, and are not in the answer. */
 interface HoldPlan {
   readonly request: SolveRequest;
 }
 
 /**
- * The requests tried, in order, before the plain solve when a size changed (P3-03b). The reference of a changed point-to-line
- * size is the line: its whole connected part is held where it is, so the point moves and the plate does not. If the point
- * cannot move (it is fixed), the same part is kept rigid and may slide as one. For two parallel lines the first is held at
- * its ends, so the second moves. Without a changed size there are no plans, and the solve is the plain one.
+ * The most solves a changed size may add before the plain solve decides (P3-03b). One extra solve at most, so a regeneration
+ * with changed sizes costs at most about twice the plain solve. The plan is one request for all changed sizes together.
  */
-function holdPlans(f: SketchFeature, entities: SolverEntity[], constraints: SolverConstraint[], changed: readonly Id[]): HoldPlan[] {
+export const MAX_PLAN_SOLVES = 1;
+
+/** The rigid groups a plan may hold together: a plate with more points than this is not made rigid (its pairs grow fast). */
+const MAX_RIGID_GROUP = 12;
+
+/**
+ * The one plan for a sketch whose sizes changed (P3-03b). Each changed point-to-line size holds the reference line's connected
+ * part where it is, so the point moves and the plate does not. For two parallel lines (distance between lines), the first
+ * line is held at its ends, so the second moves. If a changed size's point is fixed, the point cannot move, so the reference
+ * part is kept rigid instead and may slide as one, with its translation along y pinned to the point. With no changed size
+ * there is no plan, and the solve is the plain one.
+ */
+function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: SolverConstraint[], changed: readonly Id[]): HoldPlan | null {
   const changedSet = new Set(changed);
-  const plans: HoldPlan[] = [];
+  const fixedPoints = new Set<Id>();
+  for (const c of f.constraints) if (c.enabled && c.constraint.kind === 'fixed') fixedPoints.add(c.constraint.point.entity);
+  const at = new Map(entities.filter((e): e is Extract<SolverEntity, { kind: 'point' }> => e.kind === 'point').map((e) => [e.id, e] as const));
   const held = new Set<Id>();
   const heldEntities = new Set<Id>();
-  const rigidGroups: Id[][] = [];
+  const rigid: { group: Id[]; mover: Id }[] = [];
+  let pinned = false;
   for (const c of f.constraints) {
     if (!c.enabled || !changedSet.has(c.id)) continue;
     const k = c.constraint;
@@ -352,7 +365,8 @@ function holdPlans(f: SketchFeature, entities: SolverEntity[], constraints: Solv
       const part = connectedPart(f, k.line, changedSet);
       for (const p of part.points) held.add(p);
       for (const e of part.entities) heldEntities.add(e);
-      rigidGroups.push(part.points);
+      if (fixedPoints.has(k.a.entity)) pinned = true;
+      rigid.push({ group: part.points, mover: k.a.entity });
     } else if (k.kind === 'distanceBetweenLines') {
       const line = f.entities.find((e) => e.id === k.a);
       if (line?.kind === 'line') {
@@ -363,56 +377,70 @@ function holdPlans(f: SketchFeature, entities: SolverEntity[], constraints: Solv
       }
     }
   }
-  if (held.size > 0) {
-    // The held part is where it is, so its own unchanged constraints are already met by it. Leaving them out keeps them
-    // from being reported as redundant against the holds. Changed constraints stay, so a size that moves inside the part
-    // is not frozen: the plan then fails and the plain solve decides.
-    const inside = new Set(
-      f.constraints
-        .filter((c) => c.enabled && !changedSet.has(c.id) && constraintEntityRefs(c.constraint).every((r) => heldEntities.has(r)))
-        .map((c) => c.id),
-    );
-    const kept = constraints.filter((c) => !inside.has(c.id));
-    const holds: SolverConstraint[] = [...held].map((p) => ({ id: `hold:${p}`, constraint: { kind: 'fixed', point: { entity: p, point: 'self' } } }));
-    plans.push({ request: { entities, constraints: [...kept, ...holds] } });
-  }
-  for (const group of rigidGroups) {
-    if (group.length < 2 || group.length > 12) continue;
-    const at = new Map(entities.filter((e): e is Extract<SolverEntity, { kind: 'point' }> => e.kind === 'point').map((e) => [e.id, e] as const));
+  if (pinned) {
     const pairs: SolverConstraint[] = [];
-    for (let i = 0; i < group.length; i++) {
-      for (let j = i + 1; j < group.length; j++) {
-        const a = at.get(group[i]!);
-        const b = at.get(group[j]!);
-        if (!a || !b) continue;
-        const d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (d < 1e-9) continue;
-        pairs.push({ id: `rigid:${group[i]}:${group[j]}`, constraint: { kind: 'distance', a: { entity: group[i]!, point: 'self' }, b: { entity: group[j]!, point: 'self' }, value: d } });
+    for (const { group, mover } of rigid) {
+      if (group.length < 2 || group.length > MAX_RIGID_GROUP) continue;
+      for (let i = 0; i < group.length; i++) {
+        for (let j = i + 1; j < group.length; j++) {
+          const a = at.get(group[i]!);
+          const b = at.get(group[j]!);
+          if (!a || !b) continue;
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          if (d < 1e-9) continue;
+          pairs.push({ id: `rigid:${group[i]}:${group[j]}`, constraint: { kind: 'distance', a: { entity: group[i]!, point: 'self' }, b: { entity: group[j]!, point: 'self' }, value: d } });
+        }
+      }
+      // The group's translation along y is pinned to the fixed point, so the plate cannot slide up or down.
+      const g0 = at.get(group[0]!);
+      const m = at.get(mover);
+      if (g0 && m && !group.includes(mover)) {
+        pairs.push({ id: `rigid:y:${group[0]}:${mover}`, constraint: { kind: 'verticalDistance', a: { entity: group[0]!, point: 'self' }, b: { entity: mover, point: 'self' }, value: m.y - g0.y } });
       }
     }
-    if (pairs.length > 0) plans.push({ request: { entities, constraints: [...constraints, ...pairs] } });
+    if (pairs.length === 0) return null;
+    return { request: { entities, constraints: [...constraints, ...pairs] } };
   }
-  return plans;
+  if (held.size === 0) return null;
+  // The held part is where it is, so its own unchanged constraints are already met by it. Leaving them out keeps them from
+  // being reported as redundant against the holds. Changed constraints stay, so a size that moves inside the part is not
+  // frozen: the plan then fails and the plain solve decides.
+  const inside = new Set(
+    f.constraints
+      .filter((c) => c.enabled && !changedSet.has(c.id) && constraintEntityRefs(c.constraint).every((r) => heldEntities.has(r)))
+      .map((c) => c.id),
+  );
+  const kept = constraints.filter((c) => !inside.has(c.id));
+  const holds: SolverConstraint[] = [...held].map((p) => ({ id: `hold:${p}`, constraint: { kind: 'fixed', point: { entity: p, point: 'self' } } }));
+  return { request: { entities, constraints: [...kept, ...holds] } };
 }
 
 /**
- * The solve of a sketch. A plan is accepted only when it has no conflict and no failure. Its own helper constraints (`hold:`
- * and `rigid:`) are removed from the answer, and redundancy among them is not reported. A plan that fails or conflicts is
- * not used; the plain solve decides, as before.
+ * The solve of a sketch. A plan (at most MAX_PLAN_SOLVES of them) is accepted when it has no conflict and no failure. Its own
+ * helper constraints (`hold:` and `rigid:`) are removed from the answer, and redundancy among them is not reported. Otherwise
+ * the plain solve decides.
  */
-async function solveWithPlans(
+async function solveWithPlan(
   request: SolveRequest,
-  plans: readonly HoldPlan[],
+  plan: HoldPlan | null,
   solve: (req: SolveRequest) => Promise<SolveResult>,
 ): Promise<SolveResult> {
-  for (const plan of plans) {
+  if (plan) {
     const r = await solve(plan.request);
-    if (r.status !== 'solved' && r.status !== 'redundant') continue;
-    if (r.conflicting.length > 0) continue;
-    // A hold can be redundant with the sketch's own constraints (two pinned ends make a parallel line implied by a
-    // horizontal one). That is not a conflict: the solution is consistent, so the helpers are dropped from the answer.
-    const own = r.redundant.filter((id) => !id.startsWith('rigid:') && !id.startsWith('hold:'));
-    return own.length === r.redundant.length ? r : { ...r, status: own.length > 0 ? 'redundant' : 'solved', redundant: own };
+    if ((r.status === 'solved' || r.status === 'redundant') && r.conflicting.length === 0) {
+      // A helper is never a finding about the sketch. A helper can be partly redundant with the sketch's own constraints (a
+      // hold on a corner whose other coordinate the sketch already implies), and the solver then says 'redundant' without
+      // naming a sketch constraint. Such a finding is dropped, and the status is that of the sketch's own findings only.
+      const helper = (id: string): boolean => id.startsWith('rigid:') || id.startsWith('hold:');
+      const own = r.redundant.filter((id) => !helper(id));
+      const ownFinding = r.diagnostics.some((d) => d.code === 'REDUNDANT' && d.constraints.some((id) => !helper(id)));
+      return {
+        ...r,
+        status: own.length > 0 || ownFinding ? 'redundant' : 'solved',
+        redundant: own,
+        diagnostics: r.diagnostics.filter((d) => !(d.code === 'REDUNDANT' && d.constraints.every(helper))),
+      };
+    }
   }
   return solve(request);
 }
@@ -443,8 +471,8 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
   const changed = previous ? changedConstraintIds(previous, request) : [];
   let res: SolveResult;
   try {
-    const plans = changed.length > 0 ? holdPlans(f, entities, constraints, changed) : [];
-    res = await solveWithPlans(request, plans, (req) => ctx.solve(req, changed.length > 0 ? { changed } : undefined));
+    const plan = changed.length > 0 ? holdPlan(f, entities, constraints, changed) : null;
+    res = await solveWithPlan(request, plan, (req) => ctx.solve(req, changed.length > 0 ? { changed } : undefined));
   } catch (err) {
     // A solver that cannot handle this sketch says so, and the feature is unsupported, not failed.
     if (isSketchUnsupported(err)) throw unsupported(`sketch: ${err.reason}`);

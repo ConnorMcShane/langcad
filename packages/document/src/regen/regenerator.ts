@@ -160,6 +160,12 @@ export class Regenerator {
   /** Committed entries by feature id, and the same entries as a list for holder accounting. */
   private committed = new Map<Id, Entry>();
   private committedList: Entry[] = [];
+  /**
+   * The sketch request of each feature at its last run, preview or commit (P3-03b). A size placed in an open sketch is
+   * compared with this, so the change is seen while the sketch is only previewed, and a new sketch (not committed yet) has
+   * a previous request after its first run.
+   */
+  private lastRequest = new Map<Id, SolveRequest>();
   private viewportEntries: Entry[] = [];
   private viewport: RegenResult | null = null;
   private currentEntries: Entry[] = [];
@@ -210,6 +216,7 @@ export class Regenerator {
     this.swap(this.currentEntries, []);
     this.committed = new Map();
     this.committedList = [];
+    this.lastRequest = new Map();
     this.viewportEntries = [];
     this.viewport = null;
     this.currentEntries = [];
@@ -261,6 +268,7 @@ export class Regenerator {
     this.cache.clear();
     this.committed = new Map();
     this.committedList = [];
+    this.lastRequest = new Map();
     this.viewportEntries = [];
     this.viewport = null;
     this.currentEntries = [];
@@ -463,6 +471,9 @@ export class Regenerator {
     const currentList = [...entries.values()];
     this.swap(this.currentEntries, currentList);
     this.currentEntries = currentList;
+    const requests = new Map<Id, SolveRequest>();
+    for (const [id, e] of entries) if (e.out?.sketch?.request) requests.set(id, e.out.sketch.request);
+    this.lastRequest = requests;
     if (!dryRun) {
       const committedList = [...entries.values()];
       this.swap(this.committedList, committedList);
@@ -549,7 +560,7 @@ export class Regenerator {
         checkSession();
         return r;
       },
-      previousSolve: (featureId: Id): SolveRequest | undefined => this.committed.get(featureId)?.out?.sketch?.request,
+      previousSolve: (featureId: Id): SolveRequest | undefined => this.lastRequest.get(featureId),
       bodyFor: (bodyId: Id): BodyState | undefined => {
         const writer = graph.bodyInputs.get(f.id)?.get(bodyId);
         if (writer === undefined) return undefined;
