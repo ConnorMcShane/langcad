@@ -21,7 +21,10 @@ export abstract class BaseTool implements SketchTool {
     switch (event.type) {
       case 'move':
         this.pointer = event.sample;
-        return {};
+        return this.move(event.sample);
+      case 'release':
+        this.pointer = event.sample;
+        return this.release(event.sample);
       case 'press':
         this.pointer = event.sample;
         return this.press(event.sample);
@@ -48,6 +51,16 @@ export abstract class BaseTool implements SketchTool {
       case 'value':
         return this.value(event.text);
     }
+  }
+
+  /** Pointer movement. Tools that draw or sweep with the pointer override it. */
+  protected move(_sample: PointerSample): ToolResult {
+    return {};
+  }
+
+  /** Button released. Only tools that act on a drag override it. */
+  protected release(_sample: PointerSample): ToolResult {
+    return {};
   }
 
   /** The value box committed with this text. Only tools with a value box override it. */

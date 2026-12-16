@@ -133,8 +133,13 @@ test('a click outside closes the menu, and the sketch keeps its tool', async ({ 
 test('toolbar items are one tab stop, and the arrow keys move between them', async ({ page }) => {
   await openDev(page);
   await page.getByTestId('sketch-tool-point').focus();
+  // The Modify group (P3-04) sits between Point and Construction, so it is the next item to the right.
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('sketch-tool-trim')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('sketch-tool-construction')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('sketch-tool-trim')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByTestId('sketch-tool-point')).toBeFocused();
   await page.keyboard.press('Home');

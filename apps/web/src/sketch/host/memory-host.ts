@@ -12,7 +12,7 @@
 import { parseDimensionValue, unitForKind } from '../geometry/dimension-value';
 import type { Vec2 } from '../geometry/vec2';
 import type { SketchPlaneFrame } from '../plane/frame';
-import type { Id, SketchBatch, SketchConstraint, SketchEntity } from '../model/types';
+import type { Id, SketchBatch, SketchConstraint, SketchEdit, SketchEntity } from '../model/types';
 import {
   UNSOLVED,
   type SketchHost,
@@ -24,6 +24,7 @@ import {
   type TicketOutcome,
 } from './sketch-host';
 import { validateBatch } from './validate';
+import { applyEditTo, editProblem } from './apply-edit';
 
 type Listener = (snapshot: SketchSnapshot) => void;
 
@@ -221,6 +222,13 @@ export class MemorySketchHost implements SketchHost {
     });
   }
 
+  applyEdit(edit: SketchEdit): SubmitResult {
+    return this.submit({
+      check: (m) => editProblem(m, edit),
+      apply: (m) => applyEditTo(m, edit),
+    });
+  }
+
   setSelection(ids: readonly Id[]): void {
     this.selection = [...ids];
     this.commit();
@@ -292,6 +300,8 @@ export class MemorySketchHost implements SketchHost {
     return {
       revision: this.revision,
       frame: this.frame,
+      canUndo: this.history.length > 0,
+      canRedo: false,
       entities,
       constraints: this.current.constraints,
       states: this.states,

@@ -43,6 +43,9 @@ export interface SketchModeState {
   readonly messageTone: 'info' | 'error';
   /** Bumps on every change of the sketch's toolbar mode, so the toolbar re-reads the session. */
   readonly toolVersion: number;
+  /** Whether the sketch has an edit to undo, or to redo. Set from the sketch's own history. */
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
 }
 
 type Listener = () => void;
@@ -59,6 +62,8 @@ const IDLE: SketchModeState = {
   message: null,
   messageTone: 'info',
   toolVersion: 0,
+  canUndo: false,
+  canRedo: false,
 };
 
 /** The short status the box shows for a solver state. Plain words; no solver names. */
@@ -397,6 +402,8 @@ export class SketchModeManager {
       status: status.text,
       statusTone: status.tone,
       pending: snap.pending,
+      canUndo: snap.canUndo,
+      canRedo: snap.canRedo,
     });
   }
 

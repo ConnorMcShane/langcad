@@ -19,8 +19,9 @@ import { normaliseExpr, entityRefs, constraintTouches } from '../sketch/host/mem
 import { UNSOLVED, type HostResult, type SketchHost, type SketchSnapshot, type SketchStates, type SketchTicket, type SubmitResult, type TicketOutcome } from '../sketch/host/sketch-host';
 import type { SketchPlaneFrame } from '../sketch/plane/frame';
 import type { Vec2 } from '../sketch/geometry/vec2';
-import type { Id, SketchBatch, SketchConstraint, SketchEntity } from '../sketch/model/types';
+import type { Id, SketchBatch, SketchConstraint, SketchEdit, SketchEntity } from '../sketch/model/types';
 import { validateBatch } from '../sketch/host/validate';
+import { applyEditTo, editProblem } from '../sketch/host/apply-edit';
 import { parseDimensionValue, unitForKind } from '../sketch/geometry/dimension-value';
 import type { PreviewOutcome, ModellingController } from './modelling-controller';
 import {
@@ -362,6 +363,14 @@ export class DocumentSketchHost implements SketchHost {
     );
   }
 
+  applyEdit(edit: SketchEdit): SubmitResult {
+    return this.submit(
+      'edit',
+      (m) => editProblem(m, edit),
+      (m) => applyEditTo(m, edit),
+    );
+  }
+
   setSelection(ids: readonly Id[]): void {
     this.selection = [...ids];
     this.notify();
@@ -678,6 +687,8 @@ export class DocumentSketchHost implements SketchHost {
       selection: this.selection.filter((id) => this.current.entities.some((e) => e.id === id) || this.current.constraints.some((c) => c.id === id)),
       pending: this.pending.length,
       transient: dragging,
+      canUndo: this.history.length > 0,
+      canRedo: this.redoStack.length > 0,
     };
   }
 

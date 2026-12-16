@@ -12,6 +12,7 @@ import { ConstructionTool } from './construction';
 import { ConstraintTool } from './constraint';
 import { DimensionTool } from './dimension';
 import { LineTool, PointTool } from './point-line';
+import { TrimTool } from './trim-tool';
 import { PolygonTool, SlotTool } from './slot-polygon';
 import type { ToolContext, ToolKind, SketchTool } from './types';
 
@@ -25,6 +26,7 @@ export type ToolGroupId =
   | 'slot'
   | 'point'
   | 'construction'
+  | 'modify'
   | 'dimension'
   | 'constraints';
 
@@ -69,6 +71,7 @@ export const TOOL_GROUPS: readonly ToolGroupInfo[] = [
   { id: 'polygon', label: 'Polygon', section: 'draw' },
   { id: 'slot', label: 'Slot', section: 'draw' },
   { id: 'point', label: 'Point', section: 'draw' },
+  { id: 'modify', label: 'Modify', section: 'modify' },
   { id: 'construction', label: 'Construction', section: 'modify' },
   { id: 'dimension', label: 'Dimension', section: 'dimension' },
   { id: 'constraints', label: 'Constraints', section: 'constrain' },
@@ -87,6 +90,7 @@ export const TOOL_CATALOG: readonly ToolInfo[] = [
   { kind: 'arcTangent', method: 'tangent', label: 'Tangent arc', short: 'Tangent', key: 't', shift: false, shortcut: 'T', group: 'arc', help: 'Draw an arc that continues tangentially from the end of a line.' },
   { kind: 'polygon', label: 'Regular polygon', short: 'Polygon', key: 'g', shift: false, shortcut: 'G', group: 'polygon', help: 'Draw a regular polygon from its centre and a vertex. Type Sides and Radius.' },
   { kind: 'slot', label: 'Slot', short: 'Slot', key: 's', shift: false, shortcut: 'S', group: 'slot', help: 'Draw a slot from two end centres and a width. Its sides are tangent to the ends.' },
+  { kind: 'trim', method: 'trim', label: 'Trim', short: 'Trim', key: 'e', shift: false, shortcut: 'E', group: 'modify', help: 'Remove a piece of a line, arc or circle, cut at the crossings with other geometry. Drag across several pieces to remove them all.' },
   { kind: 'construction', label: 'Construction', short: 'Construction', key: 'x', shift: false, shortcut: 'X', group: 'construction', help: 'Click geometry to switch it between construction and normal. Construction geometry guides but is not used for profiles.' },
   {
     kind: 'dimension',
@@ -133,6 +137,8 @@ export function createTool(kind: ToolKind, ctx: ToolContext): SketchTool {
   switch (kind) {
     case 'point':
       return new PointTool(ctx);
+    case 'trim':
+      return new TrimTool(ctx);
     case 'line':
       return new LineTool(ctx, false);
     case 'polyline':

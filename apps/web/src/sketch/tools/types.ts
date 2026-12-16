@@ -36,7 +36,8 @@ export type ToolKind =
   | 'midpoint'
   | 'concentric'
   | 'symmetric'
-  | 'fixed';
+  | 'fixed'
+  | 'trim';
 
 /** One pointer position, already snapped by the engine. */
 export interface PointerSample {
@@ -54,6 +55,8 @@ export type ToolEvent =
   | { readonly type: 'press'; readonly sample: PointerSample }
   /** Enter, or a double-click. Ends a chain without starting a new one. */
   | { readonly type: 'finish' }
+  /** The pointer button released. Ends a drag that began with a press. */
+  | { readonly type: 'release'; readonly sample: PointerSample }
   /** Escape: clears typed text first, then steps back one stage, then cancels the tool. */
   | { readonly type: 'escape' }
   /** Enter with the keyboard: commits typed values, or finishes when nothing is typed. */

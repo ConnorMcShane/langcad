@@ -242,16 +242,35 @@ export class SketchSession {
   }
 
   pointerUp(input: PointerInput): void {
-    if (this.dragPoint === null) return;
+    if (this.dragPoint === null) {
+      this.cursor = input.cursor;
+      this.snap = this.resolve(input);
+      this.releaseTool(this.sample(input));
+      return;
+    }
     this.cursor = input.cursor;
     this.endDrag();
   }
 
-  /** Ends a point drag as one ticket. Used on release, and when the pointer is lost before a release. */
+  /**
+   * Ends a point drag as one ticket. Used on release, and when the pointer is lost before a release. A tool that
+   * acts on a drag (trim) is told of the release too, so its drag ends and commits.
+   */
   endDrag(): void {
-    if (this.dragPoint === null) return;
+    if (this.dragPoint === null) {
+      if (this.cursor) this.releaseTool(this.sample({ cursor: this.cursor, tolerance: 0, suppress: false, hit: null, additive: false }));
+      return;
+    }
     this.track(this.host.dragEnd(), false);
     this.dragPoint = null;
+    this.notifyIfChanged();
+  }
+
+  /** Tells the tool the button was released. A release that changes nothing leaves the current message alone. */
+  private releaseTool(sample: PointerSample): void {
+    if (!this.tool) return;
+    const result = this.tool.handle({ type: 'release', sample });
+    if (result.commit || result.cancelled || result.error !== undefined) this.applyResult(result);
     this.notifyIfChanged();
   }
 
@@ -430,7 +449,13 @@ export class SketchSession {
           ? this.host.addEntities(c.batch)
           : c.kind === 'edit'
             ? this.host.editDimension(c.id, c.expr)
-            : this.host.setConstruction(c.ids, c.value);
+            : c.kind === 'replace'
+              ? this.host.applyEdit(c.edit)
+              : this.host.setConstruction(c.ids, c.value);
+      if (r.ok && c.kind === 'replace' && c.edit.droppedSizes.length > 0) {
+        const list = c.edit.droppedSizes.map((d) => d.label).join(', ');
+        this.notice = `${c.label} dropped the ${c.edit.droppedSizes.length === 1 ? 'size' : 'sizes'} ${list}, because the geometry ${c.edit.droppedSizes.length === 1 ? 'it measured' : 'they measured'} changed.`;
+      }
       if (r.ok && c.kind === 'edit') this.sizeChanged = true;
       if (r.ok && c.kind === 'add' && c.batch.constraints.some((k) => DIMENSIONAL.has(k.constraint.kind))) this.sizeChanged = true;
       this.track(r, true);

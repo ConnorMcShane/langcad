@@ -32,21 +32,21 @@ export function CommandToolbar() {
   const preview = useStore(modelling.store, (s) => s.preview);
   const state: PartToolState = { canUndo, canRedo, busy, locked: dialog !== null || preview !== null };
 
-  if (mode.kind === 'sketch') return <SketchModeToolbar state={state} />;
+  if (mode.kind === 'sketch') return <SketchModeToolbar />;
   return <PartToolbar state={state} />;
 }
 
 /** Sketch mode: Undo and Redo (they step back through the sketch's own actions first), then the sketch tools in the slot. */
-function SketchModeToolbar({ state }: { state: PartToolState }) {
+function SketchModeToolbar() {
   const s = useSyncExternalStore(sketchMode.subscribe, sketchMode.getState);
   return (
     <div className="command-toolbar" role="toolbar" aria-label="Sketch tools" data-testid="command-toolbar" data-mode="sketch">
       <div className="command-bar">
         <div className="command-group">
-          <ToolButton label="Undo" shortcut="Ctrl+Z" text="Undo" onActivate={() => void sketchMode.undo()} disabled={!state.canUndo} testId="undo-button" className="has-text">
+          <ToolButton label="Undo" shortcut="Ctrl+Z" text="Undo" onActivate={() => void sketchMode.undo()} disabled={!s.canUndo} testId="undo-button" className="has-text">
             <Icon name="undo" size={15} />
           </ToolButton>
-          <ToolButton label="Redo" shortcut="Ctrl+Shift+Z" text="Redo" onActivate={() => void sketchMode.redo()} disabled={!state.canRedo} testId="redo-button" className="has-text">
+          <ToolButton label="Redo" shortcut="Ctrl+Shift+Z" text="Redo" onActivate={() => void sketchMode.redo()} disabled={!s.canRedo} testId="redo-button" className="has-text">
             <Icon name="redo" size={15} />
           </ToolButton>
         </div>
