@@ -134,6 +134,40 @@ describe('KernelGeometry: sweeps', () => {
 });
 
 describe('KernelGeometry: operations', () => {
+  it('a transform moves a body through the worker: a 30 mm translation keeps the volume and moves the bounds', async () => {
+    fresh();
+    const box = await kernel.run({ op: 'extrude', frame: FRAME, region: rect(40, 20), from: 0, to: 10 }, []);
+    const moved = await kernel.run({ op: 'transform', matrix: [1, 0, 0, 30, 0, 1, 0, 0, 0, 0, 1, 0] }, [box.shape]);
+    expect(await volumeOf(moved.shape)).toBeCloseTo(8000, 3);
+    expect(moved.bounds.min[0]).toBeCloseTo(30, 6);
+    expect(moved.bounds.max[0]).toBeCloseTo(70, 6);
+    await kernel.release(box.shape);
+    expect(session().stats().tokens).toBe(1);
+    await kernel.release(moved.shape);
+    expect(session().stats().tokens).toBe(0);
+  });
+
+  it('a mirror transform through the worker keeps the volume and reflects the bounds', async () => {
+    fresh();
+    const box = await kernel.run({ op: 'extrude', frame: FRAME, region: rect(40, 20), from: 0, to: 10 }, []);
+    // Mirror about the plane x = 50: x -> 100 - x.
+    const mirrored = await kernel.run({ op: 'transform', matrix: [-1, 0, 0, 100, 0, 1, 0, 0, 0, 0, 1, 0] }, [box.shape]);
+    expect(await volumeOf(mirrored.shape)).toBeCloseTo(8000, 3);
+    expect(mirrored.bounds.min[0]).toBeCloseTo(60, 6);
+    expect(mirrored.bounds.max[0]).toBeCloseTo(100, 6);
+    await kernel.release(box.shape);
+    await kernel.release(mirrored.shape);
+    expect(session().stats().tokens).toBe(0);
+  });
+
+  it('a transform that flattens the body is refused through the worker, naming the transform', async () => {
+    fresh();
+    const box = await kernel.run({ op: 'extrude', frame: FRAME, region: rect(40, 20), from: 0, to: 10 }, []);
+    await expect(kernel.run({ op: 'transform', matrix: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0] }, [box.shape])).rejects.toThrow(/flattens the body/);
+    await kernel.release(box.shape);
+    expect(session().stats().tokens).toBe(0);
+  });
+
   it('a boolean cut and an intersect give the analytic volumes', async () => {
     fresh();
     const a = await kernel.run({ op: 'extrude', frame: FRAME, region: rect(20, 20), from: 0, to: 10 }, []);
