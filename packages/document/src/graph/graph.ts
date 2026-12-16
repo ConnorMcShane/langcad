@@ -45,6 +45,7 @@ export function createsBody(f: Feature): boolean {
 
 /** The body a feature writes (replaces its contents). Suppressed writers pass their input through. */
 export function writesBody(f: Feature): string | undefined {
+  if (f.kind === 'pattern') return f.target;
   if (f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'hole' || f.kind === 'shell' || f.kind === 'boolean') return f.target;
   if ((f.kind === 'extrude' || f.kind === 'revolve') && f.operation !== 'newBody') return f.target;
   return undefined;

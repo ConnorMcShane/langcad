@@ -7,12 +7,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator, type RegenResult } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
-import { sampleDocument, setParamExpr } from '../src/testing/fixtures';
+import { setParamExpr } from '../src/testing/fixtures';
 import { ISO_METRIC_HOLES, ISO_METRIC_HOLE_SOURCES, isoMetricHole } from '../src/data/iso-metric-holes';
 import { addHole } from '../src/edit/mechanical';
 import { EditError } from '../src/core/diagnostics';
-import type { Feature, HoleFeature, ModelDocument, Parameter, PlaneRef, SketchEntity, SketchConstraint } from '../src/schema/types';
+import type { HoleFeature, ModelDocument, Parameter, PlaneRef } from '../src/schema/types';
 import { RealKernel, volumeOf } from './support/real-kernel';
+import { blockWithTopPlane, param, pointSketch, TOP, type PointSpec } from './support/mechanical-docs';
 
 const PI = Math.PI;
 const BOX_VOLUME = 40 * 20 * 10; // 8000 mm^3
@@ -49,39 +50,6 @@ function faceCount(run: RegenResult, bodyId = 'f2'): number {
   return bodyOf(run, bodyId).tracked.items.filter((i) => i.kind === 'face').length;
 }
 
-const global = { kind: 'global' } as const;
-
-function param(id: string, name: string, expr: string): Parameter {
-  return { id, name, kind: 'length', expr, scope: global };
-}
-
-interface PointSpec {
-  readonly id: string;
-  /** Expressions for the distances from the sketch origin. */
-  readonly x: string;
-  readonly y: string;
-}
-
-/** A sketch whose point entities are fixed by distances from its origin point `so`. Fully constrained. */
-function holeSketch(id: string, plane: PlaneRef, points: readonly PointSpec[]): Feature {
-  const entities: SketchEntity[] = [{ id: 'so', kind: 'point', x: 0, y: 0 }];
-  const constraints: SketchConstraint[] = [{ id: `${id}-fix`, enabled: true, constraint: { kind: 'fixed', point: { entity: 'so', point: 'self' } } }];
-  for (const p of points) {
-    entities.push({ id: p.id, kind: 'point', x: 5, y: 5 });
-    constraints.push({
-      id: `${id}-${p.id}-x`,
-      enabled: true,
-      constraint: { kind: 'horizontalDistance', a: { entity: 'so', point: 'self' }, b: { entity: p.id, point: 'self' }, value: { expr: p.x } },
-    });
-    constraints.push({
-      id: `${id}-${p.id}-y`,
-      enabled: true,
-      constraint: { kind: 'verticalDistance', a: { entity: 'so', point: 'self' }, b: { entity: p.id, point: 'self' }, value: { expr: p.y } },
-    });
-  }
-  return { id, name: `Sketch ${id}`, kind: 'sketch', suppressed: false, plane, entities, constraints };
-}
-
 /** The sample block with holes on the top face (z = 10) or on the bottom face (z = 0). */
 function holeDoc(
   points: readonly PointSpec[],
@@ -89,20 +57,9 @@ function holeDoc(
   where: 'top' | 'bottom' = 'top',
   extraParams: readonly Parameter[] = [],
 ): ModelDocument {
-  const base = sampleDocument({ fillet: false, chamfer: false });
-  const planeFeatures: Feature[] =
-    where === 'top'
-      ? [
-          {
-            id: 'rp',
-            name: 'Top plane',
-            kind: 'referencePlane',
-            suppressed: false,
-            spec: { method: 'offset', base: { kind: 'origin', plane: 'XY' }, distance: { expr: '10 mm' } },
-          },
-        ]
-      : [];
-  const plane: PlaneRef = where === 'top' ? { kind: 'referencePlane', featureId: 'rp' } : { kind: 'origin', plane: 'XY' };
+  const base = blockWithTopPlane(extraParams);
+  const plane: PlaneRef = where === 'top' ? TOP : { kind: 'origin', plane: 'XY' };
+  const features = where === 'top' ? base.features : base.features.filter((f) => f.id !== 'rp');
   const holeFeature: HoleFeature = {
     id: 'hole',
     name: 'Holes',
@@ -115,11 +72,7 @@ function holeDoc(
     depth: { kind: 'through' },
     ...hole,
   };
-  return {
-    ...base,
-    parameters: [...base.parameters, ...extraParams],
-    features: [...base.features, ...planeFeatures, holeSketch('sh', plane, points), holeFeature],
-  };
+  return { ...base, features: [...features, pointSketch('sh', plane, points), holeFeature] };
 }
 
 /** Points on the top face, one hole at (x, y) from the sketch origin. */

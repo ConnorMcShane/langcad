@@ -3,7 +3,7 @@
 // itself is checked when the document regenerates, and failures are reported there in plain words.
 
 import { EditError } from '../core/diagnostics';
-import type { Feature, HoleFeature, Id, ModelDocument } from '../schema/types';
+import type { Feature, HoleFeature, Id, ModelDocument, PatternFeature } from '../schema/types';
 import { addFeature } from './commands';
 
 function featureOf(doc: ModelDocument, id: Id): Feature | undefined {
@@ -29,4 +29,19 @@ export function addHole(doc: ModelDocument, hole: HoleFeature, index?: number): 
   checkHolePlacement(doc, hole);
   if (!featureOf(doc, hole.target)) throw new EditError('NO_SUCH_BODY', `no body ${hole.target}`);
   return addFeature(doc, hole, index);
+}
+
+/**
+ * Adds a pattern. It repeats the features in `seedFeatureIds`, or the target body when there are none. Each seed must be
+ * an earlier feature in the document, and the target body must exist. Counts, spacings and axes are checked when the
+ * document regenerates, where the expressions are known.
+ */
+export function addPattern(doc: ModelDocument, pattern: PatternFeature, index?: number): ModelDocument {
+  if (pattern.spec.type === 'mirror') throw new EditError('NOT_A_PATTERN', `pattern ${pattern.id} is a mirror; use the mirror command`);
+  if (pattern.target === undefined) throw new EditError('NO_TARGET', `pattern ${pattern.id} needs the body it repeats`);
+  if (!featureOf(doc, pattern.target)) throw new EditError('NO_SUCH_BODY', `no body ${pattern.target}`);
+  for (const id of pattern.seedFeatureIds) {
+    if (!featureOf(doc, id)) throw new EditError('NO_SUCH_SEED', `pattern ${pattern.id} repeats ${id}, which is not in the document`);
+  }
+  return addFeature(doc, pattern, index);
 }

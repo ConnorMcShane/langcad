@@ -206,14 +206,22 @@ function fmt(v: number): string {
   return Number.isInteger(v) ? String(v) : v.toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
 }
 
-/** The hole feature's own evaluation: its sketch points, its size and its depth, cut from its target body. */
-export async function evalHole(f: HoleFeature, ctx: EvalContext): Promise<Outcome> {
+/** A hole feature's geometry as numbers: its sketch frame, its points and its size, depth and head. */
+export interface HoleGeometry {
+  readonly frame: PlaneFrame;
+  readonly points: readonly HolePoint[];
+  readonly diameter: number;
+  readonly depth: HoleDepthSpec;
+  readonly head?: HoleHeadSpec;
+  readonly flip: boolean;
+}
+
+/** Reads a hole feature's inputs from its sketch and the expressions, checking each one. Throws FeatureFailure. */
+export function holeGeometryOf(f: HoleFeature, ctx: EvalContext): HoleGeometry {
   if (f.sketchId === undefined || f.points === undefined) {
     throw fail('HOLE_PLACEMENT', `hole "${f.name}" has no sketch points. Place it on a sketch point, with its sketch on the face or plane it goes into.`);
   }
   if (f.points.length === 0) throw fail('NO_HOLE_POINTS', `hole "${f.name}" has no points. Pick at least one sketch point.`);
-  const input = ctx.bodyFor(f.target);
-  if (!input) throw fail('NO_TARGET_BODY', `hole "${f.name}" has no body to cut: body ${f.target} is not available`);
   const sketch = ctx.upstream(f.sketchId)?.sketch;
   if (!sketch) throw fail('PROFILE_UNAVAILABLE', `hole "${f.name}": its sketch ${f.sketchId} is not available`);
 
@@ -239,21 +247,15 @@ export async function evalHole(f: HoleFeature, ctx: EvalContext): Promise<Outcom
           ...(f.depth.drillPointAngle !== undefined ? { drillAngle: angleOf(f, f.depth.drillPointAngle, ctx) } : {}),
         };
   const head = f.head ? headOf(f, ctx, diameter) : undefined;
+  return { frame: sketch.frame, points, diameter, depth, ...(head ? { head } : {}), flip: f.flip === true };
+}
 
-  const body = await cutHoleSet(
-    {
-      creatorId: f.id,
-      name: f.name,
-      target: input,
-      frame: sketch.frame,
-      points,
-      diameter,
-      depth,
-      ...(head ? { head } : {}),
-      flip: f.flip === true,
-    },
-    ctx,
-  );
+/** The hole feature's own evaluation: its sketch points, its size and its depth, cut from its target body. */
+export async function evalHole(f: HoleFeature, ctx: EvalContext): Promise<Outcome> {
+  const geometry = holeGeometryOf(f, ctx);
+  const input = ctx.bodyFor(f.target);
+  if (!input) throw fail('NO_TARGET_BODY', `hole "${f.name}" has no body to cut: body ${f.target} is not available`);
+  const body = await cutHoleSet({ creatorId: f.id, name: f.name, target: input, ...geometry }, ctx);
   return { state: { state: 'ok' }, out: { bodies: new Map([[body.bodyId, body]]) } };
 }
 

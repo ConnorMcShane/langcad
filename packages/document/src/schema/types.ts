@@ -97,6 +97,8 @@ export interface Fingerprint {
   /** Unit normal for planar faces, axis for cylinders and cones, direction for lines. */
   readonly axis?: readonly [number, number, number];
   readonly radius?: number;
+  /** A point on the axis of a cylinder, cone, sphere or torus, or the centre of a circle. Added in P4-01; absent in older files. */
+  readonly location?: readonly [number, number, number];
 }
 
 /**
@@ -235,15 +237,33 @@ export interface ShellFeature extends FeatureBase {
   readonly direction: 'inward' | 'outward';
 }
 
-export type PatternSpec =
-  | { readonly type: 'linear'; readonly axis: { readonly kind: 'referenceAxis'; readonly featureId: Id }; readonly count: ScalarInput; readonly spacing: ScalarInput }
-  | { readonly type: 'circular'; readonly axis: { readonly kind: 'referenceAxis'; readonly featureId: Id }; readonly count: ScalarInput; readonly angle: ScalarInput }
-  | { readonly type: 'mirror'; readonly plane: PlaneRef };
+/**
+ * An axis for a pattern. `originAxis` is one of the origin's axes. `edge` is a straight edge (its direction) or a
+ * circular edge (its axis through its centre). `cylinder` is a cylindrical or conical face (its axis). Each names
+ * topology with a TopoRef, so it follows the feature that made it.
+ */
+export type AxisRef =
+  | { readonly kind: 'originAxis'; readonly axis: 'X' | 'Y' | 'Z' }
+  | { readonly kind: 'edge'; readonly edge: TopoRef }
+  | { readonly kind: 'cylinder'; readonly face: TopoRef };
 
+/** `referenceAxis` is the first version's placeholder: no feature makes reference axes yet, so it is unsupported. */
+export type PatternSpec =
+  | { readonly type: 'linear'; readonly axis: AxisRef | { readonly kind: 'referenceAxis'; readonly featureId: Id }; readonly count: ScalarInput; readonly spacing: ScalarInput }
+  /** `angle` is the total sweep. A full turn (360 deg) spreads `count` instances evenly; any other angle spans them end to end. */
+  | { readonly type: 'circular'; readonly axis: AxisRef | { readonly kind: 'referenceAxis'; readonly featureId: Id }; readonly count: ScalarInput; readonly angle: ScalarInput }
+  /** `join` (default true) adds the mirrored result to the body; false makes the mirror a new body. */
+  | { readonly type: 'mirror'; readonly plane: PlaneRef; readonly join?: boolean };
+
+/**
+ * A pattern repeats features (`seedFeatureIds`) or a whole body (`target`, with no seeds) and mirrors either one.
+ * `target` is the body the instances are added to or cut from. A mirror with `join: false` makes its own body.
+ */
 export interface PatternFeature extends FeatureBase {
   readonly kind: 'pattern';
   readonly seedFeatureIds: readonly Id[];
   readonly spec: PatternSpec;
+  readonly target?: Id;
 }
 
 export type ReferencePlaneSpec =

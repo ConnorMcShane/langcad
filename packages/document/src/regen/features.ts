@@ -30,6 +30,7 @@ import type {
 } from '../schema/types';
 import { ORIGIN_FRAMES, localToModel, offsetFrame, unitVector } from './frames';
 import { evalHole } from './holes';
+import { evalPattern } from './patterns';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
 
 /** What a successful feature evaluation produced. */
@@ -102,7 +103,7 @@ export function positive(input: ScalarInput, expected: Dimension, env: Env, what
   return v;
 }
 
-function outputOf(bodies: readonly BodyState[], extra?: Partial<FeatureOutput>): FeatureOutput {
+export function outputOf(bodies: readonly BodyState[], extra?: Partial<FeatureOutput>): FeatureOutput {
   return { bodies: new Map(bodies.map((b) => [b.bodyId, b] as const)), ...extra };
 }
 
@@ -422,7 +423,7 @@ export function throughAllDistance(frame: PlaneFrame, bounds: Bounds): number {
   return far + 1;
 }
 
-function extrudeRange(f: ExtrudeFeature, env: Env, frame: PlaneFrame, throughBounds: Bounds | undefined): { from: number; to: number } {
+export function extrudeRange(f: ExtrudeFeature, env: Env, frame: PlaneFrame, throughBounds: Bounds | undefined): { from: number; to: number } {
   const dir = f.direction;
   const ext = f.extent;
   if (ext.kind === 'toFace') throw unsupported('extent to face');
@@ -600,6 +601,7 @@ export function passThrough(f: Feature, ctx: EvalContext): FeatureOutput | undef
 }
 
 function writesTarget(f: Feature): Id | undefined {
+  if (f.kind === 'pattern') return f.target;
   if (f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'hole') return f.target;
   if ((f.kind === 'extrude' || f.kind === 'revolve') && f.operation !== 'newBody') return f.target;
   return undefined;
@@ -626,7 +628,7 @@ export async function evaluateActive(f: Feature, ctx: EvalContext): Promise<Outc
     case 'hole':
       return evalHole(f, ctx);
     case 'pattern':
-      throw unsupported('pattern');
+      return evalPattern(f, ctx);
     case 'unknown':
       throw unsupported(f.originalKind);
   }
