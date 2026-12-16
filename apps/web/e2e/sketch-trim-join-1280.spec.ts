@@ -162,6 +162,60 @@ test('a drag across several pieces trims them all as one undo step', async ({ pa
   expect(errors).toEqual([]);
 });
 
+/** The square of the extend spec: a polyline of three sides and a short left side, which the extend tool lengthens to close it. */
+async function drawSquareWithShortSide(page: Page): Promise<void> {
+  await page.getByTestId('sketch-start').click();
+  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
+  await page.getByTestId('tree-plane-xy').click();
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  await expect(page.getByTestId('sketch-plane')).toHaveText('Top');
+  await settleCamera(page);
+  await page.keyboard.press('l');
+  await clickSketchPlane(page, { x: -30, y: -20 });
+  await clickSketchPlane(page, { x: 10, y: -20 });
+  await clickSketchPlane(page, { x: 10, y: 20 });
+  await clickSketchPlane(page, { x: -30, y: 20 });
+  await clickSketchPlane(page, { x: -30, y: -14 });
+  await page.keyboard.press('Escape');
+}
+
+test('an extended square, then one side sized to 50 mm, still extrudes with its volume', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquareWithShortSide(page);
+  await page.keyboard.press('Shift+E');
+  await expect.poll(() => page.evaluate(() => (window as unknown as LocalWindow).__sketchMode.tool())).toBe('extend');
+  await clickSketchPlane(page, { x: -30, y: -10 });
+  await page.keyboard.press('Escape');
+
+  // The bottom side (y = -20) is sized: it is the side that the extension closed the square against.
+  await page.keyboard.press('d');
+  await clickSketchPlane(page, { x: -10, y: -20 });
+  await clickSketchPlane(page, { x: -10, y: -30 });
+  const box = page.getByTestId('sketch-dimension-input');
+  await expect(box).toBeVisible();
+  await box.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('50 mm');
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await page.getByTestId('sketch-finish').click();
+  await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+  await page.getByTestId('new-extrude').click();
+  await expect(page.getByTestId('feature-dialog')).toBeVisible();
+  await page.getByTestId('field-distance').fill('10 mm');
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  // Hand check: the extended square is 40 mm high, and its bottom side sized to 50 mm makes it 50 mm wide. Volume = 50 * 40 * 10 mm3.
+  const expected = 50 * 40 * 10;
+  await expect.poll(() => page.evaluate(() => Object.values((window as unknown as LocalWindow).__sketchStudio.bodies())[0]?.volume ?? 0)).toBeCloseTo(expected, 0);
+  const volume = await page.evaluate(() => Object.values((window as unknown as LocalWindow).__sketchStudio.bodies())[0]!.volume);
+  expect(Math.abs(volume - expected) / expected).toBeLessThan(0.001);
+  expect(Object.keys(await page.evaluate(() => (window as unknown as LocalWindow).__sketchStudio.bodies()))).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
 for (const theme of ['dark', 'light'] as const) {
   test(`the trim preview shows the piece that will go, ${theme} theme at 1280`, async ({ page }) => {
     const errors = await open(page, theme);

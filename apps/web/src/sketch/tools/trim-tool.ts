@@ -3,7 +3,8 @@
  * pointer, and one drag gives one commit, so each action is one undo step.
  */
 import type { Anchor } from '../snap/types';
-import type { Curve } from '../geometry/curves';
+import { curveIntersections, type Curve, type LineCurve } from '../geometry/curves';
+import type { Vec2 } from '../geometry/vec2';
 import { planTrim, trimPiece, type TrimPick } from '../edit/trim';
 import type { EditModel } from '../edit/rebuild';
 import type { SketchEntity } from '../model/types';
@@ -22,6 +23,8 @@ export class TrimTool extends BaseTool {
   /** The pieces picked during the current drag. One drag is one commit. */
   private picks: TrimPick[] = [];
   private sweeping = false;
+  /** The last cursor position: a drag is the path from here to the next sample, so a fast move skips nothing. */
+  private last: Vec2 | null = null;
 
   constructor(ctx: ToolContext) {
     super('trim', ctx);
@@ -37,14 +40,34 @@ export class TrimTool extends BaseTool {
     if (!this.ctx.sketch().curveById.has(id)) return { error: 'Trim cuts lines, arcs and circles. Pick one of those.' };
     this.sweeping = true;
     this.picks = [{ entityId: id, at: sample.cursor }];
+    this.last = sample.cursor;
     return {};
   }
 
   protected override move(sample: PointerSample): ToolResult {
+    const from = this.last;
+    this.last = sample.cursor;
     if (!this.sweeping) return {};
-    const id = sample.hitEntity;
-    if (id && this.ctx.sketch().curveById.has(id)) this.picks = [...this.picks, { entityId: id, at: sample.cursor }];
+    const found = this.pathPicks(from ?? sample.cursor, sample.cursor);
+    const hit = sample.hitEntity;
+    if (hit && this.ctx.sketch().curveById.has(hit)) found.push({ entityId: hit, at: sample.cursor });
+    for (const pick of found) {
+      if (!this.picks.some((q) => q.entityId === pick.entityId && Math.hypot(q.at.x - pick.at.x, q.at.y - pick.at.y) < 1e-6)) {
+        this.picks = [...this.picks, pick];
+      }
+    }
     return {};
+  }
+
+  /** Every curve the path from `from` to `to` crosses, picked at the crossing. A fast move crosses several curves at once. */
+  private pathPicks(from: Vec2, to: Vec2): TrimPick[] {
+    if (Math.hypot(to.x - from.x, to.y - from.y) < 1e-9) return [];
+    const seg: LineCurve = { kind: 'line', a: from, b: to };
+    const out: TrimPick[] = [];
+    for (const [id, rc] of this.ctx.sketch().curveById) {
+      for (const at of curveIntersections(seg, rc.curve)) out.push({ entityId: id, at });
+    }
+    return out;
   }
 
   protected override release(_sample: PointerSample): ToolResult {
@@ -66,19 +89,20 @@ export class TrimTool extends BaseTool {
     return this.cancel();
   }
 
+  /** Only the pieces that will go are drawn, in the removal colour. The whole line under the pointer is not lit. */
   preview(): SketchPreview {
     const sketch = this.ctx.sketch();
-    const curves: Curve[] = [];
+    const removals: Curve[] = [];
     for (const p of this.picks) {
       const c = trimPiece(sketch, p.entityId, p.at);
-      if (c) curves.push(c);
+      if (c) removals.push(c);
     }
     const hovered = this.pointer?.hitEntity ?? null;
     if (!this.sweeping && hovered && sketch.curveById.has(hovered)) {
       const c = trimPiece(sketch, hovered, this.pointer!.cursor);
-      if (c) curves.push(c);
+      if (c) removals.push(c);
     }
-    return { ...EMPTY_PREVIEW, curves, highlights: hovered ? [hovered] : [] };
+    return { ...EMPTY_PREVIEW, removals };
   }
 
   anchors(): readonly Anchor[] {

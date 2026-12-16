@@ -78,6 +78,8 @@ export interface SketchPreview {
   readonly highlight: Id | null;
   /** Entities to draw emphasised: the ones picked so far and the one under the pointer. */
   readonly highlights?: readonly Id[];
+  /** Pieces that will be removed by the tool: drawn in the removal colour, thick. */
+  readonly removals?: readonly Curve[];
 }
 
 /** The value box a tool asks for after a dimension is placed. Null when no box is open. */

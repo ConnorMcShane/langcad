@@ -72,6 +72,8 @@ export interface SessionView {
 /** Shown after a size changes while no solver is connected, so the shape is not taken to have moved. */
 export const SIZE_SAVED_NOTICE = 'Size saved. The shape will not move until the solver is connected.';
 
+/** Tools that pick a curve by where the pointer is, so a snap mark over the sketch would only be noise. */
+const CURVE_PICKING = new Set<string>(['trim', 'extend']);
 const DIMENSIONAL = new Set<SketchConstraintKind['kind']>(['distance', 'horizontalDistance', 'verticalDistance', 'angle', 'radius', 'diameter']);
 
 export interface SessionOptions {
@@ -432,7 +434,8 @@ export class SketchSession {
       scene: this.scene(),
       anchors: this.anchors(),
       settings: this.settings,
-      suppressed: input.suppress,
+      // Trim and Extend pick a curve, not a point: no snap mark is shown over the sketch for them.
+      suppressed: input.suppress || (this.tool !== null && CURVE_PICKING.has(this.tool.kind)),
     });
   }
 

@@ -42,8 +42,8 @@ export class ExtendTool extends BaseTool {
     const id = this.pointer?.hitEntity ?? null;
     if (!id || !this.pointer) return EMPTY_PREVIEW;
     const p = extendPreview(this.ctx.sketch(), id, this.pointer.cursor);
-    if (!p) return { ...EMPTY_PREVIEW, highlights: [id] };
-    return { ...EMPTY_PREVIEW, curves: [p.piece], points: [p.hit], highlights: [id] };
+    if (!p) return EMPTY_PREVIEW;
+    return { ...EMPTY_PREVIEW, curves: [p.piece], points: [p.hit] };
   }
 
   anchors(): readonly Anchor[] {
