@@ -5,7 +5,7 @@
 // deep takes pi x 6^2 x 3 = 339.292 mm3.
 
 import { expect, test } from '@playwright/test';
-import { BLOCK_VOLUME, HOLE_VOLUME, SHOTS, clickWorld, expectVolume, holeAt, makeBlock, makePointSketchAt, open, waitIdle } from './pattern-helpers';
+import { BLOCK_VOLUME, HOLE_VOLUME, clickWorld, expectVolume, holeAt, makeBlock, makePointSketchAt, open, waitIdle } from './pattern-helpers';
 
 /** Saves on this computer and reloads: the document comes back with its picks. */
 async function saveAndReload(page: import('@playwright/test').Page): Promise<void> {
