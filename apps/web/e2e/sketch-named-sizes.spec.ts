@@ -321,15 +321,8 @@ test.describe('a value that makes the sketch impossible', () => {
   });
 });
 
-/** Browser-side (used inside page.evaluate): the solved point positions of the open sketch, or the stored ones. */
+/** The solved geometry snapshot, as the callbacks read it (their logic is inlined in page.evaluate). */
 type SnapLike = { entities?: { id: string; kind: string; x?: number; y?: number }[]; states?: { points: Record<string, { x: number; y: number }> | null } } | null;
-function solvedPointsIn(snap: unknown): Record<string, { x: number; y: number }> {
-  const s = snap as SnapLike;
-  if (s?.states?.points) return s.states.points;
-  const out: Record<string, { x: number; y: number }> = {};
-  for (const e of s?.entities ?? []) if (e.kind === 'point') out[e.id] = { x: e.x ?? 0, y: e.y ?? 0 };
-  return out;
-}
 
 /** The messages of every failed feature in the latest run. */
 async function featureErrors(page: Page): Promise<string[]> {
@@ -379,7 +372,7 @@ test.describe('arc and slot typed sizes, with plain numbers', () => {
       const pts: Record<string, { x: number; y: number }> = {};
       if (snap?.states?.points) Object.assign(pts, snap.states.points);
       else for (const e of snap?.entities ?? []) if (e.kind === 'point') pts[e.id] = { x: e.x ?? 0, y: e.y ?? 0 };
-      const arc = snap?.entities.find((e) => e.kind === 'arc') as unknown as { center: string; start: string } | undefined;
+      const arc = (snap?.entities ?? []).find((e) => e.kind === 'arc') as unknown as { center: string; start: string } | undefined;
       if (!arc) return null;
       const c = pts[arc.center];
       const a = pts[arc.start];
@@ -407,8 +400,6 @@ test.describe('arc and slot typed sizes, with plain numbers', () => {
     await expect(page.getByTestId('sketch-box')).toHaveCount(0);
   });
 });
-
-function shot_unused() {}
 
 async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${SHOTS}/${name}.png` });
