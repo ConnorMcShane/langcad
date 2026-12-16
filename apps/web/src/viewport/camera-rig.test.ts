@@ -29,6 +29,17 @@ describe('CameraRig', () => {
     expect(rig.state).toEqual(end);
   });
 
+  it('finish() completes a running turn at once, at its target, and says so; idle, it changes nothing', () => {
+    const rig = new CameraRig(start);
+    expect(rig.finish()).toBe(false);
+    rig.animateTo(end, 0);
+    rig.step(VIEW_TRANSITION_MS / 3);
+    expect(rig.finish()).toBe(true);
+    expect(rig.animating).toBe(false);
+    expect(rig.state).toEqual(end);
+    expect(rig.finish()).toBe(false);
+  });
+
   it('takes the shortest azimuth path through the seam', () => {
     const from = { ...start, azimuth: 3 };
     const to = { ...start, azimuth: -3 };

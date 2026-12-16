@@ -10,10 +10,10 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-08 with the new layout (P2-05, P2-02b) | `p3-08-regions` 1b0b14a | `a435ce95411636355` | joined with export and P3-09; full check running, then merge. P3-02 never had an independent review |
-| P3-10 sizes driven by names | `p3-10-named-sizes` | `a803a81febc3e8a81` | started. P3-09 and OPS-03 merged daae1bb. Two early failures of P3-09 ("Expected 2 Received 0", no .sk-dim) were never reproduced |
-| P3-07b sketch on a face, in the app | `p3-07b-face-picking` c3e9c4f | `af9d2b8cdb878cc84` | top and side faces work; improving the view, hover and choosing a new plane. Merge after P3-08 |
-| P4-01 holes, patterns and mirror, engine | `p4-01-holes-patterns` | newest kernel-engineer | started |
+| P3-08 with the new layout (P2-05, P2-02b) | `p3-08-regions` 1b0b14a | `a435ce95411636355` | held: in sketch-size-focus the size box does not open in about 1 run of 3 on the joined branch. Suspect: presses while the camera still turns to the plane. Then the full check and the merge. P3-02 never had an independent review |
+| P3-10 sizes driven by names | `p3-10-named-sizes` b353d8b | `a803a81febc3e8a81` | accepted; clearer error text and join with P3-08. Later: names in the arc and slot fields |
+| P3-07b sketch on a face, in the app | `p3-07b-face-picking` afba04b | `af9d2b8cdb878cc84` | accepted; hiding the axis that covers the drawing, grid in the sketch plane, then the full check. Merge after P3-08 |
+| P4-01 holes, patterns and mirror, engine | `p4-01-holes-patterns` fb5ffab | `a5b54e9ed6441f20f` | holes and patterns accepted; now mirror, speed and the join with P3-07b. The interface part (P4-02) follows |
 
 Next for a free slot: P3-07b (pick the face in the app), review of P3-02, P3-03 (missing dimension kinds), P3-04 (trim, extend, offset, mirror). Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 
