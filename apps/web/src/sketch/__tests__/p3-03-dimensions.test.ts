@@ -137,4 +137,14 @@ describe('dimension tool: the sketch origin', () => {
     const { host } = setup(OFF_ORIGIN);
     expect(host.snapshot().entities.map((e) => e.id)).not.toContain(SKETCH_ORIGIN_ID);
   });
+  it('a line picked first and a circle second makes the distance from the circle centre to the line', () => {
+    const { session, host } = setup(PLATE);
+    session.pointerDown(input(0, 30, { hit: 'left' }));
+    session.pointerDown(input(10, 15, { hit: 'hole' }));
+    expect(session.view().error).toBeNull();
+    session.pointerDown(input(-8, 30));
+    expect(session.view().valueBox).toMatchObject({ text: '10', unit: 'mm', what: 'Distance to line', error: null });
+    session.commitDimensionValue('10');
+    expect(dimensions(host)[0]!.constraint).toMatchObject({ kind: 'distanceToLine', a: { entity: 'hole', point: 'center' }, line: 'left' });
+  });
 });

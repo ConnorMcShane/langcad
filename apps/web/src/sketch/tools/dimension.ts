@@ -100,8 +100,11 @@ export class DimensionTool extends BaseTool {
       }
       if (hit.kind !== 'line') return { error: unsupportedPairReason(first, hit) };
     }
-    if (hit && hit.kind === 'line' && (first.kind === 'line' ? hit.id !== first.id : true)) {
-      // A line second: the angle or distance between two lines, or the distance from a point or a centre to the line.
+    // A line second makes a pair: the angle or distance between two lines, or the distance from a point or a centre to the
+    // line. A circle or an arc second, after a line, makes the distance from its centre to the line.
+    const lineSecond = hit?.kind === 'line' && (first.kind !== 'line' || hit.id !== first.id);
+    const curveSecond = (hit?.kind === 'circle' || hit?.kind === 'arc') && first.kind === 'line';
+    if (hit && (lineSecond || curveSecond)) {
       // The check runs now, so a refused pair leaves the first pick in place with its reason.
       const r = chooseDimension([first, hit], this.pointer?.point ?? sample.point);
       if (!r.ok) return { error: r.error };
