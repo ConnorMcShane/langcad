@@ -41,6 +41,43 @@
   display: inline-flex;
 }
 
+/* A split tool: the button and a small arrow that opens its methods. */
+.command-split {
+  position: relative;
+  align-items: center;
+}
+
+.command-split-arrow {
+  width: 14px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.command-split-arrow:hover:not(:disabled),
+.command-split-arrow[aria-expanded='true'] {
+  color: var(--text);
+}
+
+.command-split-arrow:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.command-split-arrow:disabled {
+  opacity: 0.4;
+}
+
+.command-split-menu {
+  left: 0;
+  right: auto;
+}
+
 .command-toolbar .tool-button.has-text {
   width: auto;
   height: 28px;
@@ -185,6 +222,12 @@
 /* Tick and cross sit in the header, so the lower part of the box stays clear for picking in the viewport. */
 .dialog-box .dialog-head {
   align-items: center;
+  /* The tick and cross stay in view while the fields scroll under them. */
+  position: sticky;
+  top: -2px;
+  z-index: 1;
+  padding-top: 2px;
+  background: var(--bg-panel-raised);
 }
 
 .dialog-box .dialog-actions {

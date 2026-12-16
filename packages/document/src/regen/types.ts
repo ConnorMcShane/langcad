@@ -57,7 +57,7 @@ export type FeatureState =
       readonly constraintIds?: readonly Id[];
       /** For a kernel failure: the kernel error code (FAILED_OPERATION, WORKER_CRASHED, ...). */
       readonly kernelCode?: string;
-      /** For a kernel failure: what most likely caused it, as the kernel or the feature layer describes it. */
+      /** What most likely caused the failure, in plain words: the kernel's cause for a kernel failure, or the feature's own. */
       readonly likelyCause?: string;
     }
   | { readonly state: 'referenceIssue'; readonly issues: readonly RefIssue[] }

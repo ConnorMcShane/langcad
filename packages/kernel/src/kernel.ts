@@ -23,7 +23,7 @@ function assertHasVolume(volume: number, feature: string, reason: KernelReason, 
 }
 
 /** The failure reason when an operation leaves no faces at all. */
-const EMPTY_RESULT_REASON: Readonly<Record<'fuse' | 'cut' | 'intersect' | 'fillet' | 'chamfer' | 'shell' | 'unify', KernelReason>> = {
+const EMPTY_RESULT_REASON: Readonly<Record<'fuse' | 'cut' | 'intersect' | 'fillet' | 'chamfer' | 'shell' | 'unify' | 'transform', KernelReason>> = {
   fuse: 'BOOLEAN_FAILED',
   cut: 'BOOLEAN_FAILED',
   intersect: 'BOOLEAN_FAILED',
@@ -31,6 +31,7 @@ const EMPTY_RESULT_REASON: Readonly<Record<'fuse' | 'cut' | 'intersect' | 'fille
   chamfer: 'CHAMFER_FAILED',
   shell: 'SHELL_FAILED',
   unify: 'INVALID_RESULT',
+  transform: 'INVALID_RESULT',
 };
 
 /** Owns handles created during one operation. Released on close unless kept; a failed call releases kept ones too. */
@@ -385,6 +386,23 @@ export class Kernel {
     return this.#occt.shapeType(body);
   }
 
+  /**
+   * Moves a body by a 3x4 row-major affine matrix. The linear part must be invertible; a mirror (negative determinant)
+   * is allowed and the result is still a solid with positive volume.
+   */
+  transformBody(h: Handle, matrix: readonly number[], s: Scope): BodyResult {
+    if (matrix.length !== 12 || matrix.some((x) => !Number.isFinite(x))) {
+      throw invalid('transform', 'the transform must be 12 finite numbers, a 3x4 row-major affine matrix');
+    }
+    const det =
+      matrix[0]! * (matrix[5]! * matrix[10]! - matrix[6]! * matrix[9]!) -
+      matrix[1]! * (matrix[4]! * matrix[10]! - matrix[6]! * matrix[8]!) +
+      matrix[2]! * (matrix[4]! * matrix[9]! - matrix[5]! * matrix[8]!);
+    if (!(Math.abs(det) > 1e-12)) throw degenerate('transform', 'the transform flattens the body: its linear part has no inverse');
+    const raw = this.#occt.transform(h, matrix);
+    return this.#finishBodyRaw(raw, [h], 'transform', s, 'transform');
+  }
+
   /** Face and edge fingerprints, computed once from the body. Positions are the body's getSubShapes order. */
   describe(body: Handle, s: Scope): { faces: OutSubshape[]; edges: OutSubshape[] } {
     const faceHandles = this.#occt.subShapes(body, 'face').map((h) => s.own(h));
@@ -400,6 +418,7 @@ export class Kernel {
         centroid: this.#occt.surfaceCenter(f),
         axis: normal,
         ...(surf.radius !== undefined ? { radius: surf.radius } : {}),
+        ...(surf.location !== undefined ? { location: surf.location } : {}),
       };
       return { kind: 'face', index, fingerprint: fp };
     });
@@ -414,6 +433,7 @@ export class Kernel {
         centroid: this.#occt.curveMidpoint(e),
         ...(c.axis ? { axis: c.axis } : {}),
         ...(c.radius !== undefined ? { radius: c.radius } : {}),
+        ...(c.location !== undefined ? { location: c.location } : {}),
       };
       const adj = adjacency[index] ?? [];
       return { kind: 'edge', index, fingerprint: fp, faces: [adj[0] ?? -1, adj[1] ?? -1] };
@@ -505,7 +525,11 @@ export class Kernel {
     });
   }
 
-  #finishBody(raw: RawEvolution, inputs: Handle[], operation: 'fuse' | 'cut' | 'intersect' | 'fillet' | 'chamfer' | 'shell' | 'unify', s: Scope, feature: string): BodyResult {
+  #finishBody(raw: RawEvolution, inputs: Handle[], operation: keyof typeof EMPTY_RESULT_REASON, s: Scope, feature: string): BodyResult {
+    return this.#finishBodyRaw(raw, inputs, operation, s, feature);
+  }
+
+  #finishBodyRaw(raw: RawEvolution, inputs: Handle[], operation: keyof typeof EMPTY_RESULT_REASON, s: Scope, feature: string): BodyResult {
     s.own(raw.result);
     // Booleans and edge features return a compound around one solid. Hand out the solid, and remap history.
     const unwrapped = this.#unwrapSingleSolid(raw.result, s);
@@ -596,4 +620,4 @@ export class Kernel {
   }
 }
 
-type DecodedOperation = 'extrude' | 'revolve' | 'fuse' | 'cut' | 'intersect' | 'fillet' | 'chamfer' | 'shell' | 'unify';
+type DecodedOperation = 'extrude' | 'revolve' | 'fuse' | 'cut' | 'intersect' | 'fillet' | 'chamfer' | 'shell' | 'unify' | 'transform';

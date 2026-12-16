@@ -28,6 +28,7 @@ import {
   findCycles,
   type Graph,
   paramNode,
+  createsBody,
   topologicalOrder,
   writesBody,
 } from '../graph/graph';
@@ -401,9 +402,7 @@ export class Regenerator {
       if (f.kind === 'unknown') continue;
       const written = writesBody(f);
       if (written !== undefined) finalWriters.set(written, f.id);
-      if (f.kind === 'extrude' || f.kind === 'revolve') {
-        if (f.operation === 'newBody') finalWriters.set(f.id, f.id);
-      }
+      if (createsBody(f)) finalWriters.set(f.id, f.id);
       if (f.kind === 'boolean') for (const t of f.tools) finalWriters.delete(t);
     }
     const bodies = new Map<Id, BodyState>();
