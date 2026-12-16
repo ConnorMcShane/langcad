@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 11:15
+Updated: 2026-12-16 11:45
 
 ## Releases
 
@@ -19,10 +19,10 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | ID | Release | What you can do | Status | From | To |
 |---|---|---|---|---|---|
 | R0 | Foundations | Open the app, view and select a sample part, edit its sizes, add extrude, revolve, fillet, chamfer and shell, chat with a local AI | live | 2026-12-14 | 2026-12-15 |
-| R1 | Sketch in the app | Press Sketch, pick a plane, draw basic shapes, set sizes, drag, finish and extrude | building | 2026-12-16 | 2026-12-16 |
+| R1 | Sketch in the app | Press Sketch, pick a plane, draw basic shapes, set sizes, drag, finish and extrude | live | 2026-12-16 | 2026-12-16 |
 | R2 | New layout and constraints | One toolbar on top that changes in sketch mode, one Features list, Parts below, 11 constraint tools | building | 2026-12-16 | 2026-12-17 |
 | R3 | Save, open and export | Save and reopen projects, recover after a crash, export STL and STEP for printing | building | 2026-12-17 | 2026-12-18 |
-| R4 | Everyday sketching | Sketch on faces, trim, extend, offset, mirror, sketch fillets, named sizes in dimensions, missing dimension types | planned | 2026-12-18 | 2026-12-20 |
+| R4 | Everyday sketching | Sketch on faces, trim, extend, offset, mirror, sketch fillets, missing dimension types | planned | 2026-12-18 | 2026-12-20 |
 | R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | planned | 2026-12-20 | 2026-12-23 |
 | R6 | Sweeps, lofts and threads | Sweep, loft, helix, printable threads, rib, draft | planned | 2026-12-23 | 2026-12-28 |
 | R7 | AI that builds CAD | Ask in plain words and get normal, editable features | planned | 2026-12-28 | 2027-01-02 |
@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-15 18:38 | Feature list, tool dialogs and parameter table |
 | 2026-12-15 19:10 | Saving engine |
 | 2026-12-15 23:26 | Solver connected to the part |
+| 2026-12-16 11:35 | Sketching in the app: draw, size, drag, finish and extrude |
 
 ## Features
 
@@ -52,10 +53,12 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Feature | Status | Release | Note |
 |---|---|---|---|
-| Start a sketch from the app | built | R1 | On Top, Front and Right |
-| Finish, cancel and reopen a sketch | built | R1 | |
-| Drag points, lines and circles | built | R1 | |
-| Undo inside a sketch | built | R1 | |
+| Start a sketch from the app | live | R1 | On Top, Front and Right |
+| Finish, cancel and reopen a sketch | live | R1 | |
+| Drag points, lines and circles | live | R1 | |
+| Undo inside a sketch | live | R1 | |
+| See finished sketches in the 3D view | building | R2 | |
+| Click a region to extrude it | building | R2 | Chosen from a list today |
 | Sketch on a face of the solid | planned | R4 | |
 | Custom, offset and angled sketch planes | engine | R5 | Offset planes work underneath |
 | Copy edges of the solid into a sketch | planned | R4 | |
@@ -64,13 +67,13 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Feature | Status | Release | Note |
 |---|---|---|---|
-| Line and closed chain | built | R1 | |
-| Rectangle, by corner or centre | built | R1 | |
-| Circle, by centre or three points | built | R1 | |
-| Arc, three points, centre or tangent | built | R1 | |
-| Polygon, slot and point | built | R1 | |
-| Construction lines | built | R1 | |
-| Snapping to points and alignment | built | R1 | |
+| Line and closed chain | live | R1 | |
+| Rectangle, by corner or centre | live | R1 | |
+| Circle, by centre or three points | live | R1 | |
+| Arc, three points, centre or tangent | live | R1 | |
+| Polygon, slot and point | live | R1 | |
+| Construction lines | live | R1 | |
+| Snapping to points and alignment | live | R1 | |
 | Trim, extend and offset | planned | R4 | |
 | Sketch fillet and chamfer | planned | R4 | |
 | Mirror and patterns in a sketch | planned | R4 | |
@@ -83,13 +86,13 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Feature | Status | Release | Note |
 |---|---|---|---|
-| Length, distance, radius, diameter and angle | built | R1 | Resizes the shape |
-| Named sizes in dimensions, such as width / 2 | planned | R4 | |
+| Length, distance, radius, diameter and angle | live | R1 | Resizes the shape |
+| Named sizes in dimensions, such as width / 2 | building | R2 | |
 | Point to line, and between parallel lines | planned | R4 | |
 | Real constraint solver | live | R0 | Used by the sample part |
 | 11 constraint tools with symbols | built | R2 | Coincident, horizontal, vertical, parallel, perpendicular, tangent, equal, midpoint, concentric, symmetric, fix |
 | Collinear and point on curve | planned | R4 | |
-| Shows what is free or fully defined | built | R1 | |
+| Shows what is free or fully defined | live | R1 | |
 | Explains conflicting constraints | live | R0 | In plain words |
 | Automatic constraint suggestions | planned | R4 | |
 
