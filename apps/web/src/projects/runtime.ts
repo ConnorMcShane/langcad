@@ -1,11 +1,11 @@
 // The project layer of the running app. It is created once, next to the modelling controller, and started by the app shell.
 // Browser pieces only: IndexedDB, Web Locks, localStorage, the download link and the page's lifecycle events.
-import { CURRENT_PROJECT_STORAGE_KEY, PROJECT_DATABASE_NAME } from '@cad/config';
+import { CURRENT_PROJECT_STORAGE_KEY, PROJECT_DATABASE_NAME, STORAGE_PREFIX } from '@cad/config';
 import { bindPageLifecycle, browserStorageManager, browserWriterLocks, createIndexedDbRepository, systemClock } from '@cad/persistence';
 import { modelling } from '../modelling/runtime';
 import { ProjectController } from './project-controller';
-import { wrapRecoveryForFaults } from './fault-hook';
-import { installDebugHook } from './debug-hook';
+
+const SEEN_COPIES_STORAGE_PREFIX = `${STORAGE_PREFIX}.seen-copies.v1`;
 
 /** The id of the open project, kept in localStorage. Storage that is blocked reads as nothing, and writes are dropped. */
 function lastProjectKey() {
@@ -53,20 +53,49 @@ function download(filename: string, text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Which unsaved copies the user has seen. Kept in localStorage; if it is lost, the copies are offered again, which is safe. */
+function seenCopiesKey() {
+  const key = SEEN_COPIES_STORAGE_PREFIX;
+  const read = (): Set<string> => {
+    try {
+      return new Set(JSON.parse(globalThis.localStorage?.getItem(key) ?? '[]') as string[]);
+    } catch {
+      return new Set();
+    }
+  };
+  return {
+    has: (copy: string): boolean => read().has(copy),
+    add: (copy: string): void => {
+      try {
+        const seen = read();
+        seen.add(copy);
+        globalThis.localStorage?.setItem(key, JSON.stringify([...seen].slice(-500)));
+      } catch {
+        // Blocked storage: the copy is offered again at the next start.
+      }
+    },
+  };
+}
+
 export const projects = new ProjectController({
   modelling,
-  createRepository: (onNotice) =>
-    createIndexedDbRepository({
+  createRepository: async (onNotice) => {
+    // The storage fault hook is a test seam: it is not in the production build (import.meta.env.DEV is false there).
+    const wrapRecovery = import.meta.env.DEV ? (await import('./fault-hook')).wrapRecoveryForFaults : undefined;
+    return createIndexedDbRepository({
       dbName: PROJECT_DATABASE_NAME,
       onNotice,
-      wrapRecovery: wrapRecoveryForFaults,
-    }),
+      wrapRecovery,
+    });
+  },
   locks: browserWriterLocks(),
   clock: systemClock,
   lastProject: lastProjectKey(),
+  seen: seenCopiesKey(),
   storage: browserStorageManager(),
   download,
   bindLifecycle: (controller) => bindPageLifecycle(controller, document, window),
 });
 
-installDebugHook(projects);
+// The developer and test hook (window.__sketchProjects) exists only in development builds.
+if (import.meta.env.DEV) void import('./debug-hook').then((hook) => hook.installDebugHook(projects));

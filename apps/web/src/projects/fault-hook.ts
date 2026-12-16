@@ -6,7 +6,11 @@ import { PersistenceError, type RecoveryStore, type StorageErrorCode } from '@ca
 /** Recovery writes that a fault can make fail. Reads always pass through. */
 const WRITES = new Set<string>(['addVersion', 'prune', 'deleteVersion', 'deleteVersions', 'deleteSessionVersions', 'addDamaged']);
 
-export const storageFaults: { code: StorageErrorCode | null } = { code: null };
+/**
+ * The fault to inject. `remaining` counts the writes that fail; null means every write fails until the fault is cleared.
+ * Only development builds use this (see runtime.ts).
+ */
+export const storageFaults: { code: StorageErrorCode | null; remaining: number | null } = { code: null, remaining: null };
 
 export function wrapRecoveryForFaults(store: RecoveryStore): RecoveryStore {
   return new Proxy(store, {
@@ -16,7 +20,13 @@ export function wrapRecoveryForFaults(store: RecoveryStore): RecoveryStore {
       if (WRITES.has(String(prop))) {
         return (...args: unknown[]) => {
           const code = storageFaults.code;
-          if (code !== null) throw new PersistenceError(code, `storage fault set for a test: ${code}`);
+          if (code !== null) {
+            if (storageFaults.remaining !== null) {
+              storageFaults.remaining--;
+              if (storageFaults.remaining <= 0) storageFaults.code = null;
+            }
+            throw new PersistenceError(code, `storage fault set for a test: ${code}`);
+          }
           return (value as (...a: unknown[]) => unknown).apply(target, args);
         };
       }

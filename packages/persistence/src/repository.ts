@@ -656,10 +656,18 @@ export class StoreProjectRepository implements ProjectRepository {
     const id = token.projectId;
     return this.exclusive(() =>
       attempt(async () => {
-        // Recovery data and journal slots first, then the project. Damaged copies stay.
-        await this.opts.recovery.deleteVersions(id);
-        for (const item of this.opts.journal?.list() ?? []) if (item.projectId === id) this.opts.journal?.clear(id, item.sessionId);
+        // The project goes first. Its unsaved copies and journal slots are removed only after that succeeds, so a
+        // failure in between leaves the copies offered, never a project that is gone with its work still unsaved.
+        // Damaged copies stay.
         await this.opts.projects.deleteProject(id);
+        try {
+          await this.opts.recovery.deleteVersions(id);
+          for (const item of this.opts.journal?.list() ?? []) if (item.projectId === id) this.opts.journal?.clear(id, item.sessionId);
+        } catch (err) {
+          // The project is already gone. Say so, and say what is left, rather than reporting a failed delete.
+          const reason = toPersistenceError(err);
+          throw new PersistenceError(reason.code, `the project was deleted, but its unsaved copies could not be removed (${reason.message})`, reason.retryable);
+        }
       }),
     );
   }

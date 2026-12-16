@@ -8,8 +8,10 @@ import type { StorageErrorCode } from '@cad/persistence';
 export function installDebugHook(controller: ProjectController): void {
   const hook = {
     controller,
-    setStorageFault(code: StorageErrorCode | null): void {
+    /** Fails the next `times` recovery writes with `code` (every write, when times is omitted), then passes again. */
+    setStorageFault(code: StorageErrorCode | null, times?: number): void {
       storageFaults.code = code;
+      storageFaults.remaining = code !== null && times !== undefined ? times : null;
     },
     /** Replaces the saved file's text with a text that no longer matches its checksum. Returns false when the project is absent. */
     async damageSavedFile(id: string): Promise<boolean> {

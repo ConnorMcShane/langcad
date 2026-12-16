@@ -2,6 +2,7 @@
 // HISTORY_UNAVAILABLE, delete) and the notice strip. Every dialog closes with Escape, and keeps the focus inside.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useStore } from 'zustand';
+import { PRODUCT_NAME } from '@cad/config';
 import { modelling } from '../../modelling/runtime';
 import { projects } from '../runtime';
 import { countWords, formatWhen, validName } from '../format';
@@ -254,15 +255,28 @@ function ProjectListRow(props: {
 
 // ---------- Recovery (unsaved copies) ----------
 
+/** One row of the recovery list: the saved file, or an unsaved copy. Times only order what is shown. */
+type RecoveryEntry = { readonly kind: 'saved'; readonly key: string; readonly time: string } | { readonly kind: 'copy'; readonly key: string; readonly copy: RecoveryCandidate; readonly time: string };
+
 function RecoveryDialog() {
   const copies = useProjectState((s) => s.copies);
+  const savedAt = useProjectState((s) => s.savedAt);
+  const projectName = useStore(modelling.store, (s) => s.document.name);
   const mode = useProjectState((s) => s.mode);
   const previewCopyId = useProjectState((s) => s.previewCopyId);
   const blocked = mode === 'blocked';
   const [selected, setSelected] = useState<string | null>(null);
-  const current = copies.find((c) => c.id === (selected ?? copies[0]?.id)) ?? copies[0];
 
-  if (!current) return null;
+  // The saved file and every copy, newest first. The newest is marked in words, so the order does not depend on colour.
+  const entries: RecoveryEntry[] = [
+    ...(savedAt !== null && !blocked ? [{ kind: 'saved' as const, key: 'saved', time: savedAt }] : []),
+    ...copies.map((copy) => ({ kind: 'copy' as const, key: copy.id, copy, time: copy.savedAt })),
+  ].sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0));
+  const newestKey = entries[0]?.key;
+  const chosen = entries.find((e) => e.key === (selected ?? newestKey)) ?? entries[0];
+  if (!chosen) return null;
+  const chosenCopy = chosen.kind === 'copy' ? chosen.copy : null;
+
   return (
     <Frame
       title="Unsaved copies"
@@ -270,22 +284,29 @@ function RecoveryDialog() {
       modal={false}
       testId="recovery-dialog"
       className="is-recovery"
-      initialFocus=".recovery-restore"
+      initialFocus=".recovery-restore, [data-testid='copy-keep-saved']"
       onEscape={() => projects.closeDialog()}
     >
       <div className="dialog-body">
         <p className="dialog-lead">
           {blocked
             ? 'This project’s saved file cannot be read. These copies of the work are kept. Restore one to continue. Saving then replaces the damaged file, and the damaged file is kept as a copy.'
-            : 'Sketch Studio kept these copies of work that was not saved. The newest is first. Restore one to continue from it. Nothing is removed unless you choose so.'}
+            : `${PRODUCT_NAME} kept these versions of the work. Restore one to continue from it. Choosing a version removes nothing: delete a copy only with its own button.`}
         </p>
-        <ul className="copy-list" role="radiogroup" aria-label="Unsaved copies, newest first">
-          {copies.map((copy) => (
-            <CopyRow key={copy.id} copy={copy} checked={copy.id === current.id} onPick={() => setSelected(copy.id)} />
+        <ul className="copy-list" role="radiogroup" aria-label="Versions, newest first">
+          {entries.map((entry) => (
+            <RecoveryRow
+              key={entry.key}
+              entry={entry}
+              name={entry.kind === 'saved' ? projectName : entry.copy.project.document.name}
+              newest={entry.key === newestKey}
+              checked={entry.key === chosen.key}
+              onPick={() => setSelected(entry.key)}
+            />
           ))}
         </ul>
         <p className="copy-detail" data-testid="copy-detail">
-          {describeCopy(current)}
+          {chosenCopy ? describeCopy(chosenCopy) : `The saved file: ${projectName}. This is the version in the project file.`}
         </p>
       </div>
       <footer className="dialog-footer">
@@ -293,9 +314,10 @@ function RecoveryDialog() {
           type="button"
           className="btn"
           data-testid="copy-look"
-          onClick={() => (previewCopyId === current.id ? projects.endPreview() : void projects.previewCopy(current.id))}
+          disabled={!chosenCopy}
+          onClick={() => chosenCopy && (previewCopyId === chosenCopy.id ? projects.endPreview() : void projects.previewCopy(chosenCopy.id))}
         >
-          {previewCopyId === current.id ? 'Stop looking' : 'Look at this copy'}
+          {chosenCopy && previewCopyId === chosenCopy.id ? 'Stop looking' : 'Look at this copy'}
         </button>
         <span className="footer-spacer" />
         {blocked ? null : (
@@ -306,7 +328,13 @@ function RecoveryDialog() {
         <button type="button" className="btn" data-testid="copy-decide-later" onClick={() => projects.decideLater()}>
           Decide later
         </button>
-        <button type="button" className="btn is-primary recovery-restore" data-testid="copy-restore" onClick={() => void projects.restoreCopy(current.id)}>
+        <button
+          type="button"
+          className="btn is-primary recovery-restore"
+          data-testid="copy-restore"
+          disabled={!chosenCopy}
+          onClick={() => chosenCopy && void projects.restoreCopy(chosenCopy.id)}
+        >
           Restore
         </button>
       </footer>
@@ -314,7 +342,9 @@ function RecoveryDialog() {
   );
 }
 
-function CopyRow(props: { copy: RecoveryCandidate; checked: boolean; onPick: () => void }) {
+function RecoveryRow(props: { entry: RecoveryEntry; name: string; newest: boolean; checked: boolean; onPick: () => void }) {
+  const { entry } = props;
+  const isSaved = entry.kind === 'saved';
   return (
     <li>
       <button
@@ -322,7 +352,7 @@ function CopyRow(props: { copy: RecoveryCandidate; checked: boolean; onPick: () 
         role="radio"
         aria-checked={props.checked}
         className={`copy-row${props.checked ? ' is-checked' : ''}`}
-        data-testid="copy-row"
+        data-testid={isSaved ? 'saved-row' : 'copy-row'}
         onClick={props.onPick}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -335,9 +365,26 @@ function CopyRow(props: { copy: RecoveryCandidate; checked: boolean; onPick: () 
           }
         }}
       >
-        <span className="copy-name">{props.copy.project.document.name}</span>
-        <span className="copy-meta">Autosaved {formatWhen(props.copy.savedAt)}</span>
+        <span className="copy-name">
+          {props.name}
+          {isSaved ? ' (saved file)' : ''}
+        </span>
+        <span className="copy-meta">
+          {isSaved ? 'Saved' : 'Autosaved'} {formatWhen(entry.time)}
+          {props.newest ? ' · Newest' : ''}
+        </span>
       </button>
+      {isSaved ? null : (
+        <button
+          type="button"
+          className="icon-only copy-delete"
+          aria-label={`Delete the unsaved copy of ${props.name} from ${formatWhen(entry.time)}`}
+          data-testid="copy-delete"
+          onClick={() => projects.askDeleteCopy(entry.copy.id)}
+        >
+          ⌫
+        </button>
+      )}
     </li>
   );
 }
@@ -375,9 +422,30 @@ function QuestionDialog() {
     );
   }
 
+  if (dialog.kind === 'delete-copy') {
+    return (
+      <Frame title="Delete this unsaved copy?" titleId="question-title" modal testId="delete-copy-dialog" initialFocus="[data-testid='delete-copy-cancel']" onEscape={() => projects.closeDialog()}>
+        <div className="dialog-body">
+          <p className="dialog-lead">
+            The unsaved copy of “{dialog.name}” from {formatWhen(dialog.savedAt)} is removed from this computer. The saved file and the other copies are kept. This cannot be undone.
+          </p>
+        </div>
+        <footer className="dialog-footer">
+          <span className="footer-spacer" />
+          <button type="button" className="btn" data-testid="delete-copy-cancel" onClick={() => projects.closeDialog()}>
+            Cancel
+          </button>
+          <button type="button" className="btn is-danger" data-testid="delete-copy-confirm" onClick={() => void projects.deleteCopy(dialog.copyId)}>
+            Delete copy
+          </button>
+        </footer>
+      </Frame>
+    );
+  }
+
   if (dialog.kind === 'delete') {
     return (
-      <Frame title={`Delete “${dialog.name}”?`} titleId="question-title" modal testId="delete-dialog" initialFocus=".is-danger" onEscape={() => projects.closeDialog()}>
+      <Frame title={`Delete “${dialog.name}”?`} titleId="question-title" modal testId="delete-dialog" initialFocus="[data-testid='delete-cancel']" onEscape={() => projects.closeDialog()}>
         <div className="dialog-body">
           <p className="dialog-lead">
             The project and its unsaved copies are removed from this computer. This cannot be undone.
@@ -386,7 +454,7 @@ function QuestionDialog() {
         </div>
         <footer className="dialog-footer">
           <span className="footer-spacer" />
-          <button type="button" className="btn" onClick={() => projects.closeDialog()}>
+          <button type="button" className="btn" data-testid="delete-cancel" onClick={() => projects.closeDialog()}>
             Cancel
           </button>
           <button type="button" className="btn is-danger" data-testid="delete-confirm" onClick={() => void projects.deleteProject(dialog.id)}>
@@ -444,6 +512,7 @@ const ACTION_LABEL: Record<NoticeAction, string> = {
   new: 'New project',
   open: 'Open another project',
   'review-copies': 'Review copies',
+  'edit-here': 'Edit here',
 };
 
 function runAction(action: NoticeAction): void {
@@ -465,6 +534,9 @@ function runAction(action: NoticeAction): void {
       return;
     case 'review-copies':
       projects.openRecovery();
+      return;
+    case 'edit-here':
+      void projects.editHere();
       return;
   }
 }

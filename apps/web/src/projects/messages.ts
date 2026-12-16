@@ -11,7 +11,7 @@ export function notProtectedReason(error: PersistenceError): string {
     case 'UNAVAILABLE':
       return 'this browser does not allow saving here (private mode, or storage is turned off)';
     case 'BLOCKED':
-      return 'the project database is busy in another tab';
+      return 'another tab holds the project database, or it did not open in time';
     case 'READ_ONLY':
       return 'this project is open in another tab';
     case 'CORRUPT':
@@ -35,7 +35,7 @@ export function operationMessage(error: PersistenceError): string {
     case 'UNAVAILABLE':
       return 'This browser does not allow saving here (private mode, or storage is turned off). Download the project file to keep your work.';
     case 'BLOCKED':
-      return 'The project database is busy in another tab. Close other tabs of this app, then try again.';
+      return 'The project database did not open: another tab may hold it. Close other tabs of this app. The app tries again by itself, or press Retry.';
     case 'READ_ONLY':
       return 'This project is open in another tab, so this tab cannot save it. Make a copy to keep your changes here.';
     case 'NOT_FOUND':
@@ -64,6 +64,8 @@ export function statusView(input: {
   mode: ProjectMode;
   dirty: boolean;
   saving: boolean;
+  /** The start is taking a while. Not an error: the project database may still open. */
+  slow?: boolean;
   /** Set when the autosave of an open, writable project has failed. */
   autosaveFailure: PersistenceError | null;
   /** Autosave has stored the current changes in recovery. */
@@ -71,7 +73,11 @@ export function statusView(input: {
   /** Plain reason for a project that is not protected, when the mode is not 'writer'. */
   reason: string | null;
 }): StatusView {
-  if (input.mode === 'starting') return { kind: 'starting', text: 'Opening' };
+  if (input.mode === 'starting') {
+    return input.slow
+      ? { kind: 'starting', text: 'Still opening. Another tab may be using the project database.' }
+      : { kind: 'starting', text: 'Opening' };
+  }
   if (input.saving) return { kind: 'saving', text: 'Saving' };
   if (input.mode === 'writer') {
     if (input.autosaveFailure) return { kind: 'notProtected', text: `Not protected: ${notProtectedReason(input.autosaveFailure)}.` };

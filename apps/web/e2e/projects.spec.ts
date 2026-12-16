@@ -1,9 +1,11 @@
 // Projects in real Chromium: saving, unsaved copies after a reload, a closed tab, a crashed page, two tabs, switching
 // between projects with different models, project files, storage that is full, blocked or damaged, and the keyboard.
 // Each test starts with empty storage, because Playwright gives every test its own browser context.
-import { execFileSync } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-import { chromium, expect, test, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 
 type Hook = {
   modelling(): { document: { name: string; features: { id: string }[] }; status: string };
@@ -73,13 +75,35 @@ async function setFault(page: Page, code: string | null): Promise<void> {
   await page.evaluate((c) => (window as unknown as { __sketchProjects: ProjectsHook }).__sketchProjects.setStorageFault(c), code);
 }
 
-/** How many processes still use the profile directory (0 once the browser is gone). */
-function processesUsing(profile: string): number {
-  try {
-    return execFileSync('pgrep', ['-f', profile]).toString().trim().split('\n').filter(Boolean).length;
-  } catch {
-    return 0;
+/**
+ * Starts a Chromium of this test's own on the given profile, and connects to it. The returned child is the browser
+ * process this test launched: it is the only process the test ever kills, by its process id.
+ */
+async function launchOwnBrowser(profile: string): Promise<{ child: ChildProcess; browser: Browser }> {
+  // A port file left by the previous browser on this profile is stale: it is removed before this one starts.
+  rmSync(join(profile, 'DevToolsActivePort'), { force: true });
+  const child = spawn(
+    chromium.executablePath(),
+    ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--window-size=1280,800', 'about:blank'],
+    { stdio: 'ignore' },
+  );
+  const portFile = join(profile, 'DevToolsActivePort');
+  const deadline = Date.now() + 30_000;
+  while (!existsSync(portFile)) {
+    if (Date.now() > deadline || child.exitCode !== null) throw new Error('the test browser did not start');
+    await new Promise((r) => setTimeout(r, 50));
   }
+  const port = readFileSync(portFile, 'utf8').split('\n')[0];
+  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  return { child, browser };
+}
+
+/** SIGKILL to the one process this test launched, and the wait for it to be gone. */
+async function killLaunched(child: ChildProcess): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const gone = new Promise<void>((resolve) => child.once('exit', () => resolve()));
+  child.kill('SIGKILL');
+  await gone;
 }
 
 async function projectId(page: Page): Promise<string> {
@@ -106,6 +130,10 @@ test.describe('saving, recovery and reloads', () => {
     // Every unsaved autosave of the closed session is offered, newest first. The newest is selected.
     await expect(page.getByTestId('copy-row').first()).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('copy-detail')).toContainText('6 features');
+    // The offered copy is the 30 mm edit: looking at it shows that model, not the saved one.
+    await page.getByTestId('copy-look').click();
+    await expectMaxZ(page, 30);
+    await page.getByTestId('copy-look').click();
     await page.getByTestId('copy-restore').click();
 
     await expectMaxZ(page, 30);
@@ -138,14 +166,16 @@ test.describe('saving, recovery and reloads', () => {
     await expectMaxZ(next, 20);
   });
 
-  test('a browser whose page is killed after a save: reopening offers the unsaved change, and restoring it brings it back', async ({}, testInfo) => {
-    // The browser process itself is killed (SIGKILL), as a crash does. The profile is kept, so the next launch finds
-    // the autosaved copy in IndexedDB. Nothing is closed gracefully: no pagehide, no journal write.
+  test('a browser killed just after an edit: reopening offers the edit, and restoring it brings back the 35 mm model', async ({}, testInfo) => {
+    // The browser process this test launched is killed with SIGKILL (by its process id). The edit is not waited on for
+    // its "kept" status: the crash window is the 3 s bound of autosave, so the test waits that long and then kills.
     const profile = testInfo.outputPath('profile');
     const baseURL = testInfo.project.use.baseURL as string;
-    const first = await chromium.launchPersistentContext(profile, { headless: true, viewport: { width: 1280, height: 800 } });
+    const first = await launchOwnBrowser(profile);
     try {
-      const page = first.pages()[0] ?? (await first.newPage());
+      const context = first.browser.contexts()[0]!;
+      const page = context.pages()[0] ?? (await context.newPage());
+      await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto(baseURL + '/');
       await expect(status(page)).toHaveText('Saved', { timeout: 15_000 });
       await loadSampleAndDepth(page, '20 mm');
@@ -153,26 +183,28 @@ test.describe('saving, recovery and reloads', () => {
       await page.getByTestId('param-expr-depth').fill('35 mm');
       await page.getByTestId('param-expr-depth').press('Enter');
       await expectMaxZ(page, 35);
-      await expect(status(page)).toHaveText(KEPT, { timeout: 10_000 });
-      // Every process that uses this profile is killed (the browser and its helpers), with SIGKILL.
-      execFileSync('pkill', ['-9', '-f', profile]);
-      await expect.poll(() => processesUsing(profile), { timeout: 10_000 }).toBe(0);
+      await page.waitForTimeout(3_500);
     } finally {
-      await first.close().catch(() => undefined);
+      await killLaunched(first.child);
     }
 
-    const second = await chromium.launchPersistentContext(profile, { headless: true, viewport: { width: 1280, height: 800 } });
+    const second = await launchOwnBrowser(profile);
     try {
-      const page = second.pages()[0] ?? (await second.newPage());
+      const context = second.browser.contexts()[0]!;
+      const page = context.pages()[0] ?? (await context.newPage());
       page.on('dialog', (d) => void d.accept());
       await page.goto(baseURL + '/');
       await expect(status(page)).toHaveText('Saved', { timeout: 15_000 });
       await expect(page.getByTestId('recovery-dialog')).toBeVisible();
+      await page.getByTestId('copy-row').first().click();
+      await page.getByTestId('copy-look').click();
+      await expectMaxZ(page, 35);
       await page.getByTestId('copy-restore').click();
       await expectMaxZ(page, 35);
       expect(await featureCount(page)).toBe(6);
     } finally {
-      await second.close().catch(() => undefined);
+      await killLaunched(second.child);
+      await second.browser.close().catch(() => undefined);
     }
   });
 
@@ -255,6 +287,7 @@ test.describe('two tabs and several projects', () => {
     await expect(rows).toHaveCount(2);
     await page.getByRole('button', { name: 'Delete Scratch' }).click();
     await expect(page.getByTestId('delete-dialog')).toBeVisible();
+    await expect(page.getByTestId('delete-cancel')).toBeFocused();
     await page.getByTestId('delete-confirm').click();
     await expect(page.getByTestId('project-row')).toHaveCount(1);
     await expect(page.getByTestId('open-dialog').getByText('Scratch')).toHaveCount(0);

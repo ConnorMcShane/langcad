@@ -4,14 +4,19 @@
 //
 // What it guarantees:
 //   - Opening another project first saves, keeps or discards the current one, after asking. Nothing is dropped silently.
+//   - While a switch runs, the document is held: edits are refused until the target is shown. If the target cannot be
+//     opened, the project that was open comes back exactly as it was, still protected.
 //   - A project's document is loaded before autosave is attached to it, and autosave is detached before another
 //     project's document is loaded, so one project's edits can never be written into another.
 //   - Undo history starts fresh in an opened project (the modelling controller's loadProject).
 //   - Operations run one at a time, in order (a save never overlaps a switch).
+//   - "Saved" is shown only when the model equals the stored file. The stored checksum is read back after each save.
+//   - Choosing a version never deletes another copy. Copies are deleted one at a time, by the user.
+//   - Each change of a small document is written to the synchronous journal at once (JOURNAL_ON_CHANGE_LIMIT_CHARS).
 //   - Leaving the page: leaveRisk() writes the journal first, so the browser warns only when work is really at risk.
 //
 // Status words (top bar): "Saved", "Saving", "Unsaved changes kept on this computer", "Not protected: ...",
-// "Read-only: open in another tab". The words are decided in messages.ts (statusView).
+// "Read-only: open in another tab", "Still opening". The words are decided in messages.ts (statusView).
 
 import { serializeProject } from '@cad/document';
 import { PROJECT_FILE_EXTENSION } from '@cad/config';
@@ -25,6 +30,7 @@ import {
   ProjectSession,
   readProjectText,
   requestPersistentStorage,
+  writerLockKey,
   type AutosaveState,
   type Clock,
   type OpenedProject,
@@ -35,9 +41,11 @@ import {
   type RecoveryNotice,
   type SaveResult,
   type StorageManagerLike,
+  type TimerId,
+  type WriterLease,
   type WriterLocks,
 } from '@cad/persistence';
-import type { ModellingController } from '../modelling/modelling-controller';
+import type { DocumentHold, ModellingController, OpResult } from '../modelling/modelling-controller';
 import { copyNameFor, countWords, projectFileName, UNTITLED_NAME, validName } from './format';
 import { notProtectedReason, operationMessage, statusView } from './messages';
 import type { ProjectMode, StatusView } from './status';
@@ -53,9 +61,11 @@ export type DialogState =
   | { readonly kind: 'unsaved'; readonly target: Target; readonly protection: 'kept' | 'unprotected' }
   /** HISTORY_UNAVAILABLE: the previous version cannot be kept. The user saves anyway, or not. */
   | { readonly kind: 'history'; readonly target: Target | null }
-  | { readonly kind: 'delete'; readonly id: string; readonly name: string; readonly current: boolean; readonly back: 'open' | null };
+  | { readonly kind: 'delete'; readonly id: string; readonly name: string; readonly current: boolean; readonly back: 'open' | null }
+  /** Deleting one unsaved copy, with its time in the question. */
+  | { readonly kind: 'delete-copy'; readonly copyId: string; readonly name: string; readonly savedAt: string };
 
-export type NoticeAction = 'retry' | 'make-copy' | 'download' | 'new' | 'open' | 'review-copies';
+export type NoticeAction = 'retry' | 'make-copy' | 'download' | 'new' | 'open' | 'review-copies' | 'edit-here';
 
 export interface Notice {
   readonly id: number;
@@ -81,7 +91,11 @@ export interface ProjectState {
   readonly saving: boolean;
   /** Any operation is running. */
   readonly busy: boolean;
-  /** Unsaved copies offered for the open project. */
+  /** True while the project database is taking a while to open (not yet an error). */
+  readonly slow: boolean;
+  /** When the saved file was last written (its record's time), or null when there is none. */
+  readonly savedAt: string | null;
+  /** Unsaved copies kept for the open project, seen or not. */
   readonly copies: readonly RecoveryCandidate[];
   /** The copy whose model is shown in the viewport as a preview, or null. */
   readonly previewCopyId: string | null;
@@ -97,15 +111,32 @@ export interface ProjectState {
 
 export type ProjectResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
 
+/**
+ * Edits made to a document while it is held are refused. The synchronous journal is written after each change of a
+ * document up to this size, in characters. Measured in the browser (P2-03b): serialising and writing 10 KB costs under
+ * 0.1 ms, 100 KB about 0.3 ms, 1 MB about 3 ms. 256 KB keeps each change under about 1 ms. Above it, autosave's timer
+ * (at most 3 s) is the only copy.
+ */
+export const JOURNAL_ON_CHANGE_LIMIT_CHARS = 256 * 1024;
+
+/** How long a start may take before it is said to be slow. */
+const SLOW_OPEN_MS = 2000;
+/** Delays between automatic tries of a blocked database: a late open recovers without a click. */
+const BOOT_RETRY_MS = [3000, 6000, 12000, 30000];
+/** How often a reading tab checks whether the writing tab has closed. */
+const WRITER_WATCH_MS = 2000;
+
 /** What the controller needs from the outside world. The browser and the tests supply each piece. */
 export interface ProjectDeps {
-  readonly modelling: Pick<ModellingController, 'edit' | 'loadProject' | 'preview' | 'discardPreview' | 'documentSource' | 'getState' | 'settled'>;
+  readonly modelling: Pick<ModellingController, 'edit' | 'loadProject' | 'preview' | 'discardPreview' | 'documentSource' | 'getState' | 'settled' | 'hold'>;
   /** Opens the project database. Recovery notices are passed to onNotice. */
   readonly createRepository: (onNotice: (notice: RecoveryNotice) => void) => Promise<Outcome<ProjectRepository>>;
   readonly locks: WriterLocks | null;
   readonly clock: Clock;
   /** The id of the project that was open, kept across reloads. */
   readonly lastProject: { get(): string | null; set(id: string): void; clear(): void };
+  /** Which unsaved copies the user has already seen, so they are not offered again at start. Kept across reloads. */
+  readonly seen?: { has(key: string): boolean; add(key: string): void };
   readonly storage?: StorageManagerLike;
   /** Starts a file download. */
   readonly download: (filename: string, text: string) => void;
@@ -113,6 +144,8 @@ export interface ProjectDeps {
   readonly bindLifecycle?: (controller: AutosaveController) => () => void;
   /** Extension for project files. Defaults to the configured one. */
   readonly fileExtension?: string;
+  /** The synchronous journal limit, in characters. Defaults to JOURNAL_ON_CHANGE_LIMIT_CHARS. */
+  readonly journalLimit?: number;
 }
 
 /** An open project: its session, and (for the writer) the autosave controller attached to the document. */
@@ -127,6 +160,14 @@ interface Open {
 
 const INITIAL_LIST = { loading: false, rows: [] as ProjectRow[], error: null };
 
+/** The reason the document is held during a switch. Shown to the user in the refusal. */
+const SWITCH_HOLD = 'switching projects';
+
+/** Mentions the copy that was kept as seen: a key that survives reloads. */
+function seenKey(projectId: string, copyId: string): string {
+  return `${projectId}:${copyId}`;
+}
+
 export class ProjectController {
   readonly store: ProjectStore;
 
@@ -134,7 +175,7 @@ export class ProjectController {
   private current: Open | null = null;
   /** The document revision the saved project file matches. Dirty when the document's revision differs. */
   private baseline = -1;
-  /** The checksum of the saved project file, so that copies of saved content are not offered. */
+  /** The checksum of the saved project file, so that copies of saved content are not offered. Null when there is no file to compare. */
   private savedChecksum: string | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private started: Promise<void> | null = null;
@@ -146,10 +187,23 @@ export class ProjectController {
   /** Why the project is not protected in modes other than writer. */
   private reason: string | null = null;
   private readonly fileExtension: string;
+  private readonly journalLimit: number;
+  private readonly seen: { has(key: string): boolean; add(key: string): void };
   private unsubscribeDocument: (() => void) | null = null;
+  /** The document hold while a switch runs or its question is open. */
+  private hold: DocumentHold | null = null;
+  /** True from the start of a switch until it has finished (or been undone). */
+  private switching = false;
+  private slowTimer: TimerId | null = null;
+  private bootRetryTimer: TimerId | null = null;
+  private bootAttempts = 0;
+  private watchTimer: TimerId | null = null;
 
   constructor(private readonly deps: ProjectDeps) {
     this.fileExtension = deps.fileExtension ?? PROJECT_FILE_EXTENSION;
+    this.journalLimit = deps.journalLimit ?? JOURNAL_ON_CHANGE_LIMIT_CHARS;
+    const seen = new Set<string>();
+    this.seen = deps.seen ?? { has: (key) => seen.has(key), add: (key) => void seen.add(key) };
     this.store = createStoreFor(this.initialState());
     this.unsubscribeDocument = deps.modelling.documentSource().subscribe(() => this.refresh());
   }
@@ -160,9 +214,19 @@ export class ProjectController {
     return this.store.getState();
   }
 
-  /** True when the document differs from the saved project file (or no file is saved). */
+  /**
+   * True when the document differs from the saved project file, or no file is saved. A revision that matches the
+   * baseline is not enough: the model must also equal the stored file's checksum (see matchesSavedFile).
+   */
   isDirty(): boolean {
-    return this.deps.modelling.documentSource().revision !== this.baseline;
+    if (this.deps.modelling.documentSource().revision !== this.baseline) return true;
+    return !this.matchesSavedFile();
+  }
+
+  /** True when the model serialises to the checksum of the saved file (or there is no file to compare). */
+  matchesSavedFile(): boolean {
+    if (this.savedChecksum === null) return true;
+    return this.modelChecksum() === this.savedChecksum;
   }
 
   /**
@@ -187,14 +251,26 @@ export class ProjectController {
   }
 
   private async boot(): Promise<void> {
-    this.patch({ mode: 'starting' });
+    this.patch({ mode: 'starting', slow: false });
+    this.clearBootRetry();
+    this.slowTimer = this.deps.clock.setTimer(() => {
+      this.slowTimer = null;
+      if (this.state.mode === 'starting') this.patch({ slow: true });
+      this.refresh();
+    }, SLOW_OPEN_MS);
     const created = await this.deps.createRepository((n) => this.onRecoveryNotice(n));
-    if (!created.ok) return await this.enterUnprotected(this.storageReason(created.error), created.error.code === 'UNAVAILABLE' ? [] : ['retry']);
+    this.endSlow();
+    if (!created.ok) return await this.bootFailed(created.error);
     this.repo = created.value;
     const ready = await this.repo.ready();
-    if (!ready.ok) return await this.enterUnprotected(this.storageReason(ready.error), ['retry']);
+    if (!ready.ok) {
+      this.repo = null;
+      return await this.bootFailed(ready.error);
+    }
     this.patch({ storageAvailable: true });
+    this.bootAttempts = 0;
 
+    let missing = false;
     const last = this.deps.lastProject.get();
     if (last) {
       const r = await this.activate(last);
@@ -205,6 +281,7 @@ export class ProjectController {
         return;
       }
       this.deps.lastProject.clear();
+      missing = true;
     }
     // The browser can lose the last-project key when it dies (localStorage is written lazily). The newest project that
     // has unsaved copies is then opened, so that the work is offered, not hidden behind a new untitled project.
@@ -214,7 +291,46 @@ export class ProjectController {
       if (r.ok) return;
     }
     const fresh = await this.createNew();
-    if (!fresh.ok) await this.enterUnprotected(this.storageReason(fresh.error), ['retry']);
+    if (!fresh.ok) return void (await this.enterUnprotected(this.storageReason(fresh.error), ['retry']));
+    if (missing) {
+      this.notify(
+        'warn',
+        'The project you had open is no longer in this browser’s storage. It may have been deleted in another tab. A new untitled project was started.',
+        ['open'],
+      );
+    }
+  }
+
+  /** A start that failed: a blocked database is tried again by itself; a denied one waits for Retry. */
+  private async bootFailed(error: PersistenceError): Promise<void> {
+    await this.enterUnprotected(this.storageReason(error), ['retry']);
+    if (error.code === 'BLOCKED') this.scheduleBootRetry();
+  }
+
+  private scheduleBootRetry(): void {
+    const delay = BOOT_RETRY_MS[Math.min(this.bootAttempts, BOOT_RETRY_MS.length - 1)]!;
+    this.bootAttempts++;
+    this.bootRetryTimer = this.deps.clock.setTimer(() => {
+      this.bootRetryTimer = null;
+      if (this.repo === null && this.state.mode === 'unprotected' && this.current === null) void this.restartBoot();
+    }, delay);
+  }
+
+  private clearBootRetry(): void {
+    if (this.bootRetryTimer !== null) this.deps.clock.clearTimer(this.bootRetryTimer);
+    this.bootRetryTimer = null;
+  }
+
+  private endSlow(): void {
+    if (this.slowTimer !== null) this.deps.clock.clearTimer(this.slowTimer);
+    this.slowTimer = null;
+    if (this.state.slow) this.patch({ slow: false });
+  }
+
+  /** Runs the start again. Only when the previous start has finished (and failed). */
+  private restartBoot(): Promise<void> {
+    this.started = null;
+    return this.start();
   }
 
   /** The newest project that has unsaved copies, or null. Read only: nothing is changed in storage. */
@@ -236,6 +352,7 @@ export class ProjectController {
   /** New project. Asks first when the current project has unsaved changes. */
   newProject(): Promise<void> {
     return this.run(async () => {
+      if (this.refusedByOpenDialog()) return;
       if (await this.askBeforeSwitch({ kind: 'new' })) return;
       await this.switchTo({ kind: 'new' });
     });
@@ -248,6 +365,7 @@ export class ProjectController {
         this.patch({ dialog: null });
         return;
       }
+      if (this.refusedByOpenDialog()) return;
       if (await this.askBeforeSwitch({ kind: 'open', id })) return;
       await this.switchTo({ kind: 'open', id });
     });
@@ -256,11 +374,17 @@ export class ProjectController {
   /** Imports a project file as a new project and opens it. Asks first when the current project has unsaved changes. */
   importFile(text: string): Promise<void> {
     return this.run(async () => {
+      const unsafe = unsafeKeyIn(text);
+      if (unsafe !== null) {
+        this.notify('error', `This file cannot be opened: it has a key that is not allowed ("${unsafe}"). Nothing was changed.`, []);
+        return;
+      }
       const parsed = readProjectText(text);
       if (!parsed.ok) {
         this.notify('error', operationMessage(parsed.error), []);
         return;
       }
+      if (this.refusedByOpenDialog()) return;
       if (await this.askBeforeSwitch({ kind: 'file', text })) return;
       await this.switchTo({ kind: 'file', text });
     });
@@ -355,7 +479,10 @@ export class ProjectController {
     this.patch({ dialog: { kind: 'delete', id, name, current, back } });
   }
 
-  /** Deletes a project and its unsaved copies. The open project is replaced by another project, or by a new one. */
+  /**
+   * Deletes a project. The project record goes first; its unsaved copies go only after that succeeds (the repository
+   * does this). The open project is replaced by another project, or by a new one.
+   */
   deleteProject(id: string): Promise<boolean> {
     return this.run(async () => {
       const repo = this.repo;
@@ -374,10 +501,11 @@ export class ProjectController {
         cur.controller?.discard();
         cur.unbind?.();
         cur.unsubscribe?.();
+        this.clearWatch();
         await cur.session.close();
         this.current = null;
         this.deps.lastProject.clear();
-        this.patch({ projectId: null, copies: [], previewCopyId: null, dirty: false });
+        this.patch({ projectId: null, copies: [], previewCopyId: null, dirty: false, savedAt: null });
         this.patch({ dialog: null });
         const next = await this.nextProjectAfterDelete(id);
         if (next) await this.switchTo({ kind: 'open', id: next });
@@ -399,7 +527,7 @@ export class ProjectController {
 
   // ---------- commands: unsaved copies ----------
 
-  /** Shows the unsaved copies of the open project (the recovery list). */
+  /** Shows the unsaved copies of the open project (the recovery list), seen or not. */
   openRecovery(): void {
     if (this.state.copies.length === 0) return;
     if (this.state.mode !== 'writer' && this.state.mode !== 'blocked') {
@@ -418,13 +546,14 @@ export class ProjectController {
       if (!cur.session.writable) return { ok: false, message: operationMessage(new PersistenceError('READ_ONLY', 'read-only')) };
       this.endPreviewNow();
       await this.deps.modelling.settled();
-      const loaded = await this.deps.modelling.loadProject(copy.text);
+      const loaded = await this.load(copy.text);
       if (!loaded.ok) return { ok: false, message: loaded.message };
       if (cur.controller === null) {
         // A blocked project has no autosave until a copy is restored, so the copy is kept from now on.
         await this.attach(cur);
         this.patch({ mode: 'writer' });
       }
+      this.markSeen(cur.id, this.state.copies);
       this.patch({ dialog: null });
       this.notify('info', `Restored the unsaved copy from ${new Date(copy.savedAt).toLocaleString()}. Save to keep it as the project file.`, []);
       this.refresh();
@@ -432,26 +561,62 @@ export class ProjectController {
     });
   }
 
-  /** Keeps the saved version and removes the unsaved copies. Only the user asks for this. */
+  /**
+   * Keeps the saved version: the stored file is read now and opened. No copy is removed. The copies are marked as seen,
+   * so they are not offered again at start; they stay in the project menu's list until the user deletes them.
+   */
   keepSavedVersion(): Promise<ProjectResult> {
     return this.run(async (): Promise<ProjectResult> => {
       const cur = this.current;
-      if (!cur || !cur.session.writable || !this.repo) return { ok: false, message: 'Only the tab that holds the project can remove copies.' };
-      const token = cur.session.writeToken!;
-      const copies = this.state.copies;
+      if (!cur || !cur.session.writable || !this.repo) return { ok: false, message: 'Only the tab that holds the project can open its saved version.' };
       this.endPreviewNow();
-      for (const copy of copies) {
-        const r = await this.repo.discardCopy(token, copy.id);
-        if (!r.ok) return { ok: false, message: operationMessage(r.error) };
+      const stored = await this.repo.open(cur.id);
+      if (!stored.ok) return { ok: false, message: operationMessage(stored.error) };
+      const saved = stored.value.saved;
+      if (saved.status !== 'ok') return { ok: false, message: 'The saved file cannot be read, so it cannot be opened here.' };
+      await this.deps.modelling.settled();
+      const loaded = await this.load(saved.text);
+      if (!loaded.ok) return { ok: false, message: loaded.message };
+      this.savedChecksum = saved.project.checksum;
+      this.baseline = this.deps.modelling.documentSource().revision;
+      this.patch({ savedAt: stored.value.modifiedAt, dialog: null });
+      this.markSeen(cur.id, this.state.copies);
+      const count = this.state.copies.length;
+      this.notify(
+        'info',
+        count > 0
+          ? `The saved version is open. ${countWords(count, 'unsaved copy is', 'unsaved copies are')} kept on this computer. Review them from the project menu.`
+          : 'The saved version is open.',
+        count > 0 ? ['review-copies'] : [],
+      );
+      this.refresh();
+      return { ok: true };
+    });
+  }
+
+  /** Asks for confirmation before one unsaved copy is deleted. */
+  askDeleteCopy(copyId: string): void {
+    const copy = this.state.copies.find((c) => c.id === copyId);
+    if (!copy) return;
+    this.patch({ dialog: { kind: 'delete-copy', copyId, name: copy.project.document.name, savedAt: copy.savedAt } });
+  }
+
+  /** Deletes one unsaved copy. The others are kept. */
+  deleteCopy(copyId: string): Promise<ProjectResult> {
+    return this.run(async (): Promise<ProjectResult> => {
+      const cur = this.current;
+      const repo = this.repo;
+      if (!cur || !repo || !cur.session.writeToken) return { ok: false, message: 'Only the tab that holds the project can delete its copies.' };
+      const r = await repo.discardCopy(cur.session.writeToken, copyId);
+      if (!r.ok) {
+        this.patch({ dialog: { kind: 'recovery' } });
+        this.notify('error', operationMessage(r.error), []);
+        return { ok: false, message: operationMessage(r.error) };
       }
-      const saved = cur.opened.saved;
-      if (saved.status === 'ok' && this.isDirty()) {
-        await this.deps.modelling.settled();
-        await this.deps.modelling.loadProject(saved.text);
-        this.baseline = this.deps.modelling.documentSource().revision;
-      }
-      this.patch({ dialog: null, copies: [] });
-      this.notify('info', countWords(copies.length, 'unsaved copy was', 'unsaved copies were') + ' removed. The saved version is open.', []);
+      const after = await repo.open(cur.id);
+      const copies = after.ok ? after.value.copies : this.state.copies.filter((c) => c.id !== copyId);
+      this.patch({ copies, dialog: copies.length > 0 ? { kind: 'recovery' } : null });
+      this.notify('info', 'The unsaved copy was deleted. The others are kept.', []);
       this.refresh();
       return { ok: true };
     });
@@ -528,11 +693,11 @@ export class ProjectController {
     this.downloadFileNow();
   }
 
-  /** Asks the autosave of the open project to try again after a failure. */
+  /** Asks the autosave of the open project to try again after a failure. A failed start is started again. */
   retry(): Promise<void> {
+    if (this.repo === null && this.current === null && this.state.mode === 'unprotected') return this.restartBoot();
     return this.run(async () => {
       if (this.current?.controller) await this.current.controller.flush();
-      else if (this.current === null && this.repo === null) await this.start();
       this.refresh();
     });
   }
@@ -566,7 +731,35 @@ export class ProjectController {
       this.patch({ dialog: { kind: 'open' } });
       return;
     }
+    if (dialog?.kind === 'delete-copy') {
+      this.patch({ dialog: this.state.copies.length > 0 ? { kind: 'recovery' } : null });
+      return;
+    }
     this.patch({ dialog: null });
+    this.releaseHoldIfIdle();
+  }
+
+  /**
+   * A reading tab whose writing tab has closed takes the project over. The newest saved version is read from storage
+   * now, so this tab never shows an older copy of it.
+   */
+  editHere(): Promise<ProjectResult> {
+    return this.run(async (): Promise<ProjectResult> => {
+      const cur = this.current;
+      if (!cur || cur.session.writable) return { ok: false, message: 'This project is already open for editing here.' };
+      const id = cur.id;
+      const closed = await this.closeCurrent();
+      if (!closed.ok) return { ok: false, message: operationMessage(closed.error) };
+      const opened = await this.activate(id);
+      if (!opened.ok) {
+        await this.enterUnprotected(this.storageReason(opened.error), ['new', 'retry']);
+        this.notify('error', operationMessage(opened.error), ['new', 'retry']);
+        return { ok: false, message: operationMessage(opened.error) };
+      }
+      if (this.state.mode !== 'writer') return { ok: false, message: 'The project is still open in another tab.' };
+      this.notify('info', 'This tab now edits the project. The newest saved version is open.', []);
+      return { ok: true };
+    });
   }
 
   dismissNotice(id: number): void {
@@ -577,6 +770,9 @@ export class ProjectController {
   async dispose(): Promise<void> {
     this.unsubscribeDocument?.();
     this.unsubscribeDocument = null;
+    this.endSlow();
+    this.clearBootRetry();
+    this.clearWatch();
     await this.run(() => this.closeCurrent());
   }
 
@@ -588,12 +784,39 @@ export class ProjectController {
       try {
         return await fn();
       } finally {
+        this.releaseHoldIfIdle();
         this.patch({ busy: false });
         this.refresh();
       }
     });
     this.queue = next.catch(() => undefined);
     return next;
+  }
+
+  /** True when a feature dialog has a preview open. The switch is refused then, rather than discarding its preview. */
+  private refusedByOpenDialog(): boolean {
+    if (this.deps.modelling.getState().preview === null) return false;
+    this.notify('warn', 'Finish or cancel the open dialog before switching projects. Nothing was changed.', []);
+    return true;
+  }
+
+  /** Holds the document: edits are refused until the hold is released. A second call while held does nothing. */
+  private async holdDocument(): Promise<void> {
+    if (this.hold !== null) return;
+    this.hold = await this.deps.modelling.hold(SWITCH_HOLD);
+  }
+
+  /** Releases the hold, unless a switch is running or its question is open. */
+  private releaseHoldIfIdle(): void {
+    if (this.switching || this.state.dialog?.kind === 'unsaved') return;
+    const hold = this.hold;
+    this.hold = null;
+    hold?.release();
+  }
+
+  /** Loads a project's text into the document. While held, only the holder's load is allowed. */
+  private load(text: string): Promise<OpResult> {
+    return this.hold !== null ? this.hold.load(text) : this.deps.modelling.loadProject(text);
   }
 
   /** Saves the open project. Returns true when the save succeeded. */
@@ -607,7 +830,6 @@ export class ProjectController {
       this.notify('error', operationMessage(new PersistenceError('READ_ONLY', 'read-only')), ['make-copy']);
       return false;
     }
-    const revisionBefore = this.deps.modelling.documentSource().revision;
     this.patch({ saving: true });
     this.refresh();
     const result = await cur.session.save(replaceWithoutHistory ? { replaceWithoutHistory: true } : {});
@@ -622,16 +844,26 @@ export class ProjectController {
       this.refresh();
       return false;
     }
-    await this.afterSave(cur, result.value, revisionBefore);
+    await this.afterSave(cur, result.value);
     this.refresh();
     return true;
   }
 
-  private async afterSave(cur: Open, saved: SaveResult, revisionBefore: number): Promise<void> {
-    this.baseline = revisionBefore;
-    const text = this.currentText();
-    const parsed = readProjectText(text);
-    this.savedChecksum = parsed.ok ? parsed.value.checksum : null;
+  /**
+   * After a save: the stored file is read back, and its checksum becomes the base for "Saved". When the model is not
+   * the same as the file (an edit landed while saving), the project is dirty, and autosave keeps the difference.
+   */
+  private async afterSave(cur: Open, saved: SaveResult): Promise<void> {
+    const stored = await this.repo!.open(cur.id);
+    if (stored.ok && stored.value.saved.status === 'ok') {
+      this.savedChecksum = stored.value.saved.project.checksum;
+      this.patch({ savedAt: stored.value.modifiedAt });
+      this.baseline = this.matchesSavedFile() ? this.deps.modelling.documentSource().revision : -1;
+    } else {
+      // The stored file could not be read back: nothing is known to match, so the project stays unsaved.
+      this.savedChecksum = null;
+      this.baseline = -1;
+    }
     // The record keeps the name the file was saved with. The document's name is the one the user sees.
     const docName = this.deps.modelling.getState().document.name;
     if (saved.name !== docName && cur.session.writeToken) {
@@ -651,7 +883,7 @@ export class ProjectController {
 
   /**
    * Asks before leaving unsaved work. Returns true when a question is shown (the caller stops), false when the
-   * current project is saved, or there is nothing to switch away from.
+   * current project is saved, or there is nothing to switch away from. While the question is open, edits are held.
    */
   private async askBeforeSwitch(target: Target): Promise<boolean> {
     if (!this.isDirty() || (this.current === null && this.state.mode === 'starting')) return false;
@@ -660,31 +892,56 @@ export class ProjectController {
     if (cur?.controller) cur.controller.journalNow();
     const kept = cur?.controller !== null && cur?.controller !== undefined && cur.controller.exitRisk() !== 'unprotected';
     this.pendingTarget = target;
+    await this.holdDocument();
     this.patch({ dialog: { kind: 'unsaved', target, protection: kept ? 'kept' : 'unprotected' } });
     return true;
   }
 
-  /** Closes the current project and opens the target. Returns false when the switch did not happen. */
+  /**
+   * Closes the current project and opens the target. The document is held from the start until the target is shown.
+   * If the target cannot be opened, the project that was open is opened again with its text as it was.
+   * Returns false when the switch did not happen.
+   */
   private async switchTo(target: Target): Promise<boolean> {
-    const id = await this.resolveTarget(target);
-    if (!id.ok) {
-      this.notify('error', operationMessage(id.error), ['new']);
-      return false;
-    }
-    const closed = await this.closeCurrent();
-    if (!closed.ok) {
-      this.notify('error', `${operationMessage(closed.error)} The open project was not changed.`, ['download']);
-      return false;
-    }
-    const opened = await this.activate(id.value);
-    if (!opened.ok) {
+    this.switching = true;
+    try {
+      await this.holdDocument();
+      const id = await this.resolveTarget(target);
+      if (!id.ok) {
+        this.notify('error', operationMessage(id.error), ['new']);
+        return false;
+      }
+      const previous = this.current;
+      const previousText = previous ? this.currentText() : null;
+      const previousDirty = this.isDirty();
+      const closed = await this.closeCurrent();
+      if (!closed.ok) {
+        this.notify('error', `${operationMessage(closed.error)} The open project was not changed.`, ['download']);
+        return false;
+      }
+      const opened = await this.activate(id.value);
+      if (opened.ok) {
+        // The Open list has done its job once the project it chose is open.
+        if (this.state.dialog?.kind === 'open') this.patch({ dialog: null });
+        return true;
+      }
+      // The target did not open. Nothing of the target was loaded, so the document still holds what was open before.
+      if (previous) {
+        const back = await this.activate(previous.id, previousText !== null ? { text: previousText, dirty: previousDirty } : undefined);
+        if (back.ok) {
+          this.notify('error', `${operationMessage(opened.error)} The project you had open is back, unchanged.`, ['new']);
+          return false;
+        }
+        await this.enterUnprotected(this.storageReason(back.error), ['new', 'retry'], true);
+        this.notify('error', `${operationMessage(opened.error)} The project you had open could not be reopened either, so it is not protected. Your work is still on this screen: download the project file.`, ['new', 'retry']);
+        return false;
+      }
       await this.enterUnprotected(this.storageReason(opened.error), ['new', 'retry']);
       this.notify('error', operationMessage(opened.error), ['new', 'retry']);
       return false;
+    } finally {
+      this.switching = false;
     }
-    // The Open list has done its job once the project it chose is open.
-    if (this.state.dialog?.kind === 'open') this.patch({ dialog: null });
-    return true;
   }
 
   private async resolveTarget(target: Target): Promise<Outcome<string>> {
@@ -707,8 +964,9 @@ export class ProjectController {
   /**
    * Opens a project for this tab: loads its saved version into the document, then attaches autosave (writer only).
    * A damaged saved file is not loaded or attached: the project is blocked until the user restores a copy or leaves.
+   * `restore` puts back text that differs from the saved file (the project that was open before a failed switch).
    */
-  private async activate(id: string): Promise<Outcome<void>> {
+  private async activate(id: string, restore?: { readonly text: string; readonly dirty: boolean }): Promise<Outcome<void>> {
     const repo = this.repo;
     if (!repo) return failure('UNAVAILABLE', 'browser storage is not available');
     const session = await ProjectSession.open({ repository: repo, projectId: id, locks: this.deps.locks, clock: this.deps.clock });
@@ -716,18 +974,27 @@ export class ProjectController {
     const opened = session.value.opened;
     const saved = opened.saved;
     const text = saved.status === 'ok' ? saved.text : this.blankText(id, opened.name);
-    const loaded = await this.deps.modelling.loadProject(text);
+    const loaded = await this.load(text);
     if (!loaded.ok) {
       await session.value.close();
       return failure('CORRUPT', loaded.message);
     }
     this.baseline = this.deps.modelling.documentSource().revision;
     this.savedChecksum = saved.status === 'ok' ? saved.project.checksum : null;
+    if (restore?.dirty) {
+      // The text differs from the saved file, so the baseline stays: the project is dirty, and autosave keeps it.
+      const back = await this.load(restore.text);
+      if (!back.ok) {
+        await session.value.close();
+        return failure('CORRUPT', back.message);
+      }
+    }
     this.endPreviewNow();
     const cur: Open = { id, session: session.value, opened, controller: null, unbind: null, unsubscribe: null };
     this.current = cur;
     this.deps.lastProject.set(id);
     this.reason = null;
+    this.patch({ savedAt: saved.status === 'ok' ? opened.modifiedAt : null });
 
     if (saved.status !== 'ok') {
       const newer = saved.error.code === 'NEWER_FORMAT';
@@ -749,10 +1016,13 @@ export class ProjectController {
     } else {
       this.patch({ mode: 'readOnly' });
       this.reason = 'this project is open in another tab';
+      this.armWriterWatch(id);
     }
     const copies = opened.copies;
     this.patch({ projectId: id, copies, previewCopyId: null });
-    if (copies.length > 0 && session.value.writable) this.patch({ dialog: { kind: 'recovery' } });
+    // Copies the user has already seen are not offered again at start; the project menu still lists them.
+    const unseen = copies.filter((c) => !this.seen.has(seenKey(id, c.id)));
+    if (unseen.length > 0 && session.value.writable) this.patch({ dialog: { kind: 'recovery' } });
     if (opened.journal.state === 'pending') {
       this.notify('warn', 'Some unsaved edits could not be moved into recovery yet. They are kept, and offered next time.', []);
     }
@@ -764,7 +1034,8 @@ export class ProjectController {
   }
 
   private async attach(cur: Open): Promise<void> {
-    const attached = await cur.session.attach(this.deps.modelling.documentSource(), {
+    const source = this.deps.modelling.documentSource();
+    const attached = await cur.session.attach(source, {
       onNotice: (n) => {
         if (n.kind === 'reclaimed') this.notify('warn', `Browser storage was full, so ${countWords(n.removed, 'older autosave was', 'older autosaves were')} removed to keep your work.`, []);
       },
@@ -777,7 +1048,12 @@ export class ProjectController {
     }
     cur.controller = attached.value;
     cur.unbind = this.deps.bindLifecycle?.(attached.value) ?? null;
-    cur.unsubscribe = attached.value.subscribe((state) => {
+    // Each change of a small document goes to the synchronous journal at once, so a crash loses at most that change.
+    const unjournal = source.subscribe(() => {
+      const controller = cur.controller;
+      if (controller && this.deps.modelling.documentSource().serialize(this.nowIso()).length <= this.journalLimit) controller.journalNow();
+    });
+    const unstate = attached.value.subscribe((state) => {
       // One message while autosave is failing, with a way forward; it goes when autosave recovers.
       if (state.status === 'failed' && this.failureNoticeId === null) {
         this.failureNoticeId = this.noticeSeq + 1;
@@ -789,6 +1065,10 @@ export class ProjectController {
       }
       this.refresh();
     });
+    cur.unsubscribe = () => {
+      unjournal();
+      unstate();
+    };
   }
 
   /** Closes the open project. The session flushes its autosave; a failure leaves the project open. */
@@ -799,9 +1079,42 @@ export class ProjectController {
     if (!closed.ok) return closed;
     cur.unbind?.();
     cur.unsubscribe?.();
+    this.clearWatch();
     this.current = null;
     this.patch({ copies: [], previewCopyId: null });
     return ok(undefined);
+  }
+
+  /** Reading tab: checks now and then whether the writing tab has closed. When it has, the user is offered Edit here. */
+  private armWriterWatch(id: string): void {
+    this.clearWatch();
+    if (!this.deps.locks) return;
+    this.watchTimer = this.deps.clock.setTimer(() => {
+      this.watchTimer = null;
+      void this.checkWriterGone(id);
+    }, WRITER_WATCH_MS);
+  }
+
+  private async checkWriterGone(id: string): Promise<void> {
+    const cur = this.current;
+    if (!cur || cur.id !== id || cur.session.writable || this.state.mode !== 'readOnly' || !this.deps.locks) return;
+    let lease: WriterLease | null = null;
+    try {
+      lease = await this.deps.locks.acquire(writerLockKey(id));
+    } catch {
+      lease = null;
+    }
+    if (lease) {
+      lease.release();
+      this.notify('info', 'The other tab closed this project. Edit here to take it over: the newest saved version opens in this tab.', ['edit-here']);
+      return;
+    }
+    this.armWriterWatch(id);
+  }
+
+  private clearWatch(): void {
+    if (this.watchTimer !== null) this.deps.clock.clearTimer(this.watchTimer);
+    this.watchTimer = null;
   }
 
   /** Runs an operation on a project held by this tab's writer session. Refused when another tab holds it. */
@@ -862,16 +1175,29 @@ export class ProjectController {
     this.notify('warn', `${countWords(count, 'older unsaved copy was', 'older unsaved copies were')} removed, because ${why}. The newest are kept.`, []);
   }
 
-  private async enterUnprotected(reason: string, actions: NoticeAction[]): Promise<void> {
+  /**
+   * The project is not protected: the reason is shown. The document is replaced by a blank one, unless `keepDocument`
+   * is set: then what is on screen stays (used when a switch failed and the previous project is not reopened).
+   */
+  private async enterUnprotected(reason: string, actions: NoticeAction[], keepDocument = false): Promise<void> {
     this.current = null;
     this.reason = reason;
-    const text = this.blankText(this.deps.modelling.getState().document.id ?? 'untitled', UNTITLED_NAME);
-    const loaded = await this.deps.modelling.loadProject(text);
-    if (loaded.ok) this.baseline = this.deps.modelling.documentSource().revision;
+    if (!keepDocument) {
+      const text = this.blankText(this.deps.modelling.getState().document.id ?? 'untitled', UNTITLED_NAME);
+      const loaded = await this.load(text);
+      if (loaded.ok) this.baseline = this.deps.modelling.documentSource().revision;
+      this.savedChecksum = null;
+    } else {
+      this.savedChecksum = null;
+    }
     this.refresh();
-    this.patch({ mode: 'unprotected', projectId: null, copies: [], previewCopyId: null, storageAvailable: false, dialog: null });
+    this.patch({ mode: 'unprotected', projectId: null, copies: [], previewCopyId: null, storageAvailable: false, dialog: null, savedAt: null });
     this.notify('error', `Not protected: ${reason}. Edits stay in this tab until you download the project file.`, [...actions, 'download']);
     this.refresh();
+  }
+
+  private markSeen(projectId: string, copies: readonly RecoveryCandidate[]): void {
+    for (const copy of copies) this.seen.add(seenKey(projectId, copy.id));
   }
 
   // ---------- internals: state ----------
@@ -892,6 +1218,12 @@ export class ProjectController {
 
   private currentText(): string {
     return this.deps.modelling.documentSource().serialize(this.nowIso());
+  }
+
+  /** The checksum of what the model shows now: the canonical checksum that the saved file carries. */
+  private modelChecksum(): string {
+    const parsed = readProjectText(this.currentText());
+    return parsed.ok ? parsed.value.checksum : '';
   }
 
   private nowIso(): string {
@@ -926,6 +1258,7 @@ export class ProjectController {
       mode,
       dirty,
       saving: this.state.saving,
+      slow: this.state.slow,
       autosaveFailure: failure,
       autosaveStored: autosave?.status === 'saved',
       reason: this.reason,
@@ -945,6 +1278,8 @@ export class ProjectController {
       status: { kind: 'starting', text: 'Opening' },
       saving: false,
       busy: false,
+      slow: false,
+      savedAt: null,
       copies: [],
       previewCopyId: null,
       dialog: null,
@@ -955,6 +1290,26 @@ export class ProjectController {
       storageAvailable: false,
     };
   }
+}
+
+/**
+ * The first key in a project file that must never be used: __proto__, constructor or prototype. Such a key could
+ * change the objects the app builds from the file. Null when the text has none (or is not JSON, which the reader reports).
+ */
+export function unsafeKeyIn(text: string): string | null {
+  let found: string | null = null;
+  try {
+    JSON.parse(text, (key, value: unknown) => {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        found = key;
+        throw new Error('unsafe key');
+      }
+      return value;
+    });
+  } catch {
+    // A text that is not JSON, or the reviver's stop: found says which key.
+  }
+  return found;
 }
 
 /** A small store with the same surface the UI reads: getState, setState and subscribe. */
