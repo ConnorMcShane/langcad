@@ -21,7 +21,7 @@ import type { SketchPlaneFrame } from '../sketch/plane/frame';
 import type { Vec2 } from '../sketch/geometry/vec2';
 import type { Id, SketchBatch, SketchConstraint, SketchEntity } from '../sketch/model/types';
 import { validateBatch } from '../sketch/host/validate';
-import { unitForKind } from '../sketch/geometry/dimension-value';
+import { parseDimensionValue, unitForKind } from '../sketch/geometry/dimension-value';
 import type { PreviewOutcome, ModellingController } from './modelling-controller';
 import {
   NOT_DECIDED_CODES,
@@ -202,6 +202,11 @@ export class DocumentSketchHost implements SketchHost {
       return unitForKind(c.constraint.kind === 'angle' ? 'angle' : 'linear') === 'deg' ? 'deg' : 'mm';
     };
     if (expr.trim() === '') return { ok: false, error: 'Type a value for the dimension.' };
+    // The same rule as placing a dimension: a value that is zero, negative or not a length or angle is refused here,
+    // with its reason, so the shape keeps its last good state instead of failing to solve.
+    const target = this.current.constraints.find((x) => x.id === constraintId);
+    const parsed = parseDimensionValue(expr, target && 'value' in target.constraint && target.constraint.kind === 'angle' ? 'deg' : 'mm');
+    if (!parsed.ok) return { ok: false, error: parsed.error };
     return this.submit(
       'edit',
       (m) => {

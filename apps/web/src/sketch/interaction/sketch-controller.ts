@@ -114,14 +114,15 @@ export class SketchController {
     const key = (e: KeyboardEvent) => this.onKey(e);
     const dbl = (e: MouseEvent) => this.onDouble(e);
     const lost = () => this.endGrab(null);
-    window.addEventListener('keydown', key);
+    // Capture phase: the sketch's keys are claimed before the application's single-key commands (T, S, P, A) see them.
+    window.addEventListener('keydown', key, true);
     this.opts.canvas.addEventListener('dblclick', dbl);
     this.opts.canvas.addEventListener('lostpointercapture', lost);
     this.teardown = [
       offSession,
       offHost,
       offGrid,
-      () => window.removeEventListener('keydown', key),
+      () => window.removeEventListener('keydown', key, true),
       () => this.opts.canvas.removeEventListener('dblclick', dbl),
       () => this.opts.canvas.removeEventListener('lostpointercapture', lost),
     ];
@@ -276,12 +277,8 @@ export class SketchController {
     // Keys in a text box are the box's own. Keys in a menu belong to the menu.
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
     if (target?.closest?.('[role="menu"]')) return;
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
-      e.preventDefault();
-      session.undo();
-      this.refreshPreview();
-      return;
-    }
+    // Cmd or Ctrl+Z is the application's undo command, which routes to the sketch while it is open. It is not handled here,
+    // so one press undoes one step.
     if (e.ctrlKey || e.metaKey) return;
     if (e.key === 'Enter' && session.getMode() === 'select') {
       // Enter on a selected dimension edits it.

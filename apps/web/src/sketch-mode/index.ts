@@ -21,6 +21,7 @@ export function installSketchShortcuts(target: Window): () => void {
       sketchMode.cancelPick();
     }
   };
-  target.addEventListener('keydown', onKey);
-  return () => target.removeEventListener('keydown', onKey);
+  // Capture phase: Shift+S starts a sketch before the application's section command (key S) can claim it.
+  target.addEventListener('keydown', onKey, true);
+  return () => target.removeEventListener('keydown', onKey, true);
 }
