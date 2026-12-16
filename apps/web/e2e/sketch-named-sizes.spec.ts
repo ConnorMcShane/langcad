@@ -91,6 +91,8 @@ async function bodyVolume(page: Page): Promise<{ volume: number; x: number }> {
 }
 
 async function addParameter(page: Page, name: string, expr: string): Promise<void> {
+  // The add form opens from the section's "Add a parameter" button (the form is not on the page until then).
+  if (!(await page.getByTestId('param-new-name').isVisible())) await page.getByRole('button', { name: 'Add a parameter' }).click();
   await page.getByTestId('param-new-name').fill(name);
   await page.getByTestId('param-new-expr').fill(expr);
   await page.getByTestId('param-add').click();
@@ -290,6 +292,45 @@ async function bodyWidths(page: Page): Promise<number[]> {
   );
 }
 
+test.describe('the suggestion list stays on screen', () => {
+  test('at 1280 px the list is fully inside the view for a box opened on each edge', async ({ page }) => {
+    test.setTimeout(180000);
+    await open(page);
+    await addParameter(page, 'width', '60 mm');
+    await sketchNamedRectangle(page, false);
+    const canvas = await page.getByTestId('viewport-canvas').boundingBox();
+    if (!canvas) throw new Error('no viewport canvas');
+    const edges: [string, Pt, Pt][] = [
+      ['bottom', { x: 0, y: -20 }, { x: 0, y: -30 }],
+      ['right', { x: 30, y: 0 }, { x: 42, y: 0 }],
+      ['top', { x: 0, y: 20 }, { x: 0, y: 30 }],
+      ['left', { x: -30, y: 0 }, { x: -42, y: 0 }],
+    ];
+    for (const [name, pick, place] of edges) {
+      await page.keyboard.press('d');
+      await clickPlane(page, pick);
+      await clickPlane(page, place);
+      await expect(page.getByTestId('sketch-dimension-input')).toBeVisible();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type('wi');
+      const list = page.getByTestId('sketch-name-suggestions');
+      await expect(list).toBeVisible();
+      const box = await list.boundingBox();
+      if (!box) throw new Error(`no suggestion list for the ${name} edge`);
+      expect(box.x, `${name}: left edge in view`).toBeGreaterThanOrEqual(canvas.x);
+      expect(box.y, `${name}: top edge in view`).toBeGreaterThanOrEqual(canvas.y);
+      expect(box.x + box.width, `${name}: right edge in view`).toBeLessThanOrEqual(canvas.x + canvas.width);
+      expect(box.y + box.height, `${name}: bottom edge in view`).toBeLessThanOrEqual(canvas.y + canvas.height);
+      await shot(page, `10-suggest-${name}`);
+      // The first Escape closes the list; the second cancels the box, so no size is made.
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('sketch-dimension-input')).toHaveCount(0);
+    }
+    expect(await liveSizeExprs(page)).toEqual(['width', '40 mm']);
+  });
+});
+
 test.describe('two closed sketches that use one parameter', () => {
   test('both sketches re-solve and both solids follow the parameter; one undo restores both', async ({ page }) => {
     test.setTimeout(240000);
@@ -366,7 +407,8 @@ test.describe('a value that makes the sketch impossible', () => {
     await page.getByTestId('param-expr-hole').fill('-4 mm');
     await page.getByTestId('param-expr-hole').press('Enter');
     await expect.poll(() => featureErrors(page)).toContainEqual('Sketch 1: the diameter "hole" is -4 mm. A size must be greater than zero.');
-    await expect(page.getByText('Sketch 1: the diameter "hole" is -4 mm. A size must be greater than zero.').first()).toBeVisible();
+    // The feature row names the sketch ("Sketch 1" with its "Failed" status) and says the size in words.
+    await expect(page.getByText('The diameter "hole" is -4 mm. A size must be greater than zero.').first()).toBeVisible();
     // The last good solid stays on screen: the impossible value does not replace it with a different shape.
     expect(Math.abs((await bodyVolume(page)).volume - good) / good).toBeLessThan(0.001);
     await shot(page, '08-impossible');
