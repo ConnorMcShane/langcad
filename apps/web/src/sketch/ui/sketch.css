@@ -220,6 +220,9 @@
 }
 
 .sk-toolbar {
+  /* Fills whatever row holds it, so the fit has the row's real width. A host row need not size it. */
+  flex: 1 1 auto;
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 2px;
