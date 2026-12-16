@@ -27,6 +27,17 @@ const PATHS: Record<ToolKind, string> = {
   construction:
     '<path d="M3 17L21 7" stroke-dasharray="3 2.5"/><circle class="sk-pt" cx="3" cy="17" r="1.5"/><circle class="sk-pt" cx="21" cy="7" r="1.5"/>',
   dimension: '<path d="M3 5v14M21 5v14M3 12h18"/><path d="M3 12l3.5-2.4v4.8zM21 12l-3.5-2.4v4.8z" fill="currentColor"/>',
+  coincident: '<circle cx="9" cy="12" r="4.5"/><circle cx="15" cy="12" r="4.5"/><circle class="sk-pt" cx="12" cy="12" r="1.6"/>',
+  horizontal: '<path d="M3 14h18"/><path d="M3 9.5h18" stroke-dasharray="2 2"/><circle class="sk-pt" cx="3" cy="14" r="1.5"/><circle class="sk-pt" cx="21" cy="14" r="1.5"/>',
+  vertical: '<path d="M14 3v18"/><path d="M9.5 3v18" stroke-dasharray="2 2"/><circle class="sk-pt" cx="14" cy="3" r="1.5"/><circle class="sk-pt" cx="14" cy="21" r="1.5"/>',
+  parallel: '<path d="M4 20L12 4"/><path d="M10 20L18 4"/><circle class="sk-pt" cx="7" cy="12" r="1.3"/><circle class="sk-pt" cx="15" cy="12" r="1.3"/>',
+  perpendicular: '<path d="M3 20h18"/><path d="M8 20V4"/><path d="M8 16h4v4" />',
+  tangent: '<circle cx="12" cy="11" r="6"/><path d="M3 17h18"/><circle class="sk-pt" cx="12" cy="17" r="1.5"/>',
+  equal: '<path d="M4 8.5h16M4 15.5h16"/><circle class="sk-pt" cx="4" cy="8.5" r="1.4"/><circle class="sk-pt" cx="20" cy="15.5" r="1.4"/>',
+  midpoint: '<path d="M3 16L21 8"/><circle class="sk-pt" cx="12" cy="12" r="1.8"/><circle cx="3" cy="16" r="1.2"/><circle cx="21" cy="8" r="1.2"/>',
+  concentric: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle class="sk-pt" cx="12" cy="12" r="1.5"/>',
+  symmetric: '<path d="M12 3v18"/><path d="M6 8h12" stroke-dasharray="2 2"/><circle class="sk-pt" cx="6" cy="8" r="1.7"/><circle class="sk-pt" cx="18" cy="8" r="1.7"/>',
+  fixed: '<path d="M7 21h10"/><path d="M12 21v-7"/><circle cx="12" cy="10" r="4"/><circle class="sk-pt" cx="12" cy="10" r="1.2"/>',
 };
 
 /** Disclosure arrow for a split button's menu. */

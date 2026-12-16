@@ -37,8 +37,9 @@ test('a placed dimension followed at once by Enter is always created', async ({ 
   await openDev(page);
   const before = ((await snapshot(page))?.constraints ?? []).length;
   await page.keyboard.press('d');
-  await clickAt(page, { x: 30, y: 0 });
-  await clickAt(page, { x: 30, y: -14 });
+  // The top edge l3 has no length size in the sample. (The bottom edge l1 has one: it is opened for editing, not added to.)
+  await clickAt(page, { x: 30, y: 30 });
+  await clickAt(page, { x: 30, y: 44 });
   await page.keyboard.press('Enter');
   const after = async () => ((await snapshot(page))?.constraints ?? []).length;
   if (process.env.SKETCH_IMMEDIATE) expect(await after()).toBe(before + 1);
