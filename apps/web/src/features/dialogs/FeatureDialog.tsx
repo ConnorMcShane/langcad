@@ -139,8 +139,11 @@ function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modellin
   const initial0 = selected && region && (dialog.kind === 'extrude' || dialog.kind === 'revolve') ? ({ ...base, profiles: [profileRefOf(selected, region)] } as FeatureDraft) : base;
   // An extrude from a sketch on a face starts as a Join on that face's body (face-extrude.ts).
   const initial = initial0.kind === 'extrude' ? withFaceDefaults(initial0, doc, { operation: false, target: false, flip: false }, false) : initial0;
+  // A new hole starts with the points of the sketch that is selected, else of the most recently finished sketch with points.
+  const holeSketch = dialog.kind === 'hole' ? sketchWithPoints(doc, selectedId, sketchFeatures.map((f) => f.id)) : null;
+  const holeStart = holeSketch ? ({ ...initial, sketchId: holeSketch, points: pointIdsOf(doc, holeSketch) } as FeatureDraft) : initial;
   // A split tool (Pattern: Linear or Circular) starts with its method chosen.
-  const seeded = dialog.kind === 'pattern' && dialog.method ? ({ ...initial, method: dialog.method } as FeatureDraft) : initial;
+  const seeded = dialog.kind === 'pattern' && dialog.method ? ({ ...holeStart, method: dialog.method } as FeatureDraft) : holeStart;
   return {
     kind: dialog.kind,
     featureId: newFeatureId(dialog.kind),
@@ -212,10 +215,11 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   const [input, setInput] = useState<InputState>(pick ? { status: 'loading' } : { status: 'ready' });
   // A feature that picks shows its input body first, so its picks can be made on the body they refer to. The result
   // is one click away and is what OK applies.
-  // A pattern or a mirror opens on its result, so the copies are seen as the fields are set. Its picks are made on the
-  // input: starting a pick switches to it.
+  // A pattern or a mirror opens on its input while nothing is repeated yet, so a click on a face counts at once. Once it
+  // has a seed (or repeats the whole part) it opens on its result, so the copies are seen as the fields are set. Its picks
+  // are made on the input: a pick, or Pick faces, switches to it.
   const repeatKind = session.kind === 'pattern' || session.kind === 'mirror';
-  const [resultView, setResultView] = useState(repeatKind);
+  const [resultView, setResultView] = useState(repeatKind && repeatHasWork(session.initial));
   const showResult = pick ? resultView : true;
   const dialogPicks = useWorkspace((s) => s.dialogPicks);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -266,10 +270,11 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
       const refs = original && 'openFaces' in original ? original.openFaces : original && 'edges' in original ? original.edges : [];
       workspaceStore.getState().setDialogPicks(modelling.inputPicksFor(pick, refs));
       restoreStoredPicks(original, slots.setSlotPicks, setAxisKind);
-      // Loading the input switches the view to it; a repeat dialog opens on its result, so the copies are seen.
+      // Loading the input switches the view to it. A repeat dialog keeps the view it opens on (see resultView above).
       if (repeatKind) {
-        workspaceStore.getState().setDialogResultShown(true);
-        modelling.setResultShown(true);
+        const shown = repeatHasWork(session.initial);
+        workspaceStore.getState().setDialogResultShown(shown);
+        modelling.setResultShown(shown);
       }
       setInput({ status: 'ready' });
     });
@@ -283,7 +288,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   // A dialog that picks (hole, pattern, mirror) moves the view clear of its box when the part would be under it.
   // The view keeps its direction and distance. Once, when the dialog opens: the box is measured after it is drawn.
   useEffect(() => {
-    if (session.kind !== 'hole') return;
+    if (session.kind !== 'hole' && session.kind !== 'pattern' && session.kind !== 'mirror') return;
     const frame = requestAnimationFrame(() => {
       clearViewOfDialog();
     });
@@ -332,6 +337,8 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     if ('operation' in patch) choices.current.operation = true;
     if ('target' in patch) choices.current.target = true;
     if ('flip' in patch) choices.current.flip = true;
+    // Choosing the whole part to repeat shows its result, as ticking a feature does.
+    if (repeatKind && 'whole' in patch && patch.whole) setResultView(true);
     const reversed = 'flip' in patch;
     setDraft((d) => {
       const merged = { ...d, ...patch } as FeatureDraft;
@@ -346,6 +353,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     const on = draft.seeds.includes(id) || faceFeatureIds.includes(id);
     if (!on) {
       update({ seeds: [...draft.seeds, id] } as Partial<FeatureDraft>);
+      setResultView(true);
       return;
     }
     update({ seeds: draft.seeds.filter((x) => x !== id) } as Partial<FeatureDraft>);
@@ -651,6 +659,18 @@ function togglePoint(draft: HoleDraft, sketchId: Id, pointId: Id, update: (p: Pa
 function takeSketch(doc: ReturnType<typeof modelling.getState>['document'], sketchId: Id, update: (p: Partial<FeatureDraft>) => void, note: (n: string | null) => void): void {
   update({ sketchId, points: pointIdsOf(doc, sketchId) } as Partial<FeatureDraft>);
   note(null);
+}
+
+/** A pattern or a mirror that already repeats something (a seed, or the whole part): it opens on its result. */
+function repeatHasWork(d: FeatureDraft): boolean {
+  return (d.kind === 'pattern' || d.kind === 'mirror') && (d.whole || d.seeds.length > 0);
+}
+
+/** The selected sketch when it has points, else the most recently finished sketch that has points; null when none has. */
+function sketchWithPoints(doc: ReturnType<typeof modelling.getState>['document'], selectedId: Id | null, sketchIds: readonly Id[]): Id | null {
+  const hasPoints = (id: Id) => pointIdsOf(doc, id).length > 0;
+  if (selectedId && sketchIds.includes(selectedId) && hasPoints(selectedId)) return selectedId;
+  return [...sketchIds].reverse().find(hasPoints) ?? null;
 }
 
 /** What a repeat is built from, read from the dialog's picks: the seed features, and the axis or plane. */
