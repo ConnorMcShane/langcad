@@ -40,12 +40,12 @@ async function visibleRegionCentres(page: Page): Promise<{ key: string; x: numbe
 
 async function topmostAt(page: Page, x: number, y: number): Promise<string | null> {
   return page.evaluate(
-    ([px, py]) => {
+    ({ px, py }: { px: number; py: number }) => {
       const el = document.elementFromPoint(px, py);
       const region = el?.closest<HTMLElement>('[data-testid^="cube-"]');
       return region ? region.dataset.testid!.slice('cube-'.length) : null;
     },
-    [x, y],
+    { px: x, py: y },
   );
 }
 

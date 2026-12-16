@@ -163,11 +163,8 @@ describe('DocumentSketchHost', () => {
 
     const free = new DocumentSketchHost(ctl, { ...target(), sketchId: 'free', name: 'Sketch 2' });
     const f = free.addEntities({
-      entities: [
-        { id: 'fa', kind: 'point', x: 0, y: 0 },
-        { id: 'fb', kind: 'point', x: 10, y: 0 },
-        { id: 'fl', kind: 'line', start: 'fa', end: 'fb' },
-      ],
+      deferred: [],
+      entities: [P('fa', 0, 0), P('fb', 10, 0), L('fl', 'fa', 'fb')],
       constraints: [],
     });
     if (!f.ok) throw new Error(f.error);

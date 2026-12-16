@@ -93,14 +93,14 @@ async function shot(page: Page, name: string): Promise<void> {
 test('start on Top, draw, dimension, finish, extrude: the volume is 60 x 40 x 10 less the hole', async ({ page }) => {
   const errors = await open(page);
   await page.getByTestId('sketch-start').click();
-  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
+  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane');
   await shot(page, '01-pick-plane');
 
   await page.locator('[data-reference-id="plane-xy"]').first().click();
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   await expect(page.getByTestId('sketch-plane')).toHaveText('Top');
   await settle(page);
-  await expect(page.getByTestId('sketch-status')).toHaveText('Fully defined');
+  await expect(page.getByTestId('sketch-status')).toHaveText('Empty sketch');
   await shot(page, '02-sketch-started');
 
   // Corner rectangle from (-30,-20) to (30,20).
