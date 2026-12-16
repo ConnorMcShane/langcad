@@ -1,0 +1,91 @@
+// P3-03b persistence: a parameter edit that moves a sketch writes the solved positions into the sketch in the same undo step.
+// Without that, the document stores the old positions, and a reload (a new store, no earlier solve) solves from them and the
+// free plate can slide. The fake solver is least squares: positions agree with the exact values to about 2e-6.
+
+import { describe, expect, it } from 'vitest';
+import { addFeature } from '../src/edit/commands';
+import { DocumentStore } from '../src/store/document-store';
+import { Regenerator, type RegenResult } from '../src/regen';
+import { serializeProject } from '../src/persistence/envelope';
+import { emptyDocument } from '../src/samples/block-part';
+import { FakeKernel } from '../src/testing/fake-kernel';
+import { FakeSolver } from '../src/testing/fake-solver';
+import type { ModelDocument, SketchFeature } from '../src/schema/types';
+
+type Ent = SketchFeature['entities'][number];
+type Con = SketchFeature['constraints'][number];
+const TOL = 1e-5;
+
+function plateWithSizedHole(gapExpr: string): ModelDocument {
+  const ents: Ent[] = [
+    { id: 'ep1', kind: 'point', x: -30, y: -24 },
+    { id: 'ep2', kind: 'point', x: 30, y: -24 },
+    { id: 'ep3', kind: 'point', x: 30, y: 24 },
+    { id: 'ep4', kind: 'point', x: -30, y: 24 },
+    { id: 'e1', kind: 'line', start: 'ep1', end: 'ep2' },
+    { id: 'e2', kind: 'line', start: 'ep2', end: 'ep3' },
+    { id: 'e3', kind: 'line', start: 'ep3', end: 'ep4' },
+    { id: 'e4', kind: 'line', start: 'ep4', end: 'ep1' },
+    { id: 'hc', kind: 'point', x: -15, y: 0 },
+    { id: 'hole', kind: 'circle', center: 'hc', radius: 5 },
+  ];
+  const cons: Con[] = [
+    { id: 'kh1', enabled: true, constraint: { kind: 'horizontal', line: 'e1' } },
+    { id: 'kv2', enabled: true, constraint: { kind: 'vertical', line: 'e2' } },
+    { id: 'kh3', enabled: true, constraint: { kind: 'horizontal', line: 'e3' } },
+    { id: 'kv4', enabled: true, constraint: { kind: 'vertical', line: 'e4' } },
+    { id: 'kgap', enabled: true, constraint: { kind: 'distanceToLine', a: { entity: 'hc', point: 'self' }, line: 'e4', value: { expr: gapExpr } } },
+  ];
+  const base = { ...emptyDocument('doc-p3-03b-writeback', 'writeback'), parameters: [{ id: 'gap', name: 'gap', kind: 'length' as const, expr: '12 mm', scope: { kind: 'global' as const } }] };
+  return addFeature(base, { id: 's1', name: 'Sketch 1', kind: 'sketch', suppressed: false, plane: { kind: 'origin', plane: 'XY' }, entities: ents, constraints: cons });
+}
+
+/** A store opened on a saved document, as the app does: the load solves the sketch, so a later edit has a previous solve. */
+async function opened(doc: ModelDocument): Promise<DocumentStore> {
+  const store = new DocumentStore({ kernel: new FakeKernel(), solver: new FakeSolver(), document: doc });
+  await store.load(serializeProject(doc, '2026-01-01T00:00:00.000Z'));
+  return store;
+}
+
+const setGap = (expr: string) => (doc: ModelDocument): ModelDocument => ({ ...doc, parameters: doc.parameters.map((p) => (p.name === 'gap' ? { ...p, expr } : p)) });
+
+function sketchOf(doc: ModelDocument): SketchFeature {
+  const f = doc.features.find((x) => x.id === 's1');
+  if (!f || f.kind !== 'sketch') throw new Error('no sketch');
+  return f;
+}
+
+function at(doc: ModelDocument, id: string): { x: number; y: number } {
+  const e = sketchOf(doc).entities.find((x) => x.id === id);
+  if (!e || e.kind !== 'point') throw new Error(`no point ${id}`);
+  return { x: e.x, y: e.y };
+}
+
+describe('P3-03b persistence: a parameter edit stores the solved sketch', () => {
+  it('the gap 12 -> 20 with the sketch closed: the stored plate keeps its corners and the hole sits 20 mm from the edge', async () => {
+    const store = await opened(plateWithSizedHole('gap'));
+    await store.apply('Set gap', 'user', setGap('20 mm'));
+    const doc = store.document;
+    expect(Math.abs(at(doc, 'ep1').x + 30)).toBeLessThan(TOL);
+    expect(Math.abs(at(doc, 'ep1').y + 24)).toBeLessThan(TOL);
+    expect(Math.abs(at(doc, 'ep3').x - 30)).toBeLessThan(TOL);
+    expect(Math.abs(at(doc, 'ep3').y - 24)).toBeLessThan(TOL);
+    expect(Math.abs(at(doc, 'hc').x + 10)).toBeLessThan(TOL);
+  });
+
+  it('a new store on the saved document (no earlier solve, as after a reload) solves to the same shape', async () => {
+    const first = await opened(plateWithSizedHole('gap'));
+    await first.apply('Set gap', 'user', setGap('20 mm'));
+    const saved = first.document;
+    // The reload: a fresh regenerator (no previous solve) solves the saved document.
+    const fresh = new Regenerator({ kernel: new FakeKernel(), solver: new FakeSolver() });
+    const run = (await fresh.regenerate(saved, { generation: 1 })).current as RegenResult;
+    const sk = run.sketches.get('s1')!;
+    for (const id of ['ep1', 'ep2', 'ep3', 'ep4']) {
+      const before = at(saved, id);
+      expect(Math.abs(sk.points[id]!.x - before.x), `${id} x`).toBeLessThan(TOL);
+      expect(Math.abs(sk.points[id]!.y - before.y), `${id} y`).toBeLessThan(TOL);
+    }
+    expect(Math.abs(sk.points.hc!.x + 10)).toBeLessThan(TOL);
+  });
+});
