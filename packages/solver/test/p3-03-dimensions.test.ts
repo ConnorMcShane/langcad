@@ -228,7 +228,7 @@ describe('point to line distance', () => {
   // at y = 0 and the centre is at y = 15, so a second distance of 15 from the bottom edge is the same row.
   test('the same distance from the same line, stated twice, is redundant', async () => {
     const s = rectWithCircle(10, 15);
-    const again = sketch(s.entities, [...s.constraints, con({ kind: 'distance', a: P('K', 'center'), line: 'bottom', value: 15 }, 'hb2')]);
+    const again = sketch([...s.entities], [...s.constraints, con({ kind: 'distance', a: P('K', 'center'), line: 'bottom', value: 15 }, 'hb2')]);
     const r = await run(again);
     expect(r.status).toBe('fully');
     expect(r.redundant).toEqual(['hb2']);
@@ -237,7 +237,7 @@ describe('point to line distance', () => {
   // The same point and line with two different values cannot both hold: the size rule proves the conflict and names both.
   test('two different distances from one point to one line conflict, and both are named', async () => {
     const s = rectWithCircle(10, 15);
-    const clash = sketch(s.entities, [...s.constraints, con({ kind: 'distance', a: P('K', 'center'), line: 'bottom', value: 16 }, 'hb3')]);
+    const clash = sketch([...s.entities], [...s.constraints, con({ kind: 'distance', a: P('K', 'center'), line: 'bottom', value: 16 }, 'hb3')]);
     const r = solveSketch(await modP, clash);
     expect(r.status).toBe('over');
     expect([...r.conflicting].sort()).toEqual(['hb', 'hb3']);
