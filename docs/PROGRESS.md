@@ -4,17 +4,18 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-15, resumed 23:15)
+## In flight (2026-12-16, 16:42)
 
-Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
+P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-10 named sizes, bundled with P3-07b (sketch on a face) | `p3-10-named-sizes` after 5c3ec05 | `a803a81febc3e8a81` | layout merged 1fa954a; full check of the bundle, then the merge |
+| P3-04 trim, extend, then sketch fillet, offset, mirror | `p3-04-sketch-edits` | `a435ce95411636355` | started; reports after trim and extend |
+| POL-01 rough edges found by hand after 6b77e05 | not started | `a803a81febc3e8a81` | (1) the left panel can scroll sideways and cut off its labels; (2) a parameter cannot be added or changed while a sketch is open; (3) after a save and reload the Unsaved copies dialog opens although the saved file is the newest; (4) extrude from a sketch on a face should start on Join, not New body |
 | P4-02 Hole, Pattern and Mirror buttons, with the engine P4-01 (eaecb39) | `p4-02-mechanical-ui` 99843a7 | `a1e578a95935c4054` | Hole done and accepted; pattern and mirror next. Open: overlapping holes in one batch are untested |
-| P3-03 point to line, parallel lines, origin, stored labels | `p3-03-dimensions` | newest solver-engineer | started, on top of P3-10 |
+| P3-03 point to line, parallel lines, origin | `p3-03-dimensions` f9359f4 | `adecb30dcb81cda84` | built; merging main 6b77e05, then the full check |
 
-Next for a free slot: P3-07b (pick the face in the app), review of P3-02, P3-03 (missing dimension kinds), P3-04 (trim, extend, offset, mirror). Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
+Next for a free slot: POL-01, review of P3-02. Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 
 ## Mission board
 
@@ -68,8 +69,8 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | ID | Mission | Agent | Depends on | Status |
 |---|---|---|---|---|
 | P3-01 | Sketch drawing layer and tools in the viewport | `frontend-engineer` | P0-10 | merged (27544f1) |
-| P3-03 | Additive schema and solver support: point to line distance, distance between parallel lines, stored placement of dimension labels, point on curve, and origin references. The first two are everyday dimensions in Onshape; the tool refuses them in words today | `solver-engineer` | P2-01b | ready |
-| P3-04 | Trim, extend, sketch fillet, offset (interfaces exist in `tools/planned.ts`) | `frontend-engineer` | P3-02 | blocked |
+| P3-03 | Additive schema and solver support: point to line distance, distance between parallel lines, stored placement of dimension labels, point on curve, and origin references. The first two are everyday dimensions in Onshape; the tool refuses them in words today | `solver-engineer` | P2-01b | running |
+| P3-04 | Trim, extend, sketch fillet, offset (interfaces exist in `tools/planned.ts`) | `frontend-engineer` | P3-02 | running |
 | P2-01a | Document engine connected to the real kernel worker and viewport, with a sample part and undo/redo | `parametric-engineer` | P0-27 | merged (a0db927), checked in the live app |
 | P2-01b | Solver adapter: map planegcs results to the document contract, including diagnostics and mobility. Also give the contract a status for "checked as stored, not solved", or remove the interim solver. Enforce a hard time limit by restarting the solver worker: single calls can take 2 s. Pass the changed constraint ids so that suspects are useful | `solver-engineer` | P0-25, P2-01a | merged 57e4ba7 |
 | P2-02 | Feature tree, feature dialogs, parameter table, undo and redo in the UI | `frontend-engineer` | P2-01a | merged b95bbf1 |
