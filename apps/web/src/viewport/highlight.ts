@@ -39,6 +39,7 @@ export function buildHighlights(
     if (keys[key] !== 'selected') keys[key] = state;
     switch (item.kind) {
       case 'reference':
+      case 'offsetPlane':
         break;
       case 'body':
         touch(item.bodyId).bodyState = strongest(touch(item.bodyId).bodyState, state);

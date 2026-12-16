@@ -203,7 +203,10 @@ export function attachPlaneView(
   });
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerleave', onLeave);
-  viewport.setOffsetPlanePick((o, d) => nearest(o, d)?.t ?? null);
+  viewport.setOffsetPlanePick((o, d) => {
+    const hit = nearest(o, d);
+    return hit ? { featureId: hit.id, distance: hit.t } : null;
+  });
   const removeOverlay = viewport.addOverlay({ object: group, dispose: () => disposeGroup(group) });
   build();
   rememberSources();

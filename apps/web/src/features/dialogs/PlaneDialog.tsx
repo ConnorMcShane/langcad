@@ -13,6 +13,7 @@ import { workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
 import { closePlaneDialog } from './dialog-session';
+import type { OriginPlane } from '@cad/document';
 import { clearViewOfDialog, keepViewOfDialog } from './dialog-view';
 import { ScalarField, TextField } from './fields';
 import { baseChoices, baseKey, distanceExpr, readDistance } from './plane-form';
@@ -32,6 +33,9 @@ function offsetPlaneOf(doc: ModelDocument, id: string): ReferencePlaneFeature | 
   const f = doc.features.find((x) => x.id === id);
   return f && f.kind === 'referencePlane' && f.spec.method === 'offset' ? f : null;
 }
+
+/** The origin plane each reference id stands for, for a base picked in the view. */
+const ORIGIN_OF: Record<string, OriginPlane> = { 'plane-xy': 'XY', 'plane-xz': 'XZ', 'plane-yz': 'YZ' };
 
 export function PlaneDialog({ state }: { state: PlaneDialogState }) {
   const doc = useStore(modelling.store, (s) => s.document);
@@ -102,6 +106,28 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
     ws.setSelectionFilter('body', false);
     const off = workspaceStore.subscribe((s, prev) => {
       if (s.selection === prev.selection) return;
+      // An offset plane or an origin plane in the view is the base, as is a flat face. Nearest first, as in the view.
+      const plane = s.selection.find((i) => i.kind === 'offsetPlane' || i.kind === 'reference');
+      if (plane) {
+        workspaceStore.getState().clearSelection();
+        if (plane.kind === 'offsetPlane') {
+          if (editing && plane.featureId === editing.id) {
+            setRefusal('A plane cannot be measured from itself. Pick another plane or face.');
+            return;
+          }
+          setBase({ kind: 'referencePlane', featureId: plane.featureId });
+        } else {
+          const origin = ORIGIN_OF[plane.id];
+          if (!origin) {
+            setRefusal('That cannot be a base plane. Pick a plane or a flat face.');
+            return;
+          }
+          setBase({ kind: 'origin', plane: origin });
+        }
+        setRefusal(null);
+        setPicking(false);
+        return;
+      }
       const face = s.selection.find((i) => i.kind === 'face');
       if (!face || face.kind !== 'face') return;
       const offer = modelling.sketchOnFace(face.bodyId, face.index);
@@ -118,7 +144,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
       off();
       for (const kind of ['face', 'edge', 'vertex', 'body'] as const) workspaceStore.getState().setSelectionFilter(kind, saved[kind]);
     };
-  }, [picking]);
+  }, [picking, editing]);
 
   const ok = async () => {
     if (missing || busy) return;
@@ -219,9 +245,9 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
           {faceBody !== null ? <option value="face">Flat face of {faceBody}</option> : null}
         </select>
         <button type="button" className="btn plane-pick" aria-pressed={picking} data-testid="plane-pick-face" onClick={() => setPicking((p) => !p)}>
-          {picking ? 'Stop picking' : 'Pick a flat face in the view'}
+          {picking ? 'Stop picking' : 'Pick a plane or face in the view'}
         </button>
-        {picking ? <p className="field-note">Click a flat face of a body in the view. Escape stops picking.</p> : null}
+        {picking ? <p className="field-note">Click a flat face of a body, or a plane, in the view. Escape stops picking.</p> : null}
       </div>
 
       <ScalarField label="Distance" testId="plane-distance" text={distance.text} dim={LENGTH} env={env} error={refusal ?? undefined} onChange={(v) => setDistance((d) => ({ ...d, text: v }))} />

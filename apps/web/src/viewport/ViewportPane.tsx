@@ -24,6 +24,7 @@ import { attachRegionView } from './sketch-regions-view';
 import { attachPlaneView } from './reference-planes-view';
 import { planeVisibility } from '../modelling/plane-visibility';
 import { PlaneDialog } from '../features/dialogs/PlaneDialog';
+import { openPlaneDialog } from '../features/dialogs/dialog-session';
 import { attachPointView } from './sketch-points-view';
 import { regionsStore } from '../sketch-regions';
 import { pointPickStore } from '../sketch-points/point-pick';
@@ -33,6 +34,8 @@ function installDebugHook(viewport: SceneViewport): () => void {
   const w = window as unknown as { __sketchStudio?: unknown };
   w.__sketchStudio = {
     viewport: () => viewport.snapshot(),
+    /** The candidates of a pick at a canvas pixel: offset plane, origin plane and body depths, and the item picked. */
+    pickDepths: (x: number, y: number) => viewport.pickDepths(x, y),
     /** Starts a camera turn by an azimuth step (radians), for the check of presses made during a turn. */
     turnCamera: (dAzimuth: number) => viewport.animateCameraTo({ ...viewport.orbit, azimuth: viewport.orbit.azimuth + dAzimuth }),
     /** The sketch plane the grid lies in (origin, x, y, normal), or null for the ground grid. */
@@ -72,6 +75,12 @@ const FILTERS: { kind: FilterKind; command: CommandId; icon: IconName; label: st
   { kind: 'vertex', command: 'selection.filter.vertex', icon: 'vertex', label: 'Vertices' },
 ];
 
+/** The name of an offset plane in the model, for the status line. */
+function planeNameOf(featureId: string): string | undefined {
+  const f = modelling.store.getState().document.features.find((x) => x.id === featureId);
+  return f?.kind === 'referencePlane' ? f.name : undefined;
+}
+
 export function ViewportPane() {
   const hostRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<SceneViewport | null>(null);
@@ -108,11 +117,20 @@ export function ViewportPane() {
     const detachRegions = canvas ? attachRegionView(vp, canvas, regionsStore) : () => undefined;
     const detachPlanes = canvas ? attachPlaneView(vp, canvas, modelling.store, planeVisibility, workspaceStore) : () => undefined;
     const detachPoints = canvas ? attachPointView(vp, canvas, pointPickStore, regionsStore) : () => undefined;
+    // A double-click on an offset plane in the view edits it, as a double-click on its row in the tree does.
+    const onPlaneDouble = (e: MouseEvent) => {
+      if (!canvas) return;
+      const r = canvas.getBoundingClientRect();
+      const item = vp.pickAt(e.clientX - r.left, e.clientY - r.top);
+      if (item?.kind === 'offsetPlane') openPlaneDialog({ mode: 'edit', featureId: item.featureId });
+    };
+    canvas?.addEventListener('dblclick', onPlaneDouble);
     const unsubscribeGrid = vp.onGridSpacing(setGridSpacing);
     setViewport(vp);
     const removeDebugHook = import.meta.env.DEV ? installDebugHook(vp) : () => undefined;
     return () => {
       removeDebugHook();
+      canvas?.removeEventListener('dblclick', onPlaneDouble);
       unsubscribeGrid();
       sketchMode.detach(vp);
       detachRegions();
@@ -147,12 +165,12 @@ export function ViewportPane() {
 
   const run = (id: CommandId) => () => commandById(appCommands, id).run();
   const orthographic = projection === 'orthographic';
-  const selectionText0 = selection.length === 1 ? describeSelection(selection[0]!, (id) => id) : null;
+  const selectionText0 = selection.length === 1 ? describeSelection(selection[0]!, (id) => id, planeNameOf) : null;
   // Hover says what is under the pointer; it is not repeated when it names the item already selected.
-  const hoverRaw = hover ? describeSelection(hover, (id) => id) : null;
+  const hoverRaw = hover ? describeSelection(hover, (id) => id, planeNameOf) : null;
   const hoverText = hoverRaw && hoverRaw !== selectionText0 ? hoverRaw : null;
   const selectionText =
-    selection.length === 0 ? 'No selection' : selection.length === 1 ? describeSelection(selection[0]!, (id) => id) : `${selection.length} selected`;
+    selection.length === 0 ? 'No selection' : selection.length === 1 ? describeSelection(selection[0]!, (id) => id, planeNameOf) : `${selection.length} selected`;
   const enabledFilters = Object.values(filter).filter(Boolean).length;
 
   return (

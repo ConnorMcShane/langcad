@@ -159,6 +159,10 @@ export class SketchModeManager {
     if (this.replacing) return 'picking';
     const selected = this.deps.workspace.getState().selection;
     for (const item of selected) {
+      if (item.kind === 'offsetPlane') {
+        this.beginOnReference(item.featureId);
+        return this.phase() === 'sketching' ? 'started' : 'refused';
+      }
       const frameId = frameOfSelection(item);
       if (frameId) {
         this.beginNew(frameId);
@@ -445,6 +449,12 @@ export class SketchModeManager {
 
   private onSelection(selection: readonly SelectionItem[]): void {
     for (const item of selection) {
+      if (item.kind === 'offsetPlane') {
+        this.deps.workspace.getState().clearSelection();
+        this.leavePicking();
+        this.beginOnReference(item.featureId);
+        return;
+      }
       const frameId = frameOfSelection(item);
       if (frameId) {
         this.deps.workspace.getState().clearSelection();
