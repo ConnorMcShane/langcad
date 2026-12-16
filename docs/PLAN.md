@@ -23,7 +23,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | R2 | New layout and constraints | One toolbar on top that changes in sketch mode, one Features list, Parts below, 11 constraint tools | live | 2026-12-16 | 2026-12-16 |
 | R3 | Save, open and export | Save and reopen projects, recover after a crash, export STL and STEP for printing | live | 2026-12-16 | 2026-12-18 |
 | R4 | Everyday sketching | Sketch on faces, trim, extend, offset, mirror, sketch fillets, missing dimension types | building | 2026-12-18 | 2026-12-20 |
-| R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | planned | 2026-12-20 | 2026-12-23 |
+| R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | building | 2026-12-20 | 2026-12-23 |
 | R6 | Sweeps, lofts and threads | Sweep, loft, helix, printable threads, rib, draft | planned | 2026-12-23 | 2026-12-28 |
 | R7 | AI that builds CAD | Ask in plain words and get normal, editable features | planned | 2026-12-28 | 2027-01-02 |
 | R8 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | planned | 2027-01-02 | 2027-01-09 |
@@ -90,7 +90,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Trim and extend | live | R4 | |
 | Offset | building | R4 | |
 | Sketch fillet and chamfer | live | R4 | |
-| Mirror and patterns in a sketch | live | R4 | |
+| Mirror and patterns in a sketch | planned | R4 | |
 | Rounded rectangle and ellipse | planned | R4 | |
 | Spline | planned | R6 | |
 | Text | planned | R6 | |
@@ -120,7 +120,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Combine parts: union, subtract, intersect | engine | R5 | Works inside extrude and revolve |
 | Hole, counterbore and countersink | live | R5 | |
 | Linear and circular patterns | live | R5 | |
-| Mirror, move, rotate and scale | live | R5 | |
+| Mirror a feature or the whole part | live | R5 | |
+| Move, rotate and scale | planned | R5 | |
 | Split and delete parts | planned | R5 | |
 | Sweep and loft | planned | R6 | |
 | Helix and threads | planned | R6 | ISO metric first, with printing clearance |
