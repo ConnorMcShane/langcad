@@ -10,10 +10,12 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-08 with the new layout (P2-05, P2-02b) | `p3-08-regions` 1b0b14a | `a435ce95411636355` | held: in sketch-size-focus the size box does not open in about 1 run of 3 on the joined branch. Suspect: presses while the camera still turns to the plane. Then the full check and the merge. P3-02 never had an independent review |
-| P3-10 sizes driven by names | `p3-10-named-sizes` b353d8b | `a803a81febc3e8a81` | accepted; clearer error text and join with P3-08. Later: names in the arc and slot fields |
-| P3-07b sketch on a face, in the app | `p3-07b-face-picking` afba04b | `af9d2b8cdb878cc84` | accepted; hiding the axis that covers the drawing, grid in the sketch plane, then the full check. Merge after P3-08 |
-| P4-01 holes, patterns and mirror, engine | `p4-01-holes-patterns` fb5ffab | `a5b54e9ed6441f20f` | holes and patterns accepted; now mirror, speed and the join with P3-07b. The interface part (P4-02) follows |
+| P3-08 with the new layout (P2-05, P2-02b) | `p3-08-regions` after 1b0b14a | `a435ce95411636355` | cause of the unopened size box found: presses while the camera turns to the plane. A press now completes the turn first. Repeated runs, full check, then the merge. P3-02 never had an independent review |
+| P3-10 sizes driven by names | `p3-10-named-sizes` 3f02918 | `a803a81febc3e8a81` | joining with P3-08; third to merge |
+| P3-07b sketch on a face, in the app | `p3-07b-face-picking` 392f6b7 | `af9d2b8cdb878cc84`, finished | ready; merges right after P3-08. Full run: 282 passed, 3 failed, of which 2 are the camera fault and feature-picks:186 passes alone |
+| P4-01 holes, patterns and mirror, engine | `p4-01-holes-patterns` eaecb39 | `a5b54e9ed6441f20f`, finished | accepted; merges with P4-02. Open: overlapping holes in one batch are untested |
+| P4-02 Hole, Pattern and Mirror buttons | `p4-02-mechanical-ui` | `a1e578a95935c4054` | started |
+| P3-03 point to line, parallel lines, origin, stored labels | `p3-03-dimensions` | newest solver-engineer | started, on top of P3-10 |
 
 Next for a free slot: P3-07b (pick the face in the app), review of P3-02, P3-03 (missing dimension kinds), P3-04 (trim, extend, offset, mirror). Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 
