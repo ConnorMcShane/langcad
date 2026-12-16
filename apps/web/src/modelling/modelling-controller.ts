@@ -85,6 +85,7 @@ import {
   type FaceResolution,
   type FacePlaneRef,
   type FaceSketchOffer,
+  type PlaneFrame,
   type PlaneRef,
 } from '@cad/document';
 import type { BodyCatalogStore } from '../viewport/body-catalog';
@@ -133,6 +134,8 @@ export interface PreviewState {
   readonly features: Readonly<Record<Id, FeatureState>>;
   /** The sketches of the proposed run: solved points, radii and regions (P3-02: the sketch host reads its solve from here). */
   readonly sketches: ReadonlyMap<Id, SketchOutput>;
+  /** The frames of the reference planes of the proposed run. */
+  readonly planes: ReadonlyMap<Id, PlaneFrame>;
   /** The first problem in document order, or null. */
   readonly error: ModellingError | null;
 }
@@ -165,6 +168,8 @@ export interface ModellingState {
   readonly bodies: Readonly<Record<Id, PublishedBody>>;
   /** The sketches of the latest committed run: their regions (profiles) and solved geometry. */
   readonly sketches: ReadonlyMap<Id, SketchOutput>;
+  /** The frame of each reference plane of the latest committed run, by feature id. */
+  readonly planes: ReadonlyMap<Id, PlaneFrame>;
   /** The value of each parameter in the latest committed run, by parameter id. Empty before the first run. */
   readonly paramValues: ReadonlyMap<Id, Value>;
   /** Why a parameter's expression could not be evaluated, by parameter id. */
@@ -396,6 +401,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
     error: null,
     bodies: {},
     sketches: new Map(),
+    planes: new Map(),
     paramValues: new Map(),
     paramIssues: {},
     preview: null,
@@ -526,6 +532,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
       status,
       error: firstError(run),
       sketches: run.current.sketches,
+      planes: run.current.planes,
       paramValues: run.current.paramValues,
       paramIssues,
       rebuildCancelled: false,
@@ -653,6 +660,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
           document: p.document,
           features: Object.fromEntries(p.run.current.features),
           sketches: p.run.current.sketches,
+          planes: p.run.current.planes,
           error,
         };
         patch({ preview: state });

@@ -3,7 +3,7 @@
 // Undo and redo come from the app commands, so the menu, the shortcuts and the toolbar cannot disagree.
 import { appCommands } from '../commands/app-commands';
 import { commandById } from '../commands/commands';
-import { openFeatureDialog, pickKindOf } from '../features/dialogs/dialog-session';
+import { openFeatureDialog, openPlaneDialog, pickKindOf } from '../features/dialogs/dialog-session';
 import type { DialogKind } from '../modelling/feature-forms';
 import type { IconName } from '../ui/Icon';
 import { startSketch } from './start-sketch';
@@ -110,6 +110,17 @@ export function partTools(): readonly PartTool[] {
       help: 'Draw a sketch on a plane or a flat face.',
       disabled: (s) => s.locked || s.busy,
       run: () => startSketch(),
+    },
+    {
+      id: 'plane',
+      label: 'New plane',
+      text: 'Plane',
+      icon: 'plane',
+      group: 'sketch',
+      testId: 'new-plane',
+      help: 'Add a plane at a distance from an origin plane, an offset plane or a flat face.',
+      disabled: (s) => s.locked || s.busy,
+      run: () => openPlaneDialog({ mode: 'create' }),
     },
     {
       id: 'undo',

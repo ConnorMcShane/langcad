@@ -78,6 +78,14 @@ export function isValidFrame(frame: SketchPlaneFrame, eps = 1e-6): boolean {
  * The frame of a sketch on a face of a body (P3-07b), from the document's frame: origin, x direction and outward normal.
  * y is normal × x, so x × y equals the normal, as for the reference planes. `faceKey` makes the id stable for the face.
  */
+/** The frame of a reference plane built by the document (an offset plane): its id is `plane:<feature id>`. */
+export function frameOnReference(featureId: string, label: string, doc: { readonly origin: Vec3; readonly xDir: Vec3; readonly normal: Vec3 }): SketchPlaneFrame {
+  const n = doc.normal;
+  const x = doc.xDir;
+  const y: Vec3 = [n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0]];
+  return { id: `plane:${featureId}`, label, origin: doc.origin, x, y, normal: n };
+}
+
 export function frameOnFace(faceKey: string, label: string, doc: { readonly origin: Vec3; readonly xDir: Vec3; readonly normal: Vec3 }): SketchPlaneFrame {
   const n = doc.normal;
   const x = doc.xDir;

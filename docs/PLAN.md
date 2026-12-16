@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 22:47
+Updated: 2026-12-16 23:07
 
 ## Releases
 
@@ -60,6 +60,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-16 21:50 | Messages no longer cover the tools, and Extrude lists the current sketch first |
 | 2026-12-16 22:27 | Mirror button, and quicker picking in Pattern and Hole |
 | 2026-12-16 22:45 | Sizes survive rounded corners, and Trim and Fillet have their own buttons |
+| 2026-12-16 23:06 | Plane button: sketch at any distance from a plane or a face |
 
 ## Features
 
@@ -74,7 +75,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | See finished sketches in the 3D view | live | R2 | |
 | Click a region to extrude it | live | R2 | |
 | Sketch on a face of the solid | live | R4 | |
-| Custom, offset and angled sketch planes | building | R5 | Offset planes work underneath |
+| Sketch planes at a distance from a plane or face | live | R5 | |
+| Angled sketch planes | building | R5 | |
 | Copy edges of the solid into a sketch | planned | R4 | |
 
 ### Sketch shapes

@@ -18,7 +18,7 @@
 
 import { canonicalJson } from '../core/canonical';
 import { sha256Hex } from '../core/sha256';
-import { isKernelFailure, type GeometryKernel, type KernelOp, type KernelResult, type ShapeToken } from '../contracts/kernel';
+import { isKernelFailure, type GeometryKernel, type KernelOp, type KernelResult, type PlaneFrame, type ShapeToken } from '../contracts/kernel';
 import type { SketchSolver, SolveOptions, SolveRequest, SolveResult } from '../contracts/solver';
 import { type Value } from '../expr';
 import {
@@ -264,6 +264,7 @@ export class Regenerator {
       graphIssues: [],
       bodies: new Map(),
       sketches: new Map(),
+      planes: new Map(),
       cycles: [],
       stats: { dirty: 0, evaluated: 0, reused: 0, kernelCalls: 0, solverCalls: 0, recomputed: [] },
     };
@@ -439,11 +440,13 @@ export class Regenerator {
     const states = new Map<Id, FeatureState>();
     const outputs = new Map<Id, { bodies: Id[] }>();
     const sketches = new Map<Id, SketchOutput>();
+    const planes = new Map<Id, PlaneFrame>();
     for (const [id, e] of entries) {
       states.set(id, e.state);
       if (e.out) {
         outputs.set(id, { bodies: [...e.out.bodies.keys()] });
         if (e.out.sketch) sketches.set(id, e.out.sketch);
+        if (e.out.frame) planes.set(id, e.out.frame);
       }
     }
     const paramIssues = new Map(pv.issues);
@@ -467,6 +470,7 @@ export class Regenerator {
       graphIssues: graph.issues,
       bodies,
       sketches,
+      planes,
       cycles,
       stats,
     };

@@ -94,6 +94,8 @@ export interface RegenResult {
   readonly graphIssues: readonly GraphIssue[];
   readonly bodies: ReadonlyMap<Id, BodyState>;
   readonly sketches: ReadonlyMap<Id, SketchOutput>;
+  /** The frame of every reference plane that built, by feature id. A plane has no body; this is where it lies. */
+  readonly planes: ReadonlyMap<Id, PlaneFrame>;
   readonly cycles: readonly (readonly string[])[];
   readonly stats: RegenStats;
 }
