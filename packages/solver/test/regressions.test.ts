@@ -187,15 +187,39 @@ describe('item 3: conflict naming on a 300-entity chain', () => {
   });
 });
 
-// ---- Item 8: timing regression limits (generous; the target is far lower).
+// ---- Item 8: timing regression limits. The budget is CPU time of this process, not wall time: wall time moves with
+// the load on the machine (1000 to 1450 ms for the same warm solve on a busy machine), while the CPU time of a warm
+// solve stays near 130 to 170 ms. The budget is about 2.7 times the typical warm figure, so noise passes and a solver
+// five times slower (about 650 to 750 ms) fails it.
+const CHAIN300_CPU_BUDGET_MS = 400;
+
+/** CPU milliseconds (user and system) this process spends in `fn`. */
+function cpuMsOf<T>(fn: () => T): { value: T; cpuMs: number } {
+  const c0 = process.cpuUsage();
+  const value = fn();
+  const c = process.cpuUsage(c0);
+  return { value, cpuMs: (c.user + c.system) / 1000 };
+}
+
 describe('item 8: timing limits', () => {
-  test('a fully constrained 300-line chain solves and analyses well within the regression limit', async () => {
+  test('a fully constrained 300-line chain solves and analyses within the CPU budget', async () => {
     const mod = await modP;
     const s = chain(300, true, 0.5);
-    const r = solveSketch(mod, s);
+    solveSketch(mod, s); // warm-up: the first solve in a process pays for compiling and cold caches
+    const { value: r, cpuMs } = cpuMsOf(() => solveSketch(mod, s));
     expect(r.solved).toBe(true);
     expect(r.timings.analyzeMs).toBeLessThan(200);
-    expect(r.timings.totalMs).toBeLessThan(1000);
+    // OPS03_SLOWDOWN is an artificial slowdown factor, for showing that this check fails. It is 1 in normal runs.
+    const slowdown = Number(process.env.OPS03_SLOWDOWN ?? 1);
+    expect(cpuMs * slowdown, `CPU ${cpuMs.toFixed(0)} ms x ${slowdown}`).toBeLessThan(CHAIN300_CPU_BUDGET_MS);
+  }, 60_000);
+
+  test('the budget catches a fivefold slowdown of this solve', async () => {
+    const mod = await modP;
+    const s = chain(300, true, 0.5);
+    solveSketch(mod, s); // warm-up, as in the test above
+    const { cpuMs } = cpuMsOf(() => solveSketch(mod, s));
+    expect(cpuMs * 5).toBeGreaterThan(CHAIN300_CPU_BUDGET_MS);
   }, 60_000);
 });
 

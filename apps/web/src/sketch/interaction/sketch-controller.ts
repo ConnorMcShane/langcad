@@ -304,6 +304,24 @@ export class SketchController {
     // A menu that is open takes its own keys, Escape included (it closes the menu). Enter and Space on a control
     // activate that control.
     if (target?.closest?.('[role="menu"]')) return;
+    // A placed size is waiting for its value: keys that reach no box are its keys, so a digit cannot fall through to a
+    // global shortcut (0 to 6 are camera views) and Enter is not lost.
+    if (this.annotations?.hasPendingValue() && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key.length === 1) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.annotations.typeIntoValue(e.key);
+        this.refreshPreview();
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        this.annotations.submitPendingValue();
+        this.refreshPreview();
+        return;
+      }
+    }
     if (document.querySelector('[role="menu"]') && e.key === 'Escape') return;
     // A toolbar button activates on Enter and Space. A dimension label is a button too, and Enter edits it.
     if (target?.closest?.('button, [role="menuitem"]') && !target.closest('.sk-dim') && (e.key === 'Enter' || e.key === ' ')) return;

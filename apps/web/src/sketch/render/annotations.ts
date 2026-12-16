@@ -512,9 +512,38 @@ export class SketchAnnotations {
 
   private onEditorBlur(editor: Editor): void {
     if (editor.settled || this.editor !== editor) return;
+    if (editor.kind === 'value') {
+      // A placed size is not cancelled by focus moving: its keys belong to it. Focus goes back at once, so a
+      // digit typed next lands in the box. Only Escape, or the tool's own change, removes the box.
+      editor.input.focus();
+      return;
+    }
     // Focus that moves away during the opening press is given back on the next frame, not treated as a cancel.
     if (!editor.armed) return;
     this.cancelEditor(editor);
+  }
+
+  /** True while a placed size waits for its value: keys that reach no box belong to it. */
+  hasPendingValue(): boolean {
+    return this.editor?.kind === 'value' && !this.editor.settled;
+  }
+
+  /** Types a character into the pending value box, replacing the selection, as if the box had the key. */
+  typeIntoValue(ch: string): void {
+    const ed = this.editor;
+    if (!ed || ed.kind !== 'value') return;
+    const input = ed.input;
+    input.focus();
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    input.setRangeText(ch, start, end, 'end');
+    input.dispatchEvent(new Event('input'));
+  }
+
+  /** Enter for the pending value box, when focus is not in it. */
+  submitPendingValue(): void {
+    const ed = this.editor;
+    if (ed?.kind === 'value' && !ed.settled) this.commitEditor(ed);
   }
 
   private commitEditor(editor: Editor): void {
