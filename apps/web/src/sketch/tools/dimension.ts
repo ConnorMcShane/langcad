@@ -7,8 +7,8 @@
  */
 import type { Curve } from '../geometry/curves';
 import type { ResolvedSketch } from '../geometry/resolve';
-import { dimensionGraphics } from '../geometry/dimensions';
-import { displayValue, formatMeasure, parseDimensionValue } from '../geometry/dimension-value';
+import { dimensionGraphics, parseLiteral } from '../geometry/dimensions';
+import { displayValue, formatMeasure, parseDimensionValue, type ValueUnit } from '../geometry/dimension-value';
 import type { Vec2 } from '../geometry/vec2';
 import type { Anchor } from '../snap/types';
 import type { Id, SketchBatch, SketchConstraint } from '../model/types';
@@ -40,6 +40,19 @@ interface Placed {
    * 2 when the box shows a diameter for a stored radius, 0.5 for the reverse, else 1.
    */
   readonly sizeFactor: number;
+}
+
+/** The inner expression of a stored "(expr) / 2", or null when the stored value has another form. */
+function halfOf(expr: string): string | null {
+  const m = /^\((.*)\) \/ 2$/.exec(expr.trim());
+  return m ? m[1]!.trim() : null;
+}
+
+/** How an inner expression shows in the value box: a plain literal as a number, anything else as typed. */
+function typedText(inner: string, unit: ValueUnit): string {
+  const lit = parseLiteral(inner);
+  if (lit && lit.unit === unit) return formatMeasure(lit.value);
+  return inner;
 }
 
 export class DimensionTool extends BaseTool {
@@ -114,11 +127,13 @@ export class DimensionTool extends BaseTool {
     const sizeFactor =
       existingKind === 'radius' && r.candidate.kind === 'diameter' ? 2 : existingKind === 'diameter' && r.candidate.kind === 'radius' ? 0.5 : 1;
     const shown = existingExpr !== null ? displayValue(existingExpr, unit) : null;
+    // A stored diameter kept as "(expr) / 2" comes back as the expression the user typed, not as a converted number.
+    const typed = existingExpr !== null && sizeFactor === 2 ? halfOf(existingExpr) : null;
     this.placed = {
       id: this.placements,
       at,
       candidate: r.candidate,
-      text: formatMeasure(shown !== null ? shown * sizeFactor : r.candidate.measure),
+      text: typed !== null ? typedText(typed, unit) : formatMeasure(shown !== null ? shown * sizeFactor : r.candidate.measure),
       error: null,
       existingId: existing?.id ?? null,
       sizeFactor,
@@ -129,6 +144,11 @@ export class DimensionTool extends BaseTool {
   protected override value(text: string): ToolResult {
     const p = this.placed;
     if (!p) return {};
+    if (p.existingId && text.trim() === p.text.trim()) {
+      // Left as it was: nothing is parsed or stored, so no undo step is made.
+      this.reset();
+      return {};
+    }
     const parsed = parseDimensionValue(text, measureUnit(p.candidate));
     if (!parsed.ok) {
       this.placed = { ...p, error: parsed.error };
@@ -141,6 +161,8 @@ export class DimensionTool extends BaseTool {
       // The stored size is the typed expression converted: a typed diameter for a stored radius is "(d) / 2",
       // a typed radius for a stored diameter is "(r) * 2". The expression is kept, so no rounding enters the value.
       const expr = p.sizeFactor === 1 ? parsed.expr : p.sizeFactor === 2 ? `(${parsed.expr}) / 2` : `(${parsed.expr}) * 2`;
+      const stored = this.ctx.constraints?.().find((c) => c.id === p.existingId);
+      if (stored && 'value' in stored.constraint && stored.constraint.value.expr === expr) return {};
       return { commit: { kind: 'edit', id: p.existingId, expr }, error: null };
     }
     const constraint: SketchConstraint = {
@@ -239,10 +261,16 @@ export class DimensionTool extends BaseTool {
     return 'Click to place the dimension.';
   }
 
+  /** What the next click does, in words. A click after one point asks for the second point, not for a placement. */
   stage(): string {
     if (this.placed) return 'Enter value';
     if (this.picks.length === 0) return 'Pick geometry';
-    return 'Place dimension';
+    const first = this.picks.length === 1 ? this.firstKind() : null;
+    if (first === 'point') return 'Pick a second point';
+    if (first === 'line') return 'Click to place the length';
+    if (first === 'curve') return 'Click to place the size';
+    const c = this.candidateAt(this.pointer?.point ?? null);
+    return c ? `Click to place the ${DIMENSION_NAMES[c.kind].toLowerCase()}` : 'Click to place the dimension';
   }
 
   /** The kind of the first pick, when the sketch still has it. */

@@ -256,3 +256,76 @@ describe('M2: symbol placement beside geometry, dots when crowded, hidden when n
     expect(p.kind).toBe('chip');
   });
 });
+
+describe('L2: the stage text says what a click does next', () => {
+  it('after one point, the stage asks for a second point', () => {
+    const { session } = setup();
+    session.key(ch('d'));
+    session.pointerDown(input(0, 0, { hit: 'a' }));
+    expect(session.view().stage).toBe('Pick a second point');
+  });
+
+  it('after one line, a click places the length', () => {
+    const { session } = setup();
+    session.key(ch('d'));
+    session.pointerDown(input(30, 0, { hit: 'l1' }));
+    expect(session.view().stage).toBe('Click to place the length');
+  });
+});
+
+describe('L3: fix picks an end, and refuses the body of a line', () => {
+  it('a click on the body of a line is refused, and nothing is fixed', () => {
+    const { session, host } = setup();
+    session.key(ch('z'));
+    session.pointerDown(input(30, 0, { hit: 'l1' }));
+    expect(session.view().error).toBe('Pick a point to fix.');
+    expect(kindsOf(host)).toHaveLength(0);
+  });
+
+  it('a click near an end fixes that end', () => {
+    const { session, host } = setup();
+    session.key(ch('z'));
+    session.pointerDown(input(2, 1, { hit: 'l1' }));
+    expect(kindsOf(host)).toEqual([{ kind: 'fixed', point: { entity: 'l1', point: 'start' } }]);
+  });
+});
+
+describe('M1 conversion: no growth, no empty undo, parameter expressions come back as typed', () => {
+  const radius8 = c('dr', { kind: 'radius', entity: 'k', value: { expr: '8 mm' } });
+  const openDiameter = (session: SketchSession) => {
+    session.key(ch('d'));
+    session.pointerDown(input(38, 15, { hit: 'k' }));
+    session.pointerDown(input(30, -30));
+  };
+
+  it('opening the same diameter three times without a change adds no undo step and keeps the stored size', () => {
+    const { session, host } = setup();
+    // The radius is added as the first undo step. Undoing once must remove it: so the no-op opens added none.
+    host.addEntities({ entities: [], constraints: [radius8], deferred: [] });
+    for (let i = 0; i < 3; i++) {
+      openDiameter(session);
+      expect(session.commitDimensionValue('16')).toBeNull();
+    }
+    expect(sizes(host)[0]!.constraint).toMatchObject({ value: { expr: '8 mm' } });
+    expect(session.undo().ok).toBe(true);
+    expect(host.snapshot().constraints.find((x) => x.id === 'dr')).toBeUndefined();
+  });
+
+  it('changing the diameter twice stores the new size once each time, without nesting', () => {
+    const { session, host } = setup([radius8]);
+    openDiameter(session);
+    expect(session.commitDimensionValue('20')).toBeNull();
+    openDiameter(session);
+    expect(session.view().valueBox).toMatchObject({ text: '20' });
+    expect(session.commitDimensionValue('22')).toBeNull();
+    expect(sizes(host)[0]!.constraint).toMatchObject({ value: { expr: '(22 mm) / 2' } });
+  });
+
+  it('a stored parameter expression for the diameter comes back exactly as typed, and unchanged it adds nothing', () => {
+    const { session, host } = setup([c('dr', { kind: 'radius', entity: 'k', value: { expr: '(width + 2) / 2' } })]);
+    openDiameter(session);
+    expect(session.view().valueBox).toMatchObject({ text: 'width + 2' });
+    expect(session.commitDimensionValue('width + 2')).toBeNull();
+    expect(sizes(host)[0]!.constraint).toMatchObject({ value: { expr: '(width + 2) / 2' } });
+  });
+});

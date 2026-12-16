@@ -118,7 +118,7 @@ export function refusalFor(method: ConstraintMethod, picks: readonly Pick[]): st
       if (picks.length < 2) return 'Symmetric needs two points, then a line or a point.';
       return 'Symmetric needs a line or a point as the axis.';
     case 'fixed':
-      return 'Fix needs a point. Pick a point, or the end of a line.';
+      return 'Pick a point to fix.';
   }
 }
 
@@ -184,6 +184,9 @@ function dist(a: Vec2, b: Vec2): number {
  * points are accepted, the nearest end (or centre) is taken, if `endpoints` allows
  * it. Returns null when the entity cannot be used for this step.
  */
+/** How far from an end, as a share of the line's length, a click still picks that end. */
+const END_REACH = 0.25;
+
 export function pickFromEntity(
   entity: SketchEntity,
   sketch: ResolvedSketch,
@@ -212,6 +215,13 @@ export function pickFromEntity(
         return { kind: 'line', id: entity.id, at: mid };
       }
       if (!accept.point || !endpoints) return null;
+      // A point of a line is an end. A click on the body is not an end: it is refused, not given the nearer end.
+      const a = sketch.points.get(entity.start);
+      const b = sketch.points.get(entity.end);
+      if (at && a && b) {
+        const reach = Math.max(dist(a, b) * END_REACH, 0);
+        if (Math.min(dist(a, at), dist(b, at)) > reach) return null;
+      }
       return nearest([pointAt(entity.start, 'start', entity.id), pointAt(entity.end, 'end', entity.id)].filter(isPick));
     }
     case 'circle':

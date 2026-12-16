@@ -14,6 +14,7 @@ import type { OverlayView } from '../../viewport/overlay-stack';
 import { projectWorld } from '../../viewport/overlay-stack';
 import type { ConstraintBadge, DimensionGraphic } from '../geometry/dimensions';
 import { formatValue } from '../geometry/dimensions';
+import { parseDimensionValue } from '../geometry/dimension-value';
 import type { Vec2 } from '../geometry/vec2';
 import { planeToWorld, type SketchPlaneFrame } from '../plane/frame';
 import type { Id } from '../model/types';
@@ -535,8 +536,14 @@ export class SketchAnnotations {
       this.closeEditor();
       return;
     }
-    if (text === '' || text === entry.value.expr) {
+    if (text === entry.value.expr) {
       this.closeLabelEditor();
+      return;
+    }
+    // The same check and words as the value box: an empty or invalid value is refused, the box stays open.
+    const parsed = parseDimensionValue(text, entry.value.kind === 'angle' ? 'deg' : 'mm');
+    if (!parsed.ok) {
+      this.setEditorError(editor, parsed.error);
       return;
     }
     const err = this.callbacks.onEdit(id, text);

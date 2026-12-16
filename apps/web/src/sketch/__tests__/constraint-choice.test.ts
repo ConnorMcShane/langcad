@@ -84,7 +84,7 @@ describe('constraint rules: how many picks and what each step takes', () => {
     expect(refusalFor('tangent', [lineOf('l1')])).toBe('Tangent to a line needs a circle or an arc.');
     expect(refusalFor('equal', [lineOf('l1')])).toBe('Equal needs a second line.');
     expect(refusalFor('midpoint', [pointOf('a', 'self')])).toBe('Midpoint needs a line for the second pick.');
-    expect(refusalFor('fixed', [])).toMatch(/^Fix needs a point/);
+    expect(refusalFor('fixed', [])).toBe('Pick a point to fix.');
   });
 
   it('picking the same thing twice is recognised', () => {

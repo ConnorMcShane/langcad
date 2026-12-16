@@ -144,6 +144,7 @@ export function SketchMethodMenu({ groupId, groupLabel, methods, current, anchor
           className="sk-menu-item"
           data-testid={`sketch-method-${m.kind}`}
           data-kind={m.kind}
+          aria-keyshortcuts={m.shortcut}
           onClick={() => onChoose(m)}
         >
           <SketchToolIcon kind={m.kind} />
@@ -151,7 +152,7 @@ export function SketchMethodMenu({ groupId, groupLabel, methods, current, anchor
             {m.kind === current ? <path d="M2 6.5 4.8 9 10 3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /> : null}
           </svg>
           <span className="sk-menu-name">{m.label}</span>
-          <kbd className="sk-menu-key">{m.shortcut}</kbd>
+          <kbd className="sk-menu-key" aria-hidden="true">{m.shortcut}</kbd>
         </button>
       ))}
     </div>,

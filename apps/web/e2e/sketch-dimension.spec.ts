@@ -60,7 +60,7 @@ test('a line with no dimension is dimensioned by a click on it, a click to place
   await page.keyboard.press('d');
   // The top edge l3 has no length dimension in the sample. (The bottom edge already has one: see the edit test.)
   await clickAt(page, { x: 30, y: 30 });
-  await expect(page.getByTestId('sketch-stage')).toHaveText('Place dimension');
+  await expect(page.getByTestId('sketch-stage')).toHaveText('Click to place the length');
   await clickAt(page, { x: 30, y: 44 });
   await expect(valueInput(page)).toBeFocused();
   await expect(valueInput(page)).toHaveValue('60');
@@ -318,7 +318,7 @@ async function shootValueBox(page: Page, theme: 'dark' | 'light'): Promise<void>
   await openDev(page, theme, { width: 1280, height: 800 });
   await page.keyboard.press('d');
   await clickAt(page, { x: 30, y: 0 });
-  await expect(page.getByTestId('sketch-stage')).toHaveText('Place dimension');
+  await expect(page.getByTestId('sketch-stage')).toHaveText('Click to place the length');
   await page.screenshot({ path: `${SHOTS}/${theme}-1280-dim-preview.png` });
   await clickAt(page, { x: 30, y: -14 });
   await expect(valueInput(page)).toBeFocused();

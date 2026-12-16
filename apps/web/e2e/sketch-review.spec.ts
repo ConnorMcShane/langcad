@@ -171,3 +171,44 @@ test('the checked method in a menu has a tick, not only a colour', async ({ page
   await expect(page.getByTestId('sketch-method-horizontal').locator('.sk-menu-tick path')).toHaveCount(0);
   await page.keyboard.press('Escape');
 });
+
+test.describe('L1 to L4: words, labels and names', () => {
+  test('L1: an empty label value is refused in the value box words, and the editor stays open', async ({ page }) => {
+    await openDev(page);
+    await page.getByRole('button', { name: 'Horizontal distance 60 mm' }).dblclick();
+    const input = page.getByTestId('sketch-dimension-input');
+    await input.fill('');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('sketch-dimension-error')).toHaveText('Type a value, such as 40 mm or 1.5 in.');
+    await expect(input).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Horizontal distance 60 mm' })).toBeVisible();
+  });
+
+  test('L2: after one point, the stage says a second point is needed', async ({ page }) => {
+    await openDev(page);
+    await page.keyboard.press('d');
+    await clickAt(page, { x: 0, y: 0 });
+    await expect(page.getByTestId('sketch-stage')).toHaveText('Pick a second point');
+    await page.keyboard.press('Escape');
+  });
+
+  test('L3: fix on the body of a line is refused in words; near an end it fixes that end', async ({ page }) => {
+    await openDev(page);
+    await page.keyboard.press('z');
+    await clickAt(page, { x: 30, y: 0 });
+    await expect(page.getByTestId('sketch-error')).toHaveText('Pick a point to fix.');
+    await clickAt(page, { x: 1, y: 0 });
+    await expect(page.getByTestId('sketch-error')).toHaveCount(0);
+    await expect.poll(async () => (await snapshot(page))?.constraints.some((c) => c.constraint.kind === 'fixed')).toBe(true);
+    await page.keyboard.press('Escape');
+  });
+
+  test('L4: a menu item is named by its method, and its shortcut is in aria-keyshortcuts', async ({ page }) => {
+    await openDev(page);
+    await page.getByTestId('sketch-group-constraints-menu').click();
+    const item = page.getByRole('menuitemradio', { name: 'Coincident', exact: true });
+    await expect(item).toHaveAttribute('aria-keyshortcuts', 'O');
+    await page.keyboard.press('Escape');
+  });
+});
