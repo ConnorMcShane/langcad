@@ -6,9 +6,18 @@ import type { SelectionItem, TopologyKeys } from '../model/selection';
 
 export type FeatureKindName = Feature['kind'];
 
+/** What a tree row is: a feature kind, or a mirror (a pattern whose spec is a mirror), which has its own icon and name. */
+export type RowKind = FeatureKindName | 'mirror';
+
+export function rowKindOf(f: Feature): RowKind {
+  return f.kind === 'pattern' && f.spec.type === 'mirror' ? 'mirror' : f.kind;
+}
+
 /** The name a feature kind shows in the tree and in new-feature defaults. */
-export function featureKindLabel(kind: FeatureKindName): string {
+export function featureKindLabel(kind: RowKind): string {
   switch (kind) {
+    case 'mirror':
+      return 'Mirror';
     case 'sketch':
       return 'Sketch';
     case 'extrude':
@@ -35,8 +44,10 @@ export function featureKindLabel(kind: FeatureKindName): string {
 }
 
 /** Which icon the tree shows for a kind. Names are in ui/Icon. */
-export function featureIcon(kind: FeatureKindName): 'sketch' | 'extrude' | 'revolve' | 'fillet' | 'chamfer' | 'shell' | 'hole' | 'pattern' | 'mirror' | 'plane' | 'body' {
+export function featureIcon(kind: RowKind): 'sketch' | 'extrude' | 'revolve' | 'fillet' | 'chamfer' | 'shell' | 'hole' | 'pattern' | 'mirror' | 'plane' | 'body' {
   switch (kind) {
+    case 'mirror':
+      return 'mirror';
     case 'sketch':
       return 'sketch';
     case 'extrude':
@@ -165,7 +176,7 @@ export function deleteWarning(doc: ModelDocument, featureId: Id): string | null 
 export interface FeatureRow {
   readonly id: Id;
   readonly name: string;
-  readonly kind: FeatureKindName;
+  readonly kind: RowKind;
   readonly index: number;
   readonly suppressed: boolean;
   /** True when the feature sits after the rollback bar. */
@@ -178,7 +189,7 @@ export function featureRows(doc: ModelDocument, features: Readonly<Record<Id, Fe
   return doc.features.map((f, index) => ({
     id: f.id,
     name: f.name,
-    kind: f.kind,
+    kind: rowKindOf(f),
     index,
     suppressed: f.suppressed,
     rolledBack: rollbackIndex >= 0 && index > rollbackIndex,

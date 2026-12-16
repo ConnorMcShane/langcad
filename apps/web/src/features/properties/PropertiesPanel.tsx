@@ -1,7 +1,7 @@
 import { useStore } from 'zustand';
 import { MODEL_UNIT } from '@cad/config';
 import { modelling } from '../../modelling/runtime';
-import { dependencyNames, featureStatus, owningFeature, featureKindLabel } from '../../modelling/feature-model';
+import { dependencyNames, featureStatus, owningFeature, featureKindLabel, rowKindOf } from '../../modelling/feature-model';
 import { findReferencePlane, ORIGIN_ID, ORIGIN_PLANE_SIZE, type ReferenceId } from '../../model/reference-geometry';
 import { describeSelection, selectionKey, type SelectionItem } from '../../model/selection';
 import { useWorkspace } from '../../state/workspace-store';
@@ -83,7 +83,7 @@ function FeatureCard({ featureId }: { featureId: string }) {
   const status = featureStatus(doc, feature, features[featureId]);
   const deps = dependencyNames(doc, featureId);
   const rows: [string, string][] = [
-    ['Type', featureKindLabel(feature.kind)],
+    ['Type', featureKindLabel(rowKindOf(feature))],
     ['Status', status.label + (status.detail ? `. ${status.detail}` : '')],
     ['Uses', deps.dependsOn.length ? deps.dependsOn.join(', ') : 'Nothing'],
     ['Used by', deps.dependents.length ? deps.dependents.join(', ') : 'Nothing'],
