@@ -10,7 +10,7 @@ test('a linear pattern of one hole, count 3 at 12 mm: 60 x 60 x 10 - 3 x pi x 2.
   await makeBlock(page);
   await makePointSketch(page);
   await makeHole(page);
-  await await expectVolume(page, BLOCK_VOLUME - HOLE_VOLUME);
+  await expectVolume(page, BLOCK_VOLUME - HOLE_VOLUME);
 
   // The split button's main part is Linear, the default method.
   await page.getByTestId('new-pattern').click();
@@ -39,15 +39,15 @@ test('a linear pattern of one hole, count 3 at 12 mm: 60 x 60 x 10 - 3 x pi x 2.
   await expect(dialog).toHaveCount(0);
   await waitIdle(page);
   // Three holes in all: the one made and two copies at 0 and 12 mm along X.
-  await await expectVolume(page, BLOCK_VOLUME - 3 * HOLE_VOLUME);
+  await expectVolume(page, BLOCK_VOLUME - 3 * HOLE_VOLUME);
 
   // One undo step removes the pattern and leaves the single hole.
   await page.getByTestId('undo-button').click();
   await waitIdle(page);
-  await await expectVolume(page, BLOCK_VOLUME - HOLE_VOLUME);
+  await expectVolume(page, BLOCK_VOLUME - HOLE_VOLUME);
   await page.getByTestId('redo-button').click();
   await waitIdle(page);
-  await await expectVolume(page, BLOCK_VOLUME - 3 * HOLE_VOLUME);
+  await expectVolume(page, BLOCK_VOLUME - 3 * HOLE_VOLUME);
   expect(errors).toEqual([]);
 });
 
@@ -73,7 +73,7 @@ test('a circular pattern of one hole around Z, 6 edited to 8: 60 x 60 x 10 - 8 x
   await page.getByTestId('dialog-ok').click();
   await expect(dialog).toHaveCount(0);
   await waitIdle(page);
-  await await expectVolume(page, BLOCK_VOLUME - 6 * HOLE_VOLUME);
+  await expectVolume(page, BLOCK_VOLUME - 6 * HOLE_VOLUME);
 
   // Double-click the pattern in the tree to edit it: the stored count is shown, and 8 replaces it.
   const row = page.locator('[data-testid^="feature-select-pattern_"]').first();
@@ -85,12 +85,12 @@ test('a circular pattern of one hole around Z, 6 edited to 8: 60 x 60 x 10 - 8 x
   await page.getByTestId('dialog-ok').click();
   await expect(dialog).toHaveCount(0);
   await waitIdle(page);
-  await await expectVolume(page, BLOCK_VOLUME - 8 * HOLE_VOLUME);
+  await expectVolume(page, BLOCK_VOLUME - 8 * HOLE_VOLUME);
 
   // The edit is one undo step: undo brings back the six.
   await page.getByTestId('undo-button').click();
   await waitIdle(page);
-  await await expectVolume(page, BLOCK_VOLUME - 6 * HOLE_VOLUME);
+  await expectVolume(page, BLOCK_VOLUME - 6 * HOLE_VOLUME);
   expect(errors).toEqual([]);
 });
 
@@ -114,5 +114,27 @@ test('a count of one says why it is refused beside the field; Cancel leaves the 
   await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
   await waitIdle(page);
   expect(Math.abs((await bodyVolumes(page))[0]! - before!) / before!).toBeLessThan(0.001);
+  expect(errors).toEqual([]);
+});
+
+test('light theme: a linear pattern of one hole shows its copies in the open dialog, count 3 at 12 mm', async ({ page }) => {
+  const errors = await open(page, 'light');
+  await makeBlock(page);
+  await makePointSketch(page);
+  await makeHole(page);
+  await expectVolume(page, BLOCK_VOLUME - HOLE_VOLUME);
+
+  await page.getByTestId('new-pattern').click();
+  const dialog = page.getByTestId('feature-dialog');
+  await expect(dialog).toBeVisible();
+  await page.locator('[data-testid^="repeat-hole_"]').first().check();
+  await page.getByTestId('field-axis-choice').selectOption('X');
+  await page.getByTestId('field-count').fill('3');
+  await page.getByTestId('field-spacing').fill('12 mm');
+  await expect(page.getByTestId('dialog-preview-ok')).toBeVisible();
+  await expectVolume(page, BLOCK_VOLUME - 3 * HOLE_VOLUME);
+  await page.screenshot({ path: SHOTS + 'pattern-linear-light.png' });
+  await page.getByTestId('dialog-cancel').click();
+  await expect(dialog).toHaveCount(0);
   expect(errors).toEqual([]);
 });

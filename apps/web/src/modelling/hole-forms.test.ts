@@ -93,10 +93,11 @@ describe('holeFieldOf', () => {
 });
 
 describe('screw head tables', () => {
-  it('takes the countersink diameter from ISO 10642 for a countersink; a counterbore has no table value, so the user types it', () => {
+  it('takes the countersink diameter from ISO 10642 and the counterbore from the sourced tables; a size with none leaves them to the user', () => {
     expect(headValuesFor('M5', 'countersink')).toEqual({ headDiameter: '11.2 mm', headAngle: '90 deg' });
-    expect(headValuesFor('M5', 'counterbore')).toEqual({ headDiameter: '', headDepth: '' });
+    expect(headValuesFor('M5', 'counterbore')).toEqual({ headDiameter: '9.75 mm', headDepth: '5 mm' });
     expect(headValuesFor('M2', 'countersink')).toEqual({ headDiameter: '', headAngle: '90 deg' });
+    expect(headValuesFor('M1.6', 'counterbore')).toEqual({ headDiameter: '', headDepth: '' });
     expect(headValuesFor('M5', 'simple')).toBeUndefined();
     expect(headValuesFor(CUSTOM_SIZE, 'counterbore')).toBeUndefined();
   });
@@ -120,8 +121,10 @@ describe('screw head tables', () => {
     const base: HoleFeature = { id: 'h1', name: 'H', kind: 'hole', suppressed: false, target: 'b', sketchId: 's', points: ['p'], diameter: { expr: '5.5 mm' }, depth: { kind: 'through' } };
     expect(draftFromHole({ ...base, head: { kind: 'countersink', diameter: { expr: '11.2 mm' }, angleDeg: { expr: '90 deg' } } }).headByHand).toBe(false);
     expect(draftFromHole({ ...base, head: { kind: 'countersink', diameter: { expr: '12 mm' }, angleDeg: { expr: '90 deg' } } }).headByHand).toBe(true);
-    // A counterbore has no table value to differ from, so it is never by hand.
-    expect(draftFromHole({ ...base, head: { kind: 'counterbore', diameter: { expr: '9.5 mm' }, depth: { expr: '5 mm' } } }).headByHand).toBe(false);
+    // A counterbore is by hand when it differs from its table row: 9.75 mm by 5 mm for M5.
+    const cb = (d: string, depth: string) => ({ ...base, diameter: { expr: '5.5 mm' }, head: { kind: 'counterbore' as const, diameter: { expr: d }, depth: { expr: depth } } });
+    expect(draftFromHole(cb('9.75 mm', '5 mm')).headByHand).toBe(false);
+    expect(draftFromHole(cb('9.5 mm', '5 mm')).headByHand).toBe(true);
     expect(draftFromHole(base).headByHand).toBe(false);
   });
 });

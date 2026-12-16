@@ -5,7 +5,7 @@
 
 import { ANGLE, ISO_METRIC_HOLES, isoMetricHole, type HoleDepth, type HoleFeature, type HoleHead, type Id } from '@cad/document';
 import { checkScalar, fail, nameCheck, positiveLength, type BuildContext, type BuildResult, type FieldErrors } from './feature-forms';
-import { countersinkOf } from './screw-heads';
+import { countersinkOf, counterboreOf } from './screw-heads';
 
 export const CUSTOM_SIZE = 'custom';
 
@@ -86,9 +86,8 @@ export function defaultHoleDraft(name: string, target: Id | ''): HoleDraft {
     fit: 'normal',
     diameter: screwDiameter('M5', 'normal') ?? '5.5 mm',
     head: 'simple',
-    // No reference gives a counterbore for a screw, so the user types it: the fields start empty.
     headDiameter: countersinkOf('M5')?.diameter ?? '',
-    headDepth: '',
+    headDepth: counterboreOf('M5')?.depth ?? '',
     headAngle: '90 deg',
     headByHand: false,
     depth: 'through',
@@ -99,13 +98,16 @@ export function defaultHoleDraft(name: string, target: Id | ''): HoleDraft {
 }
 
 /**
- * The head values a screw size gives for the head chosen, as the draft stores them. A counterbore has none: the user types
- * both values, so the result is empty. A countersink takes its diameter from the table, when the size has one. Undefined
- * for a simple head or a custom size, where nothing is set.
+ * The head values a screw size gives for the head chosen, as the draft stores them. A counterbore takes its diameter and
+ * depth from the table (empty when the size has none, and the user types them). A countersink takes its diameter from the
+ * table, when the size has one. Undefined for a simple head or a custom size, where nothing is set.
  */
 export function headValuesFor(size: string, head: HoleHeadKind): { headDiameter: string; headDepth?: string; headAngle?: string } | undefined {
   if (size === CUSTOM_SIZE) return undefined;
-  if (head === 'counterbore') return { headDiameter: '', headDepth: '' };
+  if (head === 'counterbore') {
+    const c = counterboreOf(size);
+    return c ? { headDiameter: c.diameter, headDepth: c.depth } : { headDiameter: '', headDepth: '' };
+  }
   if (head === 'countersink') {
     const c = countersinkOf(size);
     return c ? { headDiameter: c.diameter, headAngle: c.angle } : { headDiameter: '', headAngle: '90 deg' };
@@ -143,8 +145,12 @@ export function draftFromHole(f: HoleFeature): HoleDraft {
 function headIsByHand(size: string, f: HoleFeature): boolean {
   const head = f.head;
   if (!head) return false;
-  // A counterbore has no table value to differ from: whatever is typed is the user's own.
-  if (head.kind === 'counterbore') return false;
+  if (head.kind === 'counterbore') {
+    // A custom size or a size with no counterbore in the table has nothing to differ from: what is typed is the user's own.
+    if (size === CUSTOM_SIZE || !counterboreOf(size)) return false;
+    const c = counterboreOf(size)!;
+    return head.diameter.expr !== c.diameter || head.depth.expr !== c.depth;
+  }
   const table = headValuesFor(size, head.kind);
   if (!table) return true;
   return head.diameter.expr !== table.headDiameter || head.angleDeg.expr !== table.headAngle;

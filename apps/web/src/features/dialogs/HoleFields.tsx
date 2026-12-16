@@ -6,7 +6,7 @@
 import { useEffect } from 'react';
 import { ANGLE, ISO_METRIC_HOLES, LENGTH, type Env, type Id, type ModelDocument, type SketchOutput } from '@cad/document';
 import { HOLE_FITS, CUSTOM_SIZE, headValuesFor, screwDiameter, type HoleDraft, type HoleFit, type HoleHeadKind } from '../../modelling/hole-forms';
-import { countersinkOf, socketHeadWidthOf } from '../../modelling/screw-heads';
+import { countersinkOf, counterboreOf, socketHeadWidthOf } from '../../modelling/screw-heads';
 import type { FieldErrors } from '../../modelling/feature-forms';
 import { pointPickStore, type PointRef } from '../../sketch-points/point-pick';
 import { separatePoints } from '../../sketch-points/separate-points';
@@ -112,14 +112,15 @@ export function HoleFields(props: HoleFieldsProps) {
   // Typing a head value keeps it: a later screw size does not overwrite it, and the note says so.
   const typeHead = (patch: Partial<HoleDraft>) => update({ ...patch, headByHand: true });
   const resetHead = () => update({ ...(headValuesFor(draft.size, draft.head) ?? {}), headByHand: false });
-  // Only a countersink has a table value. A counterbore has none: the user types it, with the socket head width beside it.
+  // A countersink and a counterbore take their values from the table for the screw size. Whatever has no table value is typed.
   const tableHead = screw && draft.head === 'countersink' ? countersinkOf(draft.size) : undefined;
+  const tableCounterbore = screw && draft.head === 'counterbore' ? counterboreOf(draft.size) : undefined;
   const headWidth = screw ? socketHeadWidthOf(draft.size) : undefined;
   const counterboreNote = !screw
     ? 'Custom size: type the counterbore diameter and depth.'
-    : headWidth !== undefined
-      ? `No reference gives this counterbore: type its diameter and depth. The ${draft.size} socket head is ${headWidth} mm across, so the counterbore must be wider.`
-      : `No reference gives this counterbore, or the ${draft.size} head width: type the diameter and depth.`;
+    : tableCounterbore
+      ? `The ${draft.size} counterbore is ${tableCounterbore.diameter} across and ${tableCounterbore.depth} deep, flush with the head.`
+      : `No table gives the ${draft.size} counterbore: type its diameter and depth. ${headWidth !== undefined ? `The socket head is ${headWidth} mm across, so the counterbore must be wider.` : ''}`.trim();
   const setFit = (fit: HoleFit) => {
     const dia = screwDiameter(draft.size, fit);
     update({ fit, ...(dia !== undefined ? { diameter: dia } : {}) });
@@ -273,6 +274,16 @@ export function HoleFields(props: HoleFieldsProps) {
             No reference gives the countersink for {draft.size}: type its diameter.
           </p>
         ) : null}
+        {draft.head === 'counterbore' && draft.headByHand && tableCounterbore ? (
+          <div className="hole-head-note" data-testid="hole-head-by-hand">
+            <p className="field-hint">
+              Head typed by hand. {draft.size} would give {tableCounterbore.diameter} by {tableCounterbore.depth}, and the screw size does not change what you typed.
+            </p>
+            <button type="button" className="link-button" data-testid="hole-head-reset" onClick={resetHead}>
+              Use the {draft.size} head
+            </button>
+          </div>
+        ) : null}
         {draft.head === 'countersink' && draft.headByHand && tableHead ? (
           <div className="hole-head-note" data-testid="hole-head-by-hand">
             <p className="field-hint">
@@ -282,6 +293,11 @@ export function HoleFields(props: HoleFieldsProps) {
               Use the {draft.size} head
             </button>
           </div>
+        ) : null}
+        {draft.head === 'counterbore' && !draft.headByHand && tableCounterbore ? (
+          <p className="field-hint" data-testid="hole-head-table">
+            From the {draft.size} row of the Ames and Unbrako counterbore tables. Type a value to set it by hand.
+          </p>
         ) : null}
         {draft.head === 'countersink' && !draft.headByHand && tableHead ? (
           <p className="field-hint" data-testid="hole-head-table">

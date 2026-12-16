@@ -360,7 +360,11 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     faceFeatures: new Set(faceFeatureIds),
     onToggle: toggleFeature,
     facePicks: slots.picks.seeds,
-    faceLabel: (p) => `Face ${p.index + 1} on ${bodyName(doc, p.bodyId)}`,
+    // Names the feature that made the face (a hole's wall is the hole), and the body only when no feature is known.
+    faceLabel: (p) => {
+      const made = doc.features.find((f) => f.id === featureOfFace(p));
+      return made ? `Face ${p.index + 1} of ${made.name}` : `Face ${p.index + 1} on ${bodyName(doc, p.bodyId)}`;
+    },
     onRemoveFace: (p) => slots.setSlotPicks('seeds', slots.picks.seeds.filter((q) => !samePick(q, p))),
   };
   const axisPickView = axisPickTop ? axisPickOf(axisPickTop, geomOf(axisPickTop)) : null;
