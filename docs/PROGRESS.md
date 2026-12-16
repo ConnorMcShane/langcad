@@ -10,10 +10,10 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P2-05 top toolbar, features list, parts (includes P2-02b) | `p2-02b-feature-visuals` aeef455 | `a8cea2d239bab394b` | building |
-| P3-02 sketching in the app | own worktree, stacked on P2-01b, P3-05 and the P2-05 mode contract | `frontend-engineer` `a435ce95411636355` | building |
-| P3-05 then P3-06: dimension fixes, then constraint tools | `p3-05-dimension-toolbar`, was 32db6f6 | author `a803a81febc3e8a81` | building: shape names on buttons, edit an existing dimension, More menu, constraints |
-| P2-03b save, open, recover | `p2-03b-save-open` abae744 | `a037e882fdd6a02b0` | building |
+| P2-05 top toolbar, features list, parts (includes P2-02b) | `p2-02b-feature-visuals` 1080e91 | author `a8cea2d239bab394b` | first version seen; changes asked for: one-line parameters, picking from the list in a dialog, plane names in the plane, cause of one failing section test. Then review |
+| P3-02 sketching in the app | `p3-02-sketch-in-app` df4d57b | author `a435ce95411636355` | only the open sketch is solved while editing, undo queues, view cube fixed. Now: reproduce lost clicks on a slowed page, then the browser path (planes in the viewport, cancel, undo, reopen, dragging, extrude) |
+| P3-05 and P3-06 Dimension tool, sketch toolbar, 11 constraint tools | `p3-05-dimension-toolbar` 0e03c07 | author `a803a81febc3e8a81`, then reviewer `a5cbe9becc387f59f` | fixing the review: duplicate sizes, certain contradictions refused, Enter and Space on buttons, symbols taking clicks |
+| P2-03b save, open, recover | `p2-03b-save-open` 326bf20 (based on 1f42f39) | reviewer `ab58a39399f816d2e`; author `a037e882fdd6a02b0` | full check passed; in review. Before merging: take in main (conflicts in apps/web/package.json, the lock file, TopBar.tsx and App.tsx), and keep the storage fault hooks out of the production build |
 
 Next for a free slot: review of P3-05 and P2-05, P3-03 (missing dimension kinds), P2-03d (export).
 
@@ -86,7 +86,8 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | P2-02b | Feature panel visual pass: fillet and chamfer toolbar icons still look the same in the 250 and 400 px screenshots; parameter names truncated at 250 px and below; "Fade when solid" hardly fades; tooltips clipped at the window edge; icons over the Built badge while renaming; unrounded numbers; repeated red and grey messages; revolve axes to be described and highlighted. Tests: cover a kernel failure marking its feature Failed again, correct the chamfer volume comment in feature-picks.spec.ts (the chamfer follows the tangent chain), and test Cancel during a dialog preview | `frontend-engineer` | P2-02 | building |
 | P2-05 | Layout from the user's screenshots: top toolbar by mode, one features list with default geometry, parts below, dialog box in the viewport, plane names | `frontend-engineer` | P2-02 | building |
 | P3-05 | Dimension tool (D) and edit box on the label; Onshape-style toolbar, one button per shape with a method dropdown (user request, 2026-12-15) | `frontend-engineer` | P3-01 | building |
-| P3-06 | Constraint tools in the sketch toolbar, as in Onshape: coincident, parallel, perpendicular, tangent, equal, horizontal, vertical, midpoint, symmetric, concentric, fix | `frontend-engineer` | P3-02, P3-05 | building |
+| P3-06 | Constraint tools in the sketch toolbar, as in Onshape: coincident, parallel, perpendicular, tangent, equal, horizontal, vertical, midpoint, symmetric, concentric, fix | `frontend-engineer` | P3-02, P3-05 | in review |
+| P3-07 | Sketch on a flat face of the solid, and have it follow that face when the part changes. The document refuses face planes today (`planeFrame` in regen/features.ts) | `parametric-engineer` | P3-02 | blocked |
 | P2-04 | Warn when a cut no longer touches the body; today the hole vanishes and the status still says all features are built | `kernel-engineer` | P2-01b | blocked |
 | OPS-03 | Solver test "300-line chain" fails when the machine is busy (1452 ms against 1000). Measure it in a way that load does not break. Delete the stray `packages/document/tests/units-and-names.test.ts-e` | `solver-engineer` | a free slot | ready |
 | P6-04 | Chat follow-ups: "Earlier messages were sent to X" also shows when they were included but nothing was sent yet; keep the conversation and draft across a reload; test with real cloud keys once the user adds them | `ai-engineer` | a free slot | ready |
