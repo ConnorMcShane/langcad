@@ -327,6 +327,8 @@ export function createModellingController(options: ModellingOptions): ModellingC
   /** The bodies a dialog picks from: the model just before its feature. Null when no dialog is open. */
   let inputBodies: Map<Id, BodyState> | null = null;
   /** The bodies of the active preview, or null when there is none. */
+  /** Rises on each discard. A preview that was started before a discard is dropped when it finishes. */
+  let previewGeneration = 0;
   let previewBodies: Map<Id, BodyState> | null = null;
   /** Whether the result is on screen. Dialogs show the input until the user asks for the result. */
   let resultShown = true;
@@ -583,8 +585,14 @@ export function createModellingController(options: ModellingOptions): ModellingC
       if (holdReason !== null) return { status: 'refused', code: 'HELD', message: heldMessage(holdReason) };
       busyCalls++;
       refreshBusy();
+      const generation = previewGeneration;
       try {
         const p = await store.preview(label, 'user', change);
+        // Discarded while the kernel was still building it (a cancelled dialog): it must not appear afterwards.
+        if (generation !== previewGeneration) {
+          if (p) store.discard(p.id);
+          return { status: 'superseded' };
+        }
         if (p === null) {
           patch({ preview: null });
           previewBodies = null;
@@ -631,6 +639,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
     },
 
     discardPreview() {
+      previewGeneration++;
       if (ctl.getState().preview === null && store.pendingPreview === null) return;
       if (store.pendingPreview) store.discard(store.pendingPreview.id);
       patch({ preview: null });

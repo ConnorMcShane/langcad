@@ -60,7 +60,8 @@ test('ship screenshots at 1440 by 900', async ({ page }) => {
   await page.getByTestId('field-distance').fill('10 mm');
   await page.getByTestId('dialog-ok').click();
   await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
-  await expect(page.getByTestId('viewport-notice')).toBeVisible();
+  // The note about the new sketch clears once the sketch is used by a feature.
+  await expect(page.getByTestId('viewport-notice')).toHaveCount(0);
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/5-extruded.png` });
 });

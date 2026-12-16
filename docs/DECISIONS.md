@@ -156,3 +156,16 @@ Full audit: `RESEARCH/LICENCE_AUDIT.md`.
 - Opening a project offers every unsaved copy that differs from the saved file, newest first. Times affect the order shown, never what is kept.
 
 **Why:** revision numbers from two sessions can be equal while the content differs. Review found a sequence in which the user's latest edits were discarded because an older session had reached the same number.
+
+## ADR-012: a sketch on a face names the face exactly and never moves to another one
+
+**Date:** 2026-12-16. **Status:** accepted.
+
+**Decision:** a sketch on a face stores the body, the exact provenance name of the face, and the world axis chosen for its x direction when it was placed.
+
+- The normal points out of the solid. The origin is the foot of the model origin on the plane, so it does not move when the part is resized, and it is not the centre of the face.
+- The x direction is the stored world axis projected onto the face. It is chosen once, as the axis with the longest projection, so a change of slope cannot spin the sketch.
+- A face that is gone, split, not flat or turned round gives an error in plain words. Unlike fillet and shell, there is no fallback to a similar-looking face.
+- A feature cannot be placed before one that it refers to. This holds for the interface and the AI.
+
+**Why:** a sketch that silently moves to another face gives a wrong part that looks right.
