@@ -13,7 +13,6 @@ interface Hooks {
   };
   __finishedSketches: { count(): number; shown(): string[]; selected(): string | null };
 }
-const hooks = (page: Page) => page.evaluate(() => window as unknown as Hooks);
 const status = (page: Page) => page.getByTestId('save-status');
 
 async function settle(page: Page): Promise<void> {
