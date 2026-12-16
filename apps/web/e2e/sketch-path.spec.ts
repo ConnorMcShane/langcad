@@ -218,8 +218,18 @@ test.describe('sketch path with real input', () => {
     await shot(page, '04-reopened-80', 'dark');
     await page.getByTestId('sketch-finish').click();
     await expect(page.getByTestId('sketch-box')).toHaveCount(0);
-    // A 60 x 40 rectangle became 80 x 40 after the edit (the width is the dimensioned side), 10 mm deep.
-    await expect.poll(async () => Object.values(await page.evaluate(() => window.__sketchStudio.bodies()))[0]?.volume ?? 0).toBeGreaterThan(0);
+    // The dimensioned side is the width: the rectangle is now 80 x 40, and 10 mm deep it is 32 000 mm3.
+    await page.getByTestId('new-extrude').click();
+    await expect(page.getByTestId('feature-dialog')).toBeVisible();
+    const regions = page.locator('input[data-testid^="region-sk_"]');
+    await expect(regions).toHaveCount(1);
+    if (!(await regions.first().isChecked())) await regions.first().check();
+    await page.getByTestId('field-distance').fill('10 mm');
+    await page.getByTestId('dialog-ok').click();
+    await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+    await expect.poll(async () => Object.values(await page.evaluate(() => window.__sketchStudio.bodies())).map((b) => b.volume)).toHaveLength(1);
+    const [body] = Object.values(await page.evaluate(() => window.__sketchStudio.bodies()));
+    expect(Math.abs(body!.volume - 32000) / 32000).toBeLessThan(0.001);
   });
 
   test('an impossible value keeps the last good shape and says why', async ({ page }) => {
