@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 17:33
+Updated: 2026-12-16 18:24
 
 ## Releases
 
@@ -54,6 +54,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-16 16:24 | New layout, click an area to extrude it, finished sketches in 3D |
 | 2026-12-16 16:39 | Sketch on a face of the part, and sizes driven by names |
 | 2026-12-16 17:29 | Named sizes can change while sketching, and extrudes from a face join or cut by themselves |
+| 2026-12-16 17:53 | Sizes from a hole to an edge, and between parallel lines |
+| 2026-12-16 18:21 | Hole button with screw sizes, and patterns in a line or around an axis |
 
 ## Features
 
@@ -82,8 +84,9 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Polygon, slot and point | live | R1 | |
 | Construction lines | live | R1 | |
 | Snapping to points and alignment | live | R1 | |
-| Trim, extend and offset | building | R4 | |
-| Sketch fillet and chamfer | building | R4 | |
+| Trim and extend | built | R4 | |
+| Offset | planned | R4 | |
+| Sketch fillet and chamfer | planned | R4 | |
 | Mirror and patterns in a sketch | planned | R4 | |
 | Rounded rectangle and ellipse | planned | R4 | |
 | Spline | planned | R6 | |
@@ -96,10 +99,10 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 |---|---|---|---|
 | Length, distance, radius, diameter and angle | live | R1 | Resizes the shape |
 | Named sizes in dimensions, such as width / 2 | live | R2 | |
-| Point to line, and between parallel lines | built | R4 | |
+| Point to line, and between parallel lines | live | R4 | |
 | Real constraint solver | live | R0 | Used by the sample part |
 | 11 constraint tools with symbols | live | R2 | Coincident, horizontal, vertical, parallel, perpendicular, tangent, equal, midpoint, concentric, symmetric, fix |
-| Collinear and point on curve | building | R4 | |
+| Collinear and point on curve | built | R4 | |
 | Shows what is free or fully defined | live | R1 | |
 | Explains conflicting constraints | live | R0 | In plain words |
 | Automatic constraint suggestions | planned | R4 | |
@@ -112,8 +115,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Revolve and revolve cut | live | R0 | |
 | Fillet, chamfer and shell | live | R0 | |
 | Combine parts: union, subtract, intersect | engine | R5 | Works inside extrude and revolve |
-| Hole, counterbore and countersink | building | R5 | |
-| Linear and circular patterns | building | R5 | |
+| Hole, counterbore and countersink | live | R5 | |
+| Linear and circular patterns | live | R5 | |
 | Mirror, move, rotate and scale | planned | R5 | |
 | Split and delete parts | planned | R5 | |
 | Sweep and loft | planned | R6 | |

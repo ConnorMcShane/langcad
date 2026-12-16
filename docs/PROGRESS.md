@@ -4,19 +4,19 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-16, 17:33)
+## In flight (2026-12-16, 18:24)
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-04 trim, extend, then sketch fillet, offset, mirror | `p3-04-sketch-edits` 399c016 | `a435ce95411636355` | trim and extend work; joining the cut ends and a visible Trim button, then the full check |
-| POL-02 notices: they cover the Constraints button and part of the Assistant, and stay until closed (seen after Restore, 1280 px) | not started | any frontend-engineer | POL-01 merged as ec7aa38 and tried by hand |
-| P4-02 Hole, Pattern, Mirror, with the engine P4-01 (eaecb39) | `p4-02-mechanical-ui` b8e4c50 | `a1e578a95935c4054` | Hole and Pattern work; new screw head table without FreeCAD data (licence) and with clearance, view picks, then the full check; Mirror after. Open: overlapping holes in one batch are untested |
-| P3-03 point to line, parallel lines, origin | `p3-03-dimensions` cc0c97c | integrator `abeedd2b02bbc4268` | full check passed (298 browser tests); INT-24 merges it |
-| P3-03b stale label after a parameter change in an open sketch, stored label position, point on curve, collinear, less movement after a size change | `p3-03b-labels` | `adecb30dcb81cda84` | started |
+| P3-04 trim and extend | `p3-04-sketch-edits` 06eb42f | integrator `abeedd2b02bbc4268` | INT-26 merges it |
+| P3-04b sketch fillet and chamfer, then offset and mirror | `p3-04b-sketch-fillet` | `a435ce95411636355` | started |
+| POL-02 notices cover tools; "Empty part" shown while a part rebuilds; long region list in the extrude dialog | `pol-02-notices` | `a803a81febc3e8a81` | started |
+| P4-02b, next free slot. Found by hand after 89e2e56: (1) Pattern says "click a face", but a click counts only after Pick faces; (2) the view is not moved aside although half of the part is behind the Pattern dialog; (3) Hole should pick the points of the sketch that was just finished, or selected. Then Mirror | not started | `a1e578a95935c4054` | Hole and Pattern merged 89e2e56, tried by hand with an M5 counterbore and three copies. Open: overlapping holes in one batch are untested; countersink sizes have one source |
+| P3-03b label position, point on curve, collinear, stale label, only the circle moves | `p3-03b-labels` cc20101 | `adecb30dcb81cda84` | full check passed (306); the last item is proven with the fake solver only: real-app test and real solver timing, then the merge |
 
-Next for a free slot: POL-02, review of P3-02. Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
+Next for a free slot: review of P3-02, then R5 (booleans, measure, 3MF). Integrators: a symlinked node_modules resolves @cad/* to main and makes the results invalid; run npm ci in the worktree. Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 
 ## Mission board
 
@@ -70,7 +70,7 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | ID | Mission | Agent | Depends on | Status |
 |---|---|---|---|---|
 | P3-01 | Sketch drawing layer and tools in the viewport | `frontend-engineer` | P0-10 | merged (27544f1) |
-| P3-03 | Additive schema and solver support: point to line distance, distance between parallel lines, stored placement of dimension labels, point on curve, and origin references. The first two are everyday dimensions in Onshape; the tool refuses them in words today | `solver-engineer` | P2-01b | running |
+| P3-03 | Additive schema and solver support: point to line distance, distance between parallel lines, stored placement of dimension labels, point on curve, and origin references. The first two are everyday dimensions in Onshape; the tool refuses them in words today | `solver-engineer` | P2-01b | merged 44c12fa |
 | P3-04 | Trim, extend, sketch fillet, offset (interfaces exist in `tools/planned.ts`) | `frontend-engineer` | P3-02 | running |
 | P2-01a | Document engine connected to the real kernel worker and viewport, with a sample part and undo/redo | `parametric-engineer` | P0-27 | merged (a0db927), checked in the live app |
 | P2-01b | Solver adapter: map planegcs results to the document contract, including diagnostics and mobility. Also give the contract a status for "checked as stored, not solved", or remove the interim solver. Enforce a hard time limit by restarting the solver worker: single calls can take 2 s. Pass the changed constraint ids so that suspects are useful | `solver-engineer` | P0-25, P2-01a | merged 57e4ba7 |

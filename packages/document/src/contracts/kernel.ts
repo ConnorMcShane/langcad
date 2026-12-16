@@ -101,6 +101,8 @@ export interface OutSubshape {
     readonly centroid: V3;
     readonly axis?: V3;
     readonly radius?: number;
+    /** A point on the axis of a cylinder, cone, sphere or torus, or the centre of a circle (kernel 5.27 fingerprints). */
+    readonly location?: V3;
   };
   /** Creation label set by the operation adapter, for newly created sub-shapes. */
   readonly origin?: string;
@@ -130,7 +132,9 @@ export type KernelOp =
   /** Removes `openFaces` and offsets the rest inward by `thickness`. */
   | { readonly op: 'shell'; readonly thickness: number; readonly openFaces: readonly SubshapeAddr[] }
   /** Merges coplanar and co-cylindrical faces of the whole body. */
-  | { readonly op: 'unify' };
+  | { readonly op: 'unify' }
+  /** Moves inputs[0] by a 3x4 row-major affine matrix (12 numbers): rotation, mirror, translation. Keeps history. */
+  | { readonly op: 'transform'; readonly matrix: readonly number[] };
 
 export interface KernelCapabilities {
   readonly name: string;

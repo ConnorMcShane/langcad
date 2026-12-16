@@ -144,6 +144,9 @@ export class KernelSession implements GeometryKernel {
       case 'unify':
         need(1);
         return this.#finishBody(handles, (s) => this.#kernel.unify(handles[0]!, s));
+      case 'transform':
+        need(1);
+        return this.#finishBody(handles, (s) => this.#kernel.transformBody(handles[0]!, op.matrix, s));
       default: {
         const unknown: never = op;
         throw invalid('run', `unknown operation ${String((unknown as { op?: unknown }).op)}`);

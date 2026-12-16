@@ -87,6 +87,8 @@ export class KernelGeometry implements GeometryKernel {
         return this.#client.run({ op: 'shell', thickness: op.thickness, faces: op.openFaces.map(addr) }, [...inputs], callOptions);
       case 'unify':
         return this.#client.run({ op: 'unify' }, [...inputs], callOptions);
+      case 'transform':
+        return this.#client.run({ op: 'transform', matrix: [...op.matrix] }, [...inputs], callOptions);
     }
     throw new Error(`unsupported operation ${(op as { op: string }).op}`);
   }

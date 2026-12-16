@@ -47,12 +47,17 @@ export interface RawSurface {
   radius?: number;
   majorRadius?: number;
   axis?: Vec3;
+  /** A point on the axis of a cylinder, cone, sphere or torus. */
+  location?: Vec3;
 }
 
 export interface RawCurve {
   kind: string;
   radius?: number;
+  /** The direction of a line, or the normal of a circle or ellipse. */
   axis?: Vec3;
+  /** A point on a line, or the centre of a circle or ellipse. */
+  location?: Vec3;
 }
 
 export interface AdapterOptions {
@@ -95,6 +100,7 @@ function reasonFor(feature: string, e: unknown): KernelReason {
     fuse: 'BOOLEAN_FAILED',
     cut: 'BOOLEAN_FAILED',
     intersect: 'BOOLEAN_FAILED',
+    transform: 'CONSTRUCTION_FAILED',
     tessellate: 'TESSELLATION_FAILED',
     importStep: 'IMPORT_FAILED',
     importStl: 'IMPORT_FAILED',
@@ -281,6 +287,14 @@ export class OcctAdapter {
     );
   }
 
+  /** A 3x4 row-major affine transform (12 numbers): rotation, mirror, translation or scale. Keeps history. */
+  transform(solid: Handle, matrix: readonly number[]): RawEvolution {
+    const hashes = this.#hashes(solid, 'face');
+    return this.#evolution(
+      this.run('transform', () => this.#k.transformWithHistory(solid as never, [...matrix], hashes, HASH_BOUND)),
+    );
+  }
+
   unifyWithHistory(solid: Handle): RawEvolution {
     const hashes = this.#hashes(solid, 'face');
     return this.#evolution(
@@ -382,13 +396,16 @@ export class OcctAdapter {
     if (d.kind === 'cylinder' || d.kind === 'sphere') {
       out.radius = d.radius;
       if (d.kind === 'cylinder') out.axis = t(d.axis);
+      out.location = t(d.location);
     } else if (d.kind === 'torus') {
       out.radius = d.minorRadius;
       out.majorRadius = d.majorRadius;
       out.axis = t(d.axis);
+      out.location = t(d.location);
     } else if (d.kind === 'cone') {
       out.radius = d.refRadius;
       out.axis = t(d.axis);
+      out.location = t(d.location);
     } else if (d.kind === 'plane') {
       out.axis = t(d.normal);
     }
@@ -405,14 +422,19 @@ export class OcctAdapter {
   #curve(edge: Handle): RawCurve {
     const kind = this.#k.curveType(edge as never);
     const out: RawCurve = { kind };
-    if (kind === 'circle' || kind === 'ellipse') {
+    if (kind === 'line' || kind === 'circle' || kind === 'ellipse') {
       const d = this.#k.curveData(edge as never);
-      if (d.kind === 'circle') {
+      if (d.kind === 'line') {
+        out.axis = t(d.direction);
+        out.location = t(d.point);
+      } else if (d.kind === 'circle') {
         out.radius = d.radius;
         out.axis = t(d.axis);
+        out.location = t(d.center);
       } else if (d.kind === 'ellipse') {
         out.radius = d.majorRadius;
         out.axis = t(d.axis);
+        out.location = t(d.center);
       }
     }
     return out;

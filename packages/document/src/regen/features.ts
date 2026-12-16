@@ -30,6 +30,9 @@ import type {
   ReferencePlaneFeature,
 } from '../schema/types';
 import { ORIGIN_FRAMES, localToModel, offsetFrame, unitVector } from './frames';
+import { evalHole } from './holes';
+import { evalPattern } from './patterns';
+import { evalMirror } from './mirror';
 import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
 
@@ -81,7 +84,7 @@ export class FeatureFailure extends Error {
  */
 export const TRANSIENT_FEATURE_CODES: ReadonlySet<string> = new Set(['SKETCH_TOO_SLOW', 'SKETCH_SOLVER_FAILED', 'SKETCH_TIME_LIMIT']);
 
-function fail(code: string, message: string, span?: Span): FeatureFailure {
+export function fail(code: string, message: string, span?: Span): FeatureFailure {
   return new FeatureFailure({ state: 'error', code, message, span });
 }
 
@@ -93,17 +96,17 @@ function whole(expr: string): Span {
   return { start: 0, end: expr.length };
 }
 
-function scalar(input: ScalarInput, expected: Dimension, env: Env): number {
+export function scalar(input: ScalarInput, expected: Dimension, env: Env): number {
   return evaluateQuantity(input.expr, env, expected).value;
 }
 
-function positive(input: ScalarInput, expected: Dimension, env: Env, what: string): number {
+export function positive(input: ScalarInput, expected: Dimension, env: Env, what: string): number {
   const v = scalar(input, expected, env);
   if (!(v > 0)) throw fail('NON_POSITIVE', `${what} must be greater than zero`, whole(input.expr));
   return v;
 }
 
-function outputOf(bodies: readonly BodyState[], extra?: Partial<FeatureOutput>): FeatureOutput {
+export function outputOf(bodies: readonly BodyState[], extra?: Partial<FeatureOutput>): FeatureOutput {
   return { bodies: new Map(bodies.map((b) => [b.bodyId, b] as const)), ...extra };
 }
 
@@ -671,7 +674,7 @@ export function throughAllDistance(frame: PlaneFrame, bounds: Bounds): number {
   return far + 1;
 }
 
-function extrudeRange(f: ExtrudeFeature, env: Env, frame: PlaneFrame, throughBounds: Bounds | undefined): { from: number; to: number } {
+export function extrudeRange(f: ExtrudeFeature, env: Env, frame: PlaneFrame, throughBounds: Bounds | undefined): { from: number; to: number } {
   const dir = f.direction;
   const ext = f.extent;
   if (ext.kind === 'toFace') throw unsupported('extent to face');
@@ -849,6 +852,7 @@ export function passThrough(f: Feature, ctx: EvalContext): FeatureOutput | undef
 }
 
 function writesTarget(f: Feature): Id | undefined {
+  if (f.kind === 'pattern') return f.target;
   if (f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'hole') return f.target;
   if ((f.kind === 'extrude' || f.kind === 'revolve') && f.operation !== 'newBody') return f.target;
   return undefined;
@@ -873,9 +877,9 @@ export async function evaluateActive(f: Feature, ctx: EvalContext): Promise<Outc
     case 'boolean':
       return evalBoolean(f, ctx);
     case 'hole':
-      throw unsupported('hole');
+      return evalHole(f, ctx);
     case 'pattern':
-      throw unsupported('pattern');
+      return f.spec.type === 'mirror' ? evalMirror(f, ctx) : evalPattern(f, ctx);
     case 'unknown':
       throw unsupported(f.originalKind);
   }
