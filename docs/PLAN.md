@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 11:13
+Updated: 2026-12-16 11:39
 
 ## Releases
 
@@ -47,6 +47,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-15 23:26 | Solver connected to the part |
 | 2026-12-16 11:07 | Sketching in the app: draw, size, drag, finish and extrude |
 | 2026-12-16 11:12 | This plan page |
+| 2026-12-16 11:37 | Constraint tools and a clearer sketch toolbar |
 
 ## Features
 
@@ -91,7 +92,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Named sizes in dimensions, such as width / 2 | building | R2 | |
 | Point to line, and between parallel lines | planned | R4 | |
 | Real constraint solver | live | R0 | Used by the sample part |
-| 11 constraint tools with symbols | built | R2 | Coincident, horizontal, vertical, parallel, perpendicular, tangent, equal, midpoint, concentric, symmetric, fix |
+| 11 constraint tools with symbols | live | R2 | Coincident, horizontal, vertical, parallel, perpendicular, tangent, equal, midpoint, concentric, symmetric, fix |
 | Collinear and point on curve | planned | R4 | |
 | Shows what is free or fully defined | live | R1 | |
 | Explains conflicting constraints | live | R0 | In plain words |

@@ -12,8 +12,8 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 |---|---|---|---|
 | P2-05 top toolbar, features list, parts (includes P2-02b) | `p2-02b-feature-visuals` 15c03f8 | author `a8cea2d239bab394b`, reviewer running | full check passed; in review. First of the four to merge. Required before merging (orchestrator): production.spec.ts only checks that no error is shown, which is true before anything is built; it must require the built body and its width of 40, then 50 mm. Also tidy the dialog header (title and buttons on one line) and show "Pick at least one edge" only after an attempt to finish |
 | P3-08 finished sketches visible in 3D, regions picked by clicking, then named sizes in dimensions | `p3-08-regions` | author `a435ce95411636355` | started. P3-02 merged 6ebb5e0 without an independent review, to get it to the user sooner; review it together with P3-08 |
-| P3-05 and P3-06 Dimension tool, sketch toolbar, 11 constraint tools | `p3-05-dimension-toolbar` 55bfd42 | reviewer `a5cbe9becc387f59f`; author `a803a81febc3e8a81` | all findings fixed; short re-check. Merges after P2-05. Parameter names in sizes are part of P3-02 |
-| P2-03b save, open, recover | `p2-03b-save-open` 326bf20 | author `a037e882fdd6a02b0`, then reviewer `ab58a39399f816d2e` | fixing the review, four high findings: one click deleted all copies, an old model shown as Saved, edits lost during a switch, Delete focused by default. Not to be merged before a re-check |
+| P3-09 sizes sometimes lost on a busy machine (seen twice in tests); then OPS-03 | `p3-09-lost-input` | `a803a81febc3e8a81` | started. P3-05 and P3-06 merged 744e5aa, toolbar hotfix 73d964b |
+| P2-03b save, open, recover | `p2-03b-save-open` 4fd8a76 | author `a037e882fdd6a02b0`, reviewer `ab58a39399f816d2e` | four high findings confirmed fixed; two blockers left: work lost on Try again after a failed start, and Saved shown with an unfinished sketch |
 
 Next for a free slot: review of P3-05 and P2-05, P3-03 (missing dimension kinds), P2-03d (export).
 
@@ -85,8 +85,8 @@ Status: ready, running, review, merged, blocked. Each research mission writes to
 | P2-03c | Take over a project held by a frozen tab: Web Locks `steal`, old token revoked, the old tab's unsaved edits kept as a recovery copy. Two-page Chromium test | `parametric-engineer` | P2-03a | ready |
 | P2-02b | Feature panel visual pass: fillet and chamfer toolbar icons still look the same in the 250 and 400 px screenshots; parameter names truncated at 250 px and below; "Fade when solid" hardly fades; tooltips clipped at the window edge; icons over the Built badge while renaming; unrounded numbers; repeated red and grey messages; revolve axes to be described and highlighted. Tests: cover a kernel failure marking its feature Failed again, correct the chamfer volume comment in feature-picks.spec.ts (the chamfer follows the tangent chain), and test Cancel during a dialog preview | `frontend-engineer` | P2-02 | building |
 | P2-05 | Layout from the user's screenshots: top toolbar by mode, one features list with default geometry, parts below, dialog box in the viewport, plane names | `frontend-engineer` | P2-02 | building |
-| P3-05 | Dimension tool (D) and edit box on the label; Onshape-style toolbar, one button per shape with a method dropdown (user request, 2026-12-15) | `frontend-engineer` | P3-01 | building |
-| P3-06 | Constraint tools in the sketch toolbar, as in Onshape: coincident, parallel, perpendicular, tangent, equal, horizontal, vertical, midpoint, symmetric, concentric, fix | `frontend-engineer` | P3-02, P3-05 | in review |
+| P3-05 | Dimension tool (D) and edit box on the label; Onshape-style toolbar, one button per shape with a method dropdown (user request, 2026-12-15) | `frontend-engineer` | P3-01 | merged 744e5aa |
+| P3-06 | Constraint tools in the sketch toolbar, as in Onshape: coincident, parallel, perpendicular, tangent, equal, horizontal, vertical, midpoint, symmetric, concentric, fix | `frontend-engineer` | P3-02, P3-05 | merged 744e5aa |
 | P3-07 | Sketch on a flat face of the solid, and have it follow that face when the part changes. The document refuses face planes today (`planeFrame` in regen/features.ts) | `parametric-engineer` | P3-02 | blocked |
 | P2-04 | Warn when a cut no longer touches the body; today the hole vanishes and the status still says all features are built | `kernel-engineer` | P2-01b | blocked |
 | OPS-03 | Solver test "300-line chain" fails when the machine is busy (1452 ms against 1000). Measure it in a way that load does not break. Delete the stray `packages/document/tests/units-and-names.test.ts-e` | `solver-engineer` | a free slot | ready |
@@ -101,6 +101,7 @@ None yet.
 
 ## Blockers and open questions
 
+- Lesson from 2026-12-16: 223 browser tests passed while the toolbar was one "…" button in the app. Every interface mission needs a test in the real app that the visible buttons are on screen, and the orchestrator tries each merge by hand.
 - Tidy up in P2-02: the app logs "State loaded from storage couldn't be migrated" for old saved UI settings, and the sketch "Not kept" notice mentions the schema. Reword it for users.
 - Known kernel limit: a shell fails when a fillet touches an edge of the face being opened. Other faces work. Not caused by our adapter or face references.
 - Known limit: dragging in a 300-entity loosely constrained sketch takes about 104 ms a frame (100 entities: 5 ms).
