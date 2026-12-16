@@ -124,7 +124,7 @@ test('a circle that has a radius is dimensioned by its diameter: the same size, 
   await expect(page.getByRole('button', { name: 'Radius 10 mm' })).toHaveText('R10');
 });
 
-test('two lines that are not parallel make an angle; parallel lines are refused with a reason', async ({ page }) => {
+test('two lines that are not parallel make an angle; parallel lines make the distance between them', async ({ page }) => {
   await openDev(page);
   const before = await dimensionIds(page);
   await page.keyboard.press('d');
@@ -137,24 +137,30 @@ test('two lines that are not parallel make an angle; parallel lines are refused 
   const added = await newestDimension(page, before);
   expect(added.constraint).toEqual({ kind: 'angle', a: 'l1', b: 'l2', value: { expr: '90 deg' } });
 
-  // The bottom line and the top line are parallel: no angle, and the distance between them is not possible yet.
+  // The bottom line and the top line are parallel: no angle, but the distance between them, 30 mm (P3-03).
+  const beforeParallel = await dimensionIds(page);
   await clickAt(page, { x: 30, y: 0 });
   await clickAt(page, { x: 30, y: 30 });
-  await expect(page.getByTestId('sketch-error')).toContainText('parallel');
-  await expect(page.getByTestId('sketch-error')).toContainText('not possible yet');
-  await expect(valueInput(page)).toHaveCount(0);
+  await clickAt(page, { x: 80, y: 15 });
+  await expect(valueInput(page)).toHaveValue('30');
+  await expect(page.getByTestId('sketch-error')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  const between = await newestDimension(page, beforeParallel);
+  expect(between.constraint).toMatchObject({ kind: 'distanceBetweenLines', value: { expr: '30 mm' } });
 });
 
-test('a point and a line are refused in words, and nothing is added', async ({ page }) => {
+test('a point and a line make the distance from the point to the line (P3-03)', async ({ page }) => {
   await openDev(page);
   const before = await dimensionIds(page);
   await page.keyboard.press('d');
   await clickAt(page, { x: 0, y: 0 });
   await clickAt(page, { x: 60, y: 15 });
-  await expect(page.getByTestId('sketch-error')).toContainText('point to a line');
-  await expect(page.getByTestId('sketch-error')).toContainText('not possible yet');
-  await expect(valueInput(page)).toHaveCount(0);
-  expect(await dimensionIds(page)).toEqual(before);
+  await clickAt(page, { x: 80, y: 15 });
+  await expect(valueInput(page)).toHaveValue('60');
+  await expect(page.getByTestId('sketch-error')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  const added = await newestDimension(page, before);
+  expect(added.constraint).toMatchObject({ kind: 'distanceToLine', value: { expr: '60 mm' } });
 });
 
 test('Escape in the value box leaves nothing behind, and the tool is still ready', async ({ page }) => {
