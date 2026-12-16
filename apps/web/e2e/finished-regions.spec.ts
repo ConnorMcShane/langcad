@@ -136,4 +136,27 @@ test.describe('finished sketch regions', () => {
     await eye.click();
     await expect.poll(count).toBe(1);
   });
+
+  test('selecting a sketch row highlights it in the view; a hidden sketch is not drawn, even while its row is selected', async ({ page }) => {
+    await openApp(page);
+    await startTopSketch(page);
+    await rectangle(page, { x: -30, y: -20 }, { x: 30, y: 20 });
+    await page.getByTestId('sketch-finish').click();
+    await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+    const probe = () => page.evaluate(() => (window as unknown as { __finishedSketches: { selected(): string | null } }).__finishedSketches.selected());
+    const row = page.locator('[data-testid^="feature-select-"]', { hasText: 'Sketch 1' });
+    const id = ((await row.getAttribute('data-testid')) ?? '').replace('feature-select-', '');
+    await expect.poll(probe).toBe(id);
+
+    // A row selected in the list is highlighted in the view, so the probe names it.
+    await row.click();
+    await expect.poll(probe).toBe(id);
+
+    // Hide it: nothing is drawn for it, even though its row stays selected.
+    const eye = page.locator('[data-testid^="sketch-visible-"]');
+    await eye.click();
+    await expect(row).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __finishedSketchGroup?: { children(): number } }).__finishedSketchGroup?.children())).toBe(0);
+    await page.screenshot({ path: '/private/tmp/claude-501/s/468759476169/scratchpad/p308/hidden-nothing-selected.png' });
+  });
 });

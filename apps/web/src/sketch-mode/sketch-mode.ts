@@ -82,7 +82,7 @@ export function statusFor(status: SketchSolveStatus, dof: number | null, pending
 
 export interface SketchModeDeps {
   readonly workspace: WorkspaceStoreApi;
-  readonly modelling: SketchDocumentPort & Pick<ModellingController, 'undo' | 'redo'>;
+  readonly modelling: SketchDocumentPort & Pick<ModellingController, 'undo' | 'redo' | 'store'>;
 }
 
 export class SketchModeManager {
@@ -226,6 +226,14 @@ export class SketchModeManager {
     const error = this.deps.modelling.getState().error;
     const notice = error ? `${name} added. Note: ${error.message}` : `${name} added. Extrude it to make a solid.`;
     this.deps.workspace.getState().showNotice(notice);
+    // The note is for the next step only: the first change to the document (an extrude, an undo, a removal) clears it.
+    const workspace = this.deps.workspace;
+    const revision = this.deps.modelling.getState().revision;
+    const off = this.deps.modelling.store.subscribe((s) => {
+      if (s.revision === revision) return;
+      off();
+      if (workspace.getState().notice === notice) workspace.getState().clearNotice();
+    });
     return true;
   }
 

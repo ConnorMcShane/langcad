@@ -17,15 +17,22 @@ function editingSketch(): string | null {
 export function startFinishedSketches(): () => void {
   const stopFollowing = followModelling(regionsStore, modelling, editingSketch);
   if (import.meta.env.DEV) {
-    (window as unknown as { __finishedSketches: { count(): number; shown(): string[] } }).__finishedSketches = {
+    (window as unknown as { __finishedSketches: { count(): number; shown(): string[]; selected(): string | null } }).__finishedSketches = {
       count: () => visibleSketchesOf(regionsStore).length,
+      selected: () => regionsStore.getState().selectedSketch,
       shown: () => visibleSketchesOf(regionsStore).map((d) => d.sketchId),
     };
   }
   const offMode = workspaceStore.subscribe((s, prev) => {
     if (s.mode !== prev.mode) refreshRegions(regionsStore);
   });
+  // A selected sketch row highlights its sketch in the view, as a hovered row does.
+  regionsStore.getState().setSelectedSketch(workspaceStore.getState().featureSelection);
+  const offSelection = workspaceStore.subscribe((s, prev) => {
+    if (s.featureSelection !== prev.featureSelection) regionsStore.getState().setSelectedSketch(s.featureSelection);
+  });
   return () => {
+    offSelection();
     offMode();
     stopFollowing();
   };

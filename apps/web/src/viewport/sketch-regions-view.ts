@@ -82,6 +82,8 @@ export function attachRegionView(viewport: SceneViewport, canvas: HTMLCanvasElem
     built = shown;
     builtVisible = shown.map((d) => d.sketchId);
     paint();
+    // The viewport draws only when asked: a rebuilt list must be drawn at once, or the last frame stays on screen.
+    viewport.invalidateFrame();
   };
 
   /** Colours regions for hover and pick. Cheap: no geometry is rebuilt. */
@@ -90,7 +92,7 @@ export function attachRegionView(viewport: SceneViewport, canvas: HTMLCanvasElem
     const hover = s.hover;
     for (const rm of regionMeshes) {
       const chosen = s.pick.chosen.some((c) => c.sketchId === rm.sketchId && c.key === rm.key);
-      const hovered = hover !== null && hover.sketchId === rm.sketchId && (hover.key === null || hover.key === rm.key);
+      const hovered = (hover !== null && hover.sketchId === rm.sketchId && (hover.key === null || hover.key === rm.key)) || s.selectedSketch === rm.sketchId;
       const mat = rm.mesh.material;
       if (chosen) {
         mat.color.setHex(PICK_COLOUR);
@@ -100,6 +102,7 @@ export function attachRegionView(viewport: SceneViewport, canvas: HTMLCanvasElem
         mat.opacity = hovered ? HOVER_OPACITY : FILL_OPACITY;
       }
     }
+    viewport.invalidateFrame();
   };
 
   const sameList = (shown: readonly DisplaySketch[]) => {
@@ -111,7 +114,7 @@ export function attachRegionView(viewport: SceneViewport, canvas: HTMLCanvasElem
   let lastState = regions.getState();
   const offRegions = regions.subscribe((s) => {
     const sketchesChanged = s.sketches !== lastState.sketches || s.used !== lastState.used || s.hidden !== lastState.hidden;
-    const pickChanged = s.pick !== lastState.pick || s.hover !== lastState.hover;
+    const pickChanged = s.pick !== lastState.pick || s.hover !== lastState.hover || s.selectedSketch !== lastState.selectedSketch;
     lastState = s;
     if (sketchesChanged && !sameList(visibleSketches(regions))) build();
     else if (pickChanged) paint();

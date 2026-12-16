@@ -75,6 +75,8 @@ export function ViewportPane() {
   const featureDialog = useWorkspace((s) => s.featureDialog);
   const bodyNames = useStore(bodyCatalog, (s) => s.bodies);
   const hasBodies = Object.keys(bodyNames).length > 0;
+  const featureCount = useStore(modelling.store, (s) => s.document.features.length);
+  const partMode = useWorkspace((s) => s.mode.kind === 'part');
 
   useEffect(() => {
     const host = hostRef.current;
@@ -195,10 +197,14 @@ export function ViewportPane() {
 
       {section.enabled ? <SectionCard section={section} bodies={bodyNames} /> : null}
 
-      {hasBodies ? null : (
+      {hasBodies || !partMode ? null : (
         <div className="viewport-empty" aria-live="polite">
           <p className="viewport-empty-title">Empty part</p>
-          <p className="muted">Nothing is modelled yet. Load the sample part in the feature panel to see a model.</p>
+          <p className="muted">
+            {featureCount === 0
+              ? 'Nothing is modelled yet. Choose Sketch in the toolbar and pick a plane to start. The Sample part button in the feature list loads an example.'
+              : 'Nothing is modelled yet. Choose Extrude or Revolve in the toolbar to make a solid from a sketch.'}
+          </p>
         </div>
       )}
 
