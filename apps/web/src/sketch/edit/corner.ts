@@ -7,7 +7,7 @@
 import { add, angleOf, ccwSweep, dist, dot, scale, sub, unit, type Vec2 } from '../geometry/vec2';
 import type { Curve, LineCurve } from '../geometry/curves';
 import type { ResolvedSketch } from '../geometry/resolve';
-import type { Id, IdSource, ScalarInput, SketchConstraint, SketchEntity } from '../model/types';
+import type { Id, IdSource, PointSel, ScalarInput, SketchConstraint, SketchEntity } from '../model/types';
 import { buildEdit, type EditModel, type EditOutcome, type EditReplacement } from './rebuild';
 
 export type CornerKind = 'fillet' | 'chamfer';
@@ -72,11 +72,11 @@ export function cornerCut(sketch: ResolvedSketch, model: EditModel, pick: Corner
     return { error: 'The two lines are in one line or fold back on each other, so there is no corner to round.' };
   }
   const half = theta / 2;
-  // A fillet of radius r sits t = r / tan(half) from the corner along each line; a chamfer of length L sits d = L / (2 sin half).
-  const maxMm = size.kind === 'fillet' ? Math.min(lenA, lenB) * Math.tan(half) : 2 * Math.sin(half) * Math.min(lenA, lenB);
-  const t = size.kind === 'fillet' ? size.mm / Math.tan(half) : size.mm / (2 * Math.sin(half));
+  // A fillet of radius r sits t = r / tan(half) from the corner along each line. A chamfer of distance d sits d along each line.
+  const maxMm = size.kind === 'fillet' ? Math.min(lenA, lenB) * Math.tan(half) : Math.min(lenA, lenB);
+  const t = size.kind === 'fillet' ? size.mm / Math.tan(half) : size.mm;
   if (!(t > EPS) || t >= Math.min(lenA, lenB) - EPS) {
-    return { error: `A ${size.kind === 'fillet' ? 'radius' : 'chamfer length'} of ${round(size.mm)} mm does not fit at this corner. The largest that does is ${round(maxMm - 1e-6)} mm.` };
+    return { error: `A ${size.kind === 'fillet' ? 'radius' : 'chamfer distance'} of ${round(size.mm)} mm does not fit at this corner. The largest that does is ${round(maxMm - 1e-6)} mm.` };
   }
   const aCut = add(P, scale(Ua, t));
   const bCut = add(P, scale(Ub, t));
@@ -138,8 +138,10 @@ export function planCorners(
     if (dist(curve.a, curve.b) < EPS) return { error: 'The corner is too small for that size.' };
     replacements.push({ id: line, pieces: [{ curve, keepStart: !startCut, keepEnd: !endCut }] });
   }
-  const outcome = buildEdit(model, replacements, ids);
-  if ('error' in outcome) return outcome;
+  const built = buildEdit(model, replacements, ids);
+  if ('error' in built) return built;
+  const { kept, extra } = keepSizes(model, built.droppedSizes, built.removeIds, sketch);
+  const outcome = { ...built, droppedSizes: kept };
 
   // The cut points are the new points the edit made. A fillet or chamfer joins to them by identity, so it needs no coincident relation.
   const newPoint = (at: Vec2): Id | null => {
@@ -154,7 +156,6 @@ export function planCorners(
   const addEntities: SketchEntity[] = [];
   const addConstraints: SketchConstraint[] = [];
   let firstArc: Id | null = null;
-  let firstLine: Id | null = null;
   for (const { pick, cut } of cuts) {
     const sa = newPoint(cut.aCut);
     const sb = newPoint(cut.bCut);
@@ -186,24 +187,122 @@ export function planCorners(
     } else {
       const lineId = ids.next('l');
       addEntities.push({ id: lineId, kind: 'line', start: sa, end: sb });
-      if (firstLine === null) {
-        firstLine = lineId;
-        addConstraints.push({
-          id: ids.next('c'),
-          enabled: true,
-          constraint: { kind: 'distance', a: { entity: lineId, point: 'start' }, b: { entity: lineId, point: 'end' }, value },
-        });
-      } else {
-        addConstraints.push({ id: ids.next('c'), enabled: true, constraint: { kind: 'equal', a: firstLine, b: lineId } });
-      }
+      // The distance along each side is the perpendicular distance from the cut on one side to the other side: exact for a
+      // right-angle corner, and d sin(angle) for any other angle.
+      const aEnd = endAt(sketch, model, pick.a, cut.corner);
+      const bEnd = endAt(sketch, model, pick.b, cut.corner);
+      const legValue: ScalarInput = { expr: size.expr ?? `${round(legPerpendicular(sketch, model, pick, cut, size.mm))} mm` };
+      addConstraints.push({
+        id: ids.next('c'),
+        enabled: true,
+        constraint: { kind: 'distanceToLine', a: { entity: pick.b, point: bEnd }, line: pick.a, value: legValue },
+      });
+      addConstraints.push({
+        id: ids.next('c'),
+        enabled: true,
+        constraint: { kind: 'distanceToLine', a: { entity: pick.a, point: aEnd }, line: pick.b, value: legValue },
+      });
     }
   }
   return {
     removeIds: outcome.removeIds,
     addEntities: [...outcome.addEntities, ...addEntities],
-    addConstraints: [...outcome.addConstraints, ...addConstraints],
+    addConstraints: [...outcome.addConstraints, ...addConstraints, ...extra],
     droppedSizes: outcome.droppedSizes,
   };
+}
+
+/** Chamfer leg: the distance from the cut point on one line to the other line, for the corner's angle. */
+function legPerpendicular(sketch: ResolvedSketch, model: EditModel, pick: CornerPick, cut: CornerCut, d: number): number {
+  const ea = endsOf(model, pick.a)!;
+  const eb = endsOf(model, pick.b)!;
+  const aEnd = endAt(sketch, model, pick.a, cut.corner);
+  const bEnd = endAt(sketch, model, pick.b, cut.corner);
+  // The far end of each line is the one that is not at the corner.
+  const farA = sketch.points.get(aEnd === 'start' ? ea.end : ea.start)!;
+  const farB = sketch.points.get(bEnd === 'start' ? eb.end : eb.start)!;
+  const Ua = unit(sub(farA, cut.corner));
+  const Ub = unit(sub(farB, cut.corner));
+  return d * Math.abs(Ua.x * Ub.y - Ua.y * Ub.x);
+}
+
+/** The points that coincide with `pt`, through coincident relations between points, line ends and arc ends. */
+function coincidentGroup(model: EditModel, pt: Id): Set<Id> {
+  const pointOf = (sel: PointSel): Id | null => {
+    const e = model.entities.find((x) => x.id === sel.entity);
+    if (!e) return null;
+    if (e.kind === 'point') return e.id;
+    if (e.kind === 'line') return sel.point === 'start' ? e.start : sel.point === 'end' ? e.end : null;
+    if (e.kind === 'arc') return sel.point === 'start' ? e.start : sel.point === 'end' ? e.end : null;
+    return null;
+  };
+  const group = new Set<Id>([pt]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const c of model.constraints) {
+      if (c.constraint.kind !== 'coincident') continue;
+      const a = pointOf(c.constraint.a);
+      const b = pointOf(c.constraint.b);
+      if (a === null || b === null) continue;
+      if (group.has(a) && !group.has(b)) { group.add(b); grew = true; }
+      if (group.has(b) && !group.has(a)) { group.add(a); grew = true; }
+    }
+  }
+  return group;
+}
+
+/**
+ * A size dropped because its end was cut is kept as the distance between the two lines at the ends of the sized side, when
+ * those two lines are parallel: the same value, under the same id. Any other dropped size is left dropped.
+ */
+function keepSizes(
+  model: EditModel,
+  dropped: readonly { id: Id; label: string }[],
+  removeIds: readonly Id[],
+  sketch: ResolvedSketch,
+): { kept: { id: Id; label: string }[]; extra: SketchConstraint[] } {
+  const kept: { id: Id; label: string }[] = [];
+  const extra: SketchConstraint[] = [];
+  const removed = new Set(removeIds);
+  for (const d of dropped) {
+    const c = model.constraints.find((x) => x.id === d.id);
+    const k = c?.constraint;
+    if (!c || !k || (k.kind !== 'distance' && k.kind !== 'horizontalDistance' && k.kind !== 'verticalDistance')) {
+      kept.push(d);
+      continue;
+    }
+    // The sized side: both points are the two ends of one line.
+    const side = k.a.entity;
+    const se = model.entities.find((e) => e.id === side);
+    if (!se || se.kind !== 'line' || k.b.entity !== side || k.a.point === k.b.point) {
+      kept.push(d);
+      continue;
+    }
+    // Lines meet at a corner by sharing a point, or by a coincident relation between their own ends (the rectangle tool).
+    const same = coincidentGroup(model, se.start);
+    const sameEnd = coincidentGroup(model, se.end);
+    const endLines = (group: Set<Id>): string[] =>
+      model.entities.filter((e) => e.kind === 'line' && e.id !== side && (group.has(e.start) || group.has(e.end))).map((e) => e.id);
+    const atStart = endLines(same);
+    const atEnd = endLines(sameEnd);
+    const la = atStart.length === 1 ? model.entities.find((e) => e.id === atStart[0]) : undefined;
+    const lb = atEnd.length === 1 ? model.entities.find((e) => e.id === atEnd[0]) : undefined;
+    if (!la || !lb || la.kind !== 'line' || lb.kind !== 'line') {
+      kept.push(d);
+      continue;
+    }
+    const dir = (l: { start: Id; end: Id }) => unit(sub(sketch.points.get(l.end)!, sketch.points.get(l.start)!));
+    const u = dir(la);
+    const v = dir(lb);
+    if (Math.abs(u.x * v.y - u.y * v.x) > 1e-6 || !removed.has(d.id)) {
+      kept.push(d);
+      continue;
+    }
+    // The constraint keeps its id: the old one is removed by the edit, and this one takes its place.
+    extra.push({ id: d.id, enabled: true, constraint: { kind: 'distanceBetweenLines', a: la.id, b: lb.id, value: k.value } });
+  }
+  return { kept, extra };
 }
 
 /** Which end of the line lies at the corner. */

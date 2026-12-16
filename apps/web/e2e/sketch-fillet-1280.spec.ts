@@ -223,18 +223,19 @@ test('a fillet is one undo step, redo brings it back, and it survives a save and
   expect(errors).toEqual([]);
 });
 
-test('a chamfer of length 7.0710678 mm (legs of 5 mm) removes a 12.5 mm2 triangle: the solid is 10 * (1600 - 12.5)', async ({ page }) => {
+test('a chamfer of 5 mm cuts 5 mm along each side, removing a 12.5 mm2 triangle: the solid is 10 * (1600 - 12.5)', async ({ page }) => {
   const errors = await open(page);
   await drawSquare(page);
   await page.keyboard.press('Shift+F');
   await expect.poll(() => page.evaluate(() => (window as unknown as LocalWindow).__sketchMode.tool())).toBe('chamfer');
   await clickSketchPlane(page, { x: 10, y: 20 });
-  await page.keyboard.type('7.0710678');
+  await page.keyboard.type('5');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Escape');
   const snap = await snapshot(page);
   expect(snap!.entities.filter((e) => e.kind === 'line')).toHaveLength(5);
-  expect(snap!.constraints.some((c) => c.constraint.kind === 'distance')).toBe(true);
+  // Each leg is a distance from the cut on one side to the other side: two of them, 5 mm each.
+  expect(snap!.constraints.filter((c) => c.constraint.kind === 'distanceToLine').map((c) => c.constraint.value?.expr)).toEqual(['5 mm', '5 mm']);
   await extrude10(page);
   await expect.poll(() => volume(page)).toBeGreaterThan(0);
   expectVolume(await volume(page), 10 * (1600 - 12.5));
@@ -254,4 +255,140 @@ for (const theme of ['dark', 'light'] as const) {
     await page.screenshot({ path: SHOTS + `fillet-preview-zoom-${theme}.png`, clip: { x: 440, y: 250, width: 380, height: 300 } });
     expect(errors).toEqual([]);
   });
+}
+
+/** An 80 x 50 plate from (-40,-25) to (40,25), with its bottom side sized to 80 mm and its left side to 50 mm. */
+async function drawPlate(page: Page): Promise<void> {
+  await page.getByTestId('sketch-start').click();
+  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
+  await page.getByTestId('tree-plane-xy').click();
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  await expect(page.getByTestId('sketch-plane')).toHaveText('Top');
+  await settleCamera(page);
+  await page.keyboard.press('r');
+  await clickSketchPlane(page, { x: -40, y: -25 });
+  await clickSketchPlane(page, { x: 40, y: 25 });
+  await page.keyboard.press('Escape');
+  await sizeSide(page, { x: 0, y: -25 }, { x: 0, y: -35 }, '80 mm');
+  await sizeSide(page, { x: -40, y: 0 }, { x: -50, y: 0 }, '50 mm');
+  await page.keyboard.press('Escape');
+}
+
+async function sizeSide(page: Page, on: Pt, label: Pt, value: string): Promise<void> {
+  await page.keyboard.press('d');
+  await clickSketchPlane(page, on);
+  await clickSketchPlane(page, label);
+  const box = page.getByTestId('sketch-dimension-input');
+  await expect(box).toBeVisible();
+  await box.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type(value);
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+}
+
+const PLATE_4_FILLET_5 = 10 * (4000 - 4 * REMOVED_5);
+const PLATE_4_FILLET_5_W100 = 10 * (5000 - 4 * REMOVED_5);
+const PLATE_4_CHAMFER_5 = 10 * (4000 - 4 * 12.5);
+const PLATE_4_CHAMFER_5_W100 = 10 * (5000 - 4 * 12.5);
+
+/** The four corners of the plate, picked with real clicks. */
+const CORNERS: Pt[] = [{ x: 40, y: 25 }, { x: -40, y: 25 }, { x: 40, y: -25 }, { x: -40, y: -25 }];
+
+/** Changes the width of the plate: the size that now joins the two sides that bound it. */
+async function setPlateWidth(page: Page, value: string): Promise<void> {
+  const width = (await snapshot(page))!.constraints.find((c) => c.constraint.kind === 'distanceBetweenLines' && c.constraint.value?.expr === '80 mm');
+  expect(width).toBeDefined();
+  const label = page.locator(`.sk-dim[data-constraint="${width!.id}"]`);
+  await label.dblclick();
+  const box = page.getByTestId('sketch-dimension-input');
+  await expect(box).toBeVisible();
+  // Focused rather than clicked: a tangent badge can sit over the box at this corner.
+  await box.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type(value);
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+  await expect.poll(async () => (await snapshot(page))!.constraints.find((c) => c.id === width!.id)?.constraint.value?.expr).toBe(value);
+}
+
+/** Fillets or chamfers the four corners of the plate at 5 mm, keeps the sizes, changes the width to 100 mm, and extrudes. */
+async function roundPlate(page: Page, tool: 'f' | 'Shift+F'): Promise<void> {
+  await page.keyboard.press(tool);
+  for (const c of CORNERS) await clickSketchPlane(page, c);
+  await page.keyboard.type('5');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+}
+
+test('an 80 x 50 plate with four 5 mm fillets keeps both sizes, and the width changed to 100 mm extrudes to its hand volume', async ({ page }) => {
+  const errors = await open(page);
+  await drawPlate(page);
+  await roundPlate(page, 'f');
+  const snap = await snapshot(page);
+  expect(snap!.entities.filter((e) => e.kind === 'arc')).toHaveLength(4);
+  // Both sizes survive as the distances between the lines that bound them, and nothing is dropped.
+  expect(snap!.constraints.filter((c) => c.constraint.kind === 'distanceBetweenLines').map((c) => c.constraint.value?.expr).sort()).toEqual(['50 mm', '80 mm']);
+  await setPlateWidth(page, '100 mm');
+  await extrude10(page);
+  await expect.poll(() => volume(page)).toBeGreaterThan(0);
+  expectVolume(await volume(page), PLATE_4_FILLET_5_W100);
+  expect(errors).toEqual([]);
+});
+
+test('the filleted plate, with its width at 100 mm, survives a save and a reload with its volume', async ({ page }) => {
+  const errors = await open(page);
+  await drawPlate(page);
+  await roundPlate(page, 'f');
+  await setPlateWidth(page, '100 mm');
+  await extrude10(page);
+  await expect.poll(() => volume(page)).toBeGreaterThan(0);
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.reload();
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await expect(page.getByTestId('viewport-canvas')).toBeVisible();
+  await expect.poll(() => volume(page)).toBeGreaterThan(0);
+  expectVolume(await volume(page), PLATE_4_FILLET_5_W100);
+  expect(errors).toEqual([]);
+});
+
+test('the same 80 x 50 plate with four 5 mm chamfers keeps both sizes; at 100 mm it extrudes to its hand volume', async ({ page }) => {
+  const errors = await open(page);
+  await drawPlate(page);
+  await roundPlate(page, 'Shift+F');
+  const snap = await snapshot(page);
+  expect(snap!.constraints.filter((c) => c.constraint.kind === 'distanceToLine')).toHaveLength(8);
+  expect(snap!.constraints.filter((c) => c.constraint.kind === 'distanceBetweenLines').map((c) => c.constraint.value?.expr).sort()).toEqual(['50 mm', '80 mm']);
+  await setPlateWidth(page, '100 mm');
+  await extrude10(page);
+  await expect.poll(() => volume(page)).toBeGreaterThan(0);
+  expectVolume(await volume(page), PLATE_4_CHAMFER_5_W100);
+  expect(errors).toEqual([]);
+});
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`after a fillet, no snap mark stays at the old corner, and the radius label sits outside the arc, ${theme} theme at 1280`, async ({ page }) => {
+    const errors = await open(page, theme);
+    await drawSquare(page);
+    await page.keyboard.press('f');
+    await clickSketchPlane(page, { x: 10, y: 20 });
+    await page.keyboard.type('5');
+    await page.keyboard.press('Enter');
+    // The pointer stays over the old corner after the commit: no snap mark may be left there.
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('Endpoint', { exact: true })).toHaveCount(0);
+    const corner = await sketchPixel(page, { x: 10, y: 20 });
+    await page.mouse.move(corner.x, corner.y);
+    await page.waitForTimeout(150);
+    await expect(page.getByText('Endpoint', { exact: true })).toHaveCount(0);
+    await page.screenshot({ path: SHOTS + `fillet-after-zoom-${theme}.png`, clip: { x: corner.x - 150, y: corner.y - 90, width: 230, height: 190 } });
+    expect(errors).toEqual([]);
+  });
+}
+
+async function sketchPixel(page: Page, p: Pt): Promise<Pt> {
+  const px = await page.evaluate((q) => (window as unknown as LocalWindow).__sketchMode.planeToPixel(q), p);
+  if (!px) throw new Error('the sketch is not open');
+  return px;
 }

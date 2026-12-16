@@ -33,7 +33,7 @@ export class CornerTool extends BaseTool {
   }
 
   protected fieldsFor(): readonly NumericFieldSpec[] {
-    return [{ label: this.corner === 'fillet' ? 'Radius' : 'Length', unit: 'mm' }];
+    return [{ label: this.corner === 'fillet' ? 'Radius' : 'Distance', unit: 'mm' }];
   }
 
   /** The two lines that end at the point under the cursor, when exactly two do. */
@@ -88,10 +88,10 @@ export class CornerTool extends BaseTool {
   }
 
   protected override enter(): ToolResult {
-    if (this.picks.length === 0) return { error: `Click a corner first. Then type the ${this.corner === 'fillet' ? 'radius' : 'length'} and press Enter.` };
+    if (this.picks.length === 0) return { error: `Click a corner first. Then type the ${this.corner === 'fillet' ? 'radius' : 'distance'} and press Enter.` };
     const size = this.size();
-    if (!size) return { error: `Type the ${this.corner === 'fillet' ? 'radius' : 'length'} in mm, then press Enter.` };
-    if (!(size.mm > 0)) return { error: `The ${this.corner === 'fillet' ? 'radius' : 'length'} must be more than zero.` };
+    if (!size) return { error: `Type the ${this.corner === 'fillet' ? 'radius' : 'distance'} in mm, then press Enter.` };
+    if (!(size.mm > 0)) return { error: `The ${this.corner === 'fillet' ? 'radius' : 'distance'} must be more than zero.` };
     const result = planCorners(this.ctx.sketch(), modelOf(this.ctx), this.picks, size, this.ctx.ids);
     if ('error' in result) return { error: result.error };
     const label = this.corner === 'fillet' ? 'Fillet' : 'Chamfer';
@@ -141,7 +141,7 @@ export class CornerTool extends BaseTool {
   }
 
   hint(): string {
-    const what = this.corner === 'fillet' ? 'radius' : 'length';
+    const what = this.corner === 'fillet' ? 'radius' : 'distance';
     if (this.picks.length === 0) return `Click a corner, or two lines that meet at one. Type the ${what}, then press Enter. Esc leaves.`;
     return `${this.picks.length} corner${this.picks.length === 1 ? '' : 's'} picked. Type the ${what} and press Enter to apply it to all of them.`;
   }
