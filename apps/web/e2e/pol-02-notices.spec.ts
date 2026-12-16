@@ -4,11 +4,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { settleCamera } from './camera-wait';
 
-type Pt = { x: number; y: number };
-interface LocalWindow {
-  __sketchMode: { planeToPixel(p: Pt): Pt | null };
-}
-
 /** The chrome a notice must not cover. */
 const CHROME = ['.topbar', '.command-bar', '.command-toolbar', '.panel-left', '.panel-right', '.viewport-status', '.sk-toolbar', '.sk-status', '[role="dialog"]'];
 
