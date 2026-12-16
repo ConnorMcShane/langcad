@@ -18,12 +18,7 @@ interface StudioHook {
   viewport(): { animating: boolean };
   bodies(): Record<string, { volume: number }>;
 }
-declare global {
-  interface Window {
-    __sketchMode: SketchModeHook;
-    __sketchStudio: StudioHook;
-  }
-}
+type HookWindow = { __sketchMode: SketchModeHook; __sketchStudio: StudioHook };
 
 async function open(page: Page, theme: 'dark' | 'light' = 'dark'): Promise<string[]> {
   const errors: string[] = [];
@@ -48,11 +43,11 @@ async function open(page: Page, theme: 'dark' | 'light' = 'dark'): Promise<strin
 }
 
 async function settle(page: Page): Promise<void> {
-  await expect.poll(() => page.evaluate(() => window.__sketchStudio.viewport().animating)).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as unknown as HookWindow).__sketchStudio.viewport().animating)).toBe(false);
 }
 
 async function planePx(page: Page, p: Pt): Promise<Pt> {
-  const px = await page.evaluate((q) => window.__sketchMode.planeToPixel(q), p);
+  const px = await page.evaluate((q) => (window as unknown as HookWindow).__sketchMode.planeToPixel(q), p);
   if (!px) throw new Error('the sketch is not open');
   return px;
 }
@@ -73,7 +68,7 @@ async function featureRows(page: Page): Promise<number> {
 }
 
 async function dimensionCount(page: Page): Promise<number> {
-  return (await page.evaluate(() => window.__sketchMode.snapshot()))?.constraints.filter((c) => 'value' in c.constraint).length ?? 0;
+  return (await page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot()))?.constraints.filter((c) => 'value' in c.constraint).length ?? 0;
 }
 
 /** Draws the 60 x 40 rectangle with real clicks, using the Rectangle tool key. */
@@ -81,7 +76,7 @@ async function drawRectangle(page: Page): Promise<void> {
   await page.keyboard.press('r');
   await clickPlane(page, { x: -30, y: -20 });
   await clickPlane(page, { x: 30, y: 20 });
-  await expect.poll(async () => (await page.evaluate(() => window.__sketchMode.snapshot()))?.entities.length ?? 0).toBeGreaterThan(0);
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot()))?.entities.length ?? 0).toBeGreaterThan(0);
   await page.keyboard.press('Escape');
 }
 
@@ -178,12 +173,12 @@ test.describe('sketch path with real input', () => {
     await page.getByTestId('sketch-start').click();
     await settle(page);
     await drawRectangle(page);
-    const drawn = (await page.evaluate(() => window.__sketchMode.snapshot()))!.entities.length;
+    const drawn = (await page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot()))!.entities.length;
     expect(drawn).toBeGreaterThan(0);
     await page.keyboard.press('Control+z');
-    await expect.poll(async () => (await page.evaluate(() => window.__sketchMode.snapshot()))!.entities.length).toBe(0);
+    await expect.poll(async () => (await page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot()))!.entities.length).toBe(0);
     await page.keyboard.press('Control+Shift+z');
-    await expect.poll(async () => (await page.evaluate(() => window.__sketchMode.snapshot()))!.entities.length).toBe(drawn);
+    await expect.poll(async () => (await page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot()))!.entities.length).toBe(drawn);
     await shot(page, '03-undo-redo', 'dark');
     await page.getByTestId('sketch-cancel').click();
   });
@@ -206,7 +201,7 @@ test.describe('sketch path with real input', () => {
     await page.locator('[data-testid^="feature-select-"]').filter({ hasText: 'Sketch 1' }).first().dblclick();
     await expect(page.getByTestId('sketch-box')).toBeVisible();
     await settle(page);
-    const snap = await page.evaluate(() => window.__sketchMode.snapshot());
+    const snap = await page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot());
     const dim = snap!.constraints.find((c) => 'value' in c.constraint)!;
     const label = await labelOf(page, dim.id);
     await label.dblclick();
@@ -227,8 +222,8 @@ test.describe('sketch path with real input', () => {
     await page.getByTestId('field-distance').fill('10 mm');
     await page.getByTestId('dialog-ok').click();
     await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
-    await expect.poll(async () => Object.values(await page.evaluate(() => window.__sketchStudio.bodies())).map((b) => b.volume)).toHaveLength(1);
-    const [body] = Object.values(await page.evaluate(() => window.__sketchStudio.bodies()));
+    await expect.poll(async () => Object.values(await page.evaluate(() => (window as unknown as HookWindow).__sketchStudio.bodies())).map((b) => b.volume)).toHaveLength(1);
+    const [body] = Object.values(await page.evaluate(() => (window as unknown as HookWindow).__sketchStudio.bodies()));
     expect(Math.abs(body!.volume - 32000) / 32000).toBeLessThan(0.001);
   });
 
@@ -244,7 +239,7 @@ test.describe('sketch path with real input', () => {
     await page.keyboard.type('60');
     await page.keyboard.press('Enter');
     await expect.poll(() => dimensionCount(page)).toBe(1);
-    const dim = (await page.evaluate(() => window.__sketchMode.snapshot()))!.constraints.find((c) => 'value' in c.constraint)!;
+    const dim = (await page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot()))!.constraints.find((c) => 'value' in c.constraint)!;
     const label = await labelOf(page, dim.id);
     await label.dblclick();
     const input = page.getByTestId('sketch-dimension-input');
@@ -255,7 +250,7 @@ test.describe('sketch path with real input', () => {
     await expect(error).toHaveText('A dimension must be greater than zero.');
     await shot(page, '05-impossible', 'dark');
     // The last good dimension is still 60 and the shape is still there.
-    const still = (await page.evaluate(() => window.__sketchMode.snapshot()))!.constraints.find((c) => c.id === dim.id)!;
+    const still = (await page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot()))!.constraints.find((c) => c.id === dim.id)!;
     expect(still.constraint.value).toEqual({ expr: '60 mm' });
     await page.keyboard.press('Escape');
     await page.getByTestId('sketch-cancel').click();
@@ -281,7 +276,7 @@ test.describe('sketch path with real input', () => {
     await settle(page);
     for (const [key, tool] of [['t', 'arcTangent'], ['s', 'slot'], ['p', 'point'], ['a', 'arcThreePoint']] as const) {
       await page.keyboard.press(key);
-      await expect.poll(() => page.evaluate(() => window.__sketchMode.tool())).toBe(tool);
+      await expect.poll(() => page.evaluate(() => (window as unknown as HookWindow).__sketchMode.tool())).toBe(tool);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme0!);
       await expect.poll(filterText).toBe(filters0);
     }
@@ -314,7 +309,7 @@ test.describe('sketch path with real input', () => {
     await page.mouse.down();
     await page.mouse.up();
     await page.keyboard.press('Delete');
-    await expect.poll(async () => (await page.evaluate(() => window.__sketchMode.snapshot()))!.entities.length).toBeLessThan(12);
+    await expect.poll(async () => (await page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot()))!.entities.length).toBeLessThan(12);
     await page.getByTestId('sketch-finish').click();
     await expect(page.getByTestId('sketch-box')).toHaveCount(0);
     const notice = page.getByTestId('viewport-notice');
@@ -324,7 +319,7 @@ test.describe('sketch path with real input', () => {
 
   test.describe('dragging in the sketch', () => {
     type Ent = { id: string; kind: string; x?: number; y?: number; start?: string; end?: string; radius?: number; center?: string };
-    const ents = (page: Page) => page.evaluate(() => (window.__sketchMode.snapshot()?.entities ?? []) as Ent[]);
+    const ents = (page: Page) => page.evaluate(() => ((window as unknown as HookWindow).__sketchMode.snapshot()?.entities ?? []) as Ent[]);
 
     async function openRectangle(page: Page): Promise<void> {
       await open(page);
@@ -356,7 +351,7 @@ test.describe('sketch path with real input', () => {
       // The right side is vertical, so the corner slides along it: y follows the pointer, x stays at 30.
       await expect.poll(async () => (await ents(page)).find((e) => e.id === corner.id)!.y).toBeGreaterThan(26);
       expect((await ents(page)).find((e) => e.id === corner.id)!.x).toBeCloseTo(30, 1);
-      await expect.poll(async () => (await page.evaluate(() => window.__sketchMode.snapshot()!.pending))).toBe(0);
+      await expect.poll(async () => (await page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot()!.pending))).toBe(0);
       await shot(page, '07-drag-corner', 'dark');
       await page.keyboard.press('Control+z');
       await expect.poll(async () => (await ents(page)).find((e) => e.id === corner.id)!.y).toBeCloseTo(20, 1);
@@ -411,7 +406,7 @@ test.describe('sketch path with real input', () => {
       await page.mouse.move(from.x + 20, from.y + 10, { steps: 4 });
       await page.mouse.move(outside.x, outside.y, { steps: 6 });
       await page.mouse.up();
-      await expect.poll(async () => (await page.evaluate(() => window.__sketchMode.snapshot()!.pending))).toBe(0);
+      await expect.poll(async () => (await page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot()!.pending))).toBe(0);
       const settled = (await ents(page)).find((e) => e.id === corner.id)!;
       // The release made a move: the corner is no longer where it was drawn.
       expect(Math.abs(settled.y! - 20)).toBeGreaterThan(1);
