@@ -37,7 +37,11 @@ export type ToolKind =
   | 'midpoint'
   | 'concentric'
   | 'symmetric'
-  | 'fixed';
+  | 'fixed'
+  | 'trim'
+  | 'extend'
+  | 'fillet'
+  | 'chamfer';
 
 /** One pointer position, already snapped by the engine. */
 export interface PointerSample {
@@ -55,6 +59,8 @@ export type ToolEvent =
   | { readonly type: 'press'; readonly sample: PointerSample }
   /** Enter, or a double-click. Ends a chain without starting a new one. */
   | { readonly type: 'finish' }
+  /** The pointer button released. Ends a drag that began with a press. */
+  | { readonly type: 'release'; readonly sample: PointerSample }
   /** Escape: clears typed text first, then steps back one stage, then cancels the tool. */
   | { readonly type: 'escape' }
   /** Enter with the keyboard: commits typed values, or finishes when nothing is typed. */
@@ -74,6 +80,8 @@ export interface SketchPreview {
   readonly highlight: Id | null;
   /** Entities to draw emphasised: the ones picked so far and the one under the pointer. */
   readonly highlights?: readonly Id[];
+  /** Pieces that will be removed by the tool: drawn in the removal colour, thick. */
+  readonly removals?: readonly Curve[];
 }
 
 /** The value box a tool asks for after a dimension is placed. Null when no box is open. */

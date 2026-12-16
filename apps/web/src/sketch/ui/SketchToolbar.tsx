@@ -301,7 +301,7 @@ function ToolGroupControl({ group, mode, disabled, onPick, stop, setStop }: Grou
           onKeyDown={onMainKey}
         >
           <SketchToolIcon kind={current.kind} />
-          <span className="sk-tool-text">{group.label}</span>
+          <span className="sk-tool-text">{group.showMethod ? current.short : group.label}</span>
         </button>
         <span role="tooltip" id={tipId} className="tip">
           {fullName}
