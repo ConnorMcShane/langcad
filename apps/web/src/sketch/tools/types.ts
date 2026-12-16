@@ -37,7 +37,8 @@ export type ToolKind =
   | 'concentric'
   | 'symmetric'
   | 'fixed'
-  | 'trim';
+  | 'trim'
+  | 'extend';
 
 /** One pointer position, already snapped by the engine. */
 export interface PointerSample {

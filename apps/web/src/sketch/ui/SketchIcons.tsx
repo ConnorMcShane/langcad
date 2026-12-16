@@ -25,6 +25,7 @@ const PATHS: Record<ToolKind, string> = {
   slot: '<path d="M7 7h10a5 5 0 0 1 0 10H7a5 5 0 0 1 0-10z"/>',
   polygon: '<path d="M12 3.5l7.6 5.5-2.9 9H7.3l-2.9-9z"/><circle class="sk-pt" cx="12" cy="3.5" r="1.5"/>',
   trim: '<path d="M3 12h7M14 12h7"/><path d="M10 12h4" stroke-dasharray="1.5 1.5"/><path d="M12 4.5v15"/>',
+  extend: '<path d="M3 12h10"/><path d="M13 12h6" stroke-dasharray="1.5 1.5"/><path d="M16.5 8.5l3.5 3.5-3.5 3.5"/><path d="M19.5 4.5v15"/>',
   construction:
     '<path d="M3 17L21 7" stroke-dasharray="3 2.5"/><circle class="sk-pt" cx="3" cy="17" r="1.5"/><circle class="sk-pt" cx="21" cy="7" r="1.5"/>',
   dimension: '<path d="M3 5v14M21 5v14M3 12h18"/><path d="M3 12l3.5-2.4v4.8zM21 12l-3.5-2.4v4.8z" fill="currentColor"/>',
