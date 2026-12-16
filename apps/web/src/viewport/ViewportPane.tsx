@@ -21,6 +21,9 @@ import { SceneViewport } from './scene-viewport';
 import { sectionPlaneFor } from './section-settings';
 import { attachViewport, detachViewport } from './viewport-registry';
 import { attachRegionView } from './sketch-regions-view';
+import { attachPlaneView } from './reference-planes-view';
+import { planeVisibility } from '../modelling/plane-visibility';
+import { PlaneDialog } from '../features/dialogs/PlaneDialog';
 import { attachPointView } from './sketch-points-view';
 import { regionsStore } from '../sketch-regions';
 import { pointPickStore } from '../sketch-points/point-pick';
@@ -81,6 +84,7 @@ export function ViewportPane() {
   const selection = useWorkspace((s) => s.selection);
   const notice = useWorkspace((s) => s.notice);
   const featureDialog = useWorkspace((s) => s.featureDialog);
+  const planeDialog = useWorkspace((s) => s.planeDialog);
   const bodyNames = useStore(bodyCatalog, (s) => s.bodies);
   const hasBodies = Object.keys(bodyNames).length > 0;
   const featureCount = useStore(modelling.store, (s) => s.document.features.length);
@@ -102,6 +106,7 @@ export function ViewportPane() {
     sketchMode.attach(vp, host);
     const canvas = host.querySelector('canvas');
     const detachRegions = canvas ? attachRegionView(vp, canvas, regionsStore) : () => undefined;
+    const detachPlanes = attachPlaneView(vp, modelling.store, planeVisibility);
     const detachPoints = canvas ? attachPointView(vp, canvas, pointPickStore, regionsStore) : () => undefined;
     const unsubscribeGrid = vp.onGridSpacing(setGridSpacing);
     setViewport(vp);
@@ -111,6 +116,7 @@ export function ViewportPane() {
       unsubscribeGrid();
       sketchMode.detach(vp);
       detachRegions();
+      detachPlanes();
       detachPoints();
       detachViewport(vp);
       setViewport(null);
@@ -202,6 +208,11 @@ export function ViewportPane() {
       {featureDialog ? (
         <div className="dialog-box" data-testid="dialog-box">
           <FeatureDialog />
+        </div>
+      ) : null}
+      {planeDialog ? (
+        <div className="dialog-box" data-testid="plane-dialog-box">
+          <PlaneDialog state={planeDialog} />
         </div>
       ) : null}
 

@@ -14,8 +14,9 @@ export function offsetPlaneFeature(id: Id, name: string, base: PlaneRef, distanc
 export function addOffsetPlane(doc: ModelDocument, plane: ReferencePlaneFeature, index?: number): ModelDocument {
   const at = index ?? doc.features.length;
   // The base must be in the document before the plane: a plane that refers to a later or missing feature is refused here.
-  const base = plane.spec.base;
-  if (base.kind === 'referencePlane' || base.kind === 'face') {
+  const spec = plane.spec;
+  const base = spec.method === 'offset' ? spec.base : null;
+  if (base && (base.kind === 'referencePlane' || base.kind === 'face')) {
     const target = base.kind === 'referencePlane' ? base.featureId : base.target;
     const pos = doc.features.findIndex((f) => f.id === target);
     if (pos < 0 || pos >= at) throw new EditError('BEFORE_DEPENDENCY', `${plane.id} would come before ${target}, the feature its base is on`);

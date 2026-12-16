@@ -8,7 +8,7 @@ import { sampleDocument, setParamExpr } from '../src/testing/fixtures';
 import { addOffsetPlane, deleteFeature, directDependents, offsetPlaneFeature, setOffsetPlane } from '../src';
 import type { Feature, ModelDocument, PlaneRef } from '../src/schema/types';
 import { RealKernel, volumeOf } from './support/real-kernel';
-import { rectangleFrom } from './support/mechanical-docs';
+import { param, rectangleFrom } from './support/mechanical-docs';
 
 const XY: PlaneRef = { kind: 'origin', plane: 'XY' };
 const ABOVE: PlaneRef = { kind: 'referencePlane', featureId: 'lift' };
@@ -82,7 +82,7 @@ describe('offset reference planes', () => {
   });
 
   it('the distance takes a parameter name and a formula, and a parameter change moves the plane', async () => {
-    const withParam = { ...partOnPlane('gap * 2'), parameters: [...emptyPart().parameters, { id: 'p-gap', name: 'gap', kind: 'length' as const, expr: '10 mm', scope: { kind: 'document' as const } }] };
+    const withParam: ModelDocument = { ...partOnPlane('gap * 2'), parameters: [...emptyPart().parameters, param('p-gap', 'gap', '10 mm')] };
     const run = await newRegen().regenerate(withParam, { generation: 1 });
     expect(run.current.planes.get('lift')!.origin[2]).toBeCloseTo(20, 9);
     const moved = await newRegen().regenerate(setParamExpr(withParam, 'gap', '15 mm'), { generation: 2 });

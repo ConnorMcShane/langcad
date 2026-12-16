@@ -2,7 +2,7 @@
 // the viewport's pick mode (only edges or only faces are picked), and the selection those picks make. Closing it, by
 // Cancel, Escape or OK, gives all three back, so a cancelled dialog leaves no trace.
 
-import type { FeatureDialogState, PickKind } from '../../state/workspace-store';
+import type { FeatureDialogState, PickKind, PlaneDialogState } from '../../state/workspace-store';
 
 import { workspaceStore } from '../../state/workspace-store';
 import { modelling } from '../../modelling/runtime';
@@ -35,6 +35,7 @@ let savedFilter: SelectionFilter | null = null;
 
 /** Opens a dialog. Any dialog that is already open is closed first. */
 export function openFeatureDialog(dialog: FeatureDialogState, pick: PickKind | null): void {
+  closePlaneDialog();
   if (workspaceStore.getState().featureDialog) closeFeatureDialog();
   const s = workspaceStore.getState();
   if (pick) {
@@ -88,4 +89,17 @@ export function setListPicker(fn: ((item: ListItem) => ListPickResult) | null): 
  */
 export function offerListPick(item: ListItem): ListPickResult | null {
   return listPicker ? listPicker(item) : null;
+}
+
+/** Opens the offset-plane dialog. Any feature dialog is closed first; the plane dialog keeps its own preview. */
+export function openPlaneDialog(dialog: PlaneDialogState): void {
+  closeFeatureDialog();
+  workspaceStore.getState().setPlaneDialog(dialog);
+}
+
+/** Closes the plane dialog, if open: its preview is discarded, and nothing it previewed stays. */
+export function closePlaneDialog(): void {
+  if (!workspaceStore.getState().planeDialog) return;
+  modelling.discardPreview();
+  workspaceStore.getState().setPlaneDialog(null);
 }
