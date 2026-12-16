@@ -1,12 +1,12 @@
 // P3-08: regions of finished sketches are chosen by clicking them in the 3D view. Real mouse input throughout.
 import { expect, test, type Page } from '@playwright/test';
 
+
 type Pt = { x: number; y: number };
 type Hook = {
   __sketchMode: { planeToPixel(p: Pt): Pt | null };
   __sketchStudio: { viewport(): { animating: boolean }; project(p: [number, number, number]): Pt; bodies(): Record<string, { volume: number }> };
 };
-const hook = (page: Page) => page;
 
 async function settle(page: Page): Promise<void> {
   await expect.poll(() => page.evaluate(() => (window as unknown as Hook).__sketchStudio.viewport().animating)).toBe(false);
@@ -118,5 +118,22 @@ test.describe('finished sketch regions', () => {
     await page.getByTestId('dialog-ok').click();
     await page.screenshot({ path: '/private/tmp/claude-501/s/468759476169/scratchpad/p308/open-profile-after-ok.png' });
     await expect(page.locator('#profile-error')).toBeVisible();
+  });
+
+  test('the row eye button hides a finished sketch from the view and shows it again', async ({ page }) => {
+    await openApp(page);
+    await startTopSketch(page);
+    await rectangle(page, { x: -30, y: -20 }, { x: 30, y: 20 });
+    await page.getByTestId('sketch-finish').click();
+    await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+    const count = () => page.evaluate(() => (window as unknown as { __finishedSketches: { count(): number } }).__finishedSketches.count());
+    await expect.poll(count).toBe(1);
+    const eye = page.locator('[data-testid^="sketch-visible-"]');
+    await eye.click();
+    await expect.poll(count).toBe(0);
+    // The drawn overlay is empty too, not only the store: the sketch's lines and fill are gone from the scene.
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __finishedSketchGroup?: { children(): number } }).__finishedSketchGroup?.children())).toBe(0);
+    await eye.click();
+    await expect.poll(count).toBe(1);
   });
 });

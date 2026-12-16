@@ -10,12 +10,7 @@ interface StudioHook {
   viewport(): { animating: boolean };
   workspace(): { mode: { kind: string } };
 }
-declare global {
-  interface Window {
-    __sketchMode: SketchModeHook;
-    __sketchStudio: StudioHook;
-  }
-}
+type HookWindow = Window & { __sketchMode: SketchModeHook; __sketchStudio: StudioHook };
 
 async function open(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -38,11 +33,11 @@ async function open(page: Page): Promise<string[]> {
 }
 
 async function settle(page: Page): Promise<void> {
-  await expect.poll(() => page.evaluate(() => window.__sketchStudio.viewport().animating)).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as unknown as HookWindow).__sketchStudio.viewport().animating)).toBe(false);
 }
 
 async function clickPlane(page: Page, p: Pt): Promise<void> {
-  const px = await page.evaluate((q) => window.__sketchMode.planeToPixel(q), p);
+  const px = await page.evaluate((q) => (window as unknown as HookWindow).__sketchMode.planeToPixel(q), p);
   if (!px) throw new Error('the sketch is not open');
   await page.mouse.move(px.x, px.y);
   await page.mouse.down();
@@ -79,7 +74,7 @@ test('Finish keeps the new sketch selected, so Extrude starts with it; Edit reop
   await page.keyboard.press('Escape');
   await page.getByTestId('sketch-finish').click();
   await expect(page.getByTestId('sketch-box')).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => window.__sketchStudio.workspace().mode.kind)).toBe('part');
+  await expect.poll(() => page.evaluate(() => (window as unknown as HookWindow).__sketchStudio.workspace().mode.kind)).toBe('part');
 
   const row = page.locator('[data-testid^="feature-select-"]', { hasText: 'Sketch 1' });
   await expect(row).toHaveAttribute('aria-pressed', 'true');
@@ -95,7 +90,7 @@ test('Finish keeps the new sketch selected, so Extrude starts with it; Edit reop
   await row.dblclick();
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   await expect(page.getByTestId('sketch-plane')).toHaveText('Top');
-  await expect.poll(() => page.evaluate(() => window.__sketchStudio.workspace().mode.kind)).toBe('sketch');
+  await expect.poll(() => page.evaluate(() => (window as unknown as HookWindow).__sketchStudio.workspace().mode.kind)).toBe('sketch');
   await page.getByTestId('sketch-cancel').click();
   await expect(page.getByTestId('sketch-box')).toHaveCount(0);
   expect(errors).toEqual([]);

@@ -17,6 +17,7 @@ import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
 import { ContextMenu, type ContextMenuItem } from '../../ui/ContextMenu';
+import { regionsStore, workspaceHover } from '../../sketch-regions';
 import { offerListPick, openFeatureDialog, pickKindOf } from '../dialogs/dialog-session';
 import type { DialogKind } from '../../modelling/feature-forms';
 import type { OpResult } from '../../modelling/modelling-controller';
@@ -63,6 +64,8 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
     () => new Set(doc.features.filter((f) => f.kind === 'sketch' && dependencyNames(doc, f.id).dependents.length > 0).map((f) => f.id)),
     [doc],
   );
+  // Sketches the user hid from the 3D view with their row's eye button.
+  const hiddenSketches = useStore(regionsStore, (s) => s.hidden);
   const [menu, setMenu] = useState<{ row: FeatureRow; x: number; y: number } | null>(null);
   const [barDragging, setBarDragging] = useState(false);
   const [confirm, setConfirm] = useState<Id | null>(null);
@@ -291,6 +294,8 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
               <Fragment key={row.id}>
                 <li
                   className={`feature-row ${selected ? 'is-selected' : ''} ${row.rolledBack ? 'is-rolled-back' : ''} ${TONE_CLASS[row.status.tone]} ${dragId === row.id ? 'is-dragging' : ''} ${usedSketches.has(row.id) ? 'is-used' : ''}`}
+                  onMouseEnter={row.kind === 'sketch' ? () => workspaceHover(row.id, null) : undefined}
+                  onMouseLeave={row.kind === 'sketch' ? () => workspaceHover(null, null) : undefined}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     setMenu({ row, x: e.clientX, y: e.clientY });
@@ -310,7 +315,20 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                   onDragEnd={() => setDragId(null)}
                 >
                   <div className="feature-row-main">
-                    <Icon name={featureIcon(row.kind)} size={14} className="tree-icon" />
+                    {row.kind === 'sketch' ? (
+                      // A finished sketch's icon is its show and hide eye: same place and width as the icon of other rows.
+                      <ToolButton
+                        label={hiddenSketches.has(row.id) ? `Show ${row.name} in the view` : `Hide ${row.name} in the view`}
+                        pressed={hiddenSketches.has(row.id)}
+                        onActivate={() => regionsStore.getState().toggleHidden(row.id)}
+                        className="row-eye"
+                        testId={`sketch-visible-${row.id}`}
+                      >
+                        <Icon name={hiddenSketches.has(row.id) ? 'eye-off' : 'eye'} size={14} />
+                      </ToolButton>
+                    ) : (
+                      <Icon name={featureIcon(row.kind)} size={14} className="tree-icon" />
+                    )}
                     {isRenaming ? (
                       <input
                         className="rename-input"

@@ -118,6 +118,9 @@ export function attachRegionView(viewport: SceneViewport, canvas: HTMLCanvasElem
   });
   build();
 
+  if (import.meta.env.DEV) {
+    (window as unknown as { __finishedSketchGroup?: { children(): number } }).__finishedSketchGroup = { children: () => group.children.length };
+  }
   const removeOverlay = viewport.addOverlay({
     object: group,
     dispose: () => disposeGroup(group),
