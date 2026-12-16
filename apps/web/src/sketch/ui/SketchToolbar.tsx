@@ -63,6 +63,8 @@ export function SketchToolbar({ mode, onPick, disabled = false, symbolsShown = t
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
+    // A width of 0 means the row is not laid out yet. Nothing is hidden on that evidence.
+    if (root.clientWidth <= 0) return;
     const cs = getComputedStyle(root);
     const inner = root.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const compact = inner <= COMPACT_WIDTH;
