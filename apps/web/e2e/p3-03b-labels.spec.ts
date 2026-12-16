@@ -172,3 +172,48 @@ test('a dragged size label stays where it was put: Finish, reopen, save and relo
   await page.screenshot({ path: `${SHOTS}/label-after-reload.png` });
   expect(errors).toEqual([]);
 });
+
+test('P3-03b: a parameter changed while the sketch is open shows in its size labels at once (diameter, and a formula)', async ({ page }) => {
+  const errors = await open(page, 'p3-03b-live-init');
+  // The parameter pin = 9 mm, in the left panel, before the sketch opens.
+  if (!(await page.getByTestId('param-new-name').isVisible())) await page.getByRole('button', { name: 'Add a parameter' }).click();
+  await page.getByTestId('param-new-name').fill('pin');
+  await page.getByTestId('param-new-expr').fill('9 mm');
+  await page.getByTestId('param-add').click();
+  await expect(page.getByTestId('param-row-pin')).toBeVisible();
+
+  await startTopSketch(page);
+  // A circle centred at (0, 0), its edge at (8, 0): its diameter is driven by pin.
+  await page.keyboard.press('c');
+  await clickPlane(page, { x: 0, y: 0 });
+  await clickPlane(page, { x: 8, y: 0 });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('d');
+  await clickPlane(page, { x: 8, y: 0 });
+  await clickPlane(page, { x: 14, y: 12 });
+  await page.keyboard.type('pin');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-testid="sketch-dimension"]', { hasText: 'fx ⌀9' })).toHaveCount(1);
+
+  // A line from (-30, -25) to (30, -25), its length driven by the formula pin / 2: 4.5 mm.
+  await page.keyboard.press('l');
+  await clickPlane(page, { x: -30, y: -25 });
+  await clickPlane(page, { x: 30, y: -25 });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('d');
+  await clickPlane(page, { x: 0, y: -25 });
+  await clickPlane(page, { x: 0, y: -35 });
+  await page.keyboard.type('pin / 2');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-testid="sketch-dimension"]', { hasText: 'fx 4.5' })).toHaveCount(1);
+  await settle(page);
+
+  // Change pin to 4 mm in the left panel while the sketch is open. The circle shrinks; the labels must follow at once.
+  await page.getByTestId('param-expr-pin').fill('4 mm');
+  await page.getByTestId('param-expr-pin').press('Enter');
+  await expect(page.locator('[data-testid="sketch-dimension"]', { hasText: 'fx ⌀4' })).toHaveCount(1, { timeout: 1000 });
+  await expect(page.locator('[data-testid="sketch-dimension"]', { hasText: 'fx 2' })).toHaveCount(1, { timeout: 1000 });
+  await expect(page.locator('[data-testid="sketch-dimension"]', { hasText: 'fx ⌀9' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+

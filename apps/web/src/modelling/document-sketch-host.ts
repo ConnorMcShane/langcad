@@ -34,6 +34,11 @@ import {
   type SketchModel,
 } from './document-sketch-host-map';
 
+/** The parameter state a size's value is read from. */
+function paramsOf(s: { paramValues: unknown; paramIssues: unknown }): { values: unknown; issues: unknown } {
+  return { values: s.paramValues, issues: s.paramIssues };
+}
+
 /** The part of the modelling controller the host uses. Structural, so tests can pass the real controller. */
 export type SketchDocumentPort = Pick<ModellingController, 'preview' | 'discardPreview' | 'getState' | 'edit'> & {
   /** Told when the document changes (a parameter edited over the open sketch, or an undo). Optional for simple ports. */
@@ -142,6 +147,8 @@ export class DocumentSketchHost implements SketchHost {
   /** The document the sketch last solved against. A new document (a parameter changed) sends the sketch again. */
   private seenDocument: ModelDocument;
   private unsubscribeDocument: (() => void) | null = null;
+  /** The parameter values and issues the sizes were last read with (P3-03b: a run may change them without a new document). */
+  private seenParams: { values: unknown; issues: unknown } = { values: null, issues: null };
 
   constructor(
     private readonly port: SketchDocumentPort,
@@ -151,6 +158,7 @@ export class DocumentSketchHost implements SketchHost {
     this.initialModel = this.confirmed;
     this.current = this.confirmed;
     this.seenDocument = port.getState().document;
+    this.seenParams = paramsOf(port.getState());
     this.unsubscribeDocument = port.subscribe?.(() => this.documentChanged()) ?? null;
     this.cached = this.build();
     // Solved once on open, so the states (and the status in the box) are the solver's, even for an empty sketch.
@@ -163,9 +171,20 @@ export class DocumentSketchHost implements SketchHost {
    */
   private documentChanged(): void {
     if (this.disposed || this.finished) return;
-    const doc = this.port.getState().document;
-    if (doc === this.seenDocument) return;
-    this.seenDocument = doc;
+    const state = this.port.getState();
+    if (state.document === this.seenDocument) {
+      // The document is the same, but a run may have finished with new parameter values (the store announces the run
+      // after the edit). A size reads its value from those, so the labels are read again now; otherwise they stay on
+      // the old value until something else changes the sketch.
+      const params = paramsOf(state);
+      if (params.values !== this.seenParams.values || params.issues !== this.seenParams.issues) {
+        this.seenParams = params;
+        this.notify();
+      }
+      return;
+    }
+    this.seenDocument = state.document;
+    this.seenParams = paramsOf(state);
     this.touch();
   }
 
