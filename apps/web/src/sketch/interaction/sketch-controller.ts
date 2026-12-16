@@ -276,9 +276,20 @@ export class SketchController {
     const target = e.target as HTMLElement | null;
     // Keys in a text box are the box's own. Keys in a menu belong to the menu.
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+    // A menu that is open takes its own keys, Escape included (it closes the menu). Enter and Space on a control
+    // activate that control.
     if (target?.closest?.('[role="menu"]')) return;
-    // Cmd or Ctrl+Z is the application's undo command, which routes to the sketch while it is open. It is not handled here,
-    // so one press undoes one step.
+    if (document.querySelector('[role="menu"]') && e.key === 'Escape') return;
+    // A toolbar button activates on Enter and Space. A dimension label is a button too, and Enter edits it.
+    if (target?.closest?.('button, [role="menuitem"]') && !target.closest('.sk-dim') && (e.key === 'Enter' || e.key === ' ')) return;
+    // Cmd or Ctrl+Z undoes one sketch step. It is claimed here, in the capture phase, so the application's undo
+    // command (which routes to the same sketch) does not also run.
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      session.undo();
+      this.refreshPreview();
+      return;
+    }
     if (e.ctrlKey || e.metaKey) return;
     if (e.key === 'Enter' && session.getMode() === 'select') {
       // Enter on a selected dimension edits it.
