@@ -123,14 +123,15 @@ export class SketchController {
     const key = (e: KeyboardEvent) => this.onKey(e);
     const dbl = (e: MouseEvent) => this.onDouble(e);
     const lost = () => this.endGrab(null);
-    window.addEventListener('keydown', key);
+    // Capture phase: the sketch's keys are claimed before the application's single-key commands (T, S, P, A) see them.
+    window.addEventListener('keydown', key, true);
     this.opts.canvas.addEventListener('dblclick', dbl);
     this.opts.canvas.addEventListener('lostpointercapture', lost);
     this.teardown = [
       offSession,
       offHost,
       offGrid,
-      () => window.removeEventListener('keydown', key),
+      () => window.removeEventListener('keydown', key, true),
       () => this.opts.canvas.removeEventListener('dblclick', dbl),
       () => this.opts.canvas.removeEventListener('lostpointercapture', lost),
     ];
@@ -296,15 +297,18 @@ export class SketchController {
 
   private onKey(e: KeyboardEvent): void {
     const session = this.session;
-    if (!session) return;
+    if (!session || e.defaultPrevented) return;
     const target = e.target as HTMLElement | null;
     // Keys in a text box are the box's own. Keys in a menu belong to the menu.
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+    // A menu that is open takes its own keys, Escape included (it closes the menu). Enter and Space on a control
+    // activate that control.
     if (target?.closest?.('[role="menu"]')) return;
-    // Enter and Space on a focused button (a toolbar button or arrow) are the button's own: they click it.
-    // Labels and symbols are the sketch's own buttons: Enter on a selected label still edits it.
-    const onToolbar = target?.tagName === 'BUTTON' && !!target.closest?.('.sk-toolbar');
-    if (onToolbar && (e.key === 'Enter' || e.key === ' ')) return;
+    if (document.querySelector('[role="menu"]') && e.key === 'Escape') return;
+    // A toolbar button activates on Enter and Space. A dimension label is a button too, and Enter edits it.
+    if (target?.closest?.('button, [role="menuitem"]') && !target.closest('.sk-dim') && (e.key === 'Enter' || e.key === ' ')) return;
+    // Cmd or Ctrl+Z undoes one sketch step. It is claimed here, in the capture phase, so the application's undo
+    // command (which routes to the same sketch) does not also run.
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       session.undo();

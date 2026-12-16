@@ -16,6 +16,12 @@ export const CUBE_HALF = 32;
 const HOT_ZONE = 14;
 /** Length of an edge hot zone, leaving room for the corners at each end. */
 const EDGE_LENGTH = 2 * CUBE_HALF - 2 * HOT_ZONE;
+/**
+ * How far an edge or corner plate stands off the cube surface, along its normal, in CSS pixels. Face plates stop at the
+ * rim, so a face never overlaps an edge; this lift also puts the rim plates in front of any face they touch. Together
+ * the two make every region's hit area its own, whatever the depth-sort of the browser does at a given size.
+ */
+const RIM_LIFT = 2;
 
 export type CubeRegionKind = 'face' | 'edge' | 'corner';
 
@@ -148,30 +154,35 @@ function regionFor(signed: Sign3, nonZero: number, half: number): CubeRegion {
   let tangent: Vec3;
   let width: number;
   let height: number;
+  let lift = 0;
   if (kind === 'face') {
     tangent = FACE_TEXT_RIGHT[faceKey(signed)];
-    width = 2 * half;
-    height = 2 * half;
+    // The face stops where the rim begins, so no face plate lies under an edge or corner plate.
+    width = 2 * (half - HOT_ZONE);
+    height = 2 * (half - HOT_ZONE);
   } else if (kind === 'edge') {
     const zeroAxis = signed.findIndex((s) => s === 0);
     tangent = zeroAxis === 0 ? [1, 0, 0] : zeroAxis === 1 ? [0, 1, 0] : [0, 0, 1];
     width = EDGE_LENGTH;
     height = HOT_ZONE;
+    lift = RIM_LIFT;
   } else {
     tangent = [1, 0, 0];
     width = HOT_ZONE;
     height = HOT_ZONE;
+    lift = 2 * RIM_LIFT;
   }
+  const lifted: Vec3 = [center[0] + direction[0] * lift, center[1] + direction[1] * lift, center[2] + direction[2] * lift];
 
   return {
     key: present.map((p) => p.toLowerCase()).join('-'),
     label: present.map((p, i) => (i === 0 ? p : p.toLowerCase())).join(' '),
     kind,
     direction,
-    center,
+    center: lifted,
     width,
     height,
-    transform: plateTransform(tangent, direction, center),
+    transform: plateTransform(tangent, direction, lifted),
   };
 }
 

@@ -32,6 +32,8 @@ export interface SketchOutput {
   /** Remaining degrees of freedom per entity. */
   readonly mobility: Readonly<Record<Id, number>>;
   readonly points: Readonly<Record<Id, { readonly x: number; readonly y: number }>>;
+  /** Solved radius of every circle and arc (added in P3-02, so the sketch can draw what the solver moved). */
+  readonly radii?: Readonly<Record<Id, number>>;
   readonly regions: readonly DetectedRegion[];
   readonly issues: readonly ProfileIssue[];
 }
