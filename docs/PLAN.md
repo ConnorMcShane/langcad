@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 11:39
+Updated: 2026-12-16 11:56
 
 ## Releases
 
@@ -21,7 +21,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | R0 | Foundations | Open the app, view and select a sample part, edit its sizes, add extrude, revolve, fillet, chamfer and shell, chat with a local AI | live | 2026-12-14 | 2026-12-15 |
 | R1 | Sketch in the app | Press Sketch, pick a plane, draw basic shapes, set sizes, drag, finish and extrude | live | 2026-12-16 | 2026-12-16 |
 | R2 | New layout and constraints | One toolbar on top that changes in sketch mode, one Features list, Parts below, 11 constraint tools | building | 2026-12-16 | 2026-12-17 |
-| R3 | Save, open and export | Save and reopen projects, recover after a crash, export STL and STEP for printing | building | 2026-12-17 | 2026-12-18 |
+| R3 | Save, open and export | Save and reopen projects, recover after a crash, export STL and STEP for printing | building | 2026-12-16 | 2026-12-18 |
 | R4 | Everyday sketching | Sketch on faces, trim, extend, offset, mirror, sketch fillets, missing dimension types | planned | 2026-12-18 | 2026-12-20 |
 | R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | planned | 2026-12-20 | 2026-12-23 |
 | R6 | Sweeps, lofts and threads | Sweep, loft, helix, printable threads, rib, draft | planned | 2026-12-23 | 2026-12-28 |
@@ -48,6 +48,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-16 11:07 | Sketching in the app: draw, size, drag, finish and extrude |
 | 2026-12-16 11:12 | This plan page |
 | 2026-12-16 11:37 | Constraint tools and a clearer sketch toolbar |
+| 2026-12-16 11:53 | Save, open and recover projects |
 
 ## Features
 
@@ -61,7 +62,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Undo inside a sketch | live | R1 | |
 | See finished sketches in the 3D view | building | R2 | |
 | Click a region to extrude it | building | R2 | Chosen from a list today |
-| Sketch on a face of the solid | planned | R4 | |
+| Sketch on a face of the solid | building | R4 | |
 | Custom, offset and angled sketch planes | engine | R5 | Offset planes work underneath |
 | Copy edges of the solid into a sketch | planned | R4 | |
 
@@ -144,10 +145,10 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Feature | Status | Release | Note |
 |---|---|---|---|
-| Save, open, rename, copy and delete projects | building | R3 | Fixing problems found in review |
-| Autosave and crash recovery | building | R3 | |
-| Project files to download and open | building | R3 | |
-| STL and STEP export | engine | R3 | |
+| Save, open, rename, copy and delete projects | live | R3 | |
+| Autosave and crash recovery | live | R3 | |
+| Project files to download and open | live | R3 | |
+| STL and STEP export | building | R3 | |
 | 3MF export | planned | R5 | |
 | STEP and STL import | engine | R5 | |
 | GLB and OBJ export | planned | R9 | |
