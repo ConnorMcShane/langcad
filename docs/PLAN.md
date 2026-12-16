@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 22:29
+Updated: 2026-12-16 22:47
 
 ## Releases
 
@@ -59,6 +59,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-16 21:18 | Trim, extend, and rounded or cut corners in sketches |
 | 2026-12-16 21:50 | Messages no longer cover the tools, and Extrude lists the current sketch first |
 | 2026-12-16 22:27 | Mirror button, and quicker picking in Pattern and Hole |
+| 2026-12-16 22:45 | Sizes survive rounded corners, and Trim and Fillet have their own buttons |
 
 ## Features
 
