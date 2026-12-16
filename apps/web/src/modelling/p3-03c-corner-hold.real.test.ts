@@ -68,6 +68,27 @@ function sketchPoints(run: RegenResult): Record<string, { x: number; y: number }
   return sk.points;
 }
 
+describe("P3-03c: the sketch reports its own dof, defined state and redundancy, not the hold plan's (real solver)", () => {
+  it('after the size is entered, and after a radius change, dof and mobility equal those of the sketch without helpers', async () => {
+    const regen = new Regenerator({ kernel: new FakeKernel(), solver: adapter });
+    for (const [label, run] of [
+      ['size entered (first solve, sizes are new)', () => regen.regenerate(doc(8), { generation: 1 })],
+      ['radius 8 to 12', () => regen.regenerate(doc(12), { generation: 2 })],
+    ] as const) {
+      const result = (await run()).current;
+      const sk = result.sketches.get('s1');
+      if (!sk) throw new Error(`${label}: no sketch output`);
+      // The sketch's own request has no helper constraints, so a plain solve of it is the sketch's answer.
+      if (!sk.request) throw new Error(`${label}: no request on the sketch output`);
+      const plain = await adapter.solve(sk.request);
+      expect(sk.dof, `${label}: dof`).toBe(plain.dof);
+      expect(sk.mobility, `${label}: mobility`).toEqual(plain.mobility);
+      expect(sk.redundant, `${label}: redundant`).toEqual(plain.redundant);
+      expect(sk.dof, `${label}: a plate with a free outer side is not fully defined`).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe('P3-03c: a changed fillet radius holds the outer sides (real solver)', () => {
   it('radius 8 to 12: the outer corners stay, and the arcs move to the new radius', async () => {
     const regen = new Regenerator({ kernel: new FakeKernel(), solver: adapter });

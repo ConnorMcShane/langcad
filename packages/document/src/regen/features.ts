@@ -487,6 +487,19 @@ function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: Solve
   return { request: { entities, constraints: [...kept, ...holds] } };
 }
 
+/** The sketch's entities at the positions a solve found: the start of a plain solve that is already a solution. */
+function seededAt(request: SolveRequest, at: SolveResult): SolveRequest {
+  const entities = request.entities.map((e): SolverEntity => {
+    if (e.kind === 'point') {
+      const p = at.points[e.id];
+      return p ? { ...e, x: p.x, y: p.y } : e;
+    }
+    if (e.kind === 'circle' && at.radii[e.id] !== undefined) return { ...e, radius: at.radii[e.id]! };
+    return e;
+  });
+  return { ...request, entities };
+}
+
 /**
  * The solve of a sketch. A plan (at most MAX_PLAN_SOLVES of them) is accepted when it has no conflict and no failure. Its own
  * helper constraints (`hold:` and `rigid:`) are removed from the answer, and redundancy among them is not reported. Otherwise
@@ -500,18 +513,13 @@ async function solveWithPlan(
   if (plan) {
     const r = await solve(plan.request);
     if ((r.status === 'solved' || r.status === 'redundant') && r.conflicting.length === 0) {
-      // A helper is never a finding about the sketch. A helper can be partly redundant with the sketch's own constraints (a
-      // hold on a corner whose other coordinate the sketch already implies), and the solver then says 'redundant' without
-      // naming a sketch constraint. Such a finding is dropped, and the status is that of the sketch's own findings only.
-      const helper = (id: string): boolean => id.startsWith('rigid:') || id.startsWith('hold:');
-      const own = r.redundant.filter((id) => !helper(id));
-      const ownFinding = r.diagnostics.some((d) => d.code === 'REDUNDANT' && d.constraints.some((id) => !helper(id)));
-      return {
-        ...r,
-        status: own.length > 0 || ownFinding ? 'redundant' : 'solved',
-        redundant: own,
-        diagnostics: r.diagnostics.filter((d) => !(d.code === 'REDUNDANT' && d.constraints.every(helper))),
-      };
+      // The plan's positions are the answer. Its dof, defined state and redundancy are not: they describe the system with
+      // the helpers in it, so a plate with a hold reads as fixed. The sketch's own answer is a plain solve of the sketch
+      // without helpers, started at the plan's positions (already a solution of it, so it converges at once).
+      const own = await solve(seededAt(request, r));
+      if (own.status === 'solved' || own.status === 'redundant') {
+        return { ...own, points: r.points, radii: r.radii };
+      }
     }
   }
   return solve(request);

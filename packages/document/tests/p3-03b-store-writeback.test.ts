@@ -10,7 +10,11 @@ import { serializeProject } from '../src/persistence/envelope';
 import { sampleDocument } from '../src/testing/fixtures';
 import type { SketchSolver, SolveOptions, SolveRequest, SolveResult } from '../src/contracts/solver';
 
-/** Counts the solver calls a store makes: the write-back's dry run and the commit's own regeneration each solve a sketch. */
+/**
+ * Counts the solver calls a store makes: the write-back's dry run and the commit's own regeneration each solve a sketch. A
+ * sketch whose sizes changed takes two calls each time: the hold plan's solve, then the sketch's own answer without helpers
+ * (so dof, defined state and redundancy are the sketch's). Both counts below are exact on purpose.
+ */
 class CountingSolver implements SketchSolver {
   calls = 0;
   constructor(private readonly inner: SketchSolver) {}
@@ -83,7 +87,7 @@ describe('P3-03b persistence: a parameter edit stores the solved sketch', () => 
     const solver = new CountingSolver(new FakeSolver());
     const store = new DocumentStore({ kernel: new FakeKernel(), solver, document: emptyDocument('doc-p3-03b-first', 'first') });
     await store.apply('Add plate', 'user', () => plateWithSizedHole('gap'));
-    expect(solver.calls).toBe(1);
+    expect(solver.calls).toBe(2);
     expect(Math.abs(at(store.document, 'hc').x - -15)).toBeGreaterThan(1e-3);
     const again = (await new Regenerator({ kernel: new FakeKernel(), solver: new FakeSolver() }).regenerate(store.document, { generation: 1 })).current.sketches.get('s1')!.points;
     expect(Math.abs(again.hc!.x - at(store.document, 'hc').x)).toBeLessThan(1e-6);
@@ -94,7 +98,7 @@ describe('P3-03b persistence: a parameter edit stores the solved sketch', () => 
     const solver = new CountingSolver(new FakeSolver());
     const store = new DocumentStore({ kernel: new FakeKernel(), solver, document: emptyDocument('doc-p3-03b-plain', 'plain') });
     await store.apply('Add plate', 'user', () => plateWithSizedHole('12 mm'));
-    expect(solver.calls).toBe(1);
+    expect(solver.calls).toBe(2);
   });
 
   it('two edits started one after the other, before the first is committed: both apply, in order, one undo step each', async () => {
@@ -129,7 +133,7 @@ describe('P3-03b persistence: a parameter edit stores the solved sketch', () => 
     await store.load(serializeProject(plateWithSizedHole('gap'), '2026-01-01T00:00:00.000Z'));
     solver.calls = 0;
     await store.apply('Set gap', 'user', setGap('20 mm'));
-    expect(solver.calls).toBe(1);
+    expect(solver.calls).toBe(2);
   });
 
   it('the edit is committed before its solve finishes: the parameter is changed at once', async () => {
@@ -137,6 +141,17 @@ describe('P3-03b persistence: a parameter edit stores the solved sketch', () => 
     const pending = store.apply('Set gap', 'user', setGap('20 mm'));
     expect(store.document.parameters.find((p) => p.name === 'gap')?.expr).toBe('20 mm');
     await pending;
+  });
+
+  it('a preview made while an edit is being solved still commits: the write-back does not replace the document under it', async () => {
+    const store = await opened(plateWithSizedHole('gap'));
+    const edit = store.apply('Set gap', 'user', setGap('20 mm'));
+    const preview = await store.preview('AI: 16 mm', 'ai', setGap('16 mm'));
+    await edit;
+    expect(preview).not.toBeNull();
+    await store.commit(preview!.id);
+    expect(store.document.parameters.find((p) => p.name === 'gap')?.expr).toBe('16 mm');
+    expect(store.undoLabels()).toHaveLength(2);
   });
 
   it('after the solve, the write-back is one undo step: undo returns the 12 mm shape', async () => {

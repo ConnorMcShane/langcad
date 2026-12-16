@@ -130,6 +130,8 @@ export class DocumentStore {
   private previewGen = 0;
   private previewCounter = 0;
   private activePreview: DocumentPreview | null = null;
+  /** Previews being computed. A write-back waits while one is, so the preview's base does not move under it. */
+  private previewBusy = 0;
   private pendingHistory: HistoryPreview<ModelDocument> | null = null;
   private lastRun: RegenRun | null = null;
   private latestCommitted: Promise<RegenRun> | null = null;
@@ -213,9 +215,11 @@ export class DocumentStore {
 
   /**
    * Stores the solved sketch positions of a committed edit in the same undo step. Skipped when another change landed since
-   * (its own write-back follows), or when the solve moved nothing.
+   * (its own write-back follows), while a preview is open or being computed (a preview is made from the document as it is, and
+   * its commit must still find that document; the next commit writes the whole sketch back), or when the solve moved nothing.
    */
   private writeBackSolved(t: Transaction, result: RegenResult): void {
+    if (this.activePreview || this.previewBusy > 0) return;
     const doc = this.history.doc;
     const solved = writeSolvedSketches(doc, result);
     if (solved === doc) return;
@@ -240,11 +244,18 @@ export class DocumentStore {
     this.clearPreview();
     if (!hp) return null;
     const gen = ++this.previewGen;
-    const run = await this.regen.regenerate(hp.next, {
-      generation: gen,
-      dryRun: true,
-      isCurrent: () => gen === this.previewGen,
-    });
+    // While a preview is computed, the document must not change under it (the write-back waits for this).
+    this.previewBusy++;
+    let run: RegenRun;
+    try {
+      run = await this.regen.regenerate(hp.next, {
+        generation: gen,
+        dryRun: true,
+        isCurrent: () => gen === this.previewGen,
+      });
+    } finally {
+      this.previewBusy--;
+    }
     if (run.current.status === 'superseded') throw new EditError('PREVIEW_SUPERSEDED', 'the document changed while the preview was computed');
     const preview: DocumentPreview = {
       id: `preview-${++this.previewCounter}`,
