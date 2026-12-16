@@ -900,6 +900,7 @@ export class SceneViewport {
     }
     this.rig.step(now);
     this.applyCamera();
+    this.origin.orient(this.camera);
     this.renderer.render(this.scene, this.camera);
     this.overlays.render(this.renderer, { camera: this.camera, width: this.width, height: this.height, worldPerPixel: worldPerPixel(this.rig.state.distance, this.height) });
     const frame = this.cameraFrame();

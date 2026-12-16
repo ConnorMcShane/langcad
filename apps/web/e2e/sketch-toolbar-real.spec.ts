@@ -12,7 +12,7 @@ async function openSketch(page: Page): Promise<void> {
   await page.getByTestId('sketch-start').click();
   await page.locator('[data-reference-id="plane-xy"]').first().click();
   await expect(page.getByTestId('sketch-box')).toBeVisible();
-  await expect(page.getByTestId('toolbar-row')).toHaveAttribute('data-mode', 'sketch');
+  await expect(page.getByTestId('command-toolbar')).toHaveAttribute('data-mode', 'sketch');
 }
 
 /** The box of an element, and whether it lies fully inside the viewport. */
@@ -28,7 +28,7 @@ for (const width of [1440, 1280, 1024]) {
   test(`sketch toolbar at ${width} px: the main tools are on screen and the split menus open fully`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await openSketch(page);
-    const row = page.getByTestId('toolbar-row');
+    const row = page.getByTestId('command-toolbar');
     const rowBox = await row.boundingBox();
     expect(rowBox?.width ?? 0).toBeGreaterThan(300);
 

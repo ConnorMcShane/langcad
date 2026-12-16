@@ -124,15 +124,17 @@ describe('project repository (memory stores)', () => {
     expect(damaged.ok && damaged.value.map((d) => d.code)).toEqual(['MALFORMED']);
   });
 
-  it('deletes recovery data before the project, so a failure in between leaves the project whole', async () => {
+  it('deletes the project first, and its copies only after that succeeds; a failure for the copies says the project is gone', async () => {
     const h = createMemoryRepository();
     const id = await make(h, 'Ordered delete');
     const { token } = await writerFor(h, id);
     await h.repository.autosave(token, 1, docText(id, 'kept'));
     h.faulty.failWith = 'UNKNOWN';
     const failed = await h.repository.delete(token);
+    // The project record is removed first, so it is gone; the copies could not be removed, and the message says so.
     expect(failed.ok).toBe(false);
-    expect((await h.projects.loadProject(id))?.name).toBe('Ordered delete');
+    expect(failed.ok ? '' : failed.error.message).toMatch(/was deleted, but its unsaved copies could not be removed/);
+    expect(await h.projects.loadProject(id)).toBeUndefined();
   });
 
   it('ready() deletes no stored version, and copies an orphan journal slot into recovery before clearing it', async () => {

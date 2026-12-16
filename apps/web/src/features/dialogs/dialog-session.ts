@@ -45,3 +45,31 @@ export function closeFeatureDialog(): void {
   s.setPickKind(null);
   s.setFeatureDialog(null);
 }
+
+/** A row of the feature list that a dialog may take: a sketch, a plane (origin or reference), or a feature. */
+export interface ListItem {
+  readonly kind: 'sketch' | 'plane' | 'feature';
+  readonly id: string;
+  readonly name: string;
+}
+
+/** What the open dialog says about a list pick: taken, or refused with the reason in words. */
+export interface ListPickResult {
+  readonly ok: boolean;
+  readonly message?: string;
+}
+
+let listPicker: ((item: ListItem) => ListPickResult) | null = null;
+
+/** The open dialog registers this to take picks from the feature list. Pass null to remove it. */
+export function setListPicker(fn: ((item: ListItem) => ListPickResult) | null): void {
+  listPicker = fn;
+}
+
+/**
+ * Offers a feature-list row to the open dialog. Returns null when no dialog is open, so the row keeps its normal
+ * behaviour. Otherwise the dialog decides: it fills a field, or refuses and says why.
+ */
+export function offerListPick(item: ListItem): ListPickResult | null {
+  return listPicker ? listPicker(item) : null;
+}

@@ -70,7 +70,8 @@ test.describe('sketch solver', () => {
     await page.getByTestId('param-expr-width').fill('50 mm');
     await page.getByTestId('param-expr-width').press('Enter');
     await expect.poll(() => debug(page).maxX()).toBeCloseTo(50, 3);
-    await expect(page.getByTestId('part-status')).toContainText('Sketches are solved from their constraints');
+    // A healthy solve shows no status line in the panel; the solver counters below are the evidence that it ran.
+    await expect(page.getByTestId('part-status')).toHaveCount(0);
     const after = await debug(page).solver();
     expect(after.solves).toBeGreaterThan(before.solves);
     expect(after.timeouts).toBe(0);
