@@ -161,7 +161,8 @@ export interface PruneDecision {
  *   1. File copies: all but the newest FILE_COPIES_KEPT.
  *   2. The writer's own autosaves: all but the newest `keep` (RECLAIM_KEEP on reclaim), oldest revision first.
  *   3. Other sessions' autosaves. On reclaim, every one that is not its session's newest copy goes. Then, while more
- *      than OTHER_SESSION_COPIES_LIMIT remain, the oldest non-newest go first, then the oldest newest copies.
+ *      than OTHER_SESSION_COPIES_LIMIT remain, the least recently stored non-newest go first, then the least recently
+ *      stored newest copies. Store order, never a clock: times only order what is shown.
  */
 export function versionsToPrune(existing: readonly StoredVersion[], policy: PrunePolicy, justStored?: number): PruneDecision {
   const byTime = (a: StoredVersion, b: StoredVersion) =>
@@ -170,6 +171,7 @@ export function versionsToPrune(existing: readonly StoredVersion[], policy: Prun
       : a.checksum !== b.checksum
         ? a.checksum < b.checksum ? -1 : 1
         : a.sessionId < b.sessionId ? -1 : a.sessionId > b.sessionId ? 1 : 0;
+  const byStoreOrder = (a: StoredVersion, b: StoredVersion) => a.seq - b.seq;
   const byRevision = (a: StoredVersion, b: StoredVersion) => a.revision - b.revision || (a.checksum < b.checksum ? -1 : a.checksum > b.checksum ? 1 : 0);
   // The version this add just stored is never removed by that add. It still counts toward each limit, so the
   // older copies it displaces are the ones that go. A replaced file's savedAt can be older than a copy it
@@ -214,9 +216,11 @@ export function versionsToPrune(existing: readonly StoredVersion[], policy: Prun
   const remaining = others.filter((v) => !dropped.has(v));
   const excess = remaining.length - (policy.othersLimit ?? OTHER_SESSION_COPIES_LIMIT);
   if (excess > 0) {
+    // ADR-011: times affect the order shown, never what is kept. The copies beyond the limit go in store order
+    // (the least recently stored first), so the choice never depends on a clock.
     const candidates = [
-      ...remaining.filter((v) => !newest.has(v) && v !== pinned).sort(byTime),
-      ...remaining.filter((v) => newest.has(v) && v !== pinned).sort(byTime),
+      ...remaining.filter((v) => !newest.has(v) && v !== pinned).sort(byStoreOrder),
+      ...remaining.filter((v) => newest.has(v) && v !== pinned).sort(byStoreOrder),
     ];
     for (const v of candidates.slice(0, excess)) {
       dropped.add(v);

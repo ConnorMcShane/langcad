@@ -1,5 +1,5 @@
 // Real Chromium: IndexedDB, Web Locks, localStorage and the page lifecycle. The page is the
-// persistence harness, served on port 5220 (never 5173 or 5199).
+// persistence harness, served on a free per-run port (scripts/e2e-ports.mjs). Never a fixed port.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 /** Opens the harness page and initialises the repository. */

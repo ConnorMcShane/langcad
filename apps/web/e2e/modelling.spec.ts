@@ -59,12 +59,14 @@ async function open(page: Page): Promise<string[]> {
   return errors;
 }
 
-/** The top of the shown body, in mm. */
-async function topOf(page: Page): Promise<number> {
+/**
+ * The top of the shown body, in mm, or null while it is not shown yet. Returning null (not throwing) lets an
+ * expect.poll around it retry until the body is published.
+ */
+async function topOf(page: Page): Promise<number | null> {
   const bodies = await hook(page).bodies();
   const b = bodies.f1?.bounds;
-  if (!b) throw new Error('body f1 is not shown');
-  return b.max[2];
+  return b ? b.max[2] : null;
 }
 
 /** Sets the sample's depth parameter from the parameter table, the way a user does: type an expression and press Enter. */
@@ -78,7 +80,7 @@ async function setDepth(page: Page, expr: string): Promise<void> {
 const topPoint = (depth: number): Point => [8, 4, depth];
 
 test.describe('sample part', () => {
-  test('loads a non-empty body built from every feature, and the title says the document is not saved', async ({ page }) => {
+  test('loads a non-empty body built from every feature, and the status says the change is kept on this computer', async ({ page }) => {
     const errors = await open(page);
     await expect(page.getByTestId('part-status')).toContainText('Empty part');
     await page.getByTestId('sample-part').click();
@@ -89,7 +91,7 @@ test.describe('sample part', () => {
     for (const id of ['f1', 'r1', 's2', 'f2', 'f3']) expect(state.features[id]?.state, id).toBe('ok');
     expect((await hook(page).bodies()).f1!.faceKeys).toContain('f1/cap:top');
     expect(await topOf(page)).toBeCloseTo(20, 3);
-    await expect(page.locator('.doc-name')).toHaveAttribute('title', /not saved yet/);
+    await expect(page.getByTestId('save-status')).toHaveText('Unsaved changes kept on this computer', { timeout: 10_000 });
     expect(errors).toEqual([]);
   });
 
@@ -204,7 +206,7 @@ test.describe('typed lengths and the kernel worker', () => {
     expect(errors).toEqual([]);
   });
 
-  test('reloading an edited part asks first; reloading an empty part does not', async ({ page }) => {
+  test('reloading an edited part keeps the edit and offers it back, with no prompt; reloading an empty part does not', async ({ page }) => {
     const errors = await open(page);
     const dialogs: string[] = [];
     page.on('dialog', (d) => {
@@ -218,10 +220,11 @@ test.describe('typed lengths and the kernel worker', () => {
 
     await page.getByTestId('sample-part').click();
     await expect.poll(async () => (await hook(page).state()).status).toBe('ok');
-    // A dismissed prompt cancels the reload, so the navigation promise may never resolve: do not wait on it.
-    void page.reload().catch(() => undefined);
-    await expect.poll(() => dialogs.length, { timeout: 10_000 }).toBeGreaterThan(0);
-    expect(dialogs[0]).toBe('beforeunload');
+    // The edit is already kept on this computer (an unsaved copy), so leaving does not prompt. The reload offers it back.
+    await expect(page.getByTestId('save-status')).toHaveText('Unsaved changes kept on this computer', { timeout: 10_000 });
+    await page.reload();
+    await expect(page.getByTestId('recovery-dialog')).toBeVisible();
+    expect(dialogs).toEqual([]);
     expect(errors).toEqual([]);
   });
 

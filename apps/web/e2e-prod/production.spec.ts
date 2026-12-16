@@ -1,6 +1,8 @@
 // The production build in a real browser. The sketch solver's worker and its WASM are served from the built files and
 // load there: the sample part's sketches are solved by them, and changing the width re-solves the sketch.
 
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { expect, test, type Response } from '@playwright/test';
 
 test('the sketch solver worker and its WASM load from the production build, and solve the sample part', async ({ page }) => {
@@ -48,3 +50,26 @@ test('the sketch solver worker and its WASM load from the production build, and 
   expect(worker.every((r) => r.status() === 200)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('the storage fault and damage hooks are not in the production build', async ({ page }) => {
+  // The test hooks are development-only (import.meta.env.DEV): neither the window object nor the built files have them.
+  await page.goto('/');
+  await expect(page.getByTestId('viewport-canvas')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __sketchProjects?: unknown }).__sketchProjects)).toBeUndefined();
+
+  const dist = resolve(process.cwd(), 'apps/web/dist');
+  const files = listFiles(dist).filter((f) => /\.(js|html)$/.test(f));
+  expect(files.length).toBeGreaterThan(0);
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    expect(text, file).not.toContain('damageSavedFile');
+    expect(text, file).not.toContain('__sketchProjects');
+  }
+});
+
+function listFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    return entry.isDirectory() ? listFiles(path) : [path];
+  });
+}
