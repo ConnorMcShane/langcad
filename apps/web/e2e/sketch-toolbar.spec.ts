@@ -141,8 +141,9 @@ test('toolbar items are one tab stop, and the arrow keys move between them', asy
   await expect(page.getByTestId('sketch-group-line-main')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('sketch-group-line-menu')).toBeFocused();
+  // The last item is the Symbols toggle, after the Constraints group.
   await page.keyboard.press('End');
-  await expect(page.getByTestId('sketch-tool-dimension')).toBeFocused();
+  await expect(page.getByTestId('sketch-toggle-symbols')).toBeFocused();
   // Only the focused item is in the tab order.
   const tabbable = await page.evaluate(() => Array.from(document.querySelectorAll('[data-testid="sketch-toolbar"] [data-roving]')).filter((el) => (el as HTMLElement).tabIndex === 0).length);
   expect(tabbable).toBe(1);
