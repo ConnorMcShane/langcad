@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 12:00
+Updated: 2026-12-16 11:13
 
 ## Releases
 
@@ -45,8 +45,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-15 18:38 | Feature list, tool dialogs and parameter table |
 | 2026-12-15 19:10 | Saving engine |
 | 2026-12-15 23:26 | Solver connected to the part |
-| 2026-12-16 11:35 | Sketching in the app: draw, size, drag, finish and extrude |
-| 2026-12-16 11:55 | This plan page |
+| 2026-12-16 11:07 | Sketching in the app: draw, size, drag, finish and extrude |
+| 2026-12-16 11:12 | This plan page |
 
 ## Features
 
