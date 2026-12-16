@@ -5,7 +5,7 @@
 // - The wall of a 20 mm bore as a circular axis: 6 copies of a 4 mm hole, 36000 - pi x 10^2 x 10 - 6 x pi x 2^2 x 10 mm3.
 
 import { expect, test, type Page } from '@playwright/test';
-import { BLOCK_VOLUME, HOLE_VOLUME, clickWorld, expectVolume, holeAt, makeBlock, makePointSketchAt, open, waitIdle, type LocalWindow } from './pattern-helpers';
+import { BLOCK_VOLUME, HOLE_VOLUME, clickWorld, expectVolume, holeAt, makeBlock, makePointSketchAt, open, visibleWall, waitIdle } from './pattern-helpers';
 
 const WALL_VOLUME = Math.PI * 10 * 10 * 10; // a 20 mm through hole in 10 mm
 const SATELLITE_VOLUME = Math.PI * 2 * 2 * 10; // a 4 mm through hole in 10 mm
@@ -23,34 +23,6 @@ async function saveAndReload(page: Page): Promise<void> {
 async function editPattern(page: Page): Promise<void> {
   await page.locator('[data-testid^="feature-select-pattern_"]').first().dblclick();
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
-}
-
-/**
- * A point on the wall of a hole, found by the same pick the click uses: the first visible wall point of a circle about
- * (cx, cy) with radius r, at one of the heights z. Returns the world point the test then clicks.
- */
-async function visibleWall(page: Page, cx: number, cy: number, r: number, zs: number[]): Promise<[number, number, number]> {
-  const found = await page.evaluate(
-    ({ cx, cy, r, zs }) => {
-      const hook = (window as unknown as LocalWindow).__sketchStudio as unknown as {
-        project(p: [number, number, number]): { x: number; y: number };
-        pickCanvas(x: number, y: number): { kind: string; key?: string } | null;
-      };
-      for (const z of zs) {
-        for (let deg = 0; deg < 360; deg += 10) {
-          const a = (deg * Math.PI) / 180;
-          const p: [number, number, number] = [cx + r * Math.cos(a), cy + r * Math.sin(a), z];
-          const c = hook.project(p);
-          const item = hook.pickCanvas(c.x, c.y);
-          if (item && item.kind === 'face' && item.key && item.key.includes('/wall')) return p;
-        }
-      }
-      return null;
-    },
-    { cx, cy, r, zs },
-  );
-  if (!found) throw new Error('no visible wall point was found');
-  return found;
 }
 
 test('the wall of a hole is the seed: 2 copies at 22 mm, 36000 - 2 x pi x 10^2 x 10 mm3; saved, reloaded and edited', async ({ page }) => {
@@ -101,8 +73,10 @@ test('the wall of a hole is the seed: 2 copies at 22 mm, 36000 - 2 x pi x 10^2 x
 test('a round face is the circular axis: the wall of a 20 mm bore; 36000 - pi x 10^2 x 10 - 6 x pi x 2^2 x 10 mm3; saved, reloaded and edited', async ({ page }) => {
   const errors = await open(page);
   await makeBlock(page);
-  await makePointSketchAt(page, [[-16, 0], [0, 0]]);
+  // One sketch per hole: a new hole starts with the points of the sketch just finished, so each hole has one point.
+  await makePointSketchAt(page, [[-16, 0]]);
   await holeAt(page, [-16, 0, 0], { diameter: '4 mm' });
+  await makePointSketchAt(page, [[0, 0]]);
   await holeAt(page, [0, 0, 0], { diameter: '20 mm' });
   await expectVolume(page, BLOCK_VOLUME - WALL_VOLUME - SATELLITE_VOLUME);
 

@@ -149,7 +149,11 @@ test('four M5 normal holes from sketch points, picked in the view: 8000 - 4 x pi
   const points = [[-12, -4, 0], [12, -4, 0], [-12, 4, 0], [12, 4, 0]] as [number, number, number][];
   // The dialog moves the view clear of its box on opening, so every point can be clicked.
   expect(await pointsCovered(page, points)).toEqual([]);
-  // Each point is clicked in the 3D view, not in the list.
+  // The new hole starts with the four points of the sketch picked. Each point is clicked in the 3D view, not in the list:
+  // a click removes a picked point, and a second click picks it again.
+  await expect(page.getByTestId('hole-points-count')).toHaveText('(4 picked)');
+  for (const p of points) await clickWorld(page, p);
+  await expect(page.getByTestId('hole-points-count')).toHaveText('(0 picked)');
   for (const p of points) await clickWorld(page, p);
   await expect(page.getByTestId('hole-points-count')).toHaveText('(4 picked)');
   await expect(page.getByTestId('field-hole-size')).toHaveValue('M5');
@@ -228,7 +232,8 @@ test('a through hole follows the block when it gets thicker: 40 x 20 x 14 - 4 x 
   await settle(page);
   const points = [[-12, -4, 0], [12, -4, 0], [-12, 4, 0], [12, 4, 0]] as [number, number, number][];
   expect(await pointsCovered(page, points)).toEqual([]);
-  for (const p of points) await clickWorld(page, p);
+  // The four points come picked from the sketch.
+  await expect(page.getByTestId('hole-points-count')).toHaveText('(4 picked)');
   await page.getByTestId('dialog-ok').click();
   await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
   await waitIdle(page);
@@ -255,6 +260,10 @@ test('light theme: the hole dialog is on screen, its header stays visible, and a
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toBeVisible();
   await settle(page);
+  // The points come picked: clicking each in the view removes it, so no point is chosen.
+  const points = [[-12, -4, 0], [12, -4, 0], [-12, 4, 0], [12, 4, 0]] as [number, number, number][];
+  for (const p of points) await clickWorld(page, p);
+  await expect(page.getByTestId('hole-points-count')).toHaveText('(0 picked)');
   // OK with no point chosen: the field says what to do, and nothing is made.
   await page.getByTestId('dialog-ok').click();
   await expect(page.getByTestId('hole-points-error')).toContainText('Choose at least one point');
