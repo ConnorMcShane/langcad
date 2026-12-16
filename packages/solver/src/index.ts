@@ -31,3 +31,4 @@ export { applySolution } from './apply';
 export { VERIFY_TOL } from './solve';
 export type { DragSession, DragBegin } from './drag';
 export type * from './types';
+export { SKETCH_ORIGIN_ID } from './types';
