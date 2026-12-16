@@ -5,7 +5,7 @@
 // - The wall of a 20 mm bore as a circular axis: 6 copies of a 4 mm hole, 36000 - pi x 10^2 x 10 - 6 x pi x 2^2 x 10 mm3.
 
 import { expect, test, type Page } from '@playwright/test';
-import { BLOCK_VOLUME, HOLE_VOLUME, clickWorld, expectVolume, holeAt, makeBlock, makePointSketchAt, open, visibleWall, waitIdle, type LocalWindow } from './pattern-helpers';
+import { BLOCK_VOLUME, HOLE_VOLUME, clickWorld, expectVolume, holeAt, makeBlock, makePointSketchAt, open, visibleWall, waitIdle } from './pattern-helpers';
 
 const WALL_VOLUME = Math.PI * 10 * 10 * 10; // a 20 mm through hole in 10 mm
 const SATELLITE_VOLUME = Math.PI * 2 * 2 * 10; // a 4 mm through hole in 10 mm
