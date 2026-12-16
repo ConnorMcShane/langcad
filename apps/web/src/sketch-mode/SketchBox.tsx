@@ -43,6 +43,11 @@ export function SketchBox() {
           <p className={`sketch-box-status tone-${s.statusTone}`} data-testid="sketch-status">
             {s.finishing ? 'Finishing' : s.status}
           </p>
+          {s.toolHint ? (
+            <p className="sketch-box-hint" data-testid="sketch-box-hint">
+              {s.toolHint}
+            </p>
+          ) : null}
         </>
       )}
       {s.message && !picking ? (

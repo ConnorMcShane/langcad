@@ -4,16 +4,16 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-16, 22:29)
+## In flight (2026-12-16, 22:47)
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-04b round 2: sizes survive a fillet, chamfer by side distance, separate buttons, hint and marks, no pins | `p3-04b-sketch-fillet` 2a1e596 | integrator `abeedd2b02bbc4268` | INT-29 merges it |
 | P3-04c offset, names in corner sizes, then mirror in sketches | `p3-04c-offset-mirror` | `a435ce95411636355` | running |
-| P5-01 custom planes (offset first, then angled). POL-02 merged as 32164f8 (21:50), tried by hand; leftover on this branch: "Empty part" still flashes between the rebuild and the body | `p5-01-planes` | `a803a81febc3e8a81` | running |
-| P4-02b merged as 2128ed4 (22:27), Mirror tried by hand with a hole. Follow-ups: the view stays shifted after a dialog is cancelled; no hint in the Result view that Input picks more faces; overlapping holes in one batch untested; countersink sizes have one source | `p4-02b-pattern-mirror` | `a1e578a95935c4054` | idle, next free slot: R5 booleans |
+| P5-01 offset planes | `p5-01-planes` 3fc2ecc | integrator `abeedd2b02bbc4268` | INT-30 merges it |
+| P5-01b plane names and hover, view returns after a cancelled dialog, angled planes | `p5-01b-angled-planes` | `a803a81febc3e8a81` | running |
+| P4-02b merged as 2128ed4 (22:27), Mirror tried by hand with a hole. P3-04b corners merged as 821925c (22:45), tried by hand: 60 x 40 with four r 6, width to 80, area 3169.1 as calculated. Follow-ups: the Extrude dialog does not move the view clear of the part; the view stays shifted after a dialog is cancelled; no hint in the Result view that Input picks more faces; overlapping holes in one batch untested; countersink sizes have one source | `p4-02b-pattern-mirror` | `a1e578a95935c4054` | idle, next free slot: R5 booleans |
 | P3-03b label position, point on curve, collinear, stale label, hold rule (plate stays, circle moves) | `p3-03b-labels` 68f2acd | `adecb30dcb81cda84` | full e2e 337 passed; open: same shape after reload, production.spec.ts:8 failed 2 of 6 (compare with main). Then the hold rule also for radius changes; acceptance test in scratchpad p308/unsized-rectangle-8-to-12.acceptance.txt |
 
 Next for a free slot: review of P3-02, then R5 (booleans, measure, 3MF). Integrators: a symlinked node_modules resolves @cad/* to main and makes the results invalid; run npm ci in the worktree. Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.

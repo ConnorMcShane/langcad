@@ -169,3 +169,17 @@ Full audit: `RESEARCH/LICENCE_AUDIT.md`.
 - A feature cannot be placed before one that it refers to. This holds for the interface and the AI.
 
 **Why:** a sketch that silently moves to another face gives a wrong part that looks right.
+
+## ADR-013: an offset is one relation with one distance
+
+**Date:** 2026-12-16. **Status:** accepted.
+
+**Decision:** the sketch model gets one new constraint kind, `offset`. It holds a list of pairs (original curve, copied curve, and the side of the copy) and one value, which can be a number, a name or a formula.
+
+- The user sees and edits one distance for the whole offset. It is never shown as one size per side.
+- The sketch model, the document schema and the modelling API carry the `offset` relation as it is. Only the mapping to the solver expands it: parallel lines at a distance, and arcs or circles with the same centre whose radius follows the distance.
+- Originals are the reference. When the distance changes, the copies move and the originals stay.
+- If an original is deleted or cut, its pair leaves the relation. The copies that remain keep the relation, and the user is told.
+- The change only adds a kind. Files saved earlier open unchanged.
+
+**Why:** separate distances per side would let one side of a ring be changed by itself, so the wall would no longer have one thickness.
