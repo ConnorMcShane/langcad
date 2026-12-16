@@ -35,7 +35,19 @@ const SUPPORTED = new Set([
   'angle',
   'radius',
   'diameter',
+  'distanceToLine',
+  'distanceBetweenLines',
+  'pointOnCurve',
 ]);
+
+/** The sketch origin's reserved id (see SKETCH_ORIGIN_ID in the schema). It is a fixed point at (0, 0), never an entity. */
+const ORIGIN = '#origin';
+
+function mentionsOrigin(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  if ((value as { entity?: unknown }).entity === ORIGIN) return true;
+  return Object.values(value).some(mentionsOrigin);
+}
 
 const RESIDUAL_TOL = 1e-7;
 const RANK_TOL = 1e-9;
@@ -69,7 +81,15 @@ function solveSketch(request: SolveRequest): SolveResult {
       initial.set(`${e.id}.r`, e.radius);
     }
   }
+  // The origin is a fixed point at (0, 0), used only when a constraint names it.
+  const usesOrigin = request.constraints.some((c) => mentionsOrigin(c.constraint));
+  if (usesOrigin) {
+    pointIds.push(ORIGIN);
+    initial.set(`${ORIGIN}.x`, 0);
+    initial.set(`${ORIGIN}.y`, 0);
+  }
   const resolvePoint = (sel: SolverPointSel): SolverId => {
+    if (sel.entity === ORIGIN) return ORIGIN;
     const e = byId.get(sel.entity);
     if (!e) throw new Error(`unknown entity ${sel.entity}`);
     if (sel.point === 'self') return sel.entity;
@@ -163,11 +183,49 @@ function solveSketch(request: SolveRequest): SolveResult {
         return [{ id, residual: (v) => radiusOf(k.entity, v) - k.value }];
       case 'diameter':
         return [{ id, residual: (v) => 2 * radiusOf(k.entity, v) - k.value }];
+      case 'distanceToLine': {
+        const p = resolvePoint(k.a);
+        const [s, t] = lineEnds(k.line);
+        const side = signedSide(p, s, t);
+        return [{ id, residual: (v) => side(v) - k.value }];
+      }
+      case 'distanceBetweenLines': {
+        // The start of b is measured to the line a; parallel is a separate row. The side is fixed from the start position.
+        const [s, t] = lineEnds(k.a);
+        const [bs] = lineEnds(k.b);
+        const side = signedSide(bs, s, t);
+        return [
+          { id, residual: (v) => side(v) - k.value },
+          { id, residual: (v) => cross(dirOf(k.a, v), dirOf(k.b, v)) },
+        ];
+      }
+      case 'pointOnCurve': {
+        const p = resolvePoint(k.point);
+        if (byId.get(k.curve)?.kind !== 'line') throw new UnsupportedConstraint('pointOnCurve on a curve');
+        const [s, t] = lineEnds(k.curve);
+        return [{ id, residual: (v) => side2(p, s, t, v) }];
+      }
       default:
         throw new UnsupportedConstraint(k.kind);
     }
   };
 
+  /**
+   * Signed distance of a point from the line s-t, with the side fixed by the start geometry (+1 when the point starts on
+   * the line). Like the solver, a point keeps the side it starts on as the value changes.
+   */
+  function signedSide(p: SolverId, s: SolverId, t: SolverId): (v: Vars) => number {
+    const start = (v: Vars) => side2(p, s, t, v);
+    const sign = start(initial) >= 0 ? 1 : -1;
+    return (v) => sign * side2(p, s, t, v);
+  }
+  function side2(p: SolverId, s: SolverId, t: SolverId, v: Vars): number {
+    const dx = v.get(`${t}.x`)! - v.get(`${s}.x`)!;
+    const dy = v.get(`${t}.y`)! - v.get(`${s}.y`)!;
+    const wx = v.get(`${p}.x`)! - v.get(`${s}.x`)!;
+    const wy = v.get(`${p}.y`)! - v.get(`${s}.y`)!;
+    return (dx * wy - dy * wx) / Math.hypot(dx, dy);
+  }
   function centerOf(id: SolverId): SolverId {
     const e = byId.get(id);
     if (e?.kind === 'circle' || e?.kind === 'arc') return e.center;
@@ -182,7 +240,7 @@ function solveSketch(request: SolveRequest): SolveResult {
     return radiusOf(id, v);
   }
 
-  let rows: Row[] = [];
+  let rows: Row[] = usesOrigin ? [{ id: ORIGIN, residual: (v) => v.get(`${ORIGIN}.x`)! }, { id: ORIGIN, residual: (v) => v.get(`${ORIGIN}.y`)! }] : [];
   try {
     for (const c of request.constraints) {
       if (!SUPPORTED.has(c.constraint.kind)) throw new UnsupportedConstraint(c.constraint.kind);
@@ -226,7 +284,7 @@ function solveSketch(request: SolveRequest): SolveResult {
   const conflicting = [...perConstraint].filter(([, e]) => e > 1e-6).map(([id]) => id);
 
   const points: Record<SolverId, { x: number; y: number }> = {};
-  for (const p of pointIds) points[p] = { x: finalVars.get(`${p}.x`)!, y: finalVars.get(`${p}.y`)! };
+  for (const p of pointIds) if (p !== ORIGIN) points[p] = { x: finalVars.get(`${p}.x`)!, y: finalVars.get(`${p}.y`)! };
   const radii: Record<SolverId, number> = {};
   for (const e of request.entities) if (e.kind === 'circle' || e.kind === 'arc') radii[e.id] = radiusOf(e.id, finalVars);
 

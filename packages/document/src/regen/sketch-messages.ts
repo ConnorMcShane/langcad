@@ -46,6 +46,12 @@ export function describeConstraint(k: SolverConstraintKind): string {
       return `the ${mm(k.value)} radius`;
     case 'diameter':
       return `the ${mm(k.value)} diameter`;
+    case 'distanceToLine':
+      return `the ${mm(k.value)} distance from the line`;
+    case 'distanceBetweenLines':
+      return `the ${mm(k.value)} distance between the lines`;
+    case 'pointOnCurve':
+      return 'the point-on-curve constraint';
     default:
       return 'a constraint';
   }

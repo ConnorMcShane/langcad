@@ -46,6 +46,13 @@ export interface PointSel {
   readonly point: PointRole;
 }
 
+/**
+ * The sketch origin, as a point selection: `{ entity: SKETCH_ORIGIN_ID, point: 'self' }` (P3-03). It is the point (0, 0) of
+ * the plane-local coordinates, so for a sketch on a face it is the foot of the model origin on that plane (ADR-012). It is
+ * not one of the sketch's entities and is never stored as one.
+ */
+export const SKETCH_ORIGIN_ID = '#origin';
+
 export type SketchEntity =
   | { readonly id: Id; readonly kind: 'point'; readonly x: number; readonly y: number; readonly construction?: boolean }
   | { readonly id: Id; readonly kind: 'line'; readonly start: Id; readonly end: Id; readonly construction?: boolean }
@@ -73,7 +80,13 @@ export type SketchConstraintKind =
   | { readonly kind: 'verticalDistance'; readonly a: PointSel; readonly b: PointSel; readonly value: ScalarInput }
   | { readonly kind: 'angle'; readonly a: Id; readonly b: Id; readonly value: ScalarInput }
   | { readonly kind: 'radius'; readonly entity: Id; readonly value: ScalarInput }
-  | { readonly kind: 'diameter'; readonly entity: Id; readonly value: ScalarInput };
+  | { readonly kind: 'diameter'; readonly entity: Id; readonly value: ScalarInput }
+  /** Added in P3-03. The perpendicular distance from a point (or a circle's or arc's centre) to a line, on the side the point is on. */
+  | { readonly kind: 'distanceToLine'; readonly a: PointSel; readonly line: Id; readonly value: ScalarInput }
+  /** Added in P3-03. The distance between two parallel lines, from the start of `b` to `a`. The lines are parallel by this constraint. */
+  | { readonly kind: 'distanceBetweenLines'; readonly a: Id; readonly b: Id; readonly value: ScalarInput }
+  /** Added in P3-03. A point lies on a line, a circle or an arc. */
+  | { readonly kind: 'pointOnCurve'; readonly point: PointSel; readonly curve: Id };
 
 export interface SketchConstraint {
   readonly id: Id;

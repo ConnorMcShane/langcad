@@ -185,6 +185,10 @@ export function toSolverKind(k: SketchConstraintKind, env: Env): SolverConstrain
     case 'radius':
     case 'diameter':
       return { kind: k.kind, entity: k.entity, value: sizeOf(k.value, LENGTH, env, k.kind) };
+    case 'distanceToLine':
+      return { kind: k.kind, a: k.a, line: k.line, value: sizeOf(k.value, LENGTH, env, 'distance from the line') };
+    case 'distanceBetweenLines':
+      return { kind: k.kind, a: k.a, b: k.b, value: sizeOf(k.value, LENGTH, env, 'distance between the lines') };
     case 'angle':
       return { kind: 'angle', a: k.a, b: k.b, value: sizeOf(k.value, ANGLE, env, 'angle') };
     default:
