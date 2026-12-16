@@ -12,8 +12,8 @@ Nothing below is merged. If the session stops, resume each agent by id with Send
 |---|---|---|---|
 | P2-05 layout and P2-02b, shipping inside P3-08 | `p2-02b-feature-visuals` ec5886a | author `a8cea2d239bab394b`, finished | 231 of 232 browser tests; the failure is the lost size (P3-09) |
 | P3-08 finished sketches in 3D, regions picked by clicking, with the new layout | `p3-08-regions` 87e5677 | author `a435ce95411636355` | joining with saving (App.tsx, TopBar.tsx), then the full check and the merge. Then named sizes in dimensions on a new branch. P3-02 never had an independent review |
-| P3-09 sizes sometimes lost; then OPS-03 | `p3-09-lost-input` | `a803a81febc3e8a81` | seen four times; sketch-in-app dimension step reportedly fails 2 in 10 alone |
-| P3-07a sketch on a face, engine part | `p3-07a-sketch-on-face` | `af9d2b8cdb878cc84` | started; the interface part follows |
+| P3-09 sizes sometimes lost; then OPS-03 | `p3-09-lost-input` 3544028 | `a803a81febc3e8a81` | cause found: the box loses focus and the digits go to the camera keys. Returned because the fix trapped focus in the box. OPS-03 accepted (CPU time). Merge after P3-08 |
+| P3-07a and b, sketch on a face | `p3-07a-sketch-on-face` 8b76e99, then `p3-07b-face-picking` | `af9d2b8cdb878cc84` | engine part accepted; pinning the x axis (ADR-012), then picking the face in the app |
 | P2-03d STL and STEP export | `p2-03d-export` | newest kernel-engineer | started |
 
 Next for a free slot: P3-07b (pick the face in the app), review of P3-02, P3-03 (missing dimension kinds), P3-04 (trim, extend, offset, mirror). Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
