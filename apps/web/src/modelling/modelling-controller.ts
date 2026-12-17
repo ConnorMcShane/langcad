@@ -1140,6 +1140,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
     'undo',
     'redo',
     'beginInput',
+    'addImport',
   ] as const;
   const fields = controller as unknown as Record<(typeof CHANGES)[number], (...args: unknown[]) => Promise<unknown>>;
   for (const name of CHANGES) {

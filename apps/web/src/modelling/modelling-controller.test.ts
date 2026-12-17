@@ -2,6 +2,8 @@
 // the sample part, depth edits with undo and redo, superseded runs, a failed feature keeping the last valid
 // model, a worker crash during a regeneration, token counts over many edits, and disposal.
 
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { addFeature, type FilletFeature } from '@cad/document';
 import { createInProcessClient, type InProcessClient } from '@cad/kernel/testing';
@@ -10,6 +12,7 @@ import { boundsOf, type DisplayMesh } from '../viewport/display-mesh';
 import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
 import { KernelGeometry } from './kernel-adapter';
 import { createModellingController, type ModellingController } from './modelling-controller';
+import type { ImportBlobStore } from './import-blobs';
 import { SketchSolverAdapter } from './sketch-solver-adapter';
 
 interface Harness {
@@ -25,7 +28,7 @@ afterEach(async () => {
   for (const h of harnesses.splice(0)) await h.ctl.dispose();
 });
 
-function setup(cacheLimit?: number, limits: { ackTimeoutMs?: number; operationTimeoutMs?: number } = {}): Harness {
+function setup(cacheLimit?: number, limits: { ackTimeoutMs?: number; operationTimeoutMs?: number } = {}, blobs?: ImportBlobStore): Harness {
   const crashes: number[] = [];
   let ctl: ModellingController | null = null;
   const live = createInProcessClient({
@@ -41,6 +44,7 @@ function setup(cacheLimit?: number, limits: { ackTimeoutMs?: number; operationTi
     solver: new SketchSolverAdapter(createSolverClient(createInProcessSolverEndpoint)),
     catalog,
     ...(cacheLimit !== undefined ? { cacheLimit } : {}),
+    ...(blobs ? { blobs } : {}),
   });
   const h: Harness = { ctl, catalog, live, crashes };
   harnesses.push(h);
@@ -367,6 +371,29 @@ describe('modelling controller: tokens and disposal', () => {
 });
 
 describe('modelling controller: changes made while a deferral is up', () => {
+  it('an import started during a deferral waits for it, and is added to the opened document', async () => {
+    const mem = new Map<string, Uint8Array>();
+    const blobs: ImportBlobStore = {
+      store: async (b) => {
+        const key = createHash('sha256').update(b).digest('hex');
+        mem.set(key, b);
+        return key;
+      },
+      read: async (k) => mem.get(k),
+    };
+    const h = setup(undefined, {}, blobs);
+    const step = new Uint8Array(readFileSync(new URL('../../e2e/fixtures/import/two-parts-inches.step', import.meta.url)));
+    let open: () => void = () => undefined;
+    h.ctl.deferChanges(new Promise<void>((resolve) => (open = resolve)));
+    const early = h.ctl.addImport({ fileName: 'two-parts-inches.step', format: 'step', units: 'mm', bytes: step });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(h.ctl.getState().document.features.some((f) => f.kind === 'import')).toBe(false);
+    open();
+    const res = await early;
+    expect(res.ok, JSON.stringify(res)).toBe(true);
+    expect(h.ctl.getState().document.features.some((f) => f.kind === 'import')).toBe(true);
+  }, 60_000);
+
   it('an edit made during a deferral waits for it, then applies to the document as it is then; a load is not held back', async () => {
     const h = setup();
     let open: () => void = () => undefined;
