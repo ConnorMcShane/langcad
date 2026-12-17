@@ -430,12 +430,14 @@ test('screenshots: menu open and many symbols, light 1280', async ({ page }) => 
   await shootMenu(page, 'light', 1280, 'light-1280-constraints');
 });
 
-test('screenshots: More menu holding Constraints and many symbols, dark 800', async ({ page }) => {
-  await shootMenu(page, 'dark', 800, 'dark-800-constraints');
+// At 380 px the row no longer holds Constraints and Dimension (the More button is rendered and both are in its menu). At 800 px
+// every group fits on the row and there is no More button, so the menu is opened where it really overflows.
+test('screenshots: More menu holding Constraints and many symbols, dark 380', async ({ page }) => {
+  await shootMenu(page, 'dark', 380, 'dark-380-constraints');
 });
 
-test('screenshots: More menu holding Constraints and many symbols, light 800', async ({ page }) => {
-  await shootMenu(page, 'light', 800, 'light-800-constraints');
+test('screenshots: More menu holding Constraints and many symbols, light 380', async ({ page }) => {
+  await shootMenu(page, 'light', 380, 'light-380-constraints');
 });
 
 test('screenshots: the More menu at a narrow width, dark', async ({ page }) => {
