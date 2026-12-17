@@ -3,7 +3,7 @@
 // document layer. Picks are cleared whenever the part changes, so a shown value is never the value of an old model.
 import { describeItem, relate, type RawMeasure } from '@cad/document';
 import { modelling } from '../modelling/runtime';
-import { workspaceStore } from '../state/workspace-store';
+import { workspaceStore, type RightTab } from '../state/workspace-store';
 import { measureStore, INITIAL_MEASURE, type MeasureKind, type MeasurePick, type MeasureState } from './measure-store';
 
 /** Bumped whenever the picks are cleared, so the readings still in flight are dropped. */
@@ -23,12 +23,41 @@ export function toggleMeasure(): void {
     return;
   }
   if (workspaceStore.getState().mode.kind !== 'part') return;
+  showPropertiesForMeasure();
   patch({ active: true });
+}
+
+/** The tab open when Measure started, to return to when it stops (unless the user changed the tab meanwhile). */
+let tabBefore: RightTab | null = null;
+let tabChangedByUser = false;
+let unsubscribeTab: (() => void) | null = null;
+
+/** Measure's results show in Properties: open the right panel if it is folded, and switch to Properties. */
+function showPropertiesForMeasure(): void {
+  const ws = workspaceStore.getState();
+  tabBefore = ws.rightPanel.tab;
+  tabChangedByUser = false;
+  if (ws.rightPanel.collapsed) ws.setPanelCollapsed('right', false);
+  ws.setRightTab('properties');
+  unsubscribeTab?.();
+  unsubscribeTab = workspaceStore.subscribe((next, prev) => {
+    if (next.rightPanel.tab !== prev.rightPanel.tab && next.rightPanel.tab !== 'properties') tabChangedByUser = true;
+  });
+}
+
+/** Returns to the tab that was open before Measure, if the user did not choose another tab since. */
+function restoreTabAfterMeasure(): void {
+  unsubscribeTab?.();
+  unsubscribeTab = null;
+  const ws = workspaceStore.getState();
+  if (tabBefore !== null && !tabChangedByUser && ws.rightPanel.tab === 'properties') ws.setRightTab(tabBefore);
+  tabBefore = null;
 }
 
 /** Leaves Measure and forgets the picks. */
 export function stopMeasure(): void {
   generation++;
+  restoreTabAfterMeasure();
   measureStore.setState(INITIAL_MEASURE);
 }
 

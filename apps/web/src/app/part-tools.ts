@@ -17,6 +17,8 @@ export interface PartToolState {
   /** A feature dialog or a preview is open. Feature tools wait until it closes. */
   readonly locked: boolean;
   readonly busy: boolean;
+  /** Measure is on (P5-03b): its button is shown pressed. */
+  readonly measuring?: boolean;
 }
 
 export type PartToolGroup = 'history' | 'sketch' | 'features' | 'edges' | 'inspect';
@@ -42,6 +44,8 @@ export interface PartTool {
   readonly shortcut?: string;
   readonly help: string;
   readonly disabled: (s: PartToolState) => boolean;
+  /** Shown pressed (aria-pressed) while the tool's mode is on. */
+  readonly pressed?: (s: PartToolState) => boolean;
   readonly run: () => void;
   /** A split tool: the button runs the first method, and the arrow beside it lists them all. */
   readonly methods?: readonly PartToolMethod[];
@@ -60,6 +64,7 @@ function measureTool(): PartTool {
     shortcut: 'M',
     help: 'Click a face, an edge or a vertex, then a second one: the distance or angle between them. Nothing is changed.',
     disabled: (s) => s.locked || s.busy,
+    pressed: (s) => s.measuring === true,
     run: () => toggleMeasure(),
   };
 }
