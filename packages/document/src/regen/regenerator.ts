@@ -545,8 +545,15 @@ export class Regenerator {
       previousSolve: (featureId: Id): SolveRequest | undefined => this.committed.get(featureId)?.out?.sketch?.request,
       bodyFor: (bodyId: Id): BodyState | undefined => {
         const writer = graph.bodyInputs.get(f.id)?.get(bodyId);
-        if (writer === undefined) return undefined;
-        return entries.get(writer)?.out?.bodies.get(bodyId);
+        if (writer !== undefined) return entries.get(writer)?.out?.bodies.get(bodyId);
+        // A feature that writes or reads no body (a reference plane that turns about an edge) sees the body as the last
+        // feature before it left it.
+        const at = doc.features.findIndex((g) => g.id === f.id);
+        for (let i = (at < 0 ? doc.features.length : at) - 1; i >= 0; i--) {
+          const body = entries.get(doc.features[i]!.id)?.out?.bodies.get(bodyId);
+          if (body) return body;
+        }
+        return undefined;
       },
       upstream: (featureId: Id): FeatureOutput | undefined => entries.get(featureId)?.out,
     };

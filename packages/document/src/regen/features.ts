@@ -27,10 +27,13 @@ import type {
   TopoRef,
   BooleanFeature,
   ReferencePlaneFeature,
+  ReferencePlaneSpec,
 } from '../schema/types';
 import { ORIGIN_FRAMES, localToModel, offsetFrame, unitVector } from './frames';
 import { evalHole } from './holes';
 import { evalPattern } from './patterns';
+import { axisFromRef, trackedForRef } from './axis';
+import { moveFrame, rotation } from './transforms';
 import { evalMirror } from './mirror';
 import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
@@ -534,10 +537,37 @@ export async function evalRevolve(f: RevolveFeature, ctx: EvalContext): Promise<
 
 export function evalReferencePlane(f: ReferencePlaneFeature, ctx: EvalContext): Outcome {
   const spec = f.spec;
-  if (spec.method !== 'offset') throw unsupported(`reference plane ${spec.method}`);
+  if (spec.method === 'offset') {
+    const base = planeFrame(spec.base, ctx);
+    const distance = scalar(spec.distance, LENGTH, ctx.values);
+    return { state: { state: 'ok' }, out: { bodies: new Map(), frame: offsetFrame(base, distance) } };
+  }
+  if (spec.method === 'angle') return evalAngledPlane(f, spec, ctx);
+  throw unsupported(`reference plane ${spec.method}`);
+}
+
+/**
+ * An angled plane: the base turned by `angle` about the axis (right-hand rule). The new plane contains the axis, so its
+ * origin is the axis point nearest the base origin. The axis must be parallel to the base, or the turn has no plane.
+ */
+function evalAngledPlane(f: ReferencePlaneFeature, spec: Extract<ReferencePlaneSpec, { method: 'angle' }>, ctx: EvalContext): Outcome {
+  const owner = `plane "${f.name}"`;
   const base = planeFrame(spec.base, ctx);
-  const distance = scalar(spec.distance, LENGTH, ctx.values);
-  return { state: { state: 'ok' }, out: { bodies: new Map(), frame: offsetFrame(base, distance) } };
+  const axisRef = spec.axis;
+  const topo = axisRef.kind === 'edge' ? axisRef.edge : axisRef.kind === 'cylinder' ? axisRef.face : undefined;
+  const tracked = topo ? trackedForRef(topo, ctx) : undefined;
+  if (topo && !tracked) throw fail('AXIS_LOST', `${owner}: the ${axisRef.kind === 'edge' ? 'edge' : 'face'} it turns about is not in the model any more. Pick it again.`);
+  const axis = axisFromRef(axisRef, owner, tracked, ctx);
+  const angle = scalar(spec.angle, ANGLE, ctx.values);
+  if (Math.abs(angle) < 1e-12) throw fail('ANGLE_ZERO', `${owner}: the angle must not be zero`);
+  const n = base.normal;
+  const along = n[0] * axis.dir[0] + n[1] * axis.dir[1] + n[2] * axis.dir[2];
+  if (Math.abs(along) > 1e-6) throw fail('ANGLE_AXIS_NOT_PARALLEL', `${owner}: its axis must lie parallel to the plane it is measured from`);
+  const moved = moveFrame(base, rotation(axis.point, axis.dir, angle));
+  const rel: V3 = [base.origin[0] - axis.point[0], base.origin[1] - axis.point[1], base.origin[2] - axis.point[2]];
+  const d = rel[0] * axis.dir[0] + rel[1] * axis.dir[1] + rel[2] * axis.dir[2];
+  const origin: V3 = [axis.point[0] + axis.dir[0] * d, axis.point[1] + axis.dir[1] * d, axis.point[2] + axis.dir[2] * d];
+  return { state: { state: 'ok' }, out: { bodies: new Map(), frame: { origin, xDir: moved.xDir, normal: moved.normal } } };
 }
 
 // ---------- edge and face operations ----------
