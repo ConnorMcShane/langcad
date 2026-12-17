@@ -339,6 +339,14 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
       modelling.setResultShown(true);
     };
   }, [facePicking]);
+  // A plane chosen (from the list or the view) is the end too: the face pick ends when the plane changes. Keyed on the
+  // plane's value, so asking for a face again after a plane is not cut short.
+  const planeKey = draft.kind === 'extrude' && draft.plane ? JSON.stringify(draft.plane) : '';
+  useEffect(() => {
+    if (planeKey !== '' && slots.slot === 'extent') slots.enter('seeds', 'face');
+    // Only a new plane ends the mode, as above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planeKey]);
   // One face is enough: the face pick ends when a face is picked, as the other single picks do.
   const extentCount = slots.picks.extent.length;
   useEffect(() => {

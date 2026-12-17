@@ -41,7 +41,7 @@ async function featureCount(page: Page): Promise<number> {
 }
 
 test.describe('picking from the feature list while a dialog is open', () => {
-  test('a sketch row fills the profile; a second click says it is already the profile; a plane row is refused with the reason', async ({ page }) => {
+  test('a sketch row fills the profile; a second click says it is already the profile; a plane row sets the end up to that plane', async ({ page }) => {
     const errors = await open(page);
     await loadSample(page);
     const before = await featureCount(page);
@@ -62,10 +62,10 @@ test.describe('picking from the feature list while a dialog is open', () => {
     await expect(page.getByTestId('dialog-list-note')).toContainText('already the profile');
     await expect(page.getByTestId(`region-${block}-0`)).toBeChecked();
 
-    // A plane row does not fit the profile field: refused, nothing changes.
+    // A plane row ends the extrude up to that plane (P7-01): the end condition changes, the profile stays.
     await page.getByTestId('tree-plane-xy').click();
-    await expect(page.getByTestId('dialog-list-note')).toContainText('does not fill a field in this feature');
-    await expect(page.getByTestId('dialog-list-note')).toHaveClass(/is-refused/);
+    await expect(page.getByTestId('dialog-list-note')).toContainText('Up to');
+    await expect(page.getByTestId('field-extent')).toHaveValue('toFace');
     await expect(page.getByTestId(`region-${block}-0`)).toBeChecked();
 
     // Another sketch row replaces the profile.
