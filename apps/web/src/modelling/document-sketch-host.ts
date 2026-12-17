@@ -69,6 +69,8 @@ interface Op {
   readonly apply: (m: SketchModel) => SketchModel;
   /** Puts back what an undo or redo took, when the operation is refused. */
   readonly restore?: () => void;
+  /** The release of a drag. Unless it solves, the sketch stays as it was before the drag, and says so. */
+  readonly drag?: boolean;
   readonly resolve: (o: TicketOutcome) => void;
   readonly settled: Promise<TicketOutcome>;
 }
@@ -435,6 +437,7 @@ export class DocumentSketchHost implements SketchHost {
       'edit',
       (m) => (m.entities.some((e) => e.id === final.id) ? null : `${final.id} is gone.`),
       (m) => withSolvedFrame(moveModel(m, final), frame?.points ?? null, frame?.radii ?? null),
+      true,
     );
   }
 
@@ -548,20 +551,20 @@ export class DocumentSketchHost implements SketchHost {
     return this.history.length > 0 || this.confirmed !== this.initialModel;
   }
 
-  private submit(kind: 'edit', check: (m: SketchModel) => string | null, apply: (m: SketchModel) => SketchModel): SubmitResult {
+  private submit(kind: 'edit', check: (m: SketchModel) => string | null, apply: (m: SketchModel) => SketchModel, drag = false): SubmitResult {
     if (this.disposed) return { ok: false, error: 'The sketch is closed.' };
     const error = check(this.current);
     if (error) return { ok: false, error };
-    const op = this.addOp(kind, check, apply);
+    const op = this.addOp(kind, check, apply, undefined, drag);
     return { ok: true, ticket: { id: op.id, settled: op.settled } satisfies SketchTicket };
   }
 
-  private addOp(kind: Op['kind'], check: (m: SketchModel) => string | null, apply: (m: SketchModel) => SketchModel, restore?: () => void): Op {
+  private addOp(kind: Op['kind'], check: (m: SketchModel) => string | null, apply: (m: SketchModel) => SketchModel, restore?: () => void, drag = false): Op {
     let resolve!: (o: TicketOutcome) => void;
     const settled = new Promise<TicketOutcome>((r) => {
       resolve = r;
     });
-    const op: Op = { id: this.nextTicket++, kind, check, apply, resolve, settled, ...(restore ? { restore } : {}) };
+    const op: Op = { id: this.nextTicket++, kind, check, apply, resolve, settled, ...(restore ? { restore } : {}), ...(drag ? { drag } : {}) };
     this.pending.push(op);
     this.touch();
     return op;
@@ -677,8 +680,10 @@ export class DocumentSketchHost implements SketchHost {
       return;
     }
 
+    // A drag release that does not solve is undone: the sketch goes back to the last solved state, and says it could not move.
+    const dragged = want.ops.some((o) => o.drag);
     if (fail) {
-      if (NOT_DECIDED_CODES.has(fail.code)) {
+      if (NOT_DECIDED_CODES.has(fail.code) && !dragged) {
         // The solver could not decide: the edits stand as typed, nothing is proved, and the status says so.
         this.accept(want.ops, null);
         this.states = { ...this.states, status: undecidedStatus(fail.code), diagnostics: [{ severity: 'warning', message: fail.message, constraintIds: [], entityIds: [] }], points: null, radii: null };
@@ -692,7 +697,8 @@ export class DocumentSketchHost implements SketchHost {
       if (newest) {
         this.pending = this.pending.filter((o) => o !== newest);
         newest.restore?.();
-        newest.resolve({ status: 'rejected', error: fail.message });
+        const reason = NOT_DECIDED_CODES.has(fail.code) ? 'the solver did not settle there.' : fail.message;
+        newest.resolve({ status: 'rejected', error: newest.drag ? `Could not move there: ${reason}` : reason });
       }
       this.current = this.fold();
       // Another pass is needed only when an edit was removed. Without one the same model would be sent again and refused again,

@@ -151,10 +151,6 @@ export interface DragGrab {
 }
 
 /**
- * The model with a grab applied. A point goes to the cursor; a line moves by the cursor's travel; a circle's radius is
- * the distance from its centre to the cursor. Pure: the stored model is not changed.
- */
-/**
  * The model with the solved positions and radii of a drag's last good frame written in. The drag's end stores this, so the
  * final solve starts from the answer the frames showed and does not re-solve the drag from the raw pointer position.
  */
@@ -192,6 +188,10 @@ export function dragPreviewModel(model: SketchModel, g: DragGrab): SketchModel {
   return { ...moved, constraints: [...moved.constraints, ...pins] };
 }
 
+/**
+ * The model with a grab applied. A point goes to the cursor; a line moves by the cursor's travel; a circle's radius is
+ * the distance from its centre to the cursor. Pure: the stored model is not changed.
+ */
 export function moveModel(model: SketchModel, g: DragGrab): SketchModel {
   const dx = g.cursor.x - g.press.x;
   const dy = g.cursor.y - g.press.y;

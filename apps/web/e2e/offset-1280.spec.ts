@@ -453,6 +453,44 @@ test('a corner of a square with its copy is dragged: the outline stays closed an
   expect(errors).toEqual([]);
 });
 
+test('a rounded square with its copy 2 mm in: a drag of its bottom side that cannot be solved does not move it; the sketch stays solved, says so, keeps the distance 2, and extrudes', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  await roundAll(page);
+  await offsetSide(page, { x: -10, y: -20 }, { x: -10, y: 0 }, '2');
+  await page.keyboard.press('Escape');
+  // Down 4 mm, the corners cannot follow: the release is refused and the sketch goes back to its last solved state.
+  await dragBy(page, { x: -10, y: -20 }, { x: -10, y: -24 });
+  await expect(page.getByText('Could not move there:')).toBeVisible();
+  await expect(page.getByTestId('sketch-status')).toContainText('ways to move');
+  await expect(page.getByTestId('sketch-status')).not.toContainText('Not solved');
+  await expect.poll(async () => (await offsetOf(page))?.constraint.value?.expr).toBe('2 mm');
+  await extrude10(page);
+  // The original 40 mm rounded square (r 5) less its copy 2 mm in (36 mm, r 3): 10 * (240 + 16 pi) mm3.
+  expectVolume(await volume(page), 10 * (240 + 16 * Math.PI));
+  expect(errors).toEqual([]);
+});
+
+test('an offset sketch reopened after save and reload shows its solved state with no edit; Cancel leaves the part saved', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  await roundAll(page);
+  await offsetSide(page, { x: -10, y: -20 }, { x: -10, y: 0 }, '2');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('sketch-finish').click();
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.reload();
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.locator('[data-testid^="feature-select-"]', { hasText: 'Sketch 1' }).dblclick();
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  await expect(page.getByTestId('sketch-status')).toContainText('ways to move');
+  await expect(page.getByTestId('sketch-status')).not.toContainText('Not solved');
+  await page.getByTestId('sketch-cancel').click();
+  await expect(page.getByTestId('save-status')).toHaveText('Saved');
+  expect(errors).toEqual([]);
+});
+
 test('a rounded square with its copy 2 mm in: the corner sized from 5 to 8 makes its copy corner 6, and the others stay 3', async ({ page }) => {
   const errors = await open(page);
   await drawSquare(page);
@@ -510,3 +548,4 @@ test('an open arc offset 2 mm inwards: the copy has the same centre and radius 8
   await page.getByTestId('sketch-cancel').click();
   expect(errors).toEqual([]);
 });
+
