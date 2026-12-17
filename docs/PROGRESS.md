@@ -4,16 +4,16 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 04:14)
+## In flight (2026-12-17, 07:56)
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
 | P3-04c offset (ADR-013); then mirror in sketches | `p3-04c-offset-mirror` d1c39d2 and later | `a435ce95411636355` | copies follow a changed radius, own toolbar button, full e2e 373 passed. Held back: dragging an original that has a copy was refused and the test had been changed to accept it; to be fixed. Constraints must stay visible at 1024 px |
-| INT-37: stored positions (P3-03d, 36236b4) | merge | integrator `abeedd2b02bbc4268` | running |
+| INT-38: visible measure (e6c85bd), plane dialog (P5-01d) and offset (P3-04c) in one go, as soon as the last two report | merge | integrator `abeedd2b02bbc4268` idle | waiting. INT-37 was stopped, see P3-03d; its worktree `int37-wt` and branch `int-37-merge` can be removed afterwards |
 | P5-01d angle method of the plane dialog: starts with the Z axis, which never fits Top, so the first thing shown is an error; a flat face is accepted as axis; "The plane cannot be built." gives no reason. Also the cause of the dialog-view-cancel.spec.ts failures in full runs, with proof | `p5-01d-angle-dialog` | `a803a81febc3e8a81` | running; then P4-05 |
-| P3-03d solved positions are stored after every complete run (edit, undo, redo, load), and a save writes the solved shape | `p3-03d-writeback` 36236b4 | author `adecb30dcb81cda84` idle | accepted; merges after INT-36. Reproduced in the store and with the real solver: four orders stored the old position (12 instead of 20), the solid after a reload was right each time. The wrong read in the app was not reproduced (0 of 20 before and after, under load). Full e2e 389 passed, 1 failed on a closed browser, passes alone. Left: `amendLast` has no caller |
+| P3-03d solved positions are stored after every complete run (edit, undo, redo, load), and a save writes the solved shape | `p3-03d-writeback` 36236b4 | `adecb30dcb81cda84` | not merged: opening an older file showed "Unsaved changes" (INT-37, check 3), being fixed. Reproduced in the store and with the real solver: four orders stored the old position (12 instead of 20), the solid after a reload was right each time. The wrong read in the app was not reproduced (0 of 20 before and after, under load). Full e2e 389 passed, 1 failed on a closed browser, passes alone. Left: `amendLast` has no caller |
 | P5-03b Measure opens Properties, button pressed, picks numbered and highlighted, hint | `p5-03b-measure-visible` e6c85bd | author `a1e578a95935c4054` | accepted; merges after INT-37, needs the full run there |
 | P5-02c flat faces on one plane become one after a join; then Split | `p5-02c-unify-faces` | `a1e578a95935c4054` | running at 5b3d5c4; open: older files keep their references, full checks |
 
@@ -24,6 +24,8 @@ dialog-view-cancel.spec.ts fails now and then in full runs, never alone: openApp
 P5-01c merged as 85e2667, tried by hand: angle 45 about a picked edge of a combined plate, OK, save, reload. The trace of the dialog-view-cancel failure was lost, so its cause is not proven.
 
 INT-36 merged 3MF, measure and combine reopening as a842d61 (full e2e 409 passed, 0 failed); tried by hand. 3MF not yet opened in a slicer.
+
+At most two full browser runs at a time: three or more bring the load above 20 and cause timeouts.
 
 Next for a free slot: review of P3-02, then R5 (booleans, measure, 3MF). Integrators: a symlinked node_modules resolves @cad/* to main and makes the results invalid; run npm ci in the worktree. Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 
