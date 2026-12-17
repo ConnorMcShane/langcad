@@ -128,3 +128,19 @@ export interface TessellationResult {
   edgeCount: number;
   vertexCount: number;
 }
+
+/** One segment of a 3D path. Each segment starts where the previous one ended (see KernelOp `path`). */
+export type PathSegment3 =
+  | { kind: 'line'; to: Vec3; label?: string }
+  /** Circular arc through `via`, ending at `to`. Three distinct, non-collinear points. */
+  | { kind: 'arc'; via: Vec3; to: Vec3; label?: string }
+  /** Interpolating spline through `through`, starting from the current point. At least 2 points. */
+  | { kind: 'spline'; through: readonly Vec3[]; label?: string };
+
+/** Sweep orientation: `fixed` keeps the profile's first orientation (minimal twist), `follow` turns it with the path's
+ * Frenet frame, `upright` keeps one direction (`up`, default +Z) fixed. */
+export type SweepOrientation = 'fixed' | 'follow' | 'upright';
+/** Corner transition at a path vertex: `mitre` cuts the corner square, `round` fills it with a round transition. */
+export type CornerMode = 'mitre' | 'round';
+/** Helix and thread hand: `right` winds counter-clockwise about its axis as it rises. */
+export type Hand = 'right' | 'left';

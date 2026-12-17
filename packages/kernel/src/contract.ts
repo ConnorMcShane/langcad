@@ -3,7 +3,7 @@
  * Operations are the unit of work. Tokens are valid only in the session that issued them and are
  * never persisted. History is positional, and unchanged sub-shapes are reported as `same`.
  */
-import type { Vec3, PlanarProfile, ExtrudeMode, BoundingBox } from './types.js';
+import type { Vec3, PlanarProfile, ExtrudeMode, BoundingBox, PathSegment3, SweepOrientation, CornerMode, Hand } from './types.js';
 
 export type ShapeToken = string;
 export type TopoType = 'face' | 'edge' | 'vertex';
@@ -93,7 +93,49 @@ export type KernelOp =
   /** Merge same-domain faces of input 0 (whole body, OCCT unifySameDomain). */
   | { op: 'unify' }
   /** Transform input 0 by a 3x4 row-major affine matrix (12 numbers: rotation, mirror, translation or scale). Returns a new body. */
-  | { op: 'transform'; matrix: readonly number[] };
+  | { op: 'transform'; matrix: readonly number[] }
+  /**
+   * A chain of connected 3D segments from `start`. No inputs. Returns a wire token (no faces, no volume). Each edge is
+   * labelled `path:<label>` in the result's edge origins. The chain must not meet itself, fold back, or close on its start.
+   */
+  | { op: 'path'; start: Vec3; segments: readonly PathSegment3[] }
+  /**
+   * Sweep one or more profile faces (inputs 0..n-2, each from `profileFace`; holes are allowed) along a path (input n-1,
+   * from `path`). The profile must lie in a plane through the path's start point. Returns one body, or a compound when
+   * several profiles are swept side by side. `orientation`: fixed (minimal twist), follow (Frenet frame) or upright (`up`,
+   * default +Z, held fixed; the path must not run along it). `corner`: mitre (a sharp corner) or round (a round transition).
+   * The parallel mode is not offered: it is wrong on bends. `twist` (radians, right-handed about the path direction)
+   * needs `orientation: 'fixed'` and a single straight path. Faces are named `lat:<profile label>/<path label>`,
+   * `cap:start`, `cap:end`, or `corner:<a>+<b>:<plane|band>` for a round transition.
+   */
+  | { op: 'sweep'; orientation: SweepOrientation; corner: CornerMode; up?: Vec3; twist?: number }
+  /**
+   * A solid through two or more profile faces (inputs, in order; each from `profileFace`, without holes). `ruled` joins
+   * neighbouring sections by straight surfaces, otherwise by smooth ones. `startPoint` or `endPoint` ends the loft at a
+   * point (an apex) instead of its first or last section. There are no tangent conditions at the ends: the engine
+   * has no way to set them, so a loft leaves its ends at the sections, normal to them. Faces are named
+   * `lat:<section label>@<span>` (span `0-1` between sections 0 and 1, `apex-0` or `n-apex` for an apex), `cap:start`,
+   * `cap:end`. A face whose span cannot be proved is left unnamed.
+   */
+  | { op: 'loft'; ruled: boolean; startPoint?: Vec3; endPoint?: Vec3 }
+  /**
+   * A helix about `axis` through `origin`: `turns` turns of `pitch` each (height turns * pitch), radius `radius`, turning
+   * counter-clockwise about the axis as it rises for `right`, clockwise for `left`. With `endRadius` the radius changes
+   * evenly from `radius` to `endRadius` (a conical helix, a spline through sampled points). No inputs. Returns a wire
+   * token with one edge labelled `helix:helix`. Its start point is the curve's first point (read from the wire).
+   */
+  | { op: 'helix'; origin: Vec3; axis: Vec3; pitch: number; turns: number; radius: number; endRadius?: number; hand: Hand }
+  /**
+   * The groove of an ISO metric thread, to cut away from a body with `cut` (inputs: the body, then this groove). Diameter
+   * `diameter` is the nominal size (the major diameter). External: the groove is cut from a cylinder of the major diameter
+   * (minus clearance) and its crest is reduced by the clearance. Internal: the groove is cut from a body with a bore of the
+   * minor diameter (d - 1.08253 P, plus clearance), and widens it to the major. The groove runs `length` along `axis` from
+   * `origin`, with flat ends. Pitch at most a quarter of the diameter, length at least one pitch. Its faces are named
+   * `thread:cover:<n>`, `thread:flank-lower:<n>`, `thread:root:<n>`, `thread:flank-upper:<n>` (n counts the patches of
+   * under a turn, in the library's order), and `thread:end:origin`, `thread:end:length`. A left hand is the mirror image of
+   * a right-hand groove, and carries the same names. No inputs. Returns a solid.
+   */
+  | { op: 'thread'; kind: 'external' | 'internal'; diameter: number; pitch: number; length: number; hand: Hand; clearance?: number; origin?: Vec3; axis?: Vec3 };
 
 export interface KernelCapabilities {
   readonly name: string;
