@@ -65,6 +65,36 @@ describe('MemorySketchHost', () => {
     expect(host.editDimension('d', 'banana').ok).toBe(false);
   });
 
+  it('ADR-013: deleting an original leaves the offset with the pairs that are left; the offset goes when none is left', () => {
+    const host = new MemorySketchHost(frame, {
+      entities: [
+        pt('a', 0, 0), pt('b', 40, 0), { id: 'L1', kind: 'line', start: 'a', end: 'b' },
+        pt('c', 0, 5), pt('d', 40, 5), { id: 'M1', kind: 'line', start: 'c', end: 'd' },
+        pt('e', 0, 9), pt('f', 40, 9), { id: 'L2', kind: 'line', start: 'e', end: 'f' },
+        pt('g', 0, 13), pt('h', 40, 13), { id: 'M2', kind: 'line', start: 'g', end: 'h' },
+      ],
+      constraints: [
+        {
+          id: 'off',
+          enabled: true,
+          constraint: {
+            kind: 'offset',
+            pairs: [
+              { original: 'L1', copy: 'M1', side: 1 },
+              { original: 'L2', copy: 'M2', side: 1 },
+            ],
+            value: { expr: '5 mm' },
+          },
+        },
+      ],
+    });
+    expect(host.deleteItems(['L1']).ok).toBe(true);
+    const left = host.snapshot().constraints.find((c) => c.id === 'off');
+    expect(left?.constraint).toMatchObject({ kind: 'offset', pairs: [{ original: 'L2', copy: 'M2', side: 1 }] });
+    expect(host.deleteItems(['L2']).ok).toBe(true);
+    expect(host.snapshot().constraints.some((c) => c.id === 'off')).toBe(false);
+  });
+
   it('deleting a point cascades to the lines and constraints that use it', () => {
     const host = new MemorySketchHost(frame, {
       entities: [pt('a', 0, 0), pt('b', 5, 0), { id: 'l', kind: 'line', start: 'a', end: 'b' }],

@@ -310,6 +310,8 @@ function entitiesOf(k: SketchConstraintKind): Id[] {
       return [k.a, k.b];
     case 'pointOnCurve':
       return [...sel(k.point), k.curve];
+    case 'offset':
+      return k.pairs.flatMap((p) => [p.original, p.copy]);
   }
 }
 
@@ -436,6 +438,11 @@ function mapKind(k: SketchConstraintKind, m: Mapper): SketchConstraintKind | nul
       const point = sel(k.point);
       const curve = ent(k.curve);
       return point && curve ? { ...k, point, curve } : null;
+    }
+    case 'offset': {
+      // ADR-013: a pair whose original or copy is no longer in the sketch leaves the offset; the rest keep it.
+      const pairs = k.pairs.filter((p) => ent(p.original) && ent(p.copy));
+      return pairs.length > 0 ? { ...k, pairs } : null;
     }
   }
 }

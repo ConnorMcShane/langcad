@@ -183,6 +183,36 @@ function dimensionOf(sketch: ResolvedSketch, c: SketchConstraint, scope: SizeSco
       const mid = midpoint(s, foot);
       return make('linear', k.value.expr, [[s, foot]], outsideLabel(sketch, mid, perp(unit(sub(foot, s)))), (L) => [[s, foot], [mid, L]]);
     }
+    case 'offset': {
+      // One label for the whole offset, on its first pair: the distance from the original's line to the copy's.
+      const pair = k.pairs[0];
+      if (!pair) return null;
+      const la = sketch.curveById.get(pair.copy);
+      const lb = sketch.curveById.get(pair.original);
+      // A circle or an arc: the radial distance along one ray, labelled just outside the larger outline (clear of both).
+      if (la && lb && (la.curve.kind === 'circle' || la.curve.kind === 'arc') && la.curve.kind === lb.curve.kind) {
+        const cc = la.curve;
+        const oc = lb.curve;
+        if (cc.kind !== oc.kind) return null;
+        const theta = cc.kind === 'arc' ? cc.a0 + cc.sweep / 2 : 0;
+        const r0 = oc.r;
+        const r1 = cc.r;
+        if (Math.abs(r1 - r0) < 1e-9) return null;
+        const from = polar(cc.c, r0, theta);
+        const to = polar(cc.c, r1, theta);
+        return make('linear', k.value.expr, [[from, to]], polar(cc.c, Math.max(r0, r1) + 2.5, theta));
+      }
+      if (!la || !lb || la.curve.kind !== 'line' || lb.curve.kind !== 'line') return null;
+      // Measured at the copy's middle, so the label never sits on a corner. The dimension line lies beyond the copy, away
+      // from the original, as the point-to-point distance does, and the label beyond it.
+      const mid = midpoint(la.curve.a, la.curve.b);
+      const foot = projectOnLine(mid, lb.curve.a, lb.curve.b);
+      if (dist(mid, foot) < 1e-9) return null;
+      const n = unit(sub(mid, foot));
+      const ext = scale(n, DIM_OFFSET + EXTENSION);
+      const far = (p: Vec2): Vec2 => add(p, scale(n, DIM_OFFSET));
+      return make('linear', k.value.expr, [[foot, add(foot, ext)], [mid, add(mid, ext)], [far(foot), far(mid)]], add(midpoint(far(foot), far(mid)), scale(n, 1.5)));
+    }
     case 'angle': {
       const la = sketch.curveById.get(k.a);
       const lb = sketch.curveById.get(k.b);
