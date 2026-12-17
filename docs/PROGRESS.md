@@ -4,7 +4,7 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 13:17)
+## In flight (2026-12-17, 13:21)
 
 **Decision of the user, 2026-12-17:** yes to both open questions: (1) finish the joined-faces repair (provenance.ts, face-plane.ts), (2) additive new kinds in the stored format: Split, Delete part, Sweep, Loft, Helix, Thread, Import, and extrude up to a plane. Nobody uses the app yet and the user tests only when all features are done: features first, large joint merges, little polish.
 
@@ -12,7 +12,7 @@ P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is m
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-04f Pattern tool in sketches, on the planner 693d1b9 (rows and grids). Circular with equal chords: right angles, nothing redundant, but N ways to move instead of 0, probably one missing join per copy | `p3-04f-sketch-pattern-tool` | new `frontend-engineer` | running. `a435ce95411636355` is done, long context |
+| P3-04f/g Pattern tool in sketches, linear and circular, volumes by hand right | `p3-04f-sketch-pattern-tool` f34200a | `a9d110833b9cdf235` | running: the original must not be fixed (would contradict its own placing sizes), then takes in main and the drag solve 2d3a041 and does the full run: INT-41 merges this one branch. Not built: outlines as a pattern, a count changed afterwards |
 | R6-00 research: `docs/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md` on the branch. Sweep, loft, real threads and STEP import work with the pinned occt-wasm; no tangent loft ends; an unsewn STL silently ignores cuts, sewing 100,000 triangles takes 10 s; 3MF import incomplete | `r6-00-research` 9e70207 | done | merges with R6-01 |
 | R6-01 sweep, loft, helix, thread bodies in packages/kernel only, additive operations approved | `r6-01-kernel-sweep-loft-thread` | new `kernel-engineer` | running. The document features need new kinds in the stored format: approved |
 | P5-02c repair. Cause proven with the real kernel: `trackShape` in packages/document/src/provenance/provenance.ts does not carry the aliases of an input face on to the output, so the second name of a merged face is lost at the next operation; `resolveFaceForSketch` (regen/face-plane.ts) has the same gap | `p5-02c-unify-faces` 59009df, uncommitted and not compiling | `a1e578a95935c4054` | approved by the user, running. Its branch must revert the revert 8884878 |
