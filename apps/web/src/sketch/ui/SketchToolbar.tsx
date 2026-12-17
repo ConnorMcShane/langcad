@@ -189,7 +189,7 @@ export function SketchToolbar({ mode, onPick, disabled = false, symbolsShown = t
               <span className="sk-tool-text">Symbols</span>
             </button>
             <span role="tooltip" id="sk-tip-symbols" className="tip">
-              Show or hide constraint symbols
+              Symbols: show or hide constraint symbols
             </span>
           </span>
         </span>
@@ -242,7 +242,6 @@ function ToolGroupControl({ group, mode, disabled, onPick, stop, setStop }: Grou
           onClick={() => onPick(m)}
         >
           <SketchToolIcon kind={m.kind} />
-          <span className="sk-tool-text">{m.short}</span>
         </button>
         <span role="tooltip" id={`sk-tip-${m.kind}`} className="tip">
           {m.label}
@@ -315,7 +314,6 @@ function ToolGroupControl({ group, mode, disabled, onPick, stop, setStop }: Grou
           onKeyDown={onMainKey}
         >
           <SketchToolIcon kind={current.kind} />
-          <span className="sk-tool-text">{group.showMethod ? current.short : group.label}</span>
         </button>
         <span role="tooltip" id={tipId} className="tip">
           {fullName}

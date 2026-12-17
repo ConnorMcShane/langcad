@@ -316,16 +316,16 @@
   stroke: none;
 }
 
-/* A toolbar button: icon above a short label. */
+/* A toolbar button: an icon, with its name as the tooltip and aria-label. The few with a word (More, Symbols) show it after the icon. */
 .sk-tool {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-width: 48px;
-  height: 52px;
-  padding: 4px 6px 3px;
+  min-width: 32px;
+  height: 30px;
+  padding: 0 4px;
   border: 1px solid transparent;
   border-radius: var(--radius);
   background: transparent;
@@ -477,8 +477,8 @@
 /* A narrow toolbar, such as a narrow window or 200% zoom: the labels go, the icons and tooltips stay. */
 @container (max-width: 700px) {
   .sk-tool {
-    min-width: 34px;
-    padding: 4px 4px 3px;
+    min-width: 32px;
+    padding: 0 4px;
   }
 
   .sk-tool-text {
