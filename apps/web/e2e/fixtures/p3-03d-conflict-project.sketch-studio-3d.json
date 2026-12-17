@@ -1,0 +1,229 @@
+{
+  "format": "sketch-studio.project",
+  "formatVersion": 1,
+  "schemaVersion": 1,
+  "savedAt": "2026-01-02T00:00:00.000Z",
+  "checksum": "b5807577e55936d7ce7f542fe7e52d2b1f0f5fdf2454e2fd4ce5456e86ea8480",
+  "document": {
+    "format": "sketch-studio.document",
+    "schemaVersion": 1,
+    "id": "doc-p3-03d-real",
+    "name": "writeback real",
+    "displayLengthUnit": "mm",
+    "parameters": [
+      {
+        "id": "gap",
+        "name": "gap",
+        "kind": "length",
+        "expr": "20 mm",
+        "scope": {
+          "kind": "global"
+        }
+      }
+    ],
+    "features": [
+      {
+        "id": "s1",
+        "name": "Sketch 1",
+        "kind": "sketch",
+        "suppressed": false,
+        "plane": {
+          "kind": "origin",
+          "plane": "XY"
+        },
+        "entities": [
+          {
+            "id": "ep1",
+            "kind": "point",
+            "x": -30,
+            "y": -24
+          },
+          {
+            "id": "ep2",
+            "kind": "point",
+            "x": 30,
+            "y": -24
+          },
+          {
+            "id": "ep3",
+            "kind": "point",
+            "x": 30,
+            "y": 24
+          },
+          {
+            "id": "ep4",
+            "kind": "point",
+            "x": -30,
+            "y": 24
+          },
+          {
+            "id": "e1",
+            "kind": "line",
+            "start": "ep1",
+            "end": "ep2"
+          },
+          {
+            "id": "e2",
+            "kind": "line",
+            "start": "ep2",
+            "end": "ep3"
+          },
+          {
+            "id": "e3",
+            "kind": "line",
+            "start": "ep3",
+            "end": "ep4"
+          },
+          {
+            "id": "e4",
+            "kind": "line",
+            "start": "ep4",
+            "end": "ep1"
+          },
+          {
+            "id": "hc",
+            "kind": "point",
+            "x": -18,
+            "y": 0
+          },
+          {
+            "id": "hole",
+            "kind": "circle",
+            "center": "hc",
+            "radius": 5
+          }
+        ],
+        "constraints": [
+          {
+            "id": "kh1",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontal",
+              "line": "e1"
+            }
+          },
+          {
+            "id": "kv2",
+            "enabled": true,
+            "constraint": {
+              "kind": "vertical",
+              "line": "e2"
+            }
+          },
+          {
+            "id": "kh3",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontal",
+              "line": "e3"
+            }
+          },
+          {
+            "id": "kv4",
+            "enabled": true,
+            "constraint": {
+              "kind": "vertical",
+              "line": "e4"
+            }
+          },
+          {
+            "id": "kgap",
+            "enabled": true,
+            "constraint": {
+              "kind": "distanceToLine",
+              "a": {
+                "entity": "hc",
+                "point": "self"
+              },
+              "line": "e4",
+              "value": {
+                "expr": "gap"
+              }
+            }
+          },
+          {
+            "id": "kw1",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontalDistance",
+              "a": {
+                "entity": "ep1",
+                "point": "self"
+              },
+              "b": {
+                "entity": "ep2",
+                "point": "self"
+              },
+              "value": {
+                "expr": "60 mm"
+              }
+            }
+          },
+          {
+            "id": "kw2",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontalDistance",
+              "a": {
+                "entity": "ep1",
+                "point": "self"
+              },
+              "b": {
+                "entity": "ep2",
+                "point": "self"
+              },
+              "value": {
+                "expr": "40 mm"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "f1",
+        "name": "Block",
+        "kind": "extrude",
+        "suppressed": false,
+        "profiles": [
+          {
+            "sketchId": "s1",
+            "outer": [
+              "e1",
+              "e2",
+              "e3",
+              "e4"
+            ],
+            "holes": [
+              [
+                "hole"
+              ]
+            ]
+          }
+        ],
+        "direction": {
+          "kind": "oneSide",
+          "flip": false
+        },
+        "extent": {
+          "kind": "blind",
+          "distance": {
+            "expr": "10 mm"
+          }
+        },
+        "operation": "newBody"
+      }
+    ],
+    "rollbackFeatureId": null,
+    "bodies": [],
+    "configurations": [
+      {
+        "id": "default",
+        "name": "Default",
+        "parameterOverrides": {},
+        "suppressionOverrides": {}
+      }
+    ],
+    "activeConfigurationId": "default",
+    "components": []
+  }
+}
