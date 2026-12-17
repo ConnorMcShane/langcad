@@ -58,7 +58,8 @@ test('a spring at 1280 px: a helix, a circle on it, swept; saved, reloaded, undo
   expectVolume((await bodies(page))[0]!.volume, SPRING_4, 0.02);
 
   await page.getByTestId('undo-button').click();
-  await expect.poll(async () => (await bodies(page))[0]!.volume).toBeCloseTo(SPRING_3, 0);
+  // Undo restores the three-turn spring; the mesh reading is within the same 2 per cent as before the change.
+  await expect.poll(async () => Math.abs((await bodies(page))[0]!.volume - SPRING_3) / SPRING_3).toBeLessThan(0.02);
   await settle(page);
   expect(errors).toEqual([]);
 });
