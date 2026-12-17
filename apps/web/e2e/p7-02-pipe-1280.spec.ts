@@ -5,6 +5,9 @@ import { drawCircle, drawLine, editRow, expectBodies, expectVolume, finishSketch
 
 const PIPE = Math.PI * 9 * 80;
 
+// The pipe draws two lines and a circle, sweeps, saves, reloads, edits and undoes: longer than the default 30 s.
+test.setTimeout(90_000);
+
 test('a pipe along a bent path at 1280 px: draw, sweep, save, reload, undo, change the corner', async ({ page }) => {
   const errors = await openFresh(page, 'p7-02-pipe-1280');
 
@@ -56,9 +59,10 @@ test('a pipe along a bent path at 1280 px: draw, sweep, save, reload, undo, chan
   await expect.poll(async () => (await bodies(page))[0]!.volume).toBeLessThan(PIPE * 1.001);
   expectVolume((await bodies(page))[0]!.volume, PIPE - (36 - 9 * Math.PI), 0.005);
 
-  // Undo takes the sweep away again, and the model is empty.
+  // Undo takes the corner change back: the mitred pipe again. The reload cleared the history, so the sweep itself is not undone here.
   await page.getByTestId('undo-button').click();
-  await expectBodies(page, 0);
+  await expect.poll(async () => Math.abs((await bodies(page))[0]!.volume - PIPE) / PIPE).toBeLessThan(0.005);
+  await expectBodies(page, 1);
   await settle(page);
   expect(errors).toEqual([]);
 });

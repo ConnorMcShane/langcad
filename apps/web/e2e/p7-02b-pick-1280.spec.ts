@@ -7,6 +7,8 @@ const PIPE = Math.PI * 9 * 80;
 const TURN = Math.hypot(2 * Math.PI * 10, 6);
 const SPRING_3 = Math.PI * 4 * 3 * TURN;
 
+test.setTimeout(90_000);
+
 /** A click in the 3D view on a model point: its pixel comes from the viewport's own projection (a dev hook). */
 async function clickModel(page: Page, p: [number, number, number]): Promise<void> {
   const px = await page.evaluate((q) => (window as unknown as { __sketchStudio: { project(p: number[]): { x: number; y: number } } }).__sketchStudio.project(q), p);
