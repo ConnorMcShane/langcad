@@ -4,7 +4,7 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 08:04)
+## In flight (2026-12-17, 08:21)
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
@@ -15,7 +15,8 @@ P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is m
 | P5-01d plane dialog: fitting axis at the start, flat faces refused as axis, reasons in words | `p5-01d-angle-dialog` 7b8966e | author `a803a81febc3e8a81` idle | accepted; into INT-38 if its full run had not started, otherwise the next merge. Full e2e 396 passed, 1 failed on a test step that the new rule changed, fixed, full run not repeated. The guess about dialog-view-cancel was not proven; the failure it reproduced was "Still opening" for 60 s under load, and the test now waits for "Saved". |
 | P5-04 split a solid by a plane or face, then delete part | `p5-04-split`, no commit | `a1e578a95935c4054` idle | BLOCKED, waits for the user: the permission check denied the edit that adds a new feature kind to the stored format (packages/document/src/schema). Do not retry it or give it to another agent before the user has said yes. Design: `{kind:'split', target, plane: PlaneRef, keep: 'both' or 'one', flip?}`, made from two intersections, no kernel change |
 | P4-05 extrude up to a face; stops and reports if the stored format must change | `p4-05-extrude-to-face` | `a803a81febc3e8a81` | running |
-| P3-03d solved positions are stored after every complete run; opening a file never counts as a change | `p3-03d-int37` 66ccca1 and later (contains 36236b4) | `adecb30dcb81cda84` | accepted. Being added: the guard against a refused sketch preview that is sent again without end (confirmed on main: 156 times in 200 ms, can freeze the page), and the cost of isDirty on large parts. Then the next merge after INT-38 |
+| P3-03d solved positions are stored after every complete run; opening a file never counts as a change; a refused sketch preview is no longer sent again without end (froze the page for over 240 s with a conflicting sketch) | `p3-03d-int37` cc637d1 (contains 36236b4) | `adecb30dcb81cda84` idle | accepted; INT-39, needs the full run there. Left: two notifications per edit |
+| P6-02a the assistant reads the part, read-only tools, off for cloud models until the user agrees | `p6-02a-ai-reads-part` | new `ai-engineer` | running |
 | P5-03b Measure opens Properties, button pressed, picks numbered and highlighted, hint | `p5-03b-measure-visible` e6c85bd | author `a1e578a95935c4054` | accepted; merges after INT-37, needs the full run there |
 | P5-02c flat faces on one plane become one after every join | `p5-02c-unify-faces` 59009df | author `a1e578a95935c4054` idle | accepted, full e2e 409 passed, 0 failed. The kernel reports history; merged faces keep the other names as aliases, so no gate for older files.  p3-03b-persist failed once more on this branch, before the save fix |
 

@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-17 08:04
+Updated: 2026-12-17 08:21
 
 ## Releases
 
@@ -182,7 +182,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Chat with a local model | live | R0 | Cannot see or change the model yet |
 | Attach images to a message | live | R0 | |
 | Claude and OpenAI models | live | R0 | Not yet tested with real keys |
-| AI reads the part and answers questions about it | planned | R7 | |
+| AI reads the part and answers questions about it | building | R7 | |
 | AI creates and edits features | planned | R7 | With a preview, and undo |
 | Photo to editable part | planned | R8 | |
 | Drawing to editable part | planned | R8 | |
