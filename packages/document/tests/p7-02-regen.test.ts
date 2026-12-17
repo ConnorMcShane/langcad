@@ -486,3 +486,22 @@ describe('P7-02b sweep: round corners on circular sections', () => {
     if (st?.state === 'error') expect(st.code).toBe('ROUND_TWIST');
   });
 });
+
+describe('P7-02b sweep: a path along body edges is refused in plain words', () => {
+  it('the refusal names the sweep, says what to choose, and carries no kernel text', async () => {
+    const path: SweepFeature['path'] = {
+      kind: 'edges',
+      edges: [{ featureId: 'f2', type: 'edge', key: 'f2/lat:e1', fingerprint: { type: 'edge', geom: 'line', centroid: [0, 0, 0] }, cardinality: 'one' }],
+    };
+    const doc = docOf([
+      sketch('pro', { kind: 'origin', plane: 'YZ' }, circleEntity('pc', 0, 0, 3)),
+      sweepOf({ id: 'sw', profiles: [{ sketchId: 'pro', outer: ['pc'], holes: [] }], path }),
+    ]);
+    const run = await regenerate(doc);
+    const st = run.features.get('sw');
+    expect(st).toMatchObject({ state: 'error', code: 'PATH_EDGES' });
+    if (st?.state === 'error') {
+      expect(st.message).toBe('sweep "sw": a sweep cannot follow body edges yet. Choose sketch curves or a helix for the path.');
+    }
+  });
+});

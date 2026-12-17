@@ -45,27 +45,15 @@ async function clickSketchPlane(page: Page, p: Pt): Promise<void> {
   await page.mouse.up();
 }
 
-
-
 async function snapshot(page: Page) {
   return page.evaluate(() => (window as unknown as LocalWindow).__sketchMode.snapshot());
 }
-
-
-
-
 
 async function sketchPixel(page: Page, p: Pt): Promise<Pt> {
   const px = await page.evaluate((q) => (window as unknown as LocalWindow).__sketchMode.planeToPixel(q), p);
   if (!px) throw new Error('the sketch is not open');
   return px;
 }
-
-
-
-
-
-
 
 
 /** A press at one point, a move to another in steps, and a release: one drag, as a user makes it. */
@@ -164,7 +152,7 @@ test('a press on the joint of two connected lines grabs the joint, and it lands 
   expect(errors).toEqual([]);
 });
 
-test('a free corner of an unsized rectangle is dragged: it follows the pointer along the side it is free on, and one undo returns it', async ({ page }) => {
+test('a free corner of an unsized rectangle is dragged: it follows the pointer, and one undo returns it', async ({ page }) => {
   const errors = await startSketch(page);
   // The rectangle tool, two corners: 40 mm by 30 mm, no sizes.
   await page.keyboard.press('r');
@@ -173,8 +161,10 @@ test('a free corner of an unsized rectangle is dragged: it follows the pointer a
   await page.keyboard.press('Escape');
   await dragBy(page, { x: 40, y: 30 }, { x: 48, y: 38 });
   await waitSettled(page);
-  // The right side is vertical, so the corner keeps x = 40; y follows the pointer within a snap step.
-  const moved = await nearest(page, { x: 40, y: 38 });
+  // The rectangle has no sizes and no fixed corner, so the corner can reach the pointer: its right side moves with it,
+  // to x 48, and the place is within a snap step of the pointer. (Before P3-11 the release kept x 40; that was the old
+  // full solve staying near its start, not a rule.)
+  const moved = await nearest(page, { x: 48, y: 38 });
   expect(moved.d).toBeLessThanOrEqual(SNAP * Math.SQRT2);
   await page.keyboard.press('Control+z');
   await waitSettled(page);

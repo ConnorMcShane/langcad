@@ -99,6 +99,14 @@ export function resolveRef(ref: TopoRef, shape: TrackedShape, options: ResolveOp
   const alias = shape.aliases.get(ref.key);
   if (alias !== undefined) return { state: 'resolved', targets: [alias], method: 'alias' };
 
+  // An alias whose face was cut into pieces: the pieces are named alias~rank. Never a guess between them.
+  const aliasPieces = [...shape.aliases].filter(([k]) => k.startsWith(ref.key + SPLIT_SEPARATOR)).map(([, i]) => i);
+  if (aliasPieces.length > 0) {
+    const sorted = [...new Set(aliasPieces)].sort((a, b) => a - b);
+    if (many) return { state: 'resolved', targets: sorted, method: 'family' };
+    return { state: 'ambiguous', candidates: sorted, reason: 'split' };
+  }
+
   const family = sameType.filter((i) => i.key.startsWith(ref.key + SPLIT_SEPARATOR));
   if (family.length === 1) return { state: 'resolved', targets: [family[0]!.index], method: 'family' };
   if (family.length > 1) {
@@ -206,6 +214,23 @@ export function trackShape(featureId: string, result: KernelResult, inputs: read
     faceCreator[i] = featureId;
   }
 
+  // The aliases the inputs carry (names of faces that were merged into an input face) follow their faces through this
+  // operation. A face that stays one face keeps its alias. A face cut into pieces gives its alias one key per piece,
+  // ordered by centroid like the primary key, so a reference to the alias finds a family, never a guess (ADR-012).
+  for (let input = 0; input < inputs.length; input++) {
+    for (const [aliasKey, inIndex] of inputs[input]!.aliases) {
+      const outs = new Set<number>();
+      for (const m of result.history) {
+        if (m.relation !== 'same' && m.relation !== 'modified') continue;
+        if (m.from.kind !== 'face' || m.from.input !== input || m.from.index !== inIndex) continue;
+        for (const t of m.to) if (t.kind === 'face' && t.index < nFaces) outs.add(t.index);
+      }
+      const ordered = byCentroid([...outs], result);
+      if (ordered.length === 1) aliases.set(aliasKey, ordered[0]!);
+      else ordered.forEach((out, rank) => aliases.set(splitKey(aliasKey, rank), out));
+    }
+  }
+
   const items: TrackedSubshape[] = result.faces.map((f, i) => ({
     kind: 'face',
     index: i,
@@ -225,6 +250,15 @@ export function trackShape(featureId: string, result: KernelResult, inputs: read
     });
   });
   return { items, aliases };
+}
+
+/** Face indices of a result, ordered by centroid (x, then y, then z): the order of the pieces of a split. */
+function byCentroid(faces: readonly number[], result: KernelResult): number[] {
+  return [...faces].sort((a, b) => {
+    const ca = result.faces[a]!.fingerprint.centroid;
+    const cb = result.faces[b]!.fingerprint.centroid;
+    return ca[0] - cb[0] || ca[1] - cb[1] || ca[2] - cb[2];
+  });
 }
 
 /**

@@ -101,7 +101,7 @@ export class SketchLayer implements ViewportOverlay {
     this.materials = {
       solid: mk({ linewidth: 2 }),
       emph: mk({ linewidth: 3.2 }),
-      dashed: mk({ linewidth: 1.4, dashed: true, dashSize: 6, gapSize: 4 }),
+      dashed: mk({ linewidth: 1, dashed: true, dashSize: 6, gapSize: 4 }),
       dim: mk({ linewidth: 1 }),
       preview: mk({ linewidth: 2.2 }),
       removal: mk({ linewidth: 4.2 }),

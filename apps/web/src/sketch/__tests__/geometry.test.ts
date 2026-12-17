@@ -169,6 +169,25 @@ describe('dimensions', () => {
     expect(badges).toHaveLength(1);
     expect(badges[0]!.text).toBe('H');
   });
+
+  it('parallel and equal relations between two construction lines get no badge (helper lines of a pattern); the same relation on solid lines does', () => {
+    const pts = [
+      { id: 'a', kind: 'point' as const, x: 0, y: 0 },
+      { id: 'b', kind: 'point' as const, x: 10, y: 0 },
+      { id: 'c', kind: 'point' as const, x: 0, y: 5 },
+      { id: 'd', kind: 'point' as const, x: 10, y: 5 },
+    ];
+    const lines = (construction: boolean) => [
+      { id: 'l1', kind: 'line' as const, start: 'a', end: 'b', construction },
+      { id: 'l2', kind: 'line' as const, start: 'c', end: 'd', construction },
+    ];
+    const rel = [c('k1', { kind: 'parallel', a: 'l1', b: 'l2' }), c('k2', { kind: 'equal', a: 'l1', b: 'l2' })];
+    expect(constraintBadges(resolveSketch([...pts, ...lines(true)]), rel)).toEqual([]);
+    expect(constraintBadges(resolveSketch([...pts, ...lines(false)]), rel).map((b) => b.text).sort()).toEqual(['=', '∥']);
+    // A construction line's horizontal (the master of a pattern) has no badge either; a solid line keeps its H.
+    expect(constraintBadges(resolveSketch([...pts, ...lines(true)]), [c('h', { kind: 'horizontal', line: 'l1' })])).toEqual([]);
+    expect(constraintBadges(resolveSketch([...pts, ...lines(false)]), [c('h', { kind: 'horizontal', line: 'l1' })]).map((b) => b.text)).toEqual(['H']);
+  });
 });
 
 describe('slot geometry', () => {

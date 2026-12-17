@@ -1,5 +1,5 @@
 // P7-02 at 1280 px, with real clicks only: a circle of radius 3 swept along a path of two legs (40 mm along X, then 40 mm along Y)
-// that meet in a mitred corner. Its volume is pi r^2 L = pi * 9 * 80. Then save, reload, undo, and a change to the corner.
+// that meet in a mitred corner. Its volume is pi r^2 L = pi * 9 * 80. Then save, reload, undo, and a change to a round corner.
 import { expect, test } from '@playwright/test';
 import { drawCircle, drawLine, editRow, expectBodies, expectVolume, finishSketch, openFresh, reload, rowNamed, save, settle, startSketchOn, bodies } from './p7-02-helpers';
 
@@ -46,15 +46,15 @@ test('a pipe along a bent path at 1280 px: draw, sweep, save, reload, undo, chan
   const [saved] = await bodies(page);
   expectVolume(saved!.volume, PIPE, 0.005);
 
-  // Changed setting: a round corner. The pipe has no size field; its profile is a sketch. The round corner adds a
-  // spherical wedge outside the mitre, so the volume is larger, and by less than a whole sphere of radius 3.
+  // Changed setting: a round corner. The pipe has no size field; its profile is a sketch. The round join takes away the overlap
+  // of the two legs' ends (4/3 r^3 = 36 for r 3) and adds the corner's sphere wedge (9 pi for a right angle), so the round
+  // pipe is about 7.7 mm^3 smaller than the mitred one. The reading is from the tessellated mesh, so it is within half a per cent.
   await editRow(page, 'Sweep');
   await page.getByTestId('field-corner').selectOption('round');
   await page.getByTestId('dialog-ok').click();
   await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
-  await expect.poll(async () => (await bodies(page))[0]!.volume).toBeGreaterThan(PIPE);
-  const rounded = (await bodies(page))[0]!.volume;
-  expect(rounded - PIPE).toBeLessThan((4 / 3) * Math.PI * 27);
+  await expect.poll(async () => (await bodies(page))[0]!.volume).toBeLessThan(PIPE * 1.001);
+  expectVolume((await bodies(page))[0]!.volume, PIPE - (36 - 9 * Math.PI), 0.005);
 
   // Undo takes the sweep away again, and the model is empty.
   await page.getByTestId('undo-button').click();

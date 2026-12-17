@@ -147,7 +147,8 @@ export type KernelOp =
   /** Revolves one region about an axis (model coordinates) by `angle` radians. */
   | { readonly op: 'revolve'; readonly frame: PlaneFrame; readonly region: ProfileRegion; readonly axisOrigin: V3; readonly axisDir: V3; readonly angle: number }
   /** Combines inputs[0] with inputs[1]. Binary: chain several for more bodies. */
-  | { readonly op: 'boolean'; readonly kind: BooleanKind }
+  /** `unify` (fuse only): a join merges the faces of one plane. Absent or true: merged. False: kept apart, as before (tests use it to make older files). */
+  | { readonly op: 'boolean'; readonly kind: BooleanKind; readonly unify?: boolean }
   | { readonly op: 'fillet'; readonly radius: number; readonly edges: readonly SubshapeAddr[] }
   | { readonly op: 'chamfer'; readonly distance: number; readonly edges: readonly SubshapeAddr[] }
   /** Removes `openFaces` and offsets the rest inward by `thickness`. */

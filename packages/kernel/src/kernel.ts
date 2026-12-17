@@ -3,6 +3,7 @@
  * decoded history. Handles returned to the caller are owned by the caller, who must release them.
  * Everything created on the way is released before the call returns, on success or failure.
  */
+import { composeHistory } from './history-compose.js';
 import { OcctAdapter, type Handle, type RawEvolution } from './occt/adapter.js';
 import { KernelError, likelyCauseFor, type KernelReason } from './errors.js';
 import { decodeHistory, type DecodedHistory } from './history.js';
@@ -54,6 +55,12 @@ export class Scope {
     this.#owned.delete(h);
     this.#kept.add(h);
     return h;
+  }
+
+  /** Releases a handle that was kept for the caller, once this scope no longer needs it (an intermediate body). */
+  drop(h: Handle): void {
+    this.#kept.delete(h);
+    this.#occt.release(h);
   }
 
   close(succeeded: boolean): void {
@@ -317,10 +324,19 @@ export class Kernel {
 
   // ---- booleans, edge features, shell -------------------------------------------------------
 
-  /** A boolean of two bodies. `keep` false leaves the result owned by the scope (an intermediate of a larger operation). */
-  boolean(op: 'fuse' | 'cut' | 'intersect', a: Handle, b: Handle, s: Scope, keep = true): BodyResult {
+  /**
+   * A boolean of two bodies. `keep` false leaves the result owned by the scope (an intermediate of a larger operation).
+   * `unify` (a join of kept results only) merges the faces the join leaves in one plane.
+   */
+  boolean(op: 'fuse' | 'cut' | 'intersect', a: Handle, b: Handle, s: Scope, keep = true, unify = true): BodyResult {
     const raw = this.#occt.boolean(op, a, b);
-    return this.#finishBody(raw, [a, b], op, s, 'boolean', keep);
+    const body = this.#finishBody(raw, [a, b], op, s, 'boolean', keep);
+    if (op !== 'fuse' || !unify || !keep) return body;
+    // A join leaves the faces of the two bodies that lie in one plane as separate faces. Unify them (OCCT's
+    // unifySameDomain, with its history), and compose the two histories so each original face maps to the merged one.
+    const unified = this.#finishBody(this.#occt.unifyWithHistory(body.body), [body.body], 'unify', s, 'unify');
+    s.drop(body.body);
+    return { body: unified.body, history: composeHistory(body.history, unified.history) };
   }
 
   fillet(solid: Handle, edgePositions: readonly number[], radius: number, s: Scope): BodyResult {

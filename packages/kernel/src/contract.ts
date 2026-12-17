@@ -84,7 +84,12 @@ export type KernelOp =
   /** Move input 0 by a vector. Returns a new body. */
   | { op: 'translate'; x: number; y: number; z: number }
   /** Boolean of inputs 0 and 1. */
-  | { op: 'fuse' | 'cut' | 'intersect' }
+  /**
+   * `unify` (fuse only, default true): a join merges the faces of one plane (OCCT unifySameDomain), with its history.
+   * `unify: false` keeps the faces apart, as a join did before faces were merged; files saved then open with that.
+   */
+  | { op: 'fuse'; unify?: boolean }
+  | { op: 'cut' | 'intersect' }
   /** Fillet of edges of input 0. Every edge's input must be 0. */
   | { op: 'fillet'; radius: number; edges: SubshapeAddr[] }
   | { op: 'chamfer'; distance: number; edges: SubshapeAddr[] }

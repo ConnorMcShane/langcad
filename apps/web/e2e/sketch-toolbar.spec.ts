@@ -147,8 +147,17 @@ test('toolbar items are one tab stop, and the arrow keys move between them', asy
   await expect(page.getByTestId('sketch-tool-offset')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('sketch-tool-mirror')).toBeFocused();
+  // The Pattern group (P3-04f) sits beside Mirror: its main part, then its menu arrow, before Construction.
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('sketch-group-pattern-main')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('sketch-group-pattern-menu')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('sketch-tool-construction')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('sketch-group-pattern-menu')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('sketch-group-pattern-main')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByTestId('sketch-tool-mirror')).toBeFocused();
   await page.keyboard.press('ArrowLeft');

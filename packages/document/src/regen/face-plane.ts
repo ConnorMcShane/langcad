@@ -162,7 +162,8 @@ export function resolveFaceForSketch(ref: TopoRef, body: TrackedShape, xAxis?: W
   }
   if (found === undefined) {
     const pieces = faces.filter((i) => i.key.startsWith(ref.key + SPLIT_SEPARATOR));
-    if (pieces.length > 0) return { ok: false, code: 'FACE_AMBIGUOUS', message: FACE_MESSAGES.ambiguous };
+    const aliasPieces = [...body.aliases.keys()].some((k) => k.startsWith(ref.key + SPLIT_SEPARATOR));
+    if (pieces.length > 0 || aliasPieces) return { ok: false, code: 'FACE_AMBIGUOUS', message: FACE_MESSAGES.ambiguous };
     return { ok: false, code: 'FACE_LOST', message: FACE_MESSAGES.lost };
   }
   if (found.key === ref.key) {

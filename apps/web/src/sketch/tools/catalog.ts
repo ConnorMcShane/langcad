@@ -17,6 +17,8 @@ import { CornerTool } from './corner-tool';
 import { TrimTool } from './trim-tool';
 import { OffsetTool } from './offset-tool';
 import { MirrorTool } from './mirror-tool';
+import { PatternTool } from './pattern-tool';
+import { CircularPatternTool } from './circular-pattern-tool';
 import { PolygonTool, SlotTool } from './slot-polygon';
 import type { ToolContext, ToolKind, SketchTool } from './types';
 
@@ -34,6 +36,7 @@ export type ToolGroupId =
   | 'corner'
   | 'offset'
   | 'mirror'
+  | 'pattern'
   | 'dimension'
   | 'constraints';
 
@@ -52,6 +55,8 @@ export interface ToolGroupInfo {
   readonly section: ToolSection;
   /** Shows the current method's short name on the main button, not the group name: the tool itself, as in Onshape. */
   readonly showMethod?: boolean;
+  /** Shows a method menu even when the group has one method, so the menu can grow (the Pattern group). */
+  readonly menu?: boolean;
 }
 
 export interface ToolInfo {
@@ -86,6 +91,7 @@ export const TOOL_GROUPS: readonly ToolGroupInfo[] = [
   { id: 'corner', label: 'Fillet', section: 'modify', showMethod: true },
   { id: 'offset', label: 'Offset', section: 'modify' },
   { id: 'mirror', label: 'Mirror', section: 'modify' },
+  { id: 'pattern', label: 'Pattern', section: 'modify', menu: true },
   { id: 'construction', label: 'Construction', section: 'modify' },
   { id: 'dimension', label: 'Dimension', section: 'dimension' },
   { id: 'constraints', label: 'Constraints', section: 'constrain' },
@@ -107,6 +113,8 @@ export const TOOL_CATALOG: readonly ToolInfo[] = [
   { kind: 'trim', keywords: ['cut', 'erase', 'delete', 'remove', 'clip'], method: 'trim', label: 'Trim', short: 'Trim', key: 'e', shift: false, shortcut: 'E', group: 'modify', help: 'Remove a piece of a line, arc or circle, cut at the crossings with other geometry. Drag across several pieces to remove them all.' },
   { kind: 'offset', keywords: ['copy', 'parallel', 'distance', 'outline'], method: 'offset', label: 'Offset', short: 'Offset', key: 'o', shift: true, shortcut: 'Shift+O', group: 'offset', help: 'Copy a line, arc or closed outline at a distance you type, on the side the pointer is on. Click it, move to the side, type the distance (a number, a name or a formula) and press Enter. The copies follow the originals; one distance is edited for all of them.' },
   { kind: 'mirror', keywords: ['reflect', 'symmetric', 'flip'], label: 'Mirror', short: 'Mirror', key: 'm', shift: true, shortcut: 'Shift+M', group: 'mirror', help: 'Copy picked points, lines, circles and arcs across a line. Click the geometry (each click toggles it), press Enter, then click the line to mirror about. The copies stay symmetric with their originals.' },
+  { kind: 'patternLinear', method: 'linear', label: 'Linear pattern', short: 'Linear', key: 'p', shift: true, shortcut: 'Shift+P', group: 'pattern', keywords: ['array', 'repeat', 'copy', 'holes', 'row', 'grid', 'spacing', 'duplicate', 'step'], help: 'Copy picked points and circles in a row, in one or two directions. Click the holes (each click toggles one), press Enter, then choose the direction: click a line, or press H or V. Type the count (the original counts, so 5 makes four copies) and the spacing in mm; Count 2 and Spacing 2 add a second direction. Enter makes the pattern in one step; the count is fixed after Enter.' },
+  { kind: 'patternCircular', method: 'circular', label: 'Circular pattern', short: 'Circular', key: 'g', shift: true, shortcut: 'Shift+G', group: 'pattern', keywords: ['polar', 'ring', 'circle', 'bolt circle', 'radial', 'rotate', 'round', 'array', 'holes'], help: 'Copy picked points and circles round a centre point. Click the holes (each click toggles one), press Enter, click the centre point, then type the count (the original counts) and the angle in degrees: 360 for a full circle, less for part of one. Enter makes the pattern in one step; the count is fixed after Enter.' },
   { kind: 'fillet', keywords: ['round', 'radius', 'corner', 'blend', 'rounded'], method: 'fillet', label: 'Fillet', short: 'Fillet', key: 'f', shift: false, shortcut: 'F', group: 'corner', help: 'Round a corner, or several with one radius.' },
   { kind: 'chamfer', keywords: ['bevel', 'corner', 'cut corner'], method: 'chamfer', label: 'Chamfer', short: 'Chamfer', key: 'f', shift: true, shortcut: 'Shift+F', group: 'corner', help: 'Cut a corner straight, or several with one length.' },
   { kind: 'extend', keywords: ['lengthen', 'stretch', 'grow', 'extend'], method: 'extend', label: 'Extend', short: 'Extend', key: 'e', shift: true, shortcut: 'Shift+E', group: 'modify', help: 'Lengthen the end of a line or arc nearest the pointer, up to the next curve it meets.' },
@@ -165,6 +173,10 @@ export function createTool(kind: ToolKind, ctx: ToolContext): SketchTool {
       return new OffsetTool(ctx);
     case 'mirror':
       return new MirrorTool(ctx);
+    case 'patternLinear':
+      return new PatternTool(ctx);
+    case 'patternCircular':
+      return new CircularPatternTool(ctx);
     case 'extend':
       return new ExtendTool(ctx);
     case 'fillet':
