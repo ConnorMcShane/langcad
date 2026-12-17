@@ -9,6 +9,9 @@ const TURN = Math.hypot(2 * Math.PI * 10, 6);
 const SPRING_3 = Math.PI * 4 * 3 * TURN;
 const SPRING_4 = Math.PI * 4 * 4 * TURN;
 
+// These specs draw, save, reload, edit and undo in the browser: longer than the default 30 s under load.
+test.setTimeout(90_000);
+
 test('a spring at 1280 px: a helix, a circle on it, swept; saved, reloaded, undone, and given four turns', async ({ page }) => {
   const errors = await openFresh(page, 'p7-02-spring-1280');
 

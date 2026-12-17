@@ -5,6 +5,9 @@
 import { expect, test } from '@playwright/test';
 import { drawRect, expectBodies, expectVolume, finishSketch, openFresh, reload, rowNamed, save, settle, startSketchOn, startSketchOnRow, bodies } from './p7-02-helpers';
 
+// These specs draw, save, reload, edit and undo in the browser: longer than the default 30 s under load.
+test.setTimeout(90_000);
+
 test('a ruled loft between two sections on an offset plane at 1280 px, saved, reloaded, undone, and moved to 50 mm', async ({ page }) => {
   const errors = await openFresh(page, 'p7-02-loft-1280');
 

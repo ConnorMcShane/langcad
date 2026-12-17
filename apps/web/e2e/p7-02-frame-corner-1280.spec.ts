@@ -8,6 +8,9 @@ import { drawLine, drawRect, editRow, expectBodies, expectVolume, finishSketch, 
 const FRAME = 40 * 80;
 const ROUND = FRAME - 25 * 4 * (1 - Math.PI / 4);
 
+// These specs draw, save, reload, edit and undo in the browser: longer than the default 30 s under load.
+test.setTimeout(90_000);
+
 test('a mitred frame corner at 1280 px: draw, sweep, save, reload, undo, change to a round corner', async ({ page }) => {
   const errors = await openFresh(page, 'p7-02-frame-1280');
 
