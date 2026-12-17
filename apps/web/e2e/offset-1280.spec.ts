@@ -229,8 +229,8 @@ test('offset with a named distance: the copy follows the parameter, and the para
   // The parameter changes to 8 mm: the copies move, the square stays.
   await page.getByTestId('param-expr-gap').fill('8 mm');
   await page.getByTestId('param-expr-gap').press('Enter');
-  await expect.poll(() => volume(page)).toBeGreaterThan(0);
-  expectVolume(await volume(page), 10 * (1600 - 576));
+  // The regeneration is asynchronous: poll until the volume is the 8 mm one.
+  await expect.poll(async () => Math.abs((await volume(page)) - 10 * (1600 - 576)) / (10 * (1600 - 576))).toBeLessThan(0.001);
   expect(errors).toEqual([]);
 });
 
@@ -250,8 +250,8 @@ test('offset of a hole: the circle of radius 5 outwards 2 mm has the same centre
   expect(centres.size).toBe(2);
   const pts = (await snapshot(page))!.entities.filter((e) => e.kind === 'point');
   const at = cs.map((c) => pts.find((p) => p.id === c.center)!);
-  expect(at[0]!.x).toBeCloseTo(at[1]!.x, 6);
-  expect(at[0]!.y).toBeCloseTo(at[1]!.y, 6);
+  expect(at[0]!.x!).toBeCloseTo(at[1]!.x!, 6);
+  expect(at[0]!.y!).toBeCloseTo(at[1]!.y!, 6);
 
   // The one distance is edited to 3 mm: the copy becomes radius 8, the hole stays 5.
   const off = (await offsetOf(page))!;
