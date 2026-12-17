@@ -348,9 +348,10 @@ test.describe('sketch path with real input', () => {
       const from = await planePx(page, { x: 30, y: 20 });
       const to = await planePx(page, { x: 40, y: 28 });
       await dragPx(page, from, to);
-      // The right side is vertical, so the corner slides along it: y follows the pointer, x stays at 30.
+      // The rectangle has no sizes and no fixed corner, so the corner reaches the pointer: x 40 and y 28 (within a snap step).
       await expect.poll(async () => (await ents(page)).find((e) => e.id === corner.id)!.y).toBeGreaterThan(26);
-      expect((await ents(page)).find((e) => e.id === corner.id)!.x).toBeCloseTo(30, 1);
+      expect((await ents(page)).find((e) => e.id === corner.id)!.x).toBeCloseTo(40, 0);
+      expect((await ents(page)).find((e) => e.id === corner.id)!.y).toBeCloseTo(28, 0);
       await expect.poll(async () => (await page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot()!.pending))).toBe(0);
       await shot(page, '07-drag-corner', 'dark');
       await page.keyboard.press('Control+z');

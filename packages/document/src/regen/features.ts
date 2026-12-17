@@ -8,6 +8,8 @@ import { isKernelFailure, type Bounds, type BooleanKind, type KernelOp, type Ker
 import { describeConstraint, conflictSentence, technicalDetail, TIME_LIMIT_SENTENCE, TOO_SLOW_SENTENCE, SOLVER_STOPPED_SENTENCE, unsolvedSentence } from './sketch-messages';
 import { isSketchSolverFailure, isSketchUnsupported, type SolveOptions, type SolveRequest, type SolveResult, type SolverConstraintKind, type SolverEntity, type SolverConstraint } from '../contracts/solver';
 import { canonicalJson } from '../core/canonical';
+import { buildGraph, findCycles } from '../graph/graph';
+import { evaluateParameters } from './parameter-values';
 import { curvesFromSolved, detectProfiles, regionKey, sortedUnique, type DetectedRegion, type DetectedLoop, type LoopPiece, type ProfileAnalysis, type ProfileIssue } from '../sketch/profiles';
 import { resolveRef, trackShape, type ResolveOptions, type TrackedShape } from '../provenance/provenance';
 import type {
@@ -675,32 +677,54 @@ export function offsetParts(
   return { entities: helpers, constraints: out };
 }
 
-export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Outcome> {
-  const frame = planeFrame(f.plane, ctx);
-  const entities: SolverEntity[] = [...f.entities];
-  // The helper entities of offsets (ADR-013) are solver-only: they are not the sketch's curves, so profiles ignore them.
+/**
+ * The solver's request for a sketch: its entities and enabled constraints, with the helper entities and constraints of its
+ * offsets (ADR-013) and every size read from `values`. The helper entities are solver-only: they are not the sketch's
+ * curves, so profiles ignore them. The regenerator and a drag both build the request here, so a drag solves what the
+ * document solves.
+ */
+export function solveRequestOf(name: string, sketchEntities: SketchFeature['entities'], sketchConstraints: SketchFeature['constraints'], values: Env): { request: SolveRequest; helperIds: Set<Id> } {
+  const entities: SolverEntity[] = [...sketchEntities];
   const helperIds = new Set<Id>();
   const constraints: SolverConstraint[] = [];
-  for (const c of f.constraints) {
+  for (const c of sketchConstraints) {
     if (!c.enabled) continue;
     try {
       if (c.constraint.kind === 'offset') {
-        const parts = offsetParts(c.id, c.constraint, entities, f.constraints, ctx.values);
+        const parts = offsetParts(c.id, c.constraint, entities, sketchConstraints, values);
         entities.push(...parts.entities);
         for (const h of parts.entities) helperIds.add(h.id);
         constraints.push(...parts.constraints);
         continue;
       }
-      constraints.push({ id: c.id, constraint: withDerivedInternal(toSolverKind(c.constraint, ctx.values), entities) });
+      constraints.push({ id: c.id, constraint: withDerivedInternal(toSolverKind(c.constraint, values), entities) });
     } catch (err) {
       if (err instanceof ExpressionError) {
         // Named by the sketch, not by the constraint's internal id: the user sees the sketch's name and the size's words.
-        throw new FeatureFailure({ state: 'error', code: err.code, message: `${f.name}: ${err.message}`, span: err.span, constraintIds: [c.id] });
+        throw new FeatureFailure({ state: 'error', code: err.code, message: `${name}: ${err.message}`, span: err.span, constraintIds: [c.id] });
       }
       throw err;
     }
   }
-  const request: SolveRequest = { entities, constraints };
+  return { request: { entities, constraints }, helperIds };
+}
+
+/** The request a drag of a sketch solves, built as the regenerator builds it, with the sizes of the document's parameters. */
+export function sketchSolveRequest(doc: ModelDocument, sketch: { name: string; entities: SketchFeature['entities']; constraints: SketchFeature['constraints'] }): SolveRequest {
+  const graph = buildGraph(doc);
+  const cycles = findCycles(graph);
+  const cyclic = new Set(cycles.flat());
+  const cycleOf = new Map<string, string[]>();
+  for (const c of cycles) for (const n of c) cycleOf.set(n, c);
+  const pv = evaluateParameters(doc, graph, cyclic, cycleOf);
+  return solveRequestOf(sketch.name, sketch.entities, sketch.constraints, pv.env).request;
+}
+
+export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Outcome> {
+  const frame = planeFrame(f.plane, ctx);
+  const { request, helperIds } = solveRequestOf(f.name, f.entities, f.constraints, ctx.values);
+  const entities: SolverEntity[] = [...request.entities];
+  const constraints: SolverConstraint[] = [...request.constraints];
   // Plain names for the messages: what each constraint and entity is, from the request the solver sees.
   const described = new Map(constraints.map((c) => [c.id, describeConstraint(c.constraint)]));
   const describe = (id: string): string => described.get(id) ?? 'a constraint';
