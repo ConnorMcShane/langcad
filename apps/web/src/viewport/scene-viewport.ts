@@ -191,6 +191,8 @@ export class SceneViewport {
     return { ...this.lastDepths, item };
   }
 
+  private planeClick: ((featureId: string) => boolean) | null = null;
+
   /** The view before the last dialog move, and where that move took it. Null when none is pending. */
   private dialogView: { from: OrbitState; to: OrbitState } | null = null;
   private readonly scratchForward = new Vector3();
@@ -288,6 +290,8 @@ export class SceneViewport {
       click: (x, y, additive) => {
         const item = this.pickAt(x, y);
         const s = this.store.getState();
+        // A dialog that is picking takes a click on an offset plane as the plane it asked for (a mirror's plane), if it can.
+        if (item?.kind === 'offsetPlane' && s.pickKind !== null && this.planeClick?.(item.featureId)) return;
         // A dialog that waits for picks adds to the selection, and only items of the kind it asked for.
         if (s.pickKind !== null) {
           // Picks go to the dialog, and only on the input body: the result has its own topology.
@@ -450,6 +454,14 @@ export class SceneViewport {
   /** Schedules a frame. Overlays call this after their content changes. */
   invalidateFrame(): void {
     this.invalidate();
+  }
+
+  /**
+   * Takes a click on an offset plane while a dialog is picking: returns true when the dialog took it (see ViewportPane).
+   * Pass null to detach.
+   */
+  setPlaneClickHandler(fn: ((featureId: string) => boolean) | null): void {
+    this.planeClick = fn;
   }
 
   /** Lets offset planes take a pick from an origin plane behind them. Pass null to detach. */

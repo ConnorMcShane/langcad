@@ -172,3 +172,18 @@ describe('angled reference planes', () => {
     expect(state?.state === 'error' ? state.message : '').toContain('no reference axis feature yet');
   });
 });
+
+describe('angled plane edits', () => {
+  it('an angled plane is added and its angle changed by the edit API, and an axis after the plane is refused', async () => {
+    const { addOffsetPlane, angledPlaneFeature, setReferencePlaneSpec } = await import('../src');
+    const base = emptyPart();
+    const plane = angledPlaneFeature('turn', 'Turn', TOP, { kind: 'originAxis', axis: 'X' }, '45 deg');
+    const added = addOffsetPlane(base, plane);
+    expect(added.features.map((f) => f.id)).toEqual(['turn']);
+    const changed = setReferencePlaneSpec(added, 'turn', { method: 'angle', base: TOP, axis: { kind: 'originAxis', axis: 'X' }, angle: { expr: '30 deg' } });
+    const run = await newRegen().regenerate(changed, { generation: 1 });
+    expect(frameOf(run).normal[1]).toBeCloseTo(-0.5, 9);
+    // An edge of a body that comes later is refused before the plane is made.
+    expect(() => addOffsetPlane(base, angledPlaneFeature('turn', 'Turn', TOP, { kind: 'edge', edge: { featureId: 'later', type: 'edge', key: 'k', fingerprint: {} as never, cardinality: 'one' } }, '45 deg'))).toThrow(/would come before/);
+  });
+});

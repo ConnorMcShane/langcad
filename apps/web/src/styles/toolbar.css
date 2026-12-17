@@ -256,6 +256,14 @@
 }
 
 /* The plane dialog's pick button: a full-width button under its base list. */
+.dialog-box .plane-methods {
+  display: flex;
+  gap: 6px;
+}
+.dialog-box .plane-methods .btn[aria-pressed='true'] {
+  border-color: var(--accent, #4f9dde);
+  font-weight: 600;
+}
 .dialog-box .plane-pick {
   margin-top: 6px;
   align-self: flex-start;
