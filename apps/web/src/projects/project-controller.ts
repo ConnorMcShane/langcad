@@ -176,6 +176,9 @@ function seenKey(projectId: string, copyId: string): string {
   return `${projectId}:${copyId}`;
 }
 
+/** The timestamp given to the model text when only its checksum is compared. The checksum does not read it. */
+const CHECKSUM_TIMESTAMP = '1970-01-01T00:00:00.000Z';
+
 export class ProjectController {
   readonly store: ProjectStore;
 
@@ -185,6 +188,8 @@ export class ProjectController {
   private baseline = -1;
   /** The checksum of the saved project file, so that copies of saved content are not offered. Null when there is no file to compare. */
   private savedChecksum: string | null = null;
+  /** The last model text checksummed by modelChecksum, and its checksum (see there). */
+  private checksumMemo: { readonly text: string; readonly checksum: string } | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private started: Promise<void> | null = null;
   private noticeSeq = 0;
@@ -1314,10 +1319,18 @@ export class ProjectController {
     return this.deps.modelling.documentSource().serialize(this.nowIso());
   }
 
-  /** The checksum of what the model shows now: the canonical checksum that the saved file carries. */
+  /**
+   * The checksum of what the model shows now: the canonical checksum that the saved file carries. The checksum is a function
+   * of the document alone, so the serialised text (with a fixed timestamp) is the key: an unchanged model is not parsed and
+   * checksummed again. Equal text is the same document, so the remembered checksum can never be stale.
+   */
   private modelChecksum(): string {
-    const parsed = readProjectText(this.currentText());
-    return parsed.ok ? parsed.value.checksum : '';
+    const text = this.deps.modelling.documentSource().serialize(CHECKSUM_TIMESTAMP);
+    if (this.checksumMemo === null || this.checksumMemo.text !== text) {
+      const parsed = readProjectText(text);
+      this.checksumMemo = { text, checksum: parsed.ok ? parsed.value.checksum : '' };
+    }
+    return this.checksumMemo.checksum;
   }
 
   /**
