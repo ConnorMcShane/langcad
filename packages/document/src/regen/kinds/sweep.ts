@@ -136,7 +136,7 @@ export function sweepPathOf(f: SweepFeature, ctx: EvalContext): SweepPathSpec {
     if (!h || h.kind !== 'helix') throw fail('PATH_NOT_HELIX', `${owner}: its path is not a helix any more. Pick a helix feature.`);
     return { kind: 'helix', ...helixSpec(h, ctx) };
   }
-  if (p.kind === 'edges') throw fail('PATH_EDGES', `${owner}: a path made of body edges is not built yet. Use sketch curves or a helix.`);
+  if (p.kind === 'edges') throw fail('PATH_EDGES', `${owner}: a sweep cannot follow body edges yet. Choose sketch curves or a helix for the path.`);
   const feature = ctx.features.get(p.sketchId);
   const out = ctx.upstream(p.sketchId)?.sketch;
   if (!feature || feature.kind !== 'sketch' || !out) throw fail('PATH_LOST', `${owner}: the sketch of its path is not in the model any more.`);

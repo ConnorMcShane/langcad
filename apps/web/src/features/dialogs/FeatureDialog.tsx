@@ -70,7 +70,7 @@ import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
 import { bodyCatalog } from '../../viewport/body-catalog';
 import { defaultRegion } from '../../sketch-regions/finished-sketch';
-import { closeFeatureDialog, pickKindOf, setListPicker, type ListItem, type ListPickResult } from './dialog-session';
+import { closeFeatureDialog, pickKindOf, setDialogPickKind, setListPicker, type ListItem, type ListPickResult } from './dialog-session';
 import { FieldShell, ScalarField, TextField, bodyName } from './fields';
 import { axisLinesOf, axisWorldSegment, showSegment, type AxisLine } from './axis-highlight';
 import type { TopoPick } from '../../model/selection';
@@ -243,6 +243,17 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   const [resultView, setResultView] = useState(repeatKind && repeatHasWork(session.initial));
   const showResult = pick ? resultView : true;
   const dialogPicks = useWorkspace((s) => s.dialogPicks);
+  // A helix that starts on a circular edge (P7-02b): the view picks edges while this is on, and the last edge picked is the start.
+  const [helixEdgePick, setHelixEdgePick] = useState(false);
+  useEffect(() => {
+    if (!helixEdgePick || draft.kind !== 'helix') return;
+    const edge = [...dialogPicks].reverse().find((p) => p.kind === 'edge');
+    if (!edge) return;
+    const ref = modelling.inputTopoRef(edge.bodyId, 'edge', edge.key);
+    setHelixEdgePick(false);
+    setDialogPickKind(null);
+    if (ref) update({ startEdge: ref } as Partial<FeatureDraft>);
+  }, [dialogPicks, helixEdgePick, draft.kind]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seq = useRef(0);
   const titleId = 'dialog-title';
@@ -603,7 +614,22 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
           <LoftFields draft={draft} update={update as (p: Partial<LoftDraft>) => void} errors={attempted ? errors : {}} doc={doc} sketches={sketches} bodies={bodies} />
         ) : null}
         {draft.kind === 'helix' ? (
-          <HelixFields draft={draft} update={update as (p: Partial<HelixDraft>) => void} errors={attempted ? errors : {}} env={env} />
+          <HelixFields
+            draft={draft}
+            update={update as (p: Partial<HelixDraft>) => void}
+            errors={attempted ? errors : {}}
+            env={env}
+            edgePicking={helixEdgePick}
+            onPickEdge={() => {
+              setHelixEdgePick(true);
+              setDialogPickKind('edge');
+            }}
+            onCancelEdge={() => {
+              setHelixEdgePick(false);
+              setDialogPickKind(null);
+            }}
+            onClearEdge={() => update({ startEdge: undefined } as Partial<FeatureDraft>)}
+          />
         ) : null}
         {draft.kind === 'fillet' || draft.kind === 'chamfer' ? (
           <>

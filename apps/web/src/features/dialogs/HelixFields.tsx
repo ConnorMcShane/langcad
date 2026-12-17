@@ -12,11 +12,16 @@ interface HelixFieldsProps {
   readonly update: (p: Partial<HelixDraft>) => void;
   readonly errors: FieldErrors;
   readonly env: ReturnType<typeof envFromValues>;
+  /** A helix starts on a circular edge picked in the view (P7-02b): the view's edge pick is on while `edgePicking` is set. */
+  readonly edgePicking?: boolean;
+  readonly onPickEdge?: () => void;
+  readonly onCancelEdge?: () => void;
+  readonly onClearEdge?: () => void;
 }
 
 const AXES: HelixDraft['axis'][] = ['X', 'Y', 'Z'];
 
-export function HelixFields({ draft, update, errors, env }: HelixFieldsProps) {
+export function HelixFields({ draft, update, errors, env, edgePicking = false, onPickEdge, onCancelEdge, onClearEdge }: HelixFieldsProps) {
   const sizeIsTurns = draft.sizeKind === 'turns';
   const onEdge = draft.startEdge !== undefined;
   return (
@@ -24,9 +29,27 @@ export function HelixFields({ draft, update, errors, env }: HelixFieldsProps) {
       <fieldset className="dialog-fieldset">
         <legend>Start</legend>
         {onEdge ? (
-          <p className="field-note" data-testid="helix-edge-note">
-            This helix starts on the circular edge stored in it. Its radius and axis come from that edge.
-          </p>
+          <>
+            <p className="field-note" data-testid="helix-edge-note">
+              This helix starts on the circular edge stored in it. Its radius and axis come from that edge.
+            </p>
+            {onClearEdge ? (
+              <button type="button" className="btn btn-quiet" data-testid="helix-use-axis" onClick={onClearEdge}>
+                Start from an axis and radius instead
+              </button>
+            ) : null}
+          </>
+        ) : edgePicking ? (
+          <>
+            <p className="field-hint" data-testid="helix-edge-hint">
+              Click a circular edge of a body in the view. Its centre, axis and radius become the helix start.
+            </p>
+            {onCancelEdge ? (
+              <button type="button" className="btn btn-quiet" onClick={onCancelEdge}>
+                Stop picking
+              </button>
+            ) : null}
+          </>
         ) : (
           <>
             <FieldShell id="field-axis" label="Axis (through the origin)" error={errors.radius}>
@@ -39,6 +62,11 @@ export function HelixFields({ draft, update, errors, env }: HelixFieldsProps) {
               </select>
             </FieldShell>
             <ScalarField label="Radius" testId="field-radius" text={draft.radius} dim={LENGTH} env={env} error={errors.radius} onChange={(v) => update({ radius: v })} />
+            {onPickEdge ? (
+              <button type="button" className="btn btn-quiet" data-testid="helix-pick-edge" onClick={onPickEdge}>
+                Start on a circular edge in the view
+              </button>
+            ) : null}
           </>
         )}
       </fieldset>

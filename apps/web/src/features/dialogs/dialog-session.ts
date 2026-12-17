@@ -23,6 +23,11 @@ export function pickKindOf(kind: string): PickKind | null {
 export function setDialogPickKind(kind: PickKind | null): void {
   const s = workspaceStore.getState();
   if (kind === null) {
+    // Stopping the pick gives the viewport its selection back, as the doc above says.
+    if (savedFilter) {
+      workspaceStore.setState({ selectionFilter: savedFilter });
+      savedFilter = null;
+    }
     s.setPickKind(null);
     s.setDialogPicks([]);
     return;

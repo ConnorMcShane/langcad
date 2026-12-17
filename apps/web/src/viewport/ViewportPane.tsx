@@ -22,6 +22,7 @@ import { SceneViewport } from './scene-viewport';
 import { sectionPlaneFor } from './section-settings';
 import { attachViewport, detachViewport } from './viewport-registry';
 import { attachRegionView } from './sketch-regions-view';
+import { helixPoints } from '@cad/document';
 import { attachPlaneView } from './reference-planes-view';
 import { attachHelixView } from './helix-view';
 import { planeVisibility } from '../modelling/plane-visibility';
@@ -119,7 +120,9 @@ export function ViewportPane() {
     attachViewport(vp);
     sketchMode.attach(vp, host);
     const canvas = host.querySelector('canvas');
-    const detachRegions = canvas ? attachRegionView(vp, canvas, regionsStore) : () => undefined;
+    const detachRegions = canvas
+      ? attachRegionView(vp, canvas, regionsStore, () => [...modelling.store.getState().helices].map(([id, curve]) => ({ id, points: helixPoints(curve) })))
+      : () => undefined;
     const detachPlanes = canvas ? attachPlaneView(vp, canvas, modelling.store, planeVisibility, workspaceStore) : () => undefined;
     const detachHelices = attachHelixView(vp, modelling.store, workspaceStore);
     const detachPoints = canvas ? attachPointView(vp, canvas, pointPickStore, regionsStore) : () => undefined;

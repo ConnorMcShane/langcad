@@ -2,7 +2,10 @@
 // orientation, an optional twist, and the operation. The path is filled from the sketch's curves or a helix row of the feature
 // list; the profile is clicked in the view, as an extrude's is.
 
+import { useCallback, useState } from 'react';
 import type { SweepDraft, SweepPathMode } from '../../modelling/sweep-forms';
+import { useCurvePick } from '../../sketch-regions';
+import type { CurveTarget } from '../../sketch-regions/curve-pick';
 import type { FieldErrors } from '../../modelling/feature-forms';
 import { modelling } from '../../modelling/runtime';
 import type { Feature, Id } from '@cad/document';
@@ -51,6 +54,18 @@ export function SweepFields({ draft, update, errors, doc, sketches, bodies }: Sw
     update({ curves: next });
   };
   const removeCurve = (index: number) => update({ curves: draft.curves.filter((_, i) => i !== index) });
+  // A path picked in the view (P7-02b): a click on a sketch curve takes its connected chain, a click on a helix takes it.
+  // The pick is on only while the path is being picked, so a click on a profile is still a profile pick.
+  const [picking, setPicking] = useState(false);
+  const onPathPick = useCallback(
+    (t: CurveTarget) => {
+      if (t.kind === 'sketch') update({ pathMode: 'curves', pathSketch: t.sketchId, curves: [...t.chain], helix: '', edges: [] });
+      else update({ pathMode: 'helix', helix: t.helixId, pathSketch: '', curves: [], edges: [] });
+      setPicking(false);
+    },
+    [update],
+  );
+  useCurvePick(picking ? onPathPick : null);
 
   return (
     <>
@@ -66,6 +81,17 @@ export function SweepFields({ draft, update, errors, doc, sketches, bodies }: Sw
             </label>
           ))}
         </div>
+
+        <div className="op-row">
+          <button type="button" className="btn btn-quiet" data-testid="pick-path" aria-pressed={picking} onClick={() => setPicking((p) => !p)}>
+            {picking ? 'Stop picking' : 'Pick the path in the view'}
+          </button>
+        </div>
+        {picking ? (
+          <p className="field-hint" data-testid="pick-path-hint">
+            Click a sketch curve (its connected chain is taken) or a helix in the view.
+          </p>
+        ) : null}
 
         {draft.pathMode === 'curves' ? (
           <div data-testid="path-curves-panel">
@@ -119,7 +145,7 @@ export function SweepFields({ draft, update, errors, doc, sketches, bodies }: Sw
 
         {draft.pathMode === 'edges' ? (
           <p className="field-note" data-testid="path-edges-note">
-            This sweep follows edges of the body. Edge paths are not built yet, so it cannot regenerate. Choose sketch curves or a helix.
+            This sweep follows edges of the body. A sweep cannot follow body edges yet, so it cannot rebuild. Choose sketch curves or a helix.
           </p>
         ) : null}
         {errors.path && draft.pathMode === 'curves' ? (

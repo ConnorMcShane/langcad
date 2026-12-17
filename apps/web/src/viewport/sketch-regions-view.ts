@@ -4,6 +4,7 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, Path, Shape, ShapeGeometry, Vector2, Vector3 } from 'three';
 import type { SceneViewport } from './scene-viewport';
 import { pickRegion, type DisplaySketch } from '../sketch-regions/finished-sketch';
+import { pickPathTarget, type HelixPolyline } from '../sketch-regions/curve-pick';
 import type { RegionsStore } from '../sketch-regions/regions-store';
 import type { Id } from '../sketch/model/types';
 
@@ -37,7 +38,10 @@ function disposeGroup(group: Group): void {
 }
 
 /** Attaches the view to a viewport. Returns a disposer that removes the overlay and the listeners. */
-export function attachRegionView(viewport: SceneViewport, canvas: HTMLCanvasElement, regions: RegionsStore): () => void {
+/**
+ * `helicesOf` gives the helices a path pick can hit (their points in model millimetres); it is read on each click.
+ */
+export function attachRegionView(viewport: SceneViewport, canvas: HTMLCanvasElement, regions: RegionsStore, helicesOf: () => readonly HelixPolyline[] = () => []): () => void {
   const group = new Group();
   group.name = 'finished-sketches';
   const regionMeshes: RegionMesh[] = [];
@@ -149,6 +153,18 @@ export function attachRegionView(viewport: SceneViewport, canvas: HTMLCanvasElem
   };
   const onDown = (e: PointerEvent) => {
     const s = regions.getState();
+    // A path pick (P7-02b) takes a curve or a helix first, so a click on a curve is not a region click. A click that hits
+    // nothing falls through to the region pick.
+    if (e.button === 0 && s.curvePick.active && s.curvePick.toggle && !viewport.hasViewportPick()) {
+      const rect = canvas.getBoundingClientRect();
+      const ray = viewport.rayAt(e.clientX - rect.left, e.clientY - rect.top);
+      const hit = pickPathTarget(s.sketches.filter((d) => !s.hidden.has(d.sketchId)), helicesOf(), ray.origin, ray.direction);
+      if (hit) {
+        s.curvePick.toggle(hit);
+        e.stopImmediatePropagation();
+        return;
+      }
+    }
     if (!s.pick.active || e.button !== 0 || !s.pick.toggle || viewport.hasViewportPick()) return;
     const hit = pick(e);
     if (!hit) return;
