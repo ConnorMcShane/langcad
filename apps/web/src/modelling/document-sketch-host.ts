@@ -679,7 +679,9 @@ export class DocumentSketchHost implements SketchHost {
         newest.resolve({ status: 'rejected', error: fail.message });
       }
       this.current = this.fold();
-      this.rev++;
+      // Another pass is needed only when an edit was removed. Without one the same model would be sent again and refused again,
+      // without end, so the pass stops here and the refusal stays on screen.
+      if (newest) this.rev++;
       this.notify();
       return;
     }

@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-17 09:24
+Updated: 2026-12-17 09:40
 
 ## Releases
 
@@ -69,6 +69,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-17 04:12 | Measure distances, areas, diameters and angles; 3MF export for 3D printing |
 | 2026-12-17 08:26 | Measure shows its results at once, joined blocks get one clean face, and the angled plane dialog starts with an axis that fits |
 | 2026-12-17 08:42 | One clean face on joined blocks taken back out: it broke some older parts |
+| 2026-12-17 09:32 | A sketch with contradicting sizes no longer freezes the app, and opening a file no longer shows unsaved changes |
 
 ## Features
 

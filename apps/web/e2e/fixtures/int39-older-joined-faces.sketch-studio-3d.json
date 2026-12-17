@@ -1,0 +1,1073 @@
+{
+  "format": "sketch-studio.project",
+  "formatVersion": 1,
+  "schemaVersion": 1,
+  "savedAt": "2026-12-17T08:28:36.674Z",
+  "checksum": "5c9824903882b146e03e6ab4829351045a7e908e7b575ae4d0ca5320ad14267e",
+  "document": {
+    "format": "sketch-studio.document",
+    "schemaVersion": 1,
+    "id": "98bcd03d-46a6-4e1f-a7c2-f59efb259d63",
+    "name": "Untitled part",
+    "displayLengthUnit": "mm",
+    "parameters": [],
+    "features": [
+      {
+        "id": "sk_mxrarn9pv8gd",
+        "kind": "sketch",
+        "name": "Sketch 1",
+        "suppressed": false,
+        "plane": {
+          "kind": "origin",
+          "plane": "XY"
+        },
+        "entities": [
+          {
+            "id": "p1",
+            "kind": "point",
+            "x": -30,
+            "y": -30
+          },
+          {
+            "id": "p2",
+            "kind": "point",
+            "x": 0,
+            "y": -30
+          },
+          {
+            "id": "p3",
+            "kind": "point",
+            "x": 0,
+            "y": -30
+          },
+          {
+            "id": "p4",
+            "kind": "point",
+            "x": 0,
+            "y": 30
+          },
+          {
+            "id": "p5",
+            "kind": "point",
+            "x": 0,
+            "y": 30
+          },
+          {
+            "id": "p6",
+            "kind": "point",
+            "x": -30,
+            "y": 30
+          },
+          {
+            "id": "p7",
+            "kind": "point",
+            "x": -30,
+            "y": 30
+          },
+          {
+            "id": "p8",
+            "kind": "point",
+            "x": -30,
+            "y": -30
+          },
+          {
+            "id": "l9",
+            "kind": "line",
+            "start": "p1",
+            "end": "p2"
+          },
+          {
+            "id": "l10",
+            "kind": "line",
+            "start": "p3",
+            "end": "p4"
+          },
+          {
+            "id": "l11",
+            "kind": "line",
+            "start": "p5",
+            "end": "p6"
+          },
+          {
+            "id": "l12",
+            "kind": "line",
+            "start": "p7",
+            "end": "p8"
+          }
+        ],
+        "constraints": [
+          {
+            "id": "k13",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p2",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p3",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k14",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p4",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p5",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k15",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p6",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p7",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k16",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p8",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p1",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k17",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontal",
+              "line": "l9"
+            }
+          },
+          {
+            "id": "k18",
+            "enabled": true,
+            "constraint": {
+              "kind": "vertical",
+              "line": "l10"
+            }
+          },
+          {
+            "id": "k19",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontal",
+              "line": "l11"
+            }
+          },
+          {
+            "id": "k20",
+            "enabled": true,
+            "constraint": {
+              "kind": "vertical",
+              "line": "l12"
+            }
+          }
+        ]
+      },
+      {
+        "id": "extrude_h9tr7o",
+        "name": "Extrude 1",
+        "kind": "extrude",
+        "suppressed": false,
+        "profiles": [
+          {
+            "sketchId": "sk_mxrarn9pv8gd",
+            "outer": [
+              "l10",
+              "l11",
+              "l12",
+              "l9"
+            ],
+            "holes": []
+          }
+        ],
+        "direction": {
+          "kind": "oneSide",
+          "flip": false
+        },
+        "extent": {
+          "kind": "blind",
+          "distance": {
+            "expr": "10 mm"
+          }
+        },
+        "operation": "newBody"
+      },
+      {
+        "id": "sk_mxrarpyt23wi",
+        "kind": "sketch",
+        "name": "Sketch 2",
+        "suppressed": false,
+        "plane": {
+          "kind": "origin",
+          "plane": "XY"
+        },
+        "entities": [
+          {
+            "id": "p1",
+            "kind": "point",
+            "x": 0,
+            "y": -30
+          },
+          {
+            "id": "p2",
+            "kind": "point",
+            "x": 30,
+            "y": -30
+          },
+          {
+            "id": "p3",
+            "kind": "point",
+            "x": 30,
+            "y": -30
+          },
+          {
+            "id": "p4",
+            "kind": "point",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "p5",
+            "kind": "point",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "p6",
+            "kind": "point",
+            "x": 0,
+            "y": 30
+          },
+          {
+            "id": "p7",
+            "kind": "point",
+            "x": 0,
+            "y": 30
+          },
+          {
+            "id": "p8",
+            "kind": "point",
+            "x": 0,
+            "y": -30
+          },
+          {
+            "id": "l9",
+            "kind": "line",
+            "start": "p1",
+            "end": "p2"
+          },
+          {
+            "id": "l10",
+            "kind": "line",
+            "start": "p3",
+            "end": "p4"
+          },
+          {
+            "id": "l11",
+            "kind": "line",
+            "start": "p5",
+            "end": "p6"
+          },
+          {
+            "id": "l12",
+            "kind": "line",
+            "start": "p7",
+            "end": "p8"
+          }
+        ],
+        "constraints": [
+          {
+            "id": "k13",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p2",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p3",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k14",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p4",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p5",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k15",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p6",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p7",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k16",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p8",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p1",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k17",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontal",
+              "line": "l9"
+            }
+          },
+          {
+            "id": "k18",
+            "enabled": true,
+            "constraint": {
+              "kind": "vertical",
+              "line": "l10"
+            }
+          },
+          {
+            "id": "k19",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontal",
+              "line": "l11"
+            }
+          },
+          {
+            "id": "k20",
+            "enabled": true,
+            "constraint": {
+              "kind": "vertical",
+              "line": "l12"
+            }
+          }
+        ]
+      },
+      {
+        "id": "extrude_qyj8g0",
+        "name": "Extrude 2",
+        "kind": "extrude",
+        "suppressed": false,
+        "profiles": [
+          {
+            "sketchId": "sk_mxrarpyt23wi",
+            "outer": [
+              "l10",
+              "l11",
+              "l12",
+              "l9"
+            ],
+            "holes": []
+          }
+        ],
+        "direction": {
+          "kind": "oneSide",
+          "flip": false
+        },
+        "extent": {
+          "kind": "blind",
+          "distance": {
+            "expr": "10 mm"
+          }
+        },
+        "operation": "newBody"
+      },
+      {
+        "id": "boolean_2mlbc1",
+        "name": "Combine 1",
+        "kind": "boolean",
+        "suppressed": false,
+        "op": "union",
+        "target": "extrude_h9tr7o",
+        "tools": [
+          "extrude_qyj8g0"
+        ]
+      },
+      {
+        "id": "sk_mxrars2o22ja",
+        "kind": "sketch",
+        "name": "Sketch 3",
+        "suppressed": false,
+        "plane": {
+          "kind": "face",
+          "target": "extrude_h9tr7o",
+          "face": {
+            "featureId": "extrude_h9tr7o",
+            "type": "face",
+            "key": "extrude_h9tr7o/cap:top",
+            "fingerprint": {
+              "type": "face",
+              "geom": "plane",
+              "area": 1800,
+              "centroid": [
+                -15,
+                2.3684757858670006e-16,
+                10
+              ],
+              "axis": [
+                0,
+                0,
+                1
+              ]
+            },
+            "cardinality": "one"
+          },
+          "xAxis": "X"
+        },
+        "entities": [
+          {
+            "id": "p1",
+            "kind": "point",
+            "x": -20,
+            "y": -5
+          },
+          {
+            "id": "p2",
+            "kind": "point",
+            "x": -10,
+            "y": -5
+          },
+          {
+            "id": "p3",
+            "kind": "point",
+            "x": -10,
+            "y": -5
+          },
+          {
+            "id": "p4",
+            "kind": "point",
+            "x": -10,
+            "y": 5
+          },
+          {
+            "id": "p5",
+            "kind": "point",
+            "x": -10,
+            "y": 5
+          },
+          {
+            "id": "p6",
+            "kind": "point",
+            "x": -20,
+            "y": 5
+          },
+          {
+            "id": "p7",
+            "kind": "point",
+            "x": -20,
+            "y": 5
+          },
+          {
+            "id": "p8",
+            "kind": "point",
+            "x": -20,
+            "y": -5
+          },
+          {
+            "id": "l9",
+            "kind": "line",
+            "start": "p1",
+            "end": "p2"
+          },
+          {
+            "id": "l10",
+            "kind": "line",
+            "start": "p3",
+            "end": "p4"
+          },
+          {
+            "id": "l11",
+            "kind": "line",
+            "start": "p5",
+            "end": "p6"
+          },
+          {
+            "id": "l12",
+            "kind": "line",
+            "start": "p7",
+            "end": "p8"
+          }
+        ],
+        "constraints": [
+          {
+            "id": "k13",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p2",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p3",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k14",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p4",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p5",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k15",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p6",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p7",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k16",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p8",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p1",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k17",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontal",
+              "line": "l9"
+            }
+          },
+          {
+            "id": "k18",
+            "enabled": true,
+            "constraint": {
+              "kind": "vertical",
+              "line": "l10"
+            }
+          },
+          {
+            "id": "k19",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontal",
+              "line": "l11"
+            }
+          },
+          {
+            "id": "k20",
+            "enabled": true,
+            "constraint": {
+              "kind": "vertical",
+              "line": "l12"
+            }
+          }
+        ]
+      },
+      {
+        "id": "extrude_vchecy",
+        "name": "Extrude 3",
+        "kind": "extrude",
+        "suppressed": false,
+        "profiles": [
+          {
+            "sketchId": "sk_mxrars2o22ja",
+            "outer": [
+              "l10",
+              "l11",
+              "l12",
+              "l9"
+            ],
+            "holes": []
+          }
+        ],
+        "direction": {
+          "kind": "oneSide",
+          "flip": false
+        },
+        "extent": {
+          "kind": "blind",
+          "distance": {
+            "expr": "2 mm"
+          }
+        },
+        "operation": "join",
+        "target": "extrude_h9tr7o"
+      },
+      {
+        "id": "sk_mxrartpwxysa",
+        "kind": "sketch",
+        "name": "Sketch 4",
+        "suppressed": false,
+        "plane": {
+          "kind": "face",
+          "target": "extrude_h9tr7o",
+          "face": {
+            "featureId": "extrude_qyj8g0",
+            "type": "face",
+            "key": "extrude_qyj8g0/cap:top",
+            "fingerprint": {
+              "type": "face",
+              "geom": "plane",
+              "area": 1800,
+              "centroid": [
+                15,
+                2.3684757858670006e-16,
+                10
+              ],
+              "axis": [
+                0,
+                0,
+                1
+              ]
+            },
+            "cardinality": "one"
+          },
+          "xAxis": "X"
+        },
+        "entities": [
+          {
+            "id": "p1",
+            "kind": "point",
+            "x": 10,
+            "y": -5
+          },
+          {
+            "id": "p2",
+            "kind": "point",
+            "x": 20,
+            "y": -5
+          },
+          {
+            "id": "p3",
+            "kind": "point",
+            "x": 20,
+            "y": -5
+          },
+          {
+            "id": "p4",
+            "kind": "point",
+            "x": 20,
+            "y": 5
+          },
+          {
+            "id": "p5",
+            "kind": "point",
+            "x": 20,
+            "y": 5
+          },
+          {
+            "id": "p6",
+            "kind": "point",
+            "x": 10,
+            "y": 5
+          },
+          {
+            "id": "p7",
+            "kind": "point",
+            "x": 10,
+            "y": 5
+          },
+          {
+            "id": "p8",
+            "kind": "point",
+            "x": 10,
+            "y": -5
+          },
+          {
+            "id": "l9",
+            "kind": "line",
+            "start": "p1",
+            "end": "p2"
+          },
+          {
+            "id": "l10",
+            "kind": "line",
+            "start": "p3",
+            "end": "p4"
+          },
+          {
+            "id": "l11",
+            "kind": "line",
+            "start": "p5",
+            "end": "p6"
+          },
+          {
+            "id": "l12",
+            "kind": "line",
+            "start": "p7",
+            "end": "p8"
+          }
+        ],
+        "constraints": [
+          {
+            "id": "k13",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p2",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p3",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k14",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p4",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p5",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k15",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p6",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p7",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k16",
+            "enabled": true,
+            "constraint": {
+              "kind": "coincident",
+              "a": {
+                "entity": "p8",
+                "point": "self"
+              },
+              "b": {
+                "entity": "p1",
+                "point": "self"
+              }
+            }
+          },
+          {
+            "id": "k17",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontal",
+              "line": "l9"
+            }
+          },
+          {
+            "id": "k18",
+            "enabled": true,
+            "constraint": {
+              "kind": "vertical",
+              "line": "l10"
+            }
+          },
+          {
+            "id": "k19",
+            "enabled": true,
+            "constraint": {
+              "kind": "horizontal",
+              "line": "l11"
+            }
+          },
+          {
+            "id": "k20",
+            "enabled": true,
+            "constraint": {
+              "kind": "vertical",
+              "line": "l12"
+            }
+          }
+        ]
+      },
+      {
+        "id": "extrude_i0q6kk",
+        "name": "Extrude 4",
+        "kind": "extrude",
+        "suppressed": false,
+        "profiles": [
+          {
+            "sketchId": "sk_mxrartpwxysa",
+            "outer": [
+              "l10",
+              "l11",
+              "l12",
+              "l9"
+            ],
+            "holes": []
+          }
+        ],
+        "direction": {
+          "kind": "oneSide",
+          "flip": false
+        },
+        "extent": {
+          "kind": "blind",
+          "distance": {
+            "expr": "2 mm"
+          }
+        },
+        "operation": "join",
+        "target": "extrude_h9tr7o"
+      },
+      {
+        "id": "fillet_kimpvn",
+        "name": "Fillet 1",
+        "suppressed": false,
+        "target": "extrude_h9tr7o",
+        "edges": [
+          {
+            "featureId": "extrude_h9tr7o",
+            "type": "edge",
+            "key": "extrude_h9tr7o/cap:top&extrude_h9tr7o/lat:l11",
+            "fingerprint": {
+              "type": "edge",
+              "geom": "line",
+              "length": 30,
+              "centroid": [
+                -15,
+                30,
+                10
+              ],
+              "axis": [
+                -1,
+                0,
+                0
+              ],
+              "location": [
+                0,
+                30,
+                10
+              ]
+            },
+            "cardinality": "one"
+          }
+        ],
+        "kind": "fillet",
+        "radius": {
+          "expr": "2 mm"
+        }
+      },
+      {
+        "id": "sk_mxrarvt1er7y",
+        "kind": "sketch",
+        "name": "Sketch 5",
+        "suppressed": false,
+        "plane": {
+          "kind": "face",
+          "target": "extrude_h9tr7o",
+          "face": {
+            "featureId": "extrude_h9tr7o",
+            "type": "face",
+            "key": "extrude_h9tr7o/cap:top",
+            "fingerprint": {
+              "type": "face",
+              "geom": "plane",
+              "area": 1640,
+              "centroid": [
+                -15,
+                -1.0609756097560945,
+                10
+              ],
+              "axis": [
+                0,
+                0,
+                1
+              ]
+            },
+            "cardinality": "one"
+          },
+          "xAxis": "X"
+        },
+        "entities": [
+          {
+            "id": "p1",
+            "kind": "point",
+            "x": -25,
+            "y": -20
+          }
+        ],
+        "constraints": []
+      },
+      {
+        "id": "hole_gdagst",
+        "name": "Hole 1",
+        "kind": "hole",
+        "suppressed": false,
+        "target": "extrude_h9tr7o",
+        "sketchId": "sk_mxrarvt1er7y",
+        "points": [
+          "p1"
+        ],
+        "diameter": {
+          "expr": "4 mm"
+        },
+        "depth": {
+          "kind": "blind",
+          "depth": {
+            "expr": "4 mm"
+          }
+        }
+      },
+      {
+        "id": "sk_mxrary4p55ad",
+        "kind": "sketch",
+        "name": "Sketch 6",
+        "suppressed": false,
+        "plane": {
+          "kind": "face",
+          "target": "extrude_h9tr7o",
+          "face": {
+            "featureId": "extrude_qyj8g0",
+            "type": "face",
+            "key": "extrude_qyj8g0/cap:top",
+            "fingerprint": {
+              "type": "face",
+              "geom": "plane",
+              "area": 1640,
+              "centroid": [
+                15,
+                -1.0609756097560945,
+                10
+              ],
+              "axis": [
+                0,
+                0,
+                1
+              ]
+            },
+            "cardinality": "one"
+          },
+          "xAxis": "X"
+        },
+        "entities": [
+          {
+            "id": "p1",
+            "kind": "point",
+            "x": 20,
+            "y": -15
+          }
+        ],
+        "constraints": []
+      },
+      {
+        "id": "hole_ak7en7",
+        "name": "Hole 2",
+        "kind": "hole",
+        "suppressed": false,
+        "target": "extrude_h9tr7o",
+        "sketchId": "sk_mxrary4p55ad",
+        "points": [
+          "p1"
+        ],
+        "diameter": {
+          "expr": "5.5 mm"
+        },
+        "depth": {
+          "kind": "through"
+        },
+        "head": {
+          "kind": "counterbore",
+          "diameter": {
+            "expr": "9.75 mm"
+          },
+          "depth": {
+            "expr": "5 mm"
+          }
+        }
+      }
+    ],
+    "rollbackFeatureId": null,
+    "bodies": [],
+    "configurations": [],
+    "activeConfigurationId": "default",
+    "components": []
+  }
+}

@@ -13,6 +13,8 @@ function newStore() {
 describe('document store: rebuild and cancelRun', () => {
   it('rebuild regenerates the same document with no undo step and no revision change', async () => {
     const { store } = newStore();
+    // Loaded first, as the app does: the load stores the solved positions, so a rebuild has nothing to store.
+    await store.load(store.serialize('2026-12-14T00:00:00.000Z'));
     const before = store.document;
     const revision = store.revision;
     const undoSteps = store.undoLabels().length;

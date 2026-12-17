@@ -66,8 +66,9 @@ export interface EvalContext {
   /** The request the sketch feature was last committed with, if any. Used only to name the constraints that changed. */
   readonly previousSolve: (featureId: Id) => SolveRequest | undefined;
   /**
-   * With no previous solve, every size of the sketch counts as changed, so its holds apply (P3-03c). Set for the solve that
-   * stores a new sketch's solution with an edit: the plate holds, and the sized parts move to their sizes.
+   * True for every run the regenerator makes. With no previous solve in the regenerator (a new sketch, a load, a reload, a
+   * store's first run), every size of the sketch counts as changed, so its holds apply (P3-03c). A sketch solved before in the
+   * same regenerator uses its previous request instead.
    */
   readonly sizesAreNew: boolean;
   /** The body as this feature sees it (the last writer before it, after rollback). */
