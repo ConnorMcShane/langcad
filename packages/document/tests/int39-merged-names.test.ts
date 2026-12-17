@@ -4,7 +4,7 @@
 // added one at a time: a join, a cut, a hole, a fillet, a shell, a pattern, a joined mirror and a second combine. After each
 // step every feature must be ok and the volume must equal the older result's. Sizes are varied too.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Regenerator, type RegenResult } from '../src/regen';
+import { Regenerator } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument } from '../src/testing/fixtures';
 import { topoRefTo } from '../src/provenance/provenance';
@@ -41,7 +41,10 @@ function kernelFor(oldJoins: boolean): GeometryKernel {
   }) as unknown as GeometryKernel;
 }
 
-async function run(doc: ModelDocument, oldJoins: boolean): Promise<RegenResult> {
+/** One regeneration's result, as the regenerator returns it. */
+type Run = Awaited<ReturnType<Regenerator['regenerate']>>;
+
+async function run(doc: ModelDocument, oldJoins: boolean): Promise<Run> {
   const regen = new Regenerator({ kernel: kernelFor(oldJoins), solver: new FakeSolver() });
   regens.push(regen);
   return regen.regenerate(doc, { generation: 1 });
@@ -72,7 +75,7 @@ function blockFeatures(n: number, W: number, H: number): Feature[] {
   return [...out, join];
 }
 
-type Tracked = RegenResult['bodies'] extends Map<string, infer B> ? B extends { tracked: infer T } ? T : never : never;
+type Tracked = NonNullable<ReturnType<Run['current']['bodies']['get']>>['tracked'];
 
 /** The flat face with the given centroid and unit normal (the normal's sign matters), found by its position. */
 function faceAt(tracked: Tracked, centroid: [number, number, number], normal: [number, number, number]): TopoRef {
@@ -149,12 +152,12 @@ function steps(n: number, W: number, H: number, refs: ReturnType<typeof referenc
  * Sketches on the top of every block, placed after a step: a feature is evaluated where it sits, so a sketch only sees the
  * operations before it. A name that stops resolving after the step shows as an error on its sketch.
  */
-function topSketches(n: number, W: number, refs: ReturnType<typeof referencesOf>, tag: string): Feature[] {
+function topSketches(W: number, refs: ReturnType<typeof referencesOf>, tag: string): Feature[] {
   return refs.top.map((ref, k) => circleSketch(`st${k}${tag}`, { kind: 'face', target: 'b0', face: ref }, (k + 0.5) * W + OFF, 0, 1.5));
 }
 
 /** Every feature in the run is ok. Returns the ids that are not. */
-function notOk(result: RegenResult): string[] {
+function notOk(result: Run): string[] {
   return [...result.current.features.entries()]
     .filter(([, s]) => s.state !== 'ok')
     .map(([id, s]) => (s.state === 'error' ? `${id}=error[${s.code}] ${s.message}` : `${id}=${s.state}`));
@@ -189,7 +192,7 @@ describe('INT-39 a cut that splits a merged face', () => {
       rectangleFrom('sslot', XY, `${W + OFF - 2} mm`, '-10 mm', '4 mm', '20 mm'),
       { id: 'slot', name: 'Slot', kind: 'extrude', suppressed: false, profiles: [{ sketchId: 'sslot', outer: ['l0', 'l1', 'l2', 'l3'], holes: [] }], direction: { kind: 'oneSide', flip: false }, extent: { kind: 'blind', distance: { expr: `${H} mm` } }, operation: 'cut', target: 'b0' },
     ];
-    const doc = [...blockFeatures(n, W, H), ...slot, ...topSketches(n, W, refs, '_after')];
+    const doc = [...blockFeatures(n, W, H), ...slot, ...topSketches(W, refs, '_after')];
     const older = await run(docWith(doc), true);
     const now = await run(docWith(doc), false);
     expect(notOk(older)).toEqual([]);
@@ -216,9 +219,9 @@ describe('INT-39 names of merged faces survive later operations', () => {
       const all = steps(n, W, H, refs);
 
       const failures: string[] = [];
-      const doc: Feature[] = [...blockFeatures(n, W, H), ...topSketches(n, W, refs, '_join')];
+      const doc: Feature[] = [...blockFeatures(n, W, H), ...topSketches(W, refs, '_join')];
       for (const [i, step] of all.entries()) {
-        doc.push(...step, ...topSketches(n, W, refs, `_${i}`));
+        doc.push(...step, ...topSketches(W, refs, `_${i}`));
         const label = step.map((f) => f.id).join('+');
         const older = await run(docWith(doc), true);
         const now = await run(docWith(doc), false);

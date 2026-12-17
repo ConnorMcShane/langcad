@@ -77,10 +77,10 @@ async function importFile(page: Page, path: string): Promise<void> {
 
 /** The reported file with the two blocks made longer (30 to 45 mm along x) and taller (10 to 14 mm), with a fresh checksum. */
 function changedFile(outPath: string): void {
-  const text = readFileSync(REPORTED_PATH, 'utf8');
-  const { document } = parseProject(text);
-  const doc = JSON.parse(JSON.stringify(document)) as typeof document & { features: Array<Record<string, any>> };
-  for (const f of doc.features) {
+  const { document } = parseProject(readFileSync(REPORTED_PATH, 'utf8'));
+  // A mutable copy: the stored document is read-only in the types, and the copy is written back as a file.
+  const copy = JSON.parse(JSON.stringify(document)) as { features: Array<Record<string, any>> };
+  for (const f of copy.features) {
     if (f.kind === 'sketch' && (f.id === 'sk_mxrarn9pv8gd' || f.id === 'sk_mxrarpyt23wi')) {
       f.entities = f.entities.map((e: Record<string, any>) => (e.kind === 'point' ? { ...e, x: e.x * 1.5 } : e));
     }
@@ -90,7 +90,7 @@ function changedFile(outPath: string): void {
   }
   // serializeProject writes the checksum of the changed document, so the file opens.
   mkdirSync(dirname(outPath), { recursive: true });
-  writeFileSync(outPath, serializeProject(doc, new Date().toISOString()));
+  writeFileSync(outPath, serializeProject(copy as unknown as typeof document, new Date().toISOString()));
 }
 
 test('the reported file with the block length and height changed: every feature Built, names still attached', async ({ page }) => {
