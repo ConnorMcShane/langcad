@@ -292,3 +292,90 @@ test('Linear pattern: light theme at 1024 px, the Pattern menu on the toolbar an
   await page.screenshot({ path: SHOT('pattern-light-1024.png') });
   expect(errors).toEqual([]);
 });
+
+/** Extrudes the finished sketch 10 mm by its outer boundary: the region with its holes left open, not the holes' own discs. */
+async function extrudeOuter(page: Page): Promise<void> {
+  await page.getByTestId('new-extrude').click();
+  await expect(page.getByTestId('feature-dialog')).toBeVisible();
+  await page.getByTestId('field-distance').fill('10 mm');
+  const boxes = page.locator('input[data-testid^="region-sk_"]');
+  let outer = 0;
+  for (let i = 0; i < (await boxes.count()); i++) {
+    const row = await boxes.nth(i).evaluate((el) => (el.closest('label') ?? el.parentElement)?.textContent ?? '');
+    if (row.includes('outer boundary')) {
+      await boxes.nth(i).check();
+      outer++;
+    }
+  }
+  expect(outer).toBe(1);
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await waitIdle(page);
+}
+
+/** The hole centres (circles of radius below 10 mm, so the construction circle about the centre is not one of them). */
+async function holeCentres(page: Page): Promise<Pt[]> {
+  const ents = (await snapshot(page))!.entities;
+  const pts = (id: string) => ents.find((e) => e.id === id && e.kind === 'point');
+  return ents
+    .filter((e) => e.kind === 'circle' && (e.radius ?? 0) < 10)
+    .map((c) => ({ x: pts(c.center!)!.x!, y: pts(c.center!)!.y! }));
+}
+
+test('Circular pattern at 1280 px: six holes on a circle of radius 25 mm about a centre point, solved, extruded to the volume by hand; the hole resized afterwards', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = await startSketch(page);
+  // The plate 80 by 80 mm; the centre point at the origin; one hole of radius 3 at (0, 25).
+  await rect(page, { x: -40, y: -40 }, { x: 40, y: 40 });
+  await page.keyboard.press('p');
+  await clickPlane(page, { x: 0, y: 0 });
+  await page.keyboard.press('Escape');
+  await waitSettled(page);
+  await circle(page, { x: 0, y: 25 }, { x: 0, y: 22 });
+  await waitSettled(page);
+
+  // The pattern first: the hole picked on its bottom edge, Enter, the centre point, then 6 (the original counts) and the
+  // angle left empty: a full circle. The original's diameter is dimensioned after, so no label covers the picks.
+  await page.keyboard.press('Shift+G');
+  await expect.poll(() => toolName(page)).toBe('patternCircular');
+  await clickPlane(page, { x: 0, y: 22 });
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('sketch-box-hint')).toContainText('Click the centre point of the pattern');
+  await clickPlane(page, { x: 0, y: 0 });
+  await expect(page.getByTestId('sketch-box-hint')).toContainText('the count is fixed after Enter');
+  await page.keyboard.type('6');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => toolName(page)).not.toBe('patternCircular');
+  await waitSettled(page);
+  await diameter(page, { x: 0, y: 28 }, { x: 20, y: -30 }, '6');
+  await waitSettled(page);
+
+  await page.screenshot({ path: SHOT('circular-dark-1280.png') });
+  // Six holes at 60 degree steps from 90 degrees, 25 mm from the centre.
+  const centres = await holeCentres(page);
+  expect(centres).toHaveLength(6);
+  for (let k = 0; k < 6; k++) {
+    const a = ((90 + 60 * k) * Math.PI) / 180;
+    expect(hasCentre(centres, { x: 25 * Math.cos(a), y: 25 * Math.sin(a) })).toBe(true);
+  }
+  expect(await status(page)).not.toContain('Not solved');
+
+  // Extruded 10 mm: the plate with six holes of radius 3. By hand: 80 x 80 x 10 = 64000 mm3, less 6 x pi x 3^2 x 10 = 1696.46
+  // mm3: 62303.54 mm3.
+  await page.getByTestId('sketch-finish').click();
+  await extrudeOuter(page);
+  await expect.poll(async () => Math.abs(((await bodyVolumes(page))[0] ?? 0) - (64000 - 6 * Math.PI * 9 * 10)) / 62303.54).toBeLessThan(0.001);
+
+  // The original's diameter 6 to 8: the other five follow to radius 4. By hand: 64000 - 6 x pi x 4^2 x 10 = 64000 - 3015.93 =
+  // 60984.07 mm3.
+  await page.locator('[data-testid^="feature-select-"]', { hasText: 'Sketch 1' }).dblclick();
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  const sizes = ((await snapshot(page))!.constraints as SketchCon[]).filter((c) => c.constraint.kind === 'diameter');
+  await editSize(page, sizes[0]!.id, '8');
+  await waitSettled(page);
+  expect(await status(page)).not.toContain('Not solved');
+  expect(await circleRadii(page)).toEqual(expect.arrayContaining([4, 4, 4, 4, 4, 4]));
+  await page.getByTestId('sketch-finish').click();
+  await expect.poll(async () => Math.abs(((await bodyVolumes(page))[0] ?? 0) - (64000 - 6 * Math.PI * 16 * 10)) / 60984.07).toBeLessThan(0.001);
+  expect(errors).toEqual([]);
+});
