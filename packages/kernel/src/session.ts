@@ -12,6 +12,7 @@ import { invalid, vec3 } from './validate.js';
 import { buildPath, sweepSolid, type PathRecord } from './sweep.js';
 import { loftSolid } from './loft.js';
 import { helixCurve } from './helix.js';
+import { threadGroove } from './thread.js';
 
 interface TokenRecord {
   handle: Handle;
@@ -150,6 +151,10 @@ export class KernelSession implements GeometryKernel {
         need(0);
         const built = this.#kernel.scoped((s) => helixCurve(this.#kernel, op, s));
         return this.#finishCurve(built.wire, built.record, 'helix');
+      }
+      case 'thread': {
+        need(0);
+        return this.#finishSweep(this.#kernel.scoped((s) => threadGroove(this.#kernel, op, s)));
       }
       case 'loft': {
         if (handles.length < 2) throw invalid('loft', 'a loft needs at least two profile tokens');

@@ -124,7 +124,18 @@ export type KernelOp =
    * evenly from `radius` to `endRadius` (a conical helix, a spline through sampled points). No inputs. Returns a wire
    * token with one edge labelled `helix:helix`. Its start point is the curve's first point (read from the wire).
    */
-  | { op: 'helix'; origin: Vec3; axis: Vec3; pitch: number; turns: number; radius: number; endRadius?: number; hand: Hand };
+  | { op: 'helix'; origin: Vec3; axis: Vec3; pitch: number; turns: number; radius: number; endRadius?: number; hand: Hand }
+  /**
+   * The groove of an ISO metric thread, to cut away from a body with `cut` (inputs: the body, then this groove). Diameter
+   * `diameter` is the nominal size (the major diameter). External: the groove is cut from a cylinder of the major diameter
+   * (minus clearance) and its crest is reduced by the clearance. Internal: the groove is cut from a body with a bore of the
+   * minor diameter (d - 1.08253 P, plus clearance), and widens it to the major. The groove runs `length` along `axis` from
+   * `origin`, with flat ends. Pitch at most a quarter of the diameter, length at least one pitch. Its faces are named
+   * `thread:cover:<n>`, `thread:flank-lower:<n>`, `thread:root:<n>`, `thread:flank-upper:<n>` (n counts the patches of
+   * under a turn, in the library's order), and `thread:end:origin`, `thread:end:length`. A left hand is the mirror image of
+   * a right-hand groove, and carries the same names. No inputs. Returns a solid.
+   */
+  | { op: 'thread'; kind: 'external' | 'internal'; diameter: number; pitch: number; length: number; hand: Hand; clearance?: number; origin?: Vec3; axis?: Vec3 };
 
 export interface KernelCapabilities {
   readonly name: string;

@@ -305,6 +305,11 @@ export class OcctAdapter {
     );
   }
 
+  /** The solid a right-handed thread removes from a cylinder (library form, see KernelOp `thread`). The caller owns it. */
+  threadGroove(origin: Vec3, axis: Vec3, groove: { pitch: number; length: number; coverRadius: number; rootRadius: number; coverHalfWidth: number; rootHalfWidth: number }): Handle {
+    return this.run('thread', () => this.#k.threadGroove(v(origin), v(axis), groove)) as unknown as Handle;
+  }
+
   /** A helix wire about `axis` through `origin`, `height` long, `pitch` per turn. Right-handed unless `left`. The caller owns it. */
   helix(origin: Vec3, axis: Vec3, pitch: number, height: number, radius: number, left: boolean): Handle {
     return this.run('helix', () => this.#k.makeHelixWireHanded(v(origin), v(axis), pitch, height, radius, left)) as unknown as Handle;
