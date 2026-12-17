@@ -573,6 +573,7 @@ export class Regenerator {
         return r;
       },
       previousSolve: (featureId: Id): SolveRequest | undefined => this.lastRequest.get(featureId),
+      sizesAreNew: true,
       bodyFor: (bodyId: Id): BodyState | undefined => {
         const writer = graph.bodyInputs.get(f.id)?.get(bodyId);
         if (writer === undefined) return undefined;

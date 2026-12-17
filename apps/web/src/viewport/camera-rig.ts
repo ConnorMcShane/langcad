@@ -37,6 +37,11 @@ export class CameraRig {
     return this.transition !== null;
   }
 
+  /** Where the camera is or is heading: the target of a running transition, else the current state. */
+  get destination(): OrbitState {
+    return this.transition ? this.transition.to : this.current;
+  }
+
   /** Jumps to a state immediately and cancels any transition. */
   set(state: OrbitState): void {
     this.transition = null;

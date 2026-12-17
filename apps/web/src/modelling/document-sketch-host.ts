@@ -79,6 +79,8 @@ interface Want {
   readonly model: SketchModel;
   readonly ops: readonly Op[];
   readonly drag: boolean;
+  /** The drag frame pins its moved points at the pointer. A pinned frame that fails is sent again unpinned. */
+  readonly pinned: boolean;
 }
 
 type Listener = (s: SketchSnapshot) => void;
@@ -134,6 +136,8 @@ export class DocumentSketchHost implements SketchHost {
   private selection: Id[] = [];
   private rev = 0;
   private sentRev = -1;
+  /** Set when a pinned drag frame failed at this pointer position: the next frame for it is sent unpinned. */
+  private pinBlocked = false;
   private sending = false;
   private lastSent: { model: SketchModel; ok: boolean } | null = null;
   private nextTicket = 1;
@@ -406,6 +410,7 @@ export class DocumentSketchHost implements SketchHost {
   dragMove(p: Vec2): HostResult {
     if (!this.drag) return { ok: false, error: 'No drag in progress.' };
     this.drag = { ...this.drag, cursor: { x: p.x, y: p.y } };
+    this.pinBlocked = false;
     this.rev++;
     this.notify();
     void this.pump();
@@ -605,9 +610,10 @@ export class DocumentSketchHost implements SketchHost {
     }
     const want: Want = {
       rev: this.rev,
-      model: this.drag ? dragPreviewModel(this.current, this.drag) : this.current,
+      model: this.drag ? (this.pinBlocked ? moveModel(this.current, this.drag) : dragPreviewModel(this.current, this.drag)) : this.current,
       ops: [...this.pending],
       drag: this.drag !== null,
+      pinned: this.drag !== null && !this.pinBlocked,
     };
     this.sentRev = want.rev;
     this.sending = true;
@@ -656,6 +662,13 @@ export class DocumentSketchHost implements SketchHost {
       }
     }
 
+    if (want.drag && want.pinned && fail) {
+      // The pins conflict with the sketch here (a constrained point cannot be at the pointer). The same pointer is sent
+      // again without them, and the solve decides where the point goes, as it did before pins.
+      this.pinBlocked = true;
+      this.sentRev = -1;
+      return;
+    }
     if (want.drag) {
       // A drag frame is transient. A frame that did not solve leaves the last good frame on screen.
       if (out && !fail) this.dragStates = { ...statesFromSolve(out, want.model.entities), points: out.points, radii: out.radii ?? null };

@@ -30,6 +30,8 @@ export interface TopoPick {
 
 export type SelectionItem =
   | { kind: 'reference'; id: ReferenceId }
+  /** An offset plane (a reference plane feature), picked in the view. Keyed by its feature id, which stays stable. */
+  | { kind: 'offsetPlane'; featureId: string }
   | { kind: 'body'; bodyId: string }
   | { kind: 'face'; bodyId: string; index: number; key?: string | undefined }
   | { kind: 'edge'; bodyId: string; index: number; key?: string | undefined }
@@ -37,7 +39,7 @@ export type SelectionItem =
 
 export type SelectionKind = SelectionItem['kind'];
 /** Kinds that the selection filter can switch off. References are not filtered. */
-export type FilterKind = Exclude<SelectionKind, 'reference'>;
+export type FilterKind = Exclude<SelectionKind, 'reference' | 'offsetPlane'>;
 
 /** Which kinds the viewport may pick. Vertex and edge win over faces when both are enabled. */
 export interface SelectionFilter {
@@ -54,6 +56,8 @@ export function selectionKey(item: SelectionItem): string {
   switch (item.kind) {
     case 'reference':
       return item.id;
+    case 'offsetPlane':
+      return `plane:${item.featureId}`;
     case 'body':
       return `body:${item.bodyId}`;
     case 'face':
@@ -77,8 +81,14 @@ export function toggleSelection(list: readonly SelectionItem[], item: SelectionI
 }
 
 /** Human-readable name for a selection item, e.g. "Top plane" or "Face 3 of Box". */
-export function describeSelection(item: SelectionItem, bodyName?: (bodyId: string) => string): string {
+export function describeSelection(
+  item: SelectionItem,
+  bodyName?: (bodyId: string) => string,
+  planeName?: (featureId: string) => string | undefined,
+): string {
   switch (item.kind) {
+    case 'offsetPlane':
+      return planeName?.(item.featureId) ?? 'Offset plane';
     case 'reference': {
       if (item.id === ORIGIN_ID) return 'Origin';
       const plane = findReferencePlane(item.id);
@@ -121,7 +131,7 @@ export function remapItem(
   item: SelectionItem,
   keys: Readonly<Record<string, TopologyKeys | undefined>>,
 ): SelectionItem | null {
-  if (item.kind === 'reference') return item;
+  if (item.kind === 'reference' || item.kind === 'offsetPlane') return item;
   const body = keys[item.bodyId];
   if (!body) return null;
   if (item.kind === 'body') return item;

@@ -4,16 +4,19 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-16, 23:34)
+## In flight (2026-12-17, 02:44)
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-04c offset for whole shapes (ADR-013), names in corner sizes; then mirror in sketches | `p3-04c-offset-mirror` 20e4ee9 and later | `a435ce95411636355` | running, next to merge |
-| P5-01b clicking custom planes in the view, plane names, view returns after a cancelled dialog, angled planes. P5-01 offset planes merged as 1d24cc2 (23:06), tried by hand: from the list it works, a click in the view takes the plane behind | `p5-01b-angled-planes` | `a803a81febc3e8a81` | running |
-| P5-02 combine, then split, then measure, on `p5-02-combine`. P4-02b merged as 2128ed4 (22:27), Mirror tried by hand with a hole. P3-04b corners merged as 821925c (22:45), tried by hand: 60 x 40 with four r 6, width to 80, area 3169.1 as calculated. Follow-ups: the Extrude dialog does not move the view clear of the part; the view stays shifted after a dialog is cancelled; no hint in the Result view that Input picks more faces; overlapping holes in one batch untested; countersink sizes have one source | `p4-02b-pattern-mirror` | `a1e578a95935c4054` | running |
-| P3-03c: wrong "ways to move" right after a size is typed, dimension lines follow a dragged label, radius hold rule, safety and speed of edits, label places. P3-03b merged as 1e4cdca (2026-12-16 23:33), tried by hand | `p3-03c-hold-radius` | `adecb30dcb81cda84` | running |
+| P3-04c offset (ADR-013); then mirror in sketches | `p3-04c-offset-mirror` d1c39d2 and later | `a435ce95411636355` | copies follow a changed radius, own toolbar button, full e2e 373 passed. Held back: dragging an original that has a copy was refused and the test had been changed to accept it; to be fixed. Constraints must stay visible at 1024 px |
+| P5-01c angled planes, readable plane names, and the fix for the plane dialog that stays open after OK (OK raced its own debounced preview; main fails p5-01-planes.spec.ts:69 in 2 of 15 runs) | `p5-01c-angled-planes` 7e096b7 | `a803a81febc3e8a81` | accepted, full e2e 379 passed, 0 failed; INT-35 after Combine. The message for an edge that is gone while its body is still there is only covered by a domain test |
+| P2-05 3MF export, then P4-05 extrude up to a face | `p2-05-3mf`, `p4-05-extrude-to-face` | `a803a81febc3e8a81` | started |
+| P5-02 combine, contact judged from the solids | `p5-02-combine` 5bf55eb | integrator `abeedd2b02bbc4268` | accepted, full e2e 377 passed; INT-34 running |
+| P5-03 measure; then split on top of combine | `p5-03-measure` 2462ed2 and later | `a1e578a95935c4054` | held back: distances treated edges and faces as infinite; exact shortest distance from the kernel wanted |
+
+P3-03c merged as 6042447 (02:36), tried by hand: unsized 60 x 45 plate, R8 to R12, dragged label, save and reload. Follow-ups: a dragged point-to-line size shows a slanted leader; `sketchesOnly` is unused; comment of `sizesAreNew` is narrower than the code; the Extrude dialog does not move the view clear of the part; no hint in the Result view that Input picks more faces; overlapping holes in one batch untested; countersink sizes have one source. Full runs of several agents at once overload the machine (load 24) and cause timeouts.
 
 Next for a free slot: review of P3-02, then R5 (booleans, measure, 3MF). Integrators: a symlinked node_modules resolves @cad/* to main and makes the results invalid; run npm ci in the worktree. Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 

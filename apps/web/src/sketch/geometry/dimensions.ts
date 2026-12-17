@@ -14,6 +14,26 @@ export const DIM_OFFSET = 8;
 /** Extension line overshoot past the dimension line, in mm. */
 const EXTENSION = 2;
 
+/**
+ * The side of the sketch on which a measurement at `mid`, along the unit normal `n`, lies outside the shape: the nearer of the
+ * two outer sides of the sketch's points. `s` is +1 or -1 along `n`, and `room` is the distance from `mid` to that outer side
+ * (P3-03c: a size is drawn and labelled outside the part, whatever order its points were picked in).
+ */
+function outsideSide(sketch: ResolvedSketch, mid: Vec2, n: Vec2): { s: 1 | -1; room: number } {
+  let hi = -Infinity;
+  let lo = Infinity;
+  for (const p of sketch.points.values()) {
+    const d = p.x * n.x + p.y * n.y;
+    if (d > hi) hi = d;
+    if (d < lo) lo = d;
+  }
+  if (!Number.isFinite(hi)) return { s: 1, room: 0 };
+  const m = mid.x * n.x + mid.y * n.y;
+  const up = Math.max(0, hi - m);
+  const down = Math.max(0, m - lo);
+  return up <= down ? { s: 1, room: up } : { s: -1, room: down };
+}
+
 export type DimensionKind = 'linear' | 'horizontal' | 'vertical' | 'angle' | 'radius' | 'diameter';
 
 export interface DimensionGraphic {
@@ -73,69 +93,95 @@ export function dimensionGraphics(sketch: ResolvedSketch, constraints: readonly 
 
 function dimensionOf(sketch: ResolvedSketch, c: SketchConstraint, scope: SizeScope): DimensionGraphic | null {
   const k = c.constraint;
-  const make = (kind: DimensionKind, expr: string, lines: Vec2[][], label: Vec2): DimensionGraphic => {
+  // `moved` gives the lines for a label the user dragged: the dimension line (or a leader) follows the label, so the label is
+  // never left away from what it measures. Without a dragged label the default lines are drawn.
+  const make = (kind: DimensionKind, expr: string, lines: Vec2[][], label: Vec2, moved?: (at: Vec2) => Vec2[][]): DimensionGraphic => {
     // The label shows the value in display units, so "1.5 in" reads as its millimetre value.
     const unit = unitForKind(kind === 'angle' ? 'angle' : 'linear');
     const value = displayValue(expr, unit, scope);
     // P3-03b: a label the user dragged keeps its offset from the default place, so it moves with its geometry.
     const at = c.labelOffset ? { x: label.x + c.labelOffset.dx, y: label.y + c.labelOffset.dy } : label;
-    return { constraintId: c.id, kind, expr, value, named: readsNames(expr), unit: value === null ? '' : unit, label: at, lines };
+    const shown = c.labelOffset && moved ? moved(at) : lines;
+    return { constraintId: c.id, kind, expr, value, named: readsNames(expr), unit: value === null ? '' : unit, label: at, lines: shown };
   };
   switch (k.kind) {
     case 'distance': {
       const a = pointOfSel(sketch, k.a);
       const b = pointOfSel(sketch, k.b);
       if (!a || !b || dist(a, b) < 1e-9) return null;
-      const n = perp(unit(sub(b, a)));
+      const n0 = perp(unit(sub(b, a)));
+      const { s: side } = outsideSide(sketch, midpoint(a, b), n0);
+      const n = scale(n0, side);
       const a2 = add(a, scale(n, DIM_OFFSET));
       const b2 = add(b, scale(n, DIM_OFFSET));
       const ext = scale(n, DIM_OFFSET + EXTENSION);
-      return make('linear', k.value.expr, [[a, add(a, ext)], [b, add(b, ext)], [a2, b2]], add(midpoint(a2, b2), scale(n, 1.5)));
+      const mid0 = midpoint(a, b);
+      // The dimension line's offset from the part follows the label: the label sits 1.5 mm beyond it along the normal.
+      const offsetOf = (L: Vec2): number => (L.x - mid0.x) * n.x + (L.y - mid0.y) * n.y - 1.5;
+      return make('linear', k.value.expr, [[a, add(a, ext)], [b, add(b, ext)], [a2, b2]], add(midpoint(a2, b2), scale(n, 1.5)), (L) => {
+        const D = offsetOf(L);
+        const e = scale(n, D + EXTENSION);
+        return [[a, add(a, e)], [b, add(b, e)], [add(a, scale(n, D)), add(b, scale(n, D))]];
+      });
     }
     case 'horizontalDistance': {
       const a = pointOfSel(sketch, k.a);
       const b = pointOfSel(sketch, k.b);
       if (!a || !b) return null;
-      // Sits below the lower of the two points, so it stays outside the measured geometry.
-      const y = Math.min(a.y, b.y) - DIM_OFFSET;
+      // Sits below both points when they are at the bottom of the sketch, above when at the top: outside the shape either way.
+      const { s: side } = outsideSide(sketch, midpoint(a, b), { x: 0, y: 1 });
+      const y = side < 0 ? Math.min(a.y, b.y) - DIM_OFFSET : Math.max(a.y, b.y) + DIM_OFFSET;
       return make(
         'horizontal',
         k.value.expr,
-        [[a, { x: a.x, y: y - EXTENSION }], [b, { x: b.x, y: y - EXTENSION }], [{ x: a.x, y }, { x: b.x, y }]],
-        { x: (a.x + b.x) / 2, y: y - 1.5 },
+        [[a, { x: a.x, y: y + side * EXTENSION }], [b, { x: b.x, y: y + side * EXTENSION }], [{ x: a.x, y }, { x: b.x, y }]],
+        { x: (a.x + b.x) / 2, y: y + side * 1.5 },
+        (L) => {
+          const yy = L.y - side * 1.5;
+          return [[a, { x: a.x, y: yy + side * EXTENSION }], [b, { x: b.x, y: yy + side * EXTENSION }], [{ x: a.x, y: yy }, { x: b.x, y: yy }]];
+        },
       );
     }
     case 'verticalDistance': {
       const a = pointOfSel(sketch, k.a);
       const b = pointOfSel(sketch, k.b);
       if (!a || !b) return null;
-      // Sits to the right of the rightmost point, outside the measured geometry.
-      const x = Math.max(a.x, b.x) + DIM_OFFSET;
+      // Sits right of both points when they are at the right of the sketch, left when at the left: outside the shape either way.
+      const { s: side } = outsideSide(sketch, midpoint(a, b), { x: 1, y: 0 });
+      const x = side > 0 ? Math.max(a.x, b.x) + DIM_OFFSET : Math.min(a.x, b.x) - DIM_OFFSET;
       return make(
         'vertical',
         k.value.expr,
-        [[a, { x: x + EXTENSION, y: a.y }], [b, { x: x + EXTENSION, y: b.y }], [{ x, y: a.y }, { x, y: b.y }]],
-        { x: x + 1.5, y: (a.y + b.y) / 2 },
+        [[a, { x: x + side * EXTENSION, y: a.y }], [b, { x: x + side * EXTENSION, y: b.y }], [{ x, y: a.y }, { x, y: b.y }]],
+        { x: x + side * 1.5, y: (a.y + b.y) / 2 },
+        (L) => {
+          const xx = L.x - side * 1.5;
+          return [[a, { x: xx + side * EXTENSION, y: a.y }], [b, { x: xx + side * EXTENSION, y: b.y }], [{ x: xx, y: a.y }, { x: xx, y: b.y }]];
+        },
       );
     }
     case 'distanceToLine': {
-      // The measured segment runs from the point to its foot on the line. The label sits beside it.
+      // The measured segment runs from the point to its foot on the line. The label sits beyond the sketch's outer side it is
+      // nearest to, so it is never drawn over the shape.
       const p = pointOfSel(sketch, k.a);
       const rc = sketch.curveById.get(k.line);
       if (!p || !rc || rc.curve.kind !== 'line') return null;
       const foot = projectOnLine(p, rc.curve.a, rc.curve.b);
       if (dist(p, foot) < 1e-9) return null;
-      return make('linear', k.value.expr, [[p, foot]], add(midpoint(p, foot), scale(perp(unit(sub(foot, p))), 1.5)));
+      const mid = midpoint(p, foot);
+      // The measured segment stays where it is; a leader runs from its middle to the label.
+      return make('linear', k.value.expr, [[p, foot]], outsideLabel(sketch, mid, perp(unit(sub(foot, p)))), (L) => [[p, foot], [mid, L]]);
     }
     case 'distanceBetweenLines': {
-      // From the start of the second line to the first line, as the solver measures it.
+      // From the start of the second line to the first line, as the solver measures it. The label sits outside the sketch.
       const la = sketch.curveById.get(k.a);
       const lb = sketch.curveById.get(k.b);
       if (!la || !lb || la.curve.kind !== 'line' || lb.curve.kind !== 'line') return null;
       const s = lb.curve.a;
       const foot = projectOnLine(s, la.curve.a, la.curve.b);
       if (dist(s, foot) < 1e-9) return null;
-      return make('linear', k.value.expr, [[s, foot]], add(midpoint(s, foot), scale(perp(unit(sub(foot, s))), 1.5)));
+      const mid = midpoint(s, foot);
+      return make('linear', k.value.expr, [[s, foot]], outsideLabel(sketch, mid, perp(unit(sub(foot, s)))), (L) => [[s, foot], [mid, L]]);
     }
     case 'offset': {
       // One label for the whole offset, on its first pair: the distance from the original's line to the copy's.
@@ -190,16 +236,24 @@ function dimensionOf(sketch: ResolvedSketch, c: SketchConstraint, scope: SizeSco
       // A radius on an arc is labelled beyond the arc, on its middle, so the label never sits over the arc itself.
       if (k.kind === 'radius' && cv.kind === 'arc') {
         const mid = cv.a0 + cv.sweep / 2;
-        return make('radius', k.value.expr, [[cv.c, polar(cv.c, cv.r, mid)]], polar(cv.c, cv.r * 2.2, mid));
+        const onArc = polar(cv.c, cv.r, mid);
+        return make('radius', k.value.expr, [[cv.c, onArc]], polar(cv.c, cv.r * 2.2, mid), (L) => [[cv.c, onArc], [onArc, L]]);
       }
       const q = polar(cv.c, cv.r, Math.PI / 4);
-      if (k.kind === 'radius') return make('radius', k.value.expr, [[cv.c, q]], midpoint(cv.c, q));
+      if (k.kind === 'radius') return make('radius', k.value.expr, [[cv.c, q]], midpoint(cv.c, q), (L) => [[cv.c, q], [q, L]]);
       const q2 = polar(cv.c, cv.r, Math.PI / 4 + Math.PI);
-      return make('diameter', k.value.expr, [[q, q2]], midpoint(q, q2));
+      // A leader from the end of the diameter nearer the label.
+      return make('diameter', k.value.expr, [[q, q2]], midpoint(q, q2), (L) => [[q, q2], [dist(L, q) <= dist(L, q2) ? q : q2, L]]);
     }
     default:
       return null;
   }
+}
+
+/** A label for a measurement across the shape: beyond the nearer outer side of the sketch, along the normal `n`. */
+function outsideLabel(sketch: ResolvedSketch, mid: Vec2, n: Vec2): Vec2 {
+  const { s, room } = outsideSide(sketch, mid, n);
+  return add(mid, scale(n, s * (room + DIM_OFFSET)));
 }
 
 /** Where a badge for a non-dimensional constraint sits. Null when its geometry is missing. */
