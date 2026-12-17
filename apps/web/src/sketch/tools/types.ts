@@ -44,6 +44,7 @@ export type ToolKind =
   | 'offset'
   | 'mirror'
   | 'patternLinear'
+  | 'patternCircular'
   | 'extend'
   | 'fillet'
   | 'chamfer';
