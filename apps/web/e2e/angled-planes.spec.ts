@@ -85,12 +85,14 @@ test('an angled plane about the origin X axis: 45 degrees from Top, a 10 x 10 x 
   await expect(page.getByTestId('plane-dialog')).toHaveCount(0);
   await expect.poll(async () => (await normalOf(page, 'Plane 1'))?.[1] ?? 0).toBeCloseTo(-0.5, 3);
 
-  // An angle the axis cannot take is refused beside the field, and the dialog stays open.
+  // A refused change is shown beside the field, and the dialog stays open. The Z axis is not offered for a Top base (it does
+  // not lie in it), so the refusal comes from an angle of zero.
   await page.getByRole('button', { name: 'Plane 1', exact: true }).dblclick();
-  await page.getByTestId('plane-axis').selectOption('origin:Z');
-  await expect(page.getByTestId('plane-dialog')).toBeVisible();
+  await page.getByTestId('plane-angle').fill('0 deg');
+  await expect(page.getByTestId('plane-angle-input-error')).toHaveText('The angle must not be zero.');
   await page.getByTestId('plane-ok').click();
   await expect(page.getByTestId('plane-dialog')).toBeVisible();
+  await expect(page.getByTestId('plane-angle-input-error')).toHaveText('The angle must not be zero.');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('plane-dialog')).toHaveCount(0);
 
