@@ -176,12 +176,11 @@ export function threadGroove(kernel: Kernel, spec: ThreadSpec, s: Scope): SweepR
     if (h.from.kind !== 'face' || h.relation === 'deleted') continue;
     for (const to of h.to) if (to.kind === 'face') outNames[to.index] = names[h.from.index];
   }
-  return named(s, mirrored.body, outNames, outCount, true);
+  return named(s, mirrored.body, outNames, outCount);
 }
 
 /** The groove body with its face origins. Faces whose name could not be proved carry none (they are listed by the caller). */
-function named(s: Scope, body: import('./occt/adapter.js').Handle, names: (string | undefined)[], faceCount: number, owned = false): SweepResult {
-  void owned;
+function named(s: Scope, body: import('./occt/adapter.js').Handle, names: (string | undefined)[], faceCount: number): SweepResult {
   const origins: { face: number; origin: string }[] = [];
   for (let p = 0; p < faceCount; p++) if (names[p] !== undefined) origins.push({ face: p, origin: names[p]! });
   return { body: s.keep(body), history: [], origins };

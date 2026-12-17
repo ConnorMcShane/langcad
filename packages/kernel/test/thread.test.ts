@@ -68,38 +68,53 @@ describe('thread: the geometry against the ISO constants', () => {
   });
 });
 
+/**
+ * The full matrix (three sizes, both kinds, clearance 0 and 0.15, both hands), the cut of each groove into a body, and the
+ * 50-repeat memory run take about 450 s. They run only with CAD_KERNEL_FULL_THREAD=1. The default run (about 35 s) builds
+ * and checks the grooves of one size per kind, both hands: M3x0.5 external with clearance 0.15 (the cover overlap is
+ * shortened there) and M6x1 internal with no clearance. Its cut and history coverage is the M6x1 external history test.
+ */
+const FULL = process.env.CAD_KERNEL_FULL_THREAD === '1';
 const sizes: { name: string; d: number; P: number; L: number }[] = [
   { name: 'M3x0.5', d: 3, P: 0.5, L: 12 },
   { name: 'M6x1', d: 6, P: 1, L: 12 },
   { name: 'M12x1.75', d: 12, P: 1.75, L: 24 },
 ];
+const cases = FULL
+  ? sizes.flatMap((z) => (['external', 'internal'] as const).flatMap((kind) => [0, 0.15].map((clearance) => ({ ...z, kind, clearance, cut: true }))))
+  : [
+      { ...sizes[0]!, kind: 'external' as const, clearance: 0.15, cut: false },
+      { ...sizes[1]!, kind: 'internal' as const, clearance: 0, cut: false },
+    ];
 
-describe.each(sizes)('thread $name: the groove and the cut', ({ name, d, P, L }) => {
-  for (const kind of ['external', 'internal'] as const) {
-    for (const clearance of [0, 0.15]) {
-      for (const hand of ['right', 'left'] as const) {
-        const label = `${name} ${kind}${clearance ? ` clearance ${clearance}` : ''} ${hand}-hand`;
-        it(`${label}: the groove is valid with its hand volume, and the cut matches body less void`, async () => {
-          const spec: ThreadSpec = { kind, diameter: d, pitch: P, length: L, hand, clearance };
-          const g = await groove({ kind, diameter: d, pitch: P, length: L, hand, clearance });
-          expect(g.solids).toBe(1);
-          expect(s.properties(g.shape).valid).toBe(true);
-          within(g.volume, threadGeometry(spec).grooveVolume);
-
-          const b = await bodyFor(spec);
-          const cut = await s.run({ op: 'cut' }, [b.body, g.shape]);
-          expect(cut.solids).toBe(1);
-          expect(s.properties(cut.shape).valid).toBe(true);
-          within(cut.volume, b.hand);
-          verifyHistory(s, cut, [b.body, g.shape], label);
-          s.releaseSync(cut.shape);
-          s.releaseSync(g.shape);
-          for (const t of b.release) s.releaseSync(t);
-        });
+describe.each(cases)('thread $name $kind clearance $clearance: the groove and the cut', ({ name, d, P, L, kind, clearance, cut }) => {
+  for (const hand of ['right', 'left'] as const) {
+    const label = `${name} ${kind}${clearance ? ` clearance ${clearance}` : ''} ${hand}-hand`;
+    it(`${label}: the groove is valid with its hand volume, and the cut matches body less void`, async () => {
+      const spec: ThreadSpec = { kind, diameter: d, pitch: P, length: L, hand, clearance };
+      const g = await groove({ kind, diameter: d, pitch: P, length: L, hand, clearance });
+      expect(g.solids).toBe(1);
+      expect(s.properties(g.shape).valid).toBe(true);
+      within(g.volume, threadGeometry(spec).grooveVolume);
+      if (!cut) {
+        s.releaseSync(g.shape);
+        return;
       }
-    }
-  }
 
+      const b = await bodyFor(spec);
+      const result = await s.run({ op: 'cut' }, [b.body, g.shape]);
+      expect(result.solids).toBe(1);
+      expect(s.properties(result.shape).valid).toBe(true);
+      within(result.volume, b.hand);
+      verifyHistory(s, result, [b.body, g.shape], label);
+      s.releaseSync(result.shape);
+      s.releaseSync(g.shape);
+      for (const t of b.release) s.releaseSync(t);
+    });
+  }
+});
+
+describe.each(FULL ? sizes : [sizes[0]!])('thread $name: the groove faces are named', ({ name, d, P, L }) => {
   it(`${name} external groove: its faces are named by role and patch, with both ends`, async () => {
     const g = await groove({ kind: 'external', diameter: d, pitch: P, length: L, hand: 'right' });
     const names = g.faces.map((f) => f.origin ?? '');
@@ -190,10 +205,15 @@ describe('thread: refusals and cancellation', () => {
 });
 
 describe('thread: memory', () => {
-  it('making the groove, cutting it and releasing everything 50 times leaves the live handle and token counts where they started', async () => {
+  const REPEATS = FULL ? 50 : 3;
+  it(`making the groove${FULL ? ', cutting it,' : ''} and releasing everything ${REPEATS} times leaves the live handle and token counts where they started`, async () => {
     const spec: ThreadSpec = { kind: 'external', diameter: 6, pitch: 1, length: 12, hand: 'right' };
     const once = async () => {
       const g = await groove(spec);
+      if (!FULL) {
+        s.releaseSync(g.shape);
+        return;
+      }
       const b = await bodyFor(spec);
       const cut = await s.run({ op: 'cut' }, [b.body, g.shape]);
       s.releaseSync(cut.shape);
@@ -202,7 +222,7 @@ describe('thread: memory', () => {
     };
     await once();
     const base = s.stats();
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < REPEATS; i++) {
       await once();
       expect(s.stats(), `after thread ${i + 1}`).toEqual(base);
     }
