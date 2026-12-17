@@ -18,6 +18,8 @@ P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is m
 
 P3-03c merged as 6042447 (02:36), tried by hand: unsized 60 x 45 plate, R8 to R12, dragged label, save and reload. Follow-ups: a dragged point-to-line size shows a slanted leader; `sketchesOnly` is unused; comment of `sizesAreNew` is narrower than the code; the Extrude dialog does not move the view clear of the part; no hint in the Result view that Input picks more faces; overlapping holes in one batch untested; countersink sizes have one source. Full runs of several agents at once overload the machine (load 24) and cause timeouts.
 
+P5-02b queued for `a1e578a95935c4054` after Measure, before Split: reopening a Combine does not list its consumed tools; faces on one plane stay separate after a join.
+
 Next for a free slot: review of P3-02, then R5 (booleans, measure, 3MF). Integrators: a symlinked node_modules resolves @cad/* to main and makes the results invalid; run npm ci in the worktree. Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 
 ## Mission board
