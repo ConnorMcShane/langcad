@@ -15,6 +15,8 @@ import { CommandToolbar } from './CommandToolbar';
 import { LeftPanel } from './LeftPanel';
 import { ResizeHandle } from './ResizeHandle';
 import { RightPanel } from './RightPanel';
+import { GuideDialog } from '../guide/GuideDialog';
+import { useGuide } from '../guide/guide-state';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { ToolSearch } from './tool-search/ToolSearch';
 import { installToolSearchShortcut } from './tool-search/shortcut';
@@ -38,6 +40,7 @@ export function App() {
   const right = useWorkspace((s) => s.rightPanel);
   const shortcutsOpen = useWorkspace((s) => s.shortcutsOpen);
   const toolSearchOpen = useWorkspace((s) => s.toolSearchOpen);
+  const guideOpen = useGuide((s) => s.open);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -73,6 +76,7 @@ export function App() {
       <ProjectDialogs />
       <ImportDialogs />
       {shortcutsOpen ? <ShortcutsDialog /> : null}
+      {guideOpen ? <GuideDialog /> : null}
       {toolSearchOpen ? <ToolSearch /> : null}
     </div>
   );

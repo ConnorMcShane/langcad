@@ -1,6 +1,7 @@
 import { PRODUCT_NAME } from '@cad/config';
 import { appCommands } from '../commands/app-commands';
 import { commandById } from '../commands/commands';
+import { showGuide } from '../guide/guide-state';
 import { ProjectMenu } from '../projects/ui/ProjectMenu';
 import { useWorkspace } from '../state/workspace-store';
 import { useAssistant } from '../assistant/store';
@@ -58,6 +59,9 @@ export function TopBar() {
           testId="theme-toggle"
         >
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+        </ToolButton>
+        <ToolButton label="User guide" onActivate={() => showGuide()} tipSide="below-end" testId="guide-button">
+          <Icon name="book" />
         </ToolButton>
         <ToolButton
           label={helpCommand.label}

@@ -34,7 +34,13 @@ function Texts({ files }: { files: readonly { file: string; label?: string; text
       {files.map((f) => (
         <figure key={f.file} className="licence-text">
           <figcaption>
-            {f.label ?? f.file} <span className="licence-file">{f.file}</span>
+            {f.label ? (
+              <>
+                {f.label} <span className="licence-file">{f.file}</span>
+              </>
+            ) : (
+              <span className="licence-file">{f.file}</span>
+            )}
           </figcaption>
           <pre>{f.text}</pre>
         </figure>
