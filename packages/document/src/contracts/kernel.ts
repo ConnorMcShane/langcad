@@ -116,6 +116,9 @@ export interface KernelResult {
   readonly edges: readonly OutSubshape[];
   readonly history: readonly HistoryMapping[];
   readonly bounds: Bounds;
+  /** Solids in the result and its volume (mm^3). The real kernel reports both; the fake does not, and a combine then judges contact from the history. */
+  readonly solids?: number;
+  readonly volume?: number;
 }
 
 export type BooleanKind = 'fuse' | 'cut' | 'intersect';

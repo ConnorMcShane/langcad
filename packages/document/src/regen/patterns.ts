@@ -32,6 +32,8 @@ export interface Tool {
   readonly token: ShapeToken;
   readonly tracked: TrackedShape;
   readonly bounds: BodyState['bounds'];
+  readonly solids?: number;
+  readonly volume?: number;
 }
 
 export interface Axis {
@@ -224,7 +226,7 @@ export async function bodyInstance(f: PatternFeature, input: BodyState, acc: Bod
     token: joined.shape,
     sessionId: ctx.sessionId,
     tracked: trackShape(f.id, joined, [acc.tracked, inst]),
-    bounds: joined.bounds,
+    bounds: joined.bounds, solids: joined.solids, volume: joined.volume,
   };
 }
 
@@ -267,10 +269,10 @@ export async function extrudeTool(f: PatternFeature, seed: ExtrudeFeature, tr: T
     const swept = await ctx.kernel(op, []);
     const tracked = trackShape(f.id, { ...swept, faces: tagCaps(swept.faces, tag) }, []);
     if (tool === undefined) {
-      tool = { token: swept.shape, tracked, bounds: swept.bounds };
+      tool = { token: swept.shape, tracked, bounds: swept.bounds, solids: swept.solids, volume: swept.volume };
     } else {
       const fused = await ctx.kernel({ op: 'boolean', kind: 'fuse' }, [tool.token, swept.shape]);
-      tool = { token: fused.shape, tracked: trackShape(f.id, fused, [tool.tracked, tracked]), bounds: fused.bounds };
+      tool = { token: fused.shape, tracked: trackShape(f.id, fused, [tool.tracked, tracked]), bounds: fused.bounds, solids: fused.solids, volume: fused.volume };
     }
   }
   if (tool === undefined) throw fail('NO_PROFILE', `pattern "${f.name}": ${seed.name} has no region to repeat`);
@@ -287,7 +289,7 @@ async function extrudeInstance(f: PatternFeature, seed: ExtrudeFeature, acc: Bod
     token: combined.shape,
     sessionId: ctx.sessionId,
     tracked: trackShape(f.id, combined, [acc.tracked, tool.tracked]),
-    bounds: combined.bounds,
+    bounds: combined.bounds, solids: combined.solids, volume: combined.volume,
   };
 }
 

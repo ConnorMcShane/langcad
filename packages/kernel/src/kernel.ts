@@ -357,6 +357,12 @@ export class Kernel {
 
   // ---- measurement and description ----------------------------------------------------------
 
+  /** The number of solids in the body, and its volume (mm^3). A boolean result with two solids is two loose bodies. */
+  measure(body: Handle, s: Scope): { solids: number; volume: number } {
+    void s;
+    return { solids: this.#occt.subShapeCount(body, 'solid'), volume: this.#occt.volume(body) };
+  }
+
   properties(body: Handle, s: Scope): Properties {
     const faces = this.#occt.subShapeCount(body, 'face');
     const edges = this.#occt.subShapeCount(body, 'edge');

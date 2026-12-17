@@ -164,7 +164,7 @@ export async function cutHoleSet(input: HoleSetInput, ctx: EvalContext): Promise
       token: cut.shape,
       sessionId: ctx.sessionId,
       tracked: trackShape(input.creatorId, cut, [acc.tracked, tool.tracked]),
-      bounds: cut.bounds,
+      bounds: cut.bounds, solids: cut.solids, volume: cut.volume,
     };
   }
   return acc;

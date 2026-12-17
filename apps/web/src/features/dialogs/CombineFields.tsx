@@ -2,9 +2,9 @@
 // The bodies are chosen two ways: a click on a body in the view (the first is the main body, later ones are tools, and a
 // tool clicked again is taken back out), or a tick in the list of bodies. Both write the same draft.
 
-import { useEffect } from 'react';
+import { Fragment, useEffect } from 'react';
 import type { ModelDocument } from '@cad/document';
-import { COMBINE_OPS, pickBody, type CombineDraft, type CombineOp } from '../../modelling/combine-forms';
+import { COMBINE_OPS, combineSummary, pickBody, type CombineDraft, type CombineOp } from '../../modelling/combine-forms';
 import type { FieldErrors } from '../../modelling/feature-forms';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { FieldShell, bodyName } from './fields';
@@ -76,26 +76,37 @@ export function CombineFields({ draft, update, errors, issue, doc, bodies, onCho
             There are no bodies yet. Extrude a sketch first.
           </p>
         ) : (
-          <ul className="region-list" aria-label="Bodies">
-            {ids.map((id) => (
-              <li key={id} className="check-row">
-                <label>
-                  <input type="radio" name="combine-main" checked={draft.target === id} onChange={() => chooseMain(id)} data-testid={`combine-main-${id}`} />
-                  {bodyName(doc, id)} <span className="muted">main</span>
-                </label>
-                <label>
+          <div className="combine-grid" role="group" aria-label="Bodies">
+            <span className="combine-head">Body</span>
+            <span className="combine-head">Main</span>
+            <span className="combine-head">Tool</span>
+            {ids.map((id) => {
+              const name = bodyName(doc, id);
+              return (
+                <Fragment key={id}>
+                  <span className="combine-name" title={name}>{name}</span>
+                  <input
+                    type="radio"
+                    className="combine-pick"
+                    name="combine-main"
+                    aria-label={`${name} is the main body`}
+                    checked={draft.target === id}
+                    onChange={() => chooseMain(id)}
+                    data-testid={`combine-main-${id}`}
+                  />
                   <input
                     type="checkbox"
+                    className="combine-pick"
+                    aria-label={`${name} is a tool body`}
                     checked={draft.tools.includes(id)}
                     disabled={draft.target === id}
                     onChange={(e) => toggleTool(id, e.target.checked)}
                     data-testid={`combine-tool-${id}`}
                   />
-                  tool
-                </label>
-              </li>
-            ))}
-          </ul>
+                </Fragment>
+              );
+            })}
+          </div>
         )}
         {targetError ? (
           <p className="field-error" id="combine-target-error" role="alert" data-testid="combine-target-error">
@@ -111,7 +122,7 @@ export function CombineFields({ draft, update, errors, issue, doc, bodies, onCho
       <fieldset className="dialog-fieldset">
         <legend>Result</legend>
         <p className="field-hint" data-testid="combine-summary">
-          {draft.target === '' ? `${opLabel} needs a main body.` : `${opLabel} ${draft.tools.length} tool bod${draft.tools.length === 1 ? 'y' : 'ies'} into ${bodyName(doc, draft.target)}.`}
+          {draft.target === '' ? `${opLabel} needs a main body.` : combineSummary(draft.op, draft.tools.length, bodyName(doc, draft.target))}
         </p>
         <label className="check-row">
           <input type="checkbox" checked={draft.keep} data-testid="field-keep-tools" onChange={(e) => update({ keep: e.target.checked })} />

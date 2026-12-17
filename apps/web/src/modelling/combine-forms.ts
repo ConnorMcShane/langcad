@@ -39,6 +39,14 @@ export function pickBody(d: CombineDraft, body: Id): CombineDraft {
   return { ...d, tools: has ? d.tools.filter((t) => t !== body) : [...d.tools, body] };
 }
 
+/** One line of what the combine will do, for the result section. */
+export function combineSummary(op: CombineOp, tools: number, target: string): string {
+  const bodies = `${tools} tool bod${tools === 1 ? 'y' : 'ies'}`;
+  if (op === 'union') return `Join ${bodies} into ${target}.`;
+  if (op === 'subtract') return `Subtract ${bodies} from ${target}.`;
+  return `Keep only what ${target} shares with ${bodies}.`;
+}
+
 /** Builds the boolean feature. Missing choices are named in the fields they belong to. */
 export function buildCombine(d: CombineDraft, ctx: BuildContext): BuildResult<BooleanFeature> {
   const errors: FieldErrors = {};

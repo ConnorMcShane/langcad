@@ -6,6 +6,7 @@ import { Regenerator } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
 import type { BooleanFeature, Feature, ModelDocument, PlaneRef } from '../src/schema/types';
 import { RealKernel, volumeOf } from './support/real-kernel';
+import type { Id } from '../src/schema/types';
 import { centredBlock, circleSketch, rectangleFrom } from './support/mechanical-docs';
 
 const XY: PlaneRef = { kind: 'origin', plane: 'XY' };
@@ -132,10 +133,31 @@ describe('combine: refusals in plain words', () => {
 });
 
 /** A body from a rectangle on XY, extruded: one way (z 0..height), or both ways about the sketch (z -height/2..height/2). */
-function bodyAt(id: string, x0: string, y0: string, w: string, h: string, height: string, symmetric = false): Feature[] {
+function bodyAt(id: string, x0: string, y0: string, w: string, h: string, height: string, symmetric = false, flip = false): Feature[] {
   const [sketch, body] = bodyFrom(id, x0, y0, w, h, height);
-  if (!symmetric || body?.kind !== 'extrude') return [sketch!, body!];
-  return [sketch!, { ...body, direction: { kind: 'symmetric' } }];
+  if (body?.kind !== 'extrude') return [sketch!, body!];
+  return [sketch!, { ...body, direction: symmetric ? { kind: 'symmetric' } : { kind: 'oneSide', flip } }];
+}
+
+/** A cylinder on XY from z 0 up, as a new body with the given id. */
+function cylinderAt(id: string, cx: number, cy: number, r: number, height: string): Feature[] {
+  return [
+    circleSketch(`s${id}`, XY, cx, cy, r),
+    { id, name: `Body ${id}`, kind: 'extrude', suppressed: false, profiles: [{ sketchId: `s${id}`, outer: [`s${id}r`], holes: [] }], direction: { kind: 'oneSide', flip: false }, extent: { kind: 'blind', distance: { expr: height } }, operation: 'newBody' },
+  ];
+}
+
+/** A 40 x 20 x 10 target made of `features` (its body is 'blk'), a boolean of `op` with the given tools, and the bodies. */
+function custom(features: Feature[], op: BooleanFeature['op'], tools: Id[] = ['tool']): ModelDocument {
+  const boolean: BooleanFeature = { id: 'cmb', name: 'Combine 1', kind: 'boolean', suppressed: false, op, target: 'blk', tools };
+  return { ...centredBlock(40, 20), features: [...features, boolean] };
+}
+
+/** An L: a 40 x 20 block 'blk' (x -20..20, y -10..10) with an arm 'arm' (x -20..-10, y 10..30) joined on its top side. */
+function lBody(): Feature[] {
+  const arm = bodyAt('arm', '-20 mm', '10 mm', '10 mm', '20 mm', '10 mm');
+  const join: BooleanFeature = { id: 'lfuse', name: 'L', kind: 'boolean', suppressed: false, op: 'union', target: 'blk', tools: ['arm'] };
+  return [...bodyAt('blk', '-20 mm', '-10 mm', '40 mm', '20 mm', '10 mm'), ...arm, join];
 }
 
 /** The target block (40 x 20, `targetHeight` high, z from the symmetric extrude), a tool, and the boolean joining them. */
@@ -194,5 +216,77 @@ describe('combine with real-kernel contact', () => {
     const run = await newRegen().regenerate({ ...doc, features: doc.features.map((f) => (f.id === 'cmb' ? older : f)) }, { generation: 1 });
     expect(run.current.features.get('cmb')).toEqual({ state: 'ok' });
     expect(run.current.bodies.has('tool')).toBe(false);
+  });
+});
+
+describe('combine: contact judged from the solids (the boxes only say apart)', () => {
+  const refusal = (run: Awaited<ReturnType<Regenerator['regenerate']>>) => run.current.features.get('cmb') as { state: string; code?: string; message?: string };
+
+  it('a block in the open corner of an L: join and subtract are refused by name, intersect has no volume; the L is kept', async () => {
+    const tool = bodyAt('tool', '-9 mm', '11 mm', '4 mm', '3 mm', '10 mm');
+    const join = await newRegen().regenerate(custom([...lBody(), ...tool], 'union'), { generation: 1 });
+    expect(refusal(join)).toMatchObject({ state: 'error', code: 'BOOLEAN_NO_CONTACT' });
+    expect(refusal(join).message).toMatch(/'Body tool' does not touch/);
+    expect(volumeOfBody(join, 'blk')).toBeCloseTo(10000, 3);
+    expect(join.current.bodies.has('tool')).toBe(true);
+    const cut = await newRegen().regenerate(custom([...lBody(), ...tool], 'subtract'), { generation: 1 });
+    expect(refusal(cut)).toMatchObject({ state: 'error', code: 'BOOLEAN_NO_CONTACT' });
+    expect(volumeOfBody(cut, 'blk')).toBeCloseTo(10000, 3);
+    const intersect = await newRegen().regenerate(custom([...lBody(), ...tool], 'intersect'), { generation: 1 });
+    expect(refusal(intersect)).toMatchObject({ state: 'error', code: 'BOOLEAN_EMPTY' });
+  });
+
+  it('a block beside a cylinder, inside the cylinder box corner: join and subtract are refused; intersect has no volume', async () => {
+    // The cylinder (r 3, centre 6,6) has box x 3..9, y 3..9. The block x 3..3.5, y 3..3.5 lies in that corner, outside the circle.
+    const cyl = cylinderAt('blk', 6, 6, 3, '10 mm');
+    const tool = bodyAt('tool', '3 mm', '3 mm', '0.5 mm', '0.5 mm', '10 mm');
+    const join = await newRegen().regenerate(custom([...cyl, ...tool], 'union'), { generation: 1 });
+    expect(refusal(join)).toMatchObject({ state: 'error', code: 'BOOLEAN_NO_CONTACT' });
+    expect(volumeOfBody(join, 'blk')).toBeCloseTo(Math.PI * 9 * 10, 1);
+    const cut = await newRegen().regenerate(custom([...cyl, ...tool], 'subtract'), { generation: 1 });
+    expect(refusal(cut)).toMatchObject({ state: 'error', code: 'BOOLEAN_NO_CONTACT' });
+    const intersect = await newRegen().regenerate(custom([...cyl, ...tool], 'intersect'), { generation: 1 });
+    expect(refusal(intersect)).toMatchObject({ state: 'error', code: 'BOOLEAN_EMPTY' });
+  });
+
+  it('contact at a point: a block touching the block only at one corner point is refused in plain words, for join and subtract', async () => {
+    // The tool lies below the block (z -10..0) and its corner (20, 10) touches the block's corner: three axes have no overlap.
+    const tool = bodyAt('tool', '20 mm', '10 mm', '10 mm', '10 mm', '10 mm', false, true);
+    for (const op of ['union', 'subtract'] as const) {
+      const run = await newRegen().regenerate(custom([...bodyAt('blk', '-20 mm', '-10 mm', '40 mm', '20 mm', '10 mm'), ...tool], op), { generation: 1 });
+      expect(refusal(run)).toMatchObject({ state: 'error', code: 'BOOLEAN_EDGE_CONTACT' });
+      expect(refusal(run).message).toMatch(/only along an edge or at a point/);
+      expect(volumeOfBody(run, 'blk')).toBeCloseTo(8000, 3);
+    }
+  });
+
+  it('an edge shared by diagonal blocks whose boxes overlap, because the main body is an L: join and subtract are refused', async () => {
+    // The tool (x 20..30, y 10..20) meets the L only along the vertical edge at (20, 10). The L's box reaches y 30 and x 20.
+    const tool = bodyAt('tool', '20 mm', '10 mm', '10 mm', '10 mm', '10 mm');
+    const join = await newRegen().regenerate(custom([...lBody(), ...tool], 'union'), { generation: 1 });
+    expect(refusal(join)).toMatchObject({ state: 'error', code: 'BOOLEAN_NO_CONTACT' });
+    expect(volumeOfBody(join, 'blk')).toBeCloseTo(10000, 3);
+    const cut = await newRegen().regenerate(custom([...lBody(), ...tool], 'subtract'), { generation: 1 });
+    expect(refusal(cut)).toMatchObject({ state: 'error', code: 'BOOLEAN_NO_CONTACT' });
+  });
+
+  it('a body that already has two solids (a subtract that splits the block): a join touching one solid is accepted, one touching none is refused', async () => {
+    const split: BooleanFeature = { id: 'split', name: 'Split', kind: 'boolean', suppressed: false, op: 'subtract', target: 'blk', tools: ['slab'] };
+    const base = [...bodyAt('blk', '-20 mm', '-10 mm', '40 mm', '20 mm', '10 mm'), ...bodyAt('slab', '-5 mm', '-20 mm', '10 mm', '40 mm', '10 mm'), split];
+    // The left piece runs x -20..-5: a tool at x -30..-20 touches its face.
+    const touching = await newRegen().regenerate(custom([...base, ...bodyAt('tool', '-30 mm', '-10 mm', '10 mm', '20 mm', '10 mm')], 'union'), { generation: 1 });
+    expect(touching.current.features.get('split')).toEqual({ state: 'ok' });
+    expect(touching.current.features.get('cmb')).toEqual({ state: 'ok' });
+    expect(volumeOfBody(touching, 'blk')).toBeCloseTo(8000, 3);
+    expect(touching.current.bodies.get('blk')?.solids).toBe(2);
+    const apart = await newRegen().regenerate(custom([...base, ...bodyAt('tool', '30 mm', '-10 mm', '10 mm', '20 mm', '10 mm')], 'union'), { generation: 1 });
+    expect(refusal(apart)).toMatchObject({ state: 'error', code: 'BOOLEAN_NO_CONTACT' });
+  });
+
+  it('several tools: each is judged, and the one that does not touch is named', async () => {
+    const tools = [...bodyAt('tool', '20 mm', '-10 mm', '20 mm', '20 mm', '10 mm'), ...bodyAt('far', '50 mm', '-10 mm', '10 mm', '20 mm', '10 mm')];
+    const run = await newRegen().regenerate(custom([...bodyAt('blk', '-20 mm', '-10 mm', '40 mm', '20 mm', '10 mm'), ...tools], 'union', ['tool', 'far']), { generation: 1 });
+    expect(refusal(run)).toMatchObject({ state: 'error', code: 'BOOLEAN_NO_CONTACT' });
+    expect(refusal(run).message).toMatch(/'Body far' does not touch/);
   });
 });

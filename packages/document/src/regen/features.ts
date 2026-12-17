@@ -31,7 +31,7 @@ import type {
 } from '../schema/types';
 import { ORIGIN_FRAMES, localToModel, offsetFrame, unitVector } from './frames';
 import { evalHole } from './holes';
-import { contactOf } from './touches';
+import { contactOf, touches } from './touches';
 import { evalPattern } from './patterns';
 import { evalMirror } from './mirror';
 import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
@@ -614,10 +614,13 @@ export interface Solid {
   readonly token: ShapeToken;
   readonly tracked: TrackedShape;
   readonly bounds: Bounds;
+  /** Solids in the result and its volume (mm^3), when the kernel reported them. */
+  readonly solids?: number;
+  readonly volume?: number;
 }
 
 function solidOf(featureId: Id, r: KernelResult, inputs: readonly TrackedShape[]): Solid {
-  return { token: r.shape, tracked: trackShape(featureId, r, inputs), bounds: r.bounds };
+  return { token: r.shape, tracked: trackShape(featureId, r, inputs), bounds: r.bounds, solids: r.solids, volume: r.volume };
 }
 
 /** One binary boolean step. Provenance is carried from both inputs into the result. */
@@ -632,15 +635,35 @@ const EMPTY_MESSAGE: Record<BooleanKind, string> = {
   intersect: 'The bodies share no volume, so the intersection is empty. Nothing changed.',
 };
 
+/** A cut that changes the main body's volume by less than this (relative) changed nothing: the tool did not touch it. */
+const CUT_NO_CHANGE = 1e-6;
+
 /**
- * One combine step. Refused in plain words, with nothing changed: a tool that is apart from the body, a tool that meets it
- * only along an edge or at a point, and a result with no faces (a subtract that leaves nothing, or an intersect of bodies
- * that share no volume). A tool inside the body, or a face-to-face join, goes to the kernel.
+ * Whether the kernel result of a combine shows contact between the tool and the body. The kernel's solid count decides a
+ * join: the result has fewer solids than the two inputs together only when they share a face or some volume (a tool inside
+ * the body gives one solid). The volume decides a subtract: no change means the tool never touched the body. Results
+ * without a solid count or volume (the fake kernel) use the history.
  */
-async function combineStep(ctx: EvalContext, featureId: Id, kind: BooleanKind, a: Solid, b: Solid): Promise<Solid> {
-  const contact = contactOf(a.bounds, b.bounds);
-  if (contact === 'apart') throw fail('BOOLEAN_NO_CONTACT', 'The tool body does not touch the body, so there is nothing to combine. Nothing changed.');
-  if (contact === 'edge') throw fail('BOOLEAN_EDGE_CONTACT', 'The tool body touches the body only along an edge or at a point, so there is nothing to combine. Nothing changed.');
+function sharesMaterial(kind: BooleanKind, a: Solid, b: Solid, r: KernelResult): boolean {
+  if (kind === 'fuse' && r.solids !== undefined && a.solids !== undefined && b.solids !== undefined) {
+    return r.solids < a.solids + b.solids;
+  }
+  if (kind === 'cut' && r.volume !== undefined && a.volume !== undefined) {
+    return Math.abs(r.volume - a.volume) > CUT_NO_CHANGE * Math.abs(a.volume);
+  }
+  if (kind === 'intersect') return true;
+  return touches(r.history);
+}
+
+/**
+ * One combine step, judged from the solids. A tool that is apart from the body (their boxes leave a gap) is refused at once.
+ * Otherwise the kernel runs, and a result that shows no shared material is refused too, naming the tool. A result with no
+ * faces (a subtract that leaves nothing, or an intersect of bodies that share no volume) is refused in its own words.
+ */
+async function combineStep(ctx: EvalContext, featureId: Id, kind: BooleanKind, a: Solid, b: Solid, tool: Id): Promise<Solid> {
+  const name = ctx.doc.features.find((f) => f.id === tool)?.name ?? tool;
+  const apart = contactOf(a.bounds, b.bounds) === 'apart';
+  if (apart) throw noContact(a, b, name);
   let r: KernelResult;
   try {
     r = await ctx.kernel({ op: 'boolean', kind }, [a.token, b.token]);
@@ -648,7 +671,16 @@ async function combineStep(ctx: EvalContext, featureId: Id, kind: BooleanKind, a
     if (isKernelFailure(err) && /left no faces/.test(err.message)) throw fail('BOOLEAN_EMPTY', EMPTY_MESSAGE[kind]);
     throw err;
   }
+  if (!sharesMaterial(kind, a, b, r)) throw noContact(a, b, name);
   return solidOf(featureId, r, [a.tracked, b.tracked]);
+}
+
+/** The refusal for a tool that shares no material with the body: an edge or point meeting is said as such. */
+function noContact(a: Solid, b: Solid, name: string): unknown {
+  if (contactOf(a.bounds, b.bounds) === 'edge') {
+    return fail('BOOLEAN_EDGE_CONTACT', `The tool body '${name}' touches the body only along an edge or at a point, so there is nothing to combine. Nothing changed.`);
+  }
+  return fail('BOOLEAN_NO_CONTACT', `The tool body '${name}' does not touch the body, so there is nothing to combine. Nothing changed.`);
 }
 
 /**
@@ -674,14 +706,14 @@ async function sweepRegions(
 /** Combines a newly created solid into the feature's body, or makes it a new body. */
 async function applyCreation(f: ExtrudeFeature | RevolveFeature, created: Solid, ctx: EvalContext): Promise<FeatureOutput> {
   if (f.operation === 'newBody') {
-    return outputOf([{ bodyId: f.id, token: created.token, sessionId: ctx.sessionId, tracked: created.tracked, bounds: created.bounds }]);
+    return outputOf([{ bodyId: f.id, token: created.token, sessionId: ctx.sessionId, tracked: created.tracked, bounds: created.bounds, solids: created.solids, volume: created.volume }]);
   }
   if (f.target === undefined) throw fail('NO_TARGET', `operation ${f.operation} needs a target body`);
   const target = ctx.bodyFor(f.target);
   if (!target) throw fail('NO_TARGET_BODY', `body ${f.target} is not available`);
   const kind: BooleanKind = f.operation === 'join' ? 'fuse' : f.operation === 'cut' ? 'cut' : 'intersect';
   const combined = await booleanStep(ctx, f.id, kind, target, created);
-  return outputOf([{ bodyId: target.bodyId, token: combined.token, sessionId: ctx.sessionId, tracked: combined.tracked, bounds: combined.bounds }]);
+  return outputOf([{ bodyId: target.bodyId, token: combined.token, sessionId: ctx.sessionId, tracked: combined.tracked, bounds: combined.bounds, solids: combined.solids, volume: combined.volume }]);
 }
 
 /**
@@ -806,7 +838,7 @@ export async function evalEdgeOp(f: FilletFeature | ChamferFeature, ctx: EvalCon
   const op: KernelOp = f.kind === 'fillet' ? { op: 'fillet', radius: size, edges } : { op: 'chamfer', distance: size, edges };
   const result = await ctx.kernel(op, [input.token]);
   const solid = solidOf(f.id, result, [input.tracked]);
-  return { state: { state: 'ok' }, out: outputOf([{ bodyId: input.bodyId, token: solid.token, sessionId: ctx.sessionId, tracked: solid.tracked, bounds: solid.bounds }]) };
+  return { state: { state: 'ok' }, out: outputOf([{ bodyId: input.bodyId, token: solid.token, sessionId: ctx.sessionId, tracked: solid.tracked, bounds: solid.bounds, solids: solid.solids, volume: solid.volume }]) };
 }
 
 /**
@@ -849,7 +881,7 @@ export async function evalShell(f: ShellFeature, ctx: EvalContext): Promise<Outc
     throw shellFailure(err, f, input.tracked);
   });
   const solid = solidOf(f.id, result, [input.tracked]);
-  return { state: { state: 'ok' }, out: outputOf([{ bodyId: input.bodyId, token: solid.token, sessionId: ctx.sessionId, tracked: solid.tracked, bounds: solid.bounds }]) };
+  return { state: { state: 'ok' }, out: outputOf([{ bodyId: input.bodyId, token: solid.token, sessionId: ctx.sessionId, tracked: solid.tracked, bounds: solid.bounds, solids: solid.solids, volume: solid.volume }]) };
 }
 
 export async function evalBoolean(f: BooleanFeature, ctx: EvalContext): Promise<Outcome> {
@@ -862,9 +894,9 @@ export async function evalBoolean(f: BooleanFeature, ctx: EvalContext): Promise<
   for (const t of f.tools) {
     const tool = ctx.bodyFor(t);
     if (!tool) throw fail('NO_TOOL_BODY', `tool body ${t} is not available`);
-    acc = await combineStep(ctx, f.id, kind, acc, tool);
+    acc = await combineStep(ctx, f.id, kind, acc, tool, t);
   }
-  return { state: { state: 'ok' }, out: outputOf([{ bodyId: target.bodyId, token: acc.token, sessionId: ctx.sessionId, tracked: acc.tracked, bounds: acc.bounds }]) };
+  return { state: { state: 'ok' }, out: outputOf([{ bodyId: target.bodyId, token: acc.token, sessionId: ctx.sessionId, tracked: acc.tracked, bounds: acc.bounds, solids: acc.solids, volume: acc.volume }]) };
 }
 
 // ---------- dispatch ----------
