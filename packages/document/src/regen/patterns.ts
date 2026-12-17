@@ -11,7 +11,7 @@
 
 import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileRegion, type ProfileCurve, type OutSubshape, type ShapeToken } from '../contracts/kernel';
 import { ANGLE, DIMENSIONLESS, LENGTH } from '../expr';
-import { type EvalContext, type Outcome, FeatureFailure, fail, scalar, outputOf, selectProfiles, extrudeRange } from './features';
+import { type EvalContext, type Outcome, FeatureFailure, fail, scalar, outputOf, selectProfiles, extrudeRange, refuseUnsewn } from './features';
 import { cutHoleSet, holeGeometryOf, type HoleGeometry, type HoleSetInput } from './holes';
 import { batchHoleCut } from './batch-holes';
 import { touches } from './touches';
@@ -43,6 +43,7 @@ export async function evalPattern(f: PatternFeature, ctx: EvalContext): Promise<
   if (f.target === undefined) throw fail('NO_TARGET', `pattern "${f.name}" needs a body to repeat into`);
   const input = ctx.bodyFor(f.target);
   if (!input) throw fail('NO_TARGET_BODY', `pattern "${f.name}" has no body to repeat: body ${f.target} is not available`);
+  refuseUnsewn(input, `The pattern "${f.name}"`);
 
   const count = countOf(f, ctx);
   const axis = axisFor(f, input, ctx);

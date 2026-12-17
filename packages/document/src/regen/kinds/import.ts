@@ -1,8 +1,35 @@
-// Regeneration of Import (P7-00 stub). The feature mission for this kind replaces this file.
+// Regeneration of Import (P7-04). One feature makes one body. The file's bytes come from the app's blob store by their
+// SHA-256 (the document holds only the hash), are checked against the recorded size and hash, and are read by the kernel in
+// the worker. A file that is missing, or not the one the feature was made from, is an error in words: never a silent skip.
+//
+// One body, not one per solid: the format gives one body per feature. A file with several solids keeps them in one body,
+// and the body reports its solid count and each part's name and colour (BodyState.parts).
 import type { ImportFeature } from '../../schema/types';
-import type { EvalContext, Outcome } from '../features';
-import { notBuiltYet } from './not-built';
+import { sha256HexBytes } from '../../core/sha256';
+import { trackShape } from '../../provenance/provenance';
+import { fail, outputOf, type EvalContext, type Outcome } from '../features';
+import type { BodyState } from '../types';
 
-export async function evalImport(_f: ImportFeature, _ctx: EvalContext): Promise<Outcome> {
-  throw notBuiltYet('Import');
+export async function evalImport(f: ImportFeature, ctx: EvalContext): Promise<Outcome> {
+  const src = f.source;
+  const bytes = await ctx.blobs(src.sha256);
+  if (bytes === undefined) {
+    throw fail('BLOB_MISSING', `The file ${src.fileName} is not in this project's file store, so the part cannot be built. Import the file again.`);
+  }
+  if (bytes.byteLength !== src.bytes || sha256HexBytes(bytes) !== src.sha256) {
+    throw fail('BLOB_MISMATCH', `The stored copy of ${src.fileName} is not the file this part was made from. Import the file again.`);
+  }
+  const r = await ctx.kernel({ op: 'import', format: src.format, units: src.units, bytes }, []);
+  const body: BodyState = {
+    bodyId: f.id,
+    token: r.shape,
+    sessionId: ctx.sessionId,
+    tracked: trackShape(f.id, r, []),
+    bounds: r.bounds,
+    solids: r.solids,
+    volume: r.volume,
+    sewn: r.sewn !== false,
+    ...(r.parts ? { parts: r.parts } : {}),
+  };
+  return { state: { state: 'ok' }, out: outputOf([body]) };
 }

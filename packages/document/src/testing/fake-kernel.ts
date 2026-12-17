@@ -109,6 +109,8 @@ export class FakeKernel implements GeometryKernel {
         return this.store(...unifyBody(one(solids)));
       case 'transform':
         throw new KernelError('FAILED_OPERATION', 'the fake kernel does not transform bodies');
+      case 'import':
+        throw new KernelError('FAILED_OPERATION', 'the fake kernel does not read files: import tests use the real kernel');
     }
   }
 

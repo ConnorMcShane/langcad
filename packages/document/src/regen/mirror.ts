@@ -8,7 +8,7 @@
 // original's, and a fillet on the image survives a size change.
 
 import type { PatternFeature } from '../schema/types';
-import { planeFrame, fail, outputOf, type EvalContext, type Outcome } from './features';
+import { planeFrame, fail, outputOf, type EvalContext, type Outcome, refuseUnsewn } from './features';
 import { bodyInstance, extrudeTool, instanceFailure, seedInstance, seedsOf, type Tool } from './patterns';
 import { matrix12, mirror, unit } from './transforms';
 import { trackShape } from '../provenance/provenance';
@@ -23,6 +23,7 @@ export async function evalMirror(f: PatternFeature, ctx: EvalContext): Promise<O
   if (f.target === undefined) throw fail('NO_TARGET', `mirror "${f.name}" needs the body it mirrors`);
   const input = ctx.bodyFor(f.target);
   if (!input) throw fail('NO_TARGET_BODY', `mirror "${f.name}" has no body to mirror: body ${f.target} is not available`);
+  refuseUnsewn(input, `The mirror "${f.name}"`);
 
   const frame = planeFrame(spec.plane, ctx);
   const normal = unit(frame.normal);

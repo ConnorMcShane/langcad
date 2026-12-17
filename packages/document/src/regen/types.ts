@@ -9,6 +9,7 @@ import type { DetectedRegion, ProfileIssue } from '../sketch/profiles';
 import type { TrackedShape } from '../provenance/provenance';
 import type { Value } from '../expr';
 import type { Id } from '../schema/types';
+import type { ImportedPart } from '../contracts/kernel';
 
 export interface BodyState {
   readonly bodyId: Id;
@@ -20,6 +21,10 @@ export interface BodyState {
   /** Solids in the body and its volume, as the kernel reported them. Absent when the kernel did not report them. */
   readonly solids?: number;
   readonly volume?: number;
+  /** Imported bodies only: false when the body is a mesh that does not close. Such a body can be shown and measured by its box only. */
+  readonly sewn?: boolean;
+  /** Imported bodies only: the parts of the file (name, colour, solids), in file order. */
+  readonly parts?: readonly ImportedPart[];
 }
 
 /** What a sketch produced: its plane, the solved coordinates and the regions found. */

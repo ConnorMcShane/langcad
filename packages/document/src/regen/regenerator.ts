@@ -18,7 +18,7 @@
 
 import { canonicalJson } from '../core/canonical';
 import { sha256Hex } from '../core/sha256';
-import { isKernelFailure, type GeometryKernel, type KernelOp, type KernelResult, type PlaneFrame, type ShapeToken } from '../contracts/kernel';
+import { isKernelFailure, type BlobSource, type GeometryKernel, type KernelOp, type KernelResult, type PlaneFrame, type ShapeToken } from '../contracts/kernel';
 import type { SketchSolver, SolveOptions, SolveRequest, SolveResult } from '../contracts/solver';
 import { type Value } from '../expr';
 import {
@@ -47,7 +47,11 @@ export interface RegenOptions {
   readonly resolve?: ResolveOptions;
   /** A preview: computed and returned, but the committed state and the viewport do not change. */
   readonly dryRun?: boolean;
+  /** The stored bytes of imported files, by SHA-256. Without it an import fails with BLOB_MISSING. */
+  readonly blobs?: BlobSource;
 }
+
+const NO_BLOBS: BlobSource = async () => undefined;
 
 export interface RegeneratorDeps {
   readonly kernel: GeometryKernel;
@@ -405,7 +409,7 @@ export class Regenerator {
         entry = this.cache.get(cacheKey)!;
         reused++;
       } else {
-        const fresh = await this.evaluate(f, cacheKey, session, doc, graph, entries, pv, isCurrent, counters, resolve);
+        const fresh = await this.evaluate(f, cacheKey, session, doc, graph, entries, pv, isCurrent, counters, resolve, options.blobs ?? NO_BLOBS);
         entry = volatileInput || isTransient(fresh.state) ? { ...fresh, volatile: true } : fresh;
         recomputed.push(id);
         if (!entry.volatile) this.remember(cacheKey, entry);
@@ -530,6 +534,7 @@ export class Regenerator {
     isCurrent: () => boolean,
     counters: { kernelCalls: number; solverCalls: number },
     resolve: ResolveOptions,
+    blobs: BlobSource,
   ): Promise<Entry> {
     const made: ShapeToken[] = [];
     const checkSession = (): void => {
@@ -537,6 +542,7 @@ export class Regenerator {
     };
     const ctx: EvalContext = {
       doc,
+      blobs,
       features: new Map(doc.features.map((x) => [x.id, x] as const)),
       values: pv.env,
       resolve,

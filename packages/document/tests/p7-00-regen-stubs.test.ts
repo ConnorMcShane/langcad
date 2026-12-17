@@ -29,7 +29,7 @@ describe('P7-00 regeneration stubs: each kind fails as not built yet, in its own
     ['helix', example('f8'), 'Helix is not built yet.'],
     ['thread', example('f11'), 'Thread is not built yet.'],
     ['delete body', { id: 'd1', name: 'Delete body 1', kind: 'deleteBody', suppressed: false, bodies: ['f5'] }, 'Delete body is not built yet.'],
-    ['import', example('f13'), 'Import is not built yet.'],
+    // Import is built by P7-04 (its tests are in p7-04-import.test.ts), so it no longer has a stub message.
     [
       'loft',
       {
