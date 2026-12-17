@@ -22,6 +22,22 @@ function disposeGroup(group: Group): void {
   group.clear();
 }
 
+/** The group of the attached view, for the debug report below. One viewport is attached at a time. */
+let attachedGroup: Group | null = null;
+
+/**
+ * What the view draws, for the end-to-end checks: each drawn thread's line, its point count, and whether the line is in the
+ * scene (the group is attached to the viewport's scene). Empty when no view is attached.
+ */
+export function drawnThreadLines(): { name: string; points: number; inScene: boolean }[] {
+  if (!attachedGroup) return [];
+  const inScene = attachedGroup.parent !== null;
+  return attachedGroup.children.map((o) => {
+    const geom = (o as Line).geometry;
+    return { name: o.name, points: geom.getAttribute('position').count, inScene };
+  });
+}
+
 /** Attaches the thread lines to the viewport. Returns the detach function. */
 export function attachThreadView(viewport: SceneViewport, modelling: StoreApi<ModellingState>, workspace: StoreApi<WorkspaceState>): () => void {
   const group = new Group();
@@ -58,8 +74,10 @@ export function attachThreadView(viewport: SceneViewport, modelling: StoreApi<Mo
   });
   const removeOverlay = viewport.addOverlay({ object: group, dispose: () => disposeGroup(group) });
   build();
+  attachedGroup = group;
 
   return () => {
+    if (attachedGroup === group) attachedGroup = null;
     offModelling();
     offTheme();
     removeOverlay();

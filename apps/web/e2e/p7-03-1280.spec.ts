@@ -1,6 +1,6 @@
 // P7-03 at 1280 x 800 with real mouse clicks: a bolt and a nut, each with a real thread.
 // The bolt is a rod of diameter 6 mm (circle radius 3 about (0, 0)) extruded 12 mm. Its real M6x1 external groove, with the
-// 0.2 mm clearance Real proposes, leaves 262.94 mm3 (the kernel's value, pinned in packages/document/tests/p7-03-thread.test.ts).
+// 0.2 mm clearance Real proposes (the whole profile moved in by 0.1 mm), leaves 248.103 mm3 (the formula in packages/kernel/test/thread-clearance.test.ts).
 // The nut is a cylinder of radius 5 about (30, 0) extruded 8 mm, with a 5.117 mm through hole and a real internal thread on it.
 // A real internal thread needs the minor diameter (4.917 mm) plus the clearance, 0.2 mm, which Real proposes: 5.117 mm. A 4.917 mm
 // hole is refused in words that name 5.117 mm. The nut's volume drops by the groove when its thread is cut.
@@ -18,11 +18,11 @@ interface Hook {
   pickCanvas(x: number, y: number): { kind: string; key?: string; radius?: number } | null;
 }
 
-const BOLT_AFTER_THREAD = 262.94;
+const BOLT_AFTER_THREAD = 248.103;
 const ROD_VOLUME = 339.292;
 const NUT_BEFORE_THREAD = 463.8; // 628.32 - pi x 2.5585^2 x 8
-// The nut after its real thread: the kernel's value for this nut (the same probe as the document tests, 8 mm, 0.2 mm clearance).
-const NUT_AFTER_THREAD = 437.32;
+// The nut after its real thread: the formula for an 8 mm nut with a 5.117 mm bore and 0.2 mm clearance (the bore and groove moved out by 0.1 mm).
+const NUT_AFTER_THREAD = 430.86;
 
 /** A circle drawn on the Top plane with real clicks (centre, then a point on its edge), extruded as a new body. */
 async function makeCylinder(page: Page, cx: number, cy: number, r: number, height: string): Promise<void> {
@@ -117,7 +117,8 @@ test('a bolt and a nut, each with a real thread: cut, saved, reloaded, undone', 
   await page.getByTestId('field-thread-real').check();
   await expect(page.getByTestId('field-thread-clearance')).toHaveValue('0.2 mm');
   await page.getByTestId('dialog-ok').click();
-  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  // A real cut takes a few seconds on this machine (the dialog stays up while it runs).
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0, { timeout: 30_000 });
   await waitIdle(page);
   await expectSortedVolumes(page, [BOLT_AFTER_THREAD, NUT_BEFORE_THREAD], 0.01);
 
@@ -128,7 +129,7 @@ test('a bolt and a nut, each with a real thread: cut, saved, reloaded, undone', 
   await page.getByTestId('field-thread-full').check();
   await page.getByTestId('field-thread-real').check();
   await page.getByTestId('dialog-ok').click();
-  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0, { timeout: 30_000 });
   await waitIdle(page);
   const afterNut = (await bodyVolumes(page)).sort((a, b) => a - b);
   expect(afterNut[0]).toBeGreaterThan(BOLT_AFTER_THREAD * 0.99);
@@ -154,7 +155,8 @@ test('a bolt and a nut, each with a real thread: cut, saved, reloaded, undone', 
   await page.keyboard.press('Control+s');
   await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
   await page.reload();
-  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  // The reopened document rebuilds both real cuts before it says Saved.
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 60_000 });
   await expect.poll(async () => (await bodyVolumes(page)).sort((a, b) => a - b).map((v) => Math.round(v * 100))).toEqual(withNut.map((v) => Math.round(v * 100)));
 
   expect(errors.filter((e) => !/favicon|GL Driver/.test(e))).toEqual([]);

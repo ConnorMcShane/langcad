@@ -105,10 +105,10 @@ Hand value for the void: area of the trapezoid times 2π times its centroid radi
 | M6x1 internal, cover 0.1 mm into the bore | 62.244 | 47.581 | 666.991 | 666.991 | 0 | yes | 61 | 3036 | 112 k | 6 | 1614 |
 | M3x0.5 external, 12 mm | 17.887 | 17.887 | 66.936 | 66.936 | 0 | yes | 114 | 5396 | 200 k | 17 | 3251 |
 | M3x0.5 internal, 12 mm | 11.895 | 11.895 | 873.606 | 873.606 | 0 | yes | 115 | 5632 | 208 k | 43 | 3564 |
-| M6x1 external, clearance 0.2 mm diametral | 58.594 | 58.594 | 258.455 | 258.455 | 0 | yes | 60 | 2922 | 108 k | 3 | 1445 |
-| M6x1 internal, clearance 0.2 mm | 39.692 | 39.692 | 655.965 | 655.965 | 0 | yes | 61 | 3088 | 114 k | 3 | 893 |
-| M3x0.5 external, clearance 0.15 mm | 13.076 | 13.076 | 63.476 | 63.476 | 0 | yes | 114 | 5324 | 202 k | 11 | 1488 |
-| M3x0.5 internal, clearance 0.15 mm | 8.898 | 8.898 | 869.439 | 869.439 | 0 | yes | 115 | 5452 | 202 k | 9 | 1592 |
+| SUPERSEDED, see the P7-03b correction below: M6x1 external, clearance 0.2 mm diametral | 58.594 | 58.594 | 258.455 | 258.455 | 0 | yes | 60 | 2922 | 108 k | 3 | 1445 |
+| SUPERSEDED, see the P7-03b correction below: M6x1 internal, clearance 0.2 mm | 39.692 | 39.692 | 655.965 | 655.965 | 0 | yes | 61 | 3088 | 114 k | 3 | 893 |
+| SUPERSEDED, see the P7-03b correction below: M3x0.5 external, clearance 0.15 mm | 13.076 | 13.076 | 63.476 | 63.476 | 0 | yes | 114 | 5324 | 202 k | 11 | 1488 |
+| SUPERSEDED, see the P7-03b correction below: M3x0.5 internal, clearance 0.15 mm | 8.898 | 8.898 | 869.439 | 869.439 | 0 | yes | 115 | 5452 | 202 k | 9 | 1592 |
 
 Cosmetic thread (a helix only, no solid; `poc/r6/scripts/thread.mjs`):
 
@@ -120,7 +120,8 @@ Cosmetic thread (a helix only, no solid; `poc/r6/scripts/thread.mjs`):
 
 Notes:
 - **Cover coincident with the rod (exact) and cover moved off the surface both give valid solids of the same volume.** The moved cover avoids coincident faces in the boolean, which is the more robust choice; the time difference is within the noise of this loaded machine.
-- **Clearance** here is a diametral allowance on the mating surfaces: the external crest is reduced by half, the internal minor is enlarged by half, and the flank line is kept. The clearance values are **assumed**, not tested on a printer. A 3D-printing clearance has to come from the user's printer and material; we have no measured number for either.
+- **Clearance** here is a diametral allowance on the mating surfaces: the external crest is reduced by half, the internal minor is enlarged by half, and the flank line is kept. The clearance values are **assumed**, not tested on a printer.
+- **Correction (P7-03b): the clearance rows above are superseded.** "The flank line is kept" was wrong. It only trimmed the tips: the flanks of a bolt and a nut still touched, so a printed pair would bind, and the first build's bolt did not even get its crest reduced (262.94 mm³ against 258.455). The clearance is a diametral allowance on the whole profile, as ISO 965 gives a bolt and a nut: the profile moves radially by c/2, on that part only. External: the major, pitch and root radii are each smaller by c/2, so the rod is turned down by c/2 along the thread (the groove carries a ring from the moved crest to the rod's surface). Internal: the minor, pitch and major radii are each larger by c/2 (the bore is the minor diameter plus c). The flank slope and the flat widths do not change. Hand values are computed in `packages/kernel/test/thread-clearance.test.ts` from the formula (Pappus, integrated over the radius), not taken from the kernel. The mating proof there: bolt and nut with the same clearance do not intersect, and their nearest faces are c times the flank slope over sqrt(1 + slope²) apart, which is about 0.091 mm at c = 0.2 for this profile's flank slope of 0.5095 (27.0 degrees); zero clearance touches. A 3D-printing clearance has to come from the user's printer and material; we have no measured number for either.
 - **Face naming (threads):** `threadGroove` documents a fixed face order (cover, lower flank, root, upper flank, repeated per patch of under a turn, then the two ends). A feature can therefore name a thread face by its role and turn index. This is a documented order, checked by face count only.
 - **Time:** a physical M6 thread takes about 1.5 s in the cut (median of three), on a machine with load 13 to 17. An idle machine is expected to be faster; not measured. Run it in a worker.
 

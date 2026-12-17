@@ -4,19 +4,18 @@
 //
 // Sources and their limits:
 // - Coarse pitches, M2 to M12: the hole table (ISO 261, coarse series), see iso-metric-holes.ts.
-// - Coarse pitches, M14 to M24: ISO 261 coarse series, as recalled for this table (M14 2, M16 2, M18 2.5, M20 2.5, M22 2.5,
-//   M24 3). Not read from the standard or a chart in this mission. Confirm against the purchased standard.
-// - Fine pitches: the usual ISO 261 fine series for these sizes (M8x1, M10x1.25, M12x1.25, M16x1.5, M20x1.5, M24x2), as
-//   recalled. Not read from a chart in this mission. Confirm before a safety-critical use.
+// - Coarse pitches, M14 to M24 (M14 2, M16 2, M18 2.5, M20 2.5, M22 2.5, M24 3): checked against a published chart,
+//   https://get-it-made.co.uk/resources/metric-thread-chart (read 2026-12-17).
+// - Fine pitches (M8x1, M10x1.25, M12x1.25, M16x1.5, M20x1.5, M24x2): checked against
+//   https://www.engineeringtoolbox.com/metric-threads-d_777.html (read 2026-12-17).
 // - The minor diameter of an internal thread is d - 1.08253 P (ISO 68-1 basic profile), the same factor the kernel's thread
 //   groove uses (packages/kernel/src/thread.ts).
-// The thread tool takes these numbers as data. It never reads a standard or a chart at run time.
 
 import { ISO_METRIC_HOLES } from './iso-metric-holes';
 
 export const ISO_METRIC_THREAD_SOURCES = {
-  coarse: 'ISO 261 coarse series: M2 to M12 shared with the hole table; M14 to M24 as recalled (not checked against the standard)',
-  fine: 'ISO 261 common fine pitches for M8 to M24, as recalled (not checked against the standard)',
+  coarse: 'ISO 261 coarse series: M2 to M12 shared with the hole table; M14 to M24 checked against https://get-it-made.co.uk/resources/metric-thread-chart (read 2026-12-17)',
+  fine: 'ISO 261 common fine pitches for M8 to M24, checked against https://www.engineeringtoolbox.com/metric-threads-d_777.html (read 2026-12-17)',
   minor: 'ISO 68-1 basic profile: internal minor diameter d - 1.08253 P, the factor the kernel uses',
 } as const;
 

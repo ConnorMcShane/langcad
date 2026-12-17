@@ -23,7 +23,7 @@ import { sectionPlaneFor } from './section-settings';
 import { attachViewport, detachViewport } from './viewport-registry';
 import { attachRegionView } from './sketch-regions-view';
 import { attachPlaneView } from './reference-planes-view';
-import { attachThreadView } from './thread-lines-view';
+import { attachThreadView, drawnThreadLines } from './thread-lines-view';
 import { planeVisibility } from '../modelling/plane-visibility';
 import { PlaneDialog } from '../features/dialogs/PlaneDialog';
 import { offerListPick, openPlaneDialog } from '../features/dialogs/dialog-session';
@@ -45,6 +45,8 @@ function installDebugHook(viewport: SceneViewport): () => void {
     project: (p: Vec3) => viewport.projectToCanvas(p),
     pickCanvas: (x: number, y: number) => viewport.pickAt(x, y),
     stats: () => viewport.resourceStats(),
+    /** The drawn thread lines on the view: name, point count and whether the line is in the scene (P7-03b). */
+    drawnThreads: () => drawnThreadLines(),
     workspace: () => workspaceStore.getState(),
     modelling: () => modelling.getState(),
     /** The sketch solver's counts and solve times in ms (the last and the slowest). */

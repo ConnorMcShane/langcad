@@ -31,9 +31,11 @@ async function bodyFor(spec: ThreadSpec): Promise<{ body: ShapeToken; hand: numb
   const L = spec.length;
   const release: ShapeToken[] = [];
   if (spec.kind === 'external') {
-    const rod = (await s.run({ op: 'cylinder', radius: geo.bodyRadius, height: L }, [])).shape;
+    // The rod is the blank, at the nominal diameter; the groove turns its crest down by c/2 (see threadGeometry).
+    const R = spec.diameter / 2;
+    const rod = (await s.run({ op: 'cylinder', radius: R, height: L }, [])).shape;
     release.push(rod);
-    return { body: rod, hand: Math.PI * geo.bodyRadius ** 2 * L - geo.voidInside, release };
+    return { body: rod, hand: Math.PI * R ** 2 * L - geo.voidInside, release };
   }
   const outer = spec.diameter / 2 + 2;
   const block = (await s.run({ op: 'cylinder', radius: outer, height: L }, [])).shape;

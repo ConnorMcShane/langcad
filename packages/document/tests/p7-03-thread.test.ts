@@ -231,13 +231,12 @@ describe('P7-03 real threads: the groove is cut and the faces are kept (real ker
     expect(Math.abs(volume(run, 'blk') - expected) / expected).toBeLessThan(0.005);
   }, 120_000);
 
-  // The clearance lowers the crest by 0.1 mm, which removes a skin along the whole threaded length, so the body is smaller
-  // than at zero clearance. The section 5 rows for clearance (void 58.594, body 258.455) do not agree with each other, so
-  // this is the kernel's value, pinned, not a hand value. Open: a hand value for the clearance case.
-  full('a clearance of 0.2 mm on the external M6x1 gives the kernel\'s 262.94 mm3 (pinned; section 5 clearance rows disagree)', async () => {
+  // The clearance moves the whole profile in by c/2 (ISO 965 style): the rod is turned down by 0.1 mm on the radius along the
+  // thread. The hand value is from the formula (packages/kernel/test/thread-clearance.test.ts): 339.292 - 91.189 = 248.103 mm3.
+  full('a clearance of 0.2 mm on the external M6x1 leaves the formula value 248.103 mm3 (whole-profile clearance)', async () => {
     const run = await regen(rodDoc([thread({ representation: 'real', clearance: { expr: '0.2 mm' } })]));
     expect(run.current.features.get('th')).toEqual({ state: 'ok' });
-    expect(Math.abs(volume(run, 'rod') - 262.94) / 262.94).toBeLessThan(0.005);
+    expect(Math.abs(volume(run, 'rod') - 248.103) / 248.103).toBeLessThan(0.005);
   });
 
   full('a left-hand M6x1 is the mirror of the right hand: the same 267.744 mm3', async () => {

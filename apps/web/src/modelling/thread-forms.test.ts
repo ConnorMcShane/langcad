@@ -21,7 +21,8 @@ describe('thread draft: the clearance proposed for a representation', () => {
     expect(proposedClearance('real', 6)).toBe('0.2 mm');
     expect(proposedClearance('real', 3)).toBe('0.15 mm');
     expect(proposedClearance('real', 4)).toBe('0.15 mm');
-    expect(clearanceNote('real', '0.2 mm')).toContain('clearance of 0.2 mm for 3D printing');
+    expect(clearanceNote('real', '0.2 mm')).toContain('makes the bolt thinner by 0.2 mm in diameter and the nut wider by 0.2 mm');
+    expect(clearanceNote('real', '0 mm')).toContain('would touch');
     expect(clearanceNote('drawn', '0 mm')).toContain('not used');
   });
 });

@@ -127,13 +127,20 @@ export type KernelOp =
   | { op: 'helix'; origin: Vec3; axis: Vec3; pitch: number; turns: number; radius: number; endRadius?: number; hand: Hand }
   /**
    * The groove of an ISO metric thread, to cut away from a body with `cut` (inputs: the body, then this groove). Diameter
-   * `diameter` is the nominal size (the major diameter). External: the groove is cut from a cylinder of the major diameter
-   * (minus clearance) and its crest is reduced by the clearance. Internal: the groove is cut from a body with a bore of the
-   * minor diameter (d - 1.08253 P, plus clearance), and widens it to the major. The groove runs `length` along `axis` from
-   * `origin`, with flat ends. Pitch at most a quarter of the diameter, length at least one pitch. Its faces are named
-   * `thread:cover:<n>`, `thread:flank-lower:<n>`, `thread:root:<n>`, `thread:flank-upper:<n>` (n counts the patches of
-   * under a turn, in the library's order), and `thread:end:origin`, `thread:end:length`. A left hand is the mirror image of
-   * a right-hand groove, and carries the same names. No inputs. Returns a solid.
+   * `diameter` is the nominal size (the major diameter). The clearance `clearance` is diametral (ISO 965 style): the whole
+   * profile moves radially by clearance / 2, on that part only, and the flank slope and the flat widths do not change.
+   * External: the bolt's major, pitch and root radii are each smaller by clearance / 2, so the groove is cut from a rod of
+   * the nominal diameter and the rod is turned down by clearance / 2 along the thread (the groove then carries a ring
+   * from the moved crest to the rod's surface). Internal: the nut's minor, pitch and major radii are each larger by
+   * clearance / 2: the groove is cut from a body with a bore of the minor diameter plus the clearance (d - 1.08253 P +
+   * clearance), and widens it to the major plus the clearance. A bolt and a nut with the same clearance, and their
+   * grooves half a pitch apart along the axis, leave a flank gap of clearance times the flank slope. The groove runs
+   * `length` along `axis` from `origin`, with flat ends. Pitch at most a quarter of the diameter, length at least one
+   * pitch. Its faces are named `thread:cover:<n>`, `thread:flank-lower:<n>`, `thread:root:<n>`, `thread:flank-upper:<n>`
+   * (n counts the patches of under a turn, in the library's order), and `thread:end:origin`, `thread:end:length`. With a
+   * clearance on an external thread the groove's cover, root and crest faces are named `thread:cover:<n>`, `thread:root:<n>`
+   * and `thread:crest:<n>`, with the ends; its flanks carry no name. A left hand is the mirror image of a right-hand groove, and carries the same names.
+   * No inputs. Returns a solid.
    */
   | { op: 'thread'; kind: 'external' | 'internal'; diameter: number; pitch: number; length: number; hand: Hand; clearance?: number; origin?: Vec3; axis?: Vec3 };
 

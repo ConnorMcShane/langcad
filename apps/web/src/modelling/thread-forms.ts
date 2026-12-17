@@ -49,10 +49,17 @@ export function proposedClearance(representation: ThreadRepresentation, nominal:
   return nominal <= 4 ? '0.15 mm' : '0.2 mm';
 }
 
-/** The words the dialog says about the clearance it proposes. */
+/**
+ * The words the dialog says about the clearance: what it does to each part, in diameter terms. A clearance of c makes the
+ * bolt thinner by c in diameter (its crest and root are turned down by c/2 on each side) and the nut wider by c (its bore
+ * and its groove are opened by c/2 on each side), so a printed pair has c/2 of play on each flank.
+ */
 export function clearanceNote(representation: ThreadRepresentation, clearance: string): string {
   if (representation === 'drawn') return 'A drawn thread leaves the solid as it is, so the clearance is not used.';
-  return `Real threads are cut with a clearance of ${clearance.trim() || '0 mm'} for 3D printing: the crest is lowered by half of it, and the bore is widened by half of it. Change it to suit your printer.`;
+  const c = Number.parseFloat(clearance);
+  if (!Number.isFinite(c) || c <= 0) return 'No clearance: a printed bolt and nut would touch on their flanks and bind.';
+  const mm = (Math.round(c * 1000) / 1000).toString();
+  return `Clearance ${mm} mm for 3D printing: this makes the bolt thinner by ${mm} mm in diameter and the nut wider by ${mm} mm, so the two clear each other when printed. Change it to suit your printer.`;
 }
 
 export function defaultThreadDraft(name: string, firstBody: Id | ''): ThreadDraft {
