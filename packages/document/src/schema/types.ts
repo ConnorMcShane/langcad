@@ -307,7 +307,12 @@ export interface PatternFeature extends FeatureBase {
 
 export type ReferencePlaneSpec =
   | { readonly method: 'offset'; readonly base: PlaneRef; readonly distance: ScalarInput }
-  | { readonly method: 'angle'; readonly base: PlaneRef; readonly axis: { readonly kind: 'referenceAxis'; readonly featureId: Id }; readonly angle: ScalarInput }
+  /**
+   * The plane turns about `axis` by `angle` from `base`. The axis is an origin axis, a straight edge or a cylinder's axis
+   * (an AxisRef, as circular patterns use). `referenceAxis` is the first version's placeholder, kept so that old files open;
+   * no reference axis feature exists yet, so that form is refused with a plain message. The axis must lie parallel to the base.
+   */
+  | { readonly method: 'angle'; readonly base: PlaneRef; readonly axis: AxisRef | { readonly kind: 'referenceAxis'; readonly featureId: Id }; readonly angle: ScalarInput }
   | { readonly method: 'midplane'; readonly a: PlaneRef; readonly b: PlaneRef };
 
 export interface ReferencePlaneFeature extends FeatureBase {

@@ -145,7 +145,6 @@ function ReferenceCard({ id }: { id: ReferenceId }) {
   );
 }
 
-/** Facts about a body, face, edge or vertex, read from the body's display descriptors. */
 /** An offset plane picked in the view: its name and what it is measured from. */
 function OffsetPlaneCard({ featureId }: { featureId: string }) {
   const feature = useStore(modelling.store, (s) => s.document.features.find((f) => f.id === featureId));
@@ -162,6 +161,7 @@ function OffsetPlaneCard({ featureId }: { featureId: string }) {
   );
 }
 
+/** Facts about a body, face, edge or vertex, read from the body's display descriptors. */
 function TopologyCard({ item }: { item: Exclude<SelectionItem, { kind: 'reference' | 'offsetPlane' }> }) {
   const bodies = useStore(bodyCatalog, (s) => s.bodies);
   const mesh: DisplayMesh | undefined = bodies[item.bodyId];

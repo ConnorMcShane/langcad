@@ -141,14 +141,6 @@ interface BodyRecord {
 /** How long a pick index may take to build before the body is reported as failed. */
 const PICK_INDEX_TIMEOUT_MS = 30_000;
 
-/**
- * The 3D viewport. It is plain Three.js in a non-React class. It renders on
- * demand: a frame is drawn only after a camera, selection, hover, section or
- * theme change, or while a view transition runs. Bodies come from the body
- * catalog, and each body is added, replaced or removed on its own. Call
- * dispose() to release everything.
- */
-
 /** True when two orbit states are the same view (target, direction and distance), within a tiny tolerance. */
 function sameOrbit(a: OrbitState, b: OrbitState): boolean {
   const e = 1e-6;
@@ -161,6 +153,14 @@ function sameOrbit(a: OrbitState, b: OrbitState): boolean {
     Math.abs(a.distance - b.distance) < e
   );
 }
+
+/**
+ * The 3D viewport. It is plain Three.js in a non-React class. It renders on
+ * demand: a frame is drawn only after a camera, selection, hover, section or
+ * theme change, or while a view transition runs. Bodies come from the body
+ * catalog, and each body is added, replaced or removed on its own. Call
+ * dispose() to release everything.
+ */
 
 export class SceneViewport {
   private readonly renderer: WebGLRenderer;
@@ -190,6 +190,8 @@ export class SceneViewport {
     const item = this.pickAt(xPx, yPx);
     return { ...this.lastDepths, item };
   }
+
+  private planeClick: ((featureId: string) => boolean) | null = null;
 
   /** The view before the last dialog move, and where that move took it. Null when none is pending. */
   private dialogView: { from: OrbitState; to: OrbitState } | null = null;
@@ -288,6 +290,8 @@ export class SceneViewport {
       click: (x, y, additive) => {
         const item = this.pickAt(x, y);
         const s = this.store.getState();
+        // A dialog that is picking takes a click on an offset plane as the plane it asked for (a mirror's plane), if it can.
+        if (item?.kind === 'offsetPlane' && s.pickKind !== null && this.planeClick?.(item.featureId)) return;
         // A dialog that waits for picks adds to the selection, and only items of the kind it asked for.
         if (s.pickKind !== null) {
           // Picks go to the dialog, and only on the input body: the result has its own topology.
@@ -450,6 +454,14 @@ export class SceneViewport {
   /** Schedules a frame. Overlays call this after their content changes. */
   invalidateFrame(): void {
     this.invalidate();
+  }
+
+  /**
+   * Takes a click on an offset plane while a dialog is picking: returns true when the dialog took it (see ViewportPane).
+   * Pass null to detach.
+   */
+  setPlaneClickHandler(fn: ((featureId: string) => boolean) | null): void {
+    this.planeClick = fn;
   }
 
   /** Lets offset planes take a pick from an origin plane behind them. Pass null to detach. */
