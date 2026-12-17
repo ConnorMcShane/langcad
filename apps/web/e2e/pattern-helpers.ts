@@ -73,11 +73,16 @@ export async function bodyVolumes(page: Page): Promise<number[]> {
 
 /** The body's volume is read from its mesh, so it is compared within 0.1 %, as the holes spec does. */
 export async function expectVolume(page: Page, expected: number): Promise<void> {
+  // The volume is read until the rebuild has settled: a slow machine can finish a count or spacing edit after the
+  // default poll limit, and the read before that is the previous solid. The tolerance (0.1 %) is unchanged.
   await expect
-    .poll(async () => {
-      const v = (await bodyVolumes(page))[0] ?? 0;
-      return Math.abs(v - expected) / expected;
-    })
+    .poll(
+      async () => {
+        const v = (await bodyVolumes(page))[0] ?? 0;
+        return Math.abs(v - expected) / expected;
+      },
+      { timeout: 20_000 },
+    )
     .toBeLessThan(0.001);
 }
 

@@ -488,7 +488,14 @@ export class SketchAnnotations {
   /** Places the HUD beside the cursor, given in canvas pixels. */
   setCursor(px: { x: number; y: number } | null): void {
     if (!px) return;
-    this.hud.style.transform = `translate(${(px.x + 18).toFixed(1)}px, ${(px.y + 18).toFixed(1)}px)`;
+    // Beside the cursor, kept inside the sketch area: a wide HUD (four fields) moves left or up near the far edges.
+    const w = this.hud.offsetWidth;
+    const h = this.hud.offsetHeight;
+    let x = px.x + 18;
+    let y = px.y + 18;
+    if (this.root.clientWidth > 0 && w > 0) x = Math.min(x, Math.max(4, this.root.clientWidth - w - 4));
+    if (this.root.clientHeight > 0 && h > 0) y = Math.min(y, Math.max(4, this.root.clientHeight - h - 4));
+    this.hud.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
   }
 
   /** Whether a dimension label is shown for this constraint. */

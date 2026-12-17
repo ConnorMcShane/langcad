@@ -7,7 +7,7 @@
 //     the solver could not decide is never a conflict (ADR-009); only a proved conflict is.
 //   - write-back: solved coordinates are stored in the entities, so what is drawn and what an extrude uses are the same.
 
-import type { Feature, PlaneRef, SketchOutput, SolveDiagnostic } from '@cad/document';
+import type { Feature, PlaneRef, SketchOutput, SolveDiagnostic, SolveRequest } from '@cad/document';
 import type { ReferenceId } from '../model/reference-geometry';
 import type { Vec2 } from '../sketch/geometry/vec2';
 import type { Id, SketchConstraint, SketchEntity } from '../sketch/model/types';
@@ -167,28 +167,75 @@ export function withSolvedFrame(model: SketchModel, points: Readonly<Record<Id, 
 }
 
 /**
- * The model a drag frame previews. The points the drag moves are pinned at the pointer, and a rim drag pins its centre and
- * its radius, so the solve moves the rest (the copies, the sides that meet the point) and not the dragged part. The pins are
- * in the preview only: the drag's end stores the last frame's solved geometry, with no pin.
+ * The holds a drag adds to its solver request, for the one drag only. A circle's rim keeps its centre where it is; a
+ * circle's centre keeps its radius. A hold is not added where the sketch already fixes the centre or sizes the circle.
  */
-export function dragPreviewModel(model: SketchModel, g: DragGrab): SketchModel {
-  const moved = moveModel(model, g);
-  // A line is pinned at both ends, which keeps its own angle. A point is not pinned, except one that a symmetric relation
-  // ties to a copy: without the pin the solve settles at another valid pose (the mirror axis is free, so the copy moves
-  // instead of the point). A pin that the sketch cannot hold is not kept: the host sends the same pointer again without pins.
-  // A pin on a free corner would drag its side with it, so the others are not pinned.
-  const mirrored = g.kind === 'point' && model.constraints.some((c) => c.enabled && c.constraint.kind === 'symmetric' && (c.constraint.a.entity === g.id || c.constraint.b.entity === g.id));
-  const movedIds: Id[] = g.kind === 'line' ? Object.keys(g.starts) : mirrored ? [g.id] : [];
-  const pins: SketchConstraint[] = movedIds.map((id) => ({ id: `drag:point:${id}`, enabled: true, constraint: { kind: 'fixed', point: { entity: id, point: 'self' } } }));
-  if (g.kind === 'circle' && g.centreId !== undefined) {
-    const circle = moved.entities.find((e) => e.id === g.id);
-    if (circle?.kind === 'circle') {
-      pins.push({ id: 'drag:centre', enabled: true, constraint: { kind: 'fixed', point: { entity: g.centreId, point: 'self' } } });
-      pins.push({ id: 'drag:radius', enabled: true, constraint: { kind: 'radius', entity: g.id, value: { expr: `${circle.radius} mm` } } } as SketchConstraint);
+export function dragHolds(request: SolveRequest, g: DragGrab, entities: readonly SketchEntity[]): SolveRequest {
+  const holds: SolveRequest['constraints'][number][] = [];
+  const has = (kind: string, pick: (c: Record<string, unknown>) => unknown, value: unknown) =>
+    request.constraints.some((c) => (c.constraint as { kind: string }).kind === kind && pick(c.constraint as unknown as Record<string, unknown>) === value);
+  if (g.kind === 'circle' && g.centreId) {
+    const centre = g.centreId;
+    const fixed = has('fixed', (k) => (k.point as { entity?: unknown } | undefined)?.entity, centre);
+    if (!fixed) holds.push({ id: `drag:centre:${g.id}`, constraint: { kind: 'fixed', point: { entity: centre, point: 'self' } } });
+  }
+  if (g.kind === 'point') {
+    for (const e of entities) {
+      if (e.kind !== 'circle' || e.center !== g.id) continue;
+      const sized = has('radius', (k) => k.entity, e.id) || has('diameter', (k) => k.entity, e.id);
+      if (!sized) holds.push({ id: `drag:radius:${e.id}`, constraint: { kind: 'radius', entity: e.id, value: e.radius } });
     }
   }
-  if (pins.length === 0) return moved;
-  return { ...moved, constraints: [...moved.constraints, ...pins] };
+  holds.push(...axisHolds(request, g));
+  return holds.length > 0 ? { ...request, constraints: [...request.constraints, ...holds] } : request;
+}
+
+/**
+ * The mirror axis of a symmetric relation that the drag would move (one of its two points is dragged, or a dragged point
+ * lies on it) is held at both ends, for this drag only, so the original follows the copy and the axis stays where it is.
+ * No hold is made when the drag moves the axis itself, or a point on it: the axis is then what the user is moving.
+ */
+function axisHolds(request: SolveRequest, g: DragGrab): SolveRequest['constraints'][number][] {
+  const dragged = new Set<Id>(g.kind === 'point' ? [g.id] : g.kind === 'line' ? Object.keys(g.starts) : g.centreId ? [g.centreId] : []);
+  if (dragged.size === 0) return [];
+  const pointAt = new Map<Id, { x: number; y: number }>();
+  const lineEnds = new Map<Id, { start: Id; end: Id }>();
+  for (const e of request.entities as readonly { id: Id; kind: string; x?: number; y?: number; start?: Id; end?: Id }[]) {
+    if (e.kind === 'point') pointAt.set(e.id, { x: e.x ?? 0, y: e.y ?? 0 });
+    if (e.kind === 'line' && e.start !== undefined && e.end !== undefined) lineEnds.set(e.id, { start: e.start, end: e.end });
+  }
+  const fixedAlready = new Set<Id>(request.constraints.flatMap((c) => {
+    const k = c.constraint as { kind: string; point?: { entity: Id } };
+    return k.kind === 'fixed' && k.point ? [k.point.entity] : [];
+  }));
+  const out: SolveRequest['constraints'][number][] = [];
+  const held = new Set<Id>();
+  for (const c of request.constraints) {
+    const k = c.constraint as { kind: string; a?: { entity: Id }; b?: { entity: Id }; about?: Id | { entity: Id } };
+    if (k.kind !== 'symmetric' || !k.a || !k.b || k.about === undefined) continue;
+    if (!dragged.has(k.a.entity) && !dragged.has(k.b.entity)) continue;
+    const axisPoints: Id[] = typeof k.about === 'string'
+      ? (lineEnds.has(k.about) ? [lineEnds.get(k.about)!.start, lineEnds.get(k.about)!.end] : [])
+      : [k.about.entity];
+    if (axisPoints.length === 0 || axisPoints.some((p) => dragged.has(p))) continue;
+    if (g.kind === 'point' && axisPoints.length === 2) {
+      // A point on the axis itself: the axis is what the user would move, so no hold.
+      const a = pointAt.get(axisPoints[0]!);
+      const b = pointAt.get(axisPoints[1]!);
+      const p = pointAt.get(g.id);
+      if (a && b && p) {
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        const dist = len === 0 ? 0 : Math.abs((b.x - a.x) * (a.y - p.y) - (a.x - p.x) * (b.y - a.y)) / len;
+        if (dist < 1e-6) continue;
+      }
+    }
+    for (const p of axisPoints) {
+      if (held.has(p) || fixedAlready.has(p)) continue;
+      held.add(p);
+      out.push({ id: `drag:axis:${p}`, constraint: { kind: 'fixed', point: { entity: p, point: 'self' } } } as SolveRequest['constraints'][number]);
+    }
+  }
+  return out;
 }
 
 /**

@@ -260,10 +260,22 @@ function outsideLabel(sketch: ResolvedSketch, mid: Vec2, n: Vec2): Vec2 {
 export function constraintBadges(sketch: ResolvedSketch, constraints: readonly SketchConstraint[]): ConstraintBadge[] {
   const out: ConstraintBadge[] = [];
   for (const c of constraints) {
+    // Helper relations between construction lines (a pattern's steps) are kept by the solver but get no badge: one per copy
+    // would cover the geometry the pattern is for.
+    if (isHelperRelation(sketch, c.constraint)) continue;
     const badge = badgeOf(sketch, c.id, c.constraint);
     if (badge) out.push({ ...badge, refs: refsIn(sketch, c.constraint) });
   }
   return out;
+}
+
+/** Parallel, equal, horizontal or vertical relations on construction lines: a helper relation, drawn without a badge. */
+export function isHelperRelation(sketch: ResolvedSketch, k: SketchConstraintKind): boolean {
+  if (k.kind === 'horizontal' || k.kind === 'vertical') return sketch.curveById.get(k.line)?.construction === true && sketch.curveById.get(k.line)?.curve.kind === 'line';
+  if (k.kind !== 'parallel' && k.kind !== 'equal') return false;
+  const a = sketch.curveById.get(k.a);
+  const b = sketch.curveById.get(k.b);
+  return !!a && !!b && a.construction && b.construction && a.curve.kind === 'line' && b.curve.kind === 'line';
 }
 
 /** Every point or curve id a constraint names, found by walking its fields. Expressions never match an id. */
