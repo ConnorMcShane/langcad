@@ -141,14 +141,6 @@ interface BodyRecord {
 /** How long a pick index may take to build before the body is reported as failed. */
 const PICK_INDEX_TIMEOUT_MS = 30_000;
 
-/**
- * The 3D viewport. It is plain Three.js in a non-React class. It renders on
- * demand: a frame is drawn only after a camera, selection, hover, section or
- * theme change, or while a view transition runs. Bodies come from the body
- * catalog, and each body is added, replaced or removed on its own. Call
- * dispose() to release everything.
- */
-
 /** True when two orbit states are the same view (target, direction and distance), within a tiny tolerance. */
 function sameOrbit(a: OrbitState, b: OrbitState): boolean {
   const e = 1e-6;
@@ -161,6 +153,14 @@ function sameOrbit(a: OrbitState, b: OrbitState): boolean {
     Math.abs(a.distance - b.distance) < e
   );
 }
+
+/**
+ * The 3D viewport. It is plain Three.js in a non-React class. It renders on
+ * demand: a frame is drawn only after a camera, selection, hover, section or
+ * theme change, or while a view transition runs. Bodies come from the body
+ * catalog, and each body is added, replaced or removed on its own. Call
+ * dispose() to release everything.
+ */
 
 export class SceneViewport {
   private readonly renderer: WebGLRenderer;
