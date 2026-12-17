@@ -9,6 +9,7 @@
 
 import type { PatternFeature } from '../schema/types';
 import { planeFrame, fail, outputOf, type EvalContext, type Outcome } from './features';
+import { bodyMissing } from './body-missing';
 import { bodyInstance, extrudeTool, instanceFailure, seedInstance, seedsOf, type Tool } from './patterns';
 import { matrix12, mirror, unit } from './transforms';
 import { trackShape } from '../provenance/provenance';
@@ -22,7 +23,7 @@ export async function evalMirror(f: PatternFeature, ctx: EvalContext): Promise<O
   const spec = f.spec;
   if (f.target === undefined) throw fail('NO_TARGET', `mirror "${f.name}" needs the body it mirrors`);
   const input = ctx.bodyFor(f.target);
-  if (!input) throw fail('NO_TARGET_BODY', `mirror "${f.name}" has no body to mirror: body ${f.target} is not available`);
+  if (!input) throw bodyMissing(ctx, f.id, f.target, `mirror "${f.name}" has no body to mirror: body ${f.target} is not available`);
 
   const frame = planeFrame(spec.plane, ctx);
   const normal = unit(frame.normal);

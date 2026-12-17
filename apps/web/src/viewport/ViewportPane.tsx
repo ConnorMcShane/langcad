@@ -83,6 +83,9 @@ function planeNameOf(featureId: string): string | undefined {
   return f?.kind === 'referencePlane' ? f.name : undefined;
 }
 
+/** The names the origin planes have in the feature list and the dialogs. */
+const ORIGIN_PLANE_NAMES: Readonly<Record<string, string>> = { 'plane-xy': 'XY plane', 'plane-xz': 'XZ plane', 'plane-yz': 'YZ plane' };
+
 export function ViewportPane() {
   const hostRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<SceneViewport | null>(null);
@@ -130,8 +133,12 @@ export function ViewportPane() {
     canvas?.addEventListener('dblclick', onPlaneDouble);
     // A dialog that is picking (a mirror's plane) takes a click on an offset plane through its list picker.
     vp.setPlaneClickHandler((featureId) => {
+      // An origin plane is taken only by a dialog that takes planes; any other dialog says it wants a flat face.
+      const dialog = workspaceStore.getState().featureDialog;
+      const dialogKind = dialog?.mode === 'create' ? dialog.kind : modelling.store.getState().document.features.find((x) => x.id === dialog?.featureId)?.kind;
+      if (ORIGIN_PLANE_NAMES[featureId] !== undefined && !(dialogKind === 'extrude' || dialogKind === 'split')) return false;
       const f = modelling.store.getState().document.features.find((x) => x.id === featureId);
-      const r = offerListPick({ kind: 'plane', id: featureId, name: f?.name ?? 'Plane' });
+      const r = offerListPick({ kind: 'plane', id: featureId, name: f?.name ?? ORIGIN_PLANE_NAMES[featureId] ?? 'Plane' });
       if (r === null) return false;
       if (r.message) workspaceStore.getState().showNotice(r.message);
       return true;

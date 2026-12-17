@@ -151,7 +151,7 @@ test('a flat face that is not parallel to the sketch is refused in words: the bl
   expect(errors).toEqual([]);
 });
 
-test('a click on a plane while picking a face says it has to be a flat face of the part (status line), and the pick stays open', async ({ page }) => {
+test('a click on a plane while picking a face takes the plane as the end (up to a face or plane): no refusal, and the field names it', async ({ page }) => {
   test.setTimeout(180_000);
   const errors = await open(page);
   await makeBlock(page);
@@ -169,8 +169,10 @@ test('a click on a plane while picking a face says it has to be a flat face of t
   await settleCamera(page);
   // The plane point the probe showed to be picked as a plane (a point clear of the block and the square).
   await clickWorld(page, [0, 50, 20]);
-  await expect(page.getByTestId('viewport-notice')).toHaveText('That is a plane. Pick a flat face of the part.');
-  await expect(page.getByTestId('field-face-label')).toContainText('Click a flat face');
+  // A plane is an end for the extrude now (P7-01): the refusal "That is a plane" is gone and the plane is named.
+  await expect(page.getByTestId('viewport-notice')).not.toContainText('That is a plane');
+  // The point is a plane: the offset plane, or the XZ origin plane (not parallel to the sketch, so the document refuses it in words).
+  await expect(page.getByTestId('field-face-label')).toContainText(/Up to (Plane 1|the XZ plane)/);
   await page.getByTestId('dialog-cancel').click();
   expect(errors).toEqual([]);
 });

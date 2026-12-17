@@ -47,6 +47,7 @@ import {
   BodyRevisions,
   DocumentStore,
   EditError,
+  addFeature,
   addParameter,
   blockWithHolePart,
   deleteFeature,
@@ -252,6 +253,8 @@ export interface ModellingController {
   setSuppressed(featureId: Id, suppressed: boolean): Promise<OpResult>;
   /** Deletes a feature. With `cascade`, the features that use it are deleted too. Refused, and nothing changes, without it. */
   deleteFeature(featureId: Id, cascade: boolean): Promise<OpResult>;
+  /** Deletes whole parts: a delete part step is added at the end of the tree (P7-01). Suppressing or deleting that step brings them back. */
+  deletePart(bodyIds: readonly Id[]): Promise<OpResult>;
   moveFeature(featureId: Id, toIndex: number): Promise<OpResult>;
   /** Puts the rollback bar after a feature, or at the end of the tree when null. */
   setRollback(featureId: Id | null): Promise<OpResult>;
@@ -794,6 +797,15 @@ export function createModellingController(options: ModellingOptions): ModellingC
         return { ok: false, code: 'PARAMETER_IN_USE', message: `${p.name} is used by ${[...new Set(users)].join(', ')}. Remove those uses first.` };
       }
       return op(`Delete ${p.name}`, (d) => deleteParameter(d, paramId), true);
+    },
+
+    async deletePart(bodyIds) {
+      const doc = store.document;
+      const taken = new Set(doc.features.map((f) => f.name));
+      let n = 1;
+      while (taken.has(`Delete part ${n}`)) n++;
+      const id = `deleteBody_${Math.random().toString(36).slice(2, 8)}`;
+      return op('Delete part', (d) => addFeature(d, { id, name: `Delete part ${n}`, kind: 'deleteBody', suppressed: false, bodies: [...bodyIds] }));
     },
 
     async renameFeature(featureId, name) {

@@ -8,6 +8,8 @@ export type IconName =
   | 'sweep'
   | 'loft'
   | 'helix'
+  | 'split'
+  | 'delete-part'
   | 'mirror'
   | 'measure'
   | 'face'
@@ -130,6 +132,20 @@ const PATHS: Record<IconName, ReactElement> = {
       <path d="M2 4 Q5 1.5 8 4 T14 4" />
       <path d="M2 8 Q5 5.5 8 8 T14 8" />
       <path d="M2 12 Q5 9.5 8 12 T14 12" />
+    </>
+  ),
+  // A split: one body with a dashed cut across it.
+  split: (
+    <>
+      <rect x="2" y="3" width="12" height="10" rx="0.8" />
+      <line x1="8" y1="1.5" x2="8" y2="14.5" strokeDasharray="1.6 1.4" />
+    </>
+  ),
+  // Delete part: a body with a minus sign.
+  'delete-part': (
+    <>
+      <rect x="2" y="3" width="12" height="10" rx="0.8" />
+      <line x1="5" y1="8" x2="11" y2="8" />
     </>
   ),
   // A pattern: one shape, repeated along a line.

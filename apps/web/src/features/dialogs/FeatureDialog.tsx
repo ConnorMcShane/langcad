@@ -51,6 +51,8 @@ import { separatePoints } from '../../sketch-points/separate-points';
 import { clearViewOfDialog, keepViewOfDialog } from './dialog-view';
 import { CombineFields } from './CombineFields';
 import { buildCombine, type CombineDraft } from '../../modelling/combine-forms';
+import { buildSplit, planeOfListRow, type SplitDraft } from '../../modelling/split-forms';
+import { SplitFields, splitPlaneName } from './SplitFields';
 import { HoleFields, type EngineIssue } from './HoleFields';
 import { OperationFields } from './OperationFields';
 import { ProfileList } from './ProfileList';
@@ -170,7 +172,7 @@ function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modellin
 /** The dialog that edits a stored feature: a pattern or a mirror is told apart by its spec. */
 function dialogKindOf(f: Feature): DialogKind {
   if (f.kind === 'pattern') return f.spec.type === 'mirror' ? 'mirror' : 'pattern';
-  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' || f.kind === 'helix' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean') return f.kind;
+  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' || f.kind === 'helix' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'split') return f.kind;
   return 'extrude';
 }
 
@@ -253,6 +255,11 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   const slots = usePickSlots('seeds', { onPick: repeatKind ? () => setResultView(true) : undefined });
   const [axisKind, setAxisKind] = useState<'edge' | 'face'>('edge');
   const picks: TopoPick[] = useMemo(() => (pick && !repeatKind ? dialogPicks.filter((p) => p.kind === pick) : []), [pick, repeatKind, dialogPicks]);
+  // A split shows its result once it has a plane: a face picked in the view, or a plane from the list.
+  const splitReady = draft.kind === 'split' && (picks.length > 0 || draft.plane !== null);
+  useEffect(() => {
+    if (splitReady) setResultView(true);
+  }, [splitReady]);
   const geomOf = (p: TopoPick): string => modelling.inputTopoRef(p.bodyId, p.kind, p.key)?.fingerprint.geom ?? '';
   const featureOfFace = (p: TopoPick): Id | undefined => modelling.inputTopoRef(p.bodyId, 'face', p.key)?.featureId;
   const axisPickTop = repeatKind ? slots.picks.axis[0] : undefined;
@@ -340,6 +347,14 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
       modelling.setResultShown(true);
     };
   }, [facePicking]);
+  // A plane chosen (from the list or the view) is the end too: the face pick ends when the plane changes. Keyed on the
+  // plane's value, so asking for a face again after a plane is not cut short.
+  const planeKey = draft.kind === 'extrude' && draft.plane ? JSON.stringify(draft.plane) : '';
+  useEffect(() => {
+    if (planeKey !== '' && slots.slot === 'extent') slots.enter('seeds', 'face');
+    // Only a new plane ends the mode, as above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planeKey]);
   // One face is enough: the face pick ends when a face is picked, as the other single picks do.
   const extentCount = slots.picks.extent.length;
   useEffect(() => {
@@ -673,6 +688,16 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
             onChoose={() => setResultView(true)}
           />
         ) : null}
+        {draft.kind === 'split' ? (
+          <SplitFields
+            draft={draft}
+            update={update as (p: Partial<SplitDraft>) => void}
+            errors={attempted ? errors : {}}
+            doc={doc}
+            bodies={combineBodies}
+            faceLabel={picks.length > 0 ? `Face ${picks[picks.length - 1]!.index + 1} on ${bodyName(doc, picks[picks.length - 1]!.bodyId)}` : null}
+          />
+        ) : null}
         {draft.kind === 'shell' ? (
           <>
             <PickList title="Open faces" kind="face" picks={picks} error={attempted ? errors.faces : undefined} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
@@ -806,6 +831,8 @@ function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext, repea
       return buildLoft(draft, ctx);
     case 'helix':
       return buildHelix(draft, ctx);
+    case 'split':
+      return buildSplit(draft, ctx, picks[picks.length - 1]);
   }
 }
 
@@ -840,6 +867,8 @@ function ExtrudeFields({
     : draft.faceRef
       ? 'The face this feature was made to. Pick a face to change it.'
       : null;
+  // A plane chosen (from the list or the view) is the end when no face is picked in the view.
+  const planeLabel = !facePick && draft.plane ? `Up to ${splitPlaneName(draft.plane, doc, null)}` : null;
   return (
     <>
       <ProfileList label="Profile" profiles={draft.profiles} error={errors.profiles} doc={doc} sketches={sketches} onChange={(profiles) => update({ profiles })} />
@@ -848,7 +877,7 @@ function ExtrudeFields({
           <select id="extent-select" className="dialog-input" value={draft.extent} data-testid="field-extent" onChange={(e) => update({ extent: e.target.value as ExtrudeDraft['extent'] })}>
             <option value="blind">Distance</option>
             <option value="throughAll">Through all</option>
-            <option value="toFace">Up to a face</option>
+            <option value="toFace">Up to a face or plane</option>
           </select>
         </FieldShell>
         <FieldShell id="direction-select" label="Direction" error={errors.direction}>
@@ -878,12 +907,12 @@ function ExtrudeFields({
       ) : null}
       {upToFace ? (
         <>
-          <FieldShell id="extent-face" label="Face" error={errors.face}>
+          <FieldShell id="extent-face" label="Face or plane" error={errors.face}>
             <button type="button" className="btn plane-pick" aria-pressed={facePicking} data-testid="field-face-pick" onClick={() => onFacePicking(!facePicking)}>
               {facePicking ? 'Stop picking' : 'Pick a flat face in the view'}
             </button>
             <p className="field-note" data-testid="field-face-label">
-              {facePicking ? 'Click a flat face of the part in the view. Escape stops picking.' : (faceLabel ?? 'No face picked yet.')}
+              {facePicking ? 'Click a flat face of the part in the view, or a plane. Escape stops picking.' : (planeLabel ?? faceLabel ?? 'No face or plane picked yet. A plane can also be clicked in the feature list.')}
             </p>
           </FieldShell>
           <ScalarField label="Extra distance beyond the face" testId="field-offset" text={draft.offset} dim={LENGTH} env={env} error={errors.offset} onChange={(v) => update({ offset: v })} />
@@ -1059,6 +1088,30 @@ function offerFromList(
   if (draft.kind === 'sweep') return offerSweepFromList(draft, doc, sketches, item, update as (p: Partial<SweepDraft>) => void);
   if (draft.kind === 'loft') return offerLoftFromList(draft, doc, sketches, item, update as (p: Partial<LoftDraft>) => void);
   if (draft.kind === 'helix') return { ok: false, message: 'A helix takes its axis and size from its fields. Set them here.' };
+  if (draft.kind === 'split') {
+    // A plane row is the cutting plane (an origin plane or a reference plane); a body row is the body to cut.
+    const refPlane = doc.features.some((f) => f.id === item.id && f.kind === 'referencePlane');
+    if (item.kind === 'plane' || refPlane) {
+      const plane = planeOfListRow(item.id, refPlane);
+      if (!plane) return { ok: false, message: `${item.name} is not a plane. Pick a plane, or a flat face in the view.` };
+      workspaceStore.getState().setDialogPicks([]);
+      update({ plane } as Partial<FeatureDraft>);
+      return { ok: true, message: `${item.name} is the cutting plane.` };
+    }
+    if (item.kind === 'feature' && modelling.inputBodyIds().includes(item.id)) {
+      update({ target: item.id } as Partial<FeatureDraft>);
+      return { ok: true, message: `${item.name} is the body to cut.` };
+    }
+    return { ok: false, message: `${item.name} is not a plane or a body. Pick a plane, or a body.` };
+  }
+  // A plane row ends an extrude up to a plane: the end condition becomes up to a face or plane, and the plane is kept.
+  if (draft.kind === 'extrude' && (item.kind === 'plane' || doc.features.some((f) => f.id === item.id && f.kind === 'referencePlane'))) {
+    const plane = planeOfListRow(item.id, doc.features.some((f) => f.id === item.id && f.kind === 'referencePlane'));
+    if (!plane) return { ok: false, message: `${item.name} cannot end an extrude. Pick a plane, or a flat face in the view.` };
+    workspaceStore.getState().setDialogPicks([]);
+    update({ extent: 'toFace', plane, faceRef: undefined } as Partial<FeatureDraft>);
+    return { ok: true, message: `Up to ${item.name}.` };
+  }
   const profiled = draft.kind === 'extrude' || draft.kind === 'revolve';
   if (item.kind === 'plane' || item.kind === 'feature') {
     if (!profiled) return { ok: false, message: 'Edges and faces are picked in the viewport. The list cannot fill them.' };

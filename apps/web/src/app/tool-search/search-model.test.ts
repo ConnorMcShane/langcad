@@ -20,8 +20,13 @@ describe('tool search: part mode', () => {
     expect(names(entries)).toContain('Linear pattern');
   });
 
-  it('"cut" finds Extrude and Combine (its Subtract method), and not Join or Intersect', () => {
-    expect(names(searchTools(part(), 'cut'))).toEqual(['Extrude', 'Subtract']);
+  it('"cut" finds Extrude, Combine (its Subtract method) and Split (a cut in two), and not Join or Intersect', () => {
+    expect(names(searchTools(part(), 'cut'))).toEqual(['Extrude', 'Subtract', 'Split']);
+  });
+
+  it('"split" and "half" find Split, which is a method of Combine', () => {
+    expect(names(searchTools(part(), 'split'))).toEqual(['Split']);
+    expect(names(searchTools(part(), 'half'))).toEqual(['Split']);
   });
 
   it('"round" finds Fillet, and "ruler" finds Measure', () => {
@@ -46,7 +51,8 @@ describe('tool search: part mode', () => {
   it('a name ranks above a place, and a place above an everyday word', () => {
     // "combine" is the group's name for Subtract (its context) and a name for the tool; "subtract" is a name.
     const found = searchTools(part(), 'combine');
-    expect(found.map((e) => e.label)).toEqual(['Join', 'Subtract', 'Intersect']);
+    // Split is a method of the Combine group too, so the group's name finds it with the other three.
+    expect(found.map((e) => e.label)).toEqual(['Join', 'Subtract', 'Intersect', 'Split']);
     expect(names(searchTools(part(), 'array'))).toEqual(['Linear pattern', 'Circular pattern']);
   });
 

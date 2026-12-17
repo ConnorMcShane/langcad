@@ -581,7 +581,10 @@ export class Regenerator {
         // feature before it left it.
         const at = doc.features.findIndex((g) => g.id === f.id);
         for (let i = (at < 0 ? doc.features.length : at) - 1; i >= 0; i--) {
-          const body = entries.get(doc.features[i]!.id)?.out?.bodies.get(bodyId);
+          const prior = doc.features[i]!;
+          // A delete part before this feature removed the body: an earlier writer does not bring it back.
+          if (prior.kind === 'deleteBody' && !prior.suppressed && prior.bodies.includes(bodyId) && entries.get(prior.id)?.out !== undefined) return undefined;
+          const body = entries.get(prior.id)?.out?.bodies.get(bodyId);
           if (body) return body;
         }
         return undefined;

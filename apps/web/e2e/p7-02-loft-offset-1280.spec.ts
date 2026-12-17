@@ -3,7 +3,7 @@
 // 30/3 (800 + 200 + 400) = 14000. Then save, reload, undo, and a changed size: the offset plane moves to 50 mm, which
 // makes V = 50/3 (800 + 200 + 400) = 23333.3.
 import { expect, test } from '@playwright/test';
-import { drawRect, editRow, expectBodies, expectVolume, finishSketch, openFresh, reload, rowNamed, save, settle, startSketchOn, startSketchOnRow, bodies } from './p7-02-helpers';
+import { drawRect, expectBodies, expectVolume, finishSketch, openFresh, reload, rowNamed, save, settle, startSketchOn, startSketchOnRow, bodies } from './p7-02-helpers';
 
 test('a ruled loft between two sections on an offset plane at 1280 px, saved, reloaded, undone, and moved to 50 mm', async ({ page }) => {
   const errors = await openFresh(page, 'p7-02-loft-1280');

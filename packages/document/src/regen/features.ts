@@ -48,6 +48,7 @@ import { evalHelix, type HelixCurve } from './kinds/helix';
 import { evalThread } from './kinds/thread';
 import { evalImport } from './kinds/import';
 import { toPlaneRange } from './kinds/extrude-to-plane';
+import { bodyMissing } from './body-missing';
 import { bodyFacts } from '../schema/kinds';
 import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
@@ -965,7 +966,7 @@ export async function applyCreation(f: CreationFeature, created: Solid, ctx: Eva
   }
   if (f.target === undefined) throw fail('NO_TARGET', `operation ${f.operation} needs a target body`);
   const target = ctx.bodyFor(f.target);
-  if (!target) throw fail('NO_TARGET_BODY', `body ${f.target} is not available`);
+  if (!target) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
   const kind: BooleanKind = f.operation === 'join' ? 'fuse' : f.operation === 'cut' ? 'cut' : 'intersect';
   const combined = await booleanStep(ctx, f.id, kind, target, created);
   return outputOf([{ bodyId: target.bodyId, token: combined.token, sessionId: ctx.sessionId, tracked: combined.tracked, bounds: combined.bounds, solids: combined.solids, volume: combined.volume }]);
@@ -991,7 +992,7 @@ export function extrudeRange(f: ExtrudeFeature, env: Env, frame: PlaneFrame, thr
   const dir = f.direction;
   const ext = f.extent;
   if (ext.kind === 'toFace') throw unsupported('extent to face');
-  if (ext.kind === 'toPlane') toPlaneRange();
+  if (ext.kind === 'toPlane') throw fail('BAD_EXTENT', 'up to a plane is measured by its own range, not by a distance');
   if (ext.kind === 'throughAll') {
     if (dir.kind !== 'oneSide') throw fail('BAD_EXTENT', 'through all needs a one-sided extrusion');
     if (throughBounds === undefined) throw fail('NO_TARGET_BODY', 'through all measures the target body, and there is none');
@@ -1060,7 +1061,8 @@ function targetBoundsOf(f: ExtrudeFeature | RevolveFeature, ctx: EvalContext): B
 
 export async function evalExtrude(f: ExtrudeFeature, ctx: EvalContext): Promise<Outcome> {
   const sel = selectProfiles(f.profiles, ctx);
-  const range = f.extent.kind === 'toFace' ? toFaceRange(f, ctx, sel.frame) : extrudeRange(f, ctx.values, sel.frame, targetBoundsOf(f, ctx));
+  const range =
+    f.extent.kind === 'toFace' ? toFaceRange(f, ctx, sel.frame) : f.extent.kind === 'toPlane' ? toPlaneRange(f, ctx, sel.frame) : extrudeRange(f, ctx.values, sel.frame, targetBoundsOf(f, ctx));
   const created = await sweepRegions(f.id, sel.regions, ctx, (region) => ({
     op: 'extrude',
     frame: sel.frame,
@@ -1166,7 +1168,7 @@ export const UNLABELED = '/unlabeled:';
 
 export async function evalEdgeOp(f: FilletFeature | ChamferFeature, ctx: EvalContext): Promise<Outcome> {
   const input = ctx.bodyFor(f.target);
-  if (!input) throw fail('NO_TARGET_BODY', `body ${f.target} is not available`);
+  if (!input) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
   const size = f.kind === 'fillet' ? positive(f.radius, LENGTH, ctx.values, 'radius') : positive(f.distance, LENGTH, ctx.values, 'distance');
   const edges: SubshapeAddr[] = resolveAll(f.edges, input.tracked, ctx.resolve).map((index) => ({ input: 0, kind: 'edge', index }));
   const op: KernelOp = f.kind === 'fillet' ? { op: 'fillet', radius: size, edges } : { op: 'chamfer', distance: size, edges };
@@ -1207,7 +1209,7 @@ function shellFailure(err: unknown, f: ShellFeature, tracked: TrackedShape): unk
 
 export async function evalShell(f: ShellFeature, ctx: EvalContext): Promise<Outcome> {
   const input = ctx.bodyFor(f.target);
-  if (!input) throw fail('NO_TARGET_BODY', `body ${f.target} is not available`);
+  if (!input) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
   if (f.direction !== 'inward') throw unsupported('outward shell');
   const thickness = positive(f.thickness, LENGTH, ctx.values, 'thickness');
   const openFaces: SubshapeAddr[] = resolveAll(f.openFaces, input.tracked, ctx.resolve).map((index) => ({ input: 0, kind: 'face', index }));
@@ -1220,14 +1222,14 @@ export async function evalShell(f: ShellFeature, ctx: EvalContext): Promise<Outc
 
 export async function evalBoolean(f: BooleanFeature, ctx: EvalContext): Promise<Outcome> {
   const target = ctx.bodyFor(f.target);
-  if (!target) throw fail('NO_TARGET_BODY', `body ${f.target} is not available`);
+  if (!target) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
   if (f.tools.length === 0) throw fail('NO_TOOLS', 'a boolean needs at least one tool body');
   if (f.tools.includes(f.target)) throw fail('SELF_BOOLEAN', 'a body cannot be combined with itself');
   const kind: BooleanKind = f.op === 'union' ? 'fuse' : f.op === 'subtract' ? 'cut' : 'intersect';
   let acc: Solid = target;
   for (const t of f.tools) {
     const tool = ctx.bodyFor(t);
-    if (!tool) throw fail('NO_TOOL_BODY', `tool body ${t} is not available`);
+    if (!tool) throw bodyMissing(ctx, f.id, t, `tool body ${t} is not available`);
     acc = await combineStep(ctx, f.id, kind, acc, tool, t);
   }
   return { state: { state: 'ok' }, out: outputOf([{ bodyId: target.bodyId, token: acc.token, sessionId: ctx.sessionId, tracked: acc.tracked, bounds: acc.bounds, solids: acc.solids, volume: acc.volume }]) };
@@ -1237,6 +1239,8 @@ export async function evalBoolean(f: BooleanFeature, ctx: EvalContext): Promise<
 
 /** Pass-through for suppressed writers: the body they would write is the input body, unchanged. */
 export function passThrough(f: Feature, ctx: EvalContext): FeatureOutput | undefined {
+  // A suppressed delete part removes nothing, and writes no body, so it is transparent: it outputs no body and blocks nothing.
+  if (f.kind === 'deleteBody') return outputOf([]);
   const target = writesTarget(f);
   if (target === undefined) return undefined;
   const input = ctx.bodyFor(target);
