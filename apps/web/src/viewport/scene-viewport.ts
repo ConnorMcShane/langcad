@@ -60,7 +60,7 @@ import { VisualResources } from './visual-resources';
 import { OverlayStack, type ViewportOverlay } from './overlay-stack';
 // Measure (P5-03): the drawn result, and the clicks that pick for it while the tool is on.
 import { MeasureView } from './measure-view';
-import { measureStore } from '../measure/measure-store';
+import { measureStore, type MeasureState } from '../measure/measure-store';
 import { addMeasurePick } from '../measure/measure-controller';
 import { showReadout } from '../measure/measure-format';
 import type { Relation } from '@cad/document';
@@ -345,13 +345,27 @@ export class SceneViewport {
     this.unsubscribeCatalog = catalog.subscribe((next, prev) => this.onCatalogChange(next.bodies, prev.bodies));
     this.measureView = new MeasureView(container);
     this.addOverlay(this.measureView);
-    this.unsubscribeMeasure = measureStore.subscribe((next) => this.showMeasure(next.relation));
+    this.unsubscribeMeasure = measureStore.subscribe((next) => this.onMeasureChange(next));
     this.onCatalogChange(catalog.getState().bodies, {});
     this.applyHighlights();
     this.invalidate();
   }
 
   /** Measure (P5-03): draws the shortest segment of the relation between two picks, with its value. */
+  /** Measure changed: the picks are highlighted and numbered, and the drawn value follows the relation. */
+  private onMeasureChange(next: MeasureState): void {
+    this.showMeasure(next.relation);
+    this.measureView.setBadges(
+      next.picks.flatMap((p, i) => {
+        const g = p.geometry;
+        if (!g) return [];
+        const p3 = g.kind === 'face' ? g.centre : g.kind === 'edge' ? g.midpoint : g.point;
+        return [{ n: i + 1, p: p3 }];
+      }),
+    );
+    this.applyHighlights();
+  }
+
   private showMeasure(relation: Relation | null): void {
     if (!relation || !relation.segment) {
       this.measureView.show(null, '');
@@ -1109,7 +1123,10 @@ export class SceneViewport {
     // A dialog's picks are highlighted on the input body, which is the body shown while they can be changed.
     const picked: SelectionItem[] =
       s.pickKind !== null && !s.dialogResultShown ? s.dialogPicks.map((p) => ({ kind: p.kind, bodyId: p.bodyId, index: p.index, key: p.key })) : [];
-    const result = buildHighlights(picked.length > 0 ? [...s.selection, ...picked] : s.selection, s.hover, () => showVertices);
+    // Measure's picks are highlighted like a selection while Measure is on, until it stops or the part changes.
+    const m = measureStore.getState();
+    const measured: SelectionItem[] = m.active ? m.picks.map((p) => ({ kind: p.kind, bodyId: p.bodyId, index: p.index })) : [];
+    const result = buildHighlights([...s.selection, ...picked, ...measured], s.hover, () => showVertices);
     for (const [id, rec] of this.bodies) {
       rec.visual.applyHighlight(result.bodies.get(id) ?? NO_HIGHLIGHT);
       rec.visual.setFaceMarks(this.marksFor(id));

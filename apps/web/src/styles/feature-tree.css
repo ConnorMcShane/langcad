@@ -1168,3 +1168,24 @@
   color: var(--accent);
   font-weight: 600;
 }
+
+/* Measure (P5-03b): the numbered mark on each pick, drawn over the view. */
+.measure-badge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-on-accent);
+  background: var(--accent);
+  border: 1px solid var(--bg-panel-raised);
+  z-index: 3;
+}

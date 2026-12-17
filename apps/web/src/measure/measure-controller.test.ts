@@ -9,6 +9,8 @@ const fake = vi.hoisted(() => {
     measure: (async () => ({ kind: 'vertex', point: [0, 0, 0] })) as (token: string, kind: string, index: number) => Promise<unknown>,
     distance: (async () => 0) as (...args: unknown[]) => Promise<number>,
     listeners: [] as ((s: unknown, prev: unknown) => void)[],
+    rightPanel: { tab: 'assistant' as 'assistant' | 'properties', collapsed: false },
+    wsListeners: [] as ((s: unknown, prev: unknown) => void)[],
   };
   return state;
 });
@@ -30,9 +32,27 @@ vi.mock('../modelling/runtime', () => ({
     },
   },
 }));
-vi.mock('../state/workspace-store', () => ({
-  workspaceStore: { getState: () => ({ mode: fake.mode }) },
-}));
+vi.mock('../state/workspace-store', () => {
+  const ws = {
+    getState: () => ({
+      mode: fake.mode,
+      rightPanel: fake.rightPanel,
+      setPanelCollapsed: (side: string, collapsed: boolean) => {
+        if (side === 'right') fake.rightPanel.collapsed = collapsed;
+      },
+      setRightTab: (tab: 'assistant' | 'properties') => {
+        const prev = { rightPanel: { ...fake.rightPanel } };
+        fake.rightPanel.tab = tab;
+        fake.wsListeners.forEach((fn) => fn({ rightPanel: { ...fake.rightPanel } }, prev));
+      },
+    }),
+    subscribe: (fn: (s: unknown, prev: unknown) => void) => {
+      fake.wsListeners.push(fn);
+      return () => undefined;
+    },
+  };
+  return { workspaceStore: ws };
+});
 
 import { addMeasurePick, clearPicks, installMeasureKeys, installMeasureWatch, stopMeasure, toggleMeasure } from './measure-controller';
 import { measureStore, INITIAL_MEASURE } from './measure-store';
@@ -63,6 +83,8 @@ beforeEach(() => {
   ];
   fake.measure = async () => plane(10);
   fake.distance = async () => 0;
+  fake.rightPanel = { tab: 'assistant', collapsed: false };
+  fake.wsListeners = [];
 });
 
 describe('toggling and leaving', () => {
@@ -99,6 +121,39 @@ describe('toggling and leaving', () => {
     fake.listeners.forEach((fn) => fn({ bodies: [], document: {} }, { bodies: [], document: null }));
     expect(measureStore.getState().picks).toEqual([]);
     off();
+  });
+});
+
+describe('the right panel while Measure is on', () => {
+  /** The user picks a tab, as a click on the tab does (not Measure). */
+  const userTab = (tab: 'assistant' | 'properties') => {
+    const prev = { rightPanel: { ...fake.rightPanel } };
+    fake.rightPanel.tab = tab;
+    fake.wsListeners.forEach((fn) => fn({ rightPanel: { ...fake.rightPanel } }, prev));
+  };
+
+  it('starting Measure opens a folded panel and shows Properties; stopping returns to the tab before', () => {
+    fake.rightPanel = { tab: 'assistant', collapsed: true };
+    toggleMeasure();
+    expect(fake.rightPanel).toEqual({ tab: 'properties', collapsed: false });
+    stopMeasure();
+    expect(fake.rightPanel.tab).toBe('assistant');
+  });
+
+  it('stopping does not change the tab when the user chose another tab while Measure was on', () => {
+    toggleMeasure();
+    expect(fake.rightPanel.tab).toBe('properties');
+    userTab('assistant');
+    stopMeasure();
+    expect(fake.rightPanel.tab).toBe('assistant');
+  });
+
+  it('stopping leaves the tab alone when the user moved to Assistant and back to Properties', () => {
+    toggleMeasure();
+    userTab('assistant');
+    userTab('properties');
+    stopMeasure();
+    expect(fake.rightPanel.tab).toBe('properties');
   });
 });
 

@@ -11,6 +11,7 @@ import { sketchMode } from '../sketch-mode';
 import { SketchToolbar } from '../sketch/ui/SketchToolbar';
 import '../sketch/ui/sketch.css';
 import { useWorkspace } from '../state/workspace-store';
+import { measureStore } from '../measure/measure-store';
 import { Icon } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 import { partTools, type PartTool, type PartToolGroup, type PartToolMethod, type PartToolState } from './part-tools';
@@ -30,7 +31,8 @@ export function CommandToolbar() {
   const canRedo = useStore(modelling.store, (s) => s.canRedo);
   const busy = useStore(modelling.store, (s) => s.busy);
   const preview = useStore(modelling.store, (s) => s.preview);
-  const state: PartToolState = { canUndo, canRedo, busy, locked: dialog !== null || preview !== null };
+  const measuring = useStore(measureStore, (s) => s.active);
+  const state: PartToolState = { canUndo, canRedo, busy, locked: dialog !== null || preview !== null, measuring };
 
   if (mode.kind === 'sketch') return <SketchModeToolbar />;
   return <PartToolbar state={state} />;
@@ -200,6 +202,7 @@ function ToolItem({ tool, state, tabIndex, onFocus }: { tool: PartTool; state: P
         shortcut={tool.shortcut}
         text={tool.text}
         disabled={tool.disabled(state)}
+        pressed={tool.pressed?.(state)}
         onActivate={() => tool.run()}
         tipSide="below"
         testId={tool.testId}
