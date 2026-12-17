@@ -183,3 +183,18 @@ Full audit: `RESEARCH/LICENCE_AUDIT.md`.
 - The change only adds a kind. Files saved earlier open unchanged.
 
 **Why:** separate distances per side would let one side of a ring be changed by itself, so the wall would no longer have one thickness.
+
+## ADR-014: new step kinds are added to the stored format without a new version
+
+**Date:** 2026-12-17. **Status:** accepted. The user approved the list of additions in the chat on this date.
+
+**Decision:** the document format gains the kinds `split`, `deleteBody`, `sweep`, `loft`, `helix`, `thread` and `import`, and the extrude extent `toPlane`. Details and file ownership: `docs/RESEARCH/P7_FORMAT_PROPOSAL.md`.
+
+- The schema version stays 1. Nothing existing changes, and a file saved earlier saves back to the same bytes.
+- An older app version does not know the new kinds: it keeps them unread and says so.
+- Split: the side the plane's normal points away from keeps the body's id; the other side takes the feature's id.
+- A helix is a step of its own and can be the path of a sweep. A loft can end in one point.
+- Threads are drawn by default and cut as a real solid on request.
+- Imported files are not in the document. It holds a name, a size and a SHA-256 hash. The bytes live once in a blob store in the browser; an exported project file carries them in a section of its own, up to 50 MB.
+
+**Why:** one change for all kinds lets several agents build side by side, and autosave never rewrites megabytes.
