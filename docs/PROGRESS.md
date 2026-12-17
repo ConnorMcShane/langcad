@@ -4,7 +4,7 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 14:04)
+## In flight (2026-12-17, 14:17)
 
 **Decision of the user, 2026-12-17:** yes to both open questions: (1) finish the joined-faces repair (provenance.ts, face-plane.ts), (2) additive new kinds in the stored format: Split, Delete part, Sweep, Loft, Helix, Thread, Import, and extrude up to a plane. Nobody uses the app yet and the user tests only when all features are done: features first, large joint merges, little polish.
 
@@ -12,7 +12,7 @@ P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is m
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-04f/g Pattern tool in sketches, linear and circular, volumes by hand right | `p3-04f-sketch-pattern-tool` f34200a | `a9d110833b9cdf235` | running: the original must not be fixed (would contradict its own placing sizes), then takes in main and the drag solve 2d3a041 and does the full run: INT-41 merges this one branch. Not built: outlines as a pattern, a count changed afterwards |
+| P3-04f to h Pattern tool in sketches with the drag solve 2d3a041 and main in it | `p3-04f-sketch-pattern-tool` 566b4bd | `a9d110833b9cdf235` | running: a free original must stay when the spacing changes (full e2e 492 passed, 2 failed: that case, and pattern-picks-1280:73 now and then). Then takes in 4b07594 and runs everything: INT-41 merges exactly that commit |
 | P5-02c joined faces, repaired: names of merged faces follow through every later step | `p5-02c-unify-faces` 4b07594 (reverts the revert, main 60c50f7 in it) | `a1e578a95935c4054` idle | accepted, full e2e 485 passed, 0 failed; INT-41 with the Pattern branch. Limits: a sketch on a joined face that a later cut divides, and an older fillet on an edge that the join lengthens, are refused in words; Shell fails on joined bodies, with and without this change (follow-up) |
 | P3-11 drag solve, mirror line held during a drag | `p3-11-drag-solve` 2d3a041 (contains ec8ce94) | `a803a81febc3e8a81` idle | accepted; full e2e open, comes with INT-41. Known limit: a rounded square with an offset copy refuses a 4 mm drag (solver accepts temporary pins unchecked) |
 | P7-01 Split, Delete part, extrude up to a plane, with buttons (on the new format 82bdc6f, ADR-014) | `p7-01-split-delete-plane` | `a1d0c80764d5051d2` | running |
