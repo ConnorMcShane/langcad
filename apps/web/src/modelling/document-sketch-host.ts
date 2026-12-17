@@ -27,6 +27,8 @@ import { parseDimensionValue, unitForKind } from '../sketch/geometry/dimension-v
 import type { PreviewOutcome, ModellingController } from './modelling-controller';
 import {
   NOT_DECIDED_CODES,
+  dragPreviewModel,
+  withSolvedFrame,
   moveModel,
   type DragGrab,
   statesFromSolve,
@@ -413,6 +415,7 @@ export class DocumentSketchHost implements SketchHost {
   dragEnd(): SubmitResult {
     const drag = this.drag;
     if (!drag) return { ok: false, error: 'No drag in progress.' };
+    const frame = this.dragStates;
     this.drag = null;
     this.dragStates = null;
     const moved = drag.cursor.x !== drag.press.x || drag.cursor.y !== drag.press.y;
@@ -426,7 +429,7 @@ export class DocumentSketchHost implements SketchHost {
     return this.submit(
       'edit',
       (m) => (m.entities.some((e) => e.id === final.id) ? null : `${final.id} is gone.`),
-      (m) => moveModel(m, final),
+      (m) => withSolvedFrame(moveModel(m, final), frame?.points ?? null, frame?.radii ?? null),
     );
   }
 
@@ -602,7 +605,7 @@ export class DocumentSketchHost implements SketchHost {
     }
     const want: Want = {
       rev: this.rev,
-      model: this.drag ? moveModel(this.current, this.drag) : this.current,
+      model: this.drag ? dragPreviewModel(this.current, this.drag) : this.current,
       ops: [...this.pending],
       drag: this.drag !== null,
     };

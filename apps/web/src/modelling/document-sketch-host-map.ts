@@ -154,6 +154,42 @@ export interface DragGrab {
  * The model with a grab applied. A point goes to the cursor; a line moves by the cursor's travel; a circle's radius is
  * the distance from its centre to the cursor. Pure: the stored model is not changed.
  */
+/**
+ * The model with the solved positions and radii of a drag's last good frame written in. The drag's end stores this, so the
+ * final solve starts from the answer the frames showed and does not re-solve the drag from the raw pointer position.
+ */
+export function withSolvedFrame(model: SketchModel, points: Readonly<Record<Id, Vec2>> | null, radii: Readonly<Record<Id, number>> | null): SketchModel {
+  if (!points && !radii) return model;
+  return {
+    ...model,
+    entities: model.entities.map((e) => {
+      if (e.kind === 'point' && points?.[e.id]) return { ...e, x: points[e.id]!.x, y: points[e.id]!.y };
+      if (e.kind === 'circle' && radii?.[e.id] !== undefined) return { ...e, radius: radii[e.id]! };
+      return e;
+    }),
+  };
+}
+
+/**
+ * The model a drag frame previews. The points the drag moves are pinned at the pointer, and a rim drag pins its centre and
+ * its radius, so the solve moves the rest (the copies, the sides that meet the point) and not the dragged part. The pins are
+ * in the preview only: the drag's end stores the last frame's solved geometry, with no pin.
+ */
+export function dragPreviewModel(model: SketchModel, g: DragGrab): SketchModel {
+  const moved = moveModel(model, g);
+  const movedIds: Id[] = g.kind === 'point' ? [g.id] : g.kind === 'line' ? Object.keys(g.starts) : [];
+  const pins: SketchConstraint[] = movedIds.map((id) => ({ id: `drag:point:${id}`, enabled: true, constraint: { kind: 'fixed', point: { entity: id, point: 'self' } } }));
+  if (g.kind === 'circle' && g.centreId !== undefined) {
+    const circle = moved.entities.find((e) => e.id === g.id);
+    if (circle?.kind === 'circle') {
+      pins.push({ id: 'drag:centre', enabled: true, constraint: { kind: 'fixed', point: { entity: g.centreId, point: 'self' } } });
+      pins.push({ id: 'drag:radius', enabled: true, constraint: { kind: 'radius', entity: g.id, value: { expr: `${circle.radius} mm` } } } as SketchConstraint);
+    }
+  }
+  if (pins.length === 0) return moved;
+  return { ...moved, constraints: [...moved.constraints, ...pins] };
+}
+
 export function moveModel(model: SketchModel, g: DragGrab): SketchModel {
   const dx = g.cursor.x - g.press.x;
   const dy = g.cursor.y - g.press.y;

@@ -67,9 +67,9 @@ describe('the offset expansion', () => {
       { id: 'B', kind: 'arc', center: 'cc', start: 'bs', end: 'be' },
     ];
     const parts = offsetParts('off', offset([{ original: 'A', copy: 'B', side: -1 }]), entities, [], env);
-    expect(parts.map((p) => p.constraint.kind)).toEqual(['concentric', 'horizontal', 'pointOnCurve', 'pointOnCurve', 'pointOnCurve', 'distance', 'pointOnCurve', 'pointOnCurve']);
+    expect(parts.map((p) => p.constraint.kind)).toEqual(['concentric', 'horizontal', 'pointOnCurve', 'pointOnCurve', 'pointOnCurve', 'horizontalDistance', 'pointOnCurve', 'pointOnCurve']);
     expect(parts[1]!.constraint).toEqual({ kind: 'horizontal', line: 'off#0:L' });
-    expect(parts[5]!.constraint).toEqual({ kind: 'distance', a: { entity: 'off#0:A', point: 'self' }, b: { entity: 'off#0:B', point: 'self' }, value: 5 });
+    expect(parts[5]!.constraint).toEqual({ kind: 'horizontalDistance', a: { entity: 'off#0:A', point: 'self' }, b: { entity: 'off#0:B', point: 'self' }, value: 5 });
     // Each free end lies on the ray from the centre through the original's end (no distance, which would be redundant).
     expect(parts[6]!.constraint).toEqual({ kind: 'pointOnCurve', point: { entity: 'bs', point: 'self' }, curve: 'off#0:s' });
     expect(parts[7]!.constraint).toEqual({ kind: 'pointOnCurve', point: { entity: 'be', point: 'self' }, curve: 'off#0:e' });
@@ -87,8 +87,8 @@ describe('the offset expansion', () => {
       { id: 'I', kind: 'circle', center: 'cc', radius: 3 },
     ];
     const parts = offsetParts('off', offset([{ original: 'O', copy: 'I', side: 1 }]), entities, [], env);
-    expect(parts.map((p) => p.constraint.kind)).toEqual(['concentric', 'horizontal', 'pointOnCurve', 'pointOnCurve', 'pointOnCurve', 'distance']);
-    expect(parts[5]!.constraint).toEqual({ kind: 'distance', a: { entity: 'off#0:A', point: 'self' }, b: { entity: 'off#0:B', point: 'self' }, value: 5 });
+    expect(parts.map((p) => p.constraint.kind)).toEqual(['concentric', 'horizontal', 'pointOnCurve', 'pointOnCurve', 'pointOnCurve', 'horizontalDistance']);
+    expect(parts[5]!.constraint).toEqual({ kind: 'horizontalDistance', a: { entity: 'off#0:A', point: 'self' }, b: { entity: 'off#0:B', point: 'self' }, value: -5 });
     // No stored-radius relation: the copy's radius is not a number in the request.
     expect(parts.some((p) => p.constraint.kind === 'radius')).toBe(false);
   });

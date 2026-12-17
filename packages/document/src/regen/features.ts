@@ -340,6 +340,19 @@ function connectedPart(f: SketchFeature, start: Id, skip: ReadonlySet<Id>): { en
 /** A solver request for the plan of a changed size: its helpers are named `hold:` or `rigid:`, and are not in the answer. */
 interface HoldPlan {
   readonly request: SolveRequest;
+  /** The entities the holds pinned. Their zero freedom is the hold, not the sketch, so it is not reported (see unpinnedMobility). */
+  readonly held?: readonly Id[];
+}
+
+/**
+ * The mobility of a solve that used holds. A hold pins a part only to decide a changed size; it is not a constraint of the
+ * sketch, so a held entity with no freedom only from its hold is reported with one degree of freedom: the next solve, without the hold,
+ * decides what really moves. Nothing else changes, and no extra solve is made.
+ */
+function unpinnedMobility(mobility: Readonly<Record<Id, number>>, held: readonly Id[]): Record<Id, number> {
+  const out: Record<Id, number> = { ...mobility };
+  for (const id of held) if ((out[id] ?? 1) <= 0) out[id] = 1;
+  return out;
 }
 
 /**
@@ -423,7 +436,7 @@ function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: Solve
       }
     }
     if (pairs.length === 0) return null;
-    return { request: { entities, constraints: [...constraints, ...pairs] } };
+    return { request: { entities, constraints: [...constraints, ...pairs] }, held: [...new Set(rigid.flatMap((g) => g.group))] };
   }
   if (held.size === 0 && heldRadii.size === 0) return null;
   // The held part is where it is, so its own unchanged constraints are already met by it. Leaving them out keeps them from
@@ -439,7 +452,7 @@ function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: Solve
     ...[...held].map((p): SolverConstraint => ({ id: `hold:${p}`, constraint: { kind: 'fixed', point: { entity: p, point: 'self' } } })),
     ...[...heldRadii].map(([e, r]): SolverConstraint => ({ id: `hold:r:${e}`, constraint: { kind: 'radius', entity: e, value: r } })),
   ];
-  return { request: { entities, constraints: [...kept, ...holds] } };
+  return { request: { entities, constraints: [...kept, ...holds] }, held: [...heldEntities] };
 }
 
 /**
@@ -463,6 +476,7 @@ async function solveWithPlan(
       const ownFinding = r.diagnostics.some((d) => d.code === 'REDUNDANT' && d.constraints.some((id) => !helper(id)));
       return {
         ...r,
+        mobility: plan.held ? unpinnedMobility(r.mobility, plan.held) : r.mobility,
         status: own.length > 0 || ownFinding ? 'redundant' : 'solved',
         redundant: own,
         diagnostics: r.diagnostics.filter((d) => !(d.code === 'REDUNDANT' && d.constraints.every(helper))),
@@ -558,7 +572,7 @@ export function offsetParts(
       const r1 = radiusOf(c);
       if (r0 === undefined || r1 === undefined) continue;
       // The helpers, named by the offset and the pair: the line L from the centre, held horizontal; A on the original and B
-      // on the copy, both on L; |AB| = value. The copy's radius then differs from the original's by exactly the value.
+      // on the copy, both on L; the signed x-distance AB is the offset. The copy's radius then differs from the original's by value.
       const hk = `${id}#${pairIndex}`;
       const L = `${hk}:L`;
       const A = `${hk}:A`;
@@ -570,7 +584,9 @@ export function offsetParts(
       push({ kind: 'pointOnCurve', point: { entity: A, point: 'self' }, curve: o.id });
       push({ kind: 'pointOnCurve', point: { entity: B, point: 'self' }, curve: c.id });
       push({ kind: 'pointOnCurve', point: { entity: B, point: 'self' }, curve: L });
-      push({ kind: 'distance', a: { entity: A, point: 'self' }, b: { entity: B, point: 'self' }, value });
+      // Signed along L, so the copy is on the side of its side: outside for side -1 (the copy's radius is r0 + value), inside for
+      // side +1 (r0 - value). An unsigned distance has a second root on the other side of the original, which the solver can take.
+      push({ kind: 'horizontalDistance', a: { entity: A, point: 'self' }, b: { entity: B, point: 'self' }, value: -p.side * value });
       if (o.kind === 'arc' && c.kind === 'arc') {
         const ends: [string, string][] = [
           [o.start, c.start],

@@ -4,7 +4,7 @@ import type { ToolKind } from '../tools/types';
 import type { SketchMode } from '../interaction/session';
 import { SketchChevron, SketchToolIcon } from './SketchIcons';
 import { SketchMethodMenu } from './SketchMethodMenu';
-import { fitCount } from './overflow';
+import { hiddenByFit } from './overflow';
 
 export interface SketchToolbarProps {
   readonly mode: SketchMode;
@@ -35,6 +35,11 @@ const COMPACT_WIDTH = 700;
 const MORE_WIDTH_GUESS = 52;
 /** The gap the row puts between its items (see .sk-toolbar). Counted once per item in the fit. */
 const ITEM_GAP = 2;
+/**
+ * The order in which groups move into More when the row is too narrow: the first leaves first. Dimension and Constraints are
+ * not listed, so they stay on the row while anything else can go (at 1024 px Point, Slot and Construction go first).
+ */
+const LEAVE_FIRST = ['slot', 'point', 'construction', 'polygon', 'arc', 'circle', 'rectangle', 'modify', 'corner', 'offset', 'line'];
 
 /**
  * Tool strip for the sketcher. A group with one method is a plain button. A group
@@ -45,7 +50,7 @@ const ITEM_GAP = 2;
 export function SketchToolbar({ mode, onPick, disabled = false, symbolsShown = true, onToggleSymbols }: SketchToolbarProps) {
   const [, bump] = useReducer((n: number) => n + 1, 0);
   const [stop, setStop] = useState<string>(() => TOOL_GROUPS[0]?.id ?? '');
-  const [hiddenFrom, setHiddenFrom] = useState<number>(TOOL_GROUPS.length);
+  const [hiddenIds, setHiddenIds] = useState<readonly string[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
     const widths = useRef(new Map<string, number>());
 
@@ -82,9 +87,9 @@ export function SketchToolbar({ mode, onPick, disabled = false, symbolsShown = t
     // The toggle's whole group, including its separator, is always shown, so it is measured in place.
     const toggleGroup = root.querySelector<HTMLElement>('[data-group-slot="symbols"]');
     const toggleWidth = toggleGroup ? toggleGroup.offsetWidth + ITEM_GAP : 0;
-    const groupWidths = TOOL_GROUPS.map((g) => (widths.current.get(keyOf(g.id)) ?? 0) + ITEM_GAP);
-    const fit = fitCount(groupWidths, inner - toggleWidth, moreWidth + ITEM_GAP);
-    if (fit !== hiddenFrom) setHiddenFrom(fit);
+    const groupWidths = new Map(TOOL_GROUPS.map((g) => [g.id, (widths.current.get(keyOf(g.id)) ?? 0) + ITEM_GAP] as const));
+    const hidden = [...hiddenByFit(TOOL_GROUPS.map((g) => g.id), groupWidths, LEAVE_FIRST, inner - toggleWidth, moreWidth + ITEM_GAP)];
+    if (hidden.join() !== hiddenIds.join()) setHiddenIds(hidden);
   });
 
   // The row is re-fitted when its own width changes, for example when the window or the panel resizes.
@@ -96,8 +101,8 @@ export function SketchToolbar({ mode, onPick, disabled = false, symbolsShown = t
     return () => ro.disconnect();
   }, []);
 
-  const shown = TOOL_GROUPS.slice(0, hiddenFrom);
-  const hidden = TOOL_GROUPS.slice(hiddenFrom);
+  const shown = TOOL_GROUPS.filter((g) => !hiddenIds.includes(g.id));
+  const hidden = TOOL_GROUPS.filter((g) => hiddenIds.includes(g.id));
 
   const onRootKey = (e: KeyboardEvent<HTMLDivElement>) => {
     // Keys in a menu belong to the menu, which is portalled but still reports through React.
@@ -141,7 +146,7 @@ export function SketchToolbar({ mode, onPick, disabled = false, symbolsShown = t
     >
       {shown.map((group, i) => (
         <span key={group.id} className="sk-group" data-group-slot={group.id} data-group={group.id}>
-          {i > 0 && TOOL_GROUPS[i - 1]!.section !== group.section ? <span className="sk-sep" aria-hidden="true" /> : null}
+          {i > 0 && shown[i - 1]!.section !== group.section ? <span className="sk-sep" aria-hidden="true" /> : null}
           <ToolGroupControl group={group} mode={mode} disabled={disabled} onPick={onPick} stop={stop} setStop={setStop} />
         </span>
       ))}
@@ -153,7 +158,7 @@ export function SketchToolbar({ mode, onPick, disabled = false, symbolsShown = t
           onPick={onPick}
           stop={stop}
           setStop={setStop}
-          needsSeparator={shown.length > 0 && TOOL_GROUPS[shown.length - 1]!.section !== hidden[0]!.section}
+          needsSeparator={shown.length > 0 && shown[shown.length - 1]!.section !== hidden[0]!.section}
         />
       ) : null}
       {onToggleSymbols ? (

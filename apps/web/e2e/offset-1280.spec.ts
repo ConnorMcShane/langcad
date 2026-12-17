@@ -376,7 +376,17 @@ test('an unsized circle with no copy is dragged by its centre: the centre moves 
   expect(errors).toEqual([]);
 });
 
-test('a circle with its copy is held by the hold rule: a drag of the original is refused and both circles stay', async ({ page }) => {
+/** A press at one point, a move to another in steps, and a release: one drag, as a user makes it. */
+async function dragBy(page: Page, from: Pt, to: Pt): Promise<void> {
+  const f = await sketchPixel(page, from);
+  const t = await sketchPixel(page, to);
+  await page.mouse.move(f.x, f.y);
+  await page.mouse.down();
+  await page.mouse.move(t.x, t.y, { steps: 6 });
+  await page.mouse.up();
+}
+
+test('a hole with its copy 2 mm outside is dragged by its centre: both circles move 3 mm, the copy keeps 2 mm, and undo is one step', async ({ page }) => {
   const errors = await open(page);
   await drawSquare(page);
   await drawHole(page);
@@ -384,16 +394,62 @@ test('a circle with its copy is held by the hold rule: a drag of the original is
   await offsetSide(page, { x: h.cx - h.r, y: h.cy }, { x: h.cx - 9, y: h.cy }, '2');
   await page.keyboard.press('Escape');
   await expect.poll(async () => radiiOf((await curves(page)).circles)).toEqual([5, 7]);
-  const from = await sketchPixel(page, { x: h.cx, y: h.cy });
-  const to = await sketchPixel(page, { x: h.cx, y: h.cy - 3 });
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 6 });
-  await page.mouse.up();
-  await page.waitForTimeout(500);
+  await dragBy(page, { x: h.cx, y: h.cy }, { x: h.cx, y: h.cy - 3 });
+  await expect.poll(async () => (await curves(page)).circles.map((c) => c.cy)).toEqual([h.cy - 3, h.cy - 3]);
   const after = (await curves(page)).circles;
-  expect(after.map((c) => c.cy)).toEqual([h.cy, h.cy]);
   expect(radiiOf(after)).toEqual([5, 7]);
+  expect(after[0]!.cx).toBeCloseTo(after[1]!.cx, 4);
+  await page.getByTestId('undo-button').click();
+  await expect.poll(async () => (await curves(page)).circles.map((c) => c.cy)).toEqual([h.cy, h.cy]);
+  expect(radiiOf((await curves(page)).circles)).toEqual([5, 7]);
+  expect(errors).toEqual([]);
+});
+
+test('a hole with its copy: the rim is dragged to 7 mm from the centre, so the hole is 7 and its copy 9 with the centre kept; undo is one step', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  await drawHole(page);
+  const h = (await curves(page)).circles[0]!;
+  await offsetSide(page, { x: h.cx - h.r, y: h.cy }, { x: h.cx - 9, y: h.cy }, '2');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => radiiOf((await curves(page)).circles)).toEqual([5, 7]);
+  // The rim at x = cx + 5 is pulled to x = cx + 7.
+  await dragBy(page, { x: h.cx + h.r, y: h.cy }, { x: h.cx + 7, y: h.cy });
+  await expect.poll(async () => radiiOf((await curves(page)).circles)).toEqual([7, 9]);
+  const after = (await curves(page)).circles;
+  expect(after.map((c) => c.cx)).toEqual([h.cx, h.cx]);
+  expect(after.map((c) => c.cy)).toEqual([h.cy, h.cy]);
+  await page.getByTestId('undo-button').click();
+  await expect.poll(async () => radiiOf((await curves(page)).circles)).toEqual([5, 7]);
+  expect(errors).toEqual([]);
+});
+
+test('a square with its copy 5 mm inwards: its bottom side dragged down 4 mm moves the copy with it, so the ring is 10 * (1760 - 1020) mm3', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  await offsetSide(page, { x: -10, y: -20 }, { x: -10, y: 0 }, '5');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await offsetOf(page)) !== undefined).toBe(true);
+  // The bottom side is at y = -20, and the square runs from x = -30 to 10. Dragged to y = -24, the square is 40 by 44 and the copy stays 5 mm in.
+  await dragBy(page, { x: -10, y: -20 }, { x: -10, y: -24 });
+  await extrude10(page);
+  expectVolume(await volume(page), 10 * (1760 - 1020));
+  expect(errors).toEqual([]);
+});
+
+test('a corner of a square with its copy is dragged: the outline stays closed and the copy follows', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  await offsetSide(page, { x: -10, y: -20 }, { x: -10, y: 0 }, '5');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await offsetOf(page)) !== undefined).toBe(true);
+  // The top right corner at (10, 20) is dragged 4 mm right. The two sides that meet it follow, and the copy follows its original.
+  await dragBy(page, { x: 10, y: 20 }, { x: 14, y: 20 });
+  await extrude10(page);
+  // The outline is now a trapezoid of height 40 mm with parallel sides 40 and 44 mm: area 1680 mm2. Its copy 5 mm in is smaller.
+  const v = await volume(page);
+  expect(v).toBeGreaterThan(10 * 300);
+  expect(v).toBeLessThan(10 * 1680);
   expect(errors).toEqual([]);
 });
 
