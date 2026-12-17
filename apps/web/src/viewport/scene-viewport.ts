@@ -148,6 +148,20 @@ const PICK_INDEX_TIMEOUT_MS = 30_000;
  * catalog, and each body is added, replaced or removed on its own. Call
  * dispose() to release everything.
  */
+
+/** True when two orbit states are the same view (target, direction and distance), within a tiny tolerance. */
+function sameOrbit(a: OrbitState, b: OrbitState): boolean {
+  const e = 1e-6;
+  return (
+    Math.abs(a.target[0] - b.target[0]) < e &&
+    Math.abs(a.target[1] - b.target[1]) < e &&
+    Math.abs(a.target[2] - b.target[2]) < e &&
+    Math.abs(a.azimuth - b.azimuth) < e &&
+    Math.abs(a.polar - b.polar) < e &&
+    Math.abs(a.distance - b.distance) < e
+  );
+}
+
 export class SceneViewport {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
@@ -166,6 +180,19 @@ export class SceneViewport {
   private readonly bodies = new Map<string, BodyRecord>();
   private readonly raycaster = new Raycaster();
   private readonly occluders: OccluderScene = occluderOver(() => this.readyBvhs());
+  /** Distance along a ray to the nearest offset plane it crosses, or null. Set by the offset plane view. */
+  private offsetPlanePick: ((origin: Vec3, dir: Vec3) => { featureId: string; distance: number } | null) | null = null;
+  /** Depths along the ray of the last pick's candidates (debug checks read them), in model units. */
+  private lastDepths: { offset: number | null; origin: number | null; body: number | null } = { offset: null, origin: null, body: null };
+
+  /** The candidates of the last pick: offset plane, origin plane and body surface depths along the ray (null when absent). */
+  pickDepths(xPx: number, yPx: number): { offset: number | null; origin: number | null; body: number | null; item: SelectionItem | null } {
+    const item = this.pickAt(xPx, yPx);
+    return { ...this.lastDepths, item };
+  }
+
+  /** The view before the last dialog move, and where that move took it. Null when none is pending. */
+  private dialogView: { from: OrbitState; to: OrbitState } | null = null;
   private readonly scratchForward = new Vector3();
   private readonly ndc = new Vector2();
   private readonly viewProj = new Matrix4();
@@ -359,6 +386,7 @@ export class SceneViewport {
    */
   clearLeftOf(leftPx: number): boolean {
     if (this.disposed) return false;
+    this.dialogView = null;
     let min: [number, number, number] | null = null;
     let max: [number, number, number] | null = null;
     for (const rec of this.bodies.values()) {
@@ -395,13 +423,38 @@ export class SceneViewport {
       state.target[1] - right.y * step,
       state.target[2] - right.z * step,
     ];
-    this.animateCameraTo({ ...state, target: target as typeof state.target });
+    const moved = { ...state, target: target as typeof state.target };
+    this.dialogView = { from: this.rig.destination, to: moved };
+    this.animateCameraTo(moved);
     return true;
+  }
+
+  /**
+   * Puts the view back where it was before clearLeftOf moved it, if the user has not moved it since. Returns true when a
+   * move back began. Used when a dialog that moved the view is cancelled. The record is used once.
+   */
+  restoreDialogView(): boolean {
+    const rec = this.dialogView;
+    this.dialogView = null;
+    if (!rec || this.disposed) return false;
+    if (!sameOrbit(this.rig.destination, rec.to)) return false;
+    this.animateCameraTo(rec.from);
+    return true;
+  }
+
+  /** Forgets the view move of a dialog that was kept (its OK), so a later cancel does not undo it. */
+  forgetDialogView(): void {
+    this.dialogView = null;
   }
 
   /** Schedules a frame. Overlays call this after their content changes. */
   invalidateFrame(): void {
     this.invalidate();
+  }
+
+  /** Lets offset planes take a pick from an origin plane behind them. Pass null to detach. */
+  setOffsetPlanePick(fn: ((origin: Vec3, dir: Vec3) => { featureId: string; distance: number } | null) | null): void {
+    this.offsetPlanePick = fn;
   }
 
   /** Subscribes to camera frames, used by the DOM view cube. Returns an unsubscribe function. */
@@ -482,6 +535,7 @@ export class SceneViewport {
    * is nearer along the ray. Returns null for empty space.
    */
   pickAt(xPx: number, yPx: number): SelectionItem | null {
+    this.lastDepths = { offset: null, origin: null, body: null };
     if (this.disposed) return null;
     const filter = this.store.getState().selectionFilter;
     this.applyCamera();
@@ -529,19 +583,40 @@ export class SceneViewport {
     if (filter.edge) candidates.edge = this.nearestVisibleEdge(xPx, yPx, ctx);
 
     const topo = resolvePick(candidates, filter);
+    // Origin and planes are not topology. They are a fallback: picked only where no body is under the pointer, as the
+    // origin planes always were. Among the planes the nearest one wins: an offset plane, or an origin plane.
+    const bodyDepth = Math.min(faceBody !== null ? surfaceDepth : Infinity, pendingDepth);
+    const nearest = this.nearestPlane(o, d, bodyDepth);
     if (topo && (topo.kind === 'vertex' || topo.kind === 'edge')) return topo;
+    return choosePick(topo, nearest.plane, bodyDepth !== Infinity);
+  }
 
-    // Origin and planes are not topology. They are a fallback: picked only where no body is under the pointer.
-    // A body is under the pointer when a surface is hit, or when a body whose pick index is still building has
-    // bounds the ray enters (its triangles cannot be hit yet, so a plane behind it must not be picked). A plane
-    // that passes through the eye (a top view puts the XZ and YZ planes there) is excluded by the camera near
-    // distance, so it cannot steal clicks either.
-    const bodyUnder = faceBody !== null || pendingDepth !== Infinity;
+  /**
+   * The nearest plane along a ray: an origin plane or an offset plane, whichever is nearer. Records the candidate depths for
+   * the debug checks. A body surface nearer than the plane is for the caller to compare.
+   */
+  private nearestPlane(o: Vec3, d: Vec3, bodyDepth: number): { plane: SelectionItem | null; depth: number } {
     this.raycaster.near = this.camera.near;
     this.raycaster.far = Infinity;
-    const ref = this.origin.pick(this.raycaster);
-    const reference: SelectionItem | null = ref ? { kind: 'reference', id: ref.id as ReferenceId } : null;
-    return choosePick(topo, reference, bodyUnder);
+    // Planes are picked only where no body is under the pointer (see pickAt). Among them, the nearest along the ray wins.
+    const ref = bodyDepth === Infinity ? this.origin.pick(this.raycaster) : null;
+    let plane: SelectionItem | null = null;
+    let depth = Infinity;
+    const offset = this.offsetPlanePick ? this.offsetPlanePick(o, d) : null;
+    if (offset) {
+      plane = { kind: 'offsetPlane', featureId: offset.featureId };
+      depth = offset.distance;
+    }
+    if (ref && ref.distance < depth) {
+      plane = { kind: 'reference', id: ref.id as ReferenceId };
+      depth = ref.distance;
+    }
+    this.lastDepths = {
+      offset: offset ? offset.distance : null,
+      origin: ref ? ref.distance : null,
+      body: Number.isFinite(bodyDepth) ? bodyDepth : null,
+    };
+    return { plane, depth };
   }
 
   /** True once the body's BVH is ready, so its faces can be picked. */

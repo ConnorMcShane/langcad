@@ -48,7 +48,7 @@ import {
   type PlaneChoice,
 } from '../../modelling/pattern-forms';
 import { separatePoints } from '../../sketch-points/separate-points';
-import { clearViewOfDialog } from './dialog-view';
+import { clearViewOfDialog, keepViewOfDialog } from './dialog-view';
 import { HoleFields, type EngineIssue } from './HoleFields';
 import { MirrorFields, PatternFields, type RepeatProps } from './PatternFields';
 import { samePick, usePickSlots } from './pick-slots';
@@ -412,6 +412,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
       let out = await modelling.preview(previewLabel(session), changeFor(session, result.feature));
       if (out.status === 'superseded') out = await modelling.preview(previewLabel(session), changeFor(session, result.feature));
       if (out.status === 'unchanged') {
+        keepViewOfDialog();
         closeFeatureDialog();
         return;
       }
@@ -428,6 +429,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         setSubmitError(committed.message);
         return;
       }
+      keepViewOfDialog();
       closeFeatureDialog();
     } finally {
       setBusyOk(false);

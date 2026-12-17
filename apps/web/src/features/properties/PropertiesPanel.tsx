@@ -51,7 +51,7 @@ function MultiSelection({ items }: { items: readonly SelectionItem[] }) {
         </div>
         <ul className="selection-list" aria-label="Selected items">
           {items.map((item) => (
-            <li key={selectionKey(item)}>{describeSelection(item, bodyName)}</li>
+            <li key={selectionKey(item)}>{describeSelection(item, bodyName, planeName)}</li>
           ))}
         </ul>
         <p className="muted property-note">Showing the last item picked. Shift-click an item to remove it.</p>
@@ -63,7 +63,14 @@ function MultiSelection({ items }: { items: readonly SelectionItem[] }) {
 
 function SingleSelection({ item }: { item: SelectionItem }) {
   if (item.kind === 'reference') return <ReferenceCard id={item.id} />;
+  if (item.kind === 'offsetPlane') return <OffsetPlaneCard featureId={item.featureId} />;
   return <TopologyCard item={item} />;
+}
+
+/** The name of an offset plane in the model, for the selection lists. */
+function planeName(featureId: string): string | undefined {
+  const f = modelling.store.getState().document.features.find((x) => x.id === featureId);
+  return f?.kind === 'referencePlane' ? f.name : undefined;
 }
 
 function bodyName(bodyId: string): string {
@@ -139,7 +146,23 @@ function ReferenceCard({ id }: { id: ReferenceId }) {
 }
 
 /** Facts about a body, face, edge or vertex, read from the body's display descriptors. */
-function TopologyCard({ item }: { item: Exclude<SelectionItem, { kind: 'reference' }> }) {
+/** An offset plane picked in the view: its name and what it is measured from. */
+function OffsetPlaneCard({ featureId }: { featureId: string }) {
+  const feature = useStore(modelling.store, (s) => s.document.features.find((f) => f.id === featureId));
+  if (!feature || feature.kind !== 'referencePlane') {
+    return <EmptyState icon="plane" title="Plane missing" body="This plane is no longer in the model. Pick it again." />;
+  }
+  return (
+    <PropertyCard
+      title={feature.name}
+      subtitle="Offset plane"
+      rows={[['Feature', 'Reference plane']]}
+      action={{ label: 'Isometric view', run: () => runViewportCommand({ type: 'view', view: 'iso' }) }}
+    />
+  );
+}
+
+function TopologyCard({ item }: { item: Exclude<SelectionItem, { kind: 'reference' | 'offsetPlane' }> }) {
   const bodies = useStore(bodyCatalog, (s) => s.bodies);
   const mesh: DisplayMesh | undefined = bodies[item.bodyId];
   if (!mesh) {

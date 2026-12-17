@@ -1,5 +1,5 @@
 import { workspaceStore } from '../state/workspace-store';
-import { closeFeatureDialog } from '../features/dialogs/dialog-session';
+import { closeFeatureDialog, closePlaneDialog } from '../features/dialogs/dialog-session';
 import { modelling } from '../modelling/runtime';
 import { sketchMode } from '../sketch-mode';
 import { runViewportCommand } from '../viewport/viewport-registry';
@@ -31,6 +31,11 @@ export const appCommands: readonly CommandDef[] = createCommands({
     });
   },
   cancelDialog: () => {
+    // Escape cancels whichever dialog is open, wherever the focus is (the plane dialog is closed here, not only from its form).
+    if (workspaceStore.getState().planeDialog !== null) {
+      closePlaneDialog();
+      return true;
+    }
     if (workspaceStore.getState().featureDialog === null) return false;
     closeFeatureDialog();
     return true;

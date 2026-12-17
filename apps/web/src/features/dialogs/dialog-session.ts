@@ -5,6 +5,7 @@
 import type { FeatureDialogState, PickKind, PlaneDialogState } from '../../state/workspace-store';
 
 import { workspaceStore } from '../../state/workspace-store';
+import { restoreViewOfDialog } from './dialog-view';
 import { modelling } from '../../modelling/runtime';
 import type { FilterKind, SelectionFilter } from '../../model/selection';
 
@@ -52,6 +53,7 @@ export function openFeatureDialog(dialog: FeatureDialogState, pick: PickKind | n
 export function closeFeatureDialog(): void {
   const s = workspaceStore.getState();
   if (!s.featureDialog && s.pickKind === null) return;
+  restoreViewOfDialog();
   modelling.discardPreview();
   modelling.endInput();
   if (savedFilter) {
@@ -100,6 +102,7 @@ export function openPlaneDialog(dialog: PlaneDialogState): void {
 /** Closes the plane dialog, if open: its preview is discarded, and nothing it previewed stays. */
 export function closePlaneDialog(): void {
   if (!workspaceStore.getState().planeDialog) return;
+  restoreViewOfDialog();
   modelling.discardPreview();
   workspaceStore.getState().setPlaneDialog(null);
 }

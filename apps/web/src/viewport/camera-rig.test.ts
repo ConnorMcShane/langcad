@@ -81,4 +81,16 @@ describe('CameraRig', () => {
     rig.zoomAbout(2, [0, 0, 0]);
     expect(rig.state.distance).toBe(600);
   });
+
+  it('destination is the target of a running transition, else the current state', () => {
+    const rig = new CameraRig(start);
+    expect(rig.destination.target).toEqual(start.target);
+    const to: OrbitState = { ...start, target: [5, 0, 0] };
+    rig.animateTo(to, 0);
+    expect(rig.animating).toBe(true);
+    expect(rig.destination.target).toEqual([5, 0, 0]);
+    rig.step(VIEW_TRANSITION_MS * 2);
+    expect(rig.destination.target).toEqual([5, 0, 0]);
+    expect(rig.animating).toBe(false);
+  });
 });
