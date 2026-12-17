@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-17 00:44
+Updated: 2026-12-17 02:38
 
 ## Releases
 
@@ -63,6 +63,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-16 23:06 | Plane button: sketch at any distance from a plane or a face |
 | 2026-12-16 23:33 | Size labels can be dragged, only the hole moves when its distance changes, and two new constraints |
 | 2026-12-17 00:43 | Your own planes can be clicked in the view, and cancelling a dialog brings the view back |
+| 2026-12-17 02:36 | A plate keeps its size when you change a corner radius, and size lines follow a dragged label |
 
 ## Features
 
@@ -155,7 +156,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Light and dark themes, keyboard shortcuts | live | R0 | |
 | All tools in one top toolbar | live | R2 | Changes in sketch mode |
 | Right-click menus | live | R2 | |
-| Measure distances and angles | planned | R5 | |
+| Measure distances and angles | building | R5 | |
 | Search for a tool | planned | R5 | |
 
 ### Saving and files
