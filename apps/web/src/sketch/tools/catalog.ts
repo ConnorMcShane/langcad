@@ -16,6 +16,7 @@ import { ExtendTool } from './extend-tool';
 import { CornerTool } from './corner-tool';
 import { TrimTool } from './trim-tool';
 import { OffsetTool } from './offset-tool';
+import { MirrorTool } from './mirror-tool';
 import { PolygonTool, SlotTool } from './slot-polygon';
 import type { ToolContext, ToolKind, SketchTool } from './types';
 
@@ -32,6 +33,7 @@ export type ToolGroupId =
   | 'modify'
   | 'corner'
   | 'offset'
+  | 'mirror'
   | 'dimension'
   | 'constraints';
 
@@ -81,6 +83,7 @@ export const TOOL_GROUPS: readonly ToolGroupInfo[] = [
   { id: 'modify', label: 'Modify', section: 'modify', showMethod: true },
   { id: 'corner', label: 'Fillet', section: 'modify', showMethod: true },
   { id: 'offset', label: 'Offset', section: 'modify' },
+  { id: 'mirror', label: 'Mirror', section: 'modify' },
   { id: 'construction', label: 'Construction', section: 'modify' },
   { id: 'dimension', label: 'Dimension', section: 'dimension' },
   { id: 'constraints', label: 'Constraints', section: 'constrain' },
@@ -101,6 +104,7 @@ export const TOOL_CATALOG: readonly ToolInfo[] = [
   { kind: 'slot', label: 'Slot', short: 'Slot', key: 's', shift: false, shortcut: 'S', group: 'slot', help: 'Draw a slot from two end centres and a width. Its sides are tangent to the ends.' },
   { kind: 'trim', method: 'trim', label: 'Trim', short: 'Trim', key: 'e', shift: false, shortcut: 'E', group: 'modify', help: 'Remove a piece of a line, arc or circle, cut at the crossings with other geometry. Drag across several pieces to remove them all.' },
   { kind: 'offset', method: 'offset', label: 'Offset', short: 'Offset', key: 'o', shift: true, shortcut: 'Shift+O', group: 'offset', help: 'Copy a line, arc or closed outline at a distance you type, on the side the pointer is on. Click it, move to the side, type the distance (a number, a name or a formula) and press Enter. The copies follow the originals; one distance is edited for all of them.' },
+  { kind: 'mirror', label: 'Mirror', short: 'Mirror', key: 'm', shift: true, shortcut: 'Shift+M', group: 'mirror', help: 'Copy picked points, lines, circles and arcs across a line. Click the geometry (each click toggles it), press Enter, then click the line to mirror about. The copies stay symmetric with their originals.' },
   { kind: 'fillet', method: 'fillet', label: 'Fillet', short: 'Fillet', key: 'f', shift: false, shortcut: 'F', group: 'corner', help: 'Round a corner, or several with one radius.' },
   { kind: 'chamfer', method: 'chamfer', label: 'Chamfer', short: 'Chamfer', key: 'f', shift: true, shortcut: 'Shift+F', group: 'corner', help: 'Cut a corner straight, or several with one length.' },
   { kind: 'extend', method: 'extend', label: 'Extend', short: 'Extend', key: 'e', shift: true, shortcut: 'Shift+E', group: 'modify', help: 'Lengthen the end of a line or arc nearest the pointer, up to the next curve it meets.' },
@@ -156,6 +160,8 @@ export function createTool(kind: ToolKind, ctx: ToolContext): SketchTool {
       return new TrimTool(ctx);
     case 'offset':
       return new OffsetTool(ctx);
+    case 'mirror':
+      return new MirrorTool(ctx);
     case 'extend':
       return new ExtendTool(ctx);
     case 'fillet':

@@ -10,6 +10,7 @@ const PATHS: Record<ToolKind, string> = {
   fillet: '<path d="M4 20V12a8 8 0 0 1 8-8h8"/><path d="M4 20v-2" stroke-dasharray="1.5 1.5"/>',
   chamfer: '<path d="M4 20V9l5-5h11"/>',
   offset: '<path d="M4 8h12v12" stroke-dasharray="2 2"/><path d="M8 4h12v12"/>',
+  mirror: '<path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 8l-5 8h5z"/><path d="M15 8l5 8h-5z"/>',
   point: '<circle class="sk-pt" cx="12" cy="12" r="2.6"/>',
   line: '<path d="M5 19L19 5"/><circle class="sk-pt" cx="5" cy="19" r="1.7"/><circle class="sk-pt" cx="19" cy="5" r="1.7"/>',
   polyline:

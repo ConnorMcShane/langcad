@@ -133,6 +133,25 @@ test('a free end of a lone line is dragged to the pointer, within a snap step, a
   expect(errors).toEqual([]);
 });
 
+test('a press on the joint of two connected lines grabs the joint, and it lands under the pointer (the lines are not dragged along)', async ({ page }) => {
+  const errors = await startSketch(page);
+  // One pass of the line tool: (0,0) to (20,10) to (10,25). The two segments are not at right angles, so no relation is inferred.
+  await page.keyboard.press('l');
+  await clickSketchPlane(page, { x: 0, y: 0 });
+  await clickSketchPlane(page, { x: 20, y: 10 });
+  await clickSketchPlane(page, { x: 10, y: 25 });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await dragBy(page, { x: 20, y: 10 }, { x: 30, y: 25 });
+  await waitSettled(page);
+  const joint = await nearest(page, { x: 30, y: 25 });
+  expect(joint.d).toBeLessThanOrEqual(SNAP * Math.SQRT2);
+  // The other ends stay where they were.
+  expect((await nearest(page, { x: 0, y: 0 })).d).toBeLessThan(0.05);
+  expect((await nearest(page, { x: 10, y: 25 })).d).toBeLessThan(0.05);
+  expect(errors).toEqual([]);
+});
+
 test('a free corner of an unsized rectangle is dragged: it follows the pointer, and one undo returns it', async ({ page }) => {
   const errors = await startSketch(page);
   // The rectangle tool, two corners: 40 mm by 30 mm, no sizes.

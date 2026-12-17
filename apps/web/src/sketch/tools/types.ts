@@ -42,6 +42,7 @@ export type ToolKind =
   | 'fixed'
   | 'trim'
   | 'offset'
+  | 'mirror'
   | 'extend'
   | 'fillet'
   | 'chamfer';

@@ -39,7 +39,7 @@ const ITEM_GAP = 2;
  * The order in which groups move into More when the row is too narrow: the first leaves first. The drawing groups leave last,
  * so a narrow row keeps them. At 1024 px only Slot and Point leave, so Dimension and Constraints stay on the row.
  */
-const LEAVE_FIRST = ['slot', 'point', 'construction', 'polygon', 'offset', 'corner', 'modify', 'dimension', 'constraints', 'line', 'rectangle', 'circle', 'arc'];
+const LEAVE_FIRST = ['slot', 'point', 'construction', 'polygon', 'offset', 'mirror', 'corner', 'modify', 'dimension', 'constraints', 'line', 'rectangle', 'circle', 'arc'];
 
 /**
  * Tool strip for the sketcher. A group with one method is a plain button. A group
