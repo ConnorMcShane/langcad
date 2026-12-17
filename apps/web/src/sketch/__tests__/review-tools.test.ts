@@ -202,12 +202,14 @@ describe('item 7: a rim point on a circle that is not an entity is reported as n
 });
 
 describe('item 12: deferred relations are not duplicated', () => {
-  it('reports one deferred entry for one point-on-curve snap', () => {
+  it('stores one point-on-curve relation for one point-on-curve snap, and reports none as deferred', () => {
+    // A point on a line is a relation the schema holds (P3-03), so it is stored once, not reported as deferred.
     const t = createTool('point', ctx());
     const snap = { kind: 'onCurve' as const, point: { x: 30, y: 0 }, priority: 50, implies: [{ kind: 'onEntity' as const, entity: 'l1' }], entityIds: ['l1'] };
     const r = t.handle({ type: 'press', sample: { cursor: { x: 30, y: 0.1 }, point: { x: 30, y: 0 }, snap, hitEntity: null } });
     const batch = (r.commit as { batch: SketchBatch }).batch;
-    expect(batch.deferred).toHaveLength(1);
+    expect(batch.deferred).toHaveLength(0);
+    expect(batch.constraints.filter((c) => c.constraint.kind === 'pointOnCurve')).toHaveLength(1);
   });
 });
 

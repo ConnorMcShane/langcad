@@ -6,14 +6,16 @@
  * candidate. The order, strongest first:
  *
  *   endpoint 10, centre 11, origin 12, intersection 20, midpoint 30,
- *   quadrant 35, tangent 45, on-curve 50, alignment 60, parallel and
- *   perpendicular 62-63, grid 80.
+ *   quadrant 35, tangent 45, continuation 46, on-curve 50, alignment 60,
+ *   parallel and perpendicular 62-63, grid 80.
  *
  * Holding the suppress modifier (Alt) returns the raw cursor position.
  */
-import { arcContains, closestOnCurve, curveIntersections, distanceToCurve, tangentPointsFrom } from '../geometry/curves';
+import { arcContains, arcEnd, arcStart, closestOnCurve, curveIntersections, distanceToCurve, tangentPointsFrom } from '../geometry/curves';
 import { angleOf, dist, lerp2, perp, polar, projectOnLine, unit, sub, type Vec2 } from '../geometry/vec2';
 import type { SnapCurveItem, SnapKind, SnapQuery, SnapResult, ImpliedConstraint, Anchor, SnapScene, PointRef } from './types';
+import { MIN_LENGTH } from '../tools/tolerances';
+import type { Id } from '../model/types';
 
 export const SNAP_PRIORITY: Readonly<Record<SnapKind, number>> = {
   endpoint: 10,
@@ -23,6 +25,7 @@ export const SNAP_PRIORITY: Readonly<Record<SnapKind, number>> = {
   midpoint: 30,
   quadrant: 35,
   tangent: 45,
+  continuation: 46,
   onCurve: 50,
   alignment: 60,
   parallel: 62,
@@ -39,6 +42,7 @@ export const SNAP_LABELS: Readonly<Record<SnapKind, string>> = {
   midpoint: 'Midpoint',
   quadrant: 'Quadrant',
   tangent: 'Tangent',
+  continuation: 'Continue',
   onCurve: 'On curve',
   alignment: 'Alignment',
   parallel: 'Parallel',
@@ -46,6 +50,26 @@ export const SNAP_LABELS: Readonly<Record<SnapKind, string>> = {
   grid: 'Grid',
   none: 'Free',
 };
+
+/** The words for the relations a snap would add, for the label at the pointer: "Horizontal", "Coincident + Midpoint". */
+export const RELATION_WORDS: Readonly<Record<ImpliedConstraint['kind'], string | null>> = {
+  coincident: 'Coincident',
+  onEntity: 'On curve',
+  atOrigin: 'Origin',
+  midpoint: 'Midpoint',
+  horizontal: 'Horizontal',
+  vertical: 'Vertical',
+  parallel: 'Parallel',
+  perpendicular: 'Perpendicular',
+  tangent: 'Tangent',
+  collinear: 'Collinear',
+};
+
+/** The words for what a snap adds, or null when it adds no relation. */
+export function relationWords(implies: readonly ImpliedConstraint[]): string | null {
+  const words = [...new Set(implies.map((i) => RELATION_WORDS[i.kind]).filter((w): w is string => w !== null))];
+  return words.length ? words.join(' + ') : null;
+}
 
 /** The result for a free cursor position. */
 export function freeSnap(cursor: Vec2): SnapResult {
@@ -223,6 +247,46 @@ function directionAlong(
   return [make(kind, through, [{ kind, to: line.entityId }], [line.entityId], { from, to: through })];
 }
 
+/**
+ * Continuing a line from the end of a line or an arc. A line that starts at the end of a line continues it (collinear);
+ * one that starts at the end of an arc leaves it tangent. The pointer snaps to the ray the line would follow.
+ */
+export function continuationCandidates(scene: SnapScene, anchors: readonly Anchor[], cursor: Vec2, tol: number): SnapResult[] {
+  const out: SnapResult[] = [];
+  const same = (p: Vec2, q: Vec2) => dist(p, q) < 1e-4;
+  for (const anchor of anchors) {
+    for (const c of scene.curves) {
+      const cv = c.curve;
+      if (cv.kind === 'line') {
+        if (same(anchor.p, cv.b)) out.push(...alongRay(anchor.p, sub(cv.b, cv.a), cursor, tol, { kind: 'collinear', to: c.entityId }, c.entityId));
+        if (same(anchor.p, cv.a)) out.push(...alongRay(anchor.p, sub(cv.a, cv.b), cursor, tol, { kind: 'collinear', to: c.entityId }, c.entityId));
+      } else if (cv.kind === 'arc') {
+        // Counter-clockwise travel: the tangent at an end is the radius turned by a quarter turn, and at a start it runs back.
+        const ccw = (p: Vec2) => ({ x: -(p.y - cv.c.y), y: p.x - cv.c.x });
+        const end = arcEnd(cv);
+        const start = arcStart(cv);
+        if (same(anchor.p, end)) out.push(...alongRay(anchor.p, ccw(end), cursor, tol, { kind: 'tangent', to: c.entityId }, c.entityId));
+        if (same(anchor.p, start)) {
+          const back = ccw(start);
+          out.push(...alongRay(anchor.p, { x: -back.x, y: -back.y }, cursor, tol, { kind: 'tangent', to: c.entityId }, c.entityId));
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function alongRay(from: Vec2, dir: Vec2, cursor: Vec2, tol: number, implied: ImpliedConstraint, entityId: Id): SnapResult[] {
+  const len = Math.hypot(dir.x, dir.y);
+  if (len < 1e-12) return [];
+  const u = { x: dir.x / len, y: dir.y / len };
+  const t = (cursor.x - from.x) * u.x + (cursor.y - from.y) * u.y;
+  if (t <= MIN_LENGTH) return [];
+  const through = { x: from.x + u.x * t, y: from.y + u.y * t };
+  if (dist(through, cursor) > tol) return [];
+  return [make('continuation', through, [implied], [entityId], { from, to: through })];
+}
+
 /** Snap to a grid node. The reach is at least a quarter of the grid pitch, so the grid pulls the cursor in. */
 export function gridCandidates(cursor: Vec2, grid: number, tol: number): SnapResult[] {
   const reach = Math.max(tol, grid * 0.3);
@@ -237,6 +301,7 @@ export function resolveSnap(q: SnapQuery): SnapResult {
   const on = (k: SnapKind) => settings.enabled.has(k);
   const cands: SnapResult[] = [];
   if (on('endpoint')) cands.push(...endpointCandidates(scene, cursor, tol));
+  if (on('continuation') && q.continuations) cands.push(...continuationCandidates(scene, anchors, cursor, tol));
   if (on('centre')) cands.push(...centreCandidates(scene, cursor, tol));
   if (on('origin')) cands.push(...originCandidates(cursor, tol));
   if (on('intersection')) cands.push(...intersectionCandidates(scene, cursor, tol));

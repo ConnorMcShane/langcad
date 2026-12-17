@@ -92,6 +92,11 @@ export interface SketchBatch {
   readonly entities: readonly SketchEntity[];
   readonly constraints: readonly SketchConstraint[];
   readonly deferred: readonly DeferredConstraint[];
+  /**
+   * The ids of the constraints that are automatic suggestions (what the pointer nearly met), not ones the user asked for.
+   * The host asks the solver about these, and drops any that would be redundant or conflicting. Not stored in the document.
+   */
+  readonly suggested?: readonly Id[];
 }
 
 /**

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveSketch } from '../geometry/resolve';
 import { freeSnap } from '../snap/engine';
 import type { SnapResult } from '../snap/types';
-import { createIdSource, type SketchBatch, type SketchConstraint, type SketchEntity } from '../model/types';
+import { createIdSource, type SketchBatch, type SketchConstraint } from '../model/types';
 import { createTool, methodsOf, toolForKey, toolInfo } from '../tools/catalog';
 import { pointerRadius, roundedOutline } from '../tools/rounded-rectangles';
 import type { PointerSample, SketchTool, ToolContext, ToolResult } from '../tools/types';

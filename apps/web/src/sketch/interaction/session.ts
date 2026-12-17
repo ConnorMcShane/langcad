@@ -6,7 +6,7 @@
  */
 import { resolveSketch, type ResolvedSketch } from '../geometry/resolve';
 import type { Vec2 } from '../geometry/vec2';
-import { freeSnap, resolveSnap, SNAP_LABELS } from '../snap/engine';
+import { freeSnap, relationWords, resolveSnap, SNAP_LABELS } from '../snap/engine';
 import { buildSnapScene } from '../snap/scene';
 import type { Anchor, SnapResult, SnapScene, SnapSettings } from '../snap/types';
 import type { DeferredConstraint, Id, IdSource, SketchBatch, SketchConstraintKind } from '../model/types';
@@ -27,6 +27,8 @@ export interface PointerInput {
   readonly tolerance: number;
   /** True while the snap suppress modifier (Alt) is held. */
   readonly suppress: boolean;
+  /** True while Cmd or Ctrl is held: the drawing adds no relations (the snap still places the point). */
+  readonly plain?: boolean;
   /** Sketch entity under the pointer, from the pixel picker. */
   readonly hit: Id | null;
   /** Shift held: adds to the selection instead of replacing it. */
@@ -55,6 +57,8 @@ export interface SessionView {
   readonly preview: SketchPreview;
   readonly snap: SnapResult;
   readonly snapLabel: string;
+  /** What the snap would add, in words (empty when it adds nothing). Shown with the snap's name at the pointer. */
+  readonly snapRelations: string;
   readonly hover: Id | null;
   readonly selection: readonly Id[];
   readonly dragging: boolean;
@@ -92,6 +96,9 @@ export interface SessionOptions {
   readonly settings?: Partial<SnapSettings>;
 }
 
+/** The tools that draw lines: only they continue the end of a line or an arc (see continuationCandidates). */
+const LINE_TOOLS = new Set<string>(['line', 'polyline']);
+
 const ALL_SNAPS = new Set<SnapResult['kind']>([
   'endpoint',
   'centre',
@@ -100,6 +107,7 @@ const ALL_SNAPS = new Set<SnapResult['kind']>([
   'midpoint',
   'quadrant',
   'tangent',
+  'continuation',
   'onCurve',
   'alignment',
   'parallel',
@@ -114,6 +122,8 @@ export class SketchSession {
   private mode: SketchMode = 'select';
   private cursor: Vec2 | null = null;
   private snap: SnapResult = freeSnap({ x: 0, y: 0 });
+  /** Cmd or Ctrl was held at the last pointer event: the drawing adds no relations. */
+  private plain = false;
   private hover: Id | null = null;
   private error: string | null = null;
   private notice: string | null = null;
@@ -416,6 +426,7 @@ export class SketchSession {
       preview,
       snap: this.snap,
       snapLabel: this.snap.kind === 'none' ? '' : SNAP_LABELS[this.snap.kind],
+      snapRelations: this.snapRelations(),
       hover: this.hover,
       selection: this.selection,
       dragging: this.dragPoint !== null,
@@ -447,7 +458,8 @@ export class SketchSession {
   }
 
   private resolve(input: PointerInput): SnapResult {
-    return resolveSnap({
+    this.plain = input.plain === true;
+    const snap = resolveSnap({
       cursor: input.cursor,
       tolerance: input.tolerance,
       scene: this.scene(),
@@ -455,7 +467,17 @@ export class SketchSession {
       settings: this.settings,
       // Trim and Extend pick a curve, not a point: no snap mark is shown over the sketch for them.
       suppressed: input.suppress || (this.tool !== null && CURVE_PICKING.has(this.tool.kind)),
+      continuations: this.tool !== null && LINE_TOOLS.has(this.tool.kind),
     });
+    // Cmd or Ctrl held: the point is still placed by the snap, but no relation is suggested or added.
+    return this.plain && snap.implies.length > 0 ? { ...snap, implies: [] } : snap;
+  }
+
+  /** The relations the pointer would add, in words: "Coincident + Midpoint". "No relations" while Cmd or Ctrl is held. */
+  private snapRelations(): string {
+    if (this.snap.kind === 'none') return '';
+    if (this.plain) return 'No relations';
+    return relationWords(this.snap.implies) ?? '';
   }
 
   private sample(input: PointerInput): PointerSample {
@@ -608,7 +630,7 @@ export class SketchSession {
     const box = v.valueBox ? `${v.valueBox.id}:${v.valueBox.error ?? ''}:${v.valueBox.text}` : '';
     // The preview is part of the view: a tool that previews what its pointer is over (Mirror's copy on the axis) redraws when it changes.
     const preview = JSON.stringify(v.preview);
-    return [v.mode, v.stage, v.hint, v.error ?? '', hud, v.selection.join(','), v.dragging, v.snapLabel, v.hover ?? '', v.status, v.notice ?? '', box, preview].join('|');
+    return [v.mode, v.stage, v.hint, v.error ?? '', hud, v.selection.join(','), v.dragging, v.snapLabel, v.snapRelations, v.hover ?? '', v.status, v.notice ?? '', box, preview].join('|');
   }
 }
 
