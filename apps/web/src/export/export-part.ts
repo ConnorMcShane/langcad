@@ -1,4 +1,4 @@
-// Exporting the built part (P2-03d): STL for 3D printing, STEP for other CAD programs. Plain TypeScript, no React.
+// Exporting the built part (P2-03d): STL for 3D printing, STEP for other CAD programs, 3MF for slicers (P2-05). Plain TypeScript, no React.
 //
 // The kernel does the geometry. The worker tessellates for STL and writes STEP, and the file's bytes come back as a
 // transferred buffer, so the main thread only chooses the bodies, the deflection and the file name, checks the model,
@@ -9,6 +9,8 @@
 //     fused, so each keeps its own closed surface. Overlapping bodies stay as separate shells, which slicers accept.
 //   - STEP: each body is a named product under one top product named after the project. A single body is one product
 //     named after the project.
+//   - 3MF: each body is one object named after the body, in millimetres, with the application's name in its metadata. The
+//     kernel writes each body as a binary STL (the same tessellation as STL); the 3MF writer welds it and zips it in a worker.
 // Units: STEP is written in millimetres and says so. STL has no unit field; its numbers are millimetres, as the model's.
 //
 // The model: export reads the last valid model (the bodies on screen). It never reads a model that is being rebuilt,
@@ -19,8 +21,10 @@ import { safeFileStem } from '@cad/persistence';
 import type { Bounds, Id } from '@cad/document';
 import { KernelGeometry } from '../modelling/kernel-adapter';
 import type { BuiltBody, BuiltModel, ModellingController } from '../modelling/modelling-controller';
+import { PRODUCT_NAME } from '@cad/config';
+import { runThreeMfInWorker, ThreeMfCancelled, type ThreeMfRunner } from './threemf/run-threemf';
 
-export type ExportFormat = 'stl' | 'step';
+export type ExportFormat = 'stl' | 'step' | '3mf';
 export type StlQuality = 'draft' | 'normal' | 'fine';
 /** One chosen part, or every part that is not hidden. */
 export type PartChoice = { readonly kind: 'visible' } | { readonly kind: 'body'; readonly bodyId: Id };
@@ -44,6 +48,8 @@ export interface ExportOptions {
   readonly signal?: AbortSignal;
   /** Allows exporting the last good shape while a feature has failed. The user has to choose this. */
   readonly allowLastGood?: boolean;
+  /** Makes the 3MF bytes. Defaults to the worker; tests pass the writer itself. */
+  readonly threeMfRunner?: ThreeMfRunner;
 }
 
 export interface ExportFile {
@@ -114,7 +120,9 @@ export function exportFileName(projectName: string, format: ExportFormat): strin
 }
 
 export function mimeTypeOf(format: ExportFormat): string {
-  return format === 'stl' ? 'model/stl' : 'application/step';
+  if (format === 'stl') return 'model/stl';
+  if (format === '3mf') return 'model/3mf';
+  return 'application/step';
 }
 
 /**
@@ -189,6 +197,17 @@ export async function exportPart(input: ExportInput, choice: ExportChoice, optio
         QUALITY[choice.quality].angular,
         signal ? { signal } : {},
       )) as Uint8Array<ArrayBuffer>;
+    } else if (format === '3mf') {
+      // One binary STL per body, at the STL tessellation of the chosen quality; the writer keeps each body as its own object.
+      const deflection = stlDeflection(choice.quality, bodies.map((b) => b.bounds));
+      const stls: { name: string; stl: ArrayBuffer }[] = [];
+      for (const body of bodies) {
+        const stl = (await client.exportStlParts([body.token], deflection, QUALITY[choice.quality].angular, signal ? { signal } : {})) as Uint8Array<ArrayBuffer>;
+        if (signal?.aborted) throw cancelled(partNames);
+        stls.push({ name: body.name, stl: stl.buffer.slice(stl.byteOffset, stl.byteOffset + stl.byteLength) as ArrayBuffer });
+      }
+      const run = options.threeMfRunner ?? runThreeMfInWorker;
+      bytes = (await run({ parts: stls, application: PRODUCT_NAME, title: input.projectName.trim() || 'Untitled part' }, signal)) as Uint8Array<ArrayBuffer>;
     } else {
       const productName = input.projectName.trim() || 'Untitled part';
       const text = await client.exportStepParts(
@@ -201,6 +220,7 @@ export async function exportPart(input: ExportInput, choice: ExportChoice, optio
     if (signal?.aborted) throw cancelled(partNames);
     return { name: fileName, type: mimeTypeOf(format), bytes };
   } catch (e) {
+    if (e instanceof ThreeMfCancelled) throw cancelled(partNames);
     throw toExportError(e, format, partNames);
   }
 }
@@ -218,7 +238,7 @@ function cancelled(feature: string): ExportError {
 /** Turns a kernel or client failure into an ExportError that names the part and the likely cause. */
 function toExportError(e: unknown, format: ExportFormat, partNames: string): ExportError {
   if (e instanceof ExportError) return e;
-  const label = format === 'stl' ? 'STL' : 'STEP';
+  const label = format === 'stl' ? 'STL' : format === '3mf' ? '3MF' : 'STEP';
   if (e instanceof KernelError) {
     if (e.code === 'CANCELLED') return cancelled(partNames);
     if (e.code === 'UNKNOWN_TOKEN') {
