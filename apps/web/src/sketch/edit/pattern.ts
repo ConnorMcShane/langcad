@@ -23,6 +23,12 @@ export interface LinearPatternInput {
   /** The spacing in each direction, in mm. The second spacing is used only when count[1] is above 1. */
   readonly distance: readonly [number, number];
   readonly ids: IdSource;
+  /**
+   * The sketch's relations. When given, each picked point is fixed in place by one relation, unless a fixed relation
+   * already holds it: the spacing is then the one size that moves the copies, and the original does not drift. Without
+   * it (the planner's own tests) no relation is added to the originals.
+   */
+  readonly constraints?: readonly SketchConstraint[];
 }
 
 export interface LinearPatternPlan {
@@ -87,6 +93,16 @@ export function planLinearPattern(input: LinearPatternInput): LinearPatternPlan 
   const constraints: SketchConstraint[] = [];
   const relate = (constraint: SketchConstraintKind) => constraints.push({ id: ids.next('k'), enabled: true, constraint });
   const points: Vec2[] = [];
+  if (input.constraints) {
+    // A point already fixed by a relation is not fixed again: a second fixed relation would be redundant.
+    const fixed = new Set(input.constraints.filter((c) => c.enabled && c.constraint.kind === 'fixed').map((c) => (c.constraint as { point: { entity: Id } }).point.entity));
+    const done = new Set<Id>();
+    for (const a of anchors) {
+      if (fixed.has(a.pointId) || done.has(a.pointId)) continue;
+      done.add(a.pointId);
+      relate({ kind: 'fixed', point: { entity: a.pointId, point: 'self' } });
+    }
+  }
 
   // The masters: the first pick's first step in each direction. They are created before the others, so the others can name them.
   let masterA: Id | null = null; // the construction line for the first direction

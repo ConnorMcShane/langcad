@@ -95,6 +95,28 @@ describe('linear pattern: solved', () => {
     expect(xs.slice(1)).toEqual([12, 24, 36, 48].map((v) => expect.closeTo(v, 4)));
   });
 
+  it('given the sketch relations, the original is fixed by one relation (not twice when it is fixed already): a spacing edit moves the copies, not the original', async () => {
+    // The hole without its fix: the planner adds one fixed relation for the original's centre.
+    const base = hole();
+    const unfixed = { entities: base.entities, constraints: base.constraints.filter((k) => k.id !== 'kfix') };
+    const entities = unfixed.entities;
+    const res = planLinearPattern({ sketch: resolveSketch(entities), entities, picks: ['h0'], direction: { kind: 'horizontal' }, count: [5, 1], distance: [10, 0], ids: createIdSource(100), constraints: unfixed.constraints });
+    if ('error' in res) throw new Error(res.error);
+    expect(res.batch.constraints.filter((k) => k.constraint.kind === 'fixed')).toHaveLength(1);
+    const edited = withExpr(sketchOf(unfixed, res.batch), (k) => k.constraint.kind === 'distance', '12 mm');
+    const { res: solved, centres } = await solve(edited);
+    expect(solved.solved).toBe(true);
+    expect(solved.redundant).toEqual([]);
+    expect(solved.dof).toBe(0);
+    const xs = [...centres.values()].map((c) => c.x).sort((a, b) => a - b);
+    expect(xs).toEqual([0, 12, 24, 36, 48].map((v) => expect.closeTo(v, 4)));
+
+    // Given the fix already, the planner adds none.
+    const again = planLinearPattern({ sketch: resolveSketch(base.entities), entities: base.entities, picks: ['h0'], direction: { kind: 'horizontal' }, count: [5, 1], distance: [10, 0], ids: createIdSource(100), constraints: base.constraints });
+    if ('error' in again) throw new Error(again.error);
+    expect(again.batch.constraints.filter((k) => k.constraint.kind === 'fixed')).toHaveLength(0);
+  });
+
   it('the original hole sized 5 mm: every copy follows to radius 5', async () => {
     const base = hole();
     const { batch } = pattern({ kind: 'horizontal' }, [5, 1], [10, 0], base);

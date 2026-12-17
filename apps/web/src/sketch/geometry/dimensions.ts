@@ -269,8 +269,9 @@ export function constraintBadges(sketch: ResolvedSketch, constraints: readonly S
   return out;
 }
 
-/** Parallel or equal lines that are both construction: a helper relation, drawn without a badge. */
+/** Parallel, equal, horizontal or vertical relations on construction lines: a helper relation, drawn without a badge. */
 export function isHelperRelation(sketch: ResolvedSketch, k: SketchConstraintKind): boolean {
+  if (k.kind === 'horizontal' || k.kind === 'vertical') return sketch.curveById.get(k.line)?.construction === true && sketch.curveById.get(k.line)?.curve.kind === 'line';
   if (k.kind !== 'parallel' && k.kind !== 'equal') return false;
   const a = sketch.curveById.get(k.a);
   const b = sketch.curveById.get(k.b);

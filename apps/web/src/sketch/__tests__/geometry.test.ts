@@ -184,6 +184,9 @@ describe('dimensions', () => {
     const rel = [c('k1', { kind: 'parallel', a: 'l1', b: 'l2' }), c('k2', { kind: 'equal', a: 'l1', b: 'l2' })];
     expect(constraintBadges(resolveSketch([...pts, ...lines(true)]), rel)).toEqual([]);
     expect(constraintBadges(resolveSketch([...pts, ...lines(false)]), rel).map((b) => b.text).sort()).toEqual(['=', '∥']);
+    // A construction line's horizontal (the master of a pattern) has no badge either; a solid line keeps its H.
+    expect(constraintBadges(resolveSketch([...pts, ...lines(true)]), [c('h', { kind: 'horizontal', line: 'l1' })])).toEqual([]);
+    expect(constraintBadges(resolveSketch([...pts, ...lines(false)]), [c('h', { kind: 'horizontal', line: 'l1' })]).map((b) => b.text)).toEqual(['H']);
   });
 });
 
