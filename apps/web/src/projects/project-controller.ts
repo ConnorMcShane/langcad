@@ -230,19 +230,20 @@ export class ProjectController {
   }
 
   /**
-   * True when the document differs from the saved project file, or no file is saved. A revision that matches the
-   * baseline is not enough: the model must also equal the stored file's checksum (see matchesSavedFile).
+   * True when the model differs from the saved state: the saved file as opened (solved, and migrated if it was an older
+   * version) or as last saved. Content decides, not the revision: an edit undone back to that state is saved again, and
+   * opening, solving and migrating are not edits. With no file to compare with, a moved revision counts.
    */
   isDirty(): boolean {
     const revision = this.deps.modelling.documentSource().revision;
     // Before any project is opened there is no baseline. A blank document still at its starting revision has nothing
     // to lose, so a reload while the project is still opening does not prompt.
     if (this.baseline === -1 && this.savedChecksum === null && revision === 0) return false;
-    if (revision !== this.baseline) return true;
+    if (this.savedChecksum === null) return revision !== this.baseline;
     return !this.matchesSavedFile();
   }
 
-  /** True when the model serialises to the checksum of the saved file (or there is no file to compare). */
+  /** True when the model serialises to the checksum of the saved state (or there is no state to compare). */
   matchesSavedFile(): boolean {
     if (this.savedChecksum === null) return true;
     return this.modelChecksum() === this.savedChecksum;
@@ -619,7 +620,8 @@ export class ProjectController {
       await this.deps.modelling.settled();
       const loaded = await this.load(saved.text);
       if (!loaded.ok) return { ok: false, message: loaded.message };
-      this.savedChecksum = saved.project.checksum;
+      // The saved state is the file as it opens (solved, and migrated from an older version): see openedChecksum.
+      this.savedChecksum = this.openedChecksum();
       this.baseline = this.deps.modelling.documentSource().revision;
       this.patch({ savedAt: stored.value.modifiedAt, dialog: null });
       this.markSeen(cur.id, this.state.copies);
@@ -1066,7 +1068,9 @@ export class ProjectController {
       return failure('CORRUPT', loaded.message);
     }
     this.baseline = this.deps.modelling.documentSource().revision;
-    this.savedChecksum = saved.status === 'ok' ? saved.project.checksum : null;
+    // The saved state is the file as it opens: a stored shape that is not solved, or an older format, is solved and
+    // migrated by the load, and that is not an unsaved change (INT-37).
+    this.savedChecksum = saved.status === 'ok' ? this.openedChecksum() : null;
     if (restore?.dirty) {
       // The text differs from the saved file, so the baseline stays: the project is dirty, and autosave keeps it.
       const back = await this.load(restore.text);
@@ -1126,6 +1130,8 @@ export class ProjectController {
       onNotice: (n) => {
         if (n.kind === 'reclaimed') this.notify('warn', `Browser storage was full, so ${countWords(n.removed, 'older autosave was', 'older autosaves were')} removed to keep your work.`, []);
       },
+      // The state the file opened in: a plain open is saved, so autosave writes nothing and no journal copy is made (INT-37).
+      ...(this.savedChecksum !== null ? { openedChecksum: this.savedChecksum } : {}),
     });
     if (!attached.ok) {
       this.reason = notProtectedReason(attached.error);
@@ -1312,6 +1318,14 @@ export class ProjectController {
   private modelChecksum(): string {
     const parsed = readProjectText(this.currentText());
     return parsed.ok ? parsed.value.checksum : '';
+  }
+
+  /**
+   * The saved state of a file as it has just been opened: the checksum of the model the load produced. The load solves the
+   * sketches and migrates older versions, so this can differ from the file's own checksum without any change by the user.
+   */
+  private openedChecksum(): string {
+    return this.modelChecksum();
   }
 
   private nowIso(): string {
