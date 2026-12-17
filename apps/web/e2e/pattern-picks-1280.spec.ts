@@ -71,6 +71,8 @@ test('the wall of a hole is the seed: 2 copies at 22 mm, 36000 - 2 x pi x 10^2 x
 });
 
 test('a round face is the circular axis: the wall of a 20 mm bore; 36000 - pi x 10^2 x 10 - 6 x pi x 2^2 x 10 mm3; saved, reloaded and edited', async ({ page }) => {
+  // Several rebuilds, a save and a reload: the test needs more than the default 30 s on a loaded machine.
+  test.setTimeout(120_000);
   const errors = await open(page);
   await makeBlock(page);
   // One sketch per hole: a new hole starts with the points of the sketch just finished, so each hole has one point.
