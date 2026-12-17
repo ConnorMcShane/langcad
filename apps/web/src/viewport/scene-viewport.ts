@@ -58,6 +58,12 @@ import { cubeRotationRows, type Rows3 } from './view-cube-math';
 import { SectionCap, type SectionPlane } from './section';
 import { VisualResources } from './visual-resources';
 import { OverlayStack, type ViewportOverlay } from './overlay-stack';
+// Measure (P5-03): the drawn result, and the clicks that pick for it while the tool is on.
+import { MeasureView } from './measure-view';
+import { measureStore } from '../measure/measure-store';
+import { addMeasurePick } from '../measure/measure-controller';
+import { showReadout } from '../measure/measure-format';
+import type { Relation } from '@cad/document';
 import type { OrbitState } from './camera-math';
 import type { GridPlaneFrame } from './sketch-plane-view';
 
@@ -141,14 +147,6 @@ interface BodyRecord {
 /** How long a pick index may take to build before the body is reported as failed. */
 const PICK_INDEX_TIMEOUT_MS = 30_000;
 
-/**
- * The 3D viewport. It is plain Three.js in a non-React class. It renders on
- * demand: a frame is drawn only after a camera, selection, hover, section or
- * theme change, or while a view transition runs. Bodies come from the body
- * catalog, and each body is added, replaced or removed on its own. Call
- * dispose() to release everything.
- */
-
 /** True when two orbit states are the same view (target, direction and distance), within a tiny tolerance. */
 function sameOrbit(a: OrbitState, b: OrbitState): boolean {
   const e = 1e-6;
@@ -161,6 +159,14 @@ function sameOrbit(a: OrbitState, b: OrbitState): boolean {
     Math.abs(a.distance - b.distance) < e
   );
 }
+
+/**
+ * The 3D viewport. It is plain Three.js in a non-React class. It renders on
+ * demand: a frame is drawn only after a camera, selection, hover, section or
+ * theme change, or while a view transition runs. Bodies come from the body
+ * catalog, and each body is added, replaced or removed on its own. Call
+ * dispose() to release everything.
+ */
 
 export class SceneViewport {
   private readonly renderer: WebGLRenderer;
@@ -191,6 +197,8 @@ export class SceneViewport {
     return { ...this.lastDepths, item };
   }
 
+  private planeClick: ((featureId: string) => boolean) | null = null;
+
   /** The view before the last dialog move, and where that move took it. Null when none is pending. */
   private dialogView: { from: OrbitState; to: OrbitState } | null = null;
   private readonly scratchForward = new Vector3();
@@ -202,6 +210,9 @@ export class SceneViewport {
   /** Bodies the tree hides. Mirrors the workspace store's list. */
   private hiddenBodies = new Set<string>();
   private readonly unsubscribeCatalog: () => void;
+  /** Measure (P5-03): the drawn segment and its value, and the subscription that keeps them in step. */
+  private readonly measureView: MeasureView;
+  private readonly unsubscribeMeasure: () => void;
   private readonly cameraListeners = new Set<(frame: CameraFrame) => void>();
   private readonly gridListeners = new Set<(spacing: number) => void>();
   private readonly overlays = new OverlayStack();
@@ -288,11 +299,20 @@ export class SceneViewport {
       click: (x, y, additive) => {
         const item = this.pickAt(x, y);
         const s = this.store.getState();
+        // A dialog that is picking takes a click on an offset plane as the plane it asked for (a mirror's plane), if it can.
+        if (item?.kind === 'offsetPlane' && s.pickKind !== null && this.planeClick?.(item.featureId)) return;
         // A dialog that waits for picks adds to the selection, and only items of the kind it asked for.
         if (s.pickKind !== null) {
           // Picks go to the dialog, and only on the input body: the result has its own topology.
           if (!item || item.kind !== s.pickKind || item.key === undefined || s.dialogResultShown) return;
           s.togglePick({ kind: item.kind, bodyId: item.bodyId, index: item.index, key: item.key });
+          return;
+        }
+        // Measure is on: a face, edge or vertex is a pick for it, and nothing else in the scene changes.
+        if (measureStore.getState().active) {
+          if (item && (item.kind === 'face' || item.kind === 'edge' || item.kind === 'vertex')) {
+            addMeasurePick({ kind: item.kind, bodyId: item.bodyId, index: item.index });
+          }
           return;
         }
         if (additive) {
@@ -323,8 +343,24 @@ export class SceneViewport {
 
     this.unsubscribeStore = store.subscribe((next, prev) => this.onStoreChange(next, prev));
     this.unsubscribeCatalog = catalog.subscribe((next, prev) => this.onCatalogChange(next.bodies, prev.bodies));
+    this.measureView = new MeasureView(container);
+    this.addOverlay(this.measureView);
+    this.unsubscribeMeasure = measureStore.subscribe((next) => this.showMeasure(next.relation));
     this.onCatalogChange(catalog.getState().bodies, {});
     this.applyHighlights();
+    this.invalidate();
+  }
+
+  /** Measure (P5-03): draws the shortest segment of the relation between two picks, with its value. */
+  private showMeasure(relation: Relation | null): void {
+    if (!relation || !relation.segment) {
+      this.measureView.show(null, '');
+      this.invalidate();
+      return;
+    }
+    // The label names the one value that is drawn (an axis distance when an axis is involved, else the shortest).
+    const r = relation.readouts.find((x) => x.drawn);
+    this.measureView.show(relation.segment, r ? `${r.label} ${showReadout(r)}` : '');
     this.invalidate();
   }
 
@@ -450,6 +486,14 @@ export class SceneViewport {
   /** Schedules a frame. Overlays call this after their content changes. */
   invalidateFrame(): void {
     this.invalidate();
+  }
+
+  /**
+   * Takes a click on an offset plane while a dialog is picking: returns true when the dialog took it (see ViewportPane).
+   * Pass null to detach.
+   */
+  setPlaneClickHandler(fn: ((featureId: string) => boolean) | null): void {
+    this.planeClick = fn;
   }
 
   /** Lets offset planes take a pick from an origin plane behind them. Pass null to detach. */
@@ -680,6 +724,7 @@ export class SceneViewport {
     this.resizeObserver.disconnect();
     this.unsubscribeStore();
     this.unsubscribeCatalog();
+    this.unsubscribeMeasure();
     this.input.dispose();
     this.cameraListeners.clear();
     this.gridListeners.clear();

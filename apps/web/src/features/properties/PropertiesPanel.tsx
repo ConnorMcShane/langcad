@@ -1,6 +1,7 @@
 import { useStore } from 'zustand';
 import { MODEL_UNIT } from '@cad/config';
 import { modelling } from '../../modelling/runtime';
+import { MeasurePanel } from '../../measure/MeasurePanel';
 import { dependencyNames, featureStatus, owningFeature, featureKindLabel, rowKindOf } from '../../modelling/feature-model';
 import { findReferencePlane, ORIGIN_ID, ORIGIN_PLANE_SIZE, type ReferenceId } from '../../model/reference-geometry';
 import { describeSelection, selectionKey, type SelectionItem } from '../../model/selection';
@@ -19,6 +20,15 @@ import type { Vec3 } from '../../viewport/camera-math';
  * tree shows what it uses and what uses it.
  */
 export function PropertiesPanel() {
+  return (
+    <>
+      <MeasurePanel />
+      <PropertiesContent />
+    </>
+  );
+}
+
+function PropertiesContent() {
   const selection = useWorkspace((s) => s.selection);
   const featureSelection = useWorkspace((s) => s.featureSelection);
 
@@ -145,7 +155,6 @@ function ReferenceCard({ id }: { id: ReferenceId }) {
   );
 }
 
-/** Facts about a body, face, edge or vertex, read from the body's display descriptors. */
 /** An offset plane picked in the view: its name and what it is measured from. */
 function OffsetPlaneCard({ featureId }: { featureId: string }) {
   const feature = useStore(modelling.store, (s) => s.document.features.find((f) => f.id === featureId));
@@ -162,6 +171,7 @@ function OffsetPlaneCard({ featureId }: { featureId: string }) {
   );
 }
 
+/** Facts about a body, face, edge or vertex, read from the body's display descriptors. */
 function TopologyCard({ item }: { item: Exclude<SelectionItem, { kind: 'reference' | 'offsetPlane' }> }) {
   const bodies = useStore(bodyCatalog, (s) => s.bodies);
   const mesh: DisplayMesh | undefined = bodies[item.bodyId];

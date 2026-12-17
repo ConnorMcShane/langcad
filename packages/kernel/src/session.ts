@@ -7,7 +7,7 @@
 import { Kernel, type Handle, type ProfileFace, type SweepResult, type BodyResult, type KernelOptions, Scope } from './kernel.js';
 import { KernelError } from './errors.js';
 import type { GeometryKernel, HistoryMapping, KernelOp, KernelResult, OutSubshape, ShapeToken, SubshapeAddr } from './contract.js';
-import type { ExtrudeMode, PlanarProfile, Properties, TessellationResult, Vec3 } from './types.js';
+import type { ExtrudeMode, PlanarProfile, Properties, SubKind, SubMeasure, TessellationResult, Vec3 } from './types.js';
 import { invalid, vec3 } from './validate.js';
 
 interface TokenRecord {
@@ -192,6 +192,19 @@ export class KernelSession implements GeometryKernel {
   properties(token: ShapeToken): Properties {
     const h = this.#resolve(token);
     return this.#kernel.scoped((s) => this.#kernel.properties(h, s));
+  }
+
+  /** The exact geometry of one face, edge or vertex, by its index in the body. Read-only: nothing is changed. */
+  measure(token: ShapeToken, kind: SubKind, index: number): SubMeasure {
+    const h = this.#resolve(token);
+    return this.#kernel.scoped((s) => this.#kernel.measureSub(h, kind, index, s));
+  }
+
+  /** The shortest distance between a face, edge or vertex of one body and one of another. Read-only. */
+  distance(a: ShapeToken, kindA: SubKind, indexA: number, b: ShapeToken, kindB: SubKind, indexB: number): number {
+    const ha = this.#resolve(a);
+    const hb = this.#resolve(b);
+    return this.#kernel.scoped((s) => this.#kernel.distanceSubs(ha, kindA, indexA, hb, kindB, indexB, s));
   }
 
   tessellate(token: ShapeToken, linearDeflection: number, angularDeflection: number): TessellationResult {

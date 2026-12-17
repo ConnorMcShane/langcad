@@ -9,15 +9,15 @@
 // instance 3 keeps its edge when the count changes. An instance that does not touch the body, or that the kernel cannot
 // build, is refused by a `where` label that names it ("instance 3 of 4", "the mirror image").
 
-import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileRegion, type ProfileCurve, type V3, type OutSubshape, type ShapeToken } from '../contracts/kernel';
+import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileRegion, type ProfileCurve, type OutSubshape, type ShapeToken } from '../contracts/kernel';
 import { ANGLE, DIMENSIONLESS, LENGTH } from '../expr';
-import { resolveAll, type EvalContext, type Outcome, FeatureFailure, fail, scalar, outputOf, selectProfiles, extrudeRange } from './features';
+import { type EvalContext, type Outcome, FeatureFailure, fail, scalar, outputOf, selectProfiles, extrudeRange } from './features';
 import { cutHoleSet, holeGeometryOf, type HoleGeometry, type HoleSetInput } from './holes';
 import { batchHoleCut } from './batch-holes';
 import { touches } from './touches';
-import { matrix12, moveFrame, rangeAfter, rotation, translation, unit, type Transform } from './transforms';
-import { trackShape, type TrackedShape, type TrackedSubshape } from '../provenance/provenance';
-import type { AxisRef, ExtrudeFeature, PatternFeature, TopoRef, TopoType } from '../schema/types';
+import { matrix12, moveFrame, rangeAfter, rotation, translation, type Transform } from './transforms';
+import { trackShape, type TrackedShape } from '../provenance/provenance';
+import type { ExtrudeFeature, PatternFeature } from '../schema/types';
 import type { BodyState } from './types';
 
 /** The most instances one pattern may make. A larger count is a mistake, and the kernel time would be unbounded. */
@@ -36,10 +36,7 @@ export interface Tool {
   readonly volume?: number;
 }
 
-export interface Axis {
-  readonly point: V3;
-  readonly dir: V3;
-}
+import { axisFromRef, type Axis } from './axis';
 
 export async function evalPattern(f: PatternFeature, ctx: EvalContext): Promise<Outcome> {
   if (f.spec.type === 'mirror') throw fail('MIRROR_DISPATCH', `pattern "${f.name}" is a mirror, and is evaluated as one`);
@@ -94,50 +91,7 @@ function countOf(f: PatternFeature, ctx: EvalContext): number {
 function axisFor(f: PatternFeature, input: BodyState, ctx: EvalContext): Axis {
   const spec = f.spec;
   if (spec.type === 'mirror') throw fail('MIRROR_DISPATCH', `pattern "${f.name}" is a mirror`);
-  return axisOf(f, spec.axis, input, ctx);
-}
-
-export function axisOf(f: PatternFeature, ref: AxisRef | { readonly kind: 'referenceAxis'; readonly featureId: string }, input: BodyState, ctx: EvalContext): Axis {
-  if (ref.kind === 'referenceAxis') {
-    throw fail('AXIS_UNSUPPORTED', `pattern "${f.name}" uses a reference axis, and this build has no reference axis feature yet. Use an origin axis, an edge or a cylindrical face.`);
-  }
-  if (ref.kind === 'originAxis') {
-    const dir: V3 = ref.axis === 'X' ? [1, 0, 0] : ref.axis === 'Y' ? [0, 1, 0] : [0, 0, 1];
-    return { point: [0, 0, 0], dir };
-  }
-  if (ref.kind === 'edge') {
-    const item = trackedOf(f, ref.edge, input.tracked, 'edge', ctx);
-    const fp = item.fingerprint;
-    if (fp.geom === 'line') {
-      if (!fp.axis) throw fail('AXIS_UNKNOWN', `pattern "${f.name}": the edge's direction is not known. Rebuild the model, then pick the edge again.`);
-      // The midpoint of a straight edge lies on its line.
-      return { point: [...fp.centroid] as V3, dir: normalised(f, fp.axis) };
-    }
-    if (fp.geom === 'circle' && fp.axis && fp.location) {
-      return { point: [...fp.location] as V3, dir: normalised(f, fp.axis) };
-    }
-    throw fail('AXIS_NOT_STRAIGHT', `pattern "${f.name}": the edge is neither a straight line nor a circle, so it gives no axis`);
-  }
-  const item = trackedOf(f, ref.face, input.tracked, 'face', ctx);
-  const fp = item.fingerprint;
-  if ((fp.geom === 'cylinder' || fp.geom === 'cone') && fp.axis && fp.location) {
-    return { point: [...fp.location] as V3, dir: normalised(f, fp.axis) };
-  }
-  throw fail('AXIS_NOT_CYLINDRICAL', `pattern "${f.name}": the face is not a cylinder or cone, so it gives no axis`);
-}
-
-function normalised(f: PatternFeature, v: readonly number[]): V3 {
-  const u = unit([v[0]!, v[1]!, v[2]!]);
-  if (!u) throw fail('AXIS_DEGENERATE', `pattern "${f.name}": the axis has no direction`);
-  return u;
-}
-
-/** The tracked sub-shape a reference names. A reference that is lost or ambiguous is reported as the feature's problem. */
-function trackedOf(f: PatternFeature, ref: TopoRef, tracked: TrackedShape, kind: TopoType, ctx: EvalContext): TrackedSubshape {
-  const [index] = resolveAll([ref], tracked, ctx.resolve);
-  const item = tracked.items.find((i) => i.kind === kind && i.index === index);
-  if (!item) throw fail('AXIS_LOST', `pattern "${f.name}": the ${kind} for its axis is not in the body any more`);
-  return item;
+  return axisFromRef(spec.axis, `pattern "${f.name}"`, input.tracked, ctx);
 }
 
 /** One transform per instance number (index 0 is the identity, the original). */

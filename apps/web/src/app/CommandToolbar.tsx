@@ -21,7 +21,7 @@ export const SKETCH_SLOT_ID = 'sketch-toolbar-slot';
 const MORE_ID = 'more';
 const MORE_WIDTH = 96;
 const GROUP_GAP = 13;
-const GROUP_ORDER: PartToolGroup[] = ['sketch', 'history', 'features', 'edges'];
+const GROUP_ORDER: PartToolGroup[] = ['sketch', 'history', 'features', 'edges', 'inspect'];
 
 export function CommandToolbar() {
   const mode = useWorkspace((s) => s.mode);
@@ -188,7 +188,7 @@ function ToolGroup({
 }
 
 function groupName(group: PartToolGroup): string {
-  return { history: 'History', sketch: 'Sketch', features: 'Features', edges: 'Edge features' }[group];
+  return { history: 'History', sketch: 'Sketch', features: 'Features', edges: 'Edge features', inspect: 'Inspect' }[group];
 }
 
 function ToolItem({ tool, state, tabIndex, onFocus }: { tool: PartTool; state: PartToolState; tabIndex: number; onFocus: () => void }) {

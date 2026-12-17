@@ -31,5 +31,9 @@ export type {
   BoundingBox,
   Properties,
   TessellationResult,
+  SubMeasure,
+  SubKind,
+  SurfaceData,
+  CurveData,
 } from './types.js';
 export { MIN_LENGTH, MAX_LENGTH } from './validate.js';

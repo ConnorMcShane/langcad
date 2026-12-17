@@ -24,7 +24,7 @@ import { attachRegionView } from './sketch-regions-view';
 import { attachPlaneView } from './reference-planes-view';
 import { planeVisibility } from '../modelling/plane-visibility';
 import { PlaneDialog } from '../features/dialogs/PlaneDialog';
-import { openPlaneDialog } from '../features/dialogs/dialog-session';
+import { offerListPick, openPlaneDialog } from '../features/dialogs/dialog-session';
 import { attachPointView } from './sketch-points-view';
 import { regionsStore } from '../sketch-regions';
 import { pointPickStore } from '../sketch-points/point-pick';
@@ -125,12 +125,21 @@ export function ViewportPane() {
       if (item?.kind === 'offsetPlane') openPlaneDialog({ mode: 'edit', featureId: item.featureId });
     };
     canvas?.addEventListener('dblclick', onPlaneDouble);
+    // A dialog that is picking (a mirror's plane) takes a click on an offset plane through its list picker.
+    vp.setPlaneClickHandler((featureId) => {
+      const f = modelling.store.getState().document.features.find((x) => x.id === featureId);
+      const r = offerListPick({ kind: 'plane', id: featureId, name: f?.name ?? 'Plane' });
+      if (r === null) return false;
+      if (r.message) workspaceStore.getState().showNotice(r.message);
+      return true;
+    });
     const unsubscribeGrid = vp.onGridSpacing(setGridSpacing);
     setViewport(vp);
     const removeDebugHook = import.meta.env.DEV ? installDebugHook(vp) : () => undefined;
     return () => {
       removeDebugHook();
       canvas?.removeEventListener('dblclick', onPlaneDouble);
+      vp.setPlaneClickHandler(null);
       unsubscribeGrid();
       sketchMode.detach(vp);
       detachRegions();
