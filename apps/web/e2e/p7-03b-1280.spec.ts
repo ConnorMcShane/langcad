@@ -108,8 +108,9 @@ test('a real thread: no line is drawn, the cut body is the formula value, and th
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __sketchStudio: Hook }).__sketchStudio.drawnThreads()))
     .toEqual([]);
-  // The clearance proposed for Real (0.2 mm) moves the whole profile in by 0.1 mm: 339.292 - 91.189 = 248.103 mm3.
-  await expect.poll(async () => Math.abs((await bodyVolumes(page))[0]! - 248.103) / 248.103 < 0.01, { timeout: 30_000 }).toBe(true);
+  // The clearance proposed for Real (0.2 mm) moves the whole profile in by 0.1 mm. The formula value for the 30-degree
+  // M6x1 at 0.2 mm (packages/kernel/test/thread-clearance.test.ts, the externalFlank formula): 252.904 mm3.
+  await expect.poll(async () => Math.abs((await bodyVolumes(page))[0]! - 252.904) / 252.904 < 0.01, { timeout: 30_000 }).toBe(true);
 
   expect(await exportNote(page)).toBeNull();
   expect(errors.filter((e) => !/favicon|GL Driver/.test(e))).toEqual([]);

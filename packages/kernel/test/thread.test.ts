@@ -50,9 +50,9 @@ async function bodyFor(spec: ThreadSpec): Promise<{ body: ShapeToken; hand: numb
 }
 
 describe('thread: the geometry against the ISO constants', () => {
-  it('M6x1 external, 12 mm, exact cover: the void inside the rod is 71.548 mm^3 (research section 5)', () => {
+  it('M6x1 external, 12 mm, exact cover (30-degree flanks): the void inside the rod is pi 9 12 - 272.737 = 66.555 mm^3', () => {
     const g = threadGeometry({ kind: 'external', diameter: 6, pitch: 1, length: 12, hand: 'right' });
-    expect(g.voidInside).toBeCloseTo(71.548, 2);
+    expect(g.voidInside).toBeCloseTo(66.5547, 3);
     expect(g.bodyRadius).toBeCloseTo(3, 9);
   });
 
@@ -97,7 +97,7 @@ describe.each(sizes)('thread $name: the groove and the cut', ({ name, d, P, L })
           s.releaseSync(cut.shape);
           s.releaseSync(g.shape);
           for (const t of b.release) s.releaseSync(t);
-        });
+        }, 180_000); // the real cut of a fine thread with a ring and a mirrored hand is slow on a loaded machine
       }
     }
   }

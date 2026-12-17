@@ -1,12 +1,12 @@
 /**
  * ISO metric thread grooves: the kernel operation `thread` (contract.ts). Research: docs/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md
  * section 5. The profile constants are ISO 68-1 / ISO 262: external minor = d - 1.22687 P (depth 0.61343 P); internal minor
- * D1 = d - 1.08253 P (depth 0.54127 P). External: crest flat P/8 at the major, root flat P/4 at the minor. Internal: flat
+ * D1 = d - 1.08253 P (depth 0.54127 P). External: crest flat P/8 at the major, flanks at 30 degrees, root flat P/6 at the minor
+ * (P - P/8 - 2 * 0.61343 P tan 30). Internal (30 degrees too): flat
  * P/4 at the minor, flat P/8 at the major. The groove is a trapezoid in the thread's meridian plane, swept one turn per
  * pitch, so its volume is the Pappus value A * 2 pi * r_c * (length / pitch) with r_c the centroid's radius.
  * Clearance moves the whole profile radially by c/2 (see threadGeometry); an external thread with clearance adds a ring of
- * the turned-down shell from the moved crest to the rod's surface. The flank slope is the basic profile's: 27.0 degrees
- * (the R6 profile), not the ISO 30 degrees.
+ * the turned-down shell from the moved crest to the rod's surface. The flanks are at 30 degrees, as ISO 68-1 gives.
  */
 import { KernelError } from './errors.js';
 import type { Kernel, Scope, SweepResult } from './kernel.js';
@@ -95,8 +95,12 @@ export function threadGeometry(spec: ThreadSpec): ThreadGeometry {
   const external = spec.kind === 'external';
   const base0 = external ? major : (d - 1.08253 * P) / 2;
   const far0 = external ? (d - 1.22687 * P) / 2 : major;
+  // External: crest flat P/8 at the major, depth 0.61343 P, flanks at 30 degrees, so the root flat is what is left:
+  // P - P/8 - 2 depth tan 30 (P/6). Internal: flat P/4 at the minor, flat P/8 at the major, depth 0.54127 P, which is 30 too.
+  const extDepth = 0.61343 * P;
+  const rootFlat = P - P / 8 - 2 * extDepth * Math.tan(Math.PI / 6);
   const baseHW = external ? (7 * P) / 16 : (3 * P) / 8;
-  const farHW = external ? P / 8 : P / 16;
+  const farHW = external ? rootFlat / 2 : P / 16;
   // The whole profile moves by c/2: outward for an internal groove, inward for an external one.
   const move = external ? -c / 2 : c / 2;
   const coverBase = base0 + move;

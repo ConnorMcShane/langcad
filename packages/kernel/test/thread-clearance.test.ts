@@ -14,6 +14,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { KernelSession } from '../src/session.js';
 import type { ShapeToken } from '../src/contract.js';
+import { threadGeometry } from '../src/thread.js';
 
 let s: KernelSession;
 beforeAll(async () => {
@@ -36,16 +37,21 @@ function sweptVolume(r0: number, r1: number, halfWidth: (r: number) => number, n
   return ((sum * h) / 3) * n;
 }
 
-/** The external groove's basic profile: crest half width 7P/16 at the major, root half width P/8 at the minor (flat P/4). */
+/**
+ * The external groove's basic profile, ISO 68-1 with its flanks at 30 degrees: crest flat P/8 at the major, depth
+ * 0.61343 P, so the root flat (at the minor) is P - P/8 - 2 depth tan 30 = P/6. Half widths: 7P/16 at the crest's base,
+ * root flat over two.
+ */
 function externalFlank(d: number, P: number) {
   const R = d / 2;
-  const root0 = (d - 1.22687 * P) / 2;
+  const depth = 0.61343 * P;
+  const root0 = R - depth;
   const cHW = (7 * P) / 16;
-  const rHW = P / 8;
+  const rHW = (P - P / 8 - 2 * depth * Math.tan(Math.PI / 6)) / 2;
   return { R, root0, cHW, rHW, slope: (cHW - rHW) / (R - root0) };
 }
 
-/** Hand body volume of a rod (radius d/2, length L) with the external groove cut, clearance c. */
+/** Hand body volume of a rod (radius d/2, length L) with the external groove cut, clearance c (30-degree flanks). */
 function externalBody(d: number, P: number, L: number, c: number): number {
   const f = externalFlank(d, P);
   const Rc = f.R - c / 2;
@@ -103,7 +109,7 @@ describe.each(SIZES)('$name: the cut body against the hand value from the formul
       const kernel = await cutVolume('external', d, P, L, c, Ro);
       const hand = externalBody(d, P, L, c);
       expect(Math.abs(kernel - hand) / hand).toBeLessThan(0.005);
-      if (c === 0 && d === 6) expect(hand).toBeCloseTo(267.744, 2);
+      if (c === 0 && d === 6) expect(hand).toBeCloseTo(272.737, 2);
     });
     it(`internal, clearance ${c}: the block less the bore (minor + c) and the groove`, async () => {
       const kernel = await cutVolume('internal', d, P, L, c, Ro);
@@ -163,13 +169,20 @@ async function intersectionVolume(bolt: ShapeToken, nut: ShapeToken): Promise<nu
 }
 
 /**
- * The gap across the flank normal: each flank moves c/2 radially, so the two are (c/2 + c/2) apart radially, which is
- * (c/2 + c/2) sin 30 along the flank normal for a 30 degree flank (the ISO flank). The kernel's basic flank is 27.0 degrees
- * (the slope of the R6 profile, see the R6 correction); its meridian-plane bound is c sin(27.0) = 0.091, and the measured
- * nearest faces are 0.100, so the check uses the 30-degree figure the ISO flank gives.
+ * The gap across the flank normal: each flank moves c/2 radially, so the two are c apart radially, which is c sin 30 along
+ * the flank normal for a 30 degree flank. The nearest measured faces agree with it.
  */
 function flankNormalGap(c: number): number {
   return c * Math.sin(Math.PI / 6);
+}
+
+/**
+ * The angle, in degrees, between a flank face's normal and the axis (z). A flank at 30 degrees to the radial line has its
+ * normal at 30 degrees to the axis (the normal is perpendicular to the flank line, and the flank line is 30 from radial).
+ */
+function flankAngleToAxisDeg(normal: readonly number[]): number {
+  const len = Math.hypot(normal[0]!, normal[1]!, normal[2]!);
+  return (Math.acos(Math.min(1, Math.abs(normal[2]!) / len)) * 180) / Math.PI;
 }
 
 describe('bolt and nut: the clearance is the gap, and zero clearance touches', () => {
@@ -197,3 +210,39 @@ describe('bolt and nut: the clearance is the gap, and zero clearance touches', (
     s.releaseSync(nut);
   }, 240_000);
 });
+
+describe('the flank angle is 30 degrees, on the profile and on the real solid', () => {
+  it('the external and internal profiles have flanks at 30 degrees (the profile points)', () => {
+    for (const kind of ['external', 'internal'] as const) {
+      const g = threadGeometry({ kind, diameter: 6, pitch: 1, length: 12, hand: 'right' }).groove;
+      const angle = (Math.atan(Math.abs((g.coverHalfWidth - g.rootHalfWidth) / (g.coverRadius - g.rootRadius))) * 180) / Math.PI;
+      expect(Math.abs(angle - 30), kind).toBeLessThan(0.01);
+    }
+  });
+
+  it('the external root flat is P/6 for M6x1 (P - P/8 - 2 * 0.61343 P tan 30); the internal groove is P/8 wide at the major', () => {
+    const e = threadGeometry({ kind: 'external', diameter: 6, pitch: 1, length: 12, hand: 'right' }).groove;
+    expect(2 * e.rootHalfWidth).toBeCloseTo(1 / 6, 4);
+    const i = threadGeometry({ kind: 'internal', diameter: 6, pitch: 1, length: 12, hand: 'right' }).groove;
+    expect(i.rootHalfWidth * 2).toBeCloseTo(1 / 8, 9); // internal major flat P/8
+  });
+
+  it('a flank face of the real external groove: its normal makes 30 degrees with the radial line', async () => {
+    const token = await grooveOf('external', 6, 1, 12, 0, [0, 0, 0]);
+    const faces = s.describe(token).faces;
+    const flanks = faces.filter((f) => f.fingerprint.geom !== 'plane' && f.fingerprint.geom !== 'cylinder');
+    expect(flanks.length).toBeGreaterThan(0);
+    for (const f of flanks.slice(0, 4)) {
+      const m = s.measure(token, 'face', f.index);
+      if (m.kind !== 'face') throw new Error('not a face');
+      expect(Math.abs(flankAngleToAxisDeg(m.normal) - 30), `flank ${f.index}`).toBeLessThan(0.3);
+    }
+    s.releaseSync(token);
+  });
+
+  it('the real cut of the external M6x1 at 0 mm is the 30-degree formula value, 272.737 mm3', async () => {
+    const cut = await cutVolume('external', 6, 1, 12, 0, 5);
+    expect(Math.abs(cut - 272.737) / 272.737).toBeLessThan(0.005);
+  });
+});
+

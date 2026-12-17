@@ -1,6 +1,6 @@
 // P7-03 threads on the real kernel, with hand values. A rod is a circle of radius 3 (diameter 6) extruded 12 mm: 339.292 mm3
-// (pi x 9 x 12). The M6x1 external groove of 12 mm has a void of 71.548 mm3 (section 5 of R6_SWEEP_LOFT_THREAD_IMPORT.md), so a
-// real thread leaves 267.744 mm3. An internal M6x1 bore of 12 mm is the minor diameter 6 - 1.08253 = 4.91747 mm; in a block of
+// (pi x 9 x 12). The M6x1 external groove of 12 mm (30-degree flanks, root flat P/6) has a void from the formula in
+// externalRodVolume below: a real thread leaves 272.737 mm3. The R6 constants (267.744) are withdrawn. An internal M6x1 bore of 12 mm is the minor diameter 6 - 1.08253 = 4.91747 mm; in a block of
 // radius 5 (942.478 mm3) the bore takes pi (4.91747/2)^2 12 mm3 and the groove takes 47.581 mm3 (section 5).
 // Two real threads run in the default run. The rest are real too, behind CAD_KERNEL_FULL_THREAD=1 (the same name as the
 // kernel's full thread matrix), so the default run stays short.
@@ -13,6 +13,34 @@ import { RealKernel, volumeOf } from './support/real-kernel';
 import { circleSketch, pointSketch } from './support/mechanical-docs';
 
 let kernel: RealKernel;
+const PI = Math.PI;
+
+/**
+ * The hand value of a rod (diameter d, pitch P, length L) with the external groove cut at clearance c: the rod's volume less
+ * the groove (Pappus, integrated over the radius: n times the integral of 2 pi r w(r) dr, n = L/P) and the turned-down shell.
+ * The ISO profile: crest flat P/8 at the major, flanks at 30 degrees, root flat P/6 (P - P/8 - 2 depth tan 30).
+ */
+function externalRodVolume(d: number, P: number, L: number, c: number): number {
+  const R = d / 2;
+  const depth = 0.61343 * P;
+  const root0 = R - depth;
+  const cHW = (7 * P) / 16;
+  const rHW = (P - P / 8 - 2 * depth * Math.tan(Math.PI / 6)) / 2;
+  const slope = (cHW - rHW) / depth;
+  const Rc = R - c / 2;
+  const root = root0 - c / 2;
+  const N = 4000;
+  const h = (Rc - root) / N;
+  let sum = 0;
+  for (let i = 0; i <= N; i++) {
+    const r = root + i * h;
+    const f = 2 * PI * r * 2 * (rHW + (r - root) * slope);
+    sum += (i === 0 || i === N ? 1 : i % 2 ? 4 : 2) * f;
+  }
+  const groove = ((sum * h) / 3) * (L / P);
+  return PI * R * R * L - groove - PI * (R * R - Rc * Rc) * L;
+}
+
 const regens: Regenerator[] = [];
 const FULL = process.env.CAD_KERNEL_FULL_THREAD === '1';
 const full = (name: string, fn: () => unknown, timeout = 120_000) => (FULL ? it(name, fn, timeout) : it.skip(name, fn, timeout));
@@ -208,10 +236,10 @@ describe('P7-03 refusals in words: the diameter must fit the size, and the threa
 });
 
 describe('P7-03 real threads: the groove is cut and the faces are kept (real kernel)', () => {
-  it('a real M6x1 external thread, 12 mm, on the 12 mm rod leaves 339.292 - 71.548 = 267.744 mm3, and the top face keeps its name', async () => {
+  it('a real M6x1 external thread, 12 mm, on the 12 mm rod leaves the formula value 272.737 mm3, and the top face keeps its name', async () => {
     const run = await regen(rodDoc([thread({ representation: 'real' })]));
     expect(run.current.features.get('th')).toEqual({ state: 'ok' });
-    expect(volume(run, 'rod')).toBeCloseTo(267.744, 0);
+    expect(Math.abs(volume(run, 'rod') - externalRodVolume(6, 1, 12, 0)) / externalRodVolume(6, 1, 12, 0)).toBeLessThan(0.005);
     const keys = run.current.bodies.get('rod')!.tracked.items.filter((i) => i.kind === 'face').map((i) => i.key);
     expect(keys).toContain('rod/cap:top');
 }, 120_000);
@@ -232,23 +260,28 @@ describe('P7-03 real threads: the groove is cut and the faces are kept (real ker
   }, 120_000);
 
   // The clearance moves the whole profile in by c/2 (ISO 965 style): the rod is turned down by 0.1 mm on the radius along the
-  // thread. The hand value is from the formula (packages/kernel/test/thread-clearance.test.ts): 339.292 - 91.189 = 248.103 mm3.
-  full('a clearance of 0.2 mm on the external M6x1 leaves the formula value 248.103 mm3 (whole-profile clearance)', async () => {
+  // thread. The hand value is the formula (externalRodVolume).
+  full('a clearance of 0.2 mm on the external M6x1 leaves the formula value (whole-profile clearance)', async () => {
     const run = await regen(rodDoc([thread({ representation: 'real', clearance: { expr: '0.2 mm' } })]));
     expect(run.current.features.get('th')).toEqual({ state: 'ok' });
-    expect(Math.abs(volume(run, 'rod') - 248.103) / 248.103).toBeLessThan(0.005);
+    const hand = externalRodVolume(6, 1, 12, 0.2);
+    expect(Math.abs(volume(run, 'rod') - hand) / hand).toBeLessThan(0.005);
   });
 
-  full('a left-hand M6x1 is the mirror of the right hand: the same 267.744 mm3', async () => {
+  full('a left-hand M6x1 is the mirror of the right hand: the same formula value', async () => {
     const run = await regen(rodDoc([thread({ representation: 'real', hand: 'left' })]));
     expect(run.current.features.get('th')).toEqual({ state: 'ok' });
-    expect(Math.abs(volume(run, 'rod') - 267.744) / 267.744).toBeLessThan(0.005);
+    const hand = externalRodVolume(6, 1, 12, 0);
+    expect(Math.abs(volume(run, 'rod') - hand) / hand).toBeLessThan(0.005);
   });
 
-  full('a changed length: 8 mm of M6x1 takes 71.548 x 8 / 12 = 47.699 mm3, so 291.593 mm3 is left', async () => {
+  full('a changed length: 8 mm of M6x1 leaves the formula value for 8 mm', async () => {
     const run = await regen(rodDoc([thread({ representation: 'real', length: { kind: 'length', value: { expr: '8 mm' } } })]));
     expect(run.current.features.get('th')).toEqual({ state: 'ok' });
-    expect(Math.abs(volume(run, 'rod') - 291.593) / 291.593).toBeLessThan(0.005);
+    // The rod stays 12 mm; the groove is 8 turns of 1 mm, which is 8/12 of the 12 mm groove's void.
+    const void12 = PI * 9 * 12 - externalRodVolume(6, 1, 12, 0);
+    const hand = PI * 9 * 12 - (void12 * 8) / 12;
+    expect(Math.abs(volume(run, 'rod') - hand) / hand).toBeLessThan(0.005);
   });
 
   full('a hole placed after a real thread still regenerates: the later step finds the body', async () => {

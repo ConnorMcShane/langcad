@@ -1,6 +1,6 @@
 // P7-03 at 1280 x 800 with real mouse clicks: a bolt and a nut, each with a real thread.
 // The bolt is a rod of diameter 6 mm (circle radius 3 about (0, 0)) extruded 12 mm. Its real M6x1 external groove, with the
-// 0.2 mm clearance Real proposes (the whole profile moved in by 0.1 mm), leaves 248.103 mm3 (the formula in packages/kernel/test/thread-clearance.test.ts).
+// 0.2 mm clearance Real proposes (the whole profile moved in by 0.1 mm), leaves 252.904 mm3 (the 30-degree formula in packages/kernel/test/thread-clearance.test.ts).
 // The nut is a cylinder of radius 5 about (30, 0) extruded 8 mm, with a 5.117 mm through hole and a real internal thread on it.
 // A real internal thread needs the minor diameter (4.917 mm) plus the clearance, 0.2 mm, which Real proposes: 5.117 mm. A 4.917 mm
 // hole is refused in words that name 5.117 mm. The nut's volume drops by the groove when its thread is cut.
@@ -18,7 +18,7 @@ interface Hook {
   pickCanvas(x: number, y: number): { kind: string; key?: string; radius?: number } | null;
 }
 
-const BOLT_AFTER_THREAD = 248.103;
+const BOLT_AFTER_THREAD = 252.904; // 339.292 minus the 30-degree M6x1 groove at 0.2 mm (formula)
 const ROD_VOLUME = 339.292;
 const NUT_BEFORE_THREAD = 463.8; // 628.32 - pi x 2.5585^2 x 8
 // The nut after its real thread: the formula for an 8 mm nut with a 5.117 mm bore and 0.2 mm clearance (the bore and groove moved out by 0.1 mm).
