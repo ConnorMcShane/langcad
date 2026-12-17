@@ -15,6 +15,9 @@ import type { ExtrudeMode, PlanarProfile, Properties, ProfileLoop, SubKind, SubM
 export type { Handle } from './occt/adapter.js';
 
 const SHELL_TOLERANCE = 1e-6;
+/** The likely cause of a shell whose open face meets an inside corner. Tested in shell-joined.test.ts. */
+export const INSIDE_CORNER_CAUSE =
+  'The open face meets an inside corner of the part, an edge where the solid is concave. OCCT cannot build the walls at such a corner for any thickness, so the shell fails. Open a face that does not meet an inside corner.';
 /** |direction . normal| below this means the direction is in the profile plane. */
 const PARALLEL_TOL = 1e-9;
 
@@ -358,9 +361,102 @@ export class Kernel {
 
   shell(solid: Handle, facePositions: readonly number[], thickness: number, s: Scope): BodyResult {
     const t = nonZeroDistance('shell', 'thickness', thickness);
-    const faces = this.#pick(solid, 'face', facePositions, 'shell', s);
-    const raw = this.#occt.shell(solid, faces, t, SHELL_TOLERANCE);
-    return this.#finishBody(raw, [solid], 'shell', s, 'shell');
+    // Coplanar faces that are kept apart (a join with unify off, as older files store it) make OCCT's thick solid fail
+    // on every face next to them. Unify first, open the merged face of each pick, and compose the two histories.
+    const unified = this.unify(solid, s);
+    const picks = this.#mergedPicks(unified.history, facePositions);
+    const faces = this.#pick(unified.body, 'face', picks, 'shell', s);
+    let raw: RawEvolution;
+    try {
+      raw = this.#occt.shell(unified.body, faces, t, SHELL_TOLERANCE);
+    } catch (e) {
+      throw this.#shellFailure(e, unified.body, picks, t);
+    }
+    const shelled = this.#finishBody(raw, [unified.body], 'shell', s, 'shell');
+    s.drop(unified.body);
+    return { body: shelled.body, history: composeHistory(unified.history, shelled.history) };
+  }
+
+  /** The faces of the unified body that the picked faces of the input became (a merged face is opened whole). */
+  #mergedPicks(history: readonly HistoryMapping[], positions: readonly number[]): number[] {
+    const out = new Set<number>();
+    for (const p of positions) {
+      const hits = history.filter((m) => m.relation !== 'deleted' && m.from.kind === 'face' && m.from.index === p);
+      if (hits.length === 0) throw invalid('shell', `face ${p} has no counterpart after its faces were unified`);
+      for (const m of hits) for (const to of m.to) if (to.kind === 'face') out.add(to.index);
+    }
+    return [...out].sort((a, b) => a - b);
+  }
+
+  /**
+   * A shell that OCCT cannot build. The library's words ("the solid is too thin for this depth") are used only when
+   * the depth really is too large. An open face that meets an inside corner is named as such: OCCT cannot build the
+   * walls at an inside corner for any thickness, so the cause is the corner, not the depth.
+   */
+  #shellFailure(e: unknown, body: Handle, picks: readonly number[], t: number): unknown {
+    if (!(e instanceof KernelError) || e.feature !== 'shell') return e;
+    const message = e.message.slice('shell: '.length);
+    if (this.#touchesInsideCorner(body, picks)) {
+      return new KernelError({
+        reason: 'SHELL_FAILED',
+        feature: 'shell',
+        message: 'OCCT could not build the walls next to the open face',
+        likelyCause: INSIDE_CORNER_CAUSE,
+      });
+    }
+    const bb = this.#occt.bbox(body);
+    const minExtent = Math.min(bb.max[0] - bb.min[0], bb.max[1] - bb.min[1], bb.max[2] - bb.min[2]);
+    const tooDeep = t >= minExtent / 2;
+    return new KernelError({
+      reason: 'SHELL_FAILED',
+      feature: 'shell',
+      message,
+      likelyCause: tooDeep
+        ? `The thickness ${t} mm is at least half the part's smallest size (${minExtent} mm), so the walls would meet. Reduce the thickness.`
+        : 'OCCT could not build the walls for this open face and thickness. A fillet or chamfer touching the open face is the usual cause; shell first, then fillet the rim.',
+    });
+  }
+
+  /** True when an edge of a picked face is an inside corner: a bend (not a tangent join) where the neighbour lies outside the picked face. */
+  #touchesInsideCorner(body: Handle, picks: readonly number[]): boolean {
+    const adjacency = this.#occt.edgeFaces(body);
+    const edges = this.#occt.subShapes(body, 'edge');
+    const faces = this.#occt.subShapes(body, 'face');
+    try {
+      for (const p of picks) {
+        for (let e = 0; e < adjacency.length; e++) {
+          const pair = adjacency[e]!;
+          if (!pair.includes(p)) continue;
+          const q = pair.find((f) => f !== p);
+          if (q === undefined) continue;
+          const m = this.#occt.linearCenter(edges[e]!);
+          const n = this.#outwardAt(faces[p]!, m);
+          const nq = this.#outwardAt(faces[q]!, m);
+          // A smooth join (tangent faces, such as a fillet's edge) is not a corner. Only a real bend can be one.
+          if (n === undefined || nq === undefined || Math.abs(n[0] * nq[0] + n[1] * nq[1] + n[2] * nq[2]) > 1 - 1e-9) continue;
+          const cq = this.#occt.surfaceCenter(faces[q]!);
+          if ((cq[0] - m[0]) * n[0] + (cq[1] - m[1]) * n[1] + (cq[2] - m[2]) * n[2] > 1e-9) return true;
+        }
+      }
+      return false;
+    } finally {
+      for (const h of [...edges, ...faces]) this.#occt.release(h);
+    }
+  }
+
+  /** The outward normal of a planar or cylindrical face at a point on it, or undefined for other kinds. */
+  #outwardAt(face: Handle, at: Vec3): Vec3 | undefined {
+    const surf = this.#occt.surface(face);
+    if (surf.kind === 'plane') return surf.axis;
+    if (surf.kind === 'cylinder' && surf.axis && surf.location) {
+      const d: Vec3 = [at[0] - surf.location[0], at[1] - surf.location[1], at[2] - surf.location[2]];
+      const a = surf.axis;
+      const along = d[0] * a[0] + d[1] * a[1] + d[2] * a[2];
+      const r: Vec3 = [d[0] - along * a[0], d[1] - along * a[1], d[2] - along * a[2]];
+      const len = Math.hypot(...r);
+      return len > 0 ? [r[0] / len, r[1] / len, r[2] / len] : undefined;
+    }
+    return undefined;
   }
 
   unify(solid: Handle, s: Scope): BodyResult {
