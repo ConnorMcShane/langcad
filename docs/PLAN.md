@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-17 19:40
+Updated: 2026-12-17 19:50
 
 ## Releases
 
@@ -139,7 +139,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Move, rotate and scale | planned | R5 | |
 | Split and delete parts | built | R5 | |
 | Sweep and loft | built | R6 | |
-| Helix and threads | building | R6 | ISO metric first, with printing clearance |
+| Helix and threads | built | R6 | ISO metric first, with printing clearance |
 | Rib, draft and thicken | planned | R6 | |
 | Extrude up to a face | live | R5 | |
 | Surface tools | planned | R9 | After the solid tools |
