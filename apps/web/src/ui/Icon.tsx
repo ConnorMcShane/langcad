@@ -5,6 +5,8 @@ export type IconName =
   | 'hole'
   | 'pattern'
   | 'boolean'
+  | 'split'
+  | 'delete-part'
   | 'mirror'
   | 'measure'
   | 'face'
@@ -104,6 +106,20 @@ const PATHS: Record<IconName, ReactElement> = {
     <>
       <circle cx="5.8" cy="8" r="4" />
       <circle cx="10.2" cy="8" r="4" strokeDasharray="1.4 1.2" />
+    </>
+  ),
+  // A split: one body with a dashed cut across it.
+  split: (
+    <>
+      <rect x="2" y="3" width="12" height="10" rx="0.8" />
+      <line x1="8" y1="1.5" x2="8" y2="14.5" strokeDasharray="1.6 1.4" />
+    </>
+  ),
+  // Delete part: a body with a minus sign.
+  'delete-part': (
+    <>
+      <rect x="2" y="3" width="12" height="10" rx="0.8" />
+      <line x1="5" y1="8" x2="11" y2="8" />
     </>
   ),
   // A pattern: one shape, repeated along a line.

@@ -316,6 +316,8 @@ export class SceneViewport {
         const s = this.store.getState();
         // A dialog that is picking takes a click on an offset plane as the plane it asked for (a mirror's plane), if it can.
         if (item?.kind === 'offsetPlane' && s.pickKind !== null && this.planeClick?.(item.featureId)) return;
+        // An origin plane is a pick for a dialog that takes planes (Split, Extrude up to a plane); the dialog decides.
+        if (item?.kind === 'reference' && item.id.startsWith('plane-') && s.pickKind !== null && this.planeClick?.(item.id)) return;
         // A dialog that waits for picks adds to the selection, and only items of the kind it asked for.
         if (s.pickKind !== null) {
           // A click on the wrong kind says what is wanted, in the status line (a plane, an edge, a body).

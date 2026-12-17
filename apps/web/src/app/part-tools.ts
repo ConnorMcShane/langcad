@@ -99,6 +99,7 @@ function mirrorTool(): PartTool {
 /** A combine joins, subtracts or intersects bodies: one split button, three methods. */
 function combineTool(): PartTool {
   const open = (op: CombineOp) => () => openFeatureDialog({ mode: 'create', kind: 'boolean', method: op }, pickKindOf('boolean'));
+  const openSplit = () => openFeatureDialog({ mode: 'create', kind: 'split' }, pickKindOf('split'));
   return {
     id: 'boolean',
     label: 'New combine',
@@ -114,6 +115,7 @@ function combineTool(): PartTool {
       { id: 'union', label: 'Join', help: 'The main body and the tool bodies become one body.', testId: 'new-combine-join', run: open('union'), keywords: ['union', 'merge', 'add', 'unite', 'join', 'boolean', 'bodies'] },
       { id: 'subtract', label: 'Subtract', help: 'The tool bodies are cut out of the main body.', testId: 'new-combine-subtract', run: open('subtract'), keywords: ['cut', 'remove', 'minus', 'hole', 'subtract', 'boolean', 'bodies'] },
       { id: 'intersect', label: 'Intersect', help: 'Only the volume the main body and the tool bodies share is kept.', testId: 'new-combine-intersect', run: open('intersect'), keywords: ['common', 'overlap', 'shared', 'intersect', 'boolean', 'bodies'] },
+      { id: 'split', label: 'Split', help: 'Cut a body in two with a plane, or keep one side of it.', testId: 'new-combine-split', run: openSplit, keywords: ['split', 'cut', 'divide', 'half', 'halve', 'slice', 'section', 'plane', 'two', 'sides'] },
     ],
   };
 }
