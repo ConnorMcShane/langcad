@@ -4,6 +4,7 @@
  * Everything created on the way is released before the call returns, on success or failure.
  */
 import { OcctAdapter, type Handle, type RawEvolution } from './occt/adapter.js';
+import { signedVolumeOfStl } from './import/stl.js';
 import { KernelError, likelyCauseFor, type KernelReason } from './errors.js';
 import { decodeHistory, type DecodedHistory } from './history.js';
 import { assembleTessellation } from './tessellation.js';
@@ -35,6 +36,24 @@ const EMPTY_RESULT_REASON: Readonly<Record<'fuse' | 'cut' | 'intersect' | 'fille
 };
 
 /** Owns handles created during one operation. Released on close unless kept; a failed call releases kept ones too. */
+/** Millimetres per unit an import can name. */
+export const UNIT_TO_MM: Readonly<Record<ImportUnits, number>> = { mm: 1, cm: 10, m: 1000, in: 25.4 };
+
+/** Sewing tolerance in mm. STL and 3MF coordinates are float32, so duplicate corners agree far closer than this. */
+export const SEW_TOLERANCE = 1e-4;
+
+export type { ImportUnits } from './kernel-units.js';
+import type { ImportUnits } from './kernel-units.js';
+
+/** A part made by an import: its handle is held by the caller's scope until it is combined or returned. */
+export interface ImportPart {
+  readonly name: string;
+  readonly colour?: readonly [number, number, number];
+  readonly solids: number;
+  readonly sewn: boolean;
+  readonly handle: Handle;
+}
+
 export class Scope {
   readonly #occt: OcctAdapter;
   readonly #owned = new Set<Handle>();
@@ -532,6 +551,57 @@ export class Kernel {
   exportStepParts(parts: readonly { handle: Handle; name: string }[], productName: string): string {
     if (parts.length === 0) throw invalid('exportStep', 'there are no bodies to export');
     return this.scoped((s) => this.#occt.exportStepParts(parts, productName, parts.length > 1 ? s.own(this.#occt.compound([])) : undefined));
+  }
+
+  /**
+   * The parts of a STEP file, each with its name and colour (XCAF). The shapes are read in millimetres: OCCT converts the
+   * file's own unit. Each part's handle is kept by the scope, so the caller releases it.
+   */
+  importStepParts(text: string, s: Scope): ImportPart[] {
+    if (text.trim().length === 0) throw invalid('importStep', 'the STEP text is empty');
+    const parts = this.#occt.xcafParts(text);
+    if (parts.length === 0) throw new KernelError({ reason: 'IMPORT_FAILED', feature: 'importStep', message: 'the STEP file holds no part' });
+    return parts.map((p) => {
+      const handle = s.keep(p.shape);
+      const solids = this.#occt.subShapeCount(handle, 'solid');
+      return { name: p.name, ...(p.colour ? { colour: p.colour } : {}), solids, sewn: solids > 0 && this.#occt.isValid(handle), handle };
+    });
+  }
+
+  /**
+   * One mesh (an STL file, or one 3MF object) as a solid. The triangles are scaled to millimetres, then sewn into a shell
+   * and made into a solid. A mesh that does not close, or sews into something that is not a valid solid, is kept as its
+   * triangles and reported unsewn: it must not be cut or combined. The handle is kept by the scope.
+   */
+  importMeshPart(bytes: Uint8Array, units: ImportUnits, name: string, s: Scope): ImportPart {
+    let shape = s.own(this.#occt.importStl(bytes));
+    const factor = UNIT_TO_MM[units];
+    if (factor !== 1) shape = s.own(this.#occt.scaleShape(shape, factor));
+    if (this.#occt.subShapeCount(shape, 'face') === 0) {
+      throw new KernelError({ reason: 'IMPORT_FAILED', feature: 'importMesh', message: `${name} holds no triangles` });
+    }
+    const faces = this.#occt.subShapes(shape, 'face').map((f) => s.own(f));
+    try {
+      const solid = s.own(this.#occt.sewAndSolidify(faces, SEW_TOLERANCE));
+      const solids = this.#occt.subShapeCount(solid, 'solid');
+      // A solid is taken only when its shell is closed: every edge shared by exactly two faces. An open mesh (a hole) or a
+      // mesh with a doubled face is not a solid, and is kept as its triangles. The solid's validity is not checked here (it
+      // costs about 11 s per 16,000 triangles); a self-intersecting solid fails at its first boolean, in words.
+      if (solids > 0 && this.#occt.everyEdgeHasTwoFaces(solid)) {
+        // A sewn solid comes out inside out when the triangles wind inward. The file's own volume, from its triangles, says which.
+        const oriented = signedVolumeOfStl(bytes) < 0 ? s.own(this.#occt.reverseShape(solid)) : solid;
+        return { name, solids, sewn: true, handle: s.keep(oriented) };
+      }
+    } catch (e) {
+      // A worker that trapped must not be read as "does not sew": it is reported as it is.
+      if (e instanceof KernelError && e.reason === 'WORKER_CRASHED') throw e;
+    }
+    return { name, solids: 0, sewn: false, handle: s.keep(shape) };
+  }
+
+  /** Several part handles as one compound, kept by the scope. The parts stay valid; the caller may release them. */
+  combineParts(handles: readonly Handle[], s: Scope): Handle {
+    return s.keep(this.#occt.compound(handles));
   }
 
   importStl(bytes: Uint8Array, s: Scope): Handle {

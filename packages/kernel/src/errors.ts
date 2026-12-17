@@ -35,6 +35,7 @@ export const KERNEL_REASONS = [
   'INVALID_RESULT',
   'TESSELLATION_FAILED',
   'IMPORT_FAILED',
+  'IMPORT_TOO_LARGE',
   'EXPORT_FAILED',
   'UNSUPPORTED_OPERATION',
   'CANCELLED',
@@ -59,6 +60,7 @@ const CODE_OF_REASON: Readonly<Record<KernelReason, KernelErrorCode>> = {
   INVALID_RESULT: 'FAILED_OPERATION',
   TESSELLATION_FAILED: 'FAILED_OPERATION',
   IMPORT_FAILED: 'FAILED_OPERATION',
+  IMPORT_TOO_LARGE: 'INVALID_INPUT',
   EXPORT_FAILED: 'FAILED_OPERATION',
   CANCELLED: 'CANCELLED',
   WORKER_CRASHED: 'WORKER_CRASHED',
@@ -151,6 +153,11 @@ export const LIKELY_CAUSE: Readonly<Record<string, string>> = {
   tessellate: 'The shape has a face the mesher could not triangulate at this deflection. Try a coarser or finer deflection.',
   importStep: 'The STEP text is malformed, empty, or uses a schema the kernel does not read.',
   importStl: 'The STL bytes are truncated or are neither binary nor ASCII STL.',
+  importFile:
+    'The file is damaged, is not the format its name says, or uses a feature this reader does not support. Check the file, or export it again.',
+  importMesh:
+    'The mesh does not close into a solid: a hole, a doubled face, or a non-manifold edge. It is kept as a mesh and cannot be cut or combined.',
+  inspectImport: 'The file is damaged, or is not the format it claims to be.',
   exportStep: 'The shape holds no geometry the STEP writer accepts.',
   exportStl: 'The shape is empty, or it has no triangulation at this deflection.',
   history: 'An operation produced an edge or face the history could not match to its inputs.',

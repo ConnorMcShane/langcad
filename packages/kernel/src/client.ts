@@ -13,6 +13,7 @@ import { KernelError, type SerializedKernelError } from './errors.js';
 import type { GeometryKernel, KernelOp, KernelResult, ShapeToken } from './contract.js';
 import type { FromWorker, SessionMethod, ToWorker, WorkerLike } from './protocol.js';
 import type { Properties, SubKind, SubMeasure, TessellationResult } from './types.js';
+import type { ImportFileRequest, ImportInspection, ImportProgress } from './import/types.js';
 
 export type { WorkerLike } from './protocol.js';
 
@@ -32,6 +33,8 @@ const DEFAULT_OPERATION_TIMEOUT_MS = 120_000;
 
 export interface CallOptions {
   signal?: AbortSignal;
+  /** Phase updates of a long request (an import). Called on the main thread, between the worker's phases. */
+  onProgress?: (progress: ImportProgress) => void;
 }
 
 interface Pending {
@@ -44,6 +47,7 @@ interface Pending {
   acked: boolean;
   /** The running limit for this request: the ack limit, then the operation limit. Only the oldest request has one. */
   timer?: ReturnType<typeof setTimeout>;
+  onProgress?: (progress: ImportProgress) => void;
 }
 
 /** A postMessage that threw. DataCloneError means an argument cannot be sent; anything else is a client fault. */
@@ -191,6 +195,21 @@ export class KernelClient implements GeometryKernel {
     return this.#call('exportStepParts', [parts.map((p) => ({ token: p.token, name: p.name })), productName], options);
   }
 
+  /**
+   * Reads an imported file into one body in the worker (STEP parts with names and colours, or an STL or 3MF mesh sewn into
+   * solids). The bytes are copied, so the caller keeps its buffer. Progress arrives through `options.onProgress`.
+   */
+  importFile(request: ImportFileRequest, options: CallOptions = {}): Promise<KernelResult> {
+    const bytes = request.bytes.slice();
+    return this.#call('importFile', [{ format: request.format, units: request.units, bytes }], options, [bytes.buffer as ArrayBuffer]);
+  }
+
+  /** What a file holds (triangles, declared unit), read in the worker. Throws a KernelError in plain words when it cannot be read. */
+  inspectImport(format: ImportFileRequest['format'], bytes: Uint8Array, options: CallOptions = {}): Promise<ImportInspection> {
+    const owned = bytes.slice();
+    return this.#call('inspectImport', [format, owned], options, [owned.buffer as ArrayBuffer]);
+  }
+
   importStl(bytes: Uint8Array, options: CallOptions = {}): Promise<ShapeToken> {
     // A SharedArrayBuffer cannot be transferred, and a view into a larger buffer must not detach it: copy both.
     const whole = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength && !(bytes.buffer instanceof SharedArrayBuffer);
@@ -215,7 +234,7 @@ export class KernelClient implements GeometryKernel {
     }
     const id = this.#nextId++;
     return new Promise<T>((resolve, reject) => {
-      const pending: Pending = { resolve: resolve as (v: unknown) => void, reject, cancelRequested: false, signal: options.signal, acked: false };
+      const pending: Pending = { resolve: resolve as (v: unknown) => void, reject, cancelRequested: false, signal: options.signal, acked: false, ...(options.onProgress ? { onProgress: options.onProgress } : {}) };
       if (options.signal) {
         pending.onAbort = () => this.#requestCancel(id);
         options.signal.addEventListener('abort', pending.onAbort, { once: true });
@@ -308,6 +327,11 @@ export class KernelClient implements GeometryKernel {
         pending?.reject(error);
         // The worker reports a WebAssembly trap as WORKER_CRASHED and stops serving: replace it now.
         if (error.reason === 'WORKER_CRASHED') this.#onWorkerError(worker, error.message);
+        return;
+      }
+      case 'progress': {
+        const pending = this.#pending.get(data.id);
+        pending?.onProgress?.({ phase: data.phase as ImportProgress['phase'], ...(data.detail !== undefined ? { detail: data.detail } : {}) });
         return;
       }
       case 'cancel-ack': {

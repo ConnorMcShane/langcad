@@ -66,6 +66,21 @@ export interface KernelResult {
   solids: number;
   /** Volume of the result in mm^3. */
   volume: number;
+  /** Imported files only: the parts the file holds (a STEP part, or one mesh object), each with its name and solid count. */
+  parts?: readonly ImportedPart[];
+  /**
+   * Imported files only. False when the body is not a closed solid (an STL or 3MF mesh that does not sew, or a STEP sheet):
+   * it is shown and can be measured by its box, and must never be cut or combined.
+   */
+  sewn?: boolean;
+}
+
+/** One part of an imported file. `colour` is sRGB in 0..1, present when the file gives one. */
+export interface ImportedPart {
+  readonly name: string;
+  readonly colour?: readonly [number, number, number];
+  readonly solids: number;
+  readonly sewn: boolean;
 }
 
 /** Operations the kernel runs. `inputs` tokens are passed in the order the op names them. */
