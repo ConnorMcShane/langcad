@@ -41,6 +41,7 @@
 //   dispose()                      removes the bodies, releases the tokens and stops the worker
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { ThreadDrawing } from '@cad/document';
 import type { TopoPick } from '../model/selection';
 import {
   BodyRevisions,
@@ -137,6 +138,8 @@ export interface PreviewState {
   readonly sketches: ReadonlyMap<Id, SketchOutput>;
   /** The frames of the reference planes of the proposed run. */
   readonly planes: ReadonlyMap<Id, PlaneFrame>;
+  /** The drawn threads of the proposed run: the helix line of each drawn thread (P7-03). */
+  readonly threads: ReadonlyMap<Id, ThreadDrawing>;
   /** The first problem in document order, or null. */
   readonly error: ModellingError | null;
 }
@@ -169,6 +172,8 @@ export interface ModellingState {
   readonly bodies: Readonly<Record<Id, PublishedBody>>;
   /** The sketches of the latest committed run: their regions (profiles) and solved geometry. */
   readonly sketches: ReadonlyMap<Id, SketchOutput>;
+  /** The drawn threads of the latest committed run: the helix line of each drawn thread (P7-03). */
+  readonly threads: ReadonlyMap<Id, ThreadDrawing>;
   /** The frame of each reference plane of the latest committed run, by feature id. */
   readonly planes: ReadonlyMap<Id, PlaneFrame>;
   /** The value of each parameter in the latest committed run, by parameter id. Empty before the first run. */
@@ -406,6 +411,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
     error: null,
     bodies: {},
     sketches: new Map(),
+    threads: new Map(),
     planes: new Map(),
     paramValues: new Map(),
     paramIssues: {},
@@ -537,6 +543,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
       status,
       error: firstError(run),
       sketches: run.current.sketches,
+      threads: run.current.threads,
       planes: run.current.planes,
       paramValues: run.current.paramValues,
       paramIssues,
@@ -665,6 +672,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
           document: p.document,
           features: Object.fromEntries(p.run.current.features),
           sketches: p.run.current.sketches,
+          threads: p.run.current.threads,
           planes: p.run.current.planes,
           error,
         };

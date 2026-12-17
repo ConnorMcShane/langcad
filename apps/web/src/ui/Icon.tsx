@@ -6,6 +6,7 @@ export type IconName =
   | 'pattern'
   | 'boolean'
   | 'split'
+  | 'thread'
   | 'delete-part'
   | 'mirror'
   | 'measure'
@@ -113,6 +114,13 @@ const PATHS: Record<IconName, ReactElement> = {
     <>
       <rect x="2" y="3" width="12" height="10" rx="0.8" />
       <line x1="8" y1="1.5" x2="8" y2="14.5" strokeDasharray="1.6 1.4" />
+    </>
+  ),
+  // A thread: a rod with a helix of slanted strokes across it.
+  thread: (
+    <>
+      <rect x="4" y="1.5" width="8" height="13" rx="0.6" />
+      <path d="M4 4.5 L12 6.5 M4 7.5 L12 9.5 M4 10.5 L12 12.5" />
     </>
   ),
   // Delete part: a body with a minus sign.

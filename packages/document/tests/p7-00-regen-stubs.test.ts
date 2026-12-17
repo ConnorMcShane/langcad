@@ -24,10 +24,10 @@ const example = (id: string): Feature => newKindFeatures().find((f) => f.id === 
 const SAMPLE_OK = ['s1', 'f2', 'f3', 's4', 'f5', 'f6'];
 
 // Split, delete part and extrude to a plane are built in P7-01 and have their own tests (p7-01-*.test.ts).
+// Thread is built in P7-03 (p7-03-thread.test.ts).
 describe('P7-00 regeneration stubs: each kind fails as not built yet, in its own feature only', () => {
   const cases: [string, Feature, string][] = [
     ['helix', example('f8'), 'Helix is not built yet.'],
-    ['thread', example('f11'), 'Thread is not built yet.'],
     ['import', example('f13'), 'Import is not built yet.'],
     [
       'loft',

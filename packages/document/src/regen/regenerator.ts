@@ -1,3 +1,4 @@
+import type { ThreadDrawing } from './thread-drawing';
 // Incremental regeneration over the dependency graph.
 //
 // Per run:
@@ -259,6 +260,7 @@ export class Regenerator {
       bodies: new Map(),
       sketches: new Map(),
       planes: new Map(),
+      threads: new Map(),
       cycles: [],
       stats: { dirty: 0, evaluated: 0, reused: 0, kernelCalls: 0, solverCalls: 0, recomputed: [] },
     };
@@ -438,12 +440,14 @@ export class Regenerator {
     const outputs = new Map<Id, { bodies: Id[] }>();
     const sketches = new Map<Id, SketchOutput>();
     const planes = new Map<Id, PlaneFrame>();
+    const threads = new Map<Id, ThreadDrawing>();
     for (const [id, e] of entries) {
       states.set(id, e.state);
       if (e.out) {
         outputs.set(id, { bodies: [...e.out.bodies.keys()] });
         if (e.out.sketch) sketches.set(id, e.out.sketch);
         if (e.out.frame) planes.set(id, e.out.frame);
+        if (e.out.thread) threads.set(id, e.out.thread);
       }
     }
     const paramIssues = new Map(pv.issues);
@@ -468,6 +472,7 @@ export class Regenerator {
       bodies,
       sketches,
       planes,
+      threads,
       cycles,
       stats,
     };

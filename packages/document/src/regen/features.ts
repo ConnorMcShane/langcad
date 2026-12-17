@@ -52,11 +52,14 @@ import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-p
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
 
 /** What a successful feature evaluation produced. */
+import type { ThreadDrawing } from './thread-drawing';
 export interface FeatureOutput {
   readonly bodies: ReadonlyMap<Id, BodyState>;
   /** Only reference planes publish a frame. Sketches publish one inside `sketch`. */
   readonly frame?: PlaneFrame;
   readonly sketch?: SketchOutput;
+  /** A drawn thread's helix line (P7-03). Its body is unchanged. */
+  readonly thread?: ThreadDrawing;
 }
 
 export interface Outcome {

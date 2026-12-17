@@ -23,6 +23,7 @@ import { sectionPlaneFor } from './section-settings';
 import { attachViewport, detachViewport } from './viewport-registry';
 import { attachRegionView } from './sketch-regions-view';
 import { attachPlaneView } from './reference-planes-view';
+import { attachThreadView } from './thread-lines-view';
 import { planeVisibility } from '../modelling/plane-visibility';
 import { PlaneDialog } from '../features/dialogs/PlaneDialog';
 import { offerListPick, openPlaneDialog } from '../features/dialogs/dialog-session';
@@ -121,6 +122,7 @@ export function ViewportPane() {
     const detachRegions = canvas ? attachRegionView(vp, canvas, regionsStore) : () => undefined;
     const detachPlanes = canvas ? attachPlaneView(vp, canvas, modelling.store, planeVisibility, workspaceStore) : () => undefined;
     const detachPoints = canvas ? attachPointView(vp, canvas, pointPickStore, regionsStore) : () => undefined;
+    const detachThreads = attachThreadView(vp, modelling.store, workspaceStore);
     // A double-click on an offset plane in the view edits it, as a double-click on its row in the tree does.
     const onPlaneDouble = (e: MouseEvent) => {
       if (!canvas) return;
@@ -153,6 +155,7 @@ export function ViewportPane() {
       detachRegions();
       detachPlanes();
       detachPoints();
+      detachThreads();
       detachViewport(vp);
       setViewport(null);
       vp.dispose();

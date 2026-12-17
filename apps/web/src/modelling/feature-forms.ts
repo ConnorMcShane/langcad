@@ -32,6 +32,7 @@ import { defaultHoleDraft, draftFromHole, type HoleDraft } from './hole-forms';
 import { defaultMirrorDraft, defaultPatternDraft, draftFromMirror, draftFromPattern, type MirrorDraft, type PatternDraft } from './pattern-forms';
 import { defaultCombineDraft, draftFromBoolean, type CombineDraft } from './combine-forms';
 import { defaultSplitDraft, draftFromSplit, type SplitDraft } from './split-forms';
+import { defaultThreadDraft, draftFromThread, type ThreadDraft } from './thread-forms';
 
 /**
  * A body and a topology pick of its input. The key is the stable topology key; the reference is made from it when the
@@ -49,6 +50,8 @@ export type FieldErrors = Partial<
     | 'name' | 'profiles' | 'axis' | 'face' | 'offset' | 'distance' | 'distance2' | 'angle' | 'size' | 'thickness' | 'edges' | 'faces' | 'target' | 'operation' | 'direction'
     // Holes (P4-02).
     | 'points' | 'diameter' | 'depth' | 'drillAngle' | 'headDiameter' | 'headDepth' | 'headAngle'
+    // Threads (P7-03): the cylinder, the length and the clearance.
+    | 'subject' | 'length' | 'clearance'
     // Patterns and mirrors (P4-02).
     | 'features' | 'count' | 'spacing' | 'plane' | 'join'
     // Combine (P5-02).
@@ -102,7 +105,7 @@ export interface ShellDraft {
   readonly thickness: string;
 }
 
-export type FeatureDraft = ExtrudeDraft | RevolveDraft | EdgeDraft | ShellDraft | HoleDraft | PatternDraft | MirrorDraft | CombineDraft | SplitDraft;
+export type FeatureDraft = ExtrudeDraft | RevolveDraft | EdgeDraft | ShellDraft | HoleDraft | PatternDraft | MirrorDraft | CombineDraft | SplitDraft | ThreadDraft;
 
 /** What the build needs from outside the form: the document, the values of parameters, and a reference resolver. */
 export interface BuildContext {
@@ -406,6 +409,8 @@ export function draftFromFeature(f: Feature): FeatureDraft | null {
       return draftFromBoolean(f);
     case 'split':
       return draftFromSplit(f);
+    case 'thread':
+      return draftFromThread(f);
     default:
       return null;
   }
@@ -417,7 +422,7 @@ export function describeLength(mm: number): string {
 }
 
 /** Feature kinds a dialog can create or edit. Everything else is shown in the tree but has no dialog. */
-export const DIALOG_KINDS = ['extrude', 'revolve', 'fillet', 'chamfer', 'shell', 'hole', 'pattern', 'mirror', 'boolean', 'split'] as const;
+export const DIALOG_KINDS = ['extrude', 'revolve', 'fillet', 'chamfer', 'shell', 'hole', 'pattern', 'mirror', 'boolean', 'split', 'thread'] as const;
 export type DialogKind = (typeof DIALOG_KINDS)[number];
 
 /** The default draft for a new feature of a kind. */
@@ -454,5 +459,7 @@ export function defaultDraft(kind: DialogKind, name: string, firstBody: Id | '')
       return defaultCombineDraft(name, firstBody);
     case 'split':
       return defaultSplitDraft(name, firstBody);
+    case 'thread':
+      return defaultThreadDraft(name, firstBody);
   }
 }

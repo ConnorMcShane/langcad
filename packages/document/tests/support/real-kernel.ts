@@ -162,6 +162,10 @@ export class RealKernel implements GeometryKernel {
         return this.wrap(await this.session.run({ op: 'unify' } as never, inputs));
       case 'transform':
         return this.wrap(await this.session.run({ op: 'transform', matrix: [...op.matrix] } as never, inputs));
+      case 'thread':
+        return this.wrap(
+          await this.session.run({ op: 'thread', kind: op.kind, diameter: op.diameter, pitch: op.pitch, length: op.length, hand: op.hand, clearance: op.clearance, origin: op.origin, axis: op.axis } as never, inputs),
+        );
     }
     void options;
     throw new Error(`unsupported operation ${(op as { op: string }).op}`);

@@ -138,7 +138,23 @@ export type KernelOp =
   /** Merges coplanar and co-cylindrical faces of the whole body. */
   | { readonly op: 'unify' }
   /** Moves inputs[0] by a 3x4 row-major affine matrix (12 numbers): rotation, mirror, translation. Keeps history. */
-  | { readonly op: 'transform'; readonly matrix: readonly number[] };
+  | { readonly op: 'transform'; readonly matrix: readonly number[] }
+  /**
+   * The groove of an ISO metric thread (P7-03), a solid with no inputs, cut away from a body with `boolean` 'cut'. `diameter`
+   * is the nominal (major) diameter; `origin` and `axis` place the groove, which runs `length` along the axis. Pitch and length
+   * are in mm. `clearance` is the diametral allowance (mm). Left hand is the mirror of right hand.
+   */
+  | {
+      readonly op: 'thread';
+      readonly kind: 'external' | 'internal';
+      readonly diameter: number;
+      readonly pitch: number;
+      readonly length: number;
+      readonly hand: 'right' | 'left';
+      readonly clearance: number;
+      readonly origin: V3;
+      readonly axis: V3;
+    };
 
 export interface KernelCapabilities {
   readonly name: string;
