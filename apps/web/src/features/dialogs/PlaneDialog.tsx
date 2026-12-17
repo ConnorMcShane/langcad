@@ -52,6 +52,23 @@ const ORIGIN_OF: Record<string, OriginPlane> = { 'plane-xy': 'XY', 'plane-xz': '
 
 export function PlaneDialog({ state }: { state: PlaneDialogState }) {
   const doc = useStore(modelling.store, (s) => s.document);
+  // A plane whose edge or cylinder is no longer in the model: its stored error says so, and the dialog shows it, since
+  // re-previewing the unchanged plane produces no new refusal.
+  const storedFailure = useStore(modelling.store, (s) => {
+    if (state.mode !== 'edit') return null;
+    const f = s.features[state.featureId];
+    if (!f) return null;
+    if (f.state === 'error') return f.message;
+    // Blocked by a feature above it (a suppressed or failed one): the same words the feature tree uses.
+    if (f.state === 'blocked') {
+      const names = f.because
+        .filter((n) => n.startsWith('f:'))
+        .map((n) => s.document.features.find((x) => x.id === n.slice(2))?.name)
+        .filter((n): n is string => n !== undefined);
+      return names.length > 0 ? `Blocked by ${names.join(', ')}. This plane cannot build until the feature above it is fixed.` : 'Blocked by a feature above it. This plane cannot build until that feature is fixed.';
+    }
+    return null;
+  });
   const paramValues = useStore(modelling.store, (s) => s.paramValues);
   const env = useMemo(() => envFromValues(doc, paramValues), [doc, paramValues]);
   const editing = state.mode === 'edit' ? planeOf(doc, state.featureId) : null;
@@ -84,6 +101,10 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
   // The expression of each field, flipped when Flip is on. An angle flip turns the plane the other way about its axis.
   const distanceExprText = distanceExpr(distance.text, distance.flip);
   const angleExprText = distanceExpr(angle.text, angle.flip);
+  // The stored message is for the plane as it was opened: once a field changes, it no longer describes the plane.
+  const signature = JSON.stringify([method, base, axis, name, distanceExprText, angleExprText]);
+  const openedAs = useRef(signature);
+  const shownStored = signature === openedAs.current ? storedFailure : null;
   const readyToBuild = method === 'offset' ? distance.text.trim() !== '' : axis !== null && angle.text.trim() !== '';
 
   const build = (d: ModelDocument): ModelDocument => {
@@ -330,7 +351,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
 
       {method === 'offset' ? (
         <>
-          <ScalarField label="Distance" testId="plane-distance" text={distance.text} dim={LENGTH} env={env} error={refusal ?? undefined} onChange={(v) => setDistance((d) => ({ ...d, text: v }))} />
+          <ScalarField label="Distance" testId="plane-distance" text={distance.text} dim={LENGTH} env={env} error={refusal ?? shownStored ?? undefined} onChange={(v) => setDistance((d) => ({ ...d, text: v }))} />
         </>
       ) : (
         <>
@@ -365,7 +386,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
             </button>
             {pickTarget === 'axis' ? <p className="field-note">Click a straight edge, or a cylinder, in the view. Escape stops picking.</p> : null}
           </div>
-          <ScalarField label="Angle" testId="plane-angle" text={angle.text} dim={ANGLE} env={env} error={refusal ?? undefined} onChange={(v) => setAngle((a) => ({ ...a, text: v }))} />
+          <ScalarField label="Angle" testId="plane-angle" text={angle.text} dim={ANGLE} env={env} error={refusal ?? shownStored ?? undefined} onChange={(v) => setAngle((a) => ({ ...a, text: v }))} />
         </>
       )}
 
