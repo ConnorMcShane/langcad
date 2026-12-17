@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-17 03:14
+Updated: 2026-12-17 03:21
 
 ## Releases
 
@@ -157,7 +157,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Light and dark themes, keyboard shortcuts | live | R0 | |
 | All tools in one top toolbar | live | R2 | Changes in sketch mode |
 | Right-click menus | live | R2 | |
-| Measure distances and angles | building | R5 | |
+| Measure distances and angles | built | R5 | |
 | Search for a tool | planned | R5 | |
 
 ### Saving and files
