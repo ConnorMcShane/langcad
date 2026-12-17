@@ -819,7 +819,7 @@ function ExtrudeFields({
       : null;
   return (
     <>
-      <ProfileList label="Profile" profiles={draft.profiles} error={errors.profiles} doc={doc} sketches={sketches} onChange={(profiles) => update({ profiles })} regionPickOn={!facePicking} />
+      <ProfileList label="Profile" profiles={draft.profiles} error={errors.profiles} doc={doc} sketches={sketches} onChange={(profiles) => update({ profiles })} />
       <div className="dialog-row">
         <FieldShell id="extent-select" label="End condition">
           <select id="extent-select" className="dialog-input" value={draft.extent} data-testid="field-extent" onChange={(e) => update({ extent: e.target.value as ExtrudeDraft['extent'] })}>
@@ -1066,13 +1066,10 @@ function ProfileList({
   doc,
   sketches,
   onChange,
-  regionPickOn = true,
 }: {
   label: string;
   profiles: readonly ProfileRef[];
   error?: string | undefined;
-  /** Off while another pick takes the view's clicks (an extrude's face), so a press on a region does not toggle it. */
-  regionPickOn?: boolean;
   doc: ReturnType<typeof modelling.getState>['document'];
   sketches: ReturnType<typeof modelling.getState>['sketches'];
   onChange: (profiles: ProfileRef[]) => void;
@@ -1098,7 +1095,7 @@ function ProfileList({
     if (region) toggle(sketchId, region);
   };
   const chosenRegions = profiles.map((p) => ({ sketchId: p.sketchId, key: regionKey(p.outer, p.holes) }));
-  useRegionPick(chosenRegions, toggleByKey, regionPickOn);
+  useRegionPick(chosenRegions, toggleByKey);
   const any = sketchFeatures.some((s) => (sketches.get(s.id)?.regions.length ?? 0) > 0);
   const hover = useRegionsHover();
   // The sketch in use is listed first: the sketch of the first profile, else the most recent sketch with regions (the

@@ -839,7 +839,7 @@ export function extrudeRange(f: ExtrudeFeature, env: Env, frame: PlaneFrame, thr
 /**
  * Up to a face: the extrusion runs from the sketch plane to a flat face parallel to it, and then `offset` further. The face
  * is found through its reference, so the extrusion follows the face when the face moves. Refused in words when the face is
- * gone, comes from a later feature, is not flat or not parallel, or lies at or behind the sketch on the side it goes.
+ * gone, comes from a later feature, is not flat or not parallel, or leaves no length (the face is at or behind the sketch on the side it goes, and the extra distance does not bring it back in front).
  */
 export function toFaceRange(f: ExtrudeFeature, ctx: EvalContext, frame: PlaneFrame): { from: number; to: number } {
   const ext = f.extent;
@@ -866,11 +866,13 @@ export function toFaceRange(f: ExtrudeFeature, ctx: EvalContext, frame: PlaneFra
   if (!n) throw fail('FACE_NOT_FLAT', `${owner}: the face it goes up to has no normal`);
   const along = n[0] * frame.normal[0] + n[1] * frame.normal[1] + n[2] * frame.normal[2];
   if (Math.abs(Math.abs(along) - 1) > 1e-6) throw fail('FACE_NOT_PARALLEL', `${owner}: the face it goes up to is not parallel to the sketch`);
+  // The extra distance may be negative: the extrusion then stops short of the face. Only a total length at or below zero is refused.
   const offset = ext.offset ? scalar(ext.offset, LENGTH, ctx.values) : 0;
-  if (offset < 0) throw fail('NON_POSITIVE', `${owner}: the extra distance beyond the face cannot be negative`, whole(ext.offset!.expr));
   const t = (fp.centroid[0] - frame.origin[0]) * frame.normal[0] + (fp.centroid[1] - frame.origin[1]) * frame.normal[1] + (fp.centroid[2] - frame.origin[2]) * frame.normal[2];
   const reach = (f.direction.flip ? -t : t) + offset;
-  if (!(reach > 0)) throw fail('FACE_BEHIND', `${owner}: the face is at or behind the sketch on the side the extrusion goes. Pick a face in front of the sketch.`);
+  if (!(reach > 0)) {
+    throw fail('FACE_BEHIND', `${owner}: the extrusion would have no length: the face is at or behind the sketch on the side it goes, or the extra distance takes it back past the sketch. Pick a face further in front, or change the extra distance.`);
+  }
   return f.direction.flip ? { from: -reach, to: 0 } : { from: 0, to: reach };
 }
 

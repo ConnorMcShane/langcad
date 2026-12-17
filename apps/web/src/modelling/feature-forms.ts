@@ -231,8 +231,8 @@ export function buildExtrude(d: ExtrudeDraft, ctx: BuildContext, facePick?: Pick
     if (!face) errors.face = facePick ? 'The face is no longer on the model. Pick it again.' : 'Pick a flat face in the view, to go up to.';
     if (d.offset.trim() !== '') {
       const o = checkScalar(d.offset, LENGTH, ctx.env);
+      // A negative extra distance stops short of the face; the total length is checked when the model regenerates.
       if (!o.ok) errors.offset = o.message;
-      else if (o.value < 0) errors.offset = 'The extra distance cannot be negative.';
       else offset = o.expr;
     }
   }

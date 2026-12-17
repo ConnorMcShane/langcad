@@ -9,7 +9,7 @@ import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument } from '../src/testing/fixtures';
 import type { ExtrudeExtent, Feature, ModelDocument, PlaneRef, TopoRef } from '../src/schema/types';
 import { RealKernel, volumeOf } from './support/real-kernel';
-import { rectangleFrom } from './support/mechanical-docs';
+import { circleSketch, rectangleFrom } from './support/mechanical-docs';
 
 const XY: PlaneRef = { kind: 'origin', plane: 'XY' };
 
@@ -62,6 +62,15 @@ function upTo(id: string, face: TopoRef, opts: { operation: 'newBody' | 'cut'; o
 }
 
 /** The reference of the flat face at height z with normal +z (or -z when down), as the app's topology pick makes it. */
+/** The first face of a body whose fingerprint matches, as a reference the app's topology pick would make. */
+function faceWhere(run: RegenRun, featureId: string, match: (fp: TopoRef['fingerprint']) => boolean): TopoRef {
+  const body = run.current.bodies.get(featureId);
+  if (!body) throw new Error(`no body ${featureId}`);
+  const item = body.tracked.items.find((i) => i.kind === 'face' && match(i.fingerprint));
+  if (!item) throw new Error(`no matching face on ${featureId}`);
+  return { featureId, type: 'face', key: item.key, fingerprint: item.fingerprint, cardinality: 'one' };
+}
+
 function faceAt(run: RegenRun, featureId: string, z: number, up = true): TopoRef {
   const body = run.current.bodies.get(featureId);
   if (!body) throw new Error(`no body ${featureId}`);
@@ -124,6 +133,53 @@ describe('extrude up to a face', () => {
     const s = run.current.features.get('ext')!;
     expect(s.state === 'error' ? s.code : '').toBe('FACE_LOST');
     expect(s.state === 'error' ? s.message : '').toMatch(/not in the model any more/);
+  });
+
+  it('a negative extra distance stops short of the face: 10 x 10 x (10 - 4) = 600 mm3, and it is stored as given', async () => {
+    const regen = newRegen();
+    const first = await regen.regenerate({ ...emptyPart(), features: [...block('10 mm'), square()] }, { generation: 1 });
+    const doc = { ...emptyPart(), features: [...block('10 mm'), square(), upTo('ext', faceAt(first, 'blk', 10), { operation: 'newBody', offset: '-4 mm' })] };
+    const run = await regen.regenerate(doc, { generation: 2 });
+    expect(run.current.status).toBe('ok');
+    expect(volumeOf(kernel, run.current.bodies.get('ext')!.token)).toBeCloseTo(600, 3);
+    const stored = doc.features.find((f) => f.id === 'ext')!;
+    expect(stored.kind === 'extrude' && stored.extent.kind === 'toFace' ? stored.extent.offset : undefined).toEqual({ expr: '-4 mm' });
+  });
+
+  it('a negative extra distance that takes the length to zero or below is refused in words (FACE_BEHIND)', async () => {
+    const regen = newRegen();
+    const first = await regen.regenerate({ ...emptyPart(), features: [...block('10 mm'), square()] }, { generation: 1 });
+    const top = faceAt(first, 'blk', 10);
+    for (const [gen, offset] of [[2, '-10 mm'], [3, '-12 mm']] as const) {
+      const run = await regen.regenerate({ ...emptyPart(), features: [...block('10 mm'), square(), upTo('ext', top, { operation: 'newBody', offset })] }, { generation: gen });
+      const s = run.current.features.get('ext')!;
+      expect(s.state === 'error' ? s.code : '').toBe('FACE_BEHIND');
+    }
+  });
+
+  it('a flat side face that is not parallel to the sketch is refused (FACE_NOT_PARALLEL): the block side at x 30', async () => {
+    const regen = newRegen();
+    const first = await regen.regenerate({ ...emptyPart(), features: [...block('10 mm'), square()] }, { generation: 1 });
+    const side = faceWhere(first, 'blk', (fp) => fp.geom === 'plane' && Math.abs(fp.axis![0]!) > 0.999);
+    const run = await regen.regenerate({ ...emptyPart(), features: [...block('10 mm'), square(), upTo('ext', side, { operation: 'newBody' })] }, { generation: 2 });
+    const s = run.current.features.get('ext')!;
+    expect(s.state === 'error' ? s.code : '').toBe('FACE_NOT_PARALLEL');
+    expect(s.state === 'error' ? s.message : '').toMatch(/not parallel to the sketch/);
+  });
+
+  it('a curved face is refused in words (FACE_NOT_FLAT): the side of a 5 mm radius cylinder', async () => {
+    const regen = newRegen();
+    const cylinder: Feature[] = [
+      circleSketch('cs', XY, 0, 0, 5),
+      { id: 'cyl', name: 'Cylinder', kind: 'extrude', suppressed: false, profiles: [{ sketchId: 'cs', outer: ['csr'], holes: [] }], direction: { kind: 'oneSide', flip: false }, extent: { kind: 'blind', distance: { expr: '10 mm' } }, operation: 'newBody' } as Feature,
+    ];
+    const first = await regen.regenerate({ ...emptyPart(), features: [...cylinder, square()] }, { generation: 1 });
+    expect(first.current.status).toBe('ok');
+    const curved = faceWhere(first, 'cyl', (fp) => fp.geom === 'cylinder');
+    const run = await regen.regenerate({ ...emptyPart(), features: [...cylinder, square(), upTo('ext', curved, { operation: 'newBody' })] }, { generation: 2 });
+    const s = run.current.features.get('ext')!;
+    expect(s.state === 'error' ? s.code : '').toBe('FACE_NOT_FLAT');
+    expect(s.state === 'error' ? s.message : '').toMatch(/not flat/);
   });
 
   it('a face made by a feature after the extrude is refused when the extrude is added (BEFORE_DEPENDENCY), as for every reference', async () => {

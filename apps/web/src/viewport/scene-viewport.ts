@@ -168,6 +168,21 @@ function sameOrbit(a: OrbitState, b: OrbitState): boolean {
  * dispose() to release everything.
  */
 
+const PICK_WORDS: Record<SelectionItem['kind'], string> = {
+  face: 'a face',
+  edge: 'an edge',
+  vertex: 'a vertex',
+  body: 'a body',
+  reference: 'a plane',
+  offsetPlane: 'a plane',
+};
+
+/** The status line text for a click that hit the wrong kind of item while a dialog waits for picks. */
+export function pickRefusalText(want: 'edge' | 'face', got: SelectionItem['kind']): string {
+  const wanted = want === 'face' ? 'a flat face' : 'an edge';
+  return `That is ${PICK_WORDS[got]}. Pick ${wanted} of the part.`;
+}
+
 export class SceneViewport {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
@@ -303,6 +318,8 @@ export class SceneViewport {
         if (item?.kind === 'offsetPlane' && s.pickKind !== null && this.planeClick?.(item.featureId)) return;
         // A dialog that waits for picks adds to the selection, and only items of the kind it asked for.
         if (s.pickKind !== null) {
+          // A click on the wrong kind says what is wanted, in the status line (a plane, an edge, a body).
+          if (item && item.kind !== s.pickKind && !s.dialogResultShown) s.showNotice(pickRefusalText(s.pickKind, item.kind));
           // Picks go to the dialog, and only on the input body: the result has its own topology.
           if (!item || item.kind !== s.pickKind || item.key === undefined || s.dialogResultShown) return;
           s.togglePick({ kind: item.kind, bodyId: item.bodyId, index: item.index, key: item.key });
@@ -377,6 +394,14 @@ export class SceneViewport {
    */
   setPointerInterceptor(fn: ((kind: 'down' | 'move' | 'up', e: PointerEvent) => boolean) | null): void {
     this.interceptor = fn;
+  }
+
+  /**
+   * True while a dialog takes the view's clicks for a face, an edge or a plane. The sketch region and point pickers
+   * yield then, so a press on a sketch lying on that face reaches the pick (and does not orbit or get swallowed).
+   */
+  hasViewportPick(): boolean {
+    return this.store.getState().pickKind !== null;
   }
 
   /** Current orbit state, so a temporary view (the sketch camera) can be restored afterwards. */

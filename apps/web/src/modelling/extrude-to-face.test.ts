@@ -61,10 +61,10 @@ describe('extrude up to a face: the form', () => {
     if (!r.ok) expect(r.errors.face).toBe('The face is no longer on the model. Pick it again.');
   });
 
-  it('a negative extra distance is refused; so are two-sided and symmetric directions', () => {
+  it('a negative extra distance is stored (it stops short of the face); two-sided and symmetric directions are refused', () => {
     const neg = buildExtrude({ ...draft, offset: '-1 mm' }, ctx(), { bodyId: 'blk', index: 2, key: 'k' });
-    expect(neg.ok).toBe(false);
-    if (!neg.ok) expect(neg.errors.offset).toBe('The extra distance cannot be negative.');
+    expect(neg.ok).toBe(true);
+    if (neg.ok) expect(neg.feature.extent.kind === 'toFace' ? neg.feature.extent.offset : undefined).toEqual({ expr: '-1 mm' });
     const two = buildExtrude({ ...draft, direction: 'twoSided' }, ctx(), { bodyId: 'blk', index: 2, key: 'k' });
     expect(two.ok).toBe(false);
     if (!two.ok) expect(two.errors.direction).toBe('Up to a face works in one direction only.');
