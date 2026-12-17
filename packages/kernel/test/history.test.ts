@@ -250,34 +250,37 @@ describe('partial revolve caps', () => {
 });
 
 describe('unify', () => {
-  it('two fused cubes with a coplanar seam: 10 faces merge to 6; the seam edges are deleted', async () => {
+  it('two fused cubes with a coplanar seam: the join merges the coplanar faces (12 input faces -> 6), the seam is deleted', async () => {
     const a = await s.run({ op: 'box', x: 10, y: 10, z: 10 }, []);
     const b0 = await s.run({ op: 'box', x: 10, y: 10, z: 10 }, []);
     const b = await s.run({ op: 'translate', x: 10, y: 0, z: 0 }, [b0.shape]);
+    // The join unifies the faces of one plane (OCCT unifySameDomain), so the result has 6 faces, not 10.
     const fused = await s.run({ op: 'fuse' }, [a.shape, b.shape]);
-    expect(fused.faces.length).toBe(10);
-    const u = await s.run({ op: 'unify' }, [fused.shape]);
-    expect(u.faces.length).toBe(6);
-    close(s.properties(u.shape).volume, 2000, 1e-9);
-    expect(s.properties(u.shape).valid).toBe(true);
+    expect(fused.faces.length).toBe(6);
+    close(s.properties(fused.shape).volume, 2000, 1e-9);
+    expect(s.properties(fused.shape).valid).toBe(true);
 
-    // Every input face has a modified relation onto a result face.
-    for (const f of fused.faces) expect(mapsOf(u, 0, 'face', f.index, 'modified').length, `face ${f.index}`).toBe(1);
-    // The two top halves (z = 10, 100 mm^2 each) merge into one 200 mm^2 face: both map to the same result face.
-    const topHalves = fused.faces.filter((f) => f.fingerprint.geom === 'plane' && Math.abs(f.fingerprint.centroid[2] - 10) < 1e-6);
-    expect(topHalves.length).toBe(2);
-    const targets = topHalves.map((f) => mapsOf(u, 0, 'face', f.index, 'modified')[0]!.to[0]!.index);
-    expect(targets[0]).toBe(targets[1]);
-    // A missing area is NaN here, so the close check fails rather than passing silently.
-    close(u.faces[targets[0]!]!.fingerprint.area ?? Number.NaN, 200, 1e-9);
-    // The four seam edges lie on the x = 10 plane (length 10) and are removed; no face is deleted.
-    const seams = fused.edges.filter((e) => Math.abs(e.fingerprint.centroid[0] - 10) < 1e-6);
+    // The two top faces (z = 10, 100 mm^2 each in the cubes) merge into one 200 mm^2 face: both map to the same result face.
+    const topA = a.faces.findIndex((f) => f.fingerprint.geom === 'plane' && Math.abs(f.fingerprint.centroid[2] - 10) < 1e-6);
+    const topB = b.faces.findIndex((f) => f.fingerprint.geom === 'plane' && Math.abs(f.fingerprint.centroid[2] - 10) < 1e-6);
+    const targetA = mapsOf(fused, 0, 'face', topA).filter((m) => m.relation !== 'deleted');
+    const targetB = mapsOf(fused, 1, 'face', topB).filter((m) => m.relation !== 'deleted');
+    expect(targetA).toHaveLength(1);
+    expect(targetB).toHaveLength(1);
+    expect(targetA[0]!.to[0]!.index).toBe(targetB[0]!.to[0]!.index);
+    close(fused.faces[targetA[0]!.to[0]!.index]!.fingerprint.area ?? Number.NaN, 200, 1e-9);
+
+    // The touching faces (x = 10) are inside the join and are deleted; so are the four seam edges on them.
+    const touchA = a.faces.findIndex((f) => f.fingerprint.geom === 'plane' && Math.abs(f.fingerprint.centroid[0] - 10) < 1e-6);
+    const touchB = b.faces.findIndex((f) => f.fingerprint.geom === 'plane' && Math.abs(f.fingerprint.centroid[0] - 10) < 1e-6);
+    expect(mapsOf(fused, 0, 'face', touchA, 'deleted')).toHaveLength(1);
+    expect(mapsOf(fused, 1, 'face', touchB, 'deleted')).toHaveLength(1);
+    const seams = a.edges.filter((e) => Math.abs(e.fingerprint.centroid[0] - 10) < 1e-6);
     expect(seams.length).toBe(4);
     for (const seam of seams) {
       close(seam.fingerprint.length ?? 0, 10, 1e-9);
-      expect(mapsOf(u, 0, 'edge', seam.index, 'deleted').length, `seam edge ${seam.index}`).toBe(1);
+      expect(mapsOf(fused, 0, 'edge', seam.index, 'deleted').length, `seam edge ${seam.index}`).toBe(1);
     }
-    expect(u.history.filter((m) => m.relation === 'deleted' && m.from.kind === 'face').length).toBe(0);
   });
 });
 
