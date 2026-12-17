@@ -107,6 +107,18 @@ describe('shell on a single block (baseline)', () => {
     expect(s.properties(r.shape).valid).toBe(true);
     expect(r.faces.length).toBe(11);
   });
+
+  it('the cavity walls are generated from the five input faces that stay, not from the removed top', async () => {
+    const b = await block(40, 20, 10);
+    const top = faceAt(b.faces, [20, 10, 10], [0, 0, 1]);
+    const r = await shellOf(b, top, 1);
+    const generated = r.history.filter((m) => m.relation === 'generated' && m.from.kind === 'face');
+    const parents = new Set(generated.map((m) => m.from.index));
+    expect(parents.size).toBe(5);
+    expect(parents.has(top)).toBe(false);
+    // Every generated wall is a face of the result, and no wall is left without a parent.
+    for (const m of generated) for (const t of m.to) expect(t.index).toBeLessThan(r.faces.length);
+  });
 });
 
 describe('shell on joined bodies: the open face is away from every inside corner', () => {

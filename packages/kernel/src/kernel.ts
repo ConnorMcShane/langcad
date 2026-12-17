@@ -374,7 +374,32 @@ export class Kernel {
     }
     const shelled = this.#finishBody(raw, [unified.body], 'shell', s, 'shell');
     s.drop(unified.body);
-    return { body: shelled.body, history: composeHistory(unified.history, shelled.history) };
+    // The shell's generated walls are not a continuation of their parent face, so composeHistory must not join them to it
+    // (that made the parent a split of two faces). They are re-attached to the input faces by #shellGenerated.
+    const continued = shelled.history.filter((m) => m.relation !== 'generated');
+    const history = [...composeHistory(unified.history, continued), ...this.#shellGenerated(unified.history, shelled.history)];
+    return { body: shelled.body, history };
+  }
+
+  /**
+   * The walls the shell step generated (the cavity faces). composeHistory follows only the input sub-shapes of the
+   * unify step, so these are re-attached here: each generated mapping now names the original input face it came from.
+   */
+  #shellGenerated(unifyHistory: readonly HistoryMapping[], shellHistory: readonly HistoryMapping[]): HistoryMapping[] {
+    const out: HistoryMapping[] = [];
+    const seen = new Set<string>();
+    for (const g of shellHistory) {
+      if (g.relation !== 'generated') continue;
+      for (const u of unifyHistory) {
+        if (u.relation === 'deleted' || u.from.kind !== g.from.kind) continue;
+        if (!u.to.some((t) => t.kind === g.from.kind && t.index === g.from.index)) continue;
+        const key = `${u.from.input}:${u.from.kind}:${u.from.index}>${g.to.map((t) => `${t.kind}${t.index}`).join(',')}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ relation: 'generated', from: u.from, to: g.to });
+      }
+    }
+    return out;
   }
 
   /** The faces of the unified body that the picked faces of the input became (a merged face is opened whole). */
