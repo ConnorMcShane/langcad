@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-17 14:04
+Updated: 2026-12-17 14:33
 
 ## Releases
 
@@ -136,7 +136,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Linear and circular patterns | live | R5 | |
 | Mirror a feature or the whole part | live | R5 | |
 | Move, rotate and scale | planned | R5 | |
-| Split and delete parts | building | R5 | |
+| Split and delete parts | built | R5 | |
 | Sweep and loft | building | R6 | |
 | Helix and threads | building | R6 | ISO metric first, with printing clearance |
 | Rib, draft and thicken | planned | R6 | |
