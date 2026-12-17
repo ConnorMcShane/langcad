@@ -276,6 +276,8 @@ export interface ModellingController {
   beginInput(featureId: Id | null): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
   /** Closes the input view. The committed model is shown again. */
   endInput(): void;
+  /** The ids of the bodies of the input view, in the order the model lists them. Empty when no input is open. */
+  inputBodyIds(): readonly Id[];
   /** Shows the result of the active preview (true) or the input bodies (false). */
   setResultShown(shown: boolean): void;
   /** A topology reference for a pick of the input body, by its key. Undefined when the key is not in the input. */
@@ -949,6 +951,10 @@ export function createModellingController(options: ModellingOptions): ModellingC
       inputBodies = null;
       resultShown = true;
       refreshDisplay();
+    },
+
+    inputBodyIds() {
+      return inputBodies ? [...inputBodies.keys()] : [];
     },
 
     setResultShown(shown) {
