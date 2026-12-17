@@ -12,7 +12,7 @@
 import { KernelError, type SerializedKernelError } from './errors.js';
 import type { GeometryKernel, KernelOp, KernelResult, ShapeToken } from './contract.js';
 import type { FromWorker, SessionMethod, ToWorker, WorkerLike } from './protocol.js';
-import type { Properties, TessellationResult } from './types.js';
+import type { Properties, SubKind, SubMeasure, TessellationResult } from './types.js';
 
 export type { WorkerLike } from './protocol.js';
 
@@ -148,6 +148,11 @@ export class KernelClient implements GeometryKernel {
 
   properties(token: ShapeToken, options: CallOptions = {}): Promise<Properties> {
     return this.#call('properties', [token], options);
+  }
+
+  /** Exact geometry of one face, edge or vertex of a body, by index. Read-only: it does not change the body. */
+  measure(token: ShapeToken, kind: SubKind, index: number, options: CallOptions = {}): Promise<SubMeasure> {
+    return this.#call('measure', [token, kind, index], options);
   }
 
   tessellate(token: ShapeToken, linearDeflection: number, angularDeflection: number, options: CallOptions = {}): Promise<TessellationResult> {

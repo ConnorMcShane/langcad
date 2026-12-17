@@ -8,6 +8,7 @@ export const SESSION_METHODS = [
   'dispose',
   'stats',
   'properties',
+  'measure',
   'describe',
   'tessellate',
   'exportStep',

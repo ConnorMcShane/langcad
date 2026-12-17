@@ -9,7 +9,7 @@ import { decodeHistory, type DecodedHistory } from './history.js';
 import { assembleTessellation } from './tessellation.js';
 import { MIN_VOLUME, checkProfile, degenerate, invalid, length, nonZeroDistance, point2, unitVec3, vec3 } from './validate.js';
 import type { HistoryMapping, OutSubshape, TopoType, Fingerprint } from './contract.js';
-import type { ExtrudeMode, PlanarProfile, Properties, ProfileLoop, TessellationResult, Vec3 } from './types.js';
+import type { ExtrudeMode, PlanarProfile, Properties, ProfileLoop, SubKind, SubMeasure, TessellationResult, Vec3 } from './types.js';
 
 export type { Handle } from './occt/adapter.js';
 
@@ -356,6 +356,21 @@ export class Kernel {
   }
 
   // ---- measurement and description ----------------------------------------------------------
+
+  /** Exact geometry of one sub-shape, by its index in the body's list of that kind (the same index describe reports). */
+  measureSub(body: Handle, kind: SubKind, index: number, s: Scope): SubMeasure {
+    const list = this.#occt.subShapes(body, kind);
+    const h = list[index];
+    if (h === undefined) throw new KernelError({ reason: 'INVALID_INPUT', feature: 'measure', message: `the body has no ${kind} ${index}` });
+    const own = s.own(h);
+    if (kind === 'face') {
+      return { kind: 'face', area: this.#occt.area(own), surface: this.#occt.surface(own), centre: this.#occt.surfaceCenter(own), normal: this.#occt.surfaceNormalAtCentre(own) };
+    }
+    if (kind === 'edge') {
+      return { kind: 'edge', length: this.#occt.length(own), curve: this.#occt.curve(own), midpoint: this.#occt.linearCenter(own) };
+    }
+    return { kind: 'vertex', point: this.#occt.vertexPoint(own) };
+  }
 
   properties(body: Handle, s: Scope): Properties {
     const faces = this.#occt.subShapeCount(body, 'face');
