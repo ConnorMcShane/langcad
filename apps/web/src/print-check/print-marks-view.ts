@@ -44,6 +44,16 @@ export class PrintMarksView implements ViewportOverlay {
     }
   }
 
+  /** How many marks are shown, by kind; for checks of what the view shows. */
+  count(): Record<MarkKind, number> {
+    const out: Record<MarkKind, number> = { wall: 0, hole: 0, overhang: 0 };
+    for (const kind of ['wall', 'hole', 'overhang'] as const) {
+      const points = this.#points.get(kind)!;
+      if (points.visible) out[kind] = (points.geometry.getAttribute('position')?.count ?? 0);
+    }
+    return out;
+  }
+
   dispose(): void {
     for (const points of this.#points.values()) {
       points.geometry.dispose();

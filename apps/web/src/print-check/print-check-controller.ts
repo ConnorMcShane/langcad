@@ -13,7 +13,7 @@ import type { PartPrintReport, PrintFace, UpAxis } from './print-checks';
 import type { SerializedPart } from './print-check.protocol';
 import { PrintCheckAborted, runPrintCheckInWorker } from './run-print-check';
 import { printSettingsStore } from './print-settings';
-import { PrintMarksView, type PrintMark } from './print-marks-view';
+import { PrintMarksView, type MarkKind, type PrintMark } from './print-marks-view';
 
 export type PrintScope = { readonly kind: 'visible' } | { readonly kind: 'body'; readonly bodyId: string };
 
@@ -212,6 +212,11 @@ export function marksOf(reports: readonly PartPrintReport[]): PrintMark[] {
     }
   }
   return out;
+}
+
+/** The marks now shown in the view, by kind (for checks of what the user sees). */
+export function shownMarkCount(): Record<MarkKind, number> {
+  return marksView.count();
 }
 
 /** Moves the view to a problem's place. */

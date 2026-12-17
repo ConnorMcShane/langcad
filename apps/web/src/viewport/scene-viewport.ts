@@ -568,7 +568,9 @@ export class SceneViewport {
   runCommand(command: ViewportCommand): void {
     if (this.disposed) return;
     if (command.type === 'focus') {
+      // Keeps the orientation and the distance; the frame request starts the render loop that runs the move.
       this.rig.frame(command.point, this.rig.state.distance, performance.now());
+      this.invalidate();
       return;
     }
     if (command.type === 'fit') {
