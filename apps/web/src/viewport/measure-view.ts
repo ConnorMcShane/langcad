@@ -17,10 +17,14 @@ export class MeasureView implements ViewportOverlay {
   private readonly marksMaterial = new PointsMaterial({ color: LINE_COLOR, size: 7, sizeAttenuation: false, depthTest: false, transparent: true });
   private readonly marks: Points;
   private readonly label: HTMLDivElement;
+  private readonly container: HTMLElement;
+  /** The numbered marks on the picks (1 and 2), each at its anchor point. */
+  private badges: { el: HTMLDivElement; p: Vec3 }[] = [];
   private segment: readonly [Vec3, Vec3] | null = null;
   private mid: Vec3 | null = null;
 
   constructor(container: HTMLElement) {
+    this.container = container;
     this.line = new Line(this.lineGeometry, this.lineMaterial);
     this.marks = new Points(this.marksGeometry, this.marksMaterial);
     this.line.renderOrder = 10;
@@ -57,7 +61,27 @@ export class MeasureView implements ViewportOverlay {
     this.label.hidden = false;
   }
 
+  /** Replaces the numbered marks: one per pick, at its anchor (the face centre, the edge midpoint or the vertex). */
+  setBadges(list: readonly { n: number; p: Vec3 }[]): void {
+    for (const b of this.badges) b.el.remove();
+    this.badges = list.map(({ n, p }) => {
+      const el = document.createElement('div');
+      el.className = 'measure-badge';
+      el.textContent = String(n);
+      el.dataset.testid = `measure-badge-${n}`;
+      this.container.appendChild(el);
+      return { el, p };
+    });
+  }
+
   update(view: OverlayView): void {
+    for (const b of this.badges) {
+      const q = new Vector3(...b.p).project(view.camera);
+      const x = ((q.x + 1) / 2) * view.width;
+      const y = ((1 - q.y) / 2) * view.height;
+      // Offset up and to the right of the anchor, so the mark does not cover the anchor or the value's label.
+      b.el.style.transform = `translate(${Math.round(x + 12)}px, ${Math.round(y - 12)}px) translate(-50%, -50%)`;
+    }
     if (!this.segment || !this.mid) return;
     const p = new Vector3(...this.mid).project(view.camera);
     const x = ((p.x + 1) / 2) * view.width;
@@ -66,6 +90,8 @@ export class MeasureView implements ViewportOverlay {
   }
 
   dispose(): void {
+    for (const b of this.badges) b.el.remove();
+    this.badges = [];
     this.lineGeometry.dispose();
     this.lineMaterial.dispose();
     this.marksGeometry.dispose();

@@ -52,6 +52,7 @@ export function describeConstraint(k: SolverConstraintKind): string {
       return `the ${mm(k.value)} distance between the lines`;
     case 'pointOnCurve':
       return 'the point-on-curve constraint';
+
     default:
       return 'a constraint';
   }

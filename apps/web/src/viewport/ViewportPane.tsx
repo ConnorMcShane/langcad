@@ -8,6 +8,7 @@ import { holdKernelRequests, modelling, sketchSolver } from '../modelling/runtim
 import { partIsRebuilding } from '../modelling/part-rebuilding';
 import { sketchMode } from '../sketch-mode';
 import { SketchBox } from '../sketch-mode/SketchBox';
+import { MeasureHint } from '../measure/MeasureHint';
 import { describeSelection, type FilterKind } from '../model/selection';
 import { useWorkspace, workspaceStore, type SectionSettings } from '../state/workspace-store';
 import { Icon, type IconName } from '../ui/Icon';
@@ -186,6 +187,7 @@ export function ViewportPane() {
     <section className="viewport" aria-label="3D viewport">
       <div ref={hostRef} className="viewport-host" />
       <SketchBox />
+      <MeasureHint />
 
       <div className="viewport-toolbar" role="toolbar" aria-label="View tools" aria-orientation="vertical">
         <ToolButton label="Fit view" shortcut="F" onActivate={run('view.fit')} tipSide="right" testId="fit-view">

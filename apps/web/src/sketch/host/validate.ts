@@ -41,6 +41,8 @@ function constraintRefs(c: SketchConstraint): Id[] {
       return [k.a, k.b];
     case 'pointOnCurve':
       return [...sel(k.point), k.curve];
+    case 'offset':
+      return k.pairs.flatMap((p) => [p.original, p.copy]);
   }
 }
 

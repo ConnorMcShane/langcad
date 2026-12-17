@@ -44,7 +44,7 @@ export interface Pick {
 /** Field name to the message shown beside it. Field names match the dialog's inputs. */
 export type FieldErrors = Partial<
   Record<
-    | 'name' | 'profiles' | 'axis' | 'distance' | 'distance2' | 'angle' | 'size' | 'thickness' | 'edges' | 'faces' | 'target' | 'operation' | 'direction'
+    | 'name' | 'profiles' | 'axis' | 'face' | 'offset' | 'distance' | 'distance2' | 'angle' | 'size' | 'thickness' | 'edges' | 'faces' | 'target' | 'operation' | 'direction'
     // Holes (P4-02).
     | 'points' | 'diameter' | 'depth' | 'drillAngle' | 'headDiameter' | 'headDepth' | 'headAngle'
     // Patterns and mirrors (P4-02).
@@ -66,6 +66,10 @@ export interface ExtrudeDraft {
   readonly extent: ExtrudeExtent['kind'];
   readonly distance: string;
   readonly distance2: string;
+  /** Up to a face (P4-05): the extra distance beyond the face, '' for none. */
+  readonly offset: string;
+  /** The face an up-to-face extrusion goes to, as stored: kept when the dialog is opened or a new face is not picked. */
+  readonly faceRef?: TopoRef;
   readonly operation: BodyOperation;
   readonly target: Id | '';
 }
@@ -206,15 +210,32 @@ function bodyChoice(operation: BodyOperation, target: Id | '', errors: FieldErro
   return target || undefined;
 }
 
-export function buildExtrude(d: ExtrudeDraft, ctx: BuildContext): BuildResult<ExtrudeFeature> {
+/**
+ * The extrusion from the dialog's draft. `facePick` is the face picked in the view for an up-to-face extent; without one,
+ * the draft's stored face is used. The document checks the face itself (flat, parallel, in front, still there).
+ */
+export function buildExtrude(d: ExtrudeDraft, ctx: BuildContext, facePick?: Pick): BuildResult<ExtrudeFeature> {
   const errors: FieldErrors = {};
   const nm = nameCheck(d.name);
   if (nm) errors.name = nm;
   if (d.profiles.length === 0 || d.profiles.some((p) => p.outer.length === 0)) errors.profiles = 'Select a profile: a closed region of a sketch.';
   const target = bodyChoice(d.operation, d.target, errors);
   if (d.extent === 'throughAll' && d.direction !== 'oneSide') errors.direction = 'Through all works in one direction only.';
+  if (d.extent === 'toFace' && d.direction !== 'oneSide') errors.direction = 'Up to a face works in one direction only.';
   let distance: string | undefined;
   let distance2: string | undefined;
+  let face: TopoRef | undefined;
+  let offset: string | undefined;
+  if (d.extent === 'toFace') {
+    face = facePick ? ctx.refOf(facePick, 'face') : d.faceRef;
+    if (!face) errors.face = facePick ? 'The face is no longer on the model. Pick it again.' : 'Pick a flat face in the view, to go up to.';
+    if (d.offset.trim() !== '') {
+      const o = checkScalar(d.offset, LENGTH, ctx.env);
+      // A negative extra distance stops short of the face; the total length is checked when the model regenerates.
+      if (!o.ok) errors.offset = o.message;
+      else offset = o.expr;
+    }
+  }
   if (d.extent === 'blind') {
     const a = positiveLength(d.distance, ctx.env);
     if (a.ok) distance = a.expr;
@@ -227,7 +248,12 @@ export function buildExtrude(d: ExtrudeDraft, ctx: BuildContext): BuildResult<Ex
     }
   }
   if (Object.keys(errors).length > 0) return fail(errors);
-  const extent: ExtrudeExtent = d.extent === 'throughAll' ? { kind: 'throughAll' } : { kind: 'blind', distance: { expr: distance! }, ...(distance2 !== undefined ? { distance2: { expr: distance2 } } : {}) };
+  const extent: ExtrudeExtent =
+    d.extent === 'throughAll'
+      ? { kind: 'throughAll' }
+      : d.extent === 'toFace'
+        ? { kind: 'toFace', face: face!, ...(offset !== undefined ? { offset: { expr: offset } } : {}) }
+        : { kind: 'blind', distance: { expr: distance! }, ...(distance2 !== undefined ? { distance2: { expr: distance2 } } : {}) };
   const direction: ExtrudeDirection = d.direction === 'symmetric' ? { kind: 'symmetric' } : d.direction === 'twoSided' ? { kind: 'twoSided', flip: d.flip } : { kind: 'oneSide', flip: d.flip };
   const feature: ExtrudeFeature = {
     id: ctx.featureId,
@@ -338,6 +364,8 @@ export function draftFromFeature(f: Feature): FeatureDraft | null {
         extent: f.extent.kind,
         distance: f.extent.kind === 'blind' ? (f.extent.distance.expr) : '',
         distance2: f.extent.kind === 'blind' && f.extent.distance2 ? (f.extent.distance2.expr) : '',
+        offset: f.extent.kind === 'toFace' && f.extent.offset ? f.extent.offset.expr : '',
+        faceRef: f.extent.kind === 'toFace' ? f.extent.face : undefined,
         operation: f.operation,
         target: f.target ?? '',
       };
@@ -391,6 +419,7 @@ export function defaultDraft(kind: DialogKind, name: string, firstBody: Id | '')
         extent: 'blind',
         distance: '10 mm',
         distance2: '0 mm',
+        offset: '',
         operation: 'newBody',
         target: firstBody,
       };

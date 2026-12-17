@@ -15,6 +15,8 @@ import { LeftPanel } from './LeftPanel';
 import { ResizeHandle } from './ResizeHandle';
 import { RightPanel } from './RightPanel';
 import { ShortcutsDialog } from './ShortcutsDialog';
+import { ToolSearch } from './tool-search/ToolSearch';
+import { installToolSearchShortcut } from './tool-search/shortcut';
 import { TopBar } from './TopBar';
 
 const RAIL_WIDTH = 28;
@@ -34,12 +36,14 @@ export function App() {
   const left = useWorkspace((s) => s.leftPanel);
   const right = useWorkspace((s) => s.rightPanel);
   const shortcutsOpen = useWorkspace((s) => s.shortcutsOpen);
+  const toolSearchOpen = useWorkspace((s) => s.toolSearchOpen);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
   useEffect(() => installKeyboardShortcuts(window, appCommands), []);
+  useEffect(() => installToolSearchShortcut(window), []);
   // Measure (P5-03): Escape leaves it, and a change to the part clears its picks.
   useEffect(() => {
     const dispose = [installMeasureKeys(window), installMeasureWatch()];
@@ -67,6 +71,7 @@ export function App() {
       </div>
       <ProjectDialogs />
       {shortcutsOpen ? <ShortcutsDialog /> : null}
+      {toolSearchOpen ? <ToolSearch /> : null}
     </div>
   );
 }

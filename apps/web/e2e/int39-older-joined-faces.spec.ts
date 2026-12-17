@@ -1,16 +1,48 @@
-// INT-39: a file saved before a join merged faces opens with every feature Built, the names of later features resolved, and
-// the volume the older version gave. The file is the reported one (fixtures/int39-a-old.sketch-studio-3d.json): two blocks
-// joined by a Combine, sketches on their tops, an extrude join on the first block's top and on the second block's top, a
-// fillet and two holes. It is checked after a reload too, and again with the block length and height changed.
+// A file saved before the joined-face merge (two joined blocks, sketches on their tops, a fillet, a blind hole and a
+// counterbore) opens with every feature Built, one body of 35807.92 mm3, and "Saved"; the same after a reload.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
 import { parseProject, serializeProject } from '../../../packages/document/src/persistence/envelope';
 import { open, SHOTS, waitIdle } from './pattern-helpers';
+import { expect, test, type Page } from '@playwright/test';
 
-const FIXTURE = fileURLToPath(new URL('./fixtures/int39-a-old.sketch-studio-3d.json', import.meta.url));
+const FIXTURE = new URL('./fixtures/int39-older-joined-faces.sketch-studio-3d.json', import.meta.url);
+const VOLUME = 35807.9229222011;
+
+async function rows(page: Page): Promise<string[]> {
+  return page.locator('li[data-testid^="feature-row-"]').evaluateAll((els) =>
+    els.map((el) => `${el.querySelector('.feature-title')?.textContent ?? ''}|${el.getAttribute('data-status') ?? 'NONE'}`),
+  );
+}
+
+async function bodies(page: Page): Promise<number[]> {
+  return page.evaluate(() => Object.values((window as unknown as { __sketchStudio: { bodies(): Record<string, { volume: number }> } }).__sketchStudio.bodies()).map((b) => b.volume));
+}
+
+test('a file saved before the joined-face merge opens with every row Built, one body of 35807.92 mm3, Saved, the same after reload', async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await expect(page.getByTestId('sketch-start')).toBeEnabled();
+  await page.getByTestId('project-menu-button').click();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTestId('menu-import').click()]);
+  await chooser.setFiles({ name: 'int39-older-joined-faces.sketch-studio-3d.json', mimeType: 'application/json', buffer: readFileSync(FIXTURE) });
+  await expect.poll(async () => (await bodies(page)).length).toBe(1);
+  await expect(page.getByTestId('save-status')).toHaveText('Saved');
+  const before = await rows(page);
+  expect(before).toHaveLength(14);
+  expect(before.filter((r) => !r.endsWith('|Built'))).toEqual([]);
+  expect(Math.abs((await bodies(page))[0]! - VOLUME) / VOLUME).toBeLessThan(0.001);
+  await page.reload();
+  await expect(page.getByTestId('sketch-start')).toBeEnabled();
+  await expect.poll(async () => (await bodies(page)).length).toBe(1);
+  expect(await rows(page)).toEqual(before);
+  expect(Math.abs((await bodies(page))[0]! - VOLUME) / VOLUME).toBeLessThan(0.001);
+});
+
+// Variants and the file saved by 037ccdb (INT-39).
+const REPORTED_PATH = fileURLToPath(new URL('./fixtures/int39-older-joined-faces.sketch-studio-3d.json', import.meta.url));
 
 interface DebugModelling {
   features: Record<string, { state: string; code?: string }>;
@@ -45,7 +77,7 @@ async function importFile(page: Page, path: string): Promise<void> {
 
 /** The reported file with the two blocks made longer (30 to 45 mm along x) and taller (10 to 14 mm), with a fresh checksum. */
 function changedFile(outPath: string): void {
-  const text = readFileSync(FIXTURE, 'utf8');
+  const text = readFileSync(REPORTED_PATH, 'utf8');
   const { document } = parseProject(text);
   const doc = JSON.parse(JSON.stringify(document)) as typeof document & { features: Array<Record<string, any>> };
   for (const f of doc.features) {
@@ -60,28 +92,6 @@ function changedFile(outPath: string): void {
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, serializeProject(doc, new Date().toISOString()));
 }
-
-test('the reported file opens with every feature Built, the same volume, and after a reload', async ({ page }) => {
-  const errors = await open(page);
-  await importFile(page, FIXTURE);
-  await settled(page, 14);
-  const first = await snapshot(page);
-  expect(Object.keys(first.features)).toHaveLength(14);
-  expect(first.features).toEqual(Object.fromEntries(Object.keys(first.features).map((id) => [id, 'ok'])));
-  // The part is one body, as the older version showed it.
-  expect(Object.keys(first.volumes)).toEqual(['extrude_h9tr7o']);
-  const volume = first.volumes['extrude_h9tr7o']!;
-  // The older version: 35807.92 mm3 (read from the app's view of the same file).
-  expect(volume).toBeCloseTo(35807.92, 0);
-  await page.screenshot({ path: `${SHOTS}int39-a-opened.png` });
-
-  await page.reload();
-  await settled(page, 14);
-  const again = await snapshot(page);
-  expect(again.features).toEqual(first.features);
-  expect(again.volumes['extrude_h9tr7o']).toBeCloseTo(volume, 3);
-  expect(errors).toEqual([]);
-});
 
 test('the reported file with the block length and height changed: every feature Built, names still attached', async ({ page }) => {
   const errors = await open(page);

@@ -77,6 +77,14 @@ export class DocumentHistory<T extends object> {
   }
 
   /**
+   * Replaces the current state without recording a step: undo and redo are unchanged. Only for values that the regeneration
+   * derives from the document (solved sketch positions), which a later solve reproduces anyway.
+   */
+  replaceCurrent(next: T): void {
+    this.current = next;
+  }
+
+  /**
    * Rewrites the result of the last transaction as one step: the document it stores becomes `recipe` applied to the state
    * before it, so one undo still returns to that state. Refuses (false) when the given transaction is no longer the last.
    */

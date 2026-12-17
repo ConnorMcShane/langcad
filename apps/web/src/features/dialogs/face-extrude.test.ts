@@ -24,6 +24,7 @@ function draft(sketchId: string, over: Partial<ExtrudeDraft> = {}): ExtrudeDraft
     extent: 'blind',
     distance: '5 mm',
     distance2: '0 mm',
+    offset: '',
     operation: 'newBody',
     target: '',
     ...over,

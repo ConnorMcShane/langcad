@@ -104,6 +104,18 @@ export interface FeatureStatus {
   readonly tone: 'ok' | 'pending' | 'error' | 'blocked' | 'muted' | 'warn';
   readonly label: string;
   readonly detail?: string;
+  /**
+   * For a blocked feature: what holds it back, in order. `featureId` is set when the cause is a feature (the row can select
+   * it); a parameter cause has none. Empty or absent for every other status.
+   */
+  readonly causes?: readonly FeatureCause[];
+}
+
+export interface FeatureCause {
+  /** The node as the model names it: "f:<featureId>" or "p:<parameterId>". */
+  readonly node: string;
+  readonly name: string;
+  readonly featureId: string | null;
 }
 
 /** Plain-word text for a kernel or feature message: a leading "name: " is removed, so the feature name is never repeated. */
@@ -147,11 +159,13 @@ export function featureStatus(doc: ModelDocument, feature: Feature, state: Featu
         detail: `${state.issues.length} selected ${state.issues.length === 1 ? 'edge or face is' : 'edges or faces are'} no longer found. Select them again.`,
       };
     case 'blocked': {
-      const names = [...new Set(state.because.map((n) => nodeName(doc, n)))];
+      const causes = blockingCauses(doc, state.because);
+      const names = [...new Set(causes.map((c) => c.name))];
       return {
         tone: 'blocked',
         label: `Blocked by ${names.join(', ')}`,
-        detail: 'This feature cannot build until the feature or parameter above it is fixed.',
+        detail: `Caused by ${names.join(', ')}. This feature cannot build until ${names.length === 1 ? 'it is' : 'they are'} fixed.`,
+        causes,
       };
     }
     case 'unsupported':
@@ -159,6 +173,18 @@ export function featureStatus(doc: ModelDocument, feature: Feature, state: Featu
     case 'cycle':
       return { tone: 'error', label: 'Dependency cycle', detail: `It depends on itself through ${state.cycle.map((n) => nodeName(doc, n)).join(' and ')}.` };
   }
+}
+
+/** The causes of a block, each once, in the order the model gives them. */
+export function blockingCauses(doc: ModelDocument, because: readonly string[]): FeatureCause[] {
+  const seen = new Set<string>();
+  const out: FeatureCause[] = [];
+  for (const node of because) {
+    if (seen.has(node)) continue;
+    seen.add(node);
+    out.push({ node, name: nodeName(doc, node), featureId: node.startsWith('f:') ? node.slice(2) : null });
+  }
+  return out;
 }
 
 /** What a feature reads and what reads it. Names, in tree order. */

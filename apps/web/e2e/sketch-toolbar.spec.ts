@@ -142,8 +142,17 @@ test('toolbar items are one tab stop, and the arrow keys move between them', asy
   await expect(page.getByTestId('sketch-group-corner-main')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('sketch-group-corner-menu')).toBeFocused();
+  // The Offset button sits next to Fillet (P3-04c), then Mirror (P3-04d), before Construction.
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('sketch-tool-offset')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('sketch-tool-mirror')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('sketch-tool-construction')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('sketch-tool-mirror')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('sketch-tool-offset')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByTestId('sketch-group-corner-menu')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
