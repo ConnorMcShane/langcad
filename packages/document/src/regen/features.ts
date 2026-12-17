@@ -865,7 +865,7 @@ function toProfileRegion(r: DetectedRegion): ProfileRegion {
   return { outer: loopCurves(r.outer), holes: r.holes.map(loopCurves) };
 }
 
-interface SelectedProfile {
+export interface SelectedProfile {
   readonly sketchId: Id;
   readonly frame: PlaneFrame;
   readonly regions: readonly ProfileRegion[];

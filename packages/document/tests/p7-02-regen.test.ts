@@ -487,8 +487,9 @@ describe('P7-02b sweep: round corners on circular sections', () => {
   });
 });
 
-describe('P7-02b sweep: a path along body edges is refused in plain words', () => {
-  it('the refusal names the sweep, says what to choose, and carries no kernel text', async () => {
+describe('P7-02b sweep: a path along body edges that are not in the model is refused in plain words', () => {
+  // P7-06: an edge path is built now. This fixture names an edge that no feature made, so it is refused as a lost edge.
+  it('the refusal names the sweep, says the edge is gone, and carries no kernel text', async () => {
     const path: SweepFeature['path'] = {
       kind: 'edges',
       edges: [{ featureId: 'f2', type: 'edge', key: 'f2/lat:e1', fingerprint: { type: 'edge', geom: 'line', centroid: [0, 0, 0] }, cardinality: 'one' }],
@@ -499,9 +500,9 @@ describe('P7-02b sweep: a path along body edges is refused in plain words', () =
     ]);
     const run = await regenerate(doc);
     const st = run.features.get('sw');
-    expect(st).toMatchObject({ state: 'error', code: 'PATH_EDGES' });
+    expect(st).toMatchObject({ state: 'error', code: 'EDGE_LOST' });
     if (st?.state === 'error') {
-      expect(st.message).toBe('sweep "sw": a sweep cannot follow body edges yet. Choose sketch curves or a helix for the path.');
+      expect(st.message).toBe('sweep "sw": an edge of its path is not in the body any more, because an earlier step removed, split or changed it, or the body was deleted. Pick the edges again.');
     }
   });
 });

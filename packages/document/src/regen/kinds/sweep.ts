@@ -2,13 +2,16 @@
 // sweeps are joined (or made a new body), as an extrude does. The path is one of: sketch curves of one sketch, joined end to
 // end in the order given (lines, arcs and splines), or the helix feature's curve. Everything is in model coordinates.
 
-import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileCurve, type ProfileRegion, type SweepPathSpec, type SweepSegmentSpec, type V3 } from '../../contracts/kernel';
+import { isKernelFailure, type KernelOp, type KernelResult, type PlaneFrame, type ProfileCurve, type ProfileRegion, type SubshapeAddr, type SweepPathSpec, type SweepSegmentSpec, type V3 } from '../../contracts/kernel';
 import { ANGLE } from '../../expr';
-import type { SketchEntity, SweepFeature, Id } from '../../schema/types';
+import type { SketchEntity, SweepFeature, Id, TopoRef } from '../../schema/types';
 import { localToModel } from '../frames';
-import { applyCreation, booleanStep, fail, scalar, selectProfiles, solidOf, sweepRegions, type EvalContext, type Outcome, type Solid } from '../features';
+import { FeatureFailure, applyCreation, booleanStep, fail, resolveAll, scalar, selectProfiles, solidOf, sweepRegions, type EvalContext, type Outcome, type SelectedProfile, type Solid } from '../features';
 import { helixSpec, helixStartDirection } from './helix';
 import { kernelWords } from './creation-errors';
+import { refuseUnsewn } from '../features';
+import { EMPTY_TRACKED, edgeKeyFromFaces, type TrackedShape } from '../../provenance/provenance';
+import type { BodyState } from '../types';
 
 type V2 = { readonly x: number; readonly y: number };
 
@@ -128,7 +131,7 @@ interface PathSketch {
 }
 
 /** The sweep path in model coordinates, from its stored form. Sketch curves are read on the sketch's own plane. */
-export function sweepPathOf(f: SweepFeature, ctx: EvalContext): SweepPathSpec {
+export function sweepPathOf(f: SweepFeature, ctx: EvalContext): Exclude<SweepPathSpec, { kind: 'edges' }> {
   const owner = `sweep "${f.name}"`;
   const p = f.path;
   if (p.kind === 'helix') {
@@ -136,7 +139,7 @@ export function sweepPathOf(f: SweepFeature, ctx: EvalContext): SweepPathSpec {
     if (!h || h.kind !== 'helix') throw fail('PATH_NOT_HELIX', `${owner}: its path is not a helix any more. Pick a helix feature.`);
     return { kind: 'helix', ...helixSpec(h, ctx) };
   }
-  if (p.kind === 'edges') throw fail('PATH_EDGES', `${owner}: a sweep cannot follow body edges yet. Choose sketch curves or a helix for the path.`);
+  if (p.kind === 'edges') throw fail('PATH_EDGES', `${owner}: the path of body edges is read by edgePathOf, not as a sketch path.`);
   const feature = ctx.features.get(p.sketchId);
   const out = ctx.upstream(p.sketchId)?.sketch;
   if (!feature || feature.kind !== 'sketch' || !out) throw fail('PATH_LOST', `${owner}: the sketch of its path is not in the model any more.`);
@@ -246,6 +249,7 @@ export function checkProfileOnStart(region: ProfileRegion, frame: PlaneFrame, st
 
 export async function evalSweep(f: SweepFeature, ctx: EvalContext): Promise<Outcome> {
   const sel = selectProfiles(f.profiles, ctx);
+  if (f.path.kind === 'edges') return evalEdgeSweep(f, ctx, sel);
   const path = sweepPathOf(f, ctx);
   const owner = `sweep "${f.name}"`;
   const start: V3 = path.kind === 'chain' ? path.start : helixStart(path);
@@ -279,6 +283,111 @@ export async function evalSweep(f: SweepFeature, ctx: EvalContext): Promise<Outc
   }
   if (created === undefined) throw fail('NO_PROFILE', 'the profile has no regions');
   return { state: { state: 'ok' }, out: await applyCreation(f, created, ctx) };
+}
+
+/**
+ * The body that holds the edges of an edge path, and the addresses of those edges in it (P7-06). The edges are referenced by
+ * topology, so they are found again on the body each time: a changed size keeps them, and an edge that an earlier step removed
+ * is refused in words. The body is the one the first edge resolves on; every other edge must resolve on that body too.
+ */
+export function edgePathOf(f: SweepFeature, ctx: EvalContext): { body: BodyState; edges: SubshapeAddr[] } {
+  const owner = `sweep "${f.name}"`;
+  if (f.path.kind !== 'edges') throw fail('PATH_NOT_EDGES', `${owner}: its path is not a set of edges.`);
+  const refs: readonly TopoRef[] = f.path.edges;
+  if (refs.length === 0) throw fail('PATH_EMPTY', `${owner}: the path has no edges. Pick the edges of the body in the view.`);
+  const lost = `${owner}: an edge of its path is not in the body any more, because an earlier step removed, split or changed it, or the body was deleted. Pick the edges again.`;
+  const body = bodyHolding(refs[0]!, ctx);
+  if (!body) throw fail('EDGE_LOST', lost);
+  const plain = refuseUnsewn(body, `The sweep "${f.name}"`);
+  let indices: number[];
+  try {
+    indices = resolveAll(refs, plain.tracked, ctx.resolve);
+  } catch (err: unknown) {
+    // A reference that is lost or ambiguous is refused in words, naming the sweep: an earlier step removed or split the edge.
+    if (err instanceof FeatureFailure && err.state.state === 'referenceIssue') {
+      throw fail('EDGE_LOST', lost);
+    }
+    throw err;
+  }
+  return { body: plain, edges: indices.map((index) => ({ input: 0, kind: 'edge' as const, index })) };
+}
+
+/** The body, as the feature sees it, on which a topology reference resolves; undefined when none holds it. */
+function bodyHolding(ref: TopoRef, ctx: EvalContext): BodyState | undefined {
+  const out = ctx.upstream(ref.featureId);
+  if (!out) return undefined;
+  for (const bodyId of out.bodies.keys()) {
+    const body = ctx.bodyFor(bodyId);
+    if (!body) continue;
+    try {
+      resolveAll([ref], body.tracked, ctx.resolve);
+      return body;
+    } catch {
+      // This body does not hold the reference; another may.
+    }
+  }
+  return undefined;
+}
+
+/**
+ * A sweep along the edges of a body (P7-06). The body is the sweep's input 0 and the kernel orders the edges into one chain
+ * and starts the sweep where the profile sits. Each region is one kernel step, and the sweeps join as an extrude's do. The
+ * history's path input is the body, which follows the profile in the input list (see trackShape).
+ */
+async function evalEdgeSweep(f: SweepFeature, ctx: EvalContext, sel: SelectedProfile): Promise<Outcome> {
+  const owner = `sweep "${f.name}"`;
+  const { body, edges } = edgePathOf(f, ctx);
+  if (f.corner === 'round' && sel.regions.some(isCircleRegion)) {
+    throw fail('ROUND_EDGES_CIRCLE', `${owner}: a round profile with round corners cannot follow body edges yet, because the round corner of a circle is built on sketch paths only. Use a mitred corner, or a square profile.`);
+  }
+  const twist = f.twist === undefined ? 0 : scalar(f.twist, ANGLE, ctx.values);
+  const path: SweepPathSpec = { kind: 'edges', edges };
+  let created: Solid | undefined;
+  try {
+    for (const r of sel.regions) {
+      const result = await ctx.kernel({
+        op: 'sweep',
+        frame: sel.frame,
+        region: sweepableRegion(r),
+        path,
+        orientation: f.orientation,
+        corner: f.corner,
+        ...(twist !== 0 ? { twist } : {}),
+      }, [body.token]);
+      const one = namedBySweep(f.id, result, solidOf(f.id, result, edgeInputs(body.tracked)));
+      created = created === undefined ? one : await booleanStep(ctx, f.id, 'fuse', created, one);
+    }
+  } catch (err: unknown) {
+    if (isKernelFailure(err)) throw kernelWords(err, f.name, 'The sweep');
+    throw err;
+  }
+  if (created === undefined) throw fail('NO_PROFILE', 'the profile has no regions');
+  return { state: { state: 'ok' }, out: await applyCreation(f, created, ctx) };
+}
+
+/**
+ * The sides of an edge sweep carry the kernel's own labels (the profile segment and the path edge, `lat:<profile>/c<k>`), so
+ * each side keeps its own name. Generated keys would name every side of one body edge alike, which a reference could not tell
+ * apart. Edges are renamed from their two faces, as the provenance does. Only the edge sweep does this.
+ */
+function namedBySweep(featureId: Id, result: KernelResult, solid: Solid): Solid {
+  const faceKeys = result.faces.map((face, i) => (face.origin !== undefined ? `${featureId}/${face.origin}` : solid.tracked.items.find((t) => t.kind === 'face' && t.index === i)?.key));
+  const items = solid.tracked.items.map((item) => {
+    if (item.kind === 'face') return { ...item, key: faceKeys[item.index] ?? item.key };
+    const e = result.edges[item.index];
+    const [a, b] = e?.faces ?? [];
+    if (a === undefined || b === undefined || faceKeys[a] === undefined || faceKeys[b] === undefined) return item;
+    return { ...item, key: edgeKeyFromFaces(faceKeys[a]!, faceKeys[b]!) };
+  });
+  return { ...solid, tracked: { items, aliases: solid.tracked.aliases } };
+}
+
+/**
+ * The tracked inputs of an edge sweep's kernel step, as the history numbers them: the profile is input 0 (it has no tracked
+ * topology of its own), and the body, which gives the path, is input 1 (the path's input index, one past the profiles).
+ */
+function edgeInputs(body: TrackedShape): TrackedShape[] {
+  return [EMPTY_TRACKED, body];
 }
 
 /** A region whose loops are all full circles: the case a round corner cannot be swept as one kernel op. */

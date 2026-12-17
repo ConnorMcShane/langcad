@@ -140,10 +140,15 @@ export type SweepSegmentSpec =
 /**
  * A sweep path: a chain of pieces from `start`, or a helix (its radius, pitch, turns and hand, about an axis through
  * `origin`; `endRadius` makes it conical). The profile must lie on the path's start.
+ *
+ * `edges` (P7-06) is a path of edges of the body, which is the sweep's input 0: each address names an edge of that body
+ * (`input` is 0). The kernel orders them into one chain by their end points; the profile must lie on an end of an open
+ * chain, or on a vertex of a closed loop.
  */
 export type SweepPathSpec =
   | { readonly kind: 'chain'; readonly start: V3; readonly segments: readonly SweepSegmentSpec[] }
-  | { readonly kind: 'helix'; readonly origin: V3; readonly axis: V3; readonly pitch: number; readonly turns: number; readonly radius: number; readonly endRadius?: number; readonly hand: 'right' | 'left' };
+  | { readonly kind: 'helix'; readonly origin: V3; readonly axis: V3; readonly pitch: number; readonly turns: number; readonly radius: number; readonly endRadius?: number; readonly hand: 'right' | 'left' }
+  | { readonly kind: 'edges'; readonly edges: readonly SubshapeAddr[] };
 
 export type KernelOp =
   /** Sweeps one region along the frame normal from `from` to `to` (mm, signed along the normal). */
@@ -167,6 +172,7 @@ export type KernelOp =
    * straight path), and `mitre` or `round` corners. Sweeps of one region make one solid.
    */
   | { readonly op: 'sweep'; readonly frame: PlaneFrame; readonly region: ProfileRegion; readonly path: SweepPathSpec; readonly orientation: 'follow' | 'upright' | 'fixed'; readonly corner: 'mitre' | 'round'; readonly twist?: number }
+  /** An edge path has the body as its only input (inputs[0]); the other paths have none. */
   /**
    * A solid through two or more sections, in order. Each section is one outer loop (no holes) on its own frame. `ruled`
    * joins neighbouring sections by straight faces. `apex` ends the solid at a point (model coordinates) past the last section.
