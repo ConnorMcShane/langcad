@@ -383,6 +383,10 @@ export class OcctAdapter {
       return { min: [b.xmin, b.ymin, b.zmin], max: [b.xmax, b.ymax, b.zmax] };
     });
   }
+  /** The shortest distance between two shapes (OCCT BRepExtrema), exact and read-only. Zero when they touch. */
+  distance(a: Handle, b: Handle): number {
+    return this.measure(() => this.#k.distanceBetween(a as never, b as never));
+  }
   vertexPoint(vertex: Handle): Vec3 {
     return this.measure(() => t(this.#k.vertexPosition(vertex as never)));
   }

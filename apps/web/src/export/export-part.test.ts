@@ -2,6 +2,9 @@
 // the sample and a two-body model, a size change exported at once, a failed feature, cancel, and repeated exports.
 import { afterEach, describe, expect, it } from 'vitest';
 import { addFeature, SAMPLE_PARAMETERS, type ExtrudeFeature } from '@cad/document';
+import { PRODUCT_NAME } from '@cad/config';
+import { closedAndOriented, modelText, objectsOf, readZip, signedVolume } from './threemf/test-support';
+import { writeThreeMf } from './threemf/threemf.worker';
 import { KernelGeometry } from '../modelling/kernel-adapter';
 import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
 import { createInProcessClient, type InProcessClient } from '@cad/kernel/testing';
@@ -313,5 +316,92 @@ describe('repeated exports', () => {
       await exportPart(input, step);
     }
     expect(await h.live.client.stats()).toEqual(base);
+  });
+});
+
+describe('3MF export over the real kernel', () => {
+  const THREE_MF: ExportChoice = { format: '3mf', quality: 'fine', part: { kind: 'visible' } };
+  /** The writer itself stands in for the worker: the same code, in this thread. */
+  const inThread = { threeMfRunner: (request: Parameters<typeof writeThreeMf>[0]) => writeThreeMf(request) };
+
+  it('the sample is one closed, oriented object named after the body, in a package that reads back, with its volume (Fine within 0.05%)', async () => {
+    const h = await sample();
+    const input = await inputOf(h);
+    const body = input.model.bodies[0]!;
+    const props = await h.live.client.properties(body.token);
+    const file = await exportPart(input, THREE_MF, inThread);
+    expect(file.name).toBe('Block with hole.3mf');
+    expect(file.type).toBe('model/3mf');
+    const files = readZip(file.bytes);
+    expect(files.every((f) => f.crcOk)).toBe(true);
+    const objects = objectsOf(modelText(files));
+    expect(objects.map((o) => o.name)).toEqual([body.name]);
+    expect(closedAndOriented(objects[0]!.mesh)).toBe(true);
+    expect(Math.abs(signedVolume(objects[0]!.mesh) - props.volume) / props.volume).toBeLessThan(0.0005);
+    const xml = modelText(files);
+    expect(xml).toContain(`<metadata name="Application">${PRODUCT_NAME}</metadata>`);
+    expect(xml).toContain('unit="millimeter"');
+  });
+
+  it('each quality keeps its own tolerance: Normal within 0.1%, Draft within 0.5% of the exact volume (measured: 0.026% and 0.099%)', async () => {
+    const h = await sample();
+    const input = await inputOf(h);
+    const props = await h.live.client.properties(input.model.bodies[0]!.token);
+    for (const [quality, limit] of [
+      ['normal', 0.001],
+      ['draft', 0.005],
+    ] as const) {
+      const file = await exportPart(input, { ...THREE_MF, quality }, inThread);
+      const mesh = objectsOf(modelText(readZip(file.bytes)))[0]!.mesh;
+      expect(closedAndOriented(mesh)).toBe(true);
+      expect(Math.abs(signedVolume(mesh) - props.volume) / props.volume).toBeLessThan(limit);
+    }
+  });
+
+  it('two bodies are two named objects, each with its own volume and its own place in the model', async () => {
+    const h = await sample();
+    const sketch = h.ctl.getState().document.features.find((f) => f.id === 's1')!;
+    expect(sketch.kind).toBe('sketch');
+    const extrude: ExtrudeFeature = {
+      id: 'f9',
+      name: 'Bolt & "nut" <é> 🔩',
+      kind: 'extrude',
+      suppressed: false,
+      profiles: [{ sketchId: 's1', outer: ['e1', 'e2', 'e3', 'e4'], holes: [] }],
+      direction: { kind: 'oneSide', flip: false },
+      extent: { kind: 'blind', distance: { expr: '5 mm' } },
+      operation: 'newBody',
+    };
+    expect(await h.ctl.edit('Pad', (d) => addFeature(d, extrude))).toBe(true);
+    const input = await inputOf(h);
+    const byName = new Map(input.model.bodies.map((b) => [b.name, b]));
+    const file = await exportPart(input, THREE_MF, inThread);
+    const objects = objectsOf(modelText(readZip(file.bytes)));
+    expect(objects.map((o) => o.name).sort()).toEqual(['Block', 'Bolt & "nut" <é> 🔩'].sort());
+    for (const o of objects) {
+      const body = byName.get(o.name)!;
+      const props = await h.live.client.properties(body.token);
+      expect(closedAndOriented(o.mesh)).toBe(true);
+      expect(Math.abs(signedVolume(o.mesh) - props.volume) / props.volume).toBeLessThan(0.0005);
+      const p = o.mesh.positions;
+      for (let i = 0; i < 3; i++) {
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (let v = i; v < p.length; v += 3) {
+          lo = Math.min(lo, p[v]!);
+          hi = Math.max(hi, p[v]!);
+        }
+        expect(lo).toBeCloseTo(body.bounds.min[i]!, 3);
+        expect(hi).toBeCloseTo(body.bounds.max[i]!, 3);
+      }
+    }
+  });
+
+  it('a cancelled 3MF export is CANCELLED and writes nothing', async () => {
+    const h = await sample();
+    const input = await inputOf(h);
+    const controller = new AbortController();
+    controller.abort();
+    await expect(exportPart(input, THREE_MF, { ...inThread, signal: controller.signal })).rejects.toMatchObject({ code: 'CANCELLED' });
   });
 });

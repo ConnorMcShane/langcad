@@ -29,6 +29,7 @@ export { displayKeysOf, BodyRevisions, type BodyDisplayKeys } from './display/ke
 export { emptyDocument, blockWithHolePart, setSampleParameter, SAMPLE_PARAMETERS } from './samples/block-part';
 
 export type * from './contracts/kernel';
+export { describeItem, relate, type RawMeasure, type Readout, type Relation, type Unit as MeasureUnit } from './measure/measure';
 export { isKernelFailure, KERNEL_ERROR_CODES, type GeometryKernel } from './contracts/kernel';
 export { isSketchUnsupported, isSketchSolverFailure, type SketchSolver, type SketchUnsupportedError, type SketchSolverFailure, type SolveOptions, type SolveRequest, type SolveResult, type SolveStatus, type SolveSuspect, type SolveDiagnostic, type SolverEntity, type SolverConstraint, type SolverConstraintKind, type SolverPointSel } from './contracts/solver';
 

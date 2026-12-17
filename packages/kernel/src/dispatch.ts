@@ -6,6 +6,7 @@
 import { KernelError, isWasmTrap, type SerializedKernelError } from './errors.js';
 import { SESSION_METHODS, type FromWorker, type SessionMethod, type ToWorker } from './protocol.js';
 import type { KernelSession } from './session.js';
+import type { SubKind } from './types.js';
 
 export interface DispatcherOptions {
   /** Creates the session. `sessionId` is the id the client sent with `init`, or undefined when it sent none. */
@@ -108,6 +109,12 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
           break;
         case 'properties':
           value = s.properties(job.args[0] as string);
+          break;
+        case 'measure':
+          value = s.measure(job.args[0] as string, job.args[1] as SubKind, job.args[2] as number);
+          break;
+        case 'distance':
+          value = s.distance(job.args[0] as string, job.args[1] as SubKind, job.args[2] as number, job.args[3] as string, job.args[4] as SubKind, job.args[5] as number);
           break;
         case 'describe':
           value = s.describe(job.args[0] as string);

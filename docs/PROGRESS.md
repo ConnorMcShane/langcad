@@ -4,20 +4,26 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 03:21)
+## In flight (2026-12-17, 04:14)
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
 | P3-04c offset (ADR-013); then mirror in sketches | `p3-04c-offset-mirror` d1c39d2 and later | `a435ce95411636355` | copies follow a changed radius, own toolbar button, full e2e 373 passed. Held back: dragging an original that has a copy was refused and the test had been changed to accept it; to be fixed. Constraints must stay visible at 1024 px |
-| P5-01c angled planes, readable plane names, and the fix for the plane dialog that stays open after OK (OK raced its own debounced preview; main fails p5-01-planes.spec.ts:69 in 2 of 15 runs) | `p5-01c-angled-planes` 7e096b7 | `a803a81febc3e8a81` | accepted, full e2e 379 passed, 0 failed; INT-35 running (`abeedd2b02bbc4268`). Combine merged as f775b6c. The message for an edge that is gone while its body is still there is only covered by a domain test |
-| P2-05 3MF export, own zip writer, no new dependency | `p2-05-3mf` 5d36cc5 | `a803a81febc3e8a81` idle | accepted, full e2e 379 passed; merges after INT-35. Not opened in a real slicer, large models not measured. Next for this agent: P4-05 extrude up to a face (`p4-05-extrude-to-face`) |
-| P3-03d p3-03b-persist.spec.ts:140 failed once in INT-34 with the hole at the old 12 mm instead of 20 after save and reload. Likely cause: `writeBackSolved` (document-store.ts) is skipped while a sketch or preview is open and nothing makes up for it | `p3-03d-writeback` | `adecb30dcb81cda84` | running |
-| P5-03 measure, exact shortest distance from the kernel | `p5-03-measure` b4256e8 | author `a1e578a95935c4054` | accepted; merges after 3MF. Full e2e of cd2030a 382 passed, 2 failed (both pass alone); b4256e8 needs the full run in the merge. No line for the shortest distance: the kernel gives no closest points |
-| P5-02b reopening a Combine lists its consumed tools; faces on one plane become one after a join; then Split | `p5-02b-combine-edit` | `a1e578a95935c4054` | running |
+| INT-37: stored positions (P3-03d, 36236b4) | merge | integrator `abeedd2b02bbc4268` | running |
+| P5-01d angle method of the plane dialog: starts with the Z axis, which never fits Top, so the first thing shown is an error; a flat face is accepted as axis; "The plane cannot be built." gives no reason. Also the cause of the dialog-view-cancel.spec.ts failures in full runs, with proof | `p5-01d-angle-dialog` | `a803a81febc3e8a81` | running; then P4-05 |
+| P3-03d solved positions are stored after every complete run (edit, undo, redo, load), and a save writes the solved shape | `p3-03d-writeback` 36236b4 | author `adecb30dcb81cda84` idle | accepted; merges after INT-36. Reproduced in the store and with the real solver: four orders stored the old position (12 instead of 20), the solid after a reload was right each time. The wrong read in the app was not reproduced (0 of 20 before and after, under load). Full e2e 389 passed, 1 failed on a closed browser, passes alone. Left: `amendLast` has no caller |
+| P5-03b Measure opens Properties, button pressed, picks numbered and highlighted, hint | `p5-03b-measure-visible` e6c85bd | author `a1e578a95935c4054` | accepted; merges after INT-37, needs the full run there |
+| P5-02c flat faces on one plane become one after a join; then Split | `p5-02c-unify-faces` | `a1e578a95935c4054` | running at 5b3d5c4; open: older files keep their references, full checks |
 
 P3-03c merged as 6042447 (02:36), tried by hand: unsized 60 x 45 plate, R8 to R12, dragged label, save and reload. Follow-ups: a dragged point-to-line size shows a slanted leader; `sketchesOnly` is unused; comment of `sizesAreNew` is narrower than the code; the Extrude dialog does not move the view clear of the part; no hint in the Result view that Input picks more faces; overlapping holes in one batch untested; countersink sizes have one source. Full runs of several agents at once overload the machine (load 24) and cause timeouts.
+
+dialog-view-cancel.spec.ts fails now and then in full runs, never alone: openApp probably opens the dialog before the sample part is loaded (INT-35 checks the trace). Fix the test's wait in the next mission of `a803a81febc3e8a81`.
+
+P5-01c merged as 85e2667, tried by hand: angle 45 about a picked edge of a combined plate, OK, save, reload. The trace of the dialog-view-cancel failure was lost, so its cause is not proven.
+
+INT-36 merged 3MF, measure and combine reopening as a842d61 (full e2e 409 passed, 0 failed); tried by hand. 3MF not yet opened in a slicer.
 
 Next for a free slot: review of P3-02, then R5 (booleans, measure, 3MF). Integrators: a symlinked node_modules resolves @cad/* to main and makes the results invalid; run npm ci in the worktree. Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 

@@ -61,6 +61,34 @@ export interface BoundingBox {
   max: Vec3;
 }
 
+/** Exact geometry of a face, edge or vertex, read from the kernel (never from the display mesh). Read-only. */
+export interface SurfaceData {
+  /** plane, cylinder, cone, sphere, torus, or another kind the kernel names. */
+  kind: string;
+  radius?: number;
+  /** The normal of a plane, or the axis of a cylinder, cone, sphere or torus. */
+  axis?: Vec3;
+  /** A point on that axis, or on the plane. */
+  location?: Vec3;
+}
+
+export interface CurveData {
+  /** line, circle, ellipse, or another kind. */
+  kind: string;
+  radius?: number;
+  /** The direction of a line, or the normal of a circle or ellipse. */
+  axis?: Vec3;
+  /** A point on a line, or the centre of a circle or ellipse. */
+  location?: Vec3;
+}
+
+export type SubMeasure =
+  | { kind: 'face'; area: number; surface: SurfaceData; centre: Vec3; normal: Vec3 }
+  | { kind: 'edge'; length: number; curve: CurveData; midpoint: Vec3 }
+  | { kind: 'vertex'; point: Vec3 };
+
+export type SubKind = 'face' | 'edge' | 'vertex';
+
 export interface Properties {
   volume: number;
   area: number;
