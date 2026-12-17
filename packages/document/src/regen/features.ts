@@ -435,6 +435,8 @@ function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: Solve
   const heldEntities = new Set<Id>();
   const heldRadii = new Map<Id, number>();
   const rigid: { group: Id[]; mover: Id }[] = [];
+  const circles = new Map<Id, Extract<SketchFeature['entities'][number], { kind: 'circle' }>>();
+  for (const e of f.entities) if (e.kind === 'circle') circles.set(e.id, e);
   let pinned = false;
   const corner = cornerRule(f, changedSet, fixedPoints);
   for (const c of f.constraints) {
@@ -459,6 +461,16 @@ function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: Solve
         // A circle's radius is not a point: it is held at its stored (solved) value, as the point positions are.
         if (original.kind === 'circle') heldRadii.set(original.id, original.radius);
       }
+    } else if (k.kind === 'distance' && !fixedPoints.has(k.a.entity) && !fixedPoints.has(k.b.entity)) {
+      // P3-04h: a size between two points, neither placed, keeps the side it starts from (the master line of a pattern starts
+      // at the original, so a spacing change moves the copies and not the original). Soft: the plain solve decides if it fails.
+      held.add(k.a.entity);
+      heldEntities.add(k.a.entity);
+    } else if ((k.kind === 'diameter' || k.kind === 'radius') && circles.has(k.entity) && !fixedPoints.has(circles.get(k.entity)!.center)) {
+      // P3-04h: a circle's size keeps its centre where it is (the ring's centre stays, the diameter changes).
+      const centre = circles.get(k.entity)!.center;
+      held.add(centre);
+      heldEntities.add(centre);
     } else if (k.kind === 'distanceBetweenLines') {
       const line = f.entities.find((e) => e.id === k.a);
       if (line?.kind === 'line') {

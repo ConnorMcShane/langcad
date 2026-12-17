@@ -306,3 +306,71 @@ describe('P3-04g (c): the original free, dragged: the copies follow (real solver
     });
   });
 });
+
+// P3-04h: the side a size starts from stays when neither side is placed. Holds are soft: a plain solve decides if the hold fails.
+describe('P3-04h: a size with neither side placed keeps the side it starts from (real solver, DocumentStore)', () => {
+  it('(e) a free row at x -30 (its original only drawn, nothing sized): spacing 12 to 14, the original stays at -30 and the copies step 14', async () => {
+    const base = { entities: [P('pa', -30, -20), K('h0', 'pa', 3)] as SketchEntity[], constraints: [] as SketchConstraint[] };
+    const batch = linearRow(base, ['h0']);
+    const all = merged(base, batch);
+    const store = new DocumentStore({ kernel: new FakeKernel(), solver: adapter as never, document: docWith(all.entities, all.constraints) });
+    await store.rebuild();
+    const after = await solvedAfter(store, resizeFirst((k) => k.constraint.kind === 'distance' && (k.constraint as { value?: { expr: string } }).value?.expr === '12 mm', '14 mm'));
+    // Hand check: -30 stays; the copies at -16, -2, 12, 26.
+    near(after.pa!.x, -30);
+    near(after.pa!.y, -20);
+    copyCentres(batch).forEach((id, i) => near(after[id]!.x, -16 + 14 * i));
+  });
+
+  it('(f) a free grid, 3 by 2, spacing 12 by 10: changing 12 to 14 keeps the original; changing 10 to 12 keeps it too', async () => {
+    const base = { entities: [P('pa', 0, 0), K('h0', 'pa', 3)] as SketchEntity[], constraints: [] as SketchConstraint[] };
+    const res = planLinearPattern({ sketch: resolveSketch(base.entities), entities: base.entities, picks: ['h0'], direction: { kind: 'horizontal' }, count: [3, 2], distance: [12, 10], ids: createIdSource(100) });
+    if ('error' in res) throw new Error(res.error);
+    const all = merged(base, res.batch);
+    const store = new DocumentStore({ kernel: new FakeKernel(), solver: adapter as never, document: docWith(all.entities, all.constraints) });
+    await store.rebuild();
+    const xs = await solvedAfter(store, resizeFirst((k) => k.constraint.kind === 'distance' && (k.constraint as { value?: { expr: string } }).value?.expr === '12 mm', '14 mm'));
+    near(xs.pa!.x, 0);
+    near(xs.pa!.y, 0);
+    // The grid's copies: columns at 14 steps, rows at 10 steps (the second spacing unchanged).
+    const pts = copyCentres(res.batch).map((id) => xs[id]!);
+    expect(pts.length).toBe(5);
+    const cols = [...new Set(pts.map((p) => Math.round(p.x * 1000) / 1000))].sort((a, b) => a - b);
+    expect(cols.length).toBe(3);
+    near(cols[1]! - cols[0]!, 14);
+    near(cols[2]! - cols[1]!, 14);
+    const rows = [...new Set(pts.map((p) => Math.round(p.y * 1000) / 1000))].sort((a, b) => a - b);
+    expect(rows.length).toBe(2);
+    near(rows[1]! - rows[0]!, 10);
+    const after2 = await solvedAfter(store, resizeFirst((k) => k.constraint.kind === 'distance' && (k.constraint as { value?: { expr: string } }).value?.expr === '10 mm', '12 mm'));
+    near(after2.pa!.x, 0);
+    near(after2.pa!.y, 0);
+    const pts2 = copyCentres(res.batch).map((id) => after2[id]!);
+    const rows2 = [...new Set(pts2.map((p) => Math.round(p.y * 1000) / 1000))].sort((a, b) => a - b);
+    expect(rows2.length).toBe(2);
+    near(rows2[1]! - rows2[0]!, 12);
+  });
+
+  it('(g) a ring whose centre is sized 40 mm from the left: the original hole 6 to 8 in diameter, the centre stays at (40, 30)', async () => {
+    const { doc, batch } = ringDocument();
+    const store = new DocumentStore({ kernel: new FakeKernel(), solver: adapter as never, document: doc });
+    await store.rebuild();
+    const after = await solvedAfter(store, resize('hr', '4 mm'));
+    near(after.pc!.x, 40);
+    near(after.pc!.y, 30);
+    // The copies still lie 10 mm from the centre: the ring is the same ring, its holes the new size.
+    copyCentres(batch).forEach((id) => near(Math.hypot(after[id]!.x - 40, after[id]!.y - 30), 10));
+  });
+
+  it('(h) a plain free line, its length 50 to 60: the start stays, the end moves', async () => {
+    const base = { entities: [P('a', 0, 0), P('b', 50, 0), L('ln', 'a', 'b')] as SketchEntity[], constraints: [C('ll', 'distance', { a: sel('a'), b: sel('b'), value: mm(50) })] as SketchConstraint[] };
+    const store = new DocumentStore({ kernel: new FakeKernel(), solver: adapter as never, document: docWith(base.entities as Ent[], base.constraints as Con[]) });
+    await store.rebuild();
+    const after = await solvedAfter(store, resize('ll', '60 mm'));
+    near(after.a!.x, 0);
+    near(after.a!.y, 0);
+    near(after.b!.x, 60);
+    near(after.b!.y, 0);
+  });
+});
+
