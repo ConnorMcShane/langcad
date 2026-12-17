@@ -266,3 +266,191 @@ test('offset of a hole: the circle of radius 5 outwards 2 mm has the same centre
   await expect.poll(async () => (await circles()).map((c) => Math.round((c.radius ?? 0) * 1e4) / 1e4).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([5, 8]);
   expect(errors).toEqual([]);
 });
+
+/** The solved circles and arcs of the sketch: centre, radius and the middle of each arc (rounded to 1e-4 mm). */
+async function curves(page: Page): Promise<{ circles: { cx: number; cy: number; r: number }[]; arcs: { cx: number; cy: number; r: number; mid: Pt }[] }> {
+  const s = (await snapshot(page)) as unknown as { entities: { id: string; kind: string; center?: string; start?: string; end?: string; radius?: number; x?: number; y?: number }[]; states?: { points?: Record<string, Pt> } };
+  const pts: Record<string, Pt> = {};
+  for (const e of s.entities) if (e.kind === 'point') pts[e.id] = { x: e.x ?? 0, y: e.y ?? 0 };
+  Object.assign(pts, s.states?.points ?? {});
+  const q = (v: number): number => Math.round(v * 1e4) / 1e4;
+  const circles: { cx: number; cy: number; r: number }[] = [];
+  const arcs: { cx: number; cy: number; r: number; mid: Pt }[] = [];
+  for (const e of s.entities) {
+    if (e.kind === 'circle') {
+      const c = pts[e.center!]!;
+      circles.push({ cx: q(c.x), cy: q(c.y), r: q(e.radius ?? 0) });
+    } else if (e.kind === 'arc') {
+      const c = pts[e.center!]!;
+      const a = pts[e.start!]!;
+      const b = pts[e.end!]!;
+      const r = Math.hypot(a.x - c.x, a.y - c.y);
+      const a0 = Math.atan2(a.y - c.y, a.x - c.x);
+      const sweep = (Math.atan2(b.y - c.y, b.x - c.x) - a0 + 2 * Math.PI) % (2 * Math.PI);
+      const m = a0 + sweep / 2;
+      arcs.push({ cx: q(c.x), cy: q(c.y), r: q(r), mid: { x: c.x + r * Math.cos(m), y: c.y + r * Math.sin(m) } });
+    }
+  }
+  return { circles, arcs };
+}
+
+const radiiOf = (cs: { r: number }[]): number[] => cs.map((c) => c.r).sort((a, b) => a - b);
+
+/** Dimension tool on a circle: its edge picked, then the label placed beyond, then the size typed. */
+async function sizeCircle(page: Page, c: { cx: number; cy: number; r: number }, value: string): Promise<void> {
+  await page.keyboard.press('d');
+  await clickSketchPlane(page, { x: c.cx - c.r, y: c.cy });
+  await clickSketchPlane(page, { x: c.cx, y: c.cy - c.r - 8 });
+  const box = page.getByTestId('sketch-dimension-input');
+  await expect(box).toBeVisible();
+  await box.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type(value);
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+  await page.keyboard.press('Escape');
+}
+
+test('hole: a copy 2 mm outside the hole follows a diameter size typed as 18: the copy is 11 at once; undo; save and reload', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  await drawHole(page);
+  const h = (await curves(page)).circles[0]!;
+  await offsetSide(page, { x: h.cx - h.r, y: h.cy }, { x: h.cx - 9, y: h.cy }, '2');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => radiiOf((await curves(page)).circles)).toEqual([5, 7]);
+  const added = (await curves(page)).circles[0]!;
+  await sizeCircle(page, added, '18');
+  // The hole's radius is 9 (diameter 18), and the copy 2 mm outside it is 11, with no other step.
+  await expect.poll(async () => radiiOf((await curves(page)).circles)).toEqual([9, 11]);
+  await page.getByTestId('undo-button').click();
+  await expect.poll(async () => radiiOf((await curves(page)).circles)).toEqual([5, 7]);
+  await page.getByTestId('redo-button').click();
+  await expect.poll(async () => radiiOf((await curves(page)).circles)).toEqual([9, 11]);
+  await page.getByTestId('sketch-finish').click();
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.reload();
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.locator('[data-testid^="feature-select-"]', { hasText: 'Sketch 1' }).dblclick();
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  await expect.poll(async () => radiiOf((await curves(page)).circles)).toEqual([9, 11]);
+  await page.getByTestId('sketch-cancel').click();
+  expect(errors).toEqual([]);
+});
+
+test('hole: a named size (parameter bigd = 18 mm) drives the hole; the parameter changed to 22 mm moves the copy to 13', async ({ page }) => {
+  const errors = await open(page);
+  if (!(await page.getByTestId('param-new-name').isVisible())) await page.getByRole('button', { name: 'Add a parameter' }).click();
+  await page.getByTestId('param-new-name').fill('bigd');
+  await page.getByTestId('param-new-expr').fill('18 mm');
+  await page.getByTestId('param-add').click();
+  await expect(page.getByTestId('param-row-bigd')).toBeVisible();
+  await drawSquare(page);
+  await drawHole(page);
+  const h = (await curves(page)).circles[0]!;
+  await offsetSide(page, { x: h.cx - h.r, y: h.cy }, { x: h.cx - 9, y: h.cy }, '2');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => radiiOf((await curves(page)).circles)).toEqual([5, 7]);
+  await sizeCircle(page, (await curves(page)).circles[0]!, 'bigd');
+  await expect.poll(async () => radiiOf((await curves(page)).circles)).toEqual([9, 11]);
+  await page.getByTestId('param-expr-bigd').fill('22 mm');
+  await page.getByTestId('param-expr-bigd').press('Enter');
+  await expect.poll(async () => radiiOf((await curves(page)).circles)).toEqual([11, 13]);
+  expect(errors).toEqual([]);
+});
+
+test('an unsized circle with no copy is dragged by its centre: the centre moves and the radius stays', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  await drawHole(page);
+  const h = (await curves(page)).circles[0]!;
+  const from = await sketchPixel(page, { x: h.cx, y: h.cy });
+  const to = await sketchPixel(page, { x: h.cx, y: h.cy - 3 });
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await curves(page)).circles.map((c) => c.cy)).toEqual([h.cy - 3]);
+  expect(radiiOf((await curves(page)).circles)).toEqual([5]);
+  expect(errors).toEqual([]);
+});
+
+test('a circle with its copy is held by the hold rule: a drag of the original is refused and both circles stay', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  await drawHole(page);
+  const h = (await curves(page)).circles[0]!;
+  await offsetSide(page, { x: h.cx - h.r, y: h.cy }, { x: h.cx - 9, y: h.cy }, '2');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => radiiOf((await curves(page)).circles)).toEqual([5, 7]);
+  const from = await sketchPixel(page, { x: h.cx, y: h.cy });
+  const to = await sketchPixel(page, { x: h.cx, y: h.cy - 3 });
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  const after = (await curves(page)).circles;
+  expect(after.map((c) => c.cy)).toEqual([h.cy, h.cy]);
+  expect(radiiOf(after)).toEqual([5, 7]);
+  expect(errors).toEqual([]);
+});
+
+test('a rounded square with its copy 2 mm in: the corner sized from 5 to 8 makes its copy corner 6, and the others stay 3', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  await roundAll(page);
+  await offsetSide(page, { x: -10, y: -20 }, { x: -10, y: 0 }, '2');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => radiiOf((await curves(page)).arcs)).toEqual([3, 3, 3, 3, 5, 5, 5, 5]);
+  // Size one original corner (radius 5) to 8: its label is placed beyond the corner.
+  const a = (await curves(page)).arcs.find((x) => x.r === 5)!;
+  await page.keyboard.press('d');
+  await clickSketchPlane(page, a.mid);
+  await clickSketchPlane(page, { x: a.cx + (a.r + 8) * Math.SQRT1_2, y: a.cy + (a.r + 8) * Math.SQRT1_2 });
+  const box = page.getByTestId('sketch-dimension-input');
+  await expect(box).toBeVisible();
+  await box.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('8');
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // Measured without any copy too: one corner's size moves all four corners of an unsized rounded square (they are tangent
+  // to free lines). The copy of each corner is 2 mm inside its original, so the copies are 6 with the corners at 8.
+  await expect.poll(async () => radiiOf((await curves(page)).arcs)).toEqual([6, 6, 6, 6, 8, 8, 8, 8]);
+  expect(errors).toEqual([]);
+});
+
+test('an open arc offset 2 mm inwards: the copy has the same centre and radius 8; the copy is kept through save and reload', async ({ page }) => {
+  const errors = await open(page);
+  await drawSquare(page);
+  // Arc by centre, away from the square: centre (-50, -30), radius 10, from (-40, -30) to (-50, -20).
+  await page.keyboard.press('Shift+A');
+  await clickSketchPlane(page, { x: -50, y: -30 });
+  await page.keyboard.type('10');
+  await page.keyboard.press('Enter');
+  await clickSketchPlane(page, { x: -40, y: -30 });
+  await clickSketchPlane(page, { x: -50, y: -20 });
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => radiiOf((await curves(page)).arcs)).toEqual([10]);
+  const arc = (await curves(page)).arcs[0]!;
+  // Pick the arc at its middle; the pointer toward the centre makes the copy inward.
+  const toward = { x: arc.cx + (arc.mid.x - arc.cx) * 0.6, y: arc.cy + (arc.mid.y - arc.cy) * 0.6 };
+  await offsetSide(page, arc.mid, toward, '2');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => radiiOf((await curves(page)).arcs)).toEqual([8, 10]);
+  const both = (await curves(page)).arcs;
+  expect(both[0]!.cx).toBeCloseTo(both[1]!.cx, 4);
+  expect(both[0]!.cy).toBeCloseTo(both[1]!.cy, 4);
+  await page.getByTestId('sketch-finish').click();
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.reload();
+  await page.locator('[data-testid^="feature-select-"]', { hasText: 'Sketch 1' }).dblclick();
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  await expect.poll(async () => radiiOf((await curves(page)).arcs)).toEqual([8, 10]);
+  await page.getByTestId('sketch-cancel').click();
+  expect(errors).toEqual([]);
+});

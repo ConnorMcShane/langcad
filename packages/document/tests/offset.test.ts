@@ -4,13 +4,16 @@
 
 import { describe, expect, it } from 'vitest';
 import { addFeature } from '../src/edit/commands';
-import { offsetParts } from '../src/regen/features';
+import { offsetParts as expandOffset } from '../src/regen/features';
 import { parseProject, serializeProject } from '../src/persistence/envelope';
 import { emptyDocument } from '../src/samples/block-part';
 import { SKETCH_ORIGIN_ID, type Feature, type SketchConstraint, type SketchConstraintKind, type SketchEntity } from '../src/schema/types';
 import type { SolverEntity } from '../src/contracts/solver';
 
 const P = (entity: string, point: 'self' | 'start' | 'end' | 'center' = 'self') => ({ entity, point });
+/** The solver relations of an offset (its helpers are checked where they matter). */
+const offsetParts = (...args: Parameters<typeof expandOffset>) => expandOffset(...args).constraints;
+
 const offset = (pairs: { original: string; copy: string; side: 1 | -1 }[], expr = '5 mm'): Extract<SketchConstraintKind, { kind: 'offset' }> => ({
   kind: 'offset',
   pairs,
@@ -51,8 +54,8 @@ describe('the offset expansion', () => {
     ]);
   });
 
-  it('an arc pair is concentric; its radius is the original radius plus the distance outwards (side -1); each free end is tied at the distance', () => {
-    // Original radius 5 (centre at the origin); the copy's own ends are free. Side -1 is outside: radius 5 + 5 = 10.
+  it('an arc pair is concentric; its radius follows the original by a helper along one ray; each free end is tied at the distance', () => {
+    // Original radius 5 (centre at the origin); the copy's own ends are free. The helpers are checked separately below.
     const entities: SolverEntity[] = [
       { id: 'c', kind: 'point', x: 0, y: 0 },
       { id: 'cc', kind: 'point', x: 0, y: 0 },
@@ -64,26 +67,30 @@ describe('the offset expansion', () => {
       { id: 'B', kind: 'arc', center: 'cc', start: 'bs', end: 'be' },
     ];
     const parts = offsetParts('off', offset([{ original: 'A', copy: 'B', side: -1 }]), entities, [], env);
-    expect(parts.map((p) => p.constraint)).toEqual([
-      { kind: 'concentric', a: 'A', b: 'B' },
-      { kind: 'radius', entity: 'B', value: 10 },
-      { kind: 'distance', a: { entity: 's', point: 'self' }, b: { entity: 'bs', point: 'self' }, value: 5 },
-      { kind: 'distance', a: { entity: 'e', point: 'self' }, b: { entity: 'be', point: 'self' }, value: 5 },
-    ]);
+    expect(parts.map((p) => p.constraint.kind)).toEqual(['concentric', 'horizontal', 'pointOnCurve', 'pointOnCurve', 'pointOnCurve', 'distance', 'pointOnCurve', 'pointOnCurve']);
+    expect(parts[1]!.constraint).toEqual({ kind: 'horizontal', line: 'off#0:L' });
+    expect(parts[5]!.constraint).toEqual({ kind: 'distance', a: { entity: 'off#0:A', point: 'self' }, b: { entity: 'off#0:B', point: 'self' }, value: 5 });
+    // Each free end lies on the ray from the centre through the original's end (no distance, which would be redundant).
+    expect(parts[6]!.constraint).toEqual({ kind: 'pointOnCurve', point: { entity: 'bs', point: 'self' }, curve: 'off#0:s' });
+    expect(parts[7]!.constraint).toEqual({ kind: 'pointOnCurve', point: { entity: 'be', point: 'self' }, curve: 'off#0:e' });
+    const helpers = expandOffset('off', offset([{ original: 'A', copy: 'B', side: -1 }]), entities, [], env).entities;
+    // A starts on the original at its angle 0 (x = 0 + 5), B on the copy (x = 0 + 5 too, before the solve).
+    expect(helpers.find((e) => e.id === 'off#0:A')).toEqual({ id: 'off#0:A', kind: 'point', x: 5, y: 0 });
+    expect(helpers.find((e) => e.id === 'off#0:L')).toEqual({ id: 'off#0:L', kind: 'line', start: 'c', end: 'off#0:A' });
   });
 
-  it('a circle pair is concentric with the radius less the distance inside (side 1): radius 8 - 5 = 3', () => {
+  it('a circle pair is concentric, and its radius follows through the same helper (side 1, value 5, stored radius 8)', () => {
     const entities: SolverEntity[] = [
       { id: 'c', kind: 'point', x: 0, y: 0 },
       { id: 'cc', kind: 'point', x: 0, y: 0 },
       { id: 'O', kind: 'circle', center: 'c', radius: 8 },
-      { id: 'I', kind: 'circle', center: 'cc', radius: 8 },
+      { id: 'I', kind: 'circle', center: 'cc', radius: 3 },
     ];
     const parts = offsetParts('off', offset([{ original: 'O', copy: 'I', side: 1 }]), entities, [], env);
-    expect(parts.map((p) => p.constraint)).toEqual([
-      { kind: 'concentric', a: 'O', b: 'I' },
-      { kind: 'radius', entity: 'I', value: 3 },
-    ]);
+    expect(parts.map((p) => p.constraint.kind)).toEqual(['concentric', 'horizontal', 'pointOnCurve', 'pointOnCurve', 'pointOnCurve', 'distance']);
+    expect(parts[5]!.constraint).toEqual({ kind: 'distance', a: { entity: 'off#0:A', point: 'self' }, b: { entity: 'off#0:B', point: 'self' }, value: 5 });
+    // No stored-radius relation: the copy's radius is not a number in the request.
+    expect(parts.some((p) => p.constraint.kind === 'radius')).toBe(false);
   });
 
   it('a pair whose copy is not in the sketch is skipped; a pair of a line and an arc is skipped too', () => {
