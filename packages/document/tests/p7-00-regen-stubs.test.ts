@@ -41,15 +41,6 @@ describe('P7-00 regeneration stubs: each kind fails as not built yet, in its own
 });
 
 describe('P7-00 regeneration stubs: what comes after a stub, and what was shown before it', () => {
-  it('a delete part of a body from a failed import is blocked, and says which feature it waits for', async () => {
-    const { regen } = fresh();
-    // An import stub makes a body, so a delete part of that body waits for the import (a thread stub makes no body).
-    const doc = withFeatures(example('f13'), { id: 'd1', name: 'Delete body 1', kind: 'deleteBody', suppressed: false, bodies: ['f13'] });
-    const run = await regen.regenerate(doc, { generation: 1 });
-    expect(run.current.features.get('f13')).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET' });
-    expect(run.current.features.get('d1')).toEqual({ state: 'blocked', because: ['f:f13'] });
-  });
-
   it('the last valid model stays on screen while the failed feature is shown in the tree', async () => {
     const { regen } = fresh();
     const good = await regen.regenerate(sampleDocument(), { generation: 1 });

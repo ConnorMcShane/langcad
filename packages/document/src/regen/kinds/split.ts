@@ -5,7 +5,7 @@
 // they are named by this feature.
 import type { Id, SplitFeature } from '../../schema/types';
 import { isKernelFailure, type PlaneFrame, type ProfileCurve, type ProfileRegion, type V2, type V3 } from '../../contracts/kernel';
-import { booleanStep, fail, outputOf, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
+import { booleanStep, fail, outputOf, refuseUnsewn, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
 import { planeSpotOf } from '../plane-spot';
 import { yDirOf } from '../frames';
 import { bodyMissing, nameOf } from '../body-missing';
@@ -41,8 +41,10 @@ function squareRegion(u0: number, v0: number, h: number): ProfileRegion {
 
 export async function evalSplit(f: SplitFeature, ctx: EvalContext): Promise<Outcome> {
   const owner = `split "${f.name}"`;
-  const target = ctx.bodyFor(f.target);
-  if (!target) throw bodyMissing(ctx, f.id, f.target, `${owner}: the body to split is not in the model any more (${f.target})`);
+  const found = ctx.bodyFor(f.target);
+  if (!found) throw bodyMissing(ctx, f.id, f.target, `${owner}: the body to split is not in the model any more (${f.target})`);
+  // A mesh that does not close cannot be cut: the split is refused in words, as a join or cut is.
+  const target = refuseUnsewn(found, `The split of "${f.name}"`);
   const targetName = nameOf(ctx, f.target);
   const spot = planeSpotOf(f.plane, ctx, owner, f.id);
   const n = spot.normal;

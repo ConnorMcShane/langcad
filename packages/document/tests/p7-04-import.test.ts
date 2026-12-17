@@ -189,3 +189,45 @@ describe('Import: sewn meshes behave as solids', () => {
     expect(newKeys.some((k) => oldKeys.has(k))).toBe(false);
   });
 });
+
+describe('Import: delete part and split of an imported body, and unsewn meshes in a split', () => {
+  const XY = { kind: 'origin' as const, plane: 'XY' as const };
+  const mid: Feature = { id: 'mid', name: 'Mid plane', kind: 'referencePlane', suppressed: false, spec: { method: 'offset', base: XY, distance: { expr: '5 mm' } } } as Feature;
+  const split = (target: string, id = 'sp'): Feature => ({ id, name: 'Split 1', kind: 'split', suppressed: false, target, plane: { kind: 'referencePlane', featureId: 'mid' }, keep: 'both', flip: false } as Feature);
+
+  it('a split of a sewn imported cube makes two bodies, one on each side of the plane', async () => {
+    const cube = cubeStl(10);
+    const store = blobStore([cube]);
+    const doc = docWith([importFeature('imp', 'cube.stl', 'stl', 'mm', cube), mid, split('imp')]);
+    const r = await run(newRegen(), doc, store.source);
+    expect(r.current.features.get('sp')).toEqual({ state: 'ok' });
+    expect(r.current.bodies.get('imp')!.bounds.max[2]).toBeCloseTo(5, 6);
+    expect(r.current.bodies.get('sp')!.bounds.min[2]).toBeCloseTo(5, 6);
+  });
+
+  it('a split of an open STL is refused in words, with the reason in its own feature', async () => {
+    const open = cubeStl(10, [0, 0, 0], true);
+    const store = blobStore([open]);
+    const doc = docWith([importFeature('open', 'open.stl', 'stl', 'mm', open), mid, split('open')]);
+    const r = await run(newRegen(), doc, store.source);
+    const sp = r.current.features.get('sp') as { state: string; code?: string; message?: string };
+    expect(sp).toMatchObject({ state: 'error', code: 'UNSEWN_MESH' });
+    expect(sp.message).toMatch(/The split of "Split 1" needs a closed solid/);
+  });
+
+  it('deleting an imported body removes it, and a split of that body after the delete is refused by name', async () => {
+    const cube = cubeStl(10);
+    const store = blobStore([cube]);
+    const del: Feature = { id: 'del', name: 'Delete part 1', kind: 'deleteBody', suppressed: false, bodies: ['imp'] } as Feature;
+    const doc = docWith([importFeature('imp', 'cube.stl', 'stl', 'mm', cube), del]);
+    const r = await run(newRegen(), doc, store.source);
+    expect(r.current.bodies.has('imp')).toBe(false);
+    expect(r.current.features.get('del')).toEqual({ state: 'ok' });
+
+    const doc2 = docWith([importFeature('imp', 'cube.stl', 'stl', 'mm', cube), del, mid, split('imp')]);
+    const r2 = await run(newRegen(), doc2, store.source);
+    const sp = r2.current.features.get('sp') as { state: string; code?: string; message?: string };
+    expect(sp).toMatchObject({ state: 'error', code: 'BODY_DELETED' });
+    expect(sp.message).toContain('"Delete part 1" deleted it');
+  });
+});

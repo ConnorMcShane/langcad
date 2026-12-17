@@ -24,6 +24,7 @@ const WORDS: Readonly<Record<string, string>> = {
   INVALID_RESULT: 'The result would not be a closed solid, so it was not kept.',
   TESSELLATION_FAILED: 'The shape could not be drawn. Try again, or simplify the shape.',
   IMPORT_FAILED: 'The file could not be read. Check that it is a valid STEP or STL file.',
+  IMPORT_TOO_LARGE: 'The file is too large to import. Export a smaller file, or split the model into parts, and import it again.',
   EXPORT_FAILED: 'The file could not be written. Check the export options.',
   CANCELLED: 'The step was cancelled before it finished.',
   WORKER_CRASHED: 'The modelling worker stopped. The model is unchanged; try the step again.',
