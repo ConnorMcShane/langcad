@@ -5,6 +5,7 @@
 import { EditError } from '../core/diagnostics';
 import { buildGraph, directDependents, findCycles, featureReferences } from '../graph/graph';
 import { parameterCycle, parameterNameIssue } from '../params/parameters';
+import { kindProblems } from '../schema/kinds';
 import type { Feature, Id, ModelDocument, Parameter, PlaneRef, ProfileRef } from '../schema/types';
 
 function indexOf(doc: ModelDocument, id: Id): number {
@@ -39,8 +40,15 @@ export function assertReferencesEarlier(doc: ModelDocument): void {
   }
 }
 
+/** Refuses a feature of a new kind whose stored form is not valid, with the problems in plain words. */
+function assertFeatureValid(f: Feature): void {
+  const problems = kindProblems(f);
+  if (problems.length > 0) throw new EditError('INVALID_FEATURE', problems.join(' '));
+}
+
 export function addFeature(doc: ModelDocument, feature: Feature, index?: number): ModelDocument {
   if (doc.features.some((f) => f.id === feature.id)) throw new EditError('DUPLICATE_ID', `feature ${feature.id} already exists`);
+  assertFeatureValid(feature);
   const at = index ?? doc.features.length;
   if (!Number.isInteger(at) || at < 0 || at > doc.features.length) throw new EditError('BAD_INDEX', `index ${at} is out of range`);
   const next = { ...doc, features: [...doc.features.slice(0, at), feature, ...doc.features.slice(at)] };
@@ -56,6 +64,7 @@ export function editFeature(doc: ModelDocument, id: Id, change: (f: Feature) => 
   const after = change(before);
   if (after.id !== id) throw new EditError('ID_CHANGED', 'a feature keeps its id');
   if (after.kind !== before.kind) throw new EditError('KIND_CHANGED', 'a feature keeps its kind');
+  assertFeatureValid(after);
   const next = { ...doc, features: doc.features.map((f, j) => (j === i ? after : f)) };
   assertAcyclic(next);
   assertReferencesEarlier(next);
@@ -168,7 +177,7 @@ export function setProfiles(doc: ModelDocument, featureId: Id, profiles: readonl
     if (!sketch || sketch.kind !== 'sketch') throw new EditError('NOT_A_SKETCH', `${p.sketchId} is not a sketch`);
   }
   return editFeature(doc, featureId, (f) => {
-    if (f.kind !== 'extrude' && f.kind !== 'revolve') throw new EditError('NO_PROFILES', `${f.id} has no profile`);
+    if (f.kind !== 'extrude' && f.kind !== 'revolve' && f.kind !== 'sweep' && f.kind !== 'loft') throw new EditError('NO_PROFILES', `${f.id} has no profile`);
     return { ...f, profiles: profiles.map((p) => ({ sketchId: p.sketchId, outer: [...p.outer], holes: p.holes.map((h) => [...h]) })) };
   });
 }

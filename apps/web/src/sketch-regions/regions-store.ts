@@ -5,6 +5,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Id } from '../sketch/model/types';
 import type { ModellingState } from '../modelling/modelling-controller';
 import { buildDisplaySketch, type DisplaySketch, type DisplayRegion } from './finished-sketch';
+import type { CurveTarget } from './curve-pick';
 
 /** A region of a sketch chosen for a feature. Keys are the document's region keys. */
 export interface ChosenRegion {
@@ -20,6 +21,15 @@ export interface RegionPick {
   readonly active: boolean;
   readonly chosen: readonly ChosenRegion[];
   readonly toggle: ((sketchId: Id, key: string) => void) | null;
+}
+
+/**
+ * The path pick (P7-02b): while a dialog takes a sweep path, a click on a sketch curve or a helix calls `toggle` with what
+ * it hit. Off when `toggle` is null.
+ */
+export interface CurvePick {
+  readonly active: boolean;
+  readonly toggle: ((target: CurveTarget) => void) | null;
 }
 
 export interface Hover {
@@ -40,10 +50,12 @@ export interface RegionsState {
   /** The sketch whose row is selected, if any. */
   readonly selectedSketch: Id | null;
   readonly pick: RegionPick;
+  readonly curvePick: CurvePick;
   toggleHidden(id: Id): void;
   setHover(h: Hover | null): void;
   setSelectedSketch(id: Id | null): void;
   setPick(p: Partial<RegionPick>): void;
+  setCurvePick(p: CurvePick): void;
 }
 
 export type RegionsStore = StoreApi<RegionsState>;
@@ -56,6 +68,7 @@ export function createRegionsStore(): RegionsStore {
     hover: null,
     selectedSketch: null,
     pick: { active: false, chosen: [], toggle: null },
+    curvePick: { active: false, toggle: null },
     toggleHidden: (id) =>
       set((s) => {
         const next = new Set(s.hidden);
@@ -67,6 +80,7 @@ export function createRegionsStore(): RegionsStore {
       set((s) => (sameHover(s.hover, h) ? s : { hover: h })),
     setSelectedSketch: (id) => set((s) => (s.selectedSketch === id ? s : { selectedSketch: id })),
     setPick: (p) => set((s) => ({ pick: { ...s.pick, ...p } })),
+    setCurvePick: (p) => set({ curvePick: p }),
   }));
 }
 

@@ -11,6 +11,7 @@ import { KernelSession } from '../../../kernel/src/session';
 import type { TessellationResult } from '../../../kernel/src/types';
 import type {
   Bounds,
+  SweepPathSpec,
   GeometryKernel,
   KernelCapabilities,
   KernelOp,
@@ -150,6 +151,34 @@ export class RealKernel implements GeometryKernel {
           await this.release(profile.shape);
         }
       }
+      case 'sweep': {
+        // One region along one path. The profile and the path are temporaries, released after the sweep.
+        const profile = await this.session.run({ op: 'profileFace', profile: profileOf(op.frame, op.region, 0) } as never, []);
+        let path: ShapeToken | undefined;
+        try {
+          path = (await this.session.run(pathOpOf(op.path) as never, [])).shape;
+          const twist = op.twist !== undefined && op.twist !== 0 ? { twist: op.twist } : {};
+          const r = await this.session.run({ op: 'sweep', orientation: op.orientation, corner: op.corner, ...twist } as never, [profile.shape, path]);
+          return this.wrap(r);
+        } finally {
+          if (path !== undefined) await this.release(path);
+          await this.release(profile.shape);
+        }
+      }
+      case 'loft': {
+        // One face per section, released after the loft.
+        const faces: ShapeToken[] = [];
+        try {
+          for (const sec of op.sections) {
+            const f = await this.session.run({ op: 'profileFace', profile: profileOf(sec.frame, sec.region, 0) } as never, []);
+            faces.push(f.shape);
+          }
+          const endPoint = op.apex ? { endPoint: [...op.apex] } : {};
+          return this.wrap(await this.session.run({ op: 'loft', ruled: op.ruled, ...endPoint } as never, faces));
+        } finally {
+          for (const t of faces) await this.release(t);
+        }
+      }
       case 'boolean':
         return this.wrap(await this.session.run((op.kind === 'fuse' ? { op: 'fuse', unify: op.unify } : { op: op.kind }) as never, inputs));
       case 'fillet':
@@ -228,6 +257,23 @@ function tessellatedBodyOf(t: TessellationResult): TessellatedBody {
     vertices.push({ index: v, position: [t.vertexPositions[3 * v]!, t.vertexPositions[3 * v + 1]!, t.vertexPositions[3 * v + 2]!] as V3 });
   }
   return { faces, edges, vertices };
+}
+
+/** The kernel operation that makes a sweep path: a chain of pieces, or a helix. */
+function pathOpOf(p: SweepPathSpec): Record<string, unknown> {
+  if (p.kind === 'helix') {
+    const endRadius = p.endRadius !== undefined ? { endRadius: p.endRadius } : {};
+    return { op: 'helix', origin: [...p.origin], axis: [...p.axis], pitch: p.pitch, turns: p.turns, radius: p.radius, ...endRadius, hand: p.hand };
+  }
+  return {
+    op: 'path',
+    start: [...p.start],
+    segments: p.segments.map((g) => {
+      if (g.kind === 'line') return { kind: 'line', to: [...g.to], label: g.label };
+      if (g.kind === 'arc') return { kind: 'arc', via: [...g.via], to: [...g.to], label: g.label };
+      return { kind: 'spline', through: g.through.map((q) => [...q]), label: g.label };
+    }),
+  };
 }
 
 function addr(a: SubshapeAddr): SubshapeAddr {

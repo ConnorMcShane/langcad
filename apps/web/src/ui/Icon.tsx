@@ -5,6 +5,11 @@ export type IconName =
   | 'hole'
   | 'pattern'
   | 'boolean'
+  | 'sweep'
+  | 'loft'
+  | 'helix'
+  | 'split'
+  | 'delete-part'
   | 'mirror'
   | 'measure'
   | 'face'
@@ -104,6 +109,43 @@ const PATHS: Record<IconName, ReactElement> = {
     <>
       <circle cx="5.8" cy="8" r="4" />
       <circle cx="10.2" cy="8" r="4" strokeDasharray="1.4 1.2" />
+    </>
+  ),
+  // A sweep: a profile at one end, carried along a curved path.
+  sweep: (
+    <>
+      <rect x="1.2" y="10.2" width="3.2" height="3.2" rx="0.4" />
+      <path d="M4.8 11.8 C 8.5 11.8 7.5 4 14.2 4.2" />
+    </>
+  ),
+  // A loft: two sections, joined by lines that run between them.
+  loft: (
+    <>
+      <rect x="1.2" y="9.6" width="4" height="4" rx="0.4" />
+      <ellipse cx="11.6" cy="4.6" rx="2.8" ry="1.9" />
+      <path d="M5.2 9.6 L9 6.5 M5.2 13.6 L9 6.5" strokeDasharray="1.3 1.1" />
+    </>
+  ),
+  // A helix: a coil seen from the side, with its turns.
+  helix: (
+    <>
+      <path d="M2 4 Q5 1.5 8 4 T14 4" />
+      <path d="M2 8 Q5 5.5 8 8 T14 8" />
+      <path d="M2 12 Q5 9.5 8 12 T14 12" />
+    </>
+  ),
+  // A split: one body with a dashed cut across it.
+  split: (
+    <>
+      <rect x="2" y="3" width="12" height="10" rx="0.8" />
+      <line x1="8" y1="1.5" x2="8" y2="14.5" strokeDasharray="1.6 1.4" />
+    </>
+  ),
+  // Delete part: a body with a minus sign.
+  'delete-part': (
+    <>
+      <rect x="2" y="3" width="12" height="10" rx="0.8" />
+      <line x1="5" y1="8" x2="11" y2="8" />
     </>
   ),
   // A pattern: one shape, repeated along a line.

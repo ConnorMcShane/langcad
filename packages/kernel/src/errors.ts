@@ -37,6 +37,15 @@ export const KERNEL_REASONS = [
   'IMPORT_FAILED',
   'EXPORT_FAILED',
   'UNSUPPORTED_OPERATION',
+  /** A path whose edges meet another edge of itself, fold back, or close on its start. */
+  'SELF_INTERSECTING_PATH',
+  /** A bend of the path has a smaller radius than the profile is wide: the inner side would fold through itself. */
+  'BEND_TOO_TIGHT',
+  /** Two profiles swept along one path would share volume. */
+  'OVERLAPPING_PROFILES',
+  'SWEEP_FAILED',
+  'LOFT_FAILED',
+  'THREAD_FAILED',
   'CANCELLED',
   'WORKER_CRASHED',
   'UNKNOWN_TOKEN',
@@ -51,6 +60,12 @@ const CODE_OF_REASON: Readonly<Record<KernelReason, KernelErrorCode>> = {
   SELF_INTERSECTING_PROFILE: 'INVALID_INPUT',
   INVALID_PROFILE: 'INVALID_INPUT',
   UNSUPPORTED_OPERATION: 'INVALID_INPUT',
+  SELF_INTERSECTING_PATH: 'INVALID_INPUT',
+  BEND_TOO_TIGHT: 'INVALID_INPUT',
+  OVERLAPPING_PROFILES: 'INVALID_INPUT',
+  SWEEP_FAILED: 'FAILED_OPERATION',
+  LOFT_FAILED: 'FAILED_OPERATION',
+  THREAD_FAILED: 'FAILED_OPERATION',
   CONSTRUCTION_FAILED: 'FAILED_OPERATION',
   FILLET_FAILED: 'FAILED_OPERATION',
   CHAMFER_FAILED: 'FAILED_OPERATION',
@@ -155,6 +170,12 @@ export const LIKELY_CAUSE: Readonly<Record<string, string>> = {
   exportStl: 'The shape is empty, or it has no triangulation at this deflection.',
   history: 'An operation produced an edge or face the history could not match to its inputs.',
   measure: 'The body has no usable geometry, usually because an earlier operation produced an empty result.',
+  path: 'The segments do not form one open chain: a point is repeated, a segment has no length, or the path closes on its start.',
+  sweep:
+    'The profile is not on the path start, the path folds back or meets itself, a bend is tighter than the profile is wide, or the profile lies along the path. Move the profile onto the start, reduce the profile or open the bend.',
+  loft: 'The sections differ in count or do not lie in separate planes, or an apex lies in the plane of its neighbouring section. Check the section order and planes.',
+  helix: 'The pitch, turns or radius is not a usable size, or the end radius would be zero.',
+  thread: 'The diameter, pitch and length do not give a usable ISO profile: the pitch is too large for the diameter, or the clearance is larger than the crest.',
 };
 
 /** Cause for a value that is missing, not finite, or outside the range the kernel builds. */

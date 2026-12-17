@@ -1,8 +1,11 @@
 // Parts: the resulting solids, under the features, collapsible. Each row has a show and hide toggle. Hidden parts are not
 // drawn and cannot be picked. Selecting a part's name selects the whole part in the viewport.
 
+import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { modelling } from '../../modelling/runtime';
+import { isEditableTarget } from '../../commands/keyboard';
+import { ContextMenu } from '../../ui/ContextMenu';
 import { partNameFor } from './part-name';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
@@ -19,6 +22,21 @@ export function BodiesSection({ filter = '' }: { filter?: string }) {
   const preview = useStore(modelling.store, (s) => s.preview);
   const nameOf = partNameFor(doc, preview?.document ?? null);
   const shown = query === '' ? ids : ids.filter((id) => nameOf(id).toLowerCase().includes(query) || 'part'.includes(query));
+  // A right click on a part opens its menu: Delete part is the one item (P7-01).
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+
+  // The Delete key deletes the selected parts, when the selection is only parts and the key is not typed into a field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Delete' || isEditableTarget(e.target)) return;
+      const bodyIds = selection.filter((s) => s.kind === 'body').map((s) => s.bodyId);
+      if (bodyIds.length === 0 || bodyIds.length !== selection.length) return;
+      e.preventDefault();
+      void modelling.deletePart(bodyIds);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selection]);
 
   return (
     <section className="bodies-section" aria-label="Parts">
@@ -48,7 +66,15 @@ export function BodiesSection({ filter = '' }: { filter?: string }) {
                 const visible = !hidden.includes(id);
                 const selected = selection.some((s) => s.kind === 'body' && s.bodyId === id);
                 return (
-                  <li key={id} className={`body-row ${selected ? 'is-selected' : ''}`} data-testid={`body-row-${id}`}>
+                  <li
+                    key={id}
+                    className={`body-row ${selected ? 'is-selected' : ''}`}
+                    data-testid={`body-row-${id}`}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setMenu({ id, x: e.clientX, y: e.clientY });
+                    }}
+                  >
                     <ToolButton
                       label={visible ? `Hide ${nameOf(id)}` : `Show ${nameOf(id)}`}
                       pressed={!visible}
@@ -75,6 +101,15 @@ export function BodiesSection({ filter = '' }: { filter?: string }) {
             </ul>
           )}
         </div>
+      ) : null}
+      {menu ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          label={`${nameOf(menu.id)} actions`}
+          items={[{ label: 'Delete part', testId: 'part-menu-delete', onSelect: () => void modelling.deletePart([menu.id]) }]}
+          onClose={() => setMenu(null)}
+        />
       ) : null}
     </section>
   );

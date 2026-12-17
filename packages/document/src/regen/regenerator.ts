@@ -39,6 +39,7 @@ import { LruCache, TokenLedger } from './cache';
 import { type EvalContext, type FeatureOutput, type Outcome, TRANSIENT_FEATURE_CODES, evaluateActive, passThrough, toState } from './features';
 import { evaluateParameters, type ParameterValues } from './parameter-values';
 import type { BodyState, FeatureState, RegenResult, RegenRun, SketchOutput } from './types';
+import type { HelixCurve } from './kinds/helix';
 
 export interface RegenOptions {
   readonly generation: number;
@@ -259,6 +260,7 @@ export class Regenerator {
       bodies: new Map(),
       sketches: new Map(),
       planes: new Map(),
+      helices: new Map(),
       cycles: [],
       stats: { dirty: 0, evaluated: 0, reused: 0, kernelCalls: 0, solverCalls: 0, recomputed: [] },
     };
@@ -425,6 +427,8 @@ export class Regenerator {
       if (written !== undefined) finalWriters.set(written, f.id);
       if (createsBody(f)) finalWriters.set(f.id, f.id);
       if (f.kind === 'boolean' && !f.keepTools) for (const t of f.tools) finalWriters.delete(t);
+      // A delete that failed or is blocked removed nothing, as a refused combine changes nothing.
+      if (f.kind === 'deleteBody' && !f.suppressed && entries.get(f.id)?.out !== undefined) for (const b of f.bodies) finalWriters.delete(b);
     }
     const bodies = new Map<Id, BodyState>();
     for (const [body, writer] of finalWriters) {
@@ -436,12 +440,14 @@ export class Regenerator {
     const outputs = new Map<Id, { bodies: Id[] }>();
     const sketches = new Map<Id, SketchOutput>();
     const planes = new Map<Id, PlaneFrame>();
+    const helices = new Map<Id, HelixCurve>();
     for (const [id, e] of entries) {
       states.set(id, e.state);
       if (e.out) {
         outputs.set(id, { bodies: [...e.out.bodies.keys()] });
         if (e.out.sketch) sketches.set(id, e.out.sketch);
         if (e.out.frame) planes.set(id, e.out.frame);
+        if (e.out.helix) helices.set(id, e.out.helix);
       }
     }
     const paramIssues = new Map(pv.issues);
@@ -466,6 +472,7 @@ export class Regenerator {
       bodies,
       sketches,
       planes,
+      helices,
       cycles,
       stats,
     };
@@ -574,7 +581,10 @@ export class Regenerator {
         // feature before it left it.
         const at = doc.features.findIndex((g) => g.id === f.id);
         for (let i = (at < 0 ? doc.features.length : at) - 1; i >= 0; i--) {
-          const body = entries.get(doc.features[i]!.id)?.out?.bodies.get(bodyId);
+          const prior = doc.features[i]!;
+          // A delete part before this feature removed the body: an earlier writer does not bring it back.
+          if (prior.kind === 'deleteBody' && !prior.suppressed && prior.bodies.includes(bodyId) && entries.get(prior.id)?.out !== undefined) return undefined;
+          const body = entries.get(prior.id)?.out?.bodies.get(bodyId);
           if (body) return body;
         }
         return undefined;

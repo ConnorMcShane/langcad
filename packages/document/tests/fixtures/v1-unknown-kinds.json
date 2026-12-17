@@ -12,7 +12,7 @@
     "displayLengthUnit": "mm",
     "parameters": [],
     "features": [
-      { "id": "x1", "name": "Loft 1", "kind": "loft", "suppressed": false, "sections": [1, 2], "guide": { "curves": ["c1"] } }
+      { "id": "x1", "name": "Spin 1", "kind": "spin", "suppressed": false, "sections": [1, 2], "guide": { "curves": ["c1"] } }
     ],
     "rollbackFeatureId": null,
     "bodies": [],

@@ -119,6 +119,11 @@ export class Kernel {
     return this.#occt.liveHandles;
   }
 
+  /** The library adapter, for the operation modules (sweep, loft, thread). Not exported from the package. */
+  get occt(): OcctAdapter {
+    return this.#occt;
+  }
+
   dispose(): void {
     this.#occt.dispose();
   }
@@ -319,10 +324,14 @@ export class Kernel {
 
   // ---- booleans, edge features, shell -------------------------------------------------------
 
-  boolean(op: 'fuse' | 'cut' | 'intersect', a: Handle, b: Handle, s: Scope, unify = true): BodyResult {
+  /**
+   * A boolean of two bodies. `keep` false leaves the result owned by the scope (an intermediate of a larger operation).
+   * `unify` (a join of kept results only) merges the faces the join leaves in one plane.
+   */
+  boolean(op: 'fuse' | 'cut' | 'intersect', a: Handle, b: Handle, s: Scope, keep = true, unify = true): BodyResult {
     const raw = this.#occt.boolean(op, a, b);
-    const body = this.#finishBody(raw, [a, b], op, s, 'boolean');
-    if (op !== 'fuse' || !unify) return body;
+    const body = this.#finishBody(raw, [a, b], op, s, 'boolean', keep);
+    if (op !== 'fuse' || !unify || !keep) return body;
     // A join leaves the faces of the two bodies that lie in one plane as separate faces. Unify them (OCCT's
     // unifySameDomain, with its history), and compose the two histories so each original face maps to the merged one.
     const unified = this.#finishBody(this.#occt.unifyWithHistory(body.body), [body.body], 'unify', s, 'unify');
@@ -569,11 +578,11 @@ export class Kernel {
     });
   }
 
-  #finishBody(raw: RawEvolution, inputs: Handle[], operation: keyof typeof EMPTY_RESULT_REASON, s: Scope, feature: string): BodyResult {
-    return this.#finishBodyRaw(raw, inputs, operation, s, feature);
+  #finishBody(raw: RawEvolution, inputs: Handle[], operation: keyof typeof EMPTY_RESULT_REASON, s: Scope, feature: string, keep = true): BodyResult {
+    return this.#finishBodyRaw(raw, inputs, operation, s, feature, keep);
   }
 
-  #finishBodyRaw(raw: RawEvolution, inputs: Handle[], operation: keyof typeof EMPTY_RESULT_REASON, s: Scope, feature: string): BodyResult {
+  #finishBodyRaw(raw: RawEvolution, inputs: Handle[], operation: keyof typeof EMPTY_RESULT_REASON, s: Scope, feature: string, keep = true): BodyResult {
     s.own(raw.result);
     // Booleans and edge features return a compound around one solid. Hand out the solid, and remap history.
     const unwrapped = this.#unwrapSingleSolid(raw.result, s);
@@ -598,7 +607,7 @@ export class Kernel {
         message: `${decoded.unaccounted.length} input sub-shape(s) have no history relation after ${operation}`,
       });
     }
-    return { body: s.keep(unwrapped.body), history: decoded.mappings };
+    return { body: keep ? s.keep(unwrapped.body) : unwrapped.body, history: decoded.mappings };
   }
 
   /** If `result` is a compound holding exactly one solid, return that solid and the position maps for it. */

@@ -99,6 +99,7 @@ function mirrorTool(): PartTool {
 /** A combine joins, subtracts or intersects bodies: one split button, three methods. */
 function combineTool(): PartTool {
   const open = (op: CombineOp) => () => openFeatureDialog({ mode: 'create', kind: 'boolean', method: op }, pickKindOf('boolean'));
+  const openSplit = () => openFeatureDialog({ mode: 'create', kind: 'split' }, pickKindOf('split'));
   return {
     id: 'boolean',
     label: 'New combine',
@@ -114,6 +115,7 @@ function combineTool(): PartTool {
       { id: 'union', label: 'Join', help: 'The main body and the tool bodies become one body.', testId: 'new-combine-join', run: open('union'), keywords: ['union', 'merge', 'add', 'unite', 'join', 'boolean', 'bodies'] },
       { id: 'subtract', label: 'Subtract', help: 'The tool bodies are cut out of the main body.', testId: 'new-combine-subtract', run: open('subtract'), keywords: ['cut', 'remove', 'minus', 'hole', 'subtract', 'boolean', 'bodies'] },
       { id: 'intersect', label: 'Intersect', help: 'Only the volume the main body and the tool bodies share is kept.', testId: 'new-combine-intersect', run: open('intersect'), keywords: ['common', 'overlap', 'shared', 'intersect', 'boolean', 'bodies'] },
+      { id: 'split', label: 'Split', help: 'Cut a body in two with a plane, or keep one side of it.', testId: 'new-combine-split', run: openSplit, keywords: ['split', 'cut', 'divide', 'half', 'halve', 'slice', 'section', 'plane', 'two', 'sides'] },
     ],
   };
 }
@@ -135,6 +137,28 @@ function patternTool(): PartTool {
     methods: [
       { id: 'linear', label: 'Linear pattern', help: 'Copies in a row: a count and a spacing along a direction.', testId: 'new-pattern-linear', run: open('linear'), keywords: ['row', 'line', 'linear', 'spacing', 'repeat', 'array', 'copies'] },
       { id: 'circular', label: 'Circular pattern', help: 'Copies around an axis: a count and an angle, or a full circle.', testId: 'new-pattern-circular', run: open('circular'), keywords: ['circle', 'around', 'polar', 'circular', 'radial', 'repeat', 'array', 'copies'] },
+    ],
+  };
+}
+
+/** Sweep, with Loft and Helix in its dropdown: the three that make a curve or a solid along a path (P7-02). */
+function sweepTool(): PartTool {
+  const open = (kind: 'sweep' | 'loft' | 'helix') => () => openFeatureDialog({ mode: 'create', kind }, pickKindOf(kind));
+  return {
+    id: 'sweep',
+    label: 'New sweep',
+    text: 'Sweep',
+    icon: 'sweep',
+    group: 'features',
+    testId: 'new-sweep',
+    keywords: ['pipe', 'tube', 'profile', 'rail', 'follow', 'spring', 'coil', 'thread', 'loft', 'helix'],
+    help: 'Carry a sketch profile along a path of sketch curves or a helix, or loft between sketch profiles in order.',
+    disabled: (s) => s.locked || s.busy,
+    run: open('sweep'),
+    methods: [
+      { id: 'sweep', label: 'Sweep', help: 'A closed profile carried along a path: sketch curves in order, or a helix.', testId: 'new-sweep-sweep', run: open('sweep'), keywords: ['pipe', 'tube', 'follow', 'profile', 'rail'] },
+      { id: 'loft', label: 'Loft', help: 'A solid through two or more profiles, in order: smooth or ruled, with an optional end point.', testId: 'new-loft', run: open('loft'), keywords: ['blend', 'transition', 'sections', 'between', 'profiles', 'taper'] },
+      { id: 'helix', label: 'Helix', help: 'A helix curve for a sweep path: a radius, a pitch, turns or a height, and a hand.', testId: 'new-helix', run: open('helix'), keywords: ['spring', 'coil', 'screw', 'spiral', 'thread', 'curve'] },
     ],
   };
 }
@@ -214,6 +238,7 @@ export function partTools(): readonly PartTool[] {
     },
     featureTool('extrude', 'Extrude', 'Extrude a closed sketch region into a body, or add it to one.', ['cut', 'boss', 'pad', 'push', 'pull', 'solid', 'prism']),
     featureTool('revolve', 'Revolve', 'Turn a closed sketch region around a line of its sketch.', ['lathe', 'spin', 'turn', 'rotate', 'axis']),
+    sweepTool(),
     featureTool('hole', 'Hole', 'Drill holes at sketch points: simple, counterbored or countersunk, from a screw size or a diameter.', ['drill', 'bore', 'counterbore', 'countersink', 'tap', 'screw']),
     patternTool(),
     mirrorTool(),

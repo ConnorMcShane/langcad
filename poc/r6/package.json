@@ -1,0 +1,21 @@
+{
+  "name": "r6-00-sweep-loft-thread-import-research",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "R6-00 research: sweep, loft, helix, threads and STEP/STL/3MF import, measured in Node with the pinned occt-wasm",
+  "scripts": {
+    "sweep": "node scripts/sweep.mjs",
+    "loft": "node scripts/loft.mjs",
+    "helix": "node scripts/helix.mjs",
+    "thread": "node scripts/thread.mjs",
+    "import": "node scripts/import.mjs",
+    "gen5mb": "node scripts/gen-5mb.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "occt-wasm": "5.27.0"
+  }
+}

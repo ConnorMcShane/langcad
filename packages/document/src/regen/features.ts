@@ -3,6 +3,7 @@
 // stores anything: caching, ordering and commits belong to the regenerator.
 
 import type { Span } from '../core/diagnostics';
+import { plainReason } from './kernel-words';
 import { ExpressionError, type Env, ANGLE, LENGTH, type Dimension, evaluateQuantity, readsNames } from '../expr';
 import { isKernelFailure, type Bounds, type BooleanKind, type KernelOp, type KernelResult, type PlaneFrame, type ProfileCurve, type ProfileRegion, type ShapeToken, type SubshapeAddr, type V3 } from '../contracts/kernel';
 import { describeConstraint, conflictSentence, technicalDetail, TIME_LIMIT_SENTENCE, TOO_SLOW_SENTENCE, SOLVER_STOPPED_SENTENCE, unsolvedSentence } from './sketch-messages';
@@ -13,6 +14,7 @@ import { evaluateParameters } from './parameter-values';
 import { curvesFromSolved, detectProfiles, regionKey, sortedUnique, type DetectedRegion, type DetectedLoop, type LoopPiece, type ProfileAnalysis, type ProfileIssue } from '../sketch/profiles';
 import { resolveRef, trackShape, type ResolveOptions, type TrackedShape } from '../provenance/provenance';
 import type {
+  BodyOperation,
   ChamferFeature,
   Feature,
   FilletFeature,
@@ -40,6 +42,16 @@ import { evalPattern } from './patterns';
 import { axisFromRef, trackedForRef } from './axis';
 import { moveFrame, rotation, unit } from './transforms';
 import { evalMirror } from './mirror';
+import { evalSplit } from './kinds/split';
+import { evalDeleteBody } from './kinds/delete-body';
+import { evalSweep } from './kinds/sweep';
+import { evalLoft } from './kinds/loft';
+import { evalHelix, type HelixCurve } from './kinds/helix';
+import { evalThread } from './kinds/thread';
+import { evalImport } from './kinds/import';
+import { toPlaneRange } from './kinds/extrude-to-plane';
+import { bodyMissing } from './body-missing';
+import { bodyFacts } from '../schema/kinds';
 import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
 
@@ -49,6 +61,8 @@ export interface FeatureOutput {
   /** Only reference planes publish a frame. Sketches publish one inside `sketch`. */
   readonly frame?: PlaneFrame;
   readonly sketch?: SketchOutput;
+  /** A helix publishes its curve (model coordinates), so the view can draw it and a sweep can follow it (P7-02). */
+  readonly helix?: HelixCurve;
 }
 
 export interface Outcome {
@@ -890,12 +904,12 @@ export interface Solid {
   readonly volume?: number;
 }
 
-function solidOf(featureId: Id, r: KernelResult, inputs: readonly TrackedShape[]): Solid {
+export function solidOf(featureId: Id, r: KernelResult, inputs: readonly TrackedShape[]): Solid {
   return { token: r.shape, tracked: trackShape(featureId, r, inputs), bounds: r.bounds, solids: r.solids, volume: r.volume };
 }
 
 /** One binary boolean step. Provenance is carried from both inputs into the result. */
-async function booleanStep(ctx: EvalContext, featureId: Id, kind: BooleanKind, a: Solid, b: Solid): Promise<Solid> {
+export async function booleanStep(ctx: EvalContext, featureId: Id, kind: BooleanKind, a: Solid, b: Solid): Promise<Solid> {
   const r = await ctx.kernel({ op: 'boolean', kind }, [a.token, b.token]);
   return solidOf(featureId, r, [a.tracked, b.tracked]);
 }
@@ -958,7 +972,7 @@ function noContact(a: Solid, b: Solid, name: string): unknown {
  * Sweeps every region of the profile in its own kernel operation, then joins the sweeps one by
  * one. A kernel step makes one region at a time (ADR-006).
  */
-async function sweepRegions(
+export async function sweepRegions(
   featureId: Id,
   regions: readonly ProfileRegion[],
   ctx: EvalContext,
@@ -975,13 +989,20 @@ async function sweepRegions(
 }
 
 /** Combines a newly created solid into the feature's body, or makes it a new body. */
-async function applyCreation(f: ExtrudeFeature | RevolveFeature, created: Solid, ctx: EvalContext): Promise<FeatureOutput> {
+/** The part of a creation feature that decides where its solid goes: a new body, or an operation on the target body. */
+export interface CreationFeature {
+  readonly id: Id;
+  readonly operation: BodyOperation;
+  readonly target?: Id;
+}
+
+export async function applyCreation(f: CreationFeature, created: Solid, ctx: EvalContext): Promise<FeatureOutput> {
   if (f.operation === 'newBody') {
     return outputOf([{ bodyId: f.id, token: created.token, sessionId: ctx.sessionId, tracked: created.tracked, bounds: created.bounds, solids: created.solids, volume: created.volume }]);
   }
   if (f.target === undefined) throw fail('NO_TARGET', `operation ${f.operation} needs a target body`);
   const target = ctx.bodyFor(f.target);
-  if (!target) throw fail('NO_TARGET_BODY', `body ${f.target} is not available`);
+  if (!target) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
   const kind: BooleanKind = f.operation === 'join' ? 'fuse' : f.operation === 'cut' ? 'cut' : 'intersect';
   const combined = await booleanStep(ctx, f.id, kind, target, created);
   return outputOf([{ bodyId: target.bodyId, token: combined.token, sessionId: ctx.sessionId, tracked: combined.tracked, bounds: combined.bounds, solids: combined.solids, volume: combined.volume }]);
@@ -1007,6 +1028,7 @@ export function extrudeRange(f: ExtrudeFeature, env: Env, frame: PlaneFrame, thr
   const dir = f.direction;
   const ext = f.extent;
   if (ext.kind === 'toFace') throw unsupported('extent to face');
+  if (ext.kind === 'toPlane') throw fail('BAD_EXTENT', 'up to a plane is measured by its own range, not by a distance');
   if (ext.kind === 'throughAll') {
     if (dir.kind !== 'oneSide') throw fail('BAD_EXTENT', 'through all needs a one-sided extrusion');
     if (throughBounds === undefined) throw fail('NO_TARGET_BODY', 'through all measures the target body, and there is none');
@@ -1075,7 +1097,8 @@ function targetBoundsOf(f: ExtrudeFeature | RevolveFeature, ctx: EvalContext): B
 
 export async function evalExtrude(f: ExtrudeFeature, ctx: EvalContext): Promise<Outcome> {
   const sel = selectProfiles(f.profiles, ctx);
-  const range = f.extent.kind === 'toFace' ? toFaceRange(f, ctx, sel.frame) : extrudeRange(f, ctx.values, sel.frame, targetBoundsOf(f, ctx));
+  const range =
+    f.extent.kind === 'toFace' ? toFaceRange(f, ctx, sel.frame) : f.extent.kind === 'toPlane' ? toPlaneRange(f, ctx, sel.frame) : extrudeRange(f, ctx.values, sel.frame, targetBoundsOf(f, ctx));
   const created = await sweepRegions(f.id, sel.regions, ctx, (region) => ({
     op: 'extrude',
     frame: sel.frame,
@@ -1165,12 +1188,23 @@ export function resolveAll(refs: readonly TopoRef[], tracked: TrackedShape, opti
     else issues.push({ ref: ref.key, state: 'lost' });
   }
   if (issues.length > 0) throw new FeatureFailure({ state: 'referenceIssue', issues });
+  // A face the kernel made without a creation label (a loft face whose span cannot be proved) has only its position in the
+  // kernel's list to name it by. That is a guess, so it is refused in words, never used.
+  for (const index of targets) {
+    const item = tracked.items.find((i) => i.kind === 'face' && i.index === index);
+    if (item && item.key.includes(UNLABELED)) {
+      throw fail('FACE_UNNAMED', 'this face cannot be named for sure, so a sketch or a fillet cannot use it. Pick another face, or a face of a sweep or an extrude.');
+    }
+  }
   return [...new Set(targets)].sort((a, b) => a - b);
 }
 
+/** The key part that marks a face the kernel gave no creation label (provenance.ts keys it "F/unlabeled:<index>"). */
+export const UNLABELED = '/unlabeled:';
+
 export async function evalEdgeOp(f: FilletFeature | ChamferFeature, ctx: EvalContext): Promise<Outcome> {
   const input = ctx.bodyFor(f.target);
-  if (!input) throw fail('NO_TARGET_BODY', `body ${f.target} is not available`);
+  if (!input) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
   const size = f.kind === 'fillet' ? positive(f.radius, LENGTH, ctx.values, 'radius') : positive(f.distance, LENGTH, ctx.values, 'distance');
   const edges: SubshapeAddr[] = resolveAll(f.edges, input.tracked, ctx.resolve).map((index) => ({ input: 0, kind: 'edge', index }));
   const op: KernelOp = f.kind === 'fillet' ? { op: 'fillet', radius: size, edges } : { op: 'chamfer', distance: size, edges };
@@ -1211,7 +1245,7 @@ function shellFailure(err: unknown, f: ShellFeature, tracked: TrackedShape): unk
 
 export async function evalShell(f: ShellFeature, ctx: EvalContext): Promise<Outcome> {
   const input = ctx.bodyFor(f.target);
-  if (!input) throw fail('NO_TARGET_BODY', `body ${f.target} is not available`);
+  if (!input) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
   if (f.direction !== 'inward') throw unsupported('outward shell');
   const thickness = positive(f.thickness, LENGTH, ctx.values, 'thickness');
   const openFaces: SubshapeAddr[] = resolveAll(f.openFaces, input.tracked, ctx.resolve).map((index) => ({ input: 0, kind: 'face', index }));
@@ -1224,14 +1258,14 @@ export async function evalShell(f: ShellFeature, ctx: EvalContext): Promise<Outc
 
 export async function evalBoolean(f: BooleanFeature, ctx: EvalContext): Promise<Outcome> {
   const target = ctx.bodyFor(f.target);
-  if (!target) throw fail('NO_TARGET_BODY', `body ${f.target} is not available`);
+  if (!target) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
   if (f.tools.length === 0) throw fail('NO_TOOLS', 'a boolean needs at least one tool body');
   if (f.tools.includes(f.target)) throw fail('SELF_BOOLEAN', 'a body cannot be combined with itself');
   const kind: BooleanKind = f.op === 'union' ? 'fuse' : f.op === 'subtract' ? 'cut' : 'intersect';
   let acc: Solid = target;
   for (const t of f.tools) {
     const tool = ctx.bodyFor(t);
-    if (!tool) throw fail('NO_TOOL_BODY', `tool body ${t} is not available`);
+    if (!tool) throw bodyMissing(ctx, f.id, t, `tool body ${t} is not available`);
     acc = await combineStep(ctx, f.id, kind, acc, tool, t);
   }
   return { state: { state: 'ok' }, out: outputOf([{ bodyId: target.bodyId, token: acc.token, sessionId: ctx.sessionId, tracked: acc.tracked, bounds: acc.bounds, solids: acc.solids, volume: acc.volume }]) };
@@ -1241,6 +1275,8 @@ export async function evalBoolean(f: BooleanFeature, ctx: EvalContext): Promise<
 
 /** Pass-through for suppressed writers: the body they would write is the input body, unchanged. */
 export function passThrough(f: Feature, ctx: EvalContext): FeatureOutput | undefined {
+  // A suppressed delete part removes nothing, and writes no body, so it is transparent: it outputs no body and blocks nothing.
+  if (f.kind === 'deleteBody') return outputOf([]);
   const target = writesTarget(f);
   if (target === undefined) return undefined;
   const input = ctx.bodyFor(target);
@@ -1248,6 +1284,8 @@ export function passThrough(f: Feature, ctx: EvalContext): FeatureOutput | undef
 }
 
 function writesTarget(f: Feature): Id | undefined {
+  const facts = bodyFacts(f);
+  if (facts) return facts.writes;
   if (f.kind === 'pattern') return f.target;
   if (f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'hole') return f.target;
   if ((f.kind === 'extrude' || f.kind === 'revolve') && f.operation !== 'newBody') return f.target;
@@ -1276,6 +1314,20 @@ export async function evaluateActive(f: Feature, ctx: EvalContext): Promise<Outc
       return evalHole(f, ctx);
     case 'pattern':
       return f.spec.type === 'mirror' ? evalMirror(f, ctx) : evalPattern(f, ctx);
+    case 'split':
+      return evalSplit(f, ctx);
+    case 'deleteBody':
+      return evalDeleteBody(f, ctx);
+    case 'sweep':
+      return evalSweep(f, ctx);
+    case 'loft':
+      return evalLoft(f, ctx);
+    case 'helix':
+      return evalHelix(f, ctx);
+    case 'thread':
+      return evalThread(f, ctx);
+    case 'import':
+      return evalImport(f, ctx);
     case 'unknown':
       throw unsupported(f.originalKind);
   }
@@ -1295,7 +1347,7 @@ export function toState(err: unknown): FeatureState {
       state: 'error',
       code: 'KERNEL_FAILED',
       kernelCode: err.code,
-      message: err.message,
+      message: plainReason((err as { reason?: unknown }).reason),
       ...(typeof cause === 'string' && cause.length > 0 ? { likelyCause: cause } : {}),
     };
   }

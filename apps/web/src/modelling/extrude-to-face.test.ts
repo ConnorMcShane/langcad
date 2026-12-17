@@ -45,7 +45,7 @@ describe('extrude up to a face: the form', () => {
   it('with no face picked and none stored, the dialog asks for a face in words', () => {
     const r = buildExtrude(draft, ctx());
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.errors.face).toBe('Pick a flat face in the view, to go up to.');
+    if (!r.ok) expect(r.errors.face).toBe('Pick a flat face or a plane to go up to: click it in the view, or click a plane in the feature list.');
   });
 
   it('a stored face is kept when no new face is picked (editing the offset)', () => {

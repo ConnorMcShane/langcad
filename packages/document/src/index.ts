@@ -4,6 +4,7 @@
 export { DOCUMENT_FORMAT, SCHEMA_VERSION, SKETCH_ORIGIN_ID } from './schema/types';
 export type * from './schema/types';
 export { migrateDocument, SchemaError, type MigrationStep } from './schema/migrate';
+export { NEW_KIND_SPECS, NEW_KINDS, KIND_LABELS, isNewKind, kindProblems, bodyFacts, type NewKind, type BodyFacts } from './schema/kinds';
 
 export { DocumentStore, syncInto, type DocumentPreview, type DocumentStoreOptions, type ChangeReason, type StoreEvent } from './store/document-store';
 export { DocumentHistory, type Preview, type Transaction, type TransactionOrigin } from './store/history';
@@ -17,6 +18,8 @@ export { renameParameter, deleteParameter, unusedParameters, parameterUsage, dep
 
 export { Regenerator, type RegenOptions, type RegeneratorDeps, type RegenResult, type RegenRun, type RegenStats, type FeatureState, type BodyState, type RefIssue, type SketchOutput, sketchSolveRequest } from './regen';
 export { applyConfiguration } from './regen/configuration';
+export { plainReason, GENERAL_KERNEL_WORDS } from './regen/kernel-words';
+export { helixPoints, helixStartDirection, type HelixCurve, type HelixSpec } from './regen/kinds/helix';
 
 export { NO_SIZE_SCOPE, checkSize, closestName, examplesFor, nameCompletions, readsNames, scopeNames, sizeValue, type BrokenName, type SizeCheck, type SizeErrorCode, type SizeScope, type SizeUnit } from './expr';
 export { evaluateQuantity, evaluateSource, parseExpression, referencedNames, renameIdentifiers, identifierUses, ExpressionError, type ExprErrorCode, type Value, type Env, type Quantity } from './expr';

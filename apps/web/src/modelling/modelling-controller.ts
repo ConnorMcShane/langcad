@@ -43,9 +43,11 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { TopoPick } from '../model/selection';
 import {
+  plainReason,
   BodyRevisions,
   DocumentStore,
   EditError,
+  addFeature,
   addParameter,
   blockWithHolePart,
   deleteFeature,
@@ -85,6 +87,7 @@ import {
   type FaceResolution,
   type FacePlaneRef,
   type FaceSketchOffer,
+  type HelixCurve,
   type PlaneFrame,
   type PlaneRef,
 } from '@cad/document';
@@ -137,6 +140,8 @@ export interface PreviewState {
   readonly sketches: ReadonlyMap<Id, SketchOutput>;
   /** The frames of the reference planes of the proposed run. */
   readonly planes: ReadonlyMap<Id, PlaneFrame>;
+  /** The curves of the helices of the proposed run (P7-02). A helix has no body; the view draws it. */
+  readonly helices: ReadonlyMap<Id, HelixCurve>;
   /** The first problem in document order, or null. */
   readonly error: ModellingError | null;
 }
@@ -171,6 +176,8 @@ export interface ModellingState {
   readonly sketches: ReadonlyMap<Id, SketchOutput>;
   /** The frame of each reference plane of the latest committed run, by feature id. */
   readonly planes: ReadonlyMap<Id, PlaneFrame>;
+  /** The curve of each helix of the latest committed run, by feature id (P7-02). */
+  readonly helices: ReadonlyMap<Id, HelixCurve>;
   /** The value of each parameter in the latest committed run, by parameter id. Empty before the first run. */
   readonly paramValues: ReadonlyMap<Id, Value>;
   /** Why a parameter's expression could not be evaluated, by parameter id. */
@@ -249,6 +256,8 @@ export interface ModellingController {
   setSuppressed(featureId: Id, suppressed: boolean): Promise<OpResult>;
   /** Deletes a feature. With `cascade`, the features that use it are deleted too. Refused, and nothing changes, without it. */
   deleteFeature(featureId: Id, cascade: boolean): Promise<OpResult>;
+  /** Deletes whole parts: a delete part step is added at the end of the tree (P7-01). Suppressing or deleting that step brings them back. */
+  deletePart(bodyIds: readonly Id[]): Promise<OpResult>;
   moveFeature(featureId: Id, toIndex: number): Promise<OpResult>;
   /** Puts the rollback bar after a feature, or at the end of the tree when null. */
   setRollback(featureId: Id | null): Promise<OpResult>;
@@ -350,7 +359,8 @@ function errorMessage(err: unknown): { code: string; message: string; likelyCaus
   if (err instanceof EditError) return { code: err.code, message: plainEditMessage(err.code, err.message) };
   if (isKernelFailure(err)) {
     const cause = (err as { likelyCause?: unknown }).likelyCause;
-    return { code: err.code, message: plainFailure(err.message), ...(typeof cause === 'string' ? { likelyCause: cause } : {}) };
+    // The kernel's own text is for developers: the user gets the plain sentence for its reason.
+    return { code: err.code, message: plainReason((err as { reason?: unknown }).reason), ...(typeof cause === 'string' ? { likelyCause: cause } : {}) };
   }
   if (err instanceof Error) return { code: 'INTERNAL', message: err.message };
   return { code: 'INTERNAL', message: String(err) };
@@ -407,6 +417,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
     bodies: {},
     sketches: new Map(),
     planes: new Map(),
+    helices: new Map(),
     paramValues: new Map(),
     paramIssues: {},
     preview: null,
@@ -538,6 +549,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
       error: firstError(run),
       sketches: run.current.sketches,
       planes: run.current.planes,
+      helices: run.current.helices,
       paramValues: run.current.paramValues,
       paramIssues,
       rebuildCancelled: false,
@@ -667,6 +679,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
           features: Object.fromEntries(p.run.current.features),
           sketches: p.run.current.sketches,
           planes: p.run.current.planes,
+          helices: p.run.current.helices,
           error,
         };
         patch({ preview: state });
@@ -788,6 +801,15 @@ export function createModellingController(options: ModellingOptions): ModellingC
         return { ok: false, code: 'PARAMETER_IN_USE', message: `${p.name} is used by ${[...new Set(users)].join(', ')}. Remove those uses first.` };
       }
       return op(`Delete ${p.name}`, (d) => deleteParameter(d, paramId), true);
+    },
+
+    async deletePart(bodyIds) {
+      const doc = store.document;
+      const taken = new Set(doc.features.map((f) => f.name));
+      let n = 1;
+      while (taken.has(`Delete part ${n}`)) n++;
+      const id = `deleteBody_${Math.random().toString(36).slice(2, 8)}`;
+      return op('Delete part', (d) => addFeature(d, { id, name: `Delete part ${n}`, kind: 'deleteBody', suppressed: false, bodies: [...bodyIds] }));
     },
 
     async renameFeature(featureId, name) {
