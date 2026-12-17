@@ -3,7 +3,7 @@
  * Operations are the unit of work. Tokens are valid only in the session that issued them and are
  * never persisted. History is positional, and unchanged sub-shapes are reported as `same`.
  */
-import type { Vec3, PlanarProfile, ExtrudeMode, BoundingBox, PathSegment3, SweepOrientation, CornerMode } from './types.js';
+import type { Vec3, PlanarProfile, ExtrudeMode, BoundingBox, PathSegment3, SweepOrientation, CornerMode, Hand } from './types.js';
 
 export type ShapeToken = string;
 export type TopoType = 'face' | 'edge' | 'vertex';
@@ -117,7 +117,14 @@ export type KernelOp =
    * `lat:<section label>@<span>` (span `0-1` between sections 0 and 1, `apex-0` or `n-apex` for an apex), `cap:start`,
    * `cap:end`. A face whose span cannot be proved is left unnamed.
    */
-  | { op: 'loft'; ruled: boolean; startPoint?: Vec3; endPoint?: Vec3 };
+  | { op: 'loft'; ruled: boolean; startPoint?: Vec3; endPoint?: Vec3 }
+  /**
+   * A helix about `axis` through `origin`: `turns` turns of `pitch` each (height turns * pitch), radius `radius`, turning
+   * counter-clockwise about the axis as it rises for `right`, clockwise for `left`. With `endRadius` the radius changes
+   * evenly from `radius` to `endRadius` (a conical helix, a spline through sampled points). No inputs. Returns a wire
+   * token with one edge labelled `helix:helix`. Its start point is the curve's first point (read from the wire).
+   */
+  | { op: 'helix'; origin: Vec3; axis: Vec3; pitch: number; turns: number; radius: number; endRadius?: number; hand: Hand };
 
 export interface KernelCapabilities {
   readonly name: string;
