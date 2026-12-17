@@ -1,4 +1,4 @@
-// The Export dialog (P2-03d): format, part, and quality for STL only. Export waits for a rebuild in progress, never exports a
+// The Export dialog (P2-03d, P2-05): format, part, and quality for STL and 3MF. Export waits for a rebuild in progress, never exports a
 // model that is being rebuilt, asks before a failed feature's last good shape is exported, and can be cancelled while it
 // writes. It is a modal box like the project dialogs: Escape closes it, Tab stays inside it, and its keys do not reach the
 // shortcuts behind it.
@@ -89,7 +89,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
   if (!busy) {
     try {
       const bodies = selectBodies(model, hidden, choice.part);
-      readiness = { ok: true, deflection: format === 'stl' ? stlDeflection(quality, bodies.map((b) => b.bounds)) : null };
+      readiness = { ok: true, deflection: format !== 'step' ? stlDeflection(quality, bodies.map((b) => b.bounds)) : null };
     } catch (e) {
       readiness = { ok: false, error: e instanceof ExportError ? e : new ExportError('EXPORT_FAILED', 'The export cannot be made.', 'export') };
     }
@@ -123,7 +123,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
       if (controller.signal.aborted) return;
       const projectName = modelling.getState().document.name;
       const hiddenNow = workspaceStore.getState().hiddenBodies;
-      setPhase({ kind: 'exporting', stage: format === 'stl' ? 'Writing the STL file…' : 'Writing the STEP file…' });
+      setPhase({ kind: 'exporting', stage: format === 'stl' ? 'Writing the STL file…' : format === '3mf' ? 'Writing the 3MF file…' : 'Writing the STEP file…' });
       const file = await exportPart({ model: built, projectName, hiddenBodies: hiddenNow }, choice, { signal: controller.signal, allowLastGood });
       if (controller.signal.aborted) return;
       downloadFile(file);
@@ -215,6 +215,17 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
                   />
                   STEP, for other CAD programs
                 </label>
+                <label className="op-choice">
+                  <input
+                    type="radio"
+                    name="export-format"
+                    value="3mf"
+                    checked={format === '3mf'}
+                    onChange={() => setFormat('3mf')}
+                    data-testid="export-format-3mf"
+                  />
+                  3MF, for slicers and 3D printing software
+                </label>
               </div>
             </fieldset>
 
@@ -237,7 +248,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
               </select>
             </label>
 
-            {format === 'stl' ? (
+            {format !== 'step' ? (
               <fieldset className="export-group">
                 <legend>Quality</legend>
                 <div className="export-choices">
