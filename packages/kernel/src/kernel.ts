@@ -112,6 +112,11 @@ export class Kernel {
     return this.#occt.liveHandles;
   }
 
+  /** The library adapter, for the operation modules (sweep, loft, thread). Not exported from the package. */
+  get occt(): OcctAdapter {
+    return this.#occt;
+  }
+
   dispose(): void {
     this.#occt.dispose();
   }
@@ -312,9 +317,10 @@ export class Kernel {
 
   // ---- booleans, edge features, shell -------------------------------------------------------
 
-  boolean(op: 'fuse' | 'cut' | 'intersect', a: Handle, b: Handle, s: Scope): BodyResult {
+  /** A boolean of two bodies. `keep` false leaves the result owned by the scope (an intermediate of a larger operation). */
+  boolean(op: 'fuse' | 'cut' | 'intersect', a: Handle, b: Handle, s: Scope, keep = true): BodyResult {
     const raw = this.#occt.boolean(op, a, b);
-    return this.#finishBody(raw, [a, b], op, s, 'boolean');
+    return this.#finishBody(raw, [a, b], op, s, 'boolean', keep);
   }
 
   fillet(solid: Handle, edgePositions: readonly number[], radius: number, s: Scope): BodyResult {
@@ -556,11 +562,11 @@ export class Kernel {
     });
   }
 
-  #finishBody(raw: RawEvolution, inputs: Handle[], operation: keyof typeof EMPTY_RESULT_REASON, s: Scope, feature: string): BodyResult {
-    return this.#finishBodyRaw(raw, inputs, operation, s, feature);
+  #finishBody(raw: RawEvolution, inputs: Handle[], operation: keyof typeof EMPTY_RESULT_REASON, s: Scope, feature: string, keep = true): BodyResult {
+    return this.#finishBodyRaw(raw, inputs, operation, s, feature, keep);
   }
 
-  #finishBodyRaw(raw: RawEvolution, inputs: Handle[], operation: keyof typeof EMPTY_RESULT_REASON, s: Scope, feature: string): BodyResult {
+  #finishBodyRaw(raw: RawEvolution, inputs: Handle[], operation: keyof typeof EMPTY_RESULT_REASON, s: Scope, feature: string, keep = true): BodyResult {
     s.own(raw.result);
     // Booleans and edge features return a compound around one solid. Hand out the solid, and remap history.
     const unwrapped = this.#unwrapSingleSolid(raw.result, s);
@@ -585,7 +591,7 @@ export class Kernel {
         message: `${decoded.unaccounted.length} input sub-shape(s) have no history relation after ${operation}`,
       });
     }
-    return { body: s.keep(unwrapped.body), history: decoded.mappings };
+    return { body: keep ? s.keep(unwrapped.body) : unwrapped.body, history: decoded.mappings };
   }
 
   /** If `result` is a compound holding exactly one solid, return that solid and the position maps for it. */

@@ -4,7 +4,7 @@
  * arrays. Its handles are opaque numbers the caller must release. Library errors become KernelError
  * here, with the feature name the caller supplies. Nothing it exports is a library type.
  */
-import { OcctError, OcctErrorCode, OcctKernel, JoinType } from 'occt-wasm';
+import { OcctError, OcctErrorCode, OcctKernel, JoinType, SweepMode, TransitionMode, type SweepFullOptions } from 'occt-wasm';
 import occtModuleFactory from 'occt-wasm/dist/occt-wasm.js';
 import { KernelError, isWasmTrap, type KernelReason } from '../errors.js';
 import type { Vec3 } from '../types.js';
@@ -25,6 +25,8 @@ export interface RawEvolution {
   edgeDeletedIndexed: number[];
   firstShapeIndexed: number[];
   lastShapeIndexed: number[];
+  /** `[spineEdge, profileEdge, count, face, ...]` by position: the faces a sweep made from each spine and profile edge pair. */
+  spineGeneratedIndexed: number[];
   inputShapes: number[];
 }
 
@@ -111,6 +113,11 @@ function reasonFor(feature: string, e: unknown): KernelReason {
     primitive: 'CONSTRUCTION_FAILED',
     profile: 'CONSTRUCTION_FAILED',
     measure: 'INVALID_RESULT',
+    path: 'CONSTRUCTION_FAILED',
+    sweep: 'SWEEP_FAILED',
+    loft: 'LOFT_FAILED',
+    helix: 'CONSTRUCTION_FAILED',
+    thread: 'THREAD_FAILED',
   };
   if (byFeature[feature]) return byFeature[feature]!;
   if (e instanceof OcctError) {
@@ -132,6 +139,7 @@ function reasonFor(feature: string, e: unknown): KernelReason {
 
 const v = (p: Vec3) => ({ x: p[0], y: p[1], z: p[2] });
 const t = (p: { x: number; y: number; z: number }): Vec3 => [p.x, p.y, p.z];
+const t3 = t;
 
 /** Thin, typed view of the kernel. Each call runs under `feature` so failures name what failed. */
 export class OcctAdapter {
@@ -287,6 +295,38 @@ export class OcctAdapter {
     );
   }
 
+  /** A helix wire about `axis` through `origin`, `height` long, `pitch` per turn. Right-handed unless `left`. The caller owns it. */
+  helix(origin: Vec3, axis: Vec3, pitch: number, height: number, radius: number, left: boolean): Handle {
+    return this.run('helix', () => this.#k.makeHelixWireHanded(v(origin), v(axis), pitch, height, radius, left)) as unknown as Handle;
+  }
+
+  /** A vertex point. The caller owns it. */
+  vertex(p: Vec3): Handle {
+    return this.run('path', () => this.#k.makeVertex(p[0], p[1], p[2])) as unknown as Handle;
+  }
+
+  /**
+   * A sweep of one closed wire along a spine wire, with history. `mode` is the library's orientation mode; `transition`
+   * is the corner transition (the library's default, Transformed, is never used here: it gives an invalid solid at a corner).
+   */
+  sweepWithHistory(
+    profile: Handle,
+    spine: Handle,
+    o: { mode: 'fixed' | 'frenet' | 'fixedUp' | 'auxiliary'; up?: Vec3; auxSpine?: Handle; transition: 'rightCorner' | 'roundCorner'; tol3d?: number },
+  ): RawEvolution {
+    const mode = { fixed: SweepMode.Fixed, frenet: SweepMode.Frenet, fixedUp: SweepMode.FixedUp, auxiliary: SweepMode.Auxiliary }[o.mode];
+    const options: SweepFullOptions = {
+      mode,
+      transitionMode: o.transition === 'roundCorner' ? TransitionMode.RoundCorner : TransitionMode.RightCorner,
+      ...(o.up ? { up: v(o.up) } : {}),
+      ...(o.auxSpine !== undefined ? { auxSpine: o.auxSpine as never } : {}),
+      ...(o.tol3d !== undefined ? { tol3d: o.tol3d } : {}),
+    };
+    return this.#evolution(
+      this.run('sweep', () => this.#k.sweepWithHistory(profile as never, spine as never, [], HASH_BOUND, options)),
+    );
+  }
+
   /** A 3x4 row-major affine transform (12 numbers): rotation, mirror, translation or scale. Keeps history. */
   transform(solid: Handle, matrix: readonly number[]): RawEvolution {
     const hashes = this.#hashes(solid, 'face');
@@ -313,6 +353,7 @@ export class OcctAdapter {
       edgeDeletedIndexed: Array.from(ev.edgeDeletedIndexed),
       firstShapeIndexed: Array.from(ev.firstShapeIndexed),
       lastShapeIndexed: Array.from(ev.lastShapeIndexed),
+      spineGeneratedIndexed: Array.from(ev.spineGeneratedIndexed),
       inputShapes: Array.from(ev.inputShapes),
     };
   }
@@ -442,6 +483,17 @@ export class OcctAdapter {
       }
     }
     return out;
+  }
+  /** Parameter range of an edge's curve. */
+  curveRange(edge: Handle): { first: number; last: number } {
+    return this.measure(() => {
+      const p = this.#k.curveParameters(edge as never);
+      return { first: p.first, last: p.last };
+    });
+  }
+  /** The point of an edge's curve at parameter `t`. */
+  curvePoint(edge: Handle, t: number): Vec3 {
+    return this.measure(() => t3(this.#k.curvePointAtParam(edge as never, t)));
   }
   curveMidpoint(edge: Handle): Vec3 {
     return this.measure(() => {

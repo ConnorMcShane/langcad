@@ -9,11 +9,16 @@ import { KernelError } from './errors.js';
 import type { GeometryKernel, HistoryMapping, KernelOp, KernelResult, OutSubshape, ShapeToken, SubshapeAddr } from './contract.js';
 import type { ExtrudeMode, PlanarProfile, Properties, SubKind, SubMeasure, TessellationResult, Vec3 } from './types.js';
 import { invalid, vec3 } from './validate.js';
+import { buildPath, sweepSolid, type PathRecord } from './sweep.js';
 
 interface TokenRecord {
   handle: Handle;
   /** For profile faces: the normal of the frame the profile was drawn on, and the profile's segments. */
   profile?: { normal: Vec3; segments: { label: string; edge: number }[] };
+  /** For profile faces: the planar profile it was made from (a sweep rebuilds its loops from this). */
+  planar?: PlanarProfile;
+  /** For paths: the edge labels and positions, from `path`. */
+  path?: PathRecord;
 }
 
 let sessionCounter = 0;
@@ -81,7 +86,7 @@ export class KernelSession implements GeometryKernel {
       case 'profileFace': {
         need(0);
         const pf = this.#kernel.scoped((s) => this.#kernel.profileFace(op.profile as PlanarProfile, s));
-        const token = this.#issue({ handle: pf.face, profile: { normal: pf.normal, segments: pf.segments } });
+        const token = this.#issue({ handle: pf.face, profile: { normal: pf.normal, segments: pf.segments }, planar: structuredClone(op.profile as PlanarProfile) });
         return this.#result(token, pf.face, []);
       }
       case 'extrudeRect': {
@@ -118,6 +123,25 @@ export class KernelSession implements GeometryKernel {
         const rec = this.#profileOf(inputs[0]!, 'revolve');
         return this.#finishSweep(
           this.#kernel.scoped((s) => this.#kernel.revolve(this.#asProfile(rec, handles[0]!), op.origin, op.direction, op.angle, s)),
+        );
+      }
+      case 'path': {
+        need(0);
+        const built = this.#kernel.scoped((s) => buildPath(this.#kernel.occt, s, op.start, op.segments));
+        return this.#finishCurve(built.wire, built.record, 'path');
+      }
+      case 'sweep': {
+        if (handles.length < 2) throw invalid('sweep', 'a sweep needs at least one profile token and a path token');
+        const profiles = inputs.slice(0, -1).map((t) => this.#profileInput(t, 'sweep'));
+        const path = this.#pathOf(inputs[inputs.length - 1]!, 'sweep');
+        const spec = {
+          orientation: op.orientation,
+          corner: op.corner,
+          ...(op.up !== undefined ? { up: op.up } : {}),
+          ...(op.twist !== undefined ? { twist: op.twist } : {}),
+        };
+        return this.#finishSweep(
+          this.#kernel.scoped((s) => sweepSolid(this.#kernel, profiles, { wire: path.handle, record: path.record }, spec, s)),
         );
       }
       case 'fuse':
@@ -297,6 +321,19 @@ export class KernelSession implements GeometryKernel {
     return rec;
   }
 
+  /** A profile token's segments and planar profile, as a sweep reads them. */
+  #profileInput(token: ShapeToken, feature: string): { planar: PlanarProfile; segments: { label: string; edge: number }[] } {
+    const rec = this.#profileOf(token, feature);
+    if (!rec.planar || !rec.profile) throw invalid(feature, `${feature} needs a profile face token, made by profileFace`);
+    return { planar: rec.planar, segments: rec.profile.segments };
+  }
+
+  #pathOf(token: ShapeToken, feature: string): { handle: Handle; record: PathRecord } {
+    const rec = this.#record(token);
+    if (!rec.path) throw invalid(feature, `${feature} needs a path token, made by path`);
+    return { handle: rec.handle, record: rec.path };
+  }
+
   #asProfile(rec: TokenRecord | ProfileFace, handle?: Handle): ProfileFace {
     if ('face' in rec) return rec;
     if (!rec.profile) throw invalid('extrude', 'the input is not a profile face');
@@ -347,6 +384,24 @@ export class KernelSession implements GeometryKernel {
     } catch (e) {
       this.#tokens.delete(token);
       this.#kernel.release(out.body);
+      throw e;
+    }
+  }
+
+  /** A wire (a path): issue its token, and report its edges with the `path:<label>` origins. Owns the wire on success. */
+  #finishCurve(wire: Handle, record: PathRecord, feature: string): KernelResult {
+    const token = this.#issue({ handle: wire, path: record });
+    try {
+      const d = this.#kernel.scoped((s) => this.#kernel.describe(wire, s));
+      const bounds = this.#kernel.scoped((s) => this.#kernel.bounds(wire, s));
+      const edges = d.edges.map((e) => {
+        const k = record.positions.indexOf(e.index);
+        return k >= 0 ? { ...e, origin: `${feature}:${record.labels[k]}` } : e;
+      });
+      return { shape: token, faces: [], edges, history: [], bounds, solids: 0, volume: 0 };
+    } catch (e) {
+      this.#tokens.delete(token);
+      this.#kernel.release(wire);
       throw e;
     }
   }
