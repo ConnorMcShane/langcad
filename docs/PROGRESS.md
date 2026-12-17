@@ -4,7 +4,7 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 09:08)
+## In flight (2026-12-17, 09:24)
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
@@ -12,7 +12,7 @@ P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is m
 |---|---|---|---|
 | P3-04d sketch Mirror (Shift+M), no format change | `p3-04d-sketch-mirror` 4b8fa6b, from offset fcb8895 | `a435ce95411636355` | full e2e 435 passed, 0 failed. Running: size changes, save, half profile, redundant relations. Open, same on main: a joint at a right angle stops short of the pointer (21 instead of 30 mm), a rounded square's side moves 1 mm but not 4 mm in one drag: one mission on the drag solve. Then patterns in sketches |
 | INT-39: `p3-03d-int37` cc637d1, then offset fcb8895, one full run; the older-file checks before the merge | merge | integrator `abeedd2b02bbc4268` | running |
-| UI-01 tool search, axis message under the right field | `ui-01-tool-search` | `adecb30dcb81cda84` | running |
+| UI-01 tool search (Alt+C, button in the top bar), axis message under Axis, blocked rows name and select their cause | `ui-01-tool-search` 9e8691f | `adecb30dcb81cda84` idle | accepted, full e2e 433 passed, 0 failed; INT-40. Alt+C not tried on a real Mac keyboard |
 | P5-02c repair. Cause proven with the real kernel: `trackShape` in packages/document/src/provenance/provenance.ts does not carry the aliases of an input face on to the output, so the second name of a merged face is lost at the next operation; `resolveFaceForSketch` (regen/face-plane.ts) has the same gap | `p5-02c-unify-faces` 59009df, uncommitted and not compiling | `a1e578a95935c4054` idle | BLOCKED, waits for the user: the permission check denied the edit of provenance.ts (helper byCentroid, resolveRef) and face-plane.ts. Do not retry or pass on before a yes. Then: matrix tests, edges, the older file, full e2e |
 | P5-04 split a solid by a plane or face, then delete part | `p5-04-split`, no commit | `a1e578a95935c4054` idle | BLOCKED, waits for the user: the permission check denied the edit that adds a new feature kind to the stored format (packages/document/src/schema). Do not retry it or give it to another agent before the user has said yes. Design: `{kind:'split', target, plane: PlaneRef, keep: 'both' or 'one', flip?}`, made from two intersections, no kernel change |
 | P4-05 extrude up to a flat face, extra distance beyond or short of it | `p4-05-extrude-to-face` c67e6bc | `a803a81febc3e8a81` | accepted, full e2e 422 passed, 0 failed; INT-40 together with sketch Mirror. A plane as target needs an additive extent `{kind:'toPlane', plane, offset?}` in the stored format: waits for the same decision of the user as Split |
