@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-17 09:24
+Updated: 2026-12-17 13:17
 
 ## Releases
 
@@ -69,6 +69,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-17 04:12 | Measure distances, areas, diameters and angles; 3MF export for 3D printing |
 | 2026-12-17 08:26 | Measure shows its results at once, joined blocks get one clean face, and the angled plane dialog starts with an axis that fits |
 | 2026-12-17 08:42 | One clean face on joined blocks taken back out: it broke some older parts |
+| 2026-12-17 09:32 | A sketch with contradicting sizes no longer freezes the app, and opening a file no longer shows unsaved changes |
+| 2026-12-17 13:17 | Offset and mirror in sketches, extrude up to a face, and a search for tools |
 
 ## Features
 
@@ -99,9 +101,10 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Construction lines | live | R1 | |
 | Snapping to points and alignment | live | R1 | |
 | Trim and extend | live | R4 | |
-| Offset | built | R4 | |
+| Offset | live | R4 | |
 | Sketch fillet and chamfer | live | R4 | |
-| Mirror and patterns in a sketch | building | R4 | |
+| Mirror in a sketch | live | R4 | |
+| Patterns in a sketch | building | R4 | |
 | Rounded rectangle and ellipse | planned | R4 | |
 | Spline | planned | R6 | |
 | Text | planned | R6 | |
@@ -133,11 +136,11 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Linear and circular patterns | live | R5 | |
 | Mirror a feature or the whole part | live | R5 | |
 | Move, rotate and scale | planned | R5 | |
-| Split and delete parts | planned | R5 | |
-| Sweep and loft | planned | R6 | |
-| Helix and threads | planned | R6 | ISO metric first, with printing clearance |
+| Split and delete parts | building | R5 | |
+| Sweep and loft | building | R6 | |
+| Helix and threads | building | R6 | ISO metric first, with printing clearance |
 | Rib, draft and thicken | planned | R6 | |
-| Extrude up to a face | built | R5 | |
+| Extrude up to a face | live | R5 | |
 | Surface tools | planned | R9 | After the solid tools |
 
 ### Features list and parameters
@@ -162,7 +165,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | All tools in one top toolbar | live | R2 | Changes in sketch mode |
 | Right-click menus | live | R2 | |
 | Measure distances and angles | live | R5 | |
-| Search for a tool | built | R5 | |
+| Search for a tool | live | R5 | |
 
 ### Saving and files
 
