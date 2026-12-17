@@ -161,7 +161,7 @@ export function attachPointView(viewport: SceneViewport, canvas: HTMLCanvasEleme
   const onLeave = () => points.getState().setHover(null);
   const onDown = (e: PointerEvent) => {
     const s = points.getState();
-    if (!s.pick.active || e.button !== 0 || !s.pick.toggle) return;
+    if (!s.pick.active || e.button !== 0 || !s.pick.toggle || viewport.hasViewportPick()) return;
     const hit = hitAt(e);
     if (!hit) return;
     s.pick.toggle(hit.sketchId, hit.pointId);

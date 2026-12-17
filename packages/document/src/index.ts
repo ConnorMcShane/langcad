@@ -4,6 +4,7 @@
 export { DOCUMENT_FORMAT, SCHEMA_VERSION, SKETCH_ORIGIN_ID } from './schema/types';
 export type * from './schema/types';
 export { migrateDocument, SchemaError, type MigrationStep } from './schema/migrate';
+export { NEW_KIND_SPECS, NEW_KINDS, KIND_LABELS, isNewKind, kindProblems, bodyFacts, type NewKind, type BodyFacts } from './schema/kinds';
 
 export { DocumentStore, syncInto, type DocumentPreview, type DocumentStoreOptions, type ChangeReason, type StoreEvent } from './store/document-store';
 export { DocumentHistory, type Preview, type Transaction, type TransactionOrigin } from './store/history';

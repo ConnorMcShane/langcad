@@ -47,12 +47,16 @@ test('a flat face is refused in words and picking goes on; a straight edge then 
   await settleCamera(page);
   // The top face of the block: it gives no axis.
   await clickWorld(page, [0, 0, 10]);
-  await expect(page.getByTestId('plane-angle-input-error')).toHaveText('That face is flat, so it gives no axis. Click a straight edge, a circular edge, or a cylinder or cone face.');
+  // The message stands under Axis, the field it is about, and the Angle field is not marked.
+  await expect(page.getByTestId('plane-axis-error')).toHaveText('That face is flat, so it gives no axis. Click a straight edge, a circular edge, or a cylinder or cone face.');
+  await expect(page.getByTestId('plane-axis')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByTestId('plane-angle-input-error')).toHaveCount(0);
   await expect(page.getByTestId('plane-pick-axis')).toHaveAttribute('aria-pressed', 'true');
   // The top front edge: a straight line. The pick ends and the axis is the picked edge.
   await clickWorld(page, [0, -30, 10]);
   await expect(page.getByTestId('plane-pick-axis')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('plane-axis')).toHaveValue('picked');
+  await expect(page.getByTestId('plane-axis-error')).toHaveCount(0);
   await expect(page.getByTestId('plane-angle-input-error')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

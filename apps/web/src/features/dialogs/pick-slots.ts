@@ -9,7 +9,7 @@ import type { TopoPick } from '../../model/selection';
 import { useWorkspace, workspaceStore, type PickKind } from '../../state/workspace-store';
 import { setDialogPickKind } from './dialog-session';
 
-export type PickSlot = 'seeds' | 'axis' | 'plane';
+export type PickSlot = 'seeds' | 'axis' | 'plane' | 'extent';
 
 export type SlotPicks = Record<PickSlot, readonly TopoPick[]>;
 
@@ -32,7 +32,7 @@ export function usePickSlots(initialSlot: PickSlot, options: { readonly onPick?:
   onPick.current = options.onPick;
   const [slot, setSlot] = useState<PickSlot>(initialSlot);
   const slotRef = useRef<PickSlot>(initialSlot);
-  const lists = useRef<SlotPicks>({ seeds: [], axis: [], plane: [] });
+  const lists = useRef<SlotPicks>({ seeds: [], axis: [], plane: [], extent: [] });
   const [, redraw] = useReducer((n: number) => n + 1, 0);
 
   // The active slot follows the viewport's picks.

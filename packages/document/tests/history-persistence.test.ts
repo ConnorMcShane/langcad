@@ -144,11 +144,11 @@ describe('persistence: envelope', () => {
   });
 
   it('a feature kind this build does not know is kept verbatim and marked unknown, and survives a save', () => {
-    const doc = { ...sampleDocument(), features: [...sampleDocument().features, { id: 'x1', name: 'Loft', kind: 'loft', suppressed: false, sections: [1, 2] }] };
+    const doc = { ...sampleDocument(), features: [...sampleDocument().features, { id: 'x1', name: 'Spin', kind: 'spin', suppressed: false, sections: [1, 2] }] };
     const back = parseProject(JSON.stringify(doc)).document;
     const x = back.features.find((f) => f.id === 'x1')!;
     expect(x.kind).toBe('unknown');
-    expect(x).toMatchObject({ originalKind: 'loft', raw: { sections: [1, 2] } });
+    expect(x).toMatchObject({ originalKind: 'spin', raw: { sections: [1, 2] } });
     const again = parseProject(serializeProject(back, 'now')).document;
     expect(again.features.find((f) => f.id === 'x1')).toEqual(x);
   });
@@ -157,7 +157,7 @@ describe('persistence: envelope', () => {
     const env = JSON.parse(fixture('v1-unknown-kinds.json'));
     env.checksum = documentChecksum(env.document);
     const { document } = parseProject(JSON.stringify(env));
-    expect(document.features[0]).toMatchObject({ kind: 'unknown', originalKind: 'loft', raw: { sections: [1, 2] } });
+    expect(document.features[0]).toMatchObject({ kind: 'unknown', originalKind: 'spin', raw: { sections: [1, 2] } });
   });
 });
 

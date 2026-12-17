@@ -30,6 +30,7 @@ export type CommandId =
   | 'edit.undo'
   | 'edit.redo'
   | 'tool.measure'
+  | 'tool.search'
   | 'help.shortcuts';
 
 export type CommandGroup = 'View' | 'Panels' | 'Appearance' | 'Selection' | 'Edit' | 'Tools' | 'Help';
@@ -184,6 +185,17 @@ export function createCommands(ctx: CommandContext): CommandDef[] {
       shortcut: 'M',
       key: 'm',
       run: () => toggleMeasure(),
+    },
+    {
+      // Tool search (Alt+C). Its key is matched in tool-search/shortcut.ts, by the physical key, so no key is set here.
+      id: 'tool.search',
+      label: 'Search tools',
+      group: 'Tools',
+      shortcut: 'Alt+C',
+      run: () => {
+        const s = store.getState();
+        s.setToolSearchOpen(!s.toolSearchOpen);
+      },
     },
     {
       id: 'help.shortcuts',

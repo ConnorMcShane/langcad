@@ -104,6 +104,15 @@ export abstract class BaseTool implements SketchTool {
     return this.numeric.value(index) ?? fallback;
   }
 
+  /** The raw text typed into field `index`. */
+  protected typedText(index: number): string {
+    return this.numeric.text(index);
+  }
+
+  acceptsChar(ch: string): boolean {
+    return this.numeric.acceptsChar(ch);
+  }
+
   protected hasTyped(index: number): boolean {
     return this.numeric.value(index) !== null;
   }

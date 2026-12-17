@@ -8,6 +8,10 @@ export interface NumericFieldSpec {
   readonly label: string;
   /** Unit shown after the value. Lengths are mm, angles are degrees. */
   readonly unit: 'mm' | 'deg' | '';
+  /** The field takes a name or a formula (as the Dimension box does). Letters and operators are typed into it. */
+  readonly expression?: boolean;
+  /** Reads the typed text of an expression field: its value in the field's unit, or null when it does not read. */
+  readonly parse?: (text: string) => number | null;
 }
 
 export interface NumericHud {
@@ -18,6 +22,8 @@ export interface NumericHud {
 }
 
 const NUMBER_CHARS = /^[0-9.\-]$/;
+/** Characters an expression field takes: names, digits, operators, brackets and spaces. */
+const EXPR_CHARS = /^[A-Za-z0-9_.()+\-*/^, ]$/;
 
 export class NumericEntry {
   private specs: readonly NumericFieldSpec[] = [];
@@ -38,10 +44,21 @@ export class NumericEntry {
     return this.specs.length;
   }
 
+  /** True when this key would be typed into the active field. */
+  acceptsChar(ch: string): boolean {
+    if (this.specs.length === 0) return false;
+    if (this.specs[this.active]?.expression) return EXPR_CHARS.test(ch);
+    return NUMBER_CHARS.test(ch);
+  }
+
   /** Accepts a key. Returns true when the key was used by the entry. */
   type(ch: string): boolean {
-    if (!NUMBER_CHARS.test(ch) || this.specs.length === 0) return false;
+    if (!this.acceptsChar(ch)) return false;
     const current = this.texts[this.active] ?? '';
+    if (this.specs[this.active]?.expression) {
+      this.texts[this.active] = current + ch;
+      return true;
+    }
     if (ch === '-') {
       // A minus sign is only allowed at the start, and toggles off when typed again.
       this.texts[this.active] = current.startsWith('-') ? current.slice(1) : `-${current}`;
@@ -79,14 +96,22 @@ export class NumericEntry {
   /** The value of one field, or null when it is empty or does not parse. */
   value(index: number): number | null {
     const text = this.texts[index] ?? '';
+    const spec = this.specs[index];
+    if (spec?.expression) return text.trim() === '' || !spec.parse ? null : spec.parse(text);
     if (text === '' || text === '-' || text === '.' || text === '-.') return null;
     const n = Number(text);
     return Number.isFinite(n) ? n : null;
   }
 
+  /** The raw text typed into one field. */
+  text(index: number): string {
+    return this.texts[index] ?? '';
+  }
+
   /** True when the field holds text that does not parse, such as "1.2.3". */
   invalid(index: number): boolean {
     const text = this.texts[index] ?? '';
+    if (this.specs[index]?.expression) return text.trim() !== '' && this.value(index) === null;
     return text !== '' && this.value(index) === null && text !== '-' && text !== '.' && text !== '-.';
   }
 

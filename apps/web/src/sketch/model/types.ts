@@ -54,7 +54,15 @@ export type SketchConstraintKind =
   /** P3-03: distance between two parallel lines, from the start of `b` to `a`. */
   | { readonly kind: 'distanceBetweenLines'; readonly a: Id; readonly b: Id; readonly value: ScalarInput }
   /** P3-03: a point lies on a line, circle or arc. */
-  | { readonly kind: 'pointOnCurve'; readonly point: PointSel; readonly curve: Id };
+  | { readonly kind: 'pointOnCurve'; readonly point: PointSel; readonly curve: Id }
+  /** ADR-013: one offset. Each pair is an original curve, its copy, and the side the copy is on; one distance for all. */
+  | { readonly kind: 'offset'; readonly pairs: readonly OffsetPair[]; readonly value: ScalarInput };
+
+export interface OffsetPair {
+  readonly original: Id;
+  readonly copy: Id;
+  readonly side: 1 | -1;
+}
 
 export type SketchConstraintKindName = SketchConstraintKind['kind'];
 

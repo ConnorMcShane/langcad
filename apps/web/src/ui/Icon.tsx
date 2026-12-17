@@ -1,6 +1,7 @@
 import type { ReactElement, SVGProps } from 'react';
 
 export type IconName =
+  | 'search'
   | 'hole'
   | 'pattern'
   | 'boolean'
@@ -162,6 +163,12 @@ const PATHS: Record<IconName, ReactElement> = {
   rollback: <path d="M2 8h12M5 5l-3 3 3 3" />,
   check: <path d="M3 8.5 6.5 12 13 4.5" />,
   filter: <path d="M2.5 3h11L9.5 8.5V13l-3 1.5V8.5z" />,
+  search: (
+    <>
+      <circle cx="7" cy="7" r="4.2" />
+      <path d="M10.3 10.3 13.5 13.5" />
+    </>
+  ),
   more: (
     <>
       <circle cx="3.5" cy="8" r="0.9" fill="currentColor" stroke="none" />

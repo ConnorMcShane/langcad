@@ -315,9 +315,11 @@ test('a narrow window moves groups into a More menu, and nothing is cut off', as
   const vp = page.viewportSize()!;
   expect(box!.x + box!.width).toBeLessThanOrEqual(vp.width);
   expect(box!.y + box!.height).toBeLessThanOrEqual(vp.height);
-  // A method from a group that moved into More starts its tool.
-  await menu.getByRole('menuitemradio', { name: /Fix/ }).click();
-  await expect(toolName(page)).toHaveText('Fix');
+  // A method from a group that moved into More starts its tool. The first one in the menu is used: which groups move depends on the width.
+  const first = menu.getByRole('menuitemradio').first();
+  const label = (await first.getAttribute('aria-label')) ?? (await first.innerText()).split('\n')[0]!.trim();
+  await first.click();
+  await expect(toolName(page)).toHaveText(label);
 });
 
 test('at the full width there is no More button', async ({ page }) => {

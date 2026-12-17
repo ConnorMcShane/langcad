@@ -88,6 +88,8 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
   const [axisLabel, setAxisLabel] = useState<string | null>(null);
   const [angle, setAngle] = useState(() => readDistance(editing?.spec.method === 'angle' ? editing.spec.angle.expr : '45 deg'));
   const [refusal, setRefusal] = useState<string | null>(null);
+  // Why the axis cannot be used (a flat face picked, a missing axis). It is shown under the Axis field, not under Angle.
+  const [axisRefusal, setAxisRefusal] = useState<string | null>(null);
   const [pickTarget, setPickTarget] = useState<PickTarget | null>(null);
   const [busy, setBusy] = useState(false);
   // The debounced preview is cancelled while OK runs: a preview that starts during OK supersedes OK's own preview.
@@ -126,7 +128,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
   // Every valid change is previewed. The latest one is what OK commits, so OK previews it again first.
   useEffect(() => {
     if (missing || !readyToBuild) {
-      if (!missing && method === 'angle' && axis === null) setRefusal('Choose an axis: an origin axis, or an edge or cylinder picked in the view.');
+      if (!missing && method === 'angle' && axis === null) setAxisRefusal('Choose an axis: an origin axis, or an edge or cylinder picked in the view.');
       return;
     }
     const timer = window.setTimeout(() => {
@@ -181,13 +183,13 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
         workspaceStore.getState().clearSelection();
         const topo = modelling.topoRef(hit.bodyId, hit.kind, hit.index);
         if (!topo) {
-          setRefusal('That is not in the model yet. Rebuild it, then pick again.');
+          setAxisRefusal('That is not in the model yet. Rebuild it, then pick again.');
           return;
         }
         // Only a straight or circular edge, or a cylinder or cone face, gives an axis. Picking goes on after a refusal.
         const why = axisPickRefusal(hit.kind, topo.fingerprint.geom);
         if (why) {
-          setRefusal(why);
+          setAxisRefusal(why);
           return;
         }
         if (hit.kind === 'edge') {
@@ -197,6 +199,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
           setAxis({ kind: 'cylinder', face: topo });
           setAxisLabel(`Face ${hit.index + 1}`);
         }
+        setAxisRefusal(null);
         setRefusal(null);
         setPickTarget(null);
         return;
@@ -248,7 +251,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
       return;
     }
     if (method === 'angle' && axis === null) {
-      setRefusal('Choose an axis: an origin axis, or an edge or cylinder picked in the view.');
+      setAxisRefusal('Choose an axis: an origin axis, or an edge or cylinder picked in the view.');
       return;
     }
     if (method === 'angle' && angle.text.trim() === '') {
@@ -376,7 +379,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
         </>
       ) : (
         <>
-          <div className="dialog-field">
+          <div className={`dialog-field ${axisRefusal ? 'has-error' : ''}`}>
             <label htmlFor="plane-axis" className="dialog-label">
               Axis
             </label>
@@ -384,6 +387,8 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
               id="plane-axis"
               className="dialog-input"
               data-testid="plane-axis"
+              aria-invalid={axisRefusal ? true : undefined}
+              aria-describedby={axisRefusal ? 'plane-axis-error' : undefined}
               value={axisValue}
               onChange={(e) => {
                 const v = e.target.value;
@@ -391,6 +396,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
                   const letter = v.slice(7) as (typeof ORIGIN_AXES)[number];
                   setAxis({ kind: 'originAxis', axis: letter });
                   setAxisLabel(null);
+                  setAxisRefusal(null);
                   setRefusal(null);
                 }
               }}
@@ -409,6 +415,11 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
               {pickTarget === 'axis' ? 'Stop picking' : 'Pick an edge or cylinder in the view'}
             </button>
             {pickTarget === 'axis' ? <p className="field-note">Click a straight edge, a circular edge, or a cylinder or cone face, in the view. Escape stops picking.</p> : null}
+            {axisRefusal ? (
+              <p className="field-error" id="plane-axis-error" role="alert" data-testid="plane-axis-error">
+                {axisRefusal}
+              </p>
+            ) : null}
           </div>
           <ScalarField label="Angle" testId="plane-angle" text={angle.text} dim={ANGLE} env={env} error={refusal ?? shownStored ?? undefined} onChange={(v) => setAngle((a) => ({ ...a, text: v }))} />
         </>

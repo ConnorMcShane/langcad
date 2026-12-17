@@ -5,16 +5,14 @@
 // Enter on More opens its menu, Up and Down move in the menu, and Escape closes it.
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
-import { useStore } from 'zustand';
-import { modelling } from '../modelling/runtime';
 import { sketchMode } from '../sketch-mode';
 import { SketchToolbar } from '../sketch/ui/SketchToolbar';
 import '../sketch/ui/sketch.css';
 import { useWorkspace } from '../state/workspace-store';
-import { measureStore } from '../measure/measure-store';
 import { Icon } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
-import { partTools, type PartTool, type PartToolGroup, type PartToolMethod, type PartToolState } from './part-tools';
+import { partGroupName, partTools, type PartTool, type PartToolGroup, type PartToolMethod, type PartToolState } from './part-tools';
+import { usePartToolState } from './part-tool-state';
 
 /** The element the sketch toolbar renders into while a sketch is open. */
 export const SKETCH_SLOT_ID = 'sketch-toolbar-slot';
@@ -26,13 +24,7 @@ const GROUP_ORDER: PartToolGroup[] = ['sketch', 'history', 'features', 'edges', 
 
 export function CommandToolbar() {
   const mode = useWorkspace((s) => s.mode);
-  const dialog = useWorkspace((s) => s.featureDialog);
-  const canUndo = useStore(modelling.store, (s) => s.canUndo);
-  const canRedo = useStore(modelling.store, (s) => s.canRedo);
-  const busy = useStore(modelling.store, (s) => s.busy);
-  const preview = useStore(modelling.store, (s) => s.preview);
-  const measuring = useStore(measureStore, (s) => s.active);
-  const state: PartToolState = { canUndo, canRedo, busy, locked: dialog !== null || preview !== null, measuring };
+  const state = usePartToolState();
 
   if (mode.kind === 'sketch') return <SketchModeToolbar />;
   return <PartToolbar state={state} />;
@@ -179,7 +171,7 @@ function ToolGroup({
   activeId: string | null;
   onFocusTool: (id: string) => void;
 }) {
-  const label = tools[0] ? groupName(tools[0].group) : '';
+  const label = tools[0] ? partGroupName(tools[0].group) : '';
   return (
     <div className="command-group" role="group" aria-label={label}>
       {tools.map((t) => (
@@ -187,10 +179,6 @@ function ToolGroup({
       ))}
     </div>
   );
-}
-
-function groupName(group: PartToolGroup): string {
-  return { history: 'History', sketch: 'Sketch', features: 'Features', edges: 'Edge features', inspect: 'Inspect' }[group];
 }
 
 function ToolItem({ tool, state, tabIndex, onFocus }: { tool: PartTool; state: PartToolState; tabIndex: number; onFocus: () => void }) {
