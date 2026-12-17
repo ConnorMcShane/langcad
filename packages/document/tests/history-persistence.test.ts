@@ -139,7 +139,8 @@ describe('persistence: envelope', () => {
 
   it('a newer envelope version is refused', () => {
     const env = JSON.parse(serializeProject(sampleDocument(), 'now'));
-    env.formatVersion = 2;
+    // Version 2 is the export with imported files (P7-04), so the first version this build refuses is 3.
+    env.formatVersion = 3;
     expect(() => parseProject(JSON.stringify(env))).toThrow(/newer than this build/);
   });
 

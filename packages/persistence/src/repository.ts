@@ -13,12 +13,12 @@
 //   - Opening lists every unsaved copy that differs from the saved file, newest first.
 //   - ready() and read-only opens delete nothing that could be the only copy of some work.
 
-import { serializeProject, type ModelDocument, DOCUMENT_FORMAT, SCHEMA_VERSION, sha256Hex, type ProjectStore, type ProjectSummary } from '@cad/document';
+import { serializeProject, serializeProjectFile, importSourceHashes, MAX_EXPORT_BLOB_BYTES, sha256HexBytes, type ExportBlob, type ModelDocument, DOCUMENT_FORMAT, SCHEMA_VERSION, sha256Hex, type ProjectStore, type ProjectSummary } from '@cad/document';
 import { IndexedDbProjectStore } from '@cad/document/indexeddb';
 import { utf8ByteLength } from './bytes';
 import { localStorageJournal, type JournalEntry, type JournalStore, type JournalWrite } from './journal';
 import { checkName, safeFileStem } from './names';
-import { MAX_PROJECT_BYTES, OPEN_TIMEOUT_MS, PROJECT_FILE_EXTENSION, VERSIONS_PER_PROJECT } from './limits';
+import { MAX_EXPORT_FILE_BYTES, MAX_IMPORT_BYTES, MAX_PROJECT_BYTES, OPEN_TIMEOUT_MS, PROJECT_FILE_EXTENSION, VERSIONS_PER_PROJECT } from './limits';
 import { openRecoveryDatabase } from './recovery-idb';
 import type { AddResult, DamagedRecord, PrunePolicy, RecoveryStore, RemovedCopy, StoredVersion, VersionRecord } from './recovery-store';
 import { attempt, failure, ok, PersistenceError, toPersistenceError, withDeadline, type Outcome, type StorageErrorCode } from './result';
@@ -83,6 +83,13 @@ export interface ExportedFile {
   readonly text: string;
 }
 
+export interface StoredFile {
+  readonly sha256: string;
+  readonly bytes: number;
+  /** False when these bytes were already stored under this hash. */
+  readonly stored: boolean;
+}
+
 export interface ProjectRepository {
   ready(): Promise<Outcome<void>>;
   create(name: string, document?: ModelDocument): Promise<Outcome<ProjectSummaryInfo>>;
@@ -94,8 +101,17 @@ export interface ProjectRepository {
   rename(token: WriteToken, name: string): Promise<Outcome<ProjectSummaryInfo>>;
   duplicate(id: string, name?: string): Promise<Outcome<ProjectSummaryInfo>>;
   delete(token: WriteToken): Promise<Outcome<void>>;
+  /** Exports a project. A project with imports carries the imported files' bytes (format version 2). */
   exportFile(id: string): Promise<Outcome<ExportedFile>>;
+  /** Imports a project file. Its imported files are written to the file store first, each checked by hash. */
   importFile(text: string, options?: { readonly name?: string }): Promise<Outcome<ProjectSummaryInfo>>;
+  /**
+   * Stores an imported file's bytes under their SHA-256. Written once: the same bytes are not stored twice. Until a save
+   * refers to them, a sweep does not remove them.
+   */
+  storeFile(token: WriteToken, bytes: Uint8Array): Promise<Outcome<StoredFile>>;
+  /** The bytes of an imported file. NOT_FOUND when the file store does not hold this hash. */
+  readFile(sha256: string): Promise<Outcome<Uint8Array>>;
   /**
    * Stores an autosaved version of this session. `duplicate` is true when the same content was stored already.
    * `reclaimed` counts older versions removed to make room after a quota failure.
@@ -200,6 +216,8 @@ function compareCopies(a: RecoveryCandidate, b: RecoveryCandidate): number {
 }
 
 export class StoreProjectRepository implements ProjectRepository {
+  /** Hashes stored by this session and not yet referred to by a save or autosave. A sweep never removes them. */
+  private readonly pending = new Set<string>();
   private queue: Promise<unknown> = Promise.resolve();
   private readonly maxBytes: number;
   private readonly keep: number;
@@ -536,6 +554,7 @@ export class StoreProjectRepository implements ProjectRepository {
           throw new PersistenceError('STALE_REVISION', `save revision ${revision} is older than this session's stored autosave`);
         }
         const current = readProjectText(existing.text, this.maxBytes);
+        const hadImports = current.ok && importSourceHashes(current.value.document).length > 0;
         let previousVersion: PreviousVersion = 'none';
         if (!current.ok) {
           if (current.error.code === 'NEWER_FORMAT') throw current.error;
@@ -560,6 +579,9 @@ export class StoreProjectRepository implements ProjectRepository {
           savedSessionId: token.sessionId,
         });
         this.clearAfterSave(id, token.sessionId, revision, parsed.value.checksum);
+        this.releasePending(text);
+        // A save that may have dropped an imported file leaves that file unreferenced: the sweep removes it if nothing else holds it.
+        if (hadImports) await this.sweepBlobsQuietly();
         return { ...summaryOf(id, existing.name, savedAt, text), previousVersion };
       }),
     );
@@ -668,6 +690,7 @@ export class StoreProjectRepository implements ProjectRepository {
           const reason = toPersistenceError(err);
           throw new PersistenceError(reason.code, `the project was deleted, but its unsaved copies could not be removed (${reason.message})`, reason.retryable);
         }
+        await this.sweepBlobsQuietly();
       }),
     );
   }
@@ -678,8 +701,94 @@ export class StoreProjectRepository implements ProjectRepository {
       if (!rec) throw new PersistenceError('NOT_FOUND', `no project with id ${id}`);
       const readable = readProjectText(rec.text, this.maxBytes);
       if (!readable.ok) throw readable.error;
-      return { filename: `${safeFileStem(rec.name)}${PROJECT_FILE_EXTENSION}`, text: rec.text };
+      const filename = `${safeFileStem(rec.name)}${PROJECT_FILE_EXTENSION}`;
+      const sources = importSourceHashes(readable.value.document);
+      // No imports: the file is the stored text, exactly as before.
+      if (sources.length === 0) return { filename, text: rec.text };
+      const blobs: ExportBlob[] = [];
+      let total = 0;
+      for (const sha256 of sources) {
+        const bytes = await this.opts.projects.getBlob(sha256);
+        if (!bytes) {
+          throw new PersistenceError('NOT_FOUND', `an imported file of this project (${sha256.slice(0, 12)}) is not in this browser's file store, so the project cannot be exported. Import that file again.`);
+        }
+        total += bytes.byteLength;
+        if (total > MAX_EXPORT_BLOB_BYTES) throw new PersistenceError('TOO_LARGE', `the imported files total ${total} bytes, over the ${MAX_EXPORT_BLOB_BYTES} byte limit`);
+        blobs.push({ sha256, bytes });
+      }
+      const text = serializeProjectFile(readable.value.document, readable.value.savedAt ?? rec.updatedAt, blobs);
+      const size = utf8ByteLength(text);
+      if (size > MAX_EXPORT_FILE_BYTES) throw new PersistenceError('TOO_LARGE', `the exported file is ${size} bytes, over the ${MAX_EXPORT_FILE_BYTES} byte limit`);
+      return { filename, text };
     });
+  }
+
+  async storeFile(token: WriteToken, bytes: Uint8Array): Promise<Outcome<StoredFile>> {
+    const refused = writeRefusal(token);
+    if (refused) return { ok: false, error: refused };
+    if (bytes.byteLength > MAX_IMPORT_BYTES) {
+      return failure('TOO_LARGE', `the file is ${bytes.byteLength} bytes, over the ${MAX_IMPORT_BYTES} byte limit`);
+    }
+    return this.exclusive(() =>
+      attempt(async () => {
+        const sha256 = sha256HexBytes(bytes);
+        const stored = await this.opts.projects.putBlob(sha256, bytes);
+        this.pending.add(sha256);
+        return { sha256, bytes: bytes.byteLength, stored };
+      }),
+    );
+  }
+
+  async readFile(sha256: string): Promise<Outcome<Uint8Array>> {
+    return attempt(async () => {
+      const bytes = await this.opts.projects.getBlob(sha256);
+      if (!bytes) throw new PersistenceError('NOT_FOUND', `the file ${sha256.slice(0, 12)} is not in this browser's file store`);
+      return bytes;
+    });
+  }
+
+  /** Removes the pending mark of every file that a saved or autosaved text refers to. */
+  private releasePending(text: string): void {
+    for (const h of [...this.pending]) if (text.includes(h)) this.pending.delete(h);
+  }
+
+  /**
+   * Removes every imported file that no stored text refers to: project records, autosaves, snapshots, recovery copies
+   * and damaged copies. A file is kept while any of them holds its hash, and while this session has not yet saved it.
+   * A removal only ever leaves an unreferenced file behind; it never removes a referenced one.
+   */
+  private async sweepBlobs(): Promise<void> {
+    const blobs = await this.opts.projects.listBlobs();
+    if (blobs.length === 0) return;
+    const texts: string[] = [];
+    for (const p of await this.opts.projects.listProjects()) {
+      const rec = await this.opts.projects.loadProject(p.id);
+      if (rec) texts.push(rec.text);
+      const auto = await this.opts.projects.getAutosave(p.id);
+      if (auto) texts.push(auto.text);
+      for (const s of await this.opts.projects.listSnapshots(p.id)) {
+        const snap = await this.opts.projects.getSnapshot(p.id, s.seq);
+        if (snap) texts.push(snap.text);
+      }
+    }
+    for (const id of await this.opts.recovery.versionProjectIds()) {
+      for (const v of await this.opts.recovery.versions(id)) texts.push(v.text);
+    }
+    for (const d of await this.opts.recovery.damaged()) texts.push(d.text);
+    for (const b of blobs) {
+      if (this.pending.has(b.sha256)) continue;
+      if (texts.some((t) => t.includes(b.sha256))) continue;
+      await this.opts.projects.deleteBlob(b.sha256);
+    }
+  }
+
+  /** The sweep after a write has already succeeded. A failed sweep leaves an unreferenced file, which is harmless. */
+  private async sweepBlobsQuietly(): Promise<void> {
+    try {
+      await this.sweepBlobs();
+    } catch {
+      // Left for the next sweep.
+    }
   }
 
   async importFile(text: string, options: { readonly name?: string } = {}): Promise<Outcome<ProjectSummaryInfo>> {
@@ -688,9 +797,17 @@ export class StoreProjectRepository implements ProjectRepository {
     const name = checkName(options.name ?? parsed.value.document.name ?? 'Imported project');
     if (!name.ok) return name;
     return this.exclusive(async () => {
+      // The imported files go to the file store first; each was checked against its hash when the file was read.
+      for (const blob of parsed.value.blobs) {
+        await this.opts.projects.putBlob(blob.sha256, blob.bytes);
+        this.pending.add(blob.sha256);
+      }
       const id = this.opts.newId();
       const savedAt = this.opts.now();
-      return this.writeNewProject(id, name.value, serializeProject({ ...parsed.value.document, id, name: name.value }, savedAt), savedAt);
+      const text = serializeProject({ ...parsed.value.document, id, name: name.value }, savedAt);
+      const written = await this.writeNewProject(id, name.value, text, savedAt);
+      if (written.ok) this.releasePending(text);
+      return written;
     });
   }
 
@@ -724,6 +841,7 @@ export class StoreProjectRepository implements ProjectRepository {
         // The content is stored (or already was): this session's older slot is superseded.
         const own = this.opts.journal?.read(id, token.sessionId);
         if (own?.kind === 'entry' && own.entry.revision <= revision) this.opts.journal?.clear(id, token.sessionId);
+        this.releasePending(text);
         return { reclaimed, duplicate: !result.stored };
       }),
     );
@@ -755,6 +873,7 @@ export class StoreProjectRepository implements ProjectRepository {
         const version = /^v(\d+)$/.exec(copyId);
         if (version) {
           if (!(await this.opts.recovery.deleteVersion(id, Number(version[1])))) throw new PersistenceError('NOT_FOUND', `no unsaved copy ${copyId}`);
+          await this.sweepBlobsQuietly();
           return;
         }
         const journalCopy = /^j:(.+)$/.exec(copyId);
@@ -773,6 +892,7 @@ export class StoreProjectRepository implements ProjectRepository {
       attempt(async () => {
         await this.opts.recovery.deleteSessionVersions(id, token.sessionId);
         this.opts.journal?.clear(id, token.sessionId);
+        await this.sweepBlobsQuietly();
       }),
     );
   }
