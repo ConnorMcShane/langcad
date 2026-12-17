@@ -65,7 +65,9 @@ export function SketchToolbar({ mode, onPick, disabled = false, symbolsShown = t
   }, [mode]);
 
   // Fit the groups to the row. Widths are measured where groups are shown and kept, so a group moved into the More menu keeps its size.
-  useLayoutEffect(() => {
+  // The fit runs when the row is laid out (mount, a change of mode or of the symbols toggle, a resize), and not after every render:
+  // a fit that set state on each render could re-render the row without end. State is set only when the hidden set changes.
+  const fit = (): void => {
     const root = rootRef.current;
     if (!root) return;
     // A width of 0 means the row is not laid out yet. Nothing is hidden on that evidence.
@@ -89,14 +91,17 @@ export function SketchToolbar({ mode, onPick, disabled = false, symbolsShown = t
     const toggleWidth = toggleGroup ? toggleGroup.offsetWidth + ITEM_GAP : 0;
     const groupWidths = new Map(TOOL_GROUPS.map((g) => [g.id, (widths.current.get(keyOf(g.id)) ?? 0) + ITEM_GAP] as const));
     const hidden = [...hiddenByFit(TOOL_GROUPS.map((g) => g.id), groupWidths, LEAVE_FIRST, inner - toggleWidth, moreWidth + ITEM_GAP)];
-    if (hidden.join() !== hiddenIds.join()) setHiddenIds(hidden);
-  });
+    setHiddenIds((prev) => (prev.join() === hidden.join() ? prev : hidden));
+  };
+  useLayoutEffect(() => {
+    fit();
+  }, [mode, symbolsShown]);
 
   // The row is re-fitted when its own width changes, for example when the window or the panel resizes.
   useEffect(() => {
     const root = rootRef.current;
     if (!root || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => bump());
+    const ro = new ResizeObserver(() => fit());
     ro.observe(root);
     return () => ro.disconnect();
   }, []);
