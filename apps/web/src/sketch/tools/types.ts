@@ -18,6 +18,7 @@ export type ToolKind =
   | 'polyline'
   | 'rectangleCorner'
   | 'rectangleCentre'
+  | 'rectangleRounded'
   | 'circleCentre'
   | 'circleThreePoint'
   | 'arcThreePoint'

@@ -7,6 +7,7 @@
  */
 import { ArcCentreTool, ArcTangentTool, ArcThreePointTool } from './arcs';
 import { CentreRectangleTool, CornerRectangleTool } from './rectangles';
+import { RoundedRectangleTool } from './rounded-rectangles';
 import { CircleCentreTool, CircleThreePointTool } from './circles';
 import { ConstructionTool } from './construction';
 import { ConstraintTool } from './constraint';
@@ -103,6 +104,7 @@ export const TOOL_CATALOG: readonly ToolInfo[] = [
   { kind: 'polyline', keywords: ['chain', 'polyline', 'connected', 'path'], method: 'closed chain', label: 'Closed chain', short: 'Chain', key: 'y', shift: false, shortcut: 'Y', group: 'line', help: 'Draw a chain of lines. It closes when its last line returns to the first point.' },
   { kind: 'rectangleCorner', keywords: ['box', 'square', 'rect', 'rectangle'], method: 'corner', label: 'Corner rectangle', short: 'Corner', key: 'r', shift: false, shortcut: 'R', group: 'rectangle', help: 'Draw a rectangle from one corner to the opposite corner. Type Width and Height.' },
   { kind: 'rectangleCentre', keywords: ['box', 'square', 'rect', 'rectangle', 'centred'], method: 'centre', label: 'Centre rectangle', short: 'Centre', key: 'r', shift: true, shortcut: 'Shift+R', group: 'rectangle', help: 'Draw a rectangle from its centre. Type Width and Height.' },
+  { kind: 'rectangleRounded', keywords: ['rounded', 'rounded rectangle', 'fillet', 'corner radius', 'round corners', 'filleted', 'radius'], method: 'rounded', label: 'Rounded rectangle', short: 'Rounded', key: 'b', shift: true, shortcut: 'Shift+B', group: 'rectangle', help: 'Draw a rectangle with rounded corners. Click two opposite corners, then set one radius for all four by moving the pointer or typing it. Type Width, Height and Radius for exact sizes.' },
   { kind: 'circleCentre', keywords: ['ring', 'round', 'disc', 'circle'], method: 'centre', label: 'Circle, centre point', short: 'Centre', key: 'c', shift: false, shortcut: 'C', group: 'circle', help: 'Draw a circle from its centre and radius. Type a radius for an exact size.' },
   { kind: 'circleThreePoint', keywords: ['ring', 'round', 'through', 'circle'], method: '3 points', label: 'Circle, three points', short: '3 points', key: 'c', shift: true, shortcut: 'Shift+C', group: 'circle', help: 'Draw a circle through three points.' },
   { kind: 'arcThreePoint', keywords: ['curve', 'bow', 'arc'], method: '3 points', label: 'Arc, three points', short: '3 points', key: 'a', shift: false, shortcut: 'A', group: 'arc', help: 'Draw an arc from its start, its end and a point it passes through.' },
@@ -191,6 +193,8 @@ export function createTool(kind: ToolKind, ctx: ToolContext): SketchTool {
       return new CornerRectangleTool(ctx);
     case 'rectangleCentre':
       return new CentreRectangleTool(ctx);
+    case 'rectangleRounded':
+      return new RoundedRectangleTool(ctx);
     case 'circleCentre':
       return new CircleCentreTool(ctx);
     case 'circleThreePoint':
