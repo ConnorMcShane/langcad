@@ -4,7 +4,7 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 17:33)
+## In flight (2026-12-17, 18:23)
 
 **Decision of the user, 2026-12-17:** yes to both open questions: (1) finish the joined-faces repair (provenance.ts, face-plane.ts), (2) additive new kinds in the stored format: Split, Delete part, Sweep, Loft, Helix, Thread, Import, and extrude up to a plane. Nobody uses the app yet and the user tests only when all features are done: features first, large joint merges, little polish.
 
@@ -13,7 +13,8 @@ P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is m
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
 | P7-01 Split, Delete part, extrude up to a plane, with buttons, on the new format | `p7-01-split-delete-plane` 62bb349 | `a1d0c80764d5051d2` | accepted, full e2e 487 passed, 2 failed on the removed refusal, fixed and passed alone; INT-42. Limit: a pattern of an extrude that ends on a face or plane is refused |
-| P7-02 Sweep, Loft, Helix with dialogs | `p7-02-sweep-loft-helix` b66a527 | `a400ecdfd2dfa51c5` | running: a round pipe along two lines is refused in the browser but passes in the domain test; picking paths, edges and helix in the view; takes in P7-01 62bb349. Full e2e 483 passed, 4 failed (its own new specs; frame corner and loft pass since) |
+| P7-02 Sweep, Loft, Helix with dialogs and picking in the view; P7-01 and main 2645fe8 in it | `p7-02-sweep-loft-helix` 53b263d | `a400ecdfd2dfa51c5` idle | accepted; full e2e 500 passed, 8 failed (load, or old expectations; all pass alone since): needs a clean joint run. Follow-ups: a path along body edges (four layers, listed in its report), helix on a circular edge not tried in the browser |
+| INT-42 joint merge: P7-02 with P7-01, P7-04, then P7-03 | `int-42` from main | `abeedd2b02bbc4268` | running; main only after everything is green |
 | P7-03 Thread, drawn by default, real on request | `p7-03-thread` 18711e2 | `a1d0c80764d5051d2` | built, full e2e 489 passed, 1 failed (modelling.spec:231, passes alone). Running P7-03b: the clearance left the flanks touching, so a printed pair would bind; the whole profile moves by it instead. Pitch table being checked against a published chart |
 | P7-04 Import STEP, STL, 3MF: blob store (database version 2), worker, step, menu and drop | `p7-04-import` 3335c04 | `a3ac34a53ba96223e` idle | accepted, full e2e 484 passed, 1 failed (modelling.spec:183, passes alone, see P3-12). Merges after P7-02 and P7-03. Limits: 100,000 triangles and 50 MB a file; cancel works between phases; 3MF and Replace file only in lower tests |
 | P3-12 a click right after opening is never lost; rounded rectangle; automatic constraints | `p3-12-sketch-helpers` from main | new `frontend-engineer` | running |
