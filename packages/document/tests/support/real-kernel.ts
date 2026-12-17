@@ -151,7 +151,7 @@ export class RealKernel implements GeometryKernel {
         }
       }
       case 'boolean':
-        return this.wrap(await this.session.run({ op: op.kind } as never, inputs));
+        return this.wrap(await this.session.run((op.kind === 'fuse' ? { op: 'fuse', unify: op.unify } : { op: op.kind }) as never, inputs));
       case 'fillet':
         return this.wrap(await this.session.run({ op: 'fillet', radius: op.radius, edges: op.edges.map(addr) } as never, inputs));
       case 'chamfer':
