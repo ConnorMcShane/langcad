@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-17 03:21
+Updated: 2026-12-17 03:44
 
 ## Releases
 
@@ -65,6 +65,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-17 00:43 | Your own planes can be clicked in the view, and cancelling a dialog brings the view back |
 | 2026-12-17 02:36 | A plate keeps its size when you change a corner radius, and size lines follow a dragged label |
 | 2026-12-17 03:04 | Combine: join, subtract or intersect solids |
+| 2026-12-17 03:43 | Angled planes around an axis, an edge or a hole, and the plane dialog closes on the first OK |
 
 ## Features
 
