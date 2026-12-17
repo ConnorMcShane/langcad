@@ -662,8 +662,18 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
             env={env}
             edgePicking={helixEdgePick}
             onPickEdge={() => {
-              setHelixEdgePick(true);
-              setDialogPickKind('edge');
+              // The circular edge is on the body as it is before this helix: its input is loaded, as the other picking dialogs
+              // load theirs when they open. Without it the view's edge pick finds no body and is dropped.
+              const original = session.editing ? session.original : null;
+              void modelling.beginInput(original ? original.id : null).then((res) => {
+                if (!res.ok) {
+                  setInput({ status: 'failed', message: res.message });
+                  return;
+                }
+                setInputIds(modelling.inputBodyIds());
+                setHelixEdgePick(true);
+                setDialogPickKind('edge');
+              });
             }}
             onCancelEdge={() => {
               setHelixEdgePick(false);
