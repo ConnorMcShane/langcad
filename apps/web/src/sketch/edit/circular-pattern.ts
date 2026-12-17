@@ -6,7 +6,7 @@
  *   - construction chords, each from a copy's centre to the next, all equal to the first chord. A full circle has one chord
  *     per copy (cyclic, so n equalities); a part of a circle has n-1 chords, and two radial construction lines from the
  *     centre to the first and the last copy, with one angle size between them.
- *   - the centre fixed, and each picked hole fixed, unless a fixed relation already holds it.
+ *   - no fixed relation: the centre and the original are placed by the user's own sizes, or stay free, and the copies hang on them.
  * Counted by hand: N-1 copy angles against N-1 chord equalities (a full circle), so no way to move is left by the pattern.
  * Checked with the real solver in circular-pattern.test.ts. Pure: no document, no solver. The plan is one `add` batch.
  */
@@ -17,8 +17,6 @@ import type { Id, IdSource, SketchBatch, SketchConstraint, SketchEntity } from '
 export interface CircularPatternInput {
   readonly sketch: ResolvedSketch;
   readonly entities: readonly SketchEntity[];
-  /** The sketch's relations: a point already fixed is not fixed again. */
-  readonly constraints: readonly SketchConstraint[];
   /** Points and circles to copy. A circle's copy is equal in radius to it. */
   readonly picks: readonly Id[];
   /** The centre of the pattern: a point. */
@@ -74,6 +72,12 @@ export function planCircularPattern(input: CircularPatternInput): CircularPatter
       return { error: 'A circular pattern copies points and circles for now.' };
     }
   }
+  // A circle and its own centre point, or two circles on one centre, would put two copies on one place: refused.
+  const placedAt = new Set<Id>();
+  for (const a of anchors) {
+    if (placedAt.has(a.pointId)) return { error: 'A circle and its centre point are both picked (or two circles share a centre): their copies would sit on one place. Pick one of them.' };
+    placedAt.add(a.pointId);
+  }
   for (const a of anchors) {
     if (Math.hypot(a.at.x - C.x, a.at.y - C.y) < 1e-3) return { error: 'A hole cannot sit on the centre of the pattern. Move it off the centre first.' };
   }
@@ -85,19 +89,9 @@ export function planCircularPattern(input: CircularPatternInput): CircularPatter
   const guides: { from: Vec2; to: Vec2 }[] = [];
   const rings: { c: Vec2; r: number }[] = [];
 
-  // Points already fixed are not fixed again: a second fixed relation would be redundant.
-  const fixed = new Set(input.constraints.filter((c) => c.enabled && c.constraint.kind === 'fixed').map((c) => (c.constraint as { point: { entity: Id } }).point.entity));
-  const fixOnce = (pid: Id) => {
-    if (fixed.has(pid)) return;
-    fixed.add(pid);
-    relate({ kind: 'fixed', point: { entity: pid, point: 'self' } });
-  };
-  fixOnce(input.centre);
-
   const step = (full ? 360 : input.angle) / (full ? n : n - 1);
   const stepRad = (step * Math.PI) / 180;
   for (const anchor of anchors) {
-    fixOnce(anchor.pointId);
     const dx = anchor.at.x - C.x;
     const dy = anchor.at.y - C.y;
     const r = Math.hypot(dx, dy);

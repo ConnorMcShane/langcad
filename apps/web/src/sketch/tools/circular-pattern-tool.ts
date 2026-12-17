@@ -77,7 +77,6 @@ export class CircularPatternTool extends BaseTool {
     const result = planCircularPattern({
       sketch: this.ctx.sketch(),
       entities: this.entities(),
-      constraints: this.ctx.constraints?.() ?? [],
       picks: this.picks,
       centre: this.centre,
       count: this.typedOr(0, 0),
@@ -124,7 +123,6 @@ export class CircularPatternTool extends BaseTool {
     const result = planCircularPattern({
       sketch: this.ctx.sketch(),
       entities: this.entities(),
-      constraints: this.ctx.constraints?.() ?? [],
       picks: this.picks,
       centre: this.centre,
       count,

@@ -9,14 +9,20 @@ import { planCircularPattern } from './circular-pattern';
 
 const P = (id: string, x: number, y: number): SketchEntity => ({ id, kind: 'point', x, y });
 
-/** The centre C at the origin, fixed; one hole (centre pa at (0, R), radius 3, its radius sized 3 mm). */
-function ring(R = 25): { entities: SketchEntity[]; constraints: SketchConstraint[] } {
+/**
+ * The centre C at the origin and one hole (centre pa at (0, R), radius 3, its radius sized 3 mm). The user has placed both
+ * points (fixed by the user's own relations); the pattern adds no fixed relation of its own. `free` leaves them unplaced.
+ */
+function ring(R = 25, free = false): { entities: SketchEntity[]; constraints: SketchConstraint[] } {
+  const placed: SketchConstraint[] = free
+    ? []
+    : [
+        { id: 'kc', enabled: true, constraint: { kind: 'fixed', point: { entity: 'C', point: 'self' } } },
+        { id: 'kpa', enabled: true, constraint: { kind: 'fixed', point: { entity: 'pa', point: 'self' } } },
+      ];
   return {
     entities: [P('C', 0, 0), P('pa', 0, R), { id: 'h0', kind: 'circle', center: 'pa', radius: 3 }],
-    constraints: [
-      { id: 'kc', enabled: true, constraint: { kind: 'fixed', point: { entity: 'C', point: 'self' } } },
-      { id: 'kr', enabled: true, constraint: { kind: 'radius', entity: 'h0', value: { expr: '3 mm' } } },
-    ],
+    constraints: [...placed, { id: 'kr', enabled: true, constraint: { kind: 'radius', entity: 'h0', value: { expr: '3 mm' } } }],
   };
 }
 
@@ -24,7 +30,7 @@ function plan(base: { entities: SketchEntity[]; constraints: SketchConstraint[] 
   const res = planCircularPattern({
     sketch: resolveSketch(base.entities),
     entities: base.entities,
-    constraints: base.constraints,
+
     picks,
     centre: 'C',
     count,
@@ -80,7 +86,7 @@ describe('circular pattern: planning', () => {
   it('refuses in plain words: one copy, a full circle of two, no centre, a centre that is not a point, an angle out of range, nothing picked', () => {
     const base = ring();
     const err = (picks: string[], count: number, angle: number, centre = 'C') =>
-      planCircularPattern({ sketch: resolveSketch(base.entities), entities: base.entities, constraints: base.constraints, picks, centre, count, angle, ids: createIdSource(1) });
+      planCircularPattern({ sketch: resolveSketch(base.entities), entities: base.entities, picks, centre, count, angle, ids: createIdSource(1) });
     expect(err(['h0'], 1, 360)).toEqual({ error: 'A pattern needs at least two copies: raise the count. The count is a whole number.' });
     expect(err(['h0'], 2, 360)).toEqual({ error: 'A full circle needs at least three copies. For two, give an angle under 360 degrees.' });
     expect(err(['h0'], 4, 0)).toEqual({ error: 'The angle must be more than 0 and at most 360 degrees.' });
@@ -91,15 +97,15 @@ describe('circular pattern: planning', () => {
 
   it('refuses a hole that sits on the centre, in words', () => {
     const base = { entities: [P('C', 0, 0), P('pa', 0, 0), { id: 'h0', kind: 'circle' as const, center: 'pa', radius: 3 }], constraints: [] };
-    const res = planCircularPattern({ sketch: resolveSketch(base.entities), entities: base.entities, constraints: [], picks: ['h0'], centre: 'C', count: 4, angle: 360, ids: createIdSource(1) });
+    const res = planCircularPattern({ sketch: resolveSketch(base.entities), entities: base.entities, picks: ['h0'], centre: 'C', count: 4, angle: 360, ids: createIdSource(1) });
     expect(res).toEqual({ error: 'A hole cannot sit on the centre of the pattern. Move it off the centre first.' });
   });
 
-  it('a centre that is already fixed is not fixed again: no second fixed relation for it', () => {
-    const base = ring();
-    const { batch } = plan(base, ['h0'], 4, 360);
-    // The centre C is fixed in the sketch, and the hole's centre is not: one fixed relation (for the hole).
-    expect(batch.constraints.filter((k) => k.constraint.kind === 'fixed').map((k) => (k.constraint as { point: { entity: string } }).point.entity)).toEqual(['pa']);
+  it('P3-04g: the plan adds no fixed relation, for the centre or the original, free or placed', () => {
+    const free = plan(ring(25, true), ['h0'], 4, 360);
+    const placed = plan(ring(), ['h0'], 4, 360);
+    expect(free.batch.constraints.filter((k) => k.constraint.kind === 'fixed')).toEqual([]);
+    expect(placed.batch.constraints.filter((k) => k.constraint.kind === 'fixed')).toEqual([]);
   });
 });
 
@@ -123,6 +129,21 @@ describe('circular pattern: solved', () => {
       const rel = angles.map((a) => (a - angles[0]! + 360) % 360).sort((a, b) => a - b);
       rel.forEach((a, i) => expect(a).toBeCloseTo(expected[i]!, 3));
       for (const e of batch.entities.filter((x) => x.kind === 'circle' && x.construction !== true)) expect(res.radii[e.id]).toBeCloseTo(3, 4);
+    });
+  }
+
+  for (const [label, base] of [
+    ['a free centre and a free original', ring(25, true)],
+    ['a centre placed by the user, the original free', { ...ring(25, true), constraints: ring(25, true).constraints.concat([{ id: 'kc', enabled: true, constraint: { kind: 'fixed', point: { entity: 'C', point: 'self' } } } as SketchConstraint]) }],
+  ] as const) {
+    it(`P3-04g, ${label}: the copies add no way to move (the count equals the sketch without them), nothing redundant`, async () => {
+      const { batch } = plan(base, ['h0'], 6, 360);
+      const without = await solve(base);
+      const withCopies = await solve(sketchOf(base, batch));
+      expect(withCopies.solved).toBe(true);
+      expect(withCopies.redundant).toEqual([]);
+      expect(withCopies.dof).toBe(without.dof);
+      expect(withCopies.dof).toBeGreaterThan(0);
     });
   }
 
@@ -154,11 +175,19 @@ describe('circular pattern: solved', () => {
   });
 
   it('two holes on two circles about one centre: two rings, each solved, nothing redundant', async () => {
-    const base = { entities: [...ring().entities, P('pb', 25, 0), { id: 'h1', kind: 'circle' as const, center: 'pb', radius: 3 }], constraints: [...ring().constraints, { id: 'kr1', enabled: true, constraint: { kind: 'radius' as const, entity: 'h1', value: { expr: '3 mm' } } }] };
+    const base = { entities: [...ring().entities, P('pb', 25, 0), { id: 'h1', kind: 'circle' as const, center: 'pb', radius: 3 }], constraints: [...ring().constraints, { id: 'kpb', enabled: true, constraint: { kind: 'fixed' as const, point: { entity: 'pb', point: 'self' } } } as SketchConstraint, { id: 'kr1', enabled: true, constraint: { kind: 'radius' as const, entity: 'h1', value: { expr: '3 mm' } } }] };
     const { batch } = plan(base, ['h0', 'h1'], 3, 360);
     const res = await solve(sketchOf(base, batch));
     expect(res.solved).toBe(true);
     expect(res.redundant).toEqual([]);
     expect(res.dof).toBe(0);
+  });
+
+  it('P3-04g: a circle picked with its own centre point is refused in words, both orders', () => {
+    const base = ring(25, true);
+    for (const picks of [['h0', 'pa'], ['pa', 'h0']]) {
+      const res = planCircularPattern({ sketch: resolveSketch(base.entities), entities: base.entities, picks, centre: 'C', count: 6, angle: 360, ids: createIdSource(100) });
+      expect(res).toEqual({ error: expect.stringContaining('sit on one place') });
+    }
   });
 });

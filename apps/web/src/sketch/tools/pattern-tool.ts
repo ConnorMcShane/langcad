@@ -105,7 +105,6 @@ export class PatternTool extends BaseTool {
       count: [this.typedOr(0, 0), this.typedOr(2, NO_SECOND)],
       distance: [this.typedOr(1, 0), this.typedOr(3, 0)],
       ids: this.ctx.ids,
-      constraints: this.ctx.constraints?.() ?? [],
     });
     if ('error' in result) return { error: result.error };
     this.reset();
@@ -153,7 +152,6 @@ export class PatternTool extends BaseTool {
       count: [count1, this.numeric.value(2) ?? NO_SECOND],
       distance: [dist1, this.numeric.value(3) ?? 0],
       ids: { next: (prefix: string) => `preview-${prefix}${++n}` },
-      constraints: this.ctx.constraints?.() ?? [],
     });
     if ('error' in result) return { ...EMPTY_PREVIEW, highlights };
     return { ...EMPTY_PREVIEW, ...previewOf(this.ctx, result.batch.entities, result.points), highlights };

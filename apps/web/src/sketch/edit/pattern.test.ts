@@ -95,26 +95,18 @@ describe('linear pattern: solved', () => {
     expect(xs.slice(1)).toEqual([12, 24, 36, 48].map((v) => expect.closeTo(v, 4)));
   });
 
-  it('given the sketch relations, the original is fixed by one relation (not twice when it is fixed already): a spacing edit moves the copies, not the original', async () => {
-    // The hole without its fix: the planner adds one fixed relation for the original's centre.
+  it('P3-04g: no fixed relation, with or without the sketch relations: a free original keeps its own ways to move and the copies add none', async () => {
     const base = hole();
     const unfixed = { entities: base.entities, constraints: base.constraints.filter((k) => k.id !== 'kfix') };
-    const entities = unfixed.entities;
-    const res = planLinearPattern({ sketch: resolveSketch(entities), entities, picks: ['h0'], direction: { kind: 'horizontal' }, count: [5, 1], distance: [10, 0], ids: createIdSource(100), constraints: unfixed.constraints });
+    const res = planLinearPattern({ sketch: resolveSketch(unfixed.entities), entities: unfixed.entities, picks: ['h0'], direction: { kind: 'horizontal' }, count: [5, 1], distance: [12, 0], ids: createIdSource(100) });
     if ('error' in res) throw new Error(res.error);
-    expect(res.batch.constraints.filter((k) => k.constraint.kind === 'fixed')).toHaveLength(1);
-    const edited = withExpr(sketchOf(unfixed, res.batch), (k) => k.constraint.kind === 'distance', '12 mm');
-    const { res: solved, centres } = await solve(edited);
-    expect(solved.solved).toBe(true);
-    expect(solved.redundant).toEqual([]);
-    expect(solved.dof).toBe(0);
-    const xs = [...centres.values()].map((c) => c.x).sort((a, b) => a - b);
-    expect(xs).toEqual([0, 12, 24, 36, 48].map((v) => expect.closeTo(v, 4)));
-
-    // Given the fix already, the planner adds none.
-    const again = planLinearPattern({ sketch: resolveSketch(base.entities), entities: base.entities, picks: ['h0'], direction: { kind: 'horizontal' }, count: [5, 1], distance: [10, 0], ids: createIdSource(100), constraints: base.constraints });
-    if ('error' in again) throw new Error(again.error);
-    expect(again.batch.constraints.filter((k) => k.constraint.kind === 'fixed')).toHaveLength(0);
+    expect(res.batch.constraints.filter((k) => k.constraint.kind === 'fixed')).toEqual([]);
+    const without = await solve(unfixed);
+    const withCopies = await solve(sketchOf(unfixed, res.batch));
+    expect(withCopies.res.solved).toBe(true);
+    expect(withCopies.res.redundant).toEqual([]);
+    expect(withCopies.res.dof).toBe(without.res.dof);
+    expect(withCopies.res.dof).toBeGreaterThan(0);
   });
 
   it('the original hole sized 5 mm: every copy follows to radius 5', async () => {
@@ -169,5 +161,12 @@ describe('linear pattern: direction by a line', () => {
       expect(xs[i + 1]).toBeCloseTo(k * 10 * Math.cos(Math.PI / 6), 3);
     });
   });
-});
 
+  it('P3-04g: a circle picked with its own centre point is refused in words (two copies on one place), and the other way round', () => {
+    const base = hole();
+    for (const picks of [['h0', 'pa'], ['pa', 'h0']]) {
+      const res = planLinearPattern({ sketch: resolveSketch(base.entities), entities: base.entities, picks, direction: { kind: 'horizontal' }, count: [5, 1], distance: [12, 0], ids: createIdSource(100) });
+      expect(res).toEqual({ error: expect.stringContaining('sit on one place') });
+    }
+  });
+});
