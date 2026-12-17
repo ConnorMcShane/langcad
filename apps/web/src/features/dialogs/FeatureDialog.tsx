@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
-import { regionKey, ANGLE, LENGTH, addFeature, addHole, addMirror, addPattern, editFeature, type Feature, type Id } from '@cad/document';
+import { regionKey, ANGLE, LENGTH, addFeature, addHole, addMirror, addPattern, editFeature, type Feature, type Id, type TopoRef } from '@cad/document';
 import { modelling } from '../../modelling/runtime';
 import { withFaceDefaults } from './face-extrude';
 import {
@@ -65,6 +65,7 @@ import { buildLoft, type LoftDraft } from '../../modelling/loft-forms';
 import { buildHelix, type HelixDraft } from '../../modelling/helix-forms';
 import { MirrorFields, PatternFields, type RepeatProps } from './PatternFields';
 import { samePick, usePickSlots } from './pick-slots';
+import { tangentChainOf } from './sweep-edge-chain';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
@@ -243,6 +244,46 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   const [resultView, setResultView] = useState(repeatKind && repeatHasWork(session.initial));
   const showResult = pick ? resultView : true;
   const dialogPicks = useWorkspace((s) => s.dialogPicks);
+  // A sweep that takes body edges (P7-06): an edge click takes the edge with its tangent chain. Shift adds or removes the chain.
+  // The chain is the path, kept as references, and its edges are the picks the view shows.
+  const chainClick = useWorkspace((s) => s.edgeChainClick);
+  const chainOn = draft.kind === 'sweep' && draft.pathMode === 'edges';
+  useEffect(() => {
+    workspaceStore.getState().setEdgeChainOn(chainOn);
+  }, [chainOn]);
+  useEffect(() => () => workspaceStore.getState().setEdgeChainOn(false), []);
+  useEffect(() => {
+    if (!chainClick || draft.kind !== 'sweep') return;
+    const { pick, additive } = chainClick;
+    const mesh = bodyCatalog.getState().bodies[pick.bodyId];
+    if (!mesh) return;
+    const chain = tangentChainOf(mesh, pick.index).map((index) => ({ index, ref: modelling.inputEdgeRef(pick.bodyId, index) }));
+    const chainRefs = chain.flatMap((c) => (c.ref ? [c.ref] : []));
+    if (chainRefs.length === 0) return;
+    const chainKeys = new Set(chainRefs.map((r) => r.key));
+    const chainPicks: TopoPick[] = chain.flatMap((c) => (c.ref ? [{ kind: 'edge' as const, bodyId: pick.bodyId, index: c.index, key: c.ref.key }] : []));
+    // The edges of one body only: a pick on another body starts the path again.
+    const shown = workspaceStore.getState().dialogPicks;
+    const sameBody = shown.every((p) => p.bodyId === pick.bodyId);
+    const chainIn = chainRefs.every((r) => draft.edges.some((c) => c.key === r.key));
+    let nextRefs: TopoRef[];
+    let nextPicks: TopoPick[];
+    if (!additive || !sameBody) {
+      nextRefs = chainRefs;
+      nextPicks = chainPicks;
+    } else if (chainIn) {
+      // Shift on a chain already in the path takes it out.
+      nextRefs = draft.edges.filter((r) => !chainKeys.has(r.key));
+      nextPicks = shown.filter((p) => !chainKeys.has(p.key));
+    } else {
+      nextRefs = [...draft.edges.filter((r) => !chainKeys.has(r.key)), ...chainRefs];
+      nextPicks = [...shown.filter((p) => !chainKeys.has(p.key)), ...chainPicks];
+    }
+    update({ edges: nextRefs, pathMode: 'edges', pathSketch: '', curves: [], helix: '' } as Partial<FeatureDraft>);
+    workspaceStore.getState().setDialogPicks(nextPicks);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chainClick]);
+
   // A helix that starts on a circular edge (P7-02b): the view picks edges while this is on, and the last edge picked is the start.
   const [helixEdgePick, setHelixEdgePick] = useState(false);
   useEffect(() => {
@@ -306,7 +347,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         setInput({ status: 'failed', message: res.message });
         return;
       }
-      const refs = original && 'openFaces' in original ? original.openFaces : original && 'edges' in original ? original.edges : [];
+      const refs = original && 'openFaces' in original ? original.openFaces : original && 'edges' in original ? original.edges : original?.kind === 'sweep' && original.path.kind === 'edges' ? original.path.edges : [];
       setInputIds(modelling.inputBodyIds());
       workspaceStore.getState().setDialogPicks(modelling.inputPicksFor(pick, refs));
       restoreStoredPicks(original, slots.setSlotPicks, setAxisKind);

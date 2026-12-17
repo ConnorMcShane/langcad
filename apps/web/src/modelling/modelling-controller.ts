@@ -323,6 +323,8 @@ export interface ModellingController {
   inputTopoRef(bodyId: Id, kind: 'face' | 'edge', key: string): TopoRef | undefined;
   /** The picks in the input body that match stored references (used to show a feature's edges when it is edited). */
   inputPicksFor(kind: 'face' | 'edge', refs: readonly TopoRef[]): TopoPick[];
+  /** The topology reference of an edge of an input body, by its index in that body (P7-06: a sweep's path edges). */
+  inputEdgeRef(bodyId: Id, index: number): TopoRef | undefined;
   settled(): Promise<void>;
   reportKernelCrash(): void;
   dispose(): Promise<void>;
@@ -1077,6 +1079,11 @@ export function createModellingController(options: ModellingOptions): ModellingC
       const state = inputBodies?.get(bodyId);
       const index = state?.tracked.items.find((i) => i.kind === kind && i.key === key)?.index;
       return state && index !== undefined ? topoRefTo(state.tracked, kind, index) : undefined;
+    },
+
+    inputEdgeRef(bodyId, index) {
+      const state = inputBodies?.get(bodyId);
+      return state ? topoRefTo(state.tracked, 'edge', index) : undefined;
     },
 
     inputPicksFor(kind, refs) {

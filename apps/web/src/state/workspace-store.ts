@@ -89,6 +89,10 @@ export interface WorkspaceState {
    * drop it. Each pick is a key in the input body; the dialog resolves it when it builds.
    */
   dialogPicks: readonly TopoPick[];
+  /** A sweep that takes body edges (P7-06): while on, an edge click is a chain click (`clickEdgeChain`), not a plain pick. */
+  edgeChainOn: boolean;
+  /** The last edge click of a sweep path, with a sequence number, so each click is seen once. */
+  edgeChainClick: { readonly seq: number; readonly pick: TopoPick; readonly additive: boolean } | null;
   /** Transient. Whether an open dialog shows its result (picks are then not shown or changed). */
   dialogResultShown: boolean;
   /** Transient. A short message about the last command that did nothing, shown in the viewport status line. */
@@ -135,6 +139,8 @@ export interface WorkspaceActions {
   clearNotice(): void;
   /** Adds a pick, or removes it when the same edge or face is already picked. */
   togglePick(pick: TopoPick): void;
+  setEdgeChainOn(on: boolean): void;
+  clickEdgeChain(pick: TopoPick, additive: boolean): void;
   setDialogPicks(picks: readonly TopoPick[]): void;
   setDialogResultShown(shown: boolean): void;
   setBodyVisible(bodyId: string, visible: boolean): void;
@@ -179,6 +185,8 @@ export function initialWorkspaceState(): WorkspaceState {
     planeDialog: null,
     pickKind: null,
     dialogPicks: [],
+    edgeChainOn: false,
+    edgeChainClick: null,
     dialogResultShown: false,
     notice: null,
     featureSelection: null,
@@ -265,6 +273,8 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
             return { dialogPicks: s.dialogPicks.some(same) ? s.dialogPicks.filter((p) => !same(p)) : [...s.dialogPicks, pick] };
           }),
         setDialogPicks: (dialogPicks) => set({ dialogPicks: [...dialogPicks] }),
+        setEdgeChainOn: (edgeChainOn) => set((s) => (s.edgeChainOn === edgeChainOn ? s : { edgeChainOn, edgeChainClick: null })),
+        clickEdgeChain: (pick, additive) => set((s) => ({ edgeChainClick: { seq: (s.edgeChainClick?.seq ?? 0) + 1, pick, additive } })),
         setDialogResultShown: (dialogResultShown) => set({ dialogResultShown }),
         clearNotice: () => set({ notice: null }),
         showNotice: (text) => {

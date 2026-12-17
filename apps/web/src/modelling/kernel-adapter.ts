@@ -101,7 +101,7 @@ export class KernelGeometry implements GeometryKernel {
           angle: op.angle,
         }));
       case 'sweep':
-        return this.#sweepStep(op, callOptions);
+        return this.#sweepStep(op, inputs, callOptions);
       case 'loft':
         return this.#loftStep(op, callOptions);
       case 'boolean':
@@ -161,10 +161,13 @@ export class KernelGeometry implements GeometryKernel {
    * One region swept along one path. The profile face and the path are made for the step and released in `finally`s, so
    * neither outlives the sweep, on success, failure or abort. A result that arrives after an abort is released too.
    */
-  async #sweepStep(op: Extract<KernelOp, { op: 'sweep' }>, options: CallOptions): Promise<KernelResult> {
+  async #sweepStep(op: Extract<KernelOp, { op: 'sweep' }>, inputs: readonly ShapeToken[], options: CallOptions): Promise<KernelResult> {
     const face = await this.#client.run({ op: 'profileFace', profile: profileOf(op.frame, op.region, 0) }, [], options);
     try {
-      const path = await this.#client.run(pathOpOf(op.path), [], options);
+      // A path of body edges is one ordered wire made from the body, which is the sweep's input 0 (P7-06).
+      const path = op.path.kind === 'edges'
+        ? await this.#client.run({ op: 'edgePath', edges: op.path.edges.map((e) => e.index) }, [inputs[0]!], options)
+        : await this.#client.run(pathOpOf(op.path), [], options);
       try {
         const twist = op.twist !== undefined && op.twist !== 0 ? { twist: op.twist } : {};
         const result = await this.#client.run({ op: 'sweep', orientation: op.orientation, corner: op.corner, ...twist }, [face.shape, path.shape], options);
@@ -229,8 +232,8 @@ function abortError(message: string): Error {
   return e;
 }
 
-/** The kernel operation that makes a sweep path: a chain of pieces from a start point, or a helix. */
-function pathOpOf(p: SweepPathSpec): WireOp {
+/** The kernel operation that makes a sweep path: a chain of pieces from a start point, or a helix (edge paths are made from the body). */
+function pathOpOf(p: Exclude<SweepPathSpec, { kind: 'edges' }>): WireOp {
   if (p.kind === 'helix') {
     return {
       op: 'helix',
