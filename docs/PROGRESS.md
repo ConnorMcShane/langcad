@@ -4,7 +4,7 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 09:58)
+## In flight (2026-12-17, 12:22)
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
@@ -12,7 +12,7 @@ P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is m
 |---|---|---|---|
 | P3-04d sketch Mirror (Shift+M) with Offset | `p3-04d-sketch-mirror` ec8ce94 | `a435ce95411636355` | accepted; into INT-40 if its full run had not started, otherwise the next merge. A size that the sketch already fixes is refused in words. Full e2e was before the last fixes |
 | P3-04f Pattern tool in sketches, on the planner 693d1b9 (rows and grids). Circular with equal chords: right angles, nothing redundant, but N ways to move instead of 0, probably one missing join per copy | `p3-04f-sketch-pattern-tool` | new `frontend-engineer` | running. `a435ce95411636355` is done, long context |
-| INT-40: extrude up to a face c67e6bc, tool search 9e8691f, and Mirror with Offset if accepted before the full run (Offset alone, fcb8895, fails the typecheck; fixed in 4b8fa6b) | merge | integrator `abeedd2b02bbc4268` | running |
+| INT-40: extrude up to a face c67e6bc, tool search 9e8691f, Mirror with Offset ec8ce94 | `int-40-merge` 0baea64 | integrator `abeedd2b02bbc4268` | running. First full run during the usage limit: 469 passed, 14 failed, 1.1 h (stall or real, being checked), to be repeated. The other agents start no full run until it is over |
 | R6-00 research: `docs/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md` on the branch. Sweep, loft, real threads and STEP import work with the pinned occt-wasm; no tangent loft ends; an unsewn STL silently ignores cuts, sewing 100,000 triangles takes 10 s; 3MF import incomplete | `r6-00-research` 9e70207 | done | merges with R6-01 |
 | R6-01 sweep, loft, helix, thread bodies in packages/kernel only, additive operations approved | `r6-01-kernel-sweep-loft-thread` | new `kernel-engineer` | running. The document features need new kinds in the stored format: same decision of the user as Split |
 | UI-01 tool search (Alt+C, button in the top bar), axis message under Axis, blocked rows name and select their cause | `ui-01-tool-search` 9e8691f | `adecb30dcb81cda84` idle | accepted, full e2e 433 passed, 0 failed; INT-40. Alt+C not tried on a real Mac keyboard |
