@@ -15,9 +15,12 @@ P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is m
 | P2-05 3MF export, own zip writer, no new dependency | `p2-05-3mf` 5d36cc5 | `a803a81febc3e8a81` idle | accepted, full e2e 379 passed; merges after INT-35. Not opened in a real slicer, large models not measured. Next for this agent: P4-05 extrude up to a face (`p4-05-extrude-to-face`) |
 | P3-03d p3-03b-persist.spec.ts:140 failed once in INT-34 with the hole at the old 12 mm instead of 20 after save and reload. Likely cause: `writeBackSolved` (document-store.ts) is skipped while a sketch or preview is open and nothing makes up for it | `p3-03d-writeback` | `adecb30dcb81cda84` | running |
 | P5-03 measure, exact shortest distance from the kernel | `p5-03-measure` b4256e8 | author `a1e578a95935c4054` | accepted; merges after 3MF. Full e2e of cd2030a 382 passed, 2 failed (both pass alone); b4256e8 needs the full run in the merge. No line for the shortest distance: the kernel gives no closest points |
-| P5-02b reopening a Combine lists its consumed tools; faces on one plane become one after a join; then Split | `p5-02b-combine-edit` | `a1e578a95935c4054` | running |
+| P5-02b reopening a Combine lists its consumed tools | `p5-02b-combine-edit` c72dbec | author `a1e578a95935c4054` | accepted; merges after measure, needs the full run there |
+| P5-02c flat faces on one plane become one after a join; then Split | `p5-02c-unify-faces` | `a1e578a95935c4054` | running, first whether the kernel reports history for it |
 
 P3-03c merged as 6042447 (02:36), tried by hand: unsized 60 x 45 plate, R8 to R12, dragged label, save and reload. Follow-ups: a dragged point-to-line size shows a slanted leader; `sketchesOnly` is unused; comment of `sizesAreNew` is narrower than the code; the Extrude dialog does not move the view clear of the part; no hint in the Result view that Input picks more faces; overlapping holes in one batch untested; countersink sizes have one source. Full runs of several agents at once overload the machine (load 24) and cause timeouts.
+
+dialog-view-cancel.spec.ts fails now and then in full runs, never alone: openApp probably opens the dialog before the sample part is loaded (INT-35 checks the trace). Fix the test's wait in the next mission of `a803a81febc3e8a81`.
 
 Next for a free slot: review of P3-02, then R5 (booleans, measure, 3MF). Integrators: a symlinked node_modules resolves @cad/* to main and makes the results invalid; run npm ci in the worktree. Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 
