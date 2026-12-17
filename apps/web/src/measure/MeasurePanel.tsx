@@ -65,6 +65,7 @@ function Rows({ testId, heading, readouts }: { testId: string; heading?: string;
       {readouts.map((r) => (
         <Row key={r.label} readout={r} />
       ))}
+      {readouts.some((r) => r.drawn) ? <p className="field-hint">The value marked "drawn" is the one drawn in the view.</p> : null}
     </div>
   );
 }
@@ -73,7 +74,10 @@ function Row({ readout }: { readout: Readout }) {
   const shown = showReadout(readout);
   return (
     <div className="measure-row" data-testid="measure-row" data-label={readout.label}>
-      <span className="measure-label">{readout.label}</span>
+      <span className="measure-label">
+        {readout.label}
+        {readout.drawn ? <span className="measure-tag"> drawn</span> : null}
+      </span>
       <span className="measure-value" data-testid="measure-value">
         {shown}
       </span>

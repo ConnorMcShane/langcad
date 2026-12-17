@@ -87,15 +87,39 @@ function update(id: number, p: Partial<MeasurePick>): void {
   patch({ picks });
 }
 
-/** With two ready picks, the distance or angle between them (or the reason there is none). */
+/**
+ * With two ready picks, the relation between them. The kernel's exact shortest distance between the two shapes is asked
+ * first; its answer is kept only if the same two picks are still the picks when it arrives (and nothing was cleared).
+ */
 function settleRelation(): void {
   const picks = measureStore.getState().picks;
   if (picks.length !== MAX_PICKS || picks.some((p) => p.status !== 'ready' || p.geometry === null)) return;
-  const relation = relate(picks[0]!.geometry!, picks[1]!.geometry!);
-  patch({
-    relation,
-    relationMessage: relation ? null : 'These two have no distance or angle to show.',
+  const [a, b] = picks as [MeasurePick, MeasurePick];
+  const gen = generation;
+  void shortestOf(a, b).then(({ value, error }) => {
+    if (gen !== generation) return;
+    const now = measureStore.getState().picks;
+    if (now.length !== MAX_PICKS || now[0]?.id !== a.id || now[1]?.id !== b.id) return;
+    const relation = relate(a.geometry!, b.geometry!, value);
+    const message = error ?? (relation.readouts.length === 0 ? 'These two have no distance or angle to show.' : null);
+    patch({ relation: relation.readouts.length > 0 ? relation : null, relationMessage: message });
   });
+}
+
+/** The kernel's exact shortest distance between two picks, or the reason it is not known. Read-only. */
+export async function shortestOf(a: MeasurePick, b: MeasurePick): Promise<{ value: number | null; error: string | null }> {
+  const built = modelling.builtModel();
+  const ba = built.bodies.find((x) => x.bodyId === a.bodyId);
+  const bb = built.bodies.find((x) => x.bodyId === b.bodyId);
+  if (!ba || !bb) return { value: null, error: 'A body of these picks is not shown any more. Pick again.' };
+  if (!built.kernel.distance) return { value: null, error: 'The kernel cannot give the shortest distance.' };
+  if (ba.sessionId !== bb.sessionId) return { value: null, error: 'These two bodies cannot be measured together yet.' };
+  try {
+    const value = await built.kernel.distance(ba.token, a.kind, a.index, bb.token, b.kind, b.index);
+    return { value, error: null };
+  } catch (err) {
+    return { value: null, error: err instanceof Error ? err.message : 'The kernel could not give the shortest distance.' };
+  }
 }
 
 /** Clears the picks when the part changes: the displayed values belong to the model that was shown when they were read. */

@@ -113,6 +113,9 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
         case 'measure':
           value = s.measure(job.args[0] as string, job.args[1] as SubKind, job.args[2] as number);
           break;
+        case 'distance':
+          value = s.distance(job.args[0] as string, job.args[1] as SubKind, job.args[2] as number, job.args[3] as string, job.args[4] as SubKind, job.args[5] as number);
+          break;
         case 'describe':
           value = s.describe(job.args[0] as string);
           break;

@@ -354,7 +354,8 @@ export class SceneViewport {
       this.invalidate();
       return;
     }
-    const r = relation.readouts.find((x) => x.unit === 'mm') ?? relation.readouts[0];
+    // The label names the one value that is drawn (an axis distance when an axis is involved, else the shortest).
+    const r = relation.readouts.find((x) => x.drawn);
     this.measureView.show(relation.segment, r ? `${r.label} ${showReadout(r)}` : '');
     this.invalidate();
   }

@@ -27,14 +27,18 @@ export interface RawCurve {
 
 export type Unit = 'mm' | 'mm2' | 'deg';
 
-/** One value shown in the Properties panel, with its unit. Copied as "value unit". */
+/**
+ * One value shown in the Properties panel, with its unit. Copied as "value unit". `drawn` marks the one value that is
+ * drawn in the view with its segment (at most one).
+ */
 export interface Readout {
   readonly label: string;
   readonly unit: Unit;
   readonly value: number;
+  readonly drawn?: boolean;
 }
 
-/** The distance or angle between two picks. `segment` is the shortest distance drawn in the view, when there is one. */
+/** The distance or angle between two picks. `segment` joins the two points of the drawn readout, when there is one. */
 export interface Relation {
   readonly readouts: readonly Readout[];
   readonly segment?: readonly [Vec3, Vec3];
@@ -48,8 +52,10 @@ type Entity = PointEntity | LineEntity | PlaneEntity;
 
 /** Parallel test on unit vectors: the cosine of the angle is within this of 1. */
 const PARALLEL = 1e-9;
-/** A distance below this is zero (lines that cross). */
-const TOUCH = 1e-9;
+/** Two distances agree when they differ by less than this (mm). */
+const SAME_MM = 1e-5;
+/** An angle is 90 degrees when it is within this (degrees). */
+const RIGHT_DEG = 1e-6;
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -108,81 +114,95 @@ function footOnLine(x: Vec3, p: Vec3, d: Vec3): Vec3 {
 }
 
 /**
- * The shortest distance and, where it has a meaning, the angle between two picks. Two faces: the distance between parallel
- * faces, or the angle between faces that are not parallel. A face and a line: their distance when the line is parallel to
- * the face, or the angle between them. Two lines (edges or axes): the distance between parallel lines or skew lines, and the
- * angle between them. A point with anything: the distance to it. Null when the pair has no shared meaning (a free-form
- * face, or two planes that cross, which have no distance).
+ * The relation of two picks, from the kernel's exact shortest distance between the two shapes themselves (`shortest`, mm,
+ * or null when the kernel could not give it). Always shown when known: it is the distance between the picked faces, edges
+ * or vertices, limited to their extent. Next, the values that mean something for the pair:
+ * - Two points: the segment between them is drawn with the shortest distance.
+ * - An axis (a cylinder's or a circle's) and a point: its distance from the axis line, drawn.
+ * - Two parallel planes: the distance between them, when it equals the shortest distance (the faces overlap).
+ * - A plane and a line parallel to it: the line is an axis, so its distance from the plane is drawn as "Axis to face".
+ * - Two axes parallel: "Between axes", drawn; an axis and a parallel straight edge: "Axis to edge", drawn.
+ * - Two non-parallel planes or lines: the acute angle, and the other one (180 - acute) when the acute is not 90.
+ * - A plane and a line not parallel to it: the angle between them.
+ * Lines and planes stand for their infinite extension only for the angle, which does not depend on the extent. A straight
+ * edge's distance to a parallel edge or face is never shown as a value, because it would be the distance to an extension.
+ * Null only when neither the kernel nor the geometry gives anything to show.
  */
-export function relate(a: RawMeasure, b: RawMeasure): Relation | null {
+export function relate(a: RawMeasure, b: RawMeasure, shortest: number | null): Relation {
   const ea = entityOf(a);
   const eb = entityOf(b);
-  if (!ea || !eb) return null;
-  if (ea.kind === 'point' && eb.kind === 'point') return distanceOnly(ea.p, eb.p, [ea.p, eb.p]);
-  if (ea.kind === 'point') return pointTo(ea.p, eb);
-  if (eb.kind === 'point') return pointTo(eb.p, ea);
-  if (ea.kind === 'plane' && eb.kind === 'plane') return planes(ea, eb);
+  const pair = ea && eb ? pairRows(ea, eb, shortest) : { rows: [] as Readout[] };
+  const readouts: Readout[] = [];
+  const pointPair = ea?.kind === 'point' && eb?.kind === 'point';
+  if (shortest !== null) readouts.push({ label: 'Shortest distance', unit: 'mm', value: shortest, drawn: pointPair });
+  readouts.push(...pair.rows);
+  return pair.segment ? { readouts, segment: pair.segment } : { readouts };
+}
+
+interface Pair {
+  readonly rows: Readout[];
+  readonly segment?: readonly [Vec3, Vec3];
+}
+
+function pairRows(ea: Entity, eb: Entity, shortest: number | null): Pair {
+  if (ea.kind === 'point' && eb.kind === 'point') return { rows: [], segment: [ea.p, eb.p] };
+  if (ea.kind === 'point') return pointAndEntity(ea.p, eb);
+  if (eb.kind === 'point') return pointAndEntity(eb.p, ea);
+  if (ea.kind === 'plane' && eb.kind === 'plane') return planes(ea, eb, shortest);
   if (ea.kind === 'plane' && eb.kind === 'line') return planeAndLine(ea, eb);
   if (ea.kind === 'line' && eb.kind === 'plane') return planeAndLine(eb, ea);
   if (ea.kind === 'line' && eb.kind === 'line') return lines(ea, eb);
-  return null;
+  return { rows: [] };
 }
 
-function distanceOnly(from: Vec3, to: Vec3, segment: readonly [Vec3, Vec3]): Relation {
-  return { readouts: [{ label: 'Distance', unit: 'mm', value: norm(sub(to, from)) }], segment };
+/** The angle rows for two directions with |cos| = c: the acute angle, and the other one when the acute is not 90. */
+function angleRows(c: number): Readout[] {
+  const acute = deg(Math.acos(Math.min(1, Math.abs(c))));
+  if (Math.abs(acute - 90) < RIGHT_DEG) return [{ label: 'Angle', unit: 'deg', value: 90 }];
+  return [
+    { label: 'Acute angle', unit: 'deg', value: acute },
+    { label: 'Obtuse angle', unit: 'deg', value: 180 - acute },
+  ];
 }
 
-function pointTo(x: Vec3, e: Entity): Relation {
-  if (e.kind === 'point') return distanceOnly(x, e.p, [x, e.p]);
-  if (e.kind === 'plane') {
-    const foot = sub(x, scale(e.n, dot(sub(x, e.p), e.n)));
-    return { readouts: [{ label: 'Distance', unit: 'mm', value: Math.abs(dot(sub(x, e.p), e.n)) }], segment: [x, foot] };
-  }
+/** A point and a line (an axis, or an edge's line): the axis distance is drawn; a straight edge has no value of its own. */
+function pointAndEntity(x: Vec3, e: Entity): Pair {
+  if (e.kind === 'point' || e.kind === 'plane') return { rows: [] };
+  if (!e.axis) return { rows: [] };
   const foot = footOnLine(x, e.p, e.d);
-  return { readouts: [{ label: 'Distance', unit: 'mm', value: norm(sub(x, foot)) }], segment: [x, foot] };
+  return { rows: [{ label: 'Axis to point', unit: 'mm', value: norm(sub(x, foot)), drawn: true }], segment: [x, foot] };
 }
 
-function planes(a: PlaneEntity, b: PlaneEntity): Relation {
+function planes(a: PlaneEntity, b: PlaneEntity, shortest: number | null): Pair {
   const c = Math.abs(dot(a.n, b.n));
   if (c > 1 - PARALLEL) {
-    const gap = dot(sub(b.p, a.p), a.n);
-    const foot = add(a.p, scale(a.n, gap));
-    return { readouts: [{ label: 'Distance between faces', unit: 'mm', value: Math.abs(gap) }], segment: [a.p, foot] };
+    const gap = Math.abs(dot(sub(b.p, a.p), a.n));
+    // The planes' distance is the faces' distance only when the faces overlap, which the kernel's shortest distance shows.
+    if (shortest !== null && Math.abs(shortest - gap) < SAME_MM) return { rows: [{ label: 'Between parallel faces', unit: 'mm', value: gap }] };
+    return { rows: [] };
   }
-  return { readouts: [{ label: 'Angle', unit: 'deg', value: deg(Math.acos(Math.min(1, c))) }] };
+  return { rows: angleRows(c) };
 }
 
-function planeAndLine(p: PlaneEntity, l: LineEntity): Relation {
+function planeAndLine(p: PlaneEntity, l: LineEntity): Pair {
   const along = dot(l.d, p.n);
   if (Math.abs(along) < PARALLEL) {
+    if (!l.axis) return { rows: [] };
     const gap = dot(sub(l.p, p.p), p.n);
     const foot = sub(l.p, scale(p.n, gap));
-    return { readouts: [{ label: 'Distance', unit: 'mm', value: Math.abs(gap) }], segment: [l.p, foot] };
+    return { rows: [{ label: 'Axis to face', unit: 'mm', value: Math.abs(gap), drawn: true }], segment: [l.p, foot] };
   }
-  return { readouts: [{ label: 'Angle', unit: 'deg', value: deg(Math.asin(Math.min(1, Math.abs(along)))) }] };
+  return { rows: [{ label: 'Angle', unit: 'deg', value: deg(Math.asin(Math.min(1, Math.abs(along)))) }] };
 }
 
-function lines(a: LineEntity, b: LineEntity): Relation {
+function lines(a: LineEntity, b: LineEntity): Pair {
   const c = dot(a.d, b.d);
-  const angle: Readout = { label: 'Angle', unit: 'deg', value: deg(Math.acos(Math.min(1, Math.abs(c)))) };
-  const distanceLabel = a.axis && b.axis ? 'Distance between axes' : 'Distance';
-  const n = cross(a.d, b.d);
-  if (norm(n) < PARALLEL) {
-    // Parallel: the distance is from a point of b to the line a, and the lines make no angle.
+  if (norm(cross(a.d, b.d)) < PARALLEL) {
+    // Parallel (or on one line, which gives 0). Only an axis has a distance that is its own: between axes, or axis to edge.
+    if (!a.axis && !b.axis) return { rows: [] };
+    const label = a.axis && b.axis ? 'Between axes' : 'Axis to edge';
     const foot = footOnLine(b.p, a.p, a.d);
-    return { readouts: [{ label: distanceLabel, unit: 'mm', value: norm(sub(b.p, foot)) }], segment: [foot, b.p] };
+    return { rows: [{ label, unit: 'mm', value: norm(sub(b.p, foot)), drawn: true }], segment: [foot, b.p] };
   }
-  // Skew (no common point): the closest points on the two lines, whose distance is the shortest distance.
-  // Crossing lines (the gap along their common normal is zero) have an angle only.
-  const gap = Math.abs(dot(sub(b.p, a.p), unit(n)));
-  if (gap > TOUCH) {
-    const w = sub(a.p, b.p);
-    const denom = 1 - c * c;
-    const sa = (c * dot(b.d, w) - dot(a.d, w)) / denom;
-    const sb = (dot(b.d, w) - c * dot(a.d, w)) / denom;
-    const qa = add(a.p, scale(a.d, sa));
-    const qb = add(b.p, scale(b.d, sb));
-    return { readouts: [{ label: distanceLabel, unit: 'mm', value: norm(sub(qa, qb)) }, angle], segment: [qa, qb] };
-  }
-  return { readouts: [angle] };
+  return { rows: angleRows(c) };
 }

@@ -359,10 +359,7 @@ export class Kernel {
 
   /** Exact geometry of one sub-shape, by its index in the body's list of that kind (the same index describe reports). */
   measureSub(body: Handle, kind: SubKind, index: number, s: Scope): SubMeasure {
-    const list = this.#occt.subShapes(body, kind);
-    const h = list[index];
-    if (h === undefined) throw new KernelError({ reason: 'INVALID_INPUT', feature: 'measure', message: `the body has no ${kind} ${index}` });
-    const own = s.own(h);
+    const own = s.own(this.#subAt(body, kind, index));
     if (kind === 'face') {
       return { kind: 'face', area: this.#occt.area(own), surface: this.#occt.surface(own), centre: this.#occt.surfaceCenter(own), normal: this.#occt.surfaceNormalAtCentre(own) };
     }
@@ -370,6 +367,19 @@ export class Kernel {
       return { kind: 'edge', length: this.#occt.length(own), curve: this.#occt.curve(own), midpoint: this.#occt.linearCenter(own) };
     }
     return { kind: 'vertex', point: this.#occt.vertexPoint(own) };
+  }
+
+  /** The shortest distance between one sub-shape of a body and one of another (or the same) body. Read-only. */
+  distanceSubs(a: Handle, kindA: SubKind, indexA: number, b: Handle, kindB: SubKind, indexB: number, s: Scope): number {
+    const ha = s.own(this.#subAt(a, kindA, indexA));
+    const hb = s.own(this.#subAt(b, kindB, indexB));
+    return this.#occt.distance(ha, hb);
+  }
+
+  #subAt(body: Handle, kind: SubKind, index: number): Handle {
+    const h = this.#occt.subShapes(body, kind)[index];
+    if (h === undefined) throw new KernelError({ reason: 'INVALID_INPUT', feature: 'measure', message: `the body has no ${kind} ${index}` });
+    return h;
   }
 
   properties(body: Handle, s: Scope): Properties {

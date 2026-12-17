@@ -64,6 +64,18 @@ test('a face: its area is 2400 - 36 pi mm2 (the hole taken out), and a click on 
   expect(errors).toEqual([]);
 });
 
+test('a vertex beside an edge: the shortest distance to the edge (40 mm from the corner), and no distance to its extension', async ({ page }) => {
+  const errors = await open(page);
+  await block(page);
+  await measureOn(page);
+  await clickWorld(page, [0, -20, 10]);
+  await clickWorld(page, [30, 20, 10]);
+  await expect(page.getByTestId('measure-pick-2')).toContainText('Vertex 2');
+  await expect(page.getByTestId('measure-relation').getByTestId('measure-row')).toHaveCount(1);
+  expect(await value(page, 'measure-relation', 'Shortest distance')).toBe('40 mm');
+  expect(errors).toEqual([]);
+});
+
 test('an edge: the top front edge is 60 mm; a circle edge (the hole) is 12 mm across and 12 pi mm long', async ({ page }) => {
   const errors = await open(page);
   await block(page);
@@ -101,7 +113,8 @@ test('opposite faces: the front face and the back face are 40 mm apart (picked i
   await page.keyboard.press('2');
   await settleCamera(page);
   await clickWorld(page, [0, 20, 5]);
-  expect(await value(page, 'measure-relation', 'Distance between faces')).toBe('40 mm');
+  expect(await value(page, 'measure-relation', 'Between parallel faces')).toBe('40 mm');
+  expect(await value(page, 'measure-relation', 'Shortest distance')).toBe('40 mm');
   expect(errors).toEqual([]);
 });
 
@@ -113,7 +126,10 @@ test('a hole axis to the side face: 15 mm (the hole at x 15, the side at x 30)',
   await page.keyboard.press('4');
   await settleCamera(page);
   await clickWorld(page, [30, 0, 5]);
-  expect(await value(page, 'measure-relation', 'Distance')).toBe('15 mm');
+  // The hole wall is 9 mm from the side face at its nearest point; the axis is 15 mm from it, and that is the drawn value.
+  expect(await value(page, 'measure-relation', 'Shortest distance')).toBe('9 mm');
+  expect(await value(page, 'measure-relation', 'Axis to face')).toBe('15 mm');
+  await expect(page.getByTestId('measure-view-label')).toHaveText('Axis to face 15 mm');
   expect(errors).toEqual([]);
 });
 
@@ -123,8 +139,9 @@ test('two hole axes: 30 mm apart, drawn in the view with the number', async ({ p
   await measureOn(page);
   await clickWorld(page, await visibleWall(page, 15, 0, 6, [2, 5, 8]));
   await clickWorld(page, await visibleWall(page, -15, 0, 6, [2, 5, 8]));
-  expect(await value(page, 'measure-relation', 'Distance between axes')).toBe('30 mm');
-  await expect(page.getByTestId('measure-view-label')).toHaveText('Distance between axes 30 mm');
+  expect(await value(page, 'measure-relation', 'Between axes')).toBe('30 mm');
+  expect(await value(page, 'measure-relation', 'Shortest distance')).toBe('18 mm');
+  await expect(page.getByTestId('measure-view-label')).toHaveText('Between axes 30 mm');
   expect(errors).toEqual([]);
 });
 

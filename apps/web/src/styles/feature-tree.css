@@ -1135,3 +1135,9 @@
   white-space: nowrap;
   z-index: 2;
 }
+
+.measure-tag {
+  font-size: var(--fs-xs);
+  color: var(--accent);
+  font-weight: 600;
+}

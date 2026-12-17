@@ -155,6 +155,11 @@ export class KernelClient implements GeometryKernel {
     return this.#call('measure', [token, kind, index], options);
   }
 
+  /** Shortest distance between a face, edge or vertex of one body and one of another (or the same). Read-only. */
+  distance(a: ShapeToken, kindA: SubKind, indexA: number, b: ShapeToken, kindB: SubKind, indexB: number, options: CallOptions = {}): Promise<number> {
+    return this.#call('distance', [a, kindA, indexA, b, kindB, indexB], options);
+  }
+
   tessellate(token: ShapeToken, linearDeflection: number, angularDeflection: number, options: CallOptions = {}): Promise<TessellationResult> {
     return this.#call('tessellate', [token, linearDeflection, angularDeflection], options);
   }

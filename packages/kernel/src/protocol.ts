@@ -9,6 +9,7 @@ export const SESSION_METHODS = [
   'stats',
   'properties',
   'measure',
+  'distance',
   'describe',
   'tessellate',
   'exportStep',

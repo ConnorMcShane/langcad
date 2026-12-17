@@ -57,6 +57,10 @@ export class KernelGeometry implements GeometryKernel {
     return this.#client.measure(token, kind, index, options.signal ? { signal: options.signal } : {});
   }
 
+  async distance(a: ShapeToken, kindA: 'face' | 'edge' | 'vertex', indexA: number, b: ShapeToken, kindB: 'face' | 'edge' | 'vertex', indexB: number, options: { readonly signal?: AbortSignal } = {}): Promise<number> {
+    return this.#client.distance(a, kindA, indexA, b, kindB, indexB, options.signal ? { signal: options.signal } : {});
+  }
+
   async run(op: KernelOp, inputs: readonly ShapeToken[], options: { readonly signal?: AbortSignal } = {}): Promise<KernelResult> {
     const callOptions: CallOptions = options.signal ? { signal: options.signal } : {};
     const result = await this.#dispatch(op, inputs, callOptions);

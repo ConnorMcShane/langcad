@@ -173,6 +173,8 @@ export interface GeometryKernel {
    * without it leaves the Measure tool off.
    */
   measure?(token: ShapeToken, kind: 'face' | 'edge' | 'vertex', index: number, options?: { readonly signal?: AbortSignal }): Promise<MeasuredGeometry>;
+  /** Exact shortest distance between one sub-shape of a body and one of another (or the same) body. Read-only. */
+  distance?(a: ShapeToken, kindA: 'face' | 'edge' | 'vertex', indexA: number, b: ShapeToken, kindB: 'face' | 'edge' | 'vertex', indexB: number, options?: { readonly signal?: AbortSignal }): Promise<number>;
   dispose(): Promise<void>;
 }
 

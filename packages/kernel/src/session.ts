@@ -200,6 +200,13 @@ export class KernelSession implements GeometryKernel {
     return this.#kernel.scoped((s) => this.#kernel.measureSub(h, kind, index, s));
   }
 
+  /** The shortest distance between a face, edge or vertex of one body and one of another. Read-only. */
+  distance(a: ShapeToken, kindA: SubKind, indexA: number, b: ShapeToken, kindB: SubKind, indexB: number): number {
+    const ha = this.#resolve(a);
+    const hb = this.#resolve(b);
+    return this.#kernel.scoped((s) => this.#kernel.distanceSubs(ha, kindA, indexA, hb, kindB, indexB, s));
+  }
+
   tessellate(token: ShapeToken, linearDeflection: number, angularDeflection: number): TessellationResult {
     const h = this.#resolve(token);
     return this.#kernel.scoped((s) => this.#kernel.tessellate(h, linearDeflection, angularDeflection, s));
