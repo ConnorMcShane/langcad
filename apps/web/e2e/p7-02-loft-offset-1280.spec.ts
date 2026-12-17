@@ -47,7 +47,9 @@ test('a ruled loft between two sections on an offset plane at 1280 px, saved, re
   expectVolume((await bodies(page))[0]!.volume, 14000);
 
   // The changed size: the offset plane moves to 50 mm, and the loft follows it.
-  await editRow(page, 'Plane 1');
+  // A reference plane's row opens the plane dialog, not the feature dialog.
+  await rowNamed(page, 'Plane 1').dblclick();
+  await expect(page.getByTestId('plane-dialog')).toBeVisible();
   await page.getByTestId('plane-distance').fill('50 mm');
   await page.getByTestId('plane-ok').click();
   await expect(page.getByTestId('plane-dialog')).toHaveCount(0);

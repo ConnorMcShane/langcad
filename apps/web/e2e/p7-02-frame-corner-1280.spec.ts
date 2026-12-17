@@ -35,7 +35,8 @@ test('a mitred frame corner at 1280 px: draw, sweep, save, reload, undo, change 
   expectVolume(body!.volume, FRAME);
   expect(body!.bounds.min[1]).toBeCloseTo(-5, 2);
   expect(body!.bounds.max[1]).toBeCloseTo(40, 2);
-  expect(body!.bounds.max[0]).toBeCloseTo(43, 1);
+  // The mitre reaches out by half the section's width across the bend (5 mm), past x = 40.
+  expect(body!.bounds.max[0]).toBeCloseTo(45, 1);
 
   await save(page);
   await reload(page);
