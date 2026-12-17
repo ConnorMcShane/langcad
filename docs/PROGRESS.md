@@ -4,24 +4,36 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 07:56)
+## In flight (2026-12-17, 13:21)
+
+**Decision of the user, 2026-12-17:** yes to both open questions: (1) finish the joined-faces repair (provenance.ts, face-plane.ts), (2) additive new kinds in the stored format: Split, Delete part, Sweep, Loft, Helix, Thread, Import, and extrude up to a plane. Nobody uses the app yet and the user tests only when all features are done: features first, large joint merges, little polish.
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-04c offset (ADR-013); then mirror in sketches | `p3-04c-offset-mirror` 9485f30 and later | `a435ce95411636355` | last round: a drag never leaves a sketch broken (rounded square with a copy does now), no "Not solved" after a reload, proof that free points still follow the pointer. Full e2e 392 passed, 2 failed, both pass alone. A refused preview was sent again without end and froze the page on reopen: fixed in b9d6312, check whether main has it too |
-| INT-38: visible measure (e6c85bd) and plane dialog (P5-01d) in one go, as soon as the latter reports; offset follows by itself | merge | integrator `abeedd2b02bbc4268` idle | waiting. INT-37 was stopped, see P3-03d; its worktree `int37-wt` and branch `int-37-merge` can be removed afterwards |
-| P5-01d angle method of the plane dialog: starts with the Z axis, which never fits Top, so the first thing shown is an error; a flat face is accepted as axis; "The plane cannot be built." gives no reason. Also the cause of the dialog-view-cancel.spec.ts failures in full runs, with proof | `p5-01d-angle-dialog` | `a803a81febc3e8a81` | running; then P4-05 |
-| P3-03d solved positions are stored after every complete run (edit, undo, redo, load), and a save writes the solved shape | `p3-03d-writeback` 36236b4 | `adecb30dcb81cda84` | not merged: opening an older file showed "Unsaved changes" (INT-37, check 3), being fixed. Reproduced in the store and with the real solver: four orders stored the old position (12 instead of 20), the solid after a reload was right each time. The wrong read in the app was not reproduced (0 of 20 before and after, under load). Full e2e 389 passed, 1 failed on a closed browser, passes alone. Left: `amendLast` has no caller |
-| P5-03b Measure opens Properties, button pressed, picks numbered and highlighted, hint | `p5-03b-measure-visible` e6c85bd | author `a1e578a95935c4054` | accepted; merges after INT-37, needs the full run there |
-| P5-02c flat faces on one plane become one after a join; then Split | `p5-02c-unify-faces` | `a1e578a95935c4054` | running at 5b3d5c4; open: older files keep their references, full checks |
+| P3-04f/g Pattern tool in sketches, linear and circular, volumes by hand right | `p3-04f-sketch-pattern-tool` f34200a | `a9d110833b9cdf235` | running: the original must not be fixed (would contradict its own placing sizes), then takes in main and the drag solve 2d3a041 and does the full run: INT-41 merges this one branch. Not built: outlines as a pattern, a count changed afterwards |
+| R6-00 research: `docs/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md` on the branch. Sweep, loft, real threads and STEP import work with the pinned occt-wasm; no tangent loft ends; an unsewn STL silently ignores cuts, sewing 100,000 triangles takes 10 s; 3MF import incomplete | `r6-00-research` 9e70207 | done | merges with R6-01 |
+| R6-01 sweep, loft, helix, thread bodies in packages/kernel only, additive operations approved | `r6-01-kernel-sweep-loft-thread` | new `kernel-engineer` | running. The document features need new kinds in the stored format: approved |
+| P5-02c repair. Cause proven with the real kernel: `trackShape` in packages/document/src/provenance/provenance.ts does not carry the aliases of an input face on to the output, so the second name of a merged face is lost at the next operation; `resolveFaceForSketch` (regen/face-plane.ts) has the same gap | `p5-02c-unify-faces` 59009df, uncommitted and not compiling | `a1e578a95935c4054` | approved by the user, running. Its branch must revert the revert 8884878 |
+| P5-04 split a solid by a plane or face, then delete part | `p5-04-split`, no commit | `a1e578a95935c4054` idle | APPROVED by the user, waits for a slot. Earlier the permission check denied the edit that adds a new feature kind to the stored format (packages/document/src/schema).  Design: `{kind:'split', target, plane: PlaneRef, keep: 'both' or 'one', flip?}`, made from two intersections, no kernel change |
+| P3-11 drag solve, mirror line held during a drag | `p3-11-drag-solve` 2d3a041 (contains ec8ce94) | `a803a81febc3e8a81` idle | accepted; full e2e open, comes with INT-41. Known limit: a rounded square with an offset copy refuses a 4 mm drag (solver accepts temporary pins unchecked) |
+| P7-00 stored format for Split, Delete part, extrude up to a plane, Sweep, Loft, Helix, Thread, Import: types, validation, graph, stubs | `p7-00-format` from 0baea64 | new `parametric-engineer` | running. Then one agent per feature |
+| P6-02a the assistant reads the part: overview, feature, sketch, selection, measure; off for cloud models until the user agrees | `p6-02a-ai-reads-part` dfd698f | `a164cec31afde5998` idle | partial: 1196 web unit tests and 50 focused browser tests passed. Missing: full e2e, and five questions with the real Gemma model (too little memory while other runs go; run it when the machine is calm, before calling it live) |
 
 P3-03c merged as 6042447 (02:36), tried by hand: unsized 60 x 45 plate, R8 to R12, dragged label, save and reload. Follow-ups: a dragged point-to-line size shows a slanted leader; `sketchesOnly` is unused; comment of `sizesAreNew` is narrower than the code; the Extrude dialog does not move the view clear of the part; no hint in the Result view that Input picks more faces; overlapping holes in one batch untested; countersink sizes have one source. Full runs of several agents at once overload the machine (load 24) and cause timeouts.
 
 dialog-view-cancel.spec.ts fails now and then in full runs, never alone: openApp probably opens the dialog before the sample part is loaded (INT-35 checks the trace). Fix the test's wait in the next mission of `a803a81febc3e8a81`.
 
 P5-01c merged as 85e2667, tried by hand: angle 45 about a picked edge of a combined plate, OK, save, reload. The trace of the dialog-view-cancel failure was lost, so its cause is not proven.
+
+INT-40 merged extrude up to a face, tool search, Offset and Mirror as 60c50f7 (13:17, full e2e 483 passed, 0 failed). Full runs need `caffeinate -i`: the Mac slept during the first one (14 false failures).
+
+INT-39 merged the save and freeze fixes as cc89788 (09:32, full e2e 422 passed, 0 failed, 1 skipped), with the older joined part as a permanent spec.
+
+The face merge was reverted on main as 8884878 (08:42): it broke an older file with a sketch on each of two joined blocks. From now on no merge lands before its older-file checks are done, with the state of every row read (`data-status`), not its text. Permanent spec wanted: that file, opened, all 14 rows Built, 35807.92 mm3.
+
+INT-38 merged visible Measure, joined flat faces and the plane dialog as 037ccdb (08:26, full e2e 417 passed, 0 failed, 1 skipped). Tried by hand: Measure with M from the Assistant tab, join without an outline, undo. Merged with the older-file checks on joined faces still open; INT-39 does them first.
 
 INT-36 merged 3MF, measure and combine reopening as a842d61 (full e2e 409 passed, 0 failed); tried by hand. 3MF not yet opened in a slicer.
 

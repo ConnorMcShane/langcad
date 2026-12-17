@@ -17,7 +17,8 @@ import { closePlaneDialog } from './dialog-session';
 import type { OriginPlane } from '@cad/document';
 import { clearViewOfDialog, keepViewOfDialog } from './dialog-view';
 import { ScalarField, TextField } from './fields';
-import { baseChoices, baseKey, distanceExpr, readDistance } from './plane-form';
+import { axisPickRefusal, baseChoices, baseKey, baseNormal, blockedWords, defaultOriginAxis, distanceExpr, ORIGIN_LETTERS, originAxisFits, plainPlaneReason, readDistance } from './plane-form';
+import type { PreviewState } from '../../modelling/modelling-controller';
 
 const PREVIEW_DELAY_MS = 150;
 
@@ -39,12 +40,20 @@ export type PlaneMethod = 'offset' | 'angle';
 type PickTarget = 'base' | 'axis';
 
 /** The origin axes the angle method can turn about. */
-const ORIGIN_AXES = ['X', 'Y', 'Z'] as const;
+const ORIGIN_AXES = ORIGIN_LETTERS;
+
+/** Why a previewed plane does not build: the plane's own error or block, in plain words, else the first error in the model. */
+function reasonOf(p: PreviewState, id: string): string {
+  const own = p.features[id];
+  if (own?.state === 'error') return plainPlaneReason(own.message);
+  if (own?.state === 'blocked') return blockedWords(own.because, p.document);
+  return p.error ? p.error.message : 'The plane cannot be built, and the document gives no reason for it.';
+}
 
 /** The spec the dialog sends for its current fields. */
 function specFor(method: PlaneMethod, base: PlaneRef, distanceExpr: string, axis: AxisRef | null, angleExpr: string): ReferencePlaneSpec {
   if (method === 'offset') return { method: 'offset', base, distance: { expr: distanceExpr } };
-  return { method: 'angle', base, axis: axis ?? { kind: 'originAxis', axis: 'Z' }, angle: { expr: angleExpr } };
+  return { method: 'angle', base, axis: axis ?? { kind: 'originAxis', axis: 'X' }, angle: { expr: angleExpr } };
 }
 
 /** The origin plane each reference id stands for, for a base picked in the view. */
@@ -58,18 +67,13 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
     if (state.mode !== 'edit') return null;
     const f = s.features[state.featureId];
     if (!f) return null;
-    if (f.state === 'error') return f.message;
+    if (f.state === 'error') return plainPlaneReason(f.message);
     // Blocked by a feature above it (a suppressed or failed one): the same words the feature tree uses.
-    if (f.state === 'blocked') {
-      const names = f.because
-        .filter((n) => n.startsWith('f:'))
-        .map((n) => s.document.features.find((x) => x.id === n.slice(2))?.name)
-        .filter((n): n is string => n !== undefined);
-      return names.length > 0 ? `Blocked by ${names.join(', ')}. This plane cannot build until the feature above it is fixed.` : 'Blocked by a feature above it. This plane cannot build until that feature is fixed.';
-    }
+    if (f.state === 'blocked') return blockedWords(f.because, s.document);
     return null;
   });
   const paramValues = useStore(modelling.store, (s) => s.paramValues);
+  const planes = useStore(modelling.store, (s) => s.planes);
   const env = useMemo(() => envFromValues(doc, paramValues), [doc, paramValues]);
   const editing = state.mode === 'edit' ? planeOf(doc, state.featureId) : null;
   const missing = state.mode === 'edit' && editing === null;
@@ -80,10 +84,12 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
   const [method, setMethod] = useState<PlaneMethod>(() => (editing?.spec.method === 'angle' ? 'angle' : 'offset'));
   const [base, setBase] = useState<PlaneRef>(() => (editing && editing.spec.method !== 'midplane' ? editing.spec.base : { kind: 'origin', plane: 'XY' }));
   const [distance, setDistance] = useState(() => readDistance(editing?.spec.method === 'offset' ? editing.spec.distance.expr : '20 mm'));
-  const [axis, setAxis] = useState<AxisRef | null>(() => (editing?.spec.method === 'angle' ? editing.spec.axis as AxisRef : { kind: 'originAxis', axis: 'Z' }));
+  const [axis, setAxis] = useState<AxisRef | null>(() => (editing?.spec.method === 'angle' ? editing.spec.axis as AxisRef : { kind: 'originAxis', axis: defaultOriginAxis(baseNormal(base, modelling.store.getState().planes)) }));
   const [axisLabel, setAxisLabel] = useState<string | null>(null);
   const [angle, setAngle] = useState(() => readDistance(editing?.spec.method === 'angle' ? editing.spec.angle.expr : '45 deg'));
   const [refusal, setRefusal] = useState<string | null>(null);
+  // Why the axis cannot be used (a flat face picked, a missing axis). It is shown under the Axis field, not under Angle.
+  const [axisRefusal, setAxisRefusal] = useState<string | null>(null);
   const [pickTarget, setPickTarget] = useState<PickTarget | null>(null);
   const [busy, setBusy] = useState(false);
   // The debounced preview is cancelled while OK runs: a preview that starts during OK supersedes OK's own preview.
@@ -96,6 +102,8 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
     .slice(0, index < 0 ? doc.features.length : index)
     .filter((f): f is ReferencePlaneFeature => f.kind === 'referencePlane' && f.spec.method !== 'midplane');
   const choices = baseChoices(builtBefore);
+  // The normal of the base, when known: an origin axis must lie in it. Unknown: every axis is offered.
+  const baseN = baseNormal(base, planes);
   const faceBody = base.kind === 'face' ? doc.features.find((f) => f.id === base.target)?.name ?? 'a body' : null;
 
   // The expression of each field, flipped when Flip is on. An angle flip turns the plane the other way about its axis.
@@ -120,14 +128,14 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
   // Every valid change is previewed. The latest one is what OK commits, so OK previews it again first.
   useEffect(() => {
     if (missing || !readyToBuild) {
-      if (!missing && method === 'angle' && axis === null) setRefusal('Choose an axis: an origin axis, or an edge or cylinder picked in the view.');
+      if (!missing && method === 'angle' && axis === null) setAxisRefusal('Choose an axis: an origin axis, or an edge or cylinder picked in the view.');
       return;
     }
     const timer = window.setTimeout(() => {
       if (committing.current) return;
       void modelling.preview(state.mode === 'create' ? 'New plane' : 'Edit plane', (d) => build(d)).then((o) => {
         if (o.status === 'refused') setRefusal(o.message);
-        else if (o.status === 'shown' && o.preview.status === 'failed') setRefusal(o.preview.error?.message ?? 'The plane cannot be built.');
+        else if (o.status === 'shown' && o.preview.status === 'failed') setRefusal(reasonOf(o.preview, id));
         else setRefusal(null);
       });
     }, PREVIEW_DELAY_MS);
@@ -148,6 +156,15 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A new base. An origin axis that does not lie in it moves to the first one that does. A picked axis is kept; the
+  // document then says why it does not fit.
+  const changeBase = (next: PlaneRef) => {
+    setBase(next);
+    setRefusal(null);
+    const n = baseNormal(next, modelling.store.getState().planes);
+    if (n) setAxis((a) => (a?.kind === 'originAxis' && !originAxisFits(n, a.axis) ? { kind: 'originAxis', axis: defaultOriginAxis(n) } : a));
+  };
+
   // A base or an axis is picked in the view while this waits. A base: an offset or origin plane, or a flat face. An axis: a
   // straight edge or a cylinder's face. The filters are put back when the pick ends.
   useEffect(() => {
@@ -166,7 +183,13 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
         workspaceStore.getState().clearSelection();
         const topo = modelling.topoRef(hit.bodyId, hit.kind, hit.index);
         if (!topo) {
-          setRefusal('That is not in the model yet. Rebuild it, then pick again.');
+          setAxisRefusal('That is not in the model yet. Rebuild it, then pick again.');
+          return;
+        }
+        // Only a straight or circular edge, or a cylinder or cone face, gives an axis. Picking goes on after a refusal.
+        const why = axisPickRefusal(hit.kind, topo.fingerprint.geom);
+        if (why) {
+          setAxisRefusal(why);
           return;
         }
         if (hit.kind === 'edge') {
@@ -176,6 +199,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
           setAxis({ kind: 'cylinder', face: topo });
           setAxisLabel(`Face ${hit.index + 1}`);
         }
+        setAxisRefusal(null);
         setRefusal(null);
         setPickTarget(null);
         return;
@@ -189,14 +213,14 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
             setRefusal('A plane cannot be measured from itself. Pick another plane or face.');
             return;
           }
-          setBase({ kind: 'referencePlane', featureId: plane.featureId });
+          changeBase({ kind: 'referencePlane', featureId: plane.featureId });
         } else {
           const origin = ORIGIN_OF[plane.id];
           if (!origin) {
             setRefusal('That cannot be a base plane. Pick a plane or a flat face.');
             return;
           }
-          setBase({ kind: 'origin', plane: origin });
+          changeBase({ kind: 'origin', plane: origin });
         }
         setRefusal(null);
         setPickTarget(null);
@@ -210,7 +234,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
         setRefusal(offer.reason);
         return;
       }
-      setBase(offer.plane);
+      changeBase(offer.plane);
       setRefusal(null);
       setPickTarget(null);
     });
@@ -227,7 +251,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
       return;
     }
     if (method === 'angle' && axis === null) {
-      setRefusal('Choose an axis: an origin axis, or an edge or cylinder picked in the view.');
+      setAxisRefusal('Choose an axis: an origin axis, or an edge or cylinder picked in the view.');
       return;
     }
     if (method === 'angle' && angle.text.trim() === '') {
@@ -241,7 +265,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
     const out = await modelling.preview(state.mode === 'create' ? 'New plane' : 'Edit plane', (d) => build(d));
     if (out.status === 'superseded') return fail('The preview was replaced before it was applied. Press OK again.');
     if (out.status === 'refused') return fail(out.message);
-    if (out.status === 'shown' && out.preview.status === 'failed') return fail(out.preview.error?.message ?? 'The plane cannot be built.');
+    if (out.status === 'shown' && out.preview.status === 'failed') return fail(reasonOf(out.preview, id));
     if (out.status === 'unchanged') return done(null);
     const res = await modelling.commitPreview();
     if (!res.ok) return fail(res.message);
@@ -331,7 +355,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
           onChange={(e) => {
             const choice = choices.find((c) => c.key === e.target.value);
             if (choice) {
-              setBase(choice.plane);
+              changeBase(choice.plane);
               setRefusal(null);
             }
           }}
@@ -355,7 +379,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
         </>
       ) : (
         <>
-          <div className="dialog-field">
+          <div className={`dialog-field ${axisRefusal ? 'has-error' : ''}`}>
             <label htmlFor="plane-axis" className="dialog-label">
               Axis
             </label>
@@ -363,6 +387,8 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
               id="plane-axis"
               className="dialog-input"
               data-testid="plane-axis"
+              aria-invalid={axisRefusal ? true : undefined}
+              aria-describedby={axisRefusal ? 'plane-axis-error' : undefined}
               value={axisValue}
               onChange={(e) => {
                 const v = e.target.value;
@@ -370,21 +396,30 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
                   const letter = v.slice(7) as (typeof ORIGIN_AXES)[number];
                   setAxis({ kind: 'originAxis', axis: letter });
                   setAxisLabel(null);
+                  setAxisRefusal(null);
                   setRefusal(null);
                 }
               }}
             >
               {axis === null || axis.kind === 'originAxis' ? null : <option value="picked">{axisLabel ?? 'Picked axis'}</option>}
-              {ORIGIN_AXES.map((a) => (
-                <option key={a} value={`origin:${a}`}>
-                  Origin {a} axis
-                </option>
-              ))}
+              {ORIGIN_AXES.map((a) => {
+                const fits = originAxisFits(baseN, a);
+                return (
+                  <option key={a} value={`origin:${a}`} disabled={!fits}>
+                    {fits ? `Origin ${a} axis` : `Origin ${a} axis (not in this base)`}
+                  </option>
+                );
+              })}
             </select>
             <button type="button" className="btn plane-pick" aria-pressed={pickTarget === 'axis'} data-testid="plane-pick-axis" onClick={() => setPickTarget((p) => (p === 'axis' ? null : 'axis'))}>
               {pickTarget === 'axis' ? 'Stop picking' : 'Pick an edge or cylinder in the view'}
             </button>
-            {pickTarget === 'axis' ? <p className="field-note">Click a straight edge, or a cylinder, in the view. Escape stops picking.</p> : null}
+            {pickTarget === 'axis' ? <p className="field-note">Click a straight edge, a circular edge, or a cylinder or cone face, in the view. Escape stops picking.</p> : null}
+            {axisRefusal ? (
+              <p className="field-error" id="plane-axis-error" role="alert" data-testid="plane-axis-error">
+                {axisRefusal}
+              </p>
+            ) : null}
           </div>
           <ScalarField label="Angle" testId="plane-angle" text={angle.text} dim={ANGLE} env={env} error={refusal ?? shownStored ?? undefined} onChange={(v) => setAngle((a) => ({ ...a, text: v }))} />
         </>

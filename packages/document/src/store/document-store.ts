@@ -130,6 +130,12 @@ export class DocumentStore {
   private previewGen = 0;
   private previewCounter = 0;
   private activePreview: DocumentPreview | null = null;
+  /**
+   * The last complete regeneration and the document it solved. Its solved positions are written into the document once no
+   * preview is open or being computed (see adoptIfIdle): so the document holds the shape its sizes give, in every order of
+   * edits, undo, redo, preview, save and load.
+   */
+  private solvedFor: { doc: ModelDocument; run: RegenRun } | null = null;
   /** Previews being computed. A write-back waits while one is, so the preview's base does not move under it. */
   private previewBusy = 0;
   private pendingHistory: HistoryPreview<ModelDocument> | null = null;
@@ -196,36 +202,30 @@ export class DocumentStore {
 
   /**
    * Applies a pure edit (see edit/commands) as one undo step, written back as minimal patches. The edit is committed and
-   * journaled at once; then the sketches it can move are solved (the commit's own regeneration does that), and their solved
-   * positions are written into the same undo step. A reload therefore finds the shape the app shows, and a tab closed
-   * during the solve keeps the edit.
+   * journaled at once; the sketches it can move are then solved, and their solved positions are adopted into the document
+   * when the solve ends (no step, no revision). A tab closed during the solve keeps the edit.
    */
   async apply(label: string, origin: TransactionOrigin, edit: (doc: ModelDocument) => ModelDocument): Promise<RegenRun | null> {
     this.assertLive();
     const next = edit(this.history.doc);
-    const t = this.history.transact(label, origin, (draft) => syncInto(draft, next));
-    if (!t) return null;
+    if (!this.history.transact(label, origin, (draft) => syncInto(draft, next))) return null;
     this.clearPreview();
-    const pending = this.changed('edit');
-    const rev = this.rev;
-    const run = await pending;
-    if (rev === this.rev && run.current.status !== 'superseded') this.writeBackSolved(t, run.current);
-    return run;
+    return this.changed('edit');
   }
 
   /**
-   * Stores the solved sketch positions of a committed edit in the same undo step. Skipped when another change landed since
-   * (its own write-back follows), while a preview is open or being computed (a preview is made from the document as it is, and
-   * its commit must still find that document; the next commit writes the whole sketch back), or when the solve moved nothing.
+   * Writes the solved positions of the last complete run into the document, silently: no undo step, no revision, no event, so
+   * nothing is marked unsaved. Only when that run solved the document as it is now, and not while a preview is open or being
+   * computed (a preview's base must not move under its commit). Otherwise it waits: clearPreview calls this again.
    */
-  private writeBackSolved(t: Transaction, result: RegenResult): void {
-    if (this.activePreview || this.previewBusy > 0) return;
-    const doc = this.history.doc;
-    const solved = writeSolvedSketches(doc, result);
-    if (solved === doc) return;
-    if (!this.history.amendLast(t, (draft) => syncInto(draft, solved))) return;
-    this.rev++;
-    this.emit({ type: 'document', revision: this.rev, reason: 'edit' });
+  private adoptIfIdle(): void {
+    const s = this.solvedFor;
+    if (!s || this.activePreview !== null || this.previewBusy > 0) return;
+    if (s.doc !== this.history.doc) return;
+    const solved = writeSolvedSketches(s.doc, s.run.current);
+    if (solved === s.doc) return;
+    this.history.replaceCurrent(solved);
+    this.solvedFor = { doc: solved, run: s.run };
   }
 
   /**
@@ -235,13 +235,15 @@ export class DocumentStore {
    */
   async preview(label: string, origin: TransactionOrigin, edit: (doc: ModelDocument) => ModelDocument): Promise<DocumentPreview | null> {
     this.assertLive();
+    // Clears the old preview first: that may adopt solved positions, so the edit is computed from the document it will base on.
+    this.clearPreview();
     const next = edit(this.history.doc);
     return this.previewRecipe(label, origin, (draft) => syncInto(draft, next));
   }
 
   private async previewRecipe(label: string, origin: TransactionOrigin, recipe: (draft: Draft<ModelDocument>) => void): Promise<DocumentPreview | null> {
-    const hp = this.history.preview(label, origin, recipe);
     this.clearPreview();
+    const hp = this.history.preview(label, origin, recipe);
     if (!hp) return null;
     const gen = ++this.previewGen;
     // While a preview is computed, the document must not change under it (the write-back waits for this).
@@ -314,6 +316,8 @@ export class DocumentStore {
     const run = await job;
     if (run.current.status === 'superseded') return this.latestCommitted!;
     this.lastRun = run;
+    this.solvedFor = { doc, run };
+    this.adoptIfIdle();
     this.emit({ type: 'result', revision: this.rev, run });
     return run;
   }
@@ -335,8 +339,15 @@ export class DocumentStore {
     return this.changed('load');
   }
 
+  /** The document as a saved file: the solved positions of the last complete run, written in (no step, no change to the store). */
   serialize(savedAt: string): string {
-    return serializeProject(this.history.doc, savedAt);
+    return serializeProject(this.savedView(), savedAt);
+  }
+
+  private savedView(): ModelDocument {
+    const doc = this.history.doc;
+    const s = this.solvedFor;
+    return s && s.doc === doc ? writeSolvedSketches(doc, s.run.current) : doc;
   }
 
   async dispose(): Promise<void> {
@@ -360,6 +371,7 @@ export class DocumentStore {
       this.emit({ type: 'preview', preview: null });
     }
     this.pendingHistory = null;
+    this.adoptIfIdle();
   }
 
   private async changed(reason: ChangeReason): Promise<RegenRun> {
@@ -377,6 +389,8 @@ export class DocumentStore {
       return this.latestCommitted!;
     }
     this.lastRun = run;
+    this.solvedFor = { doc, run };
+    this.adoptIfIdle();
     this.emit({ type: 'result', revision, run });
     return run;
   }

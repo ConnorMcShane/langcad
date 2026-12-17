@@ -60,7 +60,7 @@ import { VisualResources } from './visual-resources';
 import { OverlayStack, type ViewportOverlay } from './overlay-stack';
 // Measure (P5-03): the drawn result, and the clicks that pick for it while the tool is on.
 import { MeasureView } from './measure-view';
-import { measureStore } from '../measure/measure-store';
+import { measureStore, type MeasureState } from '../measure/measure-store';
 import { addMeasurePick } from '../measure/measure-controller';
 import { showReadout } from '../measure/measure-format';
 import type { Relation } from '@cad/document';
@@ -167,6 +167,21 @@ function sameOrbit(a: OrbitState, b: OrbitState): boolean {
  * catalog, and each body is added, replaced or removed on its own. Call
  * dispose() to release everything.
  */
+
+const PICK_WORDS: Record<SelectionItem['kind'], string> = {
+  face: 'a face',
+  edge: 'an edge',
+  vertex: 'a vertex',
+  body: 'a body',
+  reference: 'a plane',
+  offsetPlane: 'a plane',
+};
+
+/** The status line text for a click that hit the wrong kind of item while a dialog waits for picks. */
+export function pickRefusalText(want: 'edge' | 'face', got: SelectionItem['kind']): string {
+  const wanted = want === 'face' ? 'a flat face' : 'an edge';
+  return `That is ${PICK_WORDS[got]}. Pick ${wanted} of the part.`;
+}
 
 export class SceneViewport {
   private readonly renderer: WebGLRenderer;
@@ -303,6 +318,8 @@ export class SceneViewport {
         if (item?.kind === 'offsetPlane' && s.pickKind !== null && this.planeClick?.(item.featureId)) return;
         // A dialog that waits for picks adds to the selection, and only items of the kind it asked for.
         if (s.pickKind !== null) {
+          // A click on the wrong kind says what is wanted, in the status line (a plane, an edge, a body).
+          if (item && item.kind !== s.pickKind && !s.dialogResultShown) s.showNotice(pickRefusalText(s.pickKind, item.kind));
           // Picks go to the dialog, and only on the input body: the result has its own topology.
           if (!item || item.kind !== s.pickKind || item.key === undefined || s.dialogResultShown) return;
           s.togglePick({ kind: item.kind, bodyId: item.bodyId, index: item.index, key: item.key });
@@ -345,13 +362,27 @@ export class SceneViewport {
     this.unsubscribeCatalog = catalog.subscribe((next, prev) => this.onCatalogChange(next.bodies, prev.bodies));
     this.measureView = new MeasureView(container);
     this.addOverlay(this.measureView);
-    this.unsubscribeMeasure = measureStore.subscribe((next) => this.showMeasure(next.relation));
+    this.unsubscribeMeasure = measureStore.subscribe((next) => this.onMeasureChange(next));
     this.onCatalogChange(catalog.getState().bodies, {});
     this.applyHighlights();
     this.invalidate();
   }
 
   /** Measure (P5-03): draws the shortest segment of the relation between two picks, with its value. */
+  /** Measure changed: the picks are highlighted and numbered, and the drawn value follows the relation. */
+  private onMeasureChange(next: MeasureState): void {
+    this.showMeasure(next.relation);
+    this.measureView.setBadges(
+      next.picks.flatMap((p, i) => {
+        const g = p.geometry;
+        if (!g) return [];
+        const p3 = g.kind === 'face' ? g.centre : g.kind === 'edge' ? g.midpoint : g.point;
+        return [{ n: i + 1, p: p3 }];
+      }),
+    );
+    this.applyHighlights();
+  }
+
   private showMeasure(relation: Relation | null): void {
     if (!relation || !relation.segment) {
       this.measureView.show(null, '');
@@ -377,6 +408,14 @@ export class SceneViewport {
    */
   setPointerInterceptor(fn: ((kind: 'down' | 'move' | 'up', e: PointerEvent) => boolean) | null): void {
     this.interceptor = fn;
+  }
+
+  /**
+   * True while a dialog takes the view's clicks for a face, an edge or a plane. The sketch region and point pickers
+   * yield then, so a press on a sketch lying on that face reaches the pick (and does not orbit or get swallowed).
+   */
+  hasViewportPick(): boolean {
+    return this.store.getState().pickKind !== null;
   }
 
   /** Current orbit state, so a temporary view (the sketch camera) can be restored afterwards. */
@@ -1109,7 +1148,10 @@ export class SceneViewport {
     // A dialog's picks are highlighted on the input body, which is the body shown while they can be changed.
     const picked: SelectionItem[] =
       s.pickKind !== null && !s.dialogResultShown ? s.dialogPicks.map((p) => ({ kind: p.kind, bodyId: p.bodyId, index: p.index, key: p.key })) : [];
-    const result = buildHighlights(picked.length > 0 ? [...s.selection, ...picked] : s.selection, s.hover, () => showVertices);
+    // Measure's picks are highlighted like a selection while Measure is on, until it stops or the part changes.
+    const m = measureStore.getState();
+    const measured: SelectionItem[] = m.active ? m.picks.map((p) => ({ kind: p.kind, bodyId: p.bodyId, index: p.index })) : [];
+    const result = buildHighlights([...s.selection, ...picked, ...measured], s.hover, () => showVertices);
     for (const [id, rec] of this.bodies) {
       rec.visual.applyHighlight(result.bodies.get(id) ?? NO_HIGHLIGHT);
       rec.visual.setFaceMarks(this.marksFor(id));

@@ -7,10 +7,13 @@ import { useAssistant } from '../assistant/store';
 import { sharingCompany } from '../assistant/store/selectors';
 import { Icon } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
+import { toggleToolSearch } from './tool-search/shortcut';
+import { TOOL_SEARCH_BUTTON } from './tool-search/ToolSearch';
 
 /** The product mark, the project name and menu with its save status, the privacy badge, theme and help. Undo and redo are on the command toolbar. */
 export function TopBar() {
   const theme = useWorkspace((s) => s.theme);
+  const toolSearchOpen = useWorkspace((s) => s.toolSearchOpen);
   const themeCommand = commandById(appCommands, 'appearance.theme');
   const helpCommand = commandById(appCommands, 'help.shortcuts');
   const nextTheme = theme === 'dark' ? 'light' : 'dark';
@@ -37,6 +40,16 @@ export function TopBar() {
           <span className="status-dot" aria-hidden="true" />
           Local workspace
         </span>
+        <ToolButton
+          label="Search tools"
+          shortcut="Alt+C"
+          onActivate={() => toggleToolSearch()}
+          pressed={toolSearchOpen}
+          tipSide="below-end"
+          testId={TOOL_SEARCH_BUTTON}
+        >
+          <Icon name="search" />
+        </ToolButton>
         <ToolButton
           label={`Switch to ${nextTheme} theme`}
           shortcut={themeCommand.shortcut}

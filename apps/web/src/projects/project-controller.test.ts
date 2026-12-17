@@ -4,7 +4,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { FakeKernel, FakeSolver } from '@cad/document/testing';
 import { FakeClock, MemoryWriterLocks, createMemoryRepository, type MemoryRepositoryHandle } from '@cad/persistence/testing';
-import { serializeProject } from '@cad/document';
+import { addFeature, DocumentStore, parseProject, serializeProject, type ModelDocument, type SketchFeature } from '@cad/document';
+import { readFileSync } from 'node:fs';
 import { emptyDocument, failure, ok, readProjectText, type Outcome, type ProjectRepository, type StorageErrorCode, type WriteToken } from '@cad/persistence';
 import { createModellingController, type ModellingController } from '../modelling/modelling-controller';
 import { createBodyCatalog } from '../viewport/body-catalog';
@@ -138,7 +139,19 @@ async function expectSavedHonest(t: Tab): Promise<void> {
   expect(stored.ok, 'the open project can be read').toBe(true);
   if (!stored.ok) return;
   expect(stored.value.saved.status).toBe('ok');
-  if (stored.value.saved.status === 'ok') expect(modelChecksum(t), 'Saved, but the model differs from the saved file').toBe(stored.value.saved.project.checksum);
+  if (stored.value.saved.status === 'ok') {
+    // A file that is not solved, or is an older version, is saved as it opens: the model is then the file as the app solves it.
+    const solved = await openedChecksumOf(stored.value.saved.text);
+    expect([stored.value.saved.project.checksum, solved], 'Saved, but the model differs from the saved file').toContain(modelChecksum(t));
+  }
+}
+
+/** The checksum of a file as the app opens it: loaded, sketches solved, older versions migrated, then serialised. */
+async function openedChecksumOf(text: string): Promise<string> {
+  const store = new DocumentStore({ kernel: new FakeKernel(), solver: new FakeSolver(), document: parseProject(text).document });
+  await store.load(text);
+  const parsed = readProjectText(store.serialize('2026-01-01T00:00:00.000Z'));
+  return parsed.ok ? parsed.value.checksum : '';
 }
 
 const tabs: Tab[] = [];
@@ -976,3 +989,101 @@ describe('review: work made while the project could not be opened', () => {
     expect(t.modelling.getState().document.name).toBe('Auto kept');
   });
 });
+
+/**
+ * INT-37: opening a file never marks it unsaved, whatever its stored positions. The file's sketch is a plate with a hole
+ * sized by the parameter gap (20 mm); a file that stores the hole at 12 mm is not solved, the one the app saves is.
+ */
+function plateFile(holeX: number): string {
+  type Ent = SketchFeature['entities'][number];
+  type Con = SketchFeature['constraints'][number];
+  const ents: Ent[] = [
+    { id: 'ep1', kind: 'point', x: -30, y: -24 },
+    { id: 'ep2', kind: 'point', x: 30, y: -24 },
+    { id: 'ep3', kind: 'point', x: 30, y: 24 },
+    { id: 'ep4', kind: 'point', x: -30, y: 24 },
+    { id: 'e1', kind: 'line', start: 'ep1', end: 'ep2' },
+    { id: 'e2', kind: 'line', start: 'ep2', end: 'ep3' },
+    { id: 'e3', kind: 'line', start: 'ep3', end: 'ep4' },
+    { id: 'e4', kind: 'line', start: 'ep4', end: 'ep1' },
+    { id: 'hc', kind: 'point', x: holeX, y: 0 },
+    { id: 'hole', kind: 'circle', center: 'hc', radius: 5 },
+  ];
+  const cons: Con[] = [
+    { id: 'kh1', enabled: true, constraint: { kind: 'horizontal', line: 'e1' } },
+    { id: 'kv2', enabled: true, constraint: { kind: 'vertical', line: 'e2' } },
+    { id: 'kh3', enabled: true, constraint: { kind: 'horizontal', line: 'e3' } },
+    { id: 'kv4', enabled: true, constraint: { kind: 'vertical', line: 'e4' } },
+    { id: 'kgap', enabled: true, constraint: { kind: 'distanceToLine', a: { entity: 'hc', point: 'self' }, line: 'e4', value: { expr: 'gap' } } },
+  ];
+  const base: ModelDocument = { ...emptyDocument('int37-plate', 'INT-37 plate'), parameters: [{ id: 'gap', name: 'gap', kind: 'length', expr: '20 mm', scope: { kind: 'global' } }] } as ModelDocument;
+  const doc = addFeature(base, { id: 's1', name: 'Sketch 1', kind: 'sketch', suppressed: false, plane: { kind: 'origin', plane: 'XY' }, entities: ents, constraints: cons });
+  return serializeProject(doc, '2026-01-01T00:00:00.000Z');
+}
+
+const V1_SAMPLE = readFileSync(new URL('../../../../packages/document/tests/fixtures/v1-sample.json', import.meta.url), 'utf8');
+
+/** Opens a file in a new project, lets autosave settle, and checks that it reads as saved and unchanged. */
+async function storedText(t: Tab): Promise<string | null> {
+  const stored = await t.shared.repo.repository.open(t.controller.state.projectId!);
+  return stored.ok && stored.value.saved.status === 'ok' ? stored.value.saved.text : null;
+}
+
+async function openedAsSaved(t: Tab, text: string): Promise<void> {
+  await t.controller.importFile(text);
+  const afterImport = await storedText(t);
+  await t.controller.flushAutosave();
+  expect(t.controller.state.status.kind, 'an opened file reads as saved').toBe('saved');
+  expect(t.controller.state.dirty).toBe(false);
+  expect(t.journal.count, 'opening writes no journal copy').toBe(0);
+  // A plain open does not rewrite the file: autosave has nothing to save.
+  expect(await storedText(t), 'the stored file is not rewritten by opening').toBe(afterImport);
+}
+
+describe('INT-37: opening a file is not an unsaved change', () => {
+  const cases: [string, () => string][] = [
+    ['a file whose stored positions are not the solved ones', () => plateFile(-18)],
+    ['a file that is solved (the app saves this one)', () => plateFile(-10)],
+    ['an older format version (v1), read and migrated', () => V1_SAMPLE],
+  ];
+  for (const [name, text] of cases) {
+    it(`${name}: opened and left alone reads Saved, and no copy is made`, async () => {
+      const shared = newShared();
+      const t = tab(shared);
+      await t.controller.start();
+      await openedAsSaved(t, text());
+      await expectSavedHonest(t);
+    });
+
+    it(`${name}: a real edit marks it unsaved, and undo back to the opened state reads Saved again`, async () => {
+      const shared = newShared();
+      const t = tab(shared);
+      await t.controller.start();
+      await openedAsSaved(t, text());
+      await edit(t, 'Edited');
+      await t.controller.flushAutosave();
+      expect(t.controller.state.dirty, 'an edit is unsaved').toBe(true);
+      expect(t.controller.state.status.kind).not.toBe('saved');
+      await t.modelling.undo();
+      await t.controller.flushAutosave();
+      expect(t.controller.state.status.kind, 'undo back to the opened state').toBe('saved');
+      expect(t.controller.state.dirty).toBe(false);
+      await expectSavedHonest(t);
+    });
+
+    it(`${name}: after a reload, no unsaved copy is offered for the plain open`, async () => {
+      const shared = newShared();
+      const first = tab(shared);
+      await first.controller.start();
+      await openedAsSaved(first, text());
+      await first.controller.flushAutosave();
+      killTab(first);
+      const second = tab(shared);
+      await second.controller.start();
+      expect(second.controller.state.copies, 'no copy from a plain open').toHaveLength(0);
+      expect(second.controller.state.dialog?.kind).not.toBe('recovery');
+      expect(second.controller.state.status.kind).toBe('saved');
+    });
+  }
+});
+
