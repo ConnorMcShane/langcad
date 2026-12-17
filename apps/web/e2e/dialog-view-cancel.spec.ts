@@ -7,6 +7,7 @@ import { settleCamera } from './camera-wait';
 
 type Snap = { target: [number, number, number]; azimuth: number; polar: number; distance: number; animating: boolean };
 type Hook = { __sketchStudio: { viewport(): Snap } };
+type BodiesHook = { __sketchStudio: { bodies(): Record<string, unknown> } };
 
 async function openApp(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -19,8 +20,12 @@ async function openApp(page: Page): Promise<void> {
   });
   await page.goto('/');
   await expect(page.getByTestId('sketch-start')).toBeEnabled();
+  // The project is still opening for a moment ("Still opening"): the sample is loaded only once it is saved, so the click is not lost.
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 60_000 });
   await page.getByTestId('sample-part').click();
-  await expect.poll(async () => (await view(page)).distance).toBeGreaterThan(0);
+  // The sample part is built by the kernel, which can take seconds. Wait for the body itself: a view read before it exists
+  // is the empty scene, and the waits below would then time out on a body that is still being built.
+  await expect.poll(async () => Object.keys(await page.evaluate(() => (window as unknown as BodiesHook).__sketchStudio.bodies())).length, { timeout: 60_000 }).toBeGreaterThan(0);
   await settleCamera(page);
 }
 
