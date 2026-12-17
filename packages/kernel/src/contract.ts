@@ -108,7 +108,16 @@ export type KernelOp =
    * needs `orientation: 'fixed'` and a single straight path. Faces are named `lat:<profile label>/<path label>`,
    * `cap:start`, `cap:end`, or `corner:<a>+<b>:<plane|band>` for a round transition.
    */
-  | { op: 'sweep'; orientation: SweepOrientation; corner: CornerMode; up?: Vec3; twist?: number };
+  | { op: 'sweep'; orientation: SweepOrientation; corner: CornerMode; up?: Vec3; twist?: number }
+  /**
+   * A solid through two or more profile faces (inputs, in order; each from `profileFace`, without holes). `ruled` joins
+   * neighbouring sections by straight surfaces, otherwise by smooth ones. `startPoint` or `endPoint` ends the loft at a
+   * point (an apex) instead of its first or last section. There are no tangent conditions at the ends: the engine
+   * has no way to set them, so a loft leaves its ends at the sections, normal to them. Faces are named
+   * `lat:<section label>@<span>` (span `0-1` between sections 0 and 1, `apex-0` or `n-apex` for an apex), `cap:start`,
+   * `cap:end`. A face whose span cannot be proved is left unnamed.
+   */
+  | { op: 'loft'; ruled: boolean; startPoint?: Vec3; endPoint?: Vec3 };
 
 export interface KernelCapabilities {
   readonly name: string;

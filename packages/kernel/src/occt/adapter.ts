@@ -295,6 +295,16 @@ export class OcctAdapter {
     );
   }
 
+  /**
+   * A loft through the given wires (sections, in order), with history. `vertices` ends it at a point (an apex) instead of a
+   * section. Smooth (`ruled` false) joins sections by B-spline surfaces; there are no tangent conditions at the ends.
+   */
+  loftWithHistory(wires: readonly Handle[], ruled: boolean, vertices: { start?: Handle; end?: Handle }): RawEvolution {
+    return this.#evolution(
+      this.run('loft', () => this.#k.loftWithHistory(wires as never[], true, ruled, [], HASH_BOUND, vertices as never)),
+    );
+  }
+
   /** A helix wire about `axis` through `origin`, `height` long, `pitch` per turn. Right-handed unless `left`. The caller owns it. */
   helix(origin: Vec3, axis: Vec3, pitch: number, height: number, radius: number, left: boolean): Handle {
     return this.run('helix', () => this.#k.makeHelixWireHanded(v(origin), v(axis), pitch, height, radius, left)) as unknown as Handle;

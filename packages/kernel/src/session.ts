@@ -10,6 +10,7 @@ import type { GeometryKernel, HistoryMapping, KernelOp, KernelResult, OutSubshap
 import type { ExtrudeMode, PlanarProfile, Properties, SubKind, SubMeasure, TessellationResult, Vec3 } from './types.js';
 import { invalid, vec3 } from './validate.js';
 import { buildPath, sweepSolid, type PathRecord } from './sweep.js';
+import { loftSolid } from './loft.js';
 
 interface TokenRecord {
   handle: Handle;
@@ -143,6 +144,12 @@ export class KernelSession implements GeometryKernel {
         return this.#finishSweep(
           this.#kernel.scoped((s) => sweepSolid(this.#kernel, profiles, { wire: path.handle, record: path.record }, spec, s)),
         );
+      }
+      case 'loft': {
+        if (handles.length < 2) throw invalid('loft', 'a loft needs at least two profile tokens');
+        const sections = inputs.map((t) => this.#profileInput(t, 'loft'));
+        const spec = { ruled: op.ruled, ...(op.startPoint !== undefined ? { startPoint: op.startPoint } : {}), ...(op.endPoint !== undefined ? { endPoint: op.endPoint } : {}) };
+        return this.#finishSweep(this.#kernel.scoped((s) => loftSolid(this.#kernel, sections, spec, s)));
       }
       case 'fuse':
       case 'cut':

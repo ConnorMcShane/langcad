@@ -102,13 +102,13 @@ export function profileLabels(profile: PlanarProfile): string[] {
 }
 
 /** Edges of the profile's loops in construction order: one entry per loop, as wires. */
-interface BuiltLoop {
+export interface BuiltLoop {
   wire: Handle;
   /** Construction edges of this loop, in order. */
   edges: Handle[];
 }
 
-function buildLoops(occt: OcctAdapter, s: Scope, profile: PlanarProfile): BuiltLoop[] {
+export function buildLoops(occt: OcctAdapter, s: Scope, profile: PlanarProfile): BuiltLoop[] {
   const f = profileFrame(profile);
   return [profile.outer, ...(profile.holes ?? [])].map((loop: ProfileLoop): BuiltLoop => {
     const edges: Handle[] = [];
@@ -134,7 +134,7 @@ function buildLoops(occt: OcctAdapter, s: Scope, profile: PlanarProfile): BuiltL
 }
 
 /** Position in `wire`'s edge list of each part edge, matched by curve midpoint (makeWire copies its edges). */
-function positionsIn(occt: OcctAdapter, s: Scope, wire: Handle, parts: readonly Handle[]): number[] {
+export function positionsIn(occt: OcctAdapter, s: Scope, wire: Handle, parts: readonly Handle[]): number[] {
   const wireEdges = occt.subShapes(wire, 'edge').map((e) => s.own(e));
   const mids = wireEdges.map((e) => occt.curveMidpoint(e));
   const used = new Set<number>();
@@ -148,6 +148,19 @@ function positionsIn(occt: OcctAdapter, s: Scope, wire: Handle, parts: readonly 
 }
 
 // ---- paths ---------------------------------------------------------------------------------------
+
+/**
+ * The solid of a library result, and a map from its raw face positions to its own. A result that is a compound around
+ * one solid gives that solid; anything else must be a solid already.
+ */
+export function solidOfRaw(occt: OcctAdapter, s: Scope, result: Handle): { solid: Handle; faceMap: (p: number) => number } {
+  if (occt.shapeType(result) === 'solid') return { solid: s.own(result), faceMap: (p) => p };
+  const inner = occt.subShapes(result, 'solid');
+  if (inner.length !== 1) throw new KernelError({ reason: 'SWEEP_FAILED', feature: 'sweep', message: `the result has ${inner.length} solids where one was expected` });
+  const solid = s.own(inner[0]!);
+  const map = occt.indexedIn(solid, result, 'face');
+  return { solid, faceMap: (p) => map[p] ?? -1 };
+}
 
 /** Unit tangent at the start or the end of an edge, from points a short step inside the curve. */
 function tangentAt(occt: OcctAdapter, edge: Handle, atEnd: boolean): Vec3 {
