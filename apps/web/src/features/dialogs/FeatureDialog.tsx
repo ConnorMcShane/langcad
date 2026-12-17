@@ -91,6 +91,11 @@ export function FeatureDialog() {
 
   // A session is made once per opening of the dialog (the dialog object changes when it opens).
   const current = useMemo(() => (dialog ? makeSession(dialog, modelling.getState().document) : null), [dialog]);
+  // Whether the feature was already failing when this dialog opened. An edit that makes a working feature fail is refused;
+  // a feature that was already failing (after a change further up) can still be renamed, changed or partly repaired.
+  // The bodies as they were when the dialog opened: a Combine lists these, so its tools stay listed in the result view.
+  const bodiesAtOpen = useMemo(() => (dialog ? modelling.getState().bodies : null), [dialog]);
+  const failedAtOpen = useMemo(() => (dialog && current ? modelling.getState().features[current.featureId]?.state === 'error' : false), [dialog]);
   const feature = current?.editing && current.original ? (doc.features.find((f) => f.id === current.original!.id) ?? null) : null;
 
   if (!dialog || !current) return null;
@@ -116,6 +121,8 @@ export function FeatureDialog() {
       preview={preview}
       bodies={bodies}
       pick={pickKindOf(current.kind)}
+      failedAtOpen={failedAtOpen}
+      bodiesAtOpen={bodiesAtOpen ?? bodies}
     />
   );
 }
@@ -204,11 +211,14 @@ interface BodyProps {
   preview: ReturnType<typeof modelling.getState>['preview'];
   bodies: ReturnType<typeof modelling.getState>['bodies'];
   pick: 'edge' | 'face' | null;
+  /** The feature was already failing when the dialog opened (see FeatureDialog). */
+  failedAtOpen: boolean;
+  bodiesAtOpen: BodyProps['bodies'];
 }
 
 type InputState = { readonly status: 'loading' } | { readonly status: 'ready' } | { readonly status: 'failed'; readonly message: string };
 
-function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick }: BodyProps) {
+function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick, failedAtOpen, bodiesAtOpen }: BodyProps) {
   const [draft, setDraft] = useState<FeatureDraft>(session.initial);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [busyOk, setBusyOk] = useState(false);
@@ -425,16 +435,23 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         setSubmitError('The model changed while this was being checked. Press OK again.');
         return;
       }
-      // The engine failed this feature: nothing is committed, the dialog stays open and says why.
+      // The engine fails this feature. A new feature, or an edit that breaks a working one, is refused: nothing is committed,
+      // the dialog stays open and says why. A feature that was already failing is committed as before, and the error stays
+      // on the dialog, so a partial repair or a rename can be saved.
       const failed = out.status === 'shown' ? out.preview.features[session.featureId] : undefined;
-      if (failed && failed.state === 'error') {
+      const failure = failed && failed.state === 'error' ? plainFailure(failed.message, draft.name) : null;
+      if (failure !== null && !failedAtOpen) {
         modelling.discardPreview();
-        setSubmitError(plainFailure(failed.message, draft.name));
+        setSubmitError(failure);
         return;
       }
       const committed = await modelling.commitPreview();
       if (!committed.ok) {
         setSubmitError(committed.message);
+        return;
+      }
+      if (failure !== null) {
+        setSubmitError(failure);
         return;
       }
       closeFeatureDialog();
@@ -598,7 +615,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
             errors={attempted ? errors : {}}
             issue={null}
             doc={doc}
-            bodies={bodies}
+            bodies={bodiesAtOpen}
             onChoose={() => setResultView(true)}
           />
         ) : null}

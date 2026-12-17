@@ -31,7 +31,7 @@ import type {
 } from '../schema/types';
 import { ORIGIN_FRAMES, localToModel, offsetFrame, unitVector } from './frames';
 import { evalHole } from './holes';
-import { touches } from './touches';
+import { contactOf } from './touches';
 import { evalPattern } from './patterns';
 import { evalMirror } from './mirror';
 import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
@@ -633,19 +633,20 @@ const EMPTY_MESSAGE: Record<BooleanKind, string> = {
 };
 
 /**
- * One combine step. Two things are refused in plain words: a result with no faces (a subtract that leaves nothing, or an
- * intersect of bodies that share no volume), and a tool that does not touch the body, which would change nothing.
+ * One combine step. Refused in plain words, with nothing changed: a tool that is apart from the body, a tool that meets it
+ * only along an edge or at a point, and a result with no faces (a subtract that leaves nothing, or an intersect of bodies
+ * that share no volume). A tool inside the body, or a face-to-face join, goes to the kernel.
  */
 async function combineStep(ctx: EvalContext, featureId: Id, kind: BooleanKind, a: Solid, b: Solid): Promise<Solid> {
+  const contact = contactOf(a.bounds, b.bounds);
+  if (contact === 'apart') throw fail('BOOLEAN_NO_CONTACT', 'The tool body does not touch the body, so there is nothing to combine. Nothing changed.');
+  if (contact === 'edge') throw fail('BOOLEAN_EDGE_CONTACT', 'The tool body touches the body only along an edge or at a point, so there is nothing to combine. Nothing changed.');
   let r: KernelResult;
   try {
     r = await ctx.kernel({ op: 'boolean', kind }, [a.token, b.token]);
   } catch (err) {
     if (isKernelFailure(err) && /left no faces/.test(err.message)) throw fail('BOOLEAN_EMPTY', EMPTY_MESSAGE[kind]);
     throw err;
-  }
-  if (!touches(r.history)) {
-    throw fail('BOOLEAN_NO_CONTACT', 'The tool body does not touch the body, so there is nothing to combine. Nothing changed.');
   }
   return solidOf(featureId, r, [a.tracked, b.tracked]);
 }

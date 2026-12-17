@@ -130,3 +130,69 @@ describe('combine: refusals in plain words', () => {
     expect(run.current.features.get('cmb')).toMatchObject({ state: 'error' });
   });
 });
+
+/** A body from a rectangle on XY, extruded: one way (z 0..height), or both ways about the sketch (z -height/2..height/2). */
+function bodyAt(id: string, x0: string, y0: string, w: string, h: string, height: string, symmetric = false): Feature[] {
+  const [sketch, body] = bodyFrom(id, x0, y0, w, h, height);
+  if (!symmetric || body?.kind !== 'extrude') return [sketch!, body!];
+  return [sketch!, { ...body, direction: { kind: 'symmetric' } }];
+}
+
+/** The target block (40 x 20, `targetHeight` high, z from the symmetric extrude), a tool, and the boolean joining them. */
+function scene(tool: Feature[], op: BooleanFeature['op'], keep?: boolean, targetHeight = '10 mm', targetSymmetric = false): ModelDocument {
+  const target = bodyAt('blk', '-20 mm', '-10 mm', '40 mm', '20 mm', targetHeight, targetSymmetric);
+  const boolean: BooleanFeature = { id: 'cmb', name: 'Combine 1', kind: 'boolean', suppressed: false, op, target: 'blk', tools: ['tool'], ...(keep === undefined ? {} : { keepTools: keep }) };
+  return { ...centredBlock(40, 20), features: [...target, ...tool, boolean] };
+}
+
+describe('combine with real-kernel contact', () => {
+  it('a full face-to-face join: a 20 x 20 x 10 tool against the 40 x 20 x 10 block on its whole side makes one body of 12000 mm3', async () => {
+    const run = await newRegen().regenerate(scene(bodyAt('tool', '20 mm', '-10 mm', '20 mm', '20 mm', '10 mm'), 'union'), { generation: 1 });
+    expect(run.current.features.get('cmb')).toEqual({ state: 'ok' });
+    expect(volumeOfBody(run, 'blk')).toBeCloseTo(12000, 3);
+    expect(run.current.bodies.has('tool')).toBe(false);
+  });
+
+  it('a partial face join: the tool meets half of the side (10 x 10 mm): one body of 12000 mm3', async () => {
+    const run = await newRegen().regenerate(scene(bodyAt('tool', '20 mm', '-5 mm', '20 mm', '20 mm', '10 mm'), 'union'), { generation: 1 });
+    expect(run.current.features.get('cmb')).toEqual({ state: 'ok' });
+    expect(volumeOfBody(run, 'blk')).toBeCloseTo(12000, 3);
+  });
+
+  it('a tool that meets the body only along an edge is refused in plain words, and nothing changes', async () => {
+    const run = await newRegen().regenerate(scene(bodyAt('tool', '20 mm', '10 mm', '20 mm', '20 mm', '10 mm'), 'union'), { generation: 1 });
+    expect(run.current.features.get('cmb')).toMatchObject({ state: 'error', code: 'BOOLEAN_EDGE_CONTACT' });
+    expect(String((run.current.features.get('cmb') as { message?: string }).message)).toMatch(/only along an edge or at a point.*Nothing changed/);
+    expect(volumeOfBody(run, 'blk')).toBeCloseTo(8000, 3);
+    expect(run.current.bodies.has('tool')).toBe(true);
+  });
+
+  it('a tool inside the body: join keeps the body (16000 mm3), subtract leaves a hollow (15000), intersect gives the tool (1000)', async () => {
+    const inside = () => bodyAt('tool', '-5 mm', '-5 mm', '10 mm', '10 mm', '10 mm', true);
+    const join = await newRegen().regenerate(scene(inside(), 'union', undefined, '20 mm', true), { generation: 1 });
+    expect(join.current.features.get('cmb')).toEqual({ state: 'ok' });
+    expect(volumeOfBody(join, 'blk')).toBeCloseTo(16000, 3);
+    const subtract = await newRegen().regenerate(scene(inside(), 'subtract', undefined, '20 mm', true), { generation: 1 });
+    expect(subtract.current.features.get('cmb')).toEqual({ state: 'ok' });
+    expect(volumeOfBody(subtract, 'blk')).toBeCloseTo(15000, 3);
+    const intersect = await newRegen().regenerate(scene(inside(), 'intersect', undefined, '20 mm', true), { generation: 1 });
+    expect(intersect.current.features.get('cmb')).toEqual({ state: 'ok' });
+    expect(volumeOfBody(intersect, 'blk')).toBeCloseTo(1000, 3);
+  });
+
+  it('a body inside the tool: a subtract that leaves nothing is refused, and nothing changes', async () => {
+    const around = bodyAt('tool', '-30 mm', '-20 mm', '60 mm', '40 mm', '30 mm', true);
+    const run = await newRegen().regenerate(scene(around, 'subtract', undefined, '20 mm', true), { generation: 1 });
+    expect(run.current.features.get('cmb')).toMatchObject({ state: 'error', code: 'BOOLEAN_EMPTY' });
+    expect(run.current.bodies.has('blk')).toBe(true);
+  });
+
+  it('an older file with no keepTools field consumes the tool body, as before', async () => {
+    const doc = overlap('union');
+    const older = JSON.parse(JSON.stringify(doc.features.find((f) => f.id === 'cmb'))) as BooleanFeature;
+    expect('keepTools' in older).toBe(false);
+    const run = await newRegen().regenerate({ ...doc, features: doc.features.map((f) => (f.id === 'cmb' ? older : f)) }, { generation: 1 });
+    expect(run.current.features.get('cmb')).toEqual({ state: 'ok' });
+    expect(run.current.bodies.has('tool')).toBe(false);
+  });
+});

@@ -232,3 +232,34 @@ test('refusals in plain words change nothing: a tool that does not touch, and a 
   await waitIdle(page);
   expect(errors).toEqual([]);
 });
+
+test('OK on a combine that meets the body only along an edge: refused, nothing added; a full side-to-side join works', async ({ page }) => {
+  const errors = await open(page);
+  await makeBlock(page);
+  // Corner to corner: the tool's near edge lies on the block's vertical edge at x 30, y 30. Only an edge is shared.
+  await makeRectBody(page, [30, 30], [50, 50], '10 mm');
+  const combinesBefore = await combineCount(page);
+  await openCombine(page, 'join');
+  await pickMainAndTool(page, [40, 40, 10]);
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toBeVisible();
+  await expect(page.getByTestId('feature-dialog')).toContainText('only along an edge or at a point');
+  expect(await combineCount(page)).toBe(combinesBefore);
+  await page.getByTestId('dialog-cancel').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await expectBodies(page, [BLOCK_VOLUME, TOOL]);
+
+  // A tool on the whole right-hand side of the block (x 30..50, y -30..30 would be too big): x 30..50, y -10..10.
+  await makeRectBody(page, [30, -10], [50, 10], '10 mm');
+  await openCombine(page, 'join');
+  await pickMainAndTool(page, [40, 0, 10]);
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await waitIdle(page);
+  expect(errors).toEqual([]);
+});
+
+/** The number of Combine features in the model. */
+async function combineCount(page: Page): Promise<number> {
+  return page.evaluate(() => (window as any).__sketchStudio.modelling().document.features.filter((f: any) => f.kind === 'boolean').length);
+}
