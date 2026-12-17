@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-16 23:34
+Updated: 2026-12-17 00:44
 
 ## Releases
 
@@ -62,6 +62,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-16 22:45 | Sizes survive rounded corners, and Trim and Fillet have their own buttons |
 | 2026-12-16 23:06 | Plane button: sketch at any distance from a plane or a face |
 | 2026-12-16 23:33 | Size labels can be dragged, only the hole moves when its distance changes, and two new constraints |
+| 2026-12-17 00:43 | Your own planes can be clicked in the view, and cancelling a dialog brings the view back |
 
 ## Features
 

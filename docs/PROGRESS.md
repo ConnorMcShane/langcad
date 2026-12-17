@@ -4,17 +4,16 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 00:21)
+## In flight (2026-12-17, 00:44)
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
 | P3-04c offset for whole shapes (ADR-013), names in corner sizes; then mirror in sketches | `p3-04c-offset-mirror` 20e4ee9 and later | `a435ce95411636355` | last round: circles, hold rule, screenshots; merges after P3-03c |
-| P5-01b custom planes picked in the view, names, view returns after cancel | `p5-01b-angled-planes` 73077b8 | integrator `abeedd2b02bbc4268` | INT-32 merges it |
-| P5-01c angled planes (AxisRef added to the angle method, approved) | `p5-01c-angled-planes` | `a803a81febc3e8a81` | running |
-| P5-02 combine (ba5dfe7, extra contact checks and full run in progress; optional `keepTools` approved), then split, then measure, on `p5-02-combine`. P4-02b merged as 2128ed4 (22:27), Mirror tried by hand with a hole. P3-04b corners merged as 821925c (22:45), tried by hand: 60 x 40 with four r 6, width to 80, area 3169.1 as calculated. Follow-ups: the Extrude dialog does not move the view clear of the part; the view stays shifted after a dialog is cancelled; no hint in the Result view that Input picks more faces; overlapping holes in one batch untested; countersink sizes have one source | `p4-02b-pattern-mirror` | `a1e578a95935c4054` | running |
-| P3-03c right "ways to move", lines follow a dragged label, radius hold rule, label places | `p3-03c-hold-radius` 93f2d0f | author `adecb30dcb81cda84` idle | accepted, full e2e 370 passed. Next merge (INT-33) after INT-32. Follow-ups: a dragged point-to-line size shows a slanted leader, not a real dimension line; solved positions are not written back while a preview is open; `sketchesOnly` is unused |
+| P5-01c (P5-01b merged as 74d5bae, tried by hand) plane labels that do not collide, angled planes (AxisRef added to the angle method, approved) | `p5-01c-angled-planes` | `a803a81febc3e8a81` | running |
+| P5-02 combine (ba5dfe7, 72eb9c5 full e2e 377 passed, held back: contact was judged from bounding boxes, to be judged from the solids; optional `keepTools` approved), then split, then measure, on `p5-02-combine`. P4-02b merged as 2128ed4 (22:27), Mirror tried by hand with a hole. P3-04b corners merged as 821925c (22:45), tried by hand: 60 x 40 with four r 6, width to 80, area 3169.1 as calculated. Follow-ups: the Extrude dialog does not move the view clear of the part; the view stays shifted after a dialog is cancelled; no hint in the Result view that Input picks more faces; overlapping holes in one batch untested; countersink sizes have one source | `p4-02b-pattern-mirror` | `a1e578a95935c4054` | running |
+| P3-03c right "ways to move", lines follow a dragged label, radius hold rule, label places | `p3-03c-hold-radius` 93f2d0f | author `adecb30dcb81cda84` idle | accepted, full e2e 370 passed. INT-33 merges it. Follow-ups: a dragged point-to-line size shows a slanted leader, not a real dimension line; solved positions are not written back while a preview is open; `sketchesOnly` is unused |
 
 Next for a free slot: review of P3-02, then R5 (booleans, measure, 3MF). Integrators: a symlinked node_modules resolves @cad/* to main and makes the results invalid; run npm ci in the worktree. Follow-ups of P2-03b: edits allowed under the "Save anyway?" question, cost of isDirty on large parts.
 
