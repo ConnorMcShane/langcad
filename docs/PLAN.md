@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-17 14:33
+Updated: 2026-12-17 15:12
 
 ## Releases
 
@@ -25,7 +25,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | R4 | Everyday sketching | Sketch on faces, trim, extend, offset, mirror, sketch fillets, missing dimension types | building | 2026-12-18 | 2026-12-20 |
 | R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | building | 2026-12-20 | 2026-12-23 |
 | R6 | Sweeps, lofts and threads | Sweep, loft, helix, printable threads, rib, draft | planned | 2026-12-23 | 2026-12-28 |
-| R7 | AI that builds CAD | Ask in plain words and get normal, editable features | planned | 2026-12-28 | 2027-01-02 |
+| R7 | AI that builds CAD | Ask in plain words and get normal, editable features | building | 2026-12-28 | 2027-01-02 |
 | R8 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | planned | 2027-01-02 | 2027-01-09 |
 | R9 | Hardening | Print checks, speed, large models, full tests, documentation, licences | planned | 2027-01-09 | 2027-01-14 |
 
@@ -71,6 +71,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-17 08:42 | One clean face on joined blocks taken back out: it broke some older parts |
 | 2026-12-17 09:32 | A sketch with contradicting sizes no longer freezes the app, and opening a file no longer shows unsaved changes |
 | 2026-12-17 13:17 | Offset and mirror in sketches, extrude up to a face, and a search for tools |
+| 2026-12-17 15:08 | Patterns in sketches, dragging that keeps sizes and copies together, and one clean face on joined blocks |
 
 ## Features
 
@@ -104,7 +105,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Offset | live | R4 | |
 | Sketch fillet and chamfer | live | R4 | |
 | Mirror in a sketch | live | R4 | |
-| Patterns in a sketch | building | R4 | |
+| Patterns in a sketch | live | R4 | |
 | Rounded rectangle and ellipse | planned | R4 | |
 | Spline | planned | R6 | |
 | Text | planned | R6 | |
@@ -188,7 +189,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Attach images to a message | live | R0 | |
 | Claude and OpenAI models | live | R0 | Not yet tested with real keys |
 | AI reads the part and answers questions about it | building | R7 | |
-| AI creates and edits features | planned | R7 | With a preview, and undo |
+| AI creates and edits features | building | R7 | With a preview, and undo |
 | Photo to editable part | planned | R8 | |
 | Drawing to editable part | planned | R8 | |
 | Asks for missing sizes instead of guessing | planned | R8 | |

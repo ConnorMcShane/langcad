@@ -4,7 +4,7 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 14:56)
+## In flight (2026-12-17, 15:12)
 
 **Decision of the user, 2026-12-17:** yes to both open questions: (1) finish the joined-faces repair (provenance.ts, face-plane.ts), (2) additive new kinds in the stored format: Split, Delete part, Sweep, Loft, Helix, Thread, Import, and extrude up to a plane. Nobody uses the app yet and the user tests only when all features are done: features first, large joint merges, little polish.
 
@@ -12,20 +12,19 @@ P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is m
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-04f to h Pattern tool in sketches with the drag solve 2d3a041 and main in it | `p3-04f-sketch-pattern-tool` 566b4bd | `a9d110833b9cdf235` | running: a free original must stay when the spacing changes (full e2e 492 passed, 2 failed: that case, and pattern-picks-1280:73 now and then). Then takes in 4b07594 and runs everything: INT-41 merges exactly that commit |
-| P5-02c joined faces, repaired: names of merged faces follow through every later step | `p5-02c-unify-faces` 4b07594 (reverts the revert, main 60c50f7 in it) | `a1e578a95935c4054` idle | accepted, full e2e 485 passed, 0 failed; INT-41 with the Pattern branch. Limits: a sketch on a joined face that a later cut divides, and an older fillet on an edge that the join lengthens, are refused in words; Shell fails on joined bodies, with and without this change (follow-up) |
-| P3-11 drag solve, mirror line held during a drag | `p3-11-drag-solve` 2d3a041 (contains ec8ce94) | `a803a81febc3e8a81` idle | accepted; full e2e open, comes with INT-41. Known limit: a rounded square with an offset copy refuses a 4 mm drag (solver accepts temporary pins unchecked) |
 | P7-01 Split, Delete part, extrude up to a plane, with buttons, on the new format | `p7-01-split-delete-plane` 62bb349 | `a1d0c80764d5051d2` | accepted, full e2e 487 passed, 2 failed on the removed refusal, fixed and passed alone; INT-42. Limit: a pattern of an extrude that ends on a face or plane is refused |
 | P7-02 Sweep, Loft, Helix with dialogs | `p7-02-sweep-loft-helix` b66a527 | `a400ecdfd2dfa51c5` | running: a round pipe along two lines is refused in the browser but passes in the domain test; picking paths, edges and helix in the view; takes in P7-01 62bb349. Full e2e 483 passed, 4 failed (its own new specs; frame corner and loft pass since) |
 | P7-03 Thread, drawn by default, real on request | `p7-03-thread` from 62bb349 and 546beaf | `a1d0c80764d5051d2` | running |
 | P7-04 Import STEP, STL, 3MF: blob store, worker, step, menu and drop | `p7-04-import` from 82bdc6f | new `parametric-engineer` | running |
-| P6-02a the assistant reads the part: overview, feature, sketch, selection, measure; off for cloud models until the user agrees | `p6-02a-ai-reads-part` dfd698f | `a164cec31afde5998` idle | partial: 1196 web unit tests and 50 focused browser tests passed. Missing: full e2e, and five questions with the real Gemma model (too little memory while other runs go; run it when the machine is calm, before calling it live) |
+| P6-03 the assistant builds and edits the part, on top of P6-02a (reads the part, dfd698f), with the real Gemma check of both | `p6-03-ai-edits-part` from dfd698f and main 19306a4 | `a164cec31afde5998` | running |
 
 P3-03c merged as 6042447 (02:36), tried by hand: unsized 60 x 45 plate, R8 to R12, dragged label, save and reload. Follow-ups: a dragged point-to-line size shows a slanted leader; `sketchesOnly` is unused; comment of `sizesAreNew` is narrower than the code; the Extrude dialog does not move the view clear of the part; no hint in the Result view that Input picks more faces; overlapping holes in one batch untested; countersink sizes have one source. Full runs of several agents at once overload the machine (load 24) and cause timeouts.
 
 dialog-view-cancel.spec.ts fails now and then in full runs, never alone: openApp probably opens the dialog before the sample part is loaded (INT-35 checks the trace). Fix the test's wait in the next mission of `a803a81febc3e8a81`.
 
 P5-01c merged as 85e2667, tried by hand: angle 45 about a picked edge of a combined plate, OK, save, reload. The trace of the dialog-view-cancel failure was lost, so its cause is not proven.
+
+INT-41 merged sketch patterns, the drag solve and the repaired joined faces as 19306a4 (15:08, full e2e on that commit 496 passed, 0 failed). Tried by hand: both older joined files open with every row Built; a row of five, 12 to 14 mm, dragged. Limits: a rounded square with an offset copy refuses a 4 mm drag; a sketch on a joined face that a later cut divides, and an older fillet on an edge that a join lengthens, are refused in words; Shell fails on joined bodies (follow-up).
 
 INT-40 merged extrude up to a face, tool search, Offset and Mirror as 60c50f7 (13:17, full e2e 483 passed, 0 failed). Full runs need `caffeinate -i`: the Mac slept during the first one (14 false failures).
 
