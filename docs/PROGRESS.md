@@ -4,7 +4,7 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 13:14)
+## In flight (2026-12-17, 13:17)
 
 **Decision of the user, 2026-12-17:** yes to both open questions: (1) finish the joined-faces repair (provenance.ts, face-plane.ts), (2) additive new kinds in the stored format: Split, Delete part, Sweep, Loft, Helix, Thread, Import, and extrude up to a plane. Nobody uses the app yet and the user tests only when all features are done: features first, large joint merges, little polish.
 
@@ -12,15 +12,11 @@ P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is m
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-04d sketch Mirror (Shift+M) with Offset | `p3-04d-sketch-mirror` ec8ce94 | `a435ce95411636355` | accepted; into INT-40 if its full run had not started, otherwise the next merge. A size that the sketch already fixes is refused in words. Full e2e was before the last fixes |
 | P3-04f Pattern tool in sketches, on the planner 693d1b9 (rows and grids). Circular with equal chords: right angles, nothing redundant, but N ways to move instead of 0, probably one missing join per copy | `p3-04f-sketch-pattern-tool` | new `frontend-engineer` | running. `a435ce95411636355` is done, long context |
-| INT-40: extrude up to a face c67e6bc, tool search 9e8691f, Mirror with Offset ec8ce94 | `int-40-merge` 0baea64 | integrator `abeedd2b02bbc4268` | running. First full run during the usage limit: 469 passed, 14 failed, 1.1 h (stall or real, being checked), to be repeated. The other agents start no full run until it is over |
 | R6-00 research: `docs/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md` on the branch. Sweep, loft, real threads and STEP import work with the pinned occt-wasm; no tangent loft ends; an unsewn STL silently ignores cuts, sewing 100,000 triangles takes 10 s; 3MF import incomplete | `r6-00-research` 9e70207 | done | merges with R6-01 |
 | R6-01 sweep, loft, helix, thread bodies in packages/kernel only, additive operations approved | `r6-01-kernel-sweep-loft-thread` | new `kernel-engineer` | running. The document features need new kinds in the stored format: approved |
-| UI-01 tool search (Alt+C, button in the top bar), axis message under Axis, blocked rows name and select their cause | `ui-01-tool-search` 9e8691f | `adecb30dcb81cda84` idle | accepted, full e2e 433 passed, 0 failed; INT-40. Alt+C not tried on a real Mac keyboard |
-| P5-02c repair. Cause proven with the real kernel: `trackShape` in packages/document/src/provenance/provenance.ts does not carry the aliases of an input face on to the output, so the second name of a merged face is lost at the next operation; `resolveFaceForSketch` (regen/face-plane.ts) has the same gap | `p5-02c-unify-faces` 59009df, uncommitted and not compiling | `a1e578a95935c4054` idle | APPROVED by the user, waits for a slot. Earlier the permission check denied the edit of provenance.ts (helper byCentroid, resolveRef) and face-plane.ts.  Then: matrix tests, edges, the older file, full e2e |
+| P5-02c repair. Cause proven with the real kernel: `trackShape` in packages/document/src/provenance/provenance.ts does not carry the aliases of an input face on to the output, so the second name of a merged face is lost at the next operation; `resolveFaceForSketch` (regen/face-plane.ts) has the same gap | `p5-02c-unify-faces` 59009df, uncommitted and not compiling | `a1e578a95935c4054` | approved by the user, running. Its branch must revert the revert 8884878 |
 | P5-04 split a solid by a plane or face, then delete part | `p5-04-split`, no commit | `a1e578a95935c4054` idle | APPROVED by the user, waits for a slot. Earlier the permission check denied the edit that adds a new feature kind to the stored format (packages/document/src/schema).  Design: `{kind:'split', target, plane: PlaneRef, keep: 'both' or 'one', flip?}`, made from two intersections, no kernel change |
-| P4-05 extrude up to a flat face, extra distance beyond or short of it | `p4-05-extrude-to-face` c67e6bc | `a803a81febc3e8a81` | accepted, full e2e 422 passed, 0 failed; INT-40 together with sketch Mirror. A plane as target needs an additive extent `{kind:'toPlane', plane, offset?}` in the stored format: approved |
 | P3-11 drag solve, mirror line held during a drag | `p3-11-drag-solve` 2d3a041 (contains ec8ce94) | `a803a81febc3e8a81` idle | accepted; full e2e open, comes with INT-41. Known limit: a rounded square with an offset copy refuses a 4 mm drag (solver accepts temporary pins unchecked) |
 | P7-00 stored format for Split, Delete part, extrude up to a plane, Sweep, Loft, Helix, Thread, Import: types, validation, graph, stubs | `p7-00-format` from 0baea64 | new `parametric-engineer` | running. Then one agent per feature |
 | P6-02a the assistant reads the part: overview, feature, sketch, selection, measure; off for cloud models until the user agrees | `p6-02a-ai-reads-part` dfd698f | `a164cec31afde5998` idle | partial: 1196 web unit tests and 50 focused browser tests passed. Missing: full e2e, and five questions with the real Gemma model (too little memory while other runs go; run it when the machine is calm, before calling it live) |
@@ -30,6 +26,8 @@ P3-03c merged as 6042447 (02:36), tried by hand: unsized 60 x 45 plate, R8 to R1
 dialog-view-cancel.spec.ts fails now and then in full runs, never alone: openApp probably opens the dialog before the sample part is loaded (INT-35 checks the trace). Fix the test's wait in the next mission of `a803a81febc3e8a81`.
 
 P5-01c merged as 85e2667, tried by hand: angle 45 about a picked edge of a combined plate, OK, save, reload. The trace of the dialog-view-cancel failure was lost, so its cause is not proven.
+
+INT-40 merged extrude up to a face, tool search, Offset and Mirror as 60c50f7 (13:17, full e2e 483 passed, 0 failed). Full runs need `caffeinate -i`: the Mac slept during the first one (14 false failures).
 
 INT-39 merged the save and freeze fixes as cc89788 (09:32, full e2e 422 passed, 0 failed, 1 skipped), with the older joined part as a permanent spec.
 
