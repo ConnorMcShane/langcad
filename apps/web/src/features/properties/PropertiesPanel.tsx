@@ -1,6 +1,7 @@
 import { useStore } from 'zustand';
 import { MODEL_UNIT } from '@cad/config';
 import { modelling } from '../../modelling/runtime';
+import { MeasurePanel } from '../../measure/MeasurePanel';
 import { dependencyNames, featureStatus, owningFeature, featureKindLabel, rowKindOf } from '../../modelling/feature-model';
 import { findReferencePlane, ORIGIN_ID, ORIGIN_PLANE_SIZE, type ReferenceId } from '../../model/reference-geometry';
 import { describeSelection, selectionKey, type SelectionItem } from '../../model/selection';
@@ -19,6 +20,15 @@ import type { Vec3 } from '../../viewport/camera-math';
  * tree shows what it uses and what uses it.
  */
 export function PropertiesPanel() {
+  return (
+    <>
+      <MeasurePanel />
+      <PropertiesContent />
+    </>
+  );
+}
+
+function PropertiesContent() {
   const selection = useWorkspace((s) => s.selection);
   const featureSelection = useWorkspace((s) => s.featureSelection);
 

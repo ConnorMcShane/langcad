@@ -24,6 +24,7 @@ import type {
   TessellationQuality,
   V2,
   V3,
+  RawMeasure,
 } from '@cad/document';
 
 const CAPABILITIES: KernelCapabilities = { name: 'occt-wasm 5.27.0 (kernel worker)', history: true };
@@ -49,6 +50,11 @@ export class KernelGeometry implements GeometryKernel {
   /** The client underneath, for the app's own diagnostics (crash count, in-flight calls). */
   get client(): KernelClient {
     return this.#client;
+  }
+
+  /** The exact geometry of one face, edge or vertex of a body, by index. Read-only: the body does not change. */
+  async measure(token: ShapeToken, kind: 'face' | 'edge' | 'vertex', index: number, options: { readonly signal?: AbortSignal } = {}): Promise<RawMeasure> {
+    return this.#client.measure(token, kind, index, options.signal ? { signal: options.signal } : {});
   }
 
   async run(op: KernelOp, inputs: readonly ShapeToken[], options: { readonly signal?: AbortSignal } = {}): Promise<KernelResult> {
