@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-17 03:44
+Updated: 2026-12-17 04:14
 
 ## Releases
 
@@ -66,6 +66,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-17 02:36 | A plate keeps its size when you change a corner radius, and size lines follow a dragged label |
 | 2026-12-17 03:04 | Combine: join, subtract or intersect solids |
 | 2026-12-17 03:43 | Angled planes around an axis, an edge or a hole, and the plane dialog closes on the first OK |
+| 2026-12-17 04:12 | Measure distances, areas, diameters and angles; 3MF export for 3D printing |
 
 ## Features
 
@@ -158,7 +159,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Light and dark themes, keyboard shortcuts | live | R0 | |
 | All tools in one top toolbar | live | R2 | Changes in sketch mode |
 | Right-click menus | live | R2 | |
-| Measure distances and angles | built | R5 | |
+| Measure distances and angles | live | R5 | |
 | Search for a tool | planned | R5 | |
 
 ### Saving and files
@@ -169,7 +170,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Autosave and crash recovery | live | R3 | |
 | Project files to download and open | live | R3 | |
 | STL and STEP export | live | R3 | |
-| 3MF export | built | R5 | |
+| 3MF export | live | R5 | |
 | STEP and STL import | engine | R5 | |
 | GLB and OBJ export | planned | R9 | |
 | Version history | planned | R9 | |
