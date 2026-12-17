@@ -6,7 +6,7 @@ import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileCurve, typ
 import { ANGLE } from '../../expr';
 import type { SketchEntity, SweepFeature, Id } from '../../schema/types';
 import { localToModel } from '../frames';
-import { applyCreation, fail, scalar, selectProfiles, sweepRegions, type EvalContext, type Outcome } from '../features';
+import { applyCreation, booleanStep, fail, scalar, selectProfiles, solidOf, sweepRegions, type EvalContext, type Outcome, type Solid } from '../features';
 import { helixSpec, helixStartDirection } from './helix';
 import { kernelWords } from './creation-errors';
 
@@ -251,8 +251,9 @@ export async function evalSweep(f: SweepFeature, ctx: EvalContext): Promise<Outc
   const start: V3 = path.kind === 'chain' ? path.start : helixStart(path);
   for (const r of sel.regions) checkProfileOnStart(r, sel.frame, start, owner);
   const twist = f.twist === undefined ? 0 : scalar(f.twist, ANGLE, ctx.values);
-  const regions = sel.regions.map(sweepableRegion);
-  const created = await sweepRegions(f.id, regions, ctx, (region): KernelOp => ({
+  const joints = f.corner === 'round' && path.kind === 'chain' ? sharpJoints(path, owner) : undefined;
+  const roundCircles = joints !== undefined && joints.length > 0 && sel.regions.some(isCircleRegion);
+  const mitred = (region: ProfileRegion): KernelOp => ({
     op: 'sweep',
     frame: sel.frame,
     region,
@@ -260,11 +261,210 @@ export async function evalSweep(f: SweepFeature, ctx: EvalContext): Promise<Outc
     orientation: f.orientation,
     corner: f.corner,
     ...(twist !== 0 ? { twist } : {}),
-  })).catch((err: unknown) => {
+  });
+  let created: Solid | undefined;
+  try {
+    for (const r of sel.regions) {
+      const one = roundCircles && isCircleRegion(r)
+        ? await roundCircleSolid(f, ctx, sel.frame, r, path as Extract<SweepPathSpec, { kind: 'chain' }>, joints!, twist, owner)
+        : await sweepRegions(f.id, [sweepableRegion(r)], ctx, (region) => (
+          // A circle with no sharp corner is swept mitred: the round join acts only at a corner.
+          isCircleRegion(r) && f.corner === 'round' ? { ...mitred(region), corner: 'mitre' } : mitred(region)
+        ));
+      created = created === undefined ? one : await booleanStep(ctx, f.id, 'fuse', created, one);
+    }
+  } catch (err: unknown) {
     if (isKernelFailure(err)) throw kernelWords(err, f.name, 'The sweep');
     throw err;
-  });
+  }
+  if (created === undefined) throw fail('NO_PROFILE', 'the profile has no regions');
   return { state: { state: 'ok' }, out: await applyCreation(f, created, ctx) };
+}
+
+/** A region whose loops are all full circles: the case a round corner cannot be swept as one kernel op. */
+function isCircleRegion(r: ProfileRegion): boolean {
+  return r.outer.length === 1 && r.outer[0]!.kind === 'circle' && r.holes.every((h) => h.length === 1 && h[0]!.kind === 'circle');
+}
+
+const dot3 = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add3 = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const scale3 = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+const len3 = (a: V3): number => Math.sqrt(dot3(a, a));
+const unit3 = (a: V3): V3 => scale3(a, 1 / len3(a));
+
+/** Angles below this (radians) between two tangents are the same direction: the path is smooth there. */
+const SHARP_ANGLE = 1e-6;
+
+interface Joint {
+  readonly point: V3;
+  readonly tIn: V3;
+  readonly tOut: V3;
+}
+
+interface RoundPiece {
+  readonly start: V3;
+  readonly segments: SweepSegmentSpec[];
+}
+
+/**
+ * The path cut at its sharp corners. Each piece is smooth, so the kernel sweeps it with no corner inside. Returns
+ * undefined when the path has no sharp corner. Splines at a corner are refused: their tangents are not computed here.
+ */
+function sharpJoints(path: Extract<SweepPathSpec, { kind: 'chain' }>, owner: string): Joint[] | undefined {
+  const out: Joint[] = [];
+  let cur: V3 = path.start;
+  let prevT: V3 | undefined;
+  for (const seg of path.segments) {
+    const ends = segmentEnds(cur, seg, owner);
+    if (prevT !== undefined) {
+      const c = Math.min(1, Math.max(-1, dot3(prevT, ends.tStart)));
+      if (Math.acos(c) > SHARP_ANGLE) {
+        if (c < -1 + 1e-9) throw fail('PATH_REVERSES', `${owner}: the path turns back on itself at a corner, so a round corner has no solid to make there. Use a mitred corner or change the path.`);
+        out.push({ point: cur, tIn: prevT, tOut: ends.tStart });
+      }
+    }
+    prevT = ends.tEnd;
+    cur = ends.end;
+  }
+  return out.length === 0 ? undefined : out;
+}
+
+/** The end point and tangents of one path segment, measured from `from`. */
+function segmentEnds(from: V3, seg: SweepSegmentSpec, owner: string): { end: V3; tStart: V3; tEnd: V3 } {
+  if (seg.kind === 'line') {
+    const t = unit3(sub3(seg.to, from));
+    return { end: seg.to, tStart: t, tEnd: t };
+  }
+  if (seg.kind === 'spline') throw fail('ROUND_SPLINE', `${owner}: a round corner next to a spline is not supported. Use a mitred corner, or a path of lines and arcs.`);
+  // The arc through from, via and to: its centre, then the tangent at each end in the direction of travel.
+  const b = sub3(seg.via, from);
+  const c = sub3(seg.to, from);
+  const bxc = cross3(b, c);
+  const d = 2 * dot3(bxc, bxc);
+  if (d < 1e-20) throw fail('ARC_STRAIGHT', `${owner}: an arc of the path is straight, so it has no radius. Pick three distinct points for it.`);
+  const centreRel = scale3(cross3(sub3(scale3(c, dot3(b, b)), scale3(b, dot3(c, c))), bxc), 1 / d);
+  const centre = add3(from, centreRel);
+  const n = unit3(cross3(sub3(from, centre), sub3(seg.via, centre)));
+  return {
+    end: seg.to,
+    tStart: unit3(cross3(n, sub3(from, centre))),
+    tEnd: unit3(cross3(n, sub3(seg.to, centre))),
+  };
+}
+
+/**
+ * A circle profile swept round a path with sharp corners. The kernel cannot make a round join for a circular section
+ * (its transition leaves an edge with one face), so the solid is built from parts it can make: each smooth piece swept
+ * on its own, the outer lune at each corner (a half-disc revolved through the turn), all fused. A hole is built the same
+ * way and cut out. For a circle centred on the path the lune is the sphere wedge of the corner; a 90 degree turn adds
+ * (2/3)·r³·θ, which is 9π for a radius of 3.
+ */
+async function roundCircleSolid(
+  f: SweepFeature,
+  ctx: EvalContext,
+  frame: PlaneFrame,
+  region: ProfileRegion,
+  path: Extract<SweepPathSpec, { kind: 'chain' }>,
+  joints: readonly Joint[],
+  twist: number,
+  owner: string,
+): Promise<Solid> {
+  if (twist !== 0) throw fail('ROUND_TWIST', `${owner}: a twisted circle around a round corner is not supported. Set the twist to 0, or use a mitred corner.`);
+  const loops = [region.outer, ...region.holes].map((l) => l[0] as Extract<ProfileCurve, { kind: 'circle' }>);
+  for (const loop of loops) {
+    const centre = localToModel(frame, [loop.center[0], loop.center[1]]);
+    if (len3(sub3(centre, path.start)) > 1e-5) {
+      throw fail('ROUND_OFF_CENTRE', `${owner}: a round corner needs the circle centred on the path start, and it is not. Move the circle onto the path start, or use a mitred corner.`);
+    }
+  }
+  const pieces = pieceOf(path, joints);
+  const outer = await loopSolid(f, ctx, loops[0]!, pieces, joints, owner);
+  let solid = outer;
+  for (const hole of loops.slice(1)) {
+    const h = await loopSolid(f, ctx, hole, pieces, joints, owner);
+    solid = await booleanStep(ctx, f.id, 'cut', solid, h);
+  }
+  return solid;
+}
+
+/** The path cut at its joints, one piece per run of smooth segments. */
+function pieceOf(path: Extract<SweepPathSpec, { kind: 'chain' }>, joints: readonly Joint[]): RoundPiece[] {
+  const cuts = new Set(joints.map((j) => j.point.map((x) => x.toFixed(9)).join(',')));
+  const pieces: RoundPiece[] = [];
+  let cur: V3 = path.start;
+  let piece: RoundPiece = { start: cur, segments: [] };
+  for (const seg of path.segments) {
+    const seg2 = seg;
+    const end = segmentEnds(cur, seg2, '').end;
+    piece.segments.push(seg2);
+    cur = end;
+    if (cuts.has(end.map((x) => x.toFixed(9)).join(','))) {
+      pieces.push(piece);
+      piece = { start: cur, segments: [] };
+    }
+  }
+  if (piece.segments.length > 0) pieces.push(piece);
+  return pieces;
+}
+
+/** One loop of a circle profile, built as its pieces and lunes fused together. */
+async function loopSolid(
+  f: SweepFeature,
+  ctx: EvalContext,
+  loop: Extract<ProfileCurve, { kind: 'circle' }>,
+  pieces: readonly RoundPiece[],
+  joints: readonly Joint[],
+  owner: string,
+): Promise<Solid> {
+  const radius = loop.radius;
+  const label = loop.label;
+  let acc: Solid | undefined;
+  const join = async (s: Solid): Promise<void> => {
+    acc = acc === undefined ? s : await booleanStep(ctx, f.id, 'fuse', acc, s);
+  };
+  for (const [i, piece] of pieces.entries()) {
+    const t = pieceTangent(piece, owner);
+    const frame = frameAt(piece.start, t);
+    const region: ProfileRegion = { outer: splitCircle([{ kind: 'circle', label: `${label}:p${i}`, center: [0, 0], radius }]), holes: [] };
+    const r = await ctx.kernel({ op: 'sweep', frame, region, path: { kind: 'chain', start: piece.start, segments: piece.segments }, orientation: f.orientation, corner: 'mitre' }, []);
+    await join(solidOf(f.id, r, []));
+  }
+  for (const [i, j] of joints.entries()) {
+    const u = unit3(scale3(sub3(j.tOut, scale3(j.tIn, dot3(j.tOut, j.tIn))), -1));
+    const axis = unit3(cross3(j.tIn, j.tOut));
+    const theta = Math.acos(Math.min(1, Math.max(-1, dot3(j.tIn, j.tOut))));
+    const lune: ProfileRegion = {
+      outer: [
+        { kind: 'arc', label: `${label}:lune${i}`, center: [0, 0], radius, startAngle: 0, sweep: Math.PI },
+        { kind: 'line', label: `${label}:lune${i}:e`, start: [-radius, 0], end: [radius, 0] },
+      ],
+      holes: [],
+    };
+    const r = await ctx.kernel({
+      op: 'revolve',
+      frame: { origin: j.point, xDir: axis, normal: cross3(axis, u) },
+      region: lune,
+      axisOrigin: j.point,
+      axisDir: axis,
+      angle: theta,
+    }, []);
+    await join(solidOf(f.id, r, []));
+  }
+  if (acc === undefined) throw fail('NO_PROFILE', `${owner}: the circle has no sweep`);
+  return acc;
+}
+
+/** The tangent of a piece where it starts: the first segment's tangent. */
+function pieceTangent(piece: RoundPiece, owner: string): V3 {
+  return segmentEnds(piece.start, piece.segments[0]!, owner).tStart;
+}
+
+/** A plane at `origin` whose normal is `normal`: the profile plane of a piece. */
+function frameAt(origin: V3, normal: V3): PlaneFrame {
+  const helper: V3 = Math.abs(normal[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  return { origin, xDir: unit3(cross3(normal, helper)), normal };
 }
 
 /** A helix's start point: origin + radius * the axis's X direction (the kernel starts the helix there). */

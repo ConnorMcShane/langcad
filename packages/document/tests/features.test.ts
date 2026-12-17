@@ -259,7 +259,7 @@ describe('features: failures are reported, never guessed', () => {
     expect(kernel.ops.filter((o) => o.op === 'extrude')).toHaveLength(1); // only body B's extrude ran
   });
 
-  it('a kernel rejection of a shell keeps the feature in error, with the kernel message', async () => {
+  it('a kernel rejection of a shell keeps the feature in error, in plain words, without the kernel text', async () => {
     const { regen } = setup();
     let doc = sampleDocument();
     doc = addFeature(doc, {
@@ -274,6 +274,8 @@ describe('features: failures are reported, never guessed', () => {
     });
     const run = await regen.regenerate(doc, { generation: 1 });
     expect(stateOf(run.current, 'f8')).toMatchObject({ state: 'error', code: 'KERNEL_FAILED' });
-    expect(stateOf(run.current, 'f8')).toMatchObject({ message: expect.stringContaining('shell of 6 mm') });
+    // The kernel's own text is for developers: the user gets the plain sentence for its reason.
+    expect(stateOf(run.current, 'f8')).toMatchObject({ message: expect.stringMatching(/^The shell could not be made\. /) });
+    expect(stateOf(run.current, 'f8')).not.toMatchObject({ message: expect.stringContaining('shell of 6 mm') });
   });
 });

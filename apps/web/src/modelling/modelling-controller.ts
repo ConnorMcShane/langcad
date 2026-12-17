@@ -43,6 +43,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { TopoPick } from '../model/selection';
 import {
+  plainReason,
   BodyRevisions,
   DocumentStore,
   EditError,
@@ -352,7 +353,8 @@ function errorMessage(err: unknown): { code: string; message: string; likelyCaus
   if (err instanceof EditError) return { code: err.code, message: plainEditMessage(err.code, err.message) };
   if (isKernelFailure(err)) {
     const cause = (err as { likelyCause?: unknown }).likelyCause;
-    return { code: err.code, message: plainFailure(err.message), ...(typeof cause === 'string' ? { likelyCause: cause } : {}) };
+    // The kernel's own text is for developers: the user gets the plain sentence for its reason.
+    return { code: err.code, message: plainReason((err as { reason?: unknown }).reason), ...(typeof cause === 'string' ? { likelyCause: cause } : {}) };
   }
   if (err instanceof Error) return { code: 'INTERNAL', message: err.message };
   return { code: 'INTERNAL', message: String(err) };

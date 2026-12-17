@@ -18,7 +18,7 @@
 
 import { KernelError } from '@cad/kernel';
 import { safeFileStem } from '@cad/persistence';
-import type { Bounds, Id } from '@cad/document';
+import { plainReason, type Bounds, type Id } from '@cad/document';
 import { KernelGeometry } from '../modelling/kernel-adapter';
 import type { BuiltBody, BuiltModel, ModellingController } from '../modelling/modelling-controller';
 import { PRODUCT_NAME } from '@cad/config';
@@ -247,7 +247,7 @@ function toExportError(e: unknown, format: ExportFormat, partNames: string): Exp
     if (e.code === 'WORKER_CRASHED') {
       return new ExportError('EXPORT_FAILED', `The geometry worker stopped while the ${label} file was written. Export again.`, partNames, e.likelyCause);
     }
-    return new ExportError('EXPORT_FAILED', `The ${label} file for ${partNames} could not be written: ${e.message}`, partNames, e.likelyCause);
+    return new ExportError('EXPORT_FAILED', `The ${label} file for ${partNames} could not be written. ${plainReason(e.reason)}`, partNames, e.likelyCause);
   }
   const detail = e instanceof Error ? e.message : String(e);
   return new ExportError('EXPORT_FAILED', `The ${label} file for ${partNames} could not be written: ${detail}`, partNames, 'Export again. If it fails again, report it with the part.');

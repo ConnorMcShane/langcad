@@ -349,3 +349,140 @@ function loftDoc2(): ModelDocument {
   return docOf([base, plane, top, loftOf({ id: 'lf', profiles: [rectProfile('ls1', 'la'), rectProfile('ls2', 'lb')], ruled: true })]);
 }
 
+
+/**
+ * P7-02b: a round corner on a circular section. The kernel cannot make it (its round transition leaves an edge with one face),
+ * so the regeneration builds it from pieces and lunes. Volumes below are closed forms from the geometry: a circle of radius r on
+ * a path of total length L is pi r^2 L mitred; a round join replaces the two butt ends' overlap (4/3) r^3 with the lune (pi/3) r^3
+ * (a 90 degree sphere wedge is (2/3) theta r^3). A ring (R outside, r inside) is the same with R^3 - r^3 in place of r^3.
+ */
+describe('P7-02b sweep: round corners on circular sections', () => {
+  type Shape = 'circle' | 'ring' | 'rect';
+  type PathKind = 'line' | 'twoLines' | 'lineArcLine';
+
+  /** The sketch of the path: its start is at (startX, 0). Two lines bend 90 degrees at (40, 0); line-arc-line is smooth. */
+  function pathSketch(kind: PathKind, startX: number): SketchFeature {
+    const pts: SketchEntity[] = [{ id: 'pp0', kind: 'point', x: startX, y: 0 }, { id: 'pp1', kind: 'point', x: 40, y: 0 }];
+    if (kind === 'line') return sketch('pth', { kind: 'origin', plane: 'XY' }, [...pts, { id: 'pl1', kind: 'line', start: 'pp0', end: 'pp1' }]);
+    if (kind === 'twoLines') {
+      return sketch('pth', { kind: 'origin', plane: 'XY' }, [...pts, { id: 'pp2', kind: 'point', x: 40, y: 40 }, { id: 'pl1', kind: 'line', start: 'pp0', end: 'pp1' }, { id: 'pl2', kind: 'line', start: 'pp1', end: 'pp2' }]);
+    }
+    // A quarter arc of radius 20 from (40,0) to (60,20), tangent to both lines, then a line up to (60,60).
+    return sketch('pth', { kind: 'origin', plane: 'XY' }, [
+      ...pts,
+      { id: 'pc', kind: 'point', x: 40, y: 20 },
+      { id: 'pp3', kind: 'point', x: 60, y: 20 },
+      { id: 'pp4', kind: 'point', x: 60, y: 60 },
+      { id: 'pl1', kind: 'line', start: 'pp0', end: 'pp1' },
+      { id: 'ar1', kind: 'arc', center: 'pc', start: 'pp1', end: 'pp3' },
+      { id: 'pl2', kind: 'line', start: 'pp3', end: 'pp4' },
+    ]);
+  }
+  const pathCurves: Record<PathKind, string[]> = { line: ['pl1'], twoLines: ['pl1', 'pl2'], lineArcLine: ['pl1', 'ar1', 'pl2'] };
+
+  function matrixDoc(shape: Shape, path: PathKind, corner: 'mitre' | 'round', startX = 0): ModelDocument {
+    const prof = shape === 'rect'
+      ? sketch('pro', { kind: 'origin', plane: 'YZ' }, rectangle('pr', 0, 0, 6, 4))
+      : sketch('pro', { kind: 'origin', plane: 'YZ' }, shape === 'circle' ? circleEntity('pc', 0, 0, 3) : [...circleEntity('pc', 0, 0, 5), ...circleEntity('hc', 0, 0, 3)]);
+    const profile: ProfileRef = shape === 'rect'
+      ? rectProfile('pro', 'pr')
+      : { sketchId: 'pro', outer: ['pc'], holes: shape === 'ring' ? [['hc']] : [] };
+    return docOf([
+      pathSketch(path, startX),
+      prof,
+      sweepOf({ id: 'sw', profiles: [profile], path: { kind: 'sketchCurves', sketchId: 'pth', curves: pathCurves[path] }, corner }),
+    ]);
+  }
+
+  /** The volume the matrix must give: mitred is area x length; a round corner on a bent circle or ring is the closed form above. */
+  function expectedVolume(shape: Shape, path: PathKind, corner: 'mitre' | 'round'): number {
+    const L = path === 'line' ? 40 : path === 'twoLines' ? 80 : 80 + 10 * Math.PI;
+    const roundBend = corner === 'round' && path === 'twoLines';
+    if (shape === 'rect') {
+      const area = 24;
+      return roundBend ? area * L - 9 * 4 * (1 - Math.PI / 4) : area * L;
+    }
+    if (shape === 'circle') {
+      const r = 3;
+      const mitred = Math.PI * r * r * L;
+      return roundBend ? mitred - (4 / 3) * r ** 3 + (Math.PI / 3) * r ** 3 : mitred;
+    }
+    const R = 5;
+    const r = 3;
+    const mitred = Math.PI * (R * R - r * r) * L;
+    return roundBend ? mitred - (4 / 3) * (R ** 3 - r ** 3) + (Math.PI / 3) * (R ** 3 - r ** 3) : mitred;
+  }
+
+  it('the exact request the browser sent for the pipe: circle radius 3.0000027450972198 on two legs ending 39.99999858784421 and 39.99999904848611 with a round corner', async () => {
+    const r = 3.0000027450972198;
+    const leg1 = 39.99999858784421;
+    const leg2 = 39.99999904848611;
+    const path = sketch('pth', { kind: 'origin', plane: 'XY' }, [
+      { id: 'pp0', kind: 'point', x: 0, y: 0 },
+      { id: 'pp1', kind: 'point', x: leg1, y: 0 },
+      { id: 'pp2', kind: 'point', x: leg1, y: leg2 },
+      { id: 'pl1', kind: 'line', start: 'pp0', end: 'pp1' },
+      { id: 'pl2', kind: 'line', start: 'pp1', end: 'pp2' },
+    ]);
+    const prof = sketch('pro', { kind: 'origin', plane: 'YZ' }, circleEntity('pc', 0, 0, r));
+    const doc = docOf([path, prof, sweepOf({ id: 'sw', profiles: [{ sketchId: 'pro', outer: ['pc'], holes: [] }], path: { kind: 'sketchCurves', sketchId: 'pth', curves: ['pl1', 'pl2'] }, corner: 'round' })]);
+    const run = await regenerate(doc);
+    expect(run.features.get('sw')).toEqual({ state: 'ok' });
+    const expected = Math.PI * r * r * (leg1 + leg2) - (4 / 3) * r ** 3 + (Math.PI / 3) * r ** 3;
+    expect(bodyVolume(run, 'sw')).toBeCloseTo(expected, 1);
+    const body = run.bodies.get('sw');
+    expect(body?.solids ?? 1).toBe(1);
+  });
+
+  it('the pipe with a round corner: the volume is 80 pi r^2 - (4/3) r^3 + (pi/3) r^3 = 2254.22 for r 3, and the mitre is 2261.95', async () => {
+    const round = await regenerate(matrixDoc('circle', 'twoLines', 'round'));
+    const mitre = await regenerate(matrixDoc('circle', 'twoLines', 'mitre'));
+    expect(round.features.get('sw')).toEqual({ state: 'ok' });
+    expect(bodyVolume(round, 'sw')).toBeCloseTo(2254.2211, 1);
+    expect(bodyVolume(mitre, 'sw')).toBeCloseTo(2261.9467, 1);
+  });
+
+  const shapes: Shape[] = ['circle', 'ring', 'rect'];
+  const paths: PathKind[] = ['line', 'twoLines', 'lineArcLine'];
+  const corners: ('mitre' | 'round')[] = ['mitre', 'round'];
+  for (const shape of shapes) {
+    for (const path of paths) {
+      for (const corner of corners) {
+        it(`${shape}, ${path}, ${corner}: the volume is the closed form, and the solid is valid`, async () => {
+          const run = await regenerate(matrixDoc(shape, path, corner));
+          expect(run.features.get('sw')).toEqual({ state: 'ok' });
+          expect(bodyVolume(run, 'sw')).toBeCloseTo(expectedVolume(shape, path, corner), 1);
+        });
+      }
+    }
+  }
+
+  for (const shape of shapes) {
+    it(`${shape}, two lines, round: a path start moved by 1e-7 gives the same volume`, async () => {
+      const run = await regenerate(matrixDoc(shape, 'twoLines', 'round', 1e-7));
+      expect(run.features.get('sw')).toEqual({ state: 'ok' });
+      expect(bodyVolume(run, 'sw')).toBeCloseTo(expectedVolume(shape, 'twoLines', 'round'), 1);
+    });
+  }
+
+  it('a circle centred 0.1 mm off the path start is refused in words, naming the sweep, and not sent to the kernel', async () => {
+    const doc = matrixDoc('circle', 'twoLines', 'round');
+    const moved = { ...doc, features: doc.features.map((f) => (f.id === 'pro' ? sketch('pro', { kind: 'origin', plane: 'YZ' }, circleEntity('pc', 0.1, 0, 3)) : f)) };
+    const run = await regenerate(moved);
+    const st = run.features.get('sw');
+    expect(st?.state).toBe('error');
+    if (st?.state === 'error') {
+      expect(st.code).toBe('ROUND_OFF_CENTRE');
+      expect(st.message).toMatch(/^sweep "sw": a round corner needs the circle centred on the path start/);
+    }
+  });
+
+  it('a twisted circle around a round corner is refused in words', async () => {
+    const doc = matrixDoc('circle', 'twoLines', 'round');
+    const twisted = { ...doc, features: doc.features.map((f) => (f.id === 'sw' && f.kind === 'sweep' ? { ...f, twist: { expr: '0.5 rad' } } : f)) };
+    const run = await regenerate(twisted as ModelDocument);
+    const st = run.features.get('sw');
+    expect(st?.state).toBe('error');
+    if (st?.state === 'error') expect(st.code).toBe('ROUND_TWIST');
+  });
+});

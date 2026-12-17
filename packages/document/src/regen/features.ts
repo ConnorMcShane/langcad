@@ -3,6 +3,7 @@
 // stores anything: caching, ordering and commits belong to the regenerator.
 
 import type { Span } from '../core/diagnostics';
+import { plainReason } from './kernel-words';
 import { ExpressionError, type Env, ANGLE, LENGTH, type Dimension, evaluateQuantity, readsNames } from '../expr';
 import { isKernelFailure, type Bounds, type BooleanKind, type KernelOp, type KernelResult, type PlaneFrame, type ProfileCurve, type ProfileRegion, type ShapeToken, type SubshapeAddr, type V3 } from '../contracts/kernel';
 import { describeConstraint, conflictSentence, technicalDetail, TIME_LIMIT_SENTENCE, TOO_SLOW_SENTENCE, SOLVER_STOPPED_SENTENCE, unsolvedSentence } from './sketch-messages';
@@ -871,7 +872,7 @@ export function solidOf(featureId: Id, r: KernelResult, inputs: readonly Tracked
 }
 
 /** One binary boolean step. Provenance is carried from both inputs into the result. */
-async function booleanStep(ctx: EvalContext, featureId: Id, kind: BooleanKind, a: Solid, b: Solid): Promise<Solid> {
+export async function booleanStep(ctx: EvalContext, featureId: Id, kind: BooleanKind, a: Solid, b: Solid): Promise<Solid> {
   const r = await ctx.kernel({ op: 'boolean', kind }, [a.token, b.token]);
   return solidOf(featureId, r, [a.tracked, b.tracked]);
 }
@@ -1306,7 +1307,7 @@ export function toState(err: unknown): FeatureState {
       state: 'error',
       code: 'KERNEL_FAILED',
       kernelCode: err.code,
-      message: err.message,
+      message: plainReason((err as { reason?: unknown }).reason),
       ...(typeof cause === 'string' && cause.length > 0 ? { likelyCause: cause } : {}),
     };
   }
