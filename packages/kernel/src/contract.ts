@@ -119,6 +119,8 @@ export type KernelOp =
    * labelled `path:<label>` in the result's edge origins. The chain must not meet itself, fold back, or close on its start.
    */
   | { op: 'path'; start: Vec3; segments: readonly PathSegment3[] }
+  /** One ordered path wire from chosen edges of the body (input 0): the edges are body edge indices (P7-06). */
+  | { op: 'edgePath'; edges: readonly number[] }
   /**
    * Sweep one or more profile faces (inputs 0..n-2, each from `profileFace`; holes are allowed) along a path (input n-1,
    * from `path`). The profile must lie in a plane through the path's start point. Returns one body, or a compound when

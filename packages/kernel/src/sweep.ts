@@ -35,6 +35,8 @@ export interface PathRecord {
   start: Vec3;
   end: Vec3;
   length: number;
+  /** An edge path (edge-path.ts): each chain edge's index in the body, its direction, and whether the chain closes. */
+  edgeChain?: { source: number[]; reversed: boolean[]; closed: boolean };
 }
 
 /** A profile token's data, as the session records it. */
@@ -393,6 +395,7 @@ function namesOf(
   pathCount: number,
   pathPositions: number[],
   pathLabels: string[],
+  closed: boolean,
 ): { origins: { face: number; origin: string }[]; history: HistoryMapping[] } {
   const origins: { face: number; origin: string }[] = [];
   const mappings = new Map<string, HistoryMapping>();
@@ -426,7 +429,8 @@ function namesOf(
     for (const e of positions) {
       if (!accounted.has(`${i}:edge:${e}`)) throw new KernelError({ reason: 'INVALID_RESULT', feature: 'history', message: `profile ${i} edge ${e} has no face after the sweep` });
     }
-    if (!accounted.has(`${i}:face:0`)) throw new KernelError({ reason: 'INVALID_RESULT', feature: 'history', message: `profile ${i} has no cap after the sweep` });
+    // A sweep around a closed loop has no caps: the profile is where the loop starts and ends, and no face is left there.
+    if (!closed && !accounted.has(`${i}:face:0`)) throw new KernelError({ reason: 'INVALID_RESULT', feature: 'history', message: `profile ${i} has no cap after the sweep` });
   });
   for (let k = 0; k < pathCount; k++) {
     if (!accounted.has(`${profileCount}:edge:${pathPositions[k]}`)) {
@@ -574,6 +578,8 @@ export function sweepSolid(kernel: Kernel, profiles: readonly ProfileInput[], pa
   if (!occt.edgeFaces(finalBody).every((f) => f.length === 2)) throw sweepFail('the swept solid is open: an edge has no second face', 'INVALID_RESULT');
   if (!(occt.volume(finalBody) > MIN_VOLUME)) throw sweepFail('the swept solid has no volume', 'INVALID_RESULT');
 
-  const named = namesOf(allSources, profiles.length, profileEdges, rec.labels.length, rec.positions, rec.labels);
+  // A path of body edges names its edges by their index in the body: the history's path input is the body (input `profiles`).
+  const pathEdges = rec.edgeChain ? rec.edgeChain.source : rec.positions;
+  const named = namesOf(allSources, profiles.length, profileEdges, rec.labels.length, pathEdges, rec.labels, rec.edgeChain?.closed ?? false);
   return { body: s.keep(finalBody), history: named.history, origins: named.origins };
 }

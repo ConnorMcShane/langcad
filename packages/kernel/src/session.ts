@@ -13,6 +13,7 @@ import type { GeometryKernel, HistoryMapping, ImportedPart, KernelOp, KernelResu
 import type { ExtrudeMode, PlanarProfile, Properties, SubKind, SubMeasure, TessellationResult, Vec3 } from './types.js';
 import { invalid, vec3 } from './validate.js';
 import { buildPath, sweepSolid, type PathRecord } from './sweep.js';
+import { fitChainToProfile, membersOf, orderEdges, wireOfChain } from './edge-path.js';
 import { loftSolid } from './loft.js';
 import { helixCurve } from './helix.js';
 import { threadGroove } from './thread.js';
@@ -136,6 +137,14 @@ export class KernelSession implements GeometryKernel {
         const built = this.#kernel.scoped((s) => buildPath(this.#kernel.occt, s, op.start, op.segments));
         return this.#finishCurve(built.wire, built.record, 'path');
       }
+      case 'edgePath': {
+        need(1);
+        const built = this.#kernel.scoped((s) => {
+          const members = membersOf(this.#kernel.occt, s, handles[0]!, op.edges);
+          return wireOfChain(this.#kernel.occt, s, orderEdges(members), true);
+        });
+        return this.#finishCurve(built.wire, built.record, 'path');
+      }
       case 'sweep': {
         if (handles.length < 2) throw invalid('sweep', 'a sweep needs at least one profile token and a path token');
         const profiles = inputs.slice(0, -1).map((t) => this.#profileInput(t, 'sweep'));
@@ -147,7 +156,11 @@ export class KernelSession implements GeometryKernel {
           ...(op.twist !== undefined ? { twist: op.twist } : {}),
         };
         return this.#finishSweep(
-          this.#kernel.scoped((s) => sweepSolid(this.#kernel, profiles, { wire: path.handle, record: path.record }, spec, s)),
+          this.#kernel.scoped((s) => {
+            // A path of body edges starts where the profile sits: its chain is rebuilt from that start (edge-path.ts).
+            const fitted = path.record.edgeChain && profiles[0] ? fitChainToProfile(this.#kernel.occt, s, path.handle, path.record, profiles[0].planar) : { wire: path.handle, record: path.record };
+            return sweepSolid(this.#kernel, profiles, { wire: fitted.wire, record: fitted.record }, spec, s);
+          }),
         );
       }
       case 'helix': {
