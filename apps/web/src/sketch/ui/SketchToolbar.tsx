@@ -36,10 +36,10 @@ const MORE_WIDTH_GUESS = 52;
 /** The gap the row puts between its items (see .sk-toolbar). Counted once per item in the fit. */
 const ITEM_GAP = 2;
 /**
- * The order in which groups move into More when the row is too narrow: the first leaves first. Dimension and Constraints are
- * not listed, so they stay on the row while anything else can go (at 1024 px Point, Slot and Construction go first).
+ * The order in which groups move into More when the row is too narrow: the first leaves first. The drawing groups leave last,
+ * so a narrow row keeps them. At 1024 px only Slot and Point leave, so Dimension and Constraints stay on the row.
  */
-const LEAVE_FIRST = ['slot', 'point', 'construction', 'polygon', 'arc', 'circle', 'rectangle', 'modify', 'corner', 'offset', 'line'];
+const LEAVE_FIRST = ['slot', 'point', 'construction', 'polygon', 'offset', 'corner', 'modify', 'dimension', 'constraints', 'line', 'rectangle', 'circle', 'arc'];
 
 /**
  * Tool strip for the sketcher. A group with one method is a plain button. A group

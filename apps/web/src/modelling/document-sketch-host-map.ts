@@ -177,7 +177,9 @@ export function withSolvedFrame(model: SketchModel, points: Readonly<Record<Id, 
  */
 export function dragPreviewModel(model: SketchModel, g: DragGrab): SketchModel {
   const moved = moveModel(model, g);
-  const movedIds: Id[] = g.kind === 'point' ? [g.id] : g.kind === 'line' ? Object.keys(g.starts) : [];
+  // A point is not pinned: its constraints decide where it can go, and a pin at the pointer would break them (a corner
+  // dragged off its vertical side would drag the side with it). A line is pinned at both ends, which keeps its own angle.
+  const movedIds: Id[] = g.kind === 'line' ? Object.keys(g.starts) : [];
   const pins: SketchConstraint[] = movedIds.map((id) => ({ id: `drag:point:${id}`, enabled: true, constraint: { kind: 'fixed', point: { entity: id, point: 'self' } } }));
   if (g.kind === 'circle' && g.centreId !== undefined) {
     const circle = moved.entities.find((e) => e.id === g.id);
