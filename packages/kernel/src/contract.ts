@@ -62,6 +62,10 @@ export interface KernelResult {
   history: HistoryMapping[];
   /** Bounds of the result in mm. Every result carries them, so through-all operations need no fixed distance (ADR-006). */
   bounds: BoundingBox;
+  /** Number of solids in the result: two loose solids after a join mean the bodies shared no face. */
+  solids: number;
+  /** Volume of the result in mm^3. */
+  volume: number;
 }
 
 /** Operations the kernel runs. `inputs` tokens are passed in the order the op names them. */

@@ -5,8 +5,10 @@ import { appCommands } from '../commands/app-commands';
 import { commandById } from '../commands/commands';
 import { openFeatureDialog, openPlaneDialog, pickKindOf } from '../features/dialogs/dialog-session';
 import type { DialogKind } from '../modelling/feature-forms';
+import type { CombineOp } from '../modelling/combine-forms';
 import type { IconName } from '../ui/Icon';
 import { startSketch } from './start-sketch';
+import { toggleMeasure } from '../measure/measure-controller';
 
 /** What the toolbar knows that decides whether a tool is off. */
 export interface PartToolState {
@@ -17,7 +19,7 @@ export interface PartToolState {
   readonly busy: boolean;
 }
 
-export type PartToolGroup = 'history' | 'sketch' | 'features' | 'edges';
+export type PartToolGroup = 'history' | 'sketch' | 'features' | 'edges' | 'inspect';
 
 /** One method of a split tool (the arrow beside the button): it has its own label, help and run. */
 export interface PartToolMethod {
@@ -46,6 +48,22 @@ export interface PartTool {
 }
 
 /** A mirror reflects a feature or the whole part in an origin plane or a flat face. */
+/** Measure (P5-03): read-only. On: picks in the view; off: nothing. The M key does the same. */
+function measureTool(): PartTool {
+  return {
+    id: 'measure',
+    label: 'Measure',
+    text: 'Measure',
+    icon: 'measure',
+    group: 'inspect',
+    testId: 'measure-tool',
+    shortcut: 'M',
+    help: 'Click a face, an edge or a vertex, then a second one: the distance or angle between them. Nothing is changed.',
+    disabled: (s) => s.locked || s.busy,
+    run: () => toggleMeasure(),
+  };
+}
+
 function mirrorTool(): PartTool {
   return {
     id: 'mirror',
@@ -57,6 +75,27 @@ function mirrorTool(): PartTool {
     help: 'Reflect a feature or the whole part in an origin plane or a flat face.',
     disabled: (s) => s.locked || s.busy,
     run: () => openFeatureDialog({ mode: 'create', kind: 'mirror' }, pickKindOf('mirror')),
+  };
+}
+
+/** A combine joins, subtracts or intersects bodies: one split button, three methods. */
+function combineTool(): PartTool {
+  const open = (op: CombineOp) => () => openFeatureDialog({ mode: 'create', kind: 'boolean', method: op }, pickKindOf('boolean'));
+  return {
+    id: 'boolean',
+    label: 'New combine',
+    text: 'Combine',
+    icon: 'boolean',
+    group: 'features',
+    testId: 'new-combine',
+    help: 'Join, subtract or intersect bodies: pick the main body and the tool bodies.',
+    disabled: (s) => s.locked || s.busy,
+    run: open('union'),
+    methods: [
+      { id: 'union', label: 'Join', help: 'The main body and the tool bodies become one body.', testId: 'new-combine-join', run: open('union') },
+      { id: 'subtract', label: 'Subtract', help: 'The tool bodies are cut out of the main body.', testId: 'new-combine-subtract', run: open('subtract') },
+      { id: 'intersect', label: 'Intersect', help: 'Only the volume the main body and the tool bodies share is kept.', testId: 'new-combine-intersect', run: open('intersect') },
+    ],
   };
 }
 
@@ -151,9 +190,11 @@ export function partTools(): readonly PartTool[] {
     featureTool('hole', 'Hole', 'Drill holes at sketch points: simple, counterbored or countersunk, from a screw size or a diameter.'),
     patternTool(),
     mirrorTool(),
+    combineTool(),
     featureTool('fillet', 'Fillet', 'Round the picked edges with a radius.'),
     featureTool('chamfer', 'Chamfer', 'Cut the picked edges at a straight bevel.'),
     featureTool('shell', 'Shell', 'Hollow a body, leaving open the picked faces.'),
+    measureTool(),
   ];
   return all;
 }

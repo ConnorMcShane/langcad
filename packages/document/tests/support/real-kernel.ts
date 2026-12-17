@@ -184,8 +184,8 @@ export class RealKernel implements GeometryKernel {
     await this.session.dispose();
   }
 
-  private wrap(r: { shape: ShapeToken; faces: KernelResult['faces']; edges: KernelResult['edges']; history: KernelResult['history']; bounds: Bounds }): KernelResult {
-    return { shape: r.shape, faces: r.faces, edges: r.edges, history: r.history, bounds: r.bounds };
+  private wrap(r: { shape: ShapeToken; faces: KernelResult['faces']; edges: KernelResult['edges']; history: KernelResult['history']; bounds: Bounds; solids: number; volume: number }): KernelResult {
+    return { shape: r.shape, faces: r.faces, edges: r.edges, history: r.history, bounds: r.bounds, solids: r.solids, volume: r.volume };
   }
 }
 

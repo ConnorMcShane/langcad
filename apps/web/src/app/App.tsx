@@ -1,5 +1,6 @@
 import { useEffect, type CSSProperties } from 'react';
 import { installKeyboardShortcuts } from '../commands/keyboard';
+import { installMeasureKeys, installMeasureWatch } from '../measure/measure-controller';
 import { startFinishedSketches } from '../sketch-regions';
 import { installUnloadGuard } from '../modelling/unload-guard';
 import { projects } from '../projects/runtime';
@@ -39,6 +40,11 @@ export function App() {
   }, [theme]);
 
   useEffect(() => installKeyboardShortcuts(window, appCommands), []);
+  // Measure (P5-03): Escape leaves it, and a change to the part clears its picks.
+  useEffect(() => {
+    const dispose = [installMeasureKeys(window), installMeasureWatch()];
+    return () => dispose.forEach((d) => d());
+  }, []);
   useEffect(() => installProjectShortcuts(window, projects), []);
   useEffect(() => installSketchShortcuts(window), []);
   useEffect(() => {

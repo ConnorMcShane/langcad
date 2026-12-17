@@ -4,7 +4,7 @@
 // SceneViewport.setOffsetPlanePick). A preview's planes are drawn while the dialog previews them. Rebuilt when the planes,
 // their visibility or the theme change; the hover only repaints. Nothing here runs per frame.
 
-import { CanvasTexture, DoubleSide, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
+import { CanvasTexture, DoubleSide, FrontSide, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import type { StoreApi } from 'zustand/vanilla';
 import type { SceneViewport } from './scene-viewport';
 import { VIEWPORT_PALETTES } from './viewport-palette';
@@ -18,6 +18,7 @@ const HOVER_OPACITY = 0.3;
 const EDGE_OPACITY = 0.7;
 const NAME_HEIGHT = 6.5;
 const NAME_INSET = 4;
+const NAME_GAP = 1.5;
 const HALF = ORIGIN_PLANE_SIZE / 2;
 
 interface DrawnPlane {
@@ -30,8 +31,23 @@ interface DrawnPlane {
   readonly edge: LineBasicMaterial;
 }
 
+/**
+ * Where an offset plane's name sits on its square, so names of planes that stack in the top view do not draw over each
+ * other or over the origin names (top-left). Slots go round three corners; each further round stacks one name-height in.
+ */
+const NAME_CORNERS = [
+  { left: false, top: false },
+  { left: true, top: false },
+  { left: false, top: true },
+] as const;
+
+function slotCorner(slot: number): { left: boolean; top: boolean; row: number } {
+  const corner = NAME_CORNERS[slot % NAME_CORNERS.length]!;
+  return { ...corner, row: Math.floor(slot / NAME_CORNERS.length) };
+}
+
 /** A name as a flat label: text on a canvas, sized to its text so the letters are not stretched. */
-function nameLabel(text: string, colour: number): Mesh {
+function nameLabel(text: string, colour: number, slot: number): Mesh {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
   const font = '700 44px system-ui, sans-serif';
@@ -46,9 +62,14 @@ function nameLabel(text: string, colour: number): Mesh {
   const texture = new CanvasTexture(canvas);
   const aspect = canvas.width / canvas.height;
   const geom = new PlaneGeometry(NAME_HEIGHT * aspect, NAME_HEIGHT);
-  const mesh = new Mesh(geom, new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: DoubleSide }));
+  // FrontSide: each name is drawn only from its own face, so the mirrored back copy does not show over the front one.
+  const mesh = new Mesh(geom, new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: FrontSide }));
   mesh.renderOrder = 6;
-  mesh.position.set(-HALF + NAME_INSET + (NAME_HEIGHT * aspect) / 2, HALF - NAME_INSET - NAME_HEIGHT / 2, 0.02);
+  const c = slotCorner(slot);
+  const stack = c.row * (NAME_HEIGHT + NAME_GAP);
+  const x = c.left ? -HALF + NAME_INSET + (NAME_HEIGHT * aspect) / 2 : HALF - NAME_INSET - (NAME_HEIGHT * aspect) / 2;
+  const y = c.top ? HALF - NAME_INSET - NAME_HEIGHT / 2 - stack : -HALF + NAME_INSET + NAME_HEIGHT / 2 + stack;
+  mesh.position.set(x, y, 0.02);
   return mesh;
 }
 
@@ -128,10 +149,12 @@ export function attachPlaneView(
     const doc = s.preview ? s.preview.document : s.document;
     const hidden = visibility.getState().hidden;
     const tint = VIEWPORT_PALETTES[workspace.getState().theme].planeTop;
+    let slot = 0;
     for (const feature of doc.features) {
       if (feature.kind !== 'referencePlane') continue;
       const frame = planes.get(feature.id);
       if (!frame || hidden.has(feature.id)) continue;
+      const mySlot = slot++;
       const n = frame.normal;
       const x = frame.xDir;
       // y completes the right-handed frame: normal x x.
@@ -148,8 +171,8 @@ export function attachPlaneView(
       const fill = new Mesh(geom, fillMat);
       const edges = new LineSegments(new EdgesGeometry(geom), edgeMat);
       // The name lies in the plane, once on each face, so it reads from both sides.
-      const front = nameLabel(feature.name, tint);
-      const back = nameLabel(feature.name, tint);
+      const front = nameLabel(feature.name, tint, mySlot);
+      const back = nameLabel(feature.name, tint, mySlot);
       back.rotation.y = Math.PI;
       back.position.z = -0.02;
       pg.add(fill, edges, front, back);

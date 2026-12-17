@@ -426,10 +426,12 @@ export class Regenerator {
     for (const f of doc.features) {
       if (featureIndex.get(f.id)! > rbIndex) break;
       if (f.kind === 'unknown') continue;
+      // A combine that was refused or is blocked changed nothing: the bodies it would have consumed or written stay as they were.
+      if (f.kind === 'boolean' && entries.get(f.id)?.out === undefined) continue;
       const written = writesBody(f);
       if (written !== undefined) finalWriters.set(written, f.id);
       if (createsBody(f)) finalWriters.set(f.id, f.id);
-      if (f.kind === 'boolean') for (const t of f.tools) finalWriters.delete(t);
+      if (f.kind === 'boolean' && !f.keepTools) for (const t of f.tools) finalWriters.delete(t);
     }
     const bodies = new Map<Id, BodyState>();
     for (const [body, writer] of finalWriters) {
@@ -576,8 +578,15 @@ export class Regenerator {
       sizesAreNew: true,
       bodyFor: (bodyId: Id): BodyState | undefined => {
         const writer = graph.bodyInputs.get(f.id)?.get(bodyId);
-        if (writer === undefined) return undefined;
-        return entries.get(writer)?.out?.bodies.get(bodyId);
+        if (writer !== undefined) return entries.get(writer)?.out?.bodies.get(bodyId);
+        // A feature that writes or reads no body (a reference plane that turns about an edge) sees the body as the last
+        // feature before it left it.
+        const at = doc.features.findIndex((g) => g.id === f.id);
+        for (let i = (at < 0 ? doc.features.length : at) - 1; i >= 0; i--) {
+          const body = entries.get(doc.features[i]!.id)?.out?.bodies.get(bodyId);
+          if (body) return body;
+        }
+        return undefined;
       },
       upstream: (featureId: Id): FeatureOutput | undefined => entries.get(featureId)?.out,
     };

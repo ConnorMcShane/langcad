@@ -45,7 +45,7 @@ export async function evalMirror(f: PatternFeature, ctx: EvalContext): Promise<O
         token: moved.shape,
         sessionId: ctx.sessionId,
         tracked: trackShape(f.id, moved, [input.tracked]),
-        bounds: moved.bounds,
+        bounds: moved.bounds, solids: moved.solids, volume: moved.volume,
       };
       return { state: { state: 'ok' }, out: outputOf([body]) };
     }
@@ -67,11 +67,11 @@ export async function evalMirror(f: PatternFeature, ctx: EvalContext): Promise<O
         tool = next;
       } else {
         const fused = await ctx.kernel({ op: 'boolean', kind: 'fuse' }, [tool.token, next.token]);
-        tool = { token: fused.shape, tracked: trackShape(f.id, fused, [tool.tracked, next.tracked]), bounds: fused.bounds };
+        tool = { token: fused.shape, tracked: trackShape(f.id, fused, [tool.tracked, next.tracked]), bounds: fused.bounds, solids: fused.solids, volume: fused.volume };
       }
     }
     if (tool === undefined) throw fail('NO_PROFILE', `mirror "${f.name}" has nothing to mirror`);
-    const body: BodyState = { bodyId: f.id, token: tool.token, sessionId: ctx.sessionId, tracked: tool.tracked, bounds: tool.bounds };
+    const body: BodyState = { bodyId: f.id, token: tool.token, sessionId: ctx.sessionId, tracked: tool.tracked, bounds: tool.bounds, solids: tool.solids, volume: tool.volume };
     return { state: { state: 'ok' }, out: outputOf([body]) };
   } catch (err) {
     throw instanceFailure(f, WHERE, err);
