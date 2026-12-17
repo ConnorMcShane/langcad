@@ -131,7 +131,7 @@ const WRITER_WATCH_MS = 2000;
 
 /** What the controller needs from the outside world. The browser and the tests supply each piece. */
 export interface ProjectDeps {
-  readonly modelling: Pick<ModellingController, 'edit' | 'loadProject' | 'preview' | 'discardPreview' | 'documentSource' | 'getState' | 'settled' | 'hold'>;
+  readonly modelling: Pick<ModellingController, 'edit' | 'loadProject' | 'preview' | 'discardPreview' | 'documentSource' | 'getState' | 'settled' | 'hold' | 'deferChanges'>;
   /** Opens the project database. Recovery notices are passed to onNotice. */
   readonly createRepository: (onNotice: (notice: RecoveryNotice) => void) => Promise<Outcome<ProjectRepository>>;
   readonly locks: WriterLocks | null;
@@ -272,7 +272,13 @@ export class ProjectController {
 
   /** Opens the last project, or a new one on the first visit. Calling it again does nothing. */
   start(): Promise<void> {
-    this.started ??= this.run(() => this.boot());
+    if (this.started === null) {
+      let opened: () => void = () => undefined;
+      // Changes made while the project opens wait for it: the opened project replaces the document, so an edit made
+      // earlier would be lost. They run on the project once it is open (or on the unprotected document, if it is not).
+      this.deps.modelling.deferChanges(new Promise<void>((resolve) => (opened = resolve)));
+      this.started = this.run(() => this.boot()).finally(() => opened());
+    }
     return this.started;
   }
 

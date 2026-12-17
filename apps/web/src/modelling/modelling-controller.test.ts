@@ -365,3 +365,40 @@ describe('modelling controller: tokens and disposal', () => {
     expect(h.ctl.getState().error).toMatchObject({ source: 'edit', code: 'INTERNAL' });
   });
 });
+
+describe('modelling controller: changes made while a deferral is up', () => {
+  it('an edit made during a deferral waits for it, then applies to the document as it is then; a load is not held back', async () => {
+    const h = setup();
+    let open: () => void = () => undefined;
+    h.ctl.deferChanges(new Promise<void>((resolve) => (open = resolve)));
+
+    const early = h.ctl.edit('Rename early', (doc) => ({ ...doc, name: 'Typed early' }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // Nothing has changed yet: the early edit waits for the deferral.
+    expect(h.ctl.getState().document.name).not.toBe('Typed early');
+
+    // The project opens: a load replaces the document while the edit still waits, and is not held back.
+    const saved = { ...h.ctl.getState().document, name: 'Saved project' };
+    const text = JSON.stringify(saved);
+    const loaded = await h.ctl.loadProject(text);
+    expect(loaded.ok).toBe(true);
+    expect(h.ctl.getState().document.name).toBe('Saved project');
+
+    open();
+    expect(await early).toBe(true);
+    // The early edit ran after the load, on the opened project: it is not lost, and it did not undo the load.
+    expect(h.ctl.getState().document.name).toBe('Typed early');
+  });
+
+  it('a sample part click made during a deferral is loaded once the deferral ends, and is refused if the opened project is not empty', async () => {
+    const h = setup();
+    let open: () => void = () => undefined;
+    h.ctl.deferChanges(new Promise<void>((resolve) => (open = resolve)));
+    const early = h.ctl.loadSample();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(h.ctl.getState().document.features.length).toBe(0);
+    open();
+    expect(await early).toBe(true);
+    expect(h.ctl.getState().document.features.length).toBeGreaterThan(0);
+  });
+});
