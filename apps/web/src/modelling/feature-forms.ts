@@ -29,6 +29,7 @@ import {
 import { LENGTH_LIMITS_MM, formatMm } from './length-input';
 import { defaultHoleDraft, draftFromHole, type HoleDraft } from './hole-forms';
 import { defaultMirrorDraft, defaultPatternDraft, draftFromMirror, draftFromPattern, type MirrorDraft, type PatternDraft } from './pattern-forms';
+import { defaultCombineDraft, draftFromBoolean, type CombineDraft } from './combine-forms';
 
 /**
  * A body and a topology pick of its input. The key is the stable topology key; the reference is made from it when the
@@ -47,7 +48,9 @@ export type FieldErrors = Partial<
     // Holes (P4-02).
     | 'points' | 'diameter' | 'depth' | 'drillAngle' | 'headDiameter' | 'headDepth' | 'headAngle'
     // Patterns and mirrors (P4-02).
-    | 'features' | 'count' | 'spacing' | 'plane' | 'join',
+    | 'features' | 'count' | 'spacing' | 'plane' | 'join'
+    // Combine (P5-02).
+    | 'tools',
     string
   >
 >;
@@ -90,7 +93,7 @@ export interface ShellDraft {
   readonly thickness: string;
 }
 
-export type FeatureDraft = ExtrudeDraft | RevolveDraft | EdgeDraft | ShellDraft | HoleDraft | PatternDraft | MirrorDraft;
+export type FeatureDraft = ExtrudeDraft | RevolveDraft | EdgeDraft | ShellDraft | HoleDraft | PatternDraft | MirrorDraft | CombineDraft;
 
 /** What the build needs from outside the form: the document, the values of parameters, and a reference resolver. */
 export interface BuildContext {
@@ -359,6 +362,8 @@ export function draftFromFeature(f: Feature): FeatureDraft | null {
       return draftFromHole(f);
     case 'pattern':
       return f.spec.type === 'mirror' ? draftFromMirror(f, f.name) : draftFromPattern(f, f.name);
+    case 'boolean':
+      return draftFromBoolean(f);
     default:
       return null;
   }
@@ -370,7 +375,7 @@ export function describeLength(mm: number): string {
 }
 
 /** Feature kinds a dialog can create or edit. Everything else is shown in the tree but has no dialog. */
-export const DIALOG_KINDS = ['extrude', 'revolve', 'fillet', 'chamfer', 'shell', 'hole', 'pattern', 'mirror'] as const;
+export const DIALOG_KINDS = ['extrude', 'revolve', 'fillet', 'chamfer', 'shell', 'hole', 'pattern', 'mirror', 'boolean'] as const;
 export type DialogKind = (typeof DIALOG_KINDS)[number];
 
 /** The default draft for a new feature of a kind. */
@@ -402,5 +407,7 @@ export function defaultDraft(kind: DialogKind, name: string, firstBody: Id | '')
       return defaultPatternDraft(name, firstBody);
     case 'mirror':
       return defaultMirrorDraft(name, firstBody);
+    case 'boolean':
+      return defaultCombineDraft(name, firstBody);
   }
 }

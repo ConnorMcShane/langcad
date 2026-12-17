@@ -9,11 +9,12 @@
 // instance 3 keeps its edge when the count changes. An instance that does not touch the body, or that the kernel cannot
 // build, is refused by a `where` label that names it ("instance 3 of 4", "the mirror image").
 
-import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileRegion, type ProfileCurve, type V3, type HistoryMapping, type OutSubshape, type ShapeToken } from '../contracts/kernel';
+import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileRegion, type ProfileCurve, type V3, type OutSubshape, type ShapeToken } from '../contracts/kernel';
 import { ANGLE, DIMENSIONLESS, LENGTH } from '../expr';
 import { resolveAll, type EvalContext, type Outcome, FeatureFailure, fail, scalar, outputOf, selectProfiles, extrudeRange } from './features';
 import { cutHoleSet, holeGeometryOf, type HoleGeometry, type HoleSetInput } from './holes';
 import { batchHoleCut } from './batch-holes';
+import { touches } from './touches';
 import { matrix12, moveFrame, rangeAfter, rotation, translation, unit, type Transform } from './transforms';
 import { trackShape, type TrackedShape, type TrackedSubshape } from '../provenance/provenance';
 import type { AxisRef, ExtrudeFeature, PatternFeature, TopoRef, TopoType } from '../schema/types';
@@ -31,6 +32,8 @@ export interface Tool {
   readonly token: ShapeToken;
   readonly tracked: TrackedShape;
   readonly bounds: BodyState['bounds'];
+  readonly solids?: number;
+  readonly volume?: number;
 }
 
 export interface Axis {
@@ -201,10 +204,7 @@ function tagProfile(region: ProfileRegion, tag: string): ProfileRegion {
   return { outer: region.outer.map(relabel), holes: region.holes.map((h) => h.map(relabel)) };
 }
 
-/** Whether an operation changed the body, judged from its history: a face of either input was split, merged or made. */
-export function touches(history: readonly HistoryMapping[]): boolean {
-  return history.some((m) => m.from.kind === 'face' && (m.from.input === 0 || m.from.input === 1) && (m.relation === 'generated' || m.relation === 'modified') && m.to.length > 0);
-}
+export { touches } from './touches';
 
 /** Tracked shape with every key and alias prefixed, and every creator set to `creator`. */
 export function renamed(shape: TrackedShape, prefix: string, creator: string): TrackedShape {
@@ -226,7 +226,7 @@ export async function bodyInstance(f: PatternFeature, input: BodyState, acc: Bod
     token: joined.shape,
     sessionId: ctx.sessionId,
     tracked: trackShape(f.id, joined, [acc.tracked, inst]),
-    bounds: joined.bounds,
+    bounds: joined.bounds, solids: joined.solids, volume: joined.volume,
   };
 }
 
@@ -269,10 +269,10 @@ export async function extrudeTool(f: PatternFeature, seed: ExtrudeFeature, tr: T
     const swept = await ctx.kernel(op, []);
     const tracked = trackShape(f.id, { ...swept, faces: tagCaps(swept.faces, tag) }, []);
     if (tool === undefined) {
-      tool = { token: swept.shape, tracked, bounds: swept.bounds };
+      tool = { token: swept.shape, tracked, bounds: swept.bounds, solids: swept.solids, volume: swept.volume };
     } else {
       const fused = await ctx.kernel({ op: 'boolean', kind: 'fuse' }, [tool.token, swept.shape]);
-      tool = { token: fused.shape, tracked: trackShape(f.id, fused, [tool.tracked, tracked]), bounds: fused.bounds };
+      tool = { token: fused.shape, tracked: trackShape(f.id, fused, [tool.tracked, tracked]), bounds: fused.bounds, solids: fused.solids, volume: fused.volume };
     }
   }
   if (tool === undefined) throw fail('NO_PROFILE', `pattern "${f.name}": ${seed.name} has no region to repeat`);
@@ -289,7 +289,7 @@ async function extrudeInstance(f: PatternFeature, seed: ExtrudeFeature, acc: Bod
     token: combined.shape,
     sessionId: ctx.sessionId,
     tracked: trackShape(f.id, combined, [acc.tracked, tool.tracked]),
-    bounds: combined.bounds,
+    bounds: combined.bounds, solids: combined.solids, volume: combined.volume,
   };
 }
 

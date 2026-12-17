@@ -426,10 +426,12 @@ export class Regenerator {
     for (const f of doc.features) {
       if (featureIndex.get(f.id)! > rbIndex) break;
       if (f.kind === 'unknown') continue;
+      // A combine that was refused or is blocked changed nothing: the bodies it would have consumed or written stay as they were.
+      if (f.kind === 'boolean' && entries.get(f.id)?.out === undefined) continue;
       const written = writesBody(f);
       if (written !== undefined) finalWriters.set(written, f.id);
       if (createsBody(f)) finalWriters.set(f.id, f.id);
-      if (f.kind === 'boolean') for (const t of f.tools) finalWriters.delete(t);
+      if (f.kind === 'boolean' && !f.keepTools) for (const t of f.tools) finalWriters.delete(t);
     }
     const bodies = new Map<Id, BodyState>();
     for (const [body, writer] of finalWriters) {

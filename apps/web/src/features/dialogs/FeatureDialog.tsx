@@ -49,6 +49,8 @@ import {
 } from '../../modelling/pattern-forms';
 import { separatePoints } from '../../sketch-points/separate-points';
 import { clearViewOfDialog, keepViewOfDialog } from './dialog-view';
+import { CombineFields } from './CombineFields';
+import { buildCombine, type CombineDraft } from '../../modelling/combine-forms';
 import { HoleFields, type EngineIssue } from './HoleFields';
 import { MirrorFields, PatternFields, type RepeatProps } from './PatternFields';
 import { samePick, usePickSlots } from './pick-slots';
@@ -89,6 +91,11 @@ export function FeatureDialog() {
 
   // A session is made once per opening of the dialog (the dialog object changes when it opens).
   const current = useMemo(() => (dialog ? makeSession(dialog, modelling.getState().document) : null), [dialog]);
+  // Whether the feature was already failing when this dialog opened. An edit that makes a working feature fail is refused;
+  // a feature that was already failing (after a change further up) can still be renamed, changed or partly repaired.
+  // The bodies as they were when the dialog opened: a Combine lists these, so its tools stay listed in the result view.
+  const bodiesAtOpen = useMemo(() => (dialog ? modelling.getState().bodies : null), [dialog]);
+  const failedAtOpen = useMemo(() => (dialog && current ? modelling.getState().features[current.featureId]?.state === 'error' : false), [dialog]);
   const feature = current?.editing && current.original ? (doc.features.find((f) => f.id === current.original!.id) ?? null) : null;
 
   if (!dialog || !current) return null;
@@ -114,6 +121,8 @@ export function FeatureDialog() {
       preview={preview}
       bodies={bodies}
       pick={pickKindOf(current.kind)}
+      failedAtOpen={failedAtOpen}
+      bodiesAtOpen={bodiesAtOpen ?? bodies}
     />
   );
 }
@@ -143,7 +152,7 @@ function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modellin
   const holeSketch = dialog.kind === 'hole' ? sketchWithPoints(doc, selectedId, sketchFeatures.map((f) => f.id)) : null;
   const holeStart = holeSketch ? ({ ...initial, sketchId: holeSketch, points: pointIdsOf(doc, holeSketch) } as FeatureDraft) : initial;
   // A split tool (Pattern: Linear or Circular) starts with its method chosen.
-  const seeded = dialog.kind === 'pattern' && dialog.method ? ({ ...holeStart, method: dialog.method } as FeatureDraft) : holeStart;
+  const seeded = dialog.kind === 'pattern' && dialog.method ? ({ ...holeStart, method: dialog.method } as FeatureDraft) : dialog.kind === 'boolean' && dialog.method ? ({ ...holeStart, op: dialog.method } as FeatureDraft) : holeStart;
   return {
     kind: dialog.kind,
     featureId: newFeatureId(dialog.kind),
@@ -156,7 +165,7 @@ function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modellin
 /** The dialog that edits a stored feature: a pattern or a mirror is told apart by its spec. */
 function dialogKindOf(f: Feature): DialogKind {
   if (f.kind === 'pattern') return f.spec.type === 'mirror' ? 'mirror' : 'pattern';
-  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell') return f.kind;
+  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean') return f.kind;
   return 'extrude';
 }
 
@@ -202,11 +211,14 @@ interface BodyProps {
   preview: ReturnType<typeof modelling.getState>['preview'];
   bodies: ReturnType<typeof modelling.getState>['bodies'];
   pick: 'edge' | 'face' | null;
+  /** The feature was already failing when the dialog opened (see FeatureDialog). */
+  failedAtOpen: boolean;
+  bodiesAtOpen: BodyProps['bodies'];
 }
 
 type InputState = { readonly status: 'loading' } | { readonly status: 'ready' } | { readonly status: 'failed'; readonly message: string };
 
-function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick }: BodyProps) {
+function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick, failedAtOpen, bodiesAtOpen }: BodyProps) {
   const [draft, setDraft] = useState<FeatureDraft>(session.initial);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [busyOk, setBusyOk] = useState(false);
@@ -219,7 +231,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   // has a seed (or repeats the whole part) it opens on its result, so the copies are seen as the fields are set. Its picks
   // are made on the input: a pick, or Pick faces, switches to it.
   const repeatKind = session.kind === 'pattern' || session.kind === 'mirror';
-  const [resultView, setResultView] = useState(repeatKind && repeatHasWork(session.initial));
+  const [resultView, setResultView] = useState((repeatKind && repeatHasWork(session.initial)) || (session.kind === 'boolean' && session.editing));
   const showResult = pick ? resultView : true;
   const dialogPicks = useWorkspace((s) => s.dialogPicks);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -424,12 +436,26 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         setSubmitError('The model changed while this was being checked. Press OK again.');
         return;
       }
+      // The engine fails this feature. A new feature, or an edit that breaks a working one, is refused: nothing is committed,
+      // the dialog stays open and says why. A feature that was already failing is committed as before, and the error stays
+      // on the dialog, so a partial repair or a rename can be saved.
+      const failed = out.status === 'shown' ? out.preview.features[session.featureId] : undefined;
+      const failure = failed && failed.state === 'error' ? plainFailure(failed.message, draft.name) : null;
+      if (failure !== null && !failedAtOpen) {
+        modelling.discardPreview();
+        setSubmitError(failure);
+        return;
+      }
       const committed = await modelling.commitPreview();
       if (!committed.ok) {
         setSubmitError(committed.message);
         return;
       }
       keepViewOfDialog();
+      if (failure !== null) {
+        setSubmitError(failure);
+        return;
+      }
       closeFeatureDialog();
     } finally {
       setBusyOk(false);
@@ -584,6 +610,17 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
             }}
           />
         ) : null}
+        {draft.kind === 'boolean' ? (
+          <CombineFields
+            draft={draft}
+            update={update as (p: Partial<CombineDraft>) => void}
+            errors={attempted ? errors : {}}
+            issue={null}
+            doc={doc}
+            bodies={bodiesAtOpen}
+            onChoose={() => setResultView(true)}
+          />
+        ) : null}
         {draft.kind === 'shell' ? (
           <>
             <PickList title="Open faces" kind="face" picks={picks} error={attempted ? errors.faces : undefined} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
@@ -707,6 +744,8 @@ function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext, repea
       return buildPattern(draft, repeat.seedIds, repeat.axis, ctx);
     case 'mirror':
       return buildMirror(draft, repeat.seedIds, repeat.plane, ctx);
+    case 'boolean':
+      return buildCombine(draft, ctx);
   }
 }
 

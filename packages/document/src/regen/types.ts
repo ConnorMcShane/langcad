@@ -17,6 +17,9 @@ export interface BodyState {
   readonly tracked: TrackedShape;
   /** Bounds of the body as the kernel reported them, in model coordinates (mm). */
   readonly bounds: Bounds;
+  /** Solids in the body and its volume, as the kernel reported them. Absent when the kernel did not report them. */
+  readonly solids?: number;
+  readonly volume?: number;
 }
 
 /** What a sketch produced: its plane, the solved coordinates and the regions found. */

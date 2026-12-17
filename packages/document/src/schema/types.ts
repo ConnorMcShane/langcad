@@ -234,6 +234,8 @@ export interface BooleanFeature extends FeatureBase {
   readonly op: 'union' | 'subtract' | 'intersect';
   readonly target: Id;
   readonly tools: readonly Id[];
+  /** True keeps the tool bodies as bodies of their own. Absent or false: the tools are consumed by the result. */
+  readonly keepTools?: boolean;
 }
 
 /**

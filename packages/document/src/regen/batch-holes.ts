@@ -62,7 +62,7 @@ export async function batchHoleCut(target: BodyState, sets: readonly HoleSetInpu
       token: cut.shape,
       sessionId: ctx.sessionId,
       tracked: trackShape(creatorId, cut, [target.tracked, tool.tracked]),
-      bounds: cut.bounds,
+      bounds: cut.bounds, solids: cut.solids, volume: cut.volume,
     };
   } catch (err) {
     if (err instanceof FeatureFailure || isKernelFailure(err)) return undefined;

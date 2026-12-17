@@ -888,6 +888,33 @@
   color: var(--text-2);
 }
 
+.combine-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px 52px;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.combine-grid .combine-head {
+  font-size: var(--fs-xs, var(--fs-sm));
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-3, var(--text-2));
+}
+
+.combine-grid .combine-head:not(:first-child),
+.combine-grid .combine-pick {
+  justify-self: center;
+}
+
+.combine-grid .combine-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .region-list,
 .pick-list {
   list-style: none;

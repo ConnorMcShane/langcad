@@ -342,10 +342,11 @@ export class KernelSession implements GeometryKernel {
   #result(token: ShapeToken, body: Handle, history: HistoryMapping[], origins: { face: number; origin: string }[] = []): KernelResult {
     const d = this.#kernel.scoped((s) => this.#kernel.describe(body, s));
     const bounds = this.#kernel.scoped((s) => this.#kernel.bounds(body, s));
+    const { solids, volume } = this.#kernel.scoped((s) => this.#kernel.measure(body, s));
     const faces: OutSubshape[] = d.faces.map((f) => {
       const o = origins.find((x) => x.face === f.index);
       return o ? { ...f, origin: o.origin } : f;
     });
-    return { shape: token, faces, edges: d.edges, history, bounds };
+    return { shape: token, faces, edges: d.edges, history, bounds, solids, volume };
   }
 }
