@@ -435,7 +435,7 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                       </ToolButton>
                     </div>
                   )}
-                  {row.status.detail && row.status.tone !== 'ok' ? (
+                  {row.status.detail && (row.status.tone !== 'ok' || row.kind === 'import') ? (
                     <p className="feature-detail" data-testid={`detail-${row.id}`}>
                       {row.status.detail}
                     </p>
