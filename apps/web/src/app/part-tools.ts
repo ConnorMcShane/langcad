@@ -23,6 +23,11 @@ export interface PartToolState {
 
 export type PartToolGroup = 'history' | 'sketch' | 'features' | 'edges' | 'inspect';
 
+/** The name of a part toolbar group, as its accessible name and in tool search. */
+export function partGroupName(group: PartToolGroup): string {
+  return { history: 'History', sketch: 'Sketch', features: 'Features', edges: 'Edge features', inspect: 'Inspect' }[group];
+}
+
 /** One method of a split tool (the arrow beside the button): it has its own label, help and run. */
 export interface PartToolMethod {
   readonly id: string;
@@ -30,6 +35,8 @@ export interface PartToolMethod {
   readonly help: string;
   readonly testId: string;
   readonly run: () => void;
+  /** Everyday words that find this method in tool search, e.g. "cut" for Subtract. */
+  readonly keywords?: readonly string[];
 }
 
 export interface PartTool {
@@ -44,6 +51,10 @@ export interface PartTool {
   readonly shortcut?: string;
   readonly help: string;
   readonly disabled: (s: PartToolState) => boolean;
+  /** Why the tool cannot be used now, when `disabled` is true. Absent: the reason is worked out from the state. */
+  readonly disabledWhy?: (s: PartToolState) => string;
+  /** Everyday words that find the tool in tool search, besides its name: "cut" finds Extrude, "round" finds Fillet. */
+  readonly keywords?: readonly string[];
   /** Shown pressed (aria-pressed) while the tool's mode is on. */
   readonly pressed?: (s: PartToolState) => boolean;
   readonly run: () => void;
@@ -62,6 +73,7 @@ function measureTool(): PartTool {
     group: 'inspect',
     testId: 'measure-tool',
     shortcut: 'M',
+    keywords: ['ruler', 'distance', 'angle', 'length', 'gauge', 'inspect', 'size'],
     help: 'Click a face, an edge or a vertex, then a second one: the distance or angle between them. Nothing is changed.',
     disabled: (s) => s.locked || s.busy,
     pressed: (s) => s.measuring === true,
@@ -77,6 +89,7 @@ function mirrorTool(): PartTool {
     icon: 'mirror',
     group: 'features',
     testId: 'new-mirror',
+    keywords: ['reflect', 'symmetry', 'symmetric', 'flip', 'copy'],
     help: 'Reflect a feature or the whole part in an origin plane or a flat face.',
     disabled: (s) => s.locked || s.busy,
     run: () => openFeatureDialog({ mode: 'create', kind: 'mirror' }, pickKindOf('mirror')),
@@ -93,13 +106,14 @@ function combineTool(): PartTool {
     icon: 'boolean',
     group: 'features',
     testId: 'new-combine',
+    keywords: ['join', 'union', 'merge', 'boolean', 'cut', 'subtract', 'intersect', 'add', 'bodies'],
     help: 'Join, subtract or intersect bodies: pick the main body and the tool bodies.',
     disabled: (s) => s.locked || s.busy,
     run: open('union'),
     methods: [
-      { id: 'union', label: 'Join', help: 'The main body and the tool bodies become one body.', testId: 'new-combine-join', run: open('union') },
-      { id: 'subtract', label: 'Subtract', help: 'The tool bodies are cut out of the main body.', testId: 'new-combine-subtract', run: open('subtract') },
-      { id: 'intersect', label: 'Intersect', help: 'Only the volume the main body and the tool bodies share is kept.', testId: 'new-combine-intersect', run: open('intersect') },
+      { id: 'union', label: 'Join', help: 'The main body and the tool bodies become one body.', testId: 'new-combine-join', run: open('union'), keywords: ['union', 'merge', 'add', 'unite', 'join', 'boolean', 'bodies'] },
+      { id: 'subtract', label: 'Subtract', help: 'The tool bodies are cut out of the main body.', testId: 'new-combine-subtract', run: open('subtract'), keywords: ['cut', 'remove', 'minus', 'hole', 'subtract', 'boolean', 'bodies'] },
+      { id: 'intersect', label: 'Intersect', help: 'Only the volume the main body and the tool bodies share is kept.', testId: 'new-combine-intersect', run: open('intersect'), keywords: ['common', 'overlap', 'shared', 'intersect', 'boolean', 'bodies'] },
     ],
   };
 }
@@ -114,17 +128,18 @@ function patternTool(): PartTool {
     icon: 'pattern',
     group: 'features',
     testId: 'new-pattern',
+    keywords: ['repeat', 'array', 'copies', 'copy', 'row', 'polar'],
     help: 'Repeat holes or extrudes in a row, or around an axis.',
     disabled: (s) => s.locked || s.busy,
     run: open('linear'),
     methods: [
-      { id: 'linear', label: 'Linear pattern', help: 'Copies in a row: a count and a spacing along a direction.', testId: 'new-pattern-linear', run: open('linear') },
-      { id: 'circular', label: 'Circular pattern', help: 'Copies around an axis: a count and an angle, or a full circle.', testId: 'new-pattern-circular', run: open('circular') },
+      { id: 'linear', label: 'Linear pattern', help: 'Copies in a row: a count and a spacing along a direction.', testId: 'new-pattern-linear', run: open('linear'), keywords: ['row', 'line', 'linear', 'spacing', 'repeat', 'array', 'copies'] },
+      { id: 'circular', label: 'Circular pattern', help: 'Copies around an axis: a count and an angle, or a full circle.', testId: 'new-pattern-circular', run: open('circular'), keywords: ['circle', 'around', 'polar', 'circular', 'radial', 'repeat', 'array', 'copies'] },
     ],
   };
 }
 
-function featureTool(kind: DialogKind, text: string, help: string): PartTool {
+function featureTool(kind: DialogKind, text: string, help: string, keywords: readonly string[] = []): PartTool {
   return {
     id: kind,
     label: `New ${kind}`,
@@ -132,6 +147,7 @@ function featureTool(kind: DialogKind, text: string, help: string): PartTool {
     icon: kind,
     group: kind === 'extrude' || kind === 'revolve' || kind === 'hole' ? 'features' : 'edges',
     testId: `new-${kind}`,
+    keywords,
     help,
     disabled: (s) => s.locked || s.busy,
     run: () => openFeatureDialog({ mode: 'create', kind }, pickKindOf(kind)),
@@ -151,6 +167,7 @@ export function partTools(): readonly PartTool[] {
       group: 'sketch',
       testId: 'sketch-start',
       shortcut: 'Shift+S',
+      keywords: ['draw', 'profile', 'outline'],
       help: 'Draw a sketch on a plane or a flat face.',
       disabled: (s) => s.locked || s.busy,
       run: () => startSketch(),
@@ -162,6 +179,7 @@ export function partTools(): readonly PartTool[] {
       icon: 'plane',
       group: 'sketch',
       testId: 'new-plane',
+      keywords: ['datum', 'offset', 'reference', 'work plane', 'angled'],
       help: 'Add a plane at a distance from an origin plane, an offset plane or a flat face.',
       disabled: (s) => s.locked || s.busy,
       run: () => openPlaneDialog({ mode: 'create' }),
@@ -174,8 +192,10 @@ export function partTools(): readonly PartTool[] {
       group: 'history',
       testId: 'undo-button',
       shortcut: undo.shortcut,
+      keywords: ['back', 'revert', 'previous'],
       help: 'Undo the last change.',
       disabled: (s) => !s.canUndo,
+      disabledWhy: () => 'Nothing to undo.',
       run: () => undo.run(),
     },
     {
@@ -186,19 +206,21 @@ export function partTools(): readonly PartTool[] {
       group: 'history',
       testId: 'redo-button',
       shortcut: redo.shortcut,
+      keywords: ['forward', 'again', 'restore'],
       help: 'Redo the change that was undone.',
       disabled: (s) => !s.canRedo,
+      disabledWhy: () => 'Nothing to redo.',
       run: () => redo.run(),
     },
-    featureTool('extrude', 'Extrude', 'Extrude a closed sketch region into a body, or add it to one.'),
-    featureTool('revolve', 'Revolve', 'Turn a closed sketch region around a line of its sketch.'),
-    featureTool('hole', 'Hole', 'Drill holes at sketch points: simple, counterbored or countersunk, from a screw size or a diameter.'),
+    featureTool('extrude', 'Extrude', 'Extrude a closed sketch region into a body, or add it to one.', ['cut', 'boss', 'pad', 'push', 'pull', 'solid', 'prism']),
+    featureTool('revolve', 'Revolve', 'Turn a closed sketch region around a line of its sketch.', ['lathe', 'spin', 'turn', 'rotate', 'axis']),
+    featureTool('hole', 'Hole', 'Drill holes at sketch points: simple, counterbored or countersunk, from a screw size or a diameter.', ['drill', 'bore', 'counterbore', 'countersink', 'tap', 'screw']),
     patternTool(),
     mirrorTool(),
     combineTool(),
-    featureTool('fillet', 'Fillet', 'Round the picked edges with a radius.'),
-    featureTool('chamfer', 'Chamfer', 'Cut the picked edges at a straight bevel.'),
-    featureTool('shell', 'Shell', 'Hollow a body, leaving open the picked faces.'),
+    featureTool('fillet', 'Fillet', 'Round the picked edges with a radius.', ['round', 'radius', 'blend', 'rounded', 'smooth']),
+    featureTool('chamfer', 'Chamfer', 'Cut the picked edges at a straight bevel.', ['bevel', 'corner', 'angle', 'edge']),
+    featureTool('shell', 'Shell', 'Hollow a body, leaving open the picked faces.', ['hollow', 'thin', 'wall', 'open', 'thickness']),
     measureTool(),
   ];
   return all;

@@ -319,6 +319,7 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                   }}
                   data-testid={`feature-row-${row.id}`}
                   data-status={row.status.label}
+                  title={row.status.tone === 'blocked' ? row.status.detail : undefined}
                   draggable={!locked && !isRenaming}
                   onDragStart={(e) => {
                     setDragId(row.id);
@@ -432,6 +433,18 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                     <p className="feature-detail" data-testid={`detail-${row.id}`}>
                       {row.status.detail}
                     </p>
+                  ) : null}
+                  {row.status.tone === 'blocked' && row.status.causes?.some((c) => c.featureId !== null) ? (
+                    <div className="feature-detail-actions">
+                      {row.status.causes.flatMap((c) => {
+                        const cause = c.featureId === null ? undefined : doc.features.find((f) => f.id === c.featureId);
+                        return cause ? (
+                          <button key={c.node} type="button" className="btn" data-testid={`select-cause-${row.id}-${cause.id}`} onClick={() => select(cause)}>
+                            Select {cause.name}
+                          </button>
+                        ) : [];
+                      })}
+                    </div>
                   ) : null}
                   {row.kind === 'sketch' && feature.kind === 'sketch' && feature.plane.kind === 'face' && (row.status.tone === 'error' || row.status.tone === 'blocked') && !locked ? (
                     <div className="feature-detail-actions">

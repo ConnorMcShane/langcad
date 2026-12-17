@@ -64,6 +64,8 @@ export interface ToolInfo {
   /** Shown in the tooltip and the menu, for example "Shift+R". Absent with `key`. */
   readonly shortcut?: string;
   readonly group: ToolGroupId;
+  /** Everyday words that find the method in tool search, besides its name: "bevel" finds Chamfer. */
+  readonly keywords?: readonly string[];
   readonly help: string;
 }
 
@@ -84,25 +86,26 @@ export const TOOL_GROUPS: readonly ToolGroupInfo[] = [
 ];
 
 export const TOOL_CATALOG: readonly ToolInfo[] = [
-  { kind: 'point', label: 'Point', short: 'Point', key: 'p', shift: false, shortcut: 'P', group: 'point', help: 'Place single points. Type X and Y for exact coordinates.' },
-  { kind: 'line', method: 'line', label: 'Line', short: 'Line', key: 'l', shift: false, shortcut: 'L', group: 'line', help: 'Draw connected lines. Each click ends a segment. Enter or double-click finishes.' },
-  { kind: 'polyline', method: 'closed chain', label: 'Closed chain', short: 'Chain', key: 'y', shift: false, shortcut: 'Y', group: 'line', help: 'Draw a chain of lines. It closes when its last line returns to the first point.' },
-  { kind: 'rectangleCorner', method: 'corner', label: 'Corner rectangle', short: 'Corner', key: 'r', shift: false, shortcut: 'R', group: 'rectangle', help: 'Draw a rectangle from one corner to the opposite corner. Type Width and Height.' },
-  { kind: 'rectangleCentre', method: 'centre', label: 'Centre rectangle', short: 'Centre', key: 'r', shift: true, shortcut: 'Shift+R', group: 'rectangle', help: 'Draw a rectangle from its centre. Type Width and Height.' },
-  { kind: 'circleCentre', method: 'centre', label: 'Circle, centre point', short: 'Centre', key: 'c', shift: false, shortcut: 'C', group: 'circle', help: 'Draw a circle from its centre and radius. Type a radius for an exact size.' },
-  { kind: 'circleThreePoint', method: '3 points', label: 'Circle, three points', short: '3 points', key: 'c', shift: true, shortcut: 'Shift+C', group: 'circle', help: 'Draw a circle through three points.' },
-  { kind: 'arcThreePoint', method: '3 points', label: 'Arc, three points', short: '3 points', key: 'a', shift: false, shortcut: 'A', group: 'arc', help: 'Draw an arc from its start, its end and a point it passes through.' },
-  { kind: 'arcCentre', method: 'centre', label: 'Arc, centre point', short: 'Centre', key: 'a', shift: true, shortcut: 'Shift+A', group: 'arc', help: 'Draw an arc from its centre, start and end (counter-clockwise).' },
-  { kind: 'arcTangent', method: 'tangent', label: 'Tangent arc', short: 'Tangent', key: 't', shift: false, shortcut: 'T', group: 'arc', help: 'Draw an arc that continues tangentially from the end of a line.' },
-  { kind: 'polygon', label: 'Regular polygon', short: 'Polygon', key: 'g', shift: false, shortcut: 'G', group: 'polygon', help: 'Draw a regular polygon from its centre and a vertex. Type Sides and Radius.' },
-  { kind: 'slot', label: 'Slot', short: 'Slot', key: 's', shift: false, shortcut: 'S', group: 'slot', help: 'Draw a slot from two end centres and a width. Its sides are tangent to the ends.' },
-  { kind: 'trim', method: 'trim', label: 'Trim', short: 'Trim', key: 'e', shift: false, shortcut: 'E', group: 'modify', help: 'Remove a piece of a line, arc or circle, cut at the crossings with other geometry. Drag across several pieces to remove them all.' },
-  { kind: 'fillet', method: 'fillet', label: 'Fillet', short: 'Fillet', key: 'f', shift: false, shortcut: 'F', group: 'corner', help: 'Round a corner, or several with one radius.' },
-  { kind: 'chamfer', method: 'chamfer', label: 'Chamfer', short: 'Chamfer', key: 'f', shift: true, shortcut: 'Shift+F', group: 'corner', help: 'Cut a corner straight, or several with one length.' },
-  { kind: 'extend', method: 'extend', label: 'Extend', short: 'Extend', key: 'e', shift: true, shortcut: 'Shift+E', group: 'modify', help: 'Lengthen the end of a line or arc nearest the pointer, up to the next curve it meets.' },
-  { kind: 'construction', label: 'Construction', short: 'Construction', key: 'x', shift: false, shortcut: 'X', group: 'construction', help: 'Click geometry to switch it between construction and normal. Construction geometry guides but is not used for profiles.' },
+  { kind: 'point', keywords: ['dot', 'place', 'vertex'], label: 'Point', short: 'Point', key: 'p', shift: false, shortcut: 'P', group: 'point', help: 'Place single points. Type X and Y for exact coordinates.' },
+  { kind: 'line', keywords: ['segment', 'draw', 'edge'], method: 'line', label: 'Line', short: 'Line', key: 'l', shift: false, shortcut: 'L', group: 'line', help: 'Draw connected lines. Each click ends a segment. Enter or double-click finishes.' },
+  { kind: 'polyline', keywords: ['chain', 'polyline', 'connected', 'path'], method: 'closed chain', label: 'Closed chain', short: 'Chain', key: 'y', shift: false, shortcut: 'Y', group: 'line', help: 'Draw a chain of lines. It closes when its last line returns to the first point.' },
+  { kind: 'rectangleCorner', keywords: ['box', 'square', 'rect', 'rectangle'], method: 'corner', label: 'Corner rectangle', short: 'Corner', key: 'r', shift: false, shortcut: 'R', group: 'rectangle', help: 'Draw a rectangle from one corner to the opposite corner. Type Width and Height.' },
+  { kind: 'rectangleCentre', keywords: ['box', 'square', 'rect', 'rectangle', 'centred'], method: 'centre', label: 'Centre rectangle', short: 'Centre', key: 'r', shift: true, shortcut: 'Shift+R', group: 'rectangle', help: 'Draw a rectangle from its centre. Type Width and Height.' },
+  { kind: 'circleCentre', keywords: ['ring', 'round', 'disc', 'circle'], method: 'centre', label: 'Circle, centre point', short: 'Centre', key: 'c', shift: false, shortcut: 'C', group: 'circle', help: 'Draw a circle from its centre and radius. Type a radius for an exact size.' },
+  { kind: 'circleThreePoint', keywords: ['ring', 'round', 'through', 'circle'], method: '3 points', label: 'Circle, three points', short: '3 points', key: 'c', shift: true, shortcut: 'Shift+C', group: 'circle', help: 'Draw a circle through three points.' },
+  { kind: 'arcThreePoint', keywords: ['curve', 'bow', 'arc'], method: '3 points', label: 'Arc, three points', short: '3 points', key: 'a', shift: false, shortcut: 'A', group: 'arc', help: 'Draw an arc from its start, its end and a point it passes through.' },
+  { kind: 'arcCentre', keywords: ['curve', 'bow', 'arc'], method: 'centre', label: 'Arc, centre point', short: 'Centre', key: 'a', shift: true, shortcut: 'Shift+A', group: 'arc', help: 'Draw an arc from its centre, start and end (counter-clockwise).' },
+  { kind: 'arcTangent', keywords: ['curve', 'continue', 'arc'], method: 'tangent', label: 'Tangent arc', short: 'Tangent', key: 't', shift: false, shortcut: 'T', group: 'arc', help: 'Draw an arc that continues tangentially from the end of a line.' },
+  { kind: 'polygon', keywords: ['hexagon', 'triangle', 'pentagon', 'sides', 'regular', 'square'], label: 'Regular polygon', short: 'Polygon', key: 'g', shift: false, shortcut: 'G', group: 'polygon', help: 'Draw a regular polygon from its centre and a vertex. Type Sides and Radius.' },
+  { kind: 'slot', keywords: ['obround', 'stadium', 'rounded', 'oval'], label: 'Slot', short: 'Slot', key: 's', shift: false, shortcut: 'S', group: 'slot', help: 'Draw a slot from two end centres and a width. Its sides are tangent to the ends.' },
+  { kind: 'trim', keywords: ['cut', 'erase', 'delete', 'remove', 'clip'], method: 'trim', label: 'Trim', short: 'Trim', key: 'e', shift: false, shortcut: 'E', group: 'modify', help: 'Remove a piece of a line, arc or circle, cut at the crossings with other geometry. Drag across several pieces to remove them all.' },
+  { kind: 'fillet', keywords: ['round', 'radius', 'corner', 'blend', 'rounded'], method: 'fillet', label: 'Fillet', short: 'Fillet', key: 'f', shift: false, shortcut: 'F', group: 'corner', help: 'Round a corner, or several with one radius.' },
+  { kind: 'chamfer', keywords: ['bevel', 'corner', 'cut corner'], method: 'chamfer', label: 'Chamfer', short: 'Chamfer', key: 'f', shift: true, shortcut: 'Shift+F', group: 'corner', help: 'Cut a corner straight, or several with one length.' },
+  { kind: 'extend', keywords: ['lengthen', 'stretch', 'grow', 'extend'], method: 'extend', label: 'Extend', short: 'Extend', key: 'e', shift: true, shortcut: 'Shift+E', group: 'modify', help: 'Lengthen the end of a line or arc nearest the pointer, up to the next curve it meets.' },
+  { kind: 'construction', keywords: ['guide', 'helper', 'reference', 'centre line', 'construction'], label: 'Construction', short: 'Construction', key: 'x', shift: false, shortcut: 'X', group: 'construction', help: 'Click geometry to switch it between construction and normal. Construction geometry guides but is not used for profiles.' },
   {
     kind: 'dimension',
+    keywords: ['size', 'measure', 'length', 'distance', 'angle', 'radius', 'diameter'],
     label: 'Dimension',
     short: 'Dimension',
     key: 'd',
@@ -111,19 +114,19 @@ export const TOOL_CATALOG: readonly ToolInfo[] = [
     group: 'dimension',
     help: 'Dimension existing geometry: a line for its length, two points for their distance, a circle for its diameter, an arc for its radius, or two lines for the angle between them.',
   },
-  { kind: 'coincident', label: 'Coincident', short: 'Coincident', key: 'o', shift: false, shortcut: 'O', group: 'constraints', help: 'Join two points, or the end of a line, into one place. Pick a point, then a second point.' },
-  { kind: 'pointOnCurve', label: 'Point on curve', short: 'On curve', shift: false, group: 'constraints', help: 'Put a point on a line, a circle or an arc. Pick the point (or the end of a line), then the line, circle or arc.' },
-  { kind: 'horizontal', label: 'Horizontal', short: 'Horizontal', key: 'h', shift: false, shortcut: 'H', group: 'constraints', help: 'Make a line horizontal. Pick the line.' },
-  { kind: 'vertical', label: 'Vertical', short: 'Vertical', key: 'i', shift: false, shortcut: 'I', group: 'constraints', help: 'Make a line vertical. Pick the line.' },
-  { kind: 'parallel', label: 'Parallel', short: 'Parallel', key: 'k', shift: false, shortcut: 'K', group: 'constraints', help: 'Make two lines parallel. Pick the first line, then the second.' },
-  { kind: 'perpendicular', label: 'Perpendicular', short: 'Perpendicular', key: 'n', shift: false, shortcut: 'N', group: 'constraints', help: 'Make two lines perpendicular. Pick the first line, then the second.' },
-  { kind: 'collinear', label: 'Collinear', short: 'Collinear', key: 'b', shift: false, shortcut: 'B', group: 'constraints', help: 'Put two lines on one line. Pick the first line, then the second.' },
-  { kind: 'tangent', label: 'Tangent', short: 'Tangent', key: 'u', shift: false, shortcut: 'U', group: 'constraints', help: 'Make a line tangent to a circle or arc, or two circles or arcs tangent. Pick the first, then the second.' },
-  { kind: 'equal', label: 'Equal', short: 'Equal', key: 'q', shift: false, shortcut: 'Q', group: 'constraints', help: 'Make two lines equal in length, or two circles or arcs equal in radius. Pick the first, then the second.' },
-  { kind: 'midpoint', label: 'Midpoint', short: 'Midpoint', key: 'm', shift: false, shortcut: 'M', group: 'constraints', help: 'Put a point at the middle of a line. Pick a point, then a line.' },
-  { kind: 'concentric', label: 'Concentric', short: 'Concentric', key: 'j', shift: false, shortcut: 'J', group: 'constraints', help: 'Give two circles or arcs the same centre. Pick the first, then the second.' },
-  { kind: 'symmetric', label: 'Symmetric', short: 'Symmetric', key: 'w', shift: false, shortcut: 'W', group: 'constraints', help: 'Make two points symmetric about a line or a point. Pick the two points, then the axis line or centre point.' },
-  { kind: 'fixed', label: 'Fix', short: 'Fix', key: 'z', shift: false, shortcut: 'Z', group: 'constraints', help: 'Fix a point in place. Pick a point, or the end of a line.' },
+  { kind: 'coincident', keywords: ['join', 'touch', 'same point', 'connect', 'coincide'], label: 'Coincident', short: 'Coincident', key: 'o', shift: false, shortcut: 'O', group: 'constraints', help: 'Join two points, or the end of a line, into one place. Pick a point, then a second point.' },
+  { kind: 'pointOnCurve', keywords: ['on', 'lie', 'point on line', 'on curve'], label: 'Point on curve', short: 'On curve', shift: false, group: 'constraints', help: 'Put a point on a line, a circle or an arc. Pick the point (or the end of a line), then the line, circle or arc.' },
+  { kind: 'horizontal', keywords: ['level', 'flat', 'horizontal'], label: 'Horizontal', short: 'Horizontal', key: 'h', shift: false, shortcut: 'H', group: 'constraints', help: 'Make a line horizontal. Pick the line.' },
+  { kind: 'vertical', keywords: ['upright', 'plumb', 'vertical'], label: 'Vertical', short: 'Vertical', key: 'i', shift: false, shortcut: 'I', group: 'constraints', help: 'Make a line vertical. Pick the line.' },
+  { kind: 'parallel', keywords: ['same direction', 'parallel'], label: 'Parallel', short: 'Parallel', key: 'k', shift: false, shortcut: 'K', group: 'constraints', help: 'Make two lines parallel. Pick the first line, then the second.' },
+  { kind: 'perpendicular', keywords: ['right angle', 'normal', 'square', 'perpendicular'], label: 'Perpendicular', short: 'Perpendicular', key: 'n', shift: false, shortcut: 'N', group: 'constraints', help: 'Make two lines perpendicular. Pick the first line, then the second.' },
+  { kind: 'collinear', keywords: ['same line', 'align', 'collinear'], label: 'Collinear', short: 'Collinear', key: 'b', shift: false, shortcut: 'B', group: 'constraints', help: 'Put two lines on one line. Pick the first line, then the second.' },
+  { kind: 'tangent', keywords: ['touch', 'smooth', 'tangent'], label: 'Tangent', short: 'Tangent', key: 'u', shift: false, shortcut: 'U', group: 'constraints', help: 'Make a line tangent to a circle or arc, or two circles or arcs tangent. Pick the first, then the second.' },
+  { kind: 'equal', keywords: ['same size', 'match', 'equal'], label: 'Equal', short: 'Equal', key: 'q', shift: false, shortcut: 'Q', group: 'constraints', help: 'Make two lines equal in length, or two circles or arcs equal in radius. Pick the first, then the second.' },
+  { kind: 'midpoint', keywords: ['middle', 'centre of', 'midpoint'], label: 'Midpoint', short: 'Midpoint', key: 'm', shift: false, shortcut: 'M', group: 'constraints', help: 'Put a point at the middle of a line. Pick a point, then a line.' },
+  { kind: 'concentric', keywords: ['same centre', 'centre', 'concentric'], label: 'Concentric', short: 'Concentric', key: 'j', shift: false, shortcut: 'J', group: 'constraints', help: 'Give two circles or arcs the same centre. Pick the first, then the second.' },
+  { kind: 'symmetric', keywords: ['mirror', 'reflect', 'symmetric'], label: 'Symmetric', short: 'Symmetric', key: 'w', shift: false, shortcut: 'W', group: 'constraints', help: 'Make two points symmetric about a line or a point. Pick the two points, then the axis line or centre point.' },
+  { kind: 'fixed', keywords: ['lock', 'pin', 'anchor', 'ground', 'fix'], label: 'Fix', short: 'Fix', key: 'z', shift: false, shortcut: 'Z', group: 'constraints', help: 'Fix a point in place. Pick a point, or the end of a line.' },
 ];
 
 export function toolInfo(kind: ToolKind): ToolInfo {

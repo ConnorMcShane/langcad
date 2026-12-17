@@ -1,0 +1,108 @@
+/* Tool search (Alt+C). Colours come from the theme tokens, so dark and light both read. */
+.tool-search {
+  position: fixed;
+  z-index: 60;
+  width: 340px;
+  max-height: min(70vh, 520px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.tool-search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-3);
+}
+
+.tool-search-field input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
+}
+
+.tool-search-field input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.tool-search-list {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.tool-search-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.tool-search-option.is-active {
+  background: var(--bg-active);
+}
+
+.tool-search-option.is-unavailable {
+  color: var(--text-2);
+}
+
+.tool-search-icon {
+  display: inline-flex;
+  flex: none;
+  width: 18px;
+  justify-content: center;
+  color: var(--text-2);
+}
+
+.tool-search-name {
+  font-weight: 600;
+}
+
+.tool-search-context {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.tool-search-key {
+  margin-left: auto;
+  padding: 1px 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-size: 11px;
+}
+
+.tool-search-why {
+  flex: 0 0 100%;
+  padding-left: 26px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.tool-search-status {
+  margin: 0;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-3);
+  font-size: 12px;
+}
