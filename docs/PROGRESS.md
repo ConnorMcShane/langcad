@@ -4,7 +4,7 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 17:24)
+## In flight (2026-12-17, 17:33)
 
 **Decision of the user, 2026-12-17:** yes to both open questions: (1) finish the joined-faces repair (provenance.ts, face-plane.ts), (2) additive new kinds in the stored format: Split, Delete part, Sweep, Loft, Helix, Thread, Import, and extrude up to a plane. Nobody uses the app yet and the user tests only when all features are done: features first, large joint merges, little polish.
 
@@ -17,7 +17,7 @@ P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is m
 | P7-03 Thread, drawn by default, real on request | `p7-03-thread` 18711e2 | `a1d0c80764d5051d2` | built, full e2e 489 passed, 1 failed (modelling.spec:231, passes alone). Running P7-03b: the clearance left the flanks touching, so a printed pair would bind; the whole profile moves by it instead. Pitch table being checked against a published chart |
 | P7-04 Import STEP, STL, 3MF: blob store (database version 2), worker, step, menu and drop | `p7-04-import` 3335c04 | `a3ac34a53ba96223e` idle | accepted, full e2e 484 passed, 1 failed (modelling.spec:183, passes alone, see P3-12). Merges after P7-02 and P7-03. Limits: 100,000 triangles and 50 MB a file; cancel works between phases; 3MF and Replace file only in lower tests |
 | P3-12 a click right after opening is never lost; rounded rectangle; automatic constraints | `p3-12-sketch-helpers` from main | new `frontend-engineer` | running |
-| P6-03 the assistant builds and edits the part, on top of P6-02a (reads the part, dfd698f), with the real Gemma check of both | `p6-03-ai-edits-part` from dfd698f and main 19306a4 | `a164cec31afde5998` | running |
+| P6-03 the assistant builds and edits the part, on top of P6-02a (reads the part) | `p6-03-ai-edits-part` 159d582 | `a164cec31afde5998` | 12 edit tools, one undo step per request, 1397 web unit tests passed, plate with holes right by hand volume. Running P6-03b: real Gemma (two tables), wording, provider replays, browser test, full e2e |
 
 P3-03c merged as 6042447 (02:36), tried by hand: unsized 60 x 45 plate, R8 to R12, dragged label, save and reload. Follow-ups: a dragged point-to-line size shows a slanted leader; `sketchesOnly` is unused; comment of `sizesAreNew` is narrower than the code; the Extrude dialog does not move the view clear of the part; no hint in the Result view that Input picks more faces; overlapping holes in one batch untested; countersink sizes have one source. Full runs of several agents at once overload the machine (load 24) and cause timeouts.
 
