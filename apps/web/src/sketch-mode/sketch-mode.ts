@@ -44,6 +44,8 @@ export interface SketchModeState {
   readonly finishing: boolean;
   /** A message for the box: pick prompt, refusal, or the reason a Finish was refused. */
   readonly message: string | null;
+  /** What the active tool expects next, shown in the box while a tool is active. */
+  readonly toolHint: string;
   readonly messageTone: 'info' | 'error';
   /** Bumps on every change of the sketch's toolbar mode, so the toolbar re-reads the session. */
   readonly toolVersion: number;
@@ -65,6 +67,7 @@ const IDLE: SketchModeState = {
   finishing: false,
   message: null,
   messageTone: 'info',
+  toolHint: '',
   toolVersion: 0,
   canUndo: false,
   canRedo: false,
@@ -580,10 +583,15 @@ export class SketchModeManager {
       return;
     }
     // A tool's refusal (in words) shows in the box message, and goes when the tool's error does.
-    const error = this.controller?.view()?.error ?? null;
+    const view = this.controller?.view() ?? null;
+    const error = view?.error ?? null;
     const changed = error !== this.toolError;
     this.toolError = error;
-    this.emit({ toolVersion: this.state.toolVersion + 1, ...(changed ? { message: error, messageTone: 'error' as const } : {}) });
+    this.emit({
+      toolVersion: this.state.toolVersion + 1,
+      toolHint: view?.hint ?? '',
+      ...(changed ? { message: error, messageTone: 'error' as const } : {}),
+    });
   }
 
   private refresh(): void {

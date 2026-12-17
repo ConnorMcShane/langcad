@@ -77,7 +77,9 @@ function dimensionOf(sketch: ResolvedSketch, c: SketchConstraint, scope: SizeSco
     // The label shows the value in display units, so "1.5 in" reads as its millimetre value.
     const unit = unitForKind(kind === 'angle' ? 'angle' : 'linear');
     const value = displayValue(expr, unit, scope);
-    return { constraintId: c.id, kind, expr, value, named: readsNames(expr), unit: value === null ? '' : unit, label, lines };
+    // P3-03b: a label the user dragged keeps its offset from the default place, so it moves with its geometry.
+    const at = c.labelOffset ? { x: label.x + c.labelOffset.dx, y: label.y + c.labelOffset.dy } : label;
+    return { constraintId: c.id, kind, expr, value, named: readsNames(expr), unit: value === null ? '' : unit, label: at, lines };
   };
   switch (k.kind) {
     case 'distance': {
@@ -155,6 +157,11 @@ function dimensionOf(sketch: ResolvedSketch, c: SketchConstraint, scope: SizeSco
       const rc = sketch.curveById.get(k.entity);
       if (!rc || (rc.curve.kind !== 'circle' && rc.curve.kind !== 'arc')) return null;
       const cv = rc.curve;
+      // A radius on an arc is labelled beyond the arc, on its middle, so the label never sits over the arc itself.
+      if (k.kind === 'radius' && cv.kind === 'arc') {
+        const mid = cv.a0 + cv.sweep / 2;
+        return make('radius', k.value.expr, [[cv.c, polar(cv.c, cv.r, mid)]], polar(cv.c, cv.r * 2.2, mid));
+      }
       const q = polar(cv.c, cv.r, Math.PI / 4);
       if (k.kind === 'radius') return make('radius', k.value.expr, [[cv.c, q]], midpoint(cv.c, q));
       const q2 = polar(cv.c, cv.r, Math.PI / 4 + Math.PI);

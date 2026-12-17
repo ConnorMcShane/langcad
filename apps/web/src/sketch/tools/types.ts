@@ -28,10 +28,12 @@ export type ToolKind =
   | 'construction'
   | 'dimension'
   | 'coincident'
+  | 'pointOnCurve'
   | 'horizontal'
   | 'vertical'
   | 'parallel'
   | 'perpendicular'
+  | 'collinear'
   | 'tangent'
   | 'equal'
   | 'midpoint'
@@ -80,6 +82,8 @@ export interface SketchPreview {
   readonly highlight: Id | null;
   /** Entities to draw emphasised: the ones picked so far and the one under the pointer. */
   readonly highlights?: readonly Id[];
+  /** Positions the tool has picked, each marked with a larger point in the accent colour. */
+  readonly marks?: readonly Vec2[];
   /** Pieces that will be removed by the tool: drawn in the removal colour, thick. */
   readonly removals?: readonly Curve[];
 }

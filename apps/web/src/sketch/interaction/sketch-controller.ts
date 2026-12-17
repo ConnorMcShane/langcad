@@ -85,6 +85,10 @@ export class SketchController {
         return r && !r.ok ? r.error : null;
       },
       onLabelClick: (id) => this.onLabelClick(id),
+      onLabelDrag: (id, delta) => {
+        const r = this.session?.moveDimensionLabel(id, delta);
+        return r && !r.ok ? r.error : null;
+      },
       onBadgeClick: (id, client) => {
         // Geometry wins: a click within pick distance of a point or curve selects it, and the symbol only when nothing is there.
         const geometry = this.geometryAtClient(client.x, client.y);

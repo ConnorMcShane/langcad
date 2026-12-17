@@ -45,6 +45,21 @@ export interface PartTool {
   readonly methods?: readonly PartToolMethod[];
 }
 
+/** A mirror reflects a feature or the whole part in an origin plane or a flat face. */
+function mirrorTool(): PartTool {
+  return {
+    id: 'mirror',
+    label: 'New mirror',
+    text: 'Mirror',
+    icon: 'mirror',
+    group: 'features',
+    testId: 'new-mirror',
+    help: 'Reflect a feature or the whole part in an origin plane or a flat face.',
+    disabled: (s) => s.locked || s.busy,
+    run: () => openFeatureDialog({ mode: 'create', kind: 'mirror' }, pickKindOf('mirror')),
+  };
+}
+
 /** A pattern repeats holes or extrudes: linear (a row) or circular (around an axis). One split button, two methods. */
 function patternTool(): PartTool {
   const open = (method: 'linear' | 'circular') => () => openFeatureDialog({ mode: 'create', kind: 'pattern', method }, pickKindOf('pattern'));
@@ -135,6 +150,7 @@ export function partTools(): readonly PartTool[] {
     featureTool('revolve', 'Revolve', 'Turn a closed sketch region around a line of its sketch.'),
     featureTool('hole', 'Hole', 'Drill holes at sketch points: simple, counterbored or countersunk, from a screw size or a diameter.'),
     patternTool(),
+    mirrorTool(),
     featureTool('fillet', 'Fillet', 'Round the picked edges with a radius.'),
     featureTool('chamfer', 'Chamfer', 'Cut the picked edges at a straight bevel.'),
     featureTool('shell', 'Shell', 'Hollow a body, leaving open the picked faces.'),

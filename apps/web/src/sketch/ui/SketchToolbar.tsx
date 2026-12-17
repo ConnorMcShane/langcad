@@ -72,9 +72,13 @@ export function SketchToolbar({ mode, onPick, disabled = false, symbolsShown = t
     for (const el of root.querySelectorAll<HTMLElement>('[data-group-slot]')) {
       widths.current.set(keyOf(el.dataset.groupSlot ?? ''), el.offsetWidth);
     }
+    // The More button's width changes with the number of groups in it. The fit uses the widest it has been, so a fit does not
+    // flip between two answers as the button grows and shrinks.
     const more = root.querySelector<HTMLElement>('[data-more-slot]');
-    const moreWidth = more ? more.offsetWidth : widths.current.get(keyOf('more')) ?? MORE_WIDTH_GUESS;
-    if (more) widths.current.set(keyOf('more'), moreWidth);
+    // Kept under its own key: the loop above also records the More slot's width, which varies with the groups in it.
+    const moreKey = keyOf('more-widest');
+    const moreWidth = Math.max(more ? more.offsetWidth : 0, widths.current.get(moreKey) ?? 0, MORE_WIDTH_GUESS);
+    widths.current.set(moreKey, moreWidth);
     // The toggle's whole group, including its separator, is always shown, so it is measured in place.
     const toggleGroup = root.querySelector<HTMLElement>('[data-group-slot="symbols"]');
     const toggleWidth = toggleGroup ? toggleGroup.offsetWidth + ITEM_GAP : 0;

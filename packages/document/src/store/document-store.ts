@@ -18,11 +18,49 @@ import type { Draft } from 'immer';
 import { EditError } from '../core/diagnostics';
 import type { GeometryKernel } from '../contracts/kernel';
 import type { SketchSolver } from '../contracts/solver';
-import { Regenerator, type RegenRun } from '../regen';
+import { Regenerator, type RegenResult, type RegenRun } from '../regen';
 import { parseProject, serializeProject } from '../persistence/envelope';
 import { canonicalJson } from '../core/canonical';
 import type { ModelDocument } from '../schema/types';
 import { DocumentHistory, type Preview as HistoryPreview, type Transaction, type TransactionOrigin } from './history';
+
+/** Solved positions and radii closer than this to the stored values are not written (solver round-off). */
+const SOLVED_EPSILON = 1e-9;
+
+/**
+ * Writes the solved point positions and circle radii of every sketch in the run into its entities. Only the coordinates
+ * change: no entity, constraint or id is added or removed. A sketch whose solution already matches is returned as it is.
+ */
+export function writeSolvedSketches(doc: ModelDocument, result: RegenResult): ModelDocument {
+  let touched = false;
+  const features = doc.features.map((f) => {
+    if (f.kind !== 'sketch') return f;
+    const out = result.sketches.get(f.id);
+    if (!out) return f;
+    let changed = false;
+    const entities = f.entities.map((e) => {
+      if (e.kind === 'point') {
+        const p = out.points[e.id];
+        if (p && (Math.abs(p.x - e.x) > SOLVED_EPSILON || Math.abs(p.y - e.y) > SOLVED_EPSILON)) {
+          changed = true;
+          return { ...e, x: p.x, y: p.y };
+        }
+      }
+      if (e.kind === 'circle') {
+        const r = out.radii?.[e.id];
+        if (r !== undefined && Math.abs(r - e.radius) > SOLVED_EPSILON) {
+          changed = true;
+          return { ...e, radius: r };
+        }
+      }
+      return e;
+    });
+    if (!changed) return f;
+    touched = true;
+    return { ...f, entities };
+  });
+  return touched ? { ...doc, features } : doc;
+}
 
 export interface DocumentPreview {
   readonly id: string;
@@ -151,11 +189,33 @@ export class DocumentStore {
     return this.changed('edit');
   }
 
-  /** Applies a pure edit (see edit/commands) as one undo step, written back as minimal patches. */
+  /**
+   * Applies a pure edit (see edit/commands) as one undo step, written back as minimal patches. An edit that changes the
+   * parameters can move a sketch (a size bound to a parameter): its solved positions are then written into the sketch in
+   * the same step, so the document stores the shape it shows. Without that, a reload would solve from the stale positions.
+   */
   async apply(label: string, origin: TransactionOrigin, edit: (doc: ModelDocument) => ModelDocument): Promise<RegenRun | null> {
     this.assertLive();
-    const next = edit(this.history.doc);
+    const next = await this.withSolvedSketches(edit(this.history.doc));
     return this.transact(label, origin, (draft) => syncInto(draft, next));
+  }
+
+  private writeBackGen = 0;
+
+  /** The document with each sketch's solved points and radii written into its entities, when its solution moved. */
+  private async withSolvedSketches(next: ModelDocument): Promise<ModelDocument> {
+    // Only the sketches that exist now can move. An edit that adds the first sketches (the sample part) has none to write
+    // back, so it commits at once, with no solver round trip ahead of the commit.
+    if (next.parameters === this.history.doc.parameters) return next;
+    if (!this.history.doc.features.some((f) => f.kind === 'sketch')) return next;
+    const gen = ++this.writeBackGen;
+    const run = await this.regen.regenerate(next, {
+      generation: gen,
+      dryRun: true,
+      sketchesOnly: true,
+      isCurrent: () => gen === this.writeBackGen,
+    });
+    return writeSolvedSketches(next, run.current);
   }
 
   /**

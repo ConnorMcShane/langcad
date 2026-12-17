@@ -46,14 +46,14 @@ test('Constraints is at the end of the toolbar, after Dimension, and its main bu
   expect(cons!.x).toBeGreaterThan(dim!.x);
 });
 
-test('the Constraints menu lists all eleven methods with their names and shortcuts', async ({ page }) => {
+test('the Constraints menu lists all thirteen methods with their names and shortcuts', async ({ page }) => {
   await openDev(page);
   await page.getByTestId('sketch-group-constraints-menu').click();
   const menu = page.getByRole('menu', { name: 'Constraints methods' });
   await expect(menu).toBeVisible();
   const items = menu.getByRole('menuitemradio');
-  await expect(items).toHaveCount(11);
-  for (const name of ['Coincident', 'Horizontal', 'Vertical', 'Parallel', 'Perpendicular', 'Tangent', 'Equal', 'Midpoint', 'Concentric', 'Symmetric', 'Fix']) {
+  await expect(items).toHaveCount(13);
+  for (const name of ['Coincident', 'Point on curve', 'Horizontal', 'Vertical', 'Parallel', 'Perpendicular', 'Collinear', 'Tangent', 'Equal', 'Midpoint', 'Concentric', 'Symmetric', 'Fix']) {
     await expect(menu.getByRole('menuitemradio', { name: new RegExp(name) })).toHaveCount(1);
   }
   // Shortcuts are shown, and none of them is one already in use.
@@ -153,6 +153,29 @@ test('press then pick: each constraint adds exactly one relation to the geometry
   await press(page, 'z');
   await clickAt(page, { x: 60, y: 0 });
   expect(await added(page, before)).toEqual({ kind: 'fixed', point: expect.any(Object) });
+  await page.keyboard.press('Escape');
+});
+
+test('P3-03b: point on curve puts a corner on the top edge; collinear stores two lines (real clicks)', async ({ page }) => {
+  await openDev(page);
+  // Point on curve: the corner a (0,0), then the top edge l3 at (30,30). The corner is an end, so the point pick takes it.
+  let before = await idsOf(page);
+  // Point on curve has no shortcut: it is chosen from the Constraints menu.
+  await page.getByTestId('sketch-group-constraints-menu').click();
+  await page.getByRole('menu', { name: 'Constraints methods' }).getByRole('menuitemradio', { name: /Point on curve/ }).click();
+  await expect(toolName(page)).toHaveText('Point on curve');
+  await clickAt(page, { x: 0, y: 0 });
+  await clickAt(page, { x: 30, y: 30 });
+  expect(await added(page, before)).toMatchObject({ kind: 'pointOnCurve', curve: 'l3' });
+  await page.keyboard.press('Escape');
+
+  // Collinear: the bottom edge l1, then the top edge l3.
+  before = await idsOf(page);
+  await press(page, 'b');
+  await expect(toolName(page)).toHaveText('Collinear');
+  await clickAt(page, { x: 30, y: 0 });
+  await clickAt(page, { x: 30, y: 30 });
+  expect(await added(page, before)).toEqual({ kind: 'collinear', a: 'l1', b: 'l3' });
   await page.keyboard.press('Escape');
 });
 

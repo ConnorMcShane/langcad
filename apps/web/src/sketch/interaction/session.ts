@@ -352,6 +352,14 @@ export class SketchSession {
     this.notifyIfChanged();
   }
 
+  /** P3-03b. Moves a size's label by a drag. One ticket, so one undo step; the size itself does not change. */
+  moveDimensionLabel(constraintId: Id, delta: Vec2): SubmitResult {
+    const result = this.host.moveLabel(constraintId, delta);
+    this.track(result, false);
+    this.notifyIfChanged();
+    return result;
+  }
+
   editDimension(constraintId: Id, expr: string): SubmitResult {
     const result = this.host.editDimension(constraintId, expr);
     if (result.ok) this.sizeChanged = true;
@@ -470,6 +478,8 @@ export class SketchSession {
         const list = c.edit.droppedSizes.map((d) => d.label).join(', ');
         this.notice = `${c.label} dropped the ${c.edit.droppedSizes.length === 1 ? 'size' : 'sizes'} ${list}, because the geometry ${c.edit.droppedSizes.length === 1 ? 'it measured' : 'they measured'} changed.`;
       }
+      // The snap was found before the commit changed the sketch: it is found again, so no mark stays on geometry that is gone.
+      if (this.cursor) this.snap = this.resolve({ cursor: this.cursor, tolerance: 0, suppress: false, hit: null, additive: false });
       if (r.ok && c.kind === 'edit') this.sizeChanged = true;
       if (r.ok && c.kind === 'add' && c.batch.constraints.some((k) => DIMENSIONAL.has(k.constraint.kind))) this.sizeChanged = true;
       this.track(r, true);

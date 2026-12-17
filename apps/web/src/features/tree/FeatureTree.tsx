@@ -10,7 +10,7 @@ import type { Feature, Id } from '@cad/document';
 import { sketchMode } from '../../sketch-mode';
 import { modelling } from '../../modelling/runtime';
 import { bodyCatalog } from '../../viewport/body-catalog';
-import { deleteWarning, dependencyNames, faceSelectionsOf, featureIcon, featureRows, owningFeature, type FeatureRow } from '../../modelling/feature-model';
+import { deleteWarning, dependencyNames, faceSelectionsOf, featureIcon, featureRows, owningFeature, type FeatureRow, type RowKind } from '../../modelling/feature-model';
 import type { TopologyKeys } from '../../model/selection';
 import { draftFromFeature } from '../../modelling/feature-forms';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
@@ -24,8 +24,8 @@ import type { DialogKind } from '../../modelling/feature-forms';
 import type { OpResult } from '../../modelling/modelling-controller';
 
 /** The dialog a feature kind opens, or null for kinds that have no dialog yet. */
-function dialogKindOf(kind: Feature['kind']): DialogKind | null {
-  return kind === 'extrude' || kind === 'revolve' || kind === 'fillet' || kind === 'chamfer' || kind === 'shell' || kind === 'hole' || kind === 'pattern' ? kind : null;
+function dialogKindOf(kind: RowKind): DialogKind | null {
+  return kind === 'extrude' || kind === 'revolve' || kind === 'fillet' || kind === 'chamfer' || kind === 'shell' || kind === 'hole' || kind === 'pattern' || kind === 'mirror' ? kind : null;
 }
 
 /**

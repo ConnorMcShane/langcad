@@ -280,6 +280,12 @@
   container-type: inline-size;
 }
 
+/* A group keeps its own width: a shrunk group would measure narrower, and the fit would flip between two answers. */
+.sk-toolbar > [data-group-slot],
+.sk-toolbar > [data-more-slot] {
+  flex: none;
+}
+
 /* A thin rule between sections. The page supplies the bar's own background and edge. */
 .sk-group {
   display: inline-flex;

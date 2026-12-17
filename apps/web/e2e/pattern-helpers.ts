@@ -124,7 +124,7 @@ export async function makeHole(page: Page): Promise<void> {
   await page.getByTestId('new-hole').click();
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await settleCamera(page);
-  await clickWorld(page, [-12, -4, 0]);
+  if ((await page.getByTestId('hole-points-count').textContent())?.includes('(0 picked)')) await clickWorld(page, [-12, -4, 0]);
   await expect(page.getByTestId('hole-points-count')).toHaveText('(1 picked)');
   await page.getByTestId('dialog-ok').click();
   await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
@@ -153,7 +153,8 @@ export async function holeAt(page: Page, p: [number, number, number], opts: { di
   await page.getByTestId('new-hole').click();
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await settleCamera(page);
-  await clickWorld(page, p);
+  // A new hole starts with the points of the sketch just finished, picked: a click on a picked point would remove it.
+  if ((await page.getByTestId('hole-points-count').textContent())?.includes('(0 picked)')) await clickWorld(page, p);
   await expect(page.getByTestId('hole-points-count')).toHaveText('(1 picked)');
   if (opts.diameter) await page.getByTestId('field-diameter').fill(opts.diameter);
   if (opts.blindDepth) {
@@ -163,4 +164,32 @@ export async function holeAt(page: Page, p: [number, number, number], opts: { di
   await page.getByTestId('dialog-ok').click();
   await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
   await waitIdle(page);
+}
+
+/**
+ * A point on the wall of a hole, found by the same pick the click uses: the first visible wall point of a circle about
+ * (cx, cy) with radius r, at one of the heights z. Returns the world point the test then clicks.
+ */
+export async function visibleWall(page: Page, cx: number, cy: number, r: number, zs: number[]): Promise<[number, number, number]> {
+  const found = await page.evaluate(
+    ({ cx, cy, r, zs }) => {
+      const hook = (window as unknown as LocalWindow).__sketchStudio as unknown as {
+        project(p: [number, number, number]): { x: number; y: number };
+        pickCanvas(x: number, y: number): { kind: string; key?: string } | null;
+      };
+      for (const z of zs) {
+        for (let deg = 0; deg < 360; deg += 10) {
+          const a = (deg * Math.PI) / 180;
+          const p: [number, number, number] = [cx + r * Math.cos(a), cy + r * Math.sin(a), z];
+          const c = hook.project(p);
+          const item = hook.pickCanvas(c.x, c.y);
+          if (item && item.kind === 'face' && item.key && item.key.includes('/wall')) return p;
+        }
+      }
+      return null;
+    },
+    { cx, cy, r, zs },
+  );
+  if (!found) throw new Error('no visible wall point was found');
+  return found;
 }
