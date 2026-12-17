@@ -292,6 +292,13 @@ export interface ModellingController {
    * time. The assistant's changes (P6-02) pass through the same check.
    */
   hold(reason: string): Promise<DocumentHold>;
+  /**
+   * Makes the changes wait until `until` resolves. A change started before then (an edit, a preview, undo, a parameter or
+   * feature operation, the sample part) runs after it, on the document as it is then. The project layer uses this while
+   * a project opens, so an early click is kept and is not replaced by the opened project. Loads (loadProject, hold) are
+   * not held back: the opening itself loads the project.
+   */
+  deferChanges(until: Promise<void>): void;
   /** The document as the persistence layer sees it: a revision that rises on every change, and the project text. */
   documentSource(): ModellingDocumentSource;
   topoRef(bodyId: Id, kind: 'face' | 'edge', index: number): TopoRef | undefined;
@@ -426,6 +433,11 @@ export function createModellingController(options: ModellingOptions): ModellingC
   let disposed = false;
   /** Why the document is held (see hold), or null. While held, every change is refused. */
   let holdReason: string | null = null;
+  /** The deferral set by deferChanges, or null. Changes wait for it; it clears itself when it resolves. */
+  let deferred: Promise<void> | null = null;
+  const waitDeferred = async (): Promise<void> => {
+    while (deferred !== null) await deferred;
+  };
   let cancelRequested = false;
   let committing = false;
   let waiters: (() => void)[] = [];
@@ -943,6 +955,13 @@ export function createModellingController(options: ModellingOptions): ModellingC
       return { release, load: (text: string) => loadDocument(text, true) };
     },
 
+    deferChanges(until) {
+      const pending: Promise<void> = until.then(() => {
+        if (deferred === pending) deferred = null;
+      });
+      deferred = pending;
+    },
+
     async loadProject(text) {
       if (holdReason !== null) return { ok: false, code: 'HELD', message: heldMessage(holdReason) };
       return loadDocument(text, false);
@@ -1099,5 +1118,34 @@ export function createModellingController(options: ModellingOptions): ModellingC
       refreshBusy();
     },
   };
+  // Changes wait for a deferral (deferChanges). Each wrapped method keeps its own behaviour once nothing is deferred.
+  const CHANGES = [
+    'edit',
+    'preview',
+    'commitPreview',
+    'rebuild',
+    'setLengthParameter',
+    'setParameter',
+    'addParameter',
+    'renameParameter',
+    'setParameterExpression',
+    'deleteParameter',
+    'renameFeature',
+    'changeSketchPlane',
+    'setSuppressed',
+    'deleteFeature',
+    'moveFeature',
+    'setRollback',
+    'loadSample',
+    'undo',
+    'redo',
+    'beginInput',
+  ] as const;
+  const fields = controller as unknown as Record<(typeof CHANGES)[number], (...args: unknown[]) => Promise<unknown>>;
+  for (const name of CHANGES) {
+    const run = fields[name].bind(controller);
+    fields[name] = (...args: unknown[]) => (deferred === null ? run(...args) : waitDeferred().then(() => run(...args)));
+  }
+
   return controller;
 }

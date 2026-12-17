@@ -339,13 +339,15 @@ test('every tool draws once on the Front and Right planes', async ({ page }) => 
   }
 });
 
-test('a point placed on a line shows the relation as not kept, in the status bar', async ({ page }) => {
+test('a point placed on a line stores the point-on-curve relation, and says so in the status bar', async ({ page }) => {
+  // P3-12: a point on a line is a relation the schema holds, so it is stored (no longer reported as not kept).
   await openDev(page);
   await page.keyboard.press('p');
   // The sample's bottom edge runs from (0,0) to (60,0). Hover off its midpoint, so the on-curve snap wins over midpoint.
   await hoverAt(page, { x: 20, y: 0.2 });
   await expect.poll(async () => (await view(page))?.snapLabel).toBe('On curve');
   await clickAt(page, { x: 20, y: 0.2 });
-  await expect(page.getByTestId('sketch-notice')).toContainText('Not kept: point on curve');
-  await expect(page.getByTestId('sketch-status')).toContainText('Not kept: point on curve');
+  await expect.poll(async () => (await snapshot(page))?.constraints.some((c) => c.constraint.kind === 'pointOnCurve')).toBe(true);
+  await expect(page.getByTestId('sketch-notice')).toHaveCount(0);
+  await expect(page.getByTestId('sketch-status')).not.toContainText('Not kept');
 });

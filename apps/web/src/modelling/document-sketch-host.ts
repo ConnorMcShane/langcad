@@ -76,6 +76,11 @@ interface Op {
   held: boolean;
   /** A size added or changed. It must reduce the sketch's free ways to move, and must settle, or it is refused with the reason. */
   readonly size?: 'add' | 'edit';
+  /**
+   * The automatic suggestions of an added batch (what the pointer nearly met). The solver's answer may flag one as
+   * redundant or conflicting; it is then dropped, and the sketch is sent again. The ticket is not affected.
+   */
+  suggest?: { ids: Id[]; drop: (id: Id) => void };
   readonly resolve: (o: TicketOutcome) => void;
   readonly settled: Promise<TicketOutcome>;
 }
@@ -256,13 +261,28 @@ export class DocumentSketchHost implements SketchHost {
   }
 
   addEntities(batch: SketchBatch): SubmitResult {
+    if (this.disposed) return { ok: false, error: 'The sketch is closed.' };
     const sized = batch.constraints.some((c) => SIZE_KINDS.has(c.constraint.kind));
     // A size on geometry already in the sketch must remove a way to move; a batch that brings its own geometry is only checked for settling.
     const size: 'add' | 'edit' | false = !sized ? false : batch.entities.length === 0 ? 'add' : 'edit';
-    return this.submit('edit', (m) => validateBatch(m, batch) ?? null, (m) => ({
-      entities: [...m.entities, ...batch.entities],
-      constraints: [...m.constraints, ...batch.constraints],
-    }), false, size);
+    // The batch the operation applies. Dropping a flagged suggestion changes it, and the ticket keeps the rest (one undo step).
+    let kept = batch;
+    const check = (m: SketchModel) => validateBatch(m, kept) ?? null;
+    const error = check(this.current);
+    if (error) return { ok: false, error };
+    const op = this.addOp('edit', check, (m) => ({
+      entities: [...m.entities, ...kept.entities],
+      constraints: [...m.constraints, ...kept.constraints],
+    }), undefined, false, size);
+    if (batch.suggested && batch.suggested.length > 0) {
+      op.suggest = {
+        ids: [...batch.suggested],
+        drop: (id) => {
+          kept = { ...kept, constraints: kept.constraints.filter((c) => c.id !== id), suggested: kept.suggested?.filter((s) => s !== id) };
+        },
+      };
+    }
+    return { ok: true, ticket: { id: op.id, settled: op.settled } satisfies SketchTicket };
   }
 
   setConstruction(ids: readonly Id[], value: boolean): SubmitResult {
@@ -863,6 +883,10 @@ export class DocumentSketchHost implements SketchHost {
       }
     }
 
+    // An automatic suggestion that the solver flags as redundant or conflicting is dropped, and the sketch is sent again
+    // without it. The suggestion was never asked for, so the line it came with stays (one ticket, one undo step).
+    if (this.dropFlaggedSuggestion(want, out, fail)) return;
+
     // A size is refused when it does not settle, or when it adds nothing: its label would be a second way of saying what
     // the sketch already fixes (a copy's width set by its original, for example).
     const sized = want.ops.some((o) => o.size);
@@ -906,6 +930,33 @@ export class DocumentSketchHost implements SketchHost {
       this.lastSent = { model: want.model, ok: true };
       this.touchDisplay();
     }
+  }
+
+  /**
+   * Drops the first suggestion of the wanted operations that the solver flagged, and asks for the sketch again. Returns
+   * true when one was dropped (the caller stops: the sketch is sent again, so the answer is not used yet).
+   */
+  private dropFlaggedSuggestion(want: Want, out: SketchOutput | undefined, fail: { constraintIds: readonly Id[] } | null): boolean {
+    const flagged = new Set<Id>(fail?.constraintIds ?? []);
+    if (out) {
+      for (const id of out.redundant) flagged.add(id);
+      for (const d of out.diagnostics) if (d.code === 'CONFLICT' || d.code === 'REDUNDANT') for (const id of d.constraints) flagged.add(id);
+    }
+    if (flagged.size === 0) return false;
+    for (const op of want.ops) {
+      const s = op.suggest;
+      if (!s) continue;
+      const id = s.ids.find((x) => flagged.has(x));
+      if (id === undefined) continue;
+      s.drop(id);
+      s.ids = s.ids.filter((x) => x !== id);
+      this.lastSent = { model: want.model, ok: false };
+      this.rev++;
+      this.current = this.fold();
+      this.notify();
+      return true;
+    }
+    return false;
   }
 
   /** Settles the operations as accepted, in order. With a solve, the solved coordinates are written into the stored model. */

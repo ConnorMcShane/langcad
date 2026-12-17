@@ -18,6 +18,7 @@ export type SnapKind =
   | 'alignment'
   | 'parallel'
   | 'perpendicular'
+  | 'continuation'
   | 'grid'
   | 'none';
 
@@ -40,7 +41,8 @@ export type ImpliedConstraint =
   | { readonly kind: 'vertical' }
   | { readonly kind: 'parallel'; readonly to: Id }
   | { readonly kind: 'perpendicular'; readonly to: Id }
-  | { readonly kind: 'tangent'; readonly to: Id };
+  | { readonly kind: 'tangent'; readonly to: Id }
+  | { readonly kind: 'collinear'; readonly to: Id };
 
 export interface SnapResult {
   readonly kind: SnapKind;
@@ -98,4 +100,6 @@ export interface SnapQuery {
   readonly settings: SnapSettings;
   /** True while the suppress modifier (Alt) is held. */
   readonly suppressed: boolean;
+  /** True for a tool that draws lines: only those continue the end of a line or an arc. */
+  readonly continuations?: boolean;
 }

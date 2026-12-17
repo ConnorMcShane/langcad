@@ -88,7 +88,11 @@ export const projects = new ProjectController({
   },
   createRepository: async (onNotice) => {
     // The storage fault hook is a test seam: it is not in the production build (import.meta.env.DEV is false there).
-    const wrapRecovery = import.meta.env.DEV ? (await import('./fault-hook')).wrapRecoveryForFaults : undefined;
+    const faults = import.meta.env.DEV ? await import('./fault-hook') : null;
+    const wrapRecovery = faults?.wrapRecoveryForFaults;
+    // The opening delay is a test seam too, so a test can click while the project is still opening.
+    const delay = faults?.openDelayMs() ?? 0;
+    if (delay > 0) await new Promise<void>((resolve) => setTimeout(resolve, delay));
     return createIndexedDbRepository({
       dbName: PROJECT_DATABASE_NAME,
       onNotice,
