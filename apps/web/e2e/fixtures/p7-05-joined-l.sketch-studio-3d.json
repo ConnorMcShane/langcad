@@ -1,0 +1,210 @@
+{
+  "format": "sketch-studio.project",
+  "formatVersion": 1,
+  "schemaVersion": 1,
+  "savedAt": "2026-12-17T00:00:00.000Z",
+  "checksum": "eef51c8b9e4b2194d75dcb04df016522872f2b60a8fad32b275b5992ed01d9b0",
+  "document": {
+    "format": "sketch-studio.document",
+    "schemaVersion": 1,
+    "id": "doc-joined-l",
+    "name": "Joined L",
+    "displayLengthUnit": "mm",
+    "parameters": [],
+    "features": [
+      {
+        "id": "skA",
+        "name": "skA profile",
+        "kind": "sketch",
+        "suppressed": false,
+        "plane": {
+          "kind": "origin",
+          "plane": "XY"
+        },
+        "entities": [
+          {
+            "id": "skAp1",
+            "kind": "point",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "id": "skAp2",
+            "kind": "point",
+            "x": 40,
+            "y": 0
+          },
+          {
+            "id": "skAp3",
+            "kind": "point",
+            "x": 40,
+            "y": 10
+          },
+          {
+            "id": "skAp4",
+            "kind": "point",
+            "x": 0,
+            "y": 10
+          },
+          {
+            "id": "skAe1",
+            "kind": "line",
+            "start": "skAp1",
+            "end": "skAp2"
+          },
+          {
+            "id": "skAe2",
+            "kind": "line",
+            "start": "skAp2",
+            "end": "skAp3"
+          },
+          {
+            "id": "skAe3",
+            "kind": "line",
+            "start": "skAp3",
+            "end": "skAp4"
+          },
+          {
+            "id": "skAe4",
+            "kind": "line",
+            "start": "skAp4",
+            "end": "skAp1"
+          }
+        ],
+        "constraints": []
+      },
+      {
+        "id": "extA",
+        "name": "Extrude extA",
+        "kind": "extrude",
+        "suppressed": false,
+        "profiles": [
+          {
+            "sketchId": "skA",
+            "outer": [
+              "skAe1",
+              "skAe2",
+              "skAe3",
+              "skAe4"
+            ],
+            "holes": []
+          }
+        ],
+        "direction": {
+          "kind": "oneSide",
+          "flip": false
+        },
+        "extent": {
+          "kind": "blind",
+          "distance": {
+            "expr": "10 mm"
+          }
+        },
+        "operation": "newBody"
+      },
+      {
+        "id": "skB",
+        "name": "skB profile",
+        "kind": "sketch",
+        "suppressed": false,
+        "plane": {
+          "kind": "origin",
+          "plane": "XY"
+        },
+        "entities": [
+          {
+            "id": "skBp1",
+            "kind": "point",
+            "x": 0,
+            "y": 10
+          },
+          {
+            "id": "skBp2",
+            "kind": "point",
+            "x": 10,
+            "y": 10
+          },
+          {
+            "id": "skBp3",
+            "kind": "point",
+            "x": 10,
+            "y": 30
+          },
+          {
+            "id": "skBp4",
+            "kind": "point",
+            "x": 0,
+            "y": 30
+          },
+          {
+            "id": "skBe1",
+            "kind": "line",
+            "start": "skBp1",
+            "end": "skBp2"
+          },
+          {
+            "id": "skBe2",
+            "kind": "line",
+            "start": "skBp2",
+            "end": "skBp3"
+          },
+          {
+            "id": "skBe3",
+            "kind": "line",
+            "start": "skBp3",
+            "end": "skBp4"
+          },
+          {
+            "id": "skBe4",
+            "kind": "line",
+            "start": "skBp4",
+            "end": "skBp1"
+          }
+        ],
+        "constraints": []
+      },
+      {
+        "id": "extB",
+        "name": "Extrude extB",
+        "kind": "extrude",
+        "suppressed": false,
+        "profiles": [
+          {
+            "sketchId": "skB",
+            "outer": [
+              "skBe1",
+              "skBe2",
+              "skBe3",
+              "skBe4"
+            ],
+            "holes": []
+          }
+        ],
+        "direction": {
+          "kind": "oneSide",
+          "flip": false
+        },
+        "extent": {
+          "kind": "blind",
+          "distance": {
+            "expr": "10 mm"
+          }
+        },
+        "operation": "join",
+        "target": "extA"
+      }
+    ],
+    "rollbackFeatureId": null,
+    "bodies": [],
+    "configurations": [
+      {
+        "id": "default",
+        "name": "Default",
+        "parameterOverrides": {},
+        "suppressionOverrides": {}
+      }
+    ],
+    "activeConfigurationId": "default",
+    "components": []
+  }
+}
