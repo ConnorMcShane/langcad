@@ -1,4 +1,5 @@
 import { ProjectNotices } from '../projects/ui/ProjectDialogs';
+import { dropFiles } from '../import/import-state';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useStore } from 'zustand';
 import { MODEL_UNIT } from '@cad/config';
@@ -184,7 +185,19 @@ export function ViewportPane() {
   const enabledFilters = Object.values(filter).filter(Boolean).length;
 
   return (
-    <section className="viewport" aria-label="3D viewport">
+    <section
+      className="viewport"
+      aria-label="3D viewport"
+      onDragOver={(e) => {
+        // A file dragged over the view can be dropped here to import it (P7-04).
+        if (Array.from(e.dataTransfer.types).includes('Files')) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes('Files')) return;
+        e.preventDefault();
+        void dropFiles(e.dataTransfer.files);
+      }}
+    >
       <div ref={hostRef} className="viewport-host" />
       <SketchBox />
       <MeasureHint />

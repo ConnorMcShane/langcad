@@ -9,6 +9,7 @@ import type { CombineOp } from '../modelling/combine-forms';
 import type { IconName } from '../ui/Icon';
 import { startSketch } from './start-sketch';
 import { toggleMeasure } from '../measure/measure-controller';
+import { pickImportFile } from '../import/import-state';
 
 /** What the toolbar knows that decides whether a tool is off. */
 export interface PartToolState {
@@ -154,6 +155,22 @@ function featureTool(kind: DialogKind, text: string, help: string, keywords: rea
   };
 }
 
+/** Imports a STEP, STL or 3MF file as an Import feature. Opens the file picker; a drop on the view does the same. */
+function importTool(): PartTool {
+  return {
+    id: 'import',
+    label: 'Import a file',
+    text: 'Import',
+    icon: 'body',
+    group: 'features',
+    testId: 'new-import',
+    keywords: ['STEP', 'STP', 'STL', '3MF', 'file', 'mesh', 'bring in', 'load', 'drop', 'open file', 'part file', 'cad file'],
+    help: 'Bring a STEP, STL or 3MF file into this part as a body. A file dropped on the view does the same.',
+    disabled: (s) => s.locked || s.busy,
+    run: () => pickImportFile({ kind: 'add' }),
+  };
+}
+
 /** Every part tool, in toolbar order. Tools that are not available in this build are left out. */
 export function partTools(): readonly PartTool[] {
   const undo = commandById(appCommands, 'edit.undo');
@@ -215,6 +232,7 @@ export function partTools(): readonly PartTool[] {
     featureTool('extrude', 'Extrude', 'Extrude a closed sketch region into a body, or add it to one.', ['cut', 'boss', 'pad', 'push', 'pull', 'solid', 'prism']),
     featureTool('revolve', 'Revolve', 'Turn a closed sketch region around a line of its sketch.', ['lathe', 'spin', 'turn', 'rotate', 'axis']),
     featureTool('hole', 'Hole', 'Drill holes at sketch points: simple, counterbored or countersunk, from a screw size or a diameter.', ['drill', 'bore', 'counterbore', 'countersink', 'tap', 'screw']),
+    importTool(),
     patternTool(),
     mirrorTool(),
     combineTool(),

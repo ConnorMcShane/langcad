@@ -31,5 +31,16 @@ export async function evalImport(f: ImportFeature, ctx: EvalContext): Promise<Ou
     sewn: r.sewn !== false,
     ...(r.parts ? { parts: r.parts } : {}),
   };
-  return { state: { state: 'ok' }, out: outputOf([body]) };
+  return { state: { state: 'ok', summary: summaryOf(body) }, out: outputOf([body]) };
+}
+
+/** What the tree says about an imported body: its solids and their names, or why it cannot be cut or combined. */
+export function summaryOf(body: BodyState): string {
+  if (body.sewn === false) {
+    return 'A mesh that is not a closed solid. It is shown and measured by its box, and it cannot be cut, combined or filleted.';
+  }
+  const solids = body.solids ?? 1;
+  const names = (body.parts ?? []).map((p) => p.name).filter((n) => n.length > 0);
+  const noun = solids === 1 ? 'solid' : 'solids';
+  return names.length > 0 ? `${solids} ${noun}: ${names.join(', ')}` : `${solids} ${noun}`;
 }

@@ -135,6 +135,22 @@ describe('export and import: a project with imports carries its files', () => {
     expect(r).toMatchObject({ ok: false, error: { code: 'MALFORMED' } });
   });
 
+  it('exports unsaved text with imports as version 2, for a download of the open model', async () => {
+    const h = createMemoryRepository();
+    const sha = sha256HexBytes(FILE);
+    const id = await projectWithImport(h, sha, FILE.byteLength);
+    const { token } = await writerFor(h, id);
+    await h.repository.storeFile(token, FILE);
+    const unsaved = serializeProject(withImport(emptyDocument(id, 'Part'), sha, FILE.byteLength), '2026-01-05T00:00:00.000Z');
+    const out = await h.repository.exportText(unsaved);
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(JSON.parse(out.value).formatVersion).toBe(2);
+    expect(JSON.parse(out.value).blobs).toHaveLength(1);
+    const plain = serializeProject(emptyDocument(id, 'Plain'), '2026-01-05T00:00:00.000Z');
+    expect((await h.repository.exportText(plain))).toEqual({ ok: true, value: plain });
+  });
+
   it('a plain text over the project limit is refused as too large, before it is read', async () => {
     const r = readProjectText('x'.repeat(MAX_PROJECT_BYTES + 1));
     expect(r).toMatchObject({ ok: false, error: { code: 'TOO_LARGE' } });

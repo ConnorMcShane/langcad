@@ -149,7 +149,7 @@ export function featureStatus(doc: ModelDocument, feature: Feature, state: Featu
   if (state === undefined) return { tone: 'pending', label: 'Waiting to rebuild' };
   switch (state.state) {
     case 'ok':
-      return { tone: 'ok', label: 'Built' };
+      return state.summary ? { tone: 'ok', label: 'Built', detail: state.summary } : { tone: 'ok', label: 'Built' };
     case 'suppressed':
       return { tone: 'muted', label: 'Suppressed', detail: 'Skipped in the model. Its body passes through unchanged.' };
     case 'rolledBack':

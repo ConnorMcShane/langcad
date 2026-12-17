@@ -19,6 +19,7 @@ import { ToolButton } from '../../ui/ToolButton';
 import { ContextMenu, type ContextMenuItem } from '../../ui/ContextMenu';
 import { regionsStore, workspaceHover } from '../../sketch-regions';
 import { offerListPick, openFeatureDialog, openPlaneDialog, pickKindOf } from '../dialogs/dialog-session';
+import { pickImportFile } from '../../import/import-state';
 import { planeVisibility } from '../../modelling/plane-visibility';
 import type { DialogKind } from '../../modelling/feature-forms';
 import type { OpResult } from '../../modelling/modelling-controller';
@@ -409,6 +410,11 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                       {(dialogKindOf(row.kind) || row.kind === 'sketch' || row.kind === 'referencePlane') && !locked ? (
                         <ToolButton label={`Edit ${row.name}`} onActivate={() => edit(feature)} className="row-action" testId={`edit-${row.id}`}>
                           <Icon name="sliders" size={13} />
+                        </ToolButton>
+                      ) : null}
+                      {feature.kind === 'import' && !locked ? (
+                        <ToolButton label={`Replace the file of ${row.name}`} onActivate={() => pickImportFile({ kind: 'replace', featureId: feature.id })} className="row-action" testId={`replace-file-${row.id}`}>
+                          <Icon name="body" size={13} />
                         </ToolButton>
                       ) : null}
                       <ToolButton

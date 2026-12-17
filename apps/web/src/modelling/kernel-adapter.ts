@@ -10,7 +10,7 @@
 // Everything else maps one to one. History and creation labels pass through unchanged. Errors pass through
 // unchanged, so the document layer recognises them by name and code.
 
-import type { KernelClient, KernelOp as WireOp, PlanarProfile, ProfileLoop, ProfileSegment, TessellationResult, Vec3 as WireVec3 } from '@cad/kernel';
+import type { ImportProgress, KernelClient, KernelOp as WireOp, PlanarProfile, ProfileLoop, ProfileSegment, TessellationResult, Vec3 as WireVec3 } from '@cad/kernel';
 import type {
   GeometryKernel,
   KernelCapabilities,
@@ -37,9 +37,21 @@ export interface CallOptions {
 export class KernelGeometry implements GeometryKernel {
   readonly capabilities = CAPABILITIES;
   readonly #client: KernelClient;
+  readonly #importListeners = new Set<(progress: ImportProgress | null) => void>();
 
   constructor(client: KernelClient) {
     this.#client = client;
+  }
+
+  /**
+   * Told each phase of an import while one runs (reading, faces, sewing, checking, describing), and null when it ends.
+   * Returns the unsubscribe function.
+   */
+  subscribeImportProgress(listener: (progress: ImportProgress | null) => void): () => void {
+    this.#importListeners.add(listener);
+    return () => {
+      this.#importListeners.delete(listener);
+    };
   }
 
   /** The current worker's session id. It changes when the worker is replaced, and every earlier token is then stale. */
@@ -99,8 +111,26 @@ export class KernelGeometry implements GeometryKernel {
         return this.#client.run({ op: 'unify' }, [...inputs], callOptions);
       case 'transform':
         return this.#client.run({ op: 'transform', matrix: [...op.matrix] }, [...inputs], callOptions);
+      case 'import':
+        return this.#importFile(op, callOptions);
     }
     throw new Error(`unsupported operation ${(op as { op: string }).op}`);
+  }
+
+  /**
+   * Reads one imported file in the worker. Progress goes to the listeners; a cancel (the signal) stops it at the next
+   * phase. The listeners get null when the read ends, whatever its outcome.
+   */
+  async #importFile(op: { readonly format: 'step' | 'stl' | '3mf'; readonly units: 'mm' | 'cm' | 'm' | 'in'; readonly bytes: Uint8Array }, callOptions: CallOptions): Promise<KernelResult> {
+    const listeners = this.#importListeners;
+    const onProgress = (progress: ImportProgress): void => {
+      for (const l of [...listeners]) l(progress);
+    };
+    try {
+      return await this.#client.importFile({ format: op.format, units: op.units, bytes: op.bytes }, { ...callOptions, onProgress });
+    } finally {
+      for (const l of [...listeners]) l(null);
+    }
   }
 
   /**

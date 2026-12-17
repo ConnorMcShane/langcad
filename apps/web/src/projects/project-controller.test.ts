@@ -495,7 +495,7 @@ describe('download and import', () => {
     const t = tab(shared);
     await t.controller.start();
     await edit(t, 'Bracket: v2');
-    t.controller.downloadFile();
+    await t.controller.downloadFile();
     const [file] = shared.downloads;
     expect(file?.filename).toBe('Bracket- v2.sketch-studio-3d.json');
     await t.controller.importFile(file!.text);

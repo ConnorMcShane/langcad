@@ -103,6 +103,11 @@ export interface ProjectRepository {
   delete(token: WriteToken): Promise<Outcome<void>>;
   /** Exports a project. A project with imports carries the imported files' bytes (format version 2). */
   exportFile(id: string): Promise<Outcome<ExportedFile>>;
+  /**
+   * The export text for a project text: the text itself when there are no imports, otherwise the same text with the
+   * imported files' bytes (format version 2). Use it for a download of the open model, which may be unsaved.
+   */
+  exportText(text: string): Promise<Outcome<string>>;
   /** Imports a project file. Its imported files are written to the file store first, each checked by hash. */
   importFile(text: string, options?: { readonly name?: string }): Promise<Outcome<ProjectSummaryInfo>>;
   /**
@@ -699,28 +704,37 @@ export class StoreProjectRepository implements ProjectRepository {
     return attempt(async () => {
       const rec = await this.opts.projects.loadProject(id);
       if (!rec) throw new PersistenceError('NOT_FOUND', `no project with id ${id}`);
-      const readable = readProjectText(rec.text, this.maxBytes);
-      if (!readable.ok) throw readable.error;
-      const filename = `${safeFileStem(rec.name)}${PROJECT_FILE_EXTENSION}`;
-      const sources = importSourceHashes(readable.value.document);
-      // No imports: the file is the stored text, exactly as before.
-      if (sources.length === 0) return { filename, text: rec.text };
-      const blobs: ExportBlob[] = [];
-      let total = 0;
-      for (const sha256 of sources) {
-        const bytes = await this.opts.projects.getBlob(sha256);
-        if (!bytes) {
-          throw new PersistenceError('NOT_FOUND', `an imported file of this project (${sha256.slice(0, 12)}) is not in this browser's file store, so the project cannot be exported. Import that file again.`);
-        }
-        total += bytes.byteLength;
-        if (total > MAX_EXPORT_BLOB_BYTES) throw new PersistenceError('TOO_LARGE', `the imported files total ${total} bytes, over the ${MAX_EXPORT_BLOB_BYTES} byte limit`);
-        blobs.push({ sha256, bytes });
-      }
-      const text = serializeProjectFile(readable.value.document, readable.value.savedAt ?? rec.updatedAt, blobs);
-      const size = utf8ByteLength(text);
-      if (size > MAX_EXPORT_FILE_BYTES) throw new PersistenceError('TOO_LARGE', `the exported file is ${size} bytes, over the ${MAX_EXPORT_FILE_BYTES} byte limit`);
-      return { filename, text };
+      const text = await this.exportTextOrThrow(rec.text);
+      return { filename: `${safeFileStem(rec.name)}${PROJECT_FILE_EXTENSION}`, text };
     });
+  }
+
+  async exportText(text: string): Promise<Outcome<string>> {
+    return attempt(() => this.exportTextOrThrow(text));
+  }
+
+  /** Builds the export text, or throws the reason in words. */
+  private async exportTextOrThrow(text: string): Promise<string> {
+    const readable = readProjectText(text, this.maxBytes);
+    if (!readable.ok) throw readable.error;
+    const sources = importSourceHashes(readable.value.document);
+    // No imports: the file is the text, exactly as before.
+    if (sources.length === 0) return text;
+    const blobs: ExportBlob[] = [];
+    let total = 0;
+    for (const sha256 of sources) {
+      const bytes = await this.opts.projects.getBlob(sha256);
+      if (!bytes) {
+        throw new PersistenceError('NOT_FOUND', `an imported file of this project (${sha256.slice(0, 12)}) is not in this browser's file store, so the project cannot be exported. Import that file again.`);
+      }
+      total += bytes.byteLength;
+      if (total > MAX_EXPORT_BLOB_BYTES) throw new PersistenceError('TOO_LARGE', `the imported files total ${total} bytes, over the ${MAX_EXPORT_BLOB_BYTES} byte limit`);
+      blobs.push({ sha256, bytes });
+    }
+    const out = serializeProjectFile(readable.value.document, readable.value.savedAt ?? this.opts.now(), blobs);
+    const size = utf8ByteLength(out);
+    if (size > MAX_EXPORT_FILE_BYTES) throw new PersistenceError('TOO_LARGE', `the exported file is ${size} bytes, over the ${MAX_EXPORT_FILE_BYTES} byte limit`);
+    return out;
   }
 
   async storeFile(token: WriteToken, bytes: Uint8Array): Promise<Outcome<StoredFile>> {

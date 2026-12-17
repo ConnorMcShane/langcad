@@ -2,7 +2,7 @@
 // Browser pieces only: IndexedDB, Web Locks, localStorage, the download link and the page's lifecycle events.
 import { CURRENT_PROJECT_STORAGE_KEY, PROJECT_DATABASE_NAME, STORAGE_PREFIX } from '@cad/config';
 import { bindPageLifecycle, browserStorageManager, browserWriterLocks, createIndexedDbRepository, systemClock } from '@cad/persistence';
-import { modelling } from '../modelling/runtime';
+import { attachImportBlobStore, modelling } from '../modelling/runtime';
 import { ProjectController } from './project-controller';
 import { sketchMode } from '../sketch-mode';
 
@@ -103,6 +103,9 @@ export const projects = new ProjectController({
   download,
   bindLifecycle: (controller) => bindPageLifecycle(controller, document, window),
 });
+
+/** Imported files are kept in the project's file store. Attached here, once the project layer exists. */
+attachImportBlobStore(projects.importBlobStore());
 
 // The status words follow the sketch: a changed sketch open means the plain word "Saved" is not shown.
 sketchMode.subscribe(() => projects.refreshStatus());

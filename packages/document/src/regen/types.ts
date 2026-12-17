@@ -53,7 +53,8 @@ export interface RefIssue {
 }
 
 export type FeatureState =
-  | { readonly state: 'ok' }
+  /** `summary`: a sentence about the result for the tree, when the feature has one (an import's solids). */
+  | { readonly state: 'ok'; readonly summary?: string }
   | {
       readonly state: 'error';
       readonly code: string;

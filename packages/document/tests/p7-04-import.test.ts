@@ -70,7 +70,7 @@ describe('Import: STEP with names, colours and inches', () => {
     const store = blobStore([step]);
     const doc = docWith([importFeature('imp', 'parts.step', 'step', 'mm', step)]);
     const r = await run(newRegen(), doc, store.source);
-    expect(r.current.features.get('imp')).toEqual({ state: 'ok' });
+    expect(r.current.features.get('imp')).toEqual({ state: 'ok', summary: '2 solids: Block, Pin' });
     const body = r.current.bodies.get('imp')!;
     expect(body.parts?.map((p) => p.name)).toEqual(['Block', 'Pin']);
     expect(body.solids).toBe(2);
@@ -136,7 +136,7 @@ describe('Import: a mesh that does not close', () => {
     ]);
     const r = await run(newRegen(), doc, store.source);
     expect(r.current.bodies.get('open')?.sewn).toBe(false);
-    expect(r.current.features.get('open')).toEqual({ state: 'ok' });
+    expect(r.current.features.get('open')).toMatchObject({ state: 'ok', summary: expect.stringContaining('not a closed solid') });
     const cut = r.current.features.get('cut');
     expect(cut).toMatchObject({ state: 'error', code: 'UNSEWN_MESH' });
     expect((cut as { message: string }).message).toMatch(/needs a closed solid.*can be shown and measured by its box/);
@@ -167,7 +167,7 @@ describe('Import: sewn meshes behave as solids', () => {
       { id: 'u', kind: 'boolean', name: 'Union', suppressed: false, op: 'union', target: 'a', tools: ['b'] } as BooleanFeature,
     ]);
     const r = await run(newRegen(), doc, store.source);
-    expect(r.current.features.get('u')).toEqual({ state: 'ok' });
+    expect(r.current.features.get('u')).toMatchObject({ state: 'ok' });
     const body = r.current.bodies.get('a')!;
     // The result of a boolean is a solid: it carries no mesh flag, so it is not marked unsewn.
     expect(body.sewn).not.toBe(false);

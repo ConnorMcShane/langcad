@@ -58,6 +58,8 @@ export interface RegeneratorDeps {
   readonly solver: SketchSolver;
   /** Maximum number of cached feature results. Older results are evicted and their tokens freed. */
   readonly cacheLimit?: number;
+  /** The stored bytes of imported files, for every regeneration of this engine. A regeneration's own option overrides it. */
+  readonly blobs?: BlobSource;
 }
 
 /** One feature's result. `tokens` are the kernel tokens its bodies hold. */
@@ -159,6 +161,7 @@ function valueSignature(v: Value | undefined): unknown {
 export class Regenerator {
   private readonly kernel: GeometryKernel;
   private readonly solver: SketchSolver;
+  private readonly blobs: BlobSource | undefined;
   private readonly ledger = new TokenLedger();
   private readonly cache: LruCache<string, Entry>;
   private prevDefs = new Map<string, string>();
@@ -183,6 +186,7 @@ export class Regenerator {
     this.kernel = deps.kernel;
     this.solver = deps.solver;
     this.cache = new LruCache<string, Entry>(deps.cacheLimit ?? DEFAULT_CACHE_LIMIT, (e) => this.ledger.release(e.tokens));
+    this.blobs = deps.blobs;
   }
 
   /** Feature results currently cached. */
@@ -409,7 +413,7 @@ export class Regenerator {
         entry = this.cache.get(cacheKey)!;
         reused++;
       } else {
-        const fresh = await this.evaluate(f, cacheKey, session, doc, graph, entries, pv, isCurrent, counters, resolve, options.blobs ?? NO_BLOBS);
+        const fresh = await this.evaluate(f, cacheKey, session, doc, graph, entries, pv, isCurrent, counters, resolve, options.blobs ?? this.blobs ?? NO_BLOBS);
         entry = volatileInput || isTransient(fresh.state) ? { ...fresh, volatile: true } : fresh;
         recomputed.push(id);
         if (!entry.volatile) this.remember(cacheKey, entry);
