@@ -49,7 +49,9 @@ export class MirrorTool extends BaseTool {
     this.picks = [];
     this.axisStage = false;
     this.hover = null;
-    return { commit: { kind: 'add', batch: result.batch }, error: null };
+    // A mirror is one operation: once it is in, the tool closes, so the next press grabs and drags geometry instead of
+    // picking more for a mirror. Escape before the axis leaves it the same way.
+    return { commit: { kind: 'add', batch: result.batch }, error: null, cancelled: true };
   }
 
   protected override enter(): ToolResult {
@@ -74,13 +76,15 @@ export class MirrorTool extends BaseTool {
   override preview(): SketchPreview {
     const highlights = this.picks;
     if (!this.axisStage || this.hover === null || this.cursor === null) return { ...EMPTY_PREVIEW, highlights };
+    // Every preview id is unique within the preview: a shared id would put all the copied points on one place.
+    let n = 0;
     const result = planMirror({
       sketch: this.ctx.sketch(),
       entities: this.entities(),
       constraints: this.ctx.constraints?.() ?? [],
       picks: this.picks,
       axis: this.hover,
-      ids: { next: (prefix: string) => `preview-${prefix}` },
+      ids: { next: (prefix: string) => `preview-${prefix}${++n}` },
     });
     if ('error' in result) return { ...EMPTY_PREVIEW, highlights };
     return { ...EMPTY_PREVIEW, curves: [...result.curves], points: [...result.points], highlights };

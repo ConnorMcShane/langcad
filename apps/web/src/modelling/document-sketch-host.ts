@@ -71,6 +71,8 @@ interface Op {
   readonly restore?: () => void;
   /** The release of a drag. Unless it solves, the sketch stays as it was before the drag, and says so. */
   readonly drag?: boolean;
+  /** A size added or changed. It must reduce the sketch's free ways to move, and must settle, or it is refused with the reason. */
+  readonly size?: 'add' | 'edit';
   readonly resolve: (o: TicketOutcome) => void;
   readonly settled: Promise<TicketOutcome>;
 }
@@ -124,6 +126,9 @@ function failureOf(fe: { state: string; message?: string; code?: string }): { co
   if (fe.state === 'unsupported') return { code: 'UNSUPPORTED', message: 'The sketch uses a relation this version cannot solve.', constraintIds: [] };
   return { code: 'BLOCKED', message: 'The sketch cannot be solved until the problem it depends on is fixed.', constraintIds: [] };
 }
+
+/** The constraint kinds that are sizes (labelled values). A size is checked when it is added or changed. */
+const SIZE_KINDS = new Set<string>(['distance', 'horizontalDistance', 'verticalDistance', 'distanceToLine', 'distanceBetweenLines', 'angle', 'radius', 'diameter']);
 
 export class DocumentSketchHost implements SketchHost {
   private confirmed: SketchModel;
@@ -231,10 +236,13 @@ export class DocumentSketchHost implements SketchHost {
   }
 
   addEntities(batch: SketchBatch): SubmitResult {
+    const sized = batch.constraints.some((c) => SIZE_KINDS.has(c.constraint.kind));
+    // A size on geometry already in the sketch must remove a way to move; a batch that brings its own geometry is only checked for settling.
+    const size: 'add' | 'edit' | false = !sized ? false : batch.entities.length === 0 ? 'add' : 'edit';
     return this.submit('edit', (m) => validateBatch(m, batch) ?? null, (m) => ({
       entities: [...m.entities, ...batch.entities],
       constraints: [...m.constraints, ...batch.constraints],
-    }));
+    }), false, size);
   }
 
   setConstruction(ids: readonly Id[], value: boolean): SubmitResult {
@@ -300,6 +308,8 @@ export class DocumentSketchHost implements SketchHost {
           }),
         };
       },
+      false,
+      'edit',
     );
   }
 
@@ -551,20 +561,20 @@ export class DocumentSketchHost implements SketchHost {
     return this.history.length > 0 || this.confirmed !== this.initialModel;
   }
 
-  private submit(kind: 'edit', check: (m: SketchModel) => string | null, apply: (m: SketchModel) => SketchModel, drag = false): SubmitResult {
+  private submit(kind: 'edit', check: (m: SketchModel) => string | null, apply: (m: SketchModel) => SketchModel, drag = false, size: 'add' | 'edit' | false = false): SubmitResult {
     if (this.disposed) return { ok: false, error: 'The sketch is closed.' };
     const error = check(this.current);
     if (error) return { ok: false, error };
-    const op = this.addOp(kind, check, apply, undefined, drag);
+    const op = this.addOp(kind, check, apply, undefined, drag, size);
     return { ok: true, ticket: { id: op.id, settled: op.settled } satisfies SketchTicket };
   }
 
-  private addOp(kind: Op['kind'], check: (m: SketchModel) => string | null, apply: (m: SketchModel) => SketchModel, restore?: () => void, drag = false): Op {
+  private addOp(kind: Op['kind'], check: (m: SketchModel) => string | null, apply: (m: SketchModel) => SketchModel, restore?: () => void, drag = false, size: 'add' | 'edit' | false = false): Op {
     let resolve!: (o: TicketOutcome) => void;
     const settled = new Promise<TicketOutcome>((r) => {
       resolve = r;
     });
-    const op: Op = { id: this.nextTicket++, kind, check, apply, resolve, settled, ...(restore ? { restore } : {}), ...(drag ? { drag } : {}) };
+    const op: Op = { id: this.nextTicket++, kind, check, apply, resolve, settled, ...(restore ? { restore } : {}), ...(drag ? { drag } : {}), ...(size ? { size } : {}) };
     this.pending.push(op);
     this.touch();
     return op;
@@ -665,6 +675,16 @@ export class DocumentSketchHost implements SketchHost {
       }
     }
 
+    // A pinned point that the solve leaves short of the pointer (the sketch holds it elsewhere, and the solve settles on
+    // another valid pose) is treated as a failed pin: the frame is sent again unpinned, as above.
+    if (want.drag && want.pinned && !fail && out && this.drag?.kind === 'point') {
+      // The pinned position is the one this frame was sent with (the grabbed point's place in the wanted model).
+      const pinned = want.model.entities.find((e) => e.id === this.drag?.id);
+      const at = out.points[this.drag.id];
+      if (pinned?.kind === 'point' && (!at || Math.hypot(at.x - pinned.x, at.y - pinned.y) > 0.01)) {
+        fail = { code: 'PIN', message: 'the pinned point was not held at the pointer', constraintIds: [] };
+      }
+    }
     if (want.drag && want.pinned && fail) {
       // The pins conflict with the sketch here (a constrained point cannot be at the pointer). The same pointer is sent
       // again without them, and the solve decides where the point goes, as it did before pins.
@@ -680,10 +700,19 @@ export class DocumentSketchHost implements SketchHost {
       return;
     }
 
+    // A size is refused when it does not settle, or when it adds nothing: its label would be a second way of saying what
+    // the sketch already fixes (a copy's width set by its original, for example).
+    const sized = want.ops.some((o) => o.size);
+    if (!fail && out && want.ops.some((o) => o.size === 'add') && this.states.dof !== null) {
+      const after = statesFromSolve(out, want.model.entities).dof;
+      if (after !== null && after >= this.states.dof) {
+        fail = { code: 'SIZE_REDUNDANT', message: 'the sketch already fixes that: its other sizes and relations (a mirror included) set it.', constraintIds: [] };
+      }
+    }
     // A drag release that does not solve is undone: the sketch goes back to the last solved state, and says it could not move.
     const dragged = want.ops.some((o) => o.drag);
     if (fail) {
-      if (NOT_DECIDED_CODES.has(fail.code) && !dragged) {
+      if (NOT_DECIDED_CODES.has(fail.code) && !dragged && !sized) {
         // The solver could not decide: the edits stand as typed, nothing is proved, and the status says so.
         this.accept(want.ops, null);
         this.states = { ...this.states, status: undecidedStatus(fail.code), diagnostics: [{ severity: 'warning', message: fail.message, constraintIds: [], entityIds: [] }], points: null, radii: null };
@@ -698,7 +727,7 @@ export class DocumentSketchHost implements SketchHost {
         this.pending = this.pending.filter((o) => o !== newest);
         newest.restore?.();
         const reason = NOT_DECIDED_CODES.has(fail.code) ? 'the solver did not settle there.' : fail.message;
-        newest.resolve({ status: 'rejected', error: newest.drag ? `Could not move there: ${reason}` : reason });
+        newest.resolve({ status: 'rejected', error: newest.drag ? `Could not move there: ${reason}` : newest.size ? `That size cannot be set: ${reason}` : reason });
       }
       this.current = this.fold();
       // Another pass is needed only when an edit was removed. Without one the same model would be sent again and refused again,

@@ -131,9 +131,10 @@ test('Mirror (Shift+M): a rectangle is copied across a line with real clicks; th
 
   // The copy: the corners reflected across x = 0.
   await expect.poll(async () => pointsNear(page, [{ x: -10, y: 0 }, { x: -20, y: 0 }, { x: -20, y: 10 }, { x: -10, y: 10 }])).toBe(true);
-  // The square's eight corner points (its sides do not share points) are each symmetric to a copy; the joins are copied too.
+  // The square's eight corner points are each symmetric to a copy. The original's four joins stay as they are; the copy's
+  // joins are not copied, because the symmetric pairs already fix each copied corner (a join there would be redundant).
   await expect.poll(() => relationCount(page, 'symmetric')).toBe(8);
-  await expect.poll(() => relationCount(page, 'coincident')).toBe(8);
+  await expect.poll(() => relationCount(page, 'coincident')).toBe(4);
   await expect(page.getByTestId('sketch-status')).toContainText('ways to move');
   await expect(page.getByTestId('sketch-status')).not.toContainText('Not solved');
   await page.screenshot({ path: '/private/tmp/claude-501/s/468759476169/scratchpad/p308/shots/mirror-dark-1280.png' });

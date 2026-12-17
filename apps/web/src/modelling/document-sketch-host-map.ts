@@ -173,9 +173,12 @@ export function withSolvedFrame(model: SketchModel, points: Readonly<Record<Id, 
  */
 export function dragPreviewModel(model: SketchModel, g: DragGrab): SketchModel {
   const moved = moveModel(model, g);
-  // A point is not pinned: its constraints decide where it can go, and a pin at the pointer would break them (a corner
-  // dragged off its vertical side would drag the side with it). A line is pinned at both ends, which keeps its own angle.
-  const movedIds: Id[] = g.kind === 'line' ? Object.keys(g.starts) : [];
+  // A line is pinned at both ends, which keeps its own angle. A point is not pinned, except one that a symmetric relation
+  // ties to a copy: without the pin the solve settles at another valid pose (the mirror axis is free, so the copy moves
+  // instead of the point). A pin that the sketch cannot hold is not kept: the host sends the same pointer again without pins.
+  // A pin on a free corner would drag its side with it, so the others are not pinned.
+  const mirrored = g.kind === 'point' && model.constraints.some((c) => c.enabled && c.constraint.kind === 'symmetric' && (c.constraint.a.entity === g.id || c.constraint.b.entity === g.id));
+  const movedIds: Id[] = g.kind === 'line' ? Object.keys(g.starts) : mirrored ? [g.id] : [];
   const pins: SketchConstraint[] = movedIds.map((id) => ({ id: `drag:point:${id}`, enabled: true, constraint: { kind: 'fixed', point: { entity: id, point: 'self' } } }));
   if (g.kind === 'circle' && g.centreId !== undefined) {
     const circle = moved.entities.find((e) => e.id === g.id);

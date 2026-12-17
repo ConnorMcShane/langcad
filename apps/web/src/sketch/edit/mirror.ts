@@ -28,6 +28,8 @@ export interface MirrorPlan {
 }
 
 const EPS = 1e-6;
+/** A point this close to the axis (mm) is on it: its copy is the point itself, joined, not a symmetric pair. */
+const AXIS_EPS = 0.01;
 
 /** The point mirrored across the line through a and b. */
 export function reflectAcross(p: Vec2, a: Vec2, b: Vec2): Vec2 {
@@ -79,7 +81,7 @@ export function planMirror(input: MirrorInput): MirrorPlan | { error: string } {
     copyAt.set(cid, m);
     const construction = e.construction === true ? { construction: true } : {};
     entities.push({ id: cid, kind: 'point', x: m.x, y: m.y, ...construction });
-    if (Math.hypot(m.x - p.x, m.y - p.y) < EPS) {
+    if (Math.hypot(m.x - p.x, m.y - p.y) < AXIS_EPS) {
       // On the axis: the copy is the original.
       relate({ kind: 'coincident', a: { entity: pid, point: 'self' }, b: { entity: cid, point: 'self' } });
     } else {
@@ -126,13 +128,8 @@ export function planMirror(input: MirrorInput): MirrorPlan | { error: string } {
     }
   }
 
-  // A joint between two copied points is a joint between their copies (a square's corners stay joined).
-  for (const c of input.constraints) {
-    if (!c.enabled || c.constraint.kind !== 'coincident') continue;
-    const a = copyOf.get(c.constraint.a.entity);
-    const b = copyOf.get(c.constraint.b.entity);
-    if (a && b) relate({ kind: 'coincident', a: { entity: a, point: 'self' }, b: { entity: b, point: 'self' } });
-  }
+  // A joint between two copied points is NOT copied: each copy is already fixed by its symmetric relation to a point the
+  // original joint holds, so a copied joint would be a redundant relation (the solver counts it as one).
 
   return { batch: { entities, constraints, deferred: [] }, curves, points };
 }

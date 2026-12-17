@@ -606,7 +606,9 @@ export class SketchSession {
     const v = this.view();
     const hud = v.hud ? v.hud.fields.map((f) => `${f.label}=${f.text}${f.active ? '*' : ''}`).join(',') : '';
     const box = v.valueBox ? `${v.valueBox.id}:${v.valueBox.error ?? ''}:${v.valueBox.text}` : '';
-    return [v.mode, v.stage, v.hint, v.error ?? '', hud, v.selection.join(','), v.dragging, v.snapLabel, v.hover ?? '', v.status, v.notice ?? '', box].join('|');
+    // The preview is part of the view: a tool that previews what its pointer is over (Mirror's copy on the axis) redraws when it changes.
+    const preview = JSON.stringify(v.preview);
+    return [v.mode, v.stage, v.hint, v.error ?? '', hud, v.selection.join(','), v.dragging, v.snapLabel, v.hover ?? '', v.status, v.notice ?? '', box, preview].join('|');
   }
 }
 

@@ -66,13 +66,12 @@ describe('planMirror', () => {
     expect(syms[0]).toMatchObject({ kind: 'symmetric', a: { entity: 'b0', point: 'self' }, about: 'axis' });
   });
 
-  it('a joint between two copied points is copied as a joint between the copies: a corner shared by two picked lines stays one corner', () => {
-    // Two lines whose ends are separate points, joined by a coincident relation (as the rectangle tool makes them).
+  it('a joint between two copied points is not copied: the copies are already joined through their symmetric pairs, and a copied joint would be redundant', () => {
     const entities = [...scene(), P('ja', 2, 0), P('jb', 2, 0), L('ja1', 'ja', 'b1'), L('jb1', 'jb', 'b3')];
     const joins: SketchConstraint[] = [{ id: 'kj', enabled: true, constraint: { kind: 'coincident', a: { entity: 'ja', point: 'self' }, b: { entity: 'jb', point: 'self' } } }];
     const { batch } = plan(entities, ['ja1', 'jb1'], 'axis', joins);
-    const copyJoins = batch.constraints.filter((c) => c.constraint.kind === 'coincident');
-    expect(copyJoins).toHaveLength(1);
+    expect(batch.constraints.filter((c) => c.constraint.kind === 'coincident')).toHaveLength(0);
+    expect(batch.constraints.filter((c) => c.constraint.kind === 'symmetric')).toHaveLength(4);
   });
 
   it('a point on the axis is joined to its copy, not made symmetric (its copy is itself)', () => {
