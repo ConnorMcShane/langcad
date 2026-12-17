@@ -81,7 +81,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Click a region to extrude it | live | R2 | |
 | Sketch on a face of the solid | live | R4 | |
 | Sketch planes at a distance from a plane or face | live | R5 | |
-| Angled sketch planes | building | R5 | |
+| Angled sketch planes | live | R5 | |
 | Copy edges of the solid into a sketch | planned | R4 | |
 
 ### Sketch shapes
