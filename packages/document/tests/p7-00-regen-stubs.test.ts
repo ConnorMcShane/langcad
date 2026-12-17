@@ -23,12 +23,11 @@ const example = (id: string): Feature => newKindFeatures().find((f) => f.id === 
 
 const SAMPLE_OK = ['s1', 'f2', 'f3', 's4', 'f5', 'f6'];
 
+// Split, delete part and extrude to a plane are built in P7-01 and have their own tests (p7-01-*.test.ts).
 describe('P7-00 regeneration stubs: each kind fails as not built yet, in its own feature only', () => {
   const cases: [string, Feature, string][] = [
-    ['split', example('f7'), 'Split is not built yet.'],
     ['helix', example('f8'), 'Helix is not built yet.'],
     ['thread', example('f11'), 'Thread is not built yet.'],
-    ['delete body', { id: 'd1', name: 'Delete body 1', kind: 'deleteBody', suppressed: false, bodies: ['f5'] }, 'Delete body is not built yet.'],
     ['import', example('f13'), 'Import is not built yet.'],
     [
       'loft',
@@ -51,7 +50,6 @@ describe('P7-00 regeneration stubs: each kind fails as not built yet, in its own
       { id: 'w1', name: 'Sweep 1', kind: 'sweep', suppressed: false, profiles: [{ sketchId: 's1', outer: ['e1', 'e2', 'e3', 'e4'], holes: [] }], path: { kind: 'edges', edges: [{ featureId: 'f2', type: 'edge', key: 'f2/lat:e1', fingerprint: { type: 'edge', geom: 'line', centroid: [0, 0, 0] }, cardinality: 'one' }] }, corner: 'round', orientation: 'follow', operation: 'newBody' },
       'Sweep is not built yet.',
     ],
-    ['extrude to a plane', example('f14'), 'Extrude to a plane is not built yet.'],
   ];
 
   it.each(cases)('%s: the feature is an error with its stub message, and only it is recomputed', async (_name, feature, message) => {
@@ -66,11 +64,25 @@ describe('P7-00 regeneration stubs: each kind fails as not built yet, in its own
 });
 
 describe('P7-00 regeneration stubs: what comes after a stub, and what was shown before it', () => {
-  it('a feature that uses a failed split is blocked, and says which feature it waits for', async () => {
+  it('a delete part of a body from a failed loft is blocked, and says which feature it waits for', async () => {
     const { regen } = fresh();
-    const doc = withFeatures(example('f7'), { id: 'd1', name: 'Delete body 1', kind: 'deleteBody', suppressed: false, bodies: ['f7'] });
+    // A loft makes a body, so a delete part of that body waits for the loft (a helix makes no body, so it has nothing to wait for).
+    const loft: Feature = {
+      id: 'l1',
+      name: 'Loft 1',
+      kind: 'loft',
+      suppressed: false,
+      profiles: [
+        { sketchId: 's1', outer: ['e1', 'e2', 'e3', 'e4'], holes: [] },
+        { sketchId: 's4', outer: ['q1', 'q2', 'q3', 'q4'], holes: [] },
+      ],
+      ruled: false,
+      operation: 'newBody',
+    };
+    const doc = withFeatures(loft, { id: 'd1', name: 'Delete body 1', kind: 'deleteBody', suppressed: false, bodies: ['l1'] });
     const run = await regen.regenerate(doc, { generation: 1 });
-    expect(run.current.features.get('d1')).toEqual({ state: 'blocked', because: ['f:f7'] });
+    expect(run.current.features.get('l1')).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET' });
+    expect(run.current.features.get('d1')).toEqual({ state: 'blocked', because: ['f:l1'] });
   });
 
   it('the last valid model stays on screen while the failed feature is shown in the tree', async () => {
@@ -79,8 +91,8 @@ describe('P7-00 regeneration stubs: what comes after a stub, and what was shown 
     expect(good.current.status).toBe('ok');
     expect([...good.current.bodies.keys()].sort()).toEqual(['f2', 'f5']);
 
-    const bad = await regen.regenerate(withFeatures(example('f7')), { generation: 2 });
-    expect(bad.current.features.get('f7')).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET' });
+    const bad = await regen.regenerate(withFeatures(example('f8')), { generation: 2 });
+    expect(bad.current.features.get('f8')).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET' });
     expect(bad.viewport?.generation).toBe(1);
     expect([...(bad.viewport?.bodies.keys() ?? [])].sort()).toEqual(['f2', 'f5']);
   });
@@ -106,7 +118,8 @@ describe('P7-00 regeneration stubs: what comes after a stub, and what was shown 
     const run = await regen.regenerate(allKindsDocument(), { generation: 1 });
     const states = Object.fromEntries([...run.current.features].map(([id, s]) => [id, s.state]));
     expect(states).toMatchObject({ s1: 'ok', f2: 'ok', f3: 'ok', s4: 'ok', f5: 'ok', f6: 'ok' });
-    expect(states.f7).toBe('error');
+    // The fixture split is on the XY plane, the bottom face of the block: it does not cut the body, so it is refused in words.
+    expect(run.current.features.get('f7')).toMatchObject({ state: 'error', code: 'SPLIT_MISSES' });
     // The helix is a stub failure, so the sweep and the loft that use it or join its body are blocked.
     expect(run.current.features.get('f8')).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET' });
     expect(run.current.features.get('f9')).toEqual({ state: 'blocked', because: ['f:f8'] });

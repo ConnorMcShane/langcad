@@ -12,6 +12,7 @@
 import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileRegion, type ProfileCurve, type OutSubshape, type ShapeToken } from '../contracts/kernel';
 import { ANGLE, DIMENSIONLESS, LENGTH } from '../expr';
 import { type EvalContext, type Outcome, FeatureFailure, fail, scalar, outputOf, selectProfiles, extrudeRange } from './features';
+import { bodyMissing } from './body-missing';
 import { cutHoleSet, holeGeometryOf, type HoleGeometry, type HoleSetInput } from './holes';
 import { batchHoleCut } from './batch-holes';
 import { touches } from './touches';
@@ -42,7 +43,7 @@ export async function evalPattern(f: PatternFeature, ctx: EvalContext): Promise<
   if (f.spec.type === 'mirror') throw fail('MIRROR_DISPATCH', `pattern "${f.name}" is a mirror, and is evaluated as one`);
   if (f.target === undefined) throw fail('NO_TARGET', `pattern "${f.name}" needs a body to repeat into`);
   const input = ctx.bodyFor(f.target);
-  if (!input) throw fail('NO_TARGET_BODY', `pattern "${f.name}" has no body to repeat: body ${f.target} is not available`);
+  if (!input) throw bodyMissing(ctx, f.id, f.target, `pattern "${f.name}" has no body to repeat: body ${f.target} is not available`);
 
   const count = countOf(f, ctx);
   const axis = axisFor(f, input, ctx);
@@ -213,6 +214,9 @@ export function holeSetFor(f: PatternFeature, seed: Seed & { readonly kind: 'hol
  */
 export async function extrudeTool(f: PatternFeature, seed: ExtrudeFeature, tr: Transform, tag: string, bounds: BodyState['bounds'], ctx: EvalContext): Promise<Tool> {
   const sel = selectProfiles(seed.profiles, ctx);
+  if (seed.extent.kind === 'toFace' || seed.extent.kind === 'toPlane') {
+    throw fail('PATTERN_SEED_EXTENT', `pattern "${f.name}" cannot repeat ${seed.name}: an extrude up to a face or a plane has no fixed length to copy to each instance. Repeat an extrude with a length, or make the copies by hand.`);
+  }
   const seedRange = extrudeRange(seed, ctx.values, sel.frame, bounds);
   const range = rangeAfter(tr, seedRange.from, seedRange.to);
   const frame: PlaneFrame = moveFrame(sel.frame, tr);
