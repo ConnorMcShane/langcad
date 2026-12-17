@@ -1,4 +1,5 @@
-// P7-00: each new kind regenerates as a stub that fails with "not built yet". The failure is in that feature only, the
+// P7-00: each kind still without its regeneration (split, thread, delete body, import, extrude to a plane) fails as a stub with
+// "not built yet". Sweep, loft and helix are built in P7-02 (tests/p7-02-regen.test.ts). The failure is in that feature only, the
 // features before it are kept, the features after it are blocked, and the last valid model stays on screen.
 import { describe, expect, it } from 'vitest';
 import { Regenerator, type RegenRun } from '../src/regen';
@@ -26,31 +27,9 @@ const SAMPLE_OK = ['s1', 'f2', 'f3', 's4', 'f5', 'f6'];
 describe('P7-00 regeneration stubs: each kind fails as not built yet, in its own feature only', () => {
   const cases: [string, Feature, string][] = [
     ['split', example('f7'), 'Split is not built yet.'],
-    ['helix', example('f8'), 'Helix is not built yet.'],
     ['thread', example('f11'), 'Thread is not built yet.'],
     ['delete body', { id: 'd1', name: 'Delete body 1', kind: 'deleteBody', suppressed: false, bodies: ['f5'] }, 'Delete body is not built yet.'],
     ['import', example('f13'), 'Import is not built yet.'],
-    [
-      'loft',
-      {
-        id: 'l1',
-        name: 'Loft 1',
-        kind: 'loft',
-        suppressed: false,
-        profiles: [
-          { sketchId: 's1', outer: ['e1', 'e2', 'e3', 'e4'], holes: [] },
-          { sketchId: 's4', outer: ['q1', 'q2', 'q3', 'q4'], holes: [] },
-        ],
-        ruled: false,
-        operation: 'newBody',
-      },
-      'Loft is not built yet.',
-    ],
-    [
-      'sweep',
-      { id: 'w1', name: 'Sweep 1', kind: 'sweep', suppressed: false, profiles: [{ sketchId: 's1', outer: ['e1', 'e2', 'e3', 'e4'], holes: [] }], path: { kind: 'edges', edges: [{ featureId: 'f2', type: 'edge', key: 'f2/lat:e1', fingerprint: { type: 'edge', geom: 'line', centroid: [0, 0, 0] }, cardinality: 'one' }] }, corner: 'round', orientation: 'follow', operation: 'newBody' },
-      'Sweep is not built yet.',
-    ],
     ['extrude to a plane', example('f14'), 'Extrude to a plane is not built yet.'],
   ];
 
@@ -87,11 +66,11 @@ describe('P7-00 regeneration stubs: what comes after a stub, and what was shown 
 
   it('a run with nothing changed recomputes nothing, and a failed stub is not run again', async () => {
     const { regen } = fresh();
-    const doc = withFeatures(example('f8'));
+    const doc = withFeatures(example('f7'));
     await regen.regenerate(doc, { generation: 1 });
     const again = await regen.regenerate(doc, { generation: 2 });
     expect(again.current.stats.recomputed).toEqual([]);
-    expect(again.current.features.get('f8')).toEqual({ state: 'error', code: 'NOT_BUILT_YET', message: 'Helix is not built yet.' });
+    expect(again.current.features.get('f7')).toEqual({ state: 'error', code: 'NOT_BUILT_YET', message: 'Split is not built yet.' });
   });
 
   it('a file that holds an unknown kind still gives unsupported, not a stub failure', async () => {
@@ -107,8 +86,9 @@ describe('P7-00 regeneration stubs: what comes after a stub, and what was shown 
     const states = Object.fromEntries([...run.current.features].map(([id, s]) => [id, s.state]));
     expect(states).toMatchObject({ s1: 'ok', f2: 'ok', f3: 'ok', s4: 'ok', f5: 'ok', f6: 'ok' });
     expect(states.f7).toBe('error');
-    // The helix is a stub failure, so the sweep and the loft that use it or join its body are blocked.
-    expect(run.current.features.get('f8')).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET' });
-    expect(run.current.features.get('f9')).toEqual({ state: 'blocked', because: ['f:f8'] });
+    // The helix is built (P7-02): it makes no body, so its state is ok. The sweep that follows it is evaluated (not blocked, and
+    // not a stub): the fake kernel does not sweep, so the sweep fails in its own words.
+    expect(run.current.features.get('f8')).toEqual({ state: 'ok' });
+    expect(run.current.features.get('f9')).toMatchObject({ state: 'error', code: 'KERNEL_FAILED' });
   });
 });

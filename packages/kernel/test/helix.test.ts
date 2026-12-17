@@ -7,6 +7,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { KernelSession } from '../src/session.js';
 import { KernelError } from '../src/errors.js';
+import { ax2XDir } from '../src/helix.js';
 import type { KernelResult, ShapeToken } from '../src/contract.js';
 import type { PlanarProfile, Vec3 } from '../src/types.js';
 
@@ -88,6 +89,29 @@ describe('helix: handedness', () => {
     expect(t.ccw).toBe(false);
     s.releaseSync(r.shape);
   });
+});
+
+describe('helix: start point', () => {
+  // The start is origin + radius * ax2XDir(axis) for every axis and hand, cylindrical or conical (document layer relies on it).
+  const axes: Vec3[] = [
+    [0, 0, 1],
+    [1, 0, 0],
+    [0.5773502691896258, 0.5773502691896258, 0.5773502691896258],
+  ];
+  for (const axis of axes) {
+    for (const hand of ['right', 'left'] as const) {
+      for (const endRadius of [undefined, 5]) {
+        it(`axis ${axis.map((x) => x.toFixed(3)).join(',')} ${hand} ${endRadius ? 'conical' : 'cylindrical'}: the start is origin + radius * the axis X direction`, async () => {
+          const origin: Vec3 = [1, 2, 3];
+          const r = await helix({ origin, axis, pitch: 2, turns: 2, radius: 10, endRadius, hand });
+          const first = edgePoints(r.shape)[0]!;
+          const x = ax2XDir(axis);
+          for (let k = 0; k < 3; k++) expect(first[k]!, `coordinate ${k}`).toBeCloseTo(origin[k]! + 10 * x[k]!, 4);
+          s.releaseSync(r.shape);
+        });
+      }
+    }
+  }
 });
 
 describe('helix: conical', () => {

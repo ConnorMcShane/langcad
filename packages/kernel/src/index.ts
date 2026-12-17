@@ -26,6 +26,7 @@ export type {
   PathLoop,
   CircleLoop,
   ProfileLoop,
+  PathSegment3,
   PlanarProfile,
   ExtrudeMode,
   BoundingBox,

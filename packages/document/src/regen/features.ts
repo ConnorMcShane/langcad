@@ -11,6 +11,7 @@ import { canonicalJson } from '../core/canonical';
 import { curvesFromSolved, detectProfiles, regionKey, sortedUnique, type DetectedRegion, type DetectedLoop, type LoopPiece, type ProfileAnalysis, type ProfileIssue } from '../sketch/profiles';
 import { resolveRef, trackShape, type ResolveOptions, type TrackedShape } from '../provenance/provenance';
 import type {
+  BodyOperation,
   ChamferFeature,
   Feature,
   FilletFeature,
@@ -863,7 +864,7 @@ export interface Solid {
   readonly volume?: number;
 }
 
-function solidOf(featureId: Id, r: KernelResult, inputs: readonly TrackedShape[]): Solid {
+export function solidOf(featureId: Id, r: KernelResult, inputs: readonly TrackedShape[]): Solid {
   return { token: r.shape, tracked: trackShape(featureId, r, inputs), bounds: r.bounds, solids: r.solids, volume: r.volume };
 }
 
@@ -931,7 +932,7 @@ function noContact(a: Solid, b: Solid, name: string): unknown {
  * Sweeps every region of the profile in its own kernel operation, then joins the sweeps one by
  * one. A kernel step makes one region at a time (ADR-006).
  */
-async function sweepRegions(
+export async function sweepRegions(
   featureId: Id,
   regions: readonly ProfileRegion[],
   ctx: EvalContext,
@@ -948,7 +949,14 @@ async function sweepRegions(
 }
 
 /** Combines a newly created solid into the feature's body, or makes it a new body. */
-async function applyCreation(f: ExtrudeFeature | RevolveFeature, created: Solid, ctx: EvalContext): Promise<FeatureOutput> {
+/** The part of a creation feature that decides where its solid goes: a new body, or an operation on the target body. */
+export interface CreationFeature {
+  readonly id: Id;
+  readonly operation: BodyOperation;
+  readonly target?: Id;
+}
+
+export async function applyCreation(f: CreationFeature, created: Solid, ctx: EvalContext): Promise<FeatureOutput> {
   if (f.operation === 'newBody') {
     return outputOf([{ bodyId: f.id, token: created.token, sessionId: ctx.sessionId, tracked: created.tracked, bounds: created.bounds, solids: created.solids, volume: created.volume }]);
   }
@@ -1139,8 +1147,19 @@ export function resolveAll(refs: readonly TopoRef[], tracked: TrackedShape, opti
     else issues.push({ ref: ref.key, state: 'lost' });
   }
   if (issues.length > 0) throw new FeatureFailure({ state: 'referenceIssue', issues });
+  // A face the kernel made without a creation label (a loft face whose span cannot be proved) has only its position in the
+  // kernel's list to name it by. That is a guess, so it is refused in words, never used.
+  for (const index of targets) {
+    const item = tracked.items.find((i) => i.kind === 'face' && i.index === index);
+    if (item && item.key.includes(UNLABELED)) {
+      throw fail('FACE_UNNAMED', 'this face cannot be named for sure, so a sketch or a fillet cannot use it. Pick another face, or a face of a sweep or an extrude.');
+    }
+  }
   return [...new Set(targets)].sort((a, b) => a - b);
 }
+
+/** The key part that marks a face the kernel gave no creation label (provenance.ts keys it "F/unlabeled:<index>"). */
+export const UNLABELED = '/unlabeled:';
 
 export async function evalEdgeOp(f: FilletFeature | ChamferFeature, ctx: EvalContext): Promise<Outcome> {
   const input = ctx.bodyFor(f.target);

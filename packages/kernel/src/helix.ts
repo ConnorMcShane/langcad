@@ -20,6 +20,24 @@ export interface HelixSpec {
   hand: Hand;
 }
 
+/**
+ * The X direction of the frame OCCT's gp_Ax2 builds for an axis (unit). A cylindrical helix from the library starts at
+ * origin + radius * this direction, and so does a conical one. The document layer uses the same rule to place the profile of
+ * a helix sweep (tested against the kernel's start points for several axes).
+ */
+export function ax2XDir(axis: Vec3): Vec3 {
+  const [A, B, C] = axis;
+  const a = Math.abs(A);
+  const b = Math.abs(B);
+  const c = Math.abs(C);
+  let x: Vec3;
+  if (b <= a && b <= c) x = a > c ? [-C, 0, A] : [C, 0, -A];
+  else if (a <= b && a <= c) x = b > c ? [0, -C, B] : [0, C, -B];
+  else x = a > b ? [-B, A, 0] : [B, -A, 0];
+  const n = Math.hypot(x[0], x[1], x[2]);
+  return [x[0] / n, x[1] / n, x[2] / n];
+}
+
 /** Sample count for a conical helix: about 32 per turn, at least 48, at most 4000. */
 export function conicalSamples(turns: number): number {
   return Math.min(4000, Math.max(48, Math.ceil(turns * 32)));
@@ -51,9 +69,9 @@ export function helixCurve(kernel: Kernel, spec: HelixSpec, s: Scope): { wire: H
     curvature = (radius * radius + c * c) / radius;
   } else {
     const endRadius = spec.endRadius!;
-    // A frame perpendicular to the axis: e1 is the start direction, e2 = axis x e1 is a quarter turn on.
-    const seed: Vec3 = Math.abs(axis[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
-    const e1 = unitVec3('helix', 'axis frame', cross(axis, seed));
+    // The same start direction as the cylindrical helix (the X direction of the axis's own frame), so both start at
+    // origin + radius * e1. e2 = axis x e1 is a quarter turn on.
+    const e1 = ax2XDir(axis);
     const e2 = cross(axis, e1);
     const sign = left ? -1 : 1;
     const n = conicalSamples(turns);

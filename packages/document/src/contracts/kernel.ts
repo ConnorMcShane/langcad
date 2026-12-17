@@ -124,6 +124,23 @@ export interface KernelResult {
 
 export type BooleanKind = 'fuse' | 'cut' | 'intersect';
 
+/**
+ * One piece of a sweep path, in model coordinates (mm). A line to `to`; an arc through `via` ending at `to`; or a spline
+ * through `through`, starting from the current point. Labels name the faces the piece sweeps.
+ */
+export type SweepSegmentSpec =
+  | { readonly kind: 'line'; readonly to: V3; readonly label?: string }
+  | { readonly kind: 'arc'; readonly via: V3; readonly to: V3; readonly label?: string }
+  | { readonly kind: 'spline'; readonly through: readonly V3[]; readonly label?: string };
+
+/**
+ * A sweep path: a chain of pieces from `start`, or a helix (its radius, pitch, turns and hand, about an axis through
+ * `origin`; `endRadius` makes it conical). The profile must lie on the path's start.
+ */
+export type SweepPathSpec =
+  | { readonly kind: 'chain'; readonly start: V3; readonly segments: readonly SweepSegmentSpec[] }
+  | { readonly kind: 'helix'; readonly origin: V3; readonly axis: V3; readonly pitch: number; readonly turns: number; readonly radius: number; readonly endRadius?: number; readonly hand: 'right' | 'left' };
+
 export type KernelOp =
   /** Sweeps one region along the frame normal from `from` to `to` (mm, signed along the normal). */
   | { readonly op: 'extrude'; readonly frame: PlaneFrame; readonly region: ProfileRegion; readonly from: number; readonly to: number }
@@ -138,7 +155,18 @@ export type KernelOp =
   /** Merges coplanar and co-cylindrical faces of the whole body. */
   | { readonly op: 'unify' }
   /** Moves inputs[0] by a 3x4 row-major affine matrix (12 numbers): rotation, mirror, translation. Keeps history. */
-  | { readonly op: 'transform'; readonly matrix: readonly number[] };
+  | { readonly op: 'transform'; readonly matrix: readonly number[] }
+  /**
+   * Sweeps one region (an outer loop and any holes, on `frame`) along `path`. The profile lies on the path's start. The
+   * orientation and corner are as the kernel's sweep: `follow`, `upright` or `fixed` (`twist` needs `fixed`, and a
+   * straight path), and `mitre` or `round` corners. Sweeps of one region make one solid.
+   */
+  | { readonly op: 'sweep'; readonly frame: PlaneFrame; readonly region: ProfileRegion; readonly path: SweepPathSpec; readonly orientation: 'follow' | 'upright' | 'fixed'; readonly corner: 'mitre' | 'round'; readonly twist?: number }
+  /**
+   * A solid through two or more sections, in order. Each section is one outer loop (no holes) on its own frame. `ruled`
+   * joins neighbouring sections by straight faces. `apex` ends the solid at a point (model coordinates) past the last section.
+   */
+  | { readonly op: 'loft'; readonly sections: readonly { readonly frame: PlaneFrame; readonly region: ProfileRegion }[]; readonly ruled: boolean; readonly apex?: V3 };
 
 export interface KernelCapabilities {
   readonly name: string;
