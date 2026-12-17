@@ -142,7 +142,7 @@ describe('sketch solver contract: suspects are likely, never proved', () => {
 });
 
 describe('sketch solver contract: the constraints that changed', () => {
-  it('the second regeneration names the constraint that changed, and the first names none', async () => {
+  it('the second regeneration names the constraint that changed; the first names the sizes, since nothing was solved before (P3-03c)', async () => {
     const solver = new ScriptedSolver(async (req) => solved(req));
     const regen = new Regenerator({ kernel: new FakeKernel(), solver });
     const first = blockWithHolePart(emptyDocument());
@@ -150,7 +150,9 @@ describe('sketch solver contract: the constraints that changed', () => {
     const blockCalls = () => solver.calls.filter((c) => c.req.constraints.some((k) => k.id === 'k_width'));
     await regen.regenerate(first, { generation: 1 });
     expect(blockCalls()).toHaveLength(1);
-    expect(blockCalls()[0]!.options?.changed).toBeUndefined();
+    // A sketch with no previous solve has no stored request to compare with, so each of its sizes counts as changed: the plate
+    // holds where it is, and the sized part moves to its size (the write-back of a new sketch and the first solve after a load).
+    expect(blockCalls()[0]!.options?.changed).toEqual(['k_width', 'k_height']);
     await regen.regenerate(setSampleParameter(first, 'width', '50 mm'), { generation: 2 });
     expect(blockCalls().at(-1)!.options?.changed).toEqual(['k_width']);
     await regen.regenerate(setSampleParameter(first, 'width', '40 mm'), { generation: 3 });

@@ -61,6 +61,11 @@ export interface EvalContext {
   readonly solve: (req: SolveRequest, options?: SolveOptions) => Promise<SolveResult>;
   /** The request the sketch feature was last committed with, if any. Used only to name the constraints that changed. */
   readonly previousSolve: (featureId: Id) => SolveRequest | undefined;
+  /**
+   * With no previous solve, every size of the sketch counts as changed, so its holds apply (P3-03c). Set for the solve that
+   * stores a new sketch's solution with an edit: the plate holds, and the sized parts move to their sizes.
+   */
+  readonly sizesAreNew: boolean;
   /** The body as this feature sees it (the last writer before it, after rollback). */
   readonly bodyFor: (bodyId: Id) => BodyState | undefined;
   /** The output of an upstream feature, when that feature produced one. */
@@ -235,6 +240,12 @@ export function notSolvedMessage(
   return unsolvedSentence(res, describe, entityOf);
 }
 
+/** The ids of a sketch's enabled size constraints (the ones a size can move a part through). */
+function sizeConstraintIds(f: SketchFeature): Id[] {
+  const SIZE = new Set(['distance', 'horizontalDistance', 'verticalDistance', 'distanceToLine', 'distanceBetweenLines', 'radius', 'diameter', 'angle']);
+  return f.constraints.filter((c) => c.enabled && SIZE.has(c.constraint.kind)).map((c) => c.id);
+}
+
 /** Entity ids a constraint refers to, as the sketch reads them (P3-03b). Mirrors the sketch's own reference rule. */
 function constraintEntityRefs(k: SketchConstraintKind): Id[] {
   const sel = (s?: PointSel): Id[] => (s ? [s.entity] : []);
@@ -346,6 +357,55 @@ export const MAX_PLAN_SOLVES = 1;
 const MAX_RIGID_GROUP = 12;
 
 /**
+ * The corner rule (P3-03c). A changed radius of an arc moves that arc and every arc equal to it, with their points. A changed
+ * chamfer leg moves the cut end it is measured from. Those points are the only ones that move; every other point is held, so
+ * the outer sides of a rounded or chamfered plate stay where they are, and no relation is added to the sketch. Returns the
+ * changed constraints the rule covers and the points that move, or null when no changed size is a corner size.
+ */
+function cornerRule(f: SketchFeature, changedSet: ReadonlySet<Id>, fixedPoints: ReadonlySet<Id>): { covered: Set<Id>; moving: Set<Id> } | null {
+  const covered = new Set<Id>();
+  const moving = new Set<Id>();
+  const arcs = new Map<Id, Extract<SketchFeature['entities'][number], { kind: 'arc' }>>();
+  const lines = new Map<Id, Extract<SketchFeature['entities'][number], { kind: 'line' }>>();
+  for (const e of f.entities) {
+    if (e.kind === 'arc') arcs.set(e.id, e);
+    else if (e.kind === 'line') lines.set(e.id, e);
+  }
+  for (const c of f.constraints) {
+    if (!c.enabled || !changedSet.has(c.id)) continue;
+    const k = c.constraint;
+    if (k.kind === 'radius' && arcs.has(k.entity)) {
+      covered.add(c.id);
+      // The arcs equal to this one (a corner's partner in one edit) change with it.
+      const group = new Set<Id>([k.entity]);
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const d of f.constraints) {
+          if (!d.enabled || d.constraint.kind !== 'equal') continue;
+          const { a, b } = d.constraint;
+          if (group.has(a) === group.has(b) || !arcs.has(a) || !arcs.has(b)) continue;
+          group.add(a);
+          group.add(b);
+          grew = true;
+        }
+      }
+      for (const id of group) {
+        const arc = arcs.get(id)!;
+        for (const p of [arc.center, arc.start, arc.end]) moving.add(p);
+      }
+    } else if (k.kind === 'distanceToLine' && (k.a.point === 'start' || k.a.point === 'end') && lines.has(k.a.entity)) {
+      const line = lines.get(k.a.entity)!;
+      const end = k.a.point === 'start' ? line.start : line.end;
+      if (fixedPoints.has(end)) continue;
+      covered.add(c.id);
+      moving.add(end);
+    }
+  }
+  return covered.size > 0 ? { covered, moving } : null;
+}
+
+/**
  * The one plan for a sketch whose sizes changed (P3-03b). Each changed point-to-line size holds the reference line's connected
  * part where it is, so the point moves and the plate does not. For two parallel lines (distance between lines), the first
  * line is held at its ends, so the second moves. If a changed size's point is fixed, the point cannot move, so the reference
@@ -361,8 +421,9 @@ function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: Solve
   const heldEntities = new Set<Id>();
   const rigid: { group: Id[]; mover: Id }[] = [];
   let pinned = false;
+  const corner = cornerRule(f, changedSet, fixedPoints);
   for (const c of f.constraints) {
-    if (!c.enabled || !changedSet.has(c.id)) continue;
+    if (!c.enabled || !changedSet.has(c.id) || corner?.covered.has(c.id)) continue;
     const k = c.constraint;
     if (k.kind === 'distanceToLine') {
       const part = connectedPart(f, k.line, changedSet);
@@ -378,6 +439,14 @@ function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: Solve
         heldEntities.add(line.start);
         heldEntities.add(line.end);
       }
+    }
+  }
+  if (corner) {
+    for (const e of f.entities) {
+      for (const p of pointsOfEntity(e)) if (!corner.moving.has(p)) held.add(p);
+    }
+    for (const e of f.entities) {
+      if (pointsOfEntity(e).every((p) => held.has(p))) heldEntities.add(e.id);
     }
   }
   if (pinned) {
@@ -418,6 +487,19 @@ function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: Solve
   return { request: { entities, constraints: [...kept, ...holds] } };
 }
 
+/** The sketch's entities at the positions a solve found: the start of a plain solve that is already a solution. */
+function seededAt(request: SolveRequest, at: SolveResult): SolveRequest {
+  const entities = request.entities.map((e): SolverEntity => {
+    if (e.kind === 'point') {
+      const p = at.points[e.id];
+      return p ? { ...e, x: p.x, y: p.y } : e;
+    }
+    if (e.kind === 'circle' && at.radii[e.id] !== undefined) return { ...e, radius: at.radii[e.id]! };
+    return e;
+  });
+  return { ...request, entities };
+}
+
 /**
  * The solve of a sketch. A plan (at most MAX_PLAN_SOLVES of them) is accepted when it has no conflict and no failure. Its own
  * helper constraints (`hold:` and `rigid:`) are removed from the answer, and redundancy among them is not reported. Otherwise
@@ -431,18 +513,13 @@ async function solveWithPlan(
   if (plan) {
     const r = await solve(plan.request);
     if ((r.status === 'solved' || r.status === 'redundant') && r.conflicting.length === 0) {
-      // A helper is never a finding about the sketch. A helper can be partly redundant with the sketch's own constraints (a
-      // hold on a corner whose other coordinate the sketch already implies), and the solver then says 'redundant' without
-      // naming a sketch constraint. Such a finding is dropped, and the status is that of the sketch's own findings only.
-      const helper = (id: string): boolean => id.startsWith('rigid:') || id.startsWith('hold:');
-      const own = r.redundant.filter((id) => !helper(id));
-      const ownFinding = r.diagnostics.some((d) => d.code === 'REDUNDANT' && d.constraints.some((id) => !helper(id)));
-      return {
-        ...r,
-        status: own.length > 0 || ownFinding ? 'redundant' : 'solved',
-        redundant: own,
-        diagnostics: r.diagnostics.filter((d) => !(d.code === 'REDUNDANT' && d.constraints.every(helper))),
-      };
+      // The plan's positions are the answer. Its dof, defined state and redundancy are not: they describe the system with
+      // the helpers in it, so a plate with a hold reads as fixed. The sketch's own answer is a plain solve of the sketch
+      // without helpers, started at the plan's positions (already a solution of it, so it converges at once).
+      const own = await solve(seededAt(request, r));
+      if (own.status === 'solved' || own.status === 'redundant') {
+        return { ...own, points: r.points, radii: r.radii };
+      }
     }
   }
   return solve(request);
@@ -471,7 +548,7 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
   const entityById = new Map(entities.map((e) => [e.id, e]));
   const entityOf = (id: string): SolverEntity | undefined => entityById.get(id);
   const previous = ctx.previousSolve(f.id);
-  const changed = previous ? changedConstraintIds(previous, request) : [];
+  const changed = previous ? changedConstraintIds(previous, request) : ctx.sizesAreNew ? sizeConstraintIds(f) : [];
   let res: SolveResult;
   try {
     const plan = changed.length > 0 ? holdPlan(f, entities, constraints, changed) : null;

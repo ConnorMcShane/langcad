@@ -24,8 +24,11 @@ import { canonicalJson } from '../core/canonical';
 import type { ModelDocument } from '../schema/types';
 import { DocumentHistory, type Preview as HistoryPreview, type Transaction, type TransactionOrigin } from './history';
 
-/** Solved positions and radii closer than this to the stored values are not written (solver round-off). */
-const SOLVED_EPSILON = 1e-9;
+/**
+ * Solved positions and radii closer than this to the stored values are not written. The solver's round-off is about 1e-8 mm;
+ * a move under 1e-6 mm is not visible, and storing it would bump the revision of an edit that moved nothing.
+ */
+const SOLVED_EPSILON = 1e-6;
 
 /**
  * Writes the solved point positions and circle radii of every sketch in the run into its entities. Only the coordinates
@@ -127,6 +130,8 @@ export class DocumentStore {
   private previewGen = 0;
   private previewCounter = 0;
   private activePreview: DocumentPreview | null = null;
+  /** Previews being computed. A write-back waits while one is, so the preview's base does not move under it. */
+  private previewBusy = 0;
   private pendingHistory: HistoryPreview<ModelDocument> | null = null;
   private lastRun: RegenRun | null = null;
   private latestCommitted: Promise<RegenRun> | null = null;
@@ -190,32 +195,37 @@ export class DocumentStore {
   }
 
   /**
-   * Applies a pure edit (see edit/commands) as one undo step, written back as minimal patches. An edit that changes the
-   * parameters can move a sketch (a size bound to a parameter): its solved positions are then written into the sketch in
-   * the same step, so the document stores the shape it shows. Without that, a reload would solve from the stale positions.
+   * Applies a pure edit (see edit/commands) as one undo step, written back as minimal patches. The edit is committed and
+   * journaled at once; then the sketches it can move are solved (the commit's own regeneration does that), and their solved
+   * positions are written into the same undo step. A reload therefore finds the shape the app shows, and a tab closed
+   * during the solve keeps the edit.
    */
   async apply(label: string, origin: TransactionOrigin, edit: (doc: ModelDocument) => ModelDocument): Promise<RegenRun | null> {
     this.assertLive();
-    const next = await this.withSolvedSketches(edit(this.history.doc));
-    return this.transact(label, origin, (draft) => syncInto(draft, next));
+    const next = edit(this.history.doc);
+    const t = this.history.transact(label, origin, (draft) => syncInto(draft, next));
+    if (!t) return null;
+    this.clearPreview();
+    const pending = this.changed('edit');
+    const rev = this.rev;
+    const run = await pending;
+    if (rev === this.rev && run.current.status !== 'superseded') this.writeBackSolved(t, run.current);
+    return run;
   }
 
-  private writeBackGen = 0;
-
-  /** The document with each sketch's solved points and radii written into its entities, when its solution moved. */
-  private async withSolvedSketches(next: ModelDocument): Promise<ModelDocument> {
-    // Only the sketches that exist now can move. An edit that adds the first sketches (the sample part) has none to write
-    // back, so it commits at once, with no solver round trip ahead of the commit.
-    if (next.parameters === this.history.doc.parameters) return next;
-    if (!this.history.doc.features.some((f) => f.kind === 'sketch')) return next;
-    const gen = ++this.writeBackGen;
-    const run = await this.regen.regenerate(next, {
-      generation: gen,
-      dryRun: true,
-      sketchesOnly: true,
-      isCurrent: () => gen === this.writeBackGen,
-    });
-    return writeSolvedSketches(next, run.current);
+  /**
+   * Stores the solved sketch positions of a committed edit in the same undo step. Skipped when another change landed since
+   * (its own write-back follows), while a preview is open or being computed (a preview is made from the document as it is, and
+   * its commit must still find that document; the next commit writes the whole sketch back), or when the solve moved nothing.
+   */
+  private writeBackSolved(t: Transaction, result: RegenResult): void {
+    if (this.activePreview || this.previewBusy > 0) return;
+    const doc = this.history.doc;
+    const solved = writeSolvedSketches(doc, result);
+    if (solved === doc) return;
+    if (!this.history.amendLast(t, (draft) => syncInto(draft, solved))) return;
+    this.rev++;
+    this.emit({ type: 'document', revision: this.rev, reason: 'edit' });
   }
 
   /**
@@ -234,11 +244,18 @@ export class DocumentStore {
     this.clearPreview();
     if (!hp) return null;
     const gen = ++this.previewGen;
-    const run = await this.regen.regenerate(hp.next, {
-      generation: gen,
-      dryRun: true,
-      isCurrent: () => gen === this.previewGen,
-    });
+    // While a preview is computed, the document must not change under it (the write-back waits for this).
+    this.previewBusy++;
+    let run: RegenRun;
+    try {
+      run = await this.regen.regenerate(hp.next, {
+        generation: gen,
+        dryRun: true,
+        isCurrent: () => gen === this.previewGen,
+      });
+    } finally {
+      this.previewBusy--;
+    }
     if (run.current.status === 'superseded') throw new EditError('PREVIEW_SUPERSEDED', 'the document changed while the preview was computed');
     const preview: DocumentPreview = {
       id: `preview-${++this.previewCounter}`,
