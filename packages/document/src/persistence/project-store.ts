@@ -46,7 +46,22 @@ export interface SnapshotRecord extends SnapshotSummary {
   readonly text: string;
 }
 
-export interface ProjectStore {
+/** One imported file's bytes, kept once under its SHA-256. The document refers to it by hash only (P7-04). */
+export interface BlobSummary {
+  readonly sha256: string;
+  readonly bytes: number;
+}
+
+export interface BlobStore {
+  /** Writes the bytes once: a hash that is already stored is left as it is. Returns false when it was already stored. */
+  putBlob(sha256: string, bytes: Uint8Array): Promise<boolean>;
+  getBlob(sha256: string): Promise<Uint8Array | undefined>;
+  listBlobs(): Promise<BlobSummary[]>;
+  /** Removes a blob. The caller must already have checked that nothing refers to it. */
+  deleteBlob(sha256: string): Promise<void>;
+}
+
+export interface ProjectStore extends BlobStore {
   saveProject(record: ProjectRecord): Promise<void>;
   loadProject(id: string): Promise<ProjectRecord | undefined>;
   listProjects(): Promise<ProjectSummary[]>;
@@ -66,7 +81,27 @@ export interface ProjectStore {
 
 /** An in-memory ProjectStore with the same rules as the IndexedDB adapter. */
 export class MemoryProjectStore implements ProjectStore {
+  private readonly blobs = new Map<string, Uint8Array>();
   private readonly projects = new Map<string, ProjectRecord>();
+
+  async putBlob(sha256: string, bytes: Uint8Array): Promise<boolean> {
+    if (this.blobs.has(sha256)) return false;
+    this.blobs.set(sha256, new Uint8Array(bytes));
+    return true;
+  }
+
+  async getBlob(sha256: string): Promise<Uint8Array | undefined> {
+    const b = this.blobs.get(sha256);
+    return b ? new Uint8Array(b) : undefined;
+  }
+
+  async listBlobs(): Promise<BlobSummary[]> {
+    return [...this.blobs].map(([sha256, b]) => ({ sha256, bytes: b.byteLength })).sort((a, b) => (a.sha256 < b.sha256 ? -1 : a.sha256 > b.sha256 ? 1 : 0));
+  }
+
+  async deleteBlob(sha256: string): Promise<void> {
+    this.blobs.delete(sha256);
+  }
   private readonly autosaves = new Map<string, AutosaveRecord>();
   private readonly snapshots = new Map<string, SnapshotRecord[]>();
   private nextSeq = 1;

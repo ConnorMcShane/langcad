@@ -12,6 +12,7 @@ export { DocumentHistory, type Preview, type Transaction, type TransactionOrigin
 export * from './edit/commands';
 export * from './edit/planes';
 export { addHole, addPattern, addMirror } from './edit/mechanical';
+export { newImportFeature, addImportFeature, replaceImportFile, type ImportSource } from './edit/import';
 export { ISO_METRIC_HOLES, ISO_METRIC_HOLE_SOURCES, isoMetricHole, type IsoMetricHole } from './data/iso-metric-holes';
 export { sketchOnFace, resolveFaceForSketch, frameOnFace, chooseXAxis, projectedAxis, FACE_ISSUE_CODES, FACE_MESSAGES, TURN_LIMIT_DEGREES, SHORTEST_AXIS_PROJECTION, type FaceSketchOffer, type FaceResolution, type FaceIssueCode, type FacePlaneRef } from './regen/face-plane';
 export { renameParameter, deleteParameter, unusedParameters, parameterUsage, dependencyListing, parameterNameIssue, parameterCycle, chainText, rangeIssue, type ParameterUsage, type DependencyEdge } from './params/parameters';
@@ -36,9 +37,9 @@ export { describeItem, relate, type RawMeasure, type Readout, type Relation, typ
 export { isKernelFailure, KERNEL_ERROR_CODES, type GeometryKernel } from './contracts/kernel';
 export { isSketchUnsupported, isSketchSolverFailure, type SketchSolver, type SketchUnsupportedError, type SketchSolverFailure, type SolveOptions, type SolveRequest, type SolveResult, type SolveStatus, type SolveSuspect, type SolveDiagnostic, type SolverEntity, type SolverConstraint, type SolverConstraintKind, type SolverPointSel } from './contracts/solver';
 
-export { serializeProject, parseProject, documentChecksum, PROJECT_FORMAT, PROJECT_FORMAT_VERSION, ProjectFileError, type ProjectEnvelope, type ProjectFileErrorCode } from './persistence/envelope';
-export { MemoryProjectStore, type ProjectStore, type ProjectRecord, type ProjectSummary, type AutosaveRecord, type SnapshotRecord, type SnapshotSummary } from './persistence/project-store';
+export { serializeProject, serializeProjectFile, parseProject, documentChecksum, importSourceHashes, PROJECT_FORMAT, PROJECT_FORMAT_VERSION, PROJECT_FORMAT_VERSION_PLAIN, MAX_EXPORT_BLOB_BYTES, ProjectFileError, type ProjectEnvelope, type ProjectFileErrorCode, type ExportBlob } from './persistence/envelope';
+export { MemoryProjectStore, type ProjectStore, type BlobStore, type BlobSummary, type ProjectRecord, type ProjectSummary, type AutosaveRecord, type SnapshotRecord, type SnapshotSummary } from './persistence/project-store';
 
 export { EditError, type Diagnostic, type Span } from './core/diagnostics';
 export { canonicalJson } from './core/canonical';
-export { sha256Hex } from './core/sha256';
+export { sha256Hex, sha256HexBytes } from './core/sha256';

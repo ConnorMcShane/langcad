@@ -112,6 +112,8 @@ export class FakeKernel implements GeometryKernel {
       case 'sweep':
       case 'loft':
         throw new KernelError('FAILED_OPERATION', `the fake kernel does not make a ${op.op}: sweep and loft are tested on the real kernel`);
+      case 'import':
+        throw new KernelError('FAILED_OPERATION', 'the fake kernel does not read files: import tests use the real kernel');
     }
   }
 

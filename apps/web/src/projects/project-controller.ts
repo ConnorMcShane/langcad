@@ -45,6 +45,7 @@ import {
   type WriterLease,
   type WriterLocks,
 } from '@cad/persistence';
+import type { ImportBlobStore } from '../modelling/import-blobs';
 import type { DocumentHold, ModellingController, OpResult } from '../modelling/modelling-controller';
 import { copyNameFor, countWords, projectFileName, UNTITLED_NAME, validName } from './format';
 import { notProtectedReason, operationMessage, statusView } from './messages';
@@ -711,7 +712,7 @@ export class ProjectController {
         return;
       }
       if (choice === 'download') {
-        this.downloadFileNow();
+        await this.downloadFileNow();
         return;
       }
       if (choice === 'save') {
@@ -738,8 +739,8 @@ export class ProjectController {
   }
 
   /** Starts a download of the current document as a project file (saved or not). */
-  downloadFile(): void {
-    this.downloadFileNow();
+  downloadFile(): Promise<void> {
+    return this.downloadFileNow();
   }
 
   /** Asks the autosave of the open project to try again after a failure. A failed start is started again. */
@@ -1216,6 +1217,30 @@ export class ProjectController {
   }
 
   /** Runs an operation on a project held by this tab's writer session. Refused when another tab holds it. */
+  /**
+   * The file store the modelling layer keeps imported files in (P7-04). Keeping a file needs this tab to hold the open
+   * project, and the refusal says so in words. Reading needs only the store.
+   */
+  importBlobStore(): ImportBlobStore {
+    return {
+      store: async (bytes) => {
+        const repo = this.repo;
+        if (!repo) throw new Error('Browser storage is not available, so the file cannot be kept.');
+        const token = this.current?.session.writeToken;
+        if (!token) throw new Error('This tab does not hold the project, so the file cannot be kept. Open the project in this tab first.');
+        const stored = await repo.storeFile(token, bytes);
+        if (!stored.ok) throw new Error(stored.error.message);
+        return stored.value.sha256;
+      },
+      read: async (sha256) => {
+        const repo = this.repo;
+        if (!repo) return undefined;
+        const bytes = await repo.readFile(sha256);
+        return bytes.ok ? bytes.value : undefined;
+      },
+    };
+  }
+
   private async withWriter<T>(id: string, fn: (session: ProjectSession) => Promise<Outcome<T>>): Promise<Outcome<T>> {
     const repo = this.repo;
     if (!repo) return failure('UNAVAILABLE', 'browser storage is not available');
@@ -1308,11 +1333,25 @@ export class ProjectController {
     }
   }
 
-  private downloadFileNow(): void {
+  /**
+   * Downloads the open model. A model with imported files is exported with their bytes (the repository builds it), so
+   * the file opens elsewhere with its parts. When that cannot be built, the download is refused in words.
+   */
+  private async downloadFileNow(): Promise<void> {
     const text = this.currentText();
     const parsed = readProjectText(text);
     const name = parsed.ok ? parsed.value.document.name : UNTITLED_NAME;
-    this.deps.download(projectFileName(name, this.fileExtension), text);
+    const repo = this.repo;
+    if (!repo) {
+      this.deps.download(projectFileName(name, this.fileExtension), text);
+      return;
+    }
+    const out = await repo.exportText(text);
+    if (!out.ok) {
+      this.notify('error', operationMessage(out.error), []);
+      return;
+    }
+    this.deps.download(projectFileName(name, this.fileExtension), out.value);
   }
 
   private currentText(): string {

@@ -120,6 +120,10 @@ export interface KernelResult {
   /** Solids in the result and its volume (mm^3). The real kernel reports both; the fake does not, and a combine then judges contact from the history. */
   readonly solids?: number;
   readonly volume?: number;
+  /** Imported files only: the parts of the file, in file order. */
+  readonly parts?: readonly ImportedPart[];
+  /** Imported files only. False when the body is not a closed solid: it is shown and measured by its box, and never cut or combined. */
+  readonly sewn?: boolean;
 }
 
 export type BooleanKind = 'fuse' | 'cut' | 'intersect';
@@ -167,7 +171,27 @@ export type KernelOp =
    * A solid through two or more sections, in order. Each section is one outer loop (no holes) on its own frame. `ruled`
    * joins neighbouring sections by straight faces. `apex` ends the solid at a point (model coordinates) past the last section.
    */
-  | { readonly op: 'loft'; readonly sections: readonly { readonly frame: PlaneFrame; readonly region: ProfileRegion }[]; readonly ruled: boolean; readonly apex?: V3 };
+  | { readonly op: 'loft'; readonly sections: readonly { readonly frame: PlaneFrame; readonly region: ProfileRegion }[]; readonly ruled: boolean; readonly apex?: V3 }
+  /**
+   * Reads an imported file into one body (P7-04). No inputs. STEP is read in millimetres with its parts' names and colours.
+   * STL and 3MF are sewn into solids; a mesh that does not close is returned with `sewn: false`. `units` is the unit an STL
+   * is in; a 3MF must declare the same unit, and a STEP file is always read in millimetres.
+   */
+  | { readonly op: 'import'; readonly format: KernelImportFormat; readonly units: KernelImportUnits; readonly bytes: Uint8Array };
+
+export type KernelImportFormat = 'step' | 'stl' | '3mf';
+export type KernelImportUnits = 'mm' | 'cm' | 'm' | 'in';
+
+/** One part of an imported file: its name, colour (sRGB 0..1, when the file gives one), solid count and whether it is a closed solid. */
+export interface ImportedPart {
+  readonly name: string;
+  readonly colour?: readonly [number, number, number];
+  readonly solids: number;
+  readonly sewn: boolean;
+}
+
+/** Returns the bytes of an imported file by its SHA-256, or undefined when the store has no such file. Injected by the app. */
+export type BlobSource = (sha256: string) => Promise<Uint8Array | undefined>;
 
 export interface KernelCapabilities {
   readonly name: string;

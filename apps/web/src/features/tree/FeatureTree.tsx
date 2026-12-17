@@ -19,6 +19,7 @@ import { ToolButton } from '../../ui/ToolButton';
 import { ContextMenu, type ContextMenuItem } from '../../ui/ContextMenu';
 import { regionsStore, workspaceHover } from '../../sketch-regions';
 import { offerListPick, openFeatureDialog, openPlaneDialog, pickKindOf } from '../dialogs/dialog-session';
+import { pickImportFile } from '../../import/import-state';
 import { planeVisibility } from '../../modelling/plane-visibility';
 import type { DialogKind } from '../../modelling/feature-forms';
 import type { OpResult } from '../../modelling/modelling-controller';
@@ -411,6 +412,11 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                           <Icon name="sliders" size={13} />
                         </ToolButton>
                       ) : null}
+                      {feature.kind === 'import' && !locked ? (
+                        <ToolButton label={`Replace the file of ${row.name}`} onActivate={() => pickImportFile({ kind: 'replace', featureId: feature.id })} className="row-action" testId={`replace-file-${row.id}`}>
+                          <Icon name="body" size={13} />
+                        </ToolButton>
+                      ) : null}
                       <ToolButton
                         label={feature.suppressed ? `Unsuppress ${row.name}` : `Suppress ${row.name}`}
                         pressed={feature.suppressed}
@@ -429,7 +435,7 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                       </ToolButton>
                     </div>
                   )}
-                  {row.status.detail && row.status.tone !== 'ok' ? (
+                  {row.status.detail && (row.status.tone !== 'ok' || row.kind === 'import') ? (
                     <p className="feature-detail" data-testid={`detail-${row.id}`}>
                       {row.status.detail}
                     </p>

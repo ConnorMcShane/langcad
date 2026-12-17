@@ -27,7 +27,6 @@ const SAMPLE_OK = ['s1', 'f2', 'f3', 's4', 'f5', 'f6'];
 describe('P7-00 regeneration stubs: each kind fails as not built yet, in its own feature only', () => {
   const cases: [string, Feature, string][] = [
     ['thread', example('f11'), 'Thread is not built yet.'],
-    ['import', example('f13'), 'Import is not built yet.'],
   ];
 
   it.each(cases)('%s: the feature is an error with its stub message, and only it is recomputed', async (_name, feature, message) => {

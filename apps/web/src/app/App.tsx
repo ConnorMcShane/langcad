@@ -6,6 +6,7 @@ import { installUnloadGuard } from '../modelling/unload-guard';
 import { projects } from '../projects/runtime';
 import { installProjectShortcuts } from '../projects/shortcuts';
 import { ProjectDialogs } from '../projects/ui/ProjectDialogs';
+import { ImportDialogs } from '../import/ImportDialogs';
 import { appCommands } from '../commands/app-commands';
 import { installSketchShortcuts } from '../sketch-mode';
 import { useWorkspace, type PanelLayout } from '../state/workspace-store';
@@ -70,6 +71,7 @@ export function App() {
         <RightPanel />
       </div>
       <ProjectDialogs />
+      <ImportDialogs />
       {shortcutsOpen ? <ShortcutsDialog /> : null}
       {toolSearchOpen ? <ToolSearch /> : null}
     </div>

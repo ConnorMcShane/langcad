@@ -54,6 +54,7 @@ import { bodyMissing } from './body-missing';
 import { bodyFacts } from '../schema/kinds';
 import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
+import type { BlobSource } from '../contracts/kernel';
 
 /** What a successful feature evaluation produced. */
 export interface FeatureOutput {
@@ -72,6 +73,8 @@ export interface Outcome {
 
 export interface EvalContext {
   readonly doc: ModelDocument;
+  /** The stored bytes of an imported file, by SHA-256. Undefined when the store does not have it. */
+  readonly blobs: BlobSource;
   readonly features: ReadonlyMap<Id, Feature>;
   readonly values: Env;
   readonly resolve: ResolveOptions;
@@ -137,6 +140,18 @@ export function outputOf(bodies: readonly BodyState[], extra?: Partial<FeatureOu
   return { bodies: new Map(bodies.map((b) => [b.bodyId, b] as const)), ...extra };
 }
 
+/**
+ * A body a step is about to change or combine. A mesh that does not close into a solid is shown and can be measured by its
+ * box, nothing more: cutting or combining it would silently do nothing (measured in R6), so the step is refused in words.
+ */
+export function refuseUnsewn(body: BodyState, what: string): BodyState {
+  if (body.sewn !== false) return body;
+  throw fail(
+    'UNSEWN_MESH',
+    `${what} needs a closed solid, but its body is a mesh that does not close (a hole or a doubled face). It can be shown and measured by its box. Repair the mesh and import it again.`,
+  );
+}
+
 // ---------- sketches ----------
 
 const ORIGIN_PLANES = ORIGIN_FRAMES;
@@ -163,6 +178,7 @@ export function planeFrame(plane: PlaneRef, ctx: EvalContext): PlaneFrame {
 function faceSketchFrame(plane: FacePlaneRef, ctx: EvalContext): PlaneFrame {
   const body = ctx.bodyFor(plane.target);
   if (!body) throw fail('NO_TARGET_BODY', FACE_MESSAGES.lost);
+  refuseUnsewn(body, 'A sketch on this face');
   const r = resolveFaceForSketch(plane.face, body.tracked, plane.xAxis);
   if (!r.ok) throw new FeatureFailure({ state: 'error', code: r.code, message: r.message });
   return r.frame;
@@ -1001,8 +1017,10 @@ export async function applyCreation(f: CreationFeature, created: Solid, ctx: Eva
     return outputOf([{ bodyId: f.id, token: created.token, sessionId: ctx.sessionId, tracked: created.tracked, bounds: created.bounds, solids: created.solids, volume: created.volume }]);
   }
   if (f.target === undefined) throw fail('NO_TARGET', `operation ${f.operation} needs a target body`);
-  const target = ctx.bodyFor(f.target);
-  if (!target) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
+  const found = ctx.bodyFor(f.target);
+  if (!found) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
+  const label = ctx.doc.features.find((x) => x.id === f.id)?.name ?? f.id;
+  const target = refuseUnsewn(found, `The ${f.operation} of "${label}"`);
   const kind: BooleanKind = f.operation === 'join' ? 'fuse' : f.operation === 'cut' ? 'cut' : 'intersect';
   const combined = await booleanStep(ctx, f.id, kind, target, created);
   return outputOf([{ bodyId: target.bodyId, token: combined.token, sessionId: ctx.sessionId, tracked: combined.tracked, bounds: combined.bounds, solids: combined.solids, volume: combined.volume }]);
@@ -1203,8 +1221,9 @@ export function resolveAll(refs: readonly TopoRef[], tracked: TrackedShape, opti
 export const UNLABELED = '/unlabeled:';
 
 export async function evalEdgeOp(f: FilletFeature | ChamferFeature, ctx: EvalContext): Promise<Outcome> {
-  const input = ctx.bodyFor(f.target);
-  if (!input) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
+  const found = ctx.bodyFor(f.target);
+  if (!found) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
+  const input = refuseUnsewn(found, `The ${f.kind} of "${f.name}"`);
   const size = f.kind === 'fillet' ? positive(f.radius, LENGTH, ctx.values, 'radius') : positive(f.distance, LENGTH, ctx.values, 'distance');
   const edges: SubshapeAddr[] = resolveAll(f.edges, input.tracked, ctx.resolve).map((index) => ({ input: 0, kind: 'edge', index }));
   const op: KernelOp = f.kind === 'fillet' ? { op: 'fillet', radius: size, edges } : { op: 'chamfer', distance: size, edges };
@@ -1244,8 +1263,9 @@ function shellFailure(err: unknown, f: ShellFeature, tracked: TrackedShape): unk
 }
 
 export async function evalShell(f: ShellFeature, ctx: EvalContext): Promise<Outcome> {
-  const input = ctx.bodyFor(f.target);
-  if (!input) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
+  const found = ctx.bodyFor(f.target);
+  if (!found) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
+  const input = refuseUnsewn(found, `The shell of "${f.name}"`);
   if (f.direction !== 'inward') throw unsupported('outward shell');
   const thickness = positive(f.thickness, LENGTH, ctx.values, 'thickness');
   const openFaces: SubshapeAddr[] = resolveAll(f.openFaces, input.tracked, ctx.resolve).map((index) => ({ input: 0, kind: 'face', index }));
@@ -1257,8 +1277,9 @@ export async function evalShell(f: ShellFeature, ctx: EvalContext): Promise<Outc
 }
 
 export async function evalBoolean(f: BooleanFeature, ctx: EvalContext): Promise<Outcome> {
-  const target = ctx.bodyFor(f.target);
-  if (!target) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
+  const found = ctx.bodyFor(f.target);
+  if (!found) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
+  const target = refuseUnsewn(found, `The boolean "${f.name}"`);
   if (f.tools.length === 0) throw fail('NO_TOOLS', 'a boolean needs at least one tool body');
   if (f.tools.includes(f.target)) throw fail('SELF_BOOLEAN', 'a body cannot be combined with itself');
   const kind: BooleanKind = f.op === 'union' ? 'fuse' : f.op === 'subtract' ? 'cut' : 'intersect';
@@ -1266,6 +1287,7 @@ export async function evalBoolean(f: BooleanFeature, ctx: EvalContext): Promise<
   for (const t of f.tools) {
     const tool = ctx.bodyFor(t);
     if (!tool) throw bodyMissing(ctx, f.id, t, `tool body ${t} is not available`);
+    refuseUnsewn(tool, `The boolean "${f.name}" (tool body ${t})`);
     acc = await combineStep(ctx, f.id, kind, acc, tool, t);
   }
   return { state: { state: 'ok' }, out: outputOf([{ bodyId: target.bodyId, token: acc.token, sessionId: ctx.sessionId, tracked: acc.tracked, bounds: acc.bounds, solids: acc.solids, volume: acc.volume }]) };

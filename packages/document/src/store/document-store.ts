@@ -16,7 +16,7 @@
 
 import type { Draft } from 'immer';
 import { EditError } from '../core/diagnostics';
-import type { GeometryKernel } from '../contracts/kernel';
+import type { BlobSource, GeometryKernel } from '../contracts/kernel';
 import type { SketchSolver } from '../contracts/solver';
 import { Regenerator, type RegenResult, type RegenRun } from '../regen';
 import { parseProject, serializeProject } from '../persistence/envelope';
@@ -87,6 +87,8 @@ export interface DocumentStoreOptions {
   readonly document: ModelDocument;
   readonly historyLimit?: number;
   readonly cacheLimit?: number;
+  /** Reads the bytes of an imported file by hash (P7-04). Without it an import feature is an error in words. */
+  readonly blobs?: BlobSource;
 }
 
 type Listener = (event: StoreEvent) => void;
@@ -146,7 +148,7 @@ export class DocumentStore {
   constructor(options: DocumentStoreOptions) {
     this.history = new DocumentHistory(options.document, options.historyLimit);
     this.historyLimit = options.historyLimit;
-    this.regen = new Regenerator({ kernel: options.kernel, solver: options.solver, cacheLimit: options.cacheLimit });
+    this.regen = new Regenerator({ kernel: options.kernel, solver: options.solver, cacheLimit: options.cacheLimit, ...(options.blobs ? { blobs: options.blobs } : {}) });
   }
 
   // ---------- reads ----------

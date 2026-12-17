@@ -4,9 +4,10 @@
  * arrays. Its handles are opaque numbers the caller must release. Library errors become KernelError
  * here, with the feature name the caller supplies. Nothing it exports is a library type.
  */
-import { OcctError, OcctErrorCode, OcctKernel, JoinType, SweepMode, TransitionMode, type SweepFullOptions } from 'occt-wasm';
+import { OcctError, OcctErrorCode, OcctKernel, JoinType, SweepMode, TransitionMode, type SweepFullOptions, type LabelTag } from 'occt-wasm';
 import occtModuleFactory from 'occt-wasm/dist/occt-wasm.js';
 import { KernelError, isWasmTrap, type KernelReason } from '../errors.js';
+import { IDENTITY_AFFINE, mulAffine, type Affine } from '../import/affine.js';
 import type { Vec3 } from '../types.js';
 
 /** An arena handle of the kernel. Opaque outside this file. Owned by whoever created it until released. */
@@ -15,6 +16,14 @@ export type Handle = number & { readonly __kernelHandle: true };
 export type ShapeKind = 'vertex' | 'edge' | 'wire' | 'face' | 'shell' | 'solid';
 
 /** EvolutionData with its library types removed. Positions use the library's order for each kind. */
+/** One part of a STEP file as XCAF reads it: its name, its colour if it has one, and its shape placed in the file. */
+export interface XcafPart {
+  readonly name: string;
+  readonly colour: readonly [number, number, number] | undefined;
+  /** Owned by the caller, who releases it. */
+  readonly shape: Handle;
+}
+
 export interface RawEvolution {
   result: Handle;
   modifiedIndexed: number[];
@@ -391,6 +400,13 @@ export class OcctAdapter {
     }
     return out;
   }
+  /** True when every edge of `h` has exactly two adjacent faces: the shell is closed and manifold, with no free or shared-by-four edge. */
+  everyEdgeHasTwoFaces(h: Handle): boolean {
+    const a = this.#k.ancestorsIndexed(h as never, 'edge', 'face');
+    if (a.offsets.length < 2) return false;
+    for (let e = 0; e + 1 < a.offsets.length; e++) if (a.offsets[e + 1]! - a.offsets[e]! !== 2) return false;
+    return true;
+  }
   /** Position in `shape` of each of `part`'s sub-shapes of `kind`, or -1 where `shape` does not hold it. */
   indexedIn(shape: Handle, part: Handle, kind: ShapeKind): number[] {
     return Array.from(this.#k.subShapesIndexed(shape as never, part as never, kind));
@@ -551,6 +567,57 @@ export class OcctAdapter {
   }
   importStl(bytes: Uint8Array): Handle {
     return this.run('importStl', () => this.#k.importStl(bytes)) as unknown as Handle;
+  }
+  /** Sews faces (the triangles of a mesh) into one shell and makes it a solid. Throws when they do not close. */
+  sewAndSolidify(faces: readonly Handle[], tolerance: number): Handle {
+    return this.run('importMesh', () => this.#k.sewAndSolidify(faces as never[], tolerance)) as unknown as Handle;
+  }
+  /** The same shape with its orientation reversed. A sewn solid can come out inside out (negative volume). */
+  reverseShape(h: Handle): Handle {
+    return this.run('importMesh', () => this.#k.reverseShape(h as never)) as unknown as Handle;
+  }
+  /** Uniform scale about the origin, as a new shape. Used to bring a file's unit to millimetres. */
+  scaleShape(h: Handle, factor: number): Handle {
+    const m = [factor, 0, 0, 0, 0, factor, 0, 0, 0, 0, factor, 0];
+    return this.run('importMesh', () => this.#k.transform(h as never, m)) as unknown as Handle;
+  }
+  /**
+   * The parts of a STEP file, read through XCAF so each keeps its name and colour. Assemblies are walked and each part is
+   * placed with its location. Every shape returned is owned by the caller, who releases it.
+   */
+  xcafParts(text: string): XcafPart[] {
+    return this.run('importStep', () => {
+      const doc = this.#k.importXCAFFromSTEP(text);
+      const out: XcafPart[] = [];
+      try {
+        // A failure part way through releases the shapes already read, so nothing is left held.
+        const walk = (label: LabelTag, placement: Affine, depth: number): void => {
+          if (depth > 16) throw new Error('the assembly is nested too deeply');
+          const info = doc.getLabelInfo(label);
+          if (info.isComponent) {
+            const proto = doc.getReferredLabel(label);
+            if (proto === null) return;
+            const loc = doc.getLocation(label);
+            walk(proto, mulAffine(loc.length === 12 ? loc : IDENTITY_AFFINE, placement), depth + 1);
+            return;
+          }
+          if (info.shapeHandle !== null) {
+            const isIdentity = placement.every((v, i) => v === IDENTITY_AFFINE[i]);
+            const shape = isIdentity ? (info.shapeHandle as unknown as Handle) : (this.#k.transform(info.shapeHandle, [...placement]) as unknown as Handle);
+            if (!isIdentity) this.#k.release(info.shapeHandle);
+            out.push({ name: info.name, colour: info.hasColor ? [info.color[0], info.color[1], info.color[2]] : undefined, shape });
+          }
+          for (const child of doc.getChildren(label)) walk(child, placement, depth + 1);
+        };
+        for (const root of doc.getRoots()) walk(root, IDENTITY_AFFINE, 0);
+        return out;
+      } catch (e) {
+        for (const p of out) this.#k.release(p.shape as never);
+        throw e;
+      } finally {
+        doc.close();
+      }
+    }) as XcafPart[];
   }
   /** A deep copy with no triangulation. The caller owns the copy and must release it. */
   copy(h: Handle): Handle {

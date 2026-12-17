@@ -59,6 +59,11 @@ import {
   parameterUsage,
   renameFeature,
   setSketchPlane,
+  addImportFeature,
+  newImportFeature,
+  replaceImportFile,
+  MAX_EXPORT_BLOB_BYTES,
+  type ImportSource,
   renameParameter,
   setParameterExpr,
   setRollback,
@@ -91,7 +96,9 @@ import {
   type PlaneFrame,
   type PlaneRef,
 } from '@cad/document';
+import type { ImportProgress } from '@cad/kernel';
 import type { BodyCatalogStore } from '../viewport/body-catalog';
+import type { ImportBlobStore, ImportInput } from './import-blobs';
 import { buildDisplayMesh } from './display-mesh-builder';
 import { formatMm, parseLengthMm } from './length-input';
 import { plainFailure } from './feature-model';
@@ -190,6 +197,8 @@ export interface ModellingState {
   readonly canRedo: boolean;
   /** How many times the kernel worker was replaced in this session. */
   readonly kernelRestarts: number;
+  /** The phase of the import that is running, or null. Cancelling it is cancelRebuild(). */
+  readonly importProgress: ImportProgress | null;
 }
 
 export interface ModellingOptions {
@@ -203,6 +212,10 @@ export interface ModellingOptions {
   readonly quality?: (bounds: BodyState['bounds']) => TessellationQuality;
   /** Stops the kernel worker now, failing its requests with the reason. Returns false when no worker was running. */
   readonly restartKernel?: (reason: string) => boolean;
+  /** Keeps imported files and reads them back. Without it an import is refused, in words (P7-04). */
+  readonly blobs?: ImportBlobStore;
+  /** Told each phase of an import while it runs, and null when it ends. Returns the unsubscribe function. */
+  readonly importProgress?: (listener: (progress: ImportProgress | null) => void) => () => void;
 }
 
 /** A body of the last valid model, with the kernel token that holds it. Tokens are valid only in `sessionId`'s kernel. */
@@ -251,6 +264,13 @@ export interface ModellingController {
   setParameterExpression(paramId: Id, expr: string): Promise<OpResult>;
   deleteParameter(paramId: Id): Promise<OpResult>;
   renameFeature(featureId: Id, name: string): Promise<OpResult>;
+  /**
+   * Adds an Import feature for a file: the bytes go to the file store, the feature names them by hash, and the model is
+   * rebuilt. Refused in words when the file is too large or the store is not available.
+   */
+  addImport(input: ImportInput, index?: number): Promise<OpResult>;
+  /** Points an Import feature at another file (its features are rebuilt from the new file). */
+  replaceImport(featureId: Id, input: ImportInput): Promise<OpResult>;
   /** Puts a sketch on another plane: an origin plane, or a flat face of a body (P3-07b). One undo step. Refused in words otherwise. */
   changeSketchPlane(sketchId: Id, plane: PlaneRef): Promise<OpResult>;
   setSuppressed(featureId: Id, suppressed: boolean): Promise<OpResult>;
@@ -370,11 +390,16 @@ export function createModellingController(options: ModellingOptions): ModellingC
   const { kernel, solver, catalog } = options;
   const quality = options.quality ?? defaultQuality;
   const revisions = new BodyRevisions();
+  const blobStore = options.blobs;
   const store = new DocumentStore({
     kernel,
     solver,
     document: options.document ?? emptyDocument(),
     ...(options.cacheLimit !== undefined ? { cacheLimit: options.cacheLimit } : {}),
+    ...(blobStore ? { blobs: (sha256: string) => blobStore.read(sha256) } : {}),
+  });
+  const unsubscribeImport = options.importProgress?.((progress) => {
+    ctl.setState({ importProgress: progress });
   });
 
   /** The bodies the viewport should show, by id. Set by the committed run, or by the active preview. */
@@ -425,6 +450,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
     canUndo: false,
     canRedo: false,
     kernelRestarts: 0,
+    importProgress: null,
   }));
   const patch = (p: Partial<ModellingState>) => ctl.setState(p);
 
@@ -627,6 +653,29 @@ export function createModellingController(options: ModellingOptions): ModellingC
   };
 
   const newParameterId = (): Id => `p_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  const newImportFeatureId = (): Id => `imp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+  /** Refusals that need no store: a disposed model, no file store, an empty file, or a file over the limit. */
+  const importRefusal = (input: ImportInput): OpResult | null => {
+    if (disposed) return { ok: false, code: 'DISPOSED', message: 'The model is closed.' };
+    if (!blobStore) return { ok: false, code: 'UNAVAILABLE', message: 'Files cannot be kept in this browser, so they cannot be imported.' };
+    if (input.bytes.byteLength === 0) return { ok: false, code: 'IMPORT_FAILED', message: `${input.fileName} is empty.` };
+    if (input.bytes.byteLength > MAX_EXPORT_BLOB_BYTES) {
+      const mb = (n: number) => (n / (1024 * 1024)).toFixed(1);
+      return { ok: false, code: 'IMPORT_TOO_LARGE', message: `${input.fileName} is ${mb(input.bytes.byteLength)} MB. The limit is ${mb(MAX_EXPORT_BLOB_BYTES)} MB.` };
+    }
+    return null;
+  };
+
+  /** Stores the bytes and returns the source for the feature, or the refusal when the store cannot keep them. */
+  const storeImport = async (input: ImportInput): Promise<ImportSource | OpResult> => {
+    try {
+      const sha256 = await blobStore!.store(input.bytes);
+      return { fileName: input.fileName, format: input.format, units: input.units, sha256, bytes: input.bytes.byteLength, storage: 'blob' };
+    } catch (err) {
+      return { ok: false, code: 'STORE_FAILED', message: err instanceof Error ? err.message : 'The file could not be stored.' };
+    }
+  };
 
   /** Replaces the document with a stored project text. `allowedWhileHeld` is for the holder only. */
   const loadDocument = async (text: string, allowedWhileHeld: boolean): Promise<OpResult> => {
@@ -814,6 +863,23 @@ export function createModellingController(options: ModellingOptions): ModellingC
 
     async renameFeature(featureId, name) {
       return op('Rename feature', (doc) => renameFeature(doc, featureId, name));
+    },
+
+    async addImport(input, index) {
+      const refused = importRefusal(input);
+      if (refused) return refused;
+      const stored = await storeImport(input);
+      if (!('sha256' in stored)) return stored;
+      const feature = newImportFeature(newImportFeatureId(), stored);
+      return op(`Import ${input.fileName}`, (doc) => addImportFeature(doc, feature, index));
+    },
+
+    async replaceImport(featureId, input) {
+      const refused = importRefusal(input);
+      if (refused) return refused;
+      const stored = await storeImport(input);
+      if (!('sha256' in stored)) return stored;
+      return op(`Replace ${input.fileName}`, (doc) => replaceImportFile(doc, featureId, stored));
     },
 
     async changeSketchPlane(sketchId, plane) {
@@ -1024,6 +1090,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
       if (disposed) return;
       disposed = true;
       unsubscribe();
+      unsubscribeImport?.();
       for (const id of [...shown.keys()]) removeBody(id);
       wanted = new Map();
       committedBodies = new Map();

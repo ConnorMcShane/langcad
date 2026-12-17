@@ -12,7 +12,7 @@ import { isKernelFailure, type PlaneFrame, type ProfileCurve, type ShapeToken, t
 import { ANGLE, LENGTH } from '../expr';
 import { trackShape, type TrackedShape } from '../provenance/provenance';
 import type { HoleFeature, Id } from '../schema/types';
-import { FeatureFailure, fail, positive, scalar, type EvalContext, type Outcome } from './features';
+import { FeatureFailure, fail, positive, scalar, type EvalContext, type Outcome, refuseUnsewn } from './features';
 import { bodyMissing } from './body-missing';
 import { localToModel } from './frames';
 import { drillPointLength, holeCutProblem, holeCutSegments, type HoleCutSpec, type HoleHeadSpec } from './hole-geometry';
@@ -263,6 +263,7 @@ export async function evalHole(f: HoleFeature, ctx: EvalContext): Promise<Outcom
   const geometry = holeGeometryOf(f, ctx);
   const input = ctx.bodyFor(f.target);
   if (!input) throw bodyMissing(ctx, f.id, f.target, `hole "${f.name}" has no body to cut: body ${f.target} is not available`);
+  refuseUnsewn(input, `The hole "${f.name}"`);
   const body = await cutHoleSet({ creatorId: f.id, name: f.name, target: input, ...geometry }, ctx);
   return { state: { state: 'ok' }, out: { bodies: new Map([[body.bodyId, body]]) } };
 }
