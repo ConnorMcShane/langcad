@@ -98,6 +98,37 @@ export function helixSpec(f: HelixFeature, ctx: EvalContext): HelixSpec {
  */
 export type HelixCurve = HelixSpec;
 
+/**
+ * Points along a helix, in model coordinates, for drawing it. It follows the kernel's construction (packages/kernel/src/helix.ts):
+ * the start is origin + radius * helixStartDirection(axis), the turn is in the hand's sense about the axis, and the radius
+ * runs linearly from `radius` to `endRadius`. The first point is the start and the last is the top of the helix.
+ */
+export function helixPoints(h: HelixSpec, perTurn = 48): V3[] {
+  const [ax, ay, az] = h.axis;
+  const e1 = helixStartDirection(h.axis);
+  // e2 = axis x e1, a quarter turn on from e1.
+  const e2: V3 = [ay * e1[2] - az * e1[1], az * e1[0] - ax * e1[2], ax * e1[1] - ay * e1[0]];
+  const sign = h.hand === 'left' ? -1 : 1;
+  const height = h.turns * h.pitch;
+  const end = h.endRadius ?? h.radius;
+  const n = Math.max(8, Math.ceil(h.turns * perTurn));
+  const pts: V3[] = [];
+  for (let k = 0; k <= n; k++) {
+    const t = k / n;
+    const theta = sign * 2 * Math.PI * h.turns * t;
+    const r = h.radius + (end - h.radius) * t;
+    const z = height * t;
+    const c = Math.cos(theta);
+    const s = Math.sin(theta);
+    pts.push([
+      h.origin[0] + z * ax + r * (c * e1[0] + s * e2[0]),
+      h.origin[1] + z * ay + r * (c * e1[1] + s * e2[1]),
+      h.origin[2] + z * az + r * (c * e1[2] + s * e2[2]),
+    ]);
+  }
+  return pts;
+}
+
 export async function evalHelix(f: HelixFeature, ctx: EvalContext): Promise<Outcome> {
   const spec = helixSpec(f, ctx);
   return { state: { state: 'ok' }, out: outputOf([], { helix: spec }) };

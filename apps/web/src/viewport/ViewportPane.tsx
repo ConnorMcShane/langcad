@@ -23,6 +23,7 @@ import { sectionPlaneFor } from './section-settings';
 import { attachViewport, detachViewport } from './viewport-registry';
 import { attachRegionView } from './sketch-regions-view';
 import { attachPlaneView } from './reference-planes-view';
+import { attachHelixView } from './helix-view';
 import { planeVisibility } from '../modelling/plane-visibility';
 import { PlaneDialog } from '../features/dialogs/PlaneDialog';
 import { offerListPick, openPlaneDialog } from '../features/dialogs/dialog-session';
@@ -117,6 +118,7 @@ export function ViewportPane() {
     const canvas = host.querySelector('canvas');
     const detachRegions = canvas ? attachRegionView(vp, canvas, regionsStore) : () => undefined;
     const detachPlanes = canvas ? attachPlaneView(vp, canvas, modelling.store, planeVisibility, workspaceStore) : () => undefined;
+    const detachHelices = attachHelixView(vp, modelling.store, workspaceStore);
     const detachPoints = canvas ? attachPointView(vp, canvas, pointPickStore, regionsStore) : () => undefined;
     // A double-click on an offset plane in the view edits it, as a double-click on its row in the tree does.
     const onPlaneDouble = (e: MouseEvent) => {
@@ -145,6 +147,7 @@ export function ViewportPane() {
       sketchMode.detach(vp);
       detachRegions();
       detachPlanes();
+      detachHelices();
       detachPoints();
       detachViewport(vp);
       setViewport(null);

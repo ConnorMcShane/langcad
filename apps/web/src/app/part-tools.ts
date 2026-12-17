@@ -139,6 +139,28 @@ function patternTool(): PartTool {
   };
 }
 
+/** Sweep, with Loft and Helix in its dropdown: the three that make a curve or a solid along a path (P7-02). */
+function sweepTool(): PartTool {
+  const open = (kind: 'sweep' | 'loft' | 'helix') => () => openFeatureDialog({ mode: 'create', kind }, pickKindOf(kind));
+  return {
+    id: 'sweep',
+    label: 'New sweep',
+    text: 'Sweep',
+    icon: 'sweep',
+    group: 'features',
+    testId: 'new-sweep',
+    keywords: ['pipe', 'tube', 'profile', 'rail', 'follow', 'spring', 'coil', 'thread', 'loft', 'helix'],
+    help: 'Carry a sketch profile along a path of sketch curves or a helix, or loft between sketch profiles in order.',
+    disabled: (s) => s.locked || s.busy,
+    run: open('sweep'),
+    methods: [
+      { id: 'sweep', label: 'Sweep', help: 'A closed profile carried along a path: sketch curves in order, or a helix.', testId: 'new-sweep-sweep', run: open('sweep'), keywords: ['pipe', 'tube', 'follow', 'profile', 'rail'] },
+      { id: 'loft', label: 'Loft', help: 'A solid through two or more profiles, in order: smooth or ruled, with an optional end point.', testId: 'new-loft', run: open('loft'), keywords: ['blend', 'transition', 'sections', 'between', 'profiles', 'taper'] },
+      { id: 'helix', label: 'Helix', help: 'A helix curve for a sweep path: a radius, a pitch, turns or a height, and a hand.', testId: 'new-helix', run: open('helix'), keywords: ['spring', 'coil', 'screw', 'spiral', 'thread', 'curve'] },
+    ],
+  };
+}
+
 function featureTool(kind: DialogKind, text: string, help: string, keywords: readonly string[] = []): PartTool {
   return {
     id: kind,
@@ -214,6 +236,7 @@ export function partTools(): readonly PartTool[] {
     },
     featureTool('extrude', 'Extrude', 'Extrude a closed sketch region into a body, or add it to one.', ['cut', 'boss', 'pad', 'push', 'pull', 'solid', 'prism']),
     featureTool('revolve', 'Revolve', 'Turn a closed sketch region around a line of its sketch.', ['lathe', 'spin', 'turn', 'rotate', 'axis']),
+    sweepTool(),
     featureTool('hole', 'Hole', 'Drill holes at sketch points: simple, counterbored or countersunk, from a screw size or a diameter.', ['drill', 'bore', 'counterbore', 'countersink', 'tap', 'screw']),
     patternTool(),
     mirrorTool(),
