@@ -4,13 +4,13 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 08:45)
+## In flight (2026-12-17, 09:03)
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
-| P3-04c offset (ADR-013) accepted at fcb8895 (full e2e 431 passed, 1 failed, passes alone 3 of 3; an unsolvable drag is undone in words). Now: pressing a joint of two lines grabs the line, then sketch Mirror | `p3-04d-sketch-mirror` from fcb8895 | `a435ce95411636355` | running. Open: a rounded square's side moves 1 mm but not 4 mm in one drag |
+| P3-04d sketch Mirror (Shift+M), no format change | `p3-04d-sketch-mirror` 4b8fa6b, from offset fcb8895 | `a435ce95411636355` | full e2e 435 passed, 0 failed. Running: size changes, save, half profile, redundant relations. Open, same on main: a joint at a right angle stops short of the pointer (21 instead of 30 mm), a rounded square's side moves 1 mm but not 4 mm in one drag: one mission on the drag solve. Then patterns in sketches |
 | INT-39: `p3-03d-int37` cc637d1, then offset fcb8895, one full run; the older-file checks before the merge | merge | integrator `abeedd2b02bbc4268` | running |
 | UI-01 tool search, axis message under the right field | `ui-01-tool-search` | `adecb30dcb81cda84` | running |
 | P5-02c repair. Cause proven with the real kernel: `trackShape` in packages/document/src/provenance/provenance.ts does not carry the aliases of an input face on to the output, so the second name of a merged face is lost at the next operation; `resolveFaceForSketch` (regen/face-plane.ts) has the same gap | `p5-02c-unify-faces` 59009df, uncommitted and not compiling | `a1e578a95935c4054` idle | BLOCKED, waits for the user: the permission check denied the edit of provenance.ts (helper byCentroid, resolveRef) and face-plane.ts. Do not retry or pass on before a yes. Then: matrix tests, edges, the older file, full e2e |
