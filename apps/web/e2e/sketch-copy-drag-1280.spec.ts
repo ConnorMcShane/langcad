@@ -151,10 +151,14 @@ test('a mirrored copy: its corner dragged sideways 4 mm: the copy corner goes to
   await dragBy(page, { x: -10, y: 10 }, { x: -14, y: 10 });
   await waitSettled(page);
   await expect.poll(() => pointsAt(page, [{ x: -14, y: 10 }, { x: -14, y: 0 }])).toBe(true);
-  // The original's moved corners sit at x near 14 (their mirror images, with the axis at x about 0); look them up there.
+  // The original's corners sit at x 14 (their mirror images about the axis, which stays at x 0); look them up there.
   const originalAt = async (y: number) => (await entities(page)).filter((e) => e.kind === 'point').find((e) => Math.abs(e.y! - y) < 0.05 && e.x! > 5 && e.x! < 15)!;
   const o10 = await originalAt(10);
   const o0 = await originalAt(0);
+  // The axis stays at x 0 (held for the drag), so the original corners are the exact mirror images: x 14.
+  expect(await axisX(page)).toBeCloseTo(0, 2);
+  expect(Math.abs(o10.x! - 14)).toBeLessThan(0.01);
+  expect(Math.abs(o0.x! - 14)).toBeLessThan(0.01);
   expect(await mirrorOf(page, { x: o10.x!, y: o10.y! }, { x: -14, y: 10 })).toBe(true);
   expect(await mirrorOf(page, { x: o0.x!, y: o0.y! }, { x: -14, y: 0 })).toBe(true);
   await expect(page.getByTestId('sketch-status')).not.toContainText('Could not move there');
@@ -183,10 +187,9 @@ test('a mirrored circle: its centre dragged from (-10, 0) to (-13, 0) moves its 
   await expect.poll(() => pointsAt(page, [{ x: -10, y: 0 }])).toBe(true);
   await dragBy(page, { x: -10, y: 0 }, { x: -13, y: 0 });
   await waitSettled(page);
-  // The copy centre is at the pointer; the original centre is its mirror image about the (free) axis.
-  await expect.poll(() => pointsAt(page, [{ x: -13, y: 0 }])).toBe(true);
-  const orig = (await entities(page)).filter((e) => e.kind === 'point').find((e) => Math.abs(e.y!) < 0.05 && e.x! > 0 && e.x! < 15)!;
-  expect(await mirrorOf(page, { x: orig.x!, y: orig.y! }, { x: -13, y: 0 })).toBe(true);
+  // The copy centre is at the pointer, the original centre is its exact mirror image (13, 0), and the axis stays at x 0.
+  await expect.poll(() => pointsAt(page, [{ x: -13, y: 0 }, { x: 13, y: 0 }])).toBe(true);
+  expect(await axisX(page)).toBeCloseTo(0, 2);
   const radii = (await entities(page)).filter((e) => e.kind === 'circle').map((e) => e.radius!);
   expect(radii.length).toBe(2);
   for (const r of radii) expect(Math.abs(r - 3)).toBeLessThan(0.01);

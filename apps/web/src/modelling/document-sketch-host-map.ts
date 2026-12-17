@@ -186,7 +186,56 @@ export function dragHolds(request: SolveRequest, g: DragGrab, entities: readonly
       if (!sized) holds.push({ id: `drag:radius:${e.id}`, constraint: { kind: 'radius', entity: e.id, value: e.radius } });
     }
   }
+  holds.push(...axisHolds(request, g));
   return holds.length > 0 ? { ...request, constraints: [...request.constraints, ...holds] } : request;
+}
+
+/**
+ * The mirror axis of a symmetric relation that the drag would move (one of its two points is dragged, or a dragged point
+ * lies on it) is held at both ends, for this drag only, so the original follows the copy and the axis stays where it is.
+ * No hold is made when the drag moves the axis itself, or a point on it: the axis is then what the user is moving.
+ */
+function axisHolds(request: SolveRequest, g: DragGrab): SolveRequest['constraints'][number][] {
+  const dragged = new Set<Id>(g.kind === 'point' ? [g.id] : g.kind === 'line' ? Object.keys(g.starts) : g.centreId ? [g.centreId] : []);
+  if (dragged.size === 0) return [];
+  const pointAt = new Map<Id, { x: number; y: number }>();
+  const lineEnds = new Map<Id, { start: Id; end: Id }>();
+  for (const e of request.entities as readonly { id: Id; kind: string; x?: number; y?: number; start?: Id; end?: Id }[]) {
+    if (e.kind === 'point') pointAt.set(e.id, { x: e.x ?? 0, y: e.y ?? 0 });
+    if (e.kind === 'line' && e.start !== undefined && e.end !== undefined) lineEnds.set(e.id, { start: e.start, end: e.end });
+  }
+  const fixedAlready = new Set<Id>(request.constraints.flatMap((c) => {
+    const k = c.constraint as { kind: string; point?: { entity: Id } };
+    return k.kind === 'fixed' && k.point ? [k.point.entity] : [];
+  }));
+  const out: SolveRequest['constraints'][number][] = [];
+  const held = new Set<Id>();
+  for (const c of request.constraints) {
+    const k = c.constraint as { kind: string; a?: { entity: Id }; b?: { entity: Id }; about?: Id | { entity: Id } };
+    if (k.kind !== 'symmetric' || !k.a || !k.b || k.about === undefined) continue;
+    if (!dragged.has(k.a.entity) && !dragged.has(k.b.entity)) continue;
+    const axisPoints: Id[] = typeof k.about === 'string'
+      ? (lineEnds.has(k.about) ? [lineEnds.get(k.about)!.start, lineEnds.get(k.about)!.end] : [])
+      : [k.about.entity];
+    if (axisPoints.length === 0 || axisPoints.some((p) => dragged.has(p))) continue;
+    if (g.kind === 'point' && axisPoints.length === 2) {
+      // A point on the axis itself: the axis is what the user would move, so no hold.
+      const a = pointAt.get(axisPoints[0]!);
+      const b = pointAt.get(axisPoints[1]!);
+      const p = pointAt.get(g.id);
+      if (a && b && p) {
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        const dist = len === 0 ? 0 : Math.abs((b.x - a.x) * (a.y - p.y) - (a.x - p.x) * (b.y - a.y)) / len;
+        if (dist < 1e-6) continue;
+      }
+    }
+    for (const p of axisPoints) {
+      if (held.has(p) || fixedAlready.has(p)) continue;
+      held.add(p);
+      out.push({ id: `drag:axis:${p}`, constraint: { kind: 'fixed', point: { entity: p, point: 'self' } } } as SolveRequest['constraints'][number]);
+    }
+  }
+  return out;
 }
 
 /**

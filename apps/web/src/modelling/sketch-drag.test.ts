@@ -336,3 +336,160 @@ describe('the matrix: each kind of drag has its hand-calculated end', () => {
     expectAt(at(host, 'q2'), { x: -35, y: 20 });
   });
 });
+
+// P3-11c: a drag of a mirrored copy holds the mirror axis (both ends) for that drag only. The axis stays where it is, the
+// original follows the copy to its exact mirror image, and nothing about the axis is stored.
+describe('a drag of a mirrored copy: the axis stays, the original is the exact mirror image', () => {
+  const axis = [P('ax0', 0, -20), P('ax1', 0, 20), L('ax', 'ax0', 'ax1')];
+  const xy = (host: DocumentSketchHost, id: string) => at(host, id);
+  const expectExact = (actual: Xy, expected: Xy) => {
+    expect(Math.abs(actual.x - expected.x)).toBeLessThan(1e-3);
+    expect(Math.abs(actual.y - expected.y)).toBeLessThan(1e-3);
+  };
+
+  it('the circle: its copy centre dragged to (-13, 0): the copy is at (-13, 0), the original at (13, 0) exactly, the axis stays x 0, both radii 3', async () => {
+    const ctl = setup();
+    const host = await open(ctl, [...axis, P('c', 10, 0), P('cc', -10, 0), K('k1', 'c', 3), K('k2', 'cc', 3)], [
+      C('s', 'symmetric', { a: sel('c'), b: sel('cc'), about: 'ax' }),
+    ]);
+    const outcome = await drag(ctl, host, 'cc', { x: -10, y: 0 }, { x: -13, y: 0 });
+    expect(outcome.status).toBe('accepted');
+    expectExact(xy(host, 'cc'), { x: -13, y: 0 });
+    expectExact(xy(host, 'c'), { x: 13, y: 0 });
+    expectExact(xy(host, 'ax0'), { x: 0, y: -20 });
+    expectExact(xy(host, 'ax1'), { x: 0, y: 20 });
+    expect(radiusOf(host, 'k1')).toBeCloseTo(3, 3);
+    expect(radiusOf(host, 'k2')).toBeCloseTo(3, 3);
+    expect(host.undo()).toEqual({ ok: true });
+    await ctl.settled();
+    expectExact(xy(host, 'cc'), { x: -10, y: 0 });
+    expectExact(xy(host, 'c'), { x: 10, y: 0 });
+  });
+
+  /** A 10 by 10 square at x 10..20, y 0..10, and its mirror image at x -20..-10. The copy has no sides' constraints of its own: as the Mirror tool makes it, the symmetric pairs set it (a copy's own horizontal or vertical would be redundant). */
+  function mirroredSquare(): { entities: SketchEntity[]; constraints: SketchConstraint[] } {
+    const entities: SketchEntity[] = [
+      P('a0', 10, 0), P('a1', 20, 0), P('a2', 20, 10), P('a3', 10, 10),
+      P('b0', -10, 0), P('b1', -20, 0), P('b2', -20, 10), P('b3', -10, 10),
+      L('ab', 'a0', 'a1'), L('ar', 'a1', 'a2'), L('at', 'a2', 'a3'), L('al', 'a3', 'a0'),
+      L('bb', 'b0', 'b1'), L('br', 'b1', 'b2'), L('bt', 'b2', 'b3'), L('bl', 'b3', 'b0'),
+    ];
+    const constraints: SketchConstraint[] = [
+      C('h1', 'horizontal', { line: 'ab' }), C('h2', 'horizontal', { line: 'at' }), C('v1', 'vertical', { line: 'ar' }), C('v2', 'vertical', { line: 'al' }),
+      C('s0', 'symmetric', { a: sel('a0'), b: sel('b0'), about: 'ax' }), C('s1', 'symmetric', { a: sel('a1'), b: sel('b1'), about: 'ax' }),
+      C('s2', 'symmetric', { a: sel('a2'), b: sel('b2'), about: 'ax' }), C('s3', 'symmetric', { a: sel('a3'), b: sel('b3'), about: 'ax' }),
+    ];
+    return { entities, constraints };
+  }
+
+  it('the copy corner (-10, 10) dragged sideways to (-14, 10): the copy corners at x -14, the original at x 14 exactly; the axis and the other sides stay; one undo', async () => {
+    const ctl = setup();
+    const sq = mirroredSquare();
+    const host = await open(ctl, [...axis, ...sq.entities], sq.constraints);
+    // Hand values: the copy's left side is vertical, so its bottom corner (-10, 0) goes to (-14, 0). The original's
+    // corners are their mirror images: (14, 10) and (14, 0). The right sides, at x 20 and x -20, do not move.
+    const outcome = await drag(ctl, host, 'b3', { x: -10, y: 10 }, { x: -14, y: 10 });
+    expect(outcome.status).toBe('accepted');
+    expectExact(xy(host, 'b3'), { x: -14, y: 10 });
+    expectExact(xy(host, 'b0'), { x: -14, y: 0 });
+    expectExact(xy(host, 'a3'), { x: 14, y: 10 });
+    expectExact(xy(host, 'a0'), { x: 14, y: 0 });
+    // a1 is a free corner the drag does not target: the soft pins move it by about 0.004 mm (measured), so 0.01 mm here.
+    expect(Math.abs(xy(host, 'a1').x - 20)).toBeLessThan(0.01);
+    expect(Math.abs(xy(host, 'a1').y)).toBeLessThan(0.01);
+    // b1 is the mirror of a1, the free corner the drag does not target: about 0.004 mm of soft-pin drift (measured).
+    expect(Math.abs(xy(host, 'b1').x + 20)).toBeLessThan(0.01);
+    expect(Math.abs(xy(host, 'b1').y)).toBeLessThan(0.01);
+    expectExact(xy(host, 'ax0'), { x: 0, y: -20 });
+    expectExact(xy(host, 'ax1'), { x: 0, y: 20 });
+    expect(host.undo()).toEqual({ ok: true });
+    await ctl.settled();
+    expectExact(xy(host, 'b3'), { x: -10, y: 10 });
+    expectExact(xy(host, 'a3'), { x: 10, y: 10 });
+  });
+
+  it('a fixed original corner: with the axis held the copy cannot go sideways, so the hold is left out for this drag and the axis moves: the copy corner reaches (-14, 10)', async () => {
+    const ctl = setup();
+    const sq = mirroredSquare();
+    // a0 (10, 0) is fixed: the original cannot move, so the copy can only reach (-14, 10) if the axis moves to x -2.
+    const host = await open(ctl, [...axis, ...sq.entities], [...sq.constraints, C('fa0', 'fixed', { point: sel('a0') })]);
+    const outcome = await drag(ctl, host, 'b3', { x: -10, y: 10 }, { x: -14, y: 10 });
+    expect(outcome.status).toBe('accepted');
+    expect(Math.abs(xy(host, 'b3').x + 14)).toBeLessThan(0.01);
+    expect(Math.abs(xy(host, 'b3').y - 10)).toBeLessThan(0.01);
+    expectExact(xy(host, 'a0'), { x: 10, y: 0 });
+    // The mirror holds about the moved axis: the midpoint of a0 and b0 is on it, at x -2.
+    expect(Math.abs(xy(host, 'ax0').x + 2)).toBeLessThan(0.01);
+  });
+
+  it('the copy top side dragged up 4 mm: both top corners of each square at y 14 exactly; the axis stays', async () => {
+    const ctl = setup();
+    const sq = mirroredSquare();
+    const host = await open(ctl, [...axis, ...sq.entities], sq.constraints);
+    const outcome = await drag(ctl, host, 'bt', { x: -15, y: 10 }, { x: -15, y: 14 });
+    expect(outcome.status).toBe('accepted');
+    expectExact(xy(host, 'b2'), { x: -20, y: 14 });
+    expectExact(xy(host, 'b3'), { x: -10, y: 14 });
+    expectExact(xy(host, 'a2'), { x: 20, y: 14 });
+    expectExact(xy(host, 'a3'), { x: 10, y: 14 });
+    expectExact(xy(host, 'ax0'), { x: 0, y: -20 });
+    expectExact(xy(host, 'ax1'), { x: 0, y: 20 });
+  });
+
+  it('two mirrored groups about one axis (a square and a circle): the square copy corner dragged sideways; the circle pair does not move; the axis stays', async () => {
+    const ctl = setup();
+    const sq = mirroredSquare();
+    const circle = [P('c', 30, 0), P('cc', -30, 0), K('k1', 'c', 3), K('k2', 'cc', 3)];
+    const host = await open(ctl, [...axis, ...sq.entities, ...circle], [...sq.constraints, C('sc', 'symmetric', { a: sel('c'), b: sel('cc'), about: 'ax' })]);
+    const outcome = await drag(ctl, host, 'b3', { x: -10, y: 10 }, { x: -14, y: 10 });
+    expect(outcome.status).toBe('accepted');
+    expectExact(xy(host, 'b3'), { x: -14, y: 10 });
+    expectExact(xy(host, 'a3'), { x: 14, y: 10 });
+    // c is the circle the drag does not target: the soft pins move it by about 0.003 mm (measured), so 0.01 mm here.
+    expect(Math.abs(xy(host, 'c').x - 30)).toBeLessThan(0.01);
+    expect(Math.abs(xy(host, 'c').y)).toBeLessThan(0.01);
+    // cc is the copy of the circle the drag does not target: about 0.003 mm of soft-pin drift (measured).
+    expect(Math.abs(xy(host, 'cc').x + 30)).toBeLessThan(0.01);
+    expect(Math.abs(xy(host, 'cc').y)).toBeLessThan(0.01);
+    expectExact(xy(host, 'ax0'), { x: 0, y: -20 });
+  });
+
+  it('the axis itself dragged 3 mm to x 3: both ends move with it (no hold), and the mirror holds about x 3 exactly', async () => {
+    const ctl = setup();
+    const sq = mirroredSquare();
+    const host = await open(ctl, [...axis, ...sq.entities], sq.constraints);
+    const outcome = await drag(ctl, host, 'ax', { x: 0, y: 0 }, { x: 3, y: 0 });
+    expect(outcome.status).toBe('accepted');
+    expectExact(xy(host, 'ax0'), { x: 3, y: -20 });
+    expectExact(xy(host, 'ax1'), { x: 3, y: 20 });
+    for (const [o, c] of [['a0', 'b0'], ['a1', 'b1'], ['a2', 'b2'], ['a3', 'b3']] as const) {
+      const p = xy(host, o);
+      const q = xy(host, c);
+      expect(Math.abs((p.x + q.x) / 2 - 3)).toBeLessThan(1e-3);
+      expect(Math.abs(p.y - q.y)).toBeLessThan(1e-3);
+    }
+  });
+
+  it('a half profile touching the axis: its free side (10, 0)-(10, 20) dragged to x 12: the original side at x 12, its copy at x -12, the points on the axis stay on it', async () => {
+    const ctl = setup();
+    // The profile: (0,0) and (0,20) are on the axis and are shared with the copy; the half is b-(10,0), c-(10,20).
+    const ents: SketchEntity[] = [
+      P('a', 0, 0), P('d', 0, 20), P('b', 10, 0), P('c', 10, 20), P('e', -10, 0), P('f', -10, 20),
+      L('l1', 'a', 'b'), L('l2', 'b', 'c'), L('l3', 'c', 'd'), L('l4', 'a', 'e'), L('l5', 'e', 'f'), L('l6', 'f', 'd'),
+    ];
+    const cons: SketchConstraint[] = [
+      C('h1', 'horizontal', { line: 'l1' }), C('v1', 'vertical', { line: 'l2' }), C('h2', 'horizontal', { line: 'l3' }),
+      C('sb', 'symmetric', { a: sel('b'), b: sel('e'), about: 'ax' }), C('sc', 'symmetric', { a: sel('c'), b: sel('f'), about: 'ax' }),
+    ];
+    const host = await open(ctl, [...axis, ...ents], cons);
+    const outcome = await drag(ctl, host, 'l2', { x: 10, y: 10 }, { x: 12, y: 10 });
+    expect(outcome.status).toBe('accepted');
+    expectExact(xy(host, 'b'), { x: 12, y: 0 });
+    expectExact(xy(host, 'c'), { x: 12, y: 20 });
+    expectExact(xy(host, 'e'), { x: -12, y: 0 });
+    expectExact(xy(host, 'f'), { x: -12, y: 20 });
+    expect(Math.abs(xy(host, 'a').x)).toBeLessThan(1e-3);
+    expect(Math.abs(xy(host, 'd').x)).toBeLessThan(1e-3);
+    expectExact(xy(host, 'ax0'), { x: 0, y: -20 });
+  });
+});

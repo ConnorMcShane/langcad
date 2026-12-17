@@ -135,6 +135,8 @@ interface SolverDragRun {
   start: Promise<DragStart>;
   started: DragStart | null;
   ended: boolean;
+  /** The request and handle without this drag's holds, when holds were added: a release that cannot move with them tries once without. */
+  retry: { base: SolveRequest; handle: DragHandle; press: Vec2 } | null;
 }
 
 /** A release walks to the pointer in at most this many solver moves (each one continues from the last valid place). */
@@ -422,24 +424,23 @@ export class DocumentSketchHost implements SketchHost {
     const port = this.port.sketchDrag!;
     const { kind, id, press } = g;
     const handle: DragHandle = kind === 'point' ? { kind: 'point', point: id } : kind === 'line' ? { kind: 'line', line: id } : { kind: 'circleRadius', circle: id };
-    const run: SolverDragRun = { start: Promise.resolve({ ok: true }), started: null, ended: false };
+    const run: SolverDragRun = { start: Promise.resolve({ ok: true }), started: null, ended: false, retry: null };
     this.solverRun = run;
     let request: SolveRequest;
+    let base: SolveRequest;
     try {
-      request = dragHolds(
-        port.requestFor({
-          name: this.target.name,
-          entities: this.current.entities as SketchFeature['entities'],
-          constraints: this.current.constraints.filter((c) => c.enabled) as SketchFeature['constraints'],
-        }),
-        g,
-        this.current.entities,
-      );
+      base = port.requestFor({
+        name: this.target.name,
+        entities: this.current.entities as SketchFeature['entities'],
+        constraints: this.current.constraints.filter((c) => c.enabled) as SketchFeature['constraints'],
+      });
+      request = dragHolds(base, g, this.current.entities);
     } catch (err) {
       run.start = Promise.resolve({ ok: false, message: reasonOf(err) });
       run.started = null;
       return;
     }
+    if (request !== base) run.retry = { base, handle, press };
     run.start = port.begin(request, handle, press).then(
       (r): DragStart => {
         if (r.ok) return { ok: true };
@@ -554,43 +555,67 @@ export class DocumentSketchHost implements SketchHost {
    */
   private async release(op: Op, drag: DragGrab, run: SolverDragRun, before: readonly SketchEntity[], setReleased: (r: { points: Readonly<Record<Id, Vec2>>; radii: Readonly<Record<Id, number>> }) => void): Promise<void> {
     const port = this.port.sketchDrag;
+    type Walked = { reason: string | null; frame: { points: Readonly<Record<Id, Vec2>>; radii: Readonly<Record<Id, number>> } | null };
+    // Walks the solver to the cursor, then ends the session. The frame is the last valid one (null when none).
+    const walk = async (): Promise<Walked> => {
+      let reason: string | null = null;
+      let frame: Walked['frame'] = null;
+      let previous = '';
+      for (let k = 0; k < RELEASE_MOVES; k++) {
+        const r = await port!.move(drag.cursor);
+        if (r.kind === 'error') {
+          reason = r.message;
+          break;
+        }
+        if (r.kind !== 'applied') continue;
+        frame = { points: r.frame.points, radii: r.frame.radii };
+        const key = JSON.stringify(frame);
+        if (key === previous) break;
+        previous = key;
+      }
+      const ended = await port!.end();
+      if (ended) frame = { points: ended.points, radii: ended.radii };
+      return { reason, frame };
+    };
+    const movedOf = (f: NonNullable<Walked['frame']>): number => {
+      // Nothing moved: the grab's own points (and a circle's radius) are where they were at the press.
+      let moved = 0;
+      for (const [pid, at] of Object.entries(drag.starts)) {
+        const now = f.points[pid];
+        if (now) moved = Math.max(moved, Math.hypot(now.x - at.x, now.y - at.y));
+      }
+      if (drag.kind === 'circle') {
+        const circle = before.find((e) => e.id === drag.id);
+        if (circle?.kind === 'circle' && f.radii[drag.id] !== undefined) moved = Math.max(moved, Math.abs(f.radii[drag.id]! - circle.radius));
+      }
+      return moved;
+    };
     let reason: string | null = null;
-    let frame: { points: Readonly<Record<Id, Vec2>>; radii: Readonly<Record<Id, number>> } | null = null;
+    let frame: Walked['frame'] = null;
     try {
       const started = await run.start;
       if (!started.ok) reason = started.message;
       else if (port) {
-        let previous = '';
-        for (let k = 0; k < RELEASE_MOVES; k++) {
-          const r = await port.move(drag.cursor);
-          if (r.kind === 'error') {
-            reason = r.message;
-            break;
+        const first = await walk();
+        reason = first.reason;
+        frame = first.frame;
+        const asked = Math.hypot(drag.cursor.x - drag.press.x, drag.cursor.y - drag.press.y);
+        // A release with holds that does not move the grab is retried once without them (the holds are for this drag only).
+        if (reason === null && run.retry && asked > 1e-6 && (frame === null || movedOf(frame) < 1e-6)) {
+          const b = await port.begin(run.retry.base, run.retry.handle, run.retry.press);
+          if (b.ok) {
+            const second = await walk();
+            reason = second.reason;
+            frame = second.frame;
           }
-          if (r.kind !== 'applied') continue;
-          frame = { points: r.frame.points, radii: r.frame.radii };
-          const key = JSON.stringify(frame);
-          if (key === previous) break;
-          previous = key;
         }
-        const ended = await port.end();
-        if (ended) frame = { points: ended.points, radii: ended.radii };
       }
     } catch (err) {
       reason = reasonOf(err);
     }
     if (this.disposed) return;
     if (reason === null && frame !== null) {
-      // Nothing moved: the grab's own points (and a circle's radius) are where they were at the press.
-      let moved = 0;
-      for (const [pid, at] of Object.entries(drag.starts)) {
-        const now = frame.points[pid];
-        if (now) moved = Math.max(moved, Math.hypot(now.x - at.x, now.y - at.y));
-      }
-      if (drag.kind === 'circle') {
-        const circle = before.find((e) => e.id === drag.id);
-        if (circle?.kind === 'circle' && frame.radii[drag.id] !== undefined) moved = Math.max(moved, Math.abs(frame.radii[drag.id]! - circle.radius));
-      }
+      const moved = movedOf(frame);
       const asked = Math.hypot(drag.cursor.x - drag.press.x, drag.cursor.y - drag.press.y);
       if (moved < 1e-6 && asked > 1e-6) reason = 'no place under the pointer can be reached with the sizes and relations of the sketch';
     }
