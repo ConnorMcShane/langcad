@@ -1,6 +1,6 @@
 # Agent workflow
 
-How the orchestrator (Opus) runs many Haiku agents at once without them colliding.
+How the orchestrator (Haiku) runs many Haiku agents at once without them colliding.
 
 ## The team
 
@@ -83,9 +83,9 @@ Size a mission so one agent can finish it in one sitting: one feature, one modul
 
 1. First failure: return the evidence to the same agent with a sharper diagnosis.
 2. Second failure: split the mission, or launch two or three agents on different approaches and keep the best.
-3. Still failing: treat it as a design problem. Opus investigates, revises the contract or architecture, records it in `docs/DECISIONS.md`, and delegates again.
+3. Still failing: treat it as a design problem. The orchestrator investigates, revises the contract or architecture, records it in `docs/DECISIONS.md`, and delegates again.
 
-Opus does not take over the coding at any step.
+The orchestrator does not take over the coding at any step.
 
 ## Checking that agents use Haiku
 
