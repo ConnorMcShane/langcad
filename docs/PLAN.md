@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-17 15:12
+Updated: 2026-12-17 17:24
 
 ## Releases
 
@@ -123,7 +123,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Collinear and point on curve | live | R4 | |
 | Shows what is free or fully defined | live | R1 | |
 | Explains conflicting constraints | live | R0 | In plain words |
-| Automatic constraint suggestions | planned | R4 | |
+| Automatic constraint suggestions | building | R4 | |
 
 ### Solid modelling
 
@@ -177,7 +177,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Project files to download and open | live | R3 | |
 | STL and STEP export | live | R3 | |
 | 3MF export | live | R5 | |
-| STEP and STL import | building | R5 | |
+| STEP and STL import | built | R5 | |
 | GLB and OBJ export | planned | R9 | |
 | Version history | planned | R9 | |
 
