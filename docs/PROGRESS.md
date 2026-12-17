@@ -4,14 +4,15 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 02:38)
+## In flight (2026-12-17, 02:44)
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
 | P3-04c offset (ADR-013); then mirror in sketches | `p3-04c-offset-mirror` d1c39d2 and later | `a435ce95411636355` | copies follow a changed radius, own toolbar button, full e2e 373 passed. Held back: dragging an original that has a copy was refused and the test had been changed to accept it; to be fixed. Constraints must stay visible at 1024 px |
-| P5-01c angled planes, readable plane names, and the fix for the plane dialog that stays open after OK (OK raced its own debounced preview; main fails p5-01-planes.spec.ts:69 in 2 of 15 runs) | `p5-01c-angled-planes` b4d5c12 and later | `a803a81febc3e8a81` | real-click tests for edge and cylinder axis, flip, mirror on a custom plane |
+| P5-01c angled planes, readable plane names, and the fix for the plane dialog that stays open after OK (OK raced its own debounced preview; main fails p5-01-planes.spec.ts:69 in 2 of 15 runs) | `p5-01c-angled-planes` 7e096b7 | `a803a81febc3e8a81` | accepted, full e2e 379 passed, 0 failed; INT-35 after Combine. The message for an edge that is gone while its body is still there is only covered by a domain test |
+| P2-05 3MF export, then P4-05 extrude up to a face | `p2-05-3mf`, `p4-05-extrude-to-face` | `a803a81febc3e8a81` | started |
 | P5-02 combine, contact judged from the solids | `p5-02-combine` 5bf55eb | integrator `abeedd2b02bbc4268` | accepted, full e2e 377 passed; INT-34 running |
 | P5-03 measure; then split on top of combine | `p5-03-measure` 2462ed2 and later | `a1e578a95935c4054` | held back: distances treated edges and faces as infinite; exact shortest distance from the kernel wanted |
 
