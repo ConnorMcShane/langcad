@@ -43,6 +43,7 @@ export type ToolKind =
   | 'trim'
   | 'offset'
   | 'mirror'
+  | 'patternLinear'
   | 'extend'
   | 'fillet'
   | 'chamfer';
