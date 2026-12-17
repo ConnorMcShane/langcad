@@ -14,6 +14,18 @@ export * from './edit/planes';
 export { addHole, addPattern, addMirror } from './edit/mechanical';
 export { newImportFeature, addImportFeature, replaceImportFile, type ImportSource } from './edit/import';
 export { ISO_METRIC_HOLES, ISO_METRIC_HOLE_SOURCES, isoMetricHole, type IsoMetricHole } from './data/iso-metric-holes';
+export {
+  FIT_TOLERANCE_MM,
+  ISO_METRIC_THREADS,
+  ISO_METRIC_THREAD_SOURCES,
+  MINOR_FACTOR,
+  fittingDiameter,
+  isoMetricThread,
+  minorDiameter,
+  sizesFitting,
+  type IsoMetricThread,
+} from './data/iso-metric-threads';
+export { POINTS_PER_TURN, type ThreadDrawing } from './regen/thread-drawing';
 export { sketchOnFace, resolveFaceForSketch, frameOnFace, chooseXAxis, projectedAxis, FACE_ISSUE_CODES, FACE_MESSAGES, TURN_LIMIT_DEGREES, SHORTEST_AXIS_PROJECTION, type FaceSketchOffer, type FaceResolution, type FaceIssueCode, type FacePlaneRef } from './regen/face-plane';
 export { renameParameter, deleteParameter, unusedParameters, parameterUsage, dependencyListing, parameterNameIssue, parameterCycle, chainText, rangeIssue, type ParameterUsage, type DependencyEdge } from './params/parameters';
 

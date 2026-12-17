@@ -177,7 +177,23 @@ export type KernelOp =
    * STL and 3MF are sewn into solids; a mesh that does not close is returned with `sewn: false`. `units` is the unit an STL
    * is in; a 3MF must declare the same unit, and a STEP file is always read in millimetres.
    */
-  | { readonly op: 'import'; readonly format: KernelImportFormat; readonly units: KernelImportUnits; readonly bytes: Uint8Array };
+  | { readonly op: 'import'; readonly format: KernelImportFormat; readonly units: KernelImportUnits; readonly bytes: Uint8Array }
+  /**
+   * The groove of an ISO metric thread (P7-03), a solid with no inputs, cut away from a body with `boolean` 'cut'. `diameter`
+   * is the nominal (major) diameter; `origin` and `axis` place the groove, which runs `length` along the axis. Pitch and length
+   * are in mm. `clearance` is the diametral allowance (mm). Left hand is the mirror of right hand.
+   */
+  | {
+      readonly op: 'thread';
+      readonly kind: 'external' | 'internal';
+      readonly diameter: number;
+      readonly pitch: number;
+      readonly length: number;
+      readonly hand: 'right' | 'left';
+      readonly clearance: number;
+      readonly origin: V3;
+      readonly axis: V3;
+    };
 
 export type KernelImportFormat = 'step' | 'stl' | '3mf';
 export type KernelImportUnits = 'mm' | 'cm' | 'm' | 'in';
@@ -191,7 +207,7 @@ export interface ImportedPart {
 }
 
 /** Returns the bytes of an imported file by its SHA-256, or undefined when the store has no such file. Injected by the app. */
-export type BlobSource = (sha256: string) => Promise<Uint8Array | undefined>;
+export type BlobSource = (sha256: string) => Promise<Uint8Array | undefined>
 
 export interface KernelCapabilities {
   readonly name: string;

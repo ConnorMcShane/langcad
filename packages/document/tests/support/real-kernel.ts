@@ -196,6 +196,10 @@ export class RealKernel implements GeometryKernel {
         const r = await this.session.importFile({ format: op.format, units: op.units, bytes: op.bytes });
         return { ...this.wrap(r), parts: r.parts, sewn: r.sewn };
       }
+      case 'thread':
+        return this.wrap(
+          await this.session.run({ op: 'thread', kind: op.kind, diameter: op.diameter, pitch: op.pitch, length: op.length, hand: op.hand, clearance: op.clearance, origin: op.origin, axis: op.axis } as never, inputs),
+        );
     }
     void options;
     throw new Error(`unsupported operation ${(op as { op: string }).op}`);

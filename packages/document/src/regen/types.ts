@@ -1,3 +1,4 @@
+import type { ThreadDrawing } from './thread-drawing';
 // Result types of a regeneration. Everything here is plain data that a UI or an AI assistant
 // can read. Kernel tokens appear only inside BodyState, and only while their result is held.
 
@@ -108,6 +109,8 @@ export interface RegenResult {
   readonly planes: ReadonlyMap<Id, PlaneFrame>;
   /** The curve of every helix that built, by feature id (P7-02). A helix has no body; this is where it lies. */
   readonly helices: ReadonlyMap<Id, HelixCurve>;
+  /** Drawn threads: each helix line, by the thread's feature id (P7-03). */
+  readonly threads: ReadonlyMap<Id, ThreadDrawing>;
   readonly cycles: readonly (readonly string[])[];
   readonly stats: RegenStats;
 }

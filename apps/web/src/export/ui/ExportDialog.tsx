@@ -97,6 +97,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
   const failed = model.status === 'failed' && model.bodies.length > 0;
   const failedName = model.failure?.featureName ?? 'A feature';
   const exporting = phase.kind === 'exporting';
+  const drawnThreads = state.document.features.filter((f) => f.kind === 'thread' && f.representation === 'drawn').length;
   const fileName = exportFileName(state.document.name, format);
   const sketchOpen = mode.kind === 'sketch';
 
@@ -278,6 +279,12 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
             <p className="export-file" data-testid="export-file-name">
               File: {fileName}
             </p>
+
+            {drawnThreads > 0 ? (
+              <p className="export-note" role="note" data-testid="export-drawn-thread-note">
+                {drawnThreads === 1 ? 'A drawn thread is not in the file: the solid is exported as it is.' : `${drawnThreads} drawn threads are not in the file: the solid is exported as it is.`}
+              </p>
+            ) : null}
 
             {sketchOpen ? (
               <p className="export-note" role="note" data-testid="export-sketch-note">

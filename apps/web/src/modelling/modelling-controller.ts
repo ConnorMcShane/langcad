@@ -41,6 +41,7 @@
 //   dispose()                      removes the bodies, releases the tokens and stops the worker
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { ThreadDrawing } from '@cad/document';
 import type { TopoPick } from '../model/selection';
 import {
   plainReason,
@@ -149,6 +150,8 @@ export interface PreviewState {
   readonly planes: ReadonlyMap<Id, PlaneFrame>;
   /** The curves of the helices of the proposed run (P7-02). A helix has no body; the view draws it. */
   readonly helices: ReadonlyMap<Id, HelixCurve>;
+  /** The drawn threads of the proposed run: the helix line of each drawn thread (P7-03). */
+  readonly threads: ReadonlyMap<Id, ThreadDrawing>;
   /** The first problem in document order, or null. */
   readonly error: ModellingError | null;
 }
@@ -181,6 +184,8 @@ export interface ModellingState {
   readonly bodies: Readonly<Record<Id, PublishedBody>>;
   /** The sketches of the latest committed run: their regions (profiles) and solved geometry. */
   readonly sketches: ReadonlyMap<Id, SketchOutput>;
+  /** The drawn threads of the latest committed run: the helix line of each drawn thread (P7-03). */
+  readonly threads: ReadonlyMap<Id, ThreadDrawing>;
   /** The frame of each reference plane of the latest committed run, by feature id. */
   readonly planes: ReadonlyMap<Id, PlaneFrame>;
   /** The curve of each helix of the latest committed run, by feature id (P7-02). */
@@ -453,6 +458,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
     error: null,
     bodies: {},
     sketches: new Map(),
+    threads: new Map(),
     planes: new Map(),
     helices: new Map(),
     paramValues: new Map(),
@@ -586,6 +592,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
       status,
       error: firstError(run),
       sketches: run.current.sketches,
+      threads: run.current.threads,
       planes: run.current.planes,
       helices: run.current.helices,
       paramValues: run.current.paramValues,
@@ -739,6 +746,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
           document: p.document,
           features: Object.fromEntries(p.run.current.features),
           sketches: p.run.current.sketches,
+          threads: p.run.current.threads,
           planes: p.run.current.planes,
           helices: p.run.current.helices,
           error,

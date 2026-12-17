@@ -118,6 +118,8 @@ export class KernelGeometry implements GeometryKernel {
         return this.#client.run({ op: 'transform', matrix: [...op.matrix] }, [...inputs], callOptions);
       case 'import':
         return this.#importFile(op, callOptions);
+      case 'thread':
+        return this.#client.run({ op: 'thread', kind: op.kind, diameter: op.diameter, pitch: op.pitch, length: op.length, hand: op.hand, clearance: op.clearance, origin: op.origin, axis: op.axis }, [...inputs], callOptions);
     }
     throw new Error(`unsupported operation ${(op as { op: string }).op}`);
   }

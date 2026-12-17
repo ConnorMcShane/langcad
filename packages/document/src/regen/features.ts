@@ -57,6 +57,7 @@ import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
 import type { BlobSource } from '../contracts/kernel';
 
 /** What a successful feature evaluation produced. */
+import type { ThreadDrawing } from './thread-drawing';
 export interface FeatureOutput {
   readonly bodies: ReadonlyMap<Id, BodyState>;
   /** Only reference planes publish a frame. Sketches publish one inside `sketch`. */
@@ -64,6 +65,8 @@ export interface FeatureOutput {
   readonly sketch?: SketchOutput;
   /** A helix publishes its curve (model coordinates), so the view can draw it and a sweep can follow it (P7-02). */
   readonly helix?: HelixCurve;
+  /** A drawn thread's helix line (P7-03). Its body is unchanged. */
+  readonly thread?: ThreadDrawing;
 }
 
 export interface Outcome {

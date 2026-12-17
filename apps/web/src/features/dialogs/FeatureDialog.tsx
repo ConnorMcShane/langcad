@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
-import { regionKey, ANGLE, LENGTH, addFeature, addHole, addMirror, addPattern, editFeature, type Feature, type Id } from '@cad/document';
+import { regionKey, ANGLE, LENGTH, addFeature, addHole, addMirror, addPattern, editFeature, type Feature, type Id, type ModelDocument } from '@cad/document';
 import { modelling } from '../../modelling/runtime';
 import { withFaceDefaults } from './face-extrude';
 import {
@@ -52,6 +52,8 @@ import { clearViewOfDialog, keepViewOfDialog } from './dialog-view';
 import { CombineFields } from './CombineFields';
 import { buildCombine, type CombineDraft } from '../../modelling/combine-forms';
 import { buildSplit, planeOfListRow, type SplitDraft } from '../../modelling/split-forms';
+import { buildThread, diameterOfSubject, previewOf, type ThreadDraft } from '../../modelling/thread-forms';
+import { ThreadFields } from './ThreadFields';
 import { SplitFields, splitPlaneName } from './SplitFields';
 import { HoleFields, type EngineIssue } from './HoleFields';
 import { OperationFields } from './OperationFields';
@@ -169,10 +171,20 @@ function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modellin
   };
 }
 
+/** The diameter a thread's cylinder has: a face picked in the view, or the chosen hole. */
+function threadDiameter(draft: ThreadDraft, picks: readonly TopoPick[], ctx: BuildContext, doc: ModelDocument, env: BuildContext['env']): number | undefined {
+  const pick = picks[picks.length - 1];
+  if (pick) {
+    const ref = ctx.refOf(pick, 'face');
+    return ref?.fingerprint.radius === undefined ? undefined : 2 * ref.fingerprint.radius;
+  }
+  return diameterOfSubject(draft.subject, doc, env);
+}
+
 /** The dialog that edits a stored feature: a pattern or a mirror is told apart by its spec. */
 function dialogKindOf(f: Feature): DialogKind {
   if (f.kind === 'pattern') return f.spec.type === 'mirror' ? 'mirror' : 'pattern';
-  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' || f.kind === 'helix' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'split') return f.kind;
+  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' || f.kind === 'helix' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'split' || f.kind === 'thread') return f.kind;
   return 'extrude';
 }
 
@@ -388,7 +400,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         modelling.discardPreview();
         return;
       }
-      void modelling.preview(previewLabel(session), changeFor(session, r.feature)).then((o) => {
+      void modelling.preview(previewLabel(session), changeFor(session, previewOf(r.feature))).then((o) => {
         if (mine === seq.current) setRefusal(o.status === 'refused' ? { code: o.code, message: o.message } : null);
       });
     }, PREVIEW_DELAY_MS);
@@ -714,6 +726,18 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
             onChoose={() => setResultView(true)}
           />
         ) : null}
+        {draft.kind === 'thread' ? (
+          <ThreadFields
+            draft={draft}
+            update={update as (p: Partial<ThreadDraft>) => void}
+            errors={attempted ? errors : {}}
+            doc={doc}
+            env={env}
+            faceLabel={picks.length > 0 && draft.subject?.kind !== 'hole' ? `Face ${picks[picks.length - 1]!.index + 1} on ${bodyName(doc, picks[picks.length - 1]!.bodyId)} (round)` : null}
+            diameter={threadDiameter(draft, picks, ctx, doc, env)}
+            holes={doc.features.flatMap((f) => { const p = f.kind === 'hole' ? f.points?.[0] : undefined; return f.kind === 'hole' && p !== undefined ? [{ id: f.id, name: f.name, point: p }] : []; })}
+          />
+        ) : null}
         {draft.kind === 'split' ? (
           <SplitFields
             draft={draft}
@@ -859,6 +883,8 @@ function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext, repea
       return buildHelix(draft, ctx);
     case 'split':
       return buildSplit(draft, ctx, picks[picks.length - 1]);
+    case 'thread':
+      return buildThread(draft, ctx, picks[picks.length - 1], diameterOfSubject(draft.subject, ctx.doc, ctx.env));
   }
 }
 

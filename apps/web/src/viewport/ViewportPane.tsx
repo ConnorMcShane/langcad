@@ -26,6 +26,7 @@ import { attachRegionView } from './sketch-regions-view';
 import { helixPoints } from '@cad/document';
 import { attachPlaneView } from './reference-planes-view';
 import { attachHelixView } from './helix-view';
+import { attachThreadView, drawnThreadLines } from './thread-lines-view';
 import { planeVisibility } from '../modelling/plane-visibility';
 import { PlaneDialog } from '../features/dialogs/PlaneDialog';
 import { offerListPick, openPlaneDialog } from '../features/dialogs/dialog-session';
@@ -47,6 +48,8 @@ function installDebugHook(viewport: SceneViewport): () => void {
     project: (p: Vec3) => viewport.projectToCanvas(p),
     pickCanvas: (x: number, y: number) => viewport.pickAt(x, y),
     stats: () => viewport.resourceStats(),
+    /** The drawn thread lines on the view: name, point count and whether the line is in the scene (P7-03b). */
+    drawnThreads: () => drawnThreadLines(),
     workspace: () => workspaceStore.getState(),
     modelling: () => modelling.getState(),
     /** The sketch solver's counts and solve times in ms (the last and the slowest). */
@@ -127,6 +130,7 @@ export function ViewportPane() {
     const detachPlanes = canvas ? attachPlaneView(vp, canvas, modelling.store, planeVisibility, workspaceStore) : () => undefined;
     const detachHelices = attachHelixView(vp, modelling.store, workspaceStore);
     const detachPoints = canvas ? attachPointView(vp, canvas, pointPickStore, regionsStore) : () => undefined;
+    const detachThreads = attachThreadView(vp, modelling.store, workspaceStore);
     // A double-click on an offset plane in the view edits it, as a double-click on its row in the tree does.
     const onPlaneDouble = (e: MouseEvent) => {
       if (!canvas) return;
@@ -160,6 +164,7 @@ export function ViewportPane() {
       detachPlanes();
       detachHelices();
       detachPoints();
+      detachThreads();
       detachViewport(vp);
       setViewport(null);
       vp.dispose();
