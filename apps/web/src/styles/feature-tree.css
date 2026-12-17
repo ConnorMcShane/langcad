@@ -1087,3 +1087,84 @@
 .origin-options:focus-visible {
   opacity: 1;
 }
+
+/* Measure (P5-03): the Properties section, and the value drawn beside the measured segment. */
+.measure-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.measure-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.measure-title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.measure-heading {
+  margin: 4px 0 2px;
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.measure-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.measure-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+}
+
+.measure-label {
+  color: var(--text-2);
+}
+
+.measure-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.measure-copy {
+  padding: 1px 8px;
+  font-size: var(--fs-xs);
+}
+
+.measure-label-float {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: var(--fs-sm);
+  font-family: var(--font-mono);
+  color: var(--text);
+  background: var(--bg-panel-raised);
+  border: 1px solid var(--accent);
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.measure-tag {
+  font-size: var(--fs-xs);
+  color: var(--accent);
+  font-weight: 600;
+}

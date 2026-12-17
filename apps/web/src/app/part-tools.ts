@@ -8,6 +8,7 @@ import type { DialogKind } from '../modelling/feature-forms';
 import type { CombineOp } from '../modelling/combine-forms';
 import type { IconName } from '../ui/Icon';
 import { startSketch } from './start-sketch';
+import { toggleMeasure } from '../measure/measure-controller';
 
 /** What the toolbar knows that decides whether a tool is off. */
 export interface PartToolState {
@@ -18,7 +19,7 @@ export interface PartToolState {
   readonly busy: boolean;
 }
 
-export type PartToolGroup = 'history' | 'sketch' | 'features' | 'edges';
+export type PartToolGroup = 'history' | 'sketch' | 'features' | 'edges' | 'inspect';
 
 /** One method of a split tool (the arrow beside the button): it has its own label, help and run. */
 export interface PartToolMethod {
@@ -47,6 +48,22 @@ export interface PartTool {
 }
 
 /** A mirror reflects a feature or the whole part in an origin plane or a flat face. */
+/** Measure (P5-03): read-only. On: picks in the view; off: nothing. The M key does the same. */
+function measureTool(): PartTool {
+  return {
+    id: 'measure',
+    label: 'Measure',
+    text: 'Measure',
+    icon: 'measure',
+    group: 'inspect',
+    testId: 'measure-tool',
+    shortcut: 'M',
+    help: 'Click a face, an edge or a vertex, then a second one: the distance or angle between them. Nothing is changed.',
+    disabled: (s) => s.locked || s.busy,
+    run: () => toggleMeasure(),
+  };
+}
+
 function mirrorTool(): PartTool {
   return {
     id: 'mirror',
@@ -177,6 +194,7 @@ export function partTools(): readonly PartTool[] {
     featureTool('fillet', 'Fillet', 'Round the picked edges with a radius.'),
     featureTool('chamfer', 'Chamfer', 'Cut the picked edges at a straight bevel.'),
     featureTool('shell', 'Shell', 'Hollow a body, leaving open the picked faces.'),
+    measureTool(),
   ];
   return all;
 }

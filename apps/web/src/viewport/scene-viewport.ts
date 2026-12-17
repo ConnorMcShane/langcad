@@ -58,6 +58,12 @@ import { cubeRotationRows, type Rows3 } from './view-cube-math';
 import { SectionCap, type SectionPlane } from './section';
 import { VisualResources } from './visual-resources';
 import { OverlayStack, type ViewportOverlay } from './overlay-stack';
+// Measure (P5-03): the drawn result, and the clicks that pick for it while the tool is on.
+import { MeasureView } from './measure-view';
+import { measureStore } from '../measure/measure-store';
+import { addMeasurePick } from '../measure/measure-controller';
+import { showReadout } from '../measure/measure-format';
+import type { Relation } from '@cad/document';
 import type { OrbitState } from './camera-math';
 import type { GridPlaneFrame } from './sketch-plane-view';
 
@@ -204,6 +210,9 @@ export class SceneViewport {
   /** Bodies the tree hides. Mirrors the workspace store's list. */
   private hiddenBodies = new Set<string>();
   private readonly unsubscribeCatalog: () => void;
+  /** Measure (P5-03): the drawn segment and its value, and the subscription that keeps them in step. */
+  private readonly measureView: MeasureView;
+  private readonly unsubscribeMeasure: () => void;
   private readonly cameraListeners = new Set<(frame: CameraFrame) => void>();
   private readonly gridListeners = new Set<(spacing: number) => void>();
   private readonly overlays = new OverlayStack();
@@ -299,6 +308,13 @@ export class SceneViewport {
           s.togglePick({ kind: item.kind, bodyId: item.bodyId, index: item.index, key: item.key });
           return;
         }
+        // Measure is on: a face, edge or vertex is a pick for it, and nothing else in the scene changes.
+        if (measureStore.getState().active) {
+          if (item && (item.kind === 'face' || item.kind === 'edge' || item.kind === 'vertex')) {
+            addMeasurePick({ kind: item.kind, bodyId: item.bodyId, index: item.index });
+          }
+          return;
+        }
         if (additive) {
           if (item) s.toggleSelected(item);
         } else {
@@ -327,8 +343,24 @@ export class SceneViewport {
 
     this.unsubscribeStore = store.subscribe((next, prev) => this.onStoreChange(next, prev));
     this.unsubscribeCatalog = catalog.subscribe((next, prev) => this.onCatalogChange(next.bodies, prev.bodies));
+    this.measureView = new MeasureView(container);
+    this.addOverlay(this.measureView);
+    this.unsubscribeMeasure = measureStore.subscribe((next) => this.showMeasure(next.relation));
     this.onCatalogChange(catalog.getState().bodies, {});
     this.applyHighlights();
+    this.invalidate();
+  }
+
+  /** Measure (P5-03): draws the shortest segment of the relation between two picks, with its value. */
+  private showMeasure(relation: Relation | null): void {
+    if (!relation || !relation.segment) {
+      this.measureView.show(null, '');
+      this.invalidate();
+      return;
+    }
+    // The label names the one value that is drawn (an axis distance when an axis is involved, else the shortest).
+    const r = relation.readouts.find((x) => x.drawn);
+    this.measureView.show(relation.segment, r ? `${r.label} ${showReadout(r)}` : '');
     this.invalidate();
   }
 
@@ -692,6 +724,7 @@ export class SceneViewport {
     this.resizeObserver.disconnect();
     this.unsubscribeStore();
     this.unsubscribeCatalog();
+    this.unsubscribeMeasure();
     this.input.dispose();
     this.cameraListeners.clear();
     this.gridListeners.clear();

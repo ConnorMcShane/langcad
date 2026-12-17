@@ -1,3 +1,4 @@
+import type { RawMeasure as MeasuredGeometry } from '../measure/measure';
 // GeometryKernel: the contract between the document layer and any B-rep binding (occt-wasm
 // in packages/kernel, or a fake in tests). It is owned by this package. A binding is
 // structurally compatible with it and does not import this package. Revision: ADR-006 (2026-12-15).
@@ -170,6 +171,13 @@ export interface GeometryKernel {
   /** Frees a token. Releasing an unknown token is a harmless no-op. */
   release(token: ShapeToken): Promise<void>;
   tessellate(token: ShapeToken, quality: TessellationQuality): Promise<TessellatedBody>;
+  /**
+   * The exact geometry of one face, edge or vertex of a body, by its index in the body (read-only). Optional: a kernel
+   * without it leaves the Measure tool off.
+   */
+  measure?(token: ShapeToken, kind: 'face' | 'edge' | 'vertex', index: number, options?: { readonly signal?: AbortSignal }): Promise<MeasuredGeometry>;
+  /** Exact shortest distance between one sub-shape of a body and one of another (or the same) body. Read-only. */
+  distance?(a: ShapeToken, kindA: 'face' | 'edge' | 'vertex', indexA: number, b: ShapeToken, kindB: 'face' | 'edge' | 'vertex', indexB: number, options?: { readonly signal?: AbortSignal }): Promise<number>;
   dispose(): Promise<void>;
 }
 

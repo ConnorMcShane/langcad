@@ -1,6 +1,7 @@
 import type { ViewportCommand } from '../viewport/scene-viewport';
 import type { StandardView } from '../viewport/camera-math';
 import type { WorkspaceStoreApi } from '../state/workspace-store';
+import { toggleMeasure } from '../measure/measure-controller';
 
 /**
  * The single list of user commands. Toolbar buttons, the view cube, keyboard
@@ -28,9 +29,10 @@ export type CommandId =
   | 'appearance.theme'
   | 'edit.undo'
   | 'edit.redo'
+  | 'tool.measure'
   | 'help.shortcuts';
 
-export type CommandGroup = 'View' | 'Panels' | 'Appearance' | 'Selection' | 'Edit' | 'Help';
+export type CommandGroup = 'View' | 'Panels' | 'Appearance' | 'Selection' | 'Edit' | 'Tools' | 'Help';
 
 export interface CommandDef {
   id: CommandId;
@@ -173,6 +175,15 @@ export function createCommands(ctx: CommandContext): CommandDef[] {
       shortcut: 'Shift+Cmd+Z',
       chord: 'mod+shift+z',
       run: () => ctx.redo(),
+    },
+    {
+      // Measure (P5-03): read-only. Part modelling only (the run checks it).
+      id: 'tool.measure',
+      label: 'Measure',
+      group: 'Tools',
+      shortcut: 'M',
+      key: 'm',
+      run: () => toggleMeasure(),
     },
     {
       id: 'help.shortcuts',
