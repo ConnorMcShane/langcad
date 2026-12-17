@@ -5,10 +5,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { topoRefTo } from '../src/provenance/provenance';
-import type { BooleanFeature, FilletFeature, Feature, ModelDocument, PlaneRef } from '../src/schema/types';
+import type { BooleanFeature, ExtrudeFeature, FilletFeature, Feature, HoleFeature, ModelDocument, PatternFeature, PlaneRef } from '../src/schema/types';
+import { sketchOnFace, type FaceSketchOffer } from '../src/regen/face-plane';
 import type { GeometryKernel, KernelOp } from '../src/contracts/kernel';
 import { RealKernel, volumeOf } from './support/real-kernel';
-import { centredBlock, circleSketch, rectangleFrom } from './support/mechanical-docs';
+import { centredBlock, circleSketch, pointSketch, rectangleFrom } from './support/mechanical-docs';
 
 const XY: PlaneRef = { kind: 'origin', plane: 'XY' };
 let kernel: RealKernel;
@@ -137,4 +138,109 @@ describe('a join of touching blocks merges the faces of one plane', () => {
     expect(opened.current.features.get('fil')).toEqual({ state: 'ok' });
     expect(volumeOf(kernel, opened.current.bodies.get('blk')!.token)).toBeCloseTo(oldVolume, 6);
   });
+
+  it('an older file with a sketch on each merged top face, a fillet and a hole on the joined body opens with the same volume and every reference attached', async () => {
+    // The file as the older version wrote it (join kept apart). The sketches and the hole are on the faces the join now merges:
+    // the block top (x 0) and the tool top (x 30). The fillet is on the tool's right top edge, as above.
+    const oldBase = await newRegen(true).regenerate(joinDoc(), { generation: 0 });
+    const blkItems = trackedOf(oldBase, 'blk').items;
+    const blockTop = topFaceAt(blkItems, 0)!;
+    const toolTop = topFaceAt(blkItems, 30)!;
+    const edge = blkItems.find((i) => i.kind === 'edge' && i.fingerprint.geom === 'line' && Math.abs(i.fingerprint.centroid[0] - 40) < 1e-6 && Math.abs(i.fingerprint.centroid[2] - 10) < 1e-6)!;
+    const blockFace = { kind: 'face' as const, target: 'blk', face: topoRefTo(trackedOf(oldBase, 'blk'), 'face', blockTop.index)! };
+    const toolFace = { kind: 'face' as const, target: 'blk', face: topoRefTo(trackedOf(oldBase, 'blk'), 'face', toolTop.index)! };
+    const fillet: FilletFeature = {
+      id: 'fil', name: 'Fillet 1', kind: 'fillet', suppressed: false, target: 'blk',
+      edges: [topoRefTo(trackedOf(oldBase, 'blk'), 'edge', edge.index)!], radius: { expr: '1 mm' },
+    };
+    const hole: HoleFeature = {
+      id: 'hole', name: 'Hole 1', kind: 'hole', suppressed: false, target: 'blk', sketchId: 'shp', points: ['hp'],
+      diameter: { expr: '4 mm' }, depth: { kind: 'through' },
+    };
+    const oldFile: ModelDocument = {
+      ...joinDoc(),
+      features: [
+        ...joinDoc().features,
+        circleSketch('skb', blockFace, 5, 0, 2),
+        circleSketch('skt', toolFace, 30, 0, 2),
+        pointSketch('shp', blockFace, [{ id: 'hp', x: '-10 mm', y: '0 mm' }]),
+        fillet,
+        hole,
+      ],
+    };
+    const old = await newRegen(true).regenerate(oldFile, { generation: 1 });
+    for (const id of ['cmb', 'skb', 'skt', 'shp', 'fil', 'hole']) expect(old.current.features.get(id), id).toEqual({ state: 'ok' });
+    const oldVolume = volumeOf(kernel, old.current.bodies.get('blk')!.token);
+
+    // The same saved file opened by this version, where the join merges the faces.
+    const opened = await newRegen().regenerate(oldFile, { generation: 2 });
+    for (const id of ['cmb', 'skb', 'skt', 'shp', 'fil', 'hole']) expect(opened.current.features.get(id), id).toEqual({ state: 'ok' });
+    expect(volumeOf(kernel, opened.current.bodies.get('blk')!.token)).toBeCloseTo(oldVolume, 6);
+    // The hole (4 mm through a 10 mm block, pi * 2^2 * 10 = 125.7 mm3) and the fillet's small cut are both in the volume.
+    const cut = 12000 - volumeOf(kernel, opened.current.bodies.get('blk')!.token);
+    expect(cut).toBeGreaterThan(125.6);
+    expect(cut).toBeLessThan(140);
+  });
 });
+
+/** The top face of the sample block that the join merges: plane z = 10, the top faces of the block and its copies. */
+function topFacesOf(run: Awaited<ReturnType<Regenerator['regenerate']>>, id: string) {
+  return trackedOf(run, id).items.filter((i) => i.kind === 'face' && i.fingerprint.geom === 'plane' && Math.abs(i.fingerprint.centroid[2] - 10) < 1e-6);
+}
+
+describe('the other joins merge the faces of one plane too (Extrude, Pattern, Mirror)', () => {
+  it('an Extrude joined to the block, touching it, gives one top face of 800 + 400 = 1200 mm2 and 6 faces', async () => {
+    const tool = bodyFrom('tool', '20 mm', '-10 mm', '20 mm', '20 mm', '10 mm')[1] as ExtrudeFeature;
+    const joined: ExtrudeFeature = { ...tool, operation: 'join', target: 'blk' };
+    const base = centredBlock(40, 20);
+    const doc: ModelDocument = { ...base, features: [...base.features, rectangleFrom('stool', XY, '20 mm', '-10 mm', '20 mm', '20 mm'), joined] };
+    const run = await newRegen().regenerate(doc, { generation: 0 });
+    expect(run.current.features.get('tool')).toEqual({ state: 'ok' });
+    expect(volumeOf(kernel, run.current.bodies.get('blk')!.token)).toBeCloseTo(12000, 6);
+    expect(trackedOf(run, 'blk').items.filter((i) => i.kind === 'face')).toHaveLength(6);
+    const tops = topFacesOf(run, 'blk');
+    expect(tops).toHaveLength(1);
+    expect(tops[0]!.fingerprint.area).toBeCloseTo(1200, 6);
+  });
+
+  it('a linear Pattern of that Extrude join, copies touching, gives one top face of 2000 mm2 and 6 faces', async () => {
+    const tool = bodyFrom('tool', '20 mm', '-10 mm', '20 mm', '20 mm', '10 mm')[1] as ExtrudeFeature;
+    const joined: ExtrudeFeature = { ...tool, operation: 'join', target: 'blk' };
+    const pattern: PatternFeature = {
+      id: 'pat', name: 'Pattern 1', kind: 'pattern', suppressed: false, seedFeatureIds: ['tool'], target: 'blk',
+      spec: { type: 'linear', axis: { kind: 'originAxis', axis: 'X' }, count: { expr: '3' }, spacing: { expr: '20 mm' } },
+    };
+    const base = centredBlock(40, 20);
+    const doc: ModelDocument = { ...base, features: [...base.features, rectangleFrom('stool', XY, '20 mm', '-10 mm', '20 mm', '20 mm'), joined, pattern] };
+    const run = await newRegen().regenerate(doc, { generation: 0 });
+    expect(run.current.features.get('pat')).toEqual({ state: 'ok' });
+    // Block 40 mm, then the Extrude and two copies of 20 mm each, end to end: x -20..80, 100 x 20 x 10 mm.
+    expect(volumeOf(kernel, run.current.bodies.get('blk')!.token)).toBeCloseTo(20000, 6);
+    expect(trackedOf(run, 'blk').items.filter((i) => i.kind === 'face')).toHaveLength(6);
+    const tops = topFacesOf(run, 'blk');
+    expect(tops).toHaveLength(1);
+    expect(tops[0]!.fingerprint.area).toBeCloseTo(2000, 6);
+  });
+
+  it('a Mirror joined about the right face of the block, copy touching, gives one top face of 1600 mm2 and volume 16000', async () => {
+    const base = centredBlock(40, 20);
+    const first = await newRegen().regenerate(base, { generation: 0 });
+    const faces = trackedOf(first, 'blk').items;
+    const right = faces.find((i) => i.kind === 'face' && i.fingerprint.geom === 'plane' && Math.abs(i.fingerprint.centroid[0] - 20) < 1e-6 && Math.abs(Math.abs(i.fingerprint.axis?.[0] ?? 0) - 1) < 1e-6);
+    if (!right) throw new Error('no right face');
+    const offer = sketchOnFace({ bodyId: 'blk', tracked: trackedOf(first, 'blk') }, right.index) as FaceSketchOffer;
+    if (!offer.ok) throw new Error(`no plane on the right face: ${offer.reason}`);
+    const mirror: PatternFeature = {
+      id: 'mir', name: 'Mirror 1', kind: 'pattern', suppressed: false, seedFeatureIds: [], target: 'blk',
+      spec: { type: 'mirror', plane: offer.plane, join: true },
+    };
+    const run = await newRegen().regenerate({ ...base, features: [...base.features, mirror] }, { generation: 0 });
+    expect(run.current.features.get('mir')).toEqual({ state: 'ok' });
+    expect(volumeOf(kernel, run.current.bodies.get('blk')!.token)).toBeCloseTo(16000, 6);
+    expect(trackedOf(run, 'blk').items.filter((i) => i.kind === 'face')).toHaveLength(6);
+    const tops = topFacesOf(run, 'blk');
+    expect(tops).toHaveLength(1);
+    expect(tops[0]!.fingerprint.area).toBeCloseTo(1600, 6);
+  });
+});
+
