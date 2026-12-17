@@ -21,7 +21,7 @@ test('a ruled loft between two sections on an offset plane at 1280 px, saved, re
   await expect(page.getByTestId('plane-dialog')).toHaveCount(0);
 
   // The second section: a 20 x 10 rectangle on that plane, sketched from its row in the tree.
-  await startSketchOnRow(page, rowNamed(page, 'Reference plane 1'));
+  await startSketchOnRow(page, rowNamed(page, 'Plane 1'));
   await drawRect(page, { x: -10, y: -5 }, { x: 10, y: 5 });
   await finishSketch(page);
 
@@ -47,7 +47,7 @@ test('a ruled loft between two sections on an offset plane at 1280 px, saved, re
   expectVolume((await bodies(page))[0]!.volume, 14000);
 
   // The changed size: the offset plane moves to 50 mm, and the loft follows it.
-  await editRow(page, 'Reference plane 1');
+  await editRow(page, 'Plane 1');
   await page.getByTestId('plane-distance').fill('50 mm');
   await page.getByTestId('plane-ok').click();
   await expect(page.getByTestId('plane-dialog')).toHaveCount(0);

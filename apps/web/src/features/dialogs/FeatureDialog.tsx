@@ -582,7 +582,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
           <RevolveFields draft={draft} update={update as (p: Partial<RevolveDraft>) => void} errors={attempted ? errors : {}} env={env} doc={doc} sketches={sketches} bodies={bodies} />
         ) : null}
         {draft.kind === 'sweep' ? (
-          <SweepFields draft={draft} update={update as (p: Partial<SweepDraft>) => void} errors={attempted ? errors : {}} env={env} doc={doc} sketches={sketches} bodies={bodies} />
+          <SweepFields draft={draft} update={update as (p: Partial<SweepDraft>) => void} errors={attempted ? errors : {}} doc={doc} sketches={sketches} bodies={bodies} />
         ) : null}
         {draft.kind === 'loft' ? (
           <LoftFields draft={draft} update={update as (p: Partial<LoftDraft>) => void} errors={attempted ? errors : {}} doc={doc} sketches={sketches} bodies={bodies} />

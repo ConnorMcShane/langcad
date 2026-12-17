@@ -3,11 +3,10 @@
 // list; the profile is clicked in the view, as an extrude's is.
 
 import type { SweepDraft, SweepPathMode } from '../../modelling/sweep-forms';
-import { envFromValues } from '../../modelling/feature-forms';
 import type { FieldErrors } from '../../modelling/feature-forms';
 import { modelling } from '../../modelling/runtime';
-import { ANGLE, type Feature, type Id } from '@cad/document';
-import { FieldShell, ScalarField } from './fields';
+import type { Feature, Id } from '@cad/document';
+import { FieldShell, TextField } from './fields';
 import { OperationFields } from './OperationFields';
 import { ProfileList } from './ProfileList';
 import { curveKindOf, pathCurvesOf } from './sweep-loft-offers';
@@ -18,7 +17,6 @@ interface SweepFieldsProps {
   readonly draft: SweepDraft;
   readonly update: (p: Partial<SweepDraft>) => void;
   readonly errors: FieldErrors;
-  readonly env: ReturnType<typeof envFromValues>;
   readonly doc: Doc;
   readonly sketches: ReturnType<typeof modelling.getState>['sketches'];
   readonly bodies: ReturnType<typeof modelling.getState>['bodies'];
@@ -35,7 +33,7 @@ const ORIENTATIONS: { value: SweepDraft['orientation']; label: string }[] = [
   { value: 'fixed', label: 'Fixed (least twist)' },
 ];
 
-export function SweepFields({ draft, update, errors, env, doc, sketches, bodies }: SweepFieldsProps) {
+export function SweepFields({ draft, update, errors, doc, sketches, bodies }: SweepFieldsProps) {
   const sketchesWithCurves = doc.features.filter((f): f is Extract<Feature, { kind: 'sketch' }> => f.kind === 'sketch' && pathCurvesOf(doc, f.id).length > 0);
   const helices = doc.features.filter((f) => f.kind === 'helix');
   const sketchName = (id: Id) => doc.features.find((f) => f.id === id)?.name ?? 'sketch';
@@ -148,7 +146,8 @@ export function SweepFields({ draft, update, errors, env, doc, sketches, bodies 
         </select>
       </FieldShell>
 
-      <ScalarField label="Twist (optional)" testId="field-twist" text={draft.twist} dim={ANGLE} env={env} error={errors.twist} onChange={(v) => update({ twist: v })} />
+      {/* Optional: empty means no twist. The build reads the angle and refuses a twist that is not Fixed. */}
+      <TextField label="Twist (optional)" testId="field-twist" value={draft.twist} error={errors.twist} onChange={(v) => update({ twist: v })} />
 
       <OperationFields operation={draft.operation} target={draft.target} error={errors.target} doc={doc} bodies={bodies} onChange={(p) => update(p)} />
     </>

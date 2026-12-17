@@ -31,7 +31,8 @@ test('a pipe along a bent path at 1280 px: draw, sweep, save, reload, undo, chan
 
   // Hand values: the mitred pipe is the circle's area times the length of the path; the outer corner reaches 3 mm past x = 40.
   const [body] = await bodies(page);
-  expectVolume(body!.volume, PIPE);
+  // A circle is tessellated for the volume the viewport reads, so the curved solid gets half a per cent.
+  expectVolume(body!.volume, PIPE, 0.005);
   expect(body!.bounds.min[0]).toBeCloseTo(0, 2);
   expect(body!.bounds.max[0]).toBeCloseTo(43, 1);
   expect(body!.bounds.min[1]).toBeCloseTo(-3, 2);
@@ -43,7 +44,7 @@ test('a pipe along a bent path at 1280 px: draw, sweep, save, reload, undo, chan
   await reload(page);
   await expectBodies(page, 1);
   const [saved] = await bodies(page);
-  expectVolume(saved!.volume, PIPE);
+  expectVolume(saved!.volume, PIPE, 0.005);
 
   // Changed setting: a round corner. The pipe has no size field; its profile is a sketch. The round corner adds a
   // spherical wedge outside the mitre, so the volume is larger, and by less than a whole sphere of radius 3.

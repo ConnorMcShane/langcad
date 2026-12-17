@@ -1,11 +1,12 @@
 // P7-02 at 1280 px, with real clicks only: a 10 x 5 rectangle swept along the same two-leg path as the pipe, with a mitred corner.
-// The mitred volume is the section area times the path length, 50 * 80 = 4000. Then save, reload, undo, and a round corner,
-// which takes the corner square away and gives back the quarter disc: 4000 - (w/2)^2 h (1 - pi/4), w = 10 across the bend, h = 5.
+// The mitred volume is the section area times the path length, 40 * 80 = 3200. Then save, reload, undo, and a round corner,
+// which takes the corner square away and gives back the quarter disc: 3200 - (w/2)^2 h (1 - pi/4), w = 10 across the bend, h = 4.
+// The corners are whole millimetres: the sketch snaps to the grid, and a corner at 2.5 mm would be drawn at 3 mm.
 import { expect, test } from '@playwright/test';
 import { drawLine, drawRect, editRow, expectBodies, expectVolume, finishSketch, openFresh, reload, rowNamed, save, settle, startSketchOn, bodies } from './p7-02-helpers';
 
-const FRAME = 50 * 80;
-const ROUND = FRAME - 25 * 5 * (1 - Math.PI / 4);
+const FRAME = 40 * 80;
+const ROUND = FRAME - 25 * 4 * (1 - Math.PI / 4);
 
 test('a mitred frame corner at 1280 px: draw, sweep, save, reload, undo, change to a round corner', async ({ page }) => {
   const errors = await openFresh(page, 'p7-02-frame-1280');
@@ -15,9 +16,9 @@ test('a mitred frame corner at 1280 px: draw, sweep, save, reload, undo, change 
   await drawLine(page, { x: 40, y: 0 }, { x: 40, y: 40 });
   await finishSketch(page);
 
-  // The section: 10 across the bend (Y, from -5 to 5) and 5 along it (Z, from -2.5 to 2.5), on the YZ plane at the origin.
+  // The section: 10 across the bend (Y, from -5 to 5) and 4 along it (Z, from -2 to 2), on the YZ plane at the origin.
   await startSketchOn(page, 'tree-plane-yz');
-  await drawRect(page, { x: -5, y: -2.5 }, { x: 5, y: 2.5 });
+  await drawRect(page, { x: -5, y: -2 }, { x: 5, y: 2 });
   await finishSketch(page);
 
   await page.getByTestId('new-sweep').click();
