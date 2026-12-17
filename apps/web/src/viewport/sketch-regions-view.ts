@@ -149,7 +149,7 @@ export function attachRegionView(viewport: SceneViewport, canvas: HTMLCanvasElem
   };
   const onDown = (e: PointerEvent) => {
     const s = regions.getState();
-    if (!s.pick.active || e.button !== 0 || !s.pick.toggle) return;
+    if (!s.pick.active || e.button !== 0 || !s.pick.toggle || viewport.hasViewportPick()) return;
     const hit = pick(e);
     if (!hit) return;
     s.pick.toggle(hit.sketch.sketchId, hit.region.key);

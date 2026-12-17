@@ -22,6 +22,7 @@ import type {
   RevolveFeature,
   PointSel,
   ScalarInput,
+  SketchConstraint,
   SketchConstraintKind,
   SketchFeature,
   ShellFeature,
@@ -35,7 +36,7 @@ import { evalHole } from './holes';
 import { contactOf, touches } from './touches';
 import { evalPattern } from './patterns';
 import { axisFromRef, trackedForRef } from './axis';
-import { moveFrame, rotation } from './transforms';
+import { moveFrame, rotation, unit } from './transforms';
 import { evalMirror } from './mirror';
 import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
@@ -217,6 +218,9 @@ export function toSolverKind(k: SketchConstraintKind, env: Env): SolverConstrain
       return { kind: k.kind, a: k.a, line: k.line, value: sizeOf(k.value, LENGTH, env, 'distance from the line') };
     case 'distanceBetweenLines':
       return { kind: k.kind, a: k.a, b: k.b, value: sizeOf(k.value, LENGTH, env, 'distance between the lines') };
+    case 'offset':
+      // Expanded into several solver relations by offsetParts, which evalSketch calls instead (ADR-013).
+      throw new Error('an offset is expanded by offsetParts, not converted one-to-one');
     case 'angle':
       return { kind: 'angle', a: k.a, b: k.b, value: sizeOf(k.value, ANGLE, env, 'angle') };
     default:
@@ -289,6 +293,8 @@ function constraintEntityRefs(k: SketchConstraintKind): Id[] {
       return [k.a, k.b];
     case 'pointOnCurve':
       return [...sel(k.point), k.curve];
+    case 'offset':
+      return k.pairs.flatMap((p) => [p.original, p.copy]);
   }
   return [];
 }
@@ -418,12 +424,14 @@ function cornerRule(f: SketchFeature, changedSet: ReadonlySet<Id>, fixedPoints: 
  * there is no plan, and the solve is the plain one.
  */
 function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: SolverConstraint[], changed: readonly Id[]): HoldPlan | null {
-  const changedSet = new Set(changed);
+  // An offset's solver relations are named `id#n`: a change to any of them is a change to the offset `id`.
+  const changedSet = new Set(changed.map((id) => id.split('#')[0]!));
   const fixedPoints = new Set<Id>();
   for (const c of f.constraints) if (c.enabled && c.constraint.kind === 'fixed') fixedPoints.add(c.constraint.point.entity);
   const at = new Map(entities.filter((e): e is Extract<SolverEntity, { kind: 'point' }> => e.kind === 'point').map((e) => [e.id, e] as const));
   const held = new Set<Id>();
   const heldEntities = new Set<Id>();
+  const heldRadii = new Map<Id, number>();
   const rigid: { group: Id[]; mover: Id }[] = [];
   let pinned = false;
   const corner = cornerRule(f, changedSet, fixedPoints);
@@ -436,6 +444,19 @@ function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: Solve
       for (const e of part.entities) heldEntities.add(e);
       if (fixedPoints.has(k.a.entity)) pinned = true;
       rigid.push({ group: part.points, mover: k.a.entity });
+    } else if (k.kind === 'offset') {
+      // ADR-013 under P3-03b: the originals hold where they are, and the copies move to the new distance.
+      for (const pair of k.pairs) {
+        const original = f.entities.find((e) => e.id === pair.original);
+        if (!original) continue;
+        heldEntities.add(original.id);
+        for (const pid of pointsOfEntity(original)) {
+          held.add(pid);
+          heldEntities.add(pid);
+        }
+        // A circle's radius is not a point: it is held at its stored (solved) value, as the point positions are.
+        if (original.kind === 'circle') heldRadii.set(original.id, original.radius);
+      }
     } else if (k.kind === 'distanceBetweenLines') {
       const line = f.entities.find((e) => e.id === k.a);
       if (line?.kind === 'line') {
@@ -478,7 +499,7 @@ function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: Solve
     if (pairs.length === 0) return null;
     return { request: { entities, constraints: [...constraints, ...pairs] } };
   }
-  if (held.size === 0) return null;
+  if (held.size === 0 && heldRadii.size === 0) return null;
   // The held part is where it is, so its own unchanged constraints are already met by it. Leaving them out keeps them from
   // being reported as redundant against the holds. Changed constraints stay, so a size that moves inside the part is not
   // frozen: the plan then fails and the plain solve decides.
@@ -488,7 +509,10 @@ function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: Solve
       .map((c) => c.id),
   );
   const kept = constraints.filter((c) => !inside.has(c.id));
-  const holds: SolverConstraint[] = [...held].map((p) => ({ id: `hold:${p}`, constraint: { kind: 'fixed', point: { entity: p, point: 'self' } } }));
+  const holds: SolverConstraint[] = [
+    ...[...held].map((p): SolverConstraint => ({ id: `hold:${p}`, constraint: { kind: 'fixed', point: { entity: p, point: 'self' } } })),
+    ...[...heldRadii].map(([e, r]): SolverConstraint => ({ id: `hold:r:${e}`, constraint: { kind: 'radius', entity: e, value: r } })),
+  ];
   return { request: { entities, constraints: [...kept, ...holds] } };
 }
 
@@ -530,13 +554,143 @@ async function solveWithPlan(
   return solve(request);
 }
 
+/** The points an entity refers to, as the solver sees them. */
+function pointRefsOf(e: SolverEntity): string[] {
+  switch (e.kind) {
+    case 'line':
+      return [e.start, e.end];
+    case 'arc':
+      return [e.center, e.start, e.end];
+    case 'circle':
+      return [e.center];
+    case 'spline':
+      return [...e.controlPoints];
+    default:
+      return [];
+  }
+}
+
+/**
+ * ADR-013: the solver's relations for one offset, derived from its id (`id#n`), and the helper entities they need. A pair of
+ * lines is distanceBetweenLines (which makes them parallel), and a copy end that is not joined to anything else is also tied
+ * at the same distance from the original's end, so the copy's end is square to the original.
+ *
+ * A pair of circles or arcs is concentric, and its radius follows from the original's by an exact relation inside the solve,
+ * not from a stored number: a helper line from the shared centre, held horizontal; a helper point A on the original on that
+ * line, and a helper point B on the copy on that line, with the distance between A and B equal to the offset. Along one ray
+ * the radii differ by exactly that distance, so the copy's radius is the original's radius less side times the distance, and
+ * it follows when the original changes. The helpers add as many relations as unknowns (no degree of freedom), and their ids
+ * start with the offset's id, so the sketch never reports them. A free arc end is tied at the distance to the original's
+ * end. A pair whose ends are not in the sketch is skipped.
+ */
+export function offsetParts(
+  id: Id,
+  k: Extract<SketchConstraintKind, { kind: 'offset' }>,
+  entities: readonly SolverEntity[],
+  constraints: readonly SketchConstraint[],
+  env: Env,
+): { entities: SolverEntity[]; constraints: SolverConstraint[] } {
+  const value = sizeOf(k.value, LENGTH, env, 'offset distance');
+  const byId = new Map(entities.map((e) => [e.id, e] as const));
+  const refs = new Map<string, number>();
+  for (const e of entities) for (const r of pointRefsOf(e)) refs.set(r, (refs.get(r) ?? 0) + 1);
+  // A point joined by a coincident relation is not free, even when the copy is the only thing that refers to it.
+  const joined = new Set<string>();
+  for (const c of constraints) {
+    if (c.enabled && c.constraint.kind === 'coincident') {
+      joined.add(c.constraint.a.entity);
+      joined.add(c.constraint.b.entity);
+    }
+  }
+  const at = (pid: string): { x: number; y: number } | undefined => {
+    const e = byId.get(pid);
+    return e && e.kind === 'point' ? { x: e.x, y: e.y } : undefined;
+  };
+  const out: SolverConstraint[] = [];
+  const helpers: SolverEntity[] = [];
+  const push = (constraint: SolverConstraintKind): void => {
+    out.push({ id: `${id}#${out.length}`, constraint });
+  };
+  // Each pair in the sketch's own order, so the derived ids are stable.
+  for (const [pairIndex, p] of k.pairs.entries()) {
+    const o = byId.get(p.original);
+    const c = byId.get(p.copy);
+    if (!o || !c) continue;
+    if (o.kind === 'line' && c.kind === 'line') {
+      push({ kind: 'distanceBetweenLines', a: o.id, b: c.id, value });
+      const ends: [string, string][] = [
+        [o.start, c.start],
+        [o.end, c.end],
+      ];
+      for (const [oe, ce] of ends) {
+        const free = (refs.get(ce) ?? 0) <= 1 && !joined.has(ce);
+        if (free) push({ kind: 'distance', a: { entity: oe, point: 'self' }, b: { entity: ce, point: 'self' }, value });
+      }
+    } else if ((o.kind === 'arc' || o.kind === 'circle') && c.kind === o.kind) {
+      push({ kind: 'concentric', a: o.id, b: c.id });
+      const centre = at(o.center);
+      if (!centre) continue;
+      const radiusOf = (e: SolverEntity): number | undefined => {
+        if (e.kind === 'circle') return e.radius;
+        if (e.kind !== 'arc') return undefined;
+        const s = at(e.start);
+        return s ? Math.hypot(s.x - centre.x, s.y - centre.y) : undefined;
+      };
+      const r0 = radiusOf(o);
+      const r1 = radiusOf(c);
+      if (r0 === undefined || r1 === undefined) continue;
+      // The helpers, named by the offset and the pair: the line L from the centre, held horizontal; A on the original and B
+      // on the copy, both on L; the signed x-distance AB is the offset. The copy's radius then differs from the original's by value.
+      const hk = `${id}#${pairIndex}`;
+      const L = `${hk}:L`;
+      const A = `${hk}:A`;
+      const B = `${hk}:B`;
+      helpers.push({ id: A, kind: 'point', x: centre.x + r0, y: centre.y });
+      helpers.push({ id: B, kind: 'point', x: centre.x + r1, y: centre.y });
+      helpers.push({ id: L, kind: 'line', start: o.center, end: A });
+      push({ kind: 'horizontal', line: L });
+      push({ kind: 'pointOnCurve', point: { entity: A, point: 'self' }, curve: o.id });
+      push({ kind: 'pointOnCurve', point: { entity: B, point: 'self' }, curve: c.id });
+      push({ kind: 'pointOnCurve', point: { entity: B, point: 'self' }, curve: L });
+      // Signed along L, so the copy is on the side of its side: outside for side -1 (the copy's radius is r0 + value), inside for
+      // side +1 (r0 - value). An unsigned distance has a second root on the other side of the original, which the solver can take.
+      push({ kind: 'horizontalDistance', a: { entity: A, point: 'self' }, b: { entity: B, point: 'self' }, value: -p.side * value });
+      if (o.kind === 'arc' && c.kind === 'arc') {
+        const ends: [string, string][] = [
+          [o.start, c.start],
+          [o.end, c.end],
+        ];
+        for (const [oe, ce] of ends) {
+          const free = (refs.get(ce) ?? 0) <= 1 && !joined.has(ce);
+          if (!free) continue;
+          // The copy's end lies on the ray from the centre through the original's end. An arc's end is already on its circle,
+          // so the ray alone fixes its angle, and its radius is the copy's (no second relation that would be redundant).
+          const ray = `${hk}:${oe}`;
+          helpers.push({ id: ray, kind: 'line', start: o.center, end: oe });
+          push({ kind: 'pointOnCurve', point: { entity: ce, point: 'self' }, curve: ray });
+        }
+      }
+    }
+  }
+  return { entities: helpers, constraints: out };
+}
+
 export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Outcome> {
   const frame = planeFrame(f.plane, ctx);
   const entities: SolverEntity[] = [...f.entities];
+  // The helper entities of offsets (ADR-013) are solver-only: they are not the sketch's curves, so profiles ignore them.
+  const helperIds = new Set<Id>();
   const constraints: SolverConstraint[] = [];
   for (const c of f.constraints) {
     if (!c.enabled) continue;
     try {
+      if (c.constraint.kind === 'offset') {
+        const parts = offsetParts(c.id, c.constraint, entities, f.constraints, ctx.values);
+        entities.push(...parts.entities);
+        for (const h of parts.entities) helperIds.add(h.id);
+        constraints.push(...parts.constraints);
+        continue;
+      }
       constraints.push({ id: c.id, constraint: withDerivedInternal(toSolverKind(c.constraint, ctx.values), entities) });
     } catch (err) {
       if (err instanceof ExpressionError) {
@@ -596,7 +750,7 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
 
   let analysis: ProfileAnalysis;
   try {
-    analysis = detectProfiles(curvesFromSolved(entities, res.points, res.radii));
+    analysis = detectProfiles(curvesFromSolved(entities.filter((e) => !helperIds.has(e.id)), res.points, res.radii));
   } catch (err) {
     throw fail('SKETCH_INCOMPLETE', (err as Error).message);
   }
@@ -837,6 +991,46 @@ export function extrudeRange(f: ExtrudeFeature, env: Env, frame: PlaneFrame, thr
   }
 }
 
+/**
+ * Up to a face: the extrusion runs from the sketch plane to a flat face parallel to it, and then `offset` further. The face
+ * is found through its reference, so the extrusion follows the face when the face moves. Refused in words when the face is
+ * gone, comes from a later feature, is not flat or not parallel, or leaves no length (the face is at or behind the sketch on the side it goes, and the extra distance does not bring it back in front).
+ */
+export function toFaceRange(f: ExtrudeFeature, ctx: EvalContext, frame: PlaneFrame): { from: number; to: number } {
+  const ext = f.extent;
+  if (ext.kind !== 'toFace') throw fail('BAD_EXTENT', 'up to a face is the only extent this range is for');
+  const owner = `extrude "${f.name}"`;
+  if (f.direction.kind !== 'oneSide') throw fail('BAD_EXTENT', `${owner}: up to a face needs a one-sided extrusion`);
+  const lost = `${owner}: the face it goes up to is not in the model any more. Pick it again.`;
+  // A face made by a feature after this one is not in the features above it: the document's order tells it from a gone one.
+  if (!ctx.upstream(ext.face.featureId)) {
+    const order = ctx.doc.features.map((x) => x.id);
+    const later = order.indexOf(ext.face.featureId) > order.indexOf(f.id);
+    throw later
+      ? fail('FACE_LATER', `${owner}: the face it goes up to comes from a feature after this one. Pick a face made before it.`)
+      : fail('FACE_LOST', lost);
+  }
+  const tracked = trackedForRef(ext.face, ctx);
+  if (!tracked) throw fail('FACE_LOST', lost);
+  const [index] = resolveAll([ext.face], tracked, ctx.resolve);
+  const item = tracked.items.find((i) => i.kind === 'face' && i.index === index);
+  if (!item) throw fail('FACE_LOST', lost);
+  const fp = item.fingerprint;
+  if (fp.geom !== 'plane' || !fp.axis || !fp.centroid) throw fail('FACE_NOT_FLAT', `${owner}: the face it goes up to is not flat. Pick a flat face or a plane.`);
+  const n = unit([fp.axis[0]!, fp.axis[1]!, fp.axis[2]!]);
+  if (!n) throw fail('FACE_NOT_FLAT', `${owner}: the face it goes up to has no normal`);
+  const along = n[0] * frame.normal[0] + n[1] * frame.normal[1] + n[2] * frame.normal[2];
+  if (Math.abs(Math.abs(along) - 1) > 1e-6) throw fail('FACE_NOT_PARALLEL', `${owner}: the face it goes up to is not parallel to the sketch`);
+  // The extra distance may be negative: the extrusion then stops short of the face. Only a total length at or below zero is refused.
+  const offset = ext.offset ? scalar(ext.offset, LENGTH, ctx.values) : 0;
+  const t = (fp.centroid[0] - frame.origin[0]) * frame.normal[0] + (fp.centroid[1] - frame.origin[1]) * frame.normal[1] + (fp.centroid[2] - frame.origin[2]) * frame.normal[2];
+  const reach = (f.direction.flip ? -t : t) + offset;
+  if (!(reach > 0)) {
+    throw fail('FACE_BEHIND', `${owner}: the extrusion would have no length: the face is at or behind the sketch on the side it goes, or the extra distance takes it back past the sketch. Pick a face further in front, or change the extra distance.`);
+  }
+  return f.direction.flip ? { from: -reach, to: 0 } : { from: 0, to: reach };
+}
+
 /** Bounds of the body an extrude or revolve will combine with, when it has one. */
 function targetBoundsOf(f: ExtrudeFeature | RevolveFeature, ctx: EvalContext): Bounds | undefined {
   if (f.operation === 'newBody' || f.target === undefined) return undefined;
@@ -845,7 +1039,7 @@ function targetBoundsOf(f: ExtrudeFeature | RevolveFeature, ctx: EvalContext): B
 
 export async function evalExtrude(f: ExtrudeFeature, ctx: EvalContext): Promise<Outcome> {
   const sel = selectProfiles(f.profiles, ctx);
-  const range = extrudeRange(f, ctx.values, sel.frame, targetBoundsOf(f, ctx));
+  const range = f.extent.kind === 'toFace' ? toFaceRange(f, ctx, sel.frame) : extrudeRange(f, ctx.values, sel.frame, targetBoundsOf(f, ctx));
   const created = await sweepRegions(f.id, sel.regions, ctx, (region) => ({
     op: 'extrude',
     frame: sel.frame,

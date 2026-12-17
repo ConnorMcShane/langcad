@@ -4,6 +4,7 @@
  * The geometry is in ../edit/corner; this class takes the pointer and the typed size.
  */
 import type { Anchor } from '../snap/types';
+import { NO_SIZE_SCOPE } from '@cad/document';
 import type { Curve } from '../geometry/curves';
 import type { Vec2 } from '../geometry/vec2';
 import { dist } from '../geometry/vec2';
@@ -12,6 +13,7 @@ import { cornerCut, cornerShape, planCorners, type CornerKind, type CornerPick, 
 import type { EditModel } from '../edit/rebuild';
 import { BaseTool } from './base';
 import type { NumericFieldSpec } from './numeric';
+import { lengthField, readLength } from './length-field';
 import { EMPTY_PREVIEW, type PointerSample, type SketchPreview, type ToolContext, type ToolResult } from './types';
 
 /** How close a click must be to a corner, in mm, to pick it. */
@@ -33,7 +35,7 @@ export class CornerTool extends BaseTool {
   }
 
   protected fieldsFor(): readonly NumericFieldSpec[] {
-    return [{ label: this.corner === 'fillet' ? 'Radius' : 'Distance', unit: 'mm' }];
+    return [lengthField(this.corner === 'fillet' ? 'Radius' : 'Distance', () => this.ctx.sizeScope?.() ?? NO_SIZE_SCOPE)];
   }
 
   /** The two lines that end at the point under the cursor, when exactly two do. */
@@ -81,16 +83,21 @@ export class CornerTool extends BaseTool {
     return { error: null };
   }
 
-  /** The size typed in the box, or null when nothing is typed. */
+  /** The size typed in the box (a number, a name or a formula), or null when nothing that reads is typed. */
   private size(): CornerSize | null {
-    if (!this.hasTyped(0)) return null;
-    return { kind: this.corner, mm: this.typedOr(0, 0) };
+    const r = readLength(this.typedText(0), this.ctx.sizeScope?.() ?? NO_SIZE_SCOPE);
+    if (!r.ok) return null;
+    return { kind: this.corner, mm: r.value, expr: r.expr };
   }
 
   protected override enter(): ToolResult {
     if (this.picks.length === 0) return { error: `Click a corner first. Then type the ${this.corner === 'fillet' ? 'radius' : 'distance'} and press Enter.` };
+    if (this.typedText(0).trim() !== '') {
+      const r = readLength(this.typedText(0), this.ctx.sizeScope?.() ?? NO_SIZE_SCOPE);
+      if (!r.ok) return { error: r.message };
+    }
     const size = this.size();
-    if (!size) return { error: `Type the ${this.corner === 'fillet' ? 'radius' : 'distance'} in mm, then press Enter.` };
+    if (!size) return { error: `Type the ${this.corner === 'fillet' ? 'radius' : 'distance'} in mm, a name or a formula, then press Enter.` };
     if (!(size.mm > 0)) return { error: `The ${this.corner === 'fillet' ? 'radius' : 'distance'} must be more than zero.` };
     const result = planCorners(this.ctx.sketch(), modelOf(this.ctx), this.picks, size, this.ctx.ids);
     if ('error' in result) return { error: result.error };

@@ -222,7 +222,15 @@ export class MemorySketchHost implements SketchHost {
       }
       return {
         entities: m.entities.filter((e) => !gone.has(e.id)),
-        constraints: m.constraints.filter((c) => !gone.has(c.id) && !constraintTouches(c, gone)),
+        constraints: m.constraints.flatMap((c) => {
+          if (gone.has(c.id)) return [];
+          if (c.constraint.kind === 'offset') {
+            // ADR-013: a pair whose original or copy is gone leaves the offset; the rest keep it.
+            const pairs = c.constraint.pairs.filter((p) => !gone.has(p.original) && !gone.has(p.copy));
+            return pairs.length > 0 ? [{ ...c, constraint: { ...c.constraint, pairs } }] : [];
+          }
+          return constraintTouches(c, gone) ? [] : [c];
+        }),
       };
     };
     return this.submit({
@@ -379,6 +387,9 @@ export function constraintTouches(c: SketchConstraint, gone: ReadonlySet<Id>): b
       return gone.has(k.a) || gone.has(k.b);
     case 'pointOnCurve':
       return sel(k.point) || gone.has(k.curve);
+    case 'offset':
+      // Handled by deleteItems, which keeps the pairs that are left.
+      return false;
     case 'angle':
     case 'parallel':
     case 'perpendicular':
