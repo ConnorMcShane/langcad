@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-17 18:45
+Updated: 2026-12-17 19:40
 
 ## Releases
 
@@ -178,7 +178,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | STL and STEP export | live | R3 | |
 | 3MF export | live | R5 | |
 | STEP and STL import | built | R5 | |
-| GLB and OBJ export | building | R9 | |
+| GLB and OBJ export | built | R9 | |
 | Version history | planned | R9 | |
 
 ### AI assistant
@@ -198,8 +198,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Feature | Status | Release | Note |
 |---|---|---|---|
-| Checks that the solid is valid and watertight | planned | R9 | |
-| Thin walls, clearances and overhangs | planned | R9 | |
+| Checks that the solid is valid and watertight | built | R9 | |
+| Thin walls, small holes and overhangs | built | R9 | |
 | Automatic tests on every change | live | R0 | |
 | Speed tests on large parts | planned | R9 | |
 | User guide | planned | R9 | |
