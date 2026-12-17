@@ -1,0 +1,101 @@
+[
+  {
+    "id": "occt",
+    "name": "Open CASCADE Technology (OCCT)",
+    "version": "commit a9620f61e167ebaef90a15d61d25ebe00a6a8720",
+    "licence": "LGPL-2.1-only WITH OCCT-exception-1.0",
+    "shipped": true,
+    "where": "Compiled into occt-wasm.wasm. The kernel worker loads that file.",
+    "notice": "This software uses facilities of the Open CASCADE Technology software. Open Cascade Technology (OCCT) is licensed under LGPL-2.1-only with the Open CASCADE exception (version 1.0).",
+    "files": [
+      { "label": "GNU LGPL 2.1 (verbatim, from occt-wasm)", "path": "node_modules/occt-wasm/LICENSE_LGPL_21.txt" },
+      { "label": "Open CASCADE exception 1.0 (verbatim, from occt-wasm)", "path": "node_modules/occt-wasm/OCCT_LGPL_EXCEPTION.txt" }
+    ],
+    "sources": [
+      "https://github.com/Open-Cascade-SAS/OCCT/commit/a9620f61e167ebaef90a15d61d25ebe00a6a8720",
+      "https://github.com/andymai/OCCT (the occt-wasm submodule, at the same commit)"
+    ]
+  },
+  {
+    "id": "rapidjson",
+    "name": "RapidJSON",
+    "version": "1.1.0",
+    "licence": "MIT",
+    "shipped": true,
+    "where": "Compiled into occt-wasm.wasm (the glTF writer).",
+    "notice": "Copyright (C) 2015 THL A29 Limited, a Tencent company, and Milo Yip.",
+    "files": [{ "label": "RapidJSON licence (verbatim, from occt-wasm)", "path": "node_modules/occt-wasm/LICENSE_RAPIDJSON.txt" }],
+    "sources": ["https://github.com/Tencent/rapidjson"]
+  },
+  {
+    "id": "planegcs-freecad",
+    "name": "PlaneGCS, the FreeCAD sketch solver, as built in planegcs",
+    "version": "FreeCAD commit 5f8eac49f31626354ee69bf40616bac801ca5560 (from the licence audit; not in the package)",
+    "licence": "LGPL-2.0-or-later",
+    "shipped": true,
+    "where": "Compiled into planegcs.wasm. The solver worker loads that file.",
+    "notice": "planegcs is a WebAssembly build of PlaneGCS, the geometric constraint solver from FreeCAD. Copyright (C) 2011 Konstantinos Poulios (FreeCAD PlaneGCS sources). Copyright (C) 2023 Miroslav Šerý and Jiří Hon, Salusoft89 (wrapper and bindings).",
+    "files": [{ "label": "LICENSE of @salusoft89/planegcs 1.3.0 (LGPL-2.1 text, verbatim)", "path": "node_modules/@salusoft89/planegcs/LICENSE" }],
+    "sources": [
+      "https://github.com/Salusoft89/planegcs (release tag 1.3)",
+      "https://github.com/FreeCAD/FreeCAD/commit/5f8eac49f31626354ee69bf40616bac801ca5560 (from the licence audit; the npm package has no commit.txt, so this pin is not verified)"
+    ]
+  },
+  {
+    "id": "eigen",
+    "name": "Eigen (SparseQR, used by planegcs)",
+    "version": "not recorded",
+    "licence": "MPL-2.0",
+    "shipped": true,
+    "where": "Compiled into planegcs.wasm.",
+    "notice": "Eigen's Source Code Form is covered by the Mozilla Public License 2.0. The version inside planegcs 1.3.0 is not recorded, so the source link cannot yet name it.",
+    "files": [],
+    "sources": ["https://gitlab.com/libeigen/eigen (the exact version is not yet known)"],
+    "note": "Missing: the MPL-2.0 text (COPYING.MPL2) at the Eigen version used. Copy it in when the version is known."
+  },
+  {
+    "id": "boost",
+    "name": "Boost (used by planegcs)",
+    "version": "not recorded",
+    "licence": "BSL-1.0",
+    "shipped": true,
+    "where": "Compiled into planegcs.wasm, according to the licence audit.",
+    "notice": "Boost Software License 1.0.",
+    "files": [],
+    "sources": ["https://www.boost.org/LICENSE_1_0.txt"],
+    "note": "Missing: the Boost version used, and a check that Boost is in the build at all."
+  },
+  {
+    "id": "llama-cpp",
+    "name": "llama.cpp (local model runtime, run by the user)",
+    "version": "b13269",
+    "licence": "MIT",
+    "shipped": false,
+    "where": "Not in the app. The server starts a llama-server binary that the user installs.",
+    "notice": "Copyright (c) 2023-2026 The ggml authors.",
+    "files": [{ "label": "llama.cpp LICENSE (verbatim copy of the b13269 release file)", "path": "scripts/third-party/texts/llama.cpp-LICENSE.txt" }],
+    "sources": ["https://github.com/ggml-org/llama.cpp"]
+  },
+  {
+    "id": "gemma-4-e4b",
+    "name": "Gemma 4 E4B-it (model weights, the default local model)",
+    "version": "gemma-4-E4B-it",
+    "licence": "Apache-2.0",
+    "shipped": false,
+    "where": "Not in the app. The user downloads the weights.",
+    "notice": "Licence as recorded in docs/RESEARCH/LICENCE_AUDIT.md. The model card was not re-checked for this notice.",
+    "files": [{ "label": "Apache License 2.0 (verbatim copy of the standard text)", "path": "scripts/third-party/texts/Apache-2.0.txt" }],
+    "sources": ["https://huggingface.co/google/gemma-4-E4B-it"]
+  },
+  {
+    "id": "qwen3.5",
+    "name": "Qwen3.5 9B and Qwen3.5 4B (model weights, optional local models)",
+    "version": "Qwen3.5-9B, Qwen3.5-4B",
+    "licence": "Apache-2.0",
+    "shipped": false,
+    "where": "Not in the app. The user downloads the weights.",
+    "notice": "Copyright 2026 Alibaba Cloud. Licence as recorded in docs/RESEARCH/LICENCE_AUDIT.md. The model card was not re-checked for this notice.",
+    "files": [{ "label": "Apache License 2.0 (verbatim copy of the standard text)", "path": "scripts/third-party/texts/Apache-2.0.txt" }],
+    "sources": ["https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE"]
+  }
+]
