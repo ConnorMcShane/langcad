@@ -44,7 +44,7 @@ export interface PartTool {
   readonly id: string;
   /** The accessible name, e.g. "New extrude". */
   readonly label: string;
-  /** The short word shown next to the icon. */
+  /** The short name of the tool. Not printed on the toolbar (the icon stands alone and the name is the tooltip); tool search shows it as the context. */
   readonly text: string;
   readonly icon: IconName;
   readonly group: PartToolGroup;
