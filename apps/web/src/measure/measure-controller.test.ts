@@ -138,7 +138,9 @@ describe('readings and the relation', () => {
     await flush();
     await flush();
     expect(measureStore.getState().relationMessage).toBe('These two bodies cannot be measured together yet.');
-    expect(measureStore.getState().relation).toBeNull();
+    // The geometry still gives its rows (here the two parallel faces); only the kernel's shortest distance is missing.
+    const rel = measureStore.getState().relation;
+    expect(rel?.readouts.map((r) => r.label)).toEqual(['Between parallel faces']);
   });
 });
 

@@ -64,6 +64,36 @@ test('a face: its area is 2400 - 36 pi mm2 (the hole taken out), and a click on 
   expect(errors).toEqual([]);
 });
 
+test('a step: two top faces at 10 mm and 15 mm that do not overlap are 5 mm apart, drawn from one face to the other plane', async ({ page }) => {
+  const errors = await open(page);
+  await makeRectBlock(page);
+  // A second block beside the first, 5 mm higher, with no overlap in x (its top face is at z 15, x 40..50).
+  await page.getByTestId('sketch-start').click();
+  await page.getByTestId('tree-plane-xy').click();
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  await settleCamera(page);
+  await page.keyboard.press('r');
+  await clickPlane(page, { x: 40, y: -5 });
+  await clickPlane(page, { x: 50, y: 5 });
+  await page.keyboard.press('Escape');
+  await page.getByTestId('sketch-finish').click();
+  await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+  await page.getByTestId('new-extrude').click();
+  await expect(page.getByTestId('feature-dialog')).toBeVisible();
+  await page.getByTestId('field-distance').fill('15 mm');
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await waitIdle(page);
+  await measureOn(page);
+  await clickWorld(page, [-20, 10, 10]);
+  await clickWorld(page, [45, 0, 15]);
+  // Hand values: the planes are 5 apart; the shortest distance between the faces is sqrt(10^2 + 5^2) = 11.180 mm.
+  expect(await value(page, 'measure-relation', 'Between parallel faces')).toBe('5 mm');
+  expect(await value(page, 'measure-relation', 'Shortest distance')).toBe('11.18 mm');
+  await expect(page.getByTestId('measure-view-label')).toHaveText('Between parallel faces 5 mm');
+  expect(errors).toEqual([]);
+});
+
 test('a vertex beside an edge: the shortest distance to the edge (40 mm from the corner), and no distance to its extension', async ({ page }) => {
   const errors = await open(page);
   await block(page);
@@ -115,6 +145,7 @@ test('opposite faces: the front face and the back face are 40 mm apart (picked i
   await clickWorld(page, [0, 20, 5]);
   expect(await value(page, 'measure-relation', 'Between parallel faces')).toBe('40 mm');
   expect(await value(page, 'measure-relation', 'Shortest distance')).toBe('40 mm');
+  await expect(page.getByTestId('measure-view-label')).toHaveText('Between parallel faces 40 mm');
   expect(errors).toEqual([]);
 });
 

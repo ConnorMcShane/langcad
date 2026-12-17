@@ -50,11 +50,46 @@ describe('two picks', () => {
     expect(value(relate(sideFace, sideBack, 60), 'Between parallel faces')).toBe(60);
   });
 
-  it('parallel faces that do not overlap: their planes are 50 apart, but the shortest distance is 13, so no plane distance is shown', () => {
-    const far: RawMeasure = { ...backFace, centre: [0, 70, 5], surface: { kind: 'plane', axis: [0, 1, 0], location: [0, 70, 5] } };
-    const r = relate(frontFace, far, 13);
-    expect(value(r, 'Between parallel faces')).toBeUndefined();
-    expect(value(r, 'Shortest distance')).toBe(13);
+  it('a step: two parallel faces that do not overlap, 5 mm apart in z, show 5 mm drawn from the centre of one to the other plane', () => {
+    // Top of the block (z 10, x -30..30) and the top of a block beside it (z 15, x 40..50): the planes are 5 apart, the
+    // faces are 10 apart in x, so the shortest distance is sqrt(10^2 + 5^2) = sqrt(125).
+    const step: RawMeasure = { kind: 'face', area: 100, surface: { kind: 'plane', axis: [0, 0, 1], location: [45, 0, 15] }, centre: [45, 0, 15], normal: [0, 0, 1] };
+    const r = relate(topFace, step, Math.sqrt(125));
+    expect(value(r, 'Between parallel faces')).toBe(5);
+    expect(value(r, 'Shortest distance')).toBeCloseTo(Math.sqrt(125), 9);
+    expect(drawn(r)).toBe('Between parallel faces');
+    expect(r.segment).toEqual([[0, 0, 10], [0, 0, 15]]);
+  });
+
+  it('front and back faces 40 mm apart: 40 drawn, from the centre of the front face to the back plane', () => {
+    const r = relate(frontFace, backFace, 40);
+    expect(value(r, 'Between parallel faces')).toBe(40);
+    expect(drawn(r)).toBe('Between parallel faces');
+    expect(r.segment).toEqual([[0, -20, 5], [0, 20, 5]]);
+  });
+
+  it('a straight edge parallel to a face: its distance from the face plane is drawn ("Edge to face plane")', () => {
+    const r = relate(frontEdge, topFace, 0);
+    expect(value(r, 'Edge to face plane')).toBe(0);
+    const above: RawMeasure = { kind: 'edge', length: 60, curve: { kind: 'line', axis: [1, 0, 0], location: [-30, 0, 20] }, midpoint: [0, 0, 20] };
+    const r2 = relate(above, topFace, 10);
+    expect(value(r2, 'Edge to face plane')).toBe(10);
+    expect(drawn(r2)).toBe('Edge to face plane');
+    expect(r2.segment).toEqual([[0, 0, 20], [0, 0, 10]]);
+  });
+
+  it('two parallel straight edges: their distance is drawn ("Between parallel edges")', () => {
+    const e1: RawMeasure = { kind: 'edge', length: 60, curve: { kind: 'line', axis: [1, 0, 0], location: [-30, -20, 10] }, midpoint: [0, -20, 10] };
+    const e2: RawMeasure = { kind: 'edge', length: 60, curve: { kind: 'line', axis: [1, 0, 0], location: [-30, 20, 10] }, midpoint: [0, 20, 10] };
+    const r = relate(e1, e2, 40);
+    expect(value(r, 'Between parallel edges')).toBe(40);
+    expect(drawn(r)).toBe('Between parallel edges');
+  });
+
+  it('two straight edges on one line: no "Between parallel edges" row (same line, not parallel ones)', () => {
+    const left: RawMeasure = { kind: 'edge', length: 10, curve: { kind: 'line', axis: [1, 0, 0], location: [0, 0, 0] }, midpoint: [5, 0, 0] };
+    const right: RawMeasure = { kind: 'edge', length: 10, curve: { kind: 'line', axis: [1, 0, 0], location: [20, 0, 0] }, midpoint: [25, 0, 0] };
+    expect(relate(left, right, 10).readouts.map((x) => x.label)).toEqual(['Shortest distance']);
   });
 
   it('two faces at right angles are 90 degrees apart: one row, "Angle"', () => {

@@ -46,14 +46,15 @@ export interface Relation {
 
 /** What one pick is, as geometry: an infinite plane, an infinite line (an axis or a straight edge), or a point. */
 interface PointEntity { readonly kind: 'point'; readonly p: Vec3 }
-interface LineEntity { readonly kind: 'line'; readonly p: Vec3; readonly d: Vec3; readonly axis: boolean }
+/** `mid` is a point on a straight edge (its midpoint), where a drawn line starts; axes have none and start at `p`. */
+interface LineEntity { readonly kind: 'line'; readonly p: Vec3; readonly d: Vec3; readonly axis: boolean; readonly mid?: Vec3 }
 interface PlaneEntity { readonly kind: 'plane'; readonly p: Vec3; readonly n: Vec3 }
 type Entity = PointEntity | LineEntity | PlaneEntity;
 
 /** Parallel test on unit vectors: the cosine of the angle is within this of 1. */
 const PARALLEL = 1e-9;
-/** Two distances agree when they differ by less than this (mm). */
-const SAME_MM = 1e-5;
+/** A distance below this is zero: two straight edges on one line. */
+const TOUCH = 1e-9;
 /** An angle is 90 degrees when it is within this (degrees). */
 const RIGHT_DEG = 1e-6;
 
@@ -100,7 +101,7 @@ function entityOf(m: RawMeasure): Entity | null {
     return null;
   }
   if (m.curve.kind === 'line' && m.curve.location && m.curve.axis) {
-    return { kind: 'line', p: m.curve.location, d: unit(m.curve.axis), axis: false };
+    return { kind: 'line', p: m.curve.location, d: unit(m.curve.axis), axis: false, mid: m.midpoint };
   }
   if (m.curve.kind === 'circle' && m.curve.location && m.curve.axis) {
     return { kind: 'line', p: m.curve.location, d: unit(m.curve.axis), axis: true };
@@ -131,7 +132,7 @@ function footOnLine(x: Vec3, p: Vec3, d: Vec3): Vec3 {
 export function relate(a: RawMeasure, b: RawMeasure, shortest: number | null): Relation {
   const ea = entityOf(a);
   const eb = entityOf(b);
-  const pair = ea && eb ? pairRows(ea, eb, shortest) : { rows: [] as Readout[] };
+  const pair = ea && eb ? pairRows(ea, eb) : { rows: [] as Readout[] };
   const readouts: Readout[] = [];
   const pointPair = ea?.kind === 'point' && eb?.kind === 'point';
   if (shortest !== null) readouts.push({ label: 'Shortest distance', unit: 'mm', value: shortest, drawn: pointPair });
@@ -144,11 +145,11 @@ interface Pair {
   readonly segment?: readonly [Vec3, Vec3];
 }
 
-function pairRows(ea: Entity, eb: Entity, shortest: number | null): Pair {
+function pairRows(ea: Entity, eb: Entity): Pair {
   if (ea.kind === 'point' && eb.kind === 'point') return { rows: [], segment: [ea.p, eb.p] };
   if (ea.kind === 'point') return pointAndEntity(ea.p, eb);
   if (eb.kind === 'point') return pointAndEntity(eb.p, ea);
-  if (ea.kind === 'plane' && eb.kind === 'plane') return planes(ea, eb, shortest);
+  if (ea.kind === 'plane' && eb.kind === 'plane') return planes(ea, eb);
   if (ea.kind === 'plane' && eb.kind === 'line') return planeAndLine(ea, eb);
   if (ea.kind === 'line' && eb.kind === 'plane') return planeAndLine(eb, ea);
   if (ea.kind === 'line' && eb.kind === 'line') return lines(ea, eb);
@@ -173,13 +174,13 @@ function pointAndEntity(x: Vec3, e: Entity): Pair {
   return { rows: [{ label: 'Axis to point', unit: 'mm', value: norm(sub(x, foot)), drawn: true }], segment: [x, foot] };
 }
 
-function planes(a: PlaneEntity, b: PlaneEntity, shortest: number | null): Pair {
+function planes(a: PlaneEntity, b: PlaneEntity): Pair {
   const c = Math.abs(dot(a.n, b.n));
   if (c > 1 - PARALLEL) {
-    const gap = Math.abs(dot(sub(b.p, a.p), a.n));
-    // The planes' distance is the faces' distance only when the faces overlap, which the kernel's shortest distance shows.
-    if (shortest !== null && Math.abs(shortest - gap) < SAME_MM) return { rows: [{ label: 'Between parallel faces', unit: 'mm', value: gap }] };
-    return { rows: [] };
+    // Always shown for parallel faces, overlapping or not (the step height): the perpendicular from the centre of a to b's plane.
+    const gap = dot(sub(b.p, a.p), a.n);
+    const foot = add(a.p, scale(a.n, gap));
+    return { rows: [{ label: 'Between parallel faces', unit: 'mm', value: Math.abs(gap), drawn: true }], segment: [a.p, foot] };
   }
   return { rows: angleRows(c) };
 }
@@ -187,10 +188,12 @@ function planes(a: PlaneEntity, b: PlaneEntity, shortest: number | null): Pair {
 function planeAndLine(p: PlaneEntity, l: LineEntity): Pair {
   const along = dot(l.d, p.n);
   if (Math.abs(along) < PARALLEL) {
-    if (!l.axis) return { rows: [] };
-    const gap = dot(sub(l.p, p.p), p.n);
-    const foot = sub(l.p, scale(p.n, gap));
-    return { rows: [{ label: 'Axis to face', unit: 'mm', value: Math.abs(gap), drawn: true }], segment: [l.p, foot] };
+    // Drawn from a point on the line (the edge's midpoint for an edge), down to the face's plane.
+    const start = l.mid ?? l.p;
+    const gap = dot(sub(start, p.p), p.n);
+    const foot = sub(start, scale(p.n, gap));
+    const label = l.axis ? 'Axis to face' : 'Edge to face plane';
+    return { rows: [{ label, unit: 'mm', value: Math.abs(gap), drawn: true }], segment: [start, foot] };
   }
   return { rows: [{ label: 'Angle', unit: 'deg', value: deg(Math.asin(Math.min(1, Math.abs(along)))) }] };
 }
@@ -198,11 +201,14 @@ function planeAndLine(p: PlaneEntity, l: LineEntity): Pair {
 function lines(a: LineEntity, b: LineEntity): Pair {
   const c = dot(a.d, b.d);
   if (norm(cross(a.d, b.d)) < PARALLEL) {
-    // Parallel (or on one line, which gives 0). Only an axis has a distance that is its own: between axes, or axis to edge.
-    if (!a.axis && !b.axis) return { rows: [] };
+    // The perpendicular from a point of b (its midpoint for an edge) to a's line.
+    const start = b.mid ?? b.p;
+    const foot = footOnLine(start, a.p, a.d);
+    const gap = norm(sub(start, foot));
+    // Two straight edges on one line have no distance between them (they are the same line, not parallel ones).
+    if (!a.axis && !b.axis) return gap > TOUCH ? { rows: [{ label: 'Between parallel edges', unit: 'mm', value: gap, drawn: true }], segment: [foot, start] } : { rows: [] };
     const label = a.axis && b.axis ? 'Between axes' : 'Axis to edge';
-    const foot = footOnLine(b.p, a.p, a.d);
-    return { rows: [{ label, unit: 'mm', value: norm(sub(b.p, foot)), drawn: true }], segment: [foot, b.p] };
+    return { rows: [{ label, unit: 'mm', value: gap, drawn: true }], segment: [foot, start] };
   }
   return { rows: angleRows(c) };
 }
