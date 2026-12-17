@@ -57,6 +57,8 @@ function mm(value: number): string {
   return String(Number(value.toPrecision(2)));
 }
 
+const FORMAT_LABEL: Readonly<Record<ExportFormat, string>> = { stl: 'STL', step: 'STEP', '3mf': '3MF', glb: 'GLB', obj: 'OBJ' };
+
 function sizeText(bytes: number): string {
   if (bytes < 1024) return `${bytes} bytes`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
@@ -123,7 +125,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
       if (controller.signal.aborted) return;
       const projectName = modelling.getState().document.name;
       const hiddenNow = workspaceStore.getState().hiddenBodies;
-      setPhase({ kind: 'exporting', stage: format === 'stl' ? 'Writing the STL file…' : format === '3mf' ? 'Writing the 3MF file…' : 'Writing the STEP file…' });
+      setPhase({ kind: 'exporting', stage: `Writing the ${FORMAT_LABEL[format]} file…` });
       const file = await exportPart({ model: built, projectName, hiddenBodies: hiddenNow }, choice, { signal: controller.signal, allowLastGood });
       if (controller.signal.aborted) return;
       downloadFile(file);
@@ -226,7 +228,39 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
                   />
                   3MF, for slicers and 3D printing software
                 </label>
+                <label className="op-choice">
+                  <input
+                    type="radio"
+                    name="export-format"
+                    value="glb"
+                    checked={format === 'glb'}
+                    onChange={() => setFormat('glb')}
+                    data-testid="export-format-glb"
+                  />
+                  GLB, for web viewers and game engines
+                </label>
+                <label className="op-choice">
+                  <input
+                    type="radio"
+                    name="export-format"
+                    value="obj"
+                    checked={format === 'obj'}
+                    onChange={() => setFormat('obj')}
+                    data-testid="export-format-obj"
+                  />
+                  OBJ, for modelling and rendering tools
+                </label>
               </div>
+              {format === 'glb' ? (
+                <p className="export-hint" data-testid="export-unit-note">
+                  GLB is written in metres, with Y up, as glTF requires. It has no part colours: the app keeps none per part.
+                </p>
+              ) : null}
+              {format === 'obj' ? (
+                <p className="export-hint" data-testid="export-unit-note">
+                  OBJ has no unit field, so its numbers are millimetres, with Z up, as in the model.
+                </p>
+              ) : null}
             </fieldset>
 
             <label className="export-field">

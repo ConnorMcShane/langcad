@@ -11,6 +11,9 @@
 //     named after the project.
 //   - 3MF: each body is one object named after the body, in millimetres, with the application's name in its metadata. The
 //     kernel writes each body as a binary STL (the same tessellation as STL); the 3MF writer welds it and zips it in a worker.
+//   - GLB: each body is a named node and mesh. glTF is in metres and Y up, so the writer converts the model's millimetres
+//     and Z up. No part colours: the app keeps none per part, only one body colour from the theme.
+//   - OBJ: each body is a named object. OBJ has no unit, so the file's header says the numbers are millimetres and Z is up.
 // Units: STEP is written in millimetres and says so. STL has no unit field; its numbers are millimetres, as the model's.
 //
 // The model: export reads the last valid model (the bodies on screen). It never reads a model that is being rebuilt,
@@ -23,8 +26,11 @@ import { KernelGeometry } from '../modelling/kernel-adapter';
 import type { BuiltBody, BuiltModel, ModellingController } from '../modelling/modelling-controller';
 import { PRODUCT_NAME } from '@cad/config';
 import { runThreeMfInWorker, ThreeMfCancelled, type ThreeMfRunner } from './threemf/run-threemf';
+import { runMeshFormatInWorker, MeshFormatCancelled, type MeshFormatRunner } from './mesh-formats/run-mesh-format';
+import type { MeshPart } from './mesh-formats/mesh';
+import { meshFromBinaryStl } from './mesh-formats/stl-mesh';
 
-export type ExportFormat = 'stl' | 'step' | '3mf';
+export type ExportFormat = 'stl' | 'step' | '3mf' | 'glb' | 'obj';
 export type StlQuality = 'draft' | 'normal' | 'fine';
 /** One chosen part, or every part that is not hidden. */
 export type PartChoice = { readonly kind: 'visible' } | { readonly kind: 'body'; readonly bodyId: Id };
@@ -50,6 +56,8 @@ export interface ExportOptions {
   readonly allowLastGood?: boolean;
   /** Makes the 3MF bytes. Defaults to the worker; tests pass the writer itself. */
   readonly threeMfRunner?: ThreeMfRunner;
+  /** Makes the GLB or OBJ bytes. Defaults to the worker; tests pass the writer itself. */
+  readonly meshFormatRunner?: MeshFormatRunner;
 }
 
 export interface ExportFile {
@@ -122,6 +130,8 @@ export function exportFileName(projectName: string, format: ExportFormat): strin
 export function mimeTypeOf(format: ExportFormat): string {
   if (format === 'stl') return 'model/stl';
   if (format === '3mf') return 'model/3mf';
+  if (format === 'glb') return 'model/gltf-binary';
+  if (format === 'obj') return 'model/obj';
   return 'application/step';
 }
 
@@ -208,6 +218,19 @@ export async function exportPart(input: ExportInput, choice: ExportChoice, optio
       }
       const run = options.threeMfRunner ?? runThreeMfInWorker;
       bytes = (await run({ parts: stls, application: PRODUCT_NAME, title: input.projectName.trim() || 'Untitled part' }, signal)) as Uint8Array<ArrayBuffer>;
+    } else if (format === 'glb' || format === 'obj') {
+      // Each body's triangles are the STL's: the kernel meshes a copy of the body for the export, so the file matches the STL
+      // and 3MF of the same quality. The writer does the units and axes.
+      const deflection = stlDeflection(choice.quality, bodies.map((b) => b.bounds));
+      const parts: MeshPart[] = [];
+      for (const body of bodies) {
+        const stl = (await client.exportStlParts([body.token], deflection, QUALITY[choice.quality].angular, signal ? { signal } : {})) as Uint8Array;
+        if (signal?.aborted) throw cancelled(partNames);
+        const mesh = meshFromBinaryStl(stl);
+        parts.push({ name: body.name, positions: mesh.positions, normals: mesh.normals, indices: mesh.indices });
+      }
+      const run = options.meshFormatRunner ?? runMeshFormatInWorker;
+      bytes = (await run({ format, parts, generator: PRODUCT_NAME, title: input.projectName.trim() || 'Untitled part' }, signal)) as Uint8Array<ArrayBuffer>;
     } else {
       const productName = input.projectName.trim() || 'Untitled part';
       const text = await client.exportStepParts(
@@ -220,7 +243,7 @@ export async function exportPart(input: ExportInput, choice: ExportChoice, optio
     if (signal?.aborted) throw cancelled(partNames);
     return { name: fileName, type: mimeTypeOf(format), bytes };
   } catch (e) {
-    if (e instanceof ThreeMfCancelled) throw cancelled(partNames);
+    if (e instanceof ThreeMfCancelled || e instanceof MeshFormatCancelled) throw cancelled(partNames);
     throw toExportError(e, format, partNames);
   }
 }
@@ -238,7 +261,7 @@ function cancelled(feature: string): ExportError {
 /** Turns a kernel or client failure into an ExportError that names the part and the likely cause. */
 function toExportError(e: unknown, format: ExportFormat, partNames: string): ExportError {
   if (e instanceof ExportError) return e;
-  const label = format === 'stl' ? 'STL' : format === '3mf' ? '3MF' : 'STEP';
+  const label = format === 'stl' ? 'STL' : format === '3mf' ? '3MF' : format === 'glb' ? 'GLB' : format === 'obj' ? 'OBJ' : 'STEP';
   if (e instanceof KernelError) {
     if (e.code === 'CANCELLED') return cancelled(partNames);
     if (e.code === 'UNKNOWN_TOKEN') {
