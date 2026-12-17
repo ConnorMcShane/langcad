@@ -125,7 +125,9 @@ describe('document store: preview, commit and discard', () => {
 
 describe('document store: undo, redo, load and events', () => {
   it('undo and redo restore the document exactly and keep the undo labels', async () => {
+    // Loaded first, as the app does: a load stores the solved positions, so the document is the one the solve gives.
     const { store } = newStore();
+    await store.load(store.serialize('2026-12-14T00:00:00.000Z'));
     const original = store.document;
     await store.apply('suppress f3', 'user', (d) => setSuppressed(d, 'f3', true));
     const edited = store.document;

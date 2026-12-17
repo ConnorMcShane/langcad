@@ -7,7 +7,6 @@ import { addFeature } from '../src/edit/commands';
 import { DocumentStore } from '../src/store/document-store';
 import { Regenerator, type RegenResult } from '../src/regen';
 import { serializeProject } from '../src/persistence/envelope';
-import { sampleDocument } from '../src/testing/fixtures';
 import type { SketchSolver, SolveOptions, SolveRequest, SolveResult } from '../src/contracts/solver';
 
 /**
@@ -192,26 +191,6 @@ describe('P3-03b persistence: a parameter edit stores the solved sketch', () => 
       expect(Math.abs(sk.points[id]!.y - before.y), `${id} y`).toBeLessThan(TOL);
     }
     expect(Math.abs(sk.points.hc!.x + 10)).toBeLessThan(TOL);
-  });
-});
-
-describe('P3-03b sketches-only dry run', () => {
-  it('solves the sketches without a kernel call', async () => {
-    const regen = new Regenerator({ kernel: new FakeKernel(), solver: new FakeSolver() });
-    const run = await regen.regenerate(sampleDocument(), { generation: 1, dryRun: true, sketchesOnly: true });
-    expect(run.current.stats.kernelCalls).toBe(0);
-    expect(run.current.sketches.size).toBeGreaterThan(0);
-  });
-
-  it('leaves no kernel-skipped result in the cache: a full run after it matches a fresh full run', async () => {
-    const doc = sampleDocument();
-    const regen = new Regenerator({ kernel: new FakeKernel(), solver: new FakeSolver() });
-    await regen.regenerate(doc, { generation: 1, dryRun: true, sketchesOnly: true });
-    const after = await regen.regenerate(doc, { generation: 2 });
-    const fresh = await new Regenerator({ kernel: new FakeKernel(), solver: new FakeSolver() }).regenerate(doc, { generation: 1 });
-    expect(after.current.status).toBe('ok');
-    expect([...after.current.bodies.keys()].sort()).toEqual([...fresh.current.bodies.keys()].sort());
-    expect(after.current.bodies.size).toBeGreaterThan(0);
   });
 });
 

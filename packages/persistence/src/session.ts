@@ -32,6 +32,12 @@ export function writerLockKey(projectId: string): string {
 export type AttachOptions = Partial<Pick<AutosaveOptions, 'debounceMs' | 'maxDelayMs' | 'retry'>> & {
   /** Told what the UI should say, e.g. that quota reclaim removed older versions. */
   readonly onNotice?: (notice: AutosaveNotice) => void;
+  /**
+   * The checksum of the saved state as the file opened: the document of a file that is not solved, or an older version, is
+   * solved and migrated by the load, so its checksum is not the file's. Given, the document is saved when it matches this
+   * value instead of the file's own checksum. The session still does the comparison; a caller cannot assert "saved".
+   */
+  readonly openedChecksum?: string;
 };
 
 /** The journal result, as a typed failure for close(). Only the non-protecting results are mapped. */
@@ -100,7 +106,7 @@ export class ProjectSession {
    * Connects a document to this session. The writer starts autosaving. Whether the document is already
    * saved is decided here, by comparing its checksum with the saved file. A caller cannot assert it.
    */
-  async attach(source: DocumentSource, options: AttachOptions = {}): Promise<Outcome<AutosaveController>> {
+  async attach(source: DocumentSource, { openedChecksum, ...options }: AttachOptions = {}): Promise<Outcome<AutosaveController>> {
     if (this.closed) return failure('UNKNOWN', 'the session is closed');
     if (this.mode.kind !== 'writer' || this.token === null) return readOnlyFailure(this.mode);
     if (this.controller) return failure('UNKNOWN', 'a document is already attached to this session');
@@ -114,7 +120,7 @@ export class ProjectSession {
       source,
       clock: this.clock,
       revisionBase,
-      startSaved: this.matchesSavedFile(source),
+      startSaved: this.matchesSavedFile(source, openedChecksum),
       sink: { write: (revision, text) => repository.autosave(token, revision, text) },
       onNotice: options.onNotice,
       journal: (revision, text) => repository.writeJournal(token, revision, text),
@@ -123,12 +129,12 @@ export class ProjectSession {
     return ok(this.controller);
   }
 
-  /** True only when the document serialises to exactly the saved file's checksum. */
-  private matchesSavedFile(source: DocumentSource): boolean {
+  /** True only when the document serialises to exactly the saved state's checksum: the opened one, or the file's own. */
+  private matchesSavedFile(source: DocumentSource, openedChecksum?: string): boolean {
     const saved = this.opened.saved;
     if (saved.status !== 'ok') return false;
     const probe = readProjectText(source.serialize(new Date(this.clock.now()).toISOString()));
-    return probe.ok && probe.value.checksum === saved.project.checksum;
+    return probe.ok && probe.value.checksum === (openedChecksum ?? saved.project.checksum);
   }
 
   /**

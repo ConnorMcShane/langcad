@@ -323,3 +323,70 @@ describe('DocumentSketchHost grabs a side of a free rectangle', () => {
   });
 
 });
+
+/**
+ * A refused preview with no edit to remove (b9d6312, on main through this branch): the host must send the same model once,
+ * not again and again, and a later edit must still be solved. The document is the real controller; only its preview can
+ * be made to refuse.
+ */
+describe('a refused preview is not sent again without end', () => {
+  function refusing(ctl: ModellingController) {
+    const refuse = { on: true, sent: 0 };
+    const refusal = { status: 'refused', code: 'INTERNAL', message: 'refused for the test' } as Awaited<ReturnType<ModellingController['preview']>>;
+    const port = new Proxy(ctl, {
+      get(t, p) {
+        if (p === 'preview') {
+          return (label: string, change: Parameters<ModellingController['preview']>[1]) => {
+            refuse.sent++;
+            // Macrotask-paced: a loop of re-sends would show up as a count, not as a hang of the test's own timer.
+            if (refuse.on) return new Promise<typeof refusal>((r) => setTimeout(() => r(refusal), 0));
+            return t.preview(label, change);
+          };
+        }
+        const v: unknown = Reflect.get(t, p, t);
+        return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      },
+    }) as ModellingController;
+    return { port, refuse };
+  }
+
+  it('a refused model with no pending edit is sent once, and a later edit is still solved', async () => {
+    const ctl = setup();
+    const { port, refuse } = refusing(ctl);
+    const host = new DocumentSketchHost(port, target());
+    await new Promise((r) => setTimeout(r, 100));
+    expect(refuse.sent).toBe(1);
+    refuse.on = false;
+    const r = host.addEntities(rectangleBatch());
+    if (!r.ok) throw new Error(r.error);
+    expect(await settleAll(r.ticket)).toEqual({ status: 'accepted' });
+    await ctl.settled();
+    expect(host.snapshot().states.status).toBe('fully');
+    expect(host.snapshot().entities.find((e) => e.id === 'pc')).toMatchObject({ x: 60, y: 40 });
+    host.discard();
+  });
+
+  it('a refused edit is rejected with its reason, the sketch stays usable, and the refusal is sent a bounded number of times', async () => {
+    const ctl = setup();
+    const { port, refuse } = refusing(ctl);
+    refuse.on = false;
+    const host = new DocumentSketchHost(port, target());
+    await new Promise((r) => setTimeout(r, 20));
+    refuse.on = true;
+    const before = refuse.sent;
+    const r = host.addEntities(rectangleBatch());
+    if (!r.ok) throw new Error(r.error);
+    const outcome = await settleAll(r.ticket);
+    expect(outcome).toMatchObject({ status: 'rejected' });
+    await new Promise((r2) => setTimeout(r2, 50));
+    // One send for the edit, one for the same model once the edit is removed. No more.
+    expect(refuse.sent - before).toBeLessThanOrEqual(2);
+    refuse.on = false;
+    const again = host.addEntities(rectangleBatch());
+    if (!again.ok) throw new Error(again.error);
+    expect(await settleAll(again.ticket)).toEqual({ status: 'accepted' });
+    await ctl.settled();
+    expect(host.snapshot().states.status).toBe('fully');
+    host.discard();
+  });
+});

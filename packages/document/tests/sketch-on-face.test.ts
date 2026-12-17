@@ -501,7 +501,11 @@ describe('the dependency graph, rollback and reordering respect a sketch on a fa
 describe('save, load and undo round-trip a sketch on a face', () => {
   it('the saved file holds the body and the key, and loads back to the same document with the same result', async () => {
     const top = offerOn(await newRegenRun(block()), 'f2', 'f2/cap:top');
-    const doc = withFeatures(block(), [circleSketch('sf', top.plane, 20, 10, 5), extrudeCircle('fb', 'sf', '5 mm', 'join', 'f2')]);
+    const unsolved = withFeatures(block(), [circleSketch('sf', top.plane, 20, 10, 5), extrudeCircle('fb', 'sf', '5 mm', 'join', 'f2')]);
+    // A saved file holds the solved positions: the fixture's stored rectangle is brought to its sizes first, by a load.
+    const settling = newStore(block());
+    await settling.load(serializeProject(unsolved, '2026-12-16T00:00:00Z'));
+    const doc = settling.document;
     const text = serializeProject(doc, '2026-12-16T00:00:00Z');
     expect(parseProject(text).document).toEqual(doc);
     expect(text).not.toMatch(/"token"|"triangle|"tokens"/);
