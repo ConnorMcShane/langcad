@@ -45,84 +45,14 @@ async function clickSketchPlane(page: Page, p: Pt): Promise<void> {
   await page.mouse.up();
 }
 
-/** A 40 mm square from (-30,-20) to (10,20), drawn with the rectangle tool. */
-async function drawSquare(page: Page): Promise<void> {
-  await page.getByTestId('sketch-start').click();
-  await expect(page.getByTestId('sketch-pick-prompt')).toHaveText('Pick a plane or a flat face');
-  await page.getByTestId('tree-plane-xy').click();
-  await expect(page.getByTestId('sketch-box')).toBeVisible();
-  await expect(page.getByTestId('sketch-plane')).toHaveText('Top');
-  await settleCamera(page);
-  await page.keyboard.press('r');
-  await clickSketchPlane(page, { x: -30, y: -20 });
-  await clickSketchPlane(page, { x: 10, y: 20 });
-  await page.keyboard.press('Escape');
-}
-
-async function signature(page: Page): Promise<string> {
-  return page.evaluate(() => JSON.stringify((window as unknown as LocalWindow).__sketchMode.snapshot()?.entities ?? null));
-}
-
 async function snapshot(page: Page) {
   return page.evaluate(() => (window as unknown as LocalWindow).__sketchMode.snapshot());
-}
-
-async function extrude10(page: Page): Promise<void> {
-  await page.getByTestId('sketch-finish').click();
-  await expect(page.getByTestId('sketch-box')).toHaveCount(0);
-  await page.getByTestId('new-extrude').click();
-  await expect(page.getByTestId('feature-dialog')).toBeVisible();
-  await page.getByTestId('field-distance').fill('10 mm');
-  await page.getByTestId('dialog-ok').click();
-  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
-}
-
-async function volume(page: Page): Promise<number> {
-  return page.evaluate(() => Object.values((window as unknown as LocalWindow).__sketchStudio.bodies())[0]?.volume ?? 0);
-}
-
-
-function expectVolume(actual: number, expected: number): void {
-  expect(Math.abs(actual - expected) / expected).toBeLessThan(0.001);
 }
 
 async function sketchPixel(page: Page, p: Pt): Promise<Pt> {
   const px = await page.evaluate((q) => (window as unknown as LocalWindow).__sketchMode.planeToPixel(q), p);
   if (!px) throw new Error('the sketch is not open');
   return px;
-}
-
-
-/** The corners of the 40 mm square drawn by drawSquare. */
-const SQ = { tr: { x: 10, y: 20 }, tl: { x: -30, y: 20 }, br: { x: 10, y: -20 }, bl: { x: -30, y: -20 } };
-
-
-/** The Offset tool, picked by its key, then a side picked, the pointer moved to the side and the distance typed. */
-async function offsetSide(page: Page, on: Pt, pointer: Pt, mm: string): Promise<void> {
-  await page.keyboard.press('Shift+O');
-  await expect.poll(() => page.evaluate(() => (window as unknown as LocalWindow).__sketchMode.tool())).toBe('offset');
-  await clickSketchPlane(page, on);
-  const at = await sketchPixel(page, pointer);
-  await page.mouse.move(at.x, at.y, { steps: 3 });
-  await page.keyboard.type(mm);
-  await page.keyboard.press('Enter');
-}
-
-/** Draws the circle of radius 5 about (-10, 0), with real clicks: centre, then a point on its edge. */
-async function drawHole(page: Page): Promise<void> {
-  await page.keyboard.press('c');
-  await clickSketchPlane(page, { x: -10, y: 0 });
-  await clickSketchPlane(page, { x: -5, y: 0 });
-  await page.keyboard.press('Escape');
-}
-
-/** Rounds the four corners of the square at r 5 (the fillet tool, real clicks). */
-async function roundAll(page: Page): Promise<void> {
-  await page.keyboard.press('f');
-  for (const c of [SQ.tr, SQ.tl, SQ.br, SQ.bl]) await clickSketchPlane(page, c);
-  await page.keyboard.type('5');
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Escape');
 }
 
 
@@ -203,7 +133,7 @@ test('a free end of a lone line is dragged to the pointer, within a snap step, a
   expect(errors).toEqual([]);
 });
 
-test('a free corner of an unsized rectangle is dragged: it follows the pointer along the side it is free on, and one undo returns it', async ({ page }) => {
+test('a free corner of an unsized rectangle is dragged: it follows the pointer, and one undo returns it', async ({ page }) => {
   const errors = await startSketch(page);
   // The rectangle tool, two corners: 40 mm by 30 mm, no sizes.
   await page.keyboard.press('r');
@@ -212,8 +142,10 @@ test('a free corner of an unsized rectangle is dragged: it follows the pointer a
   await page.keyboard.press('Escape');
   await dragBy(page, { x: 40, y: 30 }, { x: 48, y: 38 });
   await waitSettled(page);
-  // The right side is vertical, so the corner keeps x = 40; y follows the pointer within a snap step.
-  const moved = await nearest(page, { x: 40, y: 38 });
+  // The rectangle has no sizes and no fixed corner, so the corner can reach the pointer: its right side moves with it,
+  // to x 48, and the place is within a snap step of the pointer. (Before P3-11 the release kept x 40; that was the old
+  // full solve staying near its start, not a rule.)
+  const moved = await nearest(page, { x: 48, y: 38 });
   expect(moved.d).toBeLessThanOrEqual(SNAP * Math.SQRT2);
   await page.keyboard.press('Control+z');
   await waitSettled(page);

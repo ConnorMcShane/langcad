@@ -14,7 +14,7 @@
 //   - A drag is transient: its frames are previews that are never stored (dragStates). dragEnd makes one operation.
 //   - Finish commits the preview of the confirmed model as one document undo step. Cancel discards the preview, so the
 //     document is exactly as it was. Undo and redo inside the sketch step through the host's own accepted operations.
-import { addFeature, editFeature, type Feature, type ModelDocument, type PlaneRef, type SketchFeature, type SketchOutput, type SizeScope } from '@cad/document';
+import { addFeature, editFeature, type Feature, type ModelDocument, type PlaneRef, type SketchFeature, type SketchOutput, type SizeScope, type SolveRequest } from '@cad/document';
 import { sizeScopeOf } from './size-scope';
 import { normaliseExpr, entityRefs, constraintTouches } from '../sketch/host/memory-host';
 import { UNSOLVED, type HostResult, type SketchHost, type SketchSnapshot, type SketchStates, type SketchTicket, type SubmitResult, type TicketOutcome } from '../sketch/host/sketch-host';
@@ -25,9 +25,10 @@ import { validateBatch } from '../sketch/host/validate';
 import { applyEditTo, editProblem } from '../sketch/host/apply-edit';
 import { parseDimensionValue, unitForKind } from '../sketch/geometry/dimension-value';
 import type { PreviewOutcome, ModellingController } from './modelling-controller';
+import type { DragHandle } from '@cad/solver';
 import {
   NOT_DECIDED_CODES,
-  dragPreviewModel,
+  dragHolds,
   withSolvedFrame,
   moveModel,
   type DragGrab,
@@ -43,7 +44,7 @@ function paramsOf(s: { paramValues: unknown; paramIssues: unknown }): { values: 
 }
 
 /** The part of the modelling controller the host uses. Structural, so tests can pass the real controller. */
-export type SketchDocumentPort = Pick<ModellingController, 'preview' | 'discardPreview' | 'getState' | 'edit'> & {
+export type SketchDocumentPort = Pick<ModellingController, 'preview' | 'discardPreview' | 'getState' | 'edit' | 'sketchDrag'> & {
   /** Told when the document changes (a parameter edited over the open sketch, or an undo). Optional for simple ports. */
   subscribe?(listener: () => void): () => void;
 };
@@ -71,6 +72,8 @@ interface Op {
   readonly restore?: () => void;
   /** The release of a drag. Unless it solves, the sketch stays as it was before the drag, and says so. */
   readonly drag?: boolean;
+  /** A drag's release waits for the solver: the op is not applied (nor are the ops after it) until this is cleared. */
+  held: boolean;
   readonly resolve: (o: TicketOutcome) => void;
   readonly settled: Promise<TicketOutcome>;
 }
@@ -80,9 +83,6 @@ interface Want {
   readonly rev: number;
   readonly model: SketchModel;
   readonly ops: readonly Op[];
-  readonly drag: boolean;
-  /** The drag frame pins its moved points at the pointer. A pinned frame that fails is sent again unpinned. */
-  readonly pinned: boolean;
 }
 
 type Listener = (s: SketchSnapshot) => void;
@@ -125,6 +125,23 @@ function failureOf(fe: { state: string; message?: string; code?: string }): { co
   return { code: 'BLOCKED', message: 'The sketch cannot be solved until the problem it depends on is fixed.', constraintIds: [] };
 }
 
+/** The answer of the solver to a drag's start: a drag that can move, or the reason it cannot. */
+type DragStart = { readonly ok: true } | { readonly ok: false; readonly message: string };
+
+/** One drag on the solver's drag session. `ended` is set when the drag is released or cancelled. */
+interface SolverDragRun {
+  start: Promise<DragStart>;
+  started: DragStart | null;
+  ended: boolean;
+}
+
+/** A release walks to the pointer in at most this many solver moves (each one continues from the last valid place). */
+const RELEASE_MOVES = 60;
+
+function reasonOf(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 export class DocumentSketchHost implements SketchHost {
   private confirmed: SketchModel;
   private initialModel: SketchModel;
@@ -138,8 +155,10 @@ export class DocumentSketchHost implements SketchHost {
   private selection: Id[] = [];
   private rev = 0;
   private sentRev = -1;
-  /** Set when a pinned drag frame failed at this pointer position: the next frame for it is sent unpinned. */
-  private pinBlocked = false;
+  /** The solver's drag session for the drag in progress (P3-11). Null when there is none. */
+  private solverRun: SolverDragRun | null = null;
+  /** True while a drag's release runs on the solver. The document gets nothing until the release has its answer. */
+  private releasing = false;
   private sending = false;
   private lastSent: { model: SketchModel; ok: boolean } | null = null;
   private nextTicket = 1;
@@ -379,9 +398,72 @@ export class DocumentSketchHost implements SketchHost {
     // The press is where the pointer went down. Without it, the first endpoint stands in for it.
     const first = Object.values(starts)[0] ?? { x: 0, y: 0 };
     const press = at ? { x: at.x, y: at.y } : first;
+    if (!this.port.sketchDrag) return { ok: false, error: 'This sketch cannot be dragged here: the solver has no drag.' };
     this.drag = { kind: entity.kind, id, press, cursor: press, starts, ...(centreId ? { centreId } : {}) };
+    this.beginSolverDrag(this.drag);
     this.notify();
     return { ok: true };
+  }
+
+  /**
+   * Begins the drag on the solver's drag session, from the sketch as it is solved now. The answer comes later: a drag that
+   * cannot begin is refused at its release, with its reason. Moves that arrive before the answer are sent after it.
+   */
+  private beginSolverDrag(g: DragGrab): void {
+    const port = this.port.sketchDrag!;
+    const { kind, id, press } = g;
+    const handle: DragHandle = kind === 'point' ? { kind: 'point', point: id } : kind === 'line' ? { kind: 'line', line: id } : { kind: 'circleRadius', circle: id };
+    const run: SolverDragRun = { start: Promise.resolve({ ok: true }), started: null, ended: false };
+    this.solverRun = run;
+    let request: SolveRequest;
+    try {
+      request = dragHolds(
+        port.requestFor({
+          name: this.target.name,
+          entities: this.current.entities as SketchFeature['entities'],
+          constraints: this.current.constraints.filter((c) => c.enabled) as SketchFeature['constraints'],
+        }),
+        g,
+        this.current.entities,
+      );
+    } catch (err) {
+      run.start = Promise.resolve({ ok: false, message: reasonOf(err) });
+      run.started = null;
+      return;
+    }
+    run.start = port.begin(request, handle, press).then(
+      (r): DragStart => {
+        if (r.ok) return { ok: true };
+        const error = r.diagnostics.find((d) => d.severity === 'error');
+        return { ok: false, message: error ? error.message : 'the sketch could not be solved, so it cannot be dragged' };
+      },
+      (err): DragStart => ({ ok: false, message: reasonOf(err) }),
+    ).then((answer) => {
+      if (!run.ended) {
+        run.started = answer;
+        if (answer.ok) this.sendDragMove();
+      }
+      return answer;
+    });
+  }
+
+  /** Sends the grab's cursor to the solver. Moves replace each other on the solver, so the newest one wins. */
+  private sendDragMove(): void {
+    const drag = this.drag;
+    const run = this.solverRun;
+    const port = this.port.sketchDrag;
+    if (!drag || !run || run.ended || !port || run.started?.ok !== true) return;
+    void port.move(drag.cursor).then((r) => {
+      if (r.kind !== 'applied' || run.ended || run !== this.solverRun || this.disposed) return;
+      const frame = r.frame;
+      this.dragStates = {
+        ...this.states,
+        points: frame.points,
+        radii: frame.radii,
+        diagnostics: frame.diagnostics.map((d) => ({ severity: d.severity === 'info' ? 'info' : 'warning', message: d.message, constraintIds: [...d.constraintIds], entityIds: [...d.entityIds] })),
+      };
+      this.notify();
+    }, () => undefined);
   }
 
   /** The grab's points with every point coincident with them, so the whole joint moves and the solver keeps its shape. */
@@ -412,33 +494,110 @@ export class DocumentSketchHost implements SketchHost {
   dragMove(p: Vec2): HostResult {
     if (!this.drag) return { ok: false, error: 'No drag in progress.' };
     this.drag = { ...this.drag, cursor: { x: p.x, y: p.y } };
-    this.pinBlocked = false;
     this.rev++;
     this.notify();
-    void this.pump();
+    this.sendDragMove();
     return { ok: true };
   }
 
+  /**
+   * Releases the drag as one operation. The ticket comes at once; the release walks the solver to the pointer first, and
+   * the document then gets the solved place (or the drag is refused, with the reason, and the sketch stays as it was).
+   */
   dragEnd(): SubmitResult {
     const drag = this.drag;
     if (!drag) return { ok: false, error: 'No drag in progress.' };
-    const frame = this.dragStates;
+    const run = this.solverRun;
     this.drag = null;
     this.dragStates = null;
+    this.solverRun = null;
     const moved = drag.cursor.x !== drag.press.x || drag.cursor.y !== drag.press.y;
-    if (!moved) {
+    if (!moved || !run) {
+      this.endSolverRun(run);
       this.rev++;
       this.notify();
       void this.pump();
       return { ok: true, ticket: this.acceptedTicket() };
     }
-    const final = drag;
-    return this.submit(
-      'edit',
-      (m) => (m.entities.some((e) => e.id === final.id) ? null : `${final.id} is gone.`),
-      (m) => withSolvedFrame(moveModel(m, final), frame?.points ?? null, frame?.radii ?? null),
-      true,
-    );
+    run.ended = true;
+    // The entities before this release: adding the op below folds it into the current sketch.
+    const before = this.current.entities;
+    let released: { points: Readonly<Record<Id, Vec2>>; radii: Readonly<Record<Id, number>> } | null = null;
+    const check = (m: SketchModel) => (m.entities.some((e) => e.id === drag.id) ? null : `${drag.id} is gone.`);
+    const apply = (m: SketchModel) => (released ? withSolvedFrame(moveModel(m, drag), released.points, released.radii) : moveModel(m, drag));
+    this.releasing = true;
+    const op = this.addOp('edit', check, apply, undefined, true, true);
+    void this.release(op, drag, run, before, (r) => {
+      released = r;
+    });
+    return { ok: true, ticket: { id: op.id, settled: op.settled } satisfies SketchTicket };
+  }
+
+  /** Ends the solver's session of a drag (its state is then forgotten on the solver). */
+  private endSolverRun(run: SolverDragRun | null): void {
+    if (run) run.ended = true;
+    if (this.port.sketchDrag) void this.port.sketchDrag.end().catch(() => undefined);
+  }
+
+  /**
+   * The release: the solver walks the grab to the pointer, each move from the last valid place, until no move makes progress.
+   * A release that moves nothing at all is refused. Otherwise the solved place goes to the document, which checks it.
+   */
+  private async release(op: Op, drag: DragGrab, run: SolverDragRun, before: readonly SketchEntity[], setReleased: (r: { points: Readonly<Record<Id, Vec2>>; radii: Readonly<Record<Id, number>> }) => void): Promise<void> {
+    const port = this.port.sketchDrag;
+    let reason: string | null = null;
+    let frame: { points: Readonly<Record<Id, Vec2>>; radii: Readonly<Record<Id, number>> } | null = null;
+    try {
+      const started = await run.start;
+      if (!started.ok) reason = started.message;
+      else if (port) {
+        let previous = '';
+        for (let k = 0; k < RELEASE_MOVES; k++) {
+          const r = await port.move(drag.cursor);
+          if (r.kind === 'error') {
+            reason = r.message;
+            break;
+          }
+          if (r.kind !== 'applied') continue;
+          frame = { points: r.frame.points, radii: r.frame.radii };
+          const key = JSON.stringify(frame);
+          if (key === previous) break;
+          previous = key;
+        }
+        const ended = await port.end();
+        if (ended) frame = { points: ended.points, radii: ended.radii };
+      }
+    } catch (err) {
+      reason = reasonOf(err);
+    }
+    if (this.disposed) return;
+    if (reason === null && frame !== null) {
+      // Nothing moved: the grab's own points (and a circle's radius) are where they were at the press.
+      let moved = 0;
+      for (const [pid, at] of Object.entries(drag.starts)) {
+        const now = frame.points[pid];
+        if (now) moved = Math.max(moved, Math.hypot(now.x - at.x, now.y - at.y));
+      }
+      if (drag.kind === 'circle') {
+        const circle = before.find((e) => e.id === drag.id);
+        if (circle?.kind === 'circle' && frame.radii[drag.id] !== undefined) moved = Math.max(moved, Math.abs(frame.radii[drag.id]! - circle.radius));
+      }
+      const asked = Math.hypot(drag.cursor.x - drag.press.x, drag.cursor.y - drag.press.y);
+      if (moved < 1e-6 && asked > 1e-6) reason = 'no place under the pointer can be reached with the sizes and relations of the sketch';
+    }
+    if (reason === null && frame === null) reason = 'the sketch could not be solved there';
+    if (reason !== null) {
+      this.releasing = false;
+      op.held = false;
+      this.pending = this.pending.filter((o) => o !== op);
+      op.resolve({ status: 'rejected', error: `Could not move there: ${reason}.` });
+      this.touch();
+      return;
+    }
+    setReleased(frame!);
+    this.releasing = false;
+    op.held = false;
+    this.touch();
   }
 
   applyEdit(edit: SketchEdit): SubmitResult {
@@ -559,12 +718,12 @@ export class DocumentSketchHost implements SketchHost {
     return { ok: true, ticket: { id: op.id, settled: op.settled } satisfies SketchTicket };
   }
 
-  private addOp(kind: Op['kind'], check: (m: SketchModel) => string | null, apply: (m: SketchModel) => SketchModel, restore?: () => void, drag = false): Op {
+  private addOp(kind: Op['kind'], check: (m: SketchModel) => string | null, apply: (m: SketchModel) => SketchModel, restore?: () => void, drag = false, held = false): Op {
     let resolve!: (o: TicketOutcome) => void;
     const settled = new Promise<TicketOutcome>((r) => {
       resolve = r;
     });
-    const op: Op = { id: this.nextTicket++, kind, check, apply, resolve, settled, ...(restore ? { restore } : {}), ...(drag ? { drag } : {}) };
+    const op: Op = { id: this.nextTicket++, kind, check, apply, resolve, settled, held, ...(restore ? { restore } : {}), ...(drag ? { drag } : {}) };
     this.pending.push(op);
     this.touch();
     return op;
@@ -587,7 +746,13 @@ export class DocumentSketchHost implements SketchHost {
   private fold(): SketchModel {
     let m = this.confirmed;
     const keep: Op[] = [];
-    for (const op of this.pending) {
+    for (let i = 0; i < this.pending.length; i++) {
+      const op = this.pending[i]!;
+      if (op.held) {
+        // Held ops keep their order: this one and the ones after it wait.
+        keep.push(...this.pending.slice(i));
+        break;
+      }
       const err = op.check(m);
       if (err) {
         op.restore?.();
@@ -611,13 +776,12 @@ export class DocumentSketchHost implements SketchHost {
       this.checkIdle();
       return;
     }
-    const want: Want = {
-      rev: this.rev,
-      model: this.drag ? (this.pinBlocked ? moveModel(this.current, this.drag) : dragPreviewModel(this.current, this.drag)) : this.current,
-      ops: [...this.pending],
-      drag: this.drag !== null,
-      pinned: this.drag !== null && !this.pinBlocked,
-    };
+    // A drag does not reach the document: its frames come from the solver's drag session. A release waits for its answer.
+    if (this.drag !== null || this.releasing) {
+      this.checkIdle();
+      return;
+    }
+    const want: Want = { rev: this.rev, model: this.current, ops: [...this.pending] };
     this.sentRev = want.rev;
     this.sending = true;
     let outcome: PreviewOutcome;
@@ -663,21 +827,6 @@ export class DocumentSketchHost implements SketchHost {
         }
         break;
       }
-    }
-
-    if (want.drag && want.pinned && fail) {
-      // The pins conflict with the sketch here (a constrained point cannot be at the pointer). The same pointer is sent
-      // again without them, and the solve decides where the point goes, as it did before pins.
-      this.pinBlocked = true;
-      this.sentRev = -1;
-      return;
-    }
-    if (want.drag) {
-      // A drag frame is transient. A frame that did not solve leaves the last good frame on screen.
-      if (out && !fail) this.dragStates = { ...statesFromSolve(out, want.model.entities), points: out.points, radii: out.radii ?? null };
-      this.lastSent = { model: want.model, ok: !fail };
-      this.notify();
-      return;
     }
 
     // A drag release that does not solve is undone: the sketch goes back to the last solved state, and says it could not move.

@@ -92,6 +92,7 @@ import type { BodyCatalogStore } from '../viewport/body-catalog';
 import { buildDisplayMesh } from './display-mesh-builder';
 import { formatMm, parseLengthMm } from './length-input';
 import { plainFailure } from './feature-model';
+import { sketchDragPortFor, type SketchDragPort } from './sketch-drag-port';
 
 /** The document as the project layer sees it. Structurally the same as the persistence package's DocumentSource. */
 export interface ModellingDocumentSource {
@@ -226,6 +227,8 @@ export const SKETCH_PREVIEW_LABEL = 'Edit sketch';
 
 export interface ModellingController {
   readonly store: StoreApi<ModellingState>;
+  /** The solver's drag session for sketches, or null when the solver has none. Used by the sketch host (P3-11). */
+  readonly sketchDrag: SketchDragPort | null;
   getState(): ModellingState;
   edit(label: string, change: (doc: ModelDocument) => ModelDocument, origin?: TransactionOrigin): Promise<boolean>;
   preview(label: string, change: (doc: ModelDocument) => ModelDocument): Promise<PreviewOutcome>;
@@ -626,6 +629,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
 
   const controller: ModellingController = {
     store: ctl,
+    sketchDrag: sketchDragPortFor(solver, () => controller.getState().document),
     getState: () => ctl.getState(),
 
     async edit(label, change, origin = 'user') {

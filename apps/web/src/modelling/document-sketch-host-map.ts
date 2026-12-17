@@ -7,7 +7,7 @@
 //     the solver could not decide is never a conflict (ADR-009); only a proved conflict is.
 //   - write-back: solved coordinates are stored in the entities, so what is drawn and what an extrude uses are the same.
 
-import type { Feature, PlaneRef, SketchOutput, SolveDiagnostic } from '@cad/document';
+import type { Feature, PlaneRef, SketchOutput, SolveDiagnostic, SolveRequest } from '@cad/document';
 import type { ReferenceId } from '../model/reference-geometry';
 import type { Vec2 } from '../sketch/geometry/vec2';
 import type { Id, SketchConstraint, SketchEntity } from '../sketch/model/types';
@@ -167,25 +167,26 @@ export function withSolvedFrame(model: SketchModel, points: Readonly<Record<Id, 
 }
 
 /**
- * The model a drag frame previews. The points the drag moves are pinned at the pointer, and a rim drag pins its centre and
- * its radius, so the solve moves the rest (the copies, the sides that meet the point) and not the dragged part. The pins are
- * in the preview only: the drag's end stores the last frame's solved geometry, with no pin.
+ * The holds a drag adds to its solver request, for the one drag only. A circle's rim keeps its centre where it is; a
+ * circle's centre keeps its radius. A hold is not added where the sketch already fixes the centre or sizes the circle.
  */
-export function dragPreviewModel(model: SketchModel, g: DragGrab): SketchModel {
-  const moved = moveModel(model, g);
-  // A point is not pinned: its constraints decide where it can go, and a pin at the pointer would break them (a corner
-  // dragged off its vertical side would drag the side with it). A line is pinned at both ends, which keeps its own angle.
-  const movedIds: Id[] = g.kind === 'line' ? Object.keys(g.starts) : [];
-  const pins: SketchConstraint[] = movedIds.map((id) => ({ id: `drag:point:${id}`, enabled: true, constraint: { kind: 'fixed', point: { entity: id, point: 'self' } } }));
-  if (g.kind === 'circle' && g.centreId !== undefined) {
-    const circle = moved.entities.find((e) => e.id === g.id);
-    if (circle?.kind === 'circle') {
-      pins.push({ id: 'drag:centre', enabled: true, constraint: { kind: 'fixed', point: { entity: g.centreId, point: 'self' } } });
-      pins.push({ id: 'drag:radius', enabled: true, constraint: { kind: 'radius', entity: g.id, value: { expr: `${circle.radius} mm` } } } as SketchConstraint);
+export function dragHolds(request: SolveRequest, g: DragGrab, entities: readonly SketchEntity[]): SolveRequest {
+  const holds: SolveRequest['constraints'][number][] = [];
+  const has = (kind: string, pick: (c: Record<string, unknown>) => unknown, value: unknown) =>
+    request.constraints.some((c) => (c.constraint as { kind: string }).kind === kind && pick(c.constraint as unknown as Record<string, unknown>) === value);
+  if (g.kind === 'circle' && g.centreId) {
+    const centre = g.centreId;
+    const fixed = has('fixed', (k) => (k.point as { entity?: unknown } | undefined)?.entity, centre);
+    if (!fixed) holds.push({ id: `drag:centre:${g.id}`, constraint: { kind: 'fixed', point: { entity: centre, point: 'self' } } });
+  }
+  if (g.kind === 'point') {
+    for (const e of entities) {
+      if (e.kind !== 'circle' || e.center !== g.id) continue;
+      const sized = has('radius', (k) => k.entity, e.id) || has('diameter', (k) => k.entity, e.id);
+      if (!sized) holds.push({ id: `drag:radius:${e.id}`, constraint: { kind: 'radius', entity: e.id, value: e.radius } });
     }
   }
-  if (pins.length === 0) return moved;
-  return { ...moved, constraints: [...moved.constraints, ...pins] };
+  return holds.length > 0 ? { ...request, constraints: [...request.constraints, ...holds] } : request;
 }
 
 /**

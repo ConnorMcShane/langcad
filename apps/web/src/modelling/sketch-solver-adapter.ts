@@ -10,8 +10,18 @@
 // A solve that cannot be answered never hangs: every path above settles the promise.
 
 import type { SketchSolver, SolveOptions, SolveRequest, SolveResult } from '@cad/document';
-import { isSolverFailure, type SolverClient } from '@cad/solver';
+import { isSolverFailure, type DragBeginResult, type DragFrame, type DragHandle, type DragMoveResult, type SolverClient } from '@cad/solver';
 import { fromSolverResult, toSolverSketch } from './sketch-solver-mapping';
+
+/**
+ * A drag of one sketch on the solver's drag session (P3-11). A drag moves a point, a line or a circle's radius a step at a
+ * time, from the solved sketch it began on, and every frame is a valid solved place (or the last one, when none is).
+ */
+export interface SketchDragSolver {
+  beginDrag(request: SolveRequest, handle: DragHandle, grab: { x: number; y: number }): Promise<DragBeginResult>;
+  moveDrag(pointer: { x: number; y: number }): Promise<DragMoveResult>;
+  endDrag(): Promise<DragFrame | null>;
+}
 
 /** A cancelled solve. The name is the one the document layer and the kernel adapter read as a cancellation. */
 export function solveCancelled(message = 'The solve was cancelled because a newer change replaced it.'): Error {
@@ -115,5 +125,33 @@ export class SketchSolverAdapter implements SketchSolver {
 
   async dispose(): Promise<void> {
     this.#client.dispose();
+  }
+
+  /** Starts a drag on the solver. A sketch that cannot be expressed is refused with its reason, not thrown. */
+  async beginDrag(request: SolveRequest, handle: DragHandle, grab: { x: number; y: number }): Promise<DragBeginResult> {
+    let sketch;
+    try {
+      sketch = toSolverSketch(request);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return { ok: false, diagnostics: [{ severity: 'error', code: 'invalid-reference', message, constraintIds: [], entityIds: [] }] };
+    }
+    try {
+      return await this.#client.drag.begin(sketch, handle, grab);
+    } catch (err) {
+      throw contractFailure(err);
+    }
+  }
+
+  moveDrag(pointer: { x: number; y: number }): Promise<DragMoveResult> {
+    return this.#client.drag.move(pointer);
+  }
+
+  async endDrag(): Promise<DragFrame | null> {
+    try {
+      return await this.#client.drag.end();
+    } catch (err) {
+      throw contractFailure(err);
+    }
   }
 }
