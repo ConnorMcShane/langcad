@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-17 08:21
+Updated: 2026-12-17 08:27
 
 ## Releases
 
@@ -67,6 +67,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-17 03:04 | Combine: join, subtract or intersect solids |
 | 2026-12-17 03:43 | Angled planes around an axis, an edge or a hole, and the plane dialog closes on the first OK |
 | 2026-12-17 04:12 | Measure distances, areas, diameters and angles; 3MF export for 3D printing |
+| 2026-12-17 08:26 | Measure shows its results at once, joined blocks get one clean face, and the angled plane dialog starts with an axis that fits |
 
 ## Features
 
