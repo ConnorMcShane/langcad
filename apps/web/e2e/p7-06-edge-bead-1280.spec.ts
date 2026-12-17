@@ -88,6 +88,14 @@ test('a bead on three top edges of a block at 1280 px: picked in the view, saved
   await expectBodies(page, 2);
   expect(await beadVolume()).toBeDefined();
 
+  // Reopened, the sweep shows its three edges as its picks.
+  await rowNamed(page, 'Sweep 1').dblclick();
+  await expect(page.getByTestId('feature-dialog')).toBeVisible();
+  await expect(page.getByTestId('path-edges-count')).toHaveText('3 edges picked.');
+  await page.getByTestId('dialog-cancel').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await settle(page);
+
   // The block made 60 mm wide on its sketch. The solver grows the rectangle about its middle, so its front corner moves from
   // x 0 to about x -11 and the profile (at x 0) no longer sits where the path starts. The sweep is refused in words, and the
   // bead is not guessed to a new place.

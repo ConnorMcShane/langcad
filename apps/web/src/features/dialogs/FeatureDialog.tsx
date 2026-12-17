@@ -252,6 +252,32 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     workspaceStore.getState().setEdgeChainOn(chainOn);
   }, [chainOn]);
   useEffect(() => () => workspaceStore.getState().setEdgeChainOn(false), []);
+  // While the path is taken from edges, the body is loaded and its edges are the pick kind (as a fillet's are). Leaving the mode,
+  // or closing the dialog, stops the pick. A reopened edge sweep shows its stored edges as the picks.
+  useEffect(() => {
+    if (!chainOn) return;
+    let cancelled = false;
+    const original = session.editing ? session.original : null;
+    void modelling.beginInput(original ? original.id : null).then((res) => {
+      if (cancelled) return;
+      if (!res.ok) {
+        setInput({ status: 'failed', message: res.message });
+        return;
+      }
+      setInputIds(modelling.inputBodyIds());
+      const stored = workspaceStore.getState().dialogPicks;
+      if (stored.length === 0 && draft.kind === 'sweep' && draft.edges.length > 0) {
+        workspaceStore.getState().setDialogPicks(modelling.inputPicksFor('edge', draft.edges));
+      }
+      setDialogPickKind('edge');
+    });
+    return () => {
+      cancelled = true;
+      setDialogPickKind(null);
+    };
+    // Runs when the path mode changes; the draft's edges are read when it starts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chainOn]);
   useEffect(() => {
     if (!chainClick || draft.kind !== 'sweep') return;
     const { pick, additive } = chainClick;
