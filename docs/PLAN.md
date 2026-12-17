@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-17 03:06
+Updated: 2026-12-17 03:14
 
 ## Releases
 
@@ -168,7 +168,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Autosave and crash recovery | live | R3 | |
 | Project files to download and open | live | R3 | |
 | STL and STEP export | live | R3 | |
-| 3MF export | building | R5 | |
+| 3MF export | built | R5 | |
 | STEP and STL import | engine | R5 | |
 | GLB and OBJ export | planned | R9 | |
 | Version history | planned | R9 | |
