@@ -4,15 +4,14 @@ Maintained by the orchestrator. Update it after every launch, report and merge, 
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
-## In flight (2026-12-17, 08:42)
+## In flight (2026-12-17, 08:44)
 
 P3-07b and P3-10 merged as 6b77e05 (16:39) and tried by hand. Nothing below is merged. If the session stops, resume each agent by id with SendMessage.
 
 | Work | Branch and commit | Agent to resume | State |
 |---|---|---|---|
 | P3-04c offset (ADR-013) accepted at fcb8895 (full e2e 431 passed, 1 failed, passes alone 3 of 3; an unsolvable drag is undone in words). Now: pressing a joint of two lines grabs the line, then sketch Mirror | `p3-04d-sketch-mirror` from fcb8895 | `a435ce95411636355` | running. Open: a rounded square's side moves 1 mm but not 4 mm in one drag |
-| URGENT: revert of the face merge (afbf384) on main. An older file with a sketch on each of two joined blocks loses the second sketch's face ("The face this sketch was placed on no longer exists"), everything after it is blocked, 0 bodies. Confirmed by hand on the live version | revert | integrator `abeedd2b02bbc4268` | running |
-| INT-39: `p3-03d-int37` cc637d1 and offset fcb8895, full run | merge | integrator | after the revert |
+| INT-39: `p3-03d-int37` cc637d1, then offset fcb8895, one full run; the older-file checks before the merge | merge | integrator `abeedd2b02bbc4268` | running |
 | P5-02c repair: the second face's name must survive a join, then a further feature on the same face. File `scratchpad/int39-a-old.sketch-studio-3d.json`, worktrees old53 and new037. To merge again later, revert the revert first | `p5-02c-unify-faces` | `a1e578a95935c4054` | running |
 | P5-04 split a solid by a plane or face, then delete part | `p5-04-split`, no commit | `a1e578a95935c4054` idle | BLOCKED, waits for the user: the permission check denied the edit that adds a new feature kind to the stored format (packages/document/src/schema). Do not retry it or give it to another agent before the user has said yes. Design: `{kind:'split', target, plane: PlaneRef, keep: 'both' or 'one', flip?}`, made from two intersections, no kernel change |
 | P4-05 extrude up to a flat face (the stored format covered it) | `p4-05-extrude-to-face` 864a7cd and later | `a803a81febc3e8a81` | running: test gaps, extra distance short of the face. A plane as target needs an additive extent `{kind:'toPlane', plane, offset?}` in the stored format: waits for the same decision of the user as Split |
@@ -24,6 +23,8 @@ P3-03c merged as 6042447 (02:36), tried by hand: unsized 60 x 45 plate, R8 to R1
 dialog-view-cancel.spec.ts fails now and then in full runs, never alone: openApp probably opens the dialog before the sample part is loaded (INT-35 checks the trace). Fix the test's wait in the next mission of `a803a81febc3e8a81`.
 
 P5-01c merged as 85e2667, tried by hand: angle 45 about a picked edge of a combined plate, OK, save, reload. The trace of the dialog-view-cancel failure was lost, so its cause is not proven.
+
+The face merge was reverted on main as 8884878 (08:42): it broke an older file with a sketch on each of two joined blocks. From now on no merge lands before its older-file checks are done, with the state of every row read (`data-status`), not its text. Permanent spec wanted: that file, opened, all 14 rows Built, 35807.92 mm3.
 
 INT-38 merged visible Measure, joined flat faces and the plane dialog as 037ccdb (08:26, full e2e 417 passed, 0 failed, 1 skipped). Tried by hand: Measure with M from the Assistant tab, join without an outline, undo. Merged with the older-file checks on joined faces still open; INT-39 does them first.
 
