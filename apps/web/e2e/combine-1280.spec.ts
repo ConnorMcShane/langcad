@@ -208,6 +208,49 @@ test('the combine is one undo step, and it saves and reloads', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test('reopening a join lists the bodies as they were before it, the consumed tool ticked; a changed tool and main are kept after a reload', async ({ page }) => {
+  const errors = await open(page);
+  await makeBlock(page);
+  await makeRectBody(page, [20, -10], [40, 10], '10 mm');
+  // A third body touching the main block along its back edge (y 30): it is not yet part of the join.
+  await makeRectBody(page, [-10, 30], [10, 40], '10 mm');
+  await openCombine(page, 'join');
+  await pickMainAndTool(page, [35, 0, 10]);
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await waitIdle(page);
+  await expectBodies(page, [BLOCK_VOLUME + TOOL - OVERLAP, 2000]);
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.reload();
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.getByText('Combine 1', { exact: true }).first().dblclick();
+  await expect(page.getByTestId('feature-dialog')).toBeVisible();
+  // The list is the bodies before the join: the consumed Extrude 2 is still listed and ticked, with the main body.
+  await expect(page.getByLabel('Extrude 2 is a tool body')).toBeChecked();
+  await expect(page.getByLabel('Extrude 1 is the main body')).toBeChecked();
+  await expect(page.getByLabel('Extrude 3 is a tool body')).not.toBeChecked();
+  // The bodies are shown as the input, so the tools can be clicked: the view is on the input, not the result.
+  await expect(page.getByTestId('view-input')).toBeChecked();
+  // Change the main body to Extrude 3, tick Extrude 1 as the tool, untick Extrude 2.
+  await page.getByLabel('Extrude 3 is the main body').check();
+  await page.getByLabel('Extrude 1 is a tool body').check();
+  await page.getByLabel('Extrude 2 is a tool body').uncheck();
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await waitIdle(page);
+  // The stored feature holds the new main body and tool; the untouched Extrude 2 is a body of its own again.
+  const picked = await page.evaluate(() => {
+    const doc = (window as unknown as { __sketchStudio: { modelling(): { document: { features: { id: string; name: string; kind: string; target?: string; tools?: string[] }[] } } } }).__sketchStudio.modelling().document;
+    const byName = (n: string) => doc.features.find((f) => f.name === n)?.id;
+    const combine = doc.features.find((f) => f.kind === 'boolean')!;
+    return { target: combine.target === byName('Extrude 3'), tools: combine.tools?.join() === byName('Extrude 1') };
+  });
+  expect(picked).toEqual({ target: true, tools: true });
+  await expectBodies(page, [BLOCK_VOLUME + 2000, TOOL]);
+  expect(errors).toEqual([]);
+});
+
 test('refusals in plain words change nothing: a tool that does not touch, and a subtract that leaves nothing', async ({ page }) => {
   const errors = await open(page);
   await makeBlock(page);

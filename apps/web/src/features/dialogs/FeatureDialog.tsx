@@ -93,8 +93,6 @@ export function FeatureDialog() {
   const current = useMemo(() => (dialog ? makeSession(dialog, modelling.getState().document) : null), [dialog]);
   // Whether the feature was already failing when this dialog opened. An edit that makes a working feature fail is refused;
   // a feature that was already failing (after a change further up) can still be renamed, changed or partly repaired.
-  // The bodies as they were when the dialog opened: a Combine lists these, so its tools stay listed in the result view.
-  const bodiesAtOpen = useMemo(() => (dialog ? modelling.getState().bodies : null), [dialog]);
   const failedAtOpen = useMemo(() => (dialog && current ? modelling.getState().features[current.featureId]?.state === 'error' : false), [dialog]);
   const feature = current?.editing && current.original ? (doc.features.find((f) => f.id === current.original!.id) ?? null) : null;
 
@@ -122,7 +120,6 @@ export function FeatureDialog() {
       bodies={bodies}
       pick={pickKindOf(current.kind)}
       failedAtOpen={failedAtOpen}
-      bodiesAtOpen={bodiesAtOpen ?? bodies}
     />
   );
 }
@@ -213,25 +210,27 @@ interface BodyProps {
   pick: 'edge' | 'face' | null;
   /** The feature was already failing when the dialog opened (see FeatureDialog). */
   failedAtOpen: boolean;
-  bodiesAtOpen: BodyProps['bodies'];
 }
 
 type InputState = { readonly status: 'loading' } | { readonly status: 'ready' } | { readonly status: 'failed'; readonly message: string };
 
-function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick, failedAtOpen, bodiesAtOpen }: BodyProps) {
+function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick, failedAtOpen }: BodyProps) {
   const [draft, setDraft] = useState<FeatureDraft>(session.initial);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [busyOk, setBusyOk] = useState(false);
   // Pick requirements ("Pick at least one edge") are said only after the user tries to finish, not while they pick.
   const [attempted, setAttempted] = useState(false);
   const [input, setInput] = useState<InputState>(pick ? { status: 'loading' } : { status: 'ready' });
+  // The bodies just before this feature (its input), once loaded. A Combine lists these, so its consumed tools are listed.
+  const [inputIds, setInputIds] = useState<readonly string[]>([]);
+  const combineBodies = useMemo(() => Object.fromEntries(inputIds.map((id) => [id, true])), [inputIds]);
   // A feature that picks shows its input body first, so its picks can be made on the body they refer to. The result
   // is one click away and is what OK applies.
   // A pattern or a mirror opens on its input while nothing is repeated yet, so a click on a face counts at once. Once it
   // has a seed (or repeats the whole part) it opens on its result, so the copies are seen as the fields are set. Its picks
   // are made on the input: a pick, or Pick faces, switches to it.
   const repeatKind = session.kind === 'pattern' || session.kind === 'mirror';
-  const [resultView, setResultView] = useState((repeatKind && repeatHasWork(session.initial)) || (session.kind === 'boolean' && session.editing));
+  const [resultView, setResultView] = useState(repeatKind && repeatHasWork(session.initial));
   const showResult = pick ? resultView : true;
   const dialogPicks = useWorkspace((s) => s.dialogPicks);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -280,6 +279,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         return;
       }
       const refs = original && 'openFaces' in original ? original.openFaces : original && 'edges' in original ? original.edges : [];
+      setInputIds(modelling.inputBodyIds());
       workspaceStore.getState().setDialogPicks(modelling.inputPicksFor(pick, refs));
       restoreStoredPicks(original, slots.setSlotPicks, setAxisKind);
       // Loading the input switches the view to it. A repeat dialog keeps the view it opens on (see resultView above).
@@ -617,7 +617,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
             errors={attempted ? errors : {}}
             issue={null}
             doc={doc}
-            bodies={bodiesAtOpen}
+            bodies={combineBodies}
             onChoose={() => setResultView(true)}
           />
         ) : null}
