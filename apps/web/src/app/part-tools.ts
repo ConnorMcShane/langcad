@@ -9,6 +9,7 @@ import type { CombineOp } from '../modelling/combine-forms';
 import type { IconName } from '../ui/Icon';
 import { startSketch } from './start-sketch';
 import { toggleMeasure } from '../measure/measure-controller';
+import { openPrintCheck } from '../print-check/print-check-controller';
 
 /** What the toolbar knows that decides whether a tool is off. */
 export interface PartToolState {
@@ -78,6 +79,22 @@ function measureTool(): PartTool {
     disabled: (s) => s.locked || s.busy,
     pressed: (s) => s.measuring === true,
     run: () => toggleMeasure(),
+  };
+}
+
+/** Check for 3D printing (P7-05): the printability checks on the visible parts, in a panel. Read-only, like Measure. */
+function printCheckTool(): PartTool {
+  return {
+    id: 'print-check',
+    label: 'Check for 3D printing',
+    text: 'Print check',
+    icon: 'printcheck',
+    group: 'inspect',
+    testId: 'print-check-tool',
+    keywords: ['3d print', 'printing', 'printable', 'printability', 'slicer', 'wall thickness', 'thin wall', 'overhang', 'support', 'bed', 'printer', 'hole size', 'validate', 'closed', 'watertight', 'check', 'stl'],
+    help: 'Check the visible parts for printing: closed and valid, size against the bed, thin walls, small holes, overhangs and flat bottoms. Nothing is changed.',
+    disabled: (s) => s.locked || s.busy,
+    run: () => openPrintCheck({ kind: 'visible' }),
   };
 }
 
@@ -222,6 +239,7 @@ export function partTools(): readonly PartTool[] {
     featureTool('chamfer', 'Chamfer', 'Cut the picked edges at a straight bevel.', ['bevel', 'corner', 'angle', 'edge']),
     featureTool('shell', 'Shell', 'Hollow a body, leaving open the picked faces.', ['hollow', 'thin', 'wall', 'open', 'thickness']),
     measureTool(),
+    printCheckTool(),
   ];
   return all;
 }

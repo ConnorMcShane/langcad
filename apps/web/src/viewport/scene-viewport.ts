@@ -74,7 +74,9 @@ import type { GridPlaneFrame } from './sketch-plane-view';
 export type ViewportCommand =
   | { type: 'view'; view: StandardView }
   | { type: 'orient'; direction: Vec3 }
-  | { type: 'fit' };
+  | { type: 'fit' }
+  /** Moves the view's centre to a point, keeping the orientation and the distance (P7-05: a result's place in the list). */
+  | { type: 'focus'; point: Vec3 };
 
 export interface CameraFrame {
   /** World-to-view rotation rows, used by the DOM view cube. */
@@ -565,6 +567,10 @@ export class SceneViewport {
 
   runCommand(command: ViewportCommand): void {
     if (this.disposed) return;
+    if (command.type === 'focus') {
+      this.rig.frame(command.point, this.rig.state.distance, performance.now());
+      return;
+    }
     if (command.type === 'fit') {
       const aspect = this.width / this.height;
       const distance = fitDistance(this.contentRadius, aspect);

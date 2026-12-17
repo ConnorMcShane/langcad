@@ -15,6 +15,7 @@ import { LeftPanel } from './LeftPanel';
 import { ResizeHandle } from './ResizeHandle';
 import { RightPanel } from './RightPanel';
 import { ShortcutsDialog } from './ShortcutsDialog';
+import { PrintCheckPanel } from '../print-check/PrintCheckPanel';
 import { ToolSearch } from './tool-search/ToolSearch';
 import { installToolSearchShortcut } from './tool-search/shortcut';
 import { TopBar } from './TopBar';
@@ -72,6 +73,7 @@ export function App() {
       <ProjectDialogs />
       {shortcutsOpen ? <ShortcutsDialog /> : null}
       {toolSearchOpen ? <ToolSearch /> : null}
+      <PrintCheckPanel />
     </div>
   );
 }

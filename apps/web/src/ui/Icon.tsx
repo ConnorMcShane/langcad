@@ -7,6 +7,7 @@ export type IconName =
   | 'boolean'
   | 'mirror'
   | 'measure'
+  | 'printcheck'
   | 'face'
   | 'edge'
   | 'vertex'
@@ -120,6 +121,15 @@ const PATHS: Record<IconName, ReactElement> = {
     <>
       <path d="M2.5 11.5 L11.5 2.5 L13.5 4.5 L4.5 13.5 Z" />
       <path d="M5 9.5 L6.5 11 M7.5 7.5 L9 9 M10 5 L11.5 6.5" />
+    </>
+  ),
+  // Check for 3D printing: a printer's head over its bed, with a tick (P7-05).
+  printcheck: (
+    <>
+      <path d="M5 2.5h6v3.5H5z" />
+      <path d="M2.5 13.5h11" />
+      <path d="M8 6v2.5" />
+      <path d="M5.5 11.2 7.2 12.8l3.3-3.2" />
     </>
   ),
   mirror: (
