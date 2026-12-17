@@ -43,7 +43,7 @@ import { evalSplit } from './kinds/split';
 import { evalDeleteBody } from './kinds/delete-body';
 import { evalSweep } from './kinds/sweep';
 import { evalLoft } from './kinds/loft';
-import { evalHelix } from './kinds/helix';
+import { evalHelix, type HelixCurve } from './kinds/helix';
 import { evalThread } from './kinds/thread';
 import { evalImport } from './kinds/import';
 import { toPlaneRange } from './kinds/extrude-to-plane';
@@ -57,6 +57,8 @@ export interface FeatureOutput {
   /** Only reference planes publish a frame. Sketches publish one inside `sketch`. */
   readonly frame?: PlaneFrame;
   readonly sketch?: SketchOutput;
+  /** A helix publishes its curve (model coordinates), so the view can draw it and a sweep can follow it (P7-02). */
+  readonly helix?: HelixCurve;
 }
 
 export interface Outcome {

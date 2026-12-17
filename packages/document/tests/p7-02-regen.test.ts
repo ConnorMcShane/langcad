@@ -295,6 +295,13 @@ describe('P7-02 helix and spring', () => {
     expect(run.bodies.size).toBe(0);
   });
 
+  it('a helix publishes its curve in model coordinates for the view: origin, axis, pitch, turns and radius', async () => {
+    const run = await regenerate(docOf([helixOf({ id: 'hel' })]));
+    const curve = run.helices.get('hel');
+    expect(curve).toEqual({ origin: [0, 0, 0], axis: [0, 0, 1], pitch: 4, turns: 3, radius: 10, hand: 'right' });
+    expect(curve!.endRadius).toBeUndefined();
+  });
+
   it('a zero pitch is refused in words, naming the helix', async () => {
     const run = await regenerate(docOf([helixOf({ id: 'hel', pitch: { expr: '0 mm' } })]));
     const st = run.features.get('hel');

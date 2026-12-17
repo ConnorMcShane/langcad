@@ -39,6 +39,7 @@ import { LruCache, TokenLedger } from './cache';
 import { type EvalContext, type FeatureOutput, type Outcome, TRANSIENT_FEATURE_CODES, evaluateActive, passThrough, toState } from './features';
 import { evaluateParameters, type ParameterValues } from './parameter-values';
 import type { BodyState, FeatureState, RegenResult, RegenRun, SketchOutput } from './types';
+import type { HelixCurve } from './kinds/helix';
 
 export interface RegenOptions {
   readonly generation: number;
@@ -259,6 +260,7 @@ export class Regenerator {
       bodies: new Map(),
       sketches: new Map(),
       planes: new Map(),
+      helices: new Map(),
       cycles: [],
       stats: { dirty: 0, evaluated: 0, reused: 0, kernelCalls: 0, solverCalls: 0, recomputed: [] },
     };
@@ -438,12 +440,14 @@ export class Regenerator {
     const outputs = new Map<Id, { bodies: Id[] }>();
     const sketches = new Map<Id, SketchOutput>();
     const planes = new Map<Id, PlaneFrame>();
+    const helices = new Map<Id, HelixCurve>();
     for (const [id, e] of entries) {
       states.set(id, e.state);
       if (e.out) {
         outputs.set(id, { bodies: [...e.out.bodies.keys()] });
         if (e.out.sketch) sketches.set(id, e.out.sketch);
         if (e.out.frame) planes.set(id, e.out.frame);
+        if (e.out.helix) helices.set(id, e.out.helix);
       }
     }
     const paramIssues = new Map(pv.issues);
@@ -468,6 +472,7 @@ export class Regenerator {
       bodies,
       sketches,
       planes,
+      helices,
       cycles,
       stats,
     };

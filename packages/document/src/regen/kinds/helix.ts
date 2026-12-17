@@ -92,7 +92,13 @@ export function helixSpec(f: HelixFeature, ctx: EvalContext): HelixSpec {
   return { origin, axis, pitch, turns, radius, ...(endRadius !== undefined ? { endRadius } : {}), hand: f.hand };
 }
 
+/**
+ * The curve a helix publishes for the view. It is the same spec the kernel and a sweep take, so the drawn line is the
+ * path that is swept. The view samples it; the document keeps no drawing data.
+ */
+export type HelixCurve = HelixSpec;
+
 export async function evalHelix(f: HelixFeature, ctx: EvalContext): Promise<Outcome> {
-  helixSpec(f, ctx);
-  return { state: { state: 'ok' }, out: outputOf([]) };
+  const spec = helixSpec(f, ctx);
+  return { state: { state: 'ok' }, out: outputOf([], { helix: spec }) };
 }

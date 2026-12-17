@@ -9,6 +9,7 @@ import type { DetectedRegion, ProfileIssue } from '../sketch/profiles';
 import type { TrackedShape } from '../provenance/provenance';
 import type { Value } from '../expr';
 import type { Id } from '../schema/types';
+import type { HelixCurve } from './kinds/helix';
 
 export interface BodyState {
   readonly bodyId: Id;
@@ -99,6 +100,8 @@ export interface RegenResult {
   readonly sketches: ReadonlyMap<Id, SketchOutput>;
   /** The frame of every reference plane that built, by feature id. A plane has no body; this is where it lies. */
   readonly planes: ReadonlyMap<Id, PlaneFrame>;
+  /** The curve of every helix that built, by feature id (P7-02). A helix has no body; this is where it lies. */
+  readonly helices: ReadonlyMap<Id, HelixCurve>;
   readonly cycles: readonly (readonly string[])[];
   readonly stats: RegenStats;
 }
