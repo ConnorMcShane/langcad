@@ -26,6 +26,7 @@ const base: ExtrudeDraft = {
   extent: 'blind',
   distance: '10 mm',
   distance2: '0 mm',
+  offset: '',
   operation: 'newBody',
   target: '',
 };

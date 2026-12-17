@@ -8,9 +8,10 @@ import { regionsStore } from './index';
  * Registers a region list's choice and its toggle while the list is mounted. The viewport's clicks on regions call the
  * toggle with the sketch and region key. Unmounting turns the pick off.
  */
-export function useRegionPick(chosen: readonly { sketchId: Id; key: string }[], toggle: (sketchId: Id, key: string) => void): void {
+export function useRegionPick(chosen: readonly { sketchId: Id; key: string }[], toggle: (sketchId: Id, key: string) => void, enabled = true): void {
+  // Disabled, the list does not take regions: a press on a region then reaches another pick (a face, say) in the view.
   useEffect(() => {
-    regionsStore.getState().setPick({ active: true, chosen, toggle });
+    regionsStore.getState().setPick(enabled ? { active: true, chosen, toggle } : { active: false, chosen: [], toggle: null });
   });
   useEffect(() => () => regionsStore.getState().setPick({ active: false, chosen: [], toggle: null }), []);
 }

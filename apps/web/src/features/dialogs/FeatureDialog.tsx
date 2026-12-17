@@ -179,7 +179,7 @@ function dialogKindLabel(kind: DialogKind): string {
  */
 function restoreStoredPicks(
   original: Feature | null,
-  setSlotPicks: (slot: 'seeds' | 'axis' | 'plane', list: readonly TopoPick[]) => void,
+  setSlotPicks: (slot: 'seeds' | 'axis' | 'plane' | 'extent', list: readonly TopoPick[]) => void,
   setAxisKind: (k: 'edge' | 'face') => void,
 ): void {
   if (!original || original.kind !== 'pattern') return;
@@ -249,6 +249,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   const featureOfFace = (p: TopoPick): Id | undefined => modelling.inputTopoRef(p.bodyId, 'face', p.key)?.featureId;
   const axisPickTop = repeatKind ? slots.picks.axis[0] : undefined;
   const planePickTop = repeatKind ? slots.picks.plane[0] : undefined;
+  const extentPickTop = slots.picks.extent[slots.picks.extent.length - 1];
   const faceFeatureIds: Id[] = slots.picks.seeds.map(featureOfFace).filter((x): x is Id => x !== undefined);
   // What a repeat is built from: the seeds (ticked features and the features of the picked faces), and its axis or plane.
   const listSeeds: readonly Id[] = draft.kind === 'pattern' || draft.kind === 'mirror' ? draft.seeds : [];
@@ -256,6 +257,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     seedIds: seedIdsOf(listSeeds, faceFeatureIds),
     axis: draft.kind === 'pattern' ? axisChoiceOf(draft, axisPickTop ? axisPickOf(axisPickTop, geomOf(axisPickTop)) : undefined) : { kind: 'none' },
     plane: draft.kind === 'mirror' ? planeChoiceOf(draft, planePickTop ? axisPickOf(planePickTop, geomOf(planePickTop)) : undefined) : { kind: 'none' },
+    extent: extentPickTop,
   };
 
   const ctx: BuildContext = {
@@ -315,6 +317,28 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     workspaceStore.getState().setDialogResultShown(showResult);
     modelling.setResultShown(showResult);
   }, [pick, showResult]);
+
+  // An up-to-face extrusion (P4-05) picks its face on the input bodies while the face is being picked. The result view
+  // comes back when the pick ends. A feature with a pick kind already shows its input above, so this is for the others.
+  const facePicking = !pick && slots.slot === 'extent';
+  useEffect(() => {
+    if (!facePicking) return;
+    const original = session.editing ? session.original : null;
+    void modelling.beginInput(original ? original.id : null);
+    workspaceStore.getState().setDialogResultShown(false);
+    modelling.setResultShown(false);
+    return () => {
+      workspaceStore.getState().setDialogResultShown(true);
+      modelling.setResultShown(true);
+    };
+  }, [facePicking]);
+  // One face is enough: the face pick ends when a face is picked, as the other single picks do.
+  const extentCount = slots.picks.extent.length;
+  useEffect(() => {
+    if (slots.slot === 'extent' && extentCount > 0) slots.enter('seeds', 'face');
+    // Only a new pick ends the mode; the slot's own state is not a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [extentCount]);
 
   // Live preview: each valid change is shown after a short pause. A change that is not valid discards the preview,
   // so the viewport never shows a result the dialog does not describe.
@@ -533,7 +557,18 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         <TextField label="Name" testId="dialog-name" value={draft.name} onChange={(v) => update({ name: v })} error={errors.name} />
 
         {draft.kind === 'extrude' ? (
-          <ExtrudeFields draft={draft} update={update as (p: Partial<ExtrudeDraft>) => void} errors={attempted ? errors : {}} env={env} doc={doc} sketches={sketches} bodies={bodies} />
+          <ExtrudeFields
+            draft={draft}
+            update={update as (p: Partial<ExtrudeDraft>) => void}
+            errors={attempted ? errors : {}}
+            env={env}
+            doc={doc}
+            sketches={sketches}
+            bodies={bodies}
+            facePick={extentPickTop}
+            facePicking={slots.slot === 'extent'}
+            onFacePicking={(v) => slots.enter(v ? 'extent' : 'seeds', 'face')}
+          />
         ) : null}
         {draft.kind === 'revolve' ? (
           <RevolveFields draft={draft} update={update as (p: Partial<RevolveDraft>) => void} errors={attempted ? errors : {}} env={env} doc={doc} sketches={sketches} bodies={bodies} />
@@ -717,6 +752,8 @@ interface RepeatInputs {
   readonly seedIds: readonly Id[];
   readonly axis: AxisChoice;
   readonly plane: PlaneChoice;
+  /** The face an up-to-face extrusion goes to, picked in the view (P4-05). */
+  readonly extent: TopoPick | undefined;
 }
 
 /** The field an engine failure belongs to, for the kind of feature being edited. */
@@ -730,7 +767,7 @@ function engineFieldOf(draft: FeatureDraft, code: string, message: string): Engi
 function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext, repeat: RepeatInputs): BuildResult {
   switch (draft.kind) {
     case 'extrude':
-      return buildExtrude(draft, ctx);
+      return buildExtrude(draft, ctx, repeat.extent);
     case 'revolve':
       return buildRevolve(draft, ctx);
     case 'fillet':
@@ -757,6 +794,9 @@ function ExtrudeFields({
   doc,
   sketches,
   bodies,
+  facePick,
+  facePicking,
+  onFacePicking,
 }: {
   draft: ExtrudeDraft;
   update: (p: Partial<ExtrudeDraft>) => void;
@@ -765,16 +805,27 @@ function ExtrudeFields({
   doc: ReturnType<typeof modelling.getState>['document'];
   sketches: ReturnType<typeof modelling.getState>['sketches'];
   bodies: ReturnType<typeof modelling.getState>['bodies'];
+  /** The face picked in the view for an up-to-face extent, if any. */
+  facePick: TopoPick | undefined;
+  facePicking: boolean;
+  onFacePicking: (v: boolean) => void;
 }) {
   const throughAll = draft.extent === 'throughAll';
+  const upToFace = draft.extent === 'toFace';
+  const faceLabel = facePick
+    ? `Face ${facePick.index + 1} on ${bodyName(doc, facePick.bodyId)}`
+    : draft.faceRef
+      ? 'The face this feature was made to. Pick a face to change it.'
+      : null;
   return (
     <>
-      <ProfileList label="Profile" profiles={draft.profiles} error={errors.profiles} doc={doc} sketches={sketches} onChange={(profiles) => update({ profiles })} />
+      <ProfileList label="Profile" profiles={draft.profiles} error={errors.profiles} doc={doc} sketches={sketches} onChange={(profiles) => update({ profiles })} regionPickOn={!facePicking} />
       <div className="dialog-row">
         <FieldShell id="extent-select" label="End condition">
           <select id="extent-select" className="dialog-input" value={draft.extent} data-testid="field-extent" onChange={(e) => update({ extent: e.target.value as ExtrudeDraft['extent'] })}>
             <option value="blind">Distance</option>
             <option value="throughAll">Through all</option>
+            <option value="toFace">Up to a face</option>
           </select>
         </FieldShell>
         <FieldShell id="direction-select" label="Direction" error={errors.direction}>
@@ -787,10 +838,10 @@ function ExtrudeFields({
             onChange={(e) => update({ direction: e.target.value as ExtrudeDraft['direction'] })}
           >
             <option value="oneSide">One side</option>
-            <option value="symmetric" disabled={throughAll}>
+            <option value="symmetric" disabled={throughAll || upToFace}>
               Symmetric
             </option>
-            <option value="twoSided" disabled={throughAll}>
+            <option value="twoSided" disabled={throughAll || upToFace}>
               Two sides
             </option>
           </select>
@@ -802,10 +853,23 @@ function ExtrudeFields({
           Reverse direction
         </label>
       ) : null}
-      {!throughAll ? (
+      {upToFace ? (
+        <>
+          <FieldShell id="extent-face" label="Face" error={errors.face}>
+            <button type="button" className="btn plane-pick" aria-pressed={facePicking} data-testid="field-face-pick" onClick={() => onFacePicking(!facePicking)}>
+              {facePicking ? 'Stop picking' : 'Pick a flat face in the view'}
+            </button>
+            <p className="field-note" data-testid="field-face-label">
+              {facePicking ? 'Click a flat face of the part in the view. Escape stops picking.' : (faceLabel ?? 'No face picked yet.')}
+            </p>
+          </FieldShell>
+          <ScalarField label="Extra distance beyond the face" testId="field-offset" text={draft.offset} dim={LENGTH} env={env} error={errors.offset} onChange={(v) => update({ offset: v })} />
+        </>
+      ) : null}
+      {!throughAll && !upToFace ? (
         <ScalarField label={draft.direction === 'symmetric' ? 'Distance (both sides)' : 'Distance'} testId="field-distance" text={draft.distance} dim={LENGTH} env={env} error={errors.distance} onChange={(v) => update({ distance: v })} />
       ) : null}
-      {draft.direction === 'twoSided' && !throughAll ? (
+      {draft.direction === 'twoSided' && !throughAll && !upToFace ? (
         <ScalarField label="Second distance" testId="field-distance2" text={draft.distance2} dim={LENGTH} env={env} error={errors.distance2} onChange={(v) => update({ distance2: v })} />
       ) : null}
       <OperationFields operation={draft.operation} target={draft.target} error={errors.target} doc={doc} bodies={bodies} onChange={(p) => update(p)} />
@@ -1002,10 +1066,13 @@ function ProfileList({
   doc,
   sketches,
   onChange,
+  regionPickOn = true,
 }: {
   label: string;
   profiles: readonly ProfileRef[];
   error?: string | undefined;
+  /** Off while another pick takes the view's clicks (an extrude's face), so a press on a region does not toggle it. */
+  regionPickOn?: boolean;
   doc: ReturnType<typeof modelling.getState>['document'];
   sketches: ReturnType<typeof modelling.getState>['sketches'];
   onChange: (profiles: ProfileRef[]) => void;
@@ -1031,7 +1098,7 @@ function ProfileList({
     if (region) toggle(sketchId, region);
   };
   const chosenRegions = profiles.map((p) => ({ sketchId: p.sketchId, key: regionKey(p.outer, p.holes) }));
-  useRegionPick(chosenRegions, toggleByKey);
+  useRegionPick(chosenRegions, toggleByKey, regionPickOn);
   const any = sketchFeatures.some((s) => (sketches.get(s.id)?.regions.length ?? 0) > 0);
   const hover = useRegionsHover();
   // The sketch in use is listed first: the sketch of the first profile, else the most recent sketch with regions (the

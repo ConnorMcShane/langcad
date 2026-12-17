@@ -35,7 +35,7 @@ import { evalHole } from './holes';
 import { contactOf, touches } from './touches';
 import { evalPattern } from './patterns';
 import { axisFromRef, trackedForRef } from './axis';
-import { moveFrame, rotation } from './transforms';
+import { moveFrame, rotation, unit } from './transforms';
 import { evalMirror } from './mirror';
 import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
@@ -836,6 +836,44 @@ export function extrudeRange(f: ExtrudeFeature, env: Env, frame: PlaneFrame, thr
   }
 }
 
+/**
+ * Up to a face: the extrusion runs from the sketch plane to a flat face parallel to it, and then `offset` further. The face
+ * is found through its reference, so the extrusion follows the face when the face moves. Refused in words when the face is
+ * gone, comes from a later feature, is not flat or not parallel, or lies at or behind the sketch on the side it goes.
+ */
+export function toFaceRange(f: ExtrudeFeature, ctx: EvalContext, frame: PlaneFrame): { from: number; to: number } {
+  const ext = f.extent;
+  if (ext.kind !== 'toFace') throw fail('BAD_EXTENT', 'up to a face is the only extent this range is for');
+  const owner = `extrude "${f.name}"`;
+  if (f.direction.kind !== 'oneSide') throw fail('BAD_EXTENT', `${owner}: up to a face needs a one-sided extrusion`);
+  const lost = `${owner}: the face it goes up to is not in the model any more. Pick it again.`;
+  // A face made by a feature after this one is not in the features above it: the document's order tells it from a gone one.
+  if (!ctx.upstream(ext.face.featureId)) {
+    const order = ctx.doc.features.map((x) => x.id);
+    const later = order.indexOf(ext.face.featureId) > order.indexOf(f.id);
+    throw later
+      ? fail('FACE_LATER', `${owner}: the face it goes up to comes from a feature after this one. Pick a face made before it.`)
+      : fail('FACE_LOST', lost);
+  }
+  const tracked = trackedForRef(ext.face, ctx);
+  if (!tracked) throw fail('FACE_LOST', lost);
+  const [index] = resolveAll([ext.face], tracked, ctx.resolve);
+  const item = tracked.items.find((i) => i.kind === 'face' && i.index === index);
+  if (!item) throw fail('FACE_LOST', lost);
+  const fp = item.fingerprint;
+  if (fp.geom !== 'plane' || !fp.axis || !fp.centroid) throw fail('FACE_NOT_FLAT', `${owner}: the face it goes up to is not flat. Pick a flat face or a plane.`);
+  const n = unit([fp.axis[0]!, fp.axis[1]!, fp.axis[2]!]);
+  if (!n) throw fail('FACE_NOT_FLAT', `${owner}: the face it goes up to has no normal`);
+  const along = n[0] * frame.normal[0] + n[1] * frame.normal[1] + n[2] * frame.normal[2];
+  if (Math.abs(Math.abs(along) - 1) > 1e-6) throw fail('FACE_NOT_PARALLEL', `${owner}: the face it goes up to is not parallel to the sketch`);
+  const offset = ext.offset ? scalar(ext.offset, LENGTH, ctx.values) : 0;
+  if (offset < 0) throw fail('NON_POSITIVE', `${owner}: the extra distance beyond the face cannot be negative`, whole(ext.offset!.expr));
+  const t = (fp.centroid[0] - frame.origin[0]) * frame.normal[0] + (fp.centroid[1] - frame.origin[1]) * frame.normal[1] + (fp.centroid[2] - frame.origin[2]) * frame.normal[2];
+  const reach = (f.direction.flip ? -t : t) + offset;
+  if (!(reach > 0)) throw fail('FACE_BEHIND', `${owner}: the face is at or behind the sketch on the side the extrusion goes. Pick a face in front of the sketch.`);
+  return f.direction.flip ? { from: -reach, to: 0 } : { from: 0, to: reach };
+}
+
 /** Bounds of the body an extrude or revolve will combine with, when it has one. */
 function targetBoundsOf(f: ExtrudeFeature | RevolveFeature, ctx: EvalContext): Bounds | undefined {
   if (f.operation === 'newBody' || f.target === undefined) return undefined;
@@ -844,7 +882,7 @@ function targetBoundsOf(f: ExtrudeFeature | RevolveFeature, ctx: EvalContext): B
 
 export async function evalExtrude(f: ExtrudeFeature, ctx: EvalContext): Promise<Outcome> {
   const sel = selectProfiles(f.profiles, ctx);
-  const range = extrudeRange(f, ctx.values, sel.frame, targetBoundsOf(f, ctx));
+  const range = f.extent.kind === 'toFace' ? toFaceRange(f, ctx, sel.frame) : extrudeRange(f, ctx.values, sel.frame, targetBoundsOf(f, ctx));
   const created = await sweepRegions(f.id, sel.regions, ctx, (region) => ({
     op: 'extrude',
     frame: sel.frame,
