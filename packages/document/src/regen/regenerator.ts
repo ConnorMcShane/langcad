@@ -425,6 +425,8 @@ export class Regenerator {
       if (written !== undefined) finalWriters.set(written, f.id);
       if (createsBody(f)) finalWriters.set(f.id, f.id);
       if (f.kind === 'boolean' && !f.keepTools) for (const t of f.tools) finalWriters.delete(t);
+      // A delete that failed or is blocked removed nothing, as a refused combine changes nothing.
+      if (f.kind === 'deleteBody' && !f.suppressed && entries.get(f.id)?.out !== undefined) for (const b of f.bodies) finalWriters.delete(b);
     }
     const bodies = new Map<Id, BodyState>();
     for (const [body, writer] of finalWriters) {

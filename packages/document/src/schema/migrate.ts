@@ -8,8 +8,12 @@
 //           `symmetric: true` becomes direction `symmetric`. Profile references by
 //           `regionKey` cannot name entities, so they become an empty selection, which
 //           the regenerator reports. Nothing is guessed.
+//   P7-00   Step kinds added (split, deleteBody, sweep, loft, helix, thread, import, and extent toPlane). The change only
+//           adds kinds, so the version stays 1 and every file saved before still opens and saves byte for byte. A file of
+//           a new kind is checked when it is loaded; a file with a kind this build does not know is kept as unknown.
 
 import { DOCUMENT_FORMAT, type Feature, type ModelDocument, SCHEMA_VERSION } from './types';
+import { NEW_KINDS, kindProblems } from './kinds';
 
 type Rec = Record<string, unknown>;
 
@@ -105,6 +109,7 @@ const KNOWN_KINDS: ReadonlySet<string> = new Set([
   'shell',
   'pattern',
   'referencePlane',
+  ...NEW_KINDS,
 ]);
 
 function wrapUnknownKind(f: unknown): Feature {
@@ -133,6 +138,8 @@ function checkStructure(doc: Rec): void {
     if (typeof f.id !== 'string' || f.id === '') throw new SchemaError('INVALID_DOCUMENT', 'every feature needs a string id');
     if (seen.has(f.id)) throw new SchemaError('INVALID_DOCUMENT', `feature id ${f.id} is used twice`);
     seen.add(f.id);
+    const problems = kindProblems(f);
+    if (problems.length > 0) throw new SchemaError('INVALID_DOCUMENT', `feature ${String(f.name ?? f.id)}: ${problems.join(' ')}`);
   }
 }
 

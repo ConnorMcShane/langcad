@@ -14,6 +14,7 @@
 import { type Diagnostic } from '../core/diagnostics';
 import { ExpressionError, referencedNames } from '../expr';
 import type { Feature, Id, ModelDocument } from '../schema/types';
+import { bodyFacts } from '../schema/kinds';
 
 export const paramNode = (id: Id): string => `p:${id}`;
 export const featureNode = (id: Id): string => `f:${id}`;
@@ -40,12 +41,16 @@ export interface Graph {
 
 /** Whether a feature creates a new body. Creation does not depend on suppression (see writesBody). */
 export function createsBody(f: Feature): boolean {
+  const facts = bodyFacts(f);
+  if (facts) return facts.creates;
   if (f.kind === 'pattern') return f.spec.type === 'mirror' && f.spec.join === false;
   return (f.kind === 'extrude' || f.kind === 'revolve') && f.operation === 'newBody';
 }
 
 /** The body a feature writes (replaces its contents). Suppressed writers pass their input through. */
 export function writesBody(f: Feature): string | undefined {
+  const facts = bodyFacts(f);
+  if (facts) return facts.writes;
   if (f.kind === 'pattern') return createsBody(f) ? undefined : f.target;
   if (f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'hole' || f.kind === 'shell' || f.kind === 'boolean') return f.target;
   if ((f.kind === 'extrude' || f.kind === 'revolve') && f.operation !== 'newBody') return f.target;
@@ -54,7 +59,9 @@ export function writesBody(f: Feature): string | undefined {
 
 /** The bodies a feature consumes. A suppressed boolean consumes nothing. */
 export function consumesBodies(f: Feature): readonly string[] {
-  return f.kind === 'boolean' && !f.suppressed ? f.tools : [];
+  if (f.kind === 'boolean') return !f.suppressed ? f.tools : [];
+  const facts = bodyFacts(f);
+  return facts && !f.suppressed ? facts.consumes : [];
 }
 
 interface Scan {
@@ -68,7 +75,7 @@ function scanFeature(node: unknown, out: Scan, key?: string): void {
   if (Array.isArray(node)) {
     for (const el of node) {
       if (typeof el === 'string' && key === 'seedFeatureIds') out.featureRefs.add(el);
-      else if (typeof el === 'string' && key === 'tools') out.bodyRefs.add(el);
+      else if (typeof el === 'string' && (key === 'tools' || key === 'bodies')) out.bodyRefs.add(el);
       else scanFeature(el, out, key);
     }
     return;

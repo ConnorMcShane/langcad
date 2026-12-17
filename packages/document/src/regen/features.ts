@@ -38,6 +38,15 @@ import { evalPattern } from './patterns';
 import { axisFromRef, trackedForRef } from './axis';
 import { moveFrame, rotation, unit } from './transforms';
 import { evalMirror } from './mirror';
+import { evalSplit } from './kinds/split';
+import { evalDeleteBody } from './kinds/delete-body';
+import { evalSweep } from './kinds/sweep';
+import { evalLoft } from './kinds/loft';
+import { evalHelix } from './kinds/helix';
+import { evalThread } from './kinds/thread';
+import { evalImport } from './kinds/import';
+import { toPlaneRange } from './kinds/extrude-to-plane';
+import { bodyFacts } from '../schema/kinds';
 import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
 
@@ -971,6 +980,7 @@ export function extrudeRange(f: ExtrudeFeature, env: Env, frame: PlaneFrame, thr
   const dir = f.direction;
   const ext = f.extent;
   if (ext.kind === 'toFace') throw unsupported('extent to face');
+  if (ext.kind === 'toPlane') toPlaneRange();
   if (ext.kind === 'throughAll') {
     if (dir.kind !== 'oneSide') throw fail('BAD_EXTENT', 'through all needs a one-sided extrusion');
     if (throughBounds === undefined) throw fail('NO_TARGET_BODY', 'through all measures the target body, and there is none');
@@ -1212,6 +1222,8 @@ export function passThrough(f: Feature, ctx: EvalContext): FeatureOutput | undef
 }
 
 function writesTarget(f: Feature): Id | undefined {
+  const facts = bodyFacts(f);
+  if (facts) return facts.writes;
   if (f.kind === 'pattern') return f.target;
   if (f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'hole') return f.target;
   if ((f.kind === 'extrude' || f.kind === 'revolve') && f.operation !== 'newBody') return f.target;
@@ -1240,6 +1252,20 @@ export async function evaluateActive(f: Feature, ctx: EvalContext): Promise<Outc
       return evalHole(f, ctx);
     case 'pattern':
       return f.spec.type === 'mirror' ? evalMirror(f, ctx) : evalPattern(f, ctx);
+    case 'split':
+      return evalSplit(f, ctx);
+    case 'deleteBody':
+      return evalDeleteBody(f, ctx);
+    case 'sweep':
+      return evalSweep(f, ctx);
+    case 'loft':
+      return evalLoft(f, ctx);
+    case 'helix':
+      return evalHelix(f, ctx);
+    case 'thread':
+      return evalThread(f, ctx);
+    case 'import':
+      return evalImport(f, ctx);
     case 'unknown':
       throw unsupported(f.originalKind);
   }

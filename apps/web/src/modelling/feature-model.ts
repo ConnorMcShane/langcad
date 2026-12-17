@@ -1,7 +1,7 @@
 // The feature tree's view of a document: names, kinds, statuses and dependencies, in plain words.
 // Pure TypeScript with no React. The tree and the properties panel read these; nothing here changes the model.
 
-import { directDependents, featureReferences, type Feature, type FeatureState, type Id, type ModelDocument, type TopoRef } from '@cad/document';
+import { directDependents, featureReferences, KIND_LABELS, type Feature, type FeatureState, type Id, type ModelDocument, type TopoRef } from '@cad/document';
 import type { SelectionItem, TopologyKeys } from '../model/selection';
 
 export type FeatureKindName = Feature['kind'];
@@ -40,6 +40,14 @@ export function featureKindLabel(kind: RowKind): string {
       return 'Pattern';
     case 'referencePlane':
       return 'Reference plane';
+    case 'split':
+    case 'deleteBody':
+    case 'sweep':
+    case 'loft':
+    case 'helix':
+    case 'thread':
+    case 'import':
+      return KIND_LABELS[kind];
     case 'unknown':
       return 'Feature';
   }

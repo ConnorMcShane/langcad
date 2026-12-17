@@ -1,0 +1,8 @@
+// Regeneration of Thread (P7-00 stub). The feature mission for this kind replaces this file.
+import type { ThreadFeature } from '../../schema/types';
+import type { EvalContext, Outcome } from '../features';
+import { notBuiltYet } from './not-built';
+
+export async function evalThread(_f: ThreadFeature, _ctx: EvalContext): Promise<Outcome> {
+  throw notBuiltYet('Thread');
+}
