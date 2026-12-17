@@ -135,7 +135,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Sweep and loft | planned | R6 | |
 | Helix and threads | planned | R6 | ISO metric first, with printing clearance |
 | Rib, draft and thicken | planned | R6 | |
-| Extrude up to a face | planned | R5 | |
+| Extrude up to a face | building | R5 | |
 | Surface tools | planned | R9 | After the solid tools |
 
 ### Features list and parameters
