@@ -5,6 +5,10 @@ export type IconName =
   | 'move'
   | 'rotate'
   | 'scale'
+  | 'thicken'
+  | 'draft'
+  | 'rib'
+  | 'surface'
   | 'hole'
   | 'pattern'
   | 'boolean'
@@ -193,6 +197,33 @@ const PATHS: Record<IconName, ReactElement> = {
       <path d="M2.4 9.4h4.2v4.2H2.4z" />
       <path d="M8.6 2.4h5v5h-5z" />
       <path d="M6.6 9.4 8.6 7.4" />
+    </>
+  ),
+  // Thicken: a solid outline with its offset wall dashed outside. Draft: a tapered wall on a base. Rib: a thin plate on a base.
+  // Surface: a sheet with two wavy edges.
+  thicken: (
+    <>
+      <path d="M3 5h8v7H3z" />
+      <path d="M1.6 3.6h10.8v10.8H1.6z" strokeDasharray="1.6 1.4" />
+    </>
+  ),
+  draft: (
+    <>
+      <path d="M2.2 13.2h11.6" />
+      <path d="M4.6 2.8h6.8l2.4 10.4H2.2z" />
+    </>
+  ),
+  rib: (
+    <>
+      <path d="M2.4 12.8h11.2" />
+      <path d="M7 3.6h2v9.2H7z" />
+    </>
+  ),
+  surface: (
+    <>
+      <path d="M2 4.6c2 1.6 4 1.6 6 0s4-1.6 6 0" />
+      <path d="M2 11.4c2 1.6 4 1.6 6 0s4-1.6 6 0" />
+      <path d="M2 4.6v6.8M14 4.6v6.8" />
     </>
   ),
   mirror: (
