@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-18 15:38
+Updated: 2026-12-18 19:05
 
 ## Decisions
 
@@ -30,7 +30,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | R2 | New layout and constraints | One toolbar on top that changes in sketch mode, one Features list, Parts below, 11 constraint tools | live | 2026-12-16 | 2026-12-16 |
 | R3 | Save, open and export | Save and reopen projects, recover after a crash, export STL and STEP for printing | live | 2026-12-16 | 2026-12-18 |
 | R4 | Everyday sketching | Sketch on faces, trim, extend, offset, mirror, sketch fillets, missing dimension types | building | 2026-12-18 | 2026-12-20 |
-| R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | building | 2026-12-20 | 2026-12-23 |
+| R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | live | 2026-12-20 | 2026-12-23 |
 | R6 | Sweeps, lofts and threads | Sweep, loft, helix, printable threads, rib, draft | planned | 2026-12-23 | 2026-12-28 |
 | R7 | AI that builds CAD | Ask in plain words and get normal, editable features | building | 2026-12-28 | 2027-01-02 |
 | R8 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | planned | 2027-01-02 | 2027-01-09 |
@@ -40,6 +40,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-18 19:05 | Live: automatic constraint suggestions, rounded rectangle, ellipse; Mechanical parts (R5) complete |
 | 2026-12-18 15:38 | Live: thicken, draft, rib and surface; rotate about a sketch line; DXF and SVG import built |
 | 2026-12-18 12:09 | Decided: the LGPL library must be replaceable at run time before release (ADR-007)
 | 2026-12-18 08:38 | Decisions recorded: uniform scale, sketch entities, MIT licence, Haiku credit; rotate axis from a sketch line planned
@@ -118,7 +119,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Sketch fillet and chamfer | live | R4 | |
 | Mirror in a sketch | live | R4 | |
 | Patterns in a sketch | live | R4 | |
-| Rounded rectangle and ellipse | planned | R4 | |
+| Rounded rectangle and ellipse | live | R4 | |
 | Spline | planned | R6 | |
 | Text | planned | R6 | |
 | DXF and SVG import | built | R6 | Unit-tested; not yet in a browser test |
@@ -136,7 +137,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Collinear and point on curve | live | R4 | |
 | Shows what is free or fully defined | live | R1 | |
 | Explains conflicting constraints | live | R0 | In plain words |
-| Automatic constraint suggestions | built | R4 | |
+| Automatic constraint suggestions | live | R4 | |
 
 ### Solid modelling
 
