@@ -20,17 +20,35 @@ async function clickPlane(page: Page, p: Pt): Promise<void> {
   await page.mouse.up();
 }
 
-/** A real click on a point of the 3D view, at the plane z = 0 (the top of the sketches). */
-async function clickWorld(page: Page, p: V3): Promise<void> {
+/**
+ * A real click on the part of a rectangle on z = 0 (corners a and b) that the view shows. The open extrude dialog covers the
+ * left of the canvas at 1280 px, so the click goes to the first point of the rectangle that is the canvas itself, as a user
+ * would click the part of the region they can see.
+ */
+async function clickRegionInView(page: Page, a: Pt, b: Pt): Promise<void> {
   await settleCamera(page);
-  const box = await page.getByTestId('viewport-canvas').boundingBox();
-  const c = await page.evaluate((q) => (window as unknown as LocalWindow).__sketchStudio.project(q), p);
-  const x = box!.x + c.x;
-  const y = box!.y + c.y;
-  // The point must be the canvas itself, not the dialog box or another control on top of it.
-  const top = await page.evaluate(([px, py]: number[]) => document.elementFromPoint(px!, py!)?.getAttribute('data-testid') ?? '', [x, y]);
-  expect(top, 'the view point is covered').toBe('viewport-canvas');
-  await page.mouse.move(x, y);
+  const hit = await page.evaluate(
+    ({ a, b }) => {
+      const h = (window as unknown as LocalWindow).__sketchStudio;
+      const canvas = document.querySelector('[data-testid="viewport-canvas"]') as HTMLElement | null;
+      if (!canvas) return null;
+      const r = canvas.getBoundingClientRect();
+      const x0 = Math.min(a.x, b.x) + 1, x1 = Math.max(a.x, b.x) - 1;
+      const y0 = Math.min(a.y, b.y) + 1, y1 = Math.max(a.y, b.y) - 1;
+      for (let x = x0; x <= x1; x += 1) {
+        for (let y = y0; y <= y1; y += 1) {
+          const c = h.project([x, y, 0]);
+          if (c.x < 0 || c.y < 0 || c.x > r.width || c.y > r.height) continue;
+          if (document.elementFromPoint(r.left + c.x, r.top + c.y) !== canvas) continue;
+          return { x: r.left + c.x, y: r.top + c.y };
+        }
+      }
+      return null;
+    },
+    { a, b },
+  );
+  if (!hit) throw new Error('no part of the region is in the view, outside the dialog');
+  await page.mouse.move(hit.x, hit.y);
   await page.mouse.down();
   await page.mouse.up();
 }
@@ -80,13 +98,13 @@ test('the extrude dialog lists the sketch in use first and folds the other sketc
 
   // A real click on Sketch 1's rectangle in the view takes it. Choosing a region of another sketch starts the choice
   // again, so Sketch 1 is now the sketch in use: first in the list, checked, and the other two stay folded.
-  await clickWorld(page, [-32, -12, 0]);
+  await clickRegionInView(page, { x: -40, y: -20 }, { x: -25, y: -5 });
   await expect(main.locator('li').first()).toContainText('Sketch 1');
   await expect(main.locator('input[type="checkbox"]:checked')).toHaveCount(1);
   await expect(others.locator('summary')).toHaveText('Other sketches (2)');
   await expect(others.locator('input[type="checkbox"]:checked')).toHaveCount(0);
   // Clicking the same region in the view again removes it.
-  await clickWorld(page, [-32, -12, 0]);
+  await clickRegionInView(page, { x: -40, y: -20 }, { x: -25, y: -5 });
   await expect(main.locator('input[type="checkbox"]:checked')).toHaveCount(0);
   await expect(main.locator('li').first()).toContainText('Sketch 3');
 });

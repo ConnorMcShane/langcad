@@ -86,6 +86,25 @@ async function live(page: Page) {
 
 type Snap = NonNullable<Awaited<ReturnType<typeof live>>>;
 
+/**
+ * The live sketch once the solve for the last commit has landed. The constraint is listed as soon as it is committed, but
+ * the solved positions come back from the solver worker a few milliseconds later, so one read can still show the old
+ * positions. The test waits for the positions it asserts on, then reads them.
+ */
+async function solvedSnap(page: Page, landed: (s: Snap) => boolean): Promise<Snap> {
+  await expect.poll(async () => {
+    const s = await live(page);
+    return s !== null && landed(s);
+  }).toBe(true);
+  return (await live(page))!;
+}
+
+/** The x of the circle's centre in the live sketch, measured from the x = -30 edge of the plate. */
+function circleOffset(snap: Snap): number {
+  const c = snap.entities.find((e) => e.kind === 'circle')!;
+  return pointOf(snap, c.center!).x - -30;
+}
+
 /** The line whose two ends are both at x (a vertical edge), or both at y (a horizontal one), at the given value. */
 function findLine(snap: Snap, axis: 'x' | 'y', at: number): string {
   const pts = new Map(snap.entities.filter((e) => e.kind === 'point').map((e) => [e.id, e] as const));
@@ -154,14 +173,13 @@ test('a free 60 x 48 plate with a circle 15 mm from its left edge: the size beco
   await expect.poll(async () => (await live(page))?.constraints.filter((c) => c.constraint.kind === 'distanceToLine').length).toBe(1);
 
   // First placement: the four corners keep their drawn positions, and the circle is 12 mm from the left edge.
-  let snap = (await live(page))!;
+  let snap = await solvedSnap(page, (s) => Math.abs(circleOffset(s) - 12) < TOL);
   for (const [id, p] of Object.entries(drawn)) {
     const now = pointOf(snap, id);
     expect(Math.abs(now.x - p.x), `${id} x after the first placement`).toBeLessThan(TOL);
     expect(Math.abs(now.y - p.y), `${id} y after the first placement`).toBeLessThan(TOL);
   }
-  const hc = pointOf(snap, snap.entities.find((e) => e.kind === 'circle')!.center!);
-  expect(Math.abs(hc.x - (-30) - 12), 'circle 12 mm from the left edge (first placement)').toBeLessThan(TOL);
+  expect(Math.abs(circleOffset(snap) - 12), 'circle 12 mm from the left edge (first placement)').toBeLessThan(TOL);
   await page.screenshot({ path: `${SHOTS}/first-12.png` });
 
   // Finish, reopen from the row, and change the size to 20 on its label. The corners stay; the circle moves to 20 mm.
@@ -179,7 +197,7 @@ test('a free 60 x 48 plate with a circle 15 mm from its left edge: the size beco
   await expect(page.getByTestId('sketch-dimension-input')).toHaveCount(0);
   await expect.poll(async () => {
     const s = await live(page);
-    return s ? Math.round((pointOf(s, s.entities.find((e) => e.kind === 'circle')!.center!).x - -30) * 1000) / 1000 : null;
+    return s ? Math.round(circleOffset(s) * 1000) / 1000 : null;
   }).toBe(20);
   snap = (await live(page))!;
   for (const [id, p] of Object.entries(drawn)) {
@@ -206,7 +224,7 @@ test('a free 60 x 48 plate with a circle 15 mm from its left edge: the size beco
   await page.keyboard.type('70');
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await live(page))?.constraints.filter((c) => c.constraint.kind === 'distanceBetweenLines').length).toBe(1);
-  snap = (await live(page))!;
+  snap = await solvedSnap(page, (s) => Math.abs(pointOf(s, s.entities.find((e) => e.id === right)!.start!).x - 40) < TOL);
   const between = snap.constraints.find((c) => c.constraint.kind === 'distanceBetweenLines')!;
   expect(between.constraint).toMatchObject({ a: left, b: right, value: { expr: '70 mm' } });
   // The left edge keeps the corners it had when drawn (its ends are pa and pd).
@@ -222,8 +240,7 @@ test('a free 60 x 48 plate with a circle 15 mm from its left edge: the size beco
     expect(Math.abs(pointOf(snap, id).x - 40), `${id} at 70 mm from the left edge`).toBeLessThan(TOL);
   }
   // The circle keeps its 20 mm from the left edge (the size set above).
-  const hc2 = pointOf(snap, snap.entities.find((e) => e.kind === 'circle')!.center!);
-  expect(Math.abs(hc2.x - -30 - 20), 'circle still 20 mm from the left edge').toBeLessThan(TOL);
+  expect(Math.abs(circleOffset(snap) - 20), 'circle still 20 mm from the left edge').toBeLessThan(TOL);
   await page.screenshot({ path: `${SHOTS}/gap-70.png` });
   expect(errors).toEqual([]);
 });
