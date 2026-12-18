@@ -84,6 +84,7 @@ export const projects = new ProjectController({
   sketch: {
     unfinished: () => sketchMode.hasUnsavedWork(),
     finish: () => sketchMode.finish(),
+    settled: () => sketchMode.settleFinish(),
     discard: () => sketchMode.cancel(),
   },
   createRepository: async (onNotice) => {
