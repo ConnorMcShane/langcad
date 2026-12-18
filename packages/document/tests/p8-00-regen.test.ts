@@ -25,10 +25,10 @@ function sketchWith(kind: 'ellipse' | 'text' | 'projectedEdge'): SketchFeature {
   return { ...p8Sketch(), extraEntities: [entity] };
 }
 
-// P8-07 builds the ellipse, so only the entities still unbuilt are listed here. The ellipse's own tests are in p8-07-ellipse.test.ts.
+// P8-07 builds the ellipse and the copied edge, so only text is still unbuilt here. The ellipse's tests are in
+// p8-07-ellipse.test.ts; the copied edge's are in p8-07-projected-edge.test.ts.
 const UNBUILT: Array<[string, string]> = [
   ['text', 'Text'],
-  ['projectedEdge', 'Copied edge'],
 ];
 
 describe('P8-00 regeneration stubs: an unbuilt sketch entity fails in its own words', () => {

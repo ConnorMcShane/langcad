@@ -11,6 +11,7 @@ import { isSketchSolverFailure, isSketchUnsupported, type SolveOptions, type Sol
 import { canonicalJson } from '../core/canonical';
 import { buildGraph, findCycles } from '../graph/graph';
 import { evaluateParameters } from './parameter-values';
+import { copiedEdgesOf, pinCopiedEdges, type CopiedEdge } from './copied-edges';
 import { curvesFromSolved, detectProfiles, ellipsesFromSolved, regionKey, sortedUnique, type DetectedRegion, type DetectedLoop, type LoopPiece, type ProfileAnalysis, type ProfileIssue } from '../sketch/profiles';
 import { resolveRef, trackShape, type ResolveOptions, type TrackedShape } from '../provenance/provenance';
 import type {
@@ -743,10 +744,13 @@ export function solveRequestOf(
   sketchConstraints: SketchFeature['constraints'],
   values: Env,
   extra: readonly ExtraSketchEntity[] = [],
+  copied: ReadonlyMap<Id, CopiedEdge> = new Map(),
 ): { request: SolveRequest; helperIds: Set<Id> } {
-  const entities: SolverEntity[] = [...sketchEntities, ...ellipsesOf(extra)];
+  // P8-07: a copied edge's end points are pinned to their projection, and the copied line joins the request (copied-edges.ts).
+  const pin = pinCopiedEdges(name, sketchEntities, extra, copied);
+  const entities: SolverEntity[] = [...pin.points, ...ellipsesOf(extra), ...pin.lines];
   const helperIds = new Set<Id>();
-  const constraints: SolverConstraint[] = [];
+  const constraints: SolverConstraint[] = [...pin.constraints];
   for (const c of sketchConstraints) {
     if (!c.enabled) continue;
     try {
@@ -800,10 +804,12 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
   // P8-00 entities that are not built yet (text, copied edges) fail the sketch in plain words, and the features after it are
   // blocked. Ellipses are built (P8-07).
   const extra = f.extraEntities ?? [];
-  const unbuilt = extra.find((e) => e.kind !== 'ellipse');
+  const unbuilt = extra.find((e) => e.kind !== 'ellipse' && e.kind !== 'projectedEdge');
   if (unbuilt) throw fail('NOT_BUILT_YET', `${UNBUILT_ENTITY_LABELS[unbuilt.kind]} in "${f.name}" is not built yet.`);
   const frame = planeFrame(f.plane, ctx);
-  const { request, helperIds } = solveRequestOf(f.name, f.entities, f.constraints, ctx.values, extra);
+  // P8-07: each copied edge is read from its body now, before the solve (a missing or curved edge fails the sketch here).
+  const copied = copiedEdgesOf(f.name, frame, extra, ctx);
+  const { request, helperIds } = solveRequestOf(f.name, f.entities, f.constraints, ctx.values, extra, copied);
   const entities: SolverEntity[] = [...request.entities];
   const constraints: SolverConstraint[] = [...request.constraints];
   // Plain names for the messages: what each constraint and entity is, from the request the solver sees.
