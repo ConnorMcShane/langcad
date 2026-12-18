@@ -5,6 +5,7 @@
  *
  * Expected layout (see the top of docs/PLAN.md):
  *   Updated: YYYY-MM-DD HH:MM
+ *   ## Decisions  table: ID | Decision | Options | Recommendation | Asked (open decisions only; may be empty)
  *   ## Releases   table: ID | Release | What you can do | Status | From | To
  *   ## History    table: Date | What landed
  *   ## Features   one ### heading per area, each with a table: Feature | Status | Release | Note
@@ -50,15 +51,27 @@ export interface Area {
   features: Feature[];
 }
 
+/** A question the user answers in chat. Options are separated by semicolons, or by " / " when there is no semicolon. */
+export interface Decision {
+  id: string;
+  decision: string;
+  options: string[];
+  recommendation: string;
+  asked: { day: number; time: string | null };
+  line: number;
+}
+
 export interface Plan {
   /** The "Updated:" stamp, or null when the line is missing or unreadable. */
   updated: { day: number; time: string | null } | null;
+  decisions: Decision[];
   releases: Release[];
   history: HistoryEntry[];
   areas: Area[];
   problems: Problem[];
 }
 
+export const DECISION_COLUMNS = ['ID', 'Decision', 'Options', 'Recommendation', 'Asked'] as const;
 export const RELEASE_COLUMNS = ['ID', 'Release', 'What you can do', 'Status', 'From', 'To'] as const;
 export const HISTORY_COLUMNS = ['Date', 'What landed'] as const;
 export const FEATURE_COLUMNS = ['Feature', 'Status', 'Release', 'Note'] as const;
@@ -114,11 +127,12 @@ interface Section {
 export function parsePlan(source: string): Plan {
   const lines = source.split(/\r?\n/);
   const problems: Problem[] = [];
+  const decisions: Decision[] = [];
   const releases: Release[] = [];
   const history: HistoryEntry[] = [];
   const areaOrder: string[] = [];
   const areaFeatures = new Map<string, Feature[]>();
-  const found = { releases: false, history: false, features: false };
+  const found = { decisions: false, releases: false, history: false, features: false };
   let updated: Plan['updated'] = null;
   let updatedSeen = false;
   const section: Section = { name: null, area: null };
@@ -132,6 +146,8 @@ export function parsePlan(source: string): Plan {
     if (line.startsWith('## ') && !line.startsWith('### ')) {
       section.name = line.slice(3).trim();
       section.area = null;
+      // A Decisions section may be empty: the heading alone is enough, and a table with no rows is valid.
+      if (section.name.toLowerCase() === 'decisions') found.decisions = true;
       i++;
       continue;
     }
@@ -157,7 +173,9 @@ export function parsePlan(source: string): Plan {
         j++;
       }
       const name = (section.name ?? '').toLowerCase();
-      if (name === 'releases') {
+      if (name === 'decisions') {
+        readDecisions(header, rows, lineNo, decisions, problems);
+      } else if (name === 'releases') {
         found.releases = true;
         readReleases(header, rows, lineNo, releases, problems);
       } else if (name === 'history') {
@@ -182,6 +200,7 @@ export function parsePlan(source: string): Plan {
   }
 
   if (!updatedSeen) problems.push({ line: null, message: 'The file has no "Updated:" line.' });
+  if (!found.decisions) problems.push({ line: null, message: 'No "## Decisions" section was found. Write it even when no decision is open.' });
   if (!found.releases) problems.push({ line: null, message: 'No table under "## Releases" was found.' });
   if (!found.history) problems.push({ line: null, message: 'No table under "## History" was found.' });
   if (!found.features) problems.push({ line: null, message: 'No table under "## Features" was found.' });
@@ -200,7 +219,60 @@ export function parsePlan(source: string): Plan {
   }
 
   problems.sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
-  return { updated, releases, history, areas, problems };
+  return { updated, decisions, releases, history, areas, problems };
+}
+
+/** Splits an Options cell: on semicolons, or on " / " when the cell has no semicolon. Empty parts are dropped. */
+export function splitOptions(cell: string): string[] {
+  const parts = cell.includes(';') ? cell.split(';') : cell.split(' / ');
+  return parts.map((o) => o.trim()).filter((o) => o.length > 0);
+}
+
+/** Reads open decisions. A row needs an ID, a decision, at least one option, a recommendation and a valid Asked stamp. */
+function readDecisions(header: string[], rows: TableRow[], tableLine: number, out: Decision[], problems: Problem[]): void {
+  const idx = columnIndex(header, DECISION_COLUMNS, 'Decisions', tableLine, problems);
+  if (!idx) return;
+  const [iId, iDecision, iOptions, iRecommendation, iAsked] = idx as [number, number, number, number, number];
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (row.cells.length !== header.length) {
+      problems.push({ line: row.line, message: `This decision row has ${row.cells.length} cells, but the header has ${header.length}. It was not read.` });
+      continue;
+    }
+    const c = row.cells;
+    const id = c[iId] ?? '';
+    const label = id || '(no ID)';
+    if (!id) {
+      problems.push({ line: row.line, message: 'This decision row has no ID. It was not read.' });
+      continue;
+    }
+    if (seen.has(id)) {
+      problems.push({ line: row.line, message: `Decision ID "${id}" appears more than once. The later row was not read.` });
+      continue;
+    }
+    const decision = c[iDecision] ?? '';
+    if (!decision) {
+      problems.push({ line: row.line, message: `Decision ${label} has no decision text. It was not read.` });
+      continue;
+    }
+    const options = splitOptions(c[iOptions] ?? '');
+    if (options.length === 0) {
+      problems.push({ line: row.line, message: `Decision ${label} has no options. It was not read.` });
+      continue;
+    }
+    const recommendation = c[iRecommendation] ?? '';
+    if (!recommendation) {
+      problems.push({ line: row.line, message: `Decision ${label} has no recommendation. It was not read.` });
+      continue;
+    }
+    const asked = parseStamp(c[iAsked] ?? '');
+    if (!asked) {
+      problems.push({ line: row.line, message: `Decision ${label} has an Asked date "${c[iAsked] ?? ''}" that is not YYYY-MM-DD. It was not read.` });
+      continue;
+    }
+    seen.add(id);
+    out.push({ id, decision, options, recommendation, asked, line: row.line });
+  }
 }
 
 function readReleases(header: string[], rows: TableRow[], tableLine: number, out: Release[], problems: Problem[]): void {
@@ -314,4 +386,15 @@ export function countByStatus<T extends { status: Status }>(items: readonly T[])
   const counts: Record<Status, number> = { live: 0, built: 0, building: 0, engine: 0, planned: 0 };
   for (const item of items) counts[item.status] += 1;
   return counts;
+}
+
+/**
+ * True when an option is the recommended one: the same text, or the option starts with the recommendation followed by
+ * a label separator ("B" matches "B: numbers only"). Used only to mark the option on the page.
+ */
+export function isRecommendedOption(option: string, recommendation: string): boolean {
+  const o = option.trim().toLowerCase();
+  const r = recommendation.trim().toLowerCase();
+  if (!r) return false;
+  return o === r || o.startsWith(`${r}:`) || o.startsWith(`${r})`) || o.startsWith(`${r}.`);
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { PRODUCT_NAME } from '@cad/config';
 import { dayToIso, localToday } from './dates';
+import { DecisionsPanel } from './DecisionsPanel';
 import { FeaturesSection } from './FeaturesSection';
 import { NowSection } from './NowSection';
 import { parsePlan, countByStatus, type Plan } from './parse-plan';
@@ -52,11 +53,14 @@ export function PlanPage({ source, today: todayOverride }: PlanPageProps) {
         <nav className="plan-links" aria-label="Page links">
           <a href="/">Open the app</a>
           <a href="/dev/sketch.html">Sketch test page</a>
+          <a href="#decisions">Decisions</a>
           <a href="#now">Now</a>
           <a href="#timeline">Timeline</a>
           <a href="#features">Features</a>
         </nav>
       </header>
+
+      <DecisionsPanel decisions={plan.decisions} />
 
       {plan.problems.length > 0 ? (
         <section className="problems" role="alert" aria-labelledby="problems-title">

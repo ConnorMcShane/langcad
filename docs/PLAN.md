@@ -2,7 +2,7 @@
 
 The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator edits it after every merge.
 
-**Format.** Keep the headings `## Releases`, `## History` and `## Features`, and the table columns. Status is one of:
+**Format.** Keep the headings `## Releases`, `## History` and `## Features`, and the table columns. In the Decisions table, separate options with `;` or ` / `, make the Recommendation match one of the options, and delete a decision's row once it is resolved. Status is one of:
 
 - `live`: in the user's app now.
 - `built`: works on a branch, not in the app yet.
@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-18 19:30
+Updated: 2026-12-18 08:38
 
 ## Decisions
 
@@ -18,12 +18,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
-| D1 | Scale: a factor of 2 makes the body 8 times the volume (uniform) | Uniform (8x) / single-axis stretch as a separate tool | Uniform | 2026-12-18 |
-| D2 | Ellipse, text and copied edges are stored as sketch items, not separate steps | Yes / separate steps | Yes | 2026-12-18 |
-| D3 | Rotate: only X, Y, Z through the origin for now | Add edge and cylinder axes later / now | Later | 2026-12-18 |
-| D4 | The app's own licence | Choose one / leave open until release | Choose before release | 2026-12-18 |
 | D5 | LGPL library must be replaceable at run time (ADR-007) | Build it now / before release | Before release | 2026-12-18 |
-| D6 | Commit credit: Opus or Haiku | Haiku (matches the setup) / keep Opus | Haiku | 2026-12-18 |
 
 ## Releases
 
@@ -46,6 +41,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-18 08:38 | Decisions recorded: uniform scale, sketch entities, MIT licence, Haiku credit; rotate axis from a sketch line planned
 | 2026-12-18 19:30 | Merged to main: sweep, loft, helix and threads, split and delete, import, icons-only toolbars, step-kind contract (ADR-015), move, rotate and scale with dialogs |
 | 2026-12-14 21:06 | App shell and workspace |
 | 2026-12-15 07:43 | Solid modelling engine |
@@ -125,6 +121,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Spline | planned | R6 | |
 | Text | planned | R6 | |
 | DXF and SVG import | planned | R6 | |
+| Rotate axis from a line drawn in a sketch | planned | R5 | Rotate uses X, Y or Z through the origin until this lands |
 
 ### Dimensions and constraints
 
