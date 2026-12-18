@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-18 12:09
+Updated: 2026-12-18 15:38
 
 ## Decisions
 
@@ -40,6 +40,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-18 15:38 | Live: thicken, draft, rib and surface; rotate about a sketch line; DXF and SVG import built |
 | 2026-12-18 12:09 | Decided: the LGPL library must be replaceable at run time before release (ADR-007)
 | 2026-12-18 08:38 | Decisions recorded: uniform scale, sketch entities, MIT licence, Haiku credit; rotate axis from a sketch line planned
 | 2026-12-18 19:30 | Merged to main: sweep, loft, helix and threads, split and delete, import, icons-only toolbars, step-kind contract (ADR-015), move, rotate and scale with dialogs |
@@ -120,8 +121,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Rounded rectangle and ellipse | planned | R4 | |
 | Spline | planned | R6 | |
 | Text | planned | R6 | |
-| DXF and SVG import | planned | R6 | |
-| Rotate axis from a line drawn in a sketch | planned | R5 | Rotate uses X, Y or Z through the origin until this lands |
+| DXF and SVG import | built | R6 | Unit-tested; not yet in a browser test |
+| Rotate axis from a line drawn in a sketch | live | R5 | |
 
 ### Dimensions and constraints
 
@@ -152,9 +153,9 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Split and delete parts | live | R5 | |
 | Sweep and loft | live | R6 | |
 | Helix and threads | live | R6 | ISO metric first, with printing clearance |
-| Rib, draft and thicken | planned | R6 | |
+| Rib, draft and thicken | live | R6 | |
 | Extrude up to a face | live | R5 | |
-| Surface tools | planned | R9 | After the solid tools |
+| Surface tools | live | R9 | After the solid tools |
 
 ### Features list and parameters
 
