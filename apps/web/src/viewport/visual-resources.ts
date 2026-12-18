@@ -17,7 +17,7 @@ import { ResourceTracker } from './resource-tracker';
 import type { ViewportPalette } from './viewport-palette';
 
 /** Edge widths in CSS pixels. LineMaterial measures them on screen, so edges stay crisp at any zoom. */
-export const EDGE_WIDTH_PX = { base: 1.3, highlight: 2.6 } as const;
+export const EDGE_WIDTH_PX = { base: 0.6, highlight: 1.4 } as const;
 /** Vertex marker diameters in CSS pixels. */
 export const VERTEX_SIZE_PX = { base: 5, highlight: 9 } as const;
 
