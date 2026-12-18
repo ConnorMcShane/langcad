@@ -245,6 +245,4 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 - **Licence (was D4):** "The app's own licence: MIT." Recorded in the LICENSE file at the repo root.
 - **Commit credit (was D6):** "Commit credit: Haiku."
 
-D5 (the LGPL library must be replaceable at run time, ADR-007) stays open.
-
 - The LGPL library must be replaceable at run time before release (ADR-007). Decided by the user: "go with the before release recommendation".
