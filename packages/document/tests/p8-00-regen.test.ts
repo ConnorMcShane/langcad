@@ -25,10 +25,10 @@ function sketchWith(kind: 'ellipse' | 'text' | 'projectedEdge'): SketchFeature {
   return { ...p8Sketch(), extraEntities: [entity] };
 }
 
+// P8-07 builds the ellipse and the copied edge, so only text is still unbuilt here. The ellipse's tests are in
+// p8-07-ellipse.test.ts; the copied edge's are in p8-07-projected-edge.test.ts.
 const UNBUILT: Array<[string, string]> = [
-  ['ellipse', 'Ellipse'],
   ['text', 'Text'],
-  ['projectedEdge', 'Copied edge'],
 ];
 
 describe('P8-00 regeneration stubs: an unbuilt sketch entity fails in its own words', () => {
@@ -37,7 +37,7 @@ describe('P8-00 regeneration stubs: an unbuilt sketch entity fails in its own wo
     const good = await regen.regenerate(sampleDocument(), { generation: 1 });
     expect(good.current.status).toBe('ok');
 
-    const bad = await regen.regenerate(withFeatures(sketchWith(kind as 'ellipse')), { generation: 2 });
+    const bad = await regen.regenerate(withFeatures(sketchWith(kind as 'text')), { generation: 2 });
     expect(bad.current.features.get('p8s')).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET', message: `${label} in "P8 sketch" is not built yet.` });
     // Only the new sketch was run: everything before it was kept from the first run.
     expect(bad.current.stats.recomputed).toEqual(['p8s']);
@@ -59,7 +59,7 @@ describe('P8-00 regeneration stubs: an unbuilt sketch entity fails in its own wo
       extent: { kind: 'blind', distance: { expr: '5 mm' } },
       operation: 'newBody',
     };
-    const run = await regen.regenerate(withFeatures(sketchWith('ellipse'), extrude), { generation: 1 });
+    const run = await regen.regenerate(withFeatures(sketchWith('text'), extrude), { generation: 1 });
     expect(run.current.features.get('p8s')).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET' });
     expect(run.current.features.get('x1')).toMatchObject({ state: 'blocked' });
   });
@@ -71,7 +71,8 @@ describe('P8-00 regeneration: a sketch with the P8-00 entities', () => {
     await regen.regenerate(sampleDocument(), { generation: 1 });
     const sketch = p8Document().features.find((f) => f.id === 'p8s')!;
     const run = await regen.regenerate({ ...sampleDocument(), features: [...sampleDocument().features, sketch] }, { generation: 2 });
-    expect(run.current.features.get('p8s')).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET', message: 'Ellipse in "P8 sketch" is not built yet.' });
+    // The ellipse is built (P8-07), so the first entity still unbuilt is the text.
+    expect(run.current.features.get('p8s')).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET', message: 'Text in "P8 sketch" is not built yet.' });
     expect(run.viewport?.generation).toBe(1);
   });
 

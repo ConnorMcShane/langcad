@@ -11,7 +11,8 @@ import { isSketchSolverFailure, isSketchUnsupported, type SolveOptions, type Sol
 import { canonicalJson } from '../core/canonical';
 import { buildGraph, findCycles } from '../graph/graph';
 import { evaluateParameters } from './parameter-values';
-import { curvesFromSolved, detectProfiles, regionKey, sortedUnique, type DetectedRegion, type DetectedLoop, type LoopPiece, type ProfileAnalysis, type ProfileIssue } from '../sketch/profiles';
+import { copiedEdgesOf, pinCopiedEdges, type CopiedEdge } from './copied-edges';
+import { curvesFromSolved, detectProfiles, ellipsesFromSolved, regionKey, sortedUnique, type DetectedRegion, type DetectedLoop, type LoopPiece, type ProfileAnalysis, type ProfileIssue } from '../sketch/profiles';
 import { resolveRef, trackShape, type ResolveOptions, type TrackedShape } from '../provenance/provenance';
 import type {
   BodyOperation,
@@ -19,6 +20,7 @@ import type {
   Feature,
   FilletFeature,
   ExtrudeFeature,
+  ExtraSketchEntity,
   Id,
   ModelDocument,
   PlaneRef,
@@ -736,10 +738,19 @@ export function offsetParts(
  * curves, so profiles ignore them. The regenerator and a drag both build the request here, so a drag solves what the
  * document solves.
  */
-export function solveRequestOf(name: string, sketchEntities: SketchFeature['entities'], sketchConstraints: SketchFeature['constraints'], values: Env): { request: SolveRequest; helperIds: Set<Id> } {
-  const entities: SolverEntity[] = [...sketchEntities];
+export function solveRequestOf(
+  name: string,
+  sketchEntities: SketchFeature['entities'],
+  sketchConstraints: SketchFeature['constraints'],
+  values: Env,
+  extra: readonly ExtraSketchEntity[] = [],
+  copied: ReadonlyMap<Id, CopiedEdge> = new Map(),
+): { request: SolveRequest; helperIds: Set<Id> } {
+  // P8-07: a copied edge's end points are pinned to their projection, and the copied line joins the request (copied-edges.ts).
+  const pin = pinCopiedEdges(name, sketchEntities, extra, copied);
+  const entities: SolverEntity[] = [...pin.points, ...ellipsesOf(extra), ...pin.lines];
   const helperIds = new Set<Id>();
-  const constraints: SolverConstraint[] = [];
+  const constraints: SolverConstraint[] = [...pin.constraints];
   for (const c of sketchConstraints) {
     if (!c.enabled) continue;
     try {
@@ -762,23 +773,43 @@ export function solveRequestOf(name: string, sketchEntities: SketchFeature['enti
   return { request: { entities, constraints }, helperIds };
 }
 
+/**
+ * The solver's form of a sketch's ellipses (P8-07). Other extra kinds are refused by evalSketch before any solve, so they
+ * never reach this.
+ */
+function ellipsesOf(extra: readonly ExtraSketchEntity[]): SolverEntity[] {
+  const out: SolverEntity[] = [];
+  for (const e of extra) {
+    if (e.kind !== 'ellipse') continue;
+    out.push({ id: e.id, kind: 'ellipse', center: e.center, majorRadius: e.majorRadius, minorRadius: e.minorRadius, rotation: e.rotation, ...(e.construction ? { construction: true } : {}) });
+  }
+  return out;
+}
+
 /** The request a drag of a sketch solves, built as the regenerator builds it, with the sizes of the document's parameters. */
-export function sketchSolveRequest(doc: ModelDocument, sketch: { name: string; entities: SketchFeature['entities']; constraints: SketchFeature['constraints'] }): SolveRequest {
+export function sketchSolveRequest(
+  doc: ModelDocument,
+  sketch: { name: string; entities: SketchFeature['entities']; constraints: SketchFeature['constraints']; extraEntities?: SketchFeature['extraEntities'] },
+): SolveRequest {
   const graph = buildGraph(doc);
   const cycles = findCycles(graph);
   const cyclic = new Set(cycles.flat());
   const cycleOf = new Map<string, string[]>();
   for (const c of cycles) for (const n of c) cycleOf.set(n, c);
   const pv = evaluateParameters(doc, graph, cyclic, cycleOf);
-  return solveRequestOf(sketch.name, sketch.entities, sketch.constraints, pv.env).request;
+  return solveRequestOf(sketch.name, sketch.entities, sketch.constraints, pv.env, sketch.extraEntities ?? []).request;
 }
 
 export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Outcome> {
-  // P8-00 entities are stored but not built yet. The sketch fails in plain words, and the features after it are blocked.
-  const unbuilt = f.extraEntities?.[0];
+  // P8-00 entities that are not built yet (text, copied edges) fail the sketch in plain words, and the features after it are
+  // blocked. Ellipses are built (P8-07).
+  const extra = f.extraEntities ?? [];
+  const unbuilt = extra.find((e) => e.kind !== 'ellipse' && e.kind !== 'projectedEdge');
   if (unbuilt) throw fail('NOT_BUILT_YET', `${UNBUILT_ENTITY_LABELS[unbuilt.kind]} in "${f.name}" is not built yet.`);
   const frame = planeFrame(f.plane, ctx);
-  const { request, helperIds } = solveRequestOf(f.name, f.entities, f.constraints, ctx.values);
+  // P8-07: each copied edge is read from its body now, before the solve (a missing or curved edge fails the sketch here).
+  const copied = copiedEdgesOf(f.name, frame, extra, ctx);
+  const { request, helperIds } = solveRequestOf(f.name, f.entities, f.constraints, ctx.values, extra, copied);
   const entities: SolverEntity[] = [...request.entities];
   const constraints: SolverConstraint[] = [...request.constraints];
   // Plain names for the messages: what each constraint and entity is, from the request the solver sees.
@@ -830,7 +861,10 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
 
   let analysis: ProfileAnalysis;
   try {
-    analysis = detectProfiles(curvesFromSolved(entities.filter((e) => !helperIds.has(e.id)), res.points, res.radii));
+    analysis = detectProfiles(
+      curvesFromSolved(entities.filter((e) => !helperIds.has(e.id)), res.points, res.radii),
+      ellipsesFromSolved(entities, res.points, res.ellipses),
+    );
   } catch (err) {
     throw fail('SKETCH_INCOMPLETE', (err as Error).message);
   }
@@ -844,6 +878,7 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
     mobility: res.mobility,
     points: res.points,
     radii: res.radii,
+    ellipses: res.ellipses,
     regions: analysis.regions,
     issues: analysis.issues,
   };
@@ -868,6 +903,8 @@ function toCurve(piece: LoopPiece): ProfileCurve {
       return { kind: 'circle', label, center: c.center, radius: c.radius };
     case 'spline':
       return { kind: 'spline', label, points: c.points };
+    case 'ellipse':
+      return { kind: 'ellipse', label, center: c.center, majorRadius: c.majorRadius, minorRadius: c.minorRadius, rotation: c.rotation };
   }
 }
 

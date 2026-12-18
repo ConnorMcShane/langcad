@@ -52,7 +52,9 @@ export type LoopCurve =
   | { readonly kind: 'line'; readonly start: readonly [number, number]; readonly end: readonly [number, number] }
   | { readonly kind: 'arc'; readonly center: readonly [number, number]; readonly radius: number; readonly startAngle: number; readonly sweep: number }
   | { readonly kind: 'circle'; readonly center: readonly [number, number]; readonly radius: number }
-  | { readonly kind: 'spline'; readonly points: readonly (readonly [number, number])[] };
+  | { readonly kind: 'spline'; readonly points: readonly (readonly [number, number])[] }
+  /** P8-07. A whole ellipse: the only piece of its own loop (see withEllipses). */
+  | { readonly kind: 'ellipse'; readonly center: readonly [number, number]; readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number };
 
 export interface LoopPiece {
   readonly entity: string;
@@ -82,7 +84,11 @@ export interface DetectedRegion {
   readonly ambiguous: boolean;
 }
 
-export type ProfileIssueCode = 'OPEN_PROFILE' | 'SELF_INTERSECTING' | 'OVERLAP' | 'DEGENERATE';
+/**
+ * P8-07. ELLIPSE_CROSSING: an ellipse crosses or touches another curve or ellipse. ELLIPSE_NESTED: an ellipse lies inside a
+ * region or another ellipse, or holds a curve. Both refuse the ellipse and the curves it meets (see withEllipses).
+ */
+export type ProfileIssueCode = 'OPEN_PROFILE' | 'SELF_INTERSECTING' | 'OVERLAP' | 'DEGENERATE' | 'ELLIPSE_CROSSING' | 'ELLIPSE_NESTED';
 
 export interface ProfileIssue {
   readonly code: ProfileIssueCode;
@@ -112,6 +118,11 @@ export function regionKey(outer: readonly string[], holes: readonly (readonly st
 // ---------- building solved curves ----------
 
 /** Builds the curves of a solved sketch. Construction entities are excluded. */
+/** The regions of a sketch's curves and its ellipses (P8-07). Without ellipses this is the arrangement of the curves. */
+export function detectProfiles(curves: readonly SolvedCurve[], ellipses: readonly SolvedEllipse[] = []): ProfileAnalysis {
+  return ellipses.length === 0 ? detectArrangement(curves) : withEllipses(curves, ellipses);
+}
+
 export function curvesFromSolved(
   entities: readonly SolverEntity[],
   points: Readonly<Record<string, { readonly x: number; readonly y: number }>>,
@@ -235,7 +246,7 @@ function mergeCoincident(raw: readonly Edge[], issues: ProfileIssue[]): Edge[] {
  * Crossings and overlaps do not remove curves: the curves are split there, and the regions are
  * the minimal closed faces of the resulting planar arrangement.
  */
-export function detectProfiles(curves: readonly SolvedCurve[]): ProfileAnalysis {
+function detectArrangement(curves: readonly SolvedCurve[]): ProfileAnalysis {
   const issues: ProfileIssue[] = [];
 
   // Degenerate curves (zero-length lines, zero-sweep arcs) cannot bound anything.
@@ -493,7 +504,7 @@ export function pieceId(entity: string, index: number): string {
 }
 
 function sortIssues(issues: ProfileIssue[]): ProfileIssue[] {
-  const rank: Record<ProfileIssueCode, number> = { SELF_INTERSECTING: 0, OVERLAP: 1, OPEN_PROFILE: 2, DEGENERATE: 3 };
+  const rank: Record<ProfileIssueCode, number> = { SELF_INTERSECTING: 0, OVERLAP: 1, OPEN_PROFILE: 2, DEGENERATE: 3, ELLIPSE_CROSSING: 4, ELLIPSE_NESTED: 5 };
   const keyOf = (i: ProfileIssue): string => `${rank[i.code]}|${i.entities.join(',')}`;
   const seen = new Set<string>();
   const out: ProfileIssue[] = [];
@@ -625,4 +636,149 @@ function mergeFullCircle(pieces: LoopPiece[]): LoopPiece[] {
   if (p.curve.kind !== 'arc' || q.curve.kind !== 'arc') return pieces;
   if (Math.abs(Math.abs(p.curve.sweep) + Math.abs(q.curve.sweep) - Math.PI * 2) > 1e-9) return pieces;
   return [{ entity: p.entity, index: 0, count: 1, id: p.entity, curve: { kind: 'circle', center: p.curve.center, radius: p.curve.radius } }];
+}
+
+// ---------- ellipses (P8-07) ----------
+//
+// An ellipse is not an arc, so it stays out of the arrangement. It is tested against the other curves by its sampled outline
+// (a closed polyline): a clean ellipse is one region on its own. An ellipse that crosses or touches another curve, lies inside
+// a region or another ellipse, or holds a curve, is refused by name, and so are the curves it meets: they are left out of the
+// regions, so no region can be chosen that would silently ignore the ellipse. Nothing here is guessed from a sample alone:
+// the samples decide only which curves are tested, and the crossing test is the arrangement's own intersection.
+
+export interface SolvedEllipse {
+  readonly id: string;
+  readonly center: Pt;
+  readonly majorRadius: number;
+  readonly minorRadius: number;
+  readonly rotation: number;
+}
+
+/** Samples on the outline of an ellipse, closed (the first point is not repeated). */
+const ELLIPSE_SAMPLES = 256;
+const LOOP_SAMPLES = 128;
+
+export function ellipseOutline(e: SolvedEllipse, n = ELLIPSE_SAMPLES): Pt[] {
+  const c = Math.cos(e.rotation);
+  const s = Math.sin(e.rotation);
+  const out: Pt[] = [];
+  for (let k = 0; k < n; k++) {
+    const t = (2 * Math.PI * k) / n;
+    const x = e.majorRadius * Math.cos(t);
+    const y = e.minorRadius * Math.sin(t);
+    out.push({ x: e.center.x + x * c - y * s, y: e.center.y + x * s + y * c });
+  }
+  return out;
+}
+
+/** The solved ellipses of a sketch, from its solver entities and solved shapes (construction ellipses are excluded). */
+export function ellipsesFromSolved(
+  entities: readonly SolverEntity[],
+  points: Readonly<Record<string, { readonly x: number; readonly y: number }>>,
+  shapes: Readonly<Record<string, { readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number }>> | undefined,
+): SolvedEllipse[] {
+  const out: SolvedEllipse[] = [];
+  for (const e of entities) {
+    if (e.kind !== 'ellipse' || e.construction) continue;
+    const c = points[e.center];
+    const shape = shapes?.[e.id];
+    if (!c) throw new Error(`solved sketch has no point ${e.center}`);
+    if (!shape) throw new Error(`solved sketch has no shape for ${e.id}`);
+    out.push({ id: e.id, center: { x: c.x, y: c.y }, majorRadius: shape.majorRadius, minorRadius: shape.minorRadius, rotation: shape.rotation });
+  }
+  return out;
+}
+
+/** A point on a curve's start, for the containment test. */
+function startOf(s: CurveShape): Pt {
+  if (s.kind === 'line') return s.a;
+  if (s.kind === 'arc') return { x: s.center.x + s.radius * Math.cos(s.startAngle), y: s.center.y + s.radius * Math.sin(s.startAngle) };
+  return s.points[0]!;
+}
+
+/** A polygon along a loop's pieces, in traversal order. Used only for the containment test. */
+function loopPolygon(loop: DetectedLoop): Pt[] {
+  const out: Pt[] = [];
+  for (const p of loop.pieces) {
+    const c = p.curve;
+    if (c.kind === 'line') out.push({ x: c.start[0], y: c.start[1] });
+    else if (c.kind === 'spline') for (const q of c.points) out.push({ x: q[0], y: q[1] });
+    else if (c.kind === 'arc') {
+      for (let k = 0; k <= 32; k++) {
+        const a = c.startAngle + (c.sweep * k) / 32;
+        out.push({ x: c.center[0] + c.radius * Math.cos(a), y: c.center[1] + c.radius * Math.sin(a) });
+      }
+    } else if (c.kind === 'circle') {
+      for (let k = 0; k < LOOP_SAMPLES; k++) {
+        const a = (2 * Math.PI * k) / LOOP_SAMPLES;
+        out.push({ x: c.center[0] + c.radius * Math.cos(a), y: c.center[1] + c.radius * Math.sin(a) });
+      }
+    } else {
+      for (const q of ellipseOutline({ id: '', center: { x: c.center[0], y: c.center[1] }, majorRadius: c.majorRadius, minorRadius: c.minorRadius, rotation: c.rotation }, LOOP_SAMPLES)) out.push(q);
+    }
+  }
+  return out;
+}
+
+function withEllipses(curves: readonly SolvedCurve[], ellipses: readonly SolvedEllipse[]): ProfileAnalysis {
+  // Pass 1: the arrangement of the curves alone. Its regions are the containers an ellipse might lie in.
+  const first = detectArrangement(curves);
+  const outlines = new Map(ellipses.map((e) => [e.id, ellipseOutline(e)] as const));
+  const bad = new Map<string, ProfileIssue>();
+  const excluded = new Set<string>();
+  const refuse = (code: ProfileIssueCode, self: string, other: string, sentence: string, extra: readonly string[] = []) => {
+    const cur = bad.get(self);
+    const entities = sortedUnique([self, other, ...extra, ...(cur?.entities ?? [])]);
+    if (cur) {
+      bad.set(self, { ...cur, entities, message: `${cur.message} ${sentence}` });
+    } else {
+      bad.set(self, { code, entities, message: sentence });
+    }
+    for (const x of [other, ...extra]) excluded.add(x);
+    excluded.add(self);
+  };
+  for (const e of ellipses) {
+    const outline = outlines.get(e.id)!;
+    const shape: CurveShape = { kind: 'spline', points: outline };
+    for (const c of curves) {
+      const hit = intersectShapes(shape, c.shape);
+      if (hit.overlap || hit.hits.length > 0) {
+        refuse('ELLIPSE_CROSSING', e.id, c.id, `The ellipse '${e.id}' crosses or touches '${c.id}'. An ellipse cannot share a region with other curves yet, so neither is used.`);
+      } else if (pointInPolygon(startOf(c.shape), outline)) {
+        refuse('ELLIPSE_NESTED', e.id, c.id, `'${c.id}' lies inside the ellipse '${e.id}'. Nested curves are not built yet, so neither is used.`);
+      }
+    }
+    for (const f of ellipses) {
+      if (f.id === e.id) continue;
+      const fl = outlines.get(f.id)!;
+      const crosses = intersectShapes(shape, { kind: 'spline', points: fl }).hits.length > 0;
+      if (crosses) refuse('ELLIPSE_CROSSING', e.id, f.id, `The ellipses '${e.id}' and '${f.id}' cross or touch. Neither is used.`);
+      else if (pointInPolygon(f.center, outline)) refuse('ELLIPSE_NESTED', e.id, f.id, `The ellipse '${f.id}' lies inside '${e.id}'. Nested ellipses are not built yet, so neither is used.`);
+    }
+    for (const r of first.regions) {
+      if (pointInPolygon(e.center, loopPolygon(r.outer))) {
+        const owners = r.outer.entities;
+        refuse('ELLIPSE_NESTED', e.id, owners[0] ?? '', `The ellipse '${e.id}' lies inside a region made of ${owners.map((o) => `'${o}'`).join(', ')}. Nested ellipses are not built yet, so neither is used.`, owners.slice(1));
+      }
+    }
+  }
+
+  // Pass 2: the arrangement of the curves that no ellipse refused, then one region per clean ellipse.
+  const rest = curves.filter((c) => !excluded.has(c.id));
+  const second = detectArrangement(rest);
+  const regions: DetectedRegion[] = [...second.regions];
+  for (const e of ellipses) {
+    if (bad.has(e.id)) continue;
+    regions.push({
+      key: regionKey([e.id], []),
+      outer: {
+        entities: [e.id],
+        pieces: [{ entity: e.id, id: e.id, index: 0, count: 1, curve: { kind: 'ellipse', center: [e.center.x, e.center.y], majorRadius: e.majorRadius, minorRadius: e.minorRadius, rotation: e.rotation } }],
+      },
+      holes: [],
+      area: Math.PI * e.majorRadius * e.minorRadius,
+      ambiguous: false,
+    });
+  }
+  return { regions, issues: [...second.issues, ...bad.values()] };
 }

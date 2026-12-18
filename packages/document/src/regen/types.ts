@@ -44,6 +44,8 @@ export interface SketchOutput {
   readonly points: Readonly<Record<Id, { readonly x: number; readonly y: number }>>;
   /** Solved radius of every circle and arc (added in P3-02, so the sketch can draw what the solver moved). */
   readonly radii?: Readonly<Record<Id, number>>;
+  /** Solved shape of every ellipse (P8-07). The centre is in `points`. */
+  readonly ellipses?: Readonly<Record<Id, { readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number }>>;
   readonly regions: readonly DetectedRegion[];
   readonly issues: readonly ProfileIssue[];
 }

@@ -30,6 +30,7 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import type { OverlayView, ViewportOverlay } from '../../viewport/overlay-stack';
 import { sampleCurve, type Curve } from '../geometry/curves';
+import { ellipseOutline } from '../geometry/ellipse';
 import type { DimensionGraphic } from '../geometry/dimensions';
 import type { ResolvedSketch } from '../geometry/resolve';
 import { findRegions, type SketchRegion } from '../geometry/regions';
@@ -147,6 +148,14 @@ export class SketchLayer implements ViewportOverlay {
       const batch = rc.construction ? dashed : emphasised ? emph : solid;
       const pts = polylineOf(rc.curve);
       for (let i = 0; i + 1 < pts.length; i++) batch.add(pts[i]!, pts[i + 1]!, colour);
+    }
+    // P8-07: ellipses are drawn as closed outlines, in the same batches as the curves.
+    for (const el of input.sketch.ellipses) {
+      const colour = this.entityColour(el.entityId, el.construction, input);
+      const emphasised = input.selection.has(el.entityId) || input.hover === el.entityId || input.states.mobility[el.entityId] === 'conflict';
+      const batch = el.construction ? dashed : emphasised ? emph : solid;
+      const pts = ellipseOutline({ centre: el.centre, majorRadius: el.majorRadius, minorRadius: el.minorRadius, rotation: el.rotation });
+      for (let i = 0; i < pts.length; i++) batch.add(pts[i]!, pts[(i + 1) % pts.length]!, colour);
     }
     for (const d of input.dimensions) {
       for (const line of d.lines) {

@@ -42,7 +42,20 @@ export interface CircleLoop {
   label?: string;
 }
 
-export type ProfileLoop = PathLoop | CircleLoop;
+/**
+ * A full ellipse (P8-07). `rotation` turns the major axis in the profile plane (radians, from the frame's xDir). Its side
+ * face is labelled `label`. Only an extrusion takes it; a sweep or a loft refuses it.
+ */
+export interface EllipseLoop {
+  kind: 'ellipse';
+  center: Point2;
+  majorRadius: number;
+  minorRadius: number;
+  rotation: number;
+  label?: string;
+}
+
+export type ProfileLoop = PathLoop | CircleLoop | EllipseLoop;
 
 /** A planar region: one outer loop, and any number of holes lying inside it. */
 export interface PlanarProfile {

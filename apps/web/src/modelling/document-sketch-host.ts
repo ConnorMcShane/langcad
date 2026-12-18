@@ -16,6 +16,7 @@
 //     document is exactly as it was. Undo and redo inside the sketch step through the host's own accepted operations.
 import { addFeature, editFeature, type Feature, type ModelDocument, type PlaneRef, type SketchFeature, type SketchOutput, type SizeScope, type SolveRequest } from '@cad/document';
 import { sizeScopeOf } from './size-scope';
+import { storedPartsOf, withEditorModel } from './sketch-parts';
 import { normaliseExpr, entityRefs, constraintTouches } from '../sketch/host/memory-host';
 import { UNSOLVED, type HostResult, type SketchHost, type SketchSnapshot, type SketchStates, type SketchTicket, type SubmitResult, type TicketOutcome } from '../sketch/host/sketch-host';
 import type { SketchPlaneFrame } from '../sketch/plane/frame';
@@ -105,18 +106,13 @@ function documentChange(target: SketchTarget, model: SketchModel, full: boolean)
     const index = doc.features.findIndex((f) => f.id === target.sketchId);
     let next: ModelDocument;
     if (index >= 0) {
-      const replaced = editFeature(doc, target.sketchId, (f) => ({ ...f, entities: [...model.entities], constraints: [...model.constraints] }) as Feature);
+      const replaced = editFeature(doc, target.sketchId, (f) => withEditorModel(f as SketchFeature, model) as Feature);
       next = full ? replaced : { ...replaced, features: replaced.features.slice(0, index + 1) };
     } else {
-      const feature: SketchFeature = {
-        id: target.sketchId,
-        kind: 'sketch',
-        name: target.name,
-        suppressed: false,
-        plane: target.plane,
-        entities: [...model.entities] as SketchFeature['entities'],
-        constraints: [...model.constraints] as SketchFeature['constraints'],
-      };
+      const feature: SketchFeature = withEditorModel(
+        { id: target.sketchId, kind: 'sketch', name: target.name, suppressed: false, plane: target.plane, entities: [], constraints: [] },
+        model,
+      );
       next = addFeature(doc, feature);
     }
     return next;
@@ -449,10 +445,12 @@ export class DocumentSketchHost implements SketchHost {
     let request: SolveRequest;
     let base: SolveRequest;
     try {
+      const parts = storedPartsOf(this.current, undefined);
       base = port.requestFor({
         name: this.target.name,
-        entities: this.current.entities as SketchFeature['entities'],
+        entities: parts.entities,
         constraints: this.current.constraints.filter((c) => c.enabled) as SketchFeature['constraints'],
+        ...(parts.extraEntities ? { extraEntities: parts.extraEntities } : {}),
       });
       request = dragHolds(base, g, this.current.entities);
     } catch (err) {

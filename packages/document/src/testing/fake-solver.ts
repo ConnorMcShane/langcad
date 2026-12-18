@@ -287,6 +287,9 @@ function solveSketch(request: SolveRequest): SolveResult {
   for (const p of pointIds) if (p !== ORIGIN) points[p] = { x: finalVars.get(`${p}.x`)!, y: finalVars.get(`${p}.y`)! };
   const radii: Record<SolverId, number> = {};
   for (const e of request.entities) if (e.kind === 'circle' || e.kind === 'arc') radii[e.id] = radiusOf(e.id, finalVars);
+  // P8-07: an ellipse's shape has no equation in the fake, so it comes back as it was sent.
+  const ellipses: Record<SolverId, { majorRadius: number; minorRadius: number; rotation: number }> = {};
+  for (const e of request.entities) if (e.kind === 'ellipse') ellipses[e.id] = { majorRadius: e.majorRadius, minorRadius: e.minorRadius, rotation: e.rotation };
 
   if (!converged || conflicting.length > 0) {
     if (conflicting.length > 0 && cost > RESIDUAL_TOL) {
@@ -296,6 +299,7 @@ function solveSketch(request: SolveRequest): SolveResult {
         dof: -1,
         points,
         radii,
+        ellipses,
         redundant: [],
         conflicting: cf,
         diagnostics: [{ code: 'CONFLICT', message: `conflicting constraints: ${cf.join(', ')}`, constraints: cf }],
@@ -317,6 +321,7 @@ function solveSketch(request: SolveRequest): SolveResult {
     dof: x.length - rank,
     points,
     radii,
+    ellipses,
     redundant,
     conflicting: [],
     diagnostics,
@@ -514,6 +519,10 @@ function mobilityOf(entities: readonly SolverEntity[], undetermined: ReadonlySet
         break;
       case 'spline':
         out[e.id] = e.controlPoints.reduce((acc, p) => acc + pointDof(p), 0);
+        break;
+      case 'ellipse':
+        // P8-07: the centre, and the major radius, minor radius and rotation (three free shape values, no equation).
+        out[e.id] = pointDof(e.center) + 3;
         break;
     }
   }

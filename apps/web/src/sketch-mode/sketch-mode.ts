@@ -21,7 +21,8 @@ import type { WorkspaceStoreApi } from '../state/workspace-store';
 import type { Id } from '../sketch/model/types';
 import type { ToolKind } from '../sketch/tools/types';
 import type { ModellingController } from '../modelling/modelling-controller';
-import type { FacePlaneRef, PlaneRef } from '@cad/document';
+import type { FacePlaneRef, PlaneRef, SketchFeature } from '@cad/document';
+import { editorEntitiesOf } from '../modelling/sketch-parts';
 
 /** The prompt while waiting for a plane. A flat face of the solid is also accepted (P3-07b); the prompt names planes only. */
 export const PICK_MESSAGE = 'Pick a plane or a flat face';
@@ -303,7 +304,9 @@ export class SketchModeManager {
     }
     const feature = this.deps.modelling.getState().document.features.find((f) => f.id === featureId);
     if (!feature || feature.kind !== 'sketch') return false;
-    const sketch = feature as unknown as { entities: SketchTarget['entities']; constraints: SketchTarget['constraints']; plane: SketchTarget['plane']; name: string };
+    const sketch = feature as unknown as { constraints: SketchTarget['constraints']; plane: SketchTarget['plane']; name: string };
+    // The editor shows the sketch's ellipses among its entities (P8-07). Other stored extras are not editable yet.
+    const entities = editorEntitiesOf(feature as SketchFeature);
     let frame: SketchPlaneFrame;
     let note: string | null = null;
     if (sketch.plane.kind === 'face') {
@@ -341,7 +344,7 @@ export class SketchModeManager {
       name: sketch.name,
       plane: sketch.plane,
       frame,
-      entities: sketch.entities,
+      entities,
       constraints: sketch.constraints,
     });
     if (note) this.emit({ message: note, messageTone: 'error' });

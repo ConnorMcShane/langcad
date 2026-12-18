@@ -169,7 +169,8 @@ export function dragGuards(model: Model, v0: Float64Array): Guard[] {
 
 /** Variable vector of a solved geometry (sweeps normalised to [0, 2 pi)), in the model's layout. */
 function variablesFrom(model: Model, points: Readonly<Record<Id, Point2>>, radii: Readonly<Record<Id, number>>): Float64Array {
-  const v = new Float64Array(model.nVars);
+  // An ellipse's radii and rotation are not solved (P8-07): they keep their values from the model.
+  const v = Float64Array.from(model.x0);
   for (const p of model.points) {
     // The origin is not an entity: its fixed position is (0, 0).
     const q = p.id === SKETCH_ORIGIN_ID ? { x: 0, y: 0 } : points[p.id]!;

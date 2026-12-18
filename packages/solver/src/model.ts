@@ -20,6 +20,20 @@ export interface PointRec {
   readonly y0: number;
 }
 
+/**
+ * An ellipse (P8-07): its centre is a point, and its major radius, minor radius and rotation are three variables with no
+ * equation. The variables are free, so they count toward DOF (rank), and no planegcs primitive is built for them.
+ */
+export interface EllipseRec {
+  readonly id: Id;
+  /** Centre point index. */
+  readonly c: number;
+  /** Variable indices: major radius, minor radius, rotation (radians). */
+  readonly a: number;
+  readonly b: number;
+  readonly t: number;
+}
+
 export interface CurveRec {
   readonly id: Id;
   readonly kind: 'circle' | 'arc';
@@ -89,6 +103,8 @@ export interface Model {
   readonly pointIndex: ReadonlyMap<Id, number>;
   readonly curves: readonly CurveRec[];
   readonly curveIndex: ReadonlyMap<Id, number>;
+  readonly ellipses: readonly EllipseRec[];
+  readonly ellipseIndex: ReadonlyMap<Id, number>;
   readonly lines: readonly LineRec[];
   readonly lineIndex: ReadonlyMap<Id, number>;
   /** Virtual lines (centre to end point) used for tangency at a shared end point. */
@@ -122,6 +138,7 @@ export function resolvePoint(sel: PointSel, byId: ReadonlyMap<Id, SketchEntity>)
     case 'arc':
       if (sel.point === 'center') return e.center;
       return sel.point === 'end' ? e.end : e.start;
+    case 'ellipse': throw new Error(`ellipse ${e.id} has no point selection`);
     case 'spline': throw new Error(`spline ${e.id} has no single point`);
   }
 }
@@ -165,6 +182,8 @@ export function lower(sketch: SketchInput): Model {
   // 2. Curves: circles get a radius variable; arcs get radius and two angle variables.
   const curves: CurveRec[] = [];
   const curveIndex = new Map<Id, number>();
+  const ellipses: EllipseRec[] = [];
+  const ellipseIndex = new Map<Id, number>();
   const lines: LineRec[] = [];
   const lineIndex = new Map<Id, number>();
   const x0: number[] = new Array<number>(nVars).fill(0);
@@ -210,6 +229,18 @@ export function lower(sketch: SketchInput): Model {
       curveIndex.set(e.id, curves.length);
       curves.push({ id: e.id, kind: 'arc', pg: `a:${e.id}`, c, r, s, e: en, asi, aei, r0 });
       entityVars.set(e.id, [cp.xi, cp.xi + 1, sp.xi, sp.xi + 1, ep.xi, ep.xi + 1, r, asi, aei]);
+    } else if (e.kind === 'ellipse') {
+      const c = pt(e.center);
+      const cp = points[c]!;
+      const a = nVars++;
+      const b = nVars++;
+      const t = nVars++;
+      x0[a] = e.majorRadius;
+      x0[b] = e.minorRadius;
+      x0[t] = e.rotation;
+      ellipseIndex.set(e.id, ellipses.length);
+      ellipses.push({ id: e.id, c, a, b, t });
+      entityVars.set(e.id, [cp.xi, cp.xi + 1, a, b, t]);
     }
   }
   const cv = (id: Id): number => {
@@ -418,6 +449,8 @@ export function lower(sketch: SketchInput): Model {
     pointIndex,
     curves,
     curveIndex,
+    ellipses,
+    ellipseIndex,
     lines,
     lineIndex,
     helperLines,

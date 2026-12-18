@@ -95,7 +95,7 @@ export function profileFrame(profile: PlanarProfile): { o: Vec3; n: Vec3; to3: (
 export function profileLabels(profile: PlanarProfile): string[] {
   const out: string[] = [];
   [profile.outer, ...(profile.holes ?? [])].forEach((loop, index) => {
-    if (loop.kind === 'circle') out.push(loop.label ?? `loop${index}`);
+    if (loop.kind === 'circle' || loop.kind === 'ellipse') out.push(loop.label ?? `loop${index}`);
     else loop.segments.forEach((seg, i) => out.push(seg.label ?? `loop${index}.${i}`));
   });
   return out;
@@ -112,6 +112,10 @@ export function buildLoops(occt: OcctAdapter, s: Scope, profile: PlanarProfile):
   const f = profileFrame(profile);
   return [profile.outer, ...(profile.holes ?? [])].map((loop: ProfileLoop): BuiltLoop => {
     const edges: Handle[] = [];
+    if (loop.kind === 'ellipse') {
+      // P8-07: only an extrusion takes an ellipse. A sweep or a loft built from one is refused by name.
+      throw invalid('sweep', 'A sweep or a loft cannot use an ellipse yet. Extrude the ellipse, or use a circle or a path.');
+    }
     if (loop.kind === 'circle') {
       edges.push(s.own(occt.circleEdge(f.to3(loop.center), f.n, loop.radius)));
     } else {
@@ -501,8 +505,10 @@ export function sweepSolid(kernel: Kernel, profiles: readonly ProfileInput[], pa
     const f = profileFrame(p.planar);
     const pts: Vec3[] = [];
     for (const loop of [p.planar.outer, ...(p.planar.holes ?? [])]) {
-      if (loop.kind === 'circle') {
-        pts.push(f.to3(loop.center), f.to3([loop.center[0] + loop.radius, loop.center[1]]), f.to3([loop.center[0] - loop.radius, loop.center[1]]), f.to3([loop.center[0], loop.center[1] + loop.radius]), f.to3([loop.center[0], loop.center[1] - loop.radius]));
+      if (loop.kind === 'circle' || loop.kind === 'ellipse') {
+        // An ellipse is bounded by its major-axis circle here (a sweep refuses ellipses in buildLoops anyway).
+        const R = loop.kind === 'circle' ? loop.radius : loop.majorRadius;
+        pts.push(f.to3(loop.center), f.to3([loop.center[0] + R, loop.center[1]]), f.to3([loop.center[0] - R, loop.center[1]]), f.to3([loop.center[0], loop.center[1] + R]), f.to3([loop.center[0], loop.center[1] - R]));
       } else {
         pts.push(f.to3(loop.start));
         for (const seg of loop.segments) {

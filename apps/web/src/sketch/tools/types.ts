@@ -20,6 +20,7 @@ export type ToolKind =
   | 'rectangleCentre'
   | 'rectangleRounded'
   | 'circleCentre'
+  | 'ellipse'
   | 'circleThreePoint'
   | 'arcThreePoint'
   | 'arcCentre'

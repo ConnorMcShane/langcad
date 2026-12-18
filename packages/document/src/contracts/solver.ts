@@ -19,7 +19,9 @@ export type SolverEntity =
   | { readonly id: SolverId; readonly kind: 'line'; readonly start: SolverId; readonly end: SolverId; readonly construction?: boolean }
   | { readonly id: SolverId; readonly kind: 'circle'; readonly center: SolverId; readonly radius: number; readonly construction?: boolean }
   | { readonly id: SolverId; readonly kind: 'arc'; readonly center: SolverId; readonly start: SolverId; readonly end: SolverId; readonly construction?: boolean }
-  | { readonly id: SolverId; readonly kind: 'spline'; readonly controlPoints: readonly SolverId[]; readonly construction?: boolean };
+  | { readonly id: SolverId; readonly kind: 'spline'; readonly controlPoints: readonly SolverId[]; readonly construction?: boolean }
+  /** P8-07. An ellipse about `center` (a point of the sketch). Radii in mm; `rotation` in radians. Its shape has no equation yet. */
+  | { readonly id: SolverId; readonly kind: 'ellipse'; readonly center: SolverId; readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number; readonly construction?: boolean };
 
 /** The 18 constraint kinds of spec 6.3, with dimensions evaluated: `value` is mm or radians. */
 export type SolverConstraintKind =
@@ -110,6 +112,8 @@ export interface SolveResult {
   readonly points: Readonly<Record<SolverId, { readonly x: number; readonly y: number }>>;
   /** Solved radius of every circle and arc entity. */
   readonly radii: Readonly<Record<SolverId, number>>;
+  /** P8-07. Solved shape of every ellipse entity (its centre is in `points`). Absent from a solver that builds no ellipses. */
+  readonly ellipses?: Readonly<Record<SolverId, { readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number }>>;
   readonly redundant: readonly SolverId[];
   readonly conflicting: readonly SolverId[];
   readonly diagnostics: readonly SolveDiagnostic[];

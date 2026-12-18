@@ -72,7 +72,22 @@ export interface SplineEntity {
   readonly construction?: boolean;
 }
 
-export type SketchEntity = PointEntity | LineEntity | CircleEntity | ArcEntity | SplineEntity;
+/**
+ * An ellipse about `center` (a point of the sketch). Its radii are mm and `rotation` turns the major axis (radians, from the
+ * sketch x axis). P8-07: the ellipse adds three variables (major radius, minor radius, rotation) and no equations, so it has
+ * three free degrees of freedom until constraints on it exist (out of scope for P8-07). No constraint may name an ellipse.
+ */
+export interface EllipseEntity {
+  readonly id: Id;
+  readonly kind: 'ellipse';
+  readonly center: Id;
+  readonly majorRadius: number;
+  readonly minorRadius: number;
+  readonly rotation: number;
+  readonly construction?: boolean;
+}
+
+export type SketchEntity = PointEntity | LineEntity | CircleEntity | ArcEntity | SplineEntity | EllipseEntity;
 
 export type ConstraintKind =
   | { readonly kind: 'coincident'; readonly a: PointSel; readonly b: PointSel }
@@ -178,6 +193,13 @@ export interface SolveRequestOptions {
   readonly previous?: SketchInput;
 }
 
+/** The shape of an ellipse, as the solver returns it: radii in mm and the major axis's angle in radians. */
+export interface EllipseShape {
+  readonly majorRadius: number;
+  readonly minorRadius: number;
+  readonly rotation: number;
+}
+
 export interface SolveResult {
   readonly status: SolveStatus;
   /** True when `points` and `radii` hold a valid solution that the caller may apply. */
@@ -206,6 +228,8 @@ export interface SolveResult {
   readonly points: Readonly<Record<Id, Point2>>;
   /** Solved radii of every circle and arc, or the input values when not solved. */
   readonly radii: Readonly<Record<Id, number>>;
+  /** Solved shape of every ellipse (its centre is in `points`), or the input values when not solved. */
+  readonly ellipses: Readonly<Record<Id, EllipseShape>>;
   readonly mobility: readonly EntityMobility[];
   /** Largest absolute residual over all enabled constraints at the returned geometry. */
   readonly residualMax: number;

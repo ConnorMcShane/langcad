@@ -185,6 +185,12 @@ function polygonOf(curves: readonly ProfileCurve[]): V2[] {
       }
     } else if (c.kind === 'spline') {
       for (const p of c.points) pts.push({ x: p[0], y: p[1] });
+    } else if (c.kind === 'ellipse') {
+      for (let i = 0; i < SAMPLES; i++) {
+        const t = (2 * Math.PI * i) / SAMPLES;
+        const x = c.majorRadius * Math.cos(t), y = c.minorRadius * Math.sin(t);
+        pts.push({ x: c.center[0] + x * Math.cos(c.rotation) - y * Math.sin(c.rotation), y: c.center[1] + x * Math.sin(c.rotation) + y * Math.cos(c.rotation) });
+      }
     } else {
       for (let i = 0; i < SAMPLES; i++) {
         const a = (2 * Math.PI * i) / SAMPLES;

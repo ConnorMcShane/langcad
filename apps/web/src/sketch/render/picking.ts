@@ -4,6 +4,7 @@
  */
 import type { Id } from '../model/types';
 import { sampleCurve } from '../geometry/curves';
+import { ellipseOutline } from '../geometry/ellipse';
 import type { ResolvedSketch } from '../geometry/resolve';
 import { distToSegment, type Vec2 } from '../geometry/vec2';
 
@@ -40,6 +41,14 @@ export function pickSketch(
     for (let i = 0; i + 1 < pts.length; i++) {
       const d = distToPixelSegment(pointer, pts[i]!, pts[i + 1]!);
       if (d <= curvePx && (!bestCurve || d < bestCurve.distancePx)) bestCurve = { entityId: rc.entityId, kind: 'curve', distancePx: d };
+    }
+  }
+  // P8-07: an ellipse is picked on its outline, like a curve.
+  for (const el of sketch.ellipses) {
+    const pts = ellipseOutline({ centre: el.centre, majorRadius: el.majorRadius, minorRadius: el.minorRadius, rotation: el.rotation }).map(project);
+    for (let i = 0; i < pts.length; i++) {
+      const d = distToPixelSegment(pointer, pts[i]!, pts[(i + 1) % pts.length]!);
+      if (d <= curvePx && (!bestCurve || d < bestCurve.distancePx)) bestCurve = { entityId: el.entityId, kind: 'curve', distancePx: d };
     }
   }
   return bestCurve;

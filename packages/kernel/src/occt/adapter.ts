@@ -219,6 +219,10 @@ export class OcctAdapter {
   circleEdge(center: Vec3, normal: Vec3, radius: number): Handle {
     return this.run('profile', () => this.#k.makeCircleEdge(v(center), v(normal), radius)) as unknown as Handle;
   }
+  /** A whole ellipse (P8-07): the major axis runs along `xDir`, the minor axis is normal x xDir. */
+  ellipseEdge(center: Vec3, normal: Vec3, xDir: Vec3, majorRadius: number, minorRadius: number): Handle {
+    return this.run('profile', () => this.#k.makeEllipseArc(v(center), v(normal), majorRadius, minorRadius, 0, Math.PI * 2, v(xDir))) as unknown as Handle;
+  }
   splineEdge(points: readonly Vec3[]): Handle {
     return this.run('profile', () => this.#k.interpolatePoints(points.map(v), false)) as unknown as Handle;
   }

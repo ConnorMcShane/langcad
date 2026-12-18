@@ -295,8 +295,12 @@ function loopOf(curves: readonly ProfileCurve[]): ProfileLoop {
   if (curves.length === 1 && first?.kind === 'circle') {
     return { kind: 'circle', center: [...first.center] as unknown as [number, number], radius: first.radius, label: kernelLabel(first.label) };
   }
+  if (curves.length === 1 && first?.kind === 'ellipse') {
+    // P8-07: a whole ellipse is a loop of its own, like a circle.
+    return { kind: 'ellipse', center: [...first.center] as unknown as [number, number], majorRadius: first.majorRadius, minorRadius: first.minorRadius, rotation: first.rotation, label: kernelLabel(first.label) };
+  }
   if (!first || (first.kind !== 'line' && first.kind !== 'arc' && first.kind !== 'spline')) {
-    throw new Error('a profile loop must be a path of lines, arcs and splines, or a single circle');
+    throw new Error('a profile loop must be a path of lines, arcs and splines, or a single circle or ellipse');
   }
   return {
     kind: 'path',
@@ -315,6 +319,9 @@ function curveStart(c: ProfileCurve): V2 {
       return c.points[0]!;
     case 'circle':
       return c.center;
+    case 'ellipse':
+      // The point at parameter 0: the end of the major axis.
+      return [c.center[0] + c.majorRadius * Math.cos(c.rotation), c.center[1] + c.majorRadius * Math.sin(c.rotation)];
   }
 }
 
@@ -339,7 +346,8 @@ function segmentOf(c: ProfileCurve): ProfileSegment {
     case 'spline':
       return { kind: 'spline', through: c.points.slice(1).map((p) => [...p] as unknown as [number, number]), label: kernelLabel(c.label) };
     case 'circle':
-      throw new Error('a circle is a loop, not a segment');
+    case 'ellipse':
+      throw new Error('a circle or an ellipse is a loop, not a segment');
   }
 }
 

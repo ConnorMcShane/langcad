@@ -1,4 +1,4 @@
-// Pure helper: returns a new sketch with the solved coordinates and radii written in. The input is not modified.
+// Pure helper: returns a new sketch with the solved coordinates, radii and ellipse shapes written in. The input is not modified.
 // When the result is not solved, the input sketch is returned as it was.
 
 import type { SketchEntity, SketchInput, SolveResult } from './types';
@@ -13,6 +13,10 @@ export function applySolution(sketch: SketchInput, result: SolveResult): SketchI
     if (e.kind === 'circle') {
       const r = result.radii[e.id];
       return r === undefined ? e : { ...e, radius: r };
+    }
+    if (e.kind === 'ellipse') {
+      const shape = result.ellipses[e.id];
+      return shape ? { ...e, majorRadius: shape.majorRadius, minorRadius: shape.minorRadius, rotation: shape.rotation } : e;
     }
     return e;
   });

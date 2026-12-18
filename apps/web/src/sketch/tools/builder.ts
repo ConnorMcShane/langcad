@@ -62,6 +62,13 @@ export class BatchBuilder {
     return id;
   }
 
+  /** P8-07. An ellipse about a centre point. The major radius and rotation are in mm and radians. */
+  ellipse(centre: Id, majorRadius: number, minorRadius: number, rotation: number): Id {
+    const id = this.ids.next('el');
+    this.entities.push({ id, kind: 'ellipse', center: centre, majorRadius, minorRadius, rotation });
+    return id;
+  }
+
   arc(centre: Id, start: Id, end: Id): Id {
     const id = this.ids.next('a');
     this.entities.push({ id, kind: 'arc', center: centre, start, end });

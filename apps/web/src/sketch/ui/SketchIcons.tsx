@@ -23,6 +23,7 @@ const PATHS: Record<ToolKind, string> = {
   rectangleCentre:
     '<rect x="4" y="6" width="16" height="12"/><path d="M12 9.5v5M9.5 12h5" stroke-dasharray="1.5 1.5"/><circle class="sk-pt" cx="12" cy="12" r="1.6"/>',
   circleCentre: '<circle cx="12" cy="12" r="7.5"/><circle class="sk-pt" cx="12" cy="12" r="1.7"/>',
+  ellipse: '<ellipse cx="12" cy="12" rx="9" ry="5.5"/><circle class="sk-pt" cx="12" cy="12" r="1.7"/><circle class="sk-pt" cx="21" cy="12" r="1.5"/>',
   circleThreePoint:
     '<circle cx="12" cy="12" r="7.5"/><circle class="sk-pt" cx="6.7" cy="6.7" r="1.5"/><circle class="sk-pt" cx="15.75" cy="5.5" r="1.5"/><circle class="sk-pt" cx="18.5" cy="15.75" r="1.5"/>',
   arcThreePoint:

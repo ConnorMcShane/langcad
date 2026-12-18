@@ -71,6 +71,20 @@ function samplePiece(c: LoopPieceCurve): Vec2[] {
       }
       return out;
     }
+    case 'ellipse': {
+      // P8-07: the outline of an ellipse, from the major-axis end, turning with its rotation.
+      const n = 96;
+      const out: Vec2[] = [];
+      const cr = Math.cos(c.rotation);
+      const sr = Math.sin(c.rotation);
+      for (let i = 0; i < n; i++) {
+        const t = (2 * Math.PI * i) / n;
+        const x = c.majorRadius * Math.cos(t);
+        const y = c.minorRadius * Math.sin(t);
+        out.push({ x: c.center[0] + x * cr - y * sr, y: c.center[1] + x * sr + y * cr });
+      }
+      return out;
+    }
     case 'spline':
       return c.points.map(([x, y]) => ({ x, y }));
   }

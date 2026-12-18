@@ -356,6 +356,8 @@ export function entityRefs(e: SketchEntity): Id[] {
       return [e.center, e.start, e.end];
     case 'spline':
       return [...e.controlPoints];
+    case 'ellipse':
+      return [e.center];
   }
 }
 

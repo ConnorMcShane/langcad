@@ -17,12 +17,27 @@ export interface ResolvedCurve {
   readonly construction: boolean;
 }
 
+/** An ellipse with its centre resolved to a plane point. Radii in mm; `rotation` in radians from the sketch x axis. */
+export interface ResolvedEllipse {
+  readonly entityId: Id;
+  readonly centre: Vec2;
+  readonly majorRadius: number;
+  readonly minorRadius: number;
+  readonly rotation: number;
+  readonly construction: boolean;
+}
+
 export interface ResolvedSketch {
   readonly points: ReadonlyMap<Id, Vec2>;
   /** Point entities with their construction flag, keyed by id. */
   readonly pointEntities: ReadonlyMap<Id, { construction: boolean }>;
   readonly curves: readonly ResolvedCurve[];
   readonly curveById: ReadonlyMap<Id, ResolvedCurve>;
+  /**
+   * P8-07. The sketch's ellipses. They are not in `curves`: a curve is a line, circle or arc, and the tools that work on those
+   * never see an ellipse. Picking and drawing read this list.
+   */
+  readonly ellipses: readonly ResolvedEllipse[];
   readonly entities: ReadonlyMap<Id, SketchEntity>;
   /** Plain-language problems, such as an entity that references a missing point. */
   readonly problems: readonly string[];
@@ -45,7 +60,14 @@ export function resolveSketch(entities: readonly SketchEntity[], solved?: Readon
   }
   const problems: string[] = [];
   const curves: ResolvedCurve[] = [];
+  const ellipses: ResolvedEllipse[] = [];
   for (const e of entities) {
+    if (e.kind === 'ellipse') {
+      const centre = points.get(e.center);
+      if (centre) ellipses.push({ entityId: e.id, centre, majorRadius: e.majorRadius, minorRadius: e.minorRadius, rotation: e.rotation, construction: e.construction === true });
+      else problems.push(`${e.id} refers to missing point ${e.center}`);
+      continue;
+    }
     if (e.kind === 'point' || e.kind === 'spline') continue;
     const construction = e.construction === true;
     const need = (pid: Id): Vec2 | null => {
@@ -77,7 +99,7 @@ export function resolveSketch(entities: readonly SketchEntity[], solved?: Readon
     }
   }
   const curveById = new Map(curves.map((c) => [c.entityId, c] as const));
-  return { points, pointEntities, curves, curveById, entities: byId, problems };
+  return { points, pointEntities, curves, curveById, ellipses, entities: byId, problems };
 }
 
 /** Angle of a point seen from a centre, in radians. */
@@ -98,6 +120,8 @@ export function pointsOfEntity(entity: SketchEntity): Id[] {
       return [entity.center, entity.start, entity.end];
     case 'spline':
       return [...entity.controlPoints];
+    case 'ellipse':
+      return [entity.center];
   }
 }
 

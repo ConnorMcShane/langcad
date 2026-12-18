@@ -25,7 +25,9 @@ export type SketchEntity =
   | { readonly id: Id; readonly kind: 'circle'; readonly center: Id; readonly radius: number; readonly construction?: boolean }
   /** Counter-clockwise from start to end around center. */
   | { readonly id: Id; readonly kind: 'arc'; readonly center: Id; readonly start: Id; readonly end: Id; readonly construction?: boolean }
-  | { readonly id: Id; readonly kind: 'spline'; readonly controlPoints: readonly Id[]; readonly construction?: boolean };
+  | { readonly id: Id; readonly kind: 'spline'; readonly controlPoints: readonly Id[]; readonly construction?: boolean }
+  /** P8-07. An ellipse about `center` (a point). Radii in mm; `rotation` in radians. Stored in SketchFeature.extraEntities. */
+  | { readonly id: Id; readonly kind: 'ellipse'; readonly center: Id; readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number; readonly construction?: boolean };
 
 export type SketchEntityKind = SketchEntity['kind'];
 
