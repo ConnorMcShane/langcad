@@ -115,6 +115,27 @@ export type KernelOp =
   /** Transform input 0 by a 3x4 row-major affine matrix (12 numbers: rotation, mirror, translation or scale). Returns a new body. */
   | { op: 'transform'; matrix: readonly number[] }
   /**
+   * Moves the faces of input 0 (a solid; `faces` are positions in its face list, all on input 0) along their normals by
+   * `distance` mm: positive moves them out of the material, negative in. Returns a solid with history (P8-02, thicken).
+   */
+  | { op: 'offsetFaces'; faces: SubshapeAddr[]; distance: number }
+  /**
+   * Thickens input 0, a face or an open shell (a sheet), into a solid. `thickness` mm, positive along the sheet's normal
+   * (for a chainSheet: toward T x depth, see sheet.ts). Returns a solid with history (P8-02, thicken of a sheet body).
+   */
+  | { op: 'thickenSheet'; thickness: number }
+  /**
+   * Tilts the faces of input 0 (a solid; `faces` as offsetFaces) by `angle` radians, above 0 and below pi/2, about `direction`,
+   * each face held where it meets the neutral plane (origin and normal). Returns a solid with history (P8-02, draft).
+   */
+  | { op: 'draft'; faces: SubshapeAddr[]; angle: number; direction: Vec3; neutral: { origin: Vec3; normal: Vec3 } }
+  /**
+   * A sheet along a chain of segments from `start`, copied by `depth` (a vector): one lateral face per segment, labelled
+   * `lat:<label>`, and no caps. An open chain, or a closed one that ends on its start (a tube of faces). No inputs. Returns a
+   * shell with no volume (P8-02, rib and surface). The chain must not meet itself or fold back.
+   */
+  | { op: 'chainSheet'; start: Vec3; segments: readonly PathSegment3[]; depth: Vec3; closed?: boolean }
+  /**
    * A chain of connected 3D segments from `start`. No inputs. Returns a wire token (no faces, no volume). Each edge is
    * labelled `path:<label>` in the result's edge origins. The chain must not meet itself, fold back, or close on its start.
    */

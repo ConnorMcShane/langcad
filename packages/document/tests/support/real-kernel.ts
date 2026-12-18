@@ -196,6 +196,16 @@ export class RealKernel implements GeometryKernel {
         const r = await this.session.importFile({ format: op.format, units: op.units, bytes: op.bytes });
         return { ...this.wrap(r), parts: r.parts, sewn: r.sewn };
       }
+      case 'offsetFaces':
+        return this.wrap(await this.session.run({ op: 'offsetFaces', faces: op.faces.map(addr), distance: op.distance } as never, inputs));
+      case 'thickenSheet':
+        return this.wrap(await this.session.run({ op: 'thickenSheet', thickness: op.thickness } as never, inputs));
+      case 'draft':
+        return this.wrap(await this.session.run({ op: 'draft', faces: op.faces.map(addr), angle: op.angle, direction: [...op.direction], neutral: { origin: [...op.neutral.origin], normal: [...op.neutral.normal] } } as never, inputs));
+      case 'chainSheet': {
+        const path = pathOpOf({ kind: 'chain', start: op.start, segments: op.segments });
+        return this.wrap(await this.session.run({ op: 'chainSheet', start: path.start, segments: path.segments, depth: [...op.depth], closed: op.closed === true } as never, []));
+      }
       case 'thread':
         return this.wrap(
           await this.session.run({ op: 'thread', kind: op.kind, diameter: op.diameter, pitch: op.pitch, length: op.length, hand: op.hand, clearance: op.clearance, origin: op.origin, axis: op.axis } as never, inputs),

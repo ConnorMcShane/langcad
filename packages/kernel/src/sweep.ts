@@ -195,7 +195,18 @@ export function recordOfWire(occt: OcctAdapter, s: Scope, wire: Handle, labels: 
  * A path from its segments. Refused in typed errors: a zero-length segment, an arc through collinear points, a path that
  * closes on its start, two edges that meet away from their shared vertex, and a path that folds back on itself.
  */
-export function buildPath(occt: OcctAdapter, s: Scope, startIn: readonly number[], segments: readonly PathSegment3[]): { wire: Handle; record: PathRecord } {
+/**
+ * A chain of segments as one wire. An open chain (the default) must not return to its start. A closed one (`closed`, for a
+ * surface) must end on its start: the last and the first edge then meet there, and no other pair may meet.
+ */
+export function buildPath(
+  occt: OcctAdapter,
+  s: Scope,
+  startIn: readonly number[],
+  segments: readonly PathSegment3[],
+  options: { closed?: boolean } = {},
+): { wire: Handle; record: PathRecord } {
+  const closed = options.closed === true;
   const start = vec3('path', 'start', startIn);
   if (!Array.isArray(segments) || segments.length === 0) throw invalid('path', 'a path needs at least one segment');
   const labels = segments.map((seg, i) => seg.label ?? `path${i}`);
@@ -241,11 +252,15 @@ export function buildPath(occt: OcctAdapter, s: Scope, startIn: readonly number[
     if (i < segments.length - 1) vertices.push(cur);
   });
 
-  if (dist(cur, start) < 1e-6) {
+  const closes = dist(cur, start) < 1e-6;
+  if (closed && !closes) throw invalid('path', 'the chain is closed, so its last point must be its first point');
+  if (!closed && closes) {
     throw new KernelError({ reason: 'SELF_INTERSECTING_PATH', feature: 'path', message: 'the path ends where it starts, so it closes on itself' });
   }
   for (let i = 0; i < edges.length; i++) {
     for (let j = i + 2; j < edges.length; j++) {
+      // A closed chain meets itself at its start: its first and last edges are the only such pair, and it is allowed.
+      if (closed && i === 0 && j === edges.length - 1) continue;
       const d = occt.distance(edges[i]!, edges[j]!);
       if (d < 1e-6) {
         throw new KernelError({ reason: 'SELF_INTERSECTING_PATH', feature: 'path', message: `${labels[i]} and ${labels[j]} meet, so the path crosses itself` });
@@ -257,6 +272,13 @@ export function buildPath(occt: OcctAdapter, s: Scope, startIn: readonly number[
     const inn = tangentAt(occt, edges[i + 1]!, false);
     if (dot(out, inn) < -0.999) {
       throw new KernelError({ reason: 'SELF_INTERSECTING_PATH', feature: 'path', message: `the path folds back on itself at ${labels[i]} and ${labels[i + 1]}` });
+    }
+  }
+  if (closed) {
+    const out = tangentAt(occt, edges[edges.length - 1]!, true);
+    const inn = tangentAt(occt, edges[0]!, false);
+    if (dot(out, inn) < -0.999) {
+      throw new KernelError({ reason: 'SELF_INTERSECTING_PATH', feature: 'path', message: `the path folds back on itself at ${labels[edges.length - 1]} and ${labels[0]}` });
     }
   }
 

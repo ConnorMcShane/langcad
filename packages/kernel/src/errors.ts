@@ -47,6 +47,12 @@ export const KERNEL_REASONS = [
   'SWEEP_FAILED',
   'LOFT_FAILED',
   'THREAD_FAILED',
+  /** A thicken or moved face the kernel cannot build: the distance runs past a neighbouring face, or leaves no wall. */
+  'THICKEN_FAILED',
+  /** A draft the kernel cannot build: a face parallel to the pull, a neutral plane that misses the faces, or an angle it cannot take. */
+  'DRAFT_FAILED',
+  /** A chain of sketch curves that cannot be made into a sheet: a segment with no length, or a depth of zero. */
+  'SHEET_FAILED',
   'CANCELLED',
   'WORKER_CRASHED',
   'UNKNOWN_TOKEN',
@@ -67,6 +73,9 @@ const CODE_OF_REASON: Readonly<Record<KernelReason, KernelErrorCode>> = {
   SWEEP_FAILED: 'FAILED_OPERATION',
   LOFT_FAILED: 'FAILED_OPERATION',
   THREAD_FAILED: 'FAILED_OPERATION',
+  THICKEN_FAILED: 'FAILED_OPERATION',
+  DRAFT_FAILED: 'FAILED_OPERATION',
+  SHEET_FAILED: 'FAILED_OPERATION',
   CONSTRUCTION_FAILED: 'FAILED_OPERATION',
   FILLET_FAILED: 'FAILED_OPERATION',
   CHAMFER_FAILED: 'FAILED_OPERATION',
@@ -183,6 +192,14 @@ export const LIKELY_CAUSE: Readonly<Record<string, string>> = {
   loft: 'The sections differ in count or do not lie in separate planes, or an apex lies in the plane of its neighbouring section. Check the section order and planes.',
   helix: 'The pitch, turns or radius is not a usable size, or the end radius would be zero.',
   thread: 'The diameter, pitch and length do not give a usable ISO profile: the pitch is too large for the diameter, or the clearance is larger than the crest.',
+  offsetFaces:
+    'The distance moves a face past a neighbouring face, or leaves the body with no wall. Reduce the thickness, or pick faces with room to move.',
+  thickenSheet:
+    'The thickness is larger than the sheet can take, or the sheet does not bound a volume on that side. Reduce the thickness, or thicken on the other side.',
+  draft:
+    'A face is parallel to the pull direction, the neutral plane misses the faces, or the angle is too large. Pull along a direction the faces are not parallel to, and keep the angle below 90 degrees.',
+  chainSheet:
+    'A segment of the chain has no length, the depth is zero, or the chain folds back on itself. Check the curves and the depth.',
 };
 
 /** Cause for a value that is missing, not finite, or outside the range the kernel builds. */

@@ -127,6 +127,10 @@ function reasonFor(feature: string, e: unknown): KernelReason {
     loft: 'LOFT_FAILED',
     helix: 'CONSTRUCTION_FAILED',
     thread: 'THREAD_FAILED',
+    offsetFaces: 'THICKEN_FAILED',
+    thickenSheet: 'THICKEN_FAILED',
+    draft: 'DRAFT_FAILED',
+    chainSheet: 'SHEET_FAILED',
   };
   if (byFeature[feature]) return byFeature[feature]!;
   if (e instanceof OcctError) {
@@ -364,6 +368,40 @@ export class OcctAdapter {
     return this.#evolution(
       this.run('unify', () => this.#k.unifySameDomainWithHistory(solid as never, hashes, HASH_BOUND)),
     );
+  }
+
+  /** Moves the given faces of a solid along their normals by `distance`: positive moves them out of the material. Keeps history. */
+  offsetFacesWithHistory(solid: Handle, faces: readonly Handle[], distance: number, tolerance: number): RawEvolution {
+    const hashes = this.#hashes(solid, 'face');
+    return this.#evolution(
+      this.run('offsetFaces', () => this.#k.offsetFacesWithHistory(solid as never, faces as never[], distance, tolerance, hashes, HASH_BOUND)),
+    );
+  }
+
+  /** A face or an open shell thickened into a solid: `thickness` along its normal (negative: the other way). Keeps history. */
+  thickenWithHistory(sheet: Handle, thickness: number, tolerance: number): RawEvolution {
+    const hashes = this.#hashes(sheet, 'face');
+    return this.#evolution(
+      this.run('thickenSheet', () => this.#k.thickenWithHistory(sheet as never, thickness, tolerance, hashes, HASH_BOUND)),
+    );
+  }
+
+  /** Tilts the given faces of a shape by `angleRad` about `direction`, each held where it meets the neutral plane. Keeps history. */
+  draftWithHistory(shape: Handle, faces: readonly Handle[], angleRad: number, direction: Vec3, neutral: { origin: Vec3; normal: Vec3 }): RawEvolution {
+    const hashes = this.#hashes(shape, 'face');
+    return this.#evolution(
+      this.run('draft', () =>
+        this.#k.draftWithHistory(shape as never, faces as never[], angleRad, v(direction), hashes, HASH_BOUND, { origin: v(neutral.origin), normal: v(neutral.normal) }),
+      ),
+    );
+  }
+
+  /**
+   * A sheet through two wires of the same edges, joined by a ruled face per edge (an open shell: no caps, no volume). Keeps the
+   * history of the first wire's edges. Used for a chain of sketch curves swept by a depth vector.
+   */
+  sheetWithHistory(wires: readonly Handle[]): RawEvolution {
+    return this.#evolution(this.run('chainSheet', () => this.#k.loftWithHistory(wires as never[], false, true, [], HASH_BOUND)));
   }
 
   #evolution(ev: ReturnType<OcctKernel['cutWithHistory']>): RawEvolution {

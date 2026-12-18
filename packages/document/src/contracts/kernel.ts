@@ -193,7 +193,26 @@ export type KernelOp =
       readonly clearance: number;
       readonly origin: V3;
       readonly axis: V3;
-    };
+    }
+  /**
+   * Thicken of a solid's faces (P8-02). Moves `faces` of input 0 along their normals by `distance` (mm): positive moves them out
+   * of the material. Each face is a position in the body's face list, with input 0.
+   */
+  | { readonly op: 'offsetFaces'; readonly faces: readonly SubshapeAddr[]; readonly distance: number }
+  /**
+   * Thicken of a sheet body (P8-02). Makes input 0 (a sheet) a solid `thickness` mm thick, positive along the sheet's normal.
+   */
+  | { readonly op: 'thickenSheet'; readonly thickness: number }
+  /**
+   * Draft (P8-02). Tilts the `faces` of input 0 by `angle` radians (above 0, below pi/2) about `direction`, each face held where
+   * it meets the neutral plane (origin and normal).
+   */
+  | { readonly op: 'draft'; readonly faces: readonly SubshapeAddr[]; readonly angle: number; readonly direction: V3; readonly neutral: { readonly origin: V3; readonly normal: V3 } }
+  /**
+   * A sheet along a chain of segments from `start`, copied by `depth` (a vector): one face per segment named `lat:<label>`, no caps.
+   * `closed` makes a chain that ends on its start (a tube of faces). No inputs. Used by rib and surface (P8-02).
+   */
+  | { readonly op: 'chainSheet'; readonly start: V3; readonly segments: readonly SweepSegmentSpec[]; readonly depth: V3; readonly closed?: boolean };
 
 export type KernelImportFormat = 'step' | 'stl' | '3mf';
 export type KernelImportUnits = 'mm' | 'cm' | 'm' | 'in';

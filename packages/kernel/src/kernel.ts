@@ -10,7 +10,7 @@ import { KernelError, likelyCauseFor, type KernelReason } from './errors.js';
 import { decodeHistory, type DecodedHistory } from './history.js';
 import { assembleTessellation } from './tessellation.js';
 import { MIN_VOLUME, checkProfile, degenerate, invalid, length, nonZeroDistance, point2, unitVec3, vec3 } from './validate.js';
-import type { HistoryMapping, OutSubshape, TopoType, Fingerprint } from './contract.js';
+import type { HistoryMapping, OutSubshape, SubshapeAddr, TopoType, Fingerprint } from './contract.js';
 import type { ExtrudeMode, PlanarProfile, Properties, ProfileLoop, SubKind, SubMeasure, TessellationResult, Vec3 } from './types.js';
 
 export type { Handle } from './occt/adapter.js';
@@ -25,7 +25,7 @@ function assertHasVolume(volume: number, feature: string, reason: KernelReason, 
 }
 
 /** The failure reason when an operation leaves no faces at all. */
-const EMPTY_RESULT_REASON: Readonly<Record<'fuse' | 'cut' | 'intersect' | 'fillet' | 'chamfer' | 'shell' | 'unify' | 'transform', KernelReason>> = {
+const EMPTY_RESULT_REASON: Readonly<Record<'fuse' | 'cut' | 'intersect' | 'fillet' | 'chamfer' | 'shell' | 'unify' | 'transform' | 'offset' | 'thicken' | 'draft', KernelReason>> = {
   fuse: 'BOOLEAN_FAILED',
   cut: 'BOOLEAN_FAILED',
   intersect: 'BOOLEAN_FAILED',
@@ -34,6 +34,9 @@ const EMPTY_RESULT_REASON: Readonly<Record<'fuse' | 'cut' | 'intersect' | 'fille
   shell: 'SHELL_FAILED',
   unify: 'INVALID_RESULT',
   transform: 'INVALID_RESULT',
+  offset: 'THICKEN_FAILED',
+  thicken: 'THICKEN_FAILED',
+  draft: 'DRAFT_FAILED',
 };
 
 /** Owns handles created during one operation. Released on close unless kept; a failed call releases kept ones too. */
@@ -391,6 +394,46 @@ export class Kernel {
     return this.#finishBody(raw, [solid], 'shell', s, 'shell');
   }
 
+  /**
+   * Moves the given faces of a solid along their normals by `distance` (mm): positive moves them out of the material, negative
+   * in. The rest of the body is kept, and a face that is moved keeps its identity in the history (P8-02, thicken of a solid).
+   */
+  offsetFaces(solid: Handle, facePositions: readonly number[], distance: number, s: Scope): BodyResult {
+    const d = nonZeroDistance('offsetFaces', 'distance', distance);
+    const faces = this.#pick(solid, 'face', facePositions, 'offsetFaces', s);
+    const raw = this.#occt.offsetFacesWithHistory(solid, faces, d, SHELL_TOLERANCE);
+    const body = this.#finishBody(raw, [solid], 'offset', s, 'offsetFaces');
+    // An offset never makes a face: each input face is the same face, moved or extended, so the library's 'generated' for
+    // a face with one result face is identity. It is reported as 'modified', which keeps the face's name for later features.
+    return {
+      ...body,
+      history: body.history.map((m): HistoryMapping => (m.relation === 'generated' && m.from.kind === 'face' && m.to.length === 1 && m.to[0]!.kind === 'face' ? { ...m, relation: 'modified' } : m)),
+    };
+  }
+
+  /** A face or an open shell thickened into a solid, `thickness` along its normal (P8-02, thicken of a sheet body). */
+  thickenSheet(sheet: Handle, thickness: number, s: Scope): BodyResult {
+    const t = nonZeroDistance('thickenSheet', 'thickness', thickness);
+    const raw = this.#occt.thickenWithHistory(sheet, t, SHELL_TOLERANCE);
+    return this.#finishBody(raw, [sheet], 'thicken', s, 'thickenSheet');
+  }
+
+  /**
+   * Tilts the given faces of a body by `angle` radians (above 0, below 90 degrees) about `direction`, each face held where it
+   * meets the neutral plane. A positive angle removes material on the side `direction` points to (P8-02).
+   */
+  draftFaces(shape: Handle, facePositions: readonly number[], angle: number, direction: Vec3, neutral: { origin: Vec3; normal: Vec3 }, s: Scope): BodyResult {
+    if (!(Number.isFinite(angle) && angle > 0 && angle < Math.PI / 2)) {
+      throw invalid('draft', `the draft angle must be above 0 and below 90 degrees, got ${angle} radians`);
+    }
+    const dir = unitVec3('draft', 'pull direction', direction);
+    const origin = vec3('draft', 'neutral origin', neutral.origin);
+    const normal = unitVec3('draft', 'neutral normal', neutral.normal);
+    const faces = this.#pick(shape, 'face', facePositions, 'draft', s);
+    const raw = this.#occt.draftWithHistory(shape, faces, angle, dir, { origin, normal });
+    return this.#finishBodyRaw(raw, [shape], 'draft', s, 'draft', true, true);
+  }
+
   unify(solid: Handle, s: Scope): BodyResult {
     const raw = this.#occt.unifyWithHistory(solid);
     return this.#finishBody(raw, [solid], 'unify', s, 'unify');
@@ -658,7 +701,11 @@ export class Kernel {
     return this.#finishBodyRaw(raw, inputs, operation, s, feature, keep);
   }
 
-  #finishBodyRaw(raw: RawEvolution, inputs: Handle[], operation: keyof typeof EMPTY_RESULT_REASON, s: Scope, feature: string, keep = true): BodyResult {
+  /**
+   * `edgesByFaces`: the library reports the faces of this operation (a draft) but no edges. Each input edge without a relation
+   * then maps to the one result edge between the results of the two faces it joins (see #edgesByFaces).
+   */
+  #finishBodyRaw(raw: RawEvolution, inputs: Handle[], operation: keyof typeof EMPTY_RESULT_REASON, s: Scope, feature: string, keep = true, edgesByFaces = false): BodyResult {
     s.own(raw.result);
     // Booleans and edge features return a compound around one solid. Hand out the solid, and remap history.
     const unwrapped = this.#unwrapSingleSolid(raw.result, s);
@@ -676,14 +723,59 @@ export class Kernel {
       throw new KernelError({ reason: 'INVALID_RESULT', feature, message: `${operation} produced a shape that fails validity` });
     }
     const decoded = this.#decode(operation, raw, inputs, s, raw.result, unwrapped.body, false, unwrapped);
-    if (decoded.unaccounted.length > 0) {
+    let mappings = decoded.mappings;
+    let unaccounted = decoded.unaccounted;
+    if (edgesByFaces) {
+      const byFaces = this.#edgesByFaces(inputs[0]!, unwrapped.body, mappings, unaccounted);
+      mappings = [...mappings, ...byFaces.mappings];
+      unaccounted = byFaces.unaccounted;
+    }
+    if (unaccounted.length > 0) {
       throw new KernelError({
         reason: 'INVALID_RESULT',
         feature: 'history',
-        message: `${decoded.unaccounted.length} input sub-shape(s) have no history relation after ${operation}`,
+        message: `${unaccounted.length} input sub-shape(s) have no history relation after ${operation}`,
       });
     }
-    return { body: keep ? s.keep(unwrapped.body) : unwrapped.body, history: decoded.mappings };
+    return { body: keep ? s.keep(unwrapped.body) : unwrapped.body, history: mappings };
+  }
+
+  /**
+   * Edge history from face history, for an operation whose library reports faces only. An input edge joins two input faces;
+   * when both have one result face, the edge maps to the single result edge that joins those two. Edges it cannot place are
+   * left unaccounted, and the caller refuses the operation.
+   */
+  #edgesByFaces(input: Handle, result: Handle, mappings: readonly HistoryMapping[], unaccounted: readonly SubshapeAddr[]): { mappings: HistoryMapping[]; unaccounted: SubshapeAddr[] } {
+    const faceOf = new Map<number, number>();
+    // A face the library reports as generated from an input face is that face, tilted: the walls of a draft are reported so.
+    for (const m of mappings) {
+      if (m.from.kind !== 'face' || m.from.input !== 0 || m.relation === 'deleted') continue;
+      if (m.to.length === 1 && m.to[0]!.kind === 'face' && !faceOf.has(m.from.index)) faceOf.set(m.from.index, m.to[0]!.index);
+    }
+    const inputEdges = this.#occt.edgeFaces(input);
+    const resultEdges = this.#occt.edgeFaces(result);
+    const out: HistoryMapping[] = [];
+    const left: SubshapeAddr[] = [];
+    for (const addr of unaccounted) {
+      if (addr.kind !== 'edge' || addr.input !== 0) {
+        left.push(addr);
+        continue;
+      }
+      const pair = inputEdges[addr.index];
+      const a = pair?.length === 2 ? faceOf.get(pair[0]!) : undefined;
+      const b = pair?.length === 2 ? faceOf.get(pair[1]!) : undefined;
+      if (a === undefined || b === undefined) {
+        left.push(addr);
+        continue;
+      }
+      const found = resultEdges.flatMap((faces, e) => (faces.length === 2 && faces.includes(a) && faces.includes(b) ? [e] : []));
+      if (found.length !== 1) {
+        left.push(addr);
+        continue;
+      }
+      out.push({ relation: 'modified', from: addr, to: [{ kind: 'edge', index: found[0]! }] });
+    }
+    return { mappings: out, unaccounted: left };
   }
 
   /** If `result` is a compound holding exactly one solid, return that solid and the position maps for it. */
@@ -749,4 +841,4 @@ export class Kernel {
   }
 }
 
-type DecodedOperation = 'extrude' | 'revolve' | 'fuse' | 'cut' | 'intersect' | 'fillet' | 'chamfer' | 'shell' | 'unify' | 'transform';
+type DecodedOperation = 'extrude' | 'revolve' | 'fuse' | 'cut' | 'intersect' | 'fillet' | 'chamfer' | 'shell' | 'unify' | 'transform' | 'offset' | 'thicken' | 'draft';
