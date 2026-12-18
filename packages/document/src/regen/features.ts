@@ -49,9 +49,17 @@ import { evalLoft } from './kinds/loft';
 import { evalHelix, type HelixCurve } from './kinds/helix';
 import { evalThread } from './kinds/thread';
 import { evalImport } from './kinds/import';
+import { evalMove } from './kinds/move';
+import { evalRotate } from './kinds/rotate';
+import { evalScale } from './kinds/scale';
+import { evalRib } from './kinds/rib';
+import { evalDraft } from './kinds/draft';
+import { evalThicken } from './kinds/thicken';
+import { evalSurface } from './kinds/surface';
 import { toPlaneRange } from './kinds/extrude-to-plane';
 import { bodyMissing } from './body-missing';
 import { bodyFacts } from '../schema/kinds';
+import { UNBUILT_ENTITY_LABELS } from '../schema/kinds/sketch-entities';
 import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
 import type { BlobSource } from '../contracts/kernel';
@@ -766,6 +774,9 @@ export function sketchSolveRequest(doc: ModelDocument, sketch: { name: string; e
 }
 
 export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Outcome> {
+  // P8-00 entities are stored but not built yet. The sketch fails in plain words, and the features after it are blocked.
+  const unbuilt = f.extraEntities?.[0];
+  if (unbuilt) throw fail('NOT_BUILT_YET', `${UNBUILT_ENTITY_LABELS[unbuilt.kind]} in "${f.name}" is not built yet.`);
   const frame = planeFrame(f.plane, ctx);
   const { request, helperIds } = solveRequestOf(f.name, f.entities, f.constraints, ctx.values);
   const entities: SolverEntity[] = [...request.entities];
@@ -1353,6 +1364,20 @@ export async function evaluateActive(f: Feature, ctx: EvalContext): Promise<Outc
       return evalThread(f, ctx);
     case 'import':
       return evalImport(f, ctx);
+    case 'move':
+      return evalMove(f, ctx);
+    case 'rotate':
+      return evalRotate(f, ctx);
+    case 'scale':
+      return evalScale(f, ctx);
+    case 'rib':
+      return evalRib(f, ctx);
+    case 'draft':
+      return evalDraft(f, ctx);
+    case 'thicken':
+      return evalThicken(f, ctx);
+    case 'surface':
+      return evalSurface(f, ctx);
     case 'unknown':
       throw unsupported(f.originalKind);
   }

@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-17 19:50
+Updated: 2026-12-18 08:10
 
 ## Releases
 
@@ -72,6 +72,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-17 09:32 | A sketch with contradicting sizes no longer freezes the app, and opening a file no longer shows unsaved changes |
 | 2026-12-17 13:17 | Offset and mirror in sketches, extrude up to a face, and a search for tools |
 | 2026-12-17 15:08 | Patterns in sketches, dragging that keeps sizes and copies together, and one clean face on joined blocks |
+| 2026-12-18 08:10 | Stored format for the remaining tools: move, rotate, scale, rib, draft, thicken and surface, ellipse, text and copied edges, DXF and SVG source, and slider steps (contract only) |
 
 ## Features
 
@@ -179,6 +180,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 3MF export | live | R5 | |
 | STEP and STL import | built | R5 | |
 | GLB and OBJ export | built | R9 | |
+| Stored format for the remaining tools (P8-00) | built | R4 to R9 | Contract only: step kinds, sketch entities and DXF and SVG source (ADR-015). No buttons or geometry yet |
 | Version history | planned | R9 | |
 
 ### AI assistant

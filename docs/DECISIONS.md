@@ -198,3 +198,39 @@ Full audit: `RESEARCH/LICENCE_AUDIT.md`.
 - Imported files are not in the document. It holds a name, a size and a SHA-256 hash. The bytes live once in a blob store in the browser; an exported project file carries them in a section of its own, up to 50 MB.
 
 **Why:** one change for all kinds lets several agents build side by side, and autosave never rewrites megabytes.
+
+## ADR-015: the stored form of the remaining tools (P8-00)
+
+**Date:** 2026-12-18. **Status:** accepted, as the contract for the feature missions. The additions were approved by the user on 2026-12-17 (see ADR-014). Code: `packages/document/src/schema/types.ts`, `schema/kinds/`, `regen/kinds/`.
+
+**Decision:** the format gains seven step kinds, three sketch entity kinds, one optional sketch field for DXF and SVG, and one optional parameter field. The schema version stays 1, and a file saved before P8-00 saves back to the same bytes (ADR-014).
+
+**Step kinds.** Each is in the feature list, validated on load and on edit, and built by its own regen file, which fails with NOT_BUILT_YET until its mission lands. Every size is an expression with a unit (ADR-004).
+- `move`: `target` (body), `offset` ({x, y, z}: lengths, any sign), `copy` (yes or no). Writes `target`. With `copy`, creates a body with this feature's id and leaves the original.
+- `rotate`: `target`, `axis` (AxisRef: origin X, Y or Z, an edge, or a cylinder), `angle` (angle, any sign), `copy`. Same body rules as `move`.
+- `scale`: `target`, `factor` (plain number above zero), `copy`. Uniform, about the model origin. Same body rules.
+- `rib`: `target` (body joined to), `sketchId`, `curves` (ordered open chain of sketch curve ids, at least one), `thickness` (length above zero), `placement` (`centred`, `oneSide` or `otherSide`), `depth` (length above zero), `flip`. Writes `target`.
+- `draft`: `target`, `faces` (face TopoRefs, at least one), `pull` (AxisRef), `neutral` (PlaneRef), `angle` (angle above zero). Writes `target`.
+- `thicken`: `target`, `faces` (face TopoRefs, at least one), `thickness` (length above zero), `direction` (`outward` or `inward`). Writes `target`. Works on a solid's faces or a sheet body's.
+- `surface`: `sketchId`, `curves` (ordered chain, open or closed, at least one), `depth` (length above zero), `flip`. Creates a sheet body with this feature's id. Further surface tools are later additive kinds.
+
+**Sketch entities.** These sit in `SketchFeature.extraEntities`, not in `entities`, so the solver and sketch-editor contracts are unchanged:
+- `ellipse`: `center` (point of the sketch), `majorRadius`, `minorRadius` (mm, above zero; the minor at most the major), `rotation` (radians), `construction`.
+- `text`: `anchor` (point), `value` (one line, 1 to 200 characters), `height` (mm, above zero), `font` (name, up to 64 characters), `rotation` (radians). Outlines are made by the kernel, never stored.
+- `projectedEdge` (copied edge): `source` (TopoRef, type edge), `start` and `end` (points of the sketch; the same point for a closed edge), `construction`. The curve is read from the body on each build, never stored.
+- `spline` already existed and is unchanged. It is now checked: at least two different control points.
+- A sketch holding any `extraEntities` fails with NOT_BUILT_YET, naming the first one ("Ellipse in "<sketch>" is not built yet."). Nothing is dropped silently.
+
+**DXF and SVG import.** A 2D import makes an ordinary sketch, and the sketch's curves are stored as entities. The file is recorded as `SketchFeature.importedFrom`: name, format (`dxf` or `svg`), units, SHA-256, size, and `storage: 'blob'`. It has the same rules as a body import (ADR-014): the bytes live in the blob store, never in the document. Body imports stay `step`, `stl` and `3mf`.
+
+**Design variants.** No new kind. The v1 format already holds them: `configurations` (parameter and suppression overrides) and `activeConfigurationId`. Sliders need one new field: `Parameter.step` (canonical units, above zero, optional). Limits already exist as `min` and `max`.
+
+**Rules for the feature missions:**
+1. A kind's mission replaces only its own `regen/kinds/<kind>.ts`, its tests, and (only if a rule changes) its `schema/kinds/<kind>.ts`. Changes are additive: no existing field changes its meaning.
+2. The `copy` flag decides the body facts: `writes` is `target` unless `copy`, and `creates` is `copy`. Do not override them in the regenerator.
+3. Faces and edges are TopoRefs by provenance name. A missing one is reported and never replaced by another face or edge (ADR-012).
+4. Building a sketch entity kind means a contract change first: the sketch model, the solver mapping and the sketch editor must carry it. Until then the sketch fails with NOT_BUILT_YET, as above.
+
+**Why:** the user approved the list as "step kinds". Ellipse, text and copied edges are sketch entities, though. Putting them in the feature list would split one sketch across features, and putting them in the sketch's union would break the sketch editor's type, which has its own copy of the union. The side list keeps the format additive and the build green. The cost is that `extraEntities` is a second list until the sketch contract merges it.
+
+**Open:** an older build ignores `extraEntities` and `importedFrom` silently, because it has no code for them. ADR-014's "keeps them unread and says so" applies to step kinds, which an older build already wraps as unknown, but not yet to sketch entities. The first build that writes `extraEntities` should refuse older builds in a way they can show, or the sketch contract mission should decide how.

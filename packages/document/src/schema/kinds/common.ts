@@ -162,3 +162,21 @@ export function profilesProblems(v: unknown, what: string, min: number): Problem
   }
   return out;
 }
+
+/** P8-00. A list of face references, at least one, each one a face (its type is checked, not its geometry). */
+export function faceRefsProblem(v: unknown, what: string): string | null {
+  const list = listProblem(v, what, 1);
+  if (list) return list;
+  const arr = v as unknown[];
+  for (let i = 0; i < arr.length; i++) {
+    const bad = topoRefProblem(arr[i], `${what}, entry ${i + 1}`);
+    if (bad) return bad;
+    if ((arr[i] as { type?: unknown }).type !== 'face') return `${what} must hold only faces, and entry ${i + 1} is not a face.`;
+  }
+  return null;
+}
+
+/** P8-00. The sketch and the ordered curves of a rib or a surface: the sketch is named, and the curves are a list of named ids. */
+export function sketchCurvesProblems(sketchId: unknown, curves: unknown, what: string): Problems {
+  return compact([idProblem(sketchId, `The sketch of the ${what}`), idListProblem(curves, `The ${what} curves`, 1)]);
+}

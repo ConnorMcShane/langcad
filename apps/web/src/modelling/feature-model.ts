@@ -47,6 +47,13 @@ export function featureKindLabel(kind: RowKind): string {
     case 'helix':
     case 'thread':
     case 'import':
+    case 'move':
+    case 'rotate':
+    case 'scale':
+    case 'rib':
+    case 'draft':
+    case 'thicken':
+    case 'surface':
       return KIND_LABELS[kind];
     case 'unknown':
       return 'Feature';

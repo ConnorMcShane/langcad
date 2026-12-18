@@ -26,6 +26,8 @@ export interface Parameter {
   /** Limits in canonical units (mm, rad, or a plain number). */
   readonly min?: number;
   readonly max?: number;
+  /** P8-00. The slider step, in canonical units. Absent: no step. Only sliders read it; a value is never rounded by it. */
+  readonly step?: number;
   readonly comment?: string;
   readonly scope: { readonly kind: 'global' } | { readonly kind: 'feature'; readonly featureId: Id };
 }
@@ -71,7 +73,24 @@ export type SketchEntity =
   | { readonly id: Id; readonly kind: 'circle'; readonly center: Id; readonly radius: number; readonly construction?: boolean }
   /** Counter-clockwise from start to end around center. */
   | { readonly id: Id; readonly kind: 'arc'; readonly center: Id; readonly start: Id; readonly end: Id; readonly construction?: boolean }
+  /** Through its control points, in order (at least two, all different). */
   | { readonly id: Id; readonly kind: 'spline'; readonly controlPoints: readonly Id[]; readonly construction?: boolean };
+
+/**
+ * P8-00. Sketch entities of the kinds added in P8-00, held in SketchFeature.extraEntities. Points they refer to are points
+ * of the same sketch (in `entities`).
+ */
+export type ExtraSketchEntity =
+  /** An ellipse about `center`. The radii are in mm; `rotation` turns the major axis (radians, from the sketch x axis). */
+  | { readonly id: Id; readonly kind: 'ellipse'; readonly center: Id; readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number; readonly construction?: boolean }
+  /** Text drawn from `anchor`. `height` is the cap height in mm; `font` is a font name; `rotation` is in radians. Outlines are made by the kernel, never stored. */
+  | { readonly id: Id; readonly kind: 'text'; readonly anchor: Id; readonly value: string; readonly height: number; readonly font: string; readonly rotation: number }
+  /**
+   * An edge of a body, copied into the sketch. The curve is read from `source` each time the sketch is built, so it follows
+   * the body and is never stored. `start` and `end` are points of this sketch the copy keeps on its ends (one point for a
+   * closed edge). A missing `source` is reported, never replaced by another edge (ADR-012).
+   */
+  | { readonly id: Id; readonly kind: 'projectedEdge'; readonly source: TopoRef; readonly start: Id; readonly end: Id; readonly construction?: boolean };
 
 /** The 18 constraint kinds required by spec 6.3. Dimensional constraints hold an expression. */
 export type SketchConstraintKind =
@@ -175,6 +194,17 @@ export interface SketchFeature extends FeatureBase {
   readonly plane: PlaneRef;
   readonly entities: readonly SketchEntity[];
   readonly constraints: readonly SketchConstraint[];
+  /**
+   * P8-00, optional. Entities of the kinds P8-00 adds (ellipse, text, copied edge). They are kept in this list, not in
+   * `entities`, until the sketch model holds them there (a contract change for the solver and the sketch editor). A sketch
+   * that holds any of them fails to regenerate with NOT_BUILT_YET, so they are never silently ignored.
+   */
+  readonly extraEntities?: readonly ExtraSketchEntity[];
+  /**
+   * P8-00, optional. Where a DXF or SVG import put this sketch's curves. put this sketch's curves. The curves themselves are stored as entities;
+   * the file is kept only as a blob reference, as for a body import (ADR-014).
+   */
+  readonly importedFrom?: SketchImportSource;
 }
 
 /**
@@ -445,10 +475,96 @@ export interface ImportSource {
   readonly storage: 'blob';
 }
 
+/** P8-00. The formats a 2D import can come from. They make a sketch, never a body (see SketchFeature.importedFrom). */
+export type SketchImportFormat = 'dxf' | 'svg';
+
+/** P8-00. Where a DXF or SVG import came from: the same reference as a body import, with a 2D format. */
+export interface SketchImportSource extends Omit<ImportSource, 'format'> {
+  readonly format: SketchImportFormat;
+}
+
 /** An imported body. STEP gives a solid; STL and 3MF give a mesh body (measure and display; no booleans). */
 export interface ImportFeature extends FeatureBase {
   readonly kind: 'import';
   readonly source: ImportSource;
+}
+
+// ---------- P8-00: step kinds for the remaining tools (additive; schema version unchanged) ----------
+// Each kind has a file in schema/kinds (validation, default name, body facts) and one in regen/kinds (a stub until built).
+// A `copy` flag on a move, rotate or scale makes the moved body a new body with this feature's id; the original is left.
+
+/** Moves a body by a vector in model space (mm). Each component may be negative or zero. */
+export interface MoveFeature extends FeatureBase {
+  readonly kind: 'move';
+  readonly target: Id;
+  readonly offset: { readonly x: ScalarInput; readonly y: ScalarInput; readonly z: ScalarInput };
+  readonly copy: boolean;
+}
+
+/** Rotates a body by `angle` (any sign) about `axis`: an origin axis, a straight edge's direction, or a cylinder's axis. */
+export interface RotateFeature extends FeatureBase {
+  readonly kind: 'rotate';
+  readonly target: Id;
+  readonly axis: AxisRef;
+  readonly angle: ScalarInput;
+  readonly copy: boolean;
+}
+
+/** Scales a body uniformly by `factor` (a plain number above zero) about the model origin. */
+export interface ScaleFeature extends FeatureBase {
+  readonly kind: 'scale';
+  readonly target: Id;
+  readonly factor: ScalarInput;
+  readonly copy: boolean;
+}
+
+/**
+ * A rib: an open chain of sketch curves (`curves`, in order, on `sketchId`) thickened by `thickness` across the curve,
+ * on the side `placement` names, and extended `depth` along the sketch normal (`flip` reverses it). It joins `target`.
+ */
+export interface RibFeature extends FeatureBase {
+  readonly kind: 'rib';
+  readonly target: Id;
+  readonly sketchId: Id;
+  readonly curves: readonly Id[];
+  readonly thickness: ScalarInput;
+  readonly placement: 'centred' | 'oneSide' | 'otherSide';
+  readonly depth: ScalarInput;
+  readonly flip: boolean;
+}
+
+/**
+ * Drafts `faces` of `target`: each is tilted by `angle` about the `pull` direction. Faces stay still where they meet the
+ * `neutral` plane. The faces are face references, never positions.
+ */
+export interface DraftFeature extends FeatureBase {
+  readonly kind: 'draft';
+  readonly target: Id;
+  readonly faces: readonly TopoRef[];
+  readonly pull: AxisRef;
+  readonly neutral: PlaneRef;
+  readonly angle: ScalarInput;
+}
+
+/** Thickens `faces` of `target` (a solid's faces, or a sheet body's) by `thickness`, outward or inward from the surface. */
+export interface ThickenFeature extends FeatureBase {
+  readonly kind: 'thicken';
+  readonly target: Id;
+  readonly faces: readonly TopoRef[];
+  readonly thickness: ScalarInput;
+  readonly direction: 'outward' | 'inward';
+}
+
+/**
+ * A surface tool: an open or closed chain of sketch curves (`curves` on `sketchId`) extruded `depth` along the sketch
+ * normal into a sheet body with this feature's id. Other surface tools are later additive kinds (see ADR-015).
+ */
+export interface SurfaceFeature extends FeatureBase {
+  readonly kind: 'surface';
+  readonly sketchId: Id;
+  readonly curves: readonly Id[];
+  readonly depth: ScalarInput;
+  readonly flip: boolean;
 }
 
 /**
@@ -479,6 +595,13 @@ export type Feature =
   | HelixFeature
   | ThreadFeature
   | ImportFeature
+  | MoveFeature
+  | RotateFeature
+  | ScaleFeature
+  | RibFeature
+  | DraftFeature
+  | ThickenFeature
+  | SurfaceFeature
   | UnknownFeature;
 
 export type FeatureKind = Feature['kind'];
