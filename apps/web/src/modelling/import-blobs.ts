@@ -9,6 +9,12 @@ export interface ImportInput {
   readonly bytes: Uint8Array;
 }
 
+/** One DXF or SVG file to import as a sketch (P8-05): its name, and its bytes. The format is read from the name. */
+export interface SketchFileInput {
+  readonly fileName: string;
+  readonly bytes: Uint8Array;
+}
+
 export interface ImportBlobStore {
   /** Keeps the bytes once and returns their SHA-256. Throws, with a message in words, when they cannot be kept. */
   store(bytes: Uint8Array): Promise<string>;

@@ -4,7 +4,8 @@
 import { createStore } from 'zustand/vanilla';
 import type { ImportUnits } from '@cad/kernel';
 import { inspectImportFile, modelling } from '../modelling/runtime';
-import { checkImportFile, submitImport, type ImportTarget } from './import-flow';
+import { sketchFormatOf } from '@cad/document';
+import { checkImportFile, submitImport, submitSketchImport, type ImportTarget } from './import-flow';
 
 /** An STL file waiting for its units. Only STL asks: STEP and 3MF carry their own. */
 export interface PendingStl {
@@ -15,7 +16,7 @@ export interface PendingStl {
 
 export interface ImportUi {
   readonly pending: PendingStl | null;
-  /** A refusal or failure, in words, until the user dismisses it. */
+  /** A refusal, a failure, or the summary of a sketch import, in words, until the user dismisses it. */
   readonly notice: string | null;
   /** True while a file is read and added to the model. */
   readonly busy: boolean;
@@ -27,6 +28,9 @@ const patch = (p: Partial<ImportUi>) => importUi.setState(p);
 
 /** The target of the file input's next pick: add a new Import, or replace one. */
 let pickTarget: ImportTarget = { kind: 'add' };
+
+/** The size the document layer refuses above (P8-05). Checked here before the bytes are read; the layer checks it again. */
+const MAX_SKETCH_BYTES = 5 * 1024 * 1024;
 
 const deps = {
   modelling,
@@ -46,8 +50,12 @@ async function run(target: ImportTarget, file: { fileName: string; format: 'step
   }
 }
 
-/** Takes one file from the picker or the drop target. STL is held until its units are chosen. */
+/** Takes one file from the picker or the drop target. STL is held until its units are chosen. DXF and SVG make a sketch. */
 export async function importPicked(file: File, target: ImportTarget): Promise<void> {
+  if (sketchFormatOf(file.name) !== undefined) {
+    await importSketchPicked(file, target);
+    return;
+  }
   const checked = checkImportFile(file.name, file.size);
   if (!checked.ok) {
     patch({ notice: checked.message });
@@ -65,6 +73,28 @@ export async function importPicked(file: File, target: ImportTarget): Promise<vo
     return;
   }
   await run(target, { fileName: file.name, format: checked.format, bytes });
+}
+
+/** A DXF or SVG file, added as a sketch. It cannot replace a body, so a replace is refused in words. */
+async function importSketchPicked(file: File, target: ImportTarget): Promise<void> {
+  if (target.kind === 'replace') {
+    patch({ notice: `${file.name} makes a sketch, so it cannot replace an import. Add it as a new sketch instead.` });
+    return;
+  }
+  if (file.size > MAX_SKETCH_BYTES) {
+    patch({ notice: `${file.name} is over the 5 MB limit for a DXF or SVG file.` });
+    return;
+  }
+  patch({ busy: true, notice: null });
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const result = await submitSketchImport(deps, { fileName: file.name, bytes });
+    patch({ notice: result.message });
+  } catch {
+    patch({ notice: `${file.name} could not be read from disk.` });
+  } finally {
+    patch({ busy: false });
+  }
 }
 
 /** The STL units the user chose: the pending file is imported in them. */

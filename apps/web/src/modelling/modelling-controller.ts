@@ -42,6 +42,7 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { ThreadDrawing } from '@cad/document';
+import { IMPORT_PLANE, parseSketchFile, reportOf, sketchFeatureFromImport, type SketchImportReport } from '@cad/document';
 import type { TopoPick } from '../model/selection';
 import {
   plainReason,
@@ -99,7 +100,7 @@ import {
 } from '@cad/document';
 import type { ImportProgress } from '@cad/kernel';
 import type { BodyCatalogStore } from '../viewport/body-catalog';
-import type { ImportBlobStore, ImportInput } from './import-blobs';
+import type { ImportBlobStore, ImportInput, SketchFileInput } from './import-blobs';
 import { buildDisplayMesh } from './display-mesh-builder';
 import { formatMm, parseLengthMm } from './length-input';
 import { plainFailure } from './feature-model';
@@ -125,6 +126,9 @@ export interface ModellingError {
 
 /** The result of a feature or parameter operation. A refusal carries the reason in words. */
 export type OpResult = { readonly ok: true } | { readonly ok: false; readonly message: string; readonly code: string };
+
+/** The result of a DXF or SVG import: what was read and what was skipped, or the refusal in words (P8-05). */
+export type SketchImportResult = { readonly ok: true; readonly report: SketchImportReport } | { readonly ok: false; readonly message: string; readonly code: string };
 
 /** A body the viewport shows: its revision and how many keyed positions it has. */
 export interface PublishedBody {
@@ -276,6 +280,12 @@ export interface ModellingController {
   addImport(input: ImportInput, index?: number): Promise<OpResult>;
   /** Points an Import feature at another file (its features are rebuilt from the new file). */
   replaceImport(featureId: Id, input: ImportInput): Promise<OpResult>;
+  /**
+   * Adds a sketch made from a DXF or SVG file (P8-05): its lines, arcs and circles are sketch entities on `plane` (the XY
+   * plane by default), and the file is kept in the file store. One undo step. Refused in words when the file cannot be read;
+   * the report says what was read, and what was skipped.
+   */
+  importSketch(input: SketchFileInput, plane?: PlaneRef, index?: number): Promise<SketchImportResult>;
   /** Puts a sketch on another plane: an origin plane, or a flat face of a body (P3-07b). One undo step. Refused in words otherwise. */
   changeSketchPlane(sketchId: Id, plane: PlaneRef): Promise<OpResult>;
   setSuppressed(featureId: Id, suppressed: boolean): Promise<OpResult>;
@@ -673,6 +683,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
 
   const newParameterId = (): Id => `p_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
   const newImportFeatureId = (): Id => `imp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  const newSketchImportId = (): Id => `imp2d_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
   /** Refusals that need no store: a disposed model, no file store, an empty file, or a file over the limit. */
   const importRefusal = (input: ImportInput): OpResult | null => {
@@ -900,6 +911,22 @@ export function createModellingController(options: ModellingOptions): ModellingC
       const stored = await storeImport(input);
       if (!('sha256' in stored)) return stored;
       return op(`Replace ${input.fileName}`, (doc) => replaceImportFile(doc, featureId, stored));
+    },
+
+    async importSketch(input, plane = IMPORT_PLANE, index) {
+      if (disposed) return { ok: false, code: 'DISPOSED', message: 'The model is closed.' };
+      if (!blobStore) return { ok: false, code: 'UNAVAILABLE', message: 'Files cannot be kept in this browser, so they cannot be imported.' };
+      const read = parseSketchFile(input.fileName, input.bytes);
+      if (!read.ok) return { ok: false, code: read.code === 'TOO_LARGE' ? 'IMPORT_TOO_LARGE' : 'IMPORT_FAILED', message: read.message };
+      let sha256: string;
+      try {
+        sha256 = await blobStore.store(input.bytes);
+      } catch (err) {
+        return { ok: false, code: 'STORE_FAILED', message: err instanceof Error ? err.message : 'The file could not be stored.' };
+      }
+      const feature = sketchFeatureFromImport(newSketchImportId(), read.parsed, { sha256, bytes: input.bytes.byteLength }, plane);
+      const r = await op(`Import ${read.parsed.fileName}`, (doc) => addFeature(doc, feature, index));
+      return r.ok ? { ok: true, report: reportOf(read.parsed) } : r;
     },
 
     async changeSketchPlane(sketchId, plane) {
@@ -1149,6 +1176,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
     'redo',
     'beginInput',
     'addImport',
+    'importSketch',
   ] as const;
   const fields = controller as unknown as Record<(typeof CHANGES)[number], (...args: unknown[]) => Promise<unknown>>;
   for (const name of CHANGES) {

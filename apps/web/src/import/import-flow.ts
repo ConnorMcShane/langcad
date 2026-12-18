@@ -2,13 +2,13 @@
 // modelling controller as an Import feature (or to replace one). Dependencies are passed in, so the flow is tested
 // without the kernel or the browser.
 
-import { MAX_EXPORT_BLOB_BYTES } from '@cad/document';
+import { MAX_EXPORT_BLOB_BYTES, type SketchImportReport } from '@cad/document';
 import type { ImportFormat, ImportUnits } from '@cad/kernel';
-import type { ImportInput } from '../modelling/import-blobs';
-import type { OpResult } from '../modelling/modelling-controller';
+import type { ImportInput, SketchFileInput } from '../modelling/import-blobs';
+import type { OpResult, SketchImportResult } from '../modelling/modelling-controller';
 
-/** What the file input and the drop target accept. */
-export const IMPORT_ACCEPT = '.step,.stp,.stl,.3mf';
+/** What the file input and the drop target accept: bodies (STEP, STL, 3MF) and sketches (DXF, SVG, P8-05). */
+export const IMPORT_ACCEPT = '.step,.stp,.stl,.3mf,.dxf,.svg';
 
 /** Units an STL file can be read in. STEP carries its own; 3MF declares its unit in the file. */
 export const STL_UNIT_CHOICES: readonly { readonly value: ImportUnits; readonly label: string }[] = [
@@ -73,4 +73,28 @@ export async function submitImport(
   }
   const input: ImportInput = { fileName: file.fileName, format: file.format, units: chosen, bytes: file.bytes };
   return target.kind === 'add' ? deps.modelling.addImport(input) : deps.modelling.replaceImport(target.featureId, input);
+}
+
+export interface SketchImportFlowDeps {
+  readonly modelling: { importSketch(input: SketchFileInput): Promise<SketchImportResult> };
+}
+
+/** The message the user sees for a sketch import: what was read, what was skipped, and the units the file was read in. */
+export function sketchImportSummary(report: SketchImportReport): string {
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  let text = `Imported ${report.fileName} as a sketch: ${count(report.lines, 'line')}, ${count(report.arcs, 'arc')}, ${count(report.circles, 'circle')}.`;
+  if (report.skipped.length > 0) text += ` Not read: ${report.skipped.map((s) => `${s.what} (${s.count})`).join(', ')}.`;
+  const units = report.notes[0];
+  if (units) text += ` ${units}`;
+  return text;
+}
+
+/**
+ * Adds a DXF or SVG file as a sketch. Returns the message to show: the summary of what was read, or the refusal in words.
+ * A sketch is never a replacement for a body, so the caller refuses a replace before it gets here.
+ */
+export async function submitSketchImport(deps: SketchImportFlowDeps, file: SketchFileInput): Promise<{ readonly ok: boolean; readonly message: string }> {
+  const result = await deps.modelling.importSketch(file);
+  if (!result.ok) return { ok: false, message: result.message };
+  return { ok: true, message: sketchImportSummary(result.report) };
 }
