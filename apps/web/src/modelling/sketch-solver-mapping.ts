@@ -44,6 +44,8 @@ function entityToSolver(e: SolverEntity): SketchEntity {
       return { id: e.id, kind: 'arc', center: e.center, start: e.start, end: e.end, ...construction };
     case 'spline':
       return { id: e.id, kind: 'spline', controlPoints: [...e.controlPoints], ...construction };
+    case 'ellipse':
+      return { id: e.id, kind: 'ellipse', center: e.center, majorRadius: e.majorRadius, minorRadius: e.minorRadius, rotation: e.rotation, ...construction };
   }
   // A kind from a newer document: refused by name.
   throw sketchUnsupported(`${(e as { kind: string }).kind} entities are not supported by the sketch solver`);
@@ -195,12 +197,19 @@ export function fromSolverResult(res: SolverResult, request: SolveRequest): Solv
     if (!entityIds.has(id)) throw unknownId('radius', id);
     radii[id] = r;
   }
+  // P8-07. The solved shape of each ellipse. Its centre is in `points`.
+  const ellipses: Record<string, { majorRadius: number; minorRadius: number; rotation: number }> = {};
+  for (const [id, shape] of Object.entries(res.ellipses)) {
+    if (!entityIds.has(id)) throw unknownId('ellipse', id);
+    ellipses[id] = { majorRadius: shape.majorRadius, minorRadius: shape.minorRadius, rotation: shape.rotation };
+  }
 
   const out: SolveResult = {
     status,
     dof: status === 'conflicting' || status === 'failed' ? -1 : (res.dof ?? -1),
     points,
     radii,
+    ellipses,
     redundant: res.redundant.map(checkConstraint),
     conflicting: status === 'conflicting' ? res.conflicting.map(checkConstraint) : [],
     diagnostics,

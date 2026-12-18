@@ -53,6 +53,9 @@ export function fullDofOf(e: SketchEntity): number {
       return 5;
     case 'spline':
       return 2 * e.controlPoints.length;
+    case 'ellipse':
+      // The centre (2), and the major radius, minor radius and rotation (3). Constraints on an ellipse are out of scope (P8-07).
+      return 5;
   }
 }
 

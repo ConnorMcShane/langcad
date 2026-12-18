@@ -93,7 +93,8 @@ describe('toSolverSketch: the request becomes the solver input, id for id', () =
   });
 
   it('an entity kind the solver cannot express is refused by name, not dropped', () => {
-    const request = { entities: [{ id: 'e', kind: 'ellipse' } as unknown as SolverEntity], constraints: [] };
+    // P8-07 maps ellipses; a text is still a kind the solver does not know, so it is the one refused here.
+    const request = { entities: [{ id: 'e', kind: 'text' } as unknown as SolverEntity], constraints: [] };
     let caught: unknown = null;
     try {
       toSolverSketch(request);
@@ -101,7 +102,7 @@ describe('toSolverSketch: the request becomes the solver input, id for id', () =
       caught = err;
     }
     expect(isSketchUnsupported(caught)).toBe(true);
-    expect((caught as { reason: string }).reason).toContain('ellipse');
+    expect((caught as { reason: string }).reason).toContain('text');
   });
 
   it('a constraint kind the solver cannot express is refused by name, not dropped', () => {
@@ -122,6 +123,7 @@ function answer(partial: Partial<SolverResult>): SolverResult {
   return {
     status: 'under',
     solved: true,
+    ellipses: {},
     dof: 2,
     consistent: true,
     redundant: [],

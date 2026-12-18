@@ -9,6 +9,7 @@ import { ArcCentreTool, ArcTangentTool, ArcThreePointTool } from './arcs';
 import { CentreRectangleTool, CornerRectangleTool } from './rectangles';
 import { RoundedRectangleTool } from './rounded-rectangles';
 import { CircleCentreTool, CircleThreePointTool } from './circles';
+import { EllipseTool } from './ellipse';
 import { ConstructionTool } from './construction';
 import { ConstraintTool } from './constraint';
 import { DimensionTool } from './dimension';
@@ -28,6 +29,7 @@ export type ToolGroupId =
   | 'line'
   | 'rectangle'
   | 'circle'
+  | 'ellipse'
   | 'arc'
   | 'polygon'
   | 'slot'
@@ -84,6 +86,7 @@ export const TOOL_GROUPS: readonly ToolGroupInfo[] = [
   { id: 'line', label: 'Line', section: 'draw' },
   { id: 'rectangle', label: 'Rectangle', section: 'draw' },
   { id: 'circle', label: 'Circle', section: 'draw' },
+  { id: 'ellipse', label: 'Ellipse', section: 'draw' },
   { id: 'arc', label: 'Arc', section: 'draw' },
   { id: 'polygon', label: 'Polygon', section: 'draw' },
   { id: 'slot', label: 'Slot', section: 'draw' },
@@ -106,6 +109,7 @@ export const TOOL_CATALOG: readonly ToolInfo[] = [
   { kind: 'rectangleCentre', keywords: ['box', 'square', 'rect', 'rectangle', 'centred'], method: 'centre', label: 'Centre rectangle', short: 'Centre', key: 'r', shift: true, shortcut: 'Shift+R', group: 'rectangle', help: 'Draw a rectangle from its centre. Type Width and Height.' },
   { kind: 'rectangleRounded', keywords: ['rounded', 'rounded rectangle', 'fillet', 'corner radius', 'round corners', 'filleted', 'radius'], method: 'rounded', label: 'Rounded rectangle', short: 'Rounded', key: 'b', shift: true, shortcut: 'Shift+B', group: 'rectangle', help: 'Draw a rectangle with rounded corners. Click two opposite corners, then set one radius for all four by moving the pointer or typing it. Type Width, Height and Radius for exact sizes.' },
   { kind: 'circleCentre', keywords: ['ring', 'round', 'disc', 'circle'], method: 'centre', label: 'Circle, centre point', short: 'Centre', key: 'c', shift: false, shortcut: 'C', group: 'circle', help: 'Draw a circle from its centre and radius. Type a radius for an exact size.' },
+  { kind: 'ellipse', keywords: ['oval', 'ellipse', 'elliptical', 'axis'], method: 'centre', label: 'Ellipse, centre and axes', short: 'Ellipse', shift: false, group: 'ellipse', help: 'Draw an ellipse: click the centre, the end of the major axis, then a point that sets the minor radius across that axis. Constraints on an ellipse are not available yet.' },
   { kind: 'circleThreePoint', keywords: ['ring', 'round', 'through', 'circle'], method: '3 points', label: 'Circle, three points', short: '3 points', key: 'c', shift: true, shortcut: 'Shift+C', group: 'circle', help: 'Draw a circle through three points.' },
   { kind: 'arcThreePoint', keywords: ['curve', 'bow', 'arc'], method: '3 points', label: 'Arc, three points', short: '3 points', key: 'a', shift: false, shortcut: 'A', group: 'arc', help: 'Draw an arc from its start, its end and a point it passes through.' },
   { kind: 'arcCentre', keywords: ['curve', 'bow', 'arc'], method: 'centre', label: 'Arc, centre point', short: 'Centre', key: 'a', shift: true, shortcut: 'Shift+A', group: 'arc', help: 'Draw an arc from its centre, start and end (counter-clockwise).' },
@@ -199,6 +203,8 @@ export function createTool(kind: ToolKind, ctx: ToolContext): SketchTool {
       return new CircleCentreTool(ctx);
     case 'circleThreePoint':
       return new CircleThreePointTool(ctx);
+    case 'ellipse':
+      return new EllipseTool(ctx);
     case 'arcThreePoint':
       return new ArcThreePointTool(ctx);
     case 'arcCentre':

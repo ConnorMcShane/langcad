@@ -44,14 +44,14 @@ async function failure(fn: () => Promise<unknown>): Promise<KernelError> {
 describe('an ellipse extrudes to pi a b h', () => {
   it('a solid ellipse of 12 and 5 mm radii, 10 mm tall: volume pi * 12 * 5 * 10', async () => {
     const k = await KernelSession.create();
-    const before = k.liveHandles;
+    const before = k.stats().liveHandles;
     const profile: PlanarProfile = { frame: frameXY, outer: ellipse(12, 5) };
     const face = await k.run({ op: 'profileFace', profile } as never, []);
     const body = await k.run({ op: 'extrude', mode: { kind: 'oneSide', distance: 10 } } as never, [face.shape]);
     close(k.properties(body.shape).volume, Math.PI * 12 * 5 * 10);
     await k.release(face.shape);
     await k.release(body.shape);
-    expect(k.liveHandles).toBe(before);
+    expect(k.stats().liveHandles).toBe(before);
   });
 
   it('a rotated ellipse: the bounding box turns with the major axis (rotation pi/2 swaps x and y extents)', async () => {

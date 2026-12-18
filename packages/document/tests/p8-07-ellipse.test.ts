@@ -163,11 +163,13 @@ describe('ellipse regeneration', () => {
     const good = await regen.regenerate(sampleDocument(), { generation: 1 });
     // el2 reaches from x = 8 to x = 14, so it crosses el1 (which reaches x = 12) and is not inside it.
     const second = { id: 'el2', kind: 'ellipse' as const, center: 'cp2', majorRadius: 3, minorRadius: 1, rotation: 0 };
-    const crossing = sketchWithEllipse([ellipseEntity, second]);
-    crossing.entities = [...crossing.entities, { id: 'cp2', kind: 'point', x: 11, y: 0 }];
+    const crossing: SketchFeature = {
+      ...sketchWithEllipse([ellipseEntity, second]),
+      entities: [{ id: 'cp', kind: 'point', x: 0, y: 0 }, { id: 'cp2', kind: 'point', x: 11, y: 0 }],
+    };
     const bad = await regen.regenerate(withFeatures(crossing, extrudeOf('es', ['el1'])), { generation: 2 });
     expect(bad.current.features.get('x1')).toMatchObject({ state: 'error', code: 'ELLIPSE_CROSSING' });
-    expect(bad.current.features.get('x1')!.message).toMatch(/'el1' and 'el2' cross or touch/);
+    expect((bad.current.features.get('x1') as { message?: string }).message).toMatch(/'el1' and 'el2' cross or touch/);
     expect(bad.viewport?.generation).toBe(1);
     expect(good.current.status).toBe('ok');
   });

@@ -5,6 +5,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Id } from '../sketch/model/types';
 import type { ModellingState } from '../modelling/modelling-controller';
 import { buildDisplaySketch, type DisplaySketch, type DisplayRegion } from './finished-sketch';
+import { editorEntitiesOf } from '../modelling/sketch-parts';
 import type { CurveTarget } from './curve-pick';
 
 /** A region of a sketch chosen for a feature. Keys are the document's region keys. */
@@ -99,6 +100,8 @@ export function regionOf(sketch: DisplaySketch, key: string): DisplayRegion | un
 interface Cached {
   readonly output: object;
   readonly entities: object;
+  /** The stored extra entities (P8-07 ellipses) the display was built from; undefined when there are none. */
+  readonly extra: object | undefined;
   readonly display: DisplaySketch;
 }
 
@@ -127,12 +130,13 @@ export function followModelling(
       if (!output) continue;
       seen.add(f.id);
       const hit = cache.get(f.id);
-      if (hit && hit.output === output && hit.entities === f.entities) {
+      // P8-07: the display sees the sketch's ellipses too, so the cache is keyed on the extra entities as well.
+      if (hit && hit.output === output && hit.entities === f.entities && hit.extra === f.extraEntities) {
         sketches.push(hit.display);
         continue;
       }
-      const display = buildDisplaySketch({ sketchId: f.id, name: f.name, entities: f.entities, output });
-      cache.set(f.id, { output, entities: f.entities, display });
+      const display = buildDisplaySketch({ sketchId: f.id, name: f.name, entities: editorEntitiesOf(f), output });
+      cache.set(f.id, { output, entities: f.entities, extra: f.extraEntities, display });
       sketches.push(display);
     }
     for (const id of [...cache.keys()]) if (!seen.has(id)) cache.delete(id);
