@@ -153,6 +153,27 @@ describe('rotate: the step', () => {
     expect(r.ok && r.feature.kind === 'rotate' && r.feature.axis).toEqual(kept);
   });
 
+  it('a sketch line picked in the view is kept as the axis, and the document accepts it (P8-06)', () => {
+    const line: AxisRef = { kind: 'sketchLine', sketchId: 'sk1', lineId: 'l1' };
+    const r = buildRotate(rotate({ axis: null, keptAxis: line, angle: '90 deg' }), ctx());
+    if (!r.ok || r.feature.kind !== 'rotate') throw new Error('build failed');
+    expect(r.feature.axis).toEqual(line);
+    expect(r.feature.axis).toEqual({ kind: 'sketchLine', sketchId: 'sk1', lineId: 'l1' });
+    expect(Object.keys(r.feature.axis).sort()).toEqual(['kind', 'lineId', 'sketchId']);
+    expect(rotateSummary(rotate({ axis: null, keptAxis: line, angle: '90 deg' }), 'Block', 'the line of Sketch 1')).toBe(
+      'Turn Block by 90 deg about the line of Sketch 1.',
+    );
+  });
+
+  it('a stored sketch-line rotate reads back with its line kept, and no origin axis', () => {
+    const line: AxisRef = { kind: 'sketchLine', sketchId: 'sk1', lineId: 'l1' };
+    const r = buildRotate(rotate({ axis: null, keptAxis: line, angle: '15 deg' }), ctx('stored'));
+    if (!r.ok || r.feature.kind !== 'rotate') throw new Error('build failed');
+    const back = draftFromRotate(r.feature);
+    expect(back.axis).toBeNull();
+    expect(back.keptAxis).toEqual(line);
+  });
+
   it('the document accepts an origin-axis rotate with Copy', () => {
     const r = buildRotate(rotate({ axis: 'X', angle: '30 deg', copy: true }), ctx());
     if (!r.ok) throw new Error(r.message);

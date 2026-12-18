@@ -27,7 +27,7 @@ export interface RotateDraft {
   readonly target: Id | '';
   /** An origin axis, or null when the rotation keeps an edge or cylinder axis that was stored (see `keptAxis`). */
   readonly axis: TransformAxis | null;
-  /** The edge or cylinder axis of a stored rotate, kept when no origin axis is chosen. The dialog cannot pick a new one yet. */
+  /** The edge, cylinder or sketch-line axis of a stored rotate, kept when no origin axis is chosen. A sketch line is picked in the view (P8-06). */
   readonly keptAxis?: AxisRef;
   readonly angle: string;
   readonly copy: boolean;
@@ -162,9 +162,9 @@ export function moveSummary(d: MoveDraft, targetName: string): string {
   return `Move ${targetName} by ${d.x.trim() || '0 mm'}, ${d.y.trim() || '0 mm'} and ${d.z.trim() || '0 mm'} along X, Y and Z${copy}.`;
 }
 
-/** One line of what the rotate will do. */
-export function rotateSummary(d: RotateDraft, targetName: string): string {
-  const axis = d.axis !== null ? `the ${d.axis} axis` : 'the kept axis';
+/** One line of what the rotate will do. `lineWords` names a sketch line axis ("the line of Sketch 1"); other kept axes read "the kept axis". */
+export function rotateSummary(d: RotateDraft, targetName: string, lineWords?: string): string {
+  const axis = d.axis !== null ? `the ${d.axis} axis` : (lineWords ?? 'the kept axis');
   return `Turn ${targetName} by ${d.angle.trim() || '0 deg'} about ${axis}${d.copy ? ', as a copy' : ''}.`;
 }
 

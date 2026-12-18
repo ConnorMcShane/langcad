@@ -4,6 +4,7 @@
 
 import type { ModelDocument } from '@cad/document';
 import { ANGLE, DIMENSIONLESS, LENGTH, type Id } from '@cad/document';
+import { useCallback, useEffect, useState } from 'react';
 import {
   moveSummary,
   rotateSummary,
@@ -15,6 +16,8 @@ import {
   type TransformAxis,
 } from '../../modelling/transform-forms';
 import { checkScalar, envFromValues, type FieldErrors } from '../../modelling/feature-forms';
+import { useCurvePick } from '../../sketch-regions';
+import type { CurveTarget } from '../../sketch-regions/curve-pick';
 import { bodyName, FieldShell, ScalarField } from './fields';
 
 /** The parameter environment the expressions are read in (see feature-forms.ts). */
@@ -137,12 +140,51 @@ interface RotateProps {
 export function RotateFields({ draft, update, errors, env, doc, bodies }: RotateProps) {
   const name = draft.target === '' ? '' : bodyName(doc, draft.target);
   const choose = (axis: TransformAxis) => update({ axis, keptAxis: undefined });
+  // A straight line of a sketch as the axis (P8-06), picked in the view as the sweep path is. A click on a curve that is not a
+  // straight line, or on a helix, is refused in words and the pick goes on being off until the user asks again.
+  const [picking, setPicking] = useState(false);
+  const [pickRefusal, setPickRefusal] = useState<string | null>(null);
+  const onLinePick = useCallback(
+    (t: CurveTarget) => {
+      setPicking(false);
+      if (t.kind !== 'sketch') {
+        setPickRefusal('That is a helix. A rotate axis is a straight line of a sketch, or X, Y or Z.');
+        return;
+      }
+      const sketch = doc.features.find((f) => f.id === t.sketchId);
+      const entity = sketch && sketch.kind === 'sketch' ? sketch.entities.find((e) => e.id === t.curveId) : undefined;
+      if (!entity || entity.kind !== 'line') {
+        setPickRefusal('That curve is not a straight line. Pick a line of a sketch, or choose X, Y or Z.');
+        return;
+      }
+      setPickRefusal(null);
+      update({ axis: null, keptAxis: { kind: 'sketchLine', sketchId: t.sketchId, lineId: t.curveId } });
+    },
+    [doc, update],
+  );
+  useCurvePick(picking ? onLinePick : null);
+  // Escape stops the pick and keeps the dialog open. The listener runs first (capture), so the dialog does not close.
+  useEffect(() => {
+    if (!picking) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPicking(false);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [picking]);
+  const kept = draft.keptAxis;
+  const keptLine = kept?.kind === 'sketchLine' ? kept : undefined;
+  const keptSketch = keptLine ? doc.features.find((f) => f.id === keptLine.sketchId) : undefined;
+  const lineWords = keptLine ? `the line of ${keptSketch?.name ?? 'a sketch'}` : undefined;
   return (
     <>
       <BodyChoice doc={doc} bodies={bodies} target={draft.target} error={errors.target} onChoose={(id) => update({ target: id })} verb="Rotate" />
       <fieldset className="dialog-fieldset">
         <legend>Axis</legend>
-        <p className="field-hint">The axis runs through the model origin.</p>
+        <p className="field-hint">The axis runs through the model origin, or along a straight line drawn in a sketch.</p>
         <div className="view-toggle" role="radiogroup" aria-label="Rotation axis">
           {TRANSFORM_AXES.map((a) => (
             <label key={a} className={`view-choice ${draft.axis === a ? 'is-selected' : ''}`}>
@@ -151,7 +193,26 @@ export function RotateFields({ draft, update, errors, env, doc, bodies }: Rotate
             </label>
           ))}
         </div>
-        {draft.axis === null ? (
+        <div className="op-row">
+          <button type="button" className="btn btn-quiet" data-testid="pick-axis-line" aria-pressed={picking} onClick={() => { setPickRefusal(null); setPicking((p) => !p); }}>
+            {picking ? 'Stop picking' : 'Pick a line in the view'}
+          </button>
+        </div>
+        {picking ? (
+          <p className="field-hint" data-testid="pick-axis-hint">
+            Click a straight line of a sketch in the view. Its direction runs from its start to its end. Escape stops picking.
+          </p>
+        ) : null}
+        {pickRefusal ? (
+          <p className="field-error" role="alert" data-testid="pick-axis-error">
+            {pickRefusal}
+          </p>
+        ) : null}
+        {keptLine ? (
+          <p className="field-note" data-testid="rotate-kept-axis">
+            This rotation turns about {lineWords}, from its start to its end. Choose X, Y or Z, or pick another line, to change it.
+          </p>
+        ) : draft.axis === null ? (
           <p className="field-note" data-testid="rotate-kept-axis">
             This rotation keeps the edge or cylinder axis it was made with. Choose X, Y or Z to change it.
           </p>
@@ -168,7 +229,7 @@ export function RotateFields({ draft, update, errors, env, doc, bodies }: Rotate
         <p className="field-hint">A positive angle turns the body the right-hand way about the axis. Use a negative angle to turn the other way.</p>
       </fieldset>
       <CopyChoice copy={draft.copy} onChange={(v) => update({ copy: v })} />
-      <Summary text={name === '' ? 'Choose a body to see the result.' : checkScalar(draft.angle, ANGLE, env).ok ? rotateSummary(draft, name) : 'Enter an angle to see the result.'} />
+      <Summary text={name === '' ? 'Choose a body to see the result.' : checkScalar(draft.angle, ANGLE, env).ok ? rotateSummary(draft, name, lineWords) : 'Enter an angle to see the result.'} />
     </>
   );
 }

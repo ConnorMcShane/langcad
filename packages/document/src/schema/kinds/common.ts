@@ -130,8 +130,10 @@ export function axisProblem(v: unknown, what: string): string | null {
       return topoRefProblem(v.edge, `${what}: its edge`);
     case 'cylinder':
       return topoRefProblem(v.face, `${what}: its cylindrical face`);
+    case 'sketchLine':
+      return idProblem(v.sketchId, `${what}: its sketch`) ?? idProblem(v.lineId, `${what}: its line`);
     default:
-      return `${what} must be an origin axis, an edge or a cylinder.`;
+      return `${what} must be an origin axis, an edge, a cylinder or a sketch line.`;
   }
 }
 
