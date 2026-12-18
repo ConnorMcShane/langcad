@@ -13,6 +13,18 @@ export * from './edit/commands';
 export * from './edit/planes';
 export { addHole, addPattern, addMirror } from './edit/mechanical';
 export { newImportFeature, addImportFeature, replaceImportFile, type ImportSource } from './edit/import';
+export {
+  parseSketchFile,
+  sketchFeatureFromImport,
+  sketchFormatOf,
+  reportOf,
+  MAX_SKETCH_IMPORT_BYTES,
+  IMPORT_PLANE,
+  type ParsedSketchFile,
+  type SketchFileOutcome,
+  type SketchFileErrorCode,
+  type SketchImportReport,
+} from './import2d';
 export { ISO_METRIC_HOLES, ISO_METRIC_HOLE_SOURCES, isoMetricHole, type IsoMetricHole } from './data/iso-metric-holes';
 export {
   FIT_TOLERANCE_MM,

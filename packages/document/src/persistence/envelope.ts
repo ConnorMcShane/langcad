@@ -36,11 +36,15 @@ export interface ProjectEnvelope {
   readonly blobs?: readonly { readonly sha256: string; readonly bytes: string }[];
 }
 
-/** The SHA-256 of every file the document imports, each once, in document order. */
+/**
+ * The SHA-256 of every file the document imports, each once, in document order: a body import (an Import feature) or a
+ * DXF or SVG import (a sketch's importedFrom, P8-05). Both keep their bytes in the blob store, so both are carried.
+ */
 export function importSourceHashes(doc: ModelDocument): string[] {
   const out: string[] = [];
   for (const f of doc.features) {
-    if (f.kind === 'import' && !out.includes(f.source.sha256)) out.push(f.source.sha256);
+    const hash = f.kind === 'import' ? f.source.sha256 : f.kind === 'sketch' ? f.importedFrom?.sha256 : undefined;
+    if (hash !== undefined && !out.includes(hash)) out.push(hash);
   }
   return out;
 }

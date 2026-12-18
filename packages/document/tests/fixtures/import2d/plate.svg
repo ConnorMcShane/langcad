@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="50mm" viewBox="0 0 100 50">
+  <!-- A plate with a rounded corner, a circle, paths, and a few things this import does not read. -->
+  <defs>
+    <symbol id="tab"><rect width="5" height="5"/></symbol>
+  </defs>
+  <rect x="0" y="0" width="40" height="20" rx="4"/>
+  <g transform="translate(50 0)">
+    <circle cx="10" cy="10" r="5"/>
+    <path d="M 0 20 L 20 20 H 30 V 30 Z"/>
+  </g>
+  <polygon points="0,30 10,30 5,40"/>
+  <line x1="60" y1="0" x2="60" y2="20"/>
+  <path d="M 70 0 A 5 5 0 0 1 80 0"/>
+  <path d="M 90 0 C 90 10 100 10 100 0"/>
+  <ellipse cx="30" cy="40" rx="5" ry="3"/>
+  <text x="0" y="48">Label</text>
+  <use href="#tab" x="60" y="30"/>
+  <circle cx="0" cy="0" r="2" transform="scale(2 1)"/>
+</svg>
