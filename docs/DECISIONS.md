@@ -234,3 +234,15 @@ Full audit: `RESEARCH/LICENCE_AUDIT.md`.
 **Why:** the user approved the list as "step kinds". Ellipse, text and copied edges are sketch entities, though. Putting them in the feature list would split one sketch across features, and putting them in the sketch's union would break the sketch editor's type, which has its own copy of the union. The side list keeps the format additive and the build green. The cost is that `extraEntities` is a second list until the sketch contract merges it.
 
 **Open:** an older build ignores `extraEntities` and `importedFrom` silently, because it has no code for them. ADR-014's "keeps them unread and says so" applies to step kinds, which an older build already wraps as unknown, but not yet to sketch entities. The first build that writes `extraEntities` should refuse older builds in a way they can show, or the sketch contract mission should decide how.
+
+## Decisions of 2026-12-18
+
+The user's answers to the open items on the plan page (D1 to D4 and D6). Each line gives the user's words.
+
+- **Scale (was D1):** "Scale is uniform (factor 2 = 8x volume): yes."
+- **Ellipse, text and copied edges (was D2):** "Ellipse, text and copied edges stored as sketch items: yes."
+- **Rotate axis (was D3):** "X, Y and Z through the origin for now, but I want later to draw a line and use it from a sketch as the rotate axis." The sketch-line axis is planned as a row under Sketch shapes, release R5.
+- **Licence (was D4):** "The app's own licence: MIT." Recorded in the LICENSE file at the repo root.
+- **Commit credit (was D6):** "Commit credit: Haiku."
+
+D5 (the LGPL library must be replaceable at run time, ADR-007) stays open.
