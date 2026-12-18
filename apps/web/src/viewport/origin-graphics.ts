@@ -39,11 +39,11 @@ export type Highlight = 'idle' | 'hover' | 'selected';
 /** Highlight state keyed by selection key. Only reference keys are read here. */
 export type HighlightMap = Readonly<Record<string, Highlight | undefined>>;
 
-const ORIGIN_MARKER_RADIUS = 2.2;
-const ARROW_LENGTH = 6;
+const ORIGIN_MARKER_RADIUS = 1.5;
+const ARROW_LENGTH = 3;
 /** Scale of the origin marker during a sketch: small, so it does not cover the drawing. */
-const SKETCH_MARKER_SCALE = 0.4;
-const ARROW_RADIUS = 1.6;
+const SKETCH_MARKER_SCALE = 0.27;
+const ARROW_RADIUS = 0.8;
 const LABEL_OFFSET = 6;
 
 type AxisName = 'x' | 'y' | 'z';
