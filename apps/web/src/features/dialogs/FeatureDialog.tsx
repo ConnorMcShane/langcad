@@ -55,6 +55,11 @@ import { buildSplit, planeOfListRow, type SplitDraft } from '../../modelling/spl
 import { buildThread, diameterOfSubject, previewOf, type ThreadDraft } from '../../modelling/thread-forms';
 import { ThreadFields } from './ThreadFields';
 import { MoveFields, RotateFields, ScaleFields } from './TransformFields';
+import { ThickenFields, TiltFields } from './ThickenFields';
+import { RibFields, SurfaceFields } from './RibFields';
+import { offerRibFromList, offerSurfaceFromList, offerTiltFromList } from './sheet-offers';
+import { buildThicken, buildTilt, type ThickenDraft, type TiltDraft } from '../../modelling/thicken-draft-forms';
+import { buildRib, buildSurface, type RibDraft, type SurfaceDraft } from '../../modelling/rib-surface-forms';
 import { buildMove, buildRotate, buildScale, type MoveDraft, type RotateDraft, type ScaleDraft } from '../../modelling/transform-forms';
 import { SplitFields, splitPlaneName } from './SplitFields';
 import { HoleFields, type EngineIssue } from './HoleFields';
@@ -186,7 +191,7 @@ function threadDiameter(draft: ThreadDraft, picks: readonly TopoPick[], ctx: Bui
 /** The dialog that edits a stored feature: a pattern or a mirror is told apart by its spec. */
 function dialogKindOf(f: Feature): DialogKind {
   if (f.kind === 'pattern') return f.spec.type === 'mirror' ? 'mirror' : 'pattern';
-  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' || f.kind === 'helix' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'split' || f.kind === 'thread' || f.kind === 'move' || f.kind === 'rotate' || f.kind === 'scale') return f.kind;
+  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' || f.kind === 'helix' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'split' || f.kind === 'thread' || f.kind === 'move' || f.kind === 'rotate' || f.kind === 'scale' || f.kind === 'thicken' || f.kind === 'draft' || f.kind === 'rib' || f.kind === 'surface') return f.kind;
   return 'extrude';
 }
 
@@ -322,7 +327,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         setInput({ status: 'failed', message: res.message });
         return;
       }
-      const refs = original && 'openFaces' in original ? original.openFaces : original && 'edges' in original ? original.edges : [];
+      const refs = original && 'openFaces' in original ? original.openFaces : original && 'edges' in original ? original.edges : original && (original.kind === 'thicken' || original.kind === 'draft') ? original.faces : [];
       setInputIds(modelling.inputBodyIds());
       workspaceStore.getState().setDialogPicks(modelling.inputPicksFor(pick, refs));
       restoreStoredPicks(original, slots.setSlotPicks, setAxisKind);
@@ -768,6 +773,37 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
             <p className="field-note">Direction: inward. The wall grows into the solid.</p>
           </>
         ) : null}
+        {draft.kind === 'thicken' || draft.kind === 'draft' ? (
+          <PickList title="Faces" kind="face" picks={picks} error={attempted ? errors.faces : undefined} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
+        ) : null}
+        {draft.kind === 'thicken' ? (
+          <ThickenFields
+            draft={draft}
+            update={update as (p: Partial<ThickenDraft>) => void}
+            errors={attempted ? errors : {}}
+            env={env}
+            body={picks[0]?.bodyId ?? ''}
+            faceCount={picks.length}
+            doc={doc}
+          />
+        ) : null}
+        {draft.kind === 'draft' ? (
+          <TiltFields
+            draft={draft}
+            update={update as (p: Partial<TiltDraft>) => void}
+            errors={attempted ? errors : {}}
+            env={env}
+            doc={doc}
+            body={picks[0]?.bodyId ?? ''}
+            faceCount={picks.length}
+          />
+        ) : null}
+        {draft.kind === 'rib' ? (
+          <RibFields draft={draft} update={update as (p: Partial<RibDraft>) => void} errors={attempted ? errors : {}} env={env} doc={doc} bodies={bodiesBeforeStep} />
+        ) : null}
+        {draft.kind === 'surface' ? (
+          <SurfaceFields draft={draft} update={update as (p: Partial<SurfaceDraft>) => void} errors={attempted ? errors : {}} env={env} doc={doc} />
+        ) : null}
       </div>
 
       <div className="dialog-status" role="status" aria-live="polite" data-testid="dialog-status">
@@ -904,6 +940,14 @@ function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext, repea
       return buildRotate(draft, ctx);
     case 'scale':
       return buildScale(draft, ctx);
+    case 'thicken':
+      return buildThicken(draft, picks, ctx);
+    case 'draft':
+      return buildTilt(draft, picks, ctx);
+    case 'rib':
+      return buildRib(draft, ctx);
+    case 'surface':
+      return buildSurface(draft, ctx);
   }
 }
 
@@ -1183,6 +1227,10 @@ function offerFromList(
     update({ extent: 'toFace', plane, faceRef: undefined } as Partial<FeatureDraft>);
     return { ok: true, message: `Up to ${item.name}.` };
   }
+  // Rib, Surface and Draft (P8-04): a sketch row is the chain, a body row is the body a rib joins, a plane row is a draft's neutral plane.
+  if (draft.kind === 'rib') return offerRibFromList(doc, item, modelling.inputBodyIds(), update as (p: Partial<RibDraft>) => void);
+  if (draft.kind === 'surface') return offerSurfaceFromList(doc, item, update as (p: Partial<SurfaceDraft>) => void);
+  if (draft.kind === 'draft') return offerTiltFromList(doc, item, update as (p: Partial<TiltDraft>) => void);
   const profiled = draft.kind === 'extrude' || draft.kind === 'revolve';
   if (item.kind === 'plane' || item.kind === 'feature') {
     if (!profiled) return { ok: false, message: 'Edges and faces are picked in the viewport. The list cannot fill them.' };

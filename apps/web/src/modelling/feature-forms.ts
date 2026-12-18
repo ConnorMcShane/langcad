@@ -37,6 +37,8 @@ import { defaultHelixDraft, draftFromHelix, type HelixDraft } from './helix-form
 import { defaultSplitDraft, draftFromSplit, type SplitDraft } from './split-forms';
 import { defaultThreadDraft, draftFromThread, type ThreadDraft } from './thread-forms';
 import { defaultMoveDraft, defaultRotateDraft, defaultScaleDraft, draftFromMove, draftFromRotate, draftFromScale, type MoveDraft, type RotateDraft, type ScaleDraft } from './transform-forms';
+import { defaultThickenDraft, defaultTiltDraft, draftFromThicken, draftFromTilt, type ThickenDraft, type TiltDraft } from './thicken-draft-forms';
+import { defaultRibDraft, defaultSurfaceDraft, draftFromRib, draftFromSurface, type RibDraft, type SurfaceDraft } from './rib-surface-forms';
 
 /**
  * A body and a topology pick of its input. The key is the stable topology key; the reference is made from it when the
@@ -113,7 +115,7 @@ export interface ShellDraft {
   readonly thickness: string;
 }
 
-export type FeatureDraft = ExtrudeDraft | RevolveDraft | EdgeDraft | ShellDraft | HoleDraft | PatternDraft | MirrorDraft | CombineDraft | SweepDraft | LoftDraft | HelixDraft | SplitDraft | ThreadDraft | MoveDraft | RotateDraft | ScaleDraft;
+export type FeatureDraft = ExtrudeDraft | RevolveDraft | EdgeDraft | ShellDraft | HoleDraft | PatternDraft | MirrorDraft | CombineDraft | SweepDraft | LoftDraft | HelixDraft | SplitDraft | ThreadDraft | MoveDraft | RotateDraft | ScaleDraft | ThickenDraft | TiltDraft | RibDraft | SurfaceDraft;
 
 /** What the build needs from outside the form: the document, the values of parameters, and a reference resolver. */
 export interface BuildContext {
@@ -321,7 +323,7 @@ export function buildRevolve(d: RevolveDraft, ctx: BuildContext): BuildResult<Re
 }
 
 /** The body the picked items share, or an error when they are on different bodies or none is picked. */
-function bodyOfPicks(picks: readonly Pick[], errors: FieldErrors, field: 'edges' | 'faces', what: string): Id | undefined {
+export function bodyOfPicks(picks: readonly Pick[], errors: FieldErrors, field: 'edges' | 'faces', what: string): Id | undefined {
   if (picks.length === 0) {
     errors[field] = `Pick at least one ${what} in the viewport.`;
     return undefined;
@@ -431,6 +433,14 @@ export function draftFromFeature(f: Feature): FeatureDraft | null {
       return draftFromRotate(f);
     case 'scale':
       return draftFromScale(f);
+    case 'thicken':
+      return draftFromThicken(f);
+    case 'draft':
+      return draftFromTilt(f);
+    case 'rib':
+      return draftFromRib(f);
+    case 'surface':
+      return draftFromSurface(f);
     default:
       return null;
   }
@@ -442,7 +452,7 @@ export function describeLength(mm: number): string {
 }
 
 /** Feature kinds a dialog can create or edit. Everything else is shown in the tree but has no dialog. */
-export const DIALOG_KINDS = ['extrude', 'revolve', 'sweep', 'loft', 'helix', 'fillet', 'chamfer', 'shell', 'hole', 'pattern', 'mirror', 'boolean', 'split', 'thread', 'move', 'rotate', 'scale'] as const;
+export const DIALOG_KINDS = ['extrude', 'revolve', 'sweep', 'loft', 'helix', 'fillet', 'chamfer', 'shell', 'hole', 'pattern', 'mirror', 'boolean', 'split', 'thread', 'move', 'rotate', 'scale', 'thicken', 'draft', 'rib', 'surface'] as const;
 export type DialogKind = (typeof DIALOG_KINDS)[number];
 
 /** The default draft for a new feature of a kind. */
@@ -493,5 +503,13 @@ export function defaultDraft(kind: DialogKind, name: string, firstBody: Id | '')
       return defaultRotateDraft(name, firstBody);
     case 'scale':
       return defaultScaleDraft(name, firstBody);
+    case 'thicken':
+      return defaultThickenDraft(name);
+    case 'draft':
+      return defaultTiltDraft(name);
+    case 'rib':
+      return defaultRibDraft(name, firstBody);
+    case 'surface':
+      return defaultSurfaceDraft(name);
   }
 }

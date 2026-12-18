@@ -20,8 +20,8 @@ import { bodyName, FieldShell, ScalarField } from './fields';
 /** The parameter environment the expressions are read in (see feature-forms.ts). */
 type Env = ReturnType<typeof envFromValues>;
 
-/** The bodies the step can change, as a list of radios. Empty when the part has no body yet. */
-function BodyChoice({
+/** The bodies the step can change, as a list of radios. Empty when the part has no body yet. Shared with Rib (P8-04). */
+export function BodyChoice({
   doc,
   bodies,
   target,

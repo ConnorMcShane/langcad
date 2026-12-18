@@ -214,6 +214,46 @@ function transformTool(kind: keyof typeof TRANSFORM_TOOLS): PartTool {
   };
 }
 
+/** Thicken, Draft, Rib and Surface (P8-04): one button each, in the Modify group, with the Move, Rotate and Scale buttons. */
+const MODIFY_TOOLS = {
+  thicken: {
+    text: 'Thicken',
+    help: 'Give the picked faces of a body a wall, outward or inward, by a thickness.',
+    keywords: ['wall', 'offset', 'thick', 'shell', 'grow', 'outward', 'inward'],
+  },
+  draft: {
+    text: 'Draft',
+    help: 'Tilt the picked faces of a body by an angle about X, Y or Z, holding them still at a neutral plane.',
+    keywords: ['taper', 'tilt', 'angle', 'mould', 'mold', 'pull', 'slope', 'release'],
+  },
+  rib: {
+    text: 'Rib',
+    help: 'Add a thin wall along an open chain of sketch curves, joined to a body. Choose the side and the depth.',
+    keywords: ['wall', 'web', 'gusset', 'plate', 'stiffener', 'thin', 'join'],
+  },
+  surface: {
+    text: 'Surface',
+    help: 'Make a sheet body by extruding a chain of sketch curves, open or closed, by a depth.',
+    keywords: ['sheet', 'skin', 'face', 'open', 'closed'],
+  },
+} as const;
+
+function modifyTool(kind: keyof typeof MODIFY_TOOLS): PartTool {
+  const t = MODIFY_TOOLS[kind];
+  return {
+    id: kind,
+    label: `New ${kind}`,
+    text: t.text,
+    icon: kind,
+    group: 'modify',
+    testId: `new-${kind}`,
+    keywords: t.keywords,
+    help: t.help,
+    disabled: (s) => s.locked || s.busy,
+    run: () => openFeatureDialog({ mode: 'create', kind }, pickKindOf(kind)),
+  };
+}
+
 /** Imports a STEP, STL or 3MF file as an Import feature. Opens the file picker; a drop on the view does the same. */
 function importTool(): PartTool {
   return {
@@ -300,6 +340,10 @@ export function partTools(): readonly PartTool[] {
     transformTool('move'),
     transformTool('rotate'),
     transformTool('scale'),
+    modifyTool('thicken'),
+    modifyTool('draft'),
+    modifyTool('rib'),
+    modifyTool('surface'),
     featureTool('fillet', 'Fillet', 'Round the picked edges with a radius.', ['round', 'radius', 'blend', 'rounded', 'smooth']),
     featureTool('chamfer', 'Chamfer', 'Cut the picked edges at a straight bevel.', ['bevel', 'corner', 'angle', 'edge']),
     featureTool('shell', 'Shell', 'Hollow a body, leaving open the picked faces.', ['hollow', 'thin', 'wall', 'open', 'thickness']),
