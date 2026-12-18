@@ -54,6 +54,8 @@ import { buildCombine, type CombineDraft } from '../../modelling/combine-forms';
 import { buildSplit, planeOfListRow, type SplitDraft } from '../../modelling/split-forms';
 import { buildThread, diameterOfSubject, previewOf, type ThreadDraft } from '../../modelling/thread-forms';
 import { ThreadFields } from './ThreadFields';
+import { MoveFields, RotateFields, ScaleFields } from './TransformFields';
+import { buildMove, buildRotate, buildScale, type MoveDraft, type RotateDraft, type ScaleDraft } from '../../modelling/transform-forms';
 import { SplitFields, splitPlaneName } from './SplitFields';
 import { HoleFields, type EngineIssue } from './HoleFields';
 import { OperationFields } from './OperationFields';
@@ -184,7 +186,7 @@ function threadDiameter(draft: ThreadDraft, picks: readonly TopoPick[], ctx: Bui
 /** The dialog that edits a stored feature: a pattern or a mirror is told apart by its spec. */
 function dialogKindOf(f: Feature): DialogKind {
   if (f.kind === 'pattern') return f.spec.type === 'mirror' ? 'mirror' : 'pattern';
-  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' || f.kind === 'helix' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'split' || f.kind === 'thread') return f.kind;
+  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' || f.kind === 'helix' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'split' || f.kind === 'thread' || f.kind === 'move' || f.kind === 'rotate' || f.kind === 'scale') return f.kind;
   return 'extrude';
 }
 
@@ -246,6 +248,8 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   // The bodies just before this feature (its input), once loaded. A Combine lists these, so its consumed tools are listed.
   const [inputIds, setInputIds] = useState<readonly string[]>([]);
   const combineBodies = useMemo(() => Object.fromEntries(inputIds.map((id) => [id, true])), [inputIds]);
+  // The bodies a Move, Rotate or Scale can change: every body but this step's own (its preview body carries its id).
+  const bodiesBeforeStep = useMemo(() => Object.fromEntries(Object.entries(bodies).filter(([id]) => id !== session.featureId)), [bodies, session.featureId]);
   // A feature that picks shows its input body first, so its picks can be made on the body they refer to. The result
   // is one click away and is what OK applies.
   // A pattern or a mirror opens on its input while nothing is repeated yet, so a click on a face counts at once. Once it
@@ -748,6 +752,15 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
             faceLabel={picks.length > 0 ? `Face ${picks[picks.length - 1]!.index + 1} on ${bodyName(doc, picks[picks.length - 1]!.bodyId)}` : null}
           />
         ) : null}
+        {draft.kind === 'move' ? (
+          <MoveFields draft={draft} update={update as (p: Partial<MoveDraft>) => void} errors={attempted ? errors : {}} env={env} doc={doc} bodies={bodiesBeforeStep} />
+        ) : null}
+        {draft.kind === 'rotate' ? (
+          <RotateFields draft={draft} update={update as (p: Partial<RotateDraft>) => void} errors={attempted ? errors : {}} env={env} doc={doc} bodies={bodiesBeforeStep} />
+        ) : null}
+        {draft.kind === 'scale' ? (
+          <ScaleFields draft={draft} update={update as (p: Partial<ScaleDraft>) => void} errors={attempted ? errors : {}} env={env} doc={doc} bodies={bodiesBeforeStep} />
+        ) : null}
         {draft.kind === 'shell' ? (
           <>
             <PickList title="Open faces" kind="face" picks={picks} error={attempted ? errors.faces : undefined} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
@@ -885,6 +898,12 @@ function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext, repea
       return buildSplit(draft, ctx, picks[picks.length - 1]);
     case 'thread':
       return buildThread(draft, ctx, picks[picks.length - 1], diameterOfSubject(draft.subject, ctx.doc, ctx.env));
+    case 'move':
+      return buildMove(draft, ctx);
+    case 'rotate':
+      return buildRotate(draft, ctx);
+    case 'scale':
+      return buildScale(draft, ctx);
   }
 }
 

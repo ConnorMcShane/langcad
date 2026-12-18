@@ -22,11 +22,11 @@ export interface PartToolState {
   readonly measuring?: boolean;
 }
 
-export type PartToolGroup = 'history' | 'sketch' | 'features' | 'edges' | 'inspect';
+export type PartToolGroup = 'history' | 'sketch' | 'features' | 'modify' | 'edges' | 'inspect';
 
 /** The name of a part toolbar group, as its accessible name and in tool search. */
 export function partGroupName(group: PartToolGroup): string {
-  return { history: 'History', sketch: 'Sketch', features: 'Features', edges: 'Edge features', inspect: 'Inspect' }[group];
+  return { history: 'History', sketch: 'Sketch', features: 'Features', modify: 'Modify', edges: 'Edge features', inspect: 'Inspect' }[group];
 }
 
 /** One method of a split tool (the arrow beside the button): it has its own label, help and run. */
@@ -179,6 +179,41 @@ function featureTool(kind: DialogKind, text: string, help: string, keywords: rea
   };
 }
 
+/** Move, Rotate and Scale (P8-03): one button each, in the Modify group. Each opens its dialog; the dialog previews and adds the step. */
+const TRANSFORM_TOOLS = {
+  move: {
+    text: 'Move',
+    help: 'Move a body by an offset along X, Y and Z. Tick Copy to keep the original and move a new body.',
+    keywords: ['translate', 'shift', 'offset', 'position', 'copy', 'slide'],
+  },
+  rotate: {
+    text: 'Rotate',
+    help: 'Turn a body about the X, Y or Z axis through the origin, by an angle. Tick Copy to keep the original and turn a new body.',
+    keywords: ['turn', 'spin', 'angle', 'axis', 'copy', 'orient'],
+  },
+  scale: {
+    text: 'Scale',
+    help: 'Scale a body uniformly by a factor about the model origin. Tick Copy to keep the original and scale a new body.',
+    keywords: ['resize', 'size', 'grow', 'shrink', 'factor', 'copy', 'enlarge'],
+  },
+} as const;
+
+function transformTool(kind: keyof typeof TRANSFORM_TOOLS): PartTool {
+  const t = TRANSFORM_TOOLS[kind];
+  return {
+    id: kind,
+    label: `New ${kind}`,
+    text: t.text,
+    icon: kind,
+    group: 'modify',
+    testId: `new-${kind}`,
+    keywords: t.keywords,
+    help: t.help,
+    disabled: (s) => s.locked || s.busy,
+    run: () => openFeatureDialog({ mode: 'create', kind }, pickKindOf(kind)),
+  };
+}
+
 /** Imports a STEP, STL or 3MF file as an Import feature. Opens the file picker; a drop on the view does the same. */
 function importTool(): PartTool {
   return {
@@ -262,6 +297,9 @@ export function partTools(): readonly PartTool[] {
     patternTool(),
     mirrorTool(),
     combineTool(),
+    transformTool('move'),
+    transformTool('rotate'),
+    transformTool('scale'),
     featureTool('fillet', 'Fillet', 'Round the picked edges with a radius.', ['round', 'radius', 'blend', 'rounded', 'smooth']),
     featureTool('chamfer', 'Chamfer', 'Cut the picked edges at a straight bevel.', ['bevel', 'corner', 'angle', 'edge']),
     featureTool('shell', 'Shell', 'Hollow a body, leaving open the picked faces.', ['hollow', 'thin', 'wall', 'open', 'thickness']),
