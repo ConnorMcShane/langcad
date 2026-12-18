@@ -67,6 +67,8 @@ async function clickPlaneInView(page: Page, plane: { origin: V3; u: V3; v: V3 })
       for (let a = -40; a <= 40; a += 10) {
         for (let b = -40; b <= 40; b += 10) {
           const p: V3 = [plane.origin[0] + a * plane.u[0] + b * plane.v[0], plane.origin[1] + a * plane.u[1] + b * plane.v[1], plane.origin[2] + a * plane.u[2] + b * plane.v[2]];
+          // Not within 5 mm of an origin plane: where two planes meet, their picks tie at one depth, and the pick is a coin toss.
+          if (Math.abs(p[0]) < 5 || Math.abs(p[1]) < 5 || Math.abs(p[2]) < 5) continue;
           const c = h.project(p);
           if (c.x < 0 || c.y < 0 || c.x > r.width || c.y > r.height) continue;
           const el = document.elementFromPoint(r.left + c.x, r.top + c.y);
@@ -153,8 +155,9 @@ test('an angled plane about the top front edge of the block: origin (0, -30, 10)
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toBeVisible();
   await page.getByTestId('field-whole').check();
+  // Choosing Face arms the pick for the plane, so the button is already pressed. A press on it now would switch the pick off.
   await page.getByTestId('field-plane').selectOption('face');
-  await page.getByTestId('plane-pick-start').click();
+  await expect(page.getByTestId('plane-pick-start')).toHaveAttribute('aria-pressed', 'true');
   await settleCamera(page);
   await clickPlaneInView(page, { origin: [0, -30, 30], u: [1, 0, 0], v: [0, 0, 1] });
   await expect(page.getByTestId('field-plane')).toHaveValue('referencePlane');
