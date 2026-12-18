@@ -8,6 +8,7 @@ import { modelling } from '../../modelling/runtime';
 import { projects } from '../runtime';
 import { ExportDialog } from '../../export/ui/ExportDialog';
 import { useProjectState, pickProjectFile } from './use-project-state';
+import { pickImportFile } from '../../import/import-state';
 import './projects.css';
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -52,6 +53,7 @@ export function ProjectMenu() {
     { id: 'download', label: 'Download project file', run: () => projects.downloadFile() },
     { id: 'export', label: 'Export…', run: () => setExportOpen(true) },
     { id: 'import', label: 'Open project file…', disabled: !storageAvailable, run: () => pickProjectFile() },
+    { id: 'import-file', label: 'Import a file…', disabled: !writer, title: writer ? 'Import a STEP, STL or 3MF file into this part' : 'This tab does not hold the project, so it cannot import a file.', run: () => pickImportFile() },
     ...(copyCount > 0 ? [{ id: 'copies', label: `Unsaved copies (${copyCount})…`, run: () => projects.openRecovery() }] : []),
     { id: 'rename', label: 'Rename', run: () => focusName() },
     { id: 'delete', label: 'Delete project…', disabled: projectId === null, run: () => projectId && projects.askDelete(projectId) },

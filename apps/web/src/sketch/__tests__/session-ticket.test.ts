@@ -43,7 +43,7 @@ describe('session and ticket outcomes', () => {
     expect(s.view().error).toBeNull();
   });
 
-  it('shows a point-on-curve relation as not kept', () => {
+  it('stores a point-on-curve relation the pointer met, and reports nothing as not kept', () => {
     const host = new MemorySketchHost(frame, {
       entities: [
         { id: 'a', kind: 'point', x: 0, y: 0 },
@@ -55,8 +55,10 @@ describe('session and ticket outcomes', () => {
     s.setMode('point');
     s.pointerMove(inp(30, 0.1));
     expect(s.view().snap.kind).toBe('onCurve');
+    expect(s.view().snapRelations).toBe('On curve');
     s.pointerDown(inp(30, 0.1));
-    expect(s.view().notice).toContain('Not kept: point on curve');
+    expect(s.view().notice ?? '').not.toContain('Not kept');
+    expect(host.snapshot().constraints.some((c) => c.constraint.kind === 'pointOnCurve')).toBe(true);
   });
 
   it('names a solver that has not converged, distinct from a conflict', () => {

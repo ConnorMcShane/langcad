@@ -56,6 +56,7 @@ const MARKERS: Partial<Record<SnapKind, string>> = {
   onCurve: '<path d="M3 11c3-6 7-6 10 0"/>',
   alignment: '<path d="M8 2v12M4 5l8 6"/>',
   parallel: '<path d="M3 11l10-6M3 14l10-6"/>',
+  continuation: '<path d="M2 12L10 6"/><path d="M7 4.5L11 6l-1.5 4"/>',
   perpendicular: '<path d="M4 12h8M8 4v8"/>',
   grid: '<path d="M5 2v12M11 2v12M2 5h12M2 11h12"/>',
   none: '',
@@ -432,7 +433,7 @@ export class SketchAnnotations {
   }
 
   /** Shows the snap marker at the snapped point. A free result hides it. */
-  setSnap(snap: SnapResult, label: string): void {
+  setSnap(snap: SnapResult, label: string, relations = ''): void {
     // While a value box is open the placement is fixed, so the snap marker would only clutter it.
     if (snap.kind === 'none' || this.editor?.kind === 'value') {
       this.snapPlane = null;
@@ -443,8 +444,9 @@ export class SketchAnnotations {
     const shape = MARKERS[snap.kind] ?? MARKERS.endpoint ?? '';
     this.marker.innerHTML = `<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${shape}</g>`;
     this.marker.style.display = 'block';
-    this.snapText.textContent = label;
-    this.snapText.style.display = label ? 'block' : 'none';
+    // The snap's name, then what it adds: "Endpoint: Coincident".
+    this.snapText.textContent = relations ? `${label}: ${relations}` : label;
+    this.snapText.style.display = label || relations ? 'block' : 'none';
     this.snapPlane = snap.point;
   }
 

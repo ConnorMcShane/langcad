@@ -56,6 +56,9 @@ async function open(page: Page): Promise<string[]> {
   await page.goto('/');
   await expect(page.getByTestId('viewport-canvas')).toBeVisible();
   await expect(page.getByTestId('sample-part')).toBeEnabled();
+  // The project has finished opening (the status says Saved): a click made before that waits for the opening, and the
+  // sample then builds behind it. The test starts after the opening, as a user does.
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 30_000 });
   return errors;
 }
 

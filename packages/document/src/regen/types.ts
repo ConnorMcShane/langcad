@@ -1,3 +1,4 @@
+import type { ThreadDrawing } from './thread-drawing';
 // Result types of a regeneration. Everything here is plain data that a UI or an AI assistant
 // can read. Kernel tokens appear only inside BodyState, and only while their result is held.
 
@@ -9,6 +10,8 @@ import type { DetectedRegion, ProfileIssue } from '../sketch/profiles';
 import type { TrackedShape } from '../provenance/provenance';
 import type { Value } from '../expr';
 import type { Id } from '../schema/types';
+import type { HelixCurve } from './kinds/helix';
+import type { ImportedPart } from '../contracts/kernel';
 
 export interface BodyState {
   readonly bodyId: Id;
@@ -20,6 +23,10 @@ export interface BodyState {
   /** Solids in the body and its volume, as the kernel reported them. Absent when the kernel did not report them. */
   readonly solids?: number;
   readonly volume?: number;
+  /** Imported bodies only: false when the body is a mesh that does not close. Such a body can be shown and measured by its box only. */
+  readonly sewn?: boolean;
+  /** Imported bodies only: the parts of the file (name, colour, solids), in file order. */
+  readonly parts?: readonly ImportedPart[];
 }
 
 /** What a sketch produced: its plane, the solved coordinates and the regions found. */
@@ -48,7 +55,8 @@ export interface RefIssue {
 }
 
 export type FeatureState =
-  | { readonly state: 'ok' }
+  /** `summary`: a sentence about the result for the tree, when the feature has one (an import's solids). */
+  | { readonly state: 'ok'; readonly summary?: string }
   | {
       readonly state: 'error';
       readonly code: string;
@@ -99,6 +107,10 @@ export interface RegenResult {
   readonly sketches: ReadonlyMap<Id, SketchOutput>;
   /** The frame of every reference plane that built, by feature id. A plane has no body; this is where it lies. */
   readonly planes: ReadonlyMap<Id, PlaneFrame>;
+  /** The curve of every helix that built, by feature id (P7-02). A helix has no body; this is where it lies. */
+  readonly helices: ReadonlyMap<Id, HelixCurve>;
+  /** Drawn threads: each helix line, by the thread's feature id (P7-03). */
+  readonly threads: ReadonlyMap<Id, ThreadDrawing>;
   readonly cycles: readonly (readonly string[])[];
   readonly stats: RegenStats;
 }

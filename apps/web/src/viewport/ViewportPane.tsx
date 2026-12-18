@@ -1,4 +1,5 @@
 import { ProjectNotices } from '../projects/ui/ProjectDialogs';
+import { dropFiles } from '../import/import-state';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useStore } from 'zustand';
 import { MODEL_UNIT } from '@cad/config';
@@ -22,7 +23,10 @@ import { SceneViewport } from './scene-viewport';
 import { sectionPlaneFor } from './section-settings';
 import { attachViewport, detachViewport } from './viewport-registry';
 import { attachRegionView } from './sketch-regions-view';
+import { helixPoints } from '@cad/document';
 import { attachPlaneView } from './reference-planes-view';
+import { attachHelixView } from './helix-view';
+import { attachThreadView, drawnThreadLines } from './thread-lines-view';
 import { planeVisibility } from '../modelling/plane-visibility';
 import { PlaneDialog } from '../features/dialogs/PlaneDialog';
 import { offerListPick, openPlaneDialog } from '../features/dialogs/dialog-session';
@@ -44,6 +48,8 @@ function installDebugHook(viewport: SceneViewport): () => void {
     project: (p: Vec3) => viewport.projectToCanvas(p),
     pickCanvas: (x: number, y: number) => viewport.pickAt(x, y),
     stats: () => viewport.resourceStats(),
+    /** The drawn thread lines on the view: name, point count and whether the line is in the scene (P7-03b). */
+    drawnThreads: () => drawnThreadLines(),
     workspace: () => workspaceStore.getState(),
     modelling: () => modelling.getState(),
     /** The sketch solver's counts and solve times in ms (the last and the slowest). */
@@ -82,6 +88,9 @@ function planeNameOf(featureId: string): string | undefined {
   return f?.kind === 'referencePlane' ? f.name : undefined;
 }
 
+/** The names the origin planes have in the feature list and the dialogs. */
+const ORIGIN_PLANE_NAMES: Readonly<Record<string, string>> = { 'plane-xy': 'XY plane', 'plane-xz': 'XZ plane', 'plane-yz': 'YZ plane' };
+
 export function ViewportPane() {
   const hostRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<SceneViewport | null>(null);
@@ -115,9 +124,13 @@ export function ViewportPane() {
     attachViewport(vp);
     sketchMode.attach(vp, host);
     const canvas = host.querySelector('canvas');
-    const detachRegions = canvas ? attachRegionView(vp, canvas, regionsStore) : () => undefined;
+    const detachRegions = canvas
+      ? attachRegionView(vp, canvas, regionsStore, () => [...modelling.store.getState().helices].map(([id, curve]) => ({ id, points: helixPoints(curve) })))
+      : () => undefined;
     const detachPlanes = canvas ? attachPlaneView(vp, canvas, modelling.store, planeVisibility, workspaceStore) : () => undefined;
+    const detachHelices = attachHelixView(vp, modelling.store, workspaceStore);
     const detachPoints = canvas ? attachPointView(vp, canvas, pointPickStore, regionsStore) : () => undefined;
+    const detachThreads = attachThreadView(vp, modelling.store, workspaceStore);
     // A double-click on an offset plane in the view edits it, as a double-click on its row in the tree does.
     const onPlaneDouble = (e: MouseEvent) => {
       if (!canvas) return;
@@ -128,8 +141,12 @@ export function ViewportPane() {
     canvas?.addEventListener('dblclick', onPlaneDouble);
     // A dialog that is picking (a mirror's plane) takes a click on an offset plane through its list picker.
     vp.setPlaneClickHandler((featureId) => {
+      // An origin plane is taken only by a dialog that takes planes; any other dialog says it wants a flat face.
+      const dialog = workspaceStore.getState().featureDialog;
+      const dialogKind = dialog?.mode === 'create' ? dialog.kind : modelling.store.getState().document.features.find((x) => x.id === dialog?.featureId)?.kind;
+      if (ORIGIN_PLANE_NAMES[featureId] !== undefined && !(dialogKind === 'extrude' || dialogKind === 'split')) return false;
       const f = modelling.store.getState().document.features.find((x) => x.id === featureId);
-      const r = offerListPick({ kind: 'plane', id: featureId, name: f?.name ?? 'Plane' });
+      const r = offerListPick({ kind: 'plane', id: featureId, name: f?.name ?? ORIGIN_PLANE_NAMES[featureId] ?? 'Plane' });
       if (r === null) return false;
       if (r.message) workspaceStore.getState().showNotice(r.message);
       return true;
@@ -145,7 +162,9 @@ export function ViewportPane() {
       sketchMode.detach(vp);
       detachRegions();
       detachPlanes();
+      detachHelices();
       detachPoints();
+      detachThreads();
       detachViewport(vp);
       setViewport(null);
       vp.dispose();
@@ -184,7 +203,19 @@ export function ViewportPane() {
   const enabledFilters = Object.values(filter).filter(Boolean).length;
 
   return (
-    <section className="viewport" aria-label="3D viewport">
+    <section
+      className="viewport"
+      aria-label="3D viewport"
+      onDragOver={(e) => {
+        // A file dragged over the view can be dropped here to import it (P7-04).
+        if (Array.from(e.dataTransfer.types).includes('Files')) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes('Files')) return;
+        e.preventDefault();
+        void dropFiles(e.dataTransfer.files);
+      }}
+    >
       <div ref={hostRef} className="viewport-host" />
       <SketchBox />
       <MeasureHint />

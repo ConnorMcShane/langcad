@@ -31,8 +31,10 @@ test('groups: multi-method groups have a menu arrow, single-method tools are pla
   const dimension = await page.getByTestId('sketch-tool-dimension').boundingBox();
   const construction = await page.getByTestId('sketch-tool-construction').boundingBox();
   expect(dimension!.x).toBeGreaterThan(construction!.x + construction!.width);
-  // Each button has a visible text label and an icon; the icon is never the only content.
-  await expect(page.getByTestId('sketch-tool-dimension').locator('.sk-tool-text')).toHaveText('Dimension');
+  // A tool shows its icon only: its name is the aria-label and the tooltip, with the shortcut where there is one.
+  await expect(page.getByTestId('sketch-tool-dimension').locator('.sk-tool-text')).toHaveCount(0);
+  await expect(page.getByTestId('sketch-tool-dimension')).toHaveAttribute('aria-label', 'Dimension');
+  await expect(page.locator('#' + (await page.getByTestId('sketch-tool-dimension').getAttribute('aria-describedby')))).toContainText('Dimension');
 });
 
 test('a menu opens from its arrow with a mouse, and choosing a method makes it the group\'s method', async ({ page }) => {
@@ -221,12 +223,13 @@ test('every menu is placed inside a narrow window, including the arrows at its r
   }
 });
 
-test('at 200% zoom (a 640 px wide window) the toolbar fits, labels collapse, and icons and names remain', async ({ page }) => {
+test('at 200% zoom (a 640 px wide window) the toolbar fits, and the icons keep their names as labels', async ({ page }) => {
   await openDev(page, 'dark', { width: 640, height: 800 });
   const bar = page.getByTestId('sketch-toolbar');
   const overflow = await bar.evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
-  await expect(page.getByTestId('sketch-tool-dimension').locator('.sk-tool-text')).toBeHidden();
+  // Icons only at every width, so the name is never printed: it stays the aria-label.
+  await expect(page.getByTestId('sketch-tool-dimension').locator('.sk-tool-text')).toHaveCount(0);
   await expect(page.getByTestId('sketch-tool-dimension')).toHaveAttribute('aria-label', 'Dimension');
   await expect(page.getByTestId('sketch-tool-dimension').locator('svg')).toBeVisible();
   // The menu still works at this width.

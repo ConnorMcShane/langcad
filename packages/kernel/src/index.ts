@@ -26,6 +26,7 @@ export type {
   PathLoop,
   CircleLoop,
   ProfileLoop,
+  PathSegment3,
   PlanarProfile,
   ExtrudeMode,
   BoundingBox,
@@ -37,3 +38,6 @@ export type {
   CurveData,
 } from './types.js';
 export { MIN_LENGTH, MAX_LENGTH } from './validate.js';
+export type { ImportFileRequest, ImportInspection, ImportPhase, ImportProgress, ImportFormat, ImportUnits } from './import/types.js';
+export type { ImportedPart } from './contract.js';
+export { MAX_IMPORT_BYTES, MAX_MESH_TRIANGLES } from './import/limits.js';

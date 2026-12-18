@@ -4,6 +4,7 @@
 export { DOCUMENT_FORMAT, SCHEMA_VERSION, SKETCH_ORIGIN_ID } from './schema/types';
 export type * from './schema/types';
 export { migrateDocument, SchemaError, type MigrationStep } from './schema/migrate';
+export { NEW_KIND_SPECS, NEW_KINDS, KIND_LABELS, isNewKind, kindProblems, bodyFacts, type NewKind, type BodyFacts } from './schema/kinds';
 
 export { DocumentStore, syncInto, type DocumentPreview, type DocumentStoreOptions, type ChangeReason, type StoreEvent } from './store/document-store';
 export { DocumentHistory, type Preview, type Transaction, type TransactionOrigin } from './store/history';
@@ -11,12 +12,27 @@ export { DocumentHistory, type Preview, type Transaction, type TransactionOrigin
 export * from './edit/commands';
 export * from './edit/planes';
 export { addHole, addPattern, addMirror } from './edit/mechanical';
+export { newImportFeature, addImportFeature, replaceImportFile, type ImportSource } from './edit/import';
 export { ISO_METRIC_HOLES, ISO_METRIC_HOLE_SOURCES, isoMetricHole, type IsoMetricHole } from './data/iso-metric-holes';
+export {
+  FIT_TOLERANCE_MM,
+  ISO_METRIC_THREADS,
+  ISO_METRIC_THREAD_SOURCES,
+  MINOR_FACTOR,
+  fittingDiameter,
+  isoMetricThread,
+  minorDiameter,
+  sizesFitting,
+  type IsoMetricThread,
+} from './data/iso-metric-threads';
+export { POINTS_PER_TURN, type ThreadDrawing } from './regen/thread-drawing';
 export { sketchOnFace, resolveFaceForSketch, frameOnFace, chooseXAxis, projectedAxis, FACE_ISSUE_CODES, FACE_MESSAGES, TURN_LIMIT_DEGREES, SHORTEST_AXIS_PROJECTION, type FaceSketchOffer, type FaceResolution, type FaceIssueCode, type FacePlaneRef } from './regen/face-plane';
 export { renameParameter, deleteParameter, unusedParameters, parameterUsage, dependencyListing, parameterNameIssue, parameterCycle, chainText, rangeIssue, type ParameterUsage, type DependencyEdge } from './params/parameters';
 
 export { Regenerator, type RegenOptions, type RegeneratorDeps, type RegenResult, type RegenRun, type RegenStats, type FeatureState, type BodyState, type RefIssue, type SketchOutput, sketchSolveRequest } from './regen';
 export { applyConfiguration } from './regen/configuration';
+export { plainReason, GENERAL_KERNEL_WORDS } from './regen/kernel-words';
+export { helixPoints, helixStartDirection, type HelixCurve, type HelixSpec } from './regen/kinds/helix';
 
 export { NO_SIZE_SCOPE, checkSize, closestName, examplesFor, nameCompletions, readsNames, scopeNames, sizeValue, type BrokenName, type SizeCheck, type SizeErrorCode, type SizeScope, type SizeUnit } from './expr';
 export { evaluateQuantity, evaluateSource, parseExpression, referencedNames, renameIdentifiers, identifierUses, ExpressionError, type ExprErrorCode, type Value, type Env, type Quantity } from './expr';
@@ -33,9 +49,9 @@ export { describeItem, relate, type RawMeasure, type Readout, type Relation, typ
 export { isKernelFailure, KERNEL_ERROR_CODES, type GeometryKernel } from './contracts/kernel';
 export { isSketchUnsupported, isSketchSolverFailure, type SketchSolver, type SketchUnsupportedError, type SketchSolverFailure, type SolveOptions, type SolveRequest, type SolveResult, type SolveStatus, type SolveSuspect, type SolveDiagnostic, type SolverEntity, type SolverConstraint, type SolverConstraintKind, type SolverPointSel } from './contracts/solver';
 
-export { serializeProject, parseProject, documentChecksum, PROJECT_FORMAT, PROJECT_FORMAT_VERSION, ProjectFileError, type ProjectEnvelope, type ProjectFileErrorCode } from './persistence/envelope';
-export { MemoryProjectStore, type ProjectStore, type ProjectRecord, type ProjectSummary, type AutosaveRecord, type SnapshotRecord, type SnapshotSummary } from './persistence/project-store';
+export { serializeProject, serializeProjectFile, parseProject, documentChecksum, importSourceHashes, PROJECT_FORMAT, PROJECT_FORMAT_VERSION, PROJECT_FORMAT_VERSION_PLAIN, MAX_EXPORT_BLOB_BYTES, ProjectFileError, type ProjectEnvelope, type ProjectFileErrorCode, type ExportBlob } from './persistence/envelope';
+export { MemoryProjectStore, type ProjectStore, type BlobStore, type BlobSummary, type ProjectRecord, type ProjectSummary, type AutosaveRecord, type SnapshotRecord, type SnapshotSummary } from './persistence/project-store';
 
 export { EditError, type Diagnostic, type Span } from './core/diagnostics';
 export { canonicalJson } from './core/canonical';
-export { sha256Hex } from './core/sha256';
+export { sha256Hex, sha256HexBytes } from './core/sha256';

@@ -262,12 +262,21 @@ describe('the leave guard while the project is still opening', () => {
     expect(t.controller.leaveRisk()).toBe(false);
   });
 
-  it('work typed before the first start finishes is at risk, and is still asked about', async () => {
+  it('work typed before the first start finishes waits for the opening; once applied it is at risk, and is still asked about', async () => {
+    // A change made during the opening is not applied until the project is open, so the opened project is never
+    // replaced under it (P3-12). Until then nothing is at risk; once applied, it is kept by the journal, and the guard
+    // applies when the journal fails.
     const t = tab(newShared());
     const started = t.controller.start();
-    await edit(t, 'Typed too early');
-    expect(t.controller.leaveRisk()).toBe(true);
+    const typed = edit(t, 'Typed too early');
+    expect(t.controller.leaveRisk()).toBe(false);
     await started;
+    await typed;
+    expect(t.modelling.getState().document.name).toBe('Typed too early');
+    // Kept in the journal, so no warning; a failing journal makes it at risk, and the user is asked.
+    expect(t.controller.leaveRisk()).toBe(false);
+    t.shared.repo.journalFault.failWrites = true;
+    expect(t.controller.leaveRisk()).toBe(true);
   });
 });
 
@@ -495,7 +504,7 @@ describe('download and import', () => {
     const t = tab(shared);
     await t.controller.start();
     await edit(t, 'Bracket: v2');
-    t.controller.downloadFile();
+    await t.controller.downloadFile();
     const [file] = shared.downloads;
     expect(file?.filename).toBe('Bracket- v2.sketch-studio-3d.json');
     await t.controller.importFile(file!.text);

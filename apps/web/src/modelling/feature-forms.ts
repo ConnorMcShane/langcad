@@ -16,6 +16,7 @@ import {
   type FilletFeature,
   type Id,
   type ModelDocument,
+  type PlaneRef,
   type ProfileRef,
   type ExtrudeExtent,
   type ExtrudeDirection,
@@ -30,6 +31,11 @@ import { LENGTH_LIMITS_MM, formatMm } from './length-input';
 import { defaultHoleDraft, draftFromHole, type HoleDraft } from './hole-forms';
 import { defaultMirrorDraft, defaultPatternDraft, draftFromMirror, draftFromPattern, type MirrorDraft, type PatternDraft } from './pattern-forms';
 import { defaultCombineDraft, draftFromBoolean, type CombineDraft } from './combine-forms';
+import { defaultSweepDraft, draftFromSweep, type SweepDraft } from './sweep-forms';
+import { defaultLoftDraft, draftFromLoft, type LoftDraft } from './loft-forms';
+import { defaultHelixDraft, draftFromHelix, type HelixDraft } from './helix-forms';
+import { defaultSplitDraft, draftFromSplit, type SplitDraft } from './split-forms';
+import { defaultThreadDraft, draftFromThread, type ThreadDraft } from './thread-forms';
 
 /**
  * A body and a topology pick of its input. The key is the stable topology key; the reference is made from it when the
@@ -47,10 +53,14 @@ export type FieldErrors = Partial<
     | 'name' | 'profiles' | 'axis' | 'face' | 'offset' | 'distance' | 'distance2' | 'angle' | 'size' | 'thickness' | 'edges' | 'faces' | 'target' | 'operation' | 'direction'
     // Holes (P4-02).
     | 'points' | 'diameter' | 'depth' | 'drillAngle' | 'headDiameter' | 'headDepth' | 'headAngle'
+    // Threads (P7-03): the cylinder, the length and the clearance.
+    | 'subject' | 'length' | 'clearance'
     // Patterns and mirrors (P4-02).
     | 'features' | 'count' | 'spacing' | 'plane' | 'join'
     // Combine (P5-02).
-    | 'tools',
+    | 'tools'
+    // Sweep, loft and helix (P7-02).
+    | 'path' | 'sections' | 'endPoint' | 'pitch' | 'turns' | 'height' | 'radius' | 'endRadius' | 'twist',
     string
   >
 >;
@@ -63,7 +73,10 @@ export interface ExtrudeDraft {
   readonly profiles: readonly ProfileRef[];
   readonly direction: ExtrudeDirection['kind'];
   readonly flip: boolean;
-  readonly extent: ExtrudeExtent['kind'];
+  /** The end condition the dialog offers. Up to a face or plane is `toFace`; a plane picked makes it a plane end. */
+  readonly extent: 'blind' | 'throughAll' | 'toFace';
+  /** The plane an up-to-face extrusion goes to when a plane (not a face) is chosen. */
+  readonly plane?: PlaneRef;
   readonly distance: string;
   readonly distance2: string;
   /** Up to a face (P4-05): the extra distance beyond the face, '' for none. */
@@ -97,7 +110,7 @@ export interface ShellDraft {
   readonly thickness: string;
 }
 
-export type FeatureDraft = ExtrudeDraft | RevolveDraft | EdgeDraft | ShellDraft | HoleDraft | PatternDraft | MirrorDraft | CombineDraft;
+export type FeatureDraft = ExtrudeDraft | RevolveDraft | EdgeDraft | ShellDraft | HoleDraft | PatternDraft | MirrorDraft | CombineDraft | SweepDraft | LoftDraft | HelixDraft | SplitDraft | ThreadDraft;
 
 /** What the build needs from outside the form: the document, the values of parameters, and a reference resolver. */
 export interface BuildContext {
@@ -204,7 +217,7 @@ export function fail(errors: FieldErrors, message?: string): { ok: false; errors
   return { ok: false, errors, message: message ?? first };
 }
 
-function bodyChoice(operation: BodyOperation, target: Id | '', errors: FieldErrors): Id | undefined {
+export function bodyChoice(operation: BodyOperation, target: Id | '', errors: FieldErrors): Id | undefined {
   if (operation === 'newBody') return undefined;
   if (!target) errors.target = 'Choose the body to join, cut or intersect with.';
   return target || undefined;
@@ -226,9 +239,13 @@ export function buildExtrude(d: ExtrudeDraft, ctx: BuildContext, facePick?: Pick
   let distance2: string | undefined;
   let face: TopoRef | undefined;
   let offset: string | undefined;
+  let plane: PlaneRef | undefined;
   if (d.extent === 'toFace') {
-    face = facePick ? ctx.refOf(facePick, 'face') : d.faceRef;
-    if (!face) errors.face = facePick ? 'The face is no longer on the model. Pick it again.' : 'Pick a flat face in the view, to go up to.';
+    // A face picked in the view is taken first; else the plane chosen; else the face the feature was made to.
+    if (facePick) face = ctx.refOf(facePick, 'face');
+    else if (d.plane) plane = d.plane;
+    else face = d.faceRef;
+    if (!face && !plane) errors.face = facePick ? 'The face is no longer on the model. Pick it again.' : 'Pick a flat face or a plane to go up to: click it in the view, or click a plane in the feature list.';
     if (d.offset.trim() !== '') {
       const o = checkScalar(d.offset, LENGTH, ctx.env);
       // A negative extra distance stops short of the face; the total length is checked when the model regenerates.
@@ -251,7 +268,9 @@ export function buildExtrude(d: ExtrudeDraft, ctx: BuildContext, facePick?: Pick
   const extent: ExtrudeExtent =
     d.extent === 'throughAll'
       ? { kind: 'throughAll' }
-      : d.extent === 'toFace'
+      : d.extent === 'toFace' && plane
+        ? { kind: 'toPlane', plane, ...(offset !== undefined ? { offset: { expr: offset } } : {}) }
+        : d.extent === 'toFace'
         ? { kind: 'toFace', face: face!, ...(offset !== undefined ? { offset: { expr: offset } } : {}) }
         : { kind: 'blind', distance: { expr: distance! }, ...(distance2 !== undefined ? { distance2: { expr: distance2 } } : {}) };
   const direction: ExtrudeDirection = d.direction === 'symmetric' ? { kind: 'symmetric' } : d.direction === 'twoSided' ? { kind: 'twoSided', flip: d.flip } : { kind: 'oneSide', flip: d.flip };
@@ -361,10 +380,11 @@ export function draftFromFeature(f: Feature): FeatureDraft | null {
         profiles: f.profiles,
         direction: f.direction.kind,
         flip: 'flip' in f.direction ? f.direction.flip : false,
-        extent: f.extent.kind,
+        extent: f.extent.kind === 'toPlane' ? 'toFace' : f.extent.kind,
+        plane: f.extent.kind === 'toPlane' ? f.extent.plane : undefined,
         distance: f.extent.kind === 'blind' ? (f.extent.distance.expr) : '',
         distance2: f.extent.kind === 'blind' && f.extent.distance2 ? (f.extent.distance2.expr) : '',
-        offset: f.extent.kind === 'toFace' && f.extent.offset ? f.extent.offset.expr : '',
+        offset: (f.extent.kind === 'toFace' || f.extent.kind === 'toPlane') && f.extent.offset ? f.extent.offset.expr : '',
         faceRef: f.extent.kind === 'toFace' ? f.extent.face : undefined,
         operation: f.operation,
         target: f.target ?? '',
@@ -392,6 +412,16 @@ export function draftFromFeature(f: Feature): FeatureDraft | null {
       return f.spec.type === 'mirror' ? draftFromMirror(f, f.name) : draftFromPattern(f, f.name);
     case 'boolean':
       return draftFromBoolean(f);
+    case 'sweep':
+      return draftFromSweep(f);
+    case 'loft':
+      return draftFromLoft(f);
+    case 'helix':
+      return draftFromHelix(f);
+    case 'split':
+      return draftFromSplit(f);
+    case 'thread':
+      return draftFromThread(f);
     default:
       return null;
   }
@@ -403,7 +433,7 @@ export function describeLength(mm: number): string {
 }
 
 /** Feature kinds a dialog can create or edit. Everything else is shown in the tree but has no dialog. */
-export const DIALOG_KINDS = ['extrude', 'revolve', 'fillet', 'chamfer', 'shell', 'hole', 'pattern', 'mirror', 'boolean'] as const;
+export const DIALOG_KINDS = ['extrude', 'revolve', 'sweep', 'loft', 'helix', 'fillet', 'chamfer', 'shell', 'hole', 'pattern', 'mirror', 'boolean', 'split', 'thread'] as const;
 export type DialogKind = (typeof DIALOG_KINDS)[number];
 
 /** The default draft for a new feature of a kind. */
@@ -438,5 +468,15 @@ export function defaultDraft(kind: DialogKind, name: string, firstBody: Id | '')
       return defaultMirrorDraft(name, firstBody);
     case 'boolean':
       return defaultCombineDraft(name, firstBody);
+    case 'sweep':
+      return defaultSweepDraft(name, firstBody);
+    case 'loft':
+      return defaultLoftDraft(name, firstBody);
+    case 'helix':
+      return defaultHelixDraft(name);
+    case 'split':
+      return defaultSplitDraft(name, firstBody);
+    case 'thread':
+      return defaultThreadDraft(name, firstBody);
   }
 }

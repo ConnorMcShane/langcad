@@ -200,7 +200,9 @@ export type ExtrudeDirection =
 export type ExtrudeExtent =
   | { readonly kind: 'blind'; readonly distance: ScalarInput; readonly distance2?: ScalarInput }
   | { readonly kind: 'throughAll' }
-  | { readonly kind: 'toFace'; readonly face: TopoRef; readonly offset?: ScalarInput };
+  | { readonly kind: 'toFace'; readonly face: TopoRef; readonly offset?: ScalarInput }
+  /** P7-00. Ends at a plane (an origin plane, a reference plane or a face), moved by `offset` along the plane's normal. */
+  | { readonly kind: 'toPlane'; readonly plane: PlaneRef; readonly offset?: ScalarInput };
 
 export type BodyOperation = 'newBody' | 'join' | 'cut' | 'intersect';
 
@@ -328,6 +330,127 @@ export interface ReferencePlaneFeature extends FeatureBase {
   readonly spec: ReferencePlaneSpec;
 }
 
+// ---------- P7-00: step kinds added to the format (additive; schema version unchanged) ----------
+// Each kind has its own file in schema/kinds (validation, default name, body facts), and its own
+// regeneration file in regen/kinds. Until a kind is built, its evaluator fails with NOT_BUILT_YET.
+
+/**
+ * Splits `target` by `plane`. The side the plane's normal points away from keeps the target's id; the other side takes
+ * the feature's id. `flip` swaps the two sides. `keep: 'one'` keeps only the side that keeps the target's id, so no new
+ * body is made. Each side is one body, even when the target has several solids.
+ */
+export interface SplitFeature extends FeatureBase {
+  readonly kind: 'split';
+  readonly target: Id;
+  readonly plane: PlaneRef;
+  readonly keep: 'both' | 'one';
+  readonly flip: boolean;
+}
+
+/** Removes whole bodies from the model. Writes no geometry. A suppressed delete removes nothing. */
+export interface DeleteBodyFeature extends FeatureBase {
+  readonly kind: 'deleteBody';
+  readonly bodies: readonly Id[];
+}
+
+/** A path for a sweep, in order along the path. Each form is a reference, never geometry. */
+export type SweepPath =
+  /** Model edges, each a provenance reference, in order. */
+  | { readonly kind: 'edges'; readonly edges: readonly TopoRef[] }
+  /** Sketch curves, in order, on one sketch. */
+  | { readonly kind: 'sketchCurves'; readonly sketchId: Id; readonly curves: readonly Id[] }
+  /** The curve of a helix feature. */
+  | { readonly kind: 'helix'; readonly featureId: Id };
+
+/**
+ * Sweeps profile regions along a path. `operation` and `target` mean what they do for an extrude. `orientation`:
+ * `follow` (the frame follows the path), `upright` (the profile keeps world Z up) or `fixed` (least twist). `twist`
+ * needs `fixed` and a straight path.
+ */
+export interface SweepFeature extends FeatureBase {
+  readonly kind: 'sweep';
+  readonly profiles: readonly ProfileRef[];
+  readonly path: SweepPath;
+  readonly corner: 'mitre' | 'round';
+  readonly orientation: 'follow' | 'upright' | 'fixed';
+  readonly twist?: ScalarInput;
+  readonly operation: BodyOperation;
+  readonly target?: Id;
+}
+
+/** Where a loft ends at a point instead of its last section: a vertex, or a point of a sketch. */
+export type LoftEndPoint =
+  | { readonly kind: 'vertex'; readonly vertex: TopoRef }
+  | { readonly kind: 'sketchPoint'; readonly sketchId: Id; readonly point: Id };
+
+/** A solid through two or more sections, in order. `ruled` joins neighbouring sections by straight faces. */
+export interface LoftFeature extends FeatureBase {
+  readonly kind: 'loft';
+  readonly profiles: readonly ProfileRef[];
+  readonly endPoint?: LoftEndPoint;
+  readonly ruled: boolean;
+  readonly operation: BodyOperation;
+  readonly target?: Id;
+}
+
+/**
+ * A helix curve, for a sweep path. It makes no body. `start` is a radius about an axis, or the circular edge it starts on.
+ * `size` is a number of turns or a height. `endRadius` makes a conical helix; absent means a cylinder.
+ */
+export interface HelixFeature extends FeatureBase {
+  readonly kind: 'helix';
+  readonly start: { readonly kind: 'radius'; readonly radius: ScalarInput; readonly axis: AxisRef } | { readonly kind: 'circularEdge'; readonly edge: TopoRef };
+  readonly pitch: ScalarInput;
+  readonly size: { readonly kind: 'turns'; readonly turns: ScalarInput } | { readonly kind: 'height'; readonly height: ScalarInput };
+  readonly hand: 'right' | 'left';
+  readonly endRadius?: ScalarInput;
+}
+
+/** A thread on a cylindrical face, or on a hole's centre point (internal threads only). */
+export type ThreadSubject = { readonly kind: 'face'; readonly face: TopoRef } | { readonly kind: 'hole'; readonly featureId: Id; readonly point: Id };
+
+/**
+ * A thread cut into `target`. `representation: 'drawn'` is cosmetic (the body does not change); `'real'` is modelled.
+ * `size` is a designation such as "M6". `length` is a length or `full` (the whole cylinder).
+ */
+export interface ThreadFeature extends FeatureBase {
+  readonly kind: 'thread';
+  readonly target: Id;
+  readonly threadType: 'external' | 'internal';
+  readonly subject: ThreadSubject;
+  readonly standard: 'ISO-metric' | 'UNC' | 'UNF' | 'BSP' | 'NPT' | 'custom';
+  readonly size: string;
+  readonly pitch: ScalarInput;
+  readonly length: { readonly kind: 'length'; readonly value: ScalarInput } | { readonly kind: 'full' };
+  readonly hand: 'right' | 'left';
+  readonly clearance: ScalarInput;
+  readonly representation: 'drawn' | 'real';
+}
+
+export type ImportFormat = 'step' | 'stl' | '3mf';
+export type ImportUnits = 'mm' | 'cm' | 'm' | 'in';
+
+/**
+ * Where an imported file's bytes are kept: not in the document. `storage: 'blob'` names a blob in the project's blob
+ * table, by its SHA-256 (see the P7 proposal). The document holds only the reference, so it stays small.
+ */
+export interface ImportSource {
+  /** A file name for display. Never a path. */
+  readonly fileName: string;
+  readonly format: ImportFormat;
+  readonly units: ImportUnits;
+  /** SHA-256 of the file bytes, lower-case hex. */
+  readonly sha256: string;
+  readonly bytes: number;
+  readonly storage: 'blob';
+}
+
+/** An imported body. STEP gives a solid; STL and 3MF give a mesh body (measure and display; no booleans). */
+export interface ImportFeature extends FeatureBase {
+  readonly kind: 'import';
+  readonly source: ImportSource;
+}
+
 /**
  * A feature whose kind this build does not know. It is kept verbatim, so a file saved by a
  * newer build is not corrupted by an older one. It is reported as unsupported, never evaluated.
@@ -349,6 +472,13 @@ export type Feature =
   | ShellFeature
   | PatternFeature
   | ReferencePlaneFeature
+  | SplitFeature
+  | DeleteBodyFeature
+  | SweepFeature
+  | LoftFeature
+  | HelixFeature
+  | ThreadFeature
+  | ImportFeature
   | UnknownFeature;
 
 export type FeatureKind = Feature['kind'];

@@ -4,16 +4,27 @@
  * token from another session, or from before a crash, is rejected rather than resolved to the wrong body.
  * Nothing here is persisted: tokens and positions are transient.
  */
-import { Kernel, type Handle, type ProfileFace, type SweepResult, type BodyResult, type KernelOptions, Scope } from './kernel.js';
-import { KernelError } from './errors.js';
-import type { GeometryKernel, HistoryMapping, KernelOp, KernelResult, OutSubshape, ShapeToken, SubshapeAddr } from './contract.js';
+import { Kernel, UNIT_TO_MM, type Handle, type ImportPart, type ImportUnits, type ProfileFace, type SweepResult, type BodyResult, type KernelOptions, Scope } from './kernel.js';
+import { InputError, binaryStl, inspectStl, readThreeMf, MAX_IMPORT_BYTES, megabytes, type ThreeMfModel } from './import/index.js';
+import type { ImportFileRequest, ImportInspection, ImportPhase } from './import/types.js';
+export type { ImportFileRequest, ImportInspection, ImportPhase } from './import/types.js';
+import { KernelError, likelyCauseFor } from './errors.js';
+import type { GeometryKernel, HistoryMapping, ImportedPart, KernelOp, KernelResult, OutSubshape, ShapeToken, SubshapeAddr } from './contract.js';
 import type { ExtrudeMode, PlanarProfile, Properties, SubKind, SubMeasure, TessellationResult, Vec3 } from './types.js';
 import { invalid, vec3 } from './validate.js';
+import { buildPath, sweepSolid, type PathRecord } from './sweep.js';
+import { loftSolid } from './loft.js';
+import { helixCurve } from './helix.js';
+import { threadGroove } from './thread.js';
 
 interface TokenRecord {
   handle: Handle;
   /** For profile faces: the normal of the frame the profile was drawn on, and the profile's segments. */
   profile?: { normal: Vec3; segments: { label: string; edge: number }[] };
+  /** For profile faces: the planar profile it was made from (a sweep rebuilds its loops from this). */
+  planar?: PlanarProfile;
+  /** For paths: the edge labels and positions, from `path`. */
+  path?: PathRecord;
 }
 
 let sessionCounter = 0;
@@ -81,7 +92,7 @@ export class KernelSession implements GeometryKernel {
       case 'profileFace': {
         need(0);
         const pf = this.#kernel.scoped((s) => this.#kernel.profileFace(op.profile as PlanarProfile, s));
-        const token = this.#issue({ handle: pf.face, profile: { normal: pf.normal, segments: pf.segments } });
+        const token = this.#issue({ handle: pf.face, profile: { normal: pf.normal, segments: pf.segments }, planar: structuredClone(op.profile as PlanarProfile) });
         return this.#result(token, pf.face, []);
       }
       case 'extrudeRect': {
@@ -120,12 +131,46 @@ export class KernelSession implements GeometryKernel {
           this.#kernel.scoped((s) => this.#kernel.revolve(this.#asProfile(rec, handles[0]!), op.origin, op.direction, op.angle, s)),
         );
       }
+      case 'path': {
+        need(0);
+        const built = this.#kernel.scoped((s) => buildPath(this.#kernel.occt, s, op.start, op.segments));
+        return this.#finishCurve(built.wire, built.record, 'path');
+      }
+      case 'sweep': {
+        if (handles.length < 2) throw invalid('sweep', 'a sweep needs at least one profile token and a path token');
+        const profiles = inputs.slice(0, -1).map((t) => this.#profileInput(t, 'sweep'));
+        const path = this.#pathOf(inputs[inputs.length - 1]!, 'sweep');
+        const spec = {
+          orientation: op.orientation,
+          corner: op.corner,
+          ...(op.up !== undefined ? { up: op.up } : {}),
+          ...(op.twist !== undefined ? { twist: op.twist } : {}),
+        };
+        return this.#finishSweep(
+          this.#kernel.scoped((s) => sweepSolid(this.#kernel, profiles, { wire: path.handle, record: path.record }, spec, s)),
+        );
+      }
+      case 'helix': {
+        need(0);
+        const built = this.#kernel.scoped((s) => helixCurve(this.#kernel, op, s));
+        return this.#finishCurve(built.wire, built.record, 'helix');
+      }
+      case 'thread': {
+        need(0);
+        return this.#finishSweep(this.#kernel.scoped((s) => threadGroove(this.#kernel, op, s)));
+      }
+      case 'loft': {
+        if (handles.length < 2) throw invalid('loft', 'a loft needs at least two profile tokens');
+        const sections = inputs.map((t) => this.#profileInput(t, 'loft'));
+        const spec = { ruled: op.ruled, ...(op.startPoint !== undefined ? { startPoint: op.startPoint } : {}), ...(op.endPoint !== undefined ? { endPoint: op.endPoint } : {}) };
+        return this.#finishSweep(this.#kernel.scoped((s) => loftSolid(this.#kernel, sections, spec, s)));
+      }
       case 'fuse':
       case 'cut':
       case 'intersect': {
         need(2);
         const unify = op.op === 'fuse' ? op.unify !== false : true;
-        return this.#finishBody([handles[0]!, handles[1]!], (s) => this.#kernel.boolean(op.op, handles[0]!, handles[1]!, s, unify));
+        return this.#finishBody([handles[0]!, handles[1]!], (s) => this.#kernel.boolean(op.op, handles[0]!, handles[1]!, s, true, unify));
       }
       case 'fillet': {
         need(1);
@@ -262,6 +307,115 @@ export class KernelSession implements GeometryKernel {
     return this.#issue({ handle: h });
   }
 
+  /**
+   * Reads an imported file into one body: STEP (its parts, with names and colours), or an STL or 3MF mesh sewn into solids.
+   * A mesh that does not close is kept as its triangles and reported unsewn (`sewn: false`). Runs in the worker. Progress is
+   * reported between phases, and a cancel is seen at each phase boundary (a single sewing call cannot be interrupted).
+   */
+  async importFile(request: ImportFileRequest, hooks: ImportHooks = {}): Promise<KernelResult> {
+    this.#assertOpen();
+    const { format, units, bytes } = request ?? ({} as ImportFileRequest);
+    if (!(bytes instanceof Uint8Array)) throw importError('importFile', 'the file is not a set of bytes');
+    if (format !== 'step' && format !== 'stl' && format !== '3mf') throw importError('importFile', 'the file format must be step, stl or 3mf');
+    if (!(units in UNIT_TO_MM)) throw importError('importFile', 'the units must be mm, cm, m or in');
+    checkSize(bytes);
+    // Every handle this import holds. A failure at any point releases all of them, so nothing is left behind.
+    const held: Handle[] = [];
+    const parts: ImportPart[] = [];
+    let token: ShapeToken | undefined;
+    try {
+      hooks.progress?.('reading');
+      await turn(hooks);
+      if (format === 'step') {
+        const text = decodeText(bytes, 'STEP');
+        if (!text.startsWith('ISO-10303')) throw importError('importStep', 'the file does not start like a STEP file');
+        hooks.progress?.('faces');
+        for (const p of this.#kernel.scoped((s) => this.#kernel.importStepParts(text, s))) {
+          parts.push(p);
+          held.push(p.handle);
+        }
+      } else if (format === 'stl') {
+        inspectStlOrThrow(bytes);
+        hooks.progress?.('faces');
+        await turn(hooks);
+        const p = this.#kernel.scoped((s) => this.#kernel.importMeshPart(bytes, units, 'Mesh', s));
+        parts.push(p);
+        held.push(p.handle);
+      } else {
+        const model = await readThreeMfOrThrow(bytes);
+        if (model.units !== units) {
+          throw importError('importFile', `the file declares ${UNIT_NAME[model.units]} as its unit, but this feature expects ${UNIT_NAME[units]}. Reopen the step to import the file again.`);
+        }
+        for (const obj of model.objects) {
+          checkCancelled(hooks);
+          hooks.progress?.('sewing', obj.name);
+          await turn(hooks);
+          const stl = binaryStl(obj.triangles);
+          const p = this.#kernel.scoped((s) => this.#kernel.importMeshPart(stl, model.units, obj.name, s));
+          parts.push(p);
+          held.push(p.handle);
+        }
+      }
+      checkCancelled(hooks);
+      await turn(hooks);
+      hooks.progress?.('checking');
+      let body: Handle;
+      if (parts.length > 1) {
+        body = this.#kernel.scoped((s) => this.#kernel.combineParts(parts.map((p) => p.handle), s));
+        for (const p of parts) this.#kernel.release(p.handle);
+        held.length = 0;
+        held.push(body);
+      } else {
+        body = parts[0]!.handle;
+      }
+      checkCancelled(hooks);
+      hooks.progress?.('describing');
+      await turn(hooks);
+      const sewn = parts.every((p) => p.sewn);
+      token = this.#issue({ handle: body });
+      return this.#finishImported(token, body, parts, sewn);
+    } catch (e) {
+      if (token !== undefined) this.#tokens.delete(token);
+      for (const h of held) this.#kernel.release(h);
+      throw e;
+    }
+  }
+
+  /**
+   * What an import file holds, read without building any geometry: its format, triangle count and declared unit. Throws a
+   * KernelError with a sentence for the user when the file is too large, damaged, or not the format it claims.
+   */
+  async inspectImport(format: ImportFileRequest['format'], bytes: Uint8Array): Promise<ImportInspection> {
+    this.#assertOpen();
+    if (!(bytes instanceof Uint8Array)) throw importError('inspectImport', 'the file is not a set of bytes');
+    checkSize(bytes);
+    if (format === 'stl') {
+      const i = inspectStlOrThrow(bytes);
+      return { format, bytes: bytes.byteLength, triangles: i.triangles, stlFormat: i.format };
+    }
+    if (format === '3mf') {
+      const model = await readThreeMfOrThrow(bytes);
+      return { format, bytes: bytes.byteLength, triangles: model.triangleCount, declaredUnits: model.units, objects: model.objects.length };
+    }
+    if (format !== 'step') throw importError('inspectImport', 'the file format must be step, stl or 3mf');
+    const text = decodeText(bytes, 'STEP');
+    if (!text.startsWith('ISO-10303')) throw importError('inspectImport', 'the file does not start like a STEP file');
+    return { format, bytes: bytes.byteLength };
+  }
+
+  #finishImported(token: ShapeToken, body: Handle, parts: ImportPart[], sewn: boolean): KernelResult {
+    const r = this.#result(token, body, []);
+    const labels = faceLabels(r.faces);
+    const reported: ImportedPart[] = parts.map((p) => ({ name: p.name, ...(p.colour ? { colour: p.colour } : {}), solids: p.solids, sewn: p.sewn }));
+    return {
+      ...r,
+      faces: r.faces.map((f, i) => ({ ...f, origin: labels[i]! })),
+      parts: reported,
+      sewn,
+      volume: sewn ? r.volume : 0,
+    };
+  }
+
   // ---- internals ----------------------------------------------------------------------------
 
   #assertOpen(): void {
@@ -296,6 +450,19 @@ export class KernelSession implements GeometryKernel {
       throw invalid(feature, `${feature} needs a profile face token, made by profileFace or extrudeRect's profile`);
     }
     return rec;
+  }
+
+  /** A profile token's segments and planar profile, as a sweep reads them. */
+  #profileInput(token: ShapeToken, feature: string): { planar: PlanarProfile; segments: { label: string; edge: number }[] } {
+    const rec = this.#profileOf(token, feature);
+    if (!rec.planar || !rec.profile) throw invalid(feature, `${feature} needs a profile face token, made by profileFace`);
+    return { planar: rec.planar, segments: rec.profile.segments };
+  }
+
+  #pathOf(token: ShapeToken, feature: string): { handle: Handle; record: PathRecord } {
+    const rec = this.#record(token);
+    if (!rec.path) throw invalid(feature, `${feature} needs a path token, made by path`);
+    return { handle: rec.handle, record: rec.path };
   }
 
   #asProfile(rec: TokenRecord | ProfileFace, handle?: Handle): ProfileFace {
@@ -352,6 +519,24 @@ export class KernelSession implements GeometryKernel {
     }
   }
 
+  /** A wire (a path): issue its token, and report its edges with the `path:<label>` origins. Owns the wire on success. */
+  #finishCurve(wire: Handle, record: PathRecord, feature: string): KernelResult {
+    const token = this.#issue({ handle: wire, path: record });
+    try {
+      const d = this.#kernel.scoped((s) => this.#kernel.describe(wire, s));
+      const bounds = this.#kernel.scoped((s) => this.#kernel.bounds(wire, s));
+      const edges = d.edges.map((e) => {
+        const k = record.positions.indexOf(e.index);
+        return k >= 0 ? { ...e, origin: `${feature}:${record.labels[k]}` } : e;
+      });
+      return { shape: token, faces: [], edges, history: [], bounds, solids: 0, volume: 0 };
+    } catch (e) {
+      this.#tokens.delete(token);
+      this.#kernel.release(wire);
+      throw e;
+    }
+  }
+
   /** Describe the body once and assemble the contract result, bounds included (ADR-006). */
   #result(token: ShapeToken, body: Handle, history: HistoryMapping[], origins: { face: number; origin: string }[] = []): KernelResult {
     const d = this.#kernel.scoped((s) => this.#kernel.describe(body, s));
@@ -364,3 +549,82 @@ export class KernelSession implements GeometryKernel {
     return { shape: token, faces, edges: d.edges, history, bounds, solids, volume };
   }
 }
+
+export interface ImportHooks {
+  readonly signal?: AbortSignal;
+  readonly progress?: (phase: ImportPhase, detail?: string) => void;
+}
+
+/** Face labels from geometry alone: the same file gives the same labels, and a changed face gets a changed label. */
+export function faceLabels(faces: readonly OutSubshape[]): string[] {
+  const seen = new Map<string, number>();
+  return faces.map((f) => {
+    const c = f.fingerprint.centroid;
+    const base = `${f.fingerprint.geom}:${(f.fingerprint.area ?? 0).toFixed(3)}:${c[0].toFixed(2)},${c[1].toFixed(2)},${c[2].toFixed(2)}`;
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    return n === 1 ? base : `${base}#${n}`;
+  });
+}
+
+function importError(feature: string, message: string): KernelError {
+  return new KernelError({ reason: 'INVALID_INPUT', feature, message, likelyCause: likelyCauseFor(feature) });
+}
+
+/** Maps a reader's InputError onto the kernel's error, keeping its sentence and its reason. */
+function fromInput(feature: string, e: unknown): KernelError {
+  if (e instanceof InputError) {
+    return new KernelError({ reason: e.code === 'IMPORT_TOO_LARGE' ? 'IMPORT_TOO_LARGE' : 'IMPORT_FAILED', feature, message: e.message, likelyCause: likelyCauseFor(feature) });
+  }
+  throw e;
+}
+
+function checkSize(bytes: Uint8Array): void {
+  if (bytes.byteLength > MAX_IMPORT_BYTES) {
+    throw new KernelError({
+      reason: 'IMPORT_TOO_LARGE',
+      feature: 'importFile',
+      message: `The file is ${megabytes(bytes.byteLength)}. The limit is ${megabytes(MAX_IMPORT_BYTES)}. Reduce the file and import it again.`,
+      likelyCause: likelyCauseFor('importFile'),
+    });
+  }
+  if (bytes.byteLength === 0) throw importError('importFile', 'the file is empty');
+}
+
+function decodeText(bytes: Uint8Array, what: string): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw importError('importStep', `the ${what} file is not valid text`);
+  }
+}
+
+function inspectStlOrThrow(bytes: Uint8Array): ReturnType<typeof inspectStl> {
+  try {
+    return inspectStl(bytes);
+  } catch (e) {
+    throw fromInput('importStl', e);
+  }
+}
+
+async function readThreeMfOrThrow(bytes: Uint8Array): Promise<ThreeMfModel> {
+  try {
+    return await readThreeMf(bytes);
+  } catch (e) {
+    throw fromInput('importFile', e);
+  }
+}
+
+function checkCancelled(hooks: ImportHooks): void {
+  if (hooks.signal?.aborted) throw new KernelError({ reason: 'CANCELLED', feature: 'importFile', message: 'the import was cancelled' });
+}
+
+/** The name a 3MF file gives each unit, for messages. */
+const UNIT_NAME: Readonly<Record<ImportUnits, string>> = { mm: 'millimetre', cm: 'centimetre', m: 'metre', in: 'inch' };
+
+/** Lets queued messages (a cancel) run between phases. A WASM call itself cannot be interrupted. */
+async function turn(hooks: ImportHooks): Promise<void> {
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  checkCancelled(hooks);
+}
+

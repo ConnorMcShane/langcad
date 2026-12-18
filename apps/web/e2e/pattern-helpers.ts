@@ -106,7 +106,8 @@ export async function makeBlock(page: Page): Promise<void> {
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await page.getByTestId('field-distance').fill('10 mm');
   await page.getByTestId('dialog-ok').click();
-  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  // The dialog closes when the kernel has built the preview and committed it: under load that can take longer than 5 s.
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0, { timeout: 30_000 });
   await waitIdle(page);
   await expect.poll(() => bodyVolumes(page).then((v) => v.length)).toBe(1);
 }

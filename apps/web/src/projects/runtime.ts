@@ -2,7 +2,7 @@
 // Browser pieces only: IndexedDB, Web Locks, localStorage, the download link and the page's lifecycle events.
 import { CURRENT_PROJECT_STORAGE_KEY, PROJECT_DATABASE_NAME, STORAGE_PREFIX } from '@cad/config';
 import { bindPageLifecycle, browserStorageManager, browserWriterLocks, createIndexedDbRepository, systemClock } from '@cad/persistence';
-import { modelling } from '../modelling/runtime';
+import { attachImportBlobStore, modelling } from '../modelling/runtime';
 import { ProjectController } from './project-controller';
 import { sketchMode } from '../sketch-mode';
 
@@ -88,7 +88,11 @@ export const projects = new ProjectController({
   },
   createRepository: async (onNotice) => {
     // The storage fault hook is a test seam: it is not in the production build (import.meta.env.DEV is false there).
-    const wrapRecovery = import.meta.env.DEV ? (await import('./fault-hook')).wrapRecoveryForFaults : undefined;
+    const faults = import.meta.env.DEV ? await import('./fault-hook') : null;
+    const wrapRecovery = faults?.wrapRecoveryForFaults;
+    // The opening delay is a test seam too, so a test can click while the project is still opening.
+    const delay = faults?.openDelayMs() ?? 0;
+    if (delay > 0) await new Promise<void>((resolve) => setTimeout(resolve, delay));
     return createIndexedDbRepository({
       dbName: PROJECT_DATABASE_NAME,
       onNotice,
@@ -103,6 +107,9 @@ export const projects = new ProjectController({
   download,
   bindLifecycle: (controller) => bindPageLifecycle(controller, document, window),
 });
+
+/** Imported files are kept in the project's file store. Attached here, once the project layer exists. */
+attachImportBlobStore(projects.importBlobStore());
 
 // The status words follow the sketch: a changed sketch open means the plain word "Saved" is not shown.
 sketchMode.subscribe(() => projects.refreshStatus());

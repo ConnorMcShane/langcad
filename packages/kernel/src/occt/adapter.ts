@@ -4,9 +4,10 @@
  * arrays. Its handles are opaque numbers the caller must release. Library errors become KernelError
  * here, with the feature name the caller supplies. Nothing it exports is a library type.
  */
-import { OcctError, OcctErrorCode, OcctKernel, JoinType } from 'occt-wasm';
+import { OcctError, OcctErrorCode, OcctKernel, JoinType, SweepMode, TransitionMode, type SweepFullOptions, type LabelTag } from 'occt-wasm';
 import occtModuleFactory from 'occt-wasm/dist/occt-wasm.js';
 import { KernelError, isWasmTrap, type KernelReason } from '../errors.js';
+import { IDENTITY_AFFINE, mulAffine, type Affine } from '../import/affine.js';
 import type { Vec3 } from '../types.js';
 
 /** An arena handle of the kernel. Opaque outside this file. Owned by whoever created it until released. */
@@ -15,6 +16,14 @@ export type Handle = number & { readonly __kernelHandle: true };
 export type ShapeKind = 'vertex' | 'edge' | 'wire' | 'face' | 'shell' | 'solid';
 
 /** EvolutionData with its library types removed. Positions use the library's order for each kind. */
+/** One part of a STEP file as XCAF reads it: its name, its colour if it has one, and its shape placed in the file. */
+export interface XcafPart {
+  readonly name: string;
+  readonly colour: readonly [number, number, number] | undefined;
+  /** Owned by the caller, who releases it. */
+  readonly shape: Handle;
+}
+
 export interface RawEvolution {
   result: Handle;
   modifiedIndexed: number[];
@@ -25,6 +34,8 @@ export interface RawEvolution {
   edgeDeletedIndexed: number[];
   firstShapeIndexed: number[];
   lastShapeIndexed: number[];
+  /** `[spineEdge, profileEdge, count, face, ...]` by position: the faces a sweep made from each spine and profile edge pair. */
+  spineGeneratedIndexed: number[];
   inputShapes: number[];
 }
 
@@ -111,6 +122,11 @@ function reasonFor(feature: string, e: unknown): KernelReason {
     primitive: 'CONSTRUCTION_FAILED',
     profile: 'CONSTRUCTION_FAILED',
     measure: 'INVALID_RESULT',
+    path: 'CONSTRUCTION_FAILED',
+    sweep: 'SWEEP_FAILED',
+    loft: 'LOFT_FAILED',
+    helix: 'CONSTRUCTION_FAILED',
+    thread: 'THREAD_FAILED',
   };
   if (byFeature[feature]) return byFeature[feature]!;
   if (e instanceof OcctError) {
@@ -132,6 +148,7 @@ function reasonFor(feature: string, e: unknown): KernelReason {
 
 const v = (p: Vec3) => ({ x: p[0], y: p[1], z: p[2] });
 const t = (p: { x: number; y: number; z: number }): Vec3 => [p.x, p.y, p.z];
+const t3 = t;
 
 /** Thin, typed view of the kernel. Each call runs under `feature` so failures name what failed. */
 export class OcctAdapter {
@@ -287,6 +304,53 @@ export class OcctAdapter {
     );
   }
 
+  /**
+   * A loft through the given wires (sections, in order), with history. `vertices` ends it at a point (an apex) instead of a
+   * section. Smooth (`ruled` false) joins sections by B-spline surfaces; there are no tangent conditions at the ends.
+   */
+  loftWithHistory(wires: readonly Handle[], ruled: boolean, vertices: { start?: Handle; end?: Handle }): RawEvolution {
+    return this.#evolution(
+      this.run('loft', () => this.#k.loftWithHistory(wires as never[], true, ruled, [], HASH_BOUND, vertices as never)),
+    );
+  }
+
+  /** The solid a right-handed thread removes from a cylinder (library form, see KernelOp `thread`). The caller owns it. */
+  threadGroove(origin: Vec3, axis: Vec3, groove: { pitch: number; length: number; coverRadius: number; rootRadius: number; coverHalfWidth: number; rootHalfWidth: number }): Handle {
+    return this.run('thread', () => this.#k.threadGroove(v(origin), v(axis), groove)) as unknown as Handle;
+  }
+
+  /** A helix wire about `axis` through `origin`, `height` long, `pitch` per turn. Right-handed unless `left`. The caller owns it. */
+  helix(origin: Vec3, axis: Vec3, pitch: number, height: number, radius: number, left: boolean): Handle {
+    return this.run('helix', () => this.#k.makeHelixWireHanded(v(origin), v(axis), pitch, height, radius, left)) as unknown as Handle;
+  }
+
+  /** A vertex point. The caller owns it. */
+  vertex(p: Vec3): Handle {
+    return this.run('path', () => this.#k.makeVertex(p[0], p[1], p[2])) as unknown as Handle;
+  }
+
+  /**
+   * A sweep of one closed wire along a spine wire, with history. `mode` is the library's orientation mode; `transition`
+   * is the corner transition (the library's default, Transformed, is never used here: it gives an invalid solid at a corner).
+   */
+  sweepWithHistory(
+    profile: Handle,
+    spine: Handle,
+    o: { mode: 'fixed' | 'frenet' | 'fixedUp' | 'auxiliary'; up?: Vec3; auxSpine?: Handle; transition: 'rightCorner' | 'roundCorner'; tol3d?: number },
+  ): RawEvolution {
+    const mode = { fixed: SweepMode.Fixed, frenet: SweepMode.Frenet, fixedUp: SweepMode.FixedUp, auxiliary: SweepMode.Auxiliary }[o.mode];
+    const options: SweepFullOptions = {
+      mode,
+      transitionMode: o.transition === 'roundCorner' ? TransitionMode.RoundCorner : TransitionMode.RightCorner,
+      ...(o.up ? { up: v(o.up) } : {}),
+      ...(o.auxSpine !== undefined ? { auxSpine: o.auxSpine as never } : {}),
+      ...(o.tol3d !== undefined ? { tol3d: o.tol3d } : {}),
+    };
+    return this.#evolution(
+      this.run('sweep', () => this.#k.sweepWithHistory(profile as never, spine as never, [], HASH_BOUND, options)),
+    );
+  }
+
   /** A 3x4 row-major affine transform (12 numbers): rotation, mirror, translation or scale. Keeps history. */
   transform(solid: Handle, matrix: readonly number[]): RawEvolution {
     const hashes = this.#hashes(solid, 'face');
@@ -313,6 +377,7 @@ export class OcctAdapter {
       edgeDeletedIndexed: Array.from(ev.edgeDeletedIndexed),
       firstShapeIndexed: Array.from(ev.firstShapeIndexed),
       lastShapeIndexed: Array.from(ev.lastShapeIndexed),
+      spineGeneratedIndexed: Array.from(ev.spineGeneratedIndexed),
       inputShapes: Array.from(ev.inputShapes),
     };
   }
@@ -334,6 +399,13 @@ export class OcctAdapter {
       out.push(Array.from(a.values.subarray(a.offsets[e]!, a.offsets[e + 1]!)));
     }
     return out;
+  }
+  /** True when every edge of `h` has exactly two adjacent faces: the shell is closed and manifold, with no free or shared-by-four edge. */
+  everyEdgeHasTwoFaces(h: Handle): boolean {
+    const a = this.#k.ancestorsIndexed(h as never, 'edge', 'face');
+    if (a.offsets.length < 2) return false;
+    for (let e = 0; e + 1 < a.offsets.length; e++) if (a.offsets[e + 1]! - a.offsets[e]! !== 2) return false;
+    return true;
   }
   /** Position in `shape` of each of `part`'s sub-shapes of `kind`, or -1 where `shape` does not hold it. */
   indexedIn(shape: Handle, part: Handle, kind: ShapeKind): number[] {
@@ -443,6 +515,17 @@ export class OcctAdapter {
     }
     return out;
   }
+  /** Parameter range of an edge's curve. */
+  curveRange(edge: Handle): { first: number; last: number } {
+    return this.measure(() => {
+      const p = this.#k.curveParameters(edge as never);
+      return { first: p.first, last: p.last };
+    });
+  }
+  /** The point of an edge's curve at parameter `t`. */
+  curvePoint(edge: Handle, t: number): Vec3 {
+    return this.measure(() => t3(this.#k.curvePointAtParam(edge as never, t)));
+  }
   curveMidpoint(edge: Handle): Vec3 {
     return this.measure(() => {
       const p = this.#k.curveParameters(edge as never);
@@ -484,6 +567,57 @@ export class OcctAdapter {
   }
   importStl(bytes: Uint8Array): Handle {
     return this.run('importStl', () => this.#k.importStl(bytes)) as unknown as Handle;
+  }
+  /** Sews faces (the triangles of a mesh) into one shell and makes it a solid. Throws when they do not close. */
+  sewAndSolidify(faces: readonly Handle[], tolerance: number): Handle {
+    return this.run('importMesh', () => this.#k.sewAndSolidify(faces as never[], tolerance)) as unknown as Handle;
+  }
+  /** The same shape with its orientation reversed. A sewn solid can come out inside out (negative volume). */
+  reverseShape(h: Handle): Handle {
+    return this.run('importMesh', () => this.#k.reverseShape(h as never)) as unknown as Handle;
+  }
+  /** Uniform scale about the origin, as a new shape. Used to bring a file's unit to millimetres. */
+  scaleShape(h: Handle, factor: number): Handle {
+    const m = [factor, 0, 0, 0, 0, factor, 0, 0, 0, 0, factor, 0];
+    return this.run('importMesh', () => this.#k.transform(h as never, m)) as unknown as Handle;
+  }
+  /**
+   * The parts of a STEP file, read through XCAF so each keeps its name and colour. Assemblies are walked and each part is
+   * placed with its location. Every shape returned is owned by the caller, who releases it.
+   */
+  xcafParts(text: string): XcafPart[] {
+    return this.run('importStep', () => {
+      const doc = this.#k.importXCAFFromSTEP(text);
+      const out: XcafPart[] = [];
+      try {
+        // A failure part way through releases the shapes already read, so nothing is left held.
+        const walk = (label: LabelTag, placement: Affine, depth: number): void => {
+          if (depth > 16) throw new Error('the assembly is nested too deeply');
+          const info = doc.getLabelInfo(label);
+          if (info.isComponent) {
+            const proto = doc.getReferredLabel(label);
+            if (proto === null) return;
+            const loc = doc.getLocation(label);
+            walk(proto, mulAffine(loc.length === 12 ? loc : IDENTITY_AFFINE, placement), depth + 1);
+            return;
+          }
+          if (info.shapeHandle !== null) {
+            const isIdentity = placement.every((v, i) => v === IDENTITY_AFFINE[i]);
+            const shape = isIdentity ? (info.shapeHandle as unknown as Handle) : (this.#k.transform(info.shapeHandle, [...placement]) as unknown as Handle);
+            if (!isIdentity) this.#k.release(info.shapeHandle);
+            out.push({ name: info.name, colour: info.hasColor ? [info.color[0], info.color[1], info.color[2]] : undefined, shape });
+          }
+          for (const child of doc.getChildren(label)) walk(child, placement, depth + 1);
+        };
+        for (const root of doc.getRoots()) walk(root, IDENTITY_AFFINE, 0);
+        return out;
+      } catch (e) {
+        for (const p of out) this.#k.release(p.shape as never);
+        throw e;
+      } finally {
+        doc.close();
+      }
+    }) as XcafPart[];
   }
   /** A deep copy with no triangulation. The caller owns the copy and must release it. */
   copy(h: Handle): Handle {

@@ -39,6 +39,8 @@ export interface DisplaySketch {
   readonly frame: { readonly origin: Vec3; readonly x: Vec3; readonly y: Vec3; readonly normal: Vec3 };
   /** Every visible curve as a polyline in plane-local millimetres (construction geometry is left out). */
   readonly curves: readonly (readonly Vec2[])[];
+  /** The sketch entity of each curve in `curves`, in the same order (a click on a curve picks its entity). */
+  readonly curveIds: readonly Id[];
   readonly regions: readonly DisplayRegion[];
   /** The separate point entities a hole can be drilled at (not the end points of a curve), in entity order. */
   readonly points: readonly DisplayPoint[];
@@ -105,9 +107,11 @@ export function buildDisplaySketch(input: { sketchId: Id; name: string; entities
   const { sketchId, name, entities, output } = input;
   const resolved = resolveSketch(entities);
   const curves: Vec2[][] = [];
+  const curveIds: Id[] = [];
   for (const rc of resolved.curves) {
     if (rc.construction) continue;
     curves.push(sampleCurve(rc.curve, 0.05));
+    curveIds.push(rc.entityId);
   }
   // The regions are the document's. Their loops are plane-local, so they need no resolving here.
   const regions: DisplayRegion[] = output.regions.map((r) => ({
@@ -124,7 +128,7 @@ export function buildDisplaySketch(input: { sketchId: Id; name: string; entities
     const at = output.points?.[e.id];
     if (at) points.push({ id: e.id, x: at.x, y: at.y });
   }
-  return { sketchId, name, frame: frameVectors(output.frame), curves, regions, points };
+  return { sketchId, name, frame: frameVectors(output.frame), curves, curveIds, regions, points };
 }
 
 function inside(poly: readonly Vec2[], p: Vec2): boolean {

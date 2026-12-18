@@ -34,3 +34,12 @@ export function wrapRecoveryForFaults(store: RecoveryStore): RecoveryStore {
     },
   });
 }
+
+/**
+ * A test seam for slow opening: milliseconds the project database waits before it opens. An end-to-end test sets
+ * `globalThis.__e2eOpenDelayMs` in an init script. Only development builds read it (see runtime.ts).
+ */
+export function openDelayMs(): number {
+  const value = Number((globalThis as { __e2eOpenDelayMs?: unknown }).__e2eOpenDelayMs);
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}

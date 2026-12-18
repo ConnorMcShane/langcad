@@ -18,6 +18,8 @@ export const SESSION_METHODS = [
   'exportStepParts',
   'exportStlParts',
   'importStl',
+  'importFile',
+  'inspectImport',
 ] as const;
 
 export type SessionMethod = (typeof SESSION_METHODS)[number];
@@ -48,6 +50,8 @@ export type ToWorker = InitMessage | RequestMessage | CancelMessage;
 export type FromWorker =
   /** Sent once the session exists. Carries its id, which prefixes every token. */
   | { type: 'ready'; sessionId: string }
+  /** Progress of a running import, between its phases. Sent to the request it belongs to. */
+  | { type: 'progress'; id: number; phase: string; detail?: string }
   /**
    * The worker has taken the request and is about to compute it, sent before any WASM call. A worker that is
    * busy in WASM cannot answer a heartbeat, but it has already acknowledged, so the client's operation limit

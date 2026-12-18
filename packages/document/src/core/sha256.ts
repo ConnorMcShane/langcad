@@ -38,7 +38,11 @@ function utf8(text: string): Uint8Array {
 
 /** Lower-case hex SHA-256 digest (64 characters) of the UTF-8 bytes of `text`. */
 export function sha256Hex(text: string): string {
-  const msg = utf8(text);
+  return sha256HexBytes(utf8(text));
+}
+
+/** Lower-case hex SHA-256 digest (64 characters) of raw bytes, such as an imported file. */
+export function sha256HexBytes(msg: Uint8Array): string {
   const bitLength = msg.length * 8;
   const total = (((msg.length + 9 + 63) >> 6) << 6);
   const padded = new Uint8Array(total);

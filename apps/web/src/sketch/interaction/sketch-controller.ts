@@ -259,6 +259,7 @@ export class SketchController {
       cursor: hit.point,
       tolerance: TOLERANCE_PX * this.opts.viewport.worldPerPixel,
       suppress: e.altKey,
+      plain: e.ctrlKey || e.metaKey,
       hit: picked?.entityId ?? null,
       additive: e.shiftKey,
     };
@@ -424,7 +425,7 @@ export class SketchController {
     if (!session || !layer || !annotations) return;
     const view = session.view();
     layer.setPreview(view.preview);
-    annotations.setSnap(view.snap, view.snapLabel);
+    annotations.setSnap(view.snap, view.snapLabel, view.snapRelations);
     annotations.setHud(view.hud);
     annotations.setSelection(view.selection);
     annotations.setEmphasis(view.hover ? [view.hover, ...view.selection] : view.selection);

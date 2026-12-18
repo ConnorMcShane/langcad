@@ -41,11 +41,14 @@
 //   dispose()                      removes the bodies, releases the tokens and stops the worker
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { ThreadDrawing } from '@cad/document';
 import type { TopoPick } from '../model/selection';
 import {
+  plainReason,
   BodyRevisions,
   DocumentStore,
   EditError,
+  addFeature,
   addParameter,
   blockWithHolePart,
   deleteFeature,
@@ -57,6 +60,11 @@ import {
   parameterUsage,
   renameFeature,
   setSketchPlane,
+  addImportFeature,
+  newImportFeature,
+  replaceImportFile,
+  MAX_EXPORT_BLOB_BYTES,
+  type ImportSource,
   renameParameter,
   setParameterExpr,
   setRollback,
@@ -85,10 +93,13 @@ import {
   type FaceResolution,
   type FacePlaneRef,
   type FaceSketchOffer,
+  type HelixCurve,
   type PlaneFrame,
   type PlaneRef,
 } from '@cad/document';
+import type { ImportProgress } from '@cad/kernel';
 import type { BodyCatalogStore } from '../viewport/body-catalog';
+import type { ImportBlobStore, ImportInput } from './import-blobs';
 import { buildDisplayMesh } from './display-mesh-builder';
 import { formatMm, parseLengthMm } from './length-input';
 import { plainFailure } from './feature-model';
@@ -137,6 +148,10 @@ export interface PreviewState {
   readonly sketches: ReadonlyMap<Id, SketchOutput>;
   /** The frames of the reference planes of the proposed run. */
   readonly planes: ReadonlyMap<Id, PlaneFrame>;
+  /** The curves of the helices of the proposed run (P7-02). A helix has no body; the view draws it. */
+  readonly helices: ReadonlyMap<Id, HelixCurve>;
+  /** The drawn threads of the proposed run: the helix line of each drawn thread (P7-03). */
+  readonly threads: ReadonlyMap<Id, ThreadDrawing>;
   /** The first problem in document order, or null. */
   readonly error: ModellingError | null;
 }
@@ -169,8 +184,12 @@ export interface ModellingState {
   readonly bodies: Readonly<Record<Id, PublishedBody>>;
   /** The sketches of the latest committed run: their regions (profiles) and solved geometry. */
   readonly sketches: ReadonlyMap<Id, SketchOutput>;
+  /** The drawn threads of the latest committed run: the helix line of each drawn thread (P7-03). */
+  readonly threads: ReadonlyMap<Id, ThreadDrawing>;
   /** The frame of each reference plane of the latest committed run, by feature id. */
   readonly planes: ReadonlyMap<Id, PlaneFrame>;
+  /** The curve of each helix of the latest committed run, by feature id (P7-02). */
+  readonly helices: ReadonlyMap<Id, HelixCurve>;
   /** The value of each parameter in the latest committed run, by parameter id. Empty before the first run. */
   readonly paramValues: ReadonlyMap<Id, Value>;
   /** Why a parameter's expression could not be evaluated, by parameter id. */
@@ -183,6 +202,8 @@ export interface ModellingState {
   readonly canRedo: boolean;
   /** How many times the kernel worker was replaced in this session. */
   readonly kernelRestarts: number;
+  /** The phase of the import that is running, or null. Cancelling it is cancelRebuild(). */
+  readonly importProgress: ImportProgress | null;
 }
 
 export interface ModellingOptions {
@@ -196,6 +217,10 @@ export interface ModellingOptions {
   readonly quality?: (bounds: BodyState['bounds']) => TessellationQuality;
   /** Stops the kernel worker now, failing its requests with the reason. Returns false when no worker was running. */
   readonly restartKernel?: (reason: string) => boolean;
+  /** Keeps imported files and reads them back. Without it an import is refused, in words (P7-04). */
+  readonly blobs?: ImportBlobStore;
+  /** Told each phase of an import while it runs, and null when it ends. Returns the unsubscribe function. */
+  readonly importProgress?: (listener: (progress: ImportProgress | null) => void) => () => void;
 }
 
 /** A body of the last valid model, with the kernel token that holds it. Tokens are valid only in `sessionId`'s kernel. */
@@ -244,11 +269,20 @@ export interface ModellingController {
   setParameterExpression(paramId: Id, expr: string): Promise<OpResult>;
   deleteParameter(paramId: Id): Promise<OpResult>;
   renameFeature(featureId: Id, name: string): Promise<OpResult>;
+  /**
+   * Adds an Import feature for a file: the bytes go to the file store, the feature names them by hash, and the model is
+   * rebuilt. Refused in words when the file is too large or the store is not available.
+   */
+  addImport(input: ImportInput, index?: number): Promise<OpResult>;
+  /** Points an Import feature at another file (its features are rebuilt from the new file). */
+  replaceImport(featureId: Id, input: ImportInput): Promise<OpResult>;
   /** Puts a sketch on another plane: an origin plane, or a flat face of a body (P3-07b). One undo step. Refused in words otherwise. */
   changeSketchPlane(sketchId: Id, plane: PlaneRef): Promise<OpResult>;
   setSuppressed(featureId: Id, suppressed: boolean): Promise<OpResult>;
   /** Deletes a feature. With `cascade`, the features that use it are deleted too. Refused, and nothing changes, without it. */
   deleteFeature(featureId: Id, cascade: boolean): Promise<OpResult>;
+  /** Deletes whole parts: a delete part step is added at the end of the tree (P7-01). Suppressing or deleting that step brings them back. */
+  deletePart(bodyIds: readonly Id[]): Promise<OpResult>;
   moveFeature(featureId: Id, toIndex: number): Promise<OpResult>;
   /** Puts the rollback bar after a feature, or at the end of the tree when null. */
   setRollback(featureId: Id | null): Promise<OpResult>;
@@ -263,6 +297,13 @@ export interface ModellingController {
    * time. The assistant's changes (P6-02) pass through the same check.
    */
   hold(reason: string): Promise<DocumentHold>;
+  /**
+   * Makes the changes wait until `until` resolves. A change started before then (an edit, a preview, undo, a parameter or
+   * feature operation, the sample part) runs after it, on the document as it is then. The project layer uses this while
+   * a project opens, so an early click is kept and is not replaced by the opened project. Loads (loadProject, hold) are
+   * not held back: the opening itself loads the project.
+   */
+  deferChanges(until: Promise<void>): void;
   /** The document as the persistence layer sees it: a revision that rises on every change, and the project text. */
   documentSource(): ModellingDocumentSource;
   topoRef(bodyId: Id, kind: 'face' | 'edge', index: number): TopoRef | undefined;
@@ -350,7 +391,8 @@ function errorMessage(err: unknown): { code: string; message: string; likelyCaus
   if (err instanceof EditError) return { code: err.code, message: plainEditMessage(err.code, err.message) };
   if (isKernelFailure(err)) {
     const cause = (err as { likelyCause?: unknown }).likelyCause;
-    return { code: err.code, message: plainFailure(err.message), ...(typeof cause === 'string' ? { likelyCause: cause } : {}) };
+    // The kernel's own text is for developers: the user gets the plain sentence for its reason.
+    return { code: err.code, message: plainReason((err as { reason?: unknown }).reason), ...(typeof cause === 'string' ? { likelyCause: cause } : {}) };
   }
   if (err instanceof Error) return { code: 'INTERNAL', message: err.message };
   return { code: 'INTERNAL', message: String(err) };
@@ -360,11 +402,16 @@ export function createModellingController(options: ModellingOptions): ModellingC
   const { kernel, solver, catalog } = options;
   const quality = options.quality ?? defaultQuality;
   const revisions = new BodyRevisions();
+  const blobStore = options.blobs;
   const store = new DocumentStore({
     kernel,
     solver,
     document: options.document ?? emptyDocument(),
     ...(options.cacheLimit !== undefined ? { cacheLimit: options.cacheLimit } : {}),
+    ...(blobStore ? { blobs: (sha256: string) => blobStore.read(sha256) } : {}),
+  });
+  const unsubscribeImport = options.importProgress?.((progress) => {
+    ctl.setState({ importProgress: progress });
   });
 
   /** The bodies the viewport should show, by id. Set by the committed run, or by the active preview. */
@@ -391,6 +438,11 @@ export function createModellingController(options: ModellingOptions): ModellingC
   let disposed = false;
   /** Why the document is held (see hold), or null. While held, every change is refused. */
   let holdReason: string | null = null;
+  /** The deferral set by deferChanges, or null. Changes wait for it; it clears itself when it resolves. */
+  let deferred: Promise<void> | null = null;
+  const waitDeferred = async (): Promise<void> => {
+    while (deferred !== null) await deferred;
+  };
   let cancelRequested = false;
   let committing = false;
   let waiters: (() => void)[] = [];
@@ -406,7 +458,9 @@ export function createModellingController(options: ModellingOptions): ModellingC
     error: null,
     bodies: {},
     sketches: new Map(),
+    threads: new Map(),
     planes: new Map(),
+    helices: new Map(),
     paramValues: new Map(),
     paramIssues: {},
     preview: null,
@@ -414,6 +468,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
     canUndo: false,
     canRedo: false,
     kernelRestarts: 0,
+    importProgress: null,
   }));
   const patch = (p: Partial<ModellingState>) => ctl.setState(p);
 
@@ -537,7 +592,9 @@ export function createModellingController(options: ModellingOptions): ModellingC
       status,
       error: firstError(run),
       sketches: run.current.sketches,
+      threads: run.current.threads,
       planes: run.current.planes,
+      helices: run.current.helices,
       paramValues: run.current.paramValues,
       paramIssues,
       rebuildCancelled: false,
@@ -615,6 +672,29 @@ export function createModellingController(options: ModellingOptions): ModellingC
   };
 
   const newParameterId = (): Id => `p_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  const newImportFeatureId = (): Id => `imp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+  /** Refusals that need no store: a disposed model, no file store, an empty file, or a file over the limit. */
+  const importRefusal = (input: ImportInput): OpResult | null => {
+    if (disposed) return { ok: false, code: 'DISPOSED', message: 'The model is closed.' };
+    if (!blobStore) return { ok: false, code: 'UNAVAILABLE', message: 'Files cannot be kept in this browser, so they cannot be imported.' };
+    if (input.bytes.byteLength === 0) return { ok: false, code: 'IMPORT_FAILED', message: `${input.fileName} is empty.` };
+    if (input.bytes.byteLength > MAX_EXPORT_BLOB_BYTES) {
+      const mb = (n: number) => (n / (1024 * 1024)).toFixed(1);
+      return { ok: false, code: 'IMPORT_TOO_LARGE', message: `${input.fileName} is ${mb(input.bytes.byteLength)} MB. The limit is ${mb(MAX_EXPORT_BLOB_BYTES)} MB.` };
+    }
+    return null;
+  };
+
+  /** Stores the bytes and returns the source for the feature, or the refusal when the store cannot keep them. */
+  const storeImport = async (input: ImportInput): Promise<ImportSource | OpResult> => {
+    try {
+      const sha256 = await blobStore!.store(input.bytes);
+      return { fileName: input.fileName, format: input.format, units: input.units, sha256, bytes: input.bytes.byteLength, storage: 'blob' };
+    } catch (err) {
+      return { ok: false, code: 'STORE_FAILED', message: err instanceof Error ? err.message : 'The file could not be stored.' };
+    }
+  };
 
   /** Replaces the document with a stored project text. `allowedWhileHeld` is for the holder only. */
   const loadDocument = async (text: string, allowedWhileHeld: boolean): Promise<OpResult> => {
@@ -666,7 +746,9 @@ export function createModellingController(options: ModellingOptions): ModellingC
           document: p.document,
           features: Object.fromEntries(p.run.current.features),
           sketches: p.run.current.sketches,
+          threads: p.run.current.threads,
           planes: p.run.current.planes,
+          helices: p.run.current.helices,
           error,
         };
         patch({ preview: state });
@@ -790,8 +872,34 @@ export function createModellingController(options: ModellingOptions): ModellingC
       return op(`Delete ${p.name}`, (d) => deleteParameter(d, paramId), true);
     },
 
+    async deletePart(bodyIds) {
+      const doc = store.document;
+      const taken = new Set(doc.features.map((f) => f.name));
+      let n = 1;
+      while (taken.has(`Delete part ${n}`)) n++;
+      const id = `deleteBody_${Math.random().toString(36).slice(2, 8)}`;
+      return op('Delete part', (d) => addFeature(d, { id, name: `Delete part ${n}`, kind: 'deleteBody', suppressed: false, bodies: [...bodyIds] }));
+    },
+
     async renameFeature(featureId, name) {
       return op('Rename feature', (doc) => renameFeature(doc, featureId, name));
+    },
+
+    async addImport(input, index) {
+      const refused = importRefusal(input);
+      if (refused) return refused;
+      const stored = await storeImport(input);
+      if (!('sha256' in stored)) return stored;
+      const feature = newImportFeature(newImportFeatureId(), stored);
+      return op(`Import ${input.fileName}`, (doc) => addImportFeature(doc, feature, index));
+    },
+
+    async replaceImport(featureId, input) {
+      const refused = importRefusal(input);
+      if (refused) return refused;
+      const stored = await storeImport(input);
+      if (!('sha256' in stored)) return stored;
+      return op(`Replace ${input.fileName}`, (doc) => replaceImportFile(doc, featureId, stored));
     },
 
     async changeSketchPlane(sketchId, plane) {
@@ -853,6 +961,13 @@ export function createModellingController(options: ModellingOptions): ModellingC
         if (holdReason === reason) holdReason = null;
       };
       return { release, load: (text: string) => loadDocument(text, true) };
+    },
+
+    deferChanges(until) {
+      const pending: Promise<void> = until.then(() => {
+        if (deferred === pending) deferred = null;
+      });
+      deferred = pending;
     },
 
     async loadProject(text) {
@@ -1002,6 +1117,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
       if (disposed) return;
       disposed = true;
       unsubscribe();
+      unsubscribeImport?.();
       for (const id of [...shown.keys()]) removeBody(id);
       wanted = new Map();
       committedBodies = new Map();
@@ -1010,5 +1126,35 @@ export function createModellingController(options: ModellingOptions): ModellingC
       refreshBusy();
     },
   };
+  // Changes wait for a deferral (deferChanges). Each wrapped method keeps its own behaviour once nothing is deferred.
+  const CHANGES = [
+    'edit',
+    'preview',
+    'commitPreview',
+    'rebuild',
+    'setLengthParameter',
+    'setParameter',
+    'addParameter',
+    'renameParameter',
+    'setParameterExpression',
+    'deleteParameter',
+    'renameFeature',
+    'changeSketchPlane',
+    'setSuppressed',
+    'deleteFeature',
+    'moveFeature',
+    'setRollback',
+    'loadSample',
+    'undo',
+    'redo',
+    'beginInput',
+    'addImport',
+  ] as const;
+  const fields = controller as unknown as Record<(typeof CHANGES)[number], (...args: unknown[]) => Promise<unknown>>;
+  for (const name of CHANGES) {
+    const run = fields[name].bind(controller);
+    fields[name] = (...args: unknown[]) => (deferred === null ? run(...args) : waitDeferred().then(() => run(...args)));
+  }
+
   return controller;
 }

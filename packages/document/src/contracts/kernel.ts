@@ -120,9 +120,30 @@ export interface KernelResult {
   /** Solids in the result and its volume (mm^3). The real kernel reports both; the fake does not, and a combine then judges contact from the history. */
   readonly solids?: number;
   readonly volume?: number;
+  /** Imported files only: the parts of the file, in file order. */
+  readonly parts?: readonly ImportedPart[];
+  /** Imported files only. False when the body is not a closed solid: it is shown and measured by its box, and never cut or combined. */
+  readonly sewn?: boolean;
 }
 
 export type BooleanKind = 'fuse' | 'cut' | 'intersect';
+
+/**
+ * One piece of a sweep path, in model coordinates (mm). A line to `to`; an arc through `via` ending at `to`; or a spline
+ * through `through`, starting from the current point. Labels name the faces the piece sweeps.
+ */
+export type SweepSegmentSpec =
+  | { readonly kind: 'line'; readonly to: V3; readonly label?: string }
+  | { readonly kind: 'arc'; readonly via: V3; readonly to: V3; readonly label?: string }
+  | { readonly kind: 'spline'; readonly through: readonly V3[]; readonly label?: string };
+
+/**
+ * A sweep path: a chain of pieces from `start`, or a helix (its radius, pitch, turns and hand, about an axis through
+ * `origin`; `endRadius` makes it conical). The profile must lie on the path's start.
+ */
+export type SweepPathSpec =
+  | { readonly kind: 'chain'; readonly start: V3; readonly segments: readonly SweepSegmentSpec[] }
+  | { readonly kind: 'helix'; readonly origin: V3; readonly axis: V3; readonly pitch: number; readonly turns: number; readonly radius: number; readonly endRadius?: number; readonly hand: 'right' | 'left' };
 
 export type KernelOp =
   /** Sweeps one region along the frame normal from `from` to `to` (mm, signed along the normal). */
@@ -139,7 +160,54 @@ export type KernelOp =
   /** Merges coplanar and co-cylindrical faces of the whole body. */
   | { readonly op: 'unify' }
   /** Moves inputs[0] by a 3x4 row-major affine matrix (12 numbers): rotation, mirror, translation. Keeps history. */
-  | { readonly op: 'transform'; readonly matrix: readonly number[] };
+  | { readonly op: 'transform'; readonly matrix: readonly number[] }
+  /**
+   * Sweeps one region (an outer loop and any holes, on `frame`) along `path`. The profile lies on the path's start. The
+   * orientation and corner are as the kernel's sweep: `follow`, `upright` or `fixed` (`twist` needs `fixed`, and a
+   * straight path), and `mitre` or `round` corners. Sweeps of one region make one solid.
+   */
+  | { readonly op: 'sweep'; readonly frame: PlaneFrame; readonly region: ProfileRegion; readonly path: SweepPathSpec; readonly orientation: 'follow' | 'upright' | 'fixed'; readonly corner: 'mitre' | 'round'; readonly twist?: number }
+  /**
+   * A solid through two or more sections, in order. Each section is one outer loop (no holes) on its own frame. `ruled`
+   * joins neighbouring sections by straight faces. `apex` ends the solid at a point (model coordinates) past the last section.
+   */
+  | { readonly op: 'loft'; readonly sections: readonly { readonly frame: PlaneFrame; readonly region: ProfileRegion }[]; readonly ruled: boolean; readonly apex?: V3 }
+  /**
+   * Reads an imported file into one body (P7-04). No inputs. STEP is read in millimetres with its parts' names and colours.
+   * STL and 3MF are sewn into solids; a mesh that does not close is returned with `sewn: false`. `units` is the unit an STL
+   * is in; a 3MF must declare the same unit, and a STEP file is always read in millimetres.
+   */
+  | { readonly op: 'import'; readonly format: KernelImportFormat; readonly units: KernelImportUnits; readonly bytes: Uint8Array }
+  /**
+   * The groove of an ISO metric thread (P7-03), a solid with no inputs, cut away from a body with `boolean` 'cut'. `diameter`
+   * is the nominal (major) diameter; `origin` and `axis` place the groove, which runs `length` along the axis. Pitch and length
+   * are in mm. `clearance` is the diametral allowance (mm). Left hand is the mirror of right hand.
+   */
+  | {
+      readonly op: 'thread';
+      readonly kind: 'external' | 'internal';
+      readonly diameter: number;
+      readonly pitch: number;
+      readonly length: number;
+      readonly hand: 'right' | 'left';
+      readonly clearance: number;
+      readonly origin: V3;
+      readonly axis: V3;
+    };
+
+export type KernelImportFormat = 'step' | 'stl' | '3mf';
+export type KernelImportUnits = 'mm' | 'cm' | 'm' | 'in';
+
+/** One part of an imported file: its name, colour (sRGB 0..1, when the file gives one), solid count and whether it is a closed solid. */
+export interface ImportedPart {
+  readonly name: string;
+  readonly colour?: readonly [number, number, number];
+  readonly solids: number;
+  readonly sewn: boolean;
+}
+
+/** Returns the bytes of an imported file by its SHA-256, or undefined when the store has no such file. Injected by the app. */
+export type BlobSource = (sha256: string) => Promise<Uint8Array | undefined>
 
 export interface KernelCapabilities {
   readonly name: string;

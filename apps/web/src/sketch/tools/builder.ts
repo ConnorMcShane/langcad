@@ -33,6 +33,9 @@ export class BatchBuilder {
   private readonly entities: SketchEntity[] = [];
   private readonly constraints: SketchConstraint[] = [];
   private readonly deferred: DeferredConstraint[] = [];
+  private readonly suggested: Id[] = [];
+  /** Snaps whose relations were recorded for a point of this batch, so deferImplied does not report them again. */
+  private readonly usedSnaps = new Set<SnapResult>();
 
   constructor(private readonly ids: IdSource) {}
 
@@ -40,6 +43,7 @@ export class BatchBuilder {
   point(p: Vec2, snap?: SnapResult | null): Id {
     const id = this.ids.next('p');
     this.entities.push({ id, kind: 'point', x: p.x, y: p.y });
+    if (snap) this.usedSnaps.add(snap);
     for (const imp of snap?.implies ?? []) this.pointImplied(id, imp);
     return id;
   }
@@ -68,12 +72,21 @@ export class BatchBuilder {
     this.constraints.push({ id: this.ids.next('k'), enabled: true, constraint });
   }
 
+  /** A relation the pointer nearly met, which the drawing adds automatically. The host checks it with the solver. */
+  suggest(constraint: SketchConstraintKind): void {
+    const id = this.ids.next('k');
+    this.constraints.push({ id, enabled: true, constraint });
+    this.suggested.push(id);
+  }
+
   /**
    * Records the relations a snap implies for a point that is not an entity (a
    * circle's third point, for example). They are reported as deferred.
    */
   deferImplied(snap: SnapResult | null | undefined): void {
-    for (const imp of snap?.implies ?? []) {
+    // A snap whose point is already an entity of this batch has been recorded for that point (see point).
+    if (!snap || this.usedSnaps.has(snap)) return;
+    for (const imp of snap.implies) {
       if (imp.kind === 'onEntity') this.deferred.push({ kind: 'onEntity', point: null, entity: imp.entity });
       else if (imp.kind === 'atOrigin') this.deferred.push({ kind: 'atOrigin', point: null, entity: null });
     }
@@ -106,19 +119,20 @@ export class BatchBuilder {
       seen.add(key);
       return true;
     });
-    return { entities: [...this.entities], constraints: [...this.constraints], deferred };
+    return { entities: [...this.entities], constraints: [...this.constraints], deferred, ...(this.suggested.length ? { suggested: [...this.suggested] } : {}) };
   }
 
   private pointImplied(pointId: Id, imp: ImpliedConstraint): void {
     switch (imp.kind) {
       case 'coincident':
-        this.constrain({ kind: 'coincident', a: { entity: pointId, point: 'self' }, b: imp.with });
+        this.suggest({ kind: 'coincident', a: { entity: pointId, point: 'self' }, b: imp.with });
         return;
       case 'midpoint':
-        this.constrain({ kind: 'midpoint', point: { entity: pointId, point: 'self' }, line: imp.line });
+        this.suggest({ kind: 'midpoint', point: { entity: pointId, point: 'self' }, line: imp.line });
         return;
       case 'onEntity':
-        this.deferred.push({ kind: 'onEntity', point: pointId, entity: imp.entity });
+        // The point is an entity here, so the curve it lies on is stored as a point-on-curve relation.
+        this.suggest({ kind: 'pointOnCurve', point: { entity: pointId, point: 'self' }, curve: imp.entity });
         return;
       case 'atOrigin':
         this.deferred.push({ kind: 'atOrigin', point: pointId, entity: null });
@@ -132,19 +146,22 @@ export class BatchBuilder {
   private segmentImplied(lineId: Id, imp: ImpliedConstraint): void {
     switch (imp.kind) {
       case 'horizontal':
-        this.constrain({ kind: 'horizontal', line: lineId });
+        this.suggest({ kind: 'horizontal', line: lineId });
         return;
       case 'vertical':
-        this.constrain({ kind: 'vertical', line: lineId });
+        this.suggest({ kind: 'vertical', line: lineId });
         return;
       case 'parallel':
-        this.constrain({ kind: 'parallel', a: lineId, b: imp.to });
+        this.suggest({ kind: 'parallel', a: lineId, b: imp.to });
         return;
       case 'perpendicular':
-        this.constrain({ kind: 'perpendicular', a: lineId, b: imp.to });
+        this.suggest({ kind: 'perpendicular', a: lineId, b: imp.to });
         return;
       case 'tangent':
-        this.constrain({ kind: 'tangent', a: lineId, b: imp.to });
+        this.suggest({ kind: 'tangent', a: lineId, b: imp.to });
+        return;
+      case 'collinear':
+        this.suggest({ kind: 'collinear', a: lineId, b: imp.to });
         return;
       default:
         return;

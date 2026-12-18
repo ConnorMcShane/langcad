@@ -1,3 +1,4 @@
+import type { ThreadDrawing } from './thread-drawing';
 // Incremental regeneration over the dependency graph.
 //
 // Per run:
@@ -18,7 +19,7 @@
 
 import { canonicalJson } from '../core/canonical';
 import { sha256Hex } from '../core/sha256';
-import { isKernelFailure, type GeometryKernel, type KernelOp, type KernelResult, type PlaneFrame, type ShapeToken } from '../contracts/kernel';
+import { isKernelFailure, type BlobSource, type GeometryKernel, type KernelOp, type KernelResult, type PlaneFrame, type ShapeToken } from '../contracts/kernel';
 import type { SketchSolver, SolveOptions, SolveRequest, SolveResult } from '../contracts/solver';
 import { type Value } from '../expr';
 import {
@@ -39,6 +40,7 @@ import { LruCache, TokenLedger } from './cache';
 import { type EvalContext, type FeatureOutput, type Outcome, TRANSIENT_FEATURE_CODES, evaluateActive, passThrough, toState } from './features';
 import { evaluateParameters, type ParameterValues } from './parameter-values';
 import type { BodyState, FeatureState, RegenResult, RegenRun, SketchOutput } from './types';
+import type { HelixCurve } from './kinds/helix';
 
 export interface RegenOptions {
   readonly generation: number;
@@ -47,13 +49,19 @@ export interface RegenOptions {
   readonly resolve?: ResolveOptions;
   /** A preview: computed and returned, but the committed state and the viewport do not change. */
   readonly dryRun?: boolean;
+  /** The stored bytes of imported files, by SHA-256. Without it an import fails with BLOB_MISSING. */
+  readonly blobs?: BlobSource;
 }
+
+const NO_BLOBS: BlobSource = async () => undefined;
 
 export interface RegeneratorDeps {
   readonly kernel: GeometryKernel;
   readonly solver: SketchSolver;
   /** Maximum number of cached feature results. Older results are evicted and their tokens freed. */
   readonly cacheLimit?: number;
+  /** The stored bytes of imported files, for every regeneration of this engine. A regeneration's own option overrides it. */
+  readonly blobs?: BlobSource;
 }
 
 /** One feature's result. `tokens` are the kernel tokens its bodies hold. */
@@ -155,6 +163,7 @@ function valueSignature(v: Value | undefined): unknown {
 export class Regenerator {
   private readonly kernel: GeometryKernel;
   private readonly solver: SketchSolver;
+  private readonly blobs: BlobSource | undefined;
   private readonly ledger = new TokenLedger();
   private readonly cache: LruCache<string, Entry>;
   private prevDefs = new Map<string, string>();
@@ -179,6 +188,7 @@ export class Regenerator {
     this.kernel = deps.kernel;
     this.solver = deps.solver;
     this.cache = new LruCache<string, Entry>(deps.cacheLimit ?? DEFAULT_CACHE_LIMIT, (e) => this.ledger.release(e.tokens));
+    this.blobs = deps.blobs;
   }
 
   /** Feature results currently cached. */
@@ -259,6 +269,8 @@ export class Regenerator {
       bodies: new Map(),
       sketches: new Map(),
       planes: new Map(),
+      helices: new Map(),
+      threads: new Map(),
       cycles: [],
       stats: { dirty: 0, evaluated: 0, reused: 0, kernelCalls: 0, solverCalls: 0, recomputed: [] },
     };
@@ -405,7 +417,7 @@ export class Regenerator {
         entry = this.cache.get(cacheKey)!;
         reused++;
       } else {
-        const fresh = await this.evaluate(f, cacheKey, session, doc, graph, entries, pv, isCurrent, counters, resolve);
+        const fresh = await this.evaluate(f, cacheKey, session, doc, graph, entries, pv, isCurrent, counters, resolve, options.blobs ?? this.blobs ?? NO_BLOBS);
         entry = volatileInput || isTransient(fresh.state) ? { ...fresh, volatile: true } : fresh;
         recomputed.push(id);
         if (!entry.volatile) this.remember(cacheKey, entry);
@@ -425,6 +437,8 @@ export class Regenerator {
       if (written !== undefined) finalWriters.set(written, f.id);
       if (createsBody(f)) finalWriters.set(f.id, f.id);
       if (f.kind === 'boolean' && !f.keepTools) for (const t of f.tools) finalWriters.delete(t);
+      // A delete that failed or is blocked removed nothing, as a refused combine changes nothing.
+      if (f.kind === 'deleteBody' && !f.suppressed && entries.get(f.id)?.out !== undefined) for (const b of f.bodies) finalWriters.delete(b);
     }
     const bodies = new Map<Id, BodyState>();
     for (const [body, writer] of finalWriters) {
@@ -436,12 +450,16 @@ export class Regenerator {
     const outputs = new Map<Id, { bodies: Id[] }>();
     const sketches = new Map<Id, SketchOutput>();
     const planes = new Map<Id, PlaneFrame>();
+    const helices = new Map<Id, HelixCurve>();
+    const threads = new Map<Id, ThreadDrawing>();
     for (const [id, e] of entries) {
       states.set(id, e.state);
       if (e.out) {
         outputs.set(id, { bodies: [...e.out.bodies.keys()] });
         if (e.out.sketch) sketches.set(id, e.out.sketch);
         if (e.out.frame) planes.set(id, e.out.frame);
+        if (e.out.helix) helices.set(id, e.out.helix);
+        if (e.out.thread) threads.set(id, e.out.thread);
       }
     }
     const paramIssues = new Map(pv.issues);
@@ -466,6 +484,8 @@ export class Regenerator {
       bodies,
       sketches,
       planes,
+      helices,
+      threads,
       cycles,
       stats,
     };
@@ -528,6 +548,7 @@ export class Regenerator {
     isCurrent: () => boolean,
     counters: { kernelCalls: number; solverCalls: number },
     resolve: ResolveOptions,
+    blobs: BlobSource,
   ): Promise<Entry> {
     const made: ShapeToken[] = [];
     const checkSession = (): void => {
@@ -535,6 +556,7 @@ export class Regenerator {
     };
     const ctx: EvalContext = {
       doc,
+      blobs,
       features: new Map(doc.features.map((x) => [x.id, x] as const)),
       values: pv.env,
       resolve,
@@ -574,7 +596,10 @@ export class Regenerator {
         // feature before it left it.
         const at = doc.features.findIndex((g) => g.id === f.id);
         for (let i = (at < 0 ? doc.features.length : at) - 1; i >= 0; i--) {
-          const body = entries.get(doc.features[i]!.id)?.out?.bodies.get(bodyId);
+          const prior = doc.features[i]!;
+          // A delete part before this feature removed the body: an earlier writer does not bring it back.
+          if (prior.kind === 'deleteBody' && !prior.suppressed && prior.bodies.includes(bodyId) && entries.get(prior.id)?.out !== undefined) return undefined;
+          const body = entries.get(prior.id)?.out?.bodies.get(bodyId);
           if (body) return body;
         }
         return undefined;

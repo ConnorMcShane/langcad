@@ -47,7 +47,8 @@ test('a new fillet the kernel cannot make: OK keeps the dialog open, says why, a
   await setField(page, 'field-size', '30 mm');
   await page.getByTestId('dialog-ok').click();
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
-  await expect(page.getByTestId('feature-dialog')).toContainText('could not complete this step');
+  // The kernel's reason in plain words (P7-02b): the fillet could not be made on these edges.
+  await expect(page.getByTestId('feature-dialog')).toContainText('could not be made on these edges');
   expect((await features(page)).length).toBe(before);
   await page.getByTestId('dialog-cancel').click();
   await expect(page.getByTestId('feature-dialog')).toHaveCount(0);

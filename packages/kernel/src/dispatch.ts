@@ -7,6 +7,7 @@ import { KernelError, isWasmTrap, type SerializedKernelError } from './errors.js
 import { SESSION_METHODS, type FromWorker, type SessionMethod, type ToWorker } from './protocol.js';
 import type { KernelSession } from './session.js';
 import type { SubKind } from './types.js';
+import type { ImportFileRequest } from './import/types.js';
 
 export interface DispatcherOptions {
   /** Creates the session. `sessionId` is the id the client sent with `init`, or undefined when it sent none. */
@@ -61,6 +62,8 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
   let requestedSessionId: string | undefined;
   /** Set after a WebAssembly trap or a WORKER_CRASHED reply. The module is no longer trusted, so no request runs. */
   let poisoned: string | undefined;
+  /** The request now running, and the controller a cancel aborts. A WASM call cannot be stopped, but the phases between calls can. */
+  let activeJob: { id: number; controller: AbortController } | undefined;
 
   const session = (): Promise<KernelSession> => {
     if (!sessionPromise) {
@@ -91,6 +94,8 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
     }
     // Acknowledge before anything can block: session creation, then the WASM call.
     options.post({ type: 'ack', id: job.id });
+    const controller = new AbortController();
+    activeJob = { id: job.id, controller };
     try {
       const s = await session();
       let value: unknown;
@@ -140,12 +145,23 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
         case 'importStl':
           value = s.importStl(job.args[0] as Uint8Array);
           break;
+        case 'importFile':
+          value = await s.importFile(job.args[0] as ImportFileRequest, {
+            signal: controller.signal,
+            progress: (phase, detail) => options.post({ type: 'progress', id: job.id, phase, ...(detail !== undefined ? { detail } : {}) }),
+          });
+          break;
+        case 'inspectImport':
+          value = await s.inspectImport(job.args[0] as ImportFileRequest['format'], job.args[1] as Uint8Array);
+          break;
       }
       options.post({ type: 'response', id: job.id, ok: true, value }, transferablesOf(value));
     } catch (e) {
       const error = serializeError(e);
       if (error.reason === 'WORKER_CRASHED') poisoned = error.message;
       options.post({ type: 'response', id: job.id, ok: false, error });
+    } finally {
+      if (activeJob?.id === job.id) activeJob = undefined;
     }
   };
 
@@ -177,6 +193,12 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
         return;
       }
       if (message.type === 'cancel') {
+        if (activeJob?.id === message.id) {
+          // Running: the phases of an import check the signal, so it stops at its next boundary. It is not dropped from here.
+          activeJob.controller.abort();
+          options.post({ type: 'cancel-ack', id: message.id, cancelled: false });
+          return;
+        }
         const at = queue.findIndex((j) => j.id === message.id);
         if (at >= 0) {
           queue.splice(at, 1);

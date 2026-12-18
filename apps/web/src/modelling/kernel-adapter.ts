@@ -10,7 +10,7 @@
 // Everything else maps one to one. History and creation labels pass through unchanged. Errors pass through
 // unchanged, so the document layer recognises them by name and code.
 
-import type { KernelClient, KernelOp as WireOp, PlanarProfile, ProfileLoop, ProfileSegment, TessellationResult, Vec3 as WireVec3 } from '@cad/kernel';
+import type { ImportProgress, KernelClient, KernelOp as WireOp, PathSegment3, PlanarProfile, ProfileLoop, ProfileSegment, TessellationResult, Vec3 as WireVec3 } from '@cad/kernel';
 import type {
   GeometryKernel,
   KernelCapabilities,
@@ -25,6 +25,7 @@ import type {
   V2,
   V3,
   RawMeasure,
+  SweepPathSpec,
 } from '@cad/document';
 
 const CAPABILITIES: KernelCapabilities = { name: 'occt-wasm 5.27.0 (kernel worker)', history: true };
@@ -37,9 +38,21 @@ export interface CallOptions {
 export class KernelGeometry implements GeometryKernel {
   readonly capabilities = CAPABILITIES;
   readonly #client: KernelClient;
+  readonly #importListeners = new Set<(progress: ImportProgress | null) => void>();
 
   constructor(client: KernelClient) {
     this.#client = client;
+  }
+
+  /**
+   * Told each phase of an import while one runs (reading, faces, sewing, checking, describing), and null when it ends.
+   * Returns the unsubscribe function.
+   */
+  subscribeImportProgress(listener: (progress: ImportProgress | null) => void): () => void {
+    this.#importListeners.add(listener);
+    return () => {
+      this.#importListeners.delete(listener);
+    };
   }
 
   /** The current worker's session id. It changes when the worker is replaced, and every earlier token is then stale. */
@@ -87,6 +100,10 @@ export class KernelGeometry implements GeometryKernel {
           direction: [...op.axisDir] as WireVec3,
           angle: op.angle,
         }));
+      case 'sweep':
+        return this.#sweepStep(op, callOptions);
+      case 'loft':
+        return this.#loftStep(op, callOptions);
       case 'boolean':
         return this.#client.run({ op: op.kind }, [...inputs], callOptions);
       case 'fillet':
@@ -99,8 +116,28 @@ export class KernelGeometry implements GeometryKernel {
         return this.#client.run({ op: 'unify' }, [...inputs], callOptions);
       case 'transform':
         return this.#client.run({ op: 'transform', matrix: [...op.matrix] }, [...inputs], callOptions);
+      case 'import':
+        return this.#importFile(op, callOptions);
+      case 'thread':
+        return this.#client.run({ op: 'thread', kind: op.kind, diameter: op.diameter, pitch: op.pitch, length: op.length, hand: op.hand, clearance: op.clearance, origin: op.origin, axis: op.axis }, [...inputs], callOptions);
     }
     throw new Error(`unsupported operation ${(op as { op: string }).op}`);
+  }
+
+  /**
+   * Reads one imported file in the worker. Progress goes to the listeners; a cancel (the signal) stops it at the next
+   * phase. The listeners get null when the read ends, whatever its outcome.
+   */
+  async #importFile(op: { readonly format: 'step' | 'stl' | '3mf'; readonly units: 'mm' | 'cm' | 'm' | 'in'; readonly bytes: Uint8Array }, callOptions: CallOptions): Promise<KernelResult> {
+    const listeners = this.#importListeners;
+    const onProgress = (progress: ImportProgress): void => {
+      for (const l of [...listeners]) l(progress);
+    };
+    try {
+      return await this.#client.importFile({ format: op.format, units: op.units, bytes: op.bytes }, { ...callOptions, onProgress });
+    } finally {
+      for (const l of [...listeners]) l(null);
+    }
   }
 
   /**
@@ -119,6 +156,50 @@ export class KernelGeometry implements GeometryKernel {
       return result;
     } finally {
       await this.#releaseQuietly(face.shape);
+    }
+  }
+
+  /**
+   * One region swept along one path. The profile face and the path are made for the step and released in `finally`s, so
+   * neither outlives the sweep, on success, failure or abort. A result that arrives after an abort is released too.
+   */
+  async #sweepStep(op: Extract<KernelOp, { op: 'sweep' }>, options: CallOptions): Promise<KernelResult> {
+    const face = await this.#client.run({ op: 'profileFace', profile: profileOf(op.frame, op.region, 0) }, [], options);
+    try {
+      const path = await this.#client.run(pathOpOf(op.path), [], options);
+      try {
+        const twist = op.twist !== undefined && op.twist !== 0 ? { twist: op.twist } : {};
+        const result = await this.#client.run({ op: 'sweep', orientation: op.orientation, corner: op.corner, ...twist }, [face.shape, path.shape], options);
+        if (options.signal?.aborted) {
+          await this.#releaseQuietly(result.shape);
+          throw abortError('the sweep was cancelled after it finished, so its result was discarded');
+        }
+        return result;
+      } finally {
+        await this.#releaseQuietly(path.shape);
+      }
+    } finally {
+      await this.#releaseQuietly(face.shape);
+    }
+  }
+
+  /** A loft through its sections in order: one profile face per section, all released after the loft. */
+  async #loftStep(op: Extract<KernelOp, { op: 'loft' }>, options: CallOptions): Promise<KernelResult> {
+    const faces: ShapeToken[] = [];
+    try {
+      for (const sec of op.sections) {
+        const face = await this.#client.run({ op: 'profileFace', profile: profileOf(sec.frame, sec.region, 0) }, [], options);
+        faces.push(face.shape);
+      }
+      const endPoint = op.apex ? { endPoint: [...op.apex] as WireVec3 } : {};
+      const result = await this.#client.run({ op: 'loft', ruled: op.ruled, ...endPoint }, faces, options);
+      if (options.signal?.aborted) {
+        await this.#releaseQuietly(result.shape);
+        throw abortError('the loft was cancelled after it finished, so its result was discarded');
+      }
+      return result;
+    } finally {
+      for (const t of faces) await this.#releaseQuietly(t);
     }
   }
 
@@ -148,6 +229,31 @@ function abortError(message: string): Error {
   const e = new Error(message);
   e.name = 'AbortError';
   return e;
+}
+
+/** The kernel operation that makes a sweep path: a chain of pieces from a start point, or a helix. */
+function pathOpOf(p: SweepPathSpec): WireOp {
+  if (p.kind === 'helix') {
+    return {
+      op: 'helix',
+      origin: [...p.origin] as WireVec3,
+      axis: [...p.axis] as WireVec3,
+      pitch: p.pitch,
+      turns: p.turns,
+      radius: p.radius,
+      ...(p.endRadius !== undefined ? { endRadius: p.endRadius } : {}),
+      hand: p.hand,
+    };
+  }
+  return {
+    op: 'path',
+    start: [...p.start] as WireVec3,
+    segments: p.segments.map((g): PathSegment3 => {
+      if (g.kind === 'line') return { kind: 'line', to: [...g.to] as WireVec3, ...(g.label !== undefined ? { label: g.label } : {}) };
+      if (g.kind === 'arc') return { kind: 'arc', via: [...g.via] as WireVec3, to: [...g.to] as WireVec3, ...(g.label !== undefined ? { label: g.label } : {}) };
+      return { kind: 'spline', through: g.through.map((q) => [...q] as WireVec3), ...(g.label !== undefined ? { label: g.label } : {}) };
+    }),
+  };
 }
 
 function addr(a: { input: number; kind: 'face' | 'edge' | 'vertex'; index: number }) {

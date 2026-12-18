@@ -13,13 +13,12 @@ import { Icon } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 import { partGroupName, partTools, type PartTool, type PartToolGroup, type PartToolMethod, type PartToolState } from './part-tools';
 import { usePartToolState } from './part-tool-state';
+import { toolsThatFit } from './part-toolbar-layout';
 
 /** The element the sketch toolbar renders into while a sketch is open. */
 export const SKETCH_SLOT_ID = 'sketch-toolbar-slot';
 
 const MORE_ID = 'more';
-const MORE_WIDTH = 96;
-const GROUP_GAP = 13;
 const GROUP_ORDER: PartToolGroup[] = ['sketch', 'history', 'features', 'edges', 'inspect'];
 
 export function CommandToolbar() {
@@ -37,10 +36,10 @@ function SketchModeToolbar() {
     <div className="command-toolbar" role="toolbar" aria-label="Sketch tools" data-testid="command-toolbar" data-mode="sketch">
       <div className="command-bar">
         <div className="command-group">
-          <ToolButton label="Undo" shortcut="Ctrl+Z" text="Undo" onActivate={() => void sketchMode.undo()} disabled={!s.canUndo} testId="undo-button" className="has-text">
+          <ToolButton label="Undo" shortcut="Ctrl+Z" onActivate={() => void sketchMode.undo()} disabled={!s.canUndo} testId="undo-button">
             <Icon name="undo" size={15} />
           </ToolButton>
-          <ToolButton label="Redo" shortcut="Ctrl+Shift+Z" text="Redo" onActivate={() => void sketchMode.redo()} disabled={!s.canRedo} testId="redo-button" className="has-text">
+          <ToolButton label="Redo" shortcut="Ctrl+Shift+Z" onActivate={() => void sketchMode.redo()} disabled={!s.canRedo} testId="redo-button">
             <Icon name="redo" size={15} />
           </ToolButton>
         </div>
@@ -71,21 +70,7 @@ function PartToolbar({ state }: { state: PartToolState }) {
       for (const el of bar.querySelectorAll<HTMLElement>('[data-tool-id]')) {
         widths.current.set(el.dataset.toolId!, el.offsetWidth);
       }
-      const avail = bar.clientWidth;
-      const total = tools.reduce((sum, t) => sum + (widths.current.get(t.id) ?? 0), 0) + (new Set(tools.map((t) => t.group)).size - 1) * GROUP_GAP;
-      if (total <= avail) {
-        setFit(tools.length);
-        return;
-      }
-      let used = MORE_WIDTH;
-      let n = 0;
-      for (const t of tools) {
-        const w = widths.current.get(t.id) ?? 0;
-        if (used + w > avail) break;
-        used += w;
-        n++;
-      }
-      setFit(n);
+      setFit(toolsThatFit(tools, widths.current, bar.clientWidth));
     };
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
@@ -188,7 +173,6 @@ function ToolItem({ tool, state, tabIndex, onFocus }: { tool: PartTool; state: P
       <ToolButton
         label={tool.label}
         shortcut={tool.shortcut}
-        text={tool.text}
         disabled={tool.disabled(state)}
         pressed={tool.pressed?.(state)}
         onActivate={() => tool.run()}
@@ -235,7 +219,7 @@ function SplitItem({ tool, methods, state, tabIndex, onFocus }: { tool: PartTool
   };
   return (
     <span className="command-item command-split" data-tool-id={tool.id} onFocus={onFocus}>
-      <ToolButton label={tool.label} text={tool.text} disabled={disabled} onActivate={() => methods[0]!.run()} tipSide="below" testId={tool.testId} tabIndex={tabIndex}>
+      <ToolButton label={tool.label} disabled={disabled} onActivate={() => methods[0]!.run()} tipSide="below" testId={tool.testId} tabIndex={tabIndex}>
         <Icon name={tool.icon} size={15} />
       </ToolButton>
       <button
@@ -245,7 +229,7 @@ function SplitItem({ tool, methods, state, tabIndex, onFocus }: { tool: PartTool
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`${tool.label} methods`}
-        title={`${tool.label}: choose Linear or Circular`}
+        title={`${tool.label}: ${methods.map((m) => m.label).join(', ')}`}
         disabled={disabled}
         tabIndex={-1}
         data-testid={`${tool.testId}-menu`}
