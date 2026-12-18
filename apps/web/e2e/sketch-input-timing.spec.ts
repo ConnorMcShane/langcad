@@ -14,10 +14,23 @@ interface SketchModeHook {
   tool(): string;
 }
 type HookWindow = { __sketchMode: SketchModeHook; __inputLog: string[] };
+/** The viewport's debug snapshot: `animating` is true while a camera turn runs. */
+type SketchStudioWindow = { __sketchStudio: { viewport(): { animating: boolean } } };
 
 /** Slowdown from the environment: CPU rate for CDP throttling, and a main-thread block (ms) between the steps. */
 const CPU_RATE = Number(process.env.SKETCH_CPU_RATE ?? 4);
 const BLOCK_MS = Number(process.env.SKETCH_BLOCK_MS ?? 400);
+
+/**
+ * Waits until the camera has finished the turn that Sketch start begins. Pixels from planeToPixel are only right for the
+ * view that is drawn; a press made during the turn is placed on the final view, so the corner lands off the pixel the
+ * test aimed at, and the edge a later pick needs is not where the test expects it.
+ */
+async function settleCamera(page: Page): Promise<void> {
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as SketchStudioWindow).__sketchStudio.viewport().animating))
+    .toBe(false);
+}
 
 async function open(page: Page): Promise<string[]> {
   const errors: string[] = [];
@@ -145,6 +158,7 @@ async function placeAndType(page: Page, gap: 'slow' | 'focus-away'): Promise<voi
   await page.getByTestId('sketch-start').click();
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot() !== null)).toBe(true);
+  await settleCamera(page);
 
   await page.keyboard.press('r');
   await clickPlane(page, { x: -30, y: -20 });
@@ -198,6 +212,7 @@ test.describe('a size placed and typed at once is never lost', () => {
     await page.locator('[data-reference-id="plane-xy"]').first().click();
     await page.getByTestId('sketch-start').click();
     await expect.poll(() => page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot() !== null)).toBe(true);
+    await settleCamera(page);
     await page.keyboard.press('l');
     await clickPlane(page, { x: -30, y: -20 });
     await block(page, BLOCK_MS);
@@ -212,6 +227,7 @@ test.describe('a size placed and typed at once is never lost', () => {
     await page.locator('[data-reference-id="plane-xy"]').first().click();
     await page.getByTestId('sketch-start').click();
     await expect.poll(() => page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot() !== null)).toBe(true);
+    await settleCamera(page);
     await page.keyboard.press('c');
     await clickPlane(page, { x: 0, y: 0 });
     await block(page, BLOCK_MS);
@@ -226,6 +242,7 @@ test.describe('a size placed and typed at once is never lost', () => {
     await page.locator('[data-reference-id="plane-xy"]').first().click();
     await page.getByTestId('sketch-start').click();
     await expect.poll(() => page.evaluate(() => (window as unknown as HookWindow).__sketchMode.snapshot() !== null)).toBe(true);
+    await settleCamera(page);
     await page.keyboard.press('r');
     await clickPlane(page, { x: -30, y: -20 });
     await block(page, BLOCK_MS);
