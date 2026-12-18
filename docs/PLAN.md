@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-18 19:05
+Updated: 2026-12-18 19:40
 
 ## Decisions
 
@@ -29,7 +29,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | R1 | Sketch in the app | Press Sketch, pick a plane, draw basic shapes, set sizes, drag, finish and extrude | live | 2026-12-16 | 2026-12-16 |
 | R2 | New layout and constraints | One toolbar on top that changes in sketch mode, one Features list, Parts below, 11 constraint tools | live | 2026-12-16 | 2026-12-16 |
 | R3 | Save, open and export | Save and reopen projects, recover after a crash, export STL and STEP for printing | live | 2026-12-16 | 2026-12-18 |
-| R4 | Everyday sketching | Sketch on faces, trim, extend, offset, mirror, sketch fillets, missing dimension types | building | 2026-12-18 | 2026-12-20 |
+| R4 | Everyday sketching | Sketch on faces, trim, extend, offset, mirror, sketch fillets, missing dimension types | live | 2026-12-18 | 2026-12-20 |
 | R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | live | 2026-12-20 | 2026-12-23 |
 | R6 | Sweeps, lofts and threads | Sweep, loft, helix, printable threads, rib, draft | planned | 2026-12-23 | 2026-12-28 |
 | R7 | AI that builds CAD | Ask in plain words and get normal, editable features | building | 2026-12-28 | 2027-01-02 |
@@ -40,6 +40,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-18 19:40 | Live: copy body edges into a sketch; Everyday sketching (R4) complete except trimming and offsetting copied lines |
 | 2026-12-18 19:05 | Live: automatic constraint suggestions, rounded rectangle, ellipse; Mechanical parts (R5) complete |
 | 2026-12-18 15:38 | Live: thicken, draft, rib and surface; rotate about a sketch line; DXF and SVG import built |
 | 2026-12-18 12:09 | Decided: the LGPL library must be replaceable at run time before release (ADR-007)
@@ -101,7 +102,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Sketch on a face of the solid | live | R4 | |
 | Sketch planes at a distance from a plane or face | live | R5 | |
 | Angled sketch planes | live | R5 | |
-| Copy edges of the solid into a sketch | planned | R4 | |
+| Copy edges of the solid into a sketch | live | R4 | |
+| Trim and offset copied lines | planned | R4 | Copied lines can be drawn and extruded, but not yet trimmed or offset | |
 
 ### Sketch shapes
 
