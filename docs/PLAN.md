@@ -180,7 +180,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 3MF export | live | R5 | |
 | STEP and STL import | built | R5 | |
 | GLB and OBJ export | built | R9 | |
-| Stored format for the remaining tools (P8-00) | built | R4 to R9 | Contract only: step kinds, sketch entities and DXF and SVG source (ADR-015). No buttons or geometry yet |
+| Stored format for the remaining tools (P8-00) | built | R6 | Contract only: step kinds, sketch entities and DXF and SVG source (ADR-015). No buttons or geometry yet |
 | Version history | planned | R9 | |
 
 ### AI assistant
