@@ -1,13 +1,14 @@
-// P8-00 regeneration: each new step kind is a stub that fails with NOT_BUILT_YET in its own words. The last valid model stays on
-// screen, the features after a stub are blocked, and a run recomputes only what changed. A sketch with P8-00 entities fails the same way.
+// P8-00 regeneration: the step kinds are all built by now (move, rotate and scale in P8-01, thicken, draft, rib and surface in P8-02),
+// so what still fails with NOT_BUILT_YET is a sketch that holds an unbuilt P8-00 entity (ellipse, text, copied edge). Such a sketch
+// fails in its own words, the last valid model stays on screen, the features after it are blocked, and a run recomputes only what
+// changed. The built kinds are tested in p8-01-move-rotate-scale.test.ts and p8-02-regen.test.ts.
 import { describe, expect, it } from 'vitest';
 import { Regenerator } from '../src/regen';
-import { KIND_LABELS } from '../src/schema/kinds';
-import type { Feature, ModelDocument } from '../src/schema/types';
+import type { Feature, ModelDocument, SketchFeature } from '../src/schema/types';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument } from '../src/testing/fixtures';
-import { p8Document, p8Example, p8StepFeatures } from './p8-00-fixture';
+import { p8Document, p8Sketch } from './p8-00-fixture';
 
 function fresh() {
   return new Regenerator({ kernel: new FakeKernel(), solver: new FakeSolver() });
@@ -18,38 +19,49 @@ const withFeatures = (...extra: Feature[]): ModelDocument => {
   return { ...base, features: [...base.features, ...extra] };
 };
 
-/** The kinds P8-02 built: their regeneration is tested in p8-02-regen.test.ts, so they are no longer stubs. */
-const BUILT_IN_P8_02 = new Set(['thicken', 'draft', 'rib', 'surface']);
+/** The P8 sketch holding only the one unbuilt entity `extra` (the sketch keeps its id and name, so messages read "in \"P8 sketch\""). */
+function sketchWith(kind: 'ellipse' | 'text' | 'projectedEdge'): SketchFeature {
+  const entity = p8Sketch().extraEntities!.find((e) => e.kind === kind)!;
+  return { ...p8Sketch(), extraEntities: [entity] };
+}
 
-describe('P8-00 regeneration stubs: each kind fails in its own words', () => {
-  it.each(p8StepFeatures().filter((f) => !BUILT_IN_P8_02.has(f.kind)).map((f) => [f.kind, f.id] as const))('a %s stub fails NOT_BUILT_YET and keeps the last valid model', async (kind, id) => {
+const UNBUILT: Array<[string, string]> = [
+  ['ellipse', 'Ellipse'],
+  ['text', 'Text'],
+  ['projectedEdge', 'Copied edge'],
+];
+
+describe('P8-00 regeneration stubs: an unbuilt sketch entity fails in its own words', () => {
+  it.each(UNBUILT)('a sketch with an unbuilt %s fails NOT_BUILT_YET and keeps the last valid model', async (kind, label) => {
     const regen = fresh();
     const good = await regen.regenerate(sampleDocument(), { generation: 1 });
     expect(good.current.status).toBe('ok');
 
-    const bad = await regen.regenerate(withFeatures(p8Example(id)), { generation: 2 });
-    expect(bad.current.features.get(id)).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET', message: `${KIND_LABELS[kind as keyof typeof KIND_LABELS]} is not built yet.` });
-    // Only the new feature was run: everything before it was kept from the first run.
-    expect(bad.current.stats.recomputed).toEqual([id]);
+    const bad = await regen.regenerate(withFeatures(sketchWith(kind as 'ellipse')), { generation: 2 });
+    expect(bad.current.features.get('p8s')).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET', message: `${label} in "P8 sketch" is not built yet.` });
+    // Only the new sketch was run: everything before it was kept from the first run.
+    expect(bad.current.stats.recomputed).toEqual(['p8s']);
     // The last valid model stays on screen.
     expect(bad.viewport?.generation).toBe(1);
     expect([...(bad.viewport?.bodies.keys() ?? [])].sort()).toEqual(['f2', 'f5']);
   });
 
-  it('the features after a stub are blocked, and the stub is the only feature that failed', async () => {
+  it('a feature that uses the unbuilt sketch is blocked, and the sketch is the only feature that failed', async () => {
     const regen = fresh();
-    // p1 moves f2 and, not copying, writes it. p3 scales f2 after it, so p3 cannot run.
-    const run = await regen.regenerate(withFeatures(p8Example('p1'), p8Example('p3')), { generation: 1 });
-    expect(run.current.features.get('p1')).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET' });
-    expect(run.current.features.get('p3')).toMatchObject({ state: 'blocked' });
-  });
-
-  it('a copy of a body is a stub too, and the original body is still on screen after the first valid run', async () => {
-    const regen = fresh();
-    await regen.regenerate(sampleDocument(), { generation: 1 });
-    const run = await regen.regenerate(withFeatures(p8Example('p2')), { generation: 2 });
-    expect(run.current.features.get('p2')).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET', message: 'Rotate is not built yet.' });
-    expect([...(run.viewport?.bodies.keys() ?? [])].sort()).toEqual(['f2', 'f5']);
+    // An extrude whose profile is on the P8 sketch cannot run once the sketch has failed. It is blocked, not failed.
+    const extrude: Feature = {
+      id: 'x1',
+      name: 'Extrude 9',
+      kind: 'extrude',
+      suppressed: false,
+      profiles: [{ sketchId: 'p8s', outer: ['sp1'], holes: [] }],
+      direction: { kind: 'oneSide', flip: false },
+      extent: { kind: 'blind', distance: { expr: '5 mm' } },
+      operation: 'newBody',
+    };
+    const run = await regen.regenerate(withFeatures(sketchWith('ellipse'), extrude), { generation: 1 });
+    expect(run.current.features.get('p8s')).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET' });
+    expect(run.current.features.get('x1')).toMatchObject({ state: 'blocked' });
   });
 });
 

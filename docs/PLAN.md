@@ -10,7 +10,20 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-18 08:10
+Updated: 2026-12-18 19:30
+
+## Decisions
+
+Decisions that need the user. The plan page shows these at the top. Resolved ones are removed.
+
+| ID | Decision | Options | Recommendation | Asked |
+|---|---|---|---|---|
+| D1 | Scale: a factor of 2 makes the body 8 times the volume (uniform) | Uniform (8x) / single-axis stretch as a separate tool | Uniform | 2026-12-18 |
+| D2 | Ellipse, text and copied edges are stored as sketch items, not separate steps | Yes / separate steps | Yes | 2026-12-18 |
+| D3 | Rotate: only X, Y, Z through the origin for now | Add edge and cylinder axes later / now | Later | 2026-12-18 |
+| D4 | The app's own licence | Choose one / leave open until release | Choose before release | 2026-12-18 |
+| D5 | LGPL library must be replaceable at run time (ADR-007) | Build it now / before release | Before release | 2026-12-18 |
+| D6 | Commit credit: Opus or Haiku | Haiku (matches the setup) / keep Opus | Haiku | 2026-12-18 |
 
 ## Releases
 
@@ -33,6 +46,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-18 19:30 | Merged to main: sweep, loft, helix and threads, split and delete, import, icons-only toolbars, step-kind contract (ADR-015), move, rotate and scale with dialogs |
 | 2026-12-14 21:06 | App shell and workspace |
 | 2026-12-15 07:43 | Solid modelling engine |
 | 2026-12-15 07:44 | 3D view, camera and selection |
@@ -137,10 +151,10 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Hole, counterbore and countersink | live | R5 | |
 | Linear and circular patterns | live | R5 | |
 | Mirror a feature or the whole part | live | R5 | |
-| Move, rotate and scale | planned | R5 | |
-| Split and delete parts | built | R5 | |
-| Sweep and loft | built | R6 | |
-| Helix and threads | built | R6 | ISO metric first, with printing clearance |
+| Move, rotate and scale | live | R5 | |
+| Split and delete parts | live | R5 | |
+| Sweep and loft | live | R6 | |
+| Helix and threads | live | R6 | ISO metric first, with printing clearance |
 | Rib, draft and thicken | planned | R6 | |
 | Extrude up to a face | live | R5 | |
 | Surface tools | planned | R9 | After the solid tools |
@@ -178,9 +192,9 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Project files to download and open | live | R3 | |
 | STL and STEP export | live | R3 | |
 | 3MF export | live | R5 | |
-| STEP and STL import | built | R5 | |
+| STEP and STL import | live | R5 | |
 | GLB and OBJ export | built | R9 | |
-| Stored format for the remaining tools (P8-00) | built | R4 to R9 | Contract only: step kinds, sketch entities and DXF and SVG source (ADR-015). No buttons or geometry yet |
+| Stored format for the remaining tools (P8-00) | built | R6 | Contract only: step kinds, sketch entities and DXF and SVG source (ADR-015). No buttons or geometry yet |
 | Version history | planned | R9 | |
 
 ### AI assistant

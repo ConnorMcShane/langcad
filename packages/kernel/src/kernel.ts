@@ -507,7 +507,13 @@ export class Kernel {
       matrix[0]! * (matrix[5]! * matrix[10]! - matrix[6]! * matrix[9]!) -
       matrix[1]! * (matrix[4]! * matrix[10]! - matrix[6]! * matrix[8]!) +
       matrix[2]! * (matrix[4]! * matrix[9]! - matrix[5]! * matrix[8]!);
-    if (!(Math.abs(det) > 1e-12)) throw degenerate('transform', 'the transform flattens the body: its linear part has no inverse');
+    // Singular is judged relative to the size of the linear part: the determinant over the product of the three column
+    // lengths is 1 for any rotation, mirror or uniform scale, however small. An absolute test refused a uniform scale of
+    // 1e-4 or less, which shrinks the body but does not flatten it.
+    // Column c of the linear part holds entries c, c + 4 and c + 8 of the twelve numbers (each row has four: three linear, one shift).
+    const col = (c: number): number => Math.hypot(matrix[c]!, matrix[c + 4]!, matrix[c + 8]!);
+    const size = col(0) * col(1) * col(2);
+    if (!(size > 0) || !(Math.abs(det) > 1e-12 * size)) throw degenerate('transform', 'the transform flattens the body: its linear part has no inverse');
     const raw = this.#occt.transform(h, matrix);
     return this.#finishBodyRaw(raw, [h], 'transform', s, 'transform');
   }
