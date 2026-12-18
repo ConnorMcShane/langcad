@@ -62,6 +62,7 @@ interface FakeSketch {
   unfinished(): boolean;
   finish(): Promise<boolean>;
   discard(): void;
+  settled?(): Promise<void>;
 }
 
 function fakeSketch(open = false, finishOk = true): FakeSketch {
@@ -890,6 +891,38 @@ describe('review: an unfinished sketch', () => {
     expect(t.controller.state.projectId).toBe(id);
     expect(sketch.open).toBe(true);
     expect(sketch.discarded + sketch.finished).toBe(0);
+  });
+
+  it('a save started while the sketch is being finished waits for the finish: the file holds the finished model and says Saved', async () => {
+    const shared = newShared();
+    const finishing = deferred();
+    let running: Promise<void> = Promise.resolve();
+    let t!: Tab;
+    const sketch = fakeSketch(true);
+    sketch.settled = () => running;
+    sketch.finish = async () => {
+      sketch.finished++;
+      running = finishing.promise.then(async () => {
+        await t.modelling.edit('Edit sketch', (doc) => ({ ...doc, name: 'Sketched' }));
+        sketch.open = false;
+      });
+      await running;
+      return true;
+    };
+    t = tab(shared, { sketch });
+    await t.controller.start();
+    const finish = sketch.finish();
+    const save = t.controller.save();
+    // The finish ends after the save has had its turn: a save that does not wait takes its copy of the model first.
+    await new Promise((r) => setTimeout(r, 0));
+    finishing.resolve();
+    expect(await save).toBe(true);
+    expect(await finish).toBe(true);
+    t.controller.refreshStatus();
+    expect(t.controller.state.status.text).toBe('Saved');
+    expect(t.controller.isDirty()).toBe(false);
+    const stored = await shared.repo.repository.open(t.controller.state.projectId!);
+    expect(stored.ok && stored.value.saved.status === 'ok' && stored.value.saved.text.includes('"Sketched"')).toBe(true);
   });
 
   it('finish: the sketch is finished first, then the switch goes on', async () => {

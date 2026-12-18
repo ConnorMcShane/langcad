@@ -107,6 +107,8 @@ export class SketchModeManager {
   /** The tool's refusal currently shown in the box, so that it is cleared when the tool clears it. */
   private toolError: string | null = null;
   private host: DocumentSketchHost | null = null;
+  /** The finish that is running, if any (see settleFinish). */
+  private inFlightFinish: Promise<boolean> | null = null;
   private unsubscribers: (() => void)[] = [];
   /** The viewport's selection filter before a plane pick turned the others off. Null when not picking. */
   private savedFilter: SelectionFilter | null = null;
@@ -355,6 +357,21 @@ export class SketchModeManager {
   async finish(): Promise<boolean> {
     const host = this.host;
     if (!host || this.state.finishing) return false;
+    const run = this.runFinish(host);
+    this.inFlightFinish = run;
+    try {
+      return await run;
+    } finally {
+      if (this.inFlightFinish === run) this.inFlightFinish = null;
+    }
+  }
+
+  /** Resolves when a finish in progress has ended, at once when none is. A save waits for it, so the file holds the sketch. */
+  settleFinish(): Promise<void> {
+    return this.inFlightFinish ? this.inFlightFinish.then(() => undefined, () => undefined) : Promise.resolve();
+  }
+
+  private async runFinish(host: DocumentSketchHost): Promise<boolean> {
     this.emit({ finishing: true, message: null });
     const result = await host.finish();
     if (!result.ok) {

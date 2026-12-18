@@ -148,7 +148,7 @@ export interface ProjectDeps {
    * The sketch in progress, if any. Its work is not in the document until it is finished, so a switch, a new project
    * or a reload would drop it: the user is asked first.
    */
-  readonly sketch?: { unfinished(): boolean; finish(): Promise<boolean>; discard(): void };
+  readonly sketch?: { unfinished(): boolean; finish(): Promise<boolean>; discard(): void; settled?(): Promise<void> };
   /** Connects the page's leave and hide events to an autosave controller. Returns the function that removes them. */
   readonly bindLifecycle?: (controller: AutosaveController) => () => void;
   /** Extension for project files. Defaults to the configured one. */
@@ -447,7 +447,12 @@ export class ProjectController {
 
   /** Explicit save of the open project. Asks about HISTORY_UNAVAILABLE rather than failing silently. */
   save(): Promise<boolean> {
-    return this.run(() => this.saveNow(false));
+    return this.run(async () => {
+      // A sketch finish started just before the save (Finish, then Ctrl+S) is not in the document until it ends.
+      // Saving first would store the model without the sketch and leave the project unsaved.
+      await this.deps.sketch?.settled?.();
+      return this.saveNow(false);
+    });
   }
 
   /** Saves even though the previous version cannot be kept as history (answer to the HISTORY_UNAVAILABLE question). */
