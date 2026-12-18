@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { parsePlan, countByStatus, splitRow } from './parse-plan';
+import { parsePlan, countByStatus, splitRow, splitOptions, isRecommendedOption } from './parse-plan';
 import { parseIsoDay, dayToIso, formatDay, localToday } from './dates';
 
 const GOOD = `# Plan
 
 Updated: 2026-12-16 11:15
+
+## Decisions
+
+Questions for you. Answer in chat.
+
+| ID | Decision | Options | Recommendation | Asked |
+|---|---|---|---|---|
+| D1 | Slider or number for sizes | A: slider; B: number only | B: number only | 2026-12-17 09:30 |
+| D2 | Name for the release | Keep the plan name; Pick a new name | Keep the plan name | 2026-12-18 |
 
 ## Releases
 
@@ -161,6 +170,122 @@ describe('parsePlan: problems are visible, never silent', () => {
     expect(messages(GOOD.replace('| 2026-12-15 | Solid modelling engine |', '| 2026-12-15 | |'))).toContain(
       'This history row has no text. It was not read.',
     );
+  });
+});
+
+describe('parsePlan: the Decisions section', () => {
+  const DECISIONS_HEAD = '## Decisions\n\n| ID | Decision | Options | Recommendation | Asked |\n|---|---|---|---|---|\n';
+
+  it('reads open decisions in file order with options, recommendation and the asked stamp', () => {
+    const plan = parsePlan(GOOD);
+    expect(plan.problems).toEqual([]);
+    expect(plan.decisions.map((d) => d.id)).toEqual(['D1', 'D2']);
+    expect(plan.decisions[0]).toMatchObject({
+      decision: 'Slider or number for sizes',
+      options: ['A: slider', 'B: number only'],
+      recommendation: 'B: number only',
+    });
+    expect(dayToIso(plan.decisions[0]!.asked.day)).toBe('2026-12-17');
+    expect(plan.decisions[0]!.asked.time).toBe('09:30');
+    expect(plan.decisions[1]!.asked.time).toBeNull();
+  });
+
+  it('accepts an empty table: no decisions and no problems', () => {
+    const src = GOOD.replace(
+      /## Decisions[\s\S]*?\n\n## Releases/,
+      `${DECISIONS_HEAD}\n## Releases`,
+    );
+    const plan = parsePlan(src);
+    expect(plan.decisions).toEqual([]);
+    expect(plan.problems).toEqual([]);
+  });
+
+  it('accepts a Decisions heading with no table at all as empty', () => {
+    const src = GOOD.replace(/## Decisions[\s\S]*?\n\n## Releases/, '## Decisions\n\nNo decisions need you right now.\n\n## Releases');
+    const plan = parsePlan(src);
+    expect(plan.decisions).toEqual([]);
+    expect(plan.problems).toEqual([]);
+  });
+
+  it('reports a missing Decisions section', () => {
+    const src = GOOD.replace(/## Decisions[\s\S]*?\n\n## Releases/, '## Releases');
+    expect(messages(src)).toContain('No "## Decisions" section was found. Write it even when no decision is open.');
+  });
+
+  it('reports a missing column and reads none of the decisions', () => {
+    const src = GOOD.replace('| ID | Decision | Options | Recommendation | Asked |', '| ID | Decision | Options | Asked |').replace(
+      '| D1 | Slider or number for sizes | A: slider; B: number only | B: number only | 2026-12-17 09:30 |',
+      '| D1 | Slider or number for sizes | A: slider; B: number only | 2026-12-17 09:30 |',
+    );
+    const plan = parsePlan(src);
+    expect(messages(src)).toContain('The Decisions table is missing the "Recommendation" column. Its rows were not read.');
+    expect(plan.decisions).toEqual([]);
+  });
+
+  it('reports a row with the wrong number of cells', () => {
+    const src = GOOD.replace('| D2 | Name for the release | Keep the plan name; Pick a new name | Keep the plan name | 2026-12-18 |', '| D2 | Name for the release | Keep the plan name |');
+    const plan = parsePlan(src);
+    expect(messages(src).some((m) => m.includes('This decision row has 3 cells, but the header has 5'))).toBe(true);
+    expect(plan.decisions.map((d) => d.id)).toEqual(['D1']);
+  });
+
+  it('reports a row with no ID, no decision text, no options, no recommendation or a bad Asked date', () => {
+    const cases: [string, string][] = [
+      ['| | Slider | A; B | A | 2026-12-17 |', 'This decision row has no ID. It was not read.'],
+      ['| D9 | | A; B | A | 2026-12-17 |', 'Decision D9 has no decision text. It was not read.'],
+      ['| D9 | Pick | ; | A | 2026-12-17 |', 'Decision D9 has no options. It was not read.'],
+      ['| D9 | Pick | A; B |  | 2026-12-17 |', 'Decision D9 has no recommendation. It was not read.'],
+      ['| D9 | Pick | A; B | A | 2026-02-30 |', 'Decision D9 has an Asked date "2026-02-30" that is not YYYY-MM-DD. It was not read.'],
+    ];
+    for (const [row, expected] of cases) {
+      const src = GOOD.replace('| D2 | Name for the release | Keep the plan name; Pick a new name | Keep the plan name | 2026-12-18 |', row);
+      const plan = parsePlan(src);
+      expect(messages(src)).toContain(expected);
+      expect(plan.decisions.map((d) => d.id)).toEqual(['D1']);
+    }
+  });
+
+  it('reports a duplicate decision ID and keeps the first', () => {
+    const src = GOOD.replace('| D2 | Name', '| D1 | Name');
+    const plan = parsePlan(src);
+    expect(messages(src)).toContain('Decision ID "D1" appears more than once. The later row was not read.');
+    expect(plan.decisions.map((d) => d.decision)).toEqual(['Slider or number for sizes']);
+  });
+
+  it('keeps the other sections parsing as before when the Decisions section is present', () => {
+    const plan = parsePlan(GOOD);
+    expect(plan.releases.map((r) => r.id)).toEqual(['R0', 'R1', 'R4', 'R5']);
+    expect(plan.history).toHaveLength(2);
+    expect(plan.areas.map((a) => a.name)).toEqual(['Sketching', 'Solids']);
+  });
+});
+
+describe('splitOptions', () => {
+  it('splits on semicolons, or on " / " when there is no semicolon', () => {
+    expect(splitOptions('A: slider; B: number only')).toEqual(['A: slider', 'B: number only']);
+    expect(splitOptions('Build it now / before release')).toEqual(['Build it now', 'before release']);
+    expect(splitOptions('AC/DC style; plain')).toEqual(['AC/DC style', 'plain']);
+    expect(splitOptions(' ; ')).toEqual([]);
+  });
+
+  it('reads the " / " form in a decision row and marks the recommendation', () => {
+    const src = GOOD.replace(
+      '| D2 | Name for the release | Keep the plan name; Pick a new name | Keep the plan name | 2026-12-18 |',
+      '| D2 | Ship order | Ship R5 first / Do R6 first | Ship R5 first | 2026-12-18 |',
+    );
+    const plan = parsePlan(src);
+    expect(plan.problems).toEqual([]);
+    expect(plan.decisions[1]!.options).toEqual(['Ship R5 first', 'Do R6 first']);
+  });
+});
+
+describe('isRecommendedOption', () => {
+  it('matches the same text, or a label such as "B" in front of the option', () => {
+    expect(isRecommendedOption('B: number only', 'B: number only')).toBe(true);
+    expect(isRecommendedOption('B: number only', 'B')).toBe(true);
+    expect(isRecommendedOption('A: slider', 'B')).toBe(false);
+    expect(isRecommendedOption('Keep the plan name', 'Keep the plan name')).toBe(true);
+    expect(isRecommendedOption('Keep the plan name', '')).toBe(false);
   });
 });
 
