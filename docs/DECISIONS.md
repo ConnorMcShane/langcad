@@ -235,6 +235,8 @@ Full audit: `RESEARCH/LICENCE_AUDIT.md`.
 
 **Open:** an older build ignores `extraEntities` and `importedFrom` silently, because it has no code for them. ADR-014's "keeps them unread and says so" applies to step kinds, which an older build already wraps as unknown, but not yet to sketch entities. The first build that writes `extraEntities` should refuse older builds in a way they can show, or the sketch contract mission should decide how.
 
+**Amendment (P8-06, 2026-12-18).** `AxisRef` gains one additive variant, `sketchLine` (`sketchId`, `lineId`: the sketch and the entity id of a straight line in its `entities`). It is the same type Revolve's `axis` already used, now named `SketchLineAxis`. Rotate takes it, and so does any AxisRef user (a pattern or a draft pull) through the one resolver in `regen/axis.ts`. The line's direction is its own (start to end) and a point on it is its start point, both mapped by the sketch's placement; nothing is stored but the two ids. The user approved the rotate line in the D3 answer: "I want later to draw a line and use it from a sketch as the rotate axis." Schema version stays 1, and a file without the variant saves to the same bytes.
+
 ## Decisions of 2026-12-18
 
 The user's answers to the open items on the plan page (D1 to D4 and D6). Each line gives the user's words.

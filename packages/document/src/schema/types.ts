@@ -249,7 +249,7 @@ export interface ExtrudeFeature extends FeatureBase {
 export interface RevolveFeature extends FeatureBase {
   readonly kind: 'revolve';
   readonly profiles: readonly ProfileRef[];
-  readonly axis: { readonly kind: 'sketchLine'; readonly sketchId: Id; readonly lineId: Id };
+  readonly axis: SketchLineAxis;
   readonly angle: ScalarInput;
   readonly operation: BodyOperation;
   readonly target?: Id;
@@ -317,14 +317,26 @@ export interface ShellFeature extends FeatureBase {
 }
 
 /**
- * An axis for a pattern. `originAxis` is one of the origin's axes. `edge` is a straight edge (its direction) or a
+ * A straight line drawn in a sketch (P8-06 for Rotate; Revolve's axis is the same type). It names the sketch and the line's
+ * entity id, never an index. The line's direction and a point on it come from the sketch's placement, so the axis follows
+ * the sketch. The line is not required to lie on the body or through the origin.
+ */
+export interface SketchLineAxis {
+  readonly kind: 'sketchLine';
+  readonly sketchId: Id;
+  readonly lineId: Id;
+}
+
+/**
+ * An axis for a pattern or a turn. `originAxis` is one of the origin's axes. `edge` is a straight edge (its direction) or a
  * circular edge (its axis through its centre). `cylinder` is a cylindrical or conical face (its axis). Each names
- * topology with a TopoRef, so it follows the feature that made it.
+ * topology with a TopoRef, so it follows the feature that made it. `sketchLine` is a straight line of a sketch (ADR-015).
  */
 export type AxisRef =
   | { readonly kind: 'originAxis'; readonly axis: 'X' | 'Y' | 'Z' }
   | { readonly kind: 'edge'; readonly edge: TopoRef }
-  | { readonly kind: 'cylinder'; readonly face: TopoRef };
+  | { readonly kind: 'cylinder'; readonly face: TopoRef }
+  | SketchLineAxis;
 
 /** `referenceAxis` is the first version's placeholder: no feature makes reference axes yet, so it is unsupported. */
 export type PatternSpec =

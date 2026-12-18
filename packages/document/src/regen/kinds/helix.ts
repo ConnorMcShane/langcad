@@ -54,7 +54,7 @@ export function helixSpec(f: HelixFeature, ctx: EvalContext): HelixSpec {
     radius = scalar(f.start.radius, LENGTH, ctx.values);
     if (!(radius > 0)) throw fail('NON_POSITIVE', `${owner}: the radius must be above zero`);
     const ref = f.start.axis;
-    const tracked = ref.kind === 'originAxis' ? undefined : ref.kind === 'edge' ? trackedForRef(ref.edge, ctx) : trackedForRef(ref.face, ctx);
+    const tracked = ref.kind === 'originAxis' || ref.kind === 'sketchLine' ? undefined : ref.kind === 'edge' ? trackedForRef(ref.edge, ctx) : trackedForRef(ref.face, ctx);
     const a = axisFromRef(ref, owner, tracked, ctx);
     origin = a.point;
     axis = a.dir;

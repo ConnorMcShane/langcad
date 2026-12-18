@@ -35,11 +35,11 @@ import type {
   ReferencePlaneFeature,
   ReferencePlaneSpec,
 } from '../schema/types';
-import { ORIGIN_FRAMES, localToModel, offsetFrame, unitVector } from './frames';
+import { ORIGIN_FRAMES, offsetFrame } from './frames';
 import { evalHole } from './holes';
 import { contactOf, touches } from './touches';
 import { evalPattern } from './patterns';
-import { axisFromRef, trackedForRef } from './axis';
+import { axisFromRef, sketchLineAxis, trackedForRef } from './axis';
 import { moveFrame, rotation, unit } from './transforms';
 import { evalMirror } from './mirror';
 import { evalSplit } from './kinds/split';
@@ -1144,26 +1144,16 @@ export async function evalExtrude(f: ExtrudeFeature, ctx: EvalContext): Promise<
 export async function evalRevolve(f: RevolveFeature, ctx: EvalContext): Promise<Outcome> {
   const sel = selectProfiles(f.profiles, ctx);
   if (f.axis.sketchId !== sel.sketchId) throw fail('AXIS_SKETCH', 'the revolve axis must be a line of the profile sketch');
-  const axisFeature = ctx.features.get(f.axis.sketchId);
-  const line =
-    axisFeature?.kind === 'sketch' ? axisFeature.entities.find((e) => e.id === f.axis.lineId && e.kind === 'line') : undefined;
-  if (!line || line.kind !== 'line') throw fail('AXIS_INVALID', `axis line ${f.axis.lineId} is not a line of the sketch`);
-  const p0 = sel.sketch.points[line.start];
-  const p1 = sel.sketch.points[line.end];
-  if (!p0 || !p1) throw fail('AXIS_INVALID', 'the axis line has no solved end points');
-  const axisOrigin = localToModel(sel.frame, [p0.x, p0.y]);
-  const far = localToModel(sel.frame, [p1.x, p1.y]);
-  const delta: V3 = [far[0] - axisOrigin[0], far[1] - axisOrigin[1], far[2] - axisOrigin[2]];
-  if (Math.hypot(...delta) === 0) throw fail('AXIS_INVALID', 'the axis line has zero length');
+  // The axis is the sketch line's, read by the one resolver that Rotate uses (regen/axis.ts), so both agree (P8-06).
+  const axis = sketchLineAxis(f.axis, `Revolve "${f.name}"`, ctx);
   const angle = positive(f.angle, ANGLE, ctx.values, 'angle');
   if (angle > 2 * Math.PI + 1e-9) throw fail('BAD_ANGLE', 'the revolve angle cannot exceed a full turn', whole(f.angle.expr));
-  const axisDir = unitVector(delta);
   const created = await sweepRegions(f.id, sel.regions, ctx, (region) => ({
     op: 'revolve',
     frame: sel.frame,
     region,
-    axisOrigin,
-    axisDir,
+    axisOrigin: axis.point,
+    axisDir: axis.dir,
     angle,
   }));
   return { state: { state: 'ok' }, out: await applyCreation(f, created, ctx) };

@@ -43,8 +43,10 @@ describe('P8-00 validation: move, rotate and scale', () => {
     ]);
   });
 
-  it('a rotation takes an origin axis, an edge or a cylinder, and an angle', () => {
-    expect(problemsOf('p2', () => ({ axis: { kind: 'sketchLine' } }))).toEqual(['The rotation axis must be an origin axis, an edge or a cylinder.']);
+  it('a rotation takes an origin axis, an edge, a cylinder or a sketch line, and an angle', () => {
+    expect(problemsOf('p2', () => ({ axis: { kind: 'helix' } }))).toEqual(['The rotation axis must be an origin axis, an edge, a cylinder or a sketch line.']);
+    expect(problemsOf('p2', () => ({ axis: { kind: 'sketchLine' } }))).toEqual(['The rotation axis: its sketch is not named.']);
+    expect(kindProblems({ ...p8Example('p2'), axis: { kind: 'sketchLine', sketchId: 'f1', lineId: 'f1/l1' } })).toEqual([]);
     expect(problemsOf('p2', () => ({ axis: { kind: 'edge', edge: { featureId: 'f2' } } }))).toEqual([
       'The rotation axis: its edge: its provenance name is missing.',
     ]);
