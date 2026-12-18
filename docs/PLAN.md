@@ -2,7 +2,7 @@
 
 The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator edits it after every merge.
 
-**Format.** Keep the headings `## Releases`, `## History` and `## Features`, and the table columns. Status is one of:
+**Format.** Keep the headings `## Releases`, `## History` and `## Features`, and the table columns. In the Decisions table, separate options with `;` or ` / `, make the Recommendation match one of the options, and delete a decision's row once it is resolved. Status is one of:
 
 - `live`: in the user's app now.
 - `built`: works on a branch, not in the app yet.
