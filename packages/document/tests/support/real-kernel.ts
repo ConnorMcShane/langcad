@@ -57,6 +57,9 @@ function curveStart(c: ProfileCurve): V2 {
       return c.points[0]!;
     case 'circle':
       return c.center;
+    case 'ellipse':
+      // The point at parameter 0 of the ellipse (the end of the major axis).
+      return [c.center[0] + c.majorRadius * Math.cos(c.rotation), c.center[1] + c.majorRadius * Math.sin(c.rotation)];
   }
 }
 
@@ -84,7 +87,8 @@ function segmentOf(c: ProfileCurve): Record<string, unknown> {
     case 'spline':
       return { kind: 'spline', through: c.points.slice(1), label: kernelLabel(c.label) };
     case 'circle':
-      throw new Error('a circle is a loop, not a segment');
+    case 'ellipse':
+      throw new Error('a circle or an ellipse is a loop, not a segment');
   }
 }
 

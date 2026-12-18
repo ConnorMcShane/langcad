@@ -25,6 +25,7 @@ const KIND_NAMES: Record<SketchEntity['kind'], string> = {
   circle: 'circle',
   arc: 'arc',
   spline: 'spline',
+  ellipse: 'ellipse',
 };
 
 function err(code: Diagnostic['code'], message: string, constraintIds: readonly Id[] = [], entityIds: readonly Id[] = []): Diagnostic {
@@ -140,6 +141,17 @@ export function validateSketch(sketch: SketchInput): Diagnostic[] {
           });
         }
       }
+    } else if (e.kind === 'ellipse') {
+      // P8-07. The centre is a point; the radii must be positive and the minor at most the major (ADR-015).
+      if (!pointOk(e.center, `Ellipse '${e.id}'`, [e.id])) continue;
+      const okMajor = Number.isFinite(e.majorRadius) && e.majorRadius >= MIN_LENGTH;
+      const okMinor = Number.isFinite(e.minorRadius) && e.minorRadius >= MIN_LENGTH;
+      if (!okMajor) out.push(err('invalid-value', `Ellipse '${e.id}' needs a positive major radius, but it is ${e.majorRadius} mm.`, [], [e.id]));
+      if (!okMinor) out.push(err('invalid-value', `Ellipse '${e.id}' needs a positive minor radius, but it is ${e.minorRadius} mm.`, [], [e.id]));
+      if (okMajor && okMinor && e.minorRadius > e.majorRadius) {
+        out.push(err('invalid-value', `Ellipse '${e.id}' has a minor radius (${e.minorRadius} mm) larger than its major radius (${e.majorRadius} mm).`, [], [e.id]));
+      }
+      if (!Number.isFinite(e.rotation)) out.push(err('invalid-value', `Ellipse '${e.id}' has a rotation that is not a finite number.`, [], [e.id]));
     } else if (e.kind === 'spline') {
       if (e.controlPoints.length < 2) {
         out.push(err('invalid-value', `Spline '${e.id}' needs at least two control points.`, [], [e.id]));

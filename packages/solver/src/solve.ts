@@ -14,7 +14,7 @@ import { firstDegeneracy, MIN_SIZE, normaliseSweeps, VERIFY_TOL, type Degeneracy
 import { lower, type Model } from './model';
 import { build, destroy, readVariables, runSolve, type PgModule, type PinSpec } from './planegcs';
 import { findProof, type Proof } from './rules';
-import { SKETCH_ORIGIN_ID } from './types';
+import { SKETCH_ORIGIN_ID, type EllipseShape } from './types';
 import { perturbedModel, rng } from './starts';
 import { isValid, validateSketch } from './validate';
 import type {
@@ -311,7 +311,7 @@ function solvedResult(
     out.push({ severity: 'info', code: 'fully-constrained', message: 'The sketch is fully constrained: no entity can move without breaking a constraint.', constraintIds: [], entityIds: [] });
   }
 
-  const { points, radii } = geometryOf(model, chosen.v);
+  const { points, radii, ellipses } = geometryOf(model, chosen.v);
   return {
     status,
     solved: true,
@@ -324,6 +324,7 @@ function solvedResult(
     inactive: model.inactive,
     points,
     radii,
+    ellipses,
     mobility: an.mobility,
     residualMax: chosen.resid,
     diagnostics: out,
@@ -348,6 +349,7 @@ function overResult(sketch: SketchInput, diagnostics: Diagnostic[], proof: Proof
     inactive: model.inactive,
     points: g.points,
     radii: g.radii,
+    ellipses: g.ellipses,
     mobility: [],
     residualMax: maxResidual(model, model.x0),
     diagnostics: [
@@ -413,6 +415,7 @@ function failedSolve(
     inactive: model.inactive,
     points: g.points,
     radii: g.radii,
+    ellipses: g.ellipses,
     mobility: [],
     residualMax: resid,
     diagnostics: out,
@@ -469,6 +472,7 @@ function stoppedResult(sketch: SketchInput, diagnostics: Diagnostic[], reason: '
     inactive: sketch.constraints.filter((c) => !c.enabled).map((c) => c.id),
     points: g.points,
     radii: g.radii,
+    ellipses: g.ellipses,
     mobility: [],
     residualMax: NaN,
     diagnostics: [
@@ -505,18 +509,21 @@ export function describe(sc: SketchConstraint | undefined): string {
 }
 
 /** Coordinates of every point and radius of every circle and arc, from a variable vector. */
-export function geometryOf(model: Model, v: Float64Array): { points: Record<Id, Point2>; radii: Record<Id, number> } {
+export function geometryOf(model: Model, v: Float64Array): { points: Record<Id, Point2>; radii: Record<Id, number>; ellipses: Record<Id, EllipseShape> } {
   const points: Record<Id, Point2> = {};
   // The origin is not an entity, so it is not reported.
   for (const p of model.points) if (p.id !== SKETCH_ORIGIN_ID) points[p.id] = { x: v[p.xi]!, y: v[p.xi + 1]! };
   const radii: Record<Id, number> = {};
   for (const c of model.curves) radii[c.id] = v[c.r]!;
-  return { points, radii };
+  const ellipses: Record<Id, EllipseShape> = {};
+  for (const el of model.ellipses) ellipses[el.id] = { majorRadius: v[el.a]!, minorRadius: v[el.b]!, rotation: v[el.t]! };
+  return { points, radii, ellipses };
 }
 
-function inputGeometry(sketch: SketchInput): { points: Record<Id, Point2>; radii: Record<Id, number> } {
+function inputGeometry(sketch: SketchInput): { points: Record<Id, Point2>; radii: Record<Id, number>; ellipses: Record<Id, EllipseShape> } {
   const points: Record<Id, Point2> = {};
   const radii: Record<Id, number> = {};
+  const ellipses: Record<Id, EllipseShape> = {};
   const byId = new Map<Id, SketchEntity>(sketch.entities.map((e) => [e.id, e] as const));
   for (const e of sketch.entities) {
     if (e.kind === 'point') points[e.id] = { x: e.x, y: e.y };
@@ -527,12 +534,13 @@ function inputGeometry(sketch: SketchInput): { points: Record<Id, Point2>; radii
       }
     }
     if (e.kind === 'circle') radii[e.id] = e.radius;
+    if (e.kind === 'ellipse') ellipses[e.id] = { majorRadius: e.majorRadius, minorRadius: e.minorRadius, rotation: e.rotation };
     if (e.kind === 'arc') {
       const c = byId.get(e.center), s = byId.get(e.start);
       if (c?.kind === 'point' && s?.kind === 'point') radii[e.id] = Math.hypot(s.x - c.x, s.y - c.y);
     }
   }
-  return { points, radii };
+  return { points, radii, ellipses };
 }
 
 /** Result for input that failed validation: nothing is solved, and the input coordinates are returned unchanged. */
@@ -550,6 +558,7 @@ function failed(sketch: SketchInput, diagnostics: Diagnostic[], t: SolveTimings)
     inactive: sketch.constraints.filter((c) => !c.enabled).map((c) => c.id),
     points: g.points,
     radii: g.radii,
+    ellipses: g.ellipses,
     mobility: [],
     residualMax: NaN,
     diagnostics,

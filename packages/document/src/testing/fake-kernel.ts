@@ -205,6 +205,16 @@ function sampleCurve(c: ProfileCurve): V2[] {
       return [c.start, c.end];
     case 'spline':
       return [...c.points];
+    case 'ellipse': {
+      const n = 64;
+      const pts: V2[] = [];
+      for (let i = 0; i <= n; i++) {
+        const t = (2 * Math.PI * i) / n;
+        const x = c.majorRadius * Math.cos(t), y = c.minorRadius * Math.sin(t);
+        pts.push([c.center[0] + x * Math.cos(c.rotation) - y * Math.sin(c.rotation), c.center[1] + x * Math.sin(c.rotation) + y * Math.cos(c.rotation)]);
+      }
+      return pts;
+    }
     case 'arc':
     case 'circle': {
       const sweep = c.kind === 'arc' ? c.sweep : Math.PI * 2;
@@ -251,7 +261,10 @@ function centroidOf(curves: readonly ProfileCurve[]): V2 {
 }
 
 function geomOf(c: ProfileCurve): string {
-  return c.kind === 'line' ? 'plane' : c.kind === 'spline' ? 'bspline' : 'cylinder';
+  if (c.kind === 'line') return 'plane';
+  if (c.kind === 'spline') return 'bspline';
+  if (c.kind === 'ellipse') return 'extrusion';
+  return 'cylinder';
 }
 
 // ---------- prism and revolve ----------

@@ -83,7 +83,9 @@ export type ProfileCurve =
   /** Sweep is signed: positive counter-clockwise, in radians. */
   | { readonly kind: 'arc'; readonly label: string; readonly center: V2; readonly radius: number; readonly startAngle: number; readonly sweep: number }
   | { readonly kind: 'circle'; readonly label: string; readonly center: V2; readonly radius: number }
-  | { readonly kind: 'spline'; readonly label: string; readonly points: readonly V2[] };
+  | { readonly kind: 'spline'; readonly label: string; readonly points: readonly V2[] }
+  /** P8-07. A whole ellipse about `center`: radii in mm, rotation (radians) of the major axis from the frame's x direction. */
+  | { readonly kind: 'ellipse'; readonly label: string; readonly center: V2; readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number };
 
 /** A closed region in plane-local coordinates: one outer loop and any holes. */
 export interface ProfileRegion {

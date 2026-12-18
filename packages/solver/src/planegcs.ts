@@ -198,7 +198,8 @@ export function runSolve(b: Built, algorithm: SolverAlgorithm = 'dogleg'): Solve
 
 /** Reads the solved parameters into a variable vector of the model's layout. */
 export function readVariables(b: Built, model: Model): Float64Array {
-  const out = new Float64Array(model.nVars);
+  // Variables no planegcs primitive carries (an ellipse's radii and rotation, P8-07) keep their values from the model.
+  const out = Float64Array.from(model.x0);
   const g = (i: number) => b.w.gcs.get_p_param(i);
   for (const p of model.points) {
     const base = b.w.p_param_index.get(p.pg);

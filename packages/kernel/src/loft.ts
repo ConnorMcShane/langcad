@@ -30,6 +30,7 @@ const dist = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], 
 function sectionVertices(planar: PlanarProfile): Vec3[] {
   const f = profileFrame(planar);
   const loop = planar.outer;
+  if (loop.kind === 'ellipse') throw invalid('loft', 'A loft cannot use an ellipse yet. Extrude the ellipse, or use a circle or a path.');
   if (loop.kind === 'circle') return [f.to3([loop.center[0] + loop.radius, loop.center[1]])];
   const pts: Vec3[] = [f.to3(loop.start)];
   for (const seg of loop.segments) pts.push(f.to3(seg.kind === 'spline' ? seg.through[seg.through.length - 1]! : seg.to));

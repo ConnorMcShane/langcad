@@ -25,6 +25,7 @@ export type {
   ProfileSegment,
   PathLoop,
   CircleLoop,
+  EllipseLoop,
   ProfileLoop,
   PathSegment3,
   PlanarProfile,

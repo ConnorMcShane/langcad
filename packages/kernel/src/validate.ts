@@ -142,6 +142,21 @@ function sampleArc(a: P, via: P, b: P): P[] {
   return out;
 }
 
+/** An ellipse as a closed polyline (P8-07), for the containment check of a profile. */
+function sampleEllipse(loop: { center: Point2; majorRadius: number; minorRadius: number; rotation: number }): P[] {
+  const out: P[] = [];
+  const c = Math.cos(loop.rotation);
+  const s = Math.sin(loop.rotation);
+  for (let i = 0; i < 128; i++) {
+    const t = (2 * Math.PI * i) / 128;
+    const x = loop.majorRadius * Math.cos(t);
+    const y = loop.minorRadius * Math.sin(t);
+    out.push({ x: loop.center[0] + x * c - y * s, y: loop.center[1] + x * s + y * c });
+  }
+  out.push(out[0]!);
+  return out;
+}
+
 function sampleCircle(center: Point2, radius: number): P[] {
   const out: P[] = [];
   for (let i = 0; i < 64; i++) {
@@ -161,6 +176,10 @@ interface Sampled {
 function sampleLoop(loop: ProfileLoop): Sampled {
   if (loop.kind === 'circle') {
     const points = sampleCircle(loop.center, loop.radius);
+    return { points, segmentOf: points.slice(1).map(() => -1) };
+  }
+  if (loop.kind === 'ellipse') {
+    const points = sampleEllipse(loop);
     return { points, segmentOf: points.slice(1).map(() => -1) };
   }
   const points: P[] = [pt(loop.start)];
@@ -226,6 +245,15 @@ function checkLoopShape(feature: string, loop: ProfileLoop, loopIndex: number): 
     coordinate(feature, `${where} centre x`, loop.center[0]);
     coordinate(feature, `${where} centre y`, loop.center[1]);
     if (!(loop.radius >= MIN_LENGTH)) throw degenerate(feature, `${where} circle radius must be at least ${MIN_LENGTH} mm`);
+    return;
+  }
+  if (loop.kind === 'ellipse') {
+    coordinate(feature, `${where} centre x`, loop.center[0]);
+    coordinate(feature, `${where} centre y`, loop.center[1]);
+    if (!(loop.majorRadius >= MIN_LENGTH)) throw degenerate(feature, `${where} ellipse major radius must be at least ${MIN_LENGTH} mm`);
+    if (!(loop.minorRadius >= MIN_LENGTH)) throw degenerate(feature, `${where} ellipse minor radius must be at least ${MIN_LENGTH} mm`);
+    if (loop.minorRadius > loop.majorRadius) throw invalid(feature, `${where} ellipse minor radius is larger than its major radius`);
+    if (!Number.isFinite(loop.rotation)) throw invalid(feature, `${where} ellipse rotation is not a finite number`);
     return;
   }
   if (!Array.isArray(loop.segments) || loop.segments.length === 0) {

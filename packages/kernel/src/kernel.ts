@@ -221,6 +221,16 @@ export class Kernel {
         labelled.push({ label, edge: e });
         return s.own(this.#occt.wire([e]));
       }
+      if (loop.kind === 'ellipse') {
+        // The major axis lies along cos(rotation) x + sin(rotation) y, in the profile plane.
+        const label = loop.label ?? `loop${index}`;
+        const c = Math.cos(loop.rotation);
+        const sn = Math.sin(loop.rotation);
+        const major: Vec3 = [c * x[0] + sn * y[0], c * x[1] + sn * y[1], c * x[2] + sn * y[2]];
+        const e = s.own(this.#occt.ellipseEdge(to3(loop.center), n, major, loop.majorRadius, loop.minorRadius));
+        labelled.push({ label, edge: e });
+        return s.own(this.#occt.wire([e]));
+      }
       const edges: Handle[] = [];
       let cur = point2('profile', 'start', loop.start);
       loop.segments.forEach((seg, i) => {
