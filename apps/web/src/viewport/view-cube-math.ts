@@ -17,9 +17,9 @@ const HOT_ZONE = 14;
 /** Length of an edge hot zone, leaving room for the corners at each end. */
 const EDGE_LENGTH = 2 * CUBE_HALF - 2 * HOT_ZONE;
 /**
- * How far an edge or corner plate stands off the cube surface, along its normal, in CSS pixels. Face plates stop at the
- * rim, so a face never overlaps an edge; this lift also puts the rim plates in front of any face they touch. Together
- * the two make every region's hit area its own, whatever the depth-sort of the browser does at a given size.
+ * How far an edge or corner plate stands off the cube surface, along its normal, in CSS pixels. Face plates cover their
+ * whole square out to the rim, so the rim plates must lift off the surface to sit in front of the face corners they
+ * overlap. Together with the lift, every region's hit area is its own, whatever the depth-sort of the browser does.
  */
 const RIM_LIFT = 2;
 
@@ -157,9 +157,10 @@ function regionFor(signed: Sign3, nonZero: number, half: number): CubeRegion {
   let lift = 0;
   if (kind === 'face') {
     tangent = FACE_TEXT_RIGHT[faceKey(signed)];
-    // The face stops where the rim begins, so no face plate lies under an edge or corner plate.
-    width = 2 * (half - HOT_ZONE);
-    height = 2 * (half - HOT_ZONE);
+    // A face covers its whole square, out to the rim, so adjacent faces meet at their shared edge and the cube reads as
+    // closed. The edge and corner plates stand off the rim (see RIM_LIFT), so they sit in front of the face corners.
+    width = 2 * half;
+    height = 2 * half;
   } else if (kind === 'edge') {
     const zeroAxis = signed.findIndex((s) => s === 0);
     tangent = zeroAxis === 0 ? [1, 0, 0] : zeroAxis === 1 ? [0, 1, 0] : [0, 0, 1];

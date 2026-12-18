@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyRows, buildCubeRegions, cubeRotationRows, toCssMatrix3d } from './view-cube-math';
+import { applyRows, buildCubeRegions, cubeRotationRows, toCssMatrix3d, type CubeRegion } from './view-cube-math';
 import { stateForDirection, stateForView, type StandardView, type Vec3 } from './camera-math';
 
 function rowsFor(view: StandardView) {
@@ -128,3 +128,49 @@ describe('face labels', () => {
   });
 });
 
+
+/** The four corners of a plate, from its matrix3d: centre plus or minus half its width and height along its tangents. */
+function plateCorners(r: { transform: string; width: number; height: number }): Vec3[] {
+  const v = r.transform.slice('matrix3d('.length, -1).split(',').map(Number);
+  const t1 = [v[0]!, v[1]!, v[2]!] as const;
+  const t2 = [v[4]!, v[5]!, v[6]!] as const;
+  const c = [v[12]!, v[13]!, v[14]!] as const;
+  const corners: Vec3[] = [];
+  for (const sa of [-1, 1]) {
+    for (const sb of [-1, 1]) {
+      corners.push([0, 1, 2].map((i) => c[i]! + (sa * r.width * t1[i]!) / 2 + (sb * r.height * t2[i]!) / 2) as unknown as Vec3);
+    }
+  }
+  return corners;
+}
+
+describe('cube faces meet at the rim', () => {
+  const faces = buildCubeRegions().filter((r) => r.kind === 'face');
+
+  it('gives each face plate its whole square, out to the cube rim (no gap to the edges)', () => {
+    // Every corner of a face lies on the rim: each of its three coordinates is at the cube's half size.
+    const half = 32;
+    for (const face of faces) {
+      for (const corner of plateCorners(face)) {
+        for (const c of corner) expect(Math.abs(Math.abs(c) - half)).toBeLessThan(1e-4);
+      }
+    }
+  });
+
+  it('makes every pair of adjacent faces share an edge, so the visible faces of the default view close up', () => {
+    const shared = (a: CubeRegion, b: CubeRegion) => {
+      const pts = plateCorners(a);
+      const other = plateCorners(b);
+      return pts.filter((p) => other.some((q) => q.every((c, i) => Math.abs(c - p[i]!) < 1e-4))).length;
+    };
+    for (let i = 0; i < faces.length; i++) {
+      for (let j = i + 1; j < faces.length; j++) {
+        const a = faces[i]!;
+        const b = faces[j]!;
+        const opposite = Math.abs(a.direction[0] * b.direction[0] + a.direction[1] * b.direction[1] + a.direction[2] * b.direction[2] + 1) < 1e-9;
+        if (opposite) continue;
+        expect(shared(a, b), `${a.key} and ${b.key} should share an edge`).toBe(2);
+      }
+    }
+  });
+});
