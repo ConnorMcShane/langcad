@@ -14,7 +14,7 @@ interface LocalWindow {
     viewport(): { animating: boolean };
     gridPlane(): GridPlane | null;
     project(p: V3): Pt;
-    pickCanvas(x: number, y: number): { kind: string } | null;
+    pickCanvas(x: number, y: number): { kind: string; key?: string } | null;
     bodies(): unknown[];
   };
 }
@@ -38,17 +38,24 @@ async function worldPx(page: Page, p: V3): Promise<Pt> {
 }
 
 /**
- * The page position of a world point on a body's face, once that face can be picked there. A body is picked only after its
- * pick index is built, in a worker, a moment after the body appears; until then a press falls through to an origin plane.
+ * The page position of a world point on a body's face, once that face is the one picked there: a face of the body
+ * (not an edge, not a plane), whose key contains `keyPart` when given. A body is picked only after its pick index is built,
+ * in a worker, a moment after the body appears; until then a press falls through to an origin plane.
  */
-async function facePx(page: Page, p: V3): Promise<Pt> {
+async function facePx(page: Page, p: V3, keyPart?: string): Promise<Pt> {
   await expect
     .poll(() =>
-      page.evaluate((q) => {
-        const h = (window as unknown as LocalWindow).__sketchStudio;
-        const c = h.project(q);
-        return h.pickCanvas(c.x, c.y)?.kind ?? null;
-      }, p),
+      page.evaluate(
+        ({ q, keyPart }) => {
+          const h = (window as unknown as LocalWindow).__sketchStudio;
+          const c = h.project(q);
+          const it = h.pickCanvas(c.x, c.y);
+          if (!it || it.kind !== 'face') return 'not a face: ' + (it?.kind ?? 'nothing');
+          if (keyPart !== undefined && !(it.key ?? '').includes(keyPart)) return 'another face: ' + it.key;
+          return 'face';
+        },
+        { q: p, keyPart },
+      ),
     )
     .toBe('face');
   return worldPx(page, p);
@@ -141,7 +148,11 @@ test('the sketch grid lies in the sketch plane: origin planes, a top face, a sid
   // 3. The top face (+Z, z = 10): the grid is on the face, at its height.
   await page.getByTestId('sketch-start').click();
   await settle(page);
-  await click(page, await facePx(page, [-20, 10, 10]));
+  // The view is set, not left to the camera's last turn: from the Top view the top face faces the eye. After an extrude
+  // the camera can be side-on, where the same point is the side face.
+  await page.keyboard.press('5');
+  await settle(page);
+  await click(page, await facePx(page, [-20, 10, 10], 'cap:top'));
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   await expect(page.getByTestId('sketch-plane')).toHaveText('Face');
   await settle(page);
@@ -152,6 +163,9 @@ test('the sketch grid lies in the sketch plane: origin planes, a top face, a sid
 
   // 4. The +X side face (x = 30): the grid stands in the side face, not on the ground.
   await page.getByTestId('sketch-start').click();
+  await settle(page);
+  // The Right view faces the +X side face.
+  await page.keyboard.press('4');
   await settle(page);
   await click(page, await facePx(page, [30, 0, 5]));
   await expect(page.getByTestId('sketch-box')).toBeVisible();
