@@ -15,7 +15,7 @@ async function minX(page: Page): Promise<number> {
   return page.evaluate(() => {
     const bodies = (window as unknown as LocalWindow).__sketchStudio.bodies();
     const first = Object.values(bodies)[0];
-    return first ? first.bounds.min[0] : NaN;
+    return first ? (first.bounds.min[0] ?? NaN) : NaN;
   });
 }
 
