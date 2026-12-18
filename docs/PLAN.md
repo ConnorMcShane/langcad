@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-18 08:38
+Updated: 2026-12-18 12:09
 
 ## Decisions
 
@@ -18,7 +18,6 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
-| D5 | LGPL library must be replaceable at run time (ADR-007) | Build it now / before release | Before release | 2026-12-18 |
 
 ## Releases
 
@@ -41,6 +40,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-18 12:09 | Decided: the LGPL library must be replaceable at run time before release (ADR-007)
 | 2026-12-18 08:38 | Decisions recorded: uniform scale, sketch entities, MIT licence, Haiku credit; rotate axis from a sketch line planned
 | 2026-12-18 19:30 | Merged to main: sweep, loft, helix and threads, split and delete, import, icons-only toolbars, step-kind contract (ADR-015), move, rotate and scale with dialogs |
 | 2026-12-14 21:06 | App shell and workspace |
@@ -216,3 +216,4 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Automatic tests on every change | live | R0 | |
 | Speed tests on large parts | planned | R9 | |
 | User guide | planned | R9 | |
+| LGPL library can be replaced at run time | planned | R9 | Decision D5 (ADR-007) |
