@@ -118,6 +118,20 @@ export class KernelGeometry implements GeometryKernel {
         return this.#client.run({ op: 'transform', matrix: [...op.matrix] }, [...inputs], callOptions);
       case 'import':
         return this.#importFile(op, callOptions);
+      case 'offsetFaces':
+        return this.#client.run({ op: 'offsetFaces', faces: op.faces.map(addr), distance: op.distance }, [...inputs], callOptions);
+      case 'thickenSheet':
+        return this.#client.run({ op: 'thickenSheet', thickness: op.thickness }, [...inputs], callOptions);
+      case 'draft':
+        return this.#client.run(
+          { op: 'draft', faces: op.faces.map(addr), angle: op.angle, direction: [...op.direction] as WireVec3, neutral: { origin: [...op.neutral.origin] as WireVec3, normal: [...op.neutral.normal] as WireVec3 } },
+          [...inputs],
+          callOptions,
+        );
+      case 'chainSheet': {
+        const path = pathOpOf({ kind: 'chain', start: op.start, segments: op.segments }) as Extract<WireOp, { op: 'path' }>;
+        return this.#client.run({ op: 'chainSheet', start: path.start, segments: path.segments, depth: [...op.depth] as WireVec3, ...(op.closed ? { closed: true } : {}) }, [], callOptions);
+      }
       case 'thread':
         return this.#client.run({ op: 'thread', kind: op.kind, diameter: op.diameter, pitch: op.pitch, length: op.length, hand: op.hand, clearance: op.clearance, origin: op.origin, axis: op.axis }, [...inputs], callOptions);
     }

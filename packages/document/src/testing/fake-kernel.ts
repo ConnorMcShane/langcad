@@ -116,6 +116,11 @@ export class FakeKernel implements GeometryKernel {
         throw new KernelError('FAILED_OPERATION', 'the fake kernel does not read files: import tests use the real kernel');
       case 'thread':
         throw new KernelError('FAILED_OPERATION', 'the fake kernel does not cut threads');
+      case 'offsetFaces':
+      case 'thickenSheet':
+      case 'draft':
+      case 'chainSheet':
+        throw new KernelError('FAILED_OPERATION', `the fake kernel does not make a ${op.op}: thicken, draft, rib and surface are tested on the real kernel`);
     }
   }
 

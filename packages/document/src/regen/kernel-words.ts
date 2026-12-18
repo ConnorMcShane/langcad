@@ -30,6 +30,9 @@ const WORDS: Readonly<Record<string, string>> = {
   WORKER_CRASHED: 'The modelling worker stopped. The model is unchanged; try the step again.',
   UNKNOWN_TOKEN: 'A body this step needs is no longer available. Rebuild the model.',
   KERNEL_INTERNAL: 'The kernel failed inside a step. Try a slightly different size.',
+  THICKEN_FAILED: 'The faces could not be thickened by this amount. Try a smaller thickness, fewer faces, or the other direction.',
+  DRAFT_FAILED: 'The draft could not be made on these faces. Check that no face is parallel to the pull, and that the neutral plane crosses the faces.',
+  SHEET_FAILED: 'The sheet could not be made from these curves. Check that the curves join end to end, with no curve of zero length.',
 };
 
 /** The sentence for any kernel failure without one of its own. */

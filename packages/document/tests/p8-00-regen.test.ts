@@ -18,8 +18,11 @@ const withFeatures = (...extra: Feature[]): ModelDocument => {
   return { ...base, features: [...base.features, ...extra] };
 };
 
+/** The kinds P8-02 built: their regeneration is tested in p8-02-regen.test.ts, so they are no longer stubs. */
+const BUILT_IN_P8_02 = new Set(['thicken', 'draft', 'rib', 'surface']);
+
 describe('P8-00 regeneration stubs: each kind fails in its own words', () => {
-  it.each(p8StepFeatures().map((f) => [f.kind, f.id] as const))('a %s stub fails NOT_BUILT_YET and keeps the last valid model', async (kind, id) => {
+  it.each(p8StepFeatures().filter((f) => !BUILT_IN_P8_02.has(f.kind)).map((f) => [f.kind, f.id] as const))('a %s stub fails NOT_BUILT_YET and keeps the last valid model', async (kind, id) => {
     const regen = fresh();
     const good = await regen.regenerate(sampleDocument(), { generation: 1 });
     expect(good.current.status).toBe('ok');

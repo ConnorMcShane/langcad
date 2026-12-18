@@ -16,6 +16,7 @@ import { buildPath, sweepSolid, type PathRecord } from './sweep.js';
 import { loftSolid } from './loft.js';
 import { helixCurve } from './helix.js';
 import { threadGroove } from './thread.js';
+import { chainSheet } from './sheet.js';
 
 interface TokenRecord {
   handle: Handle;
@@ -193,6 +194,23 @@ export class KernelSession implements GeometryKernel {
       case 'transform':
         need(1);
         return this.#finishBody(handles, (s) => this.#kernel.transformBody(handles[0]!, op.matrix, s));
+      case 'offsetFaces': {
+        need(1);
+        const positions = this.#positions(op.faces, 'face', 'offsetFaces');
+        return this.#finishBody(handles, (s) => this.#kernel.offsetFaces(handles[0]!, positions, op.distance, s));
+      }
+      case 'thickenSheet':
+        need(1);
+        return this.#finishBody(handles, (s) => this.#kernel.thickenSheet(handles[0]!, op.thickness, s));
+      case 'draft': {
+        need(1);
+        const positions = this.#positions(op.faces, 'face', 'draft');
+        return this.#finishBody(handles, (s) => this.#kernel.draftFaces(handles[0]!, positions, op.angle, op.direction, op.neutral, s));
+      }
+      case 'chainSheet': {
+        need(0);
+        return this.#finishSheet(this.#kernel.scoped((s) => chainSheet(this.#kernel, op.start, op.segments, op.depth, s, op.closed === true)));
+      }
       default: {
         const unknown: never = op;
         throw invalid('run', `unknown operation ${String((unknown as { op?: unknown }).op)}`);
@@ -512,6 +530,22 @@ export class KernelSession implements GeometryKernel {
     const token = this.#issue({ handle: out.body });
     try {
       return this.#result(token, out.body, out.history, out.origins);
+    } catch (e) {
+      this.#tokens.delete(token);
+      this.#kernel.release(out.body);
+      throw e;
+    }
+  }
+
+  /**
+   * A sheet (an open shell, no volume): issue its token and report it with no solids and no volume, since a sheet encloses none.
+   * Its faces carry the origins the chain gave them. Owns the sheet on success.
+   */
+  #finishSheet(out: SweepResult): KernelResult {
+    const token = this.#issue({ handle: out.body });
+    try {
+      const r = this.#result(token, out.body, out.history, out.origins);
+      return { ...r, solids: 0, volume: 0 };
     } catch (e) {
       this.#tokens.delete(token);
       this.#kernel.release(out.body);
