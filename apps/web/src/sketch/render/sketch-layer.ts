@@ -157,6 +157,12 @@ export class SketchLayer implements ViewportOverlay {
       const pts = ellipseOutline({ centre: el.centre, majorRadius: el.majorRadius, minorRadius: el.minorRadius, rotation: el.rotation });
       for (let i = 0; i < pts.length; i++) batch.add(pts[i]!, pts[(i + 1) % pts.length]!, colour);
     }
+    // P4: a copied edge is drawn as the line it copies, in the solid batch (emphasised when picked or under the pointer).
+    for (const ce of input.sketch.copiedEdges) {
+      const colour = this.entityColour(ce.entityId, false, input);
+      const emphasised = input.selection.has(ce.entityId) || input.hover === ce.entityId;
+      (emphasised ? emph : solid).add(ce.a, ce.b, colour);
+    }
     for (const d of input.dimensions) {
       for (const line of d.lines) {
         for (let i = 0; i + 1 < line.length; i++) dims.add(line[i]!, line[i + 1]!, this.palette.dimension);

@@ -17,6 +17,7 @@ import { LineTool, PointTool } from './point-line';
 import { ExtendTool } from './extend-tool';
 import { CornerTool } from './corner-tool';
 import { TrimTool } from './trim-tool';
+import { CopyEdgesTool } from './copy-edges';
 import { OffsetTool } from './offset-tool';
 import { MirrorTool } from './mirror-tool';
 import { PatternTool } from './pattern-tool';
@@ -35,6 +36,7 @@ export type ToolGroupId =
   | 'slot'
   | 'point'
   | 'construction'
+  | 'copy'
   | 'modify'
   | 'corner'
   | 'offset'
@@ -97,6 +99,7 @@ export const TOOL_GROUPS: readonly ToolGroupInfo[] = [
   { id: 'mirror', label: 'Mirror', section: 'modify' },
   { id: 'pattern', label: 'Pattern', section: 'modify', menu: true },
   { id: 'construction', label: 'Construction', section: 'modify' },
+  { id: 'copy', label: 'Copy edges', section: 'modify' },
   { id: 'dimension', label: 'Dimension', section: 'dimension' },
   { id: 'constraints', label: 'Constraints', section: 'constrain' },
 ];
@@ -124,6 +127,7 @@ export const TOOL_CATALOG: readonly ToolInfo[] = [
   { kind: 'fillet', keywords: ['round', 'radius', 'corner', 'blend', 'rounded'], method: 'fillet', label: 'Fillet', short: 'Fillet', key: 'f', shift: false, shortcut: 'F', group: 'corner', help: 'Round a corner, or several with one radius.' },
   { kind: 'chamfer', keywords: ['bevel', 'corner', 'cut corner'], method: 'chamfer', label: 'Chamfer', short: 'Chamfer', key: 'f', shift: true, shortcut: 'Shift+F', group: 'corner', help: 'Cut a corner straight, or several with one length.' },
   { kind: 'extend', keywords: ['lengthen', 'stretch', 'grow', 'extend'], method: 'extend', label: 'Extend', short: 'Extend', key: 'e', shift: true, shortcut: 'Shift+E', group: 'modify', help: 'Lengthen the end of a line or arc nearest the pointer, up to the next curve it meets.' },
+  { kind: 'copyEdges', keywords: ['copy', 'project', 'project edge', 'edge', 'reference', 'copied line', 'body edge', 'outline'], label: 'Copy edges', short: 'Copy edges', key: 'v', shift: false, shortcut: 'V', group: 'copy', help: 'Copy straight edges of the body into this sketch. Click an edge in the view and it becomes a sketch line that follows the edge. Curved edges cannot be copied yet.' },
   { kind: 'construction', keywords: ['guide', 'helper', 'reference', 'centre line', 'construction'], label: 'Construction', short: 'Construction', key: 'x', shift: false, shortcut: 'X', group: 'construction', help: 'Click geometry to switch it between construction and normal. Construction geometry guides but is not used for profiles.' },
   {
     kind: 'dimension',
@@ -175,6 +179,8 @@ export function createTool(kind: ToolKind, ctx: ToolContext): SketchTool {
       return new PointTool(ctx);
     case 'trim':
       return new TrimTool(ctx);
+    case 'copyEdges':
+      return new CopyEdgesTool(ctx);
     case 'offset':
       return new OffsetTool(ctx);
     case 'mirror':

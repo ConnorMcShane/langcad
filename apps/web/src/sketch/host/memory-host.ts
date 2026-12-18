@@ -358,6 +358,8 @@ export function entityRefs(e: SketchEntity): Id[] {
       return [...e.controlPoints];
     case 'ellipse':
       return [e.center];
+    case 'projectedEdge':
+      return [e.start, e.end];
   }
 }
 

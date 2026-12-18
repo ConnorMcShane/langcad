@@ -9,13 +9,13 @@ import type { Vec2 } from '../geometry/vec2';
 import { freeSnap, relationWords, resolveSnap, SNAP_LABELS } from '../snap/engine';
 import { buildSnapScene } from '../snap/scene';
 import type { Anchor, SnapResult, SnapScene, SnapSettings } from '../snap/types';
-import type { DeferredConstraint, Id, IdSource, SketchBatch, SketchConstraintKind } from '../model/types';
+import type { DeferredConstraint, Id, IdSource, SketchBatch, SketchConstraintKind, SketchEntity } from '../model/types';
 import type { HostResult, SketchHost, SketchSnapshot, SketchTicket, SubmitResult, TicketOutcome } from '../host/sketch-host';
 import { createTool, toolForKey, toolInfo } from '../tools/catalog';
 import type { NumericHud } from '../tools/numeric';
 import { EMPTY_PREVIEW, type PointerSample, type SketchPreview, type SketchTool, type ToolKind, type ToolResult, type ValueBoxView } from '../tools/types';
 import { createIdSource } from '../model/types';
-import { NO_SIZE_SCOPE, type SizeScope } from '@cad/document';
+import { NO_SIZE_SCOPE, type SizeScope, type TopoRef } from '@cad/document';
 
 export type SketchMode = ToolKind | 'select';
 
@@ -221,6 +221,18 @@ export class SketchSession {
         return id;
       },
     };
+  }
+
+  /**
+   * P4. Copies a body edge into the sketch: two point entities at the edge's projected ends, and the copied edge that joins
+   * them. One host operation, so undo takes all three back. The document pins the points on each build.
+   */
+  copyEdge(source: TopoRef, start: Vec2, end: Vec2): void {
+    const a: SketchEntity = { id: this.ids.next('p'), kind: 'point', x: start.x, y: start.y };
+    const b: SketchEntity = { id: this.ids.next('p'), kind: 'point', x: end.x, y: end.y };
+    const copied: SketchEntity = { id: this.ids.next('ce'), kind: 'projectedEdge', source, start: a.id, end: b.id };
+    this.applyResult({ commit: { kind: 'add', batch: { entities: [a, b, copied], constraints: [], deferred: [] } } });
+    this.notifyIfChanged();
   }
 
   setMode(mode: SketchMode): void {
