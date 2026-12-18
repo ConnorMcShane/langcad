@@ -174,11 +174,40 @@ export async function holeAt(page: Page, p: [number, number, number], opts: { di
 
 /**
  * A point on the wall of a hole, found by the same pick the click uses: the first visible wall point of a circle about
- * (cx, cy) with radius r, at one of the heights z. Returns the world point the test then clicks.
+ * (cx, cy) with radius r, at one of the heights z. Returns the world point the test then clicks. By default the pick must be
+ * the wall face; a test whose tool also takes the hole's circular edge (where the wall meets the top face, which is the
+ * nearer surface from a view looking down the hole) passes ['face', 'edge'].
  */
-export async function visibleWall(page: Page, cx: number, cy: number, r: number, zs: number[]): Promise<[number, number, number]> {
-  const found = await page.evaluate(
-    ({ cx, cy, r, zs }) => {
+export async function visibleWall(
+  page: Page,
+  cx: number,
+  cy: number,
+  r: number,
+  zs: number[],
+  kinds: readonly ('face' | 'edge')[] = ['face'],
+): Promise<[number, number, number]> {
+  // A body can be picked only once its pick index is built, in a worker, a moment after the body appears: until then no
+  // face can be hit. The wall is looked for again until it can be picked, as a user would find it once the model is shown.
+  let found: [number, number, number] | null = null;
+  await expect
+    .poll(async () => {
+      found = await findWall(page, cx, cy, r, zs, kinds);
+      return found !== null;
+    }, { message: 'a visible wall point of the hole', timeout: 10_000 })
+    .toBe(true);
+  return found!;
+}
+
+async function findWall(
+  page: Page,
+  cx: number,
+  cy: number,
+  r: number,
+  zs: number[],
+  kinds: readonly ('face' | 'edge')[],
+): Promise<[number, number, number] | null> {
+  return page.evaluate(
+    ({ cx, cy, r, zs, kinds }) => {
       const hook = (window as unknown as LocalWindow).__sketchStudio as unknown as {
         project(p: [number, number, number]): { x: number; y: number };
         pickCanvas(x: number, y: number): { kind: string; key?: string } | null;
@@ -189,13 +218,11 @@ export async function visibleWall(page: Page, cx: number, cy: number, r: number,
           const p: [number, number, number] = [cx + r * Math.cos(a), cy + r * Math.sin(a), z];
           const c = hook.project(p);
           const item = hook.pickCanvas(c.x, c.y);
-          if (item && item.kind === 'face' && item.key && item.key.includes('/wall')) return p;
+          if (item && (kinds as string[]).includes(item.kind) && item.key && item.key.includes('/wall')) return p;
         }
       }
       return null;
     },
-    { cx, cy, r, zs },
+    { cx, cy, r, zs, kinds: [...kinds] },
   );
-  if (!found) throw new Error('no visible wall point was found');
-  return found;
 }

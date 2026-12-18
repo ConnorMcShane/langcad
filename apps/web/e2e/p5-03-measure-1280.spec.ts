@@ -127,6 +127,10 @@ test('two faces: the top and the front face are 90 degrees apart', async ({ page
   await block(page);
   await measureOn(page);
   await clickWorld(page, [-20, 10, 10]);
+  // The top view looks straight down, so the front face is edge-on there and a click at its height picks its edge. The
+  // front view turns the face to the eye; the top face stays picked.
+  await page.keyboard.press('1');
+  await settleCamera(page);
   await clickWorld(page, [0, -20, 5]);
   await expect(page.getByTestId('measure-relation')).toBeVisible();
   expect(await value(page, 'measure-relation', 'Angle')).toBe('90°');
@@ -168,8 +172,14 @@ test('two hole axes: 30 mm apart, drawn in the view with the number', async ({ p
   const errors = await open(page);
   await block(page, [[15, 0], [-15, 0]]);
   await measureOn(page);
-  await clickWorld(page, await visibleWall(page, 15, 0, 6, [2, 5, 8]));
-  await clickWorld(page, await visibleWall(page, -15, 0, 6, [2, 5, 8]));
+  // The view is set, not left to the camera's last turn: the isometric view shows both walls as faces, where a view
+  // straight down shows only the circular top edges.
+  await page.keyboard.press('0');
+  await settleCamera(page);
+  // The wall is picked as a face: the hole's circular top edge would be picked as an arc, which measures a different
+  // shortest distance. From the top view the wall shows at the middle heights, so those are tried.
+  await clickWorld(page, await visibleWall(page, 15, 0, 6, [5, 6, 7, 8]));
+  await clickWorld(page, await visibleWall(page, -15, 0, 6, [5, 6, 7, 8]));
   expect(await value(page, 'measure-relation', 'Between axes')).toBe('30 mm');
   expect(await value(page, 'measure-relation', 'Shortest distance')).toBe('18 mm');
   await expect(page.getByTestId('measure-view-label')).toHaveText('Between axes 30 mm');

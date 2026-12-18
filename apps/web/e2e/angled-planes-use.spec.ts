@@ -181,7 +181,8 @@ test('an angled plane about the wall of a 20 mm hole: from Front, 90 degrees abo
   await page.getByTestId('plane-base').selectOption('origin:XZ');
   await page.getByTestId('plane-pick-axis').click();
   await settleCamera(page);
-  const wall = await visibleWall(page, -16, 0, 10, [5]);
+  // In axis picking the hole's top circle is also an axis, and from this view it lies over the wall: either is the hole.
+  const wall = await visibleWall(page, -16, 0, 10, [5], ['face', 'edge']);
   await clickWorld(page, wall);
   await expect(page.getByTestId('plane-axis')).toHaveValue('picked');
   await page.getByTestId('plane-angle').fill('90 deg');

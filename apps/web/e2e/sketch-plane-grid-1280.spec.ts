@@ -14,6 +14,7 @@ interface LocalWindow {
     viewport(): { animating: boolean };
     gridPlane(): GridPlane | null;
     project(p: V3): Pt;
+    pickCanvas(x: number, y: number): { kind: string } | null;
     bodies(): unknown[];
   };
 }
@@ -34,6 +35,23 @@ async function worldPx(page: Page, p: V3): Promise<Pt> {
   const box = await page.getByTestId('viewport-canvas').boundingBox();
   const c = await page.evaluate((q) => (window as unknown as LocalWindow).__sketchStudio.project(q), p);
   return { x: box!.x + c.x, y: box!.y + c.y };
+}
+
+/**
+ * The page position of a world point on a body's face, once that face can be picked there. A body is picked only after its
+ * pick index is built, in a worker, a moment after the body appears; until then a press falls through to an origin plane.
+ */
+async function facePx(page: Page, p: V3): Promise<Pt> {
+  await expect
+    .poll(() =>
+      page.evaluate((q) => {
+        const h = (window as unknown as LocalWindow).__sketchStudio;
+        const c = h.project(q);
+        return h.pickCanvas(c.x, c.y)?.kind ?? null;
+      }, p),
+    )
+    .toBe('face');
+  return worldPx(page, p);
 }
 
 async function frameOf(page: Page): Promise<Frame> {
@@ -123,7 +141,7 @@ test('the sketch grid lies in the sketch plane: origin planes, a top face, a sid
   // 3. The top face (+Z, z = 10): the grid is on the face, at its height.
   await page.getByTestId('sketch-start').click();
   await settle(page);
-  await click(page, await worldPx(page, [-20, 10, 10]));
+  await click(page, await facePx(page, [-20, 10, 10]));
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   await expect(page.getByTestId('sketch-plane')).toHaveText('Face');
   await settle(page);
@@ -135,7 +153,7 @@ test('the sketch grid lies in the sketch plane: origin planes, a top face, a sid
   // 4. The +X side face (x = 30): the grid stands in the side face, not on the ground.
   await page.getByTestId('sketch-start').click();
   await settle(page);
-  await click(page, await worldPx(page, [30, 0, 5]));
+  await click(page, await facePx(page, [30, 0, 5]));
   await expect(page.getByTestId('sketch-box')).toBeVisible();
   await expect(page.getByTestId('sketch-plane')).toHaveText('Face');
   await settle(page);
