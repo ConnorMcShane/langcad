@@ -19,7 +19,7 @@ import { toolsThatFit } from './part-toolbar-layout';
 export const SKETCH_SLOT_ID = 'sketch-toolbar-slot';
 
 const MORE_ID = 'more';
-const GROUP_ORDER: PartToolGroup[] = ['sketch', 'history', 'features', 'edges', 'inspect'];
+const GROUP_ORDER: PartToolGroup[] = ['sketch', 'history', 'features', 'modify', 'edges', 'inspect'];
 
 export function CommandToolbar() {
   const mode = useWorkspace((s) => s.mode);

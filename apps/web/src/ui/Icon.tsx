@@ -2,6 +2,9 @@ import type { ReactElement, SVGProps } from 'react';
 
 export type IconName =
   | 'search'
+  | 'move'
+  | 'rotate'
+  | 'scale'
   | 'hole'
   | 'pattern'
   | 'boolean'
@@ -170,6 +173,26 @@ const PATHS: Record<IconName, ReactElement> = {
     <>
       <path d="M2.5 11.5 L11.5 2.5 L13.5 4.5 L4.5 13.5 Z" />
       <path d="M5 9.5 L6.5 11 M7.5 7.5 L9 9 M10 5 L11.5 6.5" />
+    </>
+  ),
+  // Move: four arrows from a centre. Rotate: a turning arrow about a centre. Scale: a small and a large square.
+  move: (
+    <>
+      <path d="M8 2.2v11.6M2.2 8h11.6" />
+      <path d="M6 4.2 8 2.2l2 2M6 11.8l2 2 2-2M4.2 6 2.2 8l2 2M11.8 6l2 2-2 2" />
+    </>
+  ),
+  rotate: (
+    <>
+      <path d="M13.2 8.6a5.3 5.3 0 1 1-1.6-4.1" />
+      <path d="M13.4 2.4v2.8h-2.8" />
+    </>
+  ),
+  scale: (
+    <>
+      <path d="M2.4 9.4h4.2v4.2H2.4z" />
+      <path d="M8.6 2.4h5v5h-5z" />
+      <path d="M6.6 9.4 8.6 7.4" />
     </>
   ),
   mirror: (

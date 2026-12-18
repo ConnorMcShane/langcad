@@ -909,6 +909,11 @@
   justify-self: center;
 }
 
+/* A single choice (Move, Rotate, Scale): the name and one radio column. */
+.combine-grid.is-single {
+  grid-template-columns: minmax(0, 1fr) 64px;
+}
+
 .combine-grid .combine-name {
   overflow: hidden;
   text-overflow: ellipsis;
