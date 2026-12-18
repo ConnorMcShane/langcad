@@ -1,15 +1,24 @@
-// The P7-00 step kinds: the only list of them. Each kind's rules are in its own file. A feature whose kind is not in this
-// list is kept as an unknown feature (schema/migrate.ts), as before P7-00.
+// The step kinds added since version 1 (P7-00 and P8-00): the only list of them. Each kind's rules are in its own file. A feature
+// whose kind is not in this list is kept as an unknown feature (schema/migrate.ts), as before. A sketch's P8-00 parts (new
+// entity kinds and its import source) are checked by sketch-entities.ts, through the same entry point.
 
-import type { Feature, Id } from '../types';
+import type { Feature, Id, SketchFeature } from '../types';
 import { isRecord, type Problems } from './common';
 import { deleteBodyKind } from './delete-body';
+import { draftKind } from './draft';
 import { extentToPlaneProblems } from './extent-to-plane';
 import { helixKind } from './helix';
 import { importKind } from './import';
 import { loftKind } from './loft';
+import { moveKind } from './move';
+import { ribKind } from './rib';
+import { rotateKind } from './rotate';
+import { scaleKind } from './scale';
+import { sketchProblems } from './sketch-entities';
 import { splitKind } from './split';
+import { surfaceKind } from './surface';
 import { sweepKind } from './sweep';
+import { thickenKind } from './thicken';
 import { threadKind } from './thread';
 import type { KindSpec } from './spec';
 
@@ -21,6 +30,13 @@ export const NEW_KIND_SPECS = {
   helix: helixKind,
   thread: threadKind,
   import: importKind,
+  move: moveKind,
+  rotate: rotateKind,
+  scale: scaleKind,
+  rib: ribKind,
+  draft: draftKind,
+  thicken: thickenKind,
+  surface: surfaceKind,
 } as const;
 
 export type NewKind = keyof typeof NEW_KIND_SPECS;
@@ -44,6 +60,7 @@ function specOf(f: Feature): KindSpec<Feature> | undefined {
 export function kindProblems(f: unknown): Problems {
   if (!isRecord(f)) return [];
   if (f.kind === 'extrude') return extentToPlaneProblems(f.extent);
+  if (f.kind === 'sketch') return sketchProblems(f as unknown as SketchFeature);
   if (!isNewKind(f.kind)) return [];
   return specOf(f as unknown as Feature)!.problems(f as unknown as Feature);
 }

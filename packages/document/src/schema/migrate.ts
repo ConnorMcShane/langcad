@@ -11,6 +11,9 @@
 //   P7-00   Step kinds added (split, deleteBody, sweep, loft, helix, thread, import, and extent toPlane). The change only
 //           adds kinds, so the version stays 1 and every file saved before still opens and saves byte for byte. A file of
 //           a new kind is checked when it is loaded; a file with a kind this build does not know is kept as unknown.
+//   P8-00   Step kinds added (move, rotate, scale, rib, draft, thicken, surface), sketch entities added to SketchFeature.extraEntities
+//           (ellipse, text, projectedEdge), SketchFeature.importedFrom (DXF and SVG), and Parameter.step (a slider step). All
+//           additive; the version stays 1 (ADR-015). A parameter's step, when present, must be a number above zero.
 
 import { DOCUMENT_FORMAT, type Feature, type ModelDocument, SCHEMA_VERSION } from './types';
 import { NEW_KINDS, kindProblems } from './kinds';
@@ -132,6 +135,11 @@ function wrapUnknownKind(f: unknown): Feature {
 function checkStructure(doc: Rec): void {
   if (!Array.isArray(doc.features) || !Array.isArray(doc.parameters)) {
     throw new SchemaError('INVALID_DOCUMENT', 'features and parameters must be arrays');
+  }
+  for (const p of doc.parameters as Rec[]) {
+    if (p.step !== undefined && (typeof p.step !== 'number' || !Number.isFinite(p.step) || p.step <= 0)) {
+      throw new SchemaError('INVALID_DOCUMENT', `parameter ${String(p.name ?? p.id)}: the slider step must be a number above zero`);
+    }
   }
   const seen = new Set<string>();
   for (const f of doc.features as Rec[]) {
