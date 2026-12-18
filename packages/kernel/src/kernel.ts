@@ -402,7 +402,13 @@ export class Kernel {
     const d = nonZeroDistance('offsetFaces', 'distance', distance);
     const faces = this.#pick(solid, 'face', facePositions, 'offsetFaces', s);
     const raw = this.#occt.offsetFacesWithHistory(solid, faces, d, SHELL_TOLERANCE);
-    return this.#finishBody(raw, [solid], 'offset', s, 'offsetFaces');
+    const body = this.#finishBody(raw, [solid], 'offset', s, 'offsetFaces');
+    // An offset never makes a face: each input face is the same face, moved or extended, so the library's 'generated' for
+    // a face with one result face is identity. It is reported as 'modified', which keeps the face's name for later features.
+    return {
+      ...body,
+      history: body.history.map((m): HistoryMapping => (m.relation === 'generated' && m.from.kind === 'face' && m.to.length === 1 && m.to[0]!.kind === 'face' ? { ...m, relation: 'modified' } : m)),
+    };
   }
 
   /** A face or an open shell thickened into a solid, `thickness` along its normal (P8-02, thicken of a sheet body). */

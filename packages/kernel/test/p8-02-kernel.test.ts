@@ -79,6 +79,10 @@ describe('P8-02 kernel: offsetFaces (thicken of a solid face)', () => {
     // The moved top is the result face at z = 12, and the history names it as the replacement of the input top.
     const moved = faceAt(r, [20, 10, 12]);
     expect(r.history.some((m) => m.from.kind === 'face' && m.from.index === top && m.to.some((t) => t.kind === 'face' && t.index === moved))).toBe(true);
+    // Every face of the box survives an offset as the same face, so each input face is 'modified' (not a new face), and keeps its name.
+    const faceRelations = r.history.filter((m) => m.from.kind === 'face');
+    expect(faceRelations.length).toBe(6);
+    expect(faceRelations.every((m) => m.relation === 'modified' && m.to.length === 1)).toBe(true);
   });
 
   it('moving the top of a box in by 2 mm removes its area times 2: 6400 mm^3', async () => {

@@ -156,6 +156,17 @@ describe('P8-02 thicken: a solid face moves, and the volume changes by the wall 
     close(volumeOfBody(run, 'f2'), 6600);
   });
 
+  it('thicken the box top, then draft its walls in the same document: the walls keep their names, and the draft passes', async () => {
+    // After the thicken the box is 40 x 20 x 12 (the top moved up 2 mm). The walls are the same faces, so their keys still name them.
+    const run = await regenerate(boxDoc(thickenOf({ id: 't1', faces: [topOf('f2')] }), draftOf({ id: 'd1', faces: wallsOfBox('f2') })));
+    expect(run.features.get('t1')).toEqual({ state: 'ok' });
+    expect(run.features.get('d1')).toEqual({ state: 'ok' });
+    const t = Math.tan((5 * Math.PI) / 180);
+    const area = (z: number) => (40 - 2 * z * t) * (20 - 2 * z * t);
+    // Simpson's rule over the 12 mm height: V = h/6 (A(0) + 4 A(h/2) + A(h)), exact for the quadratic section.
+    close(volumeOfBody(run, 'f2'), (12 / 6) * (area(0) + 4 * area(6) + area(12)), 1e-3);
+  });
+
   it('a zero thickness is refused in words that name the input', async () => {
     const run = await regenerate(boxDoc(thickenOf({ id: 't1', faces: [topOf('f2')], thickness: { expr: '0 mm' } })));
     expect(run.features.get('t1')).toMatchObject({ state: 'error' });
