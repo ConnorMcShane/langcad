@@ -1011,6 +1011,107 @@ a:hover {
 
 /* Narrow screens: tables become stacked cards, the timeline a list */
 
+/* Decisions for you */
+
+.decisions {
+  margin-top: 20px;
+  padding: 14px 16px 16px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-lg);
+}
+
+.decisions .section-head {
+  margin-bottom: 10px;
+}
+
+.decisions-wrap {
+  overflow-x: auto;
+}
+
+.decisions-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.decisions-table th,
+.decisions-table td {
+  padding: 8px 10px;
+  border-top: 1px solid var(--border-faint);
+  text-align: left;
+  vertical-align: top;
+}
+
+.decisions-table thead th {
+  padding-top: 0;
+  border-top: 0;
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.decisions-table tbody th {
+  font-weight: normal;
+}
+
+.decision-text {
+  font-weight: 600;
+  min-width: 180px;
+}
+
+.decision-options {
+  display: grid;
+  gap: 3px;
+  min-width: 180px;
+}
+
+.decision-options li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 1px 6px;
+  margin-left: -6px;
+  border-radius: 3px;
+}
+
+.decision-options li.is-recommended {
+  background: var(--accent-soft);
+}
+
+.decision-recommendation {
+  min-width: 160px;
+}
+
+.decision-recommendation .recommended-tag {
+  margin-right: 6px;
+}
+
+.decision-options li.is-recommended {
+  font-weight: 600;
+}
+
+.recommended-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  color: var(--accent);
+  font-size: 10.5px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.decision-asked,
+.decision-time {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
 @media (max-width: 720px) {
   .plan {
     padding: 16px 14px 40px;
@@ -1027,6 +1128,35 @@ a:hover {
 
   .search input {
     width: 100%;
+  }
+
+  .decisions-table thead {
+    display: none;
+  }
+
+  .decisions-table,
+  .decisions-table tbody,
+  .decisions-table tr,
+  .decisions-table th,
+  .decisions-table td {
+    display: block;
+  }
+
+  .decisions-table tr {
+    padding: 8px 0;
+    border-top: 1px solid var(--border-faint);
+  }
+
+  .decisions-table th,
+  .decisions-table td {
+    border-top: 0;
+    padding: 2px 0;
+  }
+
+  .decision-text,
+  .decision-options,
+  .decision-recommendation {
+    min-width: 0;
   }
 
   .landed-list li {
