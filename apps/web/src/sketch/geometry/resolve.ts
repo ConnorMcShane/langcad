@@ -27,6 +27,13 @@ export interface ResolvedEllipse {
   readonly construction: boolean;
 }
 
+/** P4. A copied edge (ADR-015): its two end points, from the sketch's points. Drawn, but not in `curves`: no tool edits it yet. */
+export interface ResolvedCopiedEdge {
+  readonly entityId: Id;
+  readonly a: Vec2;
+  readonly b: Vec2;
+}
+
 export interface ResolvedSketch {
   readonly points: ReadonlyMap<Id, Vec2>;
   /** Point entities with their construction flag, keyed by id. */
@@ -38,6 +45,8 @@ export interface ResolvedSketch {
    * never see an ellipse. Picking and drawing read this list.
    */
   readonly ellipses: readonly ResolvedEllipse[];
+  /** P4. The sketch's copied edges. Like ellipses, they are not in `curves`. */
+  readonly copiedEdges: readonly ResolvedCopiedEdge[];
   readonly entities: ReadonlyMap<Id, SketchEntity>;
   /** Plain-language problems, such as an entity that references a missing point. */
   readonly problems: readonly string[];
@@ -61,7 +70,15 @@ export function resolveSketch(entities: readonly SketchEntity[], solved?: Readon
   const problems: string[] = [];
   const curves: ResolvedCurve[] = [];
   const ellipses: ResolvedEllipse[] = [];
+  const copiedEdges: ResolvedCopiedEdge[] = [];
   for (const e of entities) {
+    if (e.kind === 'projectedEdge') {
+      const a = points.get(e.start);
+      const b = points.get(e.end);
+      if (a && b) copiedEdges.push({ entityId: e.id, a, b });
+      else problems.push(`${e.id} refers to missing point ${a ? e.end : e.start}`);
+      continue;
+    }
     if (e.kind === 'ellipse') {
       const centre = points.get(e.center);
       if (centre) ellipses.push({ entityId: e.id, centre, majorRadius: e.majorRadius, minorRadius: e.minorRadius, rotation: e.rotation, construction: e.construction === true });
@@ -99,7 +116,7 @@ export function resolveSketch(entities: readonly SketchEntity[], solved?: Readon
     }
   }
   const curveById = new Map(curves.map((c) => [c.entityId, c] as const));
-  return { points, pointEntities, curves, curveById, ellipses, entities: byId, problems };
+  return { points, pointEntities, curves, curveById, ellipses, copiedEdges, entities: byId, problems };
 }
 
 /** Angle of a point seen from a centre, in radians. */
@@ -122,6 +139,8 @@ export function pointsOfEntity(entity: SketchEntity): Id[] {
       return [...entity.controlPoints];
     case 'ellipse':
       return [entity.center];
+    case 'projectedEdge':
+      return [entity.start, entity.end];
   }
 }
 

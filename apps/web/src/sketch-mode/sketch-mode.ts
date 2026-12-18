@@ -9,6 +9,7 @@
 
 import type { SceneViewport } from '../viewport/scene-viewport';
 import type { SelectionFilter, SelectionItem } from '../model/selection';
+import { acceptCopyPick, projectCopiedEdge } from '../sketch/tools/copy-edges';
 import { REFERENCE_PLANES, type ReferenceId } from '../model/reference-geometry';
 import { frameFromReferencePlane, frameOnFace, frameOnReference, type SketchPlaneFrame } from '../sketch/plane/frame';
 import { faceFrameExtent, faceViewState } from '../sketch/camera/sketch-camera';
@@ -95,7 +96,7 @@ export function statusFor(status: SketchSolveStatus, dof: number | null, pending
 
 export interface SketchModeDeps {
   readonly workspace: WorkspaceStoreApi;
-  readonly modelling: SketchDocumentPort & Pick<ModellingController, 'undo' | 'redo' | 'store' | 'sketchOnFace' | 'faceSketchFrame' | 'getState' | 'changeSketchPlane'>;
+  readonly modelling: SketchDocumentPort & Pick<ModellingController, 'undo' | 'redo' | 'store' | 'sketchOnFace' | 'faceSketchFrame' | 'getState' | 'changeSketchPlane' | 'topoRef'>;
 }
 
 export class SketchModeManager {
@@ -562,6 +563,7 @@ export class SketchModeManager {
         canvas,
         theme: this.deps.workspace.getState().theme,
         onChange: (kind) => this.onControllerChange(kind),
+        onCopyPick: (item) => this.onCopyPick(item),
       });
     }
     host.subscribe(() => this.refresh());
@@ -595,6 +597,33 @@ export class SketchModeManager {
     ws.setMode({ kind: 'part' });
     if (keptId) ws.setFeatureSelection(keptId);
     this.emit({ ...IDLE, toolVersion: this.state.toolVersion + 1 });
+  }
+
+  /**
+   * P4. A click in the view while the Copy edges tool is on. A straight body edge is copied into the sketch as a copied line;
+   * anything else, and a curved edge, is refused in the box with the reason. The document decides the rest on its build.
+   */
+  private onCopyPick(item: SelectionItem | null): void {
+    const host = this.host;
+    const controller = this.controller;
+    if (!host || !controller) return;
+    const verdict = acceptCopyPick(item);
+    if (!verdict.ok) {
+      this.emit({ message: verdict.message, messageTone: 'error' });
+      return;
+    }
+    const source = this.deps.modelling.topoRef(verdict.bodyId, 'edge', verdict.index);
+    if (!source) {
+      this.emit({ message: 'That edge is not in the model any more. Pick it again.', messageTone: 'error' });
+      return;
+    }
+    const ends = projectCopiedEdge(source.fingerprint, host.info.frame);
+    if (!ends.ok) {
+      this.emit({ message: ends.message, messageTone: 'error' });
+      return;
+    }
+    controller.copyEdge(source, ends.start, ends.end);
+    this.emit({ message: null });
   }
 
   private onControllerChange(kind: 'state' | 'exit'): void {

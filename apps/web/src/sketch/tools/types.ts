@@ -49,7 +49,8 @@ export type ToolKind =
   | 'patternCircular'
   | 'extend'
   | 'fillet'
-  | 'chamfer';
+  | 'chamfer'
+  | 'copyEdges';
 
 /** One pointer position, already snapped by the engine. */
 export interface PointerSample {

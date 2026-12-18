@@ -56,6 +56,9 @@ export function fullDofOf(e: SketchEntity): number {
     case 'ellipse':
       // The centre (2), and the major radius, minor radius and rotation (3). Constraints on an ellipse are out of scope (P8-07).
       return 5;
+    case 'projectedEdge':
+      // A copied edge adds no freedom of its own: its two points carry it, and the document pins them (P4).
+      return 0;
   }
 }
 

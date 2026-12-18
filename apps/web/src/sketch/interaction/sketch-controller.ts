@@ -5,7 +5,9 @@
  * previous view. React hears about changes through `onChange` and only when the
  * UI-visible state changes, so pointer moves never re-render React.
  */
-import { NO_SIZE_SCOPE } from '@cad/document';
+import { NO_SIZE_SCOPE, type TopoRef } from '@cad/document';
+import type { SelectionItem } from '../../model/selection';
+import type { Vec2 } from '../geometry/vec2';
 import type { SceneViewport } from '../../viewport/scene-viewport';
 import type { OrbitState, Vec3 } from '../../viewport/camera-math';
 import { projectWorld, type OverlayView, type ViewportOverlay } from '../../viewport/overlay-stack';
@@ -30,6 +32,8 @@ export interface SketchControllerOptions {
   readonly theme: Theme;
   /** Called when the UI-visible state changes, and when Escape asks to leave the sketch. */
   readonly onChange: (kind: 'state' | 'exit') => void;
+  /** P4. A left click while the Copy edges tool is on: the body item under the pointer (null when none), judged by the owner. */
+  readonly onCopyPick?: (item: SelectionItem | null) => void;
 }
 
 export class SketchController {
@@ -201,6 +205,14 @@ export class SketchController {
       this.refreshPreview();
       return true;
     }
+    if (kind === 'down' && session.getMode() === 'copyEdges') {
+      // P4: the Copy edges tool takes the view's clicks: the body edge under the pointer is what it copies.
+      if (e.button !== 0) return false;
+      const rect = this.opts.canvas.getBoundingClientRect();
+      const item = this.opts.viewport.pickAt(e.clientX - rect.left, e.clientY - rect.top);
+      this.opts.onCopyPick?.(item);
+      return true;
+    }
     if (kind === 'down') {
       if (e.button !== 0) return false;
       const input = this.inputFrom(e);
@@ -214,6 +226,12 @@ export class SketchController {
     if (!this.grabbed) return false;
     this.endGrab(e);
     return true;
+  }
+
+  /** P4. Copies a body edge into the sketch (see SketchSession.copyEdge) and refreshes the drawing. */
+  copyEdge(source: TopoRef, start: Vec2, end: Vec2): void {
+    this.session?.copyEdge(source, start, end);
+    this.refreshPreview();
   }
 
   /** Ends a press: the session sees the release and the capture is let go. */

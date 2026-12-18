@@ -75,7 +75,8 @@ export function buildEdit(model: EditModel, replacements: readonly EditReplaceme
         const end = piece.keepEnd && e.kind === 'line' ? e.end : pointFor(addEntities, ids, c.b);
         addEntities.push({ id, kind: 'line', start, end });
       } else {
-        if (e.kind === 'line') throw new Error('A line cannot become an arc.');
+        // A copied edge is not a curve the tools cut (P4), so it never reaches this branch; refused like a line if it did.
+        if (e.kind === 'line' || e.kind === 'projectedEdge') throw new Error('A line cannot become an arc.');
         const c = piece.curve;
         const centre = e.center;
         const start = piece.keepStart && e.kind === 'arc' ? e.start : pointFor(addEntities, ids, polarOf(c, 0));
@@ -272,6 +273,8 @@ function pointIds(e: SketchEntity): Id[] {
       return [...e.controlPoints];
     case 'ellipse':
       return [e.center];
+    case 'projectedEdge':
+      return [e.start, e.end];
   }
 }
 

@@ -4,6 +4,7 @@
  * the document or solver packages; a later mission maps between them.
  */
 import type { SketchPlaneFrame } from '../plane/frame';
+import type { TopoRef } from '@cad/document';
 
 export type Id = string;
 
@@ -27,7 +28,12 @@ export type SketchEntity =
   | { readonly id: Id; readonly kind: 'arc'; readonly center: Id; readonly start: Id; readonly end: Id; readonly construction?: boolean }
   | { readonly id: Id; readonly kind: 'spline'; readonly controlPoints: readonly Id[]; readonly construction?: boolean }
   /** P8-07. An ellipse about `center` (a point). Radii in mm; `rotation` in radians. Stored in SketchFeature.extraEntities. */
-  | { readonly id: Id; readonly kind: 'ellipse'; readonly center: Id; readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number; readonly construction?: boolean };
+  | { readonly id: Id; readonly kind: 'ellipse'; readonly center: Id; readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number; readonly construction?: boolean }
+  /**
+   * P4. A straight edge of a body copied into the sketch (ADR-015). `start` and `end` are point entities of this sketch, placed
+   * where the edge projects; the document pins them on each build. Stored in SketchFeature.extraEntities, never in entities.
+   */
+  | { readonly id: Id; readonly kind: 'projectedEdge'; readonly source: TopoRef; readonly start: Id; readonly end: Id; readonly construction?: boolean };
 
 export type SketchEntityKind = SketchEntity['kind'];
 
