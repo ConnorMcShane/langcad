@@ -8,8 +8,9 @@ describe('system prompt', () => {
     expect(SYSTEM_PROMPT).toMatch(/call inspect_model/);
     expect(SYSTEM_PROMPT).toMatch(/tool is read-only/);
     expect(SYSTEM_PROMPT).toMatch(/set_parameter/);
+    expect(SYSTEM_PROMPT).toMatch(/create_extruded_rectangle/);
     expect(SYSTEM_PROMPT).toMatch(/wait for the user to confirm or decline/);
-    expect(SYSTEM_PROMPT).toMatch(/cannot create geometry or other CAD features/);
+    expect(SYSTEM_PROMPT).toMatch(/Other geometry and CAD feature types are not connected/);
   });
 
   it('tells the assistant to acknowledge missing tool context', () => {
