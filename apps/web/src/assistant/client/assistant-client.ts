@@ -2,7 +2,7 @@
 // No API key is ever sent to or received from this client. Every call takes an optional AbortSignal, and each
 // call has a timeout, so a hung backend cannot leave the page in a permanent "replying" state.
 
-import type { LLMModel, Message } from '@cad/ai';
+import type { LLMModel, Message, ToolDef } from '@cad/ai';
 import { SseParser } from '../protocol/sse';
 import { parseTurnFrame, ProtocolError, type TurnEnd, type TurnFrame } from '../protocol/events';
 import {
@@ -27,6 +27,7 @@ export interface TurnBody {
   messages: Message[];
   maxOutputTokens?: number;
   thinking?: 'off' | 'on';
+  tools?: ToolDef[];
 }
 
 export interface CallOptions {

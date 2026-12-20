@@ -12,6 +12,11 @@ export interface CadOperation {
   /** Creates a proposed document change. This function must not mutate the live document. */
   prepare(input: JsonValue, document: ModelDocument): { readonly label: string; readonly summary: string; readonly change: (doc: ModelDocument) => ModelDocument };
 }
+export interface CadReadOperation {
+  readonly definition: ToolDef;
+  /** Read-only inspection. It may return data but cannot change the document. */
+  inspect(input: JsonValue, document: ModelDocument): string;
+}
 
 export type CadPrepareResult =
   | { readonly ok: true; readonly previewId: string; readonly label: string; readonly summary: string; readonly status: 'ok' | 'failed' }
@@ -21,6 +26,7 @@ export type CadPrepareResult =
 export class CadToolBridge {
   private readonly registry = new ToolRegistry();
   private readonly operations = new Map<string, CadOperation>();
+  private readonly readers = new Map<string, CadReadOperation>();
   private pending: { readonly id: string; readonly revision: number; readonly label: string; readonly summary: string } | null = null;
   private busy = false;
 
@@ -31,7 +37,21 @@ export class CadToolBridge {
     this.operations.set(operation.definition.name, operation);
   }
 
+  registerRead(operation: CadReadOperation): void {
+    this.registry.register(operation.definition);
+    this.readers.set(operation.definition.name, operation);
+  }
+
   definitions(): ToolDef[] { return this.registry.list(); }
+
+  inspect(name: string, input: JsonValue): { readonly ok: true; readonly text: string } | { readonly ok: false; readonly message: string } {
+    const operation = this.readers.get(name);
+    if (!operation) return { ok: false, message: `The read-only CAD operation "${name}" is not available.` };
+    const checked = this.registry.validate(name, input);
+    if (!checked.ok) return { ok: false, message: checked.issues.map((i) => `${i.path}: ${i.message}`).join('; ') };
+    try { return { ok: true, text: operation.inspect(checked.input, this.modelling.getState().document) }; }
+    catch (error) { return { ok: false, message: error instanceof Error ? error.message : 'The model could not be inspected.' }; }
+  }
 
   async prepare(name: string, input: JsonValue): Promise<CadPrepareResult> {
     if (this.busy) return { ok: false, message: 'Another CAD operation is still running.' };

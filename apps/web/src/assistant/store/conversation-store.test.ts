@@ -252,7 +252,8 @@ describe('conversation store: a turn', () => {
     const reply = store.getState().messages[1];
     expect(reply?.notices).toEqual([
       'temperature is ignored',
-      'The model asked to use a tool. Tools are not connected in this version, so nothing was run.',
+      'The model requested a CAD tool. Checking whether it is enabled for this model.',
+      'No CAD tool is enabled for this model. Nothing was run.',
       'The reply reached its length limit and was cut off.',
     ]);
     expect(reply?.text).toBe('Done?');

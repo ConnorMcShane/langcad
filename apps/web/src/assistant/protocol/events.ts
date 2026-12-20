@@ -121,6 +121,8 @@ export function parseTurnFrame(msg: SseMessage): TurnFrame | undefined {
       need(raw, 'index', 'number');
       need(raw, 'callId', 'string');
       if (!isObj(raw.args) || typeof raw.args.ok !== 'boolean') throw new ProtocolError('tool_call_end has no args');
+      if (raw.args.ok && !('input' in raw.args)) throw new ProtocolError('successful tool_call_end has no input');
+      if (!raw.args.ok && (typeof raw.args.raw !== 'string' || typeof raw.args.reason !== 'string')) throw new ProtocolError('invalid tool_call_end has no error details');
       return { type: 'tool_call_end', index: raw.index as number, callId: raw.callId as string, args: raw.args as ParsedArgs };
     case 'usage':
       optional(raw, 'inputTokens', 'number');

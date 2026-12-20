@@ -3,7 +3,7 @@
 // memory only, so reloading the page starts a new conversation.
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { LLMModel } from '@cad/ai';
+import type { ContentPart, LLMModel, Message } from '@cad/ai';
 import type { AssistantClient, TurnBody } from '../client/assistant-client';
 import { AssistantError } from '../client/errors';
 import type { TurnFrame, WireError } from '../protocol/events';
@@ -14,6 +14,7 @@ import { heldDraft, isHeld, mayBeSentTo, type HeldDraft } from '../domain/sharin
 import { imageCapableFor, sendGate, type GateInput } from '../domain/gates';
 import { readImageFile, roomFor, type ImageSourceLike } from '../domain/attachments';
 import type { AttachedImage, ChatMessage } from '../domain/model';
+import type { CadToolBridge } from '../cad/tool-bridge';
 
 export type BackendPhase = 'checking' | 'up' | 'down';
 
@@ -94,6 +95,7 @@ export interface ConversationDeps {
   systemPrompt?: string;
   /** How often to ask the backend how a model start is going, in ms. */
   pollMs?: number;
+  toolBridge?: CadToolBridge;
 }
 
 const DEFAULT_POLL_MS = 1500;
@@ -162,7 +164,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
           return;
         case 'tool_call_start':
           updateMessage(assistantId, (m) =>
-            addNotice(m, 'The model asked to use a tool. Tools are not connected in this version, so nothing was run.'),
+            addNotice(m, 'The assistant requested a CAD tool. Checking whether it is enabled for this model.'),
           );
           return;
         case 'finish':
@@ -215,24 +217,59 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
         updateMessage(assistantId, (m) => addNotice(m, note));
       }
 
-      const body: TurnBody = {
-        requestId,
-        provider: before.provider,
-        model: before.model,
-        system: systemPrompt,
-        messages: history.messages,
-        maxOutputTokens: TURN_OPTIONS.maxOutputTokens,
-        thinking: TURN_OPTIONS.thinking,
-      };
-
       let outcome: 'complete' | 'stopped' | 'failed' = 'failed';
       try {
-        const end = await client.streamTurn(body, {
-          signal: controller.signal,
-          onFrame: (frame) => {
-            if (isActive(requestId)) apply(assistantId, frame);
-          },
-        });
+        let modelMessages: Message[] = history.messages;
+        let end: Awaited<ReturnType<AssistantClient['streamTurn']>> | undefined;
+        const modelCaps = before.modelsByProvider[before.provider]?.find((m) => m.id === before.model)?.capabilities;
+        const tools = modelCaps?.tools ? deps.toolBridge?.definitions() ?? [] : [];
+        for (let round = 0; round < 5; round++) {
+          const calls = new Map<string, { name: string; input: import('@cad/ai').JsonValue; error?: string }>();
+          const names = new Map<string, string>();
+          const text: string[] = [];
+          const body: TurnBody = {
+            requestId,
+            provider: before.provider,
+            model: before.model,
+            system: systemPrompt,
+            messages: modelMessages,
+            ...(tools.length ? { tools } : {}),
+            maxOutputTokens: TURN_OPTIONS.maxOutputTokens,
+            thinking: TURN_OPTIONS.thinking,
+          };
+          end = await client.streamTurn(body, {
+            signal: controller.signal,
+            onFrame: (frame) => {
+              if (frame.type === 'tool_call_start') names.set(frame.callId, frame.name);
+              if (frame.type === 'tool_call_end') {
+                const name = names.get(frame.callId) ?? '';
+                calls.set(frame.callId, frame.args.ok
+                  ? { name, input: frame.args.input }
+                  : { name, input: frame.args.raw, error: frame.args.reason });
+              }
+              if (frame.type === 'text_delta') text.push(frame.text);
+              if (isActive(requestId)) apply(assistantId, frame);
+            },
+          });
+          if (!isActive(requestId)) return;
+          if (end.status !== 'ok' || calls.size === 0 || tools.length === 0) {
+            if (calls.size > 0 && tools.length === 0) updateMessage(assistantId, (m) => addNotice(m, 'No CAD tool is enabled for this model. Nothing was run.'));
+            break;
+          }
+          const assistantContent: ContentPart[] = [
+            ...(text.length ? [{ type: 'text' as const, text: text.join('') }] : []),
+            ...[...calls].map(([callId, call]) => ({ type: 'tool_call' as const, callId, name: call.name, input: call.input })),
+          ];
+          const toolResults: ContentPart[] = [...calls].map(([callId, call]) => {
+            const result = call.error
+              ? { ok: false as const, message: `Arguments could not be read: ${call.error}` }
+              : deps.toolBridge?.inspect(call.name, call.input) ?? { ok: false as const, message: 'No CAD tool bridge is connected.' };
+            return { type: 'tool_result', callId, isError: !result.ok, content: [{ type: 'text', text: result.ok ? result.text : result.message }] };
+          });
+          modelMessages = [...modelMessages, { role: 'assistant', content: assistantContent }, { role: 'tool', content: toolResults }];
+          if (round === 4) updateMessage(assistantId, (m) => addNotice(m, 'The assistant reached the tool-call limit for one reply.'));
+        }
+        if (!end) throw new Error('The assistant did not return a reply.');
         if (!isActive(requestId)) return;
         if (end.status === 'cancelled') outcome = 'stopped';
         else if (end.status === 'ok') outcome = 'complete';

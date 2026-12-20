@@ -2,9 +2,9 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-## Current handoff (2026-12-20, 22:25)
+## Current handoff (2026-12-20, 22:33)
 
-This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The shared AI CAD tool bridge is the latest change on `main`.
+This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The assistant tool-call loop and read-only model inspection are the latest changes on `main`.
 
 - The current user priority remains usable features first.
 - Everyday sketching is live, including Trim and Offset for ordinary sketch curves. Copying a straight body edge into a sketch is also live.
@@ -14,8 +14,9 @@ This snapshot supersedes the older dated notes and mission table below, which we
 - Sketch Text is implemented: click a baseline start, type a single line, press Enter; the Helvetiker glyph outlines render, pick, and feed profile regeneration, and the anchor point can be dragged. Default height is 10 mm, rotation is 0, and only the bundled Helvetiker font is supported. Outline data is generated from the licensed, unmodified font asset and is not stored in project files. Typecheck and `/dev/` verification completed; app restarted and feature pushed to `main`.
 - Selected sketch text now has editable Text, Height and Rotation fields in the sketch box. Applying a change uses the sketch's undoable replacement edit, so the regenerated outlines and downstream profiles update with it. The bundled font is shown as Helvetiker; additional fonts remain a future extension. Document and web typechecks passed, and the plan page spec passed (6/6). App restarted; push to `main` is the final step.
 - Added `apps/web/src/assistant/cad/tool-bridge.ts`: app-owned operation definitions are validated by `@cad/ai`, proposed with the real modelling preview, explicitly confirmed against the still-current preview, and committed through document history for undo. The bridge is mounted next to the assistant store. **No operation is registered and the assistant's streaming flow does not call the bridge yet**, so user-facing chat remains chat-only. Web typecheck and `/dev/` plan spec passed (6/6); app restarted and push to `main` is the final step.
+- Connected streamed model tool calls to `CadToolBridge` with up to five tool/follow-up rounds. `inspect_model` is registered as a read-only operation and returns a bounded summary of features, sketch entity counts, and parameter expressions. Tool definitions are sent only when the selected model advertises tool support; tool inputs are checked by the registry, and model requests that have no enabled tools are refused without execution. Updated the prompt and scope notes. Cloud model summaries are disclosed in the cloud note. Web typecheck passed; plan-page spec passed (6/6); app restarted and push to `main` is the final step.
 
-Recommended next feature: connect model tool-call streaming to the bridge and register a read-only `inspect_model` operation, then add the first CAD mutation through the same preview/confirm path.
+Recommended next feature: add the first model-changing operation through the preview/confirm bridge—change a named parameter—then confirm it lands as one normal undo step before adding sketch creation and extrusion.
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 

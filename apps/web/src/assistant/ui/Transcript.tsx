@@ -46,7 +46,7 @@ export function Transcript() {
         <EmptyState
           icon="sparkle"
           title="Ask a general CAD question"
-          body="This assistant can discuss CAD and design, and read the text and images you send. It cannot see or change your model yet, so it will not pretend to."
+          body="This assistant can discuss CAD and design, read the text and images you send, and inspect your current model when asked. It cannot change the model yet."
         />
       ) : (
         <ol className="assistant-messages" aria-label="Conversation">
