@@ -2,9 +2,9 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-## Current handoff (2026-12-20, 23:01)
+## Current handoff (2026-12-20, 23:06)
 
-This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The assistant can now build regular polygon extrusions, in addition to rectangle/circle extrusion, holes, parameter edits and sketch-line revolve.
+This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The user has reset the AI CAD direction: move from one-off shape tools toward an editable, validated CAD instruction language that can compose and revise kernel-backed features. Keep existing tools available as legacy compatibility while the language reaches parity; retire them only after equivalent coverage exists.
 
 - The current user priority remains usable features first.
 - Everyday sketching is live, including Trim and Offset for ordinary sketch curves. Copying a straight body edge into a sketch is also live.
@@ -21,9 +21,9 @@ This snapshot supersedes the older dated notes and mission table below, which we
 - Added `cut_circular_hole`: inspect_model now reports visible body names and bounded point/circle sketch coordinates. The tool validates a named body, XY centre and diameter, creates a circle sketch, and adds an extrude through-all cut. It uses the same preview/Apply/Discard path; nothing commits until confirmation. Web typecheck and `/dev/` plan page spec passed (6/6); app restarted and pushed to `main`.
 - Added `revolve_sketch_profile`: inspect_model reports sketch line IDs and endpoint coordinates; the tool validates one existing sketch, a profile made from its normal line IDs, an axis line within that profile, and a 1–360° angle. It creates a new-body Revolve feature through the same preview and confirmation path. Web typecheck and `/dev/` plan page spec passed (6/6); app restarted and pushed to `main`.
 
-Added `create_extruded_polygon`: validates 3–32 sides, circumradius and height, creates a regular editable XY sketch and a blind new-body extrusion in one transaction. The assistant previews both features and waits for Apply or Discard; its prompt asks for missing values instead of guessing. Web typecheck passed; `/dev/` plan page spec passed (6/6). App restarted and pushed to `main` as `d722c2a`.
+Added `create_extruded_polygon`: validates 3–32 sides, circumradius and height, creates a regular editable XY sketch and a blind new-body extrusion in one transaction. The assistant previews both features and waits for Apply or Discard; its prompt asks for missing values instead of guessing. Web typecheck passed; `/dev/` plan page spec passed (6/6). App restarted and pushed to `main` as `091095c`.
 
-Recommended next feature: let the assistant create a standalone polygon sketch, then support cutting or revolving that profile. This would reuse sketches across operations instead of only producing extruded new bodies.
+Next strategic feature: define the versioned CAD instruction language and schema (sketches, constraints, parameters, feature operations, stable IDs and dependencies), then implement validation, rebuild, actionable errors and preview/confirmation. Follow with selective instruction edits and a structured catalog of CAD-safe kernel capabilities. Avoid adding more shape-specific assistant tools unless needed to close a parity gap during migration.
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
