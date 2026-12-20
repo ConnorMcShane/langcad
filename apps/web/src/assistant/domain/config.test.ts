@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { SYSTEM_PROMPT } from './config';
 
 describe('system prompt', () => {
-  it('directs the assistant to inspect the model and forbids claims of model edits', () => {
+  it('directs inspection and makes a parameter edit wait for explicit confirmation', () => {
     expect(SYSTEM_PROMPT).toMatch(/call inspect_model/);
     expect(SYSTEM_PROMPT).toMatch(/tool is read-only/);
-    expect(SYSTEM_PROMPT).toMatch(/cannot change the model yet/);
+    expect(SYSTEM_PROMPT).toMatch(/set_parameter/);
+    expect(SYSTEM_PROMPT).toMatch(/wait for the user to confirm or decline/);
+    expect(SYSTEM_PROMPT).toMatch(/cannot create geometry or other CAD features/);
   });
 
   it('tells the assistant to acknowledge missing tool context', () => {

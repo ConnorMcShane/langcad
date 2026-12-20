@@ -24,6 +24,14 @@ export interface ActiveTurn {
   phase: 'sending' | 'streaming' | 'stopping';
 }
 
+export interface PendingCadAction {
+  previewId: string;
+  label: string;
+  summary: string;
+  status: 'ok' | 'failed';
+  applying?: boolean;
+}
+
 /** A send that needs the user's word first: some of the draft was written under a provider that may not share with this one. */
 export interface PendingConfirm {
   provider: ProviderChoice;
@@ -56,6 +64,7 @@ export interface ConversationState {
   turn: ActiveTurn | undefined;
   /** What a screen reader should hear next. Set only when a reply finishes, never per token. */
   announcement: string;
+  pendingCadAction: PendingCadAction | undefined;
 }
 
 export interface ConversationActions {
@@ -81,6 +90,8 @@ export interface ConversationActions {
   startLocal(): Promise<void>;
   stopLocal(): Promise<void>;
   dismissNotice(): void;
+  confirmCadAction(): Promise<void>;
+  rejectCadAction(): void;
 }
 
 export type ConversationStore = ConversationState & ConversationActions;
@@ -143,6 +154,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
   let pollGeneration = 0;
 
   const store: StoreApi<ConversationStore> = createStore<ConversationStore>()((set, get) => {
+    let cadReview: { previewId: string; resolve: (result: { ok: boolean; text: string }) => void; cleanup: () => void } | undefined;
     const updateMessage = (id: string, patch: (m: ChatMessage) => ChatMessage) => {
       set((s) => ({ messages: s.messages.map((m) => (m.id === id ? patch(m) : m)) }));
     };
@@ -153,6 +165,24 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       if (m.notices.includes(note) || m.notices.length >= NOTICE_LIMIT) return m;
       return { ...m, notices: [...m.notices, note] };
     };
+
+    const awaitCadReview = (pending: PendingCadAction, signal: AbortSignal): Promise<{ ok: boolean; text: string }> => new Promise((resolve) => {
+      const finish = (result: { ok: boolean; text: string }) => {
+        if (cadReview?.previewId !== pending.previewId) return;
+        cadReview.cleanup();
+        cadReview = undefined;
+        set({ pendingCadAction: undefined });
+        resolve(result);
+      };
+      const onAbort = () => {
+        deps.toolBridge?.discard(pending.previewId);
+        finish({ ok: false, text: 'The user stopped this request. The preview was discarded.' });
+      };
+      cadReview = { previewId: pending.previewId, resolve: finish, cleanup: () => signal.removeEventListener('abort', onAbort) };
+      set({ pendingCadAction: pending });
+      if (signal.aborted) onAbort();
+      else signal.addEventListener('abort', onAbort, { once: true });
+    });
 
     function apply(assistantId: string, frame: TurnFrame): void {
       switch (frame.type) {
@@ -260,12 +290,21 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
             ...(text.length ? [{ type: 'text' as const, text: text.join('') }] : []),
             ...[...calls].map(([callId, call]) => ({ type: 'tool_call' as const, callId, name: call.name, input: call.input })),
           ];
-          const toolResults: ContentPart[] = [...calls].map(([callId, call]) => {
-            const result = call.error
-              ? { ok: false as const, message: `Arguments could not be read: ${call.error}` }
-              : deps.toolBridge?.inspect(call.name, call.input) ?? { ok: false as const, message: 'No CAD tool bridge is connected.' };
-            return { type: 'tool_result', callId, isError: !result.ok, content: [{ type: 'text', text: result.ok ? result.text : result.message }] };
-          });
+          const toolResults: ContentPart[] = [];
+          for (const [callId, call] of calls) {
+            let result: { ok: boolean; text: string };
+            const bridge = deps.toolBridge;
+            if (call.error) result = { ok: false, text: `Arguments could not be read: ${call.error}` };
+            else if (bridge?.hasReadOperation(call.name)) {
+              const inspected = bridge.inspect(call.name, call.input);
+              result = inspected.ok ? { ok: true, text: inspected.text } : { ok: false, text: inspected.message };
+            } else if (bridge?.hasChangeOperation(call.name)) {
+              const prepared = await bridge.prepare(call.name, call.input);
+              if (!prepared.ok) result = { ok: false, text: prepared.message };
+              else result = await awaitCadReview({ previewId: prepared.previewId, label: prepared.label, summary: prepared.summary, status: prepared.status }, controller.signal);
+            } else result = { ok: false, text: `The CAD tool "${call.name}" is not enabled.` };
+            toolResults.push({ type: 'tool_result', callId, isError: !result.ok, content: [{ type: 'text', text: result.text }] });
+          }
           modelMessages = [...modelMessages, { role: 'assistant', content: assistantContent }, { role: 'tool', content: toolResults }];
           if (round === 4) updateMessage(assistantId, (m) => addNotice(m, 'The assistant reached the tool-call limit for one reply.'));
         }
@@ -454,6 +493,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       notice: undefined,
       turn: undefined,
       announcement: '',
+      pendingCadAction: undefined,
 
       setOnline(online) {
         set({ online });
@@ -649,6 +689,24 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
 
       dismissNotice() {
         set({ notice: undefined, attachmentNotice: undefined });
+      },
+
+      async confirmCadAction() {
+        const pending = get().pendingCadAction;
+        if (!pending || pending.status !== 'ok' || pending.applying) return;
+        set({ pendingCadAction: { ...pending, applying: true } });
+        let result: { ok: boolean; message: string };
+        try { result = await deps.toolBridge?.confirm(pending.previewId) ?? { ok: false, message: 'The CAD bridge is unavailable.' }; }
+        catch (error) { result = { ok: false, message: error instanceof Error ? error.message : 'The CAD change could not be applied.' }; }
+        if (!result.ok) deps.toolBridge?.discard(pending.previewId);
+        cadReview?.resolve({ ok: result.ok, text: result.message });
+      },
+
+      rejectCadAction() {
+        const pending = get().pendingCadAction;
+        if (!pending) return;
+        deps.toolBridge?.discard(pending.previewId);
+        cadReview?.resolve({ ok: false, text: 'The user declined the CAD change. It was not applied.' });
       },
     };
   });

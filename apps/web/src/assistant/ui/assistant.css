@@ -206,6 +206,19 @@
   margin-top: 2px;
 }
 
+.assistant-cad-review {
+  display: grid;
+  gap: 6px;
+  margin: 8px 10px;
+  padding: 10px;
+  border: 1px solid var(--border-strong, #555);
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface-raised, #202020);
+}
+.assistant-cad-review > span { color: var(--text-muted, #aaa); font-size: var(--fs-sm); }
+.assistant-cad-review p { margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.assistant-cad-error { color: var(--status-error, #d9534f); }
+
 .btn-quiet {
   border-color: transparent;
   background: transparent;

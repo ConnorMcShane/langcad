@@ -43,6 +43,8 @@ export class CadToolBridge {
   }
 
   definitions(): ToolDef[] { return this.registry.list(); }
+  hasReadOperation(name: string): boolean { return this.readers.has(name); }
+  hasChangeOperation(name: string): boolean { return this.operations.has(name); }
 
   inspect(name: string, input: JsonValue): { readonly ok: true; readonly text: string } | { readonly ok: false; readonly message: string } {
     const operation = this.readers.get(name);

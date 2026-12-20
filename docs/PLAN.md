@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-20 22:33
+Updated: 2026-12-20 22:41
 
 ## Decisions
 
@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-20 22:15 | Live: edit selected sketch text, height and rotation from the sketch box |
 | 2026-12-20 22:25 | Built: shared AI CAD bridge validates registered tools, previews changes, confirms the current preview and uses document undo |
 | 2026-12-20 22:33 | Live: assistant tool loop and read-only inspect_model, with tool support gated by model capability |
+| 2026-12-20 22:41 | Live: assistant can propose a named parameter expression change, show the model preview and wait for Apply or Discard |
 | 2026-12-18 19:40 | Live: copy body edges into a sketch; Everyday sketching (R4) complete except trimming and offsetting copied lines |
 | 2026-12-18 19:05 | Live: automatic constraint suggestions, rounded rectangle, ellipse; Mechanical parts (R5) complete |
 | 2026-12-18 15:38 | Live: thicken, draft, rib and surface; rotate about a sketch line; DXF and SVG import built |
@@ -212,8 +213,9 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Attach images to a message | live | R0 | |
 | Claude and OpenAI models | live | R0 | Not yet tested with real keys |
 | AI reads the part and answers questions about it | live | R7 | Calls inspect_model for feature, sketch entity and parameter summaries; local or selected cloud model receives the result |
+| AI proposes parameter changes | live | R7 | Existing named parameters only; preview appears before explicit Apply, and the committed edit is undoable |
 | Shared AI CAD tool bridge | built | R7 | Registered tools are validated, previewed through the modeller, confirmed before commit and undoable; no CAD operations are connected yet |
-| AI creates and edits features | building | R7 | Tool loop and read-only inspection are live; no model-changing operations are registered |
+| AI creates and edits features | building | R7 | Parameter edits are live; creating sketches and solid features is still to do |
 | Photo to editable part | planned | R8 | |
 | Drawing to editable part | planned | R8 | |
 | Asks for missing sizes instead of guessing | planned | R8 | |

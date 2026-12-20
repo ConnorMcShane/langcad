@@ -9,6 +9,7 @@ import { CloudNote } from './CloudNote';
 import { ScopeNote } from './ScopeNote';
 import { StatusArea } from './Status';
 import { Transcript } from './Transcript';
+import { CadReview } from './CadReview';
 import { ErrorBoundary } from './ErrorBoundary';
 import './assistant.css';
 
@@ -89,6 +90,7 @@ function AssistantPanelBody() {
       <StatusArea />
       <CloudNote />
       <Transcript />
+      <CadReview />
       <Composer />
       <div className="visually-hidden" role="status" aria-live="polite" data-testid="assistant-announcer">
         {announcement}
