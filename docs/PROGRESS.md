@@ -2,6 +2,18 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
+## Current handoff (2026-12-20)
+
+This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. Linked Trim is the current change on `main` and is ready to commit and push.
+
+- The current user priority remains usable features first.
+- Everyday sketching is live, including Trim and Offset for ordinary sketch curves. Copying a straight body edge into a sketch is also live.
+- A copied edge is stored as a `projectedEdge` in `extraEntities`; it is drawn and can be used in a profile, but is not part of the normal curve set consumed by Trim and Offset. The plan board records trimming and offsetting copied lines as the remaining sketch gap. **User decision (2026-12-20): keep copied edges linked to their source through edits.** Implement Trim and Offset so the source `TopoRef` remains attached; do not convert an edited projection into ordinary unlinked geometry.
+- The latest commits only adjusted the plan board after copy-edges landed. The recent main history includes saving/opening and recovery, STL/STEP export, face sketches, sketch edits, assistant work, and the broader mechanical feature set. See `git log --oneline` for the authoritative merged sequence.
+- Linked Trim for copied edges is implemented. It adds an optional source parameter range to `projectedEdge`, resolves copied edges as line curves for picking and trimming, and keeps the source `TopoRef` when building trimmed pieces. Verification: `npm run typecheck` passed; `npx playwright test apps/web/e2e/plan-page.spec.ts` passed (6 tests); the restarted local `/dev/` returned HTTP 200. Do not resume agent IDs or branch statuses in the older table below without checking those branches and their commits first; that table reflects a prior phase and is stale.
+
+Recommended next feature: linked Offset for copied edges, reusing the source parameter range added for Trim.
+
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
 ## In flight (2026-12-17, 22:32)

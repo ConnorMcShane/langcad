@@ -27,7 +27,7 @@ export interface ResolvedEllipse {
   readonly construction: boolean;
 }
 
-/** P4. A copied edge (ADR-015): its two end points, from the sketch's points. Drawn, but not in `curves`: no tool edits it yet. */
+/** P4. A copied edge's two end points, from the sketch's points. */
 export interface ResolvedCopiedEdge {
   readonly entityId: Id;
   readonly a: Vec2;
@@ -75,7 +75,10 @@ export function resolveSketch(entities: readonly SketchEntity[], solved?: Readon
     if (e.kind === 'projectedEdge') {
       const a = points.get(e.start);
       const b = points.get(e.end);
-      if (a && b) copiedEdges.push({ entityId: e.id, a, b });
+      if (a && b) {
+        copiedEdges.push({ entityId: e.id, a, b });
+        curves.push({ entityId: e.id, curve: { kind: 'line', a, b }, construction: e.construction === true });
+      }
       else problems.push(`${e.id} refers to missing point ${a ? e.end : e.start}`);
       continue;
     }

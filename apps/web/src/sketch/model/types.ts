@@ -31,9 +31,10 @@ export type SketchEntity =
   | { readonly id: Id; readonly kind: 'ellipse'; readonly center: Id; readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number; readonly construction?: boolean }
   /**
    * P4. A straight edge of a body copied into the sketch (ADR-015). `start` and `end` are point entities of this sketch, placed
-   * where the edge projects; the document pins them on each build. Stored in SketchFeature.extraEntities, never in entities.
+   * where the edge projects; the document pins them on each build. `range` trims the projection along its source while
+   * keeping the TopoRef. Stored in SketchFeature.extraEntities, never in entities.
    */
-  | { readonly id: Id; readonly kind: 'projectedEdge'; readonly source: TopoRef; readonly start: Id; readonly end: Id; readonly construction?: boolean };
+  | { readonly id: Id; readonly kind: 'projectedEdge'; readonly source: TopoRef; readonly start: Id; readonly end: Id; readonly range?: { readonly start: number; readonly end: number }; readonly construction?: boolean };
 
 export type SketchEntityKind = SketchEntity['kind'];
 

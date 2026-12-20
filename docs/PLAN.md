@@ -103,7 +103,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Sketch planes at a distance from a plane or face | live | R5 | |
 | Angled sketch planes | live | R5 | |
 | Copy edges of the solid into a sketch | live | R4 | |
-| Trim and offset copied lines | planned | R4 | Copied lines can be drawn and extruded, but not yet trimmed or offset |
+| Trim copied lines, keeping the source edge link | live | R4 | Trim stores a source parameter range, so it follows the linked body edge |
+| Offset copied lines, keeping the source edge link | planned | R4 | |
 
 ### Sketch shapes
 

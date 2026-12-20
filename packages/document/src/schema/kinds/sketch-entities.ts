@@ -42,6 +42,12 @@ function entityProblems(e: SketchEntity | ExtraSketchEntity): Problems {
       if (src) out.push(src);
       else if ((e.source as { type?: unknown }).type !== 'edge') out.push('The copied edge must be an edge of the body.');
       out.push(...compact([idProblem(e.start, 'The start point of the copied edge'), idProblem(e.end, 'The end point of the copied edge')]));
+      if (e.range !== undefined) {
+        const range = e.range as { start?: unknown; end?: unknown };
+        if (!isRecord(e.range) || !finite(range.start) || !finite(range.end) || range.start < 0 || range.end > 1 || range.end - range.start <= 1e-9) {
+          out.push('The copied edge trim range must be an increasing interval within 0 and 1.');
+        }
+      }
       return out;
     }
     default:

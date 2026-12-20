@@ -73,9 +73,23 @@ export function buildEdit(model: EditModel, replacements: readonly EditReplaceme
         const c = piece.curve;
         const start = piece.keepStart && e.kind === 'line' ? e.start : pointFor(addEntities, ids, c.a);
         const end = piece.keepEnd && e.kind === 'line' ? e.end : pointFor(addEntities, ids, c.b);
-        addEntities.push({ id, kind: 'line', start, end });
+        if (e.kind === 'projectedEdge') {
+          const originalStart = byId.get(e.start);
+          const originalEnd = byId.get(e.end);
+          if (originalStart?.kind !== 'point' || originalEnd?.kind !== 'point') return { error: 'The copied edge has lost one of its end points.' };
+          const dx = originalEnd.x - originalStart.x;
+          const dy = originalEnd.y - originalStart.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 <= 1e-18) return { error: 'The copied edge has zero length and cannot be trimmed.' };
+          const t = (p: { x: number; y: number }) => ((p.x - originalStart.x) * dx + (p.y - originalStart.y) * dy) / d2;
+          const range = e.range ?? { start: 0, end: 1 };
+          addEntities.push({
+            id, kind: 'projectedEdge', source: e.source, start, end,
+            range: { start: range.start + (range.end - range.start) * t(c.a), end: range.start + (range.end - range.start) * t(c.b) },
+            ...(e.construction ? { construction: true } : {}),
+          });
+        } else addEntities.push({ id, kind: 'line', start, end });
       } else {
-        // A copied edge is not a curve the tools cut (P4), so it never reaches this branch; refused like a line if it did.
         if (e.kind === 'line' || e.kind === 'projectedEdge') throw new Error('A line cannot become an arc.');
         const c = piece.curve;
         const centre = e.center;

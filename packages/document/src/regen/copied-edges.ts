@@ -66,7 +66,12 @@ function projectOne(name: string, frame: PlaneFrame, e: Extract<ExtraSketchEntit
   if (Math.hypot(end[0] - start[0], end[1] - start[1]) < MIN_PROJECTED) {
     throw fail('COPIED_EDGE_ACROSS', `The copied edge in "${name}" runs across the sketch plane, so it projects to a point. Copy an edge that lies in the plane or slants across it.`);
   }
-  return { start, end };
+  const from = e.range?.start ?? 0;
+  const to = e.range?.end ?? 1;
+  return {
+    start: [start[0] + (end[0] - start[0]) * from, start[1] + (end[1] - start[1]) * from] as V2,
+    end: [start[0] + (end[0] - start[0]) * to, start[1] + (end[1] - start[1]) * to] as V2,
+  };
 }
 
 /** A model point in a frame's plane-local coordinates (the projection along the normal). */

@@ -88,9 +88,10 @@ export type ExtraSketchEntity =
   /**
    * An edge of a body, copied into the sketch. The curve is read from `source` each time the sketch is built, so it follows
    * the body and is never stored. `start` and `end` are points of this sketch the copy keeps on its ends (one point for a
-   * closed edge). A missing `source` is reported, never replaced by another edge (ADR-012).
+   * closed edge). `range` is an optional interval along the source edge, used by Trim; it keeps the edited projection
+   * linked to the same topology reference. A missing `source` is reported, never replaced by another edge (ADR-012).
    */
-  | { readonly id: Id; readonly kind: 'projectedEdge'; readonly source: TopoRef; readonly start: Id; readonly end: Id; readonly construction?: boolean };
+  | { readonly id: Id; readonly kind: 'projectedEdge'; readonly source: TopoRef; readonly start: Id; readonly end: Id; readonly range?: { readonly start: number; readonly end: number }; readonly construction?: boolean };
 
 /** The 18 constraint kinds required by spec 6.3. Dimensional constraints hold an expression. */
 export type SketchConstraintKind =

@@ -62,7 +62,7 @@ describe('projectCopiedEdge', () => {
 });
 
 describe('copied edges in the editor model', () => {
-  it('resolves a projectedEdge to its two points, outside the curves the tools cut', () => {
+  it('resolves a projectedEdge to its two points and as a line curve for sketch tools', () => {
     const ref = { featureId: 'f1', type: 'edge', key: 'k', fingerprint: line([0, 0, 0], [1, 0, 0], 10), cardinality: 'one' } as TopoRef;
     const sketch = resolveSketch([
       { id: 'p1', kind: 'point', x: 0, y: 0 },
@@ -70,7 +70,7 @@ describe('copied edges in the editor model', () => {
       { id: 'ce1', kind: 'projectedEdge', source: ref, start: 'p1', end: 'p2' },
     ]);
     expect(sketch.copiedEdges).toEqual([{ entityId: 'ce1', a: { x: 0, y: 0 }, b: { x: 10, y: 0 } }]);
-    expect(sketch.curves).toEqual([]);
+    expect(sketch.curves).toEqual([{ entityId: 'ce1', curve: { kind: 'line', a: { x: 0, y: 0 }, b: { x: 10, y: 0 } }, construction: false }]);
     expect(sketch.problems).toEqual([]);
   });
 });
