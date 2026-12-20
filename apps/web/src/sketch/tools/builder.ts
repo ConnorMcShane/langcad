@@ -69,6 +69,13 @@ export class BatchBuilder {
     return id;
   }
 
+  /** A spline interpolated through two or more sketch points. */
+  spline(controlPoints: readonly Id[], construction = false): Id {
+    const id = this.ids.next('sp');
+    this.entities.push(construction ? { id, kind: 'spline', controlPoints: [...controlPoints], construction: true } : { id, kind: 'spline', controlPoints: [...controlPoints] });
+    return id;
+  }
+
   arc(centre: Id, start: Id, end: Id): Id {
     const id = this.ids.next('a');
     this.entities.push({ id, kind: 'arc', center: centre, start, end });

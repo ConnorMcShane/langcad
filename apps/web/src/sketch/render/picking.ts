@@ -5,6 +5,7 @@
 import type { Id } from '../model/types';
 import { sampleCurve } from '../geometry/curves';
 import { ellipseOutline } from '../geometry/ellipse';
+import { sampleSpline } from '../geometry/spline';
 import type { ResolvedSketch } from '../geometry/resolve';
 import { distToSegment, type Vec2 } from '../geometry/vec2';
 
@@ -49,6 +50,13 @@ export function pickSketch(
     for (let i = 0; i < pts.length; i++) {
       const d = distToPixelSegment(pointer, pts[i]!, pts[(i + 1) % pts.length]!);
       if (d <= curvePx && (!bestCurve || d < bestCurve.distancePx)) bestCurve = { entityId: el.entityId, kind: 'curve', distancePx: d };
+    }
+  }
+  for (const spline of sketch.splines) {
+    const pts = sampleSpline(spline.points).map(project);
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const d = distToPixelSegment(pointer, pts[i]!, pts[i + 1]!);
+      if (d <= curvePx && (!bestCurve || d < bestCurve.distancePx)) bestCurve = { entityId: spline.entityId, kind: 'curve', distancePx: d };
     }
   }
   return bestCurve;

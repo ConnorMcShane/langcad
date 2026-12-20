@@ -42,7 +42,7 @@ export class OffsetTool extends BaseTool {
   protected override press(sample: PointerSample): ToolResult {
     const id = sample.hitEntity;
     const e = id ? this.ctx.sketch().entities.get(id) : undefined;
-    if (!id || !e || (e.kind !== 'line' && e.kind !== 'arc' && e.kind !== 'circle')) return { error: 'Click a line, an arc or a circle to offset. A closed outline is offset as a whole.' };
+    if (!id || !e || (e.kind !== 'line' && e.kind !== 'projectedEdge' && e.kind !== 'arc' && e.kind !== 'circle')) return { error: 'Click a line, an arc, a circle or a copied edge to offset. A closed outline is offset as a whole.' };
     this.pick = id;
     this.cursor = sample.cursor;
     return { error: null };
@@ -53,7 +53,7 @@ export class OffsetTool extends BaseTool {
     const sketch = this.ctx.sketch();
     const e = sketch.entities.get(this.pick);
     if (!e) return [null];
-    if (e.kind === 'line') {
+    if (e.kind === 'line' || e.kind === 'projectedEdge') {
       const s = sketch.points.get(e.start);
       const t = sketch.points.get(e.end);
       if (!s || !t) return [null];
@@ -131,7 +131,7 @@ export class OffsetTool extends BaseTool {
   }
 
   override hint(): string {
-    if (this.pick === null) return 'Click a line or an arc to offset. A closed outline is offset as a whole.';
+    if (this.pick === null) return 'Click a line, copied body edge, arc or circle to offset. A closed outline is offset as a whole.';
     return 'Move to the side you want, type the distance (a number, a name or a formula), and press Enter.';
   }
 

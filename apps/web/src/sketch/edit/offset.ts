@@ -28,7 +28,7 @@ export interface OffsetInput {
   readonly sketch: ResolvedSketch;
   readonly entities: readonly SketchEntity[];
   readonly constraints: readonly SketchConstraint[];
-  /** The line or arc picked. A closed chain is offset as a whole. */
+  /** A line, copied edge, arc or circle picked. A closed chain is offset as a whole. */
   readonly pick: Id;
   /** The pointer, which chooses the side. */
   readonly pointer: Vec2;
@@ -86,7 +86,7 @@ function pointIdOf(entities: ReadonlyMap<Id, SketchEntity>, sel: { entity: Id; p
   const e = entities.get(sel.entity);
   if (!e) return null;
   if (e.kind === 'point') return e.id;
-  if (e.kind === 'line') return sel.point === 'start' ? e.start : e.end;
+  if (e.kind === 'line' || e.kind === 'projectedEdge') return sel.point === 'start' ? e.start : e.end;
   if (e.kind === 'arc') return sel.point === 'center' ? e.center : sel.point === 'start' ? e.start : e.end;
   if (e.kind === 'circle') return e.center;
   return null;
@@ -373,7 +373,7 @@ export function planOffset(input: OffsetInput): OffsetPlan | { error: string } {
   const picked = input.entities.find((e) => e.id === input.pick);
   if (!picked) return { error: 'Pick a line or an arc to offset.' };
   if (picked.kind === 'circle') return planCircle(input, picked);
-  if (picked.kind !== 'line' && picked.kind !== 'arc') return { error: 'Pick a line or an arc to offset.' };
+  if (picked.kind !== 'line' && picked.kind !== 'projectedEdge' && picked.kind !== 'arc') return { error: 'Pick a line, copied edge or arc to offset.' };
   const byId = new Map(input.entities.map((e) => [e.id, e] as const));
 
   // The joins: coincident relations between point ends, and the points themselves.
@@ -386,7 +386,7 @@ export function planOffset(input: OffsetInput): OffsetPlan | { error: string } {
   }
   const pieces = new Map<Id, Piece>();
   for (const e of input.entities) {
-    if (e.kind === 'line') pieces.set(e.id, { id: e.id, kind: 'line', s: e.start, e: e.end, centre: null });
+    if (e.kind === 'line' || e.kind === 'projectedEdge') pieces.set(e.id, { id: e.id, kind: 'line', s: e.start, e: e.end, centre: null });
     else if (e.kind === 'arc') pieces.set(e.id, { id: e.id, kind: 'arc', s: e.start, e: e.end, centre: e.center });
   }
   const chain = chainOf(input, joins, pieces);

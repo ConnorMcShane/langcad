@@ -16,6 +16,7 @@ export type ToolKind =
   | 'point'
   | 'line'
   | 'polyline'
+  | 'spline'
   | 'rectangleCorner'
   | 'rectangleCentre'
   | 'rectangleRounded'

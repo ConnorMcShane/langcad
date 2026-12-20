@@ -27,6 +27,13 @@ export interface ResolvedEllipse {
   readonly construction: boolean;
 }
 
+/** A spline interpolated through its sketch control points. */
+export interface ResolvedSpline {
+  readonly entityId: Id;
+  readonly points: readonly Vec2[];
+  readonly construction: boolean;
+}
+
 /** P4. A copied edge's two end points, from the sketch's points. */
 export interface ResolvedCopiedEdge {
   readonly entityId: Id;
@@ -45,6 +52,8 @@ export interface ResolvedSketch {
    * never see an ellipse. Picking and drawing read this list.
    */
   readonly ellipses: readonly ResolvedEllipse[];
+  /** Spline entities, kept separate from line, arc and circle curves because they have no curve constraints yet. */
+  readonly splines: readonly ResolvedSpline[];
   /** P4. The sketch's copied edges. Like ellipses, they are not in `curves`. */
   readonly copiedEdges: readonly ResolvedCopiedEdge[];
   readonly entities: ReadonlyMap<Id, SketchEntity>;
@@ -70,6 +79,7 @@ export function resolveSketch(entities: readonly SketchEntity[], solved?: Readon
   const problems: string[] = [];
   const curves: ResolvedCurve[] = [];
   const ellipses: ResolvedEllipse[] = [];
+  const splines: ResolvedSpline[] = [];
   const copiedEdges: ResolvedCopiedEdge[] = [];
   for (const e of entities) {
     if (e.kind === 'projectedEdge') {
@@ -88,7 +98,14 @@ export function resolveSketch(entities: readonly SketchEntity[], solved?: Readon
       else problems.push(`${e.id} refers to missing point ${e.center}`);
       continue;
     }
-    if (e.kind === 'point' || e.kind === 'spline') continue;
+    if (e.kind === 'spline') {
+      const splinePoints = e.controlPoints.map((id) => points.get(id));
+      const missing = e.controlPoints.find((id) => !points.has(id));
+      if (missing) problems.push(`${e.id} refers to missing point ${missing}`);
+      else if (splinePoints.length >= 2) splines.push({ entityId: e.id, points: splinePoints as Vec2[], construction: e.construction === true });
+      continue;
+    }
+    if (e.kind === 'point') continue;
     const construction = e.construction === true;
     const need = (pid: Id): Vec2 | null => {
       const p = points.get(pid);
@@ -119,7 +136,7 @@ export function resolveSketch(entities: readonly SketchEntity[], solved?: Readon
     }
   }
   const curveById = new Map(curves.map((c) => [c.entityId, c] as const));
-  return { points, pointEntities, curves, curveById, ellipses, copiedEdges, entities: byId, problems };
+  return { points, pointEntities, curves, curveById, ellipses, splines, copiedEdges, entities: byId, problems };
 }
 
 /** Angle of a point seen from a centre, in radians. */

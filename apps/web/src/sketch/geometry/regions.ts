@@ -9,6 +9,7 @@
 import { sampleCurve, type Curve } from './curves';
 import type { ResolvedCurve, ResolvedSketch } from './resolve';
 import { dist, type Vec2 } from './vec2';
+import { sampleSpline } from './spline';
 
 export interface SketchRegion {
   /** Stable key: the sorted entity ids of the outer loop. */
@@ -53,10 +54,20 @@ export function findRegions(sketch: ResolvedSketch): SketchRegion[] {
       open.push(rc);
     }
   }
-  for (const component of chainComponents(open.map(edgeOf).filter((e): e is Edge => e !== null))) {
+  const edges = [...open.map(edgeOf).filter((e): e is Edge => e !== null), ...sketch.splines.map(edgeOfSpline).filter((e): e is Edge => e !== null)];
+  for (const component of chainComponents(edges)) {
     loops.push(...simpleLoopsOf(component));
   }
   return nestRegions(loops);
+}
+
+function edgeOfSpline(spline: ResolvedSketch['splines'][number]): Edge | null {
+  if (spline.points.length < 2) return null;
+  const samples = sampleSpline(spline.points);
+  const first = samples[0];
+  const last = samples[samples.length - 1];
+  if (!first || !last) return null;
+  return { entityId: spline.entityId, from: keyOf(first), to: keyOf(last), fromPoint: first, samples };
 }
 
 function sagittaFor(curve: Curve): number {

@@ -31,6 +31,7 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import type { OverlayView, ViewportOverlay } from '../../viewport/overlay-stack';
 import { sampleCurve, type Curve } from '../geometry/curves';
 import { ellipseOutline } from '../geometry/ellipse';
+import { sampleSpline } from '../geometry/spline';
 import type { DimensionGraphic } from '../geometry/dimensions';
 import type { ResolvedSketch } from '../geometry/resolve';
 import { findRegions, type SketchRegion } from '../geometry/regions';
@@ -156,6 +157,13 @@ export class SketchLayer implements ViewportOverlay {
       const batch = el.construction ? dashed : emphasised ? emph : solid;
       const pts = ellipseOutline({ centre: el.centre, majorRadius: el.majorRadius, minorRadius: el.minorRadius, rotation: el.rotation });
       for (let i = 0; i < pts.length; i++) batch.add(pts[i]!, pts[(i + 1) % pts.length]!, colour);
+    }
+    for (const spline of input.sketch.splines) {
+      const colour = this.entityColour(spline.entityId, spline.construction, input);
+      const emphasised = input.selection.has(spline.entityId) || input.hover === spline.entityId || input.states.mobility[spline.entityId] === 'conflict';
+      const batch = spline.construction ? dashed : emphasised ? emph : solid;
+      const pts = sampleSpline(spline.points);
+      for (let i = 0; i + 1 < pts.length; i++) batch.add(pts[i]!, pts[i + 1]!, colour);
     }
     for (const d of input.dimensions) {
       for (const line of d.lines) {

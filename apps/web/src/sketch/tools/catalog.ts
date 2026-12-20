@@ -14,6 +14,7 @@ import { ConstructionTool } from './construction';
 import { ConstraintTool } from './constraint';
 import { DimensionTool } from './dimension';
 import { LineTool, PointTool } from './point-line';
+import { SplineTool } from './spline-tool';
 import { ExtendTool } from './extend-tool';
 import { CornerTool } from './corner-tool';
 import { TrimTool } from './trim-tool';
@@ -108,6 +109,7 @@ export const TOOL_CATALOG: readonly ToolInfo[] = [
   { kind: 'point', keywords: ['dot', 'place', 'vertex'], label: 'Point', short: 'Point', key: 'p', shift: false, shortcut: 'P', group: 'point', help: 'Place single points. Type X and Y for exact coordinates.' },
   { kind: 'line', keywords: ['segment', 'draw', 'edge'], method: 'line', label: 'Line', short: 'Line', key: 'l', shift: false, shortcut: 'L', group: 'line', help: 'Draw connected lines. Each click ends a segment. Enter or double-click finishes.' },
   { kind: 'polyline', keywords: ['chain', 'polyline', 'connected', 'path'], method: 'closed chain', label: 'Closed chain', short: 'Chain', key: 'y', shift: false, shortcut: 'Y', group: 'line', help: 'Draw a chain of lines. It closes when its last line returns to the first point.' },
+  { kind: 'spline', keywords: ['curve', 'freeform', 'smooth'], method: 'spline', label: 'Spline', short: 'Spline', key: 's', shift: true, shortcut: 'Shift+S', group: 'line', help: 'Draw a smooth curve through the points you click. Press Enter or double-click to finish.' },
   { kind: 'rectangleCorner', keywords: ['box', 'square', 'rect', 'rectangle'], method: 'corner', label: 'Corner rectangle', short: 'Corner', key: 'r', shift: false, shortcut: 'R', group: 'rectangle', help: 'Draw a rectangle from one corner to the opposite corner. Type Width and Height.' },
   { kind: 'rectangleCentre', keywords: ['box', 'square', 'rect', 'rectangle', 'centred'], method: 'centre', label: 'Centre rectangle', short: 'Centre', key: 'r', shift: true, shortcut: 'Shift+R', group: 'rectangle', help: 'Draw a rectangle from its centre. Type Width and Height.' },
   { kind: 'rectangleRounded', keywords: ['rounded', 'rounded rectangle', 'fillet', 'corner radius', 'round corners', 'filleted', 'radius'], method: 'rounded', label: 'Rounded rectangle', short: 'Rounded', key: 'b', shift: true, shortcut: 'Shift+B', group: 'rectangle', help: 'Draw a rectangle with rounded corners. Click two opposite corners, then set one radius for all four by moving the pointer or typing it. Type Width, Height and Radius for exact sizes.' },
@@ -120,7 +122,7 @@ export const TOOL_CATALOG: readonly ToolInfo[] = [
   { kind: 'polygon', keywords: ['hexagon', 'triangle', 'pentagon', 'sides', 'regular', 'square'], label: 'Regular polygon', short: 'Polygon', key: 'g', shift: false, shortcut: 'G', group: 'polygon', help: 'Draw a regular polygon from its centre and a vertex. Type Sides and Radius.' },
   { kind: 'slot', keywords: ['obround', 'stadium', 'rounded', 'oval'], label: 'Slot', short: 'Slot', key: 's', shift: false, shortcut: 'S', group: 'slot', help: 'Draw a slot from two end centres and a width. Its sides are tangent to the ends.' },
   { kind: 'trim', keywords: ['cut', 'erase', 'delete', 'remove', 'clip'], method: 'trim', label: 'Trim', short: 'Trim', key: 'e', shift: false, shortcut: 'E', group: 'modify', help: 'Remove a piece of a line, arc or circle, cut at the crossings with other geometry. Drag across several pieces to remove them all.' },
-  { kind: 'offset', keywords: ['copy', 'parallel', 'distance', 'outline'], method: 'offset', label: 'Offset', short: 'Offset', key: 'o', shift: true, shortcut: 'Shift+O', group: 'offset', help: 'Copy a line, arc or closed outline at a distance you type, on the side the pointer is on. Click it, move to the side, type the distance (a number, a name or a formula) and press Enter. The copies follow the originals; one distance is edited for all of them.' },
+  { kind: 'offset', keywords: ['copy', 'parallel', 'distance', 'outline'], method: 'offset', label: 'Offset', short: 'Offset', key: 'o', shift: true, shortcut: 'Shift+O', group: 'offset', help: 'Copy a line, copied body edge, arc or closed outline at a distance you type, on the side the pointer is on. Click it, move to the side, type the distance (a number, a name or a formula) and press Enter. The copies follow the originals; one distance is edited for all of them.' },
   { kind: 'mirror', keywords: ['reflect', 'symmetric', 'flip'], label: 'Mirror', short: 'Mirror', key: 'm', shift: true, shortcut: 'Shift+M', group: 'mirror', help: 'Copy picked points, lines, circles and arcs across a line. Click the geometry (each click toggles it), press Enter, then click the line to mirror about. The copies stay symmetric with their originals.' },
   { kind: 'patternLinear', method: 'linear', label: 'Linear pattern', short: 'Linear', key: 'p', shift: true, shortcut: 'Shift+P', group: 'pattern', keywords: ['array', 'repeat', 'copy', 'holes', 'row', 'grid', 'spacing', 'duplicate', 'step'], help: 'Copy picked points and circles in a row, in one or two directions. Click the holes (each click toggles one), press Enter, then choose the direction: click a line, or press H or V. Type the count (the original counts, so 5 makes four copies) and the spacing in mm; Count 2 and Spacing 2 add a second direction. Enter makes the pattern in one step; the count is fixed after Enter.' },
   { kind: 'patternCircular', method: 'circular', label: 'Circular pattern', short: 'Circular', key: 'g', shift: true, shortcut: 'Shift+G', group: 'pattern', keywords: ['polar', 'ring', 'circle', 'bolt circle', 'radial', 'rotate', 'round', 'array', 'holes'], help: 'Copy picked points and circles round a centre point. Click the holes (each click toggles one), press Enter, click the centre point, then type the count (the original counts) and the angle in degrees: 360 for a full circle, less for part of one. Enter makes the pattern in one step; the count is fixed after Enter.' },
@@ -199,6 +201,8 @@ export function createTool(kind: ToolKind, ctx: ToolContext): SketchTool {
       return new LineTool(ctx, false);
     case 'polyline':
       return new LineTool(ctx, true);
+    case 'spline':
+      return new SplineTool(ctx);
     case 'rectangleCorner':
       return new CornerRectangleTool(ctx);
     case 'rectangleCentre':
