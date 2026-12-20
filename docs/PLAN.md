@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-20 22:47
+Updated: 2026-12-20 22:52
 
 ## Decisions
 
@@ -48,6 +48,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-20 22:41 | Live: assistant can propose a named parameter expression change, show the model preview and wait for Apply or Discard |
 | 2026-12-20 22:45 | Live: assistant can propose a rectangular XY sketch and extrusion as a new body, preview it, and wait for Apply or Discard |
 | 2026-12-20 22:47 | Live: assistant can also build a circular XY sketch and cylindrical extrusion with the same preview confirmation |
+| 2026-12-20 22:52 | Live: assistant can cut a circular through-hole into a named body, using model sketch coordinates and explicit preview confirmation |
 | 2026-12-18 19:40 | Live: copy body edges into a sketch; Everyday sketching (R4) complete except trimming and offsetting copied lines |
 | 2026-12-18 19:05 | Live: automatic constraint suggestions, rounded rectangle, ellipse; Mechanical parts (R5) complete |
 | 2026-12-18 15:38 | Live: thicken, draft, rib and surface; rotate about a sketch line; DXF and SVG import built |
@@ -218,8 +219,9 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | AI proposes parameter changes | live | R7 | Existing named parameters only; preview appears before explicit Apply, and the committed edit is undoable |
 | AI builds an extruded rectangle | live | R7 | Width, depth and height in mm; creates editable sketch geometry and an extrusion; preview plus explicit confirmation |
 | AI builds an extruded circle | live | R7 | Diameter and height in mm; creates editable sketch geometry and an extrusion; preview plus explicit confirmation |
+| AI cuts a circular through-hole | live | R7 | Named target body and centre/diameter in mm; creates a linked sketch and through-all cut; preview plus explicit confirmation |
 | Shared AI CAD tool bridge | built | R7 | Registered tools are validated, previewed through the modeller, confirmed before commit and undoable |
-| AI creates and edits features | building | R7 | Parameter edits plus rectangle and circle extrusion are live; cuts, revolves, other sketches and features remain |
+| AI creates and edits features | building | R7 | Parameter edits, rectangle/circle extrusion and circular through-holes are live; revolves and other sketches/features remain |
 | Photo to editable part | planned | R8 | |
 | Drawing to editable part | planned | R8 | |
 | Asks for missing sizes instead of guessing | planned | R8 | |

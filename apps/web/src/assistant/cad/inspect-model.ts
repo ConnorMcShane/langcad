@@ -26,6 +26,8 @@ export function modelSummary(document: ModelDocument) {
     const extras = feature.extraEntities ?? [];
     const kinds: Record<string, number> = {};
     for (const entity of [...feature.entities, ...extras]) kinds[entity.kind] = (kinds[entity.kind] ?? 0) + 1;
+    const points = feature.entities.filter((entity) => entity.kind === 'point').slice(0, 50).map((entity) => ({ id: entity.id, x: entity.x, y: entity.y }));
+    const circles = feature.entities.filter((entity) => entity.kind === 'circle').slice(0, 50).map((entity) => ({ id: entity.id, center: entity.center, radius_mm: entity.radius }));
     return {
       id: feature.id,
       name: feature.name,
@@ -34,10 +36,15 @@ export function modelSummary(document: ModelDocument) {
       settings,
       plane: feature.plane.kind === 'origin' ? feature.plane.plane : feature.plane.kind,
       entities: kinds,
+      ...(points.length ? { points } : {}),
+      ...(circles.length ? { circles } : {}),
     };
   });
   return {
     document: document.name,
+    bodies: document.bodies.slice(0, 50).map((body) => ({ name: body.name, visible: body.visible })),
+    bodyCount: document.bodies.length,
+    omittedBodies: Math.max(0, document.bodies.length - 50),
     features,
     featureCount: document.features.length,
     omittedFeatures: Math.max(0, document.features.length - features.length),
