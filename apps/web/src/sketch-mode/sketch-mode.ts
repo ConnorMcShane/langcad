@@ -54,6 +54,7 @@ export interface SketchModeState {
   /** Whether the sketch has an edit to undo, or to redo. Set from the sketch's own history. */
   readonly canUndo: boolean;
   readonly canRedo: boolean;
+  readonly selectedText: { readonly id: Id; readonly value: string; readonly height: number; readonly rotation: number; readonly font: string } | null;
 }
 
 type Listener = () => void;
@@ -73,6 +74,7 @@ const IDLE: SketchModeState = {
   toolVersion: 0,
   canUndo: false,
   canRedo: false,
+  selectedText: null,
 };
 
 /** The short status the box shows for a solver state. Plain words; no solver names. */
@@ -423,6 +425,20 @@ export class SketchModeManager {
     return r.ok;
   }
 
+  editSelectedText(patch: { value: string; height: number; rotation: number }): boolean {
+    const host = this.host;
+    const selected = this.state.selectedText;
+    const entity = selected && host?.snapshot().entities.find((e) => e.id === selected.id);
+    if (!host || !entity || entity.kind !== 'text') return false;
+    const value = patch.value.trim();
+    if (!value || value.length > 200 || /[\r\n]/.test(value)) { this.emit({ message: 'Text must be a single line of 1 to 200 characters.', messageTone: 'error' }); return false; }
+    if (!Number.isFinite(patch.height) || patch.height <= 0 || !Number.isFinite(patch.rotation)) { this.emit({ message: 'Height must be positive and rotation must be a number.', messageTone: 'error' }); return false; }
+    const result = host.applyEdit({ removeIds: [entity.id], addEntities: [{ ...entity, value, height: patch.height, rotation: patch.rotation }], addConstraints: [], droppedSizes: [] });
+    if (!result.ok) { this.emit({ message: result.error, messageTone: 'error' }); return false; }
+    this.emit({ message: null });
+    return true;
+  }
+
   /** The session's Escape: with nothing drawn, cancel; with work, finish so nothing is lost silently. */
   onEscapeExit(): void {
     const host = this.host;
@@ -647,6 +663,8 @@ export class SketchModeManager {
     const host = this.host;
     if (!host) return;
     const snap = host.snapshot();
+    const selected = snap.selection.length === 1 ? snap.entities.find((e) => e.id === snap.selection[0] && e.kind === 'text') : undefined;
+    const selectedText = selected?.kind === 'text' ? { id: selected.id, value: selected.value, height: selected.height, rotation: selected.rotation, font: selected.font } : null;
     // An empty sketch has nothing to solve: it says so, rather than "Fully defined".
     const status = snap.entities.length === 0 ? { text: 'Empty sketch', tone: 'idle' as const } : statusFor(snap.states.status, snap.states.dof, snap.pending);
     const plane = REFERENCE_PLANES.find((p) => p.id === host.info.frame.id);
@@ -660,6 +678,7 @@ export class SketchModeManager {
       pending: snap.pending,
       canUndo: snap.canUndo,
       canRedo: snap.canRedo,
+      selectedText,
     });
   }
 
