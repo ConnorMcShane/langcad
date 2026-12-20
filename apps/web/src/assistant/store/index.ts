@@ -3,10 +3,14 @@
 
 import { useStore } from 'zustand';
 import { createAssistantClient } from '../client/assistant-client';
+import { modelling } from '../../modelling/runtime';
 import { backendBaseUrl } from '../domain/config';
+import { CadToolBridge } from '../cad/tool-bridge';
 import { createConversationStore, type ConversationStore, type ConversationStoreApi } from './conversation-store';
 
 let instance: ConversationStoreApi | undefined;
+/** The app-side execution boundary shared by the assistant and modelling controller. */
+export const assistantCadBridge = new CadToolBridge(modelling);
 
 export function getAssistantStore(): ConversationStoreApi {
   instance ??= createConversationStore({ client: createAssistantClient({ baseUrl: backendBaseUrl() }) });
