@@ -2,9 +2,9 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-## Current handoff (2026-12-20, 22:52)
+## Current handoff (2026-12-20, 22:56)
 
-This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The assistant now also has a confirmed circular through-hole operation.
+This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The assistant now has a confirmed revolve operation from a line-bounded sketch profile.
 
 - The current user priority remains usable features first.
 - Everyday sketching is live, including Trim and Offset for ordinary sketch curves. Copying a straight body edge into a sketch is also live.
@@ -18,9 +18,10 @@ This snapshot supersedes the older dated notes and mission table below, which we
 - Added `set_parameter` as the first write tool. It only targets an existing named parameter and runs a real document preview. The assistant turn pauses while the preview is shown in the model and a review card offers Apply or Discard; Apply commits through document history, while Discard returns a refusal tool result to the model. A stopped turn discards its preview. The assistant is instructed not to claim edits until confirmation and to ask rather than guess missing values. Web typecheck passed; the `/dev/` plan-page spec passed (6/6); app restarted and push to `main` is the final step.
 - Added `create_extruded_rectangle`: validated width, depth and height inputs produce a stored XY sketch with four points/four connected lines and a new-body blind extrusion. It enters the same real viewport preview and explicit Apply/Discard path as `set_parameter`; the two stored features commit together in one document history transaction. The assistant prompt requires asking for missing dimensions. Web typecheck passed; `/dev/` plan page spec passed (6/6); app restart and push pending.
 - Added `create_extruded_circle`: validated diameter and height create a circle sketch centred on XY and a one-sided new-body extrusion. It uses the same preview and explicit Apply/Discard confirmation, and the sketch plus extrusion commit together in one undoable transaction. The prompt requires asking for missing dimensions. Web typecheck passed; `/dev/` plan page spec passed (6/6); app restarted and pushed to `main`.
-- Added `cut_circular_hole`: inspect_model now reports visible body names and bounded point/circle sketch coordinates. The tool validates a named body, XY centre and diameter, creates a circle sketch, and adds an extrude through-all cut. It uses the same preview/Apply/Discard path; nothing commits until confirmation. Web typecheck passed; `/dev/` plan page spec passed (6/6); app restarted and push pending.
+- Added `cut_circular_hole`: inspect_model now reports visible body names and bounded point/circle sketch coordinates. The tool validates a named body, XY centre and diameter, creates a circle sketch, and adds an extrude through-all cut. It uses the same preview/Apply/Discard path; nothing commits until confirmation. Web typecheck and `/dev/` plan page spec passed (6/6); app restarted and pushed to `main`.
+- Added `revolve_sketch_profile`: inspect_model reports sketch line IDs and endpoint coordinates; the tool validates one existing sketch, a profile made from its normal line IDs, an axis line within that profile, and a 1–360° angle. It creates a new-body Revolve feature through the same preview and confirmation path. Web typecheck passed; `/dev/` plan page spec passed (6/6); app restart and push pending.
 
-Recommended next feature: add revolve from an existing sketch profile with an explicit sketch axis and angle, through the same preview and confirmation bridge.
+Recommended next feature: let the assistant create an arbitrary closed sketch profile—starting with triangles and polygons—so revolve and extrusion can build more than rectangles and circles.
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 

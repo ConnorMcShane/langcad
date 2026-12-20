@@ -46,7 +46,7 @@ export function Transcript() {
         <EmptyState
           icon="sparkle"
           title="Ask a general CAD question"
-          body="This assistant can discuss CAD and design, read the text and images you send, inspect your current model, and propose simple parameter, extrusion, and through-hole changes for your confirmation."
+          body="This assistant can discuss CAD and design, read the text and images you send, inspect your current model, and propose simple parameter, extrusion, through-hole, and revolve changes for your confirmation."
         />
       ) : (
         <ol className="assistant-messages" aria-label="Conversation">

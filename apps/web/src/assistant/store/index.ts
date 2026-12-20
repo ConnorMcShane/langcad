@@ -11,6 +11,7 @@ import { registerSetParameter } from '../cad/set-parameter';
 import { registerCreateExtrudedRectangle } from '../cad/create-extruded-rectangle';
 import { registerCreateExtrudedCircle } from '../cad/create-extruded-circle';
 import { registerCutCircularHole } from '../cad/cut-circular-hole';
+import { registerRevolveSketchProfile } from '../cad/revolve-sketch-profile';
 import { createConversationStore, type ConversationStore, type ConversationStoreApi } from './conversation-store';
 
 let instance: ConversationStoreApi | undefined;
@@ -21,6 +22,7 @@ registerSetParameter(assistantCadBridge);
 registerCreateExtrudedRectangle(assistantCadBridge);
 registerCreateExtrudedCircle(assistantCadBridge);
 registerCutCircularHole(assistantCadBridge);
+registerRevolveSketchProfile(assistantCadBridge);
 
 export function getAssistantStore(): ConversationStoreApi {
   instance ??= createConversationStore({ client: createAssistantClient({ baseUrl: backendBaseUrl() }), toolBridge: assistantCadBridge });

@@ -11,6 +11,7 @@ describe('system prompt', () => {
     expect(SYSTEM_PROMPT).toMatch(/create_extruded_rectangle/);
     expect(SYSTEM_PROMPT).toMatch(/create_extruded_circle/);
     expect(SYSTEM_PROMPT).toMatch(/cut_circular_hole/);
+    expect(SYSTEM_PROMPT).toMatch(/revolve_sketch_profile/);
     expect(SYSTEM_PROMPT).toMatch(/wait for the user to confirm or decline/);
     expect(SYSTEM_PROMPT).toMatch(/Other geometry and CAD feature types are not connected/);
   });
