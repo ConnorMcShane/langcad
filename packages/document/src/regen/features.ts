@@ -13,6 +13,7 @@ import { buildGraph, findCycles } from '../graph/graph';
 import { evaluateParameters } from './parameter-values';
 import { copiedEdgesOf, pinCopiedEdges, type CopiedEdge } from './copied-edges';
 import { curvesFromSolved, detectProfiles, ellipsesFromSolved, regionKey, sortedUnique, type DetectedRegion, type DetectedLoop, type LoopPiece, type ProfileAnalysis, type ProfileIssue } from '../sketch/profiles';
+import { textContours } from '../sketch/text-outline';
 import { resolveRef, trackShape, type ResolveOptions, type TrackedShape } from '../provenance/provenance';
 import type {
   BodyOperation,
@@ -61,7 +62,6 @@ import { evalSurface } from './kinds/surface';
 import { toPlaneRange } from './kinds/extrude-to-plane';
 import { bodyMissing } from './body-missing';
 import { bodyFacts } from '../schema/kinds';
-import { UNBUILT_ENTITY_LABELS } from '../schema/kinds/sketch-entities';
 import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
 import type { BlobSource } from '../contracts/kernel';
@@ -804,8 +804,6 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
   // P8-00 entities that are not built yet (text, copied edges) fail the sketch in plain words, and the features after it are
   // blocked. Ellipses are built (P8-07).
   const extra = f.extraEntities ?? [];
-  const unbuilt = extra.find((e) => e.kind !== 'ellipse' && e.kind !== 'projectedEdge');
-  if (unbuilt) throw fail('NOT_BUILT_YET', `${UNBUILT_ENTITY_LABELS[unbuilt.kind]} in "${f.name}" is not built yet.`);
   const frame = planeFrame(f.plane, ctx);
   // P8-07: each copied edge is read from its body now, before the solve (a missing or curved edge fails the sketch here).
   const copied = copiedEdgesOf(f.name, frame, extra, ctx);
@@ -862,7 +860,11 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
   let analysis: ProfileAnalysis;
   try {
     analysis = detectProfiles(
-      curvesFromSolved(entities.filter((e) => !helperIds.has(e.id)), res.points, res.radii),
+      [...curvesFromSolved(entities.filter((e) => !helperIds.has(e.id)), res.points, res.radii), ...extra.filter((e): e is Extract<ExtraSketchEntity, { kind: 'text' }> => e.kind === 'text').flatMap((e) => {
+        const anchor = res.points[e.anchor];
+        if (!anchor) throw new Error(`Text "${e.value}" refers to missing anchor ${e.anchor}.`);
+        return textContours(e.value, e.height, e.font, e.rotation, anchor).map((points, i) => ({ id: `${e.id}:outline:${i}`, shape: { kind: 'spline' as const, points } }));
+      })],
       ellipsesFromSolved(entities, res.points, res.ellipses),
     );
   } catch (err) {

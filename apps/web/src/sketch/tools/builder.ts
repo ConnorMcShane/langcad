@@ -69,6 +69,12 @@ export class BatchBuilder {
     return id;
   }
 
+  text(anchor: Id, value: string, height = 10, font = 'Helvetiker', rotation = 0): Id {
+    const id = this.ids.next('tx');
+    this.entities.push({ id, kind: 'text', anchor, value, height, font, rotation });
+    return id;
+  }
+
   /** A spline interpolated through two or more sketch points. */
   spline(controlPoints: readonly Id[], construction = false): Id {
     const id = this.ids.next('sp');

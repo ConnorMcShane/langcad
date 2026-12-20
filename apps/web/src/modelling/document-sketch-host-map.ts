@@ -59,6 +59,8 @@ export function fullDofOf(e: SketchEntity): number {
     case 'projectedEdge':
       // A copied edge adds no freedom of its own: its two points carry it, and the document pins them (P4).
       return 0;
+    case 'text':
+      return 0;
   }
 }
 

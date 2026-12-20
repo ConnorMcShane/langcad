@@ -60,7 +60,7 @@ export function buildEdit(model: EditModel, replacements: readonly EditReplaceme
 
   for (const rep of replacements) {
     const e = byId.get(rep.id);
-    if (!e || e.kind === 'point' || e.kind === 'spline') return { error: `${rep.id} cannot be replaced.` };
+    if (!e || e.kind === 'point' || e.kind === 'spline' || e.kind === 'text') return { error: `${rep.id} cannot be replaced.` };
     changed.set(rep.id, rep);
     removeIds.push(rep.id);
     for (const p of pointIds(e)) candidatePoints.add(p);
@@ -289,6 +289,8 @@ function pointIds(e: SketchEntity): Id[] {
       return [e.center];
     case 'projectedEdge':
       return [e.start, e.end];
+    case 'text':
+      return [e.anchor];
   }
 }
 

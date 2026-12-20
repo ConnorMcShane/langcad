@@ -9,7 +9,7 @@ import type { SketchConstraint, SketchEntity } from '../sketch/model/types';
 /** The entities the editor shows for a stored sketch: its own entities, then its ellipses and copied edges. */
 export function editorEntitiesOf(f: { readonly entities: readonly unknown[]; readonly extraEntities?: readonly ExtraSketchEntity[] }): SketchEntity[] {
   const own = f.entities as readonly SketchEntity[];
-  const shown = (f.extraEntities ?? []).filter((e) => e.kind === 'ellipse' || e.kind === 'projectedEdge');
+  const shown = (f.extraEntities ?? []).filter((e) => e.kind === 'ellipse' || e.kind === 'projectedEdge' || e.kind === 'text');
   return [...own, ...(shown as unknown as SketchEntity[])];
 }
 
@@ -23,10 +23,10 @@ export function storedPartsOf(
   model: { readonly entities: readonly SketchEntity[] },
   stored: readonly ExtraSketchEntity[] | undefined,
 ): { entities: SketchFeature['entities']; extraEntities?: ExtraSketchEntity[] } {
-  const shown = (e: SketchEntity) => e.kind === 'ellipse' || e.kind === 'projectedEdge';
+  const shown = (e: SketchEntity) => e.kind === 'ellipse' || e.kind === 'projectedEdge' || e.kind === 'text';
   const entities = model.entities.filter((e) => !shown(e)) as unknown as SketchFeature['entities'];
   const ellipses = model.entities.filter(shown) as unknown as ExtraSketchEntity[];
-  const others = (stored ?? []).filter((e) => e.kind !== 'ellipse' && e.kind !== 'projectedEdge');
+  const others = (stored ?? []).filter((e) => e.kind !== 'ellipse' && e.kind !== 'projectedEdge' && e.kind !== 'text');
   const extra = [...ellipses, ...others];
   return extra.length > 0 ? { entities, extraEntities: extra } : { entities };
 }

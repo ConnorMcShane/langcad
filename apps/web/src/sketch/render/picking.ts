@@ -59,6 +59,13 @@ export function pickSketch(
       if (d <= curvePx && (!bestCurve || d < bestCurve.distancePx)) bestCurve = { entityId: spline.entityId, kind: 'curve', distancePx: d };
     }
   }
+  for (const text of sketch.texts) for (const contour of text.contours) {
+    const pts = contour.map(project);
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const d = distToPixelSegment(pointer, pts[i]!, pts[i + 1]!);
+      if (d <= curvePx && (!bestCurve || d < bestCurve.distancePx)) bestCurve = { entityId: text.entityId, kind: 'curve', distancePx: d };
+    }
+  }
   return bestCurve;
 }
 

@@ -6,7 +6,7 @@
  * dev host stores coordinates directly, and the later solver mission will
  * feed solved coordinates through the same shape.
  */
-import { SKETCH_ORIGIN_ID } from '@cad/document';
+import { SKETCH_ORIGIN_ID, textContours } from '@cad/document';
 import type { Id, SketchEntity } from '../model/types';
 import { arcCentreStartEnd, type ArcCurve, type CircleCurve, type Curve, type LineCurve } from './curves';
 import { angleOf, sub, type Vec2 } from './vec2';
@@ -40,6 +40,7 @@ export interface ResolvedCopiedEdge {
   readonly a: Vec2;
   readonly b: Vec2;
 }
+export interface ResolvedText { readonly entityId: Id; readonly contours: readonly (readonly Vec2[])[]; readonly construction: boolean }
 
 export interface ResolvedSketch {
   readonly points: ReadonlyMap<Id, Vec2>;
@@ -56,6 +57,7 @@ export interface ResolvedSketch {
   readonly splines: readonly ResolvedSpline[];
   /** P4. The sketch's copied edges. Like ellipses, they are not in `curves`. */
   readonly copiedEdges: readonly ResolvedCopiedEdge[];
+  readonly texts: readonly ResolvedText[];
   readonly entities: ReadonlyMap<Id, SketchEntity>;
   /** Plain-language problems, such as an entity that references a missing point. */
   readonly problems: readonly string[];
@@ -81,6 +83,7 @@ export function resolveSketch(entities: readonly SketchEntity[], solved?: Readon
   const ellipses: ResolvedEllipse[] = [];
   const splines: ResolvedSpline[] = [];
   const copiedEdges: ResolvedCopiedEdge[] = [];
+  const texts: ResolvedText[] = [];
   for (const e of entities) {
     if (e.kind === 'projectedEdge') {
       const a = points.get(e.start);
@@ -96,6 +99,12 @@ export function resolveSketch(entities: readonly SketchEntity[], solved?: Readon
       const centre = points.get(e.center);
       if (centre) ellipses.push({ entityId: e.id, centre, majorRadius: e.majorRadius, minorRadius: e.minorRadius, rotation: e.rotation, construction: e.construction === true });
       else problems.push(`${e.id} refers to missing point ${e.center}`);
+      continue;
+    }
+    if (e.kind === 'text') {
+      const anchor = points.get(e.anchor);
+      if (anchor) texts.push({ entityId: e.id, contours: textContours(e.value, e.height, e.font, e.rotation, anchor), construction: false });
+      else problems.push(`${e.id} refers to missing point ${e.anchor}`);
       continue;
     }
     if (e.kind === 'spline') {
@@ -136,7 +145,7 @@ export function resolveSketch(entities: readonly SketchEntity[], solved?: Readon
     }
   }
   const curveById = new Map(curves.map((c) => [c.entityId, c] as const));
-  return { points, pointEntities, curves, curveById, ellipses, splines, copiedEdges, entities: byId, problems };
+  return { points, pointEntities, curves, curveById, ellipses, splines, copiedEdges, texts, entities: byId, problems };
 }
 
 /** Angle of a point seen from a centre, in radians. */
@@ -161,6 +170,8 @@ export function pointsOfEntity(entity: SketchEntity): Id[] {
       return [entity.center];
     case 'projectedEdge':
       return [entity.start, entity.end];
+    case 'text':
+      return [entity.anchor];
   }
 }
 

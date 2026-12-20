@@ -165,6 +165,12 @@ export class SketchLayer implements ViewportOverlay {
       const pts = sampleSpline(spline.points);
       for (let i = 0; i + 1 < pts.length; i++) batch.add(pts[i]!, pts[i + 1]!, colour);
     }
+    for (const text of input.sketch.texts) {
+      const colour = this.entityColour(text.entityId, text.construction, input);
+      const emphasised = input.selection.has(text.entityId) || input.hover === text.entityId;
+      const batch = emphasised ? emph : solid;
+      for (const contour of text.contours) for (let i = 0; i + 1 < contour.length; i++) batch.add(contour[i]!, contour[i + 1]!, colour);
+    }
     for (const d of input.dimensions) {
       for (const line of d.lines) {
         for (let i = 0; i + 1 < line.length; i++) dims.add(line[i]!, line[i + 1]!, this.palette.dimension);

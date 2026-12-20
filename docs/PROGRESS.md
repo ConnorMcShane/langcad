@@ -2,17 +2,18 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-## Current handoff (2026-12-20)
+## Current handoff (2026-12-20, 22:06)
 
-This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. Linked copied-edge editing and spline sketching are the current sketch changes on `main`.
+This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. Sketch Text is now the latest sketch change on `main`.
 
 - The current user priority remains usable features first.
 - Everyday sketching is live, including Trim and Offset for ordinary sketch curves. Copying a straight body edge into a sketch is also live.
 - A copied edge is stored as a `projectedEdge` in `extraEntities`; it stays linked to its source `TopoRef`. Trim keeps a source parameter range, and Offset keeps the projected edge as the original side of a standard offset relation. **User decision (2026-12-20): keep copied edges linked to their source through edits.**
 - The latest commits only adjusted the plan board after copy-edges landed. The recent main history includes saving/opening and recovery, STL/STEP export, face sketches, sketch edits, assistant work, and the broader mechanical feature set. See `git log --oneline` for the authoritative merged sequence.
 - Linked Trim and Offset for copied edges are implemented. Offset copies are ordinary sketch lines whose offset relation references the projected edge, so they follow the source. Spline drawing stores an interpolating spline through its picked points, renders and picks it in sketch mode, and feeds the existing solver and profile path. `npm run typecheck` passes; after the restart, `npx playwright test apps/web/e2e/plan-page.spec.ts` passed (6 tests). No spline behavior spec was run. Do not resume agent IDs or branch statuses in the older table below without checking those branches and their commits first; that table reflects a prior phase and is stale.
+- Sketch Text is implemented: click a baseline start, type a single line, press Enter; the Helvetiker glyph outlines render, pick, and feed profile regeneration, and the anchor point can be dragged. Default height is 10 mm, rotation is 0, and only the bundled Helvetiker font is supported. Outline data is generated from the licensed, unmodified font asset and is not stored in project files. Typecheck and `/dev/` verification completed; app restarted and feature pushed to `main`.
 
-Recommended next feature: sketch text with editable placement and real outline generation for profiles and extrusion.
+Recommended next feature: add editable text properties for existing text entities, starting with height, rotation, font selection and value editing. This would let users revise labels without deleting and redrawing them.
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 

@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-20 21:50
+Updated: 2026-12-20 22:06
 
 ## Decisions
 
@@ -41,6 +41,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Date | What landed |
 |---|---|
 | 2026-12-20 21:50 | Live: linked Trim and Offset for copied body edges, and through-points spline drawing in sketches |
+| 2026-12-20 22:06 | Live: sketch text placement, selectable and draggable anchor, Helvetiker outline rendering and profile generation |
 | 2026-12-18 19:40 | Live: copy body edges into a sketch; Everyday sketching (R4) complete except trimming and offsetting copied lines |
 | 2026-12-18 19:05 | Live: automatic constraint suggestions, rounded rectangle, ellipse; Mechanical parts (R5) complete |
 | 2026-12-18 15:38 | Live: thicken, draft, rib and surface; rotate about a sketch line; DXF and SVG import built |
@@ -125,7 +126,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Patterns in a sketch | live | R4 | |
 | Rounded rectangle and ellipse | live | R4 | |
 | Spline | live | R4 | Smooth interpolating curve through picked sketch points |
-| Text | planned | R6 | |
+| Text | live | R4 | Click baseline start, type a single line and press Enter; Helvetiker 10 mm outlines can form profiles and extrusions |
 | DXF and SVG import | built | R6 | Unit-tested; not yet in a browser test |
 | Rotate axis from a line drawn in a sketch | live | R5 | |
 

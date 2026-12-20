@@ -54,11 +54,16 @@ export function findRegions(sketch: ResolvedSketch): SketchRegion[] {
       open.push(rc);
     }
   }
-  const edges = [...open.map(edgeOf).filter((e): e is Edge => e !== null), ...sketch.splines.map(edgeOfSpline).filter((e): e is Edge => e !== null)];
+  const edges = [...open.map(edgeOf).filter((e): e is Edge => e !== null), ...sketch.splines.map(edgeOfSpline).filter((e): e is Edge => e !== null), ...sketch.texts.flatMap(text => text.contours.map((samples, i) => edgeOfText(`${text.entityId}:${i}`, samples)).filter((e): e is Edge => e !== null))];
   for (const component of chainComponents(edges)) {
     loops.push(...simpleLoopsOf(component));
   }
   return nestRegions(loops);
+}
+
+function edgeOfText(entityId: string, samples: readonly Vec2[]): Edge | null {
+  const first = samples[0], last = samples[samples.length - 1];
+  return first && last ? { entityId, from: keyOf(first), to: keyOf(last), fromPoint: first, samples } : null;
 }
 
 function edgeOfSpline(spline: ResolvedSketch['splines'][number]): Edge | null {

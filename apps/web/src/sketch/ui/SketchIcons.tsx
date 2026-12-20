@@ -19,6 +19,7 @@ const PATHS: Record<ToolKind, string> = {
     '<path d="M3 18l6-10 5 6 7-8"/><circle class="sk-pt" cx="3" cy="18" r="1.5"/><circle class="sk-pt" cx="9" cy="8" r="1.5"/><circle class="sk-pt" cx="14" cy="14" r="1.5"/><circle class="sk-pt" cx="21" cy="6" r="1.5"/>',
   spline:
     '<path d="M3 18C7 18 6 6 11 8S16 19 21 6"/><circle class="sk-pt" cx="3" cy="18" r="1.5"/><circle class="sk-pt" cx="9" cy="8" r="1.5"/><circle class="sk-pt" cx="14" cy="14" r="1.5"/><circle class="sk-pt" cx="21" cy="6" r="1.5"/>',
+  text: '<path d="M4 6h16M12 6v13M8 19h8"/><path d="M4 6l2-2 2 2M16 6l2-2 2 2"/>',
   rectangleCorner: '<rect x="4" y="6" width="16" height="12"/><circle class="sk-pt" cx="4" cy="6" r="1.5"/><circle class="sk-pt" cx="20" cy="18" r="1.5"/>',
   rectangleRounded:
     '<path d="M8 5h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z"/><circle class="sk-pt" cx="5" cy="5" r="1.5"/><circle class="sk-pt" cx="19" cy="19" r="1.5"/>',

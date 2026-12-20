@@ -18,6 +18,7 @@ Status key: **shipping** (in the current web build), **planned** (in a worktree 
 | React DOM | 19.3.1 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. | `node_modules/react-dom/LICENSE` |
 | scheduler | 0.28.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. | `node_modules/scheduler/LICENSE` |
 | zustand | 5.1.0 | MIT | Copyright (c) 2019 Paul Henschel | `node_modules/zustand/LICENSE` |
+| Helvetiker regular typeface (Three.js example font data) | Three.js dev example asset, retrieved 2026-12-20 | MgOpen Font License | Copyright @ 2004 by MAGENTA Ltd. All Rights Reserved. | `packages/document/src/sketch/fonts/LICENSE` |
 
 ---
 

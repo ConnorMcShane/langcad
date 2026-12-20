@@ -15,6 +15,7 @@ import { ConstraintTool } from './constraint';
 import { DimensionTool } from './dimension';
 import { LineTool, PointTool } from './point-line';
 import { SplineTool } from './spline-tool';
+import { TextTool } from './text-tool';
 import { ExtendTool } from './extend-tool';
 import { CornerTool } from './corner-tool';
 import { TrimTool } from './trim-tool';
@@ -110,6 +111,7 @@ export const TOOL_CATALOG: readonly ToolInfo[] = [
   { kind: 'line', keywords: ['segment', 'draw', 'edge'], method: 'line', label: 'Line', short: 'Line', key: 'l', shift: false, shortcut: 'L', group: 'line', help: 'Draw connected lines. Each click ends a segment. Enter or double-click finishes.' },
   { kind: 'polyline', keywords: ['chain', 'polyline', 'connected', 'path'], method: 'closed chain', label: 'Closed chain', short: 'Chain', key: 'y', shift: false, shortcut: 'Y', group: 'line', help: 'Draw a chain of lines. It closes when its last line returns to the first point.' },
   { kind: 'spline', keywords: ['curve', 'freeform', 'smooth'], method: 'spline', label: 'Spline', short: 'Spline', key: 's', shift: true, shortcut: 'Shift+S', group: 'line', help: 'Draw a smooth curve through the points you click. Press Enter or double-click to finish.' },
+  { kind: 'text', keywords: ['lettering', 'label', 'engrave', 'font'], method: 'text', label: 'Text', short: 'Text', shift: false, group: 'line', help: 'Click a baseline start, type a single line, then press Enter. Helvetiker outlines are generated for profiles at 10 mm height.' },
   { kind: 'rectangleCorner', keywords: ['box', 'square', 'rect', 'rectangle'], method: 'corner', label: 'Corner rectangle', short: 'Corner', key: 'r', shift: false, shortcut: 'R', group: 'rectangle', help: 'Draw a rectangle from one corner to the opposite corner. Type Width and Height.' },
   { kind: 'rectangleCentre', keywords: ['box', 'square', 'rect', 'rectangle', 'centred'], method: 'centre', label: 'Centre rectangle', short: 'Centre', key: 'r', shift: true, shortcut: 'Shift+R', group: 'rectangle', help: 'Draw a rectangle from its centre. Type Width and Height.' },
   { kind: 'rectangleRounded', keywords: ['rounded', 'rounded rectangle', 'fillet', 'corner radius', 'round corners', 'filleted', 'radius'], method: 'rounded', label: 'Rounded rectangle', short: 'Rounded', key: 'b', shift: true, shortcut: 'Shift+B', group: 'rectangle', help: 'Draw a rectangle with rounded corners. Click two opposite corners, then set one radius for all four by moving the pointer or typing it. Type Width, Height and Radius for exact sizes.' },
@@ -203,6 +205,8 @@ export function createTool(kind: ToolKind, ctx: ToolContext): SketchTool {
       return new LineTool(ctx, true);
     case 'spline':
       return new SplineTool(ctx);
+    case 'text':
+      return new TextTool(ctx);
     case 'rectangleCorner':
       return new CornerRectangleTool(ctx);
     case 'rectangleCentre':

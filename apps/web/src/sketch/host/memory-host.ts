@@ -360,6 +360,8 @@ export function entityRefs(e: SketchEntity): Id[] {
       return [e.center];
     case 'projectedEdge':
       return [e.start, e.end];
+    case 'text':
+      return [e.anchor];
   }
 }
 
