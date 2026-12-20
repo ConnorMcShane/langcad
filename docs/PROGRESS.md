@@ -2,9 +2,9 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-## Current handoff (2026-12-20, 22:56)
+## Current handoff (2026-12-20, 23:01)
 
-This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The assistant now has a confirmed revolve operation from a line-bounded sketch profile.
+This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The assistant can now build regular polygon extrusions, in addition to rectangle/circle extrusion, holes, parameter edits and sketch-line revolve.
 
 - The current user priority remains usable features first.
 - Everyday sketching is live, including Trim and Offset for ordinary sketch curves. Copying a straight body edge into a sketch is also live.
@@ -19,9 +19,11 @@ This snapshot supersedes the older dated notes and mission table below, which we
 - Added `create_extruded_rectangle`: validated width, depth and height inputs produce a stored XY sketch with four points/four connected lines and a new-body blind extrusion. It enters the same real viewport preview and explicit Apply/Discard path as `set_parameter`; the two stored features commit together in one document history transaction. The assistant prompt requires asking for missing dimensions. Web typecheck passed; `/dev/` plan page spec passed (6/6); app restart and push pending.
 - Added `create_extruded_circle`: validated diameter and height create a circle sketch centred on XY and a one-sided new-body extrusion. It uses the same preview and explicit Apply/Discard confirmation, and the sketch plus extrusion commit together in one undoable transaction. The prompt requires asking for missing dimensions. Web typecheck passed; `/dev/` plan page spec passed (6/6); app restarted and pushed to `main`.
 - Added `cut_circular_hole`: inspect_model now reports visible body names and bounded point/circle sketch coordinates. The tool validates a named body, XY centre and diameter, creates a circle sketch, and adds an extrude through-all cut. It uses the same preview/Apply/Discard path; nothing commits until confirmation. Web typecheck and `/dev/` plan page spec passed (6/6); app restarted and pushed to `main`.
-- Added `revolve_sketch_profile`: inspect_model reports sketch line IDs and endpoint coordinates; the tool validates one existing sketch, a profile made from its normal line IDs, an axis line within that profile, and a 1–360° angle. It creates a new-body Revolve feature through the same preview and confirmation path. Web typecheck passed; `/dev/` plan page spec passed (6/6); app restart and push pending.
+- Added `revolve_sketch_profile`: inspect_model reports sketch line IDs and endpoint coordinates; the tool validates one existing sketch, a profile made from its normal line IDs, an axis line within that profile, and a 1–360° angle. It creates a new-body Revolve feature through the same preview and confirmation path. Web typecheck and `/dev/` plan page spec passed (6/6); app restarted and pushed to `main`.
 
-Recommended next feature: let the assistant create an arbitrary closed sketch profile—starting with triangles and polygons—so revolve and extrusion can build more than rectangles and circles.
+Added `create_extruded_polygon`: validates 3–32 sides, circumradius and height, creates a regular editable XY sketch and a blind new-body extrusion in one transaction. The assistant previews both features and waits for Apply or Discard; its prompt asks for missing values instead of guessing. Web typecheck passed; `/dev/` plan page spec passed (6/6). App restarted and pushed to `main` as `d722c2a`.
+
+Recommended next feature: let the assistant create a standalone polygon sketch, then support cutting or revolving that profile. This would reuse sketches across operations instead of only producing extruded new bodies.
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 

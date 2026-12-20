@@ -10,6 +10,7 @@ import { registerInspectModel } from '../cad/inspect-model';
 import { registerSetParameter } from '../cad/set-parameter';
 import { registerCreateExtrudedRectangle } from '../cad/create-extruded-rectangle';
 import { registerCreateExtrudedCircle } from '../cad/create-extruded-circle';
+import { registerCreateExtrudedPolygon } from '../cad/create-extruded-polygon';
 import { registerCutCircularHole } from '../cad/cut-circular-hole';
 import { registerRevolveSketchProfile } from '../cad/revolve-sketch-profile';
 import { createConversationStore, type ConversationStore, type ConversationStoreApi } from './conversation-store';
@@ -21,6 +22,7 @@ registerInspectModel(assistantCadBridge);
 registerSetParameter(assistantCadBridge);
 registerCreateExtrudedRectangle(assistantCadBridge);
 registerCreateExtrudedCircle(assistantCadBridge);
+registerCreateExtrudedPolygon(assistantCadBridge);
 registerCutCircularHole(assistantCadBridge);
 registerRevolveSketchProfile(assistantCadBridge);
 
