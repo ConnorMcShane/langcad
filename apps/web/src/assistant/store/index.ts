@@ -9,6 +9,7 @@ import { CadToolBridge } from '../cad/tool-bridge';
 import { registerInspectModel } from '../cad/inspect-model';
 import { registerSetParameter } from '../cad/set-parameter';
 import { registerCreateExtrudedRectangle } from '../cad/create-extruded-rectangle';
+import { registerCreateExtrudedCircle } from '../cad/create-extruded-circle';
 import { createConversationStore, type ConversationStore, type ConversationStoreApi } from './conversation-store';
 
 let instance: ConversationStoreApi | undefined;
@@ -17,6 +18,7 @@ export const assistantCadBridge = new CadToolBridge(modelling);
 registerInspectModel(assistantCadBridge);
 registerSetParameter(assistantCadBridge);
 registerCreateExtrudedRectangle(assistantCadBridge);
+registerCreateExtrudedCircle(assistantCadBridge);
 
 export function getAssistantStore(): ConversationStoreApi {
   instance ??= createConversationStore({ client: createAssistantClient({ baseUrl: backendBaseUrl() }), toolBridge: assistantCadBridge });

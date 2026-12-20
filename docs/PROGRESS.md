@@ -2,9 +2,9 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-## Current handoff (2026-12-20, 22:45)
+## Current handoff (2026-12-20, 22:47)
 
-This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The assistant's first sketch-to-solid workflow is the latest change on `main`.
+This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The assistant can now build a cylinder as well as a rectangular solid.
 
 - The current user priority remains usable features first.
 - Everyday sketching is live, including Trim and Offset for ordinary sketch curves. Copying a straight body edge into a sketch is also live.
@@ -17,8 +17,9 @@ This snapshot supersedes the older dated notes and mission table below, which we
 - Connected streamed model tool calls to `CadToolBridge` with up to five tool/follow-up rounds. `inspect_model` is registered as a read-only operation and returns a bounded summary of features, sketch entity counts, and parameter expressions. Tool definitions are sent only when the selected model advertises tool support; tool inputs are checked by the registry, and model requests that have no enabled tools are refused without execution. Updated the prompt and scope notes. Cloud model summaries are disclosed in the cloud note. Web typecheck passed; plan-page spec passed (6/6); app restarted and push to `main` is the final step.
 - Added `set_parameter` as the first write tool. It only targets an existing named parameter and runs a real document preview. The assistant turn pauses while the preview is shown in the model and a review card offers Apply or Discard; Apply commits through document history, while Discard returns a refusal tool result to the model. A stopped turn discards its preview. The assistant is instructed not to claim edits until confirmation and to ask rather than guess missing values. Web typecheck passed; the `/dev/` plan-page spec passed (6/6); app restarted and push to `main` is the final step.
 - Added `create_extruded_rectangle`: validated width, depth and height inputs produce a stored XY sketch with four points/four connected lines and a new-body blind extrusion. It enters the same real viewport preview and explicit Apply/Discard path as `set_parameter`; the two stored features commit together in one document history transaction. The assistant prompt requires asking for missing dimensions. Web typecheck passed; `/dev/` plan page spec passed (6/6); app restart and push pending.
+- Added `create_extruded_circle`: validated diameter and height create a circle sketch centred on XY and a one-sided new-body extrusion. It uses the same preview and explicit Apply/Discard confirmation, and the sketch plus extrusion commit together in one undoable transaction. The prompt requires asking for missing dimensions. Web typecheck passed; `/dev/` plan page spec passed (6/6); restart and push pending.
 
-Recommended next feature: expand AI sketch building beyond rectangles, starting with circles and circular extrusions, then add cut and revolve operations through the same preview and confirmation bridge.
+Recommended next feature: let the assistant make a simple cut from a circular sketch, then add revolve so it can build subtractive and rotational shapes through the same preview and confirmation bridge.
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 
