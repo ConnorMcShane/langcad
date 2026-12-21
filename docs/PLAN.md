@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-21 21:30
+Updated: 2026-12-21 20:05
 
 ## Decisions
 
@@ -18,6 +18,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
+| I2 | An SVG import turns its curves and paths into short straight lines (the sample plate gives 304 lines, no arcs). Its rounded corner and arcs are not kept as arcs | Accept for now; Fit arcs and splines to SVG curves | Accept for now | 2026-12-21 |
 
 ## Releases
 
@@ -31,7 +32,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | R3 | Save, open and export | Save and reopen projects, recover after a crash, export STL and STEP for printing | live | 2026-12-16 | 2026-12-18 |
 | R4 | Everyday sketching | Sketch on faces, trim, extend, offset, mirror, sketch fillets, missing dimension types | live | 2026-12-18 | 2026-12-20 |
 | R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | live | 2026-12-20 | 2026-12-23 |
-| R6 | Sweeps, lofts and threads | Sweep, loft, helix, printable threads, rib, draft | planned | 2026-12-23 | 2026-12-28 |
+| R6 | Sweeps, lofts and threads | Sweep, loft, helix, printable threads, rib, draft | live | 2026-12-18 | 2026-12-21 |
 | R7 | AI CAD instruction language | Create, inspect and edit complete models through a bidirectional geometry-operation language | building | 2026-12-28 | 2027-01-02 |
 | R8 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | planned | 2027-01-02 | 2027-01-09 |
 | R9 | Hardening | Print checks, speed, large models, full tests, documentation, licences | planned | 2027-01-09 | 2027-01-14 |
@@ -40,6 +41,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-21 20:05 | Live: DXF and SVG import (browser-tested). R6 sweeps, lofts and threads complete. Issue I2 raised: SVG curves import as short lines |
 | 2026-12-21 21:30 | Removed the per-feature AI write tools (ADR-016); fixed 8 unit tests that broke with Codex's text and spline work; decisions resolved: loop restarts on 5173 without asking, restart by hand after credits run out |
 | 2026-12-21 19:10 | Loop set up: suggest, go, update the plan, push, restart the app, suggest next. Decisions panel holds issues and deviations (I, X, D) |
 | 2026-12-21 18:30 | Sequential working method (no sub-agents). Per-feature AI write tools marked deprecated in favour of the IR (ADR-016, ADR-017) |
@@ -151,7 +153,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Rounded rectangle and ellipse | live | R4 | |
 | Spline | live | R4 | Smooth interpolating curve through picked sketch points |
 | Text | live | R4 | Click baseline start, type a single line and press Enter; select placed text to edit its value, height and rotation |
-| DXF and SVG import | built | R6 | Unit-tested; not yet in a browser test |
+| DXF and SVG import | live | R6 | Browser-tested at 1280 px. SVG curves come in as short lines (see I2) |
 | Rotate axis from a line drawn in a sketch | live | R5 | |
 
 ### Dimensions and constraints
@@ -222,7 +224,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 3MF export | live | R5 | |
 | STEP and STL import | live | R5 | |
 | GLB and OBJ export | built | R9 | |
-| Stored format for the remaining tools (P8-00) | built | R6 | Contract only: step kinds, sketch entities and DXF and SVG source (ADR-015). No buttons or geometry yet |
+| Stored format for the remaining tools (P8-00) | live | R6 | Contract for the step kinds, sketch entities and DXF and SVG source (ADR-015). The step kinds it defines are live |
 | Version history | planned | R9 | |
 
 ### AI assistant
