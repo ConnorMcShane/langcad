@@ -14,6 +14,8 @@ The language describes stable geometric constructions and operations, parameters
 
 **User refinement (2026-12-21):** prefer a geometry-first, kernel-facing operation vocabulary over traditional feature-tree intent. The assistant may inspect rendered geometry and structured model measurements and revise its IR draft to improve the result. This does not authorize arbitrary raw OCCT calls: operation semantics remain stable and versioned, and the UI reports editability/fidelity limits. Visual inspection supplements geometry data; it does not prove dimensions or dependencies.
 
+**Contract draft (2026-12-21):** `architecture/CAD_GEOMETRY_IR_V1_DRAFT.md` recommends a separate headless DAG executor over the current `GeometryKernel` and solver contracts. Whether those contracts cover the first portable operation set is gated by the round-trip prototype; the app's `ModelDocument` feature union must not constrain the IR vocabulary.
+
 ## ADR-001: planegcs is the sketch solver
 
 **Date:** 2026-12-14. **Status:** accepted.

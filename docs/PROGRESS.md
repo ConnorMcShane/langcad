@@ -2,9 +2,9 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-## Current handoff (2026-12-21, 12:55)
+## Current handoff (2026-12-21, 13:04)
 
-This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The user has clarified and accepted a bidirectional, application-independent parametric geometry operation graph (CAD IR) as canonical persisted model. It supports complete create, reverse serialization, AI edits and UI edits through the same graph. The vocabulary should be geometry-first and kernel-facing, with stable semantics rather than raw OCCT calls or a mirror of the app feature tree. The AI may inspect draft renders plus structured geometry measurements and adjust the program before user confirmation. The current native document becomes derived runtime state/cache. Major current-state paths are mapped in `docs/architecture/AI_CAD_CURRENT_STATE_AUDIT.md`; see ADR-016 and `docs/architecture/AI_CAD_INSTRUCTION_SYSTEM.md`.
+This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The current-state audit is in `docs/architecture/AI_CAD_CURRENT_STATE_AUDIT.md`; the v1 language/executor contract draft is in `docs/architecture/CAD_GEOMETRY_IR_V1_DRAFT.md`. User direction: a bidirectional, application-independent geometry-operation graph is the canonical persisted model; it is geometry-first/kernel-facing, not raw OCCT and not an app feature-tree mirror. Create/inspect/edit/manual UI changes all use the same graph. The model can inspect draft renders and structured measurements and revise before confirmation. The existing native document becomes derived runtime state/cache. See ADR-016 and `docs/architecture/AI_CAD_INSTRUCTION_SYSTEM.md`.
 
 - The current user priority remains usable features first.
 - Everyday sketching is live, including Trim and Offset for ordinary sketch curves. Copying a straight body edge into a sketch is also live.
@@ -27,7 +27,7 @@ Audit findings: current project persistence, undo/redo, UI edit commands and AI 
 
 This is a documentation/architecture audit only; IR implementation has not started. `git diff --check` passed; the app was restarted and `/dev/` responded successfully. No tests were run for this docs-only step.
 
-Next: settle the open language-contract points in the design (operation semantics and portability, whether `Regenerator` can be a derived executor, source maps/references, project migration and IR-backed sketch/undo transactions). Then prototype a plate with holes plus one manual and one AI edit, verifying serialization back to equivalent IR through the existing OCCT backend.
+Next: build the gated plate-with-two-holes round-trip prototype from the v1 draft. Test graph execution through the existing kernel contract, stable source maps, IR save/reopen, a UI parameter edit and an AI graph edit, plus render/measurement feedback. Do not begin broad UI/persistence migration until this proves the executor and round-trip boundary.
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 

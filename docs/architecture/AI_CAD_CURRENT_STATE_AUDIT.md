@@ -101,12 +101,12 @@ These parts are reusable concepts/services, not evidence that the current `Docum
 6. **Preview is a proven interaction, not yet a language transaction.** Candidate IR needs base-content revision checks and isolation. Only Apply should replace the saved canonical graph.
 7. **The model cannot yet inspect what it creates visually or metrically.** Add rendering and kernel-property evidence to an observe/adjust loop, with a clear distinction between verified geometry and model judgement.
 
-## Phase 0 exit checklist
+## Phase 0 status and prototype gates
 
-This audit maps the major paths and boundaries. Before implementation, the language contract still needs decisions on:
+The major paths and boundaries are mapped. The proposed operation vocabulary, executor split, persistence, edit protocol and round-trip levels are drafted in [`CAD_GEOMETRY_IR_V1_DRAFT.md`](CAD_GEOMETRY_IR_V1_DRAFT.md). They are design candidates, not implementation evidence. The prototype still needs to answer:
 
-- portable node/operation vocabulary and versioning;
-- whether current `Regenerator` can be a derived executor or a new graph executor is needed;
+- which operations in the proposed vocabulary can be expressed directly by the current kernel/solver contracts and which contracts need extension;
+- whether a separate graph executor can serve the viewport/selection UI without a hidden `ModelDocument` authority;
 - graph IDs, geometry source maps, topology selector semantics and operation result identity;
 - which UI/presentation state belongs in the persisted model;
 - how full IR and lossless partitions are delivered to model contexts;

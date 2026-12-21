@@ -2,7 +2,7 @@
 
 **Status:** provisional until the Phase 0 proofs of concept pass (P0-10, P0-23, P0-25, P0-27). Reasons for each choice are in `DECISIONS.md`.
 
-**AI CAD target direction:** the canonical, persistent model is a bidirectional application-independent parametric geometry operation graph. The current native document becomes derived runtime representation/cache. See the [reviewed design](architecture/AI_CAD_INSTRUCTION_SYSTEM.md) and [current-state audit](architecture/AI_CAD_CURRENT_STATE_AUDIT.md). This target is not implemented; package descriptions below document today's architecture.
+**AI CAD target direction:** the canonical, persistent model is a bidirectional application-independent parametric geometry operation graph. The current native document becomes derived runtime representation/cache. See the [reviewed design](architecture/AI_CAD_INSTRUCTION_SYSTEM.md), [v1 contract draft](architecture/CAD_GEOMETRY_IR_V1_DRAFT.md) and [current-state audit](architecture/AI_CAD_CURRENT_STATE_AUDIT.md). This target is not implemented; package descriptions below document today's architecture.
 
 ## Packages
 

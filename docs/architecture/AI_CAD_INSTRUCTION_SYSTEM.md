@@ -1,9 +1,11 @@
 # Bidirectional AI CAD modelling language
 
-**Status:** architecture direction accepted; language contract and implementation are not yet approved or started.
+**Status:** architecture direction accepted; the v1 contract is drafted for prototype review; implementation has not started.
 **Updated:** 2026-12-21.
 
 This design supersedes the earlier proposal in this repository where the native CAD document was authoritative and an IR was only a transient instruction/patch format. The intended architecture is a bidirectional, application-independent parametric geometry language. Its complete graph is the canonical persisted model. The application compiles it for editing and display, serializes models back into it, and routes manual edits through it.
+
+The current v1 contract draft, including an example graph and prototype gates, is [`CAD_GEOMETRY_IR_V1_DRAFT.md`](CAD_GEOMETRY_IR_V1_DRAFT.md). This document remains the overall architecture and migration plan.
 
 ## Goal and boundary
 
