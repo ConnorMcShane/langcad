@@ -124,7 +124,8 @@ test('the trimmed union keeps its meeting ends joined, and a size set after the 
   // Hand check: A' spans 50 mm wide and 40 mm high, B spans 40 by 40, and they overlap over x from -10 to rightX and y from
   // -10 to 20, a 30 mm height. Union = 2000 + 1600 - (rightX + 10) * 30 mm2, and the extrude is 10 mm deep.
   const expected = 10 * (2000 + 1600 - (rightX + 10) * 30);
-  await expect.poll(() => page.evaluate(() => Object.values((window as unknown as LocalWindow).__sketchStudio.bodies())[0]?.volume ?? 0)).toBeCloseTo(expected, 0);
+  // The rebuild can take longer than the default 5 s when the whole suite runs in parallel: wait up to 30 s for it.
+  await expect.poll(() => page.evaluate(() => Object.values((window as unknown as LocalWindow).__sketchStudio.bodies())[0]?.volume ?? 0), { timeout: 30_000 }).toBeCloseTo(expected, 0);
   const volume = await page.evaluate(() => Object.values((window as unknown as LocalWindow).__sketchStudio.bodies())[0]!.volume);
   expect(Math.abs(volume - expected) / expected).toBeLessThan(0.001);
   expect(Object.keys(await page.evaluate(() => (window as unknown as LocalWindow).__sketchStudio.bodies()))).toHaveLength(1);
@@ -209,7 +210,8 @@ test('an extended square, then one side sized to 50 mm, still extrudes with its 
   await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
   // Hand check: the extended square is 40 mm high, and its bottom side sized to 50 mm makes it 50 mm wide. Volume = 50 * 40 * 10 mm3.
   const expected = 50 * 40 * 10;
-  await expect.poll(() => page.evaluate(() => Object.values((window as unknown as LocalWindow).__sketchStudio.bodies())[0]?.volume ?? 0)).toBeCloseTo(expected, 0);
+  // The rebuild can take longer than the default 5 s when the whole suite runs in parallel: wait up to 30 s for it.
+  await expect.poll(() => page.evaluate(() => Object.values((window as unknown as LocalWindow).__sketchStudio.bodies())[0]?.volume ?? 0), { timeout: 30_000 }).toBeCloseTo(expected, 0);
   const volume = await page.evaluate(() => Object.values((window as unknown as LocalWindow).__sketchStudio.bodies())[0]!.volume);
   expect(Math.abs(volume - expected) / expected).toBeLessThan(0.001);
   expect(Object.keys(await page.evaluate(() => (window as unknown as LocalWindow).__sketchStudio.bodies()))).toHaveLength(1);

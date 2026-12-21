@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-22 00:20
+Updated: 2026-12-22 01:00
 
 ## Decisions
 
@@ -40,6 +40,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-22 01:00 | Test fix: the trim-join browser check waits up to 30 s for the rebuilt volume under parallel load (the assertion is unchanged) |
 | 2026-12-22 00:20 | R7 IR-first: an applied IR change is saved straight away, so the file matches the model shown |
 | 2026-12-21 23:50 | R7 third slice: the IR wins on open where it can be promoted; the change is unsaved until saved. Fixed a false warning from the model id |
 | 2026-12-21 23:10 | R7 second slice: opening a project checks its stored IR text against the rebuilt model and warns when they differ. Importing a file keeps its IR text |
