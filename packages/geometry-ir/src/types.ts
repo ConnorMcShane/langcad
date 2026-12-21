@@ -67,6 +67,8 @@ export interface ProfileExtrusionNode {
   readonly profile: PlanarProfile;
   readonly distance: NumericInput;
   readonly direction: Vec3;
+  /** Optional override for a circular outer profile, so radius remains an editable graph value. */
+  readonly radius?: NumericInput;
 }
 
 export type GeometryNode = ParameterNode | RectangularPrismNode | CylinderNode | TranslateNode | SubtractNode | ProfileExtrusionNode;

@@ -64,15 +64,31 @@ export function serializeCurrentModelToIr(state: ModellingState): CadGeometryPro
     const profileNodeId = `native:${feature.id}:profile-extrude`;
     const depthParameterId = `native-depth:${feature.id}`;
     const depth: ParameterNode = { id: depthParameterId, kind: 'parameter', name: `${feature.name} depth`, dimension: 'length', value: evaluatedLength(feature.extent.distance.expr, doc, state) };
+    const nativeProfile = solvedProfile(feature, state.sketches);
+    let radiusNode: ParameterNode | undefined;
+    let radiusInput: ProfileExtrusionNode['radius'];
+    if (nativeProfile.outer.kind === 'circle' && feature.profiles[0]!.outer.length === 1) {
+      const circleId = feature.profiles[0]!.outer[0]!;
+      const sketchFeature = doc.features.find((candidate): candidate is SketchFeature => candidate.kind === 'sketch' && candidate.id === feature.profiles[0]!.sketchId);
+      const circleConstraint = sketchFeature?.constraints.find((constraint) => (constraint.constraint.kind === 'radius' || constraint.constraint.kind === 'diameter') && constraint.constraint.entity === circleId);
+      const profileUseCount = doc.features.filter((candidate) => candidate.kind === 'extrude' && candidate.profiles.some((profileRef) => profileRef.sketchId === sketchFeature?.id && profileRef.outer.includes(circleId))).length;
+      if (circleConstraint && profileUseCount === 1 && (circleConstraint.constraint.kind === 'radius' || circleConstraint.constraint.kind === 'diameter')) {
+        const radius = evaluatedLength(circleConstraint.constraint.value.expr, doc, state) / (circleConstraint.constraint.kind === 'diameter' ? 2 : 1);
+        const radiusId = `native-radius:${feature.id}`;
+        radiusNode = { id: radiusId, kind: 'parameter', name: `${feature.name} profile radius`, dimension: 'length', value: radius };
+        radiusInput = { kind: 'parameter', node: radiusId };
+      }
+    }
     const profile: ProfileExtrusionNode = {
       id: profileNodeId,
       kind: 'operation',
       op: 'solid.extrude_profile',
-      profile: solvedProfile(feature, state.sketches),
+      profile: nativeProfile,
       distance: { kind: 'parameter', node: depthParameterId },
       direction: feature.direction.flip ? sketchFrameDirection(state, feature.profiles[0]!.sketchId, -1) : sketchFrameDirection(state, feature.profiles[0]!.sketchId, 1),
+      ...(radiusInput ? { radius: radiusInput } : {}),
     };
-    nodes.push(depth, profile);
+    nodes.push(depth, ...(radiusNode ? [radiusNode] : []), profile);
     if (feature.operation === 'newBody') bodies.set(feature.id, profileNodeId);
     else {
       const target = feature.target ? bodies.get(feature.target) : undefined;

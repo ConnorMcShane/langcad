@@ -538,3 +538,5 @@ kbd {
 .ir-preview-actions button { border: 1px solid #c96f31; border-radius: 5px; padding: 6px 9px; color: #fff; background: #a94f1b; cursor: pointer; }
 .ir-preview-actions button:disabled { opacity: 0.55; cursor: default; }
 .ir-preview-actions span { color: var(--text-muted, #aeb4be); font-size: 11px; }
+.ir-preview-add-cut { margin: 8px 0 4px; border: 1px solid var(--border-strong, #5d6470); border-radius: 5px; padding: 6px 9px; color: var(--text, #eef0f3); background: var(--surface-raised, #2a3038); cursor: pointer; }
+.ir-preview-add-cut:disabled { opacity: 0.55; cursor: default; }
