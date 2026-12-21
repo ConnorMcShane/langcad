@@ -161,7 +161,7 @@ The model does not manipulate an unbounded raw kernel API. Capability discovery 
 
 ### Phase 0 — audit and language contract
 
-Map all current native document writers, UI edit paths, preview/history/persistence, AI tools, serializer-relevant identities and kernel operations. Existing kernel/brepjs research is in `docs/RESEARCH/GEOMETRY_KERNEL_COMPARISON.md`, `docs/RESEARCH/notes/P0-03-brepjs.md` and ADR-002; do not repeat it absent new evidence. Define graph vocabulary, canonicalization, fidelity classes, ID mapping, asset format, UI transaction contract and migration policy.
+The major current paths are mapped in [`AI_CAD_CURRENT_STATE_AUDIT.md`](AI_CAD_CURRENT_STATE_AUDIT.md); complete its listed unresolved design points. Existing kernel/brepjs research is in `docs/RESEARCH/GEOMETRY_KERNEL_COMPARISON.md`, `docs/RESEARCH/notes/P0-03-brepjs.md` and ADR-002; do not repeat it absent new evidence. Define graph vocabulary, canonicalization, fidelity classes, ID mapping, asset format, UI transaction contract and migration policy.
 
 **Exit:** architecture map and language v1 design are reviewed; each existing project/edit path has a disposition; a parametric example and STEP asset can be represented without app feature names.
 

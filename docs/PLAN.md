@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-21 12:24
+Updated: 2026-12-21 12:55
 
 ## Decisions
 
@@ -32,7 +32,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | R4 | Everyday sketching | Sketch on faces, trim, extend, offset, mirror, sketch fillets, missing dimension types | live | 2026-12-18 | 2026-12-20 |
 | R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | live | 2026-12-20 | 2026-12-23 |
 | R6 | Sweeps, lofts and threads | Sweep, loft, helix, printable threads, rib, draft | planned | 2026-12-23 | 2026-12-28 |
-| R7 | AI CAD instruction language | Describe, build and edit complex parametric models through a validated, inspectable instruction program | building | 2026-12-28 | 2027-01-02 |
+| R7 | AI CAD instruction language | Create, inspect and edit complete models through a bidirectional geometry-operation language | building | 2026-12-28 | 2027-01-02 |
 | R8 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | planned | 2027-01-02 | 2027-01-09 |
 | R9 | Hardening | Print checks, speed, large models, full tests, documentation, licences | planned | 2027-01-09 | 2027-01-14 |
 
@@ -55,6 +55,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-21 12:01 | Reviewed AI instruction-system design added: typed IR compiled into native features, revision-aware patches, capability discovery and staged legacy-tool migration |
 | 2026-12-21 12:18 | Architecture revised: persistent bidirectional geometry-operation IR is canonical; compiler and serializer connect it to derived app model and manual UI edits |
 | 2026-12-21 12:24 | User preference refined: geometry-first, kernel-facing language; AI checks draft geometry with renders and structured measurements, then can revise before confirmation |
+| 2026-12-21 12:55 | Phase 0 current-state audit recorded: document persistence/history, UI and sketch edits, AI tools, preview and kernel paths mapped against canonical-IR target |
 | 2026-12-18 19:40 | Live: copy body edges into a sketch; Everyday sketching (R4) complete except trimming and offsetting copied lines |
 | 2026-12-18 19:05 | Live: automatic constraint suggestions, rounded rectangle, ellipse; Mechanical parts (R5) complete |
 | 2026-12-18 15:38 | Live: thicken, draft, rib and surface; rotate about a sketch line; DXF and SVG import built |
@@ -228,7 +229,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | AI builds an extruded polygon | live | R7 | Regular 3–32-sided XY profile; circumradius and height in mm; preview plus explicit confirmation |
 | AI cuts a circular through-hole | live | R7 | Named target body and centre/diameter in mm; creates a linked sketch and through-all cut; preview plus explicit confirmation |
 | AI revolves a sketch profile | live | R7 | Existing closed line profile, sketch-line axis and 1–360° angle; creates a new body after preview confirmation |
-| AI CAD architecture and operation audit | planned | R7 | Map existing assistant tools to native document operations and maturity; kernel/brepjs comparison is already documented in ADR-002 and `RESEARCH/` |
+| AI CAD architecture and operation audit | built | R7 | Major current persistence, history, UI/sketch edit, AI, preview and kernel paths mapped in `architecture/AI_CAD_CURRENT_STATE_AUDIT.md`; kernel/brepjs study already exists |
 | Bidirectional CAD language contract | planned | R7 | Application-independent parametric geometry operation graph; distinct from raw OCCT API and current feature-tree records |
 | Canonical IR persistence and revision history | planned | R7 | IR is the single source of truth; save, undo/redo and project migration operate on IR; compiled model is rebuildable |
 | IR compiler and reverse serializer | planned | R7 | Compile to OCCT-backed runtime model and serialize supported current models back; stable IDs and declared fidelity guarantees |
