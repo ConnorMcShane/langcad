@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-21 12:18
+Updated: 2026-12-21 12:24
 
 ## Decisions
 
@@ -54,6 +54,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-20 23:06 | Direction: shift AI CAD from a growing set of shape-specific tools to an editable, validated instruction language; keep current tools during migration |
 | 2026-12-21 12:01 | Reviewed AI instruction-system design added: typed IR compiled into native features, revision-aware patches, capability discovery and staged legacy-tool migration |
 | 2026-12-21 12:18 | Architecture revised: persistent bidirectional geometry-operation IR is canonical; compiler and serializer connect it to derived app model and manual UI edits |
+| 2026-12-21 12:24 | User preference refined: geometry-first, kernel-facing language; AI checks draft geometry with renders and structured measurements, then can revise before confirmation |
 | 2026-12-18 19:40 | Live: copy body edges into a sketch; Everyday sketching (R4) complete except trimming and offsetting copied lines |
 | 2026-12-18 19:05 | Live: automatic constraint suggestions, rounded rectangle, ellipse; Mechanical parts (R5) complete |
 | 2026-12-18 15:38 | Live: thicken, draft, rib and surface; rotate about a sketch line; DXF and SVG import built |
@@ -233,7 +234,8 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | IR compiler and reverse serializer | planned | R7 | Compile to OCCT-backed runtime model and serialize supported current models back; stable IDs and declared fidelity guarantees |
 | UI edits update canonical IR | planned | R7 | All manual edits, including drag/constraint/property edits, become IR transactions before recompilation |
 | AI creates, inspects and edits complete models | planned | R7 | Full IR or lossless revision-bound partitions; model edits same language; no shape-specific modeling tools as primary interface |
-| Geometry capability and portability registry | planned | R7 | Stable language operation semantics, backend support/limits and examples; exclude raw OCCT types and defaults |
+| Geometry capability and portability registry | planned | R7 | Broad kernel-backed geometry operations with stable language semantics, backend support/limits and examples; exclude raw OCCT types and defaults |
+| AI build/inspect/adjust loop | planned | R7 | Compile isolated IR draft, return diagnostics, measurements and multi-view render, allow bounded model revisions before user confirmation |
 | Existing AI CAD tool bridge | built | R7 | Current feature-specific tools preview and confirm native document changes; transitional only and conflicts with target single-source architecture |
 | Legacy project migration and opaque B-rep support | planned | R7 | Migrate existing native projects; retain unrecognised/imported geometry as explicit, provenance-bearing lower-level assets |
 | Round-trip, edit and geometry benchmark | planned | R7 | Test IR→model→IR, model→IR, manual edits, imported STEP, ambiguous topology and parametric editability |

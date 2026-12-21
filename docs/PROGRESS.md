@@ -2,9 +2,9 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-## Current handoff (2026-12-21, 12:18)
+## Current handoff (2026-12-21, 12:24)
 
-This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The user has clarified and accepted a different AI architecture: a bidirectional, application-independent parametric geometry operation graph (CAD IR) is the canonical persisted model. It must support complete create, reverse serialization for inspection, AI edits and UI edits through the same graph. The current native document model becomes compiled runtime state/cache, not a second source of truth. See ADR-016 and `docs/architecture/AI_CAD_INSTRUCTION_SYSTEM.md`.
+This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The user has clarified and accepted a bidirectional, application-independent parametric geometry operation graph (CAD IR) as canonical persisted model. It supports complete create, reverse serialization, AI edits and UI edits through the same graph. The vocabulary should be geometry-first and kernel-facing, with stable semantics rather than raw OCCT calls or a mirror of the app feature tree. The AI may inspect draft renders plus structured geometry measurements and adjust the program before user confirmation. The current native document becomes derived runtime state/cache. See ADR-016 and `docs/architecture/AI_CAD_INSTRUCTION_SYSTEM.md`.
 
 - The current user priority remains usable features first.
 - Everyday sketching is live, including Trim and Offset for ordinary sketch curves. Copying a straight body edge into a sketch is also live.
@@ -23,7 +23,7 @@ This snapshot supersedes the older dated notes and mission table below, which we
 
 Added `create_extruded_polygon`: validates 3–32 sides, circumradius and height, creates a regular editable XY sketch and a blind new-body extrusion in one transaction. The assistant previews both features and waits for Apply or Discard; its prompt asks for missing values instead of guessing. Web typecheck passed; `/dev/` plan page spec passed (6/6). App restarted and pushed to `main` as `091095c`.
 
-Architecture review: current project persistence, undo/redo, UI edit commands, AI bridge and serializer path all assume native `ModelDocument` authority and therefore conflict. The IR must not just reproduce app feature records: define stable geometric/parametric graph semantics above raw OCCT bindings and below app-specific feature names. `occt-wasm` remains the initial backend; prior kernel/brepjs research and ADR-002 already cover that choice. Imported B-rep uses an opaque content-addressed asset with provenance when intent is unknown. Round-trip promises distinguish canonical IR, legacy native docs and imported geometry; do not invent history or guess ambiguous topology.
+Architecture review: current project persistence, undo/redo, UI edit commands and AI bridge assume native `ModelDocument` authority and conflict. `occt-wasm` remains the initial backend; prior kernel/brepjs research and ADR-002 cover that choice. Imported B-rep uses an opaque content-addressed asset with provenance when intent is unknown. Round-trip promises distinguish canonical IR, legacy native docs and imported geometry; do not invent history or guess ambiguous topology. Geometry-first authoring can lose feature intent; preserve parameters, dependencies and constraints where useful, and measure editability separately from visual correctness.
 
 This is a documentation/architecture update only; implementation has not started. `git diff --check` passed. The app has been restarted; confirm `/dev/` responds before push.
 

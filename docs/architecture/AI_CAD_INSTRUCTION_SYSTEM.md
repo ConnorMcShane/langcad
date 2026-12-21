@@ -51,22 +51,32 @@ The portable core should define semantics for:
 
 This is a graph of mathematical and geometric operations, not a forced sketch → feature → body UI tree. A sketch-like construction may be a frame plus curves and constraints; an extrusion consumes a region/wire value. Named groups and semantic annotations can retain useful intent (for example, a mounting hole) without making the core depend on this application's feature classes.
 
-### Not raw OCCT calls
+### Kernel-facing, but not raw OCCT calls
 
-Do not expose C++ class names, handles, numeric enums, internal topology indices, build-specific defaults or overloads. Define portable units, coordinate conventions, argument meaning, precision policy, failure semantics and operation versioning. The OCCT adapter lowers those semantics to `occt-wasm`; a future kernel backend can implement the same contract. Backend metadata states supported operations and limits.
+The language should be closer to kernel geometry operations than to this app's feature tree. The model should be able to compose the broad geometric constructions and B-rep operations the backend exposes, subject to the language's stable capability catalog. Do not expose C++ class names, handles, numeric enums, internal topology indices, build-specific defaults or overloads. Define portable units, coordinate conventions, argument meaning, precision policy, failure semantics and operation versioning. The OCCT adapter lowers those semantics to `occt-wasm`; a future kernel backend can implement the same contract. Backend metadata states supported operations and limits.
 
-An operation can be kernel-level in that it maps to a geometric construction/B-rep operation, while remaining more stable and meaningful than a raw OCCT call. Keep unstable algorithm knobs out of the common language; version backend-specific extensions and mark them nonportable.
+This preserves directness without binding the model to one library's unstable API. Stable operations should cover kernel capabilities, not only the small set of traditional CAD features currently in the app. Keep unstable algorithm knobs out of the portable core; version backend-specific extensions and mark them nonportable. Do not claim support for a kernel operation until the app adapter exposes it and its behavior is verified.
 
-### Critical challenge: geometry does not automatically preserve intent
+### Geometry-first authoring and model-driven checking
 
-A graph of booleans and transforms can produce accurate geometry but still be difficult to edit meaningfully. Subtracting a cylinder from a plate creates a hole-shaped result, but may not express that it is a mounting hole with a named diameter and offset. A serialized B-rep contains even less construction intent. Therefore:
+A geometry-first language may lose conventional feature intent. The user prefers to let the model inspect what it actually built—through rendered views and model data—and adjust the program when the result does not match the intended design. Support that as an explicit build/inspect/adjust loop:
+
+1. Compile the current IR draft in isolation.
+2. Return errors, warnings and structured measurements (validity, body count, bounds, volume, surface/curve kinds, dimensions, selected references and changed nodes).
+3. Return a consistent multi-view render and allow the model to inspect it.
+4. Let the model revise the IR using that evidence, then repeat within a bounded budget.
+5. Show the final geometry and change report to the user; commit the IR only after confirmation.
+
+Visual checking is useful but cannot prove hidden dimensions, constraints, dependency quality or exact geometry. The model should compare the render with structured CAD measurements and the requested dimensions. Tests must separately score geometry and parametric editability.
+
+To retain useful editability without making traditional feature names the core language:
 
 - Keep parameters and expressions as first-class nodes with dimensions and dependencies.
 - Keep geometric constraints and construction relations as first-class graph relations.
 - Give every node/entity a stable identity and every operation explicit inputs/outputs.
-- Permit portable semantic annotations/roles without making them necessary to interpret geometry.
-- Add a meaningful intent operator only when it has portable semantics and a clear geometric lowering; do not copy the app's `HoleFeature` or `ExtrudeFeature` record into the language.
-- Benchmark edit quality as well as geometry. A language that compiles but turns every edit into opaque B-rep replacement has failed the goal.
+- Permit semantic annotations and optional named reusable subgraphs, but do not require a traditional `HoleFeature`/`ExtrudeFeature` tree.
+- Keep editable inputs/operation dependencies alongside the resulting B-rep. Use opaque geometry only when the source really is opaque (such as arbitrary imported geometry) or when an operation cannot be serialized more deeply.
+- Let the model choose between geometry-level operations and semantic annotations as needed. It may inspect and adjust, but the application must still report the representation's editability limits honestly.
 
 The exact vocabulary is open. Test it against parametric models and imported geometry before freezing it.
 
@@ -138,9 +148,9 @@ For generated models, measure geometric equivalence (validity, bodies, volume/bo
 
 ## AI create, inspect and edit
 
-- **Create:** provide the language contract and relevant capabilities; receive a complete program. Validate, compile and preview; commit the canonical IR revision only on Apply.
+- **Create:** provide the language contract and relevant kernel-backed capabilities; receive a complete program. Validate and compile to an isolated draft, provide measurements and renders, allow bounded inspect/adjust iterations, then commit the canonical IR revision only on Apply.
 - **Inspect:** serialize and provide complete IR when within context limits. For large models, provide a lossless manifest and deterministic chunks with stable references. Never claim the assistant saw the complete model when it received only a summary.
-- **Edit:** provide current complete IR (or its lossless partitioned view) and base content hash. The model returns a full revised IR or typed delta against that graph. Both canonicalize to a complete new IR revision before compilation. A delta is a transport optimization, not a separate modeling language.
+- **Edit:** provide current complete IR (or its lossless partitioned view) and base content hash. The model returns a full revised IR or typed delta against that graph. Both canonicalize to a complete new IR revision before compilation; the model can inspect draft renders/measurements and revise again. A delta is a transport optimization, not a separate modeling language.
 - **Manual edit:** serialize UI operation into the same IR node/edge/parameter edits, then compile. Users need not see IR syntax for ordinary CAD use.
 - **Confirm:** preview derived geometry and actual affected graph/backend outputs; commit only the canonical IR revision after explicit Apply.
 - **Correct:** return structured compiler/solver/kernel errors for bounded retries. The application, not the LLM, decides validity.
@@ -159,7 +169,7 @@ Map all current native document writers, UI edit paths, preview/history/persiste
 
 After Phase 0, validate/serialize a graph of parameters, frames, curves, constraints, closed regions, primitive/transform, boolean cut and imported opaque geometry. Compile a plate with holes to the current OCCT backend and serialize it back. Test whether the graph retains useful parametric intent and whether current document/runtime APIs can serve as derived backend.
 
-**Exit:** deterministic canonicalization; IR → OCCT → IR preserves graph semantics and IDs; UI can inspect/select generated geometry through source maps; invalid input fails safely; projects persist IR.
+**Exit:** deterministic canonicalization; IR → OCCT → IR preserves graph semantics and IDs; UI can inspect/select generated geometry through source maps; invalid input fails safely; model can inspect structured geometry and multi-view preview then adjust the draft; projects persist IR.
 
 ### Phase 2 — bidirectional edit transaction
 
@@ -183,7 +193,7 @@ Image-to-CAD, inferred feature reconstruction, large external datasets and fine-
 
 ## Risks and open questions
 
-- A portable graph can preserve geometry but lose high-level design intent. Validate vocabulary against targeted edits, not just solid generation.
+- Geometry-first models may be visually convincing but weakly parametric. The observe/adjust loop can help shape correctness, but cannot substitute for parameter, dependency and editability checks.
 - Canonical IR persistence changes saves, history, preview and every manual edit path. This is larger than adding an AI compiler; plan explicit migration from existing projects.
 - Current UI may deeply rely on ordered feature-tree semantics. Determine which controls can become graph views/adapters and which need redesign.
 - The existing `ModelDocument` may be unable to lower some graph operations without loss. Verify scope; a derived runtime representation is allowed to evolve and must not constrain the language back to the current feature union.

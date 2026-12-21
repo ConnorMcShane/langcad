@@ -12,6 +12,8 @@ The language describes stable geometric constructions and operations, parameters
 
 **Open before implementation:** exact operation vocabulary and abstraction level; IR-to-geometry identity/source maps; IR history and project migration; serializer fidelity classes; how the existing document/runtime and UI become derived adapters; and how graph edits preserve parametric intent. These belong to Phase 0 in `architecture/AI_CAD_INSTRUCTION_SYSTEM.md`.
 
+**User refinement (2026-12-21):** prefer a geometry-first, kernel-facing operation vocabulary over traditional feature-tree intent. The assistant may inspect rendered geometry and structured model measurements and revise its IR draft to improve the result. This does not authorize arbitrary raw OCCT calls: operation semantics remain stable and versioned, and the UI reports editability/fidelity limits. Visual inspection supplements geometry data; it does not prove dimensions or dependencies.
+
 ## ADR-001: planegcs is the sketch solver
 
 **Date:** 2026-12-14. **Status:** accepted.
