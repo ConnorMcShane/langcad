@@ -1,5 +1,5 @@
 import { evaluateSource, type Feature, type ModelDocument, type SketchFeature } from '@cad/document';
-import { GEOMETRY_IR_FORMAT, GEOMETRY_IR_VERSION, type CadGeometryProgram, type GeometryNode, type ProfileExtrusionNode } from '@cad/geometry-ir';
+import { GEOMETRY_IR_FORMAT, GEOMETRY_IR_VERSION, type CadGeometryProgram, type GeometryNode, type ParameterNode, type ProfileExtrusionNode } from '@cad/geometry-ir';
 import type { PlanarProfile, ProfileLoop } from '@cad/kernel';
 import type { ModellingState } from './modelling-controller';
 import type { SketchOutput } from '@cad/document';
@@ -62,15 +62,17 @@ export function serializeCurrentModelToIr(state: ModellingState): CadGeometryPro
     const sketch = doc.features.find((candidate): candidate is SketchFeature => candidate.kind === 'sketch' && candidate.id === feature.profiles[0]?.sketchId);
     if (!sketch) throw new Error(`${feature.name}: source sketch is missing.`);
     const profileNodeId = `native:${feature.id}:profile-extrude`;
+    const depthParameterId = `native-depth:${feature.id}`;
+    const depth: ParameterNode = { id: depthParameterId, kind: 'parameter', name: `${feature.name} depth`, dimension: 'length', value: evaluatedLength(feature.extent.distance.expr, doc, state) };
     const profile: ProfileExtrusionNode = {
       id: profileNodeId,
       kind: 'operation',
       op: 'solid.extrude_profile',
       profile: solvedProfile(feature, state.sketches),
-      distance: { kind: 'literal', value: evaluatedLength(feature.extent.distance.expr, doc, state), dimension: 'length' },
+      distance: { kind: 'parameter', node: depthParameterId },
       direction: feature.direction.flip ? sketchFrameDirection(state, feature.profiles[0]!.sketchId, -1) : sketchFrameDirection(state, feature.profiles[0]!.sketchId, 1),
     };
-    nodes.push(profile);
+    nodes.push(depth, profile);
     if (feature.operation === 'newBody') bodies.set(feature.id, profileNodeId);
     else {
       const target = feature.target ? bodies.get(feature.target) : undefined;

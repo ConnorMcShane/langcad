@@ -534,3 +534,7 @@ kbd {
 .ir-preview-panel label { display: flex; justify-content: space-between; margin-top: 14px; }
 .ir-preview-panel input[type="range"] { width: 100%; accent-color: #f08b42; }
 .ir-preview-status { min-height: 20px; margin-top: 8px; color: var(--text-muted, #aeb4be); }
+.ir-preview-actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.ir-preview-actions button { border: 1px solid #c96f31; border-radius: 5px; padding: 6px 9px; color: #fff; background: #a94f1b; cursor: pointer; }
+.ir-preview-actions button:disabled { opacity: 0.55; cursor: default; }
+.ir-preview-actions span { color: var(--text-muted, #aeb4be); font-size: 11px; }
