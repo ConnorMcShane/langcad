@@ -232,7 +232,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | AI revolves a sketch profile | live | R7 | Existing closed line profile, sketch-line axis and 1–360° angle; creates a new body after preview confirmation |
 | AI CAD architecture and operation audit | built | R7 | Major current persistence, history, UI/sketch edit, AI, preview and kernel paths mapped in `architecture/AI_CAD_CURRENT_STATE_AUDIT.md`; kernel/brepjs study already exists |
 | CAD geometry IR v1 contract draft | built | R7 | Graph vocabulary and example in `architecture/CAD_GEOMETRY_IR_V1_DRAFT.md`; distinct from raw OCCT API and current feature tree |
-| IR → OCCT round-trip prototype | planned | R7 | Parameterized plate and two holes; test serializer, stable source maps, one UI edit, one AI edit and generated-view inspection before broad implementation |
+| IR → OCCT round-trip prototype | built (isolated) | R7 | `packages/geometry-ir`: typed graph, canonical hash, stale-base deltas, OCCT lowering and source-preserving serializer; parameter and graph edits checked against measured volumes. UI/AI integration, persisted source maps, imported B-rep serialization and generated-view review remain planned |
 | Canonical IR persistence and revision history | planned | R7 | IR is the single source of truth; save, undo/redo and project migration operate on IR; compiled model is rebuildable |
 | IR compiler and reverse serializer | planned | R7 | Compile to OCCT-backed runtime model and serialize supported current models back; stable IDs and declared fidelity guarantees |
 | UI edits update canonical IR | planned | R7 | All manual edits, including drag/constraint/property edits, become IR transactions before recompilation |

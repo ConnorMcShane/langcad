@@ -10,6 +10,7 @@
     "packages/ai",
     "packages/config",
     "packages/document",
+    "packages/geometry-ir",
     "packages/kernel",
     "packages/persistence",
     "packages/solver"
