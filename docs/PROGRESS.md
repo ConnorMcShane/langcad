@@ -2,9 +2,9 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-## Current handoff (2026-12-20, 23:06)
+## Current handoff (2026-12-21, 12:01)
 
-This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The user has reset the AI CAD direction: move from one-off shape tools toward an editable, validated CAD instruction language that can compose and revise kernel-backed features. Keep existing tools available as legacy compatibility while the language reaches parity; retire them only after equivalent coverage exists.
+This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The reviewed AI instruction-system design is in `docs/architecture/AI_CAD_INSTRUCTION_SYSTEM.md`. Its direction is a typed, versioned IR compiled into native CAD features, with revision-aware patches, capability discovery, real preview/impact reports and Apply/Discard. Existing shape-specific tools stay available through migration and are retired only after equivalent coverage. The kernel is retained; the existing kernel ADR and brepjs comparison already cover the proposed Phase 0 kernel decision.
 
 - The current user priority remains usable features first.
 - Everyday sketching is live, including Trim and Offset for ordinary sketch curves. Copying a straight body edge into a sketch is also live.
@@ -23,7 +23,11 @@ This snapshot supersedes the older dated notes and mission table below, which we
 
 Added `create_extruded_polygon`: validates 3–32 sides, circumradius and height, creates a regular editable XY sketch and a blind new-body extrusion in one transaction. The assistant previews both features and waits for Apply or Discard; its prompt asks for missing values instead of guessing. Web typecheck passed; `/dev/` plan page spec passed (6/6). App restarted and pushed to `main` as `091095c`.
 
-Next strategic feature: define the versioned CAD instruction language and schema (sketches, constraints, parameters, feature operations, stable IDs and dependencies), then implement validation, rebuild, actionable errors and preview/confirmation. Follow with selective instruction edits and a structured catalog of CAD-safe kernel capabilities. Avoid adding more shape-specific assistant tools unless needed to close a parity gap during migration.
+Review notes: the design is strong on safety and reuse of the native document pipeline. Before coding, Phase 0 should map existing AI tools to typed document operations; settle durable source-to-feature ID mapping and a content-aware stale-patch token; and keep face/edge reference promises aligned with current provenance/fingerprint resolution. The proposed mounting-bracket benchmark needs ribs/fillets before it can be the first slice, so begin with a plate, holes and one targeted edit. Defer reconstruction datasets and fine-tuning from the core path.
+
+Documentation verification: `npx playwright test apps/web/e2e/plan-page.spec.ts` passed (6/6); `git diff --check` passed. The app was restarted and `/dev/` is served on port 5173.
+
+Next: execute the focused operation/architecture audit, then define the minimal IR and compile the plate-with-holes vertical slice. See the reviewed design and the R7 rows in `docs/PLAN.md`.
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 

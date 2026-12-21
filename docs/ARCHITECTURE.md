@@ -2,6 +2,8 @@
 
 **Status:** provisional until the Phase 0 proofs of concept pass (P0-10, P0-23, P0-25, P0-27). Reasons for each choice are in `DECISIONS.md`.
 
+**AI CAD direction:** the reviewed plan for a versioned instruction representation compiled into native document operations is in [`architecture/AI_CAD_INSTRUCTION_SYSTEM.md`](architecture/AI_CAD_INSTRUCTION_SYSTEM.md). Existing shape-specific tools remain during migration.
+
 ## Packages
 
 | Package | Contains | May depend on |
