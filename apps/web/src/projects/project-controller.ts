@@ -18,7 +18,7 @@
 // Status words (top bar): "Saved", "Saving", "Unsaved changes kept on this computer", "Not protected: ...",
 // "Read-only: open in another tab", "Still opening". The words are decided in messages.ts (statusView).
 
-import { serializeProject } from '@cad/document';
+import { serializeProject, type ModelDocument } from '@cad/document';
 import { PROJECT_FILE_EXTENSION } from '@cad/config';
 import {
   AutosaveController,
@@ -47,7 +47,9 @@ import {
 } from '@cad/persistence';
 import type { ImportBlobStore } from '../modelling/import-blobs';
 import type { DocumentHold, ModellingController, OpResult } from '../modelling/modelling-controller';
-import { storedIrMatches } from '../modelling/ir-serializer';
+import { irTextOf, storedIrMatches } from '../modelling/ir-serializer';
+import { promoteIrEditToDocument } from '../modelling/ir-promotion';
+import type { CadGeometryProgram } from '@cad/geometry-ir';
 import { copyNameFor, countWords, projectFileName, UNTITLED_NAME, validName } from './format';
 import { notProtectedReason, operationMessage, statusView } from './messages';
 import type { ProjectMode, StatusView } from './status';
@@ -879,13 +881,23 @@ export class ProjectController {
     const hold = this.hold;
     this.hold = null;
     hold?.release();
+    // An IR check that waited for the hold runs now, when edits are allowed again.
+    const waiting = this.irCheckWaiting;
+    this.irCheckWaiting = null;
+    if (waiting !== null) void this.checkStoredIr(waiting);
   }
+
+  /** The file text whose IR check waits for the document hold to end (edits are refused while it is held). */
+  private irCheckWaiting: string | null = null;
 
   /** Loads a project's text into the document. While held, only the holder's load is allowed. */
   private load(text: string): Promise<OpResult> {
     const pending = this.hold !== null ? this.hold.load(text) : this.deps.modelling.loadProject(text);
     return pending.then((result) => {
-      if (result.ok) void this.checkStoredIr(text);
+      if (result.ok) {
+        if (this.hold === null) void this.checkStoredIr(text);
+        else this.irCheckWaiting = text;
+      }
       return result;
     });
   }
@@ -894,17 +906,38 @@ export class ProjectController {
    * ADR-016, first slice: a file that carries IR text is checked against the model the load rebuilt. A difference is said in
    * words. The model shown stays the document's; the check never changes it. Skipped when the model changed meanwhile.
    */
+  /**
+   * ADR-016: a file that carries IR text is checked against the model the load rebuilt. When they differ, the IR wins where
+   * it can be promoted: its supported changes (extrusion depths and radii, one added circular cut) become one undoable edit,
+   * and the project shows unsaved changes until the user saves. Anything else is said in words and the model is kept.
+   */
   private async checkStoredIr(text: string): Promise<void> {
     const stored = readProjectText(text);
     if (!stored.ok || stored.value.geometryIr === undefined) return;
     const revision = this.deps.modelling.documentSource().revision;
     await this.deps.modelling.settled();
     if (this.deps.modelling.documentSource().revision !== revision) return;
-    if (storedIrMatches(stored.value.geometryIr, this.deps.modelling.getState()) === false) {
-      const text = 'The IR text saved with this project no longer matches the model rebuilt from it. The model shown is the one in the file; the IR text is out of date.';
-      // A file can be loaded through more than one path; say it once.
-      if (!this.state.notices.some((n) => n.text === text)) this.notify('warn', text, []);
+    const state = this.deps.modelling.getState();
+    const verdict = storedIrMatches(stored.value.geometryIr, state);
+    if (verdict !== false) return;
+    const current = irTextOf(state);
+    if (current === undefined) return;
+    const base = JSON.parse(current) as CadGeometryProgram;
+    // The file's model id names the project it came from. An imported copy has a new id, so the IR is read against this one.
+    const edited = { ...(JSON.parse(stored.value.geometryIr) as CadGeometryProgram), modelId: state.document.id };
+    let promoted: ModelDocument | null = null;
+    try {
+      promoted = promoteIrEditToDocument(base, edited, state.document);
+    } catch {
+      promoted = null;
     }
+    const applied = promoted !== null && (await this.deps.modelling.edit('Update the model from the IR text in this file', () => promoted!));
+    if (applied) {
+      this.notify('info', 'The model was updated from the IR text saved with this project. Save to keep the change.', []);
+      return;
+    }
+    const warning = 'The IR text saved with this project no longer matches the model rebuilt from it, and it has a change the app cannot apply. The model shown is the one in the file.';
+    if (!this.state.notices.some((n) => n.text === warning)) this.notify('warn', warning, []);
   }
 
   /** Saves the open project. Returns true when the save succeeded. */

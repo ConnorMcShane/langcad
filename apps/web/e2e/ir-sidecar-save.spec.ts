@@ -4,7 +4,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 interface Hooks {
   __sketchMode: { planeToPixel(p: { x: number; y: number }): { x: number; y: number } | null };
-  __sketchStudio: { viewport(): { animating: boolean } };
+  __sketchStudio: {
+    viewport(): { animating: boolean };
+    bodies(): Record<string, { volume: number }>;
+  };
 }
 
 async function open(page: Page): Promise<void> {
@@ -75,7 +78,7 @@ test('a rectangle extruded on XY saves a project file that carries its IR text',
   expect(ir.languageVersion).toBe(1);
 });
 
-test('a project file whose IR text no longer matches its model opens, and says so', async ({ page }) => {
+test('a project file whose IR text changes the depth opens with the IR applied: the model is updated, and it is unsaved', async ({ page }) => {
   await open(page);
   await page.getByTestId('sketch-start').click();
   await page.getByTestId('tree-plane-xy').click();
@@ -109,6 +112,8 @@ test('a project file whose IR text no longer matches its model opens, and says s
   await page.getByTestId('menu-new').click();
   await page.getByTestId('project-menu-button').click();
   await page.getByTestId('project-file-input').setInputFiles(path);
-  // The visible notice only; the screen-reader live region repeats the same words.
-  await expect(page.getByTestId('project-notice').getByText(/IR text saved with this project no longer matches/)).toBeVisible({ timeout: 30_000 });
+  // The IR wins: the model is rebuilt with the 7 mm depth (40 x 20 x 7 mm), and the change is unsaved until the user saves.
+  await expect(page.getByTestId('project-notice').getByText(/The model was updated from the IR text/)).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => Object.values(await page.evaluate(() => (window as unknown as Hooks).__sketchStudio.bodies())).map((b) => Math.round(b.volume))).toEqual([5600]);
+  await expect(page.getByTestId('save-status')).not.toHaveText('Saved');
 });
