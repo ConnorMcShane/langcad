@@ -7,26 +7,12 @@ import { modelling } from '../../modelling/runtime';
 import { backendBaseUrl } from '../domain/config';
 import { CadToolBridge } from '../cad/tool-bridge';
 import { registerInspectModel } from '../cad/inspect-model';
-import { registerSetParameter } from '../cad/set-parameter';
-import { registerCreateExtrudedRectangle } from '../cad/create-extruded-rectangle';
-import { registerCreateExtrudedCircle } from '../cad/create-extruded-circle';
-import { registerCreateExtrudedPolygon } from '../cad/create-extruded-polygon';
-import { registerCutCircularHole } from '../cad/cut-circular-hole';
-import { registerRevolveSketchProfile } from '../cad/revolve-sketch-profile';
 import { createConversationStore, type ConversationStore, type ConversationStoreApi } from './conversation-store';
 
 let instance: ConversationStoreApi | undefined;
 /** The app-side execution boundary shared by the assistant and modelling controller. */
 export const assistantCadBridge = new CadToolBridge(modelling);
 registerInspectModel(assistantCadBridge);
-// The tools below are DEPRECATED (2026-12-21) in favour of the intermediate representation language. They still run
-// until the IR path covers them; see docs/architecture/AI_CAD_INSTRUCTION_SYSTEM.md. Do not register new ones.
-registerSetParameter(assistantCadBridge);
-registerCreateExtrudedRectangle(assistantCadBridge);
-registerCreateExtrudedCircle(assistantCadBridge);
-registerCreateExtrudedPolygon(assistantCadBridge);
-registerCutCircularHole(assistantCadBridge);
-registerRevolveSketchProfile(assistantCadBridge);
 
 export function getAssistantStore(): ConversationStoreApi {
   instance ??= createConversationStore({ client: createAssistantClient({ baseUrl: backendBaseUrl() }), toolBridge: assistantCadBridge });

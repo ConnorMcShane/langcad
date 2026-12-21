@@ -13,11 +13,12 @@ const text = { id: 't1', kind: 'text', anchor: 'p4', value: 'hi', height: 3, fon
 describe('copied edges in the sketch parts', () => {
   it('shows a stored copied edge among the editor entities, after the own entities, in stored order', () => {
     const shown = editorEntitiesOf({ entities: [{ id: 'p1', kind: 'point', x: 0, y: 0 }], extraEntities: [text, copied, ellipse] });
-    expect(shown.map((e) => e.id)).toEqual(['p1', 'ce1', 'el1']);
+    // Text is editor-owned and shown in its stored place, so it comes first here.
+    expect(shown.map((e) => e.id)).toEqual(['p1', 't1', 'ce1', 'el1']);
   });
 
-  it('writes a copied edge back to extraEntities, and leaves text as it was stored', () => {
-    const model: SketchEntity[] = [{ id: 'p1', kind: 'point', x: 0, y: 0 }, { id: 'p2', kind: 'point', x: 1, y: 0 }, copied as unknown as SketchEntity];
+  it('writes a copied edge back to extraEntities, and keeps text the editor still shows', () => {
+    const model: SketchEntity[] = [{ id: 'p1', kind: 'point', x: 0, y: 0 }, { id: 'p2', kind: 'point', x: 1, y: 0 }, copied as unknown as SketchEntity, text as unknown as SketchEntity];
     const parts = storedPartsOf({ entities: model }, [text]);
     expect(parts.entities.map((e) => e.id)).toEqual(['p1', 'p2']);
     expect(parts.extraEntities?.map((e) => e.id)).toEqual(['ce1', 't1']);

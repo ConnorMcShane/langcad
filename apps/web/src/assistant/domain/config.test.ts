@@ -4,16 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { SYSTEM_PROMPT } from './config';
 
 describe('system prompt', () => {
-  it('directs inspection and makes a parameter edit wait for explicit confirmation', () => {
-    expect(SYSTEM_PROMPT).toMatch(/call inspect_model/);
+  it('directs read-only inspection and does not offer removed shape tools', () => {
+    expect(SYSTEM_PROMPT).toMatch(/inspect_model tool is available/);
     expect(SYSTEM_PROMPT).toMatch(/tool is read-only/);
-    expect(SYSTEM_PROMPT).toMatch(/set_parameter/);
-    expect(SYSTEM_PROMPT).toMatch(/create_extruded_rectangle/);
-    expect(SYSTEM_PROMPT).toMatch(/create_extruded_circle/);
-    expect(SYSTEM_PROMPT).toMatch(/create_extruded_polygon/);
-    expect(SYSTEM_PROMPT).toMatch(/cut_circular_hole/);
-    expect(SYSTEM_PROMPT).toMatch(/revolve_sketch_profile/);
-    expect(SYSTEM_PROMPT).toMatch(/wait for the user to confirm or decline/);
+    expect(SYSTEM_PROMPT).not.toMatch(/set_parameter|create_extruded|cut_circular_hole|revolve_sketch_profile/);
     expect(SYSTEM_PROMPT).toMatch(/Other geometry and CAD feature types are not connected/);
   });
 

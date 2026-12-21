@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-21 19:10
+Updated: 2026-12-21 21:30
 
 ## Decisions
 
@@ -18,10 +18,6 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
-| I1 | Eight unit tests fail on main, from Codex's assistant and text commits. Typecheck and the build pass | Fix before the next feature; Build on top and fix later | Fix before the next feature | 2026-12-21 |
-| D6 | Autonomous mode stops when credits run out, and the session has to be restarted by hand. A scheduled cloud task could resume it, but it would run outside this machine and need the repo pushed | Restart by hand each time; Set up a scheduled cloud task | Restart by hand each time | 2026-12-21 |
-| D7 | The loop restarts the app on port 5173 after each push (stop the process on 5173, start from the main checkout). Port 5174 is never touched | Allow the restart; Ask each time | Allow the restart | 2026-12-21 |
-| X1 | The six per-feature AI write tools are deprecated but still run, until the IR covers them (ADR-016) | Keep until IR parity; Remove now | Keep until IR parity | 2026-12-21 |
 
 ## Releases
 
@@ -44,6 +40,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-21 21:30 | Removed the per-feature AI write tools (ADR-016); fixed 8 unit tests that broke with Codex's text and spline work; decisions resolved: loop restarts on 5173 without asking, restart by hand after credits run out |
 | 2026-12-21 19:10 | Loop set up: suggest, go, update the plan, push, restart the app, suggest next. Decisions panel holds issues and deviations (I, X, D) |
 | 2026-12-21 18:30 | Sequential working method (no sub-agents). Per-feature AI write tools marked deprecated in favour of the IR (ADR-016, ADR-017) |
 | 2026-12-20 21:50 | Live: linked Trim and Offset for copied body edges, and through-points spline drawing in sketches |
@@ -236,12 +233,12 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Attach images to a message | live | R0 | |
 | Claude and OpenAI models | live | R0 | Not yet tested with real keys |
 | AI reads the part and answers questions about it | live | R7 | Calls inspect_model for feature, sketch entity and parameter summaries; local or selected cloud model receives the result |
-| AI proposes parameter changes | live | R7 | Existing named parameters only; preview appears before explicit Apply, and the committed edit is undoable |
-| AI builds an extruded rectangle | live | R7 | Width, depth and height in mm; creates editable sketch geometry and an extrusion; preview plus explicit confirmation |
-| AI builds an extruded circle | live | R7 | Diameter and height in mm; creates editable sketch geometry and an extrusion; preview plus explicit confirmation |
-| AI builds an extruded polygon | live | R7 | Regular 3–32-sided XY profile; circumradius and height in mm; preview plus explicit confirmation |
-| AI cuts a circular through-hole | live | R7 | Named target body and centre/diameter in mm; creates a linked sketch and through-all cut; preview plus explicit confirmation |
-| AI revolves a sketch profile | live | R7 | Existing closed line profile, sketch-line axis and 1–360° angle; creates a new body after preview confirmation |
+| AI proposes parameter changes | planned | R7 | Removed 2026-12-21 with the per-feature assistant tools (ADR-016). Returns through the IR language |
+| AI builds an extruded rectangle | planned | R7 | Removed 2026-12-21 (ADR-016). Returns through the IR language |
+| AI builds an extruded circle | planned | R7 | Removed 2026-12-21 (ADR-016). Returns through the IR language |
+| AI builds an extruded polygon | planned | R7 | Removed 2026-12-21 (ADR-016). Returns through the IR language |
+| AI cuts a circular through-hole | planned | R7 | Removed 2026-12-21 (ADR-016). Returns through the IR language |
+| AI revolves a sketch profile | planned | R7 | Removed 2026-12-21 (ADR-016). Returns through the IR language |
 | AI CAD architecture and operation audit | built | R7 | Major current persistence, history, UI/sketch edit, AI, preview and kernel paths mapped in `architecture/AI_CAD_CURRENT_STATE_AUDIT.md`; kernel/brepjs study already exists |
 | CAD geometry IR v1 contract draft | built | R7 | Graph vocabulary and example in `architecture/CAD_GEOMETRY_IR_V1_DRAFT.md`; distinct from raw OCCT API and current feature tree |
 | IR → OCCT round-trip prototype | built | R7 | Isolated editor preview only. `packages/geometry-ir` drives an opt-in orange viewport preview. Existing depth/radius edits map back to native sources; one circular cut or new body can be added on the body's source sketch plane and promoted to native sketch + extrusion nodes. Apply is one undoable transaction after source/fidelity checks. Non-circular new profiles, AI, persistence and imported B-rep serialization remain planned |
@@ -251,7 +248,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | AI creates, inspects and edits complete models | planned | R7 | Full IR or lossless revision-bound partitions; model edits same language; no shape-specific modeling tools as primary interface |
 | Geometry capability and portability registry | planned | R7 | Broad kernel-backed geometry operations with stable language semantics, backend support/limits and examples; exclude raw OCCT types and defaults |
 | AI build/inspect/adjust loop | planned | R7 | Compile isolated IR draft, return diagnostics, measurements and multi-view render, allow bounded model revisions before user confirmation |
-| Existing AI CAD tool bridge | built | R7 | Current feature-specific tools preview and confirm native document changes; transitional only and conflicts with target single-source architecture |
+| Existing AI CAD tool bridge | built | R7 | Read-only inspection stays. The feature-specific write tools were removed 2026-12-21 (ADR-016) |
 | Legacy project migration and opaque B-rep support | planned | R7 | Migrate existing native projects; retain unrecognised/imported geometry as explicit, provenance-bearing lower-level assets |
 | Round-trip, edit and geometry benchmark | planned | R7 | Test IR→model→IR, model→IR, manual edits, imported STEP, ambiguous topology and parametric editability |
 | Feature reconstruction, training data and fine-tuning | planned | R8 | Separate follow-on workstreams; inferred intent is labelled and these do not block the core language |

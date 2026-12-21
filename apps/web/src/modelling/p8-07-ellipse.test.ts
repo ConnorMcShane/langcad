@@ -31,17 +31,18 @@ function sketch(extra?: ExtraSketchEntity[]): SketchFeature {
 }
 
 describe('the editor sees a stored ellipse among its entities', () => {
-  it('editorEntitiesOf lists the entities, then the ellipses; the other extras are not shown', () => {
+  it('editorEntitiesOf lists the entities, then the ellipses and text; other extras are not shown', () => {
     const out = editorEntitiesOf(sketch([el, text]));
-    expect(out.map((e) => e.id)).toEqual(['cp', 'el1']);
+    expect(out.map((e) => e.id)).toEqual(['cp', 'el1', 'tx1']);
     expect(out[1]).toEqual(el);
   });
 
-  it('storedPartsOf puts the ellipses back in extraEntities and keeps a stored text as it was', () => {
-    const model = { entities: [{ id: 'cp', kind: 'point', x: 0, y: 0 } as SketchEntity, el as unknown as SketchEntity] };
+  it('storedPartsOf puts the ellipses and text back in extraEntities; text the editor removed is removed', () => {
+    const model = { entities: [{ id: 'cp', kind: 'point', x: 0, y: 0 } as SketchEntity, el as unknown as SketchEntity, text as unknown as SketchEntity] };
     const parts = storedPartsOf(model, [text]);
     expect(parts.entities).toEqual([{ id: 'cp', kind: 'point', x: 0, y: 0 }]);
     expect(parts.extraEntities).toEqual([el, text]);
+    expect(storedPartsOf({ entities: [{ id: 'cp', kind: 'point', x: 0, y: 0 } as SketchEntity, el as unknown as SketchEntity] }, [text]).extraEntities).toEqual([el]);
   });
 
   it('a sketch with no ellipses gets no extraEntities key, so it saves to the same bytes as before', () => {
@@ -49,8 +50,8 @@ describe('the editor sees a stored ellipse among its entities', () => {
     expect('extraEntities' in f).toBe(false);
   });
 
-  it('withEditorModel keeps a stored text and writes the ellipse once', () => {
-    const f = withEditorModel(sketch([text]), { entities: [{ id: 'cp', kind: 'point', x: 1, y: 2 } as SketchEntity, el as unknown as SketchEntity], constraints: [] });
+  it('withEditorModel keeps text the editor shows and writes the ellipse once', () => {
+    const f = withEditorModel(sketch([text]), { entities: [{ id: 'cp', kind: 'point', x: 1, y: 2 } as SketchEntity, el as unknown as SketchEntity, text as unknown as SketchEntity], constraints: [] });
     expect(f.entities).toEqual([{ id: 'cp', kind: 'point', x: 1, y: 2 }]);
     expect(f.extraEntities).toEqual([el, text]);
   });
@@ -99,6 +100,8 @@ describe('the ellipse outline, picking and the solver mapping', () => {
       entities: new Map(),
       problems: [],
       ellipses: [{ entityId: 'el1', centre: { x: 0, y: 0 }, majorRadius: 12, minorRadius: 5, rotation: 0, construction: false }],
+      splines: [],
+      texts: [],
     } as unknown as ResolvedSketch;
     const project = (p: { x: number; y: number }) => ({ x: p.x, y: p.y });
     expect(pickSketch(resolved, project, { x: 12, y: 0.5 }, 7, 2)?.entityId).toBe('el1');
