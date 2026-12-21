@@ -25,7 +25,7 @@ Added `create_extruded_polygon`: validates 3–32 sides, circumradius and height
 
 Architecture review: current project persistence, undo/redo, UI edit commands and AI bridge assume native `ModelDocument` authority and conflict. `occt-wasm` remains the initial backend; prior kernel/brepjs research and ADR-002 cover that choice. Imported B-rep uses an opaque content-addressed asset with provenance when intent is unknown. Round-trip promises distinguish canonical IR, legacy native docs and imported geometry; do not invent history or guess ambiguous topology. Geometry-first authoring can lose feature intent; preserve parameters, dependencies and constraints where useful, and measure editability separately from visual correctness.
 
-This is a documentation/architecture update only; implementation has not started. `git diff --check` passed. The app has been restarted; confirm `/dev/` responds before push.
+This is a documentation/architecture update only; implementation has not started. `git diff --check` passed. The app was restarted and `/dev/` returned successfully; the design refinement is pushed to `main` as `55f282f`.
 
 Next: audit current project persistence, native-document mutation, UI editing, preview/history and AI paths; then settle operation vocabulary, canonicalization, stable source maps, round-trip guarantees and migration. Only after that prototype a parametric plate with holes plus one manual and one AI edit, verifying serialization back to equivalent IR through the existing OCCT backend.
 
