@@ -1,0 +1,93 @@
+import { evaluateSource, type Feature, type ModelDocument, type SketchFeature } from '@cad/document';
+import { GEOMETRY_IR_FORMAT, GEOMETRY_IR_VERSION, type CadGeometryProgram, type GeometryNode, type ProfileExtrusionNode } from '@cad/geometry-ir';
+import type { PlanarProfile, ProfileLoop } from '@cad/kernel';
+import type { ModellingState } from './modelling-controller';
+import type { SketchOutput } from '@cad/document';
+
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && [...a].sort().every((id, index) => id === [...b].sort()[index]);
+}
+
+function profileLoop(loop: SketchOutput['regions'][number]['outer']): ProfileLoop {
+  const pieces = loop.pieces.map((piece) => piece.curve);
+  const first = pieces[0];
+  if (pieces.length === 1 && first?.kind === 'circle') return { kind: 'circle', center: first.center, radius: first.radius };
+  if (pieces.length === 1 && first?.kind === 'ellipse') return { kind: 'ellipse', center: first.center, majorRadius: first.majorRadius, minorRadius: first.minorRadius, rotation: first.rotation };
+  if (!pieces.length || pieces.some((piece) => piece.kind !== 'line')) throw new Error('Only closed line loops, circles, and ellipses can be previewed from the current document.');
+  const lines = pieces.filter((piece): piece is Extract<(typeof pieces)[number], { kind: 'line' }> => piece.kind === 'line');
+  return { kind: 'path', start: lines[0]!.start, segments: lines.map((piece) => ({ kind: 'line', to: piece.end })) };
+}
+
+function solvedProfile(feature: Extract<Feature, { kind: 'extrude' }>, sketches: ReadonlyMap<string, SketchOutput>): PlanarProfile {
+  if (feature.profiles.length !== 1) throw new Error(`${feature.name}: multiple profile regions are not supported by this preview serializer.`);
+  const ref = feature.profiles[0]!;
+  const sketch = sketches.get(ref.sketchId);
+  if (!sketch) throw new Error(`${feature.name}: its sketch has no current solved geometry.`);
+  const region = sketch.regions.find((candidate) => sameIds(candidate.outer.entities, ref.outer) && candidate.holes.length === ref.holes.length && candidate.holes.every((hole, index) => sameIds(hole.entities, ref.holes[index] ?? [])));
+  if (!region) throw new Error(`${feature.name}: the selected profile region could not be matched to solved geometry.`);
+  return { frame: sketch.frame, outer: profileLoop(region.outer), holes: region.holes.map(profileLoop) };
+}
+
+function evaluatedLength(expr: string, doc: ModelDocument, state: ModellingState): number {
+  const environment = new Map<string, import('@cad/document').Value>();
+  for (const parameter of doc.parameters) {
+    const value = state.paramValues.get(parameter.id);
+    if (value) environment.set(parameter.name, value);
+  }
+  const result = evaluateSource(expr, environment);
+  if (result.kind !== 'num' || !Number.isFinite(result.value) || result.value <= 0) throw new Error(`Cannot serialize dimension expression “${expr}” to a positive length.`);
+  return result.value;
+}
+
+/**
+ * Serializes the currently solved, active native document into a geometry-first IR graph.
+ * Supported scope is explicit: sketch plus one-sided blind extrusion, new bodies and cuts;
+ * dimensions and sketch constraints become solved literal geometry in this first bridge.
+ */
+export function serializeCurrentModelToIr(state: ModellingState): CadGeometryProgram {
+  const doc = state.document;
+  if (state.status !== 'ok' || state.preview || state.busy) throw new Error('Wait for the committed model to finish rebuilding before opening its IR preview.');
+  if (doc.rollbackFeatureId !== null) throw new Error('Models with a rollback marker are not supported by this preview serializer yet.');
+  const nodes: GeometryNode[] = [];
+  const bodies = new Map<string, string>();
+  for (const feature of doc.features) {
+    if (feature.suppressed) throw new Error(`Suppressed feature “${feature.name}” is not supported by this preview serializer.`);
+    if (feature.kind === 'sketch') {
+      if (feature.extraEntities?.length || feature.importedFrom) throw new Error(`Sketch “${feature.name}” includes linked or imported geometry that is not supported by this preview serializer yet.`);
+      continue;
+    }
+    if (feature.kind !== 'extrude') throw new Error(`Feature “${feature.name}” (${feature.kind}) is outside the current IR preview serializer scope.`);
+    if (feature.direction.kind !== 'oneSide' || feature.extent.kind !== 'blind') throw new Error(`${feature.name}: only one-sided blind extrusions are supported by this preview serializer.`);
+    if (feature.operation !== 'newBody' && feature.operation !== 'cut') throw new Error(`${feature.name}: only new-body and cut extrusions are supported by this preview serializer.`);
+    const sketch = doc.features.find((candidate): candidate is SketchFeature => candidate.kind === 'sketch' && candidate.id === feature.profiles[0]?.sketchId);
+    if (!sketch) throw new Error(`${feature.name}: source sketch is missing.`);
+    const profileNodeId = `native:${feature.id}:profile-extrude`;
+    const profile: ProfileExtrusionNode = {
+      id: profileNodeId,
+      kind: 'operation',
+      op: 'solid.extrude_profile',
+      profile: solvedProfile(feature, state.sketches),
+      distance: { kind: 'literal', value: evaluatedLength(feature.extent.distance.expr, doc, state), dimension: 'length' },
+      direction: feature.direction.flip ? sketchFrameDirection(state, feature.profiles[0]!.sketchId, -1) : sketchFrameDirection(state, feature.profiles[0]!.sketchId, 1),
+    };
+    nodes.push(profile);
+    if (feature.operation === 'newBody') bodies.set(feature.id, profileNodeId);
+    else {
+      const target = feature.target ? bodies.get(feature.target) : undefined;
+      if (!target) throw new Error(`${feature.name}: target body is not available in this serializer's graph.`);
+      const cutId = `native:${feature.id}:cut`;
+      nodes.push({ id: cutId, kind: 'operation', op: 'solid.subtract', target, tool: profileNodeId });
+      bodies.set(feature.target!, cutId);
+    }
+  }
+  if (nodes.length === 0 || bodies.size === 0) throw new Error('The current document has no supported solid geometry to preview.');
+  const outputs = doc.bodies.filter((body) => body.visible && bodies.has(body.id)).map((body) => ({ id: `body:${body.id}`, node: bodies.get(body.id)!, role: body.name }));
+  if (!outputs.length) throw new Error('The current document has no visible supported bodies to preview.');
+  return { format: GEOMETRY_IR_FORMAT, languageVersion: GEOMETRY_IR_VERSION, modelId: doc.id, units: { length: 'mm', angle: 'rad', handedness: 'right', up: 'Z' }, nodes, outputs };
+}
+
+function sketchFrameDirection(state: ModellingState, sketchId: string, sign: 1 | -1): readonly [number, number, number] {
+  const frame = state.sketches.get(sketchId)?.frame;
+  if (!frame) throw new Error(`Sketch ${sketchId} has no solved plane frame.`);
+  return [frame.normal[0] * sign, frame.normal[1] * sign, frame.normal[2] * sign];
+}

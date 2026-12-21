@@ -1,4 +1,4 @@
-import type { KernelResult, Properties, ShapeToken, TessellationResult } from '@cad/kernel';
+import type { KernelResult, PlanarProfile, Properties, ShapeToken, TessellationResult, Vec3 } from '@cad/kernel';
 
 export const GEOMETRY_IR_FORMAT = 'cad-geometry-ir' as const;
 export const GEOMETRY_IR_VERSION = 1 as const;
@@ -59,7 +59,17 @@ export interface SubtractNode {
   readonly tool: NodeId;
 }
 
-export type GeometryNode = ParameterNode | RectangularPrismNode | CylinderNode | TranslateNode | SubtractNode;
+/** Explicit kernel-level extrusion of a closed planar profile, used when serializing solved native sketches. */
+export interface ProfileExtrusionNode {
+  readonly id: NodeId;
+  readonly kind: 'operation';
+  readonly op: 'solid.extrude_profile';
+  readonly profile: PlanarProfile;
+  readonly distance: NumericInput;
+  readonly direction: Vec3;
+}
+
+export type GeometryNode = ParameterNode | RectangularPrismNode | CylinderNode | TranslateNode | SubtractNode | ProfileExtrusionNode;
 export type GraphEdit =
   | { readonly kind: 'set_parameter'; readonly node: NodeId; readonly value: number }
   | { readonly kind: 'add_node'; readonly node: GeometryNode }

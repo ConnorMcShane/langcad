@@ -13,6 +13,7 @@ export function validateProgram(program: CadGeometryProgram): void {
   const refs = (node: GeometryNode): string[] => {
     const numeric: NumericInput[] = node.kind === 'operation' && node.op === 'solid.rectangular_prism' ? [node.width, node.height, node.depth]
       : node.kind === 'operation' && node.op === 'solid.cylinder' ? [node.radius, node.height]
+      : node.kind === 'operation' && node.op === 'solid.extrude_profile' ? [node.distance]
       : node.kind === 'operation' && node.op === 'geometry.translate' ? [...node.offset]
       : [];
     const result = numeric.filter((n) => n.kind === 'parameter').map((n) => n.node);
@@ -46,7 +47,7 @@ export function dependencyOrder(program: CadGeometryProgram): GeometryNode[] {
     if (node.kind === 'operation') {
       if (node.op === 'geometry.translate') dependencies.push(node.geometry);
       if (node.op === 'solid.subtract') dependencies.push(node.target, node.tool);
-      const fields: NumericInput[] = node.op === 'solid.rectangular_prism' ? [node.width, node.height, node.depth] : node.op === 'solid.cylinder' ? [node.radius, node.height] : node.op === 'geometry.translate' ? [...node.offset] : [];
+      const fields: NumericInput[] = node.op === 'solid.rectangular_prism' ? [node.width, node.height, node.depth] : node.op === 'solid.cylinder' ? [node.radius, node.height] : node.op === 'solid.extrude_profile' ? [node.distance] : node.op === 'geometry.translate' ? [...node.offset] : [];
       dependencies.push(...fields.filter((v) => v.kind === 'parameter').map((v) => v.node));
     }
     for (const id of dependencies) { const dep = nodes.get(id); if (dep) visit(dep); }

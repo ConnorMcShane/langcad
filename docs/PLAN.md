@@ -58,6 +58,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-21 12:55 | Phase 0 current-state audit recorded: document persistence/history, UI and sketch edits, AI tools, preview and kernel paths mapped against canonical-IR target |
 | 2026-12-21 13:04 | CAD geometry IR v1 contract drafted: typed graph, direct kernel-contract executor, reverse serialization, UI edits, migration and round-trip gates |
 | 2026-12-21 14:08 | Isolated IR editor preview added: separate kernel session, viewport overlay and width edit through revision-checked graph delta; native document remains unchanged |
+| 2026-12-21 16:15 | Current-model serializer added for solved line/circle/ellipse profiles, one-sided blind new-body extrusions and cuts; unsupported native feature graphs are refused explicitly |
 | 2026-12-18 19:40 | Live: copy body edges into a sketch; Everyday sketching (R4) complete except trimming and offsetting copied lines |
 | 2026-12-18 19:05 | Live: automatic constraint suggestions, rounded rectangle, ellipse; Mechanical parts (R5) complete |
 | 2026-12-18 15:38 | Live: thicken, draft, rib and surface; rotate about a sketch line; DXF and SVG import built |
@@ -233,9 +234,9 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | AI revolves a sketch profile | live | R7 | Existing closed line profile, sketch-line axis and 1–360° angle; creates a new body after preview confirmation |
 | AI CAD architecture and operation audit | built | R7 | Major current persistence, history, UI/sketch edit, AI, preview and kernel paths mapped in `architecture/AI_CAD_CURRENT_STATE_AUDIT.md`; kernel/brepjs study already exists |
 | CAD geometry IR v1 contract draft | built | R7 | Graph vocabulary and example in `architecture/CAD_GEOMETRY_IR_V1_DRAFT.md`; distinct from raw OCCT API and current feature tree |
-| IR → OCCT round-trip prototype | built (isolated editor preview) | R7 | `packages/geometry-ir` now drives an opt-in orange viewport preview in a separate kernel session; width slider edit uses the shared graph-delta API. Native document remains untouched. AI integration, persistence, imported B-rep serialization and assistant-facing render review remain planned |
+| IR → OCCT round-trip prototype | built (isolated editor preview) | R7 | `packages/geometry-ir` drives an opt-in orange viewport preview in a separate kernel session. The editor serializer handles solved line/circle/ellipse profiles, blind extrusions and cuts; unsupported feature graphs are refused. Native document remains untouched. AI integration, persistence and imported B-rep serialization remain planned |
 | Canonical IR persistence and revision history | planned | R7 | IR is the single source of truth; save, undo/redo and project migration operate on IR; compiled model is rebuildable |
-| IR compiler and reverse serializer | planned | R7 | Compile to OCCT-backed runtime model and serialize supported current models back; stable IDs and declared fidelity guarantees |
+| IR compiler and reverse serializer | building | R7 | OCCT compilation plus an initial current-document serializer for simple solved profiles and blind extrusions/cuts. It flattens sketch constraints and dimension expressions into solved coordinates/literals; broader features, imported B-rep and formal fidelity reporting remain |
 | UI edits update canonical IR | planned | R7 | All manual edits, including drag/constraint/property edits, become IR transactions before recompilation |
 | AI creates, inspects and edits complete models | planned | R7 | Full IR or lossless revision-bound partitions; model edits same language; no shape-specific modeling tools as primary interface |
 | Geometry capability and portability registry | planned | R7 | Broad kernel-backed geometry operations with stable language semantics, backend support/limits and examples; exclude raw OCCT types and defaults |

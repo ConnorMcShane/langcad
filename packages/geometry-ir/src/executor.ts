@@ -20,6 +20,11 @@ export async function compileProgram(program: CadGeometryProgram, kernel: Inspec
       let op: Parameters<InspectableKernel['run']>[0]; let inputs: ShapeToken[] = [];
       if (node.op === 'solid.rectangular_prism') op = { op: 'extrudeRect', width: value(node.width, numeric), height: value(node.height, numeric), depth: value(node.depth, numeric), sideOrigins: [`${node.id}:side:0`, `${node.id}:side:1`, `${node.id}:side:2`, `${node.id}:side:3`] };
       else if (node.op === 'solid.cylinder') op = { op: 'cylinder', radius: value(node.radius, numeric), height: value(node.height, numeric) };
+      else if (node.op === 'solid.extrude_profile') {
+        const profile = await kernel.run({ op: 'profileFace', profile: node.profile }, []); owned.push(profile.shape);
+        const result = await kernel.run({ op: 'extrude', mode: { kind: 'oneSide', distance: value(node.distance, numeric), direction: node.direction } }, [profile.shape]);
+        await kernel.release(profile.shape); owned.pop(); owned.push(result.shape); compiled.set(node.id, { nodeId: node.id, kernel: result, token: result.shape }); continue;
+      }
       else if (node.op === 'geometry.translate') { op = { op: 'translate', x: value(node.offset[0], numeric), y: value(node.offset[1], numeric), z: value(node.offset[2], numeric) }; inputs = [compiled.get(node.geometry)!.token]; }
       else { op = { op: 'cut' }; inputs = [compiled.get(node.target)!.token, compiled.get(node.tool)!.token]; }
       const result: KernelResult = await kernel.run(op, inputs); owned.push(result.shape); compiled.set(node.id, { nodeId: node.id, kernel: result, token: result.shape });
