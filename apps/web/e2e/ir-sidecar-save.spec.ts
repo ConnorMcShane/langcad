@@ -78,7 +78,7 @@ test('a rectangle extruded on XY saves a project file that carries its IR text',
   expect(ir.languageVersion).toBe(1);
 });
 
-test('a project file whose IR text changes the depth opens with the IR applied: the model is updated, and it is unsaved', async ({ page }) => {
+test('a project file whose IR text changes the depth opens with the IR applied, and is saved from it', async ({ page }) => {
   await open(page);
   await page.getByTestId('sketch-start').click();
   await page.getByTestId('tree-plane-xy').click();
@@ -112,8 +112,8 @@ test('a project file whose IR text changes the depth opens with the IR applied: 
   await page.getByTestId('menu-new').click();
   await page.getByTestId('project-menu-button').click();
   await page.getByTestId('project-file-input').setInputFiles(path);
-  // The IR wins: the model is rebuilt with the 7 mm depth (40 x 20 x 7 mm), and the change is unsaved until the user saves.
-  await expect(page.getByTestId('project-notice').getByText(/The model was updated from the IR text/)).toBeVisible({ timeout: 30_000 });
+  // The IR wins: the model is rebuilt with the 7 mm depth (40 x 20 x 7 mm), and the project is saved from it.
+  await expect(page.getByTestId('project-notice').getByText(/The model was updated from the IR text saved with this project, and the project was saved/)).toBeVisible({ timeout: 30_000 });
   await expect.poll(async () => Object.values(await page.evaluate(() => (window as unknown as Hooks).__sketchStudio.bodies())).map((b) => Math.round(b.volume))).toEqual([5600]);
-  await expect(page.getByTestId('save-status')).not.toHaveText('Saved');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 30_000 });
 });

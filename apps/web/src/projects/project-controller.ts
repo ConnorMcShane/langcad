@@ -933,7 +933,9 @@ export class ProjectController {
     }
     const applied = promoted !== null && (await this.deps.modelling.edit('Update the model from the IR text in this file', () => promoted!));
     if (applied) {
-      this.notify('info', 'The model was updated from the IR text saved with this project. Save to keep the change.', []);
+      // IR-first saves: the file is written from the IR the user now sees, so it matches the model shown.
+      const saved = await this.save();
+      this.notify('info', saved ? 'The model was updated from the IR text saved with this project, and the project was saved.' : 'The model was updated from the IR text saved with this project. Save to keep the change.', []);
       return;
     }
     const warning = 'The IR text saved with this project no longer matches the model rebuilt from it, and it has a change the app cannot apply. The model shown is the one in the file.';
