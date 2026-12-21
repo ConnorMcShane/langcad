@@ -105,8 +105,9 @@ test.describe('assistant panel', () => {
     const stream = backend.callsTo('/api/chat/stream')[0]?.body as Record<string, unknown>;
     expect(stream.provider).toBe('llamacpp');
     expect(stream.model).toBe('gemma-4-e4b');
-    expect(String(stream.system)).toContain('cannot see');
-    expect(stream).not.toHaveProperty('tools');
+    expect(String(stream.system)).toContain('cannot change the model yet');
+    // Only the read-only inspection tool is offered; the shape-specific write tools were removed (ADR-016).
+    expect(((stream as { tools?: { name: string }[] }).tools ?? []).map((t) => t.name)).toEqual(['inspect_model']);
     expect(JSON.stringify(stream)).not.toMatch(/api[_-]?key|authorization/i);
   });
 

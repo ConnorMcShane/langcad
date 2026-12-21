@@ -4,7 +4,7 @@
 export function ScopeNote() {
   return (
     <p className="assistant-scope" role="note" data-testid="scope-note">
-      Can inspect your model and propose simple model changes. You confirm before anything is applied.
+      Can inspect your model. It cannot change the model yet.
     </p>
   );
 }

@@ -308,12 +308,12 @@ test.describe('workspace shell', () => {
     await expect(page.getByTestId('shortcuts-dialog')).toHaveCount(0);
   });
 
-  test('the empty part states that nothing is modelled yet, and the assistant says it cannot see or change the model', async ({ page }) => {
+  test('the empty part states that nothing is modelled yet, and the assistant says it can inspect the model but cannot change it yet', async ({ page }) => {
     await gotoWorkspace(page);
     await expect(page.locator('.viewport-empty')).toContainText('Empty part');
     await page.getByTestId('tab-assistant').click();
-    // The assistant is chat only. Its panel must say, in visible text, that it cannot see or change the model.
-    await expect(page.getByRole('tabpanel').getByTestId('scope-note')).toHaveText(/cannot see or change your model/);
-    await expect(page.getByRole('tabpanel')).toContainText('cannot see or change your model');
+    // The assistant can inspect the model but cannot change it yet. Its panel must say so in visible text.
+    await expect(page.getByRole('tabpanel').getByTestId('scope-note')).toHaveText(/cannot change the model yet/);
+    await expect(page.getByRole('tabpanel')).toContainText('cannot change the model yet');
   });
 });
