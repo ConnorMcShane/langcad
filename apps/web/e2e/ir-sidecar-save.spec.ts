@@ -57,10 +57,57 @@ test('a rectangle extruded on XY saves a project file that carries its IR text',
   const download = await downloading;
   const path = test.info().outputPath('project.sketch-studio-3d.json');
   await download.saveAs(path);
+
+  // The untouched file opens, and its IR text matches the model it rebuilds: no warning.
+  await page.getByTestId('project-menu-button').click();
+  await page.getByTestId('menu-new').click();
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.getByTestId('project-menu-button').click();
+  await page.getByTestId('project-file-input').setInputFiles(path);
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 30_000 });
+  await expect(page.getByTestId('project-notice')).toHaveCount(0);
   const { readFileSync } = await import('node:fs');
   const envelope = JSON.parse(readFileSync(path, 'utf8')) as { geometryIr?: string };
   expect(typeof envelope.geometryIr).toBe('string');
   const ir = JSON.parse(envelope.geometryIr!) as { format: string; languageVersion: number };
   expect(ir.format).toBe('cad-geometry-ir');
   expect(ir.languageVersion).toBe(1);
+});
+
+test('a project file whose IR text no longer matches its model opens, and says so', async ({ page }) => {
+  await open(page);
+  await page.getByTestId('sketch-start').click();
+  await page.getByTestId('tree-plane-xy').click();
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__sketchStudio.viewport().animating)).toBe(false);
+  await page.keyboard.press('r');
+  await clickPlane(page, { x: -20, y: -10 });
+  await clickPlane(page, { x: 20, y: 10 });
+  await page.keyboard.press('Escape');
+  await page.getByTestId('sketch-finish').click();
+  await page.getByTestId('new-extrude').click();
+  await page.getByTestId('field-distance').fill('5 mm');
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 30_000 });
+
+  await page.getByTestId('project-menu-button').click();
+  const downloading = page.waitForEvent('download');
+  await page.getByTestId('menu-download').click();
+  const path = test.info().outputPath('tampered.sketch-studio-3d.json');
+  await (await downloading).saveAs(path);
+  const { readFileSync, writeFileSync } = await import('node:fs');
+  const envelope = JSON.parse(readFileSync(path, 'utf8')) as { geometryIr: string };
+  const ir = JSON.parse(envelope.geometryIr) as Record<string, unknown>;
+  // Change only the IR text. The document, and so the checksum, is unchanged, so the file still opens.
+  envelope.geometryIr = JSON.stringify({ ...ir, modelId: 'tampered' });
+  writeFileSync(path, JSON.stringify(envelope));
+
+  await page.getByTestId('project-menu-button').click();
+  await page.getByTestId('menu-new').click();
+  await page.getByTestId('project-menu-button').click();
+  await page.getByTestId('project-file-input').setInputFiles(path);
+  // The visible notice only; the screen-reader live region repeats the same words.
+  await expect(page.getByTestId('project-notice').getByText(/IR text saved with this project no longer matches/)).toBeVisible({ timeout: 30_000 });
 });

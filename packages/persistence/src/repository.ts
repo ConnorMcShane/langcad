@@ -818,7 +818,8 @@ export class StoreProjectRepository implements ProjectRepository {
       }
       const id = this.opts.newId();
       const savedAt = this.opts.now();
-      const text = serializeProject({ ...parsed.value.document, id, name: name.value }, savedAt);
+      // The file's IR text is kept as it is, so the open-time check sees what the file carried.
+      const text = serializeProject({ ...parsed.value.document, id, name: name.value }, savedAt, parsed.value.geometryIr);
       const written = await this.writeNewProject(id, name.value, text, savedAt);
       if (written.ok) this.releasePending(text);
       return written;

@@ -47,6 +47,7 @@ import {
 } from '@cad/persistence';
 import type { ImportBlobStore } from '../modelling/import-blobs';
 import type { DocumentHold, ModellingController, OpResult } from '../modelling/modelling-controller';
+import { storedIrMatches } from '../modelling/ir-serializer';
 import { copyNameFor, countWords, projectFileName, UNTITLED_NAME, validName } from './format';
 import { notProtectedReason, operationMessage, statusView } from './messages';
 import type { ProjectMode, StatusView } from './status';
@@ -882,7 +883,28 @@ export class ProjectController {
 
   /** Loads a project's text into the document. While held, only the holder's load is allowed. */
   private load(text: string): Promise<OpResult> {
-    return this.hold !== null ? this.hold.load(text) : this.deps.modelling.loadProject(text);
+    const pending = this.hold !== null ? this.hold.load(text) : this.deps.modelling.loadProject(text);
+    return pending.then((result) => {
+      if (result.ok) void this.checkStoredIr(text);
+      return result;
+    });
+  }
+
+  /**
+   * ADR-016, first slice: a file that carries IR text is checked against the model the load rebuilt. A difference is said in
+   * words. The model shown stays the document's; the check never changes it. Skipped when the model changed meanwhile.
+   */
+  private async checkStoredIr(text: string): Promise<void> {
+    const stored = readProjectText(text);
+    if (!stored.ok || stored.value.geometryIr === undefined) return;
+    const revision = this.deps.modelling.documentSource().revision;
+    await this.deps.modelling.settled();
+    if (this.deps.modelling.documentSource().revision !== revision) return;
+    if (storedIrMatches(stored.value.geometryIr, this.deps.modelling.getState()) === false) {
+      const text = 'The IR text saved with this project no longer matches the model rebuilt from it. The model shown is the one in the file; the IR text is out of date.';
+      // A file can be loaded through more than one path; say it once.
+      if (!this.state.notices.some((n) => n.text === text)) this.notify('warn', text, []);
+    }
   }
 
   /** Saves the open project. Returns true when the save succeeded. */

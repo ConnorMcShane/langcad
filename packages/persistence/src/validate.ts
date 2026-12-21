@@ -12,6 +12,8 @@ export interface ValidProject {
   readonly checksum: string;
   /** The savedAt timestamp recorded in the envelope, or undefined for a bare document. */
   readonly savedAt: string | undefined;
+  /** The model as IR text, when the file carries it (ADR-016). Read back, not checked here. */
+  readonly geometryIr?: string;
   /** The imported files of an exported file (version 2), each checked against its hash. Empty otherwise. */
   readonly blobs: readonly ExportBlob[];
 }
@@ -59,7 +61,7 @@ export function readProjectText(text: string, maxBytes: number = MAX_PROJECT_BYT
     // Only a bare document needs its checksum computed here. One hash per read, not two.
     const envelope = isRecord(raw) && raw.format === PROJECT_FORMAT;
     const checksum = envelope ? (raw as Record<string, unknown>).checksum as string : documentChecksum(parsed.document);
-    return ok({ document: parsed.document, checksum, savedAt: parsed.savedAt, blobs: parsed.blobs });
+    return ok({ document: parsed.document, checksum, savedAt: parsed.savedAt, blobs: parsed.blobs, ...(parsed.geometryIr !== undefined ? { geometryIr: parsed.geometryIr } : {}) });
   } catch (err) {
     if (err instanceof ProjectFileError) {
       if (err.code === 'CHECKSUM') return failure('CHECKSUM_MISMATCH', err.message);
