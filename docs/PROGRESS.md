@@ -2,9 +2,9 @@
 
 Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
 
-## Current handoff (2026-12-21, 12:01)
+## Current handoff (2026-12-21, 12:18)
 
-This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The reviewed AI instruction-system design is in `docs/architecture/AI_CAD_INSTRUCTION_SYSTEM.md`. Its direction is a typed, versioned IR compiled into native CAD features, with revision-aware patches, capability discovery, real preview/impact reports and Apply/Discard. Existing shape-specific tools stay available through migration and are retired only after equivalent coverage. The kernel is retained; the existing kernel ADR and brepjs comparison already cover the proposed Phase 0 kernel decision.
+This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The user has clarified and accepted a different AI architecture: a bidirectional, application-independent parametric geometry operation graph (CAD IR) is the canonical persisted model. It must support complete create, reverse serialization for inspection, AI edits and UI edits through the same graph. The current native document model becomes compiled runtime state/cache, not a second source of truth. See ADR-016 and `docs/architecture/AI_CAD_INSTRUCTION_SYSTEM.md`.
 
 - The current user priority remains usable features first.
 - Everyday sketching is live, including Trim and Offset for ordinary sketch curves. Copying a straight body edge into a sketch is also live.
@@ -23,11 +23,11 @@ This snapshot supersedes the older dated notes and mission table below, which we
 
 Added `create_extruded_polygon`: validates 3–32 sides, circumradius and height, creates a regular editable XY sketch and a blind new-body extrusion in one transaction. The assistant previews both features and waits for Apply or Discard; its prompt asks for missing values instead of guessing. Web typecheck passed; `/dev/` plan page spec passed (6/6). App restarted and pushed to `main` as `091095c`.
 
-Review notes: the design is strong on safety and reuse of the native document pipeline. Before coding, Phase 0 should map existing AI tools to typed document operations; settle durable source-to-feature ID mapping and a content-aware stale-patch token; and keep face/edge reference promises aligned with current provenance/fingerprint resolution. The proposed mounting-bracket benchmark needs ribs/fillets before it can be the first slice, so begin with a plate, holes and one targeted edit. Defer reconstruction datasets and fine-tuning from the core path.
+Architecture review: current project persistence, undo/redo, UI edit commands, AI bridge and serializer path all assume native `ModelDocument` authority and therefore conflict. The IR must not just reproduce app feature records: define stable geometric/parametric graph semantics above raw OCCT bindings and below app-specific feature names. `occt-wasm` remains the initial backend; prior kernel/brepjs research and ADR-002 already cover that choice. Imported B-rep uses an opaque content-addressed asset with provenance when intent is unknown. Round-trip promises distinguish canonical IR, legacy native docs and imported geometry; do not invent history or guess ambiguous topology.
 
-Documentation verification: `npx playwright test apps/web/e2e/plan-page.spec.ts` passed (6/6); `git diff --check` passed. The app was restarted and `/dev/` is served on port 5173.
+This is a documentation/architecture update only; implementation has not started. `git diff --check` passed. The app has been restarted; confirm `/dev/` responds before push.
 
-Next: execute the focused operation/architecture audit, then define the minimal IR and compile the plate-with-holes vertical slice. See the reviewed design and the R7 rows in `docs/PLAN.md`.
+Next: audit current project persistence, native-document mutation, UI editing, preview/history and AI paths; then settle operation vocabulary, canonicalization, stable source maps, round-trip guarantees and migration. Only after that prototype a parametric plate with holes plus one manual and one AI edit, verifying serialization back to equivalent IR through the existing OCCT backend.
 
 **Current phase:** first usable modeller. On `main`: feature list, dialogs and parameters, the assistant chat, the solver and the saving engine. Sketching in the app is live since 2026-12-16 11:07. Saving, opening and recovery are live since 2026-12-16 11:53. STL and STEP export is live since 12:23. **User priority (2026-12-16): ship usable features first; do not hold them back for polish.** Order: layout and constraints, P3-08, save and open (agent `a037e882fdd6a02b0`, resumed 11:13, must-fix items only). The plan page at /dev/ is merged (68afcd1) and reads `docs/PLAN.md`: update that file after every merge. The interface follows `docs/UI_LAYOUT.md` (user request, 2026-12-15).
 

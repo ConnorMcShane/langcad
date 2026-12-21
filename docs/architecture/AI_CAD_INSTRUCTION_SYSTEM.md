@@ -1,138 +1,199 @@
-# AI CAD instruction system
+# Bidirectional AI CAD modelling language
 
-**Status:** reviewed direction; implementation has not started.
-**Reviewed:** 2026-12-21.
+**Status:** architecture direction accepted; language contract and implementation are not yet approved or started.
+**Updated:** 2026-12-21.
 
-This document adapts the supplied *AI-Native CAD Instruction System* brief to the current repository. The brief is a strong basis for the next stage: it keeps the native document and kernel authoritative, treats the IR as a safe instruction and patch format, and reuses preview, transactions and undo. The amendments below avoid duplicating completed research and resolve a few mismatches with current project architecture.
+This design supersedes the earlier proposal in this repository where the native CAD document was authoritative and an IR was only a transient instruction/patch format. The intended architecture is a bidirectional, application-independent parametric geometry language. Its complete graph is the canonical persisted model. The application compiles it for editing and display, serializes models back into it, and routes manual edits through it.
 
-## Goal
+## Goal and boundary
 
-Let the assistant create and selectively edit complex parametric models through a typed, composable instruction program. Compile accepted instructions into ordinary native document features so sketches, parameters, dependencies, regeneration, preview, undo and persistence continue to work as CAD features rather than opaque geometry or executable model code.
+1. **Create:** the model generates a complete language program; a compiler builds the CAD application's model.
+2. **Inspect:** a serializer converts the current model into the language so the model can reason about its geometry, parameters and dependencies.
+3. **Edit:** the model changes the program; the compiler rebuilds the application's model.
+4. **Manual edit:** UI changes become language graph edits; recompilation updates the displayed model.
 
-The assistant must not run arbitrary JavaScript or Python, or call OCCT directly. The application validates every proposal and remains authoritative about whether it is valid.
+The language is not a collection of application-specific assistant tools, and it is not a JSON copy of the existing feature tree. It is also not arbitrary JavaScript/Python or a direct transcription of OCCT's C++ API. It defines stable geometric meaning independently of this CAD application's object model or kernel binding.
 
-## Current foundation
+## Review: current architecture conflicts
 
-- `packages/kernel` isolates the pinned `occt-wasm` 5.27.0 binding behind an app-owned API and worker.
-- `packages/document` owns the persistent model, typed feature records, parameters and expressions, dependency graph, regeneration, topology references, preview support, history and persistence.
-- `apps/web/src/assistant/cad/tool-bridge.ts` validates existing tool inputs, creates model previews, waits for Apply/Discard and commits through document history.
-- AI tools already support inspection, a named-parameter edit, rectangle/circle/polygon extrusion, a circular through-hole and sketch-profile revolve.
-- Many additional native feature kinds exist, but their completeness and usability as AI operations vary.
+The repository has useful foundations, but this direction requires a substantial shift:
 
-See [`../ARCHITECTURE.md`](../ARCHITECTURE.md), [`../DECISIONS.md`](../DECISIONS.md) ADR-002 and ADR-006, and [`../RESEARCH/GEOMETRY_KERNEL_COMPARISON.md`](../RESEARCH/GEOMETRY_KERNEL_COMPARISON.md).
+| Current design/implementation | Conflict | Required direction |
+|---|---|---|
+| `ModelDocument` is persistent source of truth in `packages/document` | IR would be a second, transient representation | Persist canonical IR. Treat compiled document/model as derived runtime data/cache |
+| Native schema is an ordered union of app feature kinds in `packages/document/src/schema/types.ts` | Serializing those records would make the language mirror this app's feature tree | Define a geometric operation graph with stable semantics; map to current features only as backend lowering where possible |
+| Document store, history and project persistence commit native snapshots | UI edits and undo could bypass or diverge from IR | Make IR revisions authoritative for transactions, history and persistence |
+| UI commands call document-specific feature edits and preview APIs | Manual edits would not update a separately persisted IR | Route every accepted UI edit through a typed IR graph edit, then compile |
+| AI bridge validates separate calls (`create_extruded_*`, hole, revolve, `set_parameter`) | AI authoring is shaped by tool schemas and app feature semantics | Use one model/program exchange contract; transport calls may read/write IR and schemas, but are not shape-specific modeling vocabulary |
+| Existing inspector summarizes feature records and sketch entities | It does not serialize a complete language representation | Add deterministic serialization with complete access and lossless partitioning for large graphs |
+| Current path is AI tool → `CadToolBridge` → document change/preview | No reverse serializer or round-trip guarantee exists | Add a bidirectional compiler/serializer with stable identity mapping |
+| `TopoRef` and feature refs are app/document abstractions | Reuse would leak current app semantics into the language | Define abstract geometry references/selectors and backend resolution |
+| Project files persist native schema and blobs | Saving compiled cache alone loses canonical source | Persist versioned IR projects and explicitly migrate existing files |
+| Undo/redo reverts native document history | IR could fall out of sync | Undo/redo canonical IR revisions, then rebuild or restore verified derived caches |
 
-## Kernel and higher-level library review
+Relevant code includes `packages/document/src/schema/types.ts`, `packages/document/src/store/document-store.ts`, document persistence, `apps/web/src/assistant/cad/tool-bridge.ts`, `apps/web/src/assistant/cad/inspect-model.ts`, assistant/conversation stores, modelling runtime and UI edit commands. This is an architecture map to verify in Phase 0, not an exhaustive code audit.
 
-**Recommendation: retain `occt-wasm` and the current adapter for this work.** The project already has a browser-compatible OCCT worker, a broad native document model and feature history around the kernel. An established language/library would not by itself provide the app’s constraint solver, persistent feature history, document semantics, preview, undo, or stable reference policy.
+## Recommended abstraction: a parametric geometry operation graph
 
-The repo’s existing kernel comparison and `docs/RESEARCH/notes/P0-03-brepjs.md` already test and assess brepjs. That assessment found useful construction APIs but no persistent feature-history document, no default constraint solver, and no dependency-driven regeneration. Therefore the supplied brief’s new kernel ADR and repeated brepjs prototype are not first steps. Reopen the decision only if a concrete, currently blocked product requirement demonstrates a material benefit that outweighs migration and document compatibility costs. Selective use inside `packages/kernel` remains governed by ADR-002.
+Use a typed, versioned, declarative directed graph. Nodes express geometric constructions and modelling operations; edges express dependencies. It is not an ordered list of application features.
 
-CadQuery/build123d and OpenSCAD remain useful design references. They are not production runtime proposals for this browser TypeScript application in the initial work.
+### Stable language vocabulary
 
-## Architecture and source of truth
+The portable core should define semantics for:
+
+- **Values and parameters:** length, angle, scalar, integer, boolean, vector and frame; typed expressions with units.
+- **Curves and points:** point, line, circle, arc, ellipse, spline and curve composition; construction geometry where relevant.
+- **Constraints:** geometric relations between graph entities, with requested constraints kept distinct from solver status/results.
+- **Regions and surfaces:** closed wires/regions, planar surfaces and supported surface constructions.
+- **Geometry operations:** primitive construction, transforms, extrude, revolve, sweep, loft, boolean union/cut/intersection, fillet, chamfer, shell/offset, draft and further operations as semantics and backend support are defined.
+- **References and results:** stable node/entity IDs, typed inputs/outputs, coordinate frames and explicit result selection.
+- **Imported geometry:** opaque B-rep payload references with provenance, units and hash when construction intent is unavailable.
+
+This is a graph of mathematical and geometric operations, not a forced sketch → feature → body UI tree. A sketch-like construction may be a frame plus curves and constraints; an extrusion consumes a region/wire value. Named groups and semantic annotations can retain useful intent (for example, a mounting hole) without making the core depend on this application's feature classes.
+
+### Not raw OCCT calls
+
+Do not expose C++ class names, handles, numeric enums, internal topology indices, build-specific defaults or overloads. Define portable units, coordinate conventions, argument meaning, precision policy, failure semantics and operation versioning. The OCCT adapter lowers those semantics to `occt-wasm`; a future kernel backend can implement the same contract. Backend metadata states supported operations and limits.
+
+An operation can be kernel-level in that it maps to a geometric construction/B-rep operation, while remaining more stable and meaningful than a raw OCCT call. Keep unstable algorithm knobs out of the common language; version backend-specific extensions and mark them nonportable.
+
+### Critical challenge: geometry does not automatically preserve intent
+
+A graph of booleans and transforms can produce accurate geometry but still be difficult to edit meaningfully. Subtracting a cylinder from a plate creates a hole-shaped result, but may not express that it is a mounting hole with a named diameter and offset. A serialized B-rep contains even less construction intent. Therefore:
+
+- Keep parameters and expressions as first-class nodes with dimensions and dependencies.
+- Keep geometric constraints and construction relations as first-class graph relations.
+- Give every node/entity a stable identity and every operation explicit inputs/outputs.
+- Permit portable semantic annotations/roles without making them necessary to interpret geometry.
+- Add a meaningful intent operator only when it has portable semantics and a clear geometric lowering; do not copy the app's `HoleFeature` or `ExtrudeFeature` record into the language.
+- Benchmark edit quality as well as geometry. A language that compiles but turns every edit into opaque B-rep replacement has failed the goal.
+
+The exact vocabulary is open. Test it against parametric models and imported geometry before freezing it.
+
+The current `ModelDocument` may not represent every proposed graph operation. Do not force every language node into a traditional feature record merely to preserve the current runtime design. Phase 0 must prove whether the document/regenerator can be a complete derived execution plan, or whether an IR graph executor is needed with the document model reduced to a UI compatibility adapter. Either way, only canonical IR is persisted as design truth.
+
+## Canonical persistence and one source of truth
+
+Persist the canonical language graph, its version and referenced immutable assets. The application model is a compiled projection used for viewport, selection and kernel computation. It may be cached, but must be disposable and rebuildable from IR plus assets and compiler/backend versions.
+
+All mutations—including toolbar edits, drag edits, constraints and assistant edits—become operations on the canonical graph. A UI controller may use an ephemeral native representation, but it must translate accepted changes back into an IR revision before commit. Never commit a native-only edit that cannot be represented; show a clear limitation instead.
+
+Undo/redo records IR revisions. Saving writes IR and content-addressed imports; optional compiled caches are disposable. The compiler can emit a native feature/history view for existing UI components where possible, but that view is not an independent editable or persistent model.
+
+## Bidirectional architecture
 
 ```text
-User request
-  -> assistant inspection and capability discovery
-  -> versioned CAD IR program or typed patch
-  -> schema, semantic, unit, dependency and reference validation
-  -> IR compiler / patch planner
-  -> shared native CAD operation API
-  -> packages/document transaction and regeneration
-  -> packages/kernel worker
-  -> geometry validation, preview and impact report
-  -> user Apply / Discard
+                         model capabilities + complete IR
+                      +------------------------------------+
+                      |                                    v
+User / UI edits -> canonical IR store <-> AI IR exchange and edit
+                      |
+                      v
+              validate + dependency analysis
+                      |
+                      v
+          compile / execute graph operations
+                      |
+                      v
+     derived app model + OCCT worker geometry
+                      |
+        inspect/serialize back to canonical IR
+                      |
+       preview + impact report + confirmation
 ```
 
-- The native `ModelDocument` remains the persistent source of truth.
-- The IR is a versioned, serializable proposal and change format, not a second mutable document or an executable language.
-- The compiler calls the same typed CAD operations as the UI and migrated legacy tools. It must not import kernel bindings or build features by unchecked object mutation.
-- Program IDs should map to stable native feature, parameter, sketch-entity and constraint IDs. Display names and list positions are not identity.
-- Decide in the first prototype how to preserve source mapping for AI-authored instructions. Prefer native IDs and minimal metadata over storing a competing second model. If the UI later shows a code view, make it a projection/edit surface for the native model and clearly report anything it cannot represent losslessly.
-- Existing `TopoRef` and resolver policy are reused. Do not introduce a promise that arbitrary faces/edges remain stable. Missing or ambiguous references fail visibly; never substitute a similar-looking subshape silently.
+Separate, testable components:
 
-## Initial representation
+1. **Language package:** versioned types, canonical encoding, expression typing, graph validation and migrations. No React or OCCT types.
+2. **IR store/history:** canonical revisions, transactions, content hashes, asset references, undo/redo and project persistence.
+3. **Compiler/executor:** lowers portable graph nodes to backend operations; tracks source IR IDs through generated geometry and app selection/display objects.
+4. **Serializer:** converts supported current application state to canonical graph without inventing intent.
+5. **Backend adapter:** maps stable language semantics into `packages/kernel`/OCCT operations and resolves abstract geometry references.
+6. **UI adapter:** presents compiled geometry and translates every manual edit into a canonical graph transaction.
+7. **AI exchange:** delivers complete IR or lossless graph partitions and accepts a complete revision or typed edit to that same IR. Calls for IR transport are not shape-specific modeling tools.
 
-Start with a typed JSON-compatible AST. Keep a human-readable rendering optional and secondary until the schema and patch semantics have proven themselves. Do not accept arbitrary source code.
+Do not let `ModelDocument` and IR independently commit changes. During migration the old document may be a compatibility source/cache, never a second authority once a project has canonical IR.
 
-The first version should define:
+## Parameters, dependencies and references
 
-- `schemaVersion` and explicit units;
-- stable program element IDs;
-- named parameters and the existing controlled expression system;
-- sketch planes, supported sketch entities and supported constraints;
-- feature operations and explicit references/dependencies;
-- a complete program for new models and revision-bound patches for edits.
+- Store parameter values as typed quantities and expressions as a restricted AST, never executable strings. Expressions have dimensions, dependency edges, cycle checks and structured errors.
+- Operation inputs reference stable node/entity IDs, not names, array indexes or volatile kernel handles.
+- Geometry dependencies form a DAG, with explicitly typed constraint subgraphs and solver semantics. Incremental rebuild invalidates downstream nodes only where correctness permits.
+- Coordinate frames and transforms are explicit graph values. Units and handedness are declared in the language contract.
+- Topological references use portable selectors/intent and provenance. Resolution returns resolved, ambiguous or missing; ambiguity never silently selects another face/edge.
+- Kernel-specific history may help a backend resolve references but cannot define portable identity alone.
+- Constraint requests and solver outcomes are separate: under-constrained, solved, conflicting, redundant or unsupported status is reported only where the solver can establish it.
 
-Use the existing unit-aware expression machinery where it meets the IR contract. Extend it only for a verified gap; do not add a second expression evaluator. Validate dimensional compatibility, cycles, uniqueness and operation maturity before geometry execution.
+## Round-trip and unsupported geometry guarantees
 
-Patch inputs should be typed operations (for example `set_parameter`, `add_feature`, `add_sketch_geometry`, `add_constraint`, `suppress_feature`). Avoid a generic shallow `modify_feature` merge that can violate discriminated feature invariants. Every patch must name its base document content/revision token. The current architecture says numeric revisions order work only within one session, so a bare session counter is not enough to reject stale proposals across reopen or concurrent sessions. Reject or explicitly rebase/revalidate stale patches.
+State guarantees by fidelity class:
 
-The impact report must come from actual compiler and regeneration results: changed, regenerated, unaffected, removed, warnings and errors. A discarded or failed proposal must leave committed state unchanged.
+1. **Canonical language models:** `serialize(compile(canonicalize(IR)))` returns semantically equivalent canonical IR. Stable IDs, typed parameters, graph dependencies and operation intent are preserved. Key ordering/whitespace are not semantic.
+2. **Manual edits to supported models:** UI edit → IR revision → compile preserves unaffected IDs and yields equivalent geometry within documented numeric tolerances.
+3. **Legacy native documents:** migration serialization preserves known operation semantics. Where intent is unrecoverable, emit a lower-level geometry representation and report the fidelity downgrade; never invent a unique original program.
+4. **Imported arbitrary B-rep/STEP:** represent source bytes as an immutable content-addressed geometry asset plus format, units, transform and provenance. IR round-trip preserves the asset exactly. The backend may load it for operations; original feature history is not claimed.
+5. **Unsupported or ambiguous geometry:** preserve original asset/payload where possible; add an explicit opaque/uninterpreted node with provenance and capability state; block edits requiring unavailable semantics. Never drop, approximate silently or label inferred reconstruction as original intent.
 
-## Capability discovery and assistant flow
+For generated models, measure geometric equivalence (validity, bodies, volume/bounds and representative surface measures) as well as IR equivalence and targeted editability. Deterministic IDs and canonicalization are required for repeatable round trips. Establish numeric tolerances in tests by backend and operation.
 
-Use a machine-readable registry tied to executable typed CAD operations. Each capability states its input schema, required references, units and limits, output feature type, maturity, known limitations, preview/regeneration support and examples. Feature schema presence alone is not proof of support.
+## AI create, inspect and edit
 
-The assistant flow is:
+- **Create:** provide the language contract and relevant capabilities; receive a complete program. Validate, compile and preview; commit the canonical IR revision only on Apply.
+- **Inspect:** serialize and provide complete IR when within context limits. For large models, provide a lossless manifest and deterministic chunks with stable references. Never claim the assistant saw the complete model when it received only a summary.
+- **Edit:** provide current complete IR (or its lossless partitioned view) and base content hash. The model returns a full revised IR or typed delta against that graph. Both canonicalize to a complete new IR revision before compilation. A delta is a transport optimization, not a separate modeling language.
+- **Manual edit:** serialize UI operation into the same IR node/edge/parameter edits, then compile. Users need not see IR syntax for ordinary CAD use.
+- **Confirm:** preview derived geometry and actual affected graph/backend outputs; commit only the canonical IR revision after explicit Apply.
+- **Correct:** return structured compiler/solver/kernel errors for bounded retries. The application, not the LLM, decides validity.
 
-1. Inspect the current model and obtain a base document token.
-2. Discover only relevant operations and constraints.
-3. Propose a complete program or a targeted typed patch.
-4. Validate schema, units, semantics, references and dependencies.
-5. Compile through shared CAD operations and regenerate affected features.
-6. Validate the document and geometry and build a preview plus impact report.
-7. Ask for Apply/Discard; commit only Apply through existing transaction/history.
-8. Return structured diagnostics on failure and permit only bounded correction attempts.
+The model does not manipulate an unbounded raw kernel API. Capability discovery describes stable language operations, backend support, limits and examples.
 
-Legacy tool calls stay available during migration and should be refactored to use the same operations. Do not add new one-off assistant tools except to close a short-term parity gap. Deprecate a legacy tool only after tests demonstrate equivalent instruction-program coverage.
+## Migration and delivery plan
 
-## Phased delivery plan
+### Phase 0 — audit and language contract
 
-### 0. Focused repository mapping and design closure
+Map all current native document writers, UI edit paths, preview/history/persistence, AI tools, serializer-relevant identities and kernel operations. Existing kernel/brepjs research is in `docs/RESEARCH/GEOMETRY_KERNEL_COMPARISON.md`, `docs/RESEARCH/notes/P0-03-brepjs.md` and ADR-002; do not repeat it absent new evidence. Define graph vocabulary, canonicalization, fidelity classes, ID mapping, asset format, UI transaction contract and migration policy.
 
-Map the AI bridge, existing tool implementations, native operation paths, feature maturity, expressions, stable IDs, regeneration and preview/undo behavior. Link the completed kernel/brepjs evidence above rather than repeating it. Record any genuinely unresolved architecture choice in an ADR.
+**Exit:** architecture map and language v1 design are reviewed; each existing project/edit path has a disposition; a parametric example and STEP asset can be represented without app feature names.
 
-**Done when:** each initial IR operation maps to a real native operation and its current validation/tests are known; a decision is recorded for source mapping and stale-patch tokens; unsupported or incomplete operations are clearly excluded.
+### Phase 1 — language core and round-trip prototype
 
-### 1. Minimal IR and compiler vertical slice
+After Phase 0, validate/serialize a graph of parameters, frames, curves, constraints, closed regions, primitive/transform, boolean cut and imported opaque geometry. Compile a plate with holes to the current OCCT backend and serialize it back. Test whether the graph retains useful parametric intent and whether current document/runtime APIs can serve as derived backend.
 
-Implement versioned types, runtime schema validation and a pure or headless compiler boundary in `packages/ai` or a focused package that does not depend on UI or OCCT. Start with named parameters, origin-plane rectangle/circle sketches, a through-hole, extrusion, and parameter edits—operations already represented in the app. Use a small plate with two holes as the initial creation case, plus a targeted width or hole-position edit.
+**Exit:** deterministic canonicalization; IR → OCCT → IR preserves graph semantics and IDs; UI can inspect/select generated geometry through source maps; invalid input fails safely; projects persist IR.
 
-**Done when:** a valid program compiles to native inspectable features; invalid values/references/cycles fail with structured diagnostics; the resulting model regenerates through existing document/kernel paths; save/reopen, preview/discard/apply and undo are verified; unrelated IDs survive a targeted edit.
+### Phase 2 — bidirectional edit transaction
 
-### 2. Revision-aware patch planning
+Route one manual edit (e.g. parameter/geometry drag) and one assistant edit through the IR store. Compile previews from candidate IR; undo/redo and save/reopen operate on IR revisions. Add content-aware revision tokens and impact reporting.
 
-Add typed patches and impact reporting against an explicit base content/revision token. Reuse the existing dependency graph and regeneration caching. Cover add/modify/remove only where the native document can preserve invariants safely.
+**Exit:** manual and AI changes make equivalent canonical graph edits for equivalent intent; discard does not change persisted IR; unrelated nodes retain IDs; legacy migration preserves geometry or marks explicit fallback nodes.
 
-**Done when:** stale patches fail or are explicitly revalidated; failed preview cannot mutate committed state; changed and unaffected elements are reported from actual results; apply/discard/undo/redo work end to end.
+### Phase 3 — replace the AI modeling interface
 
-### 3. Capability registry and assistant integration
+Provide complete/losslessly partitioned IR and capabilities to the model. Accept complete programs and graph deltas. Migrate legacy tools behind compiler operations, compare outputs, then deprecate tools only after equivalent IR coverage.
 
-Expose compact operation discovery and schema lookup through the bridge. Let the assistant create programs and propose patches, use actionable compiler errors for bounded retries, and route legacy tools through shared operations.
+**Exit:** AI creates, inspects and revises through one language; no shape-specific authoring tool is required for covered operations; preview, confirmation, undo and history are canonical IR transactions.
 
-**Done when:** unsupported or immature operations are never advertised as supported; the context is bounded to relevant operations; legacy and IR paths produce equivalent native structures for covered cases.
+### Phase 4 — broaden geometry, references and benchmarks
 
-### 4. Representative complex-model benchmark and coverage growth
+Expand portable operations based on product needs and backend support. Test dependency changes, topology references, imported geometry, ambiguity and manual edits. Build a mounting-bracket benchmark after ribs/fillets and references are representable.
 
-First stabilize a small mounting plate benchmark. Then grow to the proposed mounting bracket with ears, holes, ribs and fillets as those operations pass their own maturity checks. Evaluate geometric validity, dimensions, edit locality, regeneration, error recovery and user confirmation—not just valid JSON or visual similarity. Expand operations in the order supported by product priorities and native implementation maturity.
+### Later
 
-**Done when:** benchmark cases are reproducible and report both geometry and parametric/edit quality; models remain editable and targeted revisions preserve unrelated structure.
+Image-to-CAD, inferred feature reconstruction, large external datasets and fine-tuning are separate projects. Inferred intent is labelled; imported B-rep remains valid if reconstruction fails. Fine-tuning follows measured prompting baselines.
 
-### Later, separate workstreams
+## Risks and open questions
 
-STEP reconstruction, image-to-CAD, large external datasets and model training are follow-on work, not prerequisites for the first instruction system. Keep imported B-rep geometry distinct from inferred feature history; mark reconstructed intent as inferred with evidence/confidence. Establish a benchmark baseline before considering fine-tuning.
+- A portable graph can preserve geometry but lose high-level design intent. Validate vocabulary against targeted edits, not just solid generation.
+- Canonical IR persistence changes saves, history, preview and every manual edit path. This is larger than adding an AI compiler; plan explicit migration from existing projects.
+- Current UI may deeply rely on ordered feature-tree semantics. Determine which controls can become graph views/adapters and which need redesign.
+- The existing `ModelDocument` may be unable to lower some graph operations without loss. Verify scope; a derived runtime representation is allowed to evolve and must not constrain the language back to the current feature union.
+- Some kernel algorithms are not reversible to unique construction intent. Serializer emits the lowest-level honest representation and marks fidelity.
+- Exact B-rep portability across kernels is not guaranteed. Preserve source assets and define semantic equivalence separately.
+- Generic operations alone may be awkward for people and models. Use names/annotations and optional domain operators without making the core app-specific.
+- Full-model prompting can exceed context limits. Chunking must remain lossless and revision-bound.
+- Operation changes need language versions, migrations and backend conformance tests.
 
-## Review notes on supplied brief
+## Review of the previous design
 
-The brief is strong on safety boundaries, native-document authority, typed patches, capability discovery, verification and avoiding a premature kernel rewrite. Adjustments needed before implementation:
-
-1. **Phase 0 duplicates existing work.** ADR-002 and the kernel/brepjs research are already in the repository. Focus Phase 0 on mapping current AI operations to native APIs and identifying maturity gaps.
-2. **Kernel/library conclusion is mostly settled.** Keep the current adapter unless new evidence materially changes the tradeoff; brepjs was assessed as an optional kernel-layer helper, not a replacement document system.
-3. **Revision numbers are session-local.** Patches need a content-aware token or an explicit base-document check, not just an integer revision.
-4. **Avoid a second editable source of truth.** Program-to-feature ID mapping and the future code-view round trip need explicit design. A JSON AST alone does not solve durable, intuitive editing of arbitrary existing documents.
-5. **Reference stability must match the current policy.** The app already uses provenance keys/fingerprints and explicit ambiguous/lost states. Do not promise semantic face/edge identity beyond demonstrated resolver behavior.
-6. **The benchmark order was inconsistent.** The original brief puts a rib/fillet bracket before its operation-expansion phase. First use a plate/hole vertical slice from existing operations; add bracket scope as coverage matures.
-7. **Do not make the full benchmark/training program block the core feature.** Import reconstruction, dataset collection and fine-tuning are valuable but separate later workstreams.
-8. **Verification gates should be proportional.** Require relevant typechecks, unit/integration/geometry/UI checks per change and report what ran; do not require unrelated full suites for every small documentation or schema mission.
+The previous brief correctly rejected arbitrary model-executed code, raw OCCT exposure, silent reference guessing and unverified capability claims. It also proposed typed programs, capability metadata and real geometry verification. Its central premise—native document as source of truth and IR as transient input/change format—is superseded because it conflicts with the requested complete bidirectional language. Its app-specific starter set (`rectangle`, `circle`, `extrude`, `through-hole`) also risks reproducing the current feature tree; those are useful test cases/backend lowerings, not the portable vocabulary by themselves.
 

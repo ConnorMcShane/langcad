@@ -2,7 +2,7 @@
 
 **Status:** provisional until the Phase 0 proofs of concept pass (P0-10, P0-23, P0-25, P0-27). Reasons for each choice are in `DECISIONS.md`.
 
-**AI CAD direction:** the reviewed plan for a versioned instruction representation compiled into native document operations is in [`architecture/AI_CAD_INSTRUCTION_SYSTEM.md`](architecture/AI_CAD_INSTRUCTION_SYSTEM.md). Existing shape-specific tools remain during migration.
+**AI CAD target direction:** the canonical, persistent model is a bidirectional application-independent parametric geometry operation graph. The current native document becomes derived runtime representation/cache. See [`architecture/AI_CAD_INSTRUCTION_SYSTEM.md`](architecture/AI_CAD_INSTRUCTION_SYSTEM.md). This target is not implemented; package descriptions below document today's architecture.
 
 ## Packages
 

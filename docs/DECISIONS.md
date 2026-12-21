@@ -1,5 +1,17 @@
 # Architecture decisions
 
+## ADR-016: canonical bidirectional AI CAD language
+
+**Date:** 2026-12-21. **Status:** accepted direction; language contract remains to be designed before implementation.
+
+**Decision:** the long-term canonical persistent model is a versioned, application-independent parametric geometry operation graph (CAD IR). The IR is the one source of truth. Creation compiles IR to the application's derived runtime model; inspection serializes the model to IR; assistant and manual edits update IR and then recompile. Persist IR revisions and make compiled native state disposable/rebuildable. Imported arbitrary B-rep geometry is represented by an opaque, content-addressed geometry asset with provenance when original construction intent is unavailable.
+
+The language describes stable geometric constructions and operations, parameters, constraints, dependencies, transforms and references. It must not mirror the current app feature-tree record types or expose raw OCCT calls. The OCCT adapter implements language semantics. Existing feature-specific AI tools are transitional and may be retired after equivalent IR coverage.
+
+**Why:** the user wants the model and the assistant to share a complete editable language representation, including reverse serialization and manual UI edits. A transient instruction layer over a separately authoritative native document cannot satisfy that workflow.
+
+**Open before implementation:** exact operation vocabulary and abstraction level; IR-to-geometry identity/source maps; IR history and project migration; serializer fidelity classes; how the existing document/runtime and UI become derived adapters; and how graph edits preserve parametric intent. These belong to Phase 0 in `architecture/AI_CAD_INSTRUCTION_SYSTEM.md`.
+
 ## ADR-001: planegcs is the sketch solver
 
 **Date:** 2026-12-14. **Status:** accepted.

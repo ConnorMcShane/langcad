@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-21 12:01
+Updated: 2026-12-21 12:18
 
 ## Decisions
 
@@ -53,6 +53,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | 2026-12-20 23:01 | Live: assistant can build a regular 3–32-sided polygon sketch and extrude it as a new body after preview confirmation |
 | 2026-12-20 23:06 | Direction: shift AI CAD from a growing set of shape-specific tools to an editable, validated instruction language; keep current tools during migration |
 | 2026-12-21 12:01 | Reviewed AI instruction-system design added: typed IR compiled into native features, revision-aware patches, capability discovery and staged legacy-tool migration |
+| 2026-12-21 12:18 | Architecture revised: persistent bidirectional geometry-operation IR is canonical; compiler and serializer connect it to derived app model and manual UI edits |
 | 2026-12-18 19:40 | Live: copy body edges into a sketch; Everyday sketching (R4) complete except trimming and offsetting copied lines |
 | 2026-12-18 19:05 | Live: automatic constraint suggestions, rounded rectangle, ellipse; Mechanical parts (R5) complete |
 | 2026-12-18 15:38 | Live: thicken, draft, rib and surface; rotate about a sketch line; DXF and SVG import built |
@@ -227,15 +228,16 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | AI cuts a circular through-hole | live | R7 | Named target body and centre/diameter in mm; creates a linked sketch and through-all cut; preview plus explicit confirmation |
 | AI revolves a sketch profile | live | R7 | Existing closed line profile, sketch-line axis and 1–360° angle; creates a new body after preview confirmation |
 | AI CAD architecture and operation audit | planned | R7 | Map existing assistant tools to native document operations and maturity; kernel/brepjs comparison is already documented in ADR-002 and `RESEARCH/` |
-| CAD instruction language and versioned schema | planned | R7 | Typed JSON-compatible AST; parameters, expressions, sketches, constraints, features, stable IDs and explicit dependencies; native document remains authoritative |
-| Compile instructions into native CAD features | planned | R7 | Schema and semantic validation, controlled expressions, reference checks, structured errors; no direct kernel calls or arbitrary code execution |
-| Revision-aware CAD patches and impact report | planned | R7 | Base content/revision check; targeted changes; changed/regenerated/unaffected results; preview, Apply/Discard and undo |
-| AI authoring, editing and capability discovery | planned | R7 | Assistant requests relevant executable schemas; bounded correction from real diagnostics; preserve unrelated native feature IDs |
-| Shared AI CAD tool bridge | built | R7 | Existing registered tools validate, preview, confirm before commit and support undo; future compiler should use shared typed CAD operations |
-| AI creates and edits features | building | R7 | Instruction programs become the primary authoring interface; first vertical slice is a native parametric plate with holes and a targeted edit |
-| Legacy shape-specific AI tools | live | R7 | Existing rectangle/circle/polygon extrusion, circular hole, revolve and parameter tools remain available during migration; retire each only after equivalent instruction-program coverage |
-| Complex-model benchmark and expanded operation coverage | planned | R7 | Start with plate/hole; grow to mounting bracket as ribs, fillets and other operations meet maturity criteria |
-| STEP feature reconstruction, training data and fine-tuning | planned | R8 | Separate follow-on workstreams; not prerequisites for the first instruction compiler |
+| Bidirectional CAD language contract | planned | R7 | Application-independent parametric geometry operation graph; distinct from raw OCCT API and current feature-tree records |
+| Canonical IR persistence and revision history | planned | R7 | IR is the single source of truth; save, undo/redo and project migration operate on IR; compiled model is rebuildable |
+| IR compiler and reverse serializer | planned | R7 | Compile to OCCT-backed runtime model and serialize supported current models back; stable IDs and declared fidelity guarantees |
+| UI edits update canonical IR | planned | R7 | All manual edits, including drag/constraint/property edits, become IR transactions before recompilation |
+| AI creates, inspects and edits complete models | planned | R7 | Full IR or lossless revision-bound partitions; model edits same language; no shape-specific modeling tools as primary interface |
+| Geometry capability and portability registry | planned | R7 | Stable language operation semantics, backend support/limits and examples; exclude raw OCCT types and defaults |
+| Existing AI CAD tool bridge | built | R7 | Current feature-specific tools preview and confirm native document changes; transitional only and conflicts with target single-source architecture |
+| Legacy project migration and opaque B-rep support | planned | R7 | Migrate existing native projects; retain unrecognised/imported geometry as explicit, provenance-bearing lower-level assets |
+| Round-trip, edit and geometry benchmark | planned | R7 | Test IR→model→IR, model→IR, manual edits, imported STEP, ambiguous topology and parametric editability |
+| Feature reconstruction, training data and fine-tuning | planned | R8 | Separate follow-on workstreams; inferred intent is labelled and these do not block the core language |
 | Photo to editable part | planned | R8 | |
 | Drawing to editable part | planned | R8 | |
 | Asks for missing sizes instead of guessing | planned | R8 | |
