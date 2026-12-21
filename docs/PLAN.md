@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-21 21:10
+Updated: 2026-12-21 22:30
 
 ## Decisions
 
@@ -40,6 +40,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-21 22:30 | R7 first slice: project files carry the model as IR text when it is in the serializer's scope. Fixed the serializer so a fresh extrusion has an output body |
 | 2026-12-21 21:10 | Live: SVG circular arcs and rounded corners import as arcs (I2 resolved). Fixed stale P8-00 and ellipse tests that expected text to be unbuilt |
 | 2026-12-21 20:05 | Live: DXF and SVG import (browser-tested). R6 sweeps, lofts and threads complete. Issue I2 raised: SVG curves import as short lines |
 | 2026-12-21 21:30 | Removed the per-feature AI write tools (ADR-016); fixed 8 unit tests that broke with Codex's text and spline work; decisions resolved: loop restarts on 5173 without asking, restart by hand after credits run out |
@@ -244,7 +245,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | AI CAD architecture and operation audit | built | R7 | Major current persistence, history, UI/sketch edit, AI, preview and kernel paths mapped in `architecture/AI_CAD_CURRENT_STATE_AUDIT.md`; kernel/brepjs study already exists |
 | CAD geometry IR v1 contract draft | built | R7 | Graph vocabulary and example in `architecture/CAD_GEOMETRY_IR_V1_DRAFT.md`; distinct from raw OCCT API and current feature tree |
 | IR → OCCT round-trip prototype | built | R7 | Isolated editor preview only. `packages/geometry-ir` drives an opt-in orange viewport preview. Existing depth/radius edits map back to native sources; one circular cut or new body can be added on the body's source sketch plane and promoted to native sketch + extrusion nodes. Apply is one undoable transaction after source/fidelity checks. Non-circular new profiles, AI, persistence and imported B-rep serialization remain planned |
-| Canonical IR persistence and revision history | planned | R7 | IR is the single source of truth; save, undo/redo and project migration operate on IR; compiled model is rebuildable |
+| Canonical IR persistence and revision history | building | R7 | First slice: a project file carries its model as IR text when the serializer can express it (optional `geometryIr`). Opening does not yet check it, and the document stays the source of truth | IR is the single source of truth; save, undo/redo and project migration operate on IR; compiled model is rebuildable |
 | IR compiler and reverse serializer | building | R7 | OCCT compilation plus current-document serializer for solved profiles and blind extrusions/cuts. It flattens sketch constraints, maps extrusion depths to native source features, and reports unsupported graphs; broader features, imported B-rep and formal fidelity reporting remain |
 | UI edits update canonical IR | planned | R7 | All manual edits, including drag/constraint/property edits, become IR transactions before recompilation |
 | AI creates, inspects and edits complete models | planned | R7 | Full IR or lossless revision-bound partitions; model edits same language; no shape-specific modeling tools as primary interface |

@@ -342,8 +342,8 @@ export class DocumentStore {
   }
 
   /** The document as a saved file: the solved positions of the last complete run, written in (no step, no change to the store). */
-  serialize(savedAt: string): string {
-    return serializeProject(this.savedView(), savedAt);
+  serialize(savedAt: string, geometryIr?: string): string {
+    return serializeProject(this.savedView(), savedAt, geometryIr);
   }
 
   private savedView(): ModelDocument {

@@ -34,6 +34,11 @@ export interface ProjectEnvelope {
   readonly document: ModelDocument;
   /** Version 2 only: the imported files the document refers to, by hash. */
   readonly blobs?: readonly { readonly sha256: string; readonly bytes: string }[];
+  /**
+   * The model as canonical geometry IR text, when the app could serialize it (ADR-016, first slice). Optional and additive:
+   * older builds read the document and ignore it. The document layer keeps it as text and does not read it.
+   */
+  readonly geometryIr?: string;
 }
 
 /**
@@ -64,7 +69,7 @@ export function documentChecksum(doc: ModelDocument): string {
   return sha256Hex(canonicalJson(doc));
 }
 
-export function serializeProject(doc: ModelDocument, savedAt: string): string {
+export function serializeProject(doc: ModelDocument, savedAt: string, geometryIr?: string): string {
   const envelope: ProjectEnvelope = {
     format: PROJECT_FORMAT,
     formatVersion: PROJECT_FORMAT_VERSION_PLAIN,
@@ -72,6 +77,7 @@ export function serializeProject(doc: ModelDocument, savedAt: string): string {
     savedAt,
     checksum: documentChecksum(doc),
     document: doc,
+    ...(geometryIr !== undefined ? { geometryIr } : {}),
   };
   return JSON.stringify(envelope, null, 2);
 }
@@ -154,7 +160,7 @@ function migrateOrThrow(raw: unknown): ModelDocument {
  * existed. The document is always migrated to the current schema. A newer envelope version or a
  * newer schema is refused rather than downgraded, and a checksum mismatch is an error.
  */
-export function parseProject(text: string): { document: ModelDocument; savedAt?: string; blobs: ExportBlob[] } {
+export function parseProject(text: string): { document: ModelDocument; savedAt?: string; blobs: ExportBlob[]; geometryIr?: string } {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -177,10 +183,11 @@ export function parseProject(text: string): { document: ModelDocument; savedAt?:
       throw new ProjectFileError('CHECKSUM', 'checksum mismatch: the file is damaged or was edited by hand');
     }
     const document = migrateOrThrow(rec.document);
+    const geometryIr = typeof rec.geometryIr === 'string' ? rec.geometryIr : undefined;
     if (rec.formatVersion === PROJECT_FORMAT_VERSION) {
-      return { document, savedAt: rec.savedAt, blobs: readBlobs(rec.blobs, document) };
+      return { document, savedAt: rec.savedAt, blobs: readBlobs(rec.blobs, document), ...(geometryIr !== undefined ? { geometryIr } : {}) };
     }
-    return { document, savedAt: rec.savedAt, blobs: [] };
+    return { document, savedAt: rec.savedAt, blobs: [], ...(geometryIr !== undefined ? { geometryIr } : {}) };
   }
   return { document: migrateOrThrow(raw), blobs: [] };
 }

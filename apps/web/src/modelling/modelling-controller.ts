@@ -104,6 +104,7 @@ import type { ImportBlobStore, ImportInput, SketchFileInput } from './import-blo
 import { buildDisplayMesh } from './display-mesh-builder';
 import { formatMm, parseLengthMm } from './length-input';
 import { plainFailure } from './feature-model';
+import { irTextOf } from './ir-serializer';
 import { sketchDragPortFor, type SketchDragPort } from './sketch-drag-port';
 
 /** The document as the project layer sees it. Structurally the same as the persistence package's DocumentSource. */
@@ -1007,7 +1008,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
         get revision() {
           return store.revision;
         },
-        serialize: (savedAt) => store.serialize(savedAt),
+        serialize: (savedAt) => store.serialize(savedAt, irTextOf(ctl.getState())),
         subscribe: (listener) =>
           store.subscribe((event) => {
             if (event.type === 'document') listener();

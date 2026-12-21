@@ -1,0 +1,66 @@
+// ADR-016, first slice: a model inside the IR serializer's scope (a rectangle sketch on XY, one-sided blind extrusion)
+// saves with its IR text in the project file. Drawn with real clicks, then downloaded from the project menu.
+import { expect, test, type Page } from '@playwright/test';
+
+interface Hooks {
+  __sketchMode: { planeToPixel(p: { x: number; y: number }): { x: number; y: number } | null };
+  __sketchStudio: { viewport(): { animating: boolean } };
+}
+
+async function open(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    if (!window.sessionStorage.getItem('ir-sidecar-init')) {
+      window.localStorage.clear();
+      window.localStorage.setItem('sketch-studio-3d.workspace.v1', JSON.stringify({ state: { theme: 'dark' }, version: 0 }));
+      window.sessionStorage.setItem('ir-sidecar-init', '1');
+    }
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('viewport-canvas')).toBeVisible();
+  await expect(page.getByTestId('sketch-start')).toBeEnabled();
+}
+
+async function clickPlane(page: Page, p: { x: number; y: number }): Promise<void> {
+  const px = await page.evaluate((q) => (window as unknown as Hooks).__sketchMode.planeToPixel(q), p);
+  if (!px) throw new Error('the sketch is not open');
+  await page.mouse.move(px.x, px.y);
+  await page.mouse.down();
+  await page.mouse.up();
+}
+
+test('a rectangle extruded on XY saves a project file that carries its IR text', async ({ page }) => {
+  await open(page);
+  await page.getByTestId('sketch-start').click();
+  await page.getByTestId('tree-plane-xy').click();
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__sketchStudio.viewport().animating)).toBe(false);
+  await page.keyboard.press('r');
+  await clickPlane(page, { x: -20, y: -10 });
+  await clickPlane(page, { x: 20, y: 10 });
+  await page.keyboard.press('Escape');
+  await page.getByTestId('sketch-finish').click();
+  await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+
+  await page.getByTestId('new-extrude').click();
+  await expect(page.getByTestId('feature-dialog')).toBeVisible();
+  await page.getByTestId('field-distance').fill('5 mm');
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  // Save the file explicitly, as the persistence spec does. An autosave alone is not "Saved".
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 30_000 });
+
+  await page.getByTestId('project-menu-button').click();
+  const downloading = page.waitForEvent('download');
+  await page.getByTestId('menu-download').click();
+  const download = await downloading;
+  const path = test.info().outputPath('project.sketch-studio-3d.json');
+  await download.saveAs(path);
+  const { readFileSync } = await import('node:fs');
+  const envelope = JSON.parse(readFileSync(path, 'utf8')) as { geometryIr?: string };
+  expect(typeof envelope.geometryIr).toBe('string');
+  const ir = JSON.parse(envelope.geometryIr!) as { format: string; languageVersion: number };
+  expect(ir.format).toBe('cad-geometry-ir');
+  expect(ir.languageVersion).toBe(1);
+});

@@ -1,5 +1,5 @@
 import { evaluateSource, type Feature, type ModelDocument, type SketchFeature } from '@cad/document';
-import { GEOMETRY_IR_FORMAT, GEOMETRY_IR_VERSION, type CadGeometryProgram, type GeometryNode, type ParameterNode, type ProfileExtrusionNode } from '@cad/geometry-ir';
+import { canonicalJson, GEOMETRY_IR_FORMAT, GEOMETRY_IR_VERSION, type CadGeometryProgram, type GeometryNode, type ParameterNode, type ProfileExtrusionNode } from '@cad/geometry-ir';
 import type { PlanarProfile, ProfileLoop } from '@cad/kernel';
 import type { ModellingState } from './modelling-controller';
 import type { SketchOutput } from '@cad/document';
@@ -99,7 +99,12 @@ export function serializeCurrentModelToIr(state: ModellingState): CadGeometryPro
     }
   }
   if (nodes.length === 0 || bodies.size === 0) throw new Error('The current document has no supported solid geometry to preview.');
-  const outputs = doc.bodies.filter((body) => body.visible && bodies.has(body.id)).map((body) => ({ id: `body:${body.id}`, node: bodies.get(body.id)!, role: body.name }));
+  // Bodies come from the extrusions that make them. The body list only names them and hides some: a new extrusion does not
+  // add a record there, so reading outputs from the list alone would find no body in a fresh model.
+  const records = new Map(doc.bodies.map((body) => [body.id, body] as const));
+  const outputs = [...bodies.entries()]
+    .filter(([id]) => records.get(id)?.visible !== false)
+    .map(([id, node]) => ({ id: `body:${id}`, node, role: records.get(id)?.name ?? id }));
   if (!outputs.length) throw new Error('The current document has no visible supported bodies to preview.');
   return { format: GEOMETRY_IR_FORMAT, languageVersion: GEOMETRY_IR_VERSION, modelId: doc.id, units: { length: 'mm', angle: 'rad', handedness: 'right', up: 'Z' }, nodes, outputs };
 }
@@ -108,4 +113,27 @@ function sketchFrameDirection(state: ModellingState, sketchId: string, sign: 1 |
   const frame = state.sketches.get(sketchId)?.frame;
   if (!frame) throw new Error(`Sketch ${sketchId} has no solved plane frame.`);
   return [frame.normal[0] * sign, frame.normal[1] * sign, frame.normal[2] * sign];
+}
+
+/**
+ * The committed model as canonical IR text, for a project file. `null` when the model is outside the serializer's scope or
+ * is not settled (rebuilding, previewing, or rolled back). The file then carries no IR, and nothing is lost: the document is
+ * the source of truth until the IR path is the only one (ADR-016).
+ */
+export function irTextOf(state: ModellingState): string | undefined {
+  try {
+    return canonicalJson(serializeCurrentModelToIr(state));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether stored IR text still describes the committed model. `'unavailable'` when the model cannot be serialized now, so the
+ * answer is unknown rather than a mismatch.
+ */
+export function storedIrMatches(stored: string, state: ModellingState): true | false | 'unavailable' {
+  const now = irTextOf(state);
+  if (now === undefined) return 'unavailable';
+  return now === stored;
 }
