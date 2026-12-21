@@ -65,7 +65,8 @@ test('a rectangle extruded on XY saves a project file that carries its IR text',
   await page.getByTestId('project-menu-button').click();
   await page.getByTestId('project-file-input').setInputFiles(path);
   await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 30_000 });
-  await expect(page.getByTestId('project-notice')).toHaveCount(0);
+  const shown = await page.getByTestId('project-notice').allTextContents();
+  expect(shown.join(' | ')).toBe('');
   const { readFileSync } = await import('node:fs');
   const envelope = JSON.parse(readFileSync(path, 'utf8')) as { geometryIr?: string };
   expect(typeof envelope.geometryIr).toBe('string');
@@ -99,9 +100,9 @@ test('a project file whose IR text no longer matches its model opens, and says s
   await (await downloading).saveAs(path);
   const { readFileSync, writeFileSync } = await import('node:fs');
   const envelope = JSON.parse(readFileSync(path, 'utf8')) as { geometryIr: string };
-  const ir = JSON.parse(envelope.geometryIr) as Record<string, unknown>;
-  // Change only the IR text. The document, and so the checksum, is unchanged, so the file still opens.
-  envelope.geometryIr = JSON.stringify({ ...ir, modelId: 'tampered' });
+  // Change the extrusion depth in the IR text only. The document, and so the checksum, is unchanged, so the file still opens.
+  expect(envelope.geometryIr).toContain('"value":5');
+  envelope.geometryIr = envelope.geometryIr.replace('"value":5', '"value":7');
   writeFileSync(path, JSON.stringify(envelope));
 
   await page.getByTestId('project-menu-button').click();

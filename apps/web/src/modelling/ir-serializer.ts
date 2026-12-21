@@ -135,5 +135,15 @@ export function irTextOf(state: ModellingState): string | undefined {
 export function storedIrMatches(stored: string, state: ModellingState): true | false | 'unavailable' {
   const now = irTextOf(state);
   if (now === undefined) return 'unavailable';
-  return now === stored;
+  // The model's id names the project, not its geometry. A project imported as a new copy gets a new id, so it is not compared.
+  return withoutModelId(now) === withoutModelId(stored);
+}
+
+function withoutModelId(text: string): string {
+  try {
+    const { modelId: _id, ...rest } = JSON.parse(text) as Record<string, unknown>;
+    return canonicalJson(rest as unknown as CadGeometryProgram);
+  } catch {
+    return text;
+  }
 }
