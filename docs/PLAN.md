@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-21 18:30
+Updated: 2026-12-21 19:10
 
 ## Decisions
 
@@ -18,6 +18,10 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
+| I1 | Eight unit tests fail on main, from Codex's assistant and text commits. Typecheck and the build pass | Fix before the next feature; Build on top and fix later | Fix before the next feature | 2026-12-21 |
+| D6 | Autonomous mode stops when credits run out, and the session has to be restarted by hand. A scheduled cloud task could resume it, but it would run outside this machine and need the repo pushed | Restart by hand each time; Set up a scheduled cloud task | Restart by hand each time | 2026-12-21 |
+| D7 | The loop restarts the app on port 5173 after each push (stop the process on 5173, start from the main checkout). Port 5174 is never touched | Allow the restart; Ask each time | Allow the restart | 2026-12-21 |
+| X1 | The six per-feature AI write tools are deprecated but still run, until the IR covers them (ADR-016) | Keep until IR parity; Remove now | Keep until IR parity | 2026-12-21 |
 
 ## Releases
 
@@ -40,6 +44,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-21 19:10 | Loop set up: suggest, go, update the plan, push, restart the app, suggest next. Decisions panel holds issues and deviations (I, X, D) |
 | 2026-12-21 18:30 | Sequential working method (no sub-agents). Per-feature AI write tools marked deprecated in favour of the IR (ADR-016, ADR-017) |
 | 2026-12-20 21:50 | Live: linked Trim and Offset for copied body edges, and through-points spline drawing in sketches |
 | 2026-12-20 22:06 | Live: sketch text placement, selectable and draggable anchor, Helvetiker outline rendering and profile generation |

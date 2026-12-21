@@ -4,18 +4,19 @@
 
 ## The loop
 
-1. Read `docs/PROGRESS.md` and `docs/PLAN.md` to find the next item. Read only the code the item needs.
-2. Make one change at a time. Keep it inside the files it needs.
-3. Run the checks that cover the change:
+This is the same loop as `CLAUDE.md` ("How we work"). Suggest, go, update the plan, push, restart, suggest next.
+
+1. **Suggest.** Read `docs/PLAN.md` and `docs/PROGRESS.md`. Suggest the next item with its size and reason. Wait for "go", unless autonomous mode is on.
+2. **Implement.** Read only the code the item needs and make one change at a time. Run the checks that cover it:
    - `npm run typecheck`
    - `npm run test --workspace @cad/web` (or the package's own tests)
    - `npm run build --workspace @cad/web` when the web app changed
-   - a focused Playwright spec when the change is visible in the app: `caffeinate -i npx playwright test <spec> --workers=1`
-4. Commit locally with a short message and this trailer:
-   `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`
-5. Update `docs/PLAN.md` when a row changes status, and `docs/PROGRESS.md` once per batch.
-6. Run the full browser suite (`caffeinate -i npx playwright test --workers=1`, about 25 minutes) before a push. Do not run it after every commit.
-7. Push to `origin main` after a clean full run.
+   - a focused Playwright spec when the change is visible: `caffeinate -i npx playwright test <spec> --workers=1`
+   Commit locally with the trailer `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`.
+3. **Update the plan.** Change the row's status in `docs/PLAN.md`, add a History row and refresh the Updated line. Put major deviations, issues and decisions in the Decisions table at the top, with the prefix `D`, `I` or `X`.
+4. **Push.** Run the full browser suite (`caffeinate -i npx playwright test --workers=1`, about 25 minutes) before pushing. Push to `origin main` only when unit tests, typecheck and the build pass.
+5. **Restart the app.** Restart the app on port 5173 from the main checkout, then check that http://localhost:5173 loads. Never stop the process on 5174.
+6. **Suggest next.** Report briefly and wait for "go".
 
 ## Rules
 

@@ -4,12 +4,18 @@ Specification: `ai_native_parametric_cad_spec.md`. Working method: `docs/AGENT_W
 
 ## How we work
 
-- One session does the work, start to finish, in this chat. **No sub-agents.** Do not use the Agent tool, do not spawn worktree agents, and do not delegate reading, testing or merging.
-- Work in small steps: read the code you need, make the change, run the checks for that change, then commit.
-- Commit to `main` locally when a step is verified. Pushing to GitHub is authorised for this repo; push after a full verification pass, not after every commit.
-- Keep `main` runnable at all times.
-- After each finished feature, report in the chat in a few lines: what landed, what was checked, what is next. Always end with http://localhost:5173 and http://localhost:5173/dev/.
-- Stop only for decisions that belong to the user: spending money, dropping a requirement, choosing the product name, or changing the stored file format in a way that is not already decided in `docs/DECISIONS.md`.
+One session, one chat, no sub-agents. The user drives with a loop:
+
+1. **Suggest.** Read `docs/PLAN.md`, then suggest the next item with a reason and its size. Stop and wait.
+2. **Go.** When the user says "go", implement the item. Run the checks for the change (typecheck, web tests, build, a focused browser spec when the change is visible). Commit locally.
+3. **Update the plan.** Change the item's status in `docs/PLAN.md`, and add a History row. Record deviations, issues and new decisions in the Decisions table at the top (see below).
+4. **Push to main.** Run the full browser suite (`caffeinate -i npx playwright test --workers=1`) before a push. Push only when unit tests, typecheck and the build pass.
+5. **Restart the app.** Restart the user's app on http://localhost:5173 from the main checkout. The loop may stop the process on 5173 that it started or the previous app, but never port 5174 (the AI backend). Check that the page loads.
+6. **Suggest next.** Report in a few lines: what landed, which checks ran with their results, the link to the app, and the next suggested item. Then wait for "go".
+
+**Autonomous mode.** When the user asks for autonomous mode, repeat steps 2 to 6 without waiting, picking the next item from the plan yourself, until the plan is done or a Decision needs the user. Stop and wait at any Decision. Keep the loop alive between turns with ScheduleWakeup. If credits run out, the session stops; the user restarts it.
+
+**Top of /dev/.** The Decisions table is shown at the top of http://localhost:5173/dev/. Use it for every major deviation from the plan, issue and decision that needs the user. Use the ID prefix `D` for a decision, `I` for an issue and `X` for a deviation. Remove a row once it is resolved.
 
 ## Priorities
 
@@ -29,6 +35,6 @@ Specification: `ai_native_parametric_cad_spec.md`. Working method: `docs/AGENT_W
 ## Machine rules
 
 - **Never run `brew install`, `upgrade`, `reinstall` or `cleanup`.** On macOS 14 Homebrew rebuilds shared libraries from source, and on 2026-12-14 this broke Node. Use project npm packages or official release downloads, and ask first.
-- Port 5173 belongs to the user's live app, and 5174 to the AI backend. Never bind or stop their servers. Start any other dev server on a free port.
-- Stop only processes you started, by pid.
+- Port 5173 is the user's app. The loop may restart it (step 5 above), but only by stopping the process listening on 5173 and starting a new one from the main checkout. Port 5174 is the AI backend: never stop it.
+- Stop only processes you started, or the process on 5173 during a restart, by pid.
 - Use the scratchpad for temporary files, not the repo.
