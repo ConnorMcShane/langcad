@@ -2,7 +2,7 @@
  * Public API of @cad/kernel. Import this from the main thread. It does not import occt-wasm: the kernel
  * runs in the worker (./worker.ts), and the client talks to it. No library types are exported (ADR-002).
  */
-export { KernelClient, createKernelClient, type KernelClientOptions, type CallOptions } from './client.js';
+export { KernelClient, createKernelClient, type KernelClientOptions, type CallOptions, type WorkerLike } from './client.js';
 export { KernelError, KERNEL_ERROR_CODES, KERNEL_REASONS, isKernelError, likelyCauseFor, type KernelErrorCode, type KernelReason, type SerializedKernelError } from './errors.js';
 export type {
   GeometryKernel,

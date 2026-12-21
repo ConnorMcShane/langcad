@@ -514,3 +514,23 @@ kbd {
 .part-error {
   color: var(--danger, #c0392b);
 }
+.ir-preview-panel {
+  position: fixed;
+  z-index: 80;
+  top: 76px;
+  right: 18px;
+  width: min(340px, calc(100vw - 36px));
+  padding: 14px 16px;
+  border: 1px solid var(--border-strong, #5d6470);
+  border-radius: 10px;
+  background: var(--surface, #20242b);
+  color: var(--text, #eef0f3);
+  box-shadow: 0 12px 32px #0006;
+  font-size: 13px;
+}
+.ir-preview-panel header { display: flex; align-items: center; justify-content: space-between; }
+.ir-preview-panel header button { border: 0; background: transparent; color: inherit; font-size: 22px; cursor: pointer; }
+.ir-preview-panel p { line-height: 1.45; color: var(--text-muted, #aeb4be); }
+.ir-preview-panel label { display: flex; justify-content: space-between; margin-top: 14px; }
+.ir-preview-panel input[type="range"] { width: 100%; accent-color: #f08b42; }
+.ir-preview-status { min-height: 20px; margin-top: 8px; color: var(--text-muted, #aeb4be); }

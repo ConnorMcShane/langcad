@@ -3,6 +3,7 @@
 // starts with its first use, not at page load, so an empty document costs nothing.
 
 import { KernelClient, type ImportFormat, type ImportInspection } from '@cad/kernel';
+import { compileProgram, type CadGeometryProgram, type CompiledGeometryProgram } from '@cad/geometry-ir';
 import { createBrowserSolverEndpoint, createSolverClient } from '@cad/solver';
 import { bodyCatalog } from '../viewport/body-catalog';
 import { KernelGeometry } from './kernel-adapter';
@@ -68,3 +69,13 @@ export function createAppModelling(): ModellingController {
 
 /** The modelling controller of the running app. */
 export const modelling: ModellingController = createAppModelling();
+
+/** Separate, opt-in IR preview worker. It cannot mutate the native document or its modelling worker. */
+export async function compileIrPreview(program: CadGeometryProgram): Promise<CompiledGeometryProgram> {
+  const client = new KernelClient({ createWorker: () => new Worker(new URL('./kernel-worker-entry.ts', import.meta.url), { type: 'module' }) as unknown as import('@cad/kernel').WorkerLike });
+  try {
+    const compiled = await compileProgram(program, client);
+    const dispose = compiled.dispose;
+    return { ...compiled, dispose: async () => { await dispose(); await client.dispose(); } };
+  } catch (error) { await client.dispose(); throw error; }
+}

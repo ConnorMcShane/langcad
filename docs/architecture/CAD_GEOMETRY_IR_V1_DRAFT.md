@@ -1,6 +1,6 @@
 # CAD geometry IR v1 — language contract draft
 
-**Status:** contract draft plus isolated kernel-backed prototype. The prototype lives in `packages/geometry-ir`; it is not wired into the editor, persistence, or assistant yet.
+**Status:** contract draft plus isolated kernel-backed prototype and opt-in editor preview. The preview lives in `apps/web/src/app/IrPreview.tsx`; it is not wired into persistence or assistant editing.
 **Date:** 2026-12-21.
 
 This draft makes the language concrete enough to test. It follows the accepted direction: canonical persistent IR, geometry-first operations, direct execution through the app's kernel/solver contracts, reverse serialization and UI edits through the same graph. It does not claim that the operation list or file format is final.
@@ -11,7 +11,7 @@ This draft makes the language concrete enough to test. It follows the accepted d
 
 The new package defines a versioned, millimetre-based graph, numeric parameter references, canonical ordering/hash, dependency and reference validation, stale-base graph deltas, and an executor that lowers a deliberately small vocabulary (rectangular prism, cylinder, translation, subtraction) to the existing kernel contract. The sample program compiles a 60 × 30 × 8 plate with two 3 mm radius holes through the real in-process OCCT worker. The compiled result retains its source graph, output properties and tessellation; releasing a compilation releases its runtime kernel tokens.
 
-The prototype exercises a width parameter edit and a graph edit that adds another hole, checking measured volumes after regeneration. `serializeCompiledProgram` emits the retained canonical source graph. This validates source-preserving round-trip for IR-created models, not recovery of intent from a B-rep. The test does not connect to normal UI edits, an AI provider, saved projects, or visual model review. It does not prove serialization of arbitrary imported STEP/B-rep geometry. These remain open gates; do not describe this package as the app's canonical document store yet.
+The prototype exercises a width parameter edit and a graph edit that adds another hole, checking measured volumes after regeneration. `serializeCompiledProgram` emits the retained canonical source graph. This validates source-preserving round-trip for IR-created models, not recovery of intent from a B-rep. The editor's `IR` button compiles the sample in a separate browser kernel worker and overlays its mesh in orange. The width slider uses the revision-hashed graph delta API and recompiles. This demonstrates an editor-originated IR edit without changing `ModelDocument`. It does not serialize edits from the existing feature UI into IR, promote the preview into the native document, or save/reopen IR. Serialization of arbitrary STEP/B-rep geometry remains unproven; this package is not the app's canonical document store yet.
 
 1. **Canonical shape:** a typed, immutable, directed acyclic graph (DAG) of value, construction, constraint, geometry-operation and asset nodes. All edges are explicit ID references. One graph may have multiple named outputs/bodies.
 2. **Persistent authority:** save the graph, language version and content-addressed source assets. The existing `ModelDocument` and kernel handles are not canonical. Compiled geometry and render meshes are disposable caches.

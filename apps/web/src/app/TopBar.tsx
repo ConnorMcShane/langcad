@@ -9,9 +9,12 @@ import { Icon } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 import { toggleToolSearch } from './tool-search/shortcut';
 import { TOOL_SEARCH_BUTTON } from './tool-search/ToolSearch';
+import { useState } from 'react';
+import { IrPreview } from './IrPreview';
 
 /** The product mark, the project name and menu with its save status, the privacy badge, theme and help. Undo and redo are on the command toolbar. */
 export function TopBar() {
+  const [irPreview, setIrPreview] = useState(false);
   const theme = useWorkspace((s) => s.theme);
   const toolSearchOpen = useWorkspace((s) => s.toolSearchOpen);
   const themeCommand = commandById(appCommands, 'appearance.theme');
@@ -36,6 +39,9 @@ export function TopBar() {
       </div>
 
       <div className="topbar-actions">
+        <ToolButton label="Open isolated IR preview" onActivate={() => setIrPreview((open) => !open)} pressed={irPreview} testId="ir-preview-toggle">
+          <span aria-hidden="true">IR</span>
+        </ToolButton>
         <span className="status-chip" title={privacy} data-testid="privacy-badge">
           <span className="status-dot" aria-hidden="true" />
           Local workspace
@@ -69,6 +75,7 @@ export function TopBar() {
           <Icon name="help" />
         </ToolButton>
       </div>
+      <IrPreview open={irPreview} onClose={() => setIrPreview(false)} />
     </header>
   );
 }
