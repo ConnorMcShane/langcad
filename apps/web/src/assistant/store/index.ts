@@ -19,6 +19,8 @@ let instance: ConversationStoreApi | undefined;
 /** The app-side execution boundary shared by the assistant and modelling controller. */
 export const assistantCadBridge = new CadToolBridge(modelling);
 registerInspectModel(assistantCadBridge);
+// The tools below are DEPRECATED (2026-12-21) in favour of the intermediate representation language. They still run
+// until the IR path covers them; see docs/architecture/AI_CAD_INSTRUCTION_SYSTEM.md. Do not register new ones.
 registerSetParameter(assistantCadBridge);
 registerCreateExtrudedRectangle(assistantCadBridge);
 registerCreateExtrudedCircle(assistantCadBridge);

@@ -1,3 +1,6 @@
+// DEPRECATED (2026-12-21): shape-specific assistant tool. It stays working until the intermediate representation
+// language covers this operation (docs/architecture/AI_CAD_INSTRUCTION_SYSTEM.md, Phase 3). Do not add new tools of
+// this kind, and do not extend this one. Remove it once the IR path has equivalent coverage and tests.
 import { addFeature, type ExtrudeFeature, type ModelDocument, type SketchFeature } from '@cad/document';
 import type { CadToolBridge } from './tool-bridge';
 

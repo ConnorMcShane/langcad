@@ -264,3 +264,19 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 - **Commit credit (was D6):** "Commit credit: Haiku."
 
 - The LGPL library must be replaceable at run time before release (ADR-007). Decided by the user: "go with the before release recommendation".
+
+## ADR-016: the AI assistant is built on the intermediate representation language; shape-specific tools are deprecated
+
+**Date:** 2026-12-21. **Status:** accepted by the user, with the plan in `docs/architecture/AI_CAD_INSTRUCTION_SYSTEM.md`.
+
+**Decision:** the assistant's modelling interface is the canonical IR. The per-feature write tools (`create_extruded_rectangle`, `create_extruded_circle`, `create_extruded_polygon`, `cut_circular_hole`, `revolve_sketch_profile`, `set_parameter`) are deprecated. They still run, are marked as deprecated in the code, and get no new companions. They are removed only after the IR covers the same operations with equivalent tests (Phase 3). `inspect_model` stays as the read-only path until an IR inspector replaces it.
+
+**Why:** a tool per shape mirrors this app's feature tree and cannot express the geometry-first, inspect-and-adjust loop the user wants.
+
+## ADR-017: work runs sequentially in one session, without sub-agents
+
+**Date:** 2026-12-21. **Status:** accepted by the user.
+
+**Decision:** the project no longer uses sub-agents, worktree agents, or the orchestrator guard hook. The agent definitions in `.claude/agents/` and the hook in `.claude/hooks/` were removed. The working method is `docs/AGENT_WORKFLOW.md`, and `CLAUDE.md` is rewritten to match. The project default model is Haiku.
+
+**Why:** the user has limited tokens for the week. Sub-agents and worktrees spent much of it on merging, re-running tests and reports.

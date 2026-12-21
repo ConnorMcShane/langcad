@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-21 13:04
+Updated: 2026-12-21 18:30
 
 ## Decisions
 
@@ -40,6 +40,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-21 18:30 | Sequential working method (no sub-agents). Per-feature AI write tools marked deprecated in favour of the IR (ADR-016, ADR-017) |
 | 2026-12-20 21:50 | Live: linked Trim and Offset for copied body edges, and through-points spline drawing in sketches |
 | 2026-12-20 22:06 | Live: sketch text placement, selectable and draggable anchor, Helvetiker outline rendering and profile generation |
 | 2026-12-20 22:15 | Live: edit selected sketch text, height and rotation from the sketch box |
@@ -238,7 +239,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | AI revolves a sketch profile | live | R7 | Existing closed line profile, sketch-line axis and 1–360° angle; creates a new body after preview confirmation |
 | AI CAD architecture and operation audit | built | R7 | Major current persistence, history, UI/sketch edit, AI, preview and kernel paths mapped in `architecture/AI_CAD_CURRENT_STATE_AUDIT.md`; kernel/brepjs study already exists |
 | CAD geometry IR v1 contract draft | built | R7 | Graph vocabulary and example in `architecture/CAD_GEOMETRY_IR_V1_DRAFT.md`; distinct from raw OCCT API and current feature tree |
-| IR → OCCT round-trip prototype | built (isolated editor preview) | R7 | `packages/geometry-ir` drives an opt-in orange viewport preview. Existing depth/radius edits map back to native sources; one circular cut or new body can be added on the body's source sketch plane and promoted to native sketch + extrusion nodes. Apply is one undoable transaction after source/fidelity checks. Non-circular new profiles, AI, persistence and imported B-rep serialization remain planned |
+| IR → OCCT round-trip prototype | built | R7 | Isolated editor preview only. `packages/geometry-ir` drives an opt-in orange viewport preview. Existing depth/radius edits map back to native sources; one circular cut or new body can be added on the body's source sketch plane and promoted to native sketch + extrusion nodes. Apply is one undoable transaction after source/fidelity checks. Non-circular new profiles, AI, persistence and imported B-rep serialization remain planned |
 | Canonical IR persistence and revision history | planned | R7 | IR is the single source of truth; save, undo/redo and project migration operate on IR; compiled model is rebuildable |
 | IR compiler and reverse serializer | building | R7 | OCCT compilation plus current-document serializer for solved profiles and blind extrusions/cuts. It flattens sketch constraints, maps extrusion depths to native source features, and reports unsupported graphs; broader features, imported B-rep and formal fidelity reporting remain |
 | UI edits update canonical IR | planned | R7 | All manual edits, including drag/constraint/property edits, become IR transactions before recompilation |
