@@ -174,11 +174,11 @@ describe('ellipse regeneration', () => {
     expect(good.current.status).toBe('ok');
   });
 
-  it('a sketch with an ellipse and a text still fails NOT_BUILT_YET, on the text', async () => {
+  it('a sketch with an ellipse and a text is not blocked by the text: text is built', async () => {
     const regen = new Regenerator({ kernel: new FakeKernel(), solver: new FakeSolver() });
     const text = { id: 'tx', kind: 'text' as const, anchor: 'cp', value: 'Hi', height: 5, font: 'Sans', rotation: 0 };
     const run = await regen.regenerate(withFeatures(sketchWithEllipse([ellipseEntity, text])), { generation: 1 });
-    expect(run.current.features.get('es')).toMatchObject({ state: 'error', code: 'NOT_BUILT_YET', message: 'Text in "Ellipse sketch" is not built yet.' });
+    expect(run.current.features.get('es')).not.toMatchObject({ code: 'NOT_BUILT_YET' });
   });
 });
 

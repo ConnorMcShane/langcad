@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-21 20:05
+Updated: 2026-12-21 21:10
 
 ## Decisions
 
@@ -18,7 +18,6 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
-| I2 | An SVG import turns its curves and paths into short straight lines (the sample plate gives 304 lines, no arcs). Its rounded corner and arcs are not kept as arcs | Accept for now; Fit arcs and splines to SVG curves | Accept for now | 2026-12-21 |
 
 ## Releases
 
@@ -41,6 +40,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-21 21:10 | Live: SVG circular arcs and rounded corners import as arcs (I2 resolved). Fixed stale P8-00 and ellipse tests that expected text to be unbuilt |
 | 2026-12-21 20:05 | Live: DXF and SVG import (browser-tested). R6 sweeps, lofts and threads complete. Issue I2 raised: SVG curves import as short lines |
 | 2026-12-21 21:30 | Removed the per-feature AI write tools (ADR-016); fixed 8 unit tests that broke with Codex's text and spline work; decisions resolved: loop restarts on 5173 without asking, restart by hand after credits run out |
 | 2026-12-21 19:10 | Loop set up: suggest, go, update the plan, push, restart the app, suggest next. Decisions panel holds issues and deviations (I, X, D) |
@@ -153,7 +153,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Rounded rectangle and ellipse | live | R4 | |
 | Spline | live | R4 | Smooth interpolating curve through picked sketch points |
 | Text | live | R4 | Click baseline start, type a single line and press Enter; select placed text to edit its value, height and rotation |
-| DXF and SVG import | live | R6 | Browser-tested at 1280 px. SVG curves come in as short lines (see I2) |
+| DXF and SVG import | live | R6 | Browser-tested at 1280 px. SVG circles, circular arcs and rounded corners stay arcs; other Bezier curves are short lines |
 | Rotate axis from a line drawn in a sketch | live | R5 | |
 
 ### Dimensions and constraints

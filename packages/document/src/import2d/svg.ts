@@ -134,12 +134,23 @@ function sampleArc(cx: number, cy: number, rx: number, ry: number, phi: number, 
   return out;
 }
 
-/** The points of an SVG elliptical arc (endpoint form, F.6.5), without its start point. Empty when the arc is only a point. */
-function arcSegment(x1: number, y1: number, rxIn: number, ryIn: number, phiDeg: number, fa: boolean, fs: boolean, x2: number, y2: number): { pts: Pt[]; straight: boolean } {
-  if (x1 === x2 && y1 === y2) return { pts: [], straight: true };
+/** An SVG arc in its centre form: centre, radii, rotation, start angle and signed sweep (in the ellipse's own frame). */
+interface ArcCentre {
+  readonly cx: number;
+  readonly cy: number;
+  readonly rx: number;
+  readonly ry: number;
+  readonly phi: number;
+  readonly a0: number;
+  readonly sweep: number;
+}
+
+/** The centre form of an SVG elliptical arc (endpoint form, F.6.5). `null` when the arc is only a point or a straight line. */
+function arcCentre(x1: number, y1: number, rxIn: number, ryIn: number, phiDeg: number, fa: boolean, fs: boolean, x2: number, y2: number): ArcCentre | null {
+  if (x1 === x2 && y1 === y2) return null;
   let rx = Math.abs(rxIn);
   let ry = Math.abs(ryIn);
-  if (rx === 0 || ry === 0) return { pts: [[x2, y2]], straight: true };
+  if (rx === 0 || ry === 0) return null;
   const phi = (phiDeg * Math.PI) / 180;
   const cp = Math.cos(phi);
   const sp = Math.sin(phi);
@@ -167,9 +178,29 @@ function arcSegment(x1: number, y1: number, rxIn: number, ryIn: number, phiDeg: 
   let sweep = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
   if (!fs && sweep > 0) sweep -= 2 * Math.PI;
   else if (fs && sweep < 0) sweep += 2 * Math.PI;
-  const pts = sampleArc(cx, cy, rx, ry, phi, a0, sweep);
+  return { cx, cy, rx, ry, phi, a0, sweep };
+}
+
+/** The points of an SVG elliptical arc, without its start point. Empty when the arc is only a point; a straight run when a radius is zero. */
+function arcSegment(x1: number, y1: number, rxIn: number, ryIn: number, phiDeg: number, fa: boolean, fs: boolean, x2: number, y2: number): { pts: Pt[]; straight: boolean } {
+  if (x1 === x2 && y1 === y2) return { pts: [], straight: true };
+  if (Math.abs(rxIn) === 0 || Math.abs(ryIn) === 0) return { pts: [[x2, y2]], straight: true };
+  const g = arcCentre(x1, y1, rxIn, ryIn, phiDeg, fa, fs, x2, y2);
+  if (g === null) return { pts: [[x2, y2]], straight: true };
+  const pts = sampleArc(g.cx, g.cy, g.rx, g.ry, g.phi, g.a0, g.sweep);
   pts[pts.length - 1] = [x2, y2];
   return { pts, straight: false };
+}
+
+/**
+ * A circular arc kept as an arc: centre, radius, start angle and signed sweep, in the path's own coordinates. The
+ * transform is applied later, where an arc under a similarity stays an arc and any other transform samples it.
+ */
+export interface PathArc {
+  readonly center: Pt;
+  readonly radius: number;
+  readonly a0: number;
+  readonly sweep: number;
 }
 
 /** One open or closed run of straight pieces, in the path's own coordinates. */
@@ -180,6 +211,8 @@ interface Polyline {
 
 interface PathReading {
   readonly lines: Polyline[];
+  /** Circular arcs, kept apart from the runs. Each run ends where an arc starts and begins where it ends. */
+  readonly arcs: PathArc[];
   /** Arc and curve commands that were approximated by straight pieces. */
   readonly approximated: number;
   /** True when the data could not be read to its end. */
@@ -192,6 +225,7 @@ const SEGMENTS_PER_CURVE = 24;
 /** Reads SVG path data into polylines. A malformed command ends the reading; what came before it is kept. */
 export function readPath(d: string): PathReading {
   const lines: Polyline[] = [];
+  const arcs: PathArc[] = [];
   let approximated = 0;
   let i = 0;
   const n = d.length;
@@ -342,6 +376,17 @@ export function readPath(d: string): PathReading {
         const fs = readFlag();
         const x = readNumber() + ox;
         const y = readNumber() + oy;
+        const g = arcCentre(cx, cy, rx, ry, rot, fa, fs, x, y);
+        if (g !== null && Math.abs(g.rx - g.ry) <= 1e-9 * Math.max(g.rx, g.ry) ) {
+          // A circular arc is kept as an arc; the next run begins at its end point.
+          arcs.push({ center: [g.cx, g.cy], radius: g.rx, a0: g.a0, sweep: g.sweep });
+          current = null;
+          cx = x;
+          cy = y;
+          lastCtrl = null;
+          lastCmd = up;
+          continue;
+        }
         const seg = arcSegment(cx, cy, rx, ry, rot, fa, fs, x, y);
         if (seg.pts.length === 0) {
           // A zero-length arc draws nothing.
@@ -360,7 +405,7 @@ export function readPath(d: string): PathReading {
   }
   // A subpath that is one point, or that never moved, draws nothing; drop it.
   const kept = lines.filter((l) => l.pts.length > 1 || l.closed);
-  return { lines: kept, approximated, cut };
+  return { lines: kept, arcs, approximated, cut };
 }
 
 /** Adds the curves of one drawing element. Counts what is skipped and what is approximated, and keeps notes. */
@@ -384,6 +429,27 @@ class Reader {
     const world = pts.map((p) => apply(m, p));
     for (let i = 0; i + 1 < world.length; i++) this.line(world[i]!, world[i + 1]!);
     if (closed && world.length > 1) this.line(world[world.length - 1]!, world[0]!);
+  }
+
+  /**
+   * Adds a circular arc. Under a similarity transform it stays an arc, counter-clockwise from its start to its end in
+   * sketch coordinates (a reflection reverses the direction). Under any other transform it is sampled, and counted.
+   */
+  arc(a: PathArc, m: Matrix): void {
+    if (!(a.radius > 0) || Math.abs(a.sweep) < 1e-12) return;
+    const onCircle = (t: number): Pt => [a.center[0] + a.radius * Math.cos(t), a.center[1] + a.radius * Math.sin(t)];
+    const s = similarityScale(m);
+    if (s === undefined) {
+      const pts = [onCircle(a.a0), ...sampleArc(a.center[0], a.center[1], a.radius, a.radius, 0, a.a0, a.sweep)];
+      this.approximated++;
+      this.polyline(pts, false, m);
+      return;
+    }
+    const det = m[0] * m[3] - m[1] * m[2];
+    const from = apply(m, onCircle(a.a0));
+    const to = apply(m, onCircle(a.a0 + a.sweep));
+    const ccw = (a.sweep > 0) === (det > 0);
+    this.curves.push({ kind: 'arc', center: apply(m, a.center), radius: a.radius * s, start: ccw ? from : to, end: ccw ? to : from });
   }
 }
 
@@ -455,6 +521,7 @@ function readElement(el: XmlElement, parent: Matrix, r: Reader): void {
       r.approximated += reading.approximated;
       if (reading.cut) r.cutPaths++;
       for (const l of reading.lines) r.polyline(l.pts, l.closed, m);
+      for (const a of reading.arcs) r.arc(a, m);
       return;
     }
     default: {
@@ -487,6 +554,18 @@ function readRect(el: XmlElement, m: Matrix, r: Reader): void {
     return;
   }
   const pi = Math.PI;
+  if (rx === ry && similarityScale(m) !== undefined) {
+    const corner = (cx: number, cy: number, a0: number): PathArc => ({ center: [cx, cy], radius: rx, a0, sweep: pi / 2 });
+    r.line(apply(m, [x + rx, y]), apply(m, [x + w - rx, y]));
+    r.line(apply(m, [x + w, y + ry]), apply(m, [x + w, y + h - ry]));
+    r.line(apply(m, [x + w - rx, y + h]), apply(m, [x + rx, y + h]));
+    r.line(apply(m, [x, y + h - ry]), apply(m, [x, y + ry]));
+    r.arc(corner(x + w - rx, y + ry, -pi / 2), m);
+    r.arc(corner(x + w - rx, y + h - ry, 0), m);
+    r.arc(corner(x + rx, y + h - ry, pi / 2), m);
+    r.arc(corner(x + rx, y + ry, pi), m);
+    return;
+  }
   const pts: Pt[] = [[x + rx, y]];
   pts.push([x + w - rx, y]);
   pts.push(...sampleArc(x + w - rx, y + ry, rx, ry, 0, -pi / 2, pi / 2));

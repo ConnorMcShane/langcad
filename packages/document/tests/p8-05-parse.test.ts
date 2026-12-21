@@ -188,9 +188,30 @@ describe('P8-05 SVG: the drawing is read in user units, taken as millimetres', (
     expect(p.skipped.find((s) => s.what === 'symbol element')).toBeUndefined();
   });
 
-  it('arcs, curves and rounded corners are approximated, and the result says how many', () => {
+  it('circular arcs and rounded corners stay arcs; only the Bezier curve is approximated, and the result says how many', () => {
     const p = parsed('plate.svg', fixture('plate.svg'));
-    expect(p.notes.join(' ')).toMatch(/Approximated by straight segments: 6 arc, curve or rounded corners\./);
+    expect(p.notes.join(' ')).toMatch(/Approximated by straight segments: 1 arc, curve or rounded corner\./);
+    expect(p.curves.filter((c) => c.kind === 'arc')).toHaveLength(5);
+  });
+
+  it('a stretched arc is not a circle, so it is sampled and counted as approximated', () => {
+    const r = readSvg('<svg><g transform="scale(2 1)"><path d="M0 0 A5 5 0 0 1 10 0"/></g></svg>');
+    expect(r.curves.filter((c) => c.kind === 'arc')).toHaveLength(0);
+    expect(r.notes.join(' ')).toMatch(/Approximated by straight segments: 1 arc/);
+  });
+
+  it('a reflected arc runs counter-clockwise in sketch coordinates from its start to its end', () => {
+    const r = readSvg('<svg><g transform="scale(-1 1)"><path d="M10 0 A10 10 0 0 1 -10 0"/></g></svg>');
+    const arc = r.curves.find((c) => c.kind === 'arc');
+    expect(arc).toBeDefined();
+    if (arc?.kind !== 'arc') return;
+    expect(arc.center[0]).toBeCloseTo(0, 9);
+    expect(arc.center[1]).toBeCloseTo(0, 9);
+    expect(arc.radius).toBeCloseTo(10, 9);
+    // The path's arc passes through (0, 10) and the reflection leaves that point in place, so counter-clockwise
+    // from (10, 0) the arc passes (0, 10) and ends at (-10, 0).
+    expect(arc.start[0]).toBeCloseTo(10, 9);
+    expect(arc.end[0]).toBeCloseTo(-10, 9);
   });
 
   it('a path that cannot be read past some point keeps what came before, and says so', () => {
@@ -229,7 +250,8 @@ describe('P8-05 path and transform readers', () => {
     expect(r.lines[0]!.closed).toBe(true);
     const arc = readPath('M0 0a5 5 0 1120 0');
     expect(arc.cut).toBe(false);
-    expect(arc.approximated).toBe(1);
+    expect(arc.approximated).toBe(0);
+    expect(arc.arcs).toHaveLength(1);
   });
 
   it('composes transforms in the order written', () => {
