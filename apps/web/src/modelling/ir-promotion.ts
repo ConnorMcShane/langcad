@@ -59,17 +59,29 @@ function promoteExistingDimensions(document: ModelDocument, updates: ReadonlyMap
   return { parameters, features };
 }
 
-function promoteAddedCircularCut(
+function rootProfile(program: CadGeometryProgram, nodeId: string): ProfileExtrusionNode | undefined {
+  const node = program.nodes.find((candidate) => candidate.id === nodeId);
+  if (node?.kind === 'operation' && node.op === 'solid.extrude_profile') return node;
+  if (node?.kind === 'operation' && node.op === 'solid.subtract') return rootProfile(program, node.target);
+  return undefined;
+}
+
+function frameMatches(a: ProfileExtrusionNode['profile']['frame'], b: ProfileExtrusionNode['profile']['frame']): boolean {
+  return [...a.origin, ...a.xDir, ...a.normal].every((value, index) => Math.abs(value - [...b.origin, ...b.xDir, ...b.normal][index]!) < 1e-6);
+}
+
+function promoteAddedProfileFeature(
   base: CadGeometryProgram,
   edited: CadGeometryProgram,
   document: ModelDocument,
   added: readonly GeometryNode[],
   names: Set<string>,
-): { sketch: SketchFeature; cut: Extract<ModelDocument['features'][number], { kind: 'extrude' }>; parameters: Parameter[] } {
+): { sketch: SketchFeature; feature: Extract<ModelDocument['features'][number], { kind: 'extrude' }>; parameters: Parameter[]; body?: ModelDocument['bodies'][number] } {
   const profiles = added.filter((node): node is ProfileExtrusionNode => node.kind === 'operation' && node.op === 'solid.extrude_profile');
   const cuts = added.filter((node): node is SubtractNode => node.kind === 'operation' && node.op === 'solid.subtract');
   const parameters = added.filter((node): node is ParameterNode => node.kind === 'parameter');
-  if (profiles.length !== 1 || cuts.length !== 1 || parameters.length !== 2 || added.length !== 4) throw new Error('This promotion supports one new circular cut with radius and depth parameters.');
+  const isCut = cuts.length === 1;
+  if (profiles.length !== 1 || cuts.length > 1 || parameters.length !== 2 || added.length !== (isCut ? 4 : 3)) throw new Error('This promotion supports one circular profile feature with radius and depth parameters.');
   const profile = profiles[0]!; const cutNode = cuts[0]!;
   const radiusInput = profile.radius; const depthInput = profile.distance;
   if (!radiusInput || radiusInput.kind !== 'parameter' || depthInput.kind !== 'parameter') throw new Error('The new cut profile needs editable radius and depth parameter nodes.');
@@ -77,20 +89,32 @@ function promoteAddedCircularCut(
   const depth = parameters.find((parameter) => parameter.id === depthInput.node);
   if (!radius || !depth || radius.dimension !== 'length' || depth.dimension !== 'length' || radius.value <= 0 || depth.value <= 0) throw new Error('The new cut dimensions are invalid.');
   if (profile.profile.outer.kind !== 'circle') throw new Error('Only a circular profile can be promoted by this preview action.');
-  const frame = profile.profile.frame;
-  if (frame.origin.some((value) => Math.abs(value) > 1e-7) || frame.normal.some((value, index) => Math.abs(value - (index === 2 ? 1 : 0)) > 1e-7) || frame.xDir.some((value, index) => Math.abs(value - (index === 0 ? 1 : 0)) > 1e-7)) throw new Error('The new circular cut is not on the native XY origin plane.');
-  if (cutNode.tool !== profile.id) throw new Error('The added cut does not reference its new profile extrusion.');
-  const outputChanges = edited.outputs.filter((output) => base.outputs.find((prior) => prior.id === output.id)?.node !== output.node);
-  if (outputChanges.length !== 1 || outputChanges[0]!.node !== cutNode.id || cutNode.target !== base.outputs.find((output) => output.id === outputChanges[0]!.id)?.node) throw new Error('The added cut must extend exactly one existing body output.');
-  const outputId = outputChanges[0]!.id;
-  if (!outputId.startsWith('body:')) throw new Error('The cut target has no native body source mapping.');
-  const targetBodyId = outputId.slice('body:'.length);
-  if (!document.bodies.some((body) => body.id === targetBodyId)) throw new Error('The native cut target body is no longer available.');
+  const additionId = profile.id.endsWith(':profile') ? profile.id.slice(0, -':profile'.length) : '';
+  const source = base.outputs[0] ? rootProfile(base, base.outputs[0].node) : undefined;
+  const sourceFeatureId = source?.id.startsWith('native:') && source.id.endsWith(':profile-extrude') ? source.id.slice('native:'.length, -':profile-extrude'.length) : undefined;
+  const sourceFeature = sourceFeatureId ? document.features.find((candidate) => candidate.id === sourceFeatureId) : undefined;
+  const sourceSketch = sourceFeature?.kind === 'extrude' ? document.features.find((candidate): candidate is SketchFeature => candidate.kind === 'sketch' && candidate.id === sourceFeature.profiles[0]?.sketchId) : undefined;
+  if (!source || sourceSketch?.kind !== 'sketch' || !frameMatches(profile.profile.frame, source.profile.frame)) throw new Error('The new profile does not map to a supported native sketch plane.');
+  const directionDot = profile.direction[0] * profile.profile.frame.normal[0] + profile.direction[1] * profile.profile.frame.normal[1] + profile.direction[2] * profile.profile.frame.normal[2];
+  if (Math.abs(Math.abs(directionDot) - 1) > 1e-5) throw new Error('The new extrusion direction cannot be represented by the native sketch plane.');
+  if (isCut && (cutNode.tool !== profile.id || !additionId)) throw new Error('The added cut does not reference its new profile extrusion.');
+  if (!additionId.startsWith('ir-add:')) throw new Error('The added profile has no safe native source mapping.');
+  const outputChanges = edited.outputs.filter((output) => {
+    const prior = base.outputs.find((candidate) => candidate.id === output.id);
+    return prior !== undefined && prior.node !== output.node;
+  });
+  const addedOutputs = edited.outputs.filter((output) => !base.outputs.some((prior) => prior.id === output.id));
+  if (isCut) {
+    if (outputChanges.length !== 1 || addedOutputs.length || outputChanges[0]!.node !== cutNode.id || cutNode.target !== base.outputs.find((output) => output.id === outputChanges[0]!.id)?.node) throw new Error('The added cut must extend exactly one existing body output.');
+  } else if (outputChanges.length || addedOutputs.length !== 1 || addedOutputs[0]!.node !== profile.id || addedOutputs[0]!.id !== `body:${additionId}`) throw new Error('The added body must create one new output without changing existing bodies.');
+  const targetBodyId = isCut ? outputChanges[0]!.id.slice('body:'.length) : additionId;
+  if (isCut && (!outputChanges[0]!.id.startsWith('body:') || !document.bodies.some((body) => body.id === targetBodyId))) throw new Error('The native cut target body is no longer available.');
+  if (!isCut && document.bodies.some((body) => body.id === targetBodyId)) throw new Error('The new native body id is already in use.');
 
   const radiusNative = makeLengthParameter(radius.value, names, 'ir_radius');
   const depthNative = makeLengthParameter(depth.value, names, 'ir_depth');
-  const sketchId = `ir-sketch:${crypto.randomUUID()}`;
-  const featureId = `ir-cut:${crypto.randomUUID()}`;
+  const sketchId = `${additionId}:sketch`;
+  const featureId = additionId;
   const pointId = `${sketchId}:centre`;
   const circleId = `${sketchId}:circle`;
   const sketch: SketchFeature = {
@@ -98,25 +122,25 @@ function promoteAddedCircularCut(
     name: 'IR circular cut sketch',
     kind: 'sketch',
     suppressed: false,
-    plane: { kind: 'origin', plane: 'XY' },
+    plane: sourceSketch.plane,
     entities: [
       { id: pointId, kind: 'point', x: profile.profile.outer.center[0], y: profile.profile.outer.center[1] },
       { id: circleId, kind: 'circle', center: pointId, radius: radius.value },
     ],
     constraints: [{ id: `${sketchId}:radius`, enabled: true, constraint: { kind: 'radius', entity: circleId, value: { expr: radiusNative.name } } }],
   };
-  const cut: Extract<ModelDocument['features'][number], { kind: 'extrude' }> = {
+  const feature: Extract<ModelDocument['features'][number], { kind: 'extrude' }> = {
     id: featureId,
-    name: 'IR circular cut',
+    name: isCut ? 'IR circular cut' : 'IR circular body',
     kind: 'extrude',
     suppressed: false,
     profiles: [{ sketchId, outer: [circleId], holes: [] }],
-    direction: { kind: 'oneSide', flip: false },
+    direction: { kind: 'oneSide', flip: directionDot < 0 },
     extent: { kind: 'blind', distance: { expr: depthNative.name } },
-    operation: 'cut',
-    target: targetBodyId,
+    operation: isCut ? 'cut' : 'newBody',
+    ...(isCut ? { target: targetBodyId } : {}),
   };
-  return { sketch, cut, parameters: [radiusNative, depthNative] };
+  return { sketch, feature, parameters: [radiusNative, depthNative], ...(!isCut ? { body: { id: featureId, name: feature.name, visible: true } } : {}) };
 }
 
 /** Promotes supported, reviewed graph edits to one native history transaction with checked source mappings. */
@@ -143,9 +167,9 @@ export function promoteIrEditToDocument(base: CadGeometryProgram, edited: CadGeo
 
   if (added.length > 0 && !sameOutputs(base, edited)) {
     const names = new Set(document.parameters.map((parameter) => parameter.name));
-    const addition = promoteAddedCircularCut(base, edited, document, added, names);
+    const addition = promoteAddedProfileFeature(base, edited, document, added, names);
     const native = promoteExistingDimensions(document, updates, names);
-    return { ...document, parameters: [...document.parameters, ...native.parameters, ...addition.parameters], features: [...native.features, addition.sketch, addition.cut] };
+    return { ...document, parameters: [...document.parameters, ...native.parameters, ...addition.parameters], features: [...native.features, addition.sketch, addition.feature], bodies: addition.body ? [...document.bodies, addition.body] : document.bodies };
   }
   if (added.length) throw new Error('Added IR graph nodes must update one existing output through the supported circular cut operation.');
   if (!sameOutputs(base, edited)) throw new Error('Changing model outputs without adding a supported feature cannot be promoted.');

@@ -75,7 +75,8 @@ export type GeometryNode = ParameterNode | RectangularPrismNode | CylinderNode |
 export type GraphEdit =
   | { readonly kind: 'set_parameter'; readonly node: NodeId; readonly value: number }
   | { readonly kind: 'add_node'; readonly node: GeometryNode }
-  | { readonly kind: 'set_output'; readonly output: string; readonly node: NodeId };
+  | { readonly kind: 'set_output'; readonly output: string; readonly node: NodeId }
+  | { readonly kind: 'add_output'; readonly output: { readonly id: string; readonly node: NodeId; readonly role?: string } };
 
 export interface GeometryGraphDelta { readonly baseHash: string; readonly edits: readonly GraphEdit[] }
 export interface GeometryDiagnostic { readonly code: 'INVALID_PROGRAM' | 'STALE_BASE' | 'KERNEL_FAILURE' | 'UNSUPPORTED'; readonly message: string; readonly nodeId?: NodeId }

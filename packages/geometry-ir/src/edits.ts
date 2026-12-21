@@ -14,11 +14,14 @@ export async function applyGraphDelta(program: CadGeometryProgram, delta: Geomet
     } else if (edit.kind === 'add_node') {
       if (nodes.some((node) => node.id === edit.node.id)) throw new Error(`Node already exists: ${edit.node.id}.`);
       nodes.push(edit.node);
-    } else {
+    } else if (edit.kind === 'set_output') {
       const index = outputs.findIndex((output) => output.id === edit.output);
       if (index < 0) throw new Error(`Output not found: ${edit.output}.`);
       const output = outputs[index]!;
       outputs[index] = { ...output, node: edit.node };
+    } else {
+      if (outputs.some((output) => output.id === edit.output.id)) throw new Error(`Output already exists: ${edit.output.id}.`);
+      outputs.push(edit.output);
     }
   }
   const next = canonicalizeProgram({ ...program, nodes, outputs });
