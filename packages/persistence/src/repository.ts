@@ -13,7 +13,7 @@
 //   - Opening lists every unsaved copy that differs from the saved file, newest first.
 //   - ready() and read-only opens delete nothing that could be the only copy of some work.
 
-import { serializeProject, serializeProjectFile, importSourceHashes, MAX_EXPORT_BLOB_BYTES, sha256HexBytes, type ExportBlob, type ModelDocument, DOCUMENT_FORMAT, SCHEMA_VERSION, sha256Hex, type ProjectStore, type ProjectSummary } from '@cad/document';
+import { serializeProject, serializeProjectFile, withIrHistory, importSourceHashes, MAX_EXPORT_BLOB_BYTES, sha256HexBytes, type ExportBlob, type ModelDocument, DOCUMENT_FORMAT, SCHEMA_VERSION, sha256Hex, type ProjectStore, type ProjectSummary } from '@cad/document';
 import { IndexedDbProjectStore } from '@cad/document/indexeddb';
 import { utf8ByteLength } from './bytes';
 import { localStorageJournal, type JournalEntry, type JournalStore, type JournalWrite } from './journal';
@@ -30,6 +30,16 @@ export interface ProjectVersionInfo {
   readonly seq: number;
   readonly savedAt: string;
   readonly origin: 'autosave' | 'file';
+}
+
+/**
+ * The IR history after a save: the IR the save replaces joins the front of the earlier ones, unless the model's IR did not change.
+ * A save from a model outside the IR's scope keeps the earlier IR texts, since the last IR is still a revision of the model.
+ */
+export function irHistoryAfterSave(previous: { readonly geometryIr?: string; readonly irHistory?: readonly string[] }, nextIr: string | undefined): string[] {
+  const earlier = [...(previous.irHistory ?? [])];
+  if (previous.geometryIr === undefined || previous.geometryIr === nextIr) return earlier;
+  return [previous.geometryIr, ...earlier];
 }
 
 export interface ProjectSummaryInfo {
@@ -584,12 +594,14 @@ export class StoreProjectRepository implements ProjectRepository {
           previousVersion = replaced === 'stored' ? 'kept' : replaced === 'already-stored' ? 'already-stored' : this.previousOutcome(false, options);
         }
         const savedAt = parsed.value.savedAt ?? this.opts.now();
+        // The model's earlier IR texts: a save that changes the model keeps the IR text it replaces, newest first.
+        const storedText = current.ok ? withIrHistory(text, irHistoryAfterSave(current.value, parsed.value.geometryIr)) : text;
         // One write: the text, the revision, the checksum and the session together.
         await this.opts.projects.saveProject({
           id,
           name: existing.name,
           updatedAt: savedAt,
-          text,
+          text: storedText,
           savedRevision: revision,
           savedChecksum: parsed.value.checksum,
           savedSessionId: token.sessionId,

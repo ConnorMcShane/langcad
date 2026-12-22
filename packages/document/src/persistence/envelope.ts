@@ -39,6 +39,23 @@ export interface ProjectEnvelope {
    * older builds read the document and ignore it. The document layer keeps it as text and does not read it.
    */
   readonly geometryIr?: string;
+  /**
+   * The model's earlier IR texts, newest first: each save that changed the model keeps the text it replaced, up to
+   * IR_HISTORY_LIMIT. Optional and additive, like geometryIr.
+   */
+  readonly irHistory?: readonly string[];
+}
+
+/** Earlier IR revisions kept in a project file. */
+export const IR_HISTORY_LIMIT = 20;
+
+/** Returns the project text with its IR history set (newest first, capped). An empty history removes the key. */
+export function withIrHistory(text: string, history: readonly string[]): string {
+  const raw = JSON.parse(text) as Record<string, unknown>;
+  const { irHistory: _old, ...rest } = raw;
+  const kept = history.slice(0, IR_HISTORY_LIMIT);
+  const next = kept.length > 0 ? { ...rest, irHistory: kept } : rest;
+  return JSON.stringify(next, null, 2);
 }
 
 /**
@@ -160,7 +177,7 @@ function migrateOrThrow(raw: unknown): ModelDocument {
  * existed. The document is always migrated to the current schema. A newer envelope version or a
  * newer schema is refused rather than downgraded, and a checksum mismatch is an error.
  */
-export function parseProject(text: string): { document: ModelDocument; savedAt?: string; blobs: ExportBlob[]; geometryIr?: string } {
+export function parseProject(text: string): { document: ModelDocument; savedAt?: string; blobs: ExportBlob[]; geometryIr?: string; irHistory?: string[] } {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -184,10 +201,12 @@ export function parseProject(text: string): { document: ModelDocument; savedAt?:
     }
     const document = migrateOrThrow(rec.document);
     const geometryIr = typeof rec.geometryIr === 'string' ? rec.geometryIr : undefined;
+    const irHistory = Array.isArray(rec.irHistory) && rec.irHistory.every((t) => typeof t === 'string') ? (rec.irHistory as string[]) : undefined;
+    const extra = { ...(geometryIr !== undefined ? { geometryIr } : {}), ...(irHistory !== undefined ? { irHistory } : {}) };
     if (rec.formatVersion === PROJECT_FORMAT_VERSION) {
-      return { document, savedAt: rec.savedAt, blobs: readBlobs(rec.blobs, document), ...(geometryIr !== undefined ? { geometryIr } : {}) };
+      return { document, savedAt: rec.savedAt, blobs: readBlobs(rec.blobs, document), ...extra };
     }
-    return { document, savedAt: rec.savedAt, blobs: [], ...(geometryIr !== undefined ? { geometryIr } : {}) };
+    return { document, savedAt: rec.savedAt, blobs: [], ...extra };
   }
   return { document: migrateOrThrow(raw), blobs: [] };
 }
