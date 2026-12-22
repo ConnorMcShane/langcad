@@ -13,6 +13,7 @@ export { checkName, safeFileStem } from './names';
 export {
   type ProjectRepository,
   type ProjectSummaryInfo,
+  type ProjectVersionInfo,
   type OpenedProject,
   type JournalReport,
   type SavedState,

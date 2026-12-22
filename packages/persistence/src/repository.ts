@@ -25,6 +25,13 @@ import { attempt, failure, ok, PersistenceError, toPersistenceError, withDeadlin
 import { writeRefusal, type WriteToken } from './token';
 import { readProjectText, type ValidProject } from './validate';
 
+/** One stored version, as the history list shows it. */
+export interface ProjectVersionInfo {
+  readonly seq: number;
+  readonly savedAt: string;
+  readonly origin: 'autosave' | 'file';
+}
+
 export interface ProjectSummaryInfo {
   readonly id: string;
   readonly name: string;
@@ -100,6 +107,10 @@ export interface ProjectRepository {
   save(token: WriteToken, text: string, revision: number, options?: SaveOptions): Promise<Outcome<SaveResult>>;
   rename(token: WriteToken, name: string): Promise<Outcome<ProjectSummaryInfo>>;
   duplicate(id: string, name?: string): Promise<Outcome<ProjectSummaryInfo>>;
+  /** Stored versions of a project that can be read, newest first. The text stays inside the repository. */
+  versionHistory(id: string): Promise<Outcome<ProjectVersionInfo[]>>;
+  /** Makes a new project from one stored version. The original is not changed. */
+  restoreVersion(id: string, seq: number): Promise<Outcome<ProjectSummaryInfo>>;
   delete(token: WriteToken): Promise<Outcome<void>>;
   /** Exports a project. A project with imports carries the imported files' bytes (format version 2). */
   exportFile(id: string): Promise<Outcome<ExportedFile>>;
@@ -674,6 +685,36 @@ export class StoreProjectRepository implements ProjectRepository {
       const savedAt = this.opts.now();
       const text = serializeProject({ ...source.value.document, id: newId, name: copyName.value }, savedAt);
       return this.writeNewProject(newId, copyName.value, text, savedAt);
+    });
+  }
+
+  async versionHistory(id: string): Promise<Outcome<ProjectVersionInfo[]>> {
+    const stored = await this.opts.recovery.versions(id).catch(() => null);
+    if (stored === null) return failure('UNAVAILABLE', 'the saved versions could not be read');
+    const readable = stored
+      .filter((v) => readProjectText(v.text, this.maxBytes).ok)
+      .map((v) => ({ seq: v.seq, savedAt: v.savedAt, origin: v.origin === 'file' ? ('file' as const) : ('autosave' as const) }))
+      .sort((a, b) => (a.savedAt < b.savedAt ? 1 : a.savedAt > b.savedAt ? -1 : b.seq - a.seq));
+    return ok(readable);
+  }
+
+  async restoreVersion(id: string, seq: number): Promise<Outcome<ProjectSummaryInfo>> {
+    return this.exclusive(async () => {
+      const existing = await this.opts.projects.loadProject(id);
+      if (!existing) return failure<ProjectSummaryInfo>('NOT_FOUND', `no project with id ${id}`);
+      const stored = await this.opts.recovery.versions(id).catch(() => null);
+      if (stored === null) return failure<ProjectSummaryInfo>('UNAVAILABLE', 'the saved versions could not be read');
+      const version = stored.find((v) => v.seq === seq);
+      if (!version) return failure<ProjectSummaryInfo>('NOT_FOUND', 'that version is no longer kept');
+      const source = readProjectText(version.text, this.maxBytes);
+      if (!source.ok) return failure<ProjectSummaryInfo>(source.error.code, `cannot restore: ${source.error.message}`);
+      const when = version.savedAt.slice(0, 16).replace('T', ' ');
+      const restoredName = checkName(`${existing.name} (version ${when})`);
+      if (!restoredName.ok) return restoredName;
+      const newId = this.opts.newId();
+      const savedAt = this.opts.now();
+      const text = serializeProject({ ...source.value.document, id: newId, name: restoredName.value }, savedAt);
+      return this.writeNewProject(newId, restoredName.value, text, savedAt);
     });
   }
 

@@ -102,6 +102,7 @@ export function ProjectDialogs() {
   if (!dialog) return null;
   if (dialog.kind === 'open') return <OpenDialog />;
   if (dialog.kind === 'recovery') return <RecoveryDialog />;
+  if (dialog.kind === 'versions') return <VersionsDialog />;
   return <QuestionDialog />;
 }
 
@@ -628,5 +629,48 @@ function NoticeCard({ notice: n }: { notice: Notice }) {
         ) : null}
       </div>
     </div>
+  );
+}
+
+// ---------- Version history ----------
+
+function VersionsDialog() {
+  const dialog = useProjectState((s) => s.dialog);
+  if (dialog?.kind !== 'versions') return null;
+  const versions = dialog.versions;
+  const label = (origin: 'autosave' | 'file') => (origin === 'file' ? 'Saved file' : 'Autosave');
+  return (
+    <Frame title="Version history" titleId="versions-title" modal testId="versions-dialog" initialFocus="[data-testid='versions-close']" onEscape={() => projects.closeDialog()}>
+      <div className="dialog-body">
+        {versions === null ? (
+          <p className="dialog-lead">Loading the saved versions…</p>
+        ) : versions.length === 0 ? (
+          <p className="dialog-lead" data-testid="versions-empty">No earlier versions are kept for this project yet.</p>
+        ) : (
+          <ul className="project-list" aria-label="Saved versions">
+            {versions.map((v) => (
+              <li key={v.seq} className="project-row" data-testid={`version-row-${v.seq}`}>
+                <span className="project-row-name">{new Date(v.savedAt).toLocaleString()}</span>
+                <span className="muted">{label(v.origin)}</span>
+                <button type="button" className="btn" data-testid={`version-open-${v.seq}`} onClick={() => void projects.restoreVersion(v.seq)}>
+                  Open as new project
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {dialog.error ? (
+          <p className="field-error" role="alert" data-testid="versions-error">
+            {dialog.error}
+          </p>
+        ) : null}
+      </div>
+      <footer className="dialog-footer">
+        <span className="footer-spacer" />
+        <button type="button" className="btn" data-testid="versions-close" onClick={() => projects.closeDialog()}>
+          Close
+        </button>
+      </footer>
+    </Frame>
   );
 }

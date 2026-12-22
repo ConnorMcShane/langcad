@@ -50,6 +50,7 @@ export function ProjectMenu() {
     { id: 'open', label: 'Open…', keys: OPEN_KEYS, disabled: !storageAvailable, run: () => projects.openDialog() },
     { id: 'save', label: 'Save', keys: SAVE_KEYS, disabled: !writer, title: writer ? undefined : 'This tab does not hold the project, so it cannot save it.', run: () => void projects.save() },
     { id: 'copy', label: 'Make a copy', disabled: !storageAvailable, run: () => void projects.makeCopy() },
+    { id: 'versions', label: 'Version history…', disabled: !storageAvailable, run: () => projects.openVersionHistory() },
     { id: 'download', label: 'Download project file', run: () => projects.downloadFile() },
     { id: 'export', label: 'Export…', run: () => setExportOpen(true) },
     { id: 'import', label: 'Open project file…', disabled: !storageAvailable, run: () => pickProjectFile() },

@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-22 12:00
+Updated: 2026-12-22 14:00
 
 ## Decisions
 
@@ -40,6 +40,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-22 14:00 | R9 version history: project menu lists the kept versions; each opens as a new project. The store keeps the latest autosave per session and the last replaced saved file |
 | 2026-12-22 12:00 | R9: slider limits and step, and design variants with a variant bar. A slider or value edit inside a variant changes only that variant. Version history is not built yet |
 | 2026-12-22 10:30 | R7 undo and redo: a saved file carries no IR text after undoing the only solid, and the 5 mm IR again after redo (regression test). Revision history across saves is not built yet |
 | 2026-12-22 09:30 | Test fix: the shared camera-settle wait allows up to 30 s under parallel load (the check is unchanged) |
@@ -233,7 +234,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | STEP and STL import | live | R5 | |
 | GLB and OBJ export | built | R9 | |
 | Stored format for the remaining tools (P8-00) | live | R6 | Contract for the step kinds, sketch entities and DXF and SVG source (ADR-015). The step kinds it defines are live |
-| Version history | planned | R9 | Recovery already keeps 5 autosaved versions and the previous saved copy per project. No list or restore in the app yet |
+| Version history | built | R9 | Project menu lists the kept versions (autosaves and the last replaced saved file) with their times. Opening one makes a new project; the current project is unchanged |
 
 ### AI assistant
 

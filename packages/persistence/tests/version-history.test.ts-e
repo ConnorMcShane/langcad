@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { readProjectText } from '../src/validate';
+import { createMemoryRepository, docText } from './helpers';
+
+const checksumOf = (text: string) => (readProjectText(text) as { ok: true; value: { checksum: string } }).value.checksum;
+
+async function withVersions(): Promise<{ h: ReturnType<typeof createMemoryRepository>; id: string }> {
+  const h = createMemoryRepository();
+  const created = await h.repository.create('Bracket');
+  if (!created.ok) throw new Error('setup failed');
+  const id = created.value.id;
+  const older = docText(id, 'Bracket', '2026-01-02T10:00:00.000Z');
+  const newer = docText(id, 'Bracket', '2026-01-03T11:30:00.000Z');
+  await h.recovery.addVersion({ projectId: id, sessionId: 's1', revision: 1, checksum: checksumOf(older), savedAt: '2026-01-02T10:00:00.000Z', text: older }, { writerSession: '', keep: 5, reclaim: false });
+  await h.recovery.addVersion({ projectId: id, sessionId: 's1', revision: 2, checksum: checksumOf(newer), savedAt: '2026-01-03T11:30:00.000Z', text: newer }, { writerSession: '', keep: 5, reclaim: false });
+  return { h, id };
+}
+
+describe('version history', () => {
+  it('lists the readable versions, newest first, without their text', async () => {
+    const { h, id } = await withVersions();
+    const list = await h.repository.versionHistory(id);
+    expect(list.ok).toBe(true);
+    if (!list.ok) return;
+    expect(list.value.map((v) => v.savedAt)).toEqual(['2026-01-03T11:30:00.000Z', '2026-01-02T10:00:00.000Z']);
+    expect(Object.keys(list.value[0]!).sort()).toEqual(['origin', 'savedAt', 'seq']);
+  });
+
+  it('restores an older version as a new project; the original and its versions are unchanged', async () => {
+    const { h, id } = await withVersions();
+    const list = await h.repository.versionHistory(id);
+    if (!list.ok) throw new Error('list failed');
+    const older = list.value[1]!;
+    const restored = await h.repository.restoreVersion(id, older.seq);
+    expect(restored.ok).toBe(true);
+    if (!restored.ok) return;
+    expect(restored.value.id).not.toBe(id);
+    expect(restored.value.name).toBe('Bracket (version 2026-01-02 10:00)');
+    expect((await h.repository.versionHistory(id))).toEqual(list);
+  });
+
+  it('refuses a version that is not kept, and an unknown project', async () => {
+    const { h, id } = await withVersions();
+    const missing = await h.repository.restoreVersion(id, 999999);
+    expect(!missing.ok && missing.error.code).toBe('NOT_FOUND');
+    const unknown = await h.repository.restoreVersion('nope', 1);
+    expect(!unknown.ok && unknown.error.code).toBe('NOT_FOUND');
+  });
+});

@@ -37,6 +37,7 @@ import {
   type Outcome,
   type PersistenceStatus,
   type ProjectRepository,
+  type ProjectVersionInfo,
   type RecoveryCandidate,
   type RecoveryNotice,
   type SaveResult,
@@ -62,6 +63,8 @@ export type DialogState =
   | null
   | { readonly kind: 'open' }
   | { readonly kind: 'recovery' }
+  /** The saved versions this project still keeps, newest first. `versions` is null while they load. */
+  | { readonly kind: 'versions'; readonly versions: readonly ProjectVersionInfo[] | null; readonly error: string | null }
   /** Asked before switching away from unsaved work. `protection` says whether the work is kept or at risk. */
   | { readonly kind: 'unsaved'; readonly target: Target; readonly protection: 'kept' | 'unprotected' }
   /** HISTORY_UNAVAILABLE: the previous version cannot be kept. The user saves anyway, or not. */
@@ -782,6 +785,34 @@ export class ProjectController {
   openDialog(): void {
     this.patch({ dialog: { kind: 'open' } });
     void this.refreshList();
+  }
+
+  /** Lists the saved versions this project keeps. Each one can be opened as a new project. */
+  openVersionHistory(): void {
+    const id = this.current?.id;
+    if (!id || !this.repo) {
+      this.notify('warn', 'Open a project to see its version history.', []);
+      return;
+    }
+    this.patch({ dialog: { kind: 'versions', versions: null, error: null } });
+    const repo = this.repo;
+    void repo.versionHistory(id).then((r) => {
+      if (this.state.dialog?.kind !== 'versions') return;
+      this.patch({ dialog: r.ok ? { kind: 'versions', versions: r.value, error: null } : { kind: 'versions', versions: [], error: r.error.message } });
+    });
+  }
+
+  /** Opens one kept version as a new project. The project it came from is not changed. */
+  async restoreVersion(seq: number): Promise<boolean> {
+    const id = this.current?.id;
+    if (!id || !this.repo) return false;
+    const r = await this.repo.restoreVersion(id, seq);
+    if (!r.ok) {
+      this.patch({ dialog: { kind: 'versions', versions: this.state.dialog?.kind === 'versions' ? this.state.dialog.versions : [], error: r.error.message } });
+      return false;
+    }
+    this.closeDialog();
+    return this.switchTo({ kind: 'open', id: r.value.id });
   }
 
   closeDialog(): void {
