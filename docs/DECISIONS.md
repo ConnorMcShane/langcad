@@ -287,3 +287,17 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 - The autonomous loop is restarted by hand when the credits run out (D6). A scheduled cloud task was not set up.
 - The loop always kills and restarts the app on port 5173 from the main checkout, without asking (D7). Port 5174 is never touched. There are no users yet.
 - Eight unit tests that broke with Codex's text and spline work were fixed (I1). Text is editor-owned: text the editor model still shows is kept, and text it removes is removed. The tests were updated to that rule, and the picking fixture gained the `splines` and `texts` fields that the picker reads.
+
+## ADR-018: the IR is the source of truth for models in its scope (phased)
+
+**Decision (user, 2026-12-22):** for a model the IR can express, the IR is the source. A manual edit to such a model is written as an IR edit, and the document is derived from the edited IR. Models outside the IR's scope keep the document as their source, as now.
+
+**Scope, phase A.** The IR covers sketch rectangles, circles and polygons, one-sided blind extrusions and circular cuts. Phase A routes one class of manual edit through the IR: changing a parameter that drives an extrusion's depth or radius. The edit is applied as an IR transaction (base IR, edited IR, checked against the document). It is one undo step, and the project is saved from the result. Other manual edits (feature dialogs, sketch edits) stay document-authored until a later phase.
+
+**Mechanism.** The existing IR promotion (`promoteIrEditToDocument`) turns an IR edit into a document change with source mappings and refuses what it cannot map. Phase A reuses it, so manual and file-borne IR edits share one rule.
+
+**Phase B.** Widen the IR's coverage feature by feature. Each feature that joins the IR moves its manual edits to the IR path, in the same way.
+
+**Why:** the design doc describes one canonical IR. Two copies (document and IR) that can drift are the risk this avoids. The cost is that the IR serializer's scope limits which models get the IR path, so phase A covers only part of the app.
+
+**Consequences:** out-of-scope models are unchanged. The document stays the saved form until phase B, so a save still writes both (the document and the IR text).
