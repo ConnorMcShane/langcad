@@ -117,3 +117,47 @@ test('a project file whose IR text changes the depth opens with the IR applied, 
   await expect.poll(async () => Object.values(await page.evaluate(() => (window as unknown as Hooks).__sketchStudio.bodies())).map((b) => Math.round(b.volume))).toEqual([5600]);
   await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 30_000 });
 });
+
+test('undo takes the IR out of the saved file, and redo puts it back', async ({ page }) => {
+  await open(page);
+  await page.getByTestId('sketch-start').click();
+  await page.getByTestId('tree-plane-xy').click();
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__sketchStudio.viewport().animating)).toBe(false);
+  await page.keyboard.press('r');
+  await clickPlane(page, { x: -20, y: -10 });
+  await clickPlane(page, { x: 20, y: 10 });
+  await page.keyboard.press('Escape');
+  await page.getByTestId('sketch-finish').click();
+  await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+  await page.getByTestId('new-extrude').click();
+  await expect(page.getByTestId('feature-dialog')).toBeVisible();
+  await page.getByTestId('field-distance').fill('5 mm');
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+
+  const { readFileSync } = await import('node:fs');
+  const saveAndRead = async (name: string): Promise<{ geometryIr?: string }> => {
+    await page.keyboard.press('Control+s');
+    await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 30_000 });
+    await page.getByTestId('project-menu-button').click();
+    const downloading = page.waitForEvent('download');
+    await page.getByTestId('menu-download').click();
+    const path = test.info().outputPath(name);
+    await (await downloading).saveAs(path);
+    return JSON.parse(readFileSync(path, 'utf8')) as { geometryIr?: string };
+  };
+
+  // Undo the extrusion: the model has no solid, so the saved file carries no IR text for it.
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => page.evaluate(() => Object.keys((window as unknown as Hooks).__sketchStudio.bodies()).length)).toBe(0);
+  const undone = await saveAndRead('undone.sketch-studio-3d.json');
+  expect(undone.geometryIr).toBeUndefined();
+
+  // Redo brings the extrusion back: the saved IR is the 5 mm model again.
+  await page.keyboard.press('Control+Shift+z');
+  await expect.poll(() => page.evaluate(() => Object.values((window as unknown as Hooks).__sketchStudio.bodies()).map((b) => Math.round(b.volume)))).toEqual([4000]);
+  const redone = await saveAndRead('redone.sketch-studio-3d.json');
+  expect(typeof redone.geometryIr).toBe('string');
+  expect(redone.geometryIr).toContain('"value":5');
+});

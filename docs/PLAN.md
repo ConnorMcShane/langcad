@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-22 09:30
+Updated: 2026-12-22 10:30
 
 ## Decisions
 
@@ -40,6 +40,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-22 10:30 | R7 undo and redo: a saved file carries no IR text after undoing the only solid, and the 5 mm IR again after redo (regression test). Revision history across saves is not built yet |
 | 2026-12-22 09:30 | Test fix: the shared camera-settle wait allows up to 30 s under parallel load (the check is unchanged) |
 | 2026-12-22 01:00 | Test fix: the trim-join browser check waits up to 30 s for the rebuilt volume under parallel load (the assertion is unchanged) |
 | 2026-12-22 00:20 | R7 IR-first: an applied IR change is saved straight away, so the file matches the model shown |
