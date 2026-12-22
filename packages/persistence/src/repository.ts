@@ -121,6 +121,8 @@ export interface ProjectRepository {
   versionHistory(id: string): Promise<Outcome<ProjectVersionInfo[]>>;
   /** Makes a new project from one stored version. The original is not changed. */
   restoreVersion(id: string, seq: number): Promise<Outcome<ProjectSummaryInfo>>;
+  /** The earlier IR texts kept in the saved file, newest first. Empty when none. */
+  irHistory(id: string): Promise<Outcome<string[]>>;
   delete(token: WriteToken): Promise<Outcome<void>>;
   /** Exports a project. A project with imports carries the imported files' bytes (format version 2). */
   exportFile(id: string): Promise<Outcome<ExportedFile>>;
@@ -708,6 +710,14 @@ export class StoreProjectRepository implements ProjectRepository {
       .map((v) => ({ seq: v.seq, savedAt: v.savedAt, origin: v.origin === 'file' ? ('file' as const) : ('autosave' as const) }))
       .sort((a, b) => (a.savedAt < b.savedAt ? 1 : a.savedAt > b.savedAt ? -1 : b.seq - a.seq));
     return ok(readable);
+  }
+
+  async irHistory(id: string): Promise<Outcome<string[]>> {
+    const existing = await this.opts.projects.loadProject(id);
+    if (!existing) return failure('NOT_FOUND', `no project with id ${id}`);
+    const parsed = readProjectText(existing.text, this.maxBytes);
+    if (!parsed.ok) return failure(parsed.error.code, `cannot read the history: ${parsed.error.message}`);
+    return ok([...(parsed.value.irHistory ?? [])]);
   }
 
   async restoreVersion(id: string, seq: number): Promise<Outcome<ProjectSummaryInfo>> {

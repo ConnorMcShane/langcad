@@ -64,7 +64,7 @@ export type DialogState =
   | { readonly kind: 'open' }
   | { readonly kind: 'recovery' }
   /** The saved versions this project still keeps, newest first. `versions` is null while they load. */
-  | { readonly kind: 'versions'; readonly versions: readonly ProjectVersionInfo[] | null; readonly error: string | null }
+  | { readonly kind: 'versions'; readonly versions: readonly ProjectVersionInfo[] | null; readonly irRevisions: number; readonly error: string | null }
   /** Asked before switching away from unsaved work. `protection` says whether the work is kept or at risk. */
   | { readonly kind: 'unsaved'; readonly target: Target; readonly protection: 'kept' | 'unprotected' }
   /** HISTORY_UNAVAILABLE: the previous version cannot be kept. The user saves anyway, or not. */
@@ -794,12 +794,54 @@ export class ProjectController {
       this.notify('warn', 'Open a project to see its version history.', []);
       return;
     }
-    this.patch({ dialog: { kind: 'versions', versions: null, error: null } });
+    this.patch({ dialog: { kind: 'versions', versions: null, irRevisions: 0, error: null } });
     const repo = this.repo;
-    void repo.versionHistory(id).then((r) => {
+    void Promise.all([repo.versionHistory(id), repo.irHistory(id)]).then(([r, ir]) => {
       if (this.state.dialog?.kind !== 'versions') return;
-      this.patch({ dialog: r.ok ? { kind: 'versions', versions: r.value, error: null } : { kind: 'versions', versions: [], error: r.error.message } });
+      const error = !r.ok ? r.error.message : !ir.ok ? ir.error.message : null;
+      this.patch({ dialog: { kind: 'versions', versions: r.ok ? r.value : [], irRevisions: ir.ok ? ir.value.length : 0, error } });
     });
+  }
+
+  /**
+   * Opens an earlier model revision (index 0 is the newest) as a new project. The IR wins: the supported changes between the
+   * current model and that revision are applied to the current document, the same rule as opening a file with IR text.
+   * A change the app cannot apply is refused in words, and nothing is created.
+   */
+  async restoreIrRevision(index: number): Promise<boolean> {
+    const id = this.current?.id;
+    if (!id || !this.repo) return false;
+    const dialogError = (message: string) =>
+      this.patch({ dialog: { kind: 'versions', versions: this.state.dialog?.kind === 'versions' ? this.state.dialog.versions : [], irRevisions: this.state.dialog?.kind === 'versions' ? this.state.dialog.irRevisions : 0, error: message } });
+    const history = await this.repo.irHistory(id);
+    if (!history.ok) {
+      dialogError(history.error.message);
+      return false;
+    }
+    const earlier = history.value[index];
+    const modelling = this.deps.modelling;
+    const state = modelling.getState();
+    const base = irTextOf(state);
+    if (earlier === undefined || base === undefined) {
+      dialogError("This model can't be read as IR, so this earlier revision can't be restored.");
+      return false;
+    }
+    let restored: ModelDocument;
+    try {
+      const edited = { ...(JSON.parse(earlier) as CadGeometryProgram), modelId: state.document.id };
+      restored = promoteIrEditToDocument(JSON.parse(base) as CadGeometryProgram, edited, state.document);
+    } catch (cause) {
+      dialogError(`This earlier revision has a change the app cannot restore. ${cause instanceof Error ? cause.message : ''}`.trim());
+      return false;
+    }
+    const name = `${state.document.name} (restored)`;
+    const created = await this.repo.create(name, restored);
+    if (!created.ok) {
+      dialogError(created.error.message);
+      return false;
+    }
+    this.closeDialog();
+    return this.switchTo({ kind: 'open', id: created.value.id });
   }
 
   /** Opens one kept version as a new project. The project it came from is not changed. */
@@ -808,7 +850,7 @@ export class ProjectController {
     if (!id || !this.repo) return false;
     const r = await this.repo.restoreVersion(id, seq);
     if (!r.ok) {
-      this.patch({ dialog: { kind: 'versions', versions: this.state.dialog?.kind === 'versions' ? this.state.dialog.versions : [], error: r.error.message } });
+      this.patch({ dialog: { kind: 'versions', versions: this.state.dialog?.kind === 'versions' ? this.state.dialog.versions : [], irRevisions: this.state.dialog?.kind === 'versions' ? this.state.dialog.irRevisions : 0, error: r.error.message } });
       return false;
     }
     this.closeDialog();

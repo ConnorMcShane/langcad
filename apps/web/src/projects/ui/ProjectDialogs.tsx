@@ -644,9 +644,9 @@ function VersionsDialog() {
       <div className="dialog-body">
         {versions === null ? (
           <p className="dialog-lead">Loading the saved versions…</p>
-        ) : versions.length === 0 ? (
+        ) : versions.length === 0 && dialog.irRevisions === 0 ? (
           <p className="dialog-lead" data-testid="versions-empty">No earlier versions are kept for this project yet.</p>
-        ) : (
+        ) : versions.length === 0 ? null : (
           <ul className="project-list" aria-label="Saved versions">
             {versions.map((v) => (
               <li key={v.seq} className="project-row" data-testid={`version-row-${v.seq}`}>
@@ -659,6 +659,21 @@ function VersionsDialog() {
             ))}
           </ul>
         )}
+        {versions !== null && dialog.irRevisions > 0 ? (
+          <>
+            <h3 className="dialog-subtitle">Earlier model revisions, newest first</h3>
+            <ul className="project-list" aria-label="Earlier model revisions">
+              {Array.from({ length: dialog.irRevisions }, (_, i) => (
+                <li key={i} className="project-row" data-testid={`ir-row-${i}`}>
+                  <span className="project-row-name">Model revision {dialog.irRevisions - i}</span>
+                  <button type="button" className="btn" data-testid={`ir-open-${i}`} onClick={() => void projects.restoreIrRevision(i)}>
+                    Open as new project
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
         {dialog.error ? (
           <p className="field-error" role="alert" data-testid="versions-error">
             {dialog.error}
