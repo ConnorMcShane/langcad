@@ -9,6 +9,7 @@ export function validateProgram(program: CadGeometryProgram): void {
     if (nodes.has(node.id)) errors.push(`Duplicate node id: ${node.id}.`);
     nodes.set(node.id, node);
     if (node.kind === 'parameter' && (!Number.isFinite(node.value) || node.name.length === 0)) errors.push(`Invalid parameter ${node.id}.`);
+    if (node.kind === 'opaque' && (typeof node.feature !== 'string' || node.feature.length === 0 || node.payload === undefined)) errors.push(`Invalid opaque node ${node.id}: it needs a feature kind and its content.`);
   }
   const refs = (node: GeometryNode): string[] => {
     const numeric: NumericInput[] = node.kind === 'operation' && node.op === 'solid.rectangular_prism' ? [node.width, node.height, node.depth]

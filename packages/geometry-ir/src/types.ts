@@ -71,7 +71,20 @@ export interface ProfileExtrusionNode {
   readonly radius?: NumericInput;
 }
 
-export type GeometryNode = ParameterNode | RectangularPrismNode | CylinderNode | TranslateNode | SubtractNode | ProfileExtrusionNode;
+/**
+ * A feature the language does not build yet. It keeps the feature's full content, so no model is lost when a feature
+ * is not in the language. The executor reports it as unsupported and never guesses its geometry.
+ */
+export interface OpaqueNode {
+  readonly id: NodeId;
+  readonly kind: 'opaque';
+  /** The feature's kind in the document, for example 'hole' or 'fillet'. */
+  readonly feature: string;
+  /** The feature's content, as plain JSON. */
+  readonly payload: unknown;
+}
+
+export type GeometryNode = ParameterNode | RectangularPrismNode | CylinderNode | TranslateNode | SubtractNode | ProfileExtrusionNode | OpaqueNode;
 export type GraphEdit =
   | { readonly kind: 'set_parameter'; readonly node: NodeId; readonly value: number }
   | { readonly kind: 'add_node'; readonly node: GeometryNode }

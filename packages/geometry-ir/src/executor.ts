@@ -17,6 +17,7 @@ export async function compileProgram(program: CadGeometryProgram, kernel: Inspec
   try {
     for (const node of ordered) {
       if (node.kind === 'parameter') { numeric.set(node.id, node.value); continue; }
+      if (node.kind === 'opaque') throw new Error(`“${node.feature}” is not in the IR language yet, so this model cannot be built from the IR.`);
       let op: Parameters<InspectableKernel['run']>[0]; let inputs: ShapeToken[] = [];
       if (node.op === 'solid.rectangular_prism') op = { op: 'extrudeRect', width: value(node.width, numeric), height: value(node.height, numeric), depth: value(node.depth, numeric), sideOrigins: [`${node.id}:side:0`, `${node.id}:side:1`, `${node.id}:side:2`, `${node.id}:side:3`] };
       else if (node.op === 'solid.cylinder') op = { op: 'cylinder', radius: value(node.radius, numeric), height: value(node.height, numeric) };
