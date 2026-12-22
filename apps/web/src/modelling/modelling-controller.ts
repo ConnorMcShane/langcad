@@ -68,6 +68,10 @@ import {
   type ImportSource,
   renameParameter,
   setParameterExpr,
+  setParameterLimits,
+  addConfiguration,
+  setActiveConfiguration,
+  setConfigurationOverride,
   setRollback,
   setSuppressed,
   topoRefTo,
@@ -272,6 +276,12 @@ export interface ModellingController {
   addParameter(name: string, kind: ParamKind, expr: string): Promise<OpResult>;
   renameParameter(paramId: Id, name: string): Promise<OpResult>;
   setParameterExpression(paramId: Id, expr: string): Promise<OpResult>;
+  /** Sets a parameter's slider limits and step (canonical units). An omitted field is cleared. */
+  setParameterLimits(paramId: Id, limits: { readonly min?: number; readonly max?: number; readonly step?: number }): Promise<OpResult>;
+  /** Design variants: add one, make one active (the base is 'default'), or set/clear one parameter's value in a variant. */
+  addVariant(name: string): Promise<OpResult>;
+  setActiveVariant(configurationId: Id): Promise<OpResult>;
+  setVariantOverride(paramId: Id, expr: string | null): Promise<OpResult>;
   deleteParameter(paramId: Id): Promise<OpResult>;
   renameFeature(featureId: Id, name: string): Promise<OpResult>;
   /**
@@ -868,6 +878,24 @@ export function createModellingController(options: ModellingOptions): ModellingC
       return op(`Set ${p?.name ?? 'parameter'}`, (doc) => setParameterExpr(doc, paramId, expr), true);
     },
 
+    async addVariant(name) {
+      return op(`Add variant ${name.trim()}`, (doc) => addConfiguration(doc, name), true);
+    },
+
+    async setActiveVariant(configurationId) {
+      return op('Switch variant', (doc) => setActiveConfiguration(doc, configurationId), true);
+    },
+
+    async setVariantOverride(paramId, expr) {
+      const p = store.document.parameters.find((x) => x.id === paramId);
+      return op(`Set ${p?.name ?? 'parameter'} in the variant`, (doc) => setConfigurationOverride(doc, doc.activeConfigurationId, paramId, expr), true);
+    },
+
+    async setParameterLimits(paramId, limits) {
+      const p = store.document.parameters.find((x) => x.id === paramId);
+      return op(`Set limits of ${p?.name ?? 'parameter'}`, (doc) => setParameterLimits(doc, paramId, limits), true);
+    },
+
     async deleteParameter(paramId) {
       const doc = store.document;
       const p = doc.parameters.find((x) => x.id === paramId);
@@ -1165,6 +1193,10 @@ export function createModellingController(options: ModellingOptions): ModellingC
     'addParameter',
     'renameParameter',
     'setParameterExpression',
+    'setParameterLimits',
+    'addVariant',
+    'setActiveVariant',
+    'setVariantOverride',
     'deleteParameter',
     'renameFeature',
     'changeSketchPlane',

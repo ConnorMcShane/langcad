@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-22 10:30
+Updated: 2026-12-22 12:00
 
 ## Decisions
 
@@ -40,6 +40,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Date | What landed |
 |---|---|
+| 2026-12-22 12:00 | R9: slider limits and step, and design variants with a variant bar. A slider or value edit inside a variant changes only that variant. Version history is not built yet |
 | 2026-12-22 10:30 | R7 undo and redo: a saved file carries no IR text after undoing the only solid, and the 5 mm IR again after redo (regression test). Revision history across saves is not built yet |
 | 2026-12-22 09:30 | Test fix: the shared camera-settle wait allows up to 30 s under parallel load (the check is unchanged) |
 | 2026-12-22 01:00 | Test fix: the trim-join browser check waits up to 30 s for the rebuilt volume under parallel load (the assertion is unchanged) |
@@ -206,7 +207,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | Named sizes with units and formulas | live | R0 | |
 | Failed steps explained, last good shape kept | live | R0 | |
 | One Features list with planes, and Parts below | live | R2 | |
-| Sliders, limits and design variants | planned | R9 | |
+| Sliders, limits and design variants | built | R9 | Slider limits and step from the parameter menu; a slider drags the parameter's value. Design variants: add one, switch between Base and variants; a variant holds its own parameter values. Feature suppression per variant is not in the UI yet |
 
 ### Workspace
 
@@ -232,7 +233,7 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | STEP and STL import | live | R5 | |
 | GLB and OBJ export | built | R9 | |
 | Stored format for the remaining tools (P8-00) | live | R6 | Contract for the step kinds, sketch entities and DXF and SVG source (ADR-015). The step kinds it defines are live |
-| Version history | planned | R9 | |
+| Version history | planned | R9 | Recovery already keeps 5 autosaved versions and the previous saved copy per project. No list or restore in the app yet |
 
 ### AI assistant
 

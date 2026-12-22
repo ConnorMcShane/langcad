@@ -200,3 +200,59 @@ export function setParameterExpr(doc: ModelDocument, paramId: Id, expr: string):
   if (!doc.parameters.some((p) => p.id === paramId)) throw new EditError('NO_SUCH_PARAMETER', `no parameter ${paramId}`);
   return refuseCycles({ ...doc, parameters: doc.parameters.map((p) => (p.id === paramId ? { ...p, expr } : p)) });
 }
+
+/** The configuration that means the base model: its values are the document's own. */
+export const BASE_CONFIGURATION_ID = 'default';
+
+/** Adds a design variant with no overrides. Names are unique without regard to case. Making it active is a separate command. */
+export function addConfiguration(doc: ModelDocument, name: string): ModelDocument {
+  const trimmed = name.trim();
+  if (trimmed === '') throw new EditError('VARIANT_NAME_BLANK', 'a variant needs a name');
+  if (doc.configurations.some((c) => c.name.toLowerCase() === trimmed.toLowerCase())) throw new EditError('VARIANT_NAME_TAKEN', `a variant named "${trimmed}" already exists`);
+  const slug = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'variant';
+  let id = `variant-${slug}`;
+  for (let n = 2; doc.configurations.some((c) => c.id === id); n++) id = `variant-${slug}-${n}`;
+  return { ...doc, configurations: [...doc.configurations, { id, name: trimmed, parameterOverrides: {}, suppressionOverrides: {} }] };
+}
+
+/** Makes a configuration the active one. The base is always available: a document without it gets an empty one. */
+export function setActiveConfiguration(doc: ModelDocument, configurationId: Id): ModelDocument {
+  let next = doc;
+  if (configurationId === BASE_CONFIGURATION_ID && !doc.configurations.some((c) => c.id === configurationId)) {
+    next = { ...doc, configurations: [...doc.configurations, { id: BASE_CONFIGURATION_ID, name: 'Base', parameterOverrides: {}, suppressionOverrides: {} }] };
+  }
+  if (!next.configurations.some((c) => c.id === configurationId)) throw new EditError('NO_SUCH_CONFIGURATION', `no variant ${configurationId}`);
+  return { ...next, activeConfigurationId: configurationId };
+}
+
+/** Sets or clears (null) one parameter's expression in a configuration. The base document is not changed. */
+export function setConfigurationOverride(doc: ModelDocument, configurationId: Id, paramId: Id, expr: string | null): ModelDocument {
+  if (!doc.configurations.some((c) => c.id === configurationId)) throw new EditError('NO_SUCH_CONFIGURATION', `no variant ${configurationId}`);
+  if (!doc.parameters.some((p) => p.id === paramId)) throw new EditError('NO_SUCH_PARAMETER', `no parameter ${paramId}`);
+  return {
+    ...doc,
+    configurations: doc.configurations.map((c) => {
+      if (c.id !== configurationId) return c;
+      const { [paramId]: _old, ...rest } = c.parameterOverrides;
+      return { ...c, parameterOverrides: expr === null ? rest : { ...rest, [paramId]: expr } };
+    }),
+  };
+}
+
+/**
+ * Sets a parameter's slider limits and step, in canonical units (mm, rad or a plain number). An omitted field is cleared.
+ * A slider needs both limits; min must be below max, and the step above zero. Nothing else about the parameter changes.
+ */
+export function setParameterLimits(doc: ModelDocument, paramId: Id, limits: { readonly min?: number; readonly max?: number; readonly step?: number }): ModelDocument {
+  if (!doc.parameters.some((p) => p.id === paramId)) throw new EditError('NO_SUCH_PARAMETER', `no parameter ${paramId}`);
+  for (const [name, v] of Object.entries(limits)) {
+    if (v !== undefined && !Number.isFinite(v)) throw new EditError('BAD_LIMIT', `${name} must be a number`);
+  }
+  if (limits.min !== undefined && limits.max !== undefined && !(limits.min < limits.max)) throw new EditError('BAD_LIMIT', 'the minimum must be below the maximum');
+  if (limits.step !== undefined && !(limits.step > 0)) throw new EditError('BAD_LIMIT', 'the step must be above zero');
+  const next = (p: Parameter): Parameter => {
+    const { min: _min, max: _max, step: _step, ...rest } = p;
+    return { ...rest, ...(limits.min !== undefined ? { min: limits.min } : {}), ...(limits.max !== undefined ? { max: limits.max } : {}), ...(limits.step !== undefined ? { step: limits.step } : {}) };
+  };
+  return { ...doc, parameters: doc.parameters.map((p) => (p.id === paramId ? next(p) : p)) };
+}
