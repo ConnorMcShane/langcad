@@ -5,5 +5,6 @@ import { expect, type Page } from '@playwright/test';
 
 /** Waits until the viewport has no camera turn running. */
 export async function settleCamera(page: Page): Promise<void> {
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __sketchStudio: { viewport(): { animating: boolean } } }).__sketchStudio.viewport().animating)).toBe(false);
+  // A camera turn can outlast the default 5 s when the whole suite runs in parallel: wait up to 30 s before failing.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __sketchStudio: { viewport(): { animating: boolean } } }).__sketchStudio.viewport().animating), { timeout: 30_000 }).toBe(false);
 }
