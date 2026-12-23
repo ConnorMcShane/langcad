@@ -93,6 +93,8 @@ export class CadWorkbench {
   private misses = 0;
   private stop: string | null = null;
   private lastRefused = false;
+  /** The last program was the good one again: nothing was built, and nothing was refused either. */
+  private repeated = false;
 
   constructor(private readonly options: WorkbenchOptions) {
     this.source = options.source();
@@ -145,7 +147,7 @@ export class CadWorkbench {
   async run(name: string, input: JsonValue, images: boolean): Promise<ToolAnswer> {
     const before = this.builds;
     const answer = await this.answer(name, input, images);
-    if (name === 'write_model' || name === 'edit_model') this.lastRefused = this.builds === before;
+    if (name === 'write_model' || name === 'edit_model') this.lastRefused = this.builds === before && !this.repeated;
     return answer;
   }
 
@@ -160,9 +162,12 @@ export class CadWorkbench {
       case 'write_model': {
         const program = field(input, 'program');
         if (typeof program !== 'string' || program.trim() === '') return refuse('write_model needs the whole program as text.');
+        this.repeated = this.built?.report.ok === true && unfence(program).trim() === this.source.trim();
+        if (this.repeated) return this.missed(`This is the same program as before, so nothing was built. It has no errors. If something still differs from the request, change that line; if not, finish with a short answer.\n\nThe program now:\n${this.source.trimEnd()}`);
         return this.build(unfence(program), images);
       }
       case 'edit_model': {
+        this.repeated = false;
         const edits = field(input, 'edits');
         if (!Array.isArray(edits) || edits.length === 0) return refuse('edit_model needs one or more edits, each with find and replace.');
         let next = this.source;
@@ -184,7 +189,7 @@ export class CadWorkbench {
           next = next.slice(0, from) + replace + next.slice(to);
         }
         if (missed.length > 0 && changed === 0) return this.missed(`${missed.join('\n')} Nothing was changed. To replace a whole step, give only its name as find.\n\nThe program now:\n${this.source.trimEnd()}`);
-        if (next === this.source) return this.missed(`These edits change nothing: find and replace are the same.${this.built && !this.built.report.ok ? ` The errors are still there. ${formatReport(this.source, { ...this.built.report, bodies: [], print: [] })}` : ''}`);
+        if (next === this.source) return this.missed(`These edits change nothing: find and replace are the same.${this.built && !this.built.report.ok ? ` The errors are still there. ${formatReport(this.source, { ...this.built.report, bodies: [], print: [] })}` : ''}\n\nThe program now:\n${this.source.trimEnd()}`);
         // The edits that fit are made. One wrong line must not cost the others.
         const answer = await this.build(next, images, true);
         return missed.length === 0 ? answer : { ...answer, content: [text(`${missed.join('\n')} The other edits were made.\n`), ...answer.content] };
@@ -222,7 +227,7 @@ export class CadWorkbench {
   private missed(why: string): ToolAnswer {
     this.misses++;
     // A small model sends the same edit again. It gets out of that by writing the program anew.
-    if (this.misses === 2) return refuse(`${why}\n\nThis is the second time. Do not send these edits again: write the whole corrected program with write_model.`);
+    if (this.misses === 2) return refuse(`${why}\n\nThis is the second time that nothing changed. Do not send the same again: write the whole corrected program with write_model.`);
     if (this.misses < STUCK_AFTER) return refuse(why);
     this.stop = 'its edits changed nothing several times';
     return refuse(`${why}\n\nThis happened several times. Stop here, and tell the user what works and what does not.`);
@@ -352,9 +357,25 @@ export function designInstructions(options: { readonly brief?: boolean } = {}): 
 ${languageSkill(options)}`;
 }
 
+/** The first line of a build, and its first error: enough to know what was tried. */
+function outcomeOf(m: { readonly content: readonly unknown[] }): string[] {
+  return (m.content as { content?: ToolResultPart[] }[]).flatMap((p) => {
+    const answer = (p.content ?? []).flatMap((x) => (x.type === 'text' ? [x.text] : [])).join('\n');
+    const build = /^Build \d+/m.exec(answer);
+    if (!build) return [];
+    const said = answer.slice(build.index).split('\n', 1)[0]!.replace(/ of \d+/, '');
+    const error = /^error .*$/m.exec(answer)?.[0].slice(0, 200);
+    return [error ? `${said} First ${error}` : said];
+  });
+}
+
+/** Replies between the user's request and the newest build that say what was tried, at most. */
+const REMEMBERED = 5;
+
 /**
- * Shortens a long task before it is sent again: only the newest picture, and only the newest two programs and reports in full. The
- * older ones were replaced by later builds, so they only cost context.
+ * Shortens a long task before it is sent again: only the newest picture, and only the newest builds in full. Older builds were replaced
+ * by later ones, so they are left out, and one line for each says how it ended. They are not sent with a placeholder in place of their
+ * program: a small model takes that for an example, and sends the placeholder as its next edit.
  */
 export function trimTask<M extends { readonly role: string; readonly content: readonly unknown[] }>(messages: readonly M[], from: number, keep = 2): M[] {
   const results = messages.flatMap((m, i) => (i >= from && m.role === 'tool' ? [i] : []));
@@ -364,20 +385,29 @@ export function trimTask<M extends { readonly role: string; readonly content: re
   const program = results.filter((i) => holdsProgram(messages[i - 1])).at(-1);
   if (program !== undefined) full.add(program);
   const newest = results.at(-1);
-  return messages.map((m, i) => {
-    if (i < from) return m;
-    if (m.role === 'tool' && i !== newest) {
-      const content = (m.content as { type: string; content?: ToolResultPart[] }[]).map((p) => {
+  const first = Math.min(...full);
+  // What came before the first build that stays: its programs, and the words around them.
+  const gone = (i: number): boolean => {
+    if (i < from || program === undefined || i >= first - 1) return false;
+    const m = messages[i]!;
+    return m.role === 'tool' ? holdsProgram(messages[i - 1]) : m.role !== 'assistant' || holdsProgram(m) || messages[i + 1]?.role !== 'tool';
+  };
+  const past = messages.flatMap((m, i) => (gone(i) && m.role === 'tool' ? outcomeOf(m) : [])).slice(-REMEMBERED);
+  return messages.flatMap((m, i) => {
+    if (gone(i)) return [];
+    if (i < from || m.role !== 'tool') return [m];
+    let content = m.content as { type: string; content?: ToolResultPart[] }[];
+    if (i !== newest) {
+      content = content.map((p) => {
         if (p.type !== 'tool_result' || !p.content) return p;
-        const parts = p.content.filter((x) => x.type === 'text').map((x) => (full.has(i) || x.type !== 'text' || x.text.length < 400 ? x : text(`${x.text.slice(0, 300)}\n... (replaced by a later build)`)));
+        const parts = p.content.filter((x) => x.type === 'text').map((x) => (full.has(i) || x.type !== 'text' || x.text.length < 400 ? x : text(`${x.text.slice(0, 300)}\n... (the rest is left out)`)));
         return { ...p, content: parts.length > 0 ? parts : [text('(picture of an earlier build)')] };
       });
-      return { ...m, content } as M;
     }
-    if (m.role === 'assistant' && !full.has(i + 1)) {
-      const content = (m.content as { type: string; name?: string; input?: JsonValue }[]).map((p) => (p.type === 'tool_call' && p.name === 'write_model' ? { ...p, input: { program: '# replaced by a later version' } } : p.type === 'tool_call' && p.name === 'edit_model' ? { ...p, input: { edits: [{ find: '(an earlier edit)', replace: '(made, and in the program now)' }] } } : p));
-      return { ...m, content } as M;
+    if (i === first && past.length > 0) {
+      const note = text(`Earlier in this task:\n${past.map((l) => `- ${l}`).join('\n')}\n`);
+      content = content.map((p, k) => (k === 0 && p.type === 'tool_result' ? { ...p, content: [note, ...(p.content ?? [])] } : p));
     }
-    return m;
+    return [{ ...m, content } as M];
   });
 }

@@ -264,11 +264,36 @@ describe('the workbench of a language model', () => {
     const call = (p: string) => ({ role: 'assistant', content: [{ type: 'tool_call', callId: p, name: 'write_model', input: { program: p.repeat(600) } }] });
     const task = [{ role: 'user', content: [{ type: 'text', text: 'make it' }] }, call('a'), result('a'), call('b'), result('b'), call('c'), result('c')];
     const out = trimTask(task, 1, 1);
-    expect(out).toHaveLength(task.length);
+    // The request, and the newest build with its call. A placeholder for the older ones would be copied by a small model.
+    expect(out).toHaveLength(3);
     expect(out[0]).toBe(task[0]);
     expect(JSON.stringify(out).match(/"image"/g)).toHaveLength(1);
     expect(JSON.stringify(out)).not.toContain('a'.repeat(600));
     expect(JSON.stringify(out)).toContain('c'.repeat(600));
+  });
+
+  it('says in one line each how the older builds ended', async () => {
+    const bench = open();
+    const task: { role: string; content: unknown[] }[] = [{ role: 'user', content: [{ type: 'text', text: 'Make a plate' }] }];
+    for (const [k, program] of ['x = nothing()', PLATE.replace('6 mm)', '8 mm)'), PLATE].entries()) {
+      const answer = await bench.run('write_model', { program }, false);
+      task.push({ role: 'assistant', content: [{ type: 'tool_call', callId: `c${k}`, name: 'write_model', input: { program } }] }, { role: 'tool', content: [{ type: 'tool_result', callId: `c${k}`, content: answer.content }] });
+    }
+    const out = trimTask(task, 1, 1);
+    expect(out).toHaveLength(3);
+    const sent = textOf((out[2] as { content: { content: { type: string }[] }[] }).content[0]!);
+    expect(sent).toMatch(/^Earlier in this task:\n- Build 1\. NOT BUILT: 1 error\. First error .*\n- Build 2\. BUILT/);
+    expect(sent).toMatch(/Build 3 of/);
+  });
+
+  it('does not build the same program twice', async () => {
+    const bench = open();
+    await bench.run('write_model', { program: PLATE }, false);
+    const again = await bench.run('write_model', { program: PLATE }, false);
+    expect(textOf(again)).toMatch(/same program as before.*no errors/);
+    expect(bench.buildCount).toBe(1);
+    expect(bench.lastGood).toBe(PLATE);
+    expect(bench.unfinished).toBeNull();
   });
 
   it('an edit can replace a whole step by its name, and never leaves half of an old block behind', async () => {

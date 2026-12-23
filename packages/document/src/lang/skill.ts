@@ -31,7 +31,7 @@ You never decide whether a part is right. A compiler, a constraint solver and a 
 
 A sketch holds closed outlines. A shape inside another is a hole already when the sketch is extruded: do not cut it again. A step takes the whole sketch, never one shape of it. Shapes must not cross or touch each other: draw one outline with \`path\`, or use two extrudes with \`join\`.
 
-Write places and sizes from params: \`rect(center: (0, 0), size: (width, depth))\`. A \`path\` runs from point to point and closes itself:
+A plate with round corners is \`rect(..., corner_radius: r)\`: it needs no path and no fillet. Write places and sizes from params: \`rect(center: (0, 0), size: (width, depth))\`. A \`path\` runs from point to point and closes itself:
 
 \`\`\`
 profile = sketch(on: XZ) {
