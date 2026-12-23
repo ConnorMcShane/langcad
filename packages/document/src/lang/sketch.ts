@@ -497,7 +497,8 @@ export class SketchBuilder {
       const last = i === items.length - 2;
       if (item.t !== 'call') {
         const to = end(item, last);
-        if (to === from) this.c.fail('ZERO_LENGTH', 'two points of the path in a row are the same', item.span);
+        const [P, Q] = [this.at.get(from)!, this.at.get(to)!];
+        if (to === from || Math.hypot(P.x - Q.x, P.y - Q.y) < 1e-6) this.c.fail('ZERO_LENGTH', 'two points of the path in a row are the same', item.span, 'Remove one of them. A path closes itself.');
         curves.push(this.line(next(), from, to, construction));
         from = to;
         return;

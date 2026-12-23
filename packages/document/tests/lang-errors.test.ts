@@ -173,4 +173,14 @@ describe('errors that say what to write', () => {
     const r = compileProgram('model("P")\ns = sketch(on: XY) {\n  o = circle(center: (0, 0), diameter: 24 mm)\n}\nb = extrude(s, distance: 15 mm, cut: b)\n');
     expect(r.diagnostics[0]).toMatchObject({ code: 'USED_BEFORE', message: "'b' uses itself" });
   });
+
+  it('a number without a unit in a sum: says which number, and what to write', () => {
+    const r = compileProgram('model("P")\nparam d = 50 mm\ns = sketch(on: XY) {\n  o = circle(center: (0, d / 2 + 45 - d / 4), diameter: 24 mm)\n}\n');
+    expect(r.diagnostics[0]).toMatchObject({ code: 'UNIT_MISMATCH', hint: 'Write 45 mm in place of 45. A param has its unit already.' });
+  });
+
+  it('a path with the same point twice in a row says so', () => {
+    const r = compileProgram('model("P")\ns = sketch(on: XY) {\n  o = path((0, 0), (50, 0), (50, 35), (0, 35), (0, 35))\n}\n');
+    expect(r.diagnostics[0]).toMatchObject({ code: 'ZERO_LENGTH' });
+  });
 });

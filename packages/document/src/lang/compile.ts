@@ -49,6 +49,12 @@ interface StepBase {
   readonly comment?: string;
 }
 
+/** The number without a unit in a sum such as `depth / 2 + 45`: it is nearly always what is wrong. */
+function unitHint(text: string): string {
+  const bare = /(?:^|[+-])\s*(\d+(?:\.\d+)?)\s*(?=$|[+)-])/.exec(text)?.[1];
+  return `${bare === undefined ? 'Give every number that is added to a length its unit, such as 3 mm.' : `Write ${bare} mm in place of ${bare}.`} A param has its unit already.`;
+}
+
 export class CompileFailure extends Error {
   constructor(readonly diag: Diag | null) {
     super(diag?.message ?? 'depends on a step with an error');
@@ -272,7 +278,7 @@ export class Compiler {
         const isStep = this.features.some((f) => f.id === name);
         this.fail('UNKNOWN_NAME', isStep ? `'${name}' is a step, not a size` : `there is no param '${name}'`, span, near ? `Did you mean ${near}?` : `Add it above: param ${name} = 10 mm`);
       }
-      return this.fail(err.code, err.message, span);
+      return this.fail(err.code, err.message, span, err.code === 'UNIT_MISMATCH' ? unitHint(text) : undefined);
     }
   }
 
@@ -686,7 +692,7 @@ export class Compiler {
           const span = err.span ? { start: at.start + err.span.start, end: Math.min(at.end, at.start + err.span.end) } : at;
           const unknown = err.code === 'UNKNOWN_IDENTIFIER' ? /'(.+)'/.exec(err.message)?.[1] : undefined;
           const near = unknown ? closest(unknown, this.pending.keys()) : undefined;
-          return this.fail(err.code, unknown ? `there is no param '${unknown}'` : err.message, span, near ? `Did you mean ${near}?` : undefined);
+          return this.fail(err.code, unknown ? `there is no param '${unknown}'` : err.message, span, near ? `Did you mean ${near}?` : err.code === 'UNIT_MISMATCH' ? unitHint(text) : undefined);
         }
         let min: number | undefined;
         let max: number | undefined;
