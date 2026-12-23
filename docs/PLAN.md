@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-23 14:45
+Updated: 2026-12-23 16:50
 
 ## Decisions
 
@@ -18,7 +18,9 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
-| D8 | The assistant works from start to end with the local Qwen 9B, but that model is too weak to get a shape right: asked for an L bracket, it made a solid block with holes and called it correct. Gemma 4B did not finish a part. A strong cloud model has not been tried, because it needs your key | Add a Claude or OpenAI key; Stay local only | Add a Claude or OpenAI key | 2026-12-23 |
+| D8 | Which model the assistant should use. Measured with the new benchmark: Claude Opus 5.6 100%, Claude Haiku 5.5 97%, local Gemma 4 E4B 0% (it never got a part right). The two Qwen models are being measured now, and the local models run again after the language fixes. Claude inside the app needs an API key, which is billed separately from a Claude plan | Add a Claude key; Stay local only; Wait for the second local run | Wait for the second local run | 2026-12-23 |
+| D9 | Use Claude with your own plan to make parts: connect the CAD tools to Claude Code. You chat in Claude Code and the parts appear in the open app. A plan may not be used from inside the app itself | Build the connection; Not now | Build the connection | 2026-12-23 |
+| D10 | About 40 old work folders and 9 unmerged branches are left from the time with several agents. Three branches hold finished features the app does not have (print check panel, sweep along edges, user guide). The four old assistant branches are replaced by the CAD language, and the two view branches look replaced too | Bring in the three, then remove the rest; Keep everything | Bring in the three, then remove the rest | 2026-12-23 |
 
 ## Releases
 
@@ -34,13 +36,15 @@ Dates after today are rough estimates from the pace so far: one session working 
 | R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | live | 2026-12-20 | 2026-12-23 |
 | R6 | Sweeps, lofts and threads | Sweep, loft, helix, printable threads, rib, draft | live | 2026-12-18 | 2026-12-21 |
 | R7 | CAD as a language | One text is the model: the tools, the assistant and the file all use it. The assistant writes, checks and corrects complete parts | live | 2026-12-21 | 2026-12-23 |
-| R8 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | planned | 2026-12-24 | 2027-01-04 |
+| R8 | Better AI, photos and drawings to CAD | Measure how well each model designs parts, improve the language where models fail, then turn a photo or drawing plus a known size into an editable part | building | 2026-12-23 | 2027-01-04 |
 | R9 | Hardening | Print checks, speed, large models, full tests, documentation, licences | planned | 2027-01-09 | 2027-01-14 |
 
 ## History
 
 | Date | What landed |
 |---|---|
+| 2026-12-23 16:50 | Plan brought up to date with the benchmark round. Old branches checked: a print check panel, GLB and OBJ export, sweep along body edges, a user guide and a licences page were finished on 2026-12-17 and never merged |
+| 2026-12-23 15:12 | Benchmark (ADR-020), in the app but not pushed yet: 12 tasks in three groups, 3 of them held out, marked by fixed checks and never by an AI. Runs Claude through Claude Code and local models through llama.cpp. New Benchmarks page with a leaderboard, model pages, all runs and comparisons, and a report for each run. Fixed on the way: a sketch on a left or back wall now stands upright |
 | 2026-12-23 14:45 | Fixed: a hole on a thin floor under a tall wall drilled into the air, and suppressing a sketch together with its hole made the whole part vanish. The assistant's reports now name every face and say how to fix each error |
 | 2026-12-23 14:00 | R7 rebuilt (ADR-019): the model is a program in a CAD language, and that text is the only source. New Program pane, new assistant loop that builds, looks and corrects, new file format 3 (older files still open), new `npm run cad` command. The geometry IR and its side files are gone |
 | 2026-12-22 18:00 | R7 restore from IR history: an earlier model revision opens as a new project. The IR wins for depth, radius and one added circular cut; anything else is refused in words |
@@ -198,6 +202,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Move, rotate and scale | live | R5 | |
 | Split and delete parts | live | R5 | |
 | Sweep and loft | live | R6 | |
+| Sweep along the edges of a body, helix on a round edge | built | R9 | Picked in the view. On branch `p7-06-edge-path`, not merged (D10) |
 | Helix and threads | live | R6 | ISO metric first, with printing clearance |
 | Rib, draft and thicken | live | R6 | |
 | Extrude up to a face | live | R5 | |
@@ -213,7 +218,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Named sizes with units and formulas | live | R0 | |
 | Failed steps explained, last good shape kept | live | R0 | |
 | One Features list with planes, and Parts below | live | R2 | |
-| Sliders, limits and design variants | built | R9 | Slider limits and step from the parameter menu; a slider drags the parameter's value. Design variants: add one, switch between Base and variants; a variant holds its own parameter values. Feature suppression per variant is not in the UI yet |
+| Sliders, limits and design variants | live | R9 | Slider limits and step from the parameter menu; a slider drags the parameter's value. Design variants: add one, switch between Base and variants; a variant holds its own parameter values. Feature suppression per variant is not in the UI yet |
 
 ### Workspace
 
@@ -237,9 +242,9 @@ Dates after today are rough estimates from the pace so far: one session working 
 | STL and STEP export | live | R3 | |
 | 3MF export | live | R5 | |
 | STEP and STL import | live | R5 | |
-| GLB and OBJ export | built | R9 | |
+| GLB and OBJ export | built | R9 | Finished on branch `p7-05-print-checks`, not merged (D10) |
 | Stored format for the remaining tools (P8-00) | live | R6 | Contract for the step kinds, sketch entities and DXF and SVG source (ADR-015). The step kinds it defines are live |
-| Version history | built | R9 | Project menu lists the kept versions (autosaves and the last replaced saved file) with their times. Opening one makes a new project; the current project is unchanged |
+| Version history | live | R9 | Project menu lists the kept versions (autosaves and the last replaced saved file) with their times. Opening one makes a new project; the current project is unchanged |
 
 ### AI assistant
 
@@ -255,9 +260,18 @@ Dates after today are rough estimates from the pace so far: one session working 
 | AI build, look and correct loop | live | R7 | Errors with their place and a hint, measured sizes, holes and print checks, pictures from chosen sides or cut open. Ends after 14 builds or when it is stuck |
 | Use any other AI | live | R7 | Copy AI guide in the Program pane, then paste the program that comes back |
 | Command line for programs | live | R7 | `npm run cad -- part.cad --render part.png` builds, measures and draws a part without the app |
-| Benchmark of parts for comparing models | planned | R8 | A fixed set of requests with measured results, to see which model is good enough |
-| Photo to editable part | planned | R8 | Images already go to the model with the request. Needs the benchmark and a comparison of the picture with the part |
-| Drawing to editable part | planned | R8 | As for photos, with every dimension on the drawing checked |
+| Benchmark for comparing models | live | R8 | 12 tasks: text to part, drawing to part, and changing a part. Fixed checks on shape and program give every mark. `BENCHMARK.md` tells how to run it |
+| Benchmarks page | live | R8 | Leaderboard, one page per model, all runs, two runs compared. New runs appear by themselves |
+| First measurements of five models | building | R8 | Done: Opus 5.6 100%, Haiku 5.5 97%, Gemma 4 E4B 0%. Running: Qwen3.5 9B, then Qwen3.5 4B |
+| Language 1.1: accepts what small models write | built | R8 | Sizes without `param`, names for faces and edges, second names, `join` and `cut` as steps, sizes inside a sketch, and clearer errors. Waits for the first measurements to finish |
+| Cuts all the way through go both ways | built | R8 | From a plane in the middle of a part. Also in the Extrude panel. A cut that misses the part is an error |
+| Edits that fit are made, also when one does not | built | R8 | Before, one wrong line refused the whole group |
+| Assistant may not say "done" after a refused change | planned | R8 | Seen in the benchmark: the change was refused and the model still reported success |
+| Second measurements with language 1.1 | planned | R8 | The local models and Haiku again, open and held-out tasks compared with the first run |
+| Harder benchmark tasks | planned | R8 | Opus gets everything right, so the strongest models cannot be told apart yet |
+| CAD tools in Claude Code | planned | R8 | Make parts with your own Claude plan; they appear in the open app (D9) |
+| Photo to editable part | planned | R8 | Images already go to the model with the request. Needs a comparison of the picture with the part |
+| Drawing to editable part | planned | R8 | The benchmark has four drawings. Opus reads all of them, Haiku three of four; small local models guess sizes that are on the drawing |
 | Asks for missing sizes instead of guessing | planned | R8 | Today it picks a size, makes it a parameter and says so |
 
 ### Printing and quality
@@ -265,8 +279,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Feature | Status | Release | Note |
 |---|---|---|---|
 | Checks that the solid is valid and watertight | built | R9 | |
-| Thin walls, small holes and overhangs | built | R9 | |
+| Thin walls, small holes and overhangs | built | R9 | The assistant gets a print check in its report. The panel for you is on branch `p7-05-print-checks`, not merged (D10) |
 | Automatic tests on every change | live | R0 | |
 | Speed tests on large parts | planned | R9 | |
-| User guide | planned | R9 | |
+| User guide and licences page | built | R9 | On branch `rel-01-guide`, from before the CAD language, so it needs an update (D10) |
 | LGPL library can be replaced at run time | planned | R9 | Decision D5 (ADR-007) |
