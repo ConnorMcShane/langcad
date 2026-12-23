@@ -6,7 +6,7 @@ You never decide whether a part is right. A compiler, a constraint solver and a 
 
 ## Rules
 
-- One step per line: `name = step(value, setting: value)`. Later steps use the name. Lines inside brackets may wrap.
+- One step per line: `name = step(value, setting: value)`. Later steps use the name, and a name is used once. Lines inside brackets may wrap.
 - Give every step and shape a name that says what it is: `mounting_holes`, not `s4`.
 - Lengths are millimetres, angles are degrees. `12`, `12 mm` and `width / 2 - 3 mm` are all lengths. Do not add a bare number to a length: `width - 3 mm`, not `width - 3`.
 - Put every size that matters in a `param` at the top, and write other sizes from them, so that one change moves everything that belongs together.
@@ -30,7 +30,7 @@ Write places and sizes from params: `rect(center: (0, 0), size: (width, depth))`
 ```
 profile = sketch(on: XZ) {
   outline = path((0, 0), (length, 0), (length, t), (t, t), (t, height), (0, height))
-  slot_end = path((10, 5), (30, 5), arc((30, 11), center: (30, 8)), (10, 11), arc((10, 5), center: (10, 8)))
+  slot_end = path((10, 5), (30, 5), arc(to: (30, 11), center: (30, 8)), (10, 11), arc(to: (10, 5), center: (10, 8)))
 }
 ```
 
@@ -39,7 +39,7 @@ Only when a place follows from constraints and not from a formula, write `p = po
 
 ## Bodies
 
-The first extrude makes a body with the step's name. Add to it with `join: body`, remove from it with `cut: body`. A joined shape must overlap or touch the body.
+The first extrude makes a body with the step's name. Add to it with `join: body`, remove from it with `cut: body`. A joined shape must overlap or touch the body. `join` and `cut` change the body they name: `post = extrude(s, distance: 9 mm, join: plate)` makes no second body, so there is nothing to unite afterwards. Two bodies that were made apart become one with `union(a, b)`.
 
 A part with the same outline all along its length (a channel, a rail, a step, a hook) is one `path` on XZ or YZ, extruded by that length. Sketch the outline as you see it from that side. On YZ the extrude runs along X, on XZ it runs towards you, so the body lies at y from minus the length to 0, and places on its faces have a negative y.
 
@@ -77,6 +77,7 @@ edges(plate.top)                          # all edges of one face
 edges(boss)                               # edges of what the step boss made
 edge(plate.top, plate.side(outline_right))  # one edge: where two faces meet
 faces(plate, normal: +Z, furthest: +Z)    # the highest flat face
+rim = edge(post.top, post.side(outline))  # a name for an edge or a face, to use later: fillet(rim, radius: 1 mm)
 ```
 
 A rule that finds nothing is an error. Put fillets and chamfers late in the program. If a fillet fails, make its radius smaller or choose fewer edges.
@@ -201,7 +202,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - shape (no name needed) circle(diameter: d) | point() | rect(size: ...), required. the shape, without its center
   - center: (x, y), required. the middle of the grid
   - count: (nx, ny), required. how many along x and y
-  - spacing: (dx, dy), required. centre to centre
+  - spacing: (dx, dy), required. centre to centre; 0 across a single row
 **use_edge** A body edge copied into the sketch; it follows the body.
   - edge (no name needed) edge(...), required. the edge
   - start: (x, y) | point, required. its start in the sketch
@@ -280,7 +281,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
 **extrude** Pushes a profile straight out of its sketch plane. Alone it makes a new body.
   - profile (no name needed) profile, required. a sketch (all of it), or sketch.region(outline)
   - distance: length. how far
-  - through: true. with cut: all the way through the body
+  - through: true. with cut: all the way through the body, on both sides of the sketch plane; flip: true or false cuts one side only
   - to: plane | face. up to a plane or a flat face
   - extra: length. with to: go this much further
   - symmetric: true. half of distance on each side of the plane
@@ -297,7 +298,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - cut: body. remove the shape from this body
   - join: body. add the shape to this body
   - intersect: body. keep only what the shape and this body share
-**sweep** Moves a profile along a path. The profile sketch must sit at the start of the path, across it.
+**sweep** Moves a profile along a path. The profile sketch must sit at the start of the path, across it. A path of edges is a run of edges that join end to end on one body.
   - profile (no name needed) profile, required. the profile
   - path: sketch | [sketch.curve, ...] | [edge(...), ...] | helix, required. the route
   - corners: mitre | round. at sharp corners (default round)

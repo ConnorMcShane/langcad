@@ -15,7 +15,7 @@ Reasons for each choice are in `DECISIONS.md`.
 | `packages/kernel` | occt-wasm behind a geometry API, with its worker | nothing |
 | `packages/engine` | The engine without an interface: adapters to the kernel and the solver, building a program, its report with errors, sizes and printing checks, pictures, the workbench a language model uses, and the `npm run cad` command | `document`, `solver`, `kernel`, `ai` |
 | `packages/ai` | Provider-neutral AI types, CAD tool schemas, assistant loop | `document` |
-| `apps/server` | Local backend on 127.0.0.1: provider adapters and API keys | `ai` |
+| `apps/server` | Local backend on 127.0.0.1: provider adapters, API keys, and the relay that lets Claude Code work on the open part (ADR-021) | `ai`, and `engine` for the tool list and the guide |
 | `apps/web` | React UI, Three.js viewport, and the wiring between packages | all except `server` |
 
 `document`, `solver`, `kernel` and `ai` are headless: no React, Three.js or DOM. Third-party types do not appear in any public API.

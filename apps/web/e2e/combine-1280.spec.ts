@@ -141,7 +141,7 @@ test('a cylinder as the tool, not kept: 36000 - 282.74 mm3, one body; kept: that
   await makeCircleBody(page, [25, 0], 3, '10 mm');
   await expectBodies(page, [BLOCK_VOLUME, CYL], 0.005);
   await openCombine(page, 'subtract');
-  await clickWorld(page, [-25, 0, 10]);
+  await clickWorld(page, [0, 0, 10]);
   await clickWorld(page, [25, 0, 10]);
   await expectVolume(page, BLOCK_VOLUME - CYL);
   await page.getByTestId('dialog-ok').click();
@@ -153,7 +153,7 @@ test('a cylinder as the tool, not kept: 36000 - 282.74 mm3, one body; kept: that
   await expectBodies(page, [BLOCK_VOLUME, CYL], 0.005);
 
   await openCombine(page, 'subtract');
-  await clickWorld(page, [-25, 0, 10]);
+  await clickWorld(page, [0, 0, 10]);
   await clickWorld(page, [25, 0, 10]);
   await page.getByTestId('field-keep-tools').check();
   await expectVolume(page, BLOCK_VOLUME - CYL);

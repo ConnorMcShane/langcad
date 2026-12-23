@@ -87,8 +87,9 @@ describe('extrude', () => {
     expect(ok.ok && ok.feature).toMatchObject({ operation: 'cut', target: 'f1' });
   });
 
-  it('through all takes one direction only, and needs no distance', () => {
-    expect(buildExtrude({ ...base, extent: 'throughAll', direction: 'symmetric' }, ctx()).ok).toBe(false);
+  it('through all takes one side or both, and needs no distance', () => {
+    expect(buildExtrude({ ...base, extent: 'throughAll', direction: 'twoSided' }, ctx()).ok).toBe(false);
+    expect(buildExtrude({ ...base, extent: 'throughAll', direction: 'symmetric' }, ctx()).ok).toBe(true);
     const r = buildExtrude({ ...base, extent: 'throughAll', distance: 'not a number' }, ctx());
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.feature.extent).toEqual({ kind: 'throughAll' });

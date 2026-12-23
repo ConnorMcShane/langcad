@@ -178,6 +178,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       const source = bench.lastGood;
       if (!cad || source === null) {
         if (bench.draft) updateMessage(assistantId, (m) => addNotice(m, 'The model was not changed: no version built without errors.'));
+        else if (bench.refused) updateMessage(assistantId, (m) => addNotice(m, 'The model was not changed: the assistant did not find the place to change.'));
         return;
       }
       const label = `Assistant: ${request.replace(/\s+/g, ' ').slice(0, 60) || 'design'}`;

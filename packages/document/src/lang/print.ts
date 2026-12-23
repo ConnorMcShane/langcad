@@ -2,7 +2,7 @@
 // this prints gives the same history (tests/lang-roundtrip.test.ts, every step kind). An edit made by hand in the app becomes
 // program text through here, one statement at a time (see reconcile.ts).
 
-import { bodyMap, intoBody, titleOf } from './compile';
+import { bodyMap, intoBody, onFace, titleOf } from './compile';
 import { facesOfEdgeKey } from '../provenance/provenance';
 import type { AxisRef, Configuration, Feature, Id, ModelDocument, Parameter, PlaneRef, PointSel, ProfileRef, SketchConstraint, SketchFeature, SketchImportSource, ImportSource, TopoRef, TopoSelect } from '../schema/types';
 import { SKETCH_ORIGIN_ID } from '../schema/types';
@@ -244,16 +244,18 @@ class Printer {
         const against = d.kind !== 'symmetric' && d.flip;
         const usual = d.kind !== 'symmetric' && intoBody(this.doc.features, f.profiles[0]?.sketchId ?? '', f.operation);
         const to = e.kind === 'toFace' ? this.topo(e.face) : e.kind === 'toPlane' ? this.plane(e.plane) : undefined;
-        if (e.kind === 'throughAll' && d.kind !== 'oneSide') throw new Error('through all goes one way');
+        if (e.kind === 'throughAll' && d.kind === 'twoSided') throw new Error('through all has no second distance');
+        // A through cut from a plane goes both ways unless flip is written, so one side is written as flip: true or false.
+        const free = e.kind === 'throughAll' && f.operation === 'cut' && !onFace(this.doc.features, f.profiles[0]?.sketchId ?? '');
         return call('extrude', [
           this.profile(f.profiles),
           e.kind === 'blind' && `distance: ${e.distance.expr}`,
           e.kind === 'throughAll' && 'through: true',
           to !== undefined && `to: ${to}`,
           (e.kind === 'toFace' || e.kind === 'toPlane') && e.offset && `extra: ${e.offset.expr}`,
-          d.kind === 'symmetric' && 'symmetric: true',
+          d.kind === 'symmetric' && !free && 'symmetric: true',
           e.kind === 'blind' && e.distance2 && `back: ${e.distance2.expr}`,
-          against !== usual && 'flip: true',
+          free ? d.kind === 'oneSide' && `flip: ${d.flip}` : against !== usual && 'flip: true',
           this.result(f),
           ...c,
         ]);

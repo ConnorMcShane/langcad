@@ -12,8 +12,8 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0
 const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
 const gemma: LLMModel = {
-  id: 'gemma-4-e4b',
-  displayName: 'Gemma',
+  id: 'qwen3.5-9b',
+  displayName: 'Qwen',
   capabilitySource: 'config',
   capabilities: { imageInput: true } as LLMModel['capabilities'],
 };
@@ -142,7 +142,7 @@ describe('conversation store: start-up', () => {
     const s = store.getState();
     expect(s.backend.phase).toBe('up');
     expect(s.provider).toBe('llamacpp');
-    expect(s.model).toBe('gemma-4-e4b');
+    expect(s.model).toBe('qwen3.5-9b');
     expect(s.providers).toHaveLength(3);
     expect(client.calls).toEqual(['health', 'providers', 'localStatus', 'models:llamacpp']);
     expect(client.calls.some((c) => c.startsWith('start') || c === 'stream')).toBe(false);
@@ -177,7 +177,7 @@ describe('conversation store: a turn', () => {
     const client = fakeClient();
     const store = makeStore(client);
     await readyLocal(store, client);
-    expect(client.calls).toContain('start:gemma-4-e4b');
+    expect(client.calls).toContain('start:qwen3.5-9b');
 
     store.getState().setDraft('  What is a fillet?  ');
     await store.getState().send();
@@ -192,7 +192,7 @@ describe('conversation store: a turn', () => {
 
     const body = client.bodies[0];
     expect(body?.requestId).toMatch(REQUEST_ID);
-    expect(body).toMatchObject({ provider: 'llamacpp', model: 'gemma-4-e4b', system: SYSTEM_PROMPT, thinking: 'off' });
+    expect(body).toMatchObject({ provider: 'llamacpp', model: 'qwen3.5-9b', system: SYSTEM_PROMPT, thinking: 'off' });
     expect(body?.messages).toEqual([{ role: 'user', content: [{ type: 'text', text: 'What is a fillet?' }] }]);
     expect(JSON.stringify(body)).not.toMatch(/api[_-]?key|authorization/i);
     expect(body).not.toHaveProperty('tools');
@@ -391,7 +391,7 @@ describe('conversation store: stop and clear', () => {
     store.getState().setDraft('kept draft');
     store.getState().clear();
     expect(store.getState().draft).toBe('kept draft');
-    expect(store.getState().model).toBe('gemma-4-e4b');
+    expect(store.getState().model).toBe('qwen3.5-9b');
   });
 });
 

@@ -146,3 +146,12 @@ export function choosePick<T, R>(topo: T | null, reference: R | null, bodyUnder:
   if (bodyUnder) return topo;
   return reference;
 }
+
+/**
+ * Whether a surface hit takes the pick from the best one so far. The nearer one does. Where two bodies are level, such as a peg that
+ * ends flush with its plate, the smaller body does: the larger one can still be picked beside it.
+ */
+export function winsPick(hit: { distance: number; size: number }, best: { distance: number; size: number }, modelScale: number): boolean {
+  if (Math.abs(hit.distance - best.distance) <= Math.max(1e-5, modelScale * 1e-5)) return hit.size < best.size;
+  return hit.distance < best.distance;
+}

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { appCommands } from '../commands/app-commands';
 import { type CommandGroup } from '../commands/commands';
 import { workspaceStore } from '../state/workspace-store';
+import { showGuide } from '../guide/guide-state';
 import { Icon } from '../ui/Icon';
 
 const GROUPS: CommandGroup[] = ['View', 'Panels', 'Selection', 'Edit', 'Appearance', 'Tools', 'Help'];
@@ -74,6 +75,22 @@ export function ShortcutsDialog() {
                 </dd>
               </div>
             </dl>
+          </section>
+          <section className="shortcut-group">
+            <h3>Guide</h3>
+            <p>
+              <button
+                type="button"
+                className="btn"
+                data-testid="shortcuts-guide"
+                onClick={() => {
+                  close();
+                  showGuide();
+                }}
+              >
+                Open the user guide
+              </button>
+            </p>
           </section>
           <section className="shortcut-group">
             <h3>Mouse</h3>

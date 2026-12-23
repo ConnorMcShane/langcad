@@ -251,3 +251,12 @@
   width: 12px;
   height: 48px;
 }
+
+/* What lies over the part stays as small as in the standard look, so it covers no more of it. */
+:root[data-look='workshop'] .dialog-box,
+:root[data-look='workshop'] .viewport-host {
+  --fs-xs: 10.5px;
+  --fs-sm: 11.5px;
+  --fs-md: 12.5px;
+  --row-h: 26px;
+}

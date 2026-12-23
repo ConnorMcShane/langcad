@@ -12,6 +12,8 @@ export interface LlamaModelConfig {
   dir: string;
   model: string;
   mmproj?: string;
+  /** More start arguments for llama-server, for this model only. */
+  args?: string[];
   capabilities: {
     tools: boolean;
     parallelToolCalls: boolean;
@@ -135,6 +137,12 @@ function parseLlamaModel(v: unknown, path: string): LlamaModelConfig {
     },
   };
   if (m.mmproj !== undefined) out.mmproj = safeFileName(m.mmproj, `${path}.mmproj`);
+  if (m.args !== undefined) {
+    out.args = arr(m.args, `${path}.args`).map((a, i) => str(a, `${path}.args[${i}]`));
+    // The address, the port and the key are never a matter of the model.
+    const fixed = out.args.find((a) => /^--(host|port|api-key.*|path|tools)(=|$)/.test(a));
+    if (fixed) throw new ConfigError(`${path}.args may not set ${fixed}`);
+  }
   if (out.capabilities.imageInput && out.mmproj === undefined) {
     throw new ConfigError(`${path}: imageInput needs an mmproj file`);
   }

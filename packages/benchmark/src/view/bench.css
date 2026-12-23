@@ -24,7 +24,7 @@ button, select { font: inherit; color: var(--text); background: var(--bg-input);
 .b-bad { color: var(--bad); }
 .b-num, .is-num { font-variant-numeric: tabular-nums; }
 .b-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.b-panel { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px 18px; overflow-x: auto; }
+.b-panel { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px 18px; overflow-x: auto; position: relative; }
 .b-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; }
 .b-tag { margin-left: 8px; padding: 0 6px; font-size: 11px; font-weight: 400; color: var(--text-2); border: 1px solid var(--border-strong); border-radius: 9px; white-space: nowrap; }
 
@@ -74,7 +74,7 @@ button, select { font: inherit; color: var(--text); background: var(--bg-input);
 .b-pictures img, .b-nothing { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); }
 .b-nothing { display: grid; place-items: center; background: var(--bg-input); color: var(--text-2); }
 figcaption { color: var(--text-2); margin-top: 4px; }
-.b-checks { display: block; overflow-x: auto; margin-bottom: 12px; }
+.b-checks { display: block; overflow-x: auto; position: relative; margin-bottom: 12px; }
 .b-sub { border-top: 1px solid var(--border-faint); padding: 8px 0; }
 .b-sub > summary, .b-steps summary { cursor: pointer; }
 .b-pre { margin: 8px 0 0; padding: 10px 12px; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; max-height: 520px; line-height: 1.5; }

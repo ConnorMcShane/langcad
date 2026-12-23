@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import type { LLMProvider, ProviderId } from '@cad/ai';
 import { loadConfig, BIND_HOST } from './config.js';
 import { createApp } from './app.js';
+import { createConnector } from './connector.js';
 import { createKeyStore } from './keys.js';
 import { createLogger } from './logger.js';
 import { LlamaManager, installExitHandlers } from './llama/manager.js';
@@ -45,7 +46,13 @@ export function main(): void {
     }),
   };
 
-  const app = createApp({ config, keys, providers, llama, logger });
+  const connector = createConnector({
+    load: async () => {
+      const { CadWorkbench, designInstructions } = await import('@cad/engine');
+      return { tools: CadWorkbench.tools(), guide: designInstructions() };
+    },
+  });
+  const app = createApp({ config, keys, providers, llama, logger, connector });
   const server = createServer((req, res) => void app.handle(req, res));
   server.headersTimeout = 30_000;
   server.requestTimeout = 0; // streams can run for minutes; the per-request abort handles hangs

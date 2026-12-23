@@ -649,6 +649,7 @@ a:hover {
 
 .tl-label {
   position: absolute;
+  display: flex;
   top: 50%;
   transform: translateY(-50%);
   white-space: nowrap;
@@ -660,10 +661,15 @@ a:hover {
 }
 
 .tl-label.label-before {
+  justify-content: flex-end;
   margin-right: 8px;
 }
 
+/* A long name is cut short where the room ends. The bar's title has it in full. */
 .tl-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 600;
 }
 

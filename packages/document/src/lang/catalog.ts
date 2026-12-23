@@ -60,7 +60,7 @@ export const OPS: readonly OpSpec[] = [
   { name: 'ellipse', group: 'shape', doc: 'An ellipse. It must not touch other curves or lie inside them. Sizes are fixed numbers.', args: [a('center', '(x, y) | point', 'its middle', '!p'), a('radii', '(major, minor)', 'half its length and width', '!'), a('rotation', 'angle', 'turns the long axis'), CONSTRUCTION] },
   { name: 'text', group: 'shape', doc: 'Letters as outlines, to raise or engrave.', args: [a('value', '"text"', 'what it says', '!p'), a('at', '(x, y) | point', 'where the baseline starts', '!'), a('height', 'length', 'capital letter height', '!'), a('font', '"name"', 'font name'), a('rotation', 'angle', 'turns it')] },
   { name: 'ring', group: 'shape', doc: 'Copies of a shape evenly around a circle. Items: NAME_1, NAME_2 ...', args: [a('shape', 'circle(diameter: d) | point() | rect(size: ...)', 'the shape, without its center', '!p'), a('center', '(x, y)', 'the middle of the circle', '!'), a('diameter', 'length', 'of the circle the copies sit on', '!'), a('count', 'number', 'how many', '!'), a('start', 'angle', 'where the first one is; 0 is +x')], example: 'bolts = ring(circle(diameter: 3.4 mm), center: (0, 0), diameter: 31 mm, count: 4, start: 45 deg)' },
-  { name: 'grid', group: 'shape', doc: 'Copies of a shape in rows, centred on a point. Items: NAME_1, NAME_2 ...', args: [a('shape', 'circle(diameter: d) | point() | rect(size: ...)', 'the shape, without its center', '!p'), a('center', '(x, y)', 'the middle of the grid', '!'), a('count', '(nx, ny)', 'how many along x and y', '!'), a('spacing', '(dx, dy)', 'centre to centre', '!')] },
+  { name: 'grid', group: 'shape', doc: 'Copies of a shape in rows, centred on a point. Items: NAME_1, NAME_2 ...', args: [a('shape', 'circle(diameter: d) | point() | rect(size: ...)', 'the shape, without its center', '!p'), a('center', '(x, y)', 'the middle of the grid', '!'), a('count', '(nx, ny)', 'how many along x and y', '!'), a('spacing', '(dx, dy)', 'centre to centre; 0 across a single row', '!')] },
   { name: 'use_edge', group: 'shape', doc: 'A body edge copied into the sketch; it follows the body.', args: [a('edge', 'edge(...)', 'the edge', '!p'), a('start', '(x, y) | point', 'its start in the sketch', '!'), a('end', '(x, y) | point', 'its end in the sketch', '!'), a('range', '(from, to)', 'the part of the edge kept by a trim'), CONSTRUCTION] },
 
   // ---- constraints
@@ -97,11 +97,11 @@ export const OPS: readonly OpSpec[] = [
     name: 'extrude',
     group: 'create',
     doc: 'Pushes a profile straight out of its sketch plane. Alone it makes a new body.',
-    args: [a('profile', 'profile', 'a sketch (all of it), or sketch.region(outline)', '!p'), a('distance', 'length', 'how far'), a('through', 'true', 'with cut: all the way through the body'), a('to', 'plane | face', 'up to a plane or a flat face'), a('extra', 'length', 'with to: go this much further'), a('symmetric', 'true', 'half of distance on each side of the plane'), a('back', 'length', 'also this far on the other side'), a('flip', 'true', 'go the other way'), ...RESULT],
+    args: [a('profile', 'profile', 'a sketch (all of it), or sketch.region(outline)', '!p'), a('distance', 'length', 'how far'), a('through', 'true', 'with cut: all the way through the body, on both sides of the sketch plane; flip: true or false cuts one side only'), a('to', 'plane | face', 'up to a plane or a flat face'), a('extra', 'length', 'with to: go this much further'), a('symmetric', 'true', 'half of distance on each side of the plane'), a('back', 'length', 'also this far on the other side'), a('flip', 'true', 'go the other way'), ...RESULT],
     example: 'plate = extrude(base, distance: 6 mm)\npocket = extrude(recess, distance: 2 mm, cut: plate)',
   },
   { name: 'revolve', group: 'create', doc: 'Turns a profile about a line of the same sketch. The profile must not cross the line.', args: [a('profile', 'profile', 'the profile', '!p'), a('axis', 'sketch.line', 'a line in that sketch; make it construction: true', '!'), a('angle', 'angle', 'how far (default 360 deg)'), ...RESULT] },
-  { name: 'sweep', group: 'create', doc: 'Moves a profile along a path. The profile sketch must sit at the start of the path, across it.', args: [a('profile', 'profile', 'the profile', '!p'), a('path', 'sketch | [sketch.curve, ...] | [edge(...), ...] | helix', 'the route', '!'), a('corners', 'mitre | round', 'at sharp corners (default round)'), a('orientation', 'follow | upright | fixed', 'how the profile turns (default follow)'), a('twist', 'angle', 'total twist; needs orientation: fixed and a straight path'), ...RESULT] },
+  { name: 'sweep', group: 'create', doc: 'Moves a profile along a path. The profile sketch must sit at the start of the path, across it. A path of edges is a run of edges that join end to end on one body.', args: [a('profile', 'profile', 'the profile', '!p'), a('path', 'sketch | [sketch.curve, ...] | [edge(...), ...] | helix', 'the route', '!'), a('corners', 'mitre | round', 'at sharp corners (default round)'), a('orientation', 'follow | upright | fixed', 'how the profile turns (default follow)'), a('twist', 'angle', 'total twist; needs orientation: fixed and a straight path'), ...RESULT] },
   { name: 'loft', group: 'create', doc: 'Blends through two or more profiles, each on its own plane, with no holes in them.', args: [a('profiles', 'profile', 'in order', '!*'), a('end', 'sketch.point', 'close to a tip'), a('ruled', 'true', 'straight sides'), ...RESULT] },
   { name: 'rib', group: 'create', doc: 'A wall along open curves, joined to a body.', args: [a('curves', 'sketch | [sketch.curve, ...]', 'the line of the wall', '!p'), a('join', 'body', 'the body it supports', '!'), a('thickness', 'length', 'wall thickness', '!'), a('depth', 'length', 'how far along the sketch normal', '!'), a('side', 'centred | one | other', 'where the thickness goes'), a('flip', 'true', 'go the other way')] },
   { name: 'surface', group: 'create', doc: 'A sheet with no thickness, for thicken.', args: [a('curves', 'sketch | [sketch.curve, ...]', 'the line of the sheet', '!p'), a('depth', 'length', 'how far', '!'), a('flip', 'true', 'go the other way')] },
@@ -168,6 +168,9 @@ export const COMMON_ARGS: readonly ArgSpec[] = [a('suppressed', 'true', 'leave t
 
 export const OP_BY_NAME: ReadonlyMap<string, OpSpec> = new Map(OPS.map((o) => [o.name, o]));
 
+/** Other words for the same step with the same settings. They compile; the app writes the step's own name. */
+export const SAME_STEP: Readonly<Record<string, string>> = { join: 'union', fuse: 'union', combine: 'union', difference: 'subtract', cut: 'subtract', intersection: 'common', intersect: 'common', round: 'fillet' };
+
 /** Names models often write, and what this language calls them. */
 export const OTHER_NAMES: Readonly<Record<string, string>> = {
   box: 'a sketch with rect, then extrude',
@@ -176,6 +179,7 @@ export const OTHER_NAMES: Readonly<Record<string, string>> = {
   sphere: 'a sketch with a half circle, then revolve',
   rectangle: 'rect',
   cut: 'extrude(..., cut: body)',
+  join: 'union(body, other), or join: body in the extrude',
   difference: 'subtract',
   intersect: 'common',
   intersection: 'common',

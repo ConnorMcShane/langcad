@@ -11,6 +11,7 @@ import {
   projectToScreen,
   resolvePick,
   VERTEX_TOLERANCE_PX,
+  winsPick,
 } from './pick-math';
 import type { ReferenceId } from '../model/reference-geometry';
 import type { SelectionFilter, SelectionItem } from '../model/selection';
@@ -177,3 +178,15 @@ describe('choosePick: reference planes are a fallback', () => {
   });
 });
 
+describe('winsPick', () => {
+  const none = { distance: Infinity, size: Infinity };
+  it('takes the nearer surface, whatever its size', () => {
+    expect(winsPick({ distance: 10, size: 90 }, none, 50)).toBe(true);
+    expect(winsPick({ distance: 9, size: 90 }, { distance: 10, size: 5 }, 50)).toBe(true);
+    expect(winsPick({ distance: 11, size: 5 }, { distance: 10, size: 90 }, 50)).toBe(false);
+  });
+  it('takes the smaller body where two are level, in either order', () => {
+    expect(winsPick({ distance: 10.0001, size: 5 }, { distance: 10, size: 90 }, 50)).toBe(true);
+    expect(winsPick({ distance: 10, size: 90 }, { distance: 10.0001, size: 5 }, 50)).toBe(false);
+  });
+});

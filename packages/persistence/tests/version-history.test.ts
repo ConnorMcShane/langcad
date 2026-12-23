@@ -10,9 +10,9 @@ async function projectWithAutosaves(): Promise<{ h: ReturnType<typeof createMemo
   if (!created.ok) throw new Error('setup failed');
   const id = created.value.id;
   const { token } = await writerFor(h, id);
-  await h.repository.autosave(token, 1, docText(id, 'Bracket', '2026-01-02T10:00:00.000Z'));
-  await h.repository.autosave(token, 2, docText(id, 'Bracket', '2026-01-03T11:30:00.000Z'));
-  await h.repository.autosave(token, 3, docText(id, 'Bracket', '2026-01-04T09:15:00.000Z'));
+  await h.repository.autosave(token, 1, docText(id, 'Bracket, first', '2026-01-02T10:00:00.000Z'));
+  await h.repository.autosave(token, 2, docText(id, 'Bracket, second', '2026-01-03T11:30:00.000Z'));
+  await h.repository.autosave(token, 3, docText(id, 'Bracket, third', '2026-01-04T09:15:00.000Z'));
   return { h, id };
 }
 
@@ -39,6 +39,24 @@ describe('version history', () => {
     expect(restored.value.id).not.toBe(id);
     expect(restored.value.name.startsWith('Bracket (version ')).toBe(true);
     expect(await h.repository.versionHistory(id)).toEqual(list);
+  });
+
+  it('leaves out a copy with the same content as the saved project: that is the current version, not an earlier one', async () => {
+    const h = createMemoryRepository();
+    const created = await h.repository.create('Bracket');
+    if (!created.ok) throw new Error('setup failed');
+    const id = created.value.id;
+    const { token } = await writerFor(h, id);
+    await h.repository.save(token, docText(id, 'First save', '2026-01-02T10:00:00.000Z'), 1);
+    await h.repository.autosave(token, 2, docText(id, 'Second save', '2026-01-03T10:00:00.000Z'));
+    const before = await h.repository.versionHistory(id);
+    await h.repository.save(token, docText(id, 'Second save', '2026-01-03T10:00:01.000Z'), 2);
+    const after = await h.repository.versionHistory(id);
+    if (!before.ok || !after.ok) throw new Error('no history');
+    // The autosave was an unsaved change before the save. After it, only the earlier saved files are left.
+    expect(before.value.some((v) => v.origin === 'autosave')).toBe(true);
+    expect(after.value.length).toBeGreaterThan(0);
+    expect(after.value.every((v) => v.origin === 'file')).toBe(true);
   });
 
   it('refuses a version that is not kept, and an unknown project', async () => {

@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-23 17:40
+Updated: 2026-12-23 19:15
 
 ## Decisions
 
@@ -18,7 +18,6 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
-| D12 | The letters of the sketch Text tool come from the Helvetiker font. It is already in the app. Its licence (MgOpen) lets anyone use, change and sell it inside a larger program, as long as its notice is included. The licence rule of the project wants your agreement for any licence that is not on its standard list | Allow it; Remove the Text tool until there is another font | Allow it | 2026-12-23 |
 
 ## Releases
 
@@ -41,6 +40,9 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-23 19:15 | Qwen3.5 9B is the default local model for now, as you decided. Models are tested on very simple parts first, in this order: Qwen3.5 9B, Qwen4 35B in 2-bit, Gemma 4 E4B |
+| 2026-12-23 18:45 | Fixed after the full browser run: tool windows in the Workshop style are as compact as before; a constraint badge no longer covers a sketch corner; where two bodies are level, a click takes the smaller one; the plan and benchmark pages no longer scroll sideways |
+| 2026-12-23 18:10 | Benchmark of local models stopped to improve them first, as you asked. Why Qwen3.5 9B failed: one edit that did not fit cancelled all the others, and it sent the same edits until the time was up; a single row of holes with no spacing across it was refused; it writes about 10 tokens a second here; its picture file was on the disk but switched off, because it was never tested. The first two are fixed. The font of the Text tool stays, as you agreed |
 | 2026-12-23 17:40 | Workshop is the style of the app, as you chose, with the cooler 3D view of Standard |
 | 2026-12-23 17:20 | Ready on the working branch, in the app after the benchmark run ends: Claude Code can make and change the open part (tried for real: a wall hook in 28 s, a change in 9 s); print check panel; GLB and OBJ export; shell on joined bodies; sweep along body edges and a helix on a round edge; user guide with a page for every tool; licences page. The assistant may no longer say it made a change that was refused. Version history no longer lists the current version as an earlier one. The 38 old work folders and all merged branches are removed |
 | 2026-12-23 17:05 | Interface review, done by using the app: larger, redrawn tool icons with the changed part in colour, tooltips that say what a tool does, menus with icons and explanations, a grouped project menu, quieter planes, axes and view buttons, show and hide at the end of each row, a clear Finish button in sketches, a shorter assistant panel, and a loaded sample that fills the view. Four styles to choose from (D11). Decided: the default model is chosen when the benchmark is finished; the Claude Code connection and the three old features are being built |
@@ -263,7 +265,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Command line for programs | live | R7 | `npm run cad -- part.cad --render part.png` builds, measures and draws a part without the app |
 | Benchmark for comparing models | live | R8 | 12 tasks: text to part, drawing to part, and changing a part. Fixed checks on shape and program give every mark. `BENCHMARK.md` tells how to run it |
 | Benchmarks page | live | R8 | Leaderboard, one page per model, all runs, two runs compared. New runs appear by themselves |
-| First measurements of five models | building | R8 | Done: Opus 5.6 100%, Haiku 5.5 97%, Gemma 4 E4B 0%. Running: Qwen3.5 9B, then Qwen3.5 4B |
+| First measurements of five models | building | R8 | Done: Opus 5.6 100%, Haiku 5.5 97%, Gemma 4 E4B 0%. Qwen3.5 9B stopped after 10 of 12 tasks, to be run again after the fixes |
 | Language 1.1: accepts what small models write | built | R8 | Sizes without `param`, names for faces and edges, second names, `join` and `cut` as steps, sizes inside a sketch, and clearer errors. Waits for the first measurements to finish |
 | Cuts all the way through go both ways | built | R8 | From a plane in the middle of a part. Also in the Extrude panel. A cut that misses the part is an error |
 | Edits that fit are made, also when one does not | built | R8 | Before, one wrong line refused the whole group |
@@ -284,5 +286,5 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Thin walls, small holes and overhangs | built | R9 | The assistant gets a print check in its report. The panel for you is merged on the working branch |
 | Automatic tests on every change | live | R0 | |
 | Speed tests on large parts | planned | R9 | |
-| User guide and licences page | built | R9 | Updated to the app of today and merged on the working branch. The licences page waits for D12 |
+| User guide and licences page | built | R9 | Updated to the app of today and merged on the working branch.  |
 | LGPL library can be replaced at run time | planned | R9 | Decision D5 (ADR-007) |

@@ -14,7 +14,7 @@ export interface WorkbenchOptions {
   readonly build: (source: string) => Promise<Built>;
   /** The program of the open model, read when a task starts. */
   readonly source: () => string;
-  /** Builds one task may use before it must stop. */
+  /** Builds one task may use before it must stop. Infinity for an assistant that keeps its own count, such as Claude Code. */
   readonly maxBuilds?: number;
 }
 
@@ -90,7 +90,9 @@ export class CadWorkbench {
   private builds = 0;
   private lastErrors = '';
   private repeats = 0;
+  private misses = 0;
   private stop: string | null = null;
+  private lastRefused = false;
 
   constructor(private readonly options: WorkbenchOptions) {
     this.source = options.source();
@@ -116,11 +118,13 @@ export class CadWorkbench {
   }
 
   /**
-   * What to answer when a model wants to finish while its last build has errors, or null when it may finish. The compiler and the
+   * What to answer when a model wants to finish while its last build has errors or its last change was refused, or null when it may finish. The compiler and the
    * kernel decide whether a part is right, never the model.
    */
   get unfinished(): string | null {
-    if (this.stop !== null || !this.changed || this.built === null || this.built.report.ok) return null;
+    if (this.stop !== null) return null;
+    if (this.lastRefused) return 'Your last change was refused, so the part is still as it was before it. Make the change again with edit_model. If it is not needed, answer without it, and do not say that it was made.';
+    if (!this.changed || this.built === null || this.built.report.ok) return null;
     return `The part is not finished. Your last build has errors, so nothing was given to the user. Correct them with edit_model, and change only the lines that need it.\n\n${formatReport(this.source, this.built.report)}`;
   }
 
@@ -129,11 +133,23 @@ export class CadWorkbench {
     return this.stop;
   }
 
+  /** The last change was not made: its text was not found, or the call could not be read. Small models then often say that it was. */
+  get refused(): boolean {
+    return this.lastRefused;
+  }
+
   get buildCount(): number {
     return this.builds;
   }
 
   async run(name: string, input: JsonValue, images: boolean): Promise<ToolAnswer> {
+    const before = this.builds;
+    const answer = await this.answer(name, input, images);
+    if (name === 'write_model' || name === 'edit_model') this.lastRefused = this.builds === before;
+    return answer;
+  }
+
+  private async answer(name: string, input: JsonValue, images: boolean): Promise<ToolAnswer> {
     switch (name) {
       case 'read_model': {
         if (this.source.trim() === '') return { ok: true, content: [text('The model is empty.')] };
@@ -150,18 +166,28 @@ export class CadWorkbench {
         const edits = field(input, 'edits');
         if (!Array.isArray(edits) || edits.length === 0) return refuse('edit_model needs one or more edits, each with find and replace.');
         let next = this.source;
+        const missed: string[] = [];
+        let changed = 0;
         for (const [i, e] of edits.entries()) {
           const find = field(e, 'find');
           const replace = field(e, 'replace');
           if (typeof find !== 'string' || typeof replace !== 'string' || find === '') return refuse(`Edit ${i + 1} needs find and replace. Nothing was changed.`);
+          if (find === replace) continue;
           const places = placesOf(next, find, replace);
           const count = places.length;
-          if (count !== 1) return refuse(`Edit ${i + 1}: the text to find ${count === 0 ? 'is not in the program' : `occurs ${count} times; add the text around it`}. Nothing was changed.\n\nThe program now:\n${this.source.trimEnd()}`);
+          if (count !== 1) {
+            missed.push(`Edit ${i + 1}: the text to find ${count === 0 ? 'is not in the program' : `occurs ${count} times, on lines ${places.map(([at]) => next.slice(0, at).split('\n').length).join(', ')}; give the name of the step as find, or add the text around it`}.`);
+            continue;
+          }
+          changed++;
           const [from, to] = places[0]!;
           next = next.slice(0, from) + replace + next.slice(to);
         }
-        if (next === this.source) return refuse('These edits change nothing.');
-        return this.build(next, images, true);
+        if (missed.length > 0 && changed === 0) return this.missed(`${missed.join('\n')} Nothing was changed. To replace a whole step, give only its name as find.\n\nThe program now:\n${this.source.trimEnd()}`);
+        if (next === this.source) return this.missed('These edits change nothing: find and replace are the same.');
+        // The edits that fit are made. One wrong line must not cost the others.
+        const answer = await this.build(next, images, true);
+        return missed.length === 0 ? answer : { ...answer, content: [text(`${missed.join('\n')} The other edits were made.\n`), ...answer.content] };
       }
       case 'view_model': {
         if (!images) return refuse('This model cannot read pictures. Use the sizes in the report.');
@@ -192,11 +218,22 @@ export class CadWorkbench {
     }
   }
 
+  /** Edits that change nothing, again and again, are a dead end too. */
+  private missed(why: string): ToolAnswer {
+    this.misses++;
+    // A small model sends the same edit again. It gets out of that by writing the program anew.
+    if (this.misses === 2) return refuse(`${why}\n\nThis is the second time. Do not send these edits again: write the whole corrected program with write_model.`);
+    if (this.misses < STUCK_AFTER) return refuse(why);
+    this.stop = 'its edits changed nothing several times';
+    return refuse(`${why}\n\nThis happened several times. Stop here, and tell the user what works and what does not.`);
+  }
+
   /** `show` repeats the program in the answer: after an edit its whole text is nowhere else in the conversation. */
   private async build(source: string, images: boolean, show = false): Promise<ToolAnswer> {
     const limit = this.options.maxBuilds ?? MAX_BUILDS;
     if (this.builds >= limit) return refuse(`This task has used its ${limit} builds. Stop, and tell the user what works and what is still open.`);
     this.builds++;
+    this.misses = 0;
     this.source = source;
     this.changed = true;
     this.built = null;
@@ -217,7 +254,7 @@ export class CadWorkbench {
     } else if (!built.report.ok) end = '\n\nCorrect these lines with edit_model. Leave the rest of the program as it is.';
     else if (built.report.diagnostics.length > 0) end = '\n\nIt built, with warnings. Settle them first, then compare the part with every point of the request.';
     else end = '\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.';
-    return { ok: built.report.ok, content: [text(`Build ${this.builds} of ${limit}. ${formatReport(source, built.report)}${show ? `\n\nTHE PROGRAM NOW\n${source.trimEnd()}` : ''}${end}`), ...(await this.picture(built, images))] };
+    return { ok: built.report.ok, content: [text(`Build ${this.builds}${Number.isFinite(limit) ? ` of ${limit}` : ''}. ${formatReport(source, built.report)}${show ? `\n\nTHE PROGRAM NOW\n${source.trimEnd()}` : ''}${end}`), ...(await this.picture(built, images))] };
   }
 
   private async picture(built: Built, images: boolean, options: RenderOptions = {}): Promise<ToolResultPart[]> {
@@ -267,6 +304,10 @@ function placesOf(program: string, find: string, replace: string): [number, numb
 function occurrences(program: string, find: string): [number, number][] {
   const out: [number, number][] = [];
   for (let i = program.indexOf(find); i >= 0; i = program.indexOf(find, i + find.length)) out.push([i, i + find.length]);
+  // 'h1 = ...' also stands inside 'vh1 = ...'. Whole words come first.
+  const word = (c: string | undefined): boolean => c !== undefined && /\w/.test(c);
+  const whole = out.filter(([from, to]) => !(word(find[0]) && word(program[from - 1])) && !(word(find.at(-1)) && word(program[to])));
+  if (whole.length > 0) return whole;
   if (out.length > 0) return out;
   const words = find.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   if (words.join('') === '') return out;
@@ -317,7 +358,7 @@ export function trimTask<M extends { readonly role: string; readonly content: re
       return { ...m, content } as M;
     }
     if (m.role === 'assistant' && !full.has(i + 1)) {
-      const content = (m.content as { type: string; name?: string; input?: JsonValue }[]).map((p) => (p.type === 'tool_call' && p.name === 'write_model' ? { ...p, input: { program: '# replaced by a later version' } } : p));
+      const content = (m.content as { type: string; name?: string; input?: JsonValue }[]).map((p) => (p.type === 'tool_call' && p.name === 'write_model' ? { ...p, input: { program: '# replaced by a later version' } } : p.type === 'tool_call' && p.name === 'edit_model' ? { ...p, input: { edits: [{ find: '(an earlier edit)', replace: '(made, and in the program now)' }] } } : p));
       return { ...m, content } as M;
     }
     return m;

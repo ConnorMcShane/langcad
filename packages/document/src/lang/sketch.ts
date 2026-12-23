@@ -11,7 +11,7 @@ import { curvesFromSolved, detectProfiles, ellipsesFromSolved, regionKey, type D
 import { textContours } from '../sketch/text-outline';
 import type { SolverEntity } from '../contracts/solver';
 import type { Bound, Compiler, Len } from './compile';
-import { closest, OP_BY_NAME, OPS } from './catalog';
+import { closest, OP_BY_NAME, OPS, type OpSpec } from './catalog';
 import type { Statement, Value, SourceSpan } from './syntax';
 
 export interface SketchData {
@@ -95,6 +95,9 @@ function sidesClash(p: Side, q: Side): boolean {
   const atEndOfQ = Math.abs(c.v) < eps || Math.abs(d.v) < eps;
   return !(atEndOfP && atEndOfQ);
 }
+
+/** An arc in a path: a place without a name is where it ends, as for a straight side. */
+const PATH_ARC: OpSpec = { ...OP_BY_NAME.get('arc')!, args: OP_BY_NAME.get('arc')!.args.map((x) => ({ ...x, positional: x.name === 'to', required: x.name === 'to' })) };
 
 export class SketchBuilder {
   readonly data: SketchData;
@@ -452,7 +455,11 @@ export class SketchBuilder {
       if (count.t !== 'tuple' || count.items.length !== 2) this.c.fail('EXPECTED_SIZE', 'count is (along x, along y), such as (3, 2)', count.span);
       const nx = this.c.count(count.items[0]!, 1, 200);
       const ny = this.c.count(count.items[1]!, 1, 200);
-      const [dx, dy] = this.size(spacing);
+      if (spacing.t !== 'tuple' || spacing.items.length !== 2) this.c.fail('EXPECTED_SIZE', 'spacing is (along x, along y), such as (20 mm, 15 mm)', spacing.span);
+      // One row has no spacing across it, so 0 is right there.
+      const step = (v: Value, n: number, what: string): Len => (n === 1 ? this.c.length(v) : this.c.positive(v, what));
+      const dx = step(spacing.items[0]!, nx, 'the spacing along x');
+      const dy = step(spacing.items[1]!, ny, 'the spacing along y');
       const times = (d: Len, k: number): Len => (k === 0 ? lit(0) : isLiteral(d) ? lit(d.num * k) : { text: `${paren(d)} * ${k < 0 ? `(${fmt(k)})` : fmt(k)}`, num: d.num * k });
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) spots.push([plus(cx, times(dx, i - (nx - 1) / 2)), plus(cy, times(dy, j - (ny - 1) / 2))]);
     }
@@ -496,7 +503,7 @@ export class SketchBuilder {
         return;
       }
       if (item.path[0]!.name !== 'arc') this.c.fail('BAD_PATH', 'a path is made of points (x, y) and arc(...)', item.span);
-      const arc = this.c.bind(item, OP_BY_NAME.get('arc')!, ['center', 'start', 'end']);
+      const arc = this.c.bind(item, PATH_ARC);
       const to = end(arc.need('to'), last);
       const A = this.at.get(from)!;
       const B = this.at.get(to)!;

@@ -20,7 +20,7 @@
     "models": [
       {
         "id": "gemma-4-e4b",
-        "displayName": "Gemma 4 E4B (local, recommended)",
+        "displayName": "Gemma 4 E4B (local)",
         "dir": "~/models/gemma-4-E4B",
         "model": "gemma-4-E4B-it-Q4_0.gguf",
         "mmproj": "mmproj-gemma-4-E4B-it-Q8_0.gguf",
@@ -28,7 +28,7 @@
       },
       {
         "id": "qwen3.5-9b",
-        "displayName": "Qwen3.5 9B (local)",
+        "displayName": "Qwen3.5 9B (local, default)",
         "dir": "~/models/qwen3.5-9B",
         "model": "Qwen3.5-9B-Q4_K_M.gguf",
         "mmproj": "mmproj-F16.gguf",

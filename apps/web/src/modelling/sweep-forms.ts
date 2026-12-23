@@ -1,7 +1,6 @@
-// The sweep dialog's draft, and its build into a sweep feature (P7-02). A sweep takes closed profile regions along a path. The
-// path is the curves of one sketch, in order, or a helix feature. Edge paths are stored by the document but are not built
-// yet, so a sweep on edges is kept as it is when edited and is refused by the engine in words. The document checks the path
-// (joined, not closed) and the profile (on its start); this build checks what the form can say.
+// The sweep dialog's draft, and its build into a sweep feature (P7-02, P7-06). A sweep takes closed profile regions along a path.
+// The path is the curves of one sketch, in order, a helix feature, or the edges of a body (P7-06): references, picked in the view
+// as chains. The document checks the path and the profile; this build checks what the form can say.
 
 import { ANGLE, type BodyOperation, type Id, type ProfileRef, type SweepFeature, type SweepPath, type TopoRef } from '@cad/document';
 import { bodyChoice, checkScalar, fail, nameCheck, type BuildContext, type BuildResult, type FieldErrors } from './feature-forms';
@@ -71,7 +70,13 @@ function pathOf(d: SweepDraft, errors: FieldErrors): SweepPath | undefined {
     if (!d.helix) errors.path = 'Choose a helix for the path, from the feature list.';
     return d.helix ? { kind: 'helix', featureId: d.helix } : undefined;
   }
-  if (d.pathMode === 'edges') return { kind: 'edges', edges: [...d.edges] };
+  if (d.pathMode === 'edges') {
+    if (d.edges.length === 0) {
+      errors.path = 'Pick the edges of the body in the view: a click takes an edge and its tangent chain.';
+      return undefined;
+    }
+    return { kind: 'edges', edges: [...d.edges] };
+  }
   if (!d.pathSketch || d.curves.length === 0) {
     errors.path = 'Choose the path: the curves of one sketch, in order, from the list. A sketch row in the feature list takes all its curves.';
     return undefined;

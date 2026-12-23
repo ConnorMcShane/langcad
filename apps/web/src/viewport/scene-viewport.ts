@@ -44,6 +44,7 @@ import {
   projectToScreen,
   resolvePick,
   VERTEX_TOLERANCE_PX,
+  winsPick,
   type PickCandidates,
 } from './pick-math';
 import { createPickIndexBuilder, type PickIndexBuilder } from './picking/pick-index-builder';
@@ -74,7 +75,9 @@ import type { GridPlaneFrame } from './sketch-plane-view';
 export type ViewportCommand =
   | { type: 'view'; view: StandardView }
   | { type: 'orient'; direction: Vec3 }
-  | { type: 'fit' };
+  | { type: 'fit' }
+  /** Moves the view's centre to a point, keeping the orientation and the distance (P7-05: a result's place in the list). */
+  | { type: 'focus'; point: Vec3 };
 
 export interface CameraFrame {
   /** World-to-view rotation rows, used by the DOM view cube. */
@@ -324,7 +327,10 @@ export class SceneViewport {
           if (item && item.kind !== s.pickKind && !s.dialogResultShown) s.showNotice(pickRefusalText(s.pickKind, item.kind));
           // Picks go to the dialog, and only on the input body: the result has its own topology.
           if (!item || item.kind !== s.pickKind || item.key === undefined || s.dialogResultShown) return;
-          s.togglePick({ kind: item.kind, bodyId: item.bodyId, index: item.index, key: item.key });
+          const pick = { kind: item.kind, bodyId: item.bodyId, index: item.index, key: item.key };
+          // A sweep that takes edges (P7-06) takes the clicked edge with its tangent chain; Shift adds or removes the chain.
+          if (s.edgeChainOn) s.clickEdgeChain(pick, additive);
+          else s.togglePick(pick);
           return;
         }
         // Measure is on: a face, edge or vertex is a pick for it, and nothing else in the scene changes.
@@ -567,6 +573,12 @@ export class SceneViewport {
 
   runCommand(command: ViewportCommand): void {
     if (this.disposed) return;
+    if (command.type === 'focus') {
+      // Keeps the orientation and the distance; the frame request starts the render loop that runs the move.
+      this.rig.frame(command.point, this.rig.state.distance, performance.now());
+      this.invalidate();
+      return;
+    }
     if (command.type === 'fit') {
       const aspect = this.width / this.height;
       const distance = fitDistance(this.contentRadius, aspect);
@@ -637,6 +649,7 @@ export class SceneViewport {
 
     // Nearest surface along the ray. It occludes edges and vertices behind it.
     let surfaceDepth = Infinity;
+    let surfaceSize = Infinity;
     let faceBody: string | null = null;
     let faceIndex = -1;
     // A body whose index is still building cannot be hit. Its bounds stand in, so nothing behind it can be picked.
@@ -649,8 +662,11 @@ export class SceneViewport {
           continue;
         }
         const hit = raycastTriangles(rec.bvh, o, d, range.near, range.far);
-        if (!hit || hit.distance >= surfaceDepth) continue;
+        if (!hit) continue;
+        const size = rec.bounds ? Math.hypot(...rec.bounds.max.map((v, k) => v - rec.bounds!.min[k]!)) : Infinity;
+        if (!winsPick({ distance: hit.distance, size }, { distance: surfaceDepth, size: surfaceSize }, this.contentRadius)) continue;
         surfaceDepth = hit.distance;
+        surfaceSize = size;
         faceBody = id;
         faceIndex = rangeOwner(rec.faceStarts, rec.faceCounts, hit.triangle);
       }

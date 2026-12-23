@@ -96,11 +96,11 @@ test.describe('finished sketch regions', () => {
     await expect(regionBoxes(page)).toHaveCount(2);
     await expect(regionBoxes(page).nth(0)).not.toBeChecked();
     await expect(regionBoxes(page).nth(1)).not.toBeChecked();
-    await clickWorld(page, { x: -40, y: 0 });
+    await clickWorld(page, { x: -25, y: 0 });
     await expect(regionBoxes(page).nth(0)).toBeChecked();
     await clickWorld(page, { x: 40, y: 0 });
     await expect(regionBoxes(page).nth(1)).toBeChecked();
-    await clickWorld(page, { x: -40, y: 0 });
+    await clickWorld(page, { x: -25, y: 0 });
     await expect(regionBoxes(page).nth(0)).not.toBeChecked();
     await expect(regionBoxes(page).nth(1)).toBeChecked();
   });

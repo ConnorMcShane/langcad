@@ -5,6 +5,7 @@
 import { useCallback, useState } from 'react';
 import type { SweepDraft, SweepPathMode } from '../../modelling/sweep-forms';
 import { useCurvePick } from '../../sketch-regions';
+import { workspaceStore } from '../../state/workspace-store';
 import type { CurveTarget } from '../../sketch-regions/curve-pick';
 import type { FieldErrors } from '../../modelling/feature-forms';
 import { modelling } from '../../modelling/runtime';
@@ -28,6 +29,7 @@ interface SweepFieldsProps {
 const PATH_MODES: { value: SweepPathMode; label: string }[] = [
   { value: 'curves', label: 'Sketch curves' },
   { value: 'helix', label: 'Helix' },
+  { value: 'edges', label: 'Body edges' },
 ];
 
 const ORIENTATIONS: { value: SweepDraft['orientation']; label: string }[] = [
@@ -144,11 +146,34 @@ export function SweepFields({ draft, update, errors, doc, sketches, bodies }: Sw
         ) : null}
 
         {draft.pathMode === 'edges' ? (
-          <p className="field-note" data-testid="path-edges-note">
-            This sweep follows edges of the body. A sweep cannot follow body edges yet, so it cannot rebuild. Choose sketch curves or a helix.
-          </p>
+          <div data-testid="path-edges-panel">
+            <p className="field-hint">
+              Click an edge of the body in the view. A click takes the edge and its tangent chain; Shift adds or removes the chain. The path runs
+              from one end of the chain to the other, so the profile must sit on an end (or on a corner of a closed loop).
+            </p>
+            <p className="field-note" data-testid="path-edges-count">
+              {draft.edges.length === 0 ? 'No edges picked yet.' : `${draft.edges.length} edge${draft.edges.length === 1 ? '' : 's'} picked.`}
+            </p>
+            {draft.edges.length > 0 ? (
+              <button
+                type="button"
+                className="btn btn-quiet"
+                data-testid="path-edges-clear"
+                onClick={() => {
+                  update({ edges: [] });
+                  workspaceStore.getState().setDialogPicks([]);
+                }}
+              >
+                Clear the edges
+              </button>
+            ) : null}
+            <p className="field-hint">
+              A profile that is not on an end of the path is refused. To sketch one there, use a reference plane through that end (Planes tool). A plane square to
+              an edge is not a Planes method yet.
+            </p>
+          </div>
         ) : null}
-        {errors.path && draft.pathMode === 'curves' ? (
+        {errors.path && (draft.pathMode === 'curves' || draft.pathMode === 'edges') ? (
           <p className="field-error" id="path-error" role="alert">
             {errors.path}
           </p>

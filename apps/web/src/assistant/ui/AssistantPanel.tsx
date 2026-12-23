@@ -6,6 +6,7 @@ import { followConnectivity, getAssistantStore, useAssistant } from '../store';
 import { ClearButton, Composer } from './Composer';
 import { ModelPicker } from './ModelPicker';
 import { CloudNote } from './CloudNote';
+import { ConnectorCard } from './ConnectorCard';
 import { ScopeNote } from './ScopeNote';
 import { StatusArea } from './Status';
 import { Transcript } from './Transcript';
@@ -89,6 +90,7 @@ function AssistantPanelBody() {
       <ScopeNote />
       <StatusArea />
       <CloudNote />
+      <ConnectorCard />
       <Transcript />
       <CadReview />
       <Composer />

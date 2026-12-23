@@ -37,6 +37,38 @@ describe('programs on the real kernel', () => {
     for (const b of built.report.bodies) expect(b.volume).toBeGreaterThan(0);
   });
 
+  it('a sweep follows the edges of a body, and a helix starts on a round edge', async () => {
+    const bead = await buildProgram(engine, `model("Tray")
+base = sketch(on: XY) {
+  r = rect(corner: (0, 0), size: (40, 30))
+}
+block = extrude(base, distance: 20 mm)
+bead = sketch(on: YZ) {
+  c = circle(center: (0, 20), radius: 2)
+}
+rim = sweep(bead, path: [edge(block.top, block.side(r_bottom)), edge(block.top, block.side(r_right))], corners: mitre, join: block)
+`);
+    expect(formatReport('', bead.report)).toContain('BUILT: every step built');
+    // The bead is a 4 mm rod along 40 + 30 mm of edge. A quarter of it lies inside the block.
+    expect(bead.report.bodies[0]!.volume).toBeGreaterThan(24000 + 0.7 * Math.PI * 4 * 70);
+    expect(bead.report.bodies[0]!.volume).toBeLessThan(24000 + 0.8 * Math.PI * 4 * 72);
+    const spring = await buildProgram(engine, `model("Spring")
+base = sketch(on: XY) {
+  c = circle(center: (0, 0), radius: 6)
+}
+shaft = extrude(base, distance: 30 mm)
+coil = helix(edge: edge(shaft.top, shaft.side(c)), pitch: 4 mm, turns: 3)
+wire = sketch(on: XZ) {
+  c = circle(center: (6, 30), radius: 0.8)
+}
+spring = sweep(wire, path: coil)
+`);
+    expect(spring.report.ok).toBe(true);
+    // Three turns of 6 mm radius and 4 mm pitch, of a 1.6 mm wire.
+    const wire = 3 * Math.hypot(2 * Math.PI * 6, 4) * Math.PI * 0.8 * 0.8;
+    expect(Math.abs(spring.report.bodies.find((b) => b.name === 'Spring')!.volume! / wire - 1)).toBeLessThan(0.02);
+  });
+
   it('the example in the language guide builds as it is written', async () => {
     const code = [...languageSkill().matchAll(/```[^\n]*\n([\s\S]*?)```/g)].map((m) => m[1]!).filter((c) => c.includes('model('));
     expect(code.length).toBeGreaterThan(0);
@@ -86,6 +118,36 @@ rest = linear_pattern(holes, along: X, count: 2, spacing: 30 mm)
     const text = formatReport(source, report);
     expect(text).toMatch(/line 12/);
     expect(text).toMatch(/so far, without the steps that failed/);
+  });
+});
+
+describe('a cut all the way through', () => {
+  // Two ears with the sketch plane in the gap between them.
+  const fork = (more: string) => `model("P")\ns = sketch(on: XY) {\n  a = rect(center: (-20, 0), size: (10, 30))\n  b = rect(center: (20, 0), size: (10, 30))\n  c = rect(center: (0, 0), size: (30, 8))\n}\np = extrude(s, distance: 40 mm)\nh = sketch(on: YZ) {\n  hole = circle(center: (0, 30), diameter: 6 mm)\n}\nk = extrude(h, through: true, cut: p${more})\n`;
+  const holes = async (more: string) => (await buildProgram(engine, fork(more))).report.bodies[0]!.volume!;
+  it('goes both ways from a plane in the middle of the part, and flip keeps it to one side', async () => {
+    const both = await holes('');
+    const right = await holes(', flip: false');
+    const left = await holes(', flip: true');
+    expect(right).toBeCloseTo(left, 3);
+    expect(right - both).toBeCloseTo(Math.PI * 9 * 25, 0);
+  });
+});
+
+describe('a cut that misses', () => {
+  const part = (at: string) => `model("P")\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (20, 10))\n}\nb = extrude(s, distance: 5 mm)\nt = sketch(on: XY) {\n  c = circle(center: ${at}, diameter: 4 mm)\n}\nk = extrude(t, distance: 5 mm, cut: b)\n`;
+  it('is an error that says where the cut and the body are', async () => {
+    const { report } = await buildProgram(engine, part('(40, 0)'));
+    expect(report.ok).toBe(false);
+    expect(report.diagnostics[0]).toMatchObject({ code: 'CUT_MISSES_BODY' });
+    expect(report.diagnostics[0]!.message).toMatch(/x 38 to 42.*x -10 to 10/);
+    expect((await buildProgram(engine, part('(4, 0)'))).report.ok).toBe(true);
+  });
+
+  it.each(['left', 'right', 'top', 'bottom'])('a slot sketched on the %s wall of a box goes through it, at the height it was drawn', async (side) => {
+    const { report } = await buildProgram(engine, `model("P")\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (40, 40))\n}\nb = extrude(s, distance: 30 mm)\nw = sketch(on: b.side(r_${side})) {\n  c = circle(center: (5, 24), diameter: 6 mm)\n}\nk = extrude(w, distance: 4 mm, cut: b)\n`);
+    expect(report.ok).toBe(true);
+    expect(report.bodies[0]!.round[0]!.at[0]![2]).toBeCloseTo(24, 6);
   });
 });
 
@@ -140,6 +202,41 @@ describe('the workbench of a language model', () => {
     expect((await bench.run('launch_rocket', {}, false)).ok).toBe(false);
   });
 
+  it('makes the edits that fit, and says which one did not', async () => {
+    const bench = open('model("P")\nt = 4 mm\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (20, 10))\n}\nb = extrude(s, distance: t)\n');
+    const a = await bench.run('edit_model', { edits: [{ find: 't', replace: 't = 7 mm' }, { find: 'nowhere', replace: 'x' }, { find: 'same', replace: 'same' }] }, false);
+    expect(textOf(a)).toMatch(/^Edit 2: the text to find is not in the program\. The other edits were made\./);
+    expect(bench.lastGood).toContain('t = 7 mm');
+  });
+
+  it('takes whole words first, names the lines of a text found twice, and asks for a new program the second time', async () => {
+    const bench = open('model("P")\ns = sketch(on: XY) {\n  vh1 = point((0, 5))\n  h1 = point((0, 5))\n  r = rect(center: (0, 0), size: (20, 20))\n}\nb = extrude(s, distance: 4 mm)\n');
+    await bench.run('edit_model', { edits: [{ find: 'h1 = point((0, 5))', replace: 'h1 = point((0, 6))' }] }, false);
+    expect(bench.program).toContain('  vh1 = point((0, 5))\n  h1 = point((0, 6))');
+    const twice = { edits: [{ find: 'point((0,', replace: 'point((1,' }] };
+    const one = textOf(await bench.run('edit_model', twice, false));
+    expect(one).toContain('occurs 2 times, on lines 3, 4');
+    expect(one).not.toContain('write_model');
+    expect(textOf(await bench.run('edit_model', twice, false))).toContain('write the whole corrected program with write_model');
+  });
+
+  it('ends a task whose edits change nothing again and again', async () => {
+    const bench = open(PLATE);
+    for (let i = 0; i < 4; i++) await bench.run('edit_model', { edits: [{ find: 'nowhere', replace: 'x' }] }, false);
+    expect(bench.stopped).toMatch(/changed nothing/);
+    expect(bench.draft).toBeNull();
+  });
+
+  it('a shortened task does not carry old edits in full', () => {
+    const call = (id: string, find: string) => [
+      { role: 'assistant', content: [{ type: 'tool_call', callId: id, name: 'edit_model', input: { edits: [{ find, replace: 'y' }] } }] },
+      { role: 'tool', content: [{ type: 'tool_result', callId: id, content: [{ type: 'text', text: 'ok' }] }] },
+    ];
+    const short = JSON.stringify(trimTask([{ role: 'user', content: [] }, ...call('1', 'OLD EDIT'), ...call('2', 'NEW EDIT')], 1, 1));
+    expect(short).not.toContain('OLD EDIT');
+    expect(short).toContain('NEW EDIT');
+  });
+
   it('ends a task at its build limit and when the same errors keep coming back', async () => {
     const limited = open('', 1);
     expect(textOf(await limited.run('write_model', { program: PLATE }, false))).toMatch(/last build/);
@@ -178,6 +275,22 @@ describe('the workbench of a language model', () => {
     const bench = new CadWorkbench({ build: (s) => buildProgram(engine, s), source: () => PLATE });
     await bench.run('edit_model', { edits: [{ find: 'width', replace: 'param width = 50 mm' }, { find: 'marks = sketch(on: plate.top)', replace: 'marks = sketch(on: plate.bottom)' }] }, false);
     expect(bench.program).toBe(PLATE.replace('40 mm', '50 mm').replace('plate.top', 'plate.bottom'));
+  });
+
+  it('a model may not finish as if a refused change had been made', async () => {
+    const bench = new CadWorkbench({ build: (s) => buildProgram(engine, s), source: () => PLATE });
+    await bench.run('edit_model', { edits: [{ find: 'height = 99 mm', replace: 'height = 12 mm' }] }, false);
+    expect(bench.unfinished).toContain('was refused');
+    expect(bench.refused).toBe(true);
+    // Reading does not settle it. A change that is made does.
+    await bench.run('read_model', {}, false);
+    expect(bench.unfinished).toContain('was refused');
+    await bench.run('edit_model', { edits: [{ find: 'distance: 6 mm', replace: 'distance: 12 mm' }] }, false);
+    expect(bench.unfinished).toBeNull();
+    // A later refusal counts too, though the part itself is good.
+    await bench.run('edit_model', { edits: [{ find: 'nowhere', replace: 'x' }] }, false);
+    expect(bench.unfinished).toContain('was refused');
+    expect(bench.lastGood).toContain('distance: 12 mm');
   });
 
   it('the program as it stands is always in the shortened task', async () => {

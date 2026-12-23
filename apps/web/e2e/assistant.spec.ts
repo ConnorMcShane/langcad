@@ -72,7 +72,7 @@ test.describe('assistant panel', () => {
   test('nothing starts or contacts a provider until the user starts the model', async ({ page }) => {
     watch(page);
     await openAssistant(page, backend.url);
-    await expect(page.getByTestId('model-stopped')).toContainText('Gemma 4 E4B is not running');
+    await expect(page.getByTestId('model-stopped')).toContainText('Qwen3.5 9B is not running');
     await expect(page.getByText('Describe a part')).toBeVisible();
     await expect(page.getByTestId('send-message')).toBeDisabled();
     const paths = backend.calls.map((c) => `${c.method} ${c.path}`);
@@ -81,10 +81,10 @@ test.describe('assistant panel', () => {
 
     backend.startDelayMs = 1500;
     await page.getByTestId('start-model').click();
-    await expect(page.getByTestId('model-loading')).toContainText('Loading Gemma 4 E4B');
+    await expect(page.getByTestId('model-loading')).toContainText('Loading Qwen3.5 9B');
     await expect(page.getByTestId('model-ready')).toBeVisible();
     expect(backend.callsTo('/api/llama/start')).toHaveLength(1);
-    expect(backend.callsTo('/api/llama/start')[0]?.body).toEqual({ modelId: 'gemma-4-e4b' });
+    expect(backend.callsTo('/api/llama/start')[0]?.body).toEqual({ modelId: 'qwen3.5-9b' });
     expect(backend.callsTo('/api/chat/stream')).toHaveLength(0);
   });
 
@@ -104,7 +104,7 @@ test.describe('assistant panel', () => {
 
     const stream = backend.callsTo('/api/chat/stream')[0]?.body as Record<string, unknown>;
     expect(stream.provider).toBe('llamacpp');
-    expect(stream.model).toBe('gemma-4-e4b');
+    expect(stream.model).toBe('qwen3.5-9b');
     expect(String(stream.system)).toContain('CAD language');
     // The tools read and write program text. There is none for a single shape or feature (ADR-019).
     expect(((stream as { tools?: { name: string }[] }).tools ?? []).map((t) => t.name)).toEqual(['read_model', 'write_model', 'edit_model', 'view_model', 'language_reference']);
@@ -553,7 +553,7 @@ test.describe('assistant draft confirmation and the standing line', () => {
     await expect(page.getByTestId('message-assistant').last()).toHaveAttribute('data-status', 'complete');
 
     // The cloud question was written for Anthropic, so it counts as sent to it, even after the model is back on this Mac.
-    await page.getByTestId('model-picker').selectOption('llamacpp|gemma-4-e4b');
+    await page.getByTestId('model-picker').selectOption('llamacpp|qwen3.5-9b');
     await expect(page.getByTestId('local-note')).toContainText('New messages stay on this Mac.');
     await expect(page.getByTestId('sent-status')).toContainText('Earlier messages were sent to Anthropic.');
     await expect(page.getByTestId('included-status')).toHaveCount(0);
@@ -561,7 +561,7 @@ test.describe('assistant draft confirmation and the standing line', () => {
     // Include the local note for Anthropic, switch back here, and stop from this Mac.
     await page.getByTestId('model-picker').selectOption('anthropic|anthropic-model-a');
     await page.getByTestId('include-earlier').click();
-    await page.getByTestId('model-picker').selectOption('llamacpp|gemma-4-e4b');
+    await page.getByTestId('model-picker').selectOption('llamacpp|qwen3.5-9b');
     await expect(page.getByTestId('included-status')).toContainText('Earlier messages are included in what Anthropic receives.');
     await expect(page.getByTestId('local-note')).toContainText('Stopping affects future messages only');
     await page.getByTestId('stop-including').click();
@@ -591,12 +591,12 @@ test.describe('assistant draft confirmation and the standing line', () => {
   });
 });
 
-// One real run through the real backend and Gemma, for a human check. It is skipped unless asked for, because it loads
+// One real run through the real backend and the default local model, for a human check. It is skipped unless asked for, because it loads
 // a multi-gigabyte model. The real backend must allow this origin (its config lists 5173 only).
 test.describe('real local model', () => {
   test.skip(process.env.CAD_ASSISTANT_REAL !== '1', 'set CAD_ASSISTANT_REAL=1 with the real backend running');
 
-  test('starts Gemma, answers one message, and stops it', async ({ page }, testInfo) => {
+  test('starts the default model, answers one message, and stops it', async ({ page }, testInfo) => {
     test.setTimeout(420_000);
     watch(page);
     await openAssistant(page);
