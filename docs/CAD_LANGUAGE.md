@@ -371,7 +371,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - point: sketch.point. which hole of the hole step
   - size: "M6", required. the designation
   - pitch: length, required. the pitch
-  - length: length. how long; without it the whole face
+  - length: length. how long, from the end of the rod; needed on a rod. In a hole, without it the whole hole
   - type: external | internal. default external; internal in a hole
   - clearance: length. gap for printing, 0.2 mm is usual (default 0 mm)
   - hand: right | left. default right

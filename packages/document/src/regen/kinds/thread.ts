@@ -2,8 +2,9 @@
 // - drawn: the body does not change; the thread is a helix line on the cylinder (thread-drawing.ts), shown in the viewport
 //   and left out of STL, 3MF and STEP.
 // - real: the groove of the kernel's thread op is cut from the body, so the faces are cut and named by ADR-012.
-// The thread starts at the end of the cylinder nearest the body's low end along its axis (a face), or at the hole's entry
-// (a hole), and runs `length` along the axis. A face has no known end, so "full" is for a hole only.
+// The thread starts at the free end of the rod (a face), or at the hole's entry (a hole), and runs `length` along the axis. The free
+// end is where the rod ends the body: the tip of a screw, not the side of its head. When both ends are free, or neither is, it is the
+// low end. The ends are read from the round edges of the face. "full" is for a hole only.
 import type { HoleFeature, ThreadFeature, TopoRef } from '../../schema/types';
 import type { PlaneFrame, V3 } from '../../contracts/kernel';
 import { LENGTH } from '../../expr';
@@ -30,7 +31,7 @@ function canonical(v: V3): V3 {
 }
 
 /** The cylinder a face is: its radius, a point on its axis, and its axis. Refused in words when the face is not one. */
-function cylinderOf(face: TopoRef, owner: string, ctx: EvalContext): { radius: number; location: V3; axis: V3 } {
+function cylinderOf(face: TopoRef, owner: string, ctx: EvalContext): { radius: number; location: V3; axis: V3; middle: V3; rims: V3[] } {
   if (!ctx.upstream(face.featureId)) {
     throw fail('FACE_LOST', `${owner}: the face it is cut on is not in the model any more. Pick it again.`);
   }
@@ -48,7 +49,19 @@ function cylinderOf(face: TopoRef, owner: string, ctx: EvalContext): { radius: n
     radius: fp.radius,
     location: [fp.location[0]!, fp.location[1]!, fp.location[2]!],
     axis: [fp.axis[0]!, fp.axis[1]!, fp.axis[2]!],
+    middle: [...fp.centroid] as V3,
+    rims: tracked.items.flatMap((i) => {
+      const e = i.fingerprint;
+      return i.kind === 'edge' && e.geom === 'circle' && e.location && e.radius !== undefined && Math.abs(e.radius - fp.radius!) < 1e-4 && onAxis([...e.location] as V3, [...fp.location!] as V3, [...fp.axis!] as V3) ? [[...e.location] as V3] : [];
+    }),
   };
+}
+
+/** Whether a point lies on the line through `at` along `axis`. */
+function onAxis(p: V3, at: V3, axis: V3): boolean {
+  const d: V3 = [p[0] - at[0], p[1] - at[1], p[2] - at[2]];
+  const t = dot(d, axis) / dot(axis, axis);
+  return Math.hypot(d[0] - t * axis[0], d[1] - t * axis[1], d[2] - t * axis[2]) < 1e-4;
 }
 
 export async function evalThread(f: ThreadFeature, ctx: EvalContext): Promise<Outcome> {
@@ -83,7 +96,7 @@ export async function evalThread(f: ThreadFeature, ctx: EvalContext): Promise<Ou
     const cyl = cylinderOf(s.face, owner, ctx);
     diameter = 2 * cyl.radius;
     axis = canonical(cyl.axis);
-    // The thread starts at the body's low end along the axis, and runs up it.
+    // Where the body starts and ends along the axis, and where the rod itself does.
     const b = target.bounds;
     let lo = Number.POSITIVE_INFINITY;
     let hi = Number.NEGATIVE_INFINITY;
@@ -93,8 +106,16 @@ export async function evalThread(f: ThreadFeature, ctx: EvalContext): Promise<Ou
       hi = Math.max(hi, t);
     }
     const along = dot(cyl.location, axis);
-    origin = [cyl.location[0] + axis[0] * (lo - along), cyl.location[1] + axis[1] * (lo - along), cyl.location[2] + axis[2] * (lo - along)];
-    depth = hi - lo;
+    const middle = dot(cyl.middle, axis);
+    const rims = cyl.rims.map((p) => dot(p, axis));
+    const low = Math.max(lo, ...rims.filter((t) => t < middle));
+    const high = Math.min(hi, ...rims.filter((t) => t > middle));
+    // The bounds of a body are a little loose, so "at the end of the body" has some room.
+    const down = Math.abs(high - hi) < 1e-3 && Math.abs(low - lo) >= 1e-3;
+    const start = down ? high : low;
+    origin = [cyl.location[0] + axis[0] * (start - along), cyl.location[1] + axis[1] * (start - along), cyl.location[2] + axis[2] * (start - along)];
+    if (down) axis = [-axis[0], -axis[1], -axis[2]];
+    depth = high - low;
   } else {
     if (f.threadType !== 'internal') throw fail('THREAD_KIND', `${owner}: a thread in a hole is internal. Make it internal, or pick a rod.`);
     const hole = ctx.doc.features.find((x) => x.id === s.featureId && x.kind === 'hole') as HoleFeature | undefined;
@@ -128,7 +149,7 @@ export async function evalThread(f: ThreadFeature, ctx: EvalContext): Promise<Ou
     const fits = sizesFitting(diameter, kind, clearance);
     const alt = fits.length > 0
       ? ` Take ${fits[0]!.designation} for this ${word}: it needs ${fmt(fittingDiameter(fits[0]!, kind, clearance))} mm.`
-      : ` No ISO metric size in the table fits a ${fmt(diameter)} mm ${word}.`;
+      : ` Make the ${word} ${fmt(want)} mm.`;
     throw fail('THREAD_DOES_NOT_FIT', `${owner}: the ${word} is ${fmt(diameter)} mm across, but ${size.designation} needs ${fmt(want)} mm${detail}.${alt}`);
   }
 

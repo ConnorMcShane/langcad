@@ -440,3 +440,24 @@ describe('where things are, and what the program expects', () => {
     expect(report.places.find((p) => p.id === 'cs')).toMatchObject({ what: 'copies, together with c', text: expect.stringMatching(/x -9 to 9.*centred left to right/) });
   });
 });
+
+describe('threads on a screw', () => {
+  it('starts at the tip of the shank, whichever way the screw stands, and leaves the head whole', async () => {
+    for (const [side, tip] of [['top', 20], ['bottom', -16]] as const) {
+      const built = await buildProgram(engine, `model("Screw")
+foot = sketch(on: XY) { hex = polygon(center: (0, 0), sides: 6, across: 10 mm) }
+screw = extrude(foot, distance: 4 mm)
+end = sketch(on: screw.${side}) { shank = circle(center: (0, 0), diameter: 6 mm) }
+shank = extrude(end, distance: 16 mm, join: screw)
+tip = thread(shank.side(shank), size: "M6", pitch: 1 mm, length: 12 mm)
+`);
+      expect(built.report.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+      const line = built.result!.threads.get('tip')!;
+      const z = line.points.map((p) => p[2]);
+      expect(line.points[0]![2]).toBeCloseTo(tip, 2);
+      expect(Math.max(...z) - Math.min(...z)).toBeCloseTo(12, 6);
+      // It runs from the tip towards the head, and stops before it.
+      expect(line.points.at(-1)![2]).toBeCloseTo(tip - Math.sign(tip) * 12, 2);
+    }
+  }, 60_000);
+});

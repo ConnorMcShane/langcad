@@ -2,6 +2,7 @@
 //   npm run bench -- --list                            the models and the tasks
 //   npm run bench -- --model haiku                     a whole run
 //   npm run bench -- --model qwen3.5-9b --task text-1-wall-bracket,edit-1-bigger-motor
+//   npm run bench -- --model haiku --trial             only the tasks on trial
 //   npm run bench -- --resume RUN                      go on with a paused run
 //   npm run bench -- --recheck RUN                     mark the stored programs again: the marks must come out the same
 //   npm run bench -- --report RUN|all                  write the report again
@@ -16,7 +17,7 @@ import type { ModelRunner } from './run/runner';
 import { heads, load, taskHash } from './run/store';
 import { runSuite } from './run/suite';
 import { writeReport } from './run/write-report';
-import { TASKS } from './tasks';
+import { ALL_TASKS, TASKS, TRIAL_TASKS } from './tasks';
 
 const CLAUDE: Readonly<Record<string, { readonly model: string; readonly label: string }>> = {
   haiku: { model: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
@@ -39,7 +40,7 @@ function runnerFor(name: string): ModelRunner {
 
 async function main(): Promise<number> {
   if (args.includes('--list')) {
-    console.log(`Models\n${[...Object.entries(CLAUDE).map(([k, c]) => `  ${k}  ${c.label}, through Claude Code`), ...LlamaRunner.models().map((m) => `  ${m.id}  ${m.label}`)].join('\n')}\n\nTasks\n${TASKS.map((t) => `  ${t.id}  ${t.title}${t.heldOut ? ' (held out)' : ''}`).join('\n')}`);
+    console.log(`Models\n${[...Object.entries(CLAUDE).map(([k, c]) => `  ${k}  ${c.label}, through Claude Code`), ...LlamaRunner.models().map((m) => `  ${m.id}  ${m.label}`)].join('\n')}\n\nTasks\n${ALL_TASKS.map((t) => `  ${t.id}  ${t.title}${t.heldOut ? ' (held out)' : ''}`).join('\n')}`);
     return 0;
   }
   const report = option('report');
@@ -53,7 +54,7 @@ async function main(): Promise<number> {
     const evaluator = new Evaluator(engine);
     let wrong = 0;
     for (const r of load(recheck).tasks) {
-      const task = TASKS.find((t) => t.id === r.taskId);
+      const task = ALL_TASKS.find((t) => t.id === r.taskId);
       if (!task || taskHash(task) !== r.taskHash || r.status === 'unavailable') continue;
       const m = await evaluator.mark(task, r.program);
       const same = m.score === r.score && JSON.stringify(m.checks) === JSON.stringify(r.checks);
@@ -71,7 +72,7 @@ async function main(): Promise<number> {
     return 2;
   }
   const only = option('task')?.split(',');
-  const unknown = only?.find((id) => !TASKS.some((t) => t.id === id));
+  const unknown = only?.find((id) => !ALL_TASKS.some((t) => t.id === id));
   if (unknown) throw new Error(`There is no task '${unknown}'.`);
   const runner = runnerFor(name);
   const engine = createHeadlessEngine();
@@ -81,7 +82,7 @@ async function main(): Promise<number> {
   process.once('exit', () => runner instanceof LlamaRunner && runner.dispose());
   await runner.open();
   try {
-    const { run, paused } = await runSuite({ runner, engine, tasks: only ? TASKS.filter((t) => only.includes(t.id)) : TASKS, note: old?.note ?? option('note') ?? '', ...(old ? { resume: old } : {}), log: (l) => console.log(l), signal: stop.signal });
+    const { run, paused } = await runSuite({ runner, engine, tasks: only ? ALL_TASKS.filter((t) => only.includes(t.id)) : args.includes('--trial') ? TRIAL_TASKS : TASKS, note: old?.note ?? option('note') ?? '', ...(old ? { resume: old } : {}), log: (l) => console.log(l), signal: stop.signal });
     if (run.tasks.length > 0) {
       const s = run.summary;
       console.log(`\n${run.model.label}: ${percent(s.score)} overall, ${s.all.passed} of ${s.all.total} passed, ${duration(s.ms)}\nReport: ${writeReport(run)}`);

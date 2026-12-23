@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHeadlessEngine, type HeadlessEngine } from '@cad/engine/headless';
 import { Evaluator, measure } from '../src/evaluate';
-import { TASKS } from '../src/tasks';
+import { ALL_TASKS } from '../src/tasks';
 import type { Category } from '../src/types';
 
 export function testTasks(category: Category): void {
@@ -15,7 +15,7 @@ export function testTasks(category: Category): void {
   });
   afterAll(() => engine.dispose());
 
-  describe.each(TASKS.filter((t) => t.category === category).map((t) => [t.id, t] as const))('%s', (_id, task) => {
+  describe.each(ALL_TASKS.filter((t) => t.category === category).map((t) => [t.id, t] as const))('%s', (_id, task) => {
   it('the reference gets full marks', async () => {
     const m = await evaluator.mark(task, task.reference);
     expect(m.checks.filter((c) => !c.pass)).toEqual([]);

@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHeadlessEngine, type HeadlessEngine } from '@cad/engine/headless';
 import { Evaluator } from '../src/evaluate';
-import { TASKS } from '../src/tasks';
+import { ALL_TASKS, TASKS } from '../src/tasks';
 
 let engine: HeadlessEngine;
 let evaluator: Evaluator;
@@ -37,8 +37,8 @@ describe('the evaluator', () => {
   });
 
   it('every task has a name of its own, and no task tells the answer', () => {
-    expect(new Set(TASKS.map((t) => t.id)).size).toBe(TASKS.length);
-    for (const t of TASKS) expect(new Set(t.checks.map((c) => c.id)).size).toBe(t.checks.length);
+    expect(new Set(ALL_TASKS.map((t) => t.id)).size).toBe(ALL_TASKS.length);
+    for (const t of ALL_TASKS) expect(new Set(t.checks.map((c) => c.id)).size).toBe(t.checks.length);
     for (const c of ['text', 'image', 'edit']) expect(TASKS.filter((t) => t.category === c && !t.heldOut)).toHaveLength(3);
   });
 });
