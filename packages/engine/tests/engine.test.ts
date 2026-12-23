@@ -356,4 +356,16 @@ describe('an edge that is not there', () => {
     expect(report.diagnostics[0]!.hint).toMatch(/b\.top meets [^;]*v\.side\(o_bottom\)/);
     expect((await buildProgram(engine, part('v.side(o_bottom)'))).report.ok).toBe(true);
   });
+
+  it('finds the one edge between two faces when a wall cut one of them in two, and does not choose between two edges', async () => {
+    const part = (rest: string) => `model("P")\ns = sketch(on: XY) {\n  o = rect(center: (0, 0), size: (80, 50))\n}\nb = extrude(s, distance: 5 mm)\nw = sketch(on: XZ) {\n  o = rect(center: (0, 30), size: (80, 60))\n}\nv = extrude(w, distance: 5 mm, join: b)\n${rest}`;
+    const good = await buildProgram(engine, part('f = fillet(edge(b.top, v.top), radius: 6 mm)\n'));
+    expect(good.report.diagnostics).toEqual([]);
+    expect(good.report.bodies[0]!.round[0]).toMatchObject({ diameter: 12, along: 'X' });
+    expect(formatReport(part(''), good.report)).not.toContain('~');
+    // The top of the base now meets its right side twice: in front of the wall and behind it.
+    const two = await buildProgram(engine, part('f = fillet(edge(b.top, b.side(o_right)), radius: 1 mm)\n'));
+    expect(two.report.ok).toBe(false);
+    expect(two.report.diagnostics[0]!.message).toMatch(/matches 2, and one is needed/);
+  });
 });

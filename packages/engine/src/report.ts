@@ -39,14 +39,15 @@ const n = (x: number, digits = 2): string => String(Number(x.toFixed(digits)) + 
 
 /** A face as a program names it, or null when its name is not a short one. */
 function faceName(key: string): string | null {
-  const m = /^([^/(#]+)\/(cap|lat):([^/#]+)$/.exec(key);
+  // The pieces of a face that was cut in two share its name: a program cannot name one piece.
+  const m = /^([^/(#]+)\/(cap|lat):([^/#]+)$/.exec(key.replace(/~\d+/g, ''));
   if (!m) return null;
   return m[2] === 'cap' ? `${quoteName(m[1]!)}.${m[3]}` : `${quoteName(m[1]!)}.side(${quoteName(m[3]!)})`;
 }
 
 /** The faces of a body as a program names them, for "it has these faces" hints. */
 function faceNames(shape: TrackedShape): string[] {
-  return shape.items.flatMap((i) => (i.kind === 'face' ? (faceName(i.key) ?? []) : []));
+  return [...new Set(shape.items.flatMap((i) => (i.kind === 'face' ? (faceName(i.key) ?? []) : [])))];
 }
 
 /** A stored reference in the words of a program. */
@@ -62,7 +63,7 @@ function edgeHint(shape: TrackedShape, ref: string): string | undefined {
   if (pair.length !== 2) return undefined;
   const meets = new Map<string, Set<string>>();
   for (const i of shape.items) {
-    const [a, b, more] = i.kind === 'edge' ? i.key.replace(/[~#].*$/, '').split('&') : [];
+    const [a, b, more] = i.kind === 'edge' ? i.key.replace(/~\d+/g, '').replace(/#.*$/, '').split('&') : [];
     if (a === undefined || b === undefined || more !== undefined) continue;
     for (const [x, y] of [[a, b], [b, a]] as const) {
       const other = faceName(y);

@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-23 19:25
+Updated: 2026-12-23 21:15
 
 ## Decisions
 
@@ -40,6 +40,9 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-23 21:15 | Qwen4 35B in 2-bit is the default local model, as you decided, because it won: 74% on three benchmark tasks against 18% for Qwen3.5 9B, and 100% on a drawing against 17%. One try each. It is still unreliable at the L-shaped wall bracket (47%, then 0% twice). Gemma 4 E4B got two of four very simple parts right. No more models are tested |
+| 2026-12-23 21:10 | The app guards the memory: Qwen4 needs 9.5 GB free to start, and is stopped when the computer is nearly out of memory |
+| 2026-12-23 21:05 | Help for local models, found by reading what they did: they are told which part is open; errors say that a hole is there already, which faces really meet, which step is below the ground, and which number lacks its unit; old steps are left out instead of being replaced by a placeholder; going back and forth between two wrong versions is noticed. An edge of a face that was cut in two is found now, for everybody |
 | 2026-12-23 19:25 | All of today's work is in the app and pushed to GitHub: the Claude Code connection, print check, GLB and OBJ export, sweeps along edges, the user guide, the licences page, the Workshop style and the benchmark |
 | 2026-12-23 19:15 | Qwen3.5 9B is the default local model for now, as you decided. Models are tested on very simple parts first, in this order: Qwen3.5 9B, Qwen4 35B in 2-bit, Gemma 4 E4B |
 | 2026-12-23 18:45 | Fixed after the full browser run: tool windows in the Workshop style are as compact as before; a constraint badge no longer covers a sketch corner; where two bodies are level, a click takes the smaller one; the plan and benchmark pages no longer scroll sideways |
