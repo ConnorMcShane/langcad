@@ -8,7 +8,7 @@ import type { AssistantClient, TurnBody } from '../client/assistant-client';
 import type { AssistantCad } from '../cad/assistant-cad';
 import { createConversationStore } from './conversation-store';
 
-const MODEL = { id: 'qwen3.5-9b', displayName: 'Qwen', capabilitySource: 'config', capabilities: { imageInput: false, tools: true } } as unknown as LLMModel;
+const MODEL = { id: 'qwen4-35b', displayName: 'Qwen', capabilitySource: 'config', capabilities: { imageInput: false, tools: true } } as unknown as LLMModel;
 const GOOD = 'model("Plate")\nparam w = 20 mm\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (w, 10))\n}\nplate = extrude(s, distance: 5 mm)\n';
 const BAD = GOOD.replace('distance: 5 mm', 'distance: thick');
 
@@ -25,7 +25,7 @@ function setup(turns: Turn[], hooks: { onTurn?: (n: number) => void; open?: stri
   const applied: string[] = [];
   let revision = 1;
   const cad: AssistantCad = {
-    tools: () => CadWorkbench.tools(),
+    tools: (o) => CadWorkbench.tools(o),
     open: () => new CadWorkbench({ build, source: () => hooks.open ?? '' }),
     revision: () => revision,
     async apply(source) {
@@ -149,6 +149,9 @@ describe('design loop', () => {
     const sent = JSON.stringify(t.bodies[0]!.messages);
     expect(sent).toContain('A part is open in the app');
     expect(sent).toContain('param w = 20 mm');
+    // It cannot read pictures, so it is not offered the tool that shows them.
+    expect(JSON.stringify(t.bodies[0]!.tools)).toContain('edit_model');
+    expect(JSON.stringify(t.bodies[0]!.tools)).not.toContain('view_model');
     // The conversation on the screen keeps the user's own words only.
     expect(JSON.stringify(t.store.getState().messages)).not.toContain('A part is open');
   });

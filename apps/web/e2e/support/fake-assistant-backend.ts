@@ -31,7 +31,7 @@ type LocalState =
   | { status: 'failed'; modelId: string; reason: string };
 
 const MODELS = [
-  { id: 'qwen3.5-9b', displayName: 'Qwen3.5 9B (local, default)', capabilities: caps(true), hasVision: true },
+  { id: 'qwen4-35b', displayName: 'Qwen4 35B (local, default)', capabilities: caps(true), hasVision: true },
   { id: 'qwen3.5-4b', displayName: 'Qwen3.5 4B (local)', capabilities: caps(false), hasVision: false },
 ];
 

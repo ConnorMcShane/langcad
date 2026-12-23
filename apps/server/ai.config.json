@@ -19,6 +19,16 @@
     "startupTimeoutSec": 180,
     "models": [
       {
+        "id": "qwen4-35b",
+        "displayName": "Qwen4 35B (local, default)",
+        "dir": "~/models/qwen4-35B-A3B",
+        "model": "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+        "mmproj": "mmproj-F16.gguf",
+        "memoryGiB": 9.5,
+        "args": ["--cache-ram", "0", "-fitt", "1200", "--no-mmproj-offload"],
+        "capabilities": { "tools": true, "parallelToolCalls": false, "imageInput": true, "reasoningBlocks": true, "structuredOutput": "grammar" }
+      },
+      {
         "id": "gemma-4-e4b",
         "displayName": "Gemma 4 E4B (local)",
         "dir": "~/models/gemma-4-E4B",
@@ -28,7 +38,7 @@
       },
       {
         "id": "qwen3.5-9b",
-        "displayName": "Qwen3.5 9B (local, default)",
+        "displayName": "Qwen3.5 9B (local, smaller)",
         "dir": "~/models/qwen3.5-9B",
         "model": "Qwen3.5-9B-Q4_K_M.gguf",
         "args": ["--spec-type", "ngram-mod"],

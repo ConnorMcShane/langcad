@@ -63,6 +63,8 @@ Implemented the isolated plate-with-two-holes prototype in `packages/geometry-ir
 
 **Decision of the user, 2026-12-17:** yes to both open questions: (1) finish the joined-faces repair (provenance.ts, face-plane.ts), (2) additive new kinds in the stored format: Split, Delete part, Sweep, Loft, Helix, Thread, Import, and extrude up to a plane. Nobody uses the app yet and the user tests only when all features are done: features first, large joint merges, little polish.
 
+**Decision of the user, 2026-12-23:** Qwen4 35B in 2-bit is the default local model, because it won the benchmark comparison. This replaces the next line.
+
 **Decision of the user, 2026-12-17, late:** Gemma 4 E4B stays the default local model (already `DEFAULT_LOCAL_MODEL` in apps/web/src/assistant/domain/config.ts). Qwen 4B and 9B stay as choices in the picker.
 
 **Decision of the user, 2026-12-17, evening:** yes to additive new kinds in the stored format for the remaining tools: move/rotate/scale, rib, draft, thicken, ellipse, spline, text, copying part edges into a sketch, DXF and SVG import, design variants, surface tools. Same rule as ADR-014: additions only, older projects still open. Next free slot: P8-00, one short contract mission that defines all of them, then fan out. The user also allowed the replay tests for the edit-*.sse fixtures in the three adapter tests of apps/server/test (additions only, fake keys, no network); P6-04 adds them.

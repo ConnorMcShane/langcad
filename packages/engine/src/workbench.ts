@@ -100,8 +100,9 @@ export class CadWorkbench {
     this.source = options.source();
   }
 
-  static tools(): readonly ToolDef[] {
-    return TOOLS;
+  /** Without `images`, the tool that only shows pictures is left out: a model that cannot see would still call it. */
+  static tools(options: { readonly images?: boolean } = {}): readonly ToolDef[] {
+    return options.images === false ? TOOLS.filter((t) => t.name !== 'view_model') : TOOLS;
   }
 
   /** The last program the model wrote, or null when it wrote none. */

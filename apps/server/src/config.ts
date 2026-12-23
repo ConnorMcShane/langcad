@@ -12,6 +12,8 @@ export interface LlamaModelConfig {
   dir: string;
   model: string;
   mmproj?: string;
+  /** Memory it needs while it runs. It does not start with less than this free, so that it cannot bring the computer to a halt. */
+  memoryGiB?: number;
   /** More start arguments for llama-server, for this model only. */
   args?: string[];
   capabilities: {
@@ -137,6 +139,10 @@ function parseLlamaModel(v: unknown, path: string): LlamaModelConfig {
     },
   };
   if (m.mmproj !== undefined) out.mmproj = safeFileName(m.mmproj, `${path}.mmproj`);
+  if (m.memoryGiB !== undefined) {
+    if (typeof m.memoryGiB !== 'number' || !(m.memoryGiB > 0 && m.memoryGiB < 1024)) throw new ConfigError(`${path}.memoryGiB must be a number of GiB above zero`);
+    out.memoryGiB = m.memoryGiB;
+  }
   if (m.args !== undefined) {
     out.args = arr(m.args, `${path}.args`).map((a, i) => str(a, `${path}.args[${i}]`));
     // The address, the port and the key are never a matter of the model.

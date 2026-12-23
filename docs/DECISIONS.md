@@ -58,7 +58,8 @@ The language describes stable geometric constructions and operations, parameters
 
 **Consequences:**
 - llama.cpp cannot combine a JSON schema with tools, so plans are submitted through a `submit_plan` tool.
-- Recommended local model: Gemma 4 E4B, pending the P0-11b benchmark against Qwen3.5 9B and 4B. All three are in `~/models`.
+- Default local model since 2026-12-23: Qwen4 35B in 2-bit, the choice of the user after a test on this Mac (16 GB): 74% on three benchmark tasks, against 18% for Qwen3.5 9B. It needs 9.5 GB of free memory. The backend does not start it with less, and stops it when memory is nearly gone. Qwen3.5 9B is the smaller choice.
+- Earlier: Gemma 4 E4B, pending the P0-11b benchmark against Qwen3.5 9B and 4B. All three are in `~/models`.
 - llama.cpp is the official release build b13269, at `~/models/llama.cpp/llama-server`. Homebrew cannot install it on macOS 14.
 - First check on 2026-12-14: Gemma turned "Make the wall thickness 3mm" into the correct `modify_parameter` call at 25 tokens per second, with other agents running.
 

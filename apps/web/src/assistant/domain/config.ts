@@ -9,8 +9,8 @@ export const DEFAULT_BACKEND_URL = 'http://127.0.0.1:5174';
 
 /** Local models run on this Mac. Chosen first, and the default for a new conversation. */
 export const LOCAL_PROVIDER: ProviderChoice = 'llamacpp';
-export const DEFAULT_LOCAL_MODEL = 'qwen3.5-9b';
-export const DEFAULT_LOCAL_MODEL_NAME = 'Qwen3.5 9B';
+export const DEFAULT_LOCAL_MODEL = 'qwen4-35b';
+export const DEFAULT_LOCAL_MODEL_NAME = 'Qwen4 35B';
 
 export const CLOUD_PROVIDERS: readonly ProviderChoice[] = ['anthropic', 'openai'];
 

@@ -1,4 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { toMemory } from '../src/llama/memory.js';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -424,5 +425,34 @@ describe('llama manager: flags and preflight', () => {
     const env = await setup();
     rmSync(join(env.dir, 'models', 'mmproj-gemma.gguf'));
     expect(preflight(env.config, env.config.models[0] as (typeof env.config.models)[number])).toContain('Projector file not found');
+  });
+});
+
+describe('llama manager: memory', () => {
+  const big = (env: Env, memoryGiB: number): Env => ({ ...env, config: { ...env.config, models: env.config.models.map((m) => ({ ...m, displayName: 'Big (local)', memoryGiB })) } });
+
+  it('does not start a model that needs more memory than is free, and says what to do', async () => {
+    const pids: number[] = [];
+    const m = manager(big(await setup(), 9.5), { memoryFn: async () => ({ freeGiB: 4, critical: false }) }, pids);
+    expect(await m.start('gemma-4-e4b')).toEqual({ status: 'failed', modelId: 'gemma-4-e4b', reason: 'Big needs 9.5 GB of free memory, and 4.0 GB is free now. Close other apps and try again, or choose a smaller model.' });
+    expect(pids).toEqual([]);
+  });
+
+  it('stops a running model when memory is nearly gone, but not for one short peak', async () => {
+    const pids: number[] = [];
+    const readings = [true, false, false, true, true];
+    const m = manager(big(await setup(), 1), { guardMs: 300, memoryFn: async () => ({ freeGiB: 8, critical: m.status().status === 'ready' && (readings.shift() ?? false) }) }, pids);
+    expect((await m.start('gemma-4-e4b')).status).toBe('ready');
+    expect(await waitDead(pids[0]!)).toBe(true);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(readings).toEqual([]);
+    expect(m.status()).toMatchObject({ status: 'failed', reason: expect.stringMatching(/^Big was stopped, because the computer was nearly out of memory/) });
+  });
+
+  it('reads what macOS reports', () => {
+    expect(toMemory('75\n1\n', 16 * 1024 ** 3)).toEqual({ freeGiB: 12, critical: false });
+    expect(toMemory('4\n2\n', 16 * 1024 ** 3)?.critical).toBe(true);
+    expect(toMemory('30\n4\n', 16 * 1024 ** 3)?.critical).toBe(true);
+    expect(toMemory('nonsense', 1)).toBeUndefined();
   });
 });

@@ -1,0 +1,128 @@
+{
+ "schema": 1,
+ "id": "2026-12-23-19-23-40-qwen3.5-9b",
+ "startedAt": "2026-12-23T19:23:40.001Z",
+ "finishedAt": "2026-12-23T19:33:55.103Z",
+ "note": "Quick look: errors name the faces that meet",
+ "model": {
+  "key": "qwen3.5-9b",
+  "label": "Qwen3.5 9B",
+  "provider": "llama.cpp",
+  "resolved": "Qwen3.5-9B-Q4_K_M.gguf",
+  "where": "local",
+  "images": true
+ },
+ "config": {
+  "service": "llama.cpp on this computer",
+  "model": "Qwen3.5-9B-Q4_K_M.gguf",
+  "context": "16384 tokens",
+  "longest reply": "4096 tokens",
+  "thinking": "off",
+  "temperature": "0",
+  "tools": "the five CAD tools",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "1.0",
+  "language": "1.1",
+  "guide": "b8437a205fa2",
+  "app": "0.1.0",
+  "commit": "d15e1b3",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.35714285714285715,
+  "byCategory": {
+   "text": {
+    "score": 0,
+    "taken": 1,
+    "total": 1,
+    "passed": 0,
+    "completed": 0
+   },
+   "edit": {
+    "score": 0.7142857142857143,
+    "taken": 1,
+    "total": 1,
+    "passed": 0,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 0.35714285714285715,
+   "taken": 2,
+   "total": 2,
+   "passed": 0,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 0.35714285714285715,
+   "taken": 2,
+   "total": 2,
+   "passed": 0,
+   "completed": 1
+  },
+  "ms": 613196,
+  "usage": {
+   "input": 35017,
+   "cached": 0,
+   "output": 3404
+  },
+  "failures": {
+   "stuck": 1,
+   "neverBuilt": 1,
+   "holes": 1,
+   "parametric": 1,
+   "falseClaim": 1
+  },
+  "errors": {
+   "UNKNOWN_NAME": 3,
+   "UNKNOWN_SETTING": 1,
+   "UNIT_MISMATCH": 4
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "text-1-wall-bracket",
+   "title": "L-shaped wall bracket",
+   "category": "text",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "b86901d9759a",
+   "status": "failed",
+   "score": 0,
+   "completed": false,
+   "ms": 516479,
+   "builds": 8,
+   "failures": [
+    "stuck",
+    "neverBuilt"
+   ],
+   "picture": null
+  },
+  {
+   "taskId": "edit-1-bigger-motor",
+   "title": "Motor stand for a bigger motor",
+   "category": "edit",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "e1ab651a7678",
+   "status": "partial",
+   "score": 0.7142857142857143,
+   "completed": true,
+   "ms": 96717,
+   "builds": 1,
+   "failures": [
+    "holes",
+    "parametric",
+    "falseClaim"
+   ],
+   "picture": "edit-1-bigger-motor.png"
+  }
+ ]
+}

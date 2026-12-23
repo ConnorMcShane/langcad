@@ -78,7 +78,7 @@
   },
   {
     "id": "gemma-4-e4b",
-    "name": "Gemma 4 E4B-it (model weights, the default local model)",
+    "name": "Gemma 4 E4B-it (model weights, an optional local model)",
     "version": "gemma-4-E4B-it",
     "licence": "Apache-2.0",
     "shipped": false,
@@ -86,6 +86,17 @@
     "notice": "Licence as recorded in docs/RESEARCH/LICENCE_AUDIT.md. The model card was not re-checked for this notice.",
     "files": [{ "label": "Apache License 2.0 (verbatim copy of the standard text)", "path": "scripts/third-party/texts/Apache-2.0.txt" }],
     "sources": ["https://huggingface.co/google/gemma-4-E4B-it"]
+  },
+  {
+    "id": "qwen4",
+    "name": "Qwen4 35B-A3B (model weights, 2-bit by Unsloth, the default local model)",
+    "version": "Qwen4-35B-A3B",
+    "licence": "Apache-2.0",
+    "shipped": false,
+    "where": "Not in the app. The user downloads the weights.",
+    "notice": "Licence as stated on the model page of the 2-bit version, read on 2026-12-23.",
+    "files": [{ "label": "Apache License 2.0 (verbatim copy of the standard text)", "path": "scripts/third-party/texts/Apache-2.0.txt" }],
+    "sources": ["https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF", "https://huggingface.co/Qwen/Qwen4-35B-A3B"]
   },
   {
     "id": "qwen3.5",

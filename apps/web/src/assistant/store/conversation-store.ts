@@ -257,7 +257,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
         const ends: Awaited<ReturnType<AssistantClient['streamTurn']>>[] = [];
         const caps = before.modelsByProvider[before.provider]?.find((m) => m.id === before.model)?.capabilities;
         const cad = caps?.tools ? deps.cad : undefined;
-        const tools = cad?.tools() ?? [];
+        const tools = cad?.tools({ images: imageCapable(before) !== false }) ?? [];
         const local = !isCloud(before.provider);
         const revision = cad?.revision() ?? 0;
         let bench: CadWorkbench | undefined;

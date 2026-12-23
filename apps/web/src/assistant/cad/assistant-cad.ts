@@ -6,7 +6,7 @@ import type { ToolDef } from '@cad/ai';
 import type { ModellingController } from '../../modelling/modelling-controller';
 
 export interface AssistantCad {
-  tools(): readonly ToolDef[];
+  tools(options?: { readonly images?: boolean }): readonly ToolDef[];
   /** A fresh bench on the model as it is now, for one task. */
   open(options?: { readonly maxBuilds?: number }): CadWorkbench;
   /** Rises with every change of the open model. */
@@ -16,7 +16,7 @@ export interface AssistantCad {
 
 export function createAssistantCad(modelling: ModellingController, build: (source: string) => Promise<Built>): AssistantCad {
   return {
-    tools: () => CadWorkbench.tools(),
+    tools: (options) => CadWorkbench.tools(options),
     open: (options) => new CadWorkbench({ build, source: () => modelling.programSource(), ...options }),
     revision: () => modelling.getState().revision,
     async apply(source, label) {

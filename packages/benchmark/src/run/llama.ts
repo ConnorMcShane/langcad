@@ -101,7 +101,7 @@ export class LlamaRunner implements ModelRunner {
           model: this.model.id,
           system: input.system,
           messages,
-          tools: [...CadWorkbench.tools()],
+          tools: [...CadWorkbench.tools({ images: this.info.images })],
           maxOutputTokens: OUTPUT_TOKENS,
           thinking: 'off',
           signal: input.signal,

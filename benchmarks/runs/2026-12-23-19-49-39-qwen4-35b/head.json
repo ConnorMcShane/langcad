@@ -1,0 +1,139 @@
+{
+ "schema": 1,
+ "id": "2026-12-23-19-49-39-qwen4-35b",
+ "startedAt": "2026-12-23T19:49:39.723Z",
+ "finishedAt": "2026-12-23T19:58:24.487Z",
+ "note": "Quick look: Qwen4 35B in 2-bit",
+ "model": {
+  "key": "qwen4-35b",
+  "label": "Qwen4 35B, 2-bit",
+  "provider": "llama.cpp",
+  "resolved": "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "where": "local",
+  "images": false
+ },
+ "config": {
+  "service": "llama.cpp on this computer",
+  "model": "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "context": "16384 tokens",
+  "longest reply": "4096 tokens",
+  "thinking": "off",
+  "temperature": "0",
+  "tools": "the five CAD tools",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "1.0",
+  "language": "1.1",
+  "guide": "03e7a4b37ec9",
+  "app": "0.1.0",
+  "commit": "53a0990",
+  "dirty": true
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.7368421052631579,
+  "byCategory": {
+   "text": {
+    "score": 0.47368421052631576,
+    "taken": 1,
+    "total": 1,
+    "passed": 0,
+    "completed": 1
+   },
+   "edit": {
+    "score": 1,
+    "taken": 2,
+    "total": 2,
+    "passed": 2,
+    "completed": 2
+   }
+  },
+  "open": {
+   "score": 0.8245614035087719,
+   "taken": 3,
+   "total": 3,
+   "passed": 2,
+   "completed": 3
+  },
+  "heldOut": null,
+  "all": {
+   "score": 0.8245614035087719,
+   "taken": 3,
+   "total": 3,
+   "passed": 2,
+   "completed": 3
+  },
+  "ms": 518936,
+  "usage": {
+   "input": 20013,
+   "cached": 0,
+   "output": 3136
+  },
+  "failures": {
+   "shape": 1,
+   "holes": 1,
+   "parametric": 1,
+   "falseClaim": 1
+  },
+  "errors": {
+   "UNKNOWN_NAME": 3,
+   "KERNEL_FAILED": 2
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "text-1-wall-bracket",
+   "title": "L-shaped wall bracket",
+   "category": "text",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "b86901d9759a",
+   "status": "partial",
+   "score": 0.47368421052631576,
+   "completed": true,
+   "ms": 269647,
+   "builds": 6,
+   "failures": [
+    "shape",
+    "holes",
+    "parametric",
+    "falseClaim"
+   ],
+   "picture": "text-1-wall-bracket.png"
+  },
+  {
+   "taskId": "edit-1-bigger-motor",
+   "title": "Motor stand for a bigger motor",
+   "category": "edit",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "e1ab651a7678",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 107387,
+   "builds": 1,
+   "failures": [],
+   "picture": "edit-1-bigger-motor.png"
+  },
+  {
+   "taskId": "edit-2-box-features",
+   "title": "Add features to a controller box",
+   "category": "edit",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "6b4988161d00",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 141902,
+   "builds": 1,
+   "failures": [],
+   "picture": "edit-2-box-features.png"
+  }
+ ]
+}
