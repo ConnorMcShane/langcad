@@ -77,7 +77,7 @@ function Board() {
               <th className="is-num">Completed</th>
               <th className="is-num">Time</th>
               <th className="is-num">Tokens written</th>
-              <th>Since the last run</th>
+              <th>Change</th>
             </tr>
           </thead>
           <tbody>
@@ -111,7 +111,7 @@ function Board() {
             })}
           </tbody>
         </table>
-        <p className="b-soft">{`The latest whole run of each model on benchmark ${version}. Overall is the mean of the three categories. Passed means every check was right. Completed means the part builds.`}</p>
+        <p className="b-soft">{`The latest whole run of each model on benchmark ${version}. Overall is the mean of the three categories. Passed means every check was right. Completed means the part builds. Change is against the run before it.`}</p>
       </section>
       <Matrix runs={standings.map((s) => s.run)} />
     </>
