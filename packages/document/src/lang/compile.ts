@@ -731,6 +731,19 @@ export class Compiler {
     if (ORIGINS.includes(id) || ['X', 'Y', 'Z', 'true', 'false'].includes(id)) this.fail('RESERVED_NAME', `'${id}' already has a meaning`, span);
   }
 
+  /** A hole is drilled at points. A sketch of circles is cut out with an extrude, and the error says so. */
+  private drillsPoints(v: Extract<Value, { t: 'call' }>): void {
+    // With a diameter, the centres of the circles are the places.
+    if (v.args.some((x) => x.name?.name === 'diameter')) return;
+    const at = this.plain((v.args.find((x) => x.name?.name === 'at') ?? v.args.find((x) => !x.name))?.value ?? v);
+    const sk = at.t === 'ref' && at.path.length === 1 ? this.sketches.get(at.path[0]!.name) : undefined;
+    // The centre of a circle is a point too, but not one that was drawn to drill at.
+    const centres = new Set(sk?.entities.flatMap((e) => (e.kind === 'circle' || e.kind === 'arc' ? [e.center] : [])));
+    if (!sk || !sk.entities.some((e) => e.kind === 'circle') || sk.entities.some((e) => e.kind === 'point' && !centres.has(e.id))) return;
+    const name = (at as Extract<Value, { t: 'ref' }>).path[0]!.name;
+    this.fail('CIRCLES_NOT_POINTS', `'${name}' has circles, and a hole is drilled at points`, at.span, `To cut the circles out, write extrude(${name}, through: true, cut: BODY). For drilled holes, draw point((x, y)) in the sketch in place of each circle.`);
+  }
+
   /** Another word for a step, when it takes the same settings here. */
   private sameStep(op: string, v: Extract<Value, { t: 'call' }>): string {
     const same = SAME_STEP[op];
@@ -757,6 +770,7 @@ export class Compiler {
       this.fail('NOT_A_STEP', 'expected a step such as plate = extrude(base, distance: 5 mm)', st.span, v.t === 'list' || v.t === 'tuple' ? 'There are no lists of places. Draw the places as points in a sketch, or repeat a shape there with grid(...) or ring(...).' : undefined);
     }
     const op = this.sameStep(v.path.map((p) => p.name).join('.'), v);
+    if (op === 'hole') this.drillsPoints(v);
     const spec = v.path.length === 1 ? OP_BY_NAME.get(op) : undefined;
     const isStep = spec && !['shape', 'constraint', 'select'].includes(spec.group);
     if (!isStep) {
@@ -776,24 +790,28 @@ export class Compiler {
     }
     if (!st.name) this.fail('NAME_NEEDED', `give this ${op} a name`, { start: st.span.start, end: v.path[0]!.span.end }, `Such as my_${op} = ${op}(...). Later steps use the name.`);
     const id = st.name.name;
-    this.nameIsFree(id, st.name.span);
+    const known = this.bodies.get(id);
     if (op === 'union' || op === 'subtract' || op === 'common') {
       const bodies = b.rest('bodies').map((x) => this.body(x));
       if (bodies.length > 1 && new Set(bodies).size === 1) {
         // Joined already, with join: in an earlier step. Nothing is left to do, and the name still means that body.
-        if (op !== 'union') this.fail('SELF_BOOLEAN', `these are all the same body, '${bodies[0]}'`, v.span, `A step with join: or cut: changes the body it names and makes no new one. ${op === 'subtract' ? 'That cut is made already: remove this line.' : 'Remove this line.'}`);
-        this.warn('ALREADY_JOINED', `these are one body already, '${bodies[0]}': this step does nothing`, v.span, 'Remove this line. A step with join: adds to the body by itself.');
-        this.selections.set(id, { t: 'ref', path: [{ name: bodies[0]!, span: v.span }], span: v.span });
+        const cuts = op === 'subtract' && b.rest('bodies').slice(1).every((x) => x.t === 'ref' && this.features.some((f) => f.id === x.path[0]!.name && (f.kind === 'hole' || ('operation' in f && f.operation === 'cut'))));
+        if (op !== 'union' && !cuts) this.fail('SELF_BOOLEAN', `these are all the same body, '${bodies[0]}'`, v.span, `A step with join: or cut: changes the body it names and makes no new one. ${op === 'subtract' ? 'That cut is made already: remove this line.' : 'Remove this line.'}`);
+        if (cuts) this.warn('ALREADY_CUT', `this is cut out of '${bodies[0]}' already: this step does nothing`, v.span, 'Remove this line. A hole, or a step with cut:, cuts the body by itself.');
+        else this.warn('ALREADY_JOINED', `these are one body already, '${bodies[0]}': this step does nothing`, v.span, 'Remove this line. A step with join: adds to the body by itself.');
+        if (known !== bodies[0]) this.nameIsFree(id, st.name.span);
+        if (known !== bodies[0]) this.selections.set(id, { t: 'ref', path: [{ name: bodies[0]!, span: v.span }], span: v.span });
         this.names.push(st);
         return;
       }
     }
+    this.nameIsFree(id, st.name.span);
     const note = b.get('note');
     const base: StepBase = { id, name: st.title ?? titleOf(id), suppressed: b.flag('suppressed'), ...(note ? { comment: this.string(note) } : {}) };
     this.local = new Set(v.block?.flatMap((s) => (s.name ? [s.name.name] : [])));
     let f: Feature;
     try {
-      f = this.feature(op, base, b, v.block);
+      f = this.feature(op, base, b, v.block && inlineSizes(v.block));
     } finally {
       this.local = new Set();
     }
@@ -1188,6 +1206,28 @@ export function intoBody(features: readonly Feature[], sketchId: Id, operation: 
 export function onFace(features: readonly Feature[], sketchId: Id): boolean {
   const s = features.find((f) => f.id === sketchId);
   return s?.kind === 'sketch' && s.plane.kind === 'face';
+}
+
+/** A size with a name inside a sketch, `x = width / 2`, is put in where the name is used. It belongs to that sketch only. */
+function inlineSizes(block: readonly Statement[]): readonly Statement[] {
+  const sizes = new Map<string, string>();
+  const shapes = new Set(block.filter((s) => s.value.t === 'call').map((s) => s.name?.name));
+  const words = (text: string): string => text.replace(/(?<![\w.])[A-Za-z_]\w*(?![\w(])/g, (w) => sizes.get(w) ?? w);
+  const put = (v: Value): Value => {
+    if (v.t === 'list' || v.t === 'tuple') return { ...v, items: v.items.map(put) };
+    if (v.t === 'call') return { ...v, args: v.args.map((x) => ({ ...x, value: put(x.value) })) };
+    if (v.t === 'expr') return { ...v, text: words(v.text) };
+    const size = v.t === 'ref' && v.path.length === 1 ? sizes.get(v.path[0]!.name) : undefined;
+    return size === undefined ? v : { t: 'expr', text: size, span: v.span };
+  };
+  const out: Statement[] = [];
+  for (const st of block) {
+    const v = put(st.value);
+    const text = v.t === 'expr' ? v.text : v.t === 'ref' && v.path.length === 1 && !shapes.has(v.path[0]!.name) ? v.path[0]!.name : undefined;
+    if (st.name && text !== undefined && !shapes.has(st.name.name)) sizes.set(st.name.name, `(${text})`);
+    else out.push({ ...st, value: v });
+  }
+  return out;
 }
 
 export function compileProgram(source: string, options: CompileOptions = {}): Compiled {

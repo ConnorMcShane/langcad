@@ -92,13 +92,32 @@ describe('errors that say what to write', () => {
     expect(first('model("P")\nb = extrude(sketch(on: XY) {\n  c = circle(center: (0, 0), diameter: 4 mm)\n}, distance: 5 mm)\n')!.help).toMatch(/my_sketch = sketch/);
   });
 
+  it('a size inside a sketch is used where its name is written', () => {
+    const c = compileProgram('model("P")\nparam w = 40 mm\ns = sketch(on: XY) {\n  half = w / 2\n  x = half - 5 mm\n  c = circle(center: (x, -x + 1 mm), diameter: half)\n}\nb = extrude(s, distance: 5 mm)\n');
+    const plain = compileProgram('model("P")\nparam w = 40 mm\ns = sketch(on: XY) {\n  c = circle(center: (((w / 2) - 5 mm), -((w / 2) - 5 mm) + 1 mm), diameter: (w / 2))\n}\nb = extrude(s, distance: 5 mm)\n');
+    expect(c.diagnostics).toEqual([]);
+    expect(c.document.features).toEqual(plain.document.features);
+  });
+
+  it('a hole at a sketch of circles is told to extrude them', () => {
+    const e = first(`${inSketch('r = rect(center: (0, 0), size: (20, 10))')}m = sketch(on: b.top) {\n  c = circle(center: (0, 0), diameter: 4 mm)\n}\nh = hole(m, through: true)\n`);
+    expect(e).toMatchObject({ code: 'CIRCLES_NOT_POINTS' });
+    expect(e!.help).toMatch(/extrude\(m, through: true, cut: BODY\)/);
+    expect(compileProgram(`${inSketch('r = rect(center: (0, 0), size: (20, 10))')}m = sketch(on: b.top) {\n  c = circle(center: (0, 0), diameter: 4 mm)\n}\nh = hole(m, diameter: 4 mm, through: true)\n`).diagnostics).toEqual([]);
+  });
+
+  it('subtracting a hole that is cut already is a warning, also under the old name', () => {
+    const c = compileProgram(`${inSketch('r = rect(center: (0, 0), size: (20, 10))')}m = sketch(on: b.top) {\n  p = point((0, 0))\n}\nh = hole(m, diameter: 3 mm, through: true)\nb = subtract(b, h)\npart = subtract(b, h)\nf = fillet(edges(part, parallel: Z), radius: 1 mm)\n`);
+    expect(c.ok).toBe(true);
+    expect(c.diagnostics.map((d) => d.code)).toEqual(['ALREADY_CUT', 'ALREADY_CUT']);
+  });
+
   it('a pattern of a point is told about ring and grid', () => {
     expect(first(`${inSketch('r = rect(center: (0, 0), size: (20, 10))')}p = circular_pattern(of: point((5, 0)), about: Z, count: 4)\n`)!.help).toMatch(/ring\(point\(\)/);
   });
 
-  it('a place or a sum on a line of its own in a sketch is told where to go', () => {
+  it('a place on a line of its own in a sketch is told where to go', () => {
     expect(first(inSketch('p1 = (3, 4)'))!.help).toMatch(/p1 = point\(\(x, y\)\)/);
-    expect(first(inSketch('half = 10 mm / 2'))!.help).toMatch(/as a param/);
   });
 
   it('edges and edge are told apart', () => {
