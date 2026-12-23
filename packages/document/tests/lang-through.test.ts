@@ -60,3 +60,21 @@ describe('copies', () => {
     expect(vents('slot(center: (5, 0), size: (20, 3))').diagnostics[0]).toMatchObject({ code: 'BAD_COPY' });
   });
 });
+
+describe('expect', () => {
+  const source = 'model("P")\nparam w = 20 mm\nexpect(size: (w, 10, 9))   # as asked\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (w, 10))\n}\nb = extrude(s, distance: 9 mm)\nexpect(hole: 3 mm, at: (w / 4, 0, 0))\n';
+  it('makes no step, reads params, and stays in the text when the app changes the part', () => {
+    const c = compileProgram(source);
+    expect(c.diagnostics).toEqual([]);
+    expect(c.expected).toMatchObject([{ size: [20, 10, 9] }, { hole: 3, at: [5, 0, 0] }]);
+    expect(c.document.features.map((f) => f.id)).toEqual(['s', 'b']);
+    const doc = { ...c.document, features: c.document.features.map((f) => (f.kind === 'extrude' ? { ...f, name: 'Block' } : f)) };
+    const text = reconcile(source, doc);
+    expect(text).toContain('expect(size: (w, 10, 9))   # as asked');
+    expect(text).toContain('expect(hole: 3 mm, at: (w / 4, 0, 0))');
+    expect(text).toContain('Block');
+  });
+  it('is an error when it says too little', () => {
+    expect(compileProgram('model("P")\nexpect(hole: 3 mm)\n').diagnostics[0]).toMatchObject({ code: 'BAD_EXPECT' });
+  });
+});

@@ -403,3 +403,40 @@ describe('faces named by the way they look', () => {
     }
   });
 });
+
+describe('where things are, and what the program expects', () => {
+  const bracket = (at: string, more = '') => `model("P")\ns = sketch(on: XY) {\n  o = rect(center: (0, 0), size: (40, 30))\n}\nb = extrude(s, distance: 4 mm)\nw = sketch(on: XZ) {\n  o = rect(center: (0, 10), size: (40, 20))\n}\nv = extrude(w, distance: 3 mm, flip: true, join: b)\nhs = sketch(on: b.up) {\n  p = point(${at})\n}\nh = hole(hs, diameter: 5 mm, through: true)\n${more}`;
+
+  it('says in words that a wall does not stand at the edge', async () => {
+    const { report } = await buildProgram(engine, bracket('(0, -10)'));
+    const wall = report.places.find((p) => p.id === 'v')!;
+    expect(wall.text).toMatch(/the whole way from left to right; 15 mm from the front edge and 12 mm from the back edge/);
+    expect(formatReport('', report)).toMatch(/WHERE THINGS ARE[\s\S]*- h, drilled: .*centred left to right/);
+  });
+
+  it('names what stands in the way of a fillet that fails, with either form of edge', async () => {
+    for (const edge of ['edge(b.up, v.front)', 'edge(b, b.up, v.front)']) {
+      const { report } = await buildProgram(engine, bracket('(0, -5)', `f = fillet(${edge}, radius: 6 mm)\n`));
+      expect(report.diagnostics[0]!.hint).toMatch(/nearest other thing is 'h', 2\.5 mm from this edge/);
+    }
+    expect((await buildProgram(engine, bracket('(0, -10)', 'f = fillet(edge(b, b.up, v.front), radius: 2 mm)\n'))).report.ok).toBe(true);
+  });
+
+  it('compares the finished part with the expect lines', async () => {
+    const good = await buildProgram(engine, bracket('(0, -10)', 'expect(size: (40, 30, 20))\nexpect(hole: 5 mm, at: (0, -10, 0))\n'));
+    expect(good.report.diagnostics).toEqual([]);
+    expect(good.report.expected).toEqual({ met: 2, of: 2 });
+    const off = await buildProgram(engine, bracket('(0, -10)', 'expect(size: (40, 30, 25))\nexpect(hole: 5 mm, at: (0, -9, 0))\nexpect(hole: 6 mm, at: (0, -10, 0))\n'));
+    expect(off.report.ok).toBe(true);
+    expect(off.report.diagnostics.map((d) => d.message)).toEqual([
+      'the part should be (40, 30, 25) mm, and it is (40, 30, 20) mm',
+      'there should be a hole of 5 mm at (0, -9, 0), and the nearest one of that size is along Z at (0, -10, 2)',
+      'there should be a hole of 6 mm at (0, -10, 0), and the one there is 5 mm',
+    ]);
+  });
+
+  it('counts the first shape of a pattern with its copies', async () => {
+    const { report } = await buildProgram(engine, 'model("P")\ns = sketch(on: XY) {\n  o = rect(center: (0, 0), size: (40, 20))\n}\nb = extrude(s, distance: 2 mm)\nt = sketch(on: XY) {\n  c = circle(center: (-8, 0), diameter: 2 mm)\n}\nc = extrude(t, distance: 2 mm, cut: b)\ncs = linear_pattern(c, along: X, count: 3, spacing: 8 mm)\n');
+    expect(report.places.find((p) => p.id === 'cs')).toMatchObject({ what: 'copies, together with c', text: expect.stringMatching(/x -9 to 9.*centred left to right/) });
+  });
+});

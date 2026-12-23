@@ -2,7 +2,7 @@
 // all from the compiler, the solver and the kernel: every error at its place in the text, then sizes, volumes, holes and printing
 // checks. No model decides here whether a part is valid.
 
-import { positionOf, quoteName, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
+import { positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
 
 export interface BodyFacts3D {
   readonly id: string;
@@ -33,6 +33,10 @@ export interface BuildReport {
   readonly steps: readonly { readonly id: string; readonly kind: string; readonly state: FeatureState['state'] | 'notCompiled' }[];
   readonly bodies: readonly BodyFacts3D[];
   readonly print: readonly PrintCheck[];
+  /** Where each step that adds or removes material ended up. */
+  readonly places: readonly { readonly id: string; readonly what: string; readonly text: string }[];
+  /** How many of the program's own expectations the part meets. */
+  readonly expected: { readonly met: number; readonly of: number };
 }
 
 const n = (x: number, digits = 2): string => String(Number(x.toFixed(digits)) + 0);
@@ -232,6 +236,120 @@ export function printChecks(bodies: readonly BodyFacts3D[], meshes: ReadonlyMap<
   return out;
 }
 
+const DOES: Readonly<Record<string, string>> = { join: 'added', cut: 'cut away', intersect: 'kept in common' };
+/** Two lengths closer than this are the same place for a reader. */
+const SAME = 0.02;
+
+/**
+ * Where a step's faces lie in the finished part, in words. A list of coordinates alone is read over: a wall that should stand at the
+ * back edge and stands in the middle must say so.
+ */
+function placesOf(doc: ModelDocument, result: RegenResult, meshes: ReadonlyMap<string, TessellatedBody>): BuildReport['places'] {
+  const out: { id: string; what: string; text: string }[] = [];
+  for (const [bodyId, mesh] of meshes) {
+    const body = result.bodies.get(bodyId);
+    if (!body) continue;
+    const owner = new Map(body.tracked.items.flatMap((i) => (i.kind === 'face' ? [[i.index, i.createdBy] as const] : [])));
+    const boxes = new Map<string, { min: number[]; max: number[] }>();
+    for (const f of mesh.faces) {
+      const by = owner.get(f.index);
+      if (by === undefined) continue;
+      const box = boxes.get(by) ?? { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+      for (let i = 0; i < f.positions.length; i++) {
+        const k = i % 3;
+        box.min[k] = Math.min(box.min[k]!, f.positions[i]!);
+        box.max[k] = Math.max(box.max[k]!, f.positions[i]!);
+      }
+      boxes.set(by, box);
+    }
+    for (const f of doc.features) {
+      const copied = /pattern|mirror/i.test(f.kind);
+      // The copies and the shape they were made from are one group for a reader.
+      const from = copied ? doc.features.filter((x) => x.id !== f.id && x.id !== bodyId && boxes.has(x.id) && JSON.stringify(f).includes(`"${x.id}"`)) : [];
+      const own = boxes.get(f.id);
+      const all = own ? [own, ...from.map((x) => boxes.get(x.id)!)] : [];
+      const box = own && { min: [0, 1, 2].map((k) => Math.min(...all.map((b) => b.min[k]!))), max: [0, 1, 2].map((k) => Math.max(...all.map((b) => b.max[k]!))) };
+      if (!box || f.id === bodyId || ['fillet', 'chamfer', 'shell', 'draft'].includes(f.kind)) continue;
+      const what = 'operation' in f ? DOES[f.operation as string] : f.kind === 'hole' ? 'drilled' : copied ? (from.length > 0 ? `copies, together with ${from.map((x) => x.id).join(', ')}` : 'copies') : undefined;
+      if (what === undefined) continue;
+      const [min, max] = [body.bounds.min, body.bounds.max];
+      const along = (k: 0 | 1, low: string, high: string, middle: string): string => {
+        const [a, b] = [box.min[k]! - min[k]!, max[k]! - box.max[k]!];
+        if (Math.abs(a - b) < SAME) return Math.abs(a) < SAME ? `the whole way from ${low} to ${high}` : middle;
+        const edge = (d: number, side: string): string => (Math.abs(d) < SAME ? `at the ${side} edge` : `${n(d)} mm from the ${side} edge`);
+        return `${edge(a, low)} and ${edge(b, high)}`;
+      };
+      const range = (['x', 'y', 'z'] as const).map((w, k) => `${w} ${n(box.min[k]!)} to ${n(box.max[k]!)}`).join(', ');
+      out.push({ id: f.id, what, text: `${range}: ${along(0, 'left', 'right', 'centred left to right')}; ${along(1, 'front', 'back', 'centred front to back')}` });
+    }
+  }
+  return out;
+}
+
+/** The expectations of the program that the finished part does not meet, as warnings at their lines. */
+function unmet(compiled: Compiled, bodies: readonly BodyFacts3D[]): Diag[] {
+  const shown = bodies.filter((b) => b.visible);
+  if (shown.length === 0) return [];
+  const list = (p: readonly number[]): string => `(${p.map((x) => n(x)).join(', ')})`;
+  return compiled.expected.flatMap((e): Diag[] => {
+    const differs = (message: string): Diag[] => [{ severity: 'warning', code: 'EXPECT', message, span: e.span, hint: 'Change the step that makes it. Change this line only when it does not say what was asked for.' }];
+    if (e.size) {
+      const size = [0, 1, 2].map((k) => Math.max(...shown.map((b) => b.max[k]!)) - Math.min(...shown.map((b) => b.min[k]!)));
+      return size.every((x, k) => Math.abs(x - e.size![k]!) < SAME) ? [] : differs(`the part should be ${list(e.size)} mm, and it is ${list(size)} mm`);
+    }
+    if (e.hole === undefined || !e.at) return [];
+    const near = shown.flatMap((b) => b.round).flatMap((r) =>
+      r.at.map((p) => {
+        const skip = AXES.find(([a]) => a === r.along)?.[1];
+        return { diameter: r.diameter, along: r.along, p, away: Math.hypot(...[0, 1, 2].map((k) => (k === skip ? 0 : p[k]! - e.at![k]!))) };
+      }),
+    );
+    if (near.some((r) => Math.abs(r.diameter - e.hole!) < SAME && r.away < SAME)) return [];
+    const same = near.filter((r) => Math.abs(r.diameter - e.hole!) < SAME).sort((a, b) => a.away - b.away)[0];
+    const here = near.filter((r) => r.away < SAME)[0];
+    return differs(`there should be a hole of ${n(e.hole)} mm at ${list(e.at)}, and ${here ? `the one there is ${n(here.diameter)} mm` : same ? `the nearest one of that size is along ${same.along} at ${list(same.p)}` : 'there is no hole of that size'}`);
+  });
+}
+
+/** What stands closest to the edges of a fillet or chamfer that could not be made: mostly a hole or a step in its way. */
+function inTheWay(f: ModelDocument['features'][number], result: Pick<RegenResult, 'bodies'>, meshes: ReadonlyMap<string, TessellatedBody>): string | undefined {
+  if (f.kind !== 'fillet' && f.kind !== 'chamfer') return undefined;
+  const shape = result.bodies.get(f.target)?.tracked;
+  const mesh = meshes.get(f.target);
+  if (!shape || !mesh) return undefined;
+  let best: { by: string; away: number } | undefined;
+  for (const ref of f.edges) {
+    const r = resolveRef(ref, shape);
+    for (const index of r.state === 'resolved' ? r.targets : []) {
+      const item = shape.items.find((i) => i.kind === 'edge' && i.index === index);
+      const line = mesh.edges.find((e) => e.index === index)?.points;
+      if (!item || !line) continue;
+      const beside = new Set(item.key.replace(/#.*$/, '').split('&'));
+      for (const face of mesh.faces) {
+        const other = shape.items.find((i) => i.kind === 'face' && i.index === face.index);
+        if (!other || beside.has(other.key)) continue;
+        // Faces that end where the edge ends are its neighbours, not in its way.
+        let away = Infinity;
+        for (let i = 0; i < face.positions.length; i += 3) for (let k = 0; k + 5 < line.length; k += 3) away = Math.min(away, toLine(face.positions, i, line, k));
+        if (away > 0.01 && (!best || away < best.away)) best = { by: other.createdBy, away };
+      }
+    }
+  }
+  return best && best.away < CLOSE ? `The nearest other thing is '${best.by}', ${n(best.away)} mm from this edge. ${f.kind === 'fillet' ? 'The radius' : 'The distance'} must be smaller than that. If the size was asked for, '${best.by}' or a face at this edge is in the wrong place: compare WHERE THINGS ARE with the request.` : undefined;
+}
+
+const CLOSE = 25;
+
+/** The distance of a point to a piece of a line. */
+function toLine(p: Float32Array, i: number, q: Float32Array, k: number): number {
+  const a = [0, 1, 2].map((c) => q[k + c]!);
+  const d = [0, 1, 2].map((c) => q[k + 3 + c]! - a[c]!);
+  const v = [0, 1, 2].map((c) => p[i + c]! - a[c]!);
+  const len = d.reduce((s, x) => s + x * x, 0);
+  const t = len === 0 ? 0 : Math.max(0, Math.min(1, d.reduce((s, x, c) => s + x * v[c]!, 0) / len));
+  return Math.hypot(...v.map((x, c) => x - t * d[c]!));
+}
+
 /** Joins the compiler's findings with the build's. `result` is null when the program was not built. */
 export function reportOf(compiled: Compiled, result: RegenResult | null, meshes: ReadonlyMap<string, TessellatedBody> = new Map()): BuildReport {
   const doc = compiled.document;
@@ -252,7 +370,9 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
     }
     for (const f of doc.features) {
       const state = result.features.get(f.id);
-      const d = state && stepDiag(doc, compiled, result, f.id, state);
+      let d = state && stepDiag(doc, compiled, result, f.id, state);
+      const blocker = d && state?.state === 'error' ? inTheWay(f, result, meshes) : undefined;
+      if (d && blocker !== undefined) d = { ...d, hint: blocker };
       if (d) diagnostics.push(d);
       // A sketch with loose points builds, and moves in ways nobody asked for when a size changes.
       const sk = result.sketches.get(f.id);
@@ -265,7 +385,10 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   diagnostics.sort((a, b) => a.span.start - b.span.start);
   const bodies = result ? [...result.bodies].map(([id, b]) => factsOf(doc, id, b)) : [];
   const built = result !== null && doc.features.every((f) => ['ok', 'suppressed', 'rolledBack'].includes(result.features.get(f.id)?.state ?? 'blocked'));
-  return { ok: compiled.ok && built && !diagnostics.some((d) => d.severity === 'error'), diagnostics, steps, bodies, print: printChecks(bodies, meshes) };
+  // Only a finished part is compared: while a step is missing, every size may still change.
+  const ok = compiled.ok && built && !diagnostics.some((d) => d.severity === 'error');
+  const missed = ok ? unmet(compiled, bodies) : [];
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(bodies, meshes), places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? compiled.expected.length - missed.length : 0, of: compiled.expected.length } };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */
@@ -304,6 +427,12 @@ export function formatReport(source: string, r: BuildReport): string {
     if (b.flat.length > 0) out.push(`    flat faces: ${b.flat.slice(0, MAX_FACES).map((f) => `${f.name} looks ${f.looks} (${SIDE[f.looks]}) at ${f.looks[1]!.toLowerCase()} = ${n(f.at)}`).join('; ')}${b.flat.length > MAX_FACES ? ` and ${b.flat.length - MAX_FACES} more` : ''}`);
     for (const g of b.round.slice(0, MAX_SHOWN)) out.push(`    round, diameter ${n(g.diameter)} mm along ${g.along}: ${g.at.slice(0, 8).map((p) => `(${p.map((x) => n(x)).join(', ')})`).join(' ')}${g.at.length > 8 ? ` and ${g.at.length - 8} more` : ''}`);
   }
+  if (r.places.length > 0) {
+    out.push('', 'WHERE THINGS ARE (seen from the front)');
+    for (const p of r.places.slice(0, MAX_FACES)) out.push(`- ${p.id}, ${p.what}: ${p.text}`);
+    if (r.places.length > MAX_FACES) out.push(`- and ${r.places.length - MAX_FACES} more`);
+  }
+  if (r.ok && r.expected.of > 0) out.push('', `EXPECTED: ${r.expected.met} of ${r.expected.of} are as the program expects.`);
   if (r.print.length > 0) {
     out.push('', 'PRINTING');
     for (const c of r.print) out.push(`- ${c.ok ? 'ok' : 'CHECK'}: ${c.name}: ${c.text}`);

@@ -43,6 +43,7 @@ profile = sketch(on: XZ) {
 \`\`\`
 
 An arc turns anticlockwise (\`turn: ccw\`) unless you write \`turn: cw\`. The curves of a path are NAME_1, NAME_2 ... in order.
+A row or grid of copies is centred on its \`center\`: \`grid(slot(size: (20, 3)), center: (0, 0), count: (1, 5), spacing: (0, 7))\` is five slots side by side along y. \`linear_pattern\` goes one way from the shape that was drawn, so for a centred row draw the first one at \`-(count - 1) / 2 * spacing\`.
 Only when a place follows from constraints and not from a formula, write \`p = point(guess: (10, 5))\` and add constraints until nothing can move.
 
 ## Bodies
@@ -50,6 +51,8 @@ Only when a place follows from constraints and not from a formula, write \`p = p
 The first extrude makes a body with the step's name. Add to it with \`join: body\`, remove from it with \`cut: body\`. A joined shape must overlap or touch the body. \`join\` and \`cut\` change the body they name: \`post = extrude(s, distance: 9 mm, join: plate)\` makes no second body, so there is nothing to unite afterwards. Two bodies that were made apart become one with \`union(a, b)\`.
 
 A part with the same outline all along its length (a channel, a rail, a step, a hook) is one \`path\` on XZ or YZ, extruded by that length. Sketch the outline as you see it from that side. On YZ the extrude runs along X, on XZ it runs towards you, so the body lies at y from minus the length to 0, and places on its faces have a negative y.
+
+A round part (a wheel, a pulley, a knob, a bush, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with \`axis = line((0, 0), (0, 10), construction: true)\` beside the outline, then \`wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)\`. Grooves, rims and hubs are corners of that outline, not cuts made afterwards.
 
 ## Holes
 
@@ -93,10 +96,11 @@ A rule that finds nothing is an error. Put fillets and chamfers late in the prog
 ## How to work
 
 1. List what was asked: every size, hole, and relation. Decide which way up the part is and where the origin is (the middle, or a corner that matters).
-2. Write the params, then the main body, then joins, then cuts and holes, then patterns, then fillets and chamfers.
-3. Build. Fix the first error first: later errors often follow from it.
-4. When it builds, check the report against your list: overall size, volume (a part of thin walls fills a small part of its box; a high percentage means a wall or a cut is missing), number of solids (normally 1), and each hole's diameter and place. Then look at the picture from every side. Use a section to see inside.
-5. Change what is wrong and build again. Stop when every item on your list is confirmed by the report or the picture. Say plainly what you could not confirm.
+2. Under the params, write what was asked as \`expect\` lines: \`expect(size: (80, 50, 60))\` for the whole part, and \`expect(hole: 5.5 mm, at: (25, 0, 45))\` for each hole whose place was given. Work them out from the request, not from your program. The build compares them with the part.
+3. Write the main body, then joins, then cuts and holes, then patterns, then fillets and chamfers.
+4. Build. Fix the first error first: later errors often follow from it.
+5. When it builds, check the report against your list: overall size, volume (a part of thin walls fills a small part of its box; a high percentage means a wall or a cut is missing), number of solids (normally 1), and each hole's diameter and place. Then look at the picture from every side. Use a section to see inside.
+6. Change what is wrong and build again. Stop when every item on your list is confirmed by the report or the picture. Say plainly what you could not confirm.
 `;
 
 const EXAMPLE = `## Example

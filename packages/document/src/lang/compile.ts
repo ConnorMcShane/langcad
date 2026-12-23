@@ -38,10 +38,20 @@ export interface Compiled {
   /** Feature id to its statement. */
   readonly steps: ReadonlyMap<Id, Statement>;
   readonly params: ReadonlyMap<string, Statement>;
+  /** What the finished part must measure, as the program says it (expect). The build report compares them with the part. */
+  readonly expected: readonly Expected[];
   /** Statements that make no step: they only name a face, an edge or a body for later use. */
   readonly names: readonly Statement[];
   /** Per sketch, the points and circles whose place is a guess, with where it stands in the text. A `raw` sketch is not listed. */
   readonly guesses: ReadonlyMap<Id, ReadonlyMap<Id, SourceSpan>>;
+}
+
+/** One expectation. Lengths are in mm. */
+export interface Expected {
+  readonly span: SourceSpan;
+  readonly size?: readonly [number, number, number];
+  readonly hole?: number;
+  readonly at?: readonly [number, number, number];
 }
 
 interface StepBase {
@@ -119,6 +129,7 @@ export class Compiler {
   private local: ReadonlySet<string> = new Set();
   /** The statements that only give a name. */
   readonly names: Statement[] = [];
+  readonly expected: Expected[] = [];
   /** Names whose step has an error. A step that uses one is left out silently: one mistake gives one error. */
   private readonly broken = new Set<string>();
   private readonly shown = new Map<Id, { name?: string; visible?: boolean }>();
@@ -436,7 +447,7 @@ export class Compiler {
       if (sk && curve.t === 'ref') {
         const group = sk.groups.get(name);
         if (group && group.length === 1) name = group[0]!;
-        else if (group) this.fail('SHAPE_NOT_CURVE', `'${name}' has ${group.length} sides; name one`, curve.span, `They are ${group.join(', ')}.`);
+        else if (group) this.fail('SHAPE_NOT_CURVE', `'${name}' has ${group.length} sides; name one`, curve.span, `They are ${group.join(', ')}. Or name the face by the way it looks: ${['front', 'back', 'left', 'right', 'up', 'down'].filter((w) => f.kind === 'extrude' && this.facesThatLook(f, LOOKS[w]!).length === 1).map((w) => `${f.id}.${w}`).join(', ')}.`);
         const base = name.replace(/\.\d+$/, '');
         if (![...sk.entities, ...sk.extra].some((e) => e.id === base)) {
           const near = closest(name, sk.entities.filter((e) => e.kind !== 'point').map((e) => e.id));
@@ -447,7 +458,10 @@ export class Compiler {
     }
     const op = v.path.length === 1 ? v.path[0]!.name : '';
     if (op === 'edge' && type === 'edge') {
-      const b = this.bind(v, OP_BY_NAME.get('edge')!);
+      // edge(body, face, face) says the same as edge(face, face): the faces know their body.
+      const [first] = v.args;
+      const spare = v.args.filter((x) => !x.name).length === 3 && first!.value.t === 'ref' && first!.value.path.length === 1 && this.bodies.has(first!.value.path[0]!.name);
+      const b = this.bind(spare ? { ...v, args: v.args.slice(1) } : v, OP_BY_NAME.get('edge')!);
       const av = b.need('a');
       const many = b.flag('many');
       if (av.t === 'str') {
@@ -489,7 +503,7 @@ export class Compiler {
       };
       const constant = (x: Value): number => {
         const r = this.quantity(x, LENGTH, 'length');
-        if (!r.constant) this.fail('CONSTANT_NEEDED', 'a selection rule needs a plain number, not a param', x.span);
+        if (!r.constant) this.fail('CONSTANT_NEEDED', 'a selection rule needs a plain number, not a param', x.span, `It is ${fmt(Number(r.num.toFixed(4)))} now: write that number. To follow a param, name the faces: edge(FACE_A, FACE_B).`);
         return r.num;
       };
       const near = b.get('near');
@@ -781,7 +795,7 @@ export class Compiler {
   }
 
   private nameIsFree(id: string, span: SourceSpan): void {
-    if (this.features.some((f) => f.id === id) || this.broken.has(id) || this.selections.has(id)) this.fail('DUPLICATE_NAME', `'${id}' is already the name of a step above`, span, 'Give this one another name, or remove one of the two.');
+    if (this.features.some((f) => f.id === id) || this.broken.has(id) || this.selections.has(id)) this.fail('DUPLICATE_NAME', `'${id}' is already the name of a step above`, span, 'If this is a new version of that step, remove the old one: put its text in find, and the new text in replace. Otherwise give this one another name.');
     if (ORIGINS.includes(id) || ['X', 'Y', 'Z', 'true', 'false'].includes(id)) this.fail('RESERVED_NAME', `'${id}' already has a meaning`, span);
   }
 
@@ -913,6 +927,18 @@ export class Compiler {
         const name = b.get('name');
         const visible = b.get('visible');
         this.shown.set(id, { ...(name ? { name: this.string(name) } : {}), ...(visible ? { visible: this.bool(visible) } : {}) });
+        return;
+      }
+      case 'expect': {
+        const triple = (v: Value, what: string): [number, number, number] => {
+          if (v.t !== 'tuple' || v.items.length !== 3) this.fail('EXPECTED_POINT', `${what} is three lengths: (x, y, z)`, v.span);
+          return v.items.map((x) => this.quantity(x, LENGTH, 'length').num) as [number, number, number];
+        };
+        const [size, hole, at] = [b.get('size'), b.get('hole'), b.get('at')];
+        if (!size === !hole) this.fail('BAD_EXPECT', 'expect needs size: or hole: (one of them)', st.span, 'Such as expect(size: (80, 50, 60)), or expect(hole: 5.5 mm, at: (25, 0, 45)).');
+        if (hole && !at) this.fail('BAD_EXPECT', 'expect(hole: ...) needs at: (x, y, z), a place on the middle line of the hole', st.span);
+        this.expected.push({ span: st.span, ...(size ? { size: triple(size, 'size') } : {}), ...(hole ? { hole: this.quantity(hole, LENGTH, 'length').num } : {}), ...(at ? { at: triple(at, 'at') } : {}) });
+        this.names.push(st);
         return;
       }
       case 'rollback':
@@ -1289,6 +1315,6 @@ export function compileProgram(source: string, options: CompileOptions = {}): Co
   const c = new Compiler();
   c.run(source, program);
   const diagnostics = [...c.diags].sort((x, y) => x.span.start - y.span.start);
-  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, guesses: c.guesses };
+  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, expected: c.expected, guesses: c.guesses };
 }
 

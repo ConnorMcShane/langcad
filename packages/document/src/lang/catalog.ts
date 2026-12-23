@@ -157,6 +157,7 @@ export const OPS: readonly OpSpec[] = [
   // ---- the model itself
   { name: 'model', group: 'other', doc: 'Names the model. The first line.', args: [a('name', '"text"', 'the name', '!p'), a('units', 'mm | cm | in', 'units the app shows (default mm)')] },
   { name: 'show', group: 'other', doc: 'How a body is listed.', args: [a('body', 'body', 'the body', '!p'), a('name', '"text"', 'its name'), a('visible', 'true | false', 'false hides it')] },
+  { name: 'expect', group: 'other', doc: 'What the finished part must measure. It makes no shape; the build says when the part differs.', args: [a('size', '(x, y, z)', 'the whole part: wide, deep, high'), a('hole', 'length', 'the diameter of a round hole'), a('at', '(x, y, z)', 'a place on the middle line of that hole, from the origin of the part')], example: 'expect(hole: 5.5 mm, at: (25, 0, 45))' },
   { name: 'rollback', group: 'other', doc: 'Steps after this line are not built.', args: [] },
   { name: 'variant', group: 'other', doc: 'A named set of other parameter values. In its block: name = value, or suppress(step).', args: [a('active', 'true', 'the one shown now')], example: 'small = variant {\n  width = 30 mm\n}' },
   { name: 'suppress', group: 'other', doc: 'In a variant: a step it leaves out.', args: [a('step', 'step', 'the step', '!p'), a('off', 'true | false', 'false builds a step the model leaves out')] },

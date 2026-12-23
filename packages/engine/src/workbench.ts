@@ -204,7 +204,7 @@ export class CadWorkbench {
           next = next.slice(0, from) + replace + next.slice(to);
         }
         if (missed.length > 0 && changed === 0) return this.missed(`${missed.join('\n')} Nothing was changed. To replace a whole step, give only its name as find.\n\nThe program now:\n${this.source.trimEnd()}`);
-        if (next === this.source) return this.missed(`These edits change nothing: find and replace are the same.${this.built && !this.built.report.ok ? ` The errors are still there. ${formatReport(this.source, { ...this.built.report, bodies: [], print: [] })}` : ''}\n\nThe program now:\n${this.source.trimEnd()}`);
+        if (next === this.source) return this.missed(`These edits change nothing: find and replace are the same.${this.built && !this.built.report.ok ? ` The errors are still there. ${formatReport(this.source, { ...this.built.report, bodies: [], print: [], places: [], expected: { met: 0, of: 0 } })}` : ''}\n\nThe program now:\n${this.source.trimEnd()}`);
         // The edits that fit are made. One wrong line must not cost the others.
         const answer = await this.build(next, images, true);
         return missed.length === 0 ? answer : { ...answer, content: [text(`${missed.join('\n')} The other edits were made.\n`), ...answer.content] };
