@@ -38,7 +38,8 @@ export function versions(system: string): Versions {
     guide: hash(system, JSON.stringify(CadWorkbench.tools())),
     app: (JSON.parse(readFileSync(join(ROOT, 'apps/web/package.json'), 'utf8')) as { version: string }).version,
     commit: git('rev-parse', '--short', 'HEAD'),
-    dirty: git('status', '--porcelain', '--', 'packages', 'apps').length > 0,
+    // Only what can change a result counts. The pages that show results do not.
+    dirty: git('status', '--porcelain', '--', 'packages', 'apps/server', ':!packages/benchmark/src/report-html.ts', ':!packages/benchmark/src/analysis.ts', ':!packages/benchmark/src/run/write-report.ts', ':!packages/benchmark/tests').length > 0,
   };
 }
 
