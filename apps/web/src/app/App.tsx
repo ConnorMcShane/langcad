@@ -15,6 +15,8 @@ import { CommandToolbar } from './CommandToolbar';
 import { LeftPanel } from './LeftPanel';
 import { ResizeHandle } from './ResizeHandle';
 import { RightPanel } from './RightPanel';
+import { GuideDialog } from '../guide/GuideDialog';
+import { useGuide } from '../guide/guide-state';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { PrintCheckPanel } from '../print-check/PrintCheckPanel';
 import { ToolSearch } from './tool-search/ToolSearch';
@@ -42,6 +44,7 @@ export function App() {
   const shortcutsOpen = useWorkspace((s) => s.shortcutsOpen);
   const programOpen = useWorkspace((s) => s.programOpen);
   const toolSearchOpen = useWorkspace((s) => s.toolSearchOpen);
+  const guideOpen = useGuide((s) => s.open);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -80,6 +83,7 @@ export function App() {
       <ProjectDialogs />
       <ImportDialogs />
       {shortcutsOpen ? <ShortcutsDialog /> : null}
+      {guideOpen ? <GuideDialog /> : null}
       {toolSearchOpen ? <ToolSearch /> : null}
       <PrintCheckPanel />
     </div>

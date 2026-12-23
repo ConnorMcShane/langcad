@@ -1,0 +1,88 @@
+/* The Licences page, shown inside the user guide. Colours come from tokens.css, so both themes work. */
+.licences {
+  color: var(--text);
+  font-size: var(--fs-md);
+  line-height: 1.5;
+}
+
+.licences h2 {
+  margin: 0 0 8px;
+  font-size: var(--fs-lg);
+}
+
+.licences h3 {
+  margin: 18px 0 6px;
+  font-size: var(--fs-md);
+  color: var(--text-2);
+}
+
+.licence-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin: 4px 0;
+  background: var(--bg-panel);
+}
+
+.licence-item > summary {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 6px 10px;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.licence-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.licence-tag {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  text-align: right;
+}
+
+.licence-body {
+  padding: 4px 12px 10px;
+  color: var(--text-2);
+}
+
+.licence-body p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.licence-missing {
+  color: var(--selection-amber);
+}
+
+.licence-text {
+  margin: 8px 0 0;
+}
+
+.licence-text figcaption {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  margin-bottom: 2px;
+}
+
+.licence-file {
+  font-family: var(--font-mono);
+}
+
+.licence-text pre {
+  margin: 0;
+  max-height: 260px;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--border-faint);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  white-space: pre-wrap;
+}

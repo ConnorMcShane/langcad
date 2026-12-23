@@ -37,6 +37,7 @@ export type IconName =
   | 'persp'
   | 'ortho'
   | 'help'
+  | 'book'
   | 'close'
   | 'chevron-right'
   | 'chevron-down'
@@ -396,6 +397,12 @@ const PATHS: Record<IconName, ReactElement> = {
     <>
       <rect x="3" y="3" width="10" height="10" rx="0.5" />
       <path d="M3 3l10 10M13 3 3 13" strokeOpacity="0.45" />
+    </>
+  ),
+  book: (
+    <>
+      <path d="M2.5 3.3c1.7-.7 3.4-.6 5.5.8 2.1-1.4 3.8-1.5 5.5-.8v9.4c-1.7-.7-3.4-.6-5.5.8-2.1-1.4-3.8-1.5-5.5-.8z" />
+      <path d="M8 4.1v9.2" />
     </>
   ),
   help: (
