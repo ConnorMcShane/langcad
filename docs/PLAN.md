@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-23 17:05
+Updated: 2026-12-23 17:20
 
 ## Decisions
 
@@ -19,6 +19,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
 | D11 | The style of the app. Four finished styles, each in light and dark: Standard (blue, as now), Graphite (neutral grey and teal, flat), Float (rounded cards with more space, violet), Workshop (warm, larger, tool names on the bar). Try one by adding `?look=graphite`, `?look=float` or `?look=workshop` to the app's address; `?look=standard` goes back | Standard; Graphite; Float; Workshop | Float | 2026-12-23 |
+| D12 | The letters of the sketch Text tool come from the Helvetiker font. It is already in the app. Its licence (MgOpen) lets anyone use, change and sell it inside a larger program, as long as its notice is included. The licence rule of the project wants your agreement for any licence that is not on its standard list | Allow it; Remove the Text tool until there is another font | Allow it | 2026-12-23 |
 
 ## Releases
 
@@ -41,6 +42,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-23 17:20 | Ready on the working branch, in the app after the benchmark run ends: Claude Code can make and change the open part (tried for real: a wall hook in 28 s, a change in 9 s); print check panel; GLB and OBJ export; shell on joined bodies; sweep along body edges and a helix on a round edge; user guide with a page for every tool; licences page. The assistant may no longer say it made a change that was refused. Version history no longer lists the current version as an earlier one. The 38 old work folders and all merged branches are removed |
 | 2026-12-23 17:05 | Interface review, done by using the app: larger, redrawn tool icons with the changed part in colour, tooltips that say what a tool does, menus with icons and explanations, a grouped project menu, quieter planes, axes and view buttons, show and hide at the end of each row, a clear Finish button in sketches, a shorter assistant panel, and a loaded sample that fills the view. Four styles to choose from (D11). Decided: the default model is chosen when the benchmark is finished; the Claude Code connection and the three old features are being built |
 | 2026-12-23 16:50 | Plan brought up to date with the benchmark round. Old branches checked: a print check panel, GLB and OBJ export, sweep along body edges, a user guide and a licences page were finished on 2026-12-17 and never merged |
 | 2026-12-23 15:12 | Benchmark (ADR-020), in the app but not pushed yet: 12 tasks in three groups, 3 of them held out, marked by fixed checks and never by an AI. Runs Claude through Claude Code and local models through llama.cpp. New Benchmarks page with a leaderboard, model pages, all runs and comparisons, and a report for each run. Fixed on the way: a sketch on a left or back wall now stands upright |
@@ -201,7 +203,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Move, rotate and scale | live | R5 | |
 | Split and delete parts | live | R5 | |
 | Sweep and loft | live | R6 | |
-| Sweep along the edges of a body, helix on a round edge | built | R9 | Picked in the view. On branch `p7-06-edge-path`, being brought in |
+| Sweep along the edges of a body, helix on a round edge | built | R9 | Picked in the view. Merged on the working branch |
 | Helix and threads | live | R6 | ISO metric first, with printing clearance |
 | Rib, draft and thicken | live | R6 | |
 | Extrude up to a face | live | R5 | |
@@ -241,7 +243,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | STL and STEP export | live | R3 | |
 | 3MF export | live | R5 | |
 | STEP and STL import | live | R5 | |
-| GLB and OBJ export | built | R9 | Finished on branch `p7-05-print-checks`, being brought in |
+| GLB and OBJ export | built | R9 | In the Export dialog. Merged on the working branch |
 | Stored format for the remaining tools (P8-00) | live | R6 | Contract for the step kinds, sketch entities and DXF and SVG source (ADR-015). The step kinds it defines are live |
 | Version history | live | R9 | Project menu lists the kept versions (autosaves and the last replaced saved file) with their times. Opening one makes a new project; the current project is unchanged |
 
@@ -268,7 +270,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Assistant may not say "done" after a refused change | planned | R8 | Seen in the benchmark: the change was refused and the model still reported success |
 | Second measurements with language 1.1 | planned | R8 | The local models and Haiku again, open and held-out tasks compared with the first run |
 | Harder benchmark tasks | planned | R8 | Opus gets everything right, so the strongest models cannot be told apart yet |
-| CAD tools in Claude Code | building | R8 | Make parts with your own Claude plan; they appear in the open app |
+| CAD tools in Claude Code | built | R8 | Make parts with your own Claude plan; they appear in the open app |
 | Choose the default model | planned | R8 | When the benchmark of all five models is finished |
 | Photo to editable part | planned | R8 | Images already go to the model with the request. Needs a comparison of the picture with the part |
 | Drawing to editable part | planned | R8 | The benchmark has four drawings. Opus reads all of them, Haiku three of four; small local models guess sizes that are on the drawing |
@@ -279,8 +281,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Feature | Status | Release | Note |
 |---|---|---|---|
 | Checks that the solid is valid and watertight | built | R9 | |
-| Thin walls, small holes and overhangs | built | R9 | The assistant gets a print check in its report. The panel for you is on branch `p7-05-print-checks`, being brought in |
+| Thin walls, small holes and overhangs | built | R9 | The assistant gets a print check in its report. The panel for you is merged on the working branch |
 | Automatic tests on every change | live | R0 | |
 | Speed tests on large parts | planned | R9 | |
-| User guide and licences page | built | R9 | On branch `rel-01-guide`, from before the CAD language, being updated and brought in |
+| User guide and licences page | built | R9 | Updated to the app of today and merged on the working branch. The licences page waits for D12 |
 | LGPL library can be replaced at run time | planned | R9 | Decision D5 (ADR-007) |
