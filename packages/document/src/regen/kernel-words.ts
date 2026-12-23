@@ -12,6 +12,8 @@ const WORDS: Readonly<Record<string, string>> = {
   SELF_INTERSECTING_PATH: 'The path crosses itself. A sweep needs a path that does not cross or fold back on itself.',
   BEND_TOO_TIGHT:
     'The path bends more tightly than the profile is wide, so the sweep would fold over itself. Use a gentler bend, a smaller profile, or a round corner where the path turns.',
+  EDGES_NOT_CHAIN: 'The picked edges do not form one chain. Pick edges that join end to end, one run at a time.',
+  PROFILE_OFF_PATH: 'The profile does not sit where the path starts. A sweep starts at an end of an open path, or at a vertex of a closed loop: put the profile there.',
   OVERLAPPING_PROFILES: 'Two profiles touch or overlap, so they cannot be one solid. Move them apart, or make them separate features.',
   SWEEP_FAILED: 'The sweep could not be built. Check that the profile sits on the start of the path and crosses it.',
   LOFT_FAILED: 'The loft could not be built. The sections may be too different in shape or position, or one may cross itself.',

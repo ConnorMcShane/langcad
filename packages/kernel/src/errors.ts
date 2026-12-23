@@ -42,6 +42,10 @@ export const KERNEL_REASONS = [
   'SELF_INTERSECTING_PATH',
   /** A bend of the path has a smaller radius than the profile is wide: the inner side would fold through itself. */
   'BEND_TOO_TIGHT',
+  /** Picked edges that do not form one chain: three meet at a point, or they fall into separate runs (P7-06). */
+  'EDGES_NOT_CHAIN',
+  /** A profile that does not lie on an end of an open path, or on a vertex of a closed loop (P7-06). */
+  'PROFILE_OFF_PATH',
   /** Two profiles swept along one path would share volume. */
   'OVERLAPPING_PROFILES',
   'SWEEP_FAILED',
@@ -69,6 +73,8 @@ const CODE_OF_REASON: Readonly<Record<KernelReason, KernelErrorCode>> = {
   UNSUPPORTED_OPERATION: 'INVALID_INPUT',
   SELF_INTERSECTING_PATH: 'INVALID_INPUT',
   BEND_TOO_TIGHT: 'INVALID_INPUT',
+  EDGES_NOT_CHAIN: 'INVALID_INPUT',
+  PROFILE_OFF_PATH: 'INVALID_INPUT',
   OVERLAPPING_PROFILES: 'INVALID_INPUT',
   SWEEP_FAILED: 'FAILED_OPERATION',
   LOFT_FAILED: 'FAILED_OPERATION',

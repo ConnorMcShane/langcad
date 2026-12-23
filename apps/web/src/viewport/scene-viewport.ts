@@ -326,7 +326,10 @@ export class SceneViewport {
           if (item && item.kind !== s.pickKind && !s.dialogResultShown) s.showNotice(pickRefusalText(s.pickKind, item.kind));
           // Picks go to the dialog, and only on the input body: the result has its own topology.
           if (!item || item.kind !== s.pickKind || item.key === undefined || s.dialogResultShown) return;
-          s.togglePick({ kind: item.kind, bodyId: item.bodyId, index: item.index, key: item.key });
+          const pick = { kind: item.kind, bodyId: item.bodyId, index: item.index, key: item.key };
+          // A sweep that takes edges (P7-06) takes the clicked edge with its tangent chain; Shift adds or removes the chain.
+          if (s.edgeChainOn) s.clickEdgeChain(pick, additive);
+          else s.togglePick(pick);
           return;
         }
         // Measure is on: a face, edge or vertex is a pick for it, and nothing else in the scene changes.

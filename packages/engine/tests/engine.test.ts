@@ -37,6 +37,38 @@ describe('programs on the real kernel', () => {
     for (const b of built.report.bodies) expect(b.volume).toBeGreaterThan(0);
   });
 
+  it('a sweep follows the edges of a body, and a helix starts on a round edge', async () => {
+    const bead = await buildProgram(engine, `model("Tray")
+base = sketch(on: XY) {
+  r = rect(corner: (0, 0), size: (40, 30))
+}
+block = extrude(base, distance: 20 mm)
+bead = sketch(on: YZ) {
+  c = circle(center: (0, 20), radius: 2)
+}
+rim = sweep(bead, path: [edge(block.top, block.side(r_bottom)), edge(block.top, block.side(r_right))], corners: mitre, join: block)
+`);
+    expect(formatReport('', bead.report)).toContain('BUILT: every step built');
+    // The bead is a 4 mm rod along 40 + 30 mm of edge. A quarter of it lies inside the block.
+    expect(bead.report.bodies[0]!.volume).toBeGreaterThan(24000 + 0.7 * Math.PI * 4 * 70);
+    expect(bead.report.bodies[0]!.volume).toBeLessThan(24000 + 0.8 * Math.PI * 4 * 72);
+    const spring = await buildProgram(engine, `model("Spring")
+base = sketch(on: XY) {
+  c = circle(center: (0, 0), radius: 6)
+}
+shaft = extrude(base, distance: 30 mm)
+coil = helix(edge: edge(shaft.top, shaft.side(c)), pitch: 4 mm, turns: 3)
+wire = sketch(on: XZ) {
+  c = circle(center: (6, 30), radius: 0.8)
+}
+spring = sweep(wire, path: coil)
+`);
+    expect(spring.report.ok).toBe(true);
+    // Three turns of 6 mm radius and 4 mm pitch, of a 1.6 mm wire.
+    const wire = 3 * Math.hypot(2 * Math.PI * 6, 4) * Math.PI * 0.8 * 0.8;
+    expect(Math.abs(spring.report.bodies.find((b) => b.name === 'Spring')!.volume / wire - 1)).toBeLessThan(0.02);
+  });
+
   it('the example in the language guide builds as it is written', async () => {
     const code = [...languageSkill().matchAll(/```[^\n]*\n([\s\S]*?)```/g)].map((m) => m[1]!).filter((c) => c.includes('model('));
     expect(code.length).toBeGreaterThan(0);

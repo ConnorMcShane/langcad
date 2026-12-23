@@ -298,7 +298,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - cut: body. remove the shape from this body
   - join: body. add the shape to this body
   - intersect: body. keep only what the shape and this body share
-**sweep** Moves a profile along a path. The profile sketch must sit at the start of the path, across it.
+**sweep** Moves a profile along a path. The profile sketch must sit at the start of the path, across it. A path of edges is a run of edges that join end to end on one body.
   - profile (no name needed) profile, required. the profile
   - path: sketch | [sketch.curve, ...] | [edge(...), ...] | helix, required. the route
   - corners: mitre | round. at sharp corners (default round)

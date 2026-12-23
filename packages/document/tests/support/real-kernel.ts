@@ -160,7 +160,10 @@ export class RealKernel implements GeometryKernel {
         const profile = await this.session.run({ op: 'profileFace', profile: profileOf(op.frame, op.region, 0) } as never, []);
         let path: ShapeToken | undefined;
         try {
-          path = (await this.session.run(pathOpOf(op.path) as never, [])).shape;
+          // A path of body edges is made from the body (input 0), in the kernel's own order (P7-06).
+          path = op.path.kind === 'edges'
+            ? (await this.session.run({ op: 'edgePath', edges: op.path.edges.map((e) => e.index) } as never, [inputs[0]!])).shape
+            : (await this.session.run(pathOpOf(op.path) as never, [])).shape;
           const twist = op.twist !== undefined && op.twist !== 0 ? { twist: op.twist } : {};
           const r = await this.session.run({ op: 'sweep', orientation: op.orientation, corner: op.corner, ...twist } as never, [profile.shape, path]);
           return this.wrap(r);
@@ -283,7 +286,7 @@ function tessellatedBodyOf(t: TessellationResult): TessellatedBody {
 }
 
 /** The kernel operation that makes a sweep path: a chain of pieces, or a helix. */
-function pathOpOf(p: SweepPathSpec): Record<string, unknown> {
+function pathOpOf(p: Exclude<SweepPathSpec, { kind: 'edges' }>): Record<string, unknown> {
   if (p.kind === 'helix') {
     const endRadius = p.endRadius !== undefined ? { endRadius: p.endRadius } : {};
     return { op: 'helix', origin: [...p.origin], axis: [...p.axis], pitch: p.pitch, turns: p.turns, radius: p.radius, ...endRadius, hand: p.hand };
