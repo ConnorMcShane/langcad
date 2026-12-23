@@ -10,17 +10,19 @@ export const CONNECT_COMMAND = `claude mcp add -s user --transport http cad ${ba
 export function ConnectorCard() {
   const s = useConnector();
   const [copied, setCopied] = useState(false);
-  const status = !s.on
-    ? s.replaced ? 'Off here: another window of the app took over' : 'Off'
-    : s.link !== 'listening' ? 'Waiting for the assistant backend'
-      : s.client === '' ? 'On. Waiting for Claude Code'
-        : s.last === '' ? `Connected to ${s.client}` : `${s.client}: ${s.working ? 'working' : s.last}`;
+  const status = !s.on ? 'Off' : s.link !== 'listening' ? 'No backend' : s.working ? 'Working' : s.client === '' ? 'Waiting' : 'Connected';
+  const note = s.replaced
+    ? 'Another window of the app took over.'
+    : s.on && s.link !== 'listening'
+      ? 'Waiting for the assistant backend on this computer.'
+      : s.on && s.last !== '' ? `${s.last}.` : '';
   return (
-    <details className="connector" data-testid="connector" open={s.on && s.client === '' ? true : undefined}>
+    <details className="connector" data-testid="connector">
       <summary>
         <span className={`connector-dot ${s.on ? (s.link === 'listening' ? 'is-on' : 'is-waiting') : ''}`} aria-hidden="true" />
         <span className="connector-title">Use Claude Code</span>
         <span className="connector-status" role="status" data-testid="connector-status">{status}</span>
+        {note ? <span className="connector-note" data-testid="connector-note">{note}</span> : null}
       </summary>
       <div className="connector-body">
         <label className="check-row">

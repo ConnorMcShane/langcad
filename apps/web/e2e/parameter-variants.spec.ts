@@ -43,6 +43,12 @@ test('a variant changes a value without touching the base; switching back shows 
 
 test('a variant name that is already used is refused in the bar', async ({ page }) => {
   await open(page);
+  // Variants are offered once there is a parameter for them to change.
+  await expect(page.getByTestId('variant-new-toggle')).toHaveCount(0);
+  await page.getByTestId('param-add-toggle').click();
+  await page.getByTestId('param-new-name').fill('wall');
+  await page.getByTestId('param-new-expr').fill('10 mm');
+  await page.getByTestId('param-add').click();
   await page.getByTestId('variant-new-toggle').click();
   await page.getByTestId('variant-new-name').fill('Tall');
   await page.getByTestId('variant-new-submit').click();

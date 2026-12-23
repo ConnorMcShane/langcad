@@ -768,6 +768,7 @@
 
 .connector summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 7px;
   padding: 7px 10px;
@@ -806,12 +807,14 @@
 }
 
 .connector-status {
-  min-width: 0;
   margin-left: auto;
-  overflow: hidden;
   color: var(--text-3);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.connector-note {
+  flex-basis: 100%;
+  padding-left: 14px;
+  color: var(--text-2);
 }
 
 .connector-body {

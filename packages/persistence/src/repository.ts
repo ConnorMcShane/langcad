@@ -691,8 +691,12 @@ export class StoreProjectRepository implements ProjectRepository {
   async versionHistory(id: string): Promise<Outcome<ProjectVersionInfo[]>> {
     const stored = await this.opts.recovery.versions(id).catch(() => null);
     if (stored === null) return failure('UNAVAILABLE', 'the saved versions could not be read');
+    // Autosave often keeps the very content that is saved a moment later. That is the current version, not an earlier one.
+    const existing = await this.opts.projects.loadProject(id).catch(() => null);
+    const saved = existing ? readProjectText(existing.text, this.maxBytes) : null;
+    const current = saved?.ok ? saved.value.checksum : null;
     const readable = stored
-      .filter((v) => readProjectText(v.text, this.maxBytes).ok)
+      .filter((v) => v.checksum !== current && readProjectText(v.text, this.maxBytes).ok)
       .map((v) => ({ seq: v.seq, savedAt: v.savedAt, origin: v.origin === 'file' ? ('file' as const) : ('autosave' as const) }))
       .sort((a, b) => (a.savedAt < b.savedAt ? 1 : a.savedAt > b.savedAt ? -1 : b.seq - a.seq));
     return ok(readable);
