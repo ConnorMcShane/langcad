@@ -2,7 +2,7 @@
 // under "Sent to a company", so the difference is visible before anything is sent.
 
 import { useId } from 'react';
-import { CLOUD_PROVIDERS, DEFAULT_LOCAL_MODEL, LOCAL_PROVIDER, isCloud } from '../domain/config';
+import { CLOUD_PROVIDERS, DEFAULT_LOCAL_MODEL, DEFAULT_LOCAL_MODEL_NAME, LOCAL_PROVIDER, isCloud } from '../domain/config';
 import type { ProviderChoice } from '../protocol/responses';
 import { useAssistant, getAssistantStore } from '../store';
 
@@ -38,7 +38,7 @@ export function ModelPicker() {
   const localOptions: Option[] = localModels.length > 0
     ? localModels.map((m) => ({ value: `${LOCAL_PROVIDER}${SEP}${m.id}`, label: m.displayName ?? m.id }))
     : (local?.models ?? []).map((m) => ({ value: `${LOCAL_PROVIDER}${SEP}${m.id}`, label: m.displayName }));
-  if (localOptions.length === 0) localOptions.push({ value: `${LOCAL_PROVIDER}${SEP}${DEFAULT_LOCAL_MODEL}`, label: 'Gemma 4 E4B (local, recommended)' });
+  if (localOptions.length === 0) localOptions.push({ value: `${LOCAL_PROVIDER}${SEP}${DEFAULT_LOCAL_MODEL}`, label: `${DEFAULT_LOCAL_MODEL_NAME} (local, default)` });
   groups.push({ provider: LOCAL_PROVIDER, options: localOptions });
 
   for (const p of CLOUD_PROVIDERS) {

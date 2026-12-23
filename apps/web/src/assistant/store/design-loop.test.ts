@@ -8,7 +8,7 @@ import type { AssistantClient, TurnBody } from '../client/assistant-client';
 import type { AssistantCad } from '../cad/assistant-cad';
 import { createConversationStore } from './conversation-store';
 
-const MODEL = { id: 'gemma-4-e4b', displayName: 'Gemma', capabilitySource: 'config', capabilities: { imageInput: false, tools: true } } as unknown as LLMModel;
+const MODEL = { id: 'qwen3.5-9b', displayName: 'Qwen', capabilitySource: 'config', capabilities: { imageInput: false, tools: true } } as unknown as LLMModel;
 const GOOD = 'model("Plate")\nparam w = 20 mm\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (w, 10))\n}\nplate = extrude(s, distance: 5 mm)\n';
 const BAD = GOOD.replace('distance: 5 mm', 'distance: thick');
 

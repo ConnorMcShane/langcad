@@ -93,6 +93,7 @@ export function serverArgs(config: AiConfig['llama'], model: LlamaModelConfig): 
     BIND_HOST,
     '--port',
     String(config.port),
+    ...(model.args ?? []),
   );
   return args;
 }

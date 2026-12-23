@@ -1,7 +1,7 @@
 // Everything the panel says about the backend, the local model and the cloud keys, in one place. Each state explains
 // what it is and what the user can do next. No state starts a model or contacts a provider by itself.
 
-import { DEFAULT_LOCAL_MODEL, LOCAL_PROVIDER, isCloud } from '../domain/config';
+import { DEFAULT_LOCAL_MODEL, DEFAULT_LOCAL_MODEL_NAME, LOCAL_PROVIDER, isCloud } from '../domain/config';
 import { localModelRunning } from '../domain/gates';
 import { useAssistant, getAssistantStore } from '../store';
 
@@ -13,7 +13,7 @@ const KEY_HELP: Record<'anthropic' | 'openai', { name: string; env: string; acco
 export function displayNameFor(model: string, local: { models: { id: string; displayName: string }[] } | undefined): string {
   const known = local?.models.find((m) => m.id === model);
   if (known) return known.displayName.replace(/\s*\(.*\)\s*$/, '');
-  return model === DEFAULT_LOCAL_MODEL ? 'Gemma 4 E4B' : model || 'the model';
+  return model === DEFAULT_LOCAL_MODEL ? DEFAULT_LOCAL_MODEL_NAME : model || 'the model';
 }
 
 export function BackendDown({ message }: { message?: string }) {
