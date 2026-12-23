@@ -20,6 +20,7 @@ import { ToolSearch } from './tool-search/ToolSearch';
 import { installToolSearchShortcut } from './tool-search/shortcut';
 import { ProgramPane } from '../program/ProgramPane';
 import { TopBar } from './TopBar';
+import { resumeConnector } from '../assistant/connector/connector-store';
 
 const RAIL_WIDTH = 28;
 const HANDLE_WIDTH = 6;
@@ -60,6 +61,8 @@ export function App() {
   // Warns only when unsaved work would be lost. The project layer writes its journal first, so a kept copy does not warn.
   useEffect(() => installUnloadGuard(window, () => projects.leaveRisk()), []);
   useEffect(() => startFinishedSketches(), []);
+  // Claude Code stays connected across a reload, when the user turned it on.
+  useEffect(() => resumeConnector(), []);
 
   return (
     <div className="app">

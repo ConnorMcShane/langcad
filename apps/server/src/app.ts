@@ -10,6 +10,9 @@
 //   POST /api/llama/stop                  stop the local model
 //   POST /api/chat/stream   {...}         one model turn, streamed as SSE (LLMStreamEvent objects)
 //   POST /api/chat/cancel/:requestId      cancel a running turn
+//   POST /mcp                             an outside assistant (Claude Code) calls a CAD tool; never from a web page
+//   GET  /api/connector/stream            the open app listens for those calls
+//   POST /api/connector/answer {id,...}   the open app answers one
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { LLMError, type LLMProvider, type LLMStreamEvent, type ProviderId } from '@cad/ai';
@@ -18,6 +21,7 @@ import type { KeyStore, KeySource } from './keys.js';
 import { redact, type Logger } from './logger.js';
 import { guard, readJson, send, type Policy } from './security.js';
 import { formatSse } from './sse.js';
+import type { Connector } from './connector.js';
 import { parseChatBody, PROVIDERS, type RequestLimits } from './requests.js';
 import type { LlamaManager, LlamaState } from './llama/manager.js';
 
@@ -28,6 +32,8 @@ export interface AppDeps {
   llama: LlamaManager;
   logger: Logger;
   limits?: RequestLimits;
+  /** Absent: outside assistants cannot connect. */
+  connector?: Connector;
 }
 
 export interface App {
@@ -169,6 +175,30 @@ export function createApp(deps: AppDeps): App {
       return send(res, 204);
     }
 
+    const connector = deps.connector;
+    if (connector && path === '/mcp') {
+      // A browser always names its page in a POST, so a request with an Origin comes from a page and not from the user's assistant.
+      if (req.headers.origin !== undefined) return send(res, 403, { error: { code: 'forbidden', message: 'not from a web page' } });
+      if (method !== 'POST') {
+        res.setHeader('Allow', 'POST');
+        return send(res, 405);
+      }
+      const body = await readJson(req, policy.maxBodyBytes);
+      if (!body.ok) return send(res, body.status, { error: { code: 'bad_request', message: body.reason } });
+      const answer = await connector.mcp(body.value);
+      return send(res, answer.status, answer.body);
+    }
+    if (connector && path.startsWith('/api/connector/')) {
+      // Only the app may stand in for the app.
+      if (req.headers.origin === undefined) return send(res, 403, { error: { code: 'forbidden', message: 'only the app may connect here' } });
+      if (method === 'GET' && path === '/api/connector/stream') return connector.attach(res);
+      if (method === 'POST' && path === '/api/connector/answer') {
+        const body = await readJson(req, policy.maxBodyBytes);
+        if (!body.ok) return send(res, body.status, { error: { code: 'bad_request', message: body.reason } });
+        return connector.answer(body.value) ? send(res, 204) : send(res, 404, { error: { code: 'not_found', message: 'nobody waits for this answer' } });
+      }
+    }
+
     if (method === 'GET' && path === '/api/health') {
       return send(res, 200, {
         status: 'ok',
@@ -242,6 +272,7 @@ export function createApp(deps: AppDeps): App {
     activeStreams: () => streams.size,
     cancelAll() {
       for (const ac of streams.values()) ac.abort();
+      deps.connector?.close();
     },
   };
 }

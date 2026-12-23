@@ -14,7 +14,7 @@ export interface WorkbenchOptions {
   readonly build: (source: string) => Promise<Built>;
   /** The program of the open model, read when a task starts. */
   readonly source: () => string;
-  /** Builds one task may use before it must stop. */
+  /** Builds one task may use before it must stop. Infinity for an assistant that keeps its own count, such as Claude Code. */
   readonly maxBuilds?: number;
 }
 
@@ -236,7 +236,7 @@ export class CadWorkbench {
     } else if (!built.report.ok) end = '\n\nCorrect these lines with edit_model. Leave the rest of the program as it is.';
     else if (built.report.diagnostics.length > 0) end = '\n\nIt built, with warnings. Settle them first, then compare the part with every point of the request.';
     else end = '\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.';
-    return { ok: built.report.ok, content: [text(`Build ${this.builds} of ${limit}. ${formatReport(source, built.report)}${show ? `\n\nTHE PROGRAM NOW\n${source.trimEnd()}` : ''}${end}`), ...(await this.picture(built, images))] };
+    return { ok: built.report.ok, content: [text(`Build ${this.builds}${Number.isFinite(limit) ? ` of ${limit}` : ''}. ${formatReport(source, built.report)}${show ? `\n\nTHE PROGRAM NOW\n${source.trimEnd()}` : ''}${end}`), ...(await this.picture(built, images))] };
   }
 
   private async picture(built: Built, images: boolean, options: RenderOptions = {}): Promise<ToolResultPart[]> {
