@@ -18,7 +18,6 @@ import { RightPanel } from './RightPanel';
 import { GuideDialog } from '../guide/GuideDialog';
 import { useGuide } from '../guide/guide-state';
 import { ShortcutsDialog } from './ShortcutsDialog';
-import { PrintCheckPanel } from '../print-check/PrintCheckPanel';
 import { ToolSearch } from './tool-search/ToolSearch';
 import { installToolSearchShortcut } from './tool-search/shortcut';
 import { ProgramPane } from '../program/ProgramPane';
@@ -85,7 +84,6 @@ export function App() {
       {shortcutsOpen ? <ShortcutsDialog /> : null}
       {guideOpen ? <GuideDialog /> : null}
       {toolSearchOpen ? <ToolSearch /> : null}
-      <PrintCheckPanel />
     </div>
   );
 }

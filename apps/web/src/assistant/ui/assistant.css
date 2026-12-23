@@ -844,7 +844,7 @@
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
-
+}
 
 /* On this Mac nothing leaves, so the note is a plain line and not a warning. */
 .assistant-note.is-local {

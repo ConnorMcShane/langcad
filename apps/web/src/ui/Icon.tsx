@@ -242,13 +242,12 @@ const PATHS: Record<IconName, ReactElement> = {
       <path d="M2 4.6v6.8M14 4.6v6.8" />
     </>
   ),
-  // Check for 3D printing: a printer's head over its bed, with a tick (P7-05).
+  // Check for 3D printing: a nozzle over the layers of a part on the bed (P7-05).
   printcheck: (
     <>
-      <path d="M5 2.5h6v3.5H5z" />
-      <path d="M2.5 13.5h11" />
-      <path d="M8 6v2.5" />
-      <path d="M5.5 11.2 7.2 12.8l3.3-3.2" />
+      <path d="M5.3 1.5h5.4v3L8 7.2 5.3 4.5z" />
+      <path d="M1.5 14.5h13" />
+      <path d="M4 12.2h8M5 9.8h6" style={ACCENT} />
     </>
   ),
   mirror: (

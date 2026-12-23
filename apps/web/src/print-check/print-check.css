@@ -2,19 +2,19 @@
    Colours come from tokens.css, so both themes follow. */
 
 .print-panel {
-  position: fixed;
-  top: calc(var(--topbar-h, 44px) + 12px);
-  right: 16px;
-  z-index: 40;
-  width: min(380px, calc(100vw - 32px));
-  max-height: calc(100vh - 80px);
+  position: absolute;
+  top: 10px;
+  left: 52px;
+  z-index: 20;
+  width: 320px;
+  max-height: calc(100% - 20px);
   display: flex;
   flex-direction: column;
-  background: var(--bg-panel);
+  background: var(--bg-panel-raised);
   color: var(--text);
-  border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
-  border-radius: 8px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
 }
 
 .print-header {

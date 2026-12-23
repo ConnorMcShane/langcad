@@ -9,6 +9,7 @@ import { holdKernelRequests, modelling, sketchSolver } from '../modelling/runtim
 import { partIsRebuilding } from '../modelling/part-rebuilding';
 import { sketchMode } from '../sketch-mode';
 import { SketchBox } from '../sketch-mode/SketchBox';
+import { PrintCheckPanel } from '../print-check/PrintCheckPanel';
 import { MeasureHint } from '../measure/MeasureHint';
 import { describeSelection, type FilterKind } from '../model/selection';
 import { useWorkspace, workspaceStore, type SectionSettings } from '../state/workspace-store';
@@ -221,6 +222,7 @@ export function ViewportPane() {
     >
       <div ref={hostRef} className="viewport-host" />
       <SketchBox />
+      <PrintCheckPanel />
       <MeasureHint />
 
       <div className="viewport-toolbar" role="toolbar" aria-label="View tools" aria-orientation="vertical">

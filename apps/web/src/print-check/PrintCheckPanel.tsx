@@ -51,7 +51,7 @@ function sizeLine(r: PartPrintReport): string {
 
 function measuredLine(r: PartPrintReport): string {
   const parts = [
-    r.lumps === 1 ? 'one piece' : `${r.lumps} separate pieces`,
+    r.lumps === 1 ? 'One piece' : `${r.lumps} separate pieces`,
     r.boundaryEdges === 0 && r.nonManifoldEdges === 0 ? 'closed' : 'not closed',
     `${round(r.overhangArea)} mm² of overhang`,
     `${round(r.bedArea)} mm² on the bed`,

@@ -55,7 +55,7 @@ test.describe('user guide at 1280 px', () => {
     const licences = page.getByTestId('licences-page');
     await expect(licences).toBeVisible();
     await expect(licences.getByRole('heading', { name: 'Licences' })).toBeVisible();
-    await expect(licences).toContainText('has under the MIT licence');
+    await expect(licences).toContainText('is under the MIT licence');
     await expect(page.locator('.licence-item').first()).toBeVisible();
     expect(await page.locator('.licence-item').count()).toBeGreaterThan(10);
     // Opening one shows its licence text, in a preformatted block.
