@@ -266,6 +266,22 @@ describe('the workbench of a language model', () => {
     expect(bench.program).toBe(PLATE.replace('40 mm', '50 mm').replace('plate.top', 'plate.bottom'));
   });
 
+  it('a model may not finish as if a refused change had been made', async () => {
+    const bench = new CadWorkbench({ build: (s) => buildProgram(engine, s), source: () => PLATE });
+    await bench.run('edit_model', { edits: [{ find: 'height = 99 mm', replace: 'height = 12 mm' }] }, false);
+    expect(bench.unfinished).toContain('was refused');
+    expect(bench.refused).toBe(true);
+    // Reading does not settle it. A change that is made does.
+    await bench.run('read_model', {}, false);
+    expect(bench.unfinished).toContain('was refused');
+    await bench.run('edit_model', { edits: [{ find: 'distance: 6 mm', replace: 'distance: 12 mm' }] }, false);
+    expect(bench.unfinished).toBeNull();
+    // A later refusal counts too, though the part itself is good.
+    await bench.run('edit_model', { edits: [{ find: 'nowhere', replace: 'x' }] }, false);
+    expect(bench.unfinished).toContain('was refused');
+    expect(bench.lastGood).toContain('distance: 12 mm');
+  });
+
   it('the program as it stands is always in the shortened task', async () => {
     const bench = new CadWorkbench({ build: (s) => buildProgram(engine, s), source: () => '' });
     type Part = { type: string; [k: string]: unknown };

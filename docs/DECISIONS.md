@@ -359,3 +359,19 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 **Held-out tasks** guard against fitting the guide to the test. The command prints only their scores, and the page keeps their details closed. There is one for each category, so they can show a large effect and not a small one.
 
 **Alternatives considered.** An AI judge: not repeatable, and the user ruled it out. The Anthropic API: exact, but needs a key and costs money for each run; it can be added as one more runner. Comparing program text: many programs make the same part.
+
+## ADR-021: Claude Code works on the open part through the app's own backend
+
+**Date:** 2026-12-23. **Status:** accepted; asked for by the user (D9).
+
+**Decision.** The backend on this computer answers the Model Context Protocol at `POST /mcp`. The user adds it once to their own Claude Code (`claude mcp add`). Claude Code then has the five CAD tools of the app's assistant and `design_guide`, which holds the language. The user chats in Claude Code, and the part changes in the open app.
+
+**Why this way round.** A Claude plan covers Claude Code as the user runs it. It does not cover an app that sends requests with the plan's sign-in. So the app does not call Claude, start Claude Code or read its sign-in. It only offers tools, which is what the protocol is for. Any other program that speaks the protocol can use them too.
+
+**The backend is only a relay** (`apps/server/src/connector.ts`). The open app listens on a stream, runs each call and posts the answer. So the part is built by the same workbench, kernel and rules as in the app's own assistant, and there is one source of truth: the open model.
+
+**When the model changes.** An outside assistant never says that it has finished. So each version that builds without errors goes in the model at once, as one undo step. A version with errors never does. If the user changed the model since the last call, an edit is not made, and the answer shows the model as it is now. There is no limit on builds, because the outside program decides when to stop.
+
+**Who may connect.** The backend listens on 127.0.0.1 only and checks the Host header as before. `/mcp` refuses every request with an Origin header, so a web page cannot use it. The routes for the app need the app's own origin. The connection is off until the user turns it on in the assistant panel, and the panel says what leaves the computer. Any program that runs on this computer as the user can call the tools while it is on; they can change the open part and nothing else.
+
+**Alternatives considered.** Starting `claude -p` from the backend, as the benchmark does: that is a developer's own command there, but in the app it would make the plan's sign-in the app's engine. A separate server without the app: the user would not see the part, and two copies of the model would drift apart.

@@ -92,6 +92,7 @@ export class CadWorkbench {
   private repeats = 0;
   private misses = 0;
   private stop: string | null = null;
+  private lastRefused = false;
 
   constructor(private readonly options: WorkbenchOptions) {
     this.source = options.source();
@@ -117,11 +118,13 @@ export class CadWorkbench {
   }
 
   /**
-   * What to answer when a model wants to finish while its last build has errors, or null when it may finish. The compiler and the
+   * What to answer when a model wants to finish while its last build has errors or its last change was refused, or null when it may finish. The compiler and the
    * kernel decide whether a part is right, never the model.
    */
   get unfinished(): string | null {
-    if (this.stop !== null || !this.changed || this.built === null || this.built.report.ok) return null;
+    if (this.stop !== null) return null;
+    if (this.lastRefused) return 'Your last change was refused, so the part is still as it was before it. Make the change again with edit_model. If it is not needed, answer without it, and do not say that it was made.';
+    if (!this.changed || this.built === null || this.built.report.ok) return null;
     return `The part is not finished. Your last build has errors, so nothing was given to the user. Correct them with edit_model, and change only the lines that need it.\n\n${formatReport(this.source, this.built.report)}`;
   }
 
@@ -130,11 +133,23 @@ export class CadWorkbench {
     return this.stop;
   }
 
+  /** The last change was not made: its text was not found, or the call could not be read. Small models then often say that it was. */
+  get refused(): boolean {
+    return this.lastRefused;
+  }
+
   get buildCount(): number {
     return this.builds;
   }
 
   async run(name: string, input: JsonValue, images: boolean): Promise<ToolAnswer> {
+    const before = this.builds;
+    const answer = await this.answer(name, input, images);
+    if (name === 'write_model' || name === 'edit_model') this.lastRefused = this.builds === before;
+    return answer;
+  }
+
+  private async answer(name: string, input: JsonValue, images: boolean): Promise<ToolAnswer> {
     switch (name) {
       case 'read_model': {
         if (this.source.trim() === '') return { ok: true, content: [text('The model is empty.')] };
