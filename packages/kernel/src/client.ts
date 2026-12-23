@@ -10,7 +10,7 @@
  * a healthy WASM operation blocks the worker's event loop. Either limit expiring is a WORKER_CRASHED.
  */
 import { KernelError, type SerializedKernelError } from './errors.js';
-import type { GeometryKernel, KernelOp, KernelResult, ShapeToken } from './contract.js';
+import type { GeometryKernel, KernelOp, KernelResult, OutSubshape, ShapeToken } from './contract.js';
 import type { FromWorker, SessionMethod, ToWorker, WorkerLike } from './protocol.js';
 import type { Properties, SubKind, SubMeasure, TessellationResult } from './types.js';
 import type { ImportFileRequest, ImportInspection, ImportProgress } from './import/types.js';
@@ -166,6 +166,11 @@ export class KernelClient implements GeometryKernel {
 
   tessellate(token: ShapeToken, linearDeflection: number, angularDeflection: number, options: CallOptions = {}): Promise<TessellationResult> {
     return this.#call('tessellate', [token, linearDeflection, angularDeflection], options);
+  }
+
+  /** The faces and edges of a body, each with its geometric fingerprint (class, centroid, axis, radius). Read-only. */
+  describe(token: ShapeToken, options: CallOptions = {}): Promise<{ faces: OutSubshape[]; edges: OutSubshape[] }> {
+    return this.#call('describe', [token], options);
   }
 
   exportStep(token: ShapeToken, options: CallOptions = {}): Promise<string> {

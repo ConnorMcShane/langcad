@@ -33,6 +33,7 @@ import { offerListPick, openPlaneDialog } from '../features/dialogs/dialog-sessi
 import { attachPointView } from './sketch-points-view';
 import { regionsStore } from '../sketch-regions';
 import { pointPickStore } from '../sketch-points/point-pick';
+import { shownMarkCount } from '../print-check/print-check-controller';
 
 /** Developer hook for end-to-end tests. Exposed in development builds only. */
 function installDebugHook(viewport: SceneViewport): () => void {
@@ -56,6 +57,8 @@ function installDebugHook(viewport: SceneViewport): () => void {
     solver: () => sketchSolver.stats,
     /** Holds each kernel request this many ms, so a rebuild runs long enough to cancel (0 restores normal speed). */
     holdKernel: (ms: number) => holdKernelRequests(ms),
+    /** The Check for 3D printing marks shown in the view, by kind (P7-05). */
+    printMarks: () => shownMarkCount(),
     /** The bodies on screen: bounds and face keys, for checks of what the user sees. */
     bodies: () =>
       Object.fromEntries(
