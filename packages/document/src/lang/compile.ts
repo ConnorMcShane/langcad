@@ -119,6 +119,10 @@ export class Compiler {
     this.diags.push({ severity: 'warning', code, message, span, ...(hint ? { hint } : {}) });
   }
 
+  private errorCount(): number {
+    return this.diags.filter((d) => d.severity === 'error').length;
+  }
+
   guard(run: () => void): boolean {
     try {
       run();
@@ -154,6 +158,7 @@ export class Compiler {
         }
       } else {
         const slot = slots[next];
+        if (!slot && spec.name === 'edges') this.fail('EXTRA_VALUE', 'edges takes one body, step or face', arg.value.span, 'The one edge where two faces meet is edge(FACE_A, FACE_B), without edges( ) around it.');
         if (!slot) this.fail('EXTRA_VALUE', `${spec.name} does not take ${slots.length === 0 ? 'a value without a name' : `more than ${slots.length} value${slots.length === 1 ? '' : 's'} without a name`}`, arg.value.span, `Name it. Settings: ${known.map((x) => x.name).join(', ')}.`);
         if (slot.rest) {
           rest.push(arg.value);
@@ -402,6 +407,7 @@ export class Compiler {
       };
       return one(this.source.slice(v.span.start, v.span.end).replace(/\s+/g, ' '), body, query, true);
     }
+    if (op === 'edge' && type === 'face') this.fail('EXPECTED_FACE', 'edge(...) is an edge already', v.span, 'Leave out the edges( ) around it, such as fillet(edge(FACE_A, FACE_B), radius: 2 mm).');
     const near = closest(op, OPS.filter((o) => o.group === 'select').map((o) => o.name));
     return this.fail(`EXPECTED_${type.toUpperCase()}`, `'${v.path.map((p) => p.name).join('.')}(...)' does not give ${type}s`, v.span, near ? `Did you mean ${near}?` : type === 'edge' ? 'Use edges(...) or edge(face, face).' : 'Use step.top, step.side(curve) or faces(...).');
   }
@@ -774,9 +780,9 @@ export class Compiler {
         const plane = this.plane(b.need('on'), b.get('x'));
         const s = new SketchBuilder(this, base.id, plane.kind === 'face');
         if (!block) this.fail('NO_BLOCK', 'a sketch needs its shapes in { }', b.span, `Such as ${base.id} = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: 10 mm)\n}`);
-        const errors = this.diags.length;
+        const errors = this.errorCount();
         s.build(block);
-        if (this.diags.length > errors) throw new CompileFailure(null);
+        if (this.errorCount() > errors) throw new CompileFailure(null);
         this.sketches.set(base.id, s.data);
         this.guesses.set(base.id, s.data.guesses);
         const imported = b.get('imported');

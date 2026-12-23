@@ -111,6 +111,15 @@ describe('design loop', () => {
     expect(t.applied).toEqual([GOOD]);
   });
 
+  it('builds a program that the model wrote in its reply instead of calling the tool', async () => {
+    const t = setup([{ text: `Here is the plate:\n\n\`\`\`\n${GOOD}\`\`\`\n` }, { text: `Done:\n\`\`\`\n${GOOD}\`\`\`` }]);
+    const reply = await t.ask('Make a plate');
+    expect(t.bodies).toHaveLength(2);
+    expect(reply.steps).toHaveLength(1);
+    expect(reply.text).toMatch(/^Done:/);
+    expect(t.applied).toEqual([GOOD]);
+  });
+
   it('asks first when the model changed while the assistant worked', async () => {
     const t = setup([{ call: { name: 'write_model', input: { program: GOOD } } }, { text: 'Done.' }], { onTurn: (n) => n === 2 && t.touch() });
     await t.ask('Make a plate');

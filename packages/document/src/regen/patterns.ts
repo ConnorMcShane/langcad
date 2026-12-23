@@ -205,6 +205,7 @@ export function holeSetFor(f: PatternFeature, seed: Seed & { readonly kind: 'hol
     depth: g.depth,
     ...(g.head ? { head: g.head } : {}),
     flip: g.flip,
+    onFace: g.onFace,
     where: () => where,
   };
 }

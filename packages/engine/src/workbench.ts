@@ -105,6 +105,11 @@ export class CadWorkbench {
     return this.changed ? { source: this.source, ok: this.built?.report.ok ?? false } : null;
   }
 
+  /** The program as it stands: the model's own version, or the open part when it wrote none. */
+  get program(): string {
+    return this.source;
+  }
+
   /** The last program that built without errors, or null. */
   get lastGood(): string | null {
     return this.good;
@@ -156,7 +161,7 @@ export class CadWorkbench {
           next = next.slice(0, from) + replace + next.slice(to);
         }
         if (next === this.source) return refuse('These edits change nothing.');
-        return this.build(next, images);
+        return this.build(next, images, true);
       }
       case 'view_model': {
         if (!images) return refuse('This model cannot read pictures. Use the sizes in the report.');
@@ -187,7 +192,8 @@ export class CadWorkbench {
     }
   }
 
-  private async build(source: string, images: boolean): Promise<ToolAnswer> {
+  /** `show` repeats the program in the answer: after an edit its whole text is nowhere else in the conversation. */
+  private async build(source: string, images: boolean, show = false): Promise<ToolAnswer> {
     const limit = this.options.maxBuilds ?? MAX_BUILDS;
     if (this.builds >= limit) return refuse(`This task has used its ${limit} builds. Stop, and tell the user what works and what is still open.`);
     this.builds++;
@@ -211,7 +217,7 @@ export class CadWorkbench {
     } else if (!built.report.ok) end = '\n\nCorrect these lines with edit_model. Leave the rest of the program as it is.';
     else if (built.report.diagnostics.length > 0) end = '\n\nIt built, with warnings. Settle them first, then compare the part with every point of the request.';
     else end = '\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.';
-    return { ok: built.report.ok, content: [text(`Build ${this.builds} of ${limit}. ${formatReport(source, built.report)}${end}`), ...(await this.picture(built, images))] };
+    return { ok: built.report.ok, content: [text(`Build ${this.builds} of ${limit}. ${formatReport(source, built.report)}${show ? `\n\nTHE PROGRAM NOW\n${source.trimEnd()}` : ''}${end}`), ...(await this.picture(built, images))] };
   }
 
   private async picture(built: Built, images: boolean, options: RenderOptions = {}): Promise<ToolResultPart[]> {
@@ -219,6 +225,25 @@ export class CadWorkbench {
     const png = await renderPng([...built.meshes.values()], options);
     return png ? [{ type: 'image', source: { kind: 'base64', mediaType: 'image/png', data: toBase64(png) } }] : [];
   }
+}
+
+/**
+ * The program in a plain reply, for a model that writes it down instead of calling write_model, or null. It takes the last fenced
+ * block, or the last tool input written out as JSON, that names a model on its first line of code.
+ */
+export function programInText(reply: string): string | null {
+  const isProgram = (s: string): boolean => /^\s*(#[^\n]*\n\s*)*model\(/.test(s);
+  const found: string[] = [];
+  for (const m of reply.matchAll(/```[^\n]*\n([\s\S]*?)```/g)) if (isProgram(m[1]!)) found.push(m[1]!);
+  for (const m of reply.matchAll(/"program"\s*:\s*("(?:[^"\\]|\\[\s\S])*")/g)) {
+    try {
+      const program = JSON.parse(m[1]!) as string;
+      if (isProgram(program)) found.push(program);
+    } catch {
+      // Not readable as JSON: not a program we can trust to be whole.
+    }
+  }
+  return found.at(-1) ?? null;
 }
 
 /** Where a text stands in the program. When it is nowhere exactly, differences in spaces and line ends are allowed. */
@@ -242,6 +267,7 @@ function unfence(program: string): string {
 export function designInstructions(options: { readonly brief?: boolean } = {}): string {
   return `You design and change parametric CAD parts for the user, by writing programs in the CAD language below. Use the tools: write_model for a new part, read_model and then edit_model for an existing one. Every write is built and measured at once.
 
+- Decide the shape first, in your head: the overall box, which plane the main outline is on, and its corner points. Then write the program once, without weighing alternatives in it.
 - Build before you answer. Never say a part is made or changed unless the last build had no errors.
 - When a picture or drawing comes with the request, read every dimension on it first, and compare the built part with it view by view.
 - When a size is missing, choose a sensible one, make it a param, and say so. Ask only when a wrong guess would make the part useless.
@@ -258,6 +284,10 @@ ${languageSkill(options)}`;
 export function trimTask<M extends { readonly role: string; readonly content: readonly unknown[] }>(messages: readonly M[], from: number, keep = 2): M[] {
   const results = messages.flatMap((m, i) => (i >= from && m.role === 'tool' ? [i] : []));
   const full = new Set(results.slice(-keep));
+  // The newest version of the program always stays, also after pictures and look-ups.
+  const holdsProgram = (m: M | undefined): boolean => (m?.content as { type: string; name?: string }[] | undefined)?.some((p) => p.type === 'tool_call' && ['read_model', 'write_model', 'edit_model'].includes(p.name ?? '')) ?? false;
+  const program = results.filter((i) => holdsProgram(messages[i - 1])).at(-1);
+  if (program !== undefined) full.add(program);
   const newest = results.at(-1);
   return messages.map((m, i) => {
     if (i < from) return m;

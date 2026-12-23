@@ -104,7 +104,7 @@ export async function evalThread(f: ThreadFeature, ctx: EvalContext): Promise<Ou
     const point = geom.points.find((p) => p.key === s.point);
     if (!point) throw fail('THREAD_SUBJECT', `${owner}: its hole has no centre ${s.point}. Pick the hole again.`);
     const frame: PlaneFrame = geom.frame;
-    const ext = axisExtent(frame, target.bounds, geom.flip);
+    const ext = axisExtent(frame, target.bounds, geom.flip, geom.onFace);
     axis = [ext.sign * frame.normal[0], ext.sign * frame.normal[1], ext.sign * frame.normal[2]];
     const y = yDirOf(frame);
     origin = [

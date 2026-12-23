@@ -74,6 +74,8 @@ interface Side {
   readonly b: { readonly x: number; readonly y: number };
 }
 
+const round = (v: number): number => Number(v.toFixed(3));
+
 /** True when two straight sides meet anywhere but at a shared end. */
 function sidesClash(p: Side, q: Side): boolean {
   const eps = 1e-6;
@@ -118,7 +120,7 @@ export class SketchBuilder {
   private statement(st: Statement): void {
     const v = st.value;
     if (st.kind === 'param') this.c.fail('PARAM_PLACE', 'a param belongs at the top level, not inside a sketch', st.span);
-    if (v.t !== 'call' || v.path.length !== 1) this.c.fail('NOT_A_SHAPE', 'expected a shape or a constraint, such as circle(...) or horizontal(...)', v.span);
+    if (v.t !== 'call' || v.path.length !== 1) this.c.fail('NOT_A_SHAPE', 'expected a shape or a constraint, such as circle(...) or horizontal(...)', v.span, v.t === 'tuple' ? `A place is not a line of its own. Write it where it is used, such as path((0, 0), (30, 0), ...), or for a hole centre ${st.name?.name ?? 'spot'} = point((x, y)).` : 'A sketch holds only shapes and constraints. Put a calculated size above the sketch as a param, such as param inset = width / 2 - 5 mm.');
     const op = v.path[0]!.name;
     const spec = OP_BY_NAME.get(op);
     if (!spec || (spec.group !== 'shape' && spec.group !== 'constraint')) {
@@ -126,7 +128,7 @@ export class SketchBuilder {
       this.c.fail('UNKNOWN_SHAPE', spec ? `${op} is a step of its own and cannot be inside a sketch` : `there is no sketch shape or constraint called '${op}'`, v.path[0]!.span, near ? `Did you mean ${near}?` : spec ? 'Move it below the sketch block.' : `Shapes: ${SHAPES.join(', ')}.`);
     }
     const name = st.name?.name;
-    if (name !== undefined && (this.used.has(name) || this.data.groups.has(name))) this.c.fail('DUPLICATE_NAME', `'${name}' is already used in this sketch`, st.name!.span);
+    if (name !== undefined && (this.used.has(name) || this.data.groups.has(name))) this.c.fail('DUPLICATE_NAME', `'${name}' is already used in this sketch`, st.name!.span, 'If this is a second try at the same shape, delete the first one. Otherwise give it another name.');
     const b = this.c.bind(v, spec);
     if (spec.group === 'shape') this.shape(op, name ?? this.fresh(op), b);
     else this.constraint(op, name, b);
@@ -545,7 +547,7 @@ export class SketchBuilder {
     for (let i = 0; i < sides.length; i++) {
       for (let j = i + 1; j < sides.length; j++) {
         if (!sidesClash(sides[i]!, sides[j]!)) continue;
-        this.c.warn('PATH_CROSSES', `sides '${sides[i]!.id}' and '${sides[j]!.id}' of the path '${name}' cross or lie on top of each other, so the outline is not one simple loop`, b.span, 'Go once around the outside of the shape, from corner to corner, without going back over a side.');
+        this.c.warn('PATH_CROSSES', `sides '${sides[i]!.id}' and '${sides[j]!.id}' of the path '${name}' cross or lie on top of each other, so the outline is not one simple loop`, b.span, `Its corners are ${sides.map((s) => `(${fmt(round(s.a.x))}, ${fmt(round(s.a.y))})`).join(' ')}. Go once around the outside of the shape, from corner to corner, without going back over a side.`);
         return;
       }
     }

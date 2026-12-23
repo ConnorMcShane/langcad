@@ -14,6 +14,8 @@ export interface BodyFacts3D {
   readonly solids?: number;
   readonly faces: number;
   readonly edges: number;
+  /** Flat faces square to an axis, as a program names them: which way each one looks and where it lies on that axis. */
+  readonly flat: readonly { readonly name: string; readonly looks: string; readonly at: number }[];
   /** Round faces, grouped by axis and size: holes, bosses and rounded corners. */
   readonly round: readonly { readonly diameter: number; readonly along: string; readonly at: readonly (readonly [number, number, number])[] }[];
 }
@@ -35,15 +37,26 @@ export interface BuildReport {
 
 const n = (x: number, digits = 2): string => String(Number(x.toFixed(digits)) + 0);
 
+/** A face as a program names it, or null when its name is not a short one. */
+function faceName(key: string): string | null {
+  const m = /^([^/(#]+)\/(cap|lat):([^/#]+)$/.exec(key);
+  if (!m) return null;
+  return m[2] === 'cap' ? `${quoteName(m[1]!)}.${m[3]}` : `${quoteName(m[1]!)}.side(${quoteName(m[3]!)})`;
+}
+
 /** The faces of a body as a program names them, for "it has these faces" hints. */
 function faceNames(shape: TrackedShape): string[] {
-  const out: string[] = [];
-  for (const i of shape.items) {
-    if (i.kind !== 'face') continue;
-    const m = /^([^/(]+)\/(cap|lat):([^/]+)$/.exec(i.key);
-    if (m) out.push(m[2] === 'cap' ? `${quoteName(m[1]!)}.${m[3]}` : `${quoteName(m[1]!)}.side(${quoteName(m[3]!)})`);
-  }
-  return out;
+  return shape.items.flatMap((i) => (i.kind === 'face' ? (faceName(i.key) ?? []) : []));
+}
+
+/** Saves a reader from working out which side of an outline became which face. */
+function flatFaces(shape: TrackedShape): BodyFacts3D['flat'] {
+  return shape.items.flatMap((i) => {
+    const p = i.fingerprint;
+    const name = i.kind === 'face' && p.geom === 'plane' && p.axis ? faceName(i.key) : null;
+    const axis = name === null ? undefined : AXES.find(([, k]) => Math.abs(p.axis![k]) > 1 - 1e-6);
+    return name !== null && axis ? [{ name, looks: `${p.axis![axis[1]] > 0 ? '+' : '-'}${axis[0]}`, at: p.centroid[axis[1]] }] : [];
+  });
 }
 
 /** A step that did not build, as a diagnostic at its statement. Null when it built, or only waits for another step. */
@@ -106,6 +119,7 @@ function factsOf(doc: ModelDocument, id: string, b: BodyState): BodyFacts3D {
     ...(b.solids !== undefined ? { solids: b.solids } : {}),
     faces: b.tracked.items.filter((i) => i.kind === 'face').length,
     edges: b.tracked.items.filter((i) => i.kind === 'edge').length,
+    flat: flatFaces(b.tracked),
     round: roundFaces(b.tracked),
   };
 }
@@ -200,6 +214,7 @@ export function formatDiag(source: string, d: Diag): string {
 }
 
 const MAX_SHOWN = 12;
+const MAX_FACES = 16;
 
 /** The whole report as text. */
 export function formatReport(source: string, r: BuildReport): string {
@@ -216,6 +231,7 @@ export function formatReport(source: string, r: BuildReport): string {
   for (const b of r.bodies) {
     const size = b.max.map((x, i) => n(x - b.min[i]!));
     out.push(`- ${b.id}${b.name !== b.id ? ` "${b.name}"` : ''}: ${size.join(' x ')} mm (x ${n(b.min[0])} to ${n(b.max[0])}, y ${n(b.min[1])} to ${n(b.max[1])}, z ${n(b.min[2])} to ${n(b.max[2])})${b.volume !== undefined ? `, volume ${n(b.volume / 1000)} cm3` : ''}, ${b.solids ?? 1} solid${b.solids === 1 || b.solids === undefined ? '' : 's'}, ${b.faces} faces${b.visible ? '' : ', hidden'}`);
+    if (b.flat.length > 0) out.push(`    flat faces: ${b.flat.slice(0, MAX_FACES).map((f) => `${f.name} looks ${f.looks} at ${f.looks[1]!.toLowerCase()} = ${n(f.at)}`).join('; ')}${b.flat.length > MAX_FACES ? ` and ${b.flat.length - MAX_FACES} more` : ''}`);
     for (const g of b.round.slice(0, MAX_SHOWN)) out.push(`    round, diameter ${n(g.diameter)} mm along ${g.along}: ${g.at.slice(0, 8).map((p) => `(${p.map((x) => n(x)).join(', ')})`).join(' ')}${g.at.length > 8 ? ` and ${g.at.length - 8} more` : ''}`);
   }
   if (r.print.length > 0) {

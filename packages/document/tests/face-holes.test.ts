@@ -93,6 +93,16 @@ describe('holes from a sketch on the side face x = 40', () => {
     expect(run.current.features.get('hole')).toMatchObject({ state: 'error', code: 'HOLE_MISSES_BODY' });
   });
 
+  it('a hole and its own sketch can both be suppressed: the block stays, without the hole', async () => {
+    const doc = sideHoleDoc(await sidePlane(), {});
+    const off = (ids: readonly string[]) => ({ ...doc, features: doc.features.map((f) => (ids.includes(f.id) ? { ...f, suppressed: true } : f)) });
+    const regen = newRegen();
+    for (const [i, ids] of [['ss', 'hole'], ['hole'], [], ['ss', 'hole']].entries()) {
+      const run = await regen.regenerate(off(ids), { generation: i + 1 });
+      expect(volumeIn(run.current)).toBeCloseTo(ids.length > 0 ? 8000 : 8000 - 20 * PI, 3);
+    }
+  });
+
   it('a hole on the side follows the face when the width goes from 40 to 60 mm: the hole moves to x = 60', async () => {
     const plane = await sidePlane();
     const regen = newRegen();

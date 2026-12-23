@@ -15,7 +15,7 @@ You never decide whether a part is right. A compiler, a constraint solver and a 
 - Give every step and shape a name that says what it is: \`mounting_holes\`, not \`s4\`.
 - Lengths are millimetres, angles are degrees. \`12\`, \`12 mm\` and \`width / 2 - 3 mm\` are all lengths. Do not add a bare number to a length: \`width - 3 mm\`, not \`width - 3\`.
 - Put every size that matters in a \`param\` at the top, and write other sizes from them, so that one change moves everything that belongs together.
-- \`#\` starts a comment.
+- \`#\` starts a comment. Keep comments short: a comment says what a step is for. Decide the shape before you write the program, not in its comments, and write each shape once.
 - No loops, functions or code. Use ring, grid and the pattern steps for repeats.
 
 ## Planes and directions
@@ -45,6 +45,34 @@ Only when a place follows from constraints and not from a formula, write \`p = p
 ## Bodies
 
 The first extrude makes a body with the step's name. Add to it with \`join: body\`, remove from it with \`cut: body\`. A joined shape must overlap or touch the body.
+
+A part with the same outline all along its length (a channel, a rail, a step, a hook) is one \`path\` on XZ or YZ, extruded by that length. Sketch the outline as you see it from that side. On YZ the extrude runs along X, on XZ it runs towards you, so the body lies at y from minus the length to 0, and places on its faces have a negative y.
+
+## Holes
+
+A hole is drilled at a \`point\` of a sketch that lies on the face the drill enters. Holes in two faces need two sketches. The drill goes into the material by itself.
+
+\`\`\`
+model("Cable channel")
+param length = 80 mm
+param depth = 30 mm
+param height = 20 mm
+param t = 3 mm
+channel_outline = sketch(on: YZ) {
+  outline = path((0, 0), (depth, 0), (depth, height), (depth - t, height), (depth - t, t), (t, t), (t, height), (0, height))
+}
+channel = extrude(channel_outline, distance: length)
+floor_spots = sketch(on: channel.side(outline_5)) {   # side 5 of the path: the floor inside
+  a = point((length / 4, depth / 2))
+  b = point((3 * length / 4, depth / 2))
+}
+floor_holes = hole(floor_spots, diameter: 4.5 mm, through: true)
+wall_spots = sketch(on: channel.side(outline_8)) {    # the closing side: the outside at y = 0
+  c = point((length / 2, height * 0.6))
+}
+wall_hole = hole(wall_spots, diameter: 6 mm, depth: t)
+corner = fillet(edge(channel.side(outline_5), channel.side(outline_6)), radius: 2 mm)
+\`\`\`
 
 ## Choosing edges and faces
 

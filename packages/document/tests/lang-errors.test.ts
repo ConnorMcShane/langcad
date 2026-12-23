@@ -22,6 +22,21 @@ describe('errors that say what to write', () => {
     expect(e!.help).toMatch(/fillet\(edge\(/);
   });
 
+  it('a place or a sum on a line of its own in a sketch is told where to go', () => {
+    expect(first(inSketch('p1 = (3, 4)'))!.help).toMatch(/p1 = point\(\(x, y\)\)/);
+    expect(first(inSketch('half = 10 mm / 2'))!.help).toMatch(/as a param/);
+  });
+
+  it('edges and edge are told apart', () => {
+    const part = inSketch('r = rect(center: (0, 0), size: (20, 10))');
+    expect(first(`${part}f = fillet(edges(b.top, b.bottom), radius: 1 mm)\n`)!.help).toMatch(/edge\(FACE_A, FACE_B\), without edges/);
+    expect(first(`${part}f = fillet(edges(edge(b.top, b.side(r_right))), radius: 1 mm)\n`)!.help).toMatch(/Leave out the edges/);
+  });
+
+  it('a warning about an outline lists its corners in numbers', () => {
+    expect(first(inSketch('o = path((0, 0), (10, 10), (10, 0), (0, 10))'))!.help).toContain('(0, 0) (10, 10) (10, 0) (0, 10)');
+  });
+
   it('a setting with a typing mistake names the right one', () => {
     expect(first(inSketch('r = rect(centre: (0, 0), size: (20, 10))'))!.help).toMatch(/center/);
   });
@@ -32,7 +47,9 @@ describe('errors that say what to write', () => {
     ['touches the middle of a side', 'path((0, 0), (20, 0), (20, 10), (10, 0), (0, 10))'],
   ])('an outline that %s is built with a warning', (_n, path) => {
     expect(first(inSketch(`o = ${path}`))).toMatchObject({ code: 'PATH_CROSSES', severity: 'warning' });
-    expect(compileProgram(inSketch(`o = ${path}`)).ok).toBe(true);
+    const { ok, document } = compileProgram(inSketch(`o = ${path}`));
+    expect(ok).toBe(true);
+    expect(document?.features.map((f) => f.id)).toEqual(['s', 'b']);
   });
 
   it.each(['path((0, 0), (50, 0), (50, 5), (5, 5), (5, 40), (0, 40))', 'path((0, 0), (50, 0), (50, 5), (0, 5), (0, 0))', 'path((0, 0), (10, 0), (20, 0), (20, 10), (0, 10))'])('a clean outline has no warning: %s', (path) => {

@@ -391,7 +391,10 @@ export class Regenerator {
       }
 
       const deps = [...(graph.deps.get(node) ?? [])].sort();
-      const blockers = deps.filter((d) => unavailable.has(d));
+      // A suppressed step does nothing and hands its body on, so only that body matters to it. Its own sketch may be suppressed too.
+      const passes = f.suppressed ? writesBody(f) : undefined;
+      const passesFrom = passes === undefined ? undefined : graph.bodyInputs.get(id)?.get(passes);
+      const blockers = (passesFrom === undefined ? deps : deps.filter((d) => d === featureNode(passesFrom))).filter((d) => unavailable.has(d));
       // An input's key includes whether it is available, so a blocked or rolled-back input
       // changes the key of everything downstream of it.
       const depKeys = deps

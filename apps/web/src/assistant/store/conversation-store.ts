@@ -4,7 +4,7 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { ContentPart, JsonValue, LLMModel, Message } from '@cad/ai';
-import { trimTask, type CadWorkbench, type ToolAnswer } from '@cad/engine';
+import { programInText, trimTask, type CadWorkbench, type ToolAnswer } from '@cad/engine';
 import type { AssistantClient, TurnBody } from '../client/assistant-client';
 import { AssistantError } from '../client/errors';
 import type { TurnFrame, WireError } from '../protocol/events';
@@ -298,6 +298,16 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
             });
             if (!isActive(requestId)) return;
             if (end.status !== 'ok') break;
+            // Some models write the program in the reply instead of calling the tool. It is built all the same.
+            const written = cad && calls.size === 0 ? programInText(text.join('')) : null;
+            // A reply that only repeats the program as it stands is an answer, not a new version.
+            if (written !== null && cad && written.trim() !== (bench ??= cad.open()).program.trim()) {
+              const callId = `text-${round + 1}`;
+              calls.set(callId, { name: 'write_model', input: { program: written } });
+              text.length = 0;
+              updateMessage(assistantId, (m) => ({ ...m, text: textBefore }));
+              apply(assistantId, { type: 'tool_call_start', index: 0, callId, name: 'write_model' });
+            }
             if (calls.size === 0) {
               // The compiler decides when a part is done. A reply on top of a failing build is not shown; the errors go back.
               const open = bench?.unfinished ?? null;

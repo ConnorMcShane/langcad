@@ -14,7 +14,7 @@ import { trackShape, type TrackedShape } from '../provenance/provenance';
 import type { HoleFeature, Id } from '../schema/types';
 import { FeatureFailure, fail, positive, scalar, type EvalContext, type Outcome, refuseUnsewn } from './features';
 import { bodyMissing } from './body-missing';
-import { localToModel } from './frames';
+import { localToModel, yDirOf } from './frames';
 import { drillPointLength, holeCutProblem, holeCutSegments, type HoleCutSpec, type HoleHeadSpec } from './hole-geometry';
 import type { BodyState } from './types';
 
@@ -48,6 +48,8 @@ export interface HoleSetInput {
   readonly depth: HoleDepthSpec;
   readonly head?: HoleHeadSpec;
   readonly flip: boolean;
+  /** True when the sketch lies on a face of the body being cut: the material is then behind the face. */
+  readonly onFace: boolean;
   /** Message prefix for the points, for example "instance 3 of 6". */
   readonly where?: (index: number) => string;
 }
@@ -62,8 +64,12 @@ export interface AxisExtent {
   readonly behind: number;
 }
 
-/** Where the body lies relative to the plane, along the normal (ADR-012 frames). Ties go to -normal. */
-export function axisExtent(frame: PlaneFrame, bounds: { readonly min: V3; readonly max: V3 }, flip: boolean): AxisExtent {
+/**
+ * Where the body lies relative to the plane, along the normal (ADR-012 frames). On a face of the body the normal points out of the
+ * material, so a hole goes along -normal, however far the rest of the body reaches the other way. On a free plane it goes to the side
+ * the body reaches further along; ties go to -normal.
+ */
+export function axisExtent(frame: PlaneFrame, bounds: { readonly min: V3; readonly max: V3 }, flip: boolean, onFace: boolean): AxisExtent {
   const n = frame.normal;
   const o = frame.origin;
   let lo = Number.POSITIVE_INFINITY;
@@ -75,8 +81,7 @@ export function axisExtent(frame: PlaneFrame, bounds: { readonly min: V3; readon
         lo = Math.min(lo, t);
         hi = Math.max(hi, t);
       }
-  // Into the material: the side the body reaches further along.
-  const materialSign: 1 | -1 = hi > -lo ? 1 : -1;
+  const materialSign: 1 | -1 = !onFace && hi > -lo ? 1 : -1;
   const sign: 1 | -1 = flip ? (materialSign === 1 ? -1 : 1) : materialSign;
   return sign === 1
     ? { sign, ahead: hi, behind: -lo }
@@ -118,7 +123,7 @@ function sectionCurves(key: string, spec: HoleCutSpec): ProfileCurve[] {
  */
 export function cutPlan(input: HoleSetInput): { ext: AxisExtent; spec: HoleCutSpec; axis: V3 } {
   if (input.depth.kind === 'blind' && !(input.depth.depth > 0)) throw fail('NON_POSITIVE', `hole "${input.name}": the depth must be greater than zero`);
-  const ext = axisExtent(input.frame, input.target.bounds, input.flip);
+  const ext = axisExtent(input.frame, input.target.bounds, input.flip, input.onFace);
   const spec = cutSpecFor(input, ext);
   const problem = holeCutProblem(spec);
   if (problem) throw fail(problem.code, `hole "${input.name}": ${problem.message}`);
@@ -128,7 +133,9 @@ export function cutPlan(input: HoleSetInput): { ext: AxisExtent; spec: HoleCutSp
     throw new FeatureFailure({
       state: 'error',
       code: 'HOLE_MISSES_BODY',
-      message: `hole "${input.name}" does not touch the body: the body is not on the side of the sketch plane that the hole goes into. Flip the hole, or move the sketch plane.`,
+      message: input.onFace
+        ? `hole "${input.name}" is flipped, so it goes away from the material. Its sketch lies on a face of the body: leave out the flip.`
+        : `hole "${input.name}" does not touch the body: the body is not on the side of the sketch plane that the hole goes into. Flip the hole, or move the sketch plane.`,
       likelyCause: 'The hole points away from the material, or its sketch plane is outside the body.',
     });
   }
@@ -153,10 +160,11 @@ export async function cutHoleSet(input: HoleSetInput, ctx: EvalContext): Promise
     // faces of the cutter appear, so only the walls decide.
     const touches = cut.history.some((m) => m.from.input === 1 && m.from.kind === 'face' && tool.walls.has(m.from.index) && m.relation !== 'deleted' && m.to.length > 0);
     if (!touches) {
+      const advice = input.onFace ? `On this face the body reaches ${reachOnFace(input.frame, input.target.bounds)} in the sketch, and the point is at (${fmt(p.x)}, ${fmt(p.y)}). Move the point, or choose another face.` : 'Move the point or the sketch plane, or flip the hole.';
       throw new FeatureFailure({
         state: 'error',
         code: 'HOLE_MISSES_BODY',
-        message: `hole "${input.name}" does not touch the body at ${label}, centre (${fmt(centre[0])}, ${fmt(centre[1])}, ${fmt(centre[2])}) mm: the hole would lie outside the material. Move the point or the sketch plane, or flip the hole.`,
+        message: `hole "${input.name}" does not touch the body at ${label}, centre (${fmt(centre[0])}, ${fmt(centre[1])}, ${fmt(centre[2])}) mm: the hole would lie outside the material. ${advice}`,
         likelyCause: 'The sketch point or its plane is off the body, or the hole points away from the material.',
       });
     }
@@ -210,6 +218,15 @@ function holeFailure(name: string, label: string, centre: V3, err: unknown): unk
   });
 }
 
+/** How far the body reaches in the sketch's own x and y, in words. */
+function reachOnFace(frame: PlaneFrame, bounds: { readonly min: V3; readonly max: V3 }): string {
+  const span = (dir: V3): string => {
+    const at = (pick: (lo: number, hi: number) => number): number => [0, 1, 2].reduce((sum, k) => sum + pick((bounds.min[k]! - frame.origin[k]!) * dir[k]!, (bounds.max[k]! - frame.origin[k]!) * dir[k]!), 0);
+    return `${fmt(at(Math.min))} to ${fmt(at(Math.max))}`;
+  };
+  return `x ${span(frame.xDir)} and y ${span(yDirOf(frame))}`;
+}
+
 function fmt(v: number): string {
   return Number.isInteger(v) ? String(v) : v.toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
 }
@@ -222,6 +239,7 @@ export interface HoleGeometry {
   readonly depth: HoleDepthSpec;
   readonly head?: HoleHeadSpec;
   readonly flip: boolean;
+  readonly onFace: boolean;
 }
 
 /** Reads a hole feature's inputs from its sketch and the expressions, checking each one. Throws FeatureFailure. */
@@ -235,6 +253,7 @@ export function holeGeometryOf(f: HoleFeature, ctx: EvalContext): HoleGeometry {
 
   const sketchFeature = ctx.features.get(f.sketchId);
   const entities = sketchFeature?.kind === 'sketch' ? sketchFeature.entities : [];
+  const onFace = sketchFeature?.kind === 'sketch' && sketchFeature.plane.kind === 'face' && sketchFeature.plane.target === f.target;
   const points: HolePoint[] = f.points.map((id) => {
     const entity = entities.find((e) => e.id === id);
     if (!entity || entity.kind !== 'point') {
@@ -255,7 +274,7 @@ export function holeGeometryOf(f: HoleFeature, ctx: EvalContext): HoleGeometry {
           ...(f.depth.drillPointAngle !== undefined ? { drillAngle: angleOf(f, f.depth.drillPointAngle, ctx) } : {}),
         };
   const head = f.head ? headOf(f, ctx, diameter) : undefined;
-  return { frame: sketch.frame, points, diameter, depth, ...(head ? { head } : {}), flip: f.flip === true };
+  return { frame: sketch.frame, points, diameter, depth, ...(head ? { head } : {}), flip: f.flip === true, onFace };
 }
 
 /** The hole feature's own evaluation: its sketch points, its size and its depth, cut from its target body. */
