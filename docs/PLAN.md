@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-23 14:00
+Updated: 2026-12-23 14:45
 
 ## Decisions
 
@@ -18,6 +18,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
+| D8 | The assistant works from start to end with the local Qwen 9B, but that model is too weak to get a shape right: asked for an L bracket, it made a solid block with holes and called it correct. Gemma 4B did not finish a part. A strong cloud model has not been tried, because it needs your key | Add a Claude or OpenAI key; Stay local only | Add a Claude or OpenAI key | 2026-12-23 |
 
 ## Releases
 
@@ -40,6 +41,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-23 14:45 | Fixed: a hole on a thin floor under a tall wall drilled into the air, and suppressing a sketch together with its hole made the whole part vanish. The assistant's reports now name every face and say how to fix each error |
 | 2026-12-23 14:00 | R7 rebuilt (ADR-019): the model is a program in a CAD language, and that text is the only source. New Program pane, new assistant loop that builds, looks and corrects, new file format 3 (older files still open), new `npm run cad` command. The geometry IR and its side files are gone |
 | 2026-12-22 18:00 | R7 restore from IR history: an earlier model revision opens as a new project. The IR wins for depth, radius and one added circular cut; anything else is refused in words |
 | 2026-12-22 16:00 | R7 revision history across saves: the project file keeps up to 20 earlier IR texts, newest first. Restoring from them needs the IR-to-model build, which is still open |
@@ -243,12 +245,12 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Feature | Status | Release | Note |
 |---|---|---|---|
-| Chat with a local model | live | R0 | Gemma or Qwen on this Mac |
+| Chat with a local model | live | R0 | Gemma or Qwen on this Mac. Good for questions; too weak for reliable parts (D8) |
 | Attach images to a message | live | R0 | |
 | Claude and OpenAI models | live | R0 | Not yet tested with real keys |
 | The model is a program in a CAD language | live | R7 | One text is the source for the tools, the assistant and the project file (ADR-019, `CAD_LANGUAGE.md`) |
 | Program pane | live | R7 | The model as text beside the part: live errors at their line, apply as one undo step, open and download `.cad` files |
-| AI creates complete parts | live | R7 | Writes the whole program: parameters, sketches and every feature kind |
+| AI creates complete parts | live | R7 | Writes the whole program: parameters, sketches and every feature kind. The quality depends on the model (D8) |
 | AI reads and changes an existing part | live | R7 | Reads the program, sizes and pictures, and edits only the lines it needs |
 | AI build, look and correct loop | live | R7 | Errors with their place and a hint, measured sizes, holes and print checks, pictures from chosen sides or cut open. Ends after 14 builds or when it is stuck |
 | Use any other AI | live | R7 | Copy AI guide in the Program pane, then paste the program that comes back |

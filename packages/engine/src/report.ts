@@ -194,7 +194,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
       const sk = result.sketches.get(f.id);
       if (sk && sk.dof > 0 && state?.state === 'ok') {
         const loose = Object.entries(sk.mobility).filter(([, m]) => m > 0).map(([e]) => e);
-        diagnostics.push({ severity: 'warning', code: 'LOOSE_SKETCH', message: `sketch '${f.id}' is not fully held: ${sk.dof} way${sk.dof === 1 ? '' : 's'} to move${loose.length > 0 ? ` (${loose.slice(0, 8).join(', ')})` : ''}`, span: compiled.steps.get(f.id)?.span ?? { start: 0, end: 0 }, hint: 'Add sizes or constraints, or write points with their place instead of guess.' });
+        diagnostics.push({ severity: 'warning', code: 'LOOSE_SKETCH', message: `sketch '${f.id}' is not fully held: ${sk.dof} way${sk.dof === 1 ? '' : 's'} to move${loose.length > 0 ? ` (${loose.slice(0, 8).join(', ')})` : ''}`, span: compiled.steps.get(f.id)?.span ?? { start: 0, end: 0 }, hint: 'Add sizes or constraints, or give places instead of guesses: p = point((10, 5)), not p = point(guess: (10, 5)).' });
       }
     }
   }
@@ -211,6 +211,12 @@ export function formatDiag(source: string, d: Diag): string {
   const width = Math.max(1, Math.min(d.span.end - d.span.start, text.length - column + 1));
   const bar = String(line).length;
   return `${d.severity} ${d.code} at line ${line}, column ${column}: ${d.message}\n${line} | ${text}\n${' '.repeat(bar)} | ${' '.repeat(column - 1)}${'^'.repeat(width)}${d.hint ? `\n${' '.repeat(bar)}   ${d.hint}` : ''}`;
+}
+
+/** How full the box around a body is: a solid block where a thin bracket was meant shows at once. */
+function fill(b: BodyFacts3D): string {
+  const box = b.max.reduce((v, x, i) => v * (x - b.min[i]!), 1);
+  return b.volume !== undefined && box > 0 ? ` (${n((100 * b.volume) / box, 0)}% of its box)` : '';
 }
 
 const MAX_SHOWN = 12;
@@ -230,7 +236,7 @@ export function formatReport(source: string, r: BuildReport): string {
   if (r.bodies.length > 0) out.push('', r.ok ? 'BODIES' : 'BODIES (so far, without the steps that failed)');
   for (const b of r.bodies) {
     const size = b.max.map((x, i) => n(x - b.min[i]!));
-    out.push(`- ${b.id}${b.name !== b.id ? ` "${b.name}"` : ''}: ${size.join(' x ')} mm (x ${n(b.min[0])} to ${n(b.max[0])}, y ${n(b.min[1])} to ${n(b.max[1])}, z ${n(b.min[2])} to ${n(b.max[2])})${b.volume !== undefined ? `, volume ${n(b.volume / 1000)} cm3` : ''}, ${b.solids ?? 1} solid${b.solids === 1 || b.solids === undefined ? '' : 's'}, ${b.faces} faces${b.visible ? '' : ', hidden'}`);
+    out.push(`- ${b.id}${b.name !== b.id ? ` "${b.name}"` : ''}: ${size.join(' x ')} mm (x ${n(b.min[0])} to ${n(b.max[0])}, y ${n(b.min[1])} to ${n(b.max[1])}, z ${n(b.min[2])} to ${n(b.max[2])})${b.volume !== undefined ? `, volume ${n(b.volume / 1000)} cm3${fill(b)}` : ''}, ${b.solids ?? 1} solid${b.solids === 1 || b.solids === undefined ? '' : 's'}, ${b.faces} faces${b.visible ? '' : ', hidden'}`);
     if (b.flat.length > 0) out.push(`    flat faces: ${b.flat.slice(0, MAX_FACES).map((f) => `${f.name} looks ${f.looks} at ${f.looks[1]!.toLowerCase()} = ${n(f.at)}`).join('; ')}${b.flat.length > MAX_FACES ? ` and ${b.flat.length - MAX_FACES} more` : ''}`);
     for (const g of b.round.slice(0, MAX_SHOWN)) out.push(`    round, diameter ${n(g.diameter)} mm along ${g.along}: ${g.at.slice(0, 8).map((p) => `(${p.map((x) => n(x)).join(', ')})`).join(' ')}${g.at.length > 8 ? ` and ${g.at.length - 8} more` : ''}`);
   }

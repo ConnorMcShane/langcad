@@ -19,6 +19,7 @@ What a new session needs to resume. The plan is `PLAN.md`, the decisions are `DE
 
 - After a reload, a face or edge is found by its name only. The measurements that help to find a renamed one live for a session.
 - Cloud models are not tested with a real key. The user adds keys.
+- Local models tried on one request, an L bracket (2026-12-23). Qwen3.5 9B finished in 4 builds with a valid program and the wrong shape: a solid block. In another run it reached the right L and was stopped before the end. Gemma 4 E4B did not get to a part that builds. No picture reaches Qwen, so it judges by the report alone.
 - The guide is about 6,500 tokens. Local models get a short form with a tool for the details.
 
 The state before the rebuild is the git tag `pre-language-rebuild`.

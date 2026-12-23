@@ -5,7 +5,7 @@
 // A draft never touches the open model. The caller takes the last good draft when the model has finished.
 
 import type { JsonValue, ToolDef, ToolResultPart } from '@cad/ai';
-import { languageReference, languageSkill } from '@cad/document';
+import { languageReference, languageSkill, parseProgram } from '@cad/document';
 import type { Built } from './build';
 import { renderPng, type RenderOptions, type ViewName } from './render';
 import { formatReport } from './report';
@@ -47,13 +47,13 @@ const TOOLS: readonly ToolDef[] = [
   },
   {
     name: 'edit_model',
-    description: 'Changes parts of the current program and builds it. Use it to fix errors and to change an existing part: everything you do not name stays as it is. Each find text must occur exactly once.',
+    description: 'Changes parts of the current program and builds it. Use it to fix errors and to change an existing part: everything you do not name stays as it is. To replace a whole step, with its { } block, give only its name as find. Any other find text must occur exactly once.',
     inputSchema: {
       type: 'object',
       properties: {
         edits: {
           type: 'array',
-          items: { type: 'object', properties: { find: { type: 'string', description: 'text that is in the program now' }, replace: { type: 'string', description: 'the text to put there; empty removes it' } }, required: ['find', 'replace'], additionalProperties: false },
+          items: { type: 'object', properties: { find: { type: 'string', description: 'the name of a step or param, to replace all of it; or some text that is in the program now' }, replace: { type: 'string', description: 'the text to put there; empty removes it' } }, required: ['find', 'replace'], additionalProperties: false },
         },
       },
       required: ['edits'],
@@ -154,7 +154,7 @@ export class CadWorkbench {
           const find = field(e, 'find');
           const replace = field(e, 'replace');
           if (typeof find !== 'string' || typeof replace !== 'string' || find === '') return refuse(`Edit ${i + 1} needs find and replace. Nothing was changed.`);
-          const places = occurrences(next, find);
+          const places = placesOf(next, find, replace);
           const count = places.length;
           if (count !== 1) return refuse(`Edit ${i + 1}: the text to find ${count === 0 ? 'is not in the program' : `occurs ${count} times; add the text around it`}. Nothing was changed.\n\nThe program now:\n${this.source.trimEnd()}`);
           const [from, to] = places[0]!;
@@ -244,6 +244,23 @@ export function programInText(reply: string): string | null {
     }
   }
   return found.at(-1) ?? null;
+}
+
+/**
+ * What an edit replaces. A bare name means the whole step or param of that name. So does the first line of a block when the new text
+ * brings the whole block: the old one would stay behind otherwise.
+ */
+function placesOf(program: string, find: string, replace: string): [number, number][] {
+  const { statements } = parseProgram(program);
+  const named = statements.find((s) => s.name?.name === find.trim());
+  if (named) return [[named.span.start, named.span.end]];
+  const found = occurrences(program, find);
+  const [from, to] = found[0] ?? [0, 0];
+  if (found.length !== 1) return found;
+  const start = from + find.length - find.trimStart().length;
+  const block = statements.find((s) => s.span.start === start && s.value.t === 'call' && s.span.end > to && /^\s*\{?\s*$/.test(program.slice(to, program.indexOf('\n', to))));
+  const fresh = parseProgram(replace).statements;
+  return block?.name && fresh.length === 1 && fresh[0]!.name?.name === block.name.name && /\}\s*$/.test(replace) ? [[from, block.span.end]] : found;
 }
 
 /** Where a text stands in the program. When it is nowhere exactly, differences in spaces and line ends are allowed. */

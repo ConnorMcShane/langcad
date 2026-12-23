@@ -1,4 +1,4 @@
-import fontData from './fonts/helvetiker_regular.typeface.json';
+import fontData from './fonts/helvetiker_regular.typeface.json' with { type: 'json' };
 type Vec2 = { x: number; y: number };
 
 type Glyph = { ha: number; o?: string };

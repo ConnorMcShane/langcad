@@ -50,6 +50,7 @@ describe('programs on the real kernel', () => {
     const wider = await buildProgram(engine, PLATE.replace('40 mm', '60 mm'));
     expect(wider.report.bodies[0]?.volume).toBeCloseTo(volume(60), 1);
     expect(formatReport(PLATE, first.report)).toMatch(/40 x 20 x 6 mm/);
+    expect(formatReport(PLATE, first.report)).toMatch(/volume 4\.68 cm3 \(98% of its box\)/);
     expect(formatReport(PLATE, first.report)).toMatch(/plate\.top looks \+Z at z = 6/);
     expect(formatReport(PLATE, first.report)).toMatch(/plate\.side\(outline_right\) looks \+X at x = 20/);
   });
@@ -165,6 +166,18 @@ describe('the workbench of a language model', () => {
     expect(JSON.stringify(out).match(/"image"/g)).toHaveLength(1);
     expect(JSON.stringify(out)).not.toContain('a'.repeat(600));
     expect(JSON.stringify(out)).toContain('c'.repeat(600));
+  });
+
+  it('an edit can replace a whole step by its name, and never leaves half of an old block behind', async () => {
+    const block = 'marks = sketch(on: plate.top) {\n  c = circle(center: (5, 0), diameter: hole)\n}';
+    for (const find of ['marks', 'marks = sketch(on: plate.top)', 'marks = sketch(on: plate.top) {']) {
+      const bench = new CadWorkbench({ build: (s) => buildProgram(engine, s), source: () => PLATE });
+      expect((await bench.run('edit_model', { edits: [{ find, replace: block }] }, false)).ok).toBe(true);
+      expect(bench.program).toBe(PLATE.replace('center: (0, 0), diameter', 'center: (5, 0), diameter'));
+    }
+    const bench = new CadWorkbench({ build: (s) => buildProgram(engine, s), source: () => PLATE });
+    await bench.run('edit_model', { edits: [{ find: 'width', replace: 'param width = 50 mm' }, { find: 'marks = sketch(on: plate.top)', replace: 'marks = sketch(on: plate.bottom)' }] }, false);
+    expect(bench.program).toBe(PLATE.replace('40 mm', '50 mm').replace('plate.top', 'plate.bottom'));
   });
 
   it('the program as it stands is always in the shortened task', async () => {

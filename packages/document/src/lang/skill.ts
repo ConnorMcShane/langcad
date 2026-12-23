@@ -91,7 +91,7 @@ A rule that finds nothing is an error. Put fillets and chamfers late in the prog
 1. List what was asked: every size, hole, and relation. Decide which way up the part is and where the origin is (the middle, or a corner that matters).
 2. Write the params, then the main body, then joins, then cuts and holes, then patterns, then fillets and chamfers.
 3. Build. Fix the first error first: later errors often follow from it.
-4. When it builds, check the report against your list: overall size, number of solids (normally 1), and each hole's diameter and place. Then look at the picture from every side. Use a section to see inside.
+4. When it builds, check the report against your list: overall size, volume (a part of thin walls fills a small part of its box; a high percentage means a wall or a cut is missing), number of solids (normally 1), and each hole's diameter and place. Then look at the picture from every side. Use a section to see inside.
 5. Change what is wrong and build again. Stop when every item on your list is confirmed by the report or the picture. Say plainly what you could not confirm.
 `;
 
