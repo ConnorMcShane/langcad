@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-23 21:15
+Updated: 2026-12-23 21:30
 
 ## Decisions
 
@@ -40,6 +40,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-23 21:30 | Pushed and live. Qwen4 35B tried the wall bracket once more: 0%. It drills the holes of the wall from its thin edge and switches between the upper and the lower edge. The error does not say yet which face it should use |
 | 2026-12-23 21:15 | Qwen4 35B in 2-bit is the default local model, as you decided, because it won: 74% on three benchmark tasks against 18% for Qwen3.5 9B, and 100% on a drawing against 17%. One try each. It is still unreliable at the L-shaped wall bracket (47%, then 0% twice). Gemma 4 E4B got two of four very simple parts right. No more models are tested |
 | 2026-12-23 21:10 | The app guards the memory: Qwen4 needs 9.5 GB free to start, and is stopped when the computer is nearly out of memory |
 | 2026-12-23 21:05 | Help for local models, found by reading what they did: they are told which part is open; errors say that a hole is there already, which faces really meet, which step is below the ground, and which number lacks its unit; old steps are left out instead of being replaced by a placeholder; going back and forth between two wrong versions is noticed. An edge of a face that was cut in two is found now, for everybody |
@@ -269,7 +270,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Command line for programs | live | R7 | `npm run cad -- part.cad --render part.png` builds, measures and draws a part without the app |
 | Benchmark for comparing models | live | R8 | 12 tasks: text to part, drawing to part, and changing a part. Fixed checks on shape and program give every mark. `BENCHMARK.md` tells how to run it |
 | Benchmarks page | live | R8 | Leaderboard, one page per model, all runs, two runs compared. New runs appear by themselves |
-| First measurements of five models | building | R8 | Done: Opus 5.6 100%, Haiku 5.5 97%, Gemma 4 E4B 0%. Qwen3.5 9B stopped after 10 of 12 tasks, to be run again after the fixes |
+| First measurements of five models | building | R8 | Done: Opus 5.6 100%, Haiku 5.5 97%, Gemma 4 E4B 0%. Later, on a few tasks only: Qwen4 35B and Qwen3.5 9B (see History). A whole run of Qwen4 is open |
 | Language 1.1: accepts what small models write | built | R8 | Sizes without `param`, names for faces and edges, second names, `join` and `cut` as steps, sizes inside a sketch, and clearer errors. Waits for the first measurements to finish |
 | Cuts all the way through go both ways | built | R8 | From a plane in the middle of a part. Also in the Extrude panel. A cut that misses the part is an error |
 | Edits that fit are made, also when one does not | built | R8 | Before, one wrong line refused the whole group |
