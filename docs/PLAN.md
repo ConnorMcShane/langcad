@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-23 19:15
+Updated: 2026-12-23 19:25
 
 ## Decisions
 
@@ -40,6 +40,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-23 19:25 | All of today's work is in the app and pushed to GitHub: the Claude Code connection, print check, GLB and OBJ export, sweeps along edges, the user guide, the licences page, the Workshop style and the benchmark |
 | 2026-12-23 19:15 | Qwen3.5 9B is the default local model for now, as you decided. Models are tested on very simple parts first, in this order: Qwen3.5 9B, Qwen4 35B in 2-bit, Gemma 4 E4B |
 | 2026-12-23 18:45 | Fixed after the full browser run: tool windows in the Workshop style are as compact as before; a constraint badge no longer covers a sketch corner; where two bodies are level, a click takes the smaller one; the plan and benchmark pages no longer scroll sideways |
 | 2026-12-23 18:10 | Benchmark of local models stopped to improve them first, as you asked. Why Qwen3.5 9B failed: one edit that did not fit cancelled all the others, and it sent the same edits until the time was up; a single row of holes with no spacing across it was refused; it writes about 10 tokens a second here; its picture file was on the disk but switched off, because it was never tested. The first two are fixed. The font of the Text tool stays, as you agreed |
@@ -205,7 +206,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Move, rotate and scale | live | R5 | |
 | Split and delete parts | live | R5 | |
 | Sweep and loft | live | R6 | |
-| Sweep along the edges of a body, helix on a round edge | built | R9 | Picked in the view. Merged on the working branch |
+| Sweep along the edges of a body, helix on a round edge | live | R9 | Picked in the view. |
 | Helix and threads | live | R6 | ISO metric first, with printing clearance |
 | Rib, draft and thicken | live | R6 | |
 | Extrude up to a face | live | R5 | |
@@ -245,7 +246,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | STL and STEP export | live | R3 | |
 | 3MF export | live | R5 | |
 | STEP and STL import | live | R5 | |
-| GLB and OBJ export | built | R9 | In the Export dialog. Merged on the working branch |
+| GLB and OBJ export | live | R9 | In the Export dialog. |
 | Stored format for the remaining tools (P8-00) | live | R6 | Contract for the step kinds, sketch entities and DXF and SVG source (ADR-015). The step kinds it defines are live |
 | Version history | live | R9 | Project menu lists the kept versions (autosaves and the last replaced saved file) with their times. Opening one makes a new project; the current project is unchanged |
 
@@ -272,7 +273,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Assistant may not say "done" after a refused change | planned | R8 | Seen in the benchmark: the change was refused and the model still reported success |
 | Second measurements with language 1.1 | planned | R8 | The local models and Haiku again, open and held-out tasks compared with the first run |
 | Harder benchmark tasks | planned | R8 | Opus gets everything right, so the strongest models cannot be told apart yet |
-| CAD tools in Claude Code | built | R8 | Make parts with your own Claude plan; they appear in the open app |
+| CAD tools in Claude Code | live | R8 | Make parts with your own Claude plan; they appear in the open app |
 | Choose the default model | planned | R8 | When the benchmark of all five models is finished |
 | Photo to editable part | planned | R8 | Images already go to the model with the request. Needs a comparison of the picture with the part |
 | Drawing to editable part | planned | R8 | The benchmark has four drawings. Opus reads all of them, Haiku three of four; small local models guess sizes that are on the drawing |
@@ -283,8 +284,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Feature | Status | Release | Note |
 |---|---|---|---|
 | Checks that the solid is valid and watertight | built | R9 | |
-| Thin walls, small holes and overhangs | built | R9 | The assistant gets a print check in its report. The panel for you is merged on the working branch |
+| Thin walls, small holes and overhangs | live | R9 | The assistant gets a print check in its report. There is a panel for you too |
 | Automatic tests on every change | live | R0 | |
 | Speed tests on large parts | planned | R9 | |
-| User guide and licences page | built | R9 | Updated to the app of today and merged on the working branch.  |
+| User guide and licences page | live | R9 | Updated to the app of today and merged on the working branch.  |
 | LGPL library can be replaced at run time | planned | R9 | Decision D5 (ADR-007) |
