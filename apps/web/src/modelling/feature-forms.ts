@@ -238,7 +238,7 @@ export function buildExtrude(d: ExtrudeDraft, ctx: BuildContext, facePick?: Pick
   if (nm) errors.name = nm;
   if (d.profiles.length === 0 || d.profiles.some((p) => p.outer.length === 0)) errors.profiles = 'Select a profile: a closed region of a sketch.';
   const target = bodyChoice(d.operation, d.target, errors);
-  if (d.extent === 'throughAll' && d.direction !== 'oneSide') errors.direction = 'Through all works in one direction only.';
+  if (d.extent === 'throughAll' && d.direction === 'twoSided') errors.direction = 'Through all has no second distance. Choose one side or symmetric.';
   if (d.extent === 'toFace' && d.direction !== 'oneSide') errors.direction = 'Up to a face works in one direction only.';
   let distance: string | undefined;
   let distance2: string | undefined;

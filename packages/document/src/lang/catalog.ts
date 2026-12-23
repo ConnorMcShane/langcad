@@ -97,7 +97,7 @@ export const OPS: readonly OpSpec[] = [
     name: 'extrude',
     group: 'create',
     doc: 'Pushes a profile straight out of its sketch plane. Alone it makes a new body.',
-    args: [a('profile', 'profile', 'a sketch (all of it), or sketch.region(outline)', '!p'), a('distance', 'length', 'how far'), a('through', 'true', 'with cut: all the way through the body'), a('to', 'plane | face', 'up to a plane or a flat face'), a('extra', 'length', 'with to: go this much further'), a('symmetric', 'true', 'half of distance on each side of the plane'), a('back', 'length', 'also this far on the other side'), a('flip', 'true', 'go the other way'), ...RESULT],
+    args: [a('profile', 'profile', 'a sketch (all of it), or sketch.region(outline)', '!p'), a('distance', 'length', 'how far'), a('through', 'true', 'with cut: all the way through the body, on both sides of the sketch plane; flip: true or false cuts one side only'), a('to', 'plane | face', 'up to a plane or a flat face'), a('extra', 'length', 'with to: go this much further'), a('symmetric', 'true', 'half of distance on each side of the plane'), a('back', 'length', 'also this far on the other side'), a('flip', 'true', 'go the other way'), ...RESULT],
     example: 'plate = extrude(base, distance: 6 mm)\npocket = extrude(recess, distance: 2 mm, cut: plate)',
   },
   { name: 'revolve', group: 'create', doc: 'Turns a profile about a line of the same sketch. The profile must not cross the line.', args: [a('profile', 'profile', 'the profile', '!p'), a('axis', 'sketch.line', 'a line in that sketch; make it construction: true', '!'), a('angle', 'angle', 'how far (default 360 deg)'), ...RESULT] },

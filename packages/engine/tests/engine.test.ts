@@ -89,6 +89,19 @@ rest = linear_pattern(holes, along: X, count: 2, spacing: 30 mm)
   });
 });
 
+describe('a cut all the way through', () => {
+  // Two ears with the sketch plane in the gap between them.
+  const fork = (more: string) => `model("P")\ns = sketch(on: XY) {\n  a = rect(center: (-20, 0), size: (10, 30))\n  b = rect(center: (20, 0), size: (10, 30))\n  c = rect(center: (0, 0), size: (30, 8))\n}\np = extrude(s, distance: 40 mm)\nh = sketch(on: YZ) {\n  hole = circle(center: (0, 30), diameter: 6 mm)\n}\nk = extrude(h, through: true, cut: p${more})\n`;
+  const holes = async (more: string) => (await buildProgram(engine, fork(more))).report.bodies[0]!.volume!;
+  it('goes both ways from a plane in the middle of the part, and flip keeps it to one side', async () => {
+    const both = await holes('');
+    const right = await holes(', flip: false');
+    const left = await holes(', flip: true');
+    expect(right).toBeCloseTo(left, 3);
+    expect(right - both).toBeCloseTo(Math.PI * 9 * 25, 0);
+  });
+});
+
 describe('a cut that misses', () => {
   const part = (at: string) => `model("P")\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (20, 10))\n}\nb = extrude(s, distance: 5 mm)\nt = sketch(on: XY) {\n  c = circle(center: ${at}, diameter: 4 mm)\n}\nk = extrude(t, distance: 5 mm, cut: b)\n`;
   it('is an error that says where the cut and the body are', async () => {

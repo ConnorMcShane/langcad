@@ -281,7 +281,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
 **extrude** Pushes a profile straight out of its sketch plane. Alone it makes a new body.
   - profile (no name needed) profile, required. a sketch (all of it), or sketch.region(outline)
   - distance: length. how far
-  - through: true. with cut: all the way through the body
+  - through: true. with cut: all the way through the body, on both sides of the sketch plane; flip: true or false cuts one side only
   - to: plane | face. up to a plane or a flat face
   - extra: length. with to: go this much further
   - symmetric: true. half of distance on each side of the plane

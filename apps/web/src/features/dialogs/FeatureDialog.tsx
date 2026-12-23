@@ -1005,7 +1005,7 @@ function ExtrudeFields({
             onChange={(e) => update({ direction: e.target.value as ExtrudeDraft['direction'] })}
           >
             <option value="oneSide">One side</option>
-            <option value="symmetric" disabled={throughAll || upToFace}>
+            <option value="symmetric" disabled={upToFace}>
               Symmetric
             </option>
             <option value="twoSided" disabled={throughAll || upToFace}>

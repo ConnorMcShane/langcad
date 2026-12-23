@@ -1127,9 +1127,10 @@ export function extrudeRange(f: ExtrudeFeature, env: Env, frame: PlaneFrame, thr
   if (ext.kind === 'toFace') throw unsupported('extent to face');
   if (ext.kind === 'toPlane') throw fail('BAD_EXTENT', 'up to a plane is measured by its own range, not by a distance');
   if (ext.kind === 'throughAll') {
-    if (dir.kind !== 'oneSide') throw fail('BAD_EXTENT', 'through all needs a one-sided extrusion');
+    if (dir.kind === 'twoSided') throw fail('BAD_EXTENT', 'through all has no second distance');
     if (throughBounds === undefined) throw fail('NO_TARGET_BODY', 'through all measures the target body, and there is none');
     const far = throughAllDistance(frame, throughBounds);
+    if (dir.kind === 'symmetric') return { from: -far, to: far };
     return dir.flip ? { from: -far, to: 0 } : { from: 0, to: far };
   }
   const d1 = positive(ext.distance, LENGTH, env, 'distance');

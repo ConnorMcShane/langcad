@@ -1036,11 +1036,13 @@ export class Compiler {
     if (through && res.operation === 'newBody') this.fail('THROUGH_WHAT', 'through needs a body to go through', b.span, 'Add cut: with the name of the body.');
     const back = b.get('back');
     const symmetric = b.flag('symmetric');
-    if ((back || symmetric) && !distance) this.fail('DISTANCE_NEEDED', `${back ? 'back' : 'symmetric'} needs distance`, b.span);
+    if ((back || (symmetric && !through)) && !distance) this.fail('DISTANCE_NEEDED', `${back ? 'back' : 'symmetric'} needs distance`, b.span);
     if (back && symmetric) this.fail('ONE_METHOD', 'give back or symmetric, not both', b.span);
     // On a face the normal points out of the body, so a cut goes the other way: into it. `flip` reverses either rule.
     const flip = flipped !== intoBody(this.features, profiles[0]!.sketchId, res.operation);
-    const dir: ExtrudeDirection = symmetric ? { kind: 'symmetric' } : back ? { kind: 'twoSided', flip } : { kind: 'oneSide', flip };
+    // All the way through means both ways from a plane, which may lie in the middle of the part. `flip` chooses one side.
+    const bothWays = through && res.operation === 'cut' && !b.get('flip') && !onFace(this.features, profiles[0]!.sketchId);
+    const dir: ExtrudeDirection = symmetric || bothWays ? { kind: 'symmetric' } : back ? { kind: 'twoSided', flip } : { kind: 'oneSide', flip };
     let extent: ExtrudeExtent;
     if (through) extent = { kind: 'throughAll' };
     else if (to) {
@@ -1131,8 +1133,12 @@ export class Compiler {
 
 /** Whether an extrude goes against its sketch's normal unless told otherwise: a cut from a sketch on a face goes into the body. */
 export function intoBody(features: readonly Feature[], sketchId: Id, operation: string): boolean {
+  return operation === 'cut' && onFace(features, sketchId);
+}
+
+export function onFace(features: readonly Feature[], sketchId: Id): boolean {
   const s = features.find((f) => f.id === sketchId);
-  return operation === 'cut' && s?.kind === 'sketch' && s.plane.kind === 'face';
+  return s?.kind === 'sketch' && s.plane.kind === 'face';
 }
 
 export function compileProgram(source: string, options: CompileOptions = {}): Compiled {
