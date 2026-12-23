@@ -13,10 +13,10 @@ import type { PlaneVisibility } from '../modelling/plane-visibility';
 import type { WorkspaceState } from '../state/workspace-store';
 import { ORIGIN_PLANE_SIZE } from '../model/reference-geometry';
 
-const FILL_OPACITY = 0.12;
-const HOVER_OPACITY = 0.3;
-const EDGE_OPACITY = 0.7;
-const NAME_HEIGHT = 6.5;
+const FILL_OPACITY = 0.05;
+const HOVER_OPACITY = 0.18;
+const EDGE_OPACITY = 0.5;
+const NAME_HEIGHT = 3.8;
 const NAME_INSET = 4;
 const NAME_GAP = 1.5;
 const HALF = ORIGIN_PLANE_SIZE / 2;

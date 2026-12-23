@@ -14,6 +14,8 @@ import { deleteWarning, dependencyNames, faceSelectionsOf, featureIcon, featureR
 import type { TopologyKeys } from '../../model/selection';
 import { draftFromFeature } from '../../modelling/feature-forms';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
+import { appCommands } from '../../commands/app-commands';
+import { commandById } from '../../commands/commands';
 import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
 import { ContextMenu, type ContextMenuItem } from '../../ui/ContextMenu';
@@ -293,7 +295,7 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
       {rows.length === 0 ? (
         <div className="tree-empty-state" data-testid="feature-empty">
           <p className="muted">No features yet.</p>
-          <button type="button" className="btn" data-testid="sample-part" disabled={busy} onClick={() => void modelling.loadSample()}>
+          <button type="button" className="btn" data-testid="sample-part" disabled={busy} onClick={() => void modelling.loadSample().then((ok) => ok && commandById(appCommands, 'view.fit').run())}>
             Sample part
           </button>
         </div>
@@ -334,31 +336,7 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                   onDragEnd={() => setDragId(null)}
                 >
                   <div className="feature-row-main">
-                    {row.kind === 'sketch' ? (
-                      // A finished sketch's icon is its show and hide eye: same place and width as the icon of other rows.
-                      <ToolButton
-                        label={hiddenSketches.has(row.id) ? `Show ${row.name} in the view` : `Hide ${row.name} in the view`}
-                        pressed={hiddenSketches.has(row.id)}
-                        onActivate={() => regionsStore.getState().toggleHidden(row.id)}
-                        className="row-eye"
-                        testId={`sketch-visible-${row.id}`}
-                      >
-                        <Icon name={hiddenSketches.has(row.id) ? 'eye-off' : 'eye'} size={14} />
-                      </ToolButton>
-                    ) : row.kind === 'referencePlane' ? (
-                      // An offset plane's icon is its show and hide eye, as a sketch's is.
-                      <ToolButton
-                        label={hiddenPlanes.has(row.id) ? `Show ${row.name} in the view` : `Hide ${row.name} in the view`}
-                        pressed={hiddenPlanes.has(row.id)}
-                        onActivate={() => planeVisibility.getState().toggle(row.id)}
-                        className="row-eye"
-                        testId={`plane-visible-${row.id}`}
-                      >
-                        <Icon name={hiddenPlanes.has(row.id) ? 'eye-off' : 'eye'} size={14} />
-                      </ToolButton>
-                    ) : (
-                      <Icon name={featureIcon(row.kind)} size={14} className="tree-icon" />
-                    )}
+                    <Icon name={featureIcon(row.kind)} size={16} className="tree-icon" />
                     {isRenaming ? (
                       <input
                         className="rename-input"
@@ -404,12 +382,34 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                         {chipOf(row.status, busy)}
                       </span>
                     ) : null}
+                    {row.kind === 'sketch' ? (
+                      // Show and hide sits at the right end, as it does for parts. It stays in sight while the sketch is hidden.
+                      <ToolButton
+                        label={hiddenSketches.has(row.id) ? `Show ${row.name} in the view` : `Hide ${row.name} in the view`}
+                        pressed={hiddenSketches.has(row.id)}
+                        onActivate={() => regionsStore.getState().toggleHidden(row.id)}
+                        className="row-eye"
+                        testId={`sketch-visible-${row.id}`}
+                      >
+                        <Icon name={hiddenSketches.has(row.id) ? 'eye-off' : 'eye'} size={14} />
+                      </ToolButton>
+                    ) : row.kind === 'referencePlane' ? (
+                      <ToolButton
+                        label={hiddenPlanes.has(row.id) ? `Show ${row.name} in the view` : `Hide ${row.name} in the view`}
+                        pressed={hiddenPlanes.has(row.id)}
+                        onActivate={() => planeVisibility.getState().toggle(row.id)}
+                        className="row-eye"
+                        testId={`plane-visible-${row.id}`}
+                      >
+                        <Icon name={hiddenPlanes.has(row.id) ? 'eye-off' : 'eye'} size={14} />
+                      </ToolButton>
+                    ) : null}
                   </div>
                   {isRenaming ? null : (
                     <div className="feature-row-actions">
                       {(dialogKindOf(row.kind) || row.kind === 'sketch' || row.kind === 'referencePlane') && !locked ? (
                         <ToolButton label={`Edit ${row.name}`} onActivate={() => edit(feature)} className="row-action" testId={`edit-${row.id}`}>
-                          <Icon name="sliders" size={13} />
+                          <Icon name="pencil" size={14} />
                         </ToolButton>
                       ) : null}
                       {feature.kind === 'import' && !locked ? (
@@ -425,13 +425,13 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                         className="row-action"
                         testId={`suppress-${row.id}`}
                       >
-                        <Icon name={feature.suppressed ? 'eye-off' : 'eye'} size={13} />
+                        <Icon name="ban" size={14} />
                       </ToolButton>
                       <ToolButton label={`Rename ${row.name}`} onActivate={() => setRenaming(row.id)} disabled={locked} className="row-action" testId={`rename-button-${row.id}`}>
-                        <Icon name="pencil" size={13} />
+                        <Icon name="rename" size={14} />
                       </ToolButton>
                       <ToolButton label={`Delete ${row.name}`} onActivate={() => setConfirm(row.id)} disabled={locked} className="row-action" testId={`delete-${row.id}`}>
-                        <Icon name="trash" size={13} />
+                        <Icon name="trash" size={14} />
                       </ToolButton>
                     </div>
                   )}

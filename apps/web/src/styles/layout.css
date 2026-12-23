@@ -137,26 +137,19 @@ select {
   gap: 4px;
 }
 
-.status-chip {
+.privacy-mark {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 22px;
-  padding: 0 9px;
-  margin-right: 6px;
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  color: var(--text-2);
+  gap: 5px;
+  height: 26px;
+  padding: 0 6px;
+  color: var(--text-3);
   font-size: var(--fs-sm);
   white-space: nowrap;
 }
 
-.status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #34c17b;
-  box-shadow: 0 0 0 3px rgba(52, 193, 123, 0.18);
+.privacy-mark.is-shared {
+  color: var(--selection-amber);
 }
 
 /* Side panels */

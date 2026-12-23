@@ -7,6 +7,8 @@ export interface ToolButtonProps {
   label: string;
   /** Shown in the tooltip and on the accessible name, e.g. "F" or "Esc". */
   shortcut?: string;
+  /** One sentence that says what the tool does, under its name in the tooltip. */
+  help?: string;
   onActivate: () => void;
   children: ReactNode;
   /** A short visible label next to the icon. Shown only where the container has room (see feature-tree.css). */
@@ -77,6 +79,7 @@ export function placeTip(anchor: Pick<DOMRect, 'left' | 'top' | 'right' | 'botto
 export function ToolButton({
   label,
   shortcut,
+  help,
   onActivate,
   children,
   text,
@@ -178,8 +181,11 @@ export function ToolButton({
         {text ? <span className="tool-text">{text}</span> : null}
       </button>
       <span ref={tipRef} role="tooltip" id={tipId} className="tip">
-        {label}
-        {shortcut ? <kbd>{shortcut}</kbd> : null}
+        <span className="tip-name">
+          {label}
+          {shortcut ? <kbd>{shortcut}</kbd> : null}
+        </span>
+        {help ? <span className="tip-help">{help}</span> : null}
       </span>
     </span>
   );

@@ -86,7 +86,7 @@
   padding: 0 6px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  background: var(--bg-input);
+  background-color: var(--bg-input);
   color: var(--text);
   font-size: var(--fs-sm);
 }
@@ -164,7 +164,7 @@
 }
 
 .assistant-card.is-warning {
-  border-color: rgba(245, 182, 66, 0.5);
+  border-color: color-mix(in srgb, var(--selection-amber) 50%, transparent);
 }
 
 .assistant-card.is-busy {
@@ -235,8 +235,8 @@
   gap: 8px;
   padding: 8px 10px;
   border-radius: var(--radius);
-  border: 1px solid rgba(245, 182, 66, 0.5);
-  background: rgba(245, 182, 66, 0.1);
+  border: 1px solid color-mix(in srgb, var(--selection-amber) 50%, transparent);
+  background: color-mix(in srgb, var(--selection-amber) 10%, transparent);
 }
 
 .assistant-scope {
@@ -440,7 +440,7 @@
   gap: 6px;
   padding: 8px 10px;
   border-radius: var(--radius);
-  background: rgba(245, 182, 66, 0.1);
+  background: color-mix(in srgb, var(--selection-amber) 10%, transparent);
 }
 
 .assistant-error p {
@@ -841,4 +841,17 @@
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
+
+
+/* On this Mac nothing leaves, so the note is a plain line and not a warning. */
+.assistant-note.is-local {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+}
+
+.assistant-note.is-local p,
+.assistant-scope {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
 }

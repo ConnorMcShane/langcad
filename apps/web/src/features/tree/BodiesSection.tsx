@@ -79,10 +79,10 @@ export function BodiesSection({ filter = '' }: { filter?: string }) {
                       label={visible ? `Hide ${nameOf(id)}` : `Show ${nameOf(id)}`}
                       pressed={!visible}
                       onActivate={() => workspaceStore.getState().setBodyVisible(id, !visible)}
-                      className="row-action"
+                      className={`row-eye ${visible ? '' : 'is-off'}`}
                       testId={`body-visible-${id}`}
                     >
-                      <Icon name={visible ? 'eye' : 'eye-off'} size={13} />
+                      <Icon name={visible ? 'eye' : 'eye-off'} size={14} />
                     </ToolButton>
                     <button
                       type="button"
@@ -91,9 +91,9 @@ export function BodiesSection({ filter = '' }: { filter?: string }) {
                       data-testid={`body-select-${id}`}
                       onClick={() => workspaceStore.getState().selectItems([{ kind: 'body', bodyId: id }])}
                     >
-                      <Icon name="body" size={14} className="tree-icon" />
+                      <Icon name="body" size={16} className="tree-icon" />
                       <span className="tree-label">{nameOf(id)}</span>
-                      {visible ? null : <span className="tag">Hidden</span>}
+                      {visible ? null : <span className="sr-only">Hidden</span>}
                     </button>
                   </li>
                 );
