@@ -66,7 +66,7 @@ spring = sweep(wire, path: coil)
     expect(spring.report.ok).toBe(true);
     // Three turns of 6 mm radius and 4 mm pitch, of a 1.6 mm wire.
     const wire = 3 * Math.hypot(2 * Math.PI * 6, 4) * Math.PI * 0.8 * 0.8;
-    expect(Math.abs(spring.report.bodies.find((b) => b.name === 'Spring')!.volume / wire - 1)).toBeLessThan(0.02);
+    expect(Math.abs(spring.report.bodies.find((b) => b.name === 'Spring')!.volume! / wire - 1)).toBeLessThan(0.02);
   });
 
   it('the example in the language guide builds as it is written', async () => {
