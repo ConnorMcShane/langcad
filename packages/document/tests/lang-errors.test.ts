@@ -62,6 +62,36 @@ describe('errors that say what to write', () => {
     expect(e!.help).toMatch(/distance and to/);
   });
 
+  it('a step can have a second name, also in front of a dot', () => {
+    const part = inSketch('r = rect(center: (0, 0), size: (20, 10))');
+    const c = compileProgram(`${part}body = b\nagain = body\nlid = again.top\nf = fillet(edges(body, parallel: Z), radius: 1 mm)\ng = chamfer(edges(again.top), distance: 1 mm)\nm = sketch(on: lid) {\n  p = point((0, 0))\n}\n`);
+    const plain = compileProgram(`${part}f = fillet(edges(b, parallel: Z), radius: 1 mm)\ng = chamfer(edges(b.top), distance: 1 mm)\nm = sketch(on: b.top) {\n  p = point((0, 0))\n}\n`);
+    expect(c.diagnostics).toEqual([]);
+    expect(c.document.features).toEqual(plain.document.features);
+  });
+
+  it('giving a body its own name again is a warning, not an error', () => {
+    const c = compileProgram(`${inSketch('r = rect(center: (0, 0), size: (20, 10))')}f = fillet(edges(b, parallel: Z), radius: 1 mm)\nb = f\n`);
+    expect(c.diagnostics.map((d) => [d.severity, d.code])).toEqual([['warning', 'SAME_BODY']]);
+  });
+
+  it('a name inside a sketch comes before a name for a face', () => {
+    const c = compileProgram(`${inSketch('r = rect(center: (0, 0), size: (20, 10))')}rim = b.top\nm = sketch(on: rim) {\n  rim = line((0, 0), (5, 0))\n  horizontal(rim)\n}\n`);
+    expect(c.diagnostics).toEqual([]);
+  });
+
+  it('a step can be called floor, and floor(x) is still a sum', () => {
+    const c = compileProgram(`model("P")\nparam n = floor(5.5) * 1 mm\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (20, 10))\n}\nfloor = extrude(s, distance: n)\nw = extrude(s, distance: 9 mm, join: floor)\n`);
+    expect(c.diagnostics).toEqual([]);
+    expect(c.document.features.at(-1)).toMatchObject({ target: 'floor' });
+  });
+
+  it('loops, lists of places and a sketch inside a step are told what to write', () => {
+    expect(first('model("P")\nfor i in range(4) {\n  x = 1\n}\n')).toMatchObject({ code: 'NO_LOOPS' });
+    expect(first('model("P")\nspots = [(1, 2), (3, 4)]\n')!.help).toMatch(/grid\(\.\.\.\)/);
+    expect(first('model("P")\nb = extrude(sketch(on: XY) {\n  c = circle(center: (0, 0), diameter: 4 mm)\n}, distance: 5 mm)\n')!.help).toMatch(/my_sketch = sketch/);
+  });
+
   it('a pattern of a point is told about ring and grid', () => {
     expect(first(`${inSketch('r = rect(center: (0, 0), size: (20, 10))')}p = circular_pattern(of: point((5, 0)), about: Z, count: 4)\n`)!.help).toMatch(/ring\(point\(\)/);
   });

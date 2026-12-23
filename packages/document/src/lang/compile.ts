@@ -102,6 +102,8 @@ export class Compiler {
   private readonly sketches = new Map<Id, SketchBuilder['data']>();
   /** Names for a face, an edge or a list of them, so that a program can say `lid = plate.top` once and use it often. */
   private readonly selections = new Map<string, Value>();
+  /** The names of the sketch block being read. */
+  private local: ReadonlySet<string> = new Set();
   /** The statements that only give a name. */
   readonly names: Statement[] = [];
   /** Names whose step has an error. A step that uses one is left out silently: one mistake gives one error. */
@@ -198,7 +200,15 @@ export class Compiler {
 
   /** A name for a selection stands for what it names. */
   private plain(v: Value): Value {
-    return v.t === 'ref' && v.path.length === 1 ? (this.selections.get(v.path[0]!.name) ?? v) : v.t === 'list' ? { ...v, items: v.items.map((x) => this.plain(x)) } : v;
+    if (v.t === 'list') return { ...v, items: v.items.map((x) => this.plain(x)) };
+    if (v.t !== 'ref' && v.t !== 'call') return v;
+    const head = v.path[0]!;
+    // Inside a sketch its own names come first.
+    const named = this.local.has(head.name) ? undefined : this.selections.get(head.name);
+    if (v.t === 'ref' && v.path.length === 1) return named ?? v;
+    const path = named?.t === 'ref' && named.path.length === 1 && v.path.length > 1 ? [{ ...head, name: named.path[0]!.name }, ...v.path.slice(1)] : v.path;
+    // side(NAME) names a curve of the sketch, never a selection.
+    return v.t === 'ref' ? { ...v, path } : { ...v, path, args: v.path.length > 1 ? v.args : v.args.map((x) => ({ ...x, value: this.plain(x.value) })) };
   }
 
   /** Exactly one of these settings. The error says whether one is missing or one is too many. */
@@ -299,12 +309,13 @@ export class Compiler {
     if (f) return f;
     if (this.broken.has(name)) throw new CompileFailure(null);
     if (this.all.some((s) => s.name?.name === name)) this.fail('USED_BEFORE', `'${name}' is defined below this line`, span, 'Steps run from top to bottom. Move it above.');
+    if (OP_BY_NAME.has(name)) this.fail('OWN_LINE', `${name}(...) needs a line of its own, with a name`, span, `Write my_${name} = ${name}(...) on a line above, and use my_${name} here.`);
     const near = closest(name, [...this.features.map((x) => x.id), ...[...this.broken].filter((n) => !n.startsWith('$'))]);
     return this.fail('UNKNOWN_NAME', `there is no step '${name}' (expected ${wanted})`, span, near ? `Did you mean ${near}?` : undefined);
   }
 
   private body(v: Value): Id {
-    if (v.t !== 'ref' || v.path.length !== 1) this.fail('EXPECTED_BODY', 'expected the name of a body', v.span, v.t === 'expr' && /^[a-z]+$/.test(v.text) ? `'${v.text}' is the name of a function, so it cannot name a step. Give the step another name.` : undefined);
+    if (v.t !== 'ref' || v.path.length !== 1) this.fail('EXPECTED_BODY', 'expected the name of a body', v.span);
     const f = this.step(v.path[0]!.name, v.span, 'a body');
     const b = this.bodies.get(f.id);
     if (b === undefined) this.fail('NOT_A_BODY', `'${f.id}' is a ${f.kind}, and has no body`, v.span, f.kind === 'sketch' ? `Extrude it first: ${f.id}_body = extrude(${f.id}, distance: 10 mm)` : undefined);
@@ -596,7 +607,11 @@ export class Compiler {
   run(source: string, program: Program): void {
     this.source = source;
     // A size on a line of its own is a param, with or without the word.
-    const steps = new Set(program.statements.filter((s) => s.kind === 'step' && s.value.t === 'call').map((s) => s.name?.name));
+    const steps = new Set<string>();
+    for (const s of program.statements) {
+      const v = s.value;
+      if (s.kind === 'step' && s.name && v.t !== 'expr' && !(v.t === 'ref' && v.path.length === 1 && !steps.has(v.path[0]!.name))) steps.add(s.name.name);
+    }
     const isSize = (s: Statement): boolean => s.kind === 'step' && s.name !== undefined && s.title === undefined && (s.value.t === 'expr' || (s.value.t === 'ref' && s.value.path.length === 1 && !steps.has(s.value.path[0]!.name)));
     const statements = program.statements.map((s) => (isSize(s) ? { ...s, kind: 'param' as const } : s));
     this.all = statements;
@@ -708,10 +723,23 @@ export class Compiler {
   }
 
   private top(st: Statement): void {
-    const v = st.value;
+    const v = st.value.t === 'ref' ? this.plain(st.value) : st.value;
     if (this.selection(st, v)) return;
     if (v.t !== 'call') {
-      this.fail('NOT_A_STEP', 'expected a step such as plate = extrude(base, distance: 5 mm)', st.span);
+      if (v.t === 'ref' && v.path.length === 1 && st.name) {
+        // Another name for a step. A step changes the body it names, so giving the result the old name again is not needed.
+        const f = this.step(v.path[0]!.name, v.span, 'a step');
+        const body = this.bodies.get(st.name.name);
+        if (body !== undefined && body === this.bodies.get(f.id)) {
+          this.warn('SAME_BODY', `'${st.name.name}' and '${f.id}' are the same body already: this line does nothing`, st.span, 'Remove this line. A step changes the body it names, so the first name still works.');
+        } else {
+          this.nameIsFree(st.name.name, st.name.span);
+          this.selections.set(st.name.name, { t: 'ref', path: [{ name: f.id, span: v.span }], span: v.span });
+        }
+        this.names.push(st);
+        return;
+      }
+      this.fail('NOT_A_STEP', 'expected a step such as plate = extrude(base, distance: 5 mm)', st.span, v.t === 'list' || v.t === 'tuple' ? 'There are no lists of places. Draw the places as points in a sketch, or repeat a shape there with grid(...) or ring(...).' : undefined);
     }
     const op = this.sameStep(v.path.map((p) => p.name).join('.'), v);
     const spec = v.path.length === 1 ? OP_BY_NAME.get(op) : undefined;
@@ -747,7 +775,13 @@ export class Compiler {
     }
     const note = b.get('note');
     const base: StepBase = { id, name: st.title ?? titleOf(id), suppressed: b.flag('suppressed'), ...(note ? { comment: this.string(note) } : {}) };
-    const f = this.feature(op, base, b, v.block);
+    this.local = new Set(v.block?.flatMap((s) => (s.name ? [s.name.name] : [])));
+    let f: Feature;
+    try {
+      f = this.feature(op, base, b, v.block);
+    } finally {
+      this.local = new Set();
+    }
     const problems = kindProblems(f);
     if (problems.length > 0) this.fail('BAD_STEP', problems.join(' '), v.span);
     this.features.push(f);

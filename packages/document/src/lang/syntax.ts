@@ -77,6 +77,7 @@ class SyntaxFailure extends Error {
 }
 
 const IDENT = /[A-Za-z_][A-Za-z0-9_]*/y;
+const LOOPS: ReadonlySet<string> = new Set(['for', 'while', 'if', 'else', 'def', 'function', 'let', 'const', 'var']);
 const OPEN: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
 
 class Parser {
@@ -251,9 +252,10 @@ class Parser {
     if (c === '(' && this.isTuple()) return { t: 'tuple', items: this.items(')', start), span: { start, end: this.i } };
     const path = this.path();
     if (path) {
-      const isFunction = path.length === 1 && FUNCTION_NAMES.has(path[0]!.name) && this.s[start] !== '`';
       const afterPath = this.i;
       this.skip(false);
+      // floor(x) is a sum; floor alone is a name, and a good one for the bottom of a box.
+      const isFunction = path.length === 1 && FUNCTION_NAMES.has(path[0]!.name) && this.s[start] !== '`' && this.s[this.i] === '(';
       if (this.s[this.i] === '(' && !isFunction) {
         const args = this.args();
         const end = this.i;
@@ -300,6 +302,8 @@ class Parser {
       this.skip(false);
       name = this.name();
       if (!name) this.fail('SYNTAX', `expected a parameter name but found ${this.shown()}`, this.i, this.i + 1, 'Write: param width = 40 mm');
+    } else if (first && LOOPS.has(first.name) && /[ \t]/.test(this.s[this.i] ?? '') && !/^\s*=/.test(this.s.slice(this.i))) {
+      this.fail('NO_LOOPS', `the language has no '${first.name}'`, start, this.i, 'To repeat a shape, write grid(...) or ring(...) in a sketch. To repeat a step, use linear_pattern, circular_pattern or mirror. Otherwise write each one out.');
     } else if (first) {
       this.skip(false);
       let save = this.i;
