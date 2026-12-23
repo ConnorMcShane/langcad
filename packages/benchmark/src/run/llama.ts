@@ -4,7 +4,7 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { LLMProvider, Message } from '@cad/ai';
-import { CadWorkbench, runDesignLoop, type DesignCall } from '@cad/engine';
+import { CadWorkbench, localTemperature, runDesignLoop, type DesignCall } from '@cad/engine';
 import { createLlamaProvider, LlamaManager, loadConfig, type AiConfig } from '@cad/server';
 import type { ModelInfo, Usage } from '../types';
 import { LIMITS, type ModelRunner, type TaskInput, type TaskOutcome } from './runner';
@@ -51,7 +51,7 @@ export class LlamaRunner implements ModelRunner {
       context: `${this.llama.contextSize} tokens`,
       'longest reply': `${OUTPUT_TOKENS} tokens`,
       thinking: 'off',
-      temperature: this.o.temperature === undefined ? 'the default of the server' : String(this.o.temperature),
+      temperature: `${this.o.temperature ?? 0}, and higher after a repeated mistake`,
       tools: 'the five CAD tools',
     };
   }
@@ -93,7 +93,7 @@ export class LlamaRunner implements ModelRunner {
       onAnswer: (_id, call) => {
         if (call.error !== undefined) input.recorder.note(`It called ${call.name} with arguments that could not be read: ${call.error}`);
       },
-      send: async (messages) => {
+      send: async (messages, _round, repeated) => {
         const calls = new Map<string, DesignCall>();
         const names = new Map<string, string>();
         let text = '';
@@ -106,7 +106,7 @@ export class LlamaRunner implements ModelRunner {
           maxOutputTokens: OUTPUT_TOKENS,
           thinking: 'off',
           signal: input.signal,
-          ...(this.o.temperature !== undefined ? { temperature: this.o.temperature } : {}),
+          temperature: localTemperature(repeated, this.o.temperature),
         })) {
           if (e.type === 'text_delta') text += e.text;
           else if (e.type === 'tool_call_start') names.set(e.callId, e.name);

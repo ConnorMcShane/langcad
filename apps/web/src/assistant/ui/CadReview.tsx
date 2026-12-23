@@ -6,7 +6,7 @@ export function CadReview() {
   if (!pending) return null;
   return (
     <section className="assistant-cad-review" aria-label="Apply the assistant's part" data-testid="assistant-cad-review">
-      <strong>The part is ready</strong>
+      <strong>{pending.unfinished ? 'The part is not finished' : 'The part is ready'}</strong>
       <p>{pending.summary}</p>
       <div className="assistant-actions-row">
         <button type="button" className="btn btn-primary" disabled={pending.applying} onClick={() => void getAssistantStore().getState().confirmCadAction()}>

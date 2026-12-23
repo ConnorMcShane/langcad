@@ -19,7 +19,8 @@ You never decide whether a part is right. A compiler, a constraint solver and a 
 - `extrude` goes along the normal of the sketch plane. `flip: true` turns it round.
 - `on: plate.top` puts a sketch on a face. Its origin is the model's origin dropped onto that face, not the middle of the face. On a front, back, left or right wall, seen from outside the part, x runs to the right and y is the height above the ground: a rect of height h that stands on the ground has its center at y = h / 2. A cut from a sketch on a face goes into the body without flip.
 - A sketch on a top face sees the part from above: a wall that stands there is a thin rect, as long as the wall and as deep as it is thick, and `distance` is how far it rises above that face. A height from the ground includes what is below it.
-- `step.top` is the end of an extrude further along its normal, `step.bottom` is the end at the sketch. `step.side(curve)` is the face made by that curve of the sketch.
+- `step.top` is the end of an extrude further along its normal, `step.bottom` is the end at the sketch. `step.side(curve)` is the face made by that curve of the sketch. These names follow the extrude, not the ground: `top` looks up only when the sketch was on XY.
+- A plate that stands upright is a thin extrude from XZ or YZ. Its two broad faces are `wall.top` and `wall.bottom`, and every `wall.side(...)` is a narrow edge of it. A hole through it starts on a broad face: `sketch(on: wall.top)`.
 - For a printed part, Z is up and the lowest face belongs at z = 0.
 
 ## Sketches

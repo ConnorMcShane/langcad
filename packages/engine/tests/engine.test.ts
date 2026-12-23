@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compileProgram, languageSkill } from '@cad/document';
-import { buildProgram, CadWorkbench, designInstructions, formatReport, programInText, renderPng, trimTask } from '../src/index';
+import { buildProgram, CadWorkbench, designInstructions, formatReport, localTemperature, programInText, renderPng, trimTask } from '../src/index';
 import { createHeadlessEngine, type HeadlessEngine } from '../src/headless';
 
 const examples = join(__dirname, '../examples');
@@ -144,6 +144,18 @@ describe('a cut that misses', () => {
     expect((await buildProgram(engine, part('(4, 0)'))).report.ok).toBe(true);
   });
 
+  it('names the broad faces when the sketch lies on a narrow side of an upright plate', async () => {
+    const plate = (face: string) => `model("P")\ns = sketch(on: YZ) {\n  o = rect(center: (0, 20), size: (30, 40))\n}\nv = extrude(s, distance: 4 mm)\nt = sketch(on: ${face}) {\n  c = circle(center: (0, 25), diameter: 6 mm)\n}\nk = extrude(t, through: true, cut: v)\n`;
+    const { report } = await buildProgram(engine, plate('v.side(o_top)'));
+    expect(report.diagnostics[0]).toMatchObject({ code: 'CUT_MISSES_BODY' });
+    expect(report.diagnostics[0]!.hint).toMatch(/v\.side\(o_top\), a narrow side of 'v' that looks up/);
+    expect(report.diagnostics[0]!.hint).toMatch(/v\.(top|bottom) \(looks (left|right)\) and v\.(top|bottom) \(looks (left|right)\)/);
+    expect((await buildProgram(engine, plate('v.top'))).report.ok).toBe(true);
+    // On a broad face the place is wrong, not the face.
+    const beside = await buildProgram(engine, plate('v.top').replace('(0, 25)', '(60, 25)'));
+    expect(beside.report.diagnostics[0]!.hint ?? '').not.toMatch(/narrow/);
+  });
+
   it('says that the hole is there already, and not to move the sketch', async () => {
     const { report } = await buildProgram(engine, 'model("P")\ns = sketch(on: XY) {\n  o = circle(center: (0, 0), diameter: 24 mm)\n  i = circle(center: (0, 0), diameter: 9 mm)\n}\nb = extrude(s, distance: 15 mm)\nt = sketch(on: b.top) {\n  c = circle(center: (0, 0), diameter: 9 mm)\n}\nk = extrude(t, through: true, cut: b)\n');
     expect(report.diagnostics[0]).toMatchObject({ code: 'CUT_MISSES_BODY' });
@@ -256,6 +268,8 @@ describe('the workbench of a language model', () => {
     for (let i = 0; i < 8 && swing.stopped === null; i++) said.push(textOf(await swing.run('write_model', { program: i % 2 === 0 ? 'x = nothing()' : 'y = nowhere()' }, false)));
     expect(said[2]).toMatch(/exactly the program of build 1 again/);
     expect(swing.stopped).toMatch(/same errors/);
+    expect(swing.sameMistakes).toBeGreaterThan(0);
+    expect([localTemperature(0), localTemperature(1), localTemperature(9)]).toEqual([0, 0.7, 1]);
     expect(said.length).toBeLessThan(8);
   });
 

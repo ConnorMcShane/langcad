@@ -79,6 +79,7 @@ function edgeHint(shape: TrackedShape, ref: string): string | undefined {
 }
 
 /** Which side of the part that is, seen from the front: a small model mixes up +Y and -Y. */
+const AXES = [['X', 0], ['Y', 1], ['Z', 2]] as const;
 const SIDE: Readonly<Record<string, string>> = { '+X': 'right', '-X': 'left', '+Y': 'back', '-Y': 'front', '+Z': 'up', '-Z': 'down' };
 
 /** Saves a reader from working out which side of an outline became which face. */
@@ -91,13 +92,43 @@ function flatFaces(shape: TrackedShape): BodyFacts3D['flat'] {
   });
 }
 
+/** A face this much smaller than the largest of its step is a narrow side of it. */
+const NARROW = 0.5;
+
+/**
+ * For a cut or hole that misses the body because its sketch lies on a narrow side of a plate: which side that is, and which faces are
+ * the broad ones. Without this a model tries the other narrow sides one by one.
+ */
+function wrongFaceHint(doc: ModelDocument, f: ModelDocument['features'][number], result: Pick<RegenResult, 'bodies'>): string | undefined {
+  const sketchId = /"sketchId":"([^"]+)"/.exec(JSON.stringify(f))?.[1];
+  const sketch = doc.features.find((x) => x.id === sketchId);
+  if (sketch?.kind !== 'sketch' || sketch.plane.kind !== 'face') return undefined;
+  const { target, face } = sketch.plane;
+  const name = faceName(face.key);
+  const step = face.key.split('/')[0]!;
+  const areas = new Map<string, { looks: string; area: number }>();
+  for (const i of result.bodies.get(target)?.tracked.items ?? []) {
+    const p = i.fingerprint;
+    const own = i.kind === 'face' && p.geom === 'plane' && p.axis && i.key.startsWith(`${step}/`) ? faceName(i.key) : null;
+    const axis = own === null ? undefined : AXES.find(([, k]) => Math.abs(p.axis![k]) > 1 - 1e-6);
+    if (own === null || !axis) continue;
+    areas.set(own, { looks: SIDE[`${p.axis![axis[1]] > 0 ? '+' : '-'}${axis[0]}`]!, area: (areas.get(own)?.area ?? 0) + (p.area ?? 0) });
+  }
+  const largest = Math.max(0, ...[...areas.values()].map((a) => a.area));
+  const mine = name === null ? undefined : areas.get(name);
+  if (name === null || !mine || mine.area >= NARROW * largest) return undefined;
+  const broad = [...areas].filter(([, a]) => a.area >= NARROW * largest).map(([k, a]) => `${k} (looks ${a.looks})`);
+  return `The sketch lies on ${name}, a narrow side of '${step}' that looks ${mine.looks}. The broad faces of '${step}' are ${broad.join(' and ')}. To go through '${step}' the short way, put the sketch on a broad face: sketch(on: ${broad[0]!.split(' (')[0]}).`;
+}
+
 /** A step that did not build, as a diagnostic at its statement. Null when it built, or only waits for another step. */
 export function stepDiag(doc: ModelDocument, compiled: Pick<Compiled, 'steps'>, result: Pick<RegenResult, 'bodies'>, id: string, state: FeatureState): Diag | null {
   const span = compiled.steps.get(id)?.span ?? { start: 0, end: 0 };
   const f = doc.features.find((x) => x.id === id)!;
   switch (state.state) {
     case 'error': {
-      const cause = state.likelyCause && state.likelyCause !== state.message ? state.likelyCause : undefined;
+      const face = state.code === 'CUT_MISSES_BODY' || state.code === 'HOLE_MISSES_BODY' ? wrongFaceHint(doc, f, result) : undefined;
+      const cause = face ?? (state.likelyCause && state.likelyCause !== state.message ? state.likelyCause : undefined);
       const places = state.constraintIds && state.constraintIds.length > 0 ? ` Constraints: ${state.constraintIds.join(', ')}.` : '';
       return { severity: 'error', code: state.code, message: `step '${id}' did not build: ${state.message}${places}`, span, ...(cause ? { hint: cause } : {}) };
     }
@@ -122,8 +153,6 @@ export function stepDiag(doc: ModelDocument, compiled: Pick<Compiled, 'steps'>, 
       return null;
   }
 }
-
-const AXES = [['X', 0], ['Y', 1], ['Z', 2]] as const;
 
 function roundFaces(shape: TrackedShape): BodyFacts3D['round'] {
   const groups = new Map<string, { diameter: number; along: string; at: Map<string, readonly [number, number, number]> }>();

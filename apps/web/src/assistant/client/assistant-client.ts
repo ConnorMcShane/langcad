@@ -27,6 +27,8 @@ export interface TurnBody {
   messages: Message[];
   maxOutputTokens?: number;
   thinking?: 'off' | 'on';
+  /** For local models only. Some cloud services refuse it. */
+  temperature?: number;
   tools?: ToolDef[];
 }
 

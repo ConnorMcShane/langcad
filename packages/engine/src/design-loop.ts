@@ -21,7 +21,8 @@ export interface DesignReply {
 
 export interface DesignLoopOptions {
   readonly messages: readonly Message[];
-  readonly send: (messages: Message[], round: number) => Promise<DesignReply>;
+  /** `repeated` is how often the model has just made the same mistake again: see localTemperature. */
+  readonly send: (messages: Message[], round: number, repeated: number) => Promise<DesignReply>;
   /** Opens the workbench, at the first call that needs it. */
   readonly open: () => CadWorkbench;
   readonly images: boolean;
@@ -57,6 +58,15 @@ export const MAX_NUDGES = 3;
 /** A stopped task gets this many more calls to say what works. */
 export const SPARE_ROUNDS = 2;
 
+/**
+ * How freely a local model chooses its words. At 0 it always takes the likeliest, which suits a program, but the same situation then
+ * gives the same mistake. After a repeated mistake it chooses more freely, until it does something new. A penalty for repeated words
+ * is no help here: a program and an edit must repeat names exactly.
+ */
+export function localTemperature(repeated: number, base = 0): number {
+  return repeated === 0 ? base : Math.min(1, Math.max(base, 0.5 + 0.2 * repeated));
+}
+
 /** A longer program would fill a small context: the model reads it with a tool, when it needs it. */
 export const LONGEST_OPEN_PART = 8000;
 
@@ -75,7 +85,7 @@ export async function runDesignLoop(o: DesignLoopOptions): Promise<DesignLoopEnd
   let spare = SPARE_ROUNDS;
   const halted = (): boolean => o.halted?.() ?? false;
   for (let round = 0; ; round++) {
-    const reply = await o.send(trimTask(messages, o.messages.length, o.keep), round);
+    const reply = await o.send(trimTask(messages, o.messages.length, o.keep), round, bench?.sameMistakes ?? 0);
     const done = (end: DesignLoopEnd['end']): DesignLoopEnd => ({ end, bench, rounds: round + 1, answer: reply.text });
     if (halted()) return done('halted');
     if (!reply.ok) return done('failed');

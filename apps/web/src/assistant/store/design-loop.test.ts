@@ -17,6 +17,14 @@ type Turn = { text?: string; call?: { name: string; input: JsonValue } };
 /** Builds without a kernel: a program that compiles is a good one. */
 async function build(source: string): Promise<Built> {
   const compiled = compileProgram(source);
+  // A step called 'miss' stands for one that the kernel cannot build.
+  const miss = compiled.ok && source.includes('miss = ');
+  if (miss) {
+    const steps = [{ id: 'plate', kind: 'extrude', state: 'ok' }, { id: 'miss', kind: 'extrude', state: 'error' }];
+    const diagnostics = [{ severity: 'error', code: 'CUT_MISSES_BODY', message: 'it removes nothing', span: { start: 0, end: 0 } }];
+    const body = { id: 'plate', name: 'Plate', visible: true, min: [0, 0, 0], max: [20, 10, 5], faces: 6, edges: 12, flat: [], round: [] };
+    return { compiled, result: null, meshes: new Map(), report: { ok: false, diagnostics, steps, bodies: [body], print: [] } } as unknown as Built;
+  }
   return { compiled, result: null, meshes: new Map(), report: { ok: compiled.ok, diagnostics: compiled.diagnostics, steps: [], bodies: [], print: [] } } as unknown as Built;
 }
 
@@ -96,6 +104,16 @@ describe('design loop', () => {
     expect(t.bodies.length).toBeLessThan(10);
     expect(reply.notices.join()).toMatch(/same errors came back/);
     expect(reply.notices.join()).toMatch(/model was not changed/);
+  });
+
+  it('offers a part of which one step failed, and changes nothing until the person agrees', async () => {
+    const half = `${GOOD}far = sketch(on: XY) {\n  c = circle(center: (90, 0), diameter: 4 mm)\n}\nmiss = extrude(far, distance: 5 mm, cut: plate)\n`;
+    const t = setup([{ call: { name: 'write_model', input: { program: half } } }]);
+    await t.ask('Make a plate');
+    expect(t.applied).toEqual([]);
+    expect(t.store.getState().pendingCadAction).toMatchObject({ unfinished: true, summary: expect.stringMatching(/One step does not work yet: miss/) });
+    await t.store.getState().confirmCadAction();
+    expect(t.applied).toEqual([half]);
   });
 
   it('does not accept a claim of success on top of a failing build', async () => {

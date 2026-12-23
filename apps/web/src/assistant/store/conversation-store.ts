@@ -4,7 +4,7 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { LLMModel, Message } from '@cad/ai';
-import { runDesignLoop, type CadWorkbench, type DesignCall, type DesignReply } from '@cad/engine';
+import { localTemperature, runDesignLoop, type CadWorkbench, type DesignCall, type DesignReply } from '@cad/engine';
 import type { AssistantClient, TurnBody } from '../client/assistant-client';
 import { AssistantError } from '../client/errors';
 import type { TurnFrame, WireError } from '../protocol/events';
@@ -28,6 +28,8 @@ export interface ActiveTurn {
 
 /** A finished program that was not put in the model at once, because the model changed or was in use meanwhile. */
 export interface PendingCadAction {
+  /** Some steps of this part failed. The person may still take it. */
+  readonly unfinished?: boolean;
   source: string;
   label: string;
   summary: string;
@@ -177,8 +179,14 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       const cad = deps.cad;
       const source = bench.lastGood;
       if (!cad || source === null) {
+        const part = cad ? bench.partial : null;
         if (bench.draft) updateMessage(assistantId, (m) => addNotice(m, 'The model was not changed: no version built without errors.'));
-        else if (bench.refused) updateMessage(assistantId, (m) => addNotice(m, 'The model was not changed: the assistant did not find the place to change.'));
+        // Most of the part may be right. The person decides: the steps that failed are in the list, marked, and can be mended by hand.
+        if (part) {
+          const one = part.failed.length === 1;
+          set({ pendingCadAction: { source: part.source, label: `Assistant: ${request.replace(/\s+/g, ' ').slice(0, 60) || 'design'} (unfinished)`, unfinished: true, summary: `${one ? 'One step does' : `${part.failed.length} steps do`} not work yet: ${part.failed.slice(0, 5).join(', ')}${part.failed.length > 5 ? ', ...' : ''}. You can take the part as it is and correct ${one ? 'that step' : 'those steps'} yourself.` } });
+        }
+        if (!bench.draft && bench.refused) updateMessage(assistantId, (m) => addNotice(m, 'The model was not changed: the assistant did not find the place to change.'));
         return;
       }
       const label = `Assistant: ${request.replace(/\s+/g, ' ').slice(0, 60) || 'design'}`;
@@ -263,7 +271,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
         let bench: CadWorkbench | undefined;
         let textBefore = '';
         /** One call of the model. What it streams goes on the page at once. */
-        const send = async (messages: Message[], round: number): Promise<DesignReply> => {
+        const send = async (messages: Message[], round: number, repeated = 0): Promise<DesignReply> => {
           const calls = new Map<string, DesignCall>();
           const names = new Map<string, string>();
           const text: string[] = [];
@@ -277,6 +285,8 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
             ...(tools.length ? { tools: [...tools] } : {}),
             maxOutputTokens: cad ? DESIGN_OUTPUT_TOKENS[local ? 'local' : 'cloud'] : TURN_OPTIONS.maxOutputTokens,
             thinking: TURN_OPTIONS.thinking,
+            // A program needs the likeliest words. A question without tools keeps the setting of the model.
+            ...(local && cad ? { temperature: localTemperature(repeated) } : {}),
           };
           const end = await client.streamTurn(body, {
             signal: controller.signal,

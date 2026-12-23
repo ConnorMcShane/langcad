@@ -93,6 +93,7 @@ export class CadWorkbench {
   /** Every program that was built, with the number of its build. */
   private readonly seenPrograms = new Map<string, number>();
   private repeats = 0;
+  private unready: { source: string; failed: string[] } | null = null;
   private misses = 0;
   private stop: string | null = null;
   private lastRefused = false;
@@ -142,6 +143,16 @@ export class CadWorkbench {
   /** The last change was not made: its text was not found, or the call could not be read. Small models then often say that it was. */
   get refused(): boolean {
     return this.lastRefused;
+  }
+
+  /** How often the model has just made a mistake it made before. Above 0 it needs another idea, not the likeliest one again. */
+  get sameMistakes(): number {
+    return Math.max(this.repeats, this.misses);
+  }
+
+  /** The newest version that compiled and made a body, though some steps failed. Null when a version built completely. */
+  get partial(): { readonly source: string; readonly failed: readonly string[] } | null {
+    return this.good === null ? this.unready : null;
   }
 
   get buildCount(): number {
@@ -249,6 +260,11 @@ export class CadWorkbench {
     const built = await this.options.build(source);
     this.built = built;
     if (built.report.ok) this.good = source;
+    else {
+      const open = built.report.steps.filter((s) => s.state !== 'ok' && s.state !== 'suppressed').map((s) => s.id);
+      const compiled = !built.report.steps.some((s) => s.state === 'notCompiled') && built.report.steps.some((s) => s.state === 'error' || s.state === 'referenceIssue');
+      if (compiled && built.report.bodies.length > 0) this.unready = { source, failed: open };
+    }
     const errors = built.report.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.code} ${d.message}`).join('\n');
     if (errors === '') this.seenErrors.clear();
     this.repeats = errors === '' ? 0 : (this.seenErrors.get(errors) ?? 0);
