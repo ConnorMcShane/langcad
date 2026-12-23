@@ -3,6 +3,7 @@
 // the kernel. Refusals are checked by their typed code and by the feature's name in the message.
 // Test-only: the kernel is reached through tests/support/real-kernel.ts.
 
+import { modelMeaning } from '../src/testing/same-model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TopoRef } from '../src/schema/types';
 import { parseProject, serializeProject } from '../src/persistence/envelope';
@@ -415,7 +416,7 @@ describe('P8-02 save and load: each kind survives a save and a load and regenera
     const doc = make();
     const first = await regenerate(doc);
     const back = parseProject(serializeProject(doc, '2026-12-18T00:00:00.000Z')).document;
-    expect(back).toEqual(doc);
+    expect(modelMeaning(back)).toEqual(modelMeaning(doc));
     const second = await regenerate(back);
     expect([...second.features.values()].every((f) => f.state === 'ok')).toBe(true);
     for (const id of second.bodies.keys()) {

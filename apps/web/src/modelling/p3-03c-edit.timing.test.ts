@@ -10,7 +10,7 @@ import { afterAll, it } from 'vitest';
 import { addFeature, blockWithHolePart, DocumentStore, emptyDocument, setSampleParameter, type ModelDocument, type Parameter, type SketchFeature } from '@cad/document';
 import { FakeKernel } from '@cad/document/testing';
 import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
-import { SketchSolverAdapter } from './sketch-solver-adapter';
+import { SketchSolverAdapter } from '@cad/engine';
 
 type Ent = SketchFeature['entities'][number];
 type Con = SketchFeature['constraints'][number];

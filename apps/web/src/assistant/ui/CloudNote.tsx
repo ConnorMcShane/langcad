@@ -85,7 +85,7 @@ export function CloudNote() {
           <strong>Messages leave this Mac.</strong> Your messages and attached images go to {company} over the internet, and each reply may be
           charged to your {company} account.
         </p>
-        <p>If you ask the assistant to inspect your CAD model, its feature and parameter summary is also sent to {company}.</p>
+        <p>When the assistant reads or changes your model, the model's text and pictures of it also go to {company}.</p>
         {sentLine ? <p data-testid="sent-status">{sentLine}</p> : null}
         {cloudIncludedLine ? <IncludedStatus text={cloudIncludedLine} /> : null}
         {held.messages > 0 || held.images > 0 ? (

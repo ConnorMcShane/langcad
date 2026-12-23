@@ -1,6 +1,7 @@
 // Settings for the assistant page: where the backend is, what the model is told, and how much history a request may carry.
 
 import { PRODUCT_NAME } from '@cad/config';
+import { designInstructions } from '@cad/engine';
 import type { ProviderChoice } from '../protocol/responses';
 
 /** The local backend's address (apps/server/ai.config.json, server.port). It listens on loopback only. */
@@ -16,22 +17,21 @@ export function isCloud(provider: ProviderChoice): boolean {
   return provider !== LOCAL_PROVIDER;
 }
 
-/**
- * Tells the model what it is and what the connected, read-only CAD inspection tool can do. Model edits go through the intermediate representation language when it is connected, not through shape-specific tools.
- */
-export const SYSTEM_PROMPT = [
-  `You are the assistant in ${PRODUCT_NAME}, a browser-based parametric CAD app that runs on the user's computer.`,
-  'You can discuss CAD, design, dimensions and modelling plans, and you can read the text and images the user sends in this chat.',
-  "When the inspect_model tool is available and the user asks about their current CAD document, call it and ground your answer in its result. The tool is read-only.",
-  'Ask for any missing or ambiguous value instead of guessing.',
-  'If inspect_model is unavailable, say you cannot inspect the current model in this turn.',
-  'Other geometry and CAD feature types are not connected through chat yet. Never claim you edited or created anything: this chat cannot change the model yet.',
-  'If a question is about the current model, inspect it first rather than guessing. If the inspection does not provide an answer, say what is missing.',
-  'If the user requests geometry or a feature not supported by these tools, say plainly that it is not connected through chat yet.',
-  'Keep answers short, and say when you are not sure.',
-].join(' ');
+const ABOUT = `You are the assistant in ${PRODUCT_NAME}, a parametric CAD app that runs in the user's browser.`;
+
+/** For a model that cannot use tools. It can talk about CAD, and must not claim that it changed anything. */
+export const SYSTEM_PROMPT = `${ABOUT} You can discuss CAD, design, dimensions and modelling plans, and read the text and images the user sends. This model cannot use the app's tools, so you cannot see or change the open model. Say so when the user asks for that, and suggest another model in the model list. Keep answers short, and say when you are not sure.`;
+
+/** For a model with tools: the design guide with the CAD language (ADR-019). A local model has a small context, so it gets the short one. */
+export function designPrompt(provider: ProviderChoice): string {
+  return `${ABOUT}\n\n${designInstructions({ brief: !isCloud(provider) })}`;
+}
 
 export const TURN_OPTIONS = { maxOutputTokens: 1024, thinking: 'off' } as const;
+/** The longest reply of a design turn: a whole program has to fit. A local model shares its context between the request and the reply. */
+export const DESIGN_OUTPUT_TOKENS = { local: 4096, cloud: 8192 } as const;
+/** The most model calls one message may use. The build limit of the workbench normally ends a task first. */
+export const MAX_ROUNDS = 30;
 
 /**
  * Development and end-to-end tests only. A message or a draft containing this marker makes the view throw, so the error

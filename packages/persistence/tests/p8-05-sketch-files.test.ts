@@ -1,6 +1,7 @@
 // P8-05: a DXF or SVG import is a sketch whose file is kept in the file store like a body import's. The file travels with the
 // project when it is exported, a fresh repository gets it back by hash, and a project with a sketch import is version 2.
 
+import { parseProject } from '@cad/document';
 import { describe, expect, it } from 'vitest';
 import { emptyDocument, parseSketchFile, sha256HexBytes, sketchFeatureFromImport, type ModelDocument } from '@cad/document';
 import { createMemoryRepository } from '../src/testing';
@@ -18,7 +19,7 @@ function documentWithSketch(bytes: Uint8Array, name: string): ModelDocument {
 }
 
 describe('P8-05 a sketch import is carried by the project file', () => {
-  it('exports version 2 with the DXF bytes, and a fresh repository gets the sketch and its file back', async () => {
+  it('exports one file with the DXF bytes, and a fresh repository gets the sketch and its file back', async () => {
     const source = createMemoryRepository();
     const created = await source.repository.create('Plate', documentWithSketch(DXF, 'Plate'));
     if (!created.ok) throw new Error(`create failed: ${created.error.message}`);
@@ -30,7 +31,7 @@ describe('P8-05 a sketch import is carried by the project file', () => {
     expect(exported.ok).toBe(true);
     if (!exported.ok) return;
     const env = JSON.parse(exported.value.text);
-    expect(env.formatVersion).toBe(2);
+    expect(env.formatVersion).toBe(3);
     expect(env.blobs.map((b: { sha256: string }) => b.sha256)).toEqual([sha256HexBytes(DXF)]);
 
     const target = createMemoryRepository();
@@ -42,7 +43,7 @@ describe('P8-05 a sketch import is carried by the project file', () => {
     expect(back.ok && Array.from(back.value)).toEqual(Array.from(DXF));
 
     const record = await target.projects.loadProject(imported.value.id);
-    const doc = JSON.parse(record!.text).document as ModelDocument;
+    const doc = parseProject(record!.text).document;
     expect(doc.features[0]).toMatchObject({ kind: 'sketch', importedFrom: { format: 'dxf', sha256: sha256HexBytes(DXF), storage: 'blob' } });
   });
 

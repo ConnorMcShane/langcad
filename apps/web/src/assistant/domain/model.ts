@@ -27,6 +27,16 @@ export interface MessageError {
   code?: string;
 }
 
+/** One thing the assistant did to the model while it worked on a reply: what it was, how it went, and the picture it saw. */
+export interface CadStep {
+  id: string;
+  label: string;
+  state: 'running' | 'ok' | 'problem';
+  detail?: string;
+  /** A data URL. */
+  picture?: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -35,6 +45,8 @@ export interface ChatMessage {
   status: MessageStatus;
   /** Short notes from the model or the page, such as a length cut-off or a tool request this version cannot run. */
   notices: string[];
+  /** What the assistant did in the CAD model for this reply, in order. */
+  steps?: CadStep[];
   error?: MessageError;
   /** The provider this message was written for: the one selected when it was sent, or the one that answered it. */
   origin: ProviderChoice;

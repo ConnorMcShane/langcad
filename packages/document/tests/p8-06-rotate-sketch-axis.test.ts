@@ -5,6 +5,7 @@
 //
 // Hand rule: a turn by +90 deg about +X through (y0, z0) maps a point with relative (dy, dz) to (-dz, dy). So for the block
 // [0,40] x [0,20] x [0,10] and a line along X at (y0, z0), the new box is y in [y0 - (z0 - 0), ...] etc. Each case says it.
+import { modelMeaning } from '../src/testing/same-model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator, type RegenResult } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
@@ -150,7 +151,7 @@ describe('rotate about a line drawn in a sketch', () => {
     const doc = withSteps(TOP_EDGE_SKETCH, rotate(2, 'f2', sketchLine('ax', 'axl'), '90 deg'));
     const text = serializeProject(doc, STAMP);
     const back = parseProject(text).document;
-    expect(back).toEqual(doc);
+    expect(modelMeaning(back)).toEqual(modelMeaning(doc));
     expect(serializeProject(back, STAMP)).toBe(text);
     const first = await regenerate(doc);
     const reloaded = await regenerate(back);

@@ -1,15 +1,16 @@
 // P8-05: a DXF or SVG file added through the modelling controller becomes an ordinary sketch. The file is kept in the store by its
 // hash, the sketch regenerates, one undo removes it, the document saves with the file's hash, and a refusal changes nothing.
 
+import { parseProject } from '@cad/document';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sha256HexBytes, emptyDocument, type SketchFeature } from '@cad/document';
 import { createInProcessClient, type InProcessClient } from '@cad/kernel/testing';
 import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
 import { createBodyCatalog } from '../viewport/body-catalog';
-import { KernelGeometry } from './kernel-adapter';
+import { KernelGeometry } from '@cad/engine';
 import type { ImportBlobStore } from './import-blobs';
 import { createModellingController, type ModellingController } from './modelling-controller';
-import { SketchSolverAdapter } from './sketch-solver-adapter';
+import { SketchSolverAdapter } from '@cad/engine';
 
 const PLATE_DXF = [
   '0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC',
@@ -108,8 +109,8 @@ describe('DXF and SVG import as a sketch through the modelling controller', () =
     await h.ctl.importSketch({ fileName: 'plate.dxf', bytes });
     await h.ctl.settled();
     const text = h.ctl.documentSource().serialize('2026-12-18T00:00:00.000Z');
-    expect(text).toContain(`"sha256": "${sha256HexBytes(bytes)}"`);
-    expect(text).toContain('"format": "dxf"');
+    const saved = parseProject(text).document.features.at(-1);
+    expect(saved).toMatchObject({ kind: 'sketch', importedFrom: { format: 'dxf', sha256: sha256HexBytes(bytes) } });
   });
 
   it('an SVG with text says what it skipped, and the sketch holds the lines it read', async () => {

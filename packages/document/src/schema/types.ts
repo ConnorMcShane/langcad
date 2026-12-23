@@ -106,7 +106,8 @@ export type SketchConstraintKind =
   | { readonly kind: 'midpoint'; readonly point: PointSel; readonly line: Id }
   | { readonly kind: 'symmetric'; readonly a: PointSel; readonly b: PointSel; readonly about: Id | PointSel }
   | { readonly kind: 'collinear'; readonly a: Id; readonly b: Id }
-  | { readonly kind: 'fixed'; readonly point: PointSel }
+  /** `at` (ADR-019): the place the point is held at, as expressions in sketch coordinates. Absent: held where it is. */
+  | { readonly kind: 'fixed'; readonly point: PointSel; readonly at?: { readonly x: ScalarInput; readonly y: ScalarInput } }
   | { readonly kind: 'distance'; readonly a: PointSel; readonly b: PointSel; readonly value: ScalarInput }
   | { readonly kind: 'horizontalDistance'; readonly a: PointSel; readonly b: PointSel; readonly value: ScalarInput }
   | { readonly kind: 'verticalDistance'; readonly a: PointSel; readonly b: PointSel; readonly value: ScalarInput }
@@ -178,7 +179,30 @@ export interface TopoRef {
   readonly fingerprint: Fingerprint;
   readonly cardinality: 'one' | 'many';
   /** Optional semantic query used when the key is lost, e.g. "planar face, normal +Z, max". */
-  readonly query?: { readonly kind: 'planarNormal'; readonly normal: readonly [number, number, number]; readonly side: 'max' | 'min' };
+  readonly query?: { readonly kind: 'planarNormal'; readonly normal: readonly [number, number, number]; readonly side: 'max' | 'min' } | TopoSelect;
+}
+
+/**
+ * ADR-019. A selection by rule ("every vertical edge of the plate"), answered against the body each time the feature is built, as
+ * Onshape's queries are. With it, `key` is only the rule's text for messages. A rule that finds nothing is an error, never a guess.
+ */
+export interface TopoSelect {
+  readonly kind: 'select';
+  /** Only what this feature made. Absent: the whole body. */
+  readonly madeBy?: Id;
+  /** Faces: only these. Edges: only edges on one of these faces. Provenance keys. */
+  readonly on?: readonly string[];
+  /** Straight edges along this direction, or flat faces that contain it. */
+  readonly parallel?: readonly [number, number, number];
+  /** Flat faces that look this way. */
+  readonly normal?: readonly [number, number, number];
+  /** The kind of curve or surface: 'line', 'circle', 'plane', 'cylinder' ... */
+  readonly geom?: string;
+  readonly radius?: number;
+  /** Keep the ones furthest along this direction (measured at their middle), of those the other rules find. */
+  readonly furthest?: readonly [number, number, number];
+  /** Keep the one nearest to this point. */
+  readonly near?: readonly [number, number, number];
 }
 
 // ---------- features ----------

@@ -1,0 +1,22 @@
+{
+  "name": "@cad/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The CAD engine without an interface (ADR-019): builds a program with the real kernel and solver, reports what was built and what went wrong, checks it for printing, and draws it.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./headless": "./src/headless.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cad/ai": "*",
+    "@cad/document": "*",
+    "@cad/kernel": "*",
+    "@cad/solver": "*"
+  }
+}

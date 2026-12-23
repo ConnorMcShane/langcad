@@ -1,0 +1,251 @@
+// A small software renderer (ADR-019): the pictures a language model looks at to check its own part. It draws the kernel's meshes
+// with a depth buffer, flat colours and dark edges, several views on one sheet, with names and overall sizes. No GPU and no
+// browser, so the same program gives the same picture in the app, in a test and on the command line.
+
+import type { TessellatedBody } from '@cad/document';
+import { encodePng } from './png';
+
+type V3 = readonly [number, number, number];
+export type ViewName = 'iso' | 'back' | 'below' | 'front' | 'right' | 'left' | 'top' | 'bottom';
+
+export interface RenderOptions {
+  readonly views?: readonly ViewName[];
+  /** Cuts the part open: everything beyond `at` along the axis is left out, and the cut is painted flat. */
+  readonly section?: { readonly axis: 'X' | 'Y' | 'Z'; readonly at: number };
+  /** One view's width and height, pixels. */
+  readonly tile?: readonly [number, number];
+}
+
+export interface Picture {
+  readonly width: number;
+  readonly height: number;
+  readonly rgb: Uint8Array;
+}
+
+export const DEFAULT_VIEWS: readonly ViewName[] = ['iso', 'front', 'right', 'below', 'top', 'back'];
+
+const S = Math.SQRT1_2;
+const T = 1 / Math.sqrt(3);
+/** For each view: right and up on the picture, in model axes. The eye looks along -(right x up). */
+const VIEWS: Readonly<Record<ViewName, { right: V3; up: V3; label: string; across: string }>> = {
+  iso: { right: [S, S, 0], up: [0, 0, 1], label: 'ISO FROM +X -Y +Z', across: '' },
+  back: { right: [-S, -S, 0], up: [0, 0, 1], label: 'ISO FROM -X +Y +Z', across: '' },
+  below: { right: [S, S, 0], up: [0, 0, 1], label: 'ISO FROM BELOW +X -Y -Z', across: '' },
+  front: { right: [1, 0, 0], up: [0, 0, 1], label: 'FRONT', across: 'XZ' },
+  right: { right: [0, 1, 0], up: [0, 0, 1], label: 'RIGHT', across: 'YZ' },
+  left: { right: [0, -1, 0], up: [0, 0, 1], label: 'LEFT', across: 'YZ' },
+  top: { right: [1, 0, 0], up: [0, 1, 0], label: 'TOP', across: 'XY' },
+  bottom: { right: [1, 0, 0], up: [0, -1, 0], label: 'BOTTOM', across: 'XY' },
+};
+// Three slanted views: the eye direction, from which "up" follows.
+const EYES: Partial<Record<ViewName, V3>> = { iso: [T, -T, T], back: [-T, T, T], below: [T, -T, -T] };
+
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+function basis(v: ViewName): { right: V3; up: V3; eye: V3 } {
+  const { right, up } = VIEWS[v];
+  const eye = EYES[v];
+  if (!eye) return { right, up, eye: cross(right, up) };
+  return { right, up: cross(eye, right), eye };
+}
+
+const COLOURS: readonly V3[] = [[142, 170, 204], [214, 170, 120], [150, 192, 150], [204, 150, 160], [178, 160, 206], [190, 190, 140]];
+const CUT: V3 = [226, 96, 72];
+const PAPER: V3 = [250, 250, 248];
+const INK: V3 = [28, 32, 40];
+
+// A 5x7 dot font for the captions. Each letter is seven rows of five dots.
+const FONT: Readonly<Record<string, string>> = {
+  A: '0E11111F111111', B: '1E11111E11111E', C: '0E11101010110E', D: '1E11111111111E', E: '1F10101E10101F', F: '1F10101E101010', G: '0E11101711110F', H: '1111111F111111', I: '0E04040404040E', J: '0702020202120C', K: '11121418141211', L: '1010101010101F', M: '111B1515111111', N: '11111915131111', O: '0E11111111110E', P: '1E11111E101010', Q: '0E11111115120D', R: '1E11111E141211', S: '0F10100E01011E', T: '1F040404040404', U: '1111111111110E', V: '11111111110A04', W: '11111115151B11', X: '11110A040A1111', Y: '1111110A040404', Z: '1F01020408101F',
+  0: '0E11131519110E', 1: '040C040404040E', 2: '0E11010204081F', 3: '1F02040201110E', 4: '02060A121F0202', 5: '1F101E0101110E', 6: '0608101E11110E', 7: '1F010204080808', 8: '0E11110E11110E', 9: '0E11110F01020C',
+  '.': '00000000000C0C', '-': '0000001F000000', '+': '0004041F040400', '=': '00001F001F0000', ' ': '00000000000000',
+};
+
+class Canvas {
+  readonly rgb: Uint8Array;
+  constructor(
+    readonly width: number,
+    readonly height: number,
+  ) {
+    this.rgb = new Uint8Array(width * height * 3);
+    for (let i = 0; i < this.rgb.length; i++) this.rgb[i] = PAPER[(i % 3) as 0 | 1 | 2];
+  }
+  set(x: number, y: number, c: V3): void {
+    if (x < 0 || y < 0 || x >= this.width || y >= this.height) return;
+    const i = (Math.floor(y) * this.width + Math.floor(x)) * 3;
+    this.rgb[i] = c[0];
+    this.rgb[i + 1] = c[1];
+    this.rgb[i + 2] = c[2];
+  }
+  text(x: number, y: number, s: string, scale: number, c: V3): void {
+    [...s.toUpperCase()].forEach((ch, k) => {
+      const g = FONT[ch] ?? FONT['-']!;
+      for (let r = 0; r < 7; r++) {
+        const bits = parseInt(g.slice(r * 2, r * 2 + 2), 16);
+        for (let b = 0; b < 5; b++) if (bits & (16 >> b)) for (let i = 0; i < scale; i++) for (let j = 0; j < scale; j++) this.set(x + (k * 6 + b) * scale + i, y + r * scale + j, c);
+      }
+    });
+  }
+}
+
+const AA = 2;
+
+function drawView(canvas: Canvas, ox: number, oy: number, [w, h]: readonly [number, number], view: ViewName, bodies: readonly TessellatedBody[], lo: V3, hi: V3, section: RenderOptions['section']): void {
+  const { right, up, eye } = basis(view);
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i): V3 => [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]]);
+  const span = (d: V3): [number, number] => {
+    const v = corners.map((c) => dot(c, d));
+    return [Math.min(...v), Math.max(...v)];
+  };
+  const [r0, r1] = span(right);
+  const [u0, u1] = span(up);
+  const [e0, e1] = span(eye);
+  const top = 22;
+  const bottom = 20;
+  const W = w * AA;
+  const H = (h - top - bottom) * AA;
+  const scale = Math.min((W * 0.9) / Math.max(r1 - r0, 1e-6), (H * 0.92) / Math.max(u1 - u0, 1e-6));
+  const cx = W / 2 - ((r0 + r1) / 2) * scale;
+  const cy = H / 2 + ((u0 + u1) / 2) * scale;
+  const depth = new Float32Array(W * H).fill(-Infinity);
+  const colour = new Uint8Array(W * H * 3);
+  for (let i = 0; i < colour.length; i++) colour[i] = PAPER[(i % 3) as 0 | 1 | 2];
+  const axis = section ? { X: 0, Y: 1, Z: 2 }[section.axis] : 0;
+  const cutAt = section?.at ?? Infinity;
+  const light: V3 = [eye[0] * 0.75 + up[0] * 0.5 - right[0] * 0.3, eye[1] * 0.75 + up[1] * 0.5 - right[1] * 0.3, eye[2] * 0.75 + up[2] * 0.5 - right[2] * 0.3];
+  const lightLength = Math.hypot(...light);
+
+  bodies.forEach((body, bi) => {
+    const base = COLOURS[bi % COLOURS.length]!;
+    for (const f of body.faces) {
+      const count = f.positions.length / 3;
+      const X = new Float32Array(count);
+      const Y = new Float32Array(count);
+      const Z = new Float32Array(count);
+      const C = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        const p: V3 = [f.positions[i * 3]!, f.positions[i * 3 + 1]!, f.positions[i * 3 + 2]!];
+        X[i] = cx + dot(p, right) * scale;
+        Y[i] = cy - dot(p, up) * scale;
+        Z[i] = dot(p, eye);
+        C[i] = p[axis]!;
+      }
+      for (let t = 0; t + 2 < f.indices.length; t += 3) {
+        const a = f.indices[t]!;
+        const b = f.indices[t + 1]!;
+        const c = f.indices[t + 2]!;
+        const area = (X[b]! - X[a]!) * (Y[c]! - Y[a]!) - (Y[b]! - Y[a]!) * (X[c]! - X[a]!);
+        if (Math.abs(area) < 1e-9) continue;
+        // The mesh turns anticlockwise seen from outside, and y runs down on the picture.
+        const inside = area > 0;
+        if (inside && !section) continue;
+        const x0 = Math.max(0, Math.floor(Math.min(X[a]!, X[b]!, X[c]!)));
+        const x1 = Math.min(W - 1, Math.ceil(Math.max(X[a]!, X[b]!, X[c]!)));
+        const y0 = Math.max(0, Math.floor(Math.min(Y[a]!, Y[b]!, Y[c]!)));
+        const y1 = Math.min(H - 1, Math.ceil(Math.max(Y[a]!, Y[b]!, Y[c]!)));
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            const px = x + 0.5;
+            const py = y + 0.5;
+            const wa = ((X[b]! - px) * (Y[c]! - py) - (Y[b]! - py) * (X[c]! - px)) / area;
+            const wb = ((X[c]! - px) * (Y[a]! - py) - (Y[c]! - py) * (X[a]! - px)) / area;
+            const wc = 1 - wa - wb;
+            if (wa < 0 || wb < 0 || wc < 0) continue;
+            if (wa * C[a]! + wb * C[b]! + wc * C[c]! > cutAt) continue;
+            const z = wa * Z[a]! + wb * Z[b]! + wc * Z[c]!;
+            const i = y * W + x;
+            if (z <= depth[i]!) continue;
+            depth[i] = z;
+            let paint: V3 = CUT;
+            let k = 1;
+            if (!inside) {
+              const nx = wa * f.normals[a * 3]! + wb * f.normals[b * 3]! + wc * f.normals[c * 3]!;
+              const ny = wa * f.normals[a * 3 + 1]! + wb * f.normals[b * 3 + 1]! + wc * f.normals[c * 3 + 1]!;
+              const nz = wa * f.normals[a * 3 + 2]! + wb * f.normals[b * 3 + 2]! + wc * f.normals[c * 3 + 2]!;
+              k = 0.5 + 0.55 * Math.max(0, (nx * light[0] + ny * light[1] + nz * light[2]) / (lightLength * (Math.hypot(nx, ny, nz) || 1)));
+              paint = base;
+            }
+            for (let q = 0; q < 3; q++) colour[i * 3 + q] = Math.min(255, paint[q as 0]! * k);
+          }
+        }
+      }
+    }
+  });
+
+  // Edges, where no face is in front of them.
+  const slack = (e1 - e0) * 0.004 + 1.2 / scale;
+  for (const body of bodies) {
+    for (const e of body.edges) {
+      for (let i = 0; i + 5 < e.points.length; i += 3) {
+        const p: V3 = [e.points[i]!, e.points[i + 1]!, e.points[i + 2]!];
+        const q: V3 = [e.points[i + 3]!, e.points[i + 4]!, e.points[i + 5]!];
+        const xa = cx + dot(p, right) * scale;
+        const ya = cy - dot(p, up) * scale;
+        const xb = cx + dot(q, right) * scale;
+        const yb = cy - dot(q, up) * scale;
+        const steps = Math.max(1, Math.ceil(Math.max(Math.abs(xb - xa), Math.abs(yb - ya))));
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          if (p[axis]! + (q[axis]! - p[axis]!) * t > cutAt) continue;
+          const z = dot(p, eye) * (1 - t) + dot(q, eye) * t;
+          const x = Math.floor(xa + (xb - xa) * t);
+          const y = Math.floor(ya + (yb - ya) * t);
+          for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+            const xx = x + dx;
+            const yy = y + dy;
+            if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+            const j = yy * W + xx;
+            if (z < depth[j]! - slack) continue;
+            colour[j * 3] = INK[0];
+            colour[j * 3 + 1] = INK[1];
+            colour[j * 3 + 2] = INK[2];
+          }
+        }
+      }
+    }
+  }
+
+  for (let y = 0; y < H / AA; y++) {
+    for (let x = 0; x < w; x++) {
+      const sum = [0, 0, 0];
+      for (let j = 0; j < AA; j++) for (let i = 0; i < AA; i++) for (let q = 0; q < 3; q++) sum[q]! += colour[((y * AA + j) * W + x * AA + i) * 3 + q]!;
+      canvas.set(ox + x, oy + top + y, [sum[0]! / (AA * AA), sum[1]! / (AA * AA), sum[2]! / (AA * AA)]);
+    }
+  }
+  const { label, across } = VIEWS[view];
+  canvas.text(ox + 8, oy + 7, label, 1, INK);
+  if (across) {
+    const size = (l: string): string => `${l}=${Number((hi['XYZ'.indexOf(l) as 0]! - lo['XYZ'.indexOf(l) as 0]!).toFixed(2))}`;
+    canvas.text(ox + 8, oy + h - 13, `${across[0]} RIGHT ${across[1]} UP   ${size(across[0]!)} ${size(across[1]!)} MM`, 1, INK);
+  }
+  for (let x = 0; x < w; x++) canvas.set(ox + x, oy + h - 1, [205, 205, 205]);
+  for (let y = 0; y < h; y++) canvas.set(ox + w - 1, oy + y, [205, 205, 205]);
+}
+
+/** Draws the bodies from several sides on one sheet, at one scale per view. Null when there is nothing to draw. */
+export function drawSheet(bodies: readonly TessellatedBody[], options: RenderOptions = {}): Picture | null {
+  const lo: [number, number, number] = [Infinity, Infinity, Infinity];
+  const hi: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  for (const b of bodies) {
+    for (const f of b.faces) {
+      for (let i = 0; i < f.positions.length; i++) {
+        const k = (i % 3) as 0 | 1 | 2;
+        lo[k] = Math.min(lo[k], f.positions[i]!);
+        hi[k] = Math.max(hi[k], f.positions[i]!);
+      }
+    }
+  }
+  if (!Number.isFinite(lo[0])) return null;
+  const views = options.views && options.views.length > 0 ? options.views : DEFAULT_VIEWS;
+  const tile = options.tile ?? (views.length === 1 ? ([720, 600] as const) : ([420, 360] as const));
+  const columns = Math.min(3, views.length === 4 ? 2 : views.length);
+  const canvas = new Canvas(tile[0] * columns, tile[1] * Math.ceil(views.length / columns));
+  views.forEach((v, i) => drawView(canvas, (i % columns) * tile[0], Math.floor(i / columns) * tile[1], tile, v, bodies, lo, hi, options.section));
+  return { width: canvas.width, height: canvas.height, rgb: canvas.rgb };
+}
+
+export async function renderPng(bodies: readonly TessellatedBody[], options: RenderOptions = {}): Promise<Uint8Array | null> {
+  const p = drawSheet(bodies, options);
+  return p && encodePng(p.width, p.height, p.rgb);
+}

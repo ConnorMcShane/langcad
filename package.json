@@ -10,7 +10,7 @@
     "packages/ai",
     "packages/config",
     "packages/document",
-    "packages/geometry-ir",
+    "packages/engine",
     "packages/kernel",
     "packages/persistence",
     "packages/solver"
@@ -21,6 +21,7 @@
   "scripts": {
     "dev": "npm run dev --workspace @cad/web",
     "dev:ai": "npm run dev --workspace @cad/server",
+    "cad": "tsx packages/engine/src/cli.ts",
     "build": "npm run build --workspace @cad/web",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.json --noEmit",
     "test": "npm run test --workspaces --if-present",

@@ -1,0 +1,148 @@
+.program {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+.program-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 6px 0 10px;
+  border-bottom: 1px solid var(--border-faint);
+  font-size: var(--fs-md);
+}
+.program-status {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.program-status.is-error {
+  color: var(--selection-amber);
+}
+.program-actions {
+  display: flex;
+  gap: 4px;
+  white-space: nowrap;
+}
+.program-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  background: var(--bg-input);
+  font: 12px/18px var(--font-mono);
+}
+.program-gutter {
+  flex: none;
+  width: 44px;
+  overflow: hidden;
+  padding: 8px 8px 0 0;
+  color: var(--text-3);
+  text-align: right;
+  user-select: none;
+}
+.program-gutter span {
+  display: block;
+}
+.program-gutter .is-error,
+.program-gutter .is-warning {
+  color: var(--selection-amber);
+  font-weight: 700;
+}
+.program-code {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.program-code pre,
+.program-code textarea {
+  margin: 0;
+  padding: 8px;
+  border: 0;
+  font: inherit;
+  letter-spacing: normal;
+  tab-size: 2;
+  white-space: pre;
+}
+.program-code pre {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--text);
+  pointer-events: none;
+}
+.program-code textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  outline: none;
+  resize: none;
+  background: transparent;
+  caret-color: var(--text);
+  color: transparent;
+}
+.program-code textarea::selection {
+  background: var(--accent-soft);
+}
+.program-code:focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.program-code i {
+  font-style: normal;
+}
+.tok-comment {
+  color: var(--text-3);
+}
+.tok-string {
+  color: var(--selection-amber);
+}
+.tok-number,
+.tok-keyword {
+  color: var(--accent);
+}
+.tok-setting {
+  color: var(--text-2);
+}
+.tok-step {
+  font-weight: 600;
+}
+.program-problems {
+  flex: none;
+  max-height: 96px;
+  margin: 0;
+  padding: 4px 0;
+  overflow: auto;
+  border-top: 1px solid var(--border-faint);
+  list-style: none;
+  font-size: var(--fs-sm);
+}
+.program-problems button {
+  width: 100%;
+  padding: 3px 10px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.program-problems button:hover {
+  background: var(--bg-hover);
+}
+.program-problems b {
+  color: var(--selection-amber);
+  font-weight: 600;
+}
+.program-problems span {
+  color: var(--text-2);
+}

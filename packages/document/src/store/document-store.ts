@@ -4,6 +4,7 @@
 //   apply(label, origin, edit)       pure command from edit/commands, written back as minimal patches
 //   preview(label, origin, edit)     computes the next document and a dry-run regeneration; nothing commits
 //   commit(previewId) / discard(previewId)
+//   source / setSource(...)          the model as program text (ADR-019), and replacing it with an edited text
 //   undo() / redo() / load(text) / serialize(savedAt)
 //   subscribe(listener)              document, result and preview events
 //
@@ -22,6 +23,9 @@ import { Regenerator, type RegenResult, type RegenRun } from '../regen';
 import { parseProject, serializeProject } from '../persistence/envelope';
 import { canonicalJson } from '../core/canonical';
 import type { ModelDocument } from '../schema/types';
+import { compileProgram } from '../lang/compile';
+import { differences, reconcile, sameFeature } from '../lang/reconcile';
+import type { Diag } from '../lang/syntax';
 import { DocumentHistory, type Preview as HistoryPreview, type Transaction, type TransactionOrigin } from './history';
 
 /**
@@ -65,6 +69,48 @@ export function writeSolvedSketches(doc: ModelDocument, result: RegenResult): Mo
   return touched ? { ...doc, features } : doc;
 }
 
+/**
+ * A thread needs the diameter of the face it is on before it can offer sizes. A program names the face and states no measured
+ * values, so they are read from the body that was built. Not a change of the model.
+ */
+function measureThreadFaces(doc: ModelDocument, result: RegenResult): ModelDocument {
+  let touched = false;
+  const features = doc.features.map((f) => {
+    if (f.kind !== 'thread' || f.subject.kind !== 'face' || f.subject.face.fingerprint.geom !== 'unknown') return f;
+    const { face } = f.subject;
+    const found = result.bodies.get(f.target)?.tracked.items.find((i) => i.kind === 'face' && i.key === face.key);
+    if (!found) return f;
+    touched = true;
+    return { ...f, subject: { ...f.subject, face: { ...face, fingerprint: found.fingerprint } } };
+  });
+  return touched ? { ...doc, features } : doc;
+}
+
+/** The compiled program with what the open model already knows: parameter ids, solved places and measured faces of steps that did not change. */
+function carryOver(next: ModelDocument, now: ModelDocument): ModelDocument {
+  const idOf = new Map(now.parameters.map((p) => [p.name, p.id]));
+  const taken = new Set(now.parameters.map((p) => p.id));
+  const ids = new Map(next.parameters.map((p) => [p.id, idOf.get(p.name) ?? (taken.has(p.id) ? `${p.id}-${now.parameters.length + 1}` : p.id)]));
+  const kept = new Map(now.features.map((f) => [f.id, f]));
+  return {
+    ...next,
+    parameters: next.parameters.map((p) => ({ ...p, id: ids.get(p.id)! })),
+    features: next.features.map((f) => {
+      const old = kept.get(f.id);
+      return old && sameFeature(old, f) ? old : f;
+    }),
+    configurations: next.configurations.map((c) => ({ ...c, parameterOverrides: Object.fromEntries(Object.entries(c.parameterOverrides).map(([k, v]) => [ids.get(k) ?? k, v])) })),
+  };
+}
+
+/** A program with errors was not taken into the model. `diagnostics` says what is wrong and where. */
+export class ProgramError extends Error {
+  constructor(readonly diagnostics: readonly Diag[]) {
+    super(diagnostics.find((d) => d.severity === 'error')?.message ?? 'the program has errors');
+    this.name = 'ProgramError';
+  }
+}
+
 export interface DocumentPreview {
   readonly id: string;
   /** The store revision the preview was computed from. Commit refuses it once the revision moves. */
@@ -85,6 +131,8 @@ export interface DocumentStoreOptions {
   readonly kernel: GeometryKernel;
   readonly solver: SketchSolver;
   readonly document: ModelDocument;
+  /** The program the document was compiled from, so its comments and form are kept. */
+  readonly source?: string;
   readonly historyLimit?: number;
   readonly cacheLimit?: number;
   /** Reads the bytes of an imported file by hash (P7-04). Without it an import feature is an error in words. */
@@ -142,12 +190,17 @@ export class DocumentStore {
   private previewBusy = 0;
   private pendingHistory: HistoryPreview<ModelDocument> | null = null;
   private lastRun: RegenRun | null = null;
+  /** The last text written for the model, and the document it says. `source` writes the next one from it. */
+  private text: { readonly source: string; readonly doc: ModelDocument | null } | null = null;
+  /** The text before and after each step, so undo and redo bring back what was written, comments included. */
+  private readonly texts = new WeakMap<Transaction, { before: string | null; after: string | null }>();
   private latestCommitted: Promise<RegenRun> | null = null;
   private disposed = false;
 
   constructor(options: DocumentStoreOptions) {
     this.history = new DocumentHistory(options.document, options.historyLimit);
     this.historyLimit = options.historyLimit;
+    if (options.source !== undefined) this.text = { source: options.source, doc: null };
     this.regen = new Regenerator({ kernel: options.kernel, solver: options.solver, cacheLimit: options.cacheLimit, ...(options.blobs ? { blobs: options.blobs } : {}) });
   }
 
@@ -155,6 +208,27 @@ export class DocumentStore {
 
   get document(): ModelDocument {
     return this.history.doc;
+  }
+
+  /**
+   * The model as program text (ADR-019): what is saved, what the code pane shows and what the assistant reads. An edit made in the
+   * app is written into it when it is next read, and only the statements that changed are.
+   */
+  get source(): string {
+    const doc = this.history.doc;
+    if (this.text?.doc === doc) return this.text.source;
+    const source = reconcile(this.text?.source ?? null, doc);
+    this.text = { source, doc };
+    return source;
+  }
+
+  /** `source`, or null for a model that cannot be written as text. An edit must never fail because of its text. */
+  private readableSource(): string | null {
+    try {
+      return this.source;
+    } catch {
+      return null;
+    }
   }
 
   /** Monotonic. Rises on every document change. */
@@ -196,10 +270,38 @@ export class DocumentStore {
   /** Applies an immer recipe as one undo step. Resolves with the regeneration, or null for no change. */
   async transact(label: string, origin: TransactionOrigin, recipe: (draft: Draft<ModelDocument>) => void): Promise<RegenRun | null> {
     this.assertLive();
+    const before = this.readableSource();
     const t = this.history.transact(label, origin, recipe);
     if (!t) return null;
+    this.texts.set(t, { before, after: null });
     this.clearPreview();
     return this.changed('edit');
+  }
+
+  /**
+   * Replaces the model with an edited program, as one undo step. A program with errors is refused with ProgramError and changes
+   * nothing. Steps that are the same stay the same objects, so only what changed is built again.
+   */
+  async setSource(label: string, origin: TransactionOrigin, source: string): Promise<RegenRun | null> {
+    this.assertLive();
+    if (source === this.readableSource()) return null;
+    const compiled = compileProgram(source, { id: this.history.doc.id });
+    if (!compiled.ok) throw new ProgramError(compiled.diagnostics);
+    const before = this.readableSource();
+    const next = carryOver(compiled.document, this.history.doc);
+    const d = differences(compiled, this.history.doc);
+    const same = !d.other && d.params.size === 0 && d.features.size === 0;
+    const t = same ? null : this.history.transact(label, origin, (draft) => syncInto(draft, next));
+    this.text = { source, doc: null };
+    if (t) {
+      this.texts.set(t, { before, after: source });
+      this.clearPreview();
+      return this.changed('edit');
+    }
+    // Only comments or layout changed. The model is the same, so there is nothing to build or undo, but there is to save.
+    this.rev++;
+    this.emit({ type: 'document', revision: this.rev, reason: 'edit' });
+    return null;
   }
 
   /**
@@ -209,8 +311,11 @@ export class DocumentStore {
    */
   async apply(label: string, origin: TransactionOrigin, edit: (doc: ModelDocument) => ModelDocument): Promise<RegenRun | null> {
     this.assertLive();
+    const before = this.readableSource();
     const next = edit(this.history.doc);
-    if (!this.history.transact(label, origin, (draft) => syncInto(draft, next))) return null;
+    const t = this.history.transact(label, origin, (draft) => syncInto(draft, next));
+    if (!t) return null;
+    this.texts.set(t, { before, after: null });
     this.clearPreview();
     return this.changed('edit');
   }
@@ -224,7 +329,7 @@ export class DocumentStore {
     const s = this.solvedFor;
     if (!s || this.activePreview !== null || this.previewBusy > 0) return;
     if (s.doc !== this.history.doc) return;
-    const solved = writeSolvedSketches(s.doc, s.run.current);
+    const solved = measureThreadFaces(writeSolvedSketches(s.doc, s.run.current), s.run.current);
     if (solved === s.doc) return;
     this.history.replaceCurrent(solved);
     this.solvedFor = { doc: solved, run: s.run };
@@ -281,7 +386,9 @@ export class DocumentStore {
     const hp = this.pendingHistory;
     if (!p || !hp || p.id !== previewId) throw new EditError('NO_SUCH_PREVIEW', `no active preview ${previewId}`);
     if (p.baseRevision !== this.rev) throw new EditError('STALE_PREVIEW', 'the document changed after this preview was made');
+    const before = this.readableSource();
     this.history.commit(hp);
+    this.texts.set(hp.transaction, { before, after: null });
     this.clearPreview();
     return this.changed('commit');
   }
@@ -292,14 +399,24 @@ export class DocumentStore {
 
   async undo(): Promise<RegenRun | null> {
     this.assertLive();
-    if (!this.history.undo()) return null;
+    const now = this.readableSource();
+    const t = this.history.undo();
+    if (!t) return null;
+    const kept = this.texts.get(t);
+    this.texts.set(t, { before: kept?.before ?? null, after: now });
+    if (kept?.before != null) this.text = { source: kept.before, doc: null };
     this.clearPreview();
     return this.changed('undo');
   }
 
   async redo(): Promise<RegenRun | null> {
     this.assertLive();
-    if (!this.history.redo()) return null;
+    const now = this.readableSource();
+    const t = this.history.redo();
+    if (!t) return null;
+    const kept = this.texts.get(t);
+    this.texts.set(t, { before: now, after: kept?.after ?? null });
+    if (kept?.after != null) this.text = { source: kept.after, doc: null };
     this.clearPreview();
     return this.changed('redo');
   }
@@ -335,15 +452,17 @@ export class DocumentStore {
   /** Replaces the document with a saved one. Clears the undo history. */
   async load(text: string): Promise<RegenRun> {
     this.assertLive();
-    const { document } = parseProject(text);
+    const { document, source } = parseProject(text);
     this.history = new DocumentHistory(document, this.historyLimit);
+    this.text = source === undefined ? null : { source, doc: null };
     this.clearPreview();
     return this.changed('load');
   }
 
-  /** The document as a saved file: the solved positions of the last complete run, written in (no step, no change to the store). */
-  serialize(savedAt: string, geometryIr?: string): string {
-    return serializeProject(this.savedView(), savedAt, geometryIr);
+  /** The model as a saved file: its program, with the solved places of the last complete run (no step, no change to the store). */
+  serialize(savedAt: string): string {
+    const doc = this.savedView();
+    return serializeProject(doc, savedAt, doc === this.history.doc ? this.readableSource() : (this.text?.source ?? null));
   }
 
   private savedView(): ModelDocument {

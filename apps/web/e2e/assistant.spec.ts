@@ -73,7 +73,7 @@ test.describe('assistant panel', () => {
     watch(page);
     await openAssistant(page, backend.url);
     await expect(page.getByTestId('model-stopped')).toContainText('Gemma 4 E4B is not running');
-    await expect(page.getByText('Ask a general CAD question')).toBeVisible();
+    await expect(page.getByText('Describe a part')).toBeVisible();
     await expect(page.getByTestId('send-message')).toBeDisabled();
     const paths = backend.calls.map((c) => `${c.method} ${c.path}`);
     expect(paths).toEqual(expect.arrayContaining(['GET /api/health', 'GET /api/providers', 'GET /api/llama/status']));
@@ -105,9 +105,9 @@ test.describe('assistant panel', () => {
     const stream = backend.callsTo('/api/chat/stream')[0]?.body as Record<string, unknown>;
     expect(stream.provider).toBe('llamacpp');
     expect(stream.model).toBe('gemma-4-e4b');
-    expect(String(stream.system)).toContain('cannot change the model yet');
-    // Only the read-only inspection tool is offered; the shape-specific write tools were removed (ADR-016).
-    expect(((stream as { tools?: { name: string }[] }).tools ?? []).map((t) => t.name)).toEqual(['inspect_model']);
+    expect(String(stream.system)).toContain('CAD language');
+    // The tools read and write program text. There is none for a single shape or feature (ADR-019).
+    expect(((stream as { tools?: { name: string }[] }).tools ?? []).map((t) => t.name)).toEqual(['read_model', 'write_model', 'edit_model', 'view_model', 'language_reference']);
     expect(JSON.stringify(stream)).not.toMatch(/api[_-]?key|authorization/i);
   });
 
@@ -220,7 +220,7 @@ test.describe('assistant panel', () => {
     await expect(page.getByTestId('cloud-note')).toContainText('charged');
     await expect(page.getByTestId('privacy-badge')).toHaveAttribute(
       'title',
-      'Your design stays on this computer. Messages and images you send in the assistant go to Anthropic.',
+      'Your projects are kept on this computer. When you use the assistant, your messages, your images, and the text and pictures of the open model go to Anthropic.',
     );
     await expect(page.locator('input[type=password]')).toHaveCount(0);
     await expect(page.getByTestId('send-message')).toBeDisabled();

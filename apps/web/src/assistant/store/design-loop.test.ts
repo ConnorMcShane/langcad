@@ -1,0 +1,136 @@
+// The design loop in the conversation (ADR-019): the model writes a program, reads its errors, corrects them, and the last good
+// version goes in the open model once, as one change. The model is scripted; the workbench and its rules are the real ones.
+import { describe, expect, it } from 'vitest';
+import type { JsonValue, LLMModel } from '@cad/ai';
+import { compileProgram } from '@cad/document';
+import { CadWorkbench, type Built } from '@cad/engine';
+import type { AssistantClient, TurnBody } from '../client/assistant-client';
+import type { AssistantCad } from '../cad/assistant-cad';
+import { createConversationStore } from './conversation-store';
+
+const MODEL = { id: 'gemma-4-e4b', displayName: 'Gemma', capabilitySource: 'config', capabilities: { imageInput: false, tools: true } } as unknown as LLMModel;
+const GOOD = 'model("Plate")\nparam w = 20 mm\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (w, 10))\n}\nplate = extrude(s, distance: 5 mm)\n';
+const BAD = GOOD.replace('distance: 5 mm', 'distance: thick');
+
+type Turn = { text?: string; call?: { name: string; input: JsonValue } };
+
+/** Builds without a kernel: a program that compiles is a good one. */
+async function build(source: string): Promise<Built> {
+  const compiled = compileProgram(source);
+  return { compiled, result: null, meshes: new Map(), report: { ok: compiled.ok, diagnostics: compiled.diagnostics, steps: [], bodies: [], print: [] } } as unknown as Built;
+}
+
+function setup(turns: Turn[], hooks: { onTurn?: (n: number) => void } = {}) {
+  const bodies: TurnBody[] = [];
+  const applied: string[] = [];
+  let revision = 1;
+  const cad: AssistantCad = {
+    tools: () => CadWorkbench.tools(),
+    open: () => new CadWorkbench({ build, source: () => '' }),
+    revision: () => revision,
+    async apply(source) {
+      applied.push(source);
+      revision++;
+      return { ok: true, message: '' };
+    },
+  };
+  const client = {
+    baseUrl: '',
+    health: async () => ({ status: 'ok', llama: { status: 'ready' }, keys: { anthropic: 'none', openai: 'none' } }),
+    providers: async () => [{ id: 'llamacpp', displayName: 'Local', available: true }],
+    models: async () => [MODEL],
+    localStatus: async () => ({ state: { status: 'ready', modelId: MODEL.id, port: 1 }, models: [] }),
+    cancelTurn: async () => true,
+    streamTurn: async (body: TurnBody, o: { onFrame: (f: unknown) => void }) => {
+      bodies.push(structuredClone(body));
+      const n = bodies.length;
+      hooks.onTurn?.(n);
+      const turn = turns[Math.min(n, turns.length) - 1]!;
+      o.onFrame({ type: 'start', model: body.model });
+      if (turn.text) o.onFrame({ type: 'text_delta', index: 0, text: turn.text });
+      if (turn.call) {
+        o.onFrame({ type: 'tool_call_start', index: 1, callId: `c${n}`, name: turn.call.name });
+        o.onFrame({ type: 'tool_call_end', index: 1, callId: `c${n}`, args: { ok: true, input: turn.call.input } });
+      }
+      o.onFrame({ type: 'finish', reason: turn.call ? 'tool_use' : 'stop' });
+      return { type: 'end', requestId: body.requestId, status: 'ok', events: 3 };
+    },
+  } as unknown as AssistantClient;
+  const store = createConversationStore({ client, cad, pollMs: 1 });
+  const ask = async (text: string) => {
+    await store.getState().refresh();
+    store.getState().setDraft(text);
+    await store.getState().send();
+    return store.getState().messages.at(-1)!;
+  };
+  return { store, bodies, applied, ask, touch: () => revision++ };
+}
+
+describe('design loop', () => {
+  it('sends the errors back, takes the correction, and applies the good program once', async () => {
+    const t = setup([
+      { text: 'I will make a plate.', call: { name: 'write_model', input: { program: BAD } } },
+      { call: { name: 'edit_model', input: { edits: [{ find: 'distance: thick', replace: 'distance: 5 mm' }] } } },
+      { text: 'The plate is 20 x 10 x 5 mm.' },
+    ]);
+    const reply = await t.ask('Make a plate');
+    expect(t.bodies).toHaveLength(3);
+    const seen = JSON.stringify(t.bodies[1]!.messages.at(-1));
+    expect(seen).toMatch(/NOT BUILT: 1 error/);
+    expect(seen).toMatch(/line 6/);
+    expect(seen).toContain('thick');
+    expect(t.applied).toEqual([GOOD]);
+    expect(reply.status).toBe('complete');
+    expect(reply.text).toBe('I will make a plate.\n\nThe plate is 20 x 10 x 5 mm.');
+    expect(reply.steps?.map((s) => [s.label, s.state])).toEqual([
+      ['Wrote the part', 'problem'],
+      ['Changed the part', 'ok'],
+    ]);
+    expect(reply.notices.join()).toMatch(/Undo takes it back/);
+  });
+
+  it('changes nothing when no version built, and ends a task that repeats the same errors', async () => {
+    const t = setup([{ call: { name: 'write_model', input: { program: BAD } } }]);
+    const reply = await t.ask('Make a plate');
+    expect(t.applied).toEqual([]);
+    expect(t.bodies.length).toBeLessThan(10);
+    expect(reply.notices.join()).toMatch(/same errors came back/);
+    expect(reply.notices.join()).toMatch(/model was not changed/);
+  });
+
+  it('does not accept a claim of success on top of a failing build', async () => {
+    const t = setup([
+      { call: { name: 'write_model', input: { program: BAD } } },
+      { text: 'All done, the plate is perfect.' },
+      { call: { name: 'edit_model', input: { edits: [{ find: 'distance:  thick', replace: 'distance: 5 mm' }] } } },
+      { text: 'Now it is built.' },
+    ]);
+    const reply = await t.ask('Make a plate');
+    expect(JSON.stringify(t.bodies[2]!.messages.at(-1))).toMatch(/not finished.*thick/);
+    expect(reply.text).toBe('Now it is built.');
+    expect(t.applied).toEqual([GOOD]);
+  });
+
+  it('asks first when the model changed while the assistant worked', async () => {
+    const t = setup([{ call: { name: 'write_model', input: { program: GOOD } } }, { text: 'Done.' }], { onTurn: (n) => n === 2 && t.touch() });
+    await t.ask('Make a plate');
+    expect(t.applied).toEqual([]);
+    expect(t.store.getState().pendingCadAction?.summary).toMatch(/model changed while/);
+    await t.store.getState().confirmCadAction();
+    expect(t.applied).toEqual([GOOD]);
+    expect(t.store.getState().pendingCadAction).toBeUndefined();
+  });
+
+  it('a stop by the user leaves the model as it was', async () => {
+    const t = setup([{ call: { name: 'write_model', input: { program: GOOD } } }, { text: 'Done.' }], { onTurn: (n) => n === 2 && t.store.getState().stop() });
+    await t.ask('Make a plate');
+    expect(t.applied).toEqual([]);
+  });
+
+  it('a question without a build changes nothing', async () => {
+    const t = setup([{ call: { name: 'read_model', input: {} } }, { text: 'It is empty.' }]);
+    const reply = await t.ask('What is this?');
+    expect(t.applied).toEqual([]);
+    expect(reply.notices).toEqual([]);
+  });
+});

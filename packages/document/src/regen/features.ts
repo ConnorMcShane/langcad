@@ -747,7 +747,7 @@ export function solveRequestOf(
   copied: ReadonlyMap<Id, CopiedEdge> = new Map(),
 ): { request: SolveRequest; helperIds: Set<Id> } {
   // P8-07: a copied edge's end points are pinned to their projection, and the copied line joins the request (copied-edges.ts).
-  const pin = pinCopiedEdges(name, sketchEntities, extra, copied);
+  const pin = pinCopiedEdges(name, placeFixedPoints(name, sketchEntities, sketchConstraints, values), extra, copied);
   const entities: SolverEntity[] = [...pin.points, ...ellipsesOf(extra), ...pin.lines];
   const helperIds = new Set<Id>();
   const constraints: SolverConstraint[] = [...pin.constraints];
@@ -784,6 +784,22 @@ function ellipsesOf(extra: readonly ExtraSketchEntity[]): SolverEntity[] {
     out.push({ id: e.id, kind: 'ellipse', center: e.center, majorRadius: e.majorRadius, minorRadius: e.minorRadius, rotation: e.rotation, ...(e.construction ? { construction: true } : {}) });
   }
   return out;
+}
+
+/** ADR-019: a point fixed at a stated place starts there, and the solver holds a fixed point where it starts. */
+function placeFixedPoints(name: string, entities: SketchFeature['entities'], constraints: SketchFeature['constraints'], values: Env): SketchFeature['entities'] {
+  const places = new Map<Id, { x: number; y: number }>();
+  for (const c of constraints) {
+    const k = c.constraint;
+    if (!c.enabled || k.kind !== 'fixed' || !k.at || k.point.point !== 'self') continue;
+    try {
+      places.set(k.point.entity, { x: scalar(k.at.x, LENGTH, values), y: scalar(k.at.y, LENGTH, values) });
+    } catch (err) {
+      if (err instanceof ExpressionError) throw new FeatureFailure({ state: 'error', code: err.code, message: `${name}: the place of point ${k.point.entity}: ${err.message}`, constraintIds: [c.id] });
+      throw err;
+    }
+  }
+  return places.size === 0 ? entities : entities.map((e) => (e.kind === 'point' && places.has(e.id) ? { ...e, ...places.get(e.id)! } : e));
 }
 
 /** The request a drag of a sketch solves, built as the regenerator builds it, with the sizes of the document's parameters. */

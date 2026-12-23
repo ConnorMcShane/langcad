@@ -14,7 +14,7 @@
     "@cad/ai": "*",
     "@cad/config": "*",
     "@cad/document": "*",
-    "@cad/geometry-ir": "*",
+    "@cad/engine": "*",
     "@cad/kernel": "*",
     "@cad/persistence": "*",
     "@cad/solver": "*",

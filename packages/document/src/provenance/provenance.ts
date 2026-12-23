@@ -10,7 +10,7 @@
 //   an edge                                                 ->  sorted "faceKeyA&faceKeyB" of its two faces
 
 import { sha256Hex } from '../core/sha256';
-import type { Fingerprint, TopoRef, TopoType } from '../schema/types';
+import type { Fingerprint, TopoRef, TopoSelect, TopoType } from '../schema/types';
 import type { HistoryMapping, KernelResult } from '../contracts/kernel';
 
 export const SPLIT_SEPARATOR = '~';
@@ -87,8 +87,72 @@ export function fingerprintScore(ref: Fingerprint, cand: Fingerprint): number {
   return terms.reduce((a, t) => a + (t.w * t.s) / wsum, 0);
 }
 
+/** The two face keys of an edge key ("A&B"). Keys nest in brackets, so only the '&' outside all brackets divides them. */
+export function facesOfEdgeKey(key: string): readonly [string, string] | undefined {
+  let depth = 0;
+  for (let i = 0; i < key.length; i++) {
+    const c = key[i];
+    if (c === '(') depth++;
+    else if (c === ')') depth--;
+    else if (c === '&' && depth === 0) return [key.slice(0, i), key.slice(i + 1)];
+  }
+  return undefined;
+}
+
+const PARALLEL_TOLERANCE = 1e-4;
+const LENGTH_TOLERANCE = 1e-3;
+
+/** ADR-019: every sub-shape a selection rule finds in a body, by position. Rules combine with "and". Pure and deterministic. */
+export function selectTopo(type: TopoType, rule: TopoSelect, shape: TrackedShape): number[] {
+  const dot = (a: readonly number[], b: readonly number[]): number => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+  const isKey = (key: string, wanted: string): boolean => {
+    if (key === wanted || key.startsWith(wanted + SPLIT_SEPARATOR)) return true;
+    const alias = shape.aliases.get(wanted);
+    return alias !== undefined && shape.items.some((i) => i.kind === 'face' && i.index === alias && i.key === key);
+  };
+  let found = shape.items.filter((i) => i.kind === type);
+  if (rule.madeBy !== undefined) {
+    const owner = rule.madeBy;
+    const made = new Set(shape.items.filter((i) => i.kind === 'face' && i.createdBy === owner).map((i) => i.key));
+    found = found.filter((i) => (type === 'face' ? i.createdBy === owner : (facesOfEdgeKey(i.key) ?? []).some((k) => made.has(k))));
+  }
+  if (rule.on) {
+    const on = rule.on;
+    found = found.filter((i) => on.some((k) => (type === 'face' ? isKey(i.key, k) : (facesOfEdgeKey(i.key) ?? []).some((f) => isKey(f, k)))));
+  }
+  if (rule.geom !== undefined) found = found.filter((i) => i.fingerprint.geom === rule.geom);
+  if (rule.radius !== undefined) found = found.filter((i) => i.fingerprint.radius !== undefined && Math.abs(i.fingerprint.radius - rule.radius!) < LENGTH_TOLERANCE);
+  if (rule.parallel) {
+    const d = rule.parallel;
+    found = found.filter((i) => {
+      const a = i.fingerprint.axis;
+      if (!a) return false;
+      if (type === 'edge') return i.fingerprint.geom === 'line' && 1 - Math.abs(dot(a, d)) < PARALLEL_TOLERANCE;
+      return i.fingerprint.geom === 'plane' && Math.abs(dot(a, d)) < PARALLEL_TOLERANCE;
+    });
+  }
+  if (rule.normal) found = found.filter((i) => i.fingerprint.geom === 'plane' && i.fingerprint.axis !== undefined && 1 - dot(i.fingerprint.axis, rule.normal!) < PARALLEL_TOLERANCE);
+  if (rule.furthest && found.length > 0) {
+    const far = Math.max(...found.map((i) => dot(i.fingerprint.centroid, rule.furthest!)));
+    found = found.filter((i) => far - dot(i.fingerprint.centroid, rule.furthest!) < LENGTH_TOLERANCE);
+  }
+  if (rule.near && found.length > 0) {
+    const p = rule.near;
+    const d = (i: TrackedSubshape): number => Math.hypot(...i.fingerprint.centroid.map((v, k) => v - p[k]!));
+    const best = Math.min(...found.map(d));
+    found = found.filter((i) => d(i) - best < 1e-9);
+  }
+  return found.map((i) => i.index).sort((a, b) => a - b);
+}
+
 /** Resolves one reference against the sub-shapes of a body state. */
 export function resolveRef(ref: TopoRef, shape: TrackedShape, options: ResolveOptions = DEFAULT_RESOLVE_OPTIONS): ResolveResult {
+  if (ref.query?.kind === 'select') {
+    const found = selectTopo(ref.type, ref.query, shape);
+    if (found.length === 0) return { state: 'lost', reason: 'no-key' };
+    if (ref.cardinality === 'one' && found.length > 1) return { state: 'ambiguous', candidates: found, reason: 'split' };
+    return { state: 'resolved', targets: found, method: 'key' };
+  }
   const many = ref.cardinality === 'many';
   const sameType = shape.items.filter((i) => i.kind === ref.type);
 

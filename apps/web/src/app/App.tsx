@@ -18,6 +18,7 @@ import { RightPanel } from './RightPanel';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { ToolSearch } from './tool-search/ToolSearch';
 import { installToolSearchShortcut } from './tool-search/shortcut';
+import { ProgramPane } from '../program/ProgramPane';
 import { TopBar } from './TopBar';
 
 const RAIL_WIDTH = 28;
@@ -37,6 +38,7 @@ export function App() {
   const left = useWorkspace((s) => s.leftPanel);
   const right = useWorkspace((s) => s.rightPanel);
   const shortcutsOpen = useWorkspace((s) => s.shortcutsOpen);
+  const programOpen = useWorkspace((s) => s.programOpen);
   const toolSearchOpen = useWorkspace((s) => s.toolSearchOpen);
 
   useEffect(() => {
@@ -63,10 +65,11 @@ export function App() {
     <div className="app">
       <TopBar />
       <CommandToolbar />
-      <div className="workbench" style={columnVars(left, right)} data-left-collapsed={left.collapsed} data-right-collapsed={right.collapsed}>
+      <div className="workbench" style={columnVars(left, right)} data-left-collapsed={left.collapsed} data-right-collapsed={right.collapsed} data-program={programOpen}>
         <LeftPanel />
         <ResizeHandle side="left" hidden={left.collapsed} />
         <ViewportPane />
+        {programOpen ? <ProgramPane /> : null}
         <ResizeHandle side="right" hidden={right.collapsed} />
         <RightPanel />
       </div>

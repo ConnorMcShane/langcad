@@ -461,7 +461,7 @@ describe('damaged and newer files', () => {
     await first.controller.save();
     killTab(first);
     const rec = (await shared.repo.projects.loadProject(id))!;
-    await shared.repo.projects.saveProject({ ...rec, text: rec.text.replace('"name": "Good"', '"name": "Changed on disk"') });
+    await shared.repo.projects.saveProject({ ...rec, text: rec.text.replace('Good', 'Changed on disk') });
 
     const second = tab(shared);
     await second.controller.start();
@@ -922,7 +922,7 @@ describe('review: an unfinished sketch', () => {
     expect(t.controller.state.status.text).toBe('Saved');
     expect(t.controller.isDirty()).toBe(false);
     const stored = await shared.repo.repository.open(t.controller.state.projectId!);
-    expect(stored.ok && stored.value.saved.status === 'ok' && stored.value.saved.text.includes('"Sketched"')).toBe(true);
+    expect(stored.ok && stored.value.saved.status === 'ok' && stored.value.saved.project.document.name === 'Sketched').toBe(true);
   });
 
   it('finish: the sketch is finished first, then the switch goes on', async () => {

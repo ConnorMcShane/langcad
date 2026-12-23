@@ -1,3 +1,4 @@
+import { modelMeaning } from '../src/testing/same-model';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DocumentHistory } from '../src/store/history';
@@ -103,20 +104,22 @@ describe('persistence: envelope', () => {
     const text = serializeProject(doc, '2026-12-14T00:00:00.000Z');
     expect(JSON.parse(text).format).toBe(PROJECT_FORMAT);
     const back = parseProject(text);
-    expect(back.document).toEqual(doc);
+    expect(modelMeaning(back.document)).toEqual(modelMeaning(doc));
     expect(back.savedAt).toBe('2026-12-14T00:00:00.000Z');
   });
 
-  it('the golden v1 file parses to the sample document, and writing it again gives the same bytes', () => {
+  it('the golden v1 file parses to the sample document, and writing it again gives program text for the same model', () => {
     const text = fixture('v1-sample.json');
     const { document } = parseProject(text);
     expect(document).toEqual(sampleDocument());
-    expect(serializeProject(document, '2026-12-14T00:00:00.000Z') + '\n').toBe(text);
+    const saved = serializeProject(document, '2026-12-14T00:00:00.000Z');
+    expect(JSON.parse(saved)).toMatchObject({ formatVersion: 3, source: expect.stringContaining('sketch') });
+    expect(modelMeaning(parseProject(saved).document)).toEqual(modelMeaning(document));
   });
 
   it('a damaged project file is rejected by checksum', () => {
     const text = serializeProject(sampleDocument(), 'now');
-    const damaged = text.replace('"20 mm"', '"21 mm"');
+    const damaged = text.replace('20 mm', '21 mm');
     expect(damaged).not.toBe(text);
     expect(() => parseProject(damaged)).toThrow(ProjectFileError);
     try {
@@ -139,8 +142,14 @@ describe('persistence: envelope', () => {
 
   it('a newer envelope version is refused', () => {
     const env = JSON.parse(serializeProject(sampleDocument(), 'now'));
-    // Version 2 is the export with imported files (P7-04), so the first version this build refuses is 3.
-    env.formatVersion = 3;
+    // Version 3 holds the program (ADR-019), so the first version this build refuses is 4.
+    env.formatVersion = 4;
+    expect(() => parseProject(JSON.stringify(env))).toThrow(/newer than this build/);
+  });
+
+  it('a program from a newer schema is refused', () => {
+    const env = JSON.parse(serializeProject(sampleDocument(), 'now'));
+    env.schemaVersion = 99;
     expect(() => parseProject(JSON.stringify(env))).toThrow(/newer than this build/);
   });
 
@@ -185,7 +194,7 @@ describe('persistence: migration', () => {
   it('migration output is stable: migrating twice gives the same document', () => {
     const once = parseProject(fixture('v0-legacy-bare.json')).document;
     const twice = parseProject(serializeProject(once, 'now')).document;
-    expect(twice).toEqual(once);
+    expect(modelMeaning(twice)).toEqual(modelMeaning(once));
   });
 });
 

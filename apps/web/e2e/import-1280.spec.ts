@@ -183,7 +183,7 @@ test('a STEP file with two named solids: sketch, cut, fillet, save, reload, undo
   const download = await downloading;
   const file = test.info().outputPath('bracket.sketch-studio-3d.json');
   await download.saveAs(file);
-  expect(JSON.parse(readFileSync(file, 'utf8')).formatVersion).toBe(2);
+  expect(JSON.parse(readFileSync(file, 'utf8')).formatVersion).toBe(3);
 
   const fresh = await newProfile(browser);
   const freshErrors = await open(fresh);

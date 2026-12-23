@@ -1,0 +1,18 @@
+model("Pulley and spring")
+half = sketch(on: XZ) {
+  axis = line((0, 0), (0, 20), construction: true)
+  outline = path((4, 0), (20, 0), (20, 3), (14, 8), (14, 12), (20, 17), (20, 20), (4, 20))
+}
+wheel = revolve(half, axis: half.axis)
+spoke_marks = sketch(on: wheel.side(outline_7)) { holes = point((9, 0)) }
+one = hole(spoke_marks, diameter: 5, through: true)
+all = circular_pattern(one, about: Z, count: 6)
+set_plane = plane(YZ, offset: 30 mm)
+coil = helix(radius: 8 mm, pitch: 5 mm, turns: 4)
+wire_sketch = sketch(on: XZ) { wire = circle(center: (8, 0), diameter: 2) }
+spring = sweep(wire_sketch, path: coil)
+spring_away = move(spring, by: (40, 0, 1))
+low = sketch(on: XY) { base = rect(center: (-45, 0), size: (20, 20)) }
+high_plane = plane(XY, offset: 25)
+high = sketch(on: high_plane) { top = circle(center: (-45, 0), diameter: 12) }
+adapter = loft(low, high)

@@ -1,10 +1,11 @@
 // P8-05: an imported sketch is an ordinary sketch. It regenerates, it saves and loads to the same bytes, its file travels with
 // the project, and it undoes exactly. A file saved before P8-05 still opens, with no importedFrom.
+import { modelMeaning } from '../src/testing/same-model';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { addFeature } from '../src/edit/commands';
-import { importSourceHashes, documentChecksum, parseProject, serializeProject, serializeProjectFile, type ExportBlob } from '../src/persistence/envelope';
+import { importSourceHashes, parseProject, serializeProject, serializeProjectFile, type ExportBlob } from '../src/persistence/envelope';
 import { Regenerator } from '../src/regen';
 import { sketchFeatureFromImport, parseSketchFile } from '../src/import2d';
 import { sha256HexBytes } from '../src/core/sha256';
@@ -49,19 +50,18 @@ describe('P8-05 an imported sketch regenerates like any sketch', () => {
 });
 
 describe('P8-05 save, load and undo round-trip an imported sketch', () => {
-  it('the sketch and its file save to a version 2 file and load back exactly, with the same bytes', () => {
+  it('the sketch and its file save to one file and load back exactly, with the same bytes', () => {
     const { sketch, blob } = importedSketch('imp_plate', 'plate.dxf');
     const doc = withSketch(sketch);
     const text = serializeProjectFile(doc, STAMP, [blob]);
     const envelope = JSON.parse(text) as { formatVersion: number };
-    expect(envelope.formatVersion).toBe(2);
+    expect(envelope.formatVersion).toBe(3);
     const back = parseProject(text);
-    expect(back.document).toEqual(doc);
+    expect(modelMeaning(back.document)).toEqual(modelMeaning(doc));
     expect(back.document.features.at(-1)).toMatchObject({ importedFrom: { format: 'dxf', units: 'mm', sha256: blob.sha256, storage: 'blob' } });
     expect(back.blobs).toHaveLength(1);
     expect(back.blobs[0]!.sha256).toBe(blob.sha256);
     expect(Array.from(back.blobs[0]!.bytes)).toEqual(Array.from(blob.bytes));
-    expect(documentChecksum(back.document)).toBe(documentChecksum(doc));
     expect(serializeProjectFile(back.document, STAMP, back.blobs)).toBe(text);
   });
 
@@ -74,7 +74,7 @@ describe('P8-05 save, load and undo round-trip an imported sketch', () => {
     expect(serializeProject(doc, STAMP)).not.toContain(inline);
   });
 
-  it('a version 2 file that leaves out the sketch file is refused', () => {
+  it('a file that leaves out the sketch file is refused', () => {
     const { sketch, blob } = importedSketch('imp_plate', 'plate.dxf');
     const text = serializeProjectFile(withSketch(sketch), STAMP, [blob]);
     const raw = JSON.parse(text) as { blobs: unknown[] };
@@ -104,7 +104,7 @@ describe('P8-05 save, load and undo round-trip an imported sketch', () => {
 });
 
 describe('P8-05 a file saved before this build still opens', () => {
-  it('v1-sample.json opens with no imported sketch in it, and saves back to the same bytes', () => {
+  it('v1-sample.json opens with no imported sketch in it, and saves as the same model', () => {
     const text = readFileSync(join(fixtureDir, 'v1-sample.json'), 'utf8');
     const { document, savedAt, blobs } = parseProject(text);
     expect(blobs).toEqual([]);
@@ -112,6 +112,6 @@ describe('P8-05 a file saved before this build still opens', () => {
     for (const f of document.features) {
       if (f.kind === 'sketch') expect(f).not.toHaveProperty('importedFrom');
     }
-    expect(serializeProject(document, savedAt!)).toBe(text.slice(0, -1));
+    expect(modelMeaning(parseProject(serializeProject(document, savedAt!)).document)).toEqual(modelMeaning(document));
   });
 });

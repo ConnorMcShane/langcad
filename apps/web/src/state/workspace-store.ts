@@ -76,6 +76,8 @@ export interface WorkspaceState {
   shortcutsOpen: boolean;
   /** Transient. Whether the tool search (Alt+C) is open. */
   toolSearchOpen: boolean;
+  /** Transient. Whether the Program pane (the model as text) is open. */
+  programOpen: boolean;
   /** Persisted. Whether origin planes are faded, shown or hidden. */
   originPlanes: OriginPlanesMode;
   /** Transient. The feature dialog in the left panel, or null. */
@@ -122,6 +124,7 @@ export interface WorkspaceActions {
   setSection(patch: Partial<SectionSettings>): void;
   setShortcutsOpen(open: boolean): void;
   setToolSearchOpen(open: boolean): void;
+  setProgramOpen(open: boolean): void;
   setOriginPlanes(mode: OriginPlanesMode): void;
   setFeatureDialog(dialog: FeatureDialogState | null): void;
   setPlaneDialog(dialog: PlaneDialogState | null): void;
@@ -174,6 +177,7 @@ export function initialWorkspaceState(): WorkspaceState {
     section: { ...INITIAL_SECTION },
     shortcutsOpen: false,
     toolSearchOpen: false,
+    programOpen: false,
     originPlanes: 'auto',
     featureDialog: null,
     planeDialog: null,
@@ -249,6 +253,7 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
         setSection: (patch) => set((s) => ({ section: { ...s.section, ...sanitiseSection(patch, s.section) } })),
         setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
         setToolSearchOpen: (toolSearchOpen) => set({ toolSearchOpen }),
+        setProgramOpen: (programOpen) => set({ programOpen }),
         setOriginPlanes: (originPlanes) => set({ originPlanes }),
         setFeatureDialog: (featureDialog) =>
           set((s) =>

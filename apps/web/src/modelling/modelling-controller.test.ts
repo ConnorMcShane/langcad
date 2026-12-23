@@ -10,10 +10,10 @@ import { createInProcessClient, type InProcessClient } from '@cad/kernel/testing
 import { createBodyCatalog, type BodyCatalogStore } from '../viewport/body-catalog';
 import { boundsOf, type DisplayMesh } from '../viewport/display-mesh';
 import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
-import { KernelGeometry } from './kernel-adapter';
+import { KernelGeometry } from '@cad/engine';
 import { createModellingController, type ModellingController } from './modelling-controller';
 import type { ImportBlobStore } from './import-blobs';
-import { SketchSolverAdapter } from './sketch-solver-adapter';
+import { SketchSolverAdapter } from '@cad/engine';
 
 interface Harness {
   readonly ctl: ModellingController;

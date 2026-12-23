@@ -1,0 +1,236 @@
+// One model, two hands (ADR-019). The program text is the model. When a person edits in the app, the change arrives as the next
+// feature history; `reconcile` writes it into the program and touches only the statements that changed. Comments, layout and
+// short forms (rect, ring, edges(...)) of every other statement stay exactly as they were written.
+//
+// The result is checked: it is compiled again and compared with the history step by step. A step that does not come back the same
+// is written out in full, and a step the language cannot say as a working step is kept in its stored form. So the text always
+// says exactly what the app shows, and a model with errors still saves and opens.
+
+import { compileProgram, type Compiled } from './compile';
+import { printFeature, printModel, printParam, printVariant, rawParam, rawStep } from './print';
+import { createsBody } from '../graph/graph';
+import type { Configuration, Feature, ModelDocument, Parameter } from '../schema/types';
+import type { SourceSpan, Statement } from './syntax';
+import { fmt } from './sketch';
+import { quoteName } from './syntax';
+
+/** Two stored numbers closer than this are one place (mm). */
+const SAME = 1e-5;
+
+/** Compares two stored values. Numbers match within SAME; false and absent are one; `undefined` is absent. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < SAME;
+  if ((a === undefined || a === false) && (b === undefined || b === false)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) return a.length === (b as unknown[]).length && a.every((x, i) => same(x, (b as unknown[])[i]));
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((k) => same(x[k], y[k]));
+}
+
+/** What a step means, without what the program leaves to the engine: measured fingerprints, list order in a sketch, a rule's text. */
+function meaning(f: Feature, guesses: ReadonlyMap<string, SourceSpan> | undefined): unknown {
+  const walk = (v: unknown, key?: string): unknown => {
+    if (Array.isArray(v)) return v.map((x) => walk(x));
+    if (typeof v !== 'object' || v === null) return v;
+    const o = v as Record<string, unknown>;
+    if ('fingerprint' in o && 'featureId' in o) {
+      const { fingerprint: _f, key: text, ...rest } = o;
+      const rule = (o.query as { kind?: string } | undefined)?.kind === 'select';
+      return rule ? rest : { ...rest, key: text };
+    }
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(o)) {
+      if (k === 'join' && key === 'spec' && x === true) continue;
+      if (k === 'suppressionOverrides') continue;
+      out[k] = walk(x, k);
+    }
+    return out;
+  };
+  if (f.kind !== 'sketch') return walk(f);
+  const entities = [...f.entities]
+    .sort((p, q) => (p.id < q.id ? -1 : 1))
+    // A place that follows from stated sizes is the solver's, not the program's.
+    .map((e) => (!guesses || guesses.has(e.id) ? e : e.kind === 'point' ? { ...e, x: 0, y: 0 } : e.kind === 'circle' ? { ...e, radius: 0 } : e));
+  return walk({ ...f, entities, extraEntities: f.extraEntities ?? [] });
+}
+
+export function sameFeature(a: Feature, b: Feature, guesses?: ReadonlyMap<string, SourceSpan>): boolean {
+  return same(meaning(a, guesses), meaning(b, guesses));
+}
+
+/**
+ * Moves guesses in the text to where the sketch has its points now. A drag or a solve changes only places, so only those numbers
+ * change in the program: the rest of the sketch keeps its form and comments.
+ */
+function moveGuesses(source: string, c: Compiled, doc: ModelDocument): string {
+  const edits: { span: SourceSpan; text: string }[] = [];
+  for (const f of doc.features) {
+    const guesses = f.kind === 'sketch' ? c.guesses.get(f.id) : undefined;
+    const old = c.document.features.find((x) => x.id === f.id);
+    if (f.kind !== 'sketch' || old?.kind !== 'sketch' || !guesses) continue;
+    for (const e of f.entities) {
+      const span = guesses.get(e.id);
+      const was = old.entities.find((x) => x.id === e.id);
+      if (!span || !was || same(e, was)) continue;
+      if (e.kind === 'point') edits.push({ span, text: `(${fmt(e.x)}, ${fmt(e.y)})` });
+      else if (e.kind === 'circle') edits.push({ span, text: fmt(e.radius) });
+    }
+  }
+  return edits.sort((a, b) => b.span.start - a.span.start).reduce((t, e) => t.slice(0, e.span.start) + e.text + t.slice(e.span.end), source);
+}
+
+function sameParam(a: Parameter, b: Parameter): boolean {
+  return a.name === b.name && a.expr === b.expr && a.kind === b.kind && same(a.min, b.min) && same(a.max, b.max) && same(a.step, b.step) && a.comment === b.comment && same(a.scope, b.scope);
+}
+
+/** Overrides by parameter name. */
+function variantMeaning(doc: ModelDocument, c: Configuration): unknown {
+  const nameOf = new Map(doc.parameters.map((p) => [p.id, p.name]));
+  return { id: c.id, name: c.name, active: doc.activeConfigurationId === c.id, set: Object.fromEntries(Object.entries(c.parameterOverrides).filter(([k]) => nameOf.has(k)).map(([k, v]) => [nameOf.get(k)!, v])), off: Object.entries(c.suppressionOverrides).filter(([k]) => doc.features.some((f) => f.id === k)).sort() };
+}
+
+/** The variants a program must state: all but an untouched base that is shown. */
+function statedVariants(doc: ModelDocument): Configuration[] {
+  return doc.configurations.filter((c) => c.id !== 'default' || Object.keys(c.parameterOverrides).length > 0 || Object.keys(c.suppressionOverrides).length > 0);
+}
+
+const visibleBodies = (doc: ModelDocument): { id: string; name: string; visible: boolean }[] =>
+  doc.features.filter(createsBody).map((f) => {
+    const b = doc.bodies.find((x) => x.id === f.id);
+    return { id: f.id, name: b?.name ?? f.name, visible: b?.visible ?? true };
+  });
+
+function rollbackOf(doc: ModelDocument): string | null {
+  return doc.rollbackFeatureId === doc.features.at(-1)?.id ? null : doc.rollbackFeatureId;
+}
+
+export interface Difference {
+  readonly params: ReadonlySet<string>;
+  readonly features: ReadonlySet<string>;
+  readonly other: boolean;
+}
+
+/** What a compiled program and a history do not share. Empty sets and `other: false` when they are one model. */
+export function differences(c: Compiled, doc: ModelDocument): Difference {
+  const p = new Map(c.document.parameters.map((x) => [x.name, x]));
+  const f = new Map(c.document.features.map((x) => [x.id, x]));
+  const params = new Set(doc.parameters.filter((x) => !p.has(x.name) || !sameParam(x, p.get(x.name)!)).map((x) => x.name));
+  const features = new Set(doc.features.filter((x) => !f.has(x.id) || !sameFeature(x, f.get(x.id)!, c.guesses.get(x.id))).map((x) => x.id));
+  const d = c.document;
+  const other =
+    d.name !== doc.name ||
+    d.displayLengthUnit !== doc.displayLengthUnit ||
+    d.parameters.map((x) => x.name).join() !== doc.parameters.map((x) => x.name).join() ||
+    d.features.map((x) => x.id).join() !== doc.features.map((x) => x.id).join() ||
+    rollbackOf(d) !== rollbackOf(doc) ||
+    !same(visibleBodies(d), visibleBodies(doc)) ||
+    !same(statedVariants(d).map((v) => variantMeaning(d, v)), statedVariants(doc).map((v) => variantMeaning(doc, v)));
+  return { params, features, other };
+}
+
+const nothing = (d: Difference): boolean => d.params.size === 0 && d.features.size === 0 && !d.other;
+
+/** A statement's own text in the program: its comments above, and a comment on its last line. */
+interface Piece {
+  readonly lead: string;
+  readonly text: string;
+  readonly tail: string;
+}
+
+function pieces(source: string, statements: readonly Statement[]): { of: Map<Statement, Piece>; end: string } {
+  const of = new Map<Statement, Piece>();
+  let at = 0;
+  for (const s of statements) {
+    const rest = /^[ \t]*(#|\/\/)[^\n]*/.exec(source.slice(s.span.end))?.[0] ?? '';
+    of.set(s, { lead: source.slice(at, s.span.start), text: source.slice(s.span.start, s.span.end), tail: rest });
+    at = s.span.end + rest.length;
+  }
+  return { of, end: source.slice(at) };
+}
+
+/** Text above a statement, tidied: at most one empty line, and it ends at the statement's line. */
+function lead(text: string, blank: boolean): string {
+  const lines = text.split('\n').map((l) => l.trim());
+  const comments = lines.filter((l) => l !== '');
+  const gap = blank || lines.slice(0, -1).filter((l, i) => l === '' && i > 0).length > 0;
+  return `${gap ? '\n' : ''}${comments.map((l) => `${l}\n`).join('')}`;
+}
+
+/** The program for a history, written into `base` with as few changed statements as possible. */
+export function reconcile(start: string | null, doc: ModelDocument): string {
+  let base = start;
+  let old = base === null ? null : compileProgram(base, { id: doc.id });
+  if (base !== null && old) {
+    const moved = moveGuesses(base, old, doc);
+    if (moved !== base) {
+      base = moved;
+      old = compileProgram(moved, { id: doc.id });
+    }
+  }
+  const first = old ? differences(old, doc) : null;
+  if (base !== null && old?.ok && first && nothing(first)) return base;
+
+  const printed = new Set<string>(first ? [...first.features] : doc.features.map((f) => f.id));
+  const printedParams = new Set<string>(first ? [...first.params] : doc.parameters.map((p) => p.name));
+  const raw = new Set<string>();
+  const rawParams = new Set<string>();
+  // Each round can only move a statement from kept to written out to stored form, so this ends.
+  for (let round = 0; round < 4 + doc.features.length; round++) {
+    const text = assemble(base, old, doc, printed, printedParams, raw, rawParams);
+    const now = compileProgram(text, { id: doc.id });
+    const d = differences(now, doc);
+    if (nothing(d)) return text;
+    if (d.features.size === 0 && d.params.size === 0) break;
+    if (d.params.size > 0) {
+      for (const n of d.params) (printedParams.has(n) ? rawParams : printedParams).add(n);
+      continue;
+    }
+    // The first step that differs is the cause; later ones may only follow from it.
+    const id = doc.features.find((f) => d.features.has(f.id))!.id;
+    if (raw.has(id)) break;
+    (printed.has(id) ? raw : printed).add(id);
+  }
+  // Never a text that says something else than the model. The caller keeps the model itself when this happens.
+  throw new Error('this model cannot be written as program text');
+}
+
+function assemble(base: string | null, old: Compiled | null, doc: ModelDocument, printed: ReadonlySet<string>, printedParams: ReadonlySet<string>, raw: ReadonlySet<string>, rawParams: ReadonlySet<string>): string {
+  const src = base !== null && old ? pieces(base, old.program.statements) : null;
+  let out = '';
+  const put = (st: Statement | undefined, fresh: string | null, blank: boolean): void => {
+    const p = st && src?.of.get(st);
+    if (p && fresh === null) out += `${lead(p.lead, false)}${p.text}${p.tail}\n`;
+    else out += `${lead(p?.lead ?? '', !p && blank && out !== '')}${fresh ?? ''}${p?.tail ?? ''}\n`;
+  };
+  const find = (op: string): Statement | undefined => old?.program.statements.find((s) => s.kind === 'step' && s.value.t === 'call' && s.value.path[0]!.name === op);
+
+  const model = find('model');
+  put(model, model && old!.document.name === doc.name && old!.document.displayLengthUnit === doc.displayLengthUnit ? null : printModel(doc), false);
+  doc.parameters.forEach((p, i) => put(old?.params.get(p.name), rawParams.has(p.name) ? rawParam(p) : printedParams.has(p.name) ? printParam(p) : null, i === 0));
+  for (const f of doc.features) {
+    put(old?.steps.get(f.id), raw.has(f.id) ? rawStep(f) : printed.has(f.id) || !old?.steps.has(f.id) ? printFeature(doc, f) : null, true);
+    if (rollbackOf(doc) === f.id) out += '\nrollback()\n';
+  }
+  const shows = visibleBodies(doc)
+    .map((b) => ({ b, f: doc.features.find((x) => x.id === b.id)! }))
+    .filter(({ b, f }) => b.name !== f.name || !b.visible)
+    .map(({ b, f }) => `show(${quoteName(b.id)}${b.name !== f.name ? `, name: ${JSON.stringify(b.name)}` : ''}${b.visible ? '' : ', visible: false'})\n`);
+  if (shows.length > 0) out += `\n${shows.join('')}`;
+  for (const c of statedVariants(doc)) {
+    const st = old?.program.statements.find((s) => s.name?.name === c.id && s.value.t === 'call' && s.value.path[0]!.name === 'variant');
+    const before = old?.document.configurations.find((x) => x.id === c.id);
+    put(st, st && before && same(variantMeaning(old!.document, before), variantMeaning(doc, c)) ? null : printVariant(doc, c), true);
+  }
+  const end = src?.end.trim();
+  return end ? `${out}\n${end}\n` : out;
+}
+
+/** A whole history as a program. */
+export function printProgram(doc: ModelDocument): string {
+  return reconcile(null, doc);
+}
+
+export { fmt };

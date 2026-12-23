@@ -1,0 +1,672 @@
+// Sketch blocks of the CAD language (ADR-019): shapes and constraints to sketch entities.
+//
+// A shape with stated places ("rect(center: (0, 0), size: (width, 20 mm))") becomes ordinary points, lines and arcs with the
+// constraints that hold them there, so a person can edit it in the sketcher like any other sketch. A point written with
+// `guess` is free, and only constraints place it. The coordinates stored are the values of the expressions now; the solver
+// recomputes them on every build.
+
+import type { ExtraSketchEntity, Id, PointSel, ScalarInput, SketchConstraint, SketchConstraintKind, SketchEntity } from '../schema/types';
+import { SKETCH_ORIGIN_ID } from '../schema/types';
+import { curvesFromSolved, detectProfiles, ellipsesFromSolved, regionKey, type DetectedRegion, type ProfileAnalysis } from '../sketch/profiles';
+import { textContours } from '../sketch/text-outline';
+import type { SolverEntity } from '../contracts/solver';
+import type { Bound, Compiler, Len } from './compile';
+import { closest, OP_BY_NAME, OPS } from './catalog';
+import type { Statement, Value, SourceSpan } from './syntax';
+
+export interface SketchData {
+  readonly id: Id;
+  readonly entities: SketchEntity[];
+  readonly extra: ExtraSketchEntity[];
+  readonly constraints: SketchConstraint[];
+  /** A shape's name to the curves it made, in order. */
+  readonly groups: Map<string, Id[]>;
+  /** Points and circles placed only by constraints, with where their guess stands in the text. Everything else follows from stated sizes. */
+  readonly guesses: Map<Id, SourceSpan>;
+  onFace: boolean;
+}
+
+const SHAPES = OPS.filter((o) => o.group === 'shape').map((o) => o.name);
+const SKETCH_WORDS = OPS.filter((o) => o.group === 'shape' || o.group === 'constraint').map((o) => o.name);
+
+const isLiteral = (e: Len): boolean => /^-?[\d.]+(e-?\d+)? mm$/.test(e.text);
+export const fmt = (n: number): string => {
+  const v = Number(n.toPrecision(12));
+  return String(Math.abs(v) < 1e-10 ? 0 : v);
+};
+const lit = (n: number): Len => ({ text: `${fmt(n)} mm`, num: n });
+const paren = (e: Len): string => (/^[\w.]+( \w+)?$/.test(e.text) ? e.text : `(${e.text})`);
+
+export function plus(a: Len, b: Len): Len {
+  const num = a.num + b.num;
+  if (isLiteral(a) && isLiteral(b)) return lit(num);
+  if (isLiteral(a) && a.num === 0) return b;
+  if (isLiteral(b) && b.num === 0) return a;
+  if (isLiteral(b) && b.num < 0) return { text: `${a.text} - ${fmt(-b.num)} mm`, num };
+  return { text: `${a.text} + ${b.text}`, num };
+}
+export function minus(a: Len, b: Len): Len {
+  const num = a.num - b.num;
+  if (isLiteral(a) && isLiteral(b)) return lit(num);
+  if (isLiteral(b) && b.num === 0) return a;
+  if (isLiteral(a) && a.num === 0) return { text: `-${paren(b)}`, num };
+  return { text: `${a.text} - ${paren(b)}`, num };
+}
+export function half(a: Len): Len {
+  return isLiteral(a) ? lit(a.num / 2) : { text: `${paren(a)} / 2`, num: a.num / 2 };
+}
+/** `r` times the cosine or sine of an angle written as text. */
+function polar(r: Len, f: 'cos' | 'sin', angle: { text: string; num: number; constant: boolean }): Len {
+  const k = f === 'cos' ? Math.cos(angle.num) : Math.sin(angle.num);
+  if (angle.constant) {
+    if (Math.abs(k) < 1e-12) return lit(0);
+    if (isLiteral(r)) return lit(r.num * k);
+    if (Math.abs(k - 1) < 1e-12) return r;
+    if (Math.abs(k + 1) < 1e-12) return { text: `-${paren(r)}`, num: -r.num };
+  }
+  return { text: `${paren(r)} * ${f}(${angle.text})`, num: r.num * k };
+}
+
+type Spot = readonly [Len, Len];
+
+interface Side {
+  readonly a: { readonly x: number; readonly y: number };
+  readonly b: { readonly x: number; readonly y: number };
+}
+
+/** True when two straight sides meet anywhere but at a shared end. */
+function sidesClash(p: Side, q: Side): boolean {
+  const eps = 1e-6;
+  const dx = p.b.x - p.a.x;
+  const dy = p.b.y - p.a.y;
+  const len = Math.hypot(dx, dy);
+  if (len < eps) return false;
+  // q in the frame of p: u along it, v beside it.
+  const local = (r: { x: number; y: number }) => ({ u: ((r.x - p.a.x) * dx + (r.y - p.a.y) * dy) / len, v: ((r.y - p.a.y) * dx - (r.x - p.a.x) * dy) / len });
+  const c = local(q.a);
+  const d = local(q.b);
+  if (Math.abs(c.v) < eps && Math.abs(d.v) < eps) return Math.min(len, Math.max(c.u, d.u)) - Math.max(0, Math.min(c.u, d.u)) > eps;
+  if (c.v * d.v > 0 && Math.min(Math.abs(c.v), Math.abs(d.v)) > eps) return false;
+  const u = c.u + ((d.u - c.u) * c.v) / (c.v - d.v);
+  if (u < -eps || u > len + eps) return false;
+  const atEndOfP = u < eps || u > len - eps;
+  const atEndOfQ = Math.abs(c.v) < eps || Math.abs(d.v) < eps;
+  return !(atEndOfP && atEndOfQ);
+}
+
+export class SketchBuilder {
+  readonly data: SketchData;
+  private readonly used = new Set<string>();
+  private counter = 0;
+  private readonly at = new Map<Id, { x: number; y: number }>();
+
+  constructor(
+    private readonly c: Compiler,
+    id: Id,
+    onFace: boolean,
+  ) {
+    this.data = { id, entities: [], extra: [], constraints: [], groups: new Map(), guesses: new Map(), onFace };
+  }
+
+  build(block: readonly Statement[]): void {
+    for (const st of block) for (const n of st.name ? [st.name.name] : []) this.declared.add(n);
+    for (const st of block) this.c.guard(() => this.statement(st));
+  }
+
+  private readonly declared = new Set<string>();
+
+  private statement(st: Statement): void {
+    const v = st.value;
+    if (st.kind === 'param') this.c.fail('PARAM_PLACE', 'a param belongs at the top level, not inside a sketch', st.span);
+    if (v.t !== 'call' || v.path.length !== 1) this.c.fail('NOT_A_SHAPE', 'expected a shape or a constraint, such as circle(...) or horizontal(...)', v.span);
+    const op = v.path[0]!.name;
+    const spec = OP_BY_NAME.get(op);
+    if (!spec || (spec.group !== 'shape' && spec.group !== 'constraint')) {
+      const near = spec ? undefined : closest(op, SKETCH_WORDS);
+      this.c.fail('UNKNOWN_SHAPE', spec ? `${op} is a step of its own and cannot be inside a sketch` : `there is no sketch shape or constraint called '${op}'`, v.path[0]!.span, near ? `Did you mean ${near}?` : spec ? 'Move it below the sketch block.' : `Shapes: ${SHAPES.join(', ')}.`);
+    }
+    const name = st.name?.name;
+    if (name !== undefined && (this.used.has(name) || this.data.groups.has(name))) this.c.fail('DUPLICATE_NAME', `'${name}' is already used in this sketch`, st.name!.span);
+    const b = this.c.bind(v, spec);
+    if (spec.group === 'shape') this.shape(op, name ?? this.fresh(op), b);
+    else this.constraint(op, name, b);
+  }
+
+  private fresh(stem: string): string {
+    for (;;) {
+      const n = `${stem}${++this.counter}`;
+      if (!this.used.has(n) && !this.declared.has(n)) return n;
+    }
+  }
+
+  private take(id: Id, span?: SourceSpan): Id {
+    if (this.used.has(id) || id === SKETCH_ORIGIN_ID) this.c.fail('DUPLICATE_NAME', `'${id}' is already used in this sketch`, span ?? this.c.here, 'Give one of the two shapes another name.');
+    this.used.add(id);
+    return id;
+  }
+
+  // ---------- points ----------
+
+  private addPoint(id: Id, x: number, y: number, construction = false): Id {
+    this.take(id);
+    this.data.entities.push({ id, kind: 'point', x, y, ...(construction ? { construction: true } : {}) });
+    this.at.set(id, { x, y });
+    return id;
+  }
+
+  private add(constraint: SketchConstraintKind, id?: string, enabled = true, label?: { dx: number; dy: number }): void {
+    let n = id;
+    for (let i = this.data.constraints.length + 1; n === undefined; i++) {
+      const t = `k${i}`;
+      if (!this.used.has(t) && !this.declared.has(t)) n = t;
+    }
+    this.used.add(n);
+    this.data.constraints.push({ id: n, enabled, constraint, ...(label ? { labelOffset: label } : {}) });
+  }
+
+  private pinned(id: Id, [x, y]: Spot, construction = false): Id {
+    this.addPoint(id, x.num, y.num, construction);
+    this.add({ kind: 'fixed', point: { entity: id, point: 'self' }, at: { x: { expr: x.text }, y: { expr: y.text } } });
+    return id;
+  }
+
+  spot(v: Value): Spot {
+    if (v.t !== 'tuple' || v.items.length !== 2) this.c.fail('EXPECTED_POINT', 'expected a place such as (10 mm, 5 mm)', v.span);
+    return [this.c.length(v.items[0]!), this.c.length(v.items[1]!)];
+  }
+
+  /** The id of a point: an existing one by name, or a new one held at a stated place. */
+  private pointId(v: Value, newId: string): Id {
+    if (v.t === 'tuple') return this.pinned(newId, this.spot(v));
+    const s = this.pointSel(v);
+    if (s.point === 'self') {
+      if (s.entity === SKETCH_ORIGIN_ID) return this.pinned(newId, [lit(0), lit(0)]);
+      return s.entity;
+    }
+    const e = this.data.entities.find((x) => x.id === s.entity)!;
+    if (s.point === 'center' && (e.kind === 'circle' || e.kind === 'arc')) return e.center;
+    if (e.kind === 'line' || e.kind === 'arc') return s.point === 'end' ? e.end : e.start;
+    return this.c.fail('EXPECTED_POINT', 'this names no point', v.span);
+  }
+
+  private pointSel(v: Value): PointSel {
+    if (v.t !== 'ref') this.c.fail('EXPECTED_POINT', 'expected the name of a point, or line.start, line.end, circle.center', v.span);
+    const names = v.path.map((p) => p.name);
+    if (names.length === 1 && names[0] === 'origin' && !this.used.has('origin')) return { entity: SKETCH_ORIGIN_ID, point: 'self' };
+    const id = this.entityId(names[0]!, v.path[0]!.span);
+    const e = this.data.entities.find((x) => x.id === id);
+    if (names.length === 1) {
+      if (e?.kind !== 'point') this.c.fail('EXPECTED_POINT', `'${names[0]}' is a ${e?.kind ?? 'shape'}, not a point`, v.span, e?.kind === 'circle' || e?.kind === 'arc' ? `Write ${names[0]}.center.` : e?.kind === 'line' ? `Write ${names[0]}.start or ${names[0]}.end.` : undefined);
+      return { entity: id, point: 'self' };
+    }
+    const role = names[1] === 'centre' ? 'center' : names[1]!;
+    if (names.length !== 2 || !['start', 'end', 'center', 'self'].includes(role)) this.c.fail('EXPECTED_POINT', `'${names.join('.')}' names no point`, v.span, 'Use .start, .end or .center.');
+    if ((role === 'center' && e?.kind !== 'circle' && e?.kind !== 'arc' && !this.data.extra.some((x) => x.id === id && x.kind === 'ellipse')) || (role !== 'center' && role !== 'self' && e?.kind !== 'line' && e?.kind !== 'arc')) {
+      this.c.fail('EXPECTED_POINT', `'${names[0]}' has no ${role}`, v.span);
+    }
+    return { entity: id, point: role as PointSel['point'] };
+  }
+
+  /** One entity by name. A shape of one curve answers to the shape's name. */
+  private entityId(name: string, span: SourceSpan): Id {
+    if (this.data.entities.some((e) => e.id === name) || this.data.extra.some((e) => e.id === name)) return name;
+    const g = this.data.groups.get(name);
+    if (g?.length === 1) return g[0]!;
+    if (g) this.c.fail('SHAPE_NOT_CURVE', `'${name}' is a shape of ${g.length} curves; name one of them`, span, `Its curves: ${g.join(', ')}.`);
+    const names = [...this.data.entities.map((e) => e.id), ...this.data.groups.keys()];
+    const near = closest(name, names);
+    return this.c.fail('UNKNOWN_NAME', `this sketch has nothing called '${name}' above this line`, span, near ? `Did you mean ${near}?` : undefined);
+  }
+
+  private curve(v: Value, kinds?: readonly string[]): Id {
+    if (v.t !== 'ref') this.c.fail('EXPECTED_CURVE', 'expected the name of a curve of this sketch', v.span);
+    const id = this.entityId(v.path.map((p) => p.name).join('_'), v.span);
+    const kind = (this.data.entities.find((e) => e.id === id) ?? this.data.extra.find((e) => e.id === id))!.kind;
+    const wanted = kinds ?? ['line', 'circle', 'arc', 'spline', 'ellipse', 'projectedEdge'];
+    if (!wanted.includes(kind) && kind !== 'projectedEdge') this.c.fail('WRONG_CURVE', `'${id}' is a ${kind}; this needs a ${wanted.join(' or ')}`, v.span);
+    return id;
+  }
+
+  // ---------- shapes ----------
+
+  private line(id: Id, start: Id, end: Id, construction: boolean): Id {
+    this.take(id);
+    this.data.entities.push({ id, kind: 'line', start, end, ...(construction ? { construction: true } : {}) });
+    return id;
+  }
+  private arc(id: Id, center: Id, start: Id, end: Id, construction: boolean): Id {
+    this.take(id);
+    this.data.entities.push({ id, kind: 'arc', center, start, end, ...(construction ? { construction: true } : {}) });
+    return id;
+  }
+
+  private group(name: string, curves: Id[]): void {
+    this.data.groups.set(name, curves);
+  }
+
+  private shape(op: string, name: string, b: Bound, centre?: Spot): void {
+    const construction = b.flag('construction');
+    const middle = (): Spot => centre ?? this.spot(b.need('center'));
+    switch (op) {
+      case 'point': {
+        const at = b.get('at');
+        const guess = b.get('guess');
+        if (centre) this.pinned(name, centre, construction);
+        else if (at) this.pinned(name, this.spot(at), construction);
+        else if (guess) {
+          const [x, y] = this.spot(guess);
+          this.addPoint(name, x.num, y.num, construction);
+          this.data.guesses.set(name, guess.span);
+        } else this.c.fail('MISSING_SETTING', 'a point needs its place', b.span, 'Write point((10 mm, 5 mm)), or point(guess: (10, 5)) when constraints place it.');
+        return;
+      }
+      case 'line': {
+        const s = this.pointId(b.need('from'), `${name}_p1`);
+        const e = this.pointId(b.need('to'), `${name}_p2`);
+        if (s === e) this.c.fail('ZERO_LENGTH', 'the line starts and ends at one point', b.span);
+        this.group(name, [this.line(name, s, e, construction)]);
+        return;
+      }
+      case 'circle': {
+        const c = centre ? this.pinned(`${name}_c`, centre) : this.pointId(b.need('center'), `${name}_c`);
+        const d = b.get('diameter');
+        const r = b.get('radius');
+        const g = b.get('guess');
+        if ((d ? 1 : 0) + (r ? 1 : 0) + (g ? 1 : 0) !== 1) this.c.fail('MISSING_SETTING', 'a circle needs a diameter or a radius (one of them)', b.span);
+        const size = d ? half(this.c.positive(d, 'the diameter')) : r ? this.c.positive(r, 'the radius') : this.c.length(g!);
+        this.take(name);
+        this.data.entities.push({ id: name, kind: 'circle', center: c, radius: size.num, ...(construction ? { construction: true } : {}) });
+        if (d) this.add({ kind: 'diameter', entity: name, value: this.c.scalar(d, 'length') });
+        else if (r) this.add({ kind: 'radius', entity: name, value: this.c.scalar(r, 'length') });
+        else this.data.guesses.set(name, g!.span);
+        this.group(name, [name]);
+        return;
+      }
+      case 'rect':
+        this.rect(name, b, construction, centre);
+        return;
+      case 'slot': {
+        const [cx, cy] = middle();
+        const [w, h] = this.size(b.need('size'));
+        const flat = w.num >= h.num;
+        const r = half(flat ? h : w);
+        const run = minus(half(flat ? w : h), r);
+        if (!(run.num > 1e-9)) this.c.fail('BAD_SIZE', 'a slot must be longer than it is wide', b.need('size').span, 'Use circle for a round hole.');
+        const P = (along: 1 | -1, side: 1 | -1 | 0): Spot => {
+          const u = along === 1 ? run : minus(lit(0), run);
+          const v = side === 0 ? lit(0) : side === 1 ? r : minus(lit(0), r);
+          return flat ? [plus(cx, u), plus(cy, v)] : [plus(cx, minus(lit(0), v)), plus(cy, u)];
+        };
+        const p = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)].map((q, i) => this.pinned(`${name}_p${i + 1}`, q));
+        const c1 = this.pinned(`${name}_c1`, P(1, 0));
+        const c2 = this.pinned(`${name}_c2`, P(-1, 0));
+        this.group(name, [
+          this.line(`${name}_1`, p[0]!, p[1]!, construction),
+          this.arc(`${name}_2`, c1, p[1]!, p[2]!, construction),
+          this.line(`${name}_3`, p[2]!, p[3]!, construction),
+          this.arc(`${name}_4`, c2, p[3]!, p[0]!, construction),
+        ]);
+        return;
+      }
+      case 'polygon': {
+        const [cx, cy] = middle();
+        const n = this.c.count(b.need('sides'), 3, 200);
+        const across = b.get('across');
+        const dia = b.get('diameter');
+        if (!across === !dia) this.c.fail('MISSING_SETTING', 'a polygon needs across or diameter (one of them)', b.span);
+        const k = Math.cos(Math.PI / n);
+        const base = half(this.c.positive((across ?? dia)!, across ? 'across' : 'the diameter'));
+        const r: Len = across ? (isLiteral(base) ? lit(base.num / k) : { text: `${paren(base)} / cos(${fmt(180 / n)} deg)`, num: base.num / k }) : base;
+        const rot = b.get('rotation');
+        const pts = Array.from({ length: n }, (_, i) => this.around([cx, cy], r, i, n, rot)).map((q, i) => this.pinned(`${name}_p${i + 1}`, q));
+        this.group(name, pts.map((p, i) => this.line(`${name}_${i + 1}`, p, pts[(i + 1) % n]!, construction)));
+        return;
+      }
+      case 'path':
+        this.path(name, b, construction);
+        return;
+      case 'arc': {
+        if (b.get('to') || b.get('through') || b.get('turn')) this.c.fail('BAD_ARC', 'arc(to: ...) belongs inside path(...)', b.span, 'On its own, write arc(center, start, end).');
+        const c = this.pointId(b.need('center'), `${name}_c`);
+        const s = this.pointId(b.need('start'), `${name}_p1`);
+        const e = this.pointId(b.need('end'), `${name}_p2`);
+        this.group(name, [this.arc(name, c, s, e, construction)]);
+        return;
+      }
+      case 'spline': {
+        const pts = b.rest('points').map((v, i) => this.pointId(v, `${name}_p${i + 1}`));
+        if (pts.length < 2) this.c.fail('MISSING_SETTING', 'a spline needs two or more points', b.span);
+        this.take(name);
+        this.data.entities.push({ id: name, kind: 'spline', controlPoints: pts, ...(construction ? { construction: true } : {}) });
+        this.group(name, [name]);
+        return;
+      }
+      case 'ellipse': {
+        const c = this.pointId(b.need('center'), `${name}_c`);
+        const [major, minor] = this.size(b.need('radii'));
+        const rot = b.get('rotation');
+        this.take(name);
+        this.data.extra.push({ id: name, kind: 'ellipse', center: c, majorRadius: major.num, minorRadius: minor.num, rotation: rot ? this.c.angle(rot).num : 0, ...(construction ? { construction: true } : {}) });
+        this.group(name, [name]);
+        return;
+      }
+      case 'text': {
+        const v = b.need('value');
+        const font = b.get('font');
+        const rot = b.get('rotation');
+        const anchor = this.pointId(b.need('at'), `${name}_at`);
+        this.take(name);
+        this.data.extra.push({ id: name, kind: 'text', anchor, value: this.c.string(v), height: this.c.positive(b.need('height'), 'the height').num, font: font ? this.c.string(font) : 'Helvetiker', rotation: rot ? this.c.angle(rot).num : 0 });
+        this.group(name, [name]);
+        return;
+      }
+      case 'use_edge': {
+        const { refs } = this.c.topo(b.need('edge'), 'edge');
+        if (refs.length !== 1) this.c.fail('ONE_EDGE', 'use_edge takes one edge', b.need('edge').span);
+        const start = this.pointId(b.need('start'), `${name}_p1`);
+        const end = this.pointId(b.need('end'), `${name}_p2`);
+        const range = b.get('range');
+        const ends = range?.t === 'tuple' && range.items.length === 2 ? range.items.map((x) => this.c.number(x)) : undefined;
+        this.take(name);
+        this.data.extra.push({ id: name, kind: 'projectedEdge', source: refs[0]!, start, end, ...(ends ? { range: { start: ends[0]!, end: ends[1]! } } : {}), ...(construction ? { construction: true } : {}) });
+        this.group(name, [name]);
+        return;
+      }
+      case 'ring':
+      case 'grid':
+        this.copies(op, name, b);
+        return;
+    }
+  }
+
+  private size(v: Value): readonly [Len, Len] {
+    if (v.t !== 'tuple' || v.items.length !== 2) this.c.fail('EXPECTED_SIZE', 'expected two sizes such as (40 mm, 20 mm)', v.span);
+    return [this.c.positive(v.items[0]!, 'the first size'), this.c.positive(v.items[1]!, 'the second size')];
+  }
+
+  private rect(name: string, b: Bound, construction: boolean, centre?: Spot): void {
+    const sizeValue = b.need('size');
+    const [w, h] = this.size(sizeValue);
+    const corner = b.get('corner');
+    const center = b.get('center');
+    if (!centre && !corner === !center) this.c.fail('MISSING_SETTING', 'a rect needs center or corner (one of them)', b.span);
+    const mid = centre ?? (center ? this.spot(center) : undefined);
+    const [x0, y0]: Spot = mid ? [minus(mid[0], half(w)), minus(mid[1], half(h))] : this.spot(corner!);
+    const rounded = b.get('corner_radius');
+    const names = ['bottom', 'right', 'top', 'left'].map((s) => `${name}_${s}`);
+    if (!rounded) {
+      // One held corner, level sides and two sizes: the form a person would draw, so the sizes stay editable in the sketch.
+      const p = [this.pinned(`${name}_p1`, [x0, y0]), this.addPoint(`${name}_p2`, x0.num + w.num, y0.num), this.addPoint(`${name}_p3`, x0.num + w.num, y0.num + h.num), this.addPoint(`${name}_p4`, x0.num, y0.num + h.num)];
+      const lines = names.map((n, i) => this.line(n, p[i]!, p[(i + 1) % 4]!, construction));
+      this.add({ kind: 'horizontal', line: lines[0]! });
+      this.add({ kind: 'vertical', line: lines[1]! });
+      this.add({ kind: 'horizontal', line: lines[2]! });
+      this.add({ kind: 'vertical', line: lines[3]! });
+      this.add({ kind: 'horizontalDistance', a: { entity: p[0]!, point: 'self' }, b: { entity: p[1]!, point: 'self' }, value: { expr: w.text } });
+      this.add({ kind: 'verticalDistance', a: { entity: p[1]!, point: 'self' }, b: { entity: p[2]!, point: 'self' }, value: { expr: h.text } });
+      this.group(name, lines);
+      return;
+    }
+    const r = this.c.positive(rounded, 'the corner radius');
+    if (2 * r.num >= Math.min(w.num, h.num) - 1e-9) this.c.fail('BAD_SIZE', `the corner radius ${fmt(r.num)} mm is too big for a ${fmt(w.num)} x ${fmt(h.num)} mm rect`, rounded.span, `It must be under ${fmt(Math.min(w.num, h.num) / 2)} mm. For round ends use slot.`);
+    const xs = [x0, plus(x0, r), minus(plus(x0, w), r), plus(x0, w)] as const;
+    const ys = [y0, plus(y0, r), minus(plus(y0, h), r), plus(y0, h)] as const;
+    const P = (i: number, x: number, y: number): Id => this.pinned(`${name}_p${i}`, [xs[x]!, ys[y]!]);
+    const p = [P(1, 1, 0), P(2, 2, 0), P(3, 3, 1), P(4, 3, 2), P(5, 2, 3), P(6, 1, 3), P(7, 0, 2), P(8, 0, 1)];
+    const C = (i: number, x: number, y: number): Id => this.pinned(`${name}_c${i}`, [xs[x]!, ys[y]!]);
+    const c = [C(1, 2, 1), C(2, 2, 2), C(3, 1, 2), C(4, 1, 1)];
+    const out: Id[] = [];
+    for (let i = 0; i < 4; i++) {
+      out.push(this.line(names[i]!, p[2 * i]!, p[2 * i + 1]!, construction));
+      out.push(this.arc(`${name}_corner${i + 1}`, c[i]!, p[2 * i + 1]!, p[(2 * i + 2) % 8]!, construction));
+    }
+    this.group(name, out);
+  }
+
+  private around([cx, cy]: Spot, r: Len, i: number, n: number, start: Value | undefined): Spot {
+    const s = start ? this.c.angle(start) : { text: '0 deg', num: 0, constant: true };
+    const step = (360 * i) / n;
+    const num = s.num + (step * Math.PI) / 180;
+    const text = s.constant ? `${fmt((num * 180) / Math.PI)} deg` : i === 0 ? s.text : `${s.text} + ${fmt(step)} deg`;
+    const ang = { text, num, constant: s.constant };
+    return [plus(cx, polar(r, 'cos', ang)), plus(cy, polar(r, 'sin', ang))];
+  }
+
+  private copies(op: string, name: string, b: Bound): void {
+    const shape = b.need('shape');
+    const kind = shape.t === 'call' && shape.path.length === 1 ? shape.path[0]!.name : '';
+    if (shape.t !== 'call' || !['circle', 'point', 'rect', 'polygon', 'slot'].includes(kind)) this.c.fail('BAD_COPY', 'copies can be made of circle, point, rect, polygon or slot', shape.span);
+    const inner = this.c.bind(shape, OP_BY_NAME.get(kind)!, ['center', 'at']);
+    if (inner.get('center') || inner.get('at') || inner.get('corner') || inner.get('guess')) this.c.fail('BAD_COPY', `leave out the place of the ${kind}: the ${op} places each copy`, shape.span);
+    const [cx, cy] = this.spot(b.need('center'));
+    const spots: Spot[] = [];
+    if (op === 'ring') {
+      const n = this.c.count(b.need('count'), 1, 500);
+      const r = half(this.c.positive(b.need('diameter'), 'the diameter'));
+      for (let i = 0; i < n; i++) spots.push(this.around([cx, cy], r, i, n, b.get('start')));
+    } else {
+      const count = b.need('count');
+      const spacing = b.need('spacing');
+      if (count.t !== 'tuple' || count.items.length !== 2) this.c.fail('EXPECTED_SIZE', 'count is (along x, along y), such as (3, 2)', count.span);
+      const nx = this.c.count(count.items[0]!, 1, 200);
+      const ny = this.c.count(count.items[1]!, 1, 200);
+      const [dx, dy] = this.size(spacing);
+      const times = (d: Len, k: number): Len => (k === 0 ? lit(0) : isLiteral(d) ? lit(d.num * k) : { text: `${paren(d)} * ${k < 0 ? `(${fmt(k)})` : fmt(k)}`, num: d.num * k });
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) spots.push([plus(cx, times(dx, i - (nx - 1) / 2)), plus(cy, times(dy, j - (ny - 1) / 2))]);
+    }
+    const all: Id[] = [];
+    spots.forEach((s, i) => {
+      const n = `${name}_${i + 1}`;
+      this.shape(kind, n, inner, s);
+      all.push(...(this.data.groups.get(n) ?? [n]));
+    });
+    this.group(name, all);
+  }
+
+  private path(name: string, b: Bound, construction: boolean): void {
+    const items = b.rest('points');
+    const closedValue = b.get('closed');
+    const closed = closedValue ? this.c.bool(closedValue) : true;
+    const first = items[0];
+    if (!first || first.t === 'call') this.c.fail('BAD_PATH', 'a path starts with a point (x, y)', first?.span ?? b.span);
+    let n = 0;
+    let c = 0;
+    const p0 = this.pointId(first, `${name}_p${++n}`);
+    let from = p0;
+    const curves: Id[] = [];
+    const next = (): string => `${name}_${curves.length + 1}`;
+    const start = this.at.get(p0)!;
+    const end = (v: Value, isLast: boolean): Id => {
+      // A last point on top of the first closes the path; it is not a new corner.
+      if (closed && isLast && v.t === 'tuple') {
+        const [x, y] = this.spot(v);
+        if (Math.hypot(x.num - start.x, y.num - start.y) < 1e-6) return p0;
+      }
+      return this.pointId(v, `${name}_p${++n}`);
+    };
+    items.slice(1).forEach((item, i) => {
+      const last = i === items.length - 2;
+      if (item.t !== 'call') {
+        const to = end(item, last);
+        if (to === from) this.c.fail('ZERO_LENGTH', 'two points of the path in a row are the same', item.span);
+        curves.push(this.line(next(), from, to, construction));
+        from = to;
+        return;
+      }
+      if (item.path[0]!.name !== 'arc') this.c.fail('BAD_PATH', 'a path is made of points (x, y) and arc(...)', item.span);
+      const arc = this.c.bind(item, OP_BY_NAME.get('arc')!, ['center', 'start', 'end']);
+      const to = end(arc.need('to'), last);
+      const A = this.at.get(from)!;
+      const B = this.at.get(to)!;
+      const centre = arc.get('center');
+      const through = arc.get('through');
+      if (!centre === !through) this.c.fail('BAD_ARC', 'an arc in a path needs center or through (one of them)', item.span);
+      let ccw = true;
+      let cid: Id;
+      if (centre) {
+        const turn = arc.get('turn');
+        ccw = !turn || this.c.word(turn, ['ccw', 'cw']) === 'ccw';
+        cid = this.pointId(centre, `${name}_c${++c}`);
+        const C = this.at.get(cid)!;
+        const r1 = Math.hypot(A.x - C.x, A.y - C.y);
+        const r2 = Math.hypot(B.x - C.x, B.y - C.y);
+        if (Math.abs(r1 - r2) > 1e-6) this.c.fail('BAD_ARC', `the center is ${fmt(Number(r1.toFixed(4)))} mm from the start of the arc and ${fmt(Number(r2.toFixed(4)))} mm from its end; the two must be equal`, item.span, 'Move the center, or use through: with a point on the arc.');
+      } else {
+        const [tx, ty] = this.spot(through!);
+        const d = 2 * (A.x * (ty.num - B.y) + tx.num * (B.y - A.y) + B.x * (A.y - ty.num));
+        if (Math.abs(d) < 1e-9) this.c.fail('BAD_ARC', 'the three points of the arc are on one line', item.span);
+        const q = (p: { x: number; y: number }): number => p.x * p.x + p.y * p.y;
+        const T = { x: tx.num, y: ty.num };
+        const C = { x: (q(A) * (T.y - B.y) + q(T) * (B.y - A.y) + q(B) * (A.y - T.y)) / d, y: (q(A) * (B.x - T.x) + q(T) * (A.x - B.x) + q(B) * (T.x - A.x)) / d };
+        ccw = (T.x - A.x) * (B.y - A.y) - (T.y - A.y) * (B.x - A.x) > 0;
+        cid = this.addPoint(`${name}_c${++c}`, C.x, C.y);
+        const t = this.pinned(`${name}_t${c}`, [tx, ty], true);
+        const id = next();
+        curves.push(this.arc(id, cid, ccw ? from : to, ccw ? to : from, construction));
+        this.add({ kind: 'pointOnCurve', point: { entity: t, point: 'self' }, curve: id });
+        from = to;
+        return;
+      }
+      curves.push(this.arc(next(), cid, ccw ? from : to, ccw ? to : from, construction));
+      from = to;
+    });
+    if (closed && from !== p0) curves.push(this.line(next(), from, p0, construction));
+    if (curves.length === 0) this.c.fail('BAD_PATH', 'a path needs two or more points', b.span);
+    this.checkCrossing(name, curves, b);
+    this.group(name, curves);
+  }
+
+  /** A path that runs back over itself or crosses itself makes regions nobody asked for. It is built, with a warning. */
+  private checkCrossing(name: string, curves: readonly Id[], b: Bound): void {
+    const sides = curves.flatMap((id) => {
+      const e = this.data.entities.find((x) => x.id === id);
+      return e?.kind === 'line' ? [{ id, a: this.at.get(e.start)!, b: this.at.get(e.end)! }] : [];
+    });
+    for (let i = 0; i < sides.length; i++) {
+      for (let j = i + 1; j < sides.length; j++) {
+        if (!sidesClash(sides[i]!, sides[j]!)) continue;
+        this.c.warn('PATH_CROSSES', `sides '${sides[i]!.id}' and '${sides[j]!.id}' of the path '${name}' cross or lie on top of each other, so the outline is not one simple loop`, b.span, 'Go once around the outside of the shape, from corner to corner, without going back over a side.');
+        return;
+      }
+    }
+  }
+
+  // ---------- constraints ----------
+
+  private constraint(op: string, id: string | undefined, b: Bound): void {
+    const label = b.get('label');
+    const off = label?.t === 'tuple' && label.items.length === 2 ? { dx: this.c.number(label.items[0]!), dy: this.c.number(label.items[1]!) } : undefined;
+    const done = (k: SketchConstraintKind): void => this.add(k, id !== undefined ? this.checked(id) : undefined, !b.flag('reference'), off);
+    const len = (n: string): ScalarInput => this.c.scalar(b.need(n), 'length');
+    switch (op) {
+      case 'horizontal':
+      case 'vertical':
+        return done({ kind: op, line: this.curve(b.need('line'), ['line']) });
+      case 'parallel':
+      case 'perpendicular':
+      case 'collinear':
+        return done({ kind: op, a: this.curve(b.need('a'), ['line']), b: this.curve(b.need('b'), ['line']) });
+      case 'tangent':
+      case 'equal':
+        return done({ kind: op, a: this.curve(b.need('a')), b: this.curve(b.need('b')) });
+      case 'concentric':
+        return done({ kind: op, a: this.curve(b.need('a'), ['circle', 'arc']), b: this.curve(b.need('b'), ['circle', 'arc']) });
+      case 'coincident':
+        return done({ kind: op, a: this.pointSel(b.need('a')), b: this.pointSel(b.need('b')) });
+      case 'midpoint':
+        return done({ kind: op, point: this.pointSel(b.need('point')), line: this.curve(b.need('line'), ['line']) });
+      case 'symmetric': {
+        const about = b.need('about');
+        return done({ kind: op, a: this.pointSel(b.need('a')), b: this.pointSel(b.need('b')), about: this.isCurve(about) ? this.curve(about, ['line']) : this.pointSel(about) });
+      }
+      case 'on_curve':
+        return done({ kind: 'pointOnCurve', point: this.pointSel(b.need('point')), curve: this.curve(b.need('curve')) });
+      case 'fixed': {
+        const at = b.get('at');
+        const point = this.pointSel(b.need('point'));
+        if (!at) return done({ kind: 'fixed', point });
+        const [x, y] = this.spot(at);
+        return done({ kind: 'fixed', point, at: { x: { expr: x.text }, y: { expr: y.text } } });
+      }
+      case 'distance': {
+        const av = b.need('a');
+        const bv = b.need('b');
+        const value = len('value');
+        if (this.isCurve(av) && this.isCurve(bv)) return done({ kind: 'distanceBetweenLines', a: this.curve(av, ['line']), b: this.curve(bv, ['line']), value });
+        if (this.isCurve(bv)) return done({ kind: 'distanceToLine', a: this.pointSel(av), line: this.curve(bv, ['line']), value });
+        if (this.isCurve(av)) return done({ kind: 'distanceToLine', a: this.pointSel(bv), line: this.curve(av, ['line']), value });
+        return done({ kind: 'distance', a: this.pointSel(av), b: this.pointSel(bv), value });
+      }
+      case 'distance_x':
+      case 'distance_y':
+        return done({ kind: op === 'distance_x' ? 'horizontalDistance' : 'verticalDistance', a: this.pointSel(b.need('a')), b: this.pointSel(b.need('b')), value: len('value') });
+      case 'angle':
+        return done({ kind: 'angle', a: this.curve(b.need('a'), ['line']), b: this.curve(b.need('b'), ['line']), value: this.c.scalar(b.need('value'), 'angle') });
+      case 'radius':
+      case 'diameter':
+        return done({ kind: op, entity: this.curve(b.need('curve'), ['circle', 'arc']), value: len('value') });
+      case 'offset':
+        return done({
+          kind: 'offset',
+          pairs: b.rest('pairs').map((p) => {
+            if (p.t !== 'list' || p.items.length !== 3) return this.c.fail('BAD_PAIR', 'each pair is [original, copy, side]', p.span);
+            return { original: this.curve(p.items[0]!), copy: this.curve(p.items[1]!), side: this.c.number(p.items[2]!) < 0 ? -1 : 1 };
+          }),
+          value: len('distance'),
+        });
+    }
+  }
+
+  private checked(id: string): string {
+    if (this.used.has(id)) this.c.fail('DUPLICATE_NAME', `'${id}' is already used in this sketch`, this.c.here);
+    return id;
+  }
+
+  private isCurve(v: Value): boolean {
+    if (v.t !== 'ref' || v.path.length !== 1) return false;
+    const id = v.path[0]!.name;
+    return this.data.entities.some((e) => e.id === id && e.kind !== 'point') || this.data.groups.has(id);
+  }
+}
+
+// ---------- profiles ----------
+
+/** The closed regions of a sketch as it is stored now. Null when its curves cannot be read. */
+export function regionsOf(s: { readonly entities: readonly SketchEntity[]; readonly extraEntities?: readonly ExtraSketchEntity[] }): ProfileAnalysis | null {
+  const points: Record<string, { x: number; y: number }> = {};
+  const radii: Record<string, number> = {};
+  const extra = s.extraEntities ?? [];
+  for (const e of s.entities) if (e.kind === 'point') points[e.id] = { x: e.x, y: e.y };
+  for (const e of s.entities) {
+    if (e.kind === 'circle') radii[e.id] = e.radius;
+    if (e.kind === 'arc' && points[e.center] && points[e.start]) radii[e.id] = Math.hypot(points[e.start]!.x - points[e.center]!.x, points[e.start]!.y - points[e.center]!.y);
+  }
+  const ellipses: Record<string, { majorRadius: number; minorRadius: number; rotation: number }> = {};
+  const solver: SolverEntity[] = [...(s.entities as readonly SolverEntity[])];
+  for (const e of extra) {
+    if (e.kind === 'ellipse') {
+      ellipses[e.id] = { majorRadius: e.majorRadius, minorRadius: e.minorRadius, rotation: e.rotation };
+      solver.push(e);
+    } else if (e.kind === 'projectedEdge') solver.push({ id: e.id, kind: 'line', start: e.start, end: e.end, ...(e.construction ? { construction: true } : {}) });
+  }
+  try {
+    const texts = extra.flatMap((e) => (e.kind === 'text' && points[e.anchor] ? textContours(e.value, e.height, e.font, e.rotation, points[e.anchor]!).map((p, i) => ({ id: `${e.id}:outline:${i}`, shape: { kind: 'spline' as const, points: p } })) : []));
+    return detectProfiles([...curvesFromSolved(solver, points, radii), ...texts], ellipsesFromSolved(solver, points, ellipses));
+  } catch {
+    return null;
+  }
+}
+
+/** The regions a sketch means when no region is named: its material. A shape inside a shape is a hole, and one inside a hole is material again. */
+export function materialRegions(regions: readonly DetectedRegion[]): DetectedRegion[] {
+  const loop = (ids: readonly string[]): string => [...ids].sort().join(',');
+  const parent = new Map<string, DetectedRegion>();
+  for (const r of regions) for (const h of r.holes) parent.set(loop(h.entities), r);
+  const depth = (r: DetectedRegion, seen = 0): number => {
+    const p = parent.get(loop(r.outer.entities));
+    return p && p !== r && seen < 100 ? 1 + depth(p, seen + 1) : 0;
+  };
+  return regions.filter((r) => depth(r) % 2 === 0);
+}
+
+export const keyOfRegion = (r: { readonly outer: readonly string[]; readonly holes: readonly (readonly string[])[] }): string => regionKey(r.outer, r.holes);

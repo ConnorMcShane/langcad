@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { isKernelFailure, type PlaneFrame, type ProfileRegion, type ShapeToken } from '@cad/document';
 import { createInProcessClient, type InProcessClient } from '@cad/kernel/testing';
-import { KernelGeometry, profileOf } from './kernel-adapter';
+import { KernelGeometry, profileOf } from '@cad/engine';
 
 let live: InProcessClient | null = null;
 let kernel: KernelGeometry;

@@ -705,3 +705,55 @@
   gap: 4px;
   justify-items: start;
 }
+
+/* What the assistant did for a reply */
+.assistant-steps {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-input);
+  font-size: var(--fs-sm);
+}
+.assistant-steps ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.assistant-steps li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.assistant-step-mark {
+  width: 10px;
+  color: var(--accent);
+  text-align: center;
+}
+.assistant-steps li.is-problem .assistant-step-mark {
+  color: var(--selection-amber);
+}
+.assistant-step-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.assistant-step-link:hover,
+.assistant-step-link[aria-pressed='true'] {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.assistant-step-detail {
+  color: var(--text-3);
+}
+.assistant-steps img {
+  width: 100%;
+  border-radius: var(--radius);
+}

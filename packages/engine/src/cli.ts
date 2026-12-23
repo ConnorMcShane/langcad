@@ -1,0 +1,43 @@
+// The CAD language on the command line, so any agent with a shell can use the whole loop:
+//   npm run cad -- part.cad                         compile, build and report
+//   npm run cad -- part.cad --render part.png       and draw it
+//   npm run cad -- part.cad --render cut.png --views front,iso --section Y=0
+//   npm run cad -- --skill                          print the language guide
+// It exits with 1 when the part did not build.
+
+import { readFileSync, writeFileSync } from 'node:fs';
+import { languageSkill } from '@cad/document';
+import { buildProgram } from './build';
+import { createHeadlessEngine } from './headless';
+import { formatReport } from './report';
+import { renderPng, type RenderOptions, type ViewName } from './render';
+
+const args = process.argv.slice(2);
+const option = (name: string): string | undefined => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+
+if (args.includes('--skill')) {
+  console.log(languageSkill());
+} else {
+  const file = args[0];
+  if (!file || file.startsWith('--')) {
+    console.error('Usage: npm run cad -- part.cad [--render out.png] [--views iso,front] [--section Y=0]');
+    process.exit(2);
+  }
+  const source = readFileSync(file, 'utf8');
+  const engine = createHeadlessEngine();
+  const built = await buildProgram(engine, source);
+  console.log(formatReport(source, built.report));
+  const out = option('render');
+  if (out) {
+    const section = /^([XYZ])=(-?[\d.]+)$/.exec(option('section') ?? '');
+    const options: RenderOptions = { ...(option('views') ? { views: option('views')!.split(',') as ViewName[] } : {}), ...(section ? { section: { axis: section[1] as 'X', at: Number(section[2]) } } : {}) };
+    const png = await renderPng([...built.meshes.values()], options);
+    if (png) writeFileSync(out, png);
+    console.log(png ? `\nPicture: ${out}` : '\nNothing to draw.');
+  }
+  await engine.dispose();
+  process.exit(built.report.ok ? 0 : 1);
+}

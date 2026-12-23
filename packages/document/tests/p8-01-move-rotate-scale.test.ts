@@ -2,6 +2,7 @@
 // hand calculation. The base is the sample block f2: 40 x 20 x 10 mm, corner at the origin, volume 8000 mm^3, 6 faces, 12 edges.
 // Body f5 is 30 x 15 x 12 mm, volume 5400 mm^3, at the origin too.
 // Scale is uniform about the model origin: a factor k multiplies lengths by k and volume by k cubed (a factor of 2 gives 8x).
+import { modelMeaning } from '../src/testing/same-model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator, type RegenResult } from '../src/regen';
 import { FakeKernel } from '../src/testing/fake-kernel';
@@ -346,7 +347,7 @@ describe('the steps on the real kernel: free memory and a file that reloads', ()
     const doc = withSteps(move(1, 'f2', '10 mm', '0 mm', '0 mm'), rotate(2, 'f5', Z, '90 deg', true));
     const text = serializeProject(doc, STAMP);
     const back = parseProject(text).document;
-    expect(back).toEqual(doc);
+    expect(modelMeaning(back)).toEqual(modelMeaning(doc));
     expect(serializeProject(back, STAMP)).toBe(text);
 
     const first = await regenerate(doc);

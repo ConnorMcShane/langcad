@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { isSketchSolverFailure, isSketchUnsupported, type SolveRequest, type SolverConstraintKind, type SolverEntity, type SolverConstraint } from '@cad/document';
 import { SolverFailure, createInProcessSolverEndpoint, createSolverClient, type MessageEndpoint, type SolverClient } from '@cad/solver';
-import { SketchSolverAdapter } from './sketch-solver-adapter';
+import { SketchSolverAdapter } from '@cad/engine';
 
 const A = { entity: 'p1', point: 'self' } as const;
 const B = { entity: 'p2', point: 'self' } as const;

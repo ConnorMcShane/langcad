@@ -1,0 +1,278 @@
+// The model's side of the design loop (ADR-019): the tools a language model gets, and what they answer. The model writes and edits
+// program text; every write is compiled, built and measured, and the answer is the report and a picture. Nothing here knows which
+// provider or model is asking, and nothing the model sends is ever run: a program is data that the compiler reads.
+//
+// A draft never touches the open model. The caller takes the last good draft when the model has finished.
+
+import type { JsonValue, ToolDef, ToolResultPart } from '@cad/ai';
+import { languageReference, languageSkill } from '@cad/document';
+import type { Built } from './build';
+import { renderPng, type RenderOptions, type ViewName } from './render';
+import { formatReport } from './report';
+
+export interface WorkbenchOptions {
+  readonly build: (source: string) => Promise<Built>;
+  /** The program of the open model, read when a task starts. */
+  readonly source: () => string;
+  /** Builds one task may use before it must stop. */
+  readonly maxBuilds?: number;
+}
+
+export interface ToolAnswer {
+  readonly ok: boolean;
+  readonly content: ToolResultPart[];
+}
+
+export interface Draft {
+  readonly source: string;
+  readonly ok: boolean;
+}
+
+export const MAX_BUILDS = 14;
+/** The same errors this many times in a row: the model is stuck, and another try costs more than it brings. */
+const STUCK_AFTER = 4;
+
+const VIEW_NAMES: readonly ViewName[] = ['iso', 'back', 'below', 'front', 'right', 'left', 'top', 'bottom'];
+
+const TOOLS: readonly ToolDef[] = [
+  {
+    name: 'read_model',
+    description: 'The program of the current model, with its report (errors, sizes, holes, printing checks) and a picture. Read it before you change an existing part or answer a question about it.',
+    inputSchema: { type: 'object', properties: {}, required: [], additionalProperties: false },
+  },
+  {
+    name: 'write_model',
+    description: 'Writes the whole program of the part and builds it. Use it for a new part. The answer is the report, and a picture when something was built.',
+    inputSchema: { type: 'object', properties: { program: { type: 'string', description: 'the complete program in the CAD language' } }, required: ['program'], additionalProperties: false },
+  },
+  {
+    name: 'edit_model',
+    description: 'Changes parts of the current program and builds it. Use it to fix errors and to change an existing part: everything you do not name stays as it is. Each find text must occur exactly once.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        edits: {
+          type: 'array',
+          items: { type: 'object', properties: { find: { type: 'string', description: 'text that is in the program now' }, replace: { type: 'string', description: 'the text to put there; empty removes it' } }, required: ['find', 'replace'], additionalProperties: false },
+        },
+      },
+      required: ['edits'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'view_model',
+    description: `Draws the current part again from chosen sides, or cut open. views is a comma-separated list of ${VIEW_NAMES.join(', ')}. section cuts the part, such as Y=0.`,
+    inputSchema: { type: 'object', properties: { views: { type: 'string' }, section: { type: 'string' } }, required: [], additionalProperties: false },
+  },
+  {
+    name: 'language_reference',
+    description: 'Every step, shape and setting of the CAD language, in full. Name one, such as loft, to read only that.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: [], additionalProperties: false },
+  },
+];
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+const text = (t: string): ToolResultPart => ({ type: 'text', text: t });
+const refuse = (t: string): ToolAnswer => ({ ok: false, content: [text(t)] });
+const field = (input: JsonValue, name: string): JsonValue | undefined => (typeof input === 'object' && input !== null && !Array.isArray(input) ? input[name] : undefined);
+
+export class CadWorkbench {
+  private source: string;
+  private built: Built | null = null;
+  private changed = false;
+  private good: string | null = null;
+  private builds = 0;
+  private lastErrors = '';
+  private repeats = 0;
+  private stop: string | null = null;
+
+  constructor(private readonly options: WorkbenchOptions) {
+    this.source = options.source();
+  }
+
+  static tools(): readonly ToolDef[] {
+    return TOOLS;
+  }
+
+  /** The last program the model wrote, or null when it wrote none. */
+  get draft(): Draft | null {
+    return this.changed ? { source: this.source, ok: this.built?.report.ok ?? false } : null;
+  }
+
+  /** The last program that built without errors, or null. */
+  get lastGood(): string | null {
+    return this.good;
+  }
+
+  /**
+   * What to answer when a model wants to finish while its last build has errors, or null when it may finish. The compiler and the
+   * kernel decide whether a part is right, never the model.
+   */
+  get unfinished(): string | null {
+    if (this.stop !== null || !this.changed || this.built === null || this.built.report.ok) return null;
+    return `The part is not finished. Your last build has errors, so nothing was given to the user. Correct them with edit_model, and change only the lines that need it.\n\n${formatReport(this.source, this.built.report)}`;
+  }
+
+  /** Why the task must end now, or null. The model has been told so in its last answer. */
+  get stopped(): string | null {
+    return this.stop;
+  }
+
+  get buildCount(): number {
+    return this.builds;
+  }
+
+  async run(name: string, input: JsonValue, images: boolean): Promise<ToolAnswer> {
+    switch (name) {
+      case 'read_model': {
+        if (this.source.trim() === '') return { ok: true, content: [text('The model is empty.')] };
+        this.built ??= await this.options.build(this.source);
+        const lines = this.source.trimEnd().split('\n');
+        return { ok: true, content: [text(`PROGRAM (${lines.length} lines)\n${this.source.trimEnd()}\n\n${formatReport(this.source, this.built.report)}`), ...(await this.picture(this.built, images))] };
+      }
+      case 'write_model': {
+        const program = field(input, 'program');
+        if (typeof program !== 'string' || program.trim() === '') return refuse('write_model needs the whole program as text.');
+        return this.build(unfence(program), images);
+      }
+      case 'edit_model': {
+        const edits = field(input, 'edits');
+        if (!Array.isArray(edits) || edits.length === 0) return refuse('edit_model needs one or more edits, each with find and replace.');
+        let next = this.source;
+        for (const [i, e] of edits.entries()) {
+          const find = field(e, 'find');
+          const replace = field(e, 'replace');
+          if (typeof find !== 'string' || typeof replace !== 'string' || find === '') return refuse(`Edit ${i + 1} needs find and replace. Nothing was changed.`);
+          const places = occurrences(next, find);
+          const count = places.length;
+          if (count !== 1) return refuse(`Edit ${i + 1}: the text to find ${count === 0 ? 'is not in the program' : `occurs ${count} times; add the text around it`}. Nothing was changed.\n\nThe program now:\n${this.source.trimEnd()}`);
+          const [from, to] = places[0]!;
+          next = next.slice(0, from) + replace + next.slice(to);
+        }
+        if (next === this.source) return refuse('These edits change nothing.');
+        return this.build(next, images);
+      }
+      case 'view_model': {
+        if (!images) return refuse('This model cannot read pictures. Use the sizes in the report.');
+        const options: { views?: ViewName[]; section?: NonNullable<RenderOptions['section']> } = {};
+        const views = field(input, 'views');
+        if (typeof views === 'string' && views.trim() !== '') {
+          const list = views.split(',').map((v) => v.trim().toLowerCase());
+          const bad = list.find((v) => !VIEW_NAMES.includes(v as ViewName));
+          if (bad !== undefined) return refuse(`There is no view '${bad}'. Views: ${VIEW_NAMES.join(', ')}.`);
+          options.views = list as ViewName[];
+        }
+        const section = field(input, 'section');
+        if (typeof section === 'string' && section.trim() !== '') {
+          const m = /^([XYZ])\s*=\s*(-?[\d.]+)(\s*mm)?$/i.exec(section.trim());
+          if (!m) return refuse('section is an axis and a place, such as Y=0.');
+          options.section = { axis: m[1]!.toUpperCase() as 'X', at: Number(m[2]) };
+        }
+        this.built ??= await this.options.build(this.source);
+        const picture = await this.picture(this.built, true, options);
+        return picture.length > 0 ? { ok: true, content: picture } : refuse('There is no body to draw.');
+      }
+      case 'language_reference': {
+        const one = field(input, 'name');
+        return { ok: true, content: [text(languageReference(typeof one === 'string' && one !== '' ? { only: one } : {}))] };
+      }
+      default:
+        return refuse(`There is no tool '${name}'. Tools: ${TOOLS.map((t) => t.name).join(', ')}.`);
+    }
+  }
+
+  private async build(source: string, images: boolean): Promise<ToolAnswer> {
+    const limit = this.options.maxBuilds ?? MAX_BUILDS;
+    if (this.builds >= limit) return refuse(`This task has used its ${limit} builds. Stop, and tell the user what works and what is still open.`);
+    this.builds++;
+    this.source = source;
+    this.changed = true;
+    this.built = null;
+    const built = await this.options.build(source);
+    this.built = built;
+    if (built.report.ok) this.good = source;
+    const errors = built.report.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.code} ${d.message}`).join('\n');
+    this.repeats = errors !== '' && errors === this.lastErrors ? this.repeats + 1 : 0;
+    this.lastErrors = errors;
+    let end = '';
+    if (this.repeats + 1 >= STUCK_AFTER) {
+      this.stop = 'the same errors came back several times';
+      end = '\n\nThe same errors came back several times. Stop here, and tell the user what works and what does not.';
+    } else if (this.repeats > 0) end = '\n\nThese are the same errors as before. Try another way to make this feature.';
+    else if (this.builds >= limit) {
+      this.stop = 'it used all its builds';
+      end = '\n\nThis was the last build of this task. Tell the user what works and what is still open.';
+    } else if (!built.report.ok) end = '\n\nCorrect these lines with edit_model. Leave the rest of the program as it is.';
+    else if (built.report.diagnostics.length > 0) end = '\n\nIt built, with warnings. Settle them first, then compare the part with every point of the request.';
+    else end = '\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.';
+    return { ok: built.report.ok, content: [text(`Build ${this.builds} of ${limit}. ${formatReport(source, built.report)}${end}`), ...(await this.picture(built, images))] };
+  }
+
+  private async picture(built: Built, images: boolean, options: RenderOptions = {}): Promise<ToolResultPart[]> {
+    if (!images || built.meshes.size === 0) return [];
+    const png = await renderPng([...built.meshes.values()], options);
+    return png ? [{ type: 'image', source: { kind: 'base64', mediaType: 'image/png', data: toBase64(png) } }] : [];
+  }
+}
+
+/** Where a text stands in the program. When it is nowhere exactly, differences in spaces and line ends are allowed. */
+function occurrences(program: string, find: string): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = program.indexOf(find); i >= 0; i = program.indexOf(find, i + find.length)) out.push([i, i + find.length]);
+  if (out.length > 0) return out;
+  const words = find.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (words.join('') === '') return out;
+  for (const m of program.matchAll(new RegExp(words.join('\\s+'), 'g'))) out.push([m.index, m.index + m[0].length]);
+  return out;
+}
+
+/** A program sent inside a markdown fence is still the program. */
+function unfence(program: string): string {
+  const m = /^\s*```[^\n]*\n([\s\S]*?)\n?```\s*$/.exec(program);
+  return `${(m ? m[1]! : program).trimEnd()}\n`;
+}
+
+/** What a model is told before it designs. `brief` is for a small context: the guide with a short list of the language. */
+export function designInstructions(options: { readonly brief?: boolean } = {}): string {
+  return `You design and change parametric CAD parts for the user, by writing programs in the CAD language below. Use the tools: write_model for a new part, read_model and then edit_model for an existing one. Every write is built and measured at once.
+
+- Build before you answer. Never say a part is made or changed unless the last build had no errors.
+- When a picture or drawing comes with the request, read every dimension on it first, and compare the built part with it view by view.
+- When a size is missing, choose a sensible one, make it a param, and say so. Ask only when a wrong guess would make the part useless.
+- For a question that needs no change, answer it, with read_model when it is about the current part.
+- The app gives your last good program to the user as one change they can undo. End with a few plain sentences: what the part is, its main params, and what you could not confirm. Do not repeat the program.
+
+${languageSkill(options)}`;
+}
+
+/**
+ * Shortens a long task before it is sent again: only the newest picture, and only the newest two programs and reports in full. The
+ * older ones were replaced by later builds, so they only cost context.
+ */
+export function trimTask<M extends { readonly role: string; readonly content: readonly unknown[] }>(messages: readonly M[], from: number, keep = 2): M[] {
+  const results = messages.flatMap((m, i) => (i >= from && m.role === 'tool' ? [i] : []));
+  const full = new Set(results.slice(-keep));
+  const newest = results.at(-1);
+  return messages.map((m, i) => {
+    if (i < from) return m;
+    if (m.role === 'tool' && i !== newest) {
+      const content = (m.content as { type: string; content?: ToolResultPart[] }[]).map((p) => {
+        if (p.type !== 'tool_result' || !p.content) return p;
+        const parts = p.content.filter((x) => x.type === 'text').map((x) => (full.has(i) || x.type !== 'text' || x.text.length < 400 ? x : text(`${x.text.slice(0, 300)}\n... (replaced by a later build)`)));
+        return { ...p, content: parts.length > 0 ? parts : [text('(picture of an earlier build)')] };
+      });
+      return { ...m, content } as M;
+    }
+    if (m.role === 'assistant' && !full.has(i + 1)) {
+      const content = (m.content as { type: string; name?: string; input?: JsonValue }[]).map((p) => (p.type === 'tool_call' && p.name === 'write_model' ? { ...p, input: { program: '# replaced by a later version' } } : p));
+      return { ...m, content } as M;
+    }
+    return m;
+  });
+}

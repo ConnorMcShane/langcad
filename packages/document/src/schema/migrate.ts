@@ -115,7 +115,8 @@ const KNOWN_KINDS: ReadonlySet<string> = new Set([
   ...NEW_KINDS,
 ]);
 
-function wrapUnknownKind(f: unknown): Feature {
+/** Keeps a feature of a kind this build does not know as it is, marked unknown. */
+export function wrapUnknownKind(f: unknown): Feature {
   if (!isRecord(f)) throw new SchemaError('INVALID_DOCUMENT', 'a feature entry is not an object');
   const kind = String(f.kind);
   if (KNOWN_KINDS.has(kind)) return f as unknown as Feature;

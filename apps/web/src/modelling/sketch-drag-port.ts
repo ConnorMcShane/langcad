@@ -2,7 +2,7 @@
 // solves (offsets expanded, sizes read from the parameters), and the moves run on the solver's drag session.
 import { sketchSolveRequest, type ModelDocument, type SketchFeature, type SolveRequest } from '@cad/document';
 import type { DragBeginResult, DragFrame, DragHandle, DragMoveResult } from '@cad/solver';
-import type { SketchDragSolver } from './sketch-solver-adapter';
+import type { SketchDragSolver } from '@cad/engine';
 
 export interface SketchDragPort {
   /** The solver's request for a sketch as the document would solve it. Throws with the reason when a size cannot be read. */

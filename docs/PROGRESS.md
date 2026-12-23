@@ -1,8 +1,33 @@
 # Progress
 
-Maintained by the orchestrator. Update it after every launch, report and merge, so that a new session can resume from here.
+What a new session needs to resume. The plan is `PLAN.md`, the decisions are `DECISIONS.md`.
 
-## Current handoff (2026-12-21, 17:26)
+## Now (2026-12-23)
+
+**The rebuild (ADR-019).** The model is a program in the CAD language, and that text is the only source. Read `CAD_LANGUAGE.md` first, then `ARCHITECTURE.md`.
+
+| Piece | Where |
+|---|---|
+| Parser, compiler, writer back to text, guide for models | `packages/document/src/lang` |
+| Text and undo in the store; file format 3 | `packages/document/src/store/document-store.ts`, `src/persistence/envelope.ts` |
+| Build, report, pictures, tools for a model, command line | `packages/engine` (examples in `examples/*.cad`) |
+| Program pane | `apps/web/src/program` |
+| Assistant loop | `apps/web/src/assistant/store/conversation-store.ts` (`runTurn`, `deliver`), `assistant/cad` |
+| Draft builds in their own workers | `buildDraft` in `apps/web/src/modelling/runtime.ts` |
+
+**Known limits**
+
+- After a reload, a face or edge is found by its name only. The measurements that help to find a renamed one live for a session.
+- Cloud models are not tested with a real key. The user adds keys.
+- The guide is about 6,500 tokens. Local models get a short form with a tool for the details.
+
+The state before the rebuild is the git tag `pre-language-rebuild`.
+
+## Older notes
+
+Everything below was written before the rebuild. Where it speaks of the IR, `inspect_model` or `CadToolBridge`, it no longer applies.
+
+### Handoff (2026-12-21, 17:26)
 
 This snapshot supersedes the older dated notes and mission table below, which were not refreshed as later work landed. The current-state audit is in `docs/architecture/AI_CAD_CURRENT_STATE_AUDIT.md`; the v1 language/executor contract and prototype notes are in `docs/architecture/CAD_GEOMETRY_IR_V1_DRAFT.md`. User direction: a bidirectional, application-independent geometry-operation graph is the canonical persisted model; it is geometry-first/kernel-facing, not raw OCCT and not an app feature-tree mirror. Create/inspect/edit/manual UI changes should use the same graph. The model should inspect draft renders and structured measurements and revise before confirmation. The existing native document remains authoritative until migration is proven.
 

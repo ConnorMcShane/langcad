@@ -13,7 +13,7 @@
 //   - Opening lists every unsaved copy that differs from the saved file, newest first.
 //   - ready() and read-only opens delete nothing that could be the only copy of some work.
 
-import { serializeProject, serializeProjectFile, withIrHistory, importSourceHashes, MAX_EXPORT_BLOB_BYTES, sha256HexBytes, type ExportBlob, type ModelDocument, DOCUMENT_FORMAT, SCHEMA_VERSION, sha256Hex, type ProjectStore, type ProjectSummary } from '@cad/document';
+import { serializeProject, serializeProjectFile, importSourceHashes, MAX_EXPORT_BLOB_BYTES, sha256HexBytes, type ExportBlob, type ModelDocument, DOCUMENT_FORMAT, SCHEMA_VERSION, sha256Hex, type ProjectStore, type ProjectSummary } from '@cad/document';
 import { IndexedDbProjectStore } from '@cad/document/indexeddb';
 import { utf8ByteLength } from './bytes';
 import { localStorageJournal, type JournalEntry, type JournalStore, type JournalWrite } from './journal';
@@ -30,16 +30,6 @@ export interface ProjectVersionInfo {
   readonly seq: number;
   readonly savedAt: string;
   readonly origin: 'autosave' | 'file';
-}
-
-/**
- * The IR history after a save: the IR the save replaces joins the front of the earlier ones, unless the model's IR did not change.
- * A save from a model outside the IR's scope keeps the earlier IR texts, since the last IR is still a revision of the model.
- */
-export function irHistoryAfterSave(previous: { readonly geometryIr?: string; readonly irHistory?: readonly string[] }, nextIr: string | undefined): string[] {
-  const earlier = [...(previous.irHistory ?? [])];
-  if (previous.geometryIr === undefined || previous.geometryIr === nextIr) return earlier;
-  return [previous.geometryIr, ...earlier];
 }
 
 export interface ProjectSummaryInfo {
@@ -121,8 +111,6 @@ export interface ProjectRepository {
   versionHistory(id: string): Promise<Outcome<ProjectVersionInfo[]>>;
   /** Makes a new project from one stored version. The original is not changed. */
   restoreVersion(id: string, seq: number): Promise<Outcome<ProjectSummaryInfo>>;
-  /** The earlier IR texts kept in the saved file, newest first. Empty when none. */
-  irHistory(id: string): Promise<Outcome<string[]>>;
   delete(token: WriteToken): Promise<Outcome<void>>;
   /** Exports a project. A project with imports carries the imported files' bytes (format version 2). */
   exportFile(id: string): Promise<Outcome<ExportedFile>>;
@@ -596,14 +584,12 @@ export class StoreProjectRepository implements ProjectRepository {
           previousVersion = replaced === 'stored' ? 'kept' : replaced === 'already-stored' ? 'already-stored' : this.previousOutcome(false, options);
         }
         const savedAt = parsed.value.savedAt ?? this.opts.now();
-        // The model's earlier IR texts: a save that changes the model keeps the IR text it replaces, newest first.
-        const storedText = current.ok ? withIrHistory(text, irHistoryAfterSave(current.value, parsed.value.geometryIr)) : text;
         // One write: the text, the revision, the checksum and the session together.
         await this.opts.projects.saveProject({
           id,
           name: existing.name,
           updatedAt: savedAt,
-          text: storedText,
+          text,
           savedRevision: revision,
           savedChecksum: parsed.value.checksum,
           savedSessionId: token.sessionId,
@@ -697,7 +683,7 @@ export class StoreProjectRepository implements ProjectRepository {
       if (!copyName.ok) return copyName;
       const newId = this.opts.newId();
       const savedAt = this.opts.now();
-      const text = serializeProject({ ...source.value.document, id: newId, name: copyName.value }, savedAt);
+      const text = serializeProject({ ...source.value.document, id: newId, name: copyName.value }, savedAt, source.value.source);
       return this.writeNewProject(newId, copyName.value, text, savedAt);
     });
   }
@@ -710,14 +696,6 @@ export class StoreProjectRepository implements ProjectRepository {
       .map((v) => ({ seq: v.seq, savedAt: v.savedAt, origin: v.origin === 'file' ? ('file' as const) : ('autosave' as const) }))
       .sort((a, b) => (a.savedAt < b.savedAt ? 1 : a.savedAt > b.savedAt ? -1 : b.seq - a.seq));
     return ok(readable);
-  }
-
-  async irHistory(id: string): Promise<Outcome<string[]>> {
-    const existing = await this.opts.projects.loadProject(id);
-    if (!existing) return failure('NOT_FOUND', `no project with id ${id}`);
-    const parsed = readProjectText(existing.text, this.maxBytes);
-    if (!parsed.ok) return failure(parsed.error.code, `cannot read the history: ${parsed.error.message}`);
-    return ok([...(parsed.value.irHistory ?? [])]);
   }
 
   async restoreVersion(id: string, seq: number): Promise<Outcome<ProjectSummaryInfo>> {
@@ -735,7 +713,7 @@ export class StoreProjectRepository implements ProjectRepository {
       if (!restoredName.ok) return restoredName;
       const newId = this.opts.newId();
       const savedAt = this.opts.now();
-      const text = serializeProject({ ...source.value.document, id: newId, name: restoredName.value }, savedAt);
+      const text = serializeProject({ ...source.value.document, id: newId, name: restoredName.value }, savedAt, source.value.source);
       return this.writeNewProject(newId, restoredName.value, text, savedAt);
     });
   }
@@ -794,7 +772,7 @@ export class StoreProjectRepository implements ProjectRepository {
       if (total > MAX_EXPORT_BLOB_BYTES) throw new PersistenceError('TOO_LARGE', `the imported files total ${total} bytes, over the ${MAX_EXPORT_BLOB_BYTES} byte limit`);
       blobs.push({ sha256, bytes });
     }
-    const out = serializeProjectFile(readable.value.document, readable.value.savedAt ?? this.opts.now(), blobs);
+    const out = serializeProjectFile(readable.value.document, readable.value.savedAt ?? this.opts.now(), blobs, readable.value.source);
     const size = utf8ByteLength(out);
     if (size > MAX_EXPORT_FILE_BYTES) throw new PersistenceError('TOO_LARGE', `the exported file is ${size} bytes, over the ${MAX_EXPORT_FILE_BYTES} byte limit`);
     return out;
@@ -881,8 +859,7 @@ export class StoreProjectRepository implements ProjectRepository {
       }
       const id = this.opts.newId();
       const savedAt = this.opts.now();
-      // The file's IR text is kept as it is, so the open-time check sees what the file carried.
-      const text = serializeProject({ ...parsed.value.document, id, name: name.value }, savedAt, parsed.value.geometryIr);
+      const text = serializeProject({ ...parsed.value.document, id, name: name.value }, savedAt, parsed.value.source);
       const written = await this.writeNewProject(id, name.value, text, savedAt);
       if (written.ok) this.releasePending(text);
       return written;

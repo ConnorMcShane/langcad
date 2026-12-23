@@ -1,6 +1,7 @@
 // Second review round: a failed close must not lose edits (B1); a journal that cannot be recovered
 // must not stop the writer from opening (B2); plus the smaller items: journal results, ready() cleanup,
 // reclaim reporting and timing bounds.
+import { parseProject } from '@cad/document';
 import { describe, expect, it } from 'vitest';
 import { AutosaveController, DEFAULT_AUTOSAVE } from '../src/autosave';
 import { StorageJournal, type JournalEntry } from '../src/journal';
@@ -121,7 +122,7 @@ describe('B1: a failed close keeps the edits protected', () => {
     src.change('exportable');
     const text = session.unsavedText();
     expect(text).not.toBeNull();
-    expect(JSON.parse(text!).document.name).toBe('exportable');
+    expect(parseProject(text!).document.name).toBe('exportable');
     await session.close();
   });
 });

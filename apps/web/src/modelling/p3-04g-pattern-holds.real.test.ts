@@ -13,10 +13,10 @@ import { resolveSketch } from '../sketch/geometry/resolve';
 import { createIdSource, type SketchBatch, type SketchConstraint, type SketchEntity } from '../sketch/model/types';
 import { planCircularPattern } from '../sketch/edit/circular-pattern';
 import { planLinearPattern } from '../sketch/edit/pattern';
-import { KernelGeometry } from './kernel-adapter';
+import { KernelGeometry } from '@cad/engine';
 import { createModellingController, type ModellingController } from './modelling-controller';
 import { DocumentSketchHost, type SketchTarget } from './document-sketch-host';
-import { SketchSolverAdapter } from './sketch-solver-adapter';
+import { SketchSolverAdapter } from '@cad/engine';
 
 type Ent = SketchFeature['entities'][number];
 type Con = SketchFeature['constraints'][number];

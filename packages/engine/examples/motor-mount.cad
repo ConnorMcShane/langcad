@@ -1,0 +1,35 @@
+model("NEMA 17 motor mount")
+
+param width = 56 mm, min: 44 mm
+param base_depth = 50 mm
+param height = 54 mm
+param wall = 5 mm, min: 3 mm
+param motor_pitch = 31 mm
+param pilot = 22.5 mm
+
+# An L seen from the side: the foot lies on the bed, the plate stands at the back.
+side_view = sketch(on: YZ) {
+  outline = path((0, 0), (base_depth, 0), (base_depth, height), (base_depth - wall, height), (base_depth - wall, wall), (0, wall))
+}
+body = extrude(side_view, distance: width, symmetric: true)
+
+motor_face = sketch(on: body.side(outline_4)) {
+  pilot_hole = circle(center: (0, 31 mm), diameter: pilot)
+  screws = ring(circle(diameter: 3.4 mm), center: (0, 31 mm), diameter: motor_pitch * sqrt(2), count: 4, start: 45 deg)
+}
+motor_holes = extrude(motor_face, through: true, cut: body)
+
+slot_sketch = sketch(on: XY) {
+  left = slot(center: (-width / 2 + 10 mm, 20 mm), size: (5.5 mm, 16 mm))
+  right = slot(center: (width / 2 - 10 mm, 20 mm), size: (5.5 mm, 16 mm))
+}
+slots = extrude(slot_sketch, distance: wall, cut: body)
+
+gusset_plane = plane(YZ, offset: width / 2 - 4 mm)
+gusset_side = sketch(on: gusset_plane) {
+  web = path((base_depth - wall, wall), (base_depth - wall, height - 6 mm), (12 mm, wall))
+}
+gusset = extrude(gusset_side, distance: 4 mm, join: body)
+other_gusset = mirror(gusset, plane: YZ)
+
+corners = fillet(edges(body.side(outline_3), parallel: Y), radius: 4 mm)

@@ -1,13 +1,14 @@
 // P8-07 document: an ellipse in a sketch's extraEntities. Its region is found by the profile rules (an ellipse that stands apart
 // is one region of area pi a b; one that crosses or nests with another curve is refused by name, and the curves it meets are
 // left out of the regions). It regenerates, extrudes, and saves and loads to the same bytes. Text and copied edges stay unbuilt.
+import { modelMeaning } from '../src/testing/same-model';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { detectProfiles, ellipseOutline, regionKey, type SolvedCurve, type SolvedEllipse } from '../src/sketch/profiles';
 import { Regenerator } from '../src/regen';
 import type { ExtrudeFeature, Feature, ModelDocument, SketchFeature } from '../src/schema/types';
-import { documentChecksum, parseProject, serializeProject } from '../src/persistence/envelope';
+import { parseProject, serializeProject } from '../src/persistence/envelope';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument } from '../src/testing/fixtures';
@@ -191,12 +192,12 @@ describe('ellipse save and load', () => {
     const back = parseProject(text).document;
     expect(back.features.find((f) => f.id === 'es')).toEqual(doc.features.find((f) => f.id === 'es'));
     expect(serializeProject(back, STAMP)).toBe(text);
-    expect(documentChecksum(back)).toBe(documentChecksum(doc));
+    expect(modelMeaning(back)).toEqual(modelMeaning(doc));
   });
 
-  it('a file saved before P8-07 still opens, and saves back to the same bytes', () => {
+  it('a file saved before P8-07 still opens, and saves as the same model', () => {
     const text = fixture('v1-sample.json');
     const { document, savedAt } = parseProject(text);
-    expect(serializeProject(document, savedAt!)).toBe(text.slice(0, -1));
+    expect(modelMeaning(parseProject(serializeProject(document, savedAt!)).document)).toEqual(modelMeaning(document));
   });
 });

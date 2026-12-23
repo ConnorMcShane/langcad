@@ -308,12 +308,10 @@ test.describe('workspace shell', () => {
     await expect(page.getByTestId('shortcuts-dialog')).toHaveCount(0);
   });
 
-  test('the empty part states that nothing is modelled yet, and the assistant says it can inspect the model but cannot change it yet', async ({ page }) => {
+  test('the empty part states that nothing is modelled yet, and the assistant says that it builds and changes the open model, with undo', async ({ page }) => {
     await gotoWorkspace(page);
     await expect(page.locator('.viewport-empty')).toContainText('Empty part');
     await page.getByTestId('tab-assistant').click();
-    // The assistant can inspect the model but cannot change it yet. Its panel must say so in visible text.
-    await expect(page.getByRole('tabpanel').getByTestId('scope-note')).toHaveText(/cannot change the model yet/);
-    await expect(page.getByRole('tabpanel')).toContainText('cannot change the model yet');
+    await expect(page.getByRole('tabpanel').getByTestId('scope-note')).toHaveText(/changes the open model. Each change is one undo step/);
   });
 });

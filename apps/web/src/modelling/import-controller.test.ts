@@ -6,10 +6,10 @@ import { sha256HexBytes, emptyDocument, type ImportFeature } from '@cad/document
 import { createInProcessClient, type InProcessClient } from '@cad/kernel/testing';
 import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
 import { createBodyCatalog } from '../viewport/body-catalog';
-import { KernelGeometry } from './kernel-adapter';
+import { KernelGeometry } from '@cad/engine';
 import type { ImportBlobStore } from './import-blobs';
 import { createModellingController, type ModellingController } from './modelling-controller';
-import { SketchSolverAdapter } from './sketch-solver-adapter';
+import { SketchSolverAdapter } from '@cad/engine';
 
 /** A binary STL of a closed cube with the given side (mm), outward winding. */
 function cubeStl(side: number): Uint8Array {

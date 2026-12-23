@@ -69,12 +69,13 @@ describe('export: a project without imports is the same file as before', () => {
     const stored = (await h.projects.loadProject(created.value.id))!.text;
     const exported = await h.repository.exportFile(created.value.id);
     expect(exported.ok && exported.value.text).toBe(stored);
-    expect(JSON.parse(stored).formatVersion).toBe(1);
+    expect(JSON.parse(stored).formatVersion).toBe(3);
+    expect(JSON.parse(stored)).not.toHaveProperty('blobs');
   });
 });
 
 describe('export and import: a project with imports carries its files', () => {
-  it('exports version 2 with the file bytes, and imports them into a fresh repository', async () => {
+  it('exports one file with the file bytes, and imports them into a fresh repository', async () => {
     const source = createMemoryRepository();
     const sha = sha256HexBytes(FILE);
     const id = await projectWithImport(source, sha, FILE.byteLength, 'Bracket');
@@ -85,7 +86,7 @@ describe('export and import: a project with imports carries its files', () => {
     expect(exported.ok).toBe(true);
     if (!exported.ok) return;
     const env = JSON.parse(exported.value.text);
-    expect(env.formatVersion).toBe(2);
+    expect(env.formatVersion).toBe(3);
     expect(env.blobs.map((b: { sha256: string }) => b.sha256)).toEqual([sha]);
 
     const target = createMemoryRepository();
@@ -121,7 +122,7 @@ describe('export and import: a project with imports carries its files', () => {
     expect(await target.projects.listBlobs()).toEqual([]);
   });
 
-  it('a version 2 file that leaves out a file the project imports is refused', async () => {
+  it('a file that leaves out a file the project imports is refused', async () => {
     const source = createMemoryRepository();
     const sha = sha256HexBytes(FILE);
     const id = await projectWithImport(source, sha, FILE.byteLength);
@@ -135,7 +136,7 @@ describe('export and import: a project with imports carries its files', () => {
     expect(r).toMatchObject({ ok: false, error: { code: 'MALFORMED' } });
   });
 
-  it('exports unsaved text with imports as version 2, for a download of the open model', async () => {
+  it('exports unsaved text with its imports, for a download of the open model', async () => {
     const h = createMemoryRepository();
     const sha = sha256HexBytes(FILE);
     const id = await projectWithImport(h, sha, FILE.byteLength);
@@ -145,7 +146,7 @@ describe('export and import: a project with imports carries its files', () => {
     const out = await h.repository.exportText(unsaved);
     expect(out.ok).toBe(true);
     if (!out.ok) return;
-    expect(JSON.parse(out.value).formatVersion).toBe(2);
+    expect(JSON.parse(out.value).formatVersion).toBe(3);
     expect(JSON.parse(out.value).blobs).toHaveLength(1);
     const plain = serializeProject(emptyDocument(id, 'Plain'), '2026-01-05T00:00:00.000Z');
     expect((await h.repository.exportText(plain))).toEqual({ ok: true, value: plain });

@@ -1,0 +1,38 @@
+model("Sensor box with lid")
+param length = 70 mm
+param width = 46 mm
+param height = 24 mm
+param wall = 2 mm
+param gap = 0.25 mm
+
+footprint = sketch(on: XY) { outline = rect(center: (0, 0), size: (length, width), corner_radius: 5 mm) }
+box = extrude(footprint, distance: height)
+hollow = shell(box, open: box.top, thickness: wall)
+
+post_sketch = sketch(on: XY) {
+  posts = grid(circle(diameter: 7 mm), center: (0, 0), count: (2, 2), spacing: (length - 14 mm, width - 14 mm))
+}
+posts = extrude(post_sketch, distance: height - 3 mm, join: box)
+post_marks = sketch(on: posts.top) {
+  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (length - 14 mm, width - 14 mm))
+}
+post_holes = hole(post_marks, diameter: 2.5 mm, depth: 12 mm)
+
+cable_sketch = sketch(on: box.side(outline_left)) {
+  cable = slot(center: (0, height / 2), size: (12 mm, 6 mm))
+}
+cable = extrude(cable_sketch, distance: wall + 0.5 mm, cut: box)
+
+lid_plane = plane(XY, offset: height + 10 mm)
+lid_sketch = sketch(on: lid_plane) { outline = rect(center: (0, 0), size: (length, width), corner_radius: 5 mm) }
+lid = extrude(lid_sketch, distance: 2.5 mm)
+lip_sketch = sketch(on: lid.bottom) {
+  outer = rect(center: (0, 0), size: (length - 2 * (wall + gap), width - 2 * (wall + gap)), corner_radius: 5 mm - wall - gap)
+  inner = rect(center: (0, 0), size: (length - 2 * (wall + gap) - 3 mm, width - 2 * (wall + gap) - 3 mm), corner_radius: 1 mm)
+}
+lip = extrude(lip_sketch, distance: 2 mm, join: lid)
+lid_marks = sketch(on: lid.top) {
+  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (length - 14 mm, width - 14 mm))
+}
+lid_holes = hole(lid_marks, diameter: 3.2 mm, through: true, countersink: (6 mm, 90 deg))
+lid_edge = chamfer(edges(lid.top, kind: line), distance: 0.5 mm)

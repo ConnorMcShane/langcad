@@ -269,6 +269,19 @@ export function replyWith(text: string): TurnScript {
   };
 }
 
+/** Answers each request with the next entry: a tool call, or words that end the reply. */
+export function designTurns(turns: readonly ({ readonly tool: string; readonly input: unknown } | { readonly text: string })[]): TurnScript {
+  let n = 0;
+  return async (ctx) => {
+    const turn = turns[Math.min(n++, turns.length - 1)]!;
+    ctx.event('start', { type: 'start', model: String(ctx.body.model ?? '') });
+    if ('text' in turn) return streamText(ctx, turn.text);
+    ctx.event('tool_call_start', { type: 'tool_call_start', index: 0, callId: `call_${n}`, name: turn.tool });
+    ctx.event('tool_call_end', { type: 'tool_call_end', index: 0, callId: `call_${n}`, args: { ok: true, input: turn.input } });
+    ctx.event('finish', { type: 'finish', reason: 'tool_calls' });
+  };
+}
+
 /** Writes a little text, then waits until the page stops it. */
 export function slowReply(first: string): TurnScript {
   return async (ctx) => {

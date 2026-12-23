@@ -68,6 +68,18 @@ select {
   grid-column: 5;
 }
 
+/* The Program pane sits under the viewport. The side panels keep their full height. */
+.workbench[data-program='true'] {
+  grid-template-rows: minmax(0, 1fr) minmax(160px, 42%);
+}
+.workbench > :not(.viewport):not(.program) {
+  grid-row: 1 / -1;
+}
+.workbench > .program {
+  grid-column: 3;
+  grid-row: 2;
+}
+
 /* Top bar */
 .topbar {
   display: flex;

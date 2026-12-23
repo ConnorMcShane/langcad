@@ -5,12 +5,12 @@ import { addFeature, SAMPLE_PARAMETERS, type ExtrudeFeature } from '@cad/documen
 import { PRODUCT_NAME } from '@cad/config';
 import { closedAndOriented, modelText, objectsOf, readZip, signedVolume } from './threemf/test-support';
 import { writeThreeMf } from './threemf/threemf.worker';
-import { KernelGeometry } from '../modelling/kernel-adapter';
+import { KernelGeometry } from '@cad/engine';
 import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
 import { createInProcessClient, type InProcessClient } from '@cad/kernel/testing';
 import { createBodyCatalog } from '../viewport/body-catalog';
 import { createModellingController, type ModellingController } from '../modelling/modelling-controller';
-import { SketchSolverAdapter } from '../modelling/sketch-solver-adapter';
+import { SketchSolverAdapter } from '@cad/engine';
 import {
   ExportError,
   exportFileName,

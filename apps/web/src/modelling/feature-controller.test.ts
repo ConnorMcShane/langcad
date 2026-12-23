@@ -7,10 +7,10 @@ import { InProcessWorker, createInProcessClient, type InProcessClient } from '@c
 import { createBodyCatalog, type BodyCatalogStore } from '../viewport/body-catalog';
 import { boundsOf, type DisplayMesh } from '../viewport/display-mesh';
 import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
-import { KernelGeometry } from './kernel-adapter';
+import { KernelGeometry } from '@cad/engine';
 import { KernelSupervisor, type RealWorker, type WorkerEvent } from './kernel-supervisor';
 import { createModellingController, plainEditMessage, type ModellingController } from './modelling-controller';
-import { SketchSolverAdapter } from './sketch-solver-adapter';
+import { SketchSolverAdapter } from '@cad/engine';
 
 interface Harness {
   readonly ctl: ModellingController;

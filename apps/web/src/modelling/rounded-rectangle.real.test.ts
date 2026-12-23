@@ -9,7 +9,7 @@ import { createIdSource, type SketchBatch, type SketchConstraint, type SketchEnt
 import { createTool } from '../sketch/tools/catalog';
 import type { PointerSample, SketchTool, ToolResult } from '../sketch/tools/types';
 import { freeSnap } from '../sketch/snap/engine';
-import { SketchSolverAdapter } from './sketch-solver-adapter';
+import { SketchSolverAdapter } from '@cad/engine';
 
 function sample(x: number, y: number): PointerSample {
   const snap = freeSnap({ x, y });

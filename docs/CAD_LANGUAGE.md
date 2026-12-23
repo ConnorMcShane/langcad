@@ -1,0 +1,477 @@
+# The CAD language
+
+You design solid parts by writing a program. The program is the feature history of the part: one line is one step, built from top to bottom. A person can open the same part in the app, see the same steps, and change them.
+
+You never decide whether a part is right. A compiler, a constraint solver and a geometry kernel check the program, and you get errors with their line, then sizes, volumes, hole positions, printing checks and pictures. Read them, fix the program, and build again.
+
+## Rules
+
+- One step per line: `name = step(value, setting: value)`. Later steps use the name. Lines inside brackets may wrap.
+- Give every step and shape a name that says what it is: `mounting_holes`, not `s4`.
+- Lengths are millimetres, angles are degrees. `12`, `12 mm` and `width / 2 - 3 mm` are all lengths. Do not add a bare number to a length: `width - 3 mm`, not `width - 3`.
+- Put every size that matters in a `param` at the top, and write other sizes from them, so that one change moves everything that belongs together.
+- `#` starts a comment.
+- No loops, functions or code. Use ring, grid and the pattern steps for repeats.
+
+## Planes and directions
+
+- `XY` is the ground: x right, y back, normal +Z (up). `XZ` is the front: x right, y up, normal -Y (towards you). `YZ` is the side: x runs along +Y, y up, normal +X.
+- `extrude` goes along the normal of the sketch plane. `flip: true` turns it round.
+- `on: plate.top` puts a sketch on a face. Its origin is the model's origin dropped onto that face, not the middle of the face. A cut from a sketch on a face goes into the body without flip.
+- `step.top` is the end of an extrude further along its normal, `step.bottom` is the end at the sketch. `step.side(curve)` is the face made by that curve of the sketch.
+- For a printed part, Z is up and the lowest face belongs at z = 0.
+
+## Sketches
+
+A sketch holds closed outlines. A shape inside another is a hole. Shapes must not cross or touch each other: draw one outline with `path`, or use two extrudes with `join`.
+
+Write places and sizes from params: `rect(center: (0, 0), size: (width, depth))`. A `path` runs from point to point and closes itself:
+
+```
+profile = sketch(on: XZ) {
+  outline = path((0, 0), (length, 0), (length, t), (t, t), (t, height), (0, height))
+  slot_end = path((10, 5), (30, 5), arc((30, 11), center: (30, 8)), (10, 11), arc((10, 5), center: (10, 8)))
+}
+```
+
+An arc turns anticlockwise (`turn: ccw`) unless you write `turn: cw`. The curves of a path are NAME_1, NAME_2 ... in order.
+Only when a place follows from constraints and not from a formula, write `p = point(guess: (10, 5))` and add constraints until nothing can move.
+
+## Bodies
+
+The first extrude makes a body with the step's name. Add to it with `join: body`, remove from it with `cut: body`. A joined shape must overlap or touch the body.
+
+## Choosing edges and faces
+
+```
+edges(plate, parallel: Z)                 # upright edges of the whole body
+edges(plate.top)                          # all edges of one face
+edges(boss)                               # edges of what the step boss made
+edge(plate.top, plate.side(outline_right))  # one edge: where two faces meet
+faces(plate, normal: +Z, furthest: +Z)    # the highest flat face
+```
+
+A rule that finds nothing is an error. Put fillets and chamfers late in the program. If a fillet fails, make its radius smaller or choose fewer edges.
+
+## How to work
+
+1. List what was asked: every size, hole, and relation. Decide which way up the part is and where the origin is (the middle, or a corner that matters).
+2. Write the params, then the main body, then joins, then cuts and holes, then patterns, then fillets and chamfers.
+3. Build. Fix the first error first: later errors often follow from it.
+4. When it builds, check the report against your list: overall size, number of solids (normally 1), and each hole's diameter and place. Then look at the picture from every side. Use a section to see inside.
+5. Change what is wrong and build again. Stop when every item on your list is confirmed by the report or the picture. Say plainly what you could not confirm.
+
+## Example
+
+```
+model("Bearing bracket")
+
+param width = 80 mm
+param depth = 50 mm
+param thickness = 8 mm
+param bore = 22 mm
+param wall = 6 mm
+
+base_sketch = sketch(on: XY) {
+  outline = rect(center: (0, 0), size: (width, depth), corner_radius: 6 mm)
+  bolts = grid(circle(diameter: 5.5 mm), center: (0, 0), count: (2, 2), spacing: (width - 16 mm, depth - 16 mm))
+}
+base = extrude(base_sketch, distance: thickness)
+
+boss_sketch = sketch(on: base.top) {
+  ring = circle(center: (0, 0), diameter: bore + 2 * wall)
+}
+boss = extrude(boss_sketch, distance: 20 mm, join: base)
+
+bore_sketch = sketch(on: boss.top) {
+  hole = circle(center: (0, 0), diameter: bore)
+}
+bore_cut = extrude(bore_sketch, through: true, cut: base)
+
+foot = fillet(edge(base.top, boss.side(ring)), radius: 3 mm)
+rim = chamfer(edges(boss.top), distance: 1 mm)
+```
+
+## Reference
+
+### Sketch
+
+**sketch** A flat drawing on a plane. Its closed outlines become profiles; a shape inside another is a hole.
+  - on (no name needed) plane, required. XY, XZ, YZ, a plane step, or a flat face such as plate.top
+  - x: X | Y | Z. on a face: the world axis the sketch x direction follows
+  - imported: import(...). where a DXF or SVG sketch came from
+  - Example: `base = sketch(on: XY) { outline = rect(center: (0, 0), size: (width, depth), corner_radius: 5 mm) bore = circle(center: (0, 0), diameter: 22 mm) }`
+
+### Shapes in a sketch
+
+**rect** A rectangle. Sides: NAME_bottom, NAME_right, NAME_top, NAME_left.
+  - center: (x, y). its middle
+  - corner: (x, y). or its lower left corner
+  - size: (w, h), required. width along x, height along y
+  - corner_radius: length. rounds the four corners
+  - construction: true. a helper curve: it never bounds a profile
+**circle** A circle.
+  - center (no name needed) (x, y) | point, required. its middle
+  - diameter: length. give this or radius
+  - radius: length. give this or diameter
+  - guess: number. a start radius for a circle sized by constraints
+  - construction: true. a helper curve: it never bounds a profile
+**slot** A slot with round ends, along x when it is wider than high, otherwise along y.
+  - center: (x, y), required. its middle
+  - size: (w, h), required. overall width and height, round ends included
+  - construction: true. a helper curve: it never bounds a profile
+**polygon** A regular polygon. Give across (flat to flat) or diameter (corner to corner). Sides: NAME_1, NAME_2 ...
+  - center: (x, y), required. its middle
+  - sides: number, required. three or more
+  - across: length. distance between opposite flats
+  - diameter: length. circle through the corners
+  - rotation: angle. turns it; 0 puts a corner on +x
+  - construction: true. a helper curve: it never bounds a profile
+**path** An outline from point to point. Each item is a point (x, y) for a straight side, or arc(...). Closed unless closed: false. Sides: NAME_1, NAME_2 ... in order.
+  - points ... (no name needed) (x, y) or arc(to: (x, y), ...), required. two or more, in order; the first is the start
+  - closed: true | false. false leaves it open, for a sweep path or a rib
+  - construction: true. a helper curve: it never bounds a profile
+  - Example: `profile = path((0, 0), (40, 0), (40, 10), arc(to: (30, 20), center: (30, 10), turn: ccw), (0, 20))`
+**arc** An arc. In a path: arc(to:, center: | through:, turn:). On its own: arc(center, start, end), counter-clockwise.
+  - center (no name needed) (x, y) | point. its middle
+  - start (no name needed) (x, y) | point. on its own only
+  - end (no name needed) (x, y) | point. on its own only
+  - to: (x, y). in a path: where it ends
+  - through: (x, y). in a path: a point it passes, in place of center
+  - turn: ccw | cw. in a path with center: the way it turns (default ccw)
+  - construction: true. a helper curve: it never bounds a profile
+**line** One straight line.
+  - from (no name needed) (x, y) | point, required. its start
+  - to (no name needed) (x, y) | point, required. its end
+  - construction: true. a helper curve: it never bounds a profile
+**point** A point, for hole centres or for lines to share.
+  - at (no name needed) (x, y). held exactly here
+  - guess: (x, y). starts here; constraints place it
+  - construction: true. a helper curve: it never bounds a profile
+**spline** A smooth curve through points.
+  - points ... (no name needed) (x, y) | point, required. two or more
+  - construction: true. a helper curve: it never bounds a profile
+**ellipse** An ellipse. It must not touch other curves or lie inside them. Sizes are fixed numbers.
+  - center (no name needed) (x, y) | point, required. its middle
+  - radii: (major, minor), required. half its length and width
+  - rotation: angle. turns the long axis
+  - construction: true. a helper curve: it never bounds a profile
+**text** Letters as outlines, to raise or engrave.
+  - value (no name needed) "text", required. what it says
+  - at: (x, y) | point, required. where the baseline starts
+  - height: length, required. capital letter height
+  - font: "name". font name
+  - rotation: angle. turns it
+**ring** Copies of a shape evenly around a circle. Items: NAME_1, NAME_2 ...
+  - shape (no name needed) circle(diameter: d) | point() | rect(size: ...), required. the shape, without its center
+  - center: (x, y), required. the middle of the circle
+  - diameter: length, required. of the circle the copies sit on
+  - count: number, required. how many
+  - start: angle. where the first one is; 0 is +x
+  - Example: `bolts = ring(circle(diameter: 3.4 mm), center: (0, 0), diameter: 31 mm, count: 4, start: 45 deg)`
+**grid** Copies of a shape in rows, centred on a point. Items: NAME_1, NAME_2 ...
+  - shape (no name needed) circle(diameter: d) | point() | rect(size: ...), required. the shape, without its center
+  - center: (x, y), required. the middle of the grid
+  - count: (nx, ny), required. how many along x and y
+  - spacing: (dx, dy), required. centre to centre
+**use_edge** A body edge copied into the sketch; it follows the body.
+  - edge (no name needed) edge(...), required. the edge
+  - start: (x, y) | point, required. its start in the sketch
+  - end: (x, y) | point, required. its end in the sketch
+  - range: (from, to). the part of the edge kept by a trim
+  - construction: true. a helper curve: it never bounds a profile
+
+### Constraints in a sketch
+
+**horizontal** The line is horizontal.
+  - line (no name needed) line, required. the line
+**vertical** The line is vertical.
+  - line (no name needed) line, required. the line
+**parallel** Two lines keep the same direction.
+  - a (no name needed) curve, required. the first
+  - b (no name needed) curve, required. the second
+**perpendicular** Two lines at a right angle.
+  - a (no name needed) curve, required. the first
+  - b (no name needed) curve, required. the second
+**tangent** Two curves touch smoothly.
+  - a (no name needed) curve, required. the first
+  - b (no name needed) curve, required. the second
+**equal** Two lines of one length, or two circles or arcs of one radius.
+  - a (no name needed) curve, required. the first
+  - b (no name needed) curve, required. the second
+**concentric** Two circles or arcs share a centre.
+  - a (no name needed) curve, required. the first
+  - b (no name needed) curve, required. the second
+**collinear** Two lines on one line.
+  - a (no name needed) curve, required. the first
+  - b (no name needed) curve, required. the second
+**coincident** Two points in one place.
+  - a (no name needed) point, required. the first
+  - b (no name needed) point, required. the second
+**midpoint** A point in the middle of a line.
+  - point (no name needed) point, required. the point
+  - line (no name needed) line, required. the line
+**symmetric** Two points mirrored about a line or a point.
+  - a (no name needed) point, required. the first
+  - b (no name needed) point, required. the second
+  - about (no name needed) line | point, required. the mirror
+**on_curve** A point on a line, circle or arc.
+  - point (no name needed) point, required. the point
+  - curve (no name needed) curve, required. the curve
+**fixed** A point that does not move.
+  - point (no name needed) point, required. the point
+  - at: (x, y). held here; without it, held where it is
+**distance** The distance between two points, a point and a line, or two parallel lines.
+  - a (no name needed) point | line, required. from
+  - b (no name needed) point | line, required. to
+  - value (no name needed) length, required. the size
+**distance_x** The distance along x from the first point to the second.
+  - a (no name needed) point | line, required. from
+  - b (no name needed) point | line, required. to
+  - value (no name needed) length, required. the size
+**distance_y** The distance along y from the first point to the second.
+  - a (no name needed) point | line, required. from
+  - b (no name needed) point | line, required. to
+  - value (no name needed) length, required. the size
+**angle** The angle between two lines.
+  - a (no name needed) line, required. the first
+  - b (no name needed) line, required. the second
+  - value (no name needed) angle, required. the size
+**radius** The radius of a circle or arc.
+  - curve (no name needed) curve, required. the curve
+  - value (no name needed) length, required. the size
+**diameter** The diameter of a circle or arc.
+  - curve (no name needed) curve, required. the curve
+  - value (no name needed) length, required. the size
+**offset** Copies of curves kept at one distance. Each pair is [original, copy, side], side 1 or -1.
+  - pairs ... (no name needed) [original, copy, side], required. one or more
+  - distance: length, required. the size
+
+### Steps that make shape
+
+**extrude** Pushes a profile straight out of its sketch plane. Alone it makes a new body.
+  - profile (no name needed) profile, required. a sketch (all of it), or sketch.region(outline)
+  - distance: length. how far
+  - through: true. with cut: all the way through the body
+  - to: plane | face. up to a plane or a flat face
+  - extra: length. with to: go this much further
+  - symmetric: true. half of distance on each side of the plane
+  - back: length. also this far on the other side
+  - flip: true. go the other way
+  - cut: body. remove the shape from this body
+  - join: body. add the shape to this body
+  - intersect: body. keep only what the shape and this body share
+  - Example: `plate = extrude(base, distance: 6 mm) pocket = extrude(recess, distance: 2 mm, cut: plate)`
+**revolve** Turns a profile about a line of the same sketch. The profile must not cross the line.
+  - profile (no name needed) profile, required. the profile
+  - axis: sketch.line, required. a line in that sketch; make it construction: true
+  - angle: angle. how far (default 360 deg)
+  - cut: body. remove the shape from this body
+  - join: body. add the shape to this body
+  - intersect: body. keep only what the shape and this body share
+**sweep** Moves a profile along a path. The profile sketch must sit at the start of the path, across it.
+  - profile (no name needed) profile, required. the profile
+  - path: sketch | [sketch.curve, ...] | [edge(...), ...] | helix, required. the route
+  - corners: mitre | round. at sharp corners (default round)
+  - orientation: follow | upright | fixed. how the profile turns (default follow)
+  - twist: angle. total twist; needs orientation: fixed and a straight path
+  - cut: body. remove the shape from this body
+  - join: body. add the shape to this body
+  - intersect: body. keep only what the shape and this body share
+**loft** Blends through two or more profiles, each on its own plane, with no holes in them.
+  - profiles ... (no name needed) profile, required. in order
+  - end: sketch.point. close to a tip
+  - ruled: true. straight sides
+  - cut: body. remove the shape from this body
+  - join: body. add the shape to this body
+  - intersect: body. keep only what the shape and this body share
+**rib** A wall along open curves, joined to a body.
+  - curves (no name needed) sketch | [sketch.curve, ...], required. the line of the wall
+  - join: body, required. the body it supports
+  - thickness: length, required. wall thickness
+  - depth: length, required. how far along the sketch normal
+  - side: centred | one | other. where the thickness goes
+  - flip: true. go the other way
+**surface** A sheet with no thickness, for thicken.
+  - curves (no name needed) sketch | [sketch.curve, ...], required. the line of the sheet
+  - depth: length, required. how far
+  - flip: true. go the other way
+**import** A body from a STEP, STL or 3MF file. It has no history, but later steps can cut, join and round it (STEP).
+  - file (no name needed) "name", required. the file name
+  - format: step | stl | 3mf, required. the format
+  - units: mm | cm | m | in, required. the units
+  - sha256: "hash", required. identifies the stored file
+  - bytes: number, required. its size
+
+### Steps that change a body
+
+**hole** Drilled holes at sketch points, into the body. Prefer it to a circle and a cut for screws.
+  - at (no name needed) sketch | sketch.point | [ ... ], required. the centres; a sketch means all its points
+  - diameter: length, required. the hole
+  - depth: length. how deep; give this or through
+  - through: true. all the way
+  - counterbore: (diameter, depth). a flat recess for a screw head
+  - countersink: (diameter, angle). a cone for a screw head, usually 90 deg
+  - tip: angle. drill point angle; without it the bottom is flat
+  - flip: true. drill the other way
+  - body: body. the body to change; needed only when it is not clear from the other settings
+  - Example: `screws = hole(marks, diameter: 3.4 mm, through: true, counterbore: (6.5 mm, 3 mm), body: plate)`
+**fillet** Rounds edges. Do this late: after cuts and joins.
+  - edges (no name needed) edges, required. which edges
+  - radius: length, required. the size
+  - body: body. the body to change; needed only when it is not clear from the other settings
+  - Example: `soft = fillet(edges(plate, parallel: Z), radius: 3 mm)`
+**chamfer** Bevels edges.
+  - edges (no name needed) edges, required. which edges
+  - distance: length, required. the size
+  - body: body. the body to change; needed only when it is not clear from the other settings
+**shell** Hollows a body, leaving walls inside its surface. Shell before filleting the open rim.
+  - body (no name needed) body, required. the body
+  - open: faces, required. the faces to remove
+  - thickness: length, required. wall thickness
+  - direction: inward | outward. only inward builds today
+**thread** A screw thread on a round face or a hole.
+  - on (no name needed) face | hole, required. the round face, or a hole step
+  - point: sketch.point. which hole of the hole step
+  - size: "M6", required. the designation
+  - pitch: length, required. the pitch
+  - length: length. how long; without it the whole face
+  - type: external | internal. default external; internal in a hole
+  - clearance: length. gap for printing, 0.2 mm is usual (default 0 mm)
+  - hand: right | left. default right
+  - real: true. cut the thread; otherwise it is only drawn
+  - standard: word. default ISO-metric
+  - body: body. the body to change; needed only when it is not clear from the other settings
+**draft** Tilts faces, for moulding or to print without supports.
+  - faces (no name needed) faces, required. which faces
+  - angle: angle, required. the tilt
+  - pull: axis. the direction (default Z)
+  - neutral: plane, required. where the faces stay put
+  - body: body. the body to change; needed only when it is not clear from the other settings
+**thicken** Moves faces outward or inward, or gives a sheet a thickness.
+  - faces (no name needed) faces, required. which faces
+  - thickness: length, required. how much
+  - direction: outward | inward. default outward
+  - body: body. the body to change; needed only when it is not clear from the other settings
+
+### Repeats
+
+**linear_pattern** Repeats steps, or a whole body, along a direction. count includes the original.
+  - of (no name needed) step | [step, ...] | body, required. what to repeat
+  - along: axis, required. X, Y, Z, an edge or a sketch line
+  - count: number, required. how many in all
+  - spacing: length, required. from one to the next
+  - body: body. the body to change; needed only when it is not clear from the other settings
+**circular_pattern** Repeats steps, or a whole body, about an axis. count includes the original.
+  - of (no name needed) step | [step, ...] | body, required. what to repeat
+  - about: axis, required. X, Y, Z, an edge, a round face or a sketch line
+  - count: number, required. how many in all
+  - angle: angle. the whole spread (default 360 deg)
+  - body: body. the body to change; needed only when it is not clear from the other settings
+**mirror** Mirrors steps, or a whole body, in a plane.
+  - of (no name needed) step | [step, ...] | body, required. what to mirror
+  - plane: plane, required. the mirror
+  - join: true | false. false makes the mirror a new body (default true)
+  - body: body. the body to change; needed only when it is not clear from the other settings
+
+### Whole bodies
+
+**union** Joins bodies into the first.
+  - bodies ... (no name needed) body, required. the first stays; the others join it
+  - keep: true. keep the others too
+**subtract** Removes bodies from the first.
+  - bodies ... (no name needed) body, required. the first stays; the others are removed from it
+  - keep: true. keep the others too
+**common** Keeps only what the bodies share.
+  - bodies ... (no name needed) body, required. the first stays
+  - keep: true. keep the others too
+**split** Cuts a body in two at a plane. The new half takes this name.
+  - body (no name needed) body, required. the body
+  - plane: plane, required. where
+  - keep: both | one. default both
+  - flip: true. swap the halves
+**delete** Removes whole bodies.
+  - bodies ... (no name needed) body, required. which
+**move** Moves a body.
+  - body (no name needed) body, required. the body
+  - by: (x, y, z), required. how far
+  - copy: true. leave the original and make a new body
+**rotate** Turns a body about an axis.
+  - body (no name needed) body, required. the body
+  - about: axis, required. X, Y, Z, an edge, a round face or a sketch line
+  - angle: angle, required. how far
+  - copy: true. leave the original and make a new body
+**scale** Scales a body about the origin.
+  - body (no name needed) body, required. the body
+  - factor: number, required. above zero
+  - copy: true. leave the original and make a new body
+
+### Planes and curves in space
+
+**plane** A flat plane to sketch on: moved from another by offset, turned about an axis, or midway between two.
+  - from (no name needed) plane. the plane it is measured from
+  - offset: length. moved along its normal; may be negative
+  - angle: angle. with about: turned this far
+  - about: axis. with angle: an axis parallel to the plane
+  - between: [plane, plane]. midway
+  - Example: `top_plane = plane(XY, offset: 20 mm)`
+**helix** A spiral path for a sweep.
+  - radius: length. its radius
+  - about: axis. its axis (default Z)
+  - edge: edge(...). or the round edge it starts on
+  - pitch: length, required. rise in one turn
+  - turns: number. give this or height
+  - height: length. give this or turns
+  - end_radius: length. makes it conical
+  - hand: right | left. default right
+
+### Choosing edges and faces
+
+**edges** Every edge that fits all the rules.
+  - of (no name needed) body | step | face | [face, ...], required. a body: all its edges; a later step: the edges it made; a face: its border
+  - parallel: X | Y | Z. straight edges in this direction
+  - kind: line | circle | .... the kind of curve
+  - radius: length. round edges of this radius
+  - furthest: +Z | -X | .... the ones furthest this way
+  - near: (x, y, z). the one nearest this point
+  - on: face | [face, ...]. only edges on these faces
+  - Example: `edges(plate, parallel: Z)   edges(plate.top)   edges(boss, kind: circle, furthest: +Z)`
+**faces** Every face that fits all the rules.
+  - of (no name needed) body | step | face | [face, ...], required. a body, or a step: the faces it made
+  - normal: +Z | -X | .... flat faces that look this way
+  - parallel: X | Y | Z. flat faces that contain this direction
+  - kind: plane | cylinder | .... the kind of surface
+  - radius: length. round faces of this radius
+  - furthest: +Z | -X | .... the ones furthest this way
+  - near: (x, y, z). the one nearest this point
+**edge** The edge between two faces.
+  - a (no name needed) face, required. one face
+  - b (no name needed) face. the other
+  - of: step. the step that made it
+  - many: true. every piece of it
+**face** A face by its full name, as the report prints it.
+  - key (no name needed) "name", required. the name
+  - of: step. the step that made it
+  - many: true. every piece of it
+**vertex** A corner by its full name.
+  - key (no name needed) "name", required. the name
+  - of: step. the step that made it
+
+### The model
+
+**model** Names the model. The first line.
+  - name (no name needed) "text", required. the name
+  - units: mm | cm | in. units the app shows (default mm)
+**show** How a body is listed.
+  - body (no name needed) body, required. the body
+  - name: "text". its name
+  - visible: true | false. false hides it
+**rollback** Steps after this line are not built.
+
+**variant** A named set of other parameter values. In its block: name = value, or suppress(step).
+  - active: true. the one shown now
+  - Example: `small = variant { width = 30 mm }`
+**suppress** In a variant: a step it leaves out.
+  - step (no name needed) step, required. the step
+  - off: true | false. false builds a step the model leaves out
+

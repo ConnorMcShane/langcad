@@ -25,7 +25,7 @@ This is the same loop as `CLAUDE.md` ("How we work"). Suggest, go, update the pl
 - Stop only processes you started, by pid.
 - Do not weaken, skip or delete a test to get a pass. If a test is wrong, say why in the commit message.
 - A new storage version is not needed for additive changes (ADR-014). Record any change to the stored format in `docs/DECISIONS.md`.
-- Shape-specific AI tools are not added. New AI modelling goes through the intermediate representation language.
+- Shape-specific AI tools are not added. The assistant writes and edits the program text (ADR-019).
 
 ## Reporting
 

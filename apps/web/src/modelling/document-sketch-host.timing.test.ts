@@ -8,10 +8,10 @@ import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
 import { createBodyCatalog } from '../viewport/body-catalog';
 import { frameFromReferencePlane } from '../sketch/plane/frame';
 import type { SketchConstraint, SketchEntity } from '../sketch/model/types';
-import { KernelGeometry } from './kernel-adapter';
+import { KernelGeometry } from '@cad/engine';
 import { createModellingController, type ModellingController } from './modelling-controller';
 import { DocumentSketchHost, type SketchTarget } from './document-sketch-host';
-import { SketchSolverAdapter } from './sketch-solver-adapter';
+import { SketchSolverAdapter } from '@cad/engine';
 
 const live: InProcessClient[] = [];
 const controllers: ModellingController[] = [];

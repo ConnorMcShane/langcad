@@ -1,6 +1,7 @@
 // Sketches on a flat face of a body (P3-07a), on the real kernel (packages/kernel over occt-wasm, in Node).
 // Each test would fail without the face plane: before this change a face plane was 'unsupported'.
 
+import { modelMeaning } from '../src/testing/same-model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { addFeature, editFeature, moveFeature, setRollback } from '../src/edit/commands';
@@ -507,12 +508,12 @@ describe('save, load and undo round-trip a sketch on a face', () => {
     await settling.load(serializeProject(unsolved, '2026-12-16T00:00:00Z'));
     const doc = settling.document;
     const text = serializeProject(doc, '2026-12-16T00:00:00Z');
-    expect(parseProject(text).document).toEqual(doc);
+    expect(modelMeaning(parseProject(text).document)).toEqual(modelMeaning(doc));
     expect(text).not.toMatch(/"token"|"triangle|"tokens"/);
 
     const store = newStore(block());
     const loaded = await store.load(text);
-    expect(store.document).toEqual(doc);
+    expect(modelMeaning(store.document)).toEqual(modelMeaning(doc));
     expect(volumeOf(kernel, loaded.current.bodies.get('f2')!.token)).toBeCloseTo(8000 + 25 * PI * 5, 2);
     expect(loaded.current.sketches.get('sf')!.frame.origin[2]).toBeCloseTo(10, 9);
   });

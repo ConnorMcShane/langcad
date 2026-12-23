@@ -1,6 +1,6 @@
 # AI-native parametric CAD
 
-Specification: `ai_native_parametric_cad_spec.md`. Working method: `docs/AGENT_WORKFLOW.md`. Current state: `docs/PROGRESS.md`. Plan: `docs/PLAN.md`. Architecture direction: `docs/architecture/AI_CAD_INSTRUCTION_SYSTEM.md`.
+Specification: `ai_native_parametric_cad_spec.md`. Working method: `docs/AGENT_WORKFLOW.md`. Current state: `docs/PROGRESS.md`. Plan: `docs/PLAN.md`. Architecture: `docs/ARCHITECTURE.md` and ADR-019 in `docs/DECISIONS.md`. The CAD language: `docs/CAD_LANGUAGE.md`.
 
 ## How we work
 
@@ -20,13 +20,13 @@ One session, one chat, no sub-agents. The user drives with a loop:
 ## Priorities
 
 - The user wants features finished before testing them. Merge and verify in batches, not after every small change.
-- The AI assistant is being rebuilt around the **intermediate representation language** (`docs/architecture/AI_CAD_INSTRUCTION_SYSTEM.md`, `docs/architecture/CAD_GEOMETRY_IR_V1_DRAFT.md`). Do not add new shape-specific AI tools. The per-feature assistant write tools were removed on 2026-12-21 (ADR-016) and return through the IR.
+- **The model is a program** in the CAD language (ADR-019). The text is the only source; the feature history is compiled from it. The assistant writes and edits that text. Do not add shape-specific AI tools.
 
 ## Engineering rules
 
 - CAD geometry logic stays out of React components. Provider-specific AI logic stays out of the CAD domain.
 - Expensive geometry runs in Web Workers, never on the main thread.
-- AI and UI modify the model through the same modelling API. The target is one canonical IR: every manual edit and AI edit becomes an IR edit.
+- AI and UI change the same program text. A new feature kind needs its entry in `packages/document/src/lang` (catalogue, compiler, writer) and a round-trip test, or it is saved as `raw(...)`. After a change to the language, run `npm run cad -- --skill > docs/CAD_LANGUAGE.md`.
 - Never persist triangle indices or transient kernel IDs as topology references.
 - The product name comes from one central config value.
 - Write tests for what you build, run them, and fix failures. Never weaken, skip or delete a test to get a pass.

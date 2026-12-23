@@ -10,6 +10,7 @@ import type { ProviderChoice } from '../protocol/responses';
 import { useAssistant, getAssistantStore } from '../store';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Markdown } from './Markdown';
+import { Steps } from './Steps';
 import { RetryIcon } from './icons';
 
 const COMPANY: Record<ProviderChoice, string> = { llamacpp: 'this Mac', anthropic: 'Anthropic', openai: 'OpenAI' };
@@ -25,7 +26,8 @@ export function Transcript() {
   const messages = useAssistant((s) => s.messages);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
-  const lastText = messages[messages.length - 1]?.text.length ?? 0;
+  const newest = messages[messages.length - 1];
+  const lastText = (newest?.text.length ?? 0) + (newest?.steps?.length ?? 0) * 1e6;
   const provider = useAssistant((s) => s.provider);
 
   useEffect(() => {
@@ -45,8 +47,8 @@ export function Transcript() {
       {messages.length === 0 ? (
         <EmptyState
           icon="sparkle"
-          title="Ask a general CAD question"
-          body="This assistant can discuss CAD and design, read the text and images you send, inspect your current model, and propose parameter, polygon or other extrusion, through-hole, and revolve changes for your confirmation."
+          title="Describe a part"
+          body="Say what you want to make or change, with its sizes, or attach a drawing or a photo. The assistant builds it, looks at it and corrects it. The result is a normal part with a feature history that you can edit."
         />
       ) : (
         <ol className="assistant-messages" aria-label="Conversation">
@@ -106,6 +108,8 @@ function MessageBody({ message, canRetry, notSharedWith }: RowProps) {
           ))}
         </ul>
       ) : null}
+
+      {message.steps?.length ? <Steps steps={message.steps} /> : null}
 
       {isUser ? (
         message.text !== '' ? <p className="assistant-user-text">{message.text}</p> : null

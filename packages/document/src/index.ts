@@ -6,7 +6,7 @@ export type * from './schema/types';
 export { migrateDocument, SchemaError, type MigrationStep } from './schema/migrate';
 export { NEW_KIND_SPECS, NEW_KINDS, KIND_LABELS, isNewKind, kindProblems, bodyFacts, type NewKind, type BodyFacts } from './schema/kinds';
 
-export { DocumentStore, syncInto, type DocumentPreview, type DocumentStoreOptions, type ChangeReason, type StoreEvent } from './store/document-store';
+export { DocumentStore, ProgramError, syncInto, type DocumentPreview, type DocumentStoreOptions, type ChangeReason, type StoreEvent } from './store/document-store';
 export { DocumentHistory, type Preview, type Transaction, type TransactionOrigin } from './store/history';
 
 export * from './edit/commands';
@@ -57,12 +57,14 @@ export { resolveRef, trackShape, topoRefTo, DEFAULT_RESOLVE_OPTIONS, type Resolv
 export { displayKeysOf, BodyRevisions, type BodyDisplayKeys } from './display/keys';
 export { emptyDocument, blockWithHolePart, setSampleParameter, SAMPLE_PARAMETERS } from './samples/block-part';
 
+export * from './lang';
+
 export type * from './contracts/kernel';
 export { describeItem, relate, type RawMeasure, type Readout, type Relation, type Unit as MeasureUnit } from './measure/measure';
 export { isKernelFailure, KERNEL_ERROR_CODES, type GeometryKernel } from './contracts/kernel';
 export { isSketchUnsupported, isSketchSolverFailure, type SketchSolver, type SketchUnsupportedError, type SketchSolverFailure, type SolveOptions, type SolveRequest, type SolveResult, type SolveStatus, type SolveSuspect, type SolveDiagnostic, type SolverEntity, type SolverConstraint, type SolverConstraintKind, type SolverPointSel } from './contracts/solver';
 
-export { withIrHistory, IR_HISTORY_LIMIT, serializeProject, serializeProjectFile, parseProject, documentChecksum, importSourceHashes, PROJECT_FORMAT, PROJECT_FORMAT_VERSION, PROJECT_FORMAT_VERSION_PLAIN, MAX_EXPORT_BLOB_BYTES, ProjectFileError, type ProjectEnvelope, type ProjectFileErrorCode, type ExportBlob } from './persistence/envelope';
+export { serializeProject, serializeProjectFile, parseProject, documentChecksum, importSourceHashes, PROJECT_FORMAT, PROJECT_FORMAT_VERSION, MAX_EXPORT_BLOB_BYTES, ProjectFileError, type ProjectEnvelope, type ProjectFileErrorCode, type ExportBlob, documentOfProgram, type ParsedProject } from './persistence/envelope';
 export { MemoryProjectStore, type ProjectStore, type BlobStore, type BlobSummary, type ProjectRecord, type ProjectSummary, type AutosaveRecord, type SnapshotRecord, type SnapshotSummary } from './persistence/project-store';
 
 export { EditError, type Diagnostic, type Span } from './core/diagnostics';

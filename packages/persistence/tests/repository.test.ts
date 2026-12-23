@@ -216,7 +216,7 @@ describe('project repository (memory stores)', () => {
     const h = createMemoryRepository();
     const id = await make(h, 'Damaged');
     const { token } = await writerFor(h, id);
-    const corrupt = docText(id, 'Damaged').replace('"Damaged"', '"Tampered"');
+    const corrupt = docText(id, 'Damaged').replace('Damaged', 'Tampered');
     await h.projects.saveProject({ id, name: 'Damaged', updatedAt: 'x', text: corrupt });
 
     const opened = await h.repository.open(id);

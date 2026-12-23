@@ -47,14 +47,14 @@ describe('readProjectText', () => {
     const r = readProjectText(JSON.stringify({ ...doc, schemaVersion: 99 }));
     expect(!r.ok && r.error.code).toBe('NEWER_FORMAT');
     const env = JSON.parse(serializeProject(doc, 'x'));
-    env.document.schemaVersion = 99;
+    env.schemaVersion = 99;
     const r2 = readProjectText(JSON.stringify(env));
     expect(!r2.ok && r2.error.code).toBe('NEWER_FORMAT');
   });
 
   it('reports an edited envelope as a checksum mismatch', () => {
     const env = JSON.parse(serializeProject(doc, 'x'));
-    env.document.name = 'Edited by hand';
+    env.source = env.source.replace('model(', 'model( ');
     const r = readProjectText(JSON.stringify(env));
     expect(!r.ok && r.error.code).toBe('CHECKSUM_MISMATCH');
   });

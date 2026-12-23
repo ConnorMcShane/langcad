@@ -1,6 +1,6 @@
 # Plan
 
-The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator edits it after every merge.
+The page at http://localhost:5173/dev/ is drawn from this file. It is edited after every piece of work.
 
 **Format.** Keep the headings `## Releases`, `## History` and `## Features`, and the table columns. In the Decisions table, separate options with `;` or ` / `, make the Recommendation match one of the options, and delete a decision's row once it is resolved. Status is one of:
 
@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. The orchestrator
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-22 18:00
+Updated: 2026-12-23 14:00
 
 ## Decisions
 
@@ -21,7 +21,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 ## Releases
 
-Dates after today are rough estimates from the pace so far: about 5 to 8 pieces of work a day, 4 agents at a time. They move when work pauses or a review finds something serious.
+Dates after today are rough estimates from the pace so far: one session working alone. They move when work pauses or a review finds something serious.
 
 | ID | Release | What you can do | Status | From | To |
 |---|---|---|---|---|---|
@@ -32,14 +32,15 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 | R4 | Everyday sketching | Sketch on faces, trim, extend, offset, mirror, sketch fillets, missing dimension types | live | 2026-12-18 | 2026-12-20 |
 | R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | live | 2026-12-20 | 2026-12-23 |
 | R6 | Sweeps, lofts and threads | Sweep, loft, helix, printable threads, rib, draft | live | 2026-12-18 | 2026-12-21 |
-| R7 | AI CAD instruction language | Create, inspect and edit complete models through a bidirectional geometry-operation language | building | 2026-12-28 | 2027-01-02 |
-| R8 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | planned | 2027-01-02 | 2027-01-09 |
+| R7 | CAD as a language | One text is the model: the tools, the assistant and the file all use it. The assistant writes, checks and corrects complete parts | live | 2026-12-21 | 2026-12-23 |
+| R8 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | planned | 2026-12-24 | 2027-01-04 |
 | R9 | Hardening | Print checks, speed, large models, full tests, documentation, licences | planned | 2027-01-09 | 2027-01-14 |
 
 ## History
 
 | Date | What landed |
 |---|---|
+| 2026-12-23 14:00 | R7 rebuilt (ADR-019): the model is a program in a CAD language, and that text is the only source. New Program pane, new assistant loop that builds, looks and corrects, new file format 3 (older files still open), new `npm run cad` command. The geometry IR and its side files are gone |
 | 2026-12-22 18:00 | R7 restore from IR history: an earlier model revision opens as a new project. The IR wins for depth, radius and one added circular cut; anything else is refused in words |
 | 2026-12-22 16:00 | R7 revision history across saves: the project file keeps up to 20 earlier IR texts, newest first. Restoring from them needs the IR-to-model build, which is still open |
 | 2026-12-22 14:00 | R9 version history: project menu lists the kept versions; each opens as a new project. The store keeps the latest autosave per session and the last replaced saved file |
@@ -242,32 +243,20 @@ Dates after today are rough estimates from the pace so far: about 5 to 8 pieces 
 
 | Feature | Status | Release | Note |
 |---|---|---|---|
-| Chat with a local model | live | R0 | Can inspect the document and propose a few confirmed changes |
+| Chat with a local model | live | R0 | Gemma or Qwen on this Mac |
 | Attach images to a message | live | R0 | |
 | Claude and OpenAI models | live | R0 | Not yet tested with real keys |
-| AI reads the part and answers questions about it | live | R7 | Calls inspect_model for feature, sketch entity and parameter summaries; local or selected cloud model receives the result |
-| AI proposes parameter changes | planned | R7 | Removed 2026-12-21 with the per-feature assistant tools (ADR-016). Returns through the IR language |
-| AI builds an extruded rectangle | planned | R7 | Removed 2026-12-21 (ADR-016). Returns through the IR language |
-| AI builds an extruded circle | planned | R7 | Removed 2026-12-21 (ADR-016). Returns through the IR language |
-| AI builds an extruded polygon | planned | R7 | Removed 2026-12-21 (ADR-016). Returns through the IR language |
-| AI cuts a circular through-hole | planned | R7 | Removed 2026-12-21 (ADR-016). Returns through the IR language |
-| AI revolves a sketch profile | planned | R7 | Removed 2026-12-21 (ADR-016). Returns through the IR language |
-| AI CAD architecture and operation audit | built | R7 | Major current persistence, history, UI/sketch edit, AI, preview and kernel paths mapped in `architecture/AI_CAD_CURRENT_STATE_AUDIT.md`; kernel/brepjs study already exists |
-| CAD geometry IR v1 contract draft | built | R7 | Graph vocabulary and example in `architecture/CAD_GEOMETRY_IR_V1_DRAFT.md`; distinct from raw OCCT API and current feature tree |
-| IR → OCCT round-trip prototype | built | R7 | Isolated editor preview only. `packages/geometry-ir` drives an opt-in orange viewport preview. Existing depth/radius edits map back to native sources; one circular cut or new body can be added on the body's source sketch plane and promoted to native sketch + extrusion nodes. Apply is one undoable transaction after source/fidelity checks. Non-circular new profiles, AI, persistence and imported B-rep serialization remain planned |
-| Canonical IR persistence and revision history | building | R7 | IR history: each save that changes the model keeps the IR it replaces in the project file, up to 20. Version history lists earlier model revisions; opening one applies its supported changes to the current model as a new project. Changes it cannot apply are refused in words |
-| IR compiler and reverse serializer | building | R7 | OCCT compilation plus current-document serializer for solved profiles and blind extrusions/cuts. It flattens sketch constraints, maps extrusion depths to native source features, and reports unsupported graphs; broader features, imported B-rep and formal fidelity reporting remain |
-| UI edits update canonical IR | planned | R7 | All manual edits, including drag/constraint/property edits, become IR transactions before recompilation |
-| AI creates, inspects and edits complete models | planned | R7 | Full IR or lossless revision-bound partitions; model edits same language; no shape-specific modeling tools as primary interface |
-| Geometry capability and portability registry | planned | R7 | Broad kernel-backed geometry operations with stable language semantics, backend support/limits and examples; exclude raw OCCT types and defaults |
-| AI build/inspect/adjust loop | planned | R7 | Compile isolated IR draft, return diagnostics, measurements and multi-view render, allow bounded model revisions before user confirmation |
-| Existing AI CAD tool bridge | built | R7 | Read-only inspection stays. The feature-specific write tools were removed 2026-12-21 (ADR-016) |
-| Legacy project migration and opaque B-rep support | planned | R7 | Migrate existing native projects; retain unrecognised/imported geometry as explicit, provenance-bearing lower-level assets |
-| Round-trip, edit and geometry benchmark | planned | R7 | Test IR→model→IR, model→IR, manual edits, imported STEP, ambiguous topology and parametric editability |
-| Feature reconstruction, training data and fine-tuning | planned | R8 | Separate follow-on workstreams; inferred intent is labelled and these do not block the core language |
-| Photo to editable part | planned | R8 | |
-| Drawing to editable part | planned | R8 | |
-| Asks for missing sizes instead of guessing | planned | R8 | |
+| The model is a program in a CAD language | live | R7 | One text is the source for the tools, the assistant and the project file (ADR-019, `CAD_LANGUAGE.md`) |
+| Program pane | live | R7 | The model as text beside the part: live errors at their line, apply as one undo step, open and download `.cad` files |
+| AI creates complete parts | live | R7 | Writes the whole program: parameters, sketches and every feature kind |
+| AI reads and changes an existing part | live | R7 | Reads the program, sizes and pictures, and edits only the lines it needs |
+| AI build, look and correct loop | live | R7 | Errors with their place and a hint, measured sizes, holes and print checks, pictures from chosen sides or cut open. Ends after 14 builds or when it is stuck |
+| Use any other AI | live | R7 | Copy AI guide in the Program pane, then paste the program that comes back |
+| Command line for programs | live | R7 | `npm run cad -- part.cad --render part.png` builds, measures and draws a part without the app |
+| Benchmark of parts for comparing models | planned | R8 | A fixed set of requests with measured results, to see which model is good enough |
+| Photo to editable part | planned | R8 | Images already go to the model with the request. Needs the benchmark and a comparison of the picture with the part |
+| Drawing to editable part | planned | R8 | As for photos, with every dimension on the drawing checked |
+| Asks for missing sizes instead of guessing | planned | R8 | Today it picks a size, makes it a parameter and says so |
 
 ### Printing and quality
 

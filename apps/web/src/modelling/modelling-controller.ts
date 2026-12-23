@@ -40,6 +40,7 @@
 //   reportKernelCrash()            called when the kernel worker was replaced (counted in the state)
 //   dispose()                      removes the bodies, releases the tokens and stops the worker
 
+import { ProgramError, type Diag } from '@cad/document';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { ThreadDrawing } from '@cad/document';
 import { IMPORT_PLANE, parseSketchFile, reportOf, sketchFeatureFromImport, type SketchImportReport } from '@cad/document';
@@ -108,7 +109,6 @@ import type { ImportBlobStore, ImportInput, SketchFileInput } from './import-blo
 import { buildDisplayMesh } from './display-mesh-builder';
 import { formatMm, parseLengthMm } from './length-input';
 import { plainFailure } from './feature-model';
-import { irTextOf } from './ir-serializer';
 import { sketchDragPortFor, type SketchDragPort } from './sketch-drag-port';
 
 /** The document as the project layer sees it. Structurally the same as the persistence package's DocumentSource. */
@@ -130,6 +130,9 @@ export interface ModellingError {
 }
 
 /** The result of a feature or parameter operation. A refusal carries the reason in words. */
+/** The result of replacing the model's program text: the errors say where in the text they are. */
+export type ProgramResult = OpResult & { readonly diagnostics?: readonly Diag[] };
+
 export type OpResult = { readonly ok: true } | { readonly ok: false; readonly message: string; readonly code: string };
 
 /** The result of a DXF or SVG import: what was read and what was skipped, or the refusal in words (P8-05). */
@@ -308,6 +311,10 @@ export interface ModellingController {
   /** Puts the rollback bar after a feature, or at the end of the tree when null. */
   setRollback(featureId: Id | null): Promise<OpResult>;
   loadSample(): Promise<boolean>;
+  /** The model as program text (ADR-019): the text a save writes, and the text the assistant and the Program pane edit. */
+  programSource(): string;
+  /** Replaces the model by an edited program, as one undo step. A program with errors changes nothing and returns them. */
+  applyProgram(source: string, label: string, origin: 'user' | 'ai'): Promise<ProgramResult>;
   undo(): Promise<boolean>;
   redo(): Promise<boolean>;
   /** Replaces the document with a stored project (its text, already checked by the project layer). Clears the undo history. */
@@ -991,6 +998,30 @@ export function createModellingController(options: ModellingOptions): ModellingC
       return controller.edit('Sample part', (doc) => blockWithHolePart(doc));
     },
 
+    programSource() {
+      return store.source;
+    },
+
+    async applyProgram(source, label, origin) {
+      if (disposed) return { ok: false, code: 'DISPOSED', message: 'The model is closed.' };
+      if (ctl.getState().preview !== null) return { ok: false, code: 'PREVIEW_ACTIVE', message: 'Finish or cancel the open sketch or feature dialog first.' };
+      let refused: ProgramError | null = null;
+      const ok = await call(async () => {
+        try {
+          await store.setSource(label, origin, source);
+        } catch (err) {
+          if (!(err instanceof ProgramError)) throw err;
+          refused = err;
+        }
+      });
+      await settled();
+      const errors = refused as ProgramError | null;
+      if (errors) return { ok: false, code: 'PROGRAM', message: errors.message, diagnostics: errors.diagnostics };
+      if (ok) return { ok: true };
+      const e = ctl.getState().error;
+      return { ok: false, code: e?.code ?? 'INTERNAL', message: e?.message ?? 'The change was refused.' };
+    },
+
     async undo() {
       if (disposed || !store.canUndo || ctl.getState().preview !== null) return false;
       const ok = await call(() => store.undo());
@@ -1036,7 +1067,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
         get revision() {
           return store.revision;
         },
-        serialize: (savedAt) => store.serialize(savedAt, irTextOf(ctl.getState())),
+        serialize: (savedAt) => store.serialize(savedAt),
         subscribe: (listener) =>
           store.subscribe((event) => {
             if (event.type === 'document') listener();

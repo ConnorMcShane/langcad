@@ -1,0 +1,227 @@
+// What a build made, for whoever wrote the program (ADR-019): a language model, a person in the code pane, or a test. Facts only,
+// all from the compiler, the solver and the kernel: every error at its place in the text, then sizes, volumes, holes and printing
+// checks. No model decides here whether a part is valid.
+
+import { positionOf, quoteName, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
+
+export interface BodyFacts3D {
+  readonly id: string;
+  readonly name: string;
+  readonly visible: boolean;
+  readonly min: readonly [number, number, number];
+  readonly max: readonly [number, number, number];
+  readonly volume?: number;
+  readonly solids?: number;
+  readonly faces: number;
+  readonly edges: number;
+  /** Round faces, grouped by axis and size: holes, bosses and rounded corners. */
+  readonly round: readonly { readonly diameter: number; readonly along: string; readonly at: readonly (readonly [number, number, number])[] }[];
+}
+
+export interface PrintCheck {
+  readonly ok: boolean;
+  readonly name: string;
+  readonly text: string;
+}
+
+export interface BuildReport {
+  /** True when the program compiled and every step built. */
+  readonly ok: boolean;
+  readonly diagnostics: readonly Diag[];
+  readonly steps: readonly { readonly id: string; readonly kind: string; readonly state: FeatureState['state'] | 'notCompiled' }[];
+  readonly bodies: readonly BodyFacts3D[];
+  readonly print: readonly PrintCheck[];
+}
+
+const n = (x: number, digits = 2): string => String(Number(x.toFixed(digits)) + 0);
+
+/** The faces of a body as a program names them, for "it has these faces" hints. */
+function faceNames(shape: TrackedShape): string[] {
+  const out: string[] = [];
+  for (const i of shape.items) {
+    if (i.kind !== 'face') continue;
+    const m = /^([^/(]+)\/(cap|lat):([^/]+)$/.exec(i.key);
+    if (m) out.push(m[2] === 'cap' ? `${quoteName(m[1]!)}.${m[3]}` : `${quoteName(m[1]!)}.side(${quoteName(m[3]!)})`);
+  }
+  return out;
+}
+
+/** A step that did not build, as a diagnostic at its statement. Null when it built, or only waits for another step. */
+export function stepDiag(doc: ModelDocument, compiled: Pick<Compiled, 'steps'>, result: Pick<RegenResult, 'bodies'>, id: string, state: FeatureState): Diag | null {
+  const span = compiled.steps.get(id)?.span ?? { start: 0, end: 0 };
+  const f = doc.features.find((x) => x.id === id)!;
+  switch (state.state) {
+    case 'error': {
+      const cause = state.likelyCause && state.likelyCause !== state.message ? state.likelyCause : undefined;
+      const places = state.constraintIds && state.constraintIds.length > 0 ? ` Constraints: ${state.constraintIds.join(', ')}.` : '';
+      return { severity: 'error', code: state.code, message: `step '${id}' did not build: ${state.message}${places}`, span, ...(cause ? { hint: cause } : {}) };
+    }
+    case 'referenceIssue': {
+      const target = 'target' in f && typeof f.target === 'string' ? f.target : undefined;
+      const shape = target !== undefined ? result.bodies.get(target)?.tracked : undefined;
+      const names = shape ? faceNames(shape) : [];
+      const what = state.issues.map((i) => (i.state === 'lost' ? `nothing matches ${i.ref}` : `${i.ref} matches ${i.candidates?.length ?? 'several'}, and one is needed`)).join('; ');
+      return { severity: 'error', code: 'REFERENCE', message: `step '${id}' did not build: ${what}`, span, ...(names.length > 0 ? { hint: `'${target}' has these faces: ${names.slice(0, 24).join(', ')}${names.length > 24 ? ', ...' : ''}.` } : {}) };
+    }
+    case 'cycle':
+      return { severity: 'error', code: 'CYCLE', message: `step '${id}' depends on itself: ${state.cycle.join(' -> ')}`, span };
+    case 'unsupported':
+      return { severity: 'error', code: 'UNSUPPORTED', message: `step '${id}' cannot be built here (${state.kind})`, span };
+    case 'blocked':
+    case 'ok':
+    case 'suppressed':
+    case 'rolledBack':
+      return null;
+  }
+}
+
+const AXES = [['X', 0], ['Y', 1], ['Z', 2]] as const;
+
+function roundFaces(shape: TrackedShape): BodyFacts3D['round'] {
+  const groups = new Map<string, { diameter: number; along: string; at: Map<string, readonly [number, number, number]> }>();
+  for (const i of shape.items) {
+    const p = i.fingerprint;
+    if (i.kind !== 'face' || p.geom !== 'cylinder' || p.radius === undefined || !p.axis) continue;
+    const axis = AXES.find(([, k]) => Math.abs(p.axis![k]) > 1 - 1e-6);
+    const along = axis?.[0] ?? `(${p.axis.map((x) => n(x)).join(', ')})`;
+    const at = [...(p.location ?? p.centroid)] as [number, number, number];
+    if (axis) at[axis[1]] = p.centroid[axis[1]];
+    const key = `${n(p.radius, 3)}|${along}`;
+    const g = groups.get(key) ?? { diameter: p.radius * 2, along, at: new Map() };
+    g.at.set(at.map((x) => n(x)).join(), at);
+    groups.set(key, g);
+  }
+  return [...groups.values()].map((g) => ({ diameter: g.diameter, along: g.along, at: [...g.at.values()] }));
+}
+
+function factsOf(doc: ModelDocument, id: string, b: BodyState): BodyFacts3D {
+  const record = doc.bodies.find((x) => x.id === id);
+  return {
+    id,
+    name: record?.name ?? id,
+    visible: record?.visible ?? true,
+    min: b.bounds.min,
+    max: b.bounds.max,
+    ...(b.volume !== undefined ? { volume: b.volume } : {}),
+    ...(b.solids !== undefined ? { solids: b.solids } : {}),
+    faces: b.tracked.items.filter((i) => i.kind === 'face').length,
+    edges: b.tracked.items.filter((i) => i.kind === 'edge').length,
+    round: roundFaces(b.tracked),
+  };
+}
+
+/** Faces steeper than this from upright need support when printed (degrees). */
+const OVERHANG = 45;
+
+/** Whether the visible bodies can be printed as they stand, with Z up. */
+export function printChecks(bodies: readonly BodyFacts3D[], meshes: ReadonlyMap<string, TessellatedBody>): PrintCheck[] {
+  const shown = bodies.filter((b) => b.visible);
+  if (shown.length === 0) return [];
+  const out: PrintCheck[] = [];
+  const loose = shown.filter((b) => (b.solids ?? 1) !== 1);
+  out.push({ ok: loose.length === 0, name: 'solid', text: loose.length === 0 ? 'every body is one closed solid' : loose.map((b) => `'${b.id}' is ${b.solids === 0 ? 'not a closed solid' : `${b.solids} separate pieces: parts of it do not touch`}`).join('; ') });
+  const floor = Math.min(...shown.map((b) => b.min[2]));
+  let bed = 0;
+  let steep = 0;
+  let worst: { at: [number, number, number]; area: number } | undefined;
+  const limit = -Math.cos((OVERHANG * Math.PI) / 180) - 1e-3;
+  for (const b of shown) {
+    for (const f of meshes.get(b.id)?.faces ?? []) {
+      let faceSteep = 0;
+      const middle: [number, number, number] = [0, 0, 0];
+      for (let i = 0; i + 2 < f.indices.length; i += 3) {
+        const p = [0, 1, 2].map((k) => [0, 1, 2].map((c) => f.positions[f.indices[i + k]! * 3 + c]!));
+        const u = p[1]!.map((x, c) => x - p[0]![c]!);
+        const v = p[2]!.map((x, c) => x - p[0]![c]!);
+        const c = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+        const len = Math.hypot(...c);
+        if (len === 0) continue;
+        const z = Math.max(...p.map((q) => q[2]!));
+        if (c[2]! / len > limit) continue;
+        if (z - floor < 0.01) bed += len / 2;
+        else {
+          faceSteep += len / 2;
+          for (let k = 0; k < 3; k++) middle[k] = middle[k]! + ((p[0]![k]! + p[1]![k]! + p[2]![k]!) / 3) * (len / 2);
+        }
+      }
+      steep += faceSteep;
+      if (faceSteep > (worst?.area ?? 1)) worst = { at: middle.map((x) => x / faceSteep) as [number, number, number], area: faceSteep };
+    }
+  }
+  out.push({ ok: Math.abs(floor) < 1e-3, name: 'on the bed', text: Math.abs(floor) < 1e-3 ? 'the lowest point is at z = 0' : `the lowest point is at z = ${n(floor)} mm, not 0` });
+  out.push({ ok: bed > 1, name: 'flat base', text: `${n(bed, 0)} mm2 lies flat on the bed` });
+  out.push({ ok: steep < 1, name: 'overhangs', text: steep < 1 ? `no face overhangs more than ${OVERHANG} degrees` : `${n(steep, 0)} mm2 overhangs more than ${OVERHANG} degrees and may need support${worst ? `; the largest is near (${worst.at.map((x) => n(x, 1)).join(', ')})` : ''}` });
+  return out;
+}
+
+/** Joins the compiler's findings with the build's. `result` is null when the program was not built. */
+export function reportOf(compiled: Compiled, result: RegenResult | null, meshes: ReadonlyMap<string, TessellatedBody> = new Map()): BuildReport {
+  const doc = compiled.document;
+  const diagnostics: Diag[] = [...compiled.diagnostics];
+  const steps: BuildReport['steps'][number][] = [];
+  for (const st of compiled.program.statements) {
+    const id = st.name?.name;
+    if (st.kind !== 'step' || id === undefined) continue;
+    const f = doc.features.find((x) => x.id === id);
+    const state = f && result?.features.get(id);
+    if (state) steps.push({ id, kind: f.kind, state: state.state });
+    else if (!f && st.value.t === 'call' && st.value.path[0]!.name !== 'variant') steps.push({ id, kind: st.value.path[0]!.name, state: 'notCompiled' });
+  }
+  if (result) {
+    for (const [id, issue] of result.paramIssues) {
+      const name = doc.parameters.find((p) => p.id === id)?.name ?? id;
+      diagnostics.push({ severity: 'error', code: issue.code, message: `param '${name}': ${issue.message}`, span: compiled.params.get(name)?.span ?? { start: 0, end: 0 } });
+    }
+    for (const f of doc.features) {
+      const state = result.features.get(f.id);
+      const d = state && stepDiag(doc, compiled, result, f.id, state);
+      if (d) diagnostics.push(d);
+      // A sketch with loose points builds, and moves in ways nobody asked for when a size changes.
+      const sk = result.sketches.get(f.id);
+      if (sk && sk.dof > 0 && state?.state === 'ok') {
+        const loose = Object.entries(sk.mobility).filter(([, m]) => m > 0).map(([e]) => e);
+        diagnostics.push({ severity: 'warning', code: 'LOOSE_SKETCH', message: `sketch '${f.id}' is not fully held: ${sk.dof} way${sk.dof === 1 ? '' : 's'} to move${loose.length > 0 ? ` (${loose.slice(0, 8).join(', ')})` : ''}`, span: compiled.steps.get(f.id)?.span ?? { start: 0, end: 0 }, hint: 'Add sizes or constraints, or write points with their place instead of guess.' });
+      }
+    }
+  }
+  diagnostics.sort((a, b) => a.span.start - b.span.start);
+  const bodies = result ? [...result.bodies].map(([id, b]) => factsOf(doc, id, b)) : [];
+  const built = result !== null && doc.features.every((f) => ['ok', 'suppressed', 'rolledBack'].includes(result.features.get(f.id)?.state ?? 'blocked'));
+  return { ok: compiled.ok && built && !diagnostics.some((d) => d.severity === 'error'), diagnostics, steps, bodies, print: printChecks(bodies, meshes) };
+}
+
+/** One finding with its line of the program, as a compiler shows it. */
+export function formatDiag(source: string, d: Diag): string {
+  const { line, column } = positionOf(source, d.span.start);
+  const text = source.split('\n')[line - 1] ?? '';
+  const width = Math.max(1, Math.min(d.span.end - d.span.start, text.length - column + 1));
+  const bar = String(line).length;
+  return `${d.severity} ${d.code} at line ${line}, column ${column}: ${d.message}\n${line} | ${text}\n${' '.repeat(bar)} | ${' '.repeat(column - 1)}${'^'.repeat(width)}${d.hint ? `\n${' '.repeat(bar)}   ${d.hint}` : ''}`;
+}
+
+const MAX_SHOWN = 12;
+
+/** The whole report as text. */
+export function formatReport(source: string, r: BuildReport): string {
+  const out: string[] = [];
+  const errors = r.diagnostics.filter((d) => d.severity === 'error');
+  const warnings = r.diagnostics.filter((d) => d.severity === 'warning');
+  const failed = r.steps.filter((s) => s.state !== 'ok' && s.state !== 'suppressed' && s.state !== 'rolledBack');
+  out.push(r.ok ? `BUILT: every step built (${r.steps.length} steps).` : `NOT BUILT: ${errors.length} error${errors.length === 1 ? '' : 's'}.`);
+  for (const d of [...errors, ...warnings].slice(0, MAX_SHOWN)) out.push('', formatDiag(source, d));
+  if (errors.length + warnings.length > MAX_SHOWN) out.push('', `... and ${errors.length + warnings.length - MAX_SHOWN} more. Fix these first.`);
+  const waiting = failed.filter((s) => s.state === 'blocked' || s.state === 'notCompiled').map((s) => s.id);
+  if (waiting.length > 0) out.push('', `Not built because of the errors: ${waiting.join(', ')}.`);
+  if (r.bodies.length > 0) out.push('', r.ok ? 'BODIES' : 'BODIES (so far, without the steps that failed)');
+  for (const b of r.bodies) {
+    const size = b.max.map((x, i) => n(x - b.min[i]!));
+    out.push(`- ${b.id}${b.name !== b.id ? ` "${b.name}"` : ''}: ${size.join(' x ')} mm (x ${n(b.min[0])} to ${n(b.max[0])}, y ${n(b.min[1])} to ${n(b.max[1])}, z ${n(b.min[2])} to ${n(b.max[2])})${b.volume !== undefined ? `, volume ${n(b.volume / 1000)} cm3` : ''}, ${b.solids ?? 1} solid${b.solids === 1 || b.solids === undefined ? '' : 's'}, ${b.faces} faces${b.visible ? '' : ', hidden'}`);
+    for (const g of b.round.slice(0, MAX_SHOWN)) out.push(`    round, diameter ${n(g.diameter)} mm along ${g.along}: ${g.at.slice(0, 8).map((p) => `(${p.map((x) => n(x)).join(', ')})`).join(' ')}${g.at.length > 8 ? ` and ${g.at.length - 8} more` : ''}`);
+  }
+  if (r.print.length > 0) {
+    out.push('', 'PRINTING');
+    for (const c of r.print) out.push(`- ${c.ok ? 'ok' : 'CHECK'}: ${c.name}: ${c.text}`);
+  }
+  return out.join('\n');
+}
+

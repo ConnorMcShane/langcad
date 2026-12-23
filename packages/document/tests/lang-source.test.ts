@@ -1,0 +1,102 @@
+// ADR-019: the program text is the source of the model. An edit in the app rewrites only its own statement, undo and redo bring the
+// text back with the model, a wrong program changes nothing, and the file holds the text.
+import { describe, expect, it } from 'vitest';
+import { compileProgram } from '../src/lang/compile';
+import { parseProject } from '../src/persistence/envelope';
+import { addFeature, setSuppressed } from '../src/edit/commands';
+import { DocumentStore, ProgramError } from '../src/store/document-store';
+import { FakeKernel } from '../src/testing/fake-kernel';
+import { FakeSolver } from '../src/testing/fake-solver';
+import { setParamExpr } from '../src/testing/fixtures';
+import type { Feature } from '../src/schema/types';
+
+const SOURCE = `model("Plate")
+
+# The width the customer asked for.
+param width = 40 mm
+param thick = 6 mm
+
+base = sketch(on: XY) {
+  # centred, so the part stays symmetric
+  outline = rect(center: (0, 0), size: (width, 20))
+}
+plate = extrude(base, distance: thick) # the plate
+soft = fillet(edges(plate.top), radius: 1 mm)
+`;
+
+const open = () => new DocumentStore({ kernel: new FakeKernel(), solver: new FakeSolver(), document: compileProgram(SOURCE).document, source: SOURCE });
+
+describe('the text follows the model', () => {
+  it('a new store has the text it was opened with', () => {
+    expect(open().source).toBe(SOURCE);
+  });
+
+  it('a parameter changed in the app changes one line and keeps every comment', async () => {
+    const store = open();
+    await store.apply('width', 'user', (d) => setParamExpr(d, d.parameters[0]!.id, '55 mm'));
+    expect(store.source).toBe(SOURCE.replace('width = 40 mm', 'width = 55 mm'));
+  });
+
+  it('a step suppressed in the app changes only its own statement', async () => {
+    const store = open();
+    await store.apply('off', 'user', (d) => setSuppressed(d, 'soft', true));
+    const lines = store.source.split('\n');
+    expect(lines.slice(0, 11)).toEqual(SOURCE.split('\n').slice(0, 11));
+    expect(compileProgram(store.source).document.features.at(-1)).toMatchObject({ id: 'soft', suppressed: true });
+  });
+
+  it('a step added in the app is added to the text', async () => {
+    const store = open();
+    const step = { id: 'm1', name: 'Move 1', kind: 'move', suppressed: false, target: 'plate', offset: { x: { expr: '5 mm' }, y: { expr: '0 mm' }, z: { expr: '0 mm' } }, copy: false } as unknown as Feature;
+    await store.apply('move', 'user', (d) => addFeature(d, step));
+    expect(store.source.startsWith(SOURCE.trimEnd())).toBe(true);
+    expect(store.source).toMatch(/\nm1 .*= move\(/);
+  });
+});
+
+describe('the model follows the text', () => {
+  it('an edited program is one undo step, and undo and redo bring back the exact text', async () => {
+    const store = open();
+    const next = SOURCE.replace('thick = 6 mm', 'thick = 9 mm').replace('customer', 'client');
+    await store.setSource('Edit the program', 'user', next);
+    expect(store.document.parameters[1]).toMatchObject({ name: 'thick', expr: '9 mm' });
+    expect(store.source).toBe(next);
+    await store.undo();
+    expect(store.source).toBe(SOURCE);
+    expect(store.canUndo).toBe(false);
+    await store.redo();
+    expect(store.source).toBe(next);
+  });
+
+  it('a program with an error is refused with its place, and changes nothing', async () => {
+    const store = open();
+    const before = store.document;
+    const bad = SOURCE.replace('distance: thick', 'distance: thik');
+    await expect(store.setSource('Edit', 'ai', bad)).rejects.toThrow(ProgramError);
+    const diag = compileProgram(bad).diagnostics[0]!;
+    expect(bad.slice(diag.span.start, diag.span.end)).toBe('thik');
+    expect(`${diag.message} ${diag.hint ?? ''}`).toMatch(/thick/);
+    expect(store.document).toBe(before);
+    expect(store.source).toBe(SOURCE);
+  });
+
+  it('a changed comment is kept, and is not an undo step', async () => {
+    const store = open();
+    await store.setSource('Edit', 'user', SOURCE.replace('customer', 'client'));
+    expect(store.source).toContain('client');
+    expect(store.canUndo).toBe(false);
+  });
+});
+
+describe('the file', () => {
+  it('holds the text and nothing that repeats it, and opens with its comments', async () => {
+    const store = open();
+    const file = store.serialize('2026-12-23T00:00:00.000Z');
+    expect(JSON.parse(file)).toMatchObject({ formatVersion: 3, source: SOURCE });
+    expect(JSON.parse(file)).not.toHaveProperty('document');
+    expect(parseProject(file).source).toBe(SOURCE);
+    const other = open();
+    await other.load(file);
+    expect(other.source).toBe(SOURCE);
+  });
+});

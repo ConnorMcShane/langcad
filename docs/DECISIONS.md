@@ -267,6 +267,8 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 
 ## ADR-016: the AI assistant is built on the intermediate representation language; shape-specific tools are deprecated
 
+**Replaced by ADR-019.**
+
 **Date:** 2026-12-21. **Status:** accepted by the user, with the plan in `docs/architecture/AI_CAD_INSTRUCTION_SYSTEM.md`.
 
 **Decision:** the assistant's modelling interface is the canonical IR. The per-feature write tools (`create_extruded_rectangle`, `create_extruded_circle`, `create_extruded_polygon`, `cut_circular_hole`, `revolve_sketch_profile`, `set_parameter`) were deprecated on 2026-12-21 and then removed the same day, at the user's request (X1): there are no users yet, and the IR path replaces them. They return through the IR language with equivalent tests. `inspect_model` stays as the read-only path until an IR inspector replaces it.
@@ -290,6 +292,8 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 
 ## ADR-018: the IR is the source of truth for models in its scope (phased)
 
+**Replaced by ADR-019.**
+
 **Decision (user, 2026-12-22):** for a model the IR can express, the IR is the source. A manual edit to such a model is written as an IR edit, and the document is derived from the edited IR. Models outside the IR's scope keep the document as their source, as now.
 
 **Scope, phase A.** The IR covers sketch rectangles, circles and polygons, one-sided blind extrusions and circular cuts. Phase A routes one class of manual edit through the IR: changing a parameter that drives an extrusion's depth or radius. The edit is applied as an IR transaction (base IR, edited IR, checked against the document). It is one undo step, and the project is saved from the result. Other manual edits (feature dialogs, sketch edits) stay document-authored until a later phase.
@@ -301,3 +305,35 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 **Why:** the design doc describes one canonical IR. Two copies (document and IR) that can drift are the risk this avoids. The cost is that the IR serializer's scope limits which models get the IR path, so phase A covers only part of the app.
 
 **Consequences:** out-of-scope models are unchanged. The document stays the saved form until phase B, so a save still writes both (the document and the IR text).
+
+## ADR-019: the model is a program in a CAD language, and that text is the only source
+
+**Date:** 2026-12-23. **Status:** accepted; the user asked for a rebuild from first principles and left the design to the architect. **Replaces** ADR-016 and ADR-018. The geometry IR (`packages/geometry-ir`) and its side files are removed.
+
+**Decision.** A model is a text in a small, purpose-built CAD language: parameters, sketches with constraints, and steps that name each other. That text is what a project file holds. The feature history (`ModelDocument`) is compiled from it and is never stored. The feature tools, the sketch editor, the Program pane and the assistant all change the same text.
+
+**What the language is.** Statements such as `plate = extrude(base, distance: thick)`. There are no loops, functions, imports or conditions, and nothing in it is executed: a program is data that `packages/document/src/lang` parses, checks and turns into features. Counts and sizes are expressions, and repetition is a pattern step. The price is that a program cannot compute new steps. The gain is that every program can be edited with the ordinary tools, and that a text written by any model is safe to open.
+
+**How a change in the app reaches the text.** The tools still edit the compiled history. `reconcile` then rewrites only the statements that differ, compiles the result and compares it with the history before it is accepted. Comments and untouched lines stay as they were. A point whose place is only a first guess has its numbers updated in place. A step the language cannot write is kept as `raw("...")`. If a model cannot be written at all, the file falls back to the older JSON form, so no work is lost.
+
+**Errors.** Every finding has a place in the text, a sentence, and a hint where one is known (near names, the faces a body has). Compiler, solver and kernel errors use one report, with the measured part below it. A model never decides whether its own program is right.
+
+**The assistant.** Five tools: `read_model`, `write_model`, `edit_model`, `view_model`, `language_reference`. They run on a draft with its own kernel workers. A task ends after 14 builds, after the same errors four times in a row, or when the model is satisfied. The last version that built goes in the open model as one undo step. If the model changed meanwhile, the app asks first. The tools do not know which provider is used, and "Copy AI guide" gives the same guide to a model outside the app.
+
+**Alternatives considered.**
+
+| Option | Why not |
+|---|---|
+| Python or JavaScript (CadQuery, build123d, JSCAD) | Runs arbitrary code from a model, and the tools cannot edit a program that computes its steps |
+| OpenSCAD | Meshes, no sketch constraints, no history to edit, GPL |
+| Zoo KCL | Closest to this design. It is tied to a hosted engine, so it could not use the local kernel |
+| FeatureScript | The model to follow for "the part is a program", but it exists only inside Onshape |
+| STEP (ISO 10303) | An exchange form for finished shapes. The part for construction history (10303-55) is hardly implemented |
+| JSON tree | Costs a model many more tokens, has no comments, and gives poor error places |
+| Keep the document and an IR side by side | Two sources that drift. This is what ADR-018 had become |
+
+**References to faces and edges** are names built from the step that made them (`plate.top`, `body.side(outline_4)`), never kernel ids or triangle numbers. **Known limit:** the text does not hold the measurements the app also keeps for a picked face. During a session they help to find a face again after its name changed. After a reload only the name is used.
+
+**Imported geometry** has no history. It is one `import` step that names the file, and later steps can cut and extend it.
+
+**Also given up:** the list of earlier IR texts inside a project file. Version history in the project menu covers it.

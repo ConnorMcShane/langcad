@@ -29,7 +29,7 @@ async function revisionsNewestFirst(h: MemoryRepositoryHandle, id: string): Prom
 async function corruptNewest(h: MemoryRepositoryHandle, id: string): Promise<number> {
   const newest = (await autosaves(h, id)).at(-1);
   if (!newest) throw new Error('no versions to corrupt');
-  h.recovery.tamper(id, newest.seq, (t) => t.replace(/"name": "[^"]*"/, '"name": "Damaged on disk"'));
+  h.recovery.tamper(id, newest.seq, (t) => t.replace(/model\([^)]*\)/, 'model(Damaged on disk)'));
   return newest.revision;
 }
 
@@ -188,7 +188,7 @@ describe('opening a project with recovery', () => {
     const id = await make(h);
     const t = await writer(h, id);
     await autosaveNamed(h, t, 1, 'Rescue me');
-    const corrupt = docText(id, 'Broken').replace('"Broken"', '"Edited"');
+    const corrupt = docText(id, 'Broken').replace('Broken', 'Edited');
     await h.projects.saveProject({ id, name: 'Part', updatedAt: 'x', text: corrupt });
 
     const opened = await h.repository.open(id);

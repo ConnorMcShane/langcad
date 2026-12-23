@@ -1,4 +1,6 @@
 // Save, load and undo, on a real DocumentStore (with the document package's test kernel).
+import { modelMeaning } from '@cad/document/testing';
+import { parseProject } from '@cad/document';
 import { DocumentStore, type ModelDocument } from '@cad/document';
 import { FakeKernel, FakeSolver, sampleDocument } from '@cad/document/testing';
 import { describe, expect, it } from 'vitest';
@@ -38,7 +40,7 @@ describe('save, load and undo round-trip exactly', () => {
     // Load: a fresh store from the stored text is the same model.
     const loaded = newStore(sampleDocument());
     await loaded.load(storedText);
-    expect(JSON.parse(JSON.stringify(loaded.document))).toEqual(savedDocument);
+    expect(modelMeaning(loaded.document)).toEqual(modelMeaning(savedDocument));
     expect(loaded.canUndo).toBe(false);
 
     // Undo: an edit after the save, then undo, lands on exactly the saved model.
@@ -48,7 +50,7 @@ describe('save, load and undo round-trip exactly', () => {
     expect(store.document.name).toBe('Later edit');
     await store.undo();
     expect(JSON.parse(JSON.stringify(store.document))).toEqual(savedDocument);
-    expect(JSON.parse(store.serialize('2026-04-04T00:00:00.000Z')).document).toEqual(savedDocument);
+    expect(modelMeaning(parseProject(store.serialize('2026-04-04T00:00:00.000Z')).document)).toEqual(modelMeaning(savedDocument));
 
     await session.value.close();
     await store.dispose();

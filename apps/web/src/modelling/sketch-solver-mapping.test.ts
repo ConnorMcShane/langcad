@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { isSketchUnsupported, type SolveRequest, type SolverConstraint, type SolverConstraintKind, type SolverEntity } from '@cad/document';
 import type { SolveResult as SolverResult } from '@cad/solver';
-import { fromSolverResult, toSolverSketch } from './sketch-solver-mapping';
+import { fromSolverResult, toSolverSketch } from '@cad/engine';
 
 const A = { entity: 'a', point: 'self' } as const;
 const B = { entity: 'b', point: 'self' } as const;

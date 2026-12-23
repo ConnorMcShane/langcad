@@ -1,8 +1,9 @@
 // P7-00: save, load and undo round-trip exactly for the new kinds, and files saved before P7-00 keep their bytes.
+import { modelMeaning } from '../src/testing/same-model';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { documentChecksum, parseProject, serializeProject } from '../src/persistence/envelope';
+import { parseProject, serializeProject } from '../src/persistence/envelope';
 import { addFeature, deleteFeature, editFeature } from '../src/edit/commands';
 import { DocumentStore } from '../src/store/document-store';
 import { FakeKernel } from '../src/testing/fake-kernel';
@@ -24,8 +25,7 @@ describe('P7-00 round trip: save and load', () => {
     const base = sampleDocument();
     const doc: ModelDocument = { ...base, features: [...base.features, feature] };
     const { text, back } = roundTrip(doc);
-    expect(back).toEqual(doc);
-    expect(documentChecksum(back)).toBe(documentChecksum(doc));
+    expect(modelMeaning(back)).toEqual(modelMeaning(doc));
     expect(serializeProject(back, '2026-12-17T00:00:00.000Z')).toBe(text);
   });
 
@@ -36,24 +36,26 @@ describe('P7-00 round trip: save and load', () => {
     // The first load wraps the unknown feature (kept verbatim in raw). From then on, saving and loading is exact.
     const { back } = roundTrip(doc);
     expect(back.features.map((f) => f.kind)).toEqual([...base.features.map((f) => f.kind), 'unknown']);
-    expect(back.features.slice(0, -1)).toEqual(base.features);
+    expect(modelMeaning(back).features.slice(0, -1)).toEqual(modelMeaning(base).features);
     expect(back.features[back.features.length - 1]).toMatchObject({ kind: 'unknown', originalKind: 'spin', raw: future });
     const again = roundTrip(back);
-    expect(again.back).toEqual(back);
+    expect(modelMeaning(again.back)).toEqual(modelMeaning(back));
     expect(again.text).toBe(serializeProject(back, '2026-12-17T00:00:00.000Z'));
   });
 
-  it('a file saved before P7-00 opens and saves again byte for byte (the fixture file has one extra final newline)', () => {
+  it('a file saved before P7-00 opens, saves as program text, and that file opens as the same model', () => {
     const text = fixture('v1-sample.json');
     const { document, savedAt } = parseProject(text);
-    const bytes = serializeProject(document, savedAt!);
-    expect(text.endsWith('\n')).toBe(true);
-    expect(bytes).toBe(text.slice(0, -1));
+    const saved = serializeProject(document, savedAt!);
+    expect(JSON.parse(saved).formatVersion).toBe(3);
+    const again = parseProject(saved).document;
+    expect(modelMeaning(again)).toEqual(modelMeaning(document));
+    expect(serializeProject(again, savedAt!)).toBe(saved);
   });
 
   it('a sample document with no new kinds saves to the same bytes after a load', () => {
     const { text, back } = roundTrip(sampleDocument());
-    expect(back).toEqual(sampleDocument());
+    expect(modelMeaning(back)).toEqual(modelMeaning(sampleDocument()));
     expect(serializeProject(back, '2026-12-17T00:00:00.000Z')).toBe(text);
   });
 
@@ -121,6 +123,6 @@ describe('P7-00 round trip: undo and redo through add and edit', () => {
     for (const feature of newKindFeatures().slice(0, 3)) await store.apply(`add ${feature.kind}`, 'user', (d) => addFeature(d, feature));
     const text = store.serialize('2026-12-17T00:00:00.000Z');
     const back = parseProject(text).document;
-    expect(back).toEqual(store.document);
+    expect(modelMeaning(back)).toEqual(modelMeaning(store.document));
   });
 });

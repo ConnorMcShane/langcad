@@ -3,18 +3,20 @@
 // memory only, so reloading the page starts a new conversation.
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { ContentPart, LLMModel, Message } from '@cad/ai';
+import type { ContentPart, JsonValue, LLMModel, Message } from '@cad/ai';
+import { trimTask, type CadWorkbench, type ToolAnswer } from '@cad/engine';
 import type { AssistantClient, TurnBody } from '../client/assistant-client';
 import { AssistantError } from '../client/errors';
 import type { TurnFrame, WireError } from '../protocol/events';
 import type { Health, LlamaView, ProviderChoice, ProviderInfo } from '../protocol/responses';
-import { DEFAULT_LOCAL_MODEL, HISTORY_LIMITS, LOCAL_PROVIDER, SYSTEM_PROMPT, TURN_OPTIONS, isCloud } from '../domain/config';
+import { DEFAULT_LOCAL_MODEL, DESIGN_OUTPUT_TOKENS, MAX_ROUNDS, designPrompt, HISTORY_LIMITS, LOCAL_PROVIDER, SYSTEM_PROMPT, TURN_OPTIONS, isCloud } from '../domain/config';
 import { buildHistory } from '../domain/history';
 import { heldDraft, isHeld, mayBeSentTo, type HeldDraft } from '../domain/sharing';
 import { imageCapableFor, sendGate, type GateInput } from '../domain/gates';
 import { readImageFile, roomFor, type ImageSourceLike } from '../domain/attachments';
-import type { AttachedImage, ChatMessage } from '../domain/model';
-import type { CadToolBridge } from '../cad/tool-bridge';
+import type { AttachedImage, CadStep, ChatMessage } from '../domain/model';
+import type { AssistantCad } from '../cad/assistant-cad';
+import { stepLabel, stepResult } from '../cad/steps';
 
 export type BackendPhase = 'checking' | 'up' | 'down';
 
@@ -24,11 +26,11 @@ export interface ActiveTurn {
   phase: 'sending' | 'streaming' | 'stopping';
 }
 
+/** A finished program that was not put in the model at once, because the model changed or was in use meanwhile. */
 export interface PendingCadAction {
-  previewId: string;
+  source: string;
   label: string;
   summary: string;
-  status: 'ok' | 'failed';
   applying?: boolean;
 }
 
@@ -106,7 +108,8 @@ export interface ConversationDeps {
   systemPrompt?: string;
   /** How often to ask the backend how a model start is going, in ms. */
   pollMs?: number;
-  toolBridge?: CadToolBridge;
+  /** The open model, for a model that can use tools. Without it the assistant only talks. */
+  cad?: AssistantCad;
 }
 
 const DEFAULT_POLL_MS = 1500;
@@ -115,6 +118,11 @@ const NOTICE_LIMIT = 3;
 function randomId(prefix: string): string {
   const uuid = globalThis.crypto?.randomUUID?.();
   return `${prefix}${uuid ?? Math.random().toString(36).slice(2) + Date.now().toString(36)}`.replace(/[^A-Za-z0-9_-]/g, '');
+}
+
+/** The words of the newest user message. */
+function textOfLast(messages: readonly Message[]): string {
+  return (messages.at(-1)?.content ?? []).flatMap((p) => (p.type === 'text' ? [p.text] : [])).at(-1) ?? '';
 }
 
 export function messageOf(e: unknown): string {
@@ -145,7 +153,6 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
   const client = deps.client;
   const newId = deps.newId ?? (() => randomId('m-'));
   const newRequestId = deps.newRequestId ?? (() => randomId('turn-'));
-  const systemPrompt = deps.systemPrompt ?? SYSTEM_PROMPT;
   const pollMs = deps.pollMs ?? DEFAULT_POLL_MS;
 
   /** The one turn in flight. Kept outside the state, because an AbortController is not data. */
@@ -154,7 +161,6 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
   let pollGeneration = 0;
 
   const store: StoreApi<ConversationStore> = createStore<ConversationStore>()((set, get) => {
-    let cadReview: { previewId: string; resolve: (result: { ok: boolean; text: string }) => void; cleanup: () => void } | undefined;
     const updateMessage = (id: string, patch: (m: ChatMessage) => ChatMessage) => {
       set((s) => ({ messages: s.messages.map((m) => (m.id === id ? patch(m) : m)) }));
     };
@@ -166,23 +172,22 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       return { ...m, notices: [...m.notices, note] };
     };
 
-    const awaitCadReview = (pending: PendingCadAction, signal: AbortSignal): Promise<{ ok: boolean; text: string }> => new Promise((resolve) => {
-      const finish = (result: { ok: boolean; text: string }) => {
-        if (cadReview?.previewId !== pending.previewId) return;
-        cadReview.cleanup();
-        cadReview = undefined;
-        set({ pendingCadAction: undefined });
-        resolve(result);
-      };
-      const onAbort = () => {
-        deps.toolBridge?.discard(pending.previewId);
-        finish({ ok: false, text: 'The user stopped this request. The preview was discarded.' });
-      };
-      cadReview = { previewId: pending.previewId, resolve: finish, cleanup: () => signal.removeEventListener('abort', onAbort) };
-      set({ pendingCadAction: pending });
-      if (signal.aborted) onAbort();
-      else signal.addEventListener('abort', onAbort, { once: true });
-    });
+    /** Puts the assistant's last good program in the open model, or asks first when that would overwrite newer work. */
+    async function deliver(assistantId: string, bench: CadWorkbench, revision: number, request: string): Promise<void> {
+      const cad = deps.cad;
+      const source = bench.lastGood;
+      if (!cad || source === null) {
+        if (bench.draft) updateMessage(assistantId, (m) => addNotice(m, 'The model was not changed: no version built without errors.'));
+        return;
+      }
+      const label = `Assistant: ${request.replace(/\s+/g, ' ').slice(0, 60) || 'design'}`;
+      const reason = cad.revision() !== revision ? 'The model changed while the assistant was working. Applying replaces it with the version of the assistant.' : null;
+      const result = reason ? null : await cad.apply(source, label);
+      if (result?.ok) {
+        const partial = bench.draft?.source !== source ? ' The last try had errors, so the version before it was used.' : '';
+        updateMessage(assistantId, (m) => addNotice(m, `The model was updated. Undo takes it back.${partial}`));
+      } else set({ pendingCadAction: { source, label, summary: reason ?? result?.message ?? '' } });
+    }
 
     function apply(assistantId: string, frame: TurnFrame): void {
       switch (frame.type) {
@@ -193,9 +198,8 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
           updateMessage(assistantId, (m) => (m.status === 'streaming' ? { ...m, text: m.text + frame.text } : m));
           return;
         case 'tool_call_start':
-          updateMessage(assistantId, (m) =>
-            addNotice(m, 'The assistant requested a CAD tool. Checking whether it is enabled for this model.'),
-          );
+          if (!deps.cad) return;
+          updateMessage(assistantId, (m) => ({ ...m, steps: [...(m.steps ?? []), { id: frame.callId, label: stepLabel(frame.name), state: 'running' }] }));
           return;
         case 'finish':
           if (frame.reason === 'length') {
@@ -251,62 +255,100 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       try {
         let modelMessages: Message[] = history.messages;
         let end: Awaited<ReturnType<AssistantClient['streamTurn']>> | undefined;
-        const modelCaps = before.modelsByProvider[before.provider]?.find((m) => m.id === before.model)?.capabilities;
-        const tools = modelCaps?.tools ? deps.toolBridge?.definitions() ?? [] : [];
-        for (let round = 0; round < 5; round++) {
-          const calls = new Map<string, { name: string; input: import('@cad/ai').JsonValue; error?: string }>();
-          const names = new Map<string, string>();
-          const text: string[] = [];
-          const body: TurnBody = {
-            requestId,
-            provider: before.provider,
-            model: before.model,
-            system: systemPrompt,
-            messages: modelMessages,
-            ...(tools.length ? { tools } : {}),
-            maxOutputTokens: TURN_OPTIONS.maxOutputTokens,
-            thinking: TURN_OPTIONS.thinking,
-          };
-          end = await client.streamTurn(body, {
-            signal: controller.signal,
-            onFrame: (frame) => {
-              if (frame.type === 'tool_call_start') names.set(frame.callId, frame.name);
-              if (frame.type === 'tool_call_end') {
-                const name = names.get(frame.callId) ?? '';
-                calls.set(frame.callId, frame.args.ok
-                  ? { name, input: frame.args.input }
-                  : { name, input: frame.args.raw, error: frame.args.reason });
+        const caps = before.modelsByProvider[before.provider]?.find((m) => m.id === before.model)?.capabilities;
+        const cad = caps?.tools ? deps.cad : undefined;
+        const tools = cad?.tools() ?? [];
+        const images = imageCapable(before) === true;
+        const local = !isCloud(before.provider);
+        const revision = cad?.revision() ?? 0;
+        let bench: CadWorkbench | undefined;
+        let spare = 2;
+        let nudges = 3;
+        try {
+          for (let round = 0; ; round++) {
+            const calls = new Map<string, { name: string; input: JsonValue; error?: string }>();
+            const names = new Map<string, string>();
+            const text: string[] = [];
+            const textBefore = get().messages.find((m) => m.id === assistantId)?.text ?? '';
+            const body: TurnBody = {
+              requestId,
+              provider: before.provider,
+              model: before.model,
+              system: deps.systemPrompt ?? (cad ? designPrompt(before.provider) : SYSTEM_PROMPT),
+              messages: trimTask(modelMessages, history.messages.length, local ? 1 : 2),
+              ...(tools.length ? { tools: [...tools] } : {}),
+              maxOutputTokens: cad ? DESIGN_OUTPUT_TOKENS[local ? 'local' : 'cloud'] : TURN_OPTIONS.maxOutputTokens,
+              thinking: TURN_OPTIONS.thinking,
+            };
+            end = await client.streamTurn(body, {
+              signal: controller.signal,
+              onFrame: (frame) => {
+                if (frame.type === 'tool_call_start') names.set(frame.callId, frame.name);
+                if (frame.type === 'tool_call_end') {
+                  const name = names.get(frame.callId) ?? '';
+                  calls.set(frame.callId, frame.args.ok ? { name, input: frame.args.input } : { name, input: {}, error: frame.args.reason });
+                }
+                if (frame.type === 'text_delta') {
+                  // Text of a later call starts its own paragraph.
+                  if (text.length === 0 && round > 0 && isActive(requestId)) updateMessage(assistantId, (m) => (m.text === '' ? m : { ...m, text: `${m.text.trimEnd()}\n\n` }));
+                  text.push(frame.text);
+                }
+                if (isActive(requestId)) apply(assistantId, frame);
+              },
+            });
+            if (!isActive(requestId)) return;
+            if (end.status !== 'ok') break;
+            if (calls.size === 0) {
+              // The compiler decides when a part is done. A reply on top of a failing build is not shown; the errors go back.
+              const open = bench?.unfinished ?? null;
+              if (open === null || nudges-- <= 0 || round + 1 >= MAX_ROUNDS) break;
+              updateMessage(assistantId, (m) => ({ ...m, text: textBefore }));
+              modelMessages = [...modelMessages, ...(text.length ? [{ role: 'assistant' as const, content: [{ type: 'text' as const, text: text.join('') }] }] : []), { role: 'user', content: [{ type: 'text', text: open }] }];
+              continue;
+            }
+            if (!cad) {
+              updateMessage(assistantId, (m) => addNotice(m, 'This model asked for a tool it does not have. Nothing was run.'));
+              break;
+            }
+            bench ??= cad.open();
+            const toolResults: ContentPart[] = [];
+            for (const [callId, call] of calls) {
+              let answer: ToolAnswer;
+              if (call.error) answer = { ok: false, content: [{ type: 'text', text: `The arguments could not be read: ${call.error}. Send the call again.` }] };
+              else {
+                try {
+                  answer = await bench.run(call.name, call.input, images);
+                } catch (e) {
+                  answer = { ok: false, content: [{ type: 'text', text: `The tool failed: ${messageOf(e)}` }] };
+                }
               }
-              if (frame.type === 'text_delta') text.push(frame.text);
-              if (isActive(requestId)) apply(assistantId, frame);
-            },
-          });
-          if (!isActive(requestId)) return;
-          if (end.status !== 'ok' || calls.size === 0 || tools.length === 0) {
-            if (calls.size > 0 && tools.length === 0) updateMessage(assistantId, (m) => addNotice(m, 'No CAD tool is enabled for this model. Nothing was run.'));
-            break;
+              if (!isActive(requestId)) return;
+              if (controller.signal.aborted) break;
+              const done = stepResult(answer);
+              updateMessage(assistantId, (m) => ({ ...m, steps: m.steps?.map((s): CadStep => (s.id === callId ? { ...s, ...done } : s)) }));
+              // A program with errors is a normal answer of the build tool. The text says what is wrong.
+              toolResults.push({ type: 'tool_result', callId, content: answer.content });
+            }
+            if (controller.signal.aborted) {
+              end = { ...end, status: 'cancelled' };
+              break;
+            }
+            modelMessages = [
+              ...modelMessages,
+              { role: 'assistant', content: [...(text.length ? [{ type: 'text' as const, text: text.join('') }] : []), ...[...calls].map(([callId, c]) => ({ type: 'tool_call' as const, callId, name: c.name, input: c.input }))] },
+              { role: 'tool', content: toolResults },
+            ];
+            // A stopped task gets a little room to say what works. Then it ends, whatever the model wants.
+            if (round + 1 >= MAX_ROUNDS || (bench.stopped !== null && spare-- <= 0)) {
+              updateMessage(assistantId, (m) => addNotice(m, `The assistant stopped: ${bench?.stopped ?? 'it reached the limit of steps for one message'}.`));
+              break;
+            }
           }
-          const assistantContent: ContentPart[] = [
-            ...(text.length ? [{ type: 'text' as const, text: text.join('') }] : []),
-            ...[...calls].map(([callId, call]) => ({ type: 'tool_call' as const, callId, name: call.name, input: call.input })),
-          ];
-          const toolResults: ContentPart[] = [];
-          for (const [callId, call] of calls) {
-            let result: { ok: boolean; text: string };
-            const bridge = deps.toolBridge;
-            if (call.error) result = { ok: false, text: `Arguments could not be read: ${call.error}` };
-            else if (bridge?.hasReadOperation(call.name)) {
-              const inspected = bridge.inspect(call.name, call.input);
-              result = inspected.ok ? { ok: true, text: inspected.text } : { ok: false, text: inspected.message };
-            } else if (bridge?.hasChangeOperation(call.name)) {
-              const prepared = await bridge.prepare(call.name, call.input);
-              if (!prepared.ok) result = { ok: false, text: prepared.message };
-              else result = await awaitCadReview({ previewId: prepared.previewId, label: prepared.label, summary: prepared.summary, status: prepared.status }, controller.signal);
-            } else result = { ok: false, text: `The CAD tool "${call.name}" is not enabled.` };
-            toolResults.push({ type: 'tool_result', callId, isError: !result.ok, content: [{ type: 'text', text: result.text }] });
-          }
-          modelMessages = [...modelMessages, { role: 'assistant', content: assistantContent }, { role: 'tool', content: toolResults }];
-          if (round === 4) updateMessage(assistantId, (m) => addNotice(m, 'The assistant reached the tool-call limit for one reply.'));
+        } finally {
+          const running = (m: ChatMessage) => m.steps?.some((s) => s.state === 'running');
+          updateMessage(assistantId, (m) => (running(m) ? { ...m, steps: m.steps?.map((s): CadStep => (s.state === 'running' ? { ...s, state: 'problem', detail: 'Not finished' } : s)) } : m));
+          // Work that built is delivered even when the connection fails later. A stop by the user keeps the model as it was.
+          if (bench && isActive(requestId) && !controller.signal.aborted) await deliver(assistantId, bench, revision, textOfLast(history.messages));
         }
         if (!end) throw new Error('The assistant did not return a reply.');
         if (!isActive(requestId)) return;
@@ -639,7 +681,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
           active = undefined;
         }
         pollGeneration++;
-        set({ messages: [], pendingImages: [], attachmentNotice: undefined, notice: undefined, turn: undefined, announcement: '' });
+        set({ messages: [], pendingImages: [], attachmentNotice: undefined, notice: undefined, turn: undefined, announcement: '', pendingCadAction: undefined });
       },
 
       async startLocal() {
@@ -693,20 +735,14 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
 
       async confirmCadAction() {
         const pending = get().pendingCadAction;
-        if (!pending || pending.status !== 'ok' || pending.applying) return;
+        if (!pending || pending.applying || !deps.cad) return;
         set({ pendingCadAction: { ...pending, applying: true } });
-        let result: { ok: boolean; message: string };
-        try { result = await deps.toolBridge?.confirm(pending.previewId) ?? { ok: false, message: 'The CAD bridge is unavailable.' }; }
-        catch (error) { result = { ok: false, message: error instanceof Error ? error.message : 'The CAD change could not be applied.' }; }
-        if (!result.ok) deps.toolBridge?.discard(pending.previewId);
-        cadReview?.resolve({ ok: result.ok, text: result.message });
+        const result = await deps.cad.apply(pending.source, pending.label);
+        set({ pendingCadAction: result.ok ? undefined : { ...pending, summary: result.message } });
       },
 
       rejectCadAction() {
-        const pending = get().pendingCadAction;
-        if (!pending) return;
-        deps.toolBridge?.discard(pending.previewId);
-        cadReview?.resolve({ ok: false, text: 'The user declined the CAD change. It was not applied.' });
+        set({ pendingCadAction: undefined });
       },
     };
   });

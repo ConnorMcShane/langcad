@@ -35,7 +35,7 @@ async function damageNewestVersion(name: string, projectId: string): Promise<num
   const cursor = await tx.objectStore('versions').index('byProject').openCursor(projectId, 'prev');
   if (!cursor) throw new Error('no version to damage');
   const revision = cursor.value.revision as number;
-  await cursor.update({ ...cursor.value, text: cursor.value.text.replace(/"name": "[^"]*"/, '"name": "Bit rot"') });
+  await cursor.update({ ...cursor.value, text: cursor.value.text.replace(/model\([^)]*\)/, 'model(Bit rot)') });
   await tx.done;
   db.close();
   return revision;

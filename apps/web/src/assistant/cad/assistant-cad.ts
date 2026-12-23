@@ -1,0 +1,27 @@
+// What the assistant may do with the open model (ADR-019). It works on a draft in its own build bench, and hands over one finished
+// program. The open model changes only through applyProgram, the same call the Program pane uses, so it is one undo step.
+
+import { CadWorkbench, type Built } from '@cad/engine';
+import type { ToolDef } from '@cad/ai';
+import type { ModellingController } from '../../modelling/modelling-controller';
+
+export interface AssistantCad {
+  tools(): readonly ToolDef[];
+  /** A fresh bench on the model as it is now, for one task. */
+  open(): CadWorkbench;
+  /** Rises with every change of the open model. */
+  revision(): number;
+  apply(source: string, label: string): Promise<{ readonly ok: boolean; readonly message: string }>;
+}
+
+export function createAssistantCad(modelling: ModellingController, build: (source: string) => Promise<Built>): AssistantCad {
+  return {
+    tools: () => CadWorkbench.tools(),
+    open: () => new CadWorkbench({ build, source: () => modelling.programSource() }),
+    revision: () => modelling.getState().revision,
+    async apply(source, label) {
+      const r = await modelling.applyProgram(source, label, 'ai');
+      return r.ok ? { ok: true, message: '' } : { ok: false, message: r.message };
+    },
+  };
+}

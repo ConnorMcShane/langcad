@@ -1,3 +1,4 @@
+import { modelMeaning } from '../src/testing/same-model';
 import { describe, expect, it } from 'vitest';
 import { DocumentStore, type StoreEvent } from '../src/store/document-store';
 import { FakeKernel } from '../src/testing/fake-kernel';
@@ -144,7 +145,7 @@ describe('document store: undo, redo, load and events', () => {
     const text = store.serialize('2026-12-14T00:00:00.000Z');
     const { store: other } = newStore();
     await other.load(text);
-    expect(other.document).toEqual(store.document);
+    expect(modelMeaning(other.document)).toEqual(modelMeaning(store.document));
     expect(other.canUndo).toBe(false);
   });
 

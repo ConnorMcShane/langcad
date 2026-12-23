@@ -1,0 +1,1073 @@
+// The CAD language compiler (ADR-019): program text to the feature history the engine builds (a ModelDocument), with errors that
+// say what is wrong, where, and what to write instead. It checks everything that can be known without geometry. What needs
+// geometry (does the fillet fit, does the cut touch) is reported by the build, against the same source positions.
+//
+// It is deterministic, runs nothing from the text, and always goes on after an error, so one pass reports every problem.
+
+import { wrapUnknownKind } from '../schema/migrate';
+import { ANGLE, DIMENSIONLESS, ExpressionError, LENGTH, dimEquals, evaluateSource, formatDimension, parameterNameRefusal, referencedNames, type Dimension, type Value as Num } from '../expr';
+import { createsBody, writesBody } from '../graph/graph';
+import { edgeKeyFromFaces } from '../provenance/provenance';
+import { emptyDocument } from '../samples/block-part';
+import { kindProblems } from '../schema/kinds';
+import type { AxisRef, BodyRecord, Configuration, ExtrudeDirection, ExtrudeExtent, Feature, Id, ModelDocument, OriginPlane, Parameter, PlaneRef, ProfileRef, ScalarInput, SketchFeature, SketchImportSource, SweepPath, TopoRef, TopoSelect, TopoType } from '../schema/types';
+import { COMMON_ARGS, OP_BY_NAME, OPS, OTHER_NAMES, closest, type ArgSpec, type OpSpec } from './catalog';
+import type { DetectedRegion } from '../sketch/profiles';
+import { SketchBuilder, fmt, materialRegions, regionsOf } from './sketch';
+import { parseProgram, type Diag, type Program, type SourceSpan, type Statement, type Value } from './syntax';
+
+/** A length as the document stores it, and its value now (mm). */
+export interface Len {
+  readonly text: string;
+  readonly num: number;
+}
+
+export interface CompileOptions {
+  /** The document's id. It is not part of the language: two files may hold the same program. */
+  readonly id?: Id;
+}
+
+export interface Compiled {
+  /** The feature history. Present even with errors (the steps that compiled), so a report can show how far it got. */
+  readonly document: ModelDocument;
+  readonly diagnostics: readonly Diag[];
+  readonly ok: boolean;
+  readonly program: Program;
+  /** Feature id to its statement. */
+  readonly steps: ReadonlyMap<Id, Statement>;
+  readonly params: ReadonlyMap<string, Statement>;
+  /** Per sketch, the points and circles whose place is a guess, with where it stands in the text. A `raw` sketch is not listed. */
+  readonly guesses: ReadonlyMap<Id, ReadonlyMap<Id, SourceSpan>>;
+}
+
+interface StepBase {
+  readonly id: Id;
+  readonly name: string;
+  readonly suppressed: boolean;
+  readonly comment?: string;
+}
+
+export class CompileFailure extends Error {
+  constructor(readonly diag: Diag | null) {
+    super(diag?.message ?? 'depends on a step with an error');
+  }
+}
+
+/** The settings of one call, checked against the catalogue. */
+export interface Bound {
+  readonly span: SourceSpan;
+  get(name: string): Value | undefined;
+  need(name: string): Value;
+  rest(name: string): readonly Value[];
+  flag(name: string): boolean;
+}
+
+const CONSTRAINT_ARGS: readonly ArgSpec[] = [
+  { name: 'reference', type: 'true', doc: 'measured only, not enforced' },
+  { name: 'label', type: '(dx, dy)', doc: 'where its size is written' },
+];
+
+const ORIGINS: readonly string[] = ['XY', 'YZ', 'XZ'];
+const NO_PRINT = { type: 'face', geom: 'unknown', centroid: [0, 0, 0] } as const;
+const DIRECTIONS: Readonly<Record<string, readonly [number, number, number]>> = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1], '+X': [1, 0, 0], '+Y': [0, 1, 0], '+Z': [0, 0, 1], '-X': [-1, 0, 0], '-Y': [0, -1, 0], '-Z': [0, 0, -1] };
+
+/** "mounting_holes" to "Mounting holes": the name a step shows when the program gives no title. */
+export function titleOf(id: string): string {
+  const words = id.replace(/_+/g, ' ').trim();
+  return words === '' ? id : words[0]!.toUpperCase() + words.slice(1);
+}
+
+/** The body each feature of a history wrote or made: what a feature's name means where a body is expected. */
+export function bodyMap(features: readonly Feature[]): Map<Id, Id> {
+  const out = new Map<Id, Id>();
+  for (const f of features) {
+    const b = createsBody(f) ? f.id : writesBody(f);
+    if (b !== undefined) out.set(f.id, b);
+  }
+  return out;
+}
+
+export class Compiler {
+  readonly diags: Diag[] = [];
+  readonly features: Feature[] = [];
+  readonly env = new Map<string, Num>();
+  readonly guesses = new Map<Id, ReadonlyMap<Id, SourceSpan>>();
+  readonly steps = new Map<Id, Statement>();
+  readonly params = new Map<string, Statement>();
+  private readonly parameters: Parameter[] = [];
+  private readonly bodies = new Map<Id, Id>();
+  private readonly sketches = new Map<Id, SketchBuilder['data']>();
+  /** Names whose step has an error. A step that uses one is left out silently: one mistake gives one error. */
+  private readonly broken = new Set<string>();
+  private readonly shown = new Map<Id, { name?: string; visible?: boolean }>();
+  private readonly configurations: Configuration[] = [{ id: 'default', name: 'Default', parameterOverrides: {}, suppressionOverrides: {} }];
+  private active = 'default';
+  private rollback: Id | null = null;
+  private modelName = 'Untitled part';
+  private units: ModelDocument['displayLengthUnit'] = 'mm';
+  private all: readonly Statement[] = [];
+  here: SourceSpan = { start: 0, end: 0 };
+
+  // ---------- errors ----------
+
+  fail(code: string, message: string, span: SourceSpan, hint?: string): never {
+    throw new CompileFailure({ severity: 'error', code, message, span, ...(hint ? { hint } : {}) });
+  }
+
+  /** A finding that does not stop the build. */
+  warn(code: string, message: string, span: SourceSpan, hint?: string): void {
+    this.diags.push({ severity: 'warning', code, message, span, ...(hint ? { hint } : {}) });
+  }
+
+  guard(run: () => void): boolean {
+    try {
+      run();
+      return true;
+    } catch (err) {
+      if (!(err instanceof CompileFailure)) throw err;
+      if (err.diag) this.diags.push(err.diag);
+      return false;
+    }
+  }
+
+  // ---------- settings ----------
+
+  bind(call: Extract<Value, { t: 'call' }>, spec: OpSpec, optional: readonly string[] = []): Bound {
+    const extra = spec.group === 'constraint' ? CONSTRAINT_ARGS : ['create', 'modify', 'repeat', 'body', 'reference', 'sketch'].includes(spec.group) ? COMMON_ARGS : [];
+    const known = [...spec.args, ...extra];
+    const values = new Map<string, Value>();
+    const rest: Value[] = [];
+    const slots = spec.args.filter((x) => x.positional);
+    let next = 0;
+    for (const arg of call.args) {
+      let name: string;
+      if (arg.name) {
+        name = arg.name.name;
+        const slot = known.find((x) => x.name === name);
+        if (!slot) {
+          const near = closest(name, known.map((x) => x.name));
+          this.fail('UNKNOWN_SETTING', `${spec.name} has no setting '${name}'`, arg.name.span, `${near ? `Did you mean ${near}? ` : ''}Its settings: ${known.map((x) => x.name).join(', ')}.`);
+        }
+        if (slot.rest) {
+          rest.push(...(arg.value.t === 'list' ? arg.value.items : [arg.value]));
+          continue;
+        }
+      } else {
+        const slot = slots[next];
+        if (!slot) this.fail('EXTRA_VALUE', `${spec.name} does not take ${slots.length === 0 ? 'a value without a name' : `more than ${slots.length} value${slots.length === 1 ? '' : 's'} without a name`}`, arg.value.span, `Name it. Settings: ${known.map((x) => x.name).join(', ')}.`);
+        if (slot.rest) {
+          rest.push(arg.value);
+          continue;
+        }
+        next++;
+        name = slot.name;
+      }
+      if (values.has(name)) this.fail('DUPLICATE_SETTING', `${name} is given twice`, arg.value.span);
+      values.set(name, arg.value);
+    }
+    for (const x of spec.args) {
+      if (x.required && !optional.includes(x.name) && !(x.rest ? rest.length > 0 : values.has(x.name))) {
+        this.fail('MISSING_SETTING', `${spec.name} needs ${x.name} (${x.type}): ${x.doc}`, call.span, spec.example ? `Example: ${spec.example.split('\n')[0]}` : undefined);
+      }
+    }
+    return {
+      span: call.span,
+      get: (n) => values.get(n),
+      need: (n) => values.get(n) ?? this.fail('MISSING_SETTING', `${spec.name} needs ${n}`, call.span),
+      rest: () => rest,
+      flag: (n) => {
+        const v = values.get(n);
+        return v !== undefined && this.bool(v);
+      },
+    };
+  }
+
+  // ---------- plain values ----------
+
+  private textOf(v: Value): string {
+    if (v.t === 'expr') return v.text;
+    if (v.t === 'ref' && v.path.length === 1) return v.path[0]!.name;
+    if (v.t === 'ref' && v.path.length === 2 && this.sketches.has(v.path[0]!.name)) this.fail('NOT_A_VALUE', 'a size cannot be read from a sketch', v.span, 'Put the size in a param and use the param in both places.');
+    return this.fail('EXPECTED_VALUE', 'expected a number or an expression', v.span);
+  }
+
+  private quantity(v: Value, dim: Dimension, what: 'length' | 'angle' | 'number'): Len & { constant: boolean } {
+    let text = this.textOf(v);
+    try {
+      const names = referencedNames(text);
+      for (const n of names) if (this.broken.has(`$${n}`)) throw new CompileFailure(null);
+      let r = evaluateSource(text, this.env);
+      if (r.kind !== 'num') this.fail('EXPECTED_VALUE', `expected a ${what}, and this is true or false`, v.span);
+      // A bare number is millimetres or degrees. It is stored with its unit, so it reads the same everywhere.
+      if (dimEquals(r.dim, DIMENSIONLESS) && what !== 'number') {
+        const unit = what === 'length' ? 'mm' : 'deg';
+        text = /^-?\s*[\d.]+(e[+-]?\d+)?$/i.test(text) ? `${text} ${unit}` : `(${text}) * 1 ${unit}`;
+        r = evaluateSource(text, this.env) as Extract<Num, { kind: 'num' }>;
+      }
+      if (!dimEquals(r.dim, dim)) this.fail('WRONG_UNIT', `expected a ${what}, and '${text}' is a ${formatDimension(r.dim)}`, v.span, what === 'number' ? 'Leave the unit out.' : undefined);
+      return { text, num: r.value, constant: names.size === 0 };
+    } catch (err) {
+      if (!(err instanceof ExpressionError)) throw err;
+      const span = err.span ? { start: v.span.start + err.span.start, end: Math.min(v.span.end, v.span.start + err.span.end) } : v.span;
+      const name = err.code === 'UNKNOWN_IDENTIFIER' ? /'(.+)'/.exec(err.message)?.[1] : undefined;
+      if (name !== undefined) {
+        const near = closest(name, this.env.keys());
+        const isStep = this.features.some((f) => f.id === name);
+        this.fail('UNKNOWN_NAME', isStep ? `'${name}' is a step, not a size` : `there is no param '${name}'`, span, near ? `Did you mean ${near}?` : `Add it above: param ${name} = 10 mm`);
+      }
+      return this.fail(err.code, err.message, span);
+    }
+  }
+
+  length = (v: Value): Len => this.quantity(v, LENGTH, 'length');
+  angle = (v: Value): Len & { constant: boolean } => this.quantity(v, ANGLE, 'angle');
+  number = (v: Value): number => this.quantity(v, DIMENSIONLESS, 'number').num;
+
+  positive(v: Value, what: string): Len {
+    const r = this.length(v);
+    if (!(r.num > 0)) this.fail('NOT_POSITIVE', `${what} is ${fmt(r.num)} mm, and it must be above zero`, v.span);
+    return r;
+  }
+
+  scalar(v: Value, what: 'length' | 'angle' | 'number'): ScalarInput {
+    return { expr: this.quantity(v, what === 'length' ? LENGTH : what === 'angle' ? ANGLE : DIMENSIONLESS, what).text };
+  }
+
+  /** A size that must be above zero. The build checks it again, because a param can change. */
+  private size(v: Value, what: string): ScalarInput {
+    return { expr: this.positive(v, what).text };
+  }
+
+  count(v: Value, min: number, max: number): number {
+    const n = this.number(v);
+    if (!Number.isInteger(n) || n < min || n > max) this.fail('BAD_COUNT', `expected a whole number from ${min} to ${max}, and this is ${fmt(n)}`, v.span);
+    return n;
+  }
+
+  string(v: Value): string {
+    return v.t === 'str' ? v.value : this.fail('EXPECTED_TEXT', 'expected text in quotes', v.span);
+  }
+
+  bool(v: Value): boolean {
+    const w = v.t === 'ref' && v.path.length === 1 ? v.path[0]!.name : '';
+    if (w !== 'true' && w !== 'false') this.fail('EXPECTED_BOOL', 'expected true or false', v.span);
+    return w === 'true';
+  }
+
+  word<T extends string>(v: Value, options: readonly T[]): T {
+    const w = v.t === 'str' ? v.value : v.t === 'ref' && v.path.length === 1 ? v.path[0]!.name : '';
+    const hit = options.find((o) => o === w);
+    return hit ?? this.fail('BAD_WORD', `expected ${options.join(' or ')}`, v.span);
+  }
+
+  // ---------- names of steps ----------
+
+  private step(name: string, span: SourceSpan, wanted: string): Feature {
+    const f = this.features.find((x) => x.id === name);
+    if (f) return f;
+    if (this.broken.has(name)) throw new CompileFailure(null);
+    if (this.all.some((s) => s.name?.name === name)) this.fail('USED_BEFORE', `'${name}' is defined below this line`, span, 'Steps run from top to bottom. Move it above.');
+    const near = closest(name, [...this.features.map((x) => x.id), ...[...this.broken].filter((n) => !n.startsWith('$'))]);
+    return this.fail('UNKNOWN_NAME', `there is no step '${name}' (expected ${wanted})`, span, near ? `Did you mean ${near}?` : undefined);
+  }
+
+  private body(v: Value): Id {
+    if (v.t !== 'ref' || v.path.length !== 1) this.fail('EXPECTED_BODY', 'expected the name of a body', v.span);
+    const f = this.step(v.path[0]!.name, v.span, 'a body');
+    const b = this.bodies.get(f.id);
+    if (b === undefined) this.fail('NOT_A_BODY', `'${f.id}' is a ${f.kind}, and has no body`, v.span, f.kind === 'sketch' ? `Extrude it first: ${f.id}_body = extrude(${f.id}, distance: 10 mm)` : undefined);
+    return b;
+  }
+
+  // ---------- faces and edges ----------
+
+  /** Faces or edges a value names, and the body they are on. */
+  topo(v: Value, type: TopoType): { refs: TopoRef[]; body: Id } {
+    if (v.t === 'list') {
+      const parts = v.items.map((x) => this.topo(x, type));
+      if (parts.length === 0) this.fail('EMPTY_SELECTION', `expected one or more ${type}s`, v.span);
+      const body = parts[0]!.body;
+      if (parts.some((p) => p.body !== body)) this.fail('TWO_BODIES', `these ${type}s are on different bodies`, v.span, 'Use one step for each body.');
+      return { refs: parts.flatMap((p) => p.refs), body };
+    }
+    const one = (key: string, by: Id, query?: TopoSelect, many = false): { refs: TopoRef[]; body: Id } => {
+      const body = this.bodies.get(by);
+      if (body === undefined) this.fail('NOT_A_BODY', `'${by}' has no body, so it has no ${type}s`, v.span);
+      return { refs: [{ featureId: by, type, key, fingerprint: { ...NO_PRINT, type }, cardinality: many ? 'many' : 'one', ...(query ? { query } : {}) }], body };
+    };
+    // step.top, step.bottom, step.start, step.end
+    if (v.t === 'ref' && v.path.length === 2) {
+      const f = this.step(v.path[0]!.name, v.path[0]!.span, `a step with ${type}s`);
+      const side = v.path[1]!.name;
+      if (f.kind === 'sketch') this.fail('NOT_A_FACE', `'${f.id}' is a sketch; faces belong to the step that made the body`, v.span);
+      if (type !== 'face') this.fail('EXPECTED_EDGE', `${f.id}.${side} is a face, and an edge is needed here`, v.span, `Write edges(${f.id}.${side}) for all edges of that face.`);
+      const ends = f.kind === 'extrude' ? ['top', 'bottom'] : f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' ? ['start', 'end', 'top', 'bottom'] : [];
+      if (!ends.includes(side)) this.fail('NOT_A_FACE', `'${f.id}' (${f.kind}) has no face called '${side}'`, v.path[1]!.span, ends.length > 0 ? `It has ${ends.slice(0, 2).join(' and ')}, and side(curve) for each curve of its sketch.` : 'Choose by position: faces(body, normal: +Z, furthest: +Z).');
+      return one(`${f.id}/cap:${side}`, f.id);
+    }
+    if (v.t === 'ref' && v.path.length === 1) {
+      const name = v.path[0]!.name;
+      const f = this.step(name, v.span, `${type}s`);
+      const has = this.bodies.has(f.id);
+      this.fail(`EXPECTED_${type.toUpperCase()}`, `'${name}' is a step, and ${type}s are needed here`, v.span, has ? `Write ${type}s(${name}) for all of them, or narrow it: ${type === 'edge' ? `edges(${name}, parallel: Z), edges(${name}.top)` : `${name}.top, faces(${name}, normal: +Z)`}.` : undefined);
+    }
+    if (v.t !== 'call') this.fail(`EXPECTED_${type.toUpperCase()}`, `expected ${type}s`, v.span, type === 'edge' ? 'Such as edges(plate, parallel: Z).' : 'Such as plate.top or faces(plate, normal: +Z).');
+    // step.side(curve)
+    if (v.path.length === 2 && v.path[1]!.name === 'side') {
+      const f = this.step(v.path[0]!.name, v.path[0]!.span, 'a step with faces');
+      if (type !== 'face') this.fail('EXPECTED_EDGE', 'side(...) is a face, and an edge is needed here', v.span, 'Write edges(...) around it for all its edges.');
+      const curve = v.args[0]?.value;
+      if (v.args.length !== 1 || !curve) this.fail('MISSING_SETTING', 'side needs the name of one curve of the sketch', v.span);
+      const sketchId = 'profiles' in f ? f.profiles[0]?.sketchId : 'sketchId' in f ? f.sketchId : undefined;
+      const sk = sketchId !== undefined ? this.sketches.get(sketchId) : undefined;
+      let name = curve.t === 'ref' ? curve.path.map((p) => p.name).filter((p, i) => !(i === 0 && p === sketchId)).join('_') : curve.t === 'str' ? curve.value : this.fail('EXPECTED_CURVE', 'side needs the name of a curve of the sketch', curve.span);
+      if (sk && curve.t === 'ref') {
+        const group = sk.groups.get(name);
+        if (group && group.length === 1) name = group[0]!;
+        else if (group) this.fail('SHAPE_NOT_CURVE', `'${name}' has ${group.length} sides; name one`, curve.span, `They are ${group.join(', ')}.`);
+        const base = name.replace(/\.\d+$/, '');
+        if (![...sk.entities, ...sk.extra].some((e) => e.id === base)) {
+          const near = closest(name, sk.entities.filter((e) => e.kind !== 'point').map((e) => e.id));
+          this.fail('UNKNOWN_NAME', `the sketch of '${f.id}' has no curve '${name}'`, curve.span, near ? `Did you mean ${near}?` : `Its curves: ${sk.entities.filter((e) => e.kind !== 'point').map((e) => e.id).slice(0, 20).join(', ')}.`);
+        }
+      }
+      return one(`${f.id}/lat:${name}`, f.id);
+    }
+    const op = v.path.length === 1 ? v.path[0]!.name : '';
+    if (op === 'edge' && type === 'edge') {
+      const b = this.bind(v, OP_BY_NAME.get('edge')!);
+      const av = b.need('a');
+      const many = b.flag('many');
+      if (av.t === 'str') {
+        const by = this.maker(b.get('of'), av);
+        return one(av.value, by, undefined, many);
+      }
+      const x = this.topo(av, 'face');
+      const y = this.topo(b.get('b') ?? this.fail('MISSING_SETTING', 'edge needs two faces', v.span, 'Such as edge(plate.top, plate.side(outline_right)).'), 'face');
+      const [p, q] = [x.refs[0]!, y.refs[0]!];
+      if (x.refs.length !== 1 || y.refs.length !== 1 || p.query || q.query) this.fail('NAMED_FACES', 'edge needs two faces by name, such as plate.top and plate.side(...)', v.span, 'To choose by position use edges(body, on: face, ...).');
+      const by = b.get('of') ? this.maker(b.get('of'), av) : p.featureId;
+      return one(edgeKeyFromFaces(p.key, q.key), by, undefined, many);
+    }
+    if ((op === 'face' && type === 'face') || (op === 'vertex' && type === 'vertex')) {
+      const b = this.bind(v, OP_BY_NAME.get(op)!);
+      const key = b.need('key');
+      return one(this.string(key), this.maker(b.get('of'), key), undefined, b.flag('many'));
+    }
+    if ((op === 'edges' && type === 'edge') || (op === 'faces' && type === 'face')) {
+      const b = this.bind(v, OP_BY_NAME.get(op)!);
+      const of = b.need('of');
+      const faces = (x: Value): { keys: string[]; body: Id } => {
+        const r = this.topo(x, 'face');
+        if (r.refs.some((f) => f.query)) this.fail('NAMED_FACES', 'name the faces here, such as plate.top', x.span, 'A rule inside a rule is not supported. Combine the rules in one selection.');
+        return { keys: r.refs.map((f) => f.key), body: r.body };
+      };
+      const isStep = of.t === 'ref' && of.path.length === 1;
+      const scope = isStep ? this.step(of.path[0]!.name, of.span, 'a body or a step') : undefined;
+      const onFaces = scope ? undefined : faces(of);
+      const body = scope ? this.body(of) : onFaces!.body;
+      const also = op === 'edges' ? b.get('on') : undefined;
+      const extra = also ? faces(also) : undefined;
+      if (extra && extra.body !== body) this.fail('TWO_BODIES', 'these faces are on another body', also!.span);
+      const dir = (n: string): readonly [number, number, number] | undefined => {
+        const x = b.get(n);
+        if (!x) return undefined;
+        const w = x.t === 'expr' ? x.text.replace(/\s/g, '') : x.t === 'ref' && x.path.length === 1 ? x.path[0]!.name : '';
+        return DIRECTIONS[w] ?? this.fail('BAD_DIRECTION', 'expected a direction: X, Y, Z, +Z, -X ...', x.span);
+      };
+      const constant = (x: Value): number => {
+        const r = this.quantity(x, LENGTH, 'length');
+        if (!r.constant) this.fail('CONSTANT_NEEDED', 'a selection rule needs a plain number, not a param', x.span);
+        return r.num;
+      };
+      const near = b.get('near');
+      if (near && (near.t !== 'tuple' || near.items.length !== 3)) this.fail('EXPECTED_POINT', 'near is a place (x, y, z)', near.span);
+      const kind = b.get('kind');
+      const radius = b.get('radius');
+      const parallel = dir('parallel');
+      const normal = op === 'faces' ? dir('normal') : undefined;
+      const furthest = dir('furthest');
+      const on = [...(onFaces?.keys ?? []), ...(extra?.keys ?? [])];
+      if (onFaces && extra) this.fail('NAMED_FACES', 'give the faces once: either first or with on:', also!.span);
+      const query: TopoSelect = {
+        kind: 'select',
+        ...(scope && scope.id !== body ? { madeBy: scope.id } : {}),
+        ...(on.length > 0 ? { on } : {}),
+        ...(parallel ? { parallel } : {}),
+        ...(normal ? { normal } : {}),
+        ...(kind ? { geom: kind.t === 'str' ? kind.value : kind.t === 'ref' ? kind.path[0]!.name : this.fail('BAD_WORD', 'expected a kind such as line, circle, plane or cylinder', kind.span) } : {}),
+        ...(radius ? { radius: constant(radius) } : {}),
+        ...(furthest ? { furthest } : {}),
+        ...(near?.t === 'tuple' ? { near: near.items.map(constant) as unknown as [number, number, number] } : {}),
+      };
+      return one(this.source.slice(v.span.start, v.span.end).replace(/\s+/g, ' '), body, query, true);
+    }
+    const near = closest(op, OPS.filter((o) => o.group === 'select').map((o) => o.name));
+    return this.fail(`EXPECTED_${type.toUpperCase()}`, `'${v.path.map((p) => p.name).join('.')}(...)' does not give ${type}s`, v.span, near ? `Did you mean ${near}?` : type === 'edge' ? 'Use edges(...) or edge(face, face).' : 'Use step.top, step.side(curve) or faces(...).');
+  }
+
+  private source = '';
+
+  /** The step a full name belongs to: said with `of`, or the first part of the name. */
+  private maker(of: Value | undefined, key: Value): Id {
+    if (of) {
+      if (of.t !== 'ref' || of.path.length !== 1) this.fail('EXPECTED_STEP', 'expected the name of a step', of.span);
+      return this.step(of.path[0]!.name, of.span, 'a step').id;
+    }
+    const first = key.t === 'str' ? key.value.split('/')[0]! : '';
+    return this.step(first, key.span, 'the step that made it').id;
+  }
+
+  private onlyFace(v: Value): { ref: TopoRef; body: Id } {
+    const { refs, body } = this.topo(v, 'face');
+    if (refs.length !== 1) this.fail('ONE_FACE', 'one face is needed here', v.span);
+    return { ref: { ...refs[0]!, cardinality: 'one' }, body };
+  }
+
+  private plane(v: Value, x?: Value): PlaneRef {
+    if (v.t === 'ref' && v.path.length === 1) {
+      const n = v.path[0]!.name;
+      const f = this.features.find((q) => q.id === n);
+      if (ORIGINS.includes(n) && !f) return { kind: 'origin', plane: n as OriginPlane };
+      const alias = { YX: 'XY', ZY: 'YZ', ZX: 'XZ', top: 'XY', front: 'XZ', right: 'YZ' }[n];
+      if (alias && !f) this.fail('UNKNOWN_PLANE', `there is no plane '${n}'`, v.span, `Did you mean ${alias}? The origin planes are XY, YZ and XZ.`);
+      const g = this.step(n, v.span, 'a plane');
+      if (g.kind === 'referencePlane') return { kind: 'referencePlane', featureId: g.id };
+      this.fail('NOT_A_PLANE', `'${n}' is a ${g.kind}, not a plane`, v.span, this.bodies.has(n) ? `A flat face is a plane too: ${n}.top.` : undefined);
+    }
+    const { ref, body } = this.onlyFace(v);
+    return { kind: 'face', target: body, face: ref, ...(x ? { xAxis: this.word(x, ['X', 'Y', 'Z'] as const) } : {}) };
+  }
+
+  private axis(v: Value): AxisRef {
+    if (v.t === 'ref' && v.path.length === 1 && ['X', 'Y', 'Z'].includes(v.path[0]!.name)) return { kind: 'originAxis', axis: v.path[0]!.name as 'X' };
+    if (v.t === 'ref' && v.path.length === 2 && this.sketches.has(v.path[0]!.name)) return this.sketchLine(v);
+    if (v.t === 'call' && (v.path[0]!.name === 'edge' || v.path[0]!.name === 'edges')) {
+      const { refs } = this.topo(v, 'edge');
+      return { kind: 'edge', edge: { ...refs[0]!, cardinality: 'one' } };
+    }
+    if (v.t === 'ref' && v.path.length === 1) this.fail('NOT_AN_AXIS', `'${v.path[0]!.name}' is not an axis`, v.span, 'Use X, Y, Z, sketch.line, edge(...) or a round face.');
+    return { kind: 'cylinder', face: this.onlyFace(v).ref };
+  }
+
+  private sketchLine(v: Value): Extract<AxisRef, { kind: 'sketchLine' }> {
+    const [sketchId, id] = this.member(v);
+    const e = this.sketches.get(sketchId)!.entities.find((x) => x.id === id);
+    if (e?.kind !== 'line') this.fail('NOT_A_LINE', `'${id}' is not a straight line`, v.span);
+    return { kind: 'sketchLine', sketchId, lineId: id };
+  }
+
+  /** sketch.name to the sketch and one of its entities. */
+  private member(v: Value): [Id, Id] {
+    if (v.t !== 'ref' || v.path.length < 2) this.fail('EXPECTED_MEMBER', 'expected part of a sketch, such as base.axis', v.span, 'Write the sketch name, a dot, and the name inside it.');
+    const sketchId = v.path[0]!.name;
+    this.step(sketchId, v.path[0]!.span, 'a sketch');
+    const sk = this.sketches.get(sketchId);
+    if (!sk) this.fail('NOT_A_SKETCH', `'${sketchId}' is not a sketch`, v.path[0]!.span);
+    const name = v.path.slice(1).map((p) => p.name).join('_');
+    const all = [...sk.entities, ...sk.extra];
+    if (all.some((e) => e.id === name)) return [sketchId, name];
+    const g = sk.groups.get(name);
+    if (g?.length === 1) return [sketchId, g[0]!];
+    if (g) this.fail('SHAPE_NOT_CURVE', `'${name}' is a shape of ${g.length} curves; name one`, v.span, `They are ${g.slice(0, 20).join(', ')}.`);
+    const near = closest(name, [...all.map((e) => e.id), ...sk.groups.keys()]);
+    return this.fail('UNKNOWN_NAME', `sketch '${sketchId}' has nothing called '${name}'`, v.span, near ? `Did you mean ${near}?` : undefined);
+  }
+
+  // ---------- profiles ----------
+
+  private profiles(v: Value): ProfileRef[] {
+    if (v.t === 'list') return v.items.flatMap((x) => this.profiles(x));
+    const nameTok = v.t === 'ref' || v.t === 'call' ? v.path[0]! : this.fail('EXPECTED_PROFILE', 'expected a sketch, or sketch.region(outline)', v.span);
+    const f = this.step(nameTok.name, nameTok.span, 'a sketch');
+    const sk = this.sketches.get(f.id);
+    if (!sk) this.fail('NOT_A_SKETCH', `'${f.id}' is a ${f.kind}, and a profile comes from a sketch`, nameTok.span, `Such as ${f.id}2 = extrude(some_sketch, distance: 5 mm).`);
+    const found = regionsOf({ entities: sk.entities, extraEntities: sk.extra });
+    const regions = found?.regions ?? [];
+    const ids = (r: (typeof regions)[number]): ProfileRef => ({ sketchId: f.id, outer: [...r.outer.entities], holes: r.holes.map((h) => [...h.entities]) });
+    const describe = (): string => regions.slice(0, 12).map((r) => `[${r.outer.entities.join(', ')}]${r.holes.length > 0 ? ` with ${r.holes.length} hole${r.holes.length === 1 ? '' : 's'}` : ''}`).join('; ');
+    if (v.t === 'ref' && v.path.length === 1) {
+      const all = materialRegions(regions);
+      if (all.length === 0) {
+        const why = found?.issues[0];
+        this.fail('NO_CLOSED_SHAPE', `sketch '${f.id}' has no closed outline${why ? `: ${why.message}` : ''}`, v.span, 'An outline must end where it starts, with no gaps. Construction curves do not count.');
+      }
+      return all.map(ids);
+    }
+    if (v.t === 'ref' && v.path.length === 2) return this.region(f.id, sk, regions, ids, describe, [v], undefined, v.span);
+    if (v.t === 'call' && v.path.length === 2 && v.path[1]!.name === 'region') {
+      const outer = v.args.filter((x) => !x.name);
+      const holes = v.args.find((x) => x.name?.name === 'holes');
+      const other = v.args.find((x) => x.name && x.name.name !== 'holes');
+      if (other) this.fail('UNKNOWN_SETTING', `region has no setting '${other.name!.name}'`, other.name!.span, 'It takes the outline, and holes: [[...], ...].');
+      if (outer.length !== 1) this.fail('MISSING_SETTING', 'region needs one outline: the name of a shape, or a list of curves', v.span);
+      const o = outer[0]!.value;
+      return this.region(f.id, sk, regions, ids, describe, o.t === 'list' ? o.items : [o], holes?.value, v.span);
+    }
+    return this.fail('EXPECTED_PROFILE', 'expected a sketch, or sketch.region(outline)', v.span);
+  }
+
+  private curves(sketchId: Id, sk: SketchBuilder['data'], items: readonly Value[]): Id[] {
+    return items.flatMap((x) => {
+      const names = x.t === 'ref' ? x.path.map((p) => p.name) : x.t === 'str' ? [x.value] : this.fail('EXPECTED_CURVE', 'expected the name of a shape or curve', x.span);
+      const name = (names[0] === sketchId && names.length > 1 ? names.slice(1) : names).join('_');
+      const g = sk.groups.get(name);
+      if (g) return g;
+      if ([...sk.entities, ...sk.extra].some((e) => e.id === name.replace(/\.\d+$/, '').replace(/:outline:\d+$/, ''))) return [name];
+      const near = closest(name, [...sk.groups.keys(), ...sk.entities.map((e) => e.id)]);
+      return this.fail('UNKNOWN_NAME', `sketch '${sketchId}' has no shape '${name}'`, x.span, near ? `Did you mean ${near}?` : `Its shapes: ${[...sk.groups.keys()].slice(0, 20).join(', ')}.`);
+    });
+  }
+
+  private region(sketchId: Id, sk: SketchBuilder['data'], regions: readonly DetectedRegion[], ids: (r: (typeof regions)[number]) => ProfileRef, describe: () => string, outer: readonly Value[], holes: Value | undefined, span: SourceSpan): ProfileRef[] {
+    const names = this.curves(sketchId, sk, outer);
+    if (holes) {
+      if (holes.t !== 'list') this.fail('EXPECTED_LIST', 'holes is a list of outlines: [[a, b], [c]]', holes.span);
+      const ref: ProfileRef = { sketchId, outer: [...new Set(names)].sort(), holes: holes.items.map((h) => [...new Set(this.curves(sketchId, sk, h.t === 'list' ? h.items : [h]))].sort()) };
+      // Kept as written, also when the outline is not closed now: the build reports it, and the choice is not lost.
+      return [ref];
+    }
+    const want = [...new Set(names)].sort().join(',');
+    const hit = regions.filter((r) => [...r.outer.entities].sort().join(',') === want);
+    if (hit.length === 0) this.fail('NO_CLOSED_SHAPE', `these curves do not bound one closed area of sketch '${sketchId}'`, span, regions.length > 0 ? `Areas: ${describe()}.` : 'The sketch has no closed area.');
+    return hit.slice(0, 1).map(ids);
+  }
+
+  /** Open or closed curves in order: a whole sketch, or a list. */
+  private chain(v: Value): { sketchId: Id; curves: Id[] } {
+    if (v.t === 'ref' && v.path.length === 1) {
+      const f = this.step(v.path[0]!.name, v.span, 'a sketch');
+      const sk = this.sketches.get(f.id);
+      if (!sk) this.fail('NOT_A_SKETCH', `'${f.id}' is not a sketch`, v.span);
+      const curves = [...sk.entities, ...sk.extra].filter((e) => e.kind !== 'point' && !('construction' in e && e.construction)).map((e) => e.id);
+      if (curves.length === 0) this.fail('NO_CURVES', `sketch '${f.id}' has no curves`, v.span);
+      return { sketchId: f.id, curves };
+    }
+    const items = v.t === 'list' ? v.items : [v];
+    const out: Id[] = [];
+    let sketchId: Id | undefined;
+    for (const x of items) {
+      if (x.t !== 'ref' || x.path.length < 2) this.fail('EXPECTED_MEMBER', 'expected curves such as route.line1', x.span);
+      const s = x.path[0]!.name;
+      this.step(s, x.path[0]!.span, 'a sketch');
+      const sk = this.sketches.get(s) ?? this.fail('NOT_A_SKETCH', `'${s}' is not a sketch`, x.path[0]!.span);
+      if (sketchId !== undefined && s !== sketchId) this.fail('TWO_SKETCHES', 'the curves must come from one sketch', x.span);
+      sketchId = s;
+      out.push(...this.curves(s, sk, [x]));
+    }
+    return { sketchId: sketchId ?? this.fail('NO_CURVES', 'expected one or more curves', v.span), curves: out };
+  }
+
+  // ---------- statements ----------
+
+  run(source: string, program: Program): void {
+    this.source = source;
+    this.all = program.statements;
+    this.diags.push(...program.diagnostics);
+    for (const st of program.statements) if (st.kind === 'param' && st.name) this.pending.set(st.name.name, st);
+    for (const st of program.statements) if (st.kind === 'param') this.param(st);
+    for (const st of program.statements) {
+      if (st.kind === 'param') continue;
+      this.here = st.span;
+      const n = this.features.length;
+      if (!this.guard(() => this.top(st)) && st.name) this.broken.add(st.name.name);
+      else if (this.features.length > n && st.name) this.steps.set(st.name.name, st);
+    }
+  }
+
+  private readonly pending = new Map<string, Statement>();
+  private readonly evaluating: string[] = [];
+
+  /** Params may read each other in any order; each is evaluated when first needed. */
+  private param(st: Statement): void {
+    const name = st.name!.name;
+    if (this.params.get(name) === st || this.broken.has(`$${name}`)) return;
+    if (this.params.has(name)) {
+      this.diags.push({ severity: 'error', code: 'DUPLICATE_NAME', message: `param '${name}' is defined twice`, span: st.name!.span });
+      return;
+    }
+    const ok = this.guard(() => {
+      const bad = parameterNameRefusal(name);
+      if (bad) this.fail(bad.code, bad.message, st.name!.span);
+      if (this.evaluating.includes(name)) this.fail('PARAM_CYCLE', `params depend on each other: ${[...this.evaluating.slice(this.evaluating.indexOf(name)), name].join(' -> ')}`, st.span);
+      if (st.value.t === 'call' && st.value.path[0]!.name === 'raw') {
+        const p = JSON.parse(this.string(st.value.args[0]!.value)) as Parameter;
+        this.parameters.push({ ...p, id: name, name });
+        this.params.set(name, st);
+        this.broken.add(`$${name}`);
+        return;
+      }
+      const text = this.textOf(st.value);
+      const at = st.value.span;
+      this.evaluating.push(name);
+      try {
+        let value: Num;
+        try {
+          for (const n of referencedNames(text)) {
+            const dep = this.pending.get(n);
+            if (dep) this.param(dep);
+            if (this.broken.has(`$${n}`)) throw new CompileFailure(null);
+          }
+          value = evaluateSource(text, this.env);
+        } catch (err) {
+          if (!(err instanceof ExpressionError)) throw err;
+          const span = err.span ? { start: at.start + err.span.start, end: Math.min(at.end, at.start + err.span.end) } : at;
+          const unknown = err.code === 'UNKNOWN_IDENTIFIER' ? /'(.+)'/.exec(err.message)?.[1] : undefined;
+          const near = unknown ? closest(unknown, this.pending.keys()) : undefined;
+          return this.fail(err.code, unknown ? `there is no param '${unknown}'` : err.message, span, near ? `Did you mean ${near}?` : undefined);
+        }
+        let min: number | undefined;
+        let max: number | undefined;
+        let step: number | undefined;
+        let comment: string | undefined;
+        let scope: Parameter['scope'] = { kind: 'global' };
+        const kind = value.kind === 'bool' ? 'boolean' : dimEquals(value.dim, LENGTH) ? 'length' : dimEquals(value.dim, ANGLE) ? 'angle' : dimEquals(value.dim, DIMENSIONLESS) ? 'number' : this.fail('WRONG_UNIT', `'${name}' is a ${formatDimension((value as Extract<Num, { kind: 'num' }>).dim)}; a param is a length, an angle, a number or true/false`, at);
+        for (const s of st.settings) {
+          const key = s.name?.name;
+          if (key === 'min' || key === 'max' || key === 'step') {
+            const n = this.quantity(s.value, kind === 'length' ? LENGTH : kind === 'angle' ? ANGLE : DIMENSIONLESS, kind === 'boolean' ? 'number' : kind).num;
+            if (key === 'min') min = n;
+            else if (key === 'max') max = n;
+            else step = n;
+          } else if (key === 'note') comment = this.string(s.value);
+          else if (key === 'scope' && s.value.t === 'ref') scope = { kind: 'feature', featureId: s.value.path[0]!.name };
+          else this.fail('UNKNOWN_SETTING', key ? `a param has no setting '${key}'` : 'a param setting needs a name', s.name?.span ?? s.value.span, 'It takes min, max, step and note.');
+        }
+        if (value.kind === 'num' && ((min !== undefined && value.value < min) || (max !== undefined && value.value > max))) this.fail('OUT_OF_RANGE', `'${name}' is outside its min and max`, at);
+        this.env.set(name, value);
+        this.parameters.push({ id: name, name, kind, expr: text, ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}), ...(step !== undefined ? { step } : {}), ...(comment !== undefined ? { comment } : {}), scope });
+        this.params.set(name, st);
+      } finally {
+        this.evaluating.pop();
+      }
+    });
+    if (!ok) this.broken.add(`$${name}`);
+  }
+
+  private top(st: Statement): void {
+    const v = st.value;
+    if (v.t !== 'call') {
+      if (st.name && (v.t === 'expr' || v.t === 'ref')) this.fail('NOT_A_STEP', `'${st.name.name}' is given a value, not a step`, st.span, `For a size write: param ${st.name.name} = ${this.source.slice(v.span.start, v.span.end)}`);
+      this.fail('NOT_A_STEP', 'expected a step such as plate = extrude(base, distance: 5 mm)', st.span);
+    }
+    const op = v.path.map((p) => p.name).join('.');
+    const spec = v.path.length === 1 ? OP_BY_NAME.get(op) : undefined;
+    const isStep = spec && !['shape', 'constraint', 'select'].includes(spec.group);
+    if (!isStep) {
+      const other = OTHER_NAMES[op];
+      const near = closest(op, OPS.filter((o) => !['shape', 'constraint', 'select'].includes(o.group)).map((o) => o.name));
+      this.fail('UNKNOWN_STEP', spec ? `${op} belongs inside ${spec.group === 'select' ? 'another step' : 'a sketch block'}` : `there is no step called '${op}'`, v.path[0]!.span, spec?.group === 'select' ? `Write it where it is used, such as fillet(${spec.name}(${spec.name === 'edge' ? 'BODY.top, BODY.side(NAME)' : 'BODY, near: (x, y, z)'}), radius: 2 mm).` : other ? `Use ${other}.` : near && !spec ? `Did you mean ${near}?` : undefined);
+    }
+    if (v.block && op !== 'sketch' && op !== 'variant') this.fail('NO_BLOCK', `${op} takes no { } block`, v.span);
+    const b = this.bind(v, spec);
+    if (op === 'raw') {
+      this.raw(st, b);
+      return;
+    }
+    if (spec.group === 'other') {
+      this.setting(op, st, b, v.block);
+      return;
+    }
+    if (!st.name) this.fail('NAME_NEEDED', `give this ${op} a name`, { start: st.span.start, end: v.path[0]!.span.end }, `Such as my_${op} = ${op}(...). Later steps use the name.`);
+    const id = st.name.name;
+    if (this.features.some((f) => f.id === id) || this.broken.has(id)) this.fail('DUPLICATE_NAME', `'${id}' is already the name of a step above`, st.name.span);
+    if (ORIGINS.includes(id) || ['X', 'Y', 'Z', 'true', 'false'].includes(id)) this.fail('RESERVED_NAME', `'${id}' already has a meaning`, st.name.span);
+    const note = b.get('note');
+    const base: StepBase = { id, name: st.title ?? titleOf(id), suppressed: b.flag('suppressed'), ...(note ? { comment: this.string(note) } : {}) };
+    const f = this.feature(op, base, b, v.block);
+    const problems = kindProblems(f);
+    if (problems.length > 0) this.fail('BAD_STEP', problems.join(' '), v.span);
+    this.features.push(f);
+    const body = createsBody(f) ? f.id : writesBody(f);
+    if (body !== undefined) this.bodies.set(f.id, body);
+  }
+
+  /**
+   * A step or a param in its stored form. The app writes it for what the language cannot say as a working step: a size that is
+   * zero now, a profile that is gone, a kind from a newer version. So a model with errors saves and opens as it is.
+   */
+  private raw(st: Statement, b: Bound): void {
+    const data = b.need('data');
+    let v: unknown;
+    try {
+      v = JSON.parse(this.string(data));
+    } catch (err) {
+      if (err instanceof CompileFailure) throw err;
+      return this.fail('BAD_RAW', 'the stored form is not valid', data.span);
+    }
+    const stored = v as Feature;
+    const f = typeof stored === 'object' && stored !== null && typeof stored.kind === 'string' ? wrapUnknownKind(stored) : stored;
+    if (typeof f !== 'object' || f === null || typeof (f as { id?: unknown }).id !== 'string' || f.id !== st.name?.name || typeof f.kind !== 'string') this.fail('BAD_RAW', 'the stored form does not match its name', data.span);
+    const problems = kindProblems(f);
+    if (problems.length > 0) this.fail('BAD_RAW', problems.join(' '), data.span);
+    this.features.push(f);
+    if (f.kind === 'sketch') this.sketches.set(f.id, { id: f.id, entities: [...f.entities], extra: [...(f.extraEntities ?? [])], constraints: [...f.constraints], groups: new Map(), guesses: new Map(), onFace: f.plane.kind === 'face' });
+    const body = createsBody(f) ? f.id : writesBody(f);
+    if (body !== undefined) this.bodies.set(f.id, body);
+  }
+
+  private setting(op: string, st: Statement, b: Bound, block?: readonly Statement[]): void {
+    switch (op) {
+      case 'model': {
+        this.modelName = this.string(b.need('name'));
+        const u = b.get('units');
+        if (u) this.units = this.word(u, ['mm', 'cm', 'in'] as const);
+        return;
+      }
+      case 'show': {
+        const id = this.body(b.need('body'));
+        const name = b.get('name');
+        const visible = b.get('visible');
+        this.shown.set(id, { ...(name ? { name: this.string(name) } : {}), ...(visible ? { visible: this.bool(visible) } : {}) });
+        return;
+      }
+      case 'rollback':
+        this.rollback = this.features.at(-1)?.id ?? null;
+        return;
+      case 'suppress':
+        return this.fail('NOT_A_STEP', 'suppress belongs in a variant block', st.span, 'To leave a step out, add suppressed: true to it.');
+      case 'variant': {
+        if (!st.name) this.fail('NAME_NEEDED', 'give this variant a name', st.span);
+        const id = st.name.name;
+        const overrides: Record<Id, string> = {};
+        const off: Record<Id, boolean> = {};
+        for (const s of block ?? []) {
+          this.guard(() => {
+            if (s.value.t === 'call' && s.value.path[0]!.name === 'suppress') {
+              const q = this.bind(s.value, OP_BY_NAME.get('suppress')!);
+              const target = q.need('step');
+              const f = this.step(target.t === 'ref' ? target.path[0]!.name : '', target.span, 'a step');
+              const value = q.get('off');
+              off[f.id] = value ? this.bool(value) : true;
+              return;
+            }
+            const n = s.name?.name;
+            const p = this.parameters.find((x) => x.name === n);
+            if (n === undefined || !p) this.fail('UNKNOWN_NAME', n === undefined ? 'expected name = value, or suppress(step)' : `there is no param '${n}'`, s.name?.span ?? s.span);
+            overrides[p.id] = this.textOf(s.value);
+          });
+        }
+        const c: Configuration = { id, name: st.title ?? titleOf(id), parameterOverrides: overrides, suppressionOverrides: off };
+        const i = this.configurations.findIndex((x) => x.id === id);
+        if (i >= 0) this.configurations[i] = c;
+        else this.configurations.push(c);
+        if (b.flag('active')) this.active = id;
+        return;
+      }
+    }
+  }
+
+  /** Where a creating step puts its shape. */
+  private result(b: Bound): { operation: 'newBody' | 'join' | 'cut' | 'intersect'; target?: Id } {
+    const given = (['cut', 'join', 'intersect'] as const).filter((k) => b.get(k));
+    if (given.length > 1) this.fail('ONE_RESULT', `give one of cut, join and intersect, not ${given.join(' and ')}`, b.span);
+    const k = given[0];
+    return k ? { operation: k, target: this.body(b.need(k)) } : { operation: 'newBody' };
+  }
+
+  private feature(op: string, base: StepBase, b: Bound, block?: readonly Statement[]): Feature {
+    const flip = b.flag('flip');
+    const bodyOr = (found: Id): Id => (b.get('body') ? this.body(b.need('body')) : found);
+    const direction = <T extends string>(n: string, options: readonly T[], otherwise: T): T => (b.get(n) ? this.word(b.need(n), options) : otherwise);
+    switch (op) {
+      case 'sketch': {
+        const plane = this.plane(b.need('on'), b.get('x'));
+        const s = new SketchBuilder(this, base.id, plane.kind === 'face');
+        if (!block) this.fail('NO_BLOCK', 'a sketch needs its shapes in { }', b.span, `Such as ${base.id} = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: 10 mm)\n}`);
+        const errors = this.diags.length;
+        s.build(block);
+        if (this.diags.length > errors) throw new CompileFailure(null);
+        this.sketches.set(base.id, s.data);
+        this.guesses.set(base.id, s.data.guesses);
+        const imported = b.get('imported');
+        const f: SketchFeature = { ...base, kind: 'sketch', plane, entities: s.data.entities, constraints: s.data.constraints, ...(s.data.extra.length > 0 ? { extraEntities: s.data.extra } : {}), ...(imported ? { importedFrom: this.file(imported) } : {}) };
+        return f;
+      }
+      case 'extrude':
+        return this.extrude(base, b, flip);
+      case 'revolve': {
+        const profiles = this.profiles(b.need('profile'));
+        const axis = b.need('axis');
+        if (axis.t === 'ref' && axis.path.length === 1) this.fail('NOT_A_LINE', 'the axis of a revolve is a line drawn in the profile sketch', axis.span, `Add to the sketch: axis = line((0, 0), (0, 10), construction: true), then write axis: ${profiles[0]!.sketchId}.axis.`);
+        const angle = b.get('angle');
+        return { ...base, kind: 'revolve', profiles, axis: this.sketchLine(axis), angle: angle ? this.scalar(angle, 'angle') : { expr: '360 deg' }, ...this.result(b) };
+      }
+      case 'sweep': {
+        const twist = b.get('twist');
+        return { ...base, kind: 'sweep', profiles: this.profiles(b.need('profile')), path: this.route(b.need('path')), corner: direction('corners', ['mitre', 'round'], 'round'), orientation: direction('orientation', ['follow', 'upright', 'fixed'], 'follow'), ...(twist ? { twist: this.scalar(twist, 'angle') } : {}), ...this.result(b) };
+      }
+      case 'loft': {
+        const end = b.get('end');
+        const point = end ? (end.t === 'call' ? ({ kind: 'vertex', vertex: this.topo(end, 'vertex').refs[0]! } as const) : (([sketchId, p]) => ({ kind: 'sketchPoint', sketchId, point: p }) as const)(this.member(end))) : undefined;
+        return { ...base, kind: 'loft', profiles: b.rest('profiles').flatMap((p) => this.profiles(p)), ...(point ? { endPoint: point } : {}), ruled: b.flag('ruled'), ...this.result(b) };
+      }
+      case 'rib': {
+        const c = this.chain(b.need('curves'));
+        const side = direction('side', ['centred', 'one', 'other'], 'centred');
+        return { ...base, kind: 'rib', target: this.body(b.need('join')), ...c, thickness: this.size(b.need('thickness'), 'the thickness'), placement: side === 'one' ? 'oneSide' : side === 'other' ? 'otherSide' : 'centred', depth: this.size(b.need('depth'), 'the depth'), flip };
+      }
+      case 'surface':
+        return { ...base, kind: 'surface', ...this.chain(b.need('curves')), depth: this.size(b.need('depth'), 'the depth'), flip };
+      case 'import':
+        return { ...base, kind: 'import', source: this.importSource(b, ['step', 'stl', '3mf'] as const) };
+      case 'hole': {
+        const at = b.need('at');
+        const c = this.centres(at);
+        const depth = b.get('depth');
+        const through = b.flag('through');
+        if (!depth === !through) this.fail('MISSING_SETTING', 'a hole needs depth or through: true (one of them)', b.span);
+        const tip = b.get('tip');
+        const bore = b.get('counterbore');
+        const sink = b.get('countersink');
+        if (bore && sink) this.fail('ONE_HEAD', 'a hole has a counterbore or a countersink, not both', b.span);
+        const pair = (v: Value, what: string): readonly [Value, Value] => (v.t === 'tuple' && v.items.length === 2 ? [v.items[0]!, v.items[1]!] : this.fail('EXPECTED_SIZE', `${what} is (diameter, ${what === 'counterbore' ? 'depth' : 'angle'})`, v.span));
+        const head = bore
+          ? ({ kind: 'counterbore', diameter: this.size(pair(bore, 'counterbore')[0], 'the counterbore diameter'), depth: this.size(pair(bore, 'counterbore')[1], 'the counterbore depth') } as const)
+          : sink
+            ? ({ kind: 'countersink', diameter: this.size(pair(sink, 'countersink')[0], 'the countersink diameter'), angleDeg: this.scalar(pair(sink, 'countersink')[1], 'angle') } as const)
+            : undefined;
+        const sketch = this.features.find((x) => x.id === c.sketchId) as SketchFeature;
+        const bodies = [...new Set(this.bodies.values())];
+        const target = b.get('body') ? this.body(b.need('body')) : sketch.plane.kind === 'face' ? sketch.plane.target : bodies.length === 1 ? bodies[0]! : this.fail('BODY_NEEDED', 'say which body to drill', b.span, `Add body: with one of ${bodies.join(', ') || 'the bodies above'}.`);
+        return { ...base, kind: 'hole', target, sketchId: c.sketchId, points: c.points, ...(flip ? { flip } : {}), diameter: this.size(b.need('diameter'), 'the diameter'), depth: depth ? { kind: 'blind', depth: this.size(depth, 'the depth'), ...(tip ? { drillPointAngle: this.scalar(tip, 'angle') } : {}) } : { kind: 'through' }, ...(head ? { head } : {}) };
+      }
+      case 'fillet': {
+        const e = this.topo(b.need('edges'), 'edge');
+        return { ...base, kind: 'fillet', target: bodyOr(e.body), edges: e.refs, radius: this.size(b.need('radius'), 'the radius') };
+      }
+      case 'chamfer': {
+        const e = this.topo(b.need('edges'), 'edge');
+        return { ...base, kind: 'chamfer', target: bodyOr(e.body), edges: e.refs, distance: this.size(b.need('distance'), 'the distance') };
+      }
+      case 'shell':
+        return { ...base, kind: 'shell', target: this.body(b.need('body')), openFaces: this.topo(b.need('open'), 'face').refs, thickness: this.size(b.need('thickness'), 'the thickness'), direction: direction('direction', ['inward', 'outward'], 'inward') };
+      case 'thread': {
+        const on = b.need('on');
+        const hole = on.t === 'ref' && on.path.length === 1 ? this.step(on.path[0]!.name, on.span, 'a hole') : undefined;
+        if (hole && hole.kind !== 'hole') this.fail('NOT_A_HOLE', `'${hole.id}' is a ${hole.kind}; a thread goes on a round face or a hole`, on.span, `For a round face write ${hole.id}.side(curve).`);
+        const point = b.get('point');
+        const face = hole ? undefined : this.onlyFace(on);
+        const length = b.get('length');
+        const clearance = b.get('clearance');
+        const subject = hole ? ({ kind: 'hole', featureId: hole.id, point: point ? this.member(point)[1] : hole.points?.length === 1 ? hole.points[0]! : this.fail('MISSING_SETTING', 'say which hole with point:', b.span) } as const) : ({ kind: 'face', face: face!.ref } as const);
+        return {
+          ...base,
+          kind: 'thread',
+          target: bodyOr(hole ? (hole as Extract<Feature, { kind: 'hole' }>).target : face!.body),
+          threadType: direction('type', ['external', 'internal'], hole ? 'internal' : 'external'),
+          subject,
+          standard: direction('standard', ['ISO-metric', 'UNC', 'UNF', 'BSP', 'NPT', 'custom'], 'ISO-metric'),
+          size: this.string(b.need('size')),
+          pitch: this.size(b.need('pitch'), 'the pitch'),
+          length: length ? { kind: 'length', value: this.size(length, 'the length') } : { kind: 'full' },
+          hand: direction('hand', ['right', 'left'], 'right'),
+          clearance: clearance ? this.scalar(clearance, 'length') : { expr: '0 mm' },
+          representation: b.flag('real') ? 'real' : 'drawn',
+        };
+      }
+      case 'draft': {
+        const f = this.topo(b.need('faces'), 'face');
+        const pull = b.get('pull');
+        return { ...base, kind: 'draft', target: bodyOr(f.body), faces: f.refs, pull: pull ? this.axis(pull) : { kind: 'originAxis', axis: 'Z' }, neutral: this.plane(b.need('neutral')), angle: this.scalar(b.need('angle'), 'angle') };
+      }
+      case 'thicken': {
+        const f = this.topo(b.need('faces'), 'face');
+        return { ...base, kind: 'thicken', target: bodyOr(f.body), faces: f.refs, thickness: this.size(b.need('thickness'), 'the thickness'), direction: direction('direction', ['outward', 'inward'], 'outward') };
+      }
+      case 'linear_pattern':
+      case 'circular_pattern':
+      case 'mirror': {
+        const { seeds, target } = this.seeds(b.need('of'), b.get('body'));
+        const angle = b.get('angle');
+        const join = b.get('join');
+        return {
+          ...base,
+          kind: 'pattern',
+          seedFeatureIds: seeds,
+          spec:
+            op === 'mirror'
+              ? { type: 'mirror', plane: this.plane(b.need('plane')), ...(join ? { join: this.bool(join) } : {}) }
+              : op === 'linear_pattern'
+                ? { type: 'linear', axis: this.axis(b.need('along')), count: this.scalar(b.need('count'), 'number'), spacing: this.scalar(b.need('spacing'), 'length') }
+                : { type: 'circular', axis: this.axis(b.need('about')), count: this.scalar(b.need('count'), 'number'), angle: angle ? this.scalar(angle, 'angle') : { expr: '360 deg' } },
+          target,
+        };
+      }
+      case 'union':
+      case 'subtract':
+      case 'common': {
+        const ids = b.rest('bodies').map((x) => this.body(x));
+        if (ids.length < 2) this.fail('TWO_NEEDED', `${op} needs two or more bodies`, b.span);
+        return { ...base, kind: 'boolean', op: op === 'common' ? 'intersect' : op, target: ids[0]!, tools: ids.slice(1), ...(b.flag('keep') ? { keepTools: true } : {}) };
+      }
+      case 'split':
+        return { ...base, kind: 'split', target: this.body(b.need('body')), plane: this.plane(b.need('plane')), keep: direction('keep', ['both', 'one'], 'both'), flip };
+      case 'delete':
+        return { ...base, kind: 'deleteBody', bodies: b.rest('bodies').map((x) => this.body(x)) };
+      case 'move': {
+        const by = b.need('by');
+        if (by.t !== 'tuple' || by.items.length !== 3) this.fail('EXPECTED_VECTOR', 'by is how far along x, y and z: (0, 0, 10 mm)', by.span);
+        const [x, y, z] = by.items.map((i) => this.scalar(i, 'length'));
+        return { ...base, kind: 'move', target: this.body(b.need('body')), offset: { x: x!, y: y!, z: z! }, copy: b.flag('copy') };
+      }
+      case 'rotate':
+        return { ...base, kind: 'rotate', target: this.body(b.need('body')), axis: this.axis(b.need('about')), angle: this.scalar(b.need('angle'), 'angle'), copy: b.flag('copy') };
+      case 'scale':
+        return { ...base, kind: 'scale', target: this.body(b.need('body')), factor: this.scalar(b.need('factor'), 'number'), copy: b.flag('copy') };
+      case 'plane': {
+        const from = b.get('from');
+        const between = b.get('between');
+        if (between) {
+          if (between.t !== 'list' || between.items.length !== 2) this.fail('EXPECTED_LIST', 'between takes two planes: [XY, top_plane]', between.span);
+          return { ...base, kind: 'referencePlane', spec: { method: 'midplane', a: this.plane(between.items[0]!), b: this.plane(between.items[1]!) } };
+        }
+        if (!from) this.fail('MISSING_SETTING', 'a plane needs the plane it is measured from', b.span, 'Such as plane(XY, offset: 20 mm).');
+        const about = b.get('about');
+        const angle = b.get('angle');
+        const offset = b.get('offset');
+        if (about || angle) {
+          if (offset) this.fail('ONE_METHOD', 'give offset, or about and angle, not both', b.span, 'Use two plane steps.');
+          return { ...base, kind: 'referencePlane', spec: { method: 'angle', base: this.plane(from), axis: this.axis(b.need('about')), angle: this.scalar(b.need('angle'), 'angle') } };
+        }
+        return { ...base, kind: 'referencePlane', spec: { method: 'offset', base: this.plane(from), distance: this.scalar(b.need('offset'), 'length') } };
+      }
+      case 'helix': {
+        const edge = b.get('edge');
+        const radius = b.get('radius');
+        const turns = b.get('turns');
+        const height = b.get('height');
+        const end = b.get('end_radius');
+        if (!edge === !radius) this.fail('MISSING_SETTING', 'a helix needs radius or edge (one of them)', b.span);
+        if (!turns === !height) this.fail('MISSING_SETTING', 'a helix needs turns or height (one of them)', b.span);
+        const about = b.get('about');
+        return {
+          ...base,
+          kind: 'helix',
+          start: edge ? { kind: 'circularEdge', edge: { ...this.topo(edge, 'edge').refs[0]!, cardinality: 'one' } } : { kind: 'radius', radius: this.size(radius!, 'the radius'), axis: about ? this.axis(about) : { kind: 'originAxis', axis: 'Z' } },
+          pitch: this.size(b.need('pitch'), 'the pitch'),
+          size: turns ? { kind: 'turns', turns: this.scalar(turns, 'number') } : { kind: 'height', height: this.size(height!, 'the height') },
+          hand: direction('hand', ['right', 'left'], 'right'),
+          ...(end ? { endRadius: this.scalar(end, 'length') } : {}),
+        };
+      }
+    }
+    return this.fail('UNKNOWN_STEP', `${op} cannot be built`, b.span);
+  }
+
+  private extrude(base: StepBase, b: Bound, flipped: boolean): Feature {
+    const profiles = this.profiles(b.need('profile'));
+    const res = this.result(b);
+    const distance = b.get('distance');
+    const through = b.flag('through');
+    const to = b.get('to');
+    if ((distance ? 1 : 0) + (through ? 1 : 0) + (to ? 1 : 0) !== 1) this.fail('MISSING_SETTING', 'an extrude needs distance, through: true or to (one of them)', b.span, 'Such as distance: 5 mm.');
+    if (through && res.operation === 'newBody') this.fail('THROUGH_WHAT', 'through needs a body to go through', b.span, 'Add cut: with the name of the body.');
+    const back = b.get('back');
+    const symmetric = b.flag('symmetric');
+    if ((back || symmetric) && !distance) this.fail('DISTANCE_NEEDED', `${back ? 'back' : 'symmetric'} needs distance`, b.span);
+    if (back && symmetric) this.fail('ONE_METHOD', 'give back or symmetric, not both', b.span);
+    // On a face the normal points out of the body, so a cut goes the other way: into it. `flip` reverses either rule.
+    const flip = flipped !== intoBody(this.features, profiles[0]!.sketchId, res.operation);
+    const dir: ExtrudeDirection = symmetric ? { kind: 'symmetric' } : back ? { kind: 'twoSided', flip } : { kind: 'oneSide', flip };
+    let extent: ExtrudeExtent;
+    if (through) extent = { kind: 'throughAll' };
+    else if (to) {
+      const plane = this.plane(to);
+      const extra = b.get('extra');
+      const offset = extra ? { offset: this.scalar(extra, 'length') } : {};
+      extent = plane.kind === 'face' ? { kind: 'toFace', face: plane.face, ...offset } : { kind: 'toPlane', plane, ...offset };
+    } else extent = { kind: 'blind', distance: this.size(distance!, 'the distance'), ...(back ? { distance2: this.size(back, 'back') } : {}) };
+    return { ...base, kind: 'extrude', profiles, direction: dir, extent, ...res };
+  }
+
+  private route(v: Value): SweepPath {
+    if (v.t === 'ref' && v.path.length === 1) {
+      const f = this.step(v.path[0]!.name, v.span, 'a sketch or a helix');
+      if (f.kind === 'helix') return { kind: 'helix', featureId: f.id };
+    }
+    const first = v.t === 'list' ? v.items[0] : v;
+    if (first?.t === 'call') return { kind: 'edges', edges: this.topo(v, 'edge').refs };
+    return { kind: 'sketchCurves', ...this.chain(v) };
+  }
+
+  /** Hole centres: a whole sketch, one point, a named ring or grid of points, or a list. */
+  private centres(v: Value): { sketchId: Id; points: Id[] } {
+    if (v.t === 'list') {
+      const parts = v.items.map((x) => this.centres(x));
+      const sketchId = parts[0]?.sketchId ?? this.fail('NO_POINTS', 'expected one or more points', v.span);
+      if (parts.some((p) => p.sketchId !== sketchId)) this.fail('TWO_SKETCHES', 'the points must come from one sketch', v.span);
+      return { sketchId, points: parts.flatMap((p) => p.points) };
+    }
+    if (v.t !== 'ref') this.fail('EXPECTED_POINT', 'the places of holes are points of a sketch, not numbers', v.span, 'Draw them first: spots = sketch(on: BODY.top) { a = point((10, 5)) }, with a line for each point. Then write hole(spots, ...). The sketch lies on the face the drill enters.');
+    const f = this.step(v.path[0]!.name, v.path[0]!.span, 'a sketch');
+    const sk = this.sketches.get(f.id) ?? this.fail('NOT_A_SKETCH', `'${f.id}' is not a sketch`, v.span);
+    const pointsOf = (id: Id): Id[] => {
+      const e = sk.entities.find((x) => x.id === id);
+      return e?.kind === 'point' ? [id] : e?.kind === 'circle' ? [e.center] : [];
+    };
+    if (v.path.length === 1) {
+      const owned = new Set(sk.entities.flatMap((e) => (e.kind === 'line' || e.kind === 'arc' ? [e.start, e.end, ...(e.kind === 'arc' ? [e.center] : [])] : e.kind === 'spline' ? e.controlPoints : [])));
+      const points = sk.entities.filter((e) => e.kind === 'point' && !owned.has(e.id) && !e.construction).map((e) => e.id);
+      if (points.length === 0) this.fail('NO_POINTS', `sketch '${f.id}' has no points for holes`, v.span, 'Add points: a = point((10 mm, 0)), or marks = ring(point(), ...).');
+      return { sketchId: f.id, points };
+    }
+    const name = v.path.slice(1).map((p) => p.name).join('_');
+    const group = sk.groups.get(name);
+    const points = (group ?? [name]).flatMap(pointsOf);
+    if (points.length === 0) {
+      this.member(v);
+      this.fail('NO_POINTS', `'${name}' has no point for a hole`, v.span);
+    }
+    return { sketchId: f.id, points };
+  }
+
+  private seeds(v: Value, bodyValue: Value | undefined): { seeds: Id[]; target: Id } {
+    const items = v.t === 'list' ? v.items : [v];
+    const steps = items.map((x) => (x.t === 'ref' && x.path.length === 1 ? this.step(x.path[0]!.name, x.span, 'a step') : this.fail('EXPECTED_STEP', 'expected the name of a step or a body', x.span)));
+    if (steps.length === 0) this.fail('EXPECTED_STEP', 'name what to repeat', v.span);
+    const given = bodyValue ? this.body(bodyValue) : undefined;
+    // One body on its own is repeated whole. A step that changed a body is repeated as a step.
+    if (v.t !== 'list' && this.bodies.get(steps[0]!.id) === steps[0]!.id && given === undefined) return { seeds: [], target: steps[0]!.id };
+    const target = given ?? this.bodies.get(steps[0]!.id) ?? this.fail('NOT_A_BODY', `'${steps[0]!.id}' changes no body, so it cannot be repeated`, items[0]!.span, steps[0]!.kind === 'sketch' ? 'Repeat the step made from it, or use ring or grid inside the sketch.' : undefined);
+    return { seeds: steps.map((s) => s.id), target };
+  }
+
+  private importSource<F extends string>(b: Bound, formats: readonly F[]) {
+    return { fileName: this.string(b.need('file')), format: this.word(b.need('format'), formats), units: this.word(b.need('units'), ['mm', 'cm', 'm', 'in'] as const), sha256: this.string(b.need('sha256')), bytes: this.number(b.need('bytes')), storage: 'blob' as const };
+  }
+
+  private file(v: Value): SketchImportSource {
+    if (v.t !== 'call' || v.path[0]!.name !== 'import') this.fail('BAD_IMPORT', 'expected import("name", format: dxf, ...)', v.span);
+    return this.importSource(this.bind(v, OP_BY_NAME.get('import')!), ['dxf', 'svg'] as const);
+  }
+
+  document(id: Id): ModelDocument {
+    const made = this.features.filter(createsBody);
+    const bodies: BodyRecord[] = made.map((f) => ({ id: f.id, name: this.shown.get(f.id)?.name ?? f.name, visible: this.shown.get(f.id)?.visible ?? true }));
+    return {
+      ...emptyDocument(id, this.modelName),
+      displayLengthUnit: this.units,
+      parameters: [...this.parameters].sort((x, y) => this.params.get(x.name)!.span.start - this.params.get(y.name)!.span.start),
+      features: this.features,
+      rollbackFeatureId: this.rollback === this.features.at(-1)?.id ? null : this.rollback,
+      bodies,
+      configurations: this.configurations,
+      activeConfigurationId: this.active,
+    };
+  }
+}
+
+/** Whether an extrude goes against its sketch's normal unless told otherwise: a cut from a sketch on a face goes into the body. */
+export function intoBody(features: readonly Feature[], sketchId: Id, operation: string): boolean {
+  const s = features.find((f) => f.id === sketchId);
+  return operation === 'cut' && s?.kind === 'sketch' && s.plane.kind === 'face';
+}
+
+export function compileProgram(source: string, options: CompileOptions = {}): Compiled {
+  const program = parseProgram(source);
+  const c = new Compiler();
+  c.run(source, program);
+  const diagnostics = [...c.diags].sort((x, y) => x.span.start - y.span.start);
+  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program, steps: c.steps, params: c.params, guesses: c.guesses };
+}
+

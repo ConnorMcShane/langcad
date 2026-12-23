@@ -27,7 +27,7 @@ export function installDebugHook(controller: ProjectController): void {
           req.onerror = () => reject(req.error);
         });
         if (!record) return false;
-        const text = record.text.replace(/"name": "[^"]*"/, '"name": "Damaged on disk"');
+        const text = record.text.replace(/model\([^)]*\)/, 'model(Damaged on disk)');
         await new Promise<void>((resolve, reject) => {
           const tx = db.transaction('projects', 'readwrite');
           tx.objectStore('projects').put({ ...record, text });

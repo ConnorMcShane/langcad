@@ -1,7 +1,8 @@
 // Third review round: revisions order work only within one writer session. Ported from the V7, V5b,
 // V3b and V4reopen probes. These fail against the revision-only model and pass once sessions are kept apart.
+import { parseProject } from '@cad/document';
 import { describe, expect, it } from 'vitest';
-import { documentChecksum, serializeProject } from '@cad/document';
+import { serializeProject } from '@cad/document';
 import type { JournalEntry } from '../src/journal';
 import { emptyDocument, StoreProjectRepository, type ProjectRepository } from '../src/repository';
 import { ProjectSession } from '../src/session';
@@ -20,7 +21,7 @@ function realClock(): FakeClock {
 }
 
 function entry(id: string, sessionId: string, revision: number, name: string): JournalEntry {
-  return { projectId: id, sessionId, revision, checksum: documentChecksum(emptyDocument(id, name)), savedAt: EARLY, text: T(id, name) };
+  return { projectId: id, sessionId, revision, checksum: JSON.parse(T(id, name)).checksum, savedAt: EARLY, text: T(id, name) };
 }
 
 async function make(h: MemoryRepositoryHandle): Promise<string> {
@@ -115,7 +116,7 @@ describe('revisions order work only within one writer session', () => {
     src.change('Z-user');
     const state = await attached.value.flush();
     expect(state.status).toBe('saved');
-    const names = (await h.recovery.versions(id)).map((v) => JSON.parse(v.text).document.name);
+    const names = (await h.recovery.versions(id)).map((v) => parseProject(v.text).document.name);
     expect(names).toEqual(expect.arrayContaining(['X-unsaved-from-A', 'Z-user']));
     expect(h.journal.read(id, 'dead-a')).toEqual({ kind: 'none' });
     expect(attached.value.exitRisk()).toBe('safe');

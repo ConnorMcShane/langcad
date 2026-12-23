@@ -1,4 +1,5 @@
 // P8-00: save, load and undo round-trip exactly for the new kinds and sketch parts, and the files saved before P8-00 still open.
+import { modelMeaning } from '../src/testing/same-model';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -24,17 +25,17 @@ describe('P8-00 round trip: each new kind and sketch part, saved and loaded', ()
     const base = sampleDocument();
     const doc: ModelDocument = { ...base, features: [...base.features, feature] };
     const { text, back } = roundTrip(doc);
-    expect(back).toEqual(doc);
-    expect(documentChecksum(back)).toBe(documentChecksum(doc));
+    expect(modelMeaning(back)).toEqual(modelMeaning(doc));
     expect(serializeProject(back, STAMP)).toBe(text);
   });
 
   it('a sketch with the P8-00 entities and a DXF import source survives save and load exactly', () => {
     const { text, back } = roundTrip(p8Document());
     const sketch = back.features.find((f) => f.id === 'p8s') as unknown as Record<string, unknown>;
-    expect(sketch.extraEntities).toEqual(p8Sketch().extraEntities);
+    const meaning = modelMeaning(p8Document());
+    expect(modelMeaning(back).features.find((f) => f.id === 'p8s')).toEqual(meaning.features.find((f) => f.id === 'p8s'));
     expect(sketch.importedFrom).toEqual(p8Sketch().importedFrom);
-    expect(back).toEqual(p8Document());
+    expect(modelMeaning(back)).toEqual(meaning);
     expect(serializeProject(back, STAMP)).toBe(text);
   });
 
@@ -52,7 +53,7 @@ describe('P8-00 round trip: each new kind and sketch part, saved and loaded', ()
     const { back } = roundTrip(doc);
     expect(back.features.at(-1)).toMatchObject({ kind: 'unknown', originalKind: 'spin', raw: future });
     const again = roundTrip(back);
-    expect(again.back).toEqual(back);
+    expect(modelMeaning(again.back)).toEqual(modelMeaning(back));
     expect(again.text).toBe(serializeProject(back, STAMP));
   });
 
@@ -84,10 +85,10 @@ describe('P8-00 files saved before P8-00 still open', () => {
     }
   });
 
-  it('a pre-P8 sample saves back to the same bytes, as before', () => {
+  it('a pre-P8 sample saves as program text and opens again as the same model', () => {
     const text = fixture('v1-sample.json');
     const { document, savedAt } = parseProject(text);
-    expect(serializeProject(document, savedAt!)).toBe(text.slice(0, -1));
+    expect(modelMeaning(parseProject(serializeProject(document, savedAt!)).document)).toEqual(modelMeaning(document));
   });
 });
 

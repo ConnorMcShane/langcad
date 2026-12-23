@@ -28,7 +28,7 @@
 // Each refusal is a plain sentence, for the sketch's error state and for the interface.
 
 import type { PlaneFrame, V3 } from '../contracts/kernel';
-import { SPLIT_SEPARATOR, topoRefTo, type TrackedShape, type TrackedSubshape } from '../provenance/provenance';
+import { SPLIT_SEPARATOR, selectTopo, topoRefTo, type TrackedShape, type TrackedSubshape } from '../provenance/provenance';
 import type { Id, PlaneRef, TopoRef, WorldAxis } from '../schema/types';
 
 export type FacePlaneRef = Extract<PlaneRef, { readonly kind: 'face' }>;
@@ -152,10 +152,17 @@ export type FaceResolution =
  */
 export function resolveFaceForSketch(ref: TopoRef, body: TrackedShape, xAxis?: WorldAxis): FaceResolution {
   const faces = body.items.filter((i) => i.kind === 'face');
-  const exact = faces.filter((i) => i.key === ref.key);
+  // ADR-019: a face chosen by a rule must be exactly one face.
+  // Several faces that lie in one plane are one answer: a sketch plane has no edges, so every piece gives the same sketch.
+  const onePlane = (list: readonly TrackedSubshape[]): boolean => list.every((i) => i.fingerprint.geom === 'plane' && sharesPlane(list[0]!, i));
+  const chosen = ref.query?.kind === 'select' ? selectTopo('face', ref.query, body) : undefined;
+  if (chosen && chosen.length === 0) return { ok: false, code: 'FACE_LOST', message: `No face matches ${ref.key}.` };
+  if (chosen && chosen.length > 1 && !onePlane(chosen.map((i) => faces.find((f) => f.index === i)!))) return { ok: false, code: 'FACE_AMBIGUOUS', message: `${ref.key} matches ${chosen.length} faces, and a plane needs exactly one.` };
+  const exact = chosen ? faces.filter((i) => i.index === chosen[0]) : faces.filter((i) => i.key === ref.key);
   let found: TrackedSubshape | undefined;
-  if (exact.length > 1) return { ok: false, code: 'FACE_AMBIGUOUS', message: FACE_MESSAGES.ambiguous };
-  if (exact.length === 1) found = exact[0];
+  const byProgram = ref.fingerprint.geom === 'unknown';
+  if (exact.length > 1 && !(byProgram && onePlane(exact))) return { ok: false, code: 'FACE_AMBIGUOUS', message: FACE_MESSAGES.ambiguous };
+  if (exact.length > 0) found = exact[0];
   if (found === undefined) {
     const alias = body.aliases.get(ref.key);
     if (alias !== undefined) found = faces.find((i) => i.index === alias);
@@ -163,8 +170,9 @@ export function resolveFaceForSketch(ref: TopoRef, body: TrackedShape, xAxis?: W
   if (found === undefined) {
     const pieces = faces.filter((i) => i.key.startsWith(ref.key + SPLIT_SEPARATOR));
     const aliasPieces = [...body.aliases.keys()].some((k) => k.startsWith(ref.key + SPLIT_SEPARATOR));
-    if (pieces.length > 0 || aliasPieces) return { ok: false, code: 'FACE_AMBIGUOUS', message: FACE_MESSAGES.ambiguous };
-    return { ok: false, code: 'FACE_LOST', message: FACE_MESSAGES.lost };
+    if (pieces[0] && !aliasPieces && byProgram && onePlane(pieces)) found = pieces[0];
+    else if (pieces.length > 0 || aliasPieces) return { ok: false, code: 'FACE_AMBIGUOUS', message: FACE_MESSAGES.ambiguous };
+    else return { ok: false, code: 'FACE_LOST', message: FACE_MESSAGES.lost };
   }
   if (found.key === ref.key) {
     // The piece that keeps the key is the face only while every other piece of the split lies in its plane (see above).

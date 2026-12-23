@@ -1,10 +1,9 @@
-// Always shown. The assistant can inspect a model with a read-only tool, but cannot change it. This line stays on
-// screen for every provider and every state, so the limit is never only in a placeholder or an empty state.
+// Always shown. It says what the assistant may do to the open model, for every provider and every state.
 
 export function ScopeNote() {
   return (
     <p className="assistant-scope" role="note" data-testid="scope-note">
-      Can inspect your model. It cannot change the model yet.
+      Builds and changes the open model. Each change is one undo step.
     </p>
   );
 }
