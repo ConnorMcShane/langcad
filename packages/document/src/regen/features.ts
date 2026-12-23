@@ -1100,6 +1100,11 @@ export async function applyCreation(f: CreationFeature, created: Solid, ctx: Eva
   const combined = await booleanStep(ctx, f.id, kind, target, created);
   // A cut in the wrong place must not pass as done. Results without a volume (the fake kernel) cannot tell.
   if (kind === 'cut' && target.volume !== undefined && combined.volume !== undefined && !(Math.abs(combined.volume - target.volume) > CUT_NO_CHANGE * Math.abs(target.volume))) {
+    const [a, b] = [created.bounds, target.bounds];
+    // The two reach into each other, and still nothing is removed: the place is empty, so to move the sketch is no help.
+    if ([0, 1, 2].every((k) => Math.min(a.max[k]!, b.max[k]!) - Math.max(a.min[k]!, b.min[k]!) > 1e-6)) {
+      throw fail('CUT_MISSES_BODY', `The cut "${label}" removes nothing: the body has no material there. Its shape is at ${boxText(a)}. If the hole or gap is there already, as it is when the outline was drawn with it, this step is not needed: remove it. Otherwise move the sketch.`);
+    }
     throw fail('CUT_MISSES_BODY', `The cut "${label}" removes nothing: its shape is at ${boxText(created.bounds)}, and the body is at ${boxText(target.bounds)}. Move the sketch, or make the cut go the other way.`);
   }
   return outputOf([{ bodyId: target.bodyId, token: combined.token, sessionId: ctx.sessionId, tracked: combined.tracked, bounds: combined.bounds, solids: combined.solids, volume: combined.volume }]);

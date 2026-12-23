@@ -7,7 +7,7 @@ How well can a model design parts in this app? The results are at http://localho
 ```
 npm run bench -- --list                              the models and the tasks
 npm run bench -- --model haiku --note "what is new"  one whole run
-npm run bench -- --model gemma-4-e4b --temperature 0 a local model
+npm run bench -- --model qwen4-35b --temperature 0   a local model
 npm run bench -- --model opus --task image-2-rope-wheel,edit-3-valve-body
 npm run bench -- --resume RUN                        go on with a paused run
 npm run bench -- --recheck RUN                       mark the stored programs again

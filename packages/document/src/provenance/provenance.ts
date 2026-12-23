@@ -145,6 +145,20 @@ export function selectTopo(type: TopoType, rule: TopoSelect, shape: TrackedShape
   return found.map((i) => i.index).sort((a, b) => a - b);
 }
 
+/** The edges between any piece of one face and any piece of the other, by position. */
+function edgesBetween(key: string, edges: readonly TrackedSubshape[]): number[] {
+  const wanted = facesOfEdgeKey(key);
+  if (!wanted) return [];
+  const is = (face: string, name: string): boolean => face === name || face.startsWith(name + SPLIT_SEPARATOR);
+  return edges
+    .filter((e) => {
+      const f = facesOfEdgeKey(e.key);
+      return f !== undefined && ((is(f[0], wanted[0]) && is(f[1], wanted[1])) || (is(f[0], wanted[1]) && is(f[1], wanted[0])));
+    })
+    .map((e) => e.index)
+    .sort((a, b) => a - b);
+}
+
 /** Resolves one reference against the sub-shapes of a body state. */
 export function resolveRef(ref: TopoRef, shape: TrackedShape, options: ResolveOptions = DEFAULT_RESOLVE_OPTIONS): ResolveResult {
   if (ref.query?.kind === 'select') {
@@ -179,9 +193,13 @@ export function resolveRef(ref: TopoRef, shape: TrackedShape, options: ResolveOp
     return { state: 'ambiguous', candidates: sorted, reason: 'split' };
   }
 
+  // An edge whose faces were cut into pieces is named by the pieces. When one edge runs between them, it is the one that was meant.
+  const between = ref.type === 'edge' ? edgesBetween(ref.key, sameType) : [];
+  if (between.length === 1 || (between.length > 1 && many)) return { state: 'resolved', targets: between, method: 'family' };
+
   const scored = sameType.map((i) => ({ index: i.index, score: fingerprintScore(ref.fingerprint, i.fingerprint) })).sort((a, b) => b.score - a.score || a.index - b.index);
   const best = scored[0];
-  if (!best || best.score < options.threshold) return { state: 'lost', reason: 'no-fingerprint-match' };
+  if (!best || best.score < options.threshold) return between.length > 1 ? { state: 'ambiguous', candidates: between, reason: 'split' } : { state: 'lost', reason: 'no-fingerprint-match' };
   if (many) {
     const accepted = scored.filter((s) => s.score >= options.threshold).map((s) => s.index).sort((a, b) => a - b);
     return { state: 'resolved', targets: accepted, method: 'fingerprint', score: best.score };

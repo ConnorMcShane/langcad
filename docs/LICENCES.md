@@ -14,7 +14,7 @@
 | Eigen (used by planegcs) | Compiled into planegcs | MPL-2.0 | **not recorded** |
 | Boost (used by planegcs, per the audit) | Compiled into planegcs | BSL-1.0 | **not recorded** |
 | llama.cpp | **Not in the app.** The server starts a `llama-server` the user installs | MIT | b13269 |
-| Gemma 4 E4B-it, Qwen3.5 9B and 4B (model weights) | **Not in the app.** The user downloads them | Apache-2.0, as recorded in `docs/RESEARCH/LICENCE_AUDIT.md`. The model cards were not re-checked | not applicable |
+| Qwen4 35B-A3B (2-bit by Unsloth), Gemma 4 E4B-it, Qwen3.5 9B and 4B (model weights) | **Not in the app.** The user downloads them | Apache-2.0, as recorded in `docs/RESEARCH/LICENCE_AUDIT.md`. The model cards were not re-checked | not applicable |
 
 The OCCT exception in `occt-wasm/OCCT_LGPL_EXCEPTION.txt` lets object code incorporate material from OCCT header files under terms of the distributor's choice. It asks for a notice in the supporting documentation that the code uses OCCT facilities. It does not remove the LGPL duties for the library itself.
 

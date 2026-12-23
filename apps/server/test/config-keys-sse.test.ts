@@ -11,11 +11,11 @@ function base() {
 }
 
 describe('config', () => {
-  it('loads the shipped config with home paths expanded and the three local models', () => {
+  it('loads the shipped config with home paths expanded and the local models', () => {
     const cfg = loadConfig(DEFAULT_CONFIG_PATH);
     expect(cfg.llama.binary).toBe(`${homedir()}/models/llama.cpp/llama-server`);
-    expect(cfg.llama.models.map((m) => m.id)).toEqual(['gemma-4-e4b', 'qwen3.5-9b', 'qwen3.5-4b']);
-    expect(cfg.llama.models[0]?.dir).toBe(`${homedir()}/models/gemma-4-E4B`);
+    expect(cfg.llama.models.map((m) => m.id)).toEqual(['qwen4-35b', 'gemma-4-e4b', 'qwen3.5-9b', 'qwen3.5-4b']);
+    expect(cfg.llama.models[0]?.dir).toBe(`${homedir()}/models/qwen4-35B-A3B`);
     expect(cfg.server.port).toBe(5174);
     expect(cfg.llama.port).not.toBe(11434); // the user's Ollama port is never used
     expect(cfg.llama.port).not.toBe(5173);
@@ -60,11 +60,23 @@ describe('config', () => {
   it('rejects duplicate model ids and an unknown structured-output mode', () => {
     const c = base();
     const models = (c.llama as { models: Array<Record<string, unknown>> }).models;
-    models[1] = { ...(models[0] as object), id: 'gemma-4-e4b' };
+    models[1] = { ...(models[0] as object), id: 'qwen4-35b' };
     expect(() => parseConfig(c)).toThrow(/duplicate id/);
     const d = base();
     (((d.llama as { models: Array<{ capabilities: { structuredOutput: string } }> }).models[0]) as { capabilities: { structuredOutput: string } }).capabilities.structuredOutput = 'json';
     expect(() => parseConfig(d)).toThrow(/structuredOutput/);
+  });
+
+  it('start settings of a model may not move the server, and its memory is a number', () => {
+    const with_ = (extra: object) => {
+      const c = base();
+      const models = (c.llama as { models: object[] }).models;
+      models[0] = { ...models[0], ...extra };
+      return () => parseConfig(c);
+    };
+    expect(with_({ args: ['-fitt', '900'], memoryGiB: 4 })).not.toThrow();
+    for (const a of ['--host', '--port=80', '--api-key', '--path']) expect(with_({ args: [a] })).toThrow(/may not set/);
+    expect(with_({ memoryGiB: 0 })).toThrow(/memoryGiB/);
   });
 
   it('only accepts parallel = 1 for the single-user local server', () => {

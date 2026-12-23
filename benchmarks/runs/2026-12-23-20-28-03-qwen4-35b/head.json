@@ -1,0 +1,120 @@
+{
+ "schema": 1,
+ "id": "2026-12-23-20-28-03-qwen4-35b",
+ "startedAt": "2026-12-23T20:28:03.650Z",
+ "finishedAt": "2026-12-23T20:45:16.367Z",
+ "note": "Qwen4 35B with drawings, 16K context",
+ "model": {
+  "key": "qwen4-35b",
+  "label": "Qwen4 35B",
+  "provider": "llama.cpp",
+  "resolved": "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "where": "local",
+  "images": true
+ },
+ "config": {
+  "service": "llama.cpp on this computer",
+  "model": "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "context": "16384 tokens",
+  "longest reply": "4096 tokens",
+  "thinking": "off",
+  "temperature": "0",
+  "tools": "the five CAD tools",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "1.0",
+  "language": "1.1",
+  "guide": "c1da9a74e863",
+  "app": "0.1.0",
+  "commit": "53a0990",
+  "dirty": true
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.5,
+  "byCategory": {
+   "text": {
+    "score": 0,
+    "taken": 1,
+    "total": 1,
+    "passed": 0,
+    "completed": 0
+   },
+   "image": {
+    "score": 1,
+    "taken": 1,
+    "total": 1,
+    "passed": 1,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 0.5,
+   "taken": 2,
+   "total": 2,
+   "passed": 1,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 0.5,
+   "taken": 2,
+   "total": 2,
+   "passed": 1,
+   "completed": 1
+  },
+  "ms": 1031890,
+  "usage": {
+   "input": 31179,
+   "cached": 0,
+   "output": 2712
+  },
+  "failures": {
+   "outOfTime": 1,
+   "neverBuilt": 1
+  },
+  "errors": {
+   "SHAPE_NOT_CURVE": 2,
+   "CUT_MISSES_BODY": 10
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "text-1-wall-bracket",
+   "title": "L-shaped wall bracket",
+   "category": "text",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "b86901d9759a",
+   "status": "failed",
+   "score": 0,
+   "completed": false,
+   "ms": 900046,
+   "builds": 11,
+   "failures": [
+    "outOfTime",
+    "neverBuilt"
+   ],
+   "picture": null
+  },
+  {
+   "taskId": "image-1-mounting-plate",
+   "title": "Mounting plate, one view",
+   "category": "image",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "096b33c2d582",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 131844,
+   "builds": 1,
+   "failures": [],
+   "picture": "image-1-mounting-plate.png"
+  }
+ ]
+}

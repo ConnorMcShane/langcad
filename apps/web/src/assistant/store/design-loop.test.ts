@@ -8,7 +8,7 @@ import type { AssistantClient, TurnBody } from '../client/assistant-client';
 import type { AssistantCad } from '../cad/assistant-cad';
 import { createConversationStore } from './conversation-store';
 
-const MODEL = { id: 'qwen3.5-9b', displayName: 'Qwen', capabilitySource: 'config', capabilities: { imageInput: false, tools: true } } as unknown as LLMModel;
+const MODEL = { id: 'qwen4-35b', displayName: 'Qwen', capabilitySource: 'config', capabilities: { imageInput: false, tools: true } } as unknown as LLMModel;
 const GOOD = 'model("Plate")\nparam w = 20 mm\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (w, 10))\n}\nplate = extrude(s, distance: 5 mm)\n';
 const BAD = GOOD.replace('distance: 5 mm', 'distance: thick');
 
@@ -20,13 +20,13 @@ async function build(source: string): Promise<Built> {
   return { compiled, result: null, meshes: new Map(), report: { ok: compiled.ok, diagnostics: compiled.diagnostics, steps: [], bodies: [], print: [] } } as unknown as Built;
 }
 
-function setup(turns: Turn[], hooks: { onTurn?: (n: number) => void } = {}) {
+function setup(turns: Turn[], hooks: { onTurn?: (n: number) => void; open?: string } = {}) {
   const bodies: TurnBody[] = [];
   const applied: string[] = [];
   let revision = 1;
   const cad: AssistantCad = {
-    tools: () => CadWorkbench.tools(),
-    open: () => new CadWorkbench({ build, source: () => '' }),
+    tools: (o) => CadWorkbench.tools(o),
+    open: () => new CadWorkbench({ build, source: () => hooks.open ?? '' }),
     revision: () => revision,
     async apply(source) {
       applied.push(source);
@@ -141,5 +141,18 @@ describe('design loop', () => {
     const reply = await t.ask('What is this?');
     expect(t.applied).toEqual([]);
     expect(reply.notices).toEqual([]);
+  });
+
+  it('tells a local model which part is open, with the request', async () => {
+    const t = setup([{ text: 'It is 20 mm wide.' }], { open: GOOD });
+    await t.ask('How wide is it?');
+    const sent = JSON.stringify(t.bodies[0]!.messages);
+    expect(sent).toContain('A part is open in the app');
+    expect(sent).toContain('param w = 20 mm');
+    // It cannot read pictures, so it is not offered the tool that shows them.
+    expect(JSON.stringify(t.bodies[0]!.tools)).toContain('edit_model');
+    expect(JSON.stringify(t.bodies[0]!.tools)).not.toContain('view_model');
+    // The conversation on the screen keeps the user's own words only.
+    expect(JSON.stringify(t.store.getState().messages)).not.toContain('A part is open');
   });
 });

@@ -13,6 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import type { AiConfig, LlamaModelConfig } from '../config.js';
 import { BIND_HOST, expandHome } from '../config.js';
 import { scrubbedEnv } from '../keys.js';
+import { readMemory, type Memory } from './memory.js';
 import type { LlamaEndpoint } from '../adapters/llamacpp.js';
 
 export type LlamaState =
@@ -32,6 +33,9 @@ export interface LlamaManagerOptions {
   healthPollMs?: number;
   stopGraceMs?: number;
   startupTimeoutMs?: number; // overrides llama.startupTimeoutSec; tests only
+  /** How much memory is free now, or undefined when the system cannot say. */
+  memoryFn?: () => Promise<Memory | undefined>;
+  guardMs?: number;
   // Test hook: called with the child process after spawn.
   onSpawn?: (child: ChildProcess) => void;
 }
@@ -121,6 +125,10 @@ export class LlamaManager {
   private readonly healthPollMs: number;
   private readonly stopGraceMs: number;
   private readonly startupTimeoutMs: number;
+  private readonly memoryFn: () => Promise<Memory | undefined>;
+  private guard: NodeJS.Timeout | undefined;
+  /** Why the memory guard stopped the model. */
+  private outOfMemory: string | undefined;
 
   constructor(private readonly opts: LlamaManagerOptions) {
     this.fetchFn = opts.fetchFn ?? fetch;
@@ -129,6 +137,7 @@ export class LlamaManager {
     this.env = opts.env ?? process.env;
     this.healthPollMs = opts.healthPollMs ?? 250;
     this.stopGraceMs = opts.stopGraceMs ?? 5000;
+    this.memoryFn = opts.memoryFn ?? readMemory;
     this.startupTimeoutMs = opts.startupTimeoutMs ?? this.opts.config.startupTimeoutSec * 1000;
   }
 
@@ -210,6 +219,14 @@ export class LlamaManager {
       this.setState({ status: 'failed', modelId, reason: problem });
       return this.state;
     }
+    const name = plainName(model);
+    if (model.memoryGiB !== undefined) {
+      const memory = await this.memoryFn();
+      if (memory && memory.freeGiB < model.memoryGiB) {
+        this.setState({ status: 'failed', modelId, reason: `${name} needs ${model.memoryGiB} GB of free memory, and ${memory.freeGiB.toFixed(1)} GB is free now. Close other apps and try again, or choose a smaller model.` });
+        return this.state;
+      }
+    }
     if (await portInUse(this.opts.config.port)) {
       this.setState({
         status: 'failed',
@@ -233,6 +250,7 @@ export class LlamaManager {
     }
     this.child = child;
     this.opts.onSpawn?.(child);
+    this.watchMemory(child, name);
     this.setState({ status: 'starting', modelId });
     this.log(`llama-server starting for ${modelId} on ${BIND_HOST}:${this.opts.config.port}`);
     await this.writePidFile(child.pid);
@@ -244,6 +262,10 @@ export class LlamaManager {
         this.child = undefined;
         this.removePidFile();
         this.key = '';
+        if (this.outOfMemory !== undefined) {
+          this.setState({ status: 'failed', modelId, reason: this.outOfMemory });
+          return;
+        }
         // A requested stop publishes 'stopped' itself, once the process has gone.
         if (this.state.status === 'stopping' || this.state.status === 'stopped') return;
         const last = this.stderrTail.slice(-3).join(' | ');
@@ -305,6 +327,27 @@ export class LlamaManager {
     this.setState({ status: 'stopped' });
     this.log(`llama-server stopped (${modelId})`);
     return this.state;
+  }
+
+  /** Stops the model when memory is nearly gone. Two readings in a row, so that a short peak does not end a reply. */
+  private watchMemory(child: ChildProcess, name: string): void {
+    this.outOfMemory = undefined;
+    clearInterval(this.guard);
+    let low = 0;
+    const timer = setInterval(() => {
+      if (this.child !== child) return clearInterval(timer);
+      void this.memoryFn().then((memory) => {
+        low = memory?.critical ? low + 1 : 0;
+        if (low < 2 || this.child !== child || this.outOfMemory !== undefined) return;
+        clearInterval(timer);
+        this.outOfMemory = `${name} was stopped, because the computer was nearly out of memory. Close other apps and start it again, or choose a smaller model.`;
+        this.log('llama-server stopped: memory nearly full');
+        // At once: a polite stop can take longer than the memory lasts.
+        child.kill('SIGKILL');
+      });
+    }, this.opts.guardMs ?? 1000);
+    timer.unref();
+    this.guard = timer;
   }
 
   // SIGTERM, then SIGKILL after the grace period. Resolves once the process has exited.
@@ -421,6 +464,11 @@ function psField(pid: number, field: 'command=' | 'lstart='): Promise<string> {
   return new Promise((resolveP) => {
     execFile('/bin/ps', ['-o', field, '-p', String(pid)], (err, stdout) => resolveP(err ? '' : stdout.trim()));
   });
+}
+
+/** The display name without its remark, such as "(local)". */
+function plainName(m: LlamaModelConfig): string {
+  return m.displayName.replace(/\s*\(.*\)\s*$/, '');
 }
 
 export function sleep(ms: number): Promise<void> {

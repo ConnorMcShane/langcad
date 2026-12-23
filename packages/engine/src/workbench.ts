@@ -47,7 +47,7 @@ const TOOLS: readonly ToolDef[] = [
   },
   {
     name: 'edit_model',
-    description: 'Changes parts of the current program and builds it. Use it to fix errors and to change an existing part: everything you do not name stays as it is. To replace a whole step, with its { } block, give only its name as find. Any other find text must occur exactly once.',
+    description: 'Changes parts of the current program and builds it. Use it to fix errors and to change an existing part: everything you do not name stays as it is. To replace a whole step, with its { } block, give only its name as find. Any other find text must occur exactly once. Send only the edits that change something.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -88,18 +88,24 @@ export class CadWorkbench {
   private changed = false;
   private good: string | null = null;
   private builds = 0;
-  private lastErrors = '';
+  /** How often each set of errors came since the last good build. Also when two wrong versions take turns. */
+  private readonly seenErrors = new Map<string, number>();
+  /** Every program that was built, with the number of its build. */
+  private readonly seenPrograms = new Map<string, number>();
   private repeats = 0;
   private misses = 0;
   private stop: string | null = null;
   private lastRefused = false;
+  /** The last program was the good one again: nothing was built, and nothing was refused either. */
+  private repeated = false;
 
   constructor(private readonly options: WorkbenchOptions) {
     this.source = options.source();
   }
 
-  static tools(): readonly ToolDef[] {
-    return TOOLS;
+  /** Without `images`, the tool that only shows pictures is left out: a model that cannot see would still call it. */
+  static tools(options: { readonly images?: boolean } = {}): readonly ToolDef[] {
+    return options.images === false ? TOOLS.filter((t) => t.name !== 'view_model') : TOOLS;
   }
 
   /** The last program the model wrote, or null when it wrote none. */
@@ -145,7 +151,7 @@ export class CadWorkbench {
   async run(name: string, input: JsonValue, images: boolean): Promise<ToolAnswer> {
     const before = this.builds;
     const answer = await this.answer(name, input, images);
-    if (name === 'write_model' || name === 'edit_model') this.lastRefused = this.builds === before;
+    if (name === 'write_model' || name === 'edit_model') this.lastRefused = this.builds === before && !this.repeated;
     return answer;
   }
 
@@ -160,9 +166,12 @@ export class CadWorkbench {
       case 'write_model': {
         const program = field(input, 'program');
         if (typeof program !== 'string' || program.trim() === '') return refuse('write_model needs the whole program as text.');
+        this.repeated = this.built?.report.ok === true && unfence(program).trim() === this.source.trim();
+        if (this.repeated) return this.missed(`This is the same program as before, so nothing was built. It has no errors. If something still differs from the request, change that line; if not, finish with a short answer.\n\nThe program now:\n${this.source.trimEnd()}`);
         return this.build(unfence(program), images);
       }
       case 'edit_model': {
+        this.repeated = false;
         const edits = field(input, 'edits');
         if (!Array.isArray(edits) || edits.length === 0) return refuse('edit_model needs one or more edits, each with find and replace.');
         let next = this.source;
@@ -184,7 +193,7 @@ export class CadWorkbench {
           next = next.slice(0, from) + replace + next.slice(to);
         }
         if (missed.length > 0 && changed === 0) return this.missed(`${missed.join('\n')} Nothing was changed. To replace a whole step, give only its name as find.\n\nThe program now:\n${this.source.trimEnd()}`);
-        if (next === this.source) return this.missed('These edits change nothing: find and replace are the same.');
+        if (next === this.source) return this.missed(`These edits change nothing: find and replace are the same.${this.built && !this.built.report.ok ? ` The errors are still there. ${formatReport(this.source, { ...this.built.report, bodies: [], print: [] })}` : ''}\n\nThe program now:\n${this.source.trimEnd()}`);
         // The edits that fit are made. One wrong line must not cost the others.
         const answer = await this.build(next, images, true);
         return missed.length === 0 ? answer : { ...answer, content: [text(`${missed.join('\n')} The other edits were made.\n`), ...answer.content] };
@@ -222,7 +231,7 @@ export class CadWorkbench {
   private missed(why: string): ToolAnswer {
     this.misses++;
     // A small model sends the same edit again. It gets out of that by writing the program anew.
-    if (this.misses === 2) return refuse(`${why}\n\nThis is the second time. Do not send these edits again: write the whole corrected program with write_model.`);
+    if (this.misses === 2) return refuse(`${why}\n\nThis is the second time that nothing changed. Do not send the same again: write the whole corrected program with write_model.`);
     if (this.misses < STUCK_AFTER) return refuse(why);
     this.stop = 'its edits changed nothing several times';
     return refuse(`${why}\n\nThis happened several times. Stop here, and tell the user what works and what does not.`);
@@ -241,19 +250,22 @@ export class CadWorkbench {
     this.built = built;
     if (built.report.ok) this.good = source;
     const errors = built.report.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.code} ${d.message}`).join('\n');
-    this.repeats = errors !== '' && errors === this.lastErrors ? this.repeats + 1 : 0;
-    this.lastErrors = errors;
+    if (errors === '') this.seenErrors.clear();
+    this.repeats = errors === '' ? 0 : (this.seenErrors.get(errors) ?? 0);
+    if (errors !== '') this.seenErrors.set(errors, this.repeats + 1);
+    const twin = this.seenPrograms.get(source.trim());
+    this.seenPrograms.set(source.trim(), this.builds);
     let end = '';
     if (this.repeats + 1 >= STUCK_AFTER) {
       this.stop = 'the same errors came back several times';
       end = '\n\nThe same errors came back several times. Stop here, and tell the user what works and what does not.';
-    } else if (this.repeats > 0) end = '\n\nThese are the same errors as before. Try another way to make this feature.';
+    } else if (this.repeats > 0) end = `\n\n${twin === undefined ? 'These are the same errors as before.' : `This is exactly the program of build ${twin} again, with the same errors. To go back and forth between two versions does not help.`} Try another way to make this feature. If a sketch lies on a face, look in the list of flat faces for the one that looks the right way, and use that.`;
     else if (this.builds >= limit) {
       this.stop = 'it used all its builds';
       end = '\n\nThis was the last build of this task. Tell the user what works and what is still open.';
-    } else if (!built.report.ok) end = '\n\nCorrect these lines with edit_model. Leave the rest of the program as it is.';
+    } else if (!built.report.ok) end = `\n\n${wholeSize(built.report.bodies)}${offGround(built.report.bodies)}Correct these lines with edit_model. Leave the rest of the program as it is.`;
     else if (built.report.diagnostics.length > 0) end = '\n\nIt built, with warnings. Settle them first, then compare the part with every point of the request.';
-    else end = '\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.';
+    else end = `\n\n${wholeSize(built.report.bodies)}${offGround(built.report.bodies)}Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.`;
     return { ok: built.report.ok, content: [text(`Build ${this.builds}${Number.isFinite(limit) ? ` of ${limit}` : ''}. ${formatReport(source, built.report)}${show ? `\n\nTHE PROGRAM NOW\n${source.trimEnd()}` : ''}${end}`), ...(await this.picture(built, images))] };
   }
 
@@ -287,6 +299,23 @@ export function programInText(reply: string): string | null {
  * What an edit replaces. A bare name means the whole step or param of that name. So does the first line of a block when the new text
  * brings the whole block: the old one would stay behind otherwise.
  */
+/** Said at the end, where the model decides whether it is done: a line in the middle of the report is passed over. */
+function offGround(bodies: Built['report']['bodies']): string {
+  const shown = bodies.filter((b) => b.visible);
+  const low = Number(Math.min(...shown.map((b) => b.min[2])).toFixed(2));
+  if (shown.length === 0 || low === 0) return '';
+  const lowest = shown.flatMap((b) => b.flat).find((f) => f.looks === '-Z' && Math.abs(f.at - low) < 0.01)?.name.match(/^[A-Za-z_]\w*/)?.[0];
+  return `Its lowest point is ${Math.abs(low)} mm ${low < 0 ? 'BELOW' : 'above'} the ground (z = ${low}): if it must stand on the ground, ${lowest ? `the step '${lowest}' is in the wrong place: that is its lowest face. Move its sketch ${low < 0 ? 'up' : 'down'} by ${Math.abs(low)} mm` : 'a step is in the wrong place'}. `;
+}
+
+/** The size of all visible bodies together: the first number to compare with a request, and the one a small model forgets. */
+function wholeSize(bodies: Built['report']['bodies']): string {
+  const shown = bodies.filter((b) => b.visible);
+  if (shown.length === 0) return '';
+  const [x, y, z] = [0, 1, 2].map((k) => Number((Math.max(...shown.map((b) => b.max[k]!)) - Math.min(...shown.map((b) => b.min[k]!))).toFixed(2)));
+  return `The whole part is ${x} wide (X), ${y} deep (Y) and ${z} high (Z). `;
+}
+
 function placesOf(program: string, find: string, replace: string): [number, number][] {
   const { statements } = parseProgram(program);
   const named = statements.find((s) => s.name?.name === find.trim());
@@ -335,9 +364,25 @@ export function designInstructions(options: { readonly brief?: boolean } = {}): 
 ${languageSkill(options)}`;
 }
 
+/** The first line of a build, and its first error: enough to know what was tried. */
+function outcomeOf(m: { readonly content: readonly unknown[] }): string[] {
+  return (m.content as { content?: ToolResultPart[] }[]).flatMap((p) => {
+    const answer = (p.content ?? []).flatMap((x) => (x.type === 'text' ? [x.text] : [])).join('\n');
+    const build = /^Build \d+/m.exec(answer);
+    if (!build) return [];
+    const said = answer.slice(build.index).split('\n', 1)[0]!.replace(/ of \d+/, '');
+    const error = /^error .*$/m.exec(answer)?.[0].slice(0, 200);
+    return [error ? `${said} First ${error}` : said];
+  });
+}
+
+/** Replies between the user's request and the newest build that say what was tried, at most. */
+const REMEMBERED = 5;
+
 /**
- * Shortens a long task before it is sent again: only the newest picture, and only the newest two programs and reports in full. The
- * older ones were replaced by later builds, so they only cost context.
+ * Shortens a long task before it is sent again: only the newest picture, and only the newest builds in full. Older builds were replaced
+ * by later ones, so they are left out, and one line for each says how it ended. They are not sent with a placeholder in place of their
+ * program: a small model takes that for an example, and sends the placeholder as its next edit.
  */
 export function trimTask<M extends { readonly role: string; readonly content: readonly unknown[] }>(messages: readonly M[], from: number, keep = 2): M[] {
   const results = messages.flatMap((m, i) => (i >= from && m.role === 'tool' ? [i] : []));
@@ -347,20 +392,29 @@ export function trimTask<M extends { readonly role: string; readonly content: re
   const program = results.filter((i) => holdsProgram(messages[i - 1])).at(-1);
   if (program !== undefined) full.add(program);
   const newest = results.at(-1);
-  return messages.map((m, i) => {
-    if (i < from) return m;
-    if (m.role === 'tool' && i !== newest) {
-      const content = (m.content as { type: string; content?: ToolResultPart[] }[]).map((p) => {
+  const first = Math.min(...full);
+  // What came before the first build that stays: its programs, and the words around them.
+  const gone = (i: number): boolean => {
+    if (i < from || program === undefined || i >= first - 1) return false;
+    const m = messages[i]!;
+    return m.role === 'tool' ? holdsProgram(messages[i - 1]) : m.role !== 'assistant' || holdsProgram(m) || messages[i + 1]?.role !== 'tool';
+  };
+  const past = messages.flatMap((m, i) => (gone(i) && m.role === 'tool' ? outcomeOf(m) : [])).slice(-REMEMBERED);
+  return messages.flatMap((m, i) => {
+    if (gone(i)) return [];
+    if (i < from || m.role !== 'tool') return [m];
+    let content = m.content as { type: string; content?: ToolResultPart[] }[];
+    if (i !== newest) {
+      content = content.map((p) => {
         if (p.type !== 'tool_result' || !p.content) return p;
-        const parts = p.content.filter((x) => x.type === 'text').map((x) => (full.has(i) || x.type !== 'text' || x.text.length < 400 ? x : text(`${x.text.slice(0, 300)}\n... (replaced by a later build)`)));
+        const parts = p.content.filter((x) => x.type === 'text').map((x) => (full.has(i) || x.type !== 'text' || x.text.length < 400 ? x : text(`${x.text.slice(0, 300)}\n... (the rest is left out)`)));
         return { ...p, content: parts.length > 0 ? parts : [text('(picture of an earlier build)')] };
       });
-      return { ...m, content } as M;
     }
-    if (m.role === 'assistant' && !full.has(i + 1)) {
-      const content = (m.content as { type: string; name?: string; input?: JsonValue }[]).map((p) => (p.type === 'tool_call' && p.name === 'write_model' ? { ...p, input: { program: '# replaced by a later version' } } : p.type === 'tool_call' && p.name === 'edit_model' ? { ...p, input: { edits: [{ find: '(an earlier edit)', replace: '(made, and in the program now)' }] } } : p));
-      return { ...m, content } as M;
+    if (i === first && past.length > 0) {
+      const note = text(`Earlier in this task:\n${past.map((l) => `- ${l}`).join('\n')}\n`);
+      content = content.map((p, k) => (k === 0 && p.type === 'tool_result' ? { ...p, content: [note, ...(p.content ?? [])] } : p));
     }
-    return m;
+    return [{ ...m, content } as M];
   });
 }

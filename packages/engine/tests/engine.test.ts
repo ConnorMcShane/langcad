@@ -83,8 +83,8 @@ spring = sweep(wire, path: coil)
     expect(wider.report.bodies[0]?.volume).toBeCloseTo(volume(60), 1);
     expect(formatReport(PLATE, first.report)).toMatch(/40 x 20 x 6 mm/);
     expect(formatReport(PLATE, first.report)).toMatch(/volume 4\.68 cm3 \(98% of its box\)/);
-    expect(formatReport(PLATE, first.report)).toMatch(/plate\.top looks \+Z at z = 6/);
-    expect(formatReport(PLATE, first.report)).toMatch(/plate\.side\(outline_right\) looks \+X at x = 20/);
+    expect(formatReport(PLATE, first.report)).toMatch(/plate\.top looks \+Z \(up\) at z = 6/);
+    expect(formatReport(PLATE, first.report)).toMatch(/plate\.side\(outline_right\) looks \+X \(right\) at x = 20/);
   });
 
   it('a hole on a face goes into the material, also in a thin floor under a tall wall', async () => {
@@ -142,6 +142,12 @@ describe('a cut that misses', () => {
     expect(report.diagnostics[0]).toMatchObject({ code: 'CUT_MISSES_BODY' });
     expect(report.diagnostics[0]!.message).toMatch(/x 38 to 42.*x -10 to 10/);
     expect((await buildProgram(engine, part('(4, 0)'))).report.ok).toBe(true);
+  });
+
+  it('says that the hole is there already, and not to move the sketch', async () => {
+    const { report } = await buildProgram(engine, 'model("P")\ns = sketch(on: XY) {\n  o = circle(center: (0, 0), diameter: 24 mm)\n  i = circle(center: (0, 0), diameter: 9 mm)\n}\nb = extrude(s, distance: 15 mm)\nt = sketch(on: b.top) {\n  c = circle(center: (0, 0), diameter: 9 mm)\n}\nk = extrude(t, through: true, cut: b)\n');
+    expect(report.diagnostics[0]).toMatchObject({ code: 'CUT_MISSES_BODY' });
+    expect(report.diagnostics[0]!.message).toMatch(/no material there.*not needed: remove it/);
   });
 
   it.each(['left', 'right', 'top', 'bottom'])('a slot sketched on the %s wall of a box goes through it, at the height it was drawn', async (side) => {
@@ -244,6 +250,13 @@ describe('the workbench of a language model', () => {
     const stuck = open();
     for (let i = 0; i < 4; i++) await stuck.run('write_model', { program: 'x = nothing()' }, false);
     expect(stuck.stopped).toMatch(/same errors/);
+    // Two wrong versions that take turns are stuck as well, and the model is told so.
+    const swing = open();
+    const said: string[] = [];
+    for (let i = 0; i < 8 && swing.stopped === null; i++) said.push(textOf(await swing.run('write_model', { program: i % 2 === 0 ? 'x = nothing()' : 'y = nowhere()' }, false)));
+    expect(said[2]).toMatch(/exactly the program of build 1 again/);
+    expect(swing.stopped).toMatch(/same errors/);
+    expect(said.length).toBeLessThan(8);
   });
 
   it('answers a request for one entry of the language', async () => {
@@ -258,11 +271,36 @@ describe('the workbench of a language model', () => {
     const call = (p: string) => ({ role: 'assistant', content: [{ type: 'tool_call', callId: p, name: 'write_model', input: { program: p.repeat(600) } }] });
     const task = [{ role: 'user', content: [{ type: 'text', text: 'make it' }] }, call('a'), result('a'), call('b'), result('b'), call('c'), result('c')];
     const out = trimTask(task, 1, 1);
-    expect(out).toHaveLength(task.length);
+    // The request, and the newest build with its call. A placeholder for the older ones would be copied by a small model.
+    expect(out).toHaveLength(3);
     expect(out[0]).toBe(task[0]);
     expect(JSON.stringify(out).match(/"image"/g)).toHaveLength(1);
     expect(JSON.stringify(out)).not.toContain('a'.repeat(600));
     expect(JSON.stringify(out)).toContain('c'.repeat(600));
+  });
+
+  it('says in one line each how the older builds ended', async () => {
+    const bench = open();
+    const task: { role: string; content: unknown[] }[] = [{ role: 'user', content: [{ type: 'text', text: 'Make a plate' }] }];
+    for (const [k, program] of ['x = nothing()', PLATE.replace('6 mm)', '8 mm)'), PLATE].entries()) {
+      const answer = await bench.run('write_model', { program }, false);
+      task.push({ role: 'assistant', content: [{ type: 'tool_call', callId: `c${k}`, name: 'write_model', input: { program } }] }, { role: 'tool', content: [{ type: 'tool_result', callId: `c${k}`, content: answer.content }] });
+    }
+    const out = trimTask(task, 1, 1);
+    expect(out).toHaveLength(3);
+    const sent = textOf((out[2] as { content: { content: { type: string }[] }[] }).content[0]!);
+    expect(sent).toMatch(/^Earlier in this task:\n- Build 1\. NOT BUILT: 1 error\. First error .*\n- Build 2\. BUILT/);
+    expect(sent).toMatch(/Build 3 of/);
+  });
+
+  it('does not build the same program twice', async () => {
+    const bench = open();
+    await bench.run('write_model', { program: PLATE }, false);
+    const again = await bench.run('write_model', { program: PLATE }, false);
+    expect(textOf(again)).toMatch(/same program as before.*no errors/);
+    expect(bench.buildCount).toBe(1);
+    expect(bench.lastGood).toBe(PLATE);
+    expect(bench.unfinished).toBeNull();
   });
 
   it('an edit can replace a whole step by its name, and never leaves half of an old block behind', async () => {
@@ -307,5 +345,27 @@ describe('the workbench of a language model', () => {
     await call('language_reference', { name: 'hole' });
     const sent = trimTask(task, 1, 1).flatMap((m) => m.content).filter((p) => p.type === 'tool_result').map((p) => textOf(p as unknown as { content: { type: string }[] })).join('\n');
     expect(sent).toContain(PLATE.replace('6 mm)', '7 mm)').trimEnd());
+  });
+});
+
+describe('an edge that is not there', () => {
+  it('says which faces really meet the ones that were named', async () => {
+    const part = (face: string) => `model("P")\ns = sketch(on: XY) {\n  o = rect(center: (0, 0), size: (80, 50))\n}\nb = extrude(s, distance: 5 mm)\nw = sketch(on: b.top) {\n  o = rect(center: (0, 22.5), size: (80, 5))\n}\nv = extrude(w, distance: 55 mm, join: b)\nf = fillet(edge(b.top, ${face}), radius: 6 mm)\n`;
+    const { report } = await buildProgram(engine, part('v.top'));
+    expect(report.diagnostics[0]).toMatchObject({ code: 'REFERENCE', message: "step 'f' did not build: nothing matches edge(b.top, v.top)" });
+    expect(report.diagnostics[0]!.hint).toMatch(/b\.top meets [^;]*v\.side\(o_bottom\)/);
+    expect((await buildProgram(engine, part('v.side(o_bottom)'))).report.ok).toBe(true);
+  });
+
+  it('finds the one edge between two faces when a wall cut one of them in two, and does not choose between two edges', async () => {
+    const part = (rest: string) => `model("P")\ns = sketch(on: XY) {\n  o = rect(center: (0, 0), size: (80, 50))\n}\nb = extrude(s, distance: 5 mm)\nw = sketch(on: XZ) {\n  o = rect(center: (0, 30), size: (80, 60))\n}\nv = extrude(w, distance: 5 mm, join: b)\n${rest}`;
+    const good = await buildProgram(engine, part('f = fillet(edge(b.top, v.top), radius: 6 mm)\n'));
+    expect(good.report.diagnostics).toEqual([]);
+    expect(good.report.bodies[0]!.round[0]).toMatchObject({ diameter: 12, along: 'X' });
+    expect(formatReport(part(''), good.report)).not.toContain('~');
+    // The top of the base now meets its right side twice: in front of the wall and behind it.
+    const two = await buildProgram(engine, part('f = fillet(edge(b.top, b.side(o_right)), radius: 1 mm)\n'));
+    expect(two.report.ok).toBe(false);
+    expect(two.report.diagnostics[0]!.message).toMatch(/matches 2, and one is needed/);
   });
 });

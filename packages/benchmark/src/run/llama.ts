@@ -82,7 +82,9 @@ export class LlamaRunner implements ModelRunner {
     const out = await runDesignLoop({
       messages: [first],
       images: this.info.images,
+      current: input.bench.program,
       keep: 1,
+      picturesOfFailed: false,
       maxRounds: LIMITS.rounds,
       open: () => input.bench,
       halted: () => input.signal.aborted,
@@ -100,7 +102,7 @@ export class LlamaRunner implements ModelRunner {
           model: this.model.id,
           system: input.system,
           messages,
-          tools: [...CadWorkbench.tools()],
+          tools: [...CadWorkbench.tools({ images: this.info.images })],
           maxOutputTokens: OUTPUT_TOKENS,
           thinking: 'off',
           signal: input.signal,
