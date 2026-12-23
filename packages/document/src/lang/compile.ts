@@ -14,7 +14,7 @@ import type { AxisRef, BodyRecord, Configuration, ExtrudeDirection, ExtrudeExten
 import { COMMON_ARGS, OP_BY_NAME, OPS, OTHER_NAMES, SAME_STEP, closest, type ArgSpec, type OpSpec } from './catalog';
 import type { DetectedRegion } from '../sketch/profiles';
 import { SketchBuilder, fmt, materialRegions, regionsOf } from './sketch';
-import { parseProgram, type Diag, type Program, type SourceSpan, type Statement, type Value } from './syntax';
+import { parseProgram, type Diag, type Program, type SourceSpan, type Statement, type Value, quoteName } from './syntax';
 
 /** A length as the document stores it, and its value now (mm). */
 export interface Len {
@@ -209,6 +209,21 @@ export class Compiler {
     const path = named?.t === 'ref' && named.path.length === 1 && v.path.length > 1 ? [{ ...head, name: named.path[0]!.name }, ...v.path.slice(1)] : v.path;
     // side(NAME) names a curve of the sketch, never a selection.
     return v.t === 'ref' ? { ...v, path } : { ...v, path, args: v.path.length > 1 ? v.args : v.args.map((x) => ({ ...x, value: this.plain(x.value) })) };
+  }
+
+  /** A selection as text. It is kept with the model, so a second name is written as the step it stands for. */
+  private written(v: Value): string {
+    const text = this.source.slice(v.span.start, v.span.end).replace(/\s+/g, ' ');
+    if (![...text.matchAll(/[A-Za-z_]\w*/g)].some((m) => this.selections.has(m[0]))) return text;
+    const show = (x: Value): string => {
+      if (x.t === 'expr') return x.text;
+      if (x.t === 'str') return JSON.stringify(x.value);
+      if (x.t === 'list') return `[${x.items.map(show).join(', ')}]`;
+      if (x.t === 'tuple') return `(${x.items.map(show).join(', ')})`;
+      const path = x.path.map((p) => quoteName(p.name)).join('.');
+      return x.t === 'ref' ? path : `${path}(${x.args.map((y) => `${y.name ? `${y.name.name}: ` : ''}${show(y.value)}`).join(', ')})`;
+    };
+    return show(v);
   }
 
   /** Exactly one of these settings. The error says whether one is missing or one is too many. */
@@ -443,7 +458,7 @@ export class Compiler {
         ...(furthest ? { furthest } : {}),
         ...(near?.t === 'tuple' ? { near: near.items.map(constant) as unknown as [number, number, number] } : {}),
       };
-      return one(this.source.slice(v.span.start, v.span.end).replace(/\s+/g, ' '), body, query, true);
+      return one(this.written(v), body, query, true);
     }
     if (op === 'edge' && type === 'face') this.fail('EXPECTED_FACE', 'edge(...) is an edge already', v.span, 'Leave out the edges( ) around it, such as fillet(edge(FACE_A, FACE_B), radius: 2 mm).');
     const near = closest(op, OPS.filter((o) => o.group === 'select').map((o) => o.name));
