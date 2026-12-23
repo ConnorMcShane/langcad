@@ -1,0 +1,292 @@
+{
+ "schema": 1,
+ "id": "2026-12-23-14-35-02-claude-haiku-5-5",
+ "startedAt": "2026-12-23T14:35:02.693Z",
+ "finishedAt": "2026-12-23T14:41:47.797Z",
+ "note": "Baseline",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "1.0",
+  "language": "1.0",
+  "guide": "d7407c349a39",
+  "app": "0.1.0",
+  "commit": "87ff617",
+  "dirty": false
+ },
+ "whole": true,
+ "summary": {
+  "score": 0.9653110047846889,
+  "byCategory": {
+   "text": {
+    "score": 0.9868421052631579,
+    "taken": 4,
+    "total": 4,
+    "passed": 3,
+    "completed": 4
+   },
+   "image": {
+    "score": 0.9090909090909091,
+    "taken": 4,
+    "total": 4,
+    "passed": 3,
+    "completed": 4
+   },
+   "edit": {
+    "score": 1,
+    "taken": 4,
+    "total": 4,
+    "passed": 4,
+    "completed": 4
+   }
+  },
+  "open": {
+   "score": 0.9537480063795853,
+   "taken": 9,
+   "total": 9,
+   "passed": 7,
+   "completed": 9
+  },
+  "heldOut": {
+   "score": 1,
+   "taken": 3,
+   "total": 3,
+   "passed": 3,
+   "completed": 3
+  },
+  "all": {
+   "score": 0.965311004784689,
+   "taken": 12,
+   "total": 12,
+   "passed": 10,
+   "completed": 12
+  },
+  "ms": 379955,
+  "usage": {
+   "input": 588787,
+   "cached": 425317,
+   "output": 76693
+  },
+  "failures": {
+   "structure": 1,
+   "falseClaim": 2,
+   "shape": 1,
+   "parametric": 1
+  },
+  "errors": {
+   "DUPLICATE_SETTING": 5,
+   "BODY_NEEDED": 1,
+   "BAD_COPY": 3,
+   "NOT_POSITIVE": 1,
+   "EXPECTED_BODY": 3,
+   "AXIS_SKETCH": 1,
+   "CONSTANT_NEEDED": 1
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "text-1-wall-bracket",
+   "title": "L-shaped wall bracket",
+   "category": "text",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "b86901d9759a",
+   "status": "partial",
+   "score": 0.9473684210526315,
+   "completed": true,
+   "ms": 32874,
+   "builds": 2,
+   "failures": [
+    "structure",
+    "falseClaim"
+   ],
+   "picture": "text-1-wall-bracket.png"
+  },
+  {
+   "taskId": "text-2-bearing-housing",
+   "title": "Flanged bearing housing",
+   "category": "text",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "4d3b85acf64e",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 27473,
+   "builds": 3,
+   "failures": [],
+   "picture": "text-2-bearing-housing.png"
+  },
+  {
+   "taskId": "text-3-enclosure",
+   "title": "Electronics enclosure",
+   "category": "text",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "d62d7d01951e",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 37842,
+   "builds": 3,
+   "failures": [],
+   "picture": "text-3-enclosure.png"
+  },
+  {
+   "taskId": "text-h-pipe-clamp",
+   "title": "Pipe saddle clamp",
+   "category": "text",
+   "level": 2,
+   "heldOut": true,
+   "taskHash": "c0d649772514",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 40962,
+   "builds": 4,
+   "failures": [],
+   "picture": "text-h-pipe-clamp.png"
+  },
+  {
+   "taskId": "image-1-mounting-plate",
+   "title": "Mounting plate, one view",
+   "category": "image",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "096b33c2d582",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 17921,
+   "builds": 1,
+   "failures": [],
+   "picture": "image-1-mounting-plate.png"
+  },
+  {
+   "taskId": "image-2-rope-wheel",
+   "title": "Rope wheel, section and top view",
+   "category": "image",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "52b3e44210e3",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 54827,
+   "builds": 2,
+   "failures": [],
+   "picture": "image-2-rope-wheel.png"
+  },
+  {
+   "taskId": "image-3-fork-bracket",
+   "title": "Fork bracket, three views",
+   "category": "image",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "ec91047d5557",
+   "status": "partial",
+   "score": 0.6363636363636364,
+   "completed": true,
+   "ms": 69467,
+   "builds": 3,
+   "failures": [
+    "shape",
+    "parametric",
+    "falseClaim"
+   ],
+   "picture": "image-3-fork-bracket.png"
+  },
+  {
+   "taskId": "image-h-lever",
+   "title": "Lever, two views",
+   "category": "image",
+   "level": 2,
+   "heldOut": true,
+   "taskHash": "ccfcf938a3c6",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 25367,
+   "builds": 3,
+   "failures": [],
+   "picture": "image-h-lever.png"
+  },
+  {
+   "taskId": "edit-1-bigger-motor",
+   "title": "Motor stand for a bigger motor",
+   "category": "edit",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "e1ab651a7678",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 11737,
+   "builds": 1,
+   "failures": [],
+   "picture": "edit-1-bigger-motor.png"
+  },
+  {
+   "taskId": "edit-2-box-features",
+   "title": "Add features to a controller box",
+   "category": "edit",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "6b4988161d00",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 32461,
+   "builds": 1,
+   "failures": [],
+   "picture": "edit-2-box-features.png"
+  },
+  {
+   "taskId": "edit-3-valve-body",
+   "title": "Rework a valve body",
+   "category": "edit",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "6cef4f52fbce",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 19142,
+   "builds": 1,
+   "failures": [],
+   "picture": "edit-3-valve-body.png"
+  },
+  {
+   "taskId": "edit-h-heat-sink",
+   "title": "Change a heat sink",
+   "category": "edit",
+   "level": 2,
+   "heldOut": true,
+   "taskHash": "bbe004973214",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 9882,
+   "builds": 1,
+   "failures": [],
+   "picture": "edit-h-heat-sink.png"
+  }
+ ]
+}

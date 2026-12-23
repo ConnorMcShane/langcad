@@ -1,0 +1,2256 @@
+{
+ "schema": 1,
+ "id": "2026-12-23-14-41-48-claude-opus-5-6",
+ "startedAt": "2026-12-23T14:41:48.468Z",
+ "finishedAt": "2026-12-23T14:45:34.516Z",
+ "note": "Baseline",
+ "model": {
+  "key": "claude-opus-5-6",
+  "label": "Claude Opus 5.6",
+  "provider": "Claude Code",
+  "resolved": "claude-opus-5-6",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-opus-5-6",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "1.0",
+  "language": "1.0",
+  "guide": "d7407c349a39",
+  "app": "0.1.0",
+  "commit": "f6a8974",
+  "dirty": false
+ },
+ "whole": true,
+ "summary": {
+  "score": 1,
+  "byCategory": {
+   "text": {
+    "score": 1,
+    "taken": 4,
+    "total": 4,
+    "passed": 4,
+    "completed": 4
+   },
+   "image": {
+    "score": 1,
+    "taken": 4,
+    "total": 4,
+    "passed": 4,
+    "completed": 4
+   },
+   "edit": {
+    "score": 1,
+    "taken": 4,
+    "total": 4,
+    "passed": 4,
+    "completed": 4
+   }
+  },
+  "open": {
+   "score": 1,
+   "taken": 9,
+   "total": 9,
+   "passed": 9,
+   "completed": 9
+  },
+  "heldOut": {
+   "score": 1,
+   "taken": 3,
+   "total": 3,
+   "passed": 3,
+   "completed": 3
+  },
+  "all": {
+   "score": 1,
+   "taken": 12,
+   "total": 12,
+   "passed": 12,
+   "completed": 12
+  },
+  "ms": 203021,
+  "usage": {
+   "input": 331875,
+   "cached": 250008,
+   "output": 18498
+  },
+  "failures": {},
+  "errors": {
+   "HOLE_MISSES_BODY": 1,
+   "DUPLICATE_SETTING": 4
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "text-1-wall-bracket",
+   "title": "L-shaped wall bracket",
+   "category": "text",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "b86901d9759a",
+   "prompt": "Design an L-shaped wall bracket.\n\n- The base plate lies flat on the ground. It is 80 mm wide from left to right and 50 mm deep from front to back.\n- At the back edge of the base a vertical plate stands up over the full width. Its top is 60 mm above the ground. The back of the vertical plate is flush with the back edge of the base.\n- Both plates are 5 mm thick.\n- The base has two 6.5 mm holes straight through it. They are 50 mm apart, centred on the width, and 20 mm from the front edge.\n- The vertical plate has two 5.5 mm holes straight through it, also 50 mm apart and centred on the width, 45 mm above the ground.\n- The inside corner where the two plates meet has a 6 mm fillet over the full width. Nothing else is rounded.\n\nUse params with exactly these names: width, depth, height, thickness, hole_spacing. When one of them changes, the part must follow: the holes stay centred on the width, and their distances from the front edge and from the ground stay the same.",
+   "drawing": null,
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "80 x 50 x 60 mm",
+     "actual": "80 x 50 x 60 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "42.05 cm3",
+     "actual": "42.05 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "base-holes",
+     "group": "holes",
+     "label": "Two 6.5 mm holes in the base",
+     "weight": 2,
+     "pass": true,
+     "expected": "2 of 6.5 mm along Z at (-25, 20) (25, 20)",
+     "actual": "2 at (25, 20) (-25, 20), 2 in place"
+    },
+    {
+     "id": "wall-holes",
+     "group": "holes",
+     "label": "Two 5.5 mm holes in the wall",
+     "weight": 2,
+     "pass": true,
+     "expected": "2 of 5.5 mm along Y at (-25, 45) (25, 45)",
+     "actual": "2 at (25, 45) (-25, 45), 2 in place"
+    },
+    {
+     "id": "fillet",
+     "group": "shape",
+     "label": "A 6 mm fillet in the inside corner",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (0, 44, 6) (38, 44, 6); free at (0, 42, 8) (-38, 42, 8)",
+     "actual": "as expected"
+    },
+    {
+     "id": "fillet-step",
+     "group": "structure",
+     "label": "The rounding is a fillet step",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of fillet",
+     "actual": "1"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params width, depth, height, thickness, hole_spacing",
+     "weight": 1,
+     "pass": true,
+     "expected": "width = 80, depth = 50, height = 60, thickness = 5, hole_spacing = 50",
+     "actual": "all there"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows-width",
+     "group": "parametric",
+     "label": "Follows width and hole_spacing",
+     "weight": 2,
+     "pass": true,
+     "expected": "with width = 110 mm, hole_spacing = 70 mm: the same shape as the reference",
+     "actual": "100% shared, volume 58.03 cm3 (reference 58.03 cm3), 110 x 50 x 60 mm (reference 110 x 50 x 60 mm)"
+    },
+    {
+     "id": "follows-thickness",
+     "group": "parametric",
+     "label": "Follows thickness, height and depth",
+     "weight": 2,
+     "pass": true,
+     "expected": "with thickness = 8 mm, height = 75 mm, depth = 64 mm: the same shape as the reference",
+     "actual": "100% shared, volume 83.55 cm3 (reference 83.55 cm3), 80 x 64 x 75 mm (reference 80 x 64 x 75 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"L wall bracket\")\n\nparam width = 80 mm\nparam depth = 50 mm\nparam height = 60 mm\nparam thickness = 5 mm\nparam hole_spacing = 50 mm\nparam base_hole_diameter = 6.5 mm\nparam base_hole_from_front = 20 mm\nparam wall_hole_diameter = 5.5 mm\nparam wall_hole_height = 45 mm\nparam fillet_radius = 6 mm\n\n# Side view: front edge at y = 0, ground at z = 0\nbracket_outline = sketch(on: YZ) {\n  outline = path((0, 0), (depth, 0), (depth, height), (depth - thickness, height), (depth - thickness, thickness), (0, thickness))\n}\nbracket = extrude(bracket_outline, distance: width)\n\nbase_hole_spots = sketch(on: bracket.side(outline_5)) {\n  left = point((width / 2 - hole_spacing / 2, base_hole_from_front))\n  right = point((width / 2 + hole_spacing / 2, base_hole_from_front))\n}\nbase_holes = hole(base_hole_spots, diameter: base_hole_diameter, through: true)\n\nwall_hole_spots = sketch(on: bracket.side(outline_4)) {\n  left = point((width / 2 - hole_spacing / 2, wall_hole_height))\n  right = point((width / 2 + hole_spacing / 2, wall_hole_height))\n}\nwall_holes = hole(wall_hole_spots, diameter: wall_hole_diameter, through: true)\n\ninside_corner = fillet(edge(bracket.side(outline_4), bracket.side(outline_5)), radius: fillet_radius)\n",
+   "end": "answered",
+   "answer": "The L-shaped wall bracket is built as one solid, 80 × 50 × 60 mm with 5 mm plates, and its measured sizes and hole positions match your request.\n\n- **Base holes:** two 6.5 mm through holes, 50 mm apart, centred on the width and 20 mm from the front edge.\n- **Wall holes:** two 5.5 mm through holes, 50 mm apart, centred on the width and 45 mm above the ground.\n- **Inside corner:** a 6 mm fillet over the full width. Nothing else is rounded.\n\nThe main params are `width`, `depth`, `height`, `thickness` and `hole_spacing`. I also made params for the hole diameters, the 20 mm and 45 mm hole distances, and the fillet radius.\n\nThe hole positions are written from `width` and `hole_spacing`, so they stay centred. The distances from the front edge and the ground are fixed values of their own. I only built the part at the sizes you gave, so I haven't tested it with changed values.\n\nIf you 3D print it in this position, the tops of the two wall holes are small overhangs. The printing check says they may need support.",
+   "failures": [],
+   "errors": {},
+   "builds": 1,
+   "rounds": 2,
+   "ms": 12280,
+   "usage": {
+    "input": 16282,
+    "cached": 6846,
+    "output": 1225
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 7973,
+     "tool": "write_model",
+     "input": "model(\"L wall bracket\")\n\nparam width = 80 mm\nparam depth = 50 mm\nparam height = 60 mm\nparam thickness = 5 mm\nparam hole_spacing = 50 mm\nparam base_hole_diameter = 6.5 mm\nparam base_hole_from_front = 20 mm\nparam wall_hole_diameter = 5.5 mm\nparam wall_hole_height = 45 mm\nparam fillet_radius = 6 mm\n\n# Side view: front edge at y = 0, ground at z = 0\nbracket_outline = sketch(on: YZ) {\n  outline = path((0, 0), (depth, 0), (depth, height), (depth - thickness, height), (depth - thickness, thickness), (0, thickness))\n}\nbracket = extrude(bracket_outline, distance: width)\n\nbase_hole_spots = sketch(on: bracket.side(outline_5)) {\n  left = point((width / 2 - hole_spacing / 2, base_hole_from_front))\n  right = point((width / 2 + hole_spacing / 2, base_hole_from_front))\n}\nbase_holes = hole(base_hole_spots, diameter: base_hole_diameter, through: true)\n\nwall_hole_spots = sketch(on: bracket.side(outline_4)) {\n  left = point((width / 2 - hole_spacing / 2, wall_hole_height))\n  right = point((width / 2 + hole_spacing / 2, wall_hole_height))\n}\nwall_holes = hole(wall_hole_spots, diameter: wall_hole_diameter, through: true)\n\ninside_corner = fillet(edge(bracket.side(outline_4), bracket.side(outline_5)), radius: fillet_radius)\n",
+     "ok": true,
+     "answer": "Build 1 of 14. BUILT: every step built (7 steps).\n\nBODIES\n- bracket \"Bracket\": 80 x 50 x 60 mm (x 0 to 80, y 0 to 50, z 0 to 60), volume 42.05 cm3 (18% of its box), 1 solid, 13 faces\n    flat faces: bracket.bottom looks -X at x = 0; bracket.side(outline_4) looks -Y at y = 45; bracket.side(outline_3) looks +Z at z = 60; bracket.side(outline_5) looks +Z at z = 5; bracket.side(outline_2) looks +Y at y = 50; bracket.side(outline_6) looks -Y at y = 0; bracket.side(outline_1) looks -Z at z = 0; bracket.top looks +X at x = 80\n    round, diameter 12 mm along X: (40, 39, 11)\n    round, diameter 5.5 mm along Y: (65, 47.5, 45) (15, 47.5, 45)\n    round, diameter 6.5 mm along Z: (65, 20, 2.5) (15, 20, 2.5)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 3934 mm2 lies flat on the bed\n- CHECK: overhangs: 41 mm2 overhangs more than 45 degrees and may need support; the largest is near (15, 47.5, 47.5)\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 11772,
+     "text": "The L-shaped wall bracket is built as one solid, 80 × 50 × 60 mm with 5 mm plates, and its measured sizes and hole positions match your request.\n\n- **Base holes:** two 6.5 mm through holes, 50 mm apart, centred on the width and 20 mm from the front edge.\n- **Wall holes:** two 5.5 mm through holes, 50 mm apart, centred on the width and 45 mm above the ground.\n- **Inside corner:** a 6 mm fillet over the full width. Nothing else is rounded.\n\nThe main params are `width`, `depth`, `height`, `thickness` and `hole_spacing`. I also made params for the hole diameters, the 20 mm and 45 mm hole distances, and the fillet radius.\n\nThe hole positions are written from `width` and `hole_spacing`, so they stay centred. The distances from the front edge and the ground are fixed values of their own. I only built the part at the sizes you gave, so I haven't tested it with changed values.\n\nIf you 3D print it in this position, the tops of the two wall holes are small overhangs. The printing check says they may need support."
+    }
+   ],
+   "picture": "text-1-wall-bracket.png"
+  },
+  {
+   "taskId": "text-2-bearing-housing",
+   "title": "Flanged bearing housing",
+   "category": "text",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "4d3b85acf64e",
+   "prompt": "Design a flanged bearing housing. It is round, stands on the ground on its flange, and its axis is vertical through the origin.\n\n- Flange: 90 mm diameter, 8 mm thick.\n- Boss: 52 mm diameter, in the middle of the flange. Its top is 40 mm above the ground.\n- A 30 mm bore goes all the way through along the axis.\n- A bearing seat of 40 mm diameter is cut 12 mm deep into the top of the boss, around the bore.\n- Six bolt holes of 6.6 mm go through the flange, evenly spaced on a 72 mm bolt circle. The first one is on the +X axis. Each has a counterbore for the screw head from the top of the flange, 11 mm in diameter and 4 mm deep.\n- A 3 mm fillet joins the boss to the top of the flange, all the way round.\n- The outer top edge of the boss has a 1 mm chamfer.\n\nUse params with exactly these names: flange_diameter, bolt_circle, bolt_count, bore, height. When one of them changes, the part must follow. The seat stays 12 mm deep from the top.",
+   "drawing": null,
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "90 x 90 x 40 mm",
+     "actual": "90 x 90 x 40 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "81.12 cm3",
+     "actual": "81.12 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "bolts",
+     "group": "holes",
+     "label": "Six 6.6 mm bolt holes, the first on +X",
+     "weight": 2,
+     "pass": true,
+     "expected": "6 of 6.6 mm along Z at (36, 0) (18, 31.18) (-18, 31.18) (-36, 0) (-18, -31.18) (18, -31.18)",
+     "actual": "6 at (-18, -31.18) (18, -31.18) (-36, 0) (-18, 31.18) (36, 0) (18, 31.18), 6 in place"
+    },
+    {
+     "id": "counterbores",
+     "group": "holes",
+     "label": "Counterbores 11 mm wide and 4 mm deep",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (40.8, 0, 3.6); free at (40.8, 0, 7.5) (40.8, 0, 4.4)",
+     "actual": "as expected"
+    },
+    {
+     "id": "bore",
+     "group": "holes",
+     "label": "A 30 mm bore on the axis",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 of 30 mm along Z at (0, 0)",
+     "actual": "1 at (0, 0), 1 in place"
+    },
+    {
+     "id": "seat-size",
+     "group": "holes",
+     "label": "A 40 mm bearing seat on the axis",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 of 40 mm along Z at (0, 0)",
+     "actual": "1 at (0, 0), 1 in place"
+    },
+    {
+     "id": "seat",
+     "group": "holes",
+     "label": "The seat is 12 mm deep",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (17.5, 0, 27.6) (23, 0, 34); free at (17.5, 0, 28.4)",
+     "actual": "as expected"
+    },
+    {
+     "id": "fillet-step",
+     "group": "structure",
+     "label": "The foot is rounded with a fillet step",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of fillet",
+     "actual": "1"
+    },
+    {
+     "id": "chamfer-step",
+     "group": "structure",
+     "label": "The rim is bevelled with a chamfer step",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of chamfer",
+     "actual": "1"
+    },
+    {
+     "id": "repeat",
+     "group": "structure",
+     "label": "The bolt holes are one repeat, not six copies",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of ring, circular_pattern",
+     "actual": "1"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params flange_diameter, bolt_circle, bolt_count, bore, height",
+     "weight": 1,
+     "pass": true,
+     "expected": "flange_diameter = 90, bolt_circle = 72, bolt_count = 6, bore = 30, height = 40",
+     "actual": "all there"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows-bolts",
+     "group": "parametric",
+     "label": "Follows bolt_count, bolt_circle and flange_diameter",
+     "weight": 2,
+     "pass": true,
+     "expected": "with bolt_count = 8, bolt_circle = 84 mm, flange_diameter = 104 mm: the same shape as the reference",
+     "actual": "100% shared, volume 97.15 cm3 (reference 97.15 cm3), 104 x 104 x 40 mm (reference 104 x 104 x 40 mm)"
+    },
+    {
+     "id": "follows-height",
+     "group": "parametric",
+     "label": "Follows height and bore",
+     "weight": 2,
+     "pass": true,
+     "expected": "with height = 55 mm, bore = 26 mm: the same shape as the reference",
+     "actual": "100% shared, volume 109.94 cm3 (reference 109.94 cm3), 90 x 90 x 55 mm (reference 90 x 90 x 55 mm)"
+    }
+   ],
+   "overlap": 0.999924198124445,
+   "program": "model(\"Flanged bearing housing\")\n\nparam flange_diameter = 90 mm\nparam flange_thickness = 8 mm\nparam boss_diameter = 52 mm\nparam height = 40 mm            # ground to top of boss\nparam bore = 30 mm\nparam seat_diameter = 40 mm\nparam seat_depth = 12 mm\nparam bolt_circle = 72 mm\nparam bolt_count = 6\nparam bolt_hole = 6.6 mm\nparam head_diameter = 11 mm\nparam head_depth = 4 mm\nparam boss_fillet = 3 mm\nparam top_chamfer = 1 mm\n\nflange_sketch = sketch(on: XY) {\n  rim = circle(center: (0, 0), diameter: flange_diameter)\n}\nflange = extrude(flange_sketch, distance: flange_thickness)\n\nboss_sketch = sketch(on: flange.top) {\n  wall = circle(center: (0, 0), diameter: boss_diameter)\n}\nboss = extrude(boss_sketch, distance: height - flange_thickness, join: flange)\n\n# bearing seat and bore, both from the top of the boss\naxis_spot = sketch(on: boss.top) {\n  centre = point((0, 0))\n}\nbore_and_seat = hole(axis_spot, diameter: bore, through: true, counterbore: (seat_diameter, seat_depth))\n\n# first bolt hole on +X, then repeated round the axis\nbolt_spot = sketch(on: flange.top) {\n  first = point((bolt_circle / 2, 0))\n}\nbolt_hole_first = hole(bolt_spot, diameter: bolt_hole, through: true, counterbore: (head_diameter, head_depth))\nbolt_holes = circular_pattern(bolt_hole_first, about: Z, count: bolt_count)\n\nboss_root = fillet(edge(flange.top, boss.side(wall)), radius: boss_fillet)\nboss_rim = chamfer(edge(boss.top, boss.side(wall)), distance: top_chamfer)\n",
+   "end": "answered",
+   "answer": "The flanged bearing housing is built as one closed solid, 90 mm across and 40 mm high. It stands on its flange at z = 0, with its axis through the origin. The build report and pictures match your list:\n\n- **Bore and seat:** the 30 mm bore goes right through, and the 40 mm seat is 12 mm deep from the top.\n- **Bolt holes:** there are six 6.6 mm holes on the 72 mm circle, the first on +X. Each has an 11 mm counterbore, 4 mm deep, from the top of the flange.\n- **Edges:** the 3 mm fillet runs all the way round the foot of the boss, and the 1 mm chamfer is on its outer top edge.\n\nThe params are `flange_diameter`, `bolt_circle`, `bolt_count`, `bore` and `height`, named as you asked. The other sizes, such as the boss, seat, bolt holes and fillet, are params too. The seat is measured from the top of the boss, so it stays 12 mm deep when `height` changes, and the bolt holes re-space themselves when `bolt_count` changes. I set these links up in the program but did not rebuild the part with other values to test them.\n\nThese limits apply when you change sizes:\n\n- **`bore`:** keep it below the 40 mm seat. The seat and boss diameters are separate params and do not grow with the bore.\n- **`bolt_circle`:** with the other sizes as they are, keep it between about 69 mm and 79 mm. Outside that range the counterbores run into the fillet or break through the flange edge.",
+   "failures": [],
+   "errors": {},
+   "builds": 1,
+   "rounds": 2,
+   "ms": 16486,
+   "usage": {
+    "input": 17120,
+    "cached": 12805,
+    "output": 1670
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 10253,
+     "tool": "write_model",
+     "input": "model(\"Flanged bearing housing\")\n\nparam flange_diameter = 90 mm\nparam flange_thickness = 8 mm\nparam boss_diameter = 52 mm\nparam height = 40 mm            # ground to top of boss\nparam bore = 30 mm\nparam seat_diameter = 40 mm\nparam seat_depth = 12 mm\nparam bolt_circle = 72 mm\nparam bolt_count = 6\nparam bolt_hole = 6.6 mm\nparam head_diameter = 11 mm\nparam head_depth = 4 mm\nparam boss_fillet = 3 mm\nparam top_chamfer = 1 mm\n\nflange_sketch = sketch(on: XY) {\n  rim = circle(center: (0, 0), diameter: flange_diameter)\n}\nflange = extrude(flange_sketch, distance: flange_thickness)\n\nboss_sketch = sketch(on: flange.top) {\n  wall = circle(center: (0, 0), diameter: boss_diameter)\n}\nboss = extrude(boss_sketch, distance: height - flange_thickness, join: flange)\n\n# bearing seat and bore, both from the top of the boss\naxis_spot = sketch(on: boss.top) {\n  centre = point((0, 0))\n}\nbore_and_seat = hole(axis_spot, diameter: bore, through: true, counterbore: (seat_diameter, seat_depth))\n\n# first bolt hole on +X, then repeated round the axis\nbolt_spot = sketch(on: flange.top) {\n  first = point((bolt_circle / 2, 0))\n}\nbolt_hole_first = hole(bolt_spot, diameter: bolt_hole, through: true, counterbore: (head_diameter, head_depth))\nbolt_holes = circular_pattern(bolt_hole_first, about: Z, count: bolt_count)\n\nboss_root = fillet(edge(flange.top, boss.side(wall)), radius: boss_fillet)\nboss_rim = chamfer(edge(boss.top, boss.side(wall)), distance: top_chamfer)\n",
+     "ok": true,
+     "answer": "Build 1 of 14. BUILT: every step built (11 steps).\n\nBODIES\n- flange \"Flange\": 90 x 90 x 40 mm (x -45 to 45, y -45 to 45, z 0 to 40), volume 81.12 cm3 (25% of its box), 1 solid, 28 faces\n    flat faces: boss.top looks +Z at z = 40; flange.top looks +Z at z = 8; flange.bottom looks -Z at z = 0\n    round, diameter 52 mm along Z: (0, 0, 25)\n    round, diameter 40 mm along Z: (0, 0, 34)\n    round, diameter 90 mm along Z: (0, 0, 4)\n    round, diameter 11 mm along Z: (-18, -31.18, 6) (18, -31.18, 6) (-36, 0, 6) (-18, 31.18, 6) (36, 0, 6) (18, 31.18, 6)\n    round, diameter 30 mm along Z: (0, 0, 14)\n    round, diameter 6.6 mm along Z: (-18, -31.18, 2) (18, -31.18, 2) (-36, 0, 2) (-18, 31.18, 2) (36, 0, 2) (18, 31.18, 2)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 5443 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 10376,
+     "tool": "view_model",
+     "input": "{\n \"views\": \"iso, top\",\n \"section\": \"Y=0\"\n}",
+     "ok": true,
+     "answer": "",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 16248,
+     "text": "The flanged bearing housing is built as one closed solid, 90 mm across and 40 mm high. It stands on its flange at z = 0, with its axis through the origin. The build report and pictures match your list:\n\n- **Bore and seat:** the 30 mm bore goes right through, and the 40 mm seat is 12 mm deep from the top.\n- **Bolt holes:** there are six 6.6 mm holes on the 72 mm circle, the first on +X. Each has an 11 mm counterbore, 4 mm deep, from the top of the flange.\n- **Edges:** the 3 mm fillet runs all the way round the foot of the boss, and the 1 mm chamfer is on its outer top edge.\n\nThe params are `flange_diameter`, `bolt_circle`, `bolt_count`, `bore` and `height`, named as you asked. The other sizes, such as the boss, seat, bolt holes and fillet, are params too. The seat is measured from the top of the boss, so it stays 12 mm deep when `height` changes, and the bolt holes re-space themselves when `bolt_count` changes. I set these links up in the program but did not rebuild the part with other values to test them.\n\nThese limits apply when you change sizes:\n\n- **`bore`:** keep it below the 40 mm seat. The seat and boss diameters are separate params and do not grow with the bore.\n- **`bolt_circle`:** with the other sizes as they are, keep it between about 69 mm and 79 mm. Outside that range the counterbores run into the fillet or break through the flange edge."
+    }
+   ],
+   "picture": "text-2-bearing-housing.png"
+  },
+  {
+   "taskId": "text-3-enclosure",
+   "title": "Electronics enclosure",
+   "category": "text",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "d62d7d01951e",
+   "prompt": "Design the lower half of an electronics enclosure: an open box without a lid. The box stands on the ground, and the middle of its footprint is at the origin.\n\n- Outside: 110 mm long from left to right, 70 mm wide from front to back, 32 mm high. The four upright outer corners are rounded with an 8 mm radius.\n- The top is open. The walls and the floor are 2.5 mm thick everywhere, also around the corners.\n- Four round standoffs for a circuit board stand on the floor inside. They are 8 mm in diameter and 6 mm high above the inner floor. Their centres form a 90 mm by 50 mm rectangle in the middle of the box.\n- Each standoff has a 3 mm hole from its top, 5 mm deep. The holes do not come out at the bottom.\n- The front wall (towards you, the lowest y) has an opening for a cable: a slot with round ends, 14 mm wide and 7 mm high, in the middle of the length, with its centre 16 mm above the ground. The slot goes through the front wall only.\n- The floor has five ventilation slots with round ends, each 30 mm long from left to right and 3 mm wide. They lie side by side, 7 mm from centre to centre, and the group is centred on the origin.\n\nUse params with exactly these names: length, width, height, wall, board_x, board_y. board_x and board_y are the distances between the standoffs (90 mm and 50 mm). wall sets the thickness of the walls and of the floor. When one of them changes, the part must follow.",
+   "drawing": null,
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "110 x 70 x 32 mm",
+     "actual": "110 x 70 x 32 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "43.82 cm3",
+     "actual": "43.82 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "walls",
+     "group": "shape",
+     "label": "Walls and floor 2.5 mm thick, open at the top",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (-53.7, 0, 20) (53.7, 0, 20) (30, 33.7, 20) (30, -33.7, 20) (40, 0, 1.25); free at (-52, 0, 20) (52, 0, 20) (30, 32, 20) (30, -32, 20) (40, 0, 3) (0, 25, 31.5)",
+     "actual": "as expected"
+    },
+    {
+     "id": "standoffs",
+     "group": "holes",
+     "label": "Four 8 mm standoffs",
+     "weight": 2,
+     "pass": true,
+     "expected": "4 of 8 mm along Z at (-45, -25) (45, -25) (-45, 25) (45, 25)",
+     "actual": "4 at (-45, -25) (45, -25) (-45, 25) (45, 25), 4 in place"
+    },
+    {
+     "id": "screws",
+     "group": "holes",
+     "label": "Four 3 mm screw holes in the standoffs",
+     "weight": 2,
+     "pass": true,
+     "expected": "4 of 3 mm along Z at (-45, -25) (45, -25) (-45, 25) (45, 25)",
+     "actual": "4 at (-45, -25) (45, -25) (-45, 25) (45, 25), 4 in place"
+    },
+    {
+     "id": "screw-depth",
+     "group": "holes",
+     "label": "Standoffs 6 mm high, screw holes 5 mm deep",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (-45, -25, 3.2) (45, 25, 3.2) (-42, -25, 8.2); free at (-45, -25, 3.8) (45, 25, 3.8) (-42, -25, 8.8)",
+     "actual": "as expected"
+    },
+    {
+     "id": "cable",
+     "group": "shape",
+     "label": "A 14 x 7 mm slot in the front wall only",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (0, 34, 16) (7.4, -34, 16) (0, -34, 19.8) (6.6, -34, 19) (0, -34, 12.2); free at (0, -34, 16) (6, -34, 16) (-6, -34, 16) (0, -34, 19.2) (0, -34, 12.8)",
+     "actual": "as expected"
+    },
+    {
+     "id": "vents",
+     "group": "shape",
+     "label": "Five 30 x 3 mm slots in the floor",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (0, 3.5, 1.2) (0, -3.5, 1.2) (0, 10.5, 1.2) (15.4, 0, 1.2) (0, 17.5, 1.2); free at (0, -14, 1.2) (14, -14, 1.2) (-14, -14, 1.2) (0, -7, 1.2) (14, -7, 1.2) (-14, -7, 1.2) (0, 0, 1.2) (14, 0, 1.2) (-14, 0, 1.2) (0, 7, 1.2) (14, 7, 1.2) (-14, 7, 1.2) (0, 14, 1.2) (14, 14, 1.2) (-14, 14, 1.2)",
+     "actual": "as expected"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params length, width, height, wall, board_x, board_y",
+     "weight": 1,
+     "pass": true,
+     "expected": "length = 110, width = 70, height = 32, wall = 2.5, board_x = 90, board_y = 50",
+     "actual": "all there"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows-board",
+     "group": "parametric",
+     "label": "Follows length, width, board_x and board_y",
+     "weight": 2,
+     "pass": true,
+     "expected": "with length = 140 mm, width = 86 mm, board_x = 118 mm, board_y = 62 mm: the same shape as the reference",
+     "actual": "100% shared, volume 61.45 cm3 (reference 61.45 cm3), 140 x 86 x 32 mm (reference 140 x 86 x 32 mm)"
+    },
+    {
+     "id": "follows-wall",
+     "group": "parametric",
+     "label": "Follows wall and height",
+     "weight": 2,
+     "pass": true,
+     "expected": "with wall = 4 mm, height = 40 mm: the same shape as the reference",
+     "actual": "100% shared, volume 77.59 cm3 (reference 77.59 cm3), 110 x 70 x 40 mm (reference 110 x 70 x 40 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"Enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam screw_d = 3 mm\nparam screw_depth = 5 mm\nparam cable_w = 14 mm\nparam cable_h = 7 mm\nparam cable_z = 16 mm\nparam vent_length = 30 mm\nparam vent_w = 3 mm\nparam vent_pitch = 7 mm\n\nbox_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nbox = extrude(box_sketch, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\n# circuit board standoffs on the inner floor\nfloor_plane = plane(from: XY, offset: wall)\nstandoff_sketch = sketch(on: floor_plane) {\n  posts = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: box)\n\nstandoff_top = plane(from: XY, offset: wall + standoff_h)\nscrew_spots = sketch(on: standoff_top) {\n  a = point((-board_x / 2, -board_y / 2))\n  b = point((board_x / 2, -board_y / 2))\n  c = point((-board_x / 2, board_y / 2))\n  d = point((board_x / 2, board_y / 2))\n}\nscrew_holes = hole(screw_spots, diameter: screw_d, depth: screw_depth, flip: true, body: box)\n\n# cable opening, front wall only\nfront_plane = plane(from: XZ, offset: width / 2)\ncable_sketch = sketch(on: front_plane) {\n  opening = slot(center: (0, cable_z), size: (cable_w, cable_h))\n}\ncable_cut = extrude(cable_sketch, distance: wall, flip: true, cut: box)\n\n# floor ventilation\nvent_sketch = sketch(on: XY) {\n  vents = grid(slot(size: (vent_length, vent_w)), center: (0, 0), count: (1, 5), spacing: (vent_pitch, vent_pitch))\n}\nvent_cut = extrude(vent_sketch, distance: wall, cut: box)\n",
+   "end": "answered",
+   "answer": "The lower half of the enclosure is built as one closed solid. It measures 110 × 70 × 32 mm, stands on the ground and is centred on the origin. The build report and pictures match your request:\n\n- **Shell:** the walls and floor are 2.5 mm thick, and the inner corners have a 5.5 mm radius, so the thickness stays even around the 8 mm outer corners.\n- **Standoffs:** there are four, 8 mm in diameter, centred at x ±45 and y ±25 mm. Their tops are at z = 8.5 mm, which is 6 mm above the inner floor.\n- **Standoff holes:** each has a 3 mm hole set to 5 mm deep. That leaves 3.5 mm of material below, and the underside shows no breakthrough.\n- **Cable slot:** the 14 × 7 mm slot goes through the front wall only, with its centre 16 mm above the ground.\n- **Ventilation:** the five 30 × 3 mm slots are 7 mm apart and centred on the origin.\n\n`length`, `width`, `height`, `wall`, `board_x` and `board_y` drive the part, and the other sizes, such as corner radius, standoffs and slots, are params too. I did not rebuild it with changed values. Keep `wall` below the 8 mm corner radius, and keep the standoffs clear of the walls if you increase `board_x` or `board_y`.\n\nIf you 3D print it, the flat top edge of the cable slot is a small overhang. It is only about 7 mm wide, so it will probably print without support.",
+   "failures": [],
+   "errors": {
+    "HOLE_MISSES_BODY": 1
+   },
+   "builds": 2,
+   "rounds": 3,
+   "ms": 21591,
+   "usage": {
+    "input": 31224,
+    "cached": 23439,
+    "output": 2083
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 12527,
+     "tool": "write_model",
+     "input": "model(\"Enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam screw_d = 3 mm\nparam screw_depth = 5 mm\nparam cable_w = 14 mm\nparam cable_h = 7 mm\nparam cable_z = 16 mm\nparam vent_length = 30 mm\nparam vent_w = 3 mm\nparam vent_pitch = 7 mm\n\nbox_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nbox = extrude(box_sketch, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\n# circuit board standoffs on the inner floor\nfloor_plane = plane(from: XY, offset: wall)\nstandoff_sketch = sketch(on: floor_plane) {\n  posts = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: box)\n\nstandoff_top = plane(from: XY, offset: wall + standoff_h)\nscrew_spots = sketch(on: standoff_top) {\n  a = point((-board_x / 2, -board_y / 2))\n  b = point((board_x / 2, -board_y / 2))\n  c = point((-board_x / 2, board_y / 2))\n  d = point((board_x / 2, board_y / 2))\n}\nscrew_holes = hole(screw_spots, diameter: screw_d, depth: screw_depth, body: box)\n\n# cable opening, front wall only\nfront_plane = plane(from: XZ, offset: width / 2)\ncable_sketch = sketch(on: front_plane) {\n  opening = slot(center: (0, cable_z), size: (cable_w, cable_h))\n}\ncable_cut = extrude(cable_sketch, distance: wall, flip: true, cut: box)\n\n# floor ventilation\nvent_sketch = sketch(on: XY) {\n  vents = grid(slot(size: (vent_length, vent_w)), center: (0, 0), count: (1, 5), spacing: (vent_pitch, vent_pitch))\n}\nvent_cut = extrude(vent_sketch, distance: wall, cut: box)\n",
+     "ok": false,
+     "answer": "Build 1 of 14. NOT BUILT: 1 error.\n\nerror HOLE_MISSES_BODY at line 41, column 1: step 'screw_holes' did not build: hole \"Screw holes\" does not touch the body at point 1 of 4, centre (-45, -25, 8.5) mm: the hole would lie outside the material. Move the point or the sketch plane, or flip the hole.\n41 | screw_holes = hole(screw_spots, diameter: screw_d, depth: screw_depth, body: box)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     The sketch point or its plane is off the body, or the hole points away from the material.\n\nNot built because of the errors: cable_cut, vent_cut.\n\nBODIES (so far, without the steps that failed)\n- box \"Box\": 110 x 70 x 32 mm (x -55 to 55, y -35 to 35, z 0 to 32), volume 45.28 cm3 (18% of its box), 1 solid, 27 faces\n    flat faces: box.side(outline_bottom) looks -Y at y = -35; box.bottom looks -Z at z = 0; box.top looks +Z at z = 32; box.side(outline_left) looks -X at x = -55; box.side(outline_right) looks +X at x = 55; box.side(outline_top) looks +Y at y = 35; standoffs.top looks +Z at z = 8.5; standoffs.top looks +Z at z = 8.5; standoffs.top looks +Z at z = 8.5; standoffs.top looks +Z at z = 8.5\n    round, diameter 16 mm along Z: (-47, -27, 16) (47, -27, 16) (47, 27, 16) (-47, 27, 16)\n    round, diameter 11 mm along Z: (-47, -27, 17.25) (-47, 27, 17.25) (47, 27, 17.25) (47, -27, 17.25)\n    round, diameter 8 mm along Z: (-45, -25, 5.5) (45, -25, 5.5) (-45, 25, 5.5) (45, 25, 5.5)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 7645 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nCorrect these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "HOLE_MISSES_BODY"
+     ]
+    },
+    {
+     "t": "say",
+     "at": 14450,
+     "text": "The hole on a free plane drills along +Z, so it needs flipping."
+    },
+    {
+     "t": "call",
+     "at": 15669,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"depth: screw_depth, body: box)\",\n   \"replace\": \"depth: screw_depth, flip: true, body: box)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 2 of 14. BUILT: every step built (14 steps).\n\nBODIES\n- box \"Box\": 110 x 70 x 32 mm (x -55 to 55, y -35 to 35, z 0 to 32), volume 43.82 cm3 (18% of its box), 1 solid, 59 faces\n    flat faces: box.side(outline_bottom) looks -Y at y = -35; box.bottom looks -Z at z = 0; box.top looks +Z at z = 32; cable_cut.side(opening_3) looks -Z at z = 19.5; cable_cut.side(opening_1) looks +Z at z = 12.5; box.side(outline_left) looks -X at x = -55; box.side(outline_right) looks +X at x = 55; box.side(outline_top) looks +Y at y = 35; vent_cut.side(vents_1_1) looks +Y at y = -15.5; vent_cut.side(vents_1_3) looks -Y at y = -12.5; vent_cut.side(vents_2_1) looks +Y at y = -8.5; vent_cut.side(vents_2_3) looks -Y at y = -5.5; vent_cut.side(vents_3_1) looks +Y at y = -1.5; vent_cut.side(vents_3_3) looks -Y at y = 1.5; vent_cut.side(vents_4_1) looks +Y at y = 5.5; vent_cut.side(vents_4_3) looks -Y at y = 8.5 and 6 more\n    round, diameter 16 mm along Z: (-47, -27, 16) (47, -27, 16) (-47, 27, 16) (47, 27, 16)\n    round, diameter 7 mm along Y: (-3.5, -33.75, 16) (3.5, -33.75, 16)\n    round, diameter 3 mm along Z: (13.5, -14, 1.25) (-13.5, -14, 1.25) (13.5, -7, 1.25) (-13.5, -7, 1.25) (13.5, 0, 1.25) (-13.5, 0, 1.25) (13.5, 7, 1.25) (-13.5, 7, 1.25) and 6 more\n    round, diameter 11 mm along Z: (-47, -27, 17.25) (-47, 27, 17.25) (47, 27, 17.25) (47, -27, 17.25)\n    round, diameter 8 mm along Z: (-45, -25, 5.5) (45, -25, 5.5) (-45, 25, 5.5) (45, 25, 5.5)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 7204 mm2 lies flat on the bed\n- CHECK: overhangs: 30 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, -33.8, 19.5)\n\nTHE PROGRAM NOW\nmodel(\"Enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam screw_d = 3 mm\nparam screw_depth = 5 mm\nparam cable_w = 14 mm\nparam cable_h = 7 mm\nparam cable_z = 16 mm\nparam vent_length = 30 mm\nparam vent_w = 3 mm\nparam vent_pitch = 7 mm\n\nbox_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nbox = extrude(box_sketch, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\n# circuit board standoffs on the inner floor\nfloor_plane = plane(from: XY, offset: wall)\nstandoff_sketch = sketch(on: floor_plane) {\n  posts = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: box)\n\nstandoff_top = plane(from: XY, offset: wall + standoff_h)\nscrew_spots = sketch(on: standoff_top) {\n  a = point((-board_x / 2, -board_y / 2))\n  b = point((board_x / 2, -board_y / 2))\n  c = point((-board_x / 2, board_y / 2))\n  d = point((board_x / 2, board_y / 2))\n}\nscrew_holes = hole(screw_spots, diameter: screw_d, depth: screw_depth, flip: true, body: box)\n\n# cable opening, front wall only\nfront_plane = plane(from: XZ, offset: width / 2)\ncable_sketch = sketch(on: front_plane) {\n  opening = slot(center: (0, cable_z), size: (cable_w, cable_h))\n}\ncable_cut = extrude(cable_sketch, distance: wall, flip: true, cut: box)\n\n# floor ventilation\nvent_sketch = sketch(on: XY) {\n  vents = grid(slot(size: (vent_length, vent_w)), center: (0, 0), count: (1, 5), spacing: (vent_pitch, vent_pitch))\n}\nvent_cut = extrude(vent_sketch, distance: wall, cut: box)\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 21201,
+     "text": "The lower half of the enclosure is built as one closed solid. It measures 110 × 70 × 32 mm, stands on the ground and is centred on the origin. The build report and pictures match your request:\n\n- **Shell:** the walls and floor are 2.5 mm thick, and the inner corners have a 5.5 mm radius, so the thickness stays even around the 8 mm outer corners.\n- **Standoffs:** there are four, 8 mm in diameter, centred at x ±45 and y ±25 mm. Their tops are at z = 8.5 mm, which is 6 mm above the inner floor.\n- **Standoff holes:** each has a 3 mm hole set to 5 mm deep. That leaves 3.5 mm of material below, and the underside shows no breakthrough.\n- **Cable slot:** the 14 × 7 mm slot goes through the front wall only, with its centre 16 mm above the ground.\n- **Ventilation:** the five 30 × 3 mm slots are 7 mm apart and centred on the origin.\n\n`length`, `width`, `height`, `wall`, `board_x` and `board_y` drive the part, and the other sizes, such as corner radius, standoffs and slots, are params too. I did not rebuild it with changed values. Keep `wall` below the 8 mm corner radius, and keep the standoffs clear of the walls if you increase `board_x` or `board_y`.\n\nIf you 3D print it, the flat top edge of the cable slot is a small overhang. It is only about 7 mm wide, so it will probably print without support."
+    }
+   ],
+   "picture": "text-3-enclosure.png"
+  },
+  {
+   "taskId": "text-h-pipe-clamp",
+   "title": "Pipe saddle clamp",
+   "category": "text",
+   "level": 2,
+   "heldOut": true,
+   "taskHash": "c0d649772514",
+   "prompt": "Design a saddle clamp that holds a pipe down on the ground.\n\n- The pipe lies along the front-to-back direction (Y). Its diameter is 32 mm, and it rests on the ground, so its centre is 16 mm above the ground, at x = 0.\n- The strap follows the pipe: straight up on both sides from the ground to the height of the pipe centre, then a half circle over the top. It is 4 mm thick everywhere and touches the pipe on the inside. The space for the pipe is open at the bottom.\n- On both sides a flat foot, 4 mm thick, lies on the ground and runs outwards from the strap. The clamp is 84 mm wide from the end of one foot to the end of the other.\n- The clamp is 24 mm long in the direction of the pipe, from y = -12 to y = 12.\n- Each foot has one 5.5 mm screw hole straight down through it, 32 mm from the middle of the pipe, in the middle of the length.\n\nUse params with exactly these names: pipe_diameter, strap_thickness, strap_length, screw_spacing. strap_length is the 24 mm. screw_spacing is the distance between the two screw holes, 64 mm. When one of them changes, the part must follow. The feet always end 10 mm outside the centres of the screw holes, and are as thick as the strap.",
+   "drawing": null,
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "84 x 24 x 36 mm",
+     "actual": "84 x 24 x 36 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "12.53 cm3",
+     "actual": "12.53 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "pipe",
+     "group": "shape",
+     "label": "Room for the pipe, open at the bottom",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (0, 0, 32.5) (0, 0, 35.5) (16.5, 0, 16) (-19.5, 0, 16); free at (0, 0, 0.5) (0, 0, 31.5) (15.5, 0, 16) (-15.5, 0, 1) (11, 10, 27)",
+     "actual": "as expected"
+    },
+    {
+     "id": "screws",
+     "group": "holes",
+     "label": "Two 5.5 mm screw holes",
+     "weight": 2,
+     "pass": true,
+     "expected": "2 of 5.5 mm along Z at (-32, 0) (32, 0)",
+     "actual": "2 at (-32, 0) (32, 0), 2 in place"
+    },
+    {
+     "id": "feet",
+     "group": "shape",
+     "label": "Feet 4 mm thick",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (-26, 6, 3.7) (40, 6, 3.7); free at (-26, 6, 4.3) (40, 6, 4.3)",
+     "actual": "as expected"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params pipe_diameter, strap_thickness, strap_length, screw_spacing",
+     "weight": 1,
+     "pass": true,
+     "expected": "pipe_diameter = 32, strap_thickness = 4, strap_length = 24, screw_spacing = 64",
+     "actual": "all there"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows-pipe",
+     "group": "parametric",
+     "label": "Follows pipe_diameter and screw_spacing",
+     "weight": 2,
+     "pass": true,
+     "expected": "with pipe_diameter = 40 mm, screw_spacing = 76 mm: the same shape as the reference",
+     "actual": "100% shared, volume 14.89 cm3 (reference 14.89 cm3), 96 x 24 x 44 mm (reference 96 x 24 x 44 mm)"
+    },
+    {
+     "id": "follows-strap",
+     "group": "parametric",
+     "label": "Follows strap_thickness and strap_length",
+     "weight": 2,
+     "pass": true,
+     "expected": "with strap_thickness = 5 mm, strap_length = 30 mm: the same shape as the reference",
+     "actual": "100% shared, volume 19.58 cm3 (reference 19.58 cm3), 84 x 30 x 37 mm (reference 84 x 30 x 37 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"Pipe saddle clamp\")\n\nparam pipe_diameter = 32 mm\nparam strap_thickness = 4 mm\nparam strap_length = 24 mm\nparam screw_spacing = 64 mm\nparam screw_hole = 5.5 mm\nparam foot_margin = 10 mm   # screw centre to end of foot\n\nparam pipe_r = pipe_diameter / 2\nparam outer_r = pipe_r + strap_thickness\nparam foot_end = screw_spacing / 2 + foot_margin\n\nclamp_outline = sketch(on: XZ) {\n  outline = path(\n    (-foot_end, 0), (-pipe_r, 0), (-pipe_r, pipe_r),\n    arc(to: (pipe_r, pipe_r), center: (0, pipe_r), turn: cw),\n    (pipe_r, 0), (foot_end, 0), (foot_end, strap_thickness),\n    (outer_r, strap_thickness), (outer_r, pipe_r),\n    arc(to: (-outer_r, pipe_r), center: (0, pipe_r), turn: ccw),\n    (-outer_r, strap_thickness), (-foot_end, strap_thickness))\n}\nclamp = extrude(clamp_outline, distance: strap_length, symmetric: true)\n\nright_spot = sketch(on: clamp.side(outline_7)) {   # top of right foot\n  right_screw = point((screw_spacing / 2, 0))\n}\nright_hole = hole(right_spot, diameter: screw_hole, through: true)\n\nleft_spot = sketch(on: clamp.side(outline_11)) {   # top of left foot\n  left_screw = point((-screw_spacing / 2, 0))\n}\nleft_hole = hole(left_spot, diameter: screw_hole, through: true)\n",
+   "end": "answered",
+   "answer": "The saddle clamp is built as one solid with no errors, and the measured sizes match your request. It is 84 mm wide, 24 mm long (y = -12 to 12) and 36 mm high. The strap is 4 mm thick and fits a 32 mm pipe centred 16 mm above the ground, with the space for the pipe open at the bottom. Each flat foot is 4 mm thick and has a 5.5 mm through hole at x = ±32, y = 0.\n\n**Params:** `pipe_diameter`, `strap_thickness`, `strap_length` and `screw_spacing` drive the whole shape. I added two more: `screw_hole` (5.5 mm) and `foot_margin` (10 mm from the screw centre to the end of the foot). The feet are always as thick as the strap. I only built it at the sizes you gave, so I haven't tested other values.\n\n**If you change the sizes:**\n- **Larger pipe or thicker strap:** increase `screw_spacing` as well, so the screw heads stay clear of the strap. There is now 12 mm from each hole centre to the strap.\n- **Tightness:** the strap only just touches the pipe, with no clearance or squeeze. For a firm grip, make `pipe_diameter` slightly smaller.\n\n**3D printing:** printed standing on its feet, the arch may need support inside. Printing it on its side avoids that.",
+   "failures": [],
+   "errors": {
+    "DUPLICATE_SETTING": 1
+   },
+   "builds": 2,
+   "rounds": 4,
+   "ms": 19131,
+   "usage": {
+    "input": 35230,
+    "cached": 29753,
+    "output": 1795
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 8194,
+     "tool": "write_model",
+     "input": "model(\"Pipe saddle clamp\")\n\nparam pipe_diameter = 32 mm\nparam strap_thickness = 4 mm\nparam strap_length = 24 mm\nparam screw_spacing = 64 mm\nparam screw_hole = 5.5 mm\nparam foot_margin = 10 mm   # screw centre to end of foot\n\nparam pipe_r = pipe_diameter / 2\nparam outer_r = pipe_r + strap_thickness\nparam foot_end = screw_spacing / 2 + foot_margin\n\nclamp_outline = sketch(on: XZ) {\n  outline = path(\n    (-foot_end, 0), (-pipe_r, 0), (-pipe_r, pipe_r),\n    arc((pipe_r, pipe_r), center: (0, pipe_r), turn: cw),\n    (pipe_r, 0), (foot_end, 0), (foot_end, strap_thickness),\n    (outer_r, strap_thickness), (outer_r, pipe_r),\n    arc((-outer_r, pipe_r), center: (0, pipe_r), turn: ccw),\n    (-outer_r, strap_thickness), (-foot_end, strap_thickness))\n}\nclamp = extrude(clamp_outline, distance: strap_length, symmetric: true)\n\nright_spot = sketch(on: clamp.side(outline_7)) {   # top of right foot\n  right_screw = point((screw_spacing / 2, 0))\n}\nright_hole = hole(right_spot, diameter: screw_hole, through: true)\n\nleft_spot = sketch(on: clamp.side(outline_11)) {   # top of left foot\n  left_screw = point((-screw_spacing / 2, 0))\n}\nleft_hole = hole(left_spot, diameter: screw_hole, through: true)\n",
+     "ok": false,
+     "answer": "Build 1 of 14. NOT BUILT: 1 error.\n\nerror DUPLICATE_SETTING at line 17, column 35: center is given twice\n17 |     arc((pipe_r, pipe_r), center: (0, pipe_r), turn: cw),\n   |                                   ^^^^^^^^^^^\n\nNot built because of the errors: clamp_outline, clamp, right_spot, right_hole, left_spot, left_hole.\n\nCorrect these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": false,
+     "errors": [
+      "DUPLICATE_SETTING"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 11237,
+     "tool": "language_reference",
+     "input": "{\n \"name\": \"arc\"\n}",
+     "ok": true,
+     "answer": "**arc** An arc. In a path: arc(to:, center: | through:, turn:). On its own: arc(center, start, end), counter-clockwise.\n  - center (no name needed) (x, y) | point. its middle\n  - start (no name needed\n... (341 more characters)",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 11376,
+     "tool": "language_reference",
+     "input": "{\n \"name\": \"path\"\n}",
+     "ok": true,
+     "answer": "**path** An outline from point to point. Each item is a point (x, y) for a straight side, or arc(...). Closed unless closed: false. Sides: NAME_1, NAME_2 ... in order.\n  - points ... (no name needed) \n... (341 more characters)",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 13781,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"arc((pipe_r, pipe_r)\",\n   \"replace\": \"arc(to: (pipe_r, pipe_r)\"\n  },\n  {\n   \"find\": \"arc((-outer_r, pipe_r)\",\n   \"replace\": \"arc(to: (-outer_r, pipe_r)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 2 of 14. BUILT: every step built (6 steps).\n\nBODIES\n- clamp \"Clamp\": 84 x 24 x 36 mm (x -42 to 42, y -12 to 12, z 0 to 36), volume 12.53 cm3 (17% of its box), 1 solid, 16 faces\n    flat faces: `clamp`.side(outline_1) looks -Z at z = 0; `clamp`.side(outline_12) looks -X at x = -42; `clamp`.bottom looks +Y at y = 12; `clamp`.top looks -Y at y = -12; `clamp`.side(outline_2) looks +X at x = -16; `clamp`.side(outline_11) looks +Z at z = 4; `clamp`.side(outline_4) looks -X at x = 16; `clamp`.side(outline_5) looks -Z at z = 0; `clamp`.side(outline_6) looks +X at x = 42; `clamp`.side(outline_7) looks +Z at z = 4; `clamp`.side(outline_8) looks +X at x = 20; `clamp`.side(outline_10) looks -X at x = -20\n    round, diameter 5.5 mm along Z: (-32, 0, 2) (32, 0, 2)\n    round, diameter 32 mm along Y: (0, 0, 16)\n    round, diameter 40 mm along Y: (0, 0, 16)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 1201 mm2 lies flat on the bed\n- CHECK: overhangs: 556 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, 0, 30.6)\n\nTHE PROGRAM NOW\nmodel(\"Pipe saddle clamp\")\n\nparam pipe_diameter = 32 mm\nparam strap_thickness = 4 mm\nparam strap_length = 24 mm\nparam screw_spacing = 64 mm\nparam screw_hole = 5.5 mm\nparam foot_margin = 10 mm   # screw centre to end of foot\n\nparam pipe_r = pipe_diameter / 2\nparam outer_r = pipe_r + strap_thickness\nparam foot_end = screw_spacing / 2 + foot_margin\n\nclamp_outline = sketch(on: XZ) {\n  outline = path(\n    (-foot_end, 0), (-pipe_r, 0), (-pipe_r, pipe_r),\n    arc(to: (pipe_r, pipe_r), center: (0, pipe_r), turn: cw),\n    (pipe_r, 0), (foot_end, 0), (foot_end, strap_thickness),\n    (outer_r, strap_thickness), (outer_r, pipe_r),\n    arc(to: (-outer_r, pipe_r), center: (0, pipe_r), turn: ccw),\n    (-outer_r, strap_thickness), (-foot_end, strap_thickness))\n}\nclamp = extrude(clamp_outline, distance: strap_length, symmetric: true)\n\nright_spot = sketch(on: clamp.side(outline_7)) {   # top of right foot\n  right_screw = point((screw_spacing / 2, 0))\n}\nright_hole = hole(right_spot, diameter: screw_hole, through: true)\n\nleft_spot = sketch(on: clamp.side(outline_11)) {   # top of left foot\n  left_screw = point((-screw_spacing / 2, 0))\n}\nleft_hole = hole(left_spot, diameter: screw_hole, through: true)\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 18809,
+     "text": "The saddle clamp is built as one solid with no errors, and the measured sizes match your request. It is 84 mm wide, 24 mm long (y = -12 to 12) and 36 mm high. The strap is 4 mm thick and fits a 32 mm pipe centred 16 mm above the ground, with the space for the pipe open at the bottom. Each flat foot is 4 mm thick and has a 5.5 mm through hole at x = ±32, y = 0.\n\n**Params:** `pipe_diameter`, `strap_thickness`, `strap_length` and `screw_spacing` drive the whole shape. I added two more: `screw_hole` (5.5 mm) and `foot_margin` (10 mm from the screw centre to the end of the foot). The feet are always as thick as the strap. I only built it at the sizes you gave, so I haven't tested other values.\n\n**If you change the sizes:**\n- **Larger pipe or thicker strap:** increase `screw_spacing` as well, so the screw heads stay clear of the strap. There is now 12 mm from each hole centre to the strap.\n- **Tightness:** the strap only just touches the pipe, with no clearance or squeeze. For a firm grip, make `pipe_diameter` slightly smaller.\n\n**3D printing:** printed standing on its feet, the arch may need support inside. Printing it on its side avoids that."
+    }
+   ],
+   "picture": "text-h-pipe-clamp.png"
+  },
+  {
+   "taskId": "image-1-mounting-plate",
+   "title": "Mounting plate, one view",
+   "category": "image",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "096b33c2d582",
+   "prompt": "Model the part in the attached drawing. All sizes are in millimetres.\n\nThe drawing shows the plate from above. Lay it flat on the ground, with the long side from left to right, as drawn.\n\nUse params with exactly these names: length, width, thickness, for the overall sizes. When length or width changes, the four corner holes keep their distance from the edges. The large hole and the slot keep their distances from the left and the bottom edge, as they are dimensioned.",
+   "drawing": "mounting-plate.png",
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "120 x 70 x 6 mm",
+     "actual": "120 x 70 x 6 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "43.37 cm3",
+     "actual": "43.37 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "corners",
+     "group": "holes",
+     "label": "Four 7 mm corner holes",
+     "weight": 2,
+     "pass": true,
+     "expected": "4 of 7 mm along Z at (10, 10) (110, 10) (10, 60) (110, 60)",
+     "actual": "4 at (10, 10) (110, 10) (10, 60) (110, 60), 4 in place"
+    },
+    {
+     "id": "large",
+     "group": "holes",
+     "label": "One 26 mm hole",
+     "weight": 2,
+     "pass": true,
+     "expected": "1 of 26 mm along Z at (38, 35)",
+     "actual": "1 at (38, 35), 1 in place"
+    },
+    {
+     "id": "slot",
+     "group": "shape",
+     "label": "A 12 x 36 mm upright slot",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (86, 53.5, 3) (86, 16.5, 3) (92.5, 35, 3) (91.5, 52, 3); free at (86, 35, 3) (86, 52, 3) (86, 18, 3) (91.5, 35, 3) (80.5, 35, 3)",
+     "actual": "as expected"
+    },
+    {
+     "id": "radius",
+     "group": "shape",
+     "label": "Corners rounded with 10 mm",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (3.5, 3.5, 3) (116.5, 66.5, 3); free at (2.5, 2.5, 3) (117.5, 67.5, 3)",
+     "actual": "as expected"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params length, width, thickness",
+     "weight": 1,
+     "pass": true,
+     "expected": "length = 120, width = 70, thickness = 6",
+     "actual": "all there"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows-size",
+     "group": "parametric",
+     "label": "Follows length, width and thickness",
+     "weight": 2,
+     "pass": true,
+     "expected": "with length = 150 mm, width = 80 mm, thickness = 9 mm: the same shape as the reference",
+     "actual": "100% shared, volume 97.45 cm3 (reference 97.45 cm3), 150 x 80 x 9 mm (reference 150 x 80 x 9 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"Mounting plate\")\n\nparam length = 120 mm\nparam width = 70 mm\nparam thickness = 6 mm\nparam corner_r = 10 mm\nparam bolt_d = 7 mm\nparam bolt_edge = 10 mm\nparam bore_d = 26 mm\nparam bore_x = 38 mm\nparam bore_y = 35 mm\nparam slot_offset = 48 mm\nparam slot_w = 12 mm\nparam slot_l = 36 mm\n\n# Origin is the lower left corner of the plate\nplate_sketch = sketch(on: XY) {\n  outline = rect(corner: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nplate = extrude(plate_sketch, distance: thickness)\n\ncorner_spots = sketch(on: plate.top) {\n  front_left = point((bolt_edge, bolt_edge))\n  front_right = point((length - bolt_edge, bolt_edge))\n  back_left = point((bolt_edge, width - bolt_edge))\n  back_right = point((length - bolt_edge, width - bolt_edge))\n}\ncorner_holes = hole(corner_spots, diameter: bolt_d, through: true)\n\nbore_spot = sketch(on: plate.top) {\n  bore_centre = point((bore_x, bore_y))\n}\nlarge_hole = hole(bore_spot, diameter: bore_d, through: true)\n\nslot_sketch = sketch(on: plate.top) {\n  slot_outline = slot(center: (bore_x + slot_offset, bore_y), size: (slot_w, slot_l))\n}\nslot_cut = extrude(slot_sketch, through: true, cut: plate)\n",
+   "end": "answered",
+   "answer": "The mounting plate is modelled to the drawing and built without errors as one solid, 120 × 70 × 6 mm. It lies flat with the long side from left to right, and its origin is at the lower left corner.\n\n- **Corners:** all four have a 10 mm radius.\n- **Corner holes:** there are four Ø7 through holes, spaced 100 × 50 mm. Each sits 10 mm from its two nearest edges and keeps that distance when `length` or `width` changes.\n- **Large hole:** it is Ø26, 38 mm from the left edge and 35 mm from the bottom edge.\n- **Slot:** it is 12 × 36 mm and upright, centred 48 mm to the right of the large hole and at the same height.\n\nThe large hole and slot are placed from the left and bottom edges, so they stay put when `length` or `width` changes. If you move the large hole, the slot moves with it, as the 48 mm dimension implies.\n\nThe overall sizes are the params `length`, `width` and `thickness`. The hole, slot and corner sizes and positions also have their own params. The drawing gave every size, so I didn't have to assume any. I built the part only at the drawn size and didn't test other lengths or widths.",
+   "failures": [],
+   "errors": {},
+   "builds": 1,
+   "rounds": 2,
+   "ms": 11017,
+   "usage": {
+    "input": 18230,
+    "cached": 13854,
+    "output": 1003
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 6014,
+     "tool": "write_model",
+     "input": "model(\"Mounting plate\")\n\nparam length = 120 mm\nparam width = 70 mm\nparam thickness = 6 mm\nparam corner_r = 10 mm\nparam bolt_d = 7 mm\nparam bolt_edge = 10 mm\nparam bore_d = 26 mm\nparam bore_x = 38 mm\nparam bore_y = 35 mm\nparam slot_offset = 48 mm\nparam slot_w = 12 mm\nparam slot_l = 36 mm\n\n# Origin is the lower left corner of the plate\nplate_sketch = sketch(on: XY) {\n  outline = rect(corner: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nplate = extrude(plate_sketch, distance: thickness)\n\ncorner_spots = sketch(on: plate.top) {\n  front_left = point((bolt_edge, bolt_edge))\n  front_right = point((length - bolt_edge, bolt_edge))\n  back_left = point((bolt_edge, width - bolt_edge))\n  back_right = point((length - bolt_edge, width - bolt_edge))\n}\ncorner_holes = hole(corner_spots, diameter: bolt_d, through: true)\n\nbore_spot = sketch(on: plate.top) {\n  bore_centre = point((bore_x, bore_y))\n}\nlarge_hole = hole(bore_spot, diameter: bore_d, through: true)\n\nslot_sketch = sketch(on: plate.top) {\n  slot_outline = slot(center: (bore_x + slot_offset, bore_y), size: (slot_w, slot_l))\n}\nslot_cut = extrude(slot_sketch, through: true, cut: plate)\n",
+     "ok": true,
+     "answer": "Build 1 of 14. BUILT: every step built (8 steps).\n\nBODIES\n- plate \"Plate\": 120 x 70 x 6 mm (x 0 to 120, y 0 to 70, z 0 to 6), volume 43.37 cm3 (86% of its box), 1 solid, 19 faces\n    flat faces: plate.side(outline_bottom) looks -Y at y = 0; plate.bottom looks -Z at z = 0; plate.top looks +Z at z = 6; plate.side(outline_left) looks -X at x = 0; plate.side(outline_right) looks +X at x = 120; plate.side(outline_top) looks +Y at y = 70; slot_cut.side(slot_outline_3) looks +X at x = 80; slot_cut.side(slot_outline_1) looks -X at x = 92\n    round, diameter 20 mm along Z: (10, 10, 3) (110, 10, 3) (10, 60, 3) (110, 60, 3)\n    round, diameter 7 mm along Z: (10, 10, 3) (110, 10, 3) (10, 60, 3) (110, 60, 3)\n    round, diameter 26 mm along Z: (38, 35, 3)\n    round, diameter 12 mm along Z: (86, 47, 3) (86, 23, 3)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 7229 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 10514,
+     "text": "The mounting plate is modelled to the drawing and built without errors as one solid, 120 × 70 × 6 mm. It lies flat with the long side from left to right, and its origin is at the lower left corner.\n\n- **Corners:** all four have a 10 mm radius.\n- **Corner holes:** there are four Ø7 through holes, spaced 100 × 50 mm. Each sits 10 mm from its two nearest edges and keeps that distance when `length` or `width` changes.\n- **Large hole:** it is Ø26, 38 mm from the left edge and 35 mm from the bottom edge.\n- **Slot:** it is 12 × 36 mm and upright, centred 48 mm to the right of the large hole and at the same height.\n\nThe large hole and slot are placed from the left and bottom edges, so they stay put when `length` or `width` changes. If you move the large hole, the slot moves with it, as the 48 mm dimension implies.\n\nThe overall sizes are the params `length`, `width` and `thickness`. The hole, slot and corner sizes and positions also have their own params. The drawing gave every size, so I didn't have to assume any. I built the part only at the drawn size and didn't test other lengths or widths."
+    }
+   ],
+   "picture": "image-1-mounting-plate.png"
+  },
+  {
+   "taskId": "image-2-rope-wheel",
+   "title": "Rope wheel, section and top view",
+   "category": "image",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "52b3e44210e3",
+   "prompt": "Model the part in the attached drawing. All sizes are in millimetres.\n\nThe drawing shows a wheel for a rope: a view from above, and section A-A through its axis. Lay the wheel down with its axis vertical through the origin and the lower face of the hub on the ground, as in the section.\n\nUse params with exactly these names: outer_diameter, bore, hub_height, hole_count. hub_height is the full height of the hub. The rim and the web stay in the middle of that height. hole_count is the number of round holes in the web. When one of them changes, the part must follow. The rim keeps its thickness, and the first hole stays on the +X axis.",
+   "drawing": "rope-wheel.png",
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "100 x 100 x 30 mm",
+     "actual": "100 x 100 x 30 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "115.71 cm3",
+     "actual": "115.71 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "bore",
+     "group": "holes",
+     "label": "A 12 mm bore on the axis",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 of 12 mm along Z at (0, 0)",
+     "actual": "1 at (0, 0), 1 in place"
+    },
+    {
+     "id": "holes",
+     "group": "holes",
+     "label": "Six 14 mm holes in the web",
+     "weight": 2,
+     "pass": true,
+     "expected": "6 of 14 mm along Z at (28, 0) (14, 24.25) (-14, 24.25) (-28, 0) (-14, -24.25) (14, -24.25)",
+     "actual": "6 at (14, -24.25) (28, 0) (-14, -24.25) (-28, 0) (14, 24.25) (-14, 24.25), 6 in place"
+    },
+    {
+     "id": "web",
+     "group": "shape",
+     "label": "A web 8 mm thick, in the middle",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (0, 28, 11.4) (0, 28, 18.6) (0, 44, 3.4) (0, 40, 26.6); free at (0, 28, 10.6) (0, 28, 19.4) (0, 44, 2.6) (0, 40, 27.4)",
+     "actual": "as expected"
+    },
+    {
+     "id": "hub",
+     "group": "shape",
+     "label": "A 36 mm hub",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (0, 17.6, 1) (0, 17.6, 29); free at (0, 18.4, 1) (0, 18.4, 29)",
+     "actual": "as expected"
+    },
+    {
+     "id": "groove",
+     "group": "shape",
+     "label": "A round groove of 5 mm radius in the rim",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (0, 44.6, 15) (0, 49.5, 9.4) (0, 46, 11); free at (0, 45.4, 15) (0, 49.5, 10.6) (0, 49.5, 19.4)",
+     "actual": "as expected"
+    },
+    {
+     "id": "revolve-step",
+     "group": "structure",
+     "label": "The section is turned with a revolve step",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of revolve",
+     "actual": "1"
+    },
+    {
+     "id": "repeat",
+     "group": "structure",
+     "label": "The holes are one repeat",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of ring, circular_pattern",
+     "actual": "1"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params outer_diameter, bore, hub_height, hole_count",
+     "weight": 1,
+     "pass": true,
+     "expected": "outer_diameter = 100, bore = 12, hub_height = 30, hole_count = 6",
+     "actual": "all there"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows-size",
+     "group": "parametric",
+     "label": "Follows outer_diameter and bore",
+     "weight": 2,
+     "pass": true,
+     "expected": "with outer_diameter = 116 mm, bore = 15 mm: the same shape as the reference",
+     "actual": "100% shared, volume 143.19 cm3 (reference 143.19 cm3), 116 x 116 x 30 mm (reference 116 x 116 x 30 mm)"
+    },
+    {
+     "id": "follows-hub",
+     "group": "parametric",
+     "label": "Follows hub_height and hole_count",
+     "weight": 2,
+     "pass": true,
+     "expected": "with hub_height = 36 mm, hole_count = 5: the same shape as the reference",
+     "actual": "100% shared, volume 122.37 cm3 (reference 122.37 cm3), 100 x 100 x 36 mm (reference 100 x 100 x 36 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"Rope wheel\")\n\nparam outer_diameter = 100 mm\nparam bore = 12 mm\nparam hub_height = 30 mm\nparam hole_count = 6\nparam hub_diameter = 36 mm\nparam rim_thickness = 12 mm      # radial, (100 - 76) / 2\nparam rim_width = 24 mm\nparam web_thickness = 8 mm\nparam groove_radius = 5 mm\nparam hole_diameter = 14 mm\nparam bolt_circle = 56 mm\n\nparam mid = hub_height / 2\nparam r_out = outer_diameter / 2\nparam r_rim = outer_diameter / 2 - rim_thickness\nparam r_hub = hub_diameter / 2\n\n# half section, right of the axis\nwheel_section = sketch(on: XZ) {\n  axis = line((0, 0), (0, hub_height), construction: true)\n  outline = path((bore / 2, 0), (r_hub, 0), (r_hub, mid - web_thickness / 2), (r_rim, mid - web_thickness / 2), (r_rim, mid - rim_width / 2), (r_out, mid - rim_width / 2), (r_out, mid - groove_radius), arc(to: (r_out, mid + groove_radius), center: (r_out, mid), turn: cw), (r_out, mid + rim_width / 2), (r_rim, mid + rim_width / 2), (r_rim, mid + web_thickness / 2), (r_hub, mid + web_thickness / 2), (r_hub, hub_height), (bore / 2, hub_height))\n}\nwheel = revolve(wheel_section, axis: wheel_section.axis)\n\n# round holes in the web, first one on +X\nweb_hole_sketch = sketch(on: XY) {\n  holes = ring(circle(diameter: hole_diameter), center: (0, 0), diameter: bolt_circle, count: hole_count, start: 0 deg)\n}\nweb_holes = extrude(web_hole_sketch, distance: hub_height, cut: wheel)\n",
+   "end": "answered",
+   "answer": "The rope wheel is built as one solid, and its sizes match the drawing. It is 100 mm across and 30 mm high, with its axis vertical through the origin and the lower hub face on the ground.\n\n**How it follows your params**\n- `outer_diameter` (100): the rim keeps its 12 mm radial thickness and 24 mm width, and the R5 groove moves with the outer edge. The web stretches or shrinks to meet the rim.\n- `bore` (12): changes only the centre hole.\n- `hub_height` (30): the rim, web and groove stay in the middle of the hub.\n- `hole_count` (6): the ø14 holes stay evenly spaced, with the first on the +X axis.\n\nThe other drawing sizes are params too, including `hub_diameter`, `web_thickness`, `hole_diameter` and `bolt_circle`.\n\n**Limits when you change values**\n- **Bolt circle:** it stays at the drawn ø56 when `outer_diameter` changes. Below about 94 mm the holes would start cutting into the rim, so reduce `bolt_circle` or `hole_diameter` as well.\n- **Hole count:** up to 12 holes fit at the current sizes. With more than that, they would overlap.\n\nI built it only at the drawing's values, so I haven't tested other values. If you 3D print it lying flat, the undersides of the rim and web will probably need support.",
+   "failures": [],
+   "errors": {
+    "DUPLICATE_SETTING": 1
+   },
+   "builds": 2,
+   "rounds": 4,
+   "ms": 23467,
+   "usage": {
+    "input": 42515,
+    "cached": 34871,
+    "output": 2253
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 8685,
+     "tool": "language_reference",
+     "input": "{\n \"name\": \"revolve\"\n}",
+     "ok": true,
+     "answer": "**revolve** Turns a profile about a line of the same sketch. The profile must not cross the line.\n  - profile (no name needed) profile, required. the profile\n  - axis: sketch.line, required. a line in\n... (240 more characters)",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 8870,
+     "tool": "language_reference",
+     "input": "{\n \"name\": \"ring\"\n}",
+     "ok": true,
+     "answer": "**ring** Copies of a shape evenly around a circle. Items: NAME_1, NAME_2 ...\n  - shape (no name needed) circle(diameter: d) | point() | rect(size: ...), required. the shape, without its center\n  - cen\n... (311 more characters)",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 14773,
+     "tool": "write_model",
+     "input": "model(\"Rope wheel\")\n\nparam outer_diameter = 100 mm\nparam bore = 12 mm\nparam hub_height = 30 mm\nparam hole_count = 6\nparam hub_diameter = 36 mm\nparam rim_thickness = 12 mm      # radial, (100 - 76) / 2\nparam rim_width = 24 mm\nparam web_thickness = 8 mm\nparam groove_radius = 5 mm\nparam hole_diameter = 14 mm\nparam bolt_circle = 56 mm\n\nparam mid = hub_height / 2\nparam r_out = outer_diameter / 2\nparam r_rim = outer_diameter / 2 - rim_thickness\nparam r_hub = hub_diameter / 2\n\n# half section, right of the axis\nwheel_section = sketch(on: XZ) {\n  axis = line((0, 0), (0, hub_height), construction: true)\n  outline = path((bore / 2, 0), (r_hub, 0), (r_hub, mid - web_thickness / 2), (r_rim, mid - web_thickness / 2), (r_rim, mid - rim_width / 2), (r_out, mid - rim_width / 2), (r_out, mid - groove_radius), arc((r_out, mid + groove_radius), center: (r_out, mid), turn: cw), (r_out, mid + rim_width / 2), (r_rim, mid + rim_width / 2), (r_rim, mid + web_thickness / 2), (r_hub, mid + web_thickness / 2), (r_hub, hub_height), (bore / 2, hub_height))\n}\nwheel = revolve(wheel_section, axis: wheel_section.axis)\n\n# round holes in the web, first one on +X\nweb_hole_sketch = sketch(on: XY) {\n  holes = ring(circle(diameter: hole_diameter), center: (0, 0), diameter: bolt_circle, count: hole_count, start: 0 deg)\n}\nweb_holes = extrude(web_hole_sketch, distance: hub_height, cut: wheel)\n",
+     "ok": false,
+     "answer": "Build 1 of 14. NOT BUILT: 1 error.\n\nerror DUPLICATE_SETTING at line 23, column 245: center is given twice\n23 |   outline = path((bore / 2, 0), (r_hub, 0), (r_hub, mid - web_thickness / 2), (r_rim, mid - web_thickness / 2), (r_rim, mid - rim_width / 2), (r_out, mid - rim_width / 2), (r_out, mid - groove_radius), arc((r_out, mid + groove_radius), center: (r_out, mid), turn: cw), (r_out, mid + rim_width / 2), (r_rim, mid + rim_width / 2), (r_rim, mid + web_thickness / 2), (r_hub, mid + web_thickness / 2), (r_hub, hub_height), (bore / 2, hub_height))\n   |                                                                                                                                                                                                                                                     ^^^^^^^^^^^^\n\nNot built because of the errors: wheel_section, wheel, web_holes.\n\nCorrect these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": false,
+     "errors": [
+      "DUPLICATE_SETTING"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 15108,
+     "tool": "view_model",
+     "input": "{\n \"views\": \"top, iso\",\n \"section\": \"Y=0\"\n}",
+     "ok": false,
+     "answer": "There is no body to draw.",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 18201,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"arc((r_out, mid + groove_radius), center\",\n   \"replace\": \"arc(to: (r_out, mid + groove_radius), center\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 2 of 14. BUILT: every step built (4 steps).\n\nBODIES\n- wheel \"Wheel\": 100 x 100 x 30 mm (x -50 to 50, y -50 to 50, z 0 to 30), volume 115.71 cm3 (39% of its box), 1 solid, 20 faces\n    flat faces: wheel.side(outline_1) looks -Z at z = 0; wheel.side(outline_13) looks +Z at z = 30; wheel.side(outline_3) looks -Z at z = 11; wheel.side(outline_11) looks +Z at z = 19; wheel.side(outline_5) looks -Z at z = 3; wheel.side(outline_9) looks +Z at z = 27\n    round, diameter 12 mm along Z: (0, 0, 15)\n    round, diameter 36 mm along Z: (0, 0, 5.5) (0, 0, 24.5)\n    round, diameter 76 mm along Z: (0, 0, 7) (0, 0, 23)\n    round, diameter 14 mm along Z: (14, -24.25, 15) (28, 0, 15) (-14, -24.25, 15) (-28, 0, 15) (14, 24.25, 15) (-14, 24.25, 15)\n    round, diameter 100 mm along Z: (0, 0, 6.5) (0, 0, 23.5)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 902 mm2 lies flat on the bed\n- CHECK: overhangs: 7005 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, 0, 3)\n\nTHE PROGRAM NOW\nmodel(\"Rope wheel\")\n\nparam outer_diameter = 100 mm\nparam bore = 12 mm\nparam hub_height = 30 mm\nparam hole_count = 6\nparam hub_diameter = 36 mm\nparam rim_thickness = 12 mm      # radial, (100 - 76) / 2\nparam rim_width = 24 mm\nparam web_thickness = 8 mm\nparam groove_radius = 5 mm\nparam hole_diameter = 14 mm\nparam bolt_circle = 56 mm\n\nparam mid = hub_height / 2\nparam r_out = outer_diameter / 2\nparam r_rim = outer_diameter / 2 - rim_thickness\nparam r_hub = hub_diameter / 2\n\n# half section, right of the axis\nwheel_section = sketch(on: XZ) {\n  axis = line((0, 0), (0, hub_height), construction: true)\n  outline = path((bore / 2, 0), (r_hub, 0), (r_hub, mid - web_thickness / 2), (r_rim, mid - web_thickness / 2), (r_rim, mid - rim_width / 2), (r_out, mid - rim_width / 2), (r_out, mid - groove_radius), arc(to: (r_out, mid + groove_radius), center: (r_out, mid), turn: cw), (r_out, mid + rim_width / 2), (r_rim, mid + rim_width / 2), (r_rim, mid + web_thickness / 2), (r_hub, mid + web_thickness / 2), (r_hub, hub_height), (bore / 2, hub_height))\n}\nwheel = revolve(wheel_section, axis: wheel_section.axis)\n\n# round holes in the web, first one on +X\nweb_hole_sketch = sketch(on: XY) {\n  holes = ring(circle(diameter: hole_diameter), center: (0, 0), diameter: bolt_circle, count: hole_count, start: 0 deg)\n}\nweb_holes = extrude(web_hole_sketch, distance: hub_height, cut: wheel)\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 22937,
+     "text": "The rope wheel is built as one solid, and its sizes match the drawing. It is 100 mm across and 30 mm high, with its axis vertical through the origin and the lower hub face on the ground.\n\n**How it follows your params**\n- `outer_diameter` (100): the rim keeps its 12 mm radial thickness and 24 mm width, and the R5 groove moves with the outer edge. The web stretches or shrinks to meet the rim.\n- `bore` (12): changes only the centre hole.\n- `hub_height` (30): the rim, web and groove stay in the middle of the hub.\n- `hole_count` (6): the ø14 holes stay evenly spaced, with the first on the +X axis.\n\nThe other drawing sizes are params too, including `hub_diameter`, `web_thickness`, `hole_diameter` and `bolt_circle`.\n\n**Limits when you change values**\n- **Bolt circle:** it stays at the drawn ø56 when `outer_diameter` changes. Below about 94 mm the holes would start cutting into the rim, so reduce `bolt_circle` or `hole_diameter` as well.\n- **Hole count:** up to 12 holes fit at the current sizes. With more than that, they would overlap.\n\nI built it only at the drawing's values, so I haven't tested other values. If you 3D print it lying flat, the undersides of the rim and web will probably need support."
+    }
+   ],
+   "picture": "image-2-rope-wheel.png"
+  },
+  {
+   "taskId": "image-3-fork-bracket",
+   "title": "Fork bracket, three views",
+   "category": "image",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "ec91047d5557",
+   "prompt": "Model the part in the attached drawing. All sizes are in millimetres.\n\nThe drawing shows a fork bracket in three views: from the front, from the right side and from above. Stand it on the ground on its base plate, as in the front view, with the 90 mm side from left to right.\n\nUse params with exactly these names: base_length, base_width, base_thickness, gap, ear_thickness, pivot_height. gap is the free space between the two ears. pivot_height is the height of the cross hole above the ground. When one of them changes, the part must follow: the fork stays in the middle of the base, the ears keep their round top around the cross hole, and the holes in the base keep their distance from the edges.",
+   "drawing": "fork-bracket.png",
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "90 x 60 x 75 mm",
+     "actual": "90 x 60 x 75 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "104.88 cm3",
+     "actual": "104.88 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "ears",
+     "group": "shape",
+     "label": "Two ears 12 mm thick, 26 mm apart",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (13.4, 12, 40) (24.6, 12, 40) (-13.4, 12, 40) (-24.6, 12, 40); free at (12.6, 12, 40) (25.4, 12, 40) (-12.6, 12, 40) (-25.4, 12, 40) (0, 0, 11)",
+     "actual": "as expected"
+    },
+    {
+     "id": "round-top",
+     "group": "shape",
+     "label": "Ears 40 mm wide with a round top",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (19, 19.6, 50) (19, -19.6, 50) (19, 13.8, 68.8) (-19, 0, 74.6); free at (19, 20.4, 50) (19, 14.6, 69.6) (-19, -14.6, 69.6)",
+     "actual": "as expected"
+    },
+    {
+     "id": "pivot",
+     "group": "holes",
+     "label": "A 16 mm cross hole through both ears",
+     "weight": 2,
+     "pass": true,
+     "expected": "1 of 16 mm along X at (0, 55)",
+     "actual": "1 at (0, 55), 1 in place"
+    },
+    {
+     "id": "bolts",
+     "group": "holes",
+     "label": "Four 9 mm holes in the base",
+     "weight": 2,
+     "pass": true,
+     "expected": "4 of 9 mm along Z at (-35, -20) (35, -20) (-35, 20) (35, 20)",
+     "actual": "4 at (-35, -20) (35, -20) (-35, 20) (35, 20), 4 in place"
+    },
+    {
+     "id": "feet",
+     "group": "shape",
+     "label": "A 4 mm fillet outside each ear",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (25.8, 0, 10.8) (-25.8, 0, 10.8); free at (27.2, 0, 12.2) (-27.2, 0, 12.2) (12.2, 0, 10.5)",
+     "actual": "as expected"
+    },
+    {
+     "id": "fillet-step",
+     "group": "structure",
+     "label": "The feet are rounded with a fillet step",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of fillet",
+     "actual": "2"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params base_length, base_width, base_thickness, gap, ear_thickness, pivot_height",
+     "weight": 1,
+     "pass": true,
+     "expected": "base_length = 90, base_width = 60, base_thickness = 10, gap = 26, ear_thickness = 12, pivot_height = 55",
+     "actual": "all there"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows-fork",
+     "group": "parametric",
+     "label": "Follows gap, ear_thickness and pivot_height",
+     "weight": 2,
+     "pass": true,
+     "expected": "with gap = 20 mm, ear_thickness = 9 mm, pivot_height = 68 mm: the same shape as the reference",
+     "actual": "100% shared, volume 100.87 cm3 (reference 100.87 cm3), 90 x 60 x 88 mm (reference 90 x 60 x 88 mm)"
+    },
+    {
+     "id": "follows-base",
+     "group": "parametric",
+     "label": "Follows base_length, base_width and base_thickness",
+     "weight": 2,
+     "pass": true,
+     "expected": "with base_length = 110 mm, base_width = 72 mm, base_thickness = 14 mm: the same shape as the reference",
+     "actual": "100% shared, volume 156.77 cm3 (reference 156.77 cm3), 110 x 72 x 75 mm (reference 110 x 72 x 75 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"Fork bracket\")\n\nparam base_length = 90 mm\nparam base_width = 60 mm\nparam base_thickness = 10 mm\nparam gap = 26 mm\nparam ear_thickness = 12 mm\nparam pivot_height = 55 mm\nparam ear_width = 40 mm\nparam pivot_diameter = 16 mm\nparam bolt_diameter = 9 mm\nparam bolt_edge = 10 mm      # hole centre to base edge\nparam corner_radius = 6 mm\nparam foot_radius = 4 mm\n\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (base_length, base_width), corner_radius: corner_radius)\n  bolts = grid(circle(diameter: bolt_diameter), center: (0, 0), count: (2, 2), spacing: (base_length - 2 * bolt_edge, base_width - 2 * bolt_edge))\n}\nbase = extrude(base_sketch, distance: base_thickness)\n\nright_plane = plane(YZ, offset: gap / 2)\nright_sketch = sketch(on: right_plane) {\n  outline = path((-ear_width / 2, base_thickness), (ear_width / 2, base_thickness), (ear_width / 2, pivot_height), arc(to: (-ear_width / 2, pivot_height), center: (0, pivot_height)))\n  pivot = circle(center: (0, pivot_height), diameter: pivot_diameter)\n}\nright_ear = extrude(right_sketch, distance: ear_thickness, join: base)\n\nleft_plane = plane(YZ, offset: -(gap / 2 + ear_thickness))\nleft_sketch = sketch(on: left_plane) {\n  outline = path((-ear_width / 2, base_thickness), (ear_width / 2, base_thickness), (ear_width / 2, pivot_height), arc(to: (-ear_width / 2, pivot_height), center: (0, pivot_height)))\n  pivot = circle(center: (0, pivot_height), diameter: pivot_diameter)\n}\nleft_ear = extrude(left_sketch, distance: ear_thickness, join: base)\n\n# outside of each ear only\nright_foot = fillet(edge(base.top, right_ear.top), radius: foot_radius)\nleft_foot = fillet(edge(base.top, left_ear.bottom), radius: foot_radius)\n",
+   "end": "answered",
+   "answer": "The fork bracket is built as one solid with no errors, and its sizes match all three views of the drawing. It measures 90 × 60 × 75 mm overall and stands on its base plate at z = 0, with the 90 mm side from left to right.\n\n- **Base:** 10 mm thick with R6 corners. The four Ø9 through holes are 70 × 40 mm apart, with centres 10 mm from the edges.\n- **Fork:** two ears, each 12 mm thick and 40 mm wide, with a 26 mm gap centred on the base. The R20 tops are concentric with the Ø16 cross hole, which is 55 mm above the ground.\n- **Foot radius:** R4 runs along the whole foot of each ear, on the outside only.\n\nThe six params have the names you gave: `base_length`, `base_width`, `base_thickness`, `gap`, `ear_thickness` and `pivot_height`. I also added params for the ear width, hole diameters, hole-to-edge distance and radii.\n\nThe sketches and positions are written from these params, so the part should follow your changes as you described. I only built it at the drawing's sizes and did not test other values. The outer foot radii end just 1.5 mm in x from the edges of the base holes, so a larger `gap` or `ear_thickness` may need a longer base.\n\nIf you 3D print it upright, the tops of the cross holes may need a little support.",
+   "failures": [],
+   "errors": {
+    "DUPLICATE_SETTING": 2
+   },
+   "builds": 2,
+   "rounds": 3,
+   "ms": 26421,
+   "usage": {
+    "input": 36991,
+    "cached": 26975,
+    "output": 2578
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 13565,
+     "tool": "write_model",
+     "input": "model(\"Fork bracket\")\n\nparam base_length = 90 mm\nparam base_width = 60 mm\nparam base_thickness = 10 mm\nparam gap = 26 mm\nparam ear_thickness = 12 mm\nparam pivot_height = 55 mm\nparam ear_width = 40 mm\nparam pivot_diameter = 16 mm\nparam bolt_diameter = 9 mm\nparam bolt_edge = 10 mm      # hole centre to base edge\nparam corner_radius = 6 mm\nparam foot_radius = 4 mm\n\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (base_length, base_width), corner_radius: corner_radius)\n  bolts = grid(circle(diameter: bolt_diameter), center: (0, 0), count: (2, 2), spacing: (base_length - 2 * bolt_edge, base_width - 2 * bolt_edge))\n}\nbase = extrude(base_sketch, distance: base_thickness)\n\nright_plane = plane(YZ, offset: gap / 2)\nright_sketch = sketch(on: right_plane) {\n  outline = path((-ear_width / 2, base_thickness), (ear_width / 2, base_thickness), (ear_width / 2, pivot_height), arc((-ear_width / 2, pivot_height), center: (0, pivot_height)))\n  pivot = circle(center: (0, pivot_height), diameter: pivot_diameter)\n}\nright_ear = extrude(right_sketch, distance: ear_thickness, join: base)\n\nleft_plane = plane(YZ, offset: -(gap / 2 + ear_thickness))\nleft_sketch = sketch(on: left_plane) {\n  outline = path((-ear_width / 2, base_thickness), (ear_width / 2, base_thickness), (ear_width / 2, pivot_height), arc((-ear_width / 2, pivot_height), center: (0, pivot_height)))\n  pivot = circle(center: (0, pivot_height), diameter: pivot_diameter)\n}\nleft_ear = extrude(left_sketch, distance: ear_thickness, join: base)\n\n# outside of each ear only\nright_foot = fillet(edge(base.top, right_ear.top), radius: foot_radius)\nleft_foot = fillet(edge(base.top, left_ear.bottom), radius: foot_radius)\n",
+     "ok": false,
+     "answer": "Build 1 of 14. NOT BUILT: 2 errors.\n\nerror DUPLICATE_SETTING at line 24, column 160: center is given twice\n24 |   outline = path((-ear_width / 2, base_thickness), (ear_width / 2, base_thickness), (ear_width / 2, pivot_height), arc((-ear_width / 2, pivot_height), center: (0, pivot_height)))\n   |                                                                                                                                                                ^^^^^^^^^^^^^^^^^\n\nerror DUPLICATE_SETTING at line 31, column 160: center is given twice\n31 |   outline = path((-ear_width / 2, base_thickness), (ear_width / 2, base_thickness), (ear_width / 2, pivot_height), arc((-ear_width / 2, pivot_height), center: (0, pivot_height)))\n   |                                                                                                                                                                ^^^^^^^^^^^^^^^^^\n\nNot built because of the errors: right_sketch, right_ear, left_sketch, left_ear, right_foot, left_foot.\n\nBODIES (so far, without the steps that failed)\n- base \"Base\": 90 x 60 x 10 mm (x -45 to 45, y -30 to 30, z 0 to 10), volume 51.15 cm3 (95% of its box), 1 solid, 14 faces\n    flat faces: base.side(outline_bottom) looks -Y at y = -30; base.side(outline_right) looks +X at x = 45; base.side(outline_top) looks +Y at y = 30; base.side(outline_left) looks -X at x = -45; base.bottom looks -Z at z = 0; base.top looks +Z at z = 10\n    round, diameter 12 mm along Z: (39, -24, 5) (39, 24, 5) (-39, 24, 5) (-39, -24, 5)\n    round, diameter 9 mm along Z: (-35, -20, 5) (35, -20, 5) (-35, 20, 5) (35, 20, 5)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 5115 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nCorrect these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "DUPLICATE_SETTING"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 13699,
+     "tool": "view_model",
+     "input": "{\n \"views\": \"front,right,top,iso\"\n}",
+     "ok": true,
+     "answer": "",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 19732,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"right_sketch\",\n   \"replace\": \"right_sketch = sketch(on: right_plane) {\\n  outline = path((-ear_width / 2, base_thickness), (ear_width / 2, base_thickness), (ear_width / 2, pivot_height), arc(to: (-ear_width / 2, pivot_height), center: (0, pivot_height)))\\n  pivot = circle(center: (0, pivot_height), diameter: pivot_diameter)\\n}\"\n  },\n  {\n   \"find\": \"left_sketch\",\n   \"replace\": \"left_sketch = sketch(on: left_plane) {\\n  outline = path((-ear_width / 2, base_thickness), (ear_width / 2, base_thickness), (ear_width / 2, pivot_height), arc(to: (-ear_width / 2, pivot_height), center: (0, pivot_height)))\\n  pivot = circle(center: (0, pivot_height), diameter: pivot_diameter)\\n}\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 2 of 14. BUILT: every step built (10 steps).\n\nBODIES\n- base \"Base\": 90 x 60 x 75 mm (x -45 to 45, y -30 to 30, z 0 to 75), volume 104.88 cm3 (26% of its box), 1 solid, 28 faces\n    flat faces: base.top looks +Z at z = 10; left_ear.side(outline_4) looks -Y at y = -20; left_ear.top looks +X at x = -13; left_ear.side(outline_2) looks +Y at y = 20; right_ear.side(outline_4) looks -Y at y = -20; right_ear.bottom looks -X at x = 13; right_ear.side(outline_2) looks +Y at y = 20; base.side(outline_bottom) looks -Y at y = -30; base.side(outline_left) looks -X at x = -45; base.side(outline_right) looks +X at x = 45; base.side(outline_top) looks +Y at y = 30; left_ear.bottom looks -X at x = -25; right_ear.top looks +X at x = 25; base.bottom looks -Z at z = 0\n    round, diameter 8 mm along Y: (-29, 0, 14) (29, 0, 14)\n    round, diameter 12 mm along Z: (-39, -24, 5) (39, -24, 5) (-39, 24, 5) (39, 24, 5)\n    round, diameter 9 mm along Z: (-35, -20, 5) (35, -20, 5) (-35, 20, 5) (35, 20, 5)\n    round, diameter 40 mm along X: (-19, 0, 55) (19, 0, 55)\n    round, diameter 16 mm along X: (-19, 0, 55) (19, 0, 55)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 5115 mm2 lies flat on the bed\n- CHECK: overhangs: 284 mm2 overhangs more than 45 degrees and may need support; the largest is near (-19, 0, 62.3)\n\nTHE PROGRAM NOW\nmodel(\"Fork bracket\")\n\nparam base_length = 90 mm\nparam base_width = 60 mm\nparam base_thickness = 10 mm\nparam gap = 26 mm\nparam ear_thickness = 12 mm\nparam pivot_height = 55 mm\nparam ear_width = 40 mm\nparam pivot_diameter = 16 mm\nparam bolt_diameter = 9 mm\nparam bolt_edge = 10 mm      # hole centre to base edge\nparam corner_radius = 6 mm\nparam foot_radius = 4 mm\n\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (base_length, base_width), corner_radius: corner_radius)\n  bolts = grid(circle(diameter: bolt_diameter), center: (0, 0), count: (2, 2), spacing: (base_length - 2 * bolt_edge, base_width - 2 * bolt_edge))\n}\nbase = extrude(base_sketch, distance: base_thickness)\n\nright_plane = plane(YZ, offset: gap / 2)\nright_sketch = sketch(on: right_plane) {\n  outline = path((-ear_width / 2, base_thickness), (ear_width / 2, base_thickness), (ear_width / 2, pivot_height), arc(to: (-ear_width / 2, pivot_height), center: (0, pivot_height)))\n  pivot = circle(center: (0, pivot_height), diameter: pivot_diameter)\n}\nright_ear = extrude(right_sketch, distance: ear_thickness, join: base)\n\nleft_plane = plane(YZ, offset: -(gap / 2 + ear_thickness))\nleft_sketch = sketch(on: left_plane) {\n  outline = path((-ear_width / 2, base_thickness), (ear_width / 2, base_thickness), (ear_width / 2, pivot_height), arc(to: (-ear_width / 2, pivot_height), center: (0, pivot_height)))\n  pivot = circle(center: (0, pivot_height), diameter: pivot_diameter)\n}\nleft_ear = extrude(left_sketch, distance: ear_thickness, join: base)\n\n# outside of each ear only\nright_foot = fillet(edge(base.top, right_ear.top), radius: foot_radius)\nleft_foot = fillet(edge(base.top, left_ear.bottom), radius: foot_radius)\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 25891,
+     "text": "The fork bracket is built as one solid with no errors, and its sizes match all three views of the drawing. It measures 90 × 60 × 75 mm overall and stands on its base plate at z = 0, with the 90 mm side from left to right.\n\n- **Base:** 10 mm thick with R6 corners. The four Ø9 through holes are 70 × 40 mm apart, with centres 10 mm from the edges.\n- **Fork:** two ears, each 12 mm thick and 40 mm wide, with a 26 mm gap centred on the base. The R20 tops are concentric with the Ø16 cross hole, which is 55 mm above the ground.\n- **Foot radius:** R4 runs along the whole foot of each ear, on the outside only.\n\nThe six params have the names you gave: `base_length`, `base_width`, `base_thickness`, `gap`, `ear_thickness` and `pivot_height`. I also added params for the ear width, hole diameters, hole-to-edge distance and radii.\n\nThe sketches and positions are written from these params, so the part should follow your changes as you described. I only built it at the drawing's sizes and did not test other values. The outer foot radii end just 1.5 mm in x from the edges of the base holes, so a larger `gap` or `ear_thickness` may need a longer base.\n\nIf you 3D print it upright, the tops of the cross holes may need a little support."
+    }
+   ],
+   "picture": "image-3-fork-bracket.png"
+  },
+  {
+   "taskId": "image-h-lever",
+   "title": "Lever, two views",
+   "category": "image",
+   "level": 2,
+   "heldOut": true,
+   "taskHash": "ccfcf938a3c6",
+   "prompt": "Model the part in the attached drawing. All sizes are in millimetres.\n\nThe drawing shows a lever from above and from the front. Lay it flat on the ground as in the front view, with the round boss on the left and pointing up.\n\nUse params with exactly these names: centre_distance, thickness, boss_height. centre_distance is the distance between the centres of the two end holes. boss_height is the height of the top of the boss above the ground. When one of them changes, the part must follow. The slot stays halfway between the two end holes.",
+   "drawing": "lever.png",
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "120 x 30 x 18 mm",
+     "actual": "120 x 30 x 18 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "26.37 cm3",
+     "actual": "26.37 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "shaft",
+     "group": "holes",
+     "label": "A 14 mm hole through the boss",
+     "weight": 2,
+     "pass": true,
+     "expected": "1 of 14 mm along Z at (0, 0)",
+     "actual": "1 at (0, 0), 1 in place"
+    },
+    {
+     "id": "far",
+     "group": "holes",
+     "label": "A 10 mm hole at the other end",
+     "weight": 2,
+     "pass": true,
+     "expected": "1 of 10 mm along Z at (90, 0)",
+     "actual": "1 at (90, 0), 1 in place"
+    },
+    {
+     "id": "boss",
+     "group": "shape",
+     "label": "A 26 mm boss, 18 mm high, with a chamfer",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (0, 12.6, 12) (0, 11, 17.7); free at (0, 13.4, 12) (0, 12.7, 17.7) (90, 8, 9)",
+     "actual": "as expected"
+    },
+    {
+     "id": "window",
+     "group": "shape",
+     "label": "A 36 x 10 mm slot halfway",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (63.5, 0, 4) (26.5, 0, 4) (45, 5.4, 4); free at (45, 0, 4) (62, 0, 4) (28, 0, 4) (45, 4.6, 4)",
+     "actual": "as expected"
+    },
+    {
+     "id": "chamfer-step",
+     "group": "structure",
+     "label": "The boss is bevelled with a chamfer step",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of chamfer",
+     "actual": "1"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params centre_distance, thickness, boss_height",
+     "weight": 1,
+     "pass": true,
+     "expected": "centre_distance = 90, thickness = 8, boss_height = 18",
+     "actual": "all there"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows-length",
+     "group": "parametric",
+     "label": "Follows centre_distance, thickness and boss_height",
+     "weight": 2,
+     "pass": true,
+     "expected": "with centre_distance = 120 mm, thickness = 10 mm, boss_height = 24 mm: the same shape as the reference",
+     "actual": "100% shared, volume 42.55 cm3 (reference 42.55 cm3), 150 x 30 x 24 mm (reference 150 x 30 x 24 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"Lever\")\n\nparam centre_distance = 90 mm\nparam thickness = 8 mm\nparam boss_height = 18 mm   # top of the boss above the ground\nparam width = 30 mm\nparam boss_diameter = 26 mm\nparam boss_bore = 14 mm\nparam end_hole = 10 mm\nparam slot_length = 36 mm\nparam slot_width = 10 mm\nparam boss_chamfer = 1.5 mm\n\n# origin: centre of the boss, on the ground\narm_sketch = sketch(on: XY) {\n  outline = slot(center: (centre_distance / 2, 0), size: (centre_distance + width, width))\n  middle_slot = slot(center: (centre_distance / 2, 0), size: (slot_length, slot_width))\n}\narm = extrude(arm_sketch, distance: thickness)\n\nboss_sketch = sketch(on: arm.top) {\n  boss_circle = circle(center: (0, 0), diameter: boss_diameter)\n}\nboss = extrude(boss_sketch, distance: boss_height - thickness, join: arm)\n\nbore_spot = sketch(on: boss.top) {\n  bore_centre = point((0, 0))\n}\nbore = hole(bore_spot, diameter: boss_bore, through: true)\n\nend_spot = sketch(on: arm.top) {\n  end_centre = point((centre_distance, 0))\n}\nend_bore = hole(end_spot, diameter: end_hole, through: true)\n\nboss_rim = chamfer(edge(boss.top, boss.side(boss_circle)), distance: boss_chamfer)\n",
+   "end": "answered",
+   "answer": "The lever is modelled as one solid, and its sizes match the drawing. It lies flat on the ground with the boss on the left pointing up, and measures 120 × 30 × 18 mm overall.\n\n- **Arm:** 30 mm wide and 8 mm thick, with R15 ends.\n- **Boss:** Ø26, with its top 18 mm above the ground and a 1.5 mm × 45° chamfer on the outer rim. The Ø14 bore goes right through the boss and the arm.\n- **End hole:** Ø10 through, 90 mm from the boss centre.\n- **Slot:** 36 × 10 mm through, centred 45 mm from the boss.\n\nThe three params you named are:\n\n- **`centre_distance` (90 mm):** moves the end hole and the arm's end, and keeps the slot halfway between the two holes.\n- **`thickness` (8 mm):** changes the arm only. The top of the boss stays at `boss_height`.\n- **`boss_height` (18 mm):** is measured from the ground, so keep it more than 1.5 mm above `thickness` to leave room for the chamfer.\n\nThe other sizes, such as the width, hole diameters, slot and chamfer, are params too. I built the part only at the drawing's sizes, so I haven't tested other values.",
+   "failures": [],
+   "errors": {},
+   "builds": 1,
+   "rounds": 2,
+   "ms": 10614,
+   "usage": {
+    "input": 17951,
+    "cached": 13758,
+    "output": 1008
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 5676,
+     "tool": "write_model",
+     "input": "model(\"Lever\")\n\nparam centre_distance = 90 mm\nparam thickness = 8 mm\nparam boss_height = 18 mm   # top of the boss above the ground\nparam width = 30 mm\nparam boss_diameter = 26 mm\nparam boss_bore = 14 mm\nparam end_hole = 10 mm\nparam slot_length = 36 mm\nparam slot_width = 10 mm\nparam boss_chamfer = 1.5 mm\n\n# origin: centre of the boss, on the ground\narm_sketch = sketch(on: XY) {\n  outline = slot(center: (centre_distance / 2, 0), size: (centre_distance + width, width))\n  middle_slot = slot(center: (centre_distance / 2, 0), size: (slot_length, slot_width))\n}\narm = extrude(arm_sketch, distance: thickness)\n\nboss_sketch = sketch(on: arm.top) {\n  boss_circle = circle(center: (0, 0), diameter: boss_diameter)\n}\nboss = extrude(boss_sketch, distance: boss_height - thickness, join: arm)\n\nbore_spot = sketch(on: boss.top) {\n  bore_centre = point((0, 0))\n}\nbore = hole(bore_spot, diameter: boss_bore, through: true)\n\nend_spot = sketch(on: arm.top) {\n  end_centre = point((centre_distance, 0))\n}\nend_bore = hole(end_spot, diameter: end_hole, through: true)\n\nboss_rim = chamfer(edge(boss.top, boss.side(boss_circle)), distance: boss_chamfer)\n",
+     "ok": true,
+     "answer": "Build 1 of 14. BUILT: every step built (9 steps).\n\nBODIES\n- arm \"Arm\": 120 x 30 x 18 mm (x -15 to 105, y -15 to 15, z 0 to 18), volume 26.37 cm3 (41% of its box), 1 solid, 15 faces\n    flat faces: arm.top looks +Z at z = 8; boss.top looks +Z at z = 18; arm.side(outline_1) looks -Y at y = -15; arm.side(outline_3) looks +Y at y = 15; arm.side(middle_slot_1) looks +Y at y = -5; arm.side(middle_slot_3) looks -Y at y = 5; arm.bottom looks -Z at z = 0\n    round, diameter 26 mm along Z: (0, 0, 12.25)\n    round, diameter 30 mm along Z: (0, 0, 4) (90, 0, 4)\n    round, diameter 10 mm along Z: (58, 0, 4) (32, 0, 4) (90, 0, 4)\n    round, diameter 14 mm along Z: (0, 0, 9)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 2835 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 10107,
+     "text": "The lever is modelled as one solid, and its sizes match the drawing. It lies flat on the ground with the boss on the left pointing up, and measures 120 × 30 × 18 mm overall.\n\n- **Arm:** 30 mm wide and 8 mm thick, with R15 ends.\n- **Boss:** Ø26, with its top 18 mm above the ground and a 1.5 mm × 45° chamfer on the outer rim. The Ø14 bore goes right through the boss and the arm.\n- **End hole:** Ø10 through, 90 mm from the boss centre.\n- **Slot:** 36 × 10 mm through, centred 45 mm from the boss.\n\nThe three params you named are:\n\n- **`centre_distance` (90 mm):** moves the end hole and the arm's end, and keeps the slot halfway between the two holes.\n- **`thickness` (8 mm):** changes the arm only. The top of the boss stays at `boss_height`.\n- **`boss_height` (18 mm):** is measured from the ground, so keep it more than 1.5 mm above `thickness` to leave room for the chamfer.\n\nThe other sizes, such as the width, hole diameters, slot and chamfer, are params too. I built the part only at the drawing's sizes, so I haven't tested other values."
+    }
+   ],
+   "picture": "image-h-lever.png"
+  },
+  {
+   "taskId": "edit-1-bigger-motor",
+   "title": "Motor stand for a bigger motor",
+   "category": "edit",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "e1ab651a7678",
+   "prompt": "The open part is a stand for a NEMA 17 motor. Change it so that a NEMA 23 motor fits:\n\n- The four motor screws are 47.14 mm apart (the side of their square), and their holes are 5.2 mm in diameter.\n- The large hole for the motor's pilot is 38.4 mm in diameter.\n- The stand becomes 70 mm wide and 68 mm high, and its walls 6 mm thick.\n- The motor shaft is 37 mm above the ground.\n\nEverything else stays as it is.",
+   "drawing": null,
+   "start": "model(\"Motor stand\")\n\nparam width = 56 mm, min: 44 mm\nparam base_depth = 50 mm\nparam height = 54 mm\nparam wall = 5 mm, min: 3 mm\nparam motor_pitch = 31 mm\nparam pilot = 22.5 mm\nparam shaft_height = 31 mm\n\n# An L seen from the side: the foot lies on the bed, the plate stands at the back.\nside_view = sketch(on: YZ) {\n  outline = path((0, 0), (base_depth, 0), (base_depth, height), (base_depth - wall, height), (base_depth - wall, wall), (0, wall))\n}\nbody = extrude(side_view, distance: width, symmetric: true)\n\nmotor_face = sketch(on: body.side(outline_4)) {\n  pilot_hole = circle(center: (0, shaft_height), diameter: pilot)\n  screws = ring(circle(diameter: 3.4 mm), center: (0, shaft_height), diameter: motor_pitch * sqrt(2), count: 4, start: 45 deg)\n}\nmotor_holes = extrude(motor_face, through: true, cut: body)\n\nslot_sketch = sketch(on: XY) {\n  left = slot(center: (-width / 2 + 10 mm, 20 mm), size: (5.5 mm, 16 mm))\n  right = slot(center: (width / 2 - 10 mm, 20 mm), size: (5.5 mm, 16 mm))\n}\nslots = extrude(slot_sketch, distance: wall, cut: body)\n\ngusset_plane = plane(YZ, offset: width / 2 - 4 mm)\ngusset_side = sketch(on: gusset_plane) {\n  web = path((base_depth - wall, wall), (base_depth - wall, height - 6 mm), (12 mm, wall))\n}\ngusset = extrude(gusset_side, distance: 4 mm, join: body)\nother_gusset = mirror(gusset, plane: YZ)\n",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "70 x 50 x 68 mm",
+     "actual": "70 x 50 x 68 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "45.77 cm3",
+     "actual": "45.77 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "screws",
+     "group": "holes",
+     "label": "Four 5.2 mm screw holes on a 47.14 mm square",
+     "weight": 2,
+     "pass": true,
+     "expected": "4 of 5.2 mm along Y at (-23.57, 13.43) (23.57, 13.43) (-23.57, 60.57) (23.57, 60.57)",
+     "actual": "4 at (23.57, 13.43) (23.57, 60.57) (-23.57, 13.43) (-23.57, 60.57), 4 in place"
+    },
+    {
+     "id": "pilot",
+     "group": "holes",
+     "label": "A 38.4 mm pilot hole, 37 mm above the ground",
+     "weight": 2,
+     "pass": true,
+     "expected": "1 of 38.4 mm along Y at (0, 37)",
+     "actual": "1 at (0, 37), 1 in place"
+    },
+    {
+     "id": "gussets",
+     "group": "preserved",
+     "label": "Both gussets still there",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (33, 40, 10) (-33, 40, 10); free at (30, 40, 10) (-30, 40, 10)",
+     "actual": "as expected"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params width, height, wall, motor_pitch, pilot, shaft_height, base_depth",
+     "weight": 1,
+     "pass": true,
+     "expected": "width = 70, height = 68, wall = 6, motor_pitch = 47.14, pilot = 38.4, shaft_height = 37, base_depth = 50",
+     "actual": "all there"
+    },
+    {
+     "id": "kept",
+     "group": "preserved",
+     "label": "Steps and params that were not asked about are unchanged",
+     "weight": 3,
+     "pass": true,
+     "expected": "10 steps and params as they were",
+     "actual": "all as they were"
+    },
+    {
+     "id": "follows",
+     "group": "parametric",
+     "label": "Still follows its params",
+     "weight": 2,
+     "pass": true,
+     "expected": "with width = 80 mm, height = 74 mm, shaft_height = 40 mm: the same shape as the reference",
+     "actual": "100% shared, volume 56.14 cm3 (reference 56.14 cm3), 80 x 50 x 74 mm (reference 80 x 50 x 74 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"Motor stand\")\n\nparam width = 70 mm, min: 66 mm\nparam base_depth = 50 mm\nparam height = 68 mm\nparam wall = 6 mm, min: 3 mm\nparam motor_pitch = 47.14 mm\nparam pilot = 38.4 mm\nparam shaft_height = 37 mm\nparam screw_hole = 5.2 mm\n\n# An L seen from the side: the foot lies on the bed, the plate stands at the back.\nside_view = sketch(on: YZ) {\n  outline = path((0, 0), (base_depth, 0), (base_depth, height), (base_depth - wall, height), (base_depth - wall, wall), (0, wall))\n}\nbody = extrude(side_view, distance: width, symmetric: true)\n\nmotor_face = sketch(on: body.side(outline_4)) {\n  pilot_hole = circle(center: (0, shaft_height), diameter: pilot)\n  screws = ring(circle(diameter: screw_hole), center: (0, shaft_height), diameter: motor_pitch * sqrt(2), count: 4, start: 45 deg)\n}\nmotor_holes = extrude(motor_face, through: true, cut: body)\n\nslot_sketch = sketch(on: XY) {\n  left = slot(center: (-width / 2 + 10 mm, 20 mm), size: (5.5 mm, 16 mm))\n  right = slot(center: (width / 2 - 10 mm, 20 mm), size: (5.5 mm, 16 mm))\n}\nslots = extrude(slot_sketch, distance: wall, cut: body)\n\ngusset_plane = plane(YZ, offset: width / 2 - 4 mm)\ngusset_side = sketch(on: gusset_plane) {\n  web = path((base_depth - wall, wall), (base_depth - wall, height - 6 mm), (12 mm, wall))\n}\ngusset = extrude(gusset_side, distance: 4 mm, join: body)\nother_gusset = mirror(gusset, plane: YZ)\n",
+   "end": "answered",
+   "answer": "The stand now fits a NEMA 23 motor. It built without errors as one solid, and the measured sizes match your list:\n\n- **Motor screws:** four 5.2 mm holes, 47.14 mm apart.\n- **Pilot hole:** 38.4 mm in diameter.\n- **Stand:** 70 mm wide and 68 mm high, with the foot and the motor plate 6 mm thick.\n- **Motor shaft:** 37 mm above the ground.\n\nThese parts stayed the same or moved with the new size:\n\n- **Foot:** it is still 50 mm deep.\n- **Foot slots:** they keep their size and their 10 mm distance from the side edges, so they are now 50 mm apart instead of 36 mm. If the stand must fit existing holes in a base, check this.\n- **Side gussets:** they are still 4 mm thick, because I took \"walls\" to mean the foot and the plate. They grew taller with the stand.\n\nI made the screw hole diameter a param, `screw_hole`, and raised the lower limit of `width` from 44 to 66 mm so that a NEMA 23 body still fits between the gussets. There is 62 mm between them now, and a typical NEMA 23 body is about 57 mm wide. I did not have your motor's exact body size, so check it against that gap.\n\nIf you print the stand as it sits, the top of the pilot hole overhangs and may need some support.",
+   "failures": [],
+   "errors": {},
+   "builds": 1,
+   "rounds": 3,
+   "ms": 13486,
+   "usage": {
+    "input": 28228,
+    "cached": 21840,
+    "output": 995
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 2337,
+     "tool": "read_model",
+     "input": "{}",
+     "ok": true,
+     "answer": "PROGRAM (34 lines)\nmodel(\"Motor stand\")\n\nparam width = 56 mm, min: 44 mm\nparam base_depth = 50 mm\nparam height = 54 mm\nparam wall = 5 mm, min: 3 mm\nparam motor_pitch = 31 mm\nparam pilot = 22.5 mm\nparam shaft_height = 31 mm\n\n# An L seen from the side: the foot lies on the bed, the plate stands at the back.\nside_view = sketch(on: YZ) {\n  outline = path((0, 0), (base_depth, 0), (base_depth, height), (base_depth - wall, height), (base_depth - wall, wall), (0, wall))\n}\nbody = extrude(side_view, distance: width, symmetric: true)\n\nmotor_face = sketch(on: body.side(outline_4)) {\n  pilot_hole = circle(center: (0, shaft_height), diameter: pilot)\n  screws = ring(circle(diameter: 3.4 mm), center: (0, shaft_height), diameter: motor_pitch * sqrt(2), count: 4, start: 45 deg)\n}\nmotor_holes = extrude(motor_face, through: true, cut: body)\n\nslot_sketch = sketch(on: XY) {\n  left = slot(center: (-width / 2 + 10 mm, 20 mm), size: (5.5 mm, 16 mm))\n  right = slot(center: (width / 2 - 10 mm, 20 mm), size: (5.5 mm, 16 mm))\n}\nslots = extrude(slot_sketch, distance: wall, cut: body)\n\ngusset_plane = plane(YZ, offset: width / 2 - 4 mm)\ngusset_side = sketch(on: gusset_plane) {\n  web = path((base_depth - wall, wall), (base_depth - wall, height - 6 mm), (12 mm, wall))\n}\ngusset = extrude(gusset_side, distance: 4 mm, join: body)\nother_gusset = mirror(gusset, plane: YZ)\n\nBUILT: every step built (10 steps).\n\nBODIES\n- body \"Body\": 56 x 50 x 54 mm (x -28 to 28, y 0 to 50, z 0 to 54), volume 30.41 cm3 (20% of its box), 1 solid, 25 faces\n    flat faces: body.side(outline_1) looks -Z at z = 0; body.side(outline_6) looks -Y at y = 0; body.bottom looks -X at x = -28; body.top looks +X at x = 28; body.side(outline_2) looks +Y at y = 50; slots.side(right_1) looks -X at x = 20.75; slots.side(right_3) looks +X at x = 15.25; slots.side(left_1) looks -X at x = -15.25; slots.side(left_3) looks +X at x = -20.75; body.side(outline_5) looks +Z at z = 5; body.side(outline_3) looks +Z at z = 54; body.side(outline_4) looks -Y at y = 45; gusset.bottom looks -X at x = 24\n    round, diameter 5.5 mm along Z: (18, 25.25, 2.5) (18, 14.75, 2.5) (-18, 25.25, 2.5) (-18, 14.75, 2.5)\n    round, diameter 3.4 mm along Y: (15.5, 47.5, 15.5) (15.5, 47.5, 46.5) (-15.5, 47.5, 15.5) (-15.5, 47.5, 46.5)\n    round, diameter 22.5 mm along Y: (0, 47.5, 31)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 2637 mm2 lies flat on the bed\n- CHECK: overhangs: 144 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, 47.5, 41.1)",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 8104,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"width\",\n   \"replace\": \"param width = 70 mm, min: 66 mm\"\n  },\n  {\n   \"find\": \"height\",\n   \"replace\": \"param height = 68 mm\"\n  },\n  {\n   \"find\": \"wall\",\n   \"replace\": \"param wall = 6 mm, min: 3 mm\"\n  },\n  {\n   \"find\": \"motor_pitch\",\n   \"replace\": \"param motor_pitch = 47.14 mm\"\n  },\n  {\n   \"find\": \"pilot\",\n   \"replace\": \"param pilot = 38.4 mm\"\n  },\n  {\n   \"find\": \"shaft_height\",\n   \"replace\": \"param shaft_height = 37 mm\\nparam screw_hole = 5.2 mm\"\n  },\n  {\n   \"find\": \"circle(diameter: 3.4 mm)\",\n   \"replace\": \"circle(diameter: screw_hole)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 1 of 14. BUILT: every step built (10 steps).\n\nBODIES\n- body \"Body\": 70 x 50 x 68 mm (x -35 to 35, y 0 to 50, z 0 to 68), volume 45.77 cm3 (19% of its box), 1 solid, 25 faces\n    flat faces: body.side(outline_1) looks -Z at z = 0; body.side(outline_6) looks -Y at y = 0; body.bottom looks -X at x = -35; body.top looks +X at x = 35; body.side(outline_2) looks +Y at y = 50; slots.side(right_1) looks -X at x = 27.75; slots.side(right_3) looks +X at x = 22.25; slots.side(left_1) looks -X at x = -22.25; slots.side(left_3) looks +X at x = -27.75; body.side(outline_5) looks +Z at z = 6; body.side(outline_3) looks +Z at z = 68; body.side(outline_4) looks -Y at y = 44; gusset.bottom looks -X at x = 31\n    round, diameter 5.5 mm along Z: (25, 25.25, 3) (25, 14.75, 3) (-25, 25.25, 3) (-25, 14.75, 3)\n    round, diameter 5.2 mm along Y: (23.57, 47, 13.43) (23.57, 47, 60.57) (-23.57, 47, 13.43) (-23.57, 47, 60.57)\n    round, diameter 38.4 mm along Y: (0, 47, 37)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 3337 mm2 lies flat on the bed\n- CHECK: overhangs: 284 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, 47, 54.2)\n\nTHE PROGRAM NOW\nmodel(\"Motor stand\")\n\nparam width = 70 mm, min: 66 mm\nparam base_depth = 50 mm\nparam height = 68 mm\nparam wall = 6 mm, min: 3 mm\nparam motor_pitch = 47.14 mm\nparam pilot = 38.4 mm\nparam shaft_height = 37 mm\nparam screw_hole = 5.2 mm\n\n# An L seen from the side: the foot lies on the bed, the plate stands at the back.\nside_view = sketch(on: YZ) {\n  outline = path((0, 0), (base_depth, 0), (base_depth, height), (base_depth - wall, height), (base_depth - wall, wall), (0, wall))\n}\nbody = extrude(side_view, distance: width, symmetric: true)\n\nmotor_face = sketch(on: body.side(outline_4)) {\n  pilot_hole = circle(center: (0, shaft_height), diameter: pilot)\n  screws = ring(circle(diameter: screw_hole), center: (0, shaft_height), diameter: motor_pitch * sqrt(2), count: 4, start: 45 deg)\n}\nmotor_holes = extrude(motor_face, through: true, cut: body)\n\nslot_sketch = sketch(on: XY) {\n  left = slot(center: (-width / 2 + 10 mm, 20 mm), size: (5.5 mm, 16 mm))\n  right = slot(center: (width / 2 - 10 mm, 20 mm), size: (5.5 mm, 16 mm))\n}\nslots = extrude(slot_sketch, distance: wall, cut: body)\n\ngusset_plane = plane(YZ, offset: width / 2 - 4 mm)\ngusset_side = sketch(on: gusset_plane) {\n  web = path((base_depth - wall, wall), (base_depth - wall, height - 6 mm), (12 mm, wall))\n}\ngusset = extrude(gusset_side, distance: 4 mm, join: body)\nother_gusset = mirror(gusset, plane: YZ)\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 12956,
+     "text": "The stand now fits a NEMA 23 motor. It built without errors as one solid, and the measured sizes match your list:\n\n- **Motor screws:** four 5.2 mm holes, 47.14 mm apart.\n- **Pilot hole:** 38.4 mm in diameter.\n- **Stand:** 70 mm wide and 68 mm high, with the foot and the motor plate 6 mm thick.\n- **Motor shaft:** 37 mm above the ground.\n\nThese parts stayed the same or moved with the new size:\n\n- **Foot:** it is still 50 mm deep.\n- **Foot slots:** they keep their size and their 10 mm distance from the side edges, so they are now 50 mm apart instead of 36 mm. If the stand must fit existing holes in a base, check this.\n- **Side gussets:** they are still 4 mm thick, because I took \"walls\" to mean the foot and the plate. They grew taller with the stand.\n\nI made the screw hole diameter a param, `screw_hole`, and raised the lower limit of `width` from 44 to 66 mm so that a NEMA 23 body still fits between the gussets. There is 62 mm between them now, and a typical NEMA 23 body is about 57 mm wide. I did not have your motor's exact body size, so check it against that gap.\n\nIf you print the stand as it sits, the top of the pilot hole overhangs and may need some support."
+    }
+   ],
+   "picture": "edit-1-bigger-motor.png"
+  },
+  {
+   "taskId": "edit-2-box-features",
+   "title": "Add features to a controller box",
+   "category": "edit",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "6b4988161d00",
+   "prompt": "The open part is a box for a controller. Make these changes, and leave everything else as it is:\n\n1. Add a round hole of 12.5 mm for a cable gland through the right wall (the +X side), in the middle of the width and 15 mm above the ground.\n2. Add two mounting tabs on the ground, one in the middle of the front side and one in the middle of the back side. Each tab is 16 mm wide from left to right, reaches 12 mm out from the wall, and is 3 mm thick. Its corners are square. Each has a 4.5 mm hole straight down through it, 6 mm from the outside of the wall.\n3. The lid screws become bigger: the holes in the four posts must be 3.2 mm in diameter. Their depth stays the same.\n4. Make 7 ventilation slots instead of 5, still 8 mm apart. The group must be centred on the origin again.\n\nWhen length, width or wall changes, the new features must stay in their places on the walls.",
+   "drawing": null,
+   "start": "model(\"Controller box\")\n\nparam length = 96 mm\nparam width = 64 mm\nparam height = 28 mm\nparam wall = 2.4 mm\nparam post_inset = 8 mm\n\nfootprint = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: 5 mm)\n}\nbox = extrude(footprint, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\n# Posts in the corners take the lid screws.\npost_sketch = sketch(on: XY) {\n  posts = grid(circle(diameter: 7 mm), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\nposts = extrude(post_sketch, distance: height - 3 mm, join: box)\npost_marks = sketch(on: posts.top) {\n  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\npost_holes = hole(post_marks, diameter: 2.5 mm, depth: 12 mm)\n\n# The cable comes in on the left.\ncable_sketch = sketch(on: box.side(outline_left)) {\n  opening = slot(center: (0, height / 2), size: (12 mm, 6 mm))\n}\ncable = extrude(cable_sketch, distance: wall + 0.5 mm, cut: box)\n\nvent_sketch = sketch(on: XY) {\n  vent = slot(center: (-16 mm, 0), size: (3 mm, 30 mm))\n}\nvent = extrude(vent_sketch, distance: wall, cut: box)\nvents = linear_pattern(vent, along: X, count: 5, spacing: 8 mm)\n",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "96 x 88 x 28 mm",
+     "actual": "96 x 88 x 28 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "35.59 cm3",
+     "actual": "35.59 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "gland",
+     "group": "holes",
+     "label": "A 12.5 mm hole in the right wall",
+     "weight": 2,
+     "pass": true,
+     "expected": "1 of 12.5 mm along X at (0, 15), between X 44 and 49",
+     "actual": "1 at (0, 15), 1 in place"
+    },
+    {
+     "id": "gland-side",
+     "group": "holes",
+     "label": "The gland hole is on the right only",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (-46.8, 5, 19); free at (46.8, 0, 15) (46.8, 5.5, 15)",
+     "actual": "as expected"
+    },
+    {
+     "id": "tabs",
+     "group": "shape",
+     "label": "Two tabs 16 x 12 x 3 mm",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (7.6, -43.6, 2.6) (-7.6, -43.6, 2.6) (7.6, 43.6, 2.6) (-7.6, 43.6, 0.4); free at (8.4, -40, 1.5) (0, -43, 3.4) (-8.4, 40, 1.5) (0, 43, 3.4)",
+     "actual": "as expected"
+    },
+    {
+     "id": "tab-holes",
+     "group": "holes",
+     "label": "A 4.5 mm hole in each tab",
+     "weight": 2,
+     "pass": true,
+     "expected": "2 of 4.5 mm along Z at (0, -38) (0, 38)",
+     "actual": "2 at (0, -38) (0, 38), 2 in place"
+    },
+    {
+     "id": "post-holes",
+     "group": "holes",
+     "label": "Four 3.2 mm holes in the posts",
+     "weight": 2,
+     "pass": true,
+     "expected": "4 of 3.2 mm along Z at (-40, -24) (40, -24) (-40, 24) (40, 24)",
+     "actual": "4 at (-40, -24) (40, -24) (-40, 24) (40, 24), 4 in place"
+    },
+    {
+     "id": "post-depth",
+     "group": "preserved",
+     "label": "The post holes are still 12 mm deep",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (40, 24, 12.6); free at (40, 24, 13.4)",
+     "actual": "as expected"
+    },
+    {
+     "id": "vents",
+     "group": "shape",
+     "label": "Seven slots, centred",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (-20, 0, 1.2) (20, 0, 1.2) (-28, 0, 1.2) (32, 0, 1.2); free at (-24, 0, 1.2) (-16, 0, 1.2) (-8, 0, 1.2) (0, 0, 1.2) (8, 0, 1.2) (16, 0, 1.2) (24, 0, 1.2)",
+     "actual": "as expected"
+    },
+    {
+     "id": "cable",
+     "group": "preserved",
+     "label": "The cable slot on the left is still there",
+     "weight": 1,
+     "pass": true,
+     "expected": "free at (-46.8, 0, 14) (-46.8, 5.5, 14)",
+     "actual": "as expected"
+    },
+    {
+     "id": "kept",
+     "group": "preserved",
+     "label": "Steps and params that were not asked about are unchanged",
+     "weight": 3,
+     "pass": true,
+     "expected": "13 steps and params as they were",
+     "actual": "all as they were"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows",
+     "group": "parametric",
+     "label": "The new features follow length, width and wall",
+     "weight": 2,
+     "pass": true,
+     "expected": "with length = 120 mm, width = 80 mm, wall = 3.2 mm: the same shape as the reference",
+     "actual": "100% shared, volume 62.37 cm3 (reference 62.37 cm3), 120 x 104 x 28 mm (reference 120 x 104 x 28 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"Controller box\")\n\nparam length = 96 mm\nparam width = 64 mm\nparam height = 28 mm\nparam wall = 2.4 mm\nparam post_inset = 8 mm\nparam lid_screw_hole = 3.2 mm\nparam gland_diameter = 12.5 mm\nparam gland_height = 15 mm\nparam tab_width = 16 mm\nparam tab_reach = 12 mm\nparam tab_thickness = 3 mm\nparam tab_hole = 4.5 mm\nparam tab_hole_offset = 6 mm\nparam vent_count = 7\nparam vent_spacing = 8 mm\n\nfootprint = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: 5 mm)\n}\nbox = extrude(footprint, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\n# Posts in the corners take the lid screws.\npost_sketch = sketch(on: XY) {\n  posts = grid(circle(diameter: 7 mm), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\nposts = extrude(post_sketch, distance: height - 3 mm, join: box)\npost_marks = sketch(on: posts.top) {\n  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\npost_holes = hole(post_marks, diameter: lid_screw_hole, depth: 12 mm)\n\n# The cable comes in on the left.\ncable_sketch = sketch(on: box.side(outline_left)) {\n  opening = slot(center: (0, height / 2), size: (12 mm, 6 mm))\n}\ncable = extrude(cable_sketch, distance: wall + 0.5 mm, cut: box)\n\nvent_sketch = sketch(on: XY) {\n  vent = slot(center: (-(vent_count - 1) * vent_spacing / 2, 0), size: (3 mm, 30 mm))\n}\nvent = extrude(vent_sketch, distance: wall, cut: box)\nvents = linear_pattern(vent, along: X, count: vent_count, spacing: vent_spacing)\n\n# A cable gland sits in the right wall.\ngland_sketch = sketch(on: box.side(outline_right)) {\n  gland = circle(center: (0, gland_height), diameter: gland_diameter)\n}\ngland_cut = extrude(gland_sketch, distance: wall + 0.5 mm, cut: box)\n\n# Mounting tabs, run into the wall by half its thickness.\ntab_sketch = sketch(on: XY) {\n  front_tab = rect(center: (0, -(width / 2 + tab_reach / 2 - wall / 4)), size: (tab_width, tab_reach + wall / 2))\n  back_tab = rect(center: (0, width / 2 + tab_reach / 2 - wall / 4), size: (tab_width, tab_reach + wall / 2))\n}\ntabs = extrude(tab_sketch, distance: tab_thickness, join: box)\ntab_marks = sketch(on: tabs.top) {\n  front_mark = point((0, -(width / 2 + tab_hole_offset)))\n  back_mark = point((0, width / 2 + tab_hole_offset))\n}\ntab_holes = hole(tab_marks, diameter: tab_hole, through: true)\n",
+   "end": "answered",
+   "answer": "All four changes are in the controller box, and it builds without errors as one solid. With the tabs, it now measures 96 x 88 x 28 mm; the box itself is still 96 x 64 x 28 mm.\n\n1. **Cable gland:** there is a 12.5 mm round hole through the right wall, in the middle of the width and 15 mm above the ground.\n2. **Mounting tabs:** the front and back tabs are each 16 mm wide, 12 mm out from the wall and 3 mm thick, with square corners. Each has a 4.5 mm through hole 6 mm from the outside of the wall.\n3. **Lid screws:** the four post holes are now 3.2 mm in diameter and still 12 mm deep.\n4. **Ventilation:** there are 7 slots, 8 mm apart and centred on the origin. They re-centre by themselves if you change the count or spacing.\n\nThe new features are positioned from `length`, `width` and `wall`, so they should follow the walls when those change. I did not rebuild the box at other sizes to test this. The new sizes are params at the top, such as `gland_diameter`, `tab_reach`, `lid_screw_hole` and `vent_count`.\n\n- **Post walls:** with the larger screw holes, about 1.9 mm of material is left around each hole in the 7 mm posts.\n- **Printing:** the top of the gland hole is a small overhang, like the existing cable slot, and may need a little support.",
+   "failures": [],
+   "errors": {},
+   "builds": 1,
+   "rounds": 3,
+   "ms": 18726,
+   "usage": {
+    "input": 30536,
+    "cached": 22284,
+    "output": 1677
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 2569,
+     "tool": "read_model",
+     "input": "{}",
+     "ok": true,
+     "answer": "PROGRAM (35 lines)\nmodel(\"Controller box\")\n\nparam length = 96 mm\nparam width = 64 mm\nparam height = 28 mm\nparam wall = 2.4 mm\nparam post_inset = 8 mm\n\nfootprint = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: 5 mm)\n}\nbox = extrude(footprint, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\n# Posts in the corners take the lid screws.\npost_sketch = sketch(on: XY) {\n  posts = grid(circle(diameter: 7 mm), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\nposts = extrude(post_sketch, distance: height - 3 mm, join: box)\npost_marks = sketch(on: posts.top) {\n  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\npost_holes = hole(post_marks, diameter: 2.5 mm, depth: 12 mm)\n\n# The cable comes in on the left.\ncable_sketch = sketch(on: box.side(outline_left)) {\n  opening = slot(center: (0, height / 2), size: (12 mm, 6 mm))\n}\ncable = extrude(cable_sketch, distance: wall + 0.5 mm, cut: box)\n\nvent_sketch = sketch(on: XY) {\n  vent = slot(center: (-16 mm, 0), size: (3 mm, 30 mm))\n}\nvent = extrude(vent_sketch, distance: wall, cut: box)\nvents = linear_pattern(vent, along: X, count: 5, spacing: 8 mm)\n\nBUILT: every step built (12 steps).\n\nBODIES\n- box \"Box\": 96 x 64 x 28 mm (x -48 to 48, y -32 to 32, z 0 to 28), volume 35.4 cm3 (21% of its box), 1 solid, 59 faces\n    flat faces: box.side(outline_bottom) looks -Y at y = -32; box.bottom looks -Z at z = 0; box.top looks +Z at z = 28; box.side(outline_left) looks -X at x = -48; box.side(outline_right) looks +X at x = 48; box.side(outline_top) looks +Y at y = 32; vent.side(vent_1) looks -X at x = -14.5; vent.side(vent_3) looks +X at x = -17.5; cable.side(opening_3) looks -Z at z = 17; cable.side(opening_1) looks +Z at z = 11; posts.top looks +Z at z = 25; posts.top looks +Z at z = 25; posts.top looks +Z at z = 25; posts.top looks +Z at z = 25\n    round, diameter 10 mm along Z: (-43, -27, 14) (43, -27, 14) (-43, 27, 14) (43, 27, 14)\n    round, diameter 3 mm along Z: (-16, -13.5, 1.2) (-16, 13.5, 1.2) (-8, -13.5, 1.2) (-8, 13.5, 1.2) (0, -13.5, 1.2) (0, 13.5, 1.2) (8, -13.5, 1.2) (8, 13.5, 1.2) and 2 more\n    round, diameter 5.2 mm along Z: (-43, -27, 15.2) (-43, 27, 15.2) (43, 27, 15.2) (43, -27, 15.2)\n    round, diameter 6 mm along X: (-46.8, 3, 14) (-46.8, -3, 14)\n    round, diameter 7 mm along Z: (-40, -24, 13.7) (40, -24, 13.7) (-40, 24, 13.7) (40, 24, 13.7)\n    round, diameter 2.5 mm along Z: (-40, -24, 19) (40, -24, 19) (-40, 24, 19) (40, 24, 19)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 5682 mm2 lies flat on the bed\n- CHECK: overhangs: 25 mm2 overhangs more than 45 degrees and may need support; the largest is near (-46.8, 0, 17)",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 13544,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"param post_inset = 8 mm\",\n   \"replace\": \"param post_inset = 8 mm\\nparam lid_screw_hole = 3.2 mm\\nparam gland_diameter = 12.5 mm\\nparam gland_height = 15 mm\\nparam tab_width = 16 mm\\nparam tab_reach = 12 mm\\nparam tab_thickness = 3 mm\\nparam tab_hole = 4.5 mm\\nparam tab_hole_offset = 6 mm\\nparam vent_count = 7\\nparam vent_spacing = 8 mm\"\n  },\n  {\n   \"find\": \"diameter: 2.5 mm\",\n   \"replace\": \"diameter: lid_screw_hole\"\n  },\n  {\n   \"find\": \"center: (-16 mm, 0)\",\n   \"replace\": \"center: (-(vent_count - 1) * vent_spacing / 2, 0)\"\n  },\n  {\n   \"find\": \"vents\",\n   \"replace\": \"vents = linear_pattern(vent, along: X, count: vent_count, spacing: vent_spacing)\\n\\n# A cable gland sits in the right wall.\\ngland_sketch = sketch(on: box.side(outline_right)) {\\n  gland = circle(center: (0, gland_height), diameter: gland_diameter)\\n}\\ngland_cut = extrude(gland_sketch, distance: wall + 0.5 mm, cut: box)\\n\\n# Mounting tabs, run into the wall by half its thickness.\\ntab_sketch = sketch(on: XY) {\\n  front_tab = rect(center: (0, -(width / 2 + tab_reach / 2 - wall / 4)), size: (tab_width, tab_reach + wall / 2))\\n  back_tab = rect(center: (0, width / 2 + tab_reach / 2 - wall / 4), size: (tab_width, tab_reach + wall / 2))\\n}\\ntabs = extrude(tab_sketch, distance: tab_thickness, join: box)\\ntab_marks = sketch(on: tabs.top) {\\n  front_mark = point((0, -(width / 2 + tab_hole_offset)))\\n  back_mark = point((0, width / 2 + tab_hole_offset))\\n}\\ntab_holes = hole(tab_marks, diameter: tab_hole, through: true)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 1 of 14. BUILT: every step built (18 steps).\n\nBODIES\n- box \"Box\": 96 x 88 x 28 mm (x -48 to 48, y -44 to 44, z 0 to 28), volume 35.59 cm3 (15% of its box), 1 solid, 78 faces\n    flat faces: box.side(outline_bottom) looks -Y at y = -32; box.bottom looks -Z at z = 0; tabs.side(front_tab_left) looks -X at x = -8; tabs.top looks +Z at z = 3; tabs.side(front_tab_right) looks +X at x = 8; box.top looks +Z at z = 28; box.side(outline_left) looks -X at x = -48; box.side(outline_top) looks +Y at y = 32; tabs.side(front_tab_bottom) looks -Y at y = -44; tabs.side(back_tab_left) looks -X at x = -8; tabs.side(back_tab_top) looks +Y at y = 44; tabs.side(back_tab_right) looks +X at x = 8; box.side(outline_right) looks +X at x = 48; vent.side(vent_1) looks -X at x = -22.5; vent.side(vent_3) looks +X at x = -25.5; cable.side(opening_3) looks -Z at z = 17 and 6 more\n    round, diameter 10 mm along Z: (43, -27, 14) (-43, -27, 14) (-43, 27, 14) (43, 27, 14)\n    round, diameter 3 mm along Z: (-24, -13.5, 1.2) (-24, 13.5, 1.2) (-16, -13.5, 1.2) (-16, 13.5, 1.2) (-8, -13.5, 1.2) (-8, 13.5, 1.2) (0, -13.5, 1.2) (0, 13.5, 1.2) and 6 more\n    round, diameter 4.5 mm along Z: (0, -38, 1.5) (0, 38, 1.5)\n    round, diameter 5.2 mm along Z: (-43, -27, 15.2) (-43, 27, 15.2) (43, 27, 15.2) (43, -27, 15.2)\n    round, diameter 6 mm along X: (-46.8, 3, 14) (-46.8, -3, 14)\n    round, diameter 12.5 mm along X: (46.8, 0, 15)\n    round, diameter 7 mm along Z: (-40, -24, 13.7) (40, -24, 13.7) (-40, 24, 13.7) (40, 24, 13.7)\n    round, diameter 3.2 mm along Z: (-40, -24, 19) (40, -24, 19) (-40, 24, 19) (40, 24, 19)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 5858 mm2 lies flat on the bed\n- CHECK: overhangs: 47 mm2 overhangs more than 45 degrees and may need support; the largest is near (46.8, 0, 20.7)\n\nTHE PROGRAM NOW\nmodel(\"Controller box\")\n\nparam length = 96 mm\nparam width = 64 mm\nparam height = 28 mm\nparam wall = 2.4 mm\nparam post_inset = 8 mm\nparam lid_screw_hole = 3.2 mm\nparam gland_diameter = 12.5 mm\nparam gland_height = 15 mm\nparam tab_width = 16 mm\nparam tab_reach = 12 mm\nparam tab_thickness = 3 mm\nparam tab_hole = 4.5 mm\nparam tab_hole_offset = 6 mm\nparam vent_count = 7\nparam vent_spacing = 8 mm\n\nfootprint = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: 5 mm)\n}\nbox = extrude(footprint, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\n# Posts in the corners take the lid screws.\npost_sketch = sketch(on: XY) {\n  posts = grid(circle(diameter: 7 mm), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\nposts = extrude(post_sketch, distance: height - 3 mm, join: box)\npost_marks = sketch(on: posts.top) {\n  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\npost_holes = hole(post_marks, diameter: lid_screw_hole, depth: 12 mm)\n\n# The cable comes in on the left.\ncable_sketch = sketch(on: box.side(outline_left)) {\n  opening = slot(center: (0, height / 2), size: (12 mm, 6 mm))\n}\ncable = extrude(cable_sketch, distance: wall + 0.5 mm, cut: box)\n\nvent_sketch = sketch(on: XY) {\n  vent = slot(center: (-(vent_count - 1) * vent_spacing / 2, 0), size: (3 mm, 30 mm))\n}\nvent = extrude(vent_sketch, distance: wall, cut: box)\nvents = linear_pattern(vent, along: X, count: vent_count, spacing: vent_spacing)\n\n# A cable gland sits in the right wall.\ngland_sketch = sketch(on: box.side(outline_right)) {\n  gland = circle(center: (0, gland_height), diameter: gland_diameter)\n}\ngland_cut = extrude(gland_sketch, distance: wall + 0.5 mm, cut: box)\n\n# Mounting tabs, run into the wall by half its thickness.\ntab_sketch = sketch(on: XY) {\n  front_tab = rect(center: (0, -(width / 2 + tab_reach / 2 - wall / 4)), size: (tab_width, tab_reach + wall / 2))\n  back_tab = rect(center: (0, width / 2 + tab_reach / 2 - wall / 4), size: (tab_width, tab_reach + wall / 2))\n}\ntabs = extrude(tab_sketch, distance: tab_thickness, join: box)\ntab_marks = sketch(on: tabs.top) {\n  front_mark = point((0, -(width / 2 + tab_hole_offset)))\n  back_mark = point((0, width / 2 + tab_hole_offset))\n}\ntab_holes = hole(tab_marks, diameter: tab_hole, through: true)\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 18373,
+     "text": "All four changes are in the controller box, and it builds without errors as one solid. With the tabs, it now measures 96 x 88 x 28 mm; the box itself is still 96 x 64 x 28 mm.\n\n1. **Cable gland:** there is a 12.5 mm round hole through the right wall, in the middle of the width and 15 mm above the ground.\n2. **Mounting tabs:** the front and back tabs are each 16 mm wide, 12 mm out from the wall and 3 mm thick, with square corners. Each has a 4.5 mm through hole 6 mm from the outside of the wall.\n3. **Lid screws:** the four post holes are now 3.2 mm in diameter and still 12 mm deep.\n4. **Ventilation:** there are 7 slots, 8 mm apart and centred on the origin. They re-centre by themselves if you change the count or spacing.\n\nThe new features are positioned from `length`, `width` and `wall`, so they should follow the walls when those change. I did not rebuild the box at other sizes to test this. The new sizes are params at the top, such as `gland_diameter`, `tab_reach`, `lid_screw_hole` and `vent_count`.\n\n- **Post walls:** with the larger screw holes, about 1.9 mm of material is left around each hole in the 7 mm posts.\n- **Printing:** the top of the gland hole is a small overhang, like the existing cable slot, and may need a little support."
+    }
+   ],
+   "picture": "edit-2-box-features.png"
+  },
+  {
+   "taskId": "edit-3-valve-body",
+   "title": "Rework a valve body",
+   "category": "edit",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "6cef4f52fbce",
+   "prompt": "The open part is a valve body with a square base, a round tower and one side port. Rework it, and keep everything that is not named here, with the same step names:\n\n1. The square base becomes a round flange with a diameter of 104 mm. It keeps its thickness. Replace the param base_size with a param flange_diameter.\n2. The four bolt holes in the corners go. Instead, six 9 mm holes go straight through the flange, evenly spaced on a bolt circle of 86 mm. The first one is on the +X axis. Make a param bolt_circle for the 86 mm.\n3. The side port moves up, so that its axis is 42 mm above the ground, and its bore becomes 18 mm. The wall around the bore stays 5 mm.\n4. Add a second port exactly like it on the opposite side (-X), so that both ports open into the main bore.\n5. Take away the chamfer on the rim of the tower.\n\nThe groove in the top, the tower and the main bore stay as they are.",
+   "drawing": null,
+   "start": "model(\"Valve body\")\n\nparam base_size = 80 mm\nparam base_thickness = 10 mm\nparam tower_diameter = 50 mm\nparam tower_height = 60 mm\nparam bore = 30 mm\nparam port_height = 38 mm\nparam port_bore = 16 mm\nparam port_reach = 42 mm\n\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (base_size, base_size), corner_radius: 8 mm)\n}\nbase = extrude(base_sketch, distance: base_thickness)\n\ntower_sketch = sketch(on: base.top) {\n  wall = circle(center: (0, 0), diameter: tower_diameter)\n}\ntower = extrude(tower_sketch, distance: tower_height - base_thickness, join: base)\nrim = chamfer(edge(tower.top, tower.side(wall)), distance: 1.5 mm)\n\n# The side port comes out on the right.\nport_sketch = sketch(on: YZ) {\n  outside = circle(center: (0, port_height), diameter: port_bore + 10 mm)\n}\nport = extrude(port_sketch, distance: port_reach, join: base)\n\nbore_mark = sketch(on: tower.top) {\n  middle = point((0, 0))\n}\nmain_bore = hole(bore_mark, diameter: bore, through: true)\nport_bore_sketch = sketch(on: YZ) {\n  inside = circle(center: (0, port_height), diameter: port_bore)\n}\nport_hole = extrude(port_bore_sketch, distance: port_reach, cut: base)\n\ngroove_sketch = sketch(on: tower.top) {\n  outer = circle(center: (0, 0), diameter: 42 mm)\n  inner = circle(center: (0, 0), diameter: 37 mm)\n}\ngroove = extrude(groove_sketch, distance: 2 mm, cut: base)\n\nbolt_marks = sketch(on: base.top) {\n  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (base_size - 18 mm, base_size - 18 mm))\n}\nbolts = hole(bolt_marks, diameter: 9 mm, through: true)\n",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "104 x 104 x 60 mm",
+     "actual": "104 x 104 x 60 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "144.37 cm3",
+     "actual": "144.37 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "bolts",
+     "group": "holes",
+     "label": "Six 9 mm holes on an 86 mm circle, the first on +X",
+     "weight": 2,
+     "pass": true,
+     "expected": "6 of 9 mm along Z at (43, 0) (21.5, 37.24) (-21.5, 37.24) (-43, 0) (-21.5, -37.24) (21.5, -37.24)",
+     "actual": "6 at (-21.5, -37.24) (21.5, -37.24) (-43, 0) (-21.5, 37.24) (43, 0) (21.5, 37.24), 6 in place"
+    },
+    {
+     "id": "ports",
+     "group": "shape",
+     "label": "Two ports, both open into the bore",
+     "weight": 3,
+     "pass": true,
+     "expected": "material at (41, 13.6, 42) (-41, 13.6, 42) (41, 0, 55.6) (-41, 0, 28.4); free at (20, 0, 42) (41, 0, 42) (-20, 0, 42) (-41, 0, 42) (-30, 8.6, 42) (30, 0, 50.6)",
+     "actual": "as expected"
+    },
+    {
+     "id": "rim",
+     "group": "shape",
+     "label": "A sharp rim on the tower",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (0, 24.6, 59.6) (-24.6, 0, 59.6)",
+     "actual": "as expected"
+    },
+    {
+     "id": "no-chamfer",
+     "group": "structure",
+     "label": "The chamfer step is gone",
+     "weight": 1,
+     "pass": true,
+     "expected": "no chamfer step",
+     "actual": "gone"
+    },
+    {
+     "id": "groove",
+     "group": "preserved",
+     "label": "The groove is still there",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (0, 20, 57.6) (0, 17, 59) (0, 22, 59); free at (0, 20, 58.4) (0, 14, 30)",
+     "actual": "as expected"
+    },
+    {
+     "id": "repeat",
+     "group": "structure",
+     "label": "The bolt holes are one repeat",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of ring, circular_pattern",
+     "actual": "1"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params flange_diameter, bolt_circle, port_height, port_bore, base_thickness, tower_diameter, tower_height, bore",
+     "weight": 1,
+     "pass": true,
+     "expected": "flange_diameter = 104, bolt_circle = 86, port_height = 42, port_bore = 18, base_thickness = 10, tower_diameter = 50, tower_height = 60, bore = 30",
+     "actual": "all there"
+    },
+    {
+     "id": "kept",
+     "group": "preserved",
+     "label": "Steps and params that were not asked about are unchanged",
+     "weight": 3,
+     "pass": true,
+     "expected": "11 steps and params as they were",
+     "actual": "all as they were"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows-ports",
+     "group": "parametric",
+     "label": "Both ports follow port_height and port_bore",
+     "weight": 2,
+     "pass": true,
+     "expected": "with port_height = 36 mm, port_bore = 14 mm: the same shape as the reference",
+     "actual": "100% shared, volume 143.89 cm3 (reference 143.89 cm3), 104 x 104 x 60 mm (reference 104 x 104 x 60 mm)"
+    },
+    {
+     "id": "follows-flange",
+     "group": "parametric",
+     "label": "Follows flange_diameter and bolt_circle",
+     "weight": 2,
+     "pass": true,
+     "expected": "with flange_diameter = 120 mm, bolt_circle = 100 mm: the same shape as the reference",
+     "actual": "100% shared, volume 172.52 cm3 (reference 172.52 cm3), 120 x 120 x 60 mm (reference 120 x 120 x 60 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"Valve body\")\n\nparam flange_diameter = 104 mm\nparam bolt_circle = 86 mm\nparam base_thickness = 10 mm\nparam tower_diameter = 50 mm\nparam tower_height = 60 mm\nparam bore = 30 mm\nparam port_height = 42 mm\nparam port_bore = 18 mm\nparam port_reach = 42 mm\n\nbase_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: flange_diameter)\n}\nbase = extrude(base_sketch, distance: base_thickness)\n\ntower_sketch = sketch(on: base.top) {\n  wall = circle(center: (0, 0), diameter: tower_diameter)\n}\ntower = extrude(tower_sketch, distance: tower_height - base_thickness, join: base)\n\n\n# Two equal side ports, right and left.\nport_sketch = sketch(on: YZ) {\n  outside = circle(center: (0, port_height), diameter: port_bore + 10 mm)\n}\nport = extrude(port_sketch, distance: port_reach, join: base)\nport_left = extrude(port_sketch, distance: port_reach, flip: true, join: base)\n\nbore_mark = sketch(on: tower.top) {\n  middle = point((0, 0))\n}\nmain_bore = hole(bore_mark, diameter: bore, through: true)\nport_bore_sketch = sketch(on: YZ) {\n  inside = circle(center: (0, port_height), diameter: port_bore)\n}\nport_hole = extrude(port_bore_sketch, distance: port_reach, cut: base)\nport_hole_left = extrude(port_bore_sketch, distance: port_reach, flip: true, cut: base)\n\ngroove_sketch = sketch(on: tower.top) {\n  outer = circle(center: (0, 0), diameter: 42 mm)\n  inner = circle(center: (0, 0), diameter: 37 mm)\n}\ngroove = extrude(groove_sketch, distance: 2 mm, cut: base)\n\nbolt_marks = sketch(on: base.top) {\n  marks = ring(point(), center: (0, 0), diameter: bolt_circle, count: 6, start: 0)\n}\nbolts = hole(bolt_marks, diameter: 9 mm, through: true)\n",
+   "end": "answered",
+   "answer": "The valve body is reworked and builds without errors as one solid, 104 × 104 × 60 mm overall.\n\n- **Flange:** it is now round, 104 mm in diameter and still 10 mm thick. `flange_diameter` replaces `base_size`.\n- **Bolt holes:** six 9 mm through holes sit evenly on an 86 mm circle, with the first on the +X axis. The circle is set by the new param `bolt_circle`.\n- **Ports:** the port axis is at 42 mm, with an 18 mm bore and a 28 mm outside, so the wall is still 5 mm. An identical port now sits on the -X side, and the section view shows both opening into the main bore. The new steps are `port_left` and `port_hole_left`. Both ports use the same sketches, so `port_height`, `port_bore` and `port_reach` change them together.\n- **Tower rim:** the chamfer is gone.\n\nThe tower, main bore and groove are unchanged, and all the other steps keep their names.\n\n**Check before you make it:**\n- **Bolt access:** the two bolt holes on the X axis are partly under the ports. The ports reach out to 42 mm and those holes are centred at 43 mm. There is 18 mm of height between the flange and the port, so a bolt or tool can't come straight down from above. Turning the bolt pattern by 30° would clear them, but I kept the first hole on +X as you asked.\n- **Thin spot at the groove:** only 2 mm of material is left between the groove floor and the top of the ports' outside.\n- **Printing:** the undersides of the ports overhang and may need support.",
+   "failures": [],
+   "errors": {},
+   "builds": 1,
+   "rounds": 3,
+   "ms": 18182,
+   "usage": {
+    "input": 30510,
+    "cached": 22207,
+    "output": 1429
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 2493,
+     "tool": "read_model",
+     "input": "{}",
+     "ok": true,
+     "answer": "PROGRAM (47 lines)\nmodel(\"Valve body\")\n\nparam base_size = 80 mm\nparam base_thickness = 10 mm\nparam tower_diameter = 50 mm\nparam tower_height = 60 mm\nparam bore = 30 mm\nparam port_height = 38 mm\nparam port_bore = 16 mm\nparam port_reach = 42 mm\n\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (base_size, base_size), corner_radius: 8 mm)\n}\nbase = extrude(base_sketch, distance: base_thickness)\n\ntower_sketch = sketch(on: base.top) {\n  wall = circle(center: (0, 0), diameter: tower_diameter)\n}\ntower = extrude(tower_sketch, distance: tower_height - base_thickness, join: base)\nrim = chamfer(edge(tower.top, tower.side(wall)), distance: 1.5 mm)\n\n# The side port comes out on the right.\nport_sketch = sketch(on: YZ) {\n  outside = circle(center: (0, port_height), diameter: port_bore + 10 mm)\n}\nport = extrude(port_sketch, distance: port_reach, join: base)\n\nbore_mark = sketch(on: tower.top) {\n  middle = point((0, 0))\n}\nmain_bore = hole(bore_mark, diameter: bore, through: true)\nport_bore_sketch = sketch(on: YZ) {\n  inside = circle(center: (0, port_height), diameter: port_bore)\n}\nport_hole = extrude(port_bore_sketch, distance: port_reach, cut: base)\n\ngroove_sketch = sketch(on: tower.top) {\n  outer = circle(center: (0, 0), diameter: 42 mm)\n  inner = circle(center: (0, 0), diameter: 37 mm)\n}\ngroove = extrude(groove_sketch, distance: 2 mm, cut: base)\n\nbolt_marks = sketch(on: base.top) {\n  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (base_size - 18 mm, base_size - 18 mm))\n}\nbolts = hole(bolt_marks, diameter: 9 mm, through: true)\n\nBUILT: every step built (15 steps).\n\nBODIES\n- base \"Base\": 82 x 80 x 60 mm (x -40 to 42, y -40 to 40, z 0 to 60), volume 119.83 cm3 (30% of its box), 1 solid, 25 faces\n    flat faces: base.top looks +Z at z = 10; port.top looks +X at x = 42; base.side(outline_bottom) looks -Y at y = -40; base.side(outline_left) looks -X at x = -40; base.side(outline_right) looks +X at x = 40; base.side(outline_top) looks +Y at y = 40; tower.top~1 looks +Z at z = 60; base.bottom looks -Z at z = 0; groove.bottom looks +Z at z = 58; tower.top~0 looks +Z at z = 60\n    round, diameter 50 mm along Z: (0, 0, 33.96)\n    round, diameter 26 mm along X: (32.56, 0, 38)\n    round, diameter 16 mm along Z: (-32, -32, 5) (32, -32, 5) (-32, 32, 5) (32, 32, 5)\n    round, diameter 9 mm along Z: (-31, -31, 5) (31, -31, 5) (-31, 31, 5) (31, 31, 5)\n    round, diameter 16 mm along X: (27.92, 0, 38)\n    round, diameter 42 mm along Z: (0, 0, 59)\n    round, diameter 30 mm along Z: (0, 0, 29.69)\n    round, diameter 37 mm along Z: (0, 0, 59)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 5386 mm2 lies flat on the bed\n- CHECK: overhangs: 692 mm2 overhangs more than 45 degrees and may need support; the largest is near (33.2, -0.1, 26.4)",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 11221,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"base_size\",\n   \"replace\": \"param flange_diameter = 104 mm\\nparam bolt_circle = 86 mm\"\n  },\n  {\n   \"find\": \"port_height\",\n   \"replace\": \"param port_height = 42 mm\"\n  },\n  {\n   \"find\": \"port_bore\",\n   \"replace\": \"param port_bore = 18 mm\"\n  },\n  {\n   \"find\": \"base_sketch\",\n   \"replace\": \"base_sketch = sketch(on: XY) {\\n  outline = circle(center: (0, 0), diameter: flange_diameter)\\n}\"\n  },\n  {\n   \"find\": \"rim\",\n   \"replace\": \"\"\n  },\n  {\n   \"find\": \"# The side port comes out on the right.\",\n   \"replace\": \"# Two equal side ports, right and left.\"\n  },\n  {\n   \"find\": \"port\",\n   \"replace\": \"port = extrude(port_sketch, distance: port_reach, join: base)\\nport_left = extrude(port_sketch, distance: port_reach, flip: true, join: base)\"\n  },\n  {\n   \"find\": \"port_hole\",\n   \"replace\": \"port_hole = extrude(port_bore_sketch, distance: port_reach, cut: base)\\nport_hole_left = extrude(port_bore_sketch, distance: port_reach, flip: true, cut: base)\"\n  },\n  {\n   \"find\": \"bolt_marks\",\n   \"replace\": \"bolt_marks = sketch(on: base.top) {\\n  marks = ring(point(), center: (0, 0), diameter: bolt_circle, count: 6, start: 0)\\n}\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 1 of 14. BUILT: every step built (16 steps).\n\nBODIES\n- base \"Base\": 104 x 104 x 60 mm (x -52 to 52, y -52 to 52, z 0 to 60), volume 144.37 cm3 (22% of its box), 1 solid, 22 faces\n    flat faces: base.bottom looks -Z at z = 0; base.top looks +Z at z = 10; tower.top~1 looks +Z at z = 60; tower.top~0 looks +Z at z = 60; port.top looks +X at x = 42; port_left.bottom looks -X at x = -42; groove.bottom looks +Z at z = 58\n    round, diameter 104 mm along Z: (0, 0, 5)\n    round, diameter 9 mm along Z: (-21.5, -37.24, 5) (21.5, -37.24, 5) (-43, 0, 5) (-21.5, 37.24, 5) (43, 0, 5) (21.5, 37.24, 5)\n    round, diameter 30 mm along Z: (0, 0, 28.74)\n    round, diameter 50 mm along Z: (0, 0, 33.63)\n    round, diameter 18 mm along X: (27.75, 0, 42) (-27.75, 0, 42)\n    round, diameter 28 mm along X: (32.39, 0, 42) (-32.39, 0, 42)\n    round, diameter 37 mm along Z: (0, 0, 59)\n    round, diameter 42 mm along Z: (0, 0, 59)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 7398 mm2 lies flat on the bed\n- CHECK: overhangs: 1538 mm2 overhangs more than 45 degrees and may need support; the largest is near (33.2, 0, 29.5)\n\nTHE PROGRAM NOW\nmodel(\"Valve body\")\n\nparam flange_diameter = 104 mm\nparam bolt_circle = 86 mm\nparam base_thickness = 10 mm\nparam tower_diameter = 50 mm\nparam tower_height = 60 mm\nparam bore = 30 mm\nparam port_height = 42 mm\nparam port_bore = 18 mm\nparam port_reach = 42 mm\n\nbase_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: flange_diameter)\n}\nbase = extrude(base_sketch, distance: base_thickness)\n\ntower_sketch = sketch(on: base.top) {\n  wall = circle(center: (0, 0), diameter: tower_diameter)\n}\ntower = extrude(tower_sketch, distance: tower_height - base_thickness, join: base)\n\n\n# Two equal side ports, right and left.\nport_sketch = sketch(on: YZ) {\n  outside = circle(center: (0, port_height), diameter: port_bore + 10 mm)\n}\nport = extrude(port_sketch, distance: port_reach, join: base)\nport_left = extrude(port_sketch, distance: port_reach, flip: true, join: base)\n\nbore_mark = sketch(on: tower.top) {\n  middle = point((0, 0))\n}\nmain_bore = hole(bore_mark, diameter: bore, through: true)\nport_bore_sketch = sketch(on: YZ) {\n  inside = circle(center: (0, port_height), diameter: port_bore)\n}\nport_hole = extrude(port_bore_sketch, distance: port_reach, cut: base)\nport_hole_left = extrude(port_bore_sketch, distance: port_reach, flip: true, cut: base)\n\ngroove_sketch = sketch(on: tower.top) {\n  outer = circle(center: (0, 0), diameter: 42 mm)\n  inner = circle(center: (0, 0), diameter: 37 mm)\n}\ngroove = extrude(groove_sketch, distance: 2 mm, cut: base)\n\nbolt_marks = sketch(on: base.top) {\n  marks = ring(point(), center: (0, 0), diameter: bolt_circle, count: 6, start: 0)\n}\nbolts = hole(bolt_marks, diameter: 9 mm, through: true)\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 11680,
+     "tool": "view_model",
+     "input": "{\n \"section\": \"Y=0\"\n}",
+     "ok": true,
+     "answer": "",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 17828,
+     "text": "The valve body is reworked and builds without errors as one solid, 104 × 104 × 60 mm overall.\n\n- **Flange:** it is now round, 104 mm in diameter and still 10 mm thick. `flange_diameter` replaces `base_size`.\n- **Bolt holes:** six 9 mm through holes sit evenly on an 86 mm circle, with the first on the +X axis. The circle is set by the new param `bolt_circle`.\n- **Ports:** the port axis is at 42 mm, with an 18 mm bore and a 28 mm outside, so the wall is still 5 mm. An identical port now sits on the -X side, and the section view shows both opening into the main bore. The new steps are `port_left` and `port_hole_left`. Both ports use the same sketches, so `port_height`, `port_bore` and `port_reach` change them together.\n- **Tower rim:** the chamfer is gone.\n\nThe tower, main bore and groove are unchanged, and all the other steps keep their names.\n\n**Check before you make it:**\n- **Bolt access:** the two bolt holes on the X axis are partly under the ports. The ports reach out to 42 mm and those holes are centred at 43 mm. There is 18 mm of height between the flange and the port, so a bolt or tool can't come straight down from above. Turning the bolt pattern by 30° would clear them, but I kept the first hole on +X as you asked.\n- **Thin spot at the groove:** only 2 mm of material is left between the groove floor and the top of the ports' outside.\n- **Printing:** the undersides of the ports overhang and may need support."
+    }
+   ],
+   "picture": "edit-3-valve-body.png"
+  },
+  {
+   "taskId": "edit-h-heat-sink",
+   "title": "Change a heat sink",
+   "category": "edit",
+   "level": 2,
+   "heldOut": true,
+   "taskHash": "bbe004973214",
+   "prompt": "The open part is a heat sink with a row of fins. Make these changes, and leave everything else as it is:\n\n1. Make 11 fins. The first and the last fin stay flush with the two ends of the plate.\n2. The fins become 14 mm high and 1.6 mm thick.\n3. The four screw holes become 4.5 mm in diameter.\n4. Add a flat pocket for a temperature sensor in the middle of the underside of the plate: 14 mm from left to right, 10 mm from front to back and 2 mm deep, with square corners.",
+   "drawing": null,
+   "start": "model(\"Heat sink\")\n\nparam length = 80 mm\nparam width = 50 mm\nparam base_thickness = 5 mm\nparam fin_height = 20 mm\nparam fin_thickness = 2 mm\nparam fin_count = 8\n\nplate_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width))\n}\nplate = extrude(plate_sketch, distance: base_thickness)\n\n# The first fin is flush with the left end, the last with the right end.\nfin_sketch = sketch(on: plate.top) {\n  fin = rect(corner: (-length / 2, -width / 2 + 10 mm), size: (fin_thickness, width - 20 mm))\n}\nfin = extrude(fin_sketch, distance: fin_height, join: plate)\nfins = linear_pattern(fin, along: X, count: fin_count, spacing: (length - fin_thickness) / (fin_count - 1))\n\nscrew_marks = sketch(on: plate.top) {\n  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (length - 12 mm, width - 10 mm))\n}\nscrews = hole(screw_marks, diameter: 3.4 mm, through: true)\n",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "80 x 50 x 19 mm",
+     "actual": "80 x 50 x 19 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "26.79 cm3",
+     "actual": "26.79 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "fins",
+     "group": "shape",
+     "label": "Eleven fins, 1.6 mm thick, from end to end",
+     "weight": 3,
+     "pass": true,
+     "expected": "material at (-39.2, 0, 18) (-31.36, 0, 18) (-23.52, 0, 18) (-15.68, 0, 18) (-7.84, 0, 18) (0, 0, 18) (7.84, 0, 18) (15.68, 0, 18) (23.52, 0, 18) (31.36, 0, 18) (39.2, 0, 18); free at (-38.1, 0, 12) (-30.26, 0, 12) (-22.42, 0, 12) (-14.58, 0, 12) (-6.74, 0, 12) (1.1, 0, 12) (8.94, 0, 12) (16.78, 0, 12) (24.62, 0, 12) (32.46, 0, 12)",
+     "actual": "as expected"
+    },
+    {
+     "id": "screws",
+     "group": "holes",
+     "label": "Four 4.5 mm screw holes",
+     "weight": 2,
+     "pass": true,
+     "expected": "4 of 4.5 mm along Z at (-34, -20) (34, -20) (-34, 20) (34, 20)",
+     "actual": "4 at (-34, -20) (34, -20) (-34, 20) (34, 20), 4 in place"
+    },
+    {
+     "id": "pocket",
+     "group": "shape",
+     "label": "A 14 x 10 x 2 mm pocket underneath",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (0, 0, 2.4) (7.4, 0, 1) (0, 5.4, 1); free at (0, 0, 0.5) (6.6, 4.6, 1.7)",
+     "actual": "as expected"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params length, width, base_thickness, fin_height, fin_thickness, fin_count",
+     "weight": 1,
+     "pass": true,
+     "expected": "length = 80, width = 50, base_thickness = 5, fin_height = 14, fin_thickness = 1.6, fin_count = 11",
+     "actual": "all there"
+    },
+    {
+     "id": "kept",
+     "group": "preserved",
+     "label": "Steps and params that were not asked about are unchanged",
+     "weight": 3,
+     "pass": true,
+     "expected": "9 steps and params as they were",
+     "actual": "all as they were"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows",
+     "group": "parametric",
+     "label": "Still follows its params",
+     "weight": 2,
+     "pass": true,
+     "expected": "with length = 100 mm, fin_count = 9: the same shape as the reference",
+     "actual": "100% shared, volume 30.45 cm3 (reference 30.45 cm3), 100 x 50 x 19 mm (reference 100 x 50 x 19 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"Heat sink\")\n\nparam length = 80 mm\nparam width = 50 mm\nparam base_thickness = 5 mm\nparam fin_height = 14 mm\nparam fin_thickness = 1.6 mm\nparam fin_count = 11\nparam screw_diameter = 4.5 mm\nparam pocket_length = 14 mm\nparam pocket_width = 10 mm\nparam pocket_depth = 2 mm\n\nplate_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width))\n}\nplate = extrude(plate_sketch, distance: base_thickness)\n\n# The first fin is flush with the left end, the last with the right end.\nfin_sketch = sketch(on: plate.top) {\n  fin = rect(corner: (-length / 2, -width / 2 + 10 mm), size: (fin_thickness, width - 20 mm))\n}\nfin = extrude(fin_sketch, distance: fin_height, join: plate)\nfins = linear_pattern(fin, along: X, count: fin_count, spacing: (length - fin_thickness) / (fin_count - 1))\n\nscrew_marks = sketch(on: plate.top) {\n  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (length - 12 mm, width - 10 mm))\n}\nscrews = hole(screw_marks, diameter: screw_diameter, through: true)\n\n# Pocket for the temperature sensor, in the underside.\nsensor_sketch = sketch(on: plate.bottom) {\n  pocket = rect(center: (0, 0), size: (pocket_length, pocket_width))\n}\nsensor_pocket = extrude(sensor_sketch, distance: pocket_depth, cut: plate)\n",
+   "end": "answered",
+   "answer": "All four changes are in the heat sink, and the part builds without errors as one solid.\n\n- **Fins:** there are now 11, each 14 mm high and 1.6 mm thick. The first and last are flush with the ends of the plate, and the spacing between fins is now 7.84 mm. The overall height drops from 25 mm to 19 mm.\n- **Screw holes:** all four are 4.5 mm in diameter, in the same places as before.\n- **Sensor pocket:** it is centred on the underside, 14 mm left to right, 10 mm front to back and 2 mm deep, with square corners. This leaves 3 mm of plate above it.\n\nThe plate size and the front-to-back length of the fins are unchanged. I added `screw_diameter`, `pocket_length`, `pocket_width` and `pocket_depth` as params, so you can adjust those sizes at the top of the program.\n\nIf you 3D print this with the plate on the bed, the pocket's ceiling is a flat 14 x 10 mm overhang. The printing check says it may need support.",
+   "failures": [],
+   "errors": {},
+   "builds": 1,
+   "rounds": 3,
+   "ms": 11620,
+   "usage": {
+    "input": 27058,
+    "cached": 21376,
+    "output": 782
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 2518,
+     "tool": "read_model",
+     "input": "{}",
+     "ok": true,
+     "answer": "PROGRAM (25 lines)\nmodel(\"Heat sink\")\n\nparam length = 80 mm\nparam width = 50 mm\nparam base_thickness = 5 mm\nparam fin_height = 20 mm\nparam fin_thickness = 2 mm\nparam fin_count = 8\n\nplate_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width))\n}\nplate = extrude(plate_sketch, distance: base_thickness)\n\n# The first fin is flush with the left end, the last with the right end.\nfin_sketch = sketch(on: plate.top) {\n  fin = rect(corner: (-length / 2, -width / 2 + 10 mm), size: (fin_thickness, width - 20 mm))\n}\nfin = extrude(fin_sketch, distance: fin_height, join: plate)\nfins = linear_pattern(fin, along: X, count: fin_count, spacing: (length - fin_thickness) / (fin_count - 1))\n\nscrew_marks = sketch(on: plate.top) {\n  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (length - 12 mm, width - 10 mm))\n}\nscrews = hole(screw_marks, diameter: 3.4 mm, through: true)\n\nBUILT: every step built (7 steps).\n\nBODIES\n- plate \"Plate\": 80 x 50 x 25 mm (x -40 to 40, y -25 to 25, z 0 to 25), volume 29.42 cm3 (29% of its box), 1 solid, 48 faces\n    flat faces: plate.side(outline_bottom) looks -Y at y = -25; fin.side(fin_left) looks -X at x = -40; plate.bottom looks -Z at z = 0; plate.top looks +Z at z = 5; plate.side(outline_top) looks +Y at y = 25; fin.side(fin_top) looks +Y at y = 15; fin.top looks +Z at z = 25; fin.side(fin_bottom) looks -Y at y = -15; fin.side(fin_right) looks +X at x = -38\n    round, diameter 3.4 mm along Z: (-34, -20, 2.5) (34, -20, 2.5) (-34, 20, 2.5) (34, 20, 2.5)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 3964 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 7099,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"fin_height = 20 mm\",\n   \"replace\": \"fin_height = 14 mm\"\n  },\n  {\n   \"find\": \"fin_thickness = 2 mm\",\n   \"replace\": \"fin_thickness = 1.6 mm\"\n  },\n  {\n   \"find\": \"param fin_count = 8\",\n   \"replace\": \"param fin_count = 11\\nparam screw_diameter = 4.5 mm\\nparam pocket_length = 14 mm\\nparam pocket_width = 10 mm\\nparam pocket_depth = 2 mm\"\n  },\n  {\n   \"find\": \"screws = hole(screw_marks, diameter: 3.4 mm, through: true)\",\n   \"replace\": \"screws = hole(screw_marks, diameter: screw_diameter, through: true)\\n\\n# Pocket for the temperature sensor, in the underside.\\nsensor_sketch = sketch(on: plate.bottom) {\\n  pocket = rect(center: (0, 0), size: (pocket_length, pocket_width))\\n}\\nsensor_pocket = extrude(sensor_sketch, distance: pocket_depth, cut: plate)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 1 of 14. BUILT: every step built (9 steps).\n\nBODIES\n- plate \"Plate\": 80 x 50 x 19 mm (x -40 to 40, y -25 to 25, z 0 to 19), volume 26.79 cm3 (35% of its box), 1 solid, 68 faces\n    flat faces: plate.side(outline_bottom) looks -Y at y = -25; fin.side(fin_left) looks -X at x = -40; plate.bottom looks -Z at z = 0; plate.top looks +Z at z = 5; plate.side(outline_top) looks +Y at y = 25; fin.side(fin_top) looks +Y at y = 15; fin.top looks +Z at z = 19; fin.side(fin_bottom) looks -Y at y = -15; sensor_pocket.side(pocket_left) looks +X at x = -7; sensor_pocket.side(pocket_top) looks +Y at y = -5; sensor_pocket.side(pocket_right) looks -X at x = 7; sensor_pocket.side(pocket_bottom) looks -Y at y = 5; fin.side(fin_right) looks +X at x = -38.4; sensor_pocket.bottom looks -Z at z = 2\n    round, diameter 4.5 mm along Z: (-34, -20, 2.5) (34, -20, 2.5) (-34, 20, 2.5) (34, 20, 2.5)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 3797 mm2 lies flat on the bed\n- CHECK: overhangs: 140 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, 0, 2)\n\nTHE PROGRAM NOW\nmodel(\"Heat sink\")\n\nparam length = 80 mm\nparam width = 50 mm\nparam base_thickness = 5 mm\nparam fin_height = 14 mm\nparam fin_thickness = 1.6 mm\nparam fin_count = 11\nparam screw_diameter = 4.5 mm\nparam pocket_length = 14 mm\nparam pocket_width = 10 mm\nparam pocket_depth = 2 mm\n\nplate_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width))\n}\nplate = extrude(plate_sketch, distance: base_thickness)\n\n# The first fin is flush with the left end, the last with the right end.\nfin_sketch = sketch(on: plate.top) {\n  fin = rect(corner: (-length / 2, -width / 2 + 10 mm), size: (fin_thickness, width - 20 mm))\n}\nfin = extrude(fin_sketch, distance: fin_height, join: plate)\nfins = linear_pattern(fin, along: X, count: fin_count, spacing: (length - fin_thickness) / (fin_count - 1))\n\nscrew_marks = sketch(on: plate.top) {\n  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (length - 12 mm, width - 10 mm))\n}\nscrews = hole(screw_marks, diameter: screw_diameter, through: true)\n\n# Pocket for the temperature sensor, in the underside.\nsensor_sketch = sketch(on: plate.bottom) {\n  pocket = rect(center: (0, 0), size: (pocket_length, pocket_width))\n}\nsensor_pocket = extrude(sensor_sketch, distance: pocket_depth, cut: plate)\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 11090,
+     "text": "All four changes are in the heat sink, and the part builds without errors as one solid.\n\n- **Fins:** there are now 11, each 14 mm high and 1.6 mm thick. The first and last are flush with the ends of the plate, and the spacing between fins is now 7.84 mm. The overall height drops from 25 mm to 19 mm.\n- **Screw holes:** all four are 4.5 mm in diameter, in the same places as before.\n- **Sensor pocket:** it is centred on the underside, 14 mm left to right, 10 mm front to back and 2 mm deep, with square corners. This leaves 3 mm of plate above it.\n\nThe plate size and the front-to-back length of the fins are unchanged. I added `screw_diameter`, `pocket_length`, `pocket_width` and `pocket_depth` as params, so you can adjust those sizes at the top of the program.\n\nIf you 3D print this with the plate on the bed, the pocket's ceiling is a flat 14 x 10 mm overhang. The printing check says it may need support."
+    }
+   ],
+   "picture": "edit-h-heat-sink.png"
+  }
+ ]
+}

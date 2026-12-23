@@ -1,0 +1,343 @@
+{
+ "schema": 1,
+ "id": "2026-12-23-14-45-41-gemma-4-e4b",
+ "startedAt": "2026-12-23T14:45:41.041Z",
+ "finishedAt": "2026-12-23T16:25:02.284Z",
+ "note": "Baseline",
+ "model": {
+  "key": "gemma-4-e4b",
+  "label": "Gemma 4 E4B",
+  "provider": "llama.cpp",
+  "resolved": "gemma-4-E4B-it-Q4_0.gguf",
+  "where": "local",
+  "images": true
+ },
+ "config": {
+  "service": "llama.cpp on this computer",
+  "model": "gemma-4-E4B-it-Q4_0.gguf",
+  "context": "16384 tokens",
+  "longest reply": "4096 tokens",
+  "thinking": "off",
+  "temperature": "0",
+  "tools": "the five CAD tools",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "1.0",
+  "language": "1.0",
+  "guide": "d7407c349a39",
+  "app": "0.1.0",
+  "commit": "f6a8974",
+  "dirty": false
+ },
+ "whole": true,
+ "summary": {
+  "score": 0,
+  "byCategory": {
+   "text": {
+    "score": 0,
+    "taken": 4,
+    "total": 4,
+    "passed": 0,
+    "completed": 0
+   },
+   "image": {
+    "score": 0,
+    "taken": 4,
+    "total": 4,
+    "passed": 0,
+    "completed": 0
+   },
+   "edit": {
+    "score": 0,
+    "taken": 4,
+    "total": 4,
+    "passed": 0,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 0,
+   "taken": 9,
+   "total": 9,
+   "passed": 0,
+   "completed": 1
+  },
+  "heldOut": {
+   "score": 0,
+   "taken": 3,
+   "total": 3,
+   "passed": 0,
+   "completed": 0
+  },
+  "all": {
+   "score": 0,
+   "taken": 12,
+   "total": 12,
+   "passed": 0,
+   "completed": 1
+  },
+  "ms": 5949444,
+  "usage": {
+   "input": 464694,
+   "cached": 0,
+   "output": 91792
+  },
+  "failures": {
+   "stuck": 1,
+   "neverBuilt": 8,
+   "contextFull": 3,
+   "outOfTime": 2,
+   "noProgram": 3,
+   "outOfRounds": 1,
+   "lastBuildFailed": 1,
+   "size": 1,
+   "shape": 1,
+   "holes": 1,
+   "preserved": 1,
+   "parametric": 1
+  },
+  "errors": {
+   "NOT_A_STEP": 163,
+   "UNKNOWN_NAME": 83,
+   "UNKNOWN_STEP": 113,
+   "BODY_NEEDED": 1,
+   "MISSING_SETTING": 12,
+   "NOT_A_BODY": 2,
+   "DUPLICATE_NAME": 63,
+   "SELF_BOOLEAN": 26,
+   "EXPECTED_STEP": 6,
+   "NO_CLOSED_SHAPE": 1,
+   "SYNTAX": 2,
+   "REFERENCE": 9,
+   "EXPECTED_POINT": 18,
+   "EXPECTED_BODY": 13,
+   "NOT_A_SHAPE": 20,
+   "KERNEL_FAILED": 1,
+   "UNKNOWN_SHAPE": 2,
+   "EXTRA_VALUE": 2,
+   "UNIT_MISMATCH": 7
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "text-1-wall-bracket",
+   "title": "L-shaped wall bracket",
+   "category": "text",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "b86901d9759a",
+   "status": "failed",
+   "score": 0,
+   "completed": false,
+   "ms": 502728,
+   "builds": 8,
+   "failures": [
+    "stuck",
+    "neverBuilt"
+   ],
+   "picture": null
+  },
+  {
+   "taskId": "text-2-bearing-housing",
+   "title": "Flanged bearing housing",
+   "category": "text",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "4d3b85acf64e",
+   "status": "failed",
+   "score": 0,
+   "completed": false,
+   "ms": 532666,
+   "builds": 4,
+   "failures": [
+    "contextFull",
+    "neverBuilt"
+   ],
+   "picture": null
+  },
+  {
+   "taskId": "text-3-enclosure",
+   "title": "Electronics enclosure",
+   "category": "text",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "d62d7d01951e",
+   "status": "failed",
+   "score": 0,
+   "completed": false,
+   "ms": 900002,
+   "builds": 7,
+   "failures": [
+    "outOfTime",
+    "neverBuilt"
+   ],
+   "picture": null
+  },
+  {
+   "taskId": "text-h-pipe-clamp",
+   "title": "Pipe saddle clamp",
+   "category": "text",
+   "level": 2,
+   "heldOut": true,
+   "taskHash": "c0d649772514",
+   "status": "failed",
+   "score": 0,
+   "completed": false,
+   "ms": 233596,
+   "builds": 0,
+   "failures": [
+    "noProgram"
+   ],
+   "picture": null
+  },
+  {
+   "taskId": "image-1-mounting-plate",
+   "title": "Mounting plate, one view",
+   "category": "image",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "096b33c2d582",
+   "status": "failed",
+   "score": 0,
+   "completed": false,
+   "ms": 753420,
+   "builds": 6,
+   "failures": [
+    "contextFull",
+    "neverBuilt"
+   ],
+   "picture": null
+  },
+  {
+   "taskId": "image-2-rope-wheel",
+   "title": "Rope wheel, section and top view",
+   "category": "image",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "52b3e44210e3",
+   "status": "failed",
+   "score": 0,
+   "completed": false,
+   "ms": 446864,
+   "builds": 1,
+   "failures": [
+    "neverBuilt"
+   ],
+   "picture": null
+  },
+  {
+   "taskId": "image-3-fork-bracket",
+   "title": "Fork bracket, three views",
+   "category": "image",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "ec91047d5557",
+   "status": "failed",
+   "score": 0,
+   "completed": false,
+   "ms": 618791,
+   "builds": 2,
+   "failures": [
+    "outOfRounds",
+    "neverBuilt"
+   ],
+   "picture": null
+  },
+  {
+   "taskId": "image-h-lever",
+   "title": "Lever, two views",
+   "category": "image",
+   "level": 2,
+   "heldOut": true,
+   "taskHash": "ccfcf938a3c6",
+   "status": "failed",
+   "score": 0,
+   "completed": false,
+   "ms": 899973,
+   "builds": 7,
+   "failures": [
+    "outOfTime",
+    "neverBuilt"
+   ],
+   "picture": null
+  },
+  {
+   "taskId": "edit-1-bigger-motor",
+   "title": "Motor stand for a bigger motor",
+   "category": "edit",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "e1ab651a7678",
+   "status": "failed",
+   "score": 0,
+   "completed": false,
+   "ms": 474440,
+   "builds": 4,
+   "failures": [
+    "neverBuilt"
+   ],
+   "picture": null
+  },
+  {
+   "taskId": "edit-2-box-features",
+   "title": "Add features to a controller box",
+   "category": "edit",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "6b4988161d00",
+   "status": "failed",
+   "score": 0,
+   "completed": true,
+   "ms": 475441,
+   "builds": 7,
+   "failures": [
+    "contextFull",
+    "lastBuildFailed",
+    "size",
+    "shape",
+    "holes",
+    "preserved",
+    "parametric"
+   ],
+   "picture": "edit-2-box-features.png"
+  },
+  {
+   "taskId": "edit-3-valve-body",
+   "title": "Rework a valve body",
+   "category": "edit",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "6cef4f52fbce",
+   "status": "failed",
+   "score": 0,
+   "completed": false,
+   "ms": 110059,
+   "builds": 0,
+   "failures": [
+    "noProgram"
+   ],
+   "picture": null
+  },
+  {
+   "taskId": "edit-h-heat-sink",
+   "title": "Change a heat sink",
+   "category": "edit",
+   "level": 2,
+   "heldOut": true,
+   "taskHash": "bbe004973214",
+   "status": "failed",
+   "score": 0,
+   "completed": false,
+   "ms": 1464,
+   "builds": 0,
+   "failures": [
+    "noProgram"
+   ],
+   "picture": null
+  }
+ ]
+}
