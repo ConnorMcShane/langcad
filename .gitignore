@@ -11,3 +11,4 @@ playwright-report/
 .vite/
 *.gguf
 test-results-prod/
+benchmarks/runs/*/report.html

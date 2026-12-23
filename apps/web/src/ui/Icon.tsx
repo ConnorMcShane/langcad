@@ -2,6 +2,7 @@ import type { ReactElement, SVGProps } from 'react';
 
 export type IconName =
   | 'code'
+  | 'chart'
   | 'search'
   | 'move'
   | 'rotate'
@@ -367,6 +368,7 @@ const PATHS: Record<IconName, ReactElement> = {
     </>
   ),
   code: <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M9.2 3l-2.4 10" />,
+  chart: <path d="M2.5 13.5h11M4.5 11V7.5M8 11V3M11.5 11V5.5" />,
   close: <path d="M4 4l8 8M12 4l-8 8" />,
   'chevron-right': <path d="M6 3.5 10.5 8 6 12.5" />,
   'chevron-down': <path d="M3.5 6 8 10.5 12.5 6" />,

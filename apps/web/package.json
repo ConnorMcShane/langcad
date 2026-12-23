@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@cad/ai": "*",
+    "@cad/benchmark": "*",
     "@cad/config": "*",
     "@cad/document": "*",
     "@cad/engine": "*",

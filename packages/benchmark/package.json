@@ -7,7 +7,9 @@
   "exports": {
     "./types": "./src/types.ts",
     "./analysis": "./src/analysis.ts",
-    "./report": "./src/report-html.ts"
+    "./view/run": "./src/view/RunView.tsx",
+    "./view/ui": "./src/view/ui.tsx",
+    "./view/bench.css": "./src/view/bench.css"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -18,6 +20,8 @@
     "@cad/config": "*",
     "@cad/document": "*",
     "@cad/engine": "*",
-    "@cad/server": "*"
+    "@cad/server": "*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

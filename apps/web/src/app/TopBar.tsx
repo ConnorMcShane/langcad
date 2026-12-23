@@ -40,6 +40,9 @@ export function TopBar() {
         <ToolButton label="Program: the model as text" onActivate={() => setProgramOpen(!programOpen)} pressed={programOpen} tipSide="below-end" testId="program-toggle">
           <Icon name="code" />
         </ToolButton>
+        <ToolButton label="Benchmarks: how well AI models design parts" onActivate={() => window.open('/benchmarks/', '_blank')} tipSide="below-end" testId="benchmarks-link">
+          <Icon name="chart" />
+        </ToolButton>
         <span className="status-chip" title={privacy} data-testid="privacy-badge">
           <span className="status-dot" aria-hidden="true" />
           Local workspace

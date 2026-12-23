@@ -53,7 +53,7 @@ export const FAILURE_LABEL: Record<FailureKind, string> = {
   contextFull: 'Ran out of memory for the conversation',
   providerError: 'The model service failed',
   wrongWayRound: 'Right shape, turned the wrong way',
-  falseClaim: 'Said it was finished when it was not',
+  falseClaim: 'Finished with checks still failing',
   valid: 'Not one valid solid',
   size: 'Wrong overall size',
   shape: 'Wrong shape',

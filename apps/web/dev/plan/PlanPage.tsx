@@ -52,6 +52,7 @@ export function PlanPage({ source, today: todayOverride }: PlanPageProps) {
         </div>
         <nav className="plan-links" aria-label="Page links">
           <a href="/">Open the app</a>
+          <a href="/benchmarks/">Benchmarks</a>
           <a href="/dev/sketch.html">Sketch test page</a>
           <a href="#decisions">Decisions</a>
           <a href="#now">Now</a>

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
@@ -21,6 +22,8 @@ function injectConfig(): Plugin {
   };
 }
 
+const page = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
+
 export default defineConfig({
   plugins: [react(), injectConfig(), e2eIdentityPlugin(e2eService)],
   // One dev cache per port, so a developer's server can run beside another. An e2e run gets its own cache directory.
@@ -38,6 +41,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 900,
+    // The app, and the Benchmarks page at /benchmarks/.
+    rolldownOptions: { input: [page('index.html'), page('benchmarks/index.html')] },
   },
   test: {
     include: ['src/**/*.test.ts', 'dev/**/*.test.ts'],
