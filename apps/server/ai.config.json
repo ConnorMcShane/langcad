@@ -33,7 +33,7 @@
         "model": "Qwen3.5-9B-Q4_K_M.gguf",
         "args": ["--spec-type", "ngram-mod"],
         "mmproj": "mmproj-F16.gguf",
-        "capabilities": { "tools": true, "parallelToolCalls": false, "imageInput": false, "reasoningBlocks": true, "structuredOutput": "grammar" }
+        "capabilities": { "tools": true, "parallelToolCalls": false, "imageInput": true, "reasoningBlocks": true, "structuredOutput": "grammar" }
       },
       {
         "id": "qwen3.5-4b",

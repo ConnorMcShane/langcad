@@ -83,8 +83,8 @@ spring = sweep(wire, path: coil)
     expect(wider.report.bodies[0]?.volume).toBeCloseTo(volume(60), 1);
     expect(formatReport(PLATE, first.report)).toMatch(/40 x 20 x 6 mm/);
     expect(formatReport(PLATE, first.report)).toMatch(/volume 4\.68 cm3 \(98% of its box\)/);
-    expect(formatReport(PLATE, first.report)).toMatch(/plate\.top looks \+Z at z = 6/);
-    expect(formatReport(PLATE, first.report)).toMatch(/plate\.side\(outline_right\) looks \+X at x = 20/);
+    expect(formatReport(PLATE, first.report)).toMatch(/plate\.top looks \+Z \(up\) at z = 6/);
+    expect(formatReport(PLATE, first.report)).toMatch(/plate\.side\(outline_right\) looks \+X \(right\) at x = 20/);
   });
 
   it('a hole on a face goes into the material, also in a thin floor under a tall wall', async () => {
@@ -313,5 +313,15 @@ describe('the workbench of a language model', () => {
     await call('language_reference', { name: 'hole' });
     const sent = trimTask(task, 1, 1).flatMap((m) => m.content).filter((p) => p.type === 'tool_result').map((p) => textOf(p as unknown as { content: { type: string }[] })).join('\n');
     expect(sent).toContain(PLATE.replace('6 mm)', '7 mm)').trimEnd());
+  });
+});
+
+describe('an edge that is not there', () => {
+  it('says which faces really meet the ones that were named', async () => {
+    const part = (face: string) => `model("P")\ns = sketch(on: XY) {\n  o = rect(center: (0, 0), size: (80, 50))\n}\nb = extrude(s, distance: 5 mm)\nw = sketch(on: b.top) {\n  o = rect(center: (0, 22.5), size: (80, 5))\n}\nv = extrude(w, distance: 55 mm, join: b)\nf = fillet(edge(b.top, ${face}), radius: 6 mm)\n`;
+    const { report } = await buildProgram(engine, part('v.top'));
+    expect(report.diagnostics[0]).toMatchObject({ code: 'REFERENCE', message: "step 'f' did not build: nothing matches edge(b.top, v.top)" });
+    expect(report.diagnostics[0]!.hint).toMatch(/b\.top meets [^;]*v\.side\(o_bottom\)/);
+    expect((await buildProgram(engine, part('v.side(o_bottom)'))).report.ok).toBe(true);
   });
 });

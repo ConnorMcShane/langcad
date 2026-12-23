@@ -49,6 +49,37 @@ function faceNames(shape: TrackedShape): string[] {
   return shape.items.flatMap((i) => (i.kind === 'face' ? (faceName(i.key) ?? []) : []));
 }
 
+/** A stored reference in the words of a program. */
+function spoken(ref: string): string {
+  const parts = ref.split('&').map((k) => faceName(k));
+  if (parts.some((x) => x === null)) return ref;
+  return parts.length === 2 ? `edge(${parts.join(', ')})` : parts.join(' and ');
+}
+
+/** Where the wanted edge would be: which faces really meet the two that were named. A list of all faces only makes a model guess again. */
+function edgeHint(shape: TrackedShape, ref: string): string | undefined {
+  const pair = ref.split('&');
+  if (pair.length !== 2) return undefined;
+  const meets = new Map<string, Set<string>>();
+  for (const i of shape.items) {
+    const [a, b, more] = i.kind === 'edge' ? i.key.replace(/[~#].*$/, '').split('&') : [];
+    if (a === undefined || b === undefined || more !== undefined) continue;
+    for (const [x, y] of [[a, b], [b, a]] as const) {
+      const other = faceName(y);
+      if (other !== null) meets.set(x, (meets.get(x) ?? new Set()).add(other));
+    }
+  }
+  const lines = pair.map((k) => {
+    const name = faceName(k) ?? k;
+    const others = [...(meets.get(k) ?? [])];
+    return others.length > 0 ? `${name} meets ${others.slice(0, 12).join(', ')}` : `there is no face ${name} now`;
+  });
+  return `These two faces have no edge together. ${lines.join('; ')}. Name one of these pairs, or first put the step that made the wrong face in its right place.`;
+}
+
+/** Which side of the part that is, seen from the front: a small model mixes up +Y and -Y. */
+const SIDE: Readonly<Record<string, string>> = { '+X': 'right', '-X': 'left', '+Y': 'back', '-Y': 'front', '+Z': 'up', '-Z': 'down' };
+
 /** Saves a reader from working out which side of an outline became which face. */
 function flatFaces(shape: TrackedShape): BodyFacts3D['flat'] {
   return shape.items.flatMap((i) => {
@@ -73,7 +104,10 @@ export function stepDiag(doc: ModelDocument, compiled: Pick<Compiled, 'steps'>, 
       const target = 'target' in f && typeof f.target === 'string' ? f.target : undefined;
       const shape = target !== undefined ? result.bodies.get(target)?.tracked : undefined;
       const names = shape ? faceNames(shape) : [];
-      const what = state.issues.map((i) => (i.state === 'lost' ? `nothing matches ${i.ref}` : `${i.ref} matches ${i.candidates?.length ?? 'several'}, and one is needed`)).join('; ');
+      const what = state.issues.map((i) => (i.state === 'lost' ? `nothing matches ${spoken(String(i.ref))}` : `${i.ref} matches ${i.candidates?.length ?? 'several'}, and one is needed`)).join('; ');
+      const lost = state.issues.find((i) => i.state === 'lost');
+      const edge = shape && lost ? edgeHint(shape, String(lost.ref)) : undefined;
+      if (edge !== undefined) return { severity: 'error', code: 'REFERENCE', message: `step '${id}' did not build: ${what}`, span, hint: edge };
       return { severity: 'error', code: 'REFERENCE', message: `step '${id}' did not build: ${what}`, span, ...(names.length > 0 ? { hint: `'${target}' has these faces: ${names.slice(0, 24).join(', ')}${names.length > 24 ? ', ...' : ''}.` } : {}) };
     }
     case 'cycle':
@@ -237,7 +271,7 @@ export function formatReport(source: string, r: BuildReport): string {
   for (const b of r.bodies) {
     const size = b.max.map((x, i) => n(x - b.min[i]!));
     out.push(`- ${b.id}${b.name !== b.id ? ` "${b.name}"` : ''}: ${size.join(' x ')} mm (x ${n(b.min[0])} to ${n(b.max[0])}, y ${n(b.min[1])} to ${n(b.max[1])}, z ${n(b.min[2])} to ${n(b.max[2])})${b.volume !== undefined ? `, volume ${n(b.volume / 1000)} cm3${fill(b)}` : ''}, ${b.solids ?? 1} solid${b.solids === 1 || b.solids === undefined ? '' : 's'}, ${b.faces} faces${b.visible ? '' : ', hidden'}`);
-    if (b.flat.length > 0) out.push(`    flat faces: ${b.flat.slice(0, MAX_FACES).map((f) => `${f.name} looks ${f.looks} at ${f.looks[1]!.toLowerCase()} = ${n(f.at)}`).join('; ')}${b.flat.length > MAX_FACES ? ` and ${b.flat.length - MAX_FACES} more` : ''}`);
+    if (b.flat.length > 0) out.push(`    flat faces: ${b.flat.slice(0, MAX_FACES).map((f) => `${f.name} looks ${f.looks} (${SIDE[f.looks]}) at ${f.looks[1]!.toLowerCase()} = ${n(f.at)}`).join('; ')}${b.flat.length > MAX_FACES ? ` and ${b.flat.length - MAX_FACES} more` : ''}`);
     for (const g of b.round.slice(0, MAX_SHOWN)) out.push(`    round, diameter ${n(g.diameter)} mm along ${g.along}: ${g.at.slice(0, 8).map((p) => `(${p.map((x) => n(x)).join(', ')})`).join(' ')}${g.at.length > 8 ? ` and ${g.at.length - 8} more` : ''}`);
   }
   if (r.print.length > 0) {

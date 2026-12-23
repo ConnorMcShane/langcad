@@ -47,7 +47,7 @@ const TOOLS: readonly ToolDef[] = [
   },
   {
     name: 'edit_model',
-    description: 'Changes parts of the current program and builds it. Use it to fix errors and to change an existing part: everything you do not name stays as it is. To replace a whole step, with its { } block, give only its name as find. Any other find text must occur exactly once.',
+    description: 'Changes parts of the current program and builds it. Use it to fix errors and to change an existing part: everything you do not name stays as it is. To replace a whole step, with its { } block, give only its name as find. Any other find text must occur exactly once. Send only the edits that change something.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -251,7 +251,7 @@ export class CadWorkbench {
     else if (this.builds >= limit) {
       this.stop = 'it used all its builds';
       end = '\n\nThis was the last build of this task. Tell the user what works and what is still open.';
-    } else if (!built.report.ok) end = '\n\nCorrect these lines with edit_model. Leave the rest of the program as it is.';
+    } else if (!built.report.ok) end = `\n\n${wholeSize(built.report.bodies)}${offGround(built.report.bodies)}Correct these lines with edit_model. Leave the rest of the program as it is.`;
     else if (built.report.diagnostics.length > 0) end = '\n\nIt built, with warnings. Settle them first, then compare the part with every point of the request.';
     else end = `\n\n${wholeSize(built.report.bodies)}${offGround(built.report.bodies)}Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.`;
     return { ok: built.report.ok, content: [text(`Build ${this.builds}${Number.isFinite(limit) ? ` of ${limit}` : ''}. ${formatReport(source, built.report)}${show ? `\n\nTHE PROGRAM NOW\n${source.trimEnd()}` : ''}${end}`), ...(await this.picture(built, images))] };

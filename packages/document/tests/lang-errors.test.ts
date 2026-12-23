@@ -161,4 +161,16 @@ describe('errors that say what to write', () => {
       expect(() => compileProgram(s)).not.toThrow();
     }
   });
+
+  it('a shape of a sketch taken for a step: says which sketch it is in, and that an inner shape is a hole already', () => {
+    const r = compileProgram('model("P")\ns = sketch(on: XY) {\n  o = circle(center: (0, 0), diameter: 24 mm)\n  hole = circle(center: (0, 0), diameter: 9 mm)\n}\nb = extrude(s, distance: 15 mm)\nk = extrude(hole, through: true, cut: b)\n');
+    expect(r.diagnostics[0]).toMatchObject({ code: 'SHAPE_NOT_STEP' });
+    expect(r.diagnostics[0]!.message).toContain("inside the sketch 's'");
+    expect(r.diagnostics[0]!.hint).toMatch(/already a hole.*remove this step/);
+  });
+
+  it('a step that uses itself is not told to move above itself', () => {
+    const r = compileProgram('model("P")\ns = sketch(on: XY) {\n  o = circle(center: (0, 0), diameter: 24 mm)\n}\nb = extrude(s, distance: 15 mm, cut: b)\n');
+    expect(r.diagnostics[0]).toMatchObject({ code: 'USED_BEFORE', message: "'b' uses itself" });
+  });
 });
