@@ -33,3 +33,30 @@ describe('an arc in a path', () => {
     expect(plain.document.features).toEqual(named.document.features);
   });
 });
+
+describe('a face named by the way it looks', () => {
+  const on = (face: string, outline: string) => compileProgram(`model("P")\ns = sketch(on: XY) {\n  ${outline}\n}\nb = extrude(s, distance: 9 mm)\nt = sketch(on: ${face}) {\n  c = circle(center: (0, 4), diameter: 2 mm)\n}\n`);
+  const box = 'r = rect(center: (0, 0), size: (20, 10))';
+  it('is the same face as its other name, and can get a name of its own', () => {
+    const plane = (r: ReturnType<typeof on>) => r.document.features.at(-1);
+    expect(plane(on('b.right', box))).toEqual(plane(on('b.side(r_right)', box)));
+    expect(plane(on('b.up', box))).toEqual(plane(on('b.top', box)));
+    const named = compileProgram(`model("P")\ns = sketch(on: XY) {\n  ${box}\n}\nb = extrude(s, distance: 9 mm)\nwall = b.front\nf = fillet(edges(wall), radius: 1 mm)\n`);
+    expect(named.diagnostics).toEqual([]);
+  });
+  it('is an error when no face or more than one looks that way', () => {
+    expect(on('b.front', 'r = circle(center: (0, 0), diameter: 20 mm)').diagnostics[0]!.message).toMatch(/no flat face that looks front/);
+    const two = on('b.back', 'o = path((0, 0), (30, 0), (30, 10), (20, 10), (20, 5), (10, 5), (10, 10), (0, 10))').diagnostics[0]!;
+    expect(two.message).toMatch(/2 faces that look back/);
+    expect(two.hint).toMatch(/Name one: b\.side\(o_3\), b\.side\(o_7\)/);
+  });
+});
+
+describe('copies', () => {
+  const vents = (inner: string) => compileProgram(`model("P")\ns = sketch(on: XY) {\n  v = grid(${inner}, center: (0, 0), count: (1, 3), spacing: (0, 8))\n}\nb = extrude(s, distance: 2 mm)\n`);
+  it('may say that the shape is at (0, 0), and no other place', () => {
+    expect(vents('slot(center: (0, 0), size: (20, 3))').diagnostics).toEqual([]);
+    expect(vents('slot(center: (0, 0), size: (20, 3))').document).toEqual(vents('slot(size: (20, 3))').document);
+    expect(vents('slot(center: (5, 0), size: (20, 3))').diagnostics[0]).toMatchObject({ code: 'BAD_COPY' });
+  });
+});

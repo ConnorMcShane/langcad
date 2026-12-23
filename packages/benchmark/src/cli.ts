@@ -5,7 +5,7 @@
 //   npm run bench -- --resume RUN                      go on with a paused run
 //   npm run bench -- --recheck RUN                     mark the stored programs again: the marks must come out the same
 //   npm run bench -- --report RUN|all                  write the report again
-//   Options: --note "what changed", --effort medium, --temperature 0.2, --plan-limit 0.85
+//   Options: --note "what changed", --effort medium, --temperature 0.2, --thinking (local models), --plan-limit 0.85
 
 import { createHeadlessEngine } from '@cad/engine/headless';
 import { duration, percent } from './analysis';
@@ -34,7 +34,7 @@ function runnerFor(name: string): ModelRunner {
   const claude = CLAUDE[name] ?? Object.values(CLAUDE).find((c) => c.model === name);
   if (claude) return new ClaudeCodeRunner({ ...claude, effort: option('effort') ?? 'medium', planLimit: Number(option('plan-limit') ?? 0.85) });
   const t = option('temperature');
-  return new LlamaRunner({ model: name, ...(t !== undefined ? { temperature: Number(t) } : {}) });
+  return new LlamaRunner({ model: name, ...(t !== undefined ? { temperature: Number(t) } : {}), thinking: args.includes('--thinking') });
 }
 
 async function main(): Promise<number> {

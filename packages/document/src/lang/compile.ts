@@ -6,6 +6,8 @@
 
 import { wrapUnknownKind } from '../schema/migrate';
 import { ANGLE, DIMENSIONLESS, ExpressionError, LENGTH, dimEquals, evaluateSource, formatDimension, parameterNameRefusal, referencedNames, type Dimension, type Value as Num } from '../expr';
+import { frameOnFace } from '../regen/face-plane';
+import { ORIGIN_FRAMES, yDirOf } from '../regen/frames';
 import { createsBody, writesBody } from '../graph/graph';
 import { edgeKeyFromFaces } from '../provenance/provenance';
 import { emptyDocument } from '../samples/block-part';
@@ -69,6 +71,11 @@ export interface Bound {
   rest(name: string): readonly Value[];
   flag(name: string): boolean;
 }
+
+type Way = readonly [number, number, number];
+/** The ways a face can look, as seen by someone in front of the part. The build report uses the same words. */
+const LOOKS: Readonly<Record<string, Way>> = { front: [0, -1, 0], back: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0], up: [0, 0, 1], down: [0, 0, -1] };
+const LEVEL = 1e-6;
 
 const CONSTRAINT_ARGS: readonly ArgSpec[] = [
   { name: 'reference', type: 'true', doc: 'measured only, not enforced' },
@@ -350,6 +357,36 @@ export class Compiler {
 
   // ---------- faces and edges ----------
 
+  /** The way the plane of a sketch faces, and its x direction. Undefined when only the built part can tell. */
+  private lie(p: PlaneRef): { normal: Way; xDir: Way } | undefined {
+    if (p.kind === 'origin') return ORIGIN_FRAMES[p.plane];
+    if (p.kind !== 'face' || p.face.query) return undefined;
+    const f = this.features.find((x) => x.id === p.face.key.split('/')[0]);
+    if (f?.kind !== 'extrude') return undefined;
+    const way = Object.values(LOOKS).find((w) => this.facesThatLook(f, w).includes(p.face.key));
+    return way && frameOnFace([0, 0, 0], way, p.xAxis);
+  }
+
+  /** The faces of an extrude that look one way: an end of it, or the outermost straight sides of its outline. More than one when they lie level. */
+  private facesThatLook(f: Extract<Feature, { kind: 'extrude' }>, way: Way): string[] {
+    const sketchId = f.profiles[0]?.sketchId;
+    const owner = this.features.find((x) => x.id === sketchId);
+    const sk = sketchId === undefined ? undefined : this.sketches.get(sketchId);
+    const frame = owner?.kind === 'sketch' ? this.lie(owner.plane) : undefined;
+    if (!sk || !frame) return [];
+    const dot = (a: Way, b: Way): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    // `top` is the end further along the normal, also when the extrude is flipped.
+    const along = dot(frame.normal, way);
+    if (Math.abs(along) > 1 - LEVEL) return [`${f.id}/cap:${along > 0 ? 'top' : 'bottom'}`];
+    const [u, w] = [dot(frame.xDir, way), dot(yDirOf({ origin: [0, 0, 0], ...frame }), way)];
+    if (Math.abs(along) > LEVEL || Math.max(Math.abs(u), Math.abs(w)) < 1 - LEVEL) return [];
+    const spots = new Map(sk.entities.flatMap((e) => (e.kind === 'point' ? [[e.id, e.x * u + e.y * w] as const] : [])));
+    const drawn = sk.entities.filter((e) => e.kind !== 'point' && !e.construction);
+    const reach = drawn.flatMap((e) => (e.kind === 'line' || e.kind === 'arc' ? [spots.get(e.start)!, spots.get(e.end)!] : e.kind === 'circle' ? [spots.get(e.center)! + e.radius] : []));
+    const far = Math.max(...reach);
+    return drawn.flatMap((e) => (e.kind === 'line' && far - spots.get(e.start)! < LEVEL && far - spots.get(e.end)! < LEVEL ? [`${f.id}/lat:${e.id}`] : []));
+  }
+
   /** Faces or edges a value names, and the body they are on. */
   topo(v: Value, type: TopoType): { refs: TopoRef[]; body: Id } {
     if (v.t === 'list') {
@@ -371,6 +408,12 @@ export class Compiler {
       if (f.kind === 'sketch') this.fail('NOT_A_FACE', `'${f.id}' is a sketch; faces belong to the step that made the body`, v.span);
       if (type !== 'face') this.fail('EXPECTED_EDGE', `${f.id}.${side} is a face, and an edge is needed here`, v.span, `Write edges(${f.id}.${side}) for all edges of that face.`);
       const ends = f.kind === 'extrude' ? ['top', 'bottom'] : f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' ? ['start', 'end', 'top', 'bottom'] : [];
+      const way = LOOKS[side];
+      if (way && f.kind === 'extrude') {
+        const keys = this.facesThatLook(f, way);
+        if (keys.length === 1) return one(keys[0]!, f.id);
+        this.fail('NOT_A_FACE', keys.length === 0 ? `'${f.id}' has no flat face that looks ${side}` : `'${f.id}' has ${keys.length} faces that look ${side}`, v.path[1]!.span, keys.length === 0 ? `Its faces are ${f.id}.top, ${f.id}.bottom, and ${f.id}.side(curve) for each curve of its sketch.` : `Name one: ${keys.map((k) => (k.includes('/cap:') ? `${f.id}.${k.split(':')[1]}` : `${f.id}.side(${k.split(':')[1]})`)).join(', ')}.`);
+      }
       if (!ends.includes(side)) this.fail('NOT_A_FACE', `'${f.id}' (${f.kind}) has no face called '${side}'`, v.path[1]!.span, ends.length > 0 ? `It has ${ends.slice(0, 2).join(' and ')}, and side(curve) for each curve of its sketch.` : 'Choose by position: faces(body, normal: +Z, furthest: +Z).');
       return one(`${f.id}/cap:${side}`, f.id);
     }
@@ -728,7 +771,7 @@ export class Compiler {
     const first = v.t === 'list' ? v.items[0] : v;
     if (!first) return false;
     const last = first.t === 'call' || first.t === 'ref' ? first.path.at(-1)!.name : '';
-    const type = first.t === 'call' && first.path.length === 1 && ['edges', 'edge'].includes(last) ? 'edge' : (first.t === 'call' && ((first.path.length === 1 && ['faces', 'face'].includes(last)) || (first.path.length === 2 && last === 'side'))) || (first.t === 'ref' && first.path.length === 2 && ['top', 'bottom', 'start', 'end'].includes(last)) ? 'face' : null;
+    const type = first.t === 'call' && first.path.length === 1 && ['edges', 'edge'].includes(last) ? 'edge' : (first.t === 'call' && ((first.path.length === 1 && ['faces', 'face'].includes(last)) || (first.path.length === 2 && last === 'side'))) || (first.t === 'ref' && first.path.length === 2 && ['top', 'bottom', 'start', 'end', ...Object.keys(LOOKS)].includes(last)) ? 'face' : null;
     if (type === null || !st.name) return false;
     this.nameIsFree(st.name.name, st.name.span);
     this.topo(v, type);

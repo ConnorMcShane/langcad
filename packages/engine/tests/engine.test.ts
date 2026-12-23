@@ -383,3 +383,23 @@ describe('an edge that is not there', () => {
     expect(two.report.diagnostics[0]!.message).toMatch(/matches 2, and one is needed/);
   });
 });
+
+describe('faces named by the way they look', () => {
+  const LOOKS = { front: '-Y', back: '+Y', left: '-X', right: '+X', up: '+Z', down: '-Z' } as const;
+  it.each(['XY', 'XZ', 'YZ'].flatMap((p) => ['', ', flip: true', ', symmetric: true'].map((d) => [p, d] as const)))('are the right ones for an extrude from %s%s, and for one that stands on such a face', async (plane, direction) => {
+    const base = `model("P")\ns = sketch(on: ${plane}) {\n  o = rect(center: (3, 4), size: (30, 20))\n}\nv = extrude(s, distance: 12 mm${direction})\n`;
+    const more = Object.keys(LOOKS).map((w) => `t_${w} = sketch(on: v.${w}) {\n  o = rect(center: (3, 4), size: (4, 2))\n}\nk_${w} = extrude(t_${w}, distance: 3 mm)\nu_${w} = sketch(on: k_${w}.up) {\n  o = circle(center: (0, 0), diameter: 1 mm)\n}\n`).join('');
+    const { compiled, report } = await buildProgram(engine, base + more);
+    expect(compiled.diagnostics).toEqual([]);
+    const looks = (sketch: string): string | undefined => {
+      const f = compiled.document.features.find((x) => x.id === sketch);
+      const m = f?.kind === 'sketch' && f.plane.kind === 'face' ? /^(.*)\/(cap|lat):(.*)$/.exec(f.plane.face.key) : null;
+      const name = m && (m[2] === 'cap' ? `${m[1]}.${m[3]}` : `${m[1]}.side(${m[3]})`);
+      return report.bodies.flatMap((b) => b.flat).find((x) => x.name === name)?.looks;
+    };
+    for (const [w, axis] of Object.entries(LOOKS)) {
+      expect([w, looks(`t_${w}`)]).toEqual([w, axis]);
+      expect([w, looks(`u_${w}`)]).toEqual([w, '+Z']);
+    }
+  });
+});

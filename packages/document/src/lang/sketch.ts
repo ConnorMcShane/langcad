@@ -442,7 +442,9 @@ export class SketchBuilder {
     const kind = shape.t === 'call' && shape.path.length === 1 ? shape.path[0]!.name : '';
     if (shape.t !== 'call' || !['circle', 'point', 'rect', 'polygon', 'slot'].includes(kind)) this.c.fail('BAD_COPY', 'copies can be made of circle, point, rect, polygon or slot', shape.span);
     const inner = this.c.bind(shape, OP_BY_NAME.get(kind)!, ['center', 'at']);
-    if (inner.get('center') || inner.get('at') || inner.get('corner') || inner.get('guess')) this.c.fail('BAD_COPY', `leave out the place of the ${kind}: the ${op} places each copy`, shape.span);
+    // (0, 0) says nothing more than no place at all. Any other place would be lost, so it is an error.
+    const place = inner.get('center') ?? inner.get('at') ?? inner.get('guess');
+    if (inner.get('corner') || (place && this.spot(place).some((x) => !isLiteral(x) || Math.abs(x.num) > 1e-9))) this.c.fail('BAD_COPY', `leave out the place of the ${kind}: the ${op} places each copy`, shape.span);
     const [cx, cy] = this.spot(b.need('center'));
     const spots: Spot[] = [];
     if (op === 'ring') {

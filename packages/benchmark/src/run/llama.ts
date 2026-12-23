@@ -16,6 +16,8 @@ const OUTPUT_TOKENS = 4096;
 export interface LlamaOptions {
   readonly model: string;
   readonly temperature?: number;
+  /** The model thinks before each reply. Its thoughts count towards the longest reply, so that is longer then. */
+  readonly thinking?: boolean;
 }
 
 export class LlamaRunner implements ModelRunner {
@@ -23,6 +25,10 @@ export class LlamaRunner implements ModelRunner {
   private readonly model: AiConfig['llama']['models'][number];
   private readonly manager: LlamaManager;
   private readonly provider: LLMProvider;
+
+  private get longest(): number {
+    return this.o.thinking ? 2 * OUTPUT_TOKENS : OUTPUT_TOKENS;
+  }
 
   constructor(private readonly o: LlamaOptions) {
     const config = loadConfig();
@@ -49,8 +55,8 @@ export class LlamaRunner implements ModelRunner {
       service: 'llama.cpp on this computer',
       model: this.model.model,
       context: `${this.llama.contextSize} tokens`,
-      'longest reply': `${OUTPUT_TOKENS} tokens`,
-      thinking: 'off',
+      'longest reply': `${this.longest} tokens`,
+      thinking: this.o.thinking ? 'on' : 'off',
       temperature: `${this.o.temperature ?? 0}, and higher after a repeated mistake`,
       tools: 'the five CAD tools',
     };
@@ -103,8 +109,8 @@ export class LlamaRunner implements ModelRunner {
           system: input.system,
           messages,
           tools: [...CadWorkbench.tools({ images: this.info.images })],
-          maxOutputTokens: OUTPUT_TOKENS,
-          thinking: 'off',
+          maxOutputTokens: this.longest,
+          thinking: this.o.thinking ? 'on' : 'off',
           signal: input.signal,
           temperature: localTemperature(repeated, this.o.temperature),
         })) {
@@ -117,7 +123,7 @@ export class LlamaRunner implements ModelRunner {
             usage.output += e.outputTokens ?? 0;
           } else if (e.type === 'finish') {
             ok = true;
-            if (e.reason === 'length') input.recorder.note(`Its reply reached the limit of ${OUTPUT_TOKENS} tokens and was cut off.`);
+            if (e.reason === 'length') input.recorder.note(`Its reply reached the limit of ${this.longest} tokens and was cut off.`);
           } else if (e.type === 'error') {
             error = e.error.message;
             contextFull = e.error.code === 'context_too_long';
