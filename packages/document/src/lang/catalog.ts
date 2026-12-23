@@ -168,6 +168,9 @@ export const COMMON_ARGS: readonly ArgSpec[] = [a('suppressed', 'true', 'leave t
 
 export const OP_BY_NAME: ReadonlyMap<string, OpSpec> = new Map(OPS.map((o) => [o.name, o]));
 
+/** Other words for the same step with the same settings. They compile; the app writes the step's own name. */
+export const SAME_STEP: Readonly<Record<string, string>> = { join: 'union', fuse: 'union', combine: 'union', difference: 'subtract', cut: 'subtract', intersection: 'common', intersect: 'common', round: 'fillet' };
+
 /** Names models often write, and what this language calls them. */
 export const OTHER_NAMES: Readonly<Record<string, string>> = {
   box: 'a sketch with rect, then extrude',
@@ -176,6 +179,7 @@ export const OTHER_NAMES: Readonly<Record<string, string>> = {
   sphere: 'a sketch with a half circle, then revolve',
   rectangle: 'rect',
   cut: 'extrude(..., cut: body)',
+  join: 'union(body, other), or join: body in the extrude',
   difference: 'subtract',
   intersect: 'common',
   intersection: 'common',

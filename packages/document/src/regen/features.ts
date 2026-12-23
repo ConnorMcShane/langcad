@@ -993,6 +993,12 @@ export function solidOf(featureId: Id, r: KernelResult, inputs: readonly Tracked
   return { token: r.shape, tracked: trackShape(featureId, r, inputs), bounds: r.bounds, solids: r.solids, volume: r.volume };
 }
 
+/** Where a box is, for a message. */
+function boxText(b: Bounds): string {
+  const n = (v: number): string => String(Math.round(v * 100) / 100 + 0);
+  return (['x', 'y', 'z'] as const).map((a, i) => `${a} ${n(b.min[i]!)} to ${n(b.max[i]!)}`).join(', ');
+}
+
 /** One binary boolean step. Provenance is carried from both inputs into the result. */
 export async function booleanStep(ctx: EvalContext, featureId: Id, kind: BooleanKind, a: Solid, b: Solid): Promise<Solid> {
   const r = await ctx.kernel({ op: 'boolean', kind }, [a.token, b.token]);
@@ -1092,6 +1098,10 @@ export async function applyCreation(f: CreationFeature, created: Solid, ctx: Eva
   const target = refuseUnsewn(found, `The ${f.operation} of "${label}"`);
   const kind: BooleanKind = f.operation === 'join' ? 'fuse' : f.operation === 'cut' ? 'cut' : 'intersect';
   const combined = await booleanStep(ctx, f.id, kind, target, created);
+  // A cut in the wrong place must not pass as done. Results without a volume (the fake kernel) cannot tell.
+  if (kind === 'cut' && target.volume !== undefined && combined.volume !== undefined && !(Math.abs(combined.volume - target.volume) > CUT_NO_CHANGE * Math.abs(target.volume))) {
+    throw fail('CUT_MISSES_BODY', `The cut "${label}" removes nothing: its shape is at ${boxText(created.bounds)}, and the body is at ${boxText(target.bounds)}. Move the sketch, or make the cut go the other way.`);
+  }
   return outputOf([{ bodyId: target.bodyId, token: combined.token, sessionId: ctx.sessionId, tracked: combined.tracked, bounds: combined.bounds, solids: combined.solids, volume: combined.volume }]);
 }
 

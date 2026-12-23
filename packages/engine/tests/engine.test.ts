@@ -89,6 +89,23 @@ rest = linear_pattern(holes, along: X, count: 2, spacing: 30 mm)
   });
 });
 
+describe('a cut that misses', () => {
+  const part = (at: string) => `model("P")\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (20, 10))\n}\nb = extrude(s, distance: 5 mm)\nt = sketch(on: XY) {\n  c = circle(center: ${at}, diameter: 4 mm)\n}\nk = extrude(t, distance: 5 mm, cut: b)\n`;
+  it('is an error that says where the cut and the body are', async () => {
+    const { report } = await buildProgram(engine, part('(40, 0)'));
+    expect(report.ok).toBe(false);
+    expect(report.diagnostics[0]).toMatchObject({ code: 'CUT_MISSES_BODY' });
+    expect(report.diagnostics[0]!.message).toMatch(/x 38 to 42.*x -10 to 10/);
+    expect((await buildProgram(engine, part('(4, 0)'))).report.ok).toBe(true);
+  });
+
+  it.each(['left', 'right', 'top', 'bottom'])('a slot sketched on the %s wall of a box goes through it, at the height it was drawn', async (side) => {
+    const { report } = await buildProgram(engine, `model("P")\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (40, 40))\n}\nb = extrude(s, distance: 30 mm)\nw = sketch(on: b.side(r_${side})) {\n  c = circle(center: (5, 24), diameter: 6 mm)\n}\nk = extrude(w, distance: 4 mm, cut: b)\n`);
+    expect(report.ok).toBe(true);
+    expect(report.bodies[0]!.round[0]!.at[0]![2]).toBeCloseTo(24, 6);
+  });
+});
+
 describe('pictures', () => {
   it('draws the views and a cut as a PNG, and nothing for an empty model', async () => {
     const { meshes } = await buildProgram(engine, PLATE);
@@ -138,6 +155,30 @@ describe('the workbench of a language model', () => {
     expect(textOf(await bench.run('edit_model', { edits: [{ find: 'mm', replace: 'cm' }] }, false))).toMatch(/occurs \d+ times/);
     expect(bench.draft).toBeNull();
     expect((await bench.run('launch_rocket', {}, false)).ok).toBe(false);
+  });
+
+  it('makes the edits that fit, and says which one did not', async () => {
+    const bench = open('model("P")\nt = 4 mm\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (20, 10))\n}\nb = extrude(s, distance: t)\n');
+    const a = await bench.run('edit_model', { edits: [{ find: 't', replace: 't = 7 mm' }, { find: 'nowhere', replace: 'x' }, { find: 'same', replace: 'same' }] }, false);
+    expect(textOf(a)).toMatch(/^Edit 2: the text to find is not in the program\. The other edits were made\./);
+    expect(bench.lastGood).toContain('t = 7 mm');
+  });
+
+  it('ends a task whose edits change nothing again and again', async () => {
+    const bench = open(PLATE);
+    for (let i = 0; i < 4; i++) await bench.run('edit_model', { edits: [{ find: 'nowhere', replace: 'x' }] }, false);
+    expect(bench.stopped).toMatch(/changed nothing/);
+    expect(bench.draft).toBeNull();
+  });
+
+  it('a shortened task does not carry old edits in full', () => {
+    const call = (id: string, find: string) => [
+      { role: 'assistant', content: [{ type: 'tool_call', callId: id, name: 'edit_model', input: { edits: [{ find, replace: 'y' }] } }] },
+      { role: 'tool', content: [{ type: 'tool_result', callId: id, content: [{ type: 'text', text: 'ok' }] }] },
+    ];
+    const short = JSON.stringify(trimTask([{ role: 'user', content: [] }, ...call('1', 'OLD EDIT'), ...call('2', 'NEW EDIT')], 1, 1));
+    expect(short).not.toContain('OLD EDIT');
+    expect(short).toContain('NEW EDIT');
   });
 
   it('ends a task at its build limit and when the same errors keep coming back', async () => {

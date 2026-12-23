@@ -90,6 +90,7 @@ export class CadWorkbench {
   private builds = 0;
   private lastErrors = '';
   private repeats = 0;
+  private misses = 0;
   private stop: string | null = null;
 
   constructor(private readonly options: WorkbenchOptions) {
@@ -150,18 +151,28 @@ export class CadWorkbench {
         const edits = field(input, 'edits');
         if (!Array.isArray(edits) || edits.length === 0) return refuse('edit_model needs one or more edits, each with find and replace.');
         let next = this.source;
+        const missed: string[] = [];
+        let changed = 0;
         for (const [i, e] of edits.entries()) {
           const find = field(e, 'find');
           const replace = field(e, 'replace');
           if (typeof find !== 'string' || typeof replace !== 'string' || find === '') return refuse(`Edit ${i + 1} needs find and replace. Nothing was changed.`);
+          if (find === replace) continue;
           const places = placesOf(next, find, replace);
           const count = places.length;
-          if (count !== 1) return refuse(`Edit ${i + 1}: the text to find ${count === 0 ? 'is not in the program' : `occurs ${count} times; add the text around it`}. Nothing was changed.\n\nThe program now:\n${this.source.trimEnd()}`);
+          if (count !== 1) {
+            missed.push(`Edit ${i + 1}: the text to find ${count === 0 ? 'is not in the program' : `occurs ${count} times; add the text around it`}.`);
+            continue;
+          }
+          changed++;
           const [from, to] = places[0]!;
           next = next.slice(0, from) + replace + next.slice(to);
         }
-        if (next === this.source) return refuse('These edits change nothing.');
-        return this.build(next, images, true);
+        if (missed.length > 0 && changed === 0) return this.missed(`${missed.join('\n')} Nothing was changed. To replace a whole step, give only its name as find.\n\nThe program now:\n${this.source.trimEnd()}`);
+        if (next === this.source) return this.missed('These edits change nothing: find and replace are the same.');
+        // The edits that fit are made. One wrong line must not cost the others.
+        const answer = await this.build(next, images, true);
+        return missed.length === 0 ? answer : { ...answer, content: [text(`${missed.join('\n')} The other edits were made.\n`), ...answer.content] };
       }
       case 'view_model': {
         if (!images) return refuse('This model cannot read pictures. Use the sizes in the report.');
@@ -192,11 +203,19 @@ export class CadWorkbench {
     }
   }
 
+  /** Edits that change nothing, again and again, are a dead end too. */
+  private missed(why: string): ToolAnswer {
+    if (++this.misses < STUCK_AFTER) return refuse(why);
+    this.stop = 'its edits changed nothing several times';
+    return refuse(`${why}\n\nThis happened several times. Stop here, and tell the user what works and what does not.`);
+  }
+
   /** `show` repeats the program in the answer: after an edit its whole text is nowhere else in the conversation. */
   private async build(source: string, images: boolean, show = false): Promise<ToolAnswer> {
     const limit = this.options.maxBuilds ?? MAX_BUILDS;
     if (this.builds >= limit) return refuse(`This task has used its ${limit} builds. Stop, and tell the user what works and what is still open.`);
     this.builds++;
+    this.misses = 0;
     this.source = source;
     this.changed = true;
     this.built = null;
@@ -317,7 +336,7 @@ export function trimTask<M extends { readonly role: string; readonly content: re
       return { ...m, content } as M;
     }
     if (m.role === 'assistant' && !full.has(i + 1)) {
-      const content = (m.content as { type: string; name?: string; input?: JsonValue }[]).map((p) => (p.type === 'tool_call' && p.name === 'write_model' ? { ...p, input: { program: '# replaced by a later version' } } : p));
+      const content = (m.content as { type: string; name?: string; input?: JsonValue }[]).map((p) => (p.type === 'tool_call' && p.name === 'write_model' ? { ...p, input: { program: '# replaced by a later version' } } : p.type === 'tool_call' && p.name === 'edit_model' ? { ...p, input: { edits: [{ find: '(an earlier edit)', replace: '(made, and in the program now)' }] } } : p));
       return { ...m, content } as M;
     }
     return m;

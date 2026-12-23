@@ -2,6 +2,7 @@
 // text back with the model, a wrong program changes nothing, and the file holds the text.
 import { describe, expect, it } from 'vitest';
 import { compileProgram } from '../src/lang/compile';
+import { reconcile } from '../src/lang/reconcile';
 import { parseProject } from '../src/persistence/envelope';
 import { addFeature, setSuppressed } from '../src/edit/commands';
 import { DocumentStore, ProgramError } from '../src/store/document-store';
@@ -85,6 +86,27 @@ describe('the model follows the text', () => {
     await store.setSource('Edit', 'user', SOURCE.replace('customer', 'client'));
     expect(store.source).toContain('client');
     expect(store.canUndo).toBe(false);
+  });
+});
+
+describe('names for faces and edges', () => {
+  const NAMED = 'model("P")\nwidth = 20 mm\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (width, 10 mm))\n}\nb = extrude(s, distance: 5 mm)\n# the corner people touch\nrim = edge(b.top, b.side(r_right))\nf = fillet(rim, radius: 1 mm)\n';
+
+  it('stay in the text when something else changes', () => {
+    const { document } = compileProgram(NAMED);
+    const next = { ...document, features: document.features.map((f) => (f.id === 'b' ? { ...f, suppressed: true } : f)) };
+    const text = reconcile(NAMED, next);
+    expect(text).toContain('# the corner people touch\nrim = edge(b.top, b.side(r_right))\nf = fillet(rim, radius: 1 mm)');
+    expect(text).toContain('width = 20 mm');
+    expect(compileProgram(text).document.features).toEqual(next.features);
+  });
+
+  it('go away with the step they need, and nothing is left with an error', () => {
+    const { document } = compileProgram(NAMED);
+    const next = { ...document, features: document.features.filter((f) => f.id === 's'), bodies: [] };
+    const again = compileProgram(reconcile(NAMED, next));
+    expect(again.ok).toBe(true);
+    expect(again.document.features.map((f) => f.id)).toEqual(['s']);
   });
 });
 

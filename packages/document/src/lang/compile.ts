@@ -11,7 +11,7 @@ import { edgeKeyFromFaces } from '../provenance/provenance';
 import { emptyDocument } from '../samples/block-part';
 import { kindProblems } from '../schema/kinds';
 import type { AxisRef, BodyRecord, Configuration, ExtrudeDirection, ExtrudeExtent, Feature, Id, ModelDocument, OriginPlane, Parameter, PlaneRef, ProfileRef, ScalarInput, SketchFeature, SketchImportSource, SweepPath, TopoRef, TopoSelect, TopoType } from '../schema/types';
-import { COMMON_ARGS, OP_BY_NAME, OPS, OTHER_NAMES, closest, type ArgSpec, type OpSpec } from './catalog';
+import { COMMON_ARGS, OP_BY_NAME, OPS, OTHER_NAMES, SAME_STEP, closest, type ArgSpec, type OpSpec } from './catalog';
 import type { DetectedRegion } from '../sketch/profiles';
 import { SketchBuilder, fmt, materialRegions, regionsOf } from './sketch';
 import { parseProgram, type Diag, type Program, type SourceSpan, type Statement, type Value } from './syntax';
@@ -36,6 +36,8 @@ export interface Compiled {
   /** Feature id to its statement. */
   readonly steps: ReadonlyMap<Id, Statement>;
   readonly params: ReadonlyMap<string, Statement>;
+  /** Statements that make no step: they only name a face, an edge or a body for later use. */
+  readonly names: readonly Statement[];
   /** Per sketch, the points and circles whose place is a guess, with where it stands in the text. A `raw` sketch is not listed. */
   readonly guesses: ReadonlyMap<Id, ReadonlyMap<Id, SourceSpan>>;
 }
@@ -67,6 +69,7 @@ const CONSTRAINT_ARGS: readonly ArgSpec[] = [
   { name: 'label', type: '(dx, dy)', doc: 'where its size is written' },
 ];
 
+const REPEAT_IN_SKETCH = 'A pattern repeats steps that changed a body. To repeat a shape or a point, draw it repeated in the sketch: spots = ring(point(), center: (0, 0), diameter: 40 mm, count: 6), or grid(circle(diameter: 4 mm), center: (0, 0), count: (2, 2), spacing: (30 mm, 20 mm)).';
 const ORIGINS: readonly string[] = ['XY', 'YZ', 'XZ'];
 const NO_PRINT = { type: 'face', geom: 'unknown', centroid: [0, 0, 0] } as const;
 const DIRECTIONS: Readonly<Record<string, readonly [number, number, number]>> = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1], '+X': [1, 0, 0], '+Y': [0, 1, 0], '+Z': [0, 0, 1], '-X': [-1, 0, 0], '-Y': [0, -1, 0], '-Z': [0, 0, -1] };
@@ -97,6 +100,10 @@ export class Compiler {
   private readonly parameters: Parameter[] = [];
   private readonly bodies = new Map<Id, Id>();
   private readonly sketches = new Map<Id, SketchBuilder['data']>();
+  /** Names for a face, an edge or a list of them, so that a program can say `lid = plate.top` once and use it often. */
+  private readonly selections = new Map<string, Value>();
+  /** The statements that only give a name. */
+  readonly names: Statement[] = [];
   /** Names whose step has an error. A step that uses one is left out silently: one mistake gives one error. */
   private readonly broken = new Set<string>();
   private readonly shown = new Map<Id, { name?: string; visible?: boolean }>();
@@ -105,7 +112,8 @@ export class Compiler {
   private rollback: Id | null = null;
   private modelName = 'Untitled part';
   private units: ModelDocument['displayLengthUnit'] = 'mm';
-  private all: readonly Statement[] = [];
+  /** The statements as they were understood: a size without the word param is a param. */
+  all: readonly Statement[] = [];
   here: SourceSpan = { start: 0, end: 0 };
 
   // ---------- errors ----------
@@ -143,7 +151,8 @@ export class Compiler {
     const rest: Value[] = [];
     const slots = spec.args.filter((x) => x.positional);
     let next = 0;
-    for (const arg of call.args) {
+    for (const given of call.args) {
+      const arg = { ...given, value: this.plain(given.value) };
       let name: string;
       if (arg.name) {
         name = arg.name.name;
@@ -161,7 +170,7 @@ export class Compiler {
         if (!slot && spec.name === 'edges') this.fail('EXTRA_VALUE', 'edges takes one body, step or face', arg.value.span, 'The one edge where two faces meet is edge(FACE_A, FACE_B), without edges( ) around it.');
         if (!slot) this.fail('EXTRA_VALUE', `${spec.name} does not take ${slots.length === 0 ? 'a value without a name' : `more than ${slots.length} value${slots.length === 1 ? '' : 's'} without a name`}`, arg.value.span, `Name it. Settings: ${known.map((x) => x.name).join(', ')}.`);
         if (slot.rest) {
-          rest.push(arg.value);
+          rest.push(...(arg.value.t === 'list' && spec.group === 'body' ? arg.value.items : [arg.value]));
           continue;
         }
         next++;
@@ -185,6 +194,24 @@ export class Compiler {
         return v !== undefined && this.bool(v);
       },
     };
+  }
+
+  /** A name for a selection stands for what it names. */
+  private plain(v: Value): Value {
+    return v.t === 'ref' && v.path.length === 1 ? (this.selections.get(v.path[0]!.name) ?? v) : v.t === 'list' ? { ...v, items: v.items.map((x) => this.plain(x)) } : v;
+  }
+
+  /** Exactly one of these settings. The error says whether one is missing or one is too many. */
+  oneOf(b: Bound, what: string, names: readonly string[], hint?: string): void {
+    const given = names.filter((n) => b.get(n) && !(b.get(n)!.t === 'ref' && !this.isOn(b.get(n)!)));
+    if (given.length === 1) return;
+    const list = names.map((n) => (n === 'through' ? 'through: true' : n)).join(' or ');
+    if (given.length === 0) this.fail('MISSING_SETTING', `${what} needs ${list} (one of them)`, b.span, hint);
+    this.fail('ONE_METHOD', `${what} takes only one of ${list}, and this gives ${given.join(' and ')}`, b.span, `Keep one, and remove ${given.length === 2 ? 'the other' : 'the others'}.`);
+  }
+
+  private isOn(v: Value): boolean {
+    return !(v.t === 'ref' && v.path.length === 1 && v.path[0]!.name === 'false');
   }
 
   // ---------- plain values ----------
@@ -277,7 +304,7 @@ export class Compiler {
   }
 
   private body(v: Value): Id {
-    if (v.t !== 'ref' || v.path.length !== 1) this.fail('EXPECTED_BODY', 'expected the name of a body', v.span);
+    if (v.t !== 'ref' || v.path.length !== 1) this.fail('EXPECTED_BODY', 'expected the name of a body', v.span, v.t === 'expr' && /^[a-z]+$/.test(v.text) ? `'${v.text}' is the name of a function, so it cannot name a step. Give the step another name.` : undefined);
     const f = this.step(v.path[0]!.name, v.span, 'a body');
     const b = this.bodies.get(f.id);
     if (b === undefined) this.fail('NOT_A_BODY', `'${f.id}' is a ${f.kind}, and has no body`, v.span, f.kind === 'sketch' ? `Extrude it first: ${f.id}_body = extrude(${f.id}, distance: 10 mm)` : undefined);
@@ -568,11 +595,15 @@ export class Compiler {
 
   run(source: string, program: Program): void {
     this.source = source;
-    this.all = program.statements;
+    // A size on a line of its own is a param, with or without the word.
+    const steps = new Set(program.statements.filter((s) => s.kind === 'step' && s.value.t === 'call').map((s) => s.name?.name));
+    const isSize = (s: Statement): boolean => s.kind === 'step' && s.name !== undefined && s.title === undefined && (s.value.t === 'expr' || (s.value.t === 'ref' && s.value.path.length === 1 && !steps.has(s.value.path[0]!.name)));
+    const statements = program.statements.map((s) => (isSize(s) ? { ...s, kind: 'param' as const } : s));
+    this.all = statements;
     this.diags.push(...program.diagnostics);
-    for (const st of program.statements) if (st.kind === 'param' && st.name) this.pending.set(st.name.name, st);
-    for (const st of program.statements) if (st.kind === 'param') this.param(st);
-    for (const st of program.statements) {
+    for (const st of statements) if (st.kind === 'param' && st.name) this.pending.set(st.name.name, st);
+    for (const st of statements) if (st.kind === 'param') this.param(st);
+    for (const st of statements) {
       if (st.kind === 'param') continue;
       this.here = st.span;
       const n = this.features.length;
@@ -650,13 +681,39 @@ export class Compiler {
     if (!ok) this.broken.add(`$${name}`);
   }
 
+  /** A name for a face, an edge or a list of them. It makes no step: later steps read it as what it names. */
+  private selection(st: Statement, written: Value): boolean {
+    const v = this.plain(written);
+    const first = v.t === 'list' ? v.items[0] : v;
+    if (!first) return false;
+    const last = first.t === 'call' || first.t === 'ref' ? first.path.at(-1)!.name : '';
+    const type = first.t === 'call' && first.path.length === 1 && ['edges', 'edge'].includes(last) ? 'edge' : (first.t === 'call' && ((first.path.length === 1 && ['faces', 'face'].includes(last)) || (first.path.length === 2 && last === 'side'))) || (first.t === 'ref' && first.path.length === 2 && ['top', 'bottom', 'start', 'end'].includes(last)) ? 'face' : null;
+    if (type === null || !st.name) return false;
+    this.nameIsFree(st.name.name, st.name.span);
+    this.topo(v, type);
+    this.selections.set(st.name.name, v);
+    this.names.push(st);
+    return true;
+  }
+
+  private nameIsFree(id: string, span: SourceSpan): void {
+    if (this.features.some((f) => f.id === id) || this.broken.has(id) || this.selections.has(id)) this.fail('DUPLICATE_NAME', `'${id}' is already the name of a step above`, span, 'Give this one another name, or remove one of the two.');
+    if (ORIGINS.includes(id) || ['X', 'Y', 'Z', 'true', 'false'].includes(id)) this.fail('RESERVED_NAME', `'${id}' already has a meaning`, span);
+  }
+
+  /** Another word for a step, when it takes the same settings here. */
+  private sameStep(op: string, v: Extract<Value, { t: 'call' }>): string {
+    const same = SAME_STEP[op];
+    return same !== undefined && v.args.every((x) => !x.name || OP_BY_NAME.get(same)!.args.some((y) => y.name === x.name!.name)) ? same : op;
+  }
+
   private top(st: Statement): void {
     const v = st.value;
+    if (this.selection(st, v)) return;
     if (v.t !== 'call') {
-      if (st.name && (v.t === 'expr' || v.t === 'ref')) this.fail('NOT_A_STEP', `'${st.name.name}' is given a value, not a step`, st.span, `For a size write: param ${st.name.name} = ${this.source.slice(v.span.start, v.span.end)}`);
       this.fail('NOT_A_STEP', 'expected a step such as plate = extrude(base, distance: 5 mm)', st.span);
     }
-    const op = v.path.map((p) => p.name).join('.');
+    const op = this.sameStep(v.path.map((p) => p.name).join('.'), v);
     const spec = v.path.length === 1 ? OP_BY_NAME.get(op) : undefined;
     const isStep = spec && !['shape', 'constraint', 'select'].includes(spec.group);
     if (!isStep) {
@@ -676,8 +733,18 @@ export class Compiler {
     }
     if (!st.name) this.fail('NAME_NEEDED', `give this ${op} a name`, { start: st.span.start, end: v.path[0]!.span.end }, `Such as my_${op} = ${op}(...). Later steps use the name.`);
     const id = st.name.name;
-    if (this.features.some((f) => f.id === id) || this.broken.has(id)) this.fail('DUPLICATE_NAME', `'${id}' is already the name of a step above`, st.name.span);
-    if (ORIGINS.includes(id) || ['X', 'Y', 'Z', 'true', 'false'].includes(id)) this.fail('RESERVED_NAME', `'${id}' already has a meaning`, st.name.span);
+    this.nameIsFree(id, st.name.span);
+    if (op === 'union' || op === 'subtract' || op === 'common') {
+      const bodies = b.rest('bodies').map((x) => this.body(x));
+      if (bodies.length > 1 && new Set(bodies).size === 1) {
+        // Joined already, with join: in an earlier step. Nothing is left to do, and the name still means that body.
+        if (op !== 'union') this.fail('SELF_BOOLEAN', `these are all the same body, '${bodies[0]}'`, v.span, `A step with join: or cut: changes the body it names and makes no new one. ${op === 'subtract' ? 'That cut is made already: remove this line.' : 'Remove this line.'}`);
+        this.warn('ALREADY_JOINED', `these are one body already, '${bodies[0]}': this step does nothing`, v.span, 'Remove this line. A step with join: adds to the body by itself.');
+        this.selections.set(id, { t: 'ref', path: [{ name: bodies[0]!, span: v.span }], span: v.span });
+        this.names.push(st);
+        return;
+      }
+    }
     const note = b.get('note');
     const base: StepBase = { id, name: st.title ?? titleOf(id), suppressed: b.flag('suppressed'), ...(note ? { comment: this.string(note) } : {}) };
     const f = this.feature(op, base, b, v.block);
@@ -820,8 +887,7 @@ export class Compiler {
         const at = b.need('at');
         const c = this.centres(at);
         const depth = b.get('depth');
-        const through = b.flag('through');
-        if (!depth === !through) this.fail('MISSING_SETTING', 'a hole needs depth or through: true (one of them)', b.span);
+        this.oneOf(b, 'a hole', ['depth', 'through']);
         const tip = b.get('tip');
         const bore = b.get('counterbore');
         const sink = b.get('countersink');
@@ -966,7 +1032,7 @@ export class Compiler {
     const distance = b.get('distance');
     const through = b.flag('through');
     const to = b.get('to');
-    if ((distance ? 1 : 0) + (through ? 1 : 0) + (to ? 1 : 0) !== 1) this.fail('MISSING_SETTING', 'an extrude needs distance, through: true or to (one of them)', b.span, 'Such as distance: 5 mm.');
+    this.oneOf(b, 'an extrude', ['distance', 'through', 'to'], 'Such as distance: 5 mm.');
     if (through && res.operation === 'newBody') this.fail('THROUGH_WHAT', 'through needs a body to go through', b.span, 'Add cut: with the name of the body.');
     const back = b.get('back');
     const symmetric = b.flag('symmetric');
@@ -1029,12 +1095,12 @@ export class Compiler {
 
   private seeds(v: Value, bodyValue: Value | undefined): { seeds: Id[]; target: Id } {
     const items = v.t === 'list' ? v.items : [v];
-    const steps = items.map((x) => (x.t === 'ref' && x.path.length === 1 ? this.step(x.path[0]!.name, x.span, 'a step') : this.fail('EXPECTED_STEP', 'expected the name of a step or a body', x.span)));
+    const steps = items.map((x) => (x.t === 'ref' && x.path.length === 1 ? this.step(x.path[0]!.name, x.span, 'a step') : this.fail('EXPECTED_STEP', 'expected the name of a step or a body', x.span, x.t === 'call' ? REPEAT_IN_SKETCH : undefined)));
     if (steps.length === 0) this.fail('EXPECTED_STEP', 'name what to repeat', v.span);
     const given = bodyValue ? this.body(bodyValue) : undefined;
     // One body on its own is repeated whole. A step that changed a body is repeated as a step.
     if (v.t !== 'list' && this.bodies.get(steps[0]!.id) === steps[0]!.id && given === undefined) return { seeds: [], target: steps[0]!.id };
-    const target = given ?? this.bodies.get(steps[0]!.id) ?? this.fail('NOT_A_BODY', `'${steps[0]!.id}' changes no body, so it cannot be repeated`, items[0]!.span, steps[0]!.kind === 'sketch' ? 'Repeat the step made from it, or use ring or grid inside the sketch.' : undefined);
+    const target = given ?? this.bodies.get(steps[0]!.id) ?? this.fail('NOT_A_BODY', `'${steps[0]!.id}' changes no body, so it cannot be repeated`, items[0]!.span, steps[0]!.kind === 'sketch' ? REPEAT_IN_SKETCH : undefined);
     return { seeds: steps.map((s) => s.id), target };
   }
 
@@ -1074,6 +1140,6 @@ export function compileProgram(source: string, options: CompileOptions = {}): Co
   const c = new Compiler();
   c.run(source, program);
   const diagnostics = [...c.diags].sort((x, y) => x.span.start - y.span.start);
-  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program, steps: c.steps, params: c.params, guesses: c.guesses };
+  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, guesses: c.guesses };
 }
 

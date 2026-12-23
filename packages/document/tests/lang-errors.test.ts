@@ -16,10 +16,54 @@ describe('errors that say what to write', () => {
     expect(e!.help).toMatch(/point\(\(10, 5\)\).*hole\(spots/);
   });
 
-  it('an edge on a line of its own is told where it belongs', () => {
-    const e = first(`${inSketch('r = rect(center: (0, 0), size: (20, 10))')}e = edge(b.top, b.side(r_1))\n`);
-    expect(e).toMatchObject({ code: 'UNKNOWN_STEP', at: 'edge' });
-    expect(e!.help).toMatch(/fillet\(edge\(/);
+  it('a face or an edge can have a name, and means the same as written in place', () => {
+    const part = inSketch('r = rect(center: (0, 0), size: (20, 10))');
+    const named = compileProgram(`${part}lid = b.top\nwall = b.side(r_right)\nrim = edge(lid, wall)\nposts = [edge(b.side(r_top), wall), rim]\nf = fillet(posts, radius: 1 mm)\nm = sketch(on: lid) {\n  p = point((0, 0))\n}\n`);
+    const inPlace = compileProgram(`${part}f = fillet([edge(b.side(r_top), b.side(r_right)), edge(b.top, b.side(r_right))], radius: 1 mm)\nm = sketch(on: b.top) {\n  p = point((0, 0))\n}\n`);
+    expect(named.diagnostics).toEqual([]);
+    expect(named.document.features).toEqual(inPlace.document.features);
+  });
+
+  it('a mistake in a named edge is reported once, where it is written', () => {
+    const source = `${inSketch('r = rect(center: (0, 0), size: (20, 10))')}e = edge(b.top, b.side(r_1))\nf = fillet(e, radius: 1 mm)\n`;
+    expect(first(source)).toMatchObject({ code: 'UNKNOWN_NAME', at: 'r_1' });
+    expect(compileProgram(source).diagnostics).toHaveLength(1);
+  });
+
+  it('a name for a selection cannot be used twice', () => {
+    expect(first(`${inSketch('r = rect(center: (0, 0), size: (20, 10))')}t = b.top\nt = b.bottom\n`)).toMatchObject({ code: 'DUPLICATE_NAME', at: 't' });
+  });
+
+  it('a size without the word param is a param', () => {
+    const c = compileProgram('model("P")\nwidth = 20 mm\nhalf = width / 2\nsame = width\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (width, half))\n}\nb = extrude(s, distance: same)\n');
+    expect(c.diagnostics).toEqual([]);
+    expect(c.document.parameters.map((p) => [p.name, p.expr])).toEqual([['width', '20 mm'], ['half', 'width / 2'], ['same', 'width']]);
+  });
+
+  it('join and cut of two bodies mean union and subtract', () => {
+    const two = `${inSketch('r = rect(center: (0, 0), size: (20, 10))')}c = extrude(s, distance: 9 mm)\n`;
+    const of = (line: string) => compileProgram(`${two}${line}\n`).document.features.at(-1);
+    expect(of('d = join(b, c)')).toEqual(of('d = union(b, c)'));
+    expect(of('d = fuse([b, c])')).toEqual(of('d = union(b, c)'));
+    expect(of('d = cut(b, c)')).toEqual(of('d = subtract(b, c)'));
+    expect(first(`${two}d = cut(s, distance: 2 mm)\n`)!.help).toMatch(/extrude\(\.\.\., cut: body\)/);
+  });
+
+  it('joining what is one body already is a warning, and the name still works', () => {
+    const c = compileProgram(`${inSketch('r = rect(center: (0, 0), size: (20, 10))')}c = extrude(s, distance: 9 mm, join: b)\nall = union(b, c)\nf = fillet(edges(all, parallel: Z), radius: 1 mm)\n`);
+    expect(c.ok).toBe(true);
+    expect(c.diagnostics.map((d) => d.code)).toEqual(['ALREADY_JOINED']);
+    expect(c.document.features.at(-1)).toMatchObject({ kind: 'fillet', target: 'b' });
+  });
+
+  it('two settings where one is allowed: the error names the two', () => {
+    const e = first(`${inSketch('r = rect(center: (0, 0), size: (20, 10))')}c = extrude(s, distance: 5 mm, to: XY)\n`);
+    expect(e).toMatchObject({ code: 'ONE_METHOD' });
+    expect(e!.help).toMatch(/distance and to/);
+  });
+
+  it('a pattern of a point is told about ring and grid', () => {
+    expect(first(`${inSketch('r = rect(center: (0, 0), size: (20, 10))')}p = circular_pattern(of: point((5, 0)), about: Z, count: 4)\n`)!.help).toMatch(/ring\(point\(\)/);
   });
 
   it('a place or a sum on a line of its own in a sketch is told where to go', () => {

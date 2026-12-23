@@ -177,10 +177,16 @@ export function reconcile(start: string | null, doc: ModelDocument): string {
   const printedParams = new Set<string>(first ? [...first.params] : doc.parameters.map((p) => p.name));
   const raw = new Set<string>();
   const rawParams = new Set<string>();
+  let names = true;
   // Each round can only move a statement from kept to written out to stored form, so this ends.
-  for (let round = 0; round < 4 + doc.features.length; round++) {
-    const text = assemble(base, old, doc, printed, printedParams, raw, rawParams);
+  for (let round = 0; round < 5 + 2 * doc.features.length; round++) {
+    const text = assemble(base, old, doc, printed, printedParams, raw, rawParams, names);
     const now = compileProgram(text, { id: doc.id });
+    // A name for a face that is gone would be an error. Without the names, the steps that used them are written out.
+    if (names && old && old.names.length > 0 && !now.ok) {
+      names = false;
+      continue;
+    }
     const d = differences(now, doc);
     if (nothing(d)) return text;
     if (d.features.size === 0 && d.params.size === 0) break;
@@ -197,7 +203,7 @@ export function reconcile(start: string | null, doc: ModelDocument): string {
   throw new Error('this model cannot be written as program text');
 }
 
-function assemble(base: string | null, old: Compiled | null, doc: ModelDocument, printed: ReadonlySet<string>, printedParams: ReadonlySet<string>, raw: ReadonlySet<string>, rawParams: ReadonlySet<string>): string {
+function assemble(base: string | null, old: Compiled | null, doc: ModelDocument, printed: ReadonlySet<string>, printedParams: ReadonlySet<string>, raw: ReadonlySet<string>, rawParams: ReadonlySet<string>, names: boolean): string {
   const src = base !== null && old ? pieces(base, old.program.statements) : null;
   let out = '';
   const put = (st: Statement | undefined, fresh: string | null, blank: boolean): void => {
@@ -210,10 +216,14 @@ function assemble(base: string | null, old: Compiled | null, doc: ModelDocument,
   const model = find('model');
   put(model, model && old!.document.name === doc.name && old!.document.displayLengthUnit === doc.displayLengthUnit ? null : printModel(doc), false);
   doc.parameters.forEach((p, i) => put(old?.params.get(p.name), rawParams.has(p.name) ? rawParam(p) : printedParams.has(p.name) ? printParam(p) : null, i === 0));
+  const waiting = names && old ? [...old.names] : [];
   for (const f of doc.features) {
-    put(old?.steps.get(f.id), raw.has(f.id) ? rawStep(f) : printed.has(f.id) || !old?.steps.has(f.id) ? printFeature(doc, f) : null, true);
+    const own = old?.steps.get(f.id);
+    while (own && waiting[0] && waiting[0].span.start < own.span.start) put(waiting.shift(), null, false);
+    put(own, raw.has(f.id) ? rawStep(f) : printed.has(f.id) || !old?.steps.has(f.id) ? printFeature(doc, f) : null, true);
     if (rollbackOf(doc) === f.id) out += '\nrollback()\n';
   }
+  for (const st of waiting) put(st, null, false);
   const shows = visibleBodies(doc)
     .map((b) => ({ b, f: doc.features.find((x) => x.id === b.id)! }))
     .filter(({ b, f }) => b.name !== f.name || !b.visible)
