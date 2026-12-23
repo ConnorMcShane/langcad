@@ -39,7 +39,7 @@ button, select { font: inherit; color: var(--text); background: var(--bg-input);
 .b-table th, .b-table td { text-align: left; vertical-align: top; padding: 7px 14px 7px 0; border-top: 1px solid var(--border-faint); font-weight: 400; }
 .b-table thead th { color: var(--text-2); font-size: 12px; border-top: 0; white-space: nowrap; vertical-align: bottom; }
 .b-table .is-num { text-align: right; white-space: nowrap; }
-.b-table tbody th { font-weight: 500; }
+.b-table tbody th { font-weight: 500; min-width: 120px; }
 .b-table caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
 .b-table .b-second th, .b-table .b-second td { color: var(--text-2); }
 .b-setup th { width: 190px; color: var(--text-2); }

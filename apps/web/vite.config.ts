@@ -22,10 +22,20 @@ function injectConfig(): Plugin {
   };
 }
 
+/** Benchmark runs lie outside this app's folder, which is all Vite watches. A run that finishes must show up without a restart. */
+function watchBenchmarks(): Plugin {
+  return {
+    name: 'watch-benchmark-runs',
+    configureServer(server) {
+      server.watcher.add(fileURLToPath(new URL('../../benchmarks', import.meta.url)));
+    },
+  };
+}
+
 const page = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig({
-  plugins: [react(), injectConfig(), e2eIdentityPlugin(e2eService)],
+  plugins: [react(), injectConfig(), watchBenchmarks(), e2eIdentityPlugin(e2eService)],
   // One dev cache per port, so a developer's server can run beside another. An e2e run gets its own cache directory.
   cacheDir: e2eCacheDir(e2eService, `node_modules/.vite-${port}`),
   server: {
