@@ -431,7 +431,7 @@ export class SketchController {
       hover: view.hover,
       dimensions: dims,
     });
-    this.annotations.setContent(snapshot.frame, dims, badges);
+    this.annotations.setContent(snapshot.frame, dims, badges, [...sketch.points.values()]);
     this.refreshPreview();
   }
 

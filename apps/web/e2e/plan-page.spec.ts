@@ -80,7 +80,7 @@ test('the status filter shows only the chosen status', async ({ page }) => {
 
 test('the text filter narrows the features', async ({ page }) => {
   await openPlan(page, 1440);
-  await page.getByPlaceholder('Filter by feature, note or release').fill('helix');
+  await page.getByPlaceholder('Filter by feature, note or release').fill('helix and threads');
   await expect(page.locator('.feat-table tbody tr')).toHaveCount(1);
   await expect(page.locator('.feat-table tbody tr td').first()).toHaveText('Helix and threads');
 });

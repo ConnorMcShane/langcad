@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-23 18:10
+Updated: 2026-12-23 18:45
 
 ## Decisions
 
@@ -18,7 +18,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
-| D13 | Try one or two stronger local models. Both are free (Apache 2.0) and fit this Mac. Gemma 4 12B (Google, 7.2 GB) reads pictures and is slower to write. Mellum 2.1 12B Instruct (JetBrains, 7.0 GB) is made for code and should write much faster, and has no pictures | Both; Gemma 4 12B; Mellum 2.1; Neither | Both | 2026-12-23 |
+| D13 | Try a stronger local model. Qwen4 35B in 2-bit (24.3 GB on disk, about 12 GB in memory) reads pictures and writes faster than Qwen3.5 9B, but leaves very little memory free on a 16 GB Mac. Gemma 4 12B (7.2 GB) reads pictures. Mellum 2.1 12B (7.0 GB) is fast and has no pictures. All are free (Apache 2.0) | Qwen4 35B first; Gemma 4 12B; Mellum 2.1; None | Qwen4 35B first | 2026-12-23 |
 
 ## Releases
 
@@ -41,6 +41,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-23 18:45 | Fixed after the full browser run: tool windows in the Workshop style are as compact as before; a constraint badge no longer covers a sketch corner; where two bodies are level, a click takes the smaller one; the plan and benchmark pages no longer scroll sideways |
 | 2026-12-23 18:10 | Benchmark of local models stopped to improve them first, as you asked. Why Qwen3.5 9B failed: one edit that did not fit cancelled all the others, and it sent the same edits until the time was up; a single row of holes with no spacing across it was refused; it writes about 10 tokens a second here; its picture file was on the disk but switched off, because it was never tested. The first two are fixed. The font of the Text tool stays, as you agreed |
 | 2026-12-23 17:40 | Workshop is the style of the app, as you chose, with the cooler 3D view of Standard |
 | 2026-12-23 17:20 | Ready on the working branch, in the app after the benchmark run ends: Claude Code can make and change the open part (tried for real: a wall hook in 28 s, a change in 9 s); print check panel; GLB and OBJ export; shell on joined bodies; sweep along body edges and a helix on a round edge; user guide with a page for every tool; licences page. The assistant may no longer say it made a change that was refused. Version history no longer lists the current version as an earlier one. The 38 old work folders and all merged branches are removed |

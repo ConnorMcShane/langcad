@@ -44,6 +44,7 @@ import {
   projectToScreen,
   resolvePick,
   VERTEX_TOLERANCE_PX,
+  winsPick,
   type PickCandidates,
 } from './pick-math';
 import { createPickIndexBuilder, type PickIndexBuilder } from './picking/pick-index-builder';
@@ -648,6 +649,7 @@ export class SceneViewport {
 
     // Nearest surface along the ray. It occludes edges and vertices behind it.
     let surfaceDepth = Infinity;
+    let surfaceSize = Infinity;
     let faceBody: string | null = null;
     let faceIndex = -1;
     // A body whose index is still building cannot be hit. Its bounds stand in, so nothing behind it can be picked.
@@ -660,8 +662,11 @@ export class SceneViewport {
           continue;
         }
         const hit = raycastTriangles(rec.bvh, o, d, range.near, range.far);
-        if (!hit || hit.distance >= surfaceDepth) continue;
+        if (!hit) continue;
+        const size = rec.bounds ? Math.hypot(...rec.bounds.max.map((v, k) => v - rec.bounds!.min[k]!)) : Infinity;
+        if (!winsPick({ distance: hit.distance, size }, { distance: surfaceDepth, size: surfaceSize }, this.contentRadius)) continue;
         surfaceDepth = hit.distance;
+        surfaceSize = size;
         faceBody = id;
         faceIndex = rangeOwner(rec.faceStarts, rec.faceCounts, hit.triangle);
       }

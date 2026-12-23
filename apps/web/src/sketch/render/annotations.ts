@@ -189,8 +189,9 @@ export class SketchAnnotations {
    * Updates the labels and badges. A label whose dimension is unchanged keeps its
    * element, so clicks on it and an open edit of it are not lost.
    */
-  setContent(frame: SketchPlaneFrame, dimensions: readonly DimensionGraphic[], badges: readonly ConstraintBadge[]): void {
+  setContent(frame: SketchPlaneFrame, dimensions: readonly DimensionGraphic[], badges: readonly ConstraintBadge[], points: readonly Vec2[] = []): void {
     this.frame = frame;
+    this.points = points;
     const kept = new Set<Id>();
     for (const d of dimensions) {
       const prev = this.labelEls.get(d.constraintId);
@@ -366,6 +367,9 @@ export class SketchAnnotations {
     return el;
   }
 
+  /** The points of the sketch, on the plane. Symbols keep off them where there is room. */
+  private points: readonly Vec2[] = [];
+
   /** Moves every annotation to its projected place for the current camera. */
   place(view: OverlayView): void {
     this.lastView = view;
@@ -396,6 +400,8 @@ export class SketchAnnotations {
    */
   private placeBadges(to: (p: Vec2) => Vec2, labelRects: readonly Rect[]): void {
     const taken: Rect[] = [...labelRects];
+    // A symbol on a point would take the press that should drag the point.
+    const grips = this.points.map(to).map((q) => ({ x: q.x - 5, y: q.y - 5, w: 10, h: 10 }));
     // Lit symbols (their geometry hovered or selected) are placed first, so they keep their room.
     const lit = (b: BadgeEntry) => b.refs.some((r) => this.emphasis.has(r)) || this.selection.has(b.id);
     const order = [...this.badgeEls.filter(lit), ...this.badgeEls.filter((b) => !lit(b))];
@@ -403,7 +409,8 @@ export class SketchAnnotations {
       b.el.classList.remove('sk-badge-dot', 'sk-badge-off');
       if (!this.symbolsShown) continue;
       if (!b.size) b.size = { w: b.el.offsetWidth || 18, h: b.el.offsetHeight || 18 };
-      const placement = placeSymbol(to(b.at), b.size, taken, lit(b));
+      const beside = placeSymbol(to(b.at), b.size, [...taken, ...grips], false);
+      const placement = beside.kind === 'chip' || !lit(b) ? beside : placeSymbol(to(b.at), b.size, taken, true);
       if (placement.kind === 'hidden') {
         b.el.classList.add('sk-badge-off');
         continue;

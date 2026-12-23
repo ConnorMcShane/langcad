@@ -92,8 +92,8 @@ export function HorizontalTimeline({ releases, history, today }: TimelineProps) 
           const estimate = isEstimate(r, today);
           const labelStyle =
             side === 'after'
-              ? { left: `${(bar.left + bar.width) * 100}%` }
-              : { right: `${(1 - bar.left) * 100}%` };
+              ? { left: `${(bar.left + bar.width) * 100}%`, right: 0 }
+              : { left: 0, right: `${(1 - bar.left) * 100}%` };
           return (
             <div key={r.id} className="tl-row tl-release">
               <div className="tl-id">{r.id}</div>

@@ -264,7 +264,7 @@ test.describe('sketch path with real input', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', theme0!);
     await page.keyboard.press('t');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme0!);
-    const filterText = async () => page.getByText('Filters', { exact: false }).first().textContent();
+    const filterText = async () => page.getByTestId('pick-status').textContent();
     const filters0 = await filterText();
     await page.keyboard.press('a');
     await expect.poll(filterText).not.toBe(filters0);
