@@ -337,3 +337,25 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 **Imported geometry** has no history. It is one `import` step that names the file, and later steps can cut and extend it.
 
 **Also given up:** the list of earlier IR texts inside a project file. Version history in the project menu covers it.
+
+## ADR-020: a benchmark with fixed checks measures how well a model can use the app
+
+**Date:** 2026-12-23. **Status:** accepted; asked for by the user. How to use it: `docs/BENCHMARK.md`.
+
+**Decision.** `packages/benchmark` holds twelve design tasks in three categories (text, drawing, edit), an evaluator, runners for models, and the record of every run. A task is open or held out. Every mark comes from a check that a program computes from the built solid, the feature history and the program text. No AI judges anything, and the same program always gets the same marks (`--recheck` proves it on a stored run).
+
+**What is judged** is the last version that built, because that is what the app would give the user. A score is the weighted share of passed checks. For an edit it is rescaled, so that handing back the untouched part scores 0. A program that never builds scores 0. A model that cannot take a task, such as a drawing without picture input, scores 0 there and the reason is shown. The overall score is the mean of the categories.
+
+**Shape is compared by volume overlap** with a reference part, after both are moved to a common corner. A part that is right but turned another way is reported as such, and still loses the marks. "Follows its params" rebuilds the program with other values and compares again, so a part with typed-in numbers is found out.
+
+**One loop.** The assistant's loop moved to `packages/engine/src/design-loop.ts`, and the app and the local runner both use it. Every model gets the same guide, tools, limits (30 replies, 14 builds, 15 minutes) and pictures.
+
+**Claude models run through Claude Code** (`claude -p`), the official program, unchanged, with the sign-in the user already made. It gets the CAD tools from a server inside the benchmark (Model Context Protocol, this computer only) and none of its own. [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance) allow ordinary, individual use this way. They do not allow a product to send its users' requests through a plan, so this stays a command for the developer and is not a provider in the app. The app's assistant still needs an API key for Claude. The runner never reads the sign-in, removes API keys from the environment, stops if Claude Code would use a key, and pauses at 85% of the plan's limit.
+
+**Differences that remain between services,** and are written into each run: Claude Code runs its own loop around the model, so older tool answers stay in the conversation, while the local loop keeps only the newest. Claude models think at the set effort and their temperature is not ours to choose; local models run without thinking.
+
+**The record** is plain JSON and pictures in `benchmarks/runs`, in the repository. Each run holds a copy of what it was asked and judged by, so old runs stay readable. Only runs of the same benchmark version are ranked together. Raise `BENCHMARK_VERSION` when a task or check changes.
+
+**Held-out tasks** guard against fitting the guide to the test. The command prints only their scores, and the page keeps their details closed. There is one for each category, so they can show a large effect and not a small one.
+
+**Alternatives considered.** An AI judge: not repeatable, and the user ruled it out. The Anthropic API: exact, but needs a key and costs money for each run; it can be added as one more runner. Comparing program text: many programs make the same part.

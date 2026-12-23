@@ -1,4 +1,4 @@
-// Draws the dimensioned drawings of the drawing tasks as SVG. `npm run bench -- --drawings` turns them into the PNG files that models
+// Draws the dimensioned drawings of the drawing tasks as SVG. `src/run/make-drawings.mts` turns them into the PNG files that models
 // get. The files are kept in the repository, so every run sends the same bytes.
 
 type P = readonly [number, number];

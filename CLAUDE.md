@@ -1,6 +1,6 @@
 # AI-native parametric CAD
 
-Specification: `ai_native_parametric_cad_spec.md`. Working method: `docs/AGENT_WORKFLOW.md`. Current state: `docs/PROGRESS.md`. Plan: `docs/PLAN.md`. Architecture: `docs/ARCHITECTURE.md` and ADR-019 in `docs/DECISIONS.md`. The CAD language: `docs/CAD_LANGUAGE.md`.
+Specification: `ai_native_parametric_cad_spec.md`. Working method: `docs/AGENT_WORKFLOW.md`. Current state: `docs/PROGRESS.md`. Benchmark of models: `docs/BENCHMARK.md`. Plan: `docs/PLAN.md`. Architecture: `docs/ARCHITECTURE.md` and ADR-019 in `docs/DECISIONS.md`. The CAD language: `docs/CAD_LANGUAGE.md`.
 
 ## How we work
 
