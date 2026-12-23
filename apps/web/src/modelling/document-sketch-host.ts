@@ -149,6 +149,9 @@ function reasonOf(err: unknown): string {
 /** The constraint kinds that are sizes (labelled values). A size is checked when it is added or changed. */
 const SIZE_KINDS = new Set<string>(['distance', 'horizontalDistance', 'verticalDistance', 'distanceToLine', 'distanceBetweenLines', 'angle', 'radius', 'diameter']);
 
+/** A label's place to a thousandth of a millimetre: the program text says exactly what the model holds, in short numbers. */
+const toMicron = (v: number): number => Math.round(v * 1000) / 1000;
+
 export class DocumentSketchHost implements SketchHost {
   private confirmed: SketchModel;
   private initialModel: SketchModel;
@@ -309,7 +312,7 @@ export class DocumentSketchHost implements SketchHost {
       (m) => ({
         entities: m.entities,
         constraints: m.constraints.map((x) =>
-          x.id === constraintId ? { ...x, labelOffset: { dx: (x.labelOffset?.dx ?? 0) + delta.x, dy: (x.labelOffset?.dy ?? 0) + delta.y } } : x,
+          x.id === constraintId ? { ...x, labelOffset: { dx: toMicron((x.labelOffset?.dx ?? 0) + delta.x), dy: toMicron((x.labelOffset?.dy ?? 0) + delta.y) } } : x,
         ),
       }),
     );
