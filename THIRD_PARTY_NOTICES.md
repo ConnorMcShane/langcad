@@ -6,7 +6,7 @@ This file lists the third-party software that Sketch Studio 3D ships, with each 
 
 ## The app's own licence
 
-Sketch Studio 3D has no licence chosen yet. Choosing it is the user's decision. The licences below apply to the parts named and do not depend on that choice.
+Sketch Studio 3D is under the MIT licence (the file `LICENSE`). The software below is third-party. Each item keeps its own licence.
 
 ## 1. npm packages in the web app and the server (13)
 
@@ -3356,6 +3356,32 @@ SOFTWARE.
    limitations under the License.
 ````
 
+### Helvetiker Regular (letter outlines for the sketch Text tool)
+
+- Version: three.js example font data, retrieved 2026-12-20.
+- Licence: LicenseRef-MgOpen.
+- Shipped with the app: yes. In the web app, as packages/document/src/sketch/fonts/helvetiker_regular.typeface.json.
+- Notice: Copyright @ 2004 by MAGENTA Ltd. All Rights Reserved.
+- Source: https://github.com/mrdoob/three.js/tree/dev/examples/fonts.
+
+**MgOpen font licence (verbatim)** (packages/document/src/sketch/fonts/LICENSE)
+
+````text
+Copyright @ 2004 by MAGENTA Ltd. All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of the fonts accompanying this license ("Fonts") and associated documentation files (the "Font Software"), to reproduce and distribute the Font Software, including without limitation the rights to use, copy, merge, publish, distribute, and/or sell copies of the Font Software, and to permit persons to whom the Font Software is furnished to do so, subject to the following conditions:
+
+The above copyright and this permission notice shall be included in all copies of one or more of the Font Software typefaces.
+
+The Font Software may be modified, altered, or added to, and in particular the designs of glyphs or characters in the Fonts may be modified and additional glyphs or characters may be added to the Fonts, only if the fonts are renamed to names not containing the word "MgOpen", or if the modifications are accepted for inclusion in the Font Software itself by the each appointed Administrator.
+
+This License becomes null and void to the extent applicable to Fonts or Font Software that has been modified and is distributed under the "MgOpen" name.
+
+The Font Software may be sold as part of a larger software package but no copy of one or more of the Font Software typefaces may be sold by itself.
+
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL MAGENTA OR PERSONS OR BODIES IN CHARGE OF ADMINISTRATION AND MAINTENANCE OF THE FONT SOFTWARE BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
+````
+
 ## 3. Licence exceptions
 
 An exception is a licence that is not on the allowed list. Each one is a decision, with its reason (`scripts/third-party/policy.json`).
@@ -3367,6 +3393,7 @@ An exception is a licence that is not on the allowed list. Each one is a decisio
 | component occt | LGPL-2.1-only WITH OCCT-exception-1.0 | LGPL. OCCT is compiled into occt-wasm. The duties are in docs/LICENCES.md. |
 | component planegcs-freecad | LGPL-2.0-or-later | LGPL. The FreeCAD PlaneGCS code inside planegcs. The duties are in docs/LICENCES.md. |
 | component eigen | MPL-2.0 | Mozilla Public License 2.0, file-level copyleft. Eigen is compiled into planegcs.wasm. Its version is not recorded, so its source offer is not yet met. See docs/LICENCES.md. |
+| component helvetiker | LicenseRef-MgOpen | MgOpen font licence: free to use, change and sell inside a larger program when its notice is included, which the Licences page and THIRD_PARTY_NOTICES.md do. Agreed by the user on 2026-12-23. |
 
 ## 4. Regenerating
 

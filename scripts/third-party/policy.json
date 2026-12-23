@@ -42,6 +42,11 @@
       "id": "eigen",
       "licence": "MPL-2.0",
       "reason": "Mozilla Public License 2.0, file-level copyleft. Eigen is compiled into planegcs.wasm. Its version is not recorded, so its source offer is not yet met. See docs/LICENCES.md."
+    },
+    {
+      "id": "helvetiker",
+      "licence": "LicenseRef-MgOpen",
+      "reason": "MgOpen font licence: free to use, change and sell inside a larger program when its notice is included, which the Licences page and THIRD_PARTY_NOTICES.md do. Agreed by the user on 2026-12-23."
     }
   ]
 }
