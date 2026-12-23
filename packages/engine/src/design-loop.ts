@@ -25,6 +25,8 @@ export interface DesignLoopOptions {
   /** Opens the workbench, at the first call that needs it. */
   readonly open: () => CadWorkbench;
   readonly images: boolean;
+  /** The program of the open part. The model is told it with the request; else a small model forgets to look, and starts a new part. */
+  readonly current?: string;
   /** How many of the newest answers stay whole in the conversation. A small context keeps fewer. */
   readonly keep: number;
   readonly maxRounds: number;
@@ -53,8 +55,19 @@ export const MAX_NUDGES = 3;
 /** A stopped task gets this many more calls to say what works. */
 export const SPARE_ROUNDS = 2;
 
+/** A longer program would fill a small context: the model reads it with a tool, when it needs it. */
+export const LONGEST_OPEN_PART = 8000;
+
+/** The last request, with the open part behind it. Nothing is added when no part is open. */
+function withOpenPart(messages: readonly Message[], program: string | undefined): Message[] {
+  const last = messages.at(-1);
+  if (!program || !/=/.test(program) || program.length > LONGEST_OPEN_PART || last?.role !== 'user') return [...messages];
+  const note = `\n\n(A part is open in the app. This is its program. If the request is about it, change it with edit_model and keep the rest. If the request is for another part, use write_model.)\n\n${program.trimEnd()}`;
+  return [...messages.slice(0, -1), { ...last, content: [...last.content, { type: 'text', text: note }] }];
+}
+
 export async function runDesignLoop(o: DesignLoopOptions): Promise<DesignLoopEnd> {
-  let messages: Message[] = [...o.messages];
+  let messages: Message[] = withOpenPart(o.messages, o.current);
   let bench: CadWorkbench | null = null;
   let nudges = MAX_NUDGES;
   let spare = SPARE_ROUNDS;

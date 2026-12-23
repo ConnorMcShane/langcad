@@ -144,6 +144,12 @@ describe('a cut that misses', () => {
     expect((await buildProgram(engine, part('(4, 0)'))).report.ok).toBe(true);
   });
 
+  it('says that the hole is there already, and not to move the sketch', async () => {
+    const { report } = await buildProgram(engine, 'model("P")\ns = sketch(on: XY) {\n  o = circle(center: (0, 0), diameter: 24 mm)\n  i = circle(center: (0, 0), diameter: 9 mm)\n}\nb = extrude(s, distance: 15 mm)\nt = sketch(on: b.top) {\n  c = circle(center: (0, 0), diameter: 9 mm)\n}\nk = extrude(t, through: true, cut: b)\n');
+    expect(report.diagnostics[0]).toMatchObject({ code: 'CUT_MISSES_BODY' });
+    expect(report.diagnostics[0]!.message).toMatch(/no material there.*not needed: remove it/);
+  });
+
   it.each(['left', 'right', 'top', 'bottom'])('a slot sketched on the %s wall of a box goes through it, at the height it was drawn', async (side) => {
     const { report } = await buildProgram(engine, `model("P")\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (40, 40))\n}\nb = extrude(s, distance: 30 mm)\nw = sketch(on: b.side(r_${side})) {\n  c = circle(center: (5, 24), diameter: 6 mm)\n}\nk = extrude(w, distance: 4 mm, cut: b)\n`);
     expect(report.ok).toBe(true);

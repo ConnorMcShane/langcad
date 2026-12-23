@@ -184,7 +184,7 @@ export class CadWorkbench {
           next = next.slice(0, from) + replace + next.slice(to);
         }
         if (missed.length > 0 && changed === 0) return this.missed(`${missed.join('\n')} Nothing was changed. To replace a whole step, give only its name as find.\n\nThe program now:\n${this.source.trimEnd()}`);
-        if (next === this.source) return this.missed('These edits change nothing: find and replace are the same.');
+        if (next === this.source) return this.missed(`These edits change nothing: find and replace are the same.${this.built && !this.built.report.ok ? ` The errors are still there. ${formatReport(this.source, { ...this.built.report, bodies: [], print: [] })}` : ''}`);
         // The edits that fit are made. One wrong line must not cost the others.
         const answer = await this.build(next, images, true);
         return missed.length === 0 ? answer : { ...answer, content: [text(`${missed.join('\n')} The other edits were made.\n`), ...answer.content] };
@@ -253,7 +253,7 @@ export class CadWorkbench {
       end = '\n\nThis was the last build of this task. Tell the user what works and what is still open.';
     } else if (!built.report.ok) end = '\n\nCorrect these lines with edit_model. Leave the rest of the program as it is.';
     else if (built.report.diagnostics.length > 0) end = '\n\nIt built, with warnings. Settle them first, then compare the part with every point of the request.';
-    else end = '\n\nCompare this with every point of the request. Fix what differs; when nothing does, finish with a short answer.';
+    else end = `\n\n${wholeSize(built.report.bodies)}${offGround(built.report.bodies)}Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.`;
     return { ok: built.report.ok, content: [text(`Build ${this.builds}${Number.isFinite(limit) ? ` of ${limit}` : ''}. ${formatReport(source, built.report)}${show ? `\n\nTHE PROGRAM NOW\n${source.trimEnd()}` : ''}${end}`), ...(await this.picture(built, images))] };
   }
 
@@ -287,6 +287,23 @@ export function programInText(reply: string): string | null {
  * What an edit replaces. A bare name means the whole step or param of that name. So does the first line of a block when the new text
  * brings the whole block: the old one would stay behind otherwise.
  */
+/** Said at the end, where the model decides whether it is done: a line in the middle of the report is passed over. */
+function offGround(bodies: Built['report']['bodies']): string {
+  const shown = bodies.filter((b) => b.visible);
+  const low = Number(Math.min(...shown.map((b) => b.min[2])).toFixed(2));
+  if (shown.length === 0 || low === 0) return '';
+  const lowest = shown.flatMap((b) => b.flat).find((f) => f.looks === '-Z' && Math.abs(f.at - low) < 0.01)?.name.match(/^[A-Za-z_]\w*/)?.[0];
+  return `Its lowest point is ${Math.abs(low)} mm ${low < 0 ? 'BELOW' : 'above'} the ground (z = ${low}): if it must stand on the ground, ${lowest ? `the step '${lowest}' is in the wrong place: that is its lowest face. Move its sketch ${low < 0 ? 'up' : 'down'} by ${Math.abs(low)} mm` : 'a step is in the wrong place'}. `;
+}
+
+/** The size of all visible bodies together: the first number to compare with a request, and the one a small model forgets. */
+function wholeSize(bodies: Built['report']['bodies']): string {
+  const shown = bodies.filter((b) => b.visible);
+  if (shown.length === 0) return '';
+  const [x, y, z] = [0, 1, 2].map((k) => Number((Math.max(...shown.map((b) => b.max[k]!)) - Math.min(...shown.map((b) => b.min[k]!))).toFixed(2)));
+  return `The whole part is ${x} wide (X), ${y} deep (Y) and ${z} high (Z). `;
+}
+
 function placesOf(program: string, find: string, replace: string): [number, number][] {
   const { statements } = parseProgram(program);
   const named = statements.find((s) => s.name?.name === find.trim());

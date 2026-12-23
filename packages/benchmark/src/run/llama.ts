@@ -82,6 +82,7 @@ export class LlamaRunner implements ModelRunner {
     const out = await runDesignLoop({
       messages: [first],
       images: this.info.images,
+      current: input.bench.program,
       keep: 1,
       maxRounds: LIMITS.rounds,
       open: () => input.bench,

@@ -20,13 +20,13 @@ async function build(source: string): Promise<Built> {
   return { compiled, result: null, meshes: new Map(), report: { ok: compiled.ok, diagnostics: compiled.diagnostics, steps: [], bodies: [], print: [] } } as unknown as Built;
 }
 
-function setup(turns: Turn[], hooks: { onTurn?: (n: number) => void } = {}) {
+function setup(turns: Turn[], hooks: { onTurn?: (n: number) => void; open?: string } = {}) {
   const bodies: TurnBody[] = [];
   const applied: string[] = [];
   let revision = 1;
   const cad: AssistantCad = {
     tools: () => CadWorkbench.tools(),
-    open: () => new CadWorkbench({ build, source: () => '' }),
+    open: () => new CadWorkbench({ build, source: () => hooks.open ?? '' }),
     revision: () => revision,
     async apply(source) {
       applied.push(source);
@@ -141,5 +141,15 @@ describe('design loop', () => {
     const reply = await t.ask('What is this?');
     expect(t.applied).toEqual([]);
     expect(reply.notices).toEqual([]);
+  });
+
+  it('tells a local model which part is open, with the request', async () => {
+    const t = setup([{ text: 'It is 20 mm wide.' }], { open: GOOD });
+    await t.ask('How wide is it?');
+    const sent = JSON.stringify(t.bodies[0]!.messages);
+    expect(sent).toContain('A part is open in the app');
+    expect(sent).toContain('param w = 20 mm');
+    // The conversation on the screen keeps the user's own words only.
+    expect(JSON.stringify(t.store.getState().messages)).not.toContain('A part is open');
   });
 });

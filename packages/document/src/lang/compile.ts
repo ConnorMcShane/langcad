@@ -323,7 +323,12 @@ export class Compiler {
     const f = this.features.find((x) => x.id === name);
     if (f) return f;
     if (this.broken.has(name)) throw new CompileFailure(null);
-    if (this.all.some((s) => s.name?.name === name)) this.fail('USED_BEFORE', `'${name}' is defined below this line`, span, 'Steps run from top to bottom. Move it above.');
+    const own = this.all.find((s) => s.name?.name === name);
+    if (own && own.span.start <= span.start && span.end <= own.span.end) this.fail('USED_BEFORE', `'${name}' uses itself`, span, 'A step can only use the steps above it. To change a body, give this step another name.');
+    // A shape is often taken for a step: the cut it is meant for is mostly not needed, since an inner shape is a hole already.
+    const inside = [...this.sketches.values()].find((s) => s.groups.has(name));
+    if (inside) this.fail('SHAPE_NOT_STEP', `'${name}' is a shape inside the sketch '${inside.id}', and here ${wanted} is needed`, span, `Use the whole sketch: ${inside.id}. A shape that lies inside another shape of its sketch is already a hole when the sketch is extruded, so it needs no cut: then remove this step. For a cut of its own, put the shape in a new sketch.`);
+    if (own) this.fail('USED_BEFORE', `'${name}' is defined below this line`, span, 'Steps run from top to bottom. Move it above.');
     if (OP_BY_NAME.has(name)) this.fail('OWN_LINE', `${name}(...) needs a line of its own, with a name`, span, `Write my_${name} = ${name}(...) on a line above, and use my_${name} here.`);
     const near = closest(name, [...this.features.map((x) => x.id), ...[...this.broken].filter((n) => !n.startsWith('$'))]);
     return this.fail('UNKNOWN_NAME', `there is no step '${name}' (expected ${wanted})`, span, near ? `Did you mean ${near}?` : undefined);
@@ -386,7 +391,7 @@ export class Compiler {
         const base = name.replace(/\.\d+$/, '');
         if (![...sk.entities, ...sk.extra].some((e) => e.id === base)) {
           const near = closest(name, sk.entities.filter((e) => e.kind !== 'point').map((e) => e.id));
-          this.fail('UNKNOWN_NAME', `the sketch of '${f.id}' has no curve '${name}'`, curve.span, near ? `Did you mean ${near}?` : `Its curves: ${sk.entities.filter((e) => e.kind !== 'point').map((e) => e.id).slice(0, 20).join(', ')}.`);
+          this.fail('UNKNOWN_NAME', `the sketch of '${f.id}' has no curve '${name}'`, curve.span, `${near ? `Did you mean ${near}? ` : ''}Its curves: ${sk.entities.filter((e) => e.kind !== 'point').map((e) => e.id).slice(0, 20).join(', ')}. These are the walls round the outline; the face at the end of the extrude is ${f.id}.top.`);
         }
       }
       return one(`${f.id}/lat:${name}`, f.id);

@@ -307,6 +307,8 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
               send,
               open: () => (bench = cad.open()),
               images: imageCapable(before) === true,
+              // A cloud model asks for the program when it needs it, so nothing is sent out without a reason.
+              ...(local ? { current: cad.open().program } : {}),
               keep: local ? 1 : 2,
               maxRounds: MAX_ROUNDS,
               halted: () => !isActive(requestId) || controller.signal.aborted,
