@@ -11,8 +11,8 @@ import type { Task } from '../task';
 
 const PIPE = 16;
 const PIPE_Z = 40;
-/** The gap between wall and pipe can only be judged from the photo (16 mm there), so any gap near it is right. */
-const GAPS = range(11, 21, 21);
+/** The gap between wall and pipe can only be judged from the photo: 16 mm there. The bracket is tested at the gap it was made for. */
+const GAPS = range(2, 60, 117);
 const across = (s: Solid): readonly [number, number] => [s.min[0] + 0.3, s.max[0] - 0.3];
 const under = (s: Solid, y: number): number => share(s, range(across(s)[0] + 1, across(s)[1] - 1, 5).flatMap((x) => range(215, 325, 9).map((t): V3 => [x, y + (PIPE + 2.5) * Math.cos((t * Math.PI) / 180), PIPE_Z + (PIPE + 2.5) * Math.sin((t * Math.PI) / 180)])));
 const clear = (s: Solid, y: number, up = 0): boolean => share(s, barAlongX(y, PIPE_Z + up, PIPE - 0.1, across(s))) === 0;
@@ -46,7 +46,7 @@ spots = sketch(on: XZ) {
 screws = extrude(spots_round, distance: 10 mm, symmetric: true, cut: bracket)
 `.replace('spots = sketch(on: XZ) {\n  a = point((0, 80 mm))\n  b = point((0, 0))\n}', 'spots_round = sketch(on: XZ) {\n  a = circle(center: (0, 80 mm), diameter: 4.5 mm)\n  b = circle(center: (0, 0), diameter: 4.5 mm)\n}'),
   traps: [
-    { what: 'pipe too close to the wall', change: (r) => r.replace('gap = 16 mm', 'gap = 4 mm'), caughtBy: ['fits'] },
+    { what: 'pipe too close to the wall', change: (r) => r.replace('gap = 16 mm', 'gap = 30 mm'), caughtBy: ['gap'] },
     { what: 'pipe hole as if 32 mm were the radius', change: (r) => r.replace('r = pipe / 2 + play', 'r = pipe / 2 - 3 mm'), caughtBy: ['fits'] },
     { what: 'screw behind the pipe', change: (r) => r.replace('(0, 80 mm)', '(0, 44 mm)'), caughtBy: ['screws'] },
     { what: 'nothing in front of the pipe', change: (r) => r.replace(/\(middle - r - 6 mm, 40 mm\), \(middle - r - 6 mm, 17 mm\)/, '(middle - r - 6 mm, 19 mm), (middle - r - 6 mm, 17 mm)').replace('arc(to: (middle - r, 40 mm), center: (middle, 40 mm), turn: cw)', '(middle, 23.4 mm)'), caughtBy: ['front'] },
@@ -57,12 +57,16 @@ screws = extrude(spots_round, distance: 10 mm, symmetric: true, cut: bracket)
       const area = share(s, block([s.min[0], -0.3, s.min[2]], [s.max[0], -0.3, s.max[2]], 25)) * (s.max[0] - s.min[0]) * (s.max[2] - s.min[2]);
       return { pass: Math.abs(s.max[1]) < 0.05 && area >= 400, actual: `the back is at y = ${s.max[1].toFixed(2)}, ${(area / 100).toFixed(1)} cm2 on the wall` };
     }),
-    fit('fits', 'The pipe fits, at a gap that agrees with the photo', 'room for a 32 mm pipe, 11 to 21 mm from the wall, with the bracket right under it', (s) => {
+    fit('fits', 'The pipe fits, and the bracket carries it', 'room for a 32 mm pipe, with the bracket right under it', (s) => {
       const g = bestGap(s);
       if (g === undefined) return { pass: false, actual: 'no room for the pipe there' };
       const u = under(s, -(g + PIPE));
       return { pass: u >= 0.75, actual: `with a gap of ${g.toFixed(1)} mm the pipe has room, and ${Math.round(u * 100)}% of its underside is carried` };
-    }, { weight: 4 }),
+    }, { weight: 3 }),
+    fit('gap', 'The gap to the wall agrees with the photo (16 mm)', '11 to 21 mm', (s) => {
+      const g = bestGap(s);
+      return { pass: g !== undefined && g >= 11 && g <= 21, actual: g === undefined ? 'no room for the pipe' : `${g.toFixed(1)} mm` };
+    }, { weight: 2 }),
     fit('above', 'The pipe can be laid in from above', 'the way up is free', (s) => {
       const g = bestGap(s);
       const free = g !== undefined && [6, 12, 20, 30, 45, 60].every((up) => clear(s, -(g + PIPE), up));

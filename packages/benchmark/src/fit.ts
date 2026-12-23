@@ -38,9 +38,11 @@ export function screwHoles(s: Solid, p: Part, diameter: readonly [number, number
   for (const r of rounds(p)) {
     if (r.kind !== 'hole' || r.along !== 'Y' || r.diameter < diameter[0] || r.diameter > diameter[1]) continue;
     const [x, , z] = r.at;
-    // The way of the screw head and the driver, from far in front to where the head comes to rest.
-    const rest = reach(s, [x + r.diameter / 2 + 0.6, s.min[1] - 5, z], [0, 1, 0], s.max[1] - s.min[1] + 10);
-    const front = rest === null ? s.max[1] : s.min[1] - 5 + rest;
+    // The way of the screw head and the driver, from far in front to where the head comes to rest: the first material in its way. That
+    // must be close to the wall. A countersink or counterbore lets the head go deeper, which is right too.
+    const stops = range(0, 300, 6).map((t) => reach(s, [x + (head / 2) * Math.cos((t * Math.PI) / 180), s.min[1] - 5, z + (head / 2) * Math.sin((t * Math.PI) / 180)], [0, 1, 0], s.max[1] - s.min[1] + 10));
+    const front = Math.min(...stops.map((d) => (d === null ? s.max[1] : s.min[1] - 5 + d)));
+    if (front < s.max[1] - 15) continue;
     const way = range(s.min[1] - 40, front - 0.3, 24).flatMap((y) => [0, 60, 120, 180, 240, 300].map((t): V3 => [x + (head / 2) * Math.cos((t * Math.PI) / 180), y, z + (head / 2) * Math.sin((t * Math.PI) / 180)]));
     if (share(s, way) === 0 && isFree([x, 0, z]) && way.every(isFree)) seen.add(`${n(x)},${n(z)}`);
   }

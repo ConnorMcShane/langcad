@@ -9,6 +9,7 @@ const LABELS: Record<string, string> = {
   edit_model: 'Changed the part',
   view_model: 'Looked at the part',
   language_reference: 'Looked up the language',
+  recipe: 'Looked up a recipe',
 };
 
 export function stepLabel(tool: string): string {

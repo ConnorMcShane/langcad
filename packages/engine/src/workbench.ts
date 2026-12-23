@@ -8,6 +8,7 @@ import type { JsonValue, ToolDef, ToolResultPart } from '@cad/ai';
 import { languageReference, languageSkill, parseProgram } from '@cad/document';
 import type { Built } from './build';
 import { renderPng, type RenderOptions, type ViewName } from './render';
+import { RECIPES } from './recipes';
 import { formatReport } from './report';
 
 export interface WorkbenchOptions {
@@ -69,6 +70,11 @@ const TOOLS: readonly ToolDef[] = [
     name: 'language_reference',
     description: 'Every step, shape and setting of the CAD language, in full. Name one, such as loft, to read only that.',
     inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: [], additionalProperties: false },
+  },
+  {
+    name: 'recipe',
+    description: `A short, tested program that shows how one thing is made. Read the one that is close to your part before you write it.\n${RECIPES.map((r) => `${r.name}: ${r.shows}`).join('\n')}`,
+    inputSchema: { type: 'object', properties: { name: { type: 'string', enum: RECIPES.map((r) => r.name) } }, required: ['name'], additionalProperties: false },
   },
 ];
 
@@ -233,6 +239,11 @@ export class CadWorkbench {
         const one = field(input, 'name');
         return { ok: true, content: [text(languageReference(typeof one === 'string' && one !== '' ? { only: one } : {}))] };
       }
+      case 'recipe': {
+        const r = RECIPES.find((x) => x.name === field(input, 'name'));
+        if (!r) return refuse(`There is no such recipe. Recipes: ${RECIPES.map((x) => x.name).join(', ')}.`);
+        return { ok: true, content: [text(`${r.shows}\n\n${r.program}\n\nThis shows the way. Take the sizes, places and names from the request, not from here.`)] };
+      }
       default:
         return refuse(`There is no tool '${name}'. Tools: ${TOOLS.map((t) => t.name).join(', ')}.`);
     }
@@ -287,7 +298,7 @@ export class CadWorkbench {
 
   private async picture(built: Built, images: boolean, options: RenderOptions = {}): Promise<ToolResultPart[]> {
     if (!images || built.meshes.size === 0) return [];
-    const png = await renderPng([...built.meshes.values()], options);
+    const png = await renderPng([...built.meshes.values()], { ...options, names: built.report.bodies.filter((b) => b.visible).flatMap((b) => b.flat) });
     return png ? [{ type: 'image', source: { kind: 'base64', mediaType: 'image/png', data: toBase64(png) } }] : [];
   }
 }
@@ -371,8 +382,9 @@ export function designInstructions(options: { readonly brief?: boolean } = {}): 
   return `You design and change parametric CAD parts for the user, by writing programs in the CAD language below. Use the tools: write_model for a new part, read_model and then edit_model for an existing one. Every write is built and measured at once.
 
 - Decide the shape first, in your head: the overall box, which plane the main outline is on, and its corner points. Then write the program once, without weighing alternatives in it.
+- When the part needs something that a recipe shows, such as a thread, gear teeth, a bent tube, a clip or a standing wall, read that recipe first.
 - Build before you answer. Never say a part is made or changed unless the last build had no errors.
-- When a picture or drawing comes with the request, read every dimension on it first, and compare the built part with it view by view.
+- When a picture or drawing comes with the request, read every dimension on it first, and compare the built part with it view by view. The pictures of your part name its flat faces, in capitals.
 - When a size is missing, choose a sensible one, make it a param, and say so. Ask only when a wrong guess would make the part useless.
 - For a question that needs no change, answer it, with read_model when it is about the current part.
 - The app gives your last good program to the user as one change they can undo. End with a few plain sentences: what the part is, its main params, and what you could not confirm. Do not repeat the program.

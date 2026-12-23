@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compileProgram, languageSkill } from '@cad/document';
-import { buildProgram, CadWorkbench, designInstructions, formatReport, localTemperature, programInText, renderPng, trimTask } from '../src/index';
+import { buildProgram, CadWorkbench, designInstructions, drawSheet, formatReport, localTemperature, programInText, RECIPES, renderPng, trimTask } from '../src/index';
 import { createHeadlessEngine, type HeadlessEngine } from '../src/headless';
 
 const examples = join(__dirname, '../examples');
@@ -460,4 +460,30 @@ tip = thread(shank.side(shank), size: "M6", pitch: 1 mm, length: 12 mm)
       expect(line.points.at(-1)![2]).toBeCloseTo(tip - Math.sign(tip) * 12, 2);
     }
   }, 60_000);
+});
+
+describe('recipes', () => {
+  it.each(RECIPES.map((r) => [r.name, r] as const))('%s builds without a complaint', async (_name, r) => {
+    const { report } = await buildProgram(engine, r.program);
+    expect(report.diagnostics).toEqual([]);
+    for (const b of report.bodies) expect(b.solids).toBe(1);
+  }, 60_000);
+
+  it('a model can look one up, and is told what there is', async () => {
+    const bench = new CadWorkbench({ source: () => '', build: (s) => buildProgram(engine, s) });
+    expect(textOf(await bench.run('recipe', { name: 'knob' }, false))).toContain('revolve(');
+    expect((await bench.run('recipe', { name: 'spoon' }, false)).ok).toBe(false);
+    expect(CadWorkbench.tools().find((t) => t.name === 'recipe')!.description).toContain('gear-wheel');
+  });
+});
+
+describe('names on the pictures', () => {
+  it('are written on the straight views only, and only where the face is seen', async () => {
+    const built = await buildProgram(engine, PLATE);
+    const meshes = [...built.meshes.values()];
+    const names = built.report.bodies.flatMap((b) => b.flat);
+    const same = (view: 'top' | 'iso') => Buffer.compare(Buffer.from(drawSheet(meshes, { views: [view], names })!.rgb), Buffer.from(drawSheet(meshes, { views: [view] })!.rgb)) === 0;
+    expect(same('top')).toBe(false);
+    expect(same('iso')).toBe(true);
+  });
 });

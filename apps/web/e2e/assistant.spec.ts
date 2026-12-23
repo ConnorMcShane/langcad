@@ -107,7 +107,7 @@ test.describe('assistant panel', () => {
     expect(stream.model).toBe('qwen4-35b');
     expect(String(stream.system)).toContain('CAD language');
     // The tools read and write program text. There is none for a single shape or feature (ADR-019).
-    expect(((stream as { tools?: { name: string }[] }).tools ?? []).map((t) => t.name)).toEqual(['read_model', 'write_model', 'edit_model', 'view_model', 'language_reference']);
+    expect(((stream as { tools?: { name: string }[] }).tools ?? []).map((t) => t.name)).toEqual(['read_model', 'write_model', 'edit_model', 'view_model', 'language_reference', 'recipe']);
     expect(JSON.stringify(stream)).not.toMatch(/api[_-]?key|authorization/i);
   });
 

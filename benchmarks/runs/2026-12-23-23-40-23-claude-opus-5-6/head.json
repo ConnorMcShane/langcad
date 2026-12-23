@@ -1,0 +1,229 @@
+{
+ "schema": 1,
+ "id": "2026-12-23-23-40-23-claude-opus-5-6",
+ "startedAt": "2026-12-23T23:40:23.825Z",
+ "finishedAt": "2026-12-23T23:47:23.686Z",
+ "note": "First try of the photo, sketch and complex tasks",
+ "model": {
+  "key": "claude-opus-5-6",
+  "label": "Claude Opus 5.6",
+  "provider": "Claude Code",
+  "resolved": "claude-opus-5-6",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-opus-5-6",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "1.0",
+  "language": "1.3",
+  "guide": "2148fa975f36",
+  "app": "0.1.0",
+  "commit": "85bd6b4",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.98125,
+  "byCategory": {
+   "rough": {
+    "score": 0.9625,
+    "taken": 5,
+    "total": 5,
+    "passed": 4,
+    "completed": 5
+   },
+   "complex": {
+    "score": 1,
+    "taken": 4,
+    "total": 4,
+    "passed": 4,
+    "completed": 4
+   }
+  },
+  "open": {
+   "score": 0.9732142857142857,
+   "taken": 7,
+   "total": 7,
+   "passed": 6,
+   "completed": 7
+  },
+  "heldOut": {
+   "score": 1,
+   "taken": 2,
+   "total": 2,
+   "passed": 2,
+   "completed": 2
+  },
+  "all": {
+   "score": 0.9791666666666666,
+   "taken": 9,
+   "total": 9,
+   "passed": 8,
+   "completed": 9
+  },
+  "ms": 398334,
+  "usage": {
+   "input": 332413,
+   "cached": 229745,
+   "output": 39812
+  },
+  "failures": {
+   "holes": 1,
+   "falseClaim": 1
+  },
+  "errors": {
+   "THREAD_DOES_NOT_FIT": 1,
+   "BOOLEAN_NO_CONTACT": 5
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "rough-1-pipe-bracket",
+   "title": "Bracket for a pipe, from a photo",
+   "category": "rough",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "a5d90c31b07b",
+   "status": "partial",
+   "score": 0.8125,
+   "completed": true,
+   "ms": 77886,
+   "builds": 2,
+   "failures": [
+    "holes",
+    "falseClaim"
+   ],
+   "picture": "rough-1-pipe-bracket.png"
+  },
+  {
+   "taskId": "rough-2-charger-tray",
+   "title": "Tray for a laptop charger, from a photo",
+   "category": "rough",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "a9f4b420ad50",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 69128,
+   "builds": 1,
+   "failures": [],
+   "picture": "rough-2-charger-tray.png"
+  },
+  {
+   "taskId": "rough-3-sketch-bracket",
+   "title": "Shelf bracket, from a hand sketch",
+   "category": "rough",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "58751f909e8e",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 16837,
+   "builds": 1,
+   "failures": [],
+   "picture": "rough-3-sketch-bracket.png"
+  },
+  {
+   "taskId": "rough-4-sketch-hook",
+   "title": "Headphone hook for a desk, from a hand sketch",
+   "category": "rough",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "d69b41715d3a",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 23617,
+   "builds": 1,
+   "failures": [],
+   "picture": "rough-4-sketch-hook.png"
+  },
+  {
+   "taskId": "rough-h-pen-block",
+   "title": "Pen block, from a hand sketch",
+   "category": "rough",
+   "level": 1,
+   "heldOut": true,
+   "taskHash": "88e9c691abf0",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 12842,
+   "builds": 1,
+   "failures": [],
+   "picture": "rough-h-pen-block.png"
+  },
+  {
+   "taskId": "complex-1-screw-and-nut",
+   "title": "Hex screw with a nut that fits",
+   "category": "complex",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "aad276bd9726",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 41063,
+   "builds": 2,
+   "failures": [],
+   "picture": "complex-1-screw-and-nut.png"
+  },
+  {
+   "taskId": "complex-2-gear-pair",
+   "title": "Two gears that run together",
+   "category": "complex",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "af3e36c7f719",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 96659,
+   "builds": 3,
+   "failures": [],
+   "picture": "complex-2-gear-pair.png"
+  },
+  {
+   "taskId": "complex-3-pipe-bend",
+   "title": "Pipe bend with two flanges",
+   "category": "complex",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "6c74683f0274",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 17882,
+   "builds": 1,
+   "failures": [],
+   "picture": "complex-3-pipe-bend.png"
+  },
+  {
+   "taskId": "complex-h-hinge",
+   "title": "Hinge that is printed in one go",
+   "category": "complex",
+   "level": 3,
+   "heldOut": true,
+   "taskHash": "f1d230488eb7",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 42420,
+   "builds": 1,
+   "failures": [],
+   "picture": "complex-h-hinge.png"
+  }
+ ]
+}

@@ -1,0 +1,204 @@
+// Short parts that show how one thing is made in the CAD language. A model looks one up when its part needs that thing, so the guide
+// stays short. Every recipe is built in a test. None of them is a part of the benchmark: that would teach the answers.
+
+export interface Recipe {
+  readonly name: string;
+  /** What it shows, in one line. */
+  readonly shows: string;
+  readonly program: string;
+}
+
+export const RECIPES: readonly Recipe[] = [
+  {
+    name: 'box-with-lid',
+    shows: 'A hollow box, and a lid with a rim that drops into it. Two bodies, printed side by side.',
+    program: `model("Box with lid")
+param length = 70 mm
+param width = 46 mm
+param height = 28 mm
+param wall = 2 mm
+param play = 0.3 mm
+box_sketch = sketch(on: XY) { outline = rect(center: (0, 0), size: (length, width), corner_radius: 5 mm) }
+box = extrude(box_sketch, distance: height)
+hollow = shell(box, thickness: wall, open: box.top)
+# The lid lies beside the box, upside down: its rim looks up.
+param lid_y = width + 10 mm
+lid_sketch = sketch(on: XY) { outline = rect(center: (0, lid_y), size: (length, width), corner_radius: 5 mm) }
+lid = extrude(lid_sketch, distance: wall)
+rim_sketch = sketch(on: lid.top) {
+  outside = rect(center: (0, lid_y), size: (length - 2 * wall - 2 * play, width - 2 * wall - 2 * play), corner_radius: 3 mm - play)
+  inside = rect(center: (0, lid_y), size: (length - 4 * wall - 2 * play, width - 4 * wall - 2 * play), corner_radius: 1 mm)
+}
+rim = extrude(rim_sketch, distance: 4 mm, join: lid)`,
+  },
+  {
+    name: 'slots-in-a-wall',
+    shows: 'A row of slots in an upright wall, in the middle of it. The sketch lies on the wall, and x there runs along the wall.',
+    program: `model("Speaker front")
+param length = 90 mm
+param height = 50 mm
+param depth = 30 mm
+param wall = 3 mm
+param slots = 7
+param pitch = 9 mm
+body_sketch = sketch(on: XY) { outline = rect(center: (0, 0), size: (length, depth)) }
+body = extrude(body_sketch, distance: height)
+hollow = shell(body, thickness: wall, open: body.top)
+# grid is centred on its center, so the row is in the middle. Cut only as deep as the wall.
+slot_sketch = sketch(on: body.front) { row = grid(slot(size: (4 mm, 24 mm)), center: (0, height / 2), count: (slots, 1), spacing: (pitch, 0)) }
+openings = extrude(slot_sketch, distance: wall, cut: body)`,
+  },
+  {
+    name: 'upright-plate',
+    shows: 'A plate on the ground with a second plate standing at its back edge, a rib between them, and holes through both.',
+    program: `model("Camera stand")
+param width = 64 mm
+param depth = 42 mm
+param height = 38 mm
+param t = 5 mm
+# The origin is the middle of the back edge: the part lies at y from -depth to 0.
+floor_sketch = sketch(on: XY) { outline = rect(center: (0, -depth / 2), size: (width, depth)) }
+stand = extrude(floor_sketch, distance: t)
+# Seen from above, the wall is a thin rect along the back edge. It starts on the floor plate.
+wall_sketch = sketch(on: stand.top) { outline = rect(center: (0, -t / 2), size: (width, t)) }
+back_wall = extrude(wall_sketch, distance: height - t, join: stand)
+# The rib is drawn from the side: x is the model's y there. It is centred on x = 0.
+rib_sketch = sketch(on: YZ) { outline = path((-t, t), (-t, height - 8 mm), (-depth + 8 mm, t)) }
+rib_wall = extrude(rib_sketch, distance: 4 mm, symmetric: true, join: stand)
+floor_spots = sketch(on: stand.top) {
+  a = point((-22 mm, -26 mm))
+  b = point((22 mm, -26 mm))
+}
+floor_holes = hole(floor_spots, diameter: 5 mm, through: true)
+wall_spots = sketch(on: back_wall.front) {
+  a = point((-20 mm, 26 mm))
+  b = point((20 mm, 26 mm))
+}
+wall_holes = hole(wall_spots, diameter: 4 mm, depth: t)`,
+  },
+  {
+    name: 'knob',
+    shows: 'A round part as one half outline, turned about its axis, with a groove, a blind hole and grips around it.',
+    program: `model("Knob")
+param diameter = 36 mm
+param height = 22 mm
+param shaft = 6 mm
+half = sketch(on: XZ) {
+  axis = line((0, 0), (0, height), construction: true)
+  outline = path((0, 0), (11 mm, 0), (11 mm, 6 mm), (diameter / 2, 8 mm), (diameter / 2, height - 3 mm), arc(to: (diameter / 2 - 3 mm, height), center: (diameter / 2 - 3 mm, height - 3 mm)), (0, height))
+}
+knob = revolve(half, axis: half.axis)
+shaft_sketch = sketch(on: XY) { hole = circle(center: (0, 0), diameter: shaft) }
+shaft_hole = extrude(shaft_sketch, distance: 14 mm, cut: knob)
+grip_sketch = sketch(on: XY) { grip = circle(center: (diameter / 2 + 1 mm, 0), diameter: 6 mm) }
+grip = extrude(grip_sketch, distance: height, cut: knob)
+grips = circular_pattern(grip, about: Z, count: 10)`,
+  },
+  {
+    name: 'clip',
+    shows: 'One outline with an arc for a round thing that is pushed in, pulled out to a width. For clips, cradles and hooks.',
+    program: `model("Cable clip")
+param cable = 8 mm
+param play = 0.3 mm
+param t = 2.5 mm
+param width = 12 mm
+param r = cable / 2 + play
+param mid = t + r
+# Seen from the front. The arc is more than half a circle, so the cable snaps in from above.
+clip_sketch = sketch(on: XZ) {
+  outline = path((-r - t, 0), (r + 16 mm, 0), (r + 16 mm, t), (r + t, t), (r + t, mid + 2 mm), (r * 0.9, mid + r * 0.435890), arc(to: (-r * 0.9, mid + r * 0.435890), center: (0, mid), turn: cw), (-r - t, mid + 2 mm))
+}
+clip = extrude(clip_sketch, distance: width, symmetric: true)
+screw_spot = sketch(on: clip.side(outline_3)) { s = point((r + 9.5 mm, 0)) }
+screw = hole(screw_spot, diameter: 3.5 mm, through: true, countersink: (7 mm, 90 deg))`,
+  },
+  {
+    name: 'fan-guard',
+    shows: 'Openings that repeat around the middle: draw one, cut it, and turn the cut with circular_pattern.',
+    program: `model("Fan guard")
+param size = 60 mm
+param spokes = 6
+guard_sketch = sketch(on: XY) {
+  outline = rect(center: (0, 0), size: (size, size), corner_radius: 4 mm)
+  screws = grid(circle(diameter: 4.3 mm), center: (0, 0), count: (2, 2), spacing: (50 mm, 50 mm))
+}
+guard = extrude(guard_sketch, distance: 3 mm)
+# One opening between two spokes: from radius 8 to 26, 40 degrees wide.
+opening_sketch = sketch(on: guard.top) {
+  opening = path((7.518, -2.736), (24.432, -8.893), arc(to: (24.432, 8.893), center: (0, 0)), (7.518, 2.736), arc(to: (7.518, -2.736), center: (0, 0), turn: cw))
+}
+opening = extrude(opening_sketch, through: true, cut: guard)
+openings = circular_pattern(opening, about: Z, count: spokes)`,
+  },
+  {
+    name: 'bent-tube',
+    shows: 'A tube or a bar along a bent line: a round profile at the start of the line, swept along it. A second sweep makes it hollow.',
+    program: `model("Drawer handle")
+param bar = 10 mm
+param inside = 6 mm
+param reach = 30 mm
+param span = 96 mm
+param bend = 14 mm
+route = sketch(on: XZ) {
+  way = path((0, 0), (0, reach - bend), arc(to: (bend, reach), center: (bend, reach - bend), turn: cw), (span - bend, reach), arc(to: (span, reach - bend), center: (span - bend, reach - bend), turn: cw), (span, 0), closed: false)
+}
+bar_sketch = sketch(on: XY) { round = circle(center: (0, 0), diameter: bar) }
+handle = sweep(bar_sketch, path: route)
+bore_sketch = sketch(on: XY) { bore = circle(center: (0, 0), diameter: inside) }
+bore = sweep(bore_sketch, path: route, cut: handle)`,
+  },
+  {
+    name: 'square-to-round',
+    shows: 'A shape that changes from one outline to another, made hollow: a loft between two planes, and a smaller loft cut from it.',
+    program: `model("Hose adapter")
+param side = 50 mm
+param hose = 32 mm
+param height = 45 mm
+param wall = 2 mm
+high_plane = plane(XY, offset: height)
+low = sketch(on: XY) { square = rect(center: (0, 0), size: (side, side), corner_radius: 6 mm) }
+high = sketch(on: high_plane) { round = circle(center: (0, 0), diameter: hose) }
+adapter = loft(low, high)
+low_inside = sketch(on: XY) { square = rect(center: (0, 0), size: (side - 2 * wall, side - 2 * wall), corner_radius: 4 mm) }
+high_inside = sketch(on: high_plane) { round = circle(center: (0, 0), diameter: hose - 2 * wall) }
+hollow = loft(low_inside, high_inside, cut: adapter)`,
+  },
+  {
+    name: 'screw-thread',
+    shows: 'A real thread on a rod, and the same thread in a hole, with play so that they turn after printing.',
+    program: `model("Bottle neck and cap")
+param play = 0.3 mm
+# The rod is as thick as the size says: M20 is 20 mm. The thread starts at its free end.
+neck_sketch = sketch(on: XY) { rim = circle(center: (0, 0), diameter: 28 mm) }
+neck = extrude(neck_sketch, distance: 4 mm)
+rod_sketch = sketch(on: neck.top) { rod = circle(center: (0, 0), diameter: 20 mm) }
+rod = extrude(rod_sketch, distance: 16 mm, join: neck)
+outside = thread(rod.side(rod), size: "M20", pitch: 2.5 mm, length: 13 mm, clearance: play, real: true)
+# The hole is narrower than the size: the diameter minus 1.0825 times the pitch, plus the play. It must be a hole step.
+cap_sketch = sketch(on: XY) { outline = circle(center: (40 mm, 0), diameter: 28 mm) }
+cap = extrude(cap_sketch, distance: 14 mm)
+cap_spot = sketch(on: cap.top) { middle = point((40 mm, 0)) }
+cap_hole = hole(cap_spot, diameter: 17.294 mm + play, depth: 11 mm)
+inside = thread(cap_hole, size: "M20", pitch: 2.5 mm, type: internal, clearance: play, real: true)`,
+  },
+  {
+    name: 'gear-wheel',
+    shows: 'A spur gear with involute teeth: a disc up to the root of the teeth, one tooth, and a circular_pattern.',
+    program: `model("Gear, module 3, 14 teeth")
+# With m the module and N the teeth: pitch radius rp = m * N / 2, tip rp + m, root rp - 1.25 * m, base rb = rp * cos(20 deg).
+# At a radius r a tooth is 2 * h wide, as an angle from the middle of the gear, in radians:
+#   h = PI / (2 * N) - play / (2 * rp) + inv(20 deg) - inv(acos(rb / r)), with inv(a) = tan(a) - a; below rb use rb for r.
+#   The points of the tooth are (r * cos(h), -r * sin(h)) going out, and (r * cos(h), r * sin(h)) coming back.
+# Two gears run when they have the same module and stand rp1 + rp2 apart. One points a tooth at the other, which has a gap there:
+# work out the points of its tooth turned by half a pitch, 180 deg / N.
+param teeth = 14
+param thick = 10 mm
+disc_sketch = sketch(on: XY) { root = circle(center: (0, 0), diameter: 34.5 mm) }
+gear = extrude(disc_sketch, distance: thick)
+tooth_sketch = sketch(on: XY) { flank = path((16.821, -2.089), (19.583, -2.432), (20.450, -2.367), (21.554, -2.078), (22.662, -1.622), (23.984, -0.883), (23.984, 0.883), (22.662, 1.622), (21.554, 2.078), (20.450, 2.367), (19.583, 2.432), (16.821, 2.089)) }
+tooth = extrude(tooth_sketch, distance: thick, join: gear)
+all_teeth = circular_pattern(tooth, about: Z, count: teeth)
+bore_sketch = sketch(on: XY) { bore = circle(center: (0, 0), diameter: 8 mm) }
+bore = extrude(bore_sketch, distance: thick, cut: gear)`,
+  },
+];

@@ -15,7 +15,7 @@ export interface BodyFacts3D {
   readonly faces: number;
   readonly edges: number;
   /** Flat faces square to an axis, as a program names them: which way each one looks and where it lies on that axis. */
-  readonly flat: readonly { readonly name: string; readonly looks: string; readonly at: number }[];
+  readonly flat: readonly { readonly name: string; readonly looks: string; readonly at: number; readonly middle?: readonly [number, number, number] }[];
   /** Round faces, grouped by axis and size: holes, bosses and rounded corners. */
   readonly round: readonly { readonly diameter: number; readonly along: string; readonly at: readonly (readonly [number, number, number])[] }[];
 }
@@ -92,7 +92,7 @@ function flatFaces(shape: TrackedShape): BodyFacts3D['flat'] {
     const p = i.fingerprint;
     const name = i.kind === 'face' && p.geom === 'plane' && p.axis ? faceName(i.key) : null;
     const axis = name === null ? undefined : AXES.find(([, k]) => Math.abs(p.axis![k]) > 1 - 1e-6);
-    return name !== null && axis ? [{ name, looks: `${p.axis![axis[1]] > 0 ? '+' : '-'}${axis[0]}`, at: p.centroid[axis[1]] }] : [];
+    return name !== null && axis ? [{ name, looks: `${p.axis![axis[1]] > 0 ? '+' : '-'}${axis[0]}`, at: p.centroid[axis[1]], middle: p.centroid }] : [];
   });
 }
 

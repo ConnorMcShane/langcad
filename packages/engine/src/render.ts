@@ -14,6 +14,8 @@ export interface RenderOptions {
   readonly section?: { readonly axis: 'X' | 'Y' | 'Z'; readonly at: number };
   /** One view's width and height, pixels. */
   readonly tile?: readonly [number, number];
+  /** Flat faces to write their names on, in the straight views. */
+  readonly names?: readonly { readonly name: string; readonly looks: string; readonly at: number; readonly middle?: V3 }[];
 }
 
 export interface Picture {
@@ -59,7 +61,7 @@ const INK: V3 = [28, 32, 40];
 const FONT: Readonly<Record<string, string>> = {
   A: '0E11111F111111', B: '1E11111E11111E', C: '0E11101010110E', D: '1E11111111111E', E: '1F10101E10101F', F: '1F10101E101010', G: '0E11101711110F', H: '1111111F111111', I: '0E04040404040E', J: '0702020202120C', K: '11121418141211', L: '1010101010101F', M: '111B1515111111', N: '11111915131111', O: '0E11111111110E', P: '1E11111E101010', Q: '0E11111115120D', R: '1E11111E141211', S: '0F10100E01011E', T: '1F040404040404', U: '1111111111110E', V: '11111111110A04', W: '11111115151B11', X: '11110A040A1111', Y: '1111110A040404', Z: '1F01020408101F',
   0: '0E11131519110E', 1: '040C040404040E', 2: '0E11010204081F', 3: '1F02040201110E', 4: '02060A121F0202', 5: '1F101E0101110E', 6: '0608101E11110E', 7: '1F010204080808', 8: '0E11110E11110E', 9: '0E11110F01020C',
-  '.': '00000000000C0C', '-': '0000001F000000', '+': '0004041F040400', '=': '00001F001F0000', ' ': '00000000000000',
+  '.': '00000000000C0C', '-': '0000001F000000', '+': '0004041F040400', '=': '00001F001F0000', _: '0000000000001F', '(': '02040808080402', ')': '08040202020408', ',': '000000000C0408', ' ': '00000000000000',
 };
 
 class Canvas {
@@ -91,7 +93,7 @@ class Canvas {
 
 const AA = 2;
 
-function drawView(canvas: Canvas, ox: number, oy: number, [w, h]: readonly [number, number], view: ViewName, bodies: readonly TessellatedBody[], lo: V3, hi: V3, section: RenderOptions['section']): void {
+function drawView(canvas: Canvas, ox: number, oy: number, [w, h]: readonly [number, number], view: ViewName, bodies: readonly TessellatedBody[], lo: V3, hi: V3, section: RenderOptions['section'], names: NonNullable<RenderOptions['names']>): void {
   const { right, up, eye } = basis(view);
   const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i): V3 => [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]]);
   const span = (d: V3): [number, number] => {
@@ -214,6 +216,7 @@ function drawView(canvas: Canvas, ox: number, oy: number, [w, h]: readonly [numb
     }
   }
   const { label, across } = VIEWS[view];
+  if (across && !section) writeNames(canvas, names, { ox, oy: oy + top, w, h: H / AA, eye, at: (p) => [(cx + dot(p, right) * scale) / AA, (cy - dot(p, up) * scale) / AA], depth: (x, y) => depth[Math.floor(y * AA) * W + Math.floor(x * AA)]!, near: slack });
   canvas.text(ox + 8, oy + 7, label, 1, INK);
   if (across) {
     const size = (l: string): string => `${l}=${Number((hi['XYZ'.indexOf(l) as 0]! - lo['XYZ'.indexOf(l) as 0]!).toFixed(2))}`;
@@ -221,6 +224,49 @@ function drawView(canvas: Canvas, ox: number, oy: number, [w, h]: readonly [numb
   }
   for (let x = 0; x < w; x++) canvas.set(ox + x, oy + h - 1, [205, 205, 205]);
   for (let y = 0; y < h; y++) canvas.set(ox + w - 1, oy + y, [205, 205, 205]);
+}
+
+interface NamedView {
+  readonly ox: number;
+  readonly oy: number;
+  readonly w: number;
+  readonly h: number;
+  readonly eye: V3;
+  readonly at: (p: V3) => [number, number];
+  readonly depth: (x: number, y: number) => number;
+  readonly near: number;
+}
+
+/** Writes the names of the flat faces that look at the eye, each where its face is seen and there is room. The rest is left out. */
+function writeNames(canvas: Canvas, names: NonNullable<RenderOptions['names']>, v: NamedView): void {
+  const taken: [number, number, number, number][] = [];
+  let count = 0;
+  for (const f of names) {
+    if (count >= 6 || !f.middle || f.name.length > 40) continue;
+    const k = 'XYZ'.indexOf(f.looks[1]!) as 0 | 1 | 2;
+    const sign = f.looks[0] === '+' ? 1 : -1;
+    if (v.eye[k] * sign < 0.99) continue;
+    const [mx, my] = v.at(f.middle);
+    const [tw, th] = [f.name.length * 6 + 2, 11];
+    const free = (x: number, y: number): boolean => {
+      if (x < 2 || y < 2 || x + tw > v.w - 2 || y + th > v.h - 2) return false;
+      if (taken.some(([a, b, c, d]) => x < c && x + tw > a && y < d && y + th > b)) return false;
+      for (let i = 0; i <= 8; i++) for (const j of [0, th / 2, th]) if (Math.abs(v.depth(x + (tw * i) / 8, y + j) - f.at * sign) > v.near) return false;
+      return true;
+    };
+    // The middle first, then rings around it: a hole or a boss may be in the middle.
+    let place: [number, number] | null = null;
+    for (let r = 0; r <= 120 && !place; r += 8) for (let a = 0; a < (r === 0 ? 1 : 12) && !place; a++) {
+      const [x, y] = [mx - tw / 2 + r * Math.cos((a * Math.PI) / 6), my - th / 2 + r * Math.sin((a * Math.PI) / 6)];
+      if (free(x, y)) place = [Math.round(x), Math.round(y)];
+    }
+    if (!place) continue;
+    count++;
+    const [x, y] = place;
+    taken.push([x, y, x + tw, y + th]);
+    for (let i = 0; i < tw; i++) for (let j = 0; j < th; j++) canvas.set(v.ox + x + i, v.oy + y + j, PAPER);
+    canvas.text(v.ox + x + 2, v.oy + y + 2, f.name, 1, INK);
+  }
 }
 
 /** Draws the bodies from several sides on one sheet, at one scale per view. Null when there is nothing to draw. */
@@ -241,7 +287,7 @@ export function drawSheet(bodies: readonly TessellatedBody[], options: RenderOpt
   const tile = options.tile ?? (views.length === 1 ? ([720, 600] as const) : ([420, 360] as const));
   const columns = Math.min(3, views.length === 4 ? 2 : views.length);
   const canvas = new Canvas(tile[0] * columns, tile[1] * Math.ceil(views.length / columns));
-  views.forEach((v, i) => drawView(canvas, (i % columns) * tile[0], Math.floor(i / columns) * tile[1], tile, v, bodies, lo, hi, options.section));
+  views.forEach((v, i) => drawView(canvas, (i % columns) * tile[0], Math.floor(i / columns) * tile[1], tile, v, bodies, lo, hi, options.section, options.names ?? []));
   return { width: canvas.width, height: canvas.height, rgb: canvas.rgb };
 }
 
