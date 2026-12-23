@@ -290,5 +290,5 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Thin walls, small holes and overhangs | live | R9 | The assistant gets a print check in its report. There is a panel for you too |
 | Automatic tests on every change | live | R0 | |
 | Speed tests on large parts | planned | R9 | |
-| User guide and licences page | live | R9 | Updated to the app of today and merged on the working branch.  |
+| User guide and licences page | live | R9 | Updated to the app of today. |
 | LGPL library can be replaced at run time | planned | R9 | Decision D5 (ADR-007) |
