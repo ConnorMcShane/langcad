@@ -16,6 +16,13 @@ describe('errors that say what to write', () => {
     expect(e!.help).toMatch(/point\(\(10, 5\)\).*hole\(spots/);
   });
 
+  it('a single row may have no spacing across it, and two rows may not', () => {
+    const row = (count: string, spacing: string) => inSketch(`g = grid(circle(diameter: 3 mm), center: (0, 0), count: ${count}, spacing: ${spacing})\n  r = rect(center: (0, 0), size: (90, 90))`);
+    expect(compileProgram(row('(1, 2)', '(0, 50 mm)')).diagnostics).toEqual([]);
+    expect(compileProgram(row('(2, 1)', '(50 mm, 0)')).diagnostics).toEqual([]);
+    expect(first(row('(2, 2)', '(50 mm, 0)'))).toMatchObject({ code: 'NOT_POSITIVE', at: '0' });
+  });
+
   it('a face or an edge can have a name, and means the same as written in place', () => {
     const part = inSketch('r = rect(center: (0, 0), size: (20, 10))');
     const named = compileProgram(`${part}lid = b.top\nwall = b.side(r_right)\nrim = edge(lid, wall)\nposts = [edge(b.side(r_top), wall), rim]\nf = fillet(posts, radius: 1 mm)\nm = sketch(on: lid) {\n  p = point((0, 0))\n}\n`);

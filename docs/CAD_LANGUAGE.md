@@ -202,7 +202,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - shape (no name needed) circle(diameter: d) | point() | rect(size: ...), required. the shape, without its center
   - center: (x, y), required. the middle of the grid
   - count: (nx, ny), required. how many along x and y
-  - spacing: (dx, dy), required. centre to centre
+  - spacing: (dx, dy), required. centre to centre; 0 across a single row
 **use_edge** A body edge copied into the sketch; it follows the body.
   - edge (no name needed) edge(...), required. the edge
   - start: (x, y) | point, required. its start in the sketch

@@ -176,7 +176,7 @@ export class CadWorkbench {
           const places = placesOf(next, find, replace);
           const count = places.length;
           if (count !== 1) {
-            missed.push(`Edit ${i + 1}: the text to find ${count === 0 ? 'is not in the program' : `occurs ${count} times; add the text around it`}.`);
+            missed.push(`Edit ${i + 1}: the text to find ${count === 0 ? 'is not in the program' : `occurs ${count} times, on lines ${places.map(([at]) => next.slice(0, at).split('\n').length).join(', ')}; give the name of the step as find, or add the text around it`}.`);
             continue;
           }
           changed++;
@@ -220,7 +220,10 @@ export class CadWorkbench {
 
   /** Edits that change nothing, again and again, are a dead end too. */
   private missed(why: string): ToolAnswer {
-    if (++this.misses < STUCK_AFTER) return refuse(why);
+    this.misses++;
+    // A small model sends the same edit again. It gets out of that by writing the program anew.
+    if (this.misses === 2) return refuse(`${why}\n\nThis is the second time. Do not send these edits again: write the whole corrected program with write_model.`);
+    if (this.misses < STUCK_AFTER) return refuse(why);
     this.stop = 'its edits changed nothing several times';
     return refuse(`${why}\n\nThis happened several times. Stop here, and tell the user what works and what does not.`);
   }
@@ -301,6 +304,10 @@ function placesOf(program: string, find: string, replace: string): [number, numb
 function occurrences(program: string, find: string): [number, number][] {
   const out: [number, number][] = [];
   for (let i = program.indexOf(find); i >= 0; i = program.indexOf(find, i + find.length)) out.push([i, i + find.length]);
+  // 'h1 = ...' also stands inside 'vh1 = ...'. Whole words come first.
+  const word = (c: string | undefined): boolean => c !== undefined && /\w/.test(c);
+  const whole = out.filter(([from, to]) => !(word(find[0]) && word(program[from - 1])) && !(word(find.at(-1)) && word(program[to])));
+  if (whole.length > 0) return whole;
   if (out.length > 0) return out;
   const words = find.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   if (words.join('') === '') return out;

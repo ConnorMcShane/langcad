@@ -209,6 +209,17 @@ describe('the workbench of a language model', () => {
     expect(bench.lastGood).toContain('t = 7 mm');
   });
 
+  it('takes whole words first, names the lines of a text found twice, and asks for a new program the second time', async () => {
+    const bench = open('model("P")\ns = sketch(on: XY) {\n  vh1 = point((0, 5))\n  h1 = point((0, 5))\n  r = rect(center: (0, 0), size: (20, 20))\n}\nb = extrude(s, distance: 4 mm)\n');
+    await bench.run('edit_model', { edits: [{ find: 'h1 = point((0, 5))', replace: 'h1 = point((0, 6))' }] }, false);
+    expect(bench.program).toContain('  vh1 = point((0, 5))\n  h1 = point((0, 6))');
+    const twice = { edits: [{ find: 'point((0,', replace: 'point((1,' }] };
+    const one = textOf(await bench.run('edit_model', twice, false));
+    expect(one).toContain('occurs 2 times, on lines 3, 4');
+    expect(one).not.toContain('write_model');
+    expect(textOf(await bench.run('edit_model', twice, false))).toContain('write the whole corrected program with write_model');
+  });
+
   it('ends a task whose edits change nothing again and again', async () => {
     const bench = open(PLATE);
     for (let i = 0; i < 4; i++) await bench.run('edit_model', { edits: [{ find: 'nowhere', replace: 'x' }] }, false);
