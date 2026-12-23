@@ -14,6 +14,9 @@ import { PanelRail } from './PanelRail';
 import { commandById } from '../commands/commands';
 import { appCommands } from '../commands/app-commands';
 
+/** A short list needs no filter. It shows from this many features on. */
+const FILTER_THRESHOLD = 10;
+
 /**
  * The model tree, top to bottom, as in the reference layout: Parameters, a filter, one Features list (the origin group,
  * then every sketch and feature in order, with the rollback line), then Parts. Dialogs open in the viewport, beside this
@@ -47,6 +50,7 @@ export function LeftPanel() {
         <PartStatus />
         <ParameterTable />
 
+        {featureCount >= FILTER_THRESHOLD || filter !== '' ? (
         <label className="filter-field">
           <Icon name="filter" size={13} />
           <span className="sr-only">Filter by name or type</span>
@@ -58,6 +62,7 @@ export function LeftPanel() {
             onChange={(e) => setFilter(e.target.value)}
           />
         </label>
+        ) : null}
 
         <section className="features-section" aria-label="Features">
           <div className="section-title features-title">

@@ -9,7 +9,7 @@ import { sketchMode } from '../sketch-mode';
 import { SketchToolbar } from '../sketch/ui/SketchToolbar';
 import '../sketch/ui/sketch.css';
 import { useWorkspace } from '../state/workspace-store';
-import { Icon } from '../ui/Icon';
+import { Icon, type IconName } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 import { partGroupName, partTools, type PartTool, type PartToolGroup, type PartToolMethod, type PartToolState } from './part-tools';
 import { usePartToolState } from './part-tool-state';
@@ -19,7 +19,14 @@ import { toolsThatFit } from './part-toolbar-layout';
 export const SKETCH_SLOT_ID = 'sketch-toolbar-slot';
 
 const MORE_ID = 'more';
+/** Large enough to tell the tools apart at a glance: the icon stands alone, and the name is in the tooltip. */
+const TOOL_ICON = 20;
 const GROUP_ORDER: PartToolGroup[] = ['sketch', 'history', 'features', 'modify', 'edges', 'inspect'];
+
+/** A method that has an icon of its own shows it (Loft, Helix, Split); the others show their tool's icon. */
+function methodIcon(id: string, fallback: IconName): IconName {
+  return id === 'sweep' || id === 'loft' || id === 'helix' || id === 'split' ? id : fallback;
+}
 
 export function CommandToolbar() {
   const mode = useWorkspace((s) => s.mode);
@@ -37,10 +44,10 @@ function SketchModeToolbar() {
       <div className="command-bar">
         <div className="command-group">
           <ToolButton label="Undo" shortcut="Ctrl+Z" onActivate={() => void sketchMode.undo()} disabled={!s.canUndo} testId="undo-button">
-            <Icon name="undo" size={15} />
+            <Icon name="undo" size={TOOL_ICON} />
           </ToolButton>
           <ToolButton label="Redo" shortcut="Ctrl+Shift+Z" onActivate={() => void sketchMode.redo()} disabled={!s.canRedo} testId="redo-button">
-            <Icon name="redo" size={15} />
+            <Icon name="redo" size={TOOL_ICON} />
           </ToolButton>
         </div>
         <div className="toolbar-slot" id={SKETCH_SLOT_ID} data-testid="sketch-toolbar-slot">
@@ -173,6 +180,8 @@ function ToolItem({ tool, state, tabIndex, onFocus }: { tool: PartTool; state: P
       <ToolButton
         label={tool.label}
         shortcut={tool.shortcut}
+        help={tool.help}
+        text={tool.text}
         disabled={tool.disabled(state)}
         pressed={tool.pressed?.(state)}
         onActivate={() => tool.run()}
@@ -180,7 +189,7 @@ function ToolItem({ tool, state, tabIndex, onFocus }: { tool: PartTool; state: P
         testId={tool.testId}
         tabIndex={tabIndex}
       >
-        <Icon name={tool.icon} size={15} />
+        <Icon name={tool.icon} size={TOOL_ICON} />
       </ToolButton>
     </span>
   );
@@ -219,8 +228,8 @@ function SplitItem({ tool, methods, state, tabIndex, onFocus }: { tool: PartTool
   };
   return (
     <span className="command-item command-split" data-tool-id={tool.id} onFocus={onFocus}>
-      <ToolButton label={tool.label} disabled={disabled} onActivate={() => methods[0]!.run()} tipSide="below" testId={tool.testId} tabIndex={tabIndex}>
-        <Icon name={tool.icon} size={15} />
+      <ToolButton label={tool.label} help={tool.help} text={tool.text} disabled={disabled} onActivate={() => methods[0]!.run()} tipSide="below" testId={tool.testId} tabIndex={tabIndex}>
+        <Icon name={tool.icon} size={TOOL_ICON} />
       </ToolButton>
       <button
         ref={arrowRef}
@@ -241,7 +250,7 @@ function SplitItem({ tool, methods, state, tabIndex, onFocus }: { tool: PartTool
           }
         }}
       >
-        <span aria-hidden="true">&#9662;</span>
+        <Icon name="chevron-down" size={10} />
       </button>
       {open ? (
         <ul className="command-menu command-split-menu" role="menu" aria-label={`${tool.label} methods`} ref={listRef} onKeyDown={onMenuKeyDown}>
@@ -250,6 +259,7 @@ function SplitItem({ tool, methods, state, tabIndex, onFocus }: { tool: PartTool
               <button
                 type="button"
                 role="menuitem"
+                aria-label={m.label}
                 title={m.help}
                 data-testid={m.testId}
                 onClick={() => {
@@ -257,7 +267,11 @@ function SplitItem({ tool, methods, state, tabIndex, onFocus }: { tool: PartTool
                   m.run();
                 }}
               >
-                <span>{m.label}</span>
+                <Icon name={methodIcon(m.id, tool.icon)} size={18} />
+                <span className="menu-text">
+                  <span>{m.label}</span>
+                  <span className="menu-help" aria-hidden="true">{m.help}</span>
+                </span>
               </button>
             </li>
           ))}
@@ -296,7 +310,7 @@ function MoreMenu({ tools, state, onClose }: { tools: readonly PartTool[]; state
             t.methods.map((m) => (
               <li key={m.testId} role="none">
                 <button type="button" role="menuitem" disabled={t.disabled(state)} data-testid={`more-${m.id}`} title={m.help} onClick={() => { onClose(); m.run(); }}>
-                  <Icon name={t.icon} size={14} />
+                  <Icon name={methodIcon(m.id, t.icon)} size={16} />
                   <span>{m.label}</span>
                 </button>
               </li>
@@ -314,7 +328,7 @@ function MoreMenu({ tools, state, onClose }: { tools: readonly PartTool[]; state
                     t.run();
                   }}
                 >
-                  <Icon name={t.icon} size={14} />
+                  <Icon name={t.icon} size={16} />
                   <span>{t.label}</span>
                   {t.shortcut ? <kbd>{t.shortcut}</kbd> : null}
                 </button>

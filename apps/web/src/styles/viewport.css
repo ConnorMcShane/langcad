@@ -293,3 +293,35 @@
   overflow: hidden;
   white-space: nowrap;
 }
+
+
+/* What a click can select. All four are on nearly always, so on is the plain state and off is the dimmed one. */
+.view-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.view-filters .tool-button[aria-pressed='true'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+
+.view-filters .tool-button[aria-pressed='true']:disabled {
+  opacity: 1;
+}
+
+.view-filters .tool-button[aria-pressed='true']:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.view-filters .tool-button[aria-pressed='false'] {
+  opacity: 0.35;
+}
+
+.viewport-filter-note {
+  margin-left: 8px;
+  color: var(--selection-amber);
+}

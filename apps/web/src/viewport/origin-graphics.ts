@@ -39,12 +39,12 @@ export type Highlight = 'idle' | 'hover' | 'selected';
 /** Highlight state keyed by selection key. Only reference keys are read here. */
 export type HighlightMap = Readonly<Record<string, Highlight | undefined>>;
 
-const ORIGIN_MARKER_RADIUS = 1.5;
-const ARROW_LENGTH = 3;
+const ORIGIN_MARKER_RADIUS = 0.8;
+const ARROW_LENGTH = 2.6;
 /** Scale of the origin marker during a sketch: small, so it does not cover the drawing. */
-const SKETCH_MARKER_SCALE = 0.27;
-const ARROW_RADIUS = 0.8;
-const LABEL_OFFSET = 6;
+const SKETCH_MARKER_SCALE = 0.5;
+const ARROW_RADIUS = 0.65;
+const LABEL_OFFSET = 3.5;
 
 type AxisName = 'x' | 'y' | 'z';
 
@@ -73,7 +73,7 @@ interface PlaneName {
 }
 
 /** Name height in model units (the plane is 100 mm), and the gap from the plane's top and left edges. */
-const PLANE_NAME_HEIGHT = 5;
+const PLANE_NAME_HEIGHT = 3.8;
 const PLANE_NAME_INSET = 4;
 /** A plane seen at a shallower angle than this (cosine of the angle to its normal) hides its name. */
 const PLANE_NAME_MIN_COS = 0.22;
@@ -256,10 +256,12 @@ export class OriginGraphics {
       // stronger, so the plane under the pointer is clear.
       const idle = this.planesMode === 'auto' && this.bodiesPresent ? PLANE_FILL_OPACITY_WITH_SOLID : PLANE_FILL_OPACITY;
       plane.fill.opacity = state === 'selected' ? 0.26 : state === 'hover' ? 0.14 : idle;
-      plane.fill.visible = !this.planesHidden();
-      plane.edges.visible = !this.planesHidden();
+      // A sketch is looked at square on, so the planes that stand upright to it are only stripes of colour behind the drawing.
+      const upright = this.sketchNormal !== null && Math.abs(plane.normal.dot(new Vector3(...this.sketchNormal))) < 0.05;
+      plane.fill.visible = !this.planesHidden() && !upright;
+      plane.edges.visible = !this.planesHidden() && !upright;
       plane.edgeMaterial.color.setHex(state === 'idle' ? base : color);
-      plane.edgeMaterial.opacity = state === 'idle' ? 0.5 : 0.95;
+      plane.edgeMaterial.opacity = state === 'idle' ? (idle === PLANE_FILL_OPACITY ? 0.5 : 0.28) : 0.95;
       for (const n of plane.names) n.label.visible = plane.facing && !this.planesHidden();
     }
     const originState = map[ORIGIN_ID] ?? 'idle';
@@ -314,7 +316,7 @@ export class OriginGraphics {
     );
     const sprite = new Sprite(material);
     sprite.position.copy(position);
-    sprite.scale.setScalar(7);
+    sprite.scale.setScalar(4.5);
     sprite.renderOrder = 5;
     const visual: LabelVisual = { text, canvas, texture, material };
     redrawLabel(visual, color);

@@ -1,0 +1,258 @@
+/*
+ * Alternative looks for the whole app, chosen with data-look on <html> (app/look.ts). Without one, the app has the
+ * standard look of tokens.css. A look only changes tokens and a few shapes; it never moves or removes a control.
+ */
+
+/* Graphite: neutral greys, flat, no lines where a change of tone will do. */
+:root[data-look='graphite'] {
+  --bg-chrome: #1b1b1c;
+  --bg-panel: #1b1b1c;
+  --bg-panel-raised: #262627;
+  --bg-hover: rgba(255, 255, 255, 0.07);
+  --bg-active: rgba(255, 255, 255, 0.12);
+  --bg-input: #121213;
+  --border: #2c2c2e;
+  --border-strong: #3f3f42;
+  --border-faint: transparent;
+  --text: #ededee;
+  --text-2: #b4b4b8;
+  --text-3: #929297;
+  --text-on-accent: #04201f;
+  --accent: #4ec9c3;
+  --accent-strong: #38b2ac;
+  --accent-soft: rgba(78, 201, 195, 0.16);
+  --focus-ring: 0 0 0 2px rgba(78, 201, 195, 0.8);
+  --radius: 6px;
+  --radius-lg: 10px;
+  --viewport-bg-top: #2b2b2d;
+  --viewport-bg-bottom: #161617;
+  --cube-face-bg: rgba(48, 48, 51, 0.85);
+  --cube-face-hover: rgba(78, 201, 195, 0.3);
+}
+
+:root[data-look='graphite'][data-theme='light'] {
+  --bg-chrome: #ffffff;
+  --bg-panel: #ffffff;
+  --bg-panel-raised: #ffffff;
+  --bg-hover: rgba(0, 0, 0, 0.05);
+  --bg-active: rgba(0, 0, 0, 0.09);
+  --bg-input: #f4f4f5;
+  --border: #e6e6e8;
+  --border-strong: #cfcfd3;
+  --text: #1c1c1e;
+  --text-2: #505055;
+  --text-3: #66666c;
+  --text-on-accent: #ffffff;
+  --accent: #0b7a75;
+  --accent-strong: #086661;
+  --accent-soft: rgba(11, 122, 117, 0.12);
+  --focus-ring: 0 0 0 2px rgba(11, 122, 117, 0.6);
+  --viewport-bg-top: #f7f7f8;
+  --viewport-bg-bottom: #e7e7e9;
+  --cube-face-bg: rgba(255, 255, 255, 0.88);
+  --cube-face-hover: rgba(11, 122, 117, 0.2);
+}
+
+:root[data-look='graphite'] .panel-header {
+  background: transparent;
+  border-bottom-color: transparent;
+}
+
+:root[data-look='graphite'] .brand-mark,
+:root[data-look='float'] .brand-mark,
+:root[data-look='workshop'] .brand-mark {
+  background: var(--accent);
+}
+
+/* Float: the panels are rounded cards over the scene, with more air. */
+:root[data-look='float'] {
+  --bg-chrome: #14131c;
+  --bg-panel: #1e1c29;
+  --bg-panel-raised: #282637;
+  --bg-hover: rgba(200, 190, 255, 0.08);
+  --bg-active: rgba(150, 134, 255, 0.2);
+  --bg-input: #161520;
+  --border: #302d42;
+  --border-strong: #454160;
+  --border-faint: #292638;
+  --text: #eceaf6;
+  --text-2: #b7b3cb;
+  --text-3: #9b96b3;
+  --text-on-accent: #120b33;
+  --accent: #a394ff;
+  --accent-strong: #8f7dff;
+  --accent-soft: rgba(163, 148, 255, 0.18);
+  --focus-ring: 0 0 0 2px rgba(163, 148, 255, 0.8);
+  --radius: 8px;
+  --radius-lg: 14px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --row-h: 30px;
+  --topbar-h: 44px;
+  --toolbar-h: 46px;
+  --panel-header-h: 38px;
+  --viewport-bg-top: #211f2f;
+  --viewport-bg-bottom: #14131c;
+  --cube-face-hover: rgba(163, 148, 255, 0.35);
+}
+
+:root[data-look='float'][data-theme='light'] {
+  --bg-chrome: #eef0f7;
+  --bg-panel: #ffffff;
+  --bg-panel-raised: #ffffff;
+  --bg-hover: rgba(70, 60, 160, 0.06);
+  --bg-active: rgba(91, 75, 219, 0.12);
+  --bg-input: #f5f6fb;
+  --border: #e1e3ef;
+  --border-strong: #c9cce0;
+  --border-faint: #eceef6;
+  --text: #1f1d33;
+  --text-2: #524f6b;
+  --text-3: #66627f;
+  --text-on-accent: #ffffff;
+  --accent: #5b4bdb;
+  --accent-strong: #4a3bc4;
+  --accent-soft: rgba(91, 75, 219, 0.11);
+  --focus-ring: 0 0 0 2px rgba(91, 75, 219, 0.55);
+  --viewport-bg-top: #f8f9fd;
+  --viewport-bg-bottom: #e6e9f4;
+  --cube-face-hover: rgba(91, 75, 219, 0.2);
+}
+
+:root[data-look='float'] .workbench {
+  background: var(--bg-chrome);
+}
+
+:root[data-look='float'] .topbar,
+:root[data-look='float'] .command-toolbar {
+  background: var(--bg-chrome);
+  border-bottom-color: transparent;
+}
+
+:root[data-look='float'] .command-bar {
+  width: auto;
+  flex: 1;
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-panel);
+}
+
+:root[data-look='float'] .panel {
+  margin: 8px 0 8px 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+:root[data-look='float'] .panel-left:not(.is-collapsed),
+:root[data-look='float'] .panel-right:not(.is-collapsed) {
+  width: auto !important;
+}
+
+:root[data-look='float'] .panel-right {
+  margin: 8px 8px 8px 0;
+}
+
+:root[data-look='float'] .panel-header {
+  background: transparent;
+}
+
+:root[data-look='float'] .viewport {
+  margin: 8px 0;
+  border-radius: 14px;
+}
+
+:root[data-look='float'] .resize-handle::after {
+  background: transparent;
+}
+
+:root[data-look='float'] .resize-handle:hover::after,
+:root[data-look='float'] .resize-handle.is-dragging::after {
+  background: var(--accent);
+}
+
+/* Workshop: warm, larger, and each tool carries its name. */
+:root[data-look='workshop'] {
+  --bg-chrome: #211e1b;
+  --bg-panel: #282421;
+  --bg-panel-raised: #332e2a;
+  --bg-hover: rgba(255, 225, 195, 0.08);
+  --bg-active: rgba(255, 145, 77, 0.18);
+  --bg-input: #1c1917;
+  --border: #3b3530;
+  --border-strong: #544b44;
+  --border-faint: #332e2a;
+  --text: #f3ede6;
+  --text-2: #c9bfb4;
+  --text-3: #a89d91;
+  --text-on-accent: #2a1204;
+  --accent: #ff9a5c;
+  --accent-strong: #f5863f;
+  --accent-soft: rgba(255, 154, 92, 0.17);
+  --focus-ring: 0 0 0 2px rgba(255, 154, 92, 0.8);
+  --radius: 5px;
+  --radius-lg: 8px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --row-h: 28px;
+  --topbar-h: 42px;
+  --toolbar-h: 58px;
+  --viewport-bg-top: #35302c;
+  --viewport-bg-bottom: #1f1c19;
+  --cube-face-bg: rgba(60, 53, 47, 0.85);
+  --cube-face-hover: rgba(255, 154, 92, 0.32);
+}
+
+:root[data-look='workshop'][data-theme='light'] {
+  --bg-chrome: #ece6dd;
+  --bg-panel: #f8f5f0;
+  --bg-panel-raised: #fffdfa;
+  --bg-hover: rgba(110, 70, 30, 0.07);
+  --bg-active: rgba(184, 76, 16, 0.12);
+  --bg-input: #fffdfa;
+  --border: #ddd4c8;
+  --border-strong: #c4b8a8;
+  --border-faint: #e8e1d7;
+  --text: #2b241d;
+  --text-2: #5c5146;
+  --text-3: #6d6155;
+  --text-on-accent: #ffffff;
+  --accent: #b04a12;
+  --accent-strong: #953c0b;
+  --accent-soft: rgba(176, 74, 18, 0.11);
+  --focus-ring: 0 0 0 2px rgba(176, 74, 18, 0.55);
+  --viewport-bg-top: #fcfaf6;
+  --viewport-bg-bottom: #e9e2d7;
+  --cube-face-bg: rgba(255, 253, 250, 0.88);
+  --cube-face-hover: rgba(176, 74, 18, 0.2);
+}
+
+:root[data-look='workshop'] .command-toolbar .command-item .tool-button.has-text {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  width: auto;
+  min-width: 42px;
+  height: 48px;
+  padding: 0 3px;
+}
+
+:root[data-look='workshop'] .command-item .tool-text {
+  display: block;
+  font-size: 10.5px;
+  line-height: 1;
+}
+
+:root[data-look='workshop'] .command-group {
+  gap: 0;
+  padding: 0 4px;
+}
+
+:root[data-look='workshop'] .command-split-arrow {
+  width: 12px;
+  height: 48px;
+}

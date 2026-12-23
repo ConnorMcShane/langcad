@@ -40,6 +40,7 @@ export function SketchBox() {
               onClick={() => void sketchMode.finish()}
             >
               <Tick />
+              Finish
             </button>
           </div>
           <p className={`sketch-box-status tone-${s.statusTone}`} data-testid="sketch-status">

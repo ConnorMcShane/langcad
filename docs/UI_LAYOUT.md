@@ -12,7 +12,9 @@ The request, in the user's words: "can we have the side bar on the left have the
 
 ## Toolbar, part mode
 
-Undo, Redo | **Sketch** (icon and word) | Extrude, Revolve | Fillet, Chamfer, Shell | later: plane, pattern, mirror, boolean.
+**Sketch**, Plane | Undo, Redo | Extrude, Revolve | Fillet, Chamfer, Shell | later: plane, pattern, mirror, boolean.
+
+The tools show their icons only; the name and one sentence of help are in the tooltip (asked for by the user on 2026-12-17). In an icon, the accent colour marks what the tool adds or changes.
 
 Only tools that work are shown. No button is a placeholder. A family with several methods is a split button: the main part uses the last method, the arrow lists all of them.
 
@@ -33,8 +35,8 @@ Entering sketch mode replaces the part tools. Finishing or cancelling brings the
 ## Left panel, top to bottom
 
 1. **Parameters:** name on the left, value on the right, one line each, editable in place. Collapsible.
-2. **Filter** field: by name or type.
-3. **Features (n):** one list with everything needed to recreate the part, in order: the default geometry (Origin, Top, Front, Right) in a collapsible group, then every sketch and feature. Each row has an icon for its type and its name. Used sketches are dimmed. A state appears only when it matters: failed, blocked, suppressed, rebuilding. The rollback bar is a plain thick line that can be dragged.
+2. **Filter** field: by name or type. It shows from ten features on.
+3. **Features (n):** one list with everything needed to recreate the part, in order: the default geometry (Origin, Top, Front, Right) in a collapsible group, then every sketch and feature. Each row has an icon for its type and its name. Used sketches are dimmed. A state appears only when it matters: failed, blocked, suppressed, rebuilding. Show and hide is an eye at the right end of the row: seen on hover, and always while the thing is hidden. The rollback bar is a thin line with a handle that can be dragged.
 4. **Parts (n):** the resulting solids, under the features, collapsible, with show and hide.
 
 Double-click edits. Right-click and a hover menu offer edit, rename, suppress, roll back to here and delete.
@@ -48,3 +50,7 @@ Default planes are shown with thin outlines, a light fill and their name at a co
 ## Who decides the mode
 
 `WorkspaceMode` in the workspace state is `{ kind: 'part' }` or `{ kind: 'sketch', sketchId, isNew }`. The toolbar, keyboard shortcuts and viewport read it. Sketch tools come from the catalogue in `apps/web/src/sketch/tools/catalog.ts`; part tools come from a catalogue of the same shape.
+
+## Looks
+
+`apps/web/src/styles/looks.css` holds alternative styles, chosen with `?look=` (`app/look.ts`). A look changes tokens and a few shapes; it never moves or removes a control. Every look has a light and a dark theme.

@@ -21,6 +21,8 @@ interface MenuItem {
   readonly keys?: string;
   readonly disabled?: boolean;
   readonly title?: string;
+  /** Starts a new group: a thin line is drawn above it. */
+  readonly group?: boolean;
   readonly run: () => void;
 }
 
@@ -45,19 +47,20 @@ export function ProjectMenu() {
   const menuRef = useRef<HTMLDivElement>(null);
 
   const writer = mode === 'writer';
+  // Grouped by what they are for: this project, its name and history, files in and out, and delete on its own.
   const items: MenuItem[] = [
     { id: 'new', label: 'New project', disabled: !storageAvailable, run: () => void projects.newProject() },
     { id: 'open', label: 'Open…', keys: OPEN_KEYS, disabled: !storageAvailable, run: () => projects.openDialog() },
     { id: 'save', label: 'Save', keys: SAVE_KEYS, disabled: !writer, title: writer ? undefined : 'This tab does not hold the project, so it cannot save it.', run: () => void projects.save() },
     { id: 'copy', label: 'Make a copy', disabled: !storageAvailable, run: () => void projects.makeCopy() },
+    { id: 'rename', label: 'Rename', group: true, run: () => focusName() },
     { id: 'versions', label: 'Version history…', disabled: !storageAvailable, run: () => projects.openVersionHistory() },
-    { id: 'download', label: 'Download project file', run: () => projects.downloadFile() },
-    { id: 'export', label: 'Export…', run: () => setExportOpen(true) },
-    { id: 'import', label: 'Open project file…', disabled: !storageAvailable, run: () => pickProjectFile() },
-    { id: 'import-file', label: 'Import a file…', disabled: !writer, title: writer ? 'Import a STEP, STL or 3MF file into this part' : 'This tab does not hold the project, so it cannot import a file.', run: () => pickImportFile() },
     ...(copyCount > 0 ? [{ id: 'copies', label: `Unsaved copies (${copyCount})…`, run: () => projects.openRecovery() }] : []),
-    { id: 'rename', label: 'Rename', run: () => focusName() },
-    { id: 'delete', label: 'Delete project…', disabled: projectId === null, run: () => projectId && projects.askDelete(projectId) },
+    { id: 'import-file', label: 'Import a file…', group: true, disabled: !writer, title: writer ? 'Import a STEP, STL or 3MF file into this part' : 'This tab does not hold the project, so it cannot import a file.', run: () => pickImportFile() },
+    { id: 'export', label: 'Export…', title: 'Save the part as a file for printing or another CAD program', run: () => setExportOpen(true) },
+    { id: 'import', label: 'Open project file…', group: true, disabled: !storageAvailable, run: () => pickProjectFile() },
+    { id: 'download', label: 'Download project file', run: () => projects.downloadFile() },
+    { id: 'delete', label: 'Delete project…', group: true, disabled: projectId === null, run: () => projectId && projects.askDelete(projectId) },
   ];
   const enabled = items.filter((i) => !i.disabled);
 
@@ -192,12 +195,12 @@ export function ProjectMenu() {
           <div ref={menuRef} className="project-menu-list" role="menu" aria-label="Project" data-testid="project-menu" onKeyDown={onMenuKey}>
             {items.map((item) =>
               item.disabled ? (
-                <button key={item.id} type="button" role="menuitem" className="menu-item" disabled title={item.title} data-testid={`menu-${item.id}`}>
+                <button key={item.id} type="button" role="menuitem" className={`menu-item ${item.group ? 'starts-group' : ''}`} disabled title={item.title} data-testid={`menu-${item.id}`}>
                   <span>{item.label}</span>
                   {item.keys ? <kbd>{item.keys}</kbd> : null}
                 </button>
               ) : (
-                <button key={item.id} type="button" role="menuitem" className="menu-item" data-testid={`menu-${item.id}`} onClick={() => choose(item)}>
+                <button key={item.id} type="button" role="menuitem" className={`menu-item ${item.group ? 'starts-group' : ''}`} title={item.title} data-testid={`menu-${item.id}`} onClick={() => choose(item)}>
                   <span>{item.label}</span>
                   {item.keys ? <kbd>{item.keys}</kbd> : null}
                 </button>

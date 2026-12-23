@@ -16,7 +16,9 @@
 }
 
 .project-name {
-  min-width: 80px;
+  /* As wide as the name, so the menu arrow sits right beside it. */
+  field-sizing: content;
+  min-width: 40px;
   max-width: 320px;
   height: 24px;
   padding: 0 6px;
@@ -97,6 +99,21 @@
   font-size: var(--fs-md);
   text-align: left;
   cursor: pointer;
+}
+
+.menu-item.starts-group {
+  position: relative;
+  margin-top: 9px;
+}
+
+.menu-item.starts-group::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: -5px;
+  height: 1px;
+  background: var(--border);
 }
 
 .menu-item:hover:not(:disabled),
@@ -465,4 +482,20 @@
 
 .notice-actions .icon-only {
   margin-left: auto;
+}
+
+
+/* The delete button of an unsaved copy sits at the right end of its row, not on a line of its own. */
+li:has(> .copy-delete) {
+  position: relative;
+}
+
+li:has(> .copy-delete) .copy-row {
+  padding-right: 44px;
+}
+
+li > .copy-delete {
+  position: absolute;
+  right: 8px;
+  top: calc(50% - 13px);
 }

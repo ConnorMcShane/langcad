@@ -20,6 +20,42 @@ kbd {
   color: var(--text-3);
 }
 
+/* Every drop-down looks the same: our own arrow, not the system's. */
+select {
+  appearance: none;
+  padding-right: 24px !important;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(-45deg, transparent 50%, var(--text-3) 50%);
+  background-position: right 13px center, right 9px center;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+}
+
+/* A button for something seldom used: plain text until the pointer is on it. */
+.quiet-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.quiet-button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.quiet-button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 /* Icon buttons */
 .tool-button,
 .icon-only {
@@ -50,7 +86,7 @@ kbd {
 .tool-button[aria-pressed='true'] {
   color: var(--accent);
   background: var(--accent-soft);
-  border-color: rgba(92, 155, 255, 0.35);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .tool-button:focus-visible,
@@ -80,10 +116,10 @@ kbd {
   left: 0;
   top: 0;
   z-index: 1000;
-  display: flex;
-  align-items: center;
+  display: grid;
+  gap: 2px;
   white-space: nowrap;
-  padding: 4px 7px;
+  padding: 5px 9px;
   border-radius: var(--radius);
   font-size: var(--fs-sm);
   color: var(--text);
@@ -103,6 +139,19 @@ kbd {
 
 .tip kbd {
   margin-left: 8px;
+}
+
+.tip-name {
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+
+.tip-help {
+  max-width: 230px;
+  white-space: normal;
+  line-height: 1.4;
+  color: var(--text-2);
 }
 
 /* Status chip, tags */

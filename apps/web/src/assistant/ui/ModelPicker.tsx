@@ -59,7 +59,7 @@ export function ModelPicker() {
 
   return (
     <div className="assistant-picker">
-      <label htmlFor={`${id}-model`} className="assistant-label">
+      <label htmlFor={`${id}-model`} className="sr-only">
         Model
       </label>
       <select
@@ -100,7 +100,8 @@ export function ModelPicker() {
           <p className="assistant-hint">Loading the list contacts {GROUP_NAME[provider]}, a company. No messages are sent to it.</p>
         </div>
       ) : null}
-      <p id={`${id}-note`} className="assistant-hint">
+      {/* On this Mac the sharing note below already says so; it is kept for screen readers. */}
+      <p id={`${id}-note`} className={isCloud(provider) ? 'assistant-hint' : 'sr-only'}>
         {isCloud(provider) ? 'Cloud model. Read the note below before sending.' : 'Runs on this Mac.'}
       </p>
     </div>

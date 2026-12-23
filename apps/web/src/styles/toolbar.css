@@ -22,7 +22,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 0 8px;
+  padding: 0 7px;
   flex: none;
 }
 
@@ -48,19 +48,21 @@
 }
 
 .command-split-arrow {
+  display: grid;
+  place-items: center;
   width: 14px;
-  height: 28px;
+  height: 32px;
   padding: 0;
   border: 0;
+  border-radius: var(--radius);
   background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 10px;
+  color: var(--text-3);
   cursor: pointer;
 }
 
 .command-split-arrow:hover:not(:disabled),
 .command-split-arrow[aria-expanded='true'] {
+  background: var(--bg-hover);
   color: var(--text);
 }
 
@@ -76,6 +78,37 @@
 .command-split-menu {
   left: 0;
   right: auto;
+  width: 290px;
+}
+
+.command-menu button > svg {
+  flex: none;
+}
+
+.command-menu .menu-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.command-menu .menu-help {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+}
+
+/* The part tools show their icons only: the name is in the tooltip. A look can ask for the words (looks.css). */
+.command-item .tool-text {
+  display: none;
+}
+
+.command-toolbar .command-group .tool-button,
+.command-toolbar .command-item .tool-button.has-text {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
 }
 
 .command-toolbar .tool-button.has-text {

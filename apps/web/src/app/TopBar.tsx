@@ -43,9 +43,10 @@ export function TopBar() {
         <ToolButton label="Benchmarks: how well AI models design parts" onActivate={() => window.open('/benchmarks/', '_blank')} tipSide="below-end" testId="benchmarks-link">
           <Icon name="chart" />
         </ToolButton>
-        <span className="status-chip" title={privacy} data-testid="privacy-badge">
-          <span className="status-dot" aria-hidden="true" />
-          Local workspace
+        {/* A quiet padlock while everything stays here; it speaks up only when messages go to a company. */}
+        <span className={`privacy-mark ${company ? 'is-shared' : ''}`} role="img" aria-label={privacy} title={privacy} data-testid="privacy-badge">
+          <Icon name="lock" size={14} />
+          {company ? <span aria-hidden="true">Shared with {company}</span> : null}
         </span>
         <ToolButton
           label="Search tools"

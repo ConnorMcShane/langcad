@@ -66,22 +66,27 @@ export type IconName =
   | 'grip'
   | 'check'
   | 'more'
-  | 'filter';
+  | 'filter'
+  | 'import'
+  | 'rename'
+  | 'lock';
+
+/** What a tool adds or changes is drawn in the accent colour, so tools that act on the same block read apart. */
+const ACCENT = { stroke: 'var(--accent)' } as const;
 
 const PATHS: Record<IconName, ReactElement> = {
+  // Extrude: a flat profile pulled up. In every tool icon the accent colour marks what the tool adds or changes.
   extrude: (
     <>
-      <path d="M2.5 9.5 6 6.5h7l-3.5 3z" />
-      <path d="M2.5 9.5v-6l3.5-3h7v6l-3.5 3" />
-      <path d="M2.5 3.5 6 6.5M9.5 3.5v6" />
+      <path d="M1.8 11.2 8 8.4l6.2 2.8L8 14z" fill="currentColor" fillOpacity="0.16" />
+      <path d="M8 10.6V2M5.3 4.6 8 1.9l2.7 2.7" style={ACCENT} />
     </>
   ),
   revolve: (
     <>
-      <path d="M8 2v12" strokeDasharray="2 1.6" />
-      <path d="M4 4.5a5.5 5.5 0 0 1 8 0" />
-      <path d="M12 9.5a5.5 5.5 0 0 1-8 0" />
-      <path d="M12 4.5 12 2.5M10.5 3.5 12 4.5 13.5 3.5" />
+      <path d="M8 1.5v13" strokeDasharray="2 1.6" />
+      <path d="M11.4 5.2c1.7.5 2.8 1.5 2.8 2.7 0 1.8-2.8 3.2-6.2 3.2S1.8 9.7 1.8 7.9c0-1.5 1.7-2.7 4-3.1" style={ACCENT} />
+      <path d="M4 3.2 6.1 4.7 4.7 6.9" style={ACCENT} />
     </>
   ),
   // Fillet and chamfer are the same block corner, seen flat: a rounded corner for a fillet, a straight cut for a
@@ -102,38 +107,40 @@ const PATHS: Record<IconName, ReactElement> = {
   ),
   shell: (
     <>
-      <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
-      <rect x="5" y="5" width="6" height="6" rx="0.6" strokeDasharray="1.6 1.4" />
+      <path d="M1.8 5.2 8 2.3l6.2 2.9v5.6L8 13.7l-6.2-2.9z" />
+      <path d="M1.8 5.2 8 8.1l6.2-2.9M8 8.1v5.6" />
+      <path d="M4.7 5.2 8 3.7l3.3 1.5L8 6.7z" fill="var(--accent)" fillOpacity="0.3" style={ACCENT} />
     </>
   ),
   // A hole: the face of a block with a round hole in it, and the axis of the hole dashed through the middle.
   hole: (
     <>
-      <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
-      <circle cx="8" cy="8" r="2.6" fill="currentColor" fillOpacity="0.16" style={{ stroke: 'var(--accent)' }} />
-      <path d="M8 1.5v2M8 12.5v2" strokeDasharray="1.4 1.2" />
+      <path d="M1.8 6.8 8 3.6l6.2 3.2L8 10z" />
+      <path d="M1.8 6.8v3L8 13l6.2-3.2v-3" />
+      <ellipse cx="8" cy="6.8" rx="2.7" ry="1.35" fill="var(--accent)" fillOpacity="0.3" style={ACCENT} />
     </>
   ),
   // A combine: two overlapping bodies (join, subtract and intersect are chosen in the dialog).
   boolean: (
     <>
-      <circle cx="5.8" cy="8" r="4" />
-      <circle cx="10.2" cy="8" r="4" strokeDasharray="1.4 1.2" />
+      <circle cx="5.8" cy="8" r="4.2" />
+      <circle cx="10.2" cy="8" r="4.2" />
+      <path d="M8 4.42a4.2 4.2 0 0 1 0 7.16 4.2 4.2 0 0 1 0-7.16z" fill="var(--accent)" fillOpacity="0.35" style={ACCENT} />
     </>
   ),
   // A sweep: a profile at one end, carried along a curved path.
   sweep: (
     <>
-      <rect x="1.2" y="10.2" width="3.2" height="3.2" rx="0.4" />
-      <path d="M4.8 11.8 C 8.5 11.8 7.5 4 14.2 4.2" />
+      <rect x="1.5" y="9.8" width="4" height="4" rx="0.5" fill="currentColor" fillOpacity="0.16" />
+      <path d="M5.5 11.8C10 11.8 6.5 4.2 13 4.2M11 2l2.4 2.2L11 6.4" style={ACCENT} />
     </>
   ),
   // A loft: two sections, joined by lines that run between them.
   loft: (
     <>
-      <rect x="1.2" y="9.6" width="4" height="4" rx="0.4" />
-      <ellipse cx="11.6" cy="4.6" rx="2.8" ry="1.9" />
-      <path d="M5.2 9.6 L9 6.5 M5.2 13.6 L9 6.5" strokeDasharray="1.3 1.1" />
+      <path d="M1.8 12.8h12.4" style={ACCENT} />
+      <path d="M5.3 3.2h5.4" style={ACCENT} />
+      <path d="M1.8 12.8C4.4 10 4.8 6.5 5.3 3.2M14.2 12.8c-2.6-2.8-3-6.3-3.5-9.6" />
     </>
   ),
   // A helix: a coil seen from the side, with its turns.
@@ -147,8 +154,8 @@ const PATHS: Record<IconName, ReactElement> = {
   // A split: one body with a dashed cut across it.
   split: (
     <>
-      <rect x="2" y="3" width="12" height="10" rx="0.8" />
-      <line x1="8" y1="1.5" x2="8" y2="14.5" strokeDasharray="1.6 1.4" />
+      <path d="M6 3H2.5v10H6M10 3h3.5v10H10" />
+      <path d="M8 1.5v13" strokeDasharray="2 1.6" style={ACCENT} />
     </>
   ),
   // A thread: a rod with a helix of slanted strokes across it.
@@ -168,17 +175,19 @@ const PATHS: Record<IconName, ReactElement> = {
   // A pattern: one shape, repeated along a line.
   pattern: (
     <>
-      <rect x="1.8" y="9.4" width="3.6" height="3.6" rx="0.5" />
-      <rect x="6.2" y="6.2" width="3.6" height="3.6" rx="0.5" strokeDasharray="1.2 1" />
-      <rect x="10.6" y="2.9" width="3.6" height="3.6" rx="0.5" />
+      <rect x="2" y="9" width="5" height="5" rx="0.6" fill="var(--accent)" fillOpacity="0.3" style={ACCENT} />
+      <rect x="9" y="9" width="5" height="5" rx="0.6" />
+      <rect x="2" y="2" width="5" height="5" rx="0.6" />
+      <rect x="9" y="2" width="5" height="5" rx="0.6" />
     </>
   ),
   // A mirror: a shape on one side of a dashed plane, and its reflection on the other.
   // Measure: a ruler with its ticks (P5-03).
   measure: (
     <>
-      <path d="M2.5 11.5 L11.5 2.5 L13.5 4.5 L4.5 13.5 Z" />
-      <path d="M5 9.5 L6.5 11 M7.5 7.5 L9 9 M10 5 L11.5 6.5" />
+      <path d="M1.5 8h13v4.5h-13z" />
+      <path d="M4.7 8v2M8 8v2.6M11.3 8v2" />
+      <path d="M1.5 4.5h13M3.3 2.7 1.5 4.5l1.8 1.8M12.7 2.7l1.8 1.8-1.8 1.8" style={ACCENT} />
     </>
   ),
   // Move: four arrows from a centre. Rotate: a turning arrow about a centre. Scale: a small and a large square.
@@ -196,29 +205,32 @@ const PATHS: Record<IconName, ReactElement> = {
   ),
   scale: (
     <>
-      <path d="M2.4 9.4h4.2v4.2H2.4z" />
-      <path d="M8.6 2.4h5v5h-5z" />
-      <path d="M6.6 9.4 8.6 7.4" />
+      <rect x="2" y="8.5" width="5.5" height="5.5" rx="0.6" fill="currentColor" fillOpacity="0.16" />
+      <path d="M2 5.5V2h12v12h-3.5" strokeDasharray="1.8 1.5" />
+      <path d="M8.5 7.5 11.7 4.3M9 4.3h2.7V7" style={ACCENT} />
     </>
   ),
   // Thicken: a solid outline with its offset wall dashed outside. Draft: a tapered wall on a base. Rib: a thin plate on a base.
   // Surface: a sheet with two wavy edges.
   thicken: (
     <>
-      <path d="M3 5h8v7H3z" />
-      <path d="M1.6 3.6h10.8v10.8H1.6z" strokeDasharray="1.6 1.4" />
+      <path d="M2 12.5c3-4 9-4 12 0" />
+      <path d="M2 7.5c3-4 9-4 12 0" style={ACCENT} />
+      <path d="M2 7.5v5M14 7.5v5" />
     </>
   ),
   draft: (
     <>
-      <path d="M2.2 13.2h11.6" />
-      <path d="M4.6 2.8h6.8l2.4 10.4H2.2z" />
+      <path d="M1.8 13.2h12.4" />
+      <path d="M4 13.2V2.8h6" strokeDasharray="1.8 1.5" />
+      <path d="M4 13.2 6.6 2.8h3.6l2.6 10.4" />
+      <path d="M4 13.2 6.6 2.8" style={ACCENT} />
     </>
   ),
   rib: (
     <>
-      <path d="M2.4 12.8h11.2" />
-      <path d="M7 3.6h2v9.2H7z" />
+      <path d="M2.2 2v11.8H14" />
+      <path d="M2.2 5.5 10.5 13.8H2.2z" fill="var(--accent)" fillOpacity="0.3" style={ACCENT} />
     </>
   ),
   surface: (
@@ -230,9 +242,9 @@ const PATHS: Record<IconName, ReactElement> = {
   ),
   mirror: (
     <>
-      <path d="M8 1.8v12.4" strokeDasharray="1.6 1.4" />
-      <path d="M2.6 12.2 5.6 4.2 6.9 12.2z" />
-      <path d="M13.4 12.2 10.4 4.2 9.1 12.2z" strokeDasharray="1.6 1.2" />
+      <path d="M8 1.5v13" strokeDasharray="2 1.6" style={ACCENT} />
+      <path d="M6 4v8.2H1.5z" fill="currentColor" fillOpacity="0.16" />
+      <path d="M10 4v8.2h4.5z" />
     </>
   ),
   eye: (
@@ -269,6 +281,19 @@ const PATHS: Record<IconName, ReactElement> = {
   rollback: <path d="M2 8h12M5 5l-3 3 3 3" />,
   check: <path d="M3 8.5 6.5 12 13 4.5" />,
   filter: <path d="M2.5 3h11L9.5 8.5V13l-3 1.5V8.5z" />,
+  import: (
+    <>
+      <path d="M2.2 10v3.8h11.6V10" />
+      <path d="M8 1.8v8.2M5.2 7.3 8 10.1l2.8-2.8" style={ACCENT} />
+    </>
+  ),
+  rename: <path d="M6 2.5h4M6 13.5h4M8 2.5v11" />,
+  lock: (
+    <>
+      <rect x="3.2" y="7" width="9.6" height="6.8" rx="1.2" />
+      <path d="M5.4 7V5a2.6 2.6 0 0 1 5.2 0v2" />
+    </>
+  ),
   search: (
     <>
       <circle cx="7" cy="7" r="4.2" />
@@ -294,8 +319,9 @@ const PATHS: Record<IconName, ReactElement> = {
   ),
   face: (
     <>
-      <path d="M2.5 4.5 8 2l5.5 2.5V11L8 14 2.5 11z" fill="currentColor" fillOpacity="0.25" />
-      <path d="M2.5 4.5 8 7l5.5-2.5M8 7v7" />
+      <path d="M2.5 5.5 8 2.5l5.5 3v5L8 13.5l-5.5-3z" strokeOpacity="0.5" />
+      <path d="M2.5 5.5 8 8.5v5l-5.5-3z" fill="currentColor" fillOpacity="0.7" />
+      <path d="M8 8.5 13.5 5.5" strokeOpacity="0.5" />
     </>
   ),
   edge: (
@@ -351,8 +377,9 @@ const PATHS: Record<IconName, ReactElement> = {
   fit: <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />,
   persp: (
     <>
-      <path d="M2.5 5.5 8 2.5l5.5 3v5L8 13.5l-5.5-3z" />
-      <path d="M2.5 5.5 8 8.5l5.5-3M8 8.5v5" />
+      <path d="M1.8 6.5h7.7v7.7H1.8z" />
+      <path d="M10 2h4.2v4.2H10z" strokeOpacity="0.6" />
+      <path d="M1.8 6.5 10 2M9.5 14.2l4.7-8" strokeOpacity="0.6" />
     </>
   ),
   ortho: (
@@ -380,8 +407,7 @@ const PATHS: Record<IconName, ReactElement> = {
   ),
   plane: (
     <>
-      <path d="M2 4.5 8 2l6 2.5v7L8 14l-6-2.5z" />
-      <path d="M2 4.5 8 7l6-2.5M8 7v7" strokeOpacity="0.6" />
+      <path d="M1.5 11.5 5 4.5h9.5L11 11.5z" fill="currentColor" fillOpacity="0.16" />
     </>
   ),
   sketch: (

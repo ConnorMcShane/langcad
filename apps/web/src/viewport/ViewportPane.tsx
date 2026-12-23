@@ -245,6 +245,7 @@ export function ViewportPane() {
           <Icon name="section" />
         </ToolButton>
         <span className="toolbar-divider" aria-hidden="true" />
+        <span className="view-filters" role="group" aria-label="What a click can select">
         {FILTERS.map((f) => {
           const on = filter[f.kind];
           const last = on && enabledFilters === 1;
@@ -263,6 +264,7 @@ export function ViewportPane() {
             </ToolButton>
           );
         })}
+        </span>
       </div>
 
       {featureDialog ? (
@@ -300,14 +302,15 @@ export function ViewportPane() {
       </div>
 
       <div className="viewport-status">
-        <span>Z up · {MODEL_UNIT}</span>
+        <span>Units: {MODEL_UNIT}</span>
         <span className="viewport-status-mid" data-testid="pick-status" aria-live="polite">
           {notice ? <span className="viewport-notice" data-testid="viewport-notice" role="status">{notice}</span> : null}
           {hoverText ? <span>Hover: {hoverText}</span> : null}
           <span>{selectionText}</span>
-          <span className="muted">
-            Filters {enabledFilters}/4
-          </span>
+          {/* Said only when something cannot be clicked, because that is when it surprises. */}
+          {enabledFilters < FILTERS.length ? (
+            <span className="viewport-filter-note">Can select: {FILTERS.filter((f) => filter[f.kind]).map((f) => f.label.toLowerCase()).join(', ')}</span>
+          ) : null}
         </span>
         <span className="viewport-status-right">
           <span data-testid="projection-label">{orthographic ? 'Orthographic' : 'Perspective'}</span>

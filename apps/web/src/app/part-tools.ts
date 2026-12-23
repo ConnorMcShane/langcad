@@ -260,7 +260,7 @@ function importTool(): PartTool {
     id: 'import',
     label: 'Import a file',
     text: 'Import',
-    icon: 'body',
+    icon: 'import',
     group: 'features',
     testId: 'new-import',
     keywords: ['STEP', 'STP', 'STL', '3MF', 'file', 'mesh', 'bring in', 'load', 'drop', 'open file', 'part file', 'cad file'],

@@ -55,10 +55,10 @@ export function CloudNote() {
   if (!isCloud(provider) || !view) {
     const includedLine = included.length > 0 ? `Earlier messages are included in what ${listNames(included)} receives.` : null;
     return (
-      <div className="assistant-note" role="note" data-testid="local-note">
+      <div className="assistant-note is-local" role="note" data-testid="local-note">
         <div className="assistant-note-body">
           <p>
-            <strong>New messages stay on this Mac.</strong>
+            New messages stay on this Mac.
           </p>
           {sentLine ? <p data-testid="sent-status">{sentLine}</p> : null}
           {includedLine ? <IncludedStatus text={includedLine} /> : null}

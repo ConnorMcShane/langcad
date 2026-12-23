@@ -57,8 +57,12 @@ function VariantBar({ doc }: { doc: ModelDocument }) {
     setError(null);
     setAdding(false);
   };
+  // A variant is a second set of values, so there is nothing to vary before the first parameter.
+  if (options.length === 1 && doc.parameters.length === 0) return null;
   return (
     <div className="variant-bar" data-testid="variant-bar">
+      {/* With no variant yet there is nothing to pick, so only the way to make one shows. */}
+      {options.length > 1 ? (
       <label className="param-add-field">
         <span className="sr-only">Active variant</span>
         <select
@@ -73,8 +77,9 @@ function VariantBar({ doc }: { doc: ModelDocument }) {
           ))}
         </select>
       </label>
-      <button type="button" className="btn" data-testid="variant-new-toggle" onClick={() => setAdding((v) => !v)}>
-        New variant
+      ) : null}
+      <button type="button" className="quiet-button" title="Keep a second set of values for the same part, such as a larger size" data-testid="variant-new-toggle" onClick={() => setAdding((v) => !v)}>
+        <Icon name="plus" size={12} /> New variant
       </button>
       {adding ? (
         <form

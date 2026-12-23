@@ -48,7 +48,7 @@ export function Transcript() {
         <EmptyState
           icon="sparkle"
           title="Describe a part"
-          body="Say what you want to make or change, with its sizes, or attach a drawing or a photo. The assistant builds it, looks at it and corrects it. The result is a normal part with a feature history that you can edit."
+          body="Say what to make or change, with sizes, or attach a drawing or a photo. You get a normal part that you can edit by hand."
         />
       ) : (
         <ol className="assistant-messages" aria-label="Conversation">
