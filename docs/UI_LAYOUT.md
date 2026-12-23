@@ -53,4 +53,4 @@ Default planes are shown with thin outlines, a light fill and their name at a co
 
 ## Looks
 
-`apps/web/src/styles/looks.css` holds alternative styles, chosen with `?look=` (`app/look.ts`). A look changes tokens and a few shapes; it never moves or removes a control. Every look has a light and a dark theme.
+`apps/web/src/styles/looks.css` holds the styles. Workshop is the default (the user's choice, 2026-12-23): it is warm, and prints the tool names on the bar. Its 3D view keeps the cool standard colours. The others are chosen with `?look=` (`app/look.ts`). A look changes tokens and a few shapes; it never moves or removes a control. Every look has a light and a dark theme.

@@ -174,6 +174,7 @@
 }
 
 /* Workshop: warm, larger, and each tool carries its name. */
+/* The 3D view keeps the cool colours of the standard look: a warm background made the part look sepia (user, 2026-12-23). */
 :root[data-look='workshop'] {
   --bg-chrome: #211e1b;
   --bg-panel: #282421;
@@ -200,9 +201,6 @@
   --row-h: 28px;
   --topbar-h: 42px;
   --toolbar-h: 58px;
-  --viewport-bg-top: #35302c;
-  --viewport-bg-bottom: #1f1c19;
-  --cube-face-bg: rgba(60, 53, 47, 0.85);
   --cube-face-hover: rgba(255, 154, 92, 0.32);
 }
 
@@ -224,9 +222,6 @@
   --accent-strong: #953c0b;
   --accent-soft: rgba(176, 74, 18, 0.11);
   --focus-ring: 0 0 0 2px rgba(176, 74, 18, 0.55);
-  --viewport-bg-top: #fcfaf6;
-  --viewport-bg-bottom: #e9e2d7;
-  --cube-face-bg: rgba(255, 253, 250, 0.88);
   --cube-face-hover: rgba(176, 74, 18, 0.2);
 }
 
