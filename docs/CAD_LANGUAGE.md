@@ -17,7 +17,7 @@ You never decide whether a part is right. A compiler, a constraint solver and a 
 
 - `XY` is the ground: x right, y back, normal +Z (up). `XZ` is the front: x right, y up, normal -Y (towards you). `YZ` is the side: x runs along +Y, y up, normal +X.
 - `extrude` goes along the normal of the sketch plane. `flip: true` turns it round.
-- `on: plate.top` puts a sketch on a face. Its origin is the model's origin dropped onto that face, not the middle of the face. A cut from a sketch on a face goes into the body without flip.
+- `on: plate.top` puts a sketch on a face. Its origin is the model's origin dropped onto that face, not the middle of the face. On a front, back, left or right wall, seen from outside the part, x runs to the right and y goes up. A cut from a sketch on a face goes into the body without flip.
 - `step.top` is the end of an extrude further along its normal, `step.bottom` is the end at the sketch. `step.side(curve)` is the face made by that curve of the sketch.
 - For a printed part, Z is up and the lowest face belongs at z = 0.
 

@@ -1,0 +1,23 @@
+{
+  "name": "@cad/benchmark",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The CAD benchmark (ADR-020): tasks, a deterministic evaluator with no AI in it, runners for models, and the record of every run.",
+  "exports": {
+    "./types": "./src/types.ts",
+    "./analysis": "./src/analysis.ts",
+    "./report": "./src/report-html.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cad/ai": "*",
+    "@cad/config": "*",
+    "@cad/document": "*",
+    "@cad/engine": "*",
+    "@cad/server": "*"
+  }
+}

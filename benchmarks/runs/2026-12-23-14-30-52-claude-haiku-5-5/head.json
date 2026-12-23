@@ -1,0 +1,140 @@
+{
+ "schema": 1,
+ "id": "2026-12-23-14-30-52-claude-haiku-5-5",
+ "startedAt": "2026-12-23T14:30:52.584Z",
+ "finishedAt": "2026-12-23T14:31:49.464Z",
+ "note": "smoke",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "1.0",
+  "language": "1.0",
+  "guide": "36aff6835b54",
+  "app": "0.1.0",
+  "commit": "5d8484a",
+  "dirty": true
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.9824561403508771,
+  "byCategory": {
+   "text": {
+    "score": 0.9473684210526315,
+    "taken": 1,
+    "total": 1,
+    "passed": 0,
+    "completed": 1
+   },
+   "image": {
+    "score": 1,
+    "taken": 1,
+    "total": 1,
+    "passed": 1,
+    "completed": 1
+   },
+   "edit": {
+    "score": 1,
+    "taken": 1,
+    "total": 1,
+    "passed": 1,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 0.9824561403508771,
+   "taken": 3,
+   "total": 3,
+   "passed": 2,
+   "completed": 3
+  },
+  "heldOut": null,
+  "all": {
+   "score": 0.9824561403508771,
+   "taken": 3,
+   "total": 3,
+   "passed": 2,
+   "completed": 3
+  },
+  "ms": 53349,
+  "usage": {
+   "input": 85198,
+   "cached": 54568,
+   "output": 10362
+  },
+  "failures": {
+   "structure": 1,
+   "falseClaim": 1
+  },
+  "errors": {
+   "DUPLICATE_SETTING": 1,
+   "BODY_NEEDED": 2
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "text-1-wall-bracket",
+   "title": "L-shaped wall bracket",
+   "category": "text",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "b86901d9759a",
+   "status": "partial",
+   "score": 0.9473684210526315,
+   "completed": true,
+   "ms": 26257,
+   "builds": 2,
+   "failures": [
+    "structure",
+    "falseClaim"
+   ],
+   "picture": "text-1-wall-bracket.png"
+  },
+  {
+   "taskId": "image-1-mounting-plate",
+   "title": "Mounting plate, one view",
+   "category": "image",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "096b33c2d582",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 16171,
+   "builds": 1,
+   "failures": [],
+   "picture": "image-1-mounting-plate.png"
+  },
+  {
+   "taskId": "edit-1-bigger-motor",
+   "title": "Motor stand for a bigger motor",
+   "category": "edit",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "e1ab651a7678",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 10921,
+   "builds": 1,
+   "failures": [],
+   "picture": "edit-1-bigger-motor.png"
+  }
+ ]
+}

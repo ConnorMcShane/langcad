@@ -129,6 +129,29 @@ describe('frame rule for a face', () => {
     expectFrame(right, [40, 0, 0], [0, 1, 0], [1, 0, 0]);
   });
 
+  it('on every wall, seen from outside, x runs to the right and y points up', () => {
+    const walls: readonly (readonly [V3, V3])[] = [
+      [[0, -1, 0], [1, 0, 0]],
+      [[1, 0, 0], [0, 1, 0]],
+      [[0, 1, 0], [-1, 0, 0]],
+      [[-1, 0, 0], [0, -1, 0]],
+    ];
+    for (const [normal, right] of walls) {
+      const f = frameOnFace([3, 4, 5], normal);
+      expect([...f.xDir].map((v) => v + 0)).toEqual(right);
+      const up = f.normal[0] * f.xDir[1] - f.normal[1] * f.xDir[0];
+      expect(up).toBeCloseTo(1, 12);
+    }
+  });
+
+  it('a wall that leans a little keeps y up, and the underside keeps x along +X', () => {
+    for (const lean of [-0.4, 0, 0.4]) {
+      const f = frameOnFace([0, 0, 0], [-Math.cos(lean), 0, Math.sin(lean)]);
+      expect(f.normal[0] * f.xDir[1] - f.normal[1] * f.xDir[0]).toBeGreaterThan(0.5);
+    }
+    expect(frameOnFace([0, 0, 0], [0, 0, -1]).xDir).toEqual([1, 0, 0]);
+  });
+
   it('the origin does not depend on which point of the plane is given, and xDir does not depend on the point at all', () => {
     const a = frameOnFace([0, 0, 10], [0, 0, 1]);
     const b = frameOnFace([100, 50, 10], [0, 0, 1]);

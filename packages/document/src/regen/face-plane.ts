@@ -7,13 +7,15 @@
 //                whose projection onto the face plane is longest (on a tie, the first of X, Y, Z). It is stored in the plane
 //                reference as a world axis, not a vector, so it cannot change later. A reference without a stored axis
 //                (an older one) takes the longest projection of the face's current normal instead.
-//   xDir       = the stored axis projected onto the face plane and normalised.
+//   xDir       = the stored axis projected onto the face plane and normalised. On an upright face it takes the sign that makes
+//                y point up: seen from outside the part, x runs to the right and y goes up on every wall. A face counts as
+//                upright here until it leans so far that y rises less than half as fast as it runs (UPRIGHT).
 //   origin     = the foot of the perpendicular from the model origin onto the face plane. A resize in x or y leaves it
 //                where it was. A change of height moves it along n, with the face.
 //   y          = n x xDir (ADR-006), so the frame is right-handed: xDir x y = n.
 // The rule gives the origin planes' frames when the face is one of them. The top face (n = +Z) gives x = +X, y = +Y
 // (Top). A face with outward normal -Y gives x = +X, y = +Z (Front). A face with outward normal +X gives x = +Y,
-// y = +Z (Right).
+// y = +Z (Right). A face with outward normal -X gives x = -Y, y = +Z, and one with +Y gives x = -X, y = +Z.
 //
 // Reference rule. A sketch on a face stores the face's provenance key and its fingerprint from when it was picked. On
 // every regeneration the key must match exactly (or match an alias from a merge). Nothing else is accepted:
@@ -41,6 +43,8 @@ export const TURN_LIMIT_DEGREES = 60;
 const TURN_LIMIT_COS = Math.cos((TURN_LIMIT_DEGREES * Math.PI) / 180);
 /** The stored axis must still project onto the face at least this long (unit length is 1). */
 export const SHORTEST_AXIS_PROJECTION = 0.5;
+/** The z part of a y direction from which a face counts as upright, so that y must point up. */
+const UPRIGHT = 0.5;
 /** Projections closer than this count as equal, so the tie rule decides. */
 const TIE = 1e-9;
 
@@ -108,7 +112,10 @@ export function chooseXAxis(normal: V3): WorldAxis {
 export function frameOnFace(pointOnPlane: V3, outwardNormal: V3, xAxis?: WorldAxis): PlaneFrame {
   const n = unit(outwardNormal);
   const axis = xAxis ?? chooseXAxis(n);
-  const x = unit(projectedAxis(axis, n).vec);
+  const along = unit(projectedAxis(axis, n).vec);
+  // The z part of y = n x xDir. Without the turn, a sketch on a left or back wall would stand on its head.
+  const rise = n[0] * along[1] - n[1] * along[0];
+  const x: V3 = rise < -UPRIGHT ? [-along[0] || 0, -along[1] || 0, -along[2] || 0] : along;
   // The foot of the origin on the plane: the plane is { p : p . n = c } with c = pointOnPlane . n, and origin = c n.
   const c = dot(pointOnPlane, n);
   return { origin: [c * n[0], c * n[1], c * n[2]], xDir: x, normal: n };

@@ -4,3 +4,9 @@ export { differences, printProgram, reconcile, type Difference } from './reconci
 export { printFeature } from './print';
 export { OPS, OP_BY_NAME, type OpSpec, type ArgSpec } from './catalog';
 export { languageReference, languageSkill } from './skill';
+
+/**
+ * The version of the CAD language: its steps, their settings and what they mean. Raise the last number for an addition, the first for a
+ * change that gives an existing program another shape. Benchmark runs record it.
+ */
+export const LANGUAGE_VERSION = '1.0';

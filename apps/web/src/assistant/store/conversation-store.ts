@@ -3,8 +3,8 @@
 // memory only, so reloading the page starts a new conversation.
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { ContentPart, JsonValue, LLMModel, Message } from '@cad/ai';
-import { programInText, trimTask, type CadWorkbench, type ToolAnswer } from '@cad/engine';
+import type { LLMModel, Message } from '@cad/ai';
+import { runDesignLoop, type CadWorkbench, type DesignCall, type DesignReply } from '@cad/engine';
 import type { AssistantClient, TurnBody } from '../client/assistant-client';
 import { AssistantError } from '../client/errors';
 import type { TurnFrame, WireError } from '../protocol/events';
@@ -253,106 +253,70 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
 
       let outcome: 'complete' | 'stopped' | 'failed' = 'failed';
       try {
-        let modelMessages: Message[] = history.messages;
-        let end: Awaited<ReturnType<AssistantClient['streamTurn']>> | undefined;
+        const ends: Awaited<ReturnType<AssistantClient['streamTurn']>>[] = [];
         const caps = before.modelsByProvider[before.provider]?.find((m) => m.id === before.model)?.capabilities;
         const cad = caps?.tools ? deps.cad : undefined;
         const tools = cad?.tools() ?? [];
-        const images = imageCapable(before) === true;
         const local = !isCloud(before.provider);
         const revision = cad?.revision() ?? 0;
         let bench: CadWorkbench | undefined;
-        let spare = 2;
-        let nudges = 3;
+        let textBefore = '';
+        /** One call of the model. What it streams goes on the page at once. */
+        const send = async (messages: Message[], round: number): Promise<DesignReply> => {
+          const calls = new Map<string, DesignCall>();
+          const names = new Map<string, string>();
+          const text: string[] = [];
+          textBefore = get().messages.find((m) => m.id === assistantId)?.text ?? '';
+          const body: TurnBody = {
+            requestId,
+            provider: before.provider,
+            model: before.model,
+            system: deps.systemPrompt ?? (cad ? designPrompt(before.provider) : SYSTEM_PROMPT),
+            messages,
+            ...(tools.length ? { tools: [...tools] } : {}),
+            maxOutputTokens: cad ? DESIGN_OUTPUT_TOKENS[local ? 'local' : 'cloud'] : TURN_OPTIONS.maxOutputTokens,
+            thinking: TURN_OPTIONS.thinking,
+          };
+          const end = await client.streamTurn(body, {
+            signal: controller.signal,
+            onFrame: (frame) => {
+              if (frame.type === 'tool_call_start') names.set(frame.callId, frame.name);
+              if (frame.type === 'tool_call_end') {
+                const name = names.get(frame.callId) ?? '';
+                calls.set(frame.callId, frame.args.ok ? { name, input: frame.args.input } : { name, input: {}, error: frame.args.reason });
+              }
+              if (frame.type === 'text_delta') {
+                // Text of a later call starts its own paragraph.
+                if (text.length === 0 && round > 0 && isActive(requestId)) updateMessage(assistantId, (m) => (m.text === '' ? m : { ...m, text: `${m.text.trimEnd()}\n\n` }));
+                text.push(frame.text);
+              }
+              if (isActive(requestId)) apply(assistantId, frame);
+            },
+          });
+          ends.push(end);
+          return { ok: end.status === 'ok', text: text.join(''), calls };
+        };
         try {
-          for (let round = 0; ; round++) {
-            const calls = new Map<string, { name: string; input: JsonValue; error?: string }>();
-            const names = new Map<string, string>();
-            const text: string[] = [];
-            const textBefore = get().messages.find((m) => m.id === assistantId)?.text ?? '';
-            const body: TurnBody = {
-              requestId,
-              provider: before.provider,
-              model: before.model,
-              system: deps.systemPrompt ?? (cad ? designPrompt(before.provider) : SYSTEM_PROMPT),
-              messages: trimTask(modelMessages, history.messages.length, local ? 1 : 2),
-              ...(tools.length ? { tools: [...tools] } : {}),
-              maxOutputTokens: cad ? DESIGN_OUTPUT_TOKENS[local ? 'local' : 'cloud'] : TURN_OPTIONS.maxOutputTokens,
-              thinking: TURN_OPTIONS.thinking,
-            };
-            end = await client.streamTurn(body, {
-              signal: controller.signal,
-              onFrame: (frame) => {
-                if (frame.type === 'tool_call_start') names.set(frame.callId, frame.name);
-                if (frame.type === 'tool_call_end') {
-                  const name = names.get(frame.callId) ?? '';
-                  calls.set(frame.callId, frame.args.ok ? { name, input: frame.args.input } : { name, input: {}, error: frame.args.reason });
-                }
-                if (frame.type === 'text_delta') {
-                  // Text of a later call starts its own paragraph.
-                  if (text.length === 0 && round > 0 && isActive(requestId)) updateMessage(assistantId, (m) => (m.text === '' ? m : { ...m, text: `${m.text.trimEnd()}\n\n` }));
-                  text.push(frame.text);
-                }
-                if (isActive(requestId)) apply(assistantId, frame);
+          if (!cad) {
+            const reply = await send(history.messages, 0);
+            if (reply.calls.size > 0) updateMessage(assistantId, (m) => addNotice(m, 'This model asked for a tool it does not have. Nothing was run.'));
+          } else {
+            const { end } = await runDesignLoop({
+              messages: history.messages,
+              send,
+              open: () => (bench = cad.open()),
+              images: imageCapable(before) === true,
+              keep: local ? 1 : 2,
+              maxRounds: MAX_ROUNDS,
+              halted: () => !isActive(requestId) || controller.signal.aborted,
+              onWithdrawn: () => updateMessage(assistantId, (m) => ({ ...m, text: textBefore })),
+              onWritten: (callId) => apply(assistantId, { type: 'tool_call_start', index: 0, callId, name: 'write_model' }),
+              onAnswer: (callId, _call, answer) => {
+                const done = stepResult(answer);
+                updateMessage(assistantId, (m) => ({ ...m, steps: m.steps?.map((s): CadStep => (s.id === callId ? { ...s, ...done } : s)) }));
               },
             });
-            if (!isActive(requestId)) return;
-            if (end.status !== 'ok') break;
-            // Some models write the program in the reply instead of calling the tool. It is built all the same.
-            const written = cad && calls.size === 0 ? programInText(text.join('')) : null;
-            // A reply that only repeats the program as it stands is an answer, not a new version.
-            if (written !== null && cad && written.trim() !== (bench ??= cad.open()).program.trim()) {
-              const callId = `text-${round + 1}`;
-              calls.set(callId, { name: 'write_model', input: { program: written } });
-              text.length = 0;
-              updateMessage(assistantId, (m) => ({ ...m, text: textBefore }));
-              apply(assistantId, { type: 'tool_call_start', index: 0, callId, name: 'write_model' });
-            }
-            if (calls.size === 0) {
-              // The compiler decides when a part is done. A reply on top of a failing build is not shown; the errors go back.
-              const open = bench?.unfinished ?? null;
-              if (open === null || nudges-- <= 0 || round + 1 >= MAX_ROUNDS) break;
-              updateMessage(assistantId, (m) => ({ ...m, text: textBefore }));
-              modelMessages = [...modelMessages, ...(text.length ? [{ role: 'assistant' as const, content: [{ type: 'text' as const, text: text.join('') }] }] : []), { role: 'user', content: [{ type: 'text', text: open }] }];
-              continue;
-            }
-            if (!cad) {
-              updateMessage(assistantId, (m) => addNotice(m, 'This model asked for a tool it does not have. Nothing was run.'));
-              break;
-            }
-            bench ??= cad.open();
-            const toolResults: ContentPart[] = [];
-            for (const [callId, call] of calls) {
-              let answer: ToolAnswer;
-              if (call.error) answer = { ok: false, content: [{ type: 'text', text: `The arguments could not be read: ${call.error}. Send the call again.` }] };
-              else {
-                try {
-                  answer = await bench.run(call.name, call.input, images);
-                } catch (e) {
-                  answer = { ok: false, content: [{ type: 'text', text: `The tool failed: ${messageOf(e)}` }] };
-                }
-              }
-              if (!isActive(requestId)) return;
-              if (controller.signal.aborted) break;
-              const done = stepResult(answer);
-              updateMessage(assistantId, (m) => ({ ...m, steps: m.steps?.map((s): CadStep => (s.id === callId ? { ...s, ...done } : s)) }));
-              // A program with errors is a normal answer of the build tool. The text says what is wrong.
-              toolResults.push({ type: 'tool_result', callId, content: answer.content });
-            }
-            if (controller.signal.aborted) {
-              end = { ...end, status: 'cancelled' };
-              break;
-            }
-            modelMessages = [
-              ...modelMessages,
-              { role: 'assistant', content: [...(text.length ? [{ type: 'text' as const, text: text.join('') }] : []), ...[...calls].map(([callId, c]) => ({ type: 'tool_call' as const, callId, name: c.name, input: c.input }))] },
-              { role: 'tool', content: toolResults },
-            ];
-            // A stopped task gets a little room to say what works. Then it ends, whatever the model wants.
-            if (round + 1 >= MAX_ROUNDS || (bench.stopped !== null && spare-- <= 0)) {
-              updateMessage(assistantId, (m) => addNotice(m, `The assistant stopped: ${bench?.stopped ?? 'it reached the limit of steps for one message'}.`));
-              break;
-            }
+            if (end === 'stopped' || end === 'rounds') updateMessage(assistantId, (m) => addNotice(m, `The assistant stopped: ${bench?.stopped ?? 'it reached the limit of steps for one message'}.`));
           }
         } finally {
           const running = (m: ChatMessage) => m.steps?.some((s) => s.state === 'running');
@@ -360,6 +324,8 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
           // Work that built is delivered even when the connection fails later. A stop by the user keeps the model as it was.
           if (bench && isActive(requestId) && !controller.signal.aborted) await deliver(assistantId, bench, revision, textOfLast(history.messages));
         }
+        const last = ends.at(-1);
+        const end = last && controller.signal.aborted ? { ...last, status: 'cancelled' as const } : last;
         if (!end) throw new Error('The assistant did not return a reply.');
         if (!isActive(requestId)) return;
         if (end.status === 'cancelled') outcome = 'stopped';

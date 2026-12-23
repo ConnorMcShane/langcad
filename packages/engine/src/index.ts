@@ -6,3 +6,4 @@ export { formatDiag, formatReport, printChecks, reportOf, stepDiag, type BodyFac
 export { DEFAULT_VIEWS, drawSheet, renderPng, type Picture, type RenderOptions, type ViewName } from './render';
 export { encodePng } from './png';
 export * from './workbench';
+export * from './design-loop';
