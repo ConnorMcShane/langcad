@@ -88,7 +88,10 @@ export class CadWorkbench {
   private changed = false;
   private good: string | null = null;
   private builds = 0;
-  private lastErrors = '';
+  /** How often each set of errors came since the last good build. Also when two wrong versions take turns. */
+  private readonly seenErrors = new Map<string, number>();
+  /** Every program that was built, with the number of its build. */
+  private readonly seenPrograms = new Map<string, number>();
   private repeats = 0;
   private misses = 0;
   private stop: string | null = null;
@@ -247,13 +250,16 @@ export class CadWorkbench {
     this.built = built;
     if (built.report.ok) this.good = source;
     const errors = built.report.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.code} ${d.message}`).join('\n');
-    this.repeats = errors !== '' && errors === this.lastErrors ? this.repeats + 1 : 0;
-    this.lastErrors = errors;
+    if (errors === '') this.seenErrors.clear();
+    this.repeats = errors === '' ? 0 : (this.seenErrors.get(errors) ?? 0);
+    if (errors !== '') this.seenErrors.set(errors, this.repeats + 1);
+    const twin = this.seenPrograms.get(source.trim());
+    this.seenPrograms.set(source.trim(), this.builds);
     let end = '';
     if (this.repeats + 1 >= STUCK_AFTER) {
       this.stop = 'the same errors came back several times';
       end = '\n\nThe same errors came back several times. Stop here, and tell the user what works and what does not.';
-    } else if (this.repeats > 0) end = '\n\nThese are the same errors as before. Try another way to make this feature.';
+    } else if (this.repeats > 0) end = `\n\n${twin === undefined ? 'These are the same errors as before.' : `This is exactly the program of build ${twin} again, with the same errors. To go back and forth between two versions does not help.`} Try another way to make this feature. If a sketch lies on a face, look in the list of flat faces for the one that looks the right way, and use that.`;
     else if (this.builds >= limit) {
       this.stop = 'it used all its builds';
       end = '\n\nThis was the last build of this task. Tell the user what works and what is still open.';

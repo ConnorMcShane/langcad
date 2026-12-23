@@ -250,6 +250,13 @@ describe('the workbench of a language model', () => {
     const stuck = open();
     for (let i = 0; i < 4; i++) await stuck.run('write_model', { program: 'x = nothing()' }, false);
     expect(stuck.stopped).toMatch(/same errors/);
+    // Two wrong versions that take turns are stuck as well, and the model is told so.
+    const swing = open();
+    const said: string[] = [];
+    for (let i = 0; i < 8 && swing.stopped === null; i++) said.push(textOf(await swing.run('write_model', { program: i % 2 === 0 ? 'x = nothing()' : 'y = nowhere()' }, false)));
+    expect(said[2]).toMatch(/exactly the program of build 1 again/);
+    expect(swing.stopped).toMatch(/same errors/);
+    expect(said.length).toBeLessThan(8);
   });
 
   it('answers a request for one entry of the language', async () => {

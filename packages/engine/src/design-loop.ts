@@ -30,6 +30,8 @@ export interface DesignLoopOptions {
   /** How many of the newest answers stay whole in the conversation. A small context keeps fewer. */
   readonly keep: number;
   readonly maxRounds: number;
+  /** False: a build with errors comes without a picture. A local model needs long to read one, and the errors say what is wrong. */
+  readonly picturesOfFailed?: boolean;
   /** True ends the loop at once: the user stopped it, or its time is over. */
   readonly halted?: () => boolean;
   /** The text of this reply is not an answer: it was a program, or it stood on top of a build with errors. */
@@ -113,7 +115,8 @@ export async function runDesignLoop(o: DesignLoopOptions): Promise<DesignLoopEnd
       if (halted()) return done('halted');
       o.onAnswer?.(callId, call, answer);
       // A program with errors is a normal answer of the build tool. The text says what is wrong.
-      results.push({ type: 'tool_result', callId, content: answer.content });
+      const content = answer.ok || o.picturesOfFailed !== false ? answer.content : answer.content.filter((p) => p.type !== 'image');
+      results.push({ type: 'tool_result', callId, content });
     }
     messages = [
       ...messages,

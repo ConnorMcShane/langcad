@@ -84,6 +84,7 @@ export class LlamaRunner implements ModelRunner {
       images: this.info.images,
       current: input.bench.program,
       keep: 1,
+      picturesOfFailed: false,
       maxRounds: LIMITS.rounds,
       open: () => input.bench,
       halted: () => input.signal.aborted,

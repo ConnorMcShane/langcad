@@ -310,6 +310,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
               // A cloud model asks for the program when it needs it, so nothing is sent out without a reason.
               ...(local ? { current: cad.open().program } : {}),
               keep: local ? 1 : 2,
+              picturesOfFailed: !local,
               maxRounds: MAX_ROUNDS,
               halted: () => !isActive(requestId) || controller.signal.aborted,
               onWithdrawn: () => updateMessage(assistantId, (m) => ({ ...m, text: textBefore })),
