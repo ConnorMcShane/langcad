@@ -1,4 +1,5 @@
 import type { Task } from '../task';
+import { ASSEMBLY_TASKS } from './assembly';
 import { COMPLEX_TASKS } from './complex';
 import { EDIT_TASKS } from './edit';
 import { IMAGE_TASKS } from './image';
@@ -14,5 +15,5 @@ export const BENCHMARK_VERSION = '2.0';
 export const TASKS: readonly Task[] = [...TEXT_TASKS, ...IMAGE_TASKS, ...EDIT_TASKS, ...ROUGH_TASKS, ...COMPLEX_TASKS];
 
 /** Tasks on trial. They run by name or with --trial, and do not count in the score of a run. */
-export const TRIAL_TASKS: readonly Task[] = [];
+export const TRIAL_TASKS: readonly Task[] = ASSEMBLY_TASKS;
 export const ALL_TASKS: readonly Task[] = [...TASKS, ...TRIAL_TASKS];

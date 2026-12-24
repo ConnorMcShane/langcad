@@ -61,7 +61,7 @@ Where parts go into each other, add a fit to the size of the hole: `diameter: ro
 
 ```
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
-drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)
+drawer_slide = slider(drawer, on: cabinet, along: -Y, to: 80 mm)
 drive = gears(pinion, wheel)   # both drawn with gear(...)
 knob_fit = attach(knob, to: shaft)
 ```
@@ -586,7 +586,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
 **slider** The body slides along a line. It is drawn in its place at 0.
   - body (no name needed) body, required. the part that slides
   - on: body. the part that holds it
-  - along: X | Y | Z | edge | sketch.line, required. the direction
+  - along: X | -X | Y | -Y | Z | -Z | edge | sketch.line, required. the direction
   - from: length. how far it goes back (default 0)
   - to: length, required. how far it goes
   - Example: `drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)`

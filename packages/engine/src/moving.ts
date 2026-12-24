@@ -119,7 +119,10 @@ function lineOf(axis: JointAxis, result: Pick<RegenResult, 'bodies' | 'sketches'
     return sk && p ? pointing(localToModel(sk.frame, [p.x, p.y]), sk.frame.normal) : 'the sketch of its gear did not build';
   }
   const ref: AxisRef = axis.ref;
-  if (ref.kind === 'originAxis') return { point: axis.at ?? [0, 0, 0], dir: ref.axis === 'X' ? [1, 0, 0] : ref.axis === 'Y' ? [0, 1, 0] : [0, 0, 1] };
+  if (ref.kind === 'originAxis') {
+    const one = axis.against ? -1 : 1;
+    return { point: axis.at ?? [0, 0, 0], dir: ref.axis === 'X' ? [one, 0, 0] : ref.axis === 'Y' ? [0, one, 0] : [0, 0, one] };
+  }
   if (ref.kind === 'sketchLine') {
     const sk = result.sketches.get(ref.sketchId);
     const [a, b] = (ends(ref.sketchId, ref.lineId) ?? []).map((id) => sk?.points[id]);

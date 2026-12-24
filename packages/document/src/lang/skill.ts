@@ -67,7 +67,7 @@ Where parts go into each other, add a fit to the size of the hole: \`diameter: r
 
 \`\`\`
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
-drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)
+drawer_slide = slider(drawer, on: cabinet, along: -Y, to: 80 mm)
 drive = gears(pinion, wheel)   # both drawn with gear(...)
 knob_fit = attach(knob, to: shaft)
 \`\`\`

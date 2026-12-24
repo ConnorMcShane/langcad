@@ -6,7 +6,7 @@ import type { SourceSpan } from './syntax';
 
 /** What a body turns about or slides along: a reference, moved to a place when one is given, or the middle of a gear. */
 export type JointAxis =
-  | { readonly kind: 'ref'; readonly ref: AxisRef; readonly body?: Id; readonly at?: readonly [number, number, number] }
+  | { readonly kind: 'ref'; readonly ref: AxisRef; readonly body?: Id; readonly at?: readonly [number, number, number]; /** The other way along it. */ readonly against?: true }
   | { readonly kind: 'gear'; readonly sketchId: Id; readonly pointId: Id };
 
 interface Base {

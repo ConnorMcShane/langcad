@@ -426,3 +426,13 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 **One part used many times** is a copy (`copy: true` on `place`, `move` or `rotate`). The faces of a copy have the names of the first, with the copy's own name in front: `left_wheel.side(bore)`. The parts list counts copies as one part until a later step changes one of them.
 
 **Limits.** `gears(...)` refuses a gear that was moved, because it takes the middle from the sketch. The names `front`, `left` and so on tell how a face looked when it was drawn, also after `place` has turned the part.
+
+## ADR-025: assembly tasks in the benchmark, on trial first
+
+**Date:** 2026-12-24. **Status:** accepted by the assistant in autonomous mode; the user can change it.
+
+**Decision.** A sixth category, assemblies: a drawer in a case, two plates held by four screws, a cart with four wheels, and one held-out task. They are marked by code only: which parts there are, what is bought, which joints there are and what they move, whether anything runs into anything as drawn and on its way, and whether the parts can be put together one after the other. Collisions and the way in come from the shapes, not from what the program says of itself. `packages/benchmark/src/assembly.ts` holds the checks.
+
+**On trial.** The tasks run with `--trial` or by name and count in no score yet, so older runs stay comparable. To take them in, move them to `TASKS` and raise `BENCHMARK_VERSION`.
+
+**Limits.** The joints are read from the program as the app reads them. That a wheel stays on its axle in real life is not checked.

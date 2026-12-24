@@ -411,6 +411,11 @@ export class Compiler {
   /** The way the plane of a sketch faces, and its x direction. Undefined when only the built part can tell. */
   private lie(p: PlaneRef): { normal: Way; xDir: Way } | undefined {
     if (p.kind === 'origin') return ORIGIN_FRAMES[p.plane];
+    if (p.kind === 'referencePlane') {
+      // A plane at a distance from another one faces as that one does.
+      const plane = this.features.find((x) => x.id === p.featureId);
+      return plane?.kind === 'referencePlane' && plane.spec.method === 'offset' ? this.lie(plane.spec.base) : undefined;
+    }
     if (p.kind !== 'face' || p.face.query) return undefined;
     const f = this.features.find((x) => x.id === p.face.key.split('/')[0]);
     if (f?.kind !== 'extrude') return undefined;
@@ -1143,7 +1148,9 @@ export class Compiler {
     const on = holder ? this.body(holder) : undefined;
     const body = free(b.need('body'), on === undefined ? [] : [on]);
     const line = b.need(op === 'hinge' ? 'axis' : 'along');
-    const ref = this.axis(line);
+    // -Y is the axis Y the other way round.
+    const against = ['-X', '-Y', '-Z'].find((x) => x === this.source.slice(line.span.start, line.span.end).replace(/\s/g, ''));
+    const ref: AxisRef = against ? { kind: 'originAxis', axis: against[1] as 'X' } : this.axis(line);
     const at = op === 'hinge' ? b.get('at') : undefined;
     if (at && ref.kind !== 'originAxis') this.fail('BAD_AXIS', 'at: goes with axis: X, Y or Z', at.span, 'A face, an edge or a line has its own place: leave out at:.');
     if (at && (at.t !== 'tuple' || at.items.length !== 3)) this.fail('EXPECTED_POINT', 'at is a place on the axis: (x, y, z)', at.span);
@@ -1153,7 +1160,7 @@ export class Compiler {
     const [from, to] = [size(b.get('from'), 0), size(b.get('to'), 2 * Math.PI)];
     if (from >= to) this.fail('BAD_SIZE', `from must be less than to`, (b.get('from') ?? b.get('to') ?? line).span, op === 'hinge' ? 'To turn the other way, write from: -110 deg, to: 0 deg.' : 'To slide the other way, write from: -80 mm, to: 0 mm.');
     const owner = named === undefined ? undefined : this.bodies.get(named);
-    return { ...base, kind: op === 'hinge' ? 'hinge' : 'slider', body, ...(on !== undefined ? { on } : {}), axis: { kind: 'ref', ref, ...(owner !== undefined ? { body: owner } : {}), ...(place ? { at: place } : {}) }, from, to };
+    return { ...base, kind: op === 'hinge' ? 'hinge' : 'slider', body, ...(on !== undefined ? { on } : {}), axis: { kind: 'ref', ref, ...(owner !== undefined ? { body: owner } : {}), ...(place ? { at: place } : {}), ...(against ? { against: true as const } : {}) }, from, to };
   }
 
   /** The gear a body was made from, and the line through its middle. */

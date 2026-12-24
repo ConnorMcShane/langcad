@@ -82,6 +82,21 @@ pair = extrude(pair_sketch, distance: 4 mm)
   expect(await said('turn = hinge(peg, axis: peg.side(round))\n')).not.toContain('Nothing moves in this program yet');
 });
 
+it('a block drawn on a plane at a height has a front and a back, and a drawer can slide out to the front', async () => {
+  const b = await buildProgram(engine, `model("A")
+up = plane(XY, offset: 8 mm)
+s = sketch(on: up) { outline = rect(center: (0, 0), size: (40, 20)) }
+block = extrude(s, distance: 10 mm)
+t = sketch(on: XY) { outline = rect(center: (100, 0), size: (10, 10)) }
+tray = extrude(t, distance: 5 mm)
+tray_place = place(tray, face: tray.back, on: block.front, gap: 1 mm)
+out = slider(tray, on: block, along: -Y, to: 30 mm)
+`);
+  expect(b.report.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+  expect(b.report.bodies.find((x) => x.id === 'tray')!.max[1]).toBeCloseTo(-11, 3);
+  expect(b.report.motion!.travels[0]!.ends.find((e) => e.value === 30)!.max[1]).toBeCloseTo(-41, 3);
+});
+
 it('a part used many times is one line of the parts list, until one of them is changed', async () => {
   const cart = readFileSync(new URL('../examples/cart.cad', import.meta.url), 'utf8');
   const b = await buildProgram(engine, cart);
