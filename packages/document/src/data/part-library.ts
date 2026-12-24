@@ -121,7 +121,8 @@ const single = (w: string): string => (w.length > 3 && !w.endsWith('ss') ? w.rep
 
 /** The parts that a few words mean, the best first. No words give all of them. What has a step of its own is found too, with that step. */
 export function searchParts(query: string, own: readonly OwnPart[] = []): FoundPart[] {
-  const mine = own.map((p): Listed => ({ call: ownPartCall(p), label: p.label, about: () => `The person's own part. ${describeShape(p)}`, names: joined(p.label), others: joined(`${p.words} own`) }));
+  // The person wrote the words of their own part, so those count as much as its name.
+  const mine = own.map((p): Listed => ({ call: ownPartCall(p), label: p.label, about: () => `The person's own part. ${describeShape(p)}`, names: joined(`${p.label} ${p.words}`), others: joined('own') }));
   const all = [...mine, ...listed()];
   const words = plain(query).filter((w) => !SMALL.has(w));
   const told = (p: Listed): FoundPart => ({ call: p.call, label: p.label, about: p.about() });
