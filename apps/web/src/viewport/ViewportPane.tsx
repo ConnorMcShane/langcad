@@ -10,6 +10,7 @@ import { partIsRebuilding } from '../modelling/part-rebuilding';
 import { sketchMode } from '../sketch-mode';
 import { SketchBox } from '../sketch-mode/SketchBox';
 import { MotionBar } from '../motion/MotionBar';
+import { PictureOverlay } from './PictureOverlay';
 import { DrawingDialog } from '../drawing/DrawingDialog';
 import { PrintCheckPanel } from '../print-check/PrintCheckPanel';
 import { MeasureHint } from '../measure/MeasureHint';
@@ -286,6 +287,8 @@ export function ViewportPane() {
           <PlaneDialog state={planeDialog} />
         </div>
       ) : null}
+
+      <PictureOverlay />
 
       <ViewCube viewport={viewport} />
 

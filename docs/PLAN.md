@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 15:34
+Updated: 2026-12-24 15:43
 
 ## Decisions
 
@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 15:43 | A new model is checked with one command. The assistant's reply lists the sizes you did not give, to correct on the spot. A photo or drawing can be laid over the part |
 | 2026-12-24 15:34 | The exploded view can be changed by hand: drag a part, and the program keeps its place (language 1.10). Drawings give the angle of slopes, chamfers and countersinks. Mended on the way: a change of only a joint in the program, such as how far a hinge opens, now reaches the sliders at once, and can be undone. With this, exploded views and guides (R13) are done |
 | 2026-12-24 15:18 | Motors by their name (language 1.9): NEMA 17 and 23, 28BYJ-48 and SG90, with a recipe for a mount. A turntable with a motor is a new everyday request, on trial. Haiku got 91% on its one try: motor, screws and joint are right, and the shaft stands out of the top of the table. The build's hint about a missing joint gave it the line it had forgotten. Reports no longer list the faces of bought parts |
 | 2026-12-24 15:02 | A gear slides a rack, and either can be dragged (language 1.8). Everyday requests as tests, on trial, and 'right first time' on the Benchmarks page. Haiku on the five requests: 70%, 2 of 5 by the present checks (68%, 1 of 5 as stored, before a check that was too strict was mended). It drew parts well and left out the joints. The build now asks about a part on a pin that no joint speaks of, and gives the line to add: 77%, 2 of 5, and the car went from 38% to 81%. Then a sketch written inside an extrude gets its own line, and the recipe of a box draws the lid in its place: the box went from 55% to 100%, asked once. One try each, so chance plays a part. Also: a click on the 3D view takes the keys away from the program and the chat, 118 test files have clear names, and the working method and the README are up to date |
@@ -312,17 +313,17 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Right first time as a score of its own | live | R8 | The share of tasks that pass with the first version a model builds, on the Benchmarks page beside the final score. It shows whether the language is easy, not how well a model repairs. Haiku: 10 to 13 of 21 |
 | One guide for every model | live | R10 | The same short guide for all, with details on request |
 | Everyday requests as tests | built | R10 | On trial, so they count in no score yet (ADR-026): a box for screws, a toy car, a gearbox, a phone holder for a bike, a turntable with a motor, and one held-out task. Marked by code on whether the thing works. Still open: Haiku puts collars on the axles of the car, so that its wheels cannot be put on. The build says so, and Haiku leaves it |
-| New model check in one command | planned | R10 | A newly released model gets the same tasks and appears on the Benchmarks page, without changes to the language |
+| New model check in one command | live | R10 | `npm run bench -- --check MODEL` runs all tasks and those on trial, puts the run on the Benchmarks page and prints how the model compares. Any Claude model works by its name. It stops at once for a wrong name, and goes on where it paused when the command is given again |
 | Claude models in the app tried with a real key | planned | R10 | You add the key yourself. Until then Haiku and Opus design through Claude Code |
 | Several tries for each task | planned | R9 | Low priority: matters mostly for local models |
 | Harder benchmark tasks | building | R8 | All nine count from version 2.0, decided 2026-12-24. The held-out clamp is replaced by a tube cap. Next: a whole run of each model |
 | CAD tools in Claude Code | live | R8 | Make parts with your own Claude plan; they appear in the open app |
 | Choose the default model | live | R8 | Qwen4 35B in 2-bit |
-| Photo to editable part | planned | R14 | Images already go to the model with the request. Needs a comparison of the picture with the part |
+| Photo to editable part | live | R14 | A click on the picture lays it over the part, with a slider between the two. The message box asks for one known size when there is none |
 | Drawing to editable part | planned | R14 | The benchmark has four drawings. Opus reads all of them, Haiku three of four; small local models guess sizes that are on the drawing |
 | Hollowing a loft that is open at both ends | planned | R9 | Known fault: Shell on a square-to-round part with both ends open never finishes. A second loft as a cut works |
 | Train a small model for this language | planned | R9 | Parked, as you decided: first the language, the guide and the messages |
-| Asks for missing sizes instead of guessing | planned | R14 | Today it picks a size, makes it a parameter and says so |
+| Shows the sizes it guessed | live | R14 | Under the reply: every size that was not in the message, to correct at once without the assistant. Worked out by code from the two texts, so it works the same for every model. It takes the place of asking first, which would cost a round for each part |
 
 ### Assemblies and moving parts
 

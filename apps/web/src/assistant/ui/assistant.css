@@ -858,3 +858,54 @@
   font-size: var(--fs-xs);
   color: var(--text-3);
 }
+
+.assistant-compare {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.assistant-sizes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+}
+
+.assistant-sizes p {
+  margin: 0;
+  color: var(--assistant-muted);
+}
+
+.assistant-sizes ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistant-sizes label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.assistant-sizes input {
+  width: 96px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: inherit;
+  font: inherit;
+  text-align: right;
+}

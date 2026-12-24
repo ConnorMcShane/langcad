@@ -1,5 +1,6 @@
 // Types the conversation store and its views share. Plain data only, so the store can be tested without React.
 
+import type { ChosenSize } from '@cad/engine';
 import type { ProviderChoice } from '../protocol/responses';
 
 export type ImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
@@ -47,6 +48,8 @@ export interface ChatMessage {
   notices: string[];
   /** What the assistant did in the CAD model for this reply, in order. */
   steps?: CadStep[];
+  /** Sizes of the design that were not in the request, to check. */
+  sizes?: readonly ChosenSize[];
   error?: MessageError;
   /** The provider this message was written for: the one selected when it was sent, or the one that answered it. */
   origin: ProviderChoice;

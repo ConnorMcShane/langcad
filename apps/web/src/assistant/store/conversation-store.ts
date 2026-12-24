@@ -4,7 +4,7 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { LLMModel, Message } from '@cad/ai';
-import { localTemperature, runDesignLoop, type CadWorkbench, type DesignCall, type DesignReply } from '@cad/engine';
+import { chosenSizes, localTemperature, runDesignLoop, type CadWorkbench, type DesignCall, type DesignReply } from '@cad/engine';
 import type { AssistantClient, TurnBody } from '../client/assistant-client';
 import { AssistantError } from '../client/errors';
 import type { TurnFrame, WireError } from '../protocol/events';
@@ -175,7 +175,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
     };
 
     /** Puts the assistant's last good program in the open model, or asks first when that would overwrite newer work. */
-    async function deliver(assistantId: string, bench: CadWorkbench, revision: number, request: string): Promise<void> {
+    async function deliver(assistantId: string, bench: CadWorkbench, revision: number, request: string, asked: string): Promise<void> {
       const cad = deps.cad;
       const source = bench.lastGood;
       if (!cad || source === null) {
@@ -191,10 +191,12 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       }
       const label = `Assistant: ${request.replace(/\s+/g, ' ').slice(0, 60) || 'design'}`;
       const reason = cad.revision() !== revision ? 'The model changed while the assistant was working. Applying replaces it with the version of the assistant.' : null;
+      const old = cad.open().program;
       const result = reason ? null : await cad.apply(source, label);
       if (result?.ok) {
         const partial = bench.draft?.source !== source ? ' The last try had errors, so the version before it was used.' : '';
-        updateMessage(assistantId, (m) => addNotice(m, `The model was updated. Undo takes it back.${partial}`));
+        const sizes = chosenSizes(source, old, asked);
+        updateMessage(assistantId, (m) => ({ ...addNotice(m, `The model was updated. Undo takes it back.${partial}`), ...(sizes.length > 0 ? { sizes } : {}) }));
       } else set({ pendingCadAction: { source, label, summary: reason ?? result?.message ?? '' } });
     }
 
@@ -338,7 +340,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
           const running = (m: ChatMessage) => m.steps?.some((s) => s.state === 'running');
           updateMessage(assistantId, (m) => (running(m) ? { ...m, steps: m.steps?.map((s): CadStep => (s.state === 'running' ? { ...s, state: 'problem', detail: 'Not finished' } : s)) } : m));
           // Work that built is delivered even when the connection fails later. A stop by the user keeps the model as it was.
-          if (bench && isActive(requestId) && !controller.signal.aborted) await deliver(assistantId, bench, revision, textOfLast(history.messages));
+          if (bench && isActive(requestId) && !controller.signal.aborted) await deliver(assistantId, bench, revision, textOfLast(history.messages), asked);
         }
         const last = ends.at(-1);
         const end = last && controller.signal.aborted ? { ...last, status: 'cancelled' as const } : last;

@@ -9,6 +9,8 @@ import { mayBeSentTo } from '../domain/sharing';
 import type { ProviderChoice } from '../protocol/responses';
 import { useAssistant, getAssistantStore } from '../store';
 import { ErrorBoundary } from './ErrorBoundary';
+import { showPicture } from '../../viewport/picture-store';
+import { ChosenSizes } from './ChosenSizes';
 import { Markdown } from './Markdown';
 import { Steps } from './Steps';
 import { RetryIcon } from './icons';
@@ -18,6 +20,9 @@ const COMPANY: Record<ProviderChoice, string> = { llamacpp: 'this Mac', anthropi
 interface RowProps {
   message: ChatMessage;
   canRetry: boolean;
+  /** The last answer: only its sizes are still those of the part. */
+  newest: boolean;
+  fromPicture: boolean;
   /** Set when the current cloud provider may not receive this message. It is then marked as not shared. */
   notSharedWith: ProviderChoice | undefined;
 }
@@ -27,7 +32,7 @@ export function Transcript() {
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const newest = messages[messages.length - 1];
-  const lastText = (newest?.text.length ?? 0) + (newest?.steps?.length ?? 0) * 1e6;
+  const lastText = (newest?.text.length ?? 0) + (newest?.steps?.length ?? 0) * 1e6 + (newest?.sizes ? 0.5 : 0);
   const provider = useAssistant((s) => s.provider);
 
   useEffect(() => {
@@ -40,6 +45,7 @@ export function Transcript() {
     if (el) pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
   };
 
+  const withPicture = messages.some((m) => m.images.length > 0);
   const lastFailed = [...messages].reverse().find((m) => m.role === 'assistant' && m.status === 'failed')?.id;
 
   return (
@@ -53,7 +59,7 @@ export function Transcript() {
       ) : (
         <ol className="assistant-messages" aria-label="Conversation">
           {messages.map((m) => (
-            <MessageRow key={m.id} message={m} canRetry={m.id === lastFailed} notSharedWith={isCloud(provider) && !mayBeSentTo(provider, m) ? provider : undefined} />
+            <MessageRow key={m.id} message={m} canRetry={m.id === lastFailed} newest={m === newest} fromPicture={withPicture} notSharedWith={isCloud(provider) && !mayBeSentTo(provider, m) ? provider : undefined} />
           ))}
         </ol>
       )}
@@ -62,10 +68,10 @@ export function Transcript() {
 }
 
 /** Renders one message. A failure here shows that message as plain text, and nothing else is affected. */
-export const MessageRow = memo(function MessageRow({ message, canRetry, notSharedWith }: RowProps) {
+export const MessageRow = memo(function MessageRow({ message, canRetry, newest, fromPicture, notSharedWith }: RowProps) {
   return (
     <ErrorBoundary fallback={() => <PlainMessage message={message} />}>
-      <MessageBody message={message} canRetry={canRetry} notSharedWith={notSharedWith} />
+      <MessageBody message={message} canRetry={canRetry} newest={newest} fromPicture={fromPicture} notSharedWith={notSharedWith} />
     </ErrorBoundary>
   );
 });
@@ -81,7 +87,7 @@ function PlainMessage({ message }: { message: ChatMessage }) {
   );
 }
 
-function MessageBody({ message, canRetry, notSharedWith }: RowProps) {
+function MessageBody({ message, canRetry, newest, fromPicture, notSharedWith }: RowProps) {
   if (import.meta.env.DEV && message.text.includes(DEV_FAULT_MARKER)) throw new Error('test fault in a message');
   const turnActive = useAssistant((s) => s.turn !== undefined);
   const isUser = message.role === 'user';
@@ -103,7 +109,9 @@ function MessageBody({ message, canRetry, notSharedWith }: RowProps) {
         <ul className="assistant-thumbs" aria-label="Attached images">
           {message.images.map((img) => (
             <li key={img.id}>
-              <img src={img.previewUrl} alt={`Attached image: ${img.name}`} className="assistant-thumb" />
+              <button type="button" className="assistant-compare" title="Compare the part with this picture" onClick={() => showPicture(img.previewUrl, img.name)}>
+                <img src={img.previewUrl} alt={`Attached image: ${img.name}`} className="assistant-thumb" />
+              </button>
             </li>
           ))}
         </ul>
@@ -138,6 +146,8 @@ function MessageBody({ message, canRetry, notSharedWith }: RowProps) {
           ))}
         </ul>
       ) : null}
+
+      {newest && message.sizes ? <ChosenSizes sizes={message.sizes} fromPicture={fromPicture} /> : null}
 
       {message.error ? (
         <div className="assistant-error" data-testid="reply-error">

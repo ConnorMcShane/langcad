@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { FakeAssistantBackend, dropMidReply, failOnce, noticeThenReply, replyWith, slowReply } from './support/fake-assistant-backend';
+import { FakeAssistantBackend, designTurns, dropMidReply, failOnce, noticeThenReply, replyWith, slowReply } from './support/fake-assistant-backend';
 
 // A 1x1 PNG.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -133,6 +133,35 @@ test.describe('assistant panel', () => {
     }, b64);
     await expect(page.locator('.assistant-chip-name')).toHaveCount(2);
     await expect(page.locator('.assistant-chip-name').nth(1)).toHaveText('dropped.png');
+  });
+
+  test('a part from a photo: asks for one size, lists the sizes that were not given, and lays the photo over the part', async ({ page }) => {
+    watch(page);
+    const program = 'model("Plate")\nparam width = 90 mm\nparam thickness = 6 mm\ns = sketch(on: XY) { outline = rect(center: (0, 0), size: (width, 60)) }\nplate = extrude(s, distance: thickness)\n';
+    backend.turn = designTurns([{ tool: 'write_model', input: { program } }, { text: 'A plate.' }]);
+    await openAssistant(page, backend.url);
+    await startLocalModel(page);
+    await page.getByTestId('attach-input').setInputFiles(join(process.cwd(), 'packages/benchmark/drawings/mounting-plate.png'));
+    await page.getByTestId('composer-input').fill('Make this');
+    await expect(page.getByTestId('composer-hint')).toContainText('write one that you know');
+    await page.getByTestId('composer-input').fill('Make this, 90 mm wide');
+    await expect(page.getByTestId('composer-hint')).toContainText('Enter to send');
+    await page.getByTestId('send-message').click();
+
+    const sizes = page.getByTestId('chosen-sizes');
+    await expect(sizes.getByRole('textbox')).toHaveCount(1);
+    await sizes.getByLabel('thickness').fill('8');
+    await sizes.getByLabel('thickness').press('Enter');
+    await expect(sizes.getByLabel('thickness')).toHaveValue('8 mm');
+
+    await page.getByRole('button', { name: /Attached image/ }).click();
+    const picture = page.getByTestId('picture-overlay');
+    await expect(picture).toHaveCSS('opacity', '0.5');
+    await page.getByLabel('How much of the picture shows').fill('20');
+    await expect(picture).toHaveCSS('opacity', '0.2');
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+    await page.getByRole('button', { name: 'Stop comparing' }).click();
+    await expect(picture).toHaveCount(0);
   });
 
   test('offline: a cloud model says why it cannot send, and the banner clears when back online', async ({ page, context }) => {

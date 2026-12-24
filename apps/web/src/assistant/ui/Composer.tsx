@@ -57,6 +57,8 @@ export function Composer() {
   const running = turn !== undefined;
   const hasInput = draft.trim() !== '' || pending.length > 0;
   const hint = notice ?? attachmentNotice;
+  // Without one known size, a photo gives the shape and not how large it is.
+  const sizeless = pending.length > 0 && !/\d/.test(draft);
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -181,7 +183,9 @@ export function Composer() {
             ? 'Replying. Press Escape or Stop to end the reply.'
             : !gate.ok && (hasInput || state.backend.phase === 'down' || !state.online)
               ? gate.reason
-              : 'Enter to send, Shift+Enter for a new line.')}
+              : sizeless
+                ? 'If the picture has no sizes on it, write one that you know, such as the total width.'
+                : 'Enter to send, Shift+Enter for a new line.')}
       </p>
     </form>
   );

@@ -14,3 +14,4 @@ export * from './drawing';
 export * from './recipes';
 export * from './workbench';
 export * from './design-loop';
+export * from './chosen';

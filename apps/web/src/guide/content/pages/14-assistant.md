@@ -5,6 +5,15 @@ order: 14
 
 The assistant is a chat panel on the right. Say what you want to make or change, with its sizes, or attach a drawing or a photo. It writes the part, builds it, looks at the result and corrects it. The result is a normal part with a feature history you can edit, and each reply is one undo step.
 
+**Sizes you did not give**
+
+Under the reply is a list of the sizes that were not in your message. Correct one and press Enter: the part is built again at once, without the assistant.
+
+**From a photo or a drawing**
+
+- Write one size that you know, such as the total width, when the picture has no sizes on it. A photo gives the shape, not how large it is.
+- Click the picture in the conversation to lay it over the part. Turn and zoom the part behind it, and move the slider between part and picture to see where they differ.
+
 Press Enter to send, Shift+Enter for a new line, and Escape to stop a reply.
 
 **Good requests**
