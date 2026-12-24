@@ -20,19 +20,20 @@ The library holds things people buy and design round (ADR-032). This page is its
 | 4 | Pololu: motor, stepper and servo drivers, voltage regulators, relays, power switches, three sensors; motor brackets, hubs, wheels, ball casters; microswitches, a rocker and a toggle switch; battery holders | 34 boards, 20 for motion and brackets, 5 switches, 6 battery holders |
 | 5 | For the console and the synth: speakers, buzzers, a microphone, sockets of 3.5 and 6.35 mm, an XLR socket; tactile, arcade, plastic and metal push buttons, a slide switch, encoders with a nut, knobs; the holder of a lamp cord set and its shade rings | 16 for sound and its sockets, 23 buttons, switches, encoders and knobs, 3 for lamps |
 | 6 | More Raspberry Pi, Arduino, ESP32 and Teensy boards and four Raspberry Pi cameras; batteries, holders for 18650 cells, a power socket; fans and blowers from 20 to 120 mm; linear bearings, their blocks, a rod support and couplings | 11 boards, 4 cameras, 10 for power, 13 for cooling, 13 for motion |
+| 7 | Hardware: standoffs and spacers for M2.5 and M3, magnets, the nut of a T8 lead screw, small linear actuators; a phone keypad, the Seeed XIAO, and boards for encoders and keys | 29 for hardware, 5 for motion, 6 boards and controls |
 
 ## Next, in order
 
 1. (done) Adafruit breakouts.
 2. (done) Adafruit screens, lights and small controller boards.
 3. (done) For the smart home console and the small synth, and the holder of a lamp cord set.
-4. (done, but for the ones under Left out) Raspberry Pi, Arduino, ESP32, Teensy. Still to do: STM32, Seeed XIAO, SparkFun, Waveshare.
+4. (done, but for the ones under Left out) Raspberry Pi, Arduino, ESP32, Teensy. Still to do: STM32, SparkFun, Waveshare.
 5. (done) Pololu drivers, regulators, brackets and wheels.
 6. (begun) More cells (C, D, coin cells), power supplies, sockets for USB-C and mains with a switch.
 7. (fans done) Heat sinks.
-8. Keypads, more knobs.
-9. Magnets, standoffs, springs, hinges, flanged bearing blocks, lead screws and their nuts, rails, propellers.
-10. Bulbs, brushless motors, linear actuators.
+8. (begun) More keypads and knobs.
+9. (begun) Springs, hinges, flanged bearing blocks, rails, propellers, longer standoffs and M2.5 ones.
+10. Bulbs, brushless motors.
 
 ## Left out, and why
 
@@ -50,6 +51,11 @@ The library holds things people buy and design round (ADR-032). This page is its
 | Noctua fans | the site refuses to be read; another maker will be used |
 | Arduino Mega 2560 | the drawing in its data sheet does not place its holes |
 | Blowers 5020 and 7530 (Sunon) | one of their holes is not placed by a number |
+| HC-SR04 distance sensor | the drawing found does not say how wide and how far apart its two eyes are, and gives two lengths for its board |
+| Bearing block KFL08 | shops give 36 and 37 between its holes, and no drawing of a maker was found |
+| Open mains power supplies (Mean Well LRS) and mains inlets | their terminals are for people who may wire mains; a ready adapter and the DC socket are in instead |
+| Keypads Adafruit 3844 and 3845 | only their outline is given, not how they are fixed |
+| NeoTrellis, NeoSlider, PyPortal (Adafruit) | the direction of the holes, or the place of the lever or the picture, is not clear from the drawing |
 | Lamp cord sets by name (IKEA SKAFTET, JÄLLBY, SUNNEBY, HAVSDJUP; AVSL) | their pages do not give both the hole that the shade needs and the size of the holder; a holder with a dimensioned drawing is in instead |
 | XLR socket with 3 pins (Neutrik NC3FD-L-1) | its drawing could not be opened; the one with 5 pins is in |
 | Enclosed speaker (Adafruit 4445), piezo disc in a case (1739), TDK PS1440 and PS1720 | holes, height or pins not clear from what was read |

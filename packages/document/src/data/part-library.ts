@@ -9,6 +9,7 @@ import { CONTROLLERS } from './parts/controllers';
 import { CONTROLS } from './parts/controls';
 import { COOLING } from './parts/cooling';
 import { FEATHERS } from './parts/feathers';
+import { HARDWARE } from './parts/hardware';
 import { HATS } from './parts/hats';
 import { LAMPS } from './parts/lamps';
 import { LIGHTS } from './parts/lights';
@@ -24,7 +25,7 @@ import { BALL_BEARINGS, METRIC_SETS, MOTORS, THREADED_INSERTS } from './standard
 export { PART_GROUPS, reachOf, type Cut, type LibraryPart, type Lump, type Opening, type PartGroup, type Port } from './parts/shape';
 
 /** The tables, apart from each other so that a test can see a name that is used twice. */
-export const PART_TABLES: readonly PartTable[] = [CONTROLS, SCREENS, LIGHTS, BOARDS, BREAKOUTS, HATS, FEATHERS, POLOLU, MOTION, SWITCHES, BATTERIES, SOUND, BUTTONS, LAMPS, CONTROLLERS, COOLING, LINEAR];
+export const PART_TABLES: readonly PartTable[] = [CONTROLS, SCREENS, LIGHTS, BOARDS, BREAKOUTS, HATS, FEATHERS, POLOLU, MOTION, SWITCHES, BATTERIES, SOUND, BUTTONS, LAMPS, CONTROLLERS, COOLING, LINEAR, HARDWARE];
 export const PART_LIBRARY: PartTable = Object.assign({}, ...PART_TABLES) as PartTable;
 
 const n = (x: number): string => String(Number(x.toFixed(2)) + 0);
