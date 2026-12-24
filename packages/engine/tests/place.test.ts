@@ -1,0 +1,95 @@
+// Parts placed by how they fit (ADR-024), on the real kernel.
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { buildProgram, CadWorkbench, formatReport } from '../src/index';
+import { createHeadlessEngine, type HeadlessEngine } from '../src/headless';
+
+let engine: HeadlessEngine;
+beforeAll(() => {
+  engine = createHeadlessEngine();
+});
+afterAll(() => engine.dispose());
+
+const near = (a: readonly number[], b: readonly number[]): void => a.forEach((x, i) => expect(x).toBeCloseTo(b[i]!, 4));
+
+const TWO = `model("T")
+base_sketch = sketch(on: XY) {
+  outline = rect(center: (0, 0), size: (40, 40))
+  hole = circle(center: (10, 5), diameter: 8 mm)
+}
+base = extrude(base_sketch, distance: 10 mm)
+peg_sketch = sketch(on: XY) { round = circle(center: (70, 0), diameter: 8 mm - sliding) }
+peg = extrude(peg_sketch, distance: 25 mm)
+bar_sketch = sketch(on: XY) { outline = rect(center: (100, 3), size: (30, 6)) }
+bar = extrude(bar_sketch, distance: 4 mm)
+`;
+async function boxes(more: string): Promise<{ box: (id: string) => readonly number[]; codes: readonly string[]; text: string }> {
+  const b = await buildProgram(engine, TWO + more);
+  return {
+    box: (id) => { const f = b.report.bodies.find((x) => x.id === id)!; return [...f.min, ...f.max]; },
+    codes: b.report.diagnostics.map((d) => d.code),
+    text: b.report.diagnostics.map((d) => d.message).join(' '),
+  };
+}
+
+it('a face goes against a face: the part turns to look at it, and stays level where nothing is said', async () => {
+  const { box, codes } = await boxes('p = place(bar, face: bar.bottom, on: base.top, gap: 2 mm)\n');
+  expect(codes).toEqual([]);
+  near(box('bar'), [85, 0, 12, 115, 6, 16]);
+  // Its top on the top: half a turn, about its own middle.
+  near((await boxes('p = place(bar, face: bar.top, on: base.top)\n')).box('bar'), [85, 0, 10, 115, 6, 14]);
+  // Against a wall: thin from left to right now.
+  const wall = (await boxes('p = place(bar, face: bar.bottom, on: base.right)\n')).box('bar');
+  expect(wall[0]).toBeCloseTo(20, 4);
+  expect(wall[3]).toBeCloseTo(24, 4);
+});
+
+it('an axis goes to an axis, alone or with a face, and a turn is about it', async () => {
+  near((await boxes('p = place(peg, axis: peg.side(round), around: base.side(hole))\n')).box('peg'), [6.15, 1.15, 0, 13.85, 8.85, 25]);
+  near((await boxes('p = place(peg, face: peg.bottom, on: XY, gap: -5 mm, axis: peg.side(round), around: base.side(hole))\n')).box('peg'), [6.15, 1.15, -5, 13.85, 8.85, 20]);
+  near((await boxes('p = place(bar, face: bar.bottom, on: base.top, turn: 90 deg)\n')).box('bar'), [97, -12, 10, 103, 18, 14]);
+});
+
+it('two lines add up: a second face does not undo the first', async () => {
+  const { box } = await boxes('p = place(bar, face: bar.bottom, on: base.top)\nq = place(bar, face: bar.left, on: base.right)\n');
+  near(box('bar'), [20, 0, 10, 50, 6, 14]);
+});
+
+it('what cannot be right is said in words', async () => {
+  expect((await boxes('p = place(peg, face: peg.side(round), on: base.top)\n')).text).toMatch(/not flat/);
+  expect((await boxes('p = place(peg, face: base.top, on: peg.top)\n')).codes).toEqual(['WRONG_BODY']);
+  expect((await boxes('p = place(peg, face: peg.top)\n')).codes).toEqual(['MISSING_SETTING']);
+  expect((await boxes('p = place(peg)\n')).codes).toEqual(['MISSING_SETTING']);
+  expect((await boxes('p = place(peg, face: peg.top, on: base.right, axis: peg.side(round), around: base.side(hole))\n')).text).toMatch(/do not run the same way/);
+  expect((await boxes('p = place(peg, axis: peg.side(round), around: base.side(hole))\nd = gears(base, peg)\n')).codes).toEqual(['NOT_A_GEAR']);
+});
+
+it('parts that should be apart, and an assembly where nothing moves, are pointed out', async () => {
+  const b = await buildProgram(engine, `${TWO}pair_sketch = sketch(on: XY) {
+  a = circle(center: (0, 60), diameter: 10)
+  b = circle(center: (30, 60), diameter: 10)
+}
+pair = extrude(pair_sketch, distance: 4 mm)
+`);
+  const text = formatReport('', b.report);
+  expect(text).toMatch(/'pair' is 2 separate pieces.*copy: true/);
+  expect(text).toMatch(/MOVING PARTS\n- none/);
+  const said = async (more: string): Promise<string> => {
+    const bench = new CadWorkbench({ source: () => '', build: (source) => buildProgram(engine, source) });
+    return (await bench.run('write_model', { program: TWO + more }, false)).content.map((c) => ('text' in c ? c.text : '')).join('');
+  };
+  expect(await said('')).toContain('Nothing moves in this program yet');
+  expect(await said('turn = hinge(peg, axis: peg.side(round))\n')).not.toContain('Nothing moves in this program yet');
+});
+
+it('a part used many times is one line of the parts list, until one of them is changed', async () => {
+  const cart = readFileSync(new URL('../examples/cart.cad', import.meta.url), 'utf8');
+  const b = await buildProgram(engine, cart);
+  expect(b.report.diagnostics).toEqual([]);
+  expect(b.report.parts.map((p) => `${p.count} ${p.name}`)).toEqual(['1 Frame', '2 Axle', '4 Wheel']);
+  expect(formatReport(cart, b.report)).toMatch(/MOVING PARTS\n- back_turn/);
+  // The faces of a copy have its own name.
+  expect(b.report.bodies.find((x) => x.id === 'back_left')!.flat.map((f) => f.name).sort()).toEqual(['back_left.bottom', 'back_left.top']);
+  const other = await buildProgram(engine, `${cart}rim = chamfer(edges(back_left.top), distance: 1 mm)\n`);
+  expect(other.report.parts.map((p) => p.count)).toEqual([1, 2, 3, 1]);
+});

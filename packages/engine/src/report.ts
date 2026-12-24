@@ -97,11 +97,22 @@ function edgeHint(shape: TrackedShape, ref: string): string | undefined {
 const AXES = [['X', 0], ['Y', 1], ['Z', 2]] as const;
 const SIDE: Readonly<Record<string, string>> = { '+X': 'right', '-X': 'left', '+Y': 'back', '-Y': 'front', '+Z': 'up', '-Z': 'down' };
 
+/** For a body that is a copy: the body whose shape it has. */
+function copyOf(doc: ModelDocument, id: string): { readonly of: string; readonly id: string } | undefined {
+  const first = (body: string): string => {
+    const f = doc.features.find((x) => x.id === body);
+    return f && 'copy' in f && f.copy ? first(f.target) : body;
+  };
+  const of = first(id);
+  return of === id ? undefined : { of, id };
+}
+
 /** Saves a reader from working out which side of an outline became which face. */
-function flatFaces(shape: TrackedShape): BodyFacts3D['flat'] {
+function flatFaces(shape: TrackedShape, copy?: { readonly of: string; readonly id: string }): BodyFacts3D['flat'] {
   return shape.items.flatMap((i) => {
     const p = i.fingerprint;
-    const name = i.kind === 'face' && p.geom === 'plane' && p.axis ? faceName(i.key) : null;
+    // The faces of a copy go by the name of the copy.
+    const name = i.kind === 'face' && p.geom === 'plane' && p.axis ? faceName(copy && i.key.startsWith(`${copy.of}/`) ? `${copy.id}${i.key.slice(copy.of.length)}` : i.key) : null;
     const axis = name === null ? undefined : AXES.find(([, k]) => Math.abs(p.axis![k]) > 1 - 1e-6);
     return name !== null && axis ? [{ name, looks: `${p.axis![axis[1]] > 0 ? '+' : '-'}${axis[0]}`, at: p.centroid[axis[1]], middle: p.centroid }] : [];
   });
@@ -209,7 +220,7 @@ function factsOf(doc: ModelDocument, id: string, b: BodyState): BodyFacts3D {
     ...(b.solids !== undefined ? { solids: b.solids } : {}),
     faces: b.tracked.items.filter((i) => i.kind === 'face').length,
     edges: b.tracked.items.filter((i) => i.kind === 'edge').length,
-    flat: flatFaces(b.tracked),
+    flat: flatFaces(b.tracked, copyOf(doc, b.bodyId)),
     round: roundFaces(b.tracked),
   };
 }
@@ -223,7 +234,7 @@ export function printChecks(bodies: readonly BodyFacts3D[], meshes: ReadonlyMap<
   if (shown.length === 0) return [];
   const out: PrintCheck[] = [];
   const loose = shown.filter((b) => (b.solids ?? 1) !== 1);
-  out.push({ ok: loose.length === 0, name: 'solid', text: loose.length === 0 ? 'every body is one closed solid' : loose.map((b) => `'${b.id}' is ${b.solids === 0 ? 'not a closed solid' : `${b.solids} separate pieces: parts of it do not touch`}`).join('; ') });
+  out.push({ ok: loose.length === 0, name: 'solid', text: loose.length === 0 ? 'every body is one closed solid' : loose.map((b) => `'${b.id}' is ${b.solids === 0 ? 'not a closed solid' : `${b.solids} separate pieces: parts of it do not touch`}`).join('; ') + (shown.length > 1 ? '. If those are parts of their own, such as two wheels, draw one of them and make each other one with place(..., copy: true) or move(..., copy: true)' : '') });
   const floor = Math.min(...shown.map((b) => b.min[2]));
   let bed = 0;
   let steep = 0;
@@ -589,6 +600,9 @@ export function formatReport(source: string, r: BuildReport): string {
       const ends = t.ends.map((e) => `; at ${setting(t.drive, e.value)} it lies at x ${n(e.min[0], 1)} to ${n(e.max[0], 1)}, y ${n(e.min[1], 1)} to ${n(e.max[1], 1)}, z ${n(e.min[2], 1)} to ${n(e.max[2], 1)}`).join('');
       out.push(`- ${t.drive.id}: ${t.drive.body} ${t.drive.unit === 'angle' ? 'turns' : 'slides'} from ${setting(t.drive, t.drive.from)} to ${setting(t.drive, t.drive.to)}: ${free}${ends}`);
     }
+  }
+  if (r.motion && r.motion.travels.length === 0 && r.parts.filter((p) => p.get === 'make').reduce((k, p) => k + p.count, 0) > 1) {
+    out.push('', 'MOVING PARTS', '- none: the program has no hinge, slider or gears. If a part should turn or slide, say so with a joint; then the build checks it, and the person can move it in the view');
   }
   if (r.print.length > 0) {
     out.push('', 'PRINTING');

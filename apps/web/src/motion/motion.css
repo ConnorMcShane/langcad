@@ -36,7 +36,8 @@
 }
 
 .motion-name {
-  flex: 0 1 110px;
+  flex: 0 0 auto;
+  max-width: 110px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

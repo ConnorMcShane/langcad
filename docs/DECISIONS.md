@@ -412,3 +412,17 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 **The report has a parts list:** what to make and what to buy. Bought parts are left out of the printing checks.
 
 **Alternatives considered.** Expanding a screw into a sketch and some extrudes: about ten steps in the history for each screw, and no way back to the word `screw`. A library of files: a second language to learn.
+
+## ADR-024: parts are placed by how they fit, and fits are words
+
+**Date:** 2026-12-24. **Status:** accepted by the assistant in autonomous mode; the user can change it.
+
+**Decision.** `place(part, face: part.bottom, on: other.top, gap:, axis: part.side(bore), around: other.side(rod), turn:, copy: true)` is a step (kind `place`) that turns and moves a body: its face against a face, its axis on an axis, or both. It is a step in the history like `move`, not a mate that a solver keeps. What it does not say stays as it was drawn: the part turns about its own middle by the shortest way. Two `place` lines add up when they do not say the opposite.
+
+**Why.** A model makes most of its mistakes in the numbers of a place. "This bore on that rod" needs no number, and stays right when a size changes. One order from top to bottom keeps every error at its own line. A solver of mates would report that something in a group does not fit.
+
+**Fits are words for a length:** `tight` 0.1 mm, `sliding` 0.3 mm, `loose` 0.5 mm, on the whole width. They are constants like `pi`, so they work in every size and the text keeps the word. The values are common ones for home 3D printers, not measured on the user's printer. A param with such a name is given another name everywhere, so a program can have its own value.
+
+**One part used many times** is a copy (`copy: true` on `place`, `move` or `rotate`). The faces of a copy have the names of the first, with the copy's own name in front: `left_wheel.side(bore)`. The parts list counts copies as one part until a later step changes one of them.
+
+**Limits.** `gears(...)` refuses a gear that was moved, because it takes the middle from the sketch. The names `front`, `left` and so on tell how a face looked when it was drawn, also after `place` has turned the part.

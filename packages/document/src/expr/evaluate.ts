@@ -4,7 +4,7 @@
 
 import { ExpressionError, type Node } from './ast';
 import { parseExpression } from './parse';
-import { ANGLE, DIMENSIONLESS, dimDiv, dimEquals, dimMul, dimPow, type Dimension, formatDimension } from './units';
+import { ANGLE, DIMENSIONLESS, dimDiv, dimEquals, dimMul, dimPow, type Dimension, formatDimension, LENGTH } from './units';
 import type { Span } from '../core/diagnostics';
 
 export type Value =
@@ -18,7 +18,14 @@ export interface Quantity {
   readonly dim: Dimension;
 }
 
+/**
+ * How much wider a hole is than what goes into it, in mm over the whole width, for parts from a home 3D printer. Words in place of a
+ * number: `diameter: pin + sliding`. A printer that prints tighter needs a param of its own.
+ */
+export const FITS = { tight: 0.1, sliding: 0.3, loose: 0.5 } as const;
+
 const CONSTANTS: Readonly<Record<string, Value>> = {
+  ...Object.fromEntries(Object.entries(FITS).map(([k, value]) => [k, { kind: 'num', value, dim: LENGTH } as const])),
   pi: { kind: 'num', value: Math.PI, dim: DIMENSIONLESS },
   e: { kind: 'num', value: Math.E, dim: DIMENSIONLESS },
 };

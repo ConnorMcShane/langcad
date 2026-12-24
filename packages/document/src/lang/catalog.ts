@@ -146,6 +146,13 @@ export const OPS: readonly OpSpec[] = [
   { name: 'delete', group: 'body', doc: 'Removes whole bodies.', args: [a('bodies', 'body', 'which', '!*')] },
   { name: 'move', group: 'body', doc: 'Moves a body.', args: [a('body', 'body', 'the body', '!p'), a('by', '(x, y, z)', 'how far', '!'), a('copy', 'true', 'leave the original and make a new body')] },
   { name: 'rotate', group: 'body', doc: 'Turns a body about an axis.', args: [a('body', 'body', 'the body', '!p'), a('about', 'axis', 'X, Y, Z, an edge, a round face or a sketch line', '!'), a('angle', 'angle', 'how far', '!'), a('copy', 'true', 'leave the original and make a new body')] },
+  {
+    name: 'place',
+    group: 'body',
+    doc: 'Puts a part where it belongs by how it fits: its face on a face, its axis on an axis. What you leave out stays as it was drawn. A face of the part turns to look at the other one.',
+    args: [a('body', 'body', 'the part', '!p'), a('face', 'face', 'a flat face of the part'), a('on', 'face | plane', 'with face: what it goes against'), a('gap', 'length', 'with face: room between the two (default 0)'), a('axis', 'axis', 'a round face or an edge of the part'), a('around', 'axis', 'with axis: the line it goes to, a round face, an edge, X, Y, Z or a sketch line'), a('turn', 'angle', 'turned this far, about that axis or on that face'), a('copy', 'true', 'leave the original and make a new body')],
+    example: 'wheel_place = place(wheel, face: wheel.bottom, on: frame.right, axis: wheel.side(bore), around: axle.side(rod), gap: 0.5 mm)',
+  },
   { name: 'scale', group: 'body', doc: 'Scales a body about the origin.', args: [a('body', 'body', 'the body', '!p'), a('factor', 'number', 'above zero', '!'), a('copy', 'true', 'leave the original and make a new body')] },
 
   // ---- references
@@ -208,6 +215,8 @@ export const OTHER_NAMES: Readonly<Record<string, string>> = {
   fuse: 'union',
   round: 'fillet',
   translate: 'move',
+  mate: 'place',
+  align: 'place',
   polyline: 'path',
   hexagon: 'polygon(sides: 6, ...)',
   pattern: 'linear_pattern or circular_pattern',

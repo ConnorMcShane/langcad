@@ -53,7 +53,7 @@ export { ANGLE, DIMENSIONLESS, LENGTH, OTHER_UNIT_KINDS, UNITS, unitProblemText,
 
 export { detectProfiles, curvesFromSolved, regionKey, type ProfileAnalysis, type DetectedRegion, type ProfileIssue } from './sketch/profiles';
 export { textContours } from './sketch/text-outline';
-export { buildGraph, findCycles, topologicalOrder, directDependents, featureReferences, type Graph, type GraphIssue } from './graph/graph';
+export { buildGraph, writesBody, findCycles, topologicalOrder, directDependents, featureReferences, type Graph, type GraphIssue } from './graph/graph';
 export { resolveRef, trackShape, topoRefTo, DEFAULT_RESOLVE_OPTIONS, type ResolveResult, type ResolveOptions, type TrackedShape } from './provenance/provenance';
 export { displayKeysOf, BodyRevisions, type BodyDisplayKeys } from './display/keys';
 export { emptyDocument, blockWithHolePart, setSampleParameter, SAMPLE_PARAMETERS } from './samples/block-part';

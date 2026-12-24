@@ -1,0 +1,40 @@
+model("Cart")
+# Each part is drawn where its numbers are easy, and then placed by how it fits. The four wheels and the two axles are copies.
+param length = 90 mm
+param width = 50 mm
+param height = 20 mm
+param rod = 6 mm
+param wheel_size = 36 mm
+param wheel_thick = 8 mm
+param room = 1 mm
+
+frame_sketch = sketch(on: XY) { outline = rect(center: (0, 0), size: (length, width), corner_radius: 4 mm) }
+frame = extrude(frame_sketch, distance: height)
+bores_sketch = sketch(on: XZ) {
+  back = circle(center: (-length / 4, height / 2), diameter: rod + sliding)
+  front = circle(center: (length / 4, height / 2), diameter: rod + sliding)
+}
+bores = extrude(bores_sketch, through: true, cut: frame)
+
+# As long as the frame is wide, with a wheel and some room on each side, and centred on XZ like the frame.
+axle_sketch = sketch(on: XZ) { round = circle(center: (0, 0), diameter: rod) }
+axle = extrude(axle_sketch, distance: width + 2 * (wheel_thick + room), symmetric: true)
+back_axle = place(axle, axis: axle.side(round), around: bores.side(back), copy: true)
+front_axle = place(axle, axis: axle.side(round), around: bores.side(front))
+
+wheel_sketch = sketch(on: XY) {
+  rim = circle(center: (0, 0), diameter: wheel_size)
+  bore = circle(center: (0, 0), diameter: rod + tight)
+}
+wheel = extrude(wheel_sketch, distance: wheel_thick)
+back_left = place(wheel, face: wheel.bottom, on: frame.back, gap: room, axis: wheel.side(bore), around: back_axle.side(round), copy: true)
+back_right = place(wheel, face: wheel.bottom, on: frame.front, gap: room, axis: wheel.side(bore), around: back_axle.side(round), copy: true)
+front_left = place(wheel, face: wheel.bottom, on: frame.back, gap: room, axis: wheel.side(bore), around: axle.side(round), copy: true)
+front_right = place(wheel, face: wheel.bottom, on: frame.front, gap: room, axis: wheel.side(bore), around: axle.side(round))
+
+back_turn = hinge(back_axle, on: frame, axis: back_axle.side(round))
+front_turn = hinge(axle, on: frame, axis: axle.side(round))
+fix_1 = attach(back_left, to: back_axle)
+fix_2 = attach(back_right, to: back_axle)
+fix_3 = attach(front_left, to: axle)
+fix_4 = attach(wheel, to: axle)

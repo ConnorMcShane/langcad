@@ -1,6 +1,6 @@
 // What an assembly is made of: the parts to make and the parts to buy, and what is known of each before its shape is looked at.
 
-import { evaluateSource, isoMetricHole, shopName, type ModelDocument, type RegenResult } from '@cad/document';
+import { evaluateSource, isoMetricHole, shopName, writesBody, type ModelDocument, type RegenResult } from '@cad/document';
 import type { PartHint } from './exploded';
 import type { Mechanism } from './moving';
 import type { V3 } from './solid';
@@ -42,20 +42,37 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
   })]);
 }
 
+const PLACES = new Set(['move', 'rotate', 'place']);
+
+/** Body to the first body of the same shape: a copy that no later step changed, of a body that did not change after it either. */
+function sameParts(doc: ModelDocument): (body: string) => string {
+  const at = new Map(doc.features.map((f, i) => [f.id, i]));
+  const changedAfter = (body: string, step: number): boolean => doc.features.some((f, i) => i > step && !f.suppressed && !PLACES.has(f.kind) && writesBody(f) === body);
+  return function first(body): string {
+    const f = doc.features[at.get(body) ?? -1];
+    if (!f || !PLACES.has(f.kind) || !('copy' in f) || !f.copy || changedAfter(body, at.get(body)!) || changedAfter(f.target, at.get(body)!)) return body;
+    return first(f.target);
+  };
+}
+
 /** What the assembly is made of. The same bought part on two lines of the program is one line here. */
 export function partsList(doc: ModelDocument, bodies: readonly { readonly id: string; readonly name: string; readonly visible: boolean }[], params: RegenResult['paramValues']): PartLine[] {
   const value = valueIn(doc, params);
   const buy = new Map<string, PartLine>();
-  const make: PartLine[] = [];
+  const make = new Map<string, PartLine>();
+  const same = sameParts(doc);
   for (const b of bodies) {
     const f = doc.features.find((x) => x.id === b.id);
     if (f?.kind !== 'standardPart') {
-      if (b.visible) make.push({ id: b.id, count: 1, name: b.name, get: 'make', bodies: [{ id: b.id, count: 1 }] });
+      if (!b.visible) continue;
+      const first = same(b.id);
+      const known = make.get(first);
+      make.set(first, { id: known?.id ?? b.id, count: (known?.count ?? 0) + 1, name: known?.name ?? b.name, get: 'make', bodies: [...(known?.bodies ?? []), { id: b.id, count: 1 }] });
       continue;
     }
     const name = shopName(f.part, f.size, f.head, f.length ? value(f.length.expr) : undefined);
     const known = buy.get(name);
     buy.set(name, { id: known?.id ?? b.id, count: (known?.count ?? 0) + f.places.length, name, get: 'buy', bodies: [...(known?.bodies ?? []), { id: b.id, count: f.places.length }] });
   }
-  return buy.size === 0 && make.length < 2 ? [] : [...make, ...buy.values()];
+  return buy.size === 0 && [...make.values()].reduce((n, p) => n + p.count, 0) < 2 ? [] : [...make.values(), ...buy.values()];
 }

@@ -12,7 +12,7 @@
 // and deterministic.
 
 import { type Diagnostic } from '../core/diagnostics';
-import { ExpressionError, referencedNames } from '../expr';
+import { ExpressionError, RESERVED_NAMES, referencedNames } from '../expr';
 import type { Feature, Id, ModelDocument } from '../schema/types';
 import { bodyFacts } from '../schema/kinds';
 
@@ -119,7 +119,7 @@ export function buildGraph(doc: ModelDocument): Graph {
     addNode(paramNode(p.id));
     if (nameToParam.has(p.name)) {
       issues.push({ code: 'DUPLICATE_NAME', node: paramNode(p.id), message: `parameter name '${p.name}' is used twice` });
-    } else if (p.name === 'pi' || p.name === 'e' || p.name === 'true' || p.name === 'false') {
+    } else if (RESERVED_NAMES.has(p.name)) {
       issues.push({ code: 'RESERVED_NAME', node: paramNode(p.id), message: `'${p.name}' is reserved` });
     } else {
       nameToParam.set(p.name, p.id);

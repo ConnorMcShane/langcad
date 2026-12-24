@@ -14,7 +14,7 @@ import { FACINGS } from '../schema/kinds/standard-part';
 import { edgeKeyFromFaces } from '../provenance/provenance';
 import { emptyDocument } from '../samples/block-part';
 import { kindProblems } from '../schema/kinds';
-import type { AxisRef, BodyRecord, Configuration, ExtrudeDirection, ExtrudeExtent, Feature, Id, ModelDocument, OriginPlane, Parameter, PlaneRef, ProfileRef, ScalarInput, SketchFeature, SketchImportSource, SweepPath, TopoRef, TopoSelect, TopoType } from '../schema/types';
+import type { AxisRef, BodyRecord, Configuration, ExtrudeDirection, ExtrudeExtent, Feature, Id, ModelDocument, OriginPlane, Parameter, PlaceFeature, PlaneRef, ProfileRef, ScalarInput, SketchFeature, SketchImportSource, SweepPath, TopoRef, TopoSelect, TopoType } from '../schema/types';
 import { COMMON_ARGS, OP_BY_NAME, OPS, OTHER_NAMES, SAME_STEP, closest, editDistance, type ArgSpec, type OpSpec } from './catalog';
 import type { Joint, JointAxis } from './joints';
 import type { DetectedRegion } from '../sketch/profiles';
@@ -454,7 +454,8 @@ export class Compiler {
     };
     // step.top, step.bottom, step.start, step.end
     if (v.t === 'ref' && v.path.length === 2) {
-      const f = this.step(v.path[0]!.name, v.path[0]!.span, `a step with ${type}s`);
+      const named = this.step(v.path[0]!.name, v.path[0]!.span, `a step with ${type}s`);
+      const f = this.drawn(named);
       const side = v.path[1]!.name;
       if (f.kind === 'sketch') this.fail('NOT_A_FACE', `'${f.id}' is a sketch; faces belong to the step that made the body`, v.span);
       if (type !== 'face') this.fail('EXPECTED_EDGE', `${f.id}.${side} is a face, and an edge is needed here`, v.span, `Write edges(${f.id}.${side}) for all edges of that face.`);
@@ -462,11 +463,11 @@ export class Compiler {
       const way = LOOKS[side];
       if (way && f.kind === 'extrude') {
         const keys = this.facesThatLook(f, way);
-        if (keys.length === 1) return one(keys[0]!, f.id);
+        if (keys.length === 1) return one(keys[0]!, named.id);
         this.fail('NOT_A_FACE', keys.length === 0 ? `'${f.id}' has no flat face that looks ${side}` : `'${f.id}' has ${keys.length} faces that look ${side}`, v.path[1]!.span, keys.length === 0 ? `Its faces are ${f.id}.top, ${f.id}.bottom, and ${f.id}.side(curve) for each curve of its sketch.` : `Name one: ${keys.map((k) => (k.includes('/cap:') ? `${f.id}.${k.split(':')[1]}` : `${f.id}.side(${k.split(':')[1]})`)).join(', ')}.`);
       }
       if (!ends.includes(side)) this.fail('NOT_A_FACE', `'${f.id}' (${f.kind}) has no face called '${side}'`, v.path[1]!.span, ends.length > 0 ? `It has ${ends.slice(0, 2).join(' and ')}, and side(curve) for each curve of its sketch.` : 'Choose by position: faces(body, normal: +Z, furthest: +Z).');
-      return one(`${f.id}/cap:${side}`, f.id);
+      return one(`${f.id}/cap:${side}`, named.id);
     }
     if (v.t === 'ref' && v.path.length === 1) {
       const name = v.path[0]!.name;
@@ -477,7 +478,8 @@ export class Compiler {
     if (v.t !== 'call') this.fail(`EXPECTED_${type.toUpperCase()}`, `expected ${type}s`, v.span, type === 'edge' ? 'Such as edges(plate, parallel: Z).' : 'Such as plate.top or faces(plate, normal: +Z).');
     // step.side(curve)
     if (v.path.length === 2 && v.path[1]!.name === 'side') {
-      const f = this.step(v.path[0]!.name, v.path[0]!.span, 'a step with faces');
+      const named = this.step(v.path[0]!.name, v.path[0]!.span, 'a step with faces');
+      const f = this.drawn(named);
       if (type !== 'face') this.fail('EXPECTED_EDGE', 'side(...) is a face, and an edge is needed here', v.span, 'Write edges(...) around it for all its edges.');
       const curve = v.args[0]?.value;
       if (v.args.length !== 1 || !curve) this.fail('MISSING_SETTING', 'side needs the name of one curve of the sketch', v.span);
@@ -496,7 +498,7 @@ export class Compiler {
           this.fail('UNKNOWN_NAME', `the sketch of '${f.id}' has no curve '${name}'`, curve.span, `${near ? `Did you mean ${near}? ` : ''}Its curves: ${sk.entities.filter((e) => e.kind !== 'point').map((e) => e.id).slice(0, 20).join(', ')}. These are the walls round the outline; the face at the end of the extrude is ${f.id}.top.`);
         }
       }
-      return one(`${f.id}/lat:${name}`, f.id);
+      return one(`${f.id}/lat:${name}`, named.id);
     }
     const op = v.path.length === 1 ? v.path[0]!.name : '';
     if (op === 'edge' && type === 'edge') {
@@ -631,6 +633,18 @@ export class Compiler {
     }
     if (v.t === 'ref' && v.path.length === 1) this.fail('NOT_AN_AXIS', `'${v.path[0]!.name}' is not an axis`, v.span, 'Use X, Y, Z, sketch.line, edge(...) or a round face.');
     return { kind: 'cylinder', face: this.onlyFace(v).ref };
+  }
+
+  /** The body an axis is on, when it is an edge or a round face. */
+  private bodyOfAxis(a: AxisRef): Id | undefined {
+    return a.kind === 'edge' ? this.bodies.get(a.edge.featureId) : a.kind === 'cylinder' ? this.bodies.get(a.face.featureId) : undefined;
+  }
+
+  /** The step that drew a body: for a copy, the step that drew the first one. Its faces have the same names on the copy. */
+  private drawn(f: Feature): Feature {
+    if (!('copy' in f) || !f.copy) return f;
+    const first = this.features.find((x) => x.id === f.target);
+    return first ? this.drawn(first) : f;
   }
 
   private sketchLine(v: Value): Extract<AxisRef, { kind: 'sketchLine' }> {
@@ -1145,6 +1159,8 @@ export class Compiler {
   /** The gear a body was made from, and the line through its middle. */
   private gearOf(v: Value): { readonly gear: GearShape; readonly axis: JointAxis } {
     const body = this.body(v);
+    const gone = this.features.find((f) => ['move', 'rotate', 'place', 'scale'].includes(f.kind) && this.bodies.get(f.id) === body);
+    if (gone) this.fail('GEAR_MOVED', `'${body}' was moved by '${gone.id}', and gears(...) needs a gear where it was drawn`, v.span, `Draw it in its place: center: or meets: in its sketch, on a plane at its height. Then leave out '${gone.id}'.`);
     for (const f of this.features) {
       if (f.kind !== 'extrude' || this.bodies.get(f.id) !== body) continue;
       const sketchId = f.profiles[0]?.sketchId ?? '';
@@ -1340,6 +1356,42 @@ export class Compiler {
       case 'rotate':
         if (!b.flag('copy')) this.movesAll('rotate', b.need('body'));
         return { ...base, kind: 'rotate', target: this.body(b.need('body')), axis: this.axis(b.need('about')), angle: this.scalar(b.need('angle'), 'angle'), copy: b.flag('copy') };
+      case 'place': {
+        const target = this.body(b.need('body'));
+        const pair = (x: string, y: string, why: string): readonly [Value, Value] | undefined => {
+          const [p, q] = [b.get(x), b.get(y)];
+          if (!p && !q) return undefined;
+          if (!p || !q) this.fail('MISSING_SETTING', `${p ? x : y} needs ${p ? y : x} too`, (p ?? q)!.span, why);
+          return [p!, q!];
+        };
+        const touch = pair('face', 'on', 'Such as face: knob.bottom, on: shaft.top.');
+        const line = pair('axis', 'around', 'Such as axis: wheel.side(bore), around: axle.side(rod).');
+        if (!touch && !line) this.fail('MISSING_SETTING', 'place needs face and on, or axis and around, or all four', b.span, 'Such as place(knob, face: knob.bottom, on: shaft.top, axis: knob.side(bore), around: shaft.side(rod)). To move it by a distance, use move(knob, by: (0, 0, 10)).');
+        const mine = (body: Id | undefined, v: Value, own: boolean): void => {
+          if (body !== undefined && (body === target) !== own) this.fail('WRONG_BODY', own ? `this is on '${body}', and it must be on '${target}', the part that is placed` : `this is on '${target}', the part that is placed; it must be on another one`, v.span, 'face and axis are of the part itself. on and around are of what it goes to.');
+        };
+        const gap = b.get('gap');
+        const turn = b.get('turn');
+        if (gap && !touch) this.fail('MISSING_SETTING', 'gap needs face and on', gap.span);
+        let touches: PlaceFeature['touch'];
+        if (touch) {
+          const { ref: face, body } = this.onlyFace(touch[0]);
+          mine(body, touch[0], true);
+          const on = this.plane(touch[1]);
+          mine(on.kind === 'face' ? on.target : undefined, touch[1], false);
+          touches = { face, on };
+        }
+        let along: PlaceFeature['line'];
+        if (line) {
+          const [axis, to] = [this.axis(line[0]), this.axis(line[1])];
+          const holder = this.bodyOfAxis(to);
+          mine(this.bodyOfAxis(axis), line[0], true);
+          mine(holder, line[1], false);
+          along = { axis, to, ...(holder !== undefined ? { target: holder } : {}) };
+        }
+        if (!b.flag('copy')) this.movesAll('place', b.need('body'));
+        return { ...base, kind: 'place', target, ...(touches ? { touch: touches } : {}), ...(along ? { line: along } : {}), ...(gap ? { gap: this.scalar(gap, 'length') } : {}), ...(turn ? { turn: this.scalar(turn, 'angle') } : {}), copy: b.flag('copy') };
+      }
       case 'scale':
         return { ...base, kind: 'scale', target: this.body(b.need('body')), factor: this.scalar(b.need('factor'), 'number'), copy: b.flag('copy') };
       case 'plane': {

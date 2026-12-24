@@ -625,6 +625,21 @@ export interface StandardPartFeature extends FeatureBase {
 }
 
 /**
+ * Puts a body where it belongs by how it fits (ADR-024). `touch` turns `face` to `on` and brings them together, `gap` apart. `line`
+ * brings `axis` of the body onto the line `to`, which may be on another body (`target`). `turn` turns it there. With `copy` the placed
+ * body is a new one and the first stays.
+ */
+export interface PlaceFeature extends FeatureBase {
+  readonly kind: 'place';
+  readonly target: Id;
+  readonly touch?: { readonly face: TopoRef; readonly on: PlaneRef };
+  readonly line?: { readonly axis: AxisRef; readonly to: AxisRef; readonly target?: Id };
+  readonly gap?: ScalarInput;
+  readonly turn?: ScalarInput;
+  readonly copy: boolean;
+}
+
+/**
  * A feature whose kind this build does not know. It is kept verbatim, so a file saved by a
  * newer build is not corrupted by an older one. It is reported as unsupported, never evaluated.
  */
@@ -660,6 +675,7 @@ export type Feature =
   | ThickenFeature
   | SurfaceFeature
   | StandardPartFeature
+  | PlaceFeature
   | UnknownFeature;
 
 export type FeatureKind = Feature['kind'];

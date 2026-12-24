@@ -61,7 +61,7 @@ export const FUNCTION_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 /** Constants and literals that cannot be used as parameter names. */
-export const RESERVED_NAMES: ReadonlySet<string> = new Set(['pi', 'e', 'true', 'false']);
+export const RESERVED_NAMES: ReadonlySet<string> = new Set(['pi', 'e', 'true', 'false', 'tight', 'sliding', 'loose']);
 
 /**
  * Why a name cannot be a parameter's name, or null when it can. Each reason says what the name is, so the user can

@@ -355,7 +355,7 @@ export class CadWorkbench {
     else if (twin !== undefined) end = `\n\nThis is exactly the program of build ${twin} again, so nothing got better. ${split}Read the sizes above anew. Write the whole program again with write_model, with another way to make the step that is wrong; or finish, if nothing differs from the request.`;
     else if (split !== '') end = `\n\n${split}`;
     else if (built.report.diagnostics.length > 0) end = '\n\nIt built, with warnings. Settle them first, then compare the part with every point of the request.';
-    else end = `\n\n${wholeSize(built.report.bodies)}${built.report.parts.length > 1 ? '' : offGround(built.report.bodies)}Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.`;
+    else end = `\n\n${wholeSize(built.report.bodies)}${built.report.parts.length > 1 ? '' : offGround(built.report.bodies)}${nothingMoves(built)}Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.`;
     return { ok: built.report.ok, content: [text(`${names}Build ${this.builds}${Number.isFinite(limit) ? ` of ${limit}` : ''}. ${formatReport(source, built.report)}${show ? `\n\nTHE PROGRAM NOW\n${source.trimEnd()}` : ''}${end}`), ...(await this.picture(built, images))] };
   }
 
@@ -399,6 +399,12 @@ export function programInText(reply: string): string | null {
     }
   }
   return found.at(-1) ?? null;
+}
+
+/** For parts made to go together without one joint: a model says that a wheel turns, and forgets to write it down. */
+function nothingMoves({ report, compiled }: Built): string {
+  const made = report.parts.filter((p) => p.get === 'make').reduce((n, p) => n + p.count, 0);
+  return made > 1 && compiled.joints.length === 0 ? 'Nothing moves in this program yet. If the request has a part that turns, opens or slides, such as a wheel, a lid or a drawer, add its hinge(...) or slider(...) now: only then does the build check it, and can the person move it. ' : '';
 }
 
 /**

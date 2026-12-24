@@ -49,6 +49,7 @@ export function featureKindLabel(kind: RowKind): string {
     case 'import':
     case 'move':
     case 'rotate':
+    case 'place':
     case 'scale':
     case 'rib':
     case 'draft':
@@ -77,6 +78,7 @@ export function featureIcon(kind: RowKind): 'sketch' | 'extrude' | 'revolve' | '
     case 'split':
       return 'split';
     case 'move':
+    case 'place':
       return 'move';
     case 'rotate':
       return 'rotate';

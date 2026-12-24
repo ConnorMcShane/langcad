@@ -22,7 +22,7 @@ describe('P7-00 validation: the valid examples', () => {
   it('every new kind has a valid example, and a default name', () => {
     for (const f of newKindFeatures()) expect(kindProblems(f), f.id).toEqual([]);
     expect(new Set(newKindFeatures().map((f) => f.kind))).toEqual(new Set(['split', 'helix', 'sweep', 'loft', 'thread', 'deleteBody', 'import', 'extrude']));
-    // P8-00 added seven more kinds to the registry (see p8-00-contract.test.ts), and ADR-023 added standardPart. This list is exact, so a kind cannot appear unnoticed.
+    // P8-00 added seven more kinds to the registry (see p8-00-contract.test.ts), ADR-023 added standardPart, and ADR-024 place. This list is exact, so a kind cannot appear unnoticed.
     expect(KIND_LABELS).toEqual({
       split: 'Split',
       deleteBody: 'Delete body',
@@ -39,8 +39,9 @@ describe('P7-00 validation: the valid examples', () => {
       thicken: 'Thicken',
       surface: 'Surface',
       standardPart: 'Standard part',
+      place: 'Place',
     });
-    expect([...NEW_KINDS].sort()).toEqual(['deleteBody', 'draft', 'helix', 'import', 'loft', 'move', 'rib', 'rotate', 'scale', 'split', 'standardPart', 'surface', 'sweep', 'thicken', 'thread']);
+    expect([...NEW_KINDS].sort()).toEqual(['deleteBody', 'draft', 'helix', 'import', 'loft', 'move', 'place', 'rib', 'rotate', 'scale', 'split', 'standardPart', 'surface', 'sweep', 'thicken', 'thread']);
   });
 
   it('a kind outside the list, and a value that is not a feature, give no problems here (they are kept as unknown)', () => {

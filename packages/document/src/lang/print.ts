@@ -357,6 +357,16 @@ class Printer {
         return call('move', [q(f.target), `by: ${tuple(f.offset.x.expr, f.offset.y.expr, f.offset.z.expr)}`, f.copy && 'copy: true', ...c]);
       case 'rotate':
         return call('rotate', [q(f.target), `about: ${this.axis(f.axis)}`, `angle: ${f.angle.expr}`, f.copy && 'copy: true', ...c]);
+      case 'place':
+        return call('place', [
+          q(f.target),
+          ...(f.touch ? [`face: ${this.topo(f.touch.face)}`, `on: ${this.plane(f.touch.on)}`] : []),
+          f.gap && `gap: ${f.gap.expr}`,
+          ...(f.line ? [`axis: ${this.axis(f.line.axis)}`, `around: ${this.axis(f.line.to)}`] : []),
+          f.turn && `turn: ${f.turn.expr}`,
+          f.copy && 'copy: true',
+          ...c,
+        ]);
       case 'scale':
         return call('scale', [q(f.target), `factor: ${f.factor.expr}`, f.copy && 'copy: true', ...c]);
       case 'referencePlane': {

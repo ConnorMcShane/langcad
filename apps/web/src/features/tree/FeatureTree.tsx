@@ -22,7 +22,7 @@ import { ContextMenu, type ContextMenuItem } from '../../ui/ContextMenu';
 import { regionsStore, workspaceHover } from '../../sketch-regions';
 import { offerListPick, openFeatureDialog, openPlaneDialog, pickKindOf } from '../dialogs/dialog-session';
 import { pickImportFile } from '../../import/import-state';
-import { planeVisibility } from '../../modelling/plane-visibility';
+import { hiddenPlanes, planeVisibility } from '../../modelling/plane-visibility';
 import type { DialogKind } from '../../modelling/feature-forms';
 import type { OpResult } from '../../modelling/modelling-controller';
 
@@ -70,7 +70,8 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
   );
   // Sketches the user hid from the 3D view with their row's eye button.
   const hiddenSketches = useStore(regionsStore, (s) => s.hidden);
-  const hiddenPlanes = useStore(planeVisibility, (s) => s.hidden);
+  const planesSaid = useStore(planeVisibility, (s) => s.said);
+  const planesHidden = useMemo(() => hiddenPlanes(doc, planesSaid), [doc, planesSaid]);
   const [menu, setMenu] = useState<{ row: FeatureRow; x: number; y: number } | null>(null);
   const [barDragging, setBarDragging] = useState(false);
   const [confirm, setConfirm] = useState<Id | null>(null);
@@ -395,13 +396,13 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                       </ToolButton>
                     ) : row.kind === 'referencePlane' ? (
                       <ToolButton
-                        label={hiddenPlanes.has(row.id) ? `Show ${row.name} in the view` : `Hide ${row.name} in the view`}
-                        pressed={hiddenPlanes.has(row.id)}
-                        onActivate={() => planeVisibility.getState().toggle(row.id)}
+                        label={planesHidden.has(row.id) ? `Show ${row.name} in the view` : `Hide ${row.name} in the view`}
+                        pressed={planesHidden.has(row.id)}
+                        onActivate={() => planeVisibility.getState().set(row.id, planesHidden.has(row.id) ? 'shown' : 'hidden')}
                         className="row-eye"
                         testId={`plane-visible-${row.id}`}
                       >
-                        <Icon name={hiddenPlanes.has(row.id) ? 'eye-off' : 'eye'} size={14} />
+                        <Icon name={planesHidden.has(row.id) ? 'eye-off' : 'eye'} size={14} />
                       </ToolButton>
                     ) : null}
                   </div>

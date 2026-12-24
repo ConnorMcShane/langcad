@@ -11,6 +11,7 @@ import { helixKind } from './helix';
 import { importKind } from './import';
 import { loftKind } from './loft';
 import { moveKind } from './move';
+import { placeKind } from './place';
 import { ribKind } from './rib';
 import { rotateKind } from './rotate';
 import { scaleKind } from './scale';
@@ -39,6 +40,7 @@ export const NEW_KIND_SPECS = {
   thicken: thickenKind,
   surface: surfaceKind,
   standardPart: standardPartKind,
+  place: placeKind,
 } as const;
 
 export type NewKind = keyof typeof NEW_KIND_SPECS;

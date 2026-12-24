@@ -9,7 +9,7 @@ import type { StoreApi } from 'zustand/vanilla';
 import type { SceneViewport } from './scene-viewport';
 import { VIEWPORT_PALETTES } from './viewport-palette';
 import type { ModellingState } from '../modelling/modelling-controller';
-import type { PlaneVisibility } from '../modelling/plane-visibility';
+import { hiddenPlanes, type PlaneVisibility } from '../modelling/plane-visibility';
 import type { WorkspaceState } from '../state/workspace-store';
 import { ORIGIN_PLANE_SIZE } from '../model/reference-geometry';
 
@@ -119,7 +119,7 @@ export function attachPlaneView(
   let hover: string | null = null;
   let lastPlanes: unknown = null;
   let lastDoc: unknown = null;
-  let lastHidden: unknown = null;
+  let lastSaid: unknown = null;
   let lastTheme: unknown = null;
 
   /** The nearest drawn plane along a ray, or null. */
@@ -147,7 +147,7 @@ export function attachPlaneView(
     const s = modelling.getState();
     const planes = s.preview ? s.preview.planes : s.planes;
     const doc = s.preview ? s.preview.document : s.document;
-    const hidden = visibility.getState().hidden;
+    const hidden = hiddenPlanes(doc, visibility.getState().said);
     const tint = VIEWPORT_PALETTES[workspace.getState().theme].planeTop;
     let slot = 0;
     for (const feature of doc.features) {
@@ -203,7 +203,7 @@ export function attachPlaneView(
     const s = modelling.getState();
     lastPlanes = s.preview ? s.preview.planes : s.planes;
     lastDoc = s.preview ? s.preview.document : s.document;
-    lastHidden = visibility.getState().hidden;
+    lastSaid = visibility.getState().said;
     lastTheme = workspace.getState().theme;
   };
 
@@ -215,7 +215,7 @@ export function attachPlaneView(
     rememberSources();
   });
   const offVisibility = visibility.subscribe((v) => {
-    if (v.hidden === lastHidden) return;
+    if (v.said === lastSaid) return;
     build();
     rememberSources();
   });
