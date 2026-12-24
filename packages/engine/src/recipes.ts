@@ -233,6 +233,45 @@ bar = extrude(bar_sketch, distance: thick)
 drive = gears(pinion, bar)`,
   },
   {
+    name: 'belt-drive',
+    asks: /\b((timing|toothed|drive) belts?|belts?[- ](drives?|driven)|belts? and (\w+ )?pulleys?|pulleys? (and|with) (a |the )?(\w+ )?belts?|(timing|toothed) pulleys?|gt2)\b/i,
+    shows: 'A motor that turns a larger wheel with a toothed belt: two pulleys, the belt, and the joint that turns them together.',
+    program: `model("Belt drive")
+param plate_t = 6 mm
+param apart = 31 mm # NEMA 17
+param q = apart / 2
+param post = 8 mm
+param wide = 7 mm # the belt is 6
+pulley_plane = plane(XY, offset: plate_t + 4 mm)
+motor_sketch = sketch(on: pulley_plane) {
+  small = pulley(center: (0, 0), teeth: 20)
+  bore = circle(center: (0, 0), diameter: 5 mm + tight)
+}
+motor_pulley = extrude(motor_sketch, distance: wide)
+# Its place follows from the length of the belt.
+wheel_sketch = sketch(on: pulley_plane) {
+  large = pulley(teeth: 60, meets: motor_sketch.small, belt: 250 mm)
+  bore = circle(center: large, diameter: post + sliding)
+}
+wheel = extrude(wheel_sketch, distance: wide)
+belt_plane = plane(XY, offset: plate_t + 4.5 mm)
+belt_sketch = sketch(on: belt_plane) { loop = belt(from: motor_sketch.small, to: wheel_sketch.large) }
+belt_loop = extrude(belt_sketch, distance: 6 mm)
+plate_sketch = sketch(on: XY) {
+  outline = rect(corner: (-26, -26), size: (124, 52), corner_radius: 4)
+  pilot = circle(center: (0, 0), diameter: 22 mm + sliding)
+  screws = grid(circle(diameter: 3.4), center: (0, 0), count: (2, 2), spacing: (apart, apart))
+}
+plate = extrude(plate_sketch, distance: plate_t)
+post_sketch = sketch(on: plate.top) { pin = circle(center: wheel_sketch.large, diameter: post) }
+post_up = extrude(post_sketch, distance: wide + 6 mm, join: plate)
+motor_body = motor("NEMA17", at: (0, 0, 0))
+bolts = screw("M3", length: plate_t + 4 mm, at: [(q, q, plate_t), (-q, q, plate_t), (-q, -q, plate_t), (q, -q, plate_t)])
+motor_turn = hinge(motor_pulley, on: motor_body, axis: Z, at: (0, 0, 0))
+wheel_turn = hinge(wheel, on: plate, axis: post_up.side(pin))
+drive = gears(motor_pulley, wheel)`,
+  },
+  {
     name: 'motor-mount',
     asks: /\b(motors?|servos?|steppers?|nema ?\d*|motori[sz]ed)\b/i,
     shows: 'A motor under a plate: the hole for its pilot, its four screws, and a wheel that its shaft turns.',
@@ -261,7 +300,7 @@ turn = hinge(wheel, on: drive, axis: Z, at: (0, 0, plate_t), from: 0 deg, to: 36
 ];
 
 /** The special things come first: a wheel with teeth is a gear, and a threaded knob needs its thread explained. */
-const FIRST = ['screw-thread', 'gear-and-rack', 'gear-wheel', 'motor-mount', 'bent-tube', 'square-to-round', 'box-with-lid'];
+const FIRST = ['screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'motor-mount', 'bent-tube', 'square-to-round', 'box-with-lid'];
 
 /**
  * The one recipe that a request asks for in so many words, or none. A small model that may choose for itself reads one that does not

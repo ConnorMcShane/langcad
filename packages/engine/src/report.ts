@@ -2,7 +2,7 @@
 // all from the compiler, the solver and the kernel: every error at its place in the text, then sizes, volumes, holes and printing
 // checks. No model decides here whether a part is valid.
 
-import { isoMetricHole, MOTORS, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
+import { beltsOf, isoMetricHole, MOTORS, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
 
 import { takeApart, type FitStep } from './exploded';
 import { partHints, partsList, type PartLine } from './parts';
@@ -506,6 +506,7 @@ const PLAY = 1.5;
  * forgets to write it down. Two parts that share more than one axis, or a screw, are held together there, so nothing is said of those.
  */
 function unsaid(compiled: Compiled, made: readonly BodyFacts3D[], bought: readonly BodyFacts3D[], meshes: ReadonlyMap<string, TessellatedBody>): Diag[] {
+  const belts = beltsOf(compiled.document);
   const shown = made.filter((b) => b.visible && meshes.has(b.id));
   if (shown.length < 1) return [];
   const solids = new Map(shown.flatMap((b) => { const s = Solid.of([meshes.get(b.id)!]); return s ? [[b.id, s] as const] : []; }));
@@ -521,8 +522,9 @@ function unsaid(compiled: Compiled, made: readonly BodyFacts3D[], bought: readon
   /** Held by a screw, so it is a mount and not a wheel. */
   const bolted = (b: BodyFacts3D): boolean => bought.some((x) => !motors.has(x.id) && x.round.some((p) => b.round.some((q) => p.along === q.along && p.at.some((u) => q.at.some((v) => [0, 1, 2].every((c) => AXES.find(([k]) => k === p.along)?.[1] === c || Math.abs(u[c]! - v[c]!) <= 0.05))))));
   return shown.flatMap((b, i): Diag[] => {
-    if (joined.has(b.id)) return [];
+    if (joined.has(b.id) || belts.has(b.id)) return [];
     for (const a of [...shown.slice(0, i), ...(bolted(b) ? [] : driving)]) {
+      if (belts.has(a.id)) continue;
       if (held.has(`${b.id} ${a.id}`)) continue;
       const lines = new Map<string, { readonly along: string; readonly at: readonly [number, number, number] }>();
       for (const [ra, rb] of a.round.flatMap((x) => b.round.map((y) => [x, y] as const))) {
@@ -680,7 +682,7 @@ export function formatReport(source: string, r: BuildReport): string {
     for (const t of r.motion.travels) {
       const free = t.hits.length === 0 ? 'no part runs into another on the way' : `runs into something at ${setting(t.drive, t.hits[0]!.value)}`;
       const ends = t.ends.map((e) => `; at ${setting(t.drive, e.value)} ${t.body === t.drive.body ? 'it' : t.body} lies at x ${n(e.min[0], 1)} to ${n(e.max[0], 1)}, y ${n(e.min[1], 1)} to ${n(e.max[1], 1)}, z ${n(e.min[2], 1)} to ${n(e.max[2], 1)}`).join('');
-      out.push(`- ${t.drive.id}: ${t.drive.body} ${t.drive.unit === 'angle' ? 'turns' : 'slides'} from ${setting(t.drive, t.drive.from)} to ${setting(t.drive, t.drive.to)}: ${free}${ends}`);
+      out.push(`- ${t.drive.id}: ${t.drive.body} ${t.drive.unit === 'angle' ? 'turns' : 'slides'} from ${setting(t.drive, t.drive.from)} to ${setting(t.drive, t.drive.to)}: ${free}${ends}${t.turns.map((w) => `; ${w.body} turns ${n(Math.abs(w.ratio), 3)} times as far, the ${w.ratio < 0 ? 'other' : 'same'} way round`).join('')}`);
     }
   }
   if (r.motion && r.motion.travels.length === 0 && r.parts.filter((p) => p.get === 'make').reduce((k, p) => k + p.count, 0) > 1) {

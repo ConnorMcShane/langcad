@@ -5,6 +5,7 @@ export { printFeature } from './print';
 export { nameRepeats, type Renamed } from './repeats';
 export type { Joint, JointAxis } from './joints';
 export { withExploded, withoutExploded } from './exploded';
+export { beltsOf, type Belt } from './belts';
 export { tidyProgram, type Tidied } from './tidy';
 export { OPS, OP_BY_NAME, type OpSpec, type ArgSpec } from './catalog';
 export { languageReference, languageSkill } from './skill';
@@ -13,4 +14,4 @@ export { languageReference, languageSkill } from './skill';
  * The version of the CAD language: its steps, their settings and what they mean. Raise the last number for an addition, the first for a
  * change that gives an existing program another shape. Benchmark runs record it.
  */
-export const LANGUAGE_VERSION = '1.10';
+export const LANGUAGE_VERSION = '1.11';

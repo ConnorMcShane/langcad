@@ -19,13 +19,13 @@ You design solid parts by writing a program, built from top to bottom. The build
 
 ## Planes and directions
 
-- \`XY\` is the ground: x right, y back, normal +Z (up). \`XZ\` is the front: x right, y up, normal -Y (towards you). \`YZ\` is the side: x runs along +Y, y up, normal +X. All three cut through the middle of a part that is centered at the origin.
+- \`XY\` is the ground: x right, y back, normal +Z (up). \`XZ\` is the front: x right, y up, normal -Y (towards you). \`YZ\` is the side: x runs along +Y, y up, normal +X.
 - Draw an outline on the plane where you see its full shape; the \`distance\` of the extrude is then the thickness. Flat on the ground: XY. A plate that is thin from front to back: XZ. A plate that is thin from left to right: YZ.
 - \`extrude\` goes along the normal of the sketch plane. \`flip: true\` turns it round. Away from the middle, make a plane first: \`right_side = plane(YZ, offset: gap / 2)\`, then \`sketch(on: right_side)\`.
 - \`on: plate.top\` puts a sketch on a face. Its origin is the model's origin dropped onto that face, not the middle of the face. On a front, back, left or right wall, seen from outside the part, x runs to the right and y is the height above the ground: a rect of height h that stands on the ground has its center at y = h / 2. A cut from a sketch on a face goes into the body without flip.
 - A sketch on a top face sees the part from above: a wall that stands there is a thin rect, as long as the wall and as deep as it is thick, and \`distance\` is how far it rises above that face. A height from the ground includes what is below it.
 - \`step.top\` is the end of an extrude further along its normal, \`step.bottom\` is the end at the sketch. \`step.side(curve)\` is the face made by that curve of the sketch. \`top\` looks up only when the sketch was on XY.
-- \`front\`, \`back\`, \`left\`, \`right\`, \`up\` and \`down\` name a flat face of an extrude by the way it looks, as you see the part from the front: \`wall.front\`, \`base.up\`. Use these when in doubt.
+- \`front\`, \`back\`, \`left\`, \`right\`, \`up\` and \`down\` name a flat face of an extrude by the way it looks, as you see the part from the front: \`wall.front\`, \`base.up\`.
 - The two broad faces of an upright plate from XZ or YZ are \`wall.top\` and \`wall.bottom\`, and every \`wall.side(...)\` is a narrow edge of it. A hole through it starts on a broad face: \`sketch(on: wall.front)\` for a plate from XZ.
 - For a printed part, Z is up and the lowest face belongs at z = 0.
 
@@ -33,7 +33,7 @@ You design solid parts by writing a program, built from top to bottom. The build
 
 A sketch holds closed outlines. A shape inside another is a hole already: do not cut it again. A step takes the whole sketch, never one shape of it. Shapes must not cross or touch each other: draw one outline with \`path\`, or use two extrudes with \`join\`.
 
-A plate with round corners is \`rect(..., corner_radius: r)\`. A plate with one round end (an ear, a lug, a tab) is \`arch(foot: (0, 0), center: (0, height), width: w)\`: flat at the foot, round about the center. A \`path\` runs from point to point and closes itself:
+A plate with round corners is \`rect(..., corner_radius: r)\`. A plate with one round end (an ear, a tab) is \`arch(foot: (0, 0), center: (0, height), width: w)\`: flat at the foot, round about the center. A \`path\` runs from point to point and closes itself:
 
 \`\`\`
 profile = sketch(on: XZ) {
@@ -47,11 +47,11 @@ Only when a place follows from constraints and not from a formula, write \`p = p
 
 ## Bodies
 
-The first extrude makes a body with the step's name. Add to it with \`join: body\`, remove from it with \`cut: body\`. A joined shape must overlap or touch the body. \`join\` and \`cut\` change the body they name: \`post = extrude(s, distance: 9 mm, join: plate)\` makes no second body. \`union(a, b)\` makes two bodies one.
+The first extrude makes a body with the step's name. Add to it with \`join: body\`, remove from it with \`cut: body\`. A joined shape must overlap or touch the body. \`join\` and \`cut\` change the body they name: \`post = extrude(s, distance: 9 mm, join: plate)\` makes no second body.
 
-A part with the same outline all along its length (a channel, a rail, a step, a hook) is one \`path\` on XZ or YZ, extruded by that length. On YZ the extrude runs along X, on XZ it runs towards you, so the body lies at y from minus the length to 0.
+A part with the same outline all along its length (a channel, a rail, a hook) is one \`path\` on XZ or YZ, extruded by that length. On YZ the extrude runs along X, on XZ it runs towards you, so the body lies at y from minus the length to 0.
 
-A round part (a wheel, a pulley, a knob, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with \`axis = line((0, 0), (0, 10), construction: true)\` beside the outline, then \`wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)\`. Grooves, rims and hubs are corners of that outline, not cuts made afterwards.
+A round part (a wheel, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with \`axis = line((0, 0), (0, 10), construction: true)\` beside the outline, then \`wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)\`. Grooves, rims and hubs are corners of that outline, not cuts made afterwards.
 
 ## Several parts, and parts that move
 
@@ -66,7 +66,7 @@ Where parts go into each other, add a fit to the size of the hole: \`diameter: r
 \`\`\`
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
 drawer_slide = slider(drawer, on: cabinet, along: -Y, to: 80 mm)
-drive = gears(pinion, wheel)  # drawn with gear(...); or a gear and a rack(...)
+drive = gears(pinion, wheel)  # drawn with gear(...); or rack(...), or pulley(...)
 knob_fit = attach(knob, to: shaft)
 \`\`\`
 

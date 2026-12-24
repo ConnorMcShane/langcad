@@ -339,6 +339,8 @@ export interface Travel {
   readonly body: string;
   /** The box around it at each end. */
   readonly ends: readonly { readonly value: number; readonly min: V3; readonly max: V3 }[];
+  /** What it turns through teeth or a belt, and how far for one turn of its own. Less than 0 is the other way round. */
+  readonly turns: readonly { readonly body: string; readonly ratio: number }[];
 }
 
 export interface MotionReport {
@@ -403,7 +405,10 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
       const s = body.moved((p) => put(posesOf(m, new Map([[drive.id, value]])).get(seen) ?? AT_REST, p));
       return { value, min: s.min, max: s.max };
     });
-    return { drive, hits: [...hits.values()], body: seen, ends };
+    const [amount, line] = [amounts(m, new Map([[drive.id, 1]])), new Map([...m.joints].sort((a, b) => Number(b.kind === 'gears') - Number(a.kind === 'gears')).flatMap((j) => ('line' in j ? [[j.body, j.line] as const] : [])))];
+    const own = line.get(drive.body) ?? m.joints.flatMap((j) => (j.kind === 'gears' && j.by === drive.body ? [j.byLine] : []))[0];
+    const turns = drive.unit !== 'angle' ? [] : m.joints.flatMap((j) => (j.kind === 'gears' && !j.slides && amount(j.body) !== 0 ? [{ body: j.body, ratio: amount(j.body) * (own && dot(own.dir, (line.get(j.body) ?? j.line).dir) < 0 ? -1 : 1) }] : []));
+    return { drive, hits: [...hits.values()], body: seen, ends, turns };
   });
   return { overlaps, travels, apart };
 }

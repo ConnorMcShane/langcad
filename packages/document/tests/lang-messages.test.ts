@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compileProgram, nameRepeats, OPS, reconcile, tidyProgram } from '../src/lang';
+import { beltsOf, compileProgram, nameRepeats, OPS, reconcile, tidyProgram } from '../src/lang';
 
 const diags = (body: string) => compileProgram(`model("A")\n${body}\n`).diagnostics;
 const DISC = 'd = sketch(on: XY) { c = circle(center: (0, 0), diameter: 20) }\ndisc = extrude(d, distance: 5 mm)\n';
@@ -110,6 +110,32 @@ describe('rack: a straight bar with teeth', () => {
     expect(compileProgram(BAR.replace('small, bar', 'bar, small')).diagnostics[0]!.hint).toContain('gears(pinion, bar)');
     expect(compileProgram(BAR.replace('meets: a.pinion, ', '')).diagnostics[0]!.message).toContain('meets');
     expect(compileProgram(BAR.replace('drive = gears(small, bar)', 'up = move(bar, by: (0, 0, 5 mm))\ndrive = gears(small, bar)')).diagnostics[0]!).toMatchObject({ code: 'GEAR_MOVED' });
+  });
+});
+
+describe('pulley and belt', () => {
+  const DRIVE = 'model("A")\nparam x0 = 10 mm\na = sketch(on: XY) { p = pulley(center: (x0, 5), teeth: 20) }\nsmall = extrude(a, distance: 7 mm)\nb = sketch(on: XY) {\n  q = pulley(teeth: 60, meets: a.p, belt: 200 mm, toward: 90 deg)\n  bore = circle(center: q, diameter: 8 mm)\n}\nlarge = extrude(b, distance: 7 mm)\nc = sketch(on: XY) { loop = belt(from: a.p, to: b.q) }\nband = extrude(c, distance: 6 mm)\ndrive = gears(small, large)\n';
+  const first = (text: string) => compileProgram(text).diagnostics[0]!;
+  it('the length of the belt puts the second pulley in its place, and both turn the same way', () => {
+    const c = compileProgram(DRIVE);
+    expect(c.diagnostics).toEqual([]);
+    expect(c.joints).toMatchObject([{ kind: 'gears', body: 'large', by: 'small', ratio: -1 / 3 }]);
+    expect(beltsOf(c.document)).toEqual(new Map([['band', { length: 200, width: '6 mm' }]]));
+    const b = c.document.features.find((f) => f.id === 'b');
+    const middle = b?.kind === 'sketch' ? b.entities.find((e) => e.id === 'q_c') : undefined;
+    // 2 * 57.70 * cos + the two arcs = 200 mm.
+    expect(middle).toMatchObject({ x: 10, y: expect.closeTo(5 + 58.6, 0) });
+    const text = reconcile(DRIVE, { ...c.document, parameters: c.document.parameters.map((p) => ({ ...p, expr: '30 mm' })) });
+    expect(text).toBe(DRIVE.replace('x0 = 10 mm', 'x0 = 30 mm'));
+  });
+  it('says what is wrong', () => {
+    expect(first(DRIVE.replace('belt: 200 mm', 'belt: 201 mm'))).toMatchObject({ code: 'BAD_SIZE', hint: expect.stringContaining('belt: 20') });
+    expect(first(DRIVE.replace('belt: 200 mm', 'belt: 100 mm')).message).toContain('too short');
+    expect(first(DRIVE.replace(', belt: 200 mm', '')).hint).toContain('belt: 200 mm');
+    expect(first(DRIVE.replace('meets: a.p, belt: 200 mm, toward: 90 deg', 'center: (70, 5)'))).toMatchObject({ severity: 'warning', code: 'BELT_LENGTH' });
+    expect(first(DRIVE.replace('meets: a.p, belt: 200 mm, toward: 90 deg', 'center: (20, 5)')).message).toContain('apart');
+    expect(first(DRIVE.replace('gears(small, large)', 'gears(small, band)')).code).toBe('NOT_A_GEAR');
+    expect(first(DRIVE.replace('to: b.q', 'to: b.bore')).message).toContain('not a pulley');
   });
 });
 

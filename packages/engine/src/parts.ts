@@ -1,6 +1,6 @@
 // What an assembly is made of: the parts to make and the parts to buy, and what is known of each before its shape is looked at.
 
-import { evaluateSource, isoMetricHole, MOTORS, shopName, writesBody, type ModelDocument, type RegenResult } from '@cad/document';
+import { beltsOf, evaluateSource, isoMetricHole, MOTORS, shopName, writesBody, type ModelDocument, type RegenResult } from '@cad/document';
 import type { PartHint } from './exploded';
 import type { Mechanism } from './moving';
 import type { V3 } from './solid';
@@ -63,7 +63,16 @@ export function partsList(doc: ModelDocument, bodies: readonly { readonly id: st
   const buy = new Map<string, PartLine>();
   const make = new Map<string, PartLine>();
   const same = sameParts(doc);
+  const belts = beltsOf(doc);
   for (const b of bodies) {
+    const belt = belts.get(b.id);
+    if (belt && b.visible) {
+      const wide = belt.width === undefined ? undefined : value(belt.width);
+      const name = `GT2 belt, closed, ${belt.length} mm (${belt.length / 2} teeth)${wide === undefined ? '' : `, ${Number(wide.toFixed(2))} mm wide`}`;
+      const known = buy.get(name);
+      buy.set(name, { id: known?.id ?? b.id, count: (known?.count ?? 0) + 1, name, get: 'buy', bodies: [...(known?.bodies ?? []), { id: b.id, count: 1 }] });
+      continue;
+    }
     const f = doc.features.find((x) => x.id === b.id);
     if (f?.kind !== 'standardPart') {
       if (!b.visible) continue;

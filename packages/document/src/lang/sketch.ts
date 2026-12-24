@@ -5,6 +5,7 @@
 // `guess` is free, and only constraints place it. The coordinates stored are the values of the expressions now; the solver
 // recomputes them on every build.
 
+import { beltLength, GT2 } from './belts';
 import type { ExtraSketchEntity, Id, PointSel, ScalarInput, SketchConstraint, SketchConstraintKind, SketchEntity } from '../schema/types';
 import { SKETCH_ORIGIN_ID } from '../schema/types';
 import { curvesFromSolved, detectProfiles, ellipsesFromSolved, regionKey, type DetectedRegion, type ProfileAnalysis } from '../sketch/profiles';
@@ -28,6 +29,8 @@ export interface SketchData {
   readonly gears: Map<string, GearShape>;
   /** The toothed bars drawn here. */
   readonly racks: Map<string, RackShape>;
+  /** The belt pulleys drawn here. */
+  readonly pulleys: Map<string, PulleyShape>;
 }
 
 /** What a second gear, or a joint, has to know about a gear. Angles in radians. */
@@ -39,6 +42,14 @@ export interface GearShape {
   /** Where the first tooth points. */
   readonly start: number;
 }
+
+/** What a belt, a second pulley or a joint has to know about a pulley. */
+export interface PulleyShape {
+  readonly center: Spot;
+  readonly teeth: number;
+}
+
+const pitchRadius = (teeth: number): number => (teeth * GT2.pitch) / (2 * Math.PI);
 
 /** What a joint has to know about a rack: its line `NAME_pitch` rolls on the gear. */
 export interface RackShape {
@@ -140,7 +151,7 @@ export class SketchBuilder {
     id: Id,
     onFace: boolean,
   ) {
-    this.data = { id, entities: [], extra: [], constraints: [], groups: new Map(), guesses: new Map(), onFace, gears: new Map(), racks: new Map() };
+    this.data = { id, entities: [], extra: [], constraints: [], groups: new Map(), guesses: new Map(), onFace, gears: new Map(), racks: new Map(), pulleys: new Map() };
   }
 
   build(block: readonly Statement[]): void {
@@ -205,14 +216,24 @@ export class SketchBuilder {
     return id;
   }
 
+  /** The name of a gear or a pulley is the place of its middle, which may follow from the one it runs with. */
+  private wheelAt(v: Value): Spot | undefined {
+    if (v.t !== 'ref' || v.path.length > 2) return undefined;
+    const from = v.path.length === 2 ? this.c.sketchData(v.path[0]!.name) : this.data;
+    const name = v.path.at(-1)!.name;
+    return (from?.gears.get(name) ?? from?.pulleys.get(name))?.center;
+  }
+
   spot(v: Value): Spot {
+    const wheel = this.wheelAt(v);
+    if (wheel) return wheel;
     if (v.t !== 'tuple' || v.items.length !== 2) this.c.fail('EXPECTED_POINT', 'expected a place such as (10 mm, 5 mm)', v.span);
     return [this.c.length(v.items[0]!), this.c.length(v.items[1]!)];
   }
 
   /** The id of a point: an existing one by name, or a new one held at a stated place. */
   private pointId(v: Value, newId: string): Id {
-    if (v.t === 'tuple') return this.pinned(newId, this.spot(v));
+    if (v.t === 'tuple' || this.wheelAt(v)) return this.pinned(newId, this.spot(v));
     const s = this.pointSel(v);
     if (s.point === 'self') {
       if (s.entity === SKETCH_ORIGIN_ID) return this.pinned(newId, [lit(0), lit(0)]);
@@ -247,7 +268,7 @@ export class SketchBuilder {
     if (this.data.entities.some((e) => e.id === name) || this.data.extra.some((e) => e.id === name)) return name;
     const g = this.data.groups.get(name);
     if (g?.length === 1) return g[0]!;
-    if (g) this.c.fail('SHAPE_NOT_CURVE', `'${name}' is a shape of ${g.length} curves; name one of them`, span, `Its curves: ${g.join(', ')}.`);
+    if (g) this.c.fail('SHAPE_NOT_CURVE', `'${name}' is a shape of ${g.length} curves; name one of them`, span, `Its curves: ${g.length > 12 ? `${g.slice(0, 12).join(', ')} and so on, to ${g.at(-1)}` : g.join(', ')}.`);
     const names = [...this.data.entities.map((e) => e.id), ...this.data.groups.keys()];
     const near = closest(name, names);
     return this.c.fail('UNKNOWN_NAME', `this sketch has nothing called '${name}' above this line`, span, near ? `Did you mean ${near}?` : undefined);
@@ -368,6 +389,12 @@ export class SketchBuilder {
         return;
       case 'rack':
         this.rack(name, b);
+        return;
+      case 'pulley':
+        this.pulley(name, b);
+        return;
+      case 'belt':
+        this.belt(name, b);
         return;
       case 'polygon': {
         const [cx, cy] = middle();
@@ -609,12 +636,100 @@ export class SketchBuilder {
     this.data.racks.set(name, { module: m, pressure: gear.pressure });
   }
 
+  /** A pulley for a GT2 belt: a round outline with a groove for each tooth of the belt. */
+  private pulley(name: string, b: Bound): void {
+    const teeth = this.c.count(b.need('teeth'), 10, 300);
+    const [meets, center, toward, loop] = [b.get('meets'), b.get('center'), b.get('toward'), b.get('belt')];
+    if (!meets === !center) this.c.fail('MISSING_SETTING', 'a pulley needs center, or meets with the pulley it shares a belt with (one of them)', b.span);
+    if (!meets !== !loop) this.c.fail('MISSING_SETTING', loop ? 'belt belongs to meets: with center, the place is already given' : 'with meets, a pulley needs belt (length): how long the closed belt is. It says how far apart the two are', (loop ?? meets)!.span, loop ? 'Leave belt out, or give meets in place of center.' : 'Such as belt: 200 mm.');
+    if (toward && !meets) this.c.fail('MISSING_SETTING', 'toward belongs to meets', toward.span);
+    const pitch = pitchRadius(teeth);
+    const at = meets ? this.besidePulley(this.pulleyNamed(meets), pitch, loop!, toward) : this.spot(center!);
+
+    const rim = pitch - GT2.under;
+    const spot = (r: number, angle: number): Spot => [plus(at[0], lit(r * Math.cos(angle))), plus(at[1], lit(r * Math.sin(angle)))];
+    const middle = this.pinned(`${name}_c`, at);
+    // The round foot of a groove, its straight walls, and its mouth, a little wider so that a tooth finds its way in.
+    const [foot, mouth, deep, wall] = [0.6, 0.7, 0.8, 0.15];
+    let n = 0;
+    const point = (s: Spot): Id => this.pinned(`${name}_p${++n}`, s);
+    const grooves = Array.from({ length: teeth }, (_, i) => {
+      const t = (2 * Math.PI * i) / teeth;
+      const lip = Math.asin(mouth / rim);
+      const beside = (side: number, down: number): Spot => spot(Math.hypot(rim - down, side), t + Math.atan2(side, rim - down));
+      return { from: point(spot(rim, t - lip)), first: [point(beside(-foot, wall)), point(beside(-foot, deep - foot))], c: point(spot(rim - deep + foot, t)), last: [point(beside(foot, deep - foot)), point(beside(foot, wall))], to: point(spot(rim, t + lip)) } as const;
+    });
+    const curves: Id[] = [];
+    const next = (): string => `${name}_${curves.length + 1}`;
+    grooves.forEach((g, i) => {
+      curves.push(this.line(next(), g.from, g.first[0]!, false));
+      curves.push(this.line(next(), g.first[0]!, g.first[1]!, false));
+      curves.push(this.arc(next(), g.c, g.last[0]!, g.first[1]!, false));
+      curves.push(this.line(next(), g.last[0]!, g.last[1]!, false));
+      curves.push(this.line(next(), g.last[1]!, g.to, false));
+      curves.push(this.arc(next(), middle, g.to, grooves[(i + 1) % teeth]!.from, false));
+    });
+    this.group(name, curves);
+    this.data.pulleys.set(name, { center: at, teeth });
+  }
+
+  /** The middle of a second pulley: as far from the first as a belt of this length asks. */
+  private besidePulley(other: PulleyShape, pitch: number, loop: Value, toward: Value | undefined): Spot {
+    const long = this.c.positive(loop, 'the length of the belt').num;
+    const first = pitchRadius(other.teeth);
+    const teeth = long / GT2.pitch;
+    if (Math.abs(teeth - Math.round(teeth)) > 1e-6) this.c.fail('BAD_SIZE', `a closed GT2 belt has whole teeth of 2 mm, and ${fmt(long)} mm is ${fmt(round(teeth))} teeth`, loop.span, `Such as belt: ${2 * Math.round(teeth)} mm.`);
+    let [near, far] = [first + pitch + 2 * GT2.over, long];
+    const least = beltLength(first, pitch, near);
+    if (long < least) this.c.fail('BAD_SIZE', `a belt of ${fmt(long)} mm is too short: these two pulleys would touch`, loop.span, `It must be ${2 * Math.ceil(least / 2)} mm or longer.`);
+    for (let i = 0; i < 60; i++) {
+      const mid = (near + far) / 2;
+      if (beltLength(first, pitch, mid) < long) near = mid;
+      else far = mid;
+    }
+    const way = toward ? this.c.angle(toward).num : 0;
+    const angle = { text: `${fmt((way * 180) / Math.PI)} deg`, num: way, constant: true };
+    return [plus(other.center[0], polar(lit(near), 'cos', angle)), plus(other.center[1], polar(lit(near), 'sin', angle))];
+  }
+
+  /** A closed belt round two pulleys: a flat band that lies on their teeth. */
+  private belt(name: string, b: Bound): void {
+    const [p, q] = [this.pulleyNamed(b.need('from')), this.pulleyNamed(b.need('to'))];
+    const [dx, dy] = [q.center[0].num - p.center[0].num, q.center[1].num - p.center[1].num];
+    const apart = Math.hypot(dx, dy);
+    const [one, two] = [pitchRadius(p.teeth), pitchRadius(q.teeth)];
+    if (apart < one + two + 2 * GT2.over) this.c.fail('BAD_SIZE', `these two pulleys are ${fmt(round(apart))} mm apart, and they need more than ${fmt(round(one + two + 2 * GT2.over))} mm`, b.span, 'Draw the second one with meets: and belt: and it gets its place from the length of the belt.');
+    const way = Math.atan2(dy, dx);
+    const open = Math.acos((one - two) / apart);
+    const curves: Id[] = [];
+    const [c, d] = [this.pinned(`${name}_c1`, p.center), this.pinned(`${name}_c2`, q.center)];
+    for (const [side, off] of [['out', GT2.over], ['in', -GT2.under]] as const) {
+      const on = (at: Spot, r: number, angle: number, k: number): Id => this.pinned(`${name}_${side}_p${k}`, [plus(at[0], lit((r + off) * Math.cos(angle))), plus(at[1], lit((r + off) * Math.sin(angle)))]);
+      const [a1, a2] = [on(p.center, one, way + open, 1), on(p.center, one, way - open, 2)];
+      const [b1, b2] = [on(q.center, two, way - open, 3), on(q.center, two, way + open, 4)];
+      curves.push(this.arc(`${name}_${side}_1`, c, a1, a2, false), this.line(`${name}_${side}_2`, a2, b1, false), this.arc(`${name}_${side}_3`, d, b1, b2, false), this.line(`${name}_${side}_4`, b2, a1, false));
+    }
+    this.group(name, curves);
+    const long = beltLength(one, two, apart);
+    const whole = GT2.pitch * Math.round(long / GT2.pitch);
+    if (Math.abs(long - whole) > 0.25) this.c.warn('BELT_LENGTH', `the belt '${name}' is ${fmt(round(long))} mm round, and a closed GT2 belt has whole teeth of 2 mm`, b.span, `Draw the second pulley with meets: and belt: ${whole} mm in place of center, and it gets the right distance. Belts of 200, 280 and 400 mm are easy to find.`);
+  }
+
+  /** A pulley of this sketch, or of an earlier one: pulley or sketch.pulley. */
+  private pulleyNamed(v: Value): PulleyShape {
+    const path = v.t === 'ref' ? v.path.map((p) => p.name) : [];
+    const from = path.length === 2 ? this.c.sketchData(path[0]!) : path.length === 1 ? this.data : undefined;
+    const found = from?.pulleys.get(path.at(-1)!) ?? (path.length === 1 ? this.c.only(path[0]!, 'pulleys') : undefined);
+    const known = this.c.drawnNames('pulleys');
+    return found ?? this.c.fail('UNKNOWN_NAME', path.length > 0 ? `'${path.join('.')}' is not a pulley` : 'expected the name of a pulley', v.span, `Name the sketch and the pulley in it, such as motor_sketch.small.${known.length > 0 ? ` Pulleys so far: ${known.join(', ')}.` : ''}`);
+  }
+
   /** A gear of this sketch, or of an earlier one: gear or sketch.gear. */
   private gearNamed(v: Value): GearShape {
     const path = v.t === 'ref' ? v.path.map((p) => p.name) : [];
     const from = path.length === 2 ? this.c.sketchData(path[0]!) : path.length === 1 ? this.data : undefined;
-    const found = from?.gears.get(path.at(-1)!) ?? (path.length === 1 ? this.c.onlyGear(path[0]!) : undefined);
-    return found ?? this.c.fail('UNKNOWN_NAME', `${path.length > 0 ? `'${path.join('.')}' is not a gear` : 'expected the name of a gear'}`, v.span, `Name the sketch and the gear in it, such as meets: small_sketch.pinion.${this.c.gearNames().length > 0 ? ` Gears so far: ${this.c.gearNames().join(', ')}.` : ''}`);
+    const found = from?.gears.get(path.at(-1)!) ?? (path.length === 1 ? this.c.only(path[0]!, 'gears') : undefined);
+    return found ?? this.c.fail('UNKNOWN_NAME', `${path.length > 0 ? `'${path.join('.')}' is not a gear` : 'expected the name of a gear'}`, v.span, `Name the sketch and the gear in it, such as meets: small_sketch.pinion.${this.c.drawnNames('gears').length > 0 ? ` Gears so far: ${this.c.drawnNames('gears').join(', ')}.` : ''}`);
   }
 
   private around([cx, cy]: Spot, r: Len, i: number, n: number, start: Value | undefined): Spot {

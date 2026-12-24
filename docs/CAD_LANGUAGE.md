@@ -13,13 +13,13 @@ You design solid parts by writing a program, built from top to bottom. The build
 
 ## Planes and directions
 
-- `XY` is the ground: x right, y back, normal +Z (up). `XZ` is the front: x right, y up, normal -Y (towards you). `YZ` is the side: x runs along +Y, y up, normal +X. All three cut through the middle of a part that is centered at the origin.
+- `XY` is the ground: x right, y back, normal +Z (up). `XZ` is the front: x right, y up, normal -Y (towards you). `YZ` is the side: x runs along +Y, y up, normal +X.
 - Draw an outline on the plane where you see its full shape; the `distance` of the extrude is then the thickness. Flat on the ground: XY. A plate that is thin from front to back: XZ. A plate that is thin from left to right: YZ.
 - `extrude` goes along the normal of the sketch plane. `flip: true` turns it round. Away from the middle, make a plane first: `right_side = plane(YZ, offset: gap / 2)`, then `sketch(on: right_side)`.
 - `on: plate.top` puts a sketch on a face. Its origin is the model's origin dropped onto that face, not the middle of the face. On a front, back, left or right wall, seen from outside the part, x runs to the right and y is the height above the ground: a rect of height h that stands on the ground has its center at y = h / 2. A cut from a sketch on a face goes into the body without flip.
 - A sketch on a top face sees the part from above: a wall that stands there is a thin rect, as long as the wall and as deep as it is thick, and `distance` is how far it rises above that face. A height from the ground includes what is below it.
 - `step.top` is the end of an extrude further along its normal, `step.bottom` is the end at the sketch. `step.side(curve)` is the face made by that curve of the sketch. `top` looks up only when the sketch was on XY.
-- `front`, `back`, `left`, `right`, `up` and `down` name a flat face of an extrude by the way it looks, as you see the part from the front: `wall.front`, `base.up`. Use these when in doubt.
+- `front`, `back`, `left`, `right`, `up` and `down` name a flat face of an extrude by the way it looks, as you see the part from the front: `wall.front`, `base.up`.
 - The two broad faces of an upright plate from XZ or YZ are `wall.top` and `wall.bottom`, and every `wall.side(...)` is a narrow edge of it. A hole through it starts on a broad face: `sketch(on: wall.front)` for a plate from XZ.
 - For a printed part, Z is up and the lowest face belongs at z = 0.
 
@@ -27,7 +27,7 @@ You design solid parts by writing a program, built from top to bottom. The build
 
 A sketch holds closed outlines. A shape inside another is a hole already: do not cut it again. A step takes the whole sketch, never one shape of it. Shapes must not cross or touch each other: draw one outline with `path`, or use two extrudes with `join`.
 
-A plate with round corners is `rect(..., corner_radius: r)`. A plate with one round end (an ear, a lug, a tab) is `arch(foot: (0, 0), center: (0, height), width: w)`: flat at the foot, round about the center. A `path` runs from point to point and closes itself:
+A plate with round corners is `rect(..., corner_radius: r)`. A plate with one round end (an ear, a tab) is `arch(foot: (0, 0), center: (0, height), width: w)`: flat at the foot, round about the center. A `path` runs from point to point and closes itself:
 
 ```
 profile = sketch(on: XZ) {
@@ -41,11 +41,11 @@ Only when a place follows from constraints and not from a formula, write `p = po
 
 ## Bodies
 
-The first extrude makes a body with the step's name. Add to it with `join: body`, remove from it with `cut: body`. A joined shape must overlap or touch the body. `join` and `cut` change the body they name: `post = extrude(s, distance: 9 mm, join: plate)` makes no second body. `union(a, b)` makes two bodies one.
+The first extrude makes a body with the step's name. Add to it with `join: body`, remove from it with `cut: body`. A joined shape must overlap or touch the body. `join` and `cut` change the body they name: `post = extrude(s, distance: 9 mm, join: plate)` makes no second body.
 
-A part with the same outline all along its length (a channel, a rail, a step, a hook) is one `path` on XZ or YZ, extruded by that length. On YZ the extrude runs along X, on XZ it runs towards you, so the body lies at y from minus the length to 0.
+A part with the same outline all along its length (a channel, a rail, a hook) is one `path` on XZ or YZ, extruded by that length. On YZ the extrude runs along X, on XZ it runs towards you, so the body lies at y from minus the length to 0.
 
-A round part (a wheel, a pulley, a knob, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with `axis = line((0, 0), (0, 10), construction: true)` beside the outline, then `wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)`. Grooves, rims and hubs are corners of that outline, not cuts made afterwards.
+A round part (a wheel, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with `axis = line((0, 0), (0, 10), construction: true)` beside the outline, then `wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)`. Grooves, rims and hubs are corners of that outline, not cuts made afterwards.
 
 ## Several parts, and parts that move
 
@@ -60,7 +60,7 @@ Where parts go into each other, add a fit to the size of the hole: `diameter: ro
 ```
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
 drawer_slide = slider(drawer, on: cabinet, along: -Y, to: 80 mm)
-drive = gears(pinion, wheel)  # drawn with gear(...); or a gear and a rack(...)
+drive = gears(pinion, wheel)  # drawn with gear(...); or rack(...), or pulley(...)
 knob_fit = attach(knob, to: shaft)
 ```
 
@@ -197,6 +197,17 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - pressure: angle. the slope of the teeth (default 20 deg)
   - start: angle. with center: where the first tooth points
   - Example: `pinion = gear(center: (0, 0), teeth: 20, module: 2 mm) wheel = gear(teeth: 40, meets: small_sketch.pinion)`
+**pulley** A pulley with teeth for a GT2 belt (2 mm from tooth to tooth), as one outline. It measures 0.6366 * teeth across, less 0.5 mm. The second pulley gets its place from the first and the length of the belt. The name of a pulley or a gear is also a place, for its bore or its shaft: circle(center: wheel_sketch.large, ...).
+  - teeth: number, required. how many: 16 or 20 on a motor is usual
+  - center: (x, y). its middle; give this or meets
+  - meets: pulley | sketch.pulley. the pulley it shares a belt with
+  - belt: length. with meets: how long the closed belt is, such as 200, 280 or 400 mm
+  - toward: angle. with meets: which way it lies from the other pulley, 0 deg is to the right (default)
+  - Example: `small = pulley(center: (0, 0), teeth: 20) large = pulley(teeth: 60, meets: motor_sketch.small, belt: 200 mm)`
+**belt** A closed GT2 belt round two pulleys, as a flat band. Extrude it 6 mm: the usual width. It is a part of its own and needs no joint: gears(...) makes its pulleys turn together.
+  - from: pulley | sketch.pulley, required. one pulley
+  - to: pulley | sketch.pulley, required. the other
+  - Example: `loop = belt(from: motor_sketch.small, to: wheel_sketch.large)`
 **rack** A straight bar with teeth that a gear pushes along: a turn becomes a slide. It gets its place and the size of its teeth from the gear. Sides: NAME_back, NAME_start, NAME_end.
   - teeth: number, required. how many; each takes 3.14 * module of the length
   - meets: gear | sketch.gear, required. the gear it runs with
@@ -601,9 +612,9 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - from: length. how far it goes back (default 0)
   - to: length, required. how far it goes
   - Example: `drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)`
-**gears** Two gears that drive each other, each about its own middle, or a gear and the rack it slides. Both are extrudes of a sketch with a gear or a rack, and the ratio follows from the teeth.
+**gears** Two gears that drive each other, each about its own middle, two pulleys on one belt, or a gear and the rack it slides. Both are extrudes of a sketch with a gear, a pulley or a rack, and the ratio follows from the teeth.
   - first (no name needed) body, required. the gear that is turned
-  - second (no name needed) body, required. the gear or the rack it drives
+  - second (no name needed) body, required. the gear, the pulley or the rack it drives
   - Example: `drive = gears(pinion, wheel)`
 **attach** The body moves along with another one, such as a knob on a shaft. A body without a joint stands still.
   - body (no name needed) body, required. the part

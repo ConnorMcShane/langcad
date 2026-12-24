@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 16:10
+Updated: 2026-12-24 16:22
 
 ## Decisions
 
@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 16:22 | Belts and pulleys that drive each other (language 1.11), with a tested example: a NEMA 17 that turns a wheel. The name of a gear or pulley is now also a place, for its bore or its shaft. The report says what a joint turns through gears or a belt, how fast and which way |
 | 2026-12-24 16:10 | Haiku 5.5 checked with the new command: 98%, 18 of 21 right, 13 at the first build, all held-out tasks right; 93% on the tasks on trial. One of its misses was a hole that went on through a second wall, which the report did not say. Now it does, and Haiku got that part right in three of three new tries |
 | 2026-12-24 15:57 | Shell works on lofts, such as funnels and hose adapters. A plate with hundreds of holes builds in seconds; before, it could not be built |
 | 2026-12-24 15:43 | A new model is checked with one command. The assistant's reply lists the sizes you did not give, to correct on the spot. A photo or drawing can be laid over the part |
@@ -342,7 +343,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Joints: hinge, slider, attach | live | R12 | With limits, such as 0 to 110 degrees |
 | Gears that drive each other | live | R12 | `gear(teeth, module)` draws real teeth, and the second gear takes its place from the first. Turning one turns the rest |
 | A gear that slides a rack | live | R12 | `rack(teeth, meets: gear)` draws a straight bar with teeth against its gear. It slides as far as its teeth or its slider allow |
-| Belts and worm gears | planned | R12 | |
+| Belts and pulleys | live | R12 | `pulley(teeth)` draws a GT2 pulley with its grooves. The second one gets its place from the length of the belt, so the belt is one you can buy. `belt(from, to)` draws the belt, and it is in the parts list under what to buy. The tooth sizes are the usual published ones, not yet compared with a maker's sheet or a print |
+| Worm gears | planned | R12 | |
 | Move the assembly in the 3D view | live | R12 | Drag a part that can move, or use the slider and the play button of its joint |
 | Check for collisions over the whole movement | live | R12 | Every joint is moved through its range at each build. Warnings say which parts meet, at which angle and where. One joint at a time |
 | Benchmark tasks for assemblies | built | R12 | On trial, so they count in no score yet (ADR-025): a drawer, bolted plates, a cart with wheels, and one held-out task. Marked by code: parts, bought parts, joints, collisions and the order of assembly. Haiku on its first try: 97%, all three open tasks fully right. Taking them into the score needs a new benchmark version and a new run of each model |

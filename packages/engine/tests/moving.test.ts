@@ -1,6 +1,6 @@
 // Parts that move: where joints put the bodies, and what the check finds when they are turned and slid.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildProgram, formatReport, posesOf, put, type Built } from '../src/index';
+import { buildProgram, formatReport, posesOf, put, RECIPES, type Built } from '../src/index';
 import { createHeadlessEngine, type HeadlessEngine } from '../src/headless';
 
 let engine: HeadlessEngine;
@@ -88,6 +88,14 @@ describe('joints', () => {
     const other = rack(20, ', toward: -90 deg', 'c = sketch(on: XY) { far = gear(center: (80, 0), teeth: 12, module: 2 mm) }\nfar = extrude(c, distance: 5 mm)\ndrive = gears(far, bar)\n').replace('toward: -90 deg', 'toward: 180 deg');
     expect((await buildProgram(engine, other)).report.diagnostics).toMatchObject([{ code: 'JOINT_LOST', message: expect.stringContaining('meets:') }]);
     expect(codes(await buildProgram(engine, `${rack(20, '')}wall = sketch(on: XY) { w = rect(corner: (5, 70), size: (30, 5)) }\nwall = extrude(wall, distance: 5 mm)\n`.replace('wall = extrude(wall', 'stop = extrude(wall')))).toContain('PARTS_COLLIDE');
+  });
+
+  it('a belt turns two pulleys the same way, lies free on their teeth, and is a part to buy', async () => {
+    const b = await buildProgram(engine, RECIPES.find((r) => r.name === 'belt-drive')!.program);
+    expect(codes(b)).toEqual([]);
+    expect(b.report.parts).toContainEqual(expect.objectContaining({ get: 'buy', name: 'GT2 belt, closed, 250 mm (125 teeth), 6 mm wide' }));
+    expect(b.report.motion!.travels).toMatchObject([{ drive: { id: 'motor_turn' }, hits: [], turns: [{ body: 'wheel', ratio: expect.closeTo(1 / 3, 6) }] }]);
+    expect(formatReport('', b.report)).toContain('wheel turns 0.333 times as far, the same way round');
   });
 
   it('a part on a pin with no joint is asked about, with the line to add', async () => {
