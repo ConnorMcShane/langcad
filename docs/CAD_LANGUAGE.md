@@ -60,7 +60,7 @@ drive = gears(pinion, wheel)          # both drawn with gear(...) in their sketc
 knob_fit = attach(knob, to: shaft)    # moves along with it
 ```
 
-A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: the pin, the bore and the rail are steps of their own. The build moves every joint through its range and says which parts run into each other, and where. Fix those as you fix errors.
+A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: the pin, the bore and the rail are steps of their own. An assembly is not printed in one go: each part is laid flat by itself later, so do not turn the parts for printing. The build moves every joint through its range and says which parts run into each other, and where. Fix those as you fix errors.
 
 ## Holes
 
@@ -101,11 +101,12 @@ Put fillets and chamfers late in the program. If a fillet fails, make its radius
 ## How to work
 
 1. List what was asked: every size, hole and relation. Decide the origin, and for each piece the plane that shows its outline.
+   Then think of the part in use. When it holds or carries something, go through all six directions that thing could move in, the open front too, and give each one a stop: a lip, a hook, a strap, a screw. Say how it goes in and out, what tightens each clamp, and what keeps each adjustment where it was set. Make the usual sizes of what it fits on params.
 2. Under the params, write what was asked as `expect` lines: `expect(size: (80, 50, 60))` for the whole part, and `expect(hole: 5.5 mm, at: (25, 0, 45))` for each hole whose place was given. Work them out from the request, not from your program.
 3. Write the main body, then joins, then cuts and holes, then patterns, then fillets and chamfers.
 4. Build. Fix the first error first: later errors often follow from it.
 5. When it builds, check the report and the picture against your list: overall size, volume (a part of thin walls fills a small part of its box), one solid, and each hole's diameter and place.
-6. Change what is wrong and build again. Stop when every item on your list is confirmed.
+6. Change what is wrong and build again. Stop when every item on your list is confirmed. A weakness that you would have to tell the user about, such as a thing that can fall out or a pin that nothing holds, means the design is not finished: fix it first.
 
 ## Example
 

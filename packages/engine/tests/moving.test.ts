@@ -22,6 +22,8 @@ describe('joints', () => {
     expect(good.report.ok).toBe(true);
     expect(codes(good)).toEqual([]);
     expect(formatReport('', good.report)).toContain('lid_hinge: lid turns from -110 deg to 0 deg: no part runs into another');
+    // Its parts are printed one by one, so where they stand says nothing about printing.
+    expect(good.report.print.map((c) => c.name)).toEqual(['solid']);
     // Open by 90 degrees, the front edge of the lid stands up above the axis.
     expect(at(good, { lid_hinge: -90 * deg }, 'lid', [0, -13, 20])).toEqual([0, 17, 50]);
     const wrong = await buildProgram(engine, program('to: 110 deg'));

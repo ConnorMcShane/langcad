@@ -511,7 +511,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   if (ok) missed.push(...lostJoints(mechanism));
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
   if (motion) missed.push(...collisions(compiled, motion));
-  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(bodies, meshes), places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(bodies, meshes).filter((c) => c.name === 'solid' || compiled.joints.length === 0), places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */
