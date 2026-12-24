@@ -203,6 +203,23 @@ function sampleLoop(loop: ProfileLoop): Sampled {
   return { points, segmentOf };
 }
 
+/** Left, bottom, right, top. */
+type Box = readonly [number, number, number, number];
+
+function boxOf(points: readonly P[]): Box {
+  const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const p of points) {
+    box[0] = Math.min(box[0], p.x);
+    box[1] = Math.min(box[1], p.y);
+    box[2] = Math.max(box[2], p.x);
+    box[3] = Math.max(box[3], p.y);
+  }
+  return box;
+}
+
+/** Further from each other than two pieces that touch may be. */
+const apart = (a: Box, b: Box): boolean => a[0] > b[2] + POINT_TOL || b[0] > a[2] + POINT_TOL || a[1] > b[3] + POINT_TOL || b[1] > a[3] + POINT_TOL;
+
 /** Proper or touching intersection of segments ab and cd. */
 function segmentsMeet(a: P, b: P, c: P, d: P): P | null {
   const d1 = cross(c, d, a);
@@ -306,13 +323,20 @@ export function checkProfile(profile: PlanarProfile, feature = 'profile'): void 
   checkLoopShape(feature, profile.outer, 0);
   (profile.holes ?? []).forEach((h, i) => checkLoopShape(feature, h, i + 1));
 
-  const loops = [profile.outer, ...(profile.holes ?? [])].map((l, i) => ({ i, s: sampleLoop(l) }));
+  const loops = [profile.outer, ...(profile.holes ?? [])].map((l, i) => {
+    const s = sampleLoop(l);
+    return { i, s, box: boxOf(s.points) };
+  });
   for (const a of loops) {
     for (const b of loops) {
-      if (b.i < a.i) continue;
+      // What lies side by side cannot cross. Most holes of a plate do.
+      if (b.i < a.i || apart(a.box, b.box)) continue;
       const pa = a.s.points;
       const pb = b.s.points;
       for (let i = 0; i < pa.length - 1; i++) {
+        const [p, q] = [pa[i]!, pa[i + 1]!];
+        const step: Box = [Math.min(p.x, q.x), Math.min(p.y, q.y), Math.max(p.x, q.x), Math.max(p.y, q.y)];
+        if (apart(step, b.box)) continue;
         for (let j = 0; j < pb.length - 1; j++) {
           if (a.i === b.i) {
             // Skip neighbouring samples within the same loop, and the samples that close the loop.
@@ -320,7 +344,6 @@ export function checkProfile(profile: PlanarProfile, feature = 'profile'): void 
             // Samples of one profile segment (an arc or spline) never cross each other.
             if (a.s.segmentOf[i] === a.s.segmentOf[j] && a.s.segmentOf[i] !== undefined && a.s.segmentOf[i]! >= 0) continue;
           }
-          if (a.i !== b.i && false) continue;
           const hit = segmentsMeet(pa[i]!, pa[i + 1]!, pb[j]!, pb[j + 1]!);
           if (hit) {
             const where = a.i === b.i ? 'the loop crosses itself' : `loop ${a.i} crosses loop ${b.i}`;
@@ -349,7 +372,7 @@ export function checkProfile(profile: PlanarProfile, feature = 'profile'): void 
               });
     }
     for (const other of loops.slice(1)) {
-      if (other.i === h.i) continue;
+      if (other.i === h.i || apart(h.box, other.box)) continue;
       if (insidePolygon(probe, other.s.points)) {
         throw new KernelError({
           reason: 'INVALID_PROFILE',

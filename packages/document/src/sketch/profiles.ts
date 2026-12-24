@@ -441,10 +441,20 @@ function detectArrangement(curves: readonly SolvedCurve[]): ProfileAnalysis {
   const inners = cycles.filter((c) => c.area < -1e-12);
   const holesOf = new Map<Cycle, Cycle[]>(outers.map((o) => [o, []]));
 
+  const boxes = new Map<Cycle, readonly [number, number, number, number]>();
+  const boxOf = (c: Cycle): readonly [number, number, number, number] => {
+    const known = boxes.get(c) ?? boxAround(c.samples);
+    boxes.set(c, known);
+    return known;
+  };
   for (const w of inners) {
     let best: Cycle | undefined;
+    const box = boxOf(w);
     for (const k of outers) {
       if (k.edgeKey === w.edgeKey) continue;
+      // Side by side, as most of the holes in a plate are: no sample of the one is in the other.
+      const other = boxOf(k);
+      if (box[0] > other[2] || box[2] < other[0] || box[1] > other[3] || box[3] < other[1]) continue;
       const probe = w.samples.find((p) => distToBoundary(p, k.samples) > 1e-4);
       if (!probe || !pointInPolygon(probe, k.samples)) continue;
       if (best === undefined || k.area < best.area) best = k;
@@ -515,6 +525,18 @@ function sortIssues(issues: ProfileIssue[]): ProfileIssue[] {
     out.push(i);
   }
   return out.sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : keyOf(a) > keyOf(b) ? 1 : 0));
+}
+
+/** The smallest box around the points: left, bottom, right, top. */
+function boxAround(points: readonly Pt[]): readonly [number, number, number, number] {
+  const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const p of points) {
+    box[0] = Math.min(box[0], p.x);
+    box[1] = Math.min(box[1], p.y);
+    box[2] = Math.max(box[2], p.x);
+    box[3] = Math.max(box[3], p.y);
+  }
+  return box;
 }
 
 function distToBoundary(p: Pt, poly: readonly Pt[]): number {

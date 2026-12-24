@@ -11,7 +11,7 @@
 
 import type { SketchSolver, SolveOptions, SolveRequest, SolveResult } from '@cad/document';
 import { isSolverFailure, type DragBeginResult, type DragFrame, type DragHandle, type DragMoveResult, type SolverClient } from '@cad/solver';
-import { solvePinned } from './pinned-sketch';
+import { solvePinned, withoutPinnedCircles } from './pinned-sketch';
 import { fromSolverResult, toSolverSketch } from './sketch-solver-mapping';
 
 /**
@@ -93,6 +93,14 @@ export class SketchSolverAdapter implements SketchSolver {
       this.#count('solves', 0);
       return stated;
     }
+    const split = withoutPinnedCircles(request);
+    if (!split) return this.#solveAll(request, options);
+    const left = new Set(split.rest.constraints.map((c) => c.id));
+    const r = await this.#solveAll(split.rest, options.changed ? { ...options, changed: options.changed.filter((id) => left.has(id)) } : options);
+    return { ...r, points: { ...r.points, ...split.solved.points }, radii: { ...r.radii, ...split.solved.radii }, mobility: { ...r.mobility, ...split.solved.mobility } };
+  }
+
+  async #solveAll(request: SolveRequest, options: SolveOptions): Promise<SolveResult> {
     // A sketch the solver cannot express is refused here, by name, before anything is sent.
     const sketch = toSolverSketch(request);
     const changed = options.changed && options.changed.length > 0 ? [...options.changed] : undefined;

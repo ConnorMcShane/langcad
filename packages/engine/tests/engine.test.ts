@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compileProgram, languageSkill } from '@cad/document';
-import { solvePinned } from '../src/pinned-sketch';
+import { solvePinned, withoutPinnedCircles } from '../src/pinned-sketch';
 import { buildProgram, CadWorkbench, designInstructions, drawSheet, formatReport, localTemperature, programInText, recipeFor, RECIPES, renderPng, trimTask } from '../src/index';
 import { createHeadlessEngine, type HeadlessEngine } from '../src/headless';
 
@@ -742,5 +742,23 @@ describe('a sketch with every place stated', () => {
     expect(solvePinned({ entities, constraints: constraints.slice(0, 3) })).toBeNull();
     expect(solvePinned({ entities, constraints: [...constraints, { id: 'x', constraint: { kind: 'fixed' as const, point: { entity: 'a', point: 'self' as const } } }] })).toBeNull();
     expect(solvePinned({ entities: entities.map((e) => (e.id === 'b' ? p('b', 0, 6) : e)), constraints })).toBeNull();
+  });
+
+  it('is left out of the solve of the rest, unless something else refers to it', () => {
+    const entities = [p('c', 3, 4), { id: 'o', kind: 'circle' as const, center: 'c', radius: 1 }, p('a', 5, 0), p('b', 0, 5), { id: 'l', kind: 'line' as const, start: 'a', end: 'b' }];
+    const constraints = [at('c'), { id: 'd', constraint: { kind: 'diameter' as const, entity: 'o', value: 4 } }, at('a')];
+    const split = withoutPinnedCircles({ entities, constraints })!;
+    expect(split.solved).toEqual({ points: { c: { x: 3, y: 4 } }, radii: { o: 2 }, mobility: { c: 0, o: 0 } });
+    expect(split.rest.entities.map((e) => e.id)).toEqual(['a', 'b', 'l']);
+    expect(split.rest.constraints).toEqual([at('a')]);
+    const on = { id: 'on', constraint: { kind: 'pointOnCurve' as const, point: { entity: 'b', point: 'self' as const }, curve: 'o' } };
+    expect(withoutPinnedCircles({ entities, constraints: [...constraints, on] })).toBeNull();
+    expect(withoutPinnedCircles({ entities, constraints: constraints.slice(1) })).toBeNull();
+  });
+
+  it('a plate with 400 holes builds, with a rectangle that is solved', async () => {
+    const { report } = await buildProgram(engine, 'model("Sieve")\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (420, 420))\n  h = grid(circle(diameter: 6), center: (0, 0), count: (20, 20), spacing: (20, 20))\n}\nb = extrude(s, distance: 5)\n');
+    expect(report.diagnostics).toEqual([]);
+    expect(report.bodies[0]!.volume).toBeCloseTo((420 * 420 - 400 * Math.PI * 9) * 5, -1);
   });
 });

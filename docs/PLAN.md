@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 15:43
+Updated: 2026-12-24 15:57
 
 ## Decisions
 
@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 15:57 | Shell works on lofts, such as funnels and hose adapters. A plate with hundreds of holes builds in seconds; before, it could not be built |
 | 2026-12-24 15:43 | A new model is checked with one command. The assistant's reply lists the sizes you did not give, to correct on the spot. A photo or drawing can be laid over the part |
 | 2026-12-24 15:34 | The exploded view can be changed by hand: drag a part, and the program keeps its place (language 1.10). Drawings give the angle of slopes, chamfers and countersinks. Mended on the way: a change of only a joint in the program, such as how far a hinge opens, now reaches the sliders at once, and can be undone. With this, exploded views and guides (R13) are done |
 | 2026-12-24 15:18 | Motors by their name (language 1.9): NEMA 17 and 23, 28BYJ-48 and SG90, with a recipe for a mount. A turntable with a motor is a new everyday request, on trial. Haiku got 91% on its one try: motor, screws and joint are right, and the shaft stands out of the top of the table. The build's hint about a missing joint gave it the line it had forgotten. Reports no longer list the faces of bought parts |
@@ -321,7 +322,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Choose the default model | live | R8 | Qwen4 35B in 2-bit |
 | Photo to editable part | live | R14 | A click on the picture lays it over the part, with a slider between the two. The message box asks for one known size when there is none |
 | Drawing to editable part | planned | R14 | The benchmark has four drawings. Opus reads all of them, Haiku three of four; small local models guess sizes that are on the drawing |
-| Hollowing a loft that is open at both ends | planned | R9 | Known fault: Shell on a square-to-round part with both ends open never finishes. A second loft as a cut works |
+| Hollowing a loft | live | R9 | Shell works on a loft between two flat ends, such as a square to round adapter or a funnel, open at one end or both. Before, it failed, and with both ends open it never finished |
 | Train a small model for this language | planned | R9 | Parked, as you decided: first the language, the guide and the messages |
 | Shows the sizes it guessed | live | R14 | Under the reply: every size that was not in the message, to correct at once without the assistant. Worked out by code from the two texts, so it works the same for every model. It takes the place of asking first, which would cost a round for each part |
 
@@ -375,6 +376,6 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Checks that the solid is valid and watertight | built | R9 | |
 | Thin walls, small holes and overhangs | live | R9 | The assistant gets a print check in its report. There is a panel for you too |
 | Automatic tests on every change | live | R0 | |
-| Speed tests on large parts | planned | R9 | |
+| Speed on large parts | live | R9 | Measured on this Mac: 100 steps in 2.6 s, 60 parts in 2.3 s, a plate with 400 holes in 2.5 s and with 625 in 5 s. Before, more than about 250 holes in one sketch could not be built, because the sketch solver ran out of memory |
 | User guide and licences page | live | R9 | Updated to the app of today. |
 | LGPL library can be replaced at run time | planned | R9 | Decision D5 (ADR-007) |

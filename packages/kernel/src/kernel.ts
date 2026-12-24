@@ -3,6 +3,7 @@
  * decoded history. Handles returned to the caller are owned by the caller, who must release them.
  * Everything created on the way is released before the call returns, on success or failure.
  */
+import { asLoft, hollowLoft } from './hollow-loft.js';
 import { composeHistory } from './history-compose.js';
 import { OcctAdapter, type Handle, type RawEvolution } from './occt/adapter.js';
 import { signedVolumeOfStl } from './import/stl.js';
@@ -407,6 +408,13 @@ export class Kernel {
     const unified = this.unify(solid, s);
     const picks = this.#mergedPicks(unified.history, facePositions);
     const faces = this.#pick(unified.body, 'face', picks, 'shell', s);
+    const loft = t > 0 ? asLoft(this, unified.body, s) : null;
+    if (loft && picks.every((p) => loft.ends.includes(p))) {
+      const hollow = hollowLoft(this, unified.body, loft, picks, t, s);
+      s.drop(unified.body);
+      const kept = hollow.history.filter((m) => m.relation !== 'generated');
+      return { body: hollow.body, history: [...composeHistory(unified.history, kept), ...this.#shellGenerated(unified.history, hollow.history)] };
+    }
     let raw: RawEvolution;
     try {
       raw = this.#occt.shell(unified.body, faces, t, SHELL_TOLERANCE);

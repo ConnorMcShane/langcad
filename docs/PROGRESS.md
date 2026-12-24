@@ -23,7 +23,7 @@ What a new session needs to resume. The plan is `PLAN.md`, the decisions are `DE
 - Every model gets the same short guide, about 3,700 tokens, with a tool for the details (2026-12-24).
 
 The state before the rebuild is the git tag `pre-language-rebuild`.
-- A shell fails when a fillet touches an edge of the face that is opened. Other faces work. Shell on a loft that is open at both ends never finishes.
+- A shell fails when a fillet touches an edge of the face that is opened. Other faces work. Shell on a loft through three or more smooth sections is left to OCCT, which may refuse it.
 - Dragging in a loosely constrained sketch of 300 shapes takes about 104 ms a frame.
 
 Notes from before the rebuild are in the git history: `git show research-experiments:docs/PROGRESS.md`.
