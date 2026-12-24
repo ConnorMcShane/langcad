@@ -61,7 +61,7 @@ function SketchModeToolbar() {
 }
 
 function PartToolbar({ state }: { state: PartToolState }) {
-  const tools = partTools();
+  const tools = partTools().filter((t) => !t.offBar);
   const barRef = useRef<HTMLDivElement>(null);
   const widths = useRef(new Map<string, number>());
   // The tools on the bar, by id. The rest are in the More menu.

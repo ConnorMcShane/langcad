@@ -627,6 +627,8 @@ export interface StandardPartFeature extends FeatureBase {
   readonly kind: 'standardPart';
   readonly part: 'screw' | 'nut' | 'washer' | 'bearing' | 'motor' | 'insert' | 'part';
   readonly size: string;
+  /** A part of the user's own: its shape as a stored STEP file, drawn as a library part is (ADR-034). `size` is then its name. */
+  readonly file?: { readonly sha256: string };
   readonly head?: 'socket' | 'hex' | 'countersunk';
   readonly length?: ScalarInput;
   readonly places: readonly (readonly [ScalarInput, ScalarInput, ScalarInput])[];

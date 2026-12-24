@@ -29,7 +29,24 @@ const SEATS: Readonly<Record<Exclude<LibraryPart['sits'], 'on'>, string>> = {
 /** What to know of a part to design round it, in words: from the same data that draws it. */
 export function describePart(id: string): string {
   const p = PART_LIBRARY[id];
-  if (!p) return '';
+  return p ? describeShape(p) : '';
+}
+
+/** What fits a part, whether it is in the library or the user's own. */
+export type PartShape = Pick<LibraryPart, 'label' | 'sits' | 'solids' | 'openings' | 'screws' | 'panel' | 'shaft' | 'bore' | 'ports' | 'note'>;
+
+/** A part that the user saved (ADR-034). `solids` is the box round it; its real shape is the stored STEP file. */
+export interface OwnPart extends PartShape {
+  readonly id: string;
+  readonly words: string;
+  readonly file: { readonly sha256: string };
+}
+
+export function ownPartCall(p: OwnPart): string {
+  return `part("${p.label}", sha256: "${p.file.sha256}")`;
+}
+
+function describeShape(p: PartShape): string {
   const { min, max } = reachOf(p);
   const said = [
     `x ${n(min[0])} to ${n(max[0])}, y ${n(min[1])} to ${n(max[1])}, ${n(-min[2])} behind at and ${n(max[2])} in front`,
@@ -88,8 +105,9 @@ const SMALL: ReadonlySet<string> = new Set(['a', 'an', 'the', 'for', 'with', 'an
 const single = (w: string): string => (w.length > 3 && !w.endsWith('ss') ? w.replace(/s$/, '') : w);
 
 /** The parts that a few words mean, the best first. No words give all of them. What has a step of its own is found too, with that step. */
-export function searchParts(query: string): FoundPart[] {
-  const all = listed();
+export function searchParts(query: string, own: readonly OwnPart[] = []): FoundPart[] {
+  const mine = own.map((p): Listed => ({ call: ownPartCall(p), label: p.label, about: () => `The person's own part. ${describeShape(p)}`, names: joined(p.label), others: joined(`${p.words} own`) }));
+  const all = [...mine, ...listed()];
   const words = plain(query).filter((w) => !SMALL.has(w));
   const told = (p: Listed): FoundPart => ({ call: p.call, label: p.label, about: p.about() });
   if (words.length === 0) return all.map(told);

@@ -287,6 +287,7 @@ class Printer {
           `at: ${places.length === 1 ? places[0] : `[${places.join(', ')}]`}`,
           f.facing !== 'Z' && `facing: ${f.facing}`,
           f.turn && `turn: ${f.turn.expr}`,
+          f.file && `sha256: ${str(f.file.sha256)}`,
           ...c,
         ]);
       }

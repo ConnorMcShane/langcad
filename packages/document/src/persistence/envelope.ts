@@ -42,12 +42,12 @@ export interface ProjectEnvelope {
 
 /**
  * The SHA-256 of every file the document imports, each once, in document order: a body import (an Import feature) or a
- * DXF or SVG import (a sketch's importedFrom, P8-05). Both keep their bytes in the blob store, so both are carried.
+ * DXF or SVG import (a sketch's importedFrom, P8-05), or a part of the user's own (ADR-034). All keep their bytes in the blob store, so all are carried.
  */
 export function importSourceHashes(doc: ModelDocument): string[] {
   const out: string[] = [];
   for (const f of doc.features) {
-    const hash = f.kind === 'import' ? f.source.sha256 : f.kind === 'sketch' ? f.importedFrom?.sha256 : undefined;
+    const hash = f.kind === 'import' ? f.source.sha256 : f.kind === 'sketch' ? f.importedFrom?.sha256 : f.kind === 'standardPart' ? f.file?.sha256 : undefined;
     if (hash !== undefined && !out.includes(hash)) out.push(hash);
   }
   return out;

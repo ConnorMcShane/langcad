@@ -606,11 +606,12 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - length: length. of the body, for NEMA17 (default 38 mm) and NEMA23 (56 mm)
   - turn: angle. turns it about its shaft
   - Example: `drive = motor("NEMA17", at: (0, 0, 0))`
-**part** A bought part from the library: electronics, controls, power, motion, hardware. Look its name and its sizes up with find_part first. It makes no holes.
+**part** A library part, bought or saved by the person: electronics, controls, power, motion, hardware. Look it up with find_part first. It makes no holes.
   - size (no name needed) "raspberry-pi-5", required. its name in the library
   - at: (x, y, z) or a list, required. where it sits: a control or a screen on the back of its panel, anything else with the middle of its underside
   - facing: -Z. the way it looks: X, -X, Y, -Y, Z or -Z (default Z)
   - turn: angle. turns it about that direction
+  - sha256: "hash". for a saved part: its stored shape, from find_part
   - Example: `volume = part("potentiometer-16mm", at: (0, 0, 27))`
 
 ### Joints between bodies

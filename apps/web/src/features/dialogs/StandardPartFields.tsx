@@ -1,10 +1,12 @@
 // The fields of the Insert dialog: what to insert, its size, and the holes it goes into, which are clicked in the view.
 
 import { useEffect, useState } from 'react';
-import { ANGLE, BALL_BEARINGS, LENGTH, METRIC_SETS, MOTORS, PART_LIBRARY, searchParts, standardSizes, THREADED_INSERTS, type ModelDocument, type ScrewHead } from '@cad/document';
+import { useStore } from 'zustand';
+import { ANGLE, BALL_BEARINGS, LENGTH, METRIC_SETS, MOTORS, ownPartCall, PART_LIBRARY, searchParts, standardSizes, THREADED_INSERTS, type ModelDocument, type OwnPart, type ScrewHead } from '@cad/document';
 import type { envFromValues, FieldErrors } from '../../modelling/feature-forms';
-import { INSERT_PARTS, fitNote, insertName, insertUnder, motorChoice, oneEach, proposed, sitsOnFace, type InsertPart, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
+import { INSERT_PARTS, fitNote, insertName, insertUnder, motorChoice, oneEach, proposed, shapeOf, sitsOnFace, type InsertPart, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
 import { motorNote, wallAxes, wallThickness } from '../../modelling/motor-forms';
+import { ownPartsStore, removeOwnPart } from '../../library/own-parts';
 import { FieldShell, ScalarField } from './fields';
 
 interface Props {
@@ -54,7 +56,7 @@ export function StandardPartFields({ draft, update, errors, doc, env, seats, wal
               // A name that the user typed stays.
               const size = fits ? draft.size : standardSizes(part)[0]!;
               const named = draft.name === insertName(doc, draft.part, draft.size) ? { name: insertName(doc, part, size) } : {};
-              update({ part, ...named, size, autoSize: true, autoLength: true, ...(part === 'screw' ? { length: '10 mm' } : part === 'motor' ? { length: '' } : {}) });
+              update({ part, ...named, size, own: undefined, file: undefined, autoSize: true, autoLength: true, ...(part === 'screw' ? { length: '10 mm' } : part === 'motor' ? { length: '' } : {}) });
             }}
           >
             {INSERT_PARTS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
@@ -108,7 +110,7 @@ export function StandardPartFields({ draft, update, errors, doc, env, seats, wal
 
 function MotorFields({ draft, update, errors, env, wall, editing }: Pick<Props, 'draft' | 'update' | 'errors' | 'env' | 'wall' | 'editing'>) {
   const { choice } = motorChoice(draft, { env });
-  const sits = draft.part === 'part' ? PART_LIBRARY[draft.size]?.sits : undefined;
+  const sits = shapeOf(draft)?.sits;
   const board = sits === 'on';
   const thickness = wall ? wallThickness(choice, wall, wall.mesh) : undefined;
   const [a, b] = wall ? wallAxes(wall).map((k) => 'XYZ'[k]) : ['', ''];
@@ -145,12 +147,18 @@ function MotorFields({ draft, update, errors, env, wall, editing }: Pick<Props, 
   );
 }
 
-/** The library, narrowed down by a few words. */
+/** The library, narrowed down by a few words. The user's own parts come first. */
 function LibraryList({ draft, update, errors, doc }: Pick<Props, 'draft' | 'update' | 'errors' | 'doc'>) {
   const [words, setWords] = useState('');
-  const found = searchParts(words).flatMap((p) => { const id = /^part\("(.*)"\)$/.exec(p.call)?.[1]; return id ? [id] : []; });
-  const chosen = PART_LIBRARY[draft.size];
+  const own = useStore(ownPartsStore, (s) => s.parts);
+  const calls = searchParts(words, own).map((p) => p.call);
+  const mine = own.filter((p) => calls.includes(ownPartCall(p)));
+  const found = calls.flatMap((call) => { const id = /^part\("([^"]*)"\)$/.exec(call)?.[1]; return id ? [id] : []; });
+  const chosen = draft.file ? undefined : PART_LIBRARY[draft.size];
+  const chosenOwn = own.find((p) => p.file.sha256 === draft.file?.sha256);
   const groups = [...new Set(found.map((id) => PART_LIBRARY[id]!.group))];
+  const choose = (size: string, part?: OwnPart): void =>
+    update({ size, own: part, file: part?.file, ...(draft.name === insertName(doc, 'part', draft.size) ? { name: insertName(doc, 'part', size) } : {}) });
   return (
     <>
       <FieldShell id="insert-search" label="Find" error={errors.size}>
@@ -162,18 +170,26 @@ function LibraryList({ draft, update, errors, doc }: Pick<Props, 'draft' | 'upda
           className="dialog-input"
           size={7}
           style={{ height: 'auto', minHeight: 132, backgroundImage: 'none', padding: 4 }}
-          value={draft.size}
+          value={draft.file ? `own:${draft.file.sha256}` : draft.size}
           data-testid="field-insert-library"
           onChange={(e) => {
-            const size = e.target.value;
-            update({ size, ...(draft.name === insertName(doc, 'part', draft.size) ? { name: insertName(doc, 'part', size) } : {}) });
+            const part = own.find((p) => `own:${p.file.sha256}` === e.target.value);
+            choose(part?.label ?? e.target.value, part);
           }}
         >
+          {mine.length > 0 ? <optgroup label="Your own">{mine.map((p) => <option key={p.id} value={`own:${p.file.sha256}`}>{p.label}</option>)}</optgroup> : null}
           {groups.map((g) => <optgroup key={g} label={g}>{found.filter((id) => PART_LIBRARY[id]!.group === g).map((id) => <option key={id} value={id}>{PART_LIBRARY[id]!.label}</option>)}</optgroup>)}
         </select>
       </FieldShell>
-      {found.length === 0 ? <p className="field-hint">Nothing in the library fits these words. Clear them to see all of it.</p> : null}
+      {found.length + mine.length === 0 ? <p className="field-hint">Nothing in the library fits these words. Clear them to see all of it.</p> : null}
       {chosen ? <p className="field-note" data-testid="library-note">{chosen.label}{chosen.note ? `: ${chosen.note}` : ''}. <a href={chosen.source} target="_blank" rel="noreferrer">Where its sizes come from</a>{chosen.guessed ? ` (not in there: ${chosen.guessed})` : ''}.</p> : null}
+      {chosenOwn ? (
+        <p className="field-note" data-testid="library-note">
+          Your own part{chosenOwn.note ? `: ${chosenOwn.note}` : ''}.{' '}
+          <button type="button" className="btn" data-testid="library-remove" onClick={() => { if (window.confirm(`Take ${chosenOwn.label} out of your library? Projects that use it keep it.`) && removeOwnPart(chosenOwn.id)) choose(standardSizes('part')[0]!); }}>Remove from library</button>
+        </p>
+      ) : null}
+      <p className="field-hint">To add a part of your own, draw it, right-click it in the list of parts and choose <b>Save to library</b>.</p>
     </>
   );
 }

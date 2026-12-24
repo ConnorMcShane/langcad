@@ -2,7 +2,8 @@
 // gives its middle line, its width and its two ends; the part sits on one of those ends. The size and the length are proposed from the
 // hole and stay the user's once they are changed.
 
-import { ANGLE, BALL_BEARINGS, INSERT_ROOM, LENGTH, METRIC_SETS, MOTORS, PART_LIBRARY, SCREW_LENGTHS, standardSizes, THREADED_INSERTS, type Feature, type ModelDocument, type ScrewHead, type StandardPartFeature, type TopoRef } from '@cad/document';
+import { ANGLE, BALL_BEARINGS, INSERT_ROOM, LENGTH, METRIC_SETS, MOTORS, PART_LIBRARY, SCREW_LENGTHS, standardSizes, THREADED_INSERTS, type Feature, type ModelDocument, type PartShape, type ScrewHead, type StandardPartFeature, type TopoRef } from '@cad/document';
+import { ownPartOf, unknownPart } from '../library/own-parts';
 import { mountOf, motorOpenings, motorSpot, wallOf, wallThickness, type MotorChoice, type Triangles, type Wall } from './motor-forms';
 import { checkScalar, fail, nameCheck, positiveLength, type BuildContext, type BuildResult, type FieldErrors, type Pick as FacePick } from './feature-forms';
 
@@ -14,7 +15,7 @@ export const INSERT_PARTS: readonly { readonly id: InsertPart; readonly label: s
   { id: 'bearing', label: 'Ball bearing' },
   { id: 'insert', label: 'Brass insert' },
   { id: 'motor', label: 'Motor' },
-  { id: 'part', label: 'Electronics' },
+  { id: 'part', label: 'From the library' },
 ];
 
 type V3 = readonly [number, number, number];
@@ -50,6 +51,9 @@ export interface StandardPartDraft {
   /** For parts from the library: the front of the panel was clicked, and how high the posts of a board are. */
   readonly front: boolean;
   readonly posts: string;
+  /** A part of the user's own: what fits it, and its stored shape. */
+  readonly own?: PartShape;
+  readonly file?: { readonly sha256: string };
   /** Where a stored part sits, kept until a hole is clicked. */
   readonly stored?: Spot;
 }
@@ -68,7 +72,7 @@ export const sitsOnFace = (part: InsertPart): boolean => part === 'motor' || par
 
 /** "Screw 2": the next free name for a part. A part from the library is called what it is. */
 export function insertName(doc: ModelDocument, part: StandardPartDraft['part'], size = ''): string {
-  const label = part === 'part' && PART_LIBRARY[size] ? PART_LIBRARY[size].label.split(/[,(]/)[0]!.trim() : INSERT_PARTS.find((p) => p.id === part)?.label ?? 'Part';
+  const label = part === 'part' && size !== '' ? (PART_LIBRARY[size]?.label ?? size).split(/[,(]/)[0]!.trim() : INSERT_PARTS.find((p) => p.id === part)?.label ?? 'Part';
   for (let n = 1; ; n++) if (!doc.features.some((f) => f.name === `${label} ${n}`)) return `${label} ${n}`;
 }
 
@@ -202,6 +206,9 @@ interface FaceMesh extends Triangles {
 }
 export type MotorWall = Wall & { readonly mesh: Triangles };
 
+/** What fits the part from the library that is chosen. */
+export const shapeOf = (d: Pick<StandardPartDraft, 'part' | 'size' | 'own'>): PartShape | undefined => (d.part === 'part' ? d.own ?? PART_LIBRARY[d.size] : undefined);
+
 /** What the fields of a motor say, as numbers, or the messages beside them. */
 export function motorChoice(d: StandardPartDraft, ctx: Pick<BuildContext, 'env'>): { readonly choice: MotorChoice; readonly errors: FieldErrors } {
   const errors: FieldErrors = {};
@@ -211,10 +218,10 @@ export function motorChoice(d: StandardPartDraft, ctx: Pick<BuildContext, 'env'>
     return c.ok ? c.value : 0;
   };
   const shift = [read(d.shiftA, LENGTH, 'offset'), read(d.shiftB, LENGTH, 'offset')] as const;
-  const board = d.part === 'part' && PART_LIBRARY[d.size]?.sits === 'on';
+  const board = shapeOf(d)?.sits === 'on';
   const posts = board ? positiveLength(d.posts, ctx.env) : undefined;
   if (posts && !posts.ok) errors.length = posts.message;
-  return { choice: { size: d.size, shift, turn: read(d.turn, ANGLE, 'angle'), ...(d.part === 'part' ? { part: 'part', front: d.front, posts: posts?.ok ? posts.value : 0 } : {}) }, errors };
+  return { choice: { size: d.size, shift, turn: read(d.turn, ANGLE, 'angle'), ...(d.part === 'part' ? { part: 'part', ...(d.own ? { own: d.own } : {}), front: d.front, posts: posts?.ok ? posts.value : 0 } : {}) }, errors };
 }
 
 /** `wall` is undefined when no face is picked, and null for one that cannot carry a motor. */
@@ -222,11 +229,11 @@ export function buildMotor(d: StandardPartDraft, wall: MotorWall | null | undefi
   const { choice, errors } = motorChoice(d, ctx);
   const nm = nameCheck(d.name);
   if (nm) errors.name = nm;
-  if (!standardSizes(d.part).includes(d.size)) errors.size = d.part === 'part' ? 'Choose a part from the list.' : 'Choose a motor from the list.';
+  if (!d.file && !standardSizes(d.part).includes(d.size)) errors.size = d.part === 'part' ? 'Choose a part from the list.' : 'Choose a motor from the list.';
   if (wall === null) errors.faces = 'That face is not flat, or it is slanted. Click a flat face along X, Y or Z.';
   else if (!wall && !d.stored) errors.faces = `Click the flat face that the ${d.part} sits on.`;
   const thickness = wall ? wallThickness(choice, wall, wall.mesh) : undefined;
-  if (wall && thickness === undefined && d.part === 'part' && PART_LIBRARY[d.size]?.sits === 'behind' && d.front) errors.faces = 'The part lies beside this face. Shift it, or choose a larger face.';
+  if (wall && thickness === undefined && shapeOf(d)?.sits === 'behind' && d.front) errors.faces = 'The part lies beside this face. Shift it, or choose a larger face.';
   let length: string | undefined;
   if (d.part === 'motor' && MOTORS[d.size]?.length !== undefined && d.length.trim() !== '') {
     const l = positiveLength(d.length, ctx.env);
@@ -242,6 +249,7 @@ export function buildMotor(d: StandardPartDraft, wall: MotorWall | null | undefi
     ok: true,
     feature: {
       id: ctx.featureId, name: d.name.trim(), kind: 'standardPart', suppressed: before?.suppressed ?? false, part: d.part, size: d.size,
+      ...(d.part === 'part' && d.file ? { file: d.file } : {}),
       ...(length === undefined ? {} : { length: { expr: length } }),
       ...seat,
       ...(choice.turn === 0 ? {} : { turn: { expr: d.turn.trim() } }),
@@ -297,7 +305,7 @@ export function buildStandardPart(d: StandardPartDraft, seats: readonly (Seat | 
 }
 
 export function draftFromStandardPart(f: StandardPartFeature): StandardPartDraft {
-  return { kind: 'standardPart', name: f.name, part: f.part, size: f.size, head: f.head ?? 'socket', length: f.length?.expr ?? '', otherEnd: false, autoSize: false, autoLength: false, ...MOTOR_START, ...(f.turn ? { turn: f.turn.expr } : {}), openings: false, stored: { places: f.places, facing: f.facing } };
+  return { kind: 'standardPart', name: f.name, part: f.part, size: f.size, head: f.head ?? 'socket', length: f.length?.expr ?? '', otherEnd: false, autoSize: false, autoLength: false, ...MOTOR_START, ...(f.turn ? { turn: f.turn.expr } : {}), openings: false, ...(f.file ? { file: f.file, own: ownPartOf(f.file.sha256) ?? unknownPart(f.size) } : {}), stored: { places: f.places, facing: f.facing } };
 }
 
 /** The seat of a pick on the body as it is shown. */

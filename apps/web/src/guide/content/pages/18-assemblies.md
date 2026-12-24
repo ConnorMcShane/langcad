@@ -18,6 +18,13 @@ A model can hold several parts that fit and move. Ask the assistant for one, suc
 - **Guide** shows how to put it together, one picture for each step.
 - **Drawing**, on the part bar, gives a sheet with sizes and angles for each part.
 
+**Parts to buy, and parts of your own**
+
+- **Insert**, on the part bar, puts in screws, nuts, bearings, motors and parts from the library. Click the hole or the face where the part goes. A panel gets the openings that the part needs, and a board gets posts.
+- To add a part of your own, such as a lamp holder, draw it alone in a new project. You can also attach a photo to a message for the assistant and write the sizes that you measured. Check the result with a caliper in your hand.
+- Then right-click the part in the list of parts and choose **Save to library**. Say how it sits, and click the face that it sits with. The app finds the opening and the screw holes, and you can change the opening.
+- You find it under **Insert**, From the library, in every project in this browser, and the assistant finds it too. A project keeps its own copy of the shape, also in the file that you download. The library itself stays in this browser.
+
 **Fits**
 
 In the program, `tight`, `sliding` and `loose` are gaps for parts that go into each other: 0.1, 0.3 and 0.5 mm. A hole for a 6 mm rod that must turn is `6 mm + sliding`. Print a small test piece first: printers differ.
