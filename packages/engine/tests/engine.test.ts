@@ -611,6 +611,30 @@ holes = extrude(spots, through: true, cut: plate)
   });
 });
 
+describe('a join after a hole', () => {
+  const VALVE = (steps: string) => `model("Valve")
+foot = sketch(on: XY) { outline = circle(center: (0, 0), diameter: 50) }
+tower = extrude(foot, distance: 60 mm)
+side = sketch(on: YZ) { outside = circle(center: (0, 40), diameter: 28) }
+${steps}
+`;
+  const BORE = 'mark = sketch(on: tower.top) { middle = point((0, 0)) }\nbore = hole(mark, diameter: 30 mm, through: true)';
+  const ROUND = 'mark = sketch(on: tower.top) { c = circle(center: (0, 0), diameter: 30) }\nbore = extrude(mark, through: true, cut: tower)';
+  const PORT = 'port = extrude(side, distance: 42 mm, join: tower)';
+  const found = async (...steps: string[]) => (await buildProgram(engine, VALVE(steps.join('\n')))).report.diagnostics;
+  it('says that it puts material back into the hole, and which step to move', async () => {
+    const warning = expect.objectContaining({ code: 'HOLE_FILLED', severity: 'warning', message: "'port' puts material back into the hole 'bore' (diameter 30 mm), which was cut before it", hint: expect.stringContaining("above the step 'bore'") });
+    expect(await found(BORE, PORT)).toEqual([warning]);
+    expect(await found(ROUND, PORT)).toEqual([warning]);
+  });
+  it('says nothing when the hole stays open, or when it is a pocket with a post in it', async () => {
+    expect(await found(PORT, BORE)).toEqual([]);
+    expect(await found(PORT, ROUND)).toEqual([]);
+    expect(await found(BORE, 'lug_sketch = sketch(on: XY) { outline = rect(center: (30, 0), size: (20, 10)) }\nlug = extrude(lug_sketch, distance: 8 mm, join: tower)')).toEqual([]);
+    expect(await found('mark = sketch(on: tower.top) { c = circle(center: (0, 0), diameter: 30) }\npocket = extrude(mark, distance: 20 mm, cut: tower)\npost_mark = sketch(on: pocket.bottom) { c = circle(center: (0, 0), diameter: 8) }\npost = extrude(post_mark, distance: 15 mm, join: tower)')).toEqual([]);
+  });
+});
+
 describe('going back to a version with a finding', () => {
   const VENTS = (row: string) => `model("Vents")
 base = sketch(on: XY) { outline = rect(center: (0, 0), size: (60, 50)) }

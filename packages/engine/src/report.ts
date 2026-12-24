@@ -334,6 +334,53 @@ function besideBody(doc: ModelDocument, compiled: Compiled, result: RegenResult)
   return out;
 }
 
+/**
+ * Material that a later join put back into a hole that goes through. Every step builds, the part is one solid, and the hole is partly
+ * blocked. Found from the faces: a face of the later step that lies nearer to the hole's middle line than its wall does.
+ */
+function filledHoles(doc: ModelDocument, compiled: Compiled, result: RegenResult, meshes: ReadonlyMap<string, TessellatedBody>): Diag[] {
+  const out: Diag[] = [];
+  const joins = (id: string): boolean => doc.features.some((f) => f.id === id && 'operation' in f && f.operation === 'join');
+  const order = new Map(doc.features.map((f, i) => [f.id, i]));
+  for (const [bodyId, mesh] of meshes) {
+    const items = result.bodies.get(bodyId)?.tracked.items.filter((i) => i.kind === 'face') ?? [];
+    const faces = new Map(mesh.faces.map((f) => [f.index, f]));
+    for (const f of doc.features) {
+      const through = f.kind === 'hole' ? f.depth.kind === 'through' : f.kind === 'extrude' && f.operation === 'cut' && f.extent.kind === 'throughAll';
+      if (!through) continue;
+      const later = items.filter((i) => order.get(i.createdBy)! > order.get(f.id)! && joins(i.createdBy));
+      if (later.length === 0) continue;
+      const blocking = new Map<string, number>();
+      for (const wall of items.filter((i) => i.createdBy === f.id && i.fingerprint.geom === 'cylinder')) {
+        const { axis: d, location: line, radius: r } = wall.fingerprint;
+        const own = faces.get(wall.index)?.positions;
+        if (!d || !r || !own || !line) continue;
+        const along = (p: ArrayLike<number>, i: number): number => (p[i]! - line[0]) * d[0]! + (p[i + 1]! - line[1]) * d[1]! + (p[i + 2]! - line[2]) * d[2]!;
+        let [low, high] = [Infinity, -Infinity];
+        for (let i = 0; i < own.length; i += 3) [low, high] = [Math.min(low, along(own, i)), Math.max(high, along(own, i))];
+        for (const x of later) {
+          const face = faces.get(x.index);
+          // The middle of each triangle: the corners of a wide face can all lie outside the hole that it crosses.
+          for (let i = 0; face && i < face.indices.length; i += 3) {
+            const p = [0, 1, 2].map((k) => [0, 1, 2].reduce((sum, c) => sum + face.positions[face.indices[i + c]! * 3 + k]! / 3, 0));
+            const t = along(p, 0);
+            const away = Math.hypot(...p.map((v, k) => v - line[k]! - t * d[k]!));
+            if (t > low + SAME && t < high - SAME && away < 0.95 * r) blocking.set(x.createdBy, r);
+          }
+        }
+      }
+      for (const [id, r] of blocking) {
+        out.push({
+          severity: 'warning', code: 'HOLE_FILLED', span: compiled.steps.get(id)?.span ?? { start: 0, end: 0 },
+          message: `'${id}' puts material back into the hole '${f.id}' (diameter ${n(2 * r)} mm), which was cut before it`,
+          hint: `If '${f.id}' must be open all the way, put '${id}' and its sketch above the step '${f.id}': joins first, then cuts. If the material belongs in the hole, leave it.`,
+        });
+      }
+    }
+  }
+  return out;
+}
+
 /** The expectations of the program that the finished part does not meet, as warnings at their lines. */
 function unmet(compiled: Compiled, bodies: readonly BodyFacts3D[]): Diag[] {
   const shown = bodies.filter((b) => b.visible);
@@ -430,7 +477,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
       }
     }
   }
-  if (result) diagnostics.push(...besideBody(doc, compiled, result));
+  if (result) diagnostics.push(...besideBody(doc, compiled, result), ...filledHoles(doc, compiled, result, meshes));
   diagnostics.sort((a, b) => a.span.start - b.span.start);
   const bodies = result ? [...result.bodies].map(([id, b]) => factsOf(doc, id, b)) : [];
   const built = result !== null && doc.features.every((f) => ['ok', 'suppressed', 'rolledBack'].includes(result.features.get(f.id)?.state ?? 'blocked'));

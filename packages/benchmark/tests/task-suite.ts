@@ -20,6 +20,8 @@ export function testTasks(category: Category): void {
     const m = await evaluator.mark(task, task.reference);
     expect(m.checks.filter((c) => !c.pass)).toEqual([]);
     expect(m.score).toBe(1);
+    // A right part must not get a warning about a shape that is wrong: a model would then change it.
+    expect((await measure(engine, task.reference)).built.report.diagnostics.filter((d) => ['HOLE_FILLED', 'CUT_BESIDE_BODY'].includes(d.code))).toEqual([]);
   });
 
   it.each(task.traps.map((t) => [t.what, t] as const))('catches: %s', async (_what, trap) => {
