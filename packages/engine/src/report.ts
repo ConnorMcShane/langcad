@@ -297,6 +297,43 @@ function placesOf(doc: ModelDocument, result: RegenResult, meshes: ReadonlyMap<s
   return out;
 }
 
+/**
+ * Shapes of a cut that lie wholly beside the body. The cut builds, because its other shapes do reach the body, and a hole is missing
+ * without a word. Compared in the sketch's own numbers, which are the ones to correct.
+ */
+function besideBody(doc: ModelDocument, compiled: Compiled, result: RegenResult): Diag[] {
+  const out: Diag[] = [];
+  for (const f of doc.features) {
+    if (f.kind !== 'extrude' || f.operation !== 'cut' || f.target === undefined || f.profiles.length < 2 || result.features.get(f.id)?.state !== 'ok') continue;
+    const [body, solved] = [result.bodies.get(f.target), result.sketches.get(f.profiles[0]!.sketchId)];
+    const sketch = doc.features.find((x) => x.id === f.profiles[0]!.sketchId);
+    if (!body || !solved || sketch?.kind !== 'sketch') continue;
+    const { normal: m, xDir: u, origin } = solved.frame;
+    const v = [m[1] * u[2] - m[2] * u[1], m[2] * u[0] - m[0] * u[2], m[0] * u[1] - m[1] * u[0]];
+    const reach = [u, v].map((d) => [false, true].map((up) => [0, 1, 2].reduce((sum, k) => sum + ((d[k]! > 0 === up ? body.bounds.max[k]! : body.bounds.min[k]!) - origin[k]!) * d[k]!, 0)));
+    const missing = f.profiles.flatMap((p) => {
+      const at = p.outer.flatMap((id) => {
+        const e = sketch.entities.find((x) => x.id === id);
+        const r = solved.radii?.[id] ?? 0;
+        const spots = e?.kind === 'circle' || e?.kind === 'arc' ? [solved.points[e.center]] : e?.kind === 'line' ? [solved.points[e.start], solved.points[e.end]] : [];
+        return spots.flatMap((s) => (s ? [[s.x - r, s.y - r], [s.x + r, s.y + r]] : []));
+      });
+      if (at.length === 0) return [];
+      const box = [0, 1].map((k) => [Math.min(...at.map((s) => s[k]!)), Math.max(...at.map((s) => s[k]!))]);
+      return box.some(([low, high], k) => high! < reach[k]![0]! + 1e-6 || low! > reach[k]![1]! - 1e-6) ? [`(${n((box[0]![0]! + box[0]![1]!) / 2)}, ${n((box[1]![0]! + box[1]![1]!) / 2)})`] : [];
+    });
+    if (missing.length === 0) continue;
+    const [x, y] = reach.map((r) => `${n(r[0]!)} to ${n(r[1]!)}`);
+    const middle = reach.map((r) => n((r[0]! + r[1]!) / 2)).join(', ');
+    out.push({
+      severity: 'warning', code: 'CUT_BESIDE_BODY', span: compiled.steps.get(f.id)?.span ?? { start: 0, end: 0 },
+      message: `${missing.length} of the ${f.profiles.length} shapes of this cut ${missing.length === 1 ? 'is' : 'are'} beside the body and cut${missing.length === 1 ? 's' : ''} nothing: ${missing.slice(0, 4).join(' ')} in the sketch '${sketch.id}'`,
+      hint: `In that sketch the body reaches x ${x} and y ${y}, and its middle is (${middle}). Move the shapes onto it.`,
+    });
+  }
+  return out;
+}
+
 /** The expectations of the program that the finished part does not meet, as warnings at their lines. */
 function unmet(compiled: Compiled, bodies: readonly BodyFacts3D[]): Diag[] {
   const shown = bodies.filter((b) => b.visible);
@@ -393,6 +430,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
       }
     }
   }
+  if (result) diagnostics.push(...besideBody(doc, compiled, result));
   diagnostics.sort((a, b) => a.span.start - b.span.start);
   const bodies = result ? [...result.bodies].map(([id, b]) => factsOf(doc, id, b)) : [];
   const built = result !== null && doc.features.every((f) => ['ok', 'suppressed', 'rolledBack'].includes(result.features.get(f.id)?.state ?? 'blocked'));

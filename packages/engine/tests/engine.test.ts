@@ -594,3 +594,40 @@ disc = chamfer(edges(disc.top), distance: 1 mm)
     expect((await bench.run('view_model', { section: 'Y=0' }, true)).ok).toBe(true);
   });
 });
+
+describe('a cut with some of its shapes beside the body', () => {
+  const PLATE = (x: number) => `model("Plate")
+base = sketch(on: XY) { outline = rect(center: (40, 25), size: (80, 50)) }
+plate = extrude(base, distance: 5 mm)
+spots = sketch(on: plate.top) { holes = grid(circle(diameter: 6), center: (${x}, 25), count: (2, 1), spacing: (50 mm, 0)) }
+holes = extrude(spots, through: true, cut: plate)
+`;
+  it('says which hole is missing, and where the body is', async () => {
+    const found = async (x: number) => (await buildProgram(engine, PLATE(x))).report.diagnostics;
+    expect(await found(40)).toEqual([]);
+    expect(await found(0)).toEqual([expect.objectContaining({ code: 'CUT_BESIDE_BODY', severity: 'warning', message: expect.stringContaining('1 of the 2 shapes of this cut is beside the body'), hint: expect.stringContaining('its middle is (40, 25)') })]);
+    // A hole at the edge does cut, as a notch does.
+    expect(await found(25)).toEqual([]);
+  });
+});
+
+describe('going back to a version with a finding', () => {
+  const VENTS = (row: string) => `model("Vents")
+base = sketch(on: XY) { outline = rect(center: (0, 0), size: (60, 50)) }
+plate = extrude(base, distance: 3 mm)
+vent_sketch = sketch(on: plate.top) { vents = grid(slot(size: (30, 3)), center: (0, 0), ${row}) }
+vents = extrude(vent_sketch, distance: 3 mm, cut: plate)
+`;
+  it('keeps the part that has none', async () => {
+    const bench = new CadWorkbench({ source: () => '', build: (s) => buildProgram(engine, s) });
+    const [wrong, right] = [VENTS('count: (5, 1), spacing: (7, 0)'), VENTS('count: (1, 5), spacing: (0, 7)')];
+    expect(textOf(await bench.run('write_model', { program: wrong }, false))).toContain('COPIES_OVERLAP');
+    expect((await bench.run('write_model', { program: right }, false)).ok).toBe(true);
+    const back = await bench.run('write_model', { program: wrong }, false);
+    expect(back.ok).toBe(false);
+    expect(textOf(back)).toContain('This goes back to build 1, which had this finding: COPIES_OVERLAP');
+    expect(bench.lastGood).toBe(right);
+    // Another change is still free.
+    expect((await bench.run('write_model', { program: right.replace('(60, 50)', '(70, 50)') }, false)).ok).toBe(true);
+  });
+});
