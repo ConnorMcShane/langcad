@@ -1,0 +1,253 @@
+{
+ "schema": 1,
+ "id": "2026-12-24-15-55-22-claude-haiku-5-5",
+ "startedAt": "2026-12-24T15:55:22.986Z",
+ "finishedAt": "2026-12-24T16:09:43.620Z",
+ "note": "New model check",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.10",
+  "guide": "7baca89fb22d",
+  "app": "0.1.0",
+  "commit": "0e60cf4",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.9333209815546772,
+  "byCategory": {
+   "assembly": {
+    "score": 1,
+    "taken": 4,
+    "total": 4,
+    "passed": 4,
+    "completed": 4
+   },
+   "everyday": {
+    "score": 0.8666419631093545,
+    "taken": 6,
+    "total": 6,
+    "passed": 3,
+    "completed": 6
+   }
+  },
+  "open": {
+   "score": 0.9651988636363636,
+   "taken": 8,
+   "total": 8,
+   "passed": 6,
+   "completed": 8
+  },
+  "heldOut": {
+   "score": 0.7391304347826086,
+   "taken": 2,
+   "total": 2,
+   "passed": 1,
+   "completed": 2
+  },
+  "all": {
+   "score": 0.9199851778656125,
+   "taken": 10,
+   "total": 10,
+   "passed": 7,
+   "completed": 10
+  },
+  "ms": 842302,
+  "usage": {
+   "input": 702827,
+   "cached": 436323,
+   "output": 173458
+  },
+  "failures": {
+   "shape": 2,
+   "falseClaim": 3,
+   "size": 2,
+   "structure": 1
+  },
+  "errors": {
+   "TWO_JOINTS": 2
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "assembly-1-drawer",
+   "title": "Drawer that slides out of its case",
+   "category": "assembly",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "60bb9982d1ed",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 32200,
+   "builds": 1,
+   "failures": [],
+   "picture": "assembly-1-drawer.png"
+  },
+  {
+   "taskId": "assembly-2-bolted-plates",
+   "title": "Two plates held by four screws",
+   "category": "assembly",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "d873df4d7529",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 31010,
+   "builds": 2,
+   "failures": [],
+   "picture": "assembly-2-bolted-plates.png"
+  },
+  {
+   "taskId": "assembly-3-cart",
+   "title": "Cart with four wheels that turn",
+   "category": "assembly",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "e2d35b40efc5",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 85806,
+   "builds": 3,
+   "failures": [],
+   "picture": "assembly-3-cart.png"
+  },
+  {
+   "taskId": "assembly-h-two-arms",
+   "title": "Two arms on a base, one after the other",
+   "category": "assembly",
+   "level": 3,
+   "heldOut": true,
+   "taskHash": "9776d329620d",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 48189,
+   "builds": 1,
+   "failures": [],
+   "picture": "assembly-h-two-arms.png"
+  },
+  {
+   "taskId": "everyday-1-screw-box",
+   "title": "A box for screws with a lid on a hinge",
+   "category": "everyday",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "82e6e4d289ea",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 114768,
+   "builds": 2,
+   "failures": [],
+   "picture": "everyday-1-screw-box.png"
+  },
+  {
+   "taskId": "everyday-2-toy-car",
+   "title": "A toy car with wheels that turn",
+   "category": "everyday",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "be101140e663",
+   "status": "partial",
+   "score": 0.8125,
+   "completed": true,
+   "ms": 70951,
+   "builds": 3,
+   "failures": [
+    "shape",
+    "falseClaim"
+   ],
+   "picture": "everyday-2-toy-car.png"
+  },
+  {
+   "taskId": "everyday-3-gearbox",
+   "title": "A little gearbox with a crank",
+   "category": "everyday",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "bd397e8d7f2b",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 65855,
+   "builds": 2,
+   "failures": [],
+   "picture": "everyday-3-gearbox.png"
+  },
+  {
+   "taskId": "everyday-4-phone-holder",
+   "title": "A phone holder for a bicycle",
+   "category": "everyday",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "131f3062256e",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 272487,
+   "builds": 1,
+   "failures": [],
+   "picture": "everyday-4-phone-holder.png"
+  },
+  {
+   "taskId": "everyday-5-turntable",
+   "title": "A turntable with a motor",
+   "category": "everyday",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "c3e296ab68f2",
+   "status": "partial",
+   "score": 0.9090909090909091,
+   "completed": true,
+   "ms": 56400,
+   "builds": 2,
+   "failures": [
+    "size",
+    "falseClaim"
+   ],
+   "picture": "everyday-5-turntable.png"
+  },
+  {
+   "taskId": "everyday-h-pencil-box",
+   "title": "A pencil box with a lid that slides",
+   "category": "everyday",
+   "level": 2,
+   "heldOut": true,
+   "taskHash": "0fcc31ae6d70",
+   "status": "partial",
+   "score": 0.4782608695652174,
+   "completed": true,
+   "ms": 64636,
+   "builds": 1,
+   "failures": [
+    "size",
+    "structure",
+    "shape",
+    "falseClaim"
+   ],
+   "picture": "everyday-h-pencil-box.png"
+  }
+ ]
+}

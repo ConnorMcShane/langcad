@@ -1,0 +1,236 @@
+{
+ "schema": 1,
+ "id": "2026-12-24-16-06-06-claude-haiku-5-5",
+ "startedAt": "2026-12-24T16:06:06.105Z",
+ "finishedAt": "2026-12-24T16:07:05.577Z",
+ "note": "through holes: walls named (1)",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.10",
+  "guide": "7baca89fb22d",
+  "app": "0.1.0",
+  "commit": "f017877",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 1,
+  "byCategory": {
+   "complex": {
+    "score": 1,
+    "taken": 1,
+    "total": 1,
+    "passed": 1,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "ms": 58579,
+  "usage": {
+   "input": 115983,
+   "cached": 96828,
+   "output": 12522
+  },
+  "failures": {},
+  "errors": {
+   "CUT_MISSES_BODY": 1
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "complex-3-pipe-bend",
+   "title": "Pipe bend with two flanges",
+   "category": "complex",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "97b187182f21",
+   "prompt": "Design a pipe bend with a flange at each end, as one solid. All sizes are in millimetres.\n\n- The pipe is 30 mm outside and 24 mm inside. Its middle line starts at the origin and goes straight up to z = 40, turns by a quarter circle of 40 mm radius towards +X, and then goes straight in the direction +X for another 30 mm. So it ends at x = 70, z = 80.\n- At each end there is a round flange of 60 mm diameter and 6 mm thickness. It lies within the length of the pipe: the lower one from z = 0 to z = 6, the other one from x = 64 to x = 70.\n- Each flange has four holes of 6 mm for screws, evenly spaced on a circle of 46 mm. On the lower flange two of them are on the X axis, on the other flange two of them are at the height of the middle line.\n- The inside of the pipe is free from end to end.\n\nUse params with exactly these names: outside, inside, bend_radius.",
+   "drawing": null,
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "100 x 60 x 110 mm",
+     "actual": "100 x 60 x 110 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "57.89 cm3",
+     "actual": "57.89 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "bore",
+     "group": "shape",
+     "label": "Free inside from end to end",
+     "weight": 3,
+     "pass": true,
+     "expected": "free at (0, 0, 1) (0, 0, 20) (11.5, 0, 20) (0, 11.5, 30) (0, 0, 40) (0.61, 0, 46.95) (2.41, 0, 53.68) (5.36, 0, 60) (9.36, 0, 65.71) (14.29, 0, 70.64) (20, 0, 74.64) (26.32, 0, 77.59) (33.05, 0, 79.39) (40, 0, 80) (11, 0, 40) (11.44, 0, 45.04) (12.75, 0, 49.92) (14.89, 0, 54.5) (17.78, 0, 58.64) (21.36, 0, 62.22) (25.5, 0, 65.11) (30.08, 0, 67.25) (34.96, 0, 68.56) (40, 0, 69) (-11, 0, 40) (-10.23, 0, 48.86) (-7.92, 0, 57.44) (-4.17, 0, 65.5) (0.93, 0, 72.78) (7.22, 0, 79.07) (14.5, 0, 84.17) (22.56, 0, 87.92) (31.14, 0, 90.23) (40, 0, 91) (50, 0, 80) (69, 0, 80) (60, 11.5, 80)",
+     "actual": "as expected"
+    },
+    {
+     "id": "wall",
+     "group": "shape",
+     "label": "A wall of 3 mm all along the bend",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (13.5, 0, 40) (13.9, 0, 44.6) (15.1, 0, 49.06) (17.05, 0, 53.25) (19.7, 0, 57.03) (22.97, 0, 60.3) (26.75, 0, 62.95) (30.94, 0, 64.9) (35.4, 0, 66.1) (40, 0, 66.5) (-13.5, 0, 40) (-12.69, 0, 49.29) (-10.27, 0, 58.3) (-6.33, 0, 66.75) (-0.98, 0, 74.39) (5.61, 0, 80.98) (13.25, 0, 86.33) (21.7, 0, 90.27) (30.71, 0, 92.69) (40, 0, 93.5) (13.5, 0, 25) (50, 0, 93.5); free at (15.5, 0, 40) (15.87, 0, 44.25) (16.98, 0, 48.38) (18.78, 0, 52.25) (21.23, 0, 55.75) (24.25, 0, 58.77) (27.75, 0, 61.22) (31.62, 0, 63.02) (35.75, 0, 64.13) (40, 0, 64.5) (-15.6, 0, 40) (-14.76, 0, 49.65) (-12.25, 0, 59.02) (-8.15, 0, 67.8) (-2.59, 0, 75.74) (4.26, 0, 82.59) (12.2, 0, 88.15) (20.98, 0, 92.25) (30.35, 0, 94.76) (40, 0, 95.6)",
+     "actual": "as expected"
+    },
+    {
+     "id": "foot-holes",
+     "group": "holes",
+     "label": "Four holes in the lower flange",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (16.3, 16.3, 3) (-16.3, 16.3, 3) (26.5, 0, 3) (29, 0, 3); free at (23, 0, 3) (-23, 0, 3) (0, 23, 3) (0, -23, 3) (25.7, 0, 3)",
+     "actual": "as expected"
+    },
+    {
+     "id": "head-holes",
+     "group": "holes",
+     "label": "Four holes in the upper flange",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (67, 16.3, 96.3) (67, -16.3, 63.7) (67, 26.5, 80); free at (67, 23, 80) (67, -23, 80) (67, 0, 103) (67, 0, 57)",
+     "actual": "as expected"
+    },
+    {
+     "id": "sweep-step",
+     "group": "structure",
+     "label": "The bend is a sweep or a turned profile",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of sweep, revolve",
+     "actual": "2"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params outside, inside, bend_radius",
+     "weight": 1,
+     "pass": true,
+     "expected": "outside = 30, inside = 24, bend_radius = 40",
+     "actual": "all there"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"Pipe bend with flanges\")\n\nparam outside = 30 mm\nparam inside = 24 mm\nparam bend_radius = 40 mm\nparam leg = 40 mm\nparam run = 30 mm\nparam flange_d = 60 mm\nparam flange_t = 6 mm\nparam bolt_d = 6 mm\nparam bolt_circle = 46 mm\n\nexpect(size: (100, 60, 110))\nexpect(hole: bolt_d, at: (23, 0, 6))\nexpect(hole: bolt_d, at: (70, 23, 80))\n\nroute = sketch(on: XZ) {\n  centerline = path((0, 0), (0, leg), arc(to: (bend_radius, leg + bend_radius), center: (bend_radius, leg), turn: cw), (bend_radius + run, leg + bend_radius), closed: false)\n}\n\nouter_sketch = sketch(on: XY) {\n  outer_circle = circle(center: (0, 0), diameter: outside)\n}\npipe = sweep(outer_sketch, path: route)\n\nlow_flange_sketch = sketch(on: XY) {\n  low_disc = circle(center: (0, 0), diameter: flange_d)\n}\nlow_flange = extrude(low_flange_sketch, distance: flange_t, join: pipe)\n\nend_plane = plane(YZ, offset: bend_radius + run - flange_t)\nhigh_flange_sketch = sketch(on: end_plane) {\n  high_disc = circle(center: (0, leg + bend_radius), diameter: flange_d)\n}\nhigh_flange = extrude(high_flange_sketch, distance: flange_t, join: pipe)\n\nlow_bolt_sketch = sketch(on: low_flange.top) {\n  low_bolts = ring(circle(diameter: bolt_d), center: (0, 0), diameter: bolt_circle, count: 4, start: 0 deg)\n}\nlow_bolt_cut = extrude(low_bolt_sketch, through: true, cut: pipe)\n\nhigh_bolt_plane = plane(YZ, offset: bend_radius + run - flange_t)\nhigh_bolt_sketch = sketch(on: high_bolt_plane) {\n  high_bolts = ring(circle(diameter: bolt_d), center: (0, leg + bend_radius), diameter: bolt_circle, count: 4, start: 0 deg)\n}\nhigh_bolt_cut = extrude(high_bolt_sketch, distance: flange_t, cut: pipe)\n\nbore_sketch = sketch(on: XY) {\n  bore_circle = circle(center: (0, 0), diameter: inside)\n}\nbore = sweep(bore_sketch, path: route, cut: pipe)\n",
+   "end": "answered",
+   "answer": "The pipe bend is built as one solid, 100 × 60 × 110 mm, with the bore open from end to end. The last build had no errors, and the size and the three expected hole positions match your request.\n\n- **Pipe:** 30 mm outside, 24 mm inside, swept along the 40 mm vertical leg, the 40 mm radius quarter bend, and the 30 mm horizontal run to x = 70, z = 80.\n- **Flanges:** 60 mm diameter and 6 mm thick. The lower one is at z = 0 to 6, and the other is at x = 64 to 70.\n- **Holes:** four 6 mm holes on a 46 mm circle in each flange, with two on the X axis on the lower flange and two at the middle-line height on the far flange.\n- **Params:** `outside`, `inside` and `bend_radius` as you named them, plus `leg`, `run`, `flange_d`, `flange_t`, `bolt_d` and `bolt_circle`.\n\nOne thing I could not resolve within your layout: on the far flange, the lower hole (at z = 57) drops into the outer wall of the bend, so it is blind on its far side. The other three holes go through. I kept your positions rather than moving them. If the bolt needs to pass through, the hole pattern or the bend geometry will need to change.",
+   "failures": [],
+   "errors": {
+    "CUT_MISSES_BODY": 1
+   },
+   "builds": 3,
+   "rounds": 6,
+   "ms": 58579,
+   "usage": {
+    "input": 115983,
+    "cached": 96828,
+    "output": 12522
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 36843,
+     "tool": "write_model",
+     "input": "model(\"Pipe bend with flanges\")\n\nparam outside = 30 mm\nparam inside = 24 mm\nparam bend_radius = 40 mm\nparam leg = 40 mm\nparam run = 30 mm\nparam flange_d = 60 mm\nparam flange_t = 6 mm\nparam bolt_d = 6 mm\nparam bolt_circle = 46 mm\n\nexpect(size: (100, 60, 110))\nexpect(hole: bolt_d, at: (23, 0, 6))\nexpect(hole: bolt_d, at: (70, 23, 80))\n\nroute = sketch(on: XZ) {\n  centerline = path((0, 0), (0, leg), arc(to: (bend_radius, leg + bend_radius), center: (bend_radius, leg), turn: cw), (bend_radius + run, leg + bend_radius), closed: false)\n}\n\nouter_sketch = sketch(on: XY) {\n  outer_circle = circle(center: (0, 0), diameter: outside)\n}\npipe = sweep(outer_sketch, path: route)\n\nlow_flange_sketch = sketch(on: XY) {\n  low_disc = circle(center: (0, 0), diameter: flange_d)\n}\nlow_flange = extrude(low_flange_sketch, distance: flange_t, join: pipe)\n\nend_plane = plane(YZ, offset: bend_radius + run - flange_t)\nhigh_flange_sketch = sketch(on: end_plane) {\n  high_disc = circle(center: (0, leg + bend_radius), diameter: flange_d)\n}\nhigh_flange = extrude(high_flange_sketch, distance: flange_t, join: pipe)\n\nlow_bolt_sketch = sketch(on: low_flange.top) {\n  low_bolts = ring(circle(diameter: bolt_d), center: (0, 0), diameter: bolt_circle, count: 4, start: 0 deg)\n}\nlow_bolt_cut = extrude(low_bolt_sketch, through: true, cut: pipe)\n\nhigh_bolt_sketch = sketch(on: plane(YZ, offset: bend_radius + run)) {\n  high_bolts = ring(circle(diameter: bolt_d), center: (0, leg + bend_radius), diameter: bolt_circle, count: 4, start: 0 deg)\n}\nhigh_bolt_cut = extrude(high_bolt_sketch, through: true, cut: pipe)\n\nbore_sketch = sketch(on: XY) {\n  bore_circle = circle(center: (0, 0), diameter: inside)\n}\nbore = sweep(bore_sketch, path: route, cut: pipe)\n",
+     "ok": true,
+     "answer": "Put right in your program before the build: the plane written inside 'high_bolt_sketch' has a line of its own now, 'high_bolt_plane'.\nBuild 1 of 14. BUILT: every step built (15 steps).\n\nBODIES\n- pipe \"Pipe\": 100 x 60 x 110 mm (x -30 to 70, y -30 to 30, z 0 to 110), volume 57.69 cm3 (9% of its box), 1 solid, 25 faces\n    flat faces: low_flange.bottom looks -Z (down) at z = 0; low_flange.top looks +Z (up) at z = 6; high_flange.top looks +X (right) at x = 70; high_flange.bottom looks -X (left) at x = 64\n    round, diameter 60 mm along Z: (0, 0, 3)\n    round, diameter 6 mm along Z: (0, -23, 3) (-23, 0, 3) (23, 0, 3) (0, 23, 3)\n    round, diameter 24 mm along Z: (0, 0, 20)\n    round, diameter 30 mm along Z: (0, 0, 23)\n    round, diameter 24 mm along X: (55, 0, 80)\n    round, diameter 6 mm along X: (-10.48, 0, 57) (19.85, 0, 57) (67, 23, 80) (67, 0, 57) (67, 0, 103) (67, -23, 80)\n    round, diameter 30 mm along X: (52, 0, 80)\n    round, diameter 60 mm along X: (67, 0, 80)\n\nWHERE THINGS ARE (seen from the front)\n- low_flange, added: x -29.95 to 30, y -29.99 to 29.99, z 0 to 6: 0.05 mm from the left edge and 40 mm from the right edge; the whole way from front to back\n- high_flange, added: x 64 to 70, y -29.99 to 29.99, z 50.05 to 110: 94 mm from the left edge and at the right edge; the whole way from front to back\n- low_bolt_cut, cut away: x -25.99 to 26, y -26 to 26, z 0 to 6: 4.01 mm from the left edge and 44 mm from the right edge; centred front to back\n- high_bolt_cut, cut away: x -13.19 to 70, y -26 to 26, z 54 to 106: 16.81 mm from the left edge and at the right edge; centred front to back. GOES THROUGH 3 WALLS with air between them: x -13.2 to -8, x 15.8 to 25, x 64 to 70. If only one was meant, give a distance instead of through\n- bore, cut away: x -12 to 70, y -12 to 12, z 0 to 92: 18 mm from the left edge and at the right edge; centred front to back\n\nEXPECTED: 3 of 3 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 2257 mm2 lies flat on the bed\n- CHECK: overhangs: 2417 mm2 overhangs more than 45 degrees and may need support; the largest is near (52, 0, 66.3)\n\nThe whole part is 100 wide (X), 60 deep (Y) and 110 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 42676,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"high_bolt_sketch = sketch(on: plane(YZ, offset: bend_radius + run)) {\",\n   \"replace\": \"high_bolt_sketch = sketch(on: end_plane) {\"\n  },\n  {\n   \"find\": \"high_bolt_cut = extrude(high_bolt_sketch, through: true, cut: pipe)\",\n   \"replace\": \"high_bolt_cut = extrude(high_bolt_sketch, distance: flange_t, cut: pipe)\"\n  }\n ]\n}",
+     "ok": false,
+     "answer": "Edit 1: the text to find is not in the program. The other edits were made.\n\nBuild 2 of 14. NOT BUILT: 1 error.\n\nerror CUT_MISSES_BODY at line 46, column 1: step 'high_bolt_cut' did not build: The cut \"High bolt cut\" removes nothing: its shape is at x 70 to 76, y -26 to 26, z 54 to 106, and the body is at x -30 to 70, y -30 to 30, z 0 to 110. Move the sketch, or make the cut go the other way.\n46 | high_bolt_cut = extrude(high_bolt_sketch, distance: flange_t, cut: pipe)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nNot built because of the errors: bore.\n\nBODIES (so far, without the steps that failed)\n- pipe \"Pipe\": 100 x 60 x 110 mm (x -30 to 70, y -30 to 30, z 0 to 110), volume 118.66 cm3 (18% of its box), 1 solid, 13 faces\n    flat faces: low_flange.bottom looks -Z (down) at z = 0; low_flange.top looks +Z (up) at z = 6; high_flange.bottom looks -X (left) at x = 64; high_flange.top looks +X (right) at x = 70\n    round, diameter 60 mm along Z: (0, 0, 3)\n    round, diameter 6 mm along Z: (0, -23, 3) (-23, 0, 3) (23, 0, 3) (0, 23, 3)\n    round, diameter 30 mm along Z: (0, 0, 23)\n    round, diameter 30 mm along X: (52, 0, 80)\n    round, diameter 60 mm along X: (67, 0, 80)\n\nWHERE THINGS ARE (seen from the front)\n- low_flange, added: x -29.95 to 30, y -29.99 to 29.99, z 0 to 6: 0.05 mm from the left edge and 40 mm from the right edge; the whole way from front to back\n- high_flange, added: x 64 to 70, y -29.99 to 29.99, z 50.05 to 110: 94 mm from the left edge and at the right edge; the whole way from front to back\n- low_bolt_cut, cut away: x -25.99 to 26, y -26 to 26, z 0 to 6: 4.01 mm from the left edge and 44 mm from the right edge; centred front to back\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 2708 mm2 lies flat on the bed\n- CHECK: overhangs: 1161 mm2 overhangs more than 45 degrees and may need support; the largest is near (52, 0, 66.3)\n\nTHE PROGRAM NOW\nmodel(\"Pipe bend with flanges\")\n\nparam outside = 30 mm\nparam inside = 24 mm\nparam bend_radius = 40 mm\nparam leg = 40 mm\nparam run = 30 mm\nparam flange_d = 60 mm\nparam flange_t = 6 mm\nparam bolt_d = 6 mm\nparam bolt_circle = 46 mm\n\nexpect(size: (100, 60, 110))\nexpect(hole: bolt_d, at: (23, 0, 6))\nexpect(hole: bolt_d, at: (70, 23, 80))\n\nroute = sketch(on: XZ) {\n  centerline = path((0, 0), (0, leg), arc(to: (bend_radius, leg + bend_radius), center: (bend_radius, leg), turn: cw), (bend_radius + run, leg + bend_radius), closed: false)\n}\n\nouter_sketch = sketch(on: XY) {\n  outer_circle = circle(center: (0, 0), diameter: outside)\n}\npipe = sweep(outer_sketch, path: route)\n\nlow_flange_sketch = sketch(on: XY) {\n  low_disc = circle(center: (0, 0), diameter: flange_d)\n}\nlow_flange = extrude(low_flange_sketch, distance: flange_t, join: pipe)\n\nend_plane = plane(YZ, offset: bend_radius + run - flange_t)\nhigh_flange_sketch = sketch(on: end_plane) {\n  high_disc = circle(center: (0, leg + bend_radius), diameter: flange_d)\n}\nhigh_flange = extrude(high_flange_sketch, distance: flange_t, join: pipe)\n\nlow_bolt_sketch = sketch(on: low_flange.top) {\n  low_bolts = ring(circle(diameter: bolt_d), center: (0, 0), diameter: bolt_circle, count: 4, start: 0 deg)\n}\nlow_bolt_cut = extrude(low_bolt_sketch, through: true, cut: pipe)\n\nhigh_bolt_plane = plane(YZ, offset: bend_radius + run)\nhigh_bolt_sketch = sketch(on: high_bolt_plane) {\n  high_bolts = ring(circle(diameter: bolt_d), center: (0, leg + bend_radius), diameter: bolt_circle, count: 4, start: 0 deg)\n}\nhigh_bolt_cut = extrude(high_bolt_sketch, distance: flange_t, cut: pipe)\n\nbore_sketch = sketch(on: XY) {\n  bore_circle = circle(center: (0, 0), diameter: inside)\n}\nbore = sweep(bore_sketch, path: route, cut: pipe)\n\nThe whole part is 100 wide (X), 60 deep (Y) and 110 high (Z). Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "CUT_MISSES_BODY"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 45518,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"high_bolt_plane = plane(YZ, offset: bend_radius + run)\",\n   \"replace\": \"high_bolt_plane = plane(YZ, offset: bend_radius + run - flange_t)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 3 of 14. BUILT: every step built (15 steps).\n\nBODIES\n- pipe \"Pipe\": 100 x 60 x 110 mm (x -30 to 70, y -30 to 30, z 0 to 110), volume 57.89 cm3 (9% of its box), 1 solid, 23 faces\n    flat faces: low_flange.bottom looks -Z (down) at z = 0; low_flange.top looks +Z (up) at z = 6; high_flange.top looks +X (right) at x = 70; high_flange.bottom looks -X (left) at x = 64\n    round, diameter 60 mm along Z: (0, 0, 3)\n    round, diameter 6 mm along Z: (0, -23, 3) (-23, 0, 3) (23, 0, 3) (0, 23, 3)\n    round, diameter 24 mm along Z: (0, 0, 20)\n    round, diameter 30 mm along Z: (0, 0, 23)\n    round, diameter 24 mm along X: (55, 0, 80)\n    round, diameter 30 mm along X: (52, 0, 80)\n    round, diameter 60 mm along X: (67, 0, 80)\n    round, diameter 6 mm along X: (67, 23, 80) (67, 0, 57) (67, 0, 103) (67, -23, 80)\n\nWHERE THINGS ARE (seen from the front)\n- low_flange, added: x -29.95 to 30, y -29.99 to 29.99, z 0 to 6: 0.05 mm from the left edge and 40 mm from the right edge; the whole way from front to back\n- high_flange, added: x 64 to 70, y -29.99 to 29.99, z 50.05 to 110: 94 mm from the left edge and at the right edge; the whole way from front to back\n- low_bolt_cut, cut away: x -25.99 to 26, y -26 to 26, z 0 to 6: 4.01 mm from the left edge and 44 mm from the right edge; centred front to back\n- high_bolt_cut, cut away: x 64 to 70, y -26 to 26, z 54.01 to 106: 94 mm from the left edge and at the right edge; centred front to back\n- bore, cut away: x -12 to 70, y -12 to 12, z 0 to 92: 18 mm from the left edge and at the right edge; centred front to back\n\nEXPECTED: 3 of 3 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 2257 mm2 lies flat on the bed\n- CHECK: overhangs: 2385 mm2 overhangs more than 45 degrees and may need support; the largest is near (52, 0, 66.3)\n\nTHE PROGRAM NOW\nmodel(\"Pipe bend with flanges\")\n\nparam outside = 30 mm\nparam inside = 24 mm\nparam bend_radius = 40 mm\nparam leg = 40 mm\nparam run = 30 mm\nparam flange_d = 60 mm\nparam flange_t = 6 mm\nparam bolt_d = 6 mm\nparam bolt_circle = 46 mm\n\nexpect(size: (100, 60, 110))\nexpect(hole: bolt_d, at: (23, 0, 6))\nexpect(hole: bolt_d, at: (70, 23, 80))\n\nroute = sketch(on: XZ) {\n  centerline = path((0, 0), (0, leg), arc(to: (bend_radius, leg + bend_radius), center: (bend_radius, leg), turn: cw), (bend_radius + run, leg + bend_radius), closed: false)\n}\n\nouter_sketch = sketch(on: XY) {\n  outer_circle = circle(center: (0, 0), diameter: outside)\n}\npipe = sweep(outer_sketch, path: route)\n\nlow_flange_sketch = sketch(on: XY) {\n  low_disc = circle(center: (0, 0), diameter: flange_d)\n}\nlow_flange = extrude(low_flange_sketch, distance: flange_t, join: pipe)\n\nend_plane = plane(YZ, offset: bend_radius + run - flange_t)\nhigh_flange_sketch = sketch(on: end_plane) {\n  high_disc = circle(center: (0, leg + bend_radius), diameter: flange_d)\n}\nhigh_flange = extrude(high_flange_sketch, distance: flange_t, join: pipe)\n\nlow_bolt_sketch = sketch(on: low_flange.top) {\n  low_bolts = ring(circle(diameter: bolt_d), center: (0, 0), diameter: bolt_circle, count: 4, start: 0 deg)\n}\nlow_bolt_cut = extrude(low_bolt_sketch, through: true, cut: pipe)\n\nhigh_bolt_plane = plane(YZ, offset: bend_radius + run - flange_t)\nhigh_bolt_sketch = sketch(on: high_bolt_plane) {\n  high_bolts = ring(circle(diameter: bolt_d), center: (0, leg + bend_radius), diameter: bolt_circle, count: 4, start: 0 deg)\n}\nhigh_bolt_cut = extrude(high_bolt_sketch, distance: flange_t, cut: pipe)\n\nbore_sketch = sketch(on: XY) {\n  bore_circle = circle(center: (0, 0), diameter: inside)\n}\nbore = sweep(bore_sketch, path: route, cut: pipe)\n\nThe whole part is 100 wide (X), 60 deep (Y) and 110 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 58253,
+     "text": "The pipe bend is built as one solid, 100 × 60 × 110 mm, with the bore open from end to end. The last build had no errors, and the size and the three expected hole positions match your request.\n\n- **Pipe:** 30 mm outside, 24 mm inside, swept along the 40 mm vertical leg, the 40 mm radius quarter bend, and the 30 mm horizontal run to x = 70, z = 80.\n- **Flanges:** 60 mm diameter and 6 mm thick. The lower one is at z = 0 to 6, and the other is at x = 64 to 70.\n- **Holes:** four 6 mm holes on a 46 mm circle in each flange, with two on the X axis on the lower flange and two at the middle-line height on the far flange.\n- **Params:** `outside`, `inside` and `bend_radius` as you named them, plus `leg`, `run`, `flange_d`, `flange_t`, `bolt_d` and `bolt_circle`.\n\nOne thing I could not resolve within your layout: on the far flange, the lower hole (at z = 57) drops into the outer wall of the bend, so it is blind on its far side. The other three holes go through. I kept your positions rather than moving them. If the bolt needs to pass through, the hole pattern or the bend geometry will need to change."
+    }
+   ],
+   "picture": "complex-3-pipe-bend.png"
+  }
+ ]
+}

@@ -49,6 +49,7 @@ describe('the check of a new model', () => {
     expect(text).toContain('Tasks on trial: 100%, 1 of 1 passed');
     expect(text).not.toContain('-h-');
     expect(text).not.toContain('older language');
+    expect(checkReport(now, null, [now])).toContain('nothing to compare with');
   });
 
   it('stops at once, and stores nothing, when the service does not know the model', async () => {

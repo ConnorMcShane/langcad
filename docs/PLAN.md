@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 15:57
+Updated: 2026-12-24 16:10
 
 ## Decisions
 
@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 16:10 | Haiku 5.5 checked with the new command: 98%, 18 of 21 right, 13 at the first build, all held-out tasks right; 93% on the tasks on trial. One of its misses was a hole that went on through a second wall, which the report did not say. Now it does, and Haiku got that part right in three of three new tries |
 | 2026-12-24 15:57 | Shell works on lofts, such as funnels and hose adapters. A plate with hundreds of holes builds in seconds; before, it could not be built |
 | 2026-12-24 15:43 | A new model is checked with one command. The assistant's reply lists the sizes you did not give, to correct on the spot. A photo or drawing can be laid over the part |
 | 2026-12-24 15:34 | The exploded view can be changed by hand: drag a part, and the program keeps its place (language 1.10). Drawings give the angle of slopes, chamfers and countersinks. Mended on the way: a change of only a joint in the program, such as how far a hinge opens, now reaches the sliders at once, and can be undone. With this, exploded views and guides (R13) are done |
