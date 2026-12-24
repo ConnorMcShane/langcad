@@ -590,7 +590,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - at: (x, y, z) or a list, required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
   - facing: -Z. the way it stands out of that face: X, -X, Y, -Y, Z or -Z (default Z). The shaft of a screw goes the other way, into the part
 **bearing** A ball bearing.
-  - size (no name needed) "608", required. 608 (8 x 22 x 7), 623 (3 x 10 x 4), 624 (4 x 13 x 5), 625 (5 x 16 x 5), 626 (6 x 19 x 6), 688 (8 x 16 x 5), 6000 (10 x 26 x 8), 6001 (12 x 28 x 8), 6200 (10 x 30 x 9), 6201 (12 x 32 x 10)
+  - size (no name needed) "608", required. 608 (8 x 22 x 7), 623 (3 x 10 x 4), 624 (4 x 13 x 5), 625 (5 x 16 x 5), 626 (6 x 19 x 6), 688 (8 x 16 x 5), 6000 (10 x 26 x 8), 6001 (12 x 28 x 8), 6200 (10 x 30 x 9), 6201 (12 x 32 x 10), or another from find_part
   - at: (x, y, z) or a list, required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
   - facing: -Z. the way it stands out of that face: X, -X, Y, -Y, Z or -Z (default Z). The shaft of a screw goes the other way, into the part
   - Example: `wheel_bearing = bearing("608", at: (0, 0, 3))`

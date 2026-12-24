@@ -78,7 +78,21 @@ describe('the data of the parts library', () => {
   });
 
   it('says in words what the data says', () => {
-    expect(faults((p, id) => [describePart(id).length > 1400 && `${describePart(id).length} characters is long`, / undefined|NaN/.test(describePart(id)) && 'a hole in its words'])).toEqual([]);
+    expect(faults((_p, id) => [describePart(id).length > 1400 && `${describePart(id).length} characters is long`, / undefined|NaN/.test(describePart(id)) && 'a hole in its words'])).toEqual([]);
+  });
+});
+
+describe('the data of the motors', () => {
+  it('has holes in the body, a shaft that comes out of its wall, and words for the search', () => {
+    const wrong = Object.entries(MOTORS).flatMap(([id, m]) => {
+      const reach = (k: 0 | 1): number[] => m.solids.flatMap((s) => { const half = ('round' in s ? s.round : s.box[k]) / 2; const at = s.at?.[k] ?? 0; return [at - half, at + half]; });
+      const inside = m.holes.at.every((at) => ([0, 1] as const).every((k) => at[k] > Math.min(...reach(k)) && at[k] < Math.max(...reach(k))));
+      // What stands out of the mounting face goes through the opening of the wall.
+      const out = m.mount.shaft === 'through' ? m.solids.filter((s) => s.to > 0.2 && 'round' in s && 'round' in m.mount && s.round > m.mount.round) : [];
+      const over = m.mount.shaft === 'through' && (m.holes.deep ?? 5) > Math.max(...m.solids.map((s) => (s.from === 'back' ? m.length! : -s.from)));
+      return [!inside && `${id}: a hole beside it`, out.length > 0 && `${id}: does not come out of its wall`, over && `${id}: its holes are deeper than it is`, m.shaft.high <= 0 && `${id}: no shaft`, (m.length === undefined) === m.solids.some((s) => s.from === 'back') && `${id}: its length`].filter((x) => x);
+    });
+    expect(wrong).toEqual([]);
   });
 });
 
@@ -89,6 +103,11 @@ describe('the search', () => {
     ['raspberrypi 5', 'part("raspberry-pi-5")'],
     ['60 mm slider', 'part("fader-60mm")'],
     ['nema 17', 'motor("NEMA17")'],
+    ['775 motor', 'motor("RS-775")'],
+    ['n20 gearmotor', 'motor("N20")'],
+    ['nema 11', 'motor("NEMA11")'],
+    ['6804', 'bearing("6804")'],
+    ['TT motor', 'motor("TT")'],
     ['608 bearing', 'bearing("608")'],
     ['heat set insert M3', 'insert("M3")'],
     ['screws', 'screw("M3", length: 10 mm)'],

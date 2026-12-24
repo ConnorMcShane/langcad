@@ -108,7 +108,7 @@ export function oneEach(seats: readonly Seat[]): Seat[] {
 /** The size that belongs in a hole: the largest thread that goes in, or the bearing whose outside is nearest. */
 export function sizeFor(part: StandardPartDraft['part'], diameter: number): string | undefined {
   if (part === 'bearing') {
-    const near = Object.entries(BALL_BEARINGS).sort(([, a], [, b]) => Math.abs(a.outside - diameter) - Math.abs(b.outside - diameter))[0];
+    const near = standardSizes('bearing').map((k) => [k, BALL_BEARINGS[k]!] as const).sort(([, a], [, b]) => Math.abs(a.outside - diameter) - Math.abs(b.outside - diameter))[0];
     return near && Math.abs(near[1].outside - diameter) <= 1 ? near[0] : undefined;
   }
   if (part === 'insert') {

@@ -18,6 +18,7 @@
 // all three sizes of one insert.
 // Confirm the values against the purchased standard before a safety-critical use.
 
+import { MORE_MOTORS } from './motors';
 import { PART_LIBRARY } from './part-library';
 
 export type ScrewHead = 'socket' | 'hex' | 'countersunk';
@@ -82,6 +83,20 @@ export const BALL_BEARINGS: Readonly<Record<string, BallBearing>> = {
   '6001': ball(12, 28, 8),
   '6200': ball(10, 30, 9),
   '6201': ball(12, 32, 10),
+  // Read on 2026-12-24 from the table of igus (igus.co.uk/ball-bearings/wiki/ball-bearing-dimension-table). The 685 is left out: there it is 3 wide,
+  // the open kind, and the shielded kind that shops sell is wider.
+  '633': ball(3, 13, 5), '684': ball(4, 9, 4), '694': ball(4, 11, 4), '604': ball(4, 12, 4), '634': ball(4, 16, 5), '695': ball(5, 13, 4),
+  '605': ball(5, 14, 5), '635': ball(5, 19, 6), '686': ball(6, 13, 5), '696': ball(6, 15, 5), '606': ball(6, 17, 6), '636': ball(6, 22, 7),
+  '687': ball(7, 14, 5), '697': ball(7, 17, 5), '607': ball(7, 19, 6), '627': ball(7, 22, 7), '698': ball(8, 19, 6), '628': ball(8, 24, 8),
+  '689': ball(9, 17, 5), '699': ball(9, 20, 6), '609': ball(9, 24, 7), '629': ball(9, 26, 8), '6800': ball(10, 19, 5), '6900': ball(10, 22, 6),
+  '6300': ball(10, 35, 11), '6701': ball(12, 18, 4), '6801': ball(12, 21, 5), '6901': ball(12, 24, 6), '6301': ball(12, 37, 12),
+  '6702': ball(15, 21, 4), '6802': ball(15, 24, 5), '6902': ball(15, 28, 7), '6002': ball(15, 32, 9), '6202': ball(15, 35, 11),
+  '6302': ball(15, 42, 13), '6703': ball(17, 23, 4), '6803': ball(17, 26, 5), '6903': ball(17, 30, 7), '6003': ball(17, 35, 10),
+  '6203': ball(17, 40, 12), '6303': ball(17, 47, 14), '6704': ball(20, 27, 4), '6804': ball(20, 32, 7), '6904': ball(20, 37, 9),
+  '6004': ball(20, 42, 12), '6204': ball(20, 47, 14), '6705': ball(25, 32, 4), '6805': ball(25, 37, 7), '6905': ball(25, 42, 9),
+  '6005': ball(25, 47, 12), '6205': ball(25, 52, 15), '6706': ball(30, 37, 4), '6806': ball(30, 42, 7), '6906': ball(30, 47, 9),
+  '6006': ball(30, 55, 13), '6206': ball(30, 62, 16), '6707': ball(35, 44, 5), '6807': ball(35, 47, 7), '6907': ball(35, 55, 10),
+  '6708': ball(40, 50, 6), '6808': ball(40, 52, 7), '6908': ball(40, 62, 12), '6810': ball(50, 65, 7),
 };
 
 export interface Motor {
@@ -146,6 +161,7 @@ export const MOTORS: Readonly<Record<string, Motor>> = {
     // Its screws cut their own thread.
     mount: { shaft: 'away', box: [23.2, 12.8], at: [5.5, 0], screws: 1.6 },
   },
+  ...MORE_MOTORS,
 };
 
 export interface ThreadedInsert {
@@ -166,6 +182,9 @@ export const THREADED_INSERTS: Readonly<Record<string, ThreadedInsert>> = {
 /** How much deeper than the insert its hole is, for the plastic that it pushes down, and the least wall round it (mm). */
 export const INSERT_ROOM = { below: 1, wall: 1.6 } as const;
 
+/** The bearings whose sizes are in the language reference. The others are found with the search. */
+export const TAUGHT_BEARINGS: readonly string[] = ['608', '623', '624', '625', '626', '688', '6000', '6001', '6200', '6201'];
+
 /** The motors whose sizes are in the language reference. The others are found with the search. */
 export const TAUGHT_MOTORS = ['NEMA17', 'NEMA23', '28BYJ-48', 'SG90'] as const;
 
@@ -177,7 +196,9 @@ export function motorNamed(size: string): string | undefined {
 
 /** The sizes there are of a kind of part. */
 export function standardSizes(part: StandardPartKind): readonly string[] {
-  return Object.keys(part === 'part' ? PART_LIBRARY : part === 'bearing' ? BALL_BEARINGS : part === 'motor' ? MOTORS : part === 'insert' ? THREADED_INSERTS : METRIC_SETS);
+  // The common ones first: names that are numbers would come in the order of their number.
+  if (part === 'bearing') return [...TAUGHT_BEARINGS, ...Object.keys(BALL_BEARINGS).filter((k) => !TAUGHT_BEARINGS.includes(k))];
+  return Object.keys(part === 'part' ? PART_LIBRARY : part === 'motor' ? MOTORS : part === 'insert' ? THREADED_INSERTS : METRIC_SETS);
 }
 
 const STANDARD = { socket: 'ISO 4762', hex: 'ISO 4017', countersunk: 'ISO 10642' } as const;

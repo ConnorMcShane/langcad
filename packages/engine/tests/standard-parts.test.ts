@@ -1,5 +1,6 @@
 // Screws, nuts, washers and bearings on the real kernel: their sizes, their places, the parts list, and how the checks treat them.
-import { BALL_BEARINGS, METRIC_SETS, MOTORS } from '@cad/document';
+// The sizes of the bearings and the motors are in standard-parts-sizes.test.ts.
+import { METRIC_SETS } from '@cad/document';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildProgram, formatReport, RECIPES, type Built } from '../src/index';
 import { createHeadlessEngine, type HeadlessEngine } from '../src/headless';
@@ -34,13 +35,6 @@ flat = washer("${size}", at: (200, 0, 0))
     expect(size3('flush')).toEqual([s.countersunk.across, s.countersunk.across, 30]);
     expect(size3('nuts').slice(1)).toEqual([s.nut.across, s.nut.high]);
     expect(size3('flat')).toEqual([s.washer.across, s.washer.across, s.washer.high]);
-  });
-
-  it('every bearing has its size', async () => {
-    const all = Object.entries(BALL_BEARINGS);
-    const b = await buildProgram(engine, `model("A")\n${all.map(([k], i) => `b${i} = bearing("${k}", at: (${i * 50}, 0, 0))`).join('\n')}\n`);
-    expect(codes(b)).toEqual([]);
-    all.forEach(([, s], i) => expect(box(b, `b${i}`)).toEqual([[i * 50 - s.outside / 2, -s.outside / 2, 0], [i * 50 + s.outside / 2, s.outside / 2, s.width]]));
   });
 
   it('stands out of its face the way it faces', async () => {
@@ -81,18 +75,6 @@ ${more}`;
     expect(codes(tapped)).toEqual([]);
     const solid = await buildProgram(engine, plates('low_holes = hole(spots, diameter: 5.5 mm, through: true, body: low)'));
     expect(solid.report.diagnostics).toMatchObject([{ code: 'PARTS_OVERLAP', hint: expect.stringContaining('cut one of 5.5 mm') }]);
-  });
-
-  it('every motor is one solid of its size, and turns with turn:', async () => {
-    const b = await buildProgram(engine, `model("A")\n${Object.keys(MOTORS).map((k, i) => `m${i} = motor("${k}", at: (${i * 100}, 0, 0))`).join('\n')}\nlong = motor("NEMA17", length: 48 mm, at: (0, 100, 0), facing: X)\nturned = motor("SG90", at: (100, 100, 0), turn: 90 deg)\n`);
-    expect(codes(b)).toEqual([]);
-    expect(b.report.bodies.every((x) => x.solids === 1)).toBe(true);
-    expect(box(b, 'm0')).toEqual([[-21.15, -21.15, -38], [21.15, 21.15, 24]]);
-    expect(box(b, 'm1')).toEqual([[71.8, -28.2, -56], [128.2, 28.2, 21]]);
-    expect(box(b, 'm2')).toEqual([[179, -25, -19], [221, 6, 10]]);
-    expect(box(b, 'm3')).toEqual([[289.5, -6.2, -15.6], [321.5, 6.2, 11.1]]);
-    expect(box(b, 'long')).toEqual([[-48, 78.85, -21.15], [24, 121.15, 21.15]]);
-    expect(box(b, 'turned')).toEqual([[93.8, 89.5, -15.6], [106.2, 121.5, 11.1]]);
   });
 
   it('a motor on its plate: it fits, its wheel turns, and what is forgotten is said', async () => {
