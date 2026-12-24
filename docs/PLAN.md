@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 19:20
+Updated: 2026-12-24 20:50
 
 ## Decisions
 
@@ -23,8 +23,14 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | Step | Item | Status | What you get |
 |---|---|---|---|
-| Ambitious designs | Hard benchmark tasks | building | A geared car that steers, a drone and a robot arm, tried by Haiku and Opus |
-| Ambitious designs | More parts to buy | planned | Brushless motors, propellers, standoffs and batteries, as far as the trials show they are missed |
+| Ambitious designs | Hard benchmark tasks | live | A geared car that steers, a drone, a robot arm and one held-out machine, marked by code. Haiku and Opus both got full marks on the three open ones; on the held-out one Haiku got 88% and Opus 77% |
+| Ambitious designs | A library of parts to buy that can be searched | planned | Asked by the user. One place for all bought parts, each with its size, screw holes, the opening it needs in a panel and where the sizes come from. You search it in the Insert window, and the assistant searches it too, so its instructions stay short |
+| Ambitious designs | Electronics: controls and lights | planned | Asked by the user. Push buttons, switches, keyboard-style switches, knobs on potentiometers and rotary encoders, sliding faders, LEDs and LED strip |
+| Ambitious designs | Electronics: boards and screens | planned | Asked by the user. Raspberry Pi, Arduino, ESP32, and common small screens, with their mounting holes and the openings for their plugs |
+| Ambitious designs | Electronics: sound | planned | Microphones, small speakers, headphone and audio sockets |
+| Ambitious designs | Two trial designs: a smart home console and a small synth | planned | What the user wants to build. The library is good enough when the assistant can design a case for each in which every part fits |
+| Ambitious designs | Lamp parts | planned | Asked by the user. Bulbs, bulb holders and ready-made cables with a 3-pin plug, as bought parts that a printed lamp is made to fit |
+| Ambitious designs | Parts for drones and robots | planned | Brushless motors, propellers, standoffs and batteries |
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
 | Room to work | The assistant in its own window | planned | Move it to a second screen, and the 3D view gets the space |
 | Room to work | A calmer toolbar | planned | The tools you use most, and the rest one click away |
@@ -68,6 +74,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 20:50 | Four machines in the benchmark, on trial (ADR-031), tried by Haiku and Opus. Large assemblies build faster: 44% less time over 21 designs, with the same results. Assemblies by hand is finished, and its items moved to the features |
 | 2026-12-24 19:20 | The Gears button: gears, racks, belts and worms by hand (ADR-030). Click the shaft, give the teeth, and the window says how far apart the shafts are. A gear can also be added to one that is there |
 | 2026-12-24 19:05 | Brass inserts for printed parts (language 1.13, ADR-029), by hand and for the assistant: hole, insert and a bolt to match, all in the parts list and the assembly guide. The intended overlap is no longer called a collision, and holes that are missing, too tight, too wide, too shallow or too near an edge are |
 | 2026-12-24 18:50 | The Joint button: a part turns, slides or moves along with another one after two clicks, and joints can be changed and removed. Brass inserts added to the plan, as the user asked |
