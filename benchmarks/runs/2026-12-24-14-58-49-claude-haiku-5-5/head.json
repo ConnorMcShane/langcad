@@ -1,0 +1,108 @@
+{
+ "schema": 1,
+ "id": "2026-12-24-14-58-49-claude-haiku-5-5",
+ "startedAt": "2026-12-24T14:58:49.194Z",
+ "finishedAt": "2026-12-24T15:01:53.433Z",
+ "note": "Box and car again: inline sketches are put right, the recipe draws the lid in place",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.8",
+  "guide": "147ba6c629e4",
+  "app": "0.1.0",
+  "commit": "22810bf",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.90625,
+  "byCategory": {
+   "everyday": {
+    "score": 0.90625,
+    "taken": 2,
+    "total": 2,
+    "passed": 1,
+    "completed": 2
+   }
+  },
+  "open": {
+   "score": 0.90625,
+   "taken": 2,
+   "total": 2,
+   "passed": 1,
+   "completed": 2
+  },
+  "heldOut": null,
+  "all": {
+   "score": 0.90625,
+   "taken": 2,
+   "total": 2,
+   "passed": 1,
+   "completed": 2
+  },
+  "ms": 181426,
+  "usage": {
+   "input": 315870,
+   "cached": 218312,
+   "output": 38498
+  },
+  "failures": {
+   "shape": 1,
+   "falseClaim": 1
+  },
+  "errors": {}
+ },
+ "tasks": [
+  {
+   "taskId": "everyday-1-screw-box",
+   "title": "A box for screws with a lid on a hinge",
+   "category": "everyday",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "82e6e4d289ea",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 110941,
+   "builds": 4,
+   "failures": [],
+   "picture": "everyday-1-screw-box.png"
+  },
+  {
+   "taskId": "everyday-2-toy-car",
+   "title": "A toy car with wheels that turn",
+   "category": "everyday",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "be101140e663",
+   "status": "partial",
+   "score": 0.8125,
+   "completed": true,
+   "ms": 70485,
+   "builds": 3,
+   "failures": [
+    "shape",
+    "falseClaim"
+   ],
+   "picture": "everyday-2-toy-car.png"
+  }
+ ]
+}

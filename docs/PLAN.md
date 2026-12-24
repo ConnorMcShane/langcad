@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 13:21
+Updated: 2026-12-24 15:02
 
 ## Decisions
 
@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 15:02 | A gear slides a rack, and either can be dragged (language 1.8). Everyday requests as tests, on trial, and 'right first time' on the Benchmarks page. Haiku on the five requests: 70%, 2 of 5 by the present checks (68%, 1 of 5 as stored, before a check that was too strict was mended). It drew parts well and left out the joints. The build now asks about a part on a pin that no joint speaks of, and gives the line to add: 77%, 2 of 5, and the car went from 38% to 81%. Then a sketch written inside an extrude gets its own line, and the recipe of a box draws the lid in its place: the box went from 55% to 100%, asked once. One try each, so chance plays a part. Also: a click on the 3D view takes the keys away from the program and the chat, 118 test files have clear names, and the working method and the README are up to date |
 | 2026-12-24 14:13 | Drag a part in the 3D view and it moves on its hinge or slide. Drawings save as SVG. Four benchmark tasks for assemblies, on trial: Haiku 97% on its first try. Haiku on the 21 tasks with language 1.7: 91%, 16 of 21 (was 98%, 18 of 21). Two of the misses were tried twice more: the held-out one was fully right both times, and the hook failed only a check that measured wrongly. That check is mended, and the stored runs were marked again. One try for each task says little. Also mended: a block drawn on a plane at a height had no front or back, and a drawer could not slide along -Y |
 | 2026-12-24 13:50 | Drawings with sizes: the Drawing button on the part bar gives one A4 sheet for each part, with three views, one from the corner, holes, radii and distances, to print or save as a PDF. Parts can be placed by how they fit (this bore on that axle), fits are words (tight, sliding, loose), and one part can be used many times as copies. When a program has several parts and none of them moves, the build now reminds the assistant to add the joints. Helper planes no longer clutter the view of an assembly |
 | 2026-12-24 13:21 | The assembly guide: the Guide button at the foot of the 3D view gives a picture for each step, with the new parts in colour and numbered, the way they go in, what to buy and make, and what must move at the end. To print, save as a PDF, or keep as one file. Each part of an assembly has its own colour in the 3D view, and Fit takes in parts that are drawn apart |
@@ -308,7 +309,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Ready-made shape `arch` | live | R8 | Flat at one end and round at the other, for ears and lugs, without arcs. |
 | Right first time as a score of its own | live | R8 | The share of tasks that pass with the first version a model builds, on the Benchmarks page beside the final score. It shows whether the language is easy, not how well a model repairs. Haiku: 10 to 13 of 21 |
 | One guide for every model | live | R10 | The same short guide for all, with details on request |
-| Everyday requests as tests | planned | R10 | Short requests as people write them, such as a phone holder for a bike. The benchmark missed the look-up fault, because its tasks are precise |
+| Everyday requests as tests | built | R10 | On trial, so they count in no score yet (ADR-026): a box for screws, a toy car, a gearbox, a phone holder for a bike, and one held-out task. Marked by code on whether the thing works. Still open: Haiku puts collars on the axles of the car, so that its wheels cannot be put on. The build says so, and Haiku leaves it |
 | New model check in one command | planned | R10 | A newly released model gets the same tasks and appears on the Benchmarks page, without changes to the language |
 | Claude models in the app tried with a real key | planned | R10 | You add the key yourself. Until then Haiku and Opus design through Claude Code |
 | Several tries for each task | planned | R9 | Low priority: matters mostly for local models |
