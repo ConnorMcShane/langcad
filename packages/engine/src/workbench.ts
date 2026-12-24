@@ -300,7 +300,7 @@ export class CadWorkbench {
     this.misses = 0;
     this.pictures.clear();
     const { source, renamed } = nameRepeats(written);
-    const names = renamed.map((r) => `The name '${r.from}' was given twice, so that step is now called ${r.to}. The body is still '${r.from}'. `).join('');
+    const names = renamed.map((r) => `The name '${r.from}' was given twice, so that step is now called ${r.to}. ${r.param ? `'${r.from}' is the param` : `The body is still '${r.from}'`}. `).join('');
     this.source = source;
     this.changed = true;
     this.built = null;

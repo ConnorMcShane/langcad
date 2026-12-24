@@ -6,6 +6,8 @@ const CHANGES = new Set(['fillet', 'chamfer', 'shell', 'hole', 'thread', 'draft'
 export interface Renamed {
   readonly from: string;
   readonly to: string;
+  /** The name belongs to a param, so it is not the name of a body. */
+  readonly param: boolean;
 }
 
 /**
@@ -20,6 +22,7 @@ export function nameRepeats(source: string): { source: string; renamed: Renamed[
   /** For each name, every name it is made from, also by way of other steps. */
   const madeFrom = new Map<string, Set<string>>();
   const seen = new Set<string>();
+  const params = new Set(statements.flatMap((s) => (s.kind === 'param' && s.name ? [s.name.name] : [])));
   const edits: (Renamed & { start: number; end: number })[] = [];
   for (const s of statements) {
     if (!s.name) continue;
@@ -30,14 +33,14 @@ export function nameRepeats(source: string): { source: string; renamed: Renamed[
       while (taken.has(`${name}_${k}`)) k++;
       const to = `${name}_${k}`;
       taken.add(to);
-      edits.push({ from: name, to, start: s.name.span.start, end: s.name.span.end });
+      edits.push({ from: name, to, param: params.has(name), start: s.name.span.start, end: s.name.span.end });
     }
     seen.add(name);
     madeFrom.set(name, new Set([...(madeFrom.get(name) ?? []), ...from]));
   }
   let next = source;
   for (const e of [...edits].reverse()) next = next.slice(0, e.start) + quoteName(e.to) + next.slice(e.end);
-  return { source: next, renamed: edits.map(({ from, to }) => ({ from, to })) };
+  return { source: next, renamed: edits.map(({ from, to, param }) => ({ from, to, param })) };
 }
 
 function changesBody(s: Statement): boolean {

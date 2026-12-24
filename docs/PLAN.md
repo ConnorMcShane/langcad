@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 07:00
+Updated: 2026-12-24 07:45
 
 ## Decisions
 
@@ -41,6 +41,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 07:45 | Qwen4 35B without the recipes, on four weak parts, one try each: wall bracket 100%, valve body 60%, rope wheel 48%, fork bracket 27%. With them: 42% and 32%, 60% twice, 43% and 52%, 0% twice. So the recipes are not the main cause of the lower score: the valve body is the same, and the fork is still far below its earlier 82%. The bracket and fork gains can also come from two fixes made between the runs |
 | 2026-12-24 06:45 | A second whole run of Qwen4 35B: 68%, after 69%. So the drop from 84% is real. It comes from three parts: the fork bracket (82% to 0%), the valve body (100% to 60%) and the held-out pipe clamp (100% to 11%). On the fork it now looks up recipes first and then draws it the wrong way round. To find out next: do the recipes help or harm a small model |
 | 2026-12-24 06:40 | A cut with some of its shapes beside the part gives a warning that names them; before, a hole could be missing without a word. When a model goes back from a clean part to an earlier version with a finding, the clean part is kept |
 | 2026-12-24 05:40 | Fixed: saving a model of a thousand steps took more than 30 seconds, and now takes about one. Found by a storage test that had failed since the rebuild of 2026-12-23 and was not noticed. Recovery of a damaged autosave was right; its test looked for the old file format |
@@ -286,7 +287,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Cuts all the way through go both ways | live | R8 | From a plane in the middle of a part. Also in the Extrude panel. A cut that misses the part is an error |
 | Edits that fit are made, also when one does not | live | R8 | Before, one wrong line refused the whole group |
 | Assistant may not say "done" after a refused change | planned | R8 | Seen in the benchmark: the change was refused and the model still reported success |
-| Find out if recipes help a small model | planned | R8 | The same tasks with and without them. Qwen4 fell from 84% to 68% after they came in, together with other changes |
+| Find out why Qwen4 fell from 84% to 68% | building | R8 | The recipes are not the main cause (tested on four parts). Next: the guide of language 1.2 against the one of 1.3, several tries for each part |
 | Several tries for each task | planned | R8 | One try depends much on luck with a local model. Three tries and the middle score would show if a change helps |
 | Harder benchmark tasks | building | R8 | Nine on trial, with their first scores. To decide: which of them count from the next version of the benchmark |
 | CAD tools in Claude Code | live | R8 | Make parts with your own Claude plan; they appear in the open app |

@@ -45,7 +45,8 @@ describe('a name that is set again', () => {
     expect(twice(`${TAB}tab = extrude(tab_s, distance: 8 mm, join: disc)`).renamed).toEqual([]);
     expect(twice(`${DISC}disc = extrude(d, distance: 8 mm)`).renamed).toEqual([]);
     expect(twice(`${DISC}disc = move(disc, by: (30 mm, 0, 0), copy: true)`).renamed).toEqual([]);
-    expect(twice(`${DISC}e = sketch(on: XY) { c = circle(center: (30, 0), diameter: 9) }\npin = extrude(e, distance: 5 mm)\ndisc = union(disc, pin, keep: true)`).renamed).toEqual([{ from: 'disc', to: 'disc_2' }]);
+    expect(twice(`${DISC}e = sketch(on: XY) { c = circle(center: (30, 0), diameter: 9) }\npin = extrude(e, distance: 5 mm)\ndisc = union(disc, pin, keep: true)`).renamed).toEqual([{ from: 'disc', to: 'disc_2', param: false }]);
+    expect(twice(`param soft = 1 mm\n${DISC}soft = chamfer(edges(disc.top), distance: soft)`).renamed).toEqual([{ from: 'soft', to: 'soft_2', param: true }]);
     expect(twice(TAB).source).toBe(`model("A")\n${TAB}\n`);
   });
 });
