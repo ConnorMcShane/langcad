@@ -22,19 +22,24 @@ The library holds things people buy and design round (ADR-032). This page is its
 | 6 | More Raspberry Pi, Arduino, ESP32 and Teensy boards and four Raspberry Pi cameras; batteries, holders for 18650 cells, a power socket; fans and blowers from 20 to 120 mm; linear bearings, their blocks, a rod support and couplings | 11 boards, 4 cameras, 10 for power, 13 for cooling, 13 for motion |
 | 7 | Hardware: standoffs and spacers for M2.5 and M3, magnets, the nut of a T8 lead screw, small linear actuators; a phone keypad, the Seeed XIAO, and boards for encoders and keys | 29 for hardware, 5 for motion, 6 boards and controls |
 | 8 | Linear rails MGN7 to MGN15 with their carriages, aluminium profile 20 x 20, USB-C sockets for a panel, LED bulbs, coin cells, a D cell, a heat sink. The search is three times as quick | 19 for motion, 5 profiles, 2 sockets, 5 bulbs, 5 cells, 1 heat sink |
+| 9 | Brushless motors for drones, from the drawings of T-Motor; STM32 Nucleo-64 and Nucleo-32, two SparkFun boards, a Waveshare screen | 6 motors, 4 boards, 1 screen |
+
+## How many there are
+
+After batch 9: 375 parts. Motion 56, sensors 45, power 42, controls 41, boards 37, hardware 35, lights 23, motor drivers 23, add-on boards 19, sound 16, screens 15, cooling 14, connectors 9. Motors, ball bearings, screws, nuts, washers and inserts are counted apart: they have tables of their own.
 
 ## Next, in order
 
 1. (done) Adafruit breakouts.
 2. (done) Adafruit screens, lights and small controller boards.
 3. (done) For the smart home console and the small synth, and the holder of a lamp cord set.
-4. (done, but for the ones under Left out) Raspberry Pi, Arduino, ESP32, Teensy. Still to do: STM32, SparkFun, Waveshare.
+4. (done, but for the ones under Left out) Raspberry Pi, Arduino, ESP32, Teensy. Still to do: more of SparkFun and Waveshare, Nucleo-144.
 5. (done) Pololu drivers, regulators, brackets and wheels.
 6. (cells and USB-C sockets done) The C cell, holders for coin cells, ready mains adapters.
 7. (begun) Larger heat sinks.
 8. (begun) More keypads and knobs.
 9. (begun) Springs, hinges, flanged bearing blocks, profile 20 x 40 and 30 x 30, propellers, longer standoffs and M2.5 ones.
-10. (bulbs done) Brushless motors.
+10. (done) Bulbs and brushless motors. Smaller motors, 1103 to 2207, when a drawing is found.
 
 ## Left out, and why
 
@@ -42,7 +47,9 @@ The library holds things people buy and design round (ADR-032). This page is its
 |---|---|
 | MG996R servo | no drawing found that gives its holes |
 | 685 bearing | its width differs between the open and the shielded one |
-| Small brushless motors | shops disagree, and no drawing of a maker was found yet |
+| Small brushless motors, 1103 to 2207 | shops disagree, and no drawing of a maker was found yet; 2212 to 3115 are in |
+| Other Waveshare screens (1.28, 1.69, 2.4 and 7 inch, e-paper) | their pages did not load, or the drawing is in an archive, which needs the user's yes |
+| Propellers | shops give different thicknesses for the same hub |
 | Small screens of no known make (GY-, KY- and the like) | makers differ and none publishes a drawing; the Adafruit ones are in instead |
 | OLED 1.12 inch, 1.5 inch and the 0.96 inch colour one | no drawing that shows both the holes and the picture |
 | Microswitch with a roller (Pololu 1404) | the drawing does not say how high its roller stands |
