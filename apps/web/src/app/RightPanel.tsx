@@ -1,5 +1,7 @@
 import { useRef, type KeyboardEvent } from 'react';
-import { AssistantPanel } from '../assistant/ui/AssistantPanel';
+import { useStore } from 'zustand';
+import { AssistantTab } from '../assistant/ui/AssistantWindow';
+import { assistantWindowStore, openAssistantWindow } from '../assistant/ui/assistant-window';
 import { PropertiesPanel } from '../features/properties/PropertiesPanel';
 import { appCommands } from '../commands/app-commands';
 import { commandById } from '../commands/commands';
@@ -16,6 +18,7 @@ const TABS: { id: RightTab; label: string }[] = [
 export function RightPanel() {
   const { width, collapsed, tab } = useWorkspace((s) => s.rightPanel);
   const tabRefs = useRef(new Map<RightTab, HTMLButtonElement>());
+  const away = useStore(assistantWindowStore, (s) => s.win !== null);
   const toggle = commandById(appCommands, 'panel.right');
 
   if (collapsed) {
@@ -72,9 +75,16 @@ export function RightPanel() {
             );
           })}
         </div>
-        <ToolButton label="Hide assistant and properties" shortcut={toggle.shortcut} onActivate={() => toggle.run()} tipSide="below">
-          <Icon name="panel-right" />
-        </ToolButton>
+        <span className="panel-header-end">
+          {tab === 'assistant' && !away ? (
+            <ToolButton label="Open the assistant in its own window" onActivate={openAssistantWindow} tipSide="below" testId="assistant-window-open">
+              <Icon name="own-window" />
+            </ToolButton>
+          ) : null}
+          <ToolButton label="Hide assistant and properties" shortcut={toggle.shortcut} onActivate={() => toggle.run()} tipSide="below">
+            <Icon name="panel-right" />
+          </ToolButton>
+        </span>
       </header>
 
       <div
@@ -84,7 +94,7 @@ export function RightPanel() {
         aria-labelledby={`tab-${tab}`}
         tabIndex={0}
       >
-        {tab === 'assistant' ? <AssistantPanel /> : <PropertiesPanel />}
+        {tab === 'assistant' ? <AssistantTab /> : <PropertiesPanel />}
       </div>
     </aside>
   );

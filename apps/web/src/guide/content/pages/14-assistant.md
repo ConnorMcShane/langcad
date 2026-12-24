@@ -16,6 +16,10 @@ Under the reply is a list of the sizes that were not in your message. Correct on
 
 Press Enter to send, Shift+Enter for a new line, and Escape to stop a reply.
 
+**In its own window**
+
+The button beside the Assistant tab opens the assistant in a window of its own. Move it to a second screen, and the 3D view gets the whole width. The conversation goes on as it was. Close the window, or choose **Bring it back here** in the side panel, and it is back in its place.
+
 **Good requests**
 
 - Give the sizes that matter, and say what the part is for: *A wall hook, 60 x 30 mm plate, two holes for M4 screws, arm 35 mm long.*

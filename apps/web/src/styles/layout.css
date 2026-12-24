@@ -195,6 +195,11 @@ select {
   color: var(--text-2);
 }
 
+.panel-header-end {
+  display: flex;
+  flex: none;
+}
+
 .panel-header-tabs {
   padding: 0 4px 0 6px;
 }

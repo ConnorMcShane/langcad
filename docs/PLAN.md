@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 22:04
+Updated: 2026-12-24 22:26
 
 ## Decisions
 
@@ -27,14 +27,14 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Ambitious designs | A library of parts to buy that can be searched | live | Asked by the user. The first 15 parts, each with its size, screw holes, the opening it needs in a panel and the page its sizes come from. You search it in the Insert window, and the assistant searches it with a tool, so its instructions stay short |
 | Ambitious designs | Designing for 3D printing | live | Asked by the user. A rule book for fits, holes, walls, overhangs, strength, the print plate, inserts and clips, for you in the user guide and for the assistant. The build warns when a pin has no play in its hole, and says which way up each part prints best. The print check says by how much to turn a part that is too long for the plate |
 | Ambitious designs | Your own parts in the library | live | Asked by the user. Draw a part, or give the assistant a photo and a few measured sizes, then save it to your library. The app finds its screw holes and the opening it needs. You and the assistant can use it in every project |
-| Ambitious designs | Electronics: controls and lights | building | Asked by the user. In: potentiometer, rotary encoder, five faders, keyboard-style switch, 5 mm LED. Still to come: push buttons, toggle and rocker switches, knobs, LED strip |
-| Ambitious designs | Electronics: boards and screens | building | Asked by the user. In: Raspberry Pi 4, 5 and Pico, Arduino Uno, both official Raspberry Pi touch screens, 74 small Adafruit boards (sensors, motor drivers, power, sound) and 6 boards that go on a Raspberry Pi. Still to come: ESP32, Arduino Nano, small screens |
+| Ambitious designs | Electronics: controls and lights | building | Asked by the user. In: potentiometer, rotary encoder, five faders, keyboard-style switch, toggle, rocker and lever switches, LED rings, sticks and number displays. Still to come: push buttons, arcade buttons, knobs |
+| Ambitious designs | Electronics: boards and screens | building | Asked by the user. In: Raspberry Pi 4, 5 and Pico, Arduino Uno, ESP32 boards by Adafruit, 14 screens from 0.9 to 7 inch, and over 80 small boards. Still to come: Arduino Nano, plain ESP32 boards |
 | Ambitious designs | Electronics: sound | building | In: a microphone and small amplifiers. Still to come: speakers, headphone and audio sockets |
 | Ambitious designs | Two trial designs: a smart home console and a small synth | planned | What the user wants to build. The library is good enough when the assistant can design a case for each in which every part fits |
 | Ambitious designs | Lamp parts | planned | Asked by the user. Bulbs, bulb holders and ready-made cables with a 3-pin plug, as bought parts that a printed lamp is made to fit |
-| Ambitious designs | Parts for drones and robots | building | In: 27 motors and servos and about 70 ball bearings. Still to come: brushless motors, propellers, standoffs, wheels and batteries |
+| Ambitious designs | Parts for drones and robots | building | In: 27 motors and servos, about 70 ball bearings, motor brackets, hubs, wheels, ball casters, motor drivers and battery holders. Still to come: brushless motors, propellers and standoffs |
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
-| Room to work | The assistant in its own window | planned | Move it to a second screen, and the 3D view gets the space |
+| Room to work | The assistant in its own window | live | The button beside the Assistant tab. Move it to a second screen, and the 3D view gets the space |
 | Room to work | A calmer toolbar | planned | The tools you use most, and the rest one click away |
 | Look and weight | Colour and material of each part | planned | Seen in the 3D view, in pictures and in 3MF files |
 | Look and weight | Weight | planned | From the material and the volume, in the parts list |
@@ -76,6 +76,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 22:26 | The assistant can go into a window of its own, for a second screen. The library has 200 parts: screens, lights and controller boards by Adafruit; motor drivers, power, brackets, wheels, switches and battery holders by Pololu |
 | 2026-12-24 22:04 | The first batches of the bigger parts library (ADR-035): 23 more motors, about 60 more bearings, 80 small boards, and a search that knows groups |
 | 2026-12-24 21:37 | Your own parts in the library (language 1.15, ADR-034): save a drawn part, and find it under Insert and through the assistant, with its opening and screw holes |
 | 2026-12-24 21:25 | Designing for 3D printing (ADR-033): a rule book in the user guide that the assistant reads too, a warning for parts without play, the best way up for each part, and turning a long part on the plate |

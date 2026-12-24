@@ -39,6 +39,7 @@ export type IconName =
   | 'logo'
   | 'panel-left'
   | 'panel-right'
+  | 'own-window'
   | 'sun'
   | 'moon'
   | 'fit'
@@ -431,6 +432,13 @@ const PATHS: Record<IconName, ReactElement> = {
     <>
       <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
       <path d="M10 2.5v11" />
+    </>
+  ),
+  // A panel that goes out into a window of its own.
+  'own-window': (
+    <>
+      <path d="M7 3H2.5v10.5H13V9" />
+      <path d="M9.5 2.5h4v4M13.2 2.8L7.5 8.5" style={ACCENT} />
     </>
   ),
   sun: (
