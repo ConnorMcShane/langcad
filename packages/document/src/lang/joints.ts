@@ -1,0 +1,24 @@
+// How the bodies of a program move together, as its joints say it. A joint makes no shape: every body is drawn where it is at rest,
+// and the joint says what it may do from there.
+
+import type { AxisRef, Id } from '../schema/types';
+import type { SourceSpan } from './syntax';
+
+/** What a body turns about or slides along: a reference, moved to a place when one is given, or the middle of a gear. */
+export type JointAxis =
+  | { readonly kind: 'ref'; readonly ref: AxisRef; readonly body?: Id; readonly at?: readonly [number, number, number] }
+  | { readonly kind: 'gear'; readonly sketchId: Id; readonly pointId: Id };
+
+interface Base {
+  readonly id: Id;
+  readonly span: SourceSpan;
+  /** The body that moves. */
+  readonly body: Id;
+}
+
+/** Angles in radians, lengths in mm. */
+export type Joint =
+  | (Base & { readonly kind: 'hinge' | 'slider'; readonly on?: Id; readonly axis: JointAxis; readonly from: number; readonly to: number })
+  /** `body` is the second gear: it turns by -ratio times the turn of `by`. */
+  | (Base & { readonly kind: 'gears'; readonly by: Id; readonly ratio: number; readonly axis: JointAxis; readonly byAxis: JointAxis })
+  | (Base & { readonly kind: 'fixed'; readonly on: Id });

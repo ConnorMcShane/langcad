@@ -16,7 +16,7 @@ export interface ArgSpec {
 
 export interface OpSpec {
   readonly name: string;
-  readonly group: 'sketch' | 'shape' | 'constraint' | 'create' | 'modify' | 'repeat' | 'body' | 'reference' | 'select' | 'other';
+  readonly group: 'sketch' | 'shape' | 'constraint' | 'create' | 'modify' | 'repeat' | 'body' | 'reference' | 'select' | 'joint' | 'other';
   readonly doc: string;
   readonly args: readonly ArgSpec[];
   readonly example?: string;
@@ -157,6 +157,10 @@ export const OPS: readonly OpSpec[] = [
   { name: 'vertex', group: 'select', doc: 'A corner by its full name.', args: [a('key', '"name"', 'the name', '!p'), a('of', 'step', 'the step that made it')] },
 
   // ---- the model itself
+  { name: 'hinge', group: 'joint', doc: 'The body turns about an axis. It is drawn in its place at 0 deg. The build turns it all the way and says what it runs into.', args: [a('body', 'body', 'the part that turns', '!p'), a('on', 'body', 'the part that holds it; without it, it is held by the ground'), a('axis', 'X | Y | Z | round face | edge | sketch.line', 'what it turns about. Positive angles go anticlockwise when the axis points at you', '!'), a('at', '(x, y, z)', 'a place on the axis, with axis X, Y or Z'), a('from', 'angle', 'how far it goes back (default 0 deg)'), a('to', 'angle', 'how far it opens (default 360 deg: all the way round)')], example: 'lid_hinge = hinge(lid, on: base, axis: X, at: (0, 30, 20), to: 110 deg)' },
+  { name: 'slider', group: 'joint', doc: 'The body slides along a line. It is drawn in its place at 0.', args: [a('body', 'body', 'the part that slides', '!p'), a('on', 'body', 'the part that holds it'), a('along', 'X | Y | Z | edge | sketch.line', 'the direction', '!'), a('from', 'length', 'how far it goes back (default 0)'), a('to', 'length', 'how far it goes', '!')], example: 'drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)' },
+  { name: 'gears', group: 'joint', doc: 'Two gears that drive each other, each about its own middle. Both are extrudes of a sketch with a gear, and the ratio follows from the teeth.', args: [a('first', 'body', 'the gear that is turned', '!p'), a('second', 'body', 'the gear it drives', '!p')], example: 'drive = gears(pinion, wheel)' },
+  { name: 'attach', group: 'joint', doc: 'The body moves along with another one, such as a knob on a shaft. A body without a joint stands still.', args: [a('body', 'body', 'the part', '!p'), a('to', 'body', 'the part it is fixed to', '!')], example: 'knob_fit = attach(knob, to: shaft)' },
   { name: 'model', group: 'other', doc: 'Names the model. The first line.', args: [a('name', '"text"', 'the name', '!p'), a('units', 'mm | cm | in', 'units the app shows (default mm)')] },
   { name: 'show', group: 'other', doc: 'How a body is listed.', args: [a('body', 'body', 'the body', '!p'), a('name', '"text"', 'its name'), a('visible', 'true | false', 'false hides it')] },
   { name: 'expect', group: 'other', doc: 'What the finished part must measure. It makes no shape; the build says when the part differs.', args: [a('size', '(x, y, z)', 'the whole part: wide, deep, high'), a('hole', 'length', 'the diameter of a round hole'), a('at', '(x, y, z)', 'a place on the middle line of that hole, from the origin of the part')], example: 'expect(hole: 5.5 mm, at: (25, 0, 45))' },

@@ -378,3 +378,21 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 **Who may connect.** The backend listens on 127.0.0.1 only and checks the Host header as before. `/mcp` refuses every request with an Origin header, so a web page cannot use it. The routes for the app need the app's own origin. The connection is off until the user turns it on in the assistant panel, and the panel says what leaves the computer. Any program that runs on this computer as the user can call the tools while it is on; they can change the open part and nothing else.
 
 **Alternatives considered.** Starting `claude -p` from the backend, as the benchmark does: that is a developer's own command there, but in the app it would make the plan's sign-in the app's engine. A separate server without the app: the user would not see the part, and two copies of the model would drift apart.
+
+## ADR-022: an assembly is bodies in one program, with joints that say how they move
+
+**Date:** 2026-12-24. **Status:** accepted by the assistant in autonomous mode; the user can change it.
+
+**Decision.** A part is a body. All parts of an assembly are drawn in one program, each in the place it has when everything is put together. Joints are lines of their own: `hinge`, `slider`, `gears` and `attach`. A joint makes no shape and no step in the feature history. It names the body that moves, what holds it, an axis and a range.
+
+**Why.** Haiku already places two parts in one program well (screw and nut, gear pair: 100%). Files that include other files, part templates and mates between coordinate frames would give a model more to learn and more ways to be wrong. One flat list of `name = step(value, setting: value)` stays the whole grammar, for every model.
+
+**A gear is a shape** (`gear(teeth:, module:)`), because the outline needs about 30 lines of formulas otherwise. The second gear says `meets:` the first, and gets its size, its place and the turn of its teeth from it. The ratio of `gears` follows from the teeth.
+
+**The build checks the movement** (`packages/engine/src/moving.ts`). It turns and slides every joint through its range, one at a time, and reports which parts run into each other, at which setting and where. It also reports parts that fill one place at rest. These are warnings: the bodies are valid. It samples lines through the space two parts share, at 13 to 37 settings, and ignores less than 0.3 mm. So a very small collision, or one between two settings, can be missed. Two joints that are set at the same time are not tried together.
+
+**Where joints live.** Only in the program text (ADR-019). The app reads them from the text. `ModelDocument.components` stays unused.
+
+**A sketch with every place stated** is not sent to the constraint solver (`packages/engine/src/pinned-sketch.ts`): nothing is left to solve, and a gear of 30 teeth used up the memory of the solver.
+
+**Alternatives considered.** Mates that place parts face to face (`place(...)`): wanted, and to be added as a step that moves a body. A separate assembly document: a second source of truth.

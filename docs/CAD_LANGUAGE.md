@@ -49,6 +49,19 @@ A part with the same outline all along its length (a channel, a rail, a step, a 
 
 A round part (a wheel, a pulley, a knob, a bush, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with `axis = line((0, 0), (0, 10), construction: true)` beside the outline, then `wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)`. Grooves, rims and hubs are corners of that outline, not cuts made afterwards.
 
+## Several parts, and parts that move
+
+Every extrude without `join` or `cut` is a part of its own. Draw each part in the place it has when everything is put together, and leave 0.2 to 0.4 mm of play between parts that move or are pushed into each other. Then say how they move, below the steps:
+
+```
+lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
+drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)
+drive = gears(pinion, wheel)          # both drawn with gear(...) in their sketch
+knob_fit = attach(knob, to: shaft)    # moves along with it
+```
+
+A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: the pin, the bore and the rail are steps of their own. The build moves every joint through its range and says which parts run into each other, and where. Fix those as you fix errors.
+
 ## Holes
 
 A hole is drilled at a `point` of a sketch that lies on the face the drill enters. Holes in two faces need two sketches.
@@ -505,6 +518,32 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
 **vertex** A corner by its full name.
   - key (no name needed) "name", required. the name
   - of: step. the step that made it
+
+### Joints between bodies
+
+**hinge** The body turns about an axis. It is drawn in its place at 0 deg. The build turns it all the way and says what it runs into.
+  - body (no name needed) body, required. the part that turns
+  - on: body. the part that holds it; without it, it is held by the ground
+  - axis: X | Y | Z | round face | edge | sketch.line, required. what it turns about. Positive angles go anticlockwise when the axis points at you
+  - at: (x, y, z). a place on the axis, with axis X, Y or Z
+  - from: angle. how far it goes back (default 0 deg)
+  - to: angle. how far it opens (default 360 deg: all the way round)
+  - Example: `lid_hinge = hinge(lid, on: base, axis: X, at: (0, 30, 20), to: 110 deg)`
+**slider** The body slides along a line. It is drawn in its place at 0.
+  - body (no name needed) body, required. the part that slides
+  - on: body. the part that holds it
+  - along: X | Y | Z | edge | sketch.line, required. the direction
+  - from: length. how far it goes back (default 0)
+  - to: length, required. how far it goes
+  - Example: `drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)`
+**gears** Two gears that drive each other, each about its own middle. Both are extrudes of a sketch with a gear, and the ratio follows from the teeth.
+  - first (no name needed) body, required. the gear that is turned
+  - second (no name needed) body, required. the gear it drives
+  - Example: `drive = gears(pinion, wheel)`
+**attach** The body moves along with another one, such as a knob on a shaft. A body without a joint stands still.
+  - body (no name needed) body, required. the part
+  - to: body, required. the part it is fixed to
+  - Example: `knob_fit = attach(knob, to: shaft)`
 
 ### The model
 

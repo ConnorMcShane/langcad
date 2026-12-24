@@ -4,6 +4,8 @@
 
 import { positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
 
+import { checkMotion, NOTHING_MOVES, type Drive, type Mechanism, type MotionReport } from './moving';
+
 export interface BodyFacts3D {
   readonly id: string;
   readonly name: string;
@@ -37,6 +39,8 @@ export interface BuildReport {
   readonly places: readonly { readonly id: string; readonly what: string; readonly text: string }[];
   /** How many of the program's own expectations the part meets. */
   readonly expected: { readonly met: number; readonly of: number };
+  /** How the parts move and what they run into. Absent when the program has one body, or is not finished. */
+  readonly motion?: MotionReport;
 }
 
 const n = (x: number, digits = 2): string => String(Number(x.toFixed(digits)) + 0);
@@ -446,8 +450,25 @@ function toLine(p: Float32Array, i: number, q: Float32Array, k: number): number 
   return Math.hypot(...v.map((x, c) => x - t * d[c]!));
 }
 
+/** A setting of a drive as a program writes it. */
+const setting = (d: Drive, value: number): string => (d.unit === 'angle' ? `${n((value * 180) / Math.PI, 0)} deg` : `${n(value, 1)} mm`);
+const place = (p: readonly number[]): string => `(${p.map((x) => n(x, 1)).join(', ')})`;
+
+function lostJoints(m: Mechanism): Diag[] {
+  return m.lost.map((l): Diag => ({ severity: 'warning', code: 'JOINT_LOST', message: `the joint '${l.id}' does nothing: ${l.why}`, span: l.span, hint: 'Name the bodies as they are at the end of the program, and an axis that is still there.' }));
+}
+
+/** Parts that are in each other, as drawn or on their way. */
+function collisions(compiled: Compiled, m: MotionReport): Diag[] {
+  const span = (id: string): Diag['span'] => (compiled.steps.get(id) ?? compiled.names.find((s) => s.name?.name === id))?.span ?? { start: 0, end: 0 };
+  return [
+    ...m.overlaps.map((o): Diag => ({ severity: 'warning', code: 'PARTS_OVERLAP', message: `'${o.a}' and '${o.b}' are in each other, near ${place(o.at)}`, span: span(o.b), hint: 'Two parts cannot fill one place. Cut room for one in the other, with 0.2 mm or more of play for printing, or move one of them.' })),
+    ...m.travels.flatMap((t) => t.hits.map((h): Diag => ({ severity: 'warning', code: 'PARTS_COLLIDE', message: `with '${t.drive.id}' at ${setting(t.drive, h.value)}, '${h.a}' runs into '${h.b}', near ${place(h.at)}`, span: span(t.drive.id), hint: 'If it goes the wrong way, change the signs: from: -110 deg, to: 0 deg in place of to: 110 deg. Otherwise give it more room there, move the axis, or make the range smaller.' }))),
+  ];
+}
+
 /** Joins the compiler's findings with the build's. `result` is null when the program was not built. */
-export function reportOf(compiled: Compiled, result: RegenResult | null, meshes: ReadonlyMap<string, TessellatedBody> = new Map()): BuildReport {
+export function reportOf(compiled: Compiled, result: RegenResult | null, meshes: ReadonlyMap<string, TessellatedBody> = new Map(), mechanism: Mechanism = NOTHING_MOVES): BuildReport {
   const doc = compiled.document;
   const diagnostics: Diag[] = [...compiled.diagnostics];
   const steps: BuildReport['steps'][number][] = [];
@@ -457,7 +478,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
     const f = doc.features.find((x) => x.id === id);
     const state = f && result?.features.get(id);
     if (state) steps.push({ id, kind: f.kind, state: state.state });
-    else if (!f && st.value.t === 'call' && st.value.path[0]!.name !== 'variant') steps.push({ id, kind: st.value.path[0]!.name, state: 'notCompiled' });
+    else if (!f && st.value.t === 'call' && st.value.path[0]!.name !== 'variant' && !compiled.names.includes(st)) steps.push({ id, kind: st.value.path[0]!.name, state: 'notCompiled' });
   }
   if (result) {
     for (const [id, issue] of result.paramIssues) {
@@ -485,7 +506,11 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   // Only a finished part is compared: while a step is missing, every size may still change.
   const ok = compiled.ok && built && !diagnostics.some((d) => d.severity === 'error');
   const missed = ok ? unmet(compiled, bodies) : [];
-  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(bodies, meshes), places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? compiled.expected.length - missed.length : 0, of: compiled.expected.length } };
+  const motion = ok && bodies.length > 1 ? checkMotion(mechanism, meshes) : undefined;
+  if (ok) missed.push(...lostJoints(mechanism));
+  const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
+  if (motion) missed.push(...collisions(compiled, motion));
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(bodies, meshes), places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */
@@ -530,6 +555,14 @@ export function formatReport(source: string, r: BuildReport): string {
     if (r.places.length > MAX_FACES) out.push(`- and ${r.places.length - MAX_FACES} more`);
   }
   if (r.ok && r.expected.of > 0) out.push('', `EXPECTED: ${r.expected.met} of ${r.expected.of} are as the program expects.`);
+  if (r.motion && r.motion.travels.length > 0) {
+    out.push('', 'MOVING PARTS');
+    for (const t of r.motion.travels) {
+      const free = t.hits.length === 0 ? 'no part runs into another on the way' : `runs into something at ${setting(t.drive, t.hits[0]!.value)}`;
+      const ends = t.ends.map((e) => `; at ${setting(t.drive, e.value)} it lies at x ${n(e.min[0], 1)} to ${n(e.max[0], 1)}, y ${n(e.min[1], 1)} to ${n(e.max[1], 1)}, z ${n(e.min[2], 1)} to ${n(e.max[2], 1)}`).join('');
+      out.push(`- ${t.drive.id}: ${t.drive.body} ${t.drive.unit === 'angle' ? 'turns' : 'slides'} from ${setting(t.drive, t.drive.from)} to ${setting(t.drive, t.drive.to)}: ${free}${ends}`);
+    }
+  }
   if (r.print.length > 0) {
     out.push('', 'PRINTING');
     for (const c of r.print) out.push(`- ${c.ok ? 'ok' : 'CHECK'}: ${c.name}: ${c.text}`);

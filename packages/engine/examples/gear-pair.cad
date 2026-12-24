@@ -1,0 +1,14 @@
+model("Two gears")
+param size = 2 mm
+param thick = 8 mm
+small = sketch(on: XY) {
+  pinion = gear(center: (0, 0), teeth: 20, module: size)
+  bore = circle(center: (0, 0), diameter: 6 mm)
+}
+pinion = extrude(small, distance: thick)
+large = sketch(on: XY) {
+  wheel = gear(teeth: 30, meets: small.pinion)
+  bore = circle(center: (size * 25, 0), diameter: 6 mm)
+}
+wheel = extrude(large, distance: thick)
+drive = gears(pinion, wheel)

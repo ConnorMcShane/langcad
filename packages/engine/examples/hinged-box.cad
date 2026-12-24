@@ -1,0 +1,25 @@
+model("Hinged box")
+param width = 80 mm
+param depth = 50 mm
+param height = 30 mm
+param wall = 2.5 mm
+param pin = 3 mm
+param play = 0.4 mm
+param barrel = 8 mm
+param axis_y = depth / 2 + barrel / 2 + 1 mm
+
+base_sketch = sketch(on: XY) { outline = rect(center: (0, 0), size: (width, depth)) }
+base = extrude(base_sketch, distance: height)
+hollow = shell(base, open: base.top, thickness: wall)
+knuckle_plane = plane(YZ, offset: -10 mm)
+knuckle_sketch = sketch(on: knuckle_plane) {
+  outline = path((depth / 2 - 1 mm, height - barrel), (axis_y, height - barrel), arc(to: (axis_y, height), center: (axis_y, height - barrel / 2)), (depth / 2 - 1 mm, height))
+}
+knuckle = extrude(knuckle_sketch, distance: 20 mm, join: base)
+bore_sketch = sketch(on: knuckle_plane) { bore = circle(center: (axis_y, height - barrel / 2), diameter: pin + play) }
+bore = extrude(bore_sketch, distance: 20 mm, cut: base)
+
+lid_plane = plane(XY, offset: height + play)
+lid_sketch = sketch(on: lid_plane) { outline = rect(center: (0, 0), size: (width, depth)) }
+lid = extrude(lid_sketch, distance: wall)
+lid_hinge = hinge(lid, on: base, axis: bore.side(bore), from: -110 deg, to: 0 deg)

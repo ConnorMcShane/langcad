@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compileProgram, nameRepeats, reconcile } from '../src/lang';
+import { compileProgram, nameRepeats, OPS, reconcile } from '../src/lang';
 
 const diags = (body: string) => compileProgram(`model("A")\n${body}\n`).diagnostics;
 const DISC = 'd = sketch(on: XY) { c = circle(center: (0, 0), diameter: 20) }\ndisc = extrude(d, distance: 5 mm)\n';
@@ -91,6 +91,39 @@ describe('gear: a wheel with real teeth', () => {
     expect(diags('s = sketch(on: XY) { g = gear(center: (0, 0), teeth: 12) }')[0]).toMatchObject({ code: 'MISSING_SETTING', message: expect.stringContaining('module') });
     expect(diags('s = sketch(on: XY) { g = gear(teeth: 12, module: 2 mm) }')[0]).toMatchObject({ code: 'MISSING_SETTING', message: expect.stringContaining('meets') });
     expect(compileProgram(PAIR.replace('meets: a.pinion', 'module: 3 mm, meets: a.pinion')).diagnostics[0]!.message).toContain('modules are 3 mm and 2 mm');
+    expect(compileProgram(PAIR.replace('meets: a.pinion', 'meets: a.pinion, start: 5 deg')).diagnostics[0]!.message).toContain('start belongs to center');
     expect(compileProgram(PAIR.replace('meets: a.pinion', 'meets: a.pinon')).diagnostics[0]!.hint).toContain('a.pinion');
+  });
+});
+
+describe('joints between bodies', () => {
+  it('no word of the language means two things', () => {
+    expect(OPS.map((o) => o.name).filter((n, i, all) => all.indexOf(n) !== i)).toEqual([]);
+  });
+  const PARTS = 'model("A")\na = sketch(on: XY) { r = rect(center: (0, 0), size: (20, 20)) }\nbase = extrude(a, distance: 5 mm)\nhigh = plane(XY, offset: 6 mm)\nb = sketch(on: high) { r = rect(center: (0, 0), size: (20, 20)) }\nlid = extrude(b, distance: 5 mm)\n';
+  const said = (more: string) => compileProgram(`${PARTS}${more}\n`).diagnostics.map((d) => [d.code, d.message] as const);
+  it('are kept with their ranges, and make no step', () => {
+    const c = compileProgram(`${PARTS}turn = hinge(lid, on: base, axis: X, at: (0, 10, 5), to: 90 deg)\n`);
+    expect(c.diagnostics).toEqual([]);
+    expect(c.document.features).toHaveLength(5);
+    expect(c.joints).toMatchObject([{ id: 'turn', kind: 'hinge', body: 'lid', on: 'base', from: 0, to: Math.PI / 2, axis: { at: [0, 10, 5] } }]);
+  });
+  it('say what cannot be', () => {
+    expect(said('t = hinge(lid, on: lid, axis: X)')[0]![0]).toBe('SAME_BODY');
+    expect(said('t = hinge(lid, on: base, axis: X)\nu = slider(lid, along: X, to: 5 mm)')[0]![0]).toBe('TWO_JOINTS');
+    expect(said('t = hinge(lid, on: base, axis: X)\nu = attach(base, to: lid)')[0]![0]).toBe('JOINT_CIRCLE');
+    expect(said('t = gears(lid, base)')[0]![0]).toBe('NOT_A_GEAR');
+    expect(said('t = slider(lid, along: X, to: -5 mm)')[0]![0]).toBe('BAD_SIZE');
+    expect(said('lid = hinge(lid, axis: X)')[0]![0]).toBe('DUPLICATE_NAME');
+  });
+  it('stay in the text when a person edits, and only those of a deleted body go', () => {
+    const text = `${PARTS}top_face = lid.top\nturn = hinge(lid, on: base, axis: X, to: 90 deg)\nslide = slider(base, along: X, to: 5 mm)\n`;
+    const { document: doc } = compileProgram(text);
+    const taller = reconcile(text, { ...doc, features: doc.features.map((f) => (f.id === 'base' && f.kind === 'extrude' && f.extent.kind === 'blind' ? { ...f, extent: { ...f.extent, distance: { expr: '4 mm' } } } : f)) } as typeof doc);
+    expect(taller).toBe(text.replace('extrude(a, distance: 5 mm)', 'extrude(a, distance: 4 mm)'));
+    const gone = reconcile(text, { ...doc, features: doc.features.filter((f) => f.id !== 'lid'), bodies: doc.bodies.filter((x) => x.id !== 'lid') });
+    expect(gone).not.toContain('turn =');
+    expect(gone).not.toContain('top_face');
+    expect(gone).toContain('slide = slider(base, along: X, to: 5 mm)');
   });
 });

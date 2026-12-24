@@ -478,6 +478,7 @@ export class SketchBuilder {
     const [meets, center, toward] = [b.get('meets'), b.get('center'), b.get('toward')];
     if (!meets === !center) this.c.fail('MISSING_SETTING', 'a gear needs center, or meets with the gear it runs with (one of them)', b.span);
     if (toward && !meets) this.c.fail('MISSING_SETTING', 'toward belongs to meets', toward.span);
+    if (meets && b.get('start')) this.c.fail('MISSING_SETTING', 'start belongs to center: with meets, the teeth get their turn from the other gear', b.get('start')!.span, 'Leave start out.');
     const given = b.get('module');
     const other = meets ? this.gearNamed(meets) : undefined;
     if (!given && !other) this.c.fail('MISSING_SETTING', 'gear needs module (length): the size of the teeth', b.span, 'Such as module: 2 mm. A gear measures module * teeth across.');

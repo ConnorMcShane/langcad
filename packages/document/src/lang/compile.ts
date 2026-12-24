@@ -14,6 +14,7 @@ import { emptyDocument } from '../samples/block-part';
 import { kindProblems } from '../schema/kinds';
 import type { AxisRef, BodyRecord, Configuration, ExtrudeDirection, ExtrudeExtent, Feature, Id, ModelDocument, OriginPlane, Parameter, PlaneRef, ProfileRef, ScalarInput, SketchFeature, SketchImportSource, SweepPath, TopoRef, TopoSelect, TopoType } from '../schema/types';
 import { COMMON_ARGS, OP_BY_NAME, OPS, OTHER_NAMES, SAME_STEP, closest, editDistance, type ArgSpec, type OpSpec } from './catalog';
+import type { Joint, JointAxis } from './joints';
 import type { DetectedRegion } from '../sketch/profiles';
 import { SketchBuilder, fmt, materialRegions, regionsOf, type GearShape } from './sketch';
 import { parseProgram, type Diag, type Fix, type Program, type SourceSpan, type Statement, type Value, quoteName } from './syntax';
@@ -40,6 +41,8 @@ export interface Compiled {
   readonly params: ReadonlyMap<string, Statement>;
   /** What the finished part must measure, as the program says it (expect). The build report compares them with the part. */
   readonly expected: readonly Expected[];
+  /** How the bodies move together. */
+  readonly joints: readonly Joint[];
   /** Statements that make no step: they only name a face, an edge or a body for later use. */
   readonly names: readonly Statement[];
   /** Per sketch, the points and circles whose place is a guess, with where it stands in the text. A `raw` sketch is not listed. */
@@ -131,6 +134,7 @@ export class Compiler {
   /** The statements that only give a name. */
   readonly names: Statement[] = [];
   readonly expected: Expected[] = [];
+  readonly joints: Joint[] = [];
   /** Names whose step has an error. A step that uses one is left out silently: one mistake gives one error. */
   private readonly broken = new Set<string>();
   private readonly shown = new Map<Id, { name?: string; visible?: boolean }>();
@@ -870,7 +874,7 @@ export class Compiler {
   }
 
   private nameIsFree(id: string, span: SourceSpan): void {
-    if (this.features.some((f) => f.id === id) || this.broken.has(id) || this.selections.has(id)) this.fail('DUPLICATE_NAME', `'${id}' is already the name of a step above`, span, `Every step has its own name: write ${this.freeName(id)} = ... here. A step that changes a body, such as a cut, a pattern or a move, does not rename it: the body is still '${this.bodies.get(id) ?? id}' for the steps below. If this is a new version of the step above, remove the old one.`);
+    if (this.features.some((f) => f.id === id) || this.broken.has(id) || this.selections.has(id) || this.joints.some((j) => j.id === id)) this.fail('DUPLICATE_NAME', `'${id}' is already the name of a step above`, span, `Every step has its own name: write ${this.freeName(id)} = ... here. A step that changes a body, such as a cut, a pattern or a move, does not rename it: the body is still '${this.bodies.get(id) ?? id}' for the steps below. If this is a new version of the step above, remove the old one.`);
     if (ORIGINS.includes(id) || ['X', 'Y', 'Z', 'true', 'false'].includes(id)) this.fail('RESERVED_NAME', `'${id}' already has a meaning`, span);
   }
 
@@ -949,6 +953,12 @@ export class Compiler {
     }
     if (!st.name) this.fail('NAME_NEEDED', `give this ${op} a name`, { start: st.span.start, end: v.path[0]!.span.end }, `Such as my_${op} = ${op}(...). Later steps use the name.`, { edits: [{ span: { start: st.span.start, end: st.span.start }, text: `${this.unused(op)} = ` }], says: `a ${op} without a name is now called '${this.unused(op)}'` });
     const id = st.name.name;
+    if (spec.group === 'joint') {
+      this.nameIsFree(id, st.name.span);
+      this.joints.push(this.joint(op, { id, span: st.span }, b));
+      this.names.push(st);
+      return;
+    }
     const known = this.bodies.get(id);
     if (op === 'union' || op === 'subtract' || op === 'common') {
       const bodies = b.rest('bodies').map((x) => this.body(x));
@@ -1066,6 +1076,71 @@ export class Compiler {
         return;
       }
     }
+  }
+
+  // ---------- joints ----------
+
+  /** What holds or drives a body, through all its joints. */
+  private restsOn(body: Id): Id[] {
+    const j = this.joints.find((x) => x.body === body && x.kind !== 'gears');
+    const g = this.joints.find((x) => x.body === body && x.kind === 'gears');
+    return [...(j && 'on' in j && j.on !== undefined ? [j.on] : []), ...(g?.kind === 'gears' ? [g.by] : [])];
+  }
+
+  private joint(op: string, base: { readonly id: Id; readonly span: SourceSpan }, b: Bound): Joint {
+    /** One body has one joint that holds it, and nothing may hold itself in a circle. */
+    const free = (v: Value, on: readonly Id[], gear = false): Id => {
+      const body = this.body(v);
+      const other = this.joints.find((j) => j.body === body && (gear ? j.kind === 'gears' : j.kind !== 'gears'));
+      if (other) this.fail('TWO_JOINTS', `'${body}' already moves by the joint '${other.id}'`, v.span, 'One body has one joint. Put a part between them for a second movement.');
+      if (on.includes(body)) this.fail('SAME_BODY', `'${body}' cannot be joined to itself`, v.span, 'These two names are one body. A joint needs two bodies: make the second one without join:.');
+      const seen = new Set<Id>();
+      for (const todo = [...on]; todo.length > 0; ) {
+        const x = todo.pop()!;
+        if (x === body) this.fail('JOINT_CIRCLE', `'${body}' would be held by itself`, v.span, 'Say it the other way round, or leave out one of these joints.');
+        if (!seen.has(x)) todo.push(...this.restsOn(x));
+        seen.add(x);
+      }
+      return body;
+    };
+    if (op === 'gears') {
+      const [first, second] = [this.gearOf(b.need('first')), this.gearOf(b.need('second'))];
+      const by = this.body(b.need('first'));
+      const body = free(b.need('second'), [by], true);
+      if (Math.abs(first.gear.module.num - second.gear.module.num) > 1e-9) this.fail('BAD_SIZE', 'these gears cannot run together: their modules differ', base.span, 'Draw the second one with meets: and it gets the module of the first.');
+      return { ...base, kind: 'gears', body, by, ratio: first.gear.teeth / second.gear.teeth, axis: second.axis, byAxis: first.axis };
+    }
+    if (op === 'attach') {
+      const on = this.body(b.need('to'));
+      return { ...base, kind: 'fixed', body: free(b.need('body'), [on]), on };
+    }
+    const holder = b.get('on');
+    const on = holder ? this.body(holder) : undefined;
+    const body = free(b.need('body'), on === undefined ? [] : [on]);
+    const line = b.need(op === 'hinge' ? 'axis' : 'along');
+    const ref = this.axis(line);
+    const at = op === 'hinge' ? b.get('at') : undefined;
+    if (at && ref.kind !== 'originAxis') this.fail('BAD_AXIS', 'at: goes with axis: X, Y or Z', at.span, 'A face, an edge or a line has its own place: leave out at:.');
+    if (at && (at.t !== 'tuple' || at.items.length !== 3)) this.fail('EXPECTED_POINT', 'at is a place on the axis: (x, y, z)', at.span);
+    const place = at?.t === 'tuple' ? (at.items.map((x) => this.quantity(x, LENGTH, 'length').num) as [number, number, number]) : undefined;
+    const named = ref.kind === 'edge' ? ref.edge.featureId : ref.kind === 'cylinder' ? ref.face.featureId : undefined;
+    const size = (x: Value | undefined, otherwise: number): number => (!x ? otherwise : op === 'hinge' ? this.angle(x).num : this.length(x).num);
+    const [from, to] = [size(b.get('from'), 0), size(b.get('to'), 2 * Math.PI)];
+    if (from >= to) this.fail('BAD_SIZE', `from must be less than to`, (b.get('from') ?? b.get('to') ?? line).span, op === 'hinge' ? 'To turn the other way, write from: -110 deg, to: 0 deg.' : 'To slide the other way, write from: -80 mm, to: 0 mm.');
+    const owner = named === undefined ? undefined : this.bodies.get(named);
+    return { ...base, kind: op === 'hinge' ? 'hinge' : 'slider', body, ...(on !== undefined ? { on } : {}), axis: { kind: 'ref', ref, ...(owner !== undefined ? { body: owner } : {}), ...(place ? { at: place } : {}) }, from, to };
+  }
+
+  /** The gear a body was made from, and the line through its middle. */
+  private gearOf(v: Value): { readonly gear: GearShape; readonly axis: JointAxis } {
+    const body = this.body(v);
+    for (const f of this.features) {
+      if (f.kind !== 'extrude' || this.bodies.get(f.id) !== body) continue;
+      const sketchId = f.profiles[0]?.sketchId ?? '';
+      const all = [...(this.sketches.get(sketchId)?.gears ?? [])];
+      if (all.length === 1) return { gear: all[0]![1], axis: { kind: 'gear', sketchId, pointId: `${all[0]![0]}_c` } };
+    }
+    return this.fail('NOT_A_GEAR', `'${body}' was not made from a sketch with one gear`, v.span, 'Draw it with gear(teeth: ..., module: ...) in a sketch, and extrude that sketch.');
   }
 
   /** Where a creating step puts its shape. */
@@ -1414,6 +1489,6 @@ export function compileProgram(source: string, options: CompileOptions = {}): Co
   const c = new Compiler();
   c.run(source, program);
   const diagnostics = [...c.diags].sort((x, y) => x.span.start - y.span.start);
-  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, expected: c.expected, guesses: c.guesses };
+  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, expected: c.expected, joints: c.joints, guesses: c.guesses };
 }
 

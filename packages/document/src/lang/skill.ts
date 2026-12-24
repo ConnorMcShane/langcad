@@ -54,6 +54,19 @@ A part with the same outline all along its length (a channel, a rail, a step, a 
 
 A round part (a wheel, a pulley, a knob, a bush, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with \`axis = line((0, 0), (0, 10), construction: true)\` beside the outline, then \`wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)\`. Grooves, rims and hubs are corners of that outline, not cuts made afterwards.
 
+## Several parts, and parts that move
+
+Every extrude without \`join\` or \`cut\` is a part of its own. Draw each part in the place it has when everything is put together, and leave 0.2 to 0.4 mm of play between parts that move or are pushed into each other. Then say how they move, below the steps:
+
+\`\`\`
+lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
+drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)
+drive = gears(pinion, wheel)          # both drawn with gear(...) in their sketch
+knob_fit = attach(knob, to: shaft)    # moves along with it
+\`\`\`
+
+A round face is an axis too: \`axis: bore.side(circle)\`. A joint makes no shape: the pin, the bore and the rail are steps of their own. The build moves every joint through its range and says which parts run into each other, and where. Fix those as you fix errors.
+
 ## Holes
 
 A hole is drilled at a \`point\` of a sketch that lies on the face the drill enters. Holes in two faces need two sketches.
@@ -142,6 +155,7 @@ const GROUPS: readonly (readonly [OpSpec['group'], string])[] = [
   ['body', 'Whole bodies'],
   ['reference', 'Planes and curves in space'],
   ['select', 'Choosing edges and faces'],
+  ['joint', 'Joints between bodies'],
   ['other', 'The model'],
 ];
 

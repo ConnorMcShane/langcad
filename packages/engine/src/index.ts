@@ -5,6 +5,8 @@ export * from './build';
 export { formatDiag, formatReport, printChecks, reportOf, stepDiag, type BodyFacts3D, type BuildReport, type PrintCheck } from './report';
 export { DEFAULT_VIEWS, drawSheet, renderPng, type Picture, type RenderOptions, type ViewName } from './render';
 export { encodePng } from './png';
+export { Solid, type V3 } from './solid';
+export * from './moving';
 export * from './recipes';
 export * from './workbench';
 export * from './design-loop';

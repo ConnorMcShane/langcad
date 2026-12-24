@@ -5,13 +5,10 @@ import { Evaluator } from '../src/evaluate';
 import { gearsRun } from '../src/motion';
 import { ALL_TASKS } from '../src/tasks';
 
-/** The recipe followed to the letter: the same lines twice, the second time with other names and a gap where the first gear has a tooth. */
+/** The recipe followed to the letter, with other sizes and numbers of teeth. */
 function pair(one: number, two: number): string {
-  const recipe = RECIPES.find((r) => r.name === 'gear-wheel')!.program.replace('param teeth = 14', `param teeth = ${one}`);
-  const lines = recipe.split('\n').filter((l) => l !== '' && !l.startsWith('#'));
-  const own = [...recipe.matchAll(/^(?:param )?(\w+) = /gm)].map((m) => m[1]!).filter((n) => n !== 'module_size');
-  const second = lines.slice(1).filter((l) => !l.startsWith('param module_size')).map((l) => own.reduce((s, n) => s.replace(new RegExp(`\\b${n}\\b(?!:)`, 'g'), `${n}_b`), l)).join('\n');
-  return `${recipe}\n${second.replace(`teeth_b = ${one}`, `teeth_b = ${two}`).replace('first_b = 0 deg', 'first_b = 180 deg - 180 deg / teeth_b')}\nmoved = move(gear_b, by: (rp + rp_b, 0, 0))\n`;
+  const recipe = RECIPES.find((r) => r.name === 'gear-wheel')!.program;
+  return recipe.replace('tooth_size = 1.5 mm', 'tooth_size = 3 mm').replace('thick = 6 mm', 'thick = 10 mm').replace('teeth: 15', `teeth: ${one}`).replace('teeth: 36', `teeth: ${two}`).replace('(15 + 36)', `(${one} + ${two})`);
 }
 
 describe('the gear recipe', () => {

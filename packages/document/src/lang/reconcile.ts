@@ -190,15 +190,24 @@ export function reconcile(start: string | null, doc: ModelDocument): string {
   const printedParams = new Set<string>(first ? [...first.params] : doc.parameters.map((p) => p.name));
   const raw = new Set<string>();
   const rawParams = new Set<string>();
-  let names = true;
+  /** Lines that only name something, or join bodies, and that no longer fit the history. */
+  const dropped = new Set<Statement>();
   // Each round can only move a statement from kept to written out to stored form, so this ends.
-  for (let round = 0; round < 5 + 2 * doc.features.length; round++) {
-    const text = assemble(base, old, doc, printed, printedParams, raw, rawParams, names);
+  for (let round = 0; round < 5 + 2 * doc.features.length + (old?.names.length ?? 0); round++) {
+    const text = assemble(base, old, doc, printed, printedParams, raw, rawParams, dropped);
     const now = compileProgram(text, { id: doc.id });
-    // A name for a face that is gone would be an error. Without the names, the steps that used them are written out.
-    if (names && old && old.names.length > 0 && !now.ok) {
-      names = false;
-      continue;
+    // A name for a face that is gone, or a joint of a body that is gone, would be an error. Only those lines go: the steps that used a
+    // name are then written out.
+    if (old && !now.ok) {
+      const wrong = now.diagnostics.filter((x) => x.severity === 'error').map((x) => now.program.statements.find((s) => s.span.start <= x.span.start && x.span.start < s.span.end));
+      const words = (s: Statement, from: string): string => from.slice(s.span.start, s.span.end);
+      const kept = old.names.filter((s) => !dropped.has(s));
+      const gone = kept.filter((s) => wrong.some((w) => w && words(w, text) === words(s, base ?? '')));
+      const drop = gone.length > 0 ? gone : kept;
+      if (drop.length > 0) {
+        for (const s of drop) dropped.add(s);
+        continue;
+      }
     }
     const d = differences(now, doc);
     if (nothing(d)) return text;
@@ -217,7 +226,7 @@ export function reconcile(start: string | null, doc: ModelDocument): string {
   throw new Error('this model cannot be written as program text');
 }
 
-function assemble(base: string | null, old: Compiled | null, doc: ModelDocument, printed: ReadonlySet<string>, printedParams: ReadonlySet<string>, raw: ReadonlySet<string>, rawParams: ReadonlySet<string>, names: boolean): string {
+function assemble(base: string | null, old: Compiled | null, doc: ModelDocument, printed: ReadonlySet<string>, printedParams: ReadonlySet<string>, raw: ReadonlySet<string>, rawParams: ReadonlySet<string>, dropped: ReadonlySet<Statement>): string {
   const src = base !== null && old ? pieces(base, old.program.statements) : null;
   let out = '';
   const put = (st: Statement | undefined, fresh: string | null, blank: boolean): void => {
@@ -230,7 +239,7 @@ function assemble(base: string | null, old: Compiled | null, doc: ModelDocument,
   const model = find('model');
   put(model, model && old!.document.name === doc.name && old!.document.displayLengthUnit === doc.displayLengthUnit ? null : printModel(doc), false);
   doc.parameters.forEach((p, i) => put(old?.params.get(p.name), rawParams.has(p.name) ? rawParam(p) : printedParams.has(p.name) ? printParam(p) : null, i === 0));
-  const waiting = names && old ? [...old.names] : [];
+  const waiting = (old?.names ?? []).filter((s) => !dropped.has(s));
   for (const f of doc.features) {
     const own = old?.steps.get(f.id);
     while (own && waiting[0] && waiting[0].span.start < own.span.start) put(waiting.shift(), null, false);
