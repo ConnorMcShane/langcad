@@ -112,6 +112,11 @@ describe('the search', () => {
     ['heat set insert M3', 'insert("M3")'],
     ['screws', 'screw("M3", length: 10 mm)'],
     ['volume knob', 'part("potentiometer-16mm")'],
+    ['tactile button 13 mm high', 'part("tactile-button-6x6x13")'],
+    ['electret microphone', 'part("microphone-electret")'],
+    ['guitar jack stereo', 'part("jack-6.35mm-stereo")'],
+    ['arcade button 30 mm', 'part("arcade-button-30mm")'],
+    ['pendant lamp holder', 'part("lamp-holder-e27")'],
   ])('%s gives %s', (q, call) => expect(first(q)).toBe(call));
 
   it('gives nothing for what there is not', () => expect(searchParts('toaster')).toEqual([]));
