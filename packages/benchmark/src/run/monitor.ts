@@ -34,11 +34,15 @@ export interface Resources {
 
 export interface Limits {
   readonly minFree: number;
-  readonly maxSwapGrowthMB: number;
+  /** MB a second written to the swap file, all through a minute. */
+  readonly maxSwapRate: number;
+  /** MB written to the swap file within an hour. */
+  readonly maxSwapHourMB: number;
   readonly minDiskGB: number;
 }
 
-export const SAFE: Limits = { minFree: 10, maxSwapGrowthMB: 1024, minDiskGB: 15 };
+// The size of the swap file is no limit: macOS puts idle programs there once, which does no harm. Writing to it all the time does.
+export const SAFE: Limits = { minFree: 10, maxSwapRate: 10, maxSwapHourMB: 8000, minDiskGB: 15 };
 
 const run = (file: string, args: readonly string[]): Promise<string> => new Promise((done, fail) => execFile(file, args, { timeout: 5000, maxBuffer: 16 << 20 }, (e, out) => (e ? fail(e) : done(out))));
 
@@ -67,6 +71,19 @@ export async function sample(): Promise<Sample> {
   return parseSample(Date.now(), a, b, c);
 }
 
+/** The MB written to the swap file between two times, or null when the samples do not go back that far. */
+function swappedOut(samples: readonly Sample[], from: number, to: number): number | null {
+  if (samples[0]!.at > from) return null;
+  const upTo = (at: number): number => samples.findLast((s) => s.at <= at)!.swapoutMB;
+  return upTo(to) - upTo(from);
+}
+
+/** Every third of the last minute must be over the rate, so one burst is no reason to stop. */
+function keepsSwapping(samples: readonly Sample[], rate: number): boolean {
+  const end = samples.at(-1)!.at;
+  return [60, 40, 20].every((s) => (swappedOut(samples, end - s * 1000, end - (s - 20) * 1000) ?? 0) > rate * 20);
+}
+
 /** Why the model must stop now, or null. Low memory must show twice in a row: a short dip is normal while a model loads. */
 export function danger(samples: readonly Sample[], limits: Limits, diskGB: number): string | null {
   const first = samples[0];
@@ -75,7 +92,8 @@ export function danger(samples: readonly Sample[], limits: Limits, diskGB: numbe
   if (last.pressure >= 4) return 'macOS reports critical memory pressure';
   const two = samples.slice(-2);
   if (two.length === 2 && two.every((s) => s.free < limits.minFree)) return `less than ${limits.minFree}% of the memory is free`;
-  if (last.swapMB - first.swapMB > limits.maxSwapGrowthMB) return `the swap file grew by more than ${limits.maxSwapGrowthMB} MB`;
+  if (keepsSwapping(samples, limits.maxSwapRate)) return `more than ${limits.maxSwapRate} MB a second went to the swap file for a minute`;
+  if ((swappedOut(samples, Math.max(first.at, last.at - 3_600_000), last.at) ?? 0) > limits.maxSwapHourMB) return `more than ${limits.maxSwapHourMB} MB went to the swap file within an hour`;
   if (diskGB < limits.minDiskGB) return `less than ${limits.minDiskGB} GB is free on the disk`;
   return null;
 }

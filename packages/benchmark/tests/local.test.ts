@@ -14,13 +14,32 @@ describe('the monitor for local models', () => {
     expect(s).toEqual({ at: 7, free: 81, pressure: 1, swapMB: 546.06, swapoutMB: 1.6384, readMB: 6, writtenMB: 2 });
   });
 
-  it('stops for low memory that lasts, critical pressure, a growing swap file and a full disk', () => {
+  it('stops for low memory that lasts, critical pressure and a full disk', () => {
     expect(danger([at({}), at({ free: 5 })], SAFE, 60)).toBeNull();
     expect(danger([at({}), at({ free: 5 }), at({ free: 5 })], SAFE, 60)).toMatch(/memory is free/);
     expect(danger([at({ pressure: 4 })], SAFE, 60)).toMatch(/critical/);
-    expect(danger([at({}), at({ swapMB: 1500 })], SAFE, 60)).toBeNull();
-    expect(danger([at({}), at({ swapMB: 1600 })], SAFE, 60)).toMatch(/swap/);
     expect(danger([at({})], SAFE, 10)).toMatch(/disk/);
+  });
+});
+
+describe('the limits on swapping', () => {
+  /** A sample every second, with what was written to the swap file by then. */
+  const seconds = (n: number, written: (s: number) => number): Sample[] => Array.from({ length: n + 1 }, (_, s) => at({ at: s * 1000, swapoutMB: 9000 + written(s), swapMB: 500 + written(s) }));
+
+  it('let a burst pass, also a large one, and a large swap file', () => {
+    expect(danger(seconds(120, (s) => Math.min(s, 10) * 300), SAFE, 60)).toBeNull();
+    for (let n = 1; n < 90; n++) expect(danger(seconds(n, (s) => Math.min(Math.max(s - 20, 0), 15) * 200), SAFE, 60)).toBeNull();
+  });
+
+  it('stop a model that writes to it for a whole minute, not before', () => {
+    expect(danger(seconds(59, (s) => s * 20), SAFE, 60)).toBeNull();
+    expect(danger(seconds(60, (s) => s * 20), SAFE, 60)).toMatch(/for a minute/);
+    expect(danger(seconds(300, (s) => s * 2), SAFE, 60)).toBeNull();
+  });
+
+  it('stop slow writing that adds up within an hour', () => {
+    expect(danger(seconds(3000, (s) => s * 3), SAFE, 60)).toMatch(/within an hour/);
+    expect(danger(seconds(7200, (s) => s * 2), SAFE, 60)).toBeNull();
   });
 });
 

@@ -5,7 +5,6 @@
 //   npm run bench:local -- --profile baseline --long 12000         also reads a long prompt of about that many tokens
 //   --room 9.5           waits until so many GB of memory are free before the model starts (10.5)
 //   --resume RUN         goes on with a run of CAD tasks
-//   --swap-limit 2500    lets the swap file grow by more than 1024 MB before the model is stopped (the first setup needs it)
 // Results are stored in benchmarks/local-ai/results, and runs of CAD tasks in benchmarks/runs as always.
 
 import { totalmem } from 'node:os';
@@ -15,7 +14,7 @@ import type { Message } from '@cad/ai';
 import { createHeadlessEngine } from '@cad/engine/headless';
 import { duration, percent } from './analysis';
 import { LlamaRunner, type Timings } from './run/llama';
-import { SAFE, sample } from './run/monitor';
+import { sample } from './run/monitor';
 import { configFor, LOCAL_RESULTS, profiles } from './run/profiles';
 import { folder, load, ROOT } from './run/store';
 import { runSuite, systemPrompt } from './run/suite';
@@ -89,7 +88,7 @@ async function main(): Promise<number> {
     if (stop.signal.aborted) break;
     console.log(name);
     const timings: Timings[] = [];
-    const runner = new LlamaRunner({ model: name, config: configFor(name, profile), limits: { ...SAFE, maxSwapGrowthMB: Number(option('swap-limit') ?? SAFE.maxSwapGrowthMB) }, onTimings: (t) => timings.push(t), thinking: args.includes('--thinking'), ...(temperature !== undefined ? { temperature: Number(temperature) } : {}) });
+    const runner = new LlamaRunner({ model: name, config: configFor(name, profile), onTimings: (t) => timings.push(t), thinking: args.includes('--thinking'), ...(temperature !== undefined ? { temperature: Number(temperature) } : {}) });
     const quit = (): void => (stop.abort(), runner.dispose());
     process.once('SIGINT', quit).once('SIGTERM', quit).once('exit', quit);
     const env = profile.env ?? {};
@@ -123,7 +122,7 @@ async function main(): Promise<number> {
         console.log(`  ${percent(run.summary.score)}, ${run.summary.all.passed} of ${run.summary.all.total} passed, ${duration(run.summary.ms)}, ${result.writtenPerSecond} tokens/s`);
       } else result = await probe(runner, timings, Number(option('long') ?? 0));
       const r = runner.resources();
-      console.log(`  memory free ${r.lowestFree}% at the least, swap ${r.swapStartMB} -> ${r.swapPeakMB} MB, the disk read ${r.readGB} GB and wrote ${r.writtenMB} MB (all programs)`);
+      console.log(`  memory free ${r.lowestFree}% at the least, swap ${r.swapStartMB} -> ${r.swapPeakMB} MB (${r.swapoutMB} MB written to it), the disk read ${r.readGB} GB and wrote ${r.writtenMB} MB (all programs)`);
       if (r.stopped !== null) code = 1;
       writeFileSync(join(LOCAL_RESULTS, `${at.slice(0, 19).replace(/[:T]/g, '-')}-${name}.json`), `${JSON.stringify({ profile: name, at, settings: profile, loadSeconds, result, resources: r }, null, 1)}\n`);
     } catch (e) {
