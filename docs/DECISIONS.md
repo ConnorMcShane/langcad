@@ -550,3 +550,15 @@ The window reads the program that it would write before it is kept, so a belt th
 **Where it is.** The list is in the local storage of the browser. The clean-up of files that no project uses keeps the shapes of the library.
 
 **Limits.** One body for each part. The library is in one browser and has no export yet; a project that uses the part carries the shape. An opening is one circle or one rectangle. The program of the part is not kept in the library: to change the part, keep its project.
+
+## ADR-035: a parts library that can grow to hundreds
+
+**Date:** 2026-12-24. **Status:** accepted; the user asked for hundreds of real parts.
+
+**Decision.** There is one table for each kind of thing in `packages/document/src/data/parts/`, joined in `part-library.ts`. A test fails when a name is used twice. A part can also have cylinders on their side, hexagons, cones and loose pieces, a bore for a shaft, and `flat` as a way to sit. `docs/PARTS_LIBRARY.md` is the backlog and the log, with what was left out and why.
+
+**The search carries it.** `find_part("all")` names the groups and how many parts each has; the name of a group lists it. A word that few parts have counts for more. Motors, bearings, inserts, screws, nuts and washers are found by the same search, with the step that makes them. The language guide names only the common motors and bearings, so it does not grow.
+
+**Sources.** Each entry names the page or drawing of the maker. Without a source for its fixing, a part is left out.
+
+**How it is made.** A separate session adds parts in batches on a branch of its own. The main session checks a sample, runs the tests and merges.

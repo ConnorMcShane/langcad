@@ -85,7 +85,7 @@ export function measurePart(mesh: PartMesh, faces: readonly PartFace[], seat: Se
   const [xs, ys, zs] = [0, 1, 2].map((k) => range(at, k)) as [[number, number], [number, number], [number, number]];
   const box = { from: tidy(zs[0]), to: tidy(zs[1]), box: [across(...xs), across(...ys)] as const, at: [centre(...xs), centre(...ys)] as const };
 
-  const through = sits === 'on' ? [] : beyond(mesh, at, sits === 'behind' ? 1 : -1);
+  const through = sits === 'on' || sits === 'flat' ? [] : beyond(mesh, at, sits === 'behind' ? 1 : -1);
   const openings = through.length === 0 ? undefined : [openingRound(through, range(through, 0), range(through, 1))];
 
   const solid = Solid.of([{ faces: [{ positions: Float32Array.from(at.flat()), indices: Uint32Array.from(Array.from(mesh.indices)) }] } as never]);

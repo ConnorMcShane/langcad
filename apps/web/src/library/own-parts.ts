@@ -14,7 +14,7 @@ export interface OwnPartsState {
 const isPart = (p: unknown): p is OwnPart => {
   const x = p as Partial<OwnPart> | null;
   return typeof x === 'object' && x !== null && typeof x.id === 'string' && typeof x.label === 'string' && x.label !== '' && typeof x.words === 'string'
-    && ['behind', 'into', 'on'].includes(x.sits as string) && Array.isArray(x.solids) && x.solids.length > 0 && /^[0-9a-f]{64}$/.test(x.file?.sha256 ?? '');
+    && ['behind', 'into', 'on', 'flat'].includes(x.sits as string) && Array.isArray(x.solids) && x.solids.length > 0 && /^[0-9a-f]{64}$/.test(x.file?.sha256 ?? '');
 };
 
 function read(): OwnPart[] {

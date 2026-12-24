@@ -590,7 +590,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - at: (x, y, z) or a list, required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
   - facing: -Z. the way it stands out of that face: X, -X, Y, -Y, Z or -Z (default Z). The shaft of a screw goes the other way, into the part
 **bearing** A ball bearing.
-  - size (no name needed) "608", required. 608 (8 x 22 x 7), 623 (3 x 10 x 4), 624 (4 x 13 x 5), 625 (5 x 16 x 5), 626 (6 x 19 x 6), 688 (8 x 16 x 5), 6000 (10 x 26 x 8), 6001 (12 x 28 x 8), 6200 (10 x 30 x 9), 6201 (12 x 32 x 10)
+  - size (no name needed) "608", required. 608 (8 x 22 x 7), 623 (3 x 10 x 4), 624 (4 x 13 x 5), 625 (5 x 16 x 5), 626 (6 x 19 x 6), 688 (8 x 16 x 5), 6000 (10 x 26 x 8), 6001 (12 x 28 x 8), 6200 (10 x 30 x 9), 6201 (12 x 32 x 10), or another from find_part
   - at: (x, y, z) or a list, required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
   - facing: -Z. the way it stands out of that face: X, -X, Y, -Y, Z or -Z (default Z). The shaft of a screw goes the other way, into the part
   - Example: `wheel_bearing = bearing("608", at: (0, 0, 3))`
@@ -599,16 +599,16 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - at: (x, y, z) or a list, required. the middle of the open end of its hole, for each one
   - facing: -Z. the way the hole opens: X, -X, Y, -Y, Z or -Z (default Z)
   - Example: `lid_inserts = insert("M3", at: [(-20, 0, 15), (20, 0, 15)])`
-**motor** A motor with its shaft and its screw holes. In mm, seen from the shaft: NEMA17: 42.3 square, 4 holes M3 at (+-15.5, +-15.5) and 4.5 deep, pilot 22 x 2, shaft 5 x 24; NEMA23: 56.4 square, 4 holes of 5 through its flange at (+-23.57, +-23.57), pilot 38.1 x 1.6, shaft 6.35 x 21; 28BYJ-48: body 28 x 19 with its middle at (0, -8), 2 holes of 4.2 at (+-17.5, -8), boss 9 x 1.5, shaft 5 x 10; SG90: it sits on its tabs, its body goes through a hole of 22.8 x 12.4 with its middle at (5.5, 0) and 15.6 deep, 2 screw holes at (19.5, 0) and (-8.5, 0), shaft 4.8, its end 11.1 above. A part on its shaft gets hinge(part, on: motor).
-  - size (no name needed) "NEMA17", required. NEMA17, NEMA23, 28BYJ-48, SG90
+**motor** A motor with its shaft and its screw holes. In mm, seen from the shaft: NEMA17: 42.3 square, 4 holes M3 at (+-15.5, +-15.5) and 4.5 deep, pilot 22 x 2, shaft 5 x 24; NEMA23: 56.4 square, 4 holes of 5 through its flange at (+-23.57, +-23.57), pilot 38.1 x 1.6, shaft 6.35 x 21; 28BYJ-48: body 28 x 19 with its middle at (0, -8), 2 holes of 4.2 at (+-17.5, -8), boss 9 x 1.5, shaft 5 x 10; SG90: it sits on its tabs, its body goes through a hole of 22.8 x 12.4 with its middle at (5.5, 0) and 15.6 deep, 2 screw holes at (19.5, 0) and (-8.5, 0), shaft 4.8, its end 11.1 above. Look others up with find_part. A part on its shaft gets hinge(part, on: motor).
+  - size (no name needed) "NEMA17", required. NEMA17, NEMA23, 28BYJ-48, SG90, or another from find_part
   - at: (x, y, z) or a list, required. where the middle of the shaft leaves the mounting face
   - facing: -Z. the way the shaft points: X, -X, Y, -Y, Z or -Z (default Z). The body goes the other way
   - length: length. of the body, for NEMA17 (default 38 mm) and NEMA23 (56 mm)
   - turn: angle. turns it about its shaft
   - Example: `drive = motor("NEMA17", at: (0, 0, 0))`
-**part** A library part, bought or saved by the person. Look it up with find_part first. It makes no holes.
+**part** A library part, bought or saved by the person: electronics, controls, power, motion, hardware. Look it up with find_part first. It makes no holes.
   - size (no name needed) "raspberry-pi-5", required. its name in the library
-  - at: (x, y, z) or a list, required. where it sits: a control or a screen on the back of its panel, a board with the middle of its underside
+  - at: (x, y, z) or a list, required. where it sits: a control or a screen on the back of its panel, anything else with the middle of its underside
   - facing: -Z. the way it looks: X, -X, Y, -Y, Z or -Z (default Z)
   - turn: angle. turns it about that direction
   - sha256: "hash". for a saved part: its stored shape, from find_part

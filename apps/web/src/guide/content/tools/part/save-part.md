@@ -7,7 +7,7 @@ Keeps a part that you drew, such as a lamp holder or a switch that you measured,
 
 1. Draw the part alone in a project. Or attach a photo for the assistant, write the sizes that you measured, and correct what it makes.
 2. Right-click the part in the list of parts and choose *Save to library*. You can also find it with the tool search.
-3. Say how it sits: behind a panel, set into a panel from the front, or standing on a face.
+3. Say how it sits: behind a panel, set into a panel from the front, standing on a face, or on posts like a circuit board.
 4. Click the flat face that it sits with. The app finds the opening that it needs and its screw holes. Change the opening if you want more room.
 5. Give it a name, and other words to find it by. Choose *Save*.
 

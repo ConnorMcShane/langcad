@@ -9,7 +9,8 @@ import '../print-check/print-check.css';
 const WAYS: readonly { readonly id: Sits; readonly label: string; readonly click: string }[] = [
   { id: 'behind', label: 'Behind a panel, and comes through it', click: 'Click the face that lies against the back of the panel.' },
   { id: 'into', label: 'Set into a panel from the front', click: 'Click the underside of its rim, which rests on the panel.' },
-  { id: 'on', label: 'Stands on a face', click: 'Click its underside.' },
+  { id: 'flat', label: 'Stands on a face', click: 'Click its underside.' },
+  { id: 'on', label: 'A board on posts', click: 'Click its underside.' },
 ];
 
 export function SavePartPanel() {
