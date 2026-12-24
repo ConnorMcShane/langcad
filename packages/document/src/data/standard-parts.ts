@@ -86,6 +86,8 @@ export const BALL_BEARINGS: Readonly<Record<string, BallBearing>> = {
 
 export interface Motor {
   readonly label: string;
+  /** Other words people use for it. */
+  readonly words?: string;
   /** The shaft: diameter, how far it stands out of the mounting face, and how deep its flat is. It is drawn round. */
   readonly shaft: { readonly across: number; readonly high: number; readonly flat: number };
   /** The screw holes: diameter, and their places from the shaft. `deep` is for holes that end inside the motor. */
@@ -163,6 +165,9 @@ export const THREADED_INSERTS: Readonly<Record<string, ThreadedInsert>> = {
 };
 /** How much deeper than the insert its hole is, for the plastic that it pushes down, and the least wall round it (mm). */
 export const INSERT_ROOM = { below: 1, wall: 1.6 } as const;
+
+/** The motors whose sizes are in the language reference. The others are found with the search. */
+export const TAUGHT_MOTORS = ['NEMA17', 'NEMA23', '28BYJ-48', 'SG90'] as const;
 
 /** The motor a name means: "NEMA 17" and "nema17" are the same. */
 export function motorNamed(size: string): string | undefined {

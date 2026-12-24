@@ -9,7 +9,7 @@ import { ANGLE, DIMENSIONLESS, ExpressionError, LENGTH, dimEquals, evaluateSourc
 import { frameOnFace } from '../regen/face-plane';
 import type { PlaneFrame } from '../contracts/kernel';
 import { offsetFrame, ORIGIN_FRAMES, yDirOf } from '../regen/frames';
-import { partNamed, searchParts } from '../data/part-library';
+import { partGroups, partNamed, searchParts } from '../data/part-library';
 import { MOTORS, motorNamed, standardSizes, type ScrewHead, type StandardPartKind } from '../data/standard-parts';
 import { createsBody, writesBody } from '../graph/graph';
 import { FACINGS } from '../schema/kinds/standard-part';
@@ -1366,7 +1366,7 @@ export class Compiler {
         const sizes = standardSizes(op as StandardPartKind);
         if (op === 'part' && !sizes.includes(size)) {
           const near = searchParts(said).slice(0, 4).map((x) => x.call);
-          this.fail('NO_SUCH_PART', `the library has no part ${size ? `'${size}'` : 'of that name'}`, given.span, near.length > 0 ? `Near it: ${near.join(', ')}.` : `It has: ${sizes.join(', ')}. Draw what is not there as a plain body of its size.`);
+          this.fail('NO_SUCH_PART', `the library has no part ${size ? `'${size}'` : 'of that name'}`, given.span, near.length > 0 ? `Near it: ${near.join(', ')}.` : `It has ${partGroups()}: search it with other words. Draw what is not there as a plain body of its size.`);
         }
         if (!sizes.includes(size)) this.fail('BAD_SIZE', `there is no ${op} ${size ? `'${size}'` : 'of that size'}`, given.span, `There are: ${sizes.map((x) => `"${x}"`).join(', ')}.`);
         const at = b.need('at');

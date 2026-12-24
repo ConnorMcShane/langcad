@@ -13,7 +13,7 @@ export const standardPartKind: KindSpec<StandardPartFeature> = {
     const part = enumProblem(f.part, ['screw', 'nut', 'washer', 'bearing', 'motor', 'insert', 'part'], 'The part');
     if (part) return [part];
     return compact([
-      enumProblem(f.size, standardSizes(f.part), 'The size'),
+      f.part === 'part' && !standardSizes('part').includes(f.size) ? 'The size must be the name of a part in the library.' : enumProblem(f.size, standardSizes(f.part), 'The size'),
       f.part === 'screw' ? enumProblem(f.head, ['socket', 'hex', 'countersunk'], 'The head') : null,
       f.part === 'screw' || (f.part === 'motor' && f.length !== undefined) ? scalarProblem(f.length, 'The length', 'length') : null,
       enumProblem(f.facing, FACINGS, 'The way it faces'),

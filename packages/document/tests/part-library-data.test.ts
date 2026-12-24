@@ -1,0 +1,99 @@
+// The data of the parts library, checked without the kernel: names, sources, sizes that make sense, and holes and openings that fit the shape.
+// The shapes themselves are built in packages/engine/tests/part-library*.test.ts.
+import { describe, expect, it } from 'vitest';
+import { describePart, isoMetricHole, MOTORS, PART_GROUPS, PART_LIBRARY, PART_TABLES, partNamed, reachOf, searchParts, type LibraryPart, type Lump, type Opening } from '../src/index';
+
+const all = Object.entries(PART_LIBRARY);
+/** What is wrong with each part, so that one run names them all. */
+const faults = (check: (p: LibraryPart, id: string) => readonly (string | false | undefined)[]): string[] => all.flatMap(([id, p]) => check(p, id).filter((x) => x).map((x) => `${id}: ${x}`));
+const wide = (l: Lump | Opening, k: 0 | 1): number => ('round' in l ? Math.max(l.round, ('top' in l && l.top) || 0) : l.box[k]);
+
+/** Whether a piece goes through an opening, with nothing left over. */
+function passes(l: Lump, o: Opening): boolean {
+  const [dx, dy] = [(l.at?.[0] ?? 0) - (o.at?.[0] ?? 0), (l.at?.[1] ?? 0) - (o.at?.[1] ?? 0)];
+  const [a, b] = [wide(l, 0) / 2, wide(l, 1) / 2];
+  if ('box' in o) return Math.abs(dx) + a <= o.box[0] / 2 + 1e-6 && Math.abs(dy) + b <= o.box[1] / 2 + 1e-6;
+  if ('round' in l) return Math.hypot(dx, dy) + a <= o.round / 2 + 1e-6;
+  const cut = (l.corner ?? 0) * (2 - Math.SQRT2);
+  return Math.hypot(Math.abs(dx) + a, Math.abs(dy) + b) - cut <= o.round / 2 + 1e-6;
+}
+
+describe('the data of the parts library', () => {
+  it('has every name and every label once', () => {
+    const ids = PART_TABLES.flatMap((t) => Object.keys(t));
+    expect(ids.filter((x, i) => ids.indexOf(x) !== i)).toEqual([]);
+    const flat = [...all.flatMap(([id, p]) => [...new Set([id, p.label].map((x) => x.toLowerCase().replace(/[^a-z0-9]/g, '')))]), ...Object.values(MOTORS).map((m) => m.label.toLowerCase())];
+    expect(flat.filter((x, i) => flat.indexOf(x) !== i)).toEqual([]);
+    expect(faults((p, id) => [!/^[a-z0-9]+([-.][a-z0-9]+)*$/.test(id) && 'its name', !PART_GROUPS.includes(p.group) && 'its group', !p.source.startsWith('https://') && 'its source', p.words.trim() === '' && 'no words'])).toEqual([]);
+  });
+
+  it('has sizes that make sense', () => {
+    expect(faults((p) => {
+      const { min, max } = reachOf(p);
+      return [
+        ...p.solids.map((l, i) => {
+          if (!(l.to > l.from) || !(wide(l, 0) > 0) || !(wide(l, 1) > 0)) return `solid ${i} has no size`;
+          if ('box' in l && l.corner !== undefined && 2 * l.corner >= Math.min(...l.box)) return `solid ${i} is all corner`;
+          if ('box' in l && l.lying && Math.abs(l.to - l.from - l.box[l.lying === 'x' ? 1 : 0]) > 1e-6) return `solid ${i} lies, but is not as high as it is wide`;
+          if ('box' in l && l.hex && Math.abs(l.box[0] * Math.cos(Math.PI / 6) - l.box[1]) > 0.02) return `solid ${i} is no regular hexagon`;
+          return false;
+        }),
+        max.some((x, k) => x - min[k]! > 700) && 'longer than 700 mm',
+        max.some((x, k) => x - min[k]! < 0.5) && 'thinner than 0.5 mm',
+        (p.sits === 'on' || p.sits === 'flat') && max[2] <= 0 && 'it does not stand on its face',
+        p.panel !== undefined && !(p.panel > 0 && p.panel < 60) && 'its panel',
+        p.shaft && Math.abs(max[2] - p.shaft.high) > 1e-6 && 'its shaft does not end where the part does',
+      ];
+    })).toEqual([]);
+  });
+
+  it('has its screw holes in the part, as wide as the screw or wider', () => {
+    expect(faults((p) => {
+      const { min, max } = reachOf(p);
+      const size = p.screws && isoMetricHole(p.screws.size);
+      if (!p.screws) return [];
+      if (!size) return [`no hole sizes for ${p.screws.size}`];
+      const d = Number(p.screws.size.slice(1));
+      return p.screws.at.map(([x, y]) => {
+        if (x < min[0] || x > max[0] || y < min[1] || y > max[1]) return `a screw at ${x}, ${y} is beside the part`;
+        const hole = (p.cuts ?? []).find((c) => Math.abs(c.at[0] - x) < 1e-6 && Math.abs(c.at[1] - y) < 1e-6);
+        if (!hole) return `no hole at ${x}, ${y}`;
+        const across = Math.min(wide(hole, 0), wide(hole, 1));
+        return across < d - 1e-6 && `the hole at ${x}, ${y} is ${across} wide, for ${p.screws!.size}`;
+      });
+    })).toEqual([]);
+  });
+
+  it('gets through the openings it asks for', () => {
+    expect(faults((p) => {
+      if (p.sits !== 'behind' && p.sits !== 'into') return [];
+      // Up to 0.15 through the face: pieces are drawn a little into each other.
+      const through = p.solids.filter((l) => (p.sits === 'behind' ? l.to > 0.15 : l.from < -0.15));
+      return through.map((l) => !(p.openings ?? []).some((o) => passes(l, o)) && `what is at ${l.at?.join() ?? '0,0'} from ${l.from} to ${l.to} does not get through`);
+    })).toEqual([]);
+  });
+
+  it('is found by its own name and its own label', () => {
+    expect(faults((p, id) => [partNamed(id) !== id && 'by its name', partNamed(p.label) !== id && 'by its label', searchParts(p.label)[0]?.call !== `part("${id}")` && `its label finds ${searchParts(p.label)[0]?.call}`])).toEqual([]);
+  });
+
+  it('says in words what the data says', () => {
+    expect(faults((p, id) => [describePart(id).length > 1400 && `${describePart(id).length} characters is long`, / undefined|NaN/.test(describePart(id)) && 'a hole in its words'])).toEqual([]);
+  });
+});
+
+describe('the search', () => {
+  const first = (q: string): string => searchParts(q)[0]?.call ?? '';
+  it.each([
+    ['Raspberry Pi 5', 'part("raspberry-pi-5")'],
+    ['raspberrypi 5', 'part("raspberry-pi-5")'],
+    ['60 mm slider', 'part("fader-60mm")'],
+    ['nema 17', 'motor("NEMA17")'],
+    ['608 bearing', 'bearing("608")'],
+    ['heat set insert M3', 'insert("M3")'],
+    ['screws', 'screw("M3", length: 10 mm)'],
+    ['volume knob', 'part("potentiometer-16mm")'],
+  ])('%s gives %s', (q, call) => expect(first(q)).toBe(call));
+
+  it('gives nothing for what there is not', () => expect(searchParts('toaster')).toEqual([]));
+});

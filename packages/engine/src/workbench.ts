@@ -5,7 +5,7 @@
 // A draft never touches the open model. The caller takes the last good draft when the model has finished.
 
 import type { JsonValue, ToolDef, ToolResultPart } from '@cad/ai';
-import { languageReference, languageSkill, parseProgram, searchParts, tidyProgram } from '@cad/document';
+import { languageReference, languageSkill, parseProgram, PART_LIBRARY, partGroups, partsInGroup, searchParts, tidyProgram } from '@cad/document';
 import type { Built } from './build';
 import { renderPng, type RenderOptions, type ViewName } from './render';
 import { PRINT_TOPICS, printingRules } from './print-rules';
@@ -77,8 +77,8 @@ const TOOLS: readonly ToolDef[] = [
   },
   {
     name: 'find_part',
-    description: 'Searches the library of bought parts: motors, controls, lights, boards, screens. Gives the names to write in the program, the sizes, and what to cut for each. Such as "fader, raspberry pi 5". Look here before you draw a bought part or design round it.',
-    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'one or more parts, with commas between them; "all" lists the library' } }, required: ['name'], additionalProperties: false },
+    description: 'Searches the library of bought parts: motors, bearings, controls, screens, lights, boards, sensors, power, connectors, sound, hardware. Gives the names to write in the program, the sizes, and what to cut for each. Such as "fader, raspberry pi 5". Look here before you draw a bought part or design round it.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'one or more parts, with commas between them; the name of a group lists that group, "all" names the groups' } }, required: ['name'], additionalProperties: false },
   },
   {
     name: 'printing_guide',
@@ -106,10 +106,13 @@ const field = (input: JsonValue, name: string): JsonValue | undefined => (typeof
 
 /** What the library has for a few words. The nearest are told in full, the others by name. */
 function foundParts(asked: string): string {
-  const found = asked === 'all' ? [] : searchParts(asked);
-  if (found.length > 0) return [`${asked}:`, ...found.slice(0, 3).map((p) => `- ${p.call}: ${p.about}`), ...(found.length > 3 ? [`Also: ${found.slice(3).map((p) => p.call).join(', ')}`] : [])].join('\n');
-  const all = searchParts('').map((p) => `- ${p.call}: ${p.label}`).join('\n');
-  return asked === 'all' ? `The library:\n${all}` : `The library has nothing for '${asked}'. Draw it as a plain body, with the sizes the person gave, and say in the answer which sizes to check. The library:\n${all}`;
+  const groups = `Groups, with how many parts each has: ${partGroups()}. Ask for a group by its name, or for a thing by the words a shop uses.`;
+  if (asked === 'all') return groups;
+  const group = partsInGroup(asked);
+  if (group.length > 0) return `${asked}:\n${group.map((id) => `- part("${id}"): ${PART_LIBRARY[id]!.label}`).join('\n')}`;
+  const found = searchParts(asked);
+  if (found.length > 0) return [`${asked}:`, ...found.slice(0, 3).map((p) => `- ${p.call}: ${p.about}`), ...(found.length > 3 ? [`Also: ${found.slice(3, 15).map((p) => p.call).join(', ')}${found.length > 15 ? `, and ${found.length - 15} more: say more precisely what you look for` : ''}`] : [])].join('\n');
+  return `The library has nothing for '${asked}'. Draw it as a plain body, with the sizes the person gave, and say in the answer which sizes to check. ${groups}`;
 }
 
 export class CadWorkbench {

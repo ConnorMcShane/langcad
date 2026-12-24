@@ -25,7 +25,7 @@ export {
   type SketchFileErrorCode,
   type SketchImportReport,
 } from './import2d';
-export { describePart, PART_LIBRARY, partNamed, searchParts, type FoundPart, type LibraryPart, type Lump, type Opening, type Port } from './data/part-library';
+export { describePart, PART_GROUPS, partGroups, PART_LIBRARY, partNamed, PART_TABLES, partsInGroup, reachOf, searchParts, type FoundPart, type LibraryPart, type Lump, type Opening, type PartGroup, type Port } from './data/part-library';
 export { BALL_BEARINGS, INSERT_ROOM, METRIC_SETS, MOTORS, SCREW_LENGTHS, shaftOf, shopName, standardSizes, THREADED_INSERTS, type BallBearing, type MetricSet, type Motor, type ScrewHead, type StandardPartKind, type ThreadedInsert } from './data/standard-parts';
 export { ISO_METRIC_HOLES, ISO_METRIC_HOLE_SOURCES, isoMetricHole, type IsoMetricHole } from './data/iso-metric-holes';
 export {

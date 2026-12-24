@@ -1,5 +1,5 @@
-// The library of bought parts on the real kernel: each part is one solid of the size it says, and goes through the holes it asks for.
-import { describePart, isoMetricHole, PART_LIBRARY } from '@cad/document';
+// The library of bought parts in use, on the real kernel. Each part by itself is built in part-library-shapes-*.test.ts.
+import { PART_LIBRARY } from '@cad/document';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildProgram, type Built } from '../src/index';
 import { CadWorkbench } from '../src/workbench';
@@ -11,34 +11,10 @@ beforeAll(() => {
 });
 afterAll(() => engine.dispose());
 
-const codes = (b: Built): string[] => b.report.diagnostics.map((d) => d.code);
 const all = Object.entries(PART_LIBRARY);
+const codes = (b: Built): string[] => b.report.diagnostics.map((d) => d.code);
 
 describe('the parts library', () => {
-  it.each(all)('%s goes with the holes it asks for', async (id, p) => {
-    const clear = p.screws && isoMetricHole(p.screws.size)!.clearance.normal;
-    const shapes = [
-      ...(p.openings ?? []).map((o, i) => 'round' in o ? `o${i} = circle(center: (${o.at?.join(', ') ?? '0, 0'}), diameter: ${o.round})` : `o${i} = rect(center: (${o.at?.join(', ') ?? '0, 0'}), size: (${o.box.join(', ')}))`),
-      ...(p.screws && !p.screws.back ? p.screws.at.map((at, i) => `s${i} = circle(center: (${at.join(', ')}), diameter: ${clear})`) : []),
-    ];
-    // A key and a board stand on the panel, the others are behind it.
-    const t = Math.min(p.panel ?? 3, 3);
-    const b = await buildProgram(engine, `model("A")
-face = sketch(on: XY) {
-  r = rect(center: (0, 0), size: (300, 300))
-  ${shapes.join('\n  ')}
-}
-panel = extrude(face, distance: ${t} mm${p.sits === 'behind' ? '' : ', flip: true'})
-bought = part("${id}", at: (0, 0, 0))
-`);
-    expect(codes(b)).toEqual([]);
-    const f = b.report.bodies.find((x) => x.id === 'bought')!;
-    expect(f.solids).toBe(1);
-    const n = (x: number): string => String(Number(x.toFixed(2)) + 0);
-    expect(describePart(id)).toContain(`x ${n(f.min[0]!)} to ${n(f.max[0]!)}, y ${n(f.min[1]!)} to ${n(f.max[1]!)}, ${n(-f.min[2]!)} behind at and ${n(f.max[2]!)} in front`);
-    expect(p.source).toMatch(/^https:\/\//);
-  });
-
   it('says what a part needs when it is in the panel', async () => {
     const b = await buildProgram(engine, `model("A")
 s = sketch(on: XY) { r = rect(center: (0, 0), size: (60, 60)) }
@@ -70,7 +46,16 @@ volume = part("potentiometer-16mm", at: (0, 0, 0))
     expect(two).toContain('part("raspberry-pi-5")');
     expect(await ask('servo')).toContain('motor("SG90")');
     expect(await ask('toaster')).toContain('nothing for');
-    const list = await ask('all');
-    for (const [id] of all) expect(list).toContain(`part("${id}")`);
+    // The library is too long to list: 'all' names the groups, and each group names all of its parts.
+    const groups = await ask('all');
+    const named = new Set<string>();
+    for (const g of new Set(all.map(([, p]) => p.group))) {
+      expect(groups).toContain(`${g} (`);
+      // A person reads on; the assistant's own limit of what it looks up in one go is not what is tested here.
+      const own = new CadWorkbench({ engine, source: () => source, apply: () => undefined } as unknown as ConstructorParameters<typeof CadWorkbench>[0]);
+      const text = (await own.run('find_part', { name: g }, false)).content.flatMap((c) => (c.type === 'text' ? [c.text] : [])).join('\n');
+      for (const [, id] of text.matchAll(/part\("(.*?)"\)/g)) named.add(id!);
+    }
+    expect([...named].sort()).toEqual(all.map(([id]) => id).sort());
   });
 });
