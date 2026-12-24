@@ -4,7 +4,7 @@
 
 import type { ReactNode } from 'react';
 import { duration, percent, tokens } from '../analysis';
-import { CATEGORIES, CATEGORY_LABEL, FAILURE_LABEL, GROUP_LABEL, type FailureKind, type Run, type Step, type TaskResult } from '../types';
+import { CATEGORIES, CATEGORY_LABEL, FAILURE_LABEL, GROUP_LABEL, rightFirstTime, type FailureKind, type Run, type Step, type TaskResult } from '../types';
 import { diffLines } from './diff';
 import { ScoreBar, Stat, Status, when, type Assets } from './ui';
 
@@ -13,10 +13,11 @@ export function RunView({ run, assets, open }: { readonly run: Run; readonly ass
   return (
     <>
       <dl className="b-stats">
-        <Stat label="Overall score" note={run.whole ? 'mean of the three categories' : 'not all tasks were run'}>
+        <Stat label="Overall score" note={run.whole ? 'mean of the categories' : 'not all tasks were run'}>
           <span className="b-hero">{percent(s.score)}</span>
         </Stat>
         <Stat label="Passed" note="every check right">{`${s.all.passed} of ${s.all.total}`}</Stat>
+        <Stat label="Right first time" note="passed with one build">{`${run.tasks.filter(rightFirstTime).length} of ${s.all.total}`}</Stat>
         <Stat label="Completed" note="gave a part that builds">{`${s.all.completed} of ${s.all.total}`}</Stat>
         <Stat label="Time" note={`${duration(s.ms / Math.max(1, s.all.taken))} for a task`}>{duration(s.ms)}</Stat>
         <Stat label="Tokens written" note={s.usage ? `${tokens(s.usage.input)} read` : 'not reported'}>{s.usage ? tokens(s.usage.output) : '–'}</Stat>

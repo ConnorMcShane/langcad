@@ -1,9 +1,9 @@
 // What a benchmark run stores (ADR-020). Plain data with no imports, so the page, the report and the runner share it. A run holds a
 // copy of everything it was judged by: it stays readable when the tasks change later.
 
-export type Category = 'text' | 'image' | 'edit' | 'rough' | 'complex' | 'assembly';
-export const CATEGORIES: readonly Category[] = ['text', 'image', 'edit', 'rough', 'complex', 'assembly'];
-export const CATEGORY_LABEL: Record<Category, string> = { text: 'Text to CAD', image: 'Drawing to CAD', edit: 'Editing a part', rough: 'Photo or sketch to CAD', complex: 'Complex geometry', assembly: 'Assemblies' };
+export type Category = 'text' | 'image' | 'edit' | 'rough' | 'complex' | 'assembly' | 'everyday';
+export const CATEGORIES: readonly Category[] = ['text', 'image', 'edit', 'rough', 'complex', 'assembly', 'everyday'];
+export const CATEGORY_LABEL: Record<Category, string> = { text: 'Text to CAD', image: 'Drawing to CAD', edit: 'Editing a part', rough: 'Photo or sketch to CAD', complex: 'Complex geometry', assembly: 'Assemblies', everyday: 'Everyday requests' };
 
 /** What a check looks at. The group of a failed check says why a model lost points. */
 export type CheckGroup = 'valid' | 'size' | 'shape' | 'holes' | 'structure' | 'parametric' | 'preserved';
@@ -175,6 +175,9 @@ export interface RunHead {
 }
 
 export type TaskHead = Pick<TaskResult, 'taskId' | 'title' | 'category' | 'level' | 'heldOut' | 'taskHash' | 'status' | 'score' | 'completed' | 'ms' | 'builds' | 'failures' | 'picture'>;
+
+/** Every check right, and only one version was built: nobody had to wait for a repair. */
+export const rightFirstTime = (t: Pick<TaskResult, 'status' | 'builds'>): boolean => t.status === 'passed' && t.builds === 1;
 
 export interface Run extends Omit<RunHead, 'tasks'> {
   readonly tasks: readonly TaskResult[];

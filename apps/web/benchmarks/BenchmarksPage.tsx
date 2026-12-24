@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { PRODUCT_NAME } from '@cad/config';
 import { byTime, compareRuns, duration, leaderboard, percent, tokens, type Change } from '@cad/benchmark/analysis';
-import { CATEGORIES, CATEGORY_LABEL, type Run, type RunHead } from '@cad/benchmark/types';
+import { CATEGORIES, CATEGORY_LABEL, rightFirstTime, type Run, type RunHead } from '@cad/benchmark/types';
 import { RunView } from '@cad/benchmark/view/run';
 import { Delta, ScoreBar, Stat, Status, when } from '@cad/benchmark/view/ui';
 import { ASSETS, loadRun, RUNS } from './data';
@@ -57,6 +57,8 @@ const Empty = ({ children }: { readonly children: ReactNode }) => <p className="
 
 function Board() {
   const { version, standings } = leaderboard(RUNS);
+  // Tasks on trial are in no whole run yet.
+  const categories = CATEGORIES.filter((c) => standings.some(({ run }) => run.summary.byCategory[c]));
   if (standings.length === 0) return <Empty>No run has taken every task yet. Runs with some of the tasks are under “All runs”.</Empty>;
   return (
     <>
@@ -68,12 +70,13 @@ function Board() {
               <th className="is-num">#</th>
               <th>Model</th>
               <th>Overall</th>
-              {CATEGORIES.map((c) => (
+              {categories.map((c) => (
                 <th key={c} className="is-num">
                   {CATEGORY_LABEL[c]}
                 </th>
               ))}
               <th className="is-num">Passed</th>
+              <th className="is-num">First time</th>
               <th className="is-num">Completed</th>
               <th className="is-num">Time</th>
               <th className="is-num">Tokens written</th>
@@ -93,7 +96,7 @@ function Board() {
                   <td>
                     <ScoreBar score={s.score} />
                   </td>
-                  {CATEGORIES.map((c) => {
+                  {categories.map((c) => {
                     const t = s.byCategory[c];
                     return (
                       <td key={c} className="is-num" title={t?.taken === 0 ? 'This model cannot read drawings in this setup' : undefined}>
@@ -102,6 +105,7 @@ function Board() {
                     );
                   })}
                   <td className="is-num">{`${s.all.passed} of ${s.all.total}`}</td>
+                  <td className="is-num">{`${run.tasks.filter(rightFirstTime).length} of ${s.all.total}`}</td>
                   <td className="is-num">{`${s.all.completed} of ${s.all.total}`}</td>
                   <td className="is-num">{duration(s.ms)}</td>
                   <td className="is-num">{s.usage ? tokens(s.usage.output) : '–'}</td>
@@ -111,7 +115,7 @@ function Board() {
             })}
           </tbody>
         </table>
-        <p className="b-soft">{`The latest whole run of each model on benchmark ${version}. Overall is the mean of the three categories. Passed means every check was right. Completed means the part builds. Change is against the run before it.`}</p>
+        <p className="b-soft">{`The latest whole run of each model on benchmark ${version}. Overall is the mean of the categories. Passed means every check was right. First time means it passed with the first version it built. Completed means the part builds. Change is against the run before it.`}</p>
       </section>
       <Matrix runs={standings.map((s) => s.run)} />
     </>
@@ -133,7 +137,7 @@ function Matrix({ runs }: { readonly runs: readonly RunHead[] }) {
           </tr>
         </thead>
         <tbody>
-          {CATEGORIES.map((c) => (
+          {CATEGORIES.filter((c) => runs[0]!.tasks.some((t) => t.category === c)).map((c) => (
             <Fragment key={c}>
               <tr className="b-cat">
                 <th colSpan={runs.length + 1}>{CATEGORY_LABEL[c]}</th>
@@ -187,6 +191,7 @@ function Model({ modelKey }: { readonly modelKey: string }) {
         </Stat>
         <Stat label="Best score" note="whole runs">{line.length > 0 ? percent(Math.max(...line.map((r) => r.summary.score))) : '–'}</Stat>
         <Stat label="Passed" note="latest run">{`${latest.summary.all.passed} of ${latest.summary.all.total}`}</Stat>
+        <Stat label="Right first time" note="passed with one build">{`${latest.tasks.filter(rightFirstTime).length} of ${latest.summary.all.total}`}</Stat>
         <Stat label="Time for a task" note="latest run">{duration(latest.summary.ms / Math.max(1, latest.summary.all.taken))}</Stat>
       </dl>
       {line.length > 0 ? (
@@ -194,7 +199,7 @@ function Model({ modelKey }: { readonly modelKey: string }) {
           <h2>{`Scores over time, benchmark ${latest.versions.benchmark}`}</h2>
           <div className="b-charts">
             <ScoreChart title="Overall" points={line.map((r) => point(r, r.summary.score))} />
-            {CATEGORIES.map((c) => (
+            {CATEGORIES.filter((c) => line.some((r) => r.summary.byCategory[c])).map((c) => (
               <ScoreChart key={c} title={CATEGORY_LABEL[c]} points={line.map((r) => point(r, r.summary.byCategory[c]?.score ?? 0))} />
             ))}
           </div>
@@ -326,6 +331,7 @@ function Compare({ before, after }: { readonly before: string; readonly after: s
     ['Open tasks', (r) => (r.summary.open ? percent(r.summary.open.score) : '–')],
     ['Held-out tasks', (r) => (r.summary.heldOut ? percent(r.summary.heldOut.score) : '–')],
     ['Passed', (r) => `${r.summary.all.passed} of ${r.summary.all.total}`],
+    ['Right first time', (r) => `${r.tasks.filter(rightFirstTime).length} of ${r.summary.all.total}`],
     ['Time', (r) => duration(r.summary.ms)],
     ['Tokens written', (r) => (r.summary.usage ? tokens(r.summary.usage.output) : '–')],
     ['Benchmark version', (r) => r.versions.benchmark],
