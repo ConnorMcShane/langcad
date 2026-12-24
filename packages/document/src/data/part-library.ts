@@ -2,7 +2,9 @@
 // The parts themselves are in parts/, one file for each kind of thing. Parts that have a step of their own are in standard-parts.ts.
 
 import { BOARDS } from './parts/boards';
+import { BREAKOUTS } from './parts/breakouts';
 import { CONTROLS } from './parts/controls';
+import { HATS } from './parts/hats';
 import { LIGHTS } from './parts/lights';
 import { SCREENS } from './parts/screens';
 import { PART_GROUPS, reachOf, type LibraryPart, type PartTable, type XY } from './parts/shape';
@@ -11,16 +13,15 @@ import { BALL_BEARINGS, METRIC_SETS, MOTORS, THREADED_INSERTS } from './standard
 export { PART_GROUPS, reachOf, type Cut, type LibraryPart, type Lump, type Opening, type PartGroup, type Port } from './parts/shape';
 
 /** The tables, apart from each other so that a test can see a name that is used twice. */
-export const PART_TABLES: readonly PartTable[] = [CONTROLS, SCREENS, LIGHTS, BOARDS];
+export const PART_TABLES: readonly PartTable[] = [CONTROLS, SCREENS, LIGHTS, BOARDS, BREAKOUTS, HATS];
 export const PART_LIBRARY: PartTable = Object.assign({}, ...PART_TABLES) as PartTable;
 
 const n = (x: number): string => String(Number(x.toFixed(2)) + 0);
 const spot = ([x, y]: XY = [0, 0]): string => `(${n(x)}, ${n(y)})`;
 
-const SEATS: Readonly<Record<LibraryPart['sits'], string>> = {
+const SEATS: Readonly<Record<Exclude<LibraryPart['sits'], 'on'>, string>> = {
   behind: 'at is on the back of the panel and it looks out through it, towards facing',
   into: 'at is on the front of the panel, it goes in from there',
-  on: 'at is the middle of its underside, which lies on posts of 4 or higher',
   flat: 'at is on the face that it lies or stands on, and it stands out of that face towards facing',
 };
 
@@ -31,7 +32,7 @@ export function describePart(id: string): string {
   const { min, max } = reachOf(p);
   const said = [
     `x ${n(min[0])} to ${n(max[0])}, y ${n(min[1])} to ${n(max[1])}, ${n(-min[2])} behind at and ${n(max[2])} in front`,
-    SEATS[p.sits],
+    p.sits === 'on' ? `at is the middle of its underside, which lies on posts of ${Math.max(4, Math.ceil(1 - min[2]))} or higher` : SEATS[p.sits],
     p.openings && `cut in the ${p.sits === 'flat' ? 'face' : 'panel'}: ${p.openings.map((o) => `${'round' in o ? `round ${n(o.round)}` : `${n(o.box[0])} x ${n(o.box[1])}`} at ${spot(o.at)}`).join(', ')}`,
     p.panel && `panel up to ${p.panel} thick`,
     p.screws && `${p.screws.size} screws${p.screws.back ? ' from behind' : ''}${p.screws.into ? ', into threads of the part,' : ''} at ${p.screws.at.map((x) => spot(x)).join(', ')}`,

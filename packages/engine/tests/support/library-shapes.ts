@@ -8,6 +8,9 @@ import { createHeadlessEngine, type HeadlessEngine } from '../../src/headless';
 const PER_BUILD = 6;
 export const SHARES = 4;
 
+/** A board with something on its underside lies on posts: it is held that much higher. */
+const liftOf = (id: string): number => (PART_LIBRARY[id]!.sits === 'on' ? Math.max(0, -reachOf(PART_LIBRARY[id]!).min[2]) : 0);
+
 const n = (x: number): string => String(Number(x.toFixed(2)) + 0);
 
 function panelAndPart(id: string, k: number, x0: number): string {
@@ -26,7 +29,7 @@ function panelAndPart(id: string, k: number, x0: number): string {
   ${shapes.join('\n  ')}
 }
 panel${k} = extrude(face${k}, distance: ${Math.min(p.panel ?? 3, 3)} mm${p.sits === 'behind' ? '' : ', flip: true'})
-bought${k} = part("${id}", at: (${x0}, 0, 0))
+bought${k} = part("${id}", at: (${x0}, 0, ${liftOf(id)}))
 `;
 }
 
@@ -56,7 +59,7 @@ export function libraryShapes(share: number): void {
         const f = b.report.bodies.find((q) => q.id === `bought${k}`)!;
         expect(`${id}: ${f.solids} solid`).toBe(`${id}: 1 solid`);
         const [x0, x1] = [f.min[0]! - places[k]!, f.max[0]! - places[k]!];
-        expect(describePart(id)).toContain(`x ${n(x0)} to ${n(x1)}, y ${n(f.min[1]!)} to ${n(f.max[1]!)}, ${n(-f.min[2]!)} behind at and ${n(f.max[2]!)} in front`);
+        expect(describePart(id)).toContain(`x ${n(x0)} to ${n(x1)}, y ${n(f.min[1]!)} to ${n(f.max[1]!)}, ${n(liftOf(id) - f.min[2]!)} behind at and ${n(f.max[2]! - liftOf(id))} in front`);
       });
     }, 60_000);
   });

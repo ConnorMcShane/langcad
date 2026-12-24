@@ -15,10 +15,11 @@ The library holds things people buy and design round (ADR-032). This page is its
 |---|---|---|
 | 0 | Room to grow: one file for each kind, checks of the data, a search that ranks, groups, and cylinders on their side, hexagons, cones and loose parts | 0 (15 were there) |
 | 1 | Motors (steppers, servos, geared and plain DC motors) and metric ball bearings | 23 motors, about 60 bearings |
+| 2 | Small boards by Adafruit: sensors, amplifiers, motor drivers, power, clocks, GPS, radio; and boards that go on a Raspberry Pi | 74 boards, 6 Raspberry Pi hats |
 
 ## Next, in order
 
-1. Adafruit breakouts: sensors, amplifiers, drivers, power, clocks, GPS, radio.
+1. (done) Adafruit breakouts.
 2. Adafruit screens, LED rings, sticks and matrices, Feather, QT Py and Metro boards.
 3. Raspberry Pi (Zero 2 W, Pico 2, 3B+, cameras, HATs), Arduino (Nano, Mega, Micro, Uno R4), ESP32 DevKit, Teensy, STM32.
 4. Pololu motor and stepper drivers, regulators and geared motors.
