@@ -85,6 +85,8 @@ export class Monitor {
   private timer: NodeJS.Timeout | undefined;
   private busy = false;
   private why: string | null = null;
+  /** Where the present start of the model begins: the limits count from there. */
+  private from = 0;
 
   constructor(
     private readonly onDanger: (reason: string) => void,
@@ -96,6 +98,9 @@ export class Monitor {
   }
 
   async start(everyMs = 1000): Promise<void> {
+    this.stop();
+    this.why = null;
+    this.from = this.samples.length;
     this.samples.push(await sample());
     this.timer = setInterval(() => void this.tick(), everyMs);
   }
@@ -106,7 +111,7 @@ export class Monitor {
     try {
       this.samples.push(await sample());
       const disk = statfsSync(homedir());
-      const reason = this.why === null && this.limits !== null ? danger(this.samples, this.limits, (disk.bavail * disk.bsize) / 1e9) : null;
+      const reason = this.why === null && this.limits !== null ? danger(this.samples.slice(this.from), this.limits, (disk.bavail * disk.bsize) / 1e9) : null;
       if (reason !== null) this.onDanger((this.why = reason));
     } catch {
       // One reading that failed. The next one is a second away.

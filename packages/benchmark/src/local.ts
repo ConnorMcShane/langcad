@@ -3,20 +3,24 @@
 //   npm run bench:local -- --profile baseline,iq2-cache5            speed, memory and disk, about 2 minutes each
 //   npm run bench:local -- --profile baseline --task text-1-wall-bracket,edit-1-bigger-motor --minutes 45 [--thinking] [--temperature 0.6]
 //   npm run bench:local -- --profile baseline --long 12000         also reads a long prompt of about that many tokens
+//   --room 9.5           waits until so many GB of memory are free before the model starts (10.5)
+//   --resume RUN         goes on with a run of CAD tasks
 //   --swap-limit 2500    lets the swap file grow by more than 1024 MB before the model is stopped (the first setup needs it)
 // Results are stored in benchmarks/local-ai/results, and runs of CAD tasks in benchmarks/runs as always.
 
+import { totalmem } from 'node:os';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Message } from '@cad/ai';
 import { createHeadlessEngine } from '@cad/engine/headless';
 import { duration, percent } from './analysis';
 import { LlamaRunner, type Timings } from './run/llama';
-import { SAFE } from './run/monitor';
+import { SAFE, sample } from './run/monitor';
 import { configFor, LOCAL_RESULTS, profiles } from './run/profiles';
-import { folder, ROOT } from './run/store';
+import { folder, load, ROOT } from './run/store';
 import { runSuite, systemPrompt } from './run/suite';
 import { ALL_TASKS } from './tasks';
+import type { Run } from './types';
 
 const args = process.argv.slice(2);
 const option = (name: string): string | undefined => {
@@ -51,6 +55,18 @@ async function probe(runner: LlamaRunner, timings: readonly Timings[], long: num
   return out;
 }
 
+/** Waits until other programs leave enough memory for the model, twice in a row. */
+async function room(gib: number, signal: AbortSignal): Promise<void> {
+  const enough = async (): Promise<boolean> => ((await sample()).free / 100) * (totalmem() / 1024 ** 3) >= gib;
+  let said = false;
+  for (let good = 0; good < 2 && !signal.aborted; ) {
+    good = (await enough()) ? good + 1 : 0;
+    if (good === 0 && !said) console.log(`  waiting until ${gib} GB of memory is free`);
+    said ||= good === 0;
+    if (good < 2) await new Promise((d) => setTimeout(d, 10_000));
+  }
+}
+
 async function main(): Promise<number> {
   const all = profiles();
   const names = option('profile')?.split(',') ?? [];
@@ -81,13 +97,25 @@ async function main(): Promise<number> {
     const at = new Date().toISOString();
     try {
       const from = Date.now();
+      const needs = Number(option('room') ?? 10.5);
+      await room(needs, stop.signal);
       await runner.open();
       const loadSeconds = Math.round((Date.now() - from) / 1000);
       console.log(`  ready after ${loadSeconds} s, ${runner.resources().lowestFree}% of the memory free at the least`);
       let result: Record<string, unknown>;
       if (tasks) {
         const engine = createHeadlessEngine();
-        const { run, paused } = await runSuite({ runner, engine, tasks, note: option('note') ?? `Local settings: ${name}`, minutes: Number(option('minutes') ?? 15), log: (l) => console.log(`  ${l}`), signal: stop.signal });
+        const old = option('resume');
+        const suite = (resume?: Run) => runSuite({ runner, engine, tasks, note: option('note') ?? `Local settings: ${name}`, minutes: Number(option('minutes') ?? 15), log: (l) => console.log(`  ${l}`), signal: stop.signal, ...(resume ? { resume } : {}) });
+        let { run, paused } = await suite(old ? load(old) : undefined);
+        // Stopped by the watchdog: other programs needed the memory. It goes on when they are done.
+        for (let again = 0; paused !== null && !stop.signal.aborted && again < 20; again++) {
+          console.log(`  paused: ${paused}`);
+          await room(needs, stop.signal);
+          if (stop.signal.aborted) break;
+          await runner.open();
+          ({ run, paused } = await suite(run));
+        }
         await engine.dispose();
         const sum = (f: (t: Timings) => number): number => timings.reduce((n, t) => n + f(t), 0);
         result = { run: run.id, score: run.summary.score, passed: run.summary.all.passed, total: run.summary.all.total, replies: timings.length, readPerSecond: perSecond(sum((t) => t.prompt_n), sum((t) => t.prompt_ms)), writtenPerSecond: perSecond(sum((t) => t.predicted_n), sum((t) => t.predicted_ms)), read: sum((t) => t.prompt_n), known: sum((t) => t.cache_n ?? 0), written: sum((t) => t.predicted_n), paused };

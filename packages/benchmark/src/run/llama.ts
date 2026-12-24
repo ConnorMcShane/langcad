@@ -8,7 +8,7 @@ import { CadWorkbench, localTemperature, runDesignLoop, type DesignCall } from '
 import { createLlamaProvider, LlamaManager, loadConfig, type AiConfig } from '@cad/server';
 import type { ModelInfo, Usage } from '../types';
 import { Monitor, type Limits, type Resources } from './monitor';
-import { LIMITS, type ModelRunner, type TaskInput, type TaskOutcome } from './runner';
+import { LIMITS, PauseRun, type ModelRunner, type TaskInput, type TaskOutcome } from './runner';
 
 const PORT = 8282;
 /** As in the app (DESIGN_OUTPUT_TOKENS.local). */
@@ -203,6 +203,8 @@ export class LlamaRunner implements ModelRunner {
         return { ok, text, calls };
       },
     });
+    // The model was taken away. That says nothing about it, so the task is done again later.
+    if (this.monitor.stopped !== null) throw new PauseRun(`The model was stopped to protect the computer: ${this.monitor.stopped}.`);
     return { end: out.end === 'halted' ? 'time' : out.end, answer: out.answer, rounds: out.rounds, usage: known ? (usage as Usage) : null, ...(out.end === 'failed' && error !== undefined ? { error, contextFull } : {}) };
   }
 }
