@@ -5,19 +5,21 @@
 //   npm run bench -- --model haiku --trial             only the tasks on trial
 //   npm run bench -- --resume RUN                      go on with a paused run
 //   npm run bench -- --recheck RUN                     mark the stored programs again: the marks must come out the same
+//   npm run bench -- --remark RUN                      after a fault in a check is mended: mark the stored programs again and keep the new marks
 //   npm run bench -- --report RUN|all                  write the report again
 //   Options: --note "what changed", --effort medium, --temperature 0.2, --thinking (local models), --plan-limit 0.85
 
 import { createHeadlessEngine } from '@cad/engine/headless';
-import { duration, percent } from './analysis';
+import { duration, percent, summarize } from './analysis';
 import { Evaluator } from './evaluate';
 import { ClaudeCodeRunner } from './run/claude-code';
 import { LlamaRunner } from './run/llama';
 import type { ModelRunner } from './run/runner';
-import { heads, load, taskHash } from './run/store';
-import { runSuite } from './run/suite';
+import { heads, load, save, taskHash } from './run/store';
+import { marked, runSuite } from './run/suite';
 import { writeReport } from './run/write-report';
 import { ALL_TASKS, TASKS, TRIAL_TASKS } from './tasks';
+import type { TaskResult } from './types';
 
 const CLAUDE: Readonly<Record<string, { readonly model: string; readonly label: string }>> = {
   haiku: { model: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
@@ -53,20 +55,30 @@ async function main(): Promise<number> {
     for (const id of report === 'all' ? heads().map((h) => h.id) : [report]) console.log(writeReport(load(id)));
     return 0;
   }
-  const recheck = option('recheck');
+  const recheck = option('recheck') ?? option('remark');
   if (recheck) {
     const engine = createHeadlessEngine();
     const evaluator = new Evaluator(engine);
     let wrong = 0;
-    for (const r of load(recheck).tasks) {
+    const run = load(recheck);
+    const tasks: TaskResult[] = [];
+    for (const r of run.tasks) {
       const task = ALL_TASKS.find((t) => t.id === r.taskId);
-      if (!task || taskHash(task) !== r.taskHash || r.status === 'unavailable') continue;
+      if (!task || taskHash(task) !== r.taskHash || r.status === 'unavailable') {
+        tasks.push(r);
+        continue;
+      }
       const m = await evaluator.mark(task, r.program);
       const same = m.score === r.score && JSON.stringify(m.checks) === JSON.stringify(r.checks);
       if (!same) wrong++;
+      tasks.push(same ? r : marked(r, m));
       console.log(`${r.taskId}: ${same ? 'the same marks' : `was ${percent(r.score)}, is ${percent(m.score)}`}`);
     }
     await engine.dispose();
+    if (option('remark')) {
+      if (wrong > 0) save({ ...run, tasks, summary: summarize(tasks) });
+      return 0;
+    }
     return wrong === 0 ? 0 : 1;
   }
   const resumed = option('resume');

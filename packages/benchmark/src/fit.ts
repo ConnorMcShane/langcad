@@ -16,7 +16,18 @@ export function fit(id: string, label: string, expected: string, test: (s: Solid
 
 /** How far it is from a point to the first material in a direction, or null when there is none within `most`. */
 export function reach(s: Solid, from: V3, dir: V3, most = 200, step = 0.1): number | null {
-  for (let d = 0; d <= most; d += step) if (s.has([from[0] + dir[0] * d, from[1] + dir[1] * d, from[2] + dir[2] * d])) return d;
+  const there = (d: number): boolean => s.has([from[0] + dir[0] * d, from[1] + dir[1] * d, from[2] + dir[2] * d]);
+  for (let d = 0; d <= most; d += step) {
+    if (!there(d)) continue;
+    // The surface lies within the last step. Without this, a gap of 26.0 mm between two walls was measured as 26.2.
+    let [free, hit] = [Math.max(0, d - step), d];
+    for (let i = 0; i < 10; i++) {
+      const middle = (free + hit) / 2;
+      if (there(middle)) hit = middle;
+      else free = middle;
+    }
+    return hit;
+  }
   return null;
 }
 

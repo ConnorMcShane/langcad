@@ -44,6 +44,17 @@ export function reasons(o: TaskOutcome, bench: Pick<CadWorkbench, 'draft' | 'las
   return out;
 }
 
+const statusOf = (score: number): TaskResult['status'] => (score >= 1 ? 'passed' : score > 0 ? 'partial' : 'failed');
+
+/** A stored result with the marks its program gets now. What happened in the run itself stays as it was. */
+export function marked(r: TaskResult, m: Marks): TaskResult {
+  const failed = m.checks.filter((c) => !c.pass);
+  const byMarks = new Set<FailureKind>(['wrongWayRound', 'falseClaim', ...m.checks.map((c) => c.group)]);
+  const claimed = r.failures.includes('falseClaim') || (r.score >= 1 && r.end === 'answered');
+  const why: FailureKind[] = [...r.failures.filter((f) => !byMarks.has(f)), ...(failed.length > 0 && m.turned ? ['wrongWayRound' as const] : []), ...new Set(failed.map((c) => c.group)), ...(failed.length > 0 && claimed ? ['falseClaim' as const] : [])];
+  return { ...r, status: statusOf(m.score), score: m.score, checks: m.checks, overlap: m.overlap, failures: why };
+}
+
 export interface SuiteOptions {
   readonly runner: ModelRunner;
   readonly engine: HeadlessEngine;
@@ -128,7 +139,7 @@ export async function runSuite(o: SuiteOptions): Promise<{ readonly run: Run; re
     if (outcome.error) recorder.note(outcome.error);
     const result: TaskResult = {
       ...base,
-      status: marks.score >= 1 ? 'passed' : marks.score > 0 ? 'partial' : 'failed',
+      status: statusOf(marks.score),
       score: marks.score,
       completed: program !== null,
       checks: marks.checks,

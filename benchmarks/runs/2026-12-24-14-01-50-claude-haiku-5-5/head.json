@@ -1,0 +1,144 @@
+{
+ "schema": 1,
+ "id": "2026-12-24-14-01-50-claude-haiku-5-5",
+ "startedAt": "2026-12-24T14:01:50.349Z",
+ "finishedAt": "2026-12-24T14:05:09.142Z",
+ "note": "First try of the assembly tasks",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.7",
+  "guide": "08c5f13e7fbc",
+  "app": "0.1.0",
+  "commit": "5327e27",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.97,
+  "byCategory": {
+   "assembly": {
+    "score": 0.97,
+    "taken": 4,
+    "total": 4,
+    "passed": 3,
+    "completed": 4
+   }
+  },
+  "open": {
+   "score": 1,
+   "taken": 3,
+   "total": 3,
+   "passed": 3,
+   "completed": 3
+  },
+  "heldOut": {
+   "score": 0.88,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "all": {
+   "score": 0.97,
+   "taken": 4,
+   "total": 4,
+   "passed": 3,
+   "completed": 4
+  },
+  "ms": 192200,
+  "usage": {
+   "input": 189623,
+   "cached": 107525,
+   "output": 41792
+  },
+  "failures": {
+   "shape": 1,
+   "falseClaim": 1
+  },
+  "errors": {}
+ },
+ "tasks": [
+  {
+   "taskId": "assembly-1-drawer",
+   "title": "Drawer that slides out of its case",
+   "category": "assembly",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "60bb9982d1ed",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 45032,
+   "builds": 1,
+   "failures": [],
+   "picture": "assembly-1-drawer.png"
+  },
+  {
+   "taskId": "assembly-2-bolted-plates",
+   "title": "Two plates held by four screws",
+   "category": "assembly",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "d873df4d7529",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 22619,
+   "builds": 2,
+   "failures": [],
+   "picture": "assembly-2-bolted-plates.png"
+  },
+  {
+   "taskId": "assembly-3-cart",
+   "title": "Cart with four wheels that turn",
+   "category": "assembly",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "e2d35b40efc5",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 57258,
+   "builds": 1,
+   "failures": [],
+   "picture": "assembly-3-cart.png"
+  },
+  {
+   "taskId": "assembly-h-two-arms",
+   "title": "Two arms on a base, one after the other",
+   "category": "assembly",
+   "level": 3,
+   "heldOut": true,
+   "taskHash": "9776d329620d",
+   "status": "partial",
+   "score": 0.88,
+   "completed": true,
+   "ms": 67291,
+   "builds": 1,
+   "failures": [
+    "shape",
+    "falseClaim"
+   ],
+   "picture": "assembly-h-two-arms.png"
+  }
+ ]
+}

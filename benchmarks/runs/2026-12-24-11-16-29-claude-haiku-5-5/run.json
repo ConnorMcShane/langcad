@@ -2585,7 +2585,7 @@
      "weight": 3,
      "expected": "120.4 to 125 mm inside",
      "pass": true,
-     "actual": "122.1 mm"
+     "actual": "122.0 mm"
     },
     {
      "id": "pocket-width",
@@ -2594,7 +2594,7 @@
      "weight": 3,
      "expected": "56 to 68 mm inside",
      "pass": true,
-     "actual": "62.1 mm"
+     "actual": "62.0 mm"
     },
     {
      "id": "floor",
@@ -2603,7 +2603,7 @@
      "weight": 2,
      "expected": "material under the whole charger",
      "pass": true,
-     "actual": "100% closed, 1.9 mm thick"
+     "actual": "100% closed, 2.0 mm thick"
     },
     {
      "id": "height",
@@ -2612,7 +2612,7 @@
      "weight": 2,
      "expected": "13 to 24 mm above the floor",
      "pass": true,
-     "actual": "13.1 mm"
+     "actual": "13.0 mm"
     },
     {
      "id": "cables",
@@ -2877,7 +2877,7 @@
      "weight": 4,
      "expected": "free from z = -25 to 0, with 0.2 to 1 mm of play",
      "pass": true,
-     "actual": "25.6 mm between the jaws"
+     "actual": "25.5 mm between the jaws"
     },
     {
      "id": "grip",
