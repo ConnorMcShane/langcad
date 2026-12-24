@@ -17,18 +17,20 @@ The library holds things people buy and design round (ADR-032). This page is its
 | 1 | Motors (steppers, servos, geared and plain DC motors) and metric ball bearings | 23 motors, about 60 bearings |
 | 2 | Small boards by Adafruit: sensors, amplifiers, motor drivers, power, clocks, GPS, radio; and boards that go on a Raspberry Pi | 74 boards, 6 Raspberry Pi hats |
 | 3 | Screens (OLED, colour, touch, e-paper), LED rings, sticks, matrices and number displays, and the Feather, QT Py and ItsyBitsy boards | 12 screens, 11 lights, 17 boards |
+| 4 | Pololu: motor, stepper and servo drivers, voltage regulators, relays, power switches, three sensors; motor brackets, hubs, wheels, ball casters; microswitches, a rocker and a toggle switch; battery holders | 34 boards, 20 for motion and brackets, 5 switches, 6 battery holders |
 
 ## Next, in order
 
 1. (done) Adafruit breakouts.
 2. (done) Adafruit screens, lights and small controller boards.
-3. Raspberry Pi (Zero 2 W, Pico 2, 3B+, cameras, HATs), Arduino (Nano, Mega, Micro, Uno R4), ESP32 DevKit, Teensy, STM32.
-4. Pololu motor and stepper drivers, regulators and geared motors.
-5. Battery holders, cells, power supplies, sockets for power and USB-C.
-6. Fans, heat sinks, speakers, audio jacks.
-7. Switches, buttons, arcade buttons, keypads, knobs.
-8. Magnets, standoffs, springs, hinges, couplings, linear bearings, pillow blocks, rails, wheels, propellers.
-9. Lamp holders and bulbs (ready-made certified sets only), brushless motors, linear actuators.
+3. For the smart home console and the small synth: sockets of 3.5 and 6.35 mm, tactile and arcade buttons, keyboard switches, encoders, more faders, speakers, microphones; ready-made lamp sets.
+4. Raspberry Pi (Zero 2 W, Pico 2, 3B+, cameras, HATs), Arduino (Nano, Mega, Micro, Uno R4), ESP32 DevKit, Teensy, STM32.
+5. (done) Pololu drivers, regulators, brackets and wheels.
+6. Cells, holders for 18650, power supplies, sockets for power and USB-C.
+7. Fans, heat sinks.
+8. Keypads, knobs.
+9. Magnets, standoffs, springs, hinges, couplings, linear bearings, pillow blocks, rails, propellers.
+10. Bulbs, brushless motors, linear actuators.
 
 ## Left out, and why
 
@@ -39,6 +41,10 @@ The library holds things people buy and design round (ADR-032). This page is its
 | Small brushless motors | shops disagree, and no drawing of a maker was found yet |
 | Small screens of no known make (GY-, KY- and the like) | makers differ and none publishes a drawing; the Adafruit ones are in instead |
 | OLED 1.12 inch, 1.5 inch and the 0.96 inch colour one | no drawing that shows both the holes and the picture |
+| Microswitch with a roller (Pololu 1404) | the drawing does not say how high its roller stands |
+| Bracket for the yellow plastic gear motor (Pololu 2670) | the drawing does not place its holes over its foot |
+| Dual MC33926 shield (Pololu 2503) | its holes are not dimensioned |
+| Aluminium standoffs of Pololu | threads in inches; metric ones of another maker come later |
 | Noctua fans | the site refuses to be read; another maker will be used |
 
 ## Design decisions, for an ADR
