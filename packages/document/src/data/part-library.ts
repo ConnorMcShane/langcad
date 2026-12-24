@@ -16,6 +16,7 @@ import { LIGHTS } from './parts/lights';
 import { LINEAR } from './parts/linear';
 import { MOTION } from './parts/motion';
 import { POLOLU } from './parts/pololu';
+import { RAILS } from './parts/rails';
 import { SCREENS } from './parts/screens';
 import { PART_GROUPS, reachOf, type LibraryPart, type PartTable, type XY } from './parts/shape';
 import { SOUND } from './parts/sound';
@@ -25,7 +26,7 @@ import { BALL_BEARINGS, METRIC_SETS, MOTORS, THREADED_INSERTS } from './standard
 export { PART_GROUPS, reachOf, type Cut, type LibraryPart, type Lump, type Opening, type PartGroup, type Port } from './parts/shape';
 
 /** The tables, apart from each other so that a test can see a name that is used twice. */
-export const PART_TABLES: readonly PartTable[] = [CONTROLS, SCREENS, LIGHTS, BOARDS, BREAKOUTS, HATS, FEATHERS, POLOLU, MOTION, SWITCHES, BATTERIES, SOUND, BUTTONS, LAMPS, CONTROLLERS, COOLING, LINEAR, HARDWARE];
+export const PART_TABLES: readonly PartTable[] = [CONTROLS, SCREENS, LIGHTS, BOARDS, BREAKOUTS, HATS, FEATHERS, POLOLU, MOTION, SWITCHES, BATTERIES, SOUND, BUTTONS, LAMPS, CONTROLLERS, COOLING, LINEAR, HARDWARE, RAILS];
 export const PART_LIBRARY: PartTable = Object.assign({}, ...PART_TABLES) as PartTable;
 
 const n = (x: number): string => String(Number(x.toFixed(2)) + 0);
@@ -98,7 +99,10 @@ const joined = (x: string): Set<string> => {
 let list: readonly Listed[] | undefined;
 /** Everything that is searched. It is made once: the tables do not change. */
 function listed(): readonly Listed[] {
-  const entry = (call: string, id: string, label: string, others: string, about: () => string): Listed => ({ call, label, about, names: joined(`${id} ${label}`), others: joined(others) });
+  const entry = (call: string, id: string, label: string, others: string, about: () => string): Listed => {
+    let said: string | undefined;
+    return { call, label, about: () => (said ??= about()), names: joined(`${id} ${label}`), others: joined(others) };
+  };
   const threads = Object.keys(METRIC_SETS).join(', ');
   list ??= [
     ...Object.entries(PART_LIBRARY).map(([id, p]) => entry(`part("${id}")`, id, p.label, `${p.words} ${p.group}`, () => describePart(id))),
@@ -123,8 +127,9 @@ export function searchParts(query: string, own: readonly OwnPart[] = []): FoundP
   const told = (p: Listed): FoundPart => ({ call: p.call, label: p.label, about: p.about() });
   if (words.length === 0) return all.map(told);
   const hit = (there: ReadonlySet<string>, w: string): number => {
-    if (there.has(w) || there.has(single(w))) return 1;
-    if (w.length > 2) for (const x of there) if (x.startsWith(single(w))) return 0.7;
+    const one = single(w);
+    if (there.has(w) || there.has(one)) return 1;
+    if (w.length > 2) for (const x of there) if (x.startsWith(one)) return 0.7;
     return 0;
   };
   // Two words that are one in the library ("micro sd") count for both.

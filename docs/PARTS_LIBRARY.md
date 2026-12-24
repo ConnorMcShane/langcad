@@ -21,6 +21,7 @@ The library holds things people buy and design round (ADR-032). This page is its
 | 5 | For the console and the synth: speakers, buzzers, a microphone, sockets of 3.5 and 6.35 mm, an XLR socket; tactile, arcade, plastic and metal push buttons, a slide switch, encoders with a nut, knobs; the holder of a lamp cord set and its shade rings | 16 for sound and its sockets, 23 buttons, switches, encoders and knobs, 3 for lamps |
 | 6 | More Raspberry Pi, Arduino, ESP32 and Teensy boards and four Raspberry Pi cameras; batteries, holders for 18650 cells, a power socket; fans and blowers from 20 to 120 mm; linear bearings, their blocks, a rod support and couplings | 11 boards, 4 cameras, 10 for power, 13 for cooling, 13 for motion |
 | 7 | Hardware: standoffs and spacers for M2.5 and M3, magnets, the nut of a T8 lead screw, small linear actuators; a phone keypad, the Seeed XIAO, and boards for encoders and keys | 29 for hardware, 5 for motion, 6 boards and controls |
+| 8 | Linear rails MGN7 to MGN15 with their carriages, aluminium profile 20 x 20, USB-C sockets for a panel, LED bulbs, coin cells, a D cell, a heat sink. The search is three times as quick | 19 for motion, 5 profiles, 2 sockets, 5 bulbs, 5 cells, 1 heat sink |
 
 ## Next, in order
 
@@ -29,11 +30,11 @@ The library holds things people buy and design round (ADR-032). This page is its
 3. (done) For the smart home console and the small synth, and the holder of a lamp cord set.
 4. (done, but for the ones under Left out) Raspberry Pi, Arduino, ESP32, Teensy. Still to do: STM32, SparkFun, Waveshare.
 5. (done) Pololu drivers, regulators, brackets and wheels.
-6. (begun) More cells (C, D, coin cells), power supplies, sockets for USB-C and mains with a switch.
-7. (fans done) Heat sinks.
+6. (cells and USB-C sockets done) The C cell, holders for coin cells, ready mains adapters.
+7. (begun) Larger heat sinks.
 8. (begun) More keypads and knobs.
-9. (begun) Springs, hinges, flanged bearing blocks, rails, propellers, longer standoffs and M2.5 ones.
-10. Bulbs, brushless motors.
+9. (begun) Springs, hinges, flanged bearing blocks, profile 20 x 40 and 30 x 30, propellers, longer standoffs and M2.5 ones.
+10. (bulbs done) Brushless motors.
 
 ## Left out, and why
 
@@ -52,6 +53,7 @@ The library holds things people buy and design round (ADR-032). This page is its
 | Arduino Mega 2560 | the drawing in its data sheet does not place its holes |
 | Blowers 5020 and 7530 (Sunon) | one of their holes is not placed by a number |
 | HC-SR04 distance sensor | the drawing found does not say how wide and how far apart its two eyes are, and gives two lengths for its board |
+| Flight controller with speed controllers (SpeedyBee F405 V4) | its page gives two different sizes |
 | Bearing block KFL08 | shops give 36 and 37 between its holes, and no drawing of a maker was found |
 | Open mains power supplies (Mean Well LRS) and mains inlets | their terminals are for people who may wire mains; a ready adapter and the DC socket are in instead |
 | Keypads Adafruit 3844 and 3845 | only their outline is given, not how they are fixed |

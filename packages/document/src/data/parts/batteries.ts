@@ -16,6 +16,11 @@ const cell = (label: string, words: string, across: number, long: number, source
   note: `it lies along x and is drawn as large as it may be, with its knob${note}`, source,
 });
 
+const coin = (name: string, across: number, high: number): LibraryPart => ({
+  label: `Coin cell ${name}, ${across} x ${high} mm`, group: 'Power', words: 'button battery lithium 3V watch', sits: 'flat', solids: [{ from: 0, to: high, round: across }],
+  note: 'drawn as large as it may be, on its + side; a child who swallows one is in danger: close its lid with a screw', source: `https://energy.panasonic.com/dam/master/pdf/en/datasheet/lithium/${name}_Datasheet_EN.pdf`,
+});
+
 const pouch = (item: string, power: number, size: XY, high: number): LibraryPart => ({
   label: `LiPo battery 3.7 V, ${power} mAh (Adafruit ${item})`, group: 'Power', words: 'battery lipo lithium polymer rechargeable flat pouch cell JST', sits: 'flat',
   solids: [{ from: 0, to: high, box: size }],
@@ -52,6 +57,11 @@ export const BATTERIES: PartTable = {
   'battery-holder-4xaaa': holder('1145', 'Battery holder for 4 AAA', '6V', [53, 50], 13),
   'battery-aa': cell('Battery AA', 'penlite LR6 mignon 1.5V', 14.5, 50.5, 'https://data.energizer.com/pdfs/E91NA0426.pdf'),
   'battery-aaa': cell('Battery AAA', 'LR03 micro 1.5V', 10.5, 44.5, 'https://energizer.com/wp-content/uploads/2025/01/ENR-max-aaa.pdf'),
+  'battery-d': cell('Battery D', 'LR20 mono 1.5V large torch', 34.2, 61.5, 'https://www.tme.eu/Document/239eb261811a67c0592be523880bc0b7/bat-lr20-egb.pdf'),
+  'coin-cell-cr2016': coin('CR2016', 20, 1.6),
+  'coin-cell-cr2025': coin('CR2025', 20, 2.5),
+  'coin-cell-cr2032': coin('CR2032', 20, 3.2),
+  'coin-cell-cr2450': coin('CR2450', 24.5, 5),
   'battery-18650': cell('Battery 18650 with a protection board (Adafruit 1781)', 'lithium li-ion rechargeable 3.7V', 18, 69, 'https://www.adafruit.com/product/1781', '; cells without that board are about 65 long'),
   'battery-9v': {
     label: 'Battery 9 V', group: 'Power', words: 'battery block PP3 6LR61', sits: 'flat',
