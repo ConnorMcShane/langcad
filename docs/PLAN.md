@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 19:15
+Updated: 2026-12-24 19:20
 
 ## Decisions
 
@@ -28,7 +28,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Assemblies by hand | Fit two parts together | live | The Place button: click a face or a hole on each, and one moves into place |
 | Assemblies by hand | Hinge, slider and fixed joints | live | The Joint button: click the two parts and the axis, with limits; gears and belts that are drawn are linked here too |
 | Assemblies by hand | Brass inserts for 3D printed parts | live | Threaded inserts M2 to M5 that are melted in with a soldering iron: the Hole tool makes the hole a little too small on purpose, Insert puts the insert in and proposes a bolt that ends in it. A wrong hole or a thin wall gets a warning |
-| Assemblies by hand | Gears, pulleys and belts | planned | Draw them and link them without writing text |
+| Assemblies by hand | Gears, pulleys and belts | live | The Gears button: two gears, a gear and a rack, two pulleys with a belt, or a worm and its wheel, on the shaft you click, turning together at once |
 | Ambitious designs | Hard benchmark tasks | building | A geared car that steers, a drone and a robot arm, tried by Haiku and Opus |
 | Ambitious designs | More parts to buy | planned | Brushless motors, propellers, standoffs and batteries, as far as the trials show they are missed |
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
@@ -74,7 +74,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
-| 2026-12-24 19:15 | Brass inserts for printed parts (language 1.13, ADR-029), by hand and for the assistant: hole, insert and a bolt to match, all in the parts list and the assembly guide. The intended overlap is no longer called a collision, and holes that are missing, too tight, too wide, too shallow or too near an edge are |
+| 2026-12-24 19:20 | The Gears button: gears, racks, belts and worms by hand (ADR-030). Click the shaft, give the teeth, and the window says how far apart the shafts are. A gear can also be added to one that is there |
+| 2026-12-24 19:05 | Brass inserts for printed parts (language 1.13, ADR-029), by hand and for the assistant: hole, insert and a bolt to match, all in the parts list and the assembly guide. The intended overlap is no longer called a collision, and holes that are missing, too tight, too wide, too shallow or too near an edge are |
 | 2026-12-24 18:50 | The Joint button: a part turns, slides or moves along with another one after two clicks, and joints can be changed and removed. Brass inserts added to the plan, as the user asked |
 | 2026-12-24 18:27 | The Place button fits two parts together: flat faces that are clicked meet, and a hole goes in line with a rod; the step can be opened again and changed |
 | 2026-12-24 18:18 | Insert also puts a motor or a servo on the face you click, and cuts the openings for its shaft or body and its screws |

@@ -26,7 +26,8 @@ export type FeatureDialogState =
 export type PlaneDialogState = { readonly mode: 'create' } | { readonly mode: 'edit'; readonly featureId: string };
 
 /** The joint dialog: a new joint, or the one with this name in the program. */
-export type JointDialogState = { readonly id: string | null };
+/** The window for joints. With `gears` it draws gears and belts, which are joined from the start. */
+export type JointDialogState = { readonly id: string | null; readonly gears?: true };
 
 /** What a click in the viewport adds to the selection while a dialog waits for picks. */
 export type PickKind = 'edge' | 'face';

@@ -24,6 +24,7 @@ export type IconName =
   | 'standardPart'
   | 'place'
   | 'joint'
+  | 'gears'
   | 'delete-part'
   | 'mirror'
   | 'measure'
@@ -187,6 +188,14 @@ const PATHS: Record<IconName, ReactElement> = {
       <circle cx="4.5" cy="11.5" r="2.5" />
       <path d="M6.3 9.7L12.5 3.5" />
       <path d="M8.5 13.5a6 6 0 0 0 3.6-5M10.6 9.6l1.5-1.3 1.2 1.6" style={ACCENT} />
+    </>
+  ),
+  // Gears: a large wheel and a small one that it drives.
+  gears: (
+    <>
+      <circle cx="5.8" cy="9.6" r="3" />
+      <path d="M5.8 5v1.6M5.8 12.6v1.6M1.2 9.6h1.6M8.8 9.6h1.6M2.6 6.4l1.1 1.1M7.9 11.7L9 12.8M2.6 12.8l1.1-1.1" />
+      <path d="M12 2.9a2 2 0 1 1-.01 0M12 1.4v1.5M12 6.9v1.5M8.5 4.9H10M14 4.9h1.5" style={ACCENT} />
     </>
   ),
   // Fit parts together: a peg going into the socket of another part.

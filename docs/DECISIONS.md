@@ -486,3 +486,13 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 **What is checked instead** (`INSERT_HOLE`, `packages/engine/src/inserts.ts`): there is a hole, it is not more than 0.3 mm narrower than the table says, the insert holds on all sides, the hole is about 1 mm deeper than the insert, and there is 1.6 mm of wall round it. Sources differ on the wall, from 1.6 to 3.2 mm; the smallest value is the one that warns.
 
 **Assembly.** Inserts go in before anything goes on their part, each as a step of its own, because they are hot.
+
+## ADR-030: gears by hand are lines of the program
+
+**Date:** 2026-12-24. **Status:** accepted by the assistant in autonomous mode; the user can change it.
+
+The Gears window writes the text that a person or the assistant would write (`packages/document/src/lang/gear-lines.ts`): sizes on params, a sketch and an extrude for each wheel, the second placed by the first with `meets:`, and one `gears(...)` line. There is no new kind of feature and nothing new in the language. So one undo takes all of it away, the sizes are changed in the side panel, and what follows from them follows (ADR-028).
+
+A click gives numbers, not a link: a gear on a shaft that is clicked stays where it is when the shaft moves later. The same holds for bought parts (ADR-023).
+
+The window reads the program that it would write before it is kept, so a belt that is too short is refused there, in the words of the language, and the distance between the shafts comes from the same place as the shape.

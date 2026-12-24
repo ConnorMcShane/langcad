@@ -122,6 +122,12 @@ export function openJointDialog(id: string | null): void {
   workspaceStore.getState().setJointDialog({ id });
 }
 
+/** Opens the window that draws gears and belts. It closes as the joint dialog does. */
+export function openGearsDialog(): void {
+  openJointDialog(null);
+  workspaceStore.getState().setJointDialog({ id: null, gears: true });
+}
+
 /** Closes the joint dialog, if open, and gives the view its bodies, filters and selection back. */
 export function closeJointDialog(): void {
   if (!workspaceStore.getState().jointDialog) return;

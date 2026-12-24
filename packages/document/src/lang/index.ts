@@ -3,10 +3,11 @@ export { parseProgram, positionOf, quoteName, type Diag, type Fix, type Program,
 export { differences, follow, printProgram, reconcile, type Difference } from './reconcile';
 export { printAxis, printFeature } from './print';
 export { jointLines, printJoint, withJoint, withoutJoint, type JointKind, type JointLine } from './joint-lines';
+export { BELT_WIDE, drawnWheels, gearLines, withGears, type DrawnWheel, type GearChoice, type GearKind } from './gear-lines';
 export { nameRepeats, type Renamed } from './repeats';
 export type { Joint, JointAxis } from './joints';
 export { withExploded, withoutExploded } from './exploded';
-export { beltsOf, type Belt } from './belts';
+export { beltLength, beltsOf, GT2, type Belt } from './belts';
 export { tidyProgram, type Tidied } from './tidy';
 export { OPS, OP_BY_NAME, type OpSpec, type ArgSpec } from './catalog';
 export { languageReference, languageSkill } from './skill';

@@ -19,6 +19,7 @@ import { useWorkspace, workspaceStore, type SectionSettings } from '../state/wor
 import { Icon, type IconName } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 import { ViewCube } from './ViewCube';
+import { GearsDialog } from '../features/dialogs/GearsDialog';
 import { JointDialog } from '../features/dialogs/JointDialog';
 import { FeatureDialog } from '../features/dialogs/FeatureDialog';
 import { bodyCatalog } from './body-catalog';
@@ -286,7 +287,7 @@ export function ViewportPane() {
       ) : null}
       {jointDialog ? (
         <div className="dialog-box" data-testid="dialog-box">
-          <JointDialog key={jointDialog.id ?? ''} state={jointDialog} />
+          {jointDialog.gears ? <GearsDialog /> : <JointDialog key={jointDialog.id ?? ''} state={jointDialog} />}
         </div>
       ) : null}
       {planeDialog ? (

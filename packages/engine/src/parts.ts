@@ -45,6 +45,8 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
     const places = f.places.map((p) => p.map((x) => value(x.expr)) as unknown as V3).filter((p) => p.every((x) => x !== undefined));
     return [[f.id, { facing: f.facing, places, last: LAST[f.part], ...(bite === undefined ? {} : { bite }), ...(s ? { melts: { long: s.length, across: s.outside } } : {}) }] as const];
   })]);
+  // A belt goes on last: it is not what the wheels are put on.
+  for (const b of beltsOf(doc).keys()) out.set(b, { ...out.get(b), last: 0.5 });
   for (const [a, b] of pairs) out.set(a, { ...out.get(a), runsWith: [...(out.get(a)?.runsWith ?? []), b] });
   return out;
 }

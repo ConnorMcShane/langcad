@@ -3,7 +3,7 @@
 // Undo and redo come from the app commands, so the menu, the shortcuts and the toolbar cannot disagree.
 import { appCommands } from '../commands/app-commands';
 import { commandById } from '../commands/commands';
-import { openFeatureDialog, openJointDialog, openPlaneDialog, pickKindOf } from '../features/dialogs/dialog-session';
+import { openFeatureDialog, openGearsDialog, openJointDialog, openPlaneDialog, pickKindOf } from '../features/dialogs/dialog-session';
 import type { DialogKind } from '../modelling/feature-forms';
 import type { CombineOp } from '../modelling/combine-forms';
 import type { IconName } from '../ui/Icon';
@@ -161,6 +161,22 @@ function jointTool(): PartTool {
     help: 'Let a part turn, slide or move along with another one: click the two parts and the axis, and give it limits.',
     disabled: (s) => s.locked || s.busy,
     run: () => openJointDialog(null),
+  };
+}
+
+/** Gears, racks, belts and worms, which turn together from the start. */
+function gearsTool(): PartTool {
+  return {
+    id: 'gears',
+    label: 'Gears and belts',
+    text: 'Gears',
+    icon: 'gears',
+    group: 'assembly',
+    testId: 'new-gears',
+    keywords: ['gear', 'gear wheel', 'cog', 'teeth', 'pinion', 'rack', 'pulley', 'belt', 'timing belt', 'GT2', 'worm', 'reduction', 'ratio', 'transmission', 'drive'],
+    help: 'Draw two gears, a gear and a rack, two pulleys with a belt, or a worm and its wheel. They fit and turn together at once.',
+    disabled: (s) => s.locked || s.busy,
+    run: openGearsDialog,
   };
 }
 
@@ -422,6 +438,7 @@ export function partTools(): readonly PartTool[] {
     insertTool(),
     placeTool(),
     jointTool(),
+    gearsTool(),
     transformTool('move'),
     transformTool('rotate'),
     transformTool('scale'),
