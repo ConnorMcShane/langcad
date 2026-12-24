@@ -292,17 +292,35 @@ const BACK = [(p: V3): V3 => p, (p: V3): V3 => [p[2], p[0], p[1]], (p: V3): V3 =
 const REACH = 0.4 + 2 * SKIN;
 
 /** A body seen along each of the three axes. */
-type Views = readonly Solid[];
-const viewsOf = (s: Solid): Views => CYCLES.map((c, i) => (i === 0 ? s : s.moved(c)));
+type Views = (v: number) => Solid;
+function viewsOf(s: Solid): Views {
+  const made: (Solid | undefined)[] = [s];
+  return (v) => (made[v] ??= s.moved(CYCLES[v]!));
+}
+
+/** Whether a box, after a move, is clear of another one: the quick answer for most pairs, without a look at their surfaces. */
+function boxClear(a: Solid, pose: Pose, b: Solid): boolean {
+  for (let k = 0; k < 3; k++) {
+    let [low, high] = [pose[k * 4 + 3]!, pose[k * 4 + 3]!];
+    for (let c = 0; c < 3; c++) {
+      const [x, y] = [pose[k * 4 + c]! * a.min[c]!, pose[k * 4 + c]! * a.max[c]!];
+      low += Math.min(x, y);
+      high += Math.max(x, y);
+    }
+    if (high < b.min[k]! || low > b.max[k]!) return true;
+  }
+  return false;
+}
 
 /** A place that is inside both bodies, deeper than their skin, or null. */
 function clash(a: Views, b: Views, skin = SKIN): V3 | null {
   let best = null as { readonly len: number; readonly at: V3 } | null;
   for (let v = 0; v < 3; v++) {
-    const [p, q] = [a[v]!, b[v]!];
-    const lo = [0, 1, 2].map((k) => Math.max(p.min[k]!, q.min[k]!));
-    const hi = [0, 1, 2].map((k) => Math.min(p.max[k]!, q.max[k]!));
+    const [whole, q] = [a(v), b(v)];
+    const lo = [0, 1, 2].map((k) => Math.max(whole.min[k]!, q.min[k]!));
+    const hi = [0, 1, 2].map((k) => Math.min(whole.max[k]!, q.max[k]!));
     if (lo.some((x, k) => hi[k]! - x < 2 * skin)) return null;
+    const p = whole.over(lo, hi, 2 * skin);
     for (let i = 0; i < LINES; i++) {
       for (let j = 0; j < LINES; j++) {
         const x = lo[0]! + ((i + 0.5) / LINES) * (hi[0]! - lo[0]!);
@@ -392,8 +410,9 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
         // Seen from b, only a moves. Two parts that move as one cannot meet.
         const rel = followed(pa, back(pb));
         if (rel.every((x, i) => Math.abs(x - AT_REST[i]!) < 1e-9)) continue;
-        const moved = solids.get(a)!.moved((p) => put(rel, p));
-        const other = solids.get(b)!;
+        const [own, other] = [solids.get(a)!, solids.get(b)!];
+        if (boxClear(own, rel, other) || boxClear(other, back(rel), own)) continue;
+        const moved = own.posed(rel);
         if ([0, 1, 2].some((k) => moved.max[k]! < other.min[k]! || moved.min[k]! > other.max[k]!)) continue;
         const at = clash(viewsOf(moved), views.get(b)!, skin(a, b));
         if (at) hits.set(key, { a, b, value, at: put(pb, at) });
@@ -403,7 +422,7 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
     const seen = bar?.body ?? drive.body;
     const body = solids.get(seen);
     const ends = !body ? [] : [drive.from, drive.to].filter((v) => Math.abs(v) > 1e-9 && !(drive.unit === 'angle' && Math.abs(v - FULL_TURN) < 1e-9)).map((value) => {
-      const s = body.moved((p) => put(posesOf(m, new Map([[drive.id, value]])).get(seen) ?? AT_REST, p));
+      const s = body.posed(posesOf(m, new Map([[drive.id, value]])).get(seen) ?? AT_REST);
       return { value, min: s.min, max: s.max };
     });
     const [amount, line] = [amounts(m, new Map([[drive.id, 1]])), new Map([...m.joints].sort((a, b) => Number(b.kind === 'gears') - Number(a.kind === 'gears')).flatMap((j) => ('line' in j ? [[j.body, j.line] as const] : [])))];

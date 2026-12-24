@@ -2,8 +2,8 @@
 // for the thing to work: that it moves as asked, that nothing collides, that it goes together, and that what it is for fits. On trial
 // first (ADR-026).
 
-import { checkMotion, movedMeshes, NOTHING_MOVES, posesOf, put, type Drive, type Pose } from '@cad/engine/moving';
-import { about, clear, drivesOf, goesTogether, stirred } from '../assembly';
+import { checkMotion, movedMeshes, NOTHING_MOVES, put, type Drive, type Pose } from '@cad/engine/moving';
+import { about, clear, cornersOf, drivesOf, goesTogether, middleOf, poseAt as at, sizeOf, sound, stirred, turnOf } from '../assembly';
 import type { Check, Part } from '../checks';
 import { range, reach } from '../fit';
 import type { Piece } from '../motion';
@@ -11,21 +11,9 @@ import type { Solid, V3 } from '../solid';
 import type { Task } from '../task';
 
 const DEG = Math.PI / 180;
-const sizeOf = (s: Solid): V3 => [0, 1, 2].map((k) => s.max[k]! - s.min[k]!) as unknown as V3;
 const room = (s: Solid): number => sizeOf(s).reduce((a, b) => a * b, 1);
 const largestFirst = (made: readonly Piece[]): Piece[] => [...made].sort((a, b) => room(b.solid) - room(a.solid));
-const middleOf = (s: Solid): V3 => [0, 1, 2].map((k) => (s.min[k]! + s.max[k]!) / 2) as unknown as V3;
 const n = (x: number): string => String(Number(x.toFixed(1)) + 0);
-const cornersOf = (p: Part, id: string): V3[] => (p.built.meshes.get(id)?.faces ?? []).flatMap((f) => Array.from({ length: f.positions.length / 3 }, (_, i): V3 => [f.positions[i * 3]!, f.positions[i * 3 + 1]!, f.positions[i * 3 + 2]!]));
-const turnOf = (m: Pose | undefined): number => (m ? Math.acos(Math.max(-1, Math.min(1, (m[0]! + m[5]! + m[10]! - 1) / 2))) : 0);
-const at = (p: Part, d: Drive, value: number): Map<string, Pose> => posesOf(p.built.mechanism, new Map([[d.id, value]]));
-
-/** At least so many parts, none of them in pieces. */
-const sound = (least: number): Check =>
-  about('parts', `At least ${least} parts to make, each one closed solid`, `${least} or more, 1 solid each`, (made, p) => {
-    const broken = p.bodies.filter((b) => made.some((q) => q.id === b.id) && (b.solids ?? 1) !== 1).map((b) => b.id);
-    return { pass: made.length >= least && broken.length === 0, actual: `${made.length} parts${broken.length > 0 ? `, in pieces: ${broken.join(', ')}` : ''}` };
-  }, { group: 'valid' });
 
 /** The outside of the thing, largest side first, whichever way it lies. */
 const about3 = (want: readonly (readonly [number, number])[], expected: string, count = Infinity): Check =>

@@ -11,26 +11,34 @@ const NUDGE = [0.000_137, 0.000_271] as const;
 export class Solid {
   readonly min: V3;
   readonly max: V3;
-  private readonly bins: number[][];
   private readonly n = 48;
+  private binned: number[][] | undefined;
 
   /** `tri` holds nine numbers for each triangle. */
   constructor(private readonly tri: Float64Array) {
     const min: [number, number, number] = [Infinity, Infinity, Infinity];
     const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < tri.length; i++) {
-      const k = i % 3;
-      min[k] = Math.min(min[k]!, tri[i]!);
-      max[k] = Math.max(max[k]!, tri[i]!);
+    for (let i = 0; i < tri.length; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const x = tri[i + k]!;
+        if (x < min[k]!) min[k] = x;
+        if (x > max[k]!) max[k] = x;
+      }
     }
     this.min = min;
     this.max = max;
-    this.bins = Array.from({ length: this.n * this.n }, () => []);
+  }
+
+  /** The triangles over each field of a raster, worked out when the first line is asked for: many shapes are only compared by their box. */
+  private get bins(): number[][] {
+    if (this.binned) return this.binned;
+    const [bins, { tri, n }] = [Array.from({ length: this.n * this.n }, (): number[] => []), this];
     for (let t = 0; t < tri.length; t += 9) {
-      const x = [tri[t]!, tri[t + 3]!, tri[t + 6]!];
-      const y = [tri[t + 1]!, tri[t + 4]!, tri[t + 7]!];
-      for (let i = this.bin(Math.min(...x), 0); i <= this.bin(Math.max(...x), 0); i++) for (let j = this.bin(Math.min(...y), 1); j <= this.bin(Math.max(...y), 1); j++) this.bins[i * this.n + j]!.push(t);
+      const [ax, ay, bx, by, cx, cy] = [tri[t]!, tri[t + 1]!, tri[t + 3]!, tri[t + 4]!, tri[t + 6]!, tri[t + 7]!];
+      const [i1, j0, j1] = [this.bin(Math.max(ax, bx, cx), 0), this.bin(Math.min(ay, by, cy), 1), this.bin(Math.max(ay, by, cy), 1)];
+      for (let i = this.bin(Math.min(ax, bx, cx), 0); i <= i1; i++) for (let j = j0; j <= j1; j++) bins[i * n + j]!.push(t);
     }
+    return (this.binned = bins);
   }
 
   static of(meshes: Iterable<TessellatedBody>): Solid | null {
@@ -44,6 +52,30 @@ export class Solid {
     const out = new Float64Array(this.tri.length);
     for (let i = 0; i < out.length; i += 3) out.set(to([this.tri[i]!, this.tri[i + 1]!, this.tri[i + 2]!]), i);
     return new Solid(out);
+  }
+
+  /** The same shape after a move given as a matrix, row by row. */
+  posed(m: readonly number[]): Solid {
+    const { tri } = this;
+    const out = new Float64Array(tri.length);
+    for (let i = 0; i < out.length; i += 3) {
+      const [x, y, z] = [tri[i]!, tri[i + 1]!, tri[i + 2]!];
+      for (let k = 0; k < 3; k++) out[i + k] = m[k * 4]! * x + m[k * 4 + 1]! * y + m[k * 4 + 2]! * z + m[k * 4 + 3]!;
+    }
+    return new Solid(out);
+  }
+
+  /** What of the surface lies over or under a field. Upright lines inside the field cross it at the same heights as the whole shape. */
+  over(min: readonly number[], max: readonly number[], margin: number): Solid {
+    const { tri } = this;
+    const [x0, y0, x1, y1] = [min[0]! - margin, min[1]! - margin, max[0]! + margin, max[1]! + margin];
+    const out: number[] = [];
+    for (let t = 0; t < tri.length; t += 9) {
+      const [ax, ay, bx, by, cx, cy] = [tri[t]!, tri[t + 1]!, tri[t + 3]!, tri[t + 4]!, tri[t + 6]!, tri[t + 7]!];
+      if (Math.max(ax, bx, cx) < x0 || Math.min(ax, bx, cx) > x1 || Math.max(ay, by, cy) < y0 || Math.min(ay, by, cy) > y1) continue;
+      for (let i = t; i < t + 9; i++) out.push(tri[i]!);
+    }
+    return new Solid(Float64Array.from(out));
   }
 
   get size(): V3 {
