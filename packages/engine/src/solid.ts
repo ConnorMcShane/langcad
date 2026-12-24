@@ -78,6 +78,27 @@ export class Solid {
     return new Solid(Float64Array.from(out));
   }
 
+  /** The directions square to its largest flat faces, largest first: one of the two for each. Flats that are a small share of the surface do not count. */
+  flats(share = 0.05, most = 4): V3[] {
+    const { tri } = this;
+    const found = new Map<string, { n: V3; area: number }>();
+    let whole = 0;
+    for (let t = 0; t < tri.length; t += 9) {
+      const [a, b] = [3, 6].map((o) => [0, 1, 2].map((k) => tri[t + o + k]! - tri[t + k]!)) as [number[], number[]];
+      const c = [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
+      const area = Math.hypot(...c);
+      if (area < 1e-9) continue;
+      whole += area;
+      const first = c.find((x) => Math.abs(x) > 1e-4 * area)!;
+      const n = c.map((x) => (x * Math.sign(first)) / area) as unknown as V3;
+      const key = n.map((x) => Math.round(x * 500) + 0).join();
+      const at = found.get(key);
+      if (at) at.area += area;
+      else found.set(key, { n, area });
+    }
+    return [...found.values()].filter((f) => f.area >= share * whole).sort((a, b) => b.area - a.area).slice(0, most).map((f) => f.n);
+  }
+
   get size(): V3 {
     return [0, 1, 2].map((k) => this.max[k]! - this.min[k]!) as unknown as V3;
   }

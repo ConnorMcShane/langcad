@@ -5,7 +5,7 @@
 import { withoutPlay } from './no-play';
 import { layParts } from './way-up';
 import { insertHoles } from './inserts';
-import { beltsOf, describePart, isoMetricHole, MOTORS, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
+import { beltsOf, describePart, isoMetricHole, MOTORS, PART_LIBRARY, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
 
 import { meantOverlaps, takeApart, type FitStep } from './exploded';
 import { partHints, partsList, type PartLine } from './parts';
@@ -578,6 +578,23 @@ function screwHint(compiled: Compiled, o: { readonly a: string; readonly b: stri
   return h ? `A screw makes no hole. For ${h.designation} cut one of ${h.clearance.normal} mm that it passes through, or ${h.tapDrill} mm that its thread bites into, along its whole length, and room for its head.` : undefined;
 }
 
+/** A direction in words: an axis, or its three numbers. */
+function towards(d: readonly number[]): string {
+  const long = Math.hypot(...d);
+  const k = d.findIndex((x) => Math.abs(x) > long * (1 - 1e-6));
+  return k >= 0 ? `${d[k]! < 0 ? '-' : ''}${'XYZ'[k]}` : `(${d.map((x) => Number((x / long).toFixed(2)) + 0).join(', ')})`;
+}
+
+/**
+ * Knobs and caps ride on the shaft or the lever of the control that they sit on, and that is drawn standing still. So where the two meet
+ * when the knob moves is no mistake.
+ */
+function withoutKnobs(m: MotionReport, bodies: readonly BodyFacts3D[], controls: ReadonlySet<string>): MotionReport {
+  const box = (id: string): BodyFacts3D => bodies.find((b) => b.id === id)!;
+  const sits = (a: string, b: string): boolean => controls.has(b) && [0, 1, 2].every((k) => box(a).min[k]! < box(b).max[k]! && box(b).min[k]! < box(a).max[k]!);
+  return { ...m, travels: m.travels.map((t) => ({ ...t, hits: t.hits.filter((h) => !(h.a === t.drive.body && sits(h.a, h.b)) && !(h.b === t.drive.body && sits(h.b, h.a))) })) };
+}
+
 function collisions(compiled: Compiled, m: MotionReport): Diag[] {
   const span = (id: string): Diag['span'] => (compiled.steps.get(id) ?? compiled.names.find((s) => s.name?.name === id))?.span ?? { start: 0, end: 0 };
   return [
@@ -634,7 +651,8 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
     return s ? [[b.id, s] as const] : [];
   }) : []);
   const meant = meantOverlaps(solids, hints);
-  const motion = ok && bodies.length > 1 ? checkMotion(mechanism, meshes, meant.bite) : undefined;
+  const controls = new Set([...bought].flatMap(([id, f]) => (f.part === 'part' && PART_LIBRARY[f.size]?.group === 'Controls' ? [id] : [])));
+  const motion = ok && bodies.length > 1 ? withoutKnobs(checkMotion(mechanism, meshes, meant.bite), bodies, controls) : undefined;
   const fit = ok && bodies.length > 1 ? takeApart(solids, hints) : [];
   if (ok) missed.push(...lostJoints(mechanism), ...insertHoles(compiled, made, meshes, hints));
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
@@ -692,7 +710,7 @@ export function formatReport(source: string, r: BuildReport): string {
   if (r.parts.length > 0) out.push('', 'PARTS LIST', ...r.parts.map((p) => `- ${p.get}: ${p.count} x ${p.name}`));
   if (r.fit.length > 1) {
     out.push('', 'PUTTING IT TOGETHER (in this order)');
-    r.fit.forEach((s, i) => out.push(`${i + 1}. ${s.body}${i === 0 ? '' : s.stuck ? `: CHECK: it cannot slide into its place, see NO_WAY_IN` : `: goes in towards ${s.out!.startsWith('-') ? s.out!.slice(1) : `-${s.out}`}, at ${s.on}`}`));
+    r.fit.forEach((s, i) => out.push(`${i + 1}. ${s.body}${i === 0 ? '' : s.stuck ? `: CHECK: it cannot slide into its place, see NO_WAY_IN` : `: goes in towards ${s.dir ? towards(s.dir.map((x) => -x)) : s.out!.startsWith('-') ? s.out!.slice(1) : `-${s.out}`}${s.last ? `, then ${n(Math.hypot(...s.last), 1)} mm towards ${towards(s.last)} into its place` : ''}, at ${s.on}`}`));
   }
   if (r.shafts.length > 0) out.push('', 'ON THE MOTOR', ...r.shafts.map(shaftLine));
   if (r.motion && r.motion.travels.length > 0) {

@@ -2,7 +2,7 @@
 // overlap with the part is no mistake, and what can be wrong is the hole: none, too narrow, too wide, too shallow, or too near an edge.
 
 import { INSERT_ROOM, THREADED_INSERTS, type Compiled, type Diag, type TessellatedBody } from '@cad/document';
-import type { PartHint } from './exploded';
+import { acrossOf, dirOf, type PartHint } from './exploded';
 import { Solid, type V3 } from './solid';
 
 const ROUND = 16;
@@ -18,15 +18,14 @@ export function insertHoles(compiled: Compiled, made: readonly { readonly id: st
   const full = (p: V3): boolean => solids.some((s) => s.has(p));
   return inserts.flatMap((f): Diag[] => {
     const s = THREADED_INSERTS[f.size]!;
-    const k = 'XYZ'.indexOf(f.facing.replace('-', ''));
-    const into = f.facing.startsWith('-') ? 1 : -1;
-    const u = (k + 1) % 3;
+    const out = hints.get(f.id)?.dir ?? dirOf(f.facing);
+    const [u, v] = acrossOf(out);
     const want = `For ${f.size} cut a hole of ${s.hole} mm, ${Number((s.length + INSERT_ROOM.below).toFixed(1))} mm deep, from the face it is flush with, and put the insert at the open end of it, facing: the way the hole opens.`;
     const found = new Map<string, string>();
     for (const o of hints.get(f.id)?.places ?? []) {
       const at = (deep: number, r: number, i: number): V3 => {
         const w = ((i + 0.37) / ROUND) * 2 * Math.PI;
-        return [0, 1, 2].map((c) => o[c]! + (c === k ? into * deep : c === u ? r * Math.cos(w) : r * Math.sin(w))) as unknown as V3;
+        return [0, 1, 2].map((c) => o[c]! - out[c]! * deep + r * (u[c]! * Math.cos(w) + v[c]! * Math.sin(w))) as unknown as V3;
       };
       const all = Array.from({ length: ROUND }, (_, i) => i);
       const where = `(${o.map((x) => Number(x.toFixed(2)) + 0).join(', ')})`;

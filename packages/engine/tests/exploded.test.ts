@@ -115,3 +115,72 @@ ${end}`;
   const cap = 'c_p = plane(YZ, offset: 22 mm)\nv = sketch(on: c_p) { c = circle(center: (0, 0), diameter: 10 mm) }\ncap = extrude(v, distance: 2 mm)\nfix = attach(cap, to: block)\n';
   expect(await codes('YZ', cap)).toEqual([]);
 }, 60_000);
+
+const LEANING = `model("Desk")
+param lean = 30 deg
+side = sketch(on: YZ) { r = rect(center: (0, 0), size: (60, 60)) }
+case = extrude(side, distance: 80 mm)
+back = plane(XY, offset: -20 mm)
+low = sketch(on: back) { r = rect(center: (40, 0), size: (60, 40)) }
+room = extrude(low, distance: 45 mm, cut: case)
+face = plane(XY, offset: 25 mm)
+slot = sketch(on: face) { c = circle(center: (40, 0), diameter: 7 mm) }
+window = extrude(slot, distance: 10 mm, cut: case)
+under = plane(XY, offset: -40 mm)
+open = sketch(on: under) { r = rect(center: (40, 0), size: (60, 40)) }
+way_in = extrude(open, distance: 30 mm, cut: case)
+inner = plane(XY, offset: 15 mm)
+b = sketch(on: inner) { r = rect(center: (40, 0), size: (20, 12)) }
+knob = extrude(b, distance: 10 mm)
+st = sketch(on: knob.top) { c = circle(center: (40, 0), diameter: 6 mm) }
+stem = extrude(st, distance: 12 mm, join: knob)
+bolt = screw("M3", length: 8 mm, at: (5, 0, 30))
+t1 = rotate(case, about: X, angle: lean)
+t2 = rotate(knob, about: X, angle: lean)
+t3 = rotate(bolt, about: X, angle: lean)
+`;
+
+it('a part on a front that leans back goes in square to it, and a screw that was turned with it comes out the way it faces', async () => {
+  const b = await buildProgram(engine, LEANING);
+  expect(b.report.ok).toBe(true);
+  expect(b.report.diagnostics.map((d) => d.code)).not.toContain('NO_WAY_IN');
+  const fit = (id: string) => b.report.fit.find((s) => s.body === id)!;
+  // Turned by 30 degrees about X: what was up is up and to the front.
+  const up = [0, -0.5, Math.sqrt(3) / 2];
+  fit('knob').dir!.forEach((x, k) => expect(x).toBeCloseTo(-up[k]!, 5));
+  expect(fit('knob').out).toBe('-Z');
+  const by = Math.hypot(...fit('knob').offset);
+  fit('knob').offset.forEach((x, k) => expect(x / by).toBeCloseTo(-up[k]!, 5));
+  expect(formatReport('', b.report)).toContain('knob: goes in towards (0, -0.5, 0.87), at case');
+  const hint = partHints(b.compiled.document, b.mechanism, b.result!.paramValues).get('bolt')!;
+  hint.dir!.forEach((x, k) => expect(x).toBeCloseTo(up[k]!, 6));
+  hint.places![0]!.forEach((x, k) => expect(x).toBeCloseTo([5, -15, 30 * up[2]!][k]!, 6));
+});
+
+it('a control behind a front goes in through the open back and then up into its hole, and its knob turns without a warning', async () => {
+  const b = await buildProgram(engine, `model("Dial")
+side = sketch(on: XZ) { r = rect(center: (0, 0), size: (60, 60)) }
+case = extrude(side, distance: 50 mm)
+inner = sketch(on: XZ) { r = rect(center: (0, 0), size: (54, 54)) }
+room = extrude(inner, distance: 46 mm, cut: case)
+roof = plane(XY, offset: 22 mm)
+holes = sketch(on: roof) { c = circle(center: (0, -25), diameter: 7.5 mm) }
+hole_cut = extrude(holes, distance: 10 mm, cut: case)
+pot = part("rotary-encoder-ec11", at: (0, -25, 27), facing: Z)
+over = plane(XY, offset: 34 mm)
+k = sketch(on: over) { c = circle(center: (0, -25), diameter: 20 mm) }
+knob = extrude(k, distance: 14 mm)
+ks = sketch(on: over) { c = circle(center: (0, -25), diameter: 7.4 mm) }
+bore = extrude(ks, distance: 12 mm, cut: knob)
+higher = plane(XY, offset: 38 mm)
+flat_s = sketch(on: higher) { r = rect(center: (0, -22), size: (7.4, 2)) }
+flat = extrude(flat_s, distance: 8 mm, join: knob)
+dial = hinge(knob, on: case, axis: Z, at: (0, -25, 0), from: -150 deg, to: 150 deg)
+`);
+  expect(b.report.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+  expect(b.report.diagnostics.map((d) => d.code)).not.toContain('NO_WAY_IN');
+  expect(b.report.diagnostics.map((d) => d.code)).not.toContain('PARTS_COLLIDE');
+  const pot = b.report.fit.find((s) => s.body === 'pot')!;
+  expect(pot.last![2]).toBeGreaterThan(19);
+  expect(formatReport('', b.report)).toMatch(/pot: goes in towards -?Y, then [\d.]+ mm towards Z into its place, at case/);
+});
