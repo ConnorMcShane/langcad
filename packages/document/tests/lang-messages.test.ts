@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compileProgram } from '../src/lang';
+import { compileProgram, nameRepeats } from '../src/lang';
 
 const diags = (body: string) => compileProgram(`model("A")\n${body}\n`).diagnostics;
 const DISC = 'd = sketch(on: XY) { c = circle(center: (0, 0), diameter: 20) }\ndisc = extrude(d, distance: 5 mm)\n';
@@ -28,5 +28,23 @@ describe('messages that say what to write', () => {
     const way = (turn: string) => diags(`s = sketch(on: XZ) { way = path((0, 0), (0, 40), arc(to: (40, 80), center: (40, 40), turn: ${turn}), (70, 80), closed: false) }`);
     expect(way('ccw')[0]).toMatchObject({ code: 'ARC_TURNS_BACK', hint: expect.stringContaining('turn: cw') });
     expect(way('cw')).toEqual([]);
+  });
+});
+
+describe('a name that is set again', () => {
+  const twice = (body: string) => nameRepeats(`model("A")\n${body}\n`);
+
+  it('becomes a name of its own when the step changes that body', () => {
+    const r = twice(`${TAB}disc = circular_pattern(tab, about: Z, count: 4)\nhole_s = sketch(on: disc.top) { c = circle(center: (0, 0), diameter: 6) }\ndisc = extrude(hole_s, distance: 5 mm, cut: disc) # disc again\nfoot = edges(disc, parallel: Z)\ndisc = chamfer(edges(disc.top), distance: 0.5 mm)`);
+    expect(r.renamed.map((x) => x.to)).toEqual(['disc_2', 'disc_3', 'disc_4']);
+    expect(r.source).toContain('disc_3 = extrude(hole_s, distance: 5 mm, cut: disc) # disc again');
+    expect(compileProgram(r.source).diagnostics).toEqual([]);
+  });
+
+  it('stays an error for a second version, another thing or a copy', () => {
+    expect(twice(`${TAB}tab = extrude(tab_s, distance: 8 mm, join: disc)`).renamed).toEqual([]);
+    expect(twice(`${DISC}disc = extrude(d, distance: 8 mm)`).renamed).toEqual([]);
+    expect(twice(`${DISC}disc = move(disc, by: (30 mm, 0, 0), copy: true)`).renamed).toEqual([]);
+    expect(twice(TAB).source).toBe(`model("A")\n${TAB}\n`);
   });
 });

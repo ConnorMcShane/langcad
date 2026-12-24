@@ -5,7 +5,7 @@
 // A draft never touches the open model. The caller takes the last good draft when the model has finished.
 
 import type { JsonValue, ToolDef, ToolResultPart } from '@cad/ai';
-import { languageReference, languageSkill, parseProgram } from '@cad/document';
+import { languageReference, languageSkill, nameRepeats, parseProgram } from '@cad/document';
 import type { Built } from './build';
 import { renderPng, type RenderOptions, type ViewName } from './render';
 import { RECIPES } from './recipes';
@@ -32,6 +32,7 @@ export interface Draft {
 export const MAX_BUILDS = 14;
 /** The same errors this many times in a row: the model is stuck, and another try costs more than it brings. */
 const STUCK_AFTER = 4;
+const MAX_PICTURES = 5;
 
 const VIEW_NAMES: readonly ViewName[] = ['iso', 'back', 'below', 'front', 'right', 'left', 'top', 'bottom'];
 
@@ -100,6 +101,8 @@ export class CadWorkbench {
   private readonly seenErrors = new Map<string, number>();
   /** Every program that was built, with the number of its build. */
   private readonly seenPrograms = new Map<string, number>();
+  /** The pictures asked for since the last build. */
+  private readonly pictures = new Set<string>();
   private repeats = 0;
   private unready: { source: string; failed: string[] } | null = null;
   private misses = 0;
@@ -245,6 +248,13 @@ export class CadWorkbench {
           options.section = { axis: m[1]!.toUpperCase() as 'X', at: Number(m[2]) };
         }
         this.built ??= await this.options.build(this.source);
+        const asked = JSON.stringify(options);
+        if (this.pictures.has(asked) || this.pictures.size >= MAX_PICTURES) {
+          this.misses++;
+          if (this.misses >= STUCK_AFTER) this.stop = 'it looked at the same part again and again';
+          return refuse(`${this.pictures.has(asked) ? 'You have seen this picture' : `You have seen ${MAX_PICTURES} pictures of this part`}, and nothing has changed since. The sizes in the report are exact: go by them. Correct a step that differs from the request, or finish with a short answer.`);
+        }
+        this.pictures.add(asked);
         const picture = await this.picture(this.built, true, options);
         return picture.length > 0 ? { ok: true, content: picture } : refuse('There is no body to draw.');
       }
@@ -273,11 +283,14 @@ export class CadWorkbench {
   }
 
   /** `show` repeats the program in the answer: after an edit its whole text is nowhere else in the conversation. */
-  private async build(source: string, images: boolean, show = false): Promise<ToolAnswer> {
+  private async build(written: string, images: boolean, show = false): Promise<ToolAnswer> {
     const limit = this.options.maxBuilds ?? MAX_BUILDS;
     if (this.builds >= limit) return refuse(`This task has used its ${limit} builds. Stop, and tell the user what works and what is still open.`);
     this.builds++;
     this.misses = 0;
+    this.pictures.clear();
+    const { source, renamed } = nameRepeats(written);
+    const names = renamed.map((r) => `The name '${r.from}' was given twice, so that step is now called ${r.to}. The body is still '${r.from}'. `).join('');
     this.source = source;
     this.changed = true;
     this.built = null;
@@ -310,7 +323,7 @@ export class CadWorkbench {
     else if (split !== '') end = `\n\n${split}`;
     else if (built.report.diagnostics.length > 0) end = '\n\nIt built, with warnings. Settle them first, then compare the part with every point of the request.';
     else end = `\n\n${wholeSize(built.report.bodies)}${offGround(built.report.bodies)}Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.`;
-    return { ok: built.report.ok, content: [text(`Build ${this.builds}${Number.isFinite(limit) ? ` of ${limit}` : ''}. ${formatReport(source, built.report)}${show ? `\n\nTHE PROGRAM NOW\n${source.trimEnd()}` : ''}${end}`), ...(await this.picture(built, images))] };
+    return { ok: built.report.ok, content: [text(`${names}Build ${this.builds}${Number.isFinite(limit) ? ` of ${limit}` : ''}. ${formatReport(source, built.report)}${show ? `\n\nTHE PROGRAM NOW\n${source.trimEnd()}` : ''}${end}`), ...(await this.picture(built, images))] };
   }
 
   /** Which step made one body fall into pieces, or nothing. A cut that goes right through is the usual cause, and hard to see in numbers. */

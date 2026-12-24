@@ -575,3 +575,22 @@ holes = extrude(spots, through: true, cut: plate)
     expect(await said(-70)).toContain('the shape is at y -73 to -67 and the body at y -50 to 0.');
   });
 });
+
+describe('names set again and pictures seen before', () => {
+  const PROGRAM = `model("Disc")
+s = sketch(on: XY) { c = circle(center: (0, 0), diameter: 30) }
+disc = extrude(s, distance: 5 mm)
+disc = chamfer(edges(disc.top), distance: 1 mm)
+`;
+  it('builds the program with a name of its own for the step, and refuses the same picture twice', async () => {
+    const bench = new CadWorkbench({ source: () => '', build: (s) => buildProgram(engine, s) });
+    const first = await bench.run('write_model', { program: PROGRAM }, true);
+    expect(first.ok).toBe(true);
+    expect(textOf(first)).toContain("that step is now called disc_2. The body is still 'disc'");
+    expect((await bench.run('view_model', { section: 'Y=0' }, true)).ok).toBe(true);
+    expect((await bench.run('view_model', { views: 'top' }, true)).ok).toBe(true);
+    expect(textOf(await bench.run('view_model', { section: 'Y=0' }, true))).toContain('You have seen this picture');
+    await bench.run('edit_model', { edits: [{ find: 'distance: 1 mm', replace: 'distance: 2 mm' }] }, true);
+    expect((await bench.run('view_model', { section: 'Y=0' }, true)).ok).toBe(true);
+  });
+});

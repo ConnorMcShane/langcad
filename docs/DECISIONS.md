@@ -319,7 +319,7 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 
 **Errors.** Every finding has a place in the text, a sentence, and a hint where one is known (near names, the faces a body has). Compiler, solver and kernel errors use one report, with the measured part below it. A model never decides whether its own program is right.
 
-**The assistant.** Five tools: `read_model`, `write_model`, `edit_model`, `view_model`, `language_reference`. They run on a draft with its own kernel workers. A task ends after 14 builds, after the same errors four times in a row, or when the model is satisfied. The last version that built goes in the open model as one undo step. If the model changed meanwhile, the app asks first. The tools do not know which provider is used, and "Copy AI guide" gives the same guide to a model outside the app.
+**The assistant.** Six tools: `read_model`, `write_model`, `edit_model`, `view_model`, `language_reference`, `recipe` (short example programs, added 2026-12-24). They run on a draft with its own kernel workers. A task ends after 14 builds, after the same errors four times in a row, or when the model is satisfied. The last version that built goes in the open model as one undo step. If the model changed meanwhile, the app asks first. The tools do not know which provider is used, and "Copy AI guide" gives the same guide to a model outside the app.
 
 **Alternatives considered.**
 
@@ -357,6 +357,8 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 
 **The record** is plain JSON and pictures in `benchmarks/runs`, in the repository. Each run holds a copy of what it was asked and judged by, so old runs stay readable. Only runs of the same benchmark version are ranked together. Raise `BENCHMARK_VERSION` when a task or check changes.
 
+**Trial tasks** (2026-12-24): two more categories, a photo or hand sketch with few sizes, and complex geometry. They run by name or with `--trial`, and count neither in a whole run nor on the leaderboard until the user takes them in with a new `BENCHMARK_VERSION`. Parts that must work together are checked by moving them: a nut is turned along its screw, a gear drives the other, a hinge opens. One of each category is held out.
+
 **Held-out tasks** guard against fitting the guide to the test. The command prints only their scores, and the page keeps their details closed. There is one for each category, so they can show a large effect and not a small one.
 
 **Alternatives considered.** An AI judge: not repeatable, and the user ruled it out. The Anthropic API: exact, but needs a key and costs money for each run; it can be added as one more runner. Comparing program text: many programs make the same part.
@@ -365,7 +367,7 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 
 **Date:** 2026-12-23. **Status:** accepted; asked for by the user (D9).
 
-**Decision.** The backend on this computer answers the Model Context Protocol at `POST /mcp`. The user adds it once to their own Claude Code (`claude mcp add`). Claude Code then has the five CAD tools of the app's assistant and `design_guide`, which holds the language. The user chats in Claude Code, and the part changes in the open app.
+**Decision.** The backend on this computer answers the Model Context Protocol at `POST /mcp`. The user adds it once to their own Claude Code (`claude mcp add`). Claude Code then has the six CAD tools of the app's assistant and `design_guide`, which holds the language. The user chats in Claude Code, and the part changes in the open app.
 
 **Why this way round.** A Claude plan covers Claude Code as the user runs it. It does not cover an app that sends requests with the plan's sign-in. So the app does not call Claude, start Claude Code or read its sign-in. It only offers tools, which is what the protocol is for. Any other program that speaks the protocol can use them too.
 

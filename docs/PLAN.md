@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-23 21:30
+Updated: 2026-12-24 05:30
 
 ## Decisions
 
@@ -18,6 +18,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
+| D10 | Nine new benchmark tasks (photos, hand sketches, complex parts) are on trial. Should they count for the leaderboard? All three models then need a new whole run | Count all nine; Count only the complex parts; Keep them on trial | Count all nine | 2026-12-24 |
 
 ## Releases
 
@@ -40,6 +41,11 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 05:30 | Language 1.3 and a better guide for the assistant: the build says where each step lies, which step split a part, where the body is in the numbers of the sketch, and which way an arc must turn; ten recipes to look up (box with lid, clip, bent tube, screw thread, gears and more); face names on the pictures; `expect` lines that check a size or a hole; a name that is set again gets its own name instead of an error |
+| 2026-12-24 04:45 | Whole benchmark run of Qwen4 35B, one try for each task: 69%, 6 of 12 fully right. An earlier run, with language 1.2, had 84%. One try says little: the wall bracket got 100% and 42% within one night, with nearly the same guide. The three misses that cost most were a name used twice, holes on a face that looks down, and ventilation slots the wrong way round. The first two are handled since |
+| 2026-12-24 03:15 | Qwen4 35B with thinking on, wall bracket only: 58%. It used its 15 minutes for two builds. Thinking stays off |
+| 2026-12-24 03:00 | Nine new benchmark tasks on trial: five from a photo or a hand sketch with few sizes, four with complex geometry (a screw and a nut that fit, two gears that run, a pipe bend, a hinge). Checked by moving the parts in the computer, without an AI judge. Opus 5.6 98%, Haiku 5.5 92%, Qwen4 35B 38%. They do not count for the leaderboard yet |
+| 2026-12-24 01:00 | Fixed in the app: the thread of a screw started inside its head and cut the head off. It starts at the free end of the rod now |
 | 2026-12-23 21:30 | Pushed and live. Qwen4 35B tried the wall bracket once more: 0%. It drills the holes of the wall from its thin edge and switches between the upper and the lower edge. The error does not say yet which face it should use |
 | 2026-12-23 21:15 | Qwen4 35B in 2-bit is the default local model, as you decided, because it won: 74% on three benchmark tasks against 18% for Qwen3.5 9B, and 100% on a drawing against 17%. One try each. It is still unreliable at the L-shaped wall bracket (47%, then 0% twice). Gemma 4 E4B got two of four very simple parts right. No more models are tested |
 | 2026-12-23 21:10 | The app guards the memory: Qwen4 needs 9.5 GB free to start, and is stopped when the computer is nearly out of memory |
@@ -268,19 +274,23 @@ Dates after today are rough estimates from the pace so far: one session working 
 | AI build, look and correct loop | live | R7 | Errors with their place and a hint, measured sizes, holes and print checks, pictures from chosen sides or cut open. Ends after 14 builds or when it is stuck |
 | Use any other AI | live | R7 | Copy AI guide in the Program pane, then paste the program that comes back |
 | Command line for programs | live | R7 | `npm run cad -- part.cad --render part.png` builds, measures and draws a part without the app |
-| Benchmark for comparing models | live | R8 | 12 tasks: text to part, drawing to part, and changing a part. Fixed checks on shape and program give every mark. `BENCHMARK.md` tells how to run it |
+| Benchmark for comparing models | live | R8 | 12 tasks that count: text to part, drawing to part, and changing a part. 9 more on trial: rough photos and sketches, and complex geometry. Fixed checks give every mark. `BENCHMARK.md` tells how to run it |
 | Benchmarks page | live | R8 | Leaderboard, one page per model, all runs, two runs compared. New runs appear by themselves |
-| First measurements of five models | building | R8 | Done: Opus 5.6 100%, Haiku 5.5 97%, Gemma 4 E4B 0%. Later, on a few tasks only: Qwen4 35B and Qwen3.5 9B (see History). A whole run of Qwen4 is open |
-| Language 1.1: accepts what small models write | built | R8 | Sizes without `param`, names for faces and edges, second names, `join` and `cut` as steps, sizes inside a sketch, and clearer errors. Waits for the first measurements to finish |
-| Cuts all the way through go both ways | built | R8 | From a plane in the middle of a part. Also in the Extrude panel. A cut that misses the part is an error |
-| Edits that fit are made, also when one does not | built | R8 | Before, one wrong line refused the whole group |
+| First measurements of the models | live | R8 | Opus 5.6 100%, Haiku 5.5 97%, Qwen4 35B 69% (84% in an earlier run), Gemma 4 E4B 0% |
+| Language 1.3: accepts what small models write | live | R8 | Sizes without `param`, names for faces and edges, second names, names set again, `join` and `cut` as steps, `expect` lines, and errors that say what to write |
+| Recipes the assistant can look up | live | R8 | Ten short programs that show how: box with lid, clip, bent tube, screw thread, gears and more |
+| Face names on the assistant's pictures | live | R8 | So a model can name the face it sees |
+| Cuts all the way through go both ways | live | R8 | From a plane in the middle of a part. Also in the Extrude panel. A cut that misses the part is an error |
+| Edits that fit are made, also when one does not | live | R8 | Before, one wrong line refused the whole group |
 | Assistant may not say "done" after a refused change | planned | R8 | Seen in the benchmark: the change was refused and the model still reported success |
-| Second measurements with language 1.1 | planned | R8 | The local models and Haiku again, open and held-out tasks compared with the first run |
-| Harder benchmark tasks | planned | R8 | Opus gets everything right, so the strongest models cannot be told apart yet |
+| Several tries for each task | planned | R8 | One try depends much on luck with a local model. Three tries and the middle score would show if a change helps |
+| Harder benchmark tasks | building | R8 | Nine on trial, with their first scores. To decide: which of them count from the next version of the benchmark |
 | CAD tools in Claude Code | live | R8 | Make parts with your own Claude plan; they appear in the open app |
-| Choose the default model | planned | R8 | When the benchmark of all five models is finished |
+| Choose the default model | live | R8 | Qwen4 35B in 2-bit |
 | Photo to editable part | planned | R8 | Images already go to the model with the request. Needs a comparison of the picture with the part |
 | Drawing to editable part | planned | R8 | The benchmark has four drawings. Opus reads all of them, Haiku three of four; small local models guess sizes that are on the drawing |
+| Hollowing a loft that is open at both ends | planned | R9 | Known fault: Shell on a square-to-round part with both ends open never finishes. A second loft as a cut works |
+| Train a small model for this language | planned | later | Parked, as you decided: first the language, the guide and the messages |
 | Asks for missing sizes instead of guessing | planned | R8 | Today it picks a size, makes it a parameter and says so |
 
 ### Printing and quality
