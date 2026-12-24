@@ -640,7 +640,7 @@ export class SketchBuilder {
   private pulley(name: string, b: Bound): void {
     const teeth = this.c.count(b.need('teeth'), 10, 300);
     const [meets, center, toward, loop] = [b.get('meets'), b.get('center'), b.get('toward'), b.get('belt')];
-    if (!meets === !center) this.c.fail('MISSING_SETTING', 'a pulley needs center, or meets with the pulley it shares a belt with (one of them)', b.span);
+    if (!meets === !center) this.c.fail('MISSING_SETTING', 'a pulley needs center, or meets with the pulley it shares a belt with (one of them)', b.span, meets && center ? 'Leave center out: meets and belt give it its place. If this one must stay where it is, draw it first with center, and the other one with meets.' : 'Draw the first one with center: (0, 0), and the second with meets: and belt:.');
     if (!meets !== !loop) this.c.fail('MISSING_SETTING', loop ? 'belt belongs to meets: with center, the place is already given' : 'with meets, a pulley needs belt (length): how long the closed belt is. It says how far apart the two are', (loop ?? meets)!.span, loop ? 'Leave belt out, or give meets in place of center.' : 'Such as belt: 200 mm.');
     if (toward && !meets) this.c.fail('MISSING_SETTING', 'toward belongs to meets', toward.span);
     const pitch = pitchRadius(teeth);

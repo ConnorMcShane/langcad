@@ -131,6 +131,7 @@ describe('pulley and belt', () => {
   it('says what is wrong', () => {
     expect(first(DRIVE.replace('belt: 200 mm', 'belt: 201 mm'))).toMatchObject({ code: 'BAD_SIZE', hint: expect.stringContaining('belt: 20') });
     expect(first(DRIVE.replace('belt: 200 mm', 'belt: 100 mm')).message).toContain('too short');
+    expect(first(DRIVE.replace('teeth: 60, meets', 'teeth: 60, center: (0, 0), meets')).hint).toContain('Leave center out');
     expect(first(DRIVE.replace(', belt: 200 mm', '')).hint).toContain('belt: 200 mm');
     expect(first(DRIVE.replace('meets: a.p, belt: 200 mm, toward: 90 deg', 'center: (70, 5)'))).toMatchObject({ severity: 'warning', code: 'BELT_LENGTH' });
     expect(first(DRIVE.replace('meets: a.p, belt: 200 mm, toward: 90 deg', 'center: (20, 5)')).message).toContain('apart');
