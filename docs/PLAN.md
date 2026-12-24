@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 10:20
+Updated: 2026-12-24 11:15
 
 ## Decisions
 
@@ -18,6 +18,9 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
+| D11 | How much work local models get. All tuning since 2026-12-23 was tested mostly on Qwen4, and it is still unreliable | Keep them as an option and stop tuning for them; Keep tuning; Remove them | Keep them as an option and stop tuning for them | 2026-12-24 |
+| D12 | Which model new features are developed and measured with | Haiku every time and Opus before a release; Opus only; Haiku only | Haiku every time and Opus before a release | 2026-12-24 |
+| D13 | When the full browser suite runs (about 15 minutes) | Before a release, with only the affected tests before a normal push; Before every push, as now | Before a release, with only the affected tests before a normal push | 2026-12-24 |
 
 ## Releases
 
@@ -33,13 +36,19 @@ Dates after today are rough estimates from the pace so far: one session working 
 | R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | live | 2026-12-20 | 2026-12-23 |
 | R6 | Sweeps, lofts and threads | Sweep, loft, helix, printable threads, rib, draft | live | 2026-12-18 | 2026-12-21 |
 | R7 | CAD as a language | One text is the model: the tools, the assistant and the file all use it. The assistant writes, checks and corrects complete parts | live | 2026-12-21 | 2026-12-23 |
-| R8 | Better AI, photos and drawings to CAD | Measure how well each model designs parts, improve the language where models fail, then turn a photo or drawing plus a known size into an editable part | building | 2026-12-23 | 2027-01-04 |
-| R9 | Hardening | Print checks, speed, large models, full tests, documentation, licences | planned | 2027-01-09 | 2027-01-14 |
+| R8 | Better AI for every model | Measure how well models design parts, and improve the language and its messages for all of them | building | 2026-12-23 | 2026-12-27 |
+| R10 | A clean base | A good README, one guide for every model, tidy code and documents, and a faster way of working | planned | 2026-12-27 | 2026-12-29 |
+| R11 | Assemblies | Several parts in one model, placed by how they fit together, with standard screws, nuts and bearings and a parts list | planned | 2026-12-29 | 2027-01-04 |
+| R12 | Moving parts | Hinges, sliders and gears that move together, by dragging or with a slider, with a check that nothing collides | planned | 2027-01-04 | 2027-01-09 |
+| R13 | Exploded views and assembly guides | Drawings with sizes, an exploded view with numbers and a parts list, and a step-by-step guide to print or save as PDF | planned | 2027-01-09 | 2027-01-15 |
+| R14 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | planned | 2027-01-15 | 2027-01-19 |
+| R9 | Hardening | Speed, large models, full tests, licences, known faults | planned | 2027-01-19 | 2027-01-23 |
 
 ## History
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 11:15 | New direction, as you asked: ambitious assemblies with moving parts, exploded views and assembly guides, developed with Haiku and Opus. The language and the guide stay the same for every model, and tuning for Qwen stops (D11). The Qwen test that was running was stopped: 10 first designs with the new version, none fully right (best 81%), and no comparison with the live version. New releases R10 to R14; hardening comes last |
 | 2026-12-24 10:20 | Why Qwen4 fell from 84% to 68%: most likely luck in the 84% run. Repeats with the version before the night and the one after it: valve body fully right in 1 of 4 and 2 of 4 tries (Haiku 8 of 10 and 10 of 10); fork bracket, first design only, 0 of 6 usable with both. What does go wrong on the fork: the drawing is read from the wrong side, and in 6 of 12 designs an edge was picked with a param, which the language refuses. Haiku with the new version: 96% on the 12 tasks (97% before), 93% on the nine new ones (92%) |
 | 2026-12-24 08:45 | New warning when a joined shape fills an earlier through hole again, which is how the valve body goes wrong. The warning for a cut beside the body no longer speaks up when a cut trims a whole side off: that was a false alarm, live since 07:00. Benchmark version 2.0: 21 tasks count, with a new held-out text task |
 | 2026-12-24 07:45 | Qwen4 35B without the recipes, on four weak parts, one try each: wall bracket 100%, valve body 60%, rope wheel 48%, fork bracket 27%. With them: 42% and 32%, 60% twice, 43% and 52%, 0% twice. So the recipes are not the main cause of the lower score: the valve body is the same, and the fork is still far below its earlier 82%. The bracket and fork gains can also come from two fixes made between the runs |
@@ -289,16 +298,59 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Edits that fit are made, also when one does not | live | R8 | Before, one wrong line refused the whole group |
 | Assistant may not say "done" after a refused change | planned | R8 | Seen in the benchmark: the change was refused and the model still reported success |
 | Find out why Qwen4 fell from 84% to 68% | live | R8 | Most likely luck in the 84% run: the older version fails the same parts when it is tried again |
-| Params in edge rules, and recipes only when they fit | planned | R8 | `near: (0, width / 2, 0)` is refused today and cost a build in half of the fork designs. A recipe is read when it does not suit the part |
-| Several tries for each task | planned | R8 | One try depends much on luck with a local model. Three tries and the middle score would show if a change helps |
+| Params in edge rules | built | R8 | `near: (0, width / 2, 0)` follows the param. On a branch |
+| Clean-up step before every build | built | R8 | Puts right what can only mean one thing and tells the model. No AI, and never a guess about a size. On the first designs stored from earlier runs, Haiku went from 11 to 13 of 27 fully right, and Qwen stayed at 3 of 40. On a branch |
+| Ready-made shape `arch` | built | R8 | Flat at one end and round at the other, for ears and lugs, without arcs. On a branch |
+| Right first time as the main score | planned | R8 | The share of parts that are right at the first build, beside the final score, for every model. Shows if the language is easy, not how well a model repairs |
+| One guide for every model | planned | R10 | Today local models get another guide than Claude in the app, and the benchmark gives everyone the short one. One short guide, details on request |
+| New model check in one command | planned | R10 | A newly released model gets the same tasks and appears on the Benchmarks page, without changes to the language |
+| Claude models in the app tried with a real key | planned | R10 | You add the key yourself. Until then Haiku and Opus design through Claude Code |
+| Several tries for each task | planned | R9 | Low priority: matters mostly for local models |
 | Harder benchmark tasks | building | R8 | All nine count from version 2.0, decided 2026-12-24. The held-out clamp is replaced by a tube cap. Next: a whole run of each model |
 | CAD tools in Claude Code | live | R8 | Make parts with your own Claude plan; they appear in the open app |
 | Choose the default model | live | R8 | Qwen4 35B in 2-bit |
-| Photo to editable part | planned | R8 | Images already go to the model with the request. Needs a comparison of the picture with the part |
-| Drawing to editable part | planned | R8 | The benchmark has four drawings. Opus reads all of them, Haiku three of four; small local models guess sizes that are on the drawing |
+| Photo to editable part | planned | R14 | Images already go to the model with the request. Needs a comparison of the picture with the part |
+| Drawing to editable part | planned | R14 | The benchmark has four drawings. Opus reads all of them, Haiku three of four; small local models guess sizes that are on the drawing |
 | Hollowing a loft that is open at both ends | planned | R9 | Known fault: Shell on a square-to-round part with both ends open never finishes. A second loft as a cut works |
 | Train a small model for this language | planned | R9 | Parked, as you decided: first the language, the guide and the messages |
-| Asks for missing sizes instead of guessing | planned | R8 | Today it picks a size, makes it a parameter and says so |
+| Asks for missing sizes instead of guessing | planned | R14 | Today it picks a size, makes it a parameter and says so |
+
+### Assemblies and moving parts
+
+| Feature | Status | Release | Note |
+|---|---|---|---|
+| Design of assemblies in the CAD language | planned | R11 | First step: write three example programs (a hinge box, a gearbox, a clamp) and agree how they read before building anything |
+| Several parts in one model, one part used many times | planned | R11 | Today a model can hold separate bodies, but no named parts with copies that stay the same |
+| Place parts by how they fit | planned | R11 | Such as "this shaft in that hole" and "this face on that face", in place of coordinates. Easier for people and for AI models |
+| Fits and play | planned | R11 | Loose, sliding or tight as a word, with the right gap for 3D printing |
+| Standard parts | planned | R11 | Screws, nuts, washers, bearings and motors by their size name |
+| Parts list | planned | R11 | Names, numbers and what to print or buy |
+| Check that parts do not overlap | planned | R11 | Measured by code. The assistant hears which two parts collide and where |
+| Joints: hinge, slider, fixed | planned | R12 | With limits, such as 0 to 110 degrees |
+| Gears, racks and belts that drive each other | planned | R12 | The ratio follows from the teeth. Turning one turns the rest |
+| Move the assembly in the 3D view | planned | R12 | Drag a part or a slider, or play it |
+| Check for collisions over the whole movement | planned | R12 | The benchmark already does this for a hinge and two gears |
+| Benchmark tasks for assemblies | planned | R12 | With fixed checks, and some held out |
+
+### Drawings and assembly guides
+
+| Feature | Status | Release | Note |
+|---|---|---|---|
+| Line drawings from any side | planned | R13 | The geometry engine can already work out visible and hidden edges |
+| Sizes on a drawing | planned | R13 | Taken from the params and measured holes |
+| Exploded view | planned | R13 | Parts move apart along the way they are put together. Worked out from the joints, and you can change it |
+| Numbers and parts list on the drawing | planned | R13 | |
+| Step-by-step assembly guide | planned | R13 | One picture for each step with the new parts marked, the screws needed and a short text. Order worked out by code, words by the assistant |
+| Save as PDF and SVG | planned | R13 | |
+
+### Code and ways of working
+
+| Feature | Status | Release | Note |
+|---|---|---|---|
+| A README worth reading | planned | R10 | Today it is one line. What the app does, pictures, how to start, an example program, how the code is laid out |
+| Tidy repository | planned | R10 | Early experiments (`poc`, about 100 files) out of the main tree, old notes out of `PROGRESS.md`, file names that say what is tested, and the largest files split |
+| Faster checks | planned | R10 | Only the tests a change can affect during work, and the full run before a release (D13) |
+| Language frozen between releases | planned | R10 | Changes to the language only when they help Haiku and Opus too, measured on open tasks |
 
 ### Printing and quality
 
