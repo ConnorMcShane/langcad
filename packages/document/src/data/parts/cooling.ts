@@ -40,4 +40,9 @@ export const COOLING: PartTable = {
   'fan-120x25': fan(120, 25, [105, 4.3, 'M4'], 116),
   'blower-50x15': blower({ label: 'Blower 5015, 51 x 51 x 15 mm (Sunon)', box: [51.7, 51.6], mid: [-1.85, 1.5], holes: [[-23, 21], [20, -17.1]], inlet: 31.6, guessed: '; how wide its holes are, taken as on its bigger sister' }),
   'blower-60x15': blower({ label: 'Blower 6015, 60 x 60 x 15 mm (Sunon)', box: [60, 60], mid: [-3.2, 0.8], holes: [[-27, 25], [23, 25], [23, -25]], inlet: 42 }),
+  'heat-sink-14x14': {
+    label: 'Heat sink 14 x 14 x 6.5 mm, with pins (Fischer ICK S)', group: 'Cooling', words: 'heatsink cooler chip processor Raspberry Pi stepper driver aluminium', sits: 'flat',
+    solids: [{ from: 0, to: 2, box: [14, 14] }, { from: 1.9, to: 6.5, box: [13, 13] }],
+    note: 'it is glued on a chip with heat conducting tape; its pins are drawn as one block: leave air above it', source: 'https://www.tme.eu/Document/154b795e8cf8d7486c91b000f7652394/ICK%20S%2014%20X%2014%20X%206,5.pdf', guessed: 'how far its pins are from its edge',
+  },
 };

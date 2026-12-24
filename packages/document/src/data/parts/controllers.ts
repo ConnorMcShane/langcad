@@ -49,6 +49,8 @@ const camera = (label: string, words: string, lens: number, high: number, housin
   };
 };
 
+const NUCLEO = board([70, 82.5], 1.6, 2, { size: 'M3', across: 3.2, at: [[-24.13, 13.32], [24.13, 12.05], [8.89, -38.75]] }, [{ name: 'mini USB', edge: 'back', at: 12.1, wide: 7.7, high: 4, deep: 7.7, out: 1.5 }]);
+
 export const CONTROLLERS: PartTable = {
   'raspberry-pi-3b-plus': {
     label: 'Raspberry Pi 3 Model B+', group: 'Boards', words: 'computer single board RPi Pi3',
@@ -119,4 +121,32 @@ export const CONTROLLERS: PartTable = {
   }),
   'teensy-4.1': teensy('Teensy 4.1', 'ethernet SD', 60.96, 'dimensions_teensy41.png'),
   'teensy-4.0': teensy('Teensy 4.0', 'small', 35.56, 'dimensions_teensy40.png'),
+  'nucleo-64': {
+    label: 'STM32 Nucleo-64 board (ST MB1136)', group: 'Boards', words: 'microcontroller micro controller STM32 F401RE F411RE F446RE F103RB L476RG ST-Link development board Arduino',
+    ...(({ sits, cuts, screws, ports }) => ({ sits, cuts, screws, ports }))(NUCLEO),
+    solids: [
+      { from: 0, to: 1.6, box: [70, 80.5], corner: 2, at: [0, 1] }, { from: 0, to: 1.6, box: [33, 3], at: [-4.95, -39.75] }, ...NUCLEO.solids.slice(1),
+      ...[-30.48, 30.48].map((x) => ({ from: -8, to: 10, box: [5.1, 48.3] as const, at: [x, -13.35] as const })),
+      ...[-24.13, 24.13].map((x) => ({ from: 1.5, to: 10.1, box: [2.5, x < 0 ? 38 : 47] as const, at: [x, x < 0 ? -18.5 : -14] as const })),
+    ],
+    note: 'its two double rows of pins stand out on both sides: use posts of 9 or higher; its upper part, with the USB socket, can be broken off; one of its three holes is close to a row of pins: a screw with a small head goes there',
+    source: 'https://mikrocontroller.ti.bfh.ch/_static/datasheets/nucleoF446re/um1724.pdf', guessed: 'how wide its holes are (3.2, as on an Arduino), how thick the board is, how high its rows of pins are on both sides, and how big its USB socket is; its place is measured off the drawing',
+  },
+  'nucleo-32': slim({
+    label: 'STM32 Nucleo-32 board (ST MB1180)', words: 'STM32 G431KB L432KC F303K8 ST-Link development board Arduino Nano', size: [18.54, 50.29], thick: 1.6, usb: { name: 'micro USB', edge: 'back', at: 0, wide: 7.5, high: 2.6, deep: 5, out: 1.1 },
+    note: 'it has no holes for screws: hold it by its long edges in two slots, or by its two rows of 15 pins, 15.24 apart, which stand out below it', source: 'https://www.st.com/resource/en/user_manual/um1956-stm32-nucleo32-boards-mb1180-stmicroelectronics.pdf', guessed: 'how thick the board is and how big its USB socket is',
+  }),
+  'sparkfun-pro-micro': slim({
+    label: 'Pro Micro RP2350 (SparkFun)', words: 'SparkFun RP2040 ESP32-C3 small USB-C keyboard Qwiic', size: [33.02, 17.78], thick: 1, usb: { name: 'USB-C', edge: 'right', at: 0, wide: 9, high: 3.2, deep: 6, out: 1.27 },
+    note: 'it has no holes for screws: hold it by its edges in a pocket, or by its pins; older ones with micro USB have the same outline', source: 'https://docs.sparkfun.com/SparkFun_Pro_Micro_RP2350/hardware_overview/', guessed: 'how thick the board is and how big its USB socket is',
+  }),
+  'sparkfun-thing-plus-esp32': {
+    label: 'Thing Plus ESP32 WROOM, USB-C (SparkFun)', group: 'Boards', words: 'microcontroller micro controller SparkFun wifi bluetooth battery Qwiic Feather size',
+    ...board([59.7, 22.86], 1.6, 2.5, { size: 'M2.5', across: 3, at: [[-27.31, -8.89], [-27.31, 8.89]] }, [
+      { name: 'USB-C', edge: 'left', at: 0, wide: 9, high: 3.2, deep: 6, out: 1 },
+      { name: 'Qwiic', edge: 'back', at: -20.96, wide: 6, high: 3, deep: 4.5, out: 0 },
+      { name: 'battery', edge: 'back', at: -12.07, wide: 8, high: 6, deep: 7, out: 0 },
+    ], [{ from: 1.5, to: 4.8, box: [25.5, 18], at: [15.85, 0] }]),
+    note: 'its two holes are beside the USB socket: hold its other end, with the antenna, in a slot without metal near it', source: 'https://docs.sparkfun.com/SparkFun_Thing_Plus_ESP32_WROOM_C/hardware_overview/', guessed: 'how wide its holes are (its maker says they take a screw 4-40, which is 2.8), how thick the board is, and how big its sockets are',
+  },
 };

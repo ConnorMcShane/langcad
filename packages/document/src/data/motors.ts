@@ -158,4 +158,35 @@ const SERVOS: Readonly<Record<string, Motor>> = {
   },
 };
 
-export const MORE_MOTORS: Readonly<Record<string, Motor>> = { ...STEPPERS, ...SERVOS, ...GEARED, ...MABUCHI };
+// Motors for drones and model planes, whose case turns, by T-Motor. They stand on the wall with their wires end and are screwed from its other side.
+// From the drawings at https://store.tmotor.com/images/202606/MN2212-draw-0603-v1.jpg, https://store.tmotor.com/images/202408/141723613971517487.jpg (AT2312)
+// and https://en.tmotor.com/uploadfile/2026/0126/ 1769414066709002.jpg (2810), 1769414074127282.jpg (2812), 1769414098575290.jpg (3110), 1769414106463182.jpg (3115).
+// Measured off the drawings: the foot of the last four, where their case starts, and where the case of the 3110 ends.
+function outrunner(m: { readonly label: string; readonly words: string; readonly body: number; readonly from: number; readonly to: number; readonly shaft: XY; readonly tip: string; readonly foot?: XY; readonly stub?: number; readonly thread: string; readonly across: number; readonly screws: number; readonly at: readonly XY[] }): Motor {
+  return {
+    label: m.label,
+    words: `brushless outrunner BLDC drone quadcopter multirotor FPV plane propeller T-Motor ${m.words}`,
+    shaft: { across: m.shaft[0], high: m.shaft[1], flat: 0 },
+    holes: { across: m.across, deep: 1, at: m.at },
+    solids: [
+      { from: m.from, to: m.to, round: m.body },
+      ...(m.foot ? [{ from: 0, to: m.foot[1], box: [19.5, 19.5] as const, corner: 3 }, { from: 0, to: m.from + 0.1, round: m.foot[0] }] : []),
+      ...(m.stub ? [{ from: -m.stub, to: 1, round: m.shaft[0] }] : []),
+    ],
+    room: `it stands on a wall and screws ${m.thread} from the other side hold it, at ${places(m.at)}: they may go ${m.foot ? `${n(m.foot[1])}, no more, or they touch the part that turns` : 'about 3 in, no more, or they touch its windings'}; a hole of 8 in the middle leaves room for the end of its shaft${m.stub ? `, which stands ${n(m.stub)} out there` : ''}; its case is ${n(m.body)} across, turns, and ends ${n(m.to)} above the wall: keep 1 or more free round it, and a way for three wires; ${m.tip}, its end ${n(m.shaft[1])} above the wall`,
+    mount: { shaft: 'away', round: 8, screws: m.screws },
+  };
+}
+const CROSS: readonly XY[] = [[8, 0], [-8, 0], [0, 9.5], [0, -9.5]];
+const M3x19 = { thread: 'M3', across: 3, screws: 3.4, at: square(19 / Math.SQRT2) } as const;
+const M5 = 'its shaft of 5 has a thread M5 for a propeller and a nut';
+const OUTRUNNERS: Readonly<Record<string, Motor>> = {
+  MN2212: outrunner({ label: 'Brushless motor 2212 (T-Motor MN2212)', words: '2212 920KV 780KV 10 inch', body: 27.5, from: 0, to: 26.5, shaft: [4, 30], stub: 2.6, tip: 'its shaft is 4 across, and a holder for a propeller is screwed on its case', thread: 'M2.5', across: 2.5, screws: 2.9, at: CROSS }),
+  AT2312: outrunner({ label: 'Brushless motor 2312, long shaft (T-Motor AT2312)', words: '2312 1150KV 1400KV fixed wing', body: 28.8, from: 0, to: 28, shaft: [4, 42.5], stub: 2, tip: 'its shaft is 4 across and takes a holder for a propeller', thread: 'M3', across: 3, screws: 3.4, at: CROSS }),
+  'BL-2810': outrunner({ label: 'Brushless motor 2810 for 7 inch propellers (T-Motor)', words: '2810 900KV long range', body: 32.9, from: 6.4, to: 22.55, shaft: [5, 36.55], tip: M5, foot: [15, 3], ...M3x19 }),
+  'BL-2812': outrunner({ label: 'Brushless motor 2812 for 7 to 8 inch propellers (T-Motor)', words: '2812 900KV long range', body: 32.9, from: 6.4, to: 24.55, shaft: [5, 38.55], tip: M5, foot: [15, 3], ...M3x19 }),
+  'BL-3110': outrunner({ label: 'Brushless motor 3110 for 9 to 10 inch propellers (T-Motor)', words: '3110 1580KV', body: 37.5, from: 7.9, to: 25.1, shaft: [5, 42.1], tip: M5, foot: [15, 3.5], ...M3x19 }),
+  'BL-3115': outrunner({ label: 'Brushless motor 3115 for 10 inch propellers (T-Motor)', words: '3115 900KV long range', body: 37.5, from: 7, to: 29.6, shaft: [5, 45.5], tip: M5, foot: [15, 3], ...M3x19 }),
+};
+
+export const MORE_MOTORS: Readonly<Record<string, Motor>> = { ...STEPPERS, ...SERVOS, ...GEARED, ...MABUCHI, ...OUTRUNNERS };

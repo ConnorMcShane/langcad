@@ -118,7 +118,8 @@ export interface Motor {
   readonly room: string;
   /**
    * The openings of a wall it is screwed to, from the shaft, with a little room. `shaft: 'through'`: its mounting face lies on the wall and
-   * the shaft goes through. `'away'`: its tabs lie on the wall, its body goes in, and the shaft stands out.
+   * the shaft goes through. `'away'`: its tabs lie on the wall, its body goes in, and the shaft stands out; with a round opening
+   * the whole motor stands on the wall, screwed from the other side, and only the end of its shaft goes in.
    */
   readonly mount: { readonly shaft: 'through' | 'away'; readonly screws: number } & ({ readonly round: number } | { readonly box: readonly [number, number]; readonly at: readonly [number, number] });
 }

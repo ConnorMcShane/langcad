@@ -218,6 +218,7 @@ export function motorNote(m: MotorChoice, thickness: number | undefined): string
     return bought.panel !== undefined && thickness > bought.panel ? `The wall is ${n(thickness)} thick. This part goes through ${n(bought.panel)} at most: make the wall thinner there.` : `The wall is ${n(thickness)} thick.`;
   }
   if (!motor) return '';
+  if (motor.mount.shaft === 'away' && 'round' in motor.mount) return `It stands on the wall, screws from the other side hold it, and its shaft ends ${n(motor.shaft.high)} above the wall.`;
   if (motor.mount.shaft === 'away') return `Its body goes into the wall, and its shaft stands ${n(motor.shaft.high)} out.`;
   const out = motor.shaft.high - thickness;
   return out > 0 ? `The wall is ${n(thickness)} thick, so the shaft stands ${n(out)} out on the other side.` : `The wall is ${n(thickness)} thick and the shaft is ${n(motor.shaft.high)} long: it does not come out.`;

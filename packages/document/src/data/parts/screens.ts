@@ -83,4 +83,16 @@ export const SCREENS: PartTable = {
   'tft-3.5-touch': screen({ label: 'Colour touch screen, 3.5 inch, 480 x 320 (Adafruit)', words: 'TFT LCD HX8357 touchscreen color microSD', board: [{ size: [2.2, 3.8] }, { size: [2.6, 0.2], at: [0, -1.8] }, { size: [2.6, 0.2], at: [0, 1.8] }], holes: four(2.4, 3.6), glass: { size: [2.2, 3.35], thick: 4 }, view: { size: [1.96, 2.92], at: [0, 0.108] }, deep: 7.9, guide: 'adafruit-3-5-color-320x480-tft-touchscreen-breakout', guessed: `${PHOTO}, and how deep it is behind the board (as the 2.8 inch one)` }),
   'e-paper-1.54': screen({ label: 'E-paper screen, 1.54 inch, 200 x 200 (Adafruit)', words: 'eInk e-ink ePaper SSD1681 black white square microSD', board: [{ size: [1.3, 1.7] }, { size: [1.7, 0.2], at: [0, -0.75] }, { size: [1.7, 0.2], at: [0, 0.75] }], holes: four(1.5, 1.5), glass: { size: [1.25, 1.47], at: [0, 0.087], thick: 1.1 }, view: { size: [1.09, 1.09], at: [0, -0.024] }, deep: 4.8, guide: 'adafruit-1-54-eink-display-breakouts', guessed: PHOTO }),
   'e-paper-2.13': screen({ label: 'E-paper screen, 2.13 inch, 250 x 122 (Adafruit)', words: 'eInk e-ink ePaper SSD1680 black white microSD', board: [{ size: [2.4, 1.55] }], holes: four(2.2, 1.35), glass: { size: [2.33, 1.15], thick: 1.1 }, view: { size: [1.96, 0.98], at: [0.09, 0] }, deep: 5.3, guide: 'adafruit-2-13-eink-display-breakouts-and-featherwings', guessed: PHOTO }),
+  'waveshare-lcd-2': {
+    label: 'Colour screen, 2 inch, 320 x 240 (Waveshare)', group: 'Screens', words: 'TFT LCD IPS ST7789 color display module', sits: 'behind',
+    solids: [
+      { from: -2.4, to: 0, box: [47.83, 34.6] }, { from: -4, to: -2.3, box: [58, 35], corner: 2.5 },
+      ...corners(26.5, 15).map((at): Lump => ({ from: -10, to: -3.9, round: 4, at })), { from: -9.6, to: -3.9, box: [6.5, 20], at: [21.6, 0] },
+    ],
+    cuts: corners(26.5, 15).map((at) => ({ from: -11, to: -4, round: 2, at })),
+    screws: { size: 'M2', at: corners(26.5, 15), into: 'part', back: true },
+    openings: [{ box: [41.8, 31.6], at: [1.7, 0] }],
+    note: 'it lies on its long side; screws M2 from behind go into its four pillars, 6 long, on which it can stand on a back wall; the heads of the screws at its corners stand a little in front of its board',
+    source: 'https://files.waveshare.com/upload/6/6d/2inch_LCD_Module_2D_Drawing.pdf', guessed: 'how much of its 4 is glass and how much board, how wide its pillars are, and the place of its picture and its socket, measured off the drawing',
+  },
 };

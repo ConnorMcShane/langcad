@@ -52,6 +52,14 @@ export const SOUND: PartTable = {
     label: 'Speaker 66 mm, full range (Visaton FRS 7 S)', words: '6.5 cm 2.5 inch', rim: { from: -3, to: 0, box: [66.5, 66.5], corner: 5 }, basket: 62, deep: 32, hole: 61, screws: ['M4', 4.5, square(26.73)],
     source: 'https://mouser.com/datasheet/2/700/FRS_7_S_2018-3460691.pdf', guessed: `${VISATON}; how round its corners are`,
   }),
+  'speaker-visaton-frs8': speaker({
+    label: 'Speaker 78 mm, full range (Visaton FRS 8)', words: '8 cm 3.3 inch 3 inch', rim: { from: -4.6, to: 0, box: [78, 78], corner: 12 }, basket: 71, deep: 40, hole: 73, screws: ['M4', 4.5, square(29.25)],
+    source: 'https://static.chipdip.ru/lib/801/DOC035801015.pdf', guessed: `${VISATON}; how round its corners are, and its rim, drawn 4.6 thick all over`,
+  }),
+  'speaker-visaton-frs8m': speaker({
+    label: 'Speaker 78 mm, full range, strong magnet (Visaton FRS 8 M)', words: '8 cm 3.3 inch 3 inch bass', rim: { from: -2.1, to: 0, box: [78, 78], corner: 12 }, basket: 75, deep: 47, hole: 75, screws: ['M4', 4.5, square(29.35)],
+    source: 'https://mouser.com/datasheet/2/700/FRS_8_M_2001-3460435.pdf', guessed: `${VISATON}; how round its corners are, and which of its rims the 2.1 is`,
+  }),
   'speaker-visaton-fr58': speaker({
     label: 'Speaker 58 mm, full range (Visaton FR 58)', words: '2 inch', rim: { from: -1.9, to: 0, box: [58.5, 58.5], corner: 5 }, basket: 52, deep: 28, hole: 57, screws: ['M4', 4, square(22.8)],
     source: 'https://mouser.com/datasheet/2/700/fr58_8-1284375.pdf', guessed: `${VISATON}; how round its corners are`,

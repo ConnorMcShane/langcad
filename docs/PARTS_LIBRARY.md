@@ -20,19 +20,30 @@ The library holds things people buy and design round (ADR-032). This page is its
 | 4 | Pololu: motor, stepper and servo drivers, voltage regulators, relays, power switches, three sensors; motor brackets, hubs, wheels, ball casters; microswitches, a rocker and a toggle switch; battery holders | 34 boards, 20 for motion and brackets, 5 switches, 6 battery holders |
 | 5 | For the console and the synth: speakers, buzzers, a microphone, sockets of 3.5 and 6.35 mm, an XLR socket; tactile, arcade, plastic and metal push buttons, a slide switch, encoders with a nut, knobs; the holder of a lamp cord set and its shade rings | 16 for sound and its sockets, 23 buttons, switches, encoders and knobs, 3 for lamps |
 | 6 | More Raspberry Pi, Arduino, ESP32 and Teensy boards and four Raspberry Pi cameras; batteries, holders for 18650 cells, a power socket; fans and blowers from 20 to 120 mm; linear bearings, their blocks, a rod support and couplings | 11 boards, 4 cameras, 10 for power, 13 for cooling, 13 for motion |
+| 7 | Hardware: standoffs and spacers for M2.5 and M3, magnets, the nut of a T8 lead screw, small linear actuators; a phone keypad, the Seeed XIAO, and boards for encoders and keys | 29 for hardware, 5 for motion, 6 boards and controls |
+| 8 | Linear rails MGN7 to MGN15 with their carriages, aluminium profile 20 x 20, USB-C sockets for a panel, LED bulbs, coin cells, a D cell, a heat sink. The search is three times as quick | 19 for motion, 5 profiles, 2 sockets, 5 bulbs, 5 cells, 1 heat sink |
+| 9 | Brushless motors for drones, from the drawings of T-Motor; STM32 Nucleo-64 and Nucleo-32, two SparkFun boards, a Waveshare screen | 6 motors, 4 boards, 1 screen |
+| 10 | Metal hinges from 30 to 60 mm, aluminium profile 20 x 40 | 4 hinges, 5 profiles |
+| 11 | More for the synth, the console and lamps: 9 mm potentiometers, knobs with a skirt, thin keypads, the low Choc key switch, two 8 cm speakers, holders E14 of ready cord sets and their ring | 16 controls, 2 speakers, 3 for lamps |
+
+The words that a person gives their own part count as much as its name (batch 10): without that, bulbs in the library came before a person's own lamp holder. Run the tests of `apps/web/src/library` and `apps/web/src/modelling` with each batch as well: they search the same library.
+
+## How many there are
+
+After batch 11: 405 parts. Controls 57, motion 56, sensors 45, hardware 44, power 42, boards 37, lights 26, motor drivers 23, add-on boards 19, sound 18, screens 15, cooling 14, connectors 9. Motors, ball bearings, screws, nuts, washers and inserts are counted apart: they have tables of their own.
 
 ## Next, in order
 
 1. (done) Adafruit breakouts.
 2. (done) Adafruit screens, lights and small controller boards.
 3. (done) For the smart home console and the small synth, and the holder of a lamp cord set.
-4. (done, but for the ones under Left out) Raspberry Pi, Arduino, ESP32, Teensy. Still to do: STM32, Seeed XIAO, SparkFun, Waveshare.
+4. (done, but for the ones under Left out) Raspberry Pi, Arduino, ESP32, Teensy. Still to do: more of SparkFun and Waveshare, Nucleo-144.
 5. (done) Pololu drivers, regulators, brackets and wheels.
-6. (begun) More cells (C, D, coin cells), power supplies, sockets for USB-C and mains with a switch.
-7. (fans done) Heat sinks.
-8. Keypads, more knobs.
-9. Magnets, standoffs, springs, hinges, flanged bearing blocks, lead screws and their nuts, rails, propellers.
-10. Bulbs, brushless motors, linear actuators.
+6. (cells and USB-C sockets done) The C cell, holders for coin cells (one to solder: RS 185-4664 has a drawing), ready mains adapters.
+7. (begun) Larger heat sinks.
+8. (begun) More keypads and knobs.
+9. (begun) Springs, plastic hinges, flanged bearing blocks, profile 30 x 30, propellers, longer standoffs and M2.5 ones.
+10. (done) Bulbs and brushless motors. Smaller motors, 1103 to 2207, when a drawing is found.
 
 ## Left out, and why
 
@@ -40,7 +51,9 @@ The library holds things people buy and design round (ADR-032). This page is its
 |---|---|
 | MG996R servo | no drawing found that gives its holes |
 | 685 bearing | its width differs between the open and the shielded one |
-| Small brushless motors | shops disagree, and no drawing of a maker was found yet |
+| Small brushless motors, 1103 to 2207 | shops disagree, and no drawing of a maker was found yet; 2212 to 3115 are in |
+| Other Waveshare screens (1.28, 1.69, 2.4 and 7 inch, e-paper) | their pages did not load, or the drawing is in an archive, which needs the user's yes |
+| Propellers | shops give different thicknesses for the same hub |
 | Small screens of no known make (GY-, KY- and the like) | makers differ and none publishes a drawing; the Adafruit ones are in instead |
 | OLED 1.12 inch, 1.5 inch and the 0.96 inch colour one | no drawing that shows both the holes and the picture |
 | Microswitch with a roller (Pololu 1404) | the drawing does not say how high its roller stands |
@@ -50,7 +63,15 @@ The library holds things people buy and design round (ADR-032). This page is its
 | Noctua fans | the site refuses to be read; another maker will be used |
 | Arduino Mega 2560 | the drawing in its data sheet does not place its holes |
 | Blowers 5020 and 7530 (Sunon) | one of their holes is not placed by a number |
+| HC-SR04 distance sensor | the drawing found does not say how wide and how far apart its two eyes are, and gives two lengths for its board |
+| Flight controller with speed controllers (SpeedyBee F405 V4) | its page gives two different sizes |
+| Bearing block KFL08 | shops give 36 and 37 between its holes, and no drawing of a maker was found |
+| Open mains power supplies (Mean Well LRS) and mains inlets | their terminals are for people who may wire mains; a ready adapter and the DC socket are in instead |
+| Keypads Adafruit 3844 and 3845 | only their outline is given, not how they are fixed |
+| NeoTrellis, NeoSlider, PyPortal (Adafruit) | the direction of the holes, or the place of the lever or the picture, is not clear from the drawing |
 | Lamp cord sets by name (IKEA SKAFTET, JÄLLBY, SUNNEBY, HAVSDJUP; AVSL) | their pages do not give both the hole that the shade needs and the size of the holder; a holder with a dimensioned drawing is in instead |
+| LED Lamp Kit 001 (Bambu Lab), a 5 V light made for printed lamps | wanted, but the pages that give its size (about 59.5 x 8.3 in a search result) refuse to be read: measure one, or read them in a browser |
+| Holder GU10, and the Vimar rings by themselves | no drawing with the hole and the fixing |
 | XLR socket with 3 pins (Neutrik NC3FD-L-1) | its drawing could not be opened; the one with 5 pins is in |
 | Enclosed speaker (Adafruit 4445), piezo disc in a case (1739), TDK PS1440 and PS1720 | holes, height or pins not clear from what was read |
 | Arcade button 100 mm, latching button 12 mm (Adafruit 1185, 1683) | no drawing seen that gives what matters |

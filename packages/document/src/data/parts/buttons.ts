@@ -35,6 +35,26 @@ const knob = (p: { readonly label: string; readonly words?: string; readonly bas
   note: p.note, source: p.source, ...(p.guessed && { guessed: p.guessed }),
 });
 
+/** Davies 1900 series, in fractions of an inch: across the skirt, high, across the upper part, how deep the hole goes. */
+const skirted = (code: string, mm: number, across: number, high: number, upper: number, deep: number): LibraryPart => ({
+  label: `Knob with a skirt, ${mm} mm (Davies ${code})`, group: 'Controls', words: 'fluted black pointer synth amplifier guitar pedal Moog MXR cap for a shaft potentiometer 6.35 mm 1/4 inch set screw', sits: 'flat',
+  solids: [{ from: 0, to: 2, round: across }, { from: 1.9, to: high, round: upper }],
+  cuts: [{ from: -1, to: deep, round: 6.4, at: [0, 0] }],
+  bore: { across: 6.4, deep },
+  note: 'its hole is for a shaft of 6.35 (1/4 inch); choose the kind with a brass bush and a set screw, which also holds on a plain shaft of 6; leave 0.5 to 1 between it and the panel',
+  source: 'https://assets.rs-online.com/v1698802071/Datasheets/9da9b5c6df29c5f45b94ab6c91d9821b.pdf', guessed: 'how thick its skirt is; that the upper part is as wide as the C of the table, and its hole as deep as the D: the drawing covers several shapes with the same letters',
+});
+
+/** Alps RK09K113: `long` is from its board to the end of its shaft. Drawn with the top of its body, 7.6 above the board, against the panel. */
+const small = (long: number, flat: number, panel: number, ribbed: boolean): LibraryPart => ({
+  label: `Potentiometer 9 mm for a board, ${long} mm ${ribbed ? 'ribbed' : 'D'} shaft (Alps RK09K)`, group: 'Controls', words: `pot knob dial volume rotary control small vertical synth eurorack pcb ${ribbed ? 'knurled splined T18' : 'flat'}`, sits: 'behind',
+  solids: [{ from: -7.6, to: 0, box: [9.8, 11.8], at: [0, -0.4] }, { from: -0.1, to: long - 7.6, round: 6 }, ...[-4.4, 4.4].map((x) => ({ from: -11.4, to: -7.5, box: [1, 2] as const, at: [x, 0] as const })), ...[-2.5, 0, 2.5].map((x) => ({ from: -10.8, to: -7.5, round: 0.8, at: [x, -6] as const }))],
+  ...(!ribbed && { cuts: [{ from: long - 7.6 - flat, to: long, box: [8, 3] as const, at: [0, 3] as const }] }),
+  openings: [{ round: 7 }], panel,
+  note: `it has no nut: its board holds it, with the top of that board 7.6 behind the panel; its shaft of 6 comes ${Number((long - 7.6).toFixed(1))} out of its body${ribbed ? '; its ribs are drawn smooth' : ', with a flat over the last ' + flat}`,
+  source: 'https://www.mikrocontroller.net/attachment/74244/B400_ALPS-RK09K.pdf', guessed: 'how far its body reaches below its shaft, measured off the drawing; how thick its pins are, and that its pins are drawn 1 nearer to the shaft than the 7 of its board; the thickest panel, which leaves room for a knob',
+});
+
 export const BUTTONS: PartTable = {
   ...Object.fromEntries(([[4.3, 3.5], [5, 3.5], [7, 3.3], [9.5, 3], [13, 3], [17, 3]] as const).map(([h, d]) => [`tactile-button-6x6x${h}`, tact(h, d)])),
   'tactile-button-12x12': {
@@ -87,6 +107,38 @@ export const BUTTONS: PartTable = {
   'knob-16mm': knob({ label: 'Knob 16 mm for a 6 mm shaft with a flat (Eagle 450-BA)', words: 'D shaft push on', base: 16, top: 11.1, high: 14.5, hole: 6, deep: 12, flat: 4.5, note: 'it is pushed on; its hole is drawn round, without its flat', source: 'https://cdn-shop.adafruit.com/datasheets/EPD-200732.pdf' }),
   'knob-soft-t18': knob({ label: 'Knob, soft touch, for a ribbed 6 mm shaft T18 (Adafruit 2048)', words: 'knurled splined rubber push on', base: 16, top: 11, high: 15, hole: 6, deep: 12, note: 'it is pushed on; its hole is drawn smooth', source: 'https://cdn-shop.adafruit.com/product-files/2048/Datasheet.jpg', guessed: 'how deep its hole is' }),
   'knob-micro-13mm': knob({ label: 'Knob 13 mm, slim, for a ribbed 6 mm shaft (Adafruit 5541)', words: 'knurled splined push on small', base: 12.7, top: 11.92, high: 15.78, hole: 6.3, deep: 14.3, note: 'it is pushed on; its hole is drawn smooth', source: 'https://cdn-shop.adafruit.com/product-files/5541/knob+drawing.jpg' }),
+  'knob-skirt-19mm': skirted('1910', 19, 19, 12.7, 13.5, 10.3),
+  'knob-skirt-29mm': skirted('1913', 29, 28.6, 15.9, 20.6, 12.7),
+  'knob-skirt-32mm': skirted('1920', 32, 31.8, 19, 24.6, 15.1),
+  'knob-skirt-38mm': skirted('1930', 38, 38, 22.2, 25.8, 19),
+  'knob-skirt-52mm': skirted('1940', 52, 51.6, 23.8, 35, 20.6),
+  ...Object.fromEntries(([[15, 6, 2], [20, 7, 5], [25, 12, 8], [30, 12, 12]] as const).map(([l, f, p]) => [`potentiometer-9mm-${l}mm`, small(l, f, p, false)])),
+  ...Object.fromEntries(([[15, 6, 2], [20, 7, 5], [30, 7, 12]] as const).map(([l, f, p]) => [`potentiometer-9mm-${l}mm-ribbed`, small(l, f, p, true)])),
+  'key-switch-choc': {
+    label: 'Key switch, low, Kailh Choc PG1350', group: 'Controls', words: 'button push mechanical keyboard key keycap low profile thin pad macro', sits: 'into',
+    solids: [{ from: -2.2, to: 0.1, box: [13.8, 13.8] }, { from: 0, to: 0.8, box: [15, 15], corner: 1 }, { from: 0.7, to: 2.8, box: [13.8, 13.8], corner: 1 }, { from: 2.7, to: 5.8, box: [4.9, 10.3] }, { from: -5.2, to: -2.1, round: 3.2 }, ...[-5.5, 5.5].map((y) => ({ from: -4.8, to: -2.1, round: 1.8, at: [0, y] as const }))],
+    openings: [{ box: [14, 14] }],
+    note: 'its clips are for a plate of 1.3: make a thicker panel that thin round the hole; its underside and its board come 2.2 below the top of the plate; the key goes down 3; its key caps are not those of Cherry MX',
+    source: 'https://p.globalsources.com/IMAGES/PDT/SPEC/629/K1236190629.pdf', guessed: 'its hole, 0.2 wider than its body, and how wide its stem is, measured off the drawing; its two thin pins are not drawn',
+  },
+  'keypad-4x4-membrane': {
+    label: 'Keypad 4 x 4, thin and self-adhesive (Parallax 27899)', group: 'Controls', words: 'number pad numeric keys matrix membrane keyboard code lock 16 buttons sticker', sits: 'flat',
+    solids: [{ from: 0, to: 1, box: [69, 76], corner: 3 }],
+    note: 'it is stuck on the front of a panel; its flat cable, 20 wide and 88 long, leaves at the middle of its lower edge: give it a slot of 23 x 3 there, so that the plug passes too; others of this kind are up to 1 larger',
+    source: 'https://www.ece.nus.edu.sg/ee3032/html/Common/4x4MembraneKeypad.pdf', guessed: 'how thick it is, how round its corners are, and the slot',
+  },
+  'keypad-3x4-membrane': {
+    label: 'Keypad 3 x 4, thin and self-adhesive (Adafruit 419)', group: 'Controls', words: 'number pad numeric keys matrix membrane keyboard code lock 12 buttons sticker', sits: 'flat',
+    solids: [{ from: 0, to: 1, box: [70, 77], corner: 3 }],
+    note: 'it is stuck on the front of a panel; its flat cable, 85 long with its plug, leaves at the middle of its lower edge: give it a slot of 22 x 3 there, so that the plug passes too',
+    source: `${ADA}419`, guessed: 'how round its corners are, and the slot, from the 7 contacts of its plug, 2.54 apart',
+  },
+  'keypad-1x4-membrane': {
+    label: 'Keypad 1 x 4, thin and self-adhesive (Adafruit 1332)', group: 'Controls', words: 'number pad keys membrane keyboard 4 buttons row sticker', sits: 'flat',
+    solids: [{ from: 0, to: 1, box: [69.2, 20], corner: 3 }],
+    note: 'it is stuck on the front of a panel; its flat cable, 87 long with its plug of 14.3 wide, goes through a slot of 16 x 3 in the panel: see on yours which edge it leaves from',
+    source: `${ADA}1332`, guessed: 'how thick it is, taken as its sister of 3 x 4, how round its corners are, and the slot',
+  },
   'knob-metal-20mm': {
     label: 'Knob 20 mm, metal, with a set screw (Adafruit 5527)', group: 'Controls', words: 'cap for a shaft potentiometer encoder 6 mm aluminium aluminum machined knurled', sits: 'flat',
     solids: [{ from: 0, to: 3.1, round: 18 }, { from: 3, to: 15.5, round: 20 }],
