@@ -1,7 +1,7 @@
 // What an assembly is made of: the parts to make and the parts to buy, and what is known of each before its shape is looked at.
 
 import { beltsOf, evaluateSource, isoMetricHole, MOTORS, shopName, THREADED_INSERTS, writesBody, type ModelDocument, type RegenResult } from '@cad/document';
-import type { PartHint } from './exploded';
+import { dirOf, nearestWay, type PartHint } from './exploded';
 import type { Mechanism } from './moving';
 import type { V3 } from './solid';
 
@@ -29,6 +29,34 @@ function valueIn(doc: ModelDocument, params: RegenResult['paramValues']): (expr:
   };
 }
 
+/** Where the later moves and turns of the program take a part: a place on it, and a way it faces. */
+function takenBy(doc: ModelDocument, id: string, value: (expr: string) => number | undefined): { readonly at: (p: V3) => V3; readonly dir: (d: V3) => V3 } {
+  const start = doc.features.findIndex((f) => f.id === id);
+  const turns: ((p: V3) => V3)[] = [];
+  const all: ((p: V3) => V3)[] = [];
+  for (const f of doc.features.slice(start + 1)) {
+    if (f.suppressed || !('target' in f) || f.target !== id || ('copy' in f && f.copy)) continue;
+    if (f.kind === 'move') {
+      const by = [f.offset.x, f.offset.y, f.offset.z].map((x) => value(x.expr) ?? 0);
+      all.push((p) => p.map((x, k) => x + by[k]!) as unknown as V3);
+    } else if (f.kind === 'rotate' && f.axis.kind === 'originAxis') {
+      const angle = value(f.angle.expr) ?? 0;
+      const k = 'XYZ'.indexOf(f.axis.axis);
+      const [c, s] = [Math.cos(angle), Math.sin(angle)];
+      const turn = (p: V3): V3 => {
+        const [u, v] = [(k + 1) % 3, (k + 2) % 3];
+        const out: [number, number, number] = [p[0], p[1], p[2]];
+        out[u] = c * p[u]! - s * p[v]!;
+        out[v] = s * p[u]! + c * p[v]!;
+        return out;
+      };
+      turns.push(turn);
+      all.push(turn);
+    }
+  }
+  return { at: (p) => all.reduce((x, f) => f(x), p), dir: (d) => turns.reduce((x, f) => f(x), d) };
+}
+
 /** What is known of the bought parts before their shapes are looked at. */
 export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, params: RegenResult['paramValues'] = new Map()): Map<string, PartHint> {
   const value = params.size > 0 || doc.parameters.length === 0 ? valueIn(doc, params) : () => undefined;
@@ -44,8 +72,11 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
     const h = f.part === 'screw' ? isoMetricHole(f.size) : undefined;
     const s = f.part === 'insert' ? THREADED_INSERTS[f.size] : undefined;
     const bite = h ? (h.nominal - h.tapDrill) / 2 : s ? (s.outside - s.hole) / 2 : undefined;
-    const places = f.places.map((p) => p.map((x) => value(x.expr)) as unknown as V3).filter((p) => p.every((x) => x !== undefined));
-    return [[f.id, { facing: f.facing, places, last: LAST[f.part], ...(bite === undefined ? {} : { bite }), ...(s ? { melts: { long: s.length, across: s.outside } } : {}) }] as const];
+    const taken = takenBy(doc, f.id, value);
+    const places = f.places.map((p) => p.map((x) => value(x.expr)) as unknown as V3).filter((p) => p.every((x) => x !== undefined)).map(taken.at);
+    const dir = taken.dir(dirOf(f.facing));
+    const slanted = dir.every((x) => Math.abs(x) < 1 - 1e-6);
+    return [[f.id, { facing: nearestWay(dir), ...(slanted ? { dir } : {}), places, last: LAST[f.part], ...(bite === undefined ? {} : { bite }), ...(s ? { melts: { long: s.length, across: s.outside } } : {}) }] as const];
   })]);
   // A belt goes on last: it is not what the wheels are put on.
   for (const b of beltsOf(doc).keys()) out.set(b, { ...out.get(b), last: 0.5 });

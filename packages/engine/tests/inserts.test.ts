@@ -78,3 +78,9 @@ describe('brass inserts', () => {
     expect(warnings(b)[0]).toContain(what);
   });
 });
+
+it('an insert that was turned with its part is looked at where it is now', async () => {
+  const turned = (o: Parameters<typeof box>[0]) => buildProgram(engine, `${box(o)}t1 = rotate(block, about: X, angle: 30 deg)\nt2 = rotate(brass, about: X, angle: 30 deg)\n`);
+  expect(warnings(await turned({}))).toEqual([]);
+  expect(warnings(await turned({ hole: 4.8 }))).toEqual([expect.stringContaining('nothing to hold on to')]);
+});

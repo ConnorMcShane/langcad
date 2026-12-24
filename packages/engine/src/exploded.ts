@@ -9,6 +9,8 @@ export type Way = 'X' | '-X' | 'Y' | '-Y' | 'Z' | '-Z';
 export interface PartHint {
   /** A screw, nut, washer or bearing: it goes on last, and comes off the way it faces. */
   readonly facing?: Way;
+  /** The exact way it faces, when it was turned to face along none of the axes. `facing` is then the nearest one. */
+  readonly dir?: V3;
   /** Of the bought parts, the highest goes on last. */
   readonly last?: number;
   /** The part that stands still and holds the others: the first one. */
@@ -33,13 +35,17 @@ export interface FitStep {
   readonly body: string;
   /** The way it comes out. It goes in the other way. Undefined for the first part, and for one that cannot slide out. */
   readonly out?: Way;
+  /** The exact way, when that is along none of the axes, as on a front that leans back. `out` is then the nearest one. */
+  readonly dir?: V3;
+  /** A short move that ends its way in (mm), after it came in from the side where there is room: a knob that goes in through the back and then up into its hole. */
+  readonly last?: V3;
   /** Where the exploded view draws it, from its own place (mm). */
   readonly offset: V3;
   /** The part it sits on or in. */
   readonly on?: string;
   /** The outermost part it lies over on its way out, such as the upper of two plates for their bolt. It goes along when that one is moved. */
   readonly over?: string;
-  /** Nothing lets it slide out along X, Y or Z while the parts before it are there. */
+  /** Nothing lets it slide out, along X, Y, Z or square to a flat face of its own, nor after a short move first, while the parts before it are there. */
   readonly stuck?: true;
   /** For a part that is stuck: what it runs into first, each way, and where. */
   readonly inWay?: readonly InWay[];
@@ -103,6 +109,29 @@ function passes(a: Solid, b: Solid, skin: number): Pass {
   return { up, down, ...(atUp ? { atUp } : {}), ...(atDown ? { atDown } : {}) };
 }
 
+/** How far `a` can go along the axis before it meets `b`, up and down (mm). `a` and `b` are turned so that this axis is their third. */
+function roomTo(a: Solid, b: Solid, skin: number): { readonly up: number; readonly down: number } {
+  let [up, down] = [Infinity, Infinity];
+  const lo = [0, 1].map((k) => Math.max(a.min[k]!, b.min[k]!));
+  const hi = [0, 1].map((k) => Math.min(a.max[k]!, b.max[k]!));
+  if (lo.some((x, k) => hi[k]! - x < 2 * skin)) return { up, down };
+  for (let i = 0; i < LINES; i++) {
+    for (let j = 0; j < LINES; j++) {
+      const x = lo[0]! + ((i + 0.5) / LINES) * (hi[0]! - lo[0]!);
+      const y = lo[1]! + ((j + 0.5) / LINES) * (hi[1]! - lo[1]!);
+      const p = a.crossings(x, y);
+      const q = p.length > 0 ? b.crossings(x, y) : p;
+      for (let m = 0; m + 1 < p.length; m += 2) {
+        for (let n = 0; n + 1 < q.length; n += 2) {
+          if (q[n + 1]! > p[m]! + 2 * skin) up = Math.min(up, Math.max(0, q[n]! - p[m + 1]!));
+          if (q[n]! < p[m + 1]! - 2 * skin) down = Math.min(down, Math.max(0, p[m]! - q[n + 1]!));
+        }
+      }
+    }
+  }
+  return { up, down };
+}
+
 /** Whether one part can slide away past another. `bite` is how deep the thread of a screw may cut into the other (mm). */
 export function canLeave(a: Solid, b: Solid, way: Way, bite = 0): boolean {
   const { k, s } = WAYS.find((w) => w.way === way)!;
@@ -110,11 +139,20 @@ export function canLeave(a: Solid, b: Solid, way: Way, bite = 0): boolean {
 }
 
 /** How far a part goes to be drawn clear of the others, with a gap. Others that it does not pass do not count. */
-export function clearBy(here: Box, way: Way, others: readonly Box[], gap: number): number {
-  const { k: axis, s } = WAYS.find((w) => w.way === way)!;
+export function clearBy(here: Box, dir: V3, others: readonly Box[], gap: number): number {
   return others.reduce((by, b) => {
-    if ([0, 1, 2].some((k) => k !== axis && (here.max[k]! <= b.min[k]! || here.min[k]! >= b.max[k]!))) return by;
-    return Math.max(by, gap + (s > 0 ? b.max[axis]! - here.min[axis]! : here.max[axis]! - b.min[axis]!));
+    // Over which stretch of the way the two boxes lie over each other, seen along each axis.
+    let [from, to] = [-Infinity, Infinity];
+    for (const k of [0, 1, 2]) {
+      const [lo, hi, d] = [b.min[k]! - here.max[k]!, b.max[k]! - here.min[k]!, dir[k]!];
+      if (Math.abs(d) < 1e-9) {
+        if (lo >= 0 || hi <= 0) return by;
+        continue;
+      }
+      from = Math.max(from, Math.min(lo / d, hi / d));
+      to = Math.min(to, Math.max(lo / d, hi / d));
+    }
+    return from < to ? Math.max(by, gap + to) : by;
   }, gap);
 }
 
@@ -124,12 +162,31 @@ export function dirOf(way: Way): V3 {
   return [0, 1, 2].map((i) => (i === k ? s : 0)) as unknown as V3;
 }
 
+/** The axis that a direction is nearest to. */
+export function nearestWay(d: V3): Way {
+  return WAYS.reduce((a, b) => (b.s * d[b.k]! > a.s * d[a.k]! + 1e-9 ? b : a)).way;
+}
+
+/** Two directions square to a third and to each other. For an axis they are the next two axes. */
+export function acrossOf(d: V3): readonly [V3, V3] {
+  const k = 'XYZ'.indexOf(nearestWay(d).slice(-1));
+  const next = [0, 1, 2].map((i) => (i === (k + 1) % 3 ? 1 : 0));
+  const along = next.reduce<number>((n, x, i) => n + x * d[i]!, 0);
+  const u = next.map((x, i) => x - along * d[i]!);
+  const long = Math.hypot(...u);
+  const [a, b, c] = u.map((x) => x / long) as [number, number, number];
+  const sign = Math.sign(d[k as 0 | 1 | 2]);
+  return [[a, b, c], [sign * (d[1] * c - d[2] * b), sign * (d[2] * a - d[0] * c), sign * (d[0] * b - d[1] * a)]];
+}
+
+const isAxis = (d: V3): boolean => d.some((x) => Math.abs(x) > 1 - 1e-6);
+
 /** Whether `b` is the part that an insert `a` is melted into: there is plastic round its middle. */
 function holds(b: Solid, a: PartHint): boolean {
-  const k = 'XYZ'.indexOf(a.facing!.slice(-1));
-  const deep = ((a.facing!.startsWith('-') ? 1 : -1) * a.melts!.long) / 2;
+  const d = a.dir ?? dirOf(a.facing!);
+  const [u, v] = acrossOf(d);
   const r = a.melts!.across / 2 + 0.3;
-  return (a.places ?? []).some((o) => Array.from({ length: 8 }, (_, i) => ((i + 0.37) * Math.PI) / 4).some((w) => b.has([0, 1, 2].map((c) => o[c]! + (c === k ? deep : c === (k + 1) % 3 ? r * Math.cos(w) : r * Math.sin(w))) as unknown as V3)));
+  return (a.places ?? []).some((o) => Array.from({ length: 8 }, (_, i) => ((i + 0.37) * Math.PI) / 4).some((w) => b.has([0, 1, 2].map((c) => o[c]! - (d[c]! * a.melts!.long) / 2 + r * (u[c]! * Math.cos(w) + v[c]! * Math.sin(w))) as unknown as V3)));
 }
 
 /** What two parts may be in each other on purpose. */
@@ -155,28 +212,67 @@ export function meantOverlaps(solids: ReadonlyMap<string, Solid>, hints: Readonl
   return { melted: (a, b) => into(a, b) || into(b, a), bite: (a, b) => Math.max(one(a, b), one(b, a)) };
 }
 
+/** A line to leave along, one way or the other. */
+interface Go {
+  readonly line: number;
+  readonly s: 1 | -1;
+  readonly way: Way;
+  readonly dir: V3;
+}
+
 const volumeOf = (s: Solid): number => s.size[0] * s.size[1] * s.size[2];
 
 /** The parts in the order of putting them together, with their places in the exploded view. */
 export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<string, PartHint> = new Map()): FitStep[] {
   const ids = [...solids.keys()];
   if (ids.length < 2) return ids.map((body) => ({ body, offset: [0, 0, 0] }));
-  const turned = new Map(ids.map((id) => [id, TURN.map((t) => solids.get(id)!.moved(t))]));
+  // The three axes, and after them each slanted line that some part may leave along.
+  const lines: { readonly dir: V3; readonly turn: (p: V3) => V3 }[] = TURN.map((turn, k) => ({ dir: [0, 1, 2].map((i) => (i === k ? 1 : 0)) as unknown as V3, turn }));
+  const both = (d: V3): Go[] => {
+    let line = lines.findIndex((l) => Math.abs(l.dir[0] * d[0] + l.dir[1] * d[1] + l.dir[2] * d[2]) > 1 - 1e-6);
+    if (line < 0) {
+      const [u, v] = acrossOf(d);
+      const along = (a: V3, p: V3): number => a[0] * p[0] + a[1] * p[1] + a[2] * p[2];
+      line = lines.push({ dir: d, turn: (p) => [along(u, p), along(v, p), along(d, p)] }) - 1;
+    }
+    const l = lines[line]!.dir;
+    const back = l.map((x) => (x === 0 ? 0 : -x)) as unknown as V3;
+    return [{ line, s: 1, way: nearestWay(l), dir: l }, { line, s: -1, way: nearestWay(back), dir: back }];
+  };
+  const straight: readonly Go[] = WAYS.map((w) => ({ line: w.k, s: w.s, way: w.way, dir: dirOf(w.way) }));
+  const goes = new Map<string, readonly Go[]>();
+  /** The ways a part is tried in: the axes and the way it faces, and when asked, square to its own flat faces. */
+  const waysOf = (id: string, slanted: boolean): readonly Go[] => {
+    const key = `${id} ${slanted}`;
+    let r = goes.get(key);
+    if (!r) {
+      const own = [...(hints.get(id)?.dir ? [hints.get(id)!.dir!] : []), ...(slanted ? solids.get(id)!.flats() : [])].filter((d) => !isAxis(d));
+      goes.set(key, (r = [...straight, ...own.flatMap(both)].filter((g, i, a) => a.findIndex((x) => x.line === g.line && x.s === g.s) === i)));
+    }
+    return r;
+  };
+  const turned = new Map<string, Solid>();
+  const inLine = (id: string, line: number): Solid => {
+    const key = `${id} ${line}`;
+    let r = turned.get(key);
+    if (!r) turned.set(key, (r = solids.get(id)!.moved(lines[line]!.turn)));
+    return r;
+  };
   const known = new Map<string, Pass>();
   const meant = meantOverlaps(solids, hints);
-  const pass = (a: string, b: string, k: number): Pass => {
-    const key = `${a} ${b} ${k}`;
+  const pass = (a: string, b: string, line: number): Pass => {
+    const key = `${a} ${b} ${line}`;
     let r = known.get(key);
-    if (!r) known.set(key, (r = passes(turned.get(a)![k]!, turned.get(b)![k]!, SKIN + meant.bite(a, b))));
+    if (!r) known.set(key, (r = passes(inLine(a, line), inLine(b, line), SKIN + meant.bite(a, b))));
     return r;
   };
   const all = { min: [0, 1, 2].map((k) => Math.min(...ids.map((i) => solids.get(i)!.min[k]!))), max: [0, 1, 2].map((k) => Math.max(...ids.map((i) => solids.get(i)!.max[k]!))) };
   const gap = Math.max(5, 0.1 * Math.hypot(...all.max.map((x, k) => x - all.min[k]!)));
 
   /** How far a part has to go to be past the others. */
-  const travel = (id: string, others: readonly string[], w: (typeof WAYS)[number]): number => {
-    const s = solids.get(id)!;
-    return Math.max(0, ...others.map((o) => (w.s > 0 ? solids.get(o)!.max[w.k]! - s.min[w.k]! : s.max[w.k]! - solids.get(o)!.min[w.k]!)));
+  const travel = (id: string, others: readonly string[], g: Go): number => {
+    const s = inLine(id, g.line);
+    return Math.max(0, ...others.map((o) => (g.s > 0 ? inLine(o, g.line).max[2] - s.min[2] : s.max[2] - inLine(o, g.line).min[2])));
   };
 
   // Bought parts first, then small ones, so that what is left at the end is the part all others go on.
@@ -191,24 +287,68 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
     return hits.sort((a, b) => w.s * (a.at[w.k] - b.at[w.k])).slice(0, 1);
   });
 
-  const outOrder: { readonly id: string; readonly way?: (typeof WAYS)[number]; readonly stuck?: true; readonly inWay?: readonly InWay[] }[] = [];
+  const rooms = new Map<string, { readonly up: number; readonly down: number }>();
+  const room = (a: string, b: string, line: number): { readonly up: number; readonly down: number } => {
+    const key = `${a} ${b} ${line}`;
+    let r = rooms.get(key);
+    if (!r) rooms.set(key, (r = roomTo(inLine(a, line), inLine(b, line), SKIN + meant.bite(a, b))));
+    return r;
+  };
+  /** For a part that no straight way lets out: a short move into free room, and from there a straight way. */
+  const twoMoves = (id: string, others: readonly string[]): { readonly way: Go; readonly leg: V3 } | undefined => {
+    const ways = waysOf(id, true);
+    const long = Math.hypot(...solids.get(id)!.size);
+    // The way it faces first: that is how a part is pushed into its hole.
+    for (const g of [...ways].sort((a, b) => Number(isAxis(a.dir)) - Number(isAxis(b.dir)))) {
+      const far = Math.min(long, ...others.map((o) => room(id, o, g.line)[g.s > 0 ? 'up' : 'down']));
+      if (far < 1) continue;
+      for (const share of [0.35, 0.7, 0.98]) {
+        const leg = g.dir.map((x) => x * far * share) as unknown as V3;
+        for (const way of ways) {
+          if (way.line === g.line) continue;
+          const by = lines[way.line]!.turn(leg);
+          const there = inLine(id, way.line).moved((p) => [p[0] + by[0], p[1] + by[1], p[2] + by[2]]);
+          if (others.every((o) => passes(there, inLine(o, way.line), SKIN + meant.bite(id, o))[way.s > 0 ? 'up' : 'down'])) return { way, leg };
+        }
+      }
+    }
+    return undefined;
+  };
+
+  const outOrder: { readonly id: string; readonly way?: Go; readonly leg?: V3; readonly stuck?: true; readonly inWay?: readonly InWay[] }[] = [];
   while (left.length > 1) {
     let next: (typeof outOrder)[number] | undefined;
-    // A bought part comes off the way it faces. Only when none can, other ways are tried, and last of all a gear that turns on its way.
+    // A bought part comes off the way it faces. Only when none can, other ways are tried: straight, turning as a gear does, at a slant, and in two moves.
     // Inserts stay in their part until all that can come off has: they are melted in first.
     const melts = left.filter((x) => hints.get(x)?.melts);
     const loose = left.filter((x) => !melts.includes(x) && !melts.some((m) => meant.melted(m, x)));
-    const tries = [...left.filter((x) => hints.get(x)?.facing && !melts.includes(x)).map((id) => ({ id, asFaced: true, turning: false })), ...[...loose, ...melts, ...left.filter((x) => !loose.includes(x) && !melts.includes(x))].map((id) => ({ id, asFaced: false, turning: false })), ...left.map((id) => ({ id, asFaced: false, turning: false })), ...left.filter((x) => hints.get(x)?.runsWith).map((id) => ({ id, asFaced: false, turning: true }))];
-    for (const { id, asFaced, turning } of tries) {
+    const rest = left.filter((x) => !loose.includes(x) && !melts.includes(x));
+    type Try = { readonly id: string; readonly asFaced?: true; readonly turning?: true; readonly slanted?: true };
+    const slide = ({ id, asFaced, turning, slanted }: Try): (typeof outOrder)[number] | undefined => {
       const others = left.filter((x) => x !== id && !(turning && hints.get(id)!.runsWith!.includes(x)));
-      const facing = hints.get(id)?.facing;
-      const free = WAYS.filter((w) => others.every((o) => pass(id, o, w.k)[w.s > 0 ? 'up' : 'down']));
-      const way = free.find((w) => w.way === facing) ?? (asFaced ? undefined : free.sort((a, b) => travel(id, others, a) - travel(id, others, b))[0]);
-      if (way) {
-        next = { id, way };
-        break;
-      }
-    }
+      const hint = hints.get(id);
+      const faces = hint?.dir ?? (hint?.facing ? dirOf(hint.facing) : undefined);
+      const free = waysOf(id, slanted ?? false).filter((g) => others.every((o) => pass(id, o, g.line)[g.s > 0 ? 'up' : 'down']));
+      const way = (faces && free.find((g) => g.dir.every((x, k) => Math.abs(x - faces[k]!) < 1e-3))) ?? (asFaced ? undefined : free.sort((a, b) => travel(id, others, a) - travel(id, others, b))[0]);
+      return way && { id, way };
+    };
+    const inTwo = (id: string): (typeof outOrder)[number] | undefined => {
+      const found = twoMoves(id, left.filter((x) => x !== id));
+      return found && { id, ...found };
+    };
+    const first = <T>(of: readonly T[], look: (x: T) => (typeof outOrder)[number] | undefined): void => {
+      for (const x of of) if (!next) next = look(x);
+    };
+    first(left.filter((x) => hints.get(x)?.facing && !melts.includes(x)), (id) => slide({ id, asFaced: true }));
+    first(loose, (id) => slide({ id }));
+    first(left.filter((x) => hints.get(x)?.runsWith), (id) => slide({ id, turning: true }));
+    first(loose, (id) => slide({ id, slanted: true }));
+    first(loose, inTwo);
+    // An insert is pressed in the way it faces, and only when that is shut it is looked at like any other part.
+    first(melts, (id) => slide({ id, asFaced: true }));
+    first([...melts, ...rest], (id) => slide({ id }));
+    first([...melts, ...rest], (id) => slide({ id, slanted: true }));
+    first([...melts, ...rest], inTwo);
     next ??= { id: left[0]!, stuck: true, inWay: inWay(left[0]!, left.slice(1)) };
     outOrder.push(next);
     left.splice(left.indexOf(next.id), 1);
@@ -216,7 +356,7 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
 
   const steps: FitStep[] = [{ body: left[0]!, offset: [0, 0, 0] }];
   const boxOf = (id: string, offset: V3): { min: number[]; max: number[] } => ({ min: solids.get(id)!.min.map((x, k) => x + offset[k]!), max: solids.get(id)!.max.map((x, k) => x + offset[k]!) });
-  for (const { id, way, stuck, inWay: blocked } of outOrder.reverse()) {
+  for (const { id, way, leg, stuck, inWay: blocked } of outOrder.reverse()) {
     const own = solids.get(id)!;
     /** How much of the box of this part lies in the box of another, with some room around it. */
     const shared = (o: string): number => {
@@ -229,17 +369,19 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
       steps.push({ body: id, offset: from, on: host.s.body, ...(stuck ? { stuck, inWay: blocked ?? [] } : {}) });
       continue;
     }
-    const here = boxOf(id, from);
-    const by = clearBy(here, way.way, steps.map((s) => boxOf(s.body, s.offset)), gap);
-    const offset = from.map((x, k) => (k === way.k ? x + way.s * by : x)) as unknown as V3;
+    const start = leg ? (from.map((x, k) => x + leg[k]!) as unknown as V3) : from;
+    const here = boxOf(id, start);
+    const by = clearBy(here, way.dir, steps.map((s) => boxOf(s.body, s.offset)), gap);
+    const offset = start.map((x, k) => x + way.dir[k]! * by) as unknown as V3;
     // How far a part reaches the way this one leaves. One that reaches past it, such as the bolt for its nut, does not carry it.
-    const reach = (s: Solid): number => (way.s > 0 ? s.max[way.k]! : -s.min[way.k]!);
+    const reach = (o: string): number => (way.s > 0 ? inLine(o, way.line).max[2] : -inLine(o, way.line).min[2]);
+    const mine = inLine(id, way.line);
     const under = steps.map((s) => s.body).filter((o) => {
-      const s = solids.get(o)!;
-      return shared(o) > 0 && reach(s) <= reach(own) + SKIN && [0, 1, 2].every((k) => k === way.k || Math.min(own.max[k]!, s.max[k]!) - Math.max(own.min[k]!, s.min[k]!) > 2 * SKIN);
+      const s = inLine(o, way.line);
+      return shared(o) > 0 && reach(o) <= reach(id) + SKIN && [0, 1].every((k) => Math.min(mine.max[k]!, s.max[k]!) - Math.max(mine.min[k]!, s.min[k]!) > 2 * SKIN);
     });
-    const over = under.length > 0 ? under.reduce((a, b) => (reach(solids.get(b)!) > reach(solids.get(a)!) ? b : a)) : host.s.body;
-    steps.push({ body: id, out: way.way, offset, on: host.s.body, ...(over === host.s.body ? {} : { over }) });
+    const over = under.length > 0 ? under.reduce((a, b) => (reach(b) > reach(a) ? b : a)) : host.s.body;
+    steps.push({ body: id, out: way.way, ...(isAxis(way.dir) ? {} : { dir: way.dir }), ...(leg ? { last: leg.map((x) => 0 - x) as unknown as V3 } : {}), offset, on: host.s.body, ...(over === host.s.body ? {} : { over }) });
   }
   return steps;
 }

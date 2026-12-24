@@ -288,13 +288,24 @@ describe('the workbench of a language model', () => {
     expect(again.ok).toBe(false);
     expect(textOf(again)).toContain('It is above');
     expect(bench.sameMistakes).toBeGreaterThan(0);
-    for (const name of ['rect', 'circle', 'slot', 'path', 'hole', 'shell', 'rib', 'draft', 'mirror']) await bench.run('language_reference', { name }, false);
+    for (const name of ['rect', 'circle', 'slot', 'path', 'hole', 'shell', 'rib', 'draft', 'mirror', 'chamfer', 'fillet', 'extrude', 'revolve']) await bench.run('language_reference', { name }, false);
     expect(bench.stopped).toMatch(/kept looking things up/);
     // After a build it may read again: the earlier answers are cut short by then.
     const other = open();
     await other.run('language_reference', { name: 'loft' }, false);
     await other.run('write_model', { program: 'x = nothing()' }, false);
     expect((await other.run('language_reference', { name: 'loft' }, false)).ok).toBe(true);
+  });
+
+  it('many bought parts do not use up the look-ups for the language and for printing, and what is left out is named', async () => {
+    const bench = new CadWorkbench({ build: (x) => buildProgram(engine, x), source: () => '' });
+    const parts = await bench.run('find_part', { name: 'raspberry pi 5, touch screen, microphone, fader, encoder, knob, cap, usb-c, rubber foot' }, false);
+    expect(parts.ok).toBe(true);
+    expect(textOf(parts)).not.toContain('Left out');
+    expect((await bench.run('printing_guide', { name: 'fits, holes' }, false)).ok).toBe(true);
+    const steps = await bench.run('language_reference', { name: 'part, insert, screw, place, plane, hole, extrude, rotate, attach, slider, hinge, shell, loft' }, false);
+    expect(steps.ok).toBe(true);
+    expect(textOf(steps)).toContain('Left out, as this was much at once: loft.');
   });
 
   it('what was looked up stays whole until the next build', () => {

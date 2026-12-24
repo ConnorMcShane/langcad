@@ -159,9 +159,9 @@ const moveBy = (offset: V3): Pose => [1, 0, 0, offset[0], 0, 1, 0, offset[1], 0,
 /** Whether two bought parts sit on one line, as a screw and its nut do. */
 function inLine(a: PartHint | undefined, b: PartHint | undefined): boolean {
   if (!a?.facing || !b?.facing || !a.places || !b.places) return false;
-  const k = 'XYZ'.indexOf(a.facing.slice(-1));
-  if (k !== 'XYZ'.indexOf(b.facing.slice(-1))) return false;
-  return a.places.some((p) => b.places!.some((q) => [0, 1, 2].every((i) => i === k || Math.abs(p[i]! - q[i]!) < 0.01)));
+  const [d, e] = [a.dir ?? dirOf(a.facing), b.dir ?? dirOf(b.facing)];
+  if (Math.abs(dot(d, e)) < 1 - 1e-6) return false;
+  return a.places.some((p) => b.places!.some((q) => Math.hypot(...cross(p.map((x, i) => x - q[i]!) as unknown as V3, d)) < 0.02));
 }
 
 /** The order of assembly in steps of one picture each. The first step is the part that all the others go on. */
@@ -273,24 +273,34 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
   for (const [i, step] of steps.entries()) {
     const offsets = new Map(step.fits.map((f): [string, V3] => {
       if (!f.out) return [f.body, [0, 0, 0]];
-      const dir = dirOf(f.out);
+      const dir = f.dir ?? dirOf(f.out);
       // Parts of this step that go the same way stand behind each other.
-      const by = clearBy(solids.get(f.body)!, f.out, placed.map((id) => solids.get(id)!), gap);
+      const by = clearBy(solids.get(f.body)!, dir, placed.map((id) => solids.get(id)!), gap);
       const before = step.fits.slice(0, step.fits.indexOf(f)).filter((x) => x.out === f.out).length;
-      return [f.body, dir.map((x) => x * (by + before * gap)) as unknown as V3];
+      return [f.body, dir.map((x, k) => x * (by + before * gap) - (f.last?.[k] ?? 0)) as unknown as V3];
     }));
     const shown = [...placed, ...step.fits.map((f) => f.body)];
     const poses = new Map([...offsets].map(([id, o]) => [id, moveBy(o)]));
     const meshes = movedMeshes(new Map(shown.map((id) => [id, mesh(id)])), poses);
     const fresh = new Set(step.fits.map((_, k) => placed.length + k));
     eye = bestEye(meshes, fresh, eye);
-    const paths = step.fits.flatMap((f) => (f.out ? placesOf(f).map((p): [V3, V3] => [p.map((x, k) => x + offsets.get(f.body)![k]!) as unknown as V3, p]) : []));
+    const paths = step.fits.flatMap((f) => {
+      if (!f.out) return [];
+      return placesOf(f).flatMap((p): [V3, V3][] => {
+        const far = p.map((x, k) => x + offsets.get(f.body)![k]!) as unknown as V3;
+        // First to the free room before its place, and from there into it.
+        const turn = f.last ? (p.map((x, k) => x - f.last![k]!) as unknown as V3) : undefined;
+        return turn ? [[far, turn], [turn, p]] : [[far, p]];
+      });
+    });
     const scene = await draw(meshes, eye, (k) => (fresh.has(k) ? colour(shown[k]!) : PALE), new Map([...fresh].flatMap((k) => (lineOf.has(shown[k]!) ? [[k, lineOf.get(shown[k]!)!.number] as const] : []))), paths);
+    const from = (f: FitStep): string => `${FROM[f.out!]}${f.dir ? ', at a slant, square to the face it goes on' : ''}`;
     const words = step.fits.map((f) => {
       const host = input.names.get(f.on ?? '') ?? '';
       if (!f.out) return `Fit the <strong>${esc(name(f.body))}</strong>. It cannot slide straight into its place.`;
-      if (hints.get(f.body)?.melts) return `Press in <strong>${esc(name(f.body))}</strong> ${FROM[f.out]} with a hot soldering iron, until it is flush. Let it cool before a screw goes in.`;
-      return hints.get(f.body)?.facing ? `Put in <strong>${esc(name(f.body))}</strong> ${FROM[f.out]}.` : `Put the <strong>${esc(name(f.body))}</strong> on the ${esc(host)}, ${FROM[f.out]}.`;
+      if (hints.get(f.body)?.melts) return `Press in <strong>${esc(name(f.body))}</strong> with a hot soldering iron, ${from(f)}, until it is flush. Let it cool before a screw goes in.`;
+      const then = f.last ? ` Then push it the last ${Math.round(Math.hypot(...f.last))} mm into its place.` : '';
+      return `${hints.get(f.body)?.facing ? `Put in <strong>${esc(name(f.body))}</strong> ${from(f)}.` : `Put the <strong>${esc(name(f.body))}</strong> on the ${esc(host)}, ${from(f)}.`}${then}`;
     });
     const needs = step.fits.flatMap((f) => (lineOf.has(f.body) ? [`<li><b>${lineOf.get(f.body)!.number}</b>${esc(`${lineOf.get(f.body)!.count} × ${lineOf.get(f.body)!.name}`)}</li>`] : []));
     sections.push(`<section><h2>Step ${i + 1} of ${steps.length}</h2><p>${words.join(' ')}</p><ul class="needs">${needs.join('')}</ul>${figure(scene, `Step ${i + 1}`)}</section>`);
