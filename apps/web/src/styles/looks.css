@@ -239,8 +239,12 @@
 /* On a smaller window the tools stand closer, so that each one still has its place on the bar. */
 @media (max-width: 1360px) {
   :root[data-look='workshop'] .command-toolbar .command-item .tool-button.has-text {
-    min-width: 39px;
+    min-width: 36px;
     padding: 0 1px;
+  }
+
+  :root[data-look='workshop'] .command-toolbar .command-group {
+    padding: 0 2px;
   }
 }
 

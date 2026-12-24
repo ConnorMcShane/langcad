@@ -37,6 +37,7 @@ import { defaultHelixDraft, draftFromHelix, type HelixDraft } from './helix-form
 import { defaultSplitDraft, draftFromSplit, type SplitDraft } from './split-forms';
 import { defaultThreadDraft, draftFromThread, type ThreadDraft } from './thread-forms';
 import { defaultStandardPartDraft, draftFromStandardPart, type StandardPartDraft } from './standard-part-forms';
+import { defaultPlaceDraft, draftFromPlace, type PlaceDraft } from './place-forms';
 import { defaultMoveDraft, defaultRotateDraft, defaultScaleDraft, draftFromMove, draftFromRotate, draftFromScale, type MoveDraft, type RotateDraft, type ScaleDraft } from './transform-forms';
 import { defaultThickenDraft, defaultTiltDraft, draftFromThicken, draftFromTilt, type ThickenDraft, type TiltDraft } from './thicken-draft-forms';
 import { defaultRibDraft, defaultSurfaceDraft, draftFromRib, draftFromSurface, type RibDraft, type SurfaceDraft } from './rib-surface-forms';
@@ -118,7 +119,7 @@ export interface ShellDraft {
   readonly thickness: string;
 }
 
-export type FeatureDraft = ExtrudeDraft | RevolveDraft | EdgeDraft | ShellDraft | HoleDraft | PatternDraft | MirrorDraft | CombineDraft | SweepDraft | LoftDraft | HelixDraft | SplitDraft | ThreadDraft | MoveDraft | RotateDraft | ScaleDraft | ThickenDraft | TiltDraft | RibDraft | SurfaceDraft | StandardPartDraft;
+export type FeatureDraft = ExtrudeDraft | RevolveDraft | EdgeDraft | ShellDraft | HoleDraft | PatternDraft | MirrorDraft | CombineDraft | SweepDraft | LoftDraft | HelixDraft | SplitDraft | ThreadDraft | MoveDraft | RotateDraft | ScaleDraft | ThickenDraft | TiltDraft | RibDraft | SurfaceDraft | StandardPartDraft | PlaceDraft;
 
 /** What the build needs from outside the form: the document, the values of parameters, and a reference resolver. */
 export interface BuildContext {
@@ -448,6 +449,8 @@ export function draftFromFeature(f: Feature): FeatureDraft | null {
       return draftFromSurface(f);
     case 'standardPart':
       return draftFromStandardPart(f);
+    case 'place':
+      return draftFromPlace(f);
     default:
       return null;
   }
@@ -459,7 +462,7 @@ export function describeLength(mm: number): string {
 }
 
 /** Feature kinds a dialog can create or edit. Everything else is shown in the tree but has no dialog. */
-export const DIALOG_KINDS = ['extrude', 'revolve', 'sweep', 'loft', 'helix', 'fillet', 'chamfer', 'shell', 'hole', 'pattern', 'mirror', 'boolean', 'split', 'thread', 'move', 'rotate', 'scale', 'thicken', 'draft', 'rib', 'surface', 'standardPart'] as const;
+export const DIALOG_KINDS = ['extrude', 'revolve', 'sweep', 'loft', 'helix', 'fillet', 'chamfer', 'shell', 'hole', 'pattern', 'mirror', 'boolean', 'split', 'thread', 'move', 'rotate', 'scale', 'thicken', 'draft', 'rib', 'surface', 'standardPart', 'place'] as const;
 export type DialogKind = (typeof DIALOG_KINDS)[number];
 
 /** The default draft for a new feature of a kind. */
@@ -520,5 +523,7 @@ export function defaultDraft(kind: DialogKind, name: string, firstBody: Id | '')
       return defaultSurfaceDraft(name);
     case 'standardPart':
       return defaultStandardPartDraft(name);
+    case 'place':
+      return defaultPlaceDraft(name);
   }
 }

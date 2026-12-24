@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GROUP_GAP, MORE_WIDTH, toolsThatFit, type FitItem } from './part-toolbar-layout';
+import { GROUP_GAP, MORE_WIDTH, shownTools, toolsThatFit, type FitItem } from './part-toolbar-layout';
 
 const items: FitItem[] = [
   { id: 'a1', group: 'sketch' },
@@ -58,5 +58,24 @@ describe('toolsThatFit', () => {
     ];
     expect(toolsThatFit(one, widths({ x: 40, y: 40 }), 80)).toBe(2);
     expect(toolsThatFit(one, widths({ x: 40, y: 40 }), 79)).toBe(0);
+  });
+});
+
+describe('shownTools', () => {
+  const w = widths({ a1: 40, a2: 40, b1: 40, c1: 40 });
+  const ids = (available: number, rare: string[]) => shownTools(items, w, available, rare).map((t) => t.id);
+  const all = 160 + 2 * GROUP_GAP;
+
+  it('keeps every tool when all fit, the rare ones too', () => {
+    expect(ids(all, ['a2'])).toEqual(['a1', 'a2', 'b1', 'c1']);
+  });
+  it('puts the rare tools into More first, and only as many as it takes', () => {
+    // Without a2: 120 of tools, two gaps and More.
+    const needed = 120 + 2 * GROUP_GAP + MORE_WIDTH;
+    expect(shownTools(items, widths({ a1: 40, a2: 140, b1: 40, c1: 40 }), needed, ['a2', 'b1']).map((t) => t.id)).toEqual(['a1', 'b1', 'c1']);
+  });
+  it('takes tools from the end once the rare ones are gone', () => {
+    expect(ids(MORE_WIDTH + 80 + GROUP_GAP, ['a2'])).toEqual(['a1', 'b1']);
+    expect(ids(MORE_WIDTH + 10, ['a2'])).toEqual([]);
   });
 });

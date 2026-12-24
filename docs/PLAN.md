@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 18:18
+Updated: 2026-12-24 18:27
 
 ## Decisions
 
@@ -25,7 +25,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 |---|---|---|---|
 | Assemblies by hand | Insert screws, nuts, washers and bearings | live | The Insert button: click the holes, and the size and length are proposed |
 | Assemblies by hand | Insert a motor or a servo | live | Pick the type and click the face: the holes it needs are cut with it |
-| Assemblies by hand | Fit two parts together | planned | Click a face or a hole on each, and one moves into place |
+| Assemblies by hand | Fit two parts together | live | The Place button: click a face or a hole on each, and one moves into place |
 | Assemblies by hand | Hinge, slider and fixed joints | planned | Click the two parts and the axis, with limits |
 | Assemblies by hand | Gears, pulleys and belts | planned | Draw them and link them without writing text |
 | Ambitious designs | Hard benchmark tasks | building | A geared car that steers, a drone and a robot arm, tried by Haiku and Opus |
@@ -73,6 +73,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 18:27 | The Place button fits two parts together: flat faces that are clicked meet, and a hole goes in line with a rod; the step can be opened again and changed |
 | 2026-12-24 18:18 | Insert also puts a motor or a servo on the face you click, and cuts the openings for its shaft or body and its screws |
 | 2026-12-24 18:06 | An Insert button: click holes and real screws, nuts, washers or bearings go in, with the size and length proposed. A wheel with nothing to hold it on gets a warning. First try at three hard designs (a geared car that steers, a drone, a robot arm): Opus made all three convincingly in one go, Haiku got the ideas right but left parts loose. A false warning that Opus got on its drone is fixed |
 | 2026-12-24 17:56 | Decided on this page: the assistant keeps starting with Qwen, and it gets its own window that can go on a second screen |

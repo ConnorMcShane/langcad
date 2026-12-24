@@ -22,6 +22,7 @@ export type IconName =
   | 'split'
   | 'thread'
   | 'standardPart'
+  | 'place'
   | 'delete-part'
   | 'mirror'
   | 'measure'
@@ -177,6 +178,13 @@ const PATHS: Record<IconName, ReactElement> = {
       <path d="M2 3.2h5v3H2zM3.4 6.2h2.2v8H3.4z" style={ACCENT} />
       <path d="M11.4 8.2l2.8 1.6v3.2l-2.8 1.6-2.8-1.6V9.8z" />
       <circle cx="11.4" cy="11.4" r="1.2" />
+    </>
+  ),
+  // Fit parts together: a peg going into the socket of another part.
+  place: (
+    <>
+      <path d="M5.5 1.5h5v5h-5zM8 6.5v3M6.6 8.2L8 9.6l1.4-1.4" style={ACCENT} />
+      <path d="M2 8.5h2.5v3h7v-3H14v6H2z" />
     </>
   ),
   // Delete part: a body with a minus sign.

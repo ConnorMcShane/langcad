@@ -132,6 +132,22 @@ function insertTool(): PartTool {
   };
 }
 
+/** Two parts that are clicked go together: face on face, and hole on rod. */
+function placeTool(): PartTool {
+  return {
+    id: 'place',
+    label: 'Fit two parts together',
+    text: 'Place',
+    icon: 'place',
+    group: 'assembly',
+    testId: 'new-place',
+    keywords: ['fit', 'mate', 'align', 'join', 'assemble', 'snap', 'touch', 'concentric', 'coaxial', 'put on', 'assembly'],
+    help: 'Click a face or a hole on each of two parts, and the first one moves into place on the other.',
+    disabled: (s) => s.locked || s.busy,
+    run: () => openFeatureDialog({ mode: 'create', kind: 'place' }, pickKindOf('place')),
+  };
+}
+
 function mirrorTool(): PartTool {
   return {
     id: 'mirror',
@@ -388,6 +404,7 @@ export function partTools(): readonly PartTool[] {
     mirrorTool(),
     combineTool(),
     insertTool(),
+    placeTool(),
     transformTool('move'),
     transformTool('rotate'),
     transformTool('scale'),

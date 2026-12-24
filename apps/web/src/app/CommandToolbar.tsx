@@ -13,7 +13,7 @@ import { Icon, type IconName } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 import { partGroupName, partTools, type PartTool, type PartToolGroup, type PartToolMethod, type PartToolState } from './part-tools';
 import { usePartToolState } from './part-tool-state';
-import { toolsThatFit } from './part-toolbar-layout';
+import { shownTools } from './part-toolbar-layout';
 
 /** The element the sketch toolbar renders into while a sketch is open. */
 export const SKETCH_SLOT_ID = 'sketch-toolbar-slot';
@@ -21,6 +21,8 @@ export const SKETCH_SLOT_ID = 'sketch-toolbar-slot';
 const MORE_ID = 'more';
 /** Large enough to tell the tools apart at a glance: the icon stands alone, and the name is in the tooltip. */
 const TOOL_ICON = 20;
+/** What goes into More first when the window is narrow. */
+const RARE_TOOLS = ['surface', 'rib', 'draft', 'thicken', 'scale', 'thread', 'import'];
 const GROUP_ORDER: PartToolGroup[] = ['sketch', 'history', 'features', 'assembly', 'modify', 'edges', 'inspect'];
 
 /** A method that has an icon of its own shows it (Loft, Helix, Split); the others show their tool's icon. */
@@ -62,8 +64,8 @@ function PartToolbar({ state }: { state: PartToolState }) {
   const tools = partTools();
   const barRef = useRef<HTMLDivElement>(null);
   const widths = useRef(new Map<string, number>());
-  // How many tools, in order, fit on the bar. The rest are in the More menu.
-  const [fit, setFit] = useState(tools.length);
+  // The tools on the bar, by id. The rest are in the More menu.
+  const [fit, setFit] = useState(() => tools.map((t) => t.id).join(' '));
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeId, setActiveId] = useState<string>(tools[0]?.id ?? MORE_ID);
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -77,7 +79,7 @@ function PartToolbar({ state }: { state: PartToolState }) {
       for (const el of bar.querySelectorAll<HTMLElement>('[data-tool-id]')) {
         widths.current.set(el.dataset.toolId!, el.offsetWidth);
       }
-      setFit(toolsThatFit(tools, widths.current, bar.clientWidth));
+      setFit(shownTools(tools, widths.current, bar.clientWidth, RARE_TOOLS).map((t) => t.id).join(' '));
     };
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
@@ -88,8 +90,9 @@ function PartToolbar({ state }: { state: PartToolState }) {
   }, []);
 
   // A tool that moved into the menu cannot hold the tab stop; the More button takes it.
-  const shown = tools.slice(0, fit);
-  const overflow = tools.slice(fit);
+  const onBar = new Set(fit.split(' '));
+  const shown = tools.filter((t) => onBar.has(t.id));
+  const overflow = tools.filter((t) => !onBar.has(t.id));
   const effectiveActive = shown.some((t) => t.id === activeId) || (activeId === MORE_ID && overflow.length > 0) ? activeId : shown[0]?.id ?? MORE_ID;
 
   useEffect(() => {

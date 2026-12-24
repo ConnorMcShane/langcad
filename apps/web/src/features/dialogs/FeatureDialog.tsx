@@ -56,6 +56,8 @@ import { buildThread, diameterOfSubject, previewOf, type ThreadDraft } from '../
 import { ThreadFields } from './ThreadFields';
 import { StandardPartFields } from './StandardPartFields';
 import { buildMotor, buildStandardPart, fillsHoles, insertName, openingsFor, seatOfPick, wallOfPick, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
+import { PlaceFields } from './PlaceFields';
+import { buildPlace, facesOfPlace, fitOf, pairsOf, type PlaceDraft } from '../../modelling/place-forms';
 import { MoveFields, RotateFields, ScaleFields } from './TransformFields';
 import { ThickenFields, TiltFields } from './ThickenFields';
 import { RibFields, SurfaceFields } from './RibFields';
@@ -194,7 +196,7 @@ function threadDiameter(draft: ThreadDraft, picks: readonly TopoPick[], ctx: Bui
 /** The dialog that edits a stored feature: a pattern or a mirror is told apart by its spec. */
 function dialogKindOf(f: Feature): DialogKind {
   if (f.kind === 'pattern') return f.spec.type === 'mirror' ? 'mirror' : 'pattern';
-  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' || f.kind === 'helix' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'split' || f.kind === 'thread' || f.kind === 'move' || f.kind === 'rotate' || f.kind === 'scale' || f.kind === 'thicken' || f.kind === 'draft' || f.kind === 'rib' || f.kind === 'surface' || f.kind === 'standardPart') return f.kind;
+  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' || f.kind === 'helix' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'split' || f.kind === 'thread' || f.kind === 'move' || f.kind === 'rotate' || f.kind === 'scale' || f.kind === 'thicken' || f.kind === 'draft' || f.kind === 'rib' || f.kind === 'surface' || f.kind === 'standardPart' || f.kind === 'place') return f.kind;
   return 'extrude';
 }
 
@@ -382,6 +384,12 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     env,
     refOf: (p, kind) => modelling.inputTopoRef(p.bodyId, kind, p.key),
   };
+  // Two parts are shown together as soon as a pair of faces says how.
+  const fit = draft.kind === 'place' ? fitOf(draft, picks, ctx.refOf) : null;
+  const pairs = fit ? pairsOf(fit) : 0;
+  useEffect(() => {
+    if (pairs > 0) setResultView(true);
+  }, [pairs]);
   const result = buildDraft(draft, picks, ctx, repeatIn);
   const errors: FieldErrors = result.ok ? {} : result.errors;
 
@@ -396,7 +404,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         setInput({ status: 'failed', message: res.message });
         return;
       }
-      const refs = original && 'openFaces' in original ? original.openFaces : original && 'edges' in original ? original.edges : original && (original.kind === 'thicken' || original.kind === 'draft') ? original.faces : original?.kind === 'sweep' && original.path.kind === 'edges' ? original.path.edges : [];
+      const refs = original && 'openFaces' in original ? original.openFaces : original && 'edges' in original ? original.edges : original && (original.kind === 'thicken' || original.kind === 'draft') ? original.faces : original?.kind === 'sweep' && original.path.kind === 'edges' ? original.path.edges : original?.kind === 'place' ? facesOfPlace(original) : [];
       setInputIds(modelling.inputBodyIds());
       workspaceStore.getState().setDialogPicks(modelling.inputPicksFor(pick, refs));
       restoreStoredPicks(original, slots.setSlotPicks, setAxisKind);
@@ -418,7 +426,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   // A dialog that picks (hole, pattern, mirror) moves the view clear of its box when the part would be under it.
   // The view keeps its direction and distance. Once, when the dialog opens: the box is measured after it is drawn.
   useEffect(() => {
-    if (session.kind !== 'hole' && session.kind !== 'pattern' && session.kind !== 'mirror' && session.kind !== 'standardPart') return;
+    if (session.kind !== 'hole' && session.kind !== 'pattern' && session.kind !== 'mirror' && session.kind !== 'standardPart' && session.kind !== 'place') return;
     const frame = requestAnimationFrame(() => {
       clearViewOfDialog();
     });
@@ -846,6 +854,25 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         {draft.kind === 'standardPart' ? (
           <StandardPartFields draft={draft} update={update as (p: Partial<StandardPartDraft>) => void} errors={attempted ? errors : {}} doc={docBefore} env={env} seats={draft.part === 'motor' ? [] : seatsOf(picks, ctx)} wall={draft.part === 'motor' ? wallUnder(picks, ctx) : undefined} editing={session.editing} />
         ) : null}
+        {draft.kind === 'place' && fit ? (
+          <>
+            <PlaceFields
+              draft={draft}
+              update={update as (p: Partial<PlaceDraft>) => void}
+              errors={attempted ? errors : {}}
+              doc={docBefore}
+              env={env}
+              fit={fit}
+              picks={picks}
+              setPicks={(list) => workspaceStore.getState().setDialogPicks(list)}
+              parts={inputReady ? inputIds.length : 2}
+              editing={session.editing}
+              resultShown={showResult}
+              onPickMore={() => setResultView(false)}
+            />
+            {picks.length > 0 ? <PickList title="Faces" kind="face" picks={picks} doc={docBefore} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} /> : null}
+          </>
+        ) : null}
         {draft.kind === 'split' ? (
           <SplitFields
             draft={draft}
@@ -1063,6 +1090,8 @@ function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext, repea
       return buildRib(draft, ctx);
     case 'surface':
       return buildSurface(draft, ctx);
+    case 'place':
+      return buildPlace(draft, picks, ctx);
     case 'standardPart':
       return draft.part === 'motor' ? buildMotor(draft, wallUnder(picks, ctx), ctx) : buildStandardPart(draft, seatsOf(picks, ctx), ctx);
   }
