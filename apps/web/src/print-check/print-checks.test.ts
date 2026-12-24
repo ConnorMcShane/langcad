@@ -74,6 +74,9 @@ describe('overhangs', () => {
     expect(kinds(r)).toContain('overhang');
     // The bed is the column's foot (100 mm2) and nothing else is level with it.
     expect(r.bedArea).toBeCloseTo(100, 0);
+    // Upside down the plate lies on the bed and nothing hangs over. That way up is already the best.
+    expect(r.better).toEqual({ up: '-z', overhang: 0 });
+    expect((await checkOne(await partOf(body.shape, 'plate on column'), optionsWith({ up: '-z' }))).better).toBeNull();
     // The overhang is reported where it is: under the plate, at its centre height.
     const at = r.problems.find((p) => p.kind === 'overhang')!.at!;
     expect(at[2]).toBeCloseTo(20, 1);
@@ -100,6 +103,14 @@ describe('bed', () => {
     const bedProblem = short.problems.find((p) => p.kind === 'bed');
     expect(bedProblem?.text).toMatch(/240 mm tall/);
     expect(bedProblem?.text).toMatch(/bed is 230 mm high/);
+  });
+
+  it('a long part that fits from corner to corner says by how much to turn it', async () => {
+    const long = await partOf((await box(240, 20, 10)).shape, 'long');
+    const small = await checkOne(long);
+    expect(small.problems.find((p) => p.kind === 'bed')?.text).toMatch(/It fits when you turn it (\d+)° flat on the plate/);
+    const never = await checkOne(await partOf((await box(400, 20, 10)).shape, 'too long'));
+    expect(never.problems.find((p) => p.kind === 'bed')?.text).toMatch(/does not fit in any direction/);
   });
 
   it('a footprint wider than the bed in both orientations is reported', async () => {

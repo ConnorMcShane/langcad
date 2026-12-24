@@ -2,6 +2,8 @@
 // all from the compiler, the solver and the kernel: every error at its place in the text, then sizes, volumes, holes and printing
 // checks. No model decides here whether a part is valid.
 
+import { withoutPlay } from './no-play';
+import { layParts } from './way-up';
 import { insertHoles } from './inserts';
 import { beltsOf, describePart, isoMetricHole, MOTORS, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
 
@@ -638,8 +640,9 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
   const shafts = ok ? onShafts(compiled, bodies) : [];
   missed.push(...slipping(compiled, shafts), ...(result ? noWayIn(compiled, result, fit, meshes, motion?.overlaps ?? []) : []));
+  if (ok) missed.push(...withoutPlay(compiled, made, solids));
   if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, { ...motion, overlaps: motion.overlaps.filter((o) => !meant.melted(o.a, o.b)) }));
-  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), parts: result ? partsList(doc, bodies, result.paramValues) : [], fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], parts: result ? partsList(doc, bodies, result.paramValues) : [], fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */

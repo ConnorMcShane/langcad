@@ -524,3 +524,15 @@ The window reads the program that it would write before it is kept, so a belt th
 **Sources.** A part is left out when no drawing gives its fixing. The look is plain, and circuits and wiring are not covered.
 
 **Limits.** An inserted part does not follow when the panel moves (as in ADR-023). The nuts and caps that come with a control are not drawn.
+
+## ADR-033: one rule book for 3D printing
+
+**Date:** 2026-12-24. **Status:** accepted; the user asked for best practices for printing in the app.
+
+**Decision.** `packages/engine/src/print-rules.ts` holds the rules by topic, each with its source or marked as common practice. The assistant reads them with the tool `printing_guide`; the user guide has a page made from the same data (`npm run -s cad -- --printing > apps/web/src/guide/content/pages/19-designing-for-printing.md`), and a test holds the page and the numbers against it. The language guide does not grow.
+
+**What can be measured is measured.** `NO_PLAY` warns when a round part is exactly as wide as the hole it goes into. The report and the print check panel say which way up a part prints with clearly less overhang (six ways, along the axes; a slim part is never stood on end). The panel tries all turns flat on the plate for a part that is too long.
+
+**Not taken over as a rule.** To turn every part 45 degrees on the plate for smoother walls: the only sources are forum posts, and they disagree. The rule book says so.
+
+**Limits.** Only round fits along X, Y or Z are checked for play. Strength between layers is advice, not a calculation. The fits are starting values until the test prints.

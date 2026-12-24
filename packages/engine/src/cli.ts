@@ -6,6 +6,7 @@
 //   npm run cad -- part.cad --guide steps.html              an assembly guide as one page, to read or print
 //   npm run cad -- part.cad --drawing part.html            a drawing with sizes for each part, one A4 sheet each
 //   npm run cad -- --skill                          print the language guide
+//   npm run cad -- --printing                       print the user guide's page about designing for 3D printing
 // It exits with 1 when the part did not build.
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -16,6 +17,7 @@ import { assemblyGuide } from './assembly-guide';
 import { drawingsPage, drawPart } from './drawing';
 import { arranged, spread } from './exploded';
 import { partHints } from './parts';
+import { printingPage } from './print-rules';
 import { movedMeshes } from './moving';
 import { formatReport } from './report';
 import { renderPng, type RenderOptions, type ViewName } from './render';
@@ -28,6 +30,8 @@ const option = (name: string): string | undefined => {
 
 if (args.includes('--skill')) {
   console.log(languageSkill());
+} else if (args.includes('--printing')) {
+  process.stdout.write(printingPage(19));
 } else {
   const file = args[0];
   if (!file || file.startsWith('--')) {

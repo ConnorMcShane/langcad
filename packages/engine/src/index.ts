@@ -9,6 +9,8 @@ export { Solid, type V3 } from './solid';
 export * from './moving';
 export * from './exploded';
 export * from './parts';
+export * from './print-rules';
+export * from './way-up';
 export * from './assembly-guide';
 export * from './drawing';
 export * from './recipes';

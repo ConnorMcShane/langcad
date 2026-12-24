@@ -72,3 +72,4 @@ export { MemoryProjectStore, type ProjectStore, type BlobStore, type BlobSummary
 export { EditError, type Diagnostic, type Span } from './core/diagnostics';
 export { canonicalJson } from './core/canonical';
 export { sha256Hex, sha256HexBytes } from './core/sha256';
+export { FITS } from './expr/evaluate';

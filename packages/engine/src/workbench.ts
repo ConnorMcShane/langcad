@@ -8,6 +8,7 @@ import type { JsonValue, ToolDef, ToolResultPart } from '@cad/ai';
 import { languageReference, languageSkill, parseProgram, searchParts, tidyProgram } from '@cad/document';
 import type { Built } from './build';
 import { renderPng, type RenderOptions, type ViewName } from './render';
+import { PRINT_TOPICS, printingRules } from './print-rules';
 import { recipeFor, RECIPES } from './recipes';
 import { formatReport } from './report';
 
@@ -78,6 +79,11 @@ const TOOLS: readonly ToolDef[] = [
     name: 'find_part',
     description: 'Searches the library of bought parts: motors, controls, lights, boards, screens. Gives the names to write in the program, the sizes, and what to cut for each. Such as "fader, raspberry pi 5". Look here before you draw a bought part or design round it.',
     inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'one or more parts, with commas between them; "all" lists the library' } }, required: ['name'], additionalProperties: false },
+  },
+  {
+    name: 'printing_guide',
+    description: `How to design a part that prints well on a 3D printer. Read the topics that matter before you design a printed part that has to fit, move, hang over or carry something. Topics: ${PRINT_TOPICS.map((t) => `${t.id} (${t.title.toLowerCase()})`).join(', ')}.`,
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'one or more topics, with commas between them; "all" for everything' } }, required: ['name'], additionalProperties: false },
   },
   {
     name: 'recipe',
@@ -288,6 +294,11 @@ export class CadWorkbench {
         const asked = field(input, 'name');
         const names = typeof asked === 'string' ? [...new Set(asked.toLowerCase().split(/[,;\n]+/).map((x) => x.trim()).filter((x) => x !== ''))] : [];
         return this.lookUp((names.length === 0 ? ['all'] : names).map((x) => `part ${x}`), (fresh) => fresh.map((x) => foundParts(x.slice(5))).join('\n\n'));
+      }
+      case 'printing_guide': {
+        const asked = field(input, 'name');
+        const names = typeof asked === 'string' ? PRINT_TOPICS.map((t) => t.id).filter((id) => asked.toLowerCase().split(/[\s,;]+/).includes(id)) : [];
+        return this.lookUp([`printing ${names.length === 0 ? 'all' : names.join(' ')}`], () => printingRules(names));
       }
       case 'recipe': {
         const r = RECIPES.find((x) => x.name === field(input, 'name'));

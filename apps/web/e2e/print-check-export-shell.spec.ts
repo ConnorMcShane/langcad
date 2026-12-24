@@ -260,3 +260,26 @@ test('a joined L imported from its file is shelled on its top face with real cli
   expect(Math.abs(shelled.volume - L_SHELL_1MM) / L_SHELL_1MM).toBeLessThan(0.01);
   expect(errors).toEqual([]);
 });
+
+test('a table prints better upside down: the check says so, and checks it that way', async ({ page }) => {
+  const errors = await open(page);
+  await page.getByTestId('program-toggle').click();
+  const program = page.getByTestId('program-text');
+  await program.fill(`model("Table")
+leg_sketch = sketch(on: XY) { r = rect(center: (0, 0), size: (10, 10)) }
+leg = extrude(leg_sketch, distance: 20 mm)
+top_plane = plane(XY, offset: 20 mm)
+top_sketch = sketch(on: top_plane) { r = rect(center: (0, 0), size: (40, 40)) }
+top = extrude(top_sketch, distance: 5 mm, join: leg)
+`);
+  await program.press('ControlOrMeta+Enter');
+  await expect.poll(async () => page.evaluate(() => Object.keys((window as unknown as { __sketchStudio: Hook }).__sketchStudio.bodies()).length), { timeout: 60_000 }).toBe(1);
+  await page.getByTestId('program-toggle').click();
+  await page.getByTestId('print-check-tool').click();
+  await expect(page.getByTestId('print-check-better')).toContainText('Prints better upside down: 0 mm² of overhang in place of 1500');
+  await page.getByTestId('print-check-use-better').click();
+  await expect(page.getByTestId('print-check-up')).toHaveValue('-z');
+  await expect(page.getByTestId('print-check-clean')).toBeVisible();
+  await expect(page.getByTestId('print-check-better')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
