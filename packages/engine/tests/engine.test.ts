@@ -519,3 +519,27 @@ room = extrude(room_sketch, distance: 17 mm, cut: outer)
     expect(bench.lastGood).toContain('# a comment');
   });
 });
+
+describe('a part in pieces, and versions that come back', () => {
+  const TRAY = (z: string) => `model("Tray")
+base = sketch(on: XY) { outline = rect(center: (0, 0), size: (60, 40)) }
+tray = extrude(base, distance: 10 mm)
+notch_sketch = sketch(on: XZ) { notch = rect(center: (0, ${z}), size: (8, 20)) }
+notch = extrude(notch_sketch, through: true, symmetric: true, cut: tray)
+mark_sketch = sketch(on: tray.top) { mark = circle(center: (20, 0), diameter: 4) }
+mark = extrude(mark_sketch, distance: 2 mm, cut: tray)
+`;
+  it('names the step that split the body, and says when a version comes back', async () => {
+    const bench = new CadWorkbench({ source: () => '', build: (s) => buildProgram(engine, s) });
+    expect(textOf(await bench.run('write_model', { program: TRAY('5') }, false))).toContain("separate pieces that do not touch, since the step 'notch'");
+    expect(textOf(await bench.run('write_model', { program: TRAY('15') }, false))).not.toContain('separate pieces');
+    expect(textOf(await bench.run('write_model', { program: TRAY('5') }, false))).toContain('exactly the program of build 1 again');
+    expect(bench.sameMistakes).toBe(1);
+  });
+
+  it('an arc with a wrong center is told a right one, and a plane inside a sketch where it goes', () => {
+    const arc = compileProgram('model("A")\ns = sketch(on: XY) { o = path((0, 0), (10, 0), arc(to: (12, 2), center: (12, 2)), (0, 2)) }\n').diagnostics[0]!;
+    expect(arc).toMatchObject({ code: 'BAD_ARC', hint: expect.stringContaining('at (10, 2) or (12, 0)') });
+    expect(compileProgram('model("A")\ns = sketch(on: plane(XY, offset: 3 mm)) { o = circle(center: (0, 0), diameter: 3) }\n').diagnostics[0]!.code).toBe('PLANE_INSIDE');
+  });
+});

@@ -530,6 +530,7 @@ export class Compiler {
     }
     if (op === 'edge' && type === 'face') this.fail('EXPECTED_FACE', 'edge(...) is an edge already', v.span, 'Leave out the edges( ) around it, such as fillet(edge(FACE_A, FACE_B), radius: 2 mm).');
     const near = closest(op, OPS.filter((o) => o.group === 'select').map((o) => o.name));
+    if (v.path.length === 1 && v.path[0]!.name === 'plane') this.fail('PLANE_INSIDE', 'a plane is a step of its own, and a sketch takes its name', v.span, 'Write it above the sketch, such as: mid = plane(YZ, offset: 10 mm), and then sketch(on: mid).');
     return this.fail(`EXPECTED_${type.toUpperCase()}`, `'${v.path.map((p) => p.name).join('.')}(...)' does not give ${type}s`, v.span, near ? `Did you mean ${near}?` : type === 'edge' ? 'Use edges(...) or edge(face, face).' : 'Use step.top, step.side(curve) or faces(...).');
   }
 

@@ -99,6 +99,16 @@ function sidesClash(p: Side, q: Side): boolean {
 /** An arc in a path: a place without a name is where it ends, as for a straight side. */
 const PATH_ARC: OpSpec = { ...OP_BY_NAME.get('arc')!, args: OP_BY_NAME.get('arc')!.args.map((x) => ({ ...x, positional: x.name === 'to', required: x.name === 'to' })) };
 
+/** What to do about a centre that is not as far from both ends: where these ends come together, and the centre that is nearest to the asked one. */
+function arcAdvice(a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }): string {
+  const at = (p: { x: number; y: number }): string => `(${fmt(Number(p.x.toFixed(3)) + 0)}, ${fmt(Number(p.y.toFixed(3)) + 0)})`;
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  const t = (-(c.x - mid.x) * dy + (c.y - mid.y) * dx) / (dx * dx + dy * dy);
+  const near = { x: mid.x - t * dy, y: mid.y + t * dx };
+  return `This arc runs from ${at(a)} to ${at(b)}, and its center is ${at(c)}. ${Math.abs(Math.abs(dx) - Math.abs(dy)) < 1e-6 ? `A quarter circle between these ends has its center at ${at({ x: a.x, y: b.y })} or ${at({ x: b.x, y: a.y })}.` : `Between these ends the nearest center is ${at(near)}.`} An arc that rounds a corner starts one radius before the corner and ends one radius after it, on the other side. It is easier to leave the arc out, and round the edge afterwards with fillet.`;
+}
+
 export class SketchBuilder {
   readonly data: SketchData;
   private readonly used = new Set<string>();
@@ -541,7 +551,7 @@ export class SketchBuilder {
         const C = this.at.get(cid)!;
         const r1 = Math.hypot(A.x - C.x, A.y - C.y);
         const r2 = Math.hypot(B.x - C.x, B.y - C.y);
-        if (Math.abs(r1 - r2) > 1e-6) this.c.fail('BAD_ARC', `the center is ${fmt(Number(r1.toFixed(4)))} mm from the start of the arc and ${fmt(Number(r2.toFixed(4)))} mm from its end; the two must be equal`, item.span, 'Move the center, or use through: with a point on the arc.');
+        if (Math.abs(r1 - r2) > 1e-6) this.c.fail('BAD_ARC', `the center is ${fmt(Number(r1.toFixed(4)))} mm from the start of the arc and ${fmt(Number(r2.toFixed(4)))} mm from its end; the two must be equal`, item.span, arcAdvice(A, B, C));
       } else {
         const [tx, ty] = this.spot(through!);
         const d = 2 * (A.x * (ty.num - B.y) + tx.num * (B.y - A.y) + B.x * (A.y - ty.num));

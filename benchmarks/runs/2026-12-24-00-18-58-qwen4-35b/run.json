@@ -1,0 +1,397 @@
+{
+ "schema": 1,
+ "id": "2026-12-24-00-18-58-qwen4-35b",
+ "startedAt": "2026-12-24T00:18:58.808Z",
+ "finishedAt": "2026-12-24T00:34:02.447Z",
+ "note": "Language 1.3 with recipes, named faces and the overlap warning",
+ "model": {
+  "key": "qwen4-35b",
+  "label": "Qwen4 35B",
+  "provider": "llama.cpp",
+  "resolved": "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "where": "local",
+  "images": true
+ },
+ "config": {
+  "service": "llama.cpp on this computer",
+  "model": "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "context": "16384 tokens",
+  "longest reply": "4096 tokens",
+  "thinking": "off",
+  "temperature": "0, and higher after a repeated mistake",
+  "tools": "the five CAD tools",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "1.0",
+  "language": "1.3",
+  "guide": "a3663690509d",
+  "app": "0.1.0",
+  "commit": "13bd4a9",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 1,
+  "byCategory": {
+   "text": {
+    "score": 1,
+    "taken": 1,
+    "total": 1,
+    "passed": 1,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "ms": 900044,
+  "usage": {
+   "input": 31486,
+   "cached": 0,
+   "output": 3731
+  },
+  "failures": {
+   "outOfTime": 1,
+   "lastBuildFailed": 1
+  },
+  "errors": {
+   "FACE_LOST": 2,
+   "UNKNOWN_NAME": 2,
+   "CUT_MISSES_BODY": 5,
+   "UNKNOWN_SETTING": 3
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "text-3-enclosure",
+   "title": "Electronics enclosure",
+   "category": "text",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "d62d7d01951e",
+   "prompt": "Design the lower half of an electronics enclosure: an open box without a lid. The box stands on the ground, and the middle of its footprint is at the origin.\n\n- Outside: 110 mm long from left to right, 70 mm wide from front to back, 32 mm high. The four upright outer corners are rounded with an 8 mm radius.\n- The top is open. The walls and the floor are 2.5 mm thick everywhere, also around the corners.\n- Four round standoffs for a circuit board stand on the floor inside. They are 8 mm in diameter and 6 mm high above the inner floor. Their centres form a 90 mm by 50 mm rectangle in the middle of the box.\n- Each standoff has a 3 mm hole from its top, 5 mm deep. The holes do not come out at the bottom.\n- The front wall (towards you, the lowest y) has an opening for a cable: a slot with round ends, 14 mm wide and 7 mm high, in the middle of the length, with its centre 16 mm above the ground. The slot goes through the front wall only.\n- The floor has five ventilation slots with round ends, each 30 mm long from left to right and 3 mm wide. They lie side by side, 7 mm from centre to centre, and the group is centred on the origin.\n\nUse params with exactly these names: length, width, height, wall, board_x, board_y. board_x and board_y are the distances between the standoffs (90 mm and 50 mm). wall sets the thickness of the walls and of the floor. When one of them changes, the part must follow.",
+   "drawing": null,
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "110 x 70 x 32 mm",
+     "actual": "110 x 70 x 32 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "43.82 cm3",
+     "actual": "43.82 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "walls",
+     "group": "shape",
+     "label": "Walls and floor 2.5 mm thick, open at the top",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (-53.7, 0, 20) (53.7, 0, 20) (30, 33.7, 20) (30, -33.7, 20) (40, 0, 1.25); free at (-52, 0, 20) (52, 0, 20) (30, 32, 20) (30, -32, 20) (40, 0, 3) (0, 25, 31.5)",
+     "actual": "as expected"
+    },
+    {
+     "id": "standoffs",
+     "group": "holes",
+     "label": "Four 8 mm standoffs",
+     "weight": 2,
+     "pass": true,
+     "expected": "4 of 8 mm along Z at (-45, -25) (45, -25) (-45, 25) (45, 25)",
+     "actual": "4 at (-45, -25) (45, -25) (-45, 25) (45, 25), 4 in place"
+    },
+    {
+     "id": "screws",
+     "group": "holes",
+     "label": "Four 3 mm screw holes in the standoffs",
+     "weight": 2,
+     "pass": true,
+     "expected": "4 of 3 mm along Z at (-45, -25) (45, -25) (-45, 25) (45, 25)",
+     "actual": "4 at (-45, -25) (45, -25) (-45, 25) (45, 25), 4 in place"
+    },
+    {
+     "id": "screw-depth",
+     "group": "holes",
+     "label": "Standoffs 6 mm high, screw holes 5 mm deep",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (-45, -25, 3.2) (45, 25, 3.2) (-42, -25, 8.2); free at (-45, -25, 3.8) (45, 25, 3.8) (-42, -25, 8.8)",
+     "actual": "as expected"
+    },
+    {
+     "id": "cable",
+     "group": "shape",
+     "label": "A 14 x 7 mm slot in the front wall only",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (0, 34, 16) (7.4, -34, 16) (0, -34, 19.8) (6.6, -34, 19) (0, -34, 12.2); free at (0, -34, 16) (6, -34, 16) (-6, -34, 16) (0, -34, 19.2) (0, -34, 12.8)",
+     "actual": "as expected"
+    },
+    {
+     "id": "vents",
+     "group": "shape",
+     "label": "Five 30 x 3 mm slots in the floor",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (0, 3.5, 1.2) (0, -3.5, 1.2) (0, 10.5, 1.2) (15.4, 0, 1.2) (0, 17.5, 1.2); free at (0, -14, 1.2) (14, -14, 1.2) (-14, -14, 1.2) (0, -7, 1.2) (14, -7, 1.2) (-14, -7, 1.2) (0, 0, 1.2) (14, 0, 1.2) (-14, 0, 1.2) (0, 7, 1.2) (14, 7, 1.2) (-14, 7, 1.2) (0, 14, 1.2) (14, 14, 1.2) (-14, 14, 1.2)",
+     "actual": "as expected"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params length, width, height, wall, board_x, board_y",
+     "weight": 1,
+     "pass": true,
+     "expected": "length = 110, width = 70, height = 32, wall = 2.5, board_x = 90, board_y = 50",
+     "actual": "all there"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows-board",
+     "group": "parametric",
+     "label": "Follows length, width, board_x and board_y",
+     "weight": 2,
+     "pass": true,
+     "expected": "with length = 140 mm, width = 86 mm, board_x = 118 mm, board_y = 62 mm: the same shape as the reference",
+     "actual": "100% shared, volume 61.45 cm3 (reference 61.45 cm3), 140 x 86 x 32 mm (reference 140 x 86 x 32 mm)"
+    },
+    {
+     "id": "follows-wall",
+     "group": "parametric",
+     "label": "Follows wall and height",
+     "weight": 2,
+     "pass": true,
+     "expected": "with wall = 4 mm, height = 40 mm: the same shape as the reference",
+     "actual": "100% shared, volume 77.59 cm3 (reference 77.59 cm3), 110 x 70 x 40 mm (reference 110 x 70 x 40 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"Electronics enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\n\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam standoff_hole_d = 3 mm\nparam standoff_hole_depth = 5 mm\n\nparam slot_w = 14 mm\nparam slot_h = 7 mm\nparam slot_z = 16 mm\n\nparam vent_len = 30 mm\nparam vent_w = 3 mm\nparam vent_spacing = 7 mm\nparam vent_count = 5\n\n# Outer box with rounded corners\nouter_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nouter = extrude(outer_sketch, distance: height)\n\n# Inner cavity (open top)\ninner_sketch = sketch(on: outer.top) {\n  cavity = rect(center: (0, 0), size: (length - 2 * wall, width - 2 * wall), corner_radius: corner_r - wall)\n}\ninner_cut = extrude(inner_sketch, distance: height - wall, cut: outer)\n\n# Standoffs on the inner floor\nstandoff_sketch = sketch(on: inner_cut.bottom) {\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\n\n# Holes in standoffs (blind, from top)\nstandoff_hole_sketch = sketch(on: standoffs.top) {\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\n\n# Holes in standoffs (blind, from top)\n# Cable slot in front wall (lowest y face)\ncable_slot_sketch = sketch(on: outer.front) {\n  slot = slot(center: (0, slot_z), size: (slot_w, slot_h))\n}\ncable_slot = extrude(cable_slot_sketch, distance: wall, cut: outer)\n\n# Ventilation slots in the floor\nvent_sketch = sketch(on: outer.bottom) {\n  vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (1, vent_count), spacing: (0, vent_spacing))\n}\nvent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\n",
+   "end": "time",
+   "answer": "",
+   "failures": [
+    "outOfTime",
+    "lastBuildFailed"
+   ],
+   "errors": {
+    "FACE_LOST": 2,
+    "UNKNOWN_NAME": 2,
+    "CUT_MISSES_BODY": 5,
+    "UNKNOWN_SETTING": 3
+   },
+   "builds": 10,
+   "rounds": 14,
+   "ms": 900044,
+   "usage": {
+    "input": 31486,
+    "cached": 0,
+    "output": 3731
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 153028,
+     "tool": "write_model",
+     "input": "model(\"Electronics enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\n\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam standoff_hole_d = 3 mm\nparam standoff_hole_depth = 5 mm\n\nparam slot_w = 14 mm\nparam slot_h = 7 mm\nparam slot_z = 16 mm\n\nparam vent_len = 30 mm\nparam vent_w = 3 mm\nparam vent_spacing = 7 mm\nparam vent_count = 5\n\n# Outer box with rounded corners\nouter_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nouter = extrude(outer_sketch, distance: height)\n\n# Inner cavity (open top)\ninner_sketch = sketch(on: outer.top) {\n  cavity = rect(center: (0, 0), size: (length - 2 * wall, width - 2 * wall), corner_radius: corner_r - wall)\n}\ninner_cut = extrude(inner_sketch, distance: height - wall, cut: outer)\n\n# Standoffs on the inner floor\nstandoff_sketch = sketch(on: inner_cut.top) {\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\n\n# Holes in standoffs (blind, from top)\nstandoff_hole_sketch = sketch(on: standoffs.top) {\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoff_holes = extrude(holes_sketch, distance: standoff_hole_depth, cut: standoffs)\n\n# Cable slot in front wall (lowest y face)\ncable_slot_sketch = sketch(on: outer.front) {\n  slot = slot(center: (0, slot_z), size: (slot_w, slot_h))\n}\ncable_slot = extrude(cable_slot_sketch, distance: wall, cut: outer)\n\n# Ventilation slots in the floor\nvent_sketch = sketch(on: outer.bottom) {\n  vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (vent_count, 1), spacing: (vent_spacing, 0))\n}\nvent_cuts = extrude(vent_sketch, distance: wall, cut: outer)",
+     "ok": false,
+     "answer": "Build 1 of 14. NOT BUILT: 2 errors.\n\nerror FACE_LOST at line 38, column 1: step 'standoff_sketch' did not build: The face this sketch was placed on no longer exists. An earlier change removed it. Undo that change, or place the sketch on another face.\n38 | standoff_sketch = sketch(on: inner_cut.top) {\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     'inner_cut' has no face inner_cut.top: where a step cuts, that end is an opening. Its flat faces are inner_cut.side(cavity_bottom) (looks back, at y = -32.5), inner_cut.side(cavity_right) (looks left, at x = 52.5), inner_cut.side(cavity_top) (looks front, at y = 32.5), inner_cut.side(cavity_left) (looks right, at x = -52.5), inner_cut.bottom (looks up, at z = 2.5).\n\nerror UNKNOWN_NAME at line 47, column 26: there is no step 'holes_sketch' (expected a sketch)\n47 | standoff_holes = extrude(holes_sketch, distance: standoff_hole_depth, cut: standoffs)\n   |                          ^^^^^^^^^^^^\n     Did you mean outer_sketch?\n\nwarning COPIES_OVERLAP at line 57, column 97: the copies in 'vents' run into each other: each is 30 mm long along x, and the next one is only 7 mm further\n57 |   vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (vent_count, 1), spacing: (vent_spacing, 0))\n   |                                                                                                 ^^^^^^^^^^^^^^^^^\n     To put them side by side the other way, write count: (1, 5), spacing: (0, 7 mm).\n\nNot built because of the errors: standoffs, standoff_hole_sketch, standoff_holes, cable_slot_sketch, cable_slot, vent_sketch, vent_cuts.\n\nBODIES (so far, without the steps that failed)\n- outer \"Outer\": 110 x 70 x 32 mm (x -55 to 55, y -35 to 35, z 0 to 32), volume 44.07 cm3 (18% of its box), 1 solid, 19 faces\n    flat faces: outer.side(outline_bottom) looks -Y (front) at y = -35; outer.bottom looks -Z (down) at z = 0; outer.top looks +Z (up) at z = 32; outer.side(outline_left) looks -X (left) at x = -55; outer.side(outline_right) looks +X (right) at x = 55; outer.side(outline_top) looks +Y (back) at y = 35; inner_cut.side(cavity_bottom) looks +Y (back) at y = -32.5; inner_cut.side(cavity_right) looks -X (left) at x = 52.5; inner_cut.side(cavity_top) looks -Y (front) at y = 32.5; inner_cut.side(cavity_left) looks +X (right) at x = -52.5; inner_cut.bottom looks +Z (up) at z = 2.5\n    round, diameter 16 mm along Z: (-47, -27, 16) (47, -27, 16) (47, 27, 16) (-47, 27, 16)\n    round, diameter 11 mm along Z: (47, -27, 17.25) (47, 27, 17.25) (-47, 27, 17.25) (-47, -27, 17.25)\n\nWHERE THINGS ARE (seen from the front)\n- inner_cut, cut away: x -52.5 to 52.5, y -32.5 to 32.5, z 2.5 to 32: centred left to right; centred front to back\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 7645 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nThe whole part is 110 wide (X), 70 deep (Y) and 32 high (Z). Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "FACE_LOST",
+      "UNKNOWN_NAME"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 218331,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"standoff_sketch = sketch(on: inner_cut.top) {\\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\",\n   \"replace\": \"standoff_sketch = sketch(on: inner_cut.bottom) {\\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\"\n  },\n  {\n   \"find\": \"standoff_hole_sketch = sketch(on: standoffs.top) {\\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoff_holes = extrude(holes_sketch, distance: standoff_hole_depth, cut: standoffs)\",\n   \"replace\": \"standoff_hole_sketch = sketch(on: standoffs.top) {\\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\"\n  },\n  {\n   \"find\": \"vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (vent_count, 1), spacing: (vent_spacing, 0))\",\n   \"replace\": \"vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (1, vent_count), spacing: (0, vent_spacing))\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "To replace a whole step, find needs only its name. That is shorter.\n\nBuild 2 of 14. BUILT: every step built (12 steps).\n\nBODIES\n- outer \"Outer\": 110 x 70 x 32 mm (x -55 to 55, y -35 to 35, z 0 to 32), volume 43.82 cm3 (18% of its box), 1 solid, 59 faces\n    flat faces: outer.side(outline_bottom) looks -Y (front) at y = -35; outer.bottom looks -Z (down) at z = 0; outer.top looks +Z (up) at z = 32; cable_slot.side(slot_3) looks -Z (down) at z = 19.5; cable_slot.side(slot_1) looks +Z (up) at z = 12.5; outer.side(outline_left) looks -X (left) at x = -55; outer.side(outline_right) looks +X (right) at x = 55; outer.side(outline_top) looks +Y (back) at y = 35; vent_cuts.side(vents_5_3) looks +Y (back) at y = -15.5; vent_cuts.side(vents_5_1) looks -Y (front) at y = -12.5; vent_cuts.side(vents_4_3) looks +Y (back) at y = -8.5; vent_cuts.side(vents_4_1) looks -Y (front) at y = -5.5; vent_cuts.side(vents_3_3) looks +Y (back) at y = -1.5; vent_cuts.side(vents_3_1) looks -Y (front) at y = 1.5; vent_cuts.side(vents_2_3) looks +Y (back) at y = 5.5; vent_cuts.side(vents_2_1) looks -Y (front) at y = 8.5 and 15 more\n    round, diameter 16 mm along Z: (-47, -27, 16) (47, -27, 16) (-47, 27, 16) (47, 27, 16)\n    round, diameter 7 mm along Y: (-3.5, -33.75, 16) (3.5, -33.75, 16)\n    round, diameter 3 mm along Z: (-13.5, -14, 1.25) (13.5, -14, 1.25) (-13.5, -7, 1.25) (13.5, -7, 1.25) (-13.5, 0, 1.25) (13.5, 0, 1.25) (-13.5, 7, 1.25) (13.5, 7, 1.25) and 6 more\n    round, diameter 11 mm along Z: (47, -27, 17.25) (47, 27, 17.25) (-47, 27, 17.25) (-47, -27, 17.25)\n    round, diameter 8 mm along Z: (-45, -25, 5.5) (45, -25, 5.5) (-45, 25, 5.5) (45, 25, 5.5)\n\nWHERE THINGS ARE (seen from the front)\n- inner_cut, cut away: x -52.5 to 52.5, y -32.5 to 32.5, z 2.5 to 32: centred left to right; centred front to back\n- standoffs, added: x -48.99 to 49, y -29 to 29, z 2.5 to 8.5: centred left to right; centred front to back\n- standoff_holes, cut away: x -46.5 to 46.5, y -26.5 to 26.5, z 3.5 to 8.5: centred left to right; centred front to back\n- cable_slot, cut away: x -7 to 7, y -35 to -32.5, z 12.5 to 19.5: centred left to right; at the front edge and 67.5 mm from the back edge\n- vent_cuts, cut away: x -15 to 15, y -15.5 to 15.5, z 0 to 2.5: centred left to right; centred front to back\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 7204 mm2 lies flat on the bed\n- CHECK: overhangs: 30 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, -33.8, 19.5)\n\nTHE PROGRAM NOW\nmodel(\"Electronics enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\n\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam standoff_hole_d = 3 mm\nparam standoff_hole_depth = 5 mm\n\nparam slot_w = 14 mm\nparam slot_h = 7 mm\nparam slot_z = 16 mm\n\nparam vent_len = 30 mm\nparam vent_w = 3 mm\nparam vent_spacing = 7 mm\nparam vent_count = 5\n\n# Outer box with rounded corners\nouter_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nouter = extrude(outer_sketch, distance: height)\n\n# Inner cavity (open top)\ninner_sketch = sketch(on: outer.top) {\n  cavity = rect(center: (0, 0), size: (length - 2 * wall, width - 2 * wall), corner_radius: corner_r - wall)\n}\ninner_cut = extrude(inner_sketch, distance: height - wall, cut: outer)\n\n# Standoffs on the inner floor\nstandoff_sketch = sketch(on: inner_cut.bottom) {\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\n\n# Holes in standoffs (blind, from top)\nstandoff_hole_sketch = sketch(on: standoffs.top) {\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\n\n# Cable slot in front wall (lowest y face)\ncable_slot_sketch = sketch(on: outer.front) {\n  slot = slot(center: (0, slot_z), size: (slot_w, slot_h))\n}\ncable_slot = extrude(cable_slot_sketch, distance: wall, cut: outer)\n\n# Ventilation slots in the floor\nvent_sketch = sketch(on: outer.bottom) {\n  vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (1, vent_count), spacing: (0, vent_spacing))\n}\nvent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\n\nThe whole part is 110 wide (X), 70 deep (Y) and 32 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 321205,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"standoff_sketch = sketch(on: inner_cut.bottom) {\\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\",\n   \"replace\": \"standoff_sketch = sketch(on: inner_cut.top) {\\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\"\n  },\n  {\n   \"find\": \"standoff_hole_sketch = sketch(on: standoffs.top) {\\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\",\n   \"replace\": \"standoff_hole_sketch = sketch(on: standoffs.top) {\\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\"\n  }\n ]\n}",
+     "ok": false,
+     "answer": "To replace a whole step, find needs only its name. That is shorter.\n\nBuild 3 of 14. NOT BUILT: 1 error.\n\nerror FACE_LOST at line 38, column 1: step 'standoff_sketch' did not build: The face this sketch was placed on no longer exists. An earlier change removed it. Undo that change, or place the sketch on another face.\n38 | standoff_sketch = sketch(on: inner_cut.top) {\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     'inner_cut' has no face inner_cut.top: where a step cuts, that end is an opening. Its flat faces are inner_cut.side(cavity_bottom) (looks back, at y = -32.5), inner_cut.side(cavity_right) (looks left, at x = 52.5), inner_cut.side(cavity_top) (looks front, at y = 32.5), inner_cut.side(cavity_left) (looks right, at x = -52.5), inner_cut.bottom (looks up, at z = 2.5).\n\nNot built because of the errors: standoffs, standoff_hole_sketch, standoff_holes, cable_slot_sketch, cable_slot, vent_sketch, vent_cuts.\n\nBODIES (so far, without the steps that failed)\n- outer \"Outer\": 110 x 70 x 32 mm (x -55 to 55, y -35 to 35, z 0 to 32), volume 44.07 cm3 (18% of its box), 1 solid, 19 faces\n    flat faces: outer.side(outline_bottom) looks -Y (front) at y = -35; outer.bottom looks -Z (down) at z = 0; outer.top looks +Z (up) at z = 32; outer.side(outline_left) looks -X (left) at x = -55; outer.side(outline_right) looks +X (right) at x = 55; outer.side(outline_top) looks +Y (back) at y = 35; inner_cut.side(cavity_bottom) looks +Y (back) at y = -32.5; inner_cut.side(cavity_right) looks -X (left) at x = 52.5; inner_cut.side(cavity_top) looks -Y (front) at y = 32.5; inner_cut.side(cavity_left) looks +X (right) at x = -52.5; inner_cut.bottom looks +Z (up) at z = 2.5\n    round, diameter 16 mm along Z: (-47, -27, 16) (47, -27, 16) (47, 27, 16) (-47, 27, 16)\n    round, diameter 11 mm along Z: (47, -27, 17.25) (47, 27, 17.25) (-47, 27, 17.25) (-47, -27, 17.25)\n\nWHERE THINGS ARE (seen from the front)\n- inner_cut, cut away: x -52.5 to 52.5, y -32.5 to 32.5, z 2.5 to 32: centred left to right; centred front to back\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 7645 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nTHE PROGRAM NOW\nmodel(\"Electronics enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\n\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam standoff_hole_d = 3 mm\nparam standoff_hole_depth = 5 mm\n\nparam slot_w = 14 mm\nparam slot_h = 7 mm\nparam slot_z = 16 mm\n\nparam vent_len = 30 mm\nparam vent_w = 3 mm\nparam vent_spacing = 7 mm\nparam vent_count = 5\n\n# Outer box with rounded corners\nouter_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nouter = extrude(outer_sketch, distance: height)\n\n# Inner cavity (open top)\ninner_sketch = sketch(on: outer.top) {\n  cavity = rect(center: (0, 0), size: (length - 2 * wall, width - 2 * wall), corner_radius: corner_r - wall)\n}\ninner_cut = extrude(inner_sketch, distance: height - wall, cut: outer)\n\n# Standoffs on the inner floor\nstandoff_sketch = sketch(on: inner_cut.top) {\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\n\n# Holes in standoffs (blind, from top)\nstandoff_hole_sketch = sketch(on: standoffs.top) {\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\n\n# Cable slot in front wall (lowest y face)\ncable_slot_sketch = sketch(on: outer.front) {\n  slot = slot(center: (0, slot_z), size: (slot_w, slot_h))\n}\ncable_slot = extrude(cable_slot_sketch, distance: wall, cut: outer)\n\n# Ventilation slots in the floor\nvent_sketch = sketch(on: outer.bottom) {\n  vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (1, vent_count), spacing: (0, vent_spacing))\n}\nvent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\n\nThe whole part is 110 wide (X), 70 deep (Y) and 32 high (Z). Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "FACE_LOST"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 381737,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"standoff_sketch = sketch(on: inner_cut.top) {\\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\",\n   \"replace\": \"standoff_sketch = sketch(on: inner_cut.bottom) {\\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\"\n  },\n  {\n   \"find\": \"standoff_hole_sketch = sketch(on: standoffs.top) {\\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\",\n   \"replace\": \"standoff_hole_sketch = sketch(on: standoffs.top) {\\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "To replace a whole step, find needs only its name. That is shorter.\n\nBuild 4 of 14. BUILT: every step built (12 steps).\n\nBODIES\n- outer \"Outer\": 110 x 70 x 32 mm (x -55 to 55, y -35 to 35, z 0 to 32), volume 43.82 cm3 (18% of its box), 1 solid, 59 faces\n    flat faces: outer.side(outline_bottom) looks -Y (front) at y = -35; outer.bottom looks -Z (down) at z = 0; outer.top looks +Z (up) at z = 32; cable_slot.side(slot_3) looks -Z (down) at z = 19.5; cable_slot.side(slot_1) looks +Z (up) at z = 12.5; outer.side(outline_left) looks -X (left) at x = -55; outer.side(outline_right) looks +X (right) at x = 55; outer.side(outline_top) looks +Y (back) at y = 35; vent_cuts.side(vents_5_3) looks +Y (back) at y = -15.5; vent_cuts.side(vents_5_1) looks -Y (front) at y = -12.5; vent_cuts.side(vents_4_3) looks +Y (back) at y = -8.5; vent_cuts.side(vents_4_1) looks -Y (front) at y = -5.5; vent_cuts.side(vents_3_3) looks +Y (back) at y = -1.5; vent_cuts.side(vents_3_1) looks -Y (front) at y = 1.5; vent_cuts.side(vents_2_3) looks +Y (back) at y = 5.5; vent_cuts.side(vents_2_1) looks -Y (front) at y = 8.5 and 15 more\n    round, diameter 16 mm along Z: (-47, -27, 16) (47, -27, 16) (-47, 27, 16) (47, 27, 16)\n    round, diameter 7 mm along Y: (-3.5, -33.75, 16) (3.5, -33.75, 16)\n    round, diameter 3 mm along Z: (-13.5, -14, 1.25) (13.5, -14, 1.25) (-13.5, -7, 1.25) (13.5, -7, 1.25) (-13.5, 0, 1.25) (13.5, 0, 1.25) (-13.5, 7, 1.25) (13.5, 7, 1.25) and 6 more\n    round, diameter 11 mm along Z: (47, -27, 17.25) (47, 27, 17.25) (-47, 27, 17.25) (-47, -27, 17.25)\n    round, diameter 8 mm along Z: (-45, -25, 5.5) (45, -25, 5.5) (-45, 25, 5.5) (45, 25, 5.5)\n\nWHERE THINGS ARE (seen from the front)\n- inner_cut, cut away: x -52.5 to 52.5, y -32.5 to 32.5, z 2.5 to 32: centred left to right; centred front to back\n- standoffs, added: x -48.99 to 49, y -29 to 29, z 2.5 to 8.5: centred left to right; centred front to back\n- standoff_holes, cut away: x -46.5 to 46.5, y -26.5 to 26.5, z 3.5 to 8.5: centred left to right; centred front to back\n- cable_slot, cut away: x -7 to 7, y -35 to -32.5, z 12.5 to 19.5: centred left to right; at the front edge and 67.5 mm from the back edge\n- vent_cuts, cut away: x -15 to 15, y -15.5 to 15.5, z 0 to 2.5: centred left to right; centred front to back\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 7204 mm2 lies flat on the bed\n- CHECK: overhangs: 30 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, -33.8, 19.5)\n\nTHE PROGRAM NOW\nmodel(\"Electronics enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\n\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam standoff_hole_d = 3 mm\nparam standoff_hole_depth = 5 mm\n\nparam slot_w = 14 mm\nparam slot_h = 7 mm\nparam slot_z = 16 mm\n\nparam vent_len = 30 mm\nparam vent_w = 3 mm\nparam vent_spacing = 7 mm\nparam vent_count = 5\n\n# Outer box with rounded corners\nouter_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nouter = extrude(outer_sketch, distance: height)\n\n# Inner cavity (open top)\ninner_sketch = sketch(on: outer.top) {\n  cavity = rect(center: (0, 0), size: (length - 2 * wall, width - 2 * wall), corner_radius: corner_r - wall)\n}\ninner_cut = extrude(inner_sketch, distance: height - wall, cut: outer)\n\n# Standoffs on the inner floor\nstandoff_sketch = sketch(on: inner_cut.bottom) {\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\n\n# Holes in standoffs (blind, from top)\nstandoff_hole_sketch = sketch(on: standoffs.top) {\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\n\n# Cable slot in front wall (lowest y face)\ncable_slot_sketch = sketch(on: outer.front) {\n  slot = slot(center: (0, slot_z), size: (slot_w, slot_h))\n}\ncable_slot = extrude(cable_slot_sketch, distance: wall, cut: outer)\n\n# Ventilation slots in the floor\nvent_sketch = sketch(on: outer.bottom) {\n  vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (1, vent_count), spacing: (0, vent_spacing))\n}\nvent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\n\nThe whole part is 110 wide (X), 70 deep (Y) and 32 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 491299,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"standoff_sketch = sketch(on: inner_cut.bottom) {\\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\",\n   \"replace\": \"standoff_sketch = sketch(on: inner_cut.bottom) {\\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\\n\\n# Holes in standoffs (blind, from top)\\nstandoff_hole_sketch = sketch(on: standoffs.top) {\\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\"\n  },\n  {\n   \"find\": \"standoff_hole_sketch = sketch(on: standoffs.top) {\\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\\n\\n# Cable slot in front wall (lowest y face)\",\n   \"replace\": \"# Cable slot in front wall (lowest y face)\"\n  }\n ]\n}",
+     "ok": false,
+     "answer": "This changes only comments or spaces, so the part is the same as before, and nothing was built. It has no errors. If something still differs from the request, change that size or step; if not, finish with a short answer.",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 527931,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"standoff_hole_sketch = sketch(on: standoffs.top) {\\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\\n\\n# Cable slot in front wall (lowest y face)\",\n   \"replace\": \"# Holes in standoffs (blind, from top)\\nstandoff_hole_sketch = sketch(on: standoffs.top) {\\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\\n}\\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\\n\\n# Cable slot in front wall (lowest y face)\"\n  }\n ]\n}",
+     "ok": false,
+     "answer": "Edit 1: the text to find is not in the program. Nothing was changed. To replace a whole step, give only its name as find.\n\nThe program now:\nmodel(\"Electronics enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\n\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam standoff_hole_d = 3 mm\nparam standoff_hole_depth = 5 mm\n\nparam slot_w = 14 mm\nparam slot_h = 7 mm\nparam slot_z = 16 mm\n\nparam vent_len = 30 mm\nparam vent_w = 3 mm\nparam vent_spacing = 7 mm\nparam vent_count = 5\n\n# Outer box with rounded corners\nouter_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nouter = extrude(outer_sketch, distance: height)\n\n# Inner cavity (open top)\ninner_sketch = sketch(on: outer.top) {\n  cavity = rect(center: (0, 0), size: (length - 2 * wall, width - 2 * wall), corner_radius: corner_r - wall)\n}\ninner_cut = extrude(inner_sketch, distance: height - wall, cut: outer)\n\n# Standoffs on the inner floor\nstandoff_sketch = sketch(on: inner_cut.bottom) {\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\n\n# Holes in standoffs (blind, from top)\nstandoff_hole_sketch = sketch(on: standoffs.top) {\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\n\n# Holes in standoffs (blind, from top)\n# Cable slot in front wall (lowest y face)\ncable_slot_sketch = sketch(on: outer.front) {\n  slot = slot(center: (0, slot_z), size: (slot_w, slot_h))\n}\ncable_slot = extrude(cable_slot_sketch, distance: wall, cut: outer)\n\n# Ventilation slots in the floor\nvent_sketch = sketch(on: outer.bottom) {\n  vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (1, vent_count), spacing: (0, vent_spacing))\n}\nvent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\n\nThis is the second time that nothing changed. Do not send the same again: write the whole corrected program with write_model.",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 545886,
+     "tool": "read_model",
+     "input": "{}",
+     "ok": true,
+     "answer": "PROGRAM (60 lines)\nmodel(\"Electronics enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\n\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam standoff_hole_d = 3 mm\nparam standoff_hole_depth = 5 mm\n\nparam slot_w = 14 mm\nparam slot_h = 7 mm\nparam slot_z = 16 mm\n\nparam vent_len = 30 mm\nparam vent_w = 3 mm\nparam vent_spacing = 7 mm\nparam vent_count = 5\n\n# Outer box with rounded corners\nouter_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nouter = extrude(outer_sketch, distance: height)\n\n# Inner cavity (open top)\ninner_sketch = sketch(on: outer.top) {\n  cavity = rect(center: (0, 0), size: (length - 2 * wall, width - 2 * wall), corner_radius: corner_r - wall)\n}\ninner_cut = extrude(inner_sketch, distance: height - wall, cut: outer)\n\n# Standoffs on the inner floor\nstandoff_sketch = sketch(on: inner_cut.bottom) {\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\n\n# Holes in standoffs (blind, from top)\nstandoff_hole_sketch = sketch(on: standoffs.top) {\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\n\n# Holes in standoffs (blind, from top)\n# Cable slot in front wall (lowest y face)\ncable_slot_sketch = sketch(on: outer.front) {\n  slot = slot(center: (0, slot_z), size: (slot_w, slot_h))\n}\ncable_slot = extrude(cable_slot_sketch, distance: wall, cut: outer)\n\n# Ventilation slots in the floor\nvent_sketch = sketch(on: outer.bottom) {\n  vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (1, vent_count), spacing: (0, vent_spacing))\n}\nvent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\n\nBUILT: every step built (12 steps).\n\nBODIES\n- outer \"Outer\": 110 x 70 x 32 mm (x -55 to 55, y -35 to 35, z 0 to 32), volume 43.82 cm3 (18% of its box), 1 solid, 59 faces\n    flat faces: outer.side(outline_bottom) looks -Y (front) at y = -35; outer.bottom looks -Z (down) at z = 0; outer.top looks +Z (up) at z = 32; cable_slot.side(slot_3) looks -Z (down) at z = 19.5; cable_slot.side(slot_1) looks +Z (up) at z = 12.5; outer.side(outline_left) looks -X (left) at x = -55; outer.side(outline_right) looks +X (right) at x = 55; outer.side(outline_top) looks +Y (back) at y = 35; vent_cuts.side(vents_5_3) looks +Y (back) at y = -15.5; vent_cuts.side(vents_5_1) looks -Y (front) at y = -12.5; vent_cuts.side(vents_4_3) looks +Y (back) at y = -8.5; vent_cuts.side(vents_4_1) looks -Y (front) at y = -5.5; vent_cuts.side(vents_3_3) looks +Y (back) at y = -1.5; vent_cuts.side(vents_3_1) looks -Y (front) at y = 1.5; vent_cuts.side(vents_2_3) looks +Y (back) at y = 5.5; vent_cuts.side(vents_2_1) looks -Y (front) at y = 8.5 and 15 more\n    round, diameter 16 mm along Z: (-47, -27, 16) (47, -27, 16) (-47, 27, 16) (47, 27, 16)\n    round, diameter 7 mm along Y: (-3.5, -33.75, 16) (3.5, -33.75, 16)\n    round, diameter 3 mm along Z: (-13.5, -14, 1.25) (13.5, -14, 1.25) (-13.5, -7, 1.25) (13.5, -7, 1.25) (-13.5, 0, 1.25) (13.5, 0, 1.25) (-13.5, 7, 1.25) (13.5, 7, 1.25) and 6 more\n    round, diameter 11 mm along Z: (47, -27, 17.25) (47, 27, 17.25) (-47, 27, 17.25) (-47, -27, 17.25)\n    round, diameter 8 mm along Z: (-45, -25, 5.5) (45, -25, 5.5) (-45, 25, 5.5) (45, 25, 5.5)\n\nWHERE THINGS ARE (seen from the front)\n- inner_cut, cut away: x -52.5 to 52.5, y -32.5 to 32.5, z 2.5 to 32: centred left to right; centred front to back\n- standoffs, added: x -48.99 to 49, y -29 to 29, z 2.5 to 8.5: centred left to right; centred front to back\n- standoff_holes, cut away: x -46.5 to 46.5, y -26.5 to 26.5, z 3.5 to 8.5: centred left to right; centred front to back\n- cable_slot, cut away: x -7 to 7, y -35 to -32.5, z 12.5 to 19.5: centred left to right; at the front edge and 67.5 mm from the back edge\n- vent_cuts, cut away: x -15 to 15, y -15.5 to 15.5, z 0 to 2.5: centred left to right; centred front to back\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 7204 mm2 lies flat on the bed\n- CHECK: overhangs: 30 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, -33.8, 19.5)",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 638359,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"inner_sketch = sketch(on: outer.top) {\\n  cavity = rect(center: (0, 0), size: (length - 2 * wall, width - 2 * wall), corner_radius: corner_r - wall)\\n}\\ninner_cut = extrude(inner_sketch, distance: height - wall, cut: outer)\",\n   \"replace\": \"inner_sketch = sketch(on: outer.top) {\\n  cavity = rect(center: (0, 0), size: (length - 2 * wall, width - 2 * wall), corner_radius: corner_r - wall)\\n}\\ninner_cut = extrude(inner_sketch, distance: height, cut: outer)\"\n  },\n  {\n   \"find\": \"# Standoffs on the inner floor\\nstandoff_sketch = sketch(on: inner_cut.bottom) {\",\n   \"replace\": \"# Standoffs on the inner floor\\nstandoff_sketch = sketch(on: inner_cut.side(outline_2)) {\"\n  },\n  {\n   \"find\": \"standoff_hole_sketch = sketch(on: standoffs.top) {\",\n   \"replace\": \"standoff_hole_sketch = sketch(on: standoffs.top) {\"\n  },\n  {\n   \"find\": \"standoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: standoffs)\",\n   \"replace\": \"standoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, flip: true, cut: standoffs)\"\n  }\n ]\n}",
+     "ok": false,
+     "answer": "To replace a whole step, find needs only its name. That is shorter.\n\nBuild 5 of 14. NOT BUILT: 2 errors.\n\nerror UNKNOWN_NAME at line 38, column 45: the sketch of 'inner_cut' has no curve 'outline_2'\n38 | standoff_sketch = sketch(on: inner_cut.side(outline_2)) {\n   |                                             ^^^^^^^^^\n     Its curves: cavity_bottom, cavity_corner1, cavity_right, cavity_corner2, cavity_top, cavity_corner3, cavity_left, cavity_corner4. These are the walls round the outline; the face at the end of the extrude is inner_cut.top.\n\nerror CUT_MISSES_BODY at line 60, column 1: step 'vent_cuts' did not build: The cut \"Vent cuts\" removes nothing: the body has no material there. Its shape is at x -15 to 15, y -15.5 to 15.5, z 0 to 2.5. If the hole or gap is there already, as it is when the outline was drawn with it, this step is not needed: remove it. Otherwise move the sketch.\n60 | vent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     The sketch lies on outer.bottom, a narrow side of 'outer' that looks down. The broad faces of 'outer' are outer.side(outline_bottom) (looks front) and outer.side(outline_left) (looks left) and outer.side(outline_right) (looks right) and outer.side(outline_top) (looks back). To go through 'outer' the short way, put the sketch on a broad face: sketch(on: outer.side(outline_bottom)).\n\nNot built because of the errors: standoff_sketch, standoffs, standoff_hole_sketch, standoff_holes.\n\nBODIES (so far, without the steps that failed)\n- outer \"Outer\": 110 x 70 x 32 mm (x -55 to 55, y -35 to 35, z 0 to 32), volume 26.85 cm3 (11% of its box), 1 solid, 22 faces\n    flat faces: outer.side(outline_bottom) looks -Y (front) at y = -35; outer.bottom looks -Z (down) at z = 0; outer.top looks +Z (up) at z = 32; cable_slot.side(slot_3) looks -Z (down) at z = 19.5; cable_slot.side(slot_1) looks +Z (up) at z = 12.5; outer.side(outline_left) looks -X (left) at x = -55; outer.side(outline_right) looks +X (right) at x = 55; outer.side(outline_top) looks +Y (back) at y = 35; inner_cut.side(cavity_bottom) looks +Y (back) at y = -32.5; inner_cut.side(cavity_right) looks -X (left) at x = 52.5; inner_cut.side(cavity_top) looks -Y (front) at y = 32.5; inner_cut.side(cavity_left) looks +X (right) at x = -52.5\n    round, diameter 16 mm along Z: (-47, -27, 16) (47, -27, 16) (-47, 27, 16) (47, 27, 16)\n    round, diameter 7 mm along Y: (-3.5, -33.75, 16) (3.5, -33.75, 16)\n    round, diameter 11 mm along Z: (47, -27, 16) (47, 27, 16) (-47, 27, 16) (-47, -27, 16)\n\nWHERE THINGS ARE (seen from the front)\n- inner_cut, cut away: x -52.5 to 52.5, y -32.5 to 32.5, z 0 to 32: centred left to right; centred front to back\n- cable_slot, cut away: x -7 to 7, y -35 to -32.5, z 12.5 to 19.5: centred left to right; at the front edge and 67.5 mm from the back edge\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 846 mm2 lies flat on the bed\n- CHECK: overhangs: 30 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, -33.8, 19.5)\n\nTHE PROGRAM NOW\nmodel(\"Electronics enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\n\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam standoff_hole_d = 3 mm\nparam standoff_hole_depth = 5 mm\n\nparam slot_w = 14 mm\nparam slot_h = 7 mm\nparam slot_z = 16 mm\n\nparam vent_len = 30 mm\nparam vent_w = 3 mm\nparam vent_spacing = 7 mm\nparam vent_count = 5\n\n# Outer box with rounded corners\nouter_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nouter = extrude(outer_sketch, distance: height)\n\n# Inner cavity (open top)\ninner_sketch = sketch(on: outer.top) {\n  cavity = rect(center: (0, 0), size: (length - 2 * wall, width - 2 * wall), corner_radius: corner_r - wall)\n}\ninner_cut = extrude(inner_sketch, distance: height, cut: outer)\n\n# Standoffs on the inner floor\nstandoff_sketch = sketch(on: inner_cut.side(outline_2)) {\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\n\n# Holes in standoffs (blind, from top)\nstandoff_hole_sketch = sketch(on: standoffs.top) {\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, flip: true, cut: standoffs)\n\n# Holes in standoffs (blind, from top)\n# Cable slot in front wall (lowest y face)\ncable_slot_sketch = sketch(on: outer.front) {\n  slot = slot(center: (0, slot_z), size: (slot_w, slot_h))\n}\ncable_slot = extrude(cable_slot_sketch, distance: wall, cut: outer)\n\n# Ventilation slots in the floor\nvent_sketch = sketch(on: outer.bottom) {\n  vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (1, vent_count), spacing: (0, vent_spacing))\n}\nvent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\n\nThe whole part is 110 wide (X), 70 deep (Y) and 32 high (Z). Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "UNKNOWN_NAME",
+      "CUT_MISSES_BODY"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 680542,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"standoff_sketch = sketch(on: inner_cut.side(outline_2)) {\",\n   \"replace\": \"standoff_sketch = sketch(on: inner_cut.side(cavity_bottom)) {\"\n  },\n  {\n   \"find\": \"vent_sketch = sketch(on: outer.bottom) {\",\n   \"replace\": \"vent_sketch = sketch(on: outer.side(outline_bottom)) {\"\n  }\n ]\n}",
+     "ok": false,
+     "answer": "Build 6 of 14. NOT BUILT: 1 error.\n\nerror CUT_MISSES_BODY at line 47, column 1: step 'standoff_holes' did not build: The cut \"Standoff holes\" removes nothing: the body has no material there. Its shape is at x -46.5 to 46.5, y -26.5 to -21.5, z -26.5 to 26.5. If the hole or gap is there already, as it is when the outline was drawn with it, this step is not needed: remove it. Otherwise move the sketch.\n47 | standoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, flip: true, cut: standoffs)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nNot built because of the errors: cable_slot_sketch, cable_slot, vent_sketch, vent_cuts.\n\nBODIES (so far, without the steps that failed)\n- outer \"Outer\": 110 x 70 x 61 mm (x -55 to 55, y -35 to 35, z -29 to 32), volume 28.28 cm3 (6% of its box), 3 solids, 28 faces\n    flat faces: outer.side(outline_bottom) looks -Y (front) at y = -35; outer.bottom looks -Z (down) at z = 0; outer.top looks +Z (up) at z = 32; outer.side(outline_left) looks -X (left) at x = -55; outer.side(outline_right) looks +X (right) at x = 55; outer.side(outline_top) looks +Y (back) at y = 35; inner_cut.side(cavity_bottom) looks +Y (back) at y = -32.5; inner_cut.side(cavity_right) looks -X (left) at x = 52.5; inner_cut.side(cavity_top) looks -Y (front) at y = 32.5; inner_cut.side(cavity_left) looks +X (right) at x = -52.5; standoffs.top looks +Y (back) at y = -26.5; standoffs.top looks +Y (back) at y = -26.5; standoffs.bottom looks -Y (front) at y = -32.5; standoffs.top looks +Y (back) at y = -26.5; standoffs.bottom looks -Y (front) at y = -32.5; standoffs.top looks +Y (back) at y = -26.5\n    round, diameter 16 mm along Z: (-47, -27, 16) (47, -27, 16) (-47, 27, 16) (47, 27, 16)\n    round, diameter 11 mm along Z: (47, -27, 15.66) (47, 27, 16) (-47, 27, 16) (-47, -27, 15.66)\n    round, diameter 8 mm along Y: (45, -29.47, 25) (-45, -29.47, 25) (45, -29.5, -25) (-45, -29.5, -25)\n\nWHERE THINGS ARE (seen from the front)\n- inner_cut, cut away: x -52.5 to 52.5, y -32.5 to 32.5, z 0 to 32: centred left to right; centred front to back\n- standoffs, added: x -49 to 49, y -32.5 to -26.5, z -28.99 to 29: centred left to right; 2.5 mm from the front edge and 61.5 mm from the back edge\n\nPRINTING\n- CHECK: solid: 'outer' is 3 separate pieces: parts of it do not touch\n- CHECK: on the bed: the lowest point is at z = -29 mm, not 0\n- ok: flat base: 6 mm2 lies flat on the bed\n- CHECK: overhangs: 993 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, 0, 0)\n\nTHE PROGRAM NOW\nmodel(\"Electronics enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\n\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam standoff_hole_d = 3 mm\nparam standoff_hole_depth = 5 mm\n\nparam slot_w = 14 mm\nparam slot_h = 7 mm\nparam slot_z = 16 mm\n\nparam vent_len = 30 mm\nparam vent_w = 3 mm\nparam vent_spacing = 7 mm\nparam vent_count = 5\n\n# Outer box with rounded corners\nouter_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nouter = extrude(outer_sketch, distance: height)\n\n# Inner cavity (open top)\ninner_sketch = sketch(on: outer.top) {\n  cavity = rect(center: (0, 0), size: (length - 2 * wall, width - 2 * wall), corner_radius: corner_r - wall)\n}\ninner_cut = extrude(inner_sketch, distance: height, cut: outer)\n\n# Standoffs on the inner floor\nstandoff_sketch = sketch(on: inner_cut.side(cavity_bottom)) {\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\n\n# Holes in standoffs (blind, from top)\nstandoff_hole_sketch = sketch(on: standoffs.top) {\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, flip: true, cut: standoffs)\n\n# Holes in standoffs (blind, from top)\n# Cable slot in front wall (lowest y face)\ncable_slot_sketch = sketch(on: outer.front) {\n  slot = slot(center: (0, slot_z), size: (slot_w, slot_h))\n}\ncable_slot = extrude(cable_slot_sketch, distance: wall, cut: outer)\n\n# Ventilation slots in the floor\nvent_sketch = sketch(on: outer.side(outline_bottom)) {\n  vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (1, vent_count), spacing: (0, vent_spacing))\n}\nvent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\n\nThe whole part is 110 wide (X), 70 deep (Y) and 61 high (Z). Its lowest point is 29 mm BELOW the ground (z = -29): if it must stand on the ground, a step is in the wrong place. Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "CUT_MISSES_BODY"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 724924,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"standoff_sketch = sketch(on: inner_cut.side(cavity_bottom)) {\",\n   \"replace\": \"standoff_sketch = sketch(on: inner_cut.side(cavity_bottom), flip: true) {\"\n  },\n  {\n   \"find\": \"standoff_hole_sketch = sketch(on: standoffs.top) {\",\n   \"replace\": \"standoff_hole_sketch = sketch(on: standoffs.top, flip: true) {\"\n  },\n  {\n   \"find\": \"vent_sketch = sketch(on: outer.side(outline_bottom)) {\",\n   \"replace\": \"vent_sketch = sketch(on: outer.side(outline_bottom), flip: true) {\"\n  }\n ]\n}",
+     "ok": false,
+     "answer": "Build 7 of 14. NOT BUILT: 3 errors.\n\nerror UNKNOWN_SETTING at line 38, column 61: sketch has no setting 'flip'\n38 | standoff_sketch = sketch(on: inner_cut.side(cavity_bottom), flip: true) {\n   |                                                             ^^^^\n     Its settings: on, x, imported, suppressed, note.\n\nerror UNKNOWN_SETTING at line 44, column 50: sketch has no setting 'flip'\n44 | standoff_hole_sketch = sketch(on: standoffs.top, flip: true) {\n   |                                                  ^^^^\n     Its settings: on, x, imported, suppressed, note.\n\nerror UNKNOWN_SETTING at line 57, column 54: sketch has no setting 'flip'\n57 | vent_sketch = sketch(on: outer.side(outline_bottom), flip: true) {\n   |                                                      ^^^^\n     Its settings: on, x, imported, suppressed, note.\n\nNot built because of the errors: standoff_sketch, standoffs, standoff_hole_sketch, standoff_holes, vent_sketch, vent_cuts.\n\nBODIES (so far, without the steps that failed)\n- outer \"Outer\": 110 x 70 x 32 mm (x -55 to 55, y -35 to 35, z 0 to 32), volume 26.85 cm3 (11% of its box), 1 solid, 22 faces\n    flat faces: outer.side(outline_bottom) looks -Y (front) at y = -35; outer.bottom looks -Z (down) at z = 0; outer.top looks +Z (up) at z = 32; cable_slot.side(slot_3) looks -Z (down) at z = 19.5; cable_slot.side(slot_1) looks +Z (up) at z = 12.5; outer.side(outline_left) looks -X (left) at x = -55; outer.side(outline_right) looks +X (right) at x = 55; outer.side(outline_top) looks +Y (back) at y = 35; inner_cut.side(cavity_bottom) looks +Y (back) at y = -32.5; inner_cut.side(cavity_right) looks -X (left) at x = 52.5; inner_cut.side(cavity_top) looks -Y (front) at y = 32.5; inner_cut.side(cavity_left) looks +X (right) at x = -52.5\n    round, diameter 16 mm along Z: (-47, -27, 16) (47, -27, 16) (-47, 27, 16) (47, 27, 16)\n    round, diameter 7 mm along Y: (-3.5, -33.75, 16) (3.5, -33.75, 16)\n    round, diameter 11 mm along Z: (47, -27, 16) (47, 27, 16) (-47, 27, 16) (-47, -27, 16)\n\nWHERE THINGS ARE (seen from the front)\n- inner_cut, cut away: x -52.5 to 52.5, y -32.5 to 32.5, z 0 to 32: centred left to right; centred front to back\n- cable_slot, cut away: x -7 to 7, y -35 to -32.5, z 12.5 to 19.5: centred left to right; at the front edge and 67.5 mm from the back edge\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 846 mm2 lies flat on the bed\n- CHECK: overhangs: 30 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, -33.8, 19.5)\n\nTHE PROGRAM NOW\nmodel(\"Electronics enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\n\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam standoff_hole_d = 3 mm\nparam standoff_hole_depth = 5 mm\n\nparam slot_w = 14 mm\nparam slot_h = 7 mm\nparam slot_z = 16 mm\n\nparam vent_len = 30 mm\nparam vent_w = 3 mm\nparam vent_spacing = 7 mm\nparam vent_count = 5\n\n# Outer box with rounded corners\nouter_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nouter = extrude(outer_sketch, distance: height)\n\n# Inner cavity (open top)\ninner_sketch = sketch(on: outer.top) {\n  cavity = rect(center: (0, 0), size: (length - 2 * wall, width - 2 * wall), corner_radius: corner_r - wall)\n}\ninner_cut = extrude(inner_sketch, distance: height, cut: outer)\n\n# Standoffs on the inner floor\nstandoff_sketch = sketch(on: inner_cut.side(cavity_bottom), flip: true) {\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\n\n# Holes in standoffs (blind, from top)\nstandoff_hole_sketch = sketch(on: standoffs.top, flip: true) {\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, flip: true, cut: standoffs)\n\n# Holes in standoffs (blind, from top)\n# Cable slot in front wall (lowest y face)\ncable_slot_sketch = sketch(on: outer.front) {\n  slot = slot(center: (0, slot_z), size: (slot_w, slot_h))\n}\ncable_slot = extrude(cable_slot_sketch, distance: wall, cut: outer)\n\n# Ventilation slots in the floor\nvent_sketch = sketch(on: outer.side(outline_bottom), flip: true) {\n  vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (1, vent_count), spacing: (0, vent_spacing))\n}\nvent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\n\nThe whole part is 110 wide (X), 70 deep (Y) and 32 high (Z). Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "UNKNOWN_SETTING"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 769359,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"standoff_sketch = sketch(on: inner_cut.side(cavity_bottom), flip: true) {\",\n   \"replace\": \"standoff_sketch = sketch(on: inner_cut.side(cavity_bottom)) {\"\n  },\n  {\n   \"find\": \"standoff_hole_sketch = sketch(on: standoffs.top, flip: true) {\",\n   \"replace\": \"standoff_hole_sketch = sketch(on: standoffs.top) {\"\n  },\n  {\n   \"find\": \"vent_sketch = sketch(on: outer.side(outline_bottom), flip: true) {\",\n   \"replace\": \"vent_sketch = sketch(on: outer.side(outline_bottom)) {\"\n  }\n ]\n}",
+     "ok": false,
+     "answer": "Build 8 of 14. NOT BUILT: 1 error.\n\nerror CUT_MISSES_BODY at line 47, column 1: step 'standoff_holes' did not build: The cut \"Standoff holes\" removes nothing: the body has no material there. Its shape is at x -46.5 to 46.5, y -26.5 to -21.5, z -26.5 to 26.5. If the hole or gap is there already, as it is when the outline was drawn with it, this step is not needed: remove it. Otherwise move the sketch.\n47 | standoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, flip: true, cut: standoffs)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nNot built because of the errors: cable_slot_sketch, cable_slot, vent_sketch, vent_cuts.\n\nBODIES (so far, without the steps that failed)\n- outer \"Outer\": 110 x 70 x 61 mm (x -55 to 55, y -35 to 35, z -29 to 32), volume 28.28 cm3 (6% of its box), 3 solids, 28 faces\n    flat faces: outer.side(outline_bottom) looks -Y (front) at y = -35; outer.bottom looks -Z (down) at z = 0; outer.top looks +Z (up) at z = 32; outer.side(outline_left) looks -X (left) at x = -55; outer.side(outline_right) looks +X (right) at x = 55; outer.side(outline_top) looks +Y (back) at y = 35; inner_cut.side(cavity_bottom) looks +Y (back) at y = -32.5; inner_cut.side(cavity_right) looks -X (left) at x = 52.5; inner_cut.side(cavity_top) looks -Y (front) at y = 32.5; inner_cut.side(cavity_left) looks +X (right) at x = -52.5; standoffs.top looks +Y (back) at y = -26.5; standoffs.top looks +Y (back) at y = -26.5; standoffs.bottom looks -Y (front) at y = -32.5; standoffs.top looks +Y (back) at y = -26.5; standoffs.bottom looks -Y (front) at y = -32.5; standoffs.top looks +Y (back) at y = -26.5\n    round, diameter 16 mm along Z: (-47, -27, 16) (47, -27, 16) (-47, 27, 16) (47, 27, 16)\n    round, diameter 11 mm along Z: (47, -27, 15.66) (47, 27, 16) (-47, 27, 16) (-47, -27, 15.66)\n    round, diameter 8 mm along Y: (45, -29.47, 25) (-45, -29.47, 25) (45, -29.5, -25) (-45, -29.5, -25)\n\nWHERE THINGS ARE (seen from the front)\n- inner_cut, cut away: x -52.5 to 52.5, y -32.5 to 32.5, z 0 to 32: centred left to right; centred front to back\n- standoffs, added: x -49 to 49, y -32.5 to -26.5, z -28.99 to 29: centred left to right; 2.5 mm from the front edge and 61.5 mm from the back edge\n\nPRINTING\n- CHECK: solid: 'outer' is 3 separate pieces: parts of it do not touch\n- CHECK: on the bed: the lowest point is at z = -29 mm, not 0\n- ok: flat base: 6 mm2 lies flat on the bed\n- CHECK: overhangs: 993 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, 0, 0)\n\nTHE PROGRAM NOW\nmodel(\"Electronics enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\n\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam standoff_hole_d = 3 mm\nparam standoff_hole_depth = 5 mm\n\nparam slot_w = 14 mm\nparam slot_h = 7 mm\nparam slot_z = 16 mm\n\nparam vent_len = 30 mm\nparam vent_w = 3 mm\nparam vent_spacing = 7 mm\nparam vent_count = 5\n\n# Outer box with rounded corners\nouter_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nouter = extrude(outer_sketch, distance: height)\n\n# Inner cavity (open top)\ninner_sketch = sketch(on: outer.top) {\n  cavity = rect(center: (0, 0), size: (length - 2 * wall, width - 2 * wall), corner_radius: corner_r - wall)\n}\ninner_cut = extrude(inner_sketch, distance: height, cut: outer)\n\n# Standoffs on the inner floor\nstandoff_sketch = sketch(on: inner_cut.side(cavity_bottom)) {\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\n\n# Holes in standoffs (blind, from top)\nstandoff_hole_sketch = sketch(on: standoffs.top) {\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, flip: true, cut: standoffs)\n\n# Holes in standoffs (blind, from top)\n# Cable slot in front wall (lowest y face)\ncable_slot_sketch = sketch(on: outer.front) {\n  slot = slot(center: (0, slot_z), size: (slot_w, slot_h))\n}\ncable_slot = extrude(cable_slot_sketch, distance: wall, cut: outer)\n\n# Ventilation slots in the floor\nvent_sketch = sketch(on: outer.side(outline_bottom)) {\n  vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (1, vent_count), spacing: (0, vent_spacing))\n}\nvent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\n\nThis is exactly the program of build 6 again, with the same errors. To go back and forth between two versions does not help. Try another way to make this feature. If a sketch lies on a face, look in the list of flat faces for the one that looks the right way, and use that.",
+     "picture": true,
+     "errors": [
+      "CUT_MISSES_BODY"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 830995,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"standoff_sketch = sketch(on: inner_cut.side(cavity_bottom)) {\",\n   \"replace\": \"standoff_sketch = sketch(on: XY) {\"\n  },\n  {\n   \"find\": \"standoffs = extrude(standoff_sketch, distance: standoff_h, join: inner_cut)\",\n   \"replace\": \"standoffs = extrude(standoff_sketch, distance: standoff_h, join: outer)\"\n  },\n  {\n   \"find\": \"standoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, flip: true, cut: standoffs)\",\n   \"replace\": \"standoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, flip: true, cut: outer)\"\n  },\n  {\n   \"find\": \"cable_slot = extrude(cable_slot_sketch, distance: wall, cut: outer)\",\n   \"replace\": \"cable_slot = extrude(cable_slot_sketch, distance: wall, cut: outer)\"\n  },\n  {\n   \"find\": \"vent_sketch = sketch(on: outer.side(outline_bottom)) {\",\n   \"replace\": \"vent_sketch = sketch(on: XY) {\"\n  },\n  {\n   \"find\": \"vent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\",\n   \"replace\": \"vent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\"\n  }\n ]\n}",
+     "ok": false,
+     "answer": "Build 9 of 14. NOT BUILT: 1 error.\n\nerror CUT_MISSES_BODY at line 47, column 1: step 'standoff_holes' did not build: The cut \"Standoff holes\" removes nothing: the body has no material there. Its shape is at x -46.5 to 46.5, y -26.5 to 26.5, z 6 to 11. If the hole or gap is there already, as it is when the outline was drawn with it, this step is not needed: remove it. Otherwise move the sketch.\n47 | standoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, flip: true, cut: outer)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nNot built because of the errors: cable_slot_sketch, cable_slot, vent_cuts.\n\nBODIES (so far, without the steps that failed)\n- outer \"Outer\": 110 x 70 x 32 mm (x -55 to 55, y -35 to 35, z 0 to 32), volume 28.28 cm3 (11% of its box), 5 solids, 30 faces\n    flat faces: outer.side(outline_bottom) looks -Y (front) at y = -35; outer.bottom looks -Z (down) at z = 0; outer.top looks +Z (up) at z = 32; outer.side(outline_left) looks -X (left) at x = -55; outer.side(outline_right) looks +X (right) at x = 55; outer.side(outline_top) looks +Y (back) at y = 35; inner_cut.side(cavity_bottom) looks +Y (back) at y = -32.5; inner_cut.side(cavity_right) looks -X (left) at x = 52.5; inner_cut.side(cavity_top) looks -Y (front) at y = 32.5; inner_cut.side(cavity_left) looks +X (right) at x = -52.5; standoffs.bottom looks -Z (down) at z = 0; standoffs.top looks +Z (up) at z = 6; standoffs.bottom looks -Z (down) at z = 0; standoffs.top looks +Z (up) at z = 6; standoffs.bottom looks -Z (down) at z = 0; standoffs.top looks +Z (up) at z = 6 and 2 more\n    round, diameter 16 mm along Z: (-47, -27, 16) (47, -27, 16) (-47, 27, 16) (47, 27, 16)\n    round, diameter 11 mm along Z: (47, -27, 16) (47, 27, 16) (-47, 27, 16) (-47, -27, 16)\n    round, diameter 8 mm along Z: (45, 25, 3) (-45, 25, 3) (-45, -25, 3) (45, -25, 3)\n\nWHERE THINGS ARE (seen from the front)\n- inner_cut, cut away: x -52.5 to 52.5, y -32.5 to 32.5, z 0 to 32: centred left to right; centred front to back\n- standoffs, added: x -48.99 to 49, y -29 to 29, z 0 to 6: centred left to right; centred front to back\n\nPRINTING\n- CHECK: solid: 'outer' is 5 separate pieces: parts of it do not touch\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 1046 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nTHE PROGRAM NOW\nmodel(\"Electronics enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\n\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam standoff_hole_d = 3 mm\nparam standoff_hole_depth = 5 mm\n\nparam slot_w = 14 mm\nparam slot_h = 7 mm\nparam slot_z = 16 mm\n\nparam vent_len = 30 mm\nparam vent_w = 3 mm\nparam vent_spacing = 7 mm\nparam vent_count = 5\n\n# Outer box with rounded corners\nouter_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nouter = extrude(outer_sketch, distance: height)\n\n# Inner cavity (open top)\ninner_sketch = sketch(on: outer.top) {\n  cavity = rect(center: (0, 0), size: (length - 2 * wall, width - 2 * wall), corner_radius: corner_r - wall)\n}\ninner_cut = extrude(inner_sketch, distance: height, cut: outer)\n\n# Standoffs on the inner floor\nstandoff_sketch = sketch(on: XY) {\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: outer)\n\n# Holes in standoffs (blind, from top)\nstandoff_hole_sketch = sketch(on: standoffs.top) {\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, flip: true, cut: outer)\n\n# Holes in standoffs (blind, from top)\n# Cable slot in front wall (lowest y face)\ncable_slot_sketch = sketch(on: outer.front) {\n  slot = slot(center: (0, slot_z), size: (slot_w, slot_h))\n}\ncable_slot = extrude(cable_slot_sketch, distance: wall, cut: outer)\n\n# Ventilation slots in the floor\nvent_sketch = sketch(on: XY) {\n  vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (1, vent_count), spacing: (0, vent_spacing))\n}\nvent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\n\nThe whole part is 110 wide (X), 70 deep (Y) and 32 high (Z). Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "CUT_MISSES_BODY"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 875023,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"standoff_hole_sketch = sketch(on: standoffs.top) {\",\n   \"replace\": \"standoff_hole_sketch = sketch(on: XY) {\"\n  },\n  {\n   \"find\": \"standoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, flip: true, cut: outer)\",\n   \"replace\": \"standoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: outer)\"\n  }\n ]\n}",
+     "ok": false,
+     "answer": "Build 10 of 14. NOT BUILT: 1 error.\n\nerror CUT_MISSES_BODY at line 60, column 1: step 'vent_cuts' did not build: The cut \"Vent cuts\" removes nothing: the body has no material there. Its shape is at x -15 to 15, y -15.5 to 15.5, z 0 to 2.5. If the hole or gap is there already, as it is when the outline was drawn with it, this step is not needed: remove it. Otherwise move the sketch.\n60 | vent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nBODIES (so far, without the steps that failed)\n- outer \"Outer\": 110 x 70 x 32 mm (x -55 to 55, y -35 to 35, z 0 to 32), volume 27.92 cm3 (11% of its box), 5 solids, 42 faces\n    flat faces: outer.side(outline_bottom) looks -Y (front) at y = -35; outer.bottom looks -Z (down) at z = 0; outer.top looks +Z (up) at z = 32; cable_slot.side(slot_3) looks -Z (down) at z = 19.5; cable_slot.side(slot_1) looks +Z (up) at z = 12.5; outer.side(outline_left) looks -X (left) at x = -55; outer.side(outline_right) looks +X (right) at x = 55; outer.side(outline_top) looks +Y (back) at y = 35; inner_cut.side(cavity_bottom) looks +Y (back) at y = -32.5; inner_cut.side(cavity_right) looks -X (left) at x = 52.5; inner_cut.side(cavity_top) looks -Y (front) at y = 32.5; inner_cut.side(cavity_left) looks +X (right) at x = -52.5; standoffs.bottom looks -Z (down) at z = 0; standoffs.top looks +Z (up) at z = 6; standoff_holes.top looks -Z (down) at z = 5; standoffs.bottom looks -Z (down) at z = 0 and 8 more\n    round, diameter 16 mm along Z: (-47, -27, 16) (47, -27, 16) (-47, 27, 16) (47, 27, 16)\n    round, diameter 7 mm along Y: (-3.5, -33.75, 16) (3.5, -33.75, 16)\n    round, diameter 11 mm along Z: (47, -27, 16) (47, 27, 16) (-47, 27, 16) (-47, -27, 16)\n    round, diameter 8 mm along Z: (45, 25, 3) (-45, 25, 3) (-45, -25, 3) (45, -25, 3)\n    round, diameter 3 mm along Z: (45, 25, 2.5) (-45, 25, 2.5) (-45, -25, 2.5) (45, -25, 2.5)\n\nWHERE THINGS ARE (seen from the front)\n- inner_cut, cut away: x -52.5 to 52.5, y -32.5 to 32.5, z 0 to 32: centred left to right; centred front to back\n- standoffs, added: x -48.99 to 49, y -29 to 29, z 0 to 6: centred left to right; centred front to back\n- standoff_holes, cut away: x -46.5 to 46.5, y -26.5 to 26.5, z 0 to 5: centred left to right; centred front to back\n- cable_slot, cut away: x -7 to 7, y -35 to -32.5, z 12.5 to 19.5: centred left to right; at the front edge and 67.5 mm from the back edge\n\nPRINTING\n- CHECK: solid: 'outer' is 5 separate pieces: parts of it do not touch\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 1018 mm2 lies flat on the bed\n- CHECK: overhangs: 58 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, -33.8, 19.5)\n\nTHE PROGRAM NOW\nmodel(\"Electronics enclosure lower half\")\n\nparam length = 110 mm\nparam width = 70 mm\nparam height = 32 mm\nparam wall = 2.5 mm\nparam board_x = 90 mm\nparam board_y = 50 mm\n\nparam corner_r = 8 mm\nparam standoff_d = 8 mm\nparam standoff_h = 6 mm\nparam standoff_hole_d = 3 mm\nparam standoff_hole_depth = 5 mm\n\nparam slot_w = 14 mm\nparam slot_h = 7 mm\nparam slot_z = 16 mm\n\nparam vent_len = 30 mm\nparam vent_w = 3 mm\nparam vent_spacing = 7 mm\nparam vent_count = 5\n\n# Outer box with rounded corners\nouter_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: corner_r)\n}\nouter = extrude(outer_sketch, distance: height)\n\n# Inner cavity (open top)\ninner_sketch = sketch(on: outer.top) {\n  cavity = rect(center: (0, 0), size: (length - 2 * wall, width - 2 * wall), corner_radius: corner_r - wall)\n}\ninner_cut = extrude(inner_sketch, distance: height, cut: outer)\n\n# Standoffs on the inner floor\nstandoff_sketch = sketch(on: XY) {\n  standoffs = grid(circle(diameter: standoff_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoffs = extrude(standoff_sketch, distance: standoff_h, join: outer)\n\n# Holes in standoffs (blind, from top)\nstandoff_hole_sketch = sketch(on: XY) {\n  holes = grid(circle(diameter: standoff_hole_d), center: (0, 0), count: (2, 2), spacing: (board_x, board_y))\n}\nstandoff_holes = extrude(standoff_hole_sketch, distance: standoff_hole_depth, cut: outer)\n\n# Holes in standoffs (blind, from top)\n# Cable slot in front wall (lowest y face)\ncable_slot_sketch = sketch(on: outer.front) {\n  slot = slot(center: (0, slot_z), size: (slot_w, slot_h))\n}\ncable_slot = extrude(cable_slot_sketch, distance: wall, cut: outer)\n\n# Ventilation slots in the floor\nvent_sketch = sketch(on: XY) {\n  vents = grid(slot(size: (vent_len, vent_w)), center: (0, 0), count: (1, vent_count), spacing: (0, vent_spacing))\n}\nvent_cuts = extrude(vent_sketch, distance: wall, cut: outer)\n\nThe whole part is 110 wide (X), 70 deep (Y) and 32 high (Z). Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "CUT_MISSES_BODY"
+     ]
+    }
+   ],
+   "picture": "text-3-enclosure.png"
+  }
+ ]
+}

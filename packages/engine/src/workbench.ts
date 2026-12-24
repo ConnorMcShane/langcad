@@ -103,6 +103,8 @@ export class CadWorkbench {
   private repeats = 0;
   private unready: { source: string; failed: string[] } | null = null;
   private misses = 0;
+  /** Builds in a row that were an older version again. */
+  private circles = 0;
   private stop: string | null = null;
   private lastRefused = false;
   /** The last program was the good one again: nothing was built, and nothing was refused either. */
@@ -155,7 +157,7 @@ export class CadWorkbench {
 
   /** How often the model has just made a mistake it made before. Above 0 it needs another idea, not the likeliest one again. */
   get sameMistakes(): number {
-    return Math.max(this.repeats, this.misses);
+    return Math.max(this.repeats, this.misses, this.circles);
   }
 
   /** The newest version that compiled and made a body, though some steps failed. Null when a version built completely. */
@@ -291,8 +293,10 @@ export class CadWorkbench {
     if (errors === '') this.seenErrors.clear();
     this.repeats = errors === '' ? 0 : (this.seenErrors.get(errors) ?? 0);
     if (errors !== '') this.seenErrors.set(errors, this.repeats + 1);
-    const twin = this.seenPrograms.get(source.trim());
-    this.seenPrograms.set(source.trim(), this.builds);
+    const twin = this.seenPrograms.get(code(source));
+    this.seenPrograms.set(code(source), this.builds);
+    this.circles = errors === '' && twin !== undefined ? this.circles + 1 : 0;
+    const split = built.report.ok ? await this.whatSplit(source, built) : '';
     let end = '';
     if (this.repeats + 1 >= STUCK_AFTER) {
       this.stop = 'the same errors came back several times';
@@ -302,9 +306,27 @@ export class CadWorkbench {
       this.stop = 'it used all its builds';
       end = '\n\nThis was the last build of this task. Tell the user what works and what is still open.';
     } else if (!built.report.ok) end = `\n\n${wholeSize(built.report.bodies)}${offGround(built.report.bodies)}Correct these lines with edit_model. Leave the rest of the program as it is.`;
+    else if (twin !== undefined) end = `\n\nThis is exactly the program of build ${twin} again, so nothing got better. ${split}Read the sizes above anew. Write the whole program again with write_model, with another way to make the step that is wrong; or finish, if nothing differs from the request.`;
+    else if (split !== '') end = `\n\n${split}`;
     else if (built.report.diagnostics.length > 0) end = '\n\nIt built, with warnings. Settle them first, then compare the part with every point of the request.';
     else end = `\n\n${wholeSize(built.report.bodies)}${offGround(built.report.bodies)}Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.`;
     return { ok: built.report.ok, content: [text(`Build ${this.builds}${Number.isFinite(limit) ? ` of ${limit}` : ''}. ${formatReport(source, built.report)}${show ? `\n\nTHE PROGRAM NOW\n${source.trimEnd()}` : ''}${end}`), ...(await this.picture(built, images))] };
+  }
+
+  /** Which step made one body fall into pieces, or nothing. A cut that goes right through is the usual cause, and hard to see in numbers. */
+  private async whatSplit(source: string, built: Built): Promise<string> {
+    const body = built.report.bodies.find((b) => b.visible && (b.solids ?? 1) > 1);
+    if (!body) return '';
+    const { statements } = parseProgram(source);
+    const inPieces = async (count: number): Promise<boolean> => ((await this.options.build(source.slice(0, statements[count - 1]!.span.end))).report.bodies.find((b) => b.id === body.id)?.solids ?? 1) > 1;
+    let [whole, pieces] = [0, statements.length];
+    while (pieces - whole > 1) {
+      const middle = (whole + pieces) >> 1;
+      if (await inPieces(middle)) pieces = middle;
+      else whole = middle;
+    }
+    const step = statements[pieces - 1]?.name?.name;
+    return `'${body.id}' is in ${body.solids} separate pieces that do not touch${step ? `, since the step '${step}'. A cut there goes right through the body, or a joined shape does not reach it. Make that step smaller, or put it in another place` : ''}. A part must be one piece, unless the request says otherwise. `;
   }
 
   private async picture(built: Built, images: boolean, options: RenderOptions = {}): Promise<ToolResultPart[]> {
@@ -392,10 +414,11 @@ function unfence(program: string): string {
 export function designInstructions(options: { readonly brief?: boolean } = {}): string {
   return `You design and change parametric CAD parts for the user, by writing programs in the CAD language below. Use the tools: write_model for a new part, read_model and then edit_model for an existing one. Every write is built and measured at once.
 
-- Decide the shape first, in your head: the overall box, which plane the main outline is on, and its corner points. Then write the program once, without weighing alternatives in it.
+- Decide the shape first, in your head: the overall box, the plane of the main outline, and its corner points. Then write the program once.
 - When the part needs something that a recipe shows, such as a thread, gear teeth, a bent tube, a clip or a standing wall, read that recipe first.
 - Build before you answer. Never say a part is made or changed unless the last build had no errors.
 - When a picture or drawing comes with the request, read every dimension on it first, and compare the built part with it view by view. The pictures of your part name its flat faces, in capitals.
+- Model only the part that was asked for, never the thing it holds.
 - When a size is missing, choose a sensible one, make it a param, and say so. Ask only when a wrong guess would make the part useless.
 - For a question that needs no change, answer it, with read_model when it is about the current part.
 - The app gives your last good program to the user as one change they can undo. End with a few plain sentences: what the part is, its main params, and what you could not confirm. Do not repeat the program.
