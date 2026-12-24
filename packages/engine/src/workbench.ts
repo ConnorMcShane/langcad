@@ -101,6 +101,8 @@ export class CadWorkbench {
   private readonly seenErrors = new Map<string, number>();
   /** Every program that was built, with the number of its build. */
   private readonly seenPrograms = new Map<string, number>();
+  /** What was wrong with each program that was built: its first finding, or nothing. */
+  private readonly findings = new Map<string, string>();
   /** The pictures asked for since the last build. */
   private readonly pictures = new Set<string>();
   private repeats = 0;
@@ -284,6 +286,14 @@ export class CadWorkbench {
 
   /** `show` repeats the program in the answer: after an edit its whole text is nowhere else in the conversation. */
   private async build(written: string, images: boolean, show = false): Promise<ToolAnswer> {
+    // From a clean part back to a version that had a finding: a small model does this, and hands over the worse of the two.
+    const back = this.findings.get(code(nameRepeats(written).source));
+    if (back !== undefined && this.built?.report.ok && this.built.report.diagnostics.length === 0) {
+      this.misses++;
+      this.repeated = true;
+      if (this.misses >= STUCK_AFTER) this.stop = 'it went back to an earlier version again and again';
+      return refuse(`This goes back to build ${this.seenPrograms.get(code(nameRepeats(written).source))}, which had this finding: ${back}. The part as it is now has none, so it was kept and nothing was changed. If it meets the request, finish with a short answer. If something else differs, change only that.\n\nThe program now:\n${this.source.trimEnd()}`);
+    }
     const limit = this.options.maxBuilds ?? MAX_BUILDS;
     if (this.builds >= limit) return refuse(`This task has used its ${limit} builds. Stop, and tell the user what works and what is still open.`);
     this.builds++;
@@ -308,6 +318,8 @@ export class CadWorkbench {
     if (errors !== '') this.seenErrors.set(errors, this.repeats + 1);
     const twin = this.seenPrograms.get(code(source));
     this.seenPrograms.set(code(source), this.builds);
+    const finding = built.report.diagnostics[0];
+    if (finding) this.findings.set(code(source), `${finding.code}, ${finding.message}`);
     this.circles = errors === '' && twin !== undefined ? this.circles + 1 : 0;
     const split = built.report.ok ? await this.whatSplit(source, built) : '';
     let end = '';
