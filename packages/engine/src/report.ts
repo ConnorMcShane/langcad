@@ -273,6 +273,24 @@ const DOES: Readonly<Record<string, string>> = { join: 'added', cut: 'cut away',
 /** Two lengths closer than this are the same place for a reader. */
 const SAME = 0.02;
 
+/** What a cut that goes all the way through goes through, when there is air between: the flange, and also the pipe above it. */
+function wallsOf(f: ModelDocument['features'][number], result: RegenResult, faces: readonly (readonly [number, number][])[]): string {
+  const through = f.kind === 'hole' ? f.depth.kind === 'through' : f.kind === 'extrude' && f.operation === 'cut' && f.extent.kind === 'throughAll';
+  if (!through) return '';
+  const sketchId = f.kind === 'hole' ? f.sketchId : f.kind === 'extrude' ? f.profiles[0]?.sketchId : undefined;
+  const normal = sketchId === undefined ? undefined : result.sketches.get(sketchId)?.frame.normal;
+  const k = normal?.findIndex((x) => Math.abs(x) > 1 - 1e-6) ?? -1;
+  if (k < 0) return '';
+  const walls: [number, number][] = [];
+  for (const [from, to] of faces.map((s) => s[k]!).sort((a, b) => a[0] - b[0])) {
+    const last = walls.at(-1);
+    if (last && from < last[1] + 1) last[1] = Math.max(last[1], to);
+    else walls.push([from, to]);
+  }
+  if (walls.length < 2) return '';
+  return `. GOES THROUGH ${walls.length} WALLS with air between them: ${walls.slice(0, 4).map(([a, b]) => `${'xyz'[k]} ${n(a, 1)} to ${n(b, 1)}`).join(', ')}. If only one was meant, give a ${f.kind === 'hole' ? 'depth' : 'distance'} instead of through`;
+}
+
 /**
  * Where a step's faces lie in the finished part, in words. A list of coordinates alone is read over: a wall that should stand at the
  * back edge and stands in the middle must say so.
@@ -284,16 +302,20 @@ function placesOf(doc: ModelDocument, result: RegenResult, meshes: ReadonlyMap<s
     if (!body) continue;
     const owner = new Map(body.tracked.items.flatMap((i) => (i.kind === 'face' ? [[i.index, i.createdBy] as const] : [])));
     const boxes = new Map<string, { min: number[]; max: number[] }>();
+    const spans = new Map<string, [number, number][][]>();
     for (const f of mesh.faces) {
       const by = owner.get(f.index);
       if (by === undefined) continue;
       const box = boxes.get(by) ?? { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+      const own = [0, 1, 2].map((): [number, number] => [Infinity, -Infinity]);
       for (let i = 0; i < f.positions.length; i++) {
         const k = i % 3;
+        own[k] = [Math.min(own[k]![0], f.positions[i]!), Math.max(own[k]![1], f.positions[i]!)];
         box.min[k] = Math.min(box.min[k]!, f.positions[i]!);
         box.max[k] = Math.max(box.max[k]!, f.positions[i]!);
       }
       boxes.set(by, box);
+      spans.set(by, [...(spans.get(by) ?? []), own]);
     }
     for (const f of doc.features) {
       const copied = /pattern|mirror/i.test(f.kind);
@@ -313,7 +335,7 @@ function placesOf(doc: ModelDocument, result: RegenResult, meshes: ReadonlyMap<s
         return `${edge(a, low)} and ${edge(b, high)}`;
       };
       const range = (['x', 'y', 'z'] as const).map((w, k) => `${w} ${n(box.min[k]!)} to ${n(box.max[k]!)}`).join(', ');
-      out.push({ id: f.id, what, text: `${range}: ${along(0, 'left', 'right', 'centred left to right')}; ${along(1, 'front', 'back', 'centred front to back')}` });
+      out.push({ id: f.id, what, text: `${range}: ${along(0, 'left', 'right', 'centred left to right')}; ${along(1, 'front', 'back', 'centred front to back')}${wallsOf(f, result, spans.get(f.id) ?? [])}` });
     }
   }
   return out;

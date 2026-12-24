@@ -756,6 +756,18 @@ describe('a sketch with every place stated', () => {
     expect(withoutPinnedCircles({ entities, constraints: constraints.slice(1) })).toBeNull();
   });
 
+  it('says when a through hole goes on into another wall, and not when it goes through one', async () => {
+    const shelf = `model("Shelf")
+side = sketch(on: XZ) { o = path((0, 0), (40, 0), (40, 5), (5, 5), (5, 35), (40, 35), (40, 40), (0, 40)) }
+shelf = extrude(side, distance: 30 mm, symmetric: true)
+step = plane(XY, offset: 40)
+spot = sketch(on: step) { p = point((25, 0)) }
+`;
+    const text = async (hole: string): Promise<string> => (await buildProgram(engine, `${shelf}h = hole(spot, diameter: 5 mm, ${hole}, body: shelf)\n`)).report.places.find((p) => p.id === 'h')!.text;
+    expect(await text('through: true')).toContain('GOES THROUGH 2 WALLS with air between them: z 0 to 5, z 35 to 40. If only one was meant, give a depth instead of through');
+    expect(await text('depth: 6 mm')).not.toContain('WALLS');
+  });
+
   it('a plate with 400 holes builds, with a rectangle that is solved', async () => {
     const { report } = await buildProgram(engine, 'model("Sieve")\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (420, 420))\n  h = grid(circle(diameter: 6), center: (0, 0), count: (20, 20), spacing: (20, 20))\n}\nb = extrude(s, distance: 5)\n');
     expect(report.diagnostics).toEqual([]);
