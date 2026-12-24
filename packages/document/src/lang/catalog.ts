@@ -3,7 +3,7 @@
 // So what a model is told and what the compiler accepts cannot differ.
 
 import { isoMetricHole } from '../data/iso-metric-holes';
-import { BALL_BEARINGS, METRIC_SETS } from '../data/standard-parts';
+import { BALL_BEARINGS, METRIC_SETS, MOTORS } from '../data/standard-parts';
 
 export interface ArgSpec {
   readonly name: string;
@@ -179,6 +179,7 @@ export const OPS: readonly OpSpec[] = [
   { name: 'nut', group: 'standard', doc: 'A hex nut.', args: [a('size', '"M5"', 'as for a screw', '!p'), AT, FACING, TURN], example: 'bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)' },
   { name: 'washer', group: 'standard', doc: 'A flat washer.', args: [a('size', '"M5"', 'as for a screw', '!p'), AT, FACING] },
   { name: 'bearing', group: 'standard', doc: 'A ball bearing.', args: [a('size', '"608"', Object.entries(BALL_BEARINGS).map(([k, b]) => `${k} (${b.bore} x ${b.outside} x ${b.width})`).join(', '), '!p'), AT, FACING], example: 'wheel_bearing = bearing("608", at: (0, 0, 3))' },
+  { name: 'motor', group: 'standard', doc: `A motor with its shaft and its screw holes. In mm, seen from the shaft: ${Object.entries(MOTORS).map(([k, m]) => `${k}: ${m.room}`).join('; ')}. A part on its shaft gets hinge(part, on: motor).`, args: [a('size', '"NEMA17"', Object.keys(MOTORS).join(', '), '!p'), a('at', '(x, y, z) or a list', 'where the middle of the shaft leaves the mounting face', '!'), a('facing', '-Z', 'the way the shaft points: X, -X, Y, -Y, Z or -Z (default Z). The body goes the other way'), a('length', 'length', `of the body, for NEMA17 (default ${MOTORS.NEMA17!.length} mm) and NEMA23 (${MOTORS.NEMA23!.length} mm)`), a('turn', 'angle', 'turns it about its shaft')], example: 'drive = motor("NEMA17", at: (0, 0, 0))' },
   { name: 'hinge', group: 'joint', doc: 'The body turns about an axis. It is drawn in its place at 0 deg. The build turns it all the way and says what it runs into.', args: [a('body', 'body', 'the part that turns', '!p'), a('on', 'body', 'the part that holds it; without it, it is held by the ground'), a('axis', 'X | Y | Z | round face | edge | sketch.line', 'what it turns about. Positive angles go anticlockwise when the axis points at you', '!'), a('at', '(x, y, z)', 'a place on the axis, with axis X, Y or Z'), a('from', 'angle', 'how far it goes back (default 0 deg)'), a('to', 'angle', 'how far it opens (default 360 deg: all the way round)')], example: 'lid_hinge = hinge(lid, on: base, axis: X, at: (0, 30, 20), to: 110 deg)' },
   { name: 'slider', group: 'joint', doc: 'The body slides along a line. It is drawn in its place at 0.', args: [a('body', 'body', 'the part that slides', '!p'), a('on', 'body', 'the part that holds it'), a('along', 'X | -X | Y | -Y | Z | -Z | edge | sketch.line', 'the direction', '!'), a('from', 'length', 'how far it goes back (default 0)'), a('to', 'length', 'how far it goes', '!')], example: 'drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)' },
   { name: 'gears', group: 'joint', doc: 'Two gears that drive each other, each about its own middle, or a gear and the rack it slides. Both are extrudes of a sketch with a gear or a rack, and the ratio follows from the teeth.', args: [a('first', 'body', 'the gear that is turned', '!p'), a('second', 'body', 'the gear or the rack it drives', '!p')], example: 'drive = gears(pinion, wheel)' },

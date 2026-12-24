@@ -1,7 +1,7 @@
-// Builds a screw, nut, washer or ball bearing at its places. Threads are not drawn: a shaft and the hole of a nut have the full
+// Builds a screw, nut, washer, ball bearing or motor at its places. Threads are not drawn: a shaft and the hole of a nut have the full
 // diameter of the thread, which is what other parts have to leave room for.
 import type { ProfileCurve, V2, V3 } from '../../contracts/kernel';
-import { BALL_BEARINGS, METRIC_SETS, standardSizes } from '../../data/standard-parts';
+import { BALL_BEARINGS, METRIC_SETS, MOTORS, standardSizes } from '../../data/standard-parts';
 import { ANGLE, LENGTH } from '../../expr';
 import type { StandardPartFeature } from '../../schema/types';
 import { applyCreation, booleanStep, fail, positive, scalar, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
@@ -25,8 +25,10 @@ export async function evalStandardPart(f: StandardPartFeature, ctx: EvalContext)
   const xDir: V3 = normal[0] !== 0 ? [0, 1, 0] : [1, 0, 0];
   const set = METRIC_SETS[f.size];
   const bearing = f.part === 'bearing' ? BALL_BEARINGS[f.size] : undefined;
-  if (f.part === 'bearing' ? !bearing : !set) throw fail('BAD_SIZE', `there is no ${f.part} '${f.size}' here. There are: ${standardSizes(f.part).join(', ')}.`);
-  const length = f.part === 'screw' ? positive(f.length!, LENGTH, ctx.values, 'length') : 0;
+  const motor = f.part === 'motor' ? MOTORS[f.size] : undefined;
+  if (f.part === 'motor' ? !motor : f.part === 'bearing' ? !bearing : !set) throw fail('BAD_SIZE', `there is no ${f.part} '${f.size}' here. There are: ${standardSizes(f.part).join(', ')}.`);
+  const length = f.length ? positive(f.length, LENGTH, ctx.values, 'length') : (motor?.length ?? 0);
+  if (motor?.length !== undefined && length < 10) throw fail('BAD_SIZE', `a ${motor.label} is at least 10 mm long`);
 
   /** One of them, at a place. */
   const make = async (origin: V3): Promise<Solid> => {
@@ -35,6 +37,34 @@ export async function evalStandardPart(f: StandardPartFeature, ctx: EvalContext)
       solidOf(f.id, await ctx.kernel({ op: 'revolve', frame: { origin, xDir: normal, normal: xDir }, region: { outer: outline(role, points), holes: [] }, axisOrigin: origin, axisDir: normal, angle: 2 * Math.PI }, []), []);
     const six = async (role: string, across: number, from: number, to: number): Promise<Solid> =>
       solidOf(f.id, await ctx.kernel({ op: 'extrude', frame: { origin, xDir, normal }, region: { outer: hexagon(role, across, turn), holes: [] }, from, to }, []), []);
+    if (motor) {
+      const yDir: V3 = [normal[1] * xDir[2] - normal[2] * xDir[1], normal[2] * xDir[0] - normal[0] * xDir[2], normal[0] * xDir[1] - normal[1] * xDir[0]];
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      const turned = ([x, y]: V2): V2 => [x * c - y * s, x * s + y * c];
+      const block = async (role: string, points: readonly V2[], from: number, to: number): Promise<Solid> =>
+        solidOf(f.id, await ctx.kernel({ op: 'extrude', frame: { origin, xDir, normal }, region: { outer: outline(role, points.map(turned)), holes: [] }, from, to }, []), []);
+      const cylinder = async (role: string, across: number, at: V2, from: number, to: number): Promise<Solid> => {
+        const [u, v] = turned(at);
+        const o = origin.map((x, k) => x + u * xDir[k]! + v * yDir[k]!) as unknown as V3;
+        return solidOf(f.id, await ctx.kernel({ op: 'revolve', frame: { origin: o, xDir: normal, normal: xDir }, region: { outer: outline(role, [[from, 0], [from, across / 2], [to, across / 2], [to, 0]]), holes: [] }, axisOrigin: o, axisDir: normal, angle: 2 * Math.PI }, []), []);
+      };
+      let body: Solid | undefined;
+      const add = async (x: Solid): Promise<void> => { body = body ? await booleanStep(ctx, f.id, 'fuse', body, x) : x; };
+      for (const [i, p] of motor.solids.entries()) {
+        const from = p.from === 'back' ? -length : p.from;
+        const [x, y] = p.at ?? [0, 0];
+        if ('round' in p) await add(await cylinder(`part${i}_`, p.round, [x, y], from, p.to));
+        else {
+          const [a, b, k] = [p.box[0] / 2, p.box[1] / 2, p.corner ?? 0];
+          const corners: V2[] = k > 0 ? [[a, b - k], [a - k, b], [k - a, b], [-a, b - k], [-a, k - b], [k - a, -b], [a - k, -b], [a, k - b]] : [[a, b], [-a, b], [-a, -b], [a, -b]];
+          await add(await block(`part${i}_`, corners.map(([u, v]): V2 => [u + x, v + y]), from, p.to));
+        }
+      }
+      await add(await cylinder('shaft', motor.shaft.across, [0, 0], -1, motor.shaft.high));
+      // A hole without a depth goes through the flange, which is thinner than this on every motor here.
+      for (const [i, at] of motor.holes.at.entries()) body = await booleanStep(ctx, f.id, 'cut', body!, await cylinder(`hole${i}_`, motor.holes.across, at, -(motor.holes.deep ?? 6), 6));
+      return body!;
+    }
     if (bearing) {
       const [a, b, w] = [bearing.bore / 2, bearing.outside / 2, bearing.width];
       const ring = (b - a) / 4;

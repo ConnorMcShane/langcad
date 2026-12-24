@@ -1,7 +1,7 @@
 // Screws, nuts, washers and bearings on the real kernel: their sizes, their places, the parts list, and how the checks treat them.
-import { BALL_BEARINGS, METRIC_SETS } from '@cad/document';
+import { BALL_BEARINGS, METRIC_SETS, MOTORS } from '@cad/document';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildProgram, formatReport, type Built } from '../src/index';
+import { buildProgram, formatReport, RECIPES, type Built } from '../src/index';
 import { createHeadlessEngine, type HeadlessEngine } from '../src/headless';
 
 let engine: HeadlessEngine;
@@ -81,5 +81,34 @@ ${more}`;
     expect(codes(tapped)).toEqual([]);
     const solid = await buildProgram(engine, plates('low_holes = hole(spots, diameter: 5.5 mm, through: true, body: low)'));
     expect(solid.report.diagnostics).toMatchObject([{ code: 'PARTS_OVERLAP', hint: expect.stringContaining('cut one of 5.5 mm') }]);
+  });
+
+  it('every motor is one solid of its size, and turns with turn:', async () => {
+    const b = await buildProgram(engine, `model("A")\n${Object.keys(MOTORS).map((k, i) => `m${i} = motor("${k}", at: (${i * 100}, 0, 0))`).join('\n')}\nlong = motor("NEMA17", length: 48 mm, at: (0, 100, 0), facing: X)\nturned = motor("SG90", at: (100, 100, 0), turn: 90 deg)\n`);
+    expect(codes(b)).toEqual([]);
+    expect(b.report.bodies.every((x) => x.solids === 1)).toBe(true);
+    expect(box(b, 'm0')).toEqual([[-21.15, -21.15, -38], [21.15, 21.15, 24]]);
+    expect(box(b, 'm1')).toEqual([[71.8, -28.2, -56], [128.2, 28.2, 21]]);
+    expect(box(b, 'm2')).toEqual([[179, -25, -19], [221, 6, 10]]);
+    expect(box(b, 'm3')).toEqual([[289.5, -6.2, -15.6], [321.5, 6.2, 11.1]]);
+    expect(box(b, 'long')).toEqual([[-48, 78.85, -21.15], [24, 121.15, 21.15]]);
+    expect(box(b, 'turned')).toEqual([[93.8, 89.5, -15.6], [106.2, 121.5, 11.1]]);
+  });
+
+  it('a motor on its plate: it fits, its wheel turns, and what is forgotten is said', async () => {
+    const good = RECIPES.find((r) => r.name === 'motor-mount')!.program;
+    const b = await buildProgram(engine, good);
+    expect(codes(b)).toEqual([]);
+    expect(b.report.fit.some((s) => s.stuck)).toBe(false);
+    // The report leaves out the faces of what is bought.
+    expect(formatReport(good, b.report)).toContain('plate.top looks');
+    expect(formatReport(good, b.report)).not.toContain('bolts.side(');
+    expect(b.report.parts.map((p) => `${p.get} ${p.count} ${p.name}`)).toContain('buy 1 NEMA 17 stepper motor, 38 mm long');
+    const mute = await buildProgram(engine, good.replace(/\nturn = .*/, ''));
+    expect(mute.report.diagnostics).toMatchObject([{ code: 'NO_JOINT', hint: expect.stringContaining('wheel_turn = hinge(wheel, on: drive, axis: Z') }]);
+    const long = await buildProgram(engine, good.replace('plate_t + 4 mm,', 'plate_t + 10 mm,'));
+    expect(long.report.diagnostics).toMatchObject([{ code: 'PARTS_OVERLAP', hint: expect.stringContaining('4.5 mm deep') }]);
+    const shut = await buildProgram(engine, good.replace('22 mm + sliding', '8 mm'));
+    expect(shut.report.diagnostics).toMatchObject([{ code: 'PARTS_OVERLAP', hint: expect.stringContaining('pilot 22 x 2') }]);
   });
 });

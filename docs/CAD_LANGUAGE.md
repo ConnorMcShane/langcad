@@ -1,13 +1,11 @@
 # The CAD language
 
-You design solid parts by writing a program, built from top to bottom.
-
-A compiler and a geometry kernel check the program. You get errors with their line, then sizes, volumes, hole positions and pictures.
+You design solid parts by writing a program, built from top to bottom. The build gives errors with their line, then sizes, hole positions and pictures.
 
 ## Rules
 
 - One step per line: `name = step(value, setting: value)`. Later steps use the name, and a name is used once. Lines inside brackets may wrap.
-- Give every step and shape a name that says what it is: `mounting_holes`, not `s4`.
+- Give steps and shapes names that say what they are: `mounting_holes`, not `s4`.
 - Lengths are millimetres, angles are degrees. `12`, `12 mm` and `width / 2 - 3 mm` are all lengths. Do not add a bare number to a length: `width - 3 mm`, not `width - 3`.
 - Put every size that matters in a `param` at the top, and write other sizes from them.
 - `#` starts a comment.
@@ -15,7 +13,7 @@ A compiler and a geometry kernel check the program. You get errors with their li
 
 ## Planes and directions
 
-- `XY` is the ground: x right, y back, normal +Z (up). `XZ` is the front: x right, y up, normal -Y (towards you). `YZ` is the side: x runs along +Y, y up, normal +X. All three pass through the origin: they cut through the middle of a part that is centered there.
+- `XY` is the ground: x right, y back, normal +Z (up). `XZ` is the front: x right, y up, normal -Y (towards you). `YZ` is the side: x runs along +Y, y up, normal +X. All three cut through the middle of a part that is centered at the origin.
 - Draw an outline on the plane where you see its full shape; the `distance` of the extrude is then the thickness. Flat on the ground: XY. A plate that is thin from front to back: XZ. A plate that is thin from left to right: YZ.
 - `extrude` goes along the normal of the sketch plane. `flip: true` turns it round. Away from the middle, make a plane first: `right_side = plane(YZ, offset: gap / 2)`, then `sketch(on: right_side)`.
 - `on: plate.top` puts a sketch on a face. Its origin is the model's origin dropped onto that face, not the middle of the face. On a front, back, left or right wall, seen from outside the part, x runs to the right and y is the height above the ground: a rect of height h that stands on the ground has its center at y = h / 2. A cut from a sketch on a face goes into the body without flip.
@@ -62,13 +60,13 @@ Where parts go into each other, add a fit to the size of the hole: `diameter: ro
 ```
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
 drawer_slide = slider(drawer, on: cabinet, along: -Y, to: 80 mm)
-drive = gears(pinion, wheel)   # drawn with gear(...); or a gear and a rack(...)
+drive = gears(pinion, wheel)  # drawn with gear(...); or a gear and a rack(...)
 knob_fit = attach(knob, to: shaft)
 ```
 
 A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: the pin, the bore and the rail are steps of their own. Do not turn the parts for printing. The build moves every joint and says which parts run into each other: fix those.
 
-## Screws, nuts and bearings
+## Screws, nuts, bearings and motors
 
 `at` is a place on the face the part sits on, `facing` the way it stands out of it. The shaft of a screw goes the other way.
 
@@ -76,9 +74,10 @@ A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: 
 bolts = screw("M5", length: 20 mm, at: [(-15, 0, 12), (15, 0, 12)])
 bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)
 wheel_bearing = bearing("608", at: (0, 0, 3))
+drive = motor("NEMA17", at: (0, 0, 0))  # at: where its shaft comes out
 ```
 
-They make no holes: cut the hole, and a `polygon` pocket for a nut, `sliding` wider. A screw is as long as all it passes through, plus its nut. The reference of `screw` has the sizes.
+They make no holes: cut the hole, and a `polygon` pocket for a nut, `sliding` wider. A screw is as long as all it passes through, plus its nut. The references of `screw` and `motor` have sizes.
 
 ## Holes
 
@@ -94,7 +93,7 @@ channel_outline = sketch(on: YZ) {
   outline = path((0, 0), (depth, 0), (depth, height), (depth - t, height), (depth - t, t), (t, t), (t, height), (0, height))
 }
 channel = extrude(channel_outline, distance: length)
-floor_spots = sketch(on: channel.side(outline_5)) {   # the floor inside
+floor_spots = sketch(on: channel.side(outline_5)) {  # the floor inside
   a = point((length / 4, depth / 2))
   b = point((3 * length / 4, depth / 2))
 }
@@ -105,16 +104,14 @@ corner = fillet(edge(channel.side(outline_5), channel.side(outline_6)), radius: 
 ## Choosing edges and faces
 
 ```
-edges(plate, parallel: Z)                 # upright edges of the whole body
-edges(plate.top)                          # all edges of one face
-edges(boss)                               # edges of what the step boss made
+edges(plate, parallel: Z)  # upright edges of the whole body
+edges(plate.top)  # all edges of one face
+edges(boss)  # edges of what the step boss made
 edges(plate, parallel: X, near: (0, width / 2, t))  # the one edge nearest to a place
 edge(plate.top, plate.side(outline_right))  # one edge: where two faces meet
-faces(plate, normal: +Z, furthest: +Z)    # the highest flat face
+faces(plate, normal: +Z, furthest: +Z)  # the highest flat face
 rim = edge(post.top, post.side(outline))  # a name for an edge or a face, to use later: fillet(rim, radius: 1 mm)
 ```
-
-If a fillet fails, make its radius smaller or choose fewer edges.
 
 ## How to work
 
@@ -579,6 +576,13 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - at: (x, y, z) or a list, required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
   - facing: -Z. the way it stands out of that face: X, -X, Y, -Y, Z or -Z (default Z). The shaft of a screw goes the other way, into the part
   - Example: `wheel_bearing = bearing("608", at: (0, 0, 3))`
+**motor** A motor with its shaft and its screw holes. In mm, seen from the shaft: NEMA17: 42.3 square, 4 holes M3 at (+-15.5, +-15.5) and 4.5 deep, pilot 22 x 2, shaft 5 x 24; NEMA23: 56.4 square, 4 holes of 5 through its flange at (+-23.57, +-23.57), pilot 38.1 x 1.6, shaft 6.35 x 21; 28BYJ-48: body 28 x 19 with its middle at (0, -8), 2 holes of 4.2 at (+-17.5, -8), boss 9 x 1.5, shaft 5 x 10; SG90: it sits on its tabs, its body goes through a hole of 22.8 x 12.4 with its middle at (5.5, 0) and 15.6 deep, 2 screw holes at (19.5, 0) and (-8.5, 0), shaft 4.8, its end 11.1 above. A part on its shaft gets hinge(part, on: motor).
+  - size (no name needed) "NEMA17", required. NEMA17, NEMA23, 28BYJ-48, SG90
+  - at: (x, y, z) or a list, required. where the middle of the shaft leaves the mounting face
+  - facing: -Z. the way the shaft points: X, -X, Y, -Y, Z or -Z (default Z). The body goes the other way
+  - length: length. of the body, for NEMA17 (default 38 mm) and NEMA23 (56 mm)
+  - turn: angle. turns it about its shaft
+  - Example: `drive = motor("NEMA17", at: (0, 0, 0))`
 
 ### Joints between bodies
 

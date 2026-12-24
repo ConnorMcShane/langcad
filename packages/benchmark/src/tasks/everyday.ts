@@ -436,6 +436,97 @@ clamp_fix = attach(lower, to: plate)
   ],
 };
 
+// ---- Turntable ----
+
+/** Where the shaft of the motor is and points, in words of the program that was built. */
+const motorsOf = (p: Part): { readonly id: string; readonly size: string; readonly at: V3 | undefined }[] =>
+  p.built.compiled.document.features.flatMap((f) => {
+    if (f.kind !== 'standardPart' || f.part !== 'motor') return [];
+    const shaft = p.bodies.find((b) => b.id === f.id)?.round.find((r) => Math.abs(r.diameter - 5) < 0.01);
+    return [{ id: f.id, size: f.size, at: shaft?.at[0] as V3 | undefined }];
+  });
+
+const turntable: Task = {
+  id: 'everyday-5-turntable',
+  category: 'everyday',
+  level: 2,
+  title: 'A turntable with a motor',
+  prompt: 'make me a small turntable for taking photos of things, about 120 mm across, turned by a NEMA 17 motor that sits inside the base and is held by its screws. put the motor and the screws in the model too, I will 3D print the rest',
+  reference: `model("Turntable")
+param side = 80 mm
+param wall = 6 mm
+param base_height = 48 mm
+param across = 120 mm
+param apart = 31 mm
+param q = apart / 2
+param under = base_height - wall
+base_sketch = sketch(on: XY) { outline = rect(center: (0, 0), size: (side, side), corner_radius: 10 mm) }
+base = extrude(base_sketch, distance: base_height)
+hollow = shell(base, open: base.bottom, thickness: wall)
+holes_sketch = sketch(on: base.top) {
+  pilot = circle(center: (0, 0), diameter: 22 mm + sliding)
+  screws = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (apart, apart))
+}
+holes = extrude(holes_sketch, distance: wall, cut: base)
+drive = motor("NEMA17", at: (0, 0, under))
+bolts = screw("M3", length: wall + 4 mm, at: [(q, q, base_height), (-q, q, base_height), (-q, -q, base_height), (q, -q, base_height)])
+table_plane = plane(XY, offset: base_height + 7 mm)
+table_sketch = sketch(on: table_plane) { rim = circle(center: (0, 0), diameter: across) }
+table = extrude(table_sketch, distance: 14 mm)
+bore_sketch = sketch(on: table_plane) { bore = circle(center: (0, 0), diameter: 5 mm + tight) }
+table_bore = extrude(bore_sketch, distance: 11.5 mm, cut: table)
+table_turn = hinge(table, on: drive, axis: Z, at: (0, 0, base_height), from: 0 deg, to: 360 deg)
+`,
+  traps: [
+    { what: 'the table does not turn', change: (r) => r.replace(/table_turn = [^\n]*\n/, ''), caughtBy: ['turns'] },
+    { what: 'no motor', change: (r) => r.replace(/drive = [^\n]*\n/, '').replace('on: drive', 'on: base'), caughtBy: ['motor', 'turns'] },
+    { what: 'no screws', change: (r) => r.replace(/bolts = [^\n]*\n/, ''), caughtBy: ['screws'] },
+    { what: 'screws beside the holes of the motor', change: (r) => r.replace('param apart = 31 mm', 'param apart = 28 mm'), caughtBy: ['screws', 'clear'] },
+    { what: 'the motor stands out below', change: (r) => r.replace('base_height = 48 mm', 'base_height = 38 mm'), caughtBy: ['inside'] },
+    { what: 'the shaft is beside the middle', change: (r) => r.replace('axis: Z, at: (0, 0, base_height)', 'axis: Z, at: (8, 0, base_height)'), caughtBy: ['turns'] },
+    { what: 'a small table', change: (r) => r.replace('across = 120 mm', 'across = 70 mm'), caughtBy: ['table'] },
+    { what: 'no room for the pilot', change: (r) => r.replace('22 mm + sliding', '10 mm'), caughtBy: ['clear'] },
+  ],
+  checks: [
+    sound(2),
+    about('motor', 'It has a NEMA 17 motor', 'one NEMA17', (_made, p) => {
+      const all = motorsOf(p).map((m) => m.size);
+      return { pass: all.length === 1 && all[0] === 'NEMA17', actual: all.join(', ') || 'no motor' };
+    }, { weight: 3, group: 'structure' }),
+    about('screws', 'Four M3 screws hold the motor', 'one in each of its holes', (_made, p) => {
+      const c = motorsOf(p)[0]?.at;
+      const shafts = p.built.compiled.document.features.flatMap((f) => (f.kind === 'standardPart' && f.part === 'screw' && f.size === 'M3' ? (p.bodies.find((b) => b.id === f.id)?.round ?? []) : [])).filter((r) => Math.abs(r.diameter - 3) < 0.01).flatMap((r) => r.at);
+      const good = c ? shafts.filter((v) => Math.abs(Math.hypot(v[0]! - c[0], v[1]! - c[1]) - 31 / Math.SQRT2) < 0.4).length : 0;
+      return { pass: good === 4, actual: `${good} of 4` };
+    }, { weight: 2, group: 'structure' }),
+    about('table', 'The table is about 120 mm across, and on top', '110 to 130 mm', (made, p) => {
+      const top = [...made].sort((a, b) => b.solid.max[2] - a.solid.max[2])[0];
+      const [x, y] = top ? sizeOf(top.solid) : [0, 0];
+      return { pass: top !== undefined && top.solid.max[2] >= p.solid!.max[2] - 0.05 && [x, y].every((d) => d >= 110 && d <= 130), actual: `${n(x)} x ${n(y)} mm` };
+    }, { group: 'size' }),
+    about('turns', 'The motor turns the table, all the way round', '360 degrees or more, about the shaft', (made, p) => {
+      const c = motorsOf(p)[0]?.at;
+      const top = [...made].sort((a, b) => b.solid.max[2] - a.solid.max[2])[0];
+      const good = p.built.mechanism.drives.some((d) => {
+        const j = p.built.mechanism.joints.find((x) => x.id === d.id);
+        if (!c || !top || !j || j.kind !== 'hinge' || (d.to - d.from) / DEG < 359.9) return false;
+        const { point, dir } = j.line;
+        return Math.abs(dir[2]) > 0.999 && Math.hypot(point[0] - c[0], point[1] - c[1]) < 0.2 && turnOf(at(p, d, d.from + 0.5).get(top.id)) > 0.1;
+      });
+      return { pass: good, actual: good ? 'yes' : 'no' };
+    }, { weight: 4, group: 'structure' }),
+    about('inside', 'The motor is inside the base', 'not below it, and not beside it', (made, p) => {
+      const m = p.bodies.find((b) => b.id === motorsOf(p)[0]?.id);
+      const low = Math.min(...made.map((q) => q.solid.min[2]));
+      const holder = m && made.find((q) => [0, 1].every((k) => q.solid.min[k]! <= m.min[k]! + 0.05 && q.solid.max[k]! >= m.max[k]! - 0.05) && q.solid.min[2] < low + 0.05);
+      const pass = m !== undefined && m.min[2]! >= low - 0.05 && holder !== undefined;
+      return { pass, actual: !m ? 'no motor' : pass ? 'inside' : m.min[2]! < low - 0.05 ? `${n(low - m.min[2]!)} mm below the base` : 'not in the base' };
+    }, { weight: 2, group: 'structure' }),
+    clear(),
+    goesTogether(),
+  ],
+};
+
 // ---- Held out ----
 
 const pencilBox: Task = {
@@ -497,4 +588,4 @@ lid_slide = slider(lid, on: box, along: X, to: 190 mm)
   ],
 };
 
-export const EVERYDAY_TASKS: readonly Task[] = [hingedBox, toyCar, gearbox, phone, pencilBox];
+export const EVERYDAY_TASKS: readonly Task[] = [hingedBox, toyCar, gearbox, phone, turntable, pencilBox];

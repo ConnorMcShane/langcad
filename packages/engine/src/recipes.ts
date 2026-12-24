@@ -232,10 +232,36 @@ bar_sketch = sketch(on: XY) {
 bar = extrude(bar_sketch, distance: thick)
 drive = gears(pinion, bar)`,
   },
+  {
+    name: 'motor-mount',
+    asks: /\b(motors?|servos?|steppers?|nema ?\d*|motori[sz]ed)\b/i,
+    shows: 'A motor under a plate: the hole for its pilot, its four screws, and a wheel that its shaft turns.',
+    program: `model("Motor mount")
+param plate_t = 6 mm
+param apart = 31 mm # NEMA 17
+param q = apart / 2
+plate_sketch = sketch(on: XY) {
+  outline = rect(center: (0, 0), size: (60, 60), corner_radius: 4)
+  pilot = circle(center: (0, 0), diameter: 22 mm + sliding)
+  screws = grid(circle(diameter: 3.4), center: (0, 0), count: (2, 2), spacing: (apart, apart))
+}
+plate = extrude(plate_sketch, distance: plate_t)
+# It hangs under the plate, its shaft up through it.
+drive = motor("NEMA17", at: (0, 0, 0))
+# Its screw holes are 4.5 mm deep.
+bolts = screw("M3", length: plate_t + 4 mm, at: [(q, q, plate_t), (-q, q, plate_t), (-q, -q, plate_t), (q, -q, plate_t)])
+wheel_plane = plane(XY, offset: plate_t + 6 mm)
+wheel_sketch = sketch(on: wheel_plane) {
+  rim = circle(center: (0, 0), diameter: 34)
+  bore = circle(center: (0, 0), diameter: 5 mm + tight)
+}
+wheel = extrude(wheel_sketch, distance: 10 mm)
+turn = hinge(wheel, on: drive, axis: Z, at: (0, 0, plate_t), from: 0 deg, to: 360 deg)`,
+  },
 ];
 
 /** The special things come first: a wheel with teeth is a gear, and a threaded knob needs its thread explained. */
-const FIRST = ['screw-thread', 'gear-and-rack', 'gear-wheel', 'bent-tube', 'square-to-round', 'box-with-lid'];
+const FIRST = ['screw-thread', 'gear-and-rack', 'gear-wheel', 'motor-mount', 'bent-tube', 'square-to-round', 'box-with-lid'];
 
 /**
  * The one recipe that a request asks for in so many words, or none. A small model that may choose for itself reads one that does not

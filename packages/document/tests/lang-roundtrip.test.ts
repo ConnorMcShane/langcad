@@ -75,7 +75,7 @@ drive = gears(a, b)
 });
 
 describe('standard parts', () => {
-  const lines = ['bolts = screw("M5", length: 2 * t, at: [(-15, 0, t), (15, 0, t)])', 'side = screw("M3", length: 8 mm, head: countersunk, at: (0, 0, 0), facing: -X)', 'nuts = nut("M2.5", at: (0, 0, 0), facing: -Z, turn: 30 deg)', 'ring = washer("M8", at: (1 mm, 2 mm, 3 mm))', 'wheel = bearing("608", at: (0, 0, t))'];
+  const lines = ['bolts = screw("M5", length: 2 * t, at: [(-15, 0, t), (15, 0, t)])', 'side = screw("M3", length: 8 mm, head: countersunk, at: (0, 0, 0), facing: -X)', 'nuts = nut("M2.5", at: (0, 0, 0), facing: -Z, turn: 30 deg)', 'ring = washer("M8", at: (1 mm, 2 mm, 3 mm))', 'wheel = bearing("608", at: (0, 0, t))', 'drive = motor("NEMA17", length: 48 mm, at: (0, 0, t), facing: -Y, turn: 45 deg)', 'arm = motor("SG90", at: (0, 0, t))'];
   it('come back the same', () => {
     const c = compileProgram(`model("A")\nparam t = 8 mm\n${lines.join('\n')}\n`);
     expect(c.diagnostics).toEqual([]);
@@ -88,6 +88,9 @@ describe('standard parts', () => {
   it('say what there is when a size, a place or a direction is wrong, and leave the words free as names', () => {
     const code = (l: string): string => compileProgram(`model("A")\n${l}\n`).diagnostics.map((d) => `${d.code} ${d.hint ?? ''}`).join();
     expect(code('a = screw("M7", length: 10, at: (0, 0, 0))')).toContain('BAD_SIZE There are: "M2"');
+    expect(code('a = motor("MG996R", at: (0, 0, 0))')).toContain('BAD_SIZE There are: "NEMA17"');
+    expect(code('a = motor("SG90", length: 30 mm, at: (0, 0, 0))')).toContain('UNKNOWN_SETTING');
+    expect(code('a = motor("NEMA 17", at: (0, 0, 0))')).toBe('');
     expect(code('a = nut("M5", at: (0, 0))')).toContain('EXPECTED_POINT');
     expect(code('a = nut("M5", at: (0, 0, 0), facing: up)')).toContain('BAD_DIRECTION');
     expect(code('a = bearing(608, at: (0, 0, 0))')).toBe('');

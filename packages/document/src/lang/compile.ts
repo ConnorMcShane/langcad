@@ -8,7 +8,7 @@ import { wrapUnknownKind } from '../schema/migrate';
 import { ANGLE, DIMENSIONLESS, ExpressionError, LENGTH, dimEquals, evaluateSource, formatDimension, parameterNameRefusal, referencedNames, type Dimension, type Value as Num } from '../expr';
 import { frameOnFace } from '../regen/face-plane';
 import { ORIGIN_FRAMES, yDirOf } from '../regen/frames';
-import { standardSizes, type ScrewHead, type StandardPartKind } from '../data/standard-parts';
+import { MOTORS, motorNamed, standardSizes, type ScrewHead, type StandardPartKind } from '../data/standard-parts';
 import { createsBody, writesBody } from '../graph/graph';
 import { FACINGS } from '../schema/kinds/standard-part';
 import { edgeKeyFromFaces } from '../provenance/provenance';
@@ -1282,10 +1282,14 @@ export class Compiler {
       case 'screw':
       case 'nut':
       case 'washer':
-      case 'bearing': {
+      case 'bearing':
+      case 'motor': {
         const given = b.need('size');
         // screw(M5, ...) and bearing(608, ...) can only mean one thing.
-        const size = given.t === 'str' ? given.value : given.t === 'ref' || given.t === 'expr' ? this.words(given.span).trim() : '';
+        const said = given.t === 'str' ? given.value : given.t === 'ref' || given.t === 'expr' ? this.words(given.span).trim() : '';
+        const size = (op === 'motor' ? motorNamed(said) : undefined) ?? said;
+        const motorLength = op === 'motor' ? b.get('length') : undefined;
+        if (motorLength && MOTORS[size] && MOTORS[size].length === undefined) this.fail('UNKNOWN_SETTING', `a ${MOTORS[size].label} comes in one length`, motorLength.span, 'Leave length: out.');
         const sizes = standardSizes(op as StandardPartKind);
         if (!sizes.includes(size)) this.fail('BAD_SIZE', `there is no ${op} ${size ? `'${size}'` : 'of that size'}`, given.span, `There are: ${sizes.map((x) => `"${x}"`).join(', ')}.`);
         const at = b.need('at');
@@ -1304,6 +1308,7 @@ export class Compiler {
           part: op as StandardPartKind,
           size,
           ...(op === 'screw' ? { head: direction<ScrewHead>('head', ['socket', 'hex', 'countersunk'], 'socket'), length: this.size(b.need('length'), 'the length') } : {}),
+          ...(motorLength ? { length: this.size(motorLength, 'the length') } : {}),
           places,
           facing,
           ...(turn ? { turn: this.scalar(turn, 'angle') } : {}),

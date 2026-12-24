@@ -1,4 +1,4 @@
-// Screws, nuts, washers and ball bearings that are bought, not made. Sizes in millimetres, as plain data.
+// Screws, nuts, washers, ball bearings and motors that are bought, not made. Sizes in millimetres, as plain data.
 //
 // Read on 2026-12-24. Screw heads: DIN EN ISO 4762 (socket), DIN EN ISO 4017 (hex) and DIN 10642:2020 (countersunk) as printed on
 // fasten.it. The countersunk head is the largest one (dk max, k max): its real rim is up to about 1.2 mm smaller on M3 and 3.8 mm on M12.
@@ -6,10 +6,16 @@
 // general knowledge and were not found in a source. Washers: ISO 7089, M3 to M12 agreed with the JC Fasteners datasheet (nominal
 // thickness); M2 and M2.5 were not found in a source. Bearings: bore, outside and width as listed by RS Components, McMaster-Carr
 // and Central Surplus. For 688 sources differ (4 or 5 mm wide): 5 mm is the shielded kind, as igus lists it.
+// Motors, read on 2026-12-24. NEMA 17 and 23: flange, holes, pilot and shaft from kapycad.com (which names Nippon Pulse PR42, the NEMA
+// table and Pololu 2267), holes and shaft agree with the RepRap wiki, 38 mm long from Pololu 2267. 28BYJ-48: the same page, from the
+// Fulling datasheet. SG90: the drawing of Luxorparts 87897; its tabs, its boss and the place of its shaft were measured off that drawing,
+// and copies of this servo differ by some tenths. From general knowledge, not found in a source: how far a NEMA shaft stands out, the
+// length of a NEMA 23, the ears, boss and wire box of the 28BYJ-48, and the thickness of the SG90's shaft. The MG996R and the N20 are left
+// out: no datasheet was found that gives the distance of their holes.
 // Confirm the values against the purchased standard before a safety-critical use.
 
 export type ScrewHead = 'socket' | 'hex' | 'countersunk';
-export type StandardPartKind = 'screw' | 'nut' | 'washer' | 'bearing';
+export type StandardPartKind = 'screw' | 'nut' | 'washer' | 'bearing' | 'motor';
 
 export interface MetricSet {
   /** Thread diameter. */
@@ -68,9 +74,67 @@ export const BALL_BEARINGS: Readonly<Record<string, BallBearing>> = {
   '6201': ball(12, 32, 10),
 };
 
+export interface Motor {
+  readonly label: string;
+  /** The shaft: diameter, how far it stands out of the mounting face, and how deep its flat is. It is drawn round. */
+  readonly shaft: { readonly across: number; readonly high: number; readonly flat: number };
+  /** The screw holes: diameter, and their places from the shaft. `deep` is for holes that end inside the motor. */
+  readonly holes: { readonly across: number; readonly deep?: number; readonly at: readonly (readonly [number, number])[] };
+  /** Its usual length behind the mounting face, when the maker offers several. */
+  readonly length?: number;
+  /** What it is made of, from the shaft and the mounting face: boxes and cylinders. `to: 'back'` ends where the motor does. */
+  readonly solids: readonly ({ readonly from: number | 'back'; readonly to: number } & (
+    | { readonly box: readonly [number, number]; readonly at?: readonly [number, number]; readonly corner?: number }
+    | { readonly round: number; readonly at?: readonly [number, number] }
+  ))[];
+  /** What to leave room for, in words. */
+  readonly room: string;
+}
+
+const square = (d: number): (readonly [number, number])[] => [[d / 2, d / 2], [-d / 2, d / 2], [-d / 2, -d / 2], [d / 2, -d / 2]];
+
+export const MOTORS: Readonly<Record<string, Motor>> = {
+  NEMA17: {
+    label: 'NEMA 17 stepper motor',
+    shaft: { across: 5, high: 24, flat: 0.5 },
+    holes: { across: 3, deep: 4.5, at: square(31) },
+    length: 38,
+    solids: [{ from: 'back', to: 0, box: [42.3, 42.3], corner: 4 }, { from: -1, to: 2, round: 22 }],
+    room: '42.3 square, 4 holes M3 at (+-15.5, +-15.5) and 4.5 deep, pilot 22 x 2, shaft 5 x 24',
+  },
+  NEMA23: {
+    label: 'NEMA 23 stepper motor',
+    shaft: { across: 6.35, high: 21, flat: 0.5 },
+    holes: { across: 5, at: square(47.14) },
+    length: 56,
+    solids: [{ from: -5, to: 0, box: [56.4, 56.4], corner: 3 }, { from: 'back', to: -4, box: [56.4, 56.4], corner: 17 }, { from: -1, to: 1.6, round: 38.1 }],
+    room: '56.4 square, 4 holes of 5 through its flange at (+-23.57, +-23.57), pilot 38.1 x 1.6, shaft 6.35 x 21',
+  },
+  '28BYJ-48': {
+    label: '28BYJ-48 geared stepper motor',
+    shaft: { across: 5, high: 10, flat: 1 },
+    holes: { across: 4.2, at: [[17.5, -8], [-17.5, -8]] },
+    solids: [{ from: -19, to: 0, round: 28, at: [0, -8] }, { from: -1, to: 0, box: [35, 7], at: [0, -8] }, { from: -1, to: 0, round: 7, at: [17.5, -8] }, { from: -1, to: 0, round: 7, at: [-17.5, -8] }, { from: -18, to: -1, box: [14.6, 17], at: [0, -16.5] }, { from: -1, to: 1.5, round: 9 }],
+    room: 'body 28 x 19 with its middle at (0, -8), 2 holes of 4.2 at (+-17.5, -8), boss 9 x 1.5, shaft 5 x 10',
+  },
+  SG90: {
+    label: 'SG90 micro servo',
+    shaft: { across: 4.8, high: 11.1, flat: 0.3 },
+    holes: { across: 2, at: [[19.5, 0], [-8.5, 0]] },
+    solids: [{ from: -15.6, to: 2.4, box: [22.8, 12.4], at: [5.5, 0] }, { from: 0, to: 2.5, box: [32, 12.4], at: [5.5, 0] }, { from: 2, to: 6.7, round: 11.8 }],
+    room: 'it sits on its tabs, its body goes through a hole of 22.8 x 12.4 with its middle at (5.5, 0) and 15.6 deep, 2 screw holes at (19.5, 0) and (-8.5, 0), shaft 4.8, its end 11.1 above',
+  },
+};
+
+/** The motor a name means: "NEMA 17" and "nema17" are the same. */
+export function motorNamed(size: string): string | undefined {
+  const plain = (x: string): string => x.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return Object.keys(MOTORS).find((k) => plain(k) === plain(size));
+}
+
 /** The sizes there are of a kind of part. */
 export function standardSizes(part: StandardPartKind): readonly string[] {
-  return Object.keys(part === 'bearing' ? BALL_BEARINGS : METRIC_SETS);
+  return Object.keys(part === 'bearing' ? BALL_BEARINGS : part === 'motor' ? MOTORS : METRIC_SETS);
 }
 
 const STANDARD = { socket: 'ISO 4762', hex: 'ISO 4017', countersunk: 'ISO 10642' } as const;
@@ -81,6 +145,10 @@ export function shopName(part: StandardPartKind, size: string, head: ScrewHead =
   if (part === 'screw') return `${size} x ${length === undefined ? '?' : Number(length.toFixed(2))} ${HEAD[head]} screw, ${STANDARD[head]}`;
   if (part === 'nut') return `${size} nut, ISO 4032`;
   if (part === 'washer') return `${size} washer, ISO 7089`;
+  if (part === 'motor') {
+    const m = MOTORS[size];
+    return m ? `${m.label}${m.length === undefined ? '' : `, ${Number((length ?? m.length).toFixed(2))} mm long`}` : size;
+  }
   const b = BALL_BEARINGS[size];
   return `${size} ball bearing${b ? `, ${b.bore} x ${b.outside} x ${b.width} mm` : ''}`;
 }

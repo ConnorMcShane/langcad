@@ -608,19 +608,20 @@ export interface SurfaceFeature extends FeatureBase {
 }
 
 /**
- * A bought part: a screw, nut, washer or ball bearing (ADR-023). `size` is its name in a shop ("M5", "608"); the shape comes from
+ * A bought part: a screw, nut, washer, ball bearing or motor (ADR-023). `size` is its name in a shop ("M5", "608"); the shape comes from
  * data/standard-parts.ts. `places` are points on the face it sits on, and it stands out of that face towards `facing`.
- * A screw's shaft goes the other way, into the part. `head` and `length` are for screws.
+ * A screw's shaft goes the other way, into the part. `head` is for screws, `length` for screws and
+ * for motors that come in several. The place of a motor is where its shaft leaves its mounting face, and its body goes the other way.
  */
 export interface StandardPartFeature extends FeatureBase {
   readonly kind: 'standardPart';
-  readonly part: 'screw' | 'nut' | 'washer' | 'bearing';
+  readonly part: 'screw' | 'nut' | 'washer' | 'bearing' | 'motor';
   readonly size: string;
   readonly head?: 'socket' | 'hex' | 'countersunk';
   readonly length?: ScalarInput;
   readonly places: readonly (readonly [ScalarInput, ScalarInput, ScalarInput])[];
   readonly facing: 'X' | '-X' | 'Y' | '-Y' | 'Z' | '-Z';
-  /** Turns a nut or a hex head about its middle line. */
+  /** Turns a nut, a hex head or a motor about its middle line. */
   readonly turn?: ScalarInput;
 }
 

@@ -2,7 +2,7 @@
 // all from the compiler, the solver and the kernel: every error at its place in the text, then sizes, volumes, holes and printing
 // checks. No model decides here whether a part is valid.
 
-import { isoMetricHole, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
+import { isoMetricHole, MOTORS, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
 
 import { takeApart, type FitStep } from './exploded';
 import { partHints, partsList, type PartLine } from './parts';
@@ -485,14 +485,22 @@ const PLAY = 1.5;
  */
 function unsaid(compiled: Compiled, made: readonly BodyFacts3D[], bought: readonly BodyFacts3D[], meshes: ReadonlyMap<string, TessellatedBody>): Diag[] {
   const shown = made.filter((b) => b.visible && meshes.has(b.id));
-  if (shown.length < 2) return [];
+  if (shown.length < 1) return [];
   const solids = new Map(shown.flatMap((b) => { const s = Solid.of([meshes.get(b.id)!]); return s ? [[b.id, s] as const] : []; }));
   // The first gear of a train turns about its middle, also without a hinge.
   const joined = new Set(compiled.joints.flatMap((j) => (j.kind === 'gears' ? [j.body, j.by] : [j.body])));
   const held = new Set(compiled.joints.flatMap((j) => ('on' in j && j.on !== undefined ? [`${j.on} ${j.body}`] : [])));
+  const motors = new Map(compiled.document.features.flatMap((f) => (f.kind === 'standardPart' && f.part === 'motor' ? [[f.id, MOTORS[f.size]?.shaft.across ?? 0] as const] : [])));
+  const driving = bought.flatMap((m) => {
+    const s = motors.has(m.id) && meshes.has(m.id) ? Solid.of([meshes.get(m.id)!]) : null;
+    if (s) solids.set(m.id, s);
+    return s ? [{ ...m, round: m.round.filter((x) => Math.abs(x.diameter - motors.get(m.id)!) < 0.01) }] : [];
+  });
+  /** Held by a screw, so it is a mount and not a wheel. */
+  const bolted = (b: BodyFacts3D): boolean => bought.some((x) => !motors.has(x.id) && x.round.some((p) => b.round.some((q) => p.along === q.along && p.at.some((u) => q.at.some((v) => [0, 1, 2].every((c) => AXES.find(([k]) => k === p.along)?.[1] === c || Math.abs(u[c]! - v[c]!) <= 0.05))))));
   return shown.flatMap((b, i): Diag[] => {
     if (joined.has(b.id)) return [];
-    for (const a of shown.slice(0, i)) {
+    for (const a of [...shown.slice(0, i), ...(bolted(b) ? [] : driving)]) {
       if (held.has(`${b.id} ${a.id}`)) continue;
       const lines = new Map<string, { readonly along: string; readonly at: readonly [number, number, number] }>();
       for (const [ra, rb] of a.round.flatMap((x) => b.round.map((y) => [x, y] as const))) {
@@ -503,7 +511,7 @@ function unsaid(compiled: Compiled, made: readonly BodyFacts3D[], bought: readon
           if ([0, 1, 2].some((c) => c !== k && Math.abs(p[c]! - q[c]!) > 0.05)) continue;
           const [inA, inB] = [solids.get(a.id)?.has(p), solids.get(b.id)?.has(q)];
           const fits = inA !== inB ? (inA ? rb.diameter > ra.diameter : ra.diameter > rb.diameter) : !inA && Math.abs(ra.diameter - rb.diameter) < 0.1;
-          const screwed = bought.some((s) => s.round.some((r) => r.along === ra.along && r.at.some((x) => [0, 1, 2].every((c) => c === k || Math.abs(x[c]! - q[c]!) <= 0.05))));
+          const screwed = bought.some((s) => !motors.has(s.id) && s.round.some((r) => r.along === ra.along && r.at.some((x) => [0, 1, 2].every((c) => c === k || Math.abs(x[c]! - q[c]!) <= 0.05))));
           if (fits && !screwed) lines.set(`${k} ${q.map((x, c) => (c === k ? '' : x.toFixed(1))).join(' ')}`, { along: rb.along, at: q });
         }
       }
@@ -522,6 +530,13 @@ function unsaid(compiled: Compiled, made: readonly BodyFacts3D[], bought: readon
 /** Parts that are in each other, as drawn or on their way. */
 /** For a screw that stands in solid material: the hole it needs. */
 function screwHint(compiled: Compiled, o: { readonly a: string; readonly b: string }): string | undefined {
+  const both = compiled.document.features.flatMap((x) => (x.kind === 'standardPart' && (x.id === o.a || x.id === o.b) ? [x] : []));
+  const motor = both.find((x) => x.part === 'motor');
+  if (motor) {
+    const m = MOTORS[motor.size];
+    if (both.length === 2) return `Its screw holes are ${m?.holes.deep === undefined ? 'open' : `${m.holes.deep} mm deep`}. Put the screws at its holes, and make them no longer than what they pass through plus that depth. ${motor.size}: ${m?.room ?? ''}.`;
+    return `Leave room for the motor. ${motor.size}, from its shaft: ${m?.room ?? ''}.`;
+  }
   const f = compiled.document.features.find((x) => x.kind === 'standardPart' && x.part === 'screw' && (x.id === o.a || x.id === o.b));
   const h = f?.kind === 'standardPart' ? isoMetricHole(f.size) : undefined;
   return h ? `A screw makes no hole. For ${h.designation} cut one of ${h.clearance.normal} mm that it passes through, or ${h.tapDrill} mm that its thread bites into, along its whole length, and room for its head.` : undefined;
@@ -619,10 +634,12 @@ export function formatReport(source: string, r: BuildReport): string {
   const waiting = failed.filter((s) => s.state === 'blocked' || s.state === 'notCompiled').map((s) => s.id);
   if (waiting.length > 0) out.push('', `Not built because of the errors: ${waiting.join(', ')}.`);
   if (r.bodies.length > 0) out.push('', r.ok ? 'BODIES' : 'BODIES (so far, without the steps that failed)');
+  // Nobody works on the faces of a screw: they would only hide those of the parts that are made.
+  const buy = new Set(r.parts.flatMap((p) => (p.get === 'buy' ? p.bodies.map((x) => x.id) : [])));
   for (const b of r.bodies) {
     const size = b.max.map((x, i) => n(x - b.min[i]!));
     out.push(`- ${b.id}${b.name !== b.id ? ` "${b.name}"` : ''}: ${size.join(' x ')} mm (x ${n(b.min[0])} to ${n(b.max[0])}, y ${n(b.min[1])} to ${n(b.max[1])}, z ${n(b.min[2])} to ${n(b.max[2])})${b.volume !== undefined ? `, volume ${n(b.volume / 1000)} cm3${fill(b)}` : ''}, ${b.solids ?? 1} solid${b.solids === 1 || b.solids === undefined ? '' : 's'}, ${b.faces} faces${b.visible ? '' : ', hidden'}`);
-    if (b.flat.length > 0) out.push(`    flat faces: ${b.flat.slice(0, MAX_FACES).map((f) => `${f.name} looks ${f.looks} (${SIDE[f.looks]}) at ${f.looks[1]!.toLowerCase()} = ${n(f.at)}`).join('; ')}${b.flat.length > MAX_FACES ? ` and ${b.flat.length - MAX_FACES} more` : ''}`);
+    if (b.flat.length > 0 && !buy.has(b.id)) out.push(`    flat faces: ${b.flat.slice(0, MAX_FACES).map((f) => `${f.name} looks ${f.looks} (${SIDE[f.looks]}) at ${f.looks[1]!.toLowerCase()} = ${n(f.at)}`).join('; ')}${b.flat.length > MAX_FACES ? ` and ${b.flat.length - MAX_FACES} more` : ''}`);
     for (const g of b.round.slice(0, MAX_SHOWN)) out.push(`    round, diameter ${n(g.diameter)} mm along ${g.along}: ${g.at.slice(0, 8).map((p) => `(${p.map((x) => n(x)).join(', ')})`).join(' ')}${g.at.length > 8 ? ` and ${g.at.length - 8} more` : ''}`);
   }
   if (r.places.length > 0) {

@@ -493,9 +493,11 @@ tip = thread(shank.side(shank), size: "M6", pitch: 1 mm, length: 12 mm)
 
 describe('recipes', () => {
   it.each(RECIPES.map((r) => [r.name, r] as const))('%s builds without a complaint', async (_name, r) => {
-    const { report } = await buildProgram(engine, r.program);
+    const { report, compiled } = await buildProgram(engine, r.program);
     expect(report.diagnostics).toEqual([]);
-    for (const b of report.bodies) expect(b.solids).toBe(1);
+    // A bought part is one solid at each of its places.
+    const places = new Map(compiled.document.features.flatMap((f) => (f.kind === 'standardPart' ? [[f.id, f.places.length] as const] : [])));
+    for (const b of report.bodies) expect(b.solids).toBe(places.get(b.id) ?? 1);
   }, 60_000);
 
   it('a model can look one up, and is told what there is', async () => {

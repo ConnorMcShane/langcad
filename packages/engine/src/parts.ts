@@ -1,6 +1,6 @@
 // What an assembly is made of: the parts to make and the parts to buy, and what is known of each before its shape is looked at.
 
-import { evaluateSource, isoMetricHole, shopName, writesBody, type ModelDocument, type RegenResult } from '@cad/document';
+import { evaluateSource, isoMetricHole, MOTORS, shopName, writesBody, type ModelDocument, type RegenResult } from '@cad/document';
 import type { PartHint } from './exploded';
 import type { Mechanism } from './moving';
 import type { V3 } from './solid';
@@ -34,8 +34,10 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
   const value = params.size > 0 || doc.parameters.length === 0 ? valueIn(doc, params) : () => undefined;
   const moves = new Set(m.joints.map((j) => j.body));
   const holds = m.joints.flatMap((j) => ('on' in j && j.on !== undefined && !moves.has(j.on) ? [[j.on, { still: true }] as const] : []));
-  return new Map<string, PartHint>([...holds, ...doc.features.flatMap((f) => {
+  return new Map<string, PartHint>([...holds, ...doc.features.flatMap((f): (readonly [string, PartHint])[] => {
     if (f.kind !== 'standardPart') return [];
+    // A motor goes in where there is a way in. A part on its shaft may have a flat, and the shaft is drawn round.
+    if (f.part === 'motor') return [[f.id, { bite: MOTORS[f.size]?.shaft.flat ?? 0 }] as const];
     const h = f.part === 'screw' ? isoMetricHole(f.size) : undefined;
     const places = f.places.map((p) => p.map((x) => value(x.expr)) as unknown as V3).filter((p) => p.every((x) => x !== undefined));
     return [[f.id, { facing: f.facing, places, last: LAST[f.part], ...(h ? { bite: (h.nominal - h.tapDrill) / 2 } : {}) }] as const];
