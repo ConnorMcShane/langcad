@@ -436,3 +436,15 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 **On trial.** The tasks run with `--trial` or by name and count in no score yet, so older runs stay comparable. To take them in, move them to `TASKS` and raise `BENCHMARK_VERSION`.
 
 **Limits.** The joints are read from the program as the app reads them. That a wheel stays on its axle in real life is not checked.
+
+## ADR-026: everyday requests in the benchmark, on trial first
+
+**Date:** 2026-12-24. **Status:** accepted by the assistant in autonomous mode; the user can change it.
+
+**Decision.** A seventh category: requests in the words of a person who wants a thing, with few sizes. A box for screws with a hinged lid, a toy car, a hand-cranked gearbox, a phone holder for a bicycle, and one held-out task. The other tasks are precise, and so they missed faults that a person met at once. Many designs are right here, so the checks ask only what must hold for the thing to work: the lid opens and leaves the box free, four wheels stand on the ground and turn about their middles, the gears hold each other at 3 to 1, the phone and the handlebar fit, nothing collides, and the parts go together. `packages/benchmark/src/tasks/everyday.ts` holds them.
+
+**On trial**, for the same reason as ADR-025.
+
+**Right first time.** The Benchmarks page also shows how many tasks passed with the first version a model built. It shows whether the language is easy to get right, where the final score also shows how well a model repairs. It is worked out from what every stored run holds already.
+
+**Limits.** The checks do not see whether a design is handsome, strong or pleasant to use. The phone is looked for along the three axes only, so a holder that is drawn tilted would be marked wrong.

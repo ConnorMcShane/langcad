@@ -1,32 +1,33 @@
 # Working method
 
-**Updated:** 2026-12-21. This replaces the earlier sub-agent mission protocol. The project now runs as one sequential session in a single chat. Sub-agents, worktree agents, mission boards and the orchestrator guard hook have been removed.
+`CLAUDE.md` holds the rules: the loop, autonomous mode, and what must never be done on this computer. This page says how to do each step well. When the two differ, `CLAUDE.md` is right.
 
-## The loop
+One session, one chat, step by step. No sub-agents.
 
-This is the same loop as `CLAUDE.md` ("How we work"). Suggest, go, update the plan, push, restart, suggest next.
+## While you work
 
-1. **Suggest.** Read `docs/PLAN.md` and `docs/PROGRESS.md`. Suggest the next item with its size and reason. Wait for "go", unless autonomous mode is on.
-2. **Implement.** Read only the code the item needs and make one change at a time. Run the checks that cover it:
-   - `npm run typecheck`
-   - `npm run test --workspace @cad/web` (or the package's own tests)
-   - `npm run build --workspace @cad/web` when the web app changed
-   - a focused Playwright spec when the change is visible: `caffeinate -i npx playwright test <spec> --workers=1`
-   Commit locally with the trailer `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`.
-3. **Update the plan.** Change the row's status in `docs/PLAN.md`, add a History row and refresh the Updated line. Put major deviations, issues and decisions in the Decisions table at the top, with the prefix `D`, `I` or `X`.
-4. **Push.** Run the full browser suite (`caffeinate -i npx playwright test --workers=1`, about 25 minutes) before pushing. Push to `origin main` only when unit tests, typecheck and the build pass.
-5. **Restart the app.** Restart the app on port 5173 from the main checkout, then check that http://localhost:5173 loads. Never stop the process on 5174.
-6. **Suggest next.** Report briefly and wait for "go".
+- Read only the code the item needs. `docs/ARCHITECTURE.md` says where things are, and `docs/DECISIONS.md` why.
+- Work in a branch or a worktree of its own when a test or a benchmark run is using the main checkout.
+- Add a test for each new behaviour, and one for each fault you mend. When a test is wrong, say why in the commit message.
 
-## Rules
+## Which checks, and when
 
-- Keep `main` runnable. Do not commit a change that breaks typecheck, unit tests or the build.
-- Do not start more than one long-running dev server. Use a free port other than 5173 and 5174.
-- Stop only processes you started, by pid.
-- Do not weaken, skip or delete a test to get a pass. If a test is wrong, say why in the commit message.
-- A new storage version is not needed for additive changes (ADR-014). Record any change to the stored format in `docs/DECISIONS.md`.
-- Shape-specific AI tools are not added. The assistant writes and edits the program text (ADR-019).
+| When | What to run |
+|---|---|
+| During work | the tests of the files you change: `npx vitest run --root packages/engine tests/moving.test.ts` |
+| Before a push | `npm run typecheck`, all unit tests, the build, and the browser specs the change can affect: `npx playwright test moving-parts --workers=1` |
+| Before a release | the full browser suite, and a benchmark run with Haiku and Opus |
+
+Run suites that do not need each other at the same time. Do not run them beside a local AI model: memory is short.
+
+## A change to the CAD language
+
+1. The catalogue, the compiler and the writer in `packages/document/src/lang`, with a round-trip test.
+2. A good error message for each way to get it wrong: what is wrong, then what to write instead.
+3. `npm run -s cad -- --skill > docs/CAD_LANGUAGE.md`. The guide text for a model stays under 18,000 characters: cut words elsewhere to make room.
+4. Raise `LANGUAGE_VERSION` when the words change.
+5. Ask Haiku for something that needs it (`npm run bench -- --model haiku --trial`). Change the language only for a reason that holds for every model.
 
 ## Reporting
 
-After a finished batch, report in the chat in a few lines: what landed, which checks ran with their results, and what is next. Always end with http://localhost:5173 and http://localhost:5173/dev/.
+A few lines: what landed, which checks ran with their results, what is next. End with the links to the app, the benchmarks and the plan.

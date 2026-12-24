@@ -9,9 +9,10 @@ npm run bench -- --list                              the models and the tasks
 npm run bench -- --model haiku --note "what is new"  one whole run
 npm run bench -- --model qwen4-35b --temperature 0   a local model
 npm run bench -- --model opus --task image-2-rope-wheel,edit-3-valve-body
-npm run bench -- --model haiku --trial               only the tasks on trial (none now)
+npm run bench -- --model haiku --trial               only the tasks on trial: assemblies and everyday requests
 npm run bench -- --resume RUN                        go on with a paused run
 npm run bench -- --recheck RUN                       mark the stored programs again
+npm run bench -- --remark RUN                        mark them again after a check was mended, and keep the run
 npm run bench -- --report all                        write every report.html again
 ```
 
@@ -25,6 +26,13 @@ Claude models use Claude Code and the plan it is signed in with. A run pauses at
 2. Change the language, the guide, the tools or the error messages, for a reason that holds for any part. A change that only helps one task is not an improvement.
 3. Run again with a note, and compare the two runs on the page. Look at the held-out tasks too. Do not read their details.
 4. One run is one sample. A change of one task can be chance: Qwen4 35B got 100% and 42% for the same bracket within one night. Try a task several times before you believe a gain. A local model runs at temperature 0, so the same run twice is nearly the same sample: use `--temperature 0.6` for repeats.
+
+## What the numbers mean
+
+- **Overall:** the mean of the categories.
+- **Passed:** every check was right in the end.
+- **Right first time:** passed with one build. It shows whether the language is easy to get right.
+- **On trial:** new tasks run with `--trial` and count in no score, until the benchmark version is raised (ADR-025, ADR-026).
 
 ## Add a task
 

@@ -13,6 +13,8 @@ Draw a sketch, extrude it, add holes and fillets, and change any size later. Or 
 - **Sketch and model:** constraints and dimensions, extrude, revolve, sweep, loft, shell, holes, real threads, patterns, fillets and more.
 - **Change anything later:** sizes have names and formulas, such as `width / 2`. The part rebuilds when one changes.
 - **Design with an AI:** use a model on your own computer, a cloud model with your own key, or Claude Code. The AI writes the program. A compiler and a geometry kernel check it, and send errors and measurements back until it is right.
+- **Build things that move:** parts placed by how they fit, hinges, slides, gears and racks, standard screws, nuts and bearings. Drag a part to see it move. Each build checks that nothing collides and that it can be put together.
+- **Make it:** a drawing with sizes for each part, an exploded view, a parts list, and a guide with a picture for each step.
 - **Print it:** checks for thin walls and overhangs, and export to STL, 3MF, STEP, GLB and OBJ. STEP, STL, DXF and SVG can be imported.
 - **Private:** projects stay in your browser. Nothing is sent out, unless you choose a cloud model or Claude Code.
 
@@ -45,10 +47,11 @@ npm run dev        # the app, on http://localhost:5173
 npm run dev:ai     # in a second terminal, only for the AI assistant
 ```
 
-Build, measure and draw a part without the app:
+Build, measure and draw a part without the app, or write its assembly guide and its drawings:
 
 ```sh
 npm run cad -- packages/engine/examples/enclosure.cad --render enclosure.png
+npm run cad -- packages/engine/examples/hinged-box.cad --guide guide.html --drawing drawings.html
 ```
 
 ## How well do AI models design parts?
