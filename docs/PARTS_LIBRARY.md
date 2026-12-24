@@ -18,18 +18,20 @@ The library holds things people buy and design round (ADR-032). This page is its
 | 2 | Small boards by Adafruit: sensors, amplifiers, motor drivers, power, clocks, GPS, radio; and boards that go on a Raspberry Pi | 74 boards, 6 Raspberry Pi hats |
 | 3 | Screens (OLED, colour, touch, e-paper), LED rings, sticks, matrices and number displays, and the Feather, QT Py and ItsyBitsy boards | 12 screens, 11 lights, 17 boards |
 | 4 | Pololu: motor, stepper and servo drivers, voltage regulators, relays, power switches, three sensors; motor brackets, hubs, wheels, ball casters; microswitches, a rocker and a toggle switch; battery holders | 34 boards, 20 for motion and brackets, 5 switches, 6 battery holders |
+| 5 | For the console and the synth: speakers, buzzers, a microphone, sockets of 3.5 and 6.35 mm, an XLR socket; tactile, arcade, plastic and metal push buttons, a slide switch, encoders with a nut, knobs; the holder of a lamp cord set and its shade rings | 16 for sound and its sockets, 23 buttons, switches, encoders and knobs, 3 for lamps |
+| 6 | More Raspberry Pi, Arduino, ESP32 and Teensy boards and four Raspberry Pi cameras; batteries, holders for 18650 cells, a power socket; fans and blowers from 20 to 120 mm; linear bearings, their blocks, a rod support and couplings | 11 boards, 4 cameras, 10 for power, 13 for cooling, 13 for motion |
 
 ## Next, in order
 
 1. (done) Adafruit breakouts.
 2. (done) Adafruit screens, lights and small controller boards.
-3. For the smart home console and the small synth: sockets of 3.5 and 6.35 mm, tactile and arcade buttons, keyboard switches, encoders, more faders, speakers, microphones; ready-made lamp sets.
-4. Raspberry Pi (Zero 2 W, Pico 2, 3B+, cameras, HATs), Arduino (Nano, Mega, Micro, Uno R4), ESP32 DevKit, Teensy, STM32.
+3. (done) For the smart home console and the small synth, and the holder of a lamp cord set.
+4. (done, but for the ones under Left out) Raspberry Pi, Arduino, ESP32, Teensy. Still to do: STM32, Seeed XIAO, SparkFun, Waveshare.
 5. (done) Pololu drivers, regulators, brackets and wheels.
-6. Cells, holders for 18650, power supplies, sockets for power and USB-C.
-7. Fans, heat sinks.
-8. Keypads, knobs.
-9. Magnets, standoffs, springs, hinges, couplings, linear bearings, pillow blocks, rails, propellers.
+6. (begun) More cells (C, D, coin cells), power supplies, sockets for USB-C and mains with a switch.
+7. (fans done) Heat sinks.
+8. Keypads, more knobs.
+9. Magnets, standoffs, springs, hinges, flanged bearing blocks, lead screws and their nuts, rails, propellers.
 10. Bulbs, brushless motors, linear actuators.
 
 ## Left out, and why
@@ -46,6 +48,12 @@ The library holds things people buy and design round (ADR-032). This page is its
 | Dual MC33926 shield (Pololu 2503) | its holes are not dimensioned |
 | Aluminium standoffs of Pololu | threads in inches; metric ones of another maker come later |
 | Noctua fans | the site refuses to be read; another maker will be used |
+| Arduino Mega 2560 | the drawing in its data sheet does not place its holes |
+| Blowers 5020 and 7530 (Sunon) | one of their holes is not placed by a number |
+| Lamp cord sets by name (IKEA SKAFTET, JÄLLBY, SUNNEBY, HAVSDJUP; AVSL) | their pages do not give both the hole that the shade needs and the size of the holder; a holder with a dimensioned drawing is in instead |
+| XLR socket with 3 pins (Neutrik NC3FD-L-1) | its drawing could not be opened; the one with 5 pins is in |
+| Enclosed speaker (Adafruit 4445), piezo disc in a case (1739), TDK PS1440 and PS1720 | holes, height or pins not clear from what was read |
+| Arcade button 100 mm, latching button 12 mm (Adafruit 1185, 1683) | no drawing seen that gives what matters |
 
 ## Design decisions, for an ADR
 

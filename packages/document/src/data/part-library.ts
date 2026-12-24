@@ -4,21 +4,27 @@
 import { BATTERIES } from './parts/batteries';
 import { BOARDS } from './parts/boards';
 import { BREAKOUTS } from './parts/breakouts';
+import { BUTTONS } from './parts/buttons';
+import { CONTROLLERS } from './parts/controllers';
 import { CONTROLS } from './parts/controls';
+import { COOLING } from './parts/cooling';
 import { FEATHERS } from './parts/feathers';
 import { HATS } from './parts/hats';
+import { LAMPS } from './parts/lamps';
 import { LIGHTS } from './parts/lights';
+import { LINEAR } from './parts/linear';
 import { MOTION } from './parts/motion';
 import { POLOLU } from './parts/pololu';
 import { SCREENS } from './parts/screens';
 import { PART_GROUPS, reachOf, type LibraryPart, type PartTable, type XY } from './parts/shape';
+import { SOUND } from './parts/sound';
 import { SWITCHES } from './parts/switches';
 import { BALL_BEARINGS, METRIC_SETS, MOTORS, THREADED_INSERTS } from './standard-parts';
 
 export { PART_GROUPS, reachOf, type Cut, type LibraryPart, type Lump, type Opening, type PartGroup, type Port } from './parts/shape';
 
 /** The tables, apart from each other so that a test can see a name that is used twice. */
-export const PART_TABLES: readonly PartTable[] = [CONTROLS, SCREENS, LIGHTS, BOARDS, BREAKOUTS, HATS, FEATHERS, POLOLU, MOTION, SWITCHES, BATTERIES];
+export const PART_TABLES: readonly PartTable[] = [CONTROLS, SCREENS, LIGHTS, BOARDS, BREAKOUTS, HATS, FEATHERS, POLOLU, MOTION, SWITCHES, BATTERIES, SOUND, BUTTONS, LAMPS, CONTROLLERS, COOLING, LINEAR];
 export const PART_LIBRARY: PartTable = Object.assign({}, ...PART_TABLES) as PartTable;
 
 const n = (x: number): string => String(Number(x.toFixed(2)) + 0);
