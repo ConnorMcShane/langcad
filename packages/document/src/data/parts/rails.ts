@@ -1,4 +1,4 @@
-// Small rails with their carriages, the aluminium profile of 20 x 20, and round USB-C sockets for a panel.
+// Small rails with their carriages, the aluminium profiles of 20 x 20 and 20 x 40, and round USB-C sockets for a panel.
 import { corners, type Cut, type LibraryPart, type PartTable, type XY } from './shape';
 
 const HIWIN = 'https://damencnc.com/userdata/file/3455-3_HIWIN_MGN_and_MGW_Product_Catalog_2023.pdf';
@@ -56,6 +56,18 @@ const profile = (long: number): LibraryPart => ({
   source: 'https://fabacademy.org/2021/labs/agrilab/students/antonio-anaya/files/week10/profile_alum_2020_datasheet.pdf', guessed: 'how thick the lips of its slots are and how wide a slot is inside, measured off its drawing; inside, its slots are drawn with square corners',
 });
 
+const wideProfile = (long: number): LibraryPart => ({
+  label: `Aluminium profile 20 x 40, slot 6, ${long} mm`, group: 'Hardware', words: '2040 aluminum extrusion T-slot tslot beam frame bar 3D printer', sits: 'flat',
+  solids: [{ from: 0, to: long, box: [20, 40], corner: 1.5 }],
+  cuts: [-1, 1].flatMap((k): Cut[] => [
+    { from: -1, to: long + 1, round: 5.5, at: [0, k * 10] },
+    { from: -1, to: long + 1, box: [6, 5.6], at: [0, k * 17.3] }, { from: -1, to: long + 1, box: [11, 2.4], at: [0, k * 16.95] },
+    ...[-1, 1].flatMap((m): Cut[] => [{ from: -1, to: long + 1, box: [5.6, 6], at: [m * 7.3, k * 10] }, { from: -1, to: long + 1, box: [2.4, 11], at: [m * 6.95, k * 10] }]),
+  ]),
+  note: 'it stands on its end and runs along z; it is sawn to any length; screws M5 or smaller go into nuts that slide in its six slots, 6 wide and 5.5 deep, and the two holes of 5.5 in its end, at (0, 10) and (0, -10), take a thread M6; its hollow middle is drawn solid',
+  source: 'https://assets.rs-online.com/v1701177641/Datasheets/16916c1b7f569b466633433d9e9401c1.pdf', guessed: 'how thick the lips of its slots are and how wide a slot is inside, taken as on the profile of 20 x 20; how deep a slot is comes from https://www.motedis.es/en/Profile-20x40-B-Typ-Slot-6',
+});
+
 const socket = (label: string, words: string, deep: number, more: LibraryPart['solids'], note: string, source: string): LibraryPart => ({
   label, group: 'Connectors', words: `USB C type-c port charging power data extension feedthrough round 22 mm ${words}`, sits: 'into',
   solids: [{ from: 0, to: 1.8, round: 28, top: 22 }, { from: -14, to: 0.1, round: 22 }, { from: -deep, to: -13.9, round: 20.8 }, ...more],
@@ -68,6 +80,7 @@ export const RAILS: PartTable = {
   ...Object.fromEntries(([7, 9, 12, 15] as const).flatMap((s) => SERIES[s].lengths.map((l) => [`linear-rail-mgn${s}-${l}mm`, rail(s, l)]))),
   ...Object.fromEntries(CARRIAGES.map(([s, k, l, y]) => [`linear-carriage-mgn${s}${k.toLowerCase()}`, carriage(s, k, l, y)])),
   ...Object.fromEntries([100, 200, 300, 400, 500].map((l) => [`profile-2020-${l}mm`, profile(l)])),
+  ...Object.fromEntries([100, 200, 300, 400, 500].map((l) => [`profile-2040-${l}mm`, wideProfile(l)])),
   'usb-c-panel-socket': socket('USB-C socket for a panel, USB-C behind (TRU Components 2383580)', 'coupler female', 24.2, [{ from: -25.2, to: -24.1, box: [11, 5] }], 'a cable plugs in behind it: leave 40 more there', 'https://static.rapidonline.com/pdf/24-0972_v1.pdf'),
   'usb-c-panel-cable': socket('USB-C socket for a panel, with a cable (TRU Components 2383586)', 'lead male plug', 29.2, [], 'its cable of 1 m leaves behind it: leave 20 more there to bend it', 'https://asset.conrad.com/media10/add/160267/c1/-/en/002383586DS01/podatkovna-tablica-2383586-zenski-ugradbeni-usb-34-debljina-ploce-1-10-mm-tc-9534344-tru-components-sadrzaj-1-st.pdf'),
 };

@@ -1,5 +1,5 @@
 // Small hardware: standoffs with a metric thread, magnets, a nut for a lead screw, linear actuators; and a keypad and a tiny board.
-import { board, type Cut, type LibraryPart, type PartTable, type XY } from './shape';
+import { board, corners, type Cut, type LibraryPart, type PartTable, type XY } from './shape';
 
 const WE = 'https://www.we-online.com/components/products/datasheet/';
 
@@ -51,6 +51,16 @@ const actuator = (stroke: number): LibraryPart => {
   };
 };
 
+/** Ganter GN 237 of type A, open flat: its face against the wall is at z = 0, and it turns about a line along y. */
+const hinge = (side: number, apart: number, hole: number, high: number, leaf: number, pin: number, size: string): LibraryPart => ({
+  label: `Hinge ${side} x ${side} mm, metal, for screws ${size} (Ganter GN 237)`, group: 'Hardware', words: 'butt hinge door lid flap cover box turn pivot zinc steel aluminium', sits: 'flat',
+  solids: [{ from: 0, to: leaf, box: [side, side] }, { from: 2 * pin - high, to: high, box: [2 * (high - pin), side], lying: 'y' }],
+  cuts: corners(apart / 2, apart / 2).flatMap((at): Cut[] => [{ from: -1, to: leaf + 1, round: hole, at }, { from: leaf - hole / 2, to: leaf + 0.01, round: hole, top: 2 * hole + 0.02, at }]),
+  screws: { size, at: corners(apart / 2, apart / 2) },
+  note: `drawn open flat and as one piece: its left half goes on one part and its right half on the other, with 0.5 or more between those; it turns about a line along y, ${pin} above the wall; from flat it folds 180 deg towards the side of its pin, and 90 deg towards the wall; its screws have countersunk heads`,
+  source: 'https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/448/237.pdf', guessed: 'how wide its holes are at the top, about twice their width in its drawing',
+});
+
 export const HARDWARE: PartTable = {
   'standoff-m3x6': standoff(6, '970060321'),
   'standoff-m3x10': standoff(10, '970100321'),
@@ -71,6 +81,10 @@ export const HARDWARE: PartTable = {
   'magnet-10x3': magnet(10, 3),
   'magnet-15x3': magnet(15, 3),
   'magnet-20x5': magnet(20, 5),
+  'hinge-30x30': hinge(30, 18, 4.3, 7.5, 4, 4.3, 'M4'),
+  'hinge-40x40': hinge(40, 25, 5.3, 9, 5, 5.5, 'M5'),
+  'hinge-50x50': hinge(50, 30, 6.4, 11.5, 6, 6.5, 'M6'),
+  'hinge-60x60': hinge(60, 36, 8.3, 15, 8, 8.5, 'M8'),
   'lead-screw-nut-t8': {
     label: 'Nut for a lead screw T8, brass, with a flange', group: 'Motion', words: 'TR8x8 trapezoidal leadscrew nut Tr8 3D printer Z axis acme', sits: 'into',
     solids: [{ from: 0, to: 3.5, round: 22 }, { from: -10, to: 0.1, round: 10.2 }],
@@ -91,6 +105,6 @@ export const HARDWARE: PartTable = {
   'seeed-xiao': {
     label: 'Seeed Studio XIAO (RP2040, ESP32C3 and the others)', group: 'Boards', words: 'microcontroller micro controller tiny small ESP32 C3 S3 C6 nRF52840 SAMD21 wifi bluetooth USB-C', sits: 'on',
     ...(({ solids, ports }) => ({ solids, ports }))(board([21, 17.8], 1, 1.5, { size: 'M2', across: 2, at: [] }, [{ name: 'USB-C', edge: 'left', at: 0, wide: 9, high: 3.2, deep: 6, out: 1.5 }])),
-    note: 'it has no holes for screws: hold it by its edges in a pocket, or by its pins, in two rows of seven', source: 'https://wiki.seeedstudio.com/XIAO-RP2040/', guessed: 'how thick the board is, how big its socket is and how far it stands out',
+    note: 'it has no holes for screws: hold it by its edges in a pocket, or by its pins, in two rows of seven; its maker gives two sizes, this one and 20 x 17.5 in a data sheet: measure yours before you make a tight pocket', source: 'https://wiki.seeedstudio.com/XIAO-RP2040/', guessed: 'how thick the board is, how big its socket is and how far it stands out',
   },
 };

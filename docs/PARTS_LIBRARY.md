@@ -23,10 +23,13 @@ The library holds things people buy and design round (ADR-032). This page is its
 | 7 | Hardware: standoffs and spacers for M2.5 and M3, magnets, the nut of a T8 lead screw, small linear actuators; a phone keypad, the Seeed XIAO, and boards for encoders and keys | 29 for hardware, 5 for motion, 6 boards and controls |
 | 8 | Linear rails MGN7 to MGN15 with their carriages, aluminium profile 20 x 20, USB-C sockets for a panel, LED bulbs, coin cells, a D cell, a heat sink. The search is three times as quick | 19 for motion, 5 profiles, 2 sockets, 5 bulbs, 5 cells, 1 heat sink |
 | 9 | Brushless motors for drones, from the drawings of T-Motor; STM32 Nucleo-64 and Nucleo-32, two SparkFun boards, a Waveshare screen | 6 motors, 4 boards, 1 screen |
+| 10 | Metal hinges from 30 to 60 mm, aluminium profile 20 x 40 | 4 hinges, 5 profiles |
+
+The words that a person gives their own part count as much as its name (batch 10): without that, bulbs in the library came before a person's own lamp holder. Run the tests of `apps/web/src/library` and `apps/web/src/modelling` with each batch as well: they search the same library.
 
 ## How many there are
 
-After batch 9: 375 parts. Motion 56, sensors 45, power 42, controls 41, boards 37, hardware 35, lights 23, motor drivers 23, add-on boards 19, sound 16, screens 15, cooling 14, connectors 9. Motors, ball bearings, screws, nuts, washers and inserts are counted apart: they have tables of their own.
+After batch 10: 384 parts. Motion 56, sensors 45, hardware 44, power 42, controls 41, boards 37, lights 23, motor drivers 23, add-on boards 19, sound 16, screens 15, cooling 14, connectors 9. Motors, ball bearings, screws, nuts, washers and inserts are counted apart: they have tables of their own.
 
 ## Next, in order
 
@@ -35,10 +38,10 @@ After batch 9: 375 parts. Motion 56, sensors 45, power 42, controls 41, boards 3
 3. (done) For the smart home console and the small synth, and the holder of a lamp cord set.
 4. (done, but for the ones under Left out) Raspberry Pi, Arduino, ESP32, Teensy. Still to do: more of SparkFun and Waveshare, Nucleo-144.
 5. (done) Pololu drivers, regulators, brackets and wheels.
-6. (cells and USB-C sockets done) The C cell, holders for coin cells, ready mains adapters.
+6. (cells and USB-C sockets done) The C cell, holders for coin cells (one to solder: RS 185-4664 has a drawing), ready mains adapters.
 7. (begun) Larger heat sinks.
 8. (begun) More keypads and knobs.
-9. (begun) Springs, hinges, flanged bearing blocks, profile 20 x 40 and 30 x 30, propellers, longer standoffs and M2.5 ones.
+9. (begun) Springs, plastic hinges, flanged bearing blocks, profile 30 x 30, propellers, longer standoffs and M2.5 ones.
 10. (done) Bulbs and brushless motors. Smaller motors, 1103 to 2207, when a drawing is found.
 
 ## Left out, and why

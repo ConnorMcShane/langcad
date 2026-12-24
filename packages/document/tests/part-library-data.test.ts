@@ -129,6 +129,8 @@ describe('the search', () => {
     ['nucleo 32', 'part("nucleo-32")'],
     ['waveshare 2 inch lcd', 'part("waveshare-lcd-2")'],
     ['sparkfun thing plus', 'part("sparkfun-thing-plus-esp32")'],
+    ['hinge 40 mm', 'part("hinge-40x40")'],
+    ['2040 extrusion 200 mm', 'part("profile-2040-200mm")'],
     ['keypad', 'part("keypad-3x4")'],
     ['xiao esp32c3', 'part("seeed-xiao")'],
     ['lead screw nut', 'part("lead-screw-nut-t8")'],
