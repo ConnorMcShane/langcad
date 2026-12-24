@@ -34,7 +34,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | R6 | Sweeps, lofts and threads | Sweep, loft, helix, printable threads, rib, draft | live | 2026-12-18 | 2026-12-21 |
 | R7 | CAD as a language | One text is the model: the tools, the assistant and the file all use it. The assistant writes, checks and corrects complete parts | live | 2026-12-21 | 2026-12-23 |
 | R8 | Better AI for every model | Measure how well models design parts, and improve the language and its messages for all of them | building | 2026-12-23 | 2026-12-27 |
-| R10 | A clean base | A good README, one guide for every model, tidy code and documents, and a faster way of working | planned | 2026-12-27 | 2026-12-29 |
+| R10 | A clean base | A good README, one guide for every model, tidy code and documents, and a faster way of working | building | 2026-12-24 | 2026-12-29 |
 | R11 | Assemblies | Several parts in one model, placed by how they fit together, with standard screws, nuts and bearings and a parts list | building | 2026-12-29 | 2027-01-04 |
 | R12 | Moving parts | Hinges, sliders and gears that move together, by dragging or with a slider, with a check that nothing collides | building | 2027-01-04 | 2027-01-09 |
 | R13 | Exploded views and assembly guides | Drawings with sizes, an exploded view with numbers and a parts list, and a step-by-step guide to print or save as PDF | building | 2027-01-09 | 2027-01-15 |
@@ -306,7 +306,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Params in edge rules | live | R8 | `near: (0, width / 2, 0)` follows the param. |
 | Clean-up step before every build | live | R8 | Puts right what can only mean one thing and tells the model. No AI, and never a guess about a size. On the first designs stored from earlier runs, Haiku went from 11 to 13 of 27 fully right, and Qwen stayed at 3 of 40. |
 | Ready-made shape `arch` | live | R8 | Flat at one end and round at the other, for ears and lugs, without arcs. |
-| Right first time as the main score | planned | R8 | The share of parts that are right at the first build, beside the final score, for every model. Shows if the language is easy, not how well a model repairs |
+| Right first time as a score of its own | live | R8 | The share of tasks that pass with the first version a model builds, on the Benchmarks page beside the final score. It shows whether the language is easy, not how well a model repairs. Haiku: 10 to 13 of 21 |
 | One guide for every model | live | R10 | The same short guide for all, with details on request |
 | Everyday requests as tests | planned | R10 | Short requests as people write them, such as a phone holder for a bike. The benchmark missed the look-up fault, because its tasks are precise |
 | New model check in one command | planned | R10 | A newly released model gets the same tasks and appears on the Benchmarks page, without changes to the language |
@@ -357,8 +357,9 @@ Dates after today are rough estimates from the pace so far: one session working 
 |---|---|---|---|
 | A README worth reading | live | R10 | What the app does, a picture, how to start, an example and how the code is laid out |
 | Early experiments and old notes out of the main tree | live | R10 | The git tag `research-experiments` keeps them |
-| File names that say what is tested, and the largest files split | planned | R10 | About 86 files are named after old mission numbers |
-| Faster checks | planned | R10 | Only the tests a change can affect during work, and the full run before a release  |
+| File names that say what is tested | live | R10 | 118 test files carried old mission numbers or a screen size. Each is named after what it tests |
+| The largest files split | planned | R10 | Six files have more than 1,200 lines, the compiler of the language first. Low priority: each does one job, and nothing waits for it |
+| Faster checks | live | R10 | Only the tests a change can affect during work and before a push, and the full run before a release |
 | Language frozen between releases | planned | R10 | Changes to the language only when they help Haiku and Opus too, measured on open tasks |
 
 ### Printing and quality

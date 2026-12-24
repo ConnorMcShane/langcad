@@ -16,6 +16,7 @@ describe('the cleaning step', () => {
     ['a setting one letter off', 'soft = fillet(edges(plate, parallel: Z), raduis: 2 mm)', 'soft = fillet(edges(plate, parallel: Z), radius: 2 mm)'],
     ['a step one letter off', 'soft = fillet(edges(plates, parallel: Z), radius: 2 mm)', 'soft = fillet(edges(plate, parallel: Z), radius: 2 mm)'],
     ['a distance beside through', 's = sketch(on: plate.top) { c = circle(center: (0, 0), diameter: 5) }\ncut = extrude(s, distance: 6 mm, through: true, cut: plate)', 's = sketch(on: plate.top) { c = circle(center: (0, 0), diameter: 5) }\ncut = extrude(s, through: true, cut: plate)'],
+    ['a sketch inside an extrude', 'peg = extrude(sketch(on: plate.top) {\n  c = circle(center: (0, 0), diameter: 5 mm)\n}, distance: 3 mm, join: plate)', 'peg_sketch = sketch(on: plate.top) {\n  c = circle(center: (0, 0), diameter: 5 mm)\n}\npeg = extrude(peg_sketch, distance: 3 mm, join: plate)'],
     ['a hole on drawn circles', 's = sketch(on: plate.top) { c = circle(center: (0, 0), diameter: 5 mm) }\ndrill = hole(s, through: true)', 's = sketch(on: plate.top) { c = circle(center: (0, 0), diameter: 5 mm) }\ndrill = hole(s, through: true, diameter: 5 mm)'],
     ['a copy with a place of its own', 's = sketch(on: plate.top) { c = ring(circle(center: (0, 7), diameter: 2), center: (0, 0), diameter: 10, count: 4) }', 's = sketch(on: plate.top) { c = ring(circle(diameter: 2), center: (0, 0), diameter: 10, count: 4) }'],
   ])('puts right: %s', (_what, wrong, right) => {

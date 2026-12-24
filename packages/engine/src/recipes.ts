@@ -14,25 +14,26 @@ export const RECIPES: readonly Recipe[] = [
   {
     name: 'box-with-lid',
     asks: /\b(with|and) (a|its) (\w+ )?lid\b/i,
-    shows: 'A hollow box, and a lid with a rim that drops into it. Two bodies, printed side by side.',
+    shows: 'A hollow box, and a lid with a rim that goes into it. Two parts, drawn closed: each in its place.',
     program: `model("Box with lid")
 param length = 70 mm
 param width = 46 mm
 param height = 28 mm
 param wall = 2 mm
-param play = 0.3 mm
+param rim_height = 4 mm
 box_sketch = sketch(on: XY) { outline = rect(center: (0, 0), size: (length, width), corner_radius: 5 mm) }
 box = extrude(box_sketch, distance: height)
 hollow = shell(box, thickness: wall, open: box.top)
-# The lid lies beside the box, upside down: its rim looks up.
-param lid_y = width + 10 mm
-lid_sketch = sketch(on: XY) { outline = rect(center: (0, lid_y), size: (length, width), corner_radius: 5 mm) }
+# The lid lies on the box, where it belongs. Its rim hangs down inside the walls, a sliding fit smaller.
+lid_plane = plane(XY, offset: height)
+lid_sketch = sketch(on: lid_plane) { outline = rect(center: (0, 0), size: (length, width), corner_radius: 5 mm) }
 lid = extrude(lid_sketch, distance: wall)
-rim_sketch = sketch(on: lid.top) {
-  outside = rect(center: (0, lid_y), size: (length - 2 * wall - 2 * play, width - 2 * wall - 2 * play), corner_radius: 3 mm - play)
-  inside = rect(center: (0, lid_y), size: (length - 4 * wall - 2 * play, width - 4 * wall - 2 * play), corner_radius: 1 mm)
+rim_plane = plane(XY, offset: height - rim_height)
+rim_sketch = sketch(on: rim_plane) {
+  outside = rect(center: (0, 0), size: (length - 2 * wall - 2 * sliding, width - 2 * wall - 2 * sliding), corner_radius: 3 mm - sliding)
+  inside = rect(center: (0, 0), size: (length - 4 * wall - 2 * sliding, width - 4 * wall - 2 * sliding), corner_radius: 1 mm)
 }
-rim = extrude(rim_sketch, distance: 4 mm, join: lid)`,
+rim = extrude(rim_sketch, distance: rim_height, join: lid)`,
   },
   {
     name: 'slots-in-a-wall',

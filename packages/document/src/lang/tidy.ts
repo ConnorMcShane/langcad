@@ -12,7 +12,7 @@ export interface Tidied {
 }
 
 /** A fix can bring out the next mistake, which was hidden behind it. */
-const ROUNDS = 12;
+const ROUNDS = 60;
 
 export function tidyProgram(written: string): Tidied {
   const first = nameRepeats(written);
