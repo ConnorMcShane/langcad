@@ -1,7 +1,7 @@
 // Program text to a built part: compile, build, measure. One path for the app's assistant, the command line and the tests.
 
 import { applyConfiguration, compileProgram, type BlobSource, type Compiled, type GeometryKernel, type RegenResult, type Regenerator, type TessellatedBody, type TessellationQuality } from '@cad/document';
-import { mechanismOf, NOTHING_MOVES, type Mechanism } from './moving';
+import { jointsOf, NOTHING_MOVES, type Mechanism } from './moving';
 import { reportOf, type BuildReport } from './report';
 
 export interface Built {
@@ -21,16 +21,6 @@ export interface BuildEngine {
 
 /** Fine enough to look round in a picture and to find overhangs, coarse enough to be quick. */
 const QUALITY: TessellationQuality = { linear: 0.1, angular: 0.25 };
-
-/** The joints of a program on the bodies it made. */
-export function jointsOf(compiled: Compiled, result: Pick<RegenResult, 'bodies' | 'sketches'>): Mechanism {
-  if (compiled.joints.length === 0) return NOTHING_MOVES;
-  return mechanismOf(compiled.joints, result, (sketch, line) => {
-    const f = compiled.document.features.find((x) => x.id === sketch);
-    const e = f?.kind === 'sketch' ? f.entities.find((x) => x.id === line) : undefined;
-    return e?.kind === 'line' ? [e.start, e.end] : undefined;
-  });
-}
 
 let generation = 0;
 

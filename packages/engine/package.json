@@ -6,7 +6,8 @@
   "description": "The CAD engine without an interface (ADR-019): builds a program with the real kernel and solver, reports what was built and what went wrong, checks it for printing, and draws it.",
   "exports": {
     ".": "./src/index.ts",
-    "./headless": "./src/headless.ts"
+    "./headless": "./src/headless.ts",
+    "./moving": "./src/moving.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

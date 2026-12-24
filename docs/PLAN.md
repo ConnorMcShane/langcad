@@ -35,8 +35,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 | R7 | CAD as a language | One text is the model: the tools, the assistant and the file all use it. The assistant writes, checks and corrects complete parts | live | 2026-12-21 | 2026-12-23 |
 | R8 | Better AI for every model | Measure how well models design parts, and improve the language and its messages for all of them | building | 2026-12-23 | 2026-12-27 |
 | R10 | A clean base | A good README, one guide for every model, tidy code and documents, and a faster way of working | planned | 2026-12-27 | 2026-12-29 |
-| R11 | Assemblies | Several parts in one model, placed by how they fit together, with standard screws, nuts and bearings and a parts list | planned | 2026-12-29 | 2027-01-04 |
-| R12 | Moving parts | Hinges, sliders and gears that move together, by dragging or with a slider, with a check that nothing collides | planned | 2027-01-04 | 2027-01-09 |
+| R11 | Assemblies | Several parts in one model, placed by how they fit together, with standard screws, nuts and bearings and a parts list | building | 2026-12-29 | 2027-01-04 |
+| R12 | Moving parts | Hinges, sliders and gears that move together, by dragging or with a slider, with a check that nothing collides | building | 2027-01-04 | 2027-01-09 |
 | R13 | Exploded views and assembly guides | Drawings with sizes, an exploded view with numbers and a parts list, and a step-by-step guide to print or save as PDF | planned | 2027-01-09 | 2027-01-15 |
 | R14 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | planned | 2027-01-15 | 2027-01-19 |
 | R9 | Hardening | Speed, large models, full tests, licences, known faults | planned | 2027-01-19 | 2027-01-23 |
@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 12:45 | Moving parts, language 1.5: `hinge`, `slider`, `gears` and `attach`, real gear teeth with `gear(...)`, a check at each build of what runs into what, and sliders with a play button in the 3D view. The phone holder for a bike, asked of Qwen in the app: 16 minutes, ten versions, none without errors, so nothing was made. The app stopped it, as it should |
 | 2026-12-24 12:10 | A README with a picture. The early experiments and the notes from before the rebuild are out of the main tree; the git tag `research-experiments` keeps them |
 | 2026-12-24 11:45 | Fixed: the assistant looked up the language until its steps were used up, and made nothing. With a local model each look-up was cut short one step later, so it read the same again. Look-ups stay whole until the next build, a repeat is refused, and a run of them is one line in the chat. Language 1.4: a clean-up step before every build, params in edge rules, the shape `arch`. One short guide for every model, with at most one recipe, chosen by code. Haiku: 99% on 21 tasks, 18 passed; on the 20 tasks it did before, 94% became 99% (one run each). Decided: local models stay, without tuning only for them; new work is measured with Haiku, and with Opus before a release; the full browser suite runs before a release, the affected tests before a normal push |
 | 2026-12-24 11:15 | New direction, as you asked: ambitious assemblies with moving parts, exploded views and assembly guides, developed with Haiku and Opus. The language and the guide stay the same for every model, and tuning for Qwen stops . The Qwen test that was running was stopped: 10 first designs with the new version, none fully right (best 81%), and no comparison with the live version. New releases R10 to R14; hardening comes last |
@@ -319,17 +320,18 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Feature | Status | Release | Note |
 |---|---|---|---|
-| Design of assemblies in the CAD language | planned | R11 | First step: write example programs (a hinge box, a gearbox, an adjustable phone holder for a bike) and agree how they read before building anything |
+| Design of assemblies in the CAD language | live | R11 | A part is a body, all parts are in one program in their assembled place, and joints are lines of their own (ADR-022). Chosen in autonomous mode; you can change it |
 | Several parts in one model, one part used many times | planned | R11 | Today a model can hold separate bodies, but no named parts with copies that stay the same |
 | Place parts by how they fit | planned | R11 | Such as "this shaft in that hole" and "this face on that face", in place of coordinates. Easier for people and for AI models |
 | Fits and play | planned | R11 | Loose, sliding or tight as a word, with the right gap for 3D printing |
 | Standard parts | planned | R11 | Screws, nuts, washers, bearings and motors by their size name |
 | Parts list | planned | R11 | Names, numbers and what to print or buy |
-| Check that parts do not overlap | planned | R11 | Measured by code. The assistant hears which two parts collide and where |
-| Joints: hinge, slider, fixed | planned | R12 | With limits, such as 0 to 110 degrees |
-| Gears, racks and belts that drive each other | planned | R12 | The ratio follows from the teeth. Turning one turns the rest |
-| Move the assembly in the 3D view | planned | R12 | Drag a part or a slider, or play it |
-| Check for collisions over the whole movement | planned | R12 | The benchmark already does this for a hinge and two gears |
+| Check that parts do not overlap | live | R11 | Measured by code. The assistant hears which two parts collide and where |
+| Joints: hinge, slider, attach | live | R12 | With limits, such as 0 to 110 degrees |
+| Gears that drive each other | live | R12 | `gear(teeth, module)` draws real teeth, and the second gear takes its place from the first. Turning one turns the rest |
+| Racks, belts and worm gears | planned | R12 | |
+| Move the assembly in the 3D view | live | R12 | A slider and a play button for each joint. Dragging the part itself comes later |
+| Check for collisions over the whole movement | live | R12 | Every joint is moved through its range at each build. Warnings say which parts meet, at which angle and where. One joint at a time |
 | Benchmark tasks for assemblies | planned | R12 | With fixed checks, and some held out |
 
 ### Drawings and assembly guides

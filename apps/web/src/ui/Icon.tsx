@@ -1,6 +1,8 @@
 import type { ReactElement, SVGProps } from 'react';
 
 export type IconName =
+  | 'play'
+  | 'pause'
   | 'code'
   | 'chart'
   | 'search'
@@ -347,6 +349,8 @@ const PATHS: Record<IconName, ReactElement> = {
       <circle cx="8" cy="8" r="2" fill="currentColor" stroke="none" />
     </>
   ),
+  play: <path d="M5 3.2v9.6L12.6 8z" />,
+  pause: <path d="M5.5 3.5v9M10.5 3.5v9" />,
   section: (
     <>
       <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />

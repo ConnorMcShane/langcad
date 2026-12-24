@@ -1,7 +1,7 @@
 // Parts that move. A program's joints say what may turn or slide; this file works out where each body is for a given setting, and
 // moves everything through its range to find what runs into what. Only arithmetic on the built bodies: no model judges it.
 
-import { localToModel, resolveRef, type AxisRef, type BodyState, type Joint, type JointAxis, type RegenResult, type SourceSpan, type TessellatedBody, type TopoRef } from '@cad/document';
+import { localToModel, resolveRef, type AxisRef, type BodyState, type Compiled, type Joint, type JointAxis, type RegenResult, type SourceSpan, type TessellatedBody, type TopoRef } from '@cad/document';
 import { Solid, type V3 } from './solid';
 
 /** A turn and a move: three rows of four numbers. */
@@ -143,6 +143,16 @@ export function mechanismOf(joints: readonly Joint[], result: Pick<RegenResult, 
   // The first gear of a train needs no hinge of its own: it turns about its middle.
   for (const j of placed) if (j.kind === 'gears' && !driven.has(j.by) && !limits.has(j.by) && !drives.some((d) => d.body === j.by)) drives.push({ id: j.id, body: j.by, unit: 'angle', from: 0, to: FULL_TURN });
   return { joints: placed, drives, lost };
+}
+
+/** The joints of a program on the bodies it made. */
+export function jointsOf(compiled: Compiled, result: Pick<RegenResult, 'bodies' | 'sketches'>): Mechanism {
+  if (compiled.joints.length === 0) return NOTHING_MOVES;
+  return mechanismOf(compiled.joints, result, (sketch, line) => {
+    const f = compiled.document.features.find((x) => x.id === sketch);
+    const e = f?.kind === 'sketch' ? f.entities.find((x) => x.id === line) : undefined;
+    return e?.kind === 'line' ? [e.start, e.end] : undefined;
+  });
 }
 
 // ---------- where the bodies are ----------

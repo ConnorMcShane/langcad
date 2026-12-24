@@ -9,6 +9,7 @@ import { holdKernelRequests, modelling, sketchSolver } from '../modelling/runtim
 import { partIsRebuilding } from '../modelling/part-rebuilding';
 import { sketchMode } from '../sketch-mode';
 import { SketchBox } from '../sketch-mode/SketchBox';
+import { MotionBar } from '../motion/MotionBar';
 import { PrintCheckPanel } from '../print-check/PrintCheckPanel';
 import { MeasureHint } from '../measure/MeasureHint';
 import { describeSelection, type FilterKind } from '../model/selection';
@@ -303,6 +304,7 @@ export function ViewportPane() {
             </p>
           </div>
         )}
+        <MotionBar viewport={viewport} shown={partMode && hasBodies && !featureDialog && !planeDialog} />
         <ProjectNotices />
       </div>
 

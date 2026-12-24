@@ -1,0 +1,65 @@
+/* The bar for moving parts, at the foot of the view. */
+.motion-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel-raised);
+  box-shadow: var(--shadow-sm);
+  pointer-events: auto;
+}
+
+.motion-drives {
+  flex: 1;
+  min-width: 0;
+  max-height: 132px;
+  overflow: auto;
+}
+
+.motion-drive {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.motion-drive label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.motion-name {
+  flex: 0 1 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.motion-drive input {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--accent);
+}
+
+.motion-drive output {
+  width: 58px;
+  text-align: right;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.motion-play {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

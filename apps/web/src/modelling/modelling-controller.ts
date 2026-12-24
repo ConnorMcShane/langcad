@@ -40,7 +40,8 @@
 //   reportKernelCrash()            called when the kernel worker was replaced (counted in the state)
 //   dispose()                      removes the bodies, releases the tokens and stops the worker
 
-import { ProgramError, type Diag } from '@cad/document';
+import { jointsOf, NOTHING_MOVES, type Mechanism } from '@cad/engine/moving';
+import { compileProgram, ProgramError, type Diag } from '@cad/document';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { ThreadDrawing } from '@cad/document';
 import { IMPORT_PLANE, parseSketchFile, reportOf, sketchFeatureFromImport, type SketchImportReport } from '@cad/document';
@@ -202,6 +203,8 @@ export interface ModellingState {
   readonly planes: ReadonlyMap<Id, PlaneFrame>;
   /** The curve of each helix of the latest committed run, by feature id (P7-02). */
   readonly helices: ReadonlyMap<Id, HelixCurve>;
+  /** How the bodies on screen may move, from the joints of the program. */
+  readonly mechanism: Mechanism;
   /** The value of each parameter in the latest committed run, by parameter id. Empty before the first run. */
   readonly paramValues: ReadonlyMap<Id, Value>;
   /** Why a parameter's expression could not be evaluated, by parameter id. */
@@ -491,6 +494,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
     threads: new Map(),
     planes: new Map(),
     helices: new Map(),
+    mechanism: NOTHING_MOVES,
     paramValues: new Map(),
     paramIssues: {},
     preview: null,
@@ -609,6 +613,16 @@ export function createModellingController(options: ModellingOptions): ModellingC
     refreshBusy();
   };
 
+  /** The joints are only in the program text, so they are read from it. */
+  const movingParts = (run: RegenRun['current']): Mechanism => {
+    try {
+      return /\b(hinge|slider|gears)\(/.test(store.source) ? jointsOf(compileProgram(store.source), run) : NOTHING_MOVES;
+    } catch {
+      // A model that cannot be written as text has no joints.
+      return NOTHING_MOVES;
+    }
+  };
+
   /** Shows the bodies of a committed run. The viewport shows the last fully valid run; the current one may be failing. */
   const applyRun = (run: RegenRun) => {
     const features: Record<Id, FeatureState> = {};
@@ -625,6 +639,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
       threads: run.current.threads,
       planes: run.current.planes,
       helices: run.current.helices,
+      mechanism: run.current.status === 'ok' ? movingParts(run.current) : NOTHING_MOVES,
       paramValues: run.current.paramValues,
       paramIssues,
       rebuildCancelled: false,

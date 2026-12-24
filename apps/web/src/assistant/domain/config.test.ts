@@ -17,7 +17,7 @@ describe('system prompt', () => {
   });
 
   it('gives the recipe its request asks for, and no other', () => {
-    expect(designPrompt('a gear with 20 teeth')).toMatch(/A spur gear with involute teeth/);
+    expect(designPrompt('a gear with 20 teeth')).toMatch(/Two gears that run together/);
     expect(designPrompt('a box of 20 mm')).toBe(designPrompt());
     expect(designPrompt()).not.toMatch(/recipe/);
   });

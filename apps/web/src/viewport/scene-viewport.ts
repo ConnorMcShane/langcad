@@ -30,6 +30,7 @@ import {
 import { CameraRig } from './camera-rig';
 import { AdaptiveGrid } from './adaptive-grid';
 import { bodyCatalog, type BodyCatalogStore } from './body-catalog';
+import { AT_REST, type Pose } from '@cad/engine/moving';
 import { BodyVisual, NO_HIGHLIGHT, type FaceMark } from './body-visual';
 import { boundsOf, topologyCounts, topologyKeys, type DisplayMesh, type EdgeSegments } from './display-mesh';
 import { buildHighlights } from './highlight';
@@ -202,6 +203,8 @@ export class SceneViewport {
   private readonly section: SectionCap;
   private readonly builder: PickIndexBuilder;
   private readonly bodies = new Map<string, BodyRecord>();
+  /** Bodies that a joint has moved away from where they are drawn. */
+  private moved: ReadonlyMap<string, Pose> = new Map();
   private readonly raycaster = new Raycaster();
   private readonly occluders: OccluderScene = occluderOver(() => this.readyBvhs());
   /** Distance along a ray to the nearest offset plane it crosses, or null. Set by the offset plane view. */
@@ -656,7 +659,7 @@ export class SceneViewport {
     let pendingDepth = Infinity;
     if (range) {
       for (const [id, rec] of this.bodies) {
-        if (this.hiddenBodies.has(id)) continue;
+        if (this.hiddenBodies.has(id) || this.moved.has(id)) continue;
         if (!rec.bvh) {
           if (!rec.error && rec.bounds) pendingDepth = Math.min(pendingDepth, rayBoundsEntry(rec.bounds, o, d) ?? Infinity);
           continue;
@@ -817,7 +820,7 @@ export class SceneViewport {
     const tol2 = VERTEX_TOLERANCE_PX * VERTEX_TOLERANCE_PX;
     const list: Candidate[] = [];
     for (const [id, rec] of this.bodies) {
-      if (this.hiddenBodies.has(id)) continue;
+      if (this.hiddenBodies.has(id) || this.moved.has(id)) continue;
       const v = rec.mesh.vertices;
       const n = v.length / 3;
       for (let i = 0; i < n; i++) {
@@ -845,7 +848,7 @@ export class SceneViewport {
     const list: Candidate[] = [];
     const section = ctx.section;
     for (const [id, rec] of this.bodies) {
-      if (this.hiddenBodies.has(id)) continue;
+      if (this.hiddenBodies.has(id) || this.moved.has(id)) continue;
       const seg = rec.visual.segments;
       const pos = seg.positions;
       const count = pos.length / 6;
@@ -926,6 +929,28 @@ export class SceneViewport {
     const out: MeshBVH[] = [];
     for (const rec of this.bodies.values()) if (rec.bvh) out.push(rec.bvh);
     return out;
+  }
+
+  /**
+   * Shows bodies in another place than they are drawn, for parts that move. A body that is not listed goes back. A moved body cannot be
+   * picked: its faces and edges are not where the model has them.
+   */
+  setPoses(poses: ReadonlyMap<string, Pose>): void {
+    if (this.disposed || (poses.size === 0 && this.moved.size === 0)) return;
+    const before = this.moved;
+    this.moved = new Map([...poses].filter(([, m]) => m.some((x, i) => Math.abs(x - AT_REST[i]!) > 1e-12)));
+    for (const id of new Set([...before.keys(), ...this.moved.keys()])) this.place(id);
+    this.hoverDirty = true;
+    this.invalidate();
+  }
+
+  private place(bodyId: string): void {
+    const root = this.bodies.get(bodyId)?.visual.root;
+    if (!root) return;
+    const m = this.moved.get(bodyId) ?? AT_REST;
+    root.matrixAutoUpdate = false;
+    root.matrix.set(m[0]!, m[1]!, m[2]!, m[3]!, m[4]!, m[5]!, m[6]!, m[7]!, m[8]!, m[9]!, m[10]!, m[11]!, 0, 0, 0, 1);
+    root.matrixWorldNeedsUpdate = true;
   }
 
   /** Hidden bodies are not drawn and cannot be picked. Their state is kept, so showing them again is immediate. */
@@ -1074,6 +1099,7 @@ export class SceneViewport {
     };
     visual.root.visible = !this.hiddenBodies.has(mesh.bodyId);
     this.bodies.set(mesh.bodyId, rec);
+    if (this.moved.has(mesh.bodyId)) this.place(mesh.bodyId);
     rec.cancelDeadline = pickIndexDeadline(
       PICK_INDEX_TIMEOUT_MS,
       () => !this.disposed && this.bodies.get(mesh.bodyId) === rec && !rec.bvh && !rec.error,
