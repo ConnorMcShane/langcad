@@ -288,7 +288,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Cuts all the way through go both ways | live | R8 | From a plane in the middle of a part. Also in the Extrude panel. A cut that misses the part is an error |
 | Edits that fit are made, also when one does not | live | R8 | Before, one wrong line refused the whole group |
 | Assistant may not say "done" after a refused change | planned | R8 | Seen in the benchmark: the change was refused and the model still reported success |
-| Find out why Qwen4 fell from 84% to 68% | done | R8 | Most likely luck in the 84% run: the older version fails the same parts when it is tried again |
+| Find out why Qwen4 fell from 84% to 68% | live | R8 | Most likely luck in the 84% run: the older version fails the same parts when it is tried again |
 | Params in edge rules, and recipes only when they fit | planned | R8 | `near: (0, width / 2, 0)` is refused today and cost a build in half of the fork designs. A recipe is read when it does not suit the part |
 | Several tries for each task | planned | R8 | One try depends much on luck with a local model. Three tries and the middle score would show if a change helps |
 | Harder benchmark tasks | building | R8 | All nine count from version 2.0, decided 2026-12-24. The held-out clamp is replaced by a tube cap. Next: a whole run of each model |
