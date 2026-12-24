@@ -89,6 +89,11 @@ export interface Motor {
   ))[];
   /** What to leave room for, in words. */
   readonly room: string;
+  /**
+   * The openings of a wall it is screwed to, from the shaft, with a little room. `shaft: 'through'`: its mounting face lies on the wall and
+   * the shaft goes through. `'away'`: its tabs lie on the wall, its body goes in, and the shaft stands out.
+   */
+  readonly mount: { readonly shaft: 'through' | 'away'; readonly screws: number } & ({ readonly round: number } | { readonly box: readonly [number, number]; readonly at: readonly [number, number] });
 }
 
 const square = (d: number): (readonly [number, number])[] => [[d / 2, d / 2], [-d / 2, d / 2], [-d / 2, -d / 2], [d / 2, -d / 2]];
@@ -101,6 +106,7 @@ export const MOTORS: Readonly<Record<string, Motor>> = {
     length: 38,
     solids: [{ from: 'back', to: 0, box: [42.3, 42.3], corner: 4 }, { from: -1, to: 2, round: 22 }],
     room: '42.3 square, 4 holes M3 at (+-15.5, +-15.5) and 4.5 deep, pilot 22 x 2, shaft 5 x 24',
+    mount: { shaft: 'through', round: 22.4, screws: 3.4 },
   },
   NEMA23: {
     label: 'NEMA 23 stepper motor',
@@ -109,6 +115,7 @@ export const MOTORS: Readonly<Record<string, Motor>> = {
     length: 56,
     solids: [{ from: -5, to: 0, box: [56.4, 56.4], corner: 3 }, { from: 'back', to: -4, box: [56.4, 56.4], corner: 17 }, { from: -1, to: 1.6, round: 38.1 }],
     room: '56.4 square, 4 holes of 5 through its flange at (+-23.57, +-23.57), pilot 38.1 x 1.6, shaft 6.35 x 21',
+    mount: { shaft: 'through', round: 38.5, screws: 5.3 },
   },
   '28BYJ-48': {
     label: '28BYJ-48 geared stepper motor',
@@ -116,6 +123,7 @@ export const MOTORS: Readonly<Record<string, Motor>> = {
     holes: { across: 4.2, at: [[17.5, -8], [-17.5, -8]] },
     solids: [{ from: -19, to: 0, round: 28, at: [0, -8] }, { from: -1, to: 0, box: [35, 7], at: [0, -8] }, { from: -1, to: 0, round: 7, at: [17.5, -8] }, { from: -1, to: 0, round: 7, at: [-17.5, -8] }, { from: -18, to: -1, box: [14.6, 17], at: [0, -16.5] }, { from: -1, to: 1.5, round: 9 }],
     room: 'body 28 x 19 with its middle at (0, -8), 2 holes of 4.2 at (+-17.5, -8), boss 9 x 1.5, shaft 5 x 10',
+    mount: { shaft: 'through', round: 9.4, screws: 4.3 },
   },
   SG90: {
     label: 'SG90 micro servo',
@@ -123,6 +131,8 @@ export const MOTORS: Readonly<Record<string, Motor>> = {
     holes: { across: 2, at: [[19.5, 0], [-8.5, 0]] },
     solids: [{ from: -15.6, to: 2.4, box: [22.8, 12.4], at: [5.5, 0] }, { from: 0, to: 2.5, box: [32, 12.4], at: [5.5, 0] }, { from: 2, to: 6.7, round: 11.8 }],
     room: 'it sits on its tabs, its body goes through a hole of 22.8 x 12.4 with its middle at (5.5, 0) and 15.6 deep, 2 screw holes at (19.5, 0) and (-8.5, 0), shaft 4.8, its end 11.1 above',
+    // Its screws cut their own thread.
+    mount: { shaft: 'away', box: [23.2, 12.8], at: [5.5, 0], screws: 1.6 },
   },
 };
 

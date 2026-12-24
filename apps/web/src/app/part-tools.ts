@@ -120,13 +120,13 @@ function drawingTool(): PartTool {
 function insertTool(): PartTool {
   return {
     id: 'standardPart',
-    label: 'Insert a screw, nut, washer or bearing',
+    label: 'Insert a screw, nut, washer, bearing or motor',
     text: 'Insert',
     icon: 'standardPart',
     group: 'assembly',
     testId: 'new-standard-part',
-    keywords: ['screw', 'bolt', 'nut', 'washer', 'bearing', 'fastener', 'hardware', 'standard part', 'bought', 'M3', 'M4', 'M5', '608', 'assembly'],
-    help: 'Put a real screw, nut, washer or ball bearing into the holes you click. The size and length are proposed from the hole.',
+    keywords: ['screw', 'bolt', 'nut', 'washer', 'bearing', 'fastener', 'hardware', 'standard part', 'bought', 'motor', 'servo', 'stepper', 'NEMA 17', 'SG90', 'M3', 'M4', 'M5', '608', 'assembly'],
+    help: 'Put a real screw, nut, washer or ball bearing into the holes you click, or a motor on a face, with the holes it needs.',
     disabled: (s) => s.locked || s.busy,
     run: () => openFeatureDialog({ mode: 'create', kind: 'standardPart' }, pickKindOf('standardPart')),
   };

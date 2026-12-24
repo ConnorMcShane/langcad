@@ -54,7 +54,6 @@ test('screws and nuts go into the holes that are clicked', async ({ page }) => {
   await expect(page.locator('[data-testid^="body-visible-"]')).toHaveCount(3);
   await expect(page.locator('[data-testid^="body-visible-"][aria-pressed="true"]')).toHaveCount(0);
   expect(await bodyVolumes(page)).toHaveLength(3);
-  await page.screenshot({ path: '/private/tmp/claude-501/s/468759476169/scratchpad/insert.png' });
   await page.getByTestId('program-toggle').click();
   await expect(text(page)).toHaveValue(/screw\("M4", length: 12 mm, at: \[\(-15 mm, 0 mm, 8 mm\), \(15 mm, 0 mm, 8 mm\)\]/);
   await expect(text(page)).toHaveValue(/nut\("M4", at: \(15 mm, 0 mm, 0 mm\), facing: -Z/);
@@ -63,3 +62,51 @@ test('screws and nuts go into the holes that are clicked', async ({ page }) => {
   await expect(text(page)).toHaveValue(/screw\(/);
   expect(errors).toEqual([]);
 });
+
+const WALL = `model("Wall")
+s = sketch(on: XY) {
+  r = rect(center: (0, 0), size: (90, 70))
+}
+plate = extrude(s, distance: 6 mm)
+`;
+
+for (const [size, holes] of [['NEMA17', 5], ['28BYJ-48', 3], ['SG90', 3]] as const) {
+  test(`a ${size} goes on the face that is clicked, and its holes into the wall`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = await open(page);
+    await page.getByTestId('program-toggle').click();
+    await text(page).fill(WALL);
+    await text(page).press('ControlOrMeta+Enter');
+    await expect.poll(async () => (await bodyVolumes(page)).length, { timeout: 20_000 }).toBe(1);
+    await waitIdle(page);
+    await page.getByTestId('program-toggle').click();
+    const before = (await bodyVolumes(page))[0]!;
+    await page.getByTestId('new-standard-part').click();
+    await page.getByTestId('field-insert-part').selectOption('motor');
+    await page.getByTestId('field-insert-size').selectOption(size);
+    await settleCamera(page);
+    // A face can be picked once its index is built, a moment after the body appears.
+    const spot: [number, number, number] = [20, -15, 6];
+    await expect.poll(() => page.evaluate((p) => {
+      const hook = (window as unknown as { __sketchStudio: { project(p: number[]): { x: number; y: number }; pickCanvas(x: number, y: number): { kind: string } | null } }).__sketchStudio;
+      const c = hook.project(p);
+      return hook.pickCanvas(c.x, c.y)?.kind;
+    }, spot)).toBe('face');
+    await clickWorld(page, spot);
+    await expect(page.getByTestId('motor-note')).toBeVisible();
+    await page.getByTestId('field-motor-a').fill('5 mm');
+    await page.getByTestId('field-motor-turn').fill('90 deg');
+    await page.getByTestId('dialog-ok').click();
+    await expect(page.getByTestId('feature-dialog')).toHaveCount(0, { timeout: 30_000 });
+    await waitIdle(page);
+    expect(Math.min(...(await bodyVolumes(page)).filter((v) => v > before * 0.5))).toBeLessThan(before);
+    await page.getByTestId('program-toggle').click();
+    const program = await text(page).inputValue();
+    expect(program).toMatch(new RegExp(`motor\\("${size}"`));
+    expect(program.match(/circle\(/g)?.length).toBe(size === 'SG90' ? holes - 1 : holes);
+    // One step for the user: undo takes the motor and its holes away together.
+    await page.getByTestId('undo-button').click();
+    await expect(text(page)).toHaveValue(WALL);
+    expect(errors).toEqual([]);
+  });
+}

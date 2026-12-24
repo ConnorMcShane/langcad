@@ -55,7 +55,7 @@ import { buildSplit, planeOfListRow, type SplitDraft } from '../../modelling/spl
 import { buildThread, diameterOfSubject, previewOf, type ThreadDraft } from '../../modelling/thread-forms';
 import { ThreadFields } from './ThreadFields';
 import { StandardPartFields } from './StandardPartFields';
-import { buildStandardPart, fillsHoles, insertName, seatOfPick, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
+import { buildMotor, buildStandardPart, fillsHoles, insertName, openingsFor, seatOfPick, wallOfPick, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
 import { MoveFields, RotateFields, ScaleFields } from './TransformFields';
 import { ThickenFields, TiltFields } from './ThickenFields';
 import { RibFields, SurfaceFields } from './RibFields';
@@ -100,7 +100,7 @@ interface Session {
 }
 
 function newFeatureId(kind: DialogKind): Id {
-  return `${kind}_${Math.random().toString(36).slice(2, 8)}`;
+  return `${kind === 'standardPart' ? 'part' : kind}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
 export function FeatureDialog() {
@@ -493,7 +493,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         modelling.discardPreview();
         return;
       }
-      void modelling.preview(previewLabel(session), changeFor(session, previewOf(r.feature))).then((o) => {
+      void modelling.preview(previewLabel(session), changeFor(session, previewOf(r.feature), stepsBefore(draft, session, picks, ctx))).then((o) => {
         if (mine === seq.current) setRefusal(o.status === 'refused' ? { code: o.code, message: o.message } : null);
       });
     }, PREVIEW_DELAY_MS);
@@ -584,8 +584,9 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     setBusyOk(true);
     setSubmitError(null);
     try {
-      let out = await modelling.preview(previewLabel(session), changeFor(session, result.feature));
-      if (out.status === 'superseded') out = await modelling.preview(previewLabel(session), changeFor(session, result.feature));
+      const before = stepsBefore(draft, session, picks, ctx);
+      let out = await modelling.preview(previewLabel(session), changeFor(session, result.feature, before));
+      if (out.status === 'superseded') out = await modelling.preview(previewLabel(session), changeFor(session, result.feature, before));
       if (out.status === 'unchanged') {
         keepViewOfDialog();
         closeFeatureDialog();
@@ -602,7 +603,8 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
       // The engine fails this feature. A new feature, or an edit that breaks a working one, is refused: nothing is committed,
       // the dialog stays open and says why. A feature that was already failing is committed as before, and the error stays
       // on the dialog, so a partial repair or a rename can be saved.
-      const failed = out.status === 'shown' ? out.preview.features[session.featureId] : undefined;
+      const shown = out.status === 'shown' ? out.preview.features : {};
+      const failed = [...before.map((f) => f.id), session.featureId].map((id) => shown[id]).find((x) => x?.state === 'error');
       const failure = failed && failed.state === 'error' ? plainFailure(failed.message, draft.name) : null;
       if (failure !== null && !failedAtOpen) {
         modelling.discardPreview();
@@ -842,7 +844,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
           />
         ) : null}
         {draft.kind === 'standardPart' ? (
-          <StandardPartFields draft={draft} update={update as (p: Partial<StandardPartDraft>) => void} errors={attempted ? errors : {}} doc={docBefore} env={env} seats={seatsOf(picks, ctx)} />
+          <StandardPartFields draft={draft} update={update as (p: Partial<StandardPartDraft>) => void} errors={attempted ? errors : {}} doc={docBefore} env={env} seats={draft.part === 'motor' ? [] : seatsOf(picks, ctx)} wall={draft.part === 'motor' ? wallUnder(picks, ctx) : undefined} editing={session.editing} />
         ) : null}
         {draft.kind === 'split' ? (
           <SplitFields
@@ -940,11 +942,11 @@ function previewLabel(session: Session): string {
 }
 
 /** The document change that makes the feature: added at the end of the tree, or replacing the edited feature. */
-function changeFor(session: Session, feature: Feature): (doc: ReturnType<typeof modelling.getState>['document']) => ReturnType<typeof modelling.getState>['document'] {
+function changeFor(session: Session, feature: Feature, before: readonly Feature[] = []): (doc: ReturnType<typeof modelling.getState>['document']) => ReturnType<typeof modelling.getState>['document'] {
   if (session.editing) return (d) => editFeature(d, session.featureId, () => feature);
   if (feature.kind === 'hole') return (d) => addHole(d, feature);
   if (feature.kind === 'pattern') return (d) => (feature.spec.type === 'mirror' ? addMirror(d, feature) : addPattern(d, feature));
-  return (d) => addFeature(d, feature);
+  return (d) => [...before, feature].reduce((doc, f) => addFeature(doc, f), d);
 }
 
 /** Points of one sketch, by id, as the document stores them (construction points are not offered). */
@@ -1007,6 +1009,17 @@ function seatsOf(picks: readonly Pick[], ctx: BuildContext): (Seat | null)[] {
   return picks.map((p) => seatOfPick(p, ctx, bodyCatalog.getState().bodies[p.bodyId]));
 }
 
+/** The wall that was clicked last. One dialog sets one motor. */
+function wallUnder(picks: readonly Pick[], ctx: BuildContext): MotorWall | null | undefined {
+  const pick = picks.at(-1);
+  return pick && wallOfPick(pick, ctx, bodyCatalog.getState().bodies[pick.bodyId]);
+}
+
+/** Steps that go in with a new feature, just before it. */
+function stepsBefore(draft: FeatureDraft, session: Session, picks: readonly Pick[], ctx: BuildContext): Feature[] {
+  return draft.kind === 'standardPart' && !session.editing ? openingsFor(draft, wallUnder(picks, ctx), ctx) : [];
+}
+
 function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext, repeat: RepeatInputs): BuildResult {
   switch (draft.kind) {
     case 'extrude':
@@ -1051,7 +1064,7 @@ function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext, repea
     case 'surface':
       return buildSurface(draft, ctx);
     case 'standardPart':
-      return buildStandardPart(draft, seatsOf(picks, ctx), ctx);
+      return draft.part === 'motor' ? buildMotor(draft, wallUnder(picks, ctx), ctx) : buildStandardPart(draft, seatsOf(picks, ctx), ctx);
   }
 }
 

@@ -2,15 +2,17 @@
 // gives its middle line, its width and its two ends; the part sits on one of those ends. The size and the length are proposed from the
 // hole and stay the user's once they are changed.
 
-import { BALL_BEARINGS, LENGTH, METRIC_SETS, standardSizes, type ModelDocument, type ScrewHead, type StandardPartFeature, type TopoRef } from '@cad/document';
+import { ANGLE, BALL_BEARINGS, LENGTH, METRIC_SETS, MOTORS, standardSizes, type Feature, type ModelDocument, type ScrewHead, type StandardPartFeature, type TopoRef } from '@cad/document';
+import { motorOpenings, motorSpot, wallOf, wallThickness, type MotorChoice, type Triangles, type Wall } from './motor-forms';
 import { checkScalar, fail, nameCheck, positiveLength, type BuildContext, type BuildResult, type FieldErrors, type Pick as FacePick } from './feature-forms';
 
-export type InsertPart = 'screw' | 'nut' | 'washer' | 'bearing';
+export type InsertPart = StandardPartFeature['part'];
 export const INSERT_PARTS: readonly { readonly id: InsertPart; readonly label: string }[] = [
   { id: 'screw', label: 'Screw' },
   { id: 'nut', label: 'Nut' },
   { id: 'washer', label: 'Washer' },
   { id: 'bearing', label: 'Ball bearing' },
+  { id: 'motor', label: 'Motor' },
 ];
 
 type V3 = readonly [number, number, number];
@@ -38,6 +40,11 @@ export interface StandardPartDraft {
   /** Proposed from the hole until the user chooses. */
   readonly autoSize: boolean;
   readonly autoLength: boolean;
+  /** For motors: from the middle of the face along its two axes, the turn about the shaft, and the openings in the wall. */
+  readonly shiftA: string;
+  readonly shiftB: string;
+  readonly turn: string;
+  readonly openings: boolean;
   /** Where a stored part sits, kept until a hole is clicked. */
   readonly stored?: Spot;
 }
@@ -55,7 +62,7 @@ const SAME = 0.01;
 
 /** "Screw 2": the next free name for a part. */
 export function insertName(doc: ModelDocument, part: StandardPartDraft['part']): string {
-  const label = INSERT_PARTS.find((p) => p.id === part)?.label ?? 'Motor';
+  const label = INSERT_PARTS.find((p) => p.id === part)?.label ?? 'Part';
   for (let n = 1; ; n++) if (!doc.features.some((f) => f.name === `${label} ${n}`)) return `${label} ${n}`;
 }
 
@@ -64,8 +71,10 @@ export function fillsHoles(doc: ModelDocument): string[] {
   return doc.features.flatMap((f) => (f.kind === 'standardPart' && (f.part === 'screw' || f.part === 'nut') ? [f.id] : []));
 }
 
+const MOTOR_START = { shiftA: '0 mm', shiftB: '0 mm', turn: '0 deg', openings: true } as const;
+
 export function defaultStandardPartDraft(name: string): StandardPartDraft {
-  return { kind: 'standardPart', name, part: 'screw', size: 'M3', head: 'socket', length: '10 mm', otherEnd: false, autoSize: true, autoLength: true };
+  return { kind: 'standardPart', name, part: 'screw', size: 'M3', head: 'socket', length: '10 mm', otherEnd: false, autoSize: true, autoLength: true, ...MOTOR_START };
 }
 
 /** The hole behind a round face, from its reference and the points of its mesh. Null when it is not round or does not lie along X, Y or Z. */
@@ -156,8 +165,64 @@ function placed(d: StandardPartDraft, seats: readonly Seat[]): Spot {
   };
 }
 
+interface FaceMesh extends Triangles {
+  readonly faces: readonly { readonly firstTriangle: number; readonly triangleCount: number }[];
+}
+export type MotorWall = Wall & { readonly mesh: Triangles };
+
+/** What the fields of a motor say, as numbers, or the messages beside them. */
+export function motorChoice(d: StandardPartDraft, ctx: Pick<BuildContext, 'env'>): { readonly choice: MotorChoice; readonly errors: FieldErrors } {
+  const errors: FieldErrors = {};
+  const read = (text: string, dim: typeof LENGTH, field: 'offset' | 'angle'): number => {
+    const c = checkScalar(text, dim, ctx.env);
+    if (!c.ok) errors[field] = c.message;
+    return c.ok ? c.value : 0;
+  };
+  const shift = [read(d.shiftA, LENGTH, 'offset'), read(d.shiftB, LENGTH, 'offset')] as const;
+  return { choice: { size: d.size, shift, turn: read(d.turn, ANGLE, 'angle') }, errors };
+}
+
+/** `wall` is undefined when no face is picked, and null for one that cannot carry a motor. */
+export function buildMotor(d: StandardPartDraft, wall: MotorWall | null | undefined, ctx: BuildContext): BuildResult<StandardPartFeature> {
+  const { choice, errors } = motorChoice(d, ctx);
+  const nm = nameCheck(d.name);
+  if (nm) errors.name = nm;
+  if (!MOTORS[d.size]) errors.size = 'Choose a motor from the list.';
+  if (wall === null) errors.faces = 'That face is not flat, or it is slanted. Click a flat face along X, Y or Z.';
+  else if (!wall && !d.stored) errors.faces = 'Click the flat face that the motor sits on.';
+  let length: string | undefined;
+  if (MOTORS[d.size]?.length !== undefined && d.length.trim() !== '') {
+    const l = positiveLength(d.length, ctx.env);
+    if (l.ok) length = l.expr;
+    else errors.length = l.message;
+  }
+  if (Object.keys(errors).length > 0) return fail(errors);
+  const spot = wall ? motorSpot(choice, wall) : undefined;
+  const mm = (x: number): { expr: string } => ({ expr: `${x} mm` });
+  const seat: Spot = spot ? { places: [[mm(spot.place[0]), mm(spot.place[1]), mm(spot.place[2])]], facing: spot.facing } : d.stored!;
+  const before = ctx.doc.features.find((f) => f.id === ctx.featureId);
+  return {
+    ok: true,
+    feature: {
+      id: ctx.featureId, name: d.name.trim(), kind: 'standardPart', suppressed: before?.suppressed ?? false, part: 'motor', size: d.size,
+      ...(length === undefined ? {} : { length: { expr: length } }),
+      ...seat,
+      ...(choice.turn === 0 ? {} : { turn: { expr: d.turn.trim() } }),
+    },
+  };
+}
+
+/** The steps that go in before a new motor: the marks on the wall and the openings. */
+export function openingsFor(d: StandardPartDraft, wall: MotorWall | null | undefined, ctx: BuildContext): Feature[] {
+  if (d.part !== 'motor' || !d.openings || !wall) return [];
+  const { choice } = motorChoice(d, ctx);
+  const thick = wallThickness(choice, wall, wall.mesh);
+  return thick === undefined ? [] : motorOpenings(choice, wall, `${thick} mm`, { id: ctx.featureId, name: d.name.trim() });
+}
+
 /** `seats` has one entry for each pick: null for a face that is no hole along an axis. */
 export function buildStandardPart(d: StandardPartDraft, seats: readonly (Seat | null)[], ctx: BuildContext): BuildResult<StandardPartFeature> {
+  if (d.part === 'motor') return buildMotor(d, undefined, ctx);
   const errors: FieldErrors = {};
   const nm = nameCheck(d.name);
   if (nm) errors.name = nm;
@@ -169,10 +234,6 @@ export function buildStandardPart(d: StandardPartDraft, seats: readonly (Seat | 
   let length: string | undefined;
   if (d.part === 'screw') {
     const l = positiveLength(d.length, ctx.env);
-    if (l.ok) length = l.expr;
-    else errors.length = l.message;
-  } else if (d.part === 'motor' && d.length.trim() !== '') {
-    const l = checkScalar(d.length, LENGTH, ctx.env);
     if (l.ok) length = l.expr;
     else errors.length = l.message;
   }
@@ -198,17 +259,27 @@ export function buildStandardPart(d: StandardPartDraft, seats: readonly (Seat | 
 }
 
 export function draftFromStandardPart(f: StandardPartFeature): StandardPartDraft {
-  return { kind: 'standardPart', name: f.name, part: f.part, size: f.size, head: f.head ?? 'socket', length: f.length?.expr ?? '', otherEnd: false, autoSize: false, autoLength: false, stored: { places: f.places, facing: f.facing } };
+  return { kind: 'standardPart', name: f.name, part: f.part, size: f.size, head: f.head ?? 'socket', length: f.length?.expr ?? '', otherEnd: false, autoSize: false, autoLength: false, ...MOTOR_START, ...(f.turn ? { turn: f.turn.expr } : {}), openings: false, stored: { places: f.places, facing: f.facing } };
 }
 
 /** The seat of a pick on the body as it is shown. */
-export function seatOfPick(pick: FacePick, ctx: BuildContext, mesh: { readonly positions: Float32Array; readonly indices: Uint32Array; readonly faces: readonly { readonly firstTriangle: number; readonly triangleCount: number }[] } | undefined): Seat | null {
+export function seatOfPick(pick: FacePick, ctx: BuildContext, mesh: FaceMesh | undefined): Seat | null {
+  return seatOf(ctx.refOf(pick, 'face'), pointsOf(pick, mesh));
+}
+
+/** The flat wall of a pick on the body as it is shown. */
+export function wallOfPick(pick: FacePick, ctx: BuildContext, mesh: FaceMesh | undefined): MotorWall | null {
+  const wall = wallOf(pick.bodyId, ctx.refOf(pick, 'face'), pointsOf(pick, mesh));
+  return wall && mesh ? { ...wall, mesh } : null;
+}
+
+function pointsOf(pick: FacePick, mesh: FaceMesh | undefined): V3[] {
   const face = mesh?.faces[pick.index];
-  if (!mesh || !face) return null;
+  if (!mesh || !face) return [];
   const points: V3[] = [];
   for (let i = face.firstTriangle * 3; i < (face.firstTriangle + face.triangleCount) * 3; i++) {
     const v = mesh.indices[i]! * 3;
     points.push([mesh.positions[v]!, mesh.positions[v + 1]!, mesh.positions[v + 2]!]);
   }
-  return seatOf(ctx.refOf(pick, 'face'), points);
+  return points;
 }
