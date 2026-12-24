@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 14:13 | Drag a part in the 3D view and it moves on its hinge or slide. Drawings save as SVG. Four benchmark tasks for assemblies, on trial: Haiku 97% on its first try. Haiku on the 21 tasks with language 1.7: 91%, 16 of 21 (was 98%, 18 of 21). Two of the misses were tried twice more: the held-out one was fully right both times, and the hook failed only a check that measured wrongly. That check is mended, and the stored runs were marked again. One try for each task says little. Also mended: a block drawn on a plane at a height had no front or back, and a drawer could not slide along -Y |
 | 2026-12-24 13:50 | Drawings with sizes: the Drawing button on the part bar gives one A4 sheet for each part, with three views, one from the corner, holes, radii and distances, to print or save as a PDF. Parts can be placed by how they fit (this bore on that axle), fits are words (tight, sliding, loose), and one part can be used many times as copies. When a program has several parts and none of them moves, the build now reminds the assistant to add the joints. Helper planes no longer clutter the view of an assembly |
 | 2026-12-24 13:21 | The assembly guide: the Guide button at the foot of the 3D view gives a picture for each step, with the new parts in colour and numbered, the way they go in, what to buy and make, and what must move at the end. To print, save as a PDF, or keep as one file. Each part of an assembly has its own colour in the 3D view, and Fit takes in parts that are drawn apart |
 | 2026-12-24 13:10 | Screws, nuts, washers and bearings by their size name, a parts list, and an exploded view that you pull apart with a slider. The order of assembly is worked out from the shapes, which is the base for the assembly guide. Haiku on the 21 tasks with the new language: 98%, 18 of 21 (was 99%, 18 of 21). Asked for the phone holder again, it bolted the clamp and the tilt together by itself |
@@ -334,9 +335,9 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Joints: hinge, slider, attach | live | R12 | With limits, such as 0 to 110 degrees |
 | Gears that drive each other | live | R12 | `gear(teeth, module)` draws real teeth, and the second gear takes its place from the first. Turning one turns the rest |
 | Racks, belts and worm gears | planned | R12 | |
-| Move the assembly in the 3D view | live | R12 | A slider and a play button for each joint. Dragging the part itself comes later |
+| Move the assembly in the 3D view | live | R12 | Drag a part that can move, or use the slider and the play button of its joint |
 | Check for collisions over the whole movement | live | R12 | Every joint is moved through its range at each build. Warnings say which parts meet, at which angle and where. One joint at a time |
-| Benchmark tasks for assemblies | planned | R12 | With fixed checks, and some held out |
+| Benchmark tasks for assemblies | built | R12 | On trial, so they count in no score yet (ADR-025): a drawer, bolted plates, a cart with wheels, and one held-out task. Marked by code: parts, bought parts, joints, collisions and the order of assembly. Haiku on its first try: 97%, all three open tasks fully right. Taking them into the score needs a new benchmark version and a new run of each model |
 
 ### Drawings and assembly guides
 
@@ -347,7 +348,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Exploded view | live | R13 | The Take apart slider at the foot of the 3D view. The way out and the order come from the shapes alone. A part that has no way in is reported. Changing it by hand comes later |
 | Numbers and parts list on the drawing | live | R13 | The first picture of the assembly guide: all parts drawn apart, each with its number in the parts list |
 | Step-by-step assembly guide | live | R13 | The Guide button at the foot of the 3D view. One picture for each step, screws with their washers and nuts in one step. Order, pictures and words all come from code, so the guide cannot say what the design does not do. Chosen in autonomous mode; you can ask for words by the assistant. `npm run cad -- part.cad --guide steps.html` does the same |
-| Save as PDF and SVG | building | R13 | The guide and the drawings print and save as a PDF or as a web page. The drawings are SVG inside that page; a file for each sheet comes later |
+| Save as PDF and SVG | live | R13 | The guide and the drawings print, save as a PDF or as a web page. Drawings also save as SVG files |
 
 ### Code and ways of working
 

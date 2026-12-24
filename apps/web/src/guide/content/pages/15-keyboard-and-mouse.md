@@ -7,7 +7,8 @@ Press **?** in the app for the full, current list. This page has the ones you wi
 
 **Moving the view**
 
-- **Orbit**: drag with the left mouse button on empty space.
+- **Orbit**: drag with the left mouse button.
+- **Move a part**: in a model with joints, drag a part that can move.
 - **Pan**: drag with the middle or right button, or Shift and the left button.
 - **Zoom**: scroll the wheel. Zoom goes towards the pointer.
 - **Standard views**: 1 front, 2 back, 3 left, 4 right, 5 top, 6 bottom, 0 isometric. F fits the part in the view. P switches perspective and orthographic.

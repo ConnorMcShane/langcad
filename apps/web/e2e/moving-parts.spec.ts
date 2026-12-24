@@ -80,6 +80,9 @@ test('an assembly without joints comes apart in the view, and has a list of part
   const drawn = page.waitForEvent('download');
   await page.getByTestId('drawing-save').click();
   expect((await drawn).suggestedFilename()).toBe('Bolted-clamp-drawing.html');
+  const kept = page.waitForEvent('download');
+  await page.getByTestId('drawing-keep').click();
+  expect((await kept).suggestedFilename()).toBe('Bolted-clamp-drawings.zip');
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('drawing')).toHaveCount(0);
@@ -114,4 +117,46 @@ test('an assembly without joints comes apart in the view, and has a list of part
   expect((await settled()).equals(before)).toBe(false);
   await expect(text(page)).toHaveValue(CLAMP);
   expect(errors).toEqual([]);
+});
+
+test('a part that can move is dragged in the view, and a drag beside it turns the view', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.getByTestId('program-toggle').click();
+  await build(page, `model("Cart on a rail")
+a = sketch(on: XY) { outline = rect(center: (0, 0), size: (120, 20)) }
+rail = extrude(a, distance: 5 mm)
+up = plane(XY, offset: 5.5 mm)
+b = sketch(on: up) { outline = rect(center: (0, 0), size: (30, 20)) }
+cart = extrude(b, distance: 20 mm)
+run = slider(cart, on: rail, along: X, from: -40 mm, to: 40 mm)
+`);
+  const value = page.getByTestId('motion-value-run');
+  await expect(value).toHaveText('0 mm');
+  await page.locator('.viewport-host').click({ position: { x: 90, y: 90 } });
+  await page.keyboard.press('1');
+  await page.keyboard.press('f');
+  await page.waitForTimeout(700);
+  const box = (await page.locator('.viewport-host canvas').first().boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const drag = async (fromX: number, fromY: number, by: number): Promise<void> => {
+    await page.mouse.move(fromX, fromY);
+    await page.mouse.down();
+    await page.mouse.move(fromX + by / 2, fromY, { steps: 4 });
+    await page.mouse.move(fromX + by, fromY, { steps: 4 });
+    await page.mouse.up();
+  };
+  await drag(x, y, 60);
+  await expect(value).not.toHaveText('0 mm');
+  const right = parseFloat((await value.textContent())!);
+  expect(right).toBeGreaterThan(2);
+  // The part is gripped where it stands now, and goes back with the pointer.
+  await drag(x + 60, y, -60);
+  await expect.poll(async () => Math.abs(parseFloat((await value.textContent())!))).toBeLessThan(1);
+  await drag(x, y, 2000);
+  await expect(value).toHaveText('40 mm');
+  // Empty space: the view turns, and the joint stays.
+  await drag(box.x + 120, box.y + 120, 80);
+  await expect(value).toHaveText('40 mm');
 });

@@ -13,6 +13,8 @@ export interface MadePage {
   readonly title: string;
   /** The parts of the dialog are found by this name in tests, and the file ends with it. */
   readonly id: string;
+  /** Another way to keep it: the name of the button, and the file made from the page. */
+  readonly keep?: { readonly label: string; readonly file: (html: string) => Promise<Parameters<typeof downloadFile>[0]> };
   /** Makes the page and hands it over as HTML. Gives back what stops it. */
   readonly make: (done: (html: string) => void, failed: (why: string) => void) => () => void;
 }
@@ -50,6 +52,7 @@ export function PageDialog({ page, onClose }: { page: MadePage; onClose: () => v
           <h2 id={`${id}-title`}>{heading}</h2>
           <div className="page-dialog-actions">
             <button type="button" className="btn" disabled={html === null} data-testid={`${id}-save`} onClick={save}>Save as a web page</button>
+            {page.keep ? <button type="button" className="btn" disabled={html === null} data-testid={`${id}-keep`} onClick={() => void (html !== null && page.keep?.file(html).then(downloadFile))}>{page.keep.label}</button> : null}
             <button type="button" className="btn" disabled={html === null} data-testid={`${id}-print`} title="In the print window you can choose to save it as a PDF" onClick={() => frame.current?.contentWindow?.print()}>Print or save as PDF</button>
             <button ref={closeRef} type="button" className="icon-only" aria-label={`Close ${heading.toLowerCase()}`} data-testid={`${id}-close`} onClick={onClose}>
               <Icon name="close" />

@@ -11,6 +11,7 @@ Copies of one part share a sheet, which says how many you need. Screws and other
 
 - **Print or save as PDF** prints the sheets at the scale written on them. Choose a scale of 100% in the print window.
 - **Save as a web page** keeps all sheets in one file.
+- **Save as SVG** gives a drawing file for one part, or a zip with one for each part.
 
 **Limits**
 

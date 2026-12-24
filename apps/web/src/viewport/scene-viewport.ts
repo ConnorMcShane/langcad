@@ -188,6 +188,9 @@ export function pickRefusalText(want: 'edge' | 'face', got: SelectionItem['kind'
   return `That is ${PICK_WORDS[got]}. Pick ${wanted} of the part.`;
 }
 
+/** Takes hold of a part at a place on it. Gives back what follows the pointer, or null when the part cannot move. */
+export type PartDrag = (bodyId: string, at: Vec3, project: (p: Vec3) => { x: number; y: number }) => ((xPx: number, yPx: number) => void) | null;
+
 export class SceneViewport {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
@@ -238,6 +241,7 @@ export class SceneViewport {
   private readonly cameraListeners = new Set<(frame: CameraFrame) => void>();
   private readonly gridListeners = new Set<(spacing: number) => void>();
   private readonly overlays = new OverlayStack();
+  private partDrag: PartDrag | null = null;
   private interceptor: ((kind: 'down' | 'move' | 'up', e: PointerEvent) => boolean) | null = null;
 
   private frameId = 0;
@@ -364,6 +368,7 @@ export class SceneViewport {
         this.renderer.domElement.style.cursor = dragging ? 'grabbing' : '';
       },
       intercept: (kind, e) => this.interceptor?.(kind, e) ?? false,
+      grab: (x, y) => this.grab(x, y),
     });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -943,6 +948,30 @@ export class SceneViewport {
     for (const id of new Set([...before.keys(), ...this.moved.keys()])) this.place(id);
     this.hoverDirty = true;
     this.invalidate();
+  }
+
+  /** Lets the parts that can move be dragged. Null: every drag turns the view. */
+  setPartDrag(fn: PartDrag | null): void {
+    this.partDrag = fn;
+  }
+
+  /** The part under a pixel, where it is shown now, and the place on it in the coordinates it is drawn in. */
+  private grab(xPx: number, yPx: number): ((xPx: number, yPx: number) => void) | null {
+    if (this.disposed || !this.partDrag) return null;
+    const { origin, direction } = this.rayAt(xPx, yPx);
+    const section = this.sectionSnapshot;
+    const range = section ? clipRange(origin, direction, section.normal, section.offset, 0, Infinity) : { near: 0, far: Infinity };
+    if (!range) return null;
+    let best: { readonly id: string; readonly far: number; readonly at: Vec3 } | null = null;
+    for (const [id, rec] of this.bodies) {
+      if (this.hiddenBodies.has(id) || !rec.bvh) continue;
+      const back = new Matrix4().copy(rec.visual.root.matrix).invert();
+      const o = new Vector3(...origin).applyMatrix4(back);
+      const d = new Vector3(...direction).transformDirection(back);
+      const hit = raycastTriangles(rec.bvh, [o.x, o.y, o.z], [d.x, d.y, d.z], range.near, range.far);
+      if (hit && hit.distance < (best?.far ?? Infinity)) best = { id, far: hit.distance, at: [o.x + d.x * hit.distance, o.y + d.y * hit.distance, o.z + d.z * hit.distance] };
+    }
+    return best && this.partDrag(best.id, best.at, (p) => this.projectToCanvas(p));
   }
 
   private place(bodyId: string): void {

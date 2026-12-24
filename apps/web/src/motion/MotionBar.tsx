@@ -10,6 +10,7 @@ import { modelling } from '../modelling/runtime';
 import type { DisplayMesh } from '../viewport/display-mesh';
 import type { SceneViewport } from '../viewport/scene-viewport';
 import { forgetSteps, motionStore, playedValue, playTo, posesNow, resetMotion, setApart, setDrive, setMechanism, settingText, togglePlay } from './motion-store';
+import { gripPart } from './drag-part';
 import { runExploded } from './run-exploded';
 import { drawnBody, runGuide } from './run-guide';
 import './motion.css';
@@ -48,6 +49,13 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
     viewport.setPoses(posesNow(motionStore.getState()));
     return motionStore.subscribe((s) => viewport.setPoses(posesNow(s)));
   }, [viewport]);
+
+  const canMove = shown && mechanism.drives.length > 0;
+  useEffect(() => {
+    if (!viewport || !canMove) return;
+    viewport.setPartDrag(gripPart);
+    return () => viewport.setPartDrag(null);
+  }, [viewport, canMove]);
 
   useEffect(() => {
     const drive = mechanism.drives.find((d) => d.id === playing);

@@ -11,6 +11,10 @@ export interface ViewportInputHandlers {
   leave(): void;
   dragStateChanged(dragging: boolean): void;
   /**
+   * Optional. A left drag begins here. Return what follows the pointer to move the thing under it instead of the view, or null.
+   */
+  grab?(xPx: number, yPx: number): ((xPx: number, yPx: number) => void) | null;
+  /**
    * Optional. Return true to take the event for another controller (the sketch
    * while it draws). Taken events are not used for orbit, pan, click or hover.
    */
@@ -27,11 +31,13 @@ interface Drag {
   startX: number;
   startY: number;
   moved: boolean;
+  /** A part that is dragged, instead of the view. */
+  follow: ((xPx: number, yPx: number) => void) | null;
 }
 
 /**
  * Translates browser pointer and wheel events into viewport intents.
- * Left drag orbits. Middle or right drag, or Shift with left, pans.
+ * Left drag orbits, or moves the part under it when that part can move. Middle or right drag, or Shift with left, pans.
  * A left press and release without much movement is a click. Shift makes it additive.
  */
 export class ViewportInput {
@@ -54,6 +60,7 @@ export class ViewportInput {
       startX: e.clientX,
       startY: e.clientY,
       moved: false,
+      follow: null,
     };
     this.el.setPointerCapture(e.pointerId);
     this.handlers.dragStateChanged(true);
@@ -75,8 +82,17 @@ export class ViewportInput {
     drag.lastY = e.clientY;
     if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > CLICK_SLOP_PX) {
       drag.moved = true;
+      if (drag.mode === 'orbit') {
+        const from = this.local({ clientX: drag.startX, clientY: drag.startY });
+        drag.follow = this.handlers.grab?.(from.x, from.y) ?? null;
+      }
     }
     if (!drag.moved) return;
+    if (drag.follow) {
+      const p = this.local(e);
+      drag.follow(p.x, p.y);
+      return;
+    }
     if (drag.mode === 'orbit') this.handlers.orbit(dx, dy);
     else this.handlers.pan(dx, dy);
   };

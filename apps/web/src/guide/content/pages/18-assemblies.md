@@ -1,0 +1,28 @@
+---
+order: 18
+---
+# Parts that go together
+
+A model can hold several parts that fit and move. Ask the assistant for one, such as "a box with a lid on a hinge", or write it in the program.
+
+**Moving the parts**
+
+- Drag a part that can move with the left mouse button. It goes along its slide or turns on its hinge, and takes along what is fixed to it. A drag on any other part turns the view.
+- The bar at the foot of the view has a slider and a play button for each joint. **Reset** puts all parts back as they are drawn.
+- Moving a part changes only the picture. The model stays as it is.
+
+**Seeing how it is made**
+
+- **Take apart** draws the parts away from each other, each the way it comes out.
+- **Parts** lists what to make and what to buy.
+- **Guide** shows how to put it together, one picture for each step.
+- **Drawing**, on the part bar, gives a sheet with sizes for each part.
+
+**Fits**
+
+In the program, `tight`, `sliding` and `loose` are gaps for parts that go into each other: 0.1, 0.3 and 0.5 mm. A hole for a 6 mm rod that must turn is `6 mm + sliding`. Print a small test piece first: printers differ.
+
+**Limits**
+
+- One joint is checked for collisions at a time.
+- The app does not know weight, friction or strength.

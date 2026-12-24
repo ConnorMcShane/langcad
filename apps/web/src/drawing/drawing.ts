@@ -2,6 +2,8 @@
 import { createStore } from 'zustand/vanilla';
 import type { ModelDocument, TessellatedBody } from '@cad/document';
 import { partsList } from '@cad/engine/parts';
+import type { downloadFile } from '../export/ui/download';
+import { zipEntries } from '../export/threemf/zip';
 import type { DisplayMesh } from '../viewport/display-mesh';
 import type { MadePage } from '../ui/PageDialog';
 import type { DrawingInput, DrawingReply } from './drawing.worker';
@@ -37,12 +39,24 @@ export function drawingInput(doc: ModelDocument, meshes: readonly DisplayMesh[],
   return { title: doc.name, parts: list.map(({ id, name, count }) => ({ name, count, mesh: bodyWithFaces(shown.get(id)!) })) };
 }
 
+const fileName = (s: string): string => s.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'part';
+
+/** The sheets as SVG files: one file for one part, and a zip for more. */
+export async function svgFiles(title: string, names: readonly string[], html: string): Promise<Parameters<typeof downloadFile>[0]> {
+  const sheets = [...html.matchAll(/<svg [\s\S]*?<\/svg>/g)].map((m) => new TextEncoder().encode(m[0]));
+  if (sheets.length === 1) return { name: `${fileName(names[0] ?? title)}.svg`, type: 'image/svg+xml', bytes: sheets[0]! };
+  // Two parts may have one name.
+  const entries = sheets.map((data, i) => ({ name: `${i + 1}-${fileName(names[i] ?? 'part')}.svg`, data }));
+  return { name: `${fileName(title)}-drawings.zip`, type: 'application/zip', bytes: new Uint8Array(await zipEntries(entries)) };
+}
+
 export function drawingPage(input: DrawingInput): MadePage {
   return {
     heading: input.parts.length > 1 ? 'Drawings' : 'Drawing',
     wait: 'Drawing the parts…',
     title: input.title,
     id: 'drawing',
+    keep: { label: 'Save as SVG', file: (html) => svgFiles(input.title, input.parts.map((p) => p.name), html) },
     make: (done, failed) => {
       const worker = new Worker(new URL('./drawing.worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = (event: MessageEvent<DrawingReply>) => {
