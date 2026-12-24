@@ -264,7 +264,11 @@ async function corruptNewestVersion(projectId: string): Promise<number> {
     while (cursor && cursor.value.origin === 'file') cursor = await cursor.continue();
     if (!cursor) throw new Error('no autosaved version to corrupt');
     const revision = cursor.value.revision as number;
-    await cursor.update({ ...cursor.value, text: cursor.value.text.replace(/"name": "[^"]*"/, '"name": "Corrupted on disk"') });
+    const text = cursor.value.text as string;
+    // The name of the model, in its program (format 3) or in its document (older formats).
+    const damaged = text.replace(/model\(\\"[^"\\]*\\"|"name": "[^"]*"/, (m) => (m.startsWith('model') ? 'model(\\"Corrupted on disk\\"' : '"name": "Corrupted on disk"'));
+    if (damaged === text) throw new Error('nothing was damaged: the format of the stored text has changed');
+    await cursor.update({ ...cursor.value, text: damaged });
     await tx.done;
     return revision;
   } finally {

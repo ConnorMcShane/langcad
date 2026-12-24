@@ -159,6 +159,17 @@ function lead(text: string, blank: boolean): string {
   return `${gap ? '\n' : ''}${comments.map((l) => `${l}\n`).join('')}`;
 }
 
+/** The steps that differ and do not name another step that differs. The first one is always among them. */
+function causesOf(doc: ModelDocument, differ: ReadonlySet<string>): string[] {
+  const out: string[] = [];
+  for (const f of doc.features) {
+    if (!differ.has(f.id)) continue;
+    const words = JSON.stringify(f).match(/[A-Za-z0-9_-]+/g) ?? [];
+    if (out.length === 0 || !words.some((w) => w !== f.id && differ.has(w))) out.push(f.id);
+  }
+  return out;
+}
+
 /** The program for a history, written into `base` with as few changed statements as possible. */
 export function reconcile(start: string | null, doc: ModelDocument): string {
   let base = start;
@@ -194,10 +205,11 @@ export function reconcile(start: string | null, doc: ModelDocument): string {
       for (const n of d.params) (printedParams.has(n) ? rawParams : printedParams).add(n);
       continue;
     }
-    // The first step that differs is the cause; later ones may only follow from it.
-    const id = doc.features.find((f) => d.features.has(f.id))!.id;
-    if (raw.has(id)) break;
-    (printed.has(id) ? raw : printed).add(id);
+    // A step that names another step that differs may only follow from it. The others are causes, and all of them move at once:
+    // one in each round would make a long model with many such steps very slow to save.
+    const causes = causesOf(doc, d.features).filter((id) => !raw.has(id));
+    if (causes.length === 0) break;
+    for (const id of causes) (printed.has(id) ? raw : printed).add(id);
   }
   // Never a text that says something else than the model. The caller keeps the model itself when this happens.
   throw new Error('this model cannot be written as program text');
