@@ -16,11 +16,12 @@ The library holds things people buy and design round (ADR-032). This page is its
 | 0 | Room to grow: one file for each kind, checks of the data, a search that ranks, groups, and cylinders on their side, hexagons, cones and loose parts | 0 (15 were there) |
 | 1 | Motors (steppers, servos, geared and plain DC motors) and metric ball bearings | 23 motors, about 60 bearings |
 | 2 | Small boards by Adafruit: sensors, amplifiers, motor drivers, power, clocks, GPS, radio; and boards that go on a Raspberry Pi | 74 boards, 6 Raspberry Pi hats |
+| 3 | Screens (OLED, colour, touch, e-paper), LED rings, sticks, matrices and number displays, and the Feather, QT Py and ItsyBitsy boards | 12 screens, 11 lights, 17 boards |
 
 ## Next, in order
 
 1. (done) Adafruit breakouts.
-2. Adafruit screens, LED rings, sticks and matrices, Feather, QT Py and Metro boards.
+2. (done) Adafruit screens, lights and small controller boards.
 3. Raspberry Pi (Zero 2 W, Pico 2, 3B+, cameras, HATs), Arduino (Nano, Mega, Micro, Uno R4), ESP32 DevKit, Teensy, STM32.
 4. Pololu motor and stepper drivers, regulators and geared motors.
 5. Battery holders, cells, power supplies, sockets for power and USB-C.
@@ -36,6 +37,8 @@ The library holds things people buy and design round (ADR-032). This page is its
 | MG996R servo | no drawing found that gives its holes |
 | 685 bearing | its width differs between the open and the shielded one |
 | Small brushless motors | shops disagree, and no drawing of a maker was found yet |
+| Small screens of no known make (GY-, KY- and the like) | makers differ and none publishes a drawing; the Adafruit ones are in instead |
+| OLED 1.12 inch, 1.5 inch and the 0.96 inch colour one | no drawing that shows both the holes and the picture |
 | Noctua fans | the site refuses to be read; another maker will be used |
 
 ## Design decisions, for an ADR
