@@ -89,7 +89,6 @@ export async function runSuite(o: SuiteOptions): Promise<{ readonly run: Run; re
     summary: summarize(results),
     tasks: results,
   });
-  mkdirSync(folder(id), { recursive: true });
   mkdirSync(REFERENCES, { recursive: true });
   for (const task of o.tasks) {
     if (results.some((r) => r.taskId === task.id)) continue;
@@ -130,11 +129,14 @@ export async function runSuite(o: SuiteOptions): Promise<{ readonly run: Run; re
       paused = 'It was stopped by hand.';
       break;
     }
+    // A wrong name or no access fails every task in the same way. That says nothing about the model, so it is no run.
+    if (outcome.end === 'failed' && bench.buildCount === 0 && results.every((r) => r.status === 'unavailable')) throw new Error(`${runner.info.label} gave no answer to the first task, so nothing was measured. ${outcome.error ?? ''}`.trim());
     const ms = Date.now() - from;
     // The last version that built is what the app would give the user.
     const program = bench.lastGood;
     const marks = await evaluator.mark(task, program);
     const png = program === null ? null : await picture(engine, program);
+    mkdirSync(folder(id), { recursive: true });
     if (png) writeFileSync(join(folder(id), `${task.id}.png`), png);
     if (outcome.error) recorder.note(outcome.error);
     const result: TaskResult = {

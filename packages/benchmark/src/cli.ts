@@ -1,6 +1,7 @@
 // The benchmark on the command line (ADR-020):
 //   npm run bench -- --list                            the models and the tasks
 //   npm run bench -- --model haiku                     a whole run
+//   npm run bench -- --check claude-haiku-5-5          a new model: all tasks, those on trial, and how it compares
 //   npm run bench -- --model qwen3.5-9b --task text-1-wall-bracket,edit-1-bigger-motor
 //   npm run bench -- --model haiku --trial             only the tasks on trial
 //   npm run bench -- --resume RUN                      go on with a paused run
@@ -10,16 +11,17 @@
 //   Options: --note "what changed", --effort medium, --temperature 0.2, --thinking (local models), --plan-limit 0.85
 
 import { createHeadlessEngine } from '@cad/engine/headless';
-import { duration, percent, summarize } from './analysis';
+import { duration, headOf, percent, summarize } from './analysis';
+import { CHECK_NOTE, checkReport, claudeLabel, earlier } from './check';
 import { Evaluator } from './evaluate';
 import { ClaudeCodeRunner } from './run/claude-code';
 import { LlamaRunner } from './run/llama';
 import type { ModelRunner } from './run/runner';
-import { heads, load, save, taskHash } from './run/store';
-import { marked, runSuite } from './run/suite';
+import { heads, load, save, taskHash, versions } from './run/store';
+import { marked, runSuite, systemPrompt } from './run/suite';
 import { writeReport } from './run/write-report';
 import { ALL_TASKS, TASKS, TRIAL_TASKS } from './tasks';
-import type { TaskResult } from './types';
+import type { Run, TaskResult } from './types';
 
 const CLAUDE: Readonly<Record<string, { readonly model: string; readonly label: string }>> = {
   haiku: { model: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
@@ -34,7 +36,9 @@ const option = (name: string): string | undefined => {
 };
 
 function runnerFor(name: string): ModelRunner {
-  const claude = CLAUDE[name] ?? Object.values(CLAUDE).find((c) => c.model === name);
+  const label = claudeLabel(name);
+  // Any other Claude model can be run by its full name, so a new one needs no change here.
+  const claude = CLAUDE[name] ?? (label ? { model: name, label } : undefined);
   if (claude) return new ClaudeCodeRunner({ ...claude, effort: option('effort') ?? 'medium', planLimit: Number(option('plan-limit') ?? 0.85) });
   const t = option('temperature');
   return new LlamaRunner({ model: name, ...(t !== undefined ? { temperature: Number(t) } : {}), thinking: args.includes('--thinking') });
@@ -43,6 +47,43 @@ function runnerFor(name: string): ModelRunner {
 function trial(): typeof TRIAL_TASKS {
   if (TRIAL_TASKS.length === 0) throw new Error('No task is on trial now.');
   return TRIAL_TASKS;
+}
+
+/** All tasks and those on trial with one model, and how it compares. Given again, it goes on where it stopped. */
+async function check(name: string): Promise<number> {
+  const runner = runnerFor(name);
+  const engine = createHeadlessEngine();
+  const stop = new AbortController();
+  process.once('SIGINT', () => stop.abort());
+  process.once('SIGTERM', () => stop.abort());
+  process.once('exit', () => runner instanceof LlamaRunner && runner.dispose());
+  await runner.open();
+  try {
+    const of = { key: runner.info.key, versions: versions(systemPrompt()), config: { effort: runner.config.effort, temperature: runner.config.temperature } };
+    const done: Run[] = [];
+    for (const tasks of [TASKS, TRIAL_TASKS]) {
+      if (tasks.length === 0) continue;
+      const before = earlier(heads(), of, tasks.map((t) => t.id));
+      const old = before ? load(before.id) : undefined;
+      if (old && tasks.every((t) => old.tasks.some((r) => r.taskId === t.id))) {
+        done.push(old);
+        continue;
+      }
+      console.log(`${tasks === TASKS ? 'The tasks that count' : 'The tasks on trial'}: ${tasks.length - (old?.tasks.length ?? 0)} to do`);
+      const { run, paused } = await runSuite({ runner, engine, tasks, note: CHECK_NOTE, ...(old ? { resume: old } : {}), log: (l) => console.log(l), signal: stop.signal });
+      if (run.tasks.length > 0) writeReport(run);
+      if (paused) {
+        console.log(`\nPAUSED. ${paused} Give the same command again to go on.`);
+        return 3;
+      }
+      done.push(run);
+    }
+    console.log(`\n${checkReport(headOf(done[0]!), done[1] ? headOf(done[1]) : null, heads())}\n\nThe run is on the Benchmarks page now.`);
+    return 0;
+  } finally {
+    await runner.close();
+    await engine.dispose();
+  }
 }
 
 async function main(): Promise<number> {
@@ -81,11 +122,13 @@ async function main(): Promise<number> {
     }
     return wrong === 0 ? 0 : 1;
   }
+  const fresh = option('check');
+  if (fresh) return check(fresh);
   const resumed = option('resume');
   const old = resumed ? load(resumed) : undefined;
   const name = old?.model.key ?? option('model');
   if (!name) {
-    console.error('Usage: npm run bench -- --model haiku | --list | --resume RUN | --recheck RUN | --report RUN');
+    console.error('Usage: npm run bench -- --model haiku | --check MODEL | --list | --resume RUN | --recheck RUN | --report RUN');
     return 2;
   }
   const only = option('task')?.split(',');
