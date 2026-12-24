@@ -318,29 +318,37 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
   const outOrder: { readonly id: string; readonly way?: Go; readonly leg?: V3; readonly stuck?: true; readonly inWay?: readonly InWay[] }[] = [];
   while (left.length > 1) {
     let next: (typeof outOrder)[number] | undefined;
-    // A bought part comes off the way it faces. Only when none can, other ways are tried, and last of all a gear that turns on its way.
+    // A bought part comes off the way it faces. Only when none can, other ways are tried: straight, turning as a gear does, at a slant, and in two moves.
     // Inserts stay in their part until all that can come off has: they are melted in first.
     const melts = left.filter((x) => hints.get(x)?.melts);
     const loose = left.filter((x) => !melts.includes(x) && !melts.some((m) => meant.melted(m, x)));
-    const inOrder = [...loose, ...melts, ...left.filter((x) => !loose.includes(x) && !melts.includes(x))];
-    const tries = [...left.filter((x) => hints.get(x)?.facing && !melts.includes(x)).map((id) => ({ id, asFaced: true, turning: false, slanted: false })), ...inOrder.map((id) => ({ id, asFaced: false, turning: false, slanted: false })), ...left.filter((x) => hints.get(x)?.runsWith).map((id) => ({ id, asFaced: false, turning: true, slanted: false })), ...inOrder.map((id) => ({ id, asFaced: false, turning: false, slanted: true }))];
-    for (const { id, asFaced, turning, slanted } of tries) {
+    const rest = left.filter((x) => !loose.includes(x) && !melts.includes(x));
+    type Try = { readonly id: string; readonly asFaced?: true; readonly turning?: true; readonly slanted?: true };
+    const slide = ({ id, asFaced, turning, slanted }: Try): (typeof outOrder)[number] | undefined => {
       const others = left.filter((x) => x !== id && !(turning && hints.get(id)!.runsWith!.includes(x)));
       const hint = hints.get(id);
       const faces = hint?.dir ?? (hint?.facing ? dirOf(hint.facing) : undefined);
-      const free = waysOf(id, slanted).filter((g) => others.every((o) => pass(id, o, g.line)[g.s > 0 ? 'up' : 'down']));
+      const free = waysOf(id, slanted ?? false).filter((g) => others.every((o) => pass(id, o, g.line)[g.s > 0 ? 'up' : 'down']));
       const way = (faces && free.find((g) => g.dir.every((x, k) => Math.abs(x - faces[k]!) < 1e-3))) ?? (asFaced ? undefined : free.sort((a, b) => travel(id, others, a) - travel(id, others, b))[0]);
-      if (way) {
-        next = { id, way };
-        break;
-      }
-    }
-    for (const id of next ? [] : inOrder) {
+      return way && { id, way };
+    };
+    const inTwo = (id: string): (typeof outOrder)[number] | undefined => {
       const found = twoMoves(id, left.filter((x) => x !== id));
-      if (!found) continue;
-      next = { id, ...found };
-      break;
-    }
+      return found && { id, ...found };
+    };
+    const first = <T>(of: readonly T[], look: (x: T) => (typeof outOrder)[number] | undefined): void => {
+      for (const x of of) if (!next) next = look(x);
+    };
+    first(left.filter((x) => hints.get(x)?.facing && !melts.includes(x)), (id) => slide({ id, asFaced: true }));
+    first(loose, (id) => slide({ id }));
+    first(left.filter((x) => hints.get(x)?.runsWith), (id) => slide({ id, turning: true }));
+    first(loose, (id) => slide({ id, slanted: true }));
+    first(loose, inTwo);
+    // An insert is pressed in the way it faces, and only when that is shut it is looked at like any other part.
+    first(melts, (id) => slide({ id, asFaced: true }));
+    first([...melts, ...rest], (id) => slide({ id }));
+    first([...melts, ...rest], (id) => slide({ id, slanted: true }));
+    first([...melts, ...rest], inTwo);
     next ??= { id: left[0]!, stuck: true, inWay: inWay(left[0]!, left.slice(1)) };
     outOrder.push(next);
     left.splice(left.indexOf(next.id), 1);

@@ -36,8 +36,11 @@ export const MAX_BUILDS = 14;
 /** The same errors this many times in a row: the model is stuck, and another try costs more than it brings. */
 const STUCK_AFTER = 4;
 const MAX_PICTURES = 5;
-/** Look-ups between two builds. The guide lists the whole language, so a part needs only a few details. */
-const MAX_LOOKUPS = 8;
+/**
+ * Look-ups between two builds, for each kind of thing. The guide lists the whole language, so a part needs only a few details; a case
+ * for electronics needs many bought parts, and those must not use up what is there for the language and for printing.
+ */
+const MAX_LOOKUPS = { part: 16, step: 12, other: 4 } as const;
 
 const VIEW_NAMES: readonly ViewName[] = ['iso', 'back', 'below', 'front', 'right', 'left', 'top', 'bottom'];
 
@@ -300,23 +303,23 @@ export class CadWorkbench {
       case 'language_reference': {
         const asked = field(input, 'name');
         const names = typeof asked === 'string' ? [...new Set(asked.split(/[\s,]+/).filter((n) => n !== ''))] : [];
-        if (names.length === 0) return this.lookUp(['?'], () => 'Name the steps or shapes you want to read about, such as "loft, sweep". The guide lists them all.');
-        return this.lookUp(names, (fresh) => fresh.map((only) => languageReference({ only })).join('\n\n'));
+        if (names.length === 0) return this.lookUp('step', ['?'], () => 'Name the steps or shapes you want to read about, such as "loft, sweep". The guide lists them all.');
+        return this.lookUp('step', names, (fresh) => fresh.map((only) => languageReference({ only })).join('\n\n'));
       }
       case 'find_part': {
         const asked = field(input, 'name');
         const names = typeof asked === 'string' ? [...new Set(asked.toLowerCase().split(/[,;\n]+/).map((x) => x.trim()).filter((x) => x !== ''))] : [];
-        return this.lookUp((names.length === 0 ? ['all'] : names).map((x) => `part ${x}`), (fresh) => fresh.map((x) => foundParts(x.slice(5), this.options.ownParts?.() ?? [])).join('\n\n'));
+        return this.lookUp('part', names.length === 0 ? ['all'] : names, (fresh) => fresh.map((x) => foundParts(x, this.options.ownParts?.() ?? [])).join('\n\n'));
       }
       case 'printing_guide': {
         const asked = field(input, 'name');
         const names = typeof asked === 'string' ? PRINT_TOPICS.map((t) => t.id).filter((id) => asked.toLowerCase().split(/[\s,;]+/).includes(id)) : [];
-        return this.lookUp([`printing ${names.length === 0 ? 'all' : names.join(' ')}`], () => printingRules(names));
+        return this.lookUp('other', [`printing ${names.length === 0 ? 'all' : names.join(' ')}`], () => printingRules(names));
       }
       case 'recipe': {
         const r = RECIPES.find((x) => x.name === field(input, 'name'));
         if (!r) return refuse(`There is no such recipe. Recipes: ${RECIPES.map((x) => x.name).join(', ')}.`);
-        return this.lookUp([`recipe ${r.name}`], () => `${r.shows}\n\n${r.program}\n\nThis shows the way. Take the sizes, places and names from the request, not from here.`);
+        return this.lookUp('other', [`recipe ${r.name}`], () => `${r.shows}\n\n${r.program}\n\nThis shows the way. Take the sizes, places and names from the request, not from here.`);
       }
       default:
         return refuse(`There is no tool '${name}'. Tools: ${TOOLS.map((t) => t.name).join(', ')}.`);
@@ -324,15 +327,19 @@ export class CadWorkbench {
   }
 
   /** To read the same again, or to read on and on, brings the part no further. */
-  private lookUp(names: readonly string[], read: (fresh: readonly string[]) => string): ToolAnswer {
-    const fresh = names.filter((n) => !this.lookedUp.has(n)).slice(0, MAX_LOOKUPS - this.lookedUp.size);
+  private lookUp(kind: keyof typeof MAX_LOOKUPS, names: readonly string[], read: (fresh: readonly string[]) => string): ToolAnswer {
+    const known = (n: string): boolean => this.lookedUp.has(`${kind} ${n}`);
+    const room = MAX_LOOKUPS[kind] - [...this.lookedUp].filter((x) => x.startsWith(`${kind} `)).length;
+    const unread = names.filter((n) => !known(n));
+    const fresh = unread.slice(0, room);
     if (fresh.length > 0) {
-      for (const n of fresh) this.lookedUp.add(n);
-      return { ok: true, content: [text(read(fresh))] };
+      for (const n of fresh) this.lookedUp.add(`${kind} ${n}`);
+      const left = unread.slice(room);
+      return { ok: true, content: [text(`${read(fresh)}${left.length > 0 ? `\n\nLeft out, as this was much at once: ${left.join(', ')}. Ask for these after the next build, if you still need them.` : ''}`)] };
     }
     this.misses++;
     if (this.misses >= STUCK_AFTER) this.stop = 'it kept looking things up and did not go on with the part';
-    const why = names.every((n) => this.lookedUp.has(n)) ? 'You have read this already. It is above.' : 'You have looked up enough for now.';
+    const why = names.every(known) ? 'You have read this already. It is above.' : 'You have looked up enough for now.';
     return refuse(`${why} ${this.source.trim() === '' ? 'Write the part now with write_model' : 'Go on with the part, with write_model or edit_model'}. If a setting is wrong, the build says what to write.`);
   }
 

@@ -169,12 +169,12 @@ hole_cut = extrude(holes, distance: 10 mm, cut: case)
 pot = part("rotary-encoder-ec11", at: (0, -25, 27), facing: Z)
 over = plane(XY, offset: 34 mm)
 k = sketch(on: over) { c = circle(center: (0, -25), diameter: 20 mm) }
-knob = extrude(k, distance: 14 mm)
+knob = extrude(k, distance: 17 mm)
 ks = sketch(on: over) { c = circle(center: (0, -25), diameter: 7.4 mm) }
-bore = extrude(ks, distance: 12 mm, cut: knob)
+bore = extrude(ks, distance: 14 mm, cut: knob)
 higher = plane(XY, offset: 38 mm)
 flat_s = sketch(on: higher) { r = rect(center: (0, -22), size: (7.4, 2)) }
-flat = extrude(flat_s, distance: 8 mm, join: knob)
+flat = extrude(flat_s, distance: 10 mm, join: knob)
 dial = hinge(knob, on: case, axis: Z, at: (0, -25, 0), from: -150 deg, to: 150 deg)
 `);
   expect(b.report.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);

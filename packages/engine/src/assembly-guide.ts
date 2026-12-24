@@ -298,7 +298,7 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
     const words = step.fits.map((f) => {
       const host = input.names.get(f.on ?? '') ?? '';
       if (!f.out) return `Fit the <strong>${esc(name(f.body))}</strong>. It cannot slide straight into its place.`;
-      if (hints.get(f.body)?.melts) return `Press in <strong>${esc(name(f.body))}</strong> ${from(f)} with a hot soldering iron, until it is flush. Let it cool before a screw goes in.`;
+      if (hints.get(f.body)?.melts) return `Press in <strong>${esc(name(f.body))}</strong> with a hot soldering iron, ${from(f)}, until it is flush. Let it cool before a screw goes in.`;
       const then = f.last ? ` Then push it the last ${Math.round(Math.hypot(...f.last))} mm into its place.` : '';
       return `${hints.get(f.body)?.facing ? `Put in <strong>${esc(name(f.body))}</strong> ${from(f)}.` : `Put the <strong>${esc(name(f.body))}</strong> on the ${esc(host)}, ${from(f)}.`}${then}`;
     });
