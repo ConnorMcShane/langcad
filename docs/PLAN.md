@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 05:30
+Updated: 2026-12-24 07:00
 
 ## Decisions
 
@@ -41,6 +41,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 06:45 | A second whole run of Qwen4 35B: 68%, after 69%. So the drop from 84% is real. It comes from three parts: the fork bracket (82% to 0%), the valve body (100% to 60%) and the held-out pipe clamp (100% to 11%). On the fork it now looks up recipes first and then draws it the wrong way round. To find out next: do the recipes help or harm a small model |
+| 2026-12-24 06:40 | A cut with some of its shapes beside the part gives a warning that names them; before, a hole could be missing without a word. When a model goes back from a clean part to an earlier version with a finding, the clean part is kept |
 | 2026-12-24 05:40 | Fixed: saving a model of a thousand steps took more than 30 seconds, and now takes about one. Found by a storage test that had failed since the rebuild of 2026-12-23 and was not noticed. Recovery of a damaged autosave was right; its test looked for the old file format |
 | 2026-12-24 05:30 | Language 1.3 and a better guide for the assistant: the build says where each step lies, which step split a part, where the body is in the numbers of the sketch, and which way an arc must turn; ten recipes to look up (box with lid, clip, bent tube, screw thread, gears and more); face names on the pictures; `expect` lines that check a size or a hole; a name that is set again gets its own name instead of an error |
 | 2026-12-24 04:45 | Whole benchmark run of Qwen4 35B, one try for each task: 69%, 6 of 12 fully right. An earlier run, with language 1.2, had 84%. One try says little: the wall bracket got 100% and 42% within one night, with nearly the same guide. The three misses that cost most were a name used twice, holes on a face that looks down, and ventilation slots the wrong way round. The first two are handled since |
@@ -277,13 +279,14 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Command line for programs | live | R7 | `npm run cad -- part.cad --render part.png` builds, measures and draws a part without the app |
 | Benchmark for comparing models | live | R8 | 12 tasks that count: text to part, drawing to part, and changing a part. 9 more on trial: rough photos and sketches, and complex geometry. Fixed checks give every mark. `BENCHMARK.md` tells how to run it |
 | Benchmarks page | live | R8 | Leaderboard, one page per model, all runs, two runs compared. New runs appear by themselves |
-| First measurements of the models | live | R8 | Opus 5.6 100%, Haiku 5.5 97%, Qwen4 35B 69% (84% in an earlier run), Gemma 4 E4B 0% |
+| First measurements of the models | live | R8 | Opus 5.6 100%, Haiku 5.5 97%, Qwen4 35B 68% (84% in a run with language 1.2), Gemma 4 E4B 0% |
 | Language 1.3: accepts what small models write | live | R8 | Sizes without `param`, names for faces and edges, second names, names set again, `join` and `cut` as steps, `expect` lines, and errors that say what to write |
 | Recipes the assistant can look up | live | R8 | Ten short programs that show how: box with lid, clip, bent tube, screw thread, gears and more |
 | Face names on the assistant's pictures | live | R8 | So a model can name the face it sees |
 | Cuts all the way through go both ways | live | R8 | From a plane in the middle of a part. Also in the Extrude panel. A cut that misses the part is an error |
 | Edits that fit are made, also when one does not | live | R8 | Before, one wrong line refused the whole group |
 | Assistant may not say "done" after a refused change | planned | R8 | Seen in the benchmark: the change was refused and the model still reported success |
+| Find out if recipes help a small model | planned | R8 | The same tasks with and without them. Qwen4 fell from 84% to 68% after they came in, together with other changes |
 | Several tries for each task | planned | R8 | One try depends much on luck with a local model. Three tries and the middle score would show if a change helps |
 | Harder benchmark tasks | building | R8 | Nine on trial, with their first scores. To decide: which of them count from the next version of the benchmark |
 | CAD tools in Claude Code | live | R8 | Make parts with your own Claude plan; they appear in the open app |

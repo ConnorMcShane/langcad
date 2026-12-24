@@ -44,7 +44,7 @@ function changesBody(s: Statement): boolean {
   if (s.kind !== 'step' || s.value.t !== 'call' || s.value.path.length !== 1) return false;
   const has = (n: string): boolean => s.value.t === 'call' && s.value.args.some((a) => a.name?.name === n);
   // A copy is a new body. Which of the two the name means below is for the writer to say.
-  if (has('copy') || has('keep')) return false;
+  if (has('copy')) return false;
   return CHANGES.has(s.value.path[0]!.name) || has('join') || has('cut') || has('intersect');
 }
 
