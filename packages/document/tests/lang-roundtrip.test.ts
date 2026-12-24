@@ -6,8 +6,8 @@ import { differences, printProgram, reconcile } from '../src/lang/reconcile';
 import { tidyProgram } from '../src/lang/tidy';
 import { sampleDocument } from '../src/testing/fixtures';
 import type { ModelDocument } from '../src/schema/types';
-import { allKindsDocument } from './p7-00-fixture';
-import { p8Document } from './p8-00-fixture';
+import { allKindsDocument } from './step-kinds-fixture';
+import { p8Document } from './sketch-kinds-fixture';
 
 function roundTrip(doc: ModelDocument): { text: string; raw: string[] } {
   const text = printProgram(doc);

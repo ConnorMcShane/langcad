@@ -1082,7 +1082,7 @@ async function openedAsSaved(t: Tab, text: string): Promise<void> {
   expect(await storedText(t), 'the stored file is not rewritten by opening').toBe(afterImport);
 }
 
-describe('INT-37: opening a file is not an unsaved change', () => {
+describe('opening a file is not an unsaved change', () => {
   const cases: [string, () => string][] = [
     ['a file whose stored positions are not the solved ones', () => plateFile(-18)],
     ['a file that is solved (the app saves this one)', () => plateFile(-10)],

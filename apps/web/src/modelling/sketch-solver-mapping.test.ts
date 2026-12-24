@@ -358,7 +358,7 @@ describe('fromSolverResult: the solver answer becomes the contract result', () =
   });
 });
 
-describe('P3-03 kinds: point to line, two lines, a point on a curve, and the origin as a reference', () => {
+describe('kinds: point to line, two lines, a point on a curve, and the origin as a reference', () => {
   const origin = { entity: '#origin', point: 'self' } as const;
   const p = { entity: 'hc', point: 'self' } as const;
 
