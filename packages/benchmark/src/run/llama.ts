@@ -7,6 +7,7 @@ import type { LLMProvider, Message } from '@cad/ai';
 import { CadWorkbench, localTemperature, runDesignLoop, type DesignCall } from '@cad/engine';
 import { createLlamaProvider, LlamaManager, loadConfig, type AiConfig } from '@cad/server';
 import type { ModelInfo, Usage } from '../types';
+import { Monitor, type Limits, type Resources } from './monitor';
 import { LIMITS, type ModelRunner, type TaskInput, type TaskOutcome } from './runner';
 
 const PORT = 8282;
@@ -18,6 +19,38 @@ export interface LlamaOptions {
   readonly temperature?: number;
   /** The model thinks before each reply. Its thoughts count towards the longest reply, so that is longer then. */
   readonly thinking?: boolean;
+  /** Settings to try, in place of the app's config. */
+  readonly config?: AiConfig;
+  /** Stops the model at these limits, which are stricter than the app's own guard. Left out, it only measures. */
+  readonly limits?: Limits;
+  /** Called with the server's own numbers for each reply. */
+  readonly onTimings?: (t: Timings) => void;
+}
+
+/** What llama-server reports about one reply. */
+export interface Timings {
+  /** Tokens it had to read, and those it still knew from the reply before. */
+  readonly prompt_n: number;
+  readonly prompt_ms: number;
+  readonly cache_n?: number;
+  readonly predicted_n: number;
+  readonly predicted_ms: number;
+  readonly draft_n?: number;
+  readonly draft_n_accepted?: number;
+}
+
+/** The last timings in a stream of events. */
+export function timingsIn(sse: string): Timings | null {
+  let found: Timings | null = null;
+  for (const line of sse.split('\n')) {
+    if (!line.startsWith('data: {') || !line.includes('"timings"')) continue;
+    try {
+      found = (JSON.parse(line.slice(6)) as { timings?: Timings }).timings ?? found;
+    } catch {
+      // Not a whole event.
+    }
+  }
+  return found;
 }
 
 export class LlamaRunner implements ModelRunner {
@@ -31,16 +64,38 @@ export class LlamaRunner implements ModelRunner {
   }
 
   constructor(private readonly o: LlamaOptions) {
-    const config = loadConfig();
+    const config = o.config ?? loadConfig();
     this.llama = { ...config.llama, port: PORT };
     const model = this.llama.models.find((m) => m.id === o.model);
     if (!model) throw new Error(`There is no local model '${o.model}'. There are: ${this.llama.models.map((m) => m.id).join(', ')}.`);
     this.model = model;
     this.appPort = config.llama.port;
+    this.monitor = new Monitor((reason) => {
+      console.error(`STOPPED to protect the computer: ${reason}.`);
+      this.manager.dispose();
+    }, o.limits ?? null);
     this.manager = new LlamaManager({ config: this.llama, pidFile: join(tmpdir(), 'cad-bench-llama.pid') });
-    this.provider = createLlamaProvider({ fetch, endpoint: () => this.manager.endpoint(), models: this.llama.models, contextSize: this.llama.contextSize });
+    this.provider = createLlamaProvider({ fetch: (url, init) => this.fetch(url, init), endpoint: () => this.manager.endpoint(), models: this.llama.models, contextSize: this.llama.contextSize });
   }
   private readonly appPort: number;
+  private readonly monitor: Monitor;
+
+  /** Memory and disk since the start of the model, or since a moment. */
+  resources(since = 0): Resources {
+    return this.monitor.report(since);
+  }
+
+  /** Reads the server's timings from a copy of the reply. */
+  private async fetch(url: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> {
+    const res = await fetch(url, init);
+    if (!res.body || !this.o.onTimings || !String(url).endsWith('/chat/completions')) return res;
+    const [mine, theirs] = res.body.tee();
+    void new Response(mine).text().then((t) => {
+      const found = timingsIn(t);
+      if (found) this.o.onTimings?.(found);
+    }, () => undefined);
+    return new Response(theirs, { status: res.status, headers: res.headers });
+  }
 
   static models(): readonly { readonly id: string; readonly label: string }[] {
     return loadConfig().llama.models.map((m) => ({ id: m.id, label: m.displayName }));
@@ -54,7 +109,7 @@ export class LlamaRunner implements ModelRunner {
     return {
       service: 'llama.cpp on this computer',
       model: this.model.model,
-      context: `${this.llama.contextSize} tokens`,
+      context: `${this.model.contextSize ?? this.llama.contextSize} tokens`,
       'longest reply': `${this.longest} tokens`,
       thinking: this.o.thinking ? 'on' : 'off',
       temperature: `${this.o.temperature ?? 0}, and higher after a repeated mistake`,
@@ -66,17 +121,32 @@ export class LlamaRunner implements ModelRunner {
     // Two models do not fit in the memory of a small computer.
     const busy = await fetch(`http://127.0.0.1:${this.appPort}/health`, { signal: AbortSignal.timeout(1500) }).then(() => true, () => false);
     if (busy) throw new Error('The app has a local model running. Stop it in the assistant first: two models do not fit in memory.');
+    await this.monitor.start();
     const state = await this.manager.start(this.model.id);
+    if (state.status !== 'ready') this.monitor.stop();
     if (state.status !== 'ready') throw new Error(state.status === 'failed' ? state.reason : `the model is ${state.status}`);
   }
 
   async close(): Promise<void> {
+    this.monitor.stop();
     await this.manager.stop();
   }
 
   /** For an exit that cannot wait. */
   dispose(): void {
+    this.monitor.stop();
     this.manager.dispose();
+  }
+
+  /** One reply to a fixed conversation, for measuring the speed. */
+  async reply(system: string, messages: readonly Message[], maxOutputTokens: number): Promise<{ readonly text: string; readonly error?: string }> {
+    let text = '';
+    let error: string | undefined;
+    for await (const e of this.provider.stream({ model: this.model.id, system, messages: [...messages], maxOutputTokens, thinking: 'off', temperature: 0, tools: [...CadWorkbench.tools({ images: false, recipes: false })], toolChoice: { type: 'none' } })) {
+      if (e.type === 'text_delta') text += e.text;
+      else if (e.type === 'error') error = e.error.message;
+    }
+    return { text, ...(error !== undefined ? { error } : {}) };
   }
 
   async run(input: TaskInput): Promise<TaskOutcome> {

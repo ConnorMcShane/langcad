@@ -273,6 +273,8 @@ export interface LlamaEndpoint {
 export interface LlamaModelInfo {
   id: string;
   displayName: string;
+  /** Its own context length, when it differs from the others. */
+  contextSize?: number;
   capabilities: { tools: boolean; parallelToolCalls: boolean; imageInput: boolean; reasoningBlocks: boolean; structuredOutput: 'grammar' | 'none' };
 }
 
@@ -333,7 +335,7 @@ export function createLlamaProvider(deps: LlamaDeps): LLMProvider {
   async function getCapabilities(model: string): Promise<LLMCapabilities> {
     const m = find(model);
     if (!m) throw new LLMError('not_found', `no local model "${model}" is configured`, { provider: 'llamacpp', retryable: false });
-    return capabilitiesFor(m, deps.contextSize);
+    return capabilitiesFor(m, m.contextSize ?? deps.contextSize);
   }
 
   async function getModels(): Promise<LLMModel[]> {
@@ -341,7 +343,7 @@ export function createLlamaProvider(deps: LlamaDeps): LLMProvider {
       id: m.id,
       displayName: m.displayName,
       capabilitySource: 'config' as const,
-      capabilities: capabilitiesFor(m, deps.contextSize),
+      capabilities: capabilitiesFor(m, m.contextSize ?? deps.contextSize),
     }));
   }
 

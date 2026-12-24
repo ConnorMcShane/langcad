@@ -1,0 +1,71 @@
+{
+ "profile": "iq2-cache5",
+ "at": "2026-12-24T19:40:13.857Z",
+ "settings": {
+  "base": "qwen4-35b",
+  "args": [
+   "--cache-ram",
+   "0",
+   "--no-mmproj-offload",
+   "-ngl",
+   "99",
+   "-cmoe",
+   "--moe-cache-mib",
+   "5120",
+   "-fit",
+   "off"
+  ],
+  "memoryGiB": 8.5,
+  "env": {
+   "LLAMA_MOE_CACHE_DIRECT_IO": "1"
+  }
+ },
+ "loadSeconds": 6,
+ "result": {
+  "design": {
+   "read": 5851,
+   "known": 0,
+   "readPerSecond": 101.8,
+   "written": 256,
+   "writtenPerSecond": 10.1,
+   "seconds": 83,
+   "lowestFree": 16,
+   "highestPressure": 2,
+   "swapStartMB": 1625,
+   "swapPeakMB": 1625,
+   "swapoutMB": 0,
+   "readGB": 80.1,
+   "writtenMB": 98,
+   "stopped": null,
+   "text": "model(\"L-shaped wall bracket\")\n\nparam base_len = 80 mm\nparam base_width = 60 mm\nparam base_thick = 6 mm\nparam upright_height = 50 mm\nparam hole_dia = 5 mm\nparam hole_spacing = 40 mm\n\n# Base plate: 80 x 60 x 6 mm, lying flat on XY\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (base_len, base_width))\n}\nbase = extrude(base_sketch, distance: base_thick)\n\n# Upright: 50 mm high, 6 mm thick, rising from the back edge of the base\nupright_sketch = sketch(on: XZ) {\n  outline = rect(center: (0, base_thick + upright_height / 2), size: (base_len, upright_height))\n}\nupright = extrude(upright_sketch, distance: base_thick, join: base)\n\n# Two 5 mm holes in the base leg (through the 6 mm thickness)\nbase_holes = sketch(on: base.top) {\n  h"
+  },
+  "change": {
+   "read": 30,
+   "known": 6106,
+   "readPerSecond": 24.3,
+   "written": 10,
+   "writtenPerSecond": 11.5,
+   "seconds": 2.2,
+   "lowestFree": 22,
+   "highestPressure": 1,
+   "swapStartMB": 1569,
+   "swapPeakMB": 1569,
+   "swapoutMB": 0,
+   "readGB": 0.7,
+   "writtenMB": 5,
+   "stopped": null,
+   "text": "param base_len = 100 mm"
+  }
+ },
+ "resources": {
+  "seconds": 91,
+  "lowestFree": 15,
+  "highestPressure": 2,
+  "swapStartMB": 1347,
+  "swapPeakMB": 1625,
+  "swapoutMB": 341,
+  "readGB": 85,
+  "writtenMB": 456,
+  "stopped": null
+ }
+}

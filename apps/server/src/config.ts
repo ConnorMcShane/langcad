@@ -14,7 +14,11 @@ export interface LlamaModelConfig {
   mmproj?: string;
   /** Memory it needs while it runs. It does not start with less than this free, so that it cannot bring the computer to a halt. */
   memoryGiB?: number;
-  /** More start arguments for llama-server, for this model only. */
+  /** Another llama-server for this model only. Left out, it runs with `llama.binary`. */
+  binary?: string;
+  /** Another context length for this model only. Left out, it has `llama.contextSize`. */
+  contextSize?: number;
+  /** More start arguments for llama-server, for this model only. A path may begin with "~/". */
   args?: string[];
   capabilities: {
     tools: boolean;
@@ -143,8 +147,10 @@ function parseLlamaModel(v: unknown, path: string): LlamaModelConfig {
     if (typeof m.memoryGiB !== 'number' || !(m.memoryGiB > 0 && m.memoryGiB < 1024)) throw new ConfigError(`${path}.memoryGiB must be a number of GiB above zero`);
     out.memoryGiB = m.memoryGiB;
   }
+  if (m.binary !== undefined) out.binary = expandHome(str(m.binary, `${path}.binary`));
+  if (m.contextSize !== undefined) out.contextSize = int(m.contextSize, `${path}.contextSize`, 512, 262144);
   if (m.args !== undefined) {
-    out.args = arr(m.args, `${path}.args`).map((a, i) => str(a, `${path}.args[${i}]`));
+    out.args = arr(m.args, `${path}.args`).map((a, i) => expandHome(str(a, `${path}.args[${i}]`)));
     // The address, the port and the key are never a matter of the model.
     const fixed = out.args.find((a) => /^--(host|port|api-key.*|path|tools)(=|$)/.test(a));
     if (fixed) throw new ConfigError(`${path}.args may not set ${fixed}`);

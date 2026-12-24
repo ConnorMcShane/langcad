@@ -415,6 +415,17 @@ function readyLine(runner: ChildProcess, pidFile: string): Promise<number> {
 }
 
 describe('llama manager: flags and preflight', () => {
+  it('runs a model with its own llama-server and context length when it names them', async () => {
+    const env = await setup();
+    const [first, second] = env.config.models as [(typeof env.config.models)[number], (typeof env.config.models)[number]];
+    const own = { ...second, binary: join(env.dir, 'missing-server'), contextSize: 32768 };
+    const context = (m: typeof first): string | undefined => serverArgs(env.config, m)[serverArgs(env.config, m).indexOf('-c') + 1];
+    expect(context(own)).toBe('32768');
+    expect(context(first)).toBe(String(env.config.contextSize));
+    expect(preflight(env.config, own)).toMatch(/not found at .*missing-server.*binary of "qwen3.5-4b"/);
+    expect(preflight(env.config, first)).toBeUndefined();
+  });
+
   it('builds the argument list from config, bound to loopback', async () => {
     const env = await setup();
     const args = serverArgs(env.config, env.config.models[0] as (typeof env.config.models)[number]);

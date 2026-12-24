@@ -52,15 +52,19 @@ export function modelPaths(m: LlamaModelConfig): ModelPaths {
   return out;
 }
 
+/** The llama-server that runs this model: its own, or the one for all. */
+export const binaryOf = (config: AiConfig['llama'], model: LlamaModelConfig): string => model.binary ?? config.binary;
+
 // Returns the first problem with the setup, or undefined when the model can be started.
 export function preflight(config: AiConfig['llama'], model: LlamaModelConfig): string | undefined {
-  if (!existsSync(config.binary)) {
-    return `llama-server not found at ${config.binary}. Install the official llama.cpp release there, or set llama.binary in apps/server/ai.config.json.`;
+  const binary = binaryOf(config, model);
+  if (!existsSync(binary)) {
+    return `llama-server not found at ${binary}. Install the official llama.cpp release there, or set ${model.binary === undefined ? 'llama.binary' : `binary of "${model.id}"`} in apps/server/ai.config.json.`;
   }
   try {
-    accessSync(config.binary, constants.X_OK);
+    accessSync(binary, constants.X_OK);
   } catch {
-    return `llama-server at ${config.binary} is not executable.`;
+    return `llama-server at ${binary} is not executable.`;
   }
   const p = modelPaths(model);
   if (!isFile(p.modelPath)) {
@@ -88,7 +92,7 @@ export function serverArgs(config: AiConfig['llama'], model: LlamaModelConfig): 
   args.push(
     '--jinja',
     '-c',
-    String(config.contextSize),
+    String(model.contextSize ?? config.contextSize),
     '-np',
     String(config.parallel),
     '--cache-ram',
@@ -243,7 +247,7 @@ export class LlamaManager {
     const env = { ...scrubbedEnv(this.env), LLAMA_API_KEY: this.key };
     let child: ChildProcess;
     try {
-      child = this.spawnFn(this.opts.config.binary, args, { stdio: ['ignore', 'pipe', 'pipe'], env, windowsHide: true });
+      child = this.spawnFn(binaryOf(this.opts.config, model), args, { stdio: ['ignore', 'pipe', 'pipe'], env, windowsHide: true });
     } catch (e) {
       this.setState({ status: 'failed', modelId, reason: `could not start llama-server: ${(e as Error).message}` });
       return this.state;
@@ -253,7 +257,7 @@ export class LlamaManager {
     this.watchMemory(child, name);
     this.setState({ status: 'starting', modelId });
     this.log(`llama-server starting for ${modelId} on ${BIND_HOST}:${this.opts.config.port}`);
-    await this.writePidFile(child.pid);
+    await this.writePidFile(child.pid, binaryOf(this.opts.config, model));
 
     const exited = new Promise<void>((resolveExit) => {
       child.once('exit', (code, signal) => {
@@ -387,11 +391,11 @@ export class LlamaManager {
   // pid only if the live process still has that exact command path and start time, so a reused pid or a
   // user's own llama-server is never touched.
 
-  private async writePidFile(pid: number | undefined): Promise<void> {
+  private async writePidFile(pid: number | undefined, binary: string): Promise<void> {
     if (pid === undefined) return;
     const startedAt = await psField(pid, 'lstart=');
     if (startedAt === '') return; // cannot be identified later, so do not record it
-    const record: PidRecord = { pid, binary: resolve(this.opts.config.binary), startedAt };
+    const record: PidRecord = { pid, binary: resolve(binary), startedAt };
     mkdirSync(dirname(this.opts.pidFile), { recursive: true });
     writeFileSync(this.opts.pidFile, `${JSON.stringify(record)}\n`, { mode: 0o600 });
   }
@@ -407,9 +411,11 @@ export class LlamaManager {
     const record = readPidRecord(this.opts.pidFile);
     this.removePidFile();
     if (!record || record.pid <= 1 || !isAlive(record.pid)) return;
-    const binary = resolve(this.opts.config.binary);
+    // Only a binary that the config names, now or for one of its models.
+    const known = [this.opts.config.binary, ...this.opts.config.models.flatMap((m) => m.binary ?? [])].map((b) => resolve(b));
+    const { binary } = record;
     const [command, startedAt] = await Promise.all([psField(record.pid, 'command='), psField(record.pid, 'lstart=')]);
-    const isOurBinary = record.binary === binary && (command === binary || command.startsWith(`${binary} `));
+    const isOurBinary = known.includes(binary) && (command === binary || command.startsWith(`${binary} `));
     if (!isOurBinary || startedAt !== record.startedAt) {
       this.log(`pid file names pid ${record.pid}, which is not the llama-server it recorded. Left alone.`);
       return;

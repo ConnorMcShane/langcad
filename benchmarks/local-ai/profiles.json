@@ -1,0 +1,96 @@
+{
+  "about": "Settings to try for local models. Each one starts from a model in apps/server/ai.config.json (base) and changes only what it names. Run them with: npm run bench:local",
+  "profiles": {
+    "baseline": {
+      "base": "qwen4-35b"
+    },
+    "iq2-cache5": {
+      "base": "qwen4-35b",
+      "args": [
+        "--cache-ram",
+        "0",
+        "--no-mmproj-offload",
+        "-ngl",
+        "99",
+        "-cmoe",
+        "--moe-cache-mib",
+        "5120",
+        "-fit",
+        "off"
+      ],
+      "memoryGiB": 8.5,
+      "env": {
+        "LLAMA_MOE_CACHE_DIRECT_IO": "1"
+      }
+    },
+    "iq2-cache5-ub2048": {
+      "base": "qwen4-35b",
+      "args": [
+        "--cache-ram",
+        "0",
+        "--no-mmproj-offload",
+        "-ngl",
+        "99",
+        "-cmoe",
+        "-fit",
+        "off",
+        "--moe-cache-mib",
+        "5120",
+        "-ub",
+        "2048"
+      ],
+      "memoryGiB": 8.5,
+      "env": {
+        "LLAMA_MOE_CACHE_DIRECT_IO": "1"
+      }
+    },
+    "iq2-cache5-kv8": {
+      "base": "qwen4-35b",
+      "args": [
+        "--cache-ram",
+        "0",
+        "--no-mmproj-offload",
+        "-ngl",
+        "99",
+        "-cmoe",
+        "-fit",
+        "off",
+        "--moe-cache-mib",
+        "5120",
+        "-ub",
+        "2048",
+        "-ctk",
+        "q8_0",
+        "-ctv",
+        "q8_0"
+      ],
+      "memoryGiB": 8.5,
+      "env": {
+        "LLAMA_MOE_CACHE_DIRECT_IO": "1"
+      }
+    },
+    "iq2-cache5-ub2048-new": {
+      "base": "qwen4-35b",
+      "args": [
+        "--cache-ram",
+        "0",
+        "--no-mmproj-offload",
+        "-ngl",
+        "99",
+        "-cmoe",
+        "-fit",
+        "off",
+        "--moe-cache-mib",
+        "5120",
+        "-ub",
+        "2048"
+      ],
+      "memoryGiB": 8.5,
+      "env": {
+        "LLAMA_MOE_CACHE_DIRECT_IO": "1",
+        "DYLD_INSERT_LIBRARIES": "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"
+      },
+      "binary": "~/models/llama.cpp-b13699/llama-b13699/llama-server"
+    }
+  }
+}

@@ -41,7 +41,7 @@ export function main(): void {
     llamacpp: createLlamaProvider({
       fetch,
       endpoint: () => llama.endpoint(),
-      models: config.llama.models.map((m) => ({ id: m.id, displayName: m.displayName, capabilities: m.capabilities })),
+      models: config.llama.models.map((m) => ({ id: m.id, displayName: m.displayName, capabilities: m.capabilities, ...(m.contextSize !== undefined ? { contextSize: m.contextSize } : {}) })),
       contextSize: config.llama.contextSize,
     }),
   };

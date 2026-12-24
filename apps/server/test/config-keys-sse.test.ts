@@ -75,6 +75,8 @@ describe('config', () => {
       return () => parseConfig(c);
     };
     expect(with_({ args: ['-fitt', '900'], memoryGiB: 4 })).not.toThrow();
+    expect(with_({ binary: '~/other/llama-server', contextSize: 32768 })).not.toThrow();
+    expect(with_({ contextSize: 100 })).toThrow(/contextSize/);
     for (const a of ['--host', '--port=80', '--api-key', '--path']) expect(with_({ args: [a] })).toThrow(/may not set/);
     expect(with_({ memoryGiB: 0 })).toThrow(/memoryGiB/);
   });
