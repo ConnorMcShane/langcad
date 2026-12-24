@@ -24,6 +24,29 @@ volume = part("potentiometer-16mm", at: (0, 0, 0))
     expect(b.report.diagnostics.find((d) => d.code === 'PARTS_OVERLAP')?.hint).toContain('cut in the panel: round 7.5');
   });
 
+  it('a key cap goes on the cross of a key switch: a bought one, and one printed to what the switch says', async () => {
+    const b = await buildProgram(engine, `model("A")
+key = part("key-switch-mx", at: (0, 0, 0))
+bought = part("keycap-1u", at: (0, 0, 4.6))
+other = part("key-switch-mx", at: (19.05, 0, 0))
+rim = plane(XY, offset: 4.6 mm)
+low = plane(XY, offset: 6.7 mm)
+s1 = sketch(on: rim) { r = rect(center: (19.05, 0), size: (18, 18)) }
+cap = extrude(s1, distance: 8 mm)
+s2 = sketch(on: rim) { r = rect(center: (19.05, 0), size: (16.4, 16.4)) }
+room = extrude(s2, distance: 6 mm, cut: cap)
+s3 = sketch(on: low) { r = rect(center: (19.05, 0), size: (5.6, 7.2)) }
+post = extrude(s3, distance: 4.5 mm, join: cap)
+s4 = sketch(on: low) { r = rect(center: (19.05, 0), size: (4.2, 1.3)) }
+slit1 = extrude(s4, distance: 3.8 mm, cut: cap)
+s5 = sketch(on: low) { r = rect(center: (19.05, 0), size: (1.5, 4.2)) }
+slit2 = extrude(s5, distance: 3.8 mm, cut: cap)
+`);
+    expect(b.report.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    expect(b.report.bodies).toHaveLength(4);
+    expect(codes(b)).not.toContain('PARTS_OVERLAP');
+  }, 60_000);
+
   it('a Raspberry Pi lies on the posts of each screen, hole on hole, where the screen says', async () => {
     for (const id of ['touch-display-5', 'touch-display-7'] as const) {
       const at = /at \((.*?)\) from the place/.exec(PART_LIBRARY[id]!.note!)![1]!;

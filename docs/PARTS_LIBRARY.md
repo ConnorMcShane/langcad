@@ -25,12 +25,15 @@ The library holds things people buy and design round (ADR-032). This page is its
 | 9 | Brushless motors for drones, from the drawings of T-Motor; STM32 Nucleo-64 and Nucleo-32, two SparkFun boards, a Waveshare screen | 6 motors, 4 boards, 1 screen |
 | 10 | Metal hinges from 30 to 60 mm, aluminium profile 20 x 40 | 4 hinges, 5 profiles |
 | 11 | More for the synth, the console and lamps: 9 mm potentiometers, knobs with a skirt, thin keypads, the low Choc key switch, two 8 cm speakers, holders E14 of ready cord sets and their ring | 16 controls, 2 speakers, 3 for lamps |
+| 12 | Key switches whose stems take a real key cap: the cross of MX with a cover that gets narrower, the two slits of Choc; and a bought key cap | 1 key cap, 2 corrected |
 
 The words that a person gives their own part count as much as its name (batch 10): without that, bulbs in the library came before a person's own lamp holder. Run the tests of `apps/web/src/library` and `apps/web/src/modelling` with each batch as well: they search the same library.
 
+A part that another part is pushed on (a stem, a shaft, a plug) is drawn with the shape that the other one needs, and a test puts the two together: a round post in place of the cross of a key switch gave warnings for right key caps (batch 12).
+
 ## How many there are
 
-After batch 11: 405 parts. Controls 57, motion 56, sensors 45, hardware 44, power 42, boards 37, lights 26, motor drivers 23, add-on boards 19, sound 18, screens 15, cooling 14, connectors 9. Motors, ball bearings, screws, nuts, washers and inserts are counted apart: they have tables of their own.
+After batch 12: 406 parts. Controls 58, motion 56, sensors 45, hardware 44, power 42, boards 37, lights 26, motor drivers 23, add-on boards 19, sound 18, screens 15, cooling 14, connectors 9. Motors, ball bearings, screws, nuts, washers and inserts are counted apart: they have tables of their own.
 
 ## Next, in order
 

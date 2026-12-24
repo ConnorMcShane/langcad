@@ -117,9 +117,25 @@ export const BUTTONS: PartTable = {
   'key-switch-choc': {
     label: 'Key switch, low, Kailh Choc PG1350', group: 'Controls', words: 'button push mechanical keyboard key keycap low profile thin pad macro', sits: 'into',
     solids: [{ from: -2.2, to: 0.1, box: [13.8, 13.8] }, { from: 0, to: 0.8, box: [15, 15], corner: 1 }, { from: 0.7, to: 2.8, box: [13.8, 13.8], corner: 1 }, { from: 2.7, to: 5.8, box: [4.9, 10.3] }, { from: -5.2, to: -2.1, round: 3.2 }, ...[-5.5, 5.5].map((y) => ({ from: -4.8, to: -2.1, round: 1.8, at: [0, y] as const }))],
+    cuts: [-2.85, 2.85].map((y) => ({ from: 2.8, to: 6, box: [3, 1.2] as const, at: [0, y] as const })),
     openings: [{ box: [14, 14] }],
-    note: 'its clips are for a plate of 1.3: make a thicker panel that thin round the hole; its underside and its board come 2.2 below the top of the plate; the key goes down 3; its key caps are not those of Cherry MX',
-    source: 'https://p.globalsources.com/IMAGES/PDT/SPEC/629/K1236190629.pdf', guessed: 'its hole, 0.2 wider than its body, and how wide its stem is, measured off the drawing; its two thin pins are not drawn',
+    note: 'its clips are for a plate of 1.3: make a thicker panel that thin round the hole; its underside and its board come 2.2 below the top of the plate; the key goes down 3; its key caps are not those of Cherry MX: they have two flat pegs that go into the two slits of its stem, 3 x 1.2 and 5.7 apart along y',
+    source: 'https://p.globalsources.com/IMAGES/PDT/SPEC/629/K1236190629.pdf', guessed: 'its hole, 0.2 wider than its body, and how wide its stem is, measured off the drawing; how deep the slits in its stem are; its two thin pins are not drawn',
+  },
+  'keycap-1u': {
+    label: 'Key cap for one key, Cherry MX fit, 18 x 18 mm', group: 'Controls', words: 'keycap 1u mechanical keyboard button top cross stem', sits: 'flat',
+    solids: [{ from: 0, to: 2, box: [18.2, 18.2], corner: 0.5 }, { from: 1.9, to: 3.5, box: [17.6, 17.6], corner: 1 }, { from: 3.4, to: 5, box: [16.6, 16.6], corner: 1.5 }, { from: 4.9, to: 6.5, box: [15, 15], corner: 2 }, { from: 6.4, to: 7.9, box: [13.2, 13.2], corner: 2.5 }],
+    cuts: [
+      { from: -1, to: 1, box: [16.4, 16.4], at: [0, 0] }, { from: 0.9, to: 2, box: [15, 15], at: [0, 0] },
+      // The room round its post: four blocks for each step.
+      ...([[1.9, 3.2, 14], [3.1, 4.4, 13], [4.3, 5.65, 12.2]] as const).flatMap(([from, to, wide]) => [-1, 1].flatMap((k) => [
+        { from, to, box: [(wide - 5.6) / 2, wide] as const, at: [(k * (wide + 5.6)) / 4, 0] as const },
+        { from, to, box: [wide, (wide - 5.6) / 2] as const, at: [0, (k * (wide + 5.6)) / 4] as const },
+      ])),
+      { from: 1.9, to: 5.65, box: [4.1, 1.18], at: [0, 0] }, { from: 1.9, to: 5.65, box: [1.18, 4.1], at: [0, 0] },
+    ],
+    note: 'at is on its rim; on part("key-switch-mx") that rim is 4.6 above the top of the plate, and it goes down 4; it is pressed on a cross; keys are 19.05 apart, which leaves 0.9 between two caps; other caps are up to 4 higher, or slope',
+    source: 'https://deskthority.net/wiki/images/c/c8/Cherry_MX_1%C3%971_keycap_specification_%281983%29.pdf', guessed: 'its round sides, drawn in steps; its top is drawn flat, without its hollow of 0.9, and its round post of 5.6 square',
   },
   'keypad-4x4-membrane': {
     label: 'Keypad 4 x 4, thin and self-adhesive (Parallax 27899)', group: 'Controls', words: 'number pad numeric keys matrix membrane keyboard code lock 16 buttons sticker', sits: 'flat',
