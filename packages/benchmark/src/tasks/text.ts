@@ -189,56 +189,72 @@ vents = extrude(vent_sketch, distance: wall, cut: box)
   ],
 };
 
-const clamp: Task = {
-  id: 'text-h-pipe-clamp',
+const cap: Task = {
+  id: 'text-h-tube-cap',
   category: 'text',
   level: 2,
-  title: 'Pipe saddle clamp',
+  title: 'End cap for a tube',
   heldOut: true,
-  prompt: `Design a saddle clamp that holds a pipe down on the ground.
+  prompt: `Design a cap that closes the end of a round tube.
 
-- The pipe lies along the front-to-back direction (Y). Its diameter is 32 mm, and it rests on the ground, so its centre is 16 mm above the ground, at x = 0.
-- The strap follows the pipe: straight up on both sides from the ground to the height of the pipe centre, then a half circle over the top. It is 4 mm thick everywhere and touches the pipe on the inside. The space for the pipe is open at the bottom.
-- On both sides a flat foot, 4 mm thick, lies on the ground and runs outwards from the strap. The clamp is 84 mm wide from the end of one foot to the end of the other.
-- The clamp is 24 mm long in the direction of the pipe, from y = -12 to y = 12.
-- Each foot has one 5.5 mm screw hole straight down through it, 32 mm from the middle of the pipe, in the middle of the length.
+- The cap has a round head that lies flat on the ground, 44 mm in diameter and 4 mm thick, centred on the origin.
+- The head has two flat sides, so that it does not roll: it is cut off straight at the front and at the back, and measures 38 mm from front to back (Y). From left to right it keeps its full 44 mm.
+- A round, hollow plug stands on top of the head, in the middle. It is 36 mm in diameter outside, its wall is 3 mm thick, and it reaches 14 mm above the head. It is open at the top. Inside it, the head is the floor.
+- Two slots cut the wall of the plug on the left and on the right (at -X and +X), so that it can spring. Each slot is 6 mm wide (from y = -3 to y = 3), and goes from the top of the plug down to the head. The front and the back of the plug have no slot, and the head is not cut.
+- An 8 mm hole goes straight through the middle of the head.
 
-Use params with exactly these names: pipe_diameter, strap_thickness, strap_length, screw_spacing. strap_length is the 24 mm. screw_spacing is the distance between the two screw holes, 64 mm. When one of them changes, the part must follow. The feet always end 10 mm outside the centres of the screw holes, and are as thick as the strap.`,
-  reference: `model("Pipe clamp")
-param pipe_diameter = 32 mm
-param strap_thickness = 4 mm
-param strap_length = 24 mm
-param screw_spacing = 64 mm
-param r = pipe_diameter / 2
-param outer = pipe_diameter / 2 + strap_thickness
-param reach = screw_spacing / 2 + 10 mm
-front = sketch(on: XZ) {
-  outline = path((-reach, 0), (-r, 0), (-r, r), arc(to: (r, r), center: (0, r), turn: cw), (r, 0), (reach, 0), (reach, strap_thickness), (outer, strap_thickness), (outer, r), arc(to: (-outer, r), center: (0, r)), (-outer, strap_thickness), (-reach, strap_thickness))
+Use params with exactly these names: tube_inside, head_diameter, plug_height, wall. tube_inside is the 36 mm. plug_height is the 14 mm. When one of them changes, the part must follow. The flat sides always lie 3 mm in from the round edge of the head, so the head measures head_diameter - 6 mm from front to back.`,
+  reference: `model("Tube cap")
+param tube_inside = 36 mm
+param head_diameter = 44 mm
+param plug_height = 14 mm
+param wall = 3 mm
+param head_thickness = 4 mm
+head_sketch = sketch(on: XY) {
+  outline = circle(center: (0, 0), diameter: head_diameter)
 }
-strap = extrude(front, distance: strap_length, symmetric: true)
-marks = sketch(on: XY) {
-  left = circle((-screw_spacing / 2, 0), diameter: 5.5 mm)
-  right = circle((screw_spacing / 2, 0), diameter: 5.5 mm)
+cap = extrude(head_sketch, distance: head_thickness)
+side_sketch = sketch(on: XY) {
+  front = rect(center: (0, -head_diameter / 2), size: (2 * head_diameter, 6 mm))
+  back = rect(center: (0, head_diameter / 2), size: (2 * head_diameter, 6 mm))
 }
-screws = extrude(marks, distance: strap_thickness, cut: strap)
+sides = extrude(side_sketch, distance: head_thickness, cut: cap)
+plug_sketch = sketch(on: cap.top) {
+  outside = circle(center: (0, 0), diameter: tube_inside)
+}
+plug = extrude(plug_sketch, distance: plug_height, join: cap)
+room_sketch = sketch(on: plug.top) {
+  inside = circle(center: (0, 0), diameter: tube_inside - 2 * wall)
+}
+room = extrude(room_sketch, distance: plug_height, cut: cap)
+slot_sketch = sketch(on: plug.top) {
+  slot = rect(center: (0, 0), size: (2 * head_diameter, 6 mm))
+}
+slots = extrude(slot_sketch, distance: plug_height, cut: cap)
+hole_sketch = sketch(on: XY) {
+  middle = circle(center: (0, 0), diameter: 8 mm)
+}
+middle_hole = extrude(hole_sketch, distance: head_thickness, cut: cap)
 `,
   traps: [
-    { what: 'filled under the pipe', change: (r) => r.replace('(-reach, 0), (-r, 0), (-r, r), arc(to: (r, r), center: (0, r), turn: cw), (r, 0), (reach, 0)', '(-reach, 0), (reach, 0)').replace(/param r = .*\n/, 'param r = pipe_diameter / 2\n'), caughtBy: ['pipe', 'shape'] },
-    { what: 'screws too close', change: (r) => r.replace('screw_spacing = 64 mm', 'screw_spacing = 60 mm'), caughtBy: ['screws', 'size'] },
+    { what: 'a solid plug', change: (r) => r.replace(/room_sketch = [\s\S]*?cut: cap\)\n/, ''), caughtBy: ['plug', 'shape'] },
+    { what: 'slots at the front and back', change: (r) => r.replace('size: (2 * head_diameter, 6 mm))\n}\nslots', 'size: (6 mm, 2 * head_diameter))\n}\nslots'), caughtBy: ['slots', 'shape'] },
+    { what: 'a round head', change: (r) => r.replace(/side_sketch = [\s\S]*?cut: cap\)\n/, ''), caughtBy: ['size', 'head'] },
   ],
   checks: [
     oneSolid(),
     boxSize(),
     volume(),
     sameShape(),
-    probe('pipe', 'Room for the pipe, open at the bottom', { weight: 2, free: [[0, 0, 0.5], [0, 0, 31.5], [15.5, 0, 16], [-15.5, 0, 1], [11, 10, 27]], solid: [[0, 0, 32.5], [0, 0, 35.5], [16.5, 0, 16], [-19.5, 0, 16]] }),
-    round('screws', 'Two 5.5 mm screw holes', { diameter: 5.5, along: 'Z', at: [[-32, 0], [32, 0]] }),
-    probe('feet', 'Feet 4 mm thick', { solid: [[-26, 6, 3.7], [40, 6, 3.7]], free: [[-26, 6, 4.3], [40, 6, 4.3]] }),
-    params({ pipe_diameter: 32, strap_thickness: 4, strap_length: 24, screw_spacing: 64 }),
+    probe('head', 'A head 4 mm thick with two flat sides', { solid: [[21, 0, 2], [-21, 0, 2], [0, 18.6, 2], [0, -18.6, 2], [14, 0, 3.6]], free: [[0, 19.4, 2], [0, -19.4, 2], [21, 0, 4.4]] }),
+    probe('plug', 'A hollow plug, open at the top', { solid: [[0, 16.5, 17.5], [0, -16.5, 5], [11.7, 11.7, 10]], free: [[0, 14.5, 5], [0, 0, 17], [0, 16.5, 18.4], [8, 8, 4.5]] }),
+    probe('slots', 'Two slots, left and right, down to the head', { free: [[16.5, 0, 17], [-16.5, 0, 17], [16.5, 2.6, 4.5], [-16.5, -2.6, 4.5]], solid: [[16, 3.6, 10], [-16, -3.6, 10], [16.5, 0, 3.6]] }),
+    round('middle-hole', 'An 8 mm hole through the middle', { diameter: 8, along: 'Z', at: [[0, 0]] }),
+    params({ tube_inside: 36, head_diameter: 44, plug_height: 14, wall: 3 }),
     fullyHeld(),
-    follows('follows-pipe', 'Follows pipe_diameter and screw_spacing', { pipe_diameter: '40 mm', screw_spacing: '76 mm' }),
-    follows('follows-strap', 'Follows strap_thickness and strap_length', { strap_thickness: '5 mm', strap_length: '30 mm' }),
+    follows('follows-tube', 'Follows tube_inside and head_diameter', { tube_inside: '46 mm', head_diameter: '56 mm' }),
+    follows('follows-plug', 'Follows plug_height and wall', { plug_height: '20 mm', wall: '4 mm' }),
   ],
 };
 
-export const TEXT_TASKS: readonly Task[] = [bracket, housing, enclosure, clamp];
+export const TEXT_TASKS: readonly Task[] = [bracket, housing, enclosure, cap];

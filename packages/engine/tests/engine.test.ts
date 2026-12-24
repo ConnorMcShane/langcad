@@ -606,6 +606,11 @@ holes = extrude(spots, through: true, cut: plate)
     const found = async (x: number) => (await buildProgram(engine, PLATE(x))).report.diagnostics;
     expect(await found(40)).toEqual([]);
     expect(await found(0)).toEqual([expect.objectContaining({ code: 'CUT_BESIDE_BODY', severity: 'warning', message: expect.stringContaining('1 of the 2 shapes of this cut is beside the body'), hint: expect.stringContaining('its middle is (40, 25)') })]);
+    // Two shapes that trim the front and the back off: the finished body ends where they begin.
+    const trimmed = PLATE(40).replace(/spots = [\s\S]*/, 'ends = sketch(on: XY) { a = rect(corner: (0, 0), size: (80, 6))\n b = rect(corner: (0, 44), size: (80, 6)) }\ntrim = extrude(ends, distance: 5 mm, cut: plate)\n');
+    const cut = (await buildProgram(engine, trimmed)).report;
+    expect(cut.diagnostics).toEqual([]);
+    expect(cut.bodies[0]!.min[1]).toBeCloseTo(6);
     // A hole at the edge does cut, as a notch does.
     expect(await found(25)).toEqual([]);
   });

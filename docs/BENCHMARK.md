@@ -9,7 +9,7 @@ npm run bench -- --list                              the models and the tasks
 npm run bench -- --model haiku --note "what is new"  one whole run
 npm run bench -- --model qwen4-35b --temperature 0   a local model
 npm run bench -- --model opus --task image-2-rope-wheel,edit-3-valve-body
-npm run bench -- --model haiku --trial               the tasks on trial: photos, sketches, complex parts
+npm run bench -- --model haiku --trial               only the tasks on trial (none now)
 npm run bench -- --resume RUN                        go on with a paused run
 npm run bench -- --recheck RUN                       mark the stored programs again
 npm run bench -- --report all                        write every report.html again
@@ -24,7 +24,7 @@ Claude models use Claude Code and the plan it is signed in with. A run pauses at
 1. Look at "Why it lost points" and at the steps of the **open** tasks.
 2. Change the language, the guide, the tools or the error messages, for a reason that holds for any part. A change that only helps one task is not an improvement.
 3. Run again with a note, and compare the two runs on the page. Look at the held-out tasks too. Do not read their details.
-4. One run is one sample. A change of one task can be chance: Qwen4 35B got 100% and 42% for the same bracket within one night. Try a task several times before you believe a gain.
+4. One run is one sample. A change of one task can be chance: Qwen4 35B got 100% and 42% for the same bracket within one night. Try a task several times before you believe a gain. A local model runs at temperature 0, so the same run twice is nearly the same sample: use `--temperature 0.6` for repeats.
 
 ## Add a task
 

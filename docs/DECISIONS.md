@@ -343,7 +343,7 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 
 **Date:** 2026-12-23. **Status:** accepted; asked for by the user. How to use it: `docs/BENCHMARK.md`.
 
-**Decision.** `packages/benchmark` holds twelve design tasks in three categories (text, drawing, edit), an evaluator, runners for models, and the record of every run. A task is open or held out. Every mark comes from a check that a program computes from the built solid, the feature history and the program text. No AI judges anything, and the same program always gets the same marks (`--recheck` proves it on a stored run).
+**Decision.** `packages/benchmark` holds 21 design tasks in five categories (text, drawing, edit, photo or sketch, complex geometry), an evaluator, runners for models, and the record of every run. A task is open or held out. Every mark comes from a check that a program computes from the built solid, the feature history and the program text. No AI judges anything, and the same program always gets the same marks (`--recheck` proves it on a stored run).
 
 **What is judged** is the last version that built, because that is what the app would give the user. A score is the weighted share of passed checks. For an edit it is rescaled, so that handing back the untouched part scores 0. A program that never builds scores 0. A model that cannot take a task, such as a drawing without picture input, scores 0 there and the reason is shown. The overall score is the mean of the categories.
 
@@ -357,7 +357,7 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 
 **The record** is plain JSON and pictures in `benchmarks/runs`, in the repository. Each run holds a copy of what it was asked and judged by, so old runs stay readable. Only runs of the same benchmark version are ranked together. Raise `BENCHMARK_VERSION` when a task or check changes.
 
-**Trial tasks** (2026-12-24): two more categories, a photo or hand sketch with few sizes, and complex geometry. They run by name or with `--trial`, and count neither in a whole run nor on the leaderboard until the user takes them in with a new `BENCHMARK_VERSION`. Parts that must work together are checked by moving them: a nut is turned along its screw, a gear drives the other, a hinge opens. One of each category is held out.
+**Trial tasks.** A new task can run by name or with `--trial` first, and counts neither in a whole run nor on the leaderboard until the user takes it in with a new `BENCHMARK_VERSION`. Nine tasks came in this way with version 2.0 (2026-12-24): a photo or hand sketch with few sizes, and complex geometry. Parts that must work together are checked by moving them: a nut is turned along its screw, a gear drives the other, a hinge opens. One of each category is held out. Version 2.0 also has a new held-out text task, because the failure details of the old one (pipe clamp) were read by mistake.
 
 **Held-out tasks** guard against fitting the guide to the test. The command prints only their scores, and the page keeps their details closed. There is one for each category, so they can show a large effect and not a small one.
 

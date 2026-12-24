@@ -1,4 +1,4 @@
-// Parts with harder geometry, and parts that must work together. On trial, as the photo and sketch tasks are.
+// Parts with harder geometry, and parts that must work together.
 
 import { boxSize, oneSolid, params, probe, sameShape, uses, volume } from '../checks';
 import { fit, range, share } from '../fit';

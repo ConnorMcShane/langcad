@@ -38,6 +38,11 @@ function runnerFor(name: string): ModelRunner {
   return new LlamaRunner({ model: name, ...(t !== undefined ? { temperature: Number(t) } : {}), thinking: args.includes('--thinking') });
 }
 
+function trial(): typeof TRIAL_TASKS {
+  if (TRIAL_TASKS.length === 0) throw new Error('No task is on trial now.');
+  return TRIAL_TASKS;
+}
+
 async function main(): Promise<number> {
   if (args.includes('--list')) {
     console.log(`Models\n${[...Object.entries(CLAUDE).map(([k, c]) => `  ${k}  ${c.label}, through Claude Code`), ...LlamaRunner.models().map((m) => `  ${m.id}  ${m.label}`)].join('\n')}\n\nTasks\n${ALL_TASKS.map((t) => `  ${t.id}  ${t.title}${t.heldOut ? ' (held out)' : ''}`).join('\n')}`);
@@ -82,7 +87,7 @@ async function main(): Promise<number> {
   process.once('exit', () => runner instanceof LlamaRunner && runner.dispose());
   await runner.open();
   try {
-    const { run, paused } = await runSuite({ runner, engine, tasks: only ? ALL_TASKS.filter((t) => only.includes(t.id)) : args.includes('--trial') ? TRIAL_TASKS : TASKS, note: old?.note ?? option('note') ?? '', ...(old ? { resume: old } : {}), log: (l) => console.log(l), signal: stop.signal });
+    const { run, paused } = await runSuite({ runner, engine, tasks: only ? ALL_TASKS.filter((t) => only.includes(t.id)) : args.includes('--trial') ? trial() : TASKS, note: old?.note ?? option('note') ?? '', ...(old ? { resume: old } : {}), log: (l) => console.log(l), signal: stop.signal });
     if (run.tasks.length > 0) {
       const s = run.summary;
       console.log(`\n${run.model.label}: ${percent(s.score)} overall, ${s.all.passed} of ${s.all.total} passed, ${duration(s.ms)}\nReport: ${writeReport(run)}`);

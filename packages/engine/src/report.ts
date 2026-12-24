@@ -320,7 +320,8 @@ function besideBody(doc: ModelDocument, compiled: Compiled, result: RegenResult)
       });
       if (at.length === 0) return [];
       const box = [0, 1].map((k) => [Math.min(...at.map((s) => s[k]!)), Math.max(...at.map((s) => s[k]!))]);
-      return box.some(([low, high], k) => high! < reach[k]![0]! + 1e-6 || low! > reach[k]![1]! - 1e-6) ? [`(${n((box[0]![0]! + box[0]![1]!) / 2)}, ${n((box[1]![0]! + box[1]![1]!) / 2)})`] : [];
+      // The body is the finished one. A shape that ends exactly where the body does has trimmed it there, so it did cut.
+      return box.some(([low, high], k) => high! < reach[k]![0]! - SAME || low! > reach[k]![1]! + SAME) ? [`(${n((box[0]![0]! + box[0]![1]!) / 2)}, ${n((box[1]![0]! + box[1]![1]!) / 2)})`] : [];
     });
     if (missing.length === 0) continue;
     const [x, y] = reach.map((r) => `${n(r[0]!)} to ${n(r[1]!)}`);

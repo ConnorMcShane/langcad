@@ -1,6 +1,5 @@
 // Photo or hand sketch to CAD. A photo gives few sizes and a sketch is not to scale, as people really send them. The pictures are made
-// by src/run/make-pictures.mts, so what is right is known. These tasks are on trial: they run by name (--task) or with --trial, and do
-// not count in the score of a run yet.
+// by src/run/make-pictures.mts, so what is right is known.
 
 import { boxSize, follows, fullyHeld, oneSolid, params, probe, round, sameShape, volume } from '../checks';
 import { barAlongX, block, fit, range, reach, screwHoles, share } from '../fit';

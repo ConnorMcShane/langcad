@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 07:45
+Updated: 2026-12-24 08:45
 
 ## Decisions
 
@@ -18,7 +18,6 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
-| D10 | Nine new benchmark tasks (photos, hand sketches, complex parts) are on trial. Should they count for the leaderboard? All three models then need a new whole run | Count all nine; Count only the complex parts; Keep them on trial | Count all nine | 2026-12-24 |
 
 ## Releases
 
@@ -41,8 +40,9 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 08:45 | New warning when a joined shape fills an earlier through hole again, which is how the valve body goes wrong. The warning for a cut beside the body no longer speaks up when a cut trims a whole side off: that was a false alarm, live since 07:00. Benchmark version 2.0: 21 tasks count, with a new held-out text task |
 | 2026-12-24 07:45 | Qwen4 35B without the recipes, on four weak parts, one try each: wall bracket 100%, valve body 60%, rope wheel 48%, fork bracket 27%. With them: 42% and 32%, 60% twice, 43% and 52%, 0% twice. So the recipes are not the main cause of the lower score: the valve body is the same, and the fork is still far below its earlier 82%. The bracket and fork gains can also come from two fixes made between the runs |
-| 2026-12-24 06:45 | A second whole run of Qwen4 35B: 68%, after 69%. So the drop from 84% is real. It comes from three parts: the fork bracket (82% to 0%), the valve body (100% to 60%) and the held-out pipe clamp (100% to 11%). On the fork it now looks up recipes first and then draws it the wrong way round. To find out next: do the recipes help or harm a small model |
+| 2026-12-24 06:45 | A second whole run of Qwen4 35B: 68%, after 69%. (Corrected at 08:20: this does not show that the drop is real. At temperature 0 both runs began with the same first design on every open task, so they were nearly one try.) The lower score comes from three parts: the fork bracket (82% to 0%), the valve body (100% to 60%) and the held-out pipe clamp (100% to 11%). On the fork it now looks up recipes first and then draws it the wrong way round. To find out next: do the recipes help or harm a small model |
 | 2026-12-24 06:40 | A cut with some of its shapes beside the part gives a warning that names them; before, a hole could be missing without a word. When a model goes back from a clean part to an earlier version with a finding, the clean part is kept |
 | 2026-12-24 05:40 | Fixed: saving a model of a thousand steps took more than 30 seconds, and now takes about one. Found by a storage test that had failed since the rebuild of 2026-12-23 and was not noticed. Recovery of a damaged autosave was right; its test looked for the old file format |
 | 2026-12-24 05:30 | Language 1.3 and a better guide for the assistant: the build says where each step lies, which step split a part, where the body is in the numbers of the sketch, and which way an arc must turn; ten recipes to look up (box with lid, clip, bent tube, screw thread, gears and more); face names on the pictures; `expect` lines that check a size or a hole; a name that is set again gets its own name instead of an error |
@@ -278,7 +278,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | AI build, look and correct loop | live | R7 | Errors with their place and a hint, measured sizes, holes and print checks, pictures from chosen sides or cut open. Ends after 14 builds or when it is stuck |
 | Use any other AI | live | R7 | Copy AI guide in the Program pane, then paste the program that comes back |
 | Command line for programs | live | R7 | `npm run cad -- part.cad --render part.png` builds, measures and draws a part without the app |
-| Benchmark for comparing models | live | R8 | 12 tasks that count: text to part, drawing to part, and changing a part. 9 more on trial: rough photos and sketches, and complex geometry. Fixed checks give every mark. `BENCHMARK.md` tells how to run it |
+| Benchmark for comparing models | live | R8 | 12 tasks that count: text to part, drawing to part, and changing a part. 9 more count from version 2.0: rough photos and sketches, and complex geometry. Fixed checks give every mark. `BENCHMARK.md` tells how to run it |
 | Benchmarks page | live | R8 | Leaderboard, one page per model, all runs, two runs compared. New runs appear by themselves |
 | First measurements of the models | live | R8 | Opus 5.6 100%, Haiku 5.5 97%, Qwen4 35B 68% (84% in a run with language 1.2), Gemma 4 E4B 0% |
 | Language 1.3: accepts what small models write | live | R8 | Sizes without `param`, names for faces and edges, second names, names set again, `join` and `cut` as steps, `expect` lines, and errors that say what to write |
@@ -289,7 +289,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Assistant may not say "done" after a refused change | planned | R8 | Seen in the benchmark: the change was refused and the model still reported success |
 | Find out why Qwen4 fell from 84% to 68% | building | R8 | The recipes are not the main cause (tested on four parts). Next: the guide of language 1.2 against the one of 1.3, several tries for each part |
 | Several tries for each task | planned | R8 | One try depends much on luck with a local model. Three tries and the middle score would show if a change helps |
-| Harder benchmark tasks | building | R8 | Nine on trial, with their first scores. To decide: which of them count from the next version of the benchmark |
+| Harder benchmark tasks | building | R8 | All nine count from version 2.0, decided 2026-12-24. The held-out clamp is replaced by a tube cap. Next: a whole run of each model |
 | CAD tools in Claude Code | live | R8 | Make parts with your own Claude plan; they appear in the open app |
 | Choose the default model | live | R8 | Qwen4 35B in 2-bit |
 | Photo to editable part | planned | R8 | Images already go to the model with the request. Needs a comparison of the picture with the part |
