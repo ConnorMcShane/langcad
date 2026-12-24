@@ -450,3 +450,17 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 **Right first time.** The Benchmarks page also shows how many tasks passed with the first version a model built. It shows whether the language is easy to get right, where the final score also shows how well a model repairs. It is worked out from what every stored run holds already.
 
 **Limits.** The checks do not see whether a design is handsome, strong or pleasant to use. The phone is looked for along the three axes only, so a holder that is drawn tilted would be marked wrong.
+
+## ADR-027: a place in the exploded view is a line of the program
+
+**Date:** 2026-12-24. **Status:** accepted by the assistant in autonomous mode; the user can change it.
+
+**Decision.** `explode(lid, by: (0, 0, 40 mm))` says how far from its assembled place the exploded view draws a part. Dragging a part of the exploded view writes this line, rounded to whole millimetres. Parts without a line keep the place that is worked out from the shapes. A part that lies over a moved one goes along, unless it has a line of its own.
+
+**Why in the program.** The text is the only source (ADR-019). So the place is saved, can be undone, and the assistant can write it as well.
+
+**What it does not change.** The order of assembly and the pictures of the single steps still come from the shapes, so the guide cannot be made to say something the design does not do. Only its first picture uses the places.
+
+**One direction at a time.** A pointer has two directions and a place has three. A drag follows the axis that points the way the pointer goes.
+
+**Lines that make no shape are undo steps.** A change of only joints or `explode` lines used to change the text without a new build, so the sliders kept their old limits. Now it is a step of the history like any other. A change of only comments is still none.

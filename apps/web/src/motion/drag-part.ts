@@ -1,7 +1,8 @@
-// Dragging a part in the view: the joint that moves it is set so that the place that was gripped stays under the pointer.
+// Dragging a part in the view. Apart, it gets another place in the exploded view. Together, the joint that moves it is set so that the place that was gripped stays under the pointer.
 
+import { arranged } from '@cad/engine/exploded';
 import { AT_REST, put, type Drive, type Mechanism } from '@cad/engine/moving';
-import { motionStore, posesNow, setDrive, turnsRound, type MotionState } from './motion-store';
+import { motionStore, placeByHand, posesNow, setDrive, turnsRound, type MotionState } from './motion-store';
 
 type P3 = readonly [number, number, number];
 type Project = (p: P3) => { readonly x: number; readonly y: number };
@@ -45,8 +46,62 @@ export function settingFor(s: MotionState, d: Drive, body: string, grip: P3, spo
   return value;
 }
 
-/** Takes hold of a part. Gives back what follows the pointer, or null for a part that cannot move. */
-export function gripPart(body: string, grip: P3, project: Project): ((x: number, y: number) => void) | null {
+const AXES: readonly P3[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+/** The pointer has to go this far (px) before the direction of a pull is settled. */
+const SETTLED_PX = 14;
+
+/**
+ * Pulls a part of the exploded view along X, Y or Z: the one that points the way the pointer goes. A mouse has two directions and a
+ * place has three, so a pull along one line is the only one that cannot be misread.
+ */
+export function pullApart(s: MotionState, body: string, grip: P3, project: Project): ((x: number, y: number) => P3) | null {
+  const step = arranged(s.steps ?? [], s.byHand).find((x) => x.body === body);
+  if (!step || s.apart <= 0) return null;
+  const shown = put(posesNow(s).get(body) ?? AT_REST, grip);
+  const start = project(shown);
+  const from = step.offset;
+  const along = (k: number, far: number): { readonly x: number; readonly y: number } => project(shown.map((c, i) => c + AXES[k]![i]! * far) as unknown as P3);
+  let settled: number | null = null;
+  const best = (x: number, y: number): number => {
+    const [dx, dy] = [x - start.x, y - start.y];
+    const pull = Math.hypot(dx, dy) || 1;
+    const seen = AXES.map((_, k) => {
+      const [p, q] = [along(k, 0), along(k, 1)];
+      return { ax: q.x - p.x, ay: q.y - p.y, long: Math.hypot(q.x - p.x, q.y - p.y) };
+    });
+    const longest = Math.max(...seen.map((a) => a.long));
+    // An axis that is seen nearly end on would send the part far away for a small pull. Of two that look alike, the longer one is meant.
+    const fit = seen.map((a) => (a.long < 0.2 * longest ? -1 : Math.abs(dx * a.ax + dy * a.ay) / (a.long * pull) + (0.1 * a.long) / longest));
+    return fit.indexOf(Math.max(...fit));
+  };
+  return (x, y) => {
+    const k = settled ?? best(x, y);
+    if (settled === null && Math.hypot(x - start.x, y - start.y) >= SETTLED_PX) settled = k;
+    let far = 0;
+    for (let i = 0; i < 8; i++) {
+      const [p, q] = [along(k, far), along(k, far + 0.5)];
+      const [ax, ay] = [(q.x - p.x) * 2, (q.y - p.y) * 2];
+      far += ((x - p.x) * ax + (y - p.y) * ay) / (ax * ax + ay * ay);
+    }
+    // The view may be only part of the way apart; the place is kept for all the way.
+    return from.map((c, i) => (i === k ? Math.round(c + far / s.apart) : Math.round(c))) as unknown as P3;
+  };
+}
+
+/**
+ * Takes hold of a part. Gives back what follows the pointer, or null for a part that cannot move. `keep` gets the new place of a part
+ * in the exploded view when it is let go.
+ */
+export function gripPart(body: string, grip: P3, project: Project, keep: (body: string, by: P3) => void = () => undefined): ((x: number, y: number, done?: boolean) => void) | null {
+  const now = motionStore.getState();
+  if (now.apart > 0) {
+    const pull = pullApart(now, body, grip, project);
+    return pull && ((x, y, done) => {
+      const by = pull(x, y);
+      placeByHand(body, by);
+      if (done) keep(body, by);
+    });
+  }
   const drive = driveOf(motionStore.getState().mechanism, body);
   if (!drive) return null;
   return (x, y) => setDrive(drive.id, settingFor(motionStore.getState(), drive, body, grip, { x, y }, project));

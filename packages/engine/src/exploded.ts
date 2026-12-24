@@ -33,6 +33,8 @@ export interface FitStep {
   readonly offset: V3;
   /** The part it sits on or in. */
   readonly on?: string;
+  /** The outermost part it lies over on its way out, such as the upper of two plates for their bolt. It goes along when that one is moved. */
+  readonly over?: string;
   /** Nothing lets it slide out along X, Y or Z while the parts before it are there. */
   readonly stuck?: true;
 }
@@ -154,9 +156,30 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
     const here = boxOf(id, from);
     const by = clearBy(here, way.way, steps.map((s) => boxOf(s.body, s.offset)), gap);
     const offset = from.map((x, k) => (k === way.k ? x + way.s * by : x)) as unknown as V3;
-    steps.push({ body: id, out: way.way, offset, on: host.s.body });
+    // How far a part reaches the way this one leaves. One that reaches past it, such as the bolt for its nut, does not carry it.
+    const reach = (s: Solid): number => (way.s > 0 ? s.max[way.k]! : -s.min[way.k]!);
+    const under = steps.map((s) => s.body).filter((o) => {
+      const s = solids.get(o)!;
+      return shared(o) > 0 && reach(s) <= reach(own) + SKIN && [0, 1, 2].every((k) => k === way.k || Math.min(own.max[k]!, s.max[k]!) - Math.max(own.min[k]!, s.min[k]!) > 2 * SKIN);
+    });
+    const over = under.length > 0 ? under.reduce((a, b) => (reach(solids.get(b)!) > reach(solids.get(a)!) ? b : a)) : host.s.body;
+    steps.push({ body: id, out: way.way, offset, on: host.s.body, ...(over === host.s.body ? {} : { over }) });
   }
   return steps;
+}
+
+/**
+ * The steps with the places that were given by hand. What lies over a moved part goes along with it, unless it has a place of its own.
+ */
+export function arranged(steps: readonly FitStep[], byHand: ReadonlyMap<string, V3> = new Map()): readonly FitStep[] {
+  if (byHand.size === 0) return steps;
+  const shift = new Map<string, V3>();
+  return steps.map((s) => {
+    const own = byHand.get(s.body);
+    const by = own ? (own.map((x, k) => x - s.offset[k]!) as unknown as V3) : (shift.get(s.over ?? s.on ?? '') ?? [0, 0, 0]);
+    shift.set(s.body, by);
+    return { ...s, offset: s.offset.map((x, k) => x + by[k]!) as unknown as V3 };
+  });
 }
 
 /** Where the parts stand when the view is drawn `share` (0 to 1) of the way apart. */

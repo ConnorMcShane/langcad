@@ -1,24 +1,31 @@
 // The bar for an assembly, at the foot of the view: one slider for each joint that can be set, one that draws the parts away from each
 // other, the list of parts, and back to rest. Shown when the program has joints or more than one body.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from 'zustand';
+import { withExploded, withoutExploded } from '@cad/document';
 import { partHints, partsList, type PartLine } from '@cad/engine/parts';
 import { Icon } from '../ui/Icon';
 import { PageDialog, type MadePage } from '../ui/PageDialog';
 import { modelling } from '../modelling/runtime';
 import type { DisplayMesh } from '../viewport/display-mesh';
 import type { SceneViewport } from '../viewport/scene-viewport';
-import { forgetSteps, motionStore, playedValue, playTo, posesNow, resetMotion, setApart, setDrive, setMechanism, settingText, togglePlay } from './motion-store';
+import { forgetByHand, forgetSteps, motionStore, playedValue, playTo, posesNow, resetMotion, setApart, setDrive, setMechanism, settingText, togglePlay } from './motion-store';
 import { gripPart } from './drag-part';
 import { runExploded } from './run-exploded';
 import { drawnBody, runGuide } from './run-guide';
 import './motion.css';
 
+/** The program keeps the places given by hand, so they are saved, and one undo takes a pull back. */
+async function keepPlaces(source: string): Promise<void> {
+  const r = await modelling.applyProgram(source, 'Change the exploded view', 'user');
+  if (!r.ok) forgetByHand();
+}
+
 const nameOf = (id: string): string => id.replaceAll('_', ' ');
 
 export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: SceneViewport | null; shown: boolean; bodies: Readonly<Record<string, DisplayMesh>>; hidden: readonly string[] }) {
-  const { mechanism, values, playing, apart, steps } = useStore(motionStore);
+  const { mechanism, values, playing, apart, steps, byHand } = useStore(motionStore);
   const built = useStore(modelling.store, (s) => s.mechanism);
   const doc = useStore(modelling.store, (s) => s.document);
   const paramValues = useStore(modelling.store, (s) => s.paramValues);
@@ -26,7 +33,13 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
   const [guide, setGuide] = useState<MadePage | null>(null);
   const [asked, setAsked] = useState(false);
   const [failed, setFailed] = useState(false);
-  const meshes = useMemo(() => Object.values(bodies).filter((m) => !hidden.includes(m.bodyId)), [bodies, hidden]);
+  // The same parts stay the same list, so an edit that changes no shape leaves the exploded view open.
+  const last = useRef<readonly DisplayMesh[]>([]);
+  const meshes = useMemo(() => {
+    const now = Object.values(bodies).filter((m) => !hidden.includes(m.bodyId));
+    if (now.length !== last.current.length || now.some((m, i) => m !== last.current[i])) last.current = now;
+    return last.current;
+  }, [bodies, hidden]);
   const several = meshes.length > 1;
   useEffect(() => setMechanism(built), [built]);
   useEffect(() => {
@@ -50,10 +63,10 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
     return motionStore.subscribe((s) => viewport.setPoses(posesNow(s)));
   }, [viewport]);
 
-  const canMove = shown && mechanism.drives.length > 0;
+  const canMove = shown && (mechanism.drives.length > 0 || several);
   useEffect(() => {
     if (!viewport || !canMove) return;
-    viewport.setPartDrag(gripPart);
+    viewport.setPartDrag((body, at, project) => gripPart(body, at, project, (id, by) => void keepPlaces(withExploded(modelling.programSource(), id, by))));
     return () => viewport.setPartDrag(null);
   }, [viewport, canMove]);
 
@@ -83,6 +96,7 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
       hints: partHints(doc, mechanism, paramValues),
       parts: allParts(),
       drives: mechanism.drives,
+      byHand,
       colours: new Map(Object.keys(bodies).map((id, i) => [id, i])),
     };
     setGuide({ heading: 'Assembly guide', wait: 'Drawing the steps…', title: doc.name, id: 'assembly-guide', make: (done, failed) => runGuide(input, done, failed) });
@@ -125,7 +139,7 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
         })}
         {several ? (
           <div className="motion-drive motion-apart">
-            <label>
+            <label title="Draws the parts away from each other. Then drag a part to put it somewhere else.">
               <span className="motion-name">Take apart</span>
               <input
                 type="range" min={0} max={1} step={0.01} value={apart} disabled={failed} aria-valuetext={`${Math.round(apart * 100)}%`} data-testid="motion-apart"
@@ -149,6 +163,11 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
       {several ? (
         <button type="button" className="btn" data-testid="assembly-guide-open" title="How to put it together, step by step" onClick={openGuide}>
           Guide
+        </button>
+      ) : null}
+      {several && apart > 0 && byHand.size > 0 ? (
+        <button type="button" className="btn" data-testid="motion-automatic" title="Forget the places you gave to parts, and work them out again" onClick={() => void keepPlaces(withoutExploded(modelling.programSource()))}>
+          Automatic
         </button>
       ) : null}
       {guide ? createPortal(<PageDialog page={guide} onClose={() => setGuide(null)} />, document.body) : null}

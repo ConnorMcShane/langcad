@@ -34,6 +34,8 @@ type Placed =
 export interface Mechanism {
   readonly joints: readonly Placed[];
   readonly drives: readonly Drive[];
+  /** Where the exploded view draws a part, from its own place (mm), when the program says it. */
+  readonly byHand?: ReadonlyMap<string, V3>;
   /** Joints that could not be placed, with the reason. */
   readonly lost: readonly { readonly id: string; readonly span: SourceSpan; readonly why: string }[];
 }
@@ -191,12 +193,13 @@ export function mechanismOf(joints: readonly Joint[], result: Pick<RegenResult, 
 
 /** The joints of a program on the bodies it made. */
 export function jointsOf(compiled: Compiled, result: Pick<RegenResult, 'bodies' | 'sketches'>): Mechanism {
-  if (compiled.joints.length === 0) return NOTHING_MOVES;
-  return mechanismOf(compiled.joints, result, (sketch, line) => {
+  const byHand = compiled.exploded.size > 0 ? { byHand: new Map([...compiled.exploded].map(([id, x]) => [id, x.by] as const)) } : {};
+  if (compiled.joints.length === 0) return { ...NOTHING_MOVES, ...byHand };
+  return { ...mechanismOf(compiled.joints, result, (sketch, line) => {
     const f = compiled.document.features.find((x) => x.id === sketch);
     const e = f?.kind === 'sketch' ? f.entities.find((x) => x.id === line) : undefined;
     return e?.kind === 'line' ? [e.start, e.end] : undefined;
-  });
+  }), ...byHand };
 }
 
 // ---------- where the bodies are ----------

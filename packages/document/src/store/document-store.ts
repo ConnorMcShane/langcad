@@ -23,7 +23,7 @@ import { Regenerator, type RegenResult, type RegenRun } from '../regen';
 import { parseProject, serializeProject } from '../persistence/envelope';
 import { canonicalJson } from '../core/canonical';
 import type { ModelDocument } from '../schema/types';
-import { compileProgram } from '../lang/compile';
+import { compileProgram, type Compiled } from '../lang/compile';
 import { differences, reconcile, sameFeature } from '../lang/reconcile';
 import type { Diag } from '../lang/syntax';
 import { DocumentHistory, type Preview as HistoryPreview, type Transaction, type TransactionOrigin } from './history';
@@ -291,7 +291,10 @@ export class DocumentStore {
     const next = carryOver(compiled.document, this.history.doc);
     const d = differences(compiled, this.history.doc);
     const same = !d.other && d.params.size === 0 && d.features.size === 0;
-    const t = same ? null : this.history.transact(label, origin, (draft) => syncInto(draft, next));
+    // Joints and the like are only in the text. A change of them changes what is shown, so it is a step too.
+    const lines = (text: string, c: Compiled): string => c.names.map((s) => text.slice(s.span.start, s.span.end)).join('\n');
+    const said = same && before !== null && lines(source, compiled) !== lines(before, compileProgram(before, { id: this.history.doc.id }));
+    const t = said ? this.history.mark(label, origin) : same ? null : this.history.transact(label, origin, (draft) => syncInto(draft, next));
     this.text = { source, doc: null };
     if (t) {
       this.texts.set(t, { before, after: source });

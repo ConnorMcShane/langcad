@@ -2,6 +2,7 @@
 // text back with the model, a wrong program changes nothing, and the file holds the text.
 import { describe, expect, it } from 'vitest';
 import { compileProgram } from '../src/lang/compile';
+import { withExploded, withoutExploded } from '../src/lang/exploded';
 import { reconcile } from '../src/lang/reconcile';
 import { parseProject } from '../src/persistence/envelope';
 import { addFeature, setSuppressed } from '../src/edit/commands';
@@ -86,6 +87,45 @@ describe('the model follows the text', () => {
     await store.setSource('Edit', 'user', SOURCE.replace('customer', 'client'));
     expect(store.source).toContain('client');
     expect(store.canUndo).toBe(false);
+  });
+});
+
+describe('the exploded view by hand', () => {
+  const TWO = `${SOURCE}turn = hinge(plate, axis: Z, at: (0, 0, 0), to: 90 deg)\n`;
+
+  it('a place is added, changed and forgotten, and nothing else in the text moves', () => {
+    const once = withExploded(TWO, 'plate', [0, 0, 40.4]);
+    expect(once).toBe(`${TWO}explode(plate, by: (0, 0, 40 mm))\n`);
+    expect(compileProgram(once).diagnostics).toEqual([]);
+    expect(compileProgram(once).exploded.get('plate')?.by).toEqual([0, 0, 40]);
+    const twice = withExploded(`${once}# the end\n`, 'plate', [-12, 0, 0]);
+    expect(twice).toBe(`${TWO}explode(plate, by: (-12 mm, 0, 0))\n# the end\n`);
+    expect(withoutExploded(twice)).toBe(`${TWO}# the end\n`);
+    expect(withoutExploded(TWO)).toBe(TWO);
+  });
+
+  it('is an undo step, as a changed joint is, and stays when something else changes', async () => {
+    const store = new DocumentStore({ kernel: new FakeKernel(), solver: new FakeSolver(), document: compileProgram(TWO).document, source: TWO });
+    const wide = TWO.replace('to: 90 deg', 'to: 120 deg');
+    await store.setSource('Edit', 'user', wide);
+    await store.setSource('Pull', 'user', withExploded(wide, 'plate', [0, 0, 40]));
+    await store.apply('width', 'user', (d) => setParamExpr(d, d.parameters[0]!.id, '55 mm'));
+    expect(store.source).toContain('explode(plate, by: (0, 0, 40 mm))');
+    await store.undo();
+    await store.undo();
+    expect(store.source).toBe(wide);
+    await store.undo();
+    expect(store.source).toBe(TWO);
+    expect(store.canUndo).toBe(false);
+    await store.redo();
+    expect(store.source).toBe(wide);
+  });
+
+  it('says what is wrong with a line', () => {
+    const code = (l: string): string[] => compileProgram(`${SOURCE}${l}\n`).diagnostics.map((d) => d.code);
+    expect(code('explode(plate, by: 40 mm)')).toEqual(['EXPECTED_POINT']);
+    expect(code('explode(lid, by: (0, 0, 1))')).toEqual(['UNKNOWN_NAME']);
+    expect(code('explode(plate, by: (0, 0, 1))\nexplode(plate, by: (0, 0, 2))')).toEqual(['DUPLICATE_NAME']);
   });
 });
 

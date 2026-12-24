@@ -69,4 +69,28 @@ wheel = extrude(s, distance: 8 mm)
     expect(seenTop[1]).not.toBe('');
     expect(seenTop[2]).not.toBe('');
   });
+
+  it('writes the angle of a slope, a chamfer and a countersink, and where a slope begins and ends', async () => {
+    const svg = drawPart({ name: 'Wedge', count: 1, mesh: await meshOf(`model("Wedge")
+a = sketch(on: XZ) { outline = path((0, 0), (80, 0), (80, 10), (50, 10), (25, 45), (0, 45)) }
+wedge = extrude(a, distance: 40 mm)
+soft = chamfer(edges(wedge, parallel: Y, near: (80, -20, 10)), distance: 3 mm)
+spots = sketch(on: wedge.side(outline_3)) { h = point((65, -20)) }
+drill = hole(spots, diameter: 5.5 mm, through: true, countersink: (11 mm, 90 deg))
+`, 'wedge') }, 'Wedge')!;
+    // 35 up for 25 along is atan(35 / 25) = 54.46 degrees.
+    expect(inView(svg, 'front')).toEqual(expect.arrayContaining(['54.5°', '45°', '25', '50', '77', '7']));
+    expect(inView(svg, 'top')).toEqual(expect.arrayContaining(['⌀5.5', '⌀11 × 90°']));
+    expect(inView(svg, 'top')).not.toContain('54.5°');
+    expect(svg).not.toMatch(/NaN|undefined|Infinity/);
+  });
+
+  it('counts equal angles, and leaves out the slants of a gear, saying so', async () => {
+    const six = drawPart({ name: 'Six', count: 1, mesh: await meshOf('model("Six")\ns = sketch(on: XY) { p = polygon(center: (0, 0), sides: 6, diameter: 60 mm) }\nsix = extrude(s, distance: 8 mm)\n', 'six') }, 'Six')!;
+    expect(inView(six, 'top').filter((t) => t.includes('°'))).toEqual(['4 × 60°']);
+    const star = Array.from({ length: 24 }, (_, i) => { const [r, t] = [i % 2 ? 20 : 30, (i * Math.PI) / 12 + 0.05]; return `(${(r * Math.cos(t)).toFixed(3)}, ${(r * Math.sin(t)).toFixed(3)})`; }).join(', ');
+    const many = drawPart({ name: 'Star', count: 1, mesh: await meshOf(`model("Star")\ns = sketch(on: XY) { p = path(${star}) }\nstar = extrude(s, distance: 8 mm)\n`, 'star') }, 'Star')!;
+    expect(many).not.toContain('°');
+    expect(many).toContain('Not every size is written here.');
+  });
 });

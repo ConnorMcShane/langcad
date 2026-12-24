@@ -624,6 +624,10 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - hole: length. the diameter of a round hole
   - at: (x, y, z). a place on the middle line of that hole, from the origin of the part
   - Example: `expect(hole: 5.5 mm, at: (25, 0, 45))`
+**explode** Where the exploded view draws a part, instead of the place that is worked out. The model stays as it is.
+  - body (no name needed) body, required. the part
+  - by: (x, y, z), required. how far from its assembled place
+  - Example: `explode(lid, by: (0, 0, 40 mm))`
 **rollback** Steps after this line are not built.
 
 **variant** A named set of other parameter values. In its block: name = value, or suppress(step).

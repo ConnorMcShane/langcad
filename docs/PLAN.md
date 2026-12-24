@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 15:18
+Updated: 2026-12-24 15:34
 
 ## Decisions
 
@@ -37,7 +37,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | R10 | A clean base | A good README, one guide for every model, tidy code and documents, and a faster way of working | building | 2026-12-24 | 2026-12-29 |
 | R11 | Assemblies | Several parts in one model, placed by how they fit together, with standard screws, nuts, bearings and motors and a parts list | building | 2026-12-29 | 2027-01-04 |
 | R12 | Moving parts | Hinges, sliders and gears that move together, by dragging or with a slider, with a check that nothing collides | building | 2027-01-04 | 2027-01-09 |
-| R13 | Exploded views and assembly guides | Drawings with sizes, an exploded view with numbers and a parts list, and a step-by-step guide to print or save as PDF | building | 2027-01-09 | 2027-01-15 |
+| R13 | Exploded views and assembly guides | Drawings with sizes, an exploded view with numbers and a parts list, and a step-by-step guide to print or save as PDF | live | 2027-01-09 | 2027-01-15 |
 | R14 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | planned | 2027-01-15 | 2027-01-19 |
 | R9 | Hardening | Speed, large models, full tests, licences, known faults | planned | 2027-01-19 | 2027-01-23 |
 
@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 15:34 | The exploded view can be changed by hand: drag a part, and the program keeps its place (language 1.10). Drawings give the angle of slopes, chamfers and countersinks. Mended on the way: a change of only a joint in the program, such as how far a hinge opens, now reaches the sliders at once, and can be undone. With this, exploded views and guides (R13) are done |
 | 2026-12-24 15:18 | Motors by their name (language 1.9): NEMA 17 and 23, 28BYJ-48 and SG90, with a recipe for a mount. A turntable with a motor is a new everyday request, on trial. Haiku got 91% on its one try: motor, screws and joint are right, and the shaft stands out of the top of the table. The build's hint about a missing joint gave it the line it had forgotten. Reports no longer list the faces of bought parts |
 | 2026-12-24 15:02 | A gear slides a rack, and either can be dragged (language 1.8). Everyday requests as tests, on trial, and 'right first time' on the Benchmarks page. Haiku on the five requests: 70%, 2 of 5 by the present checks (68%, 1 of 5 as stored, before a check that was too strict was mended). It drew parts well and left out the joints. The build now asks about a part on a pin that no joint speaks of, and gives the line to add: 77%, 2 of 5, and the car went from 38% to 81%. Then a sketch written inside an extrude gets its own line, and the recipe of a box draws the lid in its place: the box went from 55% to 100%, asked once. One try each, so chance plays a part. Also: a click on the 3D view takes the keys away from the program and the chat, 118 test files have clear names, and the working method and the README are up to date |
 | 2026-12-24 14:13 | Drag a part in the 3D view and it moves on its hinge or slide. Drawings save as SVG. Four benchmark tasks for assemblies, on trial: Haiku 97% on its first try. Haiku on the 21 tasks with language 1.7: 91%, 16 of 21 (was 98%, 18 of 21). Two of the misses were tried twice more: the held-out one was fully right both times, and the hook failed only a check that measured wrongly. That check is mended, and the stored runs were marked again. One try for each task says little. Also mended: a block drawn on a plane at a height had no front or back, and a drawer could not slide along -Y |
@@ -348,8 +349,9 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Feature | Status | Release | Note |
 |---|---|---|---|
 | Line drawings from any side | live | R13 | The Drawing button on the part bar: front, top and right view and one from the corner, with hidden lines dashed. One A4 sheet at a true scale for each part to make. `npm run cad -- part.cad --drawing part.html` does the same |
-| Sizes on a drawing | live | R13 | Measured from the finished shape: distances from one corner, holes with diameter and depth, and radii. With very many places only some get a size, and the sheet says so. Angles and slanted faces have no size yet |
-| Exploded view | live | R13 | The Take apart slider at the foot of the 3D view. The way out and the order come from the shapes alone. A part that has no way in is reported. Changing it by hand comes later |
+| Sizes on a drawing | live | R13 | Measured from the finished shape: distances from one corner, holes with diameter and depth, and radii. With very many places only some get a size, and the sheet says so. Slopes and chamfers have their angle and their ends, countersinks their diameter and angle. A face that leans two ways has no size, and more than 12 slopes on one side, as on a gear, are left out with a note |
+| Exploded view | live | R13 | The Take apart slider at the foot of the 3D view. The way out and the order come from the shapes alone. A part that has no way in is reported |
+| Exploded view by hand | live | R13 | With the parts apart, drag one to put it somewhere else, along one direction at a time. What lies over it goes along. The program keeps the place as `explode(lid, by: (0, 0, 40 mm))`, the first picture of the guide uses it, undo takes it back, and Automatic forgets it (ADR-027) |
 | Numbers and parts list on the drawing | live | R13 | The first picture of the assembly guide: all parts drawn apart, each with its number in the parts list |
 | Step-by-step assembly guide | live | R13 | The Guide button at the foot of the 3D view. One picture for each step, screws with their washers and nuts in one step. Order, pictures and words all come from code, so the guide cannot say what the design does not do. Chosen in autonomous mode; you can ask for words by the assistant. `npm run cad -- part.cad --guide steps.html` does the same |
 | Save as PDF and SVG | live | R13 | The guide and the drawings print, save as a PDF or as a web page. Drawings also save as SVG files |

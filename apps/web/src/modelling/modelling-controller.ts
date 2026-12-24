@@ -616,7 +616,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
   /** The joints are only in the program text, so they are read from it. */
   const movingParts = (run: RegenRun['current']): Mechanism => {
     try {
-      return /\b(hinge|slider|gears)\(/.test(store.source) ? jointsOf(compileProgram(store.source), run) : NOTHING_MOVES;
+      return /\b(hinge|slider|gears|explode)\(/.test(store.source) ? jointsOf(compileProgram(store.source), run) : NOTHING_MOVES;
     } catch {
       // A model that cannot be written as text has no joints.
       return NOTHING_MOVES;

@@ -43,6 +43,13 @@ test('a hinge opens the lid in the view, and the model stays as it is', async ({
   await page.waitForTimeout(200);
   await expect(value).toHaveText(stopped!);
 
+  // Another limit for the same joint is another slider, and undo brings the old one back.
+  await build(page, HINGED.replace('from: -110 deg', 'from: -60 deg'));
+  await expect(lid).toHaveAttribute('min', String(-Math.PI / 3), { timeout: 30_000 });
+  await page.getByTestId('undo-button').click();
+  await expect(lid).not.toHaveAttribute('min', String(-Math.PI / 3));
+  await expect(text(page)).toHaveValue(HINGED);
+
   // Another model with other joints: the bar follows, and starts at rest.
   await build(page, GEARS);
   await expect(page.getByTestId('motion-value-drive')).toHaveText('0°', { timeout: 60_000 });
@@ -191,4 +198,45 @@ drive = gears(pinion, bar)
   await page.mouse.up();
   // 15 teeth of travel, half of it each way: 7.5 * 360 / 16.
   await expect(value).toHaveText('169°');
+});
+
+test('a part of the exploded view is dragged to another place, which the program keeps', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.getByTestId('program-toggle').click();
+  const program = `model("Two blocks")
+a = sketch(on: XY) { outline = rect(center: (0, 0), size: (60, 60)) }
+low = extrude(a, distance: 20 mm)
+up = plane(XY, offset: 20 mm)
+b = sketch(on: up) { outline = rect(center: (0, 0), size: (60, 60)) }
+high = extrude(b, distance: 20 mm)
+`;
+  await build(page, program);
+  const apart = page.getByTestId('motion-apart');
+  await apart.focus();
+  await apart.press('End');
+  await expect(page.getByTestId('motion-apart-state')).toHaveText('100%');
+  await page.getByTestId('fit-view').click();
+  await page.waitForTimeout(700);
+  await expect(page.getByTestId('motion-automatic')).toHaveCount(0);
+  const box = (await page.locator('.viewport-host canvas').first().boundingBox())!;
+  // The upper block fills the view above the middle.
+  const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.36];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 40, { steps: 4 });
+  await page.mouse.move(x, y - 80, { steps: 4 });
+  await page.mouse.up();
+  await expect(text(page)).toHaveValue(/\nexplode\(high, by: \(0, 0, \d+ mm\)\)\n$/, { timeout: 15_000 });
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  // The view stays apart, and the place can be given up again.
+  await expect(page.getByTestId('motion-apart-state')).toHaveText('100%');
+  await page.getByTestId('motion-automatic').click();
+  await expect(text(page)).toHaveValue(program);
+  await page.getByTestId('undo-button').click();
+  await expect(text(page)).toHaveValue(/explode\(high/);
+  expect(errors).toEqual([]);
 });

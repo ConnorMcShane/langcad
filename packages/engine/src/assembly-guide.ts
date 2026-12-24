@@ -3,7 +3,7 @@
 // it cannot say something that the design does not do. The page holds its own pictures: it can be saved, sent and printed as it is.
 
 import type { TessellatedBody } from '@cad/document';
-import { clearBy, dirOf, spread, takeApart, type Box, type FitStep, type PartHint, type Way } from './exploded';
+import { arranged, clearBy, dirOf, spread, takeApart, type Box, type FitStep, type PartHint, type Way } from './exploded';
 import { movedMeshes, type Drive, type Pose } from './moving';
 import type { PartLine } from './parts';
 import { encodePng } from './png';
@@ -17,6 +17,8 @@ export interface GuideInput {
   readonly hints: ReadonlyMap<string, PartHint>;
   readonly parts: readonly PartLine[];
   readonly drives: readonly Drive[];
+  /** Where the first picture draws a part, from its own place (mm), when that was given by hand. */
+  readonly byHand?: ReadonlyMap<string, V3>;
   /** Which colour each body has in the 3D view, by its place in the list of colours. Without it: in the order of the bodies. */
   readonly colours?: ReadonlyMap<string, number>;
 }
@@ -252,7 +254,7 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
     }) as unknown as V3];
   };
 
-  const apart = spread(fits, 1);
+  const apart = spread(arranged(fits, input.byHand), 1);
   const all = movedMeshes(new Map(ids.map((id) => [id, mesh(id)])), apart);
   let eye = bestEye(all, new Set(ids.keys()), EYES[0]!);
   // One number for each line of the list: two bodies of one kind have the same number, and it is written at both.

@@ -55,7 +55,7 @@ import { pickIndexDeadline, positionBounds, rayBoundsEntry, type Bounds } from '
 import { isPointHidden, occluderOver, type EyeModel, type OccluderScene } from './occlusion';
 import { rangeOwner } from './range-lookup';
 import { ResourceTracker } from './resource-tracker';
-import { ViewportInput } from './viewport-input';
+import { ViewportInput, type Follow } from './viewport-input';
 import { partColour, VIEWPORT_PALETTES, type ViewportPalette } from './viewport-palette';
 import { cubeRotationRows, type Rows3 } from './view-cube-math';
 import { SectionCap, type SectionPlane } from './section';
@@ -189,7 +189,7 @@ export function pickRefusalText(want: 'edge' | 'face', got: SelectionItem['kind'
 }
 
 /** Takes hold of a part at a place on it. Gives back what follows the pointer, or null when the part cannot move. */
-export type PartDrag = (bodyId: string, at: Vec3, project: (p: Vec3) => { x: number; y: number }) => ((xPx: number, yPx: number) => void) | null;
+export type PartDrag = (bodyId: string, at: Vec3, project: (p: Vec3) => { x: number; y: number }) => Follow | null;
 
 export class SceneViewport {
   private readonly renderer: WebGLRenderer;
@@ -956,7 +956,7 @@ export class SceneViewport {
   }
 
   /** The part under a pixel, where it is shown now, and the place on it in the coordinates it is drawn in. */
-  private grab(xPx: number, yPx: number): ((xPx: number, yPx: number) => void) | null {
+  private grab(xPx: number, yPx: number): Follow | null {
     if (this.disposed || !this.partDrag) return null;
     const { origin, direction } = this.rayAt(xPx, yPx);
     const section = this.sectionSnapshot;

@@ -29,12 +29,30 @@ export interface Round {
   readonly through: boolean;
 }
 
+/** A flat face that leans one way: from a side it is a line with an angle. `ends` are its two ends, seen along `axis`. */
+export interface Slant {
+  readonly axis: K;
+  readonly ends: readonly [V3, V3];
+  /** Which way it looks. */
+  readonly looks: V3;
+}
+
+/** A round face that gets wider, such as the seat of a countersunk screw. `angle` is the whole angle, in degrees. */
+export interface Cone {
+  readonly axis: K;
+  readonly middle: V3;
+  readonly radius: number;
+  readonly angle: number;
+}
+
 export interface Measures {
   readonly min: V3;
   readonly max: V3;
   /** For each direction, where the flat faces across it lie. */
   readonly levels: readonly [readonly number[], readonly number[], readonly number[]];
   readonly rounds: readonly Round[];
+  readonly slants: readonly Slant[];
+  readonly cones: readonly Cone[];
 }
 
 const TURN = 2 * Math.PI;
@@ -45,10 +63,61 @@ function widestGap(angles: readonly number[]): number {
   return a.reduce((gap, x, i) => Math.max(gap, (i + 1 < a.length ? a[i + 1]! : a[0]! + TURN) - x), 0);
 }
 
+function slantOf(positions: Float32Array, count: number, n: V3): Slant | null {
+  const axis = ([0, 1, 2] as const).find((k) => Math.abs(n[k]) < 1e-4);
+  if (axis === undefined) return null;
+  const [u, v] = [((axis + 1) % 3) as K, ((axis + 2) % 3) as K];
+  let [low, high] = [at3(positions, 0), at3(positions, 0)];
+  const far = (p: V3): number => p[v] * n[u] - p[u] * n[v];
+  for (let i = 1; i < count; i++) {
+    const p = at3(positions, i);
+    if (far(p) < far(low)) low = p;
+    if (far(p) > far(high)) high = p;
+  }
+  return far(high) - far(low) > 1e-3 ? { axis, ends: [low, high], looks: n } : null;
+}
+
+/** A cone along X, Y or Z: all its normals lean along that axis by the same amount. */
+function coneOf(positions: Float32Array, normals: Float32Array, count: number): Cone | null {
+  const axis = ([0, 1, 2] as const).find((k) => {
+    const lean = normals[k]!;
+    if (Math.abs(lean) < 0.02 || Math.abs(lean) > 0.999) return false;
+    for (let i = 1; i < count; i++) if (Math.abs(normals[i * 3 + k]! - lean) > 1e-3) return false;
+    return true;
+  });
+  if (axis === undefined) return null;
+  const [u, v] = [((axis + 1) % 3) as K, ((axis + 2) % 3) as K];
+  const wide = Math.hypot(normals[u]!, normals[v]!);
+  // At each end of it, two points across from each other give the middle and the radius.
+  let best: Cone | null = null;
+  const all = Array.from({ length: count }, (_, i) => i);
+  const heights = all.map((i) => at3(positions, i)[axis]);
+  for (const h of [Math.min(...heights), Math.max(...heights)]) {
+    const rim = all.filter((i) => Math.abs(heights[i]! - h) < 1e-3);
+    if (rim.length < 3) continue;
+    const a = rim[0]!;
+    const b = rim.reduce((m, i) => (dot(at3(normals, i), at3(normals, a)) < dot(at3(normals, m), at3(normals, a)) ? i : m), a);
+    const [p, q, m, n] = [at3(positions, a), at3(positions, b), at3(normals, a), at3(normals, b)];
+    const dn = [(m[u] - n[u]) / wide, (m[v] - n[v]) / wide] as const;
+    const size = dn[0] ** 2 + dn[1] ** 2;
+    if (size < 1e-3) continue;
+    const r = ((p[u] - q[u]) * dn[0] + (p[v] - q[v]) * dn[1]) / size;
+    const middle = [0, 0, 0] as [number, number, number];
+    middle[u] = p[u] - (r * m[u]) / wide;
+    middle[v] = p[v] - (r * m[v]) / wide;
+    middle[axis] = h;
+    if (!rim.every((i) => Math.abs(Math.hypot(at3(positions, i)[u] - middle[u], at3(positions, i)[v] - middle[v]) - Math.abs(r)) < Math.max(0.01, Math.abs(r) * 0.002))) return null;
+    if (!best || Math.abs(r) > best.radius) best = { axis, middle, radius: Math.abs(r), angle: (2 * Math.asin(Math.abs(normals[axis]!)) * 180) / Math.PI };
+  }
+  return best;
+}
+
 export function measuresOf(body: TessellatedBody): Measures | null {
   const solid = Solid.of([body]);
   if (!solid) return null;
   const levels: [Set<number>, Set<number>, Set<number>] = [new Set(), new Set(), new Set()];
+  const slants: Slant[] = [];
+  const cones = new Map<string, Cone>();
   const found = new Map<string, { axis: K; middle: V3; radius: number; hollow: boolean; angles: number[]; from: number; to: number }>();
   for (const f of body.faces) {
     const count = f.positions.length / 3;
@@ -59,11 +128,19 @@ export function measuresOf(body: TessellatedBody): Measures | null {
     if (flat) {
       const k = n0.findIndex((x) => Math.abs(x) > 1 - 1e-5);
       if (k >= 0) levels[k as K].add(Math.round(at3(f.positions, 0)[k as K] * 1000) / 1000);
+      else {
+        const s = slantOf(f.positions, count, n0);
+        if (s) slants.push(s);
+      }
       continue;
     }
     // A cylinder along X, Y or Z: no normal leans along it, and point minus radius times normal is one line.
     const axis = ([0, 1, 2] as const).find((k) => { for (let i = 0; i < count; i++) if (Math.abs(f.normals[i * 3 + k]!) > 1e-3) return false; return true; });
-    if (axis === undefined) continue;
+    if (axis === undefined) {
+      const c = coneOf(f.positions, f.normals, count);
+      if (c) cones.set([c.axis, ...c.middle.filter((_, k) => k !== c.axis), c.radius, c.angle].map((x) => Math.round(x * 100)).join(), c);
+      continue;
+    }
     const [u, v] = [((axis + 1) % 3) as K, ((axis + 2) % 3) as K];
     let far = 0;
     for (let i = 1; i < count; i++) if (dot(at3(f.normals, i), n0) < dot(at3(f.normals, far), n0)) far = i;
@@ -115,7 +192,7 @@ export function measuresOf(body: TessellatedBody): Measures | null {
     }
     return { kind: whole ? (f.hollow ? 'hole' : 'boss') : 'corner', radius: f.radius, axis: f.axis, middle: f.middle, rim, from: f.from, to: f.to, through };
   });
-  return { min, max, levels: levels.map((s) => [...s].sort((a, b) => a - b)) as unknown as Measures['levels'], rounds };
+  return { min, max, levels: levels.map((s) => [...s].sort((a, b) => a - b)) as unknown as Measures['levels'], rounds, slants, cones: [...cones.values()] };
 }
 
 // ---------- lines ----------
@@ -308,12 +385,17 @@ function apart(wanted: readonly number[], step: number): number[] {
   return out;
 }
 
+/** The arc of an angle (mm on paper). */
+const ARC = 7;
+const MOST_SLANTS = 12;
+
 const MOST = 14;
 
 /** The places that get a size along one side of a view: flat faces and middles of holes. With too many, the first of each row stay. */
 function marks(m: Measures, along: K, axis: K | null, withFaces: boolean): { readonly list: number[]; readonly left: boolean } {
   const middles = m.rounds.filter((r) => r.axis === axis && r.kind !== 'corner').map((r) => r.middle[along]);
-  const all = [...new Set([...(withFaces ? m.levels[along] : []), ...middles, m.min[along], m.max[along]].map((x) => Math.round(x * 100) / 100))].sort((a, b) => a - b);
+  const leaning = m.slants.filter((s) => s.axis === axis).flatMap((s) => s.ends.map((p) => p[along]));
+  const all = [...new Set([...(withFaces ? m.levels[along] : []), ...middles, ...leaning, m.min[along], m.max[along]].map((x) => Math.round(x * 100) / 100))].sort((a, b) => a - b);
   if (all.length <= MOST) return { list: all, left: false };
   const must = new Set([all[0]!, all.at(-1)!]);
   const every = Math.ceil(all.length / (MOST - 2));
@@ -330,8 +412,11 @@ export interface DrawnPart {
 
 /** One sheet for one part, as an SVG of its own. */
 export function drawPart(part: DrawnPart, title: string): string | null {
-  const m = measuresOf(part.mesh);
-  if (!m) return null;
+  const all = measuresOf(part.mesh);
+  if (!all) return null;
+  // The teeth of a gear have a hundred slants: sizes for some of them would only hide the others.
+  const crowded = new Set(([0, 1, 2] as const).filter((k) => all.slants.filter((s) => s.axis === k).length > MOST_SLANTS));
+  const m: Measures = { ...all, slants: all.slants.filter((s) => !crowded.has(s.axis)) };
   const size = less(m.max, m.min);
   const free = [SHEET[0] - 2 * EDGE - 3 * ROOM, SHEET[1] - 2 * EDGE - TITLE - 3 * ROOM + 6] as const;
   const scale = SCALES.find((s) => (size[0] + size[1]) * s <= free[0] && (size[2] + size[1]) * s <= free[1]) ?? 1 / 100;
@@ -344,7 +429,7 @@ export function drawPart(part: DrawnPart, title: string): string | null {
   const topY = y1 - h - ROOM - Math.min(spare[1] / 3, 8);
   const corner = { front: [x0, y1], top: [x0, topY], right: [x1, y1] } as const;
   const out: string[] = [];
-  let some = false;
+  let some = crowded.size > 0;
   for (const key of ['front', 'top', 'right'] as const) {
     const v = VIEWS[key];
     const side: Side = { right: v.right, up: v.up, eye: v.eye };
@@ -366,6 +451,34 @@ export function drawPart(part: DrawnPart, title: string): string | null {
       const name = r.kind === 'corner' ? `R${num(r.radius)}` : `⌀${num(r.radius * 2)}${deep}`;
       kinds.set(`${PLAIN[r.kind]} ${name}`, [...(kinds.get(`${PLAIN[r.kind]} ${name}`) ?? []), r]);
     }
+    for (const c of m.cones) if (c.axis === v.axis) {
+      const name = `cone ⌀${num(c.radius * 2)} × ${num(c.angle, 1)}°`;
+      // Drawn as the round it is widest at.
+      kinds.set(name, [...(kinds.get(name) ?? []), { kind: 'boss', radius: c.radius, axis: c.axis, middle: c.middle, rim: c.middle, from: 0, to: 0, through: false }]);
+    }
+    const arcs = new Map<string, { readonly count: number; readonly draw: (text: string) => string[] }>();
+    for (const s of m.slants) {
+      if (s.axis !== v.axis) continue;
+      const [a, b] = s.ends.map((p) => to([p[v.u], p[v.v]])).sort((p, q) => q[1] - p[1]) as [P2, P2];
+      const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const angle = (Math.atan2(a[1] - b[1], Math.abs(b[0] - a[0])) * 180) / Math.PI;
+      const text = `${num(angle, 1)}°`;
+      if (long < ARC + 2) {
+        // Too short for an arc, as most chamfers are: a line to its middle.
+        const middle = [0, 1, 2].map((k) => (s.ends[0][k]! + s.ends[1][k]!) / 2) as unknown as V3;
+        kinds.set(`slant ${text}`, [...(kinds.get(`slant ${text}`) ?? []), { kind: 'corner', radius: 0, axis: s.axis, middle, rim: middle, from: 0, to: 0, through: false }]);
+        continue;
+      }
+      // From its lower end: a level line, and the arc between the two.
+      const way = b[0] >= a[0] ? 1 : -1;
+      const turn = (angle * Math.PI) / 180;
+      const tip = (r: number, t: number): P2 => [a[0] + way * r * Math.cos(t), a[1] - r * Math.sin(t)];
+      const [from, end, mid] = [tip(ARC, 0), tip(ARC, turn), tip(ARC + 1.5, turn / 2)];
+      // The same angle again is counted, not drawn again.
+      const known = arcs.get(text);
+      arcs.set(text, known ? { ...known, count: known.count + 1 } : { count: 1, draw: (said) => [line(a, tip(ARC + 2, 0)), `<path class="size" d="M${from.map(f1).join(' ')}A${ARC} ${ARC} 0 0 ${way > 0 ? 0 : 1} ${end.map(f1).join(' ')}"/>`, words([mid[0], mid[1] + 1], said, way > 0 ? '' : ' text-anchor="end"')] });
+    }
+    for (const [text, a] of arcs) out.push(...a.draw(a.count > 1 ? `${a.count} × ${text}` : text));
     const labels = [...kinds].slice(0, 8).map(([name, list]) => {
       // The one nearest to the right edge: its line crosses the least.
       const r = list.reduce((a, b) => (b.middle[v.u] + b.middle[v.v] * 0.01 > a.middle[v.u] + a.middle[v.v] * 0.01 ? b : a));

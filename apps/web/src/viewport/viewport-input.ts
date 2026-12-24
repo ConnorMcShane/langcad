@@ -12,14 +12,18 @@ export interface ViewportInputHandlers {
   dragStateChanged(dragging: boolean): void;
   /**
    * Optional. A left drag begins here. Return what follows the pointer to move the thing under it instead of the view, or null.
+   * It is called once more when the button is let go, with `done`.
    */
-  grab?(xPx: number, yPx: number): ((xPx: number, yPx: number) => void) | null;
+  grab?(xPx: number, yPx: number): Follow | null;
   /**
    * Optional. Return true to take the event for another controller (the sketch
    * while it draws). Taken events are not used for orbit, pan, click or hover.
    */
   intercept?(kind: 'down' | 'move' | 'up', e: PointerEvent): boolean;
 }
+
+/** Follows the pointer. `done`: the button was let go here. */
+export type Follow = (xPx: number, yPx: number, done?: boolean) => void;
 
 interface Drag {
   pointerId: number;
@@ -32,7 +36,7 @@ interface Drag {
   startY: number;
   moved: boolean;
   /** A part that is dragged, instead of the view. */
-  follow: ((xPx: number, yPx: number) => void) | null;
+  follow: Follow | null;
 }
 
 /**
@@ -105,6 +109,11 @@ export class ViewportInput {
     this.drag = null;
     if (this.el.hasPointerCapture(e.pointerId)) this.el.releasePointerCapture(e.pointerId);
     this.handlers.dragStateChanged(false);
+    if (drag.follow) {
+      // A press that the browser takes away has no place of its own.
+      const p = this.local(e.type === 'pointercancel' ? { clientX: drag.lastX, clientY: drag.lastY } : e);
+      drag.follow(p.x, p.y, true);
+    }
     // A left press and release without drag is a click, with or without Shift (Shift-drag pans, Shift-click adds).
     if (!drag.moved && drag.button === 0) {
       const p = this.local(e);

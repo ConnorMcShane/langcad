@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Mechanism } from '@cad/engine/moving';
 import { driveOf, gripPart, settingFor } from './drag-part';
-import { motionStore, setDrive, setMechanism } from './motion-store';
+import { forgetByHand, motionStore, placeByHand, posesNow, setApart, setDrive, setMechanism } from './motion-store';
 
 const Z = { point: [0, 0, 0] as const, dir: [0, 0, 1] as const };
 const X = { point: [0, 0, 0] as const, dir: [1, 0, 0] as const };
@@ -24,7 +24,10 @@ const make = (): Mechanism => ({
 const above = (p: readonly [number, number, number]) => ({ x: p[0], y: -p[1] });
 
 describe('dragging a part', () => {
-  beforeEach(() => setMechanism(make()));
+  beforeEach(() => {
+    setMechanism(make());
+    setApart(0);
+  });
 
   it('finds the joint that moves a part, also through what carries it', () => {
     const m = make();
@@ -56,5 +59,44 @@ describe('dragging a part', () => {
     expect(motionStore.getState().values.crank_turn).toBeCloseTo(0.1, 2);
     const s = motionStore.getState();
     expect(settingFor(s, s.mechanism.drives[1]!, 'drawer', [0, 0, 0], { x: 50, y: 50 }, (p) => ({ x: p[1], y: p[2] }))).toBe(0);
+  });
+});
+
+describe('dragging a part of the exploded view', () => {
+  /** From the front and a little above: x to the right, z up, y up as well but short. */
+  const front = (p: readonly [number, number, number]) => ({ x: 2 * p[0], y: -2 * p[2] - 0.8 * p[1] });
+  beforeEach(() => {
+    setMechanism(make());
+    motionStore.setState({ apart: 1, steps: [{ body: 'base', offset: [0, 0, 0] }, { body: 'arm', offset: [0, 0, 20], out: 'Z', on: 'base' }, { body: 'knob', offset: [0, 0, 35], out: 'Z', on: 'arm' }] });
+  });
+  const offsetOf = (id: string): number[] => [3, 7, 11].map((i) => Math.round(posesNow(motionStore.getState()).get(id)![i]!));
+
+  it('goes along the axis the pointer goes, takes along what sits on it, and is kept when it is let go', () => {
+    const kept: unknown[] = [];
+    const follow = gripPart('arm', [0, 0, 0], front, (body, by) => kept.push([body, by]))!;
+    follow(3, -60);
+    follow(9, -100);
+    expect(offsetOf('arm')).toEqual([0, 0, 50]);
+    expect(offsetOf('knob')).toEqual([0, 0, 65]);
+    expect(kept).toEqual([]);
+    follow(9, -100, true);
+    expect(kept).toEqual([['arm', [0, 0, 50]]]);
+  });
+
+  it('keeps its direction once that is settled, and half apart it still ends under the pointer', () => {
+    motionStore.setState({ apart: 0.5 });
+    const follow = gripPart('arm', [0, 0, 0], front)!;
+    follow(40, -20);
+    follow(60, -200);
+    expect(offsetOf('arm')).toEqual([30, 0, 10]);
+    expect(motionStore.getState().byHand.get('arm')).toEqual([60, 0, 20]);
+  });
+
+  it('a part with a place of its own does not go along with the part it sits on', () => {
+    placeByHand('knob', [40, 0, 0]);
+    placeByHand('arm', [0, 0, 70]);
+    expect([offsetOf('arm'), offsetOf('knob')]).toEqual([[0, 0, 70], [40, 0, 0]]);
+    forgetByHand();
+    expect([offsetOf('arm'), offsetOf('knob')]).toEqual([[0, 0, 20], [0, 0, 35]]);
   });
 });

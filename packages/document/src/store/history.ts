@@ -59,6 +59,15 @@ export class DocumentHistory<T extends object> {
     return pv.transaction;
   }
 
+  /** Records a step that leaves the state as it is, for a change that is kept beside it. Undo and redo give it back like any other. */
+  mark(label: string, origin: TransactionOrigin): Transaction {
+    const t: Transaction = { label, origin, forward: [], inverse: [] };
+    this.past.push(t);
+    if (this.past.length > this.limit) this.past.shift();
+    this.future = [];
+    return t;
+  }
+
   /** Computes the result of a recipe without committing it. Null if nothing changed. */
   preview(label: string, origin: TransactionOrigin, recipe: (draft: Draft<T>) => void): Preview<T> | null {
     const [next, forward, inverse] = produceWithPatches(this.current, recipe);

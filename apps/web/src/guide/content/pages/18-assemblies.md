@@ -13,10 +13,10 @@ A model can hold several parts that fit and move. Ask the assistant for one, suc
 
 **Seeing how it is made**
 
-- **Take apart** draws the parts away from each other, each the way it comes out.
+- **Take apart** draws the parts away from each other, each the way it comes out. Drag a part then to put it somewhere else: it goes along one direction at a time, and takes along what sits on it. The place is saved with the model and used in the guide. **Automatic** forgets the places you gave.
 - **Parts** lists what to make and what to buy.
 - **Guide** shows how to put it together, one picture for each step.
-- **Drawing**, on the part bar, gives a sheet with sizes for each part.
+- **Drawing**, on the part bar, gives a sheet with sizes and angles for each part.
 
 **Fits**
 

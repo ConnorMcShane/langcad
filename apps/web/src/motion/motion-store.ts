@@ -2,7 +2,7 @@
 // and its file always hold the parts as they are drawn.
 
 import { createStore } from 'zustand/vanilla';
-import { spread, type FitStep } from '@cad/engine/exploded';
+import { arranged, spread, type FitStep } from '@cad/engine/exploded';
 import { followed, NOTHING_MOVES, posesOf, type Drive, type Mechanism, type Pose } from '@cad/engine/moving';
 
 export interface MotionState {
@@ -14,17 +14,29 @@ export interface MotionState {
   readonly apart: number;
   /** The way each part comes out. Null until it is asked for. */
   readonly steps: readonly FitStep[] | null;
+  /** The parts that have a place of their own in the exploded view, given by hand: how far from where they are drawn (mm). */
+  readonly byHand: ReadonlyMap<string, readonly [number, number, number]>;
 }
 
-export const motionStore = createStore<MotionState>()(() => ({ mechanism: NOTHING_MOVES, values: {}, playing: null, apart: 0, steps: null }));
+export const motionStore = createStore<MotionState>()(() => ({ mechanism: NOTHING_MOVES, values: {}, playing: null, apart: 0, steps: null, byHand: new Map() }));
 
 /** A new build: the parts stand as drawn again. */
 export function setMechanism(mechanism: Mechanism): void {
-  if (mechanism !== motionStore.getState().mechanism) motionStore.setState({ mechanism, values: {}, playing: null });
+  if (mechanism !== motionStore.getState().mechanism) motionStore.setState({ mechanism, values: {}, playing: null, byHand: mechanism.byHand ?? new Map() });
 }
 
 export function setApart(apart: number): void {
   motionStore.setState({ apart });
+}
+
+/** One part at another place in the exploded view. It is only shown: the program is what keeps it. */
+export function placeByHand(body: string, by: readonly [number, number, number]): void {
+  motionStore.setState((s) => ({ byHand: new Map([...s.byHand, [body, by]]) }));
+}
+
+/** Back to the places the program gives, after a change of it was refused. */
+export function forgetByHand(): void {
+  motionStore.setState((s) => ({ byHand: s.mechanism.byHand ?? new Map() }));
 }
 
 /** The parts are other parts now: what was known of taking them apart is out of date. */
@@ -69,7 +81,7 @@ export function posesNow(s: MotionState): ReadonlyMap<string, Pose> {
   const moved: ReadonlyMap<string, Pose> = Object.values(s.values).every((v) => v === 0) ? new Map() : posesOf(s.mechanism, new Map(Object.entries(s.values)));
   if (s.apart === 0 || !s.steps) return moved;
   // First each part goes to its setting, then away from the others.
-  const away = spread(s.steps, s.apart);
+  const away = spread(arranged(s.steps, s.byHand), s.apart);
   return new Map([...new Set([...moved.keys(), ...away.keys()])].map((id) => {
     const [m, a] = [moved.get(id), away.get(id)];
     return [id, m && a ? followed(m, a) : (m ?? a)!];

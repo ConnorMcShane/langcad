@@ -45,6 +45,8 @@ export interface Compiled {
   readonly expected: readonly Expected[];
   /** How the bodies move together. */
   readonly joints: readonly Joint[];
+  /** Where the exploded view draws a body, from its own place (mm), when the program says it (explode). */
+  readonly exploded: ReadonlyMap<Id, { readonly by: readonly [number, number, number]; readonly span: SourceSpan }>;
   /** Statements that make no step: they only name a face, an edge or a body for later use. */
   readonly names: readonly Statement[];
   /** Per sketch, the points and circles whose place is a guess, with where it stands in the text. A `raw` sketch is not listed. */
@@ -137,6 +139,7 @@ export class Compiler {
   readonly names: Statement[] = [];
   readonly expected: Expected[] = [];
   readonly joints: Joint[] = [];
+  readonly exploded = new Map<Id, { readonly by: readonly [number, number, number]; readonly span: SourceSpan }>();
   /** Names whose step has an error. A step that uses one is left out silently: one mistake gives one error. */
   private readonly broken = new Set<string>();
   private readonly shown = new Map<Id, { name?: string; visible?: boolean }>();
@@ -1073,6 +1076,15 @@ export class Compiler {
         this.names.push(st);
         return;
       }
+      case 'explode': {
+        const body = this.body(b.need('body'));
+        const by = b.need('by');
+        if (by.t !== 'tuple' || by.items.length !== 3) this.fail('EXPECTED_POINT', 'by is three lengths: (x, y, z)', by.span, 'Such as explode(lid, by: (0, 0, 40 mm)).');
+        if (this.exploded.has(body)) this.fail('DUPLICATE_NAME', `the place of '${body}' in the exploded view is given twice`, st.span, 'Keep one of the two lines.');
+        this.exploded.set(body, { by: by.items.map((x) => this.quantity(x, LENGTH, 'length').num) as [number, number, number], span: st.span });
+        this.names.push(st);
+        return;
+      }
       case 'rollback':
         this.rollback = this.features.at(-1)?.id ?? null;
         return;
@@ -1613,6 +1625,6 @@ export function compileProgram(source: string, options: CompileOptions = {}): Co
   const c = new Compiler();
   c.run(source, program);
   const diagnostics = [...c.diags].sort((x, y) => x.span.start - y.span.start);
-  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, expected: c.expected, joints: c.joints, guesses: c.guesses };
+  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, expected: c.expected, joints: c.joints, exploded: c.exploded, guesses: c.guesses };
 }
 
