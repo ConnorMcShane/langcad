@@ -54,6 +54,11 @@ test('the plan page counts what is left from docs/PLAN.md', async ({ page }) => 
   const steps = new Set(needed.map((r) => r[1])).size;
   await expect(page.getByTestId('left-count')).toHaveText(`${needed.filter((r) => r[3] === 'live').length} of ${needed.length} done, in ${steps} steps`);
   await expect(page.locator('.steps .left-item')).toHaveCount(needed.length);
+  const features = featureRowsFromFile();
+  const live = features.filter((r) => r.status === 'live').length + needed.filter((r) => r[3] === 'live').length;
+  await expect(page.getByTestId('overall')).toHaveText(`${Math.floor((100 * live) / (features.length + needed.length))}%`);
+  // The questions come before everything else.
+  await expect(page.locator('main > section').first()).toHaveAttribute('id', 'decisions');
   await expect(page.locator('.problems')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

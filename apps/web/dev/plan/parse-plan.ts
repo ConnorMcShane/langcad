@@ -324,6 +324,14 @@ export function stepsOf(todo: readonly Todo[]): { name: string; items: Todo[] }[
   return out;
 }
 
+/** How far the app is: what is in it, of that and everything still needed. Things count the same, whatever their size. */
+export function overallOf(plan: Pick<Plan, 'areas' | 'todo'>): { done: number; total: number; percent: number } {
+  const all = [...plan.areas.flatMap((a) => a.features), ...plan.todo.filter((t) => t.step !== LATER)];
+  const done = all.filter((x) => x.status === 'live').length;
+  // Rounded down: 100% is only for finished.
+  return { done, total: all.length, percent: all.length === 0 ? 0 : Math.floor((100 * done) / all.length) };
+}
+
 function readReleases(header: string[], rows: TableRow[], tableLine: number, out: Release[], problems: Problem[]): void {
   const idx = columnIndex(header, RELEASE_COLUMNS, 'Releases', tableLine, problems);
   if (!idx) return;

@@ -17,7 +17,7 @@ function Words({ id, label, placeholder, button, answers }: { id: string; label:
   return (
     <form className="words" onSubmit={(e) => void submit(e)}>
       <label className="visually-hidden" htmlFor={`words-${id}`}>{label}</label>
-      <textarea id={`words-${id}`} rows={2} maxLength={4000} value={text} placeholder={placeholder} onChange={(e) => { setText(e.target.value); setState('idle'); }} />
+      <textarea id={`words-${id}`} rows={1} maxLength={4000} value={text} placeholder={placeholder} onChange={(e) => { setText(e.target.value); setState('idle'); }} />
       <button type="submit" className="button" disabled={text.trim() === '' || state === 'sending'}>{button}</button>
       <p className="words-state" role="status">{state === 'sent' ? 'Sent.' : state === 'failed' ? 'Not sent. Your words are still here: try again, or say it in the chat.' : ''}</p>
     </form>

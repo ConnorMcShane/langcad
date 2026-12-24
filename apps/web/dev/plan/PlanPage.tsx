@@ -6,16 +6,15 @@ import { DecisionsPanel } from './DecisionsPanel';
 import { FeaturesSection } from './FeaturesSection';
 import { HistorySection } from './HistoryList';
 import { LeftSection } from './LeftSection';
-import { parsePlan, type Plan } from './parse-plan';
+import { overallOf, parsePlan, type Plan } from './parse-plan';
 
-/** The plan, in the order a reader asks: what is left, what do you need from me, what is new, and what is there already. */
+/** The plan, in the order a reader asks: what do you need from me, how far is it, what is left, what is new, and what is there already. */
 export function PlanPage({ source }: { /** The text of docs/PLAN.md. */ source: string }) {
   const plan: Plan = useMemo(() => parsePlan(source), [source]);
   const answers = useAnswers();
-  const open = plan.decisions.filter((d) => !answers.last.has(d.id)).length;
   return (
     <div className="plan">
-      <a className="skip-link" href="#left">Skip to content</a>
+      <a className="skip-link" href="#decisions">Skip to content</a>
       <header className="plan-header">
         <div className="plan-title">
           <p className="brand">{PRODUCT_NAME}</p>
@@ -29,7 +28,6 @@ export function PlanPage({ source }: { /** The text of docs/PLAN.md. */ source: 
           </p>
         </div>
         <nav className="plan-links" aria-label="Page links">
-          {open > 0 ? <a href="#decisions">{open} {open === 1 ? 'question' : 'questions'} for you</a> : null}
           <a href="/">Open the app</a>
           <a href="/benchmarks/">Benchmarks</a>
         </nav>
@@ -46,8 +44,8 @@ export function PlanPage({ source }: { /** The text of docs/PLAN.md. */ source: 
         </section>
       ) : null}
       <main>
-        <LeftSection todo={plan.todo} />
         <DecisionsPanel decisions={plan.decisions} answers={answers} />
+        <LeftSection todo={plan.todo} overall={overallOf(plan)} />
         <HistorySection history={plan.history} />
         <FeaturesSection areas={plan.areas} />
       </main>

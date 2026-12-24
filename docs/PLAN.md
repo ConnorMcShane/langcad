@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 17:42
+Updated: 2026-12-24 17:56
 
 ## Decisions
 
@@ -18,8 +18,6 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
-| D9 | Which model should the assistant start with? Now it is Qwen, and it shows "not running" until you start it | Claude Code when it is connected, otherwise Qwen; Keep Qwen | Claude Code when it is connected, otherwise Qwen | 2026-12-24 17:42 |
-| D10 | Where should the assistant go when it leaves the side panel? | Its own window, which can go on a second screen; A panel that floats inside the app; Leave it in the side panel | Its own window, which can go on a second screen | 2026-12-24 17:42 |
 
 ## Left to do
 
@@ -75,6 +73,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 17:56 | Decided on this page: the assistant keeps starting with Qwen, and it gets its own window that can go on a second screen |
+| 2026-12-24 17:55 | On the plan page: your questions come first, and the overall percentage is back |
 | 2026-12-24 17:42 | A new plan page: what is left, step by step, then questions with buttons that reach the assistant, then what is new |
 | 2026-12-24 17:23 | The report names what stands in the way of a part that cannot be put in, and checks what sits on a motor. A new worked example: wheels on an axle. Outside the benchmark, Haiku now gets the two everyday requests it missed right: the turntable (table and shaft, corrected by the report) and the toy car (at its first build). The example shows the method and not a car, but it does make the cart and the car on trial easier than for earlier runs |
 | 2026-12-24 17:03 | Worm gears and slanted teeth (language 1.12, ADR-028), with a tested example. Haiku built a hand-cranked worm drive with no warnings at its third build. Fixed: a belt length or a number of teeth changed in the side panel left the other parts behind and turned the readable program into hundreds of points |

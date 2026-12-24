@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { parsePlan, stepsOf, countByStatus, splitRow, splitOptions, isRecommendedOption } from './parse-plan';
+import { overallOf, parsePlan, stepsOf, countByStatus, splitRow, splitOptions, isRecommendedOption } from './parse-plan';
 import { parseIsoDay, dayToIso, formatDay, localToday } from './dates';
 
 const GOOD = `# Plan
@@ -330,6 +330,11 @@ describe('what is left', () => {
     const plan = parsePlan(GOOD.replace('## Releases', `## Left to do\n\n${HEAD}| One | A | live | x |\n| Two | B | planned | |\n| One | C | building | y |\n\n## Releases`));
     expect(plan.problems).toEqual([]);
     expect(stepsOf(plan.todo).map((s) => [s.name, s.items.map((t) => t.name)])).toEqual([['One', ['A', 'C']], ['Two', ['B']]]);
+  });
+  it('counts the whole app, without what is for later, and rounds down', () => {
+    const plan = parsePlan(GOOD.replace('## Releases', `## Left to do\n\n${HEAD}| One | A | live | x |\n| Later | B | planned | |\n\n## Releases`));
+    // One of five features is live, and one of one step item.
+    expect(overallOf(plan)).toEqual({ done: 2, total: 6, percent: 33 });
   });
   it('says which row it could not read', () => {
     const plan = parsePlan(GOOD.replace('## Releases', `## Left to do\n\n${HEAD}| One | A | soon | x |\n\n## Releases`));

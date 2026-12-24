@@ -535,21 +535,34 @@ a:hover {
 
 /* What is left */
 
-.meter {
-  display: flex;
-  gap: 3px;
-  height: 10px;
-  margin-bottom: 16px;
+.overall {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 24px;
 }
 
-.meter-step {
-  flex-basis: 0;
+.overall-number {
+  font-size: 44px;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.overall-words span {
+  display: block;
+  color: var(--text-2);
+}
+
+.overall-bar {
+  grid-column: 1 / -1;
+  height: 10px;
   overflow: hidden;
   border: 1px solid var(--border-strong);
-  border-radius: 3px;
+  border-radius: 4px;
 }
 
-.meter-fill {
+.overall-bar span {
   display: block;
   height: 100%;
   background: var(--accent);
@@ -699,7 +712,7 @@ a:hover {
 }
 
 .words textarea {
-  min-height: 44px;
+  min-height: 32px;
   padding: 6px 8px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);

@@ -19,7 +19,7 @@ function Items({ items }: { items: readonly Todo[] }) {
 }
 
 /** What stands between the app of today and a finished one, step by step. */
-export function LeftSection({ todo }: { todo: readonly Todo[] }) {
+export function LeftSection({ todo, overall }: { todo: readonly Todo[]; overall: { done: number; total: number; percent: number } }) {
   const steps = stepsOf(todo);
   const needed = steps.filter((s) => s.name !== LATER);
   const later = steps.find((s) => s.name === LATER);
@@ -27,17 +27,15 @@ export function LeftSection({ todo }: { todo: readonly Todo[] }) {
   const now = needed.find((s) => done(s.items) < s.items.length);
   return (
     <section id="left" className="section" aria-labelledby="left-title">
+      <div className="overall">
+        <p className="overall-number" data-testid="overall">{overall.percent}%</p>
+        <p className="overall-words"><strong>of the finished app</strong><span>{overall.done} of {overall.total} features done. Each counts as one, and some of those left are large.</span></p>
+        <div className="overall-bar" aria-hidden="true"><span style={{ width: `${overall.percent}%` }} /></div>
+      </div>
       <header className="section-head">
         <h2 id="left-title">What is left</h2>
         <p className="section-note" data-testid="left-count">{done(items)} of {items.length} done, in {needed.length} steps</p>
       </header>
-      <div className="meter" role="img" aria-label={`${done(items)} of ${items.length} done`}>
-        {needed.map((s) => (
-          <span key={s.name} className="meter-step" style={{ flexGrow: s.items.length }}>
-            <span className="meter-fill" style={{ width: `${(100 * done(s.items)) / s.items.length}%` }} />
-          </span>
-        ))}
-      </div>
       <ol className="steps">
         {needed.map((s, i) => {
           const finished = done(s.items) === s.items.length;
