@@ -437,6 +437,17 @@ export class SketchBuilder {
     return [plus(cx, polar(r, 'cos', ang)), plus(cy, polar(r, 'sin', ang))];
   }
 
+  /** How far a copied shape reaches along x and y, or nothing when that is not plain from its settings. */
+  private extent(kind: string, inner: Bound): readonly [number, number] {
+    if (kind === 'circle') {
+      const d = inner.get('diameter');
+      return d ? [this.c.length(d).num, this.c.length(d).num] : [0, 0];
+    }
+    const size = kind === 'rect' || kind === 'slot' ? inner.get('size') : undefined;
+    if (size?.t !== 'tuple' || size.items.length !== 2 || inner.get('rotation')) return [0, 0];
+    return [this.c.length(size.items[0]!).num, this.c.length(size.items[1]!).num];
+  }
+
   private copies(op: string, name: string, b: Bound): void {
     const shape = b.need('shape');
     const kind = shape.t === 'call' && shape.path.length === 1 ? shape.path[0]!.name : '';
@@ -462,6 +473,14 @@ export class SketchBuilder {
       const step = (v: Value, n: number, what: string): Len => (n === 1 ? this.c.length(v) : this.c.positive(v, what));
       const dx = step(spacing.items[0]!, nx, 'the spacing along x');
       const dy = step(spacing.items[1]!, ny, 'the spacing along y');
+      const [w, h] = this.extent(kind, inner);
+      const [tightX, tightY] = [nx > 1 && dx.num < w + 1e-9, ny > 1 && dy.num < h + 1e-9];
+      if (tightX || tightY) {
+        const [axis, size, gap] = tightX ? ['x', w, dx.num] : ['y', h, dy.num];
+        const other = tightX ? h : w;
+        const turned = other < gap && (tightX ? ny : nx) === 1;
+        this.c.warn('COPIES_OVERLAP', `the copies in '${name}' run into each other: each is ${fmt(size as number)} mm long along ${axis}, and the next one is only ${fmt(gap as number)} mm further`, spacing.span, turned ? `To put them side by side the other way, write ${tightX ? `count: (1, ${nx}), spacing: (0, ${fmt(gap as number)} mm)` : `count: (${ny}, 1), spacing: (${fmt(gap as number)} mm, 0)`}.` : `Make the spacing along ${axis} more than ${fmt(size as number)} mm, or the shape smaller.`);
+      }
       const times = (d: Len, k: number): Len => (k === 0 ? lit(0) : isLiteral(d) ? lit(d.num * k) : { text: `${paren(d)} * ${k < 0 ? `(${fmt(k)})` : fmt(k)}`, num: d.num * k });
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) spots.push([plus(cx, times(dx, i - (nx - 1) / 2)), plus(cy, times(dy, j - (ny - 1) / 2))]);
     }

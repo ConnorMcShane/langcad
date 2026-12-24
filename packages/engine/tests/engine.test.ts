@@ -487,3 +487,35 @@ describe('names on the pictures', () => {
     expect(same('iso')).toBe(true);
   });
 });
+
+describe('mistakes a small model cannot see', () => {
+  const BOX = `model("Box")
+outer_sketch = sketch(on: XY) { outline = rect(center: (0, 0), size: (60, 40)) }
+outer = extrude(outer_sketch, distance: 20 mm)
+room_sketch = sketch(on: outer.top) { room = rect(center: (0, 0), size: (54, 34)) }
+room = extrude(room_sketch, distance: 17 mm, cut: outer)
+`;
+  const build = (s: string) => buildProgram(engine, s);
+
+  it('slots that run into each other get a warning that turns the row', async () => {
+    const row = (count: string, spacing: string) => `${BOX}vent_sketch = sketch(on: outer.bottom) { vents = grid(slot(size: (24 mm, 3 mm)), center: (0, 0), count: ${count}, spacing: ${spacing}) }\nvents = extrude(vent_sketch, distance: 3 mm, cut: outer)\n`;
+    const wrong = (await build(row('(3, 1)', '(6 mm, 0)'))).report.diagnostics.find((d) => d.code === 'COPIES_OVERLAP');
+    expect(wrong?.hint).toContain('count: (1, 3), spacing: (0, 6 mm)');
+    expect((await build(row('(1, 3)', '(0, 6 mm)'))).report.diagnostics).toEqual([]);
+  });
+
+  it('a sketch on the open end of a pocket is told which faces the pocket has', async () => {
+    const { report } = await build(`${BOX}post_sketch = sketch(on: room.top) { post = circle(center: (0, 0), diameter: 6 mm) }\npost = extrude(post_sketch, distance: 5 mm, join: outer)\n`);
+    expect(report.diagnostics[0]).toMatchObject({ code: 'FACE_LOST', hint: expect.stringContaining('room.bottom (looks up, at z = 3)') });
+  });
+
+  it('an edit of comments alone is not built, and keeps the text', async () => {
+    const bench = new CadWorkbench({ source: () => BOX, build });
+    await bench.run('edit_model', { edits: [{ find: '17 mm', replace: '16 mm' }] }, false);
+    const answer = await bench.run('edit_model', { edits: [{ find: 'model("Box")', replace: 'model("Box")\n# a comment' }] }, false);
+    expect(textOf(answer)).toContain('only comments or spaces');
+    expect(bench.buildCount).toBe(1);
+    expect(bench.refused).toBe(false);
+    expect(bench.lastGood).toContain('# a comment');
+  });
+});

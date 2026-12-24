@@ -84,6 +84,8 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+/** A program without its comments and spaces, to see whether anything that counts was changed. */
+const code = (source: string): string => source.replace(/"[^"\n]*"|#[^\n]*|\s+/g, (m) => (m.startsWith('"') ? m : ''));
 const text = (t: string): ToolResultPart => ({ type: 'text', text: t });
 const refuse = (t: string): ToolAnswer => ({ ok: false, content: [text(t)] });
 const field = (input: JsonValue, name: string): JsonValue | undefined => (typeof input === 'object' && input !== null && !Array.isArray(input) ? input[name] : undefined);
@@ -211,9 +213,18 @@ export class CadWorkbench {
         }
         if (missed.length > 0 && changed === 0) return this.missed(`${missed.join('\n')} Nothing was changed. To replace a whole step, give only its name as find.\n\nThe program now:\n${this.source.trimEnd()}`);
         if (next === this.source) return this.missed(`These edits change nothing: find and replace are the same.${this.built && !this.built.report.ok ? ` The errors are still there. ${formatReport(this.source, { ...this.built.report, bodies: [], print: [], places: [], expected: { met: 0, of: 0 } })}` : ''}\n\nThe program now:\n${this.source.trimEnd()}`);
+        // Only comments or line breaks: the part is the same, and building it again would tell nothing.
+        if (this.built?.report.ok && code(next) === code(this.source)) {
+          this.source = next;
+          this.good = next;
+          this.repeated = true;
+          return this.missed('This changes only comments or spaces, so the part is the same as before, and nothing was built. It has no errors. If something still differs from the request, change that size or step; if not, finish with a short answer.');
+        }
         // The edits that fit are made. One wrong line must not cost the others.
         const answer = await this.build(next, images, true);
-        return missed.length === 0 ? answer : { ...answer, content: [text(`${missed.join('\n')} The other edits were made.\n`), ...answer.content] };
+        const long = missed.length === 0 && edits.some((e) => String(field(e, 'find')).split('\n').length > 2);
+        const before = missed.length > 0 ? `${missed.join('\n')} The other edits were made.\n` : long ? 'To replace a whole step, find needs only its name. That is shorter.\n' : '';
+        return before === '' ? answer : { ...answer, content: [text(before), ...answer.content] };
       }
       case 'view_model': {
         if (!images) return refuse('This model cannot read pictures. Use the sizes in the report.');

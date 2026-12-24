@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "id": "2026-12-23-23-50-41-claude-haiku-5-5",
+ "startedAt": "2026-12-23T23:50:41.799Z",
+ "finishedAt": "2026-12-23T23:51:39.854Z",
+ "note": "Corrected checks of the pipe task",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "1.0",
+  "language": "1.3",
+  "guide": "a3663690509d",
+  "app": "0.1.0",
+  "commit": "e826ba7",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.8823529411764706,
+  "byCategory": {
+   "rough": {
+    "score": 0.8823529411764706,
+    "taken": 1,
+    "total": 1,
+    "passed": 0,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 0.8823529411764706,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 0.8823529411764706,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "ms": 57282,
+  "usage": {
+   "input": 33521,
+   "cached": 10048,
+   "output": 12076
+  },
+  "failures": {
+   "shape": 1,
+   "falseClaim": 1
+  },
+  "errors": {}
+ },
+ "tasks": [
+  {
+   "taskId": "rough-1-pipe-bracket",
+   "title": "Bracket for a pipe, from a photo",
+   "category": "rough",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "b2ca0d4a36e0",
+   "status": "partial",
+   "score": 0.8823529411764706,
+   "completed": true,
+   "ms": 57282,
+   "builds": 1,
+   "failures": [
+    "shape",
+    "falseClaim"
+   ],
+   "picture": "rough-1-pipe-bracket.png"
+  }
+ ]
+}

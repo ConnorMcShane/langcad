@@ -1,0 +1,207 @@
+{
+ "schema": 1,
+ "id": "2026-12-23-23-50-41-claude-haiku-5-5",
+ "startedAt": "2026-12-23T23:50:41.799Z",
+ "finishedAt": "2026-12-23T23:51:39.854Z",
+ "note": "Corrected checks of the pipe task",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "1.0",
+  "language": "1.3",
+  "guide": "a3663690509d",
+  "app": "0.1.0",
+  "commit": "e826ba7",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.8823529411764706,
+  "byCategory": {
+   "rough": {
+    "score": 0.8823529411764706,
+    "taken": 1,
+    "total": 1,
+    "passed": 0,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 0.8823529411764706,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 0.8823529411764706,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "ms": 57282,
+  "usage": {
+   "input": 33521,
+   "cached": 10048,
+   "output": 12076
+  },
+  "failures": {
+   "shape": 1,
+   "falseClaim": 1
+  },
+  "errors": {}
+ },
+ "tasks": [
+  {
+   "taskId": "rough-1-pipe-bracket",
+   "title": "Bracket for a pipe, from a photo",
+   "category": "rough",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "b2ca0d4a36e0",
+   "prompt": "I took this photo of a pipe in my garage, looking along the wall. The wall is on the right. The pipe is 32 mm in diameter. I did not measure how far it is from the wall, so judge that from the photo.\n\nDesign a bracket that I can 3D print and screw to the wall, so that the pipe rests in it. The pipe is laid in from above, and must not roll off to the front: at the front the bracket must come up to about the middle of the pipe. Use two screws of 4 mm that go straight into the wall, and leave room to reach them with a screwdriver while the pipe is in place.\n\nSo that it fits my other parts, place it like this: the wall is the plane y = 0 and the room is at negative y. The pipe runs from left to right (along x), with its middle line 40 mm above z = 0. The bracket is centred on x = 0 and is 20 to 40 mm wide.",
+   "drawing": "photo-pipe.png",
+   "start": null,
+   "status": "partial",
+   "score": 0.8823529411764706,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "wall",
+     "group": "shape",
+     "label": "Lies flat against the wall",
+     "weight": 2,
+     "expected": "the back at y = 0, with at least 4 cm2 on the wall",
+     "pass": true,
+     "actual": "the back is at y = 0.00, 10.8 cm2 on the wall"
+    },
+    {
+     "id": "fits",
+     "group": "shape",
+     "label": "The pipe fits, and the bracket carries it",
+     "weight": 3,
+     "expected": "room for a 32 mm pipe, with the bracket right under it",
+     "pass": true,
+     "actual": "with a gap of 28.5 mm the pipe has room, and 100% of its underside is carried"
+    },
+    {
+     "id": "gap",
+     "group": "shape",
+     "label": "The gap to the wall agrees with the photo (16 mm)",
+     "weight": 2,
+     "expected": "11 to 21 mm",
+     "pass": false,
+     "actual": "28.5 mm"
+    },
+    {
+     "id": "above",
+     "group": "shape",
+     "label": "The pipe can be laid in from above",
+     "weight": 2,
+     "expected": "the way up is free",
+     "pass": true,
+     "actual": "free"
+    },
+    {
+     "id": "front",
+     "group": "shape",
+     "label": "Does not roll off to the front",
+     "weight": 2,
+     "expected": "material in front of the pipe, up to about its middle",
+     "pass": true,
+     "actual": "100% of the places in front of the pipe have material"
+    },
+    {
+     "id": "screws",
+     "group": "holes",
+     "label": "Two screws reach the wall beside the pipe",
+     "weight": 3,
+     "expected": "two holes of 4 to 5.5 mm along y, open to the front, not behind the pipe",
+     "pass": true,
+     "actual": "2 such holes"
+    },
+    {
+     "id": "width",
+     "group": "size",
+     "label": "Centred, and 20 to 40 mm wide",
+     "weight": 1,
+     "expected": "x from -w/2 to w/2, w from 20 to 40 mm",
+     "pass": true,
+     "actual": "x -15.0 to 15.0"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    }
+   ],
+   "overlap": 0.1356633252054547,
+   "program": "model(\"Pipe bracket\")\n\n# Pipe and wall\nparam pipe_d = 32 mm\nparam clearance = 0.5 mm\nparam pipe_z = 40 mm          # pipe middle line above the ground\nparam standoff = 45 mm        # pipe middle line out from the wall (estimated from photo)\n\n# Bracket\nparam width = 30 mm\nparam flange_t = 6 mm         # plate against the wall\nparam lip = 5 mm              # front lip thickness around the pipe\nparam arm_bottom = 14 mm      # underside of the front arm, clears the screws\n\n# Screws\nparam screw_d = 4.5 mm\nparam screw_z = 8 mm\nparam screw_x = 10 mm\n\nexpect(size: (30 mm, 66.5 mm, 40 mm))\nexpect(hole: 4.5 mm, at: (-10 mm, 0 mm, 8 mm))\nexpect(hole: 4.5 mm, at: (10 mm, 0 mm, 8 mm))\n\n# Side profile (Y, Z), extruded across the width\nbody_sketch = sketch(on: YZ) {\n  body_outline = path((0 mm, 0 mm), (0 mm - flange_t, 0 mm), (0 mm - flange_t, arm_bottom), (0 mm - (standoff + pipe_d / 2 + clearance + lip), arm_bottom), (0 mm - (standoff + pipe_d / 2 + clearance + lip), pipe_z), (0 mm, pipe_z))\n}\nbracket_body = extrude(body_sketch, distance: width, symmetric: true)\n\n# Cradle: pipe seat, centred on the pipe middle line, opening at the top\ncradle_sketch = sketch(on: YZ) {\n  cradle = circle(center: (0 mm - standoff, pipe_z), diameter: pipe_d + 2 * clearance)\n}\ncradle_cut = extrude(cradle_sketch, distance: width + 10 mm, symmetric: true, cut: bracket_body)\n\n# Screw holes through the wall plate\nscrew_sketch = sketch(on: XZ) {\n  screw_left = point((0 mm - screw_x, screw_z))\n  screw_right = point((screw_x, screw_z))\n}\nscrew_holes = hole(screw_sketch, diameter: screw_d, through: true)\n",
+   "end": "answered",
+   "answer": "The bracket is built and checks out against your numbers. It is 30 mm wide (x −15 to 15), 66.5 mm deep (y −66.5 to 0) and 40 mm high, with the flat back on the wall at y = 0.\n\n- **Cradle:** a 33 mm seat (32 mm pipe plus 0.5 mm clearance) centred at y = −45, z = 40, so the pipe's middle line is at 40 mm. The pipe is laid in from above, and the front lip comes up to the pipe's middle, so it cannot roll forward.\n- **Screws:** two 4.5 mm clearance holes through the wall plate at x = ±10, z = 8, straight into the wall. The front arm starts at z = 14, so a screwdriver has room to reach them with the pipe in place.\n- **Standoff:** I estimated the pipe's middle line at 45 mm from the wall. The photo does not show this exactly, so please check it. It is the `standoff` param, and the bracket follows it if you change it.\n\nTwo things I could not confirm: the fit of the pipe in the seat, and whether the wall is solid enough for 4 mm screws at z = 8. The print check says the underside of the front arm overhangs more than 45°, so it will need support material, or print it with the cradle side down.",
+   "failures": [
+    "shape",
+    "falseClaim"
+   ],
+   "errors": {},
+   "builds": 1,
+   "rounds": 2,
+   "ms": 57282,
+   "usage": {
+    "input": 33521,
+    "cached": 10048,
+    "output": 12076
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 52908,
+     "tool": "write_model",
+     "input": "model(\"Pipe bracket\")\n\n# Pipe and wall\nparam pipe_d = 32 mm\nparam clearance = 0.5 mm\nparam pipe_z = 40 mm          # pipe middle line above the ground\nparam standoff = 45 mm        # pipe middle line out from the wall (estimated from photo)\n\n# Bracket\nparam width = 30 mm\nparam flange_t = 6 mm         # plate against the wall\nparam lip = 5 mm              # front lip thickness around the pipe\nparam arm_bottom = 14 mm      # underside of the front arm, clears the screws\n\n# Screws\nparam screw_d = 4.5 mm\nparam screw_z = 8 mm\nparam screw_x = 10 mm\n\nexpect(size: (30 mm, 66.5 mm, 40 mm))\nexpect(hole: 4.5 mm, at: (-10 mm, 0 mm, 8 mm))\nexpect(hole: 4.5 mm, at: (10 mm, 0 mm, 8 mm))\n\n# Side profile (Y, Z), extruded across the width\nbody_sketch = sketch(on: YZ) {\n  body_outline = path((0 mm, 0 mm), (0 mm - flange_t, 0 mm), (0 mm - flange_t, arm_bottom), (0 mm - (standoff + pipe_d / 2 + clearance + lip), arm_bottom), (0 mm - (standoff + pipe_d / 2 + clearance + lip), pipe_z), (0 mm, pipe_z))\n}\nbracket_body = extrude(body_sketch, distance: width, symmetric: true)\n\n# Cradle: pipe seat, centred on the pipe middle line, opening at the top\ncradle_sketch = sketch(on: YZ) {\n  cradle = circle(center: (0 mm - standoff, pipe_z), diameter: pipe_d + 2 * clearance)\n}\ncradle_cut = extrude(cradle_sketch, distance: width + 10 mm, symmetric: true, cut: bracket_body)\n\n# Screw holes through the wall plate\nscrew_sketch = sketch(on: XZ) {\n  screw_left = point((0 mm - screw_x, screw_z))\n  screw_right = point((screw_x, screw_z))\n}\nscrew_holes = hole(screw_sketch, diameter: screw_d, through: true)",
+     "ok": true,
+     "answer": "Build 1 of 14. BUILT: every step built (6 steps).\n\nBODIES\n- bracket_body \"Bracket body\": 30 x 66.5 x 40 mm (x -15 to 15, y -66.5 to 0, z 0 to 40), volume 41.37 cm3 (52% of its box), 1 solid, 12 faces\n    flat faces: bracket_body.side(body_outline_1) looks -Z (down) at z = 0; bracket_body.side(body_outline_2) looks -Y (front) at y = -6; bracket_body.side(body_outline_6) looks +Y (back) at y = 0; bracket_body.bottom looks -X (left) at x = -15; bracket_body.top looks +X (right) at x = 15; bracket_body.side(body_outline_3) looks -Z (down) at z = 14; bracket_body.side(body_outline_5) looks +Z (up) at z = 40; bracket_body.side(body_outline_4) looks -Y (front) at y = -66.5; bracket_body.side(body_outline_5) looks +Z (up) at z = 40\n    round, diameter 4.5 mm along Y: (10, -3, 8) (-10, -3, 8)\n    round, diameter 33 mm along X: (0, -45, 40)\n\nWHERE THINGS ARE (seen from the front)\n- cradle_cut, cut away: x -15 to 15, y -61.5 to -28.5, z 23.5 to 40: the whole way from left to right; 5 mm from the front edge and 28.5 mm from the back edge\n- screw_holes, drilled: x -12.25 to 12.25, y -6 to 0, z 5.75 to 10.25: centred left to right; 60.5 mm from the front edge and at the back edge\n\nEXPECTED: 3 of 3 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 180 mm2 lies flat on the bed\n- CHECK: overhangs: 1858 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, -36.3, 14)\n\nThe whole part is 30 wide (X), 66.5 deep (Y) and 40 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 56931,
+     "text": "The bracket is built and checks out against your numbers. It is 30 mm wide (x −15 to 15), 66.5 mm deep (y −66.5 to 0) and 40 mm high, with the flat back on the wall at y = 0.\n\n- **Cradle:** a 33 mm seat (32 mm pipe plus 0.5 mm clearance) centred at y = −45, z = 40, so the pipe's middle line is at 40 mm. The pipe is laid in from above, and the front lip comes up to the pipe's middle, so it cannot roll forward.\n- **Screws:** two 4.5 mm clearance holes through the wall plate at x = ±10, z = 8, straight into the wall. The front arm starts at z = 14, so a screwdriver has room to reach them with the pipe in place.\n- **Standoff:** I estimated the pipe's middle line at 45 mm from the wall. The photo does not show this exactly, so please check it. It is the `standoff` param, and the bracket follows it if you change it.\n\nTwo things I could not confirm: the fit of the pipe in the seat, and whether the wall is solid enough for 4 mm screws at z = 8. The print check says the underside of the front arm overhangs more than 45°, so it will need support material, or print it with the cradle side down."
+    }
+   ],
+   "picture": "rough-1-pipe-bracket.png"
+  }
+ ]
+}

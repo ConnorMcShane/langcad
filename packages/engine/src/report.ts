@@ -125,13 +125,24 @@ function wrongFaceHint(doc: ModelDocument, f: ModelDocument['features'][number],
   return `The sketch lies on ${name}, a narrow side of '${step}' that looks ${mine.looks}. The broad faces of '${step}' are ${broad.join(' and ')}. To go through '${step}' the short way, put the sketch on a broad face: sketch(on: ${broad[0]!.split(' (')[0]}).`;
 }
 
+/** For a sketch on a face that is not there: the flat faces its step did make. The top of a pocket is an opening, not a face. */
+function facesLeft(f: ModelDocument['features'][number], result: Pick<RegenResult, 'bodies'>): string | undefined {
+  if (f.kind !== 'sketch' || f.plane.kind !== 'face') return undefined;
+  const shape = result.bodies.get(f.plane.target)?.tracked;
+  const step = quoteName(f.plane.face.featureId);
+  const own = shape ? flatFaces(shape).filter((x) => x.name.startsWith(`${step}.`)) : [];
+  if (own.length === 0) return undefined;
+  const asked = faceName(f.plane.face.key);
+  return `'${step}' has no face ${asked ?? 'there'}: where a step cuts, that end is an opening. Its flat faces are ${own.slice(0, 8).map((x) => `${x.name} (looks ${SIDE[x.looks]}, at ${x.looks[1]!.toLowerCase()} = ${n(x.at)})`).join(', ')}.`;
+}
+
 /** A step that did not build, as a diagnostic at its statement. Null when it built, or only waits for another step. */
 export function stepDiag(doc: ModelDocument, compiled: Pick<Compiled, 'steps'>, result: Pick<RegenResult, 'bodies'>, id: string, state: FeatureState): Diag | null {
   const span = compiled.steps.get(id)?.span ?? { start: 0, end: 0 };
   const f = doc.features.find((x) => x.id === id)!;
   switch (state.state) {
     case 'error': {
-      const face = state.code === 'CUT_MISSES_BODY' || state.code === 'HOLE_MISSES_BODY' ? wrongFaceHint(doc, f, result) : undefined;
+      const face = state.code === 'CUT_MISSES_BODY' || state.code === 'HOLE_MISSES_BODY' ? wrongFaceHint(doc, f, result) : state.code === 'FACE_LOST' ? facesLeft(f, result) : undefined;
       const cause = face ?? (state.likelyCause && state.likelyCause !== state.message ? state.likelyCause : undefined);
       const places = state.constraintIds && state.constraintIds.length > 0 ? ` Constraints: ${state.constraintIds.join(', ')}.` : '';
       return { severity: 'error', code: state.code, message: `step '${id}' did not build: ${state.message}${places}`, span, ...(cause ? { hint: cause } : {}) };
