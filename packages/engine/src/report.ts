@@ -2,7 +2,7 @@
 // all from the compiler, the solver and the kernel: every error at its place in the text, then sizes, volumes, holes and printing
 // checks. No model decides here whether a part is valid.
 
-import { positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
+import { evaluateSource, isoMetricHole, positionOf, quoteName, resolveRef, shopName, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
 
 import { checkMotion, NOTHING_MOVES, type Drive, type Mechanism, type MotionReport } from './moving';
 
@@ -41,6 +41,15 @@ export interface BuildReport {
   readonly expected: { readonly met: number; readonly of: number };
   /** How the parts move and what they run into. Absent when the program has one body, or is not finished. */
   readonly motion?: MotionReport;
+  /** What to make and what to buy. Empty when nothing is bought and there is one body. */
+  readonly parts: readonly PartLine[];
+}
+
+export interface PartLine {
+  readonly id: string;
+  readonly count: number;
+  readonly name: string;
+  readonly get: 'make' | 'buy';
 }
 
 const n = (x: number, digits = 2): string => String(Number(x.toFixed(digits)) + 0);
@@ -459,10 +468,42 @@ function lostJoints(m: Mechanism): Diag[] {
 }
 
 /** Parts that are in each other, as drawn or on their way. */
+/** For a screw that stands in solid material: the hole it needs. */
+function screwHint(compiled: Compiled, o: { readonly a: string; readonly b: string }): string | undefined {
+  const f = compiled.document.features.find((x) => x.kind === 'standardPart' && x.part === 'screw' && (x.id === o.a || x.id === o.b));
+  const h = f?.kind === 'standardPart' ? isoMetricHole(f.size) : undefined;
+  return h ? `A screw makes no hole. For ${h.designation} cut one of ${h.clearance.normal} mm that it passes through, or ${h.tapDrill} mm that its thread bites into, along its whole length, and room for its head.` : undefined;
+}
+
+/** What the assembly is made of. The same bought part on two lines of the program is one line here. */
+export function partsList(doc: ModelDocument, bodies: readonly BodyFacts3D[], params: RegenResult['paramValues']): PartLine[] {
+  const env = new Map(doc.parameters.flatMap((p) => {
+    const v = params.get(p.id);
+    return v ? [[p.name, v] as const] : [];
+  }));
+  const value = (expr: string): number | undefined => {
+    const v = evaluateSource(expr, env);
+    return v.kind === 'num' ? v.value : undefined;
+  };
+  const buy = new Map<string, PartLine>();
+  const make: PartLine[] = [];
+  for (const b of bodies) {
+    const f = doc.features.find((x) => x.id === b.id);
+    if (f?.kind !== 'standardPart') {
+      if (b.visible) make.push({ id: b.id, count: 1, name: b.name, get: 'make' });
+      continue;
+    }
+    const name = shopName(f.part, f.size, f.head, f.length ? value(f.length.expr) : undefined);
+    const known = buy.get(name);
+    buy.set(name, { id: known?.id ?? b.id, count: (known?.count ?? 0) + f.places.length, name, get: 'buy' });
+  }
+  return buy.size === 0 && make.length < 2 ? [] : [...make, ...buy.values()];
+}
+
 function collisions(compiled: Compiled, m: MotionReport): Diag[] {
   const span = (id: string): Diag['span'] => (compiled.steps.get(id) ?? compiled.names.find((s) => s.name?.name === id))?.span ?? { start: 0, end: 0 };
   return [
-    ...m.overlaps.map((o): Diag => ({ severity: 'warning', code: 'PARTS_OVERLAP', message: `'${o.a}' and '${o.b}' are in each other, near ${place(o.at)}`, span: span(o.b), hint: 'Two parts cannot fill one place. Cut room for one in the other, with 0.2 mm or more of play for printing, or move one of them.' })),
+    ...m.overlaps.map((o): Diag => ({ severity: 'warning', code: 'PARTS_OVERLAP', message: `'${o.a}' and '${o.b}' are in each other, near ${place(o.at)}`, span: span(o.b), hint: screwHint(compiled, o) ?? 'Two parts cannot fill one place. Cut room for one in the other, with 0.2 mm or more of play for printing, or move one of them.' })),
     ...m.apart.map((x): Diag => ({ severity: 'warning', code: 'ATTACHED_APART', message: `'${x.a}' is attached to '${x.b}', and the two do not touch anywhere`, span: span(x.id), hint: 'Nothing would hold it there. Let them meet: make one longer, add a pin or a hub between them, or make them one part with join:.' })),
     ...m.travels.flatMap((t) => t.hits.map((h): Diag => ({ severity: 'warning', code: 'PARTS_COLLIDE', message: `with '${t.drive.id}' at ${setting(t.drive, h.value)}, '${h.a}' runs into '${h.b}', near ${place(h.at)}`, span: span(t.drive.id), hint: 'If it goes the wrong way, change the signs: from: -110 deg, to: 0 deg in place of to: 110 deg. Otherwise give it more room there, move the axis, or make the range smaller.' }))),
   ];
@@ -507,11 +548,17 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   // Only a finished part is compared: while a step is missing, every size may still change.
   const ok = compiled.ok && built && !diagnostics.some((d) => d.severity === 'error');
   const missed = ok ? unmet(compiled, bodies) : [];
-  const motion = ok && bodies.length > 1 ? checkMotion(mechanism, meshes) : undefined;
+  const bought = new Map(doc.features.flatMap((f) => (f.kind === 'standardPart' ? [[f.id, f] as const] : [])));
+  const made = bodies.filter((b) => !bought.has(b.id));
+  const bites = new Map([...bought.values()].flatMap((f) => {
+    const h = f.part === 'screw' ? isoMetricHole(f.size) : undefined;
+    return h ? [[f.id, (h.nominal - h.tapDrill) / 2] as const] : [];
+  }));
+  const motion = ok && bodies.length > 1 ? checkMotion(mechanism, meshes, bites) : undefined;
   if (ok) missed.push(...lostJoints(mechanism));
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
   if (motion) missed.push(...collisions(compiled, motion));
-  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(bodies, meshes).filter((c) => c.name === 'solid' || compiled.joints.length === 0), places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), parts: result ? partsList(doc, bodies, result.paramValues) : [], places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */
@@ -556,6 +603,7 @@ export function formatReport(source: string, r: BuildReport): string {
     if (r.places.length > MAX_FACES) out.push(`- and ${r.places.length - MAX_FACES} more`);
   }
   if (r.ok && r.expected.of > 0) out.push('', `EXPECTED: ${r.expected.met} of ${r.expected.of} are as the program expects.`);
+  if (r.parts.length > 0) out.push('', 'PARTS LIST', ...r.parts.map((p) => `- ${p.get}: ${p.count} x ${p.name}`));
   if (r.motion && r.motion.travels.length > 0) {
     out.push('', 'MOVING PARTS');
     for (const t of r.motion.travels) {

@@ -278,6 +278,18 @@ class Printer {
         return call('rib', [this.chain(f.sketchId, f.curves), `join: ${q(f.target)}`, `thickness: ${f.thickness.expr}`, `depth: ${f.depth.expr}`, f.placement !== 'centred' && `side: ${f.placement === 'oneSide' ? 'one' : 'other'}`, f.flip && 'flip: true', ...c]);
       case 'surface':
         return call('surface', [this.chain(f.sketchId, f.curves), `depth: ${f.depth.expr}`, f.flip && 'flip: true', ...c]);
+      case 'standardPart': {
+        const places = f.places.map((p) => tuple(...p.map((x) => x.expr)));
+        return call(f.part, [
+          str(f.size),
+          f.length && `length: ${f.length.expr}`,
+          f.part === 'screw' && f.head !== 'socket' && `head: ${f.head}`,
+          `at: ${places.length === 1 ? places[0] : `[${places.join(', ')}]`}`,
+          f.facing !== 'Z' && `facing: ${f.facing}`,
+          f.turn && `turn: ${f.turn.expr}`,
+          ...c,
+        ]);
+      }
       case 'import':
         return call('import', [...this.fileArgs(f.source), ...c]);
       case 'hole': {

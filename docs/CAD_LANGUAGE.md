@@ -62,6 +62,30 @@ knob_fit = attach(knob, to: shaft)    # moves along with it
 
 A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: the pin, the bore and the rail are steps of their own. An assembly is not printed in one go: each part is laid flat by itself later, so do not turn the parts for printing. The build moves every joint through its range and says which parts run into each other, and where. Fix those as you fix errors.
 
+## Screws, nuts and bearings
+
+Parts that are bought are steps of their own, and each is a body. `at` is a place on the face it sits on, `facing` is the way it stands out of that face, and the shaft of a screw goes the other way.
+
+```
+bolts = screw("M5", length: 20 mm, at: [(-15, 0, 12), (15, 0, 12)])     # heads on a face at z = 12, shafts down
+bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)        # against the underside
+wheel_bearing = bearing("608", at: (0, 0, 3))                          # 22 mm outside, 8 mm bore, 7 mm wide
+```
+
+They make no holes. Cut the hole with `hole`, and a pocket for a nut with `polygon(sides: 6, across: ...)`. Attach each to the part it sits on when that part moves. The build lists what to buy. Sizes in mm:
+
+| | hole | head across x high | countersunk top | nut across x high |
+|---|---|---|---|---|
+| M3 | 3.4 | 5.5 x 3 | 6.72 | 5.5 x 2.4 |
+| M4 | 4.5 | 7 x 4 | 8.96 | 7 x 3.2 |
+| M5 | 5.5 | 8.5 x 5 | 11.2 | 8 x 4.7 |
+| M6 | 6.6 | 10 x 6 | 13.44 | 10 x 5.2 |
+| M8 | 9 | 13 x 8 | 17.92 | 13 x 6.8 |
+| M10 | 11 | 16 x 10 | 22.4 | 16 x 8.4 |
+| M12 | 13.5 | 18 x 12 | 26.88 | 18 x 10.8 |
+
+A nut pocket and a bearing seat need 0.2 to 0.4 mm more than the part when they are printed. A screw must reach through its nut: its length is at least all it passes through, plus the height of the nut.
+
 ## Holes
 
 A hole is drilled at a `point` of a sketch that lies on the face the drill enters. Holes in two faces need two sketches.
@@ -519,6 +543,32 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
 **vertex** A corner by its full name.
   - key (no name needed) "name", required. the name
   - of: step. the step that made it
+
+### Parts that are bought
+
+**screw** A screw with its real head. It makes no hole: cut that first.
+  - size (no name needed) "M5", required. M2, M2.5, M3, M4, M5, M6, M8, M10 or M12
+  - length: length, required. without the head; a countersunk screw is measured with it
+  - head: socket | hex | countersunk. default socket
+  - at: (x, y, z) | [(x, y, z), ...], required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
+  - facing: X | -X | Y | -Y | Z | -Z. the way it stands out of that face (default Z). The shaft of a screw goes the other way, into the part
+  - turn: angle. turns its six sides; 0 puts a corner where polygon(...) puts one
+  - Example: `bolts = screw("M5", length: 20 mm, at: [(-15, 0, 8), (15, 0, 8)])`
+**nut** A hex nut.
+  - size (no name needed) "M5", required. as for a screw
+  - at: (x, y, z) | [(x, y, z), ...], required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
+  - facing: X | -X | Y | -Y | Z | -Z. the way it stands out of that face (default Z). The shaft of a screw goes the other way, into the part
+  - turn: angle. turns its six sides; 0 puts a corner where polygon(...) puts one
+  - Example: `bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)`
+**washer** A flat washer.
+  - size (no name needed) "M5", required. as for a screw
+  - at: (x, y, z) | [(x, y, z), ...], required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
+  - facing: X | -X | Y | -Y | Z | -Z. the way it stands out of that face (default Z). The shaft of a screw goes the other way, into the part
+**bearing** A ball bearing.
+  - size (no name needed) "608", required. 623, 624, 625, 626, 608, 688, 6000, 6001, 6200 or 6201
+  - at: (x, y, z) | [(x, y, z), ...], required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
+  - facing: X | -X | Y | -Y | Z | -Z. the way it stands out of that face (default Z). The shaft of a screw goes the other way, into the part
+  - Example: `wheel_bearing = bearing("608", at: (0, 0, 3))`
 
 ### Joints between bodies
 

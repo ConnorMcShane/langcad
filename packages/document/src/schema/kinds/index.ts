@@ -16,6 +16,7 @@ import { rotateKind } from './rotate';
 import { scaleKind } from './scale';
 import { sketchProblems } from './sketch-entities';
 import { splitKind } from './split';
+import { standardPartKind } from './standard-part';
 import { surfaceKind } from './surface';
 import { sweepKind } from './sweep';
 import { thickenKind } from './thicken';
@@ -37,6 +38,7 @@ export const NEW_KIND_SPECS = {
   draft: draftKind,
   thicken: thickenKind,
   surface: surfaceKind,
+  standardPart: standardPartKind,
 } as const;
 
 export type NewKind = keyof typeof NEW_KIND_SPECS;

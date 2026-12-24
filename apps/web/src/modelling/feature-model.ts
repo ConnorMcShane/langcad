@@ -54,6 +54,7 @@ export function featureKindLabel(kind: RowKind): string {
     case 'draft':
     case 'thicken':
     case 'surface':
+    case 'standardPart':
       return KIND_LABELS[kind];
     case 'unknown':
       return 'Feature';

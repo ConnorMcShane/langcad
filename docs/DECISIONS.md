@@ -396,3 +396,19 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 **A sketch with every place stated** is not sent to the constraint solver (`packages/engine/src/pinned-sketch.ts`): nothing is left to solve, and a gear of 30 teeth used up the memory of the solver.
 
 **Alternatives considered.** Mates that place parts face to face (`place(...)`): wanted, and to be added as a step that moves a body. A separate assembly document: a second source of truth.
+
+## ADR-023: screws, nuts, washers and bearings are steps with a size name
+
+**Date:** 2026-12-24. **Status:** accepted by the assistant in autonomous mode; the user can change it.
+
+**Decision.** `screw("M5", length:, at:, facing:)`, `nut`, `washer` and `bearing` are steps of one new kind, `standardPart`. Each makes a body. The sizes come from one table (`packages/document/src/data/standard-parts.ts`), which also names its sources and says which values were not found in one.
+
+**One rule for the place of all four.** `at` is on the face the part sits on, and `facing` is the way it stands out of that face. The shaft of a screw goes the other way. `at` takes a list, so four equal screws are one line, one body and "4 x" in the parts list.
+
+**No threads.** A shaft and the hole of a nut have the full thread diameter. This is the room other parts must leave, it builds quickly, and nobody prints these parts.
+
+**They make no holes.** A step that also cut other bodies would hide what it changes. The guide holds the hole and pocket sizes, from the same tables, and the build says which hole a screw needs when it stands in solid material. A hole of the tapping size is accepted: the thread may bite that deep.
+
+**The report has a parts list:** what to make and what to buy. Bought parts are left out of the printing checks.
+
+**Alternatives considered.** Expanding a screw into a sketch and some extrudes: about ten steps in the history for each screw, and no way back to the word `screw`. A library of files: a second language to learn.

@@ -25,6 +25,7 @@ export {
   type SketchFileErrorCode,
   type SketchImportReport,
 } from './import2d';
+export { BALL_BEARINGS, METRIC_SETS, shopName, standardSizes, type BallBearing, type MetricSet, type ScrewHead, type StandardPartKind } from './data/standard-parts';
 export { ISO_METRIC_HOLES, ISO_METRIC_HOLE_SOURCES, isoMetricHole, type IsoMetricHole } from './data/iso-metric-holes';
 export {
   FIT_TOLERANCE_MM,

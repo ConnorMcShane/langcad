@@ -8,7 +8,9 @@ import { wrapUnknownKind } from '../schema/migrate';
 import { ANGLE, DIMENSIONLESS, ExpressionError, LENGTH, dimEquals, evaluateSource, formatDimension, parameterNameRefusal, referencedNames, type Dimension, type Value as Num } from '../expr';
 import { frameOnFace } from '../regen/face-plane';
 import { ORIGIN_FRAMES, yDirOf } from '../regen/frames';
+import { standardSizes, type ScrewHead, type StandardPartKind } from '../data/standard-parts';
 import { createsBody, writesBody } from '../graph/graph';
+import { FACINGS } from '../schema/kinds/standard-part';
 import { edgeKeyFromFaces } from '../provenance/provenance';
 import { emptyDocument } from '../samples/block-part';
 import { kindProblems } from '../schema/kinds';
@@ -1235,6 +1237,36 @@ export class Compiler {
       }
       case 'shell':
         return { ...base, kind: 'shell', target: this.body(b.need('body')), openFaces: this.topo(b.need('open'), 'face').refs, thickness: this.size(b.need('thickness'), 'the thickness'), direction: direction('direction', ['inward', 'outward'], 'inward') };
+      case 'screw':
+      case 'nut':
+      case 'washer':
+      case 'bearing': {
+        const given = b.need('size');
+        // screw(M5, ...) and bearing(608, ...) can only mean one thing.
+        const size = given.t === 'str' ? given.value : given.t === 'ref' || given.t === 'expr' ? this.words(given.span).trim() : '';
+        const sizes = standardSizes(op as StandardPartKind);
+        if (!sizes.includes(size)) this.fail('BAD_SIZE', `there is no ${op} ${size ? `'${size}'` : 'of that size'}`, given.span, `There are: ${sizes.map((x) => `"${x}"`).join(', ')}.`);
+        const at = b.need('at');
+        const places = (at.t === 'list' ? at.items : [at]).map((p) => {
+          if (p.t !== 'tuple' || p.items.length !== 3) this.fail('EXPECTED_POINT', 'at is a place in space: (x, y, z), or a list of them', p.span, 'Such as at: (10, 0, 5) or at: [(10, 0, 5), (-10, 0, 5)].');
+          return p.items.map((x) => this.scalar(x, 'length')) as unknown as readonly [ScalarInput, ScalarInput, ScalarInput];
+        });
+        if (places.length === 0) this.fail('EXPECTED_POINT', 'at needs at least one place', at.span);
+        const f = b.get('facing');
+        const way = f ? this.words(f.span).replace(/[\s+]/g, '') : 'Z';
+        const facing = FACINGS.find((x) => x === way) ?? this.fail('BAD_DIRECTION', 'expected a direction: X, -X, Y, -Y, Z or -Z', f!.span);
+        const turn = b.get('turn');
+        return {
+          ...base,
+          kind: 'standardPart',
+          part: op as StandardPartKind,
+          size,
+          ...(op === 'screw' ? { head: direction<ScrewHead>('head', ['socket', 'hex', 'countersunk'], 'socket'), length: this.size(b.need('length'), 'the length') } : {}),
+          places,
+          facing,
+          ...(turn ? { turn: this.scalar(turn, 'angle') } : {}),
+        };
+      }
       case 'thread': {
         const on = b.need('on');
         const hole = on.t === 'ref' && on.path.length === 1 ? this.step(on.path[0]!.name, on.span, 'a hole') : undefined;

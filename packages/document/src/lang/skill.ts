@@ -1,7 +1,12 @@
 // The language guide a model reads (ADR-019). The reference part is written from the same catalogue the compiler checks against,
 // so the guide cannot describe a setting that does not exist. It names no provider and no model.
 
+import { isoMetricHole } from '../data/iso-metric-holes';
+import { METRIC_SETS } from '../data/standard-parts';
 import { OPS, OP_BY_NAME, type OpSpec } from './catalog';
+
+/** The room a screw needs, for each size: from the same tables that draw it. */
+const SIZES = ['| | hole | head across x high | countersunk top | nut across x high |', '|---|---|---|---|---|', ...Object.entries(METRIC_SETS).filter(([k]) => k !== 'M2' && k !== 'M2.5').map(([k, m]) => `| ${k} | ${isoMetricHole(k)!.clearance.normal} | ${m.socket.across} x ${m.socket.high} | ${m.countersunk.across} | ${m.nut.across} x ${m.nut.high} |`)].join('\n');
 
 const HEAD = `# The CAD language
 
@@ -66,6 +71,22 @@ knob_fit = attach(knob, to: shaft)    # moves along with it
 \`\`\`
 
 A round face is an axis too: \`axis: bore.side(circle)\`. A joint makes no shape: the pin, the bore and the rail are steps of their own. An assembly is not printed in one go: each part is laid flat by itself later, so do not turn the parts for printing. The build moves every joint through its range and says which parts run into each other, and where. Fix those as you fix errors.
+
+## Screws, nuts and bearings
+
+Parts that are bought are steps of their own, and each is a body. \`at\` is a place on the face it sits on, \`facing\` is the way it stands out of that face, and the shaft of a screw goes the other way.
+
+\`\`\`
+bolts = screw("M5", length: 20 mm, at: [(-15, 0, 12), (15, 0, 12)])     # heads on a face at z = 12, shafts down
+bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)        # against the underside
+wheel_bearing = bearing("608", at: (0, 0, 3))                          # 22 mm outside, 8 mm bore, 7 mm wide
+\`\`\`
+
+They make no holes. Cut the hole with \`hole\`, and a pocket for a nut with \`polygon(sides: 6, across: ...)\`. Attach each to the part it sits on when that part moves. The build lists what to buy. Sizes in mm:
+
+${SIZES}
+
+A nut pocket and a bearing seat need 0.2 to 0.4 mm more than the part when they are printed. A screw must reach through its nut: its length is at least all it passes through, plus the height of the nut.
 
 ## Holes
 
@@ -156,6 +177,7 @@ const GROUPS: readonly (readonly [OpSpec['group'], string])[] = [
   ['body', 'Whole bodies'],
   ['reference', 'Planes and curves in space'],
   ['select', 'Choosing edges and faces'],
+  ['standard', 'Parts that are bought'],
   ['joint', 'Joints between bodies'],
   ['other', 'The model'],
 ];

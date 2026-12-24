@@ -16,7 +16,7 @@ export interface ArgSpec {
 
 export interface OpSpec {
   readonly name: string;
-  readonly group: 'sketch' | 'shape' | 'constraint' | 'create' | 'modify' | 'repeat' | 'body' | 'reference' | 'select' | 'joint' | 'other';
+  readonly group: 'sketch' | 'shape' | 'constraint' | 'create' | 'modify' | 'repeat' | 'body' | 'reference' | 'select' | 'standard' | 'joint' | 'other';
   readonly doc: string;
   readonly args: readonly ArgSpec[];
   readonly example?: string;
@@ -38,6 +38,10 @@ const RESULT: readonly ArgSpec[] = [
   a('intersect', 'body', 'keep only what the shape and this body share'),
 ];
 const BODY = a('body', 'body', 'the body to change; needed only when it is not clear from the other settings');
+
+const AT = a('at', '(x, y, z) | [(x, y, z), ...]', 'the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head', '!');
+const FACING = a('facing', 'X | -X | Y | -Y | Z | -Z', 'the way it stands out of that face (default Z). The shaft of a screw goes the other way, into the part');
+const TURN = a('turn', 'angle', 'turns its six sides; 0 puts a corner where polygon(...) puts one');
 
 export const OPS: readonly OpSpec[] = [
   // ---- the sketch and its shapes
@@ -157,6 +161,11 @@ export const OPS: readonly OpSpec[] = [
   { name: 'vertex', group: 'select', doc: 'A corner by its full name.', args: [a('key', '"name"', 'the name', '!p'), a('of', 'step', 'the step that made it')] },
 
   // ---- the model itself
+  // ---- parts that are bought
+  { name: 'screw', group: 'standard', doc: 'A screw with its real head. It makes no hole: cut that first.', args: [a('size', '"M5"', 'M2, M2.5, M3, M4, M5, M6, M8, M10 or M12', '!p'), a('length', 'length', 'without the head; a countersunk screw is measured with it', '!'), a('head', 'socket | hex | countersunk', 'default socket'), AT, FACING, TURN], example: 'bolts = screw("M5", length: 20 mm, at: [(-15, 0, 8), (15, 0, 8)])' },
+  { name: 'nut', group: 'standard', doc: 'A hex nut.', args: [a('size', '"M5"', 'as for a screw', '!p'), AT, FACING, TURN], example: 'bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)' },
+  { name: 'washer', group: 'standard', doc: 'A flat washer.', args: [a('size', '"M5"', 'as for a screw', '!p'), AT, FACING] },
+  { name: 'bearing', group: 'standard', doc: 'A ball bearing.', args: [a('size', '"608"', '623, 624, 625, 626, 608, 688, 6000, 6001, 6200 or 6201', '!p'), AT, FACING], example: 'wheel_bearing = bearing("608", at: (0, 0, 3))' },
   { name: 'hinge', group: 'joint', doc: 'The body turns about an axis. It is drawn in its place at 0 deg. The build turns it all the way and says what it runs into.', args: [a('body', 'body', 'the part that turns', '!p'), a('on', 'body', 'the part that holds it; without it, it is held by the ground'), a('axis', 'X | Y | Z | round face | edge | sketch.line', 'what it turns about. Positive angles go anticlockwise when the axis points at you', '!'), a('at', '(x, y, z)', 'a place on the axis, with axis X, Y or Z'), a('from', 'angle', 'how far it goes back (default 0 deg)'), a('to', 'angle', 'how far it opens (default 360 deg: all the way round)')], example: 'lid_hinge = hinge(lid, on: base, axis: X, at: (0, 30, 20), to: 110 deg)' },
   { name: 'slider', group: 'joint', doc: 'The body slides along a line. It is drawn in its place at 0.', args: [a('body', 'body', 'the part that slides', '!p'), a('on', 'body', 'the part that holds it'), a('along', 'X | Y | Z | edge | sketch.line', 'the direction', '!'), a('from', 'length', 'how far it goes back (default 0)'), a('to', 'length', 'how far it goes', '!')], example: 'drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)' },
   { name: 'gears', group: 'joint', doc: 'Two gears that drive each other, each about its own middle. Both are extrudes of a sketch with a gear, and the ratio follows from the teeth.', args: [a('first', 'body', 'the gear that is turned', '!p'), a('second', 'body', 'the gear it drives', '!p')], example: 'drive = gears(pinion, wheel)' },

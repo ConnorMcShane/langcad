@@ -608,6 +608,23 @@ export interface SurfaceFeature extends FeatureBase {
 }
 
 /**
+ * A bought part: a screw, nut, washer or ball bearing (ADR-023). `size` is its name in a shop ("M5", "608"); the shape comes from
+ * data/standard-parts.ts. `places` are points on the face it sits on, and it stands out of that face towards `facing`.
+ * A screw's shaft goes the other way, into the part. `head` and `length` are for screws.
+ */
+export interface StandardPartFeature extends FeatureBase {
+  readonly kind: 'standardPart';
+  readonly part: 'screw' | 'nut' | 'washer' | 'bearing';
+  readonly size: string;
+  readonly head?: 'socket' | 'hex' | 'countersunk';
+  readonly length?: ScalarInput;
+  readonly places: readonly (readonly [ScalarInput, ScalarInput, ScalarInput])[];
+  readonly facing: 'X' | '-X' | 'Y' | '-Y' | 'Z' | '-Z';
+  /** Turns a nut or a hex head about its middle line. */
+  readonly turn?: ScalarInput;
+}
+
+/**
  * A feature whose kind this build does not know. It is kept verbatim, so a file saved by a
  * newer build is not corrupted by an older one. It is reported as unsupported, never evaluated.
  */
@@ -642,6 +659,7 @@ export type Feature =
   | DraftFeature
   | ThickenFeature
   | SurfaceFeature
+  | StandardPartFeature
   | UnknownFeature;
 
 export type FeatureKind = Feature['kind'];

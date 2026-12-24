@@ -1,0 +1,28 @@
+// A part that is bought: a screw, nut, washer or ball bearing (kind `standardPart`, ADR-023). It makes one body with this step's id,
+// which holds the part at every one of its places.
+import { standardSizes } from '../../data/standard-parts';
+import type { StandardPartFeature } from '../types';
+import { compact, enumProblem, listProblem, scalarProblem } from './common';
+import { NO_BODIES, type KindSpec } from './spec';
+
+export const FACINGS = ['X', '-X', 'Y', '-Y', 'Z', '-Z'] as const;
+
+export const standardPartKind: KindSpec<StandardPartFeature> = {
+  label: 'Standard part',
+  problems: (f) => {
+    const part = enumProblem(f.part, ['screw', 'nut', 'washer', 'bearing'], 'The part');
+    if (part) return [part];
+    return compact([
+      enumProblem(f.size, standardSizes(f.part), 'The size'),
+      f.part === 'screw' ? enumProblem(f.head, ['socket', 'hex', 'countersunk'], 'The head') : null,
+      f.part === 'screw' ? scalarProblem(f.length, 'The length', 'length') : null,
+      enumProblem(f.facing, FACINGS, 'The way it faces'),
+      listProblem(f.places, 'The places', 1),
+      ...(Array.isArray(f.places) ? f.places.flatMap((p) => (Array.isArray(p) && p.length === 3 ? p.map((x) => scalarProblem(x, 'A place', 'length', 'any')) : ['A place needs three numbers: x, y and z.'])) : []),
+      f.turn === undefined ? null : scalarProblem(f.turn, 'The turn', 'angle', 'any'),
+    ]);
+  },
+  writes: () => undefined,
+  creates: () => true,
+  consumes: () => NO_BODIES,
+};

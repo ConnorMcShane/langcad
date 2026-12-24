@@ -211,13 +211,13 @@ type Views = readonly Solid[];
 const viewsOf = (s: Solid): Views => CYCLES.map((c, i) => (i === 0 ? s : s.moved(c)));
 
 /** A place that is inside both bodies, deeper than their skin, or null. */
-function clash(a: Views, b: Views): V3 | null {
+function clash(a: Views, b: Views, skin = SKIN): V3 | null {
   let best = null as { readonly len: number; readonly at: V3 } | null;
   for (let v = 0; v < 3; v++) {
     const [p, q] = [a[v]!, b[v]!];
     const lo = [0, 1, 2].map((k) => Math.max(p.min[k]!, q.min[k]!));
     const hi = [0, 1, 2].map((k) => Math.min(p.max[k]!, q.max[k]!));
-    if (lo.some((x, k) => hi[k]! - x < 2 * SKIN)) return null;
+    if (lo.some((x, k) => hi[k]! - x < 2 * skin)) return null;
     for (let i = 0; i < LINES; i++) {
       for (let j = 0; j < LINES; j++) {
         const x = lo[0]! + ((i + 0.5) / LINES) * (hi[0]! - lo[0]!);
@@ -227,9 +227,9 @@ function clash(a: Views, b: Views): V3 | null {
         for (let m = 0; m + 1 < s.length; m += 2) {
           for (let n = 0; n + 1 < t.length; n += 2) {
             const [from, to] = [Math.max(s[m]!, t[n]!), Math.min(s[m + 1]!, t[n + 1]!)];
-            if (to - from <= Math.max(2 * SKIN, best?.len ?? 0)) continue;
+            if (to - from <= Math.max(2 * skin, best?.len ?? 0)) continue;
             const z = (from + to) / 2;
-            const deep = ([[SKIN, 0], [-SKIN, 0], [0, SKIN], [0, -SKIN]] as const).every(([dx, dy]) => p.has([x + dx, y + dy, z]) && q.has([x + dx, y + dy, z]));
+            const deep = ([[skin, 0], [-skin, 0], [0, skin], [0, -skin]] as const).every(([dx, dy]) => p.has([x + dx, y + dy, z]) && q.has([x + dx, y + dy, z]));
             if (deep) best = { len: to - from, at: BACK[v]!([x, y, z]) };
           }
         }
@@ -271,7 +271,9 @@ function settings(d: Drive, m: Mechanism): number[] {
   return out.sort((a, b) => Math.abs(a) - Math.abs(b));
 }
 
-export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, TessellatedBody>): MotionReport {
+/** `bites`: how deep the thread of a screw may cut into the parts it holds (mm), by its body. */
+export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, TessellatedBody>, bites: ReadonlyMap<string, number> = new Map()): MotionReport {
+  const skin = (a: string, b: string): number => SKIN + Math.max(bites.get(a) ?? 0, bites.get(b) ?? 0);
   const solids = new Map([...meshes].flatMap(([id, mesh]) => {
     const s = Solid.of([mesh]);
     return s ? [[id, s] as const] : [];
@@ -280,7 +282,7 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
   const views = new Map(ids.map((id) => [id, viewsOf(solids.get(id)!)]));
   const pairs = ids.flatMap((a, i) => ids.slice(i + 1).map((b) => [a, b] as const));
   const overlaps = pairs.flatMap(([a, b]): Overlap[] => {
-    const at = clash(views.get(a)!, views.get(b)!);
+    const at = clash(views.get(a)!, views.get(b)!, skin(a, b));
     return at ? [{ a, b, at }] : [];
   });
   const apart = m.joints.flatMap((j) => {
@@ -304,7 +306,7 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
         const moved = solids.get(a)!.moved((p) => put(rel, p));
         const other = solids.get(b)!;
         if ([0, 1, 2].some((k) => moved.max[k]! < other.min[k]! || moved.min[k]! > other.max[k]!)) continue;
-        const at = clash(viewsOf(moved), views.get(b)!);
+        const at = clash(viewsOf(moved), views.get(b)!, skin(a, b));
         if (at) hits.set(key, { a, b, value, at: put(pb, at) });
       }
     }

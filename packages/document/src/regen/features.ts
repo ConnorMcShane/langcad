@@ -58,6 +58,7 @@ import { evalScale } from './kinds/scale';
 import { evalRib } from './kinds/rib';
 import { evalDraft } from './kinds/draft';
 import { evalThicken } from './kinds/thicken';
+import { evalStandardPart } from './kinds/standard-part';
 import { evalSurface } from './kinds/surface';
 import { toPlaneRange } from './kinds/extrude-to-plane';
 import { bodyMissing } from './body-missing';
@@ -1459,6 +1460,8 @@ export async function evaluateActive(f: Feature, ctx: EvalContext): Promise<Outc
       return evalThicken(f, ctx);
     case 'surface':
       return evalSurface(f, ctx);
+    case 'standardPart':
+      return evalStandardPart(f, ctx);
     case 'unknown':
       throw unsupported(f.originalKind);
   }
