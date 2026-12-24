@@ -658,6 +658,11 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - body (no name needed) body, required. the part
   - by: (x, y, z), required. how far from its assembled place
   - Example: `explode(lid, by: (0, 0, 40 mm))`
+**look** The material and the colour of a part, for the view, the files and the weight. Copies look the same. Materials: pla, petg, abs, asa, tpu, nylon, pc, acrylic, plywood, aluminium, steel, brass. Colours: white, silver, grey, black, red, orange, yellow, green, blue, purple, pink, brown.
+  - body (no name needed) body, required. the part
+  - material: petg | steel | .... what it is made of
+  - color: red | "#ea7f2e". a name, or red, green and blue as "#rrggbb"
+  - Example: `look(lid, material: petg, color: orange)`
 **rollback** Steps after this line are not built.
 
 **variant** A named set of other parameter values. In its block: name = value, or suppress(step).

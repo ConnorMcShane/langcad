@@ -24,6 +24,11 @@ export function BodiesSection({ filter = '' }: { filter?: string }) {
   const nameOf = partNameFor(doc, preview?.document ?? null);
   const shown = query === '' ? ids : ids.filter((id) => nameOf(id).toLowerCase().includes(query) || 'part'.includes(query));
   // A right click on a part opens its menu: Delete part is the one item (P7-01).
+  const looks = useStore(modelling.store, (s) => s.looks);
+  const colorOf = (id: string) => {
+    const color = looks.get(id)?.color;
+    return color ? { color } : undefined;
+  };
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
 
   // The Delete key deletes the selected parts, when the selection is only parts and the key is not typed into a field.
@@ -92,7 +97,7 @@ export function BodiesSection({ filter = '' }: { filter?: string }) {
                       data-testid={`body-select-${id}`}
                       onClick={() => workspaceStore.getState().selectItems([{ kind: 'body', bodyId: id }])}
                     >
-                      <Icon name="body" size={16} className="tree-icon" />
+                      <Icon name="body" size={16} className="tree-icon" style={colorOf(id)} />
                       <span className="tree-label">{nameOf(id)}</span>
                       {visible ? null : <span className="sr-only">Hidden</span>}
                     </button>
@@ -108,7 +113,7 @@ export function BodiesSection({ filter = '' }: { filter?: string }) {
           x={menu.x}
           y={menu.y}
           label={`${nameOf(menu.id)} actions`}
-          items={[{ label: 'Save to library', testId: 'part-menu-save', onSelect: () => { workspaceStore.getState().selectItems([{ kind: 'body', bodyId: menu.id }]); void openSavePart(); } }, { label: 'Delete part', testId: 'part-menu-delete', onSelect: () => void modelling.deletePart([menu.id]) }]}
+          items={[{ label: 'Colour and material', testId: 'part-menu-look', onSelect: () => { const ws = workspaceStore.getState(); ws.selectItems([{ kind: 'body', bodyId: menu.id }]); ws.setRightTab('properties'); ws.setPanelCollapsed('right', false); } }, { label: 'Save to library', testId: 'part-menu-save', onSelect: () => { workspaceStore.getState().selectItems([{ kind: 'body', bodyId: menu.id }]); void openSavePart(); } }, { label: 'Delete part', testId: 'part-menu-delete', onSelect: () => void modelling.deletePart([menu.id]) }]}
           onClose={() => setMenu(null)}
         />
       ) : null}

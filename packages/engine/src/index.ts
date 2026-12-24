@@ -8,6 +8,7 @@ export { encodePng } from './png';
 export { Solid, type V3 } from './solid';
 export * from './moving';
 export * from './exploded';
+export * from './looks';
 export * from './parts';
 export * from './print-rules';
 export * from './way-up';

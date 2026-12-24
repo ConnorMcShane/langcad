@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 23:42
+Updated: 2026-12-24 23:50
 
 ## Decisions
 
@@ -36,8 +36,8 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
 | Room to work | The assistant in its own window | live | The button beside the Assistant tab. Move it to a second screen, and the 3D view gets the space |
 | Room to work | A calmer toolbar | live | The 13 tools you use most, and the rest under More, sorted by what they do. Pin a tool there to keep it on the bar; right-click one on the bar to take it off |
-| Look and weight | Colour and material of each part | planned | Seen in the 3D view, in pictures and in 3MF files |
-| Look and weight | Weight | planned | From the material and the volume, in the parts list |
+| Look and weight | Colour and material of each part | live | Right-click a part and choose Colour and material. Seen in the 3D view, in pictures, in the guide and in 3MF and GLB files |
+| Look and weight | Weight | live | From the material and the volume, in Properties and in the parts list. Printed parts are counted as solid |
 | Drawings | Drawing to editable part | planned | Attach a drawing with sizes and get the part |
 | Drawings | Move and add sizes and notes on a drawing | planned | Your own changes to the sheets that are made for you |
 | Release check | Every part checked for being closed and valid | built | No surprises in the slicer |
@@ -76,6 +76,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 23:50 | Colour, material and weight of each part: by right-click, by the assistant or in the program. Colours go into 3MF and GLB files. The key switch in the library has its real cross, with a cap to buy |
 | 2026-12-24 23:42 | The library has 405 parts: standoffs, spacers, magnets, hinges, rails, aluminium profile, bulbs, coin cells, brushless motors, more knobs, keypads and speakers |
 | 2026-12-24 23:29 | A calmer toolbar: 13 tools on the bar, the rest under More with names and sections, and a pin to keep one on the bar. Second round of the trial designs: Opus's console went from more than 12 warnings to none, and Haiku's synth has none |
 | 2026-12-24 22:59 | First round of the trial designs. Fixed because of it: parts on a front that leans back, and parts that go in through the back and then up into their hole, are no longer reported as stuck, and the assembly guide shows both; brass inserts come first in the guide; a knob may turn on its control without a warning; many bought parts no longer use up what the assistant may look up about printing and the language. The library has 293 parts, now with speakers, sockets, arcade buttons, knobs, fans, batteries and lamp holders |

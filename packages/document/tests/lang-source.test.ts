@@ -2,6 +2,7 @@
 // text back with the model, a wrong program changes nothing, and the file holds the text.
 import { describe, expect, it } from 'vitest';
 import { compileProgram } from '../src/lang/compile';
+import { withLook } from '../src/lang/look';
 import { withExploded, withoutExploded } from '../src/lang/exploded';
 import { reconcile } from '../src/lang/reconcile';
 import { parseProject } from '../src/persistence/envelope';
@@ -160,5 +161,36 @@ describe('the file', () => {
     const other = open();
     await other.load(file);
     expect(other.source).toBe(SOURCE);
+  });
+});
+
+describe('the look of a part', () => {
+  const look = (s: string, ...l: Parameters<typeof withLook> extends [unknown, ...infer R] ? R : never): string => withLook(s, ...l);
+
+  it('is written, changed and taken away, and nothing else in the text moves', () => {
+    const once = look(SOURCE, 'plate', { material: 'petg', color: '#ea7f2e' });
+    expect(once).toBe(`${SOURCE}look(plate, material: petg, color: orange)\n`);
+    expect(compileProgram(once).diagnostics).toEqual([]);
+    expect(compileProgram(once).looks.get('plate')).toMatchObject({ material: 'petg', color: '#ea7f2e' });
+    const twice = look(`${once}# the end\n`, 'plate', { color: '#123abc' });
+    expect(twice).toBe(`${SOURCE}look(plate, color: "#123abc")\n# the end\n`);
+    expect(look(twice, 'plate', {})).toBe(`${SOURCE}# the end\n`);
+    expect(look(SOURCE, 'plate', {})).toBe(SOURCE);
+  });
+
+  it('stays when something else changes', async () => {
+    const source = `${SOURCE}look(plate, material: steel)\n`;
+    const store = new DocumentStore({ kernel: new FakeKernel(), solver: new FakeSolver(), document: compileProgram(source).document, source });
+    await store.apply('width', 'user', (d) => setParamExpr(d, d.parameters[0]!.id, '55 mm'));
+    expect(store.source).toContain('55 mm');
+    expect(store.source).toContain('look(plate, material: steel)');
+  });
+
+  it('says what is wrong with a line', () => {
+    const code = (l: string): string[] => compileProgram(`${SOURCE}${l}\n`).diagnostics.map((d) => d.code);
+    expect(code('look(plate)')).toEqual(['MISSING_SETTING']);
+    expect(code('look(plate, material: cheese)')).toEqual(['BAD_WORD']);
+    expect(code('look(plate, color: "#12")')).toEqual(['BAD_WORD']);
+    expect(code('look(plate, color: red)\nlook(plate, color: blue)')).toEqual(['DUPLICATE_NAME']);
   });
 });

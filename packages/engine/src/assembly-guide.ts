@@ -21,6 +21,8 @@ export interface GuideInput {
   readonly byHand?: ReadonlyMap<string, V3>;
   /** Which colour each body has in the 3D view, by its place in the list of colours. Without it: in the order of the bodies. */
   readonly colours?: ReadonlyMap<string, number>;
+  /** The colours the program gives to parts. */
+  readonly painted?: ReadonlyMap<string, V3>;
 }
 
 type P2 = readonly [number, number];
@@ -241,7 +243,7 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
   const ids = fits.map((f) => f.body);
   // The colours of the app: in the order of the model, not of the assembly.
   const order = input.colours ?? new Map([...bodies.keys()].map((id, i) => [id, i]));
-  const colour = (id: string): V3 => PART_COLOURS[(order.get(id) ?? 0) % PART_COLOURS.length]!;
+  const colour = (id: string): V3 => input.painted?.get(id) ?? PART_COLOURS[(order.get(id) ?? 0) % PART_COLOURS.length]!;
   const lineOf = new Map(parts.flatMap((p, i) => p.bodies.map((b) => [b.id, { number: i + 1, name: p.name, count: b.count }] as const)));
   const mesh = (id: string): TessellatedBody => bodies.get(id)!;
   /** Where a part goes in: the places of a bought part, and for another the middle of where it and the part it goes on lie over each other. */

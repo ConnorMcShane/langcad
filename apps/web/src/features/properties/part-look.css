@@ -1,0 +1,37 @@
+.part-look {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.part-look-material {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.part-look-colours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.part-swatch {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border-strong, currentColor);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.part-swatch.is-none {
+  background: linear-gradient(to top right, transparent 46%, currentColor 46%, currentColor 54%, transparent 54%);
+}
+
+.part-swatch[aria-pressed='true'],
+.part-swatch:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 2px;
+}

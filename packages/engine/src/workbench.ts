@@ -7,6 +7,7 @@
 import type { JsonValue, ToolDef, ToolResultPart } from '@cad/ai';
 import { languageReference, languageSkill, parseProgram, PART_LIBRARY, partGroups, partsInGroup, searchParts, tidyProgram, type OwnPart } from '@cad/document';
 import type { Built } from './build';
+import { coloursOf } from './looks';
 import { renderPng, type RenderOptions, type ViewName } from './render';
 import { PRINT_TOPICS, printingRules } from './print-rules';
 import { recipeFor, RECIPES } from './recipes';
@@ -426,7 +427,7 @@ export class CadWorkbench {
 
   private async picture(built: Built, images: boolean, options: RenderOptions = {}): Promise<ToolResultPart[]> {
     if (!images || built.meshes.size === 0) return [];
-    const png = await renderPng([...built.meshes.values()], { ...options, names: built.report.bodies.filter((b) => b.visible).flatMap((b) => b.flat) });
+    const png = await renderPng([...built.meshes.values()], { ...options, colours: coloursOf(built), names: built.report.bodies.filter((b) => b.visible).flatMap((b) => b.flat) });
     return png ? [{ type: 'image', source: { kind: 'base64', mediaType: 'image/png', data: toBase64(png) } }] : [];
   }
 }
@@ -525,7 +526,7 @@ ${options.request === undefined ? '- When the part needs something that a recipe
 - Model only the part that was asked for, never the thing it holds.
 - When a size is missing, choose a sensible one, make it a param, and say so. Ask only when a wrong guess would make the part useless.
 - For a question that needs no change, answer it, with read_model when it is about the current part.
-- The app gives your last good program to the user as one change they can undo. End with a few plain sentences: what the part is, its main params, and what you could not confirm. Do not repeat the program.
+- End with a few plain sentences: what the part is, its main params, and what you could not confirm. Do not repeat the program.
 
 ${languageSkill({ brief: true })}${recipe ? `\n## One thing your part may need\n\n${recipe.shows} Take the sizes, places and names from the request, not from here.\n\n\`\`\`\n${recipe.program.trim()}\n\`\`\`\n` : ''}`;
 }

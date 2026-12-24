@@ -78,6 +78,16 @@ describe('welding the STL corners', () => {
 });
 
 describe('the model XML and the package', () => {
+  it('gives the parts with a colour a base material, and leaves the others as they are', () => {
+    const mesh = weldBinaryStl(binaryStl(boxTriangles([0, 0, 0], [1, 1, 1])));
+    const xml = modelXml({ application: 'App', title: 'T', parts: [{ name: 'Lid', mesh, color: '#ea7f2e' }, { name: 'Base', mesh }, { name: 'Cap', mesh, color: '#ea7f2e' }] });
+    expect(xml.match(/<basematerials id="4">\s*<base name="#EA7F2E" displaycolor="#EA7F2E"\/>\s*<\/basematerials>/)).not.toBeNull();
+    expect(xml.indexOf('<basematerials')).toBeLessThan(xml.indexOf('<object'));
+    expect(xml).toContain('name="Lid" type="model" pid="4" pindex="0">');
+    expect(xml).toContain('name="Base" type="model">');
+    expect(xml).toContain('name="Cap" type="model" pid="4" pindex="0">');
+  });
+
   const input = (): ThreeMfInput => ({
     application: 'Sketch Studio 3D',
     title: 'Two blocks',

@@ -562,3 +562,13 @@ The window reads the program that it would write before it is kept, so a belt th
 **Sources.** Each entry names the page or drawing of the maker. Without a source for its fixing, a part is left out.
 
 **How it is made.** A separate session adds parts in batches on a branch of its own. The main session checks a sample, runs the tests and merges.
+
+## ADR-036: colour and material of a part are a line of the program
+
+**Date:** 2026-12-24. **Status:** accepted.
+
+**Decision.** `look(lid, material: petg, color: orange)` says what a part is made of and its colour. It makes no step, as `explode` makes none, so it is not in the feature history: the app reads it from the text. The materials with their densities, and the names of the colours, are in `packages/document/src/data/materials.ts`. Any other colour is `"#rrggbb"`. A copy has the look of its original. A metal has a colour by itself, and a filament has none. Language 1.16.
+
+**Without it** nothing changes: each part has a colour from the list, so that parts can be told apart. In a program with looks, screws, nuts, washers and inserts have the colour of their metal.
+
+**Weight** is the volume times the usual density of the solid material. The report and the parts list say so for printed parts. A library part is only drawn from outside, so it is left out, and the number left out is said.

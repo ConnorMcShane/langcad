@@ -1,3 +1,8 @@
+import type { ReactNode } from 'react';
+import { MATERIALS } from '@cad/document';
+import type { SeenAs } from '@cad/engine/looks';
+import { weigh, weightText } from '@cad/engine/parts';
+import { PartLook } from './PartLook';
 import { useStore } from 'zustand';
 import { MODEL_UNIT } from '@cad/config';
 import { modelling } from '../../modelling/runtime';
@@ -9,7 +14,7 @@ import { useWorkspace } from '../../state/workspace-store';
 import { EmptyState } from '../../ui/EmptyState';
 import { bodyCatalog } from '../../viewport/body-catalog';
 import type { DisplayMesh, EdgeDescriptor, FaceDescriptor } from '../../viewport/display-mesh';
-import { boundsOf, triangleCount, topologyCounts } from '../../viewport/display-mesh';
+import { boundsOf, volumeOf, triangleCount, topologyCounts } from '../../viewport/display-mesh';
 import { runViewportCommand } from '../../viewport/viewport-registry';
 import type { Vec3 } from '../../viewport/camera-math';
 
@@ -212,6 +217,7 @@ function TopologyCard({ item }: { item: Exclude<SelectionItem, { kind: 'referenc
 }
 
 function BodyCard({ mesh, name }: { mesh: DisplayMesh; name: string }) {
+  const looks = useStore(modelling.store, (s) => s.looks);
   const counts = topologyCounts(mesh);
   const b = boundsOf(mesh);
   const size = b
@@ -227,10 +233,17 @@ function BodyCard({ mesh, name }: { mesh: DisplayMesh; name: string }) {
         ['Vertices', String(counts.vertices)],
         ['Triangles', triangleCount(mesh).toLocaleString('en-US')],
         ['Bounding box', `${size} ${MODEL_UNIT}`],
+        ...weightRow(mesh, looks),
       ]}
+      extra={<PartLook bodyId={mesh.bodyId} name={name} />}
       action={{ label: 'Fit view', run: () => runViewportCommand({ type: 'fit' }) }}
     />
   );
+}
+
+function weightRow(mesh: DisplayMesh, looks: ReadonlyMap<string, SeenAs>): [string, string][] {
+  const w = weigh(modelling.getState().document, looks, [{ id: mesh.bodyId, volume: volumeOf(mesh) }]).get(mesh.bodyId);
+  return w ? [['Weight', `${weightText(w.grams)}${MATERIALS[w.material]?.printed ? ' if solid' : ''}`]] : [];
 }
 
 /** The feature that made a face or an edge, by name. Falls back to the body when the key names no feature. */
@@ -321,10 +334,12 @@ function PropertyCard({
   subtitle,
   rows,
   action,
+  extra,
 }: {
   title: string;
   subtitle: string;
   rows: [string, string][];
+  extra?: ReactNode;
   action: { label: string; run: () => void };
 }) {
   return (
@@ -341,6 +356,7 @@ function PropertyCard({
           </div>
         ))}
       </dl>
+      {extra}
       <div className="property-actions">
         <button type="button" className="btn" onClick={action.run}>
           {action.label}

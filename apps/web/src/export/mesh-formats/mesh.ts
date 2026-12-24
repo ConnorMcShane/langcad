@@ -11,6 +11,8 @@ export interface MeshPart {
   readonly normals: Float32Array;
   /** Three vertex indices per triangle. */
   readonly indices: Uint32Array;
+  /** Its colour, as '#rrggbb'. */
+  readonly color?: string;
 }
 
 /** Raised when a mesh cannot be written as the file asks: no triangles, a bad index, or a mismatched normal count. */

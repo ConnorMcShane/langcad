@@ -8,7 +8,7 @@ Export writes your part to a file that another program can open. Choose **Export
 **Choose a format**
 
 - **STL, for 3D printing**: a surface made of triangles. Most slicers take it.
-- **3MF, for slicers and 3D printing software**: a newer format that carries units and the mesh.
+- **3MF, for slicers and 3D printing software**: a newer format that carries units, the mesh and the colours of the parts. Not every slicer reads the colours.
 - **GLB** and **OBJ**: for 3D viewers, games and rendering programs.
 - **STEP, for other CAD programs**: keeps the true curved surfaces, so another CAD program can edit them.
 

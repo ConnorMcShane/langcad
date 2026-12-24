@@ -2,6 +2,7 @@
 // compiler's check of names and missing settings, the hints in its errors, and the skill text a language model reads (skill.ts).
 // So what a model is told and what the compiler accepts cannot differ.
 
+import { COLOURS, MATERIALS } from '../data/materials';
 import { isoMetricHole } from '../data/iso-metric-holes';
 import { BALL_BEARINGS, INSERT_ROOM, METRIC_SETS, MOTORS, SCREW_LENGTHS, TAUGHT_BEARINGS, TAUGHT_MOTORS, THREADED_INSERTS } from '../data/standard-parts';
 
@@ -193,6 +194,7 @@ export const OPS: readonly OpSpec[] = [
   { name: 'show', group: 'other', doc: 'How a body is listed.', args: [a('body', 'body', 'the body', '!p'), a('name', '"text"', 'its name'), a('visible', 'true | false', 'false hides it')] },
   { name: 'expect', group: 'other', doc: 'What the finished part must measure. It makes no shape; the build says when the part differs.', args: [a('size', '(x, y, z)', 'the whole part: wide, deep, high'), a('hole', 'length', 'the diameter of a round hole'), a('at', '(x, y, z)', 'a place on the middle line of that hole, from the origin of the part')], example: 'expect(hole: 5.5 mm, at: (25, 0, 45))' },
   { name: 'explode', group: 'other', doc: 'Where the exploded view draws a part, instead of the place that is worked out. The model stays as it is.', args: [a('body', 'body', 'the part', '!p'), a('by', '(x, y, z)', 'how far from its assembled place', '!')], example: 'explode(lid, by: (0, 0, 40 mm))' },
+  { name: 'look', group: 'other', doc: `The material and the colour of a part, for the view, the files and the weight. Copies look the same. Materials: ${Object.keys(MATERIALS).join(', ')}. Colours: ${Object.keys(COLOURS).join(', ')}.`, args: [a('body', 'body', 'the part', '!p'), a('material', 'petg | steel | ...', 'what it is made of'), a('color', 'red | "#ea7f2e"', 'a name, or red, green and blue as "#rrggbb"')], example: 'look(lid, material: petg, color: orange)' },
   { name: 'rollback', group: 'other', doc: 'Steps after this line are not built.', args: [] },
   { name: 'variant', group: 'other', doc: 'A named set of other parameter values. In its block: name = value, or suppress(step).', args: [a('active', 'true', 'the one shown now')], example: 'small = variant {\n  width = 30 mm\n}' },
   { name: 'suppress', group: 'other', doc: 'In a variant: a step it leaves out.', args: [a('step', 'step', 'the step', '!p'), a('off', 'true | false', 'false builds a step the model leaves out')] },

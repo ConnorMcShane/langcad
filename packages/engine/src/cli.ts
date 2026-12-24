@@ -16,6 +16,7 @@ import { createHeadlessEngine } from './headless';
 import { assemblyGuide } from './assembly-guide';
 import { drawingsPage, drawPart } from './drawing';
 import { arranged, spread } from './exploded';
+import { coloursOf, looksOf, paintOf } from './looks';
 import { partHints } from './parts';
 import { printingPage } from './print-rules';
 import { movedMeshes } from './moving';
@@ -46,7 +47,7 @@ if (args.includes('--skill')) {
   if (out) {
     const section = /^([XYZ])=(-?[\d.]+)$/.exec(option('section') ?? '');
     const options: RenderOptions = { ...(option('views') ? { views: option('views')!.split(',') as ViewName[] } : {}), ...(section ? { section: { axis: section[1] as 'X', at: Number(section[2]) } } : {}) };
-    const png = await renderPng(args.includes('--explode') ? movedMeshes(built.meshes, spread(arranged(built.report.fit, built.mechanism.byHand), 1)) : [...built.meshes.values()], options);
+    const png = await renderPng(args.includes('--explode') ? movedMeshes(built.meshes, spread(arranged(built.report.fit, built.mechanism.byHand), 1)) : [...built.meshes.values()], { ...options, colours: coloursOf(built) });
     if (png) writeFileSync(out, png);
     console.log(png ? `\nPicture: ${out}` : '\nNothing to draw.');
   }
@@ -56,7 +57,7 @@ if (args.includes('--skill')) {
     if (report.fit.length < 2 || !result) console.log('\nNo guide: it needs a program that builds, with two parts or more.');
     else {
       const shown = new Set(report.fit.map((s) => s.body));
-      writeFileSync(guide, await assemblyGuide({ title: compiled.document.name, bodies: new Map([...meshes].filter(([id]) => shown.has(id))), names: new Map(report.bodies.map((b) => [b.id, b.name])), hints: partHints(compiled.document, mechanism, result.paramValues), parts: report.parts, drives: mechanism.drives, ...(mechanism.byHand ? { byHand: mechanism.byHand } : {}) }));
+      writeFileSync(guide, await assemblyGuide({ title: compiled.document.name, bodies: new Map([...meshes].filter(([id]) => shown.has(id))), names: new Map(report.bodies.map((b) => [b.id, b.name])), hints: partHints(compiled.document, mechanism, result.paramValues), parts: report.parts, drives: mechanism.drives, painted: paintOf(looksOf(compiled)), ...(mechanism.byHand ? { byHand: mechanism.byHand } : {}) }));
       console.log(`\nGuide: ${guide}`);
     }
   }

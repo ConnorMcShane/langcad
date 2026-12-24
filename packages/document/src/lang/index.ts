@@ -6,6 +6,7 @@ export { jointLines, printJoint, withJoint, withoutJoint, type JointKind, type J
 export { BELT_WIDE, drawnWheels, gearLines, withGears, type DrawnWheel, type GearChoice, type GearKind } from './gear-lines';
 export { nameRepeats, type Renamed } from './repeats';
 export type { Joint, JointAxis } from './joints';
+export { withLook, type Look } from './look';
 export { withExploded, withoutExploded } from './exploded';
 export { beltLength, beltsOf, GT2, type Belt } from './belts';
 export { tidyProgram, type Tidied } from './tidy';
@@ -16,4 +17,4 @@ export { languageReference, languageSkill } from './skill';
  * The version of the CAD language: its steps, their settings and what they mean. Raise the last number for an addition, the first for a
  * change that gives an existing program another shape. Benchmark runs record it.
  */
-export const LANGUAGE_VERSION = '1.15';
+export const LANGUAGE_VERSION = '1.16';

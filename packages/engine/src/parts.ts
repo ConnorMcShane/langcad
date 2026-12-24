@@ -1,7 +1,8 @@
 // What an assembly is made of: the parts to make and the parts to buy, and what is known of each before its shape is looked at.
 
-import { beltsOf, evaluateSource, isoMetricHole, MOTORS, shopName, THREADED_INSERTS, writesBody, type ModelDocument, type RegenResult } from '@cad/document';
+import { beltsOf, evaluateSource, gramsOf, isoMetricHole, MOTORS, shopName, THREADED_INSERTS, writesBody, type ModelDocument, type RegenResult } from '@cad/document';
 import { dirOf, nearestWay, type PartHint } from './exploded';
+import { FASTENERS, type SeenAs } from './looks';
 import type { Mechanism } from './moving';
 import type { V3 } from './solid';
 
@@ -10,6 +11,9 @@ export interface PartLine {
   readonly count: number;
   readonly name: string;
   readonly get: 'make' | 'buy';
+  /** What it is made of, and what all of them weigh in grams, printed parts as if solid. Only when it is known. */
+  readonly material?: string;
+  readonly grams?: number;
   /** The bodies it counts, and how many each one holds. */
   readonly bodies: readonly { readonly id: string; readonly count: number }[];
 }
@@ -127,3 +131,31 @@ export function partsList(doc: ModelDocument, bodies: readonly { readonly id: st
   }
   return buy.size === 0 && [...make.values()].reduce((n, p) => n + p.count, 0) < 2 ? [] : [...make.values(), ...buy.values()];
 }
+
+/**
+ * What each body weighs, in grams, from its volume and its material. A part to make needs a look(...) with a material; a screw, a nut and
+ * a washer are steel and an insert is brass. A part from the library is only drawn from outside, so its weight is not known.
+ */
+export function weigh(doc: ModelDocument, looks: ReadonlyMap<string, SeenAs>, bodies: readonly { readonly id: string; readonly volume?: number }[]): Map<string, { readonly grams: number; readonly material: string }> {
+  const bought = new Map(doc.features.flatMap((f) => (f.kind === 'standardPart' ? [[f.id, f.part] as const] : [])));
+  const belts = beltsOf(doc);
+  return new Map(bodies.flatMap((b) => {
+    const part = bought.get(b.id);
+    const material = part !== undefined ? FASTENERS[part] : belts.has(b.id) ? undefined : looks.get(b.id)?.material;
+    const grams = material === undefined || b.volume === undefined ? undefined : gramsOf(b.volume, material);
+    return grams === undefined ? [] : [[b.id, { grams, material: material! }] as const];
+  }));
+}
+
+/** The parts list with the weights that are known. */
+export function withWeights(parts: readonly PartLine[], weights: ReadonlyMap<string, { readonly grams: number; readonly material: string }>): PartLine[] {
+  return parts.map((p) => {
+    const all = p.bodies.map((b) => weights.get(b.id));
+    if (all.some((w) => w === undefined)) return p;
+    const [first] = all;
+    return { ...p, grams: all.reduce((n, w) => n + w!.grams, 0), ...(all.every((w) => w!.material === first!.material) ? { material: first!.material } : {}) };
+  });
+}
+
+/** A weight as people read it. */
+export const weightText = (grams: number): string => (grams >= 1000 ? `${Number((grams / 1000).toPrecision(3))} kg` : grams < 1 ? 'less than 1 g' : `${Number(grams.toPrecision(3))} g`);

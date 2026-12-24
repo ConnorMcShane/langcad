@@ -71,7 +71,7 @@ function installDebugHook(viewport: SceneViewport): () => void {
       Object.fromEntries(
         Object.entries(bodyCatalog.getState().bodies).map(([id, m]) => [
           id,
-          { bounds: boundsOf(m), volume: volumeOf(m), faceKeys: m.faces.map((f) => f.key ?? null) },
+          { bounds: boundsOf(m), volume: volumeOf(m), color: modelling.getState().looks.get(id)?.color ?? null, faceKeys: m.faces.map((f) => f.key ?? null) },
         ]),
       ),
   };
@@ -122,6 +122,8 @@ export function ViewportPane() {
   // Rebuilding until the run's bodies are on screen: the view tessellates them after the run has reported.
   const rebuilding = useStore(modelling.store, (s) => partIsRebuilding(s, hasBodies));
   const partMode = useWorkspace((s) => s.mode.kind === 'part');
+  const looks = useStore(modelling.store, (s) => s.looks);
+  useEffect(() => viewport?.setPartColours(new Map([...looks].flatMap(([id, l]) => (l.color ? [[id, l.color] as const] : [])))), [viewport, looks]);
 
   useEffect(() => {
     const host = hostRef.current;

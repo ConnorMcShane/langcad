@@ -5,10 +5,11 @@
 import { withoutPlay } from './no-play';
 import { layParts } from './way-up';
 import { insertHoles } from './inserts';
-import { beltsOf, describePart, isoMetricHole, MOTORS, PART_LIBRARY, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
+import { beltsOf, describePart, isoMetricHole, MOTORS, MATERIALS, PART_LIBRARY, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
 
 import { meantOverlaps, takeApart, type FitStep } from './exploded';
-import { partHints, partsList, type PartLine } from './parts';
+import { looksOf } from './looks';
+import { partHints, partsList, weigh, weightText, withWeights, type PartLine } from './parts';
 import { onShafts, shaftLine, slipping, type OnShaft } from './shaft';
 import { Solid } from './solid';
 import { slidesOff } from './stays-on';
@@ -50,6 +51,8 @@ export interface BuildReport {
   readonly expected: { readonly met: number; readonly of: number };
   /** How the parts move and what they run into. Absent when the program has one body, or is not finished. */
   readonly motion?: MotionReport;
+  /** What the shown bodies weigh whose material is known (grams, printed parts as if solid), and how many are left out. Only when a part to make has a material. */
+  readonly weight?: { readonly grams: number; readonly without: number };
   /** What to make and what to buy. Empty when nothing is bought and there is one body. */
   readonly parts: readonly PartLine[];
   /** The order to put the parts together, and the way each one comes out. Empty for one body. */
@@ -660,7 +663,10 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   missed.push(...slipping(compiled, shafts), ...(result ? noWayIn(compiled, result, fit, meshes, motion?.overlaps ?? []) : []));
   if (ok) missed.push(...withoutPlay(compiled, made, solids));
   if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, { ...motion, overlaps: motion.overlaps.filter((o) => !meant.melted(o.a, o.b)) }));
-  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], parts: result ? partsList(doc, bodies, result.paramValues) : [], fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
+  const visible = bodies.filter((b) => b.visible);
+  const weights = weigh(doc, looksOf(compiled), visible);
+  const weight = ok && made.some((b) => weights.has(b.id)) ? { grams: [...weights.values()].reduce((k, w) => k + w.grams, 0), without: visible.length - weights.size } : undefined;
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts: result ? withWeights(partsList(doc, bodies, result.paramValues), weight ? weights : new Map()) : [], fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */
@@ -707,7 +713,8 @@ export function formatReport(source: string, r: BuildReport): string {
     if (r.places.length > MAX_FACES) out.push(`- and ${r.places.length - MAX_FACES} more`);
   }
   if (r.ok && r.expected.of > 0) out.push('', `EXPECTED: ${r.expected.met} of ${r.expected.of} are as the program expects.`);
-  if (r.parts.length > 0) out.push('', 'PARTS LIST', ...r.parts.map((p) => `- ${p.get}: ${p.count} x ${p.name}`));
+  if (r.parts.length > 0) out.push('', 'PARTS LIST', ...r.parts.map((p) => `- ${p.get}: ${p.count} x ${p.name}${p.grams === undefined ? '' : ` (${p.material ? `${MATERIALS[p.material]!.label}, ` : ''}${weightText(p.grams)})`}`));
+  if (r.weight) out.push('', `WEIGHT: ${weightText(r.weight.grams)}, with printed parts as if solid${r.weight.without > 0 ? `. ${r.weight.without} of the bodies ${r.weight.without === 1 ? 'is' : 'are'} not counted: no material is given, or it is a library part` : ''}.`);
   if (r.fit.length > 1) {
     out.push('', 'PUTTING IT TOGETHER (in this order)');
     r.fit.forEach((s, i) => out.push(`${i + 1}. ${s.body}${i === 0 ? '' : s.stuck ? `: CHECK: it cannot slide into its place, see NO_WAY_IN` : `: goes in towards ${s.dir ? towards(s.dir.map((x) => -x)) : s.out!.startsWith('-') ? s.out!.slice(1) : `-${s.out}`}${s.last ? `, then ${n(Math.hypot(...s.last), 1)} mm towards ${towards(s.last)} into its place` : ''}, at ${s.on}`}`));

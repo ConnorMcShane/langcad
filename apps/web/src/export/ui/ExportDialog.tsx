@@ -127,7 +127,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
       const projectName = modelling.getState().document.name;
       const hiddenNow = workspaceStore.getState().hiddenBodies;
       setPhase({ kind: 'exporting', stage: `Writing the ${FORMAT_LABEL[format]} file…` });
-      const file = await exportPart({ model: built, projectName, hiddenBodies: hiddenNow }, choice, { signal: controller.signal, allowLastGood });
+      const file = await exportPart({ model: built, projectName, hiddenBodies: hiddenNow, colours: new Map([...modelling.getState().looks].flatMap(([id, l]) => (l.color ? [[id, l.color] as const] : []))) }, choice, { signal: controller.signal, allowLastGood });
       if (controller.signal.aborted) return;
       downloadFile(file);
       setPhase({ kind: 'done', file });

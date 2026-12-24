@@ -4,6 +4,7 @@
 //
 // It is deterministic, runs nothing from the text, and always goes on after an error, so one pass reports every problem.
 
+import { COLOURS, MATERIALS } from '../data/materials';
 import { wrapUnknownKind } from '../schema/migrate';
 import { ANGLE, DIMENSIONLESS, ExpressionError, LENGTH, dimEquals, evaluateSource, formatDimension, parameterNameRefusal, referencedNames, type Dimension, type Value as Num } from '../expr';
 import { frameOnFace } from '../regen/face-plane';
@@ -49,6 +50,8 @@ export interface Compiled {
   readonly joints: readonly Joint[];
   /** Where the exploded view draws a body, from its own place (mm), when the program says it (explode). */
   readonly exploded: ReadonlyMap<Id, { readonly by: readonly [number, number, number]; readonly span: SourceSpan }>;
+  /** The material and the colour of a body, when the program says it (look). The colour is '#rrggbb'. */
+  readonly looks: ReadonlyMap<Id, { readonly material?: string; readonly color?: string; readonly span: SourceSpan }>;
   /** Statements that make no step: they only name a face, an edge or a body for later use. */
   readonly names: readonly Statement[];
   /** Per sketch, the points and circles whose place is a guess, with where it stands in the text. A `raw` sketch is not listed. */
@@ -152,6 +155,7 @@ export class Compiler {
   readonly exploded = new Map<Id, { readonly by: readonly [number, number, number]; readonly span: SourceSpan }>();
   /** Names whose step has an error. A step that uses one is left out silently: one mistake gives one error. */
   private readonly broken = new Set<string>();
+  readonly looks = new Map<Id, { readonly material?: string; readonly color?: string; readonly span: SourceSpan }>();
   private readonly shown = new Map<Id, { name?: string; visible?: boolean }>();
   private readonly configurations: Configuration[] = [{ id: 'default', name: 'Default', parameterOverrides: {}, suppressionOverrides: {} }];
   private active = 'default';
@@ -1130,6 +1134,16 @@ export class Compiler {
         this.names.push(st);
         return;
       }
+      case 'look': {
+        const body = this.body(b.need('body'));
+        const [material, color] = [b.get('material'), b.get('color')];
+        if (!material && !color) this.fail('MISSING_SETTING', 'look needs material: or color:', st.span, 'Such as look(lid, material: petg, color: orange).');
+        if (this.looks.has(body)) this.fail('DUPLICATE_NAME', `the look of '${body}' is given twice`, st.span, 'Keep one of the two lines.');
+        const hex = color?.t === 'str' && /^#[0-9a-f]{6}$/i.test(color.value) ? color.value.toLowerCase() : undefined;
+        this.looks.set(body, { ...(material ? { material: this.word(material, Object.keys(MATERIALS)) } : {}), ...(color ? { color: hex ?? COLOURS[this.word(color, [...Object.keys(COLOURS), '"#rrggbb"'])]! } : {}), span: st.span });
+        this.names.push(st);
+        return;
+      }
       case 'rollback':
         this.rollback = this.features.at(-1)?.id ?? null;
         return;
@@ -1706,6 +1720,6 @@ export function compileProgram(source: string, options: CompileOptions = {}): Co
   const c = new Compiler();
   c.run(source, program);
   const diagnostics = [...c.diags].sort((x, y) => x.span.start - y.span.start);
-  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, expected: c.expected, joints: c.joints, exploded: c.exploded, guesses: c.guesses };
+  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, expected: c.expected, joints: c.joints, exploded: c.exploded, looks: c.looks, guesses: c.guesses };
 }
 

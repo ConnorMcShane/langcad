@@ -113,7 +113,18 @@ describe('GLB', () => {
     expect(signedVolume(file.parts[1]!.positions, file.parts[1]!.indices) / 1e-6).toBeCloseTo(1, 6);
   });
 
-  it('writes no part colours: the app keeps none per part', () => {
+  it('a part with a colour has a material of that colour, in linear light', () => {
+    const bytes = writeGlb([{ ...cube(), color: '#ff8000' }, cube('Plain')], { generator: 'app' });
+    const length = new DataView(bytes.buffer).getUint32(12, true);
+    const json = JSON.parse(new TextDecoder().decode(bytes.slice(20, 20 + length)));
+    expect(json.materials).toHaveLength(1);
+    const [r, g, b] = json.materials[0].pbrMetallicRoughness.baseColorFactor;
+    expect([r, b]).toEqual([1, 0]);
+    expect(g).toBeCloseTo(0.216, 3);
+    expect(json.meshes.map((m: { primitives: { material?: number }[] }) => m.primitives[0]!.material)).toEqual([0, undefined]);
+  });
+
+  it('writes no material for a part without a colour', () => {
     const bytes = writeGlb([cube()], { generator: 'app' });
     const text = new TextDecoder().decode(bytes);
     expect(text).not.toContain('"materials"');

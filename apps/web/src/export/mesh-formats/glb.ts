@@ -1,6 +1,7 @@
 // GLB (binary glTF 2.0) writer and reader (P7-05). glTF fixes its unit at metres and its up axis at +Y, so the writer converts
-// the model's millimetres (Z up) to metres (Y up). Each body is one node and one mesh, named after the body. The app keeps no
-// colour per part, so no material is written. The reader reads the file back as a consumer would, in the file's own frame.
+// the model's millimetres (Z up) to metres (Y up). Each body is one node and one mesh, named after the body. A part with
+// a colour gets a material of that colour. The reader reads the file back as a consumer would, in the file's own frame.
+import { rgbOf } from '@cad/document';
 import { checkMesh, MeshFormatError, toGltfFrame, toGltfNormals, type MeshPart } from './mesh';
 
 const GLB_MAGIC = 0x46546c67; // "glTF"
@@ -27,11 +28,15 @@ interface GltfJson {
   scene: number;
   scenes: { nodes: number[] }[];
   nodes: { name: string; mesh: number }[];
-  meshes: { name: string; primitives: { attributes: { POSITION: number; NORMAL: number }; indices: number; mode: number }[] }[];
+  meshes: { name: string; primitives: { attributes: { POSITION: number; NORMAL: number }; indices: number; mode: number; material?: number }[] }[];
+  materials?: { pbrMetallicRoughness: { baseColorFactor: number[]; metallicFactor: number; roughnessFactor: number } }[];
   accessors: GltfAccessor[];
   bufferViews: { buffer: number; byteOffset: number; byteLength: number; target: number }[];
   buffers: { byteLength: number }[];
 }
+
+/** A colour of a screen (0 to 255) as glTF wants it: linear, 0 to 1. */
+const linear = (x: number): number => (x / 255 <= 0.04045 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4);
 
 /** Writes the parts as one GLB file: metres, Y up, one named node and mesh per part. */
 export function writeGlb(parts: readonly MeshPart[], options: { generator: string }): Uint8Array {
@@ -59,6 +64,7 @@ export function writeGlb(parts: readonly MeshPart[], options: { generator: strin
 
   const nodes: GltfJson['nodes'] = [];
   const meshes: GltfJson['meshes'] = [];
+  const colours = [...new Set(parts.flatMap((p) => (p.color ? [p.color] : [])))];
   parts.forEach((part, i) => {
     const positions = toGltfFrame(part.positions);
     const normals = toGltfNormals(part.normals);
@@ -79,7 +85,7 @@ export function writeGlb(parts: readonly MeshPart[], options: { generator: strin
     const indexAccessor = accessors.length - 1;
     meshes.push({
       name: part.name,
-      primitives: [{ attributes: { POSITION: positionAccessor, NORMAL: normalAccessor }, indices: indexAccessor, mode: MODE_TRIANGLES }],
+      primitives: [{ attributes: { POSITION: positionAccessor, NORMAL: normalAccessor }, indices: indexAccessor, mode: MODE_TRIANGLES, ...(part.color ? { material: colours.indexOf(part.color) } : {}) }],
     });
     nodes.push({ name: part.name, mesh: i });
   });
@@ -90,6 +96,7 @@ export function writeGlb(parts: readonly MeshPart[], options: { generator: strin
     scenes: [{ nodes: parts.map((_, i) => i) }],
     nodes,
     meshes,
+    ...(colours.length > 0 ? { materials: colours.map((c) => ({ pbrMetallicRoughness: { baseColorFactor: [...rgbOf(c).map(linear), 1], metallicFactor: 0, roughnessFactor: 0.7 } })) } : {}),
     accessors,
     bufferViews: views,
     buffers: [{ byteLength: binLength }],

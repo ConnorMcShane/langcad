@@ -54,12 +54,13 @@ export { ANGLE, DIMENSIONLESS, LENGTH, OTHER_UNIT_KINDS, UNITS, unitProblemText,
 
 export { detectProfiles, curvesFromSolved, regionKey, type ProfileAnalysis, type DetectedRegion, type ProfileIssue } from './sketch/profiles';
 export { textContours } from './sketch/text-outline';
-export { buildGraph, writesBody, findCycles, topologicalOrder, directDependents, featureReferences, type Graph, type GraphIssue } from './graph/graph';
+export { buildGraph, createsBody, writesBody, findCycles, topologicalOrder, directDependents, featureReferences, type Graph, type GraphIssue } from './graph/graph';
 export { resolveRef, trackShape, topoRefTo, DEFAULT_RESOLVE_OPTIONS, type ResolveResult, type ResolveOptions, type TrackedShape } from './provenance/provenance';
 export { displayKeysOf, BodyRevisions, type BodyDisplayKeys } from './display/keys';
 export { emptyDocument, blockWithHolePart, setSampleParameter, SAMPLE_PARAMETERS } from './samples/block-part';
 
 export * from './lang';
+export { COLOURS, gramsOf, MATERIALS, rgbOf, type Material } from './data/materials';
 
 export type * from './contracts/kernel';
 export { describeItem, relate, type RawMeasure, type Readout, type Relation, type Unit as MeasureUnit } from './measure/measure';

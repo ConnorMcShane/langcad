@@ -14,7 +14,7 @@ A model can hold several parts that fit and move. Ask the assistant for one, suc
 **Seeing how it is made**
 
 - **Take apart** draws the parts away from each other, each the way it comes out. Drag a part then to put it somewhere else: it goes along one direction at a time, and takes along what sits on it. The place is saved with the model and used in the guide. **Automatic** forgets the places you gave.
-- **Parts** lists what to make and what to buy.
+- **Parts** lists what to make and what to buy, with the weights that are known.
 - **Guide** shows how to put it together, one picture for each step.
 - **Drawing**, on the part bar, gives a sheet with sizes and angles for each part.
 
@@ -25,6 +25,11 @@ A model can hold several parts that fit and move. Ask the assistant for one, suc
 - Then right-click the part in the list of parts and choose **Save to library**. Say how it sits, and click the face that it sits with. The app finds the opening and the screw holes, and you can change the opening.
 - You find it under **Insert**, From the library, in every project in this browser, and the assistant finds it too. A project keeps its own copy of the shape, also in the file that you download. The library itself stays in this browser.
 
+**Colour, material and weight**
+
+- Right-click a part in the list of parts and choose **Colour and material**, or select it and open **Properties**. The colour is used in the view, in the guide and in 3MF and GLB files. Copies of a part look the same.
+- With a material, the app works out the weight. A printed part is counted as solid, so with infill it is lighter. Parts from the library are not counted.
+
 **Fits**
 
 In the program, `tight`, `sliding` and `loose` are gaps for parts that go into each other: 0.1, 0.3 and 0.5 mm. A hole for a 6 mm rod that must turn is `6 mm + sliding`. Print a small test piece first: printers differ.
@@ -32,4 +37,4 @@ In the program, `tight`, `sliding` and `loose` are gaps for parts that go into e
 **Limits**
 
 - One joint is checked for collisions at a time.
-- The app does not know weight, friction or strength.
+- The app does not know friction or strength.
