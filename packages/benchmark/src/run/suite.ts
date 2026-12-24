@@ -14,12 +14,9 @@ import { Recorder } from './recorder';
 import { LIMITS, PauseRun, type ModelRunner, type TaskOutcome } from './runner';
 import { drawing, folder, REFERENCES, save, taskHash, versions } from './store';
 
-/**
- * What every model is told. It is the short guide, which also fits in the memory of a local model. With `request`, the one recipe that
- * the request asks for is in it, as in the app with a local model. Without it, the model may look recipes up.
- */
-export function systemPrompt(request?: string): string {
-  return `You are the assistant in ${PRODUCT_NAME}, a parametric CAD app.\n\n${designInstructions({ brief: true, ...(request === undefined ? {} : { request }) })}`;
+/** What every model is told, as in the app: the guide, and the one recipe that the request asks for. */
+export function systemPrompt(request = ''): string {
+  return `You are the assistant in ${PRODUCT_NAME}, a parametric CAD app.\n\n${designInstructions({ request })}`;
 }
 
 const SHEET: RenderOptions = { views: ['iso', 'front', 'top', 'right'] };
@@ -61,7 +58,7 @@ export interface SuiteOptions {
 export async function runSuite(o: SuiteOptions): Promise<{ readonly run: Run; readonly paused: string | null }> {
   const { runner, engine } = o;
   const evaluator = new Evaluator(engine);
-  const system = runner.recipeInGuide ? systemPrompt('') : systemPrompt();
+  const system = systemPrompt();
   const startedAt = o.resume?.startedAt ?? new Date().toISOString();
   const id = o.resume?.id ?? `${startedAt.slice(0, 19).replace(/[:T]/g, '-')}-${runner.info.key}`;
   const now = versions(system);
@@ -112,7 +109,7 @@ export async function runSuite(o: SuiteOptions): Promise<{ readonly run: Run; re
     const signal = AbortSignal.any([o.signal, AbortSignal.timeout(LIMITS.minutes * 60_000)]);
     let outcome: TaskOutcome;
     try {
-      outcome = await runner.run({ system: runner.recipeInGuide ? systemPrompt(task.prompt) : system, prompt: task.prompt, image: task.drawing ? { mediaType: 'image/png', data: drawing(task.drawing).toString('base64') } : null, bench, recorder, signal });
+      outcome = await runner.run({ system: systemPrompt(task.prompt), prompt: task.prompt, image: task.drawing ? { mediaType: 'image/png', data: drawing(task.drawing).toString('base64') } : null, bench, recorder, signal });
     } catch (e) {
       if (!(e instanceof PauseRun)) throw e;
       paused = e.message;

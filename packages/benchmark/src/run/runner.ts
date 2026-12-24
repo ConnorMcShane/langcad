@@ -27,8 +27,6 @@ export interface TaskOutcome {
 }
 
 export interface ModelRunner {
-  /** The recipe that fits the request is put in the guide, in place of the tool to look recipes up. As in the app with a local model. */
-  readonly recipeInGuide?: boolean;
   /** Known after `open`. */
   readonly info: ModelInfo;
   /** Every setting that can move a result. */

@@ -23,10 +23,10 @@ const ABOUT = `You are the assistant in ${PRODUCT_NAME}, a parametric CAD app th
 /** For a model that cannot use tools. It can talk about CAD, and must not claim that it changed anything. */
 export const SYSTEM_PROMPT = `${ABOUT} You can discuss CAD, design, dimensions and modelling plans, and read the text and images the user sends. This model cannot use the app's tools, so you cannot see or change the open model. Say so when the user asks for that, and suggest another model in the model list. Keep answers short, and say when you are not sure.`;
 
-/** For a model with tools: the design guide with the CAD language (ADR-019). A local model has a small context, so it gets the short one,
- * with at most one recipe, chosen by what the user asked for. */
-export function designPrompt(provider: ProviderChoice, request = ''): string {
-  return `${ABOUT}\n\n${designInstructions(isCloud(provider) ? {} : { brief: true, request })}`;
+/** For a model with tools: the design guide with the CAD language (ADR-019), the same for every model, and at most one recipe, chosen by
+ * what the user asked for. */
+export function designPrompt(request = ''): string {
+  return `${ABOUT}\n\n${designInstructions({ request })}`;
 }
 
 export const TURN_OPTIONS = { maxOutputTokens: 1024, thinking: 'off' } as const;

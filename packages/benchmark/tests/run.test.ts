@@ -57,7 +57,7 @@ describe('the tool server', () => {
     const ask = async (method: string, params?: unknown): Promise<{ result?: Record<string, unknown>; error?: unknown }> => (await (await fetch(url, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json()) as { result?: Record<string, unknown>; error?: unknown };
     try {
       expect((await ask('initialize', { protocolVersion: '2025-06-18' })).result).toMatchObject({ protocolVersion: '2025-06-18' });
-      expect(((await ask('tools/list')).result!.tools as { name: string }[]).map((t) => t.name)).toEqual(CadWorkbench.tools().map((t) => t.name));
+      expect(((await ask('tools/list')).result!.tools as { name: string }[]).map((t) => t.name)).toEqual(CadWorkbench.tools({ recipes: false }).map((t) => t.name));
       expect((await ask('tools/call', { name: 'write_model', arguments: { program: GOOD } })).result).toMatchObject({ isError: true });
       const b = bench();
       server.use(b, false, () => undefined);

@@ -94,7 +94,7 @@ export class ClaudeCodeRunner implements ModelRunner {
       '--model', this.o.model, '--effort', this.o.effort,
       '--system-prompt-file', system,
       '--tools', '', '--strict-mcp-config', '--mcp-config', servers,
-      '--allowedTools', CadWorkbench.tools().map((t) => `mcp__cad__${t.name}`).join(','), '--permission-mode', 'dontAsk',
+      '--allowedTools', CadWorkbench.tools({ recipes: false }).map((t) => `mcp__cad__${t.name}`).join(','), '--permission-mode', 'dontAsk',
       '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence',
       '--max-turns', String(LIMITS.rounds),
     ];

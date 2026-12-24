@@ -60,7 +60,7 @@ export class ToolServer {
       case 'ping':
         return { result: {} };
       case 'tools/list':
-        return { result: { tools: CadWorkbench.tools().map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })) } };
+        return { result: { tools: CadWorkbench.tools({ recipes: false }).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })) } };
       case 'tools/call': {
         // One at a time: every build changes the same draft.
         const work = this.queue.then(async () => {

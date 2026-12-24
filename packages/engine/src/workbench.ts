@@ -33,6 +33,8 @@ export const MAX_BUILDS = 14;
 /** The same errors this many times in a row: the model is stuck, and another try costs more than it brings. */
 const STUCK_AFTER = 4;
 const MAX_PICTURES = 5;
+/** Look-ups between two builds. The guide lists the whole language, so a part needs only a few details. */
+const MAX_LOOKUPS = 8;
 
 const VIEW_NAMES: readonly ViewName[] = ['iso', 'back', 'below', 'front', 'right', 'left', 'top', 'bottom'];
 
@@ -69,8 +71,8 @@ const TOOLS: readonly ToolDef[] = [
   },
   {
     name: 'language_reference',
-    description: 'Every step, shape and setting of the CAD language, in full. Name one, such as loft, to read only that.',
-    inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: [], additionalProperties: false },
+    description: 'The details of steps and shapes of the CAD language: what each setting does. Name the ones you need in one call, such as "loft, sweep".',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: false },
   },
   {
     name: 'recipe',
@@ -105,6 +107,8 @@ export class CadWorkbench {
   private readonly findings = new Map<string, string>();
   /** The pictures asked for since the last build. */
   private readonly pictures = new Set<string>();
+  /** What was looked up since the last build. */
+  private readonly lookedUp = new Set<string>();
   private repeats = 0;
   private unready: { source: string; failed: string[] } | null = null;
   private misses = 0;
@@ -262,17 +266,32 @@ export class CadWorkbench {
         return picture.length > 0 ? { ok: true, content: picture } : refuse('There is no body to draw.');
       }
       case 'language_reference': {
-        const one = field(input, 'name');
-        return { ok: true, content: [text(languageReference(typeof one === 'string' && one !== '' ? { only: one } : {}))] };
+        const asked = field(input, 'name');
+        const names = typeof asked === 'string' ? [...new Set(asked.split(/[\s,]+/).filter((n) => n !== ''))] : [];
+        if (names.length === 0) return this.lookUp(['?'], () => 'Name the steps or shapes you want to read about, such as "loft, sweep". The guide lists them all.');
+        return this.lookUp(names, (fresh) => fresh.map((only) => languageReference({ only })).join('\n\n'));
       }
       case 'recipe': {
         const r = RECIPES.find((x) => x.name === field(input, 'name'));
         if (!r) return refuse(`There is no such recipe. Recipes: ${RECIPES.map((x) => x.name).join(', ')}.`);
-        return { ok: true, content: [text(`${r.shows}\n\n${r.program}\n\nThis shows the way. Take the sizes, places and names from the request, not from here.`)] };
+        return this.lookUp([`recipe ${r.name}`], () => `${r.shows}\n\n${r.program}\n\nThis shows the way. Take the sizes, places and names from the request, not from here.`);
       }
       default:
         return refuse(`There is no tool '${name}'. Tools: ${TOOLS.map((t) => t.name).join(', ')}.`);
     }
+  }
+
+  /** To read the same again, or to read on and on, brings the part no further. */
+  private lookUp(names: readonly string[], read: (fresh: readonly string[]) => string): ToolAnswer {
+    const fresh = names.filter((n) => !this.lookedUp.has(n)).slice(0, MAX_LOOKUPS - this.lookedUp.size);
+    if (fresh.length > 0) {
+      for (const n of fresh) this.lookedUp.add(n);
+      return { ok: true, content: [text(read(fresh))] };
+    }
+    this.misses++;
+    if (this.misses >= STUCK_AFTER) this.stop = 'it kept looking things up and did not go on with the part';
+    const why = names.every((n) => this.lookedUp.has(n)) ? 'You have read this already. It is above.' : 'You have looked up enough for now.';
+    return refuse(`${why} ${this.source.trim() === '' ? 'Write the part now with write_model' : 'Go on with the part, with write_model or edit_model'}. If a setting is wrong, the build says what to write.`);
   }
 
   /** Edits that change nothing, again and again, are a dead end too. */
@@ -301,6 +320,7 @@ export class CadWorkbench {
     this.builds++;
     this.misses = 0;
     this.pictures.clear();
+    this.lookedUp.clear();
     const names = renamed.map((r) => `The name '${r.from}' was given twice, so that step is now called ${r.to}. ${r.param ? `'${r.from}' is the param` : `The body is still '${r.from}'`}. `).join('') + (says.length > 0 ? `Put right in your program before the build: ${says.join('; ')}.\n` : '');
     this.source = source;
     this.changed = true;
@@ -437,10 +457,10 @@ function unfence(program: string): string {
 }
 
 /**
- * What a model is told before it designs. `brief` is for a small context: the guide with a short list of the language, and the one
- * recipe that the request for a new part asks for.
+ * What a model is told before it designs. It is the same for every model: a short guide, with the details in language_reference. With
+ * `request`, the one recipe that the request asks for is in it. Without, the model may look recipes up.
  */
-export function designInstructions(options: { readonly brief?: boolean; readonly request?: string } = {}): string {
+export function designInstructions(options: { readonly request?: string } = {}): string {
   const recipe = options.request === undefined ? undefined : recipeFor(options.request);
   return `You design and change parametric CAD parts for the user, by writing programs in the CAD language below. Use the tools: write_model for a new part, read_model and then edit_model for an existing one. Every write is built and measured at once.
 
@@ -452,7 +472,7 @@ ${options.request === undefined ? '- When the part needs something that a recipe
 - For a question that needs no change, answer it, with read_model when it is about the current part.
 - The app gives your last good program to the user as one change they can undo. End with a few plain sentences: what the part is, its main params, and what you could not confirm. Do not repeat the program.
 
-${languageSkill(options)}${recipe ? `\n## One thing your part may need\n\n${recipe.shows} Take the sizes, places and names from the request, not from here.\n\n\`\`\`\n${recipe.program.trim()}\n\`\`\`\n` : ''}`;
+${languageSkill({ brief: true })}${recipe ? `\n## One thing your part may need\n\n${recipe.shows} Take the sizes, places and names from the request, not from here.\n\n\`\`\`\n${recipe.program.trim()}\n\`\`\`\n` : ''}`;
 }
 
 /** The first line of a build, and its first error: enough to know what was tried. */
@@ -479,9 +499,12 @@ export function trimTask<M extends { readonly role: string; readonly content: re
   const results = messages.flatMap((m, i) => (i >= from && m.role === 'tool' ? [i] : []));
   const full = new Set(results.slice(-keep));
   // The newest version of the program always stays, also after pictures and look-ups.
-  const holdsProgram = (m: M | undefined): boolean => (m?.content as { type: string; name?: string }[] | undefined)?.some((p) => p.type === 'tool_call' && ['read_model', 'write_model', 'edit_model'].includes(p.name ?? '')) ?? false;
+  const holds = (m: M | undefined, tools: readonly string[]): boolean => (m?.content as { type: string; name?: string }[] | undefined)?.some((p) => p.type === 'tool_call' && tools.includes(p.name ?? '')) ?? false;
+  const holdsProgram = (m: M | undefined): boolean => holds(m, ['read_model', 'write_model', 'edit_model']);
   const program = results.filter((i) => holdsProgram(messages[i - 1])).at(-1);
   if (program !== undefined) full.add(program);
+  // What was looked up is needed until it is used. Cut short, a model would look it up again and again.
+  for (const i of results) if (i > (program ?? -1) && holds(messages[i - 1], ['language_reference', 'recipe'])) full.add(i);
   const newest = results.at(-1);
   const first = Math.min(...full);
   // What came before the first build that stays: its programs, and the words around them.

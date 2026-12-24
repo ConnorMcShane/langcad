@@ -10,23 +10,19 @@ describe('system prompt', () => {
   });
 
   it('gives a model with tools the language and the rule to build before it claims', () => {
-    for (const provider of ['llamacpp', 'anthropic', 'openai'] as const) {
-      const prompt = designPrompt(provider);
-      expect(prompt).toMatch(/Never say a part is made or changed unless the last build had no errors/);
-      expect(prompt).toMatch(/extrude\(/);
-      expect(prompt).toMatch(/write_model/);
-      expect(prompt.length).toBeLessThan(32_000); // the server refuses a longer one
-    }
+    const prompt = designPrompt();
+    expect(prompt).toMatch(/Never say a part is made or changed unless the last build had no errors/);
+    expect(prompt).toMatch(/extrude\(/);
+    expect(prompt).toMatch(/write_model/);
   });
 
-  it('gives a local model the recipe its request asks for, and no other', () => {
-    expect(designPrompt('llamacpp', 'a gear with 20 teeth')).toMatch(/A spur gear with involute teeth/);
-    expect(designPrompt('llamacpp', 'a box of 20 mm')).toBe(designPrompt('llamacpp'));
-    expect(designPrompt('llamacpp')).not.toMatch(/recipe/);
-    expect(designPrompt('anthropic', 'a gear with 20 teeth')).toMatch(/read that recipe first/);
+  it('gives the recipe its request asks for, and no other', () => {
+    expect(designPrompt('a gear with 20 teeth')).toMatch(/A spur gear with involute teeth/);
+    expect(designPrompt('a box of 20 mm')).toBe(designPrompt());
+    expect(designPrompt()).not.toMatch(/recipe/);
   });
 
-  it('keeps the guide short for a local model, whose context is small', () => {
-    expect(designPrompt('llamacpp').length).toBeLessThan(designPrompt('anthropic').length / 2);
+  it('is short, also with a recipe: a local model has a small context, and the server refuses more than 32000', () => {
+    expect(designPrompt('a gear with 20 teeth').length).toBeLessThan(18_000);
   });
 });

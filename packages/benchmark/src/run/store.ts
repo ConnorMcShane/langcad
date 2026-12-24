@@ -35,7 +35,7 @@ export function versions(system: string): Versions {
   return {
     benchmark: BENCHMARK_VERSION,
     language: LANGUAGE_VERSION,
-    guide: hash(system, JSON.stringify(CadWorkbench.tools())),
+    guide: hash(system, JSON.stringify(CadWorkbench.tools({ recipes: false }))),
     app: (JSON.parse(readFileSync(join(ROOT, 'apps/web/package.json'), 'utf8')) as { version: string }).version,
     commit: git('rev-parse', '--short', 'HEAD'),
     // Only what can change a result counts. The pages that show results do not.

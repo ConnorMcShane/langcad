@@ -277,7 +277,35 @@ describe('the workbench of a language model', () => {
     const bench = open();
     expect(textOf(await bench.run('language_reference', { name: 'loft' }, false))).toMatch(/^.*loft/);
     expect(textOf(await bench.run('language_reference', { name: 'lofty' }, false))).toMatch(/has no 'lofty'/);
-    expect(designInstructions({ brief: true }).length).toBeLessThan(designInstructions().length / 2);
+    expect(designInstructions().length).toBeLessThan(languageSkill().length / 1.8);
+  });
+
+  it('a model that keeps looking things up is told to go on, and stopped when it does not', async () => {
+    const bench = open();
+    expect(textOf(await bench.run('language_reference', { name: 'loft, sweep' }, false))).toMatch(/loft[\s\S]*sweep/);
+    const again = await bench.run('language_reference', { name: 'loft' }, false);
+    expect(again.ok).toBe(false);
+    expect(textOf(again)).toContain('It is above');
+    expect(bench.sameMistakes).toBeGreaterThan(0);
+    for (const name of ['rect', 'circle', 'slot', 'path', 'hole', 'shell', 'rib', 'draft', 'mirror']) await bench.run('language_reference', { name }, false);
+    expect(bench.stopped).toMatch(/kept looking things up/);
+    // After a build it may read again: the earlier answers are cut short by then.
+    const other = open();
+    await other.run('language_reference', { name: 'loft' }, false);
+    await other.run('write_model', { program: 'x = nothing()' }, false);
+    expect((await other.run('language_reference', { name: 'loft' }, false)).ok).toBe(true);
+  });
+
+  it('what was looked up stays whole until the next build', () => {
+    const step = (name: string, t: string) => [
+      { role: 'assistant', content: [{ type: 'tool_call', callId: t, name, input: {} }] },
+      { role: 'tool', content: [{ type: 'tool_result', callId: t, content: [{ type: 'text', text: t.repeat(500) }] }] },
+    ];
+    const task = [{ role: 'user', content: [] }, ...step('language_reference', 'aa'), ...step('recipe', 'bb'), ...step('language_reference', 'cc')];
+    for (const t of ['aa', 'bb', 'cc']) expect(JSON.stringify(trimTask(task, 1, 1))).toContain(t.repeat(500));
+    const later = JSON.stringify(trimTask([...task, ...step('write_model', 'dd')], 1, 1));
+    expect(later).toContain('dd'.repeat(500));
+    expect(later).not.toContain('aa'.repeat(500));
   });
 
   it('shortens a long task: one picture, and old programs are replaced by a note', () => {
