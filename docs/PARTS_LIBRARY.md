@@ -24,12 +24,13 @@ The library holds things people buy and design round (ADR-032). This page is its
 | 8 | Linear rails MGN7 to MGN15 with their carriages, aluminium profile 20 x 20, USB-C sockets for a panel, LED bulbs, coin cells, a D cell, a heat sink. The search is three times as quick | 19 for motion, 5 profiles, 2 sockets, 5 bulbs, 5 cells, 1 heat sink |
 | 9 | Brushless motors for drones, from the drawings of T-Motor; STM32 Nucleo-64 and Nucleo-32, two SparkFun boards, a Waveshare screen | 6 motors, 4 boards, 1 screen |
 | 10 | Metal hinges from 30 to 60 mm, aluminium profile 20 x 40 | 4 hinges, 5 profiles |
+| 11 | More for the synth, the console and lamps: 9 mm potentiometers, knobs with a skirt, thin keypads, the low Choc key switch, two 8 cm speakers, holders E14 of ready cord sets and their ring | 16 controls, 2 speakers, 3 for lamps |
 
 The words that a person gives their own part count as much as its name (batch 10): without that, bulbs in the library came before a person's own lamp holder. Run the tests of `apps/web/src/library` and `apps/web/src/modelling` with each batch as well: they search the same library.
 
 ## How many there are
 
-After batch 10: 384 parts. Motion 56, sensors 45, hardware 44, power 42, controls 41, boards 37, lights 23, motor drivers 23, add-on boards 19, sound 16, screens 15, cooling 14, connectors 9. Motors, ball bearings, screws, nuts, washers and inserts are counted apart: they have tables of their own.
+After batch 11: 405 parts. Controls 57, motion 56, sensors 45, hardware 44, power 42, boards 37, lights 26, motor drivers 23, add-on boards 19, sound 18, screens 15, cooling 14, connectors 9. Motors, ball bearings, screws, nuts, washers and inserts are counted apart: they have tables of their own.
 
 ## Next, in order
 
@@ -69,6 +70,8 @@ After batch 10: 384 parts. Motion 56, sensors 45, hardware 44, power 42, control
 | Keypads Adafruit 3844 and 3845 | only their outline is given, not how they are fixed |
 | NeoTrellis, NeoSlider, PyPortal (Adafruit) | the direction of the holes, or the place of the lever or the picture, is not clear from the drawing |
 | Lamp cord sets by name (IKEA SKAFTET, JÄLLBY, SUNNEBY, HAVSDJUP; AVSL) | their pages do not give both the hole that the shade needs and the size of the holder; a holder with a dimensioned drawing is in instead |
+| LED Lamp Kit 001 (Bambu Lab), a 5 V light made for printed lamps | wanted, but the pages that give its size (about 59.5 x 8.3 in a search result) refuse to be read: measure one, or read them in a browser |
+| Holder GU10, and the Vimar rings by themselves | no drawing with the hole and the fixing |
 | XLR socket with 3 pins (Neutrik NC3FD-L-1) | its drawing could not be opened; the one with 5 pins is in |
 | Enclosed speaker (Adafruit 4445), piezo disc in a case (1739), TDK PS1440 and PS1720 | holes, height or pins not clear from what was read |
 | Arcade button 100 mm, latching button 12 mm (Adafruit 1185, 1683) | no drawing seen that gives what matters |
