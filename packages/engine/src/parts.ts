@@ -39,6 +39,8 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
     if (f.kind !== 'standardPart') return [];
     // A motor goes in where there is a way in. A part on its shaft may have a flat, and the shaft is drawn round.
     if (f.part === 'motor') return [[f.id, { bite: MOTORS[f.size]?.shaft.flat ?? 0 }] as const];
+    // The flat of a control from the library is drawn.
+    if (f.part === 'part') return [[f.id, {}] as const];
     const h = f.part === 'screw' ? isoMetricHole(f.size) : undefined;
     const s = f.part === 'insert' ? THREADED_INSERTS[f.size] : undefined;
     const bite = h ? (h.nominal - h.tapDrill) / 2 : s ? (s.outside - s.hole) / 2 : undefined;

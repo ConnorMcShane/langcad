@@ -3,7 +3,7 @@
 // checks. No model decides here whether a part is valid.
 
 import { insertHoles } from './inserts';
-import { beltsOf, isoMetricHole, MOTORS, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
+import { beltsOf, describePart, isoMetricHole, MOTORS, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
 
 import { meantOverlaps, takeApart, type FitStep } from './exploded';
 import { partHints, partsList, type PartLine } from './parts';
@@ -569,6 +569,8 @@ function screwHint(compiled: Compiled, o: { readonly a: string; readonly b: stri
     if (both.length === 2) return `Its screw holes are ${m?.holes.deep === undefined ? 'open' : `${m.holes.deep} mm deep`}. Put the screws at its holes, and make them no longer than what they pass through plus that depth. ${motor.size}: ${m?.room ?? ''}.`;
     return `Leave room for the motor. ${motor.size}, from its shaft: ${m?.room ?? ''}.`;
   }
+  const part = both.find((x) => x.part === 'part');
+  if (part) return `Leave room for it, and cut what it needs. ${describePart(part.size)}`;
   const f = compiled.document.features.find((x) => x.kind === 'standardPart' && x.part === 'screw' && (x.id === o.a || x.id === o.b));
   const h = f?.kind === 'standardPart' ? isoMetricHole(f.size) : undefined;
   return h ? `A screw makes no hole. For ${h.designation} cut one of ${h.clearance.normal} mm that it passes through, or ${h.tapDrill} mm that its thread bites into, along its whole length, and room for its head.` : undefined;

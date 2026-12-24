@@ -120,13 +120,13 @@ function drawingTool(): PartTool {
 function insertTool(): PartTool {
   return {
     id: 'standardPart',
-    label: 'Insert a screw, nut, washer, bearing, brass insert or motor',
+    label: 'Insert a screw, nut, washer, bearing, brass insert, motor or electronics',
     text: 'Insert',
     icon: 'standardPart',
     group: 'assembly',
     testId: 'new-standard-part',
-    keywords: ['screw', 'bolt', 'nut', 'washer', 'bearing', 'brass insert', 'threaded insert', 'heat-set insert', 'fastener', 'hardware', 'standard part', 'bought', 'motor', 'servo', 'stepper', 'NEMA 17', 'SG90', 'M3', 'M4', 'M5', '608', 'assembly'],
-    help: 'Put a real screw, nut, washer, ball bearing or brass insert into the holes you click, or a motor on a face, with the holes it needs.',
+    keywords: ['screw', 'bolt', 'nut', 'washer', 'bearing', 'brass insert', 'threaded insert', 'heat-set insert', 'fastener', 'hardware', 'standard part', 'bought', 'motor', 'servo', 'stepper', 'NEMA 17', 'SG90', 'library', 'electronics', 'fader', 'slider', 'knob', 'potentiometer', 'encoder', 'button', 'key switch', 'LED', 'screen', 'touchscreen', 'Raspberry Pi', 'Arduino', 'Pico', 'M3', 'M4', 'M5', '608', 'assembly'],
+    help: 'Put a real screw, nut, washer, ball bearing or brass insert into the holes you click, or a motor, a control, a screen or a board on a face, with the holes or posts it needs.',
     disabled: (s) => s.locked || s.busy,
     run: () => openFeatureDialog({ mode: 'create', kind: 'standardPart' }, pickKindOf('standardPart')),
   };

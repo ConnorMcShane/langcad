@@ -2,6 +2,7 @@
 // diameter of the thread, which is what other parts have to leave room for.
 import type { ProfileCurve, V2, V3 } from '../../contracts/kernel';
 import { BALL_BEARINGS, METRIC_SETS, MOTORS, standardSizes, THREADED_INSERTS } from '../../data/standard-parts';
+import { PART_LIBRARY, type Lump } from '../../data/part-library';
 import { ANGLE, LENGTH } from '../../expr';
 import type { StandardPartFeature } from '../../schema/types';
 import { applyCreation, booleanStep, fail, positive, scalar, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
@@ -18,6 +19,9 @@ function hexagon(role: string, across: number, turn: number): ProfileCurve[] {
   return outline(role, Array.from({ length: 6 }, (_, k): V2 => [r * Math.cos(turn + (k * Math.PI) / 3), r * Math.sin(turn + (k * Math.PI) / 3)]));
 }
 
+/** A quarter round, without its last point on the axis: (along, away), both from 0 to 1. */
+const DOME: readonly V2[] = Array.from({ length: 6 }, (_, i): V2 => [Math.sin((i * Math.PI) / 12), Math.cos((i * Math.PI) / 12)]);
+
 export async function evalStandardPart(f: StandardPartFeature, ctx: EvalContext): Promise<Outcome> {
   const turn = f.turn ? scalar(f.turn, ANGLE, ctx.values) : 0;
   const normal = NORMAL[f.facing];
@@ -27,7 +31,8 @@ export async function evalStandardPart(f: StandardPartFeature, ctx: EvalContext)
   const bearing = f.part === 'bearing' ? BALL_BEARINGS[f.size] : undefined;
   const motor = f.part === 'motor' ? MOTORS[f.size] : undefined;
   const insert = f.part === 'insert' ? THREADED_INSERTS[f.size] : undefined;
-  if (f.part === 'motor' ? !motor : f.part === 'bearing' ? !bearing : f.part === 'insert' ? !insert : !set) throw fail('BAD_SIZE', `there is no ${f.part} '${f.size}' here. There are: ${standardSizes(f.part).join(', ')}.`);
+  const bought = f.part === 'part' ? PART_LIBRARY[f.size] : undefined;
+  if (f.part === 'part' ? !bought : f.part === 'motor' ? !motor : f.part === 'bearing' ? !bearing : f.part === 'insert' ? !insert : !set) throw fail('BAD_SIZE', `there is no ${f.part} '${f.size}' here. There are: ${standardSizes(f.part).join(', ')}.`);
   const length = f.length ? positive(f.length, LENGTH, ctx.values, 'length') : (motor?.length ?? 0);
   if (motor?.length !== undefined && length < 10) throw fail('BAD_SIZE', `a ${motor.label} is at least 10 mm long`);
 
@@ -38,29 +43,35 @@ export async function evalStandardPart(f: StandardPartFeature, ctx: EvalContext)
       solidOf(f.id, await ctx.kernel({ op: 'revolve', frame: { origin, xDir: normal, normal: xDir }, region: { outer: outline(role, points), holes: [] }, axisOrigin: origin, axisDir: normal, angle: 2 * Math.PI }, []), []);
     const six = async (role: string, across: number, from: number, to: number): Promise<Solid> =>
       solidOf(f.id, await ctx.kernel({ op: 'extrude', frame: { origin, xDir, normal }, region: { outer: hexagon(role, across, turn), holes: [] }, from, to }, []), []);
-    if (motor) {
+    if (motor || bought) {
       const yDir: V3 = [normal[1] * xDir[2] - normal[2] * xDir[1], normal[2] * xDir[0] - normal[0] * xDir[2], normal[0] * xDir[1] - normal[1] * xDir[0]];
       const [c, s] = [Math.cos(turn), Math.sin(turn)];
       const turned = ([x, y]: V2): V2 => [x * c - y * s, x * s + y * c];
       const block = async (role: string, points: readonly V2[], from: number, to: number): Promise<Solid> =>
         solidOf(f.id, await ctx.kernel({ op: 'extrude', frame: { origin, xDir, normal }, region: { outer: outline(role, points.map(turned)), holes: [] }, from, to }, []), []);
-      const cylinder = async (role: string, across: number, at: V2, from: number, to: number): Promise<Solid> => {
+      const cylinder = async (role: string, across: number, at: V2, from: number, to: number, dome = false): Promise<Solid> => {
         const [u, v] = turned(at);
         const o = origin.map((x, k) => x + u * xDir[k]! + v * yDir[k]!) as unknown as V3;
-        return solidOf(f.id, await ctx.kernel({ op: 'revolve', frame: { origin: o, xDir: normal, normal: xDir }, region: { outer: outline(role, [[from, 0], [from, across / 2], [to, across / 2], [to, 0]]), holes: [] }, axisOrigin: o, axisDir: normal, angle: 2 * Math.PI }, []), []);
+        return solidOf(f.id, await ctx.kernel({ op: 'revolve', frame: { origin: o, xDir: normal, normal: xDir }, region: { outer: outline(role, [[from, 0], [from, across / 2], ...(dome ? DOME.map(([u, v]): V2 => [to - (across / 2) * (1 - u), (across / 2) * v]) : [[to, across / 2] as const]), [to, 0]]), holes: [] }, axisOrigin: o, axisDir: normal, angle: 2 * Math.PI }, []), []);
       };
       let body: Solid | undefined;
       const add = async (x: Solid): Promise<void> => { body = body ? await booleanStep(ctx, f.id, 'fuse', body, x) : x; };
-      for (const [i, p] of motor.solids.entries()) {
-        const from = p.from === 'back' ? -length : p.from;
+      const lumps: readonly Lump[] = bought?.solids ?? motor!.solids.map((p) => ({ ...p, from: p.from === 'back' ? -length : p.from }));
+      for (const [i, p] of lumps.entries()) {
         const [x, y] = p.at ?? [0, 0];
-        if ('round' in p) await add(await cylinder(`part${i}_`, p.round, [x, y], from, p.to));
+        if ('round' in p) await add(await cylinder(`part${i}_`, p.round, [x, y], p.from, p.to, p.dome));
         else {
           const [a, b, k] = [p.box[0] / 2, p.box[1] / 2, p.corner ?? 0];
           const corners: V2[] = k > 0 ? [[a, b - k], [a - k, b], [k - a, b], [-a, b - k], [-a, k - b], [k - a, -b], [a - k, -b], [a, k - b]] : [[a, b], [-a, b], [-a, -b], [a, -b]];
-          await add(await block(`part${i}_`, corners.map(([u, v]): V2 => [u + x, v + y]), from, p.to));
+          await add(await block(`part${i}_`, corners.map(([u, v]): V2 => [u + x, v + y]), p.from, p.to));
         }
       }
+      for (const [i, c] of (bought?.cuts ?? []).entries()) {
+        const [x, y] = c.at;
+        const [a, b] = 'box' in c ? [c.box[0] / 2, c.box[1] / 2] : [0, 0];
+        body = await booleanStep(ctx, f.id, 'cut', body!, 'round' in c ? await cylinder(`hole${i}_`, c.round, c.at, c.from, c.to) : await block(`cut${i}_`, [[x + a, y + b], [x - a, y + b], [x - a, y - b], [x + a, y - b]], c.from, c.to));
+      }
+      if (!motor) return body!;
       await add(await cylinder('shaft', motor.shaft.across, [0, 0], -1, motor.shaft.high));
       // A hole without a depth goes through the flange, which is thinner than this on every motor here.
       for (const [i, at] of motor.holes.at.entries()) body = await booleanStep(ctx, f.id, 'cut', body!, await cylinder(`hole${i}_`, motor.holes.across, at, -(motor.holes.deep ?? 6), 6));

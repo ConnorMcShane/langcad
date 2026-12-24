@@ -5,7 +5,7 @@
 // A draft never touches the open model. The caller takes the last good draft when the model has finished.
 
 import type { JsonValue, ToolDef, ToolResultPart } from '@cad/ai';
-import { languageReference, languageSkill, parseProgram, tidyProgram } from '@cad/document';
+import { languageReference, languageSkill, parseProgram, searchParts, tidyProgram } from '@cad/document';
 import type { Built } from './build';
 import { renderPng, type RenderOptions, type ViewName } from './render';
 import { recipeFor, RECIPES } from './recipes';
@@ -75,6 +75,11 @@ const TOOLS: readonly ToolDef[] = [
     inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: false },
   },
   {
+    name: 'find_part',
+    description: 'Searches the library of bought parts: motors, controls, lights, boards, screens. Gives the names to write in the program, the sizes, and what to cut for each. Such as "fader, raspberry pi 5". Look here before you draw a bought part or design round it.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'one or more parts, with commas between them; "all" lists the library' } }, required: ['name'], additionalProperties: false },
+  },
+  {
     name: 'recipe',
     description: `A short, tested program that shows how one thing is made. Read the one that is close to your part before you write it.\n${RECIPES.map((r) => `${r.name}: ${r.shows}`).join('\n')}`,
     inputSchema: { type: 'object', properties: { name: { type: 'string', enum: RECIPES.map((r) => r.name) } }, required: ['name'], additionalProperties: false },
@@ -92,6 +97,14 @@ const code = (source: string): string => source.replace(/"[^"\n]*"|#[^\n]*|\s+/g
 const text = (t: string): ToolResultPart => ({ type: 'text', text: t });
 const refuse = (t: string): ToolAnswer => ({ ok: false, content: [text(t)] });
 const field = (input: JsonValue, name: string): JsonValue | undefined => (typeof input === 'object' && input !== null && !Array.isArray(input) ? input[name] : undefined);
+
+/** What the library has for a few words. The nearest are told in full, the others by name. */
+function foundParts(asked: string): string {
+  const found = asked === 'all' ? [] : searchParts(asked);
+  if (found.length > 0) return [`${asked}:`, ...found.slice(0, 3).map((p) => `- ${p.call}: ${p.about}`), ...(found.length > 3 ? [`Also: ${found.slice(3).map((p) => p.call).join(', ')}`] : [])].join('\n');
+  const all = searchParts('').map((p) => `- ${p.call}: ${p.label}`).join('\n');
+  return asked === 'all' ? `The library:\n${all}` : `The library has nothing for '${asked}'. Draw it as a plain body, with the sizes the person gave, and say in the answer which sizes to check. The library:\n${all}`;
+}
 
 export class CadWorkbench {
   private source: string;
@@ -270,6 +283,11 @@ export class CadWorkbench {
         const names = typeof asked === 'string' ? [...new Set(asked.split(/[\s,]+/).filter((n) => n !== ''))] : [];
         if (names.length === 0) return this.lookUp(['?'], () => 'Name the steps or shapes you want to read about, such as "loft, sweep". The guide lists them all.');
         return this.lookUp(names, (fresh) => fresh.map((only) => languageReference({ only })).join('\n\n'));
+      }
+      case 'find_part': {
+        const asked = field(input, 'name');
+        const names = typeof asked === 'string' ? [...new Set(asked.toLowerCase().split(/[,;\n]+/).map((x) => x.trim()).filter((x) => x !== ''))] : [];
+        return this.lookUp((names.length === 0 ? ['all'] : names).map((x) => `part ${x}`), (fresh) => fresh.map((x) => foundParts(x.slice(5))).join('\n\n'));
       }
       case 'recipe': {
         const r = RECIPES.find((x) => x.name === field(input, 'name'));

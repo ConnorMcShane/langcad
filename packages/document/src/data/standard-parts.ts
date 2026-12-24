@@ -18,8 +18,11 @@
 // all three sizes of one insert.
 // Confirm the values against the purchased standard before a safety-critical use.
 
+import { PART_LIBRARY } from './part-library';
+
 export type ScrewHead = 'socket' | 'hex' | 'countersunk';
-export type StandardPartKind = 'screw' | 'nut' | 'washer' | 'bearing' | 'motor' | 'insert';
+/** `part` is anything from the library (part-library.ts). */
+export type StandardPartKind = 'screw' | 'nut' | 'washer' | 'bearing' | 'motor' | 'insert' | 'part';
 
 export interface MetricSet {
   /** Thread diameter. */
@@ -169,7 +172,7 @@ export function motorNamed(size: string): string | undefined {
 
 /** The sizes there are of a kind of part. */
 export function standardSizes(part: StandardPartKind): readonly string[] {
-  return Object.keys(part === 'bearing' ? BALL_BEARINGS : part === 'motor' ? MOTORS : part === 'insert' ? THREADED_INSERTS : METRIC_SETS);
+  return Object.keys(part === 'part' ? PART_LIBRARY : part === 'bearing' ? BALL_BEARINGS : part === 'motor' ? MOTORS : part === 'insert' ? THREADED_INSERTS : METRIC_SETS);
 }
 
 const STANDARD = { socket: 'ISO 4762', hex: 'ISO 4017', countersunk: 'ISO 10642' } as const;
@@ -180,6 +183,7 @@ export function shopName(part: StandardPartKind, size: string, head: ScrewHead =
   if (part === 'screw') return `${size} x ${length === undefined ? '?' : Number(length.toFixed(2))} ${HEAD[head]} screw, ${STANDARD[head]}`;
   if (part === 'nut') return `${size} nut, ISO 4032`;
   if (part === 'washer') return `${size} washer, ISO 7089`;
+  if (part === 'part') return PART_LIBRARY[size]?.label ?? size;
   if (part === 'motor') {
     const m = MOTORS[size];
     return m ? `${m.label}${m.length === undefined ? '' : `, ${Number((length ?? m.length).toFixed(2))} mm long`}` : size;
@@ -190,4 +194,9 @@ export function shopName(part: StandardPartKind, size: string, head: ScrewHead =
   }
   const b = BALL_BEARINGS[size];
   return `${size} ball bearing${b ? `, ${b.bore} x ${b.outside} x ${b.width} mm` : ''}`;
+}
+
+/** The shaft of a bought part, for a wheel or a knob: of a motor, or of a control from the library. */
+export function shaftOf(f: { readonly part: StandardPartKind; readonly size: string }): Motor['shaft'] | undefined {
+  return f.part === 'motor' ? MOTORS[f.size]?.shaft : f.part === 'part' ? PART_LIBRARY[f.size]?.shaft : undefined;
 }

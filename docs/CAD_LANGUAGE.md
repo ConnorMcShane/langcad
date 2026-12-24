@@ -5,10 +5,9 @@ You design solid parts by writing a program, built from top to bottom. The build
 ## Rules
 
 - One step per line: `name = step(value, setting: value)`. Later steps use the name, and a name is used once. Lines inside brackets may wrap.
-- Give steps and shapes names that say what they are: `mounting_holes`, not `s4`.
+- Name things for what they are: `mounting_holes`, not `s4`.
 - Lengths are millimetres, angles are degrees. `12`, `12 mm` and `width / 2 - 3 mm` are all lengths. Do not add a bare number to a length: `width - 3 mm`, not `width - 3`.
 - Put every size that matters in a `param` at the top, and write other sizes from them.
-- `#` starts a comment.
 - No loops or functions: use ring, grid and the pattern steps.
 
 ## Planes and directions
@@ -73,12 +72,11 @@ A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: 
 ```
 bolts = screw("M5", length: 20 mm, at: [(-15, 0, 12), (15, 0, 12)])
 bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)
-wheel_bearing = bearing("608", at: (0, 0, 3))
 lid_inserts = insert("M3", at: (0, 0, 15))
 drive = motor("NEMA17", at: (0, 0, 0))  # at: where its shaft comes out
 ```
 
-They make no holes: cut the hole, and a `polygon` pocket for a nut, `sliding` wider. A screw is as long as all it passes through, plus its nut. To screw into printed plastic, use a brass `insert`. Sizes are in the references.
+They make no holes: cut the hole, and a `polygon` pocket for a nut, `sliding` wider. A screw is as long as all it passes through, plus its nut. To screw into printed plastic, use a brass `insert`. Sizes are in the references, other parts in `find_part`.
 
 ## Holes
 
@@ -608,6 +606,12 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - length: length. of the body, for NEMA17 (default 38 mm) and NEMA23 (56 mm)
   - turn: angle. turns it about its shaft
   - Example: `drive = motor("NEMA17", at: (0, 0, 0))`
+**part** A bought part from the library: controls, lights, boards, screens. Look its name and its sizes up with find_part first. It makes no holes.
+  - size (no name needed) "raspberry-pi-5", required. its name in the library
+  - at: (x, y, z) or a list, required. where it sits: a control or a screen on the back of its panel, a board with the middle of its underside
+  - facing: -Z. the way it looks: X, -X, Y, -Y, Z or -Z (default Z)
+  - turn: angle. turns it about that direction
+  - Example: `volume = part("potentiometer-16mm", at: (0, 0, 27))`
 
 ### Joints between bodies
 

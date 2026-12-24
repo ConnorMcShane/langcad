@@ -111,6 +111,46 @@ for (const [size, holes] of [['NEMA17', 5], ['28BYJ-48', 3], ['SG90', 3]] as con
   });
 }
 
+for (const [words, id, bodies] of [['60 mm fader', 'fader-60mm', 'cut'], ['raspberry', 'raspberry-pi-pico', 'join']] as const) {
+  test(`${id} is found in the library and goes on the face that is clicked`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = await open(page);
+    await page.getByTestId('program-toggle').click();
+    await text(page).fill(WALL.replace('6 mm', '3 mm'));
+    await text(page).press('ControlOrMeta+Enter');
+    await expect.poll(async () => (await bodyVolumes(page)).length, { timeout: 20_000 }).toBe(1);
+    await waitIdle(page);
+    await page.getByTestId('program-toggle').click();
+    await page.getByTestId('new-standard-part').click();
+    await page.getByTestId('field-insert-part').selectOption('part');
+    await page.getByTestId('field-insert-search').fill(words);
+    // A list with several lines in view, not one squashed line.
+    expect((await page.getByTestId('field-insert-library').boundingBox())!.height).toBeGreaterThan(120);
+    await page.getByTestId('field-insert-library').selectOption(id);
+    await expect(page.getByTestId('library-note')).toContainText('Where its sizes come from');
+    await settleCamera(page);
+    const spot: [number, number, number] = [20, -15, 3];
+    await expect.poll(() => page.evaluate((p) => {
+      const hook = (window as unknown as { __sketchStudio: { project(p: number[]): { x: number; y: number }; pickCanvas(x: number, y: number): { kind: string } | null } }).__sketchStudio;
+      const c = hook.project(p);
+      return hook.pickCanvas(c.x, c.y)?.kind;
+    }, spot)).toBe('face');
+    await clickWorld(page, spot);
+    await expect(page.getByTestId('motor-note')).toBeVisible();
+    await page.getByTestId('dialog-ok').click();
+    await expect(page.getByTestId('feature-dialog')).toHaveCount(0, { timeout: 30_000 });
+    await waitIdle(page);
+    expect(await bodyVolumes(page)).toHaveLength(2);
+    await page.getByTestId('program-toggle').click();
+    const program = await text(page).inputValue();
+    expect(program).toContain(`part("${id}"`);
+    expect(program).toContain(`${bodies}: plate`);
+    await page.getByTestId('undo-button').click();
+    await expect(text(page)).toHaveValue(WALL.replace('6 mm', '3 mm'));
+    expect(errors).toEqual([]);
+  });
+}
+
 test('a lid is screwed into a brass insert, with the hole, the insert and the bolt made by hand', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = await open(page);

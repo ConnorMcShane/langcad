@@ -9,6 +9,7 @@ const LABELS: Record<string, string> = {
   edit_model: 'Changed the part',
   view_model: 'Looked at the part',
   language_reference: 'Looked up the language',
+  find_part: 'Looked in the parts library',
   recipe: 'Looked up a recipe',
 };
 
@@ -21,7 +22,7 @@ export function stepResult(answer: ToolAnswer, call?: Pick<DesignCall, 'name' | 
   const image = answer.content.find((p) => p.type === 'image');
   const errors = /NOT BUILT: (\d+ errors?)/.exec(text)?.[1];
   const input = call?.input as { name?: unknown } | null | undefined;
-  const lookedUp = typeof input?.name === 'string' && ['language_reference', 'recipe'].includes(call?.name ?? '') ? input.name.slice(0, 60) : undefined;
+  const lookedUp = typeof input?.name === 'string' && ['language_reference', 'find_part', 'recipe'].includes(call?.name ?? '') ? input.name.slice(0, 60) : undefined;
   const detail = answer.ok ? lookedUp : errors ? `${errors} to correct` : text.split('\n')[0]?.slice(0, 140);
   return {
     state: answer.ok ? 'ok' : 'problem',

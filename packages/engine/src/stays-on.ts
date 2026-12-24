@@ -1,6 +1,6 @@
 // Whether a part that turns on a pin stays on it. A wheel on a plain stub turns in every check, and falls off when the thing is lifted.
 
-import { MOTORS, type Compiled, type Diag } from '@cad/document';
+import { shaftOf, type Compiled, type Diag } from '@cad/document';
 import { canLeave, type PartHint, type Way } from './exploded';
 import type { Mechanism } from './moving';
 import type { BodyFacts3D } from './report';
@@ -26,7 +26,7 @@ function together(m: Mechanism, body: string, not: string): Set<string> {
 }
 
 export function slidesOff(compiled: Compiled, m: Mechanism, bodies: readonly BodyFacts3D[], solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<string, PartHint>): Diag[] {
-  const motors = new Set(compiled.document.features.flatMap((f) => (f.kind === 'standardPart' && f.part === 'motor' && MOTORS[f.size] ? [f.id] : [])));
+  const motors = new Set(compiled.document.features.flatMap((f) => (f.kind === 'standardPart' && shaftOf(f) ? [f.id] : [])));
   /** The parts that slide off, by the part they are on. */
   const loose = new Map<string, { readonly body: string; readonly ways: readonly Way[] }[]>();
   for (const j of m.joints) {

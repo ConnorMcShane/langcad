@@ -10,7 +10,7 @@ export const FACINGS = ['X', '-X', 'Y', '-Y', 'Z', '-Z'] as const;
 export const standardPartKind: KindSpec<StandardPartFeature> = {
   label: 'Standard part',
   problems: (f) => {
-    const part = enumProblem(f.part, ['screw', 'nut', 'washer', 'bearing', 'motor', 'insert'], 'The part');
+    const part = enumProblem(f.part, ['screw', 'nut', 'washer', 'bearing', 'motor', 'insert', 'part'], 'The part');
     if (part) return [part];
     return compact([
       enumProblem(f.size, standardSizes(f.part), 'The size'),

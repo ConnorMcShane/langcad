@@ -1,9 +1,9 @@
 // The fields of the Insert dialog: what to insert, its size, and the holes it goes into, which are clicked in the view.
 
-import { useEffect } from 'react';
-import { ANGLE, BALL_BEARINGS, LENGTH, METRIC_SETS, MOTORS, standardSizes, THREADED_INSERTS, type ModelDocument, type ScrewHead } from '@cad/document';
+import { useEffect, useState } from 'react';
+import { ANGLE, BALL_BEARINGS, LENGTH, METRIC_SETS, MOTORS, PART_LIBRARY, searchParts, standardSizes, THREADED_INSERTS, type ModelDocument, type ScrewHead } from '@cad/document';
 import type { envFromValues, FieldErrors } from '../../modelling/feature-forms';
-import { INSERT_PARTS, fitNote, insertName, insertUnder, motorChoice, oneEach, proposed, type InsertPart, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
+import { INSERT_PARTS, fitNote, insertName, insertUnder, motorChoice, oneEach, proposed, sitsOnFace, type InsertPart, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
 import { motorNote, wallAxes, wallThickness } from '../../modelling/motor-forms';
 import { FieldShell, ScalarField } from './fields';
 
@@ -27,6 +27,7 @@ export function StandardPartFields({ draft, update, errors, doc, env, seats, wal
   const under = first && draft.part === 'screw' ? insertUnder(doc, env, first) : undefined;
   const next = proposed(draft, holes, under);
   const motor = draft.part === 'motor';
+  const onFace = sitsOnFace(draft.part);
   // The size and the length follow the holes until the user chooses them.
   useEffect(() => {
     if (next.size !== draft.size || next.length !== draft.length) update({ size: next.size, length: next.length });
@@ -51,19 +52,20 @@ export function StandardPartFields({ draft, update, errors, doc, env, seats, wal
               const part = e.target.value as InsertPart;
               const fits = standardSizes(part).includes(draft.size);
               // A name that the user typed stays.
-              const named = draft.name === insertName(doc, draft.part) ? { name: insertName(doc, part) } : {};
-              update({ part, ...named, autoSize: true, autoLength: true, ...(fits ? {} : { size: standardSizes(part)[0]! }), ...(part === 'screw' ? { length: '10 mm' } : part === 'motor' ? { length: '' } : {}) });
+              const size = fits ? draft.size : standardSizes(part)[0]!;
+              const named = draft.name === insertName(doc, draft.part, draft.size) ? { name: insertName(doc, part, size) } : {};
+              update({ part, ...named, size, autoSize: true, autoLength: true, ...(part === 'screw' ? { length: '10 mm' } : part === 'motor' ? { length: '' } : {}) });
             }}
           >
             {INSERT_PARTS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </FieldShell>
       )}
-      <FieldShell id="insert-size" label="Size" error={errors.size}>
+      {draft.part === 'part' ? <LibraryList draft={draft} update={update} errors={errors} doc={doc} /> : <FieldShell id="insert-size" label="Size" error={errors.size}>
         <select id="insert-size" className="dialog-input" value={draft.size} data-testid="field-insert-size" onChange={(e) => update({ size: e.target.value, autoSize: false, ...(motor ? { length: '' } : {}) })}>
           {standardSizes(draft.part).map((s) => <option key={s} value={s}>{sizeText(s)}</option>)}
         </select>
-      </FieldShell>
+      </FieldShell>}
       {draft.part === 'screw' ? (
         <>
           <FieldShell id="insert-head" label="Head">
@@ -77,7 +79,7 @@ export function StandardPartFields({ draft, update, errors, doc, env, seats, wal
         </>
       ) : null}
 
-      {motor ? <MotorFields {...{ draft, update, errors, env, wall, editing }} /> : (
+      {onFace ? <MotorFields {...{ draft, update, errors, env, wall, editing }} /> : (
         <fieldset className="dialog-fieldset">
           <legend>Holes <span className="muted" data-testid="insert-count">({holes.length} picked)</span></legend>
           {holes.length === 0 ? (
@@ -106,12 +108,14 @@ export function StandardPartFields({ draft, update, errors, doc, env, seats, wal
 
 function MotorFields({ draft, update, errors, env, wall, editing }: Pick<Props, 'draft' | 'update' | 'errors' | 'env' | 'wall' | 'editing'>) {
   const { choice } = motorChoice(draft, { env });
+  const sits = draft.part === 'part' ? PART_LIBRARY[draft.size]?.sits : undefined;
+  const board = sits === 'on';
   const thickness = wall ? wallThickness(choice, wall, wall.mesh) : undefined;
   const [a, b] = wall ? wallAxes(wall).map((k) => 'XYZ'[k]) : ['', ''];
   return (
     <fieldset className="dialog-fieldset">
       <legend>Place</legend>
-      {!wall ? <p className="field-hint">{draft.stored ? 'It stays where it is. Click a flat face to move it there.' : 'Click the flat face in the view that the motor sits on.'}</p> : (
+      {!wall ? <p className="field-hint">{draft.stored ? 'It stays where it is. Click a flat face to move it there.' : draft.part === 'motor' ? 'Click the flat face in the view that the motor sits on.' : 'Click a flat face in the view: a panel for a control or a screen, a floor for a board.'}</p> : (
         <>
           <p className="field-hint">It sits in the middle of the face. Shift it from there:</p>
           <div className="dialog-row">
@@ -121,15 +125,55 @@ function MotorFields({ draft, update, errors, env, wall, editing }: Pick<Props, 
         </>
       )}
       <ScalarField label="Turned by" testId="field-motor-turn" text={draft.turn} dim={ANGLE} env={env} error={errors.angle} onChange={(turn) => update({ turn })} />
+      {board ? <ScalarField label="Above the face" testId="field-library-posts" text={draft.posts} dim={LENGTH} env={env} error={errors.length} onChange={(posts) => update({ posts })} /> : null}
+      {wall && sits === 'behind' ? (
+        <label className="check-row">
+          <input type="checkbox" checked={draft.front} data-testid="field-library-front" onChange={(e) => update({ front: e.target.checked })} />
+          I clicked the front: it sits behind and looks out
+        </label>
+      ) : null}
       {wall && !editing ? (
         <label className="check-row">
           <input type="checkbox" checked={draft.openings} data-testid="field-motor-openings" onChange={(e) => update({ openings: e.target.checked })} />
-          Cut the holes for it in the wall
+          {board ? 'Make posts for it' : 'Cut the holes for it in the wall'}
         </label>
       ) : null}
       {wall ? <p className="field-note" data-testid="motor-note">{motorNote(choice, thickness)}</p> : null}
-      {wall && editing ? <p className="field-note">The holes in the wall are steps of their own and do not move with it.</p> : null}
+      {wall && editing ? <p className="field-note">The {board ? 'posts' : 'holes in the wall'} are steps of their own and do not move with it.</p> : null}
       {errors.faces ? <p className="field-error" role="alert" data-testid="motor-face-error">{errors.faces}</p> : null}
     </fieldset>
+  );
+}
+
+/** The library, narrowed down by a few words. */
+function LibraryList({ draft, update, errors, doc }: Pick<Props, 'draft' | 'update' | 'errors' | 'doc'>) {
+  const [words, setWords] = useState('');
+  const found = searchParts(words).flatMap((p) => { const id = /^part\("(.*)"\)$/.exec(p.call)?.[1]; return id ? [id] : []; });
+  const chosen = PART_LIBRARY[draft.size];
+  const groups = [...new Set(found.map((id) => PART_LIBRARY[id]!.group))];
+  return (
+    <>
+      <FieldShell id="insert-search" label="Find" error={errors.size}>
+        <input id="insert-search" className="dialog-input" value={words} placeholder="fader, knob, screen, Raspberry Pi" autoComplete="off" data-testid="field-insert-search" onChange={(e) => setWords(e.target.value)} />
+      </FieldShell>
+      <FieldShell id="insert-library" label="In the library">
+        <select
+          id="insert-library"
+          className="dialog-input"
+          size={7}
+          style={{ height: 'auto', minHeight: 132, backgroundImage: 'none', padding: 4 }}
+          value={draft.size}
+          data-testid="field-insert-library"
+          onChange={(e) => {
+            const size = e.target.value;
+            update({ size, ...(draft.name === insertName(doc, 'part', draft.size) ? { name: insertName(doc, 'part', size) } : {}) });
+          }}
+        >
+          {groups.map((g) => <optgroup key={g} label={g}>{found.filter((id) => PART_LIBRARY[id]!.group === g).map((id) => <option key={id} value={id}>{PART_LIBRARY[id]!.label}</option>)}</optgroup>)}
+        </select>
+      </FieldShell>
+      {found.length === 0 ? <p className="field-hint">Nothing in the library fits these words. Clear them to see all of it.</p> : null}
+      {chosen ? <p className="field-note" data-testid="library-note">{chosen.label}{chosen.note ? `: ${chosen.note}` : ''}. <a href={chosen.source} target="_blank" rel="noreferrer">Where its sizes come from</a>{chosen.guessed ? ` (not in there: ${chosen.guessed})` : ''}.</p> : null}
+    </>
   );
 }

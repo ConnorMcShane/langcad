@@ -620,11 +620,12 @@ export interface SurfaceFeature extends FeatureBase {
  * data/standard-parts.ts. `places` are points on the face it sits on, and it stands out of that face towards `facing`.
  * A screw's shaft goes the other way, into the part. `head` is for screws, `length` for screws and
  * for motors that come in several. The place of a motor is where its shaft leaves its mounting face, and its body goes the other way.
+ * A `part` comes from data/part-library.ts and `size` is its name there (ADR-032).
  * An insert lies in its hole, flush with the face the hole opens in, and `facing` is the way that face looks.
  */
 export interface StandardPartFeature extends FeatureBase {
   readonly kind: 'standardPart';
-  readonly part: 'screw' | 'nut' | 'washer' | 'bearing' | 'motor' | 'insert';
+  readonly part: 'screw' | 'nut' | 'washer' | 'bearing' | 'motor' | 'insert' | 'part';
   readonly size: string;
   readonly head?: 'socket' | 'hex' | 'countersunk';
   readonly length?: ScalarInput;

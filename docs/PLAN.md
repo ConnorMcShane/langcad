@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 20:50
+Updated: 2026-12-24 20:58
 
 ## Decisions
 
@@ -24,9 +24,10 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Step | Item | Status | What you get |
 |---|---|---|---|
 | Ambitious designs | Hard benchmark tasks | live | A geared car that steers, a drone, a robot arm and one held-out machine, marked by code. Haiku and Opus both got full marks on the three open ones; on the held-out one Haiku got 88% and Opus 77% |
-| Ambitious designs | A library of parts to buy that can be searched | planned | Asked by the user. One place for all bought parts, each with its size, screw holes, the opening it needs in a panel and where the sizes come from. You search it in the Insert window, and the assistant searches it too, so its instructions stay short |
-| Ambitious designs | Electronics: controls and lights | planned | Asked by the user. Push buttons, switches, keyboard-style switches, knobs on potentiometers and rotary encoders, sliding faders, LEDs and LED strip |
-| Ambitious designs | Electronics: boards and screens | planned | Asked by the user. Raspberry Pi, Arduino, ESP32, and common small screens, with their mounting holes and the openings for their plugs |
+| Ambitious designs | A library of parts to buy that can be searched | live | Asked by the user. The first 15 parts, each with its size, screw holes, the opening it needs in a panel and the page its sizes come from. You search it in the Insert window, and the assistant searches it with a tool, so its instructions stay short |
+| Ambitious designs | Your own parts in the library | planned | Asked by the user. Draw a part, or give the assistant a photo and a few measured sizes, correct it, and save it to your library with its screw holes and the opening it needs. Then it is found and used like any other part |
+| Ambitious designs | Electronics: controls and lights | building | Asked by the user. In: potentiometer, rotary encoder, five faders, keyboard-style switch, 5 mm LED. Still to come: push buttons, toggle and rocker switches, knobs, LED strip |
+| Ambitious designs | Electronics: boards and screens | building | Asked by the user. In: Raspberry Pi 4, 5 and Pico, Arduino Uno, both official Raspberry Pi touch screens. Still to come: ESP32, Arduino Nano, small screens |
 | Ambitious designs | Electronics: sound | planned | Microphones, small speakers, headphone and audio sockets |
 | Ambitious designs | Two trial designs: a smart home console and a small synth | planned | What the user wants to build. The library is good enough when the assistant can design a case for each in which every part fits |
 | Ambitious designs | Lamp parts | planned | Asked by the user. Bulbs, bulb holders and ready-made cables with a 3-pin plug, as bought parts that a printed lamp is made to fit |
@@ -74,6 +75,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 20:58 | A library of parts to buy (language 1.14, ADR-032): 15 controls, boards, screens and an LED, searched in the Insert window and by the assistant. Controls cut their holes in the panel you click, and boards get posts. Your own parts in the library added to the plan, as the user asked |
 | 2026-12-24 20:50 | Four machines in the benchmark, on trial (ADR-031), tried by Haiku and Opus. Large assemblies build faster: 44% less time over 21 designs, with the same results. Assemblies by hand is finished, and its items moved to the features |
 | 2026-12-24 19:20 | The Gears button: gears, racks, belts and worms by hand (ADR-030). Click the shaft, give the teeth, and the window says how far apart the shafts are. A gear can also be added to one that is there |
 | 2026-12-24 19:05 | Brass inserts for printed parts (language 1.13, ADR-029), by hand and for the assistant: hole, insert and a bolt to match, all in the parts list and the assembly guide. The intended overlap is no longer called a collision, and holes that are missing, too tight, too wide, too shallow or too near an edge are |

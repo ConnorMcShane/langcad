@@ -9,6 +9,7 @@ import { ANGLE, DIMENSIONLESS, ExpressionError, LENGTH, dimEquals, evaluateSourc
 import { frameOnFace } from '../regen/face-plane';
 import type { PlaneFrame } from '../contracts/kernel';
 import { offsetFrame, ORIGIN_FRAMES, yDirOf } from '../regen/frames';
+import { partNamed, searchParts } from '../data/part-library';
 import { MOTORS, motorNamed, standardSizes, type ScrewHead, type StandardPartKind } from '../data/standard-parts';
 import { createsBody, writesBody } from '../graph/graph';
 import { FACINGS } from '../schema/kinds/standard-part';
@@ -1354,14 +1355,19 @@ export class Compiler {
       case 'washer':
       case 'bearing':
       case 'motor':
-      case 'insert': {
+      case 'insert':
+      case 'part': {
         const given = b.need('size');
         // screw(M5, ...) and bearing(608, ...) can only mean one thing.
         const said = given.t === 'str' ? given.value : given.t === 'ref' || given.t === 'expr' ? this.words(given.span).trim() : '';
-        const size = (op === 'motor' ? motorNamed(said) : undefined) ?? said;
+        const size = (op === 'motor' ? motorNamed(said) : op === 'part' ? partNamed(said) : undefined) ?? said;
         const motorLength = op === 'motor' ? b.get('length') : undefined;
         if (motorLength && MOTORS[size] && MOTORS[size].length === undefined) this.fail('UNKNOWN_SETTING', `a ${MOTORS[size].label} comes in one length`, motorLength.span, 'Leave length: out.');
         const sizes = standardSizes(op as StandardPartKind);
+        if (op === 'part' && !sizes.includes(size)) {
+          const near = searchParts(said).slice(0, 4).map((x) => x.call);
+          this.fail('NO_SUCH_PART', `the library has no part ${size ? `'${size}'` : 'of that name'}`, given.span, near.length > 0 ? `Near it: ${near.join(', ')}.` : `It has: ${sizes.join(', ')}. Draw what is not there as a plain body of its size.`);
+        }
         if (!sizes.includes(size)) this.fail('BAD_SIZE', `there is no ${op} ${size ? `'${size}'` : 'of that size'}`, given.span, `There are: ${sizes.map((x) => `"${x}"`).join(', ')}.`);
         const at = b.need('at');
         const places = (at.t === 'list' ? at.items : [at]).map((p) => {

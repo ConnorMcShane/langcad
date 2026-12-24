@@ -510,3 +510,17 @@ The window reads the program that it would write before it is kept, so a belt th
 **Limits.** Motors must lie along X, Y or Z. Whether a servo is strong enough, or the drone would fly, is not checked.
 
 **A faster report.** The check for collisions moved every part at every step of every joint. It now compares the boxes round two parts first, and looks only at the surfaces where the boxes meet. The results of 21 designs are the same to the last digit, in 44% less time.
+
+## ADR-032: a library of bought parts that is searched
+
+**Date:** 2026-12-24. **Status:** accepted; the user asked for the library and agreed to the search.
+
+**Decision.** `part("raspberry-pi-5", at: ..., facing: ..., turn: ...)` (language 1.14) puts a bought part from `packages/document/src/data/part-library.ts` in the model. One entry holds the plain shape, how the part sits (behind a panel, into it from the front, or on posts), its screw holes, the openings a panel needs, its sockets or shaft, the page its sizes come from, and what was not on that page. The words that describe a part are written from the same data that draws it, so they cannot differ.
+
+**Searched, not taught.** The guide names only the step and the tool. The assistant looks parts up with `find_part`, which also finds the motors. So the library can grow without a longer guide. A wrong name in a program gets the nearest names.
+
+**By hand.** The Insert window has the same library with a search field. A control goes behind the panel whose front is clicked, with its openings; a board gets posts with a hole for each screw. Both are ordinary steps.
+
+**Sources.** A part is left out when no drawing gives its fixing. The look is plain, and circuits and wiring are not covered.
+
+**Limits.** An inserted part does not follow when the panel moves (as in ADR-023). The nuts and caps that come with a control are not drawn.

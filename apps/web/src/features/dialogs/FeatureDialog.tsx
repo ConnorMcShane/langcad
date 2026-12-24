@@ -55,7 +55,7 @@ import { buildSplit, planeOfListRow, type SplitDraft } from '../../modelling/spl
 import { buildThread, diameterOfSubject, previewOf, type ThreadDraft } from '../../modelling/thread-forms';
 import { ThreadFields } from './ThreadFields';
 import { StandardPartFields } from './StandardPartFields';
-import { buildMotor, buildStandardPart, fillsHoles, insertName, openingsFor, seatOfPick, wallOfPick, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
+import { buildMotor, buildStandardPart, fillsHoles, insertName, openingsFor, seatOfPick, sitsOnFace, wallOfPick, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
 import { PlaceFields } from './PlaceFields';
 import { buildPlace, facesOfPlace, fitOf, pairsOf, type PlaceDraft } from '../../modelling/place-forms';
 import { MoveFields, RotateFields, ScaleFields } from './TransformFields';
@@ -852,7 +852,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
           />
         ) : null}
         {draft.kind === 'standardPart' ? (
-          <StandardPartFields draft={draft} update={update as (p: Partial<StandardPartDraft>) => void} errors={attempted ? errors : {}} doc={docBefore} env={env} seats={draft.part === 'motor' ? [] : seatsOf(picks, ctx)} wall={draft.part === 'motor' ? wallUnder(picks, ctx) : undefined} editing={session.editing} />
+          <StandardPartFields draft={draft} update={update as (p: Partial<StandardPartDraft>) => void} errors={attempted ? errors : {}} doc={docBefore} env={env} seats={sitsOnFace(draft.part) ? [] : seatsOf(picks, ctx)} wall={sitsOnFace(draft.part) ? wallUnder(picks, ctx) : undefined} editing={session.editing} />
         ) : null}
         {draft.kind === 'place' && fit ? (
           <>
@@ -1093,7 +1093,7 @@ function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext, repea
     case 'place':
       return buildPlace(draft, picks, ctx);
     case 'standardPart':
-      return draft.part === 'motor' ? buildMotor(draft, wallUnder(picks, ctx), ctx) : buildStandardPart(draft, seatsOf(picks, ctx), ctx);
+      return sitsOnFace(draft.part) ? buildMotor(draft, wallUnder(picks, ctx), ctx) : buildStandardPart(draft, seatsOf(picks, ctx), ctx);
   }
 }
 
