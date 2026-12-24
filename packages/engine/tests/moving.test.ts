@@ -30,11 +30,18 @@ describe('joints', () => {
   });
 
   it('a slider goes along its line, takes along what is fixed to it, and stops at a wall', async () => {
-    const program = (to: number): string => `model("A")\n${box('rail', 0, 0, 0, [100, 20, 5])}${box('wall', 45, 0, 5.5, [5, 20, 20])}${box('cart', -30, 0, 5.5, [20, 20, 5])}${box('mast', -30, 0, 11, [4, 4, 10])}run = slider(cart, on: rail, along: X, to: ${to} mm)\nmast_fit = attach(mast, to: cart)\n`;
+    const program = (to: number): string => `model("A")\n${box('rail', 0, 0, 0, [100, 20, 5])}${box('wall', 45, 0, 5.5, [5, 20, 20])}${box('cart', -30, 0, 5.5, [20, 20, 5])}${box('mast', -30, 0, 10.5, [4, 4, 10])}run = slider(cart, on: rail, along: X, to: ${to} mm)\nmast_fit = attach(mast, to: cart)\n`;
     const free = await buildProgram(engine, program(60));
     expect(codes(free)).toEqual([]);
     expect(at(free, { run: 25 }, 'mast', [-30, 0, 11])).toEqual([-5, 0, 11]);
     expect(codes(await buildProgram(engine, program(65)))).toEqual(['PARTS_COLLIDE']);
+  });
+
+  it('an attached part that hangs in the air is found out', async () => {
+    const program = (z: number): string => `model("A")\n${box('shaft', 0, 0, 0, [10, 10, 10])}${box('knob', 0, 0, z, [20, 20, 5])}fit = attach(knob, to: shaft)\n`;
+    expect(codes(await buildProgram(engine, program(10)))).toEqual([]);
+    expect(codes(await buildProgram(engine, program(10.3)))).toEqual([]);
+    expect(codes(await buildProgram(engine, program(10.7)))).toEqual(['ATTACHED_APART']);
   });
 
   const gears = (more: string): string => `model("A")\na = sketch(on: XY) { pinion = gear(center: (0, 0), teeth: 12, module: 2 mm) }\nsmall = extrude(a, distance: 5 mm)\nb = sketch(on: XY) { wheel = gear(teeth: 24, ${more}) }\nlarge = extrude(b, distance: 5 mm)\ndrive = gears(small, large)\n`;

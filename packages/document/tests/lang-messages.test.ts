@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compileProgram, nameRepeats, OPS, reconcile } from '../src/lang';
+import { compileProgram, nameRepeats, OPS, reconcile, tidyProgram } from '../src/lang';
 
 const diags = (body: string) => compileProgram(`model("A")\n${body}\n`).diagnostics;
 const DISC = 'd = sketch(on: XY) { c = circle(center: (0, 0), diameter: 20) }\ndisc = extrude(d, distance: 5 mm)\n';
@@ -126,4 +126,12 @@ describe('joints between bodies', () => {
     expect(gone).not.toContain('top_face');
     expect(gone).toContain('slide = slider(base, along: X, to: 5 mm)');
   });
+});
+
+it('a plane written inside a sketch gets a line of its own', () => {
+  const t = tidyProgram('model("A")\nrib_sketch = sketch(on: plane(YZ, offset: 3 mm)) { o = circle(center: (0, 0), diameter: 3) }\nb = sketch(on: plane(XY, offset: 9 mm)) { o = circle(center: (0, 0), diameter: 3) }\n');
+  expect(t.source).toContain('rib_plane = plane(YZ, offset: 3 mm)\nrib_sketch = sketch(on: rib_plane) {');
+  expect(t.source).toContain('b_plane = plane(XY, offset: 9 mm)\nb = sketch(on: b_plane) {');
+  expect(t.says).toHaveLength(2);
+  expect(compileProgram(t.source).diagnostics).toEqual([]);
 });

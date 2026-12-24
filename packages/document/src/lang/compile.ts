@@ -571,7 +571,7 @@ export class Compiler {
     }
     if (op === 'edge' && type === 'face') this.fail('EXPECTED_FACE', 'edge(...) is an edge already', v.span, 'Leave out the edges( ) around it, such as fillet(edge(FACE_A, FACE_B), radius: 2 mm).', this.around(v));
     const near = closest(op, OPS.filter((o) => o.group === 'select').map((o) => o.name));
-    if (v.path.length === 1 && v.path[0]!.name === 'plane') this.fail('PLANE_INSIDE', 'a plane is a step of its own, and a sketch takes its name', v.span, 'Write it above the sketch, such as: mid = plane(YZ, offset: 10 mm), and then sketch(on: mid).');
+    if (v.path.length === 1 && v.path[0]!.name === 'plane') this.fail('PLANE_INSIDE', 'a plane is a step of its own, and a sketch takes its name', v.span, 'Write it above the sketch, such as: mid = plane(YZ, offset: 10 mm), and then sketch(on: mid).', this.ownPlane(v));
     return this.fail(`EXPECTED_${type.toUpperCase()}`, `'${v.path.map((p) => p.name).join('.')}(...)' does not give ${type}s`, v.span, near ? `Did you mean ${near}?` : type === 'edge' ? 'Use edges(...) or edge(face, face).' : 'Use step.top, step.side(curve) or faces(...).');
   }
 
@@ -899,6 +899,15 @@ export class Compiler {
     if (!sk || !sk.entities.some((e) => e.kind === 'circle') || sk.entities.some((e) => e.kind === 'point' && !centres.has(e.id))) return;
     const name = (at as Extract<Value, { t: 'ref' }>).path[0]!.name;
     this.fail('CIRCLES_NOT_POINTS', `'${name}' has circles, and a hole is drilled at points`, at.span, `To cut the circles out, write extrude(${name}, through: true, cut: BODY). For drilled holes, draw point((x, y)) in the sketch in place of each circle.`, this.drawnSize(v, name));
+  }
+
+  /** A plane written inside a step, put on a line of its own above it. */
+  private ownPlane(v: Value): Fix | undefined {
+    const st = this.all.find((s) => s.span.start <= v.span.start && v.span.end <= s.span.end);
+    if (!st) return undefined;
+    const wish = `${st.name?.name.replace(/_?sketch$/, '') || 'my'}_plane`;
+    const name = new RegExp(`\\b${wish}\\b`).test(this.source) ? this.unused('plane') : wish;
+    return { edits: [{ span: { start: st.span.start, end: st.span.start }, text: `${name} = ${this.words(v.span)}\n` }, { span: v.span, text: name }], says: `the plane written inside '${st.name?.name ?? 'a step'}' has a line of its own now, '${name}'` };
   }
 
   private unused(op: string): string {

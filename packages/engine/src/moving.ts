@@ -203,6 +203,9 @@ const SKIN = 0.15;
 const CYCLES = [(p: V3): V3 => p, (p: V3): V3 => [p[1], p[2], p[0]], (p: V3): V3 => [p[2], p[0], p[1]]] as const;
 const BACK = [(p: V3): V3 => p, (p: V3): V3 => [p[2], p[0], p[1]], (p: V3): V3 => [p[1], p[2], p[0]]] as const;
 
+/** Attached parts may have about 0.4 mm between them, for play. A part moved this far then reaches into the other one (mm). */
+const REACH = 0.4 + 2 * SKIN;
+
 /** A body seen along each of the three axes. */
 type Views = readonly Solid[];
 const viewsOf = (s: Solid): Views => CYCLES.map((c, i) => (i === 0 ? s : s.moved(c)));
@@ -253,6 +256,8 @@ export interface Travel {
 }
 
 export interface MotionReport {
+  /** Joints that attach two parts with nothing between them but air. */
+  readonly apart: readonly { readonly id: string; readonly a: string; readonly b: string }[];
   readonly overlaps: readonly Overlap[];
   readonly travels: readonly Travel[];
 }
@@ -277,6 +282,12 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
   const overlaps = pairs.flatMap(([a, b]): Overlap[] => {
     const at = clash(views.get(a)!, views.get(b)!);
     return at ? [{ a, b, at }] : [];
+  });
+  const apart = m.joints.flatMap((j) => {
+    const [a, b] = j.kind === 'fixed' ? [solids.get(j.body), views.get(j.on)] : [];
+    if (j.kind !== 'fixed' || !a || !b) return [];
+    const near = clash(views.get(j.body)!, b) !== null || [0, 1, 2].some((k) => [REACH, -REACH].some((d) => clash(viewsOf(a.moved((p) => p.map((x, i) => (i === k ? x + d : x)) as unknown as V3)), b) !== null));
+    return near ? [] : [{ id: j.id, a: j.body, b: j.on }];
   });
   const already = new Set(overlaps.map((o) => `${o.a} ${o.b}`));
   const travels = m.drives.map((drive): Travel => {
@@ -304,5 +315,5 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
     });
     return { drive, hits: [...hits.values()], ends };
   });
-  return { overlaps, travels };
+  return { overlaps, travels, apart };
 }
