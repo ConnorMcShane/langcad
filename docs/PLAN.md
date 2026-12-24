@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 08:45
+Updated: 2026-12-24 10:20
 
 ## Decisions
 
@@ -40,6 +40,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 10:20 | Why Qwen4 fell from 84% to 68%: most likely luck in the 84% run. Repeats with the version before the night and the one after it: valve body fully right in 1 of 4 and 2 of 4 tries (Haiku 8 of 10 and 10 of 10); fork bracket, first design only, 0 of 6 usable with both. What does go wrong on the fork: the drawing is read from the wrong side, and in 6 of 12 designs an edge was picked with a param, which the language refuses. Haiku with the new version: 96% on the 12 tasks (97% before), 93% on the nine new ones (92%) |
 | 2026-12-24 08:45 | New warning when a joined shape fills an earlier through hole again, which is how the valve body goes wrong. The warning for a cut beside the body no longer speaks up when a cut trims a whole side off: that was a false alarm, live since 07:00. Benchmark version 2.0: 21 tasks count, with a new held-out text task |
 | 2026-12-24 07:45 | Qwen4 35B without the recipes, on four weak parts, one try each: wall bracket 100%, valve body 60%, rope wheel 48%, fork bracket 27%. With them: 42% and 32%, 60% twice, 43% and 52%, 0% twice. So the recipes are not the main cause of the lower score: the valve body is the same, and the fork is still far below its earlier 82%. The bracket and fork gains can also come from two fixes made between the runs |
 | 2026-12-24 06:45 | A second whole run of Qwen4 35B: 68%, after 69%. (Corrected at 08:20: this does not show that the drop is real. At temperature 0 both runs began with the same first design on every open task, so they were nearly one try.) The lower score comes from three parts: the fork bracket (82% to 0%), the valve body (100% to 60%) and the held-out pipe clamp (100% to 11%). On the fork it now looks up recipes first and then draws it the wrong way round. To find out next: do the recipes help or harm a small model |
@@ -287,7 +288,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Cuts all the way through go both ways | live | R8 | From a plane in the middle of a part. Also in the Extrude panel. A cut that misses the part is an error |
 | Edits that fit are made, also when one does not | live | R8 | Before, one wrong line refused the whole group |
 | Assistant may not say "done" after a refused change | planned | R8 | Seen in the benchmark: the change was refused and the model still reported success |
-| Find out why Qwen4 fell from 84% to 68% | building | R8 | The recipes are not the main cause (tested on four parts). Next: the guide of language 1.2 against the one of 1.3, several tries for each part |
+| Find out why Qwen4 fell from 84% to 68% | done | R8 | Most likely luck in the 84% run: the older version fails the same parts when it is tried again |
+| Params in edge rules, and recipes only when they fit | planned | R8 | `near: (0, width / 2, 0)` is refused today and cost a build in half of the fork designs. A recipe is read when it does not suit the part |
 | Several tries for each task | planned | R8 | One try depends much on luck with a local model. Three tries and the middle score would show if a change helps |
 | Harder benchmark tasks | building | R8 | All nine count from version 2.0, decided 2026-12-24. The held-out clamp is replaced by a tube cap. Next: a whole run of each model |
 | CAD tools in Claude Code | live | R8 | Make parts with your own Claude plan; they appear in the open app |
