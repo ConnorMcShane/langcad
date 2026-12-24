@@ -54,6 +54,48 @@ test.describe('assistant panel', () => {
     expect(problems, 'console errors or warnings').toEqual([]);
   });
 
+  test('in its own window: the conversation, the draft and the look go with it, and closing it brings them back', async ({ page }) => {
+    watch(page);
+    backend.turn = replyWith('First answer.');
+    await openAssistant(page, backend.url);
+    await startLocalModel(page);
+    await send(page, 'One');
+    await expect(page.getByTestId('assistant-panel')).toContainText('First answer.');
+    await page.getByTestId('composer-input').fill('Two');
+    const opened = page.waitForEvent('popup');
+    await page.getByTestId('assistant-window-open').click();
+    const win = await opened;
+    await expect(win.getByTestId('assistant-panel')).toContainText('First answer.');
+    await expect(win.getByTestId('composer-input')).toHaveValue('Two');
+    await expect(page.getByTestId('assistant-panel')).toHaveCount(0);
+    // The theme follows, and the panel has its styles.
+    const ground = () => win.locator('.assistant-window').evaluate((e) => getComputedStyle(e).backgroundColor);
+    const dark = await ground();
+    await page.getByRole('button', { name: /Switch to light theme/ }).click();
+    await expect.poll(ground).not.toBe(dark);
+    await win.setViewportSize({ width: 460, height: 800 });
+    await win.screenshot({ path: '/private/tmp/claude-501/s/468759476169/scratchpad/own-window.png' });
+    backend.turn = slowReply('Second answer that takes a while.');
+    await win.getByTestId('send-message').click();
+    await expect(win.getByTestId('assistant-panel')).toContainText('takes a while.');
+    // It is closed while the reply runs: the reply goes on in the side panel.
+    await win.close();
+    await expect(page.getByTestId('assistant-panel')).toContainText('First answer.');
+    await expect(page.getByTestId('assistant-panel')).toContainText('takes a while.');
+    await page.getByTestId('stop-reply').click();
+    await expect(page.getByTestId('send-message')).toBeVisible();
+
+    const again = page.waitForEvent('popup');
+    await page.getByTestId('assistant-window-open').click();
+    const second = await again;
+    await expect(second.getByTestId('assistant-panel')).toBeVisible();
+    await page.getByRole('button', { name: /Show assistant and properties/ }).click();
+    await expect(page.getByTestId('assistant-away')).toBeVisible();
+    await page.getByTestId('assistant-window-dock').click();
+    await expect(page.getByTestId('assistant-panel')).toContainText('First answer.');
+    await expect.poll(() => second.isClosed()).toBe(true);
+  });
+
   test('backend not running: says how to start it, and Try again connects once it runs', async ({ page }) => {
     const port = backend.port;
     await backend.close();

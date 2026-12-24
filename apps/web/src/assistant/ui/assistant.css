@@ -909,3 +909,18 @@
   font: inherit;
   text-align: right;
 }
+
+/* The assistant in its own window. */
+.assistant-window {
+  height: 100vh;
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+
+.assistant-away {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 10px;
+  font-size: var(--fs-md);
+}

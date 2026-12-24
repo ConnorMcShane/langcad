@@ -115,7 +115,9 @@ export function ToolButton({
     const button = buttonRef.current;
     const tip = tipRef.current;
     if (button && tip) {
-      const p = placeTip(button.getBoundingClientRect(), tip.offsetWidth, tip.offsetHeight, tipSide, window.innerWidth, window.innerHeight);
+      // The button can be in a second window, where the assistant is.
+      const view = button.ownerDocument.defaultView ?? window;
+      const p = placeTip(button.getBoundingClientRect(), tip.offsetWidth, tip.offsetHeight, tipSide, view.innerWidth, view.innerHeight);
       tip.style.left = `${p.left}px`;
       tip.style.top = `${p.top}px`;
     }
@@ -153,7 +155,7 @@ export function ToolButton({
         hide();
       }}
       onFocus={(e) => {
-        if (e.target instanceof HTMLElement && e.target.matches(':focus-visible')) show();
+        if ((e.target as Element).matches(':focus-visible')) show();
       }}
       onBlur={() => {
         dismissed.current = false;
