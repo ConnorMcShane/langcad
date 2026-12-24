@@ -1,4 +1,5 @@
 model("Hinged box")
+# The lid is drawn closed. A pin of 3 mm goes through the three knuckles.
 param width = 80 mm
 param depth = 50 mm
 param height = 30 mm
@@ -7,19 +8,29 @@ param pin = 3 mm
 param play = 0.4 mm
 param barrel = 8 mm
 param axis_y = depth / 2 + barrel / 2 + 1 mm
+param axis_z = height - barrel / 2
+param knuckle = 20 mm
 
 base_sketch = sketch(on: XY) { outline = rect(center: (0, 0), size: (width, depth)) }
 base = extrude(base_sketch, distance: height)
 hollow = shell(base, open: base.top, thickness: wall)
-knuckle_plane = plane(YZ, offset: -10 mm)
-knuckle_sketch = sketch(on: knuckle_plane) {
-  outline = path((depth / 2 - 1 mm, height - barrel), (axis_y, height - barrel), arc(to: (axis_y, height), center: (axis_y, height - barrel / 2)), (depth / 2 - 1 mm, height))
+middle_plane = plane(YZ, offset: -knuckle / 2)
+middle_sketch = sketch(on: middle_plane) {
+  outline = path((depth / 2 - 1 mm, height - barrel), (axis_y, height - barrel), arc(to: (axis_y, height), center: (axis_y, axis_z)), (depth / 2 - 1 mm, height))
 }
-knuckle = extrude(knuckle_sketch, distance: 20 mm, join: base)
-bore_sketch = sketch(on: knuckle_plane) { bore = circle(center: (axis_y, height - barrel / 2), diameter: pin + play) }
-bore = extrude(bore_sketch, distance: 20 mm, cut: base)
+middle_knuckle = extrude(middle_sketch, distance: knuckle, join: base)
+base_bore_sketch = sketch(on: middle_plane) { bore = circle(center: (axis_y, axis_z), diameter: pin + play) }
+base_bore = extrude(base_bore_sketch, distance: knuckle, cut: base)
 
 lid_plane = plane(XY, offset: height + play)
 lid_sketch = sketch(on: lid_plane) { outline = rect(center: (0, 0), size: (width, depth)) }
 lid = extrude(lid_sketch, distance: wall)
-lid_hinge = hinge(lid, on: base, axis: bore.side(bore), from: -110 deg, to: 0 deg)
+left_plane = plane(YZ, offset: -1.5 * knuckle - play)
+left_sketch = sketch(on: left_plane) {
+  outline = path((axis_y - barrel / 2, axis_z), arc(to: (axis_y + barrel / 2, axis_z), center: (axis_y, axis_z)), (axis_y + barrel / 2, height + play + wall), (depth / 2 - 1 mm, height + play + wall), (depth / 2 - 1 mm, height + play), (axis_y - barrel / 2, height + play))
+  bore = circle(center: (axis_y, axis_z), diameter: pin + play)
+}
+left_knuckle = extrude(left_sketch, distance: knuckle, join: lid)
+right_knuckle = linear_pattern(left_knuckle, along: X, count: 2, spacing: 2 * (knuckle + play))
+
+lid_hinge = hinge(lid, on: base, axis: X, at: (0, axis_y, axis_z), from: -110 deg, to: 0 deg)

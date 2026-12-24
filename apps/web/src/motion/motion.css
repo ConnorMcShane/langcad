@@ -54,7 +54,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.motion-play {
+.btn.motion-play {
   flex: none;
   width: 26px;
   height: 26px;
