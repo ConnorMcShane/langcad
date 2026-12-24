@@ -50,6 +50,7 @@ export class ViewportInput {
     const mode: Drag['mode'] | null =
       e.button === 0 && !e.shiftKey ? 'orbit' : e.button === 1 || e.button === 2 || e.shiftKey ? 'pan' : null;
     if (!mode) return;
+    leaveText();
     this.drag = {
       pointerId: e.pointerId,
       button: e.button,
@@ -157,6 +158,15 @@ export class ViewportInput {
     this.el.removeEventListener('contextmenu', this.onContextMenu);
     this.drag = null;
   }
+}
+
+/**
+ * A press here keeps the browser from moving the focus, so a text box would go on taking the keys that are meant for the view. Only
+ * the large ones, the program and the chat: a box of a dialog stays in use while something is picked for it.
+ */
+function leaveText(): void {
+  const at = document.activeElement;
+  if (at instanceof HTMLElement && (at instanceof HTMLTextAreaElement || at.isContentEditable)) at.blur();
 }
 
 /** Converts a wheel event to a vertical delta in pixels, whatever the device reports. */

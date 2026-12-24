@@ -160,3 +160,35 @@ run = slider(cart, on: rail, along: X, from: -40 mm, to: 40 mm)
   await drag(box.x + 120, box.y + 120, 80);
   await expect(value).toHaveText('40 mm');
 });
+
+test('a rack that is dragged turns its gear, and stops at the end of its teeth', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.getByTestId('program-toggle').click();
+  await build(page, `model("Rack")
+a = sketch(on: XY) { pinion = gear(center: (0, 0), teeth: 16, module: 2 mm) }
+pinion = extrude(a, distance: 8 mm)
+b = sketch(on: XY) { bar = rack(teeth: 16, meets: a.pinion, toward: -90 deg, base: 20 mm) }
+bar = extrude(b, distance: 8 mm)
+drive = gears(pinion, bar)
+`);
+  const value = page.getByTestId('motion-value-drive');
+  await expect(value).toHaveText('0°');
+  await page.locator('.viewport-host').click({ position: { x: 90, y: 90 } });
+  await page.keyboard.press('5');
+  await page.keyboard.press('f');
+  // The keys went to the view, not into the program.
+  await expect(page.getByTestId('program-text')).toHaveValue(/gears\(pinion, bar\)\n$/);
+  await page.waitForTimeout(700);
+  const box = (await page.locator('.viewport-host canvas').first().boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.7];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y, { steps: 4 });
+  await expect.poll(async () => parseFloat((await value.textContent())!)).toBeGreaterThan(5);
+  await page.mouse.move(x + 3000, y, { steps: 4 });
+  await page.mouse.up();
+  // 15 teeth of travel, half of it each way: 7.5 * 360 / 16.
+  await expect(value).toHaveText('169°');
+});
