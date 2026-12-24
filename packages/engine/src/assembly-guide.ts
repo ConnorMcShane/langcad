@@ -1,0 +1,305 @@
+// The assembly guide: one page that says which parts there are, and then, step by step, which part goes where. The order and the ways
+// come from the shapes (exploded.ts), the pictures from the renderer, the words from fixed sentences. No model writes any of it, so
+// it cannot say something that the design does not do. The page holds its own pictures: it can be saved, sent and printed as it is.
+
+import type { TessellatedBody } from '@cad/document';
+import { clearBy, dirOf, spread, takeApart, type Box, type FitStep, type PartHint, type Way } from './exploded';
+import { movedMeshes, type Drive, type Pose } from './moving';
+import type { PartLine } from './parts';
+import { encodePng } from './png';
+import { AA, cross, dot, paint, PART_COLOURS, smaller } from './render';
+import { Solid, type V3 } from './solid';
+
+export interface GuideInput {
+  readonly title: string;
+  readonly bodies: ReadonlyMap<string, TessellatedBody>;
+  readonly names: ReadonlyMap<string, string>;
+  readonly hints: ReadonlyMap<string, PartHint>;
+  readonly parts: readonly PartLine[];
+  readonly drives: readonly Drive[];
+  /** Which colour each body has in the 3D view, by its place in the list of colours. Without it: in the order of the bodies. */
+  readonly colours?: ReadonlyMap<string, number>;
+}
+
+type P2 = readonly [number, number];
+
+interface Scene {
+  readonly png: Uint8Array;
+  readonly width: number;
+  readonly height: number;
+  /** A number beside its part: where the part is seen, and where the number stands. */
+  readonly labels: readonly { readonly number: number; readonly at: P2; readonly stands: P2 }[];
+  /** The way a new part goes in. */
+  readonly paths: readonly (readonly [P2, P2])[];
+}
+
+/** Steps for one picture: screws, washers and nuts that share a line go together. */
+export interface GuideStep {
+  readonly fits: readonly FitStep[];
+}
+
+const SIZE = [1100, 760] as const;
+const PALE: V3 = [226, 229, 233];
+const T = 1 / Math.sqrt(3);
+/** Looked at from above first: that is how things lie on a table. */
+const EYES: readonly V3[] = [[T, -T, T], [-T, -T, T], [T, T, T], [-T, T, T], [T, -T, -T], [-T, -T, -T], [T, T, -T], [-T, T, -T]];
+const FROM: Readonly<Record<Way, string>> = { Z: 'from above', '-Z': 'from below', X: 'from the right', '-X': 'from the left', Y: 'from the back', '-Y': 'from the front' };
+
+const basisOf = (eye: V3): { readonly right: V3; readonly up: V3 } => {
+  const flat = Math.hypot(eye[0], eye[1]);
+  const right: V3 = [-eye[1] / flat, eye[0] / flat, 0];
+  return { right, up: cross(eye, right) };
+};
+
+function boxOf(meshes: readonly TessellatedBody[]): Box {
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (const m of meshes) for (const f of m.faces) for (let i = 0; i < f.positions.length; i++) {
+    min[i % 3] = Math.min(min[i % 3]!, f.positions[i]!);
+    max[i % 3] = Math.max(max[i % 3]!, f.positions[i]!);
+  }
+  return { min, max };
+}
+
+/** Where the model lands on a picture of this size, seen from `eye`. */
+function camera(box: Box, eye: V3, w: number, h: number): Parameters<typeof paint>[1] & { readonly at: (p: V3) => P2 } {
+  const { right, up } = basisOf(eye);
+  const corners = Array.from({ length: 8 }, (_, i): V3 => [i & 1 ? box.max[0]! : box.min[0]!, i & 2 ? box.max[1]! : box.min[1]!, i & 4 ? box.max[2]! : box.min[2]!]);
+  const span = (d: V3): P2 => [Math.min(...corners.map((c) => dot(c, d))), Math.max(...corners.map((c) => dot(c, d)))];
+  const [[r0, r1], [u0, u1], [e0, e1]] = [span(right), span(up), span(eye)];
+  const [W, H] = [w * AA, h * AA];
+  const scale = Math.min((W * 0.84) / Math.max(r1 - r0, 1e-6), (H * 0.84) / Math.max(u1 - u0, 1e-6));
+  const [cx, cy] = [W / 2 - ((r0 + r1) / 2) * scale, H / 2 + ((u0 + u1) / 2) * scale];
+  return { W, H, right, up, eye, scale, cx, cy, reach: e1 - e0, at: (p) => [(cx + dot(p, right) * scale) / AA, (cy - dot(p, up) * scale) / AA] };
+}
+
+/** How much of the bodies that matter is seen from here, on a small picture: the share of all pixels of the least seen one. */
+function seen(meshes: readonly TessellatedBody[], fresh: ReadonlySet<number>, box: Box, eye: V3): number {
+  const v = camera(box, eye, 110, 76);
+  const count = new Map([...fresh].map((i) => [i, 0]));
+  for (const o of paint(meshes.map((m) => ({ ...m, edges: [] })), v, () => PALE).owner) if (count.has(o)) count.set(o, count.get(o)! + 1);
+  return Math.min(...count.values());
+}
+
+/** From where the new parts are seen best. A view from below, or another view than the last step, must be clearly better. */
+function bestEye(meshes: readonly TessellatedBody[], fresh: ReadonlySet<number>, last: V3): V3 {
+  const box = boxOf(meshes);
+  const rated = EYES.map((eye) => ({ eye, good: seen(meshes, fresh, box, eye) * (eye[2] < 0 ? 0.5 : 1) * (eye === last ? 1.6 : 1) }));
+  return rated.reduce((a, b) => (b.good > a.good ? b : a)).eye;
+}
+
+/**
+ * Where a number points at a body: the largest patch that is seen of it (two screws are one body with two patches), and in that patch
+ * the pixel nearest to its middle, as a hole may be in the middle itself.
+ */
+function spotOf(owner: Int16Array, W: number, body: number): P2 | null {
+  const done = new Uint8Array(owner.length);
+  let patch: number[] = [];
+  owner.forEach((o, start) => {
+    if (o !== body || done[start]) return;
+    const found = [start];
+    done[start] = 1;
+    for (let n = 0; n < found.length; n++) {
+      const i = found[n]!;
+      for (const k of [i % W > 0 ? i - 1 : -1, i % W < W - 1 ? i + 1 : -1, i - W, i + W]) {
+        if (k < 0 || k >= owner.length || done[k] || owner[k] !== body) continue;
+        done[k] = 1;
+        found.push(k);
+      }
+    }
+    if (found.length > patch.length) patch = found;
+  });
+  if (patch.length === 0) return null;
+  const mx = patch.reduce((a, i) => a + (i % W), 0) / patch.length;
+  const my = patch.reduce((a, i) => a + Math.floor(i / W), 0) / patch.length;
+  const far = (i: number): number => ((i % W) - mx) ** 2 + (Math.floor(i / W) - my) ** 2;
+  const at = patch.reduce((a, b) => (far(b) < far(a) ? b : a));
+  return [(at % W) / AA, Math.floor(at / W) / AA];
+}
+
+const RADIUS = 19;
+
+/** Puts each number outside its part, away from the middle of the picture and from the other numbers. */
+function standing(spots: readonly { readonly number: number; readonly at: P2 }[], [w, h]: P2): Scene['labels'] {
+  const taken: P2[] = [];
+  return spots.map(({ number, at }) => {
+    const away = Math.atan2(at[1] - h / 2, at[0] - w / 2);
+    let stands: P2 = at;
+    search: for (let far = 75; far < 400; far += 25) {
+      for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2, 3]) {
+        const p: P2 = [at[0] + far * Math.cos(away + turn), at[1] + far * Math.sin(away + turn)];
+        const inside = p[0] > RADIUS + 4 && p[1] > RADIUS + 4 && p[0] < w - RADIUS - 4 && p[1] < h - RADIUS - 4;
+        if (!inside || taken.some((t) => Math.hypot(t[0] - p[0], t[1] - p[1]) < RADIUS * 2.6) || spots.some((s) => Math.hypot(s.at[0] - p[0], s.at[1] - p[1]) < RADIUS * 1.8)) continue;
+        stands = p;
+        break search;
+      }
+    }
+    taken.push(stands);
+    return { number, at, stands };
+  });
+}
+
+async function draw(meshes: readonly TessellatedBody[], eye: V3, colourOf: (i: number) => V3, numbers: ReadonlyMap<number, number>, paths: readonly (readonly [V3, V3])[]): Promise<Scene> {
+  const [w, h] = SIZE;
+  const v = camera(boxOf(meshes), eye, w, h);
+  const { colour, owner } = paint(meshes, v, colourOf);
+  const rgb = new Uint8Array(w * h * 3);
+  smaller(colour, v.W, w, h, (x, y, c) => rgb.set(c, (y * w + x) * 3));
+  const spots = [...numbers].flatMap(([body, number]) => {
+    const at = spotOf(owner, v.W, body);
+    return at ? [{ number, at }] : [];
+  });
+  return { png: await encodePng(w, h, rgb), width: w, height: h, labels: standing(spots, SIZE), paths: paths.map(([a, b]) => [v.at(a), v.at(b)]) };
+}
+
+const moveBy = (offset: V3): Pose => [1, 0, 0, offset[0], 0, 1, 0, offset[1], 0, 0, 1, offset[2]];
+
+/** Whether two bought parts sit on one line, as a screw and its nut do. */
+function inLine(a: PartHint | undefined, b: PartHint | undefined): boolean {
+  if (!a?.facing || !b?.facing || !a.places || !b.places) return false;
+  const k = 'XYZ'.indexOf(a.facing.slice(-1));
+  if (k !== 'XYZ'.indexOf(b.facing.slice(-1))) return false;
+  return a.places.some((p) => b.places!.some((q) => [0, 1, 2].every((i) => i === k || Math.abs(p[i]! - q[i]!) < 0.01)));
+}
+
+/** The order of assembly in steps of one picture each. The first step is the part that all the others go on. */
+export function guideSteps(fits: readonly FitStep[], hints: ReadonlyMap<string, PartHint>): GuideStep[] {
+  const out: { fits: FitStep[] }[] = [];
+  for (const f of fits.slice(1)) {
+    const last = out.at(-1);
+    if (last && last.fits.every((x) => hints.get(x.body)?.facing) && last.fits.some((x) => inLine(hints.get(x.body), hints.get(f.body)))) last.fits.push(f);
+    else out.push({ fits: [f] });
+  }
+  return out;
+}
+
+const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const spokenDrive = (d: Drive): string => {
+  const say = (v: number): string => (d.unit === 'angle' ? `${Math.round((v * 180) / Math.PI) + 0}°` : `${Number(v.toFixed(1)) + 0} mm`);
+  const round = d.unit === 'angle' && d.to - d.from > 2 * Math.PI - 1e-6;
+  const name = d.id.replaceAll('_', ' ');
+  return `${name[0]!.toUpperCase()}${name.slice(1)} ${round ? 'turns all the way round' : `${d.unit === 'angle' ? 'turns' : 'slides'} from ${say(d.from)} to ${say(d.to)}`}`;
+};
+
+function base64(bytes: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+function figure(s: Scene, alt: string): string {
+  const n = (x: number): string => x.toFixed(1);
+  const lines = s.paths.map(([a, b]) => `<line class="way" x1="${n(a[0])}" y1="${n(a[1])}" x2="${n(b[0])}" y2="${n(b[1])}"/>`).join('');
+  const numbers = s.labels.map((l) => {
+    const d = Math.hypot(l.stands[0] - l.at[0], l.stands[1] - l.at[1]) || 1;
+    const edge = [l.stands[0] + ((l.at[0] - l.stands[0]) / d) * RADIUS, l.stands[1] + ((l.at[1] - l.stands[1]) / d) * RADIUS] as const;
+    return `<line class="lead" x1="${n(edge[0])}" y1="${n(edge[1])}" x2="${n(l.at[0])}" y2="${n(l.at[1])}"/><circle class="dot" cx="${n(l.at[0])}" cy="${n(l.at[1])}" r="3.5"/><circle class="ring" cx="${n(l.stands[0])}" cy="${n(l.stands[1])}" r="${RADIUS}"/><text x="${n(l.stands[0])}" y="${n(l.stands[1])}">${l.number}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${s.width} ${s.height}" role="img" aria-label="${esc(alt)}"><image href="data:image/png;base64,${base64(s.png)}" width="${s.width}" height="${s.height}"/>${lines}${numbers}</svg>`;
+}
+
+const STYLE = `
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 900px; padding: 32px 28px; background: #fff; color: #1c2028; font: 15px/1.5 system-ui, sans-serif; }
+h1 { margin: 0 0 4px; font-size: 28px; line-height: 1.2; }
+h2 { margin: 0 0 6px; font-size: 19px; }
+p { margin: 0 0 8px; }
+.sub { color: #5a6270; }
+svg { display: block; width: 100%; height: auto; border: 1px solid #d9dce1; border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; margin: 16px 0 0; }
+th, td { padding: 6px 10px 6px 0; border-bottom: 1px solid #e3e5e9; text-align: left; }
+td.num, th.num { width: 56px; font-variant-numeric: tabular-nums; }
+section { margin-top: 36px; }
+.needs { margin: 0 0 10px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.needs b { display: inline-block; min-width: 22px; height: 22px; margin-right: 6px; border: 1.5px solid #1c2028; border-radius: 11px; text-align: center; font-size: 12px; line-height: 19px; }
+.way { stroke: #c2410c; stroke-width: 2.5; stroke-dasharray: 9 7; }
+.lead { stroke: #1c2028; stroke-width: 1.5; }
+.dot { fill: #1c2028; }
+.ring { fill: #fff; stroke: #1c2028; stroke-width: 2; }
+svg text { font: 600 18px system-ui, sans-serif; fill: #1c2028; text-anchor: middle; dominant-baseline: central; }
+@page { margin: 14mm; }
+@media print {
+  body { max-width: none; padding: 0; font-size: 11pt; }
+  section { break-inside: avoid; margin-top: 8mm; }
+  .steps { break-before: page; }
+  .steps section:first-child { margin-top: 0; }
+  section svg { width: 68%; margin: 0 auto; }
+}`;
+
+/** The guide as one page of HTML, with its pictures in it and no script. */
+export async function assemblyGuide(input: GuideInput): Promise<string> {
+  const { bodies, hints, parts } = input;
+  const solids = new Map([...bodies].flatMap(([id, mesh]) => {
+    const s = Solid.of([mesh]);
+    return s ? [[id, s] as const] : [];
+  }));
+  const fits = takeApart(solids, hints);
+  const ids = fits.map((f) => f.body);
+  // The colours of the app: in the order of the model, not of the assembly.
+  const order = input.colours ?? new Map([...bodies.keys()].map((id, i) => [id, i]));
+  const colour = (id: string): V3 => PART_COLOURS[(order.get(id) ?? 0) % PART_COLOURS.length]!;
+  const lineOf = new Map(parts.flatMap((p, i) => p.bodies.map((b) => [b.id, { number: i + 1, name: p.name, count: b.count }] as const)));
+  const mesh = (id: string): TessellatedBody => bodies.get(id)!;
+  /** Where a part goes in: the places of a bought part, and for another the middle of where it and the part it goes on lie over each other. */
+  const placesOf = ({ body, on }: FitStep): readonly V3[] => {
+    const known = hints.get(body)?.places;
+    if (known && known.length > 0) return known;
+    const [s, h] = [solids.get(body)!, solids.get(on ?? '')];
+    return [[0, 1, 2].map((k) => {
+      const [lo, hi] = h ? [Math.max(s.min[k]!, h.min[k]!), Math.min(s.max[k]!, h.max[k]!)] : [s.min[k]!, s.max[k]!];
+      return hi >= lo ? (lo + hi) / 2 : (s.min[k]! + s.max[k]!) / 2;
+    }) as unknown as V3];
+  };
+
+  const apart = spread(fits, 1);
+  const all = movedMeshes(new Map(ids.map((id) => [id, mesh(id)])), apart);
+  let eye = bestEye(all, new Set(ids.keys()), EYES[0]!);
+  // One number for each line of the list: two bodies of one kind have the same number, and it is written at both.
+  const overview = await draw(all, eye, (i) => colour(ids[i]!), new Map(ids.flatMap((id, i) => (lineOf.has(id) ? [[i, lineOf.get(id)!.number] as const] : []))), []);
+
+  const box = boxOf([...bodies.values()]);
+  const gap = Math.max(5, 0.12 * Math.hypot(...box.max.map((x, k) => x - box.min[k]!)));
+  const name = (id: string): string => {
+    const l = lineOf.get(id);
+    return l && hints.get(id)?.facing ? `${l.count} × ${l.name.split(',')[0]}` : (input.names.get(id) ?? id);
+  };
+  const placed = [ids[0]!];
+  const sections: string[] = [];
+  const steps = guideSteps(fits, hints);
+  for (const [i, step] of steps.entries()) {
+    const offsets = new Map(step.fits.map((f): [string, V3] => {
+      if (!f.out) return [f.body, [0, 0, 0]];
+      const dir = dirOf(f.out);
+      // Parts of this step that go the same way stand behind each other.
+      const by = clearBy(solids.get(f.body)!, f.out, placed.map((id) => solids.get(id)!), gap);
+      const before = step.fits.slice(0, step.fits.indexOf(f)).filter((x) => x.out === f.out).length;
+      return [f.body, dir.map((x) => x * (by + before * gap)) as unknown as V3];
+    }));
+    const shown = [...placed, ...step.fits.map((f) => f.body)];
+    const poses = new Map([...offsets].map(([id, o]) => [id, moveBy(o)]));
+    const meshes = movedMeshes(new Map(shown.map((id) => [id, mesh(id)])), poses);
+    const fresh = new Set(step.fits.map((_, k) => placed.length + k));
+    eye = bestEye(meshes, fresh, eye);
+    const paths = step.fits.flatMap((f) => (f.out ? placesOf(f).map((p): [V3, V3] => [p.map((x, k) => x + offsets.get(f.body)![k]!) as unknown as V3, p]) : []));
+    const scene = await draw(meshes, eye, (k) => (fresh.has(k) ? colour(shown[k]!) : PALE), new Map([...fresh].flatMap((k) => (lineOf.has(shown[k]!) ? [[k, lineOf.get(shown[k]!)!.number] as const] : []))), paths);
+    const words = step.fits.map((f) => {
+      const host = input.names.get(f.on ?? '') ?? '';
+      if (!f.out) return `Fit the <strong>${esc(name(f.body))}</strong>. It cannot slide straight into its place.`;
+      return hints.get(f.body)?.facing ? `Put in <strong>${esc(name(f.body))}</strong> ${FROM[f.out]}.` : `Put the <strong>${esc(name(f.body))}</strong> on the ${esc(host)}, ${FROM[f.out]}.`;
+    });
+    const needs = step.fits.flatMap((f) => (lineOf.has(f.body) ? [`<li><b>${lineOf.get(f.body)!.number}</b>${esc(`${lineOf.get(f.body)!.count} × ${lineOf.get(f.body)!.name}`)}</li>`] : []));
+    sections.push(`<section><h2>Step ${i + 1} of ${steps.length}</h2><p>${words.join(' ')}</p><ul class="needs">${needs.join('')}</ul>${figure(scene, `Step ${i + 1}`)}</section>`);
+    placed.push(...step.fits.map((f) => f.body));
+  }
+  const rows = parts.map((p, i) => `<tr><td class="num">${i + 1}</td><td class="num">${p.count} ×</td><td>${esc(p.name)}</td><td>${p.get === 'buy' ? 'Buy' : 'Make'}</td></tr>`).join('');
+  const check = input.drives.length > 0 ? `<section><h2>Check that it moves</h2>${input.drives.map((d) => `<p>${esc(spokenDrive(d))}.</p>`).join('')}</section>` : '';
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(input.title)}: assembly guide</title><style>${STYLE}</style></head>
+<body><h1>${esc(input.title)}</h1><p class="sub">Assembly guide. Start with the ${esc(input.names.get(ids[0]!) ?? ids[0]!)}. Left, right, front and back are as in the front view of the model.</p>
+${figure(overview, 'All parts, drawn apart')}
+<table><thead><tr><th class="num">No.</th><th class="num">Count</th><th>Part</th><th>Make or buy</th></tr></thead><tbody>${rows}</tbody></table>
+<div class="steps">${sections.join('\n')}</div>${check}
+</body></html>
+`;
+}

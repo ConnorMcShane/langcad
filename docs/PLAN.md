@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 12:10
+Updated: 2026-12-24 14:00
 
 ## Decisions
 
@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 14:00 | The assembly guide: the Guide button at the foot of the 3D view gives a picture for each step, with the new parts in colour and numbered, the way they go in, what to buy and make, and what must move at the end. To print, save as a PDF, or keep as one file. Each part of an assembly has its own colour in the 3D view, and Fit takes in parts that are drawn apart |
 | 2026-12-24 13:10 | Screws, nuts, washers and bearings by their size name, a parts list, and an exploded view that you pull apart with a slider. The order of assembly is worked out from the shapes, which is the base for the assembly guide. Haiku on the 21 tasks with the new language: 98%, 18 of 21 (was 99%, 18 of 21). Asked for the phone holder again, it bolted the clamp and the tilt together by itself |
 | 2026-12-24 12:34 | Everyday requests asked of Haiku: a phone holder for a bike, a hinged box and a hand-cranked gearbox. All built on the first version; the collision check found a mistake in each, and one more version cleared it (1 to 3 minutes each). The first phone holder had nothing in front of the phone, so the guide now asks what holds a thing in each direction, and says that a known weakness is to be fixed, not reported. New: a plane written inside a sketch is put right by itself, and attached parts that do not touch are reported. Still weak: no screws or nuts, and a clamp that only slides on from the end of the bar |
 | 2026-12-24 12:17 | Moving parts, language 1.5: `hinge`, `slider`, `gears` and `attach`, real gear teeth with `gear(...)`, a check at each build of what runs into what, and sliders with a play button in the 3D view. The phone holder for a bike, asked of Qwen in the app: 16 minutes, ten versions, none without errors, so nothing was made. The app stopped it, as it should |
@@ -343,9 +344,9 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Line drawings from any side | planned | R13 | The geometry engine can already work out visible and hidden edges |
 | Sizes on a drawing | planned | R13 | Taken from the params and measured holes |
 | Exploded view | live | R13 | The Take apart slider at the foot of the 3D view. The way out and the order come from the shapes alone. A part that has no way in is reported. Changing it by hand comes later |
-| Numbers and parts list on the drawing | planned | R13 | |
-| Step-by-step assembly guide | planned | R13 | One picture for each step with the new parts marked, the screws needed and a short text. Order worked out by code, words by the assistant |
-| Save as PDF and SVG | planned | R13 | |
+| Numbers and parts list on the drawing | live | R13 | The first picture of the assembly guide: all parts drawn apart, each with its number in the parts list |
+| Step-by-step assembly guide | live | R13 | The Guide button at the foot of the 3D view. One picture for each step, screws with their washers and nuts in one step. Order, pictures and words all come from code, so the guide cannot say what the design does not do. Chosen in autonomous mode; you can ask for words by the assistant. `npm run cad -- part.cad --guide steps.html` does the same |
+| Save as PDF and SVG | building | R13 | The assembly guide prints and saves as a PDF. Drawings as SVG come with the line drawings |
 
 ### Code and ways of working
 

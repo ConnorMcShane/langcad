@@ -103,6 +103,7 @@ export class BodyVisual {
   private selectPoints: Points | null = null;
   private appliedKey = '';
   private disposed = false;
+  private tint: number | null = null;
 
   constructor(mesh: DisplayMesh, res: VisualResources, parent: Group) {
     this.bodyId = mesh.bodyId;
@@ -159,9 +160,15 @@ export class BodyVisual {
     parent.add(this.root);
   }
 
+  /** The colour of its own that a part of an assembly has. Null: the colour of the theme, as a single part. */
+  setTint(tint: number | null): void {
+    this.tint = tint;
+    this.faceMaterial.color.setHex(tint ?? this.res.palette.body);
+  }
+
   /** Applies a theme's colours to this body's own material. The shared materials are updated by VisualResources. */
   setPalette(palette: ViewportPalette): void {
-    this.faceMaterial.color.setHex(palette.body);
+    this.faceMaterial.color.setHex(this.tint ?? palette.body);
     this.hoverColor.setHex(palette.hover);
     this.selectColor.setHex(palette.highlight);
     this.choiceColor.setHex(palette.highlight);

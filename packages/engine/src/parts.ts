@@ -3,49 +3,59 @@
 import { evaluateSource, isoMetricHole, shopName, type ModelDocument, type RegenResult } from '@cad/document';
 import type { PartHint } from './exploded';
 import type { Mechanism } from './moving';
+import type { V3 } from './solid';
 
 export interface PartLine {
   readonly id: string;
   readonly count: number;
   readonly name: string;
   readonly get: 'make' | 'buy';
+  /** The bodies it counts, and how many each one holds. */
+  readonly bodies: readonly { readonly id: string; readonly count: number }[];
 }
 
 /** A nut goes on after its washer, and that after the screw. */
 const LAST = { bearing: 1, screw: 2, washer: 3, nut: 4 } as const;
 
+/** Reads a size as it was built, with the values the params had. */
+function valueIn(doc: ModelDocument, params: RegenResult['paramValues']): (expr: string) => number | undefined {
+  const env = new Map(doc.parameters.flatMap((p) => {
+    const v = params.get(p.id);
+    return v ? [[p.name, v] as const] : [];
+  }));
+  return (expr) => {
+    const v = evaluateSource(expr, env);
+    return v.kind === 'num' ? v.value : undefined;
+  };
+}
+
 /** What is known of the bought parts before their shapes are looked at. */
-export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>): Map<string, PartHint> {
+export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, params: RegenResult['paramValues'] = new Map()): Map<string, PartHint> {
+  const value = params.size > 0 || doc.parameters.length === 0 ? valueIn(doc, params) : () => undefined;
   const moves = new Set(m.joints.map((j) => j.body));
   const holds = m.joints.flatMap((j) => ('on' in j && j.on !== undefined && !moves.has(j.on) ? [[j.on, { still: true }] as const] : []));
   return new Map<string, PartHint>([...holds, ...doc.features.flatMap((f) => {
     if (f.kind !== 'standardPart') return [];
     const h = f.part === 'screw' ? isoMetricHole(f.size) : undefined;
-    return [[f.id, { facing: f.facing, last: LAST[f.part], ...(h ? { bite: (h.nominal - h.tapDrill) / 2 } : {}) }] as const];
+    const places = f.places.map((p) => p.map((x) => value(x.expr)) as unknown as V3).filter((p) => p.every((x) => x !== undefined));
+    return [[f.id, { facing: f.facing, places, last: LAST[f.part], ...(h ? { bite: (h.nominal - h.tapDrill) / 2 } : {}) }] as const];
   })]);
 }
 
 /** What the assembly is made of. The same bought part on two lines of the program is one line here. */
 export function partsList(doc: ModelDocument, bodies: readonly { readonly id: string; readonly name: string; readonly visible: boolean }[], params: RegenResult['paramValues']): PartLine[] {
-  const env = new Map(doc.parameters.flatMap((p) => {
-    const v = params.get(p.id);
-    return v ? [[p.name, v] as const] : [];
-  }));
-  const value = (expr: string): number | undefined => {
-    const v = evaluateSource(expr, env);
-    return v.kind === 'num' ? v.value : undefined;
-  };
+  const value = valueIn(doc, params);
   const buy = new Map<string, PartLine>();
   const make: PartLine[] = [];
   for (const b of bodies) {
     const f = doc.features.find((x) => x.id === b.id);
     if (f?.kind !== 'standardPart') {
-      if (b.visible) make.push({ id: b.id, count: 1, name: b.name, get: 'make' });
+      if (b.visible) make.push({ id: b.id, count: 1, name: b.name, get: 'make', bodies: [{ id: b.id, count: 1 }] });
       continue;
     }
     const name = shopName(f.part, f.size, f.head, f.length ? value(f.length.expr) : undefined);
     const known = buy.get(name);
-    buy.set(name, { id: known?.id ?? b.id, count: (known?.count ?? 0) + f.places.length, name, get: 'buy' });
+    buy.set(name, { id: known?.id ?? b.id, count: (known?.count ?? 0) + f.places.length, name, get: 'buy', bodies: [...(known?.bodies ?? []), { id: b.id, count: f.places.length }] });
   }
   return buy.size === 0 && make.length < 2 ? [] : [...make, ...buy.values()];
 }

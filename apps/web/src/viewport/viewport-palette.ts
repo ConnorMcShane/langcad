@@ -1,3 +1,4 @@
+import { PART_COLOURS } from '@cad/engine/render';
 import type { Theme } from '../state/workspace-store';
 
 /**
@@ -31,6 +32,12 @@ export interface ViewportPalette {
   planeTop: number;
   planeFront: number;
   planeRight: number;
+}
+
+/** The colour of one part of an assembly, by its place among the bodies. The assembly guide has the same colours. */
+export function partColour(place: number): number {
+  const [r, g, b] = PART_COLOURS[place % PART_COLOURS.length]!;
+  return (r << 16) | (g << 8) | b;
 }
 
 /** Fill colour of an origin plane in a palette. */

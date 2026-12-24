@@ -5,7 +5,7 @@
 import type { TessellatedBody } from '@cad/document';
 import { encodePng } from './png';
 
-type V3 = readonly [number, number, number];
+export type V3 = readonly [number, number, number];
 export type ViewName = 'iso' | 'back' | 'below' | 'front' | 'right' | 'left' | 'top' | 'bottom';
 
 export interface RenderOptions {
@@ -42,8 +42,8 @@ const VIEWS: Readonly<Record<ViewName, { right: V3; up: V3; label: string; acros
 // Three slanted views: the eye direction, from which "up" follows.
 const EYES: Partial<Record<ViewName, V3>> = { iso: [T, -T, T], back: [-T, T, T], below: [T, -T, -T] };
 
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 function basis(v: ViewName): { right: V3; up: V3; eye: V3 } {
   const { right, up } = VIEWS[v];
@@ -52,7 +52,8 @@ function basis(v: ViewName): { right: V3; up: V3; eye: V3 } {
   return { right, up: cross(eye, right), eye };
 }
 
-const COLOURS: readonly V3[] = [[142, 170, 204], [214, 170, 120], [150, 192, 150], [204, 150, 160], [178, 160, 206], [190, 190, 140]];
+/** One colour for each part, in turn. The app and the assembly guide use the same ones. */
+export const PART_COLOURS: readonly V3[] = [[142, 170, 204], [214, 170, 120], [150, 192, 150], [204, 150, 160], [178, 160, 206], [190, 190, 140]];
 const CUT: V3 = [226, 96, 72];
 const PAPER: V3 = [250, 250, 248];
 const INK: V3 = [28, 32, 40];
@@ -91,35 +92,45 @@ class Canvas {
   }
 }
 
-const AA = 2;
+/** Fine pixels for each pixel, both ways. */
+export const AA = 2;
 
-function drawView(canvas: Canvas, ox: number, oy: number, [w, h]: readonly [number, number], view: ViewName, bodies: readonly TessellatedBody[], lo: V3, hi: V3, section: RenderOptions['section'], names: NonNullable<RenderOptions['names']>): void {
-  const { right, up, eye } = basis(view);
-  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i): V3 => [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]]);
-  const span = (d: V3): [number, number] => {
-    const v = corners.map((c) => dot(c, d));
-    return [Math.min(...v), Math.max(...v)];
-  };
-  const [r0, r1] = span(right);
-  const [u0, u1] = span(up);
-  const [e0, e1] = span(eye);
-  const top = 22;
-  const bottom = 20;
-  const W = w * AA;
-  const H = (h - top - bottom) * AA;
-  const scale = Math.min((W * 0.9) / Math.max(r1 - r0, 1e-6), (H * 0.92) / Math.max(u1 - u0, 1e-6));
-  const cx = W / 2 - ((r0 + r1) / 2) * scale;
-  const cy = H / 2 + ((u0 + u1) / 2) * scale;
+/** A picture in the making: its size in fine pixels, the way it is looked at, and where the model lands on it. */
+export interface Eye {
+  readonly W: number;
+  readonly H: number;
+  readonly right: V3;
+  readonly up: V3;
+  readonly eye: V3;
+  readonly scale: number;
+  readonly cx: number;
+  readonly cy: number;
+  /** How deep the model is along the eye (mm). */
+  readonly reach: number;
+}
+
+export interface Painted {
+  readonly colour: Uint8Array;
+  readonly depth: Float32Array;
+  /** Which body is seen at each pixel, by its place in the list; -1 for none. */
+  readonly owner: Int16Array;
+  readonly slack: number;
+}
+
+/** Draws bodies with a depth buffer, and then their edges where no face is in front of them. */
+export function paint(bodies: readonly TessellatedBody[], v: Eye, colourOf: (body: number) => V3, section?: RenderOptions['section']): Painted {
+  const { W, H, right, up, eye, scale, cx, cy } = v;
   const depth = new Float32Array(W * H).fill(-Infinity);
   const colour = new Uint8Array(W * H * 3);
   for (let i = 0; i < colour.length; i++) colour[i] = PAPER[(i % 3) as 0 | 1 | 2];
+  const owner = new Int16Array(W * H).fill(-1);
   const axis = section ? { X: 0, Y: 1, Z: 2 }[section.axis] : 0;
   const cutAt = section?.at ?? Infinity;
   const light: V3 = [eye[0] * 0.75 + up[0] * 0.5 - right[0] * 0.3, eye[1] * 0.75 + up[1] * 0.5 - right[1] * 0.3, eye[2] * 0.75 + up[2] * 0.5 - right[2] * 0.3];
   const lightLength = Math.hypot(...light);
 
   bodies.forEach((body, bi) => {
-    const base = COLOURS[bi % COLOURS.length]!;
+    const base = colourOf(bi);
     for (const f of body.faces) {
       const count = f.positions.length / 3;
       const X = new Float32Array(count);
@@ -159,16 +170,17 @@ function drawView(canvas: Canvas, ox: number, oy: number, [w, h]: readonly [numb
             const i = y * W + x;
             if (z <= depth[i]!) continue;
             depth[i] = z;
-            let paint: V3 = CUT;
+            owner[i] = bi;
+            let shade: V3 = CUT;
             let k = 1;
             if (!inside) {
               const nx = wa * f.normals[a * 3]! + wb * f.normals[b * 3]! + wc * f.normals[c * 3]!;
               const ny = wa * f.normals[a * 3 + 1]! + wb * f.normals[b * 3 + 1]! + wc * f.normals[c * 3 + 1]!;
               const nz = wa * f.normals[a * 3 + 2]! + wb * f.normals[b * 3 + 2]! + wc * f.normals[c * 3 + 2]!;
               k = 0.5 + 0.55 * Math.max(0, (nx * light[0] + ny * light[1] + nz * light[2]) / (lightLength * (Math.hypot(nx, ny, nz) || 1)));
-              paint = base;
+              shade = base;
             }
-            for (let q = 0; q < 3; q++) colour[i * 3 + q] = Math.min(255, paint[q as 0]! * k);
+            for (let q = 0; q < 3; q++) colour[i * 3 + q] = Math.min(255, shade[q as 0]! * k);
           }
         }
       }
@@ -176,7 +188,7 @@ function drawView(canvas: Canvas, ox: number, oy: number, [w, h]: readonly [numb
   });
 
   // Edges, where no face is in front of them.
-  const slack = (e1 - e0) * 0.004 + 1.2 / scale;
+  const slack = v.reach * 0.004 + 1.2 / scale;
   for (const body of bodies) {
     for (const e of body.edges) {
       for (let i = 0; i + 5 < e.points.length; i += 3) {
@@ -207,14 +219,39 @@ function drawView(canvas: Canvas, ox: number, oy: number, [w, h]: readonly [numb
       }
     }
   }
+  return { colour, depth, owner, slack };
+}
 
-  for (let y = 0; y < H / AA; y++) {
+/** From fine pixels to the pixels of the picture, each the middle of AA x AA. */
+export function smaller(colour: Uint8Array, W: number, w: number, h: number, set: (x: number, y: number, c: V3) => void): void {
+  for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const sum = [0, 0, 0];
       for (let j = 0; j < AA; j++) for (let i = 0; i < AA; i++) for (let q = 0; q < 3; q++) sum[q]! += colour[((y * AA + j) * W + x * AA + i) * 3 + q]!;
-      canvas.set(ox + x, oy + top + y, [sum[0]! / (AA * AA), sum[1]! / (AA * AA), sum[2]! / (AA * AA)]);
+      set(x, y, [sum[0]! / (AA * AA), sum[1]! / (AA * AA), sum[2]! / (AA * AA)]);
     }
   }
+}
+
+function drawView(canvas: Canvas, ox: number, oy: number, [w, h]: readonly [number, number], view: ViewName, bodies: readonly TessellatedBody[], lo: V3, hi: V3, section: RenderOptions['section'], names: NonNullable<RenderOptions['names']>): void {
+  const { right, up, eye } = basis(view);
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i): V3 => [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]]);
+  const span = (d: V3): [number, number] => {
+    const v = corners.map((c) => dot(c, d));
+    return [Math.min(...v), Math.max(...v)];
+  };
+  const [r0, r1] = span(right);
+  const [u0, u1] = span(up);
+  const [e0, e1] = span(eye);
+  const top = 22;
+  const bottom = 20;
+  const W = w * AA;
+  const H = (h - top - bottom) * AA;
+  const scale = Math.min((W * 0.9) / Math.max(r1 - r0, 1e-6), (H * 0.92) / Math.max(u1 - u0, 1e-6));
+  const cx = W / 2 - ((r0 + r1) / 2) * scale;
+  const cy = H / 2 + ((u0 + u1) / 2) * scale;
+  const { colour, depth, slack } = paint(bodies, { W, H, right, up, eye, scale, cx, cy, reach: e1 - e0 }, (bi) => PART_COLOURS[bi % PART_COLOURS.length]!, section);
+  smaller(colour, W, w, H / AA, (x, y, c) => canvas.set(ox + x, oy + top + y, c));
   const { label, across } = VIEWS[view];
   if (across && !section) writeNames(canvas, names, { ox, oy: oy + top, w, h: H / AA, eye, at: (p) => [(cx + dot(p, right) * scale) / AA, (cy - dot(p, up) * scale) / AA], depth: (x, y) => depth[Math.floor(y * AA) * W + Math.floor(x * AA)]!, near: slack });
   canvas.text(ox + 8, oy + 7, label, 1, INK);

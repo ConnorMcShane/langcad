@@ -15,6 +15,13 @@ export interface PartHint {
   readonly still?: true;
   /** How deep the thread of a screw may cut into the parts it holds (mm). */
   readonly bite?: number;
+  /** Where each one of them sits. */
+  readonly places?: readonly V3[];
+}
+
+export interface Box {
+  readonly min: readonly number[];
+  readonly max: readonly number[];
 }
 
 /** One part, in the order of putting them together. */
@@ -67,6 +74,21 @@ function passes(a: Solid, b: Solid, skin: number): { readonly up: boolean; reado
     }
   }
   return { up, down };
+}
+
+/** How far a part goes to be drawn clear of the others, with a gap. Others that it does not pass do not count. */
+export function clearBy(here: Box, way: Way, others: readonly Box[], gap: number): number {
+  const { k: axis, s } = WAYS.find((w) => w.way === way)!;
+  return others.reduce((by, b) => {
+    if ([0, 1, 2].some((k) => k !== axis && (here.max[k]! <= b.min[k]! || here.min[k]! >= b.max[k]!))) return by;
+    return Math.max(by, gap + (s > 0 ? b.max[axis]! - here.min[axis]! : here.max[axis]! - b.min[axis]!));
+  }, gap);
+}
+
+/** The way as a direction. */
+export function dirOf(way: Way): V3 {
+  const { k, s } = WAYS.find((w) => w.way === way)!;
+  return [0, 1, 2].map((i) => (i === k ? s : 0)) as unknown as V3;
 }
 
 const volumeOf = (s: Solid): number => s.size[0] * s.size[1] * s.size[2];
@@ -130,12 +152,7 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
       continue;
     }
     const here = boxOf(id, from);
-    let by = gap;
-    for (const s of steps) {
-      const b = boxOf(s.body, s.offset);
-      if ([0, 1, 2].some((k) => k !== way.k && (here.max[k]! <= b.min[k]! || here.min[k]! >= b.max[k]!))) continue;
-      by = Math.max(by, gap + (way.s > 0 ? b.max[way.k]! - here.min[way.k]! : here.max[way.k]! - b.min[way.k]!));
-    }
+    const by = clearBy(here, way.way, steps.map((s) => boxOf(s.body, s.offset)), gap);
     const offset = from.map((x, k) => (k === way.k ? x + way.s * by : x)) as unknown as V3;
     steps.push({ body: id, out: way.way, offset, on: host.s.body });
   }

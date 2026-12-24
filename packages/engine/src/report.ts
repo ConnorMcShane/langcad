@@ -523,12 +523,12 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const missed = ok ? unmet(compiled, bodies) : [];
   const bought = new Map(doc.features.flatMap((f) => (f.kind === 'standardPart' ? [[f.id, f] as const] : [])));
   const made = bodies.filter((b) => !bought.has(b.id));
-  const bites = new Map([...partHints(doc, mechanism)].flatMap(([id, h]) => (h.bite === undefined ? [] : [[id, h.bite] as const])));
+  const bites = new Map([...partHints(doc, mechanism, result?.paramValues)].flatMap(([id, h]) => (h.bite === undefined ? [] : [[id, h.bite] as const])));
   const motion = ok && bodies.length > 1 ? checkMotion(mechanism, meshes, bites) : undefined;
   const fit = ok && bodies.length > 1 ? takeApart(new Map(bodies.flatMap((b) => {
     const s = b.visible && meshes.has(b.id) ? Solid.of([meshes.get(b.id)!]) : null;
     return s ? [[b.id, s] as const] : [];
-  })), partHints(doc, mechanism)) : [];
+  })), partHints(doc, mechanism, result?.paramValues)) : [];
   if (ok) missed.push(...lostJoints(mechanism));
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
   if (motion) missed.push(...collisions(compiled, motion));

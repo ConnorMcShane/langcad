@@ -3,6 +3,7 @@
 //   npm run cad -- part.cad --render part.png       and draw it
 //   npm run cad -- part.cad --render cut.png --views front,iso --section Y=0
 //   npm run cad -- part.cad --render apart.png --explode   the parts drawn away from each other
+//   npm run cad -- part.cad --guide steps.html              an assembly guide as one page, to read or print
 //   npm run cad -- --skill                          print the language guide
 // It exits with 1 when the part did not build.
 
@@ -10,7 +11,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { languageSkill } from '@cad/document';
 import { buildProgram } from './build';
 import { createHeadlessEngine } from './headless';
+import { assemblyGuide } from './assembly-guide';
 import { spread } from './exploded';
+import { partHints } from './parts';
 import { movedMeshes } from './moving';
 import { formatReport } from './report';
 import { renderPng, type RenderOptions, type ViewName } from './render';
@@ -40,6 +43,16 @@ if (args.includes('--skill')) {
     const png = await renderPng(args.includes('--explode') ? movedMeshes(built.meshes, spread(built.report.fit, 1)) : [...built.meshes.values()], options);
     if (png) writeFileSync(out, png);
     console.log(png ? `\nPicture: ${out}` : '\nNothing to draw.');
+  }
+  const guide = option('guide');
+  if (guide) {
+    const { compiled, result, mechanism, meshes, report } = built;
+    if (report.fit.length < 2 || !result) console.log('\nNo guide: it needs a program that builds, with two parts or more.');
+    else {
+      const shown = new Set(report.fit.map((s) => s.body));
+      writeFileSync(guide, await assemblyGuide({ title: compiled.document.name, bodies: new Map([...meshes].filter(([id]) => shown.has(id))), names: new Map(report.bodies.map((b) => [b.id, b.name])), hints: partHints(compiled.document, mechanism, result.paramValues), parts: report.parts, drives: mechanism.drives }));
+      console.log(`\nGuide: ${guide}`);
+    }
   }
   await engine.dispose();
   process.exit(built.report.ok ? 0 : 1);

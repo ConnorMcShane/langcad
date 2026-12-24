@@ -61,6 +61,17 @@ test('an assembly without joints comes apart in the view, and has a list of part
   await page.getByTestId('parts-toggle').click();
   await expect(page.getByTestId('parts-list').getByRole('row')).toHaveText(['1 ×UpperMake', '1 ×LowerMake', '2 ×M5 x 45 socket head screw, ISO 4762Buy', '2 ×M5 washer, ISO 7089Buy', '2 ×M5 nut, ISO 4032Buy']);
   await page.getByTestId('parts-toggle').click();
+
+  // The guide: every step with its picture, and a file to keep.
+  await page.getByTestId('assembly-guide-open').click();
+  const guide = page.frameLocator('[data-testid="assembly-guide-page"]');
+  await expect(guide.getByRole('heading', { level: 2 })).toHaveText(['Step 1 of 2', 'Step 2 of 2'], { timeout: 30_000 });
+  await expect(guide.getByRole('img')).toHaveCount(3);
+  const saved = page.waitForEvent('download');
+  await page.getByTestId('assembly-guide-save').click();
+  expect((await saved).suggestedFilename()).toBe('Bolted-clamp-assembly-guide.html');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('assembly-guide')).toHaveCount(0);
   // Only the part of the view above the bar, which changes by itself when a button has the focus.
   const box = (await page.locator('.viewport-host canvas').first().boundingBox())!;
   const picture = (): Promise<Buffer> => page.screenshot({ clip: { x: box.x + 80, y: box.y + 80, width: box.width - 280, height: box.height - 260 } });
@@ -73,6 +84,23 @@ test('an assembly without joints comes apart in the view, and has a list of part
   await page.getByTestId('motion-reset').click();
   await expect(page.getByTestId('motion-apart-state')).toHaveText('0%');
   await expect.poll(async () => (await picture()).equals(together)).toBe(true);
+  // Fit takes in the parts where they are shown: the same button gives another view when they are apart.
+  const settled = async (): Promise<Buffer> => {
+    await page.getByTestId('fit-view').click();
+    let last = await picture();
+    await expect.poll(async () => {
+      const now = await picture();
+      const same = now.equals(last);
+      last = now;
+      return same;
+    }, { intervals: [400] }).toBe(true);
+    return last;
+  };
+  await apart.focus();
+  await apart.press('End');
+  await expect(page.getByTestId('motion-apart-state')).toHaveText('100%');
+  const before = await picture();
+  expect((await settled()).equals(before)).toBe(false);
   await expect(text(page)).toHaveValue(CLAMP);
   expect(errors).toEqual([]);
 });

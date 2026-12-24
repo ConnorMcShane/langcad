@@ -1,4 +1,5 @@
 import {
+  Box3,
   DirectionalLight,
   Group,
   HemisphereLight,
@@ -55,7 +56,7 @@ import { isPointHidden, occluderOver, type EyeModel, type OccluderScene } from '
 import { rangeOwner } from './range-lookup';
 import { ResourceTracker } from './resource-tracker';
 import { ViewportInput } from './viewport-input';
-import { VIEWPORT_PALETTES, type ViewportPalette } from './viewport-palette';
+import { partColour, VIEWPORT_PALETTES, type ViewportPalette } from './viewport-palette';
 import { cubeRotationRows, type Rows3 } from './view-cube-math';
 import { SectionCap, type SectionPlane } from './section';
 import { VisualResources } from './visual-resources';
@@ -584,8 +585,8 @@ export class SceneViewport {
     }
     if (command.type === 'fit') {
       const aspect = this.width / this.height;
-      const distance = fitDistance(this.contentRadius, aspect);
-      this.rig.frame(this.contentCenter, distance, performance.now());
+      const { center, radius } = this.moved.size > 0 ? this.movedBounds() : { center: this.contentCenter, radius: this.contentRadius };
+      this.rig.frame(center, fitDistance(radius, aspect), performance.now());
     } else {
       const current = this.rig.state;
       const next =
@@ -1006,6 +1007,8 @@ export class SceneViewport {
     for (const id of Object.keys(next)) {
       if (next[id] !== prev[id]) this.upsertBody(next[id]!);
     }
+    const several = this.bodies.size > 1;
+    Object.keys(next).forEach((id, i) => this.bodies.get(id)?.visual.setTint(several ? partColour(i) : null));
     this.afterBodiesChanged();
   }
 
@@ -1154,6 +1157,18 @@ export class SceneViewport {
     this.origin.setBodiesPresent(this.bodies.size > 0);
     this.applyHighlights();
     this.invalidate();
+  }
+
+  /** The bounds with each part where it is shown, for parts that are moved or drawn apart. */
+  private movedBounds(): { center: Vec3; radius: number } {
+    const all = new Box3();
+    for (const [id, rec] of this.bodies) {
+      const b = this.hiddenBodies.has(id) ? null : boundsOf(rec.mesh);
+      if (b) all.union(new Box3(new Vector3(...b.min), new Vector3(...b.max)).applyMatrix4(rec.visual.root.matrix));
+    }
+    if (all.isEmpty()) return { center: this.contentCenter, radius: this.contentRadius };
+    const c = all.getCenter(new Vector3());
+    return { center: [c.x, c.y, c.z], radius: Math.max(all.getSize(new Vector3()).length() / 2, 1) };
   }
 
   private updateContentBounds(): void {

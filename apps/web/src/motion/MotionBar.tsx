@@ -1,14 +1,18 @@
 // The bar for an assembly, at the foot of the view: one slider for each joint that can be set, one that draws the parts away from each
 // other, the list of parts, and back to rest. Shown when the program has joints or more than one body.
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useStore } from 'zustand';
-import { partHints, partsList } from '@cad/engine/parts';
+import type { GuideInput } from '@cad/engine/assembly-guide';
+import { partHints, partsList, type PartLine } from '@cad/engine/parts';
 import { Icon } from '../ui/Icon';
 import { modelling } from '../modelling/runtime';
 import type { DisplayMesh } from '../viewport/display-mesh';
 import type { SceneViewport } from '../viewport/scene-viewport';
 import { forgetSteps, motionStore, playedValue, playTo, posesNow, resetMotion, setApart, setDrive, setMechanism, settingText, togglePlay } from './motion-store';
+import { AssemblyGuideDialog } from './AssemblyGuideDialog';
 import { runExploded } from './run-exploded';
+import { drawnBody } from './run-guide';
 import './motion.css';
 
 const nameOf = (id: string): string => id.replaceAll('_', ' ');
@@ -19,6 +23,7 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
   const doc = useStore(modelling.store, (s) => s.document);
   const paramValues = useStore(modelling.store, (s) => s.paramValues);
   const [listed, setListed] = useState(false);
+  const [guide, setGuide] = useState<GuideInput | null>(null);
   const [asked, setAsked] = useState(false);
   const [failed, setFailed] = useState(false);
   const meshes = useMemo(() => Object.values(bodies).filter((m) => !hidden.includes(m.bodyId)), [bodies, hidden]);
@@ -36,8 +41,8 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
   // Worked out only when someone wants to see it.
   useEffect(() => {
     if (!asked || !several) return;
-    return runExploded(meshes, partHints(doc, mechanism), (found) => motionStore.setState({ steps: found }), () => setFailed(true));
-  }, [asked, several, meshes, doc, mechanism]);
+    return runExploded(meshes, partHints(doc, mechanism, paramValues), (found) => motionStore.setState({ steps: found }), () => setFailed(true));
+  }, [asked, several, meshes, doc, mechanism, paramValues]);
 
   useEffect(() => {
     if (!viewport) return;
@@ -58,11 +63,21 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
     return () => cancelAnimationFrame(frame);
   }, [mechanism, playing]);
 
-  const parts = useMemo(() => {
-    if (!listed) return [];
+  const allParts = (): PartLine[] => {
     const on = new Set(meshes.map((m) => m.bodyId));
     return partsList(doc, doc.bodies.filter((b) => on.has(b.id)), paramValues);
-  }, [listed, meshes, doc, paramValues]);
+  };
+  const parts = listed && several ? allParts() : [];
+  const openGuide = (): void =>
+    setGuide({
+      title: doc.name,
+      bodies: new Map(meshes.map((m) => [m.bodyId, drawnBody(m)])),
+      names: new Map(doc.bodies.map((b) => [b.id, b.name])),
+      hints: partHints(doc, mechanism, paramValues),
+      parts: allParts(),
+      drives: mechanism.drives,
+      colours: new Map(Object.keys(bodies).map((id, i) => [id, i])),
+    });
 
   if (!shown || (mechanism.drives.length === 0 && !several)) return null;
   const moved = apart !== 0 || Object.values(values).some((v) => v !== 0);
@@ -122,6 +137,12 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
           Parts
         </button>
       ) : null}
+      {several ? (
+        <button type="button" className="btn" data-testid="assembly-guide-open" title="How to put it together, step by step" onClick={openGuide}>
+          Guide
+        </button>
+      ) : null}
+      {guide ? createPortal(<AssemblyGuideDialog input={guide} onClose={() => setGuide(null)} />, document.body) : null}
       <button type="button" className="btn motion-reset" disabled={!moved} data-testid="motion-reset" title="Put the parts back as they are drawn" onClick={resetMotion}>
         Reset
       </button>
