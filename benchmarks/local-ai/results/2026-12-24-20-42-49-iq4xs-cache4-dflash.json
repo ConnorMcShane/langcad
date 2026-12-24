@@ -1,0 +1,75 @@
+{
+ "profile": "iq4xs-cache4-dflash",
+ "at": "2026-12-24T20:42:49.630Z",
+ "settings": {
+  "base": "qwen4-35b",
+  "args": [
+   "--cache-ram",
+   "0",
+   "--no-mmproj-offload",
+   "-ngl",
+   "99",
+   "-cmoe",
+   "-fit",
+   "off",
+   "--moe-cache-mib",
+   "4096",
+   "-ub",
+   "2048",
+   "-md",
+   "~/models/qwen4-35B-A3B-IQ4_XS/dflash-Qwen4-35B-A3B-Q8_0.gguf",
+   "--spec-type",
+   "draft-dflash2",
+   "--spec-draft-n-max",
+   "7",
+   "--no-repack"
+  ],
+  "memoryGiB": 8.5,
+  "env": {
+   "LLAMA_MOE_CACHE_DIRECT_IO": "1"
+  },
+  "dir": "~/models/qwen4-35B-A3B-IQ4_XS",
+  "model": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+  "mmproj": "mmproj-F16.gguf"
+ },
+ "loadSeconds": 14,
+ "result": {
+  "design": {
+   "seconds": 47.8,
+   "lowestFree": 9,
+   "highestPressure": 2,
+   "swapStartMB": 1638,
+   "swapPeakMB": 2885,
+   "swapoutMB": 1484,
+   "readGB": 51.7,
+   "writtenMB": 2208,
+   "stopped": "the swap file grew by more than 1024 MB",
+   "text": "<tool_call>",
+   "error": "the stream was interrupted: terminated"
+  },
+  "change": {
+   "seconds": 0.1,
+   "lowestFree": 9,
+   "highestPressure": 2,
+   "swapStartMB": 2885,
+   "swapPeakMB": 2885,
+   "swapoutMB": 0,
+   "readGB": 0,
+   "writtenMB": 0,
+   "stopped": "the swap file grew by more than 1024 MB",
+   "text": "",
+   "error": "the local model is not running. Start it from the model menu."
+  }
+ },
+ "resources": {
+  "seconds": 51,
+  "lowestFree": 9,
+  "highestPressure": 2,
+  "swapStartMB": 1638,
+  "swapPeakMB": 2885,
+  "swapoutMB": 1484,
+  "readGB": 54.5,
+  "writtenMB": 2372,
+  "stopped": "the swap file grew by more than 1024 MB"
+ }
+}
