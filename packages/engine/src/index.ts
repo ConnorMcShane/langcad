@@ -10,6 +10,7 @@ export * from './moving';
 export * from './exploded';
 export * from './parts';
 export * from './assembly-guide';
+export * from './drawing';
 export * from './recipes';
 export * from './workbench';
 export * from './design-loop';

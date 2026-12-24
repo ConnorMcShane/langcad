@@ -1,0 +1,23 @@
+/* A page made from the model, in a dialog. */
+.dialog.page-dialog {
+  width: min(980px, calc(100vw - 32px));
+  height: calc(100vh - 64px);
+}
+
+.page-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.page-dialog iframe {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}
+
+.page-dialog-wait {
+  margin: auto;
+  color: var(--text-2);
+}

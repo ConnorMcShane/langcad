@@ -72,6 +72,17 @@ test('an assembly without joints comes apart in the view, and has a list of part
   expect((await saved).suggestedFilename()).toBe('Bolted-clamp-assembly-guide.html');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('assembly-guide')).toHaveCount(0);
+  // The drawings: a sheet for each part to make, none for the bought ones.
+  await page.getByTestId('drawing-tool').click();
+  const sheets = page.frameLocator('[data-testid="drawing-page"]');
+  await expect(sheets.getByRole('img')).toHaveCount(2, { timeout: 30_000 });
+  await expect(sheets.getByRole('img', { name: 'Drawing of Upper' }).getByText('2 × ⌀5.5')).toBeVisible();
+  const drawn = page.waitForEvent('download');
+  await page.getByTestId('drawing-save').click();
+  expect((await drawn).suggestedFilename()).toBe('Bolted-clamp-drawing.html');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('drawing')).toHaveCount(0);
   // Only the part of the view above the bar, which changes by itself when a button has the focus.
   const box = (await page.locator('.viewport-host canvas').first().boundingBox())!;
   const picture = (): Promise<Buffer> => page.screenshot({ clip: { x: box.x + 80, y: box.y + 80, width: box.width - 280, height: box.height - 260 } });

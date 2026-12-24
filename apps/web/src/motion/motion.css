@@ -98,26 +98,3 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-
-.dialog.assembly-guide {
-  width: min(980px, calc(100vw - 32px));
-  height: calc(100vh - 64px);
-}
-
-.assembly-guide-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.assembly-guide iframe {
-  flex: 1;
-  min-height: 0;
-  border: 0;
-  background: #fff;
-}
-
-.assembly-guide-wait {
-  margin: auto;
-  color: var(--text-2);
-}

@@ -12,7 +12,8 @@
     "./parts": "./src/parts.ts",
     "./solid": "./src/solid.ts",
     "./render": "./src/render.ts",
-    "./assembly-guide": "./src/assembly-guide.ts"
+    "./assembly-guide": "./src/assembly-guide.ts",
+    "./drawing": "./src/drawing.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

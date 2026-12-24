@@ -1,0 +1,61 @@
+// The Drawing tool: a drawing with sizes for each part that is shown.
+import { createStore } from 'zustand/vanilla';
+import type { ModelDocument, TessellatedBody } from '@cad/document';
+import { partsList } from '@cad/engine/parts';
+import type { DisplayMesh } from '../viewport/display-mesh';
+import type { MadePage } from '../ui/PageDialog';
+import type { DrawingInput, DrawingReply } from './drawing.worker';
+
+export const drawingStore = createStore<{ readonly open: boolean }>(() => ({ open: false }));
+export const openDrawing = (): void => drawingStore.setState({ open: true });
+export const closeDrawing = (): void => drawingStore.setState({ open: false });
+
+/** The body with each face on its own, since a flat face and a round one are read apart. */
+export function bodyWithFaces(mesh: Pick<DisplayMesh, 'positions' | 'normals' | 'indices' | 'faces' | 'edges' | 'edgePoints'>): TessellatedBody {
+  return {
+    faces: mesh.faces.map((f, index) => {
+      const own = mesh.indices.subarray(f.firstTriangle * 3, (f.firstTriangle + f.triangleCount) * 3);
+      const place = new Map<number, number>();
+      const indices = Uint32Array.from(own, (i) => {
+        if (!place.has(i)) place.set(i, place.size);
+        return place.get(i)!;
+      });
+      const pick = (from: Float32Array): Float32Array => Float32Array.from([...place.keys()].flatMap((i) => [from[i * 3]!, from[i * 3 + 1]!, from[i * 3 + 2]!]));
+      return { index, positions: pick(mesh.positions), normals: pick(mesh.normals), indices };
+    }),
+    edges: mesh.edges.map((e, index) => ({ index, points: mesh.edgePoints.slice(e.firstPoint * 3, (e.firstPoint + e.pointCount) * 3) })),
+    vertices: [],
+  };
+}
+
+/** One sheet for each part to make: copies share one, and bought parts need none. With nothing to make, every body gets one. */
+export function drawingInput(doc: ModelDocument, meshes: readonly DisplayMesh[], params: Parameters<typeof partsList>[2]): DrawingInput {
+  const shown = new Map(meshes.map((m) => [m.bodyId, m]));
+  const bodies = doc.bodies.filter((b) => shown.has(b.id));
+  const made = partsList(doc, bodies, params).filter((p) => p.get === 'make' && shown.has(p.id));
+  const list = made.length > 0 ? made.map((p) => ({ id: p.id, name: p.name, count: p.count })) : bodies.map((b) => ({ id: b.id, name: b.name, count: 1 }));
+  return { title: doc.name, parts: list.map(({ id, name, count }) => ({ name, count, mesh: bodyWithFaces(shown.get(id)!) })) };
+}
+
+export function drawingPage(input: DrawingInput): MadePage {
+  return {
+    heading: input.parts.length > 1 ? 'Drawings' : 'Drawing',
+    wait: 'Drawing the parts…',
+    title: input.title,
+    id: 'drawing',
+    make: (done, failed) => {
+      const worker = new Worker(new URL('./drawing.worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (event: MessageEvent<DrawingReply>) => {
+        worker.terminate();
+        if ('html' in event.data) done(event.data.html);
+        else failed(event.data.failed);
+      };
+      worker.onerror = (event) => {
+        worker.terminate();
+        failed(event.message || 'the worker stopped');
+      };
+      worker.postMessage(input);
+      return () => worker.terminate();
+    },
+  };
+}

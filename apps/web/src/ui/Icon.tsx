@@ -25,6 +25,7 @@ export type IconName =
   | 'mirror'
   | 'measure'
   | 'printcheck'
+  | 'drawing'
   | 'face'
   | 'edge'
   | 'vertex'
@@ -250,6 +251,13 @@ const PATHS: Record<IconName, ReactElement> = {
       <path d="M5.3 1.5h5.4v3L8 7.2 5.3 4.5z" />
       <path d="M1.5 14.5h13" />
       <path d="M4 12.2h8M5 9.8h6" style={ACCENT} />
+    </>
+  ),
+  drawing: (
+    <>
+      <path d="M2 1.5h12v13H2z" />
+      <path d="M4.5 4.5h7v4h-7z" />
+      <path d="M4.5 11.5h7M4.5 10.3v2.4M11.5 10.3v2.4" style={ACCENT} />
     </>
   ),
   mirror: (

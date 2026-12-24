@@ -167,6 +167,9 @@ test('the check finds the 0.5 mm walls of a shelled sample, marks them in the vi
   const shell = await lastFeature(page);
   expect(shell.kind).toBe('shell');
 
+  // Every tool has its place on the bar at this width.
+  await expect(page.getByTestId('drawing-tool')).toBeVisible();
+  await expect(page.getByTestId('toolbar-more')).toHaveCount(0);
   await page.getByTestId('print-check-tool').click();
   await expect(page.getByTestId('print-check-panel')).toBeVisible();
   await expect(page.getByTestId('print-check-verdict').first()).toBeVisible({ timeout: 60_000 });

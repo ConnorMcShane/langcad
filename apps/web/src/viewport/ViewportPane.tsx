@@ -10,6 +10,7 @@ import { partIsRebuilding } from '../modelling/part-rebuilding';
 import { sketchMode } from '../sketch-mode';
 import { SketchBox } from '../sketch-mode/SketchBox';
 import { MotionBar } from '../motion/MotionBar';
+import { DrawingDialog } from '../drawing/DrawingDialog';
 import { PrintCheckPanel } from '../print-check/PrintCheckPanel';
 import { MeasureHint } from '../measure/MeasureHint';
 import { describeSelection, type FilterKind } from '../model/selection';
@@ -225,6 +226,7 @@ export function ViewportPane() {
       <div ref={hostRef} className="viewport-host" />
       <SketchBox />
       <PrintCheckPanel />
+      <DrawingDialog bodies={bodyNames} hidden={hiddenBodies} />
       <MeasureHint />
 
       <div className="viewport-toolbar" role="toolbar" aria-label="View tools" aria-orientation="vertical">

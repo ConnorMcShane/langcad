@@ -3,16 +3,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from 'zustand';
-import type { GuideInput } from '@cad/engine/assembly-guide';
 import { partHints, partsList, type PartLine } from '@cad/engine/parts';
 import { Icon } from '../ui/Icon';
+import { PageDialog, type MadePage } from '../ui/PageDialog';
 import { modelling } from '../modelling/runtime';
 import type { DisplayMesh } from '../viewport/display-mesh';
 import type { SceneViewport } from '../viewport/scene-viewport';
 import { forgetSteps, motionStore, playedValue, playTo, posesNow, resetMotion, setApart, setDrive, setMechanism, settingText, togglePlay } from './motion-store';
-import { AssemblyGuideDialog } from './AssemblyGuideDialog';
 import { runExploded } from './run-exploded';
-import { drawnBody } from './run-guide';
+import { drawnBody, runGuide } from './run-guide';
 import './motion.css';
 
 const nameOf = (id: string): string => id.replaceAll('_', ' ');
@@ -23,7 +22,7 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
   const doc = useStore(modelling.store, (s) => s.document);
   const paramValues = useStore(modelling.store, (s) => s.paramValues);
   const [listed, setListed] = useState(false);
-  const [guide, setGuide] = useState<GuideInput | null>(null);
+  const [guide, setGuide] = useState<MadePage | null>(null);
   const [asked, setAsked] = useState(false);
   const [failed, setFailed] = useState(false);
   const meshes = useMemo(() => Object.values(bodies).filter((m) => !hidden.includes(m.bodyId)), [bodies, hidden]);
@@ -68,8 +67,8 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
     return partsList(doc, doc.bodies.filter((b) => on.has(b.id)), paramValues);
   };
   const parts = listed && several ? allParts() : [];
-  const openGuide = (): void =>
-    setGuide({
+  const openGuide = (): void => {
+    const input = {
       title: doc.name,
       bodies: new Map(meshes.map((m) => [m.bodyId, drawnBody(m)])),
       names: new Map(doc.bodies.map((b) => [b.id, b.name])),
@@ -77,7 +76,9 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
       parts: allParts(),
       drives: mechanism.drives,
       colours: new Map(Object.keys(bodies).map((id, i) => [id, i])),
-    });
+    };
+    setGuide({ heading: 'Assembly guide', wait: 'Drawing the steps…', title: doc.name, id: 'assembly-guide', make: (done, failed) => runGuide(input, done, failed) });
+  };
 
   if (!shown || (mechanism.drives.length === 0 && !several)) return null;
   const moved = apart !== 0 || Object.values(values).some((v) => v !== 0);
@@ -142,7 +143,7 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
           Guide
         </button>
       ) : null}
-      {guide ? createPortal(<AssemblyGuideDialog input={guide} onClose={() => setGuide(null)} />, document.body) : null}
+      {guide ? createPortal(<PageDialog page={guide} onClose={() => setGuide(null)} />, document.body) : null}
       <button type="button" className="btn motion-reset" disabled={!moved} data-testid="motion-reset" title="Put the parts back as they are drawn" onClick={resetMotion}>
         Reset
       </button>

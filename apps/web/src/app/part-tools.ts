@@ -10,6 +10,7 @@ import type { IconName } from '../ui/Icon';
 import { startSketch } from './start-sketch';
 import { toggleMeasure } from '../measure/measure-controller';
 import { pickImportFile } from '../import/import-state';
+import { openDrawing } from '../drawing/drawing';
 import { openPrintCheck } from '../print-check/print-check-controller';
 
 /** What the toolbar knows that decides whether a tool is off. */
@@ -96,6 +97,22 @@ function printCheckTool(): PartTool {
     help: 'Check the visible parts for printing: closed and valid, size against the bed, thin walls, small holes, overhangs and flat bottoms. Nothing is changed.',
     disabled: (s) => s.locked || s.busy,
     run: () => openPrintCheck({ kind: 'visible' }),
+  };
+}
+
+/** A drawing with sizes: front, top and right view of each visible part, on paper size. Read-only. */
+function drawingTool(): PartTool {
+  return {
+    id: 'drawing',
+    label: 'Drawing with sizes',
+    text: 'Drawing',
+    icon: 'drawing',
+    group: 'inspect',
+    testId: 'drawing-tool',
+    keywords: ['drawing', 'technical drawing', 'blueprint', 'views', 'front', 'top', 'side', 'dimensions', 'sizes', 'pdf', 'print', 'paper', 'a4', 'svg', '2d', 'sheet', 'workshop'],
+    help: 'Draw each visible part from the front, the top and the right with its sizes, on an A4 sheet to print or keep. Nothing is changed.',
+    disabled: (s) => s.locked || s.busy,
+    run: openDrawing,
   };
 }
 
@@ -366,6 +383,7 @@ export function partTools(): readonly PartTool[] {
     featureTool('shell', 'Shell', 'Hollow a body, leaving open the picked faces.', ['hollow', 'thin', 'wall', 'open', 'thickness']),
     measureTool(),
     printCheckTool(),
+    drawingTool(),
   ];
   return all;
 }

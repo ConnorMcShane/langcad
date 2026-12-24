@@ -4,6 +4,7 @@
 //   npm run cad -- part.cad --render cut.png --views front,iso --section Y=0
 //   npm run cad -- part.cad --render apart.png --explode   the parts drawn away from each other
 //   npm run cad -- part.cad --guide steps.html              an assembly guide as one page, to read or print
+//   npm run cad -- part.cad --drawing part.html            a drawing with sizes for each part, one A4 sheet each
 //   npm run cad -- --skill                          print the language guide
 // It exits with 1 when the part did not build.
 
@@ -12,6 +13,7 @@ import { languageSkill } from '@cad/document';
 import { buildProgram } from './build';
 import { createHeadlessEngine } from './headless';
 import { assemblyGuide } from './assembly-guide';
+import { drawingsPage, drawPart } from './drawing';
 import { spread } from './exploded';
 import { partHints } from './parts';
 import { movedMeshes } from './moving';
@@ -53,6 +55,16 @@ if (args.includes('--skill')) {
       writeFileSync(guide, await assemblyGuide({ title: compiled.document.name, bodies: new Map([...meshes].filter(([id]) => shown.has(id))), names: new Map(report.bodies.map((b) => [b.id, b.name])), hints: partHints(compiled.document, mechanism, result.paramValues), parts: report.parts, drives: mechanism.drives }));
       console.log(`\nGuide: ${guide}`);
     }
+  }
+  const drawing = option('drawing');
+  if (drawing) {
+    const { compiled, meshes, report } = built;
+    const title = compiled.document.name;
+    const made = report.parts.filter((p) => p.get === 'make');
+    const parts = made.length > 0 ? made.map((p) => ({ name: p.name, count: p.count, mesh: meshes.get(p.id) })) : report.bodies.filter((b) => b.visible).map((b) => ({ name: b.name, count: 1, mesh: meshes.get(b.id) }));
+    const sheets = parts.flatMap(({ mesh, ...p }) => (mesh ? (drawPart({ ...p, mesh }, title) ?? []) : []));
+    if (sheets.length > 0) writeFileSync(drawing, drawingsPage(title, sheets));
+    console.log(sheets.length > 0 ? `\nDrawings: ${drawing}` : '\nNo drawing: nothing was built.');
   }
   await engine.dispose();
   process.exit(built.report.ok ? 0 : 1);

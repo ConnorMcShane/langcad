@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 13:50 | Drawings with sizes: the Drawing button on the part bar gives one A4 sheet for each part, with three views, one from the corner, holes, radii and distances, to print or save as a PDF. Parts can be placed by how they fit (this bore on that axle), fits are words (tight, sliding, loose), and one part can be used many times as copies. When a program has several parts and none of them moves, the build now reminds the assistant to add the joints. Helper planes no longer clutter the view of an assembly |
 | 2026-12-24 13:21 | The assembly guide: the Guide button at the foot of the 3D view gives a picture for each step, with the new parts in colour and numbered, the way they go in, what to buy and make, and what must move at the end. To print, save as a PDF, or keep as one file. Each part of an assembly has its own colour in the 3D view, and Fit takes in parts that are drawn apart |
 | 2026-12-24 13:10 | Screws, nuts, washers and bearings by their size name, a parts list, and an exploded view that you pull apart with a slider. The order of assembly is worked out from the shapes, which is the base for the assembly guide. Haiku on the 21 tasks with the new language: 98%, 18 of 21 (was 99%, 18 of 21). Asked for the phone holder again, it bolted the clamp and the tilt together by itself |
 | 2026-12-24 12:34 | Everyday requests asked of Haiku: a phone holder for a bike, a hinged box and a hand-cranked gearbox. All built on the first version; the collision check found a mistake in each, and one more version cleared it (1 to 3 minutes each). The first phone holder had nothing in front of the phone, so the guide now asks what holds a thing in each direction, and says that a known weakness is to be fixed, not reported. New: a plane written inside a sketch is put right by itself, and attached parts that do not touch are reported. Still weak: no screws or nuts, and a clamp that only slides on from the end of the bar |
@@ -324,9 +325,9 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Feature | Status | Release | Note |
 |---|---|---|---|
 | Design of assemblies in the CAD language | live | R11 | A part is a body, all parts are in one program in their assembled place, and joints are lines of their own (ADR-022). Chosen in autonomous mode; you can change it |
-| Several parts in one model, one part used many times | planned | R11 | Today a model can hold separate bodies, but no named parts with copies that stay the same |
-| Place parts by how they fit | planned | R11 | Such as "this shaft in that hole" and "this face on that face", in place of coordinates. Easier for people and for AI models |
-| Fits and play | planned | R11 | Loose, sliding or tight as a word, with the right gap for 3D printing |
+| Several parts in one model, one part used many times | live | R11 | `copy: true` on `place`, `move` or `rotate`. The parts list counts copies as one part, and the faces of a copy have names of their own (ADR-024) |
+| Place parts by how they fit | live | R11 | `place(wheel, axis: wheel.side(bore), around: frame.side(axle_hole))`: a face on a face, an axis on an axis, or both, with no coordinates (ADR-024). Chosen in autonomous mode; you can change it |
+| Fits and play | live | R11 | `rod + sliding` in any size: tight 0.1 mm, sliding 0.3 mm, loose 0.5 mm. Usual values for home 3D printers, not measured on yours; a program can have its own |
 | Standard parts | live | R11 | `screw("M5", length: 20 mm, ...)`, `nut`, `washer` and `bearing`, with ISO sizes from M2 to M12 and ten bearings (ADR-023). The build says which hole a screw needs. Motors come later |
 | Parts list | live | R11 | What to make and what to buy, counted. The Parts button at the foot of the 3D view, and in every build report |
 | Check that parts do not overlap | live | R11 | Measured by code. The assistant hears which two parts collide and where |
@@ -341,12 +342,12 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Feature | Status | Release | Note |
 |---|---|---|---|
-| Line drawings from any side | planned | R13 | The geometry engine can already work out visible and hidden edges |
-| Sizes on a drawing | planned | R13 | Taken from the params and measured holes |
+| Line drawings from any side | live | R13 | The Drawing button on the part bar: front, top and right view and one from the corner, with hidden lines dashed. One A4 sheet at a true scale for each part to make. `npm run cad -- part.cad --drawing part.html` does the same |
+| Sizes on a drawing | live | R13 | Measured from the finished shape: distances from one corner, holes with diameter and depth, and radii. With very many places only some get a size, and the sheet says so. Angles and slanted faces have no size yet |
 | Exploded view | live | R13 | The Take apart slider at the foot of the 3D view. The way out and the order come from the shapes alone. A part that has no way in is reported. Changing it by hand comes later |
 | Numbers and parts list on the drawing | live | R13 | The first picture of the assembly guide: all parts drawn apart, each with its number in the parts list |
 | Step-by-step assembly guide | live | R13 | The Guide button at the foot of the 3D view. One picture for each step, screws with their washers and nuts in one step. Order, pictures and words all come from code, so the guide cannot say what the design does not do. Chosen in autonomous mode; you can ask for words by the assistant. `npm run cad -- part.cad --guide steps.html` does the same |
-| Save as PDF and SVG | building | R13 | The assembly guide prints and saves as a PDF. Drawings as SVG come with the line drawings |
+| Save as PDF and SVG | building | R13 | The guide and the drawings print and save as a PDF or as a web page. The drawings are SVG inside that page; a file for each sheet comes later |
 
 ### Code and ways of working
 
