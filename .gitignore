@@ -12,3 +12,4 @@ playwright-report/
 *.gguf
 test-results-prod/
 benchmarks/runs/*/report.html
+.local/

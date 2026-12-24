@@ -1,4 +1,4 @@
-import { STATUSES, STATUS_LABEL, type Status } from './status';
+import { STATUS_LABEL, type Status } from './status';
 
 /** A shape per status, so the status reads without colour. The word always sits beside it. */
 export function StatusShape({ status }: { status: Status }) {
@@ -28,28 +28,4 @@ export function StatusTag({ status }: { status: Status }) {
       <span>{STATUS_LABEL[status]}</span>
     </span>
   );
-}
-
-export function percent(part: number, total: number): number {
-  return total > 0 ? Math.round((part / total) * 100) : 0;
-}
-
-/** One stacked bar, sized by the share of each status. Its words are given by the legend beside it. */
-export function StatusBar({ counts, label }: { counts: Record<Status, number>; label: string }) {
-  const total = STATUSES.reduce((sum, s) => sum + counts[s], 0);
-  return (
-    <div className="bar" role="img" aria-label={label}>
-      {total > 0 &&
-        STATUSES.map((s) =>
-          counts[s] > 0 ? <span key={s} className={`bar-seg bar-${s}`} style={{ width: `${(counts[s] / total) * 100}%` }} /> : null,
-        )}
-    </div>
-  );
-}
-
-/** Words for a set of counts, in the status order of the plan. Used in the summary and in each area. */
-export function countsSentence(counts: Record<Status, number>): string {
-  return STATUSES.filter((s) => counts[s] > 0)
-    .map((s) => `${counts[s]} ${STATUS_LABEL[s].toLowerCase()}`)
-    .join(', ');
 }

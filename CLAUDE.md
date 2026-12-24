@@ -15,7 +15,7 @@ One session, one chat, no sub-agents. The user drives with a loop:
 
 **Autonomous mode.** When the user asks for autonomous mode, repeat steps 2 to 6 without waiting, picking the next item from the plan yourself, until the plan is done or a Decision needs the user. Stop and wait at any Decision. Keep the loop alive between turns with ScheduleWakeup. If credits run out, the session stops; the user restarts it.
 
-**Top of /dev/.** The Decisions table is shown at the top of http://localhost:5173/dev/. Use it for every major deviation from the plan, issue and decision that needs the user. Use the ID prefix `D` for a decision, `I` for an issue and `X` for a deviation. Remove a row once it is resolved.
+**Top of /dev/.** The Decisions table is shown at the top of http://localhost:5173/dev/. Use it for every major deviation from the plan, issue and decision that needs the user. Use the ID prefix `D` for a decision, `I` for an issue and `X` for a deviation. Remove a row once it is resolved. The user can answer on that page: read `.local/plan-answers.jsonl` in the main checkout at the start of each step, act on new lines, and tell the user what you did with them. Downloads, deletions and anything else that needs a clear yes are still asked in the chat.
 
 ## Priorities
 

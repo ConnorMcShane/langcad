@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { parsePlan, countByStatus, splitRow, splitOptions, isRecommendedOption } from './parse-plan';
+import { parsePlan, stepsOf, countByStatus, splitRow, splitOptions, isRecommendedOption } from './parse-plan';
 import { parseIsoDay, dayToIso, formatDay, localToday } from './dates';
 
 const GOOD = `# Plan
@@ -321,5 +321,23 @@ describe('docs/PLAN.md', () => {
     expect(plan.problems).toEqual([]);
     expect(plan.releases.length).toBeGreaterThan(0);
     expect(plan.areas.length).toBeGreaterThan(0);
+  });
+});
+
+describe('what is left', () => {
+  const HEAD = '| Step | Item | Status | What you get |\n|---|---|---|---|\n';
+  it('keeps the steps in order, with their items together', () => {
+    const plan = parsePlan(GOOD.replace('## Releases', `## Left to do\n\n${HEAD}| One | A | live | x |\n| Two | B | planned | |\n| One | C | building | y |\n\n## Releases`));
+    expect(plan.problems).toEqual([]);
+    expect(stepsOf(plan.todo).map((s) => [s.name, s.items.map((t) => t.name)])).toEqual([['One', ['A', 'C']], ['Two', ['B']]]);
+  });
+  it('says which row it could not read', () => {
+    const plan = parsePlan(GOOD.replace('## Releases', `## Left to do\n\n${HEAD}| One | A | soon | x |\n\n## Releases`));
+    expect(plan.todo).toEqual([]);
+    expect(plan.problems[0]!.message).toContain('"soon"');
+  });
+  it('the real file has no problems and something left', () => {
+    const plan = parsePlan(readFileSync(fileURLToPath(new URL('../../../../docs/PLAN.md', import.meta.url)), 'utf8'));
+    expect(plan.problems).toEqual([]);
   });
 });

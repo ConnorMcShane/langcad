@@ -6,6 +6,8 @@
  * Expected layout (see the top of docs/PLAN.md):
  *   Updated: YYYY-MM-DD HH:MM
  *   ## Decisions  table: ID | Decision | Options | Recommendation | Asked (open decisions only; may be empty)
+ *   ## Left to do table: Step | Item | Status | What you get. Rows of one step stand together, in the order of the work.
+ *                 The step "Later" is not needed for a finished app and is not counted.
  *   ## Releases   table: ID | Release | What you can do | Status | From | To
  *   ## History    table: Date | What landed
  *   ## Features   one ### heading per area, each with a table: Feature | Status | Release | Note
@@ -46,6 +48,15 @@ export interface Feature {
   line: number;
 }
 
+/** One thing that is still to be done, or was done in the steps that are open. */
+export interface Todo {
+  step: string;
+  name: string;
+  status: Status;
+  gives: string;
+  line: number;
+}
+
 export interface Area {
   name: string;
   features: Feature[];
@@ -65,6 +76,7 @@ export interface Plan {
   /** The "Updated:" stamp, or null when the line is missing or unreadable. */
   updated: { day: number; time: string | null } | null;
   decisions: Decision[];
+  todo: Todo[];
   releases: Release[];
   history: HistoryEntry[];
   areas: Area[];
@@ -72,6 +84,7 @@ export interface Plan {
 }
 
 export const DECISION_COLUMNS = ['ID', 'Decision', 'Options', 'Recommendation', 'Asked'] as const;
+export const TODO_COLUMNS = ['Step', 'Item', 'Status', 'What you get'] as const;
 export const RELEASE_COLUMNS = ['ID', 'Release', 'What you can do', 'Status', 'From', 'To'] as const;
 export const HISTORY_COLUMNS = ['Date', 'What landed'] as const;
 export const FEATURE_COLUMNS = ['Feature', 'Status', 'Release', 'Note'] as const;
@@ -128,6 +141,7 @@ export function parsePlan(source: string): Plan {
   const lines = source.split(/\r?\n/);
   const problems: Problem[] = [];
   const decisions: Decision[] = [];
+  const todo: Todo[] = [];
   const releases: Release[] = [];
   const history: HistoryEntry[] = [];
   const areaOrder: string[] = [];
@@ -175,6 +189,8 @@ export function parsePlan(source: string): Plan {
       const name = (section.name ?? '').toLowerCase();
       if (name === 'decisions') {
         readDecisions(header, rows, lineNo, decisions, problems);
+      } else if (name === 'left to do') {
+        readTodo(header, rows, lineNo, todo, problems);
       } else if (name === 'releases') {
         found.releases = true;
         readReleases(header, rows, lineNo, releases, problems);
@@ -219,7 +235,7 @@ export function parsePlan(source: string): Plan {
   }
 
   problems.sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
-  return { updated, decisions, releases, history, areas, problems };
+  return { updated, decisions, todo, releases, history, areas, problems };
 }
 
 /** Splits an Options cell: on semicolons, or on " / " when the cell has no semicolon. Empty parts are dropped. */
@@ -273,6 +289,39 @@ function readDecisions(header: string[], rows: TableRow[], tableLine: number, ou
     seen.add(id);
     out.push({ id, decision, options, recommendation, asked, line: row.line });
   }
+}
+
+function readTodo(header: string[], rows: TableRow[], tableLine: number, out: Todo[], problems: Problem[]): void {
+  const idx = columnIndex(header, TODO_COLUMNS, 'Left to do', tableLine, problems);
+  if (!idx) return;
+  const [iStep, iName, iStatus, iGives] = idx as [number, number, number, number];
+  for (const row of rows) {
+    const c = row.cells;
+    if (c.length !== header.length) {
+      problems.push({ line: row.line, message: `This row of Left to do has ${c.length} cells, but the header has ${header.length}. It was not read.` });
+      continue;
+    }
+    const [step, name, status] = [c[iStep] ?? '', c[iName] ?? '', c[iStatus] ?? ''];
+    if (!step || !name || !isStatus(status)) {
+      problems.push({ line: row.line, message: `This row of Left to do needs a step, an item and a known status, not "${status}". It was not read.` });
+      continue;
+    }
+    out.push({ step, name, status, gives: c[iGives] ?? '', line: row.line });
+  }
+}
+
+/** The step whose items are nice to have. */
+export const LATER = 'Later';
+
+/** The items of each step, in the order of the file. */
+export function stepsOf(todo: readonly Todo[]): { name: string; items: Todo[] }[] {
+  const out: { name: string; items: Todo[] }[] = [];
+  for (const t of todo) {
+    const step = out.find((s) => s.name === t.step);
+    if (step) step.items.push(t);
+    else out.push({ name: t.step, items: [t] });
+  }
+  return out;
 }
 
 function readReleases(header: string[], rows: TableRow[], tableLine: number, out: Release[], problems: Problem[]): void {

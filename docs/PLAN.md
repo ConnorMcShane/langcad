@@ -2,7 +2,7 @@
 
 The page at http://localhost:5173/dev/ is drawn from this file. It is edited after every piece of work.
 
-**Format.** Keep the headings `## Releases`, `## History` and `## Features`, and the table columns. In the Decisions table, separate options with `;` or ` / `, make the Recommendation match one of the options, and delete a decision's row once it is resolved. Status is one of:
+**Format.** Keep the headings and the table columns. `## Left to do` is the plan: its steps are done from top to bottom, and the step `Later` is not needed for a finished app. A step whose items are all live is taken out, and its items go to `## Features`. The page has a button for each option of a decision: the answers come in `.local/plan-answers.jsonl`. In the Decisions table, separate options with `;` or ` / `, make the Recommendation match one of the options, and delete a decision's row once it is resolved. Status is one of:
 
 - `live`: in the user's app now.
 - `built`: works on a branch, not in the app yet.
@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 17:23
+Updated: 2026-12-24 17:42
 
 ## Decisions
 
@@ -18,6 +18,36 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
+| D9 | Which model should the assistant start with? Now it is Qwen, and it shows "not running" until you start it | Claude Code when it is connected, otherwise Qwen; Keep Qwen | Claude Code when it is connected, otherwise Qwen | 2026-12-24 17:42 |
+| D10 | Where should the assistant go when it leaves the side panel? | Its own window, which can go on a second screen; A panel that floats inside the app; Leave it in the side panel | Its own window, which can go on a second screen | 2026-12-24 17:42 |
+
+## Left to do
+
+| Step | Item | Status | What you get |
+|---|---|---|---|
+| Assemblies by hand | Insert screws, nuts, washers and bearings | planned | A button, a size, and a click on a hole |
+| Assemblies by hand | Insert a motor or a servo | planned | Pick the type, then click the face it sits on |
+| Assemblies by hand | Fit two parts together | planned | Click a face or a hole on each, and one moves into place |
+| Assemblies by hand | Hinge, slider and fixed joints | planned | Click the two parts and the axis, with limits |
+| Assemblies by hand | Gears, pulleys and belts | planned | Draw them and link them without writing text |
+| Ambitious designs | Hard benchmark tasks | building | A geared car that steers, a drone and a robot arm, tried by Haiku and Opus |
+| Ambitious designs | More parts to buy | planned | Brushless motors, propellers, standoffs and batteries, as far as the trials show they are missed |
+| Ambitious designs | Say when a turning part can slide off | building | A warning for a wheel with nothing to hold it on |
+| Room to work | The assistant in its own window | planned | Move it to a second screen, and the 3D view gets the space |
+| Room to work | A calmer toolbar | planned | The tools you use most, and the rest one click away |
+| Look and weight | Colour and material of each part | planned | Seen in the 3D view, in pictures and in 3MF files |
+| Look and weight | Weight | planned | From the material and the volume, in the parts list |
+| Drawings | Drawing to editable part | planned | Attach a drawing with sizes and get the part |
+| Drawings | Move and add sizes and notes on a drawing | planned | Your own changes to the sheets that are made for you |
+| Release check | Every part checked for being closed and valid | built | No surprises in the slicer |
+| Release check | The assistant never says done after a refused change | planned | What it tells you is what happened |
+| Release check | All browser tests, and all tasks by Haiku and Opus | planned | A score for the finished app |
+| Release check | LGPL library can be replaced at run time | planned | Needed before the app is shared with others |
+| Release check | Test prints | planned | By you, at the end: a gear pair, a fit test, a pulley |
+| Later | Local models again | planned | After the app is finished, as you decided |
+| Later | Largest code files split | planned | Easier to work on; nothing you would see |
+| Later | Several tries for each benchmark task | planned | Matters mostly for local models |
+| Later | Sheet metal and strength checks | planned | Not wanted yet |
 
 ## Releases
 
@@ -45,6 +75,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 17:42 | A new plan page: what is left, step by step, then questions with buttons that reach the assistant, then what is new |
 | 2026-12-24 17:23 | The report names what stands in the way of a part that cannot be put in, and checks what sits on a motor. A new worked example: wheels on an axle. Outside the benchmark, Haiku now gets the two everyday requests it missed right: the turntable (table and shaft, corrected by the report) and the toy car (at its first build). The example shows the method and not a car, but it does make the cart and the car on trial easier than for earlier runs |
 | 2026-12-24 17:03 | Worm gears and slanted teeth (language 1.12, ADR-028), with a tested example. Haiku built a hand-cranked worm drive with no warnings at its third build. Fixed: a belt length or a number of teeth changed in the side panel left the other parts behind and turned the readable program into hundreds of points |
 | 2026-12-24 16:22 | Belts and pulleys that drive each other (language 1.11), with a tested example: a NEMA 17 that turns a wheel. The name of a gear or pulley is now also a place, for its bore or its shaft. The report says what a joint turns through gears or a belt, how fast and which way |
@@ -310,7 +341,6 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Face names on the assistant's pictures | live | R8 | So a model can name the face it sees |
 | Cuts all the way through go both ways | live | R8 | From a plane in the middle of a part. Also in the Extrude panel. A cut that misses the part is an error |
 | Edits that fit are made, also when one does not | live | R8 | Before, one wrong line refused the whole group |
-| Assistant may not say "done" after a refused change | planned | R8 | Seen in the benchmark: the change was refused and the model still reported success |
 | Find out why Qwen4 fell from 84% to 68% | live | R8 | Most likely luck in the 84% run: the older version fails the same parts when it is tried again |
 | Params in edge rules | live | R8 | `near: (0, width / 2, 0)` follows the param. |
 | Clean-up step before every build | live | R8 | Puts right what can only mean one thing and tells the model. No AI, and never a guess about a size. On the first designs stored from earlier runs, Haiku went from 11 to 13 of 27 fully right, and Qwen stayed at 3 of 40. |
@@ -320,14 +350,11 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Everyday requests as tests | built | R10 | On trial, so they count in no score yet (ADR-026): a box for screws, a toy car, a gearbox, a phone holder for a bike, a turntable with a motor, and one held-out task. Marked by code on whether the thing works. Still open: Haiku puts collars on the axles of the car, so that its wheels cannot be put on. The build says so, and Haiku leaves it |
 | New model check in one command | live | R10 | `npm run bench -- --check MODEL` runs all tasks and those on trial, puts the run on the Benchmarks page and prints how the model compares. Any Claude model works by its name. It stops at once for a wrong name, and goes on where it paused when the command is given again |
 | Claude models in the app tried with a real key | planned | R10 | You add the key yourself. Until then Haiku and Opus design through Claude Code |
-| Several tries for each task | planned | R9 | Low priority: matters mostly for local models |
 | Harder benchmark tasks | building | R8 | All nine count from version 2.0, decided 2026-12-24. The held-out clamp is replaced by a tube cap. Next: a whole run of each model |
 | CAD tools in Claude Code | live | R8 | Make parts with your own Claude plan; they appear in the open app |
 | Choose the default model | live | R8 | Qwen4 35B in 2-bit |
 | Photo to editable part | live | R14 | A click on the picture lays it over the part, with a slider between the two. The message box asks for one known size when there is none |
-| Drawing to editable part | planned | R14 | The benchmark has four drawings. Opus reads all of them, Haiku three of four; small local models guess sizes that are on the drawing |
 | Hollowing a loft | live | R9 | Shell works on a loft between two flat ends, such as a square to round adapter or a funnel, open at one end or both. Before, it failed, and with both ends open it never finished |
-| Train a small model for this language | planned | R9 | Parked, as you decided: first the language, the guide and the messages |
 | Shows the sizes it guessed | live | R14 | Under the reply: every size that was not in the message, to correct at once without the assistant. Worked out by code from the two texts, so it works the same for every model. It takes the place of asking first, which would cost a round for each part |
 
 ### Assemblies and moving parts
@@ -344,7 +371,6 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Check that parts do not overlap | live | R11 | Measured by code. The assistant hears which two parts collide and where |
 | The build says what blocks a part | live | R11 | When a part cannot be put in, a warning names the step in the way and what to change, such as a cap that is one piece with its axle |
 | The build checks what sits on a motor | live | R11 | A hole too wide for the shaft to turn it, a shaft that stands out at the far side and how far, and a motor that turns nothing |
-| Say when a turning part can slide off | planned | R11 | A wheel on a plain stub turns, and nothing keeps it on. Seen in a rolling plant stand by Haiku |
 | Joints: hinge, slider, attach | live | R12 | With limits, such as 0 to 110 degrees |
 | Gears that drive each other | live | R12 | `gear(teeth, module)` draws real teeth, and the second gear takes its place from the first. Turning one turns the rest |
 | A gear that slides a rack | live | R12 | `rack(teeth, meets: gear)` draws a straight bar with teeth against its gear. It slides as far as its teeth or its slider allow |
@@ -375,7 +401,6 @@ Dates after today are rough estimates from the pace so far: one session working 
 | A README worth reading | live | R10 | What the app does, a picture, how to start, an example and how the code is laid out |
 | Early experiments and old notes out of the main tree | live | R10 | The git tag `research-experiments` keeps them |
 | File names that say what is tested | live | R10 | 118 test files carried old mission numbers or a screen size. Each is named after what it tests |
-| The largest files split | planned | R10 | Six files have more than 1,200 lines, the compiler of the language first. Low priority: each does one job, and nothing waits for it |
 | Faster checks | live | R10 | Only the tests a change can affect during work and before a push, and the full run before a release |
 | Language frozen between releases | planned | R10 | Changes to the language only when they help Haiku and Opus too, measured on open tasks |
 
@@ -383,9 +408,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Feature | Status | Release | Note |
 |---|---|---|---|
-| Checks that the solid is valid and watertight | built | R9 | |
 | Thin walls, small holes and overhangs | live | R9 | The assistant gets a print check in its report. There is a panel for you too |
 | Automatic tests on every change | live | R0 | |
 | Speed on large parts | live | R9 | Measured on this Mac: 100 steps in 2.6 s, 60 parts in 2.3 s, a plate with 400 holes in 2.5 s and with 625 in 5 s. Before, more than about 250 holes in one sketch could not be built, because the sketch solver ran out of memory |
 | User guide and licences page | live | R9 | Updated to the app of today. |
-| LGPL library can be replaced at run time | planned | R9 | Decision D5 (ADR-007) |

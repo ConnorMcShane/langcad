@@ -15,15 +15,6 @@ export const STATUS_LABEL: Readonly<Record<Status, string>> = {
   planned: 'Planned',
 };
 
-/** Short names for the filter chips and the summary line. */
-export const STATUS_SHORT: Readonly<Record<Status, string>> = {
-  live: 'In your app',
-  built: 'Built, not in app',
-  building: 'Being built',
-  engine: 'Engine only',
-  planned: 'Planned',
-};
-
 export function isStatus(value: string): value is Status {
   return (STATUSES as readonly string[]).includes(value);
 }

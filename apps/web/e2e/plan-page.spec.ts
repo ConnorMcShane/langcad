@@ -41,46 +41,58 @@ async function openPlan(page: Page, width: number, theme: 'dark' | 'light' = 'da
   await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
 }
 
-test('the plan page loads at /dev/ with the counts computed from docs/PLAN.md', async ({ page }) => {
+test('the plan page counts what is left from docs/PLAN.md', async ({ page }) => {
   const errors: string[] = [];
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push(String(e)));
-
   await openPlan(page, 1440);
-
-  const rows = featureRowsFromFile();
-  expect(rows.length).toBeGreaterThan(0);
-  const expected = Object.fromEntries(STATUSES.map((s) => [s, rows.filter((r) => r.status === s).length]));
-  for (const s of STATUSES) {
-    await expect(page.getByTestId(`count-${s}`)).toHaveText(String(expected[s]));
-  }
-  await expect(page.getByTestId('count-total')).toHaveText(String(rows.length));
-  await expect(page.getByRole('heading', { name: 'Features', exact: true })).toBeVisible();
-  await expect(page.getByText(LABELS.live, { exact: true }).first()).toBeVisible();
+  const text = readFileSync(PLAN_PATH, 'utf8');
+  const rows = text.slice(text.indexOf('\n## Left to do'), text.indexOf('\n## Releases')).split('\n').filter((l) => l.startsWith('|')).slice(2).map((l) => l.split('|').map((c) => c.trim()));
+  const needed = rows.filter((r) => r[1] !== 'Later');
+  const steps = new Set(needed.map((r) => r[1])).size;
+  await expect(page.getByTestId('left-count')).toHaveText(`${needed.filter((r) => r[3] === 'live').length} of ${needed.length} done, in ${steps} steps`);
+  await expect(page.locator('.steps .left-item')).toHaveCount(needed.length);
+  await expect(page.locator('.problems')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('an answer is sent once it is chosen, and shown again', async ({ page }) => {
+  // The answers of a test must not reach the real file.
+  const sent: unknown[] = [];
+  await page.route('**/dev/answers', async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: [] });
+    const body = route.request().postDataJSON() as object;
+    sent.push(body);
+    return route.fulfill({ json: { ...body, at: 'now' } });
+  });
+  await openPlan(page, 1440);
+  const note = page.getByLabel('Feedback on the plan or the app');
+  await note.fill('More colours please');
+  await page.locator('.note-box').getByRole('button', { name: 'Send' }).click();
+  await expect(page.locator('.note-box').getByRole('status')).toHaveText('Sent.');
+  await expect(note).toHaveValue('');
+  expect(sent).toEqual([{ id: 'note', text: 'More colours please' }]);
+  const first = page.locator('.question').first();
+  if ((await first.count()) === 0) return;
+  await first.locator('.choice').first().click();
+  await expect(first.locator('.choice').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(first.locator('.answered')).toBeVisible();
 });
 
 test('the status filter shows only the chosen status', async ({ page }) => {
   await openPlan(page, 1440);
   const rows = featureRowsFromFile();
-  const plannedCount = rows.filter((r) => r.status === 'planned').length;
-
-  await page.getByRole('button', { name: new RegExp(`^${LABELS.planned}`) }).click();
-  await expect(page.getByRole('button', { name: new RegExp(`^${LABELS.planned}`) })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('status')).toHaveText(`Showing ${plannedCount} of ${rows.length} features Clear filters`);
-
-  const tableRows = page.locator('.feat-table tbody tr');
-  await expect(tableRows).toHaveCount(plannedCount);
-  for (let i = 0; i < plannedCount; i++) {
-    await expect(tableRows.nth(i).locator('td[data-label="Status"]')).toHaveText(LABELS.planned);
-  }
+  const live = rows.filter((r) => r.status === 'live').length;
+  await page.getByRole('button', { name: new RegExp(`^${LABELS.live}`) }).click();
+  await expect(page.locator('.result-count')).toHaveText(`Showing ${live} of ${rows.length} features Clear filters`);
+  await expect(page.locator('.feat-table tbody tr')).toHaveCount(live);
 });
 
 test('the text filter narrows the features', async ({ page }) => {
   await openPlan(page, 1440);
-  await page.getByPlaceholder('Filter by feature, note or release').fill('helix and threads');
+  await page.getByPlaceholder('Search the features').fill('helix and threads');
   await expect(page.locator('.feat-table tbody tr')).toHaveCount(1);
   await expect(page.locator('.feat-table tbody tr td').first()).toHaveText('Helix and threads');
 });

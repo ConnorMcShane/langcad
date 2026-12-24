@@ -3,6 +3,7 @@ import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 import { PRODUCT_NAME, WORKSPACE_STORAGE_KEY } from '@cad/config';
+import { planAnswers } from './dev/plan-answers';
 import { e2eCacheDir, e2eIdentityPlugin } from '../../scripts/e2e-ports.mjs';
 
 /** Default dev port. Override with CAD_DEV_PORT (e.g. 5180 for a worktree). 5173 is reserved for the main checkout. */
@@ -35,7 +36,7 @@ function watchBenchmarks(): Plugin {
 const page = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig({
-  plugins: [react(), injectConfig(), watchBenchmarks(), e2eIdentityPlugin(e2eService)],
+  plugins: [react(), injectConfig(), watchBenchmarks(), planAnswers(), e2eIdentityPlugin(e2eService)],
   // One dev cache per port, so a developer's server can run beside another. An e2e run gets its own cache directory.
   cacheDir: e2eCacheDir(e2eService, `node_modules/.vite-${port}`),
   server: {
