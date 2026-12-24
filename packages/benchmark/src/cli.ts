@@ -41,7 +41,7 @@ function runnerFor(name: string): ModelRunner {
   const claude = CLAUDE[name] ?? (label ? { model: name, label } : undefined);
   if (claude) return new ClaudeCodeRunner({ ...claude, effort: option('effort') ?? 'medium', planLimit: Number(option('plan-limit') ?? 0.85) });
   const t = option('temperature');
-  return new LlamaRunner({ model: name, ...(t !== undefined ? { temperature: Number(t) } : {}), thinking: args.includes('--thinking') });
+  return new LlamaRunner({ model: name, limits: null, ...(t !== undefined ? { temperature: Number(t) } : {}), thinking: args.includes('--thinking') });
 }
 
 function trial(): typeof TRIAL_TASKS {

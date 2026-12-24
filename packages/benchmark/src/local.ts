@@ -14,7 +14,7 @@ import type { Message } from '@cad/ai';
 import { createHeadlessEngine } from '@cad/engine/headless';
 import { duration, percent } from './analysis';
 import { LlamaRunner, type Timings } from './run/llama';
-import { sample } from './run/monitor';
+import { SAFE, sample } from './run/monitor';
 import { configFor, LOCAL_RESULTS, profiles } from './run/profiles';
 import { folder, load, ROOT } from './run/store';
 import { runSuite, systemPrompt } from './run/suite';
@@ -88,7 +88,7 @@ async function main(): Promise<number> {
     if (stop.signal.aborted) break;
     console.log(name);
     const timings: Timings[] = [];
-    const runner = new LlamaRunner({ model: name, config: configFor(name, profile), onTimings: (t) => timings.push(t), thinking: args.includes('--thinking'), ...(temperature !== undefined ? { temperature: Number(temperature) } : {}) });
+    const runner = new LlamaRunner({ model: name, config: configFor(name, profile), limits: SAFE, onTimings: (t) => timings.push(t), thinking: args.includes('--thinking'), ...(temperature !== undefined ? { temperature: Number(temperature) } : {}) });
     const quit = (): void => (stop.abort(), runner.dispose());
     process.once('SIGINT', quit).once('SIGTERM', quit).once('exit', quit);
     const env = profile.env ?? {};
@@ -107,8 +107,8 @@ async function main(): Promise<number> {
         const old = option('resume');
         const suite = (resume?: Run) => runSuite({ runner, engine, tasks, note: option('note') ?? `Local settings: ${name}`, minutes: Number(option('minutes') ?? 15), log: (l) => console.log(`  ${l}`), signal: stop.signal, ...(resume ? { resume } : {}) });
         let { run, paused } = await suite(old ? load(old) : undefined);
-        // Stopped by the watchdog: other programs needed the memory. It goes on when they are done.
-        for (let again = 0; paused !== null && !stop.signal.aborted && again < 20; again++) {
+        // Stopped by the watchdog: it goes on once, when there is room. Not more often: the limits count anew from each start.
+        for (let again = 0; paused !== null && !stop.signal.aborted && again < 1; again++) {
           console.log(`  paused: ${paused}`);
           await room(needs, stop.signal);
           if (stop.signal.aborted) break;
@@ -122,7 +122,7 @@ async function main(): Promise<number> {
         console.log(`  ${percent(run.summary.score)}, ${run.summary.all.passed} of ${run.summary.all.total} passed, ${duration(run.summary.ms)}, ${result.writtenPerSecond} tokens/s`);
       } else result = await probe(runner, timings, Number(option('long') ?? 0));
       const r = runner.resources();
-      console.log(`  memory free ${r.lowestFree}% at the least, swap ${r.swapStartMB} -> ${r.swapPeakMB} MB (${r.swapoutMB} MB written to it), the disk read ${r.readGB} GB and wrote ${r.writtenMB} MB (all programs)`);
+      console.log(`  memory free ${r.lowestFree}% at the least, swap ${r.swapStartMB} -> ${r.swapPeakMB} MB (${r.swapoutMB} MB of pages swapped out), the disk read ${r.readGB} GB and wrote ${r.writtenMB} MB (all programs)`);
       if (r.stopped !== null) code = 1;
       writeFileSync(join(LOCAL_RESULTS, `${at.slice(0, 19).replace(/[:T]/g, '-')}-${name}.json`), `${JSON.stringify({ profile: name, at, settings: profile, loadSeconds, result, resources: r }, null, 1)}\n`);
     } catch (e) {

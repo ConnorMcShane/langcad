@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { timingsIn } from '../src/run/llama';
-import { danger, parseSample, SAFE, type Sample } from '../src/run/monitor';
+import { danger, Monitor, parseSample, SAFE, type Sample } from '../src/run/monitor';
 import { configFor, profiles } from '../src/run/profiles';
 import { ROOT } from '../src/run/store';
 
@@ -20,6 +20,19 @@ describe('the monitor for local models', () => {
     expect(danger([at({ pressure: 4 })], SAFE, 60)).toMatch(/critical/);
     expect(danger([at({})], SAFE, 10)).toMatch(/disk/);
   });
+});
+
+it.runIf(process.platform === 'darwin')('the monitor calls for a stop by itself, on this computer', async () => {
+  const reasons: string[] = [];
+  const monitor = new Monitor((r) => reasons.push(r), { ...SAFE, minFree: 101 });
+  await monitor.start(50);
+  try {
+    await expect.poll(() => reasons.length, { timeout: 5000 }).toBe(1);
+  } finally {
+    monitor.stop();
+  }
+  expect(reasons[0]).toMatch(/memory is free/);
+  expect(monitor.stopped).toBe(reasons[0]);
 });
 
 describe('the limits on swapping', () => {

@@ -21,8 +21,8 @@ export interface LlamaOptions {
   readonly thinking?: boolean;
   /** Settings to try, in place of the app's config. */
   readonly config?: AiConfig;
-  /** Stops the model at these limits, which are stricter than the app's own guard. Left out, it only measures. */
-  readonly limits?: Limits;
+  /** Stops the model at these limits, which are stricter than the app's own guard. Null only measures: it has no default, so that nobody turns the watchdog off by leaving it out. */
+  readonly limits: Limits | null;
   /** Called with the server's own numbers for each reply. */
   readonly onTimings?: (t: Timings) => void;
 }
@@ -73,7 +73,7 @@ export class LlamaRunner implements ModelRunner {
     this.monitor = new Monitor((reason) => {
       console.error(`STOPPED to protect the computer: ${reason}.`);
       this.manager.dispose();
-    }, o.limits ?? null);
+    }, o.limits);
     this.manager = new LlamaManager({ config: this.llama, pidFile: join(tmpdir(), 'cad-bench-llama.pid') });
     this.provider = createLlamaProvider({ fetch: (url, init) => this.fetch(url, init), endpoint: () => this.manager.endpoint(), models: this.llama.models, contextSize: this.llama.contextSize });
   }
