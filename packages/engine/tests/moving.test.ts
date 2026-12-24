@@ -60,6 +60,36 @@ describe('joints', () => {
     expect(codes(await buildProgram(engine, gears('module: 2 mm, center: (36, 0)')))).toContain('PARTS_OVERLAP');
   });
 
+  const rack = (teeth: number, more: string, joints = 'drive = gears(small, bar)\n', size = 12): string => `model("A")\na = sketch(on: XY) { pinion = gear(center: (0, 0), teeth: ${size}, module: 2 mm) }\nsmall = extrude(a, distance: 5 mm)\nb = sketch(on: XY) { bar = rack(teeth: ${teeth}, meets: a.pinion${more}) }\nbar = extrude(b, distance: 5 mm)\n${joints}`;
+  it('a gear slides a rack as far as its teeth go, on each side and with few or many teeth', async () => {
+    for (const [teeth, way, size] of [[20, '', 12], [21, ', toward: -90 deg', 20], [20, ', toward: 90 deg', 9], [15, ', toward: 37 deg', 33]] as const) {
+      const b = await buildProgram(engine, rack(teeth, way, undefined, size));
+      expect(codes(b), `${teeth} teeth ${way}`).toEqual([]);
+      expect(b.mechanism.drives).toMatchObject([{ id: 'drive', body: 'small', unit: 'angle', ends: true }]);
+      const { from, to } = b.mechanism.drives[0]!;
+      // Half a tooth stays on the gear at each end: all but one tooth of the length is travel.
+      expect((to - from) * size).toBeCloseTo((teeth - 1) * 2 * Math.PI, 3);
+    }
+    // Seen from above, the gear turns to the left: its right side goes up, and its foot goes to the right.
+    const right = await buildProgram(engine, rack(20, ''));
+    expect(at(right, { drive: 90 * deg }, 'bar', [0, 0, 0])).toEqual([0, 18.8496, 0]);
+    const below = await buildProgram(engine, rack(20, ', toward: -90 deg'));
+    expect(at(below, { drive: 90 * deg }, 'bar', [0, 0, 0])).toEqual([18.8496, 0, 0]);
+  });
+  it('a rack keeps to the limits of its slider, whichever way that and the hinge of the gear look', async () => {
+    for (const [along, axis, way] of [['X', 'Z', 1], ['-X', 'Z', 1], ['X', '-Z', -1], ['-X', '-Z', -1]] as const) {
+      const b = await buildProgram(engine, rack(20, ', toward: -90 deg', `turn = hinge(small, axis: ${axis}, from: -180 deg, to: 180 deg)\nrun = slider(bar, along: ${along}, from: -10 mm, to: 10 mm)\ndrive = gears(small, bar)\n`));
+      expect(codes(b)).toEqual([]);
+      expect(b.mechanism.drives.map((d) => [d.id, Number((d.to * 12).toFixed(3))])).toEqual([['turn', 10]]);
+      expect(at(b, { turn: 0.5 }, 'bar', [0, 0, 0])).toEqual([6 * way, 0, 0]);
+    }
+  });
+  it('a rack with its teeth out of step, or drawn for another gear, is found out', async () => {
+    const other = rack(20, ', toward: -90 deg', 'c = sketch(on: XY) { far = gear(center: (80, 0), teeth: 12, module: 2 mm) }\nfar = extrude(c, distance: 5 mm)\ndrive = gears(far, bar)\n').replace('toward: -90 deg', 'toward: 180 deg');
+    expect((await buildProgram(engine, other)).report.diagnostics).toMatchObject([{ code: 'JOINT_LOST', message: expect.stringContaining('meets:') }]);
+    expect(codes(await buildProgram(engine, `${rack(20, '')}wall = sketch(on: XY) { w = rect(corner: (5, 70), size: (30, 5)) }\nwall = extrude(wall, distance: 5 mm)\n`.replace('wall = extrude(wall', 'stop = extrude(wall')))).toContain('PARTS_COLLIDE');
+  });
+
   it('two parts in one place are reported, and parts that only touch are not', async () => {
     const program = (z: number): string => `model("A")\n${box('one', 0, 0, 0, [20, 20, 10])}${box('two', 0, 0, z, [20, 20, 10])}`;
     expect(codes(await buildProgram(engine, program(10)))).toEqual([]);

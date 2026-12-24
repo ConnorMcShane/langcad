@@ -18,7 +18,7 @@ import type { AxisRef, BodyRecord, Configuration, ExtrudeDirection, ExtrudeExten
 import { COMMON_ARGS, OP_BY_NAME, OPS, OTHER_NAMES, SAME_STEP, closest, editDistance, type ArgSpec, type OpSpec } from './catalog';
 import type { Joint, JointAxis } from './joints';
 import type { DetectedRegion } from '../sketch/profiles';
-import { SketchBuilder, fmt, materialRegions, regionsOf, type GearShape } from './sketch';
+import { SketchBuilder, fmt, materialRegions, regionsOf, type GearShape, type RackShape } from './sketch';
 import { parseProgram, type Diag, type Fix, type Program, type SourceSpan, type Statement, type Value, quoteName } from './syntax';
 
 /** A length as the document stores it, and its value now (mm). */
@@ -1040,7 +1040,7 @@ export class Compiler {
     const problems = kindProblems(f);
     if (problems.length > 0) this.fail('BAD_RAW', problems.join(' '), data.span);
     this.features.push(f);
-    if (f.kind === 'sketch') this.sketches.set(f.id, { id: f.id, entities: [...f.entities], extra: [...(f.extraEntities ?? [])], constraints: [...f.constraints], groups: new Map(), guesses: new Map(), onFace: f.plane.kind === 'face', gears: new Map() });
+    if (f.kind === 'sketch') this.sketches.set(f.id, { id: f.id, entities: [...f.entities], extra: [...(f.extraEntities ?? [])], constraints: [...f.constraints], groups: new Map(), guesses: new Map(), onFace: f.plane.kind === 'face', gears: new Map(), racks: new Map() });
     const body = createsBody(f) ? f.id : writesBody(f);
     if (body !== undefined) this.bodies.set(f.id, body);
   }
@@ -1134,8 +1134,18 @@ export class Compiler {
       return body;
     };
     if (op === 'gears') {
-      const [first, second] = [this.gearOf(b.need('first')), this.gearOf(b.need('second'))];
       const by = this.body(b.need('first'));
+      const bar = this.drawnIn(b.need('second'), 'racks');
+      if (bar) {
+        const gear = this.gearOf(b.need('first'));
+        const body = free(b.need('second'), [by], true);
+        const { module, pressure } = bar.shape;
+        if (Math.abs(module.num - gear.gear.module.num) > 1e-9 || Math.abs(pressure - gear.gear.pressure) > 1e-9) this.fail('BAD_SIZE', 'this gear and this rack cannot run together: their teeth differ', base.span, 'Draw the rack with meets: and the name of this gear.');
+        const axis: JointAxis = { kind: 'ref', ref: { kind: 'sketchLine', sketchId: bar.sketchId, lineId: `${bar.name}_pitch` } };
+        return { ...base, kind: 'gears', body, by, ratio: (gear.gear.teeth * module.num) / 2, axis, byAxis: gear.axis, rack: { spare: (module.num * Math.PI) / 2 } };
+      }
+      if (this.drawnIn(b.need('first'), 'racks')) this.fail('NOT_A_GEAR', `'${by}' is a rack, and the first of the two is the gear that is turned`, b.need('first').span, 'Name the gear first and the rack second: gears(pinion, bar).');
+      const [first, second] = [this.gearOf(b.need('first')), this.gearOf(b.need('second'))];
       const body = free(b.need('second'), [by], true);
       if (Math.abs(first.gear.module.num - second.gear.module.num) > 1e-9) this.fail('BAD_SIZE', 'these gears cannot run together: their modules differ', base.span, 'Draw the second one with meets: and it gets the module of the first.');
       return { ...base, kind: 'gears', body, by, ratio: first.gear.teeth / second.gear.teeth, axis: second.axis, byAxis: first.axis };
@@ -1163,18 +1173,26 @@ export class Compiler {
     return { ...base, kind: op === 'hinge' ? 'hinge' : 'slider', body, ...(on !== undefined ? { on } : {}), axis: { kind: 'ref', ref, ...(owner !== undefined ? { body: owner } : {}), ...(place ? { at: place } : {}), ...(against ? { against: true as const } : {}) }, from, to };
   }
 
-  /** The gear a body was made from, and the line through its middle. */
-  private gearOf(v: Value): { readonly gear: GearShape; readonly axis: JointAxis } {
+  /** The one gear, or the one rack, in the sketch that a body was made from. */
+  private drawnIn<K extends 'gears' | 'racks'>(v: Value, kind: K): { readonly sketchId: Id; readonly name: string; readonly shape: K extends 'gears' ? GearShape : RackShape } | undefined {
     const body = this.body(v);
-    const gone = this.features.find((f) => ['move', 'rotate', 'place', 'scale'].includes(f.kind) && this.bodies.get(f.id) === body);
-    if (gone) this.fail('GEAR_MOVED', `'${body}' was moved by '${gone.id}', and gears(...) needs a gear where it was drawn`, v.span, `Draw it in its place: center: or meets: in its sketch, on a plane at its height. Then leave out '${gone.id}'.`);
     for (const f of this.features) {
       if (f.kind !== 'extrude' || this.bodies.get(f.id) !== body) continue;
       const sketchId = f.profiles[0]?.sketchId ?? '';
-      const all = [...(this.sketches.get(sketchId)?.gears ?? [])];
-      if (all.length === 1) return { gear: all[0]![1], axis: { kind: 'gear', sketchId, pointId: `${all[0]![0]}_c` } };
+      const all = [...(this.sketches.get(sketchId)?.[kind] ?? [])];
+      if (all.length !== 1) continue;
+      const gone = this.features.find((x) => ['move', 'rotate', 'place', 'scale'].includes(x.kind) && this.bodies.get(x.id) === body);
+      const what = kind === 'gears' ? 'gear' : 'rack';
+      if (gone) this.fail('GEAR_MOVED', `'${body}' was moved by '${gone.id}', and gears(...) needs a ${what} where it was drawn`, v.span, `Draw it in its place: ${kind === 'gears' ? 'center: or meets:' : 'meets:'} in its sketch, on a plane at its height. Then leave out '${gone.id}'.`);
+      return { sketchId, name: all[0]![0], shape: all[0]![1] as K extends 'gears' ? GearShape : RackShape };
     }
-    return this.fail('NOT_A_GEAR', `'${body}' was not made from a sketch with one gear`, v.span, 'Draw it with gear(teeth: ..., module: ...) in a sketch, and extrude that sketch.');
+    return undefined;
+  }
+
+  /** The gear a body was made from, and the line through its middle. */
+  private gearOf(v: Value): { readonly gear: GearShape; readonly axis: JointAxis } {
+    const found = this.drawnIn(v, 'gears') ?? this.fail('NOT_A_GEAR', `'${this.body(v)}' was not made from a sketch with one gear`, v.span, 'Draw it with gear(teeth: ..., module: ...) in a sketch, and extrude that sketch.');
+    return { gear: found.shape, axis: { kind: 'gear', sketchId: found.sketchId, pointId: `${found.name}_c` } };
   }
 
   /** Where a creating step puts its shape. */

@@ -6,7 +6,7 @@ import { OPS, OP_BY_NAME, type OpSpec } from './catalog';
 
 const HEAD = `# The CAD language
 
-You design solid parts by writing a program. One line is one step, built from top to bottom. A person can open the same part in the app and change the steps.
+You design solid parts by writing a program, built from top to bottom.
 
 A compiler and a geometry kernel check the program. You get errors with their line, then sizes, volumes, hole positions and pictures.
 
@@ -53,7 +53,7 @@ The first extrude makes a body with the step's name. Add to it with \`join: body
 
 A part with the same outline all along its length (a channel, a rail, a step, a hook) is one \`path\` on XZ or YZ, extruded by that length. On YZ the extrude runs along X, on XZ it runs towards you, so the body lies at y from minus the length to 0.
 
-A round part (a wheel, a pulley, a knob, a bush, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with \`axis = line((0, 0), (0, 10), construction: true)\` beside the outline, then \`wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)\`. Grooves, rims and hubs are corners of that outline, not cuts made afterwards.
+A round part (a wheel, a pulley, a knob, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with \`axis = line((0, 0), (0, 10), construction: true)\` beside the outline, then \`wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)\`. Grooves, rims and hubs are corners of that outline, not cuts made afterwards.
 
 ## Several parts, and parts that move
 
@@ -68,11 +68,11 @@ Where parts go into each other, add a fit to the size of the hole: \`diameter: r
 \`\`\`
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
 drawer_slide = slider(drawer, on: cabinet, along: -Y, to: 80 mm)
-drive = gears(pinion, wheel)   # both drawn with gear(...)
+drive = gears(pinion, wheel)   # drawn with gear(...); or a gear and a rack(...)
 knob_fit = attach(knob, to: shaft)
 \`\`\`
 
-A round face is an axis too: \`axis: bore.side(circle)\`. A joint makes no shape: the pin, the bore and the rail are steps of their own. Do not turn the parts for printing. The build moves every joint through its range and says which parts run into each other. Fix those too.
+A round face is an axis too: \`axis: bore.side(circle)\`. A joint makes no shape: the pin, the bore and the rail are steps of their own. Do not turn the parts for printing. The build moves every joint and says which parts run into each other: fix those.
 
 ## Screws, nuts and bearings
 

@@ -297,7 +297,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Benchmarks page | live | R8 | Leaderboard, one page per model, all runs, two runs compared. New runs appear by themselves |
 | First measurements of the models | live | R8 | Opus 5.6 100%, Haiku 5.5 99% on all 21 tasks, Qwen4 35B 68% (84% in a run with language 1.2), Gemma 4 E4B 0% |
 | Language 1.3: accepts what small models write | live | R8 | Sizes without `param`, names for faces and edges, second names, names set again, `join` and `cut` as steps, `expect` lines, and errors that say what to write |
-| Recipes the assistant can look up | live | R8 | Ten short programs that show how: box with lid, clip, bent tube, screw thread, gears and more |
+| Recipes the assistant can look up | live | R8 | Eleven short programs that show how: box with lid, clip, bent tube, screw thread, gears and more |
 | Face names on the assistant's pictures | live | R8 | So a model can name the face it sees |
 | Cuts all the way through go both ways | live | R8 | From a plane in the middle of a part. Also in the Extrude panel. A cut that misses the part is an error |
 | Edits that fit are made, also when one does not | live | R8 | Before, one wrong line refused the whole group |
@@ -334,7 +334,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Check that parts do not overlap | live | R11 | Measured by code. The assistant hears which two parts collide and where |
 | Joints: hinge, slider, attach | live | R12 | With limits, such as 0 to 110 degrees |
 | Gears that drive each other | live | R12 | `gear(teeth, module)` draws real teeth, and the second gear takes its place from the first. Turning one turns the rest |
-| Racks, belts and worm gears | planned | R12 | |
+| A gear that slides a rack | live | R12 | `rack(teeth, meets: gear)` draws a straight bar with teeth against its gear. It slides as far as its teeth or its slider allow |
+| Belts and worm gears | planned | R12 | |
 | Move the assembly in the 3D view | live | R12 | Drag a part that can move, or use the slider and the play button of its joint |
 | Check for collisions over the whole movement | live | R12 | Every joint is moved through its range at each build. Warnings say which parts meet, at which angle and where. One joint at a time |
 | Benchmark tasks for assemblies | built | R12 | On trial, so they count in no score yet (ADR-025): a drawer, bolted plates, a cart with wheels, and one held-out task. Marked by code: parts, bought parts, joints, collisions and the order of assembly. Haiku on its first try: 97%, all three open tasks fully right. Taking them into the score needs a new benchmark version and a new run of each model |

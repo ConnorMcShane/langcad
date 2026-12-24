@@ -26,6 +26,8 @@ export interface SketchData {
   onFace: boolean;
   /** The gears drawn here, for the ones that run with them. */
   readonly gears: Map<string, GearShape>;
+  /** The toothed bars drawn here. */
+  readonly racks: Map<string, RackShape>;
 }
 
 /** What a second gear, or a joint, has to know about a gear. Angles in radians. */
@@ -36,6 +38,12 @@ export interface GearShape {
   readonly pressure: number;
   /** Where the first tooth points. */
   readonly start: number;
+}
+
+/** What a joint has to know about a rack: its line `NAME_pitch` rolls on the gear. */
+export interface RackShape {
+  readonly module: Len;
+  readonly pressure: number;
 }
 
 const SHAPES = OPS.filter((o) => o.group === 'shape').map((o) => o.name);
@@ -132,7 +140,7 @@ export class SketchBuilder {
     id: Id,
     onFace: boolean,
   ) {
-    this.data = { id, entities: [], extra: [], constraints: [], groups: new Map(), guesses: new Map(), onFace, gears: new Map() };
+    this.data = { id, entities: [], extra: [], constraints: [], groups: new Map(), guesses: new Map(), onFace, gears: new Map(), racks: new Map() };
   }
 
   build(block: readonly Statement[]): void {
@@ -358,6 +366,9 @@ export class SketchBuilder {
       case 'gear':
         this.gear(name, b);
         return;
+      case 'rack':
+        this.rack(name, b);
+        return;
       case 'polygon': {
         const [cx, cy] = middle();
         const n = this.c.count(b.need('sides'), 3, 200);
@@ -551,6 +562,51 @@ export class SketchBuilder {
     });
     this.group(name, curves);
     this.data.gears.set(name, { center: at, teeth, module: m, pressure, start });
+  }
+
+  /** A straight bar with teeth, laid against the gear it runs with. */
+  private rack(name: string, b: Bound): void {
+    const teeth = this.c.count(b.need('teeth'), 2, 300);
+    const gear = this.gearNamed(b.need('meets'));
+    const m = gear.module;
+    const times = (k: number): Len => (isLiteral(m) ? lit(m.num * k) : { text: `${paren(m)} * ${fmt(k)}`, num: m.num * k });
+    const [toward, solid, gap] = [b.get('toward'), b.get('base'), b.get('play')];
+    const way = toward ? this.c.angle(toward).num : 0;
+    const base = solid ? this.c.positive(solid, 'the bar behind the teeth') : times(2);
+    const play = gap ? this.c.length(gap) : lit(0.2);
+    if (play.num < 0 || play.num > m.num / 2) this.c.fail('BAD_SIZE', `the play must be between 0 and ${fmt(m.num / 2)} mm, half the module`, gap?.span ?? b.span, 'Such as play: 0.2 mm.');
+    const thinner: Len = isLiteral(play) ? lit(play.num / 4) : { text: `${paren(play)} / 4`, num: play.num / 4 };
+
+    // In modules. A small gear has no round flank near its foot: there the teeth of the bar are shorter, or they would cut into it.
+    const slope = Math.tan(gear.pressure);
+    const tip = Math.min(1, (gear.teeth / 2) * Math.sin(gear.pressure) ** 2);
+    const foot = 1.25;
+    const half = (up: number): number => Math.PI / 4 - up * slope;
+    if (half(tip) <= 0.05 || half(-foot) >= Math.PI / 2) this.c.fail('BAD_SIZE', 'the teeth of this gear are too steep for a rack', b.need('meets').span, 'Leave pressure out of the gear: 20 deg is usual.');
+    // A gap faces a tooth of the gear. The bar lies with its middle as near to the gear as the teeth allow.
+    const facing = (gear.teeth / 2) * (gear.start - way) + (teeth % 2 === 0 ? 0 : Math.PI / 2);
+    const middle = facing - Math.PI * Math.round(facing / Math.PI);
+
+    const out = { text: `${fmt((way * 180) / Math.PI)} deg`, num: way, constant: true };
+    const along = { text: `${fmt((way * 180) / Math.PI + 90)} deg`, num: way + Math.PI / 2, constant: true };
+    const at = (s: Len, far: Len): Spot => [plus(plus(gear.center[0], polar(far, 'cos', out)), polar(s, 'cos', along)), plus(plus(gear.center[1], polar(far, 'sin', out)), polar(s, 'sin', along))];
+    const pitch = gear.teeth / 2;
+    const [near, low] = [times(pitch - tip), times(pitch + foot)];
+    let n = 0;
+    const point = (s: Len, far: Len): Id => this.pinned(`${name}_p${++n}`, at(s, far));
+    const [first, last] = [middle - (teeth * Math.PI) / 2, middle + (teeth * Math.PI) / 2];
+    const p = [point(times(first), low)];
+    for (let i = 0; i < teeth; i++) {
+      const c = first + (i + 0.5) * Math.PI;
+      p.push(point(plus(times(c - half(-foot)), thinner), low), point(plus(times(c - half(tip)), thinner), near), point(minus(times(c + half(tip)), thinner), near), point(minus(times(c + half(-foot)), thinner), low));
+    }
+    p.push(point(times(last), low));
+    const curves = p.slice(1).map((q, i) => this.line(`${name}_${i + 1}`, p[i]!, q, false));
+    const back = [point(times(last), plus(low, base)), point(times(first), plus(low, base))] as const;
+    curves.push(this.line(`${name}_end`, p.at(-1)!, back[0], false), this.line(`${name}_back`, back[0], back[1], false), this.line(`${name}_start`, back[1], p[0]!, false));
+    this.line(`${name}_pitch`, point(times(first), times(pitch)), point(times(last), times(pitch)), true);
+    this.group(name, curves);
+    this.data.racks.set(name, { module: m, pressure: gear.pressure });
   }
 
   /** A gear of this sketch, or of an earlier one: gear or sketch.gear. */

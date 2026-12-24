@@ -212,10 +212,29 @@ large_sketch = sketch(on: XY) {
 }
 large_gear = extrude(large_sketch, distance: thick)`,
   },
+  {
+    name: 'gear-and-rack',
+    asks: /\b(rack and pinion|pinion|toothed (rack|bar)|gear rack|linear actuator)\b/i,
+    shows: 'A gear that pushes a straight bar with teeth: a turn becomes a slide.',
+    program: `model("Gear and rack")
+param tooth_size = 1.5 mm
+param thick = 8 mm
+param shaft = 6 mm
+small = sketch(on: XY) {
+  pinion = gear(center: (0, 0), teeth: 18, module: tooth_size)
+  bore = circle(center: (0, 0), diameter: shaft)
+}
+pinion = extrude(small, distance: thick)
+bar_sketch = sketch(on: XY) {
+  bar = rack(teeth: 20, meets: small.pinion, toward: -90 deg, base: 6 mm)
+}
+bar = extrude(bar_sketch, distance: thick)
+drive = gears(pinion, bar)`,
+  },
 ];
 
 /** The special things come first: a wheel with teeth is a gear, and a threaded knob needs its thread explained. */
-const FIRST = ['screw-thread', 'gear-wheel', 'bent-tube', 'square-to-round', 'box-with-lid'];
+const FIRST = ['screw-thread', 'gear-and-rack', 'gear-wheel', 'bent-tube', 'square-to-round', 'box-with-lid'];
 
 /**
  * The one recipe that a request asks for in so many words, or none. A small model that may choose for itself reads one that does not

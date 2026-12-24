@@ -96,6 +96,23 @@ describe('gear: a wheel with real teeth', () => {
   });
 });
 
+describe('rack: a straight bar with teeth', () => {
+  const BAR = 'model("A")\nparam size = 2 mm\na = sketch(on: XY) { pinion = gear(center: (0, 0), teeth: 12, module: size) }\nsmall = extrude(a, distance: 5 mm)\nb = sketch(on: XY) { bar = rack(teeth: 10, meets: a.pinion, toward: -90 deg) }\nbar = extrude(b, distance: 5 mm)\ndrive = gears(small, bar)\n';
+  it('is a joint with its gear, and grows with it when the app changes a param', () => {
+    const c = compileProgram(BAR);
+    expect(c.diagnostics).toEqual([]);
+    expect(c.joints).toMatchObject([{ kind: 'gears', body: 'bar', by: 'small', ratio: 12 }]);
+    const text = reconcile(BAR, { ...c.document, parameters: c.document.parameters.map((p) => ({ ...p, expr: '3 mm' })) });
+    expect(text).toBe(BAR.replace('size = 2 mm', 'size = 3 mm'));
+    expect(compileProgram(text).joints).toMatchObject([{ ratio: 18 }]);
+  });
+  it('says what is wrong', () => {
+    expect(compileProgram(BAR.replace('small, bar', 'bar, small')).diagnostics[0]!.hint).toContain('gears(pinion, bar)');
+    expect(compileProgram(BAR.replace('meets: a.pinion, ', '')).diagnostics[0]!.message).toContain('meets');
+    expect(compileProgram(BAR.replace('drive = gears(small, bar)', 'up = move(bar, by: (0, 0, 5 mm))\ndrive = gears(small, bar)')).diagnostics[0]!).toMatchObject({ code: 'GEAR_MOVED' });
+  });
+});
+
 describe('joints between bodies', () => {
   it('no word of the language means two things', () => {
     expect(OPS.map((o) => o.name).filter((n, i, all) => all.indexOf(n) !== i)).toEqual([]);

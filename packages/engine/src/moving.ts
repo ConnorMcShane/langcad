@@ -22,11 +22,13 @@ export interface Drive {
   /** Radians or mm. */
   readonly from: number;
   readonly to: number;
+  /** It has two ends, also when it goes round more than once. */
+  readonly ends?: true;
 }
 
 type Placed =
   | { readonly id: string; readonly kind: 'hinge' | 'slider'; readonly body: string; readonly on?: string; readonly line: Line }
-  | { readonly id: string; readonly kind: 'gears'; readonly body: string; readonly by: string; readonly ratio: number; readonly line: Line; readonly byLine: Line }
+  | { readonly id: string; readonly kind: 'gears'; readonly body: string; readonly by: string; readonly ratio: number; readonly line: Line; readonly byLine: Line; /** A rack: how far it can slide along its line before its teeth end (mm). */ readonly slides?: { readonly from: number; readonly to: number } }
   | { readonly id: string; readonly kind: 'fixed'; readonly body: string; readonly on: string };
 
 export interface Mechanism {
@@ -154,7 +156,11 @@ export function mechanismOf(joints: readonly Joint[], result: Pick<RegenResult, 
       lost.push({ id: j.id, span: j.span, why: typeof line === 'string' ? line : (byLine as string) });
       continue;
     }
-    if (j.kind === 'gears') placed.push({ id: j.id, kind: 'gears', body: j.body, by: j.by, ratio: j.ratio, line, byLine });
+    if (j.kind === 'gears' && j.rack) {
+      const bar = j.axis.kind === 'ref' && j.axis.ref.kind === 'sketchLine' ? barOf(j.axis.ref, byLine, j.ratio, j.rack.spare, result, ends) : 'its line is not there';
+      if (typeof bar === 'string') lost.push({ id: j.id, span: j.span, why: bar });
+      else placed.push({ id: j.id, kind: 'gears', body: j.body, by: j.by, ratio: j.ratio, byLine, ...bar });
+    } else if (j.kind === 'gears') placed.push({ id: j.id, kind: 'gears', body: j.body, by: j.by, ratio: j.ratio, line, byLine });
     else {
       placed.push({ id: j.id, kind: j.kind, body: j.body, ...(j.on !== undefined ? { on: j.on } : {}), line });
       limits.set(j.body, { id: j.id, body: j.body, unit: j.kind === 'hinge' ? 'angle' : 'length', from: j.from, to: j.to });
@@ -163,8 +169,24 @@ export function mechanismOf(joints: readonly Joint[], result: Pick<RegenResult, 
   const driven = new Set(placed.flatMap((j) => (j.kind === 'gears' ? [j.body] : [])));
   const drives = [...limits.values()].filter((d) => !driven.has(d.body));
   // The first gear of a train needs no hinge of its own: it turns about its middle.
-  for (const j of placed) if (j.kind === 'gears' && !driven.has(j.by) && !limits.has(j.by) && !drives.some((d) => d.body === j.by)) drives.push({ id: j.id, body: j.by, unit: 'angle', from: 0, to: FULL_TURN });
-  return { joints: placed, drives, lost };
+  for (const j of placed) if (j.kind === 'gears' && !driven.has(j.by) && !limits.has(j.by) && !placed.some((x) => x.kind === 'fixed' && x.body === j.by) && !drives.some((d) => d.body === j.by)) drives.push({ id: j.id, body: j.by, unit: 'angle', from: 0, to: FULL_TURN });
+  // A rack ends: what turns its gear stops where its teeth, or the limits of its own slider, stop.
+  const m: Mechanism = { joints: placed, drives, lost };
+  return { ...m, drives: drives.map((d) => {
+    const amount = amounts(m, new Map([[d.id, 1]]));
+    return placed.reduce((now: Drive, j): Drive => {
+      const k = j.kind === 'gears' && j.slides ? amount(j.body) : 0;
+      if (j.kind !== 'gears' || !j.slides || k === 0) return now;
+      const own = placed.find((x) => x.kind === 'slider' && x.body === j.body);
+      const same = own?.kind === 'slider' && dot(own.line.dir, j.line.dir) < 0 ? -1 : 1;
+      const teeth = [j.slides.from * same, j.slides.to * same].sort((a, b) => a - b);
+      const limit = limits.get(j.body);
+      const range = [Math.max(teeth[0]!, limit?.from ?? -Infinity) / k, Math.min(teeth[1]!, limit?.to ?? Infinity) / k].sort((a, b) => a - b);
+      const free = limits.has(d.body);
+      const [from, to] = [free ? Math.max(now.from, range[0]!) : now.ends ? Math.max(now.from, range[0]!) : range[0]!, free || now.ends ? Math.min(now.to, range[1]!) : range[1]!];
+      return from < to ? { ...now, from, to, ends: true } : now;
+    }, d);
+  }) };
 }
 
 /** The joints of a program on the bodies it made. */
@@ -179,21 +201,58 @@ export function jointsOf(compiled: Compiled, result: Pick<RegenResult, 'bodies' 
 
 // ---------- where the bodies are ----------
 
+/** The line a rack slides along, the way a turn of its gear pushes it, and how far its teeth reach. */
+function barOf(ref: { readonly sketchId: string; readonly lineId: string }, gear: Line, radius: number, spare: number, result: Pick<RegenResult, 'sketches'>, ends: (sketch: string, line: string) => readonly [string, string] | undefined): { readonly line: Line; readonly slides: { readonly from: number; readonly to: number } } | string {
+  const sk = result.sketches.get(ref.sketchId);
+  const [a, b] = (ends(ref.sketchId, ref.lineId) ?? []).map((id) => sk?.points[id]);
+  if (!sk || !a || !b) return 'the sketch of its rack did not build';
+  const [p, q] = [localToModel(sk.frame, [a.x, a.y]), localToModel(sk.frame, [b.x, b.y])];
+  const long = Math.hypot(...less(q, p));
+  const along = less(q, p).map((x) => x / long) as unknown as V3;
+  const w = less(p, gear.point);
+  // How a point of the gear moves where it touches the bar.
+  const push = dot([gear.dir[1] * w[2] - gear.dir[2] * w[1], gear.dir[2] * w[0] - gear.dir[0] * w[2], gear.dir[0] * w[1] - gear.dir[1] * w[0]], along);
+  if (Math.abs(Math.abs(push) - radius) > 0.05) return 'the rack does not lie against this gear: draw it with meets: and the name of this gear';
+  const dir: V3 = push < 0 ? [-along[0], -along[1], -along[2]] : along;
+  const [s, t] = [dot(w, dir), dot(less(q, gear.point), dir)];
+  return { line: { point: p, dir }, slides: { from: Math.min(0, spare - Math.max(s, t)), to: Math.max(0, -spare - Math.min(s, t)) } };
+}
+
+/** How far each body turns or slides at its own joint. A body that is fixed to a gear turns as that gear does. */
+function amounts(m: Mechanism, values: ReadonlyMap<string, number>): (body: string) => number {
+  const holds = new Map(m.joints.flatMap((j) => (j.kind === 'gears' ? [] : [[j.body, j] as const])));
+  const drivenBy = new Map(m.joints.flatMap((j) => (j.kind === 'gears' ? [[j.body, j] as const] : [])));
+  const leads = new Map(m.drives.map((d) => [d.body, d]));
+  /** The way a body counts its own turn or slide as more, against that of a line: a hinge may look the other way than the gear on it. */
+  const same = (body: string, line: Line): number => {
+    const h = holds.get(body);
+    if (h?.kind === 'fixed') return same(h.on, line);
+    const own = h?.line ?? drivenBy.get(body)?.line ?? line;
+    return dot(own.dir, line.dir) < 0 ? -1 : 1;
+  };
+  const amount = (body: string): number => {
+    const g = drivenBy.get(body);
+    if (g) {
+      const push = g.ratio * amount(g.by) * same(g.by, g.byLine) * same(body, g.line);
+      return g.slides ? push : -push * (dot(g.line.dir, g.byLine.dir) < 0 ? -1 : 1);
+    }
+    const h = holds.get(body);
+    if (h?.kind === 'fixed') return amount(h.on);
+    const d = leads.get(body);
+    return d ? (values.get(d.id) ?? 0) : 0;
+  };
+  return amount;
+}
+
+const turning = (m: Mechanism, drive: string, body: string): boolean => amounts(m, new Map([[drive, 1]]))(body) !== 0;
+
 /** Where each body goes when the drives stand at these values (radians or mm; 0 when not given). Bodies that stay are left out. */
 export function posesOf(m: Mechanism, values: ReadonlyMap<string, number>): Map<string, Pose> {
   const holds = new Map(m.joints.flatMap((j) => (j.kind === 'gears' ? [] : [[j.body, j] as const])));
   const drivenBy = new Map(m.joints.flatMap((j) => (j.kind === 'gears' ? [[j.body, j] as const] : [])));
   const leads = new Map(m.drives.map((d) => [d.body, d]));
   const first = new Map(m.joints.flatMap((j) => (j.kind === 'gears' ? [[j.by, j.byLine] as const] : [])));
-  /** How far a body turns or slides at its own joint. A body that is fixed to a gear turns as that gear does. */
-  const amount = (body: string): number => {
-    const g = drivenBy.get(body);
-    if (g) return -g.ratio * amount(g.by) * Math.sign(dot(g.line.dir, g.byLine.dir) || 1);
-    const h = holds.get(body);
-    if (h?.kind === 'fixed') return amount(h.on);
-    const d = leads.get(body);
-    return d ? (values.get(d.id) ?? 0) : 0;
-  };
+  const amount = amounts(m, values);
   const done = new Map<string, Pose>();
   const pose = (body: string): Pose => {
     const known = done.get(body);
@@ -204,7 +263,7 @@ export function posesOf(m: Mechanism, values: ReadonlyMap<string, number>): Map<
     if (h?.kind !== 'fixed') {
       const line = h?.line ?? g?.line ?? (leads.has(body) ? first.get(body) : undefined);
       const by = amount(body);
-      if (line && h?.kind === 'slider') own = [1, 0, 0, line.dir[0] * by, 0, 1, 0, line.dir[1] * by, 0, 0, 1, line.dir[2] * by];
+      if (line && (h?.kind === 'slider' || (!h && g?.slides))) own = [1, 0, 0, line.dir[0] * by, 0, 1, 0, line.dir[1] * by, 0, 0, 1, line.dir[2] * by];
       else if (line) own = turned(line, by);
     }
     const out = followed(own, base);
@@ -273,7 +332,9 @@ export interface Overlap {
 export interface Travel {
   readonly drive: Drive;
   readonly hits: readonly { readonly a: string; readonly b: string; readonly value: number; readonly at: V3 }[];
-  /** The box around the moving body at each end. */
+  /** The body whose ends these are: the one that is set, or the rack it slides. */
+  readonly body: string;
+  /** The box around it at each end. */
   readonly ends: readonly { readonly value: number; readonly min: V3; readonly max: V3 }[];
 }
 
@@ -332,12 +393,14 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
         if (at) hits.set(key, { a, b, value, at: put(pb, at) });
       }
     }
-    const body = solids.get(drive.body);
+    const bar = m.joints.find((j) => j.kind === 'gears' && j.slides && drive.ends && turning(m, drive.id, j.body));
+    const seen = bar?.body ?? drive.body;
+    const body = solids.get(seen);
     const ends = !body ? [] : [drive.from, drive.to].filter((v) => Math.abs(v) > 1e-9 && !(drive.unit === 'angle' && Math.abs(v - FULL_TURN) < 1e-9)).map((value) => {
-      const s = body.moved((p) => put(posesOf(m, new Map([[drive.id, value]])).get(drive.body) ?? AT_REST, p));
+      const s = body.moved((p) => put(posesOf(m, new Map([[drive.id, value]])).get(seen) ?? AT_REST, p));
       return { value, min: s.min, max: s.max };
     });
-    return { drive, hits: [...hits.values()], ends };
+    return { drive, hits: [...hits.values()], body: seen, ends };
   });
   return { overlaps, travels, apart };
 }

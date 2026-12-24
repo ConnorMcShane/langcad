@@ -45,7 +45,7 @@ export function togglePlay(id: string): void {
 }
 
 const FULL_TURN = 2 * Math.PI;
-export const turnsRound = (d: Drive): boolean => d.unit === 'angle' && d.to - d.from >= FULL_TURN - 1e-9;
+export const turnsRound = (d: Drive): boolean => d.unit === 'angle' && !d.ends && d.to - d.from >= FULL_TURN - 1e-9;
 
 /** Seconds from one end to the other, or once round. */
 const TRAVEL_S = 3;

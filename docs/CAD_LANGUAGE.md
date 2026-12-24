@@ -1,6 +1,6 @@
 # The CAD language
 
-You design solid parts by writing a program. One line is one step, built from top to bottom. A person can open the same part in the app and change the steps.
+You design solid parts by writing a program, built from top to bottom.
 
 A compiler and a geometry kernel check the program. You get errors with their line, then sizes, volumes, hole positions and pictures.
 
@@ -47,7 +47,7 @@ The first extrude makes a body with the step's name. Add to it with `join: body`
 
 A part with the same outline all along its length (a channel, a rail, a step, a hook) is one `path` on XZ or YZ, extruded by that length. On YZ the extrude runs along X, on XZ it runs towards you, so the body lies at y from minus the length to 0.
 
-A round part (a wheel, a pulley, a knob, a bush, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with `axis = line((0, 0), (0, 10), construction: true)` beside the outline, then `wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)`. Grooves, rims and hubs are corners of that outline, not cuts made afterwards.
+A round part (a wheel, a pulley, a knob, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with `axis = line((0, 0), (0, 10), construction: true)` beside the outline, then `wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)`. Grooves, rims and hubs are corners of that outline, not cuts made afterwards.
 
 ## Several parts, and parts that move
 
@@ -62,11 +62,11 @@ Where parts go into each other, add a fit to the size of the hole: `diameter: ro
 ```
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
 drawer_slide = slider(drawer, on: cabinet, along: -Y, to: 80 mm)
-drive = gears(pinion, wheel)   # both drawn with gear(...)
+drive = gears(pinion, wheel)   # drawn with gear(...); or a gear and a rack(...)
 knob_fit = attach(knob, to: shaft)
 ```
 
-A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: the pin, the bore and the rail are steps of their own. Do not turn the parts for printing. The build moves every joint through its range and says which parts run into each other. Fix those too.
+A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: the pin, the bore and the rail are steps of their own. Do not turn the parts for printing. The build moves every joint and says which parts run into each other: fix those.
 
 ## Screws, nuts and bearings
 
@@ -200,6 +200,13 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - pressure: angle. the slope of the teeth (default 20 deg)
   - start: angle. with center: where the first tooth points
   - Example: `pinion = gear(center: (0, 0), teeth: 20, module: 2 mm) wheel = gear(teeth: 40, meets: small_sketch.pinion)`
+**rack** A straight bar with teeth that a gear pushes along: a turn becomes a slide. It gets its place and the size of its teeth from the gear. Sides: NAME_back, NAME_start, NAME_end.
+  - teeth: number, required. how many; each takes 3.14 * module of the length
+  - meets: gear | sketch.gear, required. the gear it runs with
+  - toward: angle. which way it lies from the gear: 0 deg is to the right (default), -90 deg is below
+  - base: length. the solid bar behind the teeth (default 2 * module)
+  - play: length. free room between the teeth (default 0.2 mm, for printing)
+  - Example: `bar = rack(teeth: 16, meets: small_sketch.pinion, toward: -90 deg)`
 **polygon** A regular polygon. Give across (flat to flat) or diameter (corner to corner). Sides: NAME_1, NAME_2 ...
   - center: (x, y), required. its middle
   - sides: number, required. three or more
@@ -590,9 +597,9 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - from: length. how far it goes back (default 0)
   - to: length, required. how far it goes
   - Example: `drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)`
-**gears** Two gears that drive each other, each about its own middle. Both are extrudes of a sketch with a gear, and the ratio follows from the teeth.
+**gears** Two gears that drive each other, each about its own middle, or a gear and the rack it slides. Both are extrudes of a sketch with a gear or a rack, and the ratio follows from the teeth.
   - first (no name needed) body, required. the gear that is turned
-  - second (no name needed) body, required. the gear it drives
+  - second (no name needed) body, required. the gear or the rack it drives
   - Example: `drive = gears(pinion, wheel)`
 **attach** The body moves along with another one, such as a knob on a shaft. A body without a joint stands still.
   - body (no name needed) body, required. the part

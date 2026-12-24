@@ -1,0 +1,17 @@
+model("Rack and pinion")
+param tooth_size = 1.5 mm
+param thick = 8 mm
+param shaft = 6 mm
+
+small = sketch(on: XY) {
+  pinion = gear(center: (0, 0), teeth: 16, module: tooth_size)
+  bore = circle(center: (0, 0), diameter: shaft)
+}
+pinion = extrude(small, distance: thick)
+
+bar_sketch = sketch(on: XY) {
+  bar = rack(teeth: 24, meets: small.pinion, toward: -90 deg, base: 6 mm)
+}
+bar = extrude(bar_sketch, distance: thick)
+
+drive = gears(pinion, bar)
