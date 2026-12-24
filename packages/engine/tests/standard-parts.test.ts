@@ -106,6 +106,10 @@ ${more}`;
     expect(b.report.parts.map((p) => `${p.get} ${p.count} ${p.name}`)).toContain('buy 1 NEMA 17 stepper motor, 38 mm long');
     const mute = await buildProgram(engine, good.replace(/\nturn = .*/, ''));
     expect(mute.report.diagnostics).toMatchObject([{ code: 'NO_JOINT', hint: expect.stringContaining('wheel_turn = hinge(wheel, on: drive, axis: Z') }]);
+    // The line it gives has to stand below the motor.
+    const line = good.match(/drive = motor.*\n/)![0];
+    const late = await buildProgram(engine, `${good.replace(/\nturn = .*/, '').replace(line, '').replace(/^\s*$/gm, '')}\n${line}`);
+    expect(late.report.diagnostics).toMatchObject([{ code: 'NO_JOINT', hint: expect.stringContaining("add below 'drive': wheel_turn") }]);
     const long = await buildProgram(engine, good.replace('plate_t + 4 mm,', 'plate_t + 10 mm,'));
     expect(long.report.diagnostics).toMatchObject([{ code: 'PARTS_OVERLAP', hint: expect.stringContaining('4.5 mm deep') }]);
     const shut = await buildProgram(engine, good.replace('22 mm + sliding', '8 mm'));

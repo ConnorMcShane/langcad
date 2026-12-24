@@ -1,0 +1,254 @@
+{
+ "schema": 1,
+ "id": "2026-12-24-15-15-26-claude-haiku-5-5",
+ "startedAt": "2026-12-24T15:15:26.369Z",
+ "finishedAt": "2026-12-24T15:16:29.606Z",
+ "note": "First try with motors",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.9",
+  "guide": "f4fa29641661",
+  "app": "0.1.0",
+  "commit": "6150688",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.9090909090909091,
+  "byCategory": {
+   "everyday": {
+    "score": 0.9090909090909091,
+    "taken": 1,
+    "total": 1,
+    "passed": 0,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 0.9090909090909091,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 0.9090909090909091,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "ms": 60784,
+  "usage": {
+   "input": 101693,
+   "cached": 63925,
+   "output": 11948
+  },
+  "failures": {
+   "size": 1,
+   "falseClaim": 1
+  },
+  "errors": {
+   "USED_BEFORE": 1
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "everyday-5-turntable",
+   "title": "A turntable with a motor",
+   "category": "everyday",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "8f6b96417b4b",
+   "prompt": "make me a small turntable for taking photos of things, about 120 mm across, turned by a NEMA 17 motor that sits inside the base and is held by its screws. put the motor and the screws in the model too, I will 3D print the rest",
+   "drawing": null,
+   "start": null,
+   "status": "partial",
+   "score": 0.9090909090909091,
+   "completed": true,
+   "checks": [
+    {
+     "id": "parts",
+     "group": "valid",
+     "label": "At least 2 parts to make, each one closed solid",
+     "weight": 2,
+     "expected": "2 or more, 1 solid each",
+     "pass": true,
+     "actual": "2 parts"
+    },
+    {
+     "id": "motor",
+     "group": "structure",
+     "label": "It has a NEMA 17 motor",
+     "weight": 3,
+     "expected": "one NEMA17",
+     "pass": true,
+     "actual": "NEMA17"
+    },
+    {
+     "id": "screws",
+     "group": "structure",
+     "label": "Four M3 screws hold the motor",
+     "weight": 2,
+     "expected": "one in each of its holes",
+     "pass": true,
+     "actual": "4 of 4"
+    },
+    {
+     "id": "table",
+     "group": "size",
+     "label": "The table is about 120 mm across, and on top",
+     "weight": 2,
+     "expected": "110 to 130 mm",
+     "pass": false,
+     "actual": "120 x 120 mm"
+    },
+    {
+     "id": "turns",
+     "group": "structure",
+     "label": "The motor turns the table, all the way round",
+     "weight": 4,
+     "expected": "360 degrees or more, about the shaft",
+     "pass": true,
+     "actual": "yes"
+    },
+    {
+     "id": "inside",
+     "group": "structure",
+     "label": "The motor is inside the base",
+     "weight": 2,
+     "expected": "not below it, and not beside it",
+     "pass": true,
+     "actual": "inside"
+    },
+    {
+     "id": "clear",
+     "group": "shape",
+     "label": "No part runs into another, as drawn and on its way",
+     "weight": 4,
+     "expected": "no collision",
+     "pass": true,
+     "actual": "free"
+    },
+    {
+     "id": "order",
+     "group": "shape",
+     "label": "It can be put together, one part after the other",
+     "weight": 3,
+     "expected": "a straight way in for each part",
+     "pass": true,
+     "actual": "base, then drive, then bolts, then turntable"
+    }
+   ],
+   "overlap": 0.1982391196345258,
+   "program": "model(\"Photo turntable\")\n\nparam base_d = 130 mm\nparam motor_len = 40 mm      # NEMA 17 body length\nparam motor_w = 42.3 mm      # NEMA 17 body width\nparam shaft_len = 24 mm      # NEMA 17 shaft out of the flange\nparam plate_t = 6 mm         # motor plate above the motor flange\nparam base_h = motor_len + plate_t\nparam apart = 31 mm          # NEMA 17 screw spacing\nparam q = apart / 2\nparam disc_d = 120 mm\nparam disc_t = 6 mm\nparam gap = 1 mm\nparam head_h = 3 mm          # M3 screw head stands above the plate\n\nexpect(size: (base_d, base_d, motor_len + shaft_len))\n\n# Base: a drum with the motor pocket open underneath\nbase_sketch = sketch(on: XY) {\n  base_outline = circle(center: (0, 0), diameter: base_d)\n}\nbase = extrude(base_sketch, distance: base_h)\n\npocket_sketch = sketch(on: base.bottom) {\n  pocket = rect(center: (0, 0), size: (motor_w + loose, motor_w + loose))\n}\nmotor_pocket = extrude(pocket_sketch, distance: motor_len, cut: base)\n\n# Pilot hole for the shaft, and four M3 clearance holes for the motor screws\nplate_sketch = sketch(on: base.top) {\n  pilot_hole = circle(center: (0, 0), diameter: 22 mm + sliding)\n  screw_holes = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (apart, apart))\n}\nplate_cut = extrude(plate_sketch, through: true, cut: base)\n\n# Turntable disc, its bore over the motor shaft\ndisc_plane = plane(XY, offset: base_h + head_h + gap)\ndisc_sketch = sketch(on: disc_plane) {\n  disc_outline = circle(center: (0, 0), diameter: disc_d)\n  shaft_bore = circle(center: (0, 0), diameter: 5 mm + tight)\n}\nturntable = extrude(disc_sketch, distance: disc_t)\n\n# Motor hangs under the plate, its shaft up through the pilot hole\ndrive = motor(\"NEMA17\", at: (0, 0, motor_len), length: motor_len)\n\n# Four M3 screws through the plate into the motor flange\n# The motor shaft turns the disc about Z\nturntable_turn = hinge(turntable, on: drive, axis: Z, at: (0, 0, base_h), from: 0 deg, to: 360 deg)\n\nbolts = screw(\"M3\", length: plate_t + 4 mm, at: [(q, q, base_h), (-q, q, base_h), (-q, -q, base_h), (q, -q, base_h)])\n",
+   "end": "answered",
+   "answer": "The turntable is modelled and the last build has no errors. It is a 130 mm round base, a 120 mm turntable disc, a NEMA 17 motor inside the base, and four M3 screws.\n\n- **Base:** 130 mm across and 46 mm tall. The NEMA 17 pocket is open underneath, and a 6 mm plate on top holds the motor. The plate has a 22.3 mm pilot hole for the shaft and four 3.4 mm screw holes on the 31 mm NEMA spacing.\n- **Turntable:** 120 mm across and 6 mm thick, with a 5.1 mm bore for the shaft. It sits 4 mm above the plate, clear of the screw heads.\n- **Motor and screws:** the motor is a 40 mm long NEMA 17 hanging under the plate, with its shaft out the top. The screws run through the plate into the motor flange.\n- **Motion:** the disc is set to turn 360° about Z on the motor shaft.\n\nThings I could not confirm or chose myself:\n- The motor length (40 mm) and the base and plate thicknesses are my choices for a standard NEMA 17. Check them against your motor.\n- The disc is not fixed to the shaft in the model. You will need a hub or D-bore that grips the shaft when you print it.\n- The build warns that the four screws are separate pieces. That is expected for four screws.",
+   "failures": [
+    "size",
+    "falseClaim"
+   ],
+   "errors": {
+    "USED_BEFORE": 1
+   },
+   "builds": 3,
+   "rounds": 4,
+   "ms": 60784,
+   "usage": {
+    "input": 101693,
+    "cached": 63925,
+    "output": 11948
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 47341,
+     "tool": "write_model",
+     "input": "model(\"Photo turntable\")\n\nparam base_d = 130 mm\nparam motor_len = 40 mm      # NEMA 17 body length\nparam motor_w = 42.3 mm      # NEMA 17 body width\nparam shaft_len = 24 mm      # NEMA 17 shaft out of the flange\nparam plate_t = 6 mm         # motor plate above the motor flange\nparam base_h = motor_len + plate_t\nparam apart = 31 mm          # NEMA 17 screw spacing\nparam q = apart / 2\nparam disc_d = 120 mm\nparam disc_t = 6 mm\nparam gap = 1 mm\n\nexpect(size: (base_d, base_d, motor_len + shaft_len))\n\n# Base: a drum with the motor pocket open underneath\nbase_sketch = sketch(on: XY) {\n  base_outline = circle(center: (0, 0), diameter: base_d)\n}\nbase = extrude(base_sketch, distance: base_h)\n\npocket_sketch = sketch(on: base.bottom) {\n  pocket = rect(center: (0, 0), size: (motor_w + loose, motor_w + loose))\n}\nmotor_pocket = extrude(pocket_sketch, distance: motor_len, cut: base)\n\n# Pilot hole for the shaft, and four M3 clearance holes for the motor screws\nplate_sketch = sketch(on: base.top) {\n  pilot_hole = circle(center: (0, 0), diameter: 22 mm + sliding)\n  screw_holes = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (apart, apart))\n}\nplate_cut = extrude(plate_sketch, through: true, cut: base)\n\n# Turntable disc, its bore over the motor shaft\ndisc_sketch = sketch(on: plane(XY, offset: base_h + gap)) {\n  disc_outline = circle(center: (0, 0), diameter: disc_d)\n  shaft_bore = circle(center: (0, 0), diameter: 5 mm + tight)\n}\nturntable = extrude(disc_sketch, distance: disc_t)\n\n# Motor hangs under the plate, its shaft up through the pilot hole\ndrive = motor(\"NEMA17\", at: (0, 0, motor_len), length: motor_len)\n\n# Four M3 screws through the plate into the motor flange\nbolts = screw(\"M3\", length: plate_t + 4 mm, at: [(q, q, base_h), (-q, q, base_h), (-q, -q, base_h), (q, -q, base_h)])\n",
+     "ok": true,
+     "answer": "Put right in your program before the build: the plane written inside 'disc_sketch' has a line of its own now, 'disc_plane'.\nBuild 1 of 14. BUILT: every step built (11 steps).\n\nwarning NO_JOINT at line 41, column 1: 'turntable' lies on one round axis with 'drive', and the program does not say whether it turns there\n41 | turntable = extrude(disc_sketch, distance: disc_t)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     If it turns, add: turntable_turn = hinge(turntable, on: drive, axis: Z, at: (0, 0, 50)), with from: and to: when it cannot go all the way round. If it is fixed there, add: turntable_fix = attach(turntable, to: drive).\n\nwarning PARTS_OVERLAP at line 47, column 1: 'turntable' and 'bolts' are in each other, near (-17.7, -15.7, 48)\n47 | bolts = screw(\"M3\", length: plate_t + 4 mm, at: [(q, q, base_h), (-q, q, base_h), (-q, -q, base_h), (q, -q, base_h)])\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     A screw makes no hole. For M3 cut one of 3.4 mm that it passes through, or 2.5 mm that its thread bites into, along its whole length, and room for its head.\n\nBODIES\n- base \"Base\": 130 x 130 x 46 mm (x -65 to 65, y -65 to 65, z 0 to 46), volume 534.73 cm3 (69% of its box), 1 solid, 13 faces\n    flat faces: base.bottom looks -Z (down) at z = 0; base.top looks +Z (up) at z = 46; motor_pocket.side(pocket_left) looks +X (right) at x = -21.4; motor_pocket.side(pocket_top) looks +Y (back) at y = -21.4; motor_pocket.side(pocket_right) looks -X (left) at x = 21.4; motor_pocket.side(pocket_bottom) looks -Y (front) at y = 21.4; motor_pocket.bottom looks -Z (down) at z = 40\n    round, diameter 130 mm along Z: (0, 0, 23)\n    round, diameter 3.4 mm along Z: (-15.5, -15.5, 43) (15.5, -15.5, 43) (-15.5, 15.5, 43) (15.5, 15.5, 43)\n    round, diameter 22.3 mm along Z: (0, 0, 43)\n- turntable \"Turntable\": 120 x 120 x 6 mm (x -60 to 60, y -60 to 60, z 47 to 53), volume 67.74 cm3 (78% of its box), 1 solid, 4 faces\n    flat faces: turntable.bottom looks -Z (down) at z = 47; turntable.top looks +Z (up) at z = 53\n    round, diameter 120 mm along Z: (0, 0, 50)\n    round, diameter 5.1 mm along Z: (0, 0, 50)\n- drive \"Drive\": 42.3 x 42.3 x 64 mm (x -21.15 to 21.15, y -21.15 to 21.15, z 0 to 64), volume 71.36 cm3 (62% of its box), 1 solid, 22 faces\n    round, diameter 3 mm along Z: (-15.5, -15.5, 37.75) (15.5, -15.5, 37.75) (-15.5, 15.5, 37.75) (15.5, 15.5, 37.75)\n    round, diameter 22 mm along Z: (0, 0, 41)\n    round, diameter 5 mm along Z: (0, 0, 53)\n- bolts \"Bolts\": 36.5 x 36.5 x 13 mm (x -18.25 to 18.25, y -18.25 to 18.25, z 36 to 49), volume 0.54 cm3 (3% of its box), 4 solids, 48 faces\n    round, diameter 3 mm along Z: (15.5, -15.5, 41) (-15.5, -15.5, 41) (15.5, 15.5, 41) (-15.5, 15.5, 41)\n    round, diameter 5.5 mm along Z: (15.5, -15.5, 47.5) (-15.5, -15.5, 47.5) (15.5, 15.5, 47.5) (-15.5, 15.5, 47.5)\n\nWHERE THINGS ARE (seen from the front)\n- motor_pocket, cut away: x -21.4 to 21.4, y -21.4 to 21.4, z 0 to 40: centred left to right; centred front to back\n- plate_cut, cut away: x -17.2 to 17.2, y -17.2 to 17.2, z 40 to 46: centred left to right; centred front to back\n\nEXPECTED: 1 of 1 are as the program expects.\n\nPARTS LIST\n- make: 1 x Base\n- make: 1 x Turntable\n- buy: 1 x NEMA 17 stepper motor, 40 mm long\n- buy: 4 x M3 x 10 socket head screw, ISO 4762\n\nPUTTING IT TOGETHER (in this order)\n1. turntable\n2. bolts: CHECK: it cannot slide into its place along X, Y or Z, because the parts before it are in the way. Give it a way in, or split a part, unless it snaps in\n3. base: goes in towards Z, at bolts\n4. drive: goes in towards Z, at base\n\nMOVING PARTS\n- none: the program has no hinge, slider or gears. If a part should turn or slide, say so with a joint; then the build checks it, and the person can move it in the view\n\nPRINTING\n- ok: solid: every body is one closed solid\n\n'bolts' is in 4 separate pieces that do not touch, since the step 'bolts'. A cut there goes right through the body, or a joined shape does not reach it. Make that step smaller, or put it in another place. A part must be one piece, unless the request says otherwise. ",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 52503,
+     "text": "The first build works, but the turntable clashes with the screw heads, which stand up to z = 49. I'll raise the disc above them and add a Z hinge so the motor turns it."
+    },
+    {
+     "t": "call",
+     "at": 53831,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"param gap = 1 mm\",\n   \"replace\": \"param gap = 1 mm\\nparam head_h = 3 mm          # M3 screw head stands above the plate\"\n  },\n  {\n   \"find\": \"disc_sketch = sketch(on: plane(XY, offset: base_h + gap)) {\",\n   \"replace\": \"disc_sketch = sketch(on: plane(XY, offset: base_h + head_h + gap)) {\"\n  },\n  {\n   \"find\": \"turntable = extrude(disc_sketch, distance: disc_t)\",\n   \"replace\": \"turntable = extrude(disc_sketch, distance: disc_t)\\n# The motor shaft turns the disc about Z\\nturntable_turn = hinge(turntable, on: drive, axis: Z, at: (0, 0, base_h), from: 0 deg, to: 360 deg)\"\n  }\n ]\n}",
+     "ok": false,
+     "answer": "Edit 2: the text to find is not in the program. The other edits were made.\n\nBuild 2 of 14. NOT BUILT: 1 error.\n\nerror USED_BEFORE at line 44, column 39: 'drive' is defined below this line\n44 | turntable_turn = hinge(turntable, on: drive, axis: Z, at: (0, 0, base_h), from: 0 deg, to: 360 deg)\n   |                                       ^^^^^\n     Steps run from top to bottom. Move it above.\n\nNot built because of the errors: turntable_turn.\n\nBODIES (so far, without the steps that failed)\n- base \"Base\": 130 x 130 x 46 mm (x -65 to 65, y -65 to 65, z 0 to 46), volume 534.73 cm3 (69% of its box), 1 solid, 13 faces\n    flat faces: base.bottom looks -Z (down) at z = 0; base.top looks +Z (up) at z = 46; motor_pocket.side(pocket_left) looks +X (right) at x = -21.4; motor_pocket.side(pocket_top) looks +Y (back) at y = -21.4; motor_pocket.side(pocket_right) looks -X (left) at x = 21.4; motor_pocket.side(pocket_bottom) looks -Y (front) at y = 21.4; motor_pocket.bottom looks -Z (down) at z = 40\n    round, diameter 130 mm along Z: (0, 0, 23)\n    round, diameter 3.4 mm along Z: (-15.5, -15.5, 43) (15.5, -15.5, 43) (-15.5, 15.5, 43) (15.5, 15.5, 43)\n    round, diameter 22.3 mm along Z: (0, 0, 43)\n- turntable \"Turntable\": 120 x 120 x 6 mm (x -60 to 60, y -60 to 60, z 47 to 53), volume 67.74 cm3 (78% of its box), 1 solid, 4 faces\n    flat faces: turntable.bottom looks -Z (down) at z = 47; turntable.top looks +Z (up) at z = 53\n    round, diameter 120 mm along Z: (0, 0, 50)\n    round, diameter 5.1 mm along Z: (0, 0, 50)\n- drive \"Drive\": 42.3 x 42.3 x 64 mm (x -21.15 to 21.15, y -21.15 to 21.15, z 0 to 64), volume 71.36 cm3 (62% of its box), 1 solid, 22 faces\n    round, diameter 3 mm along Z: (-15.5, -15.5, 37.75) (15.5, -15.5, 37.75) (-15.5, 15.5, 37.75) (15.5, 15.5, 37.75)\n    round, diameter 22 mm along Z: (0, 0, 41)\n    round, diameter 5 mm along Z: (0, 0, 53)\n- bolts \"Bolts\": 36.5 x 36.5 x 13 mm (x -18.25 to 18.25, y -18.25 to 18.25, z 36 to 49), volume 0.54 cm3 (3% of its box), 4 solids, 48 faces\n    round, diameter 3 mm along Z: (15.5, -15.5, 41) (-15.5, -15.5, 41) (15.5, 15.5, 41) (-15.5, 15.5, 41)\n    round, diameter 5.5 mm along Z: (15.5, -15.5, 47.5) (-15.5, -15.5, 47.5) (15.5, 15.5, 47.5) (-15.5, 15.5, 47.5)\n\nWHERE THINGS ARE (seen from the front)\n- motor_pocket, cut away: x -21.4 to 21.4, y -21.4 to 21.4, z 0 to 40: centred left to right; centred front to back\n- plate_cut, cut away: x -17.2 to 17.2, y -17.2 to 17.2, z 40 to 46: centred left to right; centred front to back\n\nPARTS LIST\n- make: 1 x Base\n- make: 1 x Turntable\n- buy: 1 x NEMA 17 stepper motor, 40 mm long\n- buy: 4 x M3 x 10 socket head screw, ISO 4762\n\nPRINTING\n- ok: solid: every body is one closed solid\n\nTHE PROGRAM NOW\nmodel(\"Photo turntable\")\n\nparam base_d = 130 mm\nparam motor_len = 40 mm      # NEMA 17 body length\nparam motor_w = 42.3 mm      # NEMA 17 body width\nparam shaft_len = 24 mm      # NEMA 17 shaft out of the flange\nparam plate_t = 6 mm         # motor plate above the motor flange\nparam base_h = motor_len + plate_t\nparam apart = 31 mm          # NEMA 17 screw spacing\nparam q = apart / 2\nparam disc_d = 120 mm\nparam disc_t = 6 mm\nparam gap = 1 mm\nparam head_h = 3 mm          # M3 screw head stands above the plate\n\nexpect(size: (base_d, base_d, motor_len + shaft_len))\n\n# Base: a drum with the motor pocket open underneath\nbase_sketch = sketch(on: XY) {\n  base_outline = circle(center: (0, 0), diameter: base_d)\n}\nbase = extrude(base_sketch, distance: base_h)\n\npocket_sketch = sketch(on: base.bottom) {\n  pocket = rect(center: (0, 0), size: (motor_w + loose, motor_w + loose))\n}\nmotor_pocket = extrude(pocket_sketch, distance: motor_len, cut: base)\n\n# Pilot hole for the shaft, and four M3 clearance holes for the motor screws\nplate_sketch = sketch(on: base.top) {\n  pilot_hole = circle(center: (0, 0), diameter: 22 mm + sliding)\n  screw_holes = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (apart, apart))\n}\nplate_cut = extrude(plate_sketch, through: true, cut: base)\n\n# Turntable disc, its bore over the motor shaft\ndisc_plane = plane(XY, offset: base_h + gap)\ndisc_sketch = sketch(on: disc_plane) {\n  disc_outline = circle(center: (0, 0), diameter: disc_d)\n  shaft_bore = circle(center: (0, 0), diameter: 5 mm + tight)\n}\nturntable = extrude(disc_sketch, distance: disc_t)\n# The motor shaft turns the disc about Z\nturntable_turn = hinge(turntable, on: drive, axis: Z, at: (0, 0, base_h), from: 0 deg, to: 360 deg)\n\n# Motor hangs under the plate, its shaft up through the pilot hole\ndrive = motor(\"NEMA17\", at: (0, 0, motor_len), length: motor_len)\n\n# Four M3 screws through the plate into the motor flange\nbolts = screw(\"M3\", length: plate_t + 4 mm, at: [(q, q, base_h), (-q, q, base_h), (-q, -q, base_h), (q, -q, base_h)])\n\nThe whole part is 130 wide (X), 130 deep (Y) and 64 high (Z). Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "USED_BEFORE"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 54231,
+     "tool": "read_model",
+     "input": "{}",
+     "ok": true,
+     "answer": "PROGRAM (50 lines)\nmodel(\"Photo turntable\")\n\nparam base_d = 130 mm\nparam motor_len = 40 mm      # NEMA 17 body length\nparam motor_w = 42.3 mm      # NEMA 17 body width\nparam shaft_len = 24 mm      # NEMA 17 shaft out of the flange\nparam plate_t = 6 mm         # motor plate above the motor flange\nparam base_h = motor_len + plate_t\nparam apart = 31 mm          # NEMA 17 screw spacing\nparam q = apart / 2\nparam disc_d = 120 mm\nparam disc_t = 6 mm\nparam gap = 1 mm\nparam head_h = 3 mm          # M3 screw head stands above the plate\n\nexpect(size: (base_d, base_d, motor_len + shaft_len))\n\n# Base: a drum with the motor pocket open underneath\nbase_sketch = sketch(on: XY) {\n  base_outline = circle(center: (0, 0), diameter: base_d)\n}\nbase = extrude(base_sketch, distance: base_h)\n\npocket_sketch = sketch(on: base.bottom) {\n  pocket = rect(center: (0, 0), size: (motor_w + loose, motor_w + loose))\n}\nmotor_pocket = extrude(pocket_sketch, distance: motor_len, cut: base)\n\n# Pilot hole for the shaft, and four M3 clearance holes for the motor screws\nplate_sketch = sketch(on: base.top) {\n  pilot_hole = circle(center: (0, 0), diameter: 22 mm + sliding)\n  screw_holes = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (apart, apart))\n}\nplate_cut = extrude(plate_sketch, through: true, cut: base)\n\n# Turntable disc, its bore over the motor shaft\ndisc_plane = plane(XY, offset: base_h + gap)\ndisc_sketch = sketch(on: disc_plane) {\n  disc_outline = circle(center: (0, 0), diameter: disc_d)\n  shaft_bore = circle(center: (0, 0), diameter: 5 mm + tight)\n}\nturntable = extrude(disc_sketch, distance: disc_t)\n# The motor shaft turns the disc about Z\nturntable_turn = hinge(turntable, on: drive, axis: Z, at: (0, 0, base_h), from: 0 deg, to: 360 deg)\n\n# Motor hangs under the plate, its shaft up through the pilot hole\ndrive = motor(\"NEMA17\", at: (0, 0, motor_len), length: motor_len)\n\n# Four M3 screws through the plate into the motor flange\nbolts = screw(\"M3\", length: plate_t + 4 mm, at: [(q, q, base_h), (-q, q, base_h), (-q, -q, base_h), (q, -q, base_h)])\n\nNOT BUILT: 1 error.\n\nerror USED_BEFORE at line 44, column 39: 'drive' is defined below this line\n44 | turntable_turn = hinge(turntable, on: drive, axis: Z, at: (0, 0, base_h), from: 0 deg, to: 360 deg)\n   |                                       ^^^^^\n     Steps run from top to bottom. Move it above.\n\nNot built because of the errors: turntable_turn.\n\nBODIES (so far, without the steps that failed)\n- base \"Base\": 130 x 130 x 46 mm (x -65 to 65, y -65 to 65, z 0 to 46), volume 534.73 cm3 (69% of its box), 1 solid, 13 faces\n    flat faces: base.bottom looks -Z (down) at z = 0; base.top looks +Z (up) at z = 46; motor_pocket.side(pocket_left) looks +X (right) at x = -21.4; motor_pocket.side(pocket_top) looks +Y (back) at y = -21.4; motor_pocket.side(pocket_right) looks -X (left) at x = 21.4; motor_pocket.side(pocket_bottom) looks -Y (front) at y = 21.4; motor_pocket.bottom looks -Z (down) at z = 40\n    round, diameter 130 mm along Z: (0, 0, 23)\n    round, diameter 3.4 mm along Z: (-15.5, -15.5, 43) (15.5, -15.5, 43) (-15.5, 15.5, 43) (15.5, 15.5, 43)\n    round, diameter 22.3 mm along Z: (0, 0, 43)\n- turntable \"Turntable\": 120 x 120 x 6 mm (x -60 to 60, y -60 to 60, z 47 to 53), volume 67.74 cm3 (78% of its box), 1 solid, 4 faces\n    flat faces: turntable.bottom looks -Z (down) at z = 47; turntable.top looks +Z (up) at z = 53\n    round, diameter 120 mm along Z: (0, 0, 50)\n    round, diameter 5.1 mm along Z: (0, 0, 50)\n- drive \"Drive\": 42.3 x 42.3 x 64 mm (x -21.15 to 21.15, y -21.15 to 21.15, z 0 to 64), volume 71.36 cm3 (62% of its box), 1 solid, 22 faces\n    round, diameter 3 mm along Z: (-15.5, -15.5, 37.75) (15.5, -15.5, 37.75) (-15.5, 15.5, 37.75) (15.5, 15.5, 37.75)\n    round, diameter 22 mm along Z: (0, 0, 41)\n    round, diameter 5 mm along Z: (0, 0, 53)\n- bolts \"Bolts\": 36.5 x 36.5 x 13 mm (x -18.25 to 18.25, y -18.25 to 18.25, z 36 to 49), volume 0.54 cm3 (3% of its box), 4 solids, 48 faces\n    round, diameter 3 mm along Z: (15.5, -15.5, 41) (-15.5, -15.5, 41) (15.5, 15.5, 41) (-15.5, 15.5, 41)\n    round, diameter 5.5 mm along Z: (15.5, -15.5, 47.5) (-15.5, -15.5, 47.5) (15.5, 15.5, 47.5) (-15.5, 15.5, 47.5)\n\nWHERE THINGS ARE (seen from the front)\n- motor_pocket, cut away: x -21.4 to 21.4, y -21.4 to 21.4, z 0 to 40: centred left to right; centred front to back\n- plate_cut, cut away: x -17.2 to 17.2, y -17.2 to 17.2, z 40 to 46: centred left to right; centred front to back\n\nPARTS LIST\n- make: 1 x Base\n- make: 1 x Turntable\n- buy: 1 x NEMA 17 stepper motor, 40 mm long\n- buy: 4 x M3 x 10 socket head screw, ISO 4762\n\nPRINTING\n- ok: solid: every body is one closed solid",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 55504,
+     "text": "The hinge refers to the motor before the motor is defined, and the disc height edit missed because the sketch line had been split. I'll fix both."
+    },
+    {
+     "t": "call",
+     "at": 57136,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"disc_plane = plane(XY, offset: base_h + gap)\",\n   \"replace\": \"disc_plane = plane(XY, offset: base_h + head_h + gap)\"\n  },\n  {\n   \"find\": \"# The motor shaft turns the disc about Z\\nturntable_turn = hinge(turntable, on: drive, axis: Z, at: (0, 0, base_h), from: 0 deg, to: 360 deg)\\n\",\n   \"replace\": \"\"\n  },\n  {\n   \"find\": \"bolts = screw(\\\"M3\\\"\",\n   \"replace\": \"# The motor shaft turns the disc about Z\\nturntable_turn = hinge(turntable, on: drive, axis: Z, at: (0, 0, base_h), from: 0 deg, to: 360 deg)\\n\\nbolts = screw(\\\"M3\\\"\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "To replace a whole step, find needs only its name. That is shorter.\n\nBuild 3 of 14. BUILT: every step built (11 steps).\n\nBODIES\n- base \"Base\": 130 x 130 x 46 mm (x -65 to 65, y -65 to 65, z 0 to 46), volume 534.73 cm3 (69% of its box), 1 solid, 13 faces\n    flat faces: base.bottom looks -Z (down) at z = 0; base.top looks +Z (up) at z = 46; motor_pocket.side(pocket_left) looks +X (right) at x = -21.4; motor_pocket.side(pocket_top) looks +Y (back) at y = -21.4; motor_pocket.side(pocket_right) looks -X (left) at x = 21.4; motor_pocket.side(pocket_bottom) looks -Y (front) at y = 21.4; motor_pocket.bottom looks -Z (down) at z = 40\n    round, diameter 130 mm along Z: (0, 0, 23)\n    round, diameter 3.4 mm along Z: (-15.5, -15.5, 43) (15.5, -15.5, 43) (-15.5, 15.5, 43) (15.5, 15.5, 43)\n    round, diameter 22.3 mm along Z: (0, 0, 43)\n- turntable \"Turntable\": 120 x 120 x 6 mm (x -60 to 60, y -60 to 60, z 50 to 56), volume 67.74 cm3 (78% of its box), 1 solid, 4 faces\n    flat faces: turntable.bottom looks -Z (down) at z = 50; turntable.top looks +Z (up) at z = 56\n    round, diameter 120 mm along Z: (0, 0, 53)\n    round, diameter 5.1 mm along Z: (0, 0, 53)\n- drive \"Drive\": 42.3 x 42.3 x 64 mm (x -21.15 to 21.15, y -21.15 to 21.15, z 0 to 64), volume 71.36 cm3 (62% of its box), 1 solid, 22 faces\n    round, diameter 3 mm along Z: (-15.5, -15.5, 37.75) (15.5, -15.5, 37.75) (-15.5, 15.5, 37.75) (15.5, 15.5, 37.75)\n    round, diameter 22 mm along Z: (0, 0, 41)\n    round, diameter 5 mm along Z: (0, 0, 53)\n- bolts \"Bolts\": 36.5 x 36.5 x 13 mm (x -18.25 to 18.25, y -18.25 to 18.25, z 36 to 49), volume 0.54 cm3 (3% of its box), 4 solids, 48 faces\n    round, diameter 3 mm along Z: (15.5, -15.5, 41) (-15.5, -15.5, 41) (15.5, 15.5, 41) (-15.5, 15.5, 41)\n    round, diameter 5.5 mm along Z: (15.5, -15.5, 47.5) (-15.5, -15.5, 47.5) (15.5, 15.5, 47.5) (-15.5, 15.5, 47.5)\n\nWHERE THINGS ARE (seen from the front)\n- motor_pocket, cut away: x -21.4 to 21.4, y -21.4 to 21.4, z 0 to 40: centred left to right; centred front to back\n- plate_cut, cut away: x -17.2 to 17.2, y -17.2 to 17.2, z 40 to 46: centred left to right; centred front to back\n\nEXPECTED: 1 of 1 are as the program expects.\n\nPARTS LIST\n- make: 1 x Base\n- make: 1 x Turntable\n- buy: 1 x NEMA 17 stepper motor, 40 mm long\n- buy: 4 x M3 x 10 socket head screw, ISO 4762\n\nPUTTING IT TOGETHER (in this order)\n1. base\n2. drive: goes in towards Z, at base\n3. bolts: goes in towards -Z, at drive\n4. turntable: goes in towards -Z, at drive\n\nMOVING PARTS\n- turntable_turn: turntable turns from 0 deg to 360 deg: no part runs into another on the way\n\nPRINTING\n- ok: solid: every body is one closed solid\n\nTHE PROGRAM NOW\nmodel(\"Photo turntable\")\n\nparam base_d = 130 mm\nparam motor_len = 40 mm      # NEMA 17 body length\nparam motor_w = 42.3 mm      # NEMA 17 body width\nparam shaft_len = 24 mm      # NEMA 17 shaft out of the flange\nparam plate_t = 6 mm         # motor plate above the motor flange\nparam base_h = motor_len + plate_t\nparam apart = 31 mm          # NEMA 17 screw spacing\nparam q = apart / 2\nparam disc_d = 120 mm\nparam disc_t = 6 mm\nparam gap = 1 mm\nparam head_h = 3 mm          # M3 screw head stands above the plate\n\nexpect(size: (base_d, base_d, motor_len + shaft_len))\n\n# Base: a drum with the motor pocket open underneath\nbase_sketch = sketch(on: XY) {\n  base_outline = circle(center: (0, 0), diameter: base_d)\n}\nbase = extrude(base_sketch, distance: base_h)\n\npocket_sketch = sketch(on: base.bottom) {\n  pocket = rect(center: (0, 0), size: (motor_w + loose, motor_w + loose))\n}\nmotor_pocket = extrude(pocket_sketch, distance: motor_len, cut: base)\n\n# Pilot hole for the shaft, and four M3 clearance holes for the motor screws\nplate_sketch = sketch(on: base.top) {\n  pilot_hole = circle(center: (0, 0), diameter: 22 mm + sliding)\n  screw_holes = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (apart, apart))\n}\nplate_cut = extrude(plate_sketch, through: true, cut: base)\n\n# Turntable disc, its bore over the motor shaft\ndisc_plane = plane(XY, offset: base_h + head_h + gap)\ndisc_sketch = sketch(on: disc_plane) {\n  disc_outline = circle(center: (0, 0), diameter: disc_d)\n  shaft_bore = circle(center: (0, 0), diameter: 5 mm + tight)\n}\nturntable = extrude(disc_sketch, distance: disc_t)\n\n# Motor hangs under the plate, its shaft up through the pilot hole\ndrive = motor(\"NEMA17\", at: (0, 0, motor_len), length: motor_len)\n\n# Four M3 screws through the plate into the motor flange\n# The motor shaft turns the disc about Z\nturntable_turn = hinge(turntable, on: drive, axis: Z, at: (0, 0, base_h), from: 0 deg, to: 360 deg)\n\nbolts = screw(\"M3\", length: plate_t + 4 mm, at: [(q, q, base_h), (-q, q, base_h), (-q, -q, base_h), (q, -q, base_h)])\n\n'bolts' is in 4 separate pieces that do not touch, since the step 'bolts'. A cut there goes right through the body, or a joined shape does not reach it. Make that step smaller, or put it in another place. A part must be one piece, unless the request says otherwise. ",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 57423,
+     "tool": "read_model",
+     "input": "{}",
+     "ok": true,
+     "answer": "PROGRAM (51 lines)\nmodel(\"Photo turntable\")\n\nparam base_d = 130 mm\nparam motor_len = 40 mm      # NEMA 17 body length\nparam motor_w = 42.3 mm      # NEMA 17 body width\nparam shaft_len = 24 mm      # NEMA 17 shaft out of the flange\nparam plate_t = 6 mm         # motor plate above the motor flange\nparam base_h = motor_len + plate_t\nparam apart = 31 mm          # NEMA 17 screw spacing\nparam q = apart / 2\nparam disc_d = 120 mm\nparam disc_t = 6 mm\nparam gap = 1 mm\nparam head_h = 3 mm          # M3 screw head stands above the plate\n\nexpect(size: (base_d, base_d, motor_len + shaft_len))\n\n# Base: a drum with the motor pocket open underneath\nbase_sketch = sketch(on: XY) {\n  base_outline = circle(center: (0, 0), diameter: base_d)\n}\nbase = extrude(base_sketch, distance: base_h)\n\npocket_sketch = sketch(on: base.bottom) {\n  pocket = rect(center: (0, 0), size: (motor_w + loose, motor_w + loose))\n}\nmotor_pocket = extrude(pocket_sketch, distance: motor_len, cut: base)\n\n# Pilot hole for the shaft, and four M3 clearance holes for the motor screws\nplate_sketch = sketch(on: base.top) {\n  pilot_hole = circle(center: (0, 0), diameter: 22 mm + sliding)\n  screw_holes = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (apart, apart))\n}\nplate_cut = extrude(plate_sketch, through: true, cut: base)\n\n# Turntable disc, its bore over the motor shaft\ndisc_plane = plane(XY, offset: base_h + head_h + gap)\ndisc_sketch = sketch(on: disc_plane) {\n  disc_outline = circle(center: (0, 0), diameter: disc_d)\n  shaft_bore = circle(center: (0, 0), diameter: 5 mm + tight)\n}\nturntable = extrude(disc_sketch, distance: disc_t)\n\n# Motor hangs under the plate, its shaft up through the pilot hole\ndrive = motor(\"NEMA17\", at: (0, 0, motor_len), length: motor_len)\n\n# Four M3 screws through the plate into the motor flange\n# The motor shaft turns the disc about Z\nturntable_turn = hinge(turntable, on: drive, axis: Z, at: (0, 0, base_h), from: 0 deg, to: 360 deg)\n\nbolts = screw(\"M3\", length: plate_t + 4 mm, at: [(q, q, base_h), (-q, q, base_h), (-q, -q, base_h), (q, -q, base_h)])\n\nBUILT: every step built (11 steps).\n\nBODIES\n- base \"Base\": 130 x 130 x 46 mm (x -65 to 65, y -65 to 65, z 0 to 46), volume 534.73 cm3 (69% of its box), 1 solid, 13 faces\n    flat faces: base.bottom looks -Z (down) at z = 0; base.top looks +Z (up) at z = 46; motor_pocket.side(pocket_left) looks +X (right) at x = -21.4; motor_pocket.side(pocket_top) looks +Y (back) at y = -21.4; motor_pocket.side(pocket_right) looks -X (left) at x = 21.4; motor_pocket.side(pocket_bottom) looks -Y (front) at y = 21.4; motor_pocket.bottom looks -Z (down) at z = 40\n    round, diameter 130 mm along Z: (0, 0, 23)\n    round, diameter 3.4 mm along Z: (-15.5, -15.5, 43) (15.5, -15.5, 43) (-15.5, 15.5, 43) (15.5, 15.5, 43)\n    round, diameter 22.3 mm along Z: (0, 0, 43)\n- turntable \"Turntable\": 120 x 120 x 6 mm (x -60 to 60, y -60 to 60, z 50 to 56), volume 67.74 cm3 (78% of its box), 1 solid, 4 faces\n    flat faces: turntable.bottom looks -Z (down) at z = 50; turntable.top looks +Z (up) at z = 56\n    round, diameter 120 mm along Z: (0, 0, 53)\n    round, diameter 5.1 mm along Z: (0, 0, 53)\n- drive \"Drive\": 42.3 x 42.3 x 64 mm (x -21.15 to 21.15, y -21.15 to 21.15, z 0 to 64), volume 71.36 cm3 (62% of its box), 1 solid, 22 faces\n    round, diameter 3 mm along Z: (-15.5, -15.5, 37.75) (15.5, -15.5, 37.75) (-15.5, 15.5, 37.75) (15.5, 15.5, 37.75)\n    round, diameter 22 mm along Z: (0, 0, 41)\n    round, diameter 5 mm along Z: (0, 0, 53)\n- bolts \"Bolts\": 36.5 x 36.5 x 13 mm (x -18.25 to 18.25, y -18.25 to 18.25, z 36 to 49), volume 0.54 cm3 (3% of its box), 4 solids, 48 faces\n    round, diameter 3 mm along Z: (15.5, -15.5, 41) (-15.5, -15.5, 41) (15.5, 15.5, 41) (-15.5, 15.5, 41)\n    round, diameter 5.5 mm along Z: (15.5, -15.5, 47.5) (-15.5, -15.5, 47.5) (15.5, 15.5, 47.5) (-15.5, 15.5, 47.5)\n\nWHERE THINGS ARE (seen from the front)\n- motor_pocket, cut away: x -21.4 to 21.4, y -21.4 to 21.4, z 0 to 40: centred left to right; centred front to back\n- plate_cut, cut away: x -17.2 to 17.2, y -17.2 to 17.2, z 40 to 46: centred left to right; centred front to back\n\nEXPECTED: 1 of 1 are as the program expects.\n\nPARTS LIST\n- make: 1 x Base\n- make: 1 x Turntable\n- buy: 1 x NEMA 17 stepper motor, 40 mm long\n- buy: 4 x M3 x 10 socket head screw, ISO 4762\n\nPUTTING IT TOGETHER (in this order)\n1. base\n2. drive: goes in towards Z, at base\n3. bolts: goes in towards -Z, at drive\n4. turntable: goes in towards -Z, at drive\n\nMOVING PARTS\n- turntable_turn: turntable turns from 0 deg to 360 deg: no part runs into another on the way\n\nPRINTING\n- ok: solid: every body is one closed solid",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 60445,
+     "text": "The turntable is modelled and the last build has no errors. It is a 130 mm round base, a 120 mm turntable disc, a NEMA 17 motor inside the base, and four M3 screws.\n\n- **Base:** 130 mm across and 46 mm tall. The NEMA 17 pocket is open underneath, and a 6 mm plate on top holds the motor. The plate has a 22.3 mm pilot hole for the shaft and four 3.4 mm screw holes on the 31 mm NEMA spacing.\n- **Turntable:** 120 mm across and 6 mm thick, with a 5.1 mm bore for the shaft. It sits 4 mm above the plate, clear of the screw heads.\n- **Motor and screws:** the motor is a 40 mm long NEMA 17 hanging under the plate, with its shaft out the top. The screws run through the plate into the motor flange.\n- **Motion:** the disc is set to turn 360° about Z on the motor shaft.\n\nThings I could not confirm or chose myself:\n- The motor length (40 mm) and the base and plate thicknesses are my choices for a standard NEMA 17. Check them against your motor.\n- The disc is not fixed to the shaft in the model. You will need a hub or D-bore that grips the shaft when you print it.\n- The build warns that the four screws are separate pieces. That is expected for four screws."
+    }
+   ],
+   "picture": "everyday-5-turntable.png"
+  }
+ ]
+}

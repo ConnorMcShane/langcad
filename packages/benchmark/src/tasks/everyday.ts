@@ -499,10 +499,10 @@ table_turn = hinge(table, on: drive, axis: Z, at: (0, 0, base_height), from: 0 d
       const good = c ? shafts.filter((v) => Math.abs(Math.hypot(v[0]! - c[0], v[1]! - c[1]) - 31 / Math.SQRT2) < 0.4).length : 0;
       return { pass: good === 4, actual: `${good} of 4` };
     }, { weight: 2, group: 'structure' }),
-    about('table', 'The table is about 120 mm across, and on top', '110 to 130 mm', (made, p) => {
+    about('table', 'The table is about 120 mm across, and nothing stands out of it', '110 to 130 mm, the highest thing there is', (made, p) => {
       const top = [...made].sort((a, b) => b.solid.max[2] - a.solid.max[2])[0];
       const [x, y] = top ? sizeOf(top.solid) : [0, 0];
-      return { pass: top !== undefined && top.solid.max[2] >= p.solid!.max[2] - 0.05 && [x, y].every((d) => d >= 110 && d <= 130), actual: `${n(x)} x ${n(y)} mm` };
+      return { pass: top !== undefined && top.solid.max[2] >= p.solid!.max[2] - 0.05 && [x, y].every((d) => d >= 110 && d <= 130), actual: `${n(x)} x ${n(y)} mm${top && p.solid!.max[2] - top.solid.max[2] > 0.05 ? `, and something stands ${n(p.solid!.max[2] - top.solid.max[2])} mm out of it` : ''}` };
     }, { group: 'size' }),
     about('turns', 'The motor turns the table, all the way round', '360 degrees or more, about the shaft', (made, p) => {
       const c = motorsOf(p)[0]?.at;

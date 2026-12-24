@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 15:02
+Updated: 2026-12-24 15:18
 
 ## Decisions
 
@@ -35,7 +35,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | R7 | CAD as a language | One text is the model: the tools, the assistant and the file all use it. The assistant writes, checks and corrects complete parts | live | 2026-12-21 | 2026-12-23 |
 | R8 | Better AI for every model | Measure how well models design parts, and improve the language and its messages for all of them | building | 2026-12-23 | 2026-12-27 |
 | R10 | A clean base | A good README, one guide for every model, tidy code and documents, and a faster way of working | building | 2026-12-24 | 2026-12-29 |
-| R11 | Assemblies | Several parts in one model, placed by how they fit together, with standard screws, nuts and bearings and a parts list | building | 2026-12-29 | 2027-01-04 |
+| R11 | Assemblies | Several parts in one model, placed by how they fit together, with standard screws, nuts, bearings and motors and a parts list | building | 2026-12-29 | 2027-01-04 |
 | R12 | Moving parts | Hinges, sliders and gears that move together, by dragging or with a slider, with a check that nothing collides | building | 2027-01-04 | 2027-01-09 |
 | R13 | Exploded views and assembly guides | Drawings with sizes, an exploded view with numbers and a parts list, and a step-by-step guide to print or save as PDF | building | 2027-01-09 | 2027-01-15 |
 | R14 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | planned | 2027-01-15 | 2027-01-19 |
@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 15:18 | Motors by their name (language 1.9): NEMA 17 and 23, 28BYJ-48 and SG90, with a recipe for a mount. A turntable with a motor is a new everyday request, on trial. Haiku got 91% on its one try: motor, screws and joint are right, and the shaft stands out of the top of the table. The build's hint about a missing joint gave it the line it had forgotten. Reports no longer list the faces of bought parts |
 | 2026-12-24 15:02 | A gear slides a rack, and either can be dragged (language 1.8). Everyday requests as tests, on trial, and 'right first time' on the Benchmarks page. Haiku on the five requests: 70%, 2 of 5 by the present checks (68%, 1 of 5 as stored, before a check that was too strict was mended). It drew parts well and left out the joints. The build now asks about a part on a pin that no joint speaks of, and gives the line to add: 77%, 2 of 5, and the car went from 38% to 81%. Then a sketch written inside an extrude gets its own line, and the recipe of a box draws the lid in its place: the box went from 55% to 100%, asked once. One try each, so chance plays a part. Also: a click on the 3D view takes the keys away from the program and the chat, 118 test files have clear names, and the working method and the README are up to date |
 | 2026-12-24 14:13 | Drag a part in the 3D view and it moves on its hinge or slide. Drawings save as SVG. Four benchmark tasks for assemblies, on trial: Haiku 97% on its first try. Haiku on the 21 tasks with language 1.7: 91%, 16 of 21 (was 98%, 18 of 21). Two of the misses were tried twice more: the held-out one was fully right both times, and the hook failed only a check that measured wrongly. That check is mended, and the stored runs were marked again. One try for each task says little. Also mended: a block drawn on a plane at a height had no front or back, and a drawer could not slide along -Y |
 | 2026-12-24 13:50 | Drawings with sizes: the Drawing button on the part bar gives one A4 sheet for each part, with three views, one from the corner, holes, radii and distances, to print or save as a PDF. Parts can be placed by how they fit (this bore on that axle), fits are words (tight, sliding, loose), and one part can be used many times as copies. When a program has several parts and none of them moves, the build now reminds the assistant to add the joints. Helper planes no longer clutter the view of an assembly |
@@ -309,7 +310,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Ready-made shape `arch` | live | R8 | Flat at one end and round at the other, for ears and lugs, without arcs. |
 | Right first time as a score of its own | live | R8 | The share of tasks that pass with the first version a model builds, on the Benchmarks page beside the final score. It shows whether the language is easy, not how well a model repairs. Haiku: 10 to 13 of 21 |
 | One guide for every model | live | R10 | The same short guide for all, with details on request |
-| Everyday requests as tests | built | R10 | On trial, so they count in no score yet (ADR-026): a box for screws, a toy car, a gearbox, a phone holder for a bike, and one held-out task. Marked by code on whether the thing works. Still open: Haiku puts collars on the axles of the car, so that its wheels cannot be put on. The build says so, and Haiku leaves it |
+| Everyday requests as tests | built | R10 | On trial, so they count in no score yet (ADR-026): a box for screws, a toy car, a gearbox, a phone holder for a bike, a turntable with a motor, and one held-out task. Marked by code on whether the thing works. Still open: Haiku puts collars on the axles of the car, so that its wheels cannot be put on. The build says so, and Haiku leaves it |
 | New model check in one command | planned | R10 | A newly released model gets the same tasks and appears on the Benchmarks page, without changes to the language |
 | Claude models in the app tried with a real key | planned | R10 | You add the key yourself. Until then Haiku and Opus design through Claude Code |
 | Several tries for each task | planned | R9 | Low priority: matters mostly for local models |
@@ -330,7 +331,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Several parts in one model, one part used many times | live | R11 | `copy: true` on `place`, `move` or `rotate`. The parts list counts copies as one part, and the faces of a copy have names of their own (ADR-024) |
 | Place parts by how they fit | live | R11 | `place(wheel, axis: wheel.side(bore), around: frame.side(axle_hole))`: a face on a face, an axis on an axis, or both, with no coordinates (ADR-024). Chosen in autonomous mode; you can change it |
 | Fits and play | live | R11 | `rod + sliding` in any size: tight 0.1 mm, sliding 0.3 mm, loose 0.5 mm. Usual values for home 3D printers, not measured on yours; a program can have its own |
-| Standard parts | live | R11 | `screw("M5", length: 20 mm, ...)`, `nut`, `washer` and `bearing`, with ISO sizes from M2 to M12 and ten bearings (ADR-023). The build says which hole a screw needs. Motors come later |
+| Standard parts | live | R11 | `screw("M5", length: 20 mm, ...)`, `nut`, `washer` and `bearing`, with ISO sizes from M2 to M12 and ten bearings (ADR-023). The build says which hole a screw needs |
+| Motors | live | R11 | `motor("NEMA17", at: ..., facing: ...)`, NEMA 23, 28BYJ-48 and the SG90 servo, with shaft and screw holes. The build says when a screw is too long for the motor, when there is no room for it, and when a wheel on its shaft has no joint. The MG996R and N20 are left out until a datasheet with the distance of their holes is found. SG90 copies differ by some tenths: measure yours |
 | Parts list | live | R11 | What to make and what to buy, counted. The Parts button at the foot of the 3D view, and in every build report |
 | Check that parts do not overlap | live | R11 | Measured by code. The assistant hears which two parts collide and where |
 | Joints: hinge, slider, attach | live | R12 | With limits, such as 0 to 110 degrees |

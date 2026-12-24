@@ -1,0 +1,95 @@
+{
+ "schema": 1,
+ "id": "2026-12-24-15-15-26-claude-haiku-5-5",
+ "startedAt": "2026-12-24T15:15:26.369Z",
+ "finishedAt": "2026-12-24T15:16:29.606Z",
+ "note": "First try with motors",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.9",
+  "guide": "f4fa29641661",
+  "app": "0.1.0",
+  "commit": "6150688",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.9090909090909091,
+  "byCategory": {
+   "everyday": {
+    "score": 0.9090909090909091,
+    "taken": 1,
+    "total": 1,
+    "passed": 0,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 0.9090909090909091,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 0.9090909090909091,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "ms": 60784,
+  "usage": {
+   "input": 101693,
+   "cached": 63925,
+   "output": 11948
+  },
+  "failures": {
+   "size": 1,
+   "falseClaim": 1
+  },
+  "errors": {
+   "USED_BEFORE": 1
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "everyday-5-turntable",
+   "title": "A turntable with a motor",
+   "category": "everyday",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "8f6b96417b4b",
+   "status": "partial",
+   "score": 0.9090909090909091,
+   "completed": true,
+   "ms": 60784,
+   "builds": 3,
+   "failures": [
+    "size",
+    "falseClaim"
+   ],
+   "picture": "everyday-5-turntable.png"
+  }
+ ]
+}

@@ -521,7 +521,7 @@ function unsaid(compiled: Compiled, made: readonly BodyFacts3D[], bought: readon
       }
       if (lines.size !== 1) continue;
       const line = [...lines.values()][0]!;
-      return [{ severity: 'warning', code: 'NO_JOINT', message: `'${b.id}' lies on one round axis with '${a.id}', and the program does not say whether it turns there`, span, hint: `If it turns, add: ${b.id}_turn = hinge(${b.id}, on: ${a.id}, axis: ${line.along}, at: ${place(line.at)}), with from: and to: when it cannot go all the way round. If it is fixed there, add: ${b.id}_fix = attach(${b.id}, to: ${a.id}).` }];
+      return [{ severity: 'warning', code: 'NO_JOINT', message: `'${b.id}' lies on one round axis with '${a.id}', and the program does not say whether it turns there`, span, hint: `If it turns, add${(compiled.steps.get(a.id)?.span.start ?? 0) > span.start ? ` below '${a.id}'` : ''}: ${b.id}_turn = hinge(${b.id}, on: ${a.id}, axis: ${line.along}, at: ${place(line.at)}), with from: and to: when it cannot go all the way round. If it is fixed there, add: ${b.id}_fix = attach(${b.id}, to: ${a.id}).` }];
     }
     return [];
   });

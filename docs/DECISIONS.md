@@ -411,6 +411,8 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 
 **The report has a parts list:** what to make and what to buy. Bought parts are left out of the printing checks.
 
+**Motors (added 2026-12-24).** `motor("NEMA17", at:, facing:)` is one more part of this kind. `at` is where the shaft leaves the mounting face, `facing` the way the shaft points, and the body goes the other way. The SG90 sits on its tabs, so there `at` is at the underside of the tabs. The shaft is drawn round, and the checks let a part on it reach as deep as the flat of the real shaft, so that a bore with a flat is no collision. The screw holes are real holes, so a screw that is too long is found. The table names its sources and says which values have none. A motor whose holes no datasheet gives is left out: a wrong hole is worse than a missing motor.
+
 **Alternatives considered.** Expanding a screw into a sketch and some extrudes: about ten steps in the history for each screw, and no way back to the word `screw`. A library of files: a second language to learn.
 
 ## ADR-024: parts are placed by how they fit, and fits are words
