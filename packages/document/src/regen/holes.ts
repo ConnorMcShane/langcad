@@ -160,12 +160,15 @@ export async function cutHoleSet(input: HoleSetInput, ctx: EvalContext): Promise
     // faces of the cutter appear, so only the walls decide.
     const touches = cut.history.some((m) => m.from.input === 1 && m.from.kind === 'face' && tool.walls.has(m.from.index) && m.relation !== 'deleted' && m.to.length > 0);
     if (!touches) {
-      const advice = input.onFace ? `On this face the body reaches ${reachOnFace(input.frame, input.target.bounds)} in the sketch, and the point is at (${fmt(p.x)}, ${fmt(p.y)}). Move the point, or choose another face.` : 'Move the point or the sketch plane, or flip the hole.';
+      const inside = centre.every((v, i) => v >= acc.bounds.min[i]! - 1e-6 && v <= acc.bounds.max[i]! + 1e-6);
+      const advice = inside
+        ? 'The point is within the outer size of the body, but there is no material at that spot: an earlier cut took it away, or it is a gap between two shapes. Move the point to where the body is solid, or make that cut smaller.'
+        : input.onFace ? `On this face the body reaches ${reachOnFace(input.frame, input.target.bounds)} in the sketch, and the point is at (${fmt(p.x)}, ${fmt(p.y)}). Move the point, or choose another face.` : 'Move the point or the sketch plane, or flip the hole.';
       throw new FeatureFailure({
         state: 'error',
         code: 'HOLE_MISSES_BODY',
         message: `hole "${input.name}" does not touch the body at ${label}, centre (${fmt(centre[0])}, ${fmt(centre[1])}, ${fmt(centre[2])}) mm: the hole would lie outside the material. ${advice}`,
-        likelyCause: 'The sketch point or its plane is off the body, or the hole points away from the material.',
+        likelyCause: inside ? 'An earlier cut goes through the place of this hole.' : 'The sketch point or its plane is off the body, or the hole points away from the material.',
       });
     }
     acc = {

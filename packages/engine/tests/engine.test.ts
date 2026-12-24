@@ -543,3 +543,20 @@ mark = extrude(mark_sketch, distance: 2 mm, cut: tray)
     expect(compileProgram('model("A")\ns = sketch(on: plane(XY, offset: 3 mm)) { o = circle(center: (0, 0), diameter: 3) }\n').diagnostics[0]!.code).toBe('PLANE_INSIDE');
   });
 });
+
+describe('a hole where an earlier cut took the material away', () => {
+  const PLATE = (x: number) => `model("Plate")
+base = sketch(on: XY) { outline = rect(center: (0, 0), size: (60, 40)) }
+plate = extrude(base, distance: 5 mm)
+window_sketch = sketch(on: XY) { window = circle(center: (0, 0), diameter: 30) }
+window = extrude(window_sketch, distance: 5 mm, cut: plate)
+spot = sketch(on: plate.top) { a = point((${x}, 0)) }
+screw = hole(spot, diameter: 4 mm, through: true)
+`;
+  it('says that the spot is empty, and keeps the reach of the face for a point outside the body', async () => {
+    const said = async (x: number) => (await buildProgram(engine, PLATE(x))).report.diagnostics.map((d) => d.message).join(' ');
+    expect(await said(5)).toContain('an earlier cut took it away');
+    expect(await said(50)).toContain('On this face the body reaches x -30 to 30');
+    expect(await said(22)).toBe('');
+  });
+});

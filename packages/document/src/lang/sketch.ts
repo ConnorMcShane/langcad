@@ -586,7 +586,7 @@ export class SketchBuilder {
     for (let i = 0; i < sides.length; i++) {
       for (let j = i + 1; j < sides.length; j++) {
         if (!sidesClash(sides[i]!, sides[j]!)) continue;
-        this.c.warn('PATH_CROSSES', `sides '${sides[i]!.id}' and '${sides[j]!.id}' of the path '${name}' cross or lie on top of each other, so the outline is not one simple loop`, b.span, `Its corners are ${sides.map((s) => `(${fmt(round(s.a.x))}, ${fmt(round(s.a.y))})`).join(' ')}. Go once around the outside of the shape, from corner to corner, without going back over a side.`);
+        this.c.warn('PATH_CROSSES', `sides '${sides[i]!.id}' and '${sides[j]!.id}' of the path '${name}' cross or lie on top of each other, so the outline is not one simple loop`, b.span, `Its corners are ${sides.map((s) => `(${fmt(round(s.a.x))}, ${fmt(round(s.a.y))})`).join(' ')}. Go once around the outside of the shape, from corner to corner, without going back over a side. A bent bar is easier as rectangles: one rect for each straight part, each extruded and joined to the one before with join.`);
         return;
       }
     }
