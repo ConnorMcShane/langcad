@@ -1,7 +1,7 @@
 // Bought parts by hand: click the holes, and real screws, nuts and bearings go in, as one line of the program.
 import { expect, test, type Page } from '@playwright/test';
 import { settleCamera } from './camera-wait';
-import { bodyVolumes, clickWorld, open, visibleWall, waitIdle } from './pattern-helpers';
+import { bodyVolumes, clickFace, clickWorld, open, visibleWall, waitIdle } from './pattern-helpers';
 
 const PLATE = `model("Plate")
 s = sketch(on: XY) {
@@ -110,3 +110,72 @@ for (const [size, holes] of [['NEMA17', 5], ['28BYJ-48', 3], ['SG90', 3]] as con
     expect(errors).toEqual([]);
   });
 }
+
+test('a lid is screwed into a brass insert, with the hole, the insert and the bolt made by hand', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await open(page);
+  await page.getByTestId('program-toggle').click();
+  await text(page).fill(`model("Box")
+s = sketch(on: XY) {
+  r = rect(center: (0, 0), size: (60, 40))
+}
+block = extrude(s, distance: 15 mm)
+spots = sketch(on: block.top) {
+  a = point((0, 0))
+}
+`);
+  await text(page).press('ControlOrMeta+Enter');
+  await expect.poll(async () => (await bodyVolumes(page)).length, { timeout: 20_000 }).toBe(1);
+  await waitIdle(page);
+  await page.getByTestId('program-toggle').click();
+
+  // The Hole tool knows the hole: narrower than the insert, and 1 mm deeper.
+  await page.getByTestId('new-hole').click();
+  await page.getByTestId('field-hole-size').selectOption('M3');
+  await page.getByTestId('field-hole-fit').selectOption('insert');
+  await expect(page.getByTestId('field-diameter')).toHaveValue('4 mm');
+  await expect(page.getByTestId('hole-size-note')).toContainText('narrow on purpose');
+  if (await page.getByTestId('hole-points-count').textContent() === '(0 picked)') await page.getByTestId(/^hole-point-/).first().click();
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0, { timeout: 30_000 });
+  await waitIdle(page);
+
+  await page.getByTestId('new-standard-part').click();
+  await page.getByTestId('field-insert-part').selectOption('insert');
+  await settleCamera(page);
+  await clickWorld(page, await visibleWall(page, 0, 0, 2, [14.5, 14, 13.5, 13]));
+  await expect(page.getByTestId('insert-count')).toHaveText('(1 picked)');
+  await expect(page.getByTestId('field-insert-size')).toHaveValue('M3');
+  await expect(page.getByTestId('insert-note')).toHaveCount(0);
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0, { timeout: 30_000 });
+  await waitIdle(page);
+
+  // A lid on top, from the program; the screw is then proposed to end in the insert.
+  await page.getByTestId('program-toggle').click();
+  await expect(text(page)).toHaveValue(/diameter: 4 mm, depth: 6\.7 mm/);
+  await expect(text(page)).toHaveValue(/insert\("M3", at: \(0 mm, 0 mm, 15 mm\)/);
+  await text(page).fill(`${await text(page).inputValue()}
+lid_plane = plane(XY, offset: 15 mm)
+lid_sketch = sketch(on: lid_plane) {
+  r = rect(center: (0, 0), size: (60, 40))
+  h = circle(center: (0, 0), diameter: 3.4 mm)
+}
+lid = extrude(lid_sketch, distance: 3 mm)
+`);
+  await text(page).press('ControlOrMeta+Enter');
+  await expect.poll(async () => (await bodyVolumes(page)).length, { timeout: 20_000 }).toBe(3);
+  await waitIdle(page);
+  await page.getByTestId('program-toggle').click();
+  await page.getByTestId('new-standard-part').click();
+  await settleCamera(page);
+  await clickFace(page, [-1.7 * Math.SQRT1_2, 1.7 * Math.SQRT1_2, 17.3]);
+  await expect(page.getByTestId('insert-under')).toContainText('M3');
+  await expect(page.getByTestId('field-insert-size')).toHaveValue('M3');
+  await expect(page.getByTestId('field-insert-length')).toHaveValue('8 mm');
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0, { timeout: 30_000 });
+  await waitIdle(page);
+  expect(await bodyVolumes(page)).toHaveLength(4);
+  expect(errors).toEqual([]);
+});

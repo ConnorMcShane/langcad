@@ -116,17 +116,17 @@ function drawingTool(): PartTool {
   };
 }
 
-/** Screws, nuts, washers and bearings from a shop, put into the holes that are clicked. */
+/** Screws, nuts, washers, bearings and inserts from a shop, put into the holes that are clicked. */
 function insertTool(): PartTool {
   return {
     id: 'standardPart',
-    label: 'Insert a screw, nut, washer, bearing or motor',
+    label: 'Insert a screw, nut, washer, bearing, brass insert or motor',
     text: 'Insert',
     icon: 'standardPart',
     group: 'assembly',
     testId: 'new-standard-part',
-    keywords: ['screw', 'bolt', 'nut', 'washer', 'bearing', 'fastener', 'hardware', 'standard part', 'bought', 'motor', 'servo', 'stepper', 'NEMA 17', 'SG90', 'M3', 'M4', 'M5', '608', 'assembly'],
-    help: 'Put a real screw, nut, washer or ball bearing into the holes you click, or a motor on a face, with the holes it needs.',
+    keywords: ['screw', 'bolt', 'nut', 'washer', 'bearing', 'brass insert', 'threaded insert', 'heat-set insert', 'fastener', 'hardware', 'standard part', 'bought', 'motor', 'servo', 'stepper', 'NEMA 17', 'SG90', 'M3', 'M4', 'M5', '608', 'assembly'],
+    help: 'Put a real screw, nut, washer, ball bearing or brass insert into the holes you click, or a motor on a face, with the holes it needs.',
     disabled: (s) => s.locked || s.busy,
     run: () => openFeatureDialog({ mode: 'create', kind: 'standardPart' }, pickKindOf('standardPart')),
   };

@@ -360,9 +360,9 @@ function settings(d: Drive, m: Mechanism): number[] {
   return out.sort((a, b) => Math.abs(a) - Math.abs(b));
 }
 
-/** `bites`: how deep the thread of a screw may cut into the parts it holds (mm), by its body. */
-export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, TessellatedBody>, bites: ReadonlyMap<string, number> = new Map()): MotionReport {
-  const skin = (a: string, b: string): number => SKIN + Math.max(bites.get(a) ?? 0, bites.get(b) ?? 0);
+/** `bite`: how deep two bodies may be in each other on purpose (mm), such as the thread of a screw in the part it holds. */
+export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, TessellatedBody>, bite: (a: string, b: string) => number = () => 0): MotionReport {
+  const skin = (a: string, b: string): number => SKIN + bite(a, b);
   const solids = new Map([...meshes].flatMap(([id, mesh]) => {
     const s = Solid.of([mesh]);
     return s ? [[id, s] as const] : [];

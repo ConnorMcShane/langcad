@@ -1,9 +1,9 @@
 // The fields of the Insert dialog: what to insert, its size, and the holes it goes into, which are clicked in the view.
 
 import { useEffect } from 'react';
-import { ANGLE, BALL_BEARINGS, LENGTH, METRIC_SETS, MOTORS, standardSizes, type ModelDocument, type ScrewHead } from '@cad/document';
+import { ANGLE, BALL_BEARINGS, LENGTH, METRIC_SETS, MOTORS, standardSizes, THREADED_INSERTS, type ModelDocument, type ScrewHead } from '@cad/document';
 import type { envFromValues, FieldErrors } from '../../modelling/feature-forms';
-import { INSERT_PARTS, fitNote, insertName, motorChoice, oneEach, proposed, type InsertPart, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
+import { INSERT_PARTS, fitNote, insertName, insertUnder, motorChoice, oneEach, proposed, type InsertPart, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
 import { motorNote, wallAxes, wallThickness } from '../../modelling/motor-forms';
 import { FieldShell, ScalarField } from './fields';
 
@@ -24,7 +24,8 @@ const mm = (x: number): string => `${Number(x.toFixed(2))} mm`;
 export function StandardPartFields({ draft, update, errors, doc, env, seats, wall, editing }: Props) {
   const holes = oneEach(seats.filter((s) => s !== null));
   const first = holes[0];
-  const next = proposed(draft, holes);
+  const under = first && draft.part === 'screw' ? insertUnder(doc, env, first) : undefined;
+  const next = proposed(draft, holes, under);
   const motor = draft.part === 'motor';
   // The size and the length follow the holes until the user chooses them.
   useEffect(() => {
@@ -33,6 +34,8 @@ export function StandardPartFields({ draft, update, errors, doc, env, seats, wal
   const note = first ? fitNote(draft, first) : null;
   const sizeText = (size: string): string => {
     const b = draft.part === 'bearing' ? BALL_BEARINGS[size] : undefined;
+    const s = draft.part === 'insert' ? THREADED_INSERTS[size] : undefined;
+    if (s) return `${size} (${s.length} mm long, hole ${s.hole} mm)`;
     return b ? `${size} (${b.bore} x ${b.outside} x ${b.width} mm)` : draft.part === 'motor' ? (MOTORS[size]?.label ?? size) : size;
   };
   return (
@@ -92,6 +95,8 @@ export function StandardPartFields({ draft, update, errors, doc, env, seats, wal
           )}
           {errors.faces ? <p className="field-error" role="alert" data-testid="insert-holes-error">{errors.faces}</p> : null}
           {note ? <p className="field-note" data-testid="insert-note">{note}</p> : null}
+          {under && under === draft.size ? <p className="field-note" data-testid="insert-under">{`It goes into the brass ${under} insert behind this hole.`}</p> : null}
+          {draft.part === 'insert' ? <p className="field-note">It is wider than its hole on purpose. Press it in with a soldering iron: the plastic melts round it and holds it.</p> : null}
           {draft.part === 'nut' && METRIC_SETS[draft.size] ? <p className="field-note">{`A pocket for it is ${mm(METRIC_SETS[draft.size]!.nut.across)} across the flats, and a little more.`}</p> : null}
         </fieldset>
       )}

@@ -1,7 +1,7 @@
-// Builds a screw, nut, washer, ball bearing or motor at its places. Threads are not drawn: a shaft and the hole of a nut have the full
+// Builds a screw, nut, washer, ball bearing, motor or threaded insert at its places. Threads are not drawn: a shaft and the hole of a nut have the full
 // diameter of the thread, which is what other parts have to leave room for.
 import type { ProfileCurve, V2, V3 } from '../../contracts/kernel';
-import { BALL_BEARINGS, METRIC_SETS, MOTORS, standardSizes } from '../../data/standard-parts';
+import { BALL_BEARINGS, METRIC_SETS, MOTORS, standardSizes, THREADED_INSERTS } from '../../data/standard-parts';
 import { ANGLE, LENGTH } from '../../expr';
 import type { StandardPartFeature } from '../../schema/types';
 import { applyCreation, booleanStep, fail, positive, scalar, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
@@ -26,7 +26,8 @@ export async function evalStandardPart(f: StandardPartFeature, ctx: EvalContext)
   const set = METRIC_SETS[f.size];
   const bearing = f.part === 'bearing' ? BALL_BEARINGS[f.size] : undefined;
   const motor = f.part === 'motor' ? MOTORS[f.size] : undefined;
-  if (f.part === 'motor' ? !motor : f.part === 'bearing' ? !bearing : !set) throw fail('BAD_SIZE', `there is no ${f.part} '${f.size}' here. There are: ${standardSizes(f.part).join(', ')}.`);
+  const insert = f.part === 'insert' ? THREADED_INSERTS[f.size] : undefined;
+  if (f.part === 'motor' ? !motor : f.part === 'bearing' ? !bearing : f.part === 'insert' ? !insert : !set) throw fail('BAD_SIZE', `there is no ${f.part} '${f.size}' here. There are: ${standardSizes(f.part).join(', ')}.`);
   const length = f.length ? positive(f.length, LENGTH, ctx.values, 'length') : (motor?.length ?? 0);
   if (motor?.length !== undefined && length < 10) throw fail('BAD_SIZE', `a ${motor.label} is at least 10 mm long`);
 
@@ -70,6 +71,12 @@ export async function evalStandardPart(f: StandardPartFeature, ctx: EvalContext)
       const ring = (b - a) / 4;
       const dip = Math.min(0.5, w / 8);
       return round('ring', [[0, a], [0, a + ring], [dip, a + ring], [dip, b - ring], [0, b - ring], [0, b], [w, b], [w, b - ring], [w - dip, b - ring], [w - dip, a + ring], [w, a + ring], [w, a]]);
+    }
+    if (insert) {
+      const [a, b, l] = [insert.d / 2, insert.outside / 2, insert.length];
+      // The groove between its two knurled bands is what the plastic flows into.
+      const [from, to, dip] = [-l * 0.6, -l * 0.4, Math.min(0.3, (b - a) / 3)];
+      return round('ring', [[-l, a], [-l, b], [from, b], [from, b - dip], [to, b - dip], [to, b], [0, b], [0, a]]);
     }
     const r = set!.d / 2;
     if (f.part === 'washer') return round('ring', [[0, set!.washer.bore / 2], [0, set!.washer.across / 2], [set!.washer.high, set!.washer.across / 2], [set!.washer.high, set!.washer.bore / 2]]);

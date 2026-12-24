@@ -1353,7 +1353,8 @@ export class Compiler {
       case 'nut':
       case 'washer':
       case 'bearing':
-      case 'motor': {
+      case 'motor':
+      case 'insert': {
         const given = b.need('size');
         // screw(M5, ...) and bearing(608, ...) can only mean one thing.
         const said = given.t === 'str' ? given.value : given.t === 'ref' || given.t === 'expr' ? this.words(given.span).trim() : '';

@@ -1,4 +1,4 @@
-// Screws, nuts, washers, ball bearings and motors that are bought, not made. Sizes in millimetres, as plain data.
+// Screws, nuts, washers, ball bearings, motors and threaded inserts that are bought, not made. Sizes in millimetres, as plain data.
 //
 // Read on 2026-12-24. Screw heads: DIN EN ISO 4762 (socket), DIN EN ISO 4017 (hex) and DIN 10642:2020 (countersunk) as printed on
 // fasten.it. The countersunk head is the largest one (dk max, k max): its real rim is up to about 1.2 mm smaller on M3 and 3.8 mm on M12.
@@ -12,10 +12,14 @@
 // and copies of this servo differ by some tenths. From general knowledge, not found in a source: how far a NEMA shaft stands out, the
 // length of a NEMA 23, the ears, boss and wire box of the 28BYJ-48, and the thickness of the SG90's shaft. The MG996R and the N20 are left
 // out: no datasheet was found that gives the distance of their holes.
+// Threaded inserts of brass, melted into printed plastic, read on 2026-12-24: length, outside and hole of the kind CNC Kitchen sells, as
+// listed by Qidi (qidi3d.com, heat-set inserts guide). The hole is narrower than the insert on purpose. Other makes differ by some tenths.
+// Hole 1 mm deeper than the insert, and 1.6 mm of wall round it: the DigiKey FreeCAD tutorial. M2.5 and M6 are left out: no source gave
+// all three sizes of one insert.
 // Confirm the values against the purchased standard before a safety-critical use.
 
 export type ScrewHead = 'socket' | 'hex' | 'countersunk';
-export type StandardPartKind = 'screw' | 'nut' | 'washer' | 'bearing' | 'motor';
+export type StandardPartKind = 'screw' | 'nut' | 'washer' | 'bearing' | 'motor' | 'insert';
 
 export interface MetricSet {
   /** Thread diameter. */
@@ -52,6 +56,9 @@ export const METRIC_SETS: Readonly<Record<string, MetricSet>> = {
   M10: set(10, [16, 10, 8], [16, 6.4], [22.4, 6.2, 6], [16, 8.4], [10.5, 20, 2]),
   M12: set(12, [18, 12, 10], [18, 7.5], [26.88, 7.44, 8], [18, 10.8], [13, 24, 2.5]),
 };
+
+/** Lengths of screws that shops have (mm). */
+export const SCREW_LENGTHS: readonly number[] = [4, 5, 6, 8, 10, 12, 16, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 80, 90, 100];
 
 export interface BallBearing {
   readonly bore: number;
@@ -136,6 +143,24 @@ export const MOTORS: Readonly<Record<string, Motor>> = {
   },
 };
 
+export interface ThreadedInsert {
+  /** Thread diameter: the bolt that goes in. */
+  readonly d: number;
+  readonly length: number;
+  readonly outside: number;
+  /** The hole to print for it, narrower than its outside: the hot insert melts its way in and the plastic holds it. */
+  readonly hole: number;
+}
+
+export const THREADED_INSERTS: Readonly<Record<string, ThreadedInsert>> = {
+  M2: { d: 2, length: 3, outside: 3.6, hole: 3.2 },
+  M3: { d: 3, length: 5.7, outside: 4.6, hole: 4 },
+  M4: { d: 4, length: 8.1, outside: 6.3, hole: 5.7 },
+  M5: { d: 5, length: 9.5, outside: 7.1, hole: 6.5 },
+};
+/** How much deeper than the insert its hole is, for the plastic that it pushes down, and the least wall round it (mm). */
+export const INSERT_ROOM = { below: 1, wall: 1.6 } as const;
+
 /** The motor a name means: "NEMA 17" and "nema17" are the same. */
 export function motorNamed(size: string): string | undefined {
   const plain = (x: string): string => x.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -144,7 +169,7 @@ export function motorNamed(size: string): string | undefined {
 
 /** The sizes there are of a kind of part. */
 export function standardSizes(part: StandardPartKind): readonly string[] {
-  return Object.keys(part === 'bearing' ? BALL_BEARINGS : part === 'motor' ? MOTORS : METRIC_SETS);
+  return Object.keys(part === 'bearing' ? BALL_BEARINGS : part === 'motor' ? MOTORS : part === 'insert' ? THREADED_INSERTS : METRIC_SETS);
 }
 
 const STANDARD = { socket: 'ISO 4762', hex: 'ISO 4017', countersunk: 'ISO 10642' } as const;
@@ -158,6 +183,10 @@ export function shopName(part: StandardPartKind, size: string, head: ScrewHead =
   if (part === 'motor') {
     const m = MOTORS[size];
     return m ? `${m.label}${m.length === undefined ? '' : `, ${Number((length ?? m.length).toFixed(2))} mm long`}` : size;
+  }
+  if (part === 'insert') {
+    const s = THREADED_INSERTS[size];
+    return `${size} brass heat-set insert${s ? `, ${s.length} mm long, ${s.outside} mm outside` : ''}`;
   }
   const b = BALL_BEARINGS[size];
   return `${size} ball bearing${b ? `, ${b.bore} x ${b.outside} x ${b.width} mm` : ''}`;

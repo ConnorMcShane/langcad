@@ -1,8 +1,8 @@
-// The Insert dialog's draft: a bought screw, nut, washer or ball bearing in the holes that are clicked. A click on the wall of a hole
+// The Insert dialog's draft: a bought screw, nut, washer, ball bearing or threaded insert in the holes that are clicked. A click on the wall of a hole
 // gives its middle line, its width and its two ends; the part sits on one of those ends. The size and the length are proposed from the
 // hole and stay the user's once they are changed.
 
-import { ANGLE, BALL_BEARINGS, LENGTH, METRIC_SETS, MOTORS, standardSizes, type Feature, type ModelDocument, type ScrewHead, type StandardPartFeature, type TopoRef } from '@cad/document';
+import { ANGLE, BALL_BEARINGS, INSERT_ROOM, LENGTH, METRIC_SETS, MOTORS, SCREW_LENGTHS, standardSizes, THREADED_INSERTS, type Feature, type ModelDocument, type ScrewHead, type StandardPartFeature, type TopoRef } from '@cad/document';
 import { motorOpenings, motorSpot, wallOf, wallThickness, type MotorChoice, type Triangles, type Wall } from './motor-forms';
 import { checkScalar, fail, nameCheck, positiveLength, type BuildContext, type BuildResult, type FieldErrors, type Pick as FacePick } from './feature-forms';
 
@@ -12,6 +12,7 @@ export const INSERT_PARTS: readonly { readonly id: InsertPart; readonly label: s
   { id: 'nut', label: 'Nut' },
   { id: 'washer', label: 'Washer' },
   { id: 'bearing', label: 'Ball bearing' },
+  { id: 'insert', label: 'Brass insert' },
   { id: 'motor', label: 'Motor' },
 ];
 
@@ -56,8 +57,6 @@ interface Spot {
 }
 
 const LETTERS = ['X', 'Y', 'Z'] as const;
-/** Lengths that shops have, in mm. */
-const LENGTHS = [4, 5, 6, 8, 10, 12, 16, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 80, 90, 100];
 const SAME = 0.01;
 
 /** "Screw 2": the next free name for a part. */
@@ -66,9 +65,9 @@ export function insertName(doc: ModelDocument, part: StandardPartDraft['part']):
   for (let n = 1; ; n++) if (!doc.features.some((f) => f.name === `${label} ${n}`)) return `${label} ${n}`;
 }
 
-/** Screws and nuts fill the holes that they are in, so they are out of the way while holes are clicked. A washer has a hole of its own. */
+/** Screws, nuts and inserts fill the holes that they are in, so they are out of the way while holes are clicked. A washer has a hole of its own. */
 export function fillsHoles(doc: ModelDocument): string[] {
-  return doc.features.flatMap((f) => (f.kind === 'standardPart' && (f.part === 'screw' || f.part === 'nut') ? [f.id] : []));
+  return doc.features.flatMap((f) => (f.kind === 'standardPart' && (f.part === 'screw' || f.part === 'nut' || f.part === 'insert') ? [f.id] : []));
 }
 
 const MOTOR_START = { shiftA: '0 mm', shiftB: '0 mm', turn: '0 deg', openings: true } as const;
@@ -105,6 +104,10 @@ export function sizeFor(part: StandardPartDraft['part'], diameter: number): stri
     const near = Object.entries(BALL_BEARINGS).sort(([, a], [, b]) => Math.abs(a.outside - diameter) - Math.abs(b.outside - diameter))[0];
     return near && Math.abs(near[1].outside - diameter) <= 1 ? near[0] : undefined;
   }
+  if (part === 'insert') {
+    const near = Object.entries(THREADED_INSERTS).sort(([, a], [, b]) => Math.abs(a.hole - diameter) - Math.abs(b.hole - diameter))[0]!;
+    return Math.abs(near[1].hole - diameter) <= 0.5 ? near[0] : undefined;
+  }
   const sets = Object.entries(METRIC_SETS);
   // The largest that passes and is not loose; else the smallest whose thread cuts into the wall.
   return (sets.filter(([, m]) => m.d <= diameter + SAME && m.d * 1.2 >= diameter - SAME).at(-1) ?? sets.find(([, m]) => m.d > diameter && m.d <= diameter + 0.6))?.[0];
@@ -122,16 +125,31 @@ export function lengthFor(size: string, head: ScrewHead, hole: Seat): number | u
   if (!set) return undefined;
   // A countersunk screw is measured over its head.
   const need = hole.high[hole.axis] - hole.low[hole.axis] + set.nut.high + headRise({ part: 'screw', size, head }, hole.diameter);
-  return LENGTHS.find((l) => l >= need - SAME);
+  return SCREW_LENGTHS.find((l) => l >= need - SAME);
+}
+
+/** The insert that lies on the line of a hole: a screw through the hole goes into it. */
+export function insertUnder(doc: ModelDocument, env: BuildContext['env'], hole: Seat): string | undefined {
+  return doc.features.flatMap((f) => (f.kind === 'standardPart' && f.part === 'insert' && !f.suppressed && LETTERS[hole.axis] === f.facing.replace('-', '') ? [f] : [])).find((f) => f.places.some((p) => p.every((x, k) => {
+    const c = checkScalar(x.expr, LENGTH, env);
+    return k === hole.axis || (c.ok && Math.abs(c.value - hole.low[k]!) < 0.05);
+  })))?.size;
+}
+
+/** The longest screw in shops that goes through the hole and does not reach past the insert behind it. */
+function lengthInto(size: string, head: ScrewHead, hole: Seat): number | undefined {
+  const s = THREADED_INSERTS[size]!;
+  const through = hole.high[hole.axis] - hole.low[hole.axis] + headRise({ part: 'screw', size, head }, hole.diameter);
+  return SCREW_LENGTHS.filter((l) => l <= through + s.length + SAME && l > through + s.length / 3).at(-1) ?? SCREW_LENGTHS.find((l) => l > through + s.length / 3);
 }
 
 /** The draft with the size and the length that the holes ask for, where the user has not chosen. */
-export function proposed(d: StandardPartDraft, seats: readonly Seat[]): StandardPartDraft {
+export function proposed(d: StandardPartDraft, seats: readonly Seat[], insert?: string): StandardPartDraft {
   const first = seats[0];
   if (!first) return d;
-  const size = d.autoSize ? (sizeFor(d.part, first.diameter) ?? d.size) : d.size;
+  const size = d.autoSize ? ((d.part === 'screw' ? insert : undefined) ?? sizeFor(d.part, first.diameter) ?? d.size) : d.size;
   const deepest = seats.reduce((a, b) => (b.high[b.axis] - b.low[b.axis] > a.high[a.axis] - a.low[a.axis] ? b : a));
-  const length = d.part === 'screw' && d.autoLength ? lengthFor(size, d.head, deepest) : undefined;
+  const length = d.part === 'screw' && d.autoLength ? (insert === size ? lengthInto(size, d.head, deepest) : lengthFor(size, d.head, deepest)) : undefined;
   return { ...d, size, ...(length === undefined ? {} : { length: `${length} mm` }) };
 }
 
@@ -144,6 +162,13 @@ export function fitNote(d: StandardPartDraft, seat: Seat): string | null {
     if (seat.diameter < b.outside - SAME) return `The hole is ${wide(seat.diameter)} wide and this bearing ${wide(b.outside)}: it does not go in.`;
     return seat.diameter > b.outside + 0.5 ? `The hole is ${wide(seat.diameter)} wide and this bearing ${wide(b.outside)}: it is loose.` : null;
   }
+  if (d.part === 'insert') {
+    const s = THREADED_INSERTS[d.size];
+    if (!s) return null;
+    const deep = seat.high[seat.axis] - seat.low[seat.axis];
+    if (Math.abs(seat.diameter - s.hole) > 0.3 + SAME) return `The hole is ${wide(seat.diameter)} wide. This insert needs ${wide(s.hole)}: ${seat.diameter < s.hole ? 'it would push the plastic out.' : 'it is loose.'}`;
+    return deep < s.length + INSERT_ROOM.below - SAME ? `The hole is ${wide(deep)} deep. Make it ${wide(s.length + INSERT_ROOM.below)}, with room for the plastic that is pushed down.` : null;
+  }
   const set = METRIC_SETS[d.size];
   if (!set) return null;
   if (seat.diameter < set.d - SAME) return `The hole is ${wide(seat.diameter)} wide and ${d.size} is ${wide(set.d)}: ${d.part === 'screw' ? 'its thread cuts into the wall.' : 'a screw of this size cuts into the wall.'}`;
@@ -151,7 +176,7 @@ export function fitNote(d: StandardPartDraft, seat: Seat): string | null {
 }
 
 function placed(d: StandardPartDraft, seats: readonly Seat[]): Spot {
-  // A screw and a washer sit on the upper end, a nut under the lower one. A bearing lies inside, from the lower end up.
+  // An insert is flush with the upper end. A screw and a washer sit on the upper end, a nut under the lower one. A bearing lies inside, from the lower end up.
   const up = (d.part !== 'nut') !== d.otherEnd;
   const atHigh = d.part === 'bearing' ? !up : up;
   const mm = (x: number): { expr: string } => ({ expr: `${Number(x.toFixed(4)) + 0} mm` });

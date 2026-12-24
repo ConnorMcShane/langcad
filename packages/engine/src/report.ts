@@ -2,9 +2,10 @@
 // all from the compiler, the solver and the kernel: every error at its place in the text, then sizes, volumes, holes and printing
 // checks. No model decides here whether a part is valid.
 
+import { insertHoles } from './inserts';
 import { beltsOf, isoMetricHole, MOTORS, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
 
-import { takeApart, type FitStep } from './exploded';
+import { meantOverlaps, takeApart, type FitStep } from './exploded';
 import { partHints, partsList, type PartLine } from './parts';
 import { onShafts, shaftLine, slipping, type OnShaft } from './shaft';
 import { Solid } from './solid';
@@ -628,14 +629,14 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
     const s = b.visible && meshes.has(b.id) ? Solid.of([meshes.get(b.id)!]) : null;
     return s ? [[b.id, s] as const] : [];
   }) : []);
-  const bites = new Map([...hints].flatMap(([id, h]) => (h.bite === undefined ? [] : [[id, h.bite] as const])));
-  const motion = ok && bodies.length > 1 ? checkMotion(mechanism, meshes, bites) : undefined;
+  const meant = meantOverlaps(solids, hints);
+  const motion = ok && bodies.length > 1 ? checkMotion(mechanism, meshes, meant.bite) : undefined;
   const fit = ok && bodies.length > 1 ? takeApart(solids, hints) : [];
-  if (ok) missed.push(...lostJoints(mechanism));
+  if (ok) missed.push(...lostJoints(mechanism), ...insertHoles(compiled, made, meshes, hints));
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
   const shafts = ok ? onShafts(compiled, bodies) : [];
   missed.push(...slipping(compiled, shafts), ...(result ? noWayIn(compiled, result, fit, meshes, motion?.overlaps ?? []) : []));
-  if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, motion));
+  if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, { ...motion, overlaps: motion.overlaps.filter((o) => !meant.melted(o.a, o.b)) }));
   return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), parts: result ? partsList(doc, bodies, result.paramValues) : [], fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 

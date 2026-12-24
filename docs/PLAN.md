@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 18:50
+Updated: 2026-12-24 19:15
 
 ## Decisions
 
@@ -27,7 +27,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Assemblies by hand | Insert a motor or a servo | live | Pick the type and click the face: the holes it needs are cut with it |
 | Assemblies by hand | Fit two parts together | live | The Place button: click a face or a hole on each, and one moves into place |
 | Assemblies by hand | Hinge, slider and fixed joints | live | The Joint button: click the two parts and the axis, with limits; gears and belts that are drawn are linked here too |
-| Assemblies by hand | Brass inserts for 3D printed parts | planned | Threaded inserts that are melted in with a soldering iron: the hole a little too small on purpose, the insert and a bolt to match in the parts list, by hand and by the assistant |
+| Assemblies by hand | Brass inserts for 3D printed parts | live | Threaded inserts M2 to M5 that are melted in with a soldering iron: the Hole tool makes the hole a little too small on purpose, Insert puts the insert in and proposes a bolt that ends in it. A wrong hole or a thin wall gets a warning |
 | Assemblies by hand | Gears, pulleys and belts | planned | Draw them and link them without writing text |
 | Ambitious designs | Hard benchmark tasks | building | A geared car that steers, a drone and a robot arm, tried by Haiku and Opus |
 | Ambitious designs | More parts to buy | planned | Brushless motors, propellers, standoffs and batteries, as far as the trials show they are missed |
@@ -74,6 +74,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 19:15 | Brass inserts for printed parts (language 1.13, ADR-029), by hand and for the assistant: hole, insert and a bolt to match, all in the parts list and the assembly guide. The intended overlap is no longer called a collision, and holes that are missing, too tight, too wide, too shallow or too near an edge are |
 | 2026-12-24 18:50 | The Joint button: a part turns, slides or moves along with another one after two clicks, and joints can be changed and removed. Brass inserts added to the plan, as the user asked |
 | 2026-12-24 18:27 | The Place button fits two parts together: flat faces that are clicked meet, and a hole goes in line with a rod; the step can be opened again and changed |
 | 2026-12-24 18:18 | Insert also puts a motor or a servo on the face you click, and cuts the openings for its shaft or body and its screws |
@@ -370,7 +371,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Several parts in one model, one part used many times | live | R11 | `copy: true` on `place`, `move` or `rotate`. The parts list counts copies as one part, and the faces of a copy have names of their own (ADR-024) |
 | Place parts by how they fit | live | R11 | `place(wheel, axis: wheel.side(bore), around: frame.side(axle_hole))`: a face on a face, an axis on an axis, or both, with no coordinates (ADR-024). Chosen in autonomous mode; you can change it |
 | Fits and play | live | R11 | `rod + sliding` in any size: tight 0.1 mm, sliding 0.3 mm, loose 0.5 mm. Usual values for home 3D printers, not measured on yours; a program can have its own |
-| Standard parts | live | R11 | `screw("M5", length: 20 mm, ...)`, `nut`, `washer` and `bearing`, with ISO sizes from M2 to M12 and ten bearings (ADR-023). The build says which hole a screw needs |
+| Standard parts | live | R11 | `screw("M5", length: 20 mm, ...)`, `nut`, `washer`, `bearing` and `insert` (brass, for printed parts), with ISO sizes from M2 to M12 and ten bearings (ADR-023). The build says which hole a screw needs |
 | Motors | live | R11 | `motor("NEMA17", at: ..., facing: ...)`, NEMA 23, 28BYJ-48 and the SG90 servo, with shaft and screw holes. The build says when a screw is too long for the motor, when there is no room for it, and when a wheel on its shaft has no joint. The MG996R and N20 are left out until a datasheet with the distance of their holes is found. SG90 copies differ by some tenths: measure yours |
 | Parts list | live | R11 | What to make and what to buy, counted. The Parts button at the foot of the 3D view, and in every build report |
 | Check that parts do not overlap | live | R11 | Measured by code. The assistant hears which two parts collide and where |

@@ -17,6 +17,9 @@ describe('screw sizes', () => {
     expect(screwDiameter('M5', 'close')).toBe('5.3 mm');
     expect(screwDiameter('M5', 'loose')).toBe('5.8 mm');
     expect(screwDiameter('M5', 'tapped')).toBe('4.2 mm');
+    expect(screwDiameter('M5', 'insert')).toBe('6.5 mm');
+    expect(screwDiameter('M8', 'insert')).toBeUndefined();
+    expect(screwOf('4 mm')).toEqual({ size: 'M3', fit: 'insert' });
     expect(screwDiameter('M99', 'normal')).toBeUndefined();
   });
 

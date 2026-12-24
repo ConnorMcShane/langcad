@@ -72,7 +72,7 @@ knob_fit = attach(knob, to: shaft)
 
 A round face is an axis too: \`axis: bore.side(circle)\`. A joint makes no shape: the pin, the bore and the rail are steps of their own. Do not turn the parts for printing. The build moves every joint and says which parts run into each other: fix those.
 
-## Screws, nuts, bearings and motors
+## Parts that are bought
 
 \`at\` is a place on the face the part sits on, \`facing\` the way it stands out of it. The shaft of a screw goes the other way.
 
@@ -80,10 +80,11 @@ A round face is an axis too: \`axis: bore.side(circle)\`. A joint makes no shape
 bolts = screw("M5", length: 20 mm, at: [(-15, 0, 12), (15, 0, 12)])
 bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)
 wheel_bearing = bearing("608", at: (0, 0, 3))
+lid_inserts = insert("M3", at: (0, 0, 15))
 drive = motor("NEMA17", at: (0, 0, 0))  # at: where its shaft comes out
 \`\`\`
 
-They make no holes: cut the hole, and a \`polygon\` pocket for a nut, \`sliding\` wider. A screw is as long as all it passes through, plus its nut. The references of \`screw\` and \`motor\` have sizes.
+They make no holes: cut the hole, and a \`polygon\` pocket for a nut, \`sliding\` wider. A screw is as long as all it passes through, plus its nut. To screw into printed plastic, use a brass \`insert\`. Sizes are in the references.
 
 ## Holes
 
@@ -126,8 +127,8 @@ rim = edge(post.top, post.side(outline))  # a name for an edge or a face, to use
 2. Under the params, write what was asked as \`expect\` lines: \`expect(size: (80, 50, 60))\` for the whole part, and \`expect(hole: 5.5 mm, at: (25, 0, 45))\` for each hole whose place was given. Take them from the request, not from your program.
 3. Write the main body, then joins, then cuts and holes, then patterns, then fillets and chamfers.
 4. Build. Fix the first error first: later errors often follow from it.
-5. When it builds, check the report and the picture against your list: overall size, volume, one solid, and each hole's diameter and place.
-6. Change what is wrong and build again. Stop when every item on your list is confirmed. If you would have to tell the user of a weakness, such as a thing that can fall out, the design is not finished: fix it first.
+5. When it builds, check the report and the picture against your list: size, solids, each hole.
+6. Stop when every item on your list is confirmed. If you would have to tell the user of a weakness, such as a thing that can fall out, the design is not finished: fix it first.
 `;
 
 const EXAMPLE = `## Example

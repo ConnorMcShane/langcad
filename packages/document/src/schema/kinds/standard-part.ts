@@ -1,4 +1,4 @@
-// A part that is bought: a screw, nut, washer, ball bearing or motor (kind `standardPart`, ADR-023). It makes one body with this step's id,
+// A part that is bought: a screw, nut, washer, ball bearing, motor or threaded insert (kind `standardPart`, ADR-023). It makes one body with this step's id,
 // which holds the part at every one of its places.
 import { standardSizes } from '../../data/standard-parts';
 import type { StandardPartFeature } from '../types';
@@ -10,7 +10,7 @@ export const FACINGS = ['X', '-X', 'Y', '-Y', 'Z', '-Z'] as const;
 export const standardPartKind: KindSpec<StandardPartFeature> = {
   label: 'Standard part',
   problems: (f) => {
-    const part = enumProblem(f.part, ['screw', 'nut', 'washer', 'bearing', 'motor'], 'The part');
+    const part = enumProblem(f.part, ['screw', 'nut', 'washer', 'bearing', 'motor', 'insert'], 'The part');
     if (part) return [part];
     return compact([
       enumProblem(f.size, standardSizes(f.part), 'The size'),

@@ -169,7 +169,8 @@ export function guideSteps(fits: readonly FitStep[], hints: ReadonlyMap<string, 
   const out: { fits: FitStep[] }[] = [];
   for (const f of fits.slice(1)) {
     const last = out.at(-1);
-    if (last && last.fits.every((x) => hints.get(x.body)?.facing) && last.fits.some((x) => inLine(hints.get(x.body), hints.get(f.body)))) last.fits.push(f);
+    // An insert goes in hot, so it is a step of its own.
+    if (last && !hints.get(f.body)?.melts && last.fits.every((x) => hints.get(x.body)?.facing && !hints.get(x.body)?.melts) && last.fits.some((x) => inLine(hints.get(x.body), hints.get(f.body)))) last.fits.push(f);
     else out.push({ fits: [f] });
   }
   return out;
@@ -288,6 +289,7 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
     const words = step.fits.map((f) => {
       const host = input.names.get(f.on ?? '') ?? '';
       if (!f.out) return `Fit the <strong>${esc(name(f.body))}</strong>. It cannot slide straight into its place.`;
+      if (hints.get(f.body)?.melts) return `Press in <strong>${esc(name(f.body))}</strong> ${FROM[f.out]} with a hot soldering iron, until it is flush. Let it cool before a screw goes in.`;
       return hints.get(f.body)?.facing ? `Put in <strong>${esc(name(f.body))}</strong> ${FROM[f.out]}.` : `Put the <strong>${esc(name(f.body))}</strong> on the ${esc(host)}, ${FROM[f.out]}.`;
     });
     const needs = step.fits.flatMap((f) => (lineOf.has(f.body) ? [`<li><b>${lineOf.get(f.body)!.number}</b>${esc(`${lineOf.get(f.body)!.count} × ${lineOf.get(f.body)!.name}`)}</li>`] : []));

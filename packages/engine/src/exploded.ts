@@ -15,6 +15,8 @@ export interface PartHint {
   readonly still?: true;
   /** How deep the thread of a screw may cut into the parts it holds (mm). */
   readonly bite?: number;
+  /** An insert that is melted into the part round it: how long and how wide it is (mm). It goes in before anything goes on that part. */
+  readonly melts?: { readonly long: number; readonly across: number };
   /** The gears it runs with. Slanted teeth go into each other when a part turns on its way in. */
   readonly runsWith?: readonly string[];
   /** Where each one of them sits. */
@@ -122,6 +124,37 @@ export function dirOf(way: Way): V3 {
   return [0, 1, 2].map((i) => (i === k ? s : 0)) as unknown as V3;
 }
 
+/** Whether `b` is the part that an insert `a` is melted into: there is plastic round its middle. */
+function holds(b: Solid, a: PartHint): boolean {
+  const k = 'XYZ'.indexOf(a.facing!.slice(-1));
+  const deep = ((a.facing!.startsWith('-') ? 1 : -1) * a.melts!.long) / 2;
+  const r = a.melts!.across / 2 + 0.3;
+  return (a.places ?? []).some((o) => Array.from({ length: 8 }, (_, i) => ((i + 0.37) * Math.PI) / 4).some((w) => b.has([0, 1, 2].map((c) => o[c]! + (c === k ? deep : c === (k + 1) % 3 ? r * Math.cos(w) : r * Math.sin(w))) as unknown as V3)));
+}
+
+/** What two parts may be in each other on purpose. */
+export interface Meant {
+  /** An insert and the part it is melted into. */
+  readonly melted: (a: string, b: string) => boolean;
+  /** How deep (mm): the thread of a screw in any part, an insert only in the part that holds it. */
+  readonly bite: (a: string, b: string) => number;
+}
+
+export function meantOverlaps(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<string, PartHint>): Meant {
+  const known = new Map<string, boolean>();
+  const into = (a: string, b: string): boolean => {
+    const h = hints.get(a);
+    if (!h?.melts || !h.facing) return false;
+    const key = `${a} ${b}`;
+    const s = solids.get(b);
+    // A part that is hidden is not looked at.
+    if (!known.has(key)) known.set(key, !s || (!hints.get(b)?.places && holds(s, h)));
+    return known.get(key)!;
+  };
+  const one = (a: string, b: string): number => { const h = hints.get(a); return h?.bite === undefined || (h.melts && !into(a, b)) ? 0 : h.bite; };
+  return { melted: (a, b) => into(a, b) || into(b, a), bite: (a, b) => Math.max(one(a, b), one(b, a)) };
+}
+
 const volumeOf = (s: Solid): number => s.size[0] * s.size[1] * s.size[2];
 
 /** The parts in the order of putting them together, with their places in the exploded view. */
@@ -130,10 +163,11 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
   if (ids.length < 2) return ids.map((body) => ({ body, offset: [0, 0, 0] }));
   const turned = new Map(ids.map((id) => [id, TURN.map((t) => solids.get(id)!.moved(t))]));
   const known = new Map<string, Pass>();
+  const meant = meantOverlaps(solids, hints);
   const pass = (a: string, b: string, k: number): Pass => {
     const key = `${a} ${b} ${k}`;
     let r = known.get(key);
-    if (!r) known.set(key, (r = passes(turned.get(a)![k]!, turned.get(b)![k]!, SKIN + Math.max(hints.get(a)?.bite ?? 0, hints.get(b)?.bite ?? 0))));
+    if (!r) known.set(key, (r = passes(turned.get(a)![k]!, turned.get(b)![k]!, SKIN + meant.bite(a, b))));
     return r;
   };
   const all = { min: [0, 1, 2].map((k) => Math.min(...ids.map((i) => solids.get(i)!.min[k]!))), max: [0, 1, 2].map((k) => Math.max(...ids.map((i) => solids.get(i)!.max[k]!))) };
@@ -161,7 +195,10 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
   while (left.length > 1) {
     let next: (typeof outOrder)[number] | undefined;
     // A bought part comes off the way it faces. Only when none can, other ways are tried, and last of all a gear that turns on its way.
-    const tries = [...left.filter((x) => hints.get(x)?.facing).map((id) => ({ id, asFaced: true, turning: false })), ...left.map((id) => ({ id, asFaced: false, turning: false })), ...left.filter((x) => hints.get(x)?.runsWith).map((id) => ({ id, asFaced: false, turning: true }))];
+    // Inserts stay in their part until all that can come off has: they are melted in first.
+    const melts = left.filter((x) => hints.get(x)?.melts);
+    const loose = left.filter((x) => !melts.includes(x) && !melts.some((m) => meant.melted(m, x)));
+    const tries = [...left.filter((x) => hints.get(x)?.facing && !melts.includes(x)).map((id) => ({ id, asFaced: true, turning: false })), ...[...loose, ...melts, ...left.filter((x) => !loose.includes(x) && !melts.includes(x))].map((id) => ({ id, asFaced: false, turning: false })), ...left.map((id) => ({ id, asFaced: false, turning: false })), ...left.filter((x) => hints.get(x)?.runsWith).map((id) => ({ id, asFaced: false, turning: true }))];
     for (const { id, asFaced, turning } of tries) {
       const others = left.filter((x) => x !== id && !(turning && hints.get(id)!.runsWith!.includes(x)));
       const facing = hints.get(id)?.facing;

@@ -226,3 +226,13 @@ async function findWall(
     { cx, cy, r, zs, kinds: [...kinds] },
   );
 }
+
+/** Clicks a point of a face, once that face can be picked there. The point must be in view. */
+export async function clickFace(page: Page, spot: [number, number, number]): Promise<void> {
+  await expect.poll(() => page.evaluate((p) => {
+    const hook = (window as unknown as { __sketchStudio: { project(p: number[]): { x: number; y: number }; pickCanvas(x: number, y: number): { kind: string } | null } }).__sketchStudio;
+    const c = hook.project(p);
+    return hook.pickCanvas(c.x, c.y)?.kind;
+  }, spot)).toBe('face');
+  await clickWorld(page, spot);
+}

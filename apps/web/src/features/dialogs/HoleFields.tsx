@@ -5,7 +5,7 @@
 
 import { useEffect } from 'react';
 import { ANGLE, ISO_METRIC_HOLES, LENGTH, type Env, type Id, type ModelDocument, type SketchOutput } from '@cad/document';
-import { HOLE_FITS, CUSTOM_SIZE, headValuesFor, screwDiameter, type HoleDraft, type HoleFit, type HoleHeadKind } from '../../modelling/hole-forms';
+import { HOLE_FITS, CUSTOM_SIZE, headValuesFor, insertDepth, screwDiameter, type HoleDraft, type HoleFit, type HoleHeadKind } from '../../modelling/hole-forms';
 import { countersinkOf, counterboreOf, socketHeadWidthOf } from '../../modelling/screw-heads';
 import type { FieldErrors } from '../../modelling/feature-forms';
 import { pointPickStore, type PointRef } from '../../sketch-points/point-pick';
@@ -105,8 +105,10 @@ export function HoleFields(props: HoleFieldsProps) {
       update({ size });
       return;
     }
-    const dia = screwDiameter(size, draft.fit);
-    update({ size, ...(dia !== undefined ? { diameter: dia } : {}), ...headPatch(size, draft.head) });
+    // Not every size has an insert.
+    const fit = draft.fit === 'insert' && !insertDepth(size) ? 'normal' : draft.fit;
+    const dia = screwDiameter(size, fit);
+    update({ size, fit, ...(fit === 'insert' && draft.depth === 'blind' ? { depthValue: insertDepth(size)! } : {}), ...(dia !== undefined ? { diameter: dia } : {}), ...headPatch(size, draft.head) });
   };
   const setHead = (head: HoleHeadKind) => update({ head, ...headPatch(draft.size, head) });
   // Typing a head value keeps it: a later screw size does not overwrite it, and the note says so.
@@ -123,7 +125,8 @@ export function HoleFields(props: HoleFieldsProps) {
       : `No table gives the ${draft.size} counterbore: type its diameter and depth. ${headWidth !== undefined ? `The socket head is ${headWidth} mm across, so the counterbore must be wider.` : ''}`.trim();
   const setFit = (fit: HoleFit) => {
     const dia = screwDiameter(draft.size, fit);
-    update({ fit, ...(dia !== undefined ? { diameter: dia } : {}) });
+    // An insert needs a hole with a bottom, a little deeper than it is long.
+    update({ fit, ...(fit === 'insert' ? { depth: 'blind' as const, depthValue: insertDepth(draft.size)! } : {}), ...(dia !== undefined ? { diameter: dia } : {}) });
   };
   const setDiameter = (text: string) => {
     // Typing a diameter that is not the size's own value makes it a custom diameter, so the size reads true.
@@ -213,7 +216,7 @@ export function HoleFields(props: HoleFieldsProps) {
           {screw ? (
             <FieldShell id="hole-fit-select" label="Fit">
               <select id="hole-fit-select" className="dialog-input" value={draft.fit} data-testid="field-hole-fit" onChange={(e) => setFit(e.target.value as HoleFit)}>
-                {HOLE_FITS.map((f) => (
+                {HOLE_FITS.filter((f) => f.value !== 'insert' || insertDepth(draft.size)).map((f) => (
                   <option key={f.value} value={f.value}>
                     {f.label}
                   </option>
@@ -235,7 +238,9 @@ export function HoleFields(props: HoleFieldsProps) {
           <p className="field-hint" data-testid="hole-size-note">
             {draft.fit === 'tapped'
               ? `Tapping drill for ${draft.size}, for a thread to be cut in the hole.`
-              : `Clearance for a ${draft.size} screw, ${HOLE_FITS.find((f) => f.value === draft.fit)?.label.toLowerCase()} fit.`}
+              : draft.fit === 'insert'
+                ? `For a brass ${draft.size} insert: a little too narrow on purpose, so that the hot insert melts its way in and holds.`
+                : `Clearance for a ${draft.size} screw, ${HOLE_FITS.find((f) => f.value === draft.fit)?.label.toLowerCase()} fit.`}
           </p>
         ) : null}
       </fieldset>

@@ -1,6 +1,6 @@
 // What an assembly is made of: the parts to make and the parts to buy, and what is known of each before its shape is looked at.
 
-import { beltsOf, evaluateSource, isoMetricHole, MOTORS, shopName, writesBody, type ModelDocument, type RegenResult } from '@cad/document';
+import { beltsOf, evaluateSource, isoMetricHole, MOTORS, shopName, THREADED_INSERTS, writesBody, type ModelDocument, type RegenResult } from '@cad/document';
 import type { PartHint } from './exploded';
 import type { Mechanism } from './moving';
 import type { V3 } from './solid';
@@ -14,8 +14,8 @@ export interface PartLine {
   readonly bodies: readonly { readonly id: string; readonly count: number }[];
 }
 
-/** A nut goes on after its washer, and that after the screw. */
-const LAST = { bearing: 1, screw: 2, washer: 3, nut: 4 } as const;
+/** An insert is in its part before anything is screwed to it. A nut goes on after its washer, and that after the screw. */
+const LAST = { insert: 1, bearing: 1, screw: 2, washer: 3, nut: 4 } as const;
 
 /** Reads a size as it was built, with the values the params had. */
 function valueIn(doc: ModelDocument, params: RegenResult['paramValues']): (expr: string) => number | undefined {
@@ -40,8 +40,10 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
     // A motor goes in where there is a way in. A part on its shaft may have a flat, and the shaft is drawn round.
     if (f.part === 'motor') return [[f.id, { bite: MOTORS[f.size]?.shaft.flat ?? 0 }] as const];
     const h = f.part === 'screw' ? isoMetricHole(f.size) : undefined;
+    const s = f.part === 'insert' ? THREADED_INSERTS[f.size] : undefined;
+    const bite = h ? (h.nominal - h.tapDrill) / 2 : s ? (s.outside - s.hole) / 2 : undefined;
     const places = f.places.map((p) => p.map((x) => value(x.expr)) as unknown as V3).filter((p) => p.every((x) => x !== undefined));
-    return [[f.id, { facing: f.facing, places, last: LAST[f.part], ...(h ? { bite: (h.nominal - h.tapDrill) / 2 } : {}) }] as const];
+    return [[f.id, { facing: f.facing, places, last: LAST[f.part], ...(bite === undefined ? {} : { bite }), ...(s ? { melts: { long: s.length, across: s.outside } } : {}) }] as const];
   })]);
   for (const [a, b] of pairs) out.set(a, { ...out.get(a), runsWith: [...(out.get(a)?.runsWith ?? []), b] });
   return out;

@@ -75,7 +75,7 @@ drive = gears(a, b)
 });
 
 describe('standard parts', () => {
-  const lines = ['bolts = screw("M5", length: 2 * t, at: [(-15, 0, t), (15, 0, t)])', 'side = screw("M3", length: 8 mm, head: countersunk, at: (0, 0, 0), facing: -X)', 'nuts = nut("M2.5", at: (0, 0, 0), facing: -Z, turn: 30 deg)', 'ring = washer("M8", at: (1 mm, 2 mm, 3 mm))', 'wheel = bearing("608", at: (0, 0, t))', 'drive = motor("NEMA17", length: 48 mm, at: (0, 0, t), facing: -Y, turn: 45 deg)', 'arm = motor("SG90", at: (0, 0, t))'];
+  const lines = ['lid_inserts = insert("M3", at: [(-15, 0, t), (15, 0, t)], facing: -Y)', 'bolts = screw("M5", length: 2 * t, at: [(-15, 0, t), (15, 0, t)])', 'side = screw("M3", length: 8 mm, head: countersunk, at: (0, 0, 0), facing: -X)', 'nuts = nut("M2.5", at: (0, 0, 0), facing: -Z, turn: 30 deg)', 'ring = washer("M8", at: (1 mm, 2 mm, 3 mm))', 'wheel = bearing("608", at: (0, 0, t))', 'drive = motor("NEMA17", length: 48 mm, at: (0, 0, t), facing: -Y, turn: 45 deg)', 'arm = motor("SG90", at: (0, 0, t))'];
   it('come back the same', () => {
     const c = compileProgram(`model("A")\nparam t = 8 mm\n${lines.join('\n')}\n`);
     expect(c.diagnostics).toEqual([]);

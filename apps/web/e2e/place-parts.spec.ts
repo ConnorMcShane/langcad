@@ -1,7 +1,7 @@
 // Two parts that are clicked go together: a peg in the hole of a block, first in line with it, then face on face.
 import { expect, test, type Page } from '@playwright/test';
 import { settleCamera } from './camera-wait';
-import { bodyVolumes, clickWorld, open, waitIdle } from './pattern-helpers';
+import { bodyVolumes, open, waitIdle, clickFace } from './pattern-helpers';
 
 const PARTS = `model("Peg and block")
 s = sketch(on: XY) {
@@ -15,18 +15,6 @@ p = sketch(on: XY) {
 peg = extrude(p, distance: 12 mm)
 `;
 const text = (page: Page) => page.getByTestId('program-text');
-type V3 = [number, number, number];
-
-/** Clicks a point of a face once the view can pick a face there. */
-async function clickFace(page: Page, spot: V3): Promise<void> {
-  await expect.poll(() => page.evaluate((p) => {
-    const hook = (window as unknown as { __sketchStudio: { project(p: number[]): { x: number; y: number }; pickCanvas(x: number, y: number): { kind: string } | null } }).__sketchStudio;
-    const c = hook.project(p);
-    return hook.pickCanvas(c.x, c.y)?.kind;
-  }, spot)).toBe('face');
-  await clickWorld(page, spot);
-}
-
 test('two parts that are clicked go together, and the step can be changed', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = await open(page);

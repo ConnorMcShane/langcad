@@ -474,3 +474,15 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 **The wheel of a worm.** `gear(teeth, meets: worm_sketch.screw)` on a plane at a right angle takes its size, its slant and its place from the worm. The worm is extruded first, because the wheel sits beside the middle of its length. The wheel is a plain slanted gear and not hollowed round the worm, so the two touch at a point. That is enough for hand-driven and light printed parts, not for heavy loads.
 
 **What follows from a size.** The wheel of a worm, the second pulley of a belt and the teeth of a gear are worked out when the text is read. A size changed in the side panel used to change only the model, so they stayed behind and were then written out in full as hundreds of points. Now the change is written into the text first, and the text is read again (`follow` in `packages/document/src/lang/reconcile.ts`). It is one undo step. If the changed text has an error, the edit is kept as before.
+
+## ADR-029: a brass insert may be in the part that holds it
+
+**Date:** 2026-12-24. **Status:** asked for by the user; the details were chosen by the assistant.
+
+**What it is.** `insert("M3", at:, facing:)` is a bought part of the `standardPart` kind (language 1.13): a threaded insert that is melted into printed plastic. It lies in its hole, flush with the face where the hole opens. The sizes M2, M3, M4 and M5 are data in `standard-parts.ts`, with their source. M2.5 and M6 are left out, because no source gave the length, the outside and the hole of one insert.
+
+**The overlap is meant.** The insert is wider than its hole on purpose. So the build does not report the two as parts in each other, but only for the part that has plastic round the insert (`meantOverlaps` in `packages/engine/src/exploded.ts`). An insert that runs into another part is reported as before.
+
+**What is checked instead** (`INSERT_HOLE`, `packages/engine/src/inserts.ts`): there is a hole, it is not more than 0.3 mm narrower than the table says, the insert holds on all sides, the hole is about 1 mm deeper than the insert, and there is 1.6 mm of wall round it. Sources differ on the wall, from 1.6 to 3.2 mm; the smallest value is the one that warns.
+
+**Assembly.** Inserts go in before anything goes on their part, each as a step of its own, because they are hot.
