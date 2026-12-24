@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 11:45
+Updated: 2026-12-24 12:10
 
 ## Decisions
 
@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 12:10 | A README with a picture. The early experiments and the notes from before the rebuild are out of the main tree; the git tag `research-experiments` keeps them |
 | 2026-12-24 11:45 | Fixed: the assistant looked up the language until its steps were used up, and made nothing. With a local model each look-up was cut short one step later, so it read the same again. Look-ups stay whole until the next build, a repeat is refused, and a run of them is one line in the chat. Language 1.4: a clean-up step before every build, params in edge rules, the shape `arch`. One short guide for every model, with at most one recipe, chosen by code. Haiku: 99% on 21 tasks, 18 passed; on the 20 tasks it did before, 94% became 99% (one run each). Decided: local models stay, without tuning only for them; new work is measured with Haiku, and with Opus before a release; the full browser suite runs before a release, the affected tests before a normal push |
 | 2026-12-24 11:15 | New direction, as you asked: ambitious assemblies with moving parts, exploded views and assembly guides, developed with Haiku and Opus. The language and the guide stay the same for every model, and tuning for Qwen stops . The Qwen test that was running was stopped: 10 first designs with the new version, none fully right (best 81%), and no comparison with the live version. New releases R10 to R14; hardening comes last |
 | 2026-12-24 10:20 | Why Qwen4 fell from 84% to 68%: most likely luck in the 84% run. Repeats with the version before the night and the one after it: valve body fully right in 1 of 4 and 2 of 4 tries (Haiku 8 of 10 and 10 of 10); fork bracket, first design only, 0 of 6 usable with both. What does go wrong on the fork: the drawing is read from the wrong side, and in 6 of 12 designs an edge was picked with a param, which the language refuses. Haiku with the new version: 96% on the 12 tasks (97% before), 93% on the nine new ones (92%) |
@@ -346,8 +347,9 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Feature | Status | Release | Note |
 |---|---|---|---|
-| A README worth reading | planned | R10 | Today it is one line. What the app does, pictures, how to start, an example program, how the code is laid out |
-| Tidy repository | planned | R10 | Early experiments (`poc`, about 100 files) out of the main tree, old notes out of `PROGRESS.md`, file names that say what is tested, and the largest files split |
+| A README worth reading | live | R10 | What the app does, a picture, how to start, an example and how the code is laid out |
+| Early experiments and old notes out of the main tree | live | R10 | The git tag `research-experiments` keeps them |
+| File names that say what is tested, and the largest files split | planned | R10 | About 86 files are named after old mission numbers |
 | Faster checks | planned | R10 | Only the tests a change can affect during work, and the full run before a release  |
 | Language frozen between releases | planned | R10 | Changes to the language only when they help Haiku and Opus too, measured on open tasks |
 

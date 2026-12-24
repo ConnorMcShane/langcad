@@ -1,8 +1,0 @@
-{
-  "name": "p0-13-calib-error",
-  "private": true,
-  "version": "0.0.0",
-  "type": "module",
-  "description": "P0-13 Monte Carlo: error of homography, two-point and parallax scale recovery from a synthetic pinhole photo. No dependencies.",
-  "scripts": { "run": "node calib-error-mc.mjs" }
-}

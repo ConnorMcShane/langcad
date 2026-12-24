@@ -1,6 +1,0 @@
-load_ms 161 version build-info-ok
-present 21 of 27
-missing ["calibrateCamera","goodFeaturesToTrack","cornerSubPix","findChessboardCorners","findChessboardCornersSB","skeletonize"]
-aruco_present undefined charuco undefined
-ArucoDetector undefined Dictionary undefined
-H_scale_diag 2.0000000000000004 2.0000000000000013

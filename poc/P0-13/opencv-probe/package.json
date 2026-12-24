@@ -1,9 +1,0 @@
-{
-  "name": "p0-13-opencv-probe",
-  "private": true,
-  "version": "0.0.0",
-  "type": "module",
-  "description": "P0-13 probe: size and API surface of the OpenCV.js npm build",
-  "scripts": { "probe": "node probe.mjs" },
-  "dependencies": { "@techstark/opencv-js": "5.0.0-release.1" }
-}

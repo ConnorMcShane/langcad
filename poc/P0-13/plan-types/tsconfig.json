@@ -1,5 +1,0 @@
-{
-  "extends": "../../../tsconfig.base.json",
-  "compilerOptions": { "noEmit": true, "lib": ["ES2023", "DOM"], "types": [], "allowImportingTsExtensions": true },
-  "include": ["modelling-plan.ts", "modelling-plan.check.ts"]
-}
