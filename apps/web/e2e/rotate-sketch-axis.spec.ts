@@ -9,6 +9,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { drawCircle, drawLine, drawRect, expectBodies, expectVolume, finishSketch, openFresh, settle, startSketchOn, bodies } from './sweep-helpers';
+import { pressTool } from './support/tools';
 
 const BLOCK = 60 * 60 * 10;
 
@@ -46,7 +47,7 @@ test('Rotate about a sketch line picked in the view: the volume stays 36000 mm3 
   const errors = await openFresh(page, 'p8-06-sketch-axis');
   await blockAndAxisLine(page);
 
-  await page.getByTestId('new-rotate').click();
+  await pressTool(page, 'new-rotate');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toHaveAttribute('data-kind', 'rotate');
   await settle(page);
@@ -79,7 +80,7 @@ test('Escape stops the line pick and keeps the Rotate dialog open', async ({ pag
   const errors = await openFresh(page, 'p8-06-sketch-axis-escape');
   await blockAndAxisLine(page);
 
-  await page.getByTestId('new-rotate').click();
+  await pressTool(page, 'new-rotate');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await page.getByTestId('pick-axis-line').click();
   await expect(page.getByTestId('pick-axis-hint')).toBeVisible();
@@ -97,7 +98,7 @@ test('a circle picked as the axis is refused in words, and the Rotate keeps its 
   await finishSketch(page);
   await settle(page);
 
-  await page.getByTestId('new-rotate').click();
+  await pressTool(page, 'new-rotate');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await page.getByTestId('pick-axis-line').click();
   await clickModel(page, [5, 60, 0]);

@@ -6,6 +6,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { BLOCK_VOLUME, HOLE_VOLUME, clickWorld, expectVolume, holeAt, makeBlock, makePointSketchAt, open, visibleWall, waitIdle } from './pattern-helpers';
+import { pressTool } from './support/tools';
 
 const WALL_VOLUME = Math.PI * 10 * 10 * 10; // a 20 mm through hole in 10 mm
 const SATELLITE_VOLUME = Math.PI * 2 * 2 * 10; // a 4 mm through hole in 10 mm
@@ -32,7 +33,7 @@ test('the wall of a hole is the seed: 2 copies at 22 mm, 36000 - 2 x pi x 10^2 x
   await holeAt(page, [-16, 0, 0], { diameter: '20 mm' });
   await expectVolume(page, BLOCK_VOLUME - WALL_VOLUME);
 
-  await page.getByTestId('new-pattern').click();
+  await pressTool(page, 'new-pattern');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toBeVisible();
   // "Pick faces" then a click on the wall of the hole: the hole is what is repeated.
@@ -82,7 +83,7 @@ test('a round face is the circular axis: the wall of a 20 mm bore; 36000 - pi x 
   await holeAt(page, [0, 0, 0], { diameter: '20 mm' });
   await expectVolume(page, BLOCK_VOLUME - WALL_VOLUME - SATELLITE_VOLUME);
 
-  await page.getByTestId('new-pattern').click();
+  await pressTool(page, 'new-pattern');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toBeVisible();
   await page.getByTestId('field-pattern-method').selectOption('circular');
@@ -120,7 +121,7 @@ test('a straight edge is the direction: 60 x 60 x 10 - 3 x pi x 2.75^2 x 10 mm3;
   await holeAt(page, [-12, -4, 0]);
   await expectVolume(page, BLOCK_VOLUME - HOLE_VOLUME);
 
-  await page.getByTestId('new-pattern').click();
+  await pressTool(page, 'new-pattern');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toBeVisible();
   await page.locator('[data-testid^="repeat-hole_"]').first().check();

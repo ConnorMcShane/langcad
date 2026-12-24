@@ -5,6 +5,7 @@
 // longer sits where the path starts), and undo.
 import { expect, test, type Page } from '@playwright/test';
 import { clickSketch, drawCircle, drawRect, expectBodies, expectVolume, finishSketch, openFresh, reload, rowNamed, save, settle, startSketchOn, bodies } from './sweep-helpers';
+import { pressTool } from './support/tools';
 
 const BEAD_3_EDGES = Math.PI * 4 * 110;
 const BLOCK = 40 * 30 * 20;
@@ -62,7 +63,7 @@ test('a bead on three top edges of a block at 1280 px: picked in the view, saved
   await finishSketch(page);
   await settle(page);
 
-  await page.getByTestId('new-sweep').click();
+  await pressTool(page, 'new-sweep');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await page.getByTestId('path-edges').check();
   await expect(page.getByTestId('path-edges-count')).toHaveText('No edges picked yet.');

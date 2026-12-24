@@ -4,6 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { settleCamera } from './camera-wait';
 import { BLOCK_VOLUME, bodyVolumes, clickWorld, expectVolume, holeAt, makeBlock, makePointSketchAt, open, visibleWall, waitIdle } from './pattern-helpers';
+import { pressTool } from './support/tools';
 
 const H = Math.PI * 10 * 10 * 10;
 const S = Math.SQRT1_2;
@@ -102,7 +103,7 @@ test('mirror in an offset plane picked in the view: a whole part at z = 20 copie
   await expect(page.getByTestId('plane-dialog')).toBeVisible();
   await page.getByTestId('plane-ok').click();
   await expect(page.getByTestId('plane-dialog')).toHaveCount(0);
-  await page.getByTestId('new-mirror').click();
+  await pressTool(page, 'new-mirror');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toBeVisible();
   await page.getByTestId('field-whole').check();
@@ -151,7 +152,7 @@ test('an angled plane about the top front edge of the block: origin (0, -30, 10)
   expect(f.normal[0]).toBeCloseTo(0, 4);
   expect(f.normal[2]).toBeCloseTo(0, 4);
 
-  await page.getByTestId('new-mirror').click();
+  await pressTool(page, 'new-mirror');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toBeVisible();
   await page.getByTestId('field-whole').check();

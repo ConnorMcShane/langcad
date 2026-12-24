@@ -10,7 +10,7 @@ If you have never used CAD, read Your first part next. You do not need to instal
 **Where things are**
 
 - **Top bar:** the name of the project, its menu (save, open, export), the theme button and this guide.
-- **Toolbar:** the tools for what you are doing. In part mode it holds Sketch and the solid tools. In sketch mode it changes to the sketch tools.
+- **Toolbar:** the tools for what you are doing. In part mode it holds the tools you use most, and all others are under **More**. Press the pin beside a tool there to keep it on the bar, and right-click a tool on the bar to take it off. In sketch mode it changes to the sketch tools.
 - **Left panel:** Parameters (named sizes), then the Features list (every step, in order), then Parts (the solids).
 - **3D view:** the part. Drag with the left mouse button on empty space to turn the view. Scroll to zoom.
 - **View cube:** the cube at the top right of the view. Click a side to look from there.

@@ -2,6 +2,7 @@
 // the picture only, and an edit puts everything back.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { pressTool } from './support/tools';
 
 const HINGED = readFileSync('packages/engine/examples/hinged-box.cad', 'utf8');
 const GEARS = readFileSync('packages/engine/examples/gear-pair.cad', 'utf8');
@@ -80,7 +81,7 @@ test('an assembly without joints comes apart in the view, and has a list of part
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('assembly-guide')).toHaveCount(0);
   // The drawings: a sheet for each part to make, none for the bought ones.
-  await page.getByTestId('drawing-tool').click();
+  await pressTool(page, 'drawing-tool');
   const sheets = page.frameLocator('[data-testid="drawing-page"]');
   await expect(sheets.getByRole('img')).toHaveCount(2, { timeout: 30_000 });
   await expect(sheets.getByRole('img', { name: 'Drawing of Upper' }).getByText('2 × ⌀5.5')).toBeVisible();

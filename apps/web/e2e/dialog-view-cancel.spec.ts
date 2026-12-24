@@ -4,6 +4,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { settleCamera } from './camera-wait';
+import { pressTool } from './support/tools';
 
 type Snap = { target: [number, number, number]; azimuth: number; polar: number; distance: number; animating: boolean };
 type Hook = { __sketchStudio: { viewport(): Snap } };
@@ -58,7 +59,7 @@ test('hole, pattern and plane put the view back where it was when they are cance
     ['new-pattern', 'pattern'],
     ['new-plane', 'plane'],
   ] as const) {
-    await page.getByTestId(open).click();
+    await pressTool(page, open);
     if (dialog === 'plane') await expect(page.getByTestId('plane-dialog')).toBeVisible();
     else await expect(page.getByTestId('feature-dialog')).toBeVisible();
     await waitForMove(page, start);

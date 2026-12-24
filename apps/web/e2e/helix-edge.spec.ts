@@ -5,6 +5,7 @@
 // Then save, reload, and undo the helix's start.
 import { expect, test, type Page } from '@playwright/test';
 import { drawCircle, expectBodies, expectVolume, finishSketch, openFresh, reload, rowNamed, save, settle, startSketchOn, bodies } from './sweep-helpers';
+import { pressTool } from './support/tools';
 
 const SPRING = 24 * Math.PI * Math.PI;
 const SHAFT = Math.PI * 16 * 30;
@@ -47,8 +48,7 @@ test('a spring whose helix starts on the top edge of a bolt shaft, picked in the
   await settle(page);
 
   // The helix: from the Sweep menu, pitch 6 mm, and its start picked on the top circular edge in the view.
-  await page.getByTestId('new-sweep-menu').click();
-  await page.getByTestId('new-helix').click();
+  await pressTool(page, 'new-helix');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await page.getByTestId('field-pitch').fill('6 mm');
   await page.getByTestId('helix-pick-edge').click();
@@ -69,7 +69,7 @@ test('a spring whose helix starts on the top edge of a bolt shaft, picked in the
   await finishSketch(page);
   await settle(page);
 
-  await page.getByTestId('new-sweep').click();
+  await pressTool(page, 'new-sweep');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await page.getByTestId('path-helix').check();
   await rowNamed(page, 'Helix').click();
@@ -100,8 +100,7 @@ test('a helix start picked again after it was cleared: the old edge is not reuse
   await expectBodies(page, 1);
   await settle(page);
 
-  await page.getByTestId('new-sweep-menu').click();
-  await page.getByTestId('new-helix').click();
+  await pressTool(page, 'new-helix');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await page.getByTestId('helix-pick-edge').click();
   await topView(page);

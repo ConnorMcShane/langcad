@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { settleCamera } from './camera-wait';
 import { bodyVolumes, clickFace, open, waitIdle } from './pattern-helpers';
+import { pressTool } from './support/tools';
 
 const SHAFT = `model("Shaft")
 s = sketch(on: XY) {
@@ -32,7 +33,7 @@ test('two gears go on the shaft that is clicked, a third one runs with them, and
   await bodies(page, 1);
   await page.getByTestId('program-toggle').click();
 
-  await page.getByTestId('new-gears').click();
+  await pressTool(page, 'new-gears');
   await settleCamera(page);
   await clickFace(page, [3 * Math.SQRT1_2, -3 * Math.SQRT1_2, 20]);
   // A rod carries the gear at its end, and the bore holds on it.
@@ -47,7 +48,7 @@ test('two gears go on the shaft that is clicked, a third one runs with them, and
   await bodies(page, 3);
   await expect(page.getByTestId('motion-gear_drive')).toBeVisible();
 
-  await page.getByTestId('new-gears').click();
+  await pressTool(page, 'new-gears');
   await page.getByTestId('field-gear-with').selectOption({ index: 2 });
   await expect(page.getByTestId('field-gear-axis')).toHaveCount(0);
   await page.getByTestId('field-gear-teeth2').fill('12');
@@ -66,7 +67,7 @@ test('two gears go on the shaft that is clicked, a third one runs with them, and
 test('a belt drive lists the belt to buy, and a belt that is too short is refused in the window', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = await open(page);
-  await page.getByTestId('new-gears').click();
+  await pressTool(page, 'new-gears');
   await page.getByTestId('field-gear-kind').selectOption('belt');
   await expect(page.getByTestId('field-gear-belt')).toHaveValue('160 mm');
   await page.getByTestId('field-gear-belt').fill('80 mm');
