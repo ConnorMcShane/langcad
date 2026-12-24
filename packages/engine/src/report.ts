@@ -476,6 +476,49 @@ function lostJoints(m: Mechanism): Diag[] {
   return m.lost.map((l): Diag => ({ severity: 'warning', code: 'JOINT_LOST', message: `the joint '${l.id}' does nothing: ${l.why}`, span: l.span, hint: 'Name the bodies as they are at the end of the program, and an axis that is still there.' }));
 }
 
+/** A pin in a bore, or two bores in line, may have this much play (mm). */
+const PLAY = 1.5;
+
+/**
+ * Two parts on one round axis with no joint between them: a wheel on its axle, a lid on its pin. A model says that it turns, and
+ * forgets to write it down. Two parts that share more than one axis, or a screw, are held together there, so nothing is said of those.
+ */
+function unsaid(compiled: Compiled, made: readonly BodyFacts3D[], bought: readonly BodyFacts3D[], meshes: ReadonlyMap<string, TessellatedBody>): Diag[] {
+  const shown = made.filter((b) => b.visible && meshes.has(b.id));
+  if (shown.length < 2) return [];
+  const solids = new Map(shown.flatMap((b) => { const s = Solid.of([meshes.get(b.id)!]); return s ? [[b.id, s] as const] : []; }));
+  // The first gear of a train turns about its middle, also without a hinge.
+  const joined = new Set(compiled.joints.flatMap((j) => (j.kind === 'gears' ? [j.body, j.by] : [j.body])));
+  const held = new Set(compiled.joints.flatMap((j) => ('on' in j && j.on !== undefined ? [`${j.on} ${j.body}`] : [])));
+  return shown.flatMap((b, i): Diag[] => {
+    if (joined.has(b.id)) return [];
+    for (const a of shown.slice(0, i)) {
+      if (held.has(`${b.id} ${a.id}`)) continue;
+      const lines = new Map<string, { readonly along: string; readonly at: readonly [number, number, number] }>();
+      for (const [ra, rb] of a.round.flatMap((x) => b.round.map((y) => [x, y] as const))) {
+        const k = AXES.find(([x]) => x === ra.along)?.[1];
+        if (k === undefined || ra.along !== rb.along || Math.abs(ra.diameter - rb.diameter) > PLAY) continue;
+        if (a.min[k]! > b.max[k]! + PLAY || b.min[k]! > a.max[k]! + PLAY) continue;
+        for (const p of ra.at) for (const q of rb.at) {
+          if ([0, 1, 2].some((c) => c !== k && Math.abs(p[c]! - q[c]!) > 0.05)) continue;
+          const [inA, inB] = [solids.get(a.id)?.has(p), solids.get(b.id)?.has(q)];
+          const fits = inA !== inB ? (inA ? rb.diameter > ra.diameter : ra.diameter > rb.diameter) : !inA && Math.abs(ra.diameter - rb.diameter) < 0.1;
+          const screwed = bought.some((s) => s.round.some((r) => r.along === ra.along && r.at.some((x) => [0, 1, 2].every((c) => c === k || Math.abs(x[c]! - q[c]!) <= 0.05))));
+          if (fits && !screwed) lines.set(`${k} ${q.map((x, c) => (c === k ? '' : x.toFixed(1))).join(' ')}`, { along: rb.along, at: q });
+        }
+      }
+      const span = compiled.steps.get(b.id)?.span ?? { start: 0, end: 0 };
+      if (lines.size > 1 && (b.solids ?? 1) > 1) {
+        return [{ severity: 'warning', code: 'TURNS_IN_PIECES', message: `'${b.id}' is ${b.solids} separate pieces on ${lines.size} axes of '${a.id}': as one part they cannot turn, each about its own`, span, hint: 'Draw one of them as a part, make each other one with move(..., copy: true) or place(..., copy: true), and give each its own hinge(...).' }];
+      }
+      if (lines.size !== 1) continue;
+      const line = [...lines.values()][0]!;
+      return [{ severity: 'warning', code: 'NO_JOINT', message: `'${b.id}' lies on one round axis with '${a.id}', and the program does not say whether it turns there`, span, hint: `If it turns, add: ${b.id}_turn = hinge(${b.id}, on: ${a.id}, axis: ${line.along}, at: ${place(line.at)}), with from: and to: when it cannot go all the way round. If it is fixed there, add: ${b.id}_fix = attach(${b.id}, to: ${a.id}).` }];
+    }
+    return [];
+  });
+}
+
 /** Parts that are in each other, as drawn or on their way. */
 /** For a screw that stands in solid material: the hole it needs. */
 function screwHint(compiled: Compiled, o: { readonly a: string; readonly b: string }): string | undefined {
@@ -542,7 +585,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   })), partHints(doc, mechanism, result?.paramValues)) : [];
   if (ok) missed.push(...lostJoints(mechanism));
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
-  if (motion) missed.push(...collisions(compiled, motion));
+  if (motion) missed.push(...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, motion));
   return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), parts: result ? partsList(doc, bodies, result.paramValues) : [], fit, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 

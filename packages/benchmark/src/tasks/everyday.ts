@@ -276,7 +276,8 @@ crank = attach(arm, to: pinion)
     { what: 'shafts wider than the bores', change: (r) => r.replaceAll('shaft + loose', 'shaft - 1 mm'), caughtBy: ['clear'] },
   ],
   checks: [
-    sound(4),
+    // The crank and its gear may be one part.
+    sound(3),
     about('ratio', 'The big gear turns three times slower', '3 to 1', (_made, p) => {
       const r = speeds(p)?.ratio ?? 0;
       return { pass: Math.abs(r - 3) <= 0.03, actual: r === 0 ? 'nothing turns' : `${Number(r.toFixed(2))} to 1` };

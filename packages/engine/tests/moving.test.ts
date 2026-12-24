@@ -90,6 +90,20 @@ describe('joints', () => {
     expect(codes(await buildProgram(engine, `${rack(20, '')}wall = sketch(on: XY) { w = rect(corner: (5, 70), size: (30, 5)) }\nwall = extrude(wall, distance: 5 mm)\n`.replace('wall = extrude(wall', 'stop = extrude(wall')))).toContain('PARTS_COLLIDE');
   });
 
+  it('a part on a pin with no joint is asked about, with the line to add', async () => {
+    const pin = (joint: string): string => `model("A")\n${box('base', 0, 0, 0, [30, 30, 5])}p = sketch(on: base.top) { p = circle(center: (4, 0), diameter: 6 mm) }\npost = extrude(p, distance: 9 mm, join: base)\nw_plane = plane(XY, offset: 6 mm)\nw = sketch(on: w_plane) {\n  rim = circle(center: (4, 0), diameter: 24 mm)\n  bore = circle(center: (4, 0), diameter: 6.4 mm)\n}\nwheel = extrude(w, distance: 6 mm)\n${joint}`;
+    const b = await buildProgram(engine, pin(''));
+    expect(codes(b)).toEqual(['NO_JOINT']);
+    // The line it gives is right as it stands.
+    const line = /add: (wheel_turn = hinge\(.*?\)\)), with/.exec(b.report.diagnostics[0]!.hint!)![1]!;
+    const turned = await buildProgram(engine, pin(`${line}\n`));
+    expect(codes(turned)).toEqual([]);
+    expect(at(turned, { wheel_turn: 90 * deg }, 'wheel', [14, 0, 6])).toEqual([4, 10, 6]);
+    // One extrude of two wheels is one part, and cannot turn about two axes.
+    const two = `model("A")\ns = sketch(on: XZ) {\n  a = circle(center: (-20, 12), diameter: 4 mm)\n  b = circle(center: (20, 12), diameter: 4 mm)\n  c = rect(center: (0, 12), size: (30, 6))\n}\nbody_sketch = sketch(on: XZ) { o = rect(center: (0, 12), size: (60, 8)) }\nbody = extrude(body_sketch, distance: 20 mm)\nrods = extrude(s, distance: 40 mm, join: body)\nw_plane = plane(XZ, offset: 25 mm)\nw = sketch(on: w_plane) {\n  a = circle(center: (-20, 12), diameter: 20 mm)\n  a_bore = circle(center: (-20, 12), diameter: 4.5 mm)\n  b = circle(center: (20, 12), diameter: 20 mm)\n  b_bore = circle(center: (20, 12), diameter: 4.5 mm)\n}\nwheels = extrude(w, distance: 6 mm)\n`.replace('  c = rect(center: (0, 12), size: (30, 6))\n', '');
+    expect(codes(await buildProgram(engine, two))).toContain('TURNS_IN_PIECES');
+  });
+
   it('two parts in one place are reported, and parts that only touch are not', async () => {
     const program = (z: number): string => `model("A")\n${box('one', 0, 0, 0, [20, 20, 10])}${box('two', 0, 0, z, [20, 20, 10])}`;
     expect(codes(await buildProgram(engine, program(10)))).toEqual([]);
