@@ -1,22 +1,43 @@
-// The bar for moving parts, at the foot of the view: one slider for each joint that can be set, a play button, and back to rest.
-// Shown only when the program has joints.
-import { useEffect } from 'react';
+// The bar for an assembly, at the foot of the view: one slider for each joint that can be set, one that draws the parts away from each
+// other, the list of parts, and back to rest. Shown when the program has joints or more than one body.
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from 'zustand';
+import { partHints, partsList } from '@cad/engine/parts';
 import { Icon } from '../ui/Icon';
 import { modelling } from '../modelling/runtime';
+import type { DisplayMesh } from '../viewport/display-mesh';
 import type { SceneViewport } from '../viewport/scene-viewport';
-import { motionStore, playedValue, playTo, posesNow, resetMotion, setDrive, setMechanism, settingText, togglePlay } from './motion-store';
+import { forgetSteps, motionStore, playedValue, playTo, posesNow, resetMotion, setApart, setDrive, setMechanism, settingText, togglePlay } from './motion-store';
+import { runExploded } from './run-exploded';
 import './motion.css';
 
 const nameOf = (id: string): string => id.replaceAll('_', ' ');
 
-export function MotionBar({ viewport, shown }: { viewport: SceneViewport | null; shown: boolean }) {
-  const { mechanism, values, playing } = useStore(motionStore);
+export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: SceneViewport | null; shown: boolean; bodies: Readonly<Record<string, DisplayMesh>>; hidden: readonly string[] }) {
+  const { mechanism, values, playing, apart, steps } = useStore(motionStore);
   const built = useStore(modelling.store, (s) => s.mechanism);
+  const doc = useStore(modelling.store, (s) => s.document);
+  const paramValues = useStore(modelling.store, (s) => s.paramValues);
+  const [listed, setListed] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const meshes = useMemo(() => Object.values(bodies).filter((m) => !hidden.includes(m.bodyId)), [bodies, hidden]);
+  const several = meshes.length > 1;
   useEffect(() => setMechanism(built), [built]);
   useEffect(() => {
     if (!shown) resetMotion();
   }, [shown]);
+  useEffect(() => {
+    forgetSteps();
+    setAsked(false);
+    setFailed(false);
+  }, [meshes]);
+
+  // Worked out only when someone wants to see it.
+  useEffect(() => {
+    if (!asked || !several) return;
+    return runExploded(meshes, partHints(doc, mechanism), (found) => motionStore.setState({ steps: found }), () => setFailed(true));
+  }, [asked, several, meshes, doc, mechanism]);
 
   useEffect(() => {
     if (!viewport) return;
@@ -37,10 +58,31 @@ export function MotionBar({ viewport, shown }: { viewport: SceneViewport | null;
     return () => cancelAnimationFrame(frame);
   }, [mechanism, playing]);
 
-  if (!shown || mechanism.drives.length === 0) return null;
-  const moved = Object.values(values).some((v) => v !== 0);
+  const parts = useMemo(() => {
+    if (!listed) return [];
+    const on = new Set(meshes.map((m) => m.bodyId));
+    return partsList(doc, doc.bodies.filter((b) => on.has(b.id)), paramValues);
+  }, [listed, meshes, doc, paramValues]);
+
+  if (!shown || (mechanism.drives.length === 0 && !several)) return null;
+  const moved = apart !== 0 || Object.values(values).some((v) => v !== 0);
   return (
-    <div className="motion-bar" role="group" aria-label="Moving parts" data-testid="motion-bar">
+    <div className="motion-bar" role="group" aria-label="Assembly" data-testid="motion-bar">
+      {listed && several ? (
+        <section className="motion-parts" aria-label="Parts list" data-testid="parts-list">
+          <table>
+            <tbody>
+              {parts.map((p) => (
+                <tr key={`${p.get} ${p.id}`}>
+                  <td className="motion-count">{p.count} ×</td>
+                  <td>{p.name}</td>
+                  <td className="muted">{p.get === 'buy' ? 'Buy' : 'Make'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
       <div className="motion-drives">
         {mechanism.drives.map((d) => {
           const value = values[d.id] ?? 0;
@@ -57,7 +99,29 @@ export function MotionBar({ viewport, shown }: { viewport: SceneViewport | null;
             </div>
           );
         })}
+        {several ? (
+          <div className="motion-drive motion-apart">
+            <label>
+              <span className="motion-name">Take apart</span>
+              <input
+                type="range" min={0} max={1} step={0.01} value={apart} disabled={failed} aria-valuetext={`${Math.round(apart * 100)}%`} data-testid="motion-apart"
+                onPointerDown={() => setAsked(true)}
+                onFocus={() => setAsked(true)}
+                onChange={(e) => {
+                  setAsked(true);
+                  setApart(Number(e.target.value));
+                }}
+              />
+            </label>
+            <output data-testid="motion-apart-state">{failed ? 'failed' : apart > 0 && !steps ? '…' : `${Math.round(apart * 100)}%`}</output>
+          </div>
+        ) : null}
       </div>
+      {several ? (
+        <button type="button" className="btn" aria-pressed={listed} data-testid="parts-toggle" onClick={() => setListed(!listed)}>
+          Parts
+        </button>
+      ) : null}
       <button type="button" className="btn motion-reset" disabled={!moved} data-testid="motion-reset" title="Put the parts back as they are drawn" onClick={resetMotion}>
         Reset
       </button>

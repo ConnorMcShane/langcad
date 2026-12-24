@@ -2,6 +2,9 @@
 // compiler's check of names and missing settings, the hints in its errors, and the skill text a language model reads (skill.ts).
 // So what a model is told and what the compiler accepts cannot differ.
 
+import { isoMetricHole } from '../data/iso-metric-holes';
+import { BALL_BEARINGS, METRIC_SETS } from '../data/standard-parts';
+
 export interface ArgSpec {
   readonly name: string;
   /** What to write, in the words of the skill. */
@@ -39,8 +42,10 @@ const RESULT: readonly ArgSpec[] = [
 ];
 const BODY = a('body', 'body', 'the body to change; needed only when it is not clear from the other settings');
 
-const AT = a('at', '(x, y, z) | [(x, y, z), ...]', 'the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head', '!');
-const FACING = a('facing', 'X | -X | Y | -Y | Z | -Z', 'the way it stands out of that face (default Z). The shaft of a screw goes the other way, into the part');
+/** The room a screw needs, from the same tables that draw it. */
+const SCREW_SIZES = `${Object.entries(METRIC_SETS).map(([k, m]) => `${k}: hole ${isoMetricHole(k)!.clearance.normal}, head ${m.socket.across} x ${m.socket.high}, countersunk ${m.countersunk.across}, nut ${m.nut.across} x ${m.nut.high}`).join('; ')}.`;
+const AT = a('at', '(x, y, z) or a list', 'the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head', '!');
+const FACING = a('facing', '-Z', 'the way it stands out of that face: X, -X, Y, -Y, Z or -Z (default Z). The shaft of a screw goes the other way, into the part');
 const TURN = a('turn', 'angle', 'turns its six sides; 0 puts a corner where polygon(...) puts one');
 
 export const OPS: readonly OpSpec[] = [
@@ -162,10 +167,10 @@ export const OPS: readonly OpSpec[] = [
 
   // ---- the model itself
   // ---- parts that are bought
-  { name: 'screw', group: 'standard', doc: 'A screw with its real head. It makes no hole: cut that first.', args: [a('size', '"M5"', 'M2, M2.5, M3, M4, M5, M6, M8, M10 or M12', '!p'), a('length', 'length', 'without the head; a countersunk screw is measured with it', '!'), a('head', 'socket | hex | countersunk', 'default socket'), AT, FACING, TURN], example: 'bolts = screw("M5", length: 20 mm, at: [(-15, 0, 8), (15, 0, 8)])' },
+  { name: 'screw', group: 'standard', doc: `A screw with its real head. It makes no hole: cut that first. In mm: ${SCREW_SIZES}`, args: [a('size', '"M5"', 'M2, M2.5, M3, M4, M5, M6, M8, M10 or M12', '!p'), a('length', 'length', 'without the head; a countersunk screw is measured with it', '!'), a('head', 'socket | hex | countersunk', 'default socket'), AT, FACING, TURN], example: 'bolts = screw("M5", length: 20 mm, at: [(-15, 0, 8), (15, 0, 8)])' },
   { name: 'nut', group: 'standard', doc: 'A hex nut.', args: [a('size', '"M5"', 'as for a screw', '!p'), AT, FACING, TURN], example: 'bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)' },
   { name: 'washer', group: 'standard', doc: 'A flat washer.', args: [a('size', '"M5"', 'as for a screw', '!p'), AT, FACING] },
-  { name: 'bearing', group: 'standard', doc: 'A ball bearing.', args: [a('size', '"608"', '623, 624, 625, 626, 608, 688, 6000, 6001, 6200 or 6201', '!p'), AT, FACING], example: 'wheel_bearing = bearing("608", at: (0, 0, 3))' },
+  { name: 'bearing', group: 'standard', doc: 'A ball bearing.', args: [a('size', '"608"', Object.entries(BALL_BEARINGS).map(([k, b]) => `${k} (${b.bore} x ${b.outside} x ${b.width})`).join(', '), '!p'), AT, FACING], example: 'wheel_bearing = bearing("608", at: (0, 0, 3))' },
   { name: 'hinge', group: 'joint', doc: 'The body turns about an axis. It is drawn in its place at 0 deg. The build turns it all the way and says what it runs into.', args: [a('body', 'body', 'the part that turns', '!p'), a('on', 'body', 'the part that holds it; without it, it is held by the ground'), a('axis', 'X | Y | Z | round face | edge | sketch.line', 'what it turns about. Positive angles go anticlockwise when the axis points at you', '!'), a('at', '(x, y, z)', 'a place on the axis, with axis X, Y or Z'), a('from', 'angle', 'how far it goes back (default 0 deg)'), a('to', 'angle', 'how far it opens (default 360 deg: all the way round)')], example: 'lid_hinge = hinge(lid, on: base, axis: X, at: (0, 30, 20), to: 110 deg)' },
   { name: 'slider', group: 'joint', doc: 'The body slides along a line. It is drawn in its place at 0.', args: [a('body', 'body', 'the part that slides', '!p'), a('on', 'body', 'the part that holds it'), a('along', 'X | Y | Z | edge | sketch.line', 'the direction', '!'), a('from', 'length', 'how far it goes back (default 0)'), a('to', 'length', 'how far it goes', '!')], example: 'drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)' },
   { name: 'gears', group: 'joint', doc: 'Two gears that drive each other, each about its own middle. Both are extrudes of a sketch with a gear, and the ratio follows from the teeth.', args: [a('first', 'body', 'the gear that is turned', '!p'), a('second', 'body', 'the gear it drives', '!p')], example: 'drive = gears(pinion, wheel)' },

@@ -351,11 +351,11 @@ export class CadWorkbench {
     else if (this.builds >= limit) {
       this.stop = 'it used all its builds';
       end = '\n\nThis was the last build of this task. Tell the user what works and what is still open.';
-    } else if (!built.report.ok) end = `\n\n${wholeSize(built.report.bodies)}${offGround(built.report.bodies)}Correct these lines with edit_model. Leave the rest of the program as it is.`;
+    } else if (!built.report.ok) end = `\n\n${wholeSize(built.report.bodies)}${built.report.parts.length > 1 ? '' : offGround(built.report.bodies)}Correct these lines with edit_model. Leave the rest of the program as it is.`;
     else if (twin !== undefined) end = `\n\nThis is exactly the program of build ${twin} again, so nothing got better. ${split}Read the sizes above anew. Write the whole program again with write_model, with another way to make the step that is wrong; or finish, if nothing differs from the request.`;
     else if (split !== '') end = `\n\n${split}`;
     else if (built.report.diagnostics.length > 0) end = '\n\nIt built, with warnings. Settle them first, then compare the part with every point of the request.';
-    else end = `\n\n${wholeSize(built.report.bodies)}${offGround(built.report.bodies)}Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.`;
+    else end = `\n\n${wholeSize(built.report.bodies)}${built.report.parts.length > 1 ? '' : offGround(built.report.bodies)}Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.`;
     return { ok: built.report.ok, content: [text(`${names}Build ${this.builds}${Number.isFinite(limit) ? ` of ${limit}` : ''}. ${formatReport(source, built.report)}${show ? `\n\nTHE PROGRAM NOW\n${source.trimEnd()}` : ''}${end}`), ...(await this.picture(built, images))] };
   }
 

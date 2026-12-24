@@ -57,34 +57,22 @@ Every extrude without `join` or `cut` is a part of its own. Draw each part in th
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
 drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)
 drive = gears(pinion, wheel)          # both drawn with gear(...) in their sketch
-knob_fit = attach(knob, to: shaft)    # moves along with it
+knob_fit = attach(knob, to: shaft)
 ```
 
-A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: the pin, the bore and the rail are steps of their own. An assembly is not printed in one go: each part is laid flat by itself later, so do not turn the parts for printing. The build moves every joint through its range and says which parts run into each other, and where. Fix those as you fix errors.
+A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: the pin, the bore and the rail are steps of their own. Do not turn the parts for printing. The build moves every joint through its range and says which parts run into each other. Fix those as you fix errors.
 
 ## Screws, nuts and bearings
 
-Parts that are bought are steps of their own, and each is a body. `at` is a place on the face it sits on, `facing` is the way it stands out of that face, and the shaft of a screw goes the other way.
+`at` is a place on the face the part sits on, `facing` the way it stands out of it. The shaft of a screw goes the other way.
 
 ```
-bolts = screw("M5", length: 20 mm, at: [(-15, 0, 12), (15, 0, 12)])     # heads on a face at z = 12, shafts down
-bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)        # against the underside
-wheel_bearing = bearing("608", at: (0, 0, 3))                          # 22 mm outside, 8 mm bore, 7 mm wide
+bolts = screw("M5", length: 20 mm, at: [(-15, 0, 12), (15, 0, 12)])
+bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)
+wheel_bearing = bearing("608", at: (0, 0, 3))
 ```
 
-They make no holes. Cut the hole with `hole`, and a pocket for a nut with `polygon(sides: 6, across: ...)`. Attach each to the part it sits on when that part moves. The build lists what to buy. Sizes in mm:
-
-| | hole | head across x high | countersunk top | nut across x high |
-|---|---|---|---|---|
-| M3 | 3.4 | 5.5 x 3 | 6.72 | 5.5 x 2.4 |
-| M4 | 4.5 | 7 x 4 | 8.96 | 7 x 3.2 |
-| M5 | 5.5 | 8.5 x 5 | 11.2 | 8 x 4.7 |
-| M6 | 6.6 | 10 x 6 | 13.44 | 10 x 5.2 |
-| M8 | 9 | 13 x 8 | 17.92 | 13 x 6.8 |
-| M10 | 11 | 16 x 10 | 22.4 | 16 x 8.4 |
-| M12 | 13.5 | 18 x 12 | 26.88 | 18 x 10.8 |
-
-A nut pocket and a bearing seat need 0.2 to 0.4 mm more than the part when they are printed. A screw must reach through its nut: its length is at least all it passes through, plus the height of the nut.
+They make no holes: cut the hole, and a `polygon` pocket for a nut, 0.3 mm wider. A screw is as long as all it passes through, plus its nut. The reference of `screw` has the sizes.
 
 ## Holes
 
@@ -125,12 +113,12 @@ Put fillets and chamfers late in the program. If a fillet fails, make its radius
 ## How to work
 
 1. List what was asked: every size, hole and relation. Decide the origin, and for each piece the plane that shows its outline.
-   Then think of the part in use. When it holds or carries something, go through all six directions that thing could move in, the open front too, and give each one a stop: a lip, a hook, a strap, a screw. Say how it goes in and out, what tightens each clamp, and what keeps each adjustment where it was set. Make the usual sizes of what it fits on params.
+   Then think of the part in use. When it holds or carries something, go through all six directions that thing could move in, the open front too, and give each one a stop: a lip, a hook, a strap, a screw. Say how it goes in and out, what tightens each clamp, and what holds each adjustment. Make the usual sizes of what it fits on params.
 2. Under the params, write what was asked as `expect` lines: `expect(size: (80, 50, 60))` for the whole part, and `expect(hole: 5.5 mm, at: (25, 0, 45))` for each hole whose place was given. Work them out from the request, not from your program.
 3. Write the main body, then joins, then cuts and holes, then patterns, then fillets and chamfers.
 4. Build. Fix the first error first: later errors often follow from it.
 5. When it builds, check the report and the picture against your list: overall size, volume (a part of thin walls fills a small part of its box), one solid, and each hole's diameter and place.
-6. Change what is wrong and build again. Stop when every item on your list is confirmed. A weakness that you would have to tell the user about, such as a thing that can fall out or a pin that nothing holds, means the design is not finished: fix it first.
+6. Change what is wrong and build again. Stop when every item on your list is confirmed. If you would have to tell the user of a weakness, such as a thing that can fall out, the design is not finished: fix it first.
 
 ## Example
 
@@ -546,28 +534,28 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
 
 ### Parts that are bought
 
-**screw** A screw with its real head. It makes no hole: cut that first.
+**screw** A screw with its real head. It makes no hole: cut that first. In mm: M2: hole 2.4, head 3.8 x 2, countersunk 4.7, nut 4 x 1.6; M2.5: hole 2.9, head 4.5 x 2.5, countersunk 5.88, nut 5 x 2; M3: hole 3.4, head 5.5 x 3, countersunk 6.72, nut 5.5 x 2.4; M4: hole 4.5, head 7 x 4, countersunk 8.96, nut 7 x 3.2; M5: hole 5.5, head 8.5 x 5, countersunk 11.2, nut 8 x 4.7; M6: hole 6.6, head 10 x 6, countersunk 13.44, nut 10 x 5.2; M8: hole 9, head 13 x 8, countersunk 17.92, nut 13 x 6.8; M10: hole 11, head 16 x 10, countersunk 22.4, nut 16 x 8.4; M12: hole 13.5, head 18 x 12, countersunk 26.88, nut 18 x 10.8.
   - size (no name needed) "M5", required. M2, M2.5, M3, M4, M5, M6, M8, M10 or M12
   - length: length, required. without the head; a countersunk screw is measured with it
   - head: socket | hex | countersunk. default socket
-  - at: (x, y, z) | [(x, y, z), ...], required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
-  - facing: X | -X | Y | -Y | Z | -Z. the way it stands out of that face (default Z). The shaft of a screw goes the other way, into the part
+  - at: (x, y, z) or a list, required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
+  - facing: -Z. the way it stands out of that face: X, -X, Y, -Y, Z or -Z (default Z). The shaft of a screw goes the other way, into the part
   - turn: angle. turns its six sides; 0 puts a corner where polygon(...) puts one
   - Example: `bolts = screw("M5", length: 20 mm, at: [(-15, 0, 8), (15, 0, 8)])`
 **nut** A hex nut.
   - size (no name needed) "M5", required. as for a screw
-  - at: (x, y, z) | [(x, y, z), ...], required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
-  - facing: X | -X | Y | -Y | Z | -Z. the way it stands out of that face (default Z). The shaft of a screw goes the other way, into the part
+  - at: (x, y, z) or a list, required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
+  - facing: -Z. the way it stands out of that face: X, -X, Y, -Y, Z or -Z (default Z). The shaft of a screw goes the other way, into the part
   - turn: angle. turns its six sides; 0 puts a corner where polygon(...) puts one
   - Example: `bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)`
 **washer** A flat washer.
   - size (no name needed) "M5", required. as for a screw
-  - at: (x, y, z) | [(x, y, z), ...], required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
-  - facing: X | -X | Y | -Y | Z | -Z. the way it stands out of that face (default Z). The shaft of a screw goes the other way, into the part
+  - at: (x, y, z) or a list, required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
+  - facing: -Z. the way it stands out of that face: X, -X, Y, -Y, Z or -Z (default Z). The shaft of a screw goes the other way, into the part
 **bearing** A ball bearing.
-  - size (no name needed) "608", required. 623, 624, 625, 626, 608, 688, 6000, 6001, 6200 or 6201
-  - at: (x, y, z) | [(x, y, z), ...], required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
-  - facing: X | -X | Y | -Y | Z | -Z. the way it stands out of that face (default Z). The shaft of a screw goes the other way, into the part
+  - size (no name needed) "608", required. 608 (8 x 22 x 7), 623 (3 x 10 x 4), 624 (4 x 13 x 5), 625 (5 x 16 x 5), 626 (6 x 19 x 6), 688 (8 x 16 x 5), 6000 (10 x 26 x 8), 6001 (12 x 28 x 8), 6200 (10 x 30 x 9), 6201 (12 x 32 x 10)
+  - at: (x, y, z) or a list, required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
+  - facing: -Z. the way it stands out of that face: X, -X, Y, -Y, Z or -Z (default Z). The shaft of a screw goes the other way, into the part
   - Example: `wheel_bearing = bearing("608", at: (0, 0, 3))`
 
 ### Joints between bodies

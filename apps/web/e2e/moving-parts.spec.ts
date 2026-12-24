@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const HINGED = readFileSync('packages/engine/examples/hinged-box.cad', 'utf8');
 const GEARS = readFileSync('packages/engine/examples/gear-pair.cad', 'utf8');
+const CLAMP = readFileSync('packages/engine/examples/bolted-clamp.cad', 'utf8');
 const text = (page: Page) => page.getByTestId('program-text');
 
 async function build(page: Page, program: string): Promise<void> {
@@ -46,5 +47,32 @@ test('a hinge opens the lid in the view, and the model stays as it is', async ({
   await build(page, GEARS);
   await expect(page.getByTestId('motion-value-drive')).toHaveText('0°', { timeout: 60_000 });
   await expect(page.getByTestId('motion-lid_hinge')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('an assembly without joints comes apart in the view, and has a list of parts', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.getByTestId('program-toggle').click();
+  await build(page, CLAMP);
+  await page.getByTestId('parts-toggle').click();
+  await expect(page.getByTestId('parts-list').getByRole('row')).toHaveText(['1 ×UpperMake', '1 ×LowerMake', '2 ×M5 x 45 socket head screw, ISO 4762Buy', '2 ×M5 washer, ISO 7089Buy', '2 ×M5 nut, ISO 4032Buy']);
+  await page.getByTestId('parts-toggle').click();
+  // Only the part of the view above the bar, which changes by itself when a button has the focus.
+  const box = (await page.locator('.viewport-host canvas').first().boundingBox())!;
+  const picture = (): Promise<Buffer> => page.screenshot({ clip: { x: box.x + 80, y: box.y + 80, width: box.width - 280, height: box.height - 260 } });
+  const together = await picture();
+  const apart = page.getByTestId('motion-apart');
+  await apart.focus();
+  await apart.press('End');
+  await expect(page.getByTestId('motion-apart-state')).toHaveText('100%');
+  await expect.poll(async () => (await picture()).equals(together)).toBe(false);
+  await page.getByTestId('motion-reset').click();
+  await expect(page.getByTestId('motion-apart-state')).toHaveText('0%');
+  await expect.poll(async () => (await picture()).equals(together)).toBe(true);
+  await expect(text(page)).toHaveValue(CLAMP);
   expect(errors).toEqual([]);
 });

@@ -2,20 +2,34 @@
 // and its file always hold the parts as they are drawn.
 
 import { createStore } from 'zustand/vanilla';
-import { NOTHING_MOVES, posesOf, type Drive, type Mechanism, type Pose } from '@cad/engine/moving';
+import { spread, type FitStep } from '@cad/engine/exploded';
+import { followed, NOTHING_MOVES, posesOf, type Drive, type Mechanism, type Pose } from '@cad/engine/moving';
 
 export interface MotionState {
   readonly mechanism: Mechanism;
   /** Drive id to its setting, in radians or mm. Not listed: as drawn. */
   readonly values: Readonly<Record<string, number>>;
   readonly playing: string | null;
+  /** How far the parts are drawn apart, 0 to 1. */
+  readonly apart: number;
+  /** The way each part comes out. Null until it is asked for. */
+  readonly steps: readonly FitStep[] | null;
 }
 
-export const motionStore = createStore<MotionState>()(() => ({ mechanism: NOTHING_MOVES, values: {}, playing: null }));
+export const motionStore = createStore<MotionState>()(() => ({ mechanism: NOTHING_MOVES, values: {}, playing: null, apart: 0, steps: null }));
 
 /** A new build: the parts stand as drawn again. */
 export function setMechanism(mechanism: Mechanism): void {
   if (mechanism !== motionStore.getState().mechanism) motionStore.setState({ mechanism, values: {}, playing: null });
+}
+
+export function setApart(apart: number): void {
+  motionStore.setState({ apart });
+}
+
+/** The parts are other parts now: what was known of taking them apart is out of date. */
+export function forgetSteps(): void {
+  motionStore.setState({ apart: 0, steps: null });
 }
 
 export function setDrive(id: string, value: number): void {
@@ -23,7 +37,7 @@ export function setDrive(id: string, value: number): void {
 }
 
 export function resetMotion(): void {
-  motionStore.setState({ values: {}, playing: null });
+  motionStore.setState({ values: {}, playing: null, apart: 0 });
 }
 
 export function togglePlay(id: string): void {
@@ -52,7 +66,14 @@ export function playTo(value: number): void {
 }
 
 export function posesNow(s: MotionState): ReadonlyMap<string, Pose> {
-  return Object.values(s.values).every((v) => v === 0) ? new Map() : posesOf(s.mechanism, new Map(Object.entries(s.values)));
+  const moved: ReadonlyMap<string, Pose> = Object.values(s.values).every((v) => v === 0) ? new Map() : posesOf(s.mechanism, new Map(Object.entries(s.values)));
+  if (s.apart === 0 || !s.steps) return moved;
+  // First each part goes to its setting, then away from the others.
+  const away = spread(s.steps, s.apart);
+  return new Map([...new Set([...moved.keys(), ...away.keys()])].map((id) => {
+    const [m, a] = [moved.get(id), away.get(id)];
+    return [id, m && a ? followed(m, a) : (m ?? a)!];
+  }));
 }
 
 export function settingText(d: Drive, value: number): string {

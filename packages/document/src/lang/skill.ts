@@ -1,12 +1,8 @@
 // The language guide a model reads (ADR-019). The reference part is written from the same catalogue the compiler checks against,
 // so the guide cannot describe a setting that does not exist. It names no provider and no model.
 
-import { isoMetricHole } from '../data/iso-metric-holes';
-import { METRIC_SETS } from '../data/standard-parts';
 import { OPS, OP_BY_NAME, type OpSpec } from './catalog';
 
-/** The room a screw needs, for each size: from the same tables that draw it. */
-const SIZES = ['| | hole | head across x high | countersunk top | nut across x high |', '|---|---|---|---|---|', ...Object.entries(METRIC_SETS).filter(([k]) => k !== 'M2' && k !== 'M2.5').map(([k, m]) => `| ${k} | ${isoMetricHole(k)!.clearance.normal} | ${m.socket.across} x ${m.socket.high} | ${m.countersunk.across} | ${m.nut.across} x ${m.nut.high} |`)].join('\n');
 
 const HEAD = `# The CAD language
 
@@ -67,26 +63,22 @@ Every extrude without \`join\` or \`cut\` is a part of its own. Draw each part i
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
 drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)
 drive = gears(pinion, wheel)          # both drawn with gear(...) in their sketch
-knob_fit = attach(knob, to: shaft)    # moves along with it
+knob_fit = attach(knob, to: shaft)
 \`\`\`
 
-A round face is an axis too: \`axis: bore.side(circle)\`. A joint makes no shape: the pin, the bore and the rail are steps of their own. An assembly is not printed in one go: each part is laid flat by itself later, so do not turn the parts for printing. The build moves every joint through its range and says which parts run into each other, and where. Fix those as you fix errors.
+A round face is an axis too: \`axis: bore.side(circle)\`. A joint makes no shape: the pin, the bore and the rail are steps of their own. Do not turn the parts for printing. The build moves every joint through its range and says which parts run into each other. Fix those as you fix errors.
 
 ## Screws, nuts and bearings
 
-Parts that are bought are steps of their own, and each is a body. \`at\` is a place on the face it sits on, \`facing\` is the way it stands out of that face, and the shaft of a screw goes the other way.
+\`at\` is a place on the face the part sits on, \`facing\` the way it stands out of it. The shaft of a screw goes the other way.
 
 \`\`\`
-bolts = screw("M5", length: 20 mm, at: [(-15, 0, 12), (15, 0, 12)])     # heads on a face at z = 12, shafts down
-bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)        # against the underside
-wheel_bearing = bearing("608", at: (0, 0, 3))                          # 22 mm outside, 8 mm bore, 7 mm wide
+bolts = screw("M5", length: 20 mm, at: [(-15, 0, 12), (15, 0, 12)])
+bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)
+wheel_bearing = bearing("608", at: (0, 0, 3))
 \`\`\`
 
-They make no holes. Cut the hole with \`hole\`, and a pocket for a nut with \`polygon(sides: 6, across: ...)\`. Attach each to the part it sits on when that part moves. The build lists what to buy. Sizes in mm:
-
-${SIZES}
-
-A nut pocket and a bearing seat need 0.2 to 0.4 mm more than the part when they are printed. A screw must reach through its nut: its length is at least all it passes through, plus the height of the nut.
+They make no holes: cut the hole, and a \`polygon\` pocket for a nut, 0.3 mm wider. A screw is as long as all it passes through, plus its nut. The reference of \`screw\` has the sizes.
 
 ## Holes
 
@@ -127,12 +119,12 @@ Put fillets and chamfers late in the program. If a fillet fails, make its radius
 ## How to work
 
 1. List what was asked: every size, hole and relation. Decide the origin, and for each piece the plane that shows its outline.
-   Then think of the part in use. When it holds or carries something, go through all six directions that thing could move in, the open front too, and give each one a stop: a lip, a hook, a strap, a screw. Say how it goes in and out, what tightens each clamp, and what keeps each adjustment where it was set. Make the usual sizes of what it fits on params.
+   Then think of the part in use. When it holds or carries something, go through all six directions that thing could move in, the open front too, and give each one a stop: a lip, a hook, a strap, a screw. Say how it goes in and out, what tightens each clamp, and what holds each adjustment. Make the usual sizes of what it fits on params.
 2. Under the params, write what was asked as \`expect\` lines: \`expect(size: (80, 50, 60))\` for the whole part, and \`expect(hole: 5.5 mm, at: (25, 0, 45))\` for each hole whose place was given. Work them out from the request, not from your program.
 3. Write the main body, then joins, then cuts and holes, then patterns, then fillets and chamfers.
 4. Build. Fix the first error first: later errors often follow from it.
 5. When it builds, check the report and the picture against your list: overall size, volume (a part of thin walls fills a small part of its box), one solid, and each hole's diameter and place.
-6. Change what is wrong and build again. Stop when every item on your list is confirmed. A weakness that you would have to tell the user about, such as a thing that can fall out or a pin that nothing holds, means the design is not finished: fix it first.
+6. Change what is wrong and build again. Stop when every item on your list is confirmed. If you would have to tell the user of a weakness, such as a thing that can fall out, the design is not finished: fix it first.
 `;
 
 const EXAMPLE = `## Example

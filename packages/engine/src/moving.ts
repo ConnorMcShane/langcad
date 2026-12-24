@@ -63,6 +63,25 @@ function turned({ point: p, dir: [x, y, z] }: Line, angle: number): Pose {
   return [0, 3, 6].flatMap((i, row) => [r[i]!, r[i + 1]!, r[i + 2]!, p[row]! - (r[i]! * p[0] + r[i + 1]! * p[1] + r[i + 2]! * p[2])]);
 }
 
+/** The meshes with each body put where its pose says, to draw them. Only turns and moves: a normal turns along. */
+export function movedMeshes(meshes: ReadonlyMap<string, TessellatedBody>, poses: ReadonlyMap<string, Pose>): TessellatedBody[] {
+  return [...meshes].map(([id, mesh]) => {
+    const m = poses.get(id);
+    if (!m) return mesh;
+    const turn = m.map((x, i) => (i % 4 === 3 ? 0 : x));
+    const all = (from: Float32Array, by: Pose): Float32Array => {
+      const out = new Float32Array(from.length);
+      for (let i = 0; i + 2 < from.length; i += 3) out.set(put(by, [from[i]!, from[i + 1]!, from[i + 2]!]), i);
+      return out;
+    };
+    return {
+      faces: mesh.faces.map((f) => ({ ...f, positions: all(f.positions, m), normals: all(f.normals, turn) })),
+      edges: mesh.edges.map((e) => ({ ...e, points: all(e.points, m) })),
+      vertices: mesh.vertices.map((v) => ({ ...v, position: put(m, v.position) })),
+    };
+  });
+}
+
 // ---------- where the axes are ----------
 
 /** The line with its direction along the way it mostly points: a face or an edge has none of its own, and + must mean one thing. */

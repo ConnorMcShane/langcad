@@ -1,0 +1,148 @@
+// How an assembly comes apart: which part slides out first, which way, and how far to draw it from its place. Worked out from the
+// shapes alone, by taking away one part at a time that nothing blocks. Read backwards, it is the order to put the parts together.
+
+import { AT_REST, type Pose } from './moving';
+import { Solid, type V3 } from './solid';
+
+export type Way = 'X' | '-X' | 'Y' | '-Y' | 'Z' | '-Z';
+
+export interface PartHint {
+  /** A screw, nut, washer or bearing: it goes on last, and comes off the way it faces. */
+  readonly facing?: Way;
+  /** Of the bought parts, the highest goes on last. */
+  readonly last?: number;
+  /** The part that stands still and holds the others: the first one. */
+  readonly still?: true;
+  /** How deep the thread of a screw may cut into the parts it holds (mm). */
+  readonly bite?: number;
+}
+
+/** One part, in the order of putting them together. */
+export interface FitStep {
+  readonly body: string;
+  /** The way it comes out. It goes in the other way. Undefined for the first part, and for one that cannot slide out. */
+  readonly out?: Way;
+  /** Where the exploded view draws it, from its own place (mm). */
+  readonly offset: V3;
+  /** The part it sits on or in. */
+  readonly on?: string;
+  /** Nothing lets it slide out along X, Y or Z while the parts before it are there. */
+  readonly stuck?: true;
+}
+
+const WAYS: readonly { readonly way: Way; readonly k: 0 | 1 | 2; readonly s: 1 | -1 }[] = [
+  { way: 'Z', k: 2, s: 1 }, { way: '-Z', k: 2, s: -1 }, { way: 'X', k: 0, s: 1 }, { way: '-X', k: 0, s: -1 }, { way: 'Y', k: 1, s: 1 }, { way: '-Y', k: 1, s: -1 },
+];
+/** Turns the axes round so that the third one is X, Y or Z. */
+const TURN: readonly ((p: V3) => V3)[] = [(p) => [p[1], p[2], p[0]], (p) => [p[2], p[0], p[1]], (p) => p];
+const LINES = 40;
+/** Faces that lie against each other, and round faces made of flat pieces, touch by this much (mm). */
+const SKIN = 0.15;
+
+/** Whether `a` can leave along the axis past `b`, up and down. `a` and `b` are turned so that this axis is their third. */
+function passes(a: Solid, b: Solid, skin: number): { readonly up: boolean; readonly down: boolean } {
+  let [up, down] = [true, true];
+  const lo = [0, 1].map((k) => Math.max(a.min[k]!, b.min[k]!));
+  const hi = [0, 1].map((k) => Math.min(a.max[k]!, b.max[k]!));
+  if (lo.some((x, k) => hi[k]! - x < 2 * skin)) return { up, down };
+  /** Not only a graze along the side. */
+  const deep = (s: Solid, x: number, y: number, z: number): boolean => ([[skin, 0], [-skin, 0], [0, skin], [0, -skin]] as const).every(([dx, dy]) => s.has([x + dx, y + dy, z]));
+  for (let i = 0; i < LINES; i++) {
+    for (let j = 0; j < LINES; j++) {
+      const x = lo[0]! + ((i + 0.5) / LINES) * (hi[0]! - lo[0]!);
+      const y = lo[1]! + ((j + 0.5) / LINES) * (hi[1]! - lo[1]!);
+      const p = a.crossings(x, y);
+      const q = p.length > 0 ? b.crossings(x, y) : p;
+      for (let m = 0; m + 1 < p.length; m += 2) {
+        for (let n = 0; n + 1 < q.length; n += 2) {
+          const blocksUp = up && q[n + 1]! > p[m]! + 2 * skin;
+          const blocksDown = down && q[n]! < p[m + 1]! - 2 * skin;
+          if (!blocksUp && !blocksDown) continue;
+          if (!deep(a, x, y, (p[m]! + p[m + 1]!) / 2) || !deep(b, x, y, (q[n]! + q[n + 1]!) / 2)) continue;
+          if (blocksUp) up = false;
+          if (blocksDown) down = false;
+          if (!up && !down) return { up, down };
+        }
+      }
+    }
+  }
+  return { up, down };
+}
+
+const volumeOf = (s: Solid): number => s.size[0] * s.size[1] * s.size[2];
+
+/** The parts in the order of putting them together, with their places in the exploded view. */
+export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<string, PartHint> = new Map()): FitStep[] {
+  const ids = [...solids.keys()];
+  if (ids.length < 2) return ids.map((body) => ({ body, offset: [0, 0, 0] }));
+  const turned = new Map(ids.map((id) => [id, TURN.map((t) => solids.get(id)!.moved(t))]));
+  const known = new Map<string, { readonly up: boolean; readonly down: boolean }>();
+  const pass = (a: string, b: string, k: number): { readonly up: boolean; readonly down: boolean } => {
+    const key = `${a} ${b} ${k}`;
+    let r = known.get(key);
+    if (!r) known.set(key, (r = passes(turned.get(a)![k]!, turned.get(b)![k]!, SKIN + Math.max(hints.get(a)?.bite ?? 0, hints.get(b)?.bite ?? 0))));
+    return r;
+  };
+  const all = { min: [0, 1, 2].map((k) => Math.min(...ids.map((i) => solids.get(i)!.min[k]!))), max: [0, 1, 2].map((k) => Math.max(...ids.map((i) => solids.get(i)!.max[k]!))) };
+  const gap = Math.max(5, 0.1 * Math.hypot(...all.max.map((x, k) => x - all.min[k]!)));
+
+  /** How far a part has to go to be past the others. */
+  const travel = (id: string, others: readonly string[], w: (typeof WAYS)[number]): number => {
+    const s = solids.get(id)!;
+    return Math.max(0, ...others.map((o) => (w.s > 0 ? solids.get(o)!.max[w.k]! - s.min[w.k]! : s.max[w.k]! - solids.get(o)!.min[w.k]!)));
+  };
+
+  // Bought parts first, then small ones, so that what is left at the end is the part all others go on.
+  const rank = (id: string): number => (hints.get(id)?.still ? -1 : (hints.get(id)?.last ?? 0));
+  const left = [...ids].sort((a, b) => rank(b) - rank(a) || volumeOf(solids.get(a)!) - volumeOf(solids.get(b)!));
+  const outOrder: { readonly id: string; readonly way?: (typeof WAYS)[number]; readonly stuck?: true }[] = [];
+  while (left.length > 1) {
+    let next: (typeof outOrder)[number] | undefined;
+    // A bought part comes off the way it faces. Only when none can, other ways are tried.
+    for (const [id, asFaced] of [...left.filter((x) => hints.get(x)?.facing).map((x) => [x, true] as const), ...left.map((x) => [x, false] as const)]) {
+      const others = left.filter((x) => x !== id);
+      const facing = hints.get(id)?.facing;
+      const free = WAYS.filter((w) => others.every((o) => pass(id, o, w.k)[w.s > 0 ? 'up' : 'down']));
+      const way = free.find((w) => w.way === facing) ?? (asFaced ? undefined : free.sort((a, b) => travel(id, others, a) - travel(id, others, b))[0]);
+      if (way) {
+        next = { id, way };
+        break;
+      }
+    }
+    next ??= { id: left[0]!, stuck: true };
+    outOrder.push(next);
+    left.splice(left.indexOf(next.id), 1);
+  }
+
+  const steps: FitStep[] = [{ body: left[0]!, offset: [0, 0, 0] }];
+  const boxOf = (id: string, offset: V3): { min: number[]; max: number[] } => ({ min: solids.get(id)!.min.map((x, k) => x + offset[k]!), max: solids.get(id)!.max.map((x, k) => x + offset[k]!) });
+  for (const { id, way, stuck } of outOrder.reverse()) {
+    const own = solids.get(id)!;
+    /** How much of the box of this part lies in the box of another, with some room around it. */
+    const shared = (o: string): number => {
+      const s = solids.get(o)!;
+      return [0, 1, 2].reduce((v, k) => v * Math.max(0, Math.min(own.max[k]!, s.max[k]!) - Math.max(own.min[k]!, s.min[k]!) + 1), 1);
+    };
+    const host = steps.map((s) => ({ s, much: shared(s.body) })).reduce((a, b) => (b.much > a.much ? b : a));
+    const from = host.much > 0 ? host.s.offset : ([0, 0, 0] as V3);
+    if (!way) {
+      steps.push({ body: id, offset: from, on: host.s.body, ...(stuck ? { stuck } : {}) });
+      continue;
+    }
+    const here = boxOf(id, from);
+    let by = gap;
+    for (const s of steps) {
+      const b = boxOf(s.body, s.offset);
+      if ([0, 1, 2].some((k) => k !== way.k && (here.max[k]! <= b.min[k]! || here.min[k]! >= b.max[k]!))) continue;
+      by = Math.max(by, gap + (way.s > 0 ? b.max[way.k]! - here.min[way.k]! : here.max[way.k]! - b.min[way.k]!));
+    }
+    const offset = from.map((x, k) => (k === way.k ? x + way.s * by : x)) as unknown as V3;
+    steps.push({ body: id, out: way.way, offset, on: host.s.body });
+  }
+  return steps;
+}
+
+/** Where the parts stand when the view is drawn `share` (0 to 1) of the way apart. */
+export function spread(steps: readonly FitStep[], share: number): Map<string, Pose> {
+  return new Map(steps.map((s) => [s.body, AT_REST.map((x, i) => (i % 4 === 3 ? s.offset[(i - 3) / 4]! * share : x))]));
+}

@@ -1,0 +1,27 @@
+model("Bolted clamp")
+# Two halves round a bar, held by two screws with washers and nuts.
+param bar = 25 mm
+param wall = 6 mm
+param width = 20 mm
+param reach = bar / 2 + 14 mm
+param high = bar / 2 + wall
+param gap = 1 mm
+
+half_sketch = sketch(on: XZ) {
+  outline = path((-reach, gap), (reach, gap), (reach, high), (-reach, high))
+}
+upper = extrude(half_sketch, distance: width, symmetric: true)
+lower_sketch = sketch(on: XZ) { outline = path((-reach, -high), (reach, -high), (reach, -gap), (-reach, -gap)) }
+lower = extrude(lower_sketch, distance: width, symmetric: true)
+bore_sketch = sketch(on: XZ) { bore = circle(center: (0, 0), diameter: bar) }
+upper_bore = extrude(bore_sketch, through: true, cut: upper)
+lower_bore = extrude(bore_sketch, through: true, cut: lower)
+bolt_sketch = sketch(on: XY) {
+  left = circle(center: (-reach + 7 mm, 0), diameter: 5.5 mm)
+  right = circle(center: (reach - 7 mm, 0), diameter: 5.5 mm)
+}
+upper_holes = extrude(bolt_sketch, through: true, cut: upper)
+lower_holes = extrude(bolt_sketch, through: true, cut: lower)
+bolts = screw("M5", length: 45 mm, at: [(-reach + 7 mm, 0, high), (reach - 7 mm, 0, high)])
+washers = washer("M5", at: [(-reach + 7 mm, 0, -high), (reach - 7 mm, 0, -high)], facing: -Z)
+nuts = nut("M5", at: [(-reach + 7 mm, 0, -high - 1 mm), (reach - 7 mm, 0, -high - 1 mm)], facing: -Z)

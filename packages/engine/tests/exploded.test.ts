@@ -1,0 +1,51 @@
+// How assemblies come apart, on the real kernel.
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { buildProgram, formatReport, spread } from '../src/index';
+import { createHeadlessEngine, type HeadlessEngine } from '../src/headless';
+
+let engine: HeadlessEngine;
+beforeAll(() => {
+  engine = createHeadlessEngine();
+});
+afterAll(() => engine.dispose());
+
+const slab = (name: string, z: number, hole: number): string => `${name}_plane = plane(XY, offset: ${z} mm)
+${name}_sketch = sketch(on: ${name}_plane) {
+  r = rect(center: (0, 0), size: (${60 - z}, 20))
+  h = circle(center: (0, 0), diameter: ${hole})
+}
+${name} = extrude(${name}_sketch, distance: 6 mm)
+`;
+
+it('a bolted stack goes together in the order a person would, and each part is drawn clear of the rest', async () => {
+  const b = await buildProgram(engine, `model("A")\n${slab('low', 0, 5.5)}${slab('high', 6, 5.5)}bolt = screw("M5", length: 20, at: (0, 0, 12))\nring = washer("M5", at: (0, 0, 0), facing: -Z)\nlock = nut("M5", at: (0, 0, -1), facing: -Z)\n`);
+  expect(b.report.diagnostics).toEqual([]);
+  expect(b.report.fit.map((s) => `${s.body} ${s.out ?? ''}`)).toEqual(['low ', 'high Z', 'bolt Z', 'ring -Z', 'lock -Z']);
+  const at = (id: string): number => b.report.fit.find((s) => s.body === id)!.offset[2];
+  const box = (id: string): readonly [number, number] => { const f = b.report.bodies.find((x) => x.id === id)!; return [f.min[2] + at(id), f.max[2] + at(id)]; };
+  const order = ['lock', 'ring', 'low', 'high', 'bolt'].map(box);
+  for (let i = 1; i < order.length; i++) expect(order[i]![0]).toBeGreaterThan(order[i - 1]![1]);
+  expect(spread(b.report.fit, 0.5).get('high')![11]).toBeCloseTo(at('high') / 2);
+});
+
+it('a part that is shut in is reported', async () => {
+  const b = await buildProgram(engine, `model("A")
+s = sketch(on: XY) { r = rect(center: (0, 0), size: (40, 40)) }
+shut = extrude(s, distance: 40 mm)
+p = plane(XY, offset: 10 mm)
+t = sketch(on: p) { r = rect(center: (0, 0), size: (20, 20)) }
+room = extrude(t, distance: 20 mm, cut: shut)
+q = plane(XY, offset: 12 mm)
+u = sketch(on: q) { r = rect(center: (0, 0), size: (10, 10)) }
+prisoner = extrude(u, distance: 10 mm)
+`);
+  expect(b.report.fit).toMatchObject([{ body: 'shut' }, { body: 'prisoner', stuck: true }]);
+  expect(formatReport('', b.report)).toContain('prisoner: CHECK: it cannot slide into its place');
+});
+
+it('the lid of the hinged box lifts off its base', async () => {
+  const lid = await buildProgram(engine, readFileSync(new URL('../examples/hinged-box.cad', import.meta.url), 'utf8'));
+  expect(lid.report.fit.map((s) => s.body)).toEqual(['base', 'lid']);
+  expect(lid.report.fit[1]!.stuck).toBeUndefined();
+});

@@ -2,6 +2,7 @@
 //   npm run cad -- part.cad                         compile, build and report
 //   npm run cad -- part.cad --render part.png       and draw it
 //   npm run cad -- part.cad --render cut.png --views front,iso --section Y=0
+//   npm run cad -- part.cad --render apart.png --explode   the parts drawn away from each other
 //   npm run cad -- --skill                          print the language guide
 // It exits with 1 when the part did not build.
 
@@ -9,6 +10,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { languageSkill } from '@cad/document';
 import { buildProgram } from './build';
 import { createHeadlessEngine } from './headless';
+import { spread } from './exploded';
+import { movedMeshes } from './moving';
 import { formatReport } from './report';
 import { renderPng, type RenderOptions, type ViewName } from './render';
 
@@ -34,7 +37,7 @@ if (args.includes('--skill')) {
   if (out) {
     const section = /^([XYZ])=(-?[\d.]+)$/.exec(option('section') ?? '');
     const options: RenderOptions = { ...(option('views') ? { views: option('views')!.split(',') as ViewName[] } : {}), ...(section ? { section: { axis: section[1] as 'X', at: Number(section[2]) } } : {}) };
-    const png = await renderPng([...built.meshes.values()], options);
+    const png = await renderPng(args.includes('--explode') ? movedMeshes(built.meshes, spread(built.report.fit, 1)) : [...built.meshes.values()], options);
     if (png) writeFileSync(out, png);
     console.log(png ? `\nPicture: ${out}` : '\nNothing to draw.');
   }

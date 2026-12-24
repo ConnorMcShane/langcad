@@ -2,8 +2,11 @@
 // all from the compiler, the solver and the kernel: every error at its place in the text, then sizes, volumes, holes and printing
 // checks. No model decides here whether a part is valid.
 
-import { evaluateSource, isoMetricHole, positionOf, quoteName, resolveRef, shopName, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
+import { isoMetricHole, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
 
+import { takeApart, type FitStep } from './exploded';
+import { partHints, partsList, type PartLine } from './parts';
+import { Solid } from './solid';
 import { checkMotion, NOTHING_MOVES, type Drive, type Mechanism, type MotionReport } from './moving';
 
 export interface BodyFacts3D {
@@ -43,13 +46,8 @@ export interface BuildReport {
   readonly motion?: MotionReport;
   /** What to make and what to buy. Empty when nothing is bought and there is one body. */
   readonly parts: readonly PartLine[];
-}
-
-export interface PartLine {
-  readonly id: string;
-  readonly count: number;
-  readonly name: string;
-  readonly get: 'make' | 'buy';
+  /** The order to put the parts together, and the way each one comes out. Empty for one body. */
+  readonly fit: readonly FitStep[];
 }
 
 const n = (x: number, digits = 2): string => String(Number(x.toFixed(digits)) + 0);
@@ -475,31 +473,6 @@ function screwHint(compiled: Compiled, o: { readonly a: string; readonly b: stri
   return h ? `A screw makes no hole. For ${h.designation} cut one of ${h.clearance.normal} mm that it passes through, or ${h.tapDrill} mm that its thread bites into, along its whole length, and room for its head.` : undefined;
 }
 
-/** What the assembly is made of. The same bought part on two lines of the program is one line here. */
-export function partsList(doc: ModelDocument, bodies: readonly BodyFacts3D[], params: RegenResult['paramValues']): PartLine[] {
-  const env = new Map(doc.parameters.flatMap((p) => {
-    const v = params.get(p.id);
-    return v ? [[p.name, v] as const] : [];
-  }));
-  const value = (expr: string): number | undefined => {
-    const v = evaluateSource(expr, env);
-    return v.kind === 'num' ? v.value : undefined;
-  };
-  const buy = new Map<string, PartLine>();
-  const make: PartLine[] = [];
-  for (const b of bodies) {
-    const f = doc.features.find((x) => x.id === b.id);
-    if (f?.kind !== 'standardPart') {
-      if (b.visible) make.push({ id: b.id, count: 1, name: b.name, get: 'make' });
-      continue;
-    }
-    const name = shopName(f.part, f.size, f.head, f.length ? value(f.length.expr) : undefined);
-    const known = buy.get(name);
-    buy.set(name, { id: known?.id ?? b.id, count: (known?.count ?? 0) + f.places.length, name, get: 'buy' });
-  }
-  return buy.size === 0 && make.length < 2 ? [] : [...make, ...buy.values()];
-}
-
 function collisions(compiled: Compiled, m: MotionReport): Diag[] {
   const span = (id: string): Diag['span'] => (compiled.steps.get(id) ?? compiled.names.find((s) => s.name?.name === id))?.span ?? { start: 0, end: 0 };
   return [
@@ -550,15 +523,16 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const missed = ok ? unmet(compiled, bodies) : [];
   const bought = new Map(doc.features.flatMap((f) => (f.kind === 'standardPart' ? [[f.id, f] as const] : [])));
   const made = bodies.filter((b) => !bought.has(b.id));
-  const bites = new Map([...bought.values()].flatMap((f) => {
-    const h = f.part === 'screw' ? isoMetricHole(f.size) : undefined;
-    return h ? [[f.id, (h.nominal - h.tapDrill) / 2] as const] : [];
-  }));
+  const bites = new Map([...partHints(doc, mechanism)].flatMap(([id, h]) => (h.bite === undefined ? [] : [[id, h.bite] as const])));
   const motion = ok && bodies.length > 1 ? checkMotion(mechanism, meshes, bites) : undefined;
+  const fit = ok && bodies.length > 1 ? takeApart(new Map(bodies.flatMap((b) => {
+    const s = b.visible && meshes.has(b.id) ? Solid.of([meshes.get(b.id)!]) : null;
+    return s ? [[b.id, s] as const] : [];
+  })), partHints(doc, mechanism)) : [];
   if (ok) missed.push(...lostJoints(mechanism));
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
   if (motion) missed.push(...collisions(compiled, motion));
-  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), parts: result ? partsList(doc, bodies, result.paramValues) : [], places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), parts: result ? partsList(doc, bodies, result.paramValues) : [], fit, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */
@@ -604,6 +578,10 @@ export function formatReport(source: string, r: BuildReport): string {
   }
   if (r.ok && r.expected.of > 0) out.push('', `EXPECTED: ${r.expected.met} of ${r.expected.of} are as the program expects.`);
   if (r.parts.length > 0) out.push('', 'PARTS LIST', ...r.parts.map((p) => `- ${p.get}: ${p.count} x ${p.name}`));
+  if (r.fit.length > 1) {
+    out.push('', 'PUTTING IT TOGETHER (in this order)');
+    r.fit.forEach((s, i) => out.push(`${i + 1}. ${s.body}${i === 0 ? '' : s.stuck ? `: CHECK: it cannot slide into its place along X, Y or Z, because the parts before it are in the way. Give it a way in, or split a part, unless it snaps in` : `: goes in towards ${s.out!.startsWith('-') ? s.out!.slice(1) : `-${s.out}`}, at ${s.on}`}`));
+  }
   if (r.motion && r.motion.travels.length > 0) {
     out.push('', 'MOVING PARTS');
     for (const t of r.motion.travels) {

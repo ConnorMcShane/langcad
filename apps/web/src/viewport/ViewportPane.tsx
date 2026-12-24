@@ -110,6 +110,7 @@ export function ViewportPane() {
   const featureDialog = useWorkspace((s) => s.featureDialog);
   const planeDialog = useWorkspace((s) => s.planeDialog);
   const bodyNames = useStore(bodyCatalog, (s) => s.bodies);
+  const hiddenBodies = useStore(workspaceStore, (s) => s.hiddenBodies);
   const hasBodies = Object.keys(bodyNames).length > 0;
   const featureCount = useStore(modelling.store, (s) => s.document.features.length);
   // Rebuilding until the run's bodies are on screen: the view tessellates them after the run has reported.
@@ -304,7 +305,7 @@ export function ViewportPane() {
             </p>
           </div>
         )}
-        <MotionBar viewport={viewport} shown={partMode && hasBodies && !featureDialog && !planeDialog} />
+        <MotionBar viewport={viewport} shown={partMode && hasBodies && !featureDialog && !planeDialog} bodies={bodyNames} hidden={hiddenBodies} />
         <ProjectNotices />
       </div>
 

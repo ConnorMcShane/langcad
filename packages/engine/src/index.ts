@@ -7,6 +7,8 @@ export { DEFAULT_VIEWS, drawSheet, renderPng, type Picture, type RenderOptions, 
 export { encodePng } from './png';
 export { Solid, type V3 } from './solid';
 export * from './moving';
+export * from './exploded';
+export * from './parts';
 export * from './recipes';
 export * from './workbench';
 export * from './design-loop';
