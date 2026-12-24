@@ -134,6 +134,8 @@ describe('the search', () => {
     ['keypad', 'part("keypad-3x4")'],
     ['membrane keypad 4x4', 'part("keypad-4x4-membrane")'],
     ['small potentiometer 9 mm', 'part("potentiometer-9mm-15mm")'],
+    ['keycap', 'part("keycap-1u")'],
+    ['mx switch', 'part("key-switch-mx")'],
     ['choc switch', 'part("key-switch-choc")'],
     ['pendant lamp holder E14', 'part("lamp-holder-e14")'],
     ['table lamp holder E14', 'part("lamp-holder-e14-flat-base")'],
