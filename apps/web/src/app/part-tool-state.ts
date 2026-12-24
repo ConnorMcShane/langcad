@@ -7,7 +7,7 @@ import { useWorkspace } from '../state/workspace-store';
 import type { PartToolState } from './part-tools';
 
 export function usePartToolState(): PartToolState {
-  const dialog = useWorkspace((s) => s.featureDialog);
+  const dialog = useWorkspace((s) => s.featureDialog ?? s.jointDialog);
   const canUndo = useStore(modelling.store, (s) => s.canUndo);
   const canRedo = useStore(modelling.store, (s) => s.canRedo);
   const busy = useStore(modelling.store, (s) => s.busy);

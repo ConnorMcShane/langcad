@@ -23,6 +23,7 @@ export type IconName =
   | 'thread'
   | 'standardPart'
   | 'place'
+  | 'joint'
   | 'delete-part'
   | 'mirror'
   | 'measure'
@@ -178,6 +179,14 @@ const PATHS: Record<IconName, ReactElement> = {
       <path d="M2 3.2h5v3H2zM3.4 6.2h2.2v8H3.4z" style={ACCENT} />
       <path d="M11.4 8.2l2.8 1.6v3.2l-2.8 1.6-2.8-1.6V9.8z" />
       <circle cx="11.4" cy="11.4" r="1.2" />
+    </>
+  ),
+  // A joint: an arm that turns about a pin.
+  joint: (
+    <>
+      <circle cx="4.5" cy="11.5" r="2.5" />
+      <path d="M6.3 9.7L12.5 3.5" />
+      <path d="M8.5 13.5a6 6 0 0 0 3.6-5M10.6 9.6l1.5-1.3 1.2 1.6" style={ACCENT} />
     </>
   ),
   // Fit parts together: a peg going into the socket of another part.

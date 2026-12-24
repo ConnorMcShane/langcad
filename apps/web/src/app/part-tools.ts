@@ -3,7 +3,7 @@
 // Undo and redo come from the app commands, so the menu, the shortcuts and the toolbar cannot disagree.
 import { appCommands } from '../commands/app-commands';
 import { commandById } from '../commands/commands';
-import { openFeatureDialog, openPlaneDialog, pickKindOf } from '../features/dialogs/dialog-session';
+import { openFeatureDialog, openJointDialog, openPlaneDialog, pickKindOf } from '../features/dialogs/dialog-session';
 import type { DialogKind } from '../modelling/feature-forms';
 import type { CombineOp } from '../modelling/combine-forms';
 import type { IconName } from '../ui/Icon';
@@ -145,6 +145,22 @@ function placeTool(): PartTool {
     help: 'Click a face or a hole on each of two parts, and the first one moves into place on the other.',
     disabled: (s) => s.locked || s.busy,
     run: () => openFeatureDialog({ mode: 'create', kind: 'place' }, pickKindOf('place')),
+  };
+}
+
+/** How one part moves on another: a line of the program, not a step with a shape. */
+function jointTool(): PartTool {
+  return {
+    id: 'joint',
+    label: 'Joint: how a part moves',
+    text: 'Joint',
+    icon: 'joint',
+    group: 'assembly',
+    testId: 'new-joint',
+    keywords: ['hinge', 'slider', 'slide', 'fixed', 'attach', 'revolute', 'prismatic', 'mate', 'motion', 'move', 'turn', 'gears', 'belt', 'drive', 'assembly'],
+    help: 'Let a part turn, slide or move along with another one: click the two parts and the axis, and give it limits.',
+    disabled: (s) => s.locked || s.busy,
+    run: () => openJointDialog(null),
   };
 }
 
@@ -405,6 +421,7 @@ export function partTools(): readonly PartTool[] {
     combineTool(),
     insertTool(),
     placeTool(),
+    jointTool(),
     transformTool('move'),
     transformTool('rotate'),
     transformTool('scale'),

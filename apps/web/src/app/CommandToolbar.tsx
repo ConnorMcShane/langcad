@@ -79,7 +79,10 @@ function PartToolbar({ state }: { state: PartToolState }) {
       for (const el of bar.querySelectorAll<HTMLElement>('[data-tool-id]')) {
         widths.current.set(el.dataset.toolId!, el.offsetWidth);
       }
-      setFit(shownTools(tools, widths.current, bar.clientWidth, RARE_TOOLS).map((t) => t.id).join(' '));
+      const groups = bar.querySelectorAll<HTMLElement>('.command-group');
+      const style = groups[1] && getComputedStyle(groups[1]);
+      const gap = style ? parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + parseFloat(style.borderLeftWidth) : undefined;
+      setFit(shownTools(tools, widths.current, bar.clientWidth, RARE_TOOLS, gap).map((t) => t.id).join(' '));
     };
     const observer = new ResizeObserver(measure);
     observer.observe(bar);

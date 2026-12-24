@@ -42,6 +42,7 @@ let savedFilter: SelectionFilter | null = null;
 /** Opens a dialog. Any dialog that is already open is closed first. */
 export function openFeatureDialog(dialog: FeatureDialogState, pick: PickKind | null): void {
   closePlaneDialog();
+  closeJointDialog();
   if (workspaceStore.getState().featureDialog) closeFeatureDialog();
   const s = workspaceStore.getState();
   if (pick) {
@@ -101,6 +102,7 @@ export function offerListPick(item: ListItem): ListPickResult | null {
 /** Opens the offset-plane dialog. Any feature dialog is closed first; the plane dialog keeps its own preview. */
 export function openPlaneDialog(dialog: PlaneDialogState): void {
   closeFeatureDialog();
+  closeJointDialog();
   workspaceStore.getState().setPlaneDialog(dialog);
 }
 
@@ -110,4 +112,21 @@ export function closePlaneDialog(): void {
   restoreViewOfDialog();
   modelling.discardPreview();
   workspaceStore.getState().setPlaneDialog(null);
+}
+
+/** Opens the joint dialog for a new joint, or for the one with this name. */
+export function openJointDialog(id: string | null): void {
+  closePlaneDialog();
+  closeFeatureDialog();
+  closeJointDialog();
+  workspaceStore.getState().setJointDialog({ id });
+}
+
+/** Closes the joint dialog, if open, and gives the view its bodies, filters and selection back. */
+export function closeJointDialog(): void {
+  if (!workspaceStore.getState().jointDialog) return;
+  restoreViewOfDialog();
+  setDialogPickKind(null);
+  modelling.endInput();
+  workspaceStore.getState().setJointDialog(null);
 }

@@ -25,6 +25,9 @@ export type FeatureDialogState =
 /** The offset-plane dialog: a new plane, or an existing offset plane by its feature id. */
 export type PlaneDialogState = { readonly mode: 'create' } | { readonly mode: 'edit'; readonly featureId: string };
 
+/** The joint dialog: a new joint, or the one with this name in the program. */
+export type JointDialogState = { readonly id: string | null };
+
 /** What a click in the viewport adds to the selection while a dialog waits for picks. */
 export type PickKind = 'edge' | 'face';
 
@@ -84,6 +87,7 @@ export interface WorkspaceState {
   featureDialog: FeatureDialogState | null;
   /** Transient. The offset-plane dialog: a new plane, or the edit of one. Its own dialog, not a feature dialog. */
   planeDialog: PlaneDialogState | null;
+  jointDialog: JointDialogState | null;
   /** Transient. While a dialog waits for picks, the kind of item a viewport click adds. Null otherwise. */
   pickKind: PickKind | null;
   /**
@@ -132,6 +136,7 @@ export interface WorkspaceActions {
   setOriginPlanes(mode: OriginPlanesMode): void;
   setFeatureDialog(dialog: FeatureDialogState | null): void;
   setPlaneDialog(dialog: PlaneDialogState | null): void;
+  setJointDialog(dialog: JointDialogState | null): void;
   setPickKind(kind: PickKind | null): void;
   /** Replaces the selection with the given items, in order. */
   selectItems(items: readonly SelectionItem[]): void;
@@ -187,6 +192,7 @@ export function initialWorkspaceState(): WorkspaceState {
     originPlanes: 'auto',
     featureDialog: null,
     planeDialog: null,
+    jointDialog: null,
     pickKind: null,
     dialogPicks: [],
     edgeChainOn: false,
@@ -270,6 +276,7 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
               : { featureDialog, pickKind: s.pickKind },
           ),
         setPlaneDialog: (planeDialog) => set({ planeDialog }),
+        setJointDialog: (jointDialog) => set({ jointDialog, dialogPicks: [] }),
         setPickKind: (pickKind) => set({ pickKind }),
         selectItems: (items) => set({ selection: [...items] }),
         togglePick: (pick) =>

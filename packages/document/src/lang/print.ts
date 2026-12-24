@@ -95,7 +95,7 @@ class Printer {
     return this.topo(p.face);
   }
 
-  private axis(a: AxisRef | { readonly kind: 'referenceAxis'; readonly featureId: Id }): string {
+  axis(a: AxisRef | { readonly kind: 'referenceAxis'; readonly featureId: Id }): string {
     switch (a.kind) {
       case 'originAxis':
         return a.axis;
@@ -412,6 +412,11 @@ export function rawParam(p: Parameter): string {
 
 export function printFeature(doc: ModelDocument, f: Feature): string {
   return new Printer(doc).feature(f);
+}
+
+/** An axis as a setting says it, such as wheel.side(bore). */
+export function printAxis(doc: ModelDocument, a: AxisRef): string {
+  return new Printer(doc).axis(a);
 }
 
 export function printParam(p: Parameter): string {

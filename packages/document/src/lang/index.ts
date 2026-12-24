@@ -1,7 +1,8 @@
 export { compileProgram, titleOf, type Compiled, type CompileOptions } from './compile';
 export { parseProgram, positionOf, quoteName, type Diag, type Fix, type Program, type SourceSpan, type Statement } from './syntax';
 export { differences, follow, printProgram, reconcile, type Difference } from './reconcile';
-export { printFeature } from './print';
+export { printAxis, printFeature } from './print';
+export { jointLines, printJoint, withJoint, withoutJoint, type JointKind, type JointLine } from './joint-lines';
 export { nameRepeats, type Renamed } from './repeats';
 export type { Joint, JointAxis } from './joints';
 export { withExploded, withoutExploded } from './exploded';

@@ -1,5 +1,5 @@
 import { workspaceStore } from '../state/workspace-store';
-import { closeFeatureDialog, closePlaneDialog } from '../features/dialogs/dialog-session';
+import { closeFeatureDialog, closeJointDialog, closePlaneDialog } from '../features/dialogs/dialog-session';
 import { modelling } from '../modelling/runtime';
 import { sketchMode } from '../sketch-mode';
 import { runViewportCommand } from '../viewport/viewport-registry';
@@ -15,7 +15,7 @@ export const appCommands: readonly CommandDef[] = createCommands({
       void sketchMode.undo();
       return;
     }
-    if (workspaceStore.getState().featureDialog) return workspaceStore.getState().showNotice('Undo is not available while a feature dialog is open. Press OK or Cancel first.');
+    if (workspaceStore.getState().featureDialog ?? workspaceStore.getState().jointDialog) return workspaceStore.getState().showNotice('Undo is not available while a feature dialog is open. Press OK or Cancel first.');
     void modelling.undo().then((ok) => {
       if (!ok) workspaceStore.getState().showNotice('Nothing to undo.');
     });
@@ -25,7 +25,7 @@ export const appCommands: readonly CommandDef[] = createCommands({
       void sketchMode.redo();
       return;
     }
-    if (workspaceStore.getState().featureDialog) return workspaceStore.getState().showNotice('Redo is not available while a feature dialog is open. Press OK or Cancel first.');
+    if (workspaceStore.getState().featureDialog ?? workspaceStore.getState().jointDialog) return workspaceStore.getState().showNotice('Redo is not available while a feature dialog is open. Press OK or Cancel first.');
     void modelling.redo().then((ok) => {
       if (!ok) workspaceStore.getState().showNotice('Nothing to redo.');
     });
@@ -34,6 +34,10 @@ export const appCommands: readonly CommandDef[] = createCommands({
     // Escape cancels whichever dialog is open, wherever the focus is (the plane dialog is closed here, not only from its form).
     if (workspaceStore.getState().planeDialog !== null) {
       closePlaneDialog();
+      return true;
+    }
+    if (workspaceStore.getState().jointDialog !== null) {
+      closeJointDialog();
       return true;
     }
     if (workspaceStore.getState().featureDialog === null) return false;

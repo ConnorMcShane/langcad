@@ -19,6 +19,7 @@ import { useWorkspace, workspaceStore, type SectionSettings } from '../state/wor
 import { Icon, type IconName } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 import { ViewCube } from './ViewCube';
+import { JointDialog } from '../features/dialogs/JointDialog';
 import { FeatureDialog } from '../features/dialogs/FeatureDialog';
 import { bodyCatalog } from './body-catalog';
 import { boundsOf, volumeOf, type DisplayMesh } from './display-mesh';
@@ -111,6 +112,7 @@ export function ViewportPane() {
   const notice = useWorkspace((s) => s.notice);
   const featureDialog = useWorkspace((s) => s.featureDialog);
   const planeDialog = useWorkspace((s) => s.planeDialog);
+  const jointDialog = useWorkspace((s) => s.jointDialog);
   const bodyNames = useStore(bodyCatalog, (s) => s.bodies);
   const hiddenBodies = useStore(workspaceStore, (s) => s.hiddenBodies);
   const hasBodies = Object.keys(bodyNames).length > 0;
@@ -282,6 +284,11 @@ export function ViewportPane() {
           <FeatureDialog />
         </div>
       ) : null}
+      {jointDialog ? (
+        <div className="dialog-box" data-testid="dialog-box">
+          <JointDialog key={jointDialog.id ?? ''} state={jointDialog} />
+        </div>
+      ) : null}
       {planeDialog ? (
         <div className="dialog-box" data-testid="plane-dialog-box">
           <PlaneDialog state={planeDialog} />
@@ -310,7 +317,7 @@ export function ViewportPane() {
             </p>
           </div>
         )}
-        <MotionBar viewport={viewport} shown={partMode && hasBodies && !featureDialog && !planeDialog} bodies={bodyNames} hidden={hiddenBodies} />
+        <MotionBar viewport={viewport} shown={partMode && hasBodies && !featureDialog && !planeDialog && !jointDialog} bodies={bodyNames} hidden={hiddenBodies} />
         <ProjectNotices />
       </div>
 
