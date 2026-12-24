@@ -41,6 +41,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 05:40 | Fixed: saving a model of a thousand steps took more than 30 seconds, and now takes about one. Found by a storage test that had failed since the rebuild of 2026-12-23 and was not noticed. Recovery of a damaged autosave was right; its test looked for the old file format |
 | 2026-12-24 05:30 | Language 1.3 and a better guide for the assistant: the build says where each step lies, which step split a part, where the body is in the numbers of the sketch, and which way an arc must turn; ten recipes to look up (box with lid, clip, bent tube, screw thread, gears and more); face names on the pictures; `expect` lines that check a size or a hole; a name that is set again gets its own name instead of an error |
 | 2026-12-24 04:45 | Whole benchmark run of Qwen4 35B, one try for each task: 69%, 6 of 12 fully right. An earlier run, with language 1.2, had 84%. One try says little: the wall bracket got 100% and 42% within one night, with nearly the same guide. The three misses that cost most were a name used twice, holes on a face that looks down, and ventilation slots the wrong way round. The first two are handled since |
 | 2026-12-24 03:15 | Qwen4 35B with thinking on, wall bracket only: 58%. It used its 15 minutes for two builds. Thinking stays off |
@@ -290,7 +291,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Photo to editable part | planned | R8 | Images already go to the model with the request. Needs a comparison of the picture with the part |
 | Drawing to editable part | planned | R8 | The benchmark has four drawings. Opus reads all of them, Haiku three of four; small local models guess sizes that are on the drawing |
 | Hollowing a loft that is open at both ends | planned | R9 | Known fault: Shell on a square-to-round part with both ends open never finishes. A second loft as a cut works |
-| Train a small model for this language | planned | later | Parked, as you decided: first the language, the guide and the messages |
+| Train a small model for this language | planned | R9 | Parked, as you decided: first the language, the guide and the messages |
 | Asks for missing sizes instead of guessing | planned | R8 | Today it picks a size, makes it a parameter and says so |
 
 ### Printing and quality
