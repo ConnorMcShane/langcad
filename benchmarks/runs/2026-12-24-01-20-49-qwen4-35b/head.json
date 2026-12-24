@@ -1,0 +1,191 @@
+{
+ "schema": 1,
+ "id": "2026-12-24-01-20-49-qwen4-35b",
+ "startedAt": "2026-12-24T01:20:49.474Z",
+ "finishedAt": "2026-12-24T02:08:45.310Z",
+ "note": "The new tasks, with recipes, named faces and clearer reports",
+ "model": {
+  "key": "qwen4-35b",
+  "label": "Qwen4 35B",
+  "provider": "llama.cpp",
+  "resolved": "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "where": "local",
+  "images": true
+ },
+ "config": {
+  "service": "llama.cpp on this computer",
+  "model": "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "context": "16384 tokens",
+  "longest reply": "4096 tokens",
+  "thinking": "off",
+  "temperature": "0, and higher after a repeated mistake",
+  "tools": "the five CAD tools",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "1.0",
+  "language": "1.3",
+  "guide": "29f32f43c502",
+  "app": "0.1.0",
+  "commit": "e936214",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.48774509803921573,
+  "byCategory": {
+   "rough": {
+    "score": 0.48774509803921573,
+    "taken": 5,
+    "total": 5,
+    "passed": 1,
+    "completed": 5
+   }
+  },
+  "open": {
+   "score": 0.35968137254901966,
+   "taken": 4,
+   "total": 4,
+   "passed": 0,
+   "completed": 4
+  },
+  "heldOut": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "all": {
+   "score": 0.48774509803921573,
+   "taken": 5,
+   "total": 5,
+   "passed": 1,
+   "completed": 5
+  },
+  "ms": 2873248,
+  "usage": {
+   "input": 76378,
+   "cached": 0,
+   "output": 13595
+  },
+  "failures": {
+   "outOfTime": 2,
+   "stuck": 1,
+   "valid": 2,
+   "shape": 4,
+   "holes": 2,
+   "falseClaim": 2,
+   "size": 1,
+   "parametric": 1
+  },
+  "errors": {
+   "BAD_COPY": 1,
+   "HOLE_MISSES_BODY": 8,
+   "BAD_PATH": 1,
+   "CUT_MISSES_BODY": 1,
+   "RESERVED_NAME": 1,
+   "KERNEL_FAILED": 2,
+   "CONSTANT_NEEDED": 1
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "rough-1-pipe-bracket",
+   "title": "Bracket for a pipe, from a photo",
+   "category": "rough",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "b2ca0d4a36e0",
+   "status": "partial",
+   "score": 0.47058823529411764,
+   "completed": true,
+   "ms": 900031,
+   "builds": 9,
+   "failures": [
+    "outOfTime",
+    "stuck",
+    "valid",
+    "shape",
+    "holes"
+   ],
+   "picture": "rough-1-pipe-bracket.png"
+  },
+  {
+   "taskId": "rough-2-charger-tray",
+   "title": "Tray for a laptop charger, from a photo",
+   "category": "rough",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "a9f4b420ad50",
+   "status": "partial",
+   "score": 0.625,
+   "completed": true,
+   "ms": 242014,
+   "builds": 2,
+   "failures": [
+    "shape",
+    "falseClaim"
+   ],
+   "picture": "rough-2-charger-tray.png"
+  },
+  {
+   "taskId": "rough-3-sketch-bracket",
+   "title": "Shelf bracket, from a hand sketch",
+   "category": "rough",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "58751f909e8e",
+   "status": "partial",
+   "score": 0.17647058823529413,
+   "completed": true,
+   "ms": 280666,
+   "builds": 3,
+   "failures": [
+    "size",
+    "shape",
+    "holes",
+    "parametric",
+    "falseClaim"
+   ],
+   "picture": "rough-3-sketch-bracket.png"
+  },
+  {
+   "taskId": "rough-4-sketch-hook",
+   "title": "Headphone hook for a desk, from a hand sketch",
+   "category": "rough",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "d69b41715d3a",
+   "status": "partial",
+   "score": 0.16666666666666666,
+   "completed": true,
+   "ms": 900016,
+   "builds": 7,
+   "failures": [
+    "outOfTime",
+    "valid",
+    "shape"
+   ],
+   "picture": "rough-4-sketch-hook.png"
+  },
+  {
+   "taskId": "rough-h-pen-block",
+   "title": "Pen block, from a hand sketch",
+   "category": "rough",
+   "level": 1,
+   "heldOut": true,
+   "taskHash": "88e9c691abf0",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 550521,
+   "builds": 5,
+   "failures": [],
+   "picture": "rough-h-pen-block.png"
+  }
+ ]
+}
