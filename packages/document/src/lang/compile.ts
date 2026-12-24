@@ -63,6 +63,7 @@ interface StepBase {
 
 /** The number without a unit in a sum such as `depth / 2 + 45`: it is nearly always what is wrong. */
 function unitHint(text: string): string {
+  if (/\b(a?tan|a?sin|a?cos)\(/.test(text) && /[+-]/.test(text)) return 'An angle has a unit, and what sin, cos and tan give has none. angle / 1 rad is the plain number: tan(a) - a / 1 rad.';
   const bare = /(?:^|[+-])\s*(\d+(?:\.\d+)?)\s*(?=$|[+)-])/.exec(text)?.[1];
   return `${bare === undefined ? 'Give every number that is added to a length its unit, such as 3 mm.' : `Write ${bare} mm in place of ${bare}.`} A param has its unit already.`;
 }
@@ -795,8 +796,23 @@ export class Compiler {
     return true;
   }
 
+  private freeName(id: string): string {
+    let k = 2;
+    while (this.features.some((f) => f.id === `${id}_${k}`) || this.broken.has(`${id}_${k}`) || this.selections.has(`${id}_${k}`)) k++;
+    return `${id}_${k}`;
+  }
+
+  /** Moving or turning a shape that was joined takes the whole body along, which is hardly ever what was meant. */
+  private movesAll(op: string, v: Value): void {
+    if (v.t !== 'ref') return;
+    const f = this.features.find((x) => x.id === v.path[0]!.name);
+    if (!f || !('operation' in f) || f.operation === 'newBody') return;
+    const body = this.bodies.get(f.id);
+    this.warn('MOVES_WHOLE_BODY', `'${f.id}' is part of '${body}', so this ${op} takes the whole of '${body}' along`, v.span, `To place only this shape, leave out the ${op}, and draw its sketch where the shape belongs, such as end = plane(YZ, offset: 64 mm) and sketch(on: end).`);
+  }
+
   private nameIsFree(id: string, span: SourceSpan): void {
-    if (this.features.some((f) => f.id === id) || this.broken.has(id) || this.selections.has(id)) this.fail('DUPLICATE_NAME', `'${id}' is already the name of a step above`, span, 'If this is a new version of that step, remove the old one: put its text in find, and the new text in replace. Otherwise give this one another name.');
+    if (this.features.some((f) => f.id === id) || this.broken.has(id) || this.selections.has(id)) this.fail('DUPLICATE_NAME', `'${id}' is already the name of a step above`, span, `Every step has its own name: write ${this.freeName(id)} = ... here. A step that changes a body, such as a cut, a pattern or a move, does not rename it: the body is still '${this.bodies.get(id) ?? id}' for the steps below. If this is a new version of the step above, remove the old one.`);
     if (ORIGINS.includes(id) || ['X', 'Y', 'Z', 'true', 'false'].includes(id)) this.fail('RESERVED_NAME', `'${id}' already has a meaning`, span);
   }
 
@@ -1128,9 +1144,11 @@ export class Compiler {
         const by = b.need('by');
         if (by.t !== 'tuple' || by.items.length !== 3) this.fail('EXPECTED_VECTOR', 'by is how far along x, y and z: (0, 0, 10 mm)', by.span);
         const [x, y, z] = by.items.map((i) => this.scalar(i, 'length'));
+        if (!b.flag('copy')) this.movesAll('move', b.need('body'));
         return { ...base, kind: 'move', target: this.body(b.need('body')), offset: { x: x!, y: y!, z: z! }, copy: b.flag('copy') };
       }
       case 'rotate':
+        if (!b.flag('copy')) this.movesAll('rotate', b.need('body'));
         return { ...base, kind: 'rotate', target: this.body(b.need('body')), axis: this.axis(b.need('about')), angle: this.scalar(b.need('angle'), 'angle'), copy: b.flag('copy') };
       case 'scale':
         return { ...base, kind: 'scale', target: this.body(b.need('body')), factor: this.scalar(b.need('factor'), 'number'), copy: b.flag('copy') };

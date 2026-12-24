@@ -184,21 +184,34 @@ inside = thread(cap_hole, size: "M20", pitch: 2.5 mm, type: internal, clearance:
   {
     name: 'gear-wheel',
     shows: 'A spur gear with involute teeth: a disc up to the root of the teeth, one tooth, and a circular_pattern.',
-    program: `model("Gear, module 3, 14 teeth")
-# With m the module and N the teeth: pitch radius rp = m * N / 2, tip rp + m, root rp - 1.25 * m, base rb = rp * cos(20 deg).
-# At a radius r a tooth is 2 * h wide, as an angle from the middle of the gear, in radians:
-#   h = PI / (2 * N) - play / (2 * rp) + inv(20 deg) - inv(acos(rb / r)), with inv(a) = tan(a) - a; below rb use rb for r.
-#   The points of the tooth are (r * cos(h), -r * sin(h)) going out, and (r * cos(h), r * sin(h)) coming back.
-# Two gears run when they have the same module and stand rp1 + rp2 apart. One points a tooth at the other, which has a gap there:
-# work out the points of its tooth turned by half a pitch, 180 deg / N.
+    program: `model("Gear")
+# The program works out the teeth: change module_size, teeth, thick, play and the bore, and keep the lines for the shape of a tooth.
+param module_size = 3 mm
 param teeth = 14
 param thick = 10 mm
-disc_sketch = sketch(on: XY) { root = circle(center: (0, 0), diameter: 34.5 mm) }
+param play = 0.2 mm
+param first = 0 deg
+param rp = module_size * teeth / 2
+param tip = rp + module_size
+param root = rp - 1.25 * module_size
+param base = max(rp * cos(20 deg), root)
+param r2 = base + (tip - base) * 0.3
+param r3 = base + (tip - base) * 0.65
+# Half the width of a tooth, as an angle seen from the middle of the gear, at the radii base, r2, r3 and tip.
+param half = 90 deg / teeth - play / (2 * rp) * 1 rad + tan(20 deg) * 1 rad - 20 deg
+param h1 = half - tan(acos(rp * cos(20 deg) / base)) * 1 rad + acos(rp * cos(20 deg) / base)
+param h2 = half - tan(acos(rp * cos(20 deg) / r2)) * 1 rad + acos(rp * cos(20 deg) / r2)
+param h3 = half - tan(acos(rp * cos(20 deg) / r3)) * 1 rad + acos(rp * cos(20 deg) / r3)
+param h4 = half - tan(acos(rp * cos(20 deg) / tip)) * 1 rad + acos(rp * cos(20 deg) / tip)
+param foot = root - 0.5 mm
+disc_sketch = sketch(on: XY) { root_circle = circle(center: (0, 0), diameter: 2 * root) }
 gear = extrude(disc_sketch, distance: thick)
-tooth_sketch = sketch(on: XY) { flank = path((16.821, -2.089), (19.583, -2.432), (20.450, -2.367), (21.554, -2.078), (22.662, -1.622), (23.984, -0.883), (23.984, 0.883), (22.662, 1.622), (21.554, 2.078), (20.450, 2.367), (19.583, 2.432), (16.821, 2.089)) }
+tooth_sketch = sketch(on: XY) { flank = path((foot * cos(first - h1), foot * sin(first - h1)), (base * cos(first - h1), base * sin(first - h1)), (r2 * cos(first - h2), r2 * sin(first - h2)), (r3 * cos(first - h3), r3 * sin(first - h3)), (tip * cos(first - h4), tip * sin(first - h4)), (tip * cos(first + h4), tip * sin(first + h4)), (r3 * cos(first + h3), r3 * sin(first + h3)), (r2 * cos(first + h2), r2 * sin(first + h2)), (base * cos(first + h1), base * sin(first + h1)), (foot * cos(first + h1), foot * sin(first + h1))) }
 tooth = extrude(tooth_sketch, distance: thick, join: gear)
 all_teeth = circular_pattern(tooth, about: Z, count: teeth)
 bore_sketch = sketch(on: XY) { bore = circle(center: (0, 0), diameter: 8 mm) }
-bore = extrude(bore_sketch, distance: thick, cut: gear)`,
+bore = extrude(bore_sketch, distance: thick, cut: gear)
+# A second gear that runs with this one: the same lines with other names, such as rp_b and gear_b, and the same module_size.
+# Give it a gap where this gear has a tooth: first_b = 180 deg - 180 deg / teeth_b. Then place it: moved = move(gear_b, by: (rp + rp_b, 0, 0)).`,
   },
 ];

@@ -513,6 +513,8 @@ export class SketchBuilder {
     let c = 0;
     const p0 = this.pointId(first, `${name}_p${++n}`);
     let from = p0;
+    /** The way the path was going at the end of the last side. */
+    let going: { x: number; y: number } | undefined;
     const curves: Id[] = [];
     const next = (): string => `${name}_${curves.length + 1}`;
     const start = this.at.get(p0)!;
@@ -531,6 +533,7 @@ export class SketchBuilder {
         const [P, Q] = [this.at.get(from)!, this.at.get(to)!];
         if (to === from || Math.hypot(P.x - Q.x, P.y - Q.y) < 1e-6) this.c.fail('ZERO_LENGTH', 'two points of the path in a row are the same', item.span, 'Remove one of them. A path closes itself.');
         curves.push(this.line(next(), from, to, construction));
+        going = { x: Q.x - P.x, y: Q.y - P.y };
         from = to;
         return;
       }
@@ -552,6 +555,13 @@ export class SketchBuilder {
         const r1 = Math.hypot(A.x - C.x, A.y - C.y);
         const r2 = Math.hypot(B.x - C.x, B.y - C.y);
         if (Math.abs(r1 - r2) > 1e-6) this.c.fail('BAD_ARC', `the center is ${fmt(Number(r1.toFixed(4)))} mm from the start of the arc and ${fmt(Number(r2.toFixed(4)))} mm from its end; the two must be equal`, item.span, arcAdvice(A, B, C));
+        const along = (p: { x: number; y: number }): { x: number; y: number } => (ccw ? { x: C.y - p.y, y: p.x - C.x } : { x: p.y - C.y, y: C.x - p.x });
+        const out = along(A);
+        if (going && going.x * out.x + going.y * out.y < -0.999 * Math.hypot(going.x, going.y) * Math.hypot(out.x, out.y)) {
+          const other = ccw ? 'cw' : 'ccw';
+          this.c.warn('ARC_TURNS_BACK', `this arc starts back along the side before it, so the path '${name}' runs over itself`, item.span, `Write turn: ${other} here: the path then goes on smoothly.`);
+        }
+        going = along(B);
       } else {
         const [tx, ty] = this.spot(through!);
         const d = 2 * (A.x * (ty.num - B.y) + tx.num * (B.y - A.y) + B.x * (A.y - ty.num));
@@ -565,6 +575,7 @@ export class SketchBuilder {
         const id = next();
         curves.push(this.arc(id, cid, ccw ? from : to, ccw ? to : from, construction));
         this.add({ kind: 'pointOnCurve', point: { entity: t, point: 'self' }, curve: id });
+        going = undefined;
         from = to;
         return;
       }
