@@ -560,3 +560,18 @@ screw = hole(spot, diameter: 4 mm, through: true)
     expect(await said(22)).toBe('');
   });
 });
+
+describe('a cut beside the body', () => {
+  const PLATE = (y: number) => `model("Plate")
+base = sketch(on: XY) { outline = rect(center: (0, 25), size: (80, 50)) }
+plate = extrude(base, distance: 5 mm)
+spots = sketch(on: plate.bottom) { a = circle(center: (0, ${y}), diameter: 6) }
+holes = extrude(spots, through: true, cut: plate)
+`;
+  it('hears where the body is in the numbers of the sketch, and that y runs the other way on a face that looks down', async () => {
+    const said = async (y: number) => (await buildProgram(engine, PLATE(y))).report.diagnostics.map((d) => d.message).join(' ');
+    expect(await said(30)).toContain('the shape is at y 27 to 33 and the body at y -50 to 0, so y runs the other way here');
+    expect(await said(-30)).toBe('');
+    expect(await said(-70)).toContain('the shape is at y -73 to -67 and the body at y -50 to 0.');
+  });
+});

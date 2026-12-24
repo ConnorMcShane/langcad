@@ -489,7 +489,7 @@ export class SketchBuilder {
         const [axis, size, gap] = tightX ? ['x', w, dx.num] : ['y', h, dy.num];
         const other = tightX ? h : w;
         const turned = other < gap && (tightX ? ny : nx) === 1;
-        this.c.warn('COPIES_OVERLAP', `the copies in '${name}' run into each other: each is ${fmt(size as number)} mm long along ${axis}, and the next one is only ${fmt(gap as number)} mm further`, spacing.span, turned ? `To put them side by side the other way, write ${tightX ? `count: (1, ${nx}), spacing: (0, ${fmt(gap as number)} mm)` : `count: (${ny}, 1), spacing: (${fmt(gap as number)} mm, 0)`}.` : `Make the spacing along ${axis} more than ${fmt(size as number)} mm, or the shape smaller.`);
+        this.c.warn('COPIES_OVERLAP', `the copies in '${name}' run into each other: each is ${fmt(size as number)} mm long along ${axis}, and the next one is only ${fmt(gap as number)} mm further`, spacing.span, turned ? `Leave the copy as it is, and change only the row: write ${tightX ? `count: (1, ${nx}), spacing: (0, ${fmt(gap as number)} mm)` : `count: (${ny}, 1), spacing: (${fmt(gap as number)} mm, 0)`}.` : `Make the spacing along ${axis} more than ${fmt(size as number)} mm, or the shape smaller.`);
       }
       const times = (d: Len, k: number): Len => (k === 0 ? lit(0) : isLiteral(d) ? lit(d.num * k) : { text: `${paren(d)} * ${k < 0 ? `(${fmt(k)})` : fmt(k)}`, num: d.num * k });
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) spots.push([plus(cx, times(dx, i - (nx - 1) / 2)), plus(cy, times(dy, j - (ny - 1) / 2))]);

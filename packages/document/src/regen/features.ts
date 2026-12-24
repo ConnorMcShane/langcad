@@ -38,7 +38,7 @@ import type {
   ReferencePlaneFeature,
   ReferencePlaneSpec,
 } from '../schema/types';
-import { ORIGIN_FRAMES, offsetFrame } from './frames';
+import { ORIGIN_FRAMES, offsetFrame, yDirOf } from './frames';
 import { evalHole } from './holes';
 import { contactOf, touches } from './touches';
 import { evalPattern } from './patterns';
@@ -1087,7 +1087,27 @@ export interface CreationFeature {
   readonly target?: Id;
 }
 
-export async function applyCreation(f: CreationFeature, created: Solid, ctx: EvalContext): Promise<FeatureOutput> {
+/**
+ * For a cut beside the body: the same two places in the numbers of its sketch, where the correction has to be written.
+ * On a face that looks down or back, y of the sketch runs against the model, and the model numbers alone do not show it.
+ */
+function besideInSketch(shape: Bounds, body: Bounds, frame: PlaneFrame): string {
+  const along = (b: Bounds, d: V3): [number, number] => {
+    const at = (up: boolean): number => [0, 1, 2].reduce((sum, k) => sum + ((d[k]! > 0 === up ? b.max[k]! : b.min[k]!) - frame.origin[k]!) * d[k]!, 0);
+    return [at(false), at(true)];
+  };
+  const text = (r: readonly [number, number]): string => r.map((v) => String(Number(v.toFixed(2)) + 0)).join(' to ');
+  const apart = (p: readonly [number, number], q: readonly [number, number]): boolean => Math.min(p[1], q[1]) - Math.max(p[0], q[0]) <= 1e-6;
+  const out = ([['x', frame.xDir], ['y', yDirOf(frame)]] as const).flatMap(([name, dir]) => {
+    const [mine, all] = [along(shape, dir), along(body, dir)];
+    if (!apart(mine, all)) return [];
+    const back = apart([-mine[1], -mine[0]], all) ? '' : `, so ${name} runs the other way here: put a minus before it`;
+    return [` In the numbers of its sketch, the shape is at ${name} ${text(mine)} and the body at ${name} ${text(all)}${back}.`];
+  });
+  return out.join('');
+}
+
+export async function applyCreation(f: CreationFeature, created: Solid, ctx: EvalContext, frame?: PlaneFrame): Promise<FeatureOutput> {
   if (f.operation === 'newBody') {
     return outputOf([{ bodyId: f.id, token: created.token, sessionId: ctx.sessionId, tracked: created.tracked, bounds: created.bounds, solids: created.solids, volume: created.volume }]);
   }
@@ -1105,7 +1125,7 @@ export async function applyCreation(f: CreationFeature, created: Solid, ctx: Eva
     if ([0, 1, 2].every((k) => Math.min(a.max[k]!, b.max[k]!) - Math.max(a.min[k]!, b.min[k]!) > 1e-6)) {
       throw fail('CUT_MISSES_BODY', `The cut "${label}" removes nothing: the body has no material there. Its shape is at ${boxText(a)}. If the hole or gap is there already, as it is when the outline was drawn with it, this step is not needed: remove it. Otherwise move the sketch.`);
     }
-    throw fail('CUT_MISSES_BODY', `The cut "${label}" removes nothing: its shape is at ${boxText(created.bounds)}, and the body is at ${boxText(target.bounds)}. Move the sketch, or make the cut go the other way.`);
+    throw fail('CUT_MISSES_BODY', `The cut "${label}" removes nothing: its shape is at ${boxText(created.bounds)}, and the body is at ${boxText(target.bounds)}.${(frame && besideInSketch(created.bounds, target.bounds, frame)) || ' Move the sketch, or make the cut go the other way.'}`);
   }
   return outputOf([{ bodyId: target.bodyId, token: combined.token, sessionId: ctx.sessionId, tracked: combined.tracked, bounds: combined.bounds, solids: combined.solids, volume: combined.volume }]);
 }
@@ -1209,7 +1229,7 @@ export async function evalExtrude(f: ExtrudeFeature, ctx: EvalContext): Promise<
     from: range.from,
     to: range.to,
   }));
-  return { state: { state: 'ok' }, out: await applyCreation(f, created, ctx) };
+  return { state: { state: 'ok' }, out: await applyCreation(f, created, ctx, sel.frame) };
 }
 
 export async function evalRevolve(f: RevolveFeature, ctx: EvalContext): Promise<Outcome> {
