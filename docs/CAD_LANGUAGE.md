@@ -51,16 +51,16 @@ A round part (a wheel, a pulley, a knob, a bush, a stepped shaft) is one half ou
 
 ## Several parts, and parts that move
 
-Every extrude without `join` or `cut` is a part of its own. Draw each part in the place it has when everything is put together, and leave 0.2 to 0.4 mm of play between parts that move or are pushed into each other. Then say how they move, below the steps:
+Every extrude without `join` or `cut` is a part of its own. Draw each part in its assembled place, and leave 0.2 to 0.4 mm of play between parts that move or fit into each other. Then say how they move:
 
 ```
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
 drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)
-drive = gears(pinion, wheel)          # both drawn with gear(...) in their sketch
+drive = gears(pinion, wheel)   # both drawn with gear(...)
 knob_fit = attach(knob, to: shaft)
 ```
 
-A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: the pin, the bore and the rail are steps of their own. Do not turn the parts for printing. The build moves every joint through its range and says which parts run into each other. Fix those as you fix errors.
+A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: the pin, the bore and the rail are steps of their own. Do not turn the parts for printing. The build moves every joint through its range and says which parts run into each other. Fix those too.
 
 ## Screws, nuts and bearings
 

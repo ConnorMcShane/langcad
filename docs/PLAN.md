@@ -37,7 +37,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | R10 | A clean base | A good README, one guide for every model, tidy code and documents, and a faster way of working | planned | 2026-12-27 | 2026-12-29 |
 | R11 | Assemblies | Several parts in one model, placed by how they fit together, with standard screws, nuts and bearings and a parts list | building | 2026-12-29 | 2027-01-04 |
 | R12 | Moving parts | Hinges, sliders and gears that move together, by dragging or with a slider, with a check that nothing collides | building | 2027-01-04 | 2027-01-09 |
-| R13 | Exploded views and assembly guides | Drawings with sizes, an exploded view with numbers and a parts list, and a step-by-step guide to print or save as PDF | planned | 2027-01-09 | 2027-01-15 |
+| R13 | Exploded views and assembly guides | Drawings with sizes, an exploded view with numbers and a parts list, and a step-by-step guide to print or save as PDF | building | 2027-01-09 | 2027-01-15 |
 | R14 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | planned | 2027-01-15 | 2027-01-19 |
 | R9 | Hardening | Speed, large models, full tests, licences, known faults | planned | 2027-01-19 | 2027-01-23 |
 
@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 13:10 | Screws, nuts, washers and bearings by their size name, a parts list, and an exploded view that you pull apart with a slider. The order of assembly is worked out from the shapes, which is the base for the assembly guide. Haiku on the 21 tasks with the new language: 98%, 18 of 21 (was 99%, 18 of 21). Asked for the phone holder again, it bolted the clamp and the tilt together by itself |
 | 2026-12-24 12:34 | Everyday requests asked of Haiku: a phone holder for a bike, a hinged box and a hand-cranked gearbox. All built on the first version; the collision check found a mistake in each, and one more version cleared it (1 to 3 minutes each). The first phone holder had nothing in front of the phone, so the guide now asks what holds a thing in each direction, and says that a known weakness is to be fixed, not reported. New: a plane written inside a sketch is put right by itself, and attached parts that do not touch are reported. Still weak: no screws or nuts, and a clamp that only slides on from the end of the bar |
 | 2026-12-24 12:17 | Moving parts, language 1.5: `hinge`, `slider`, `gears` and `attach`, real gear teeth with `gear(...)`, a check at each build of what runs into what, and sliders with a play button in the 3D view. The phone holder for a bike, asked of Qwen in the app: 16 minutes, ten versions, none without errors, so nothing was made. The app stopped it, as it should |
 | 2026-12-24 12:10 | A README with a picture. The early experiments and the notes from before the rebuild are out of the main tree; the git tag `research-experiments` keeps them |
@@ -325,8 +326,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Several parts in one model, one part used many times | planned | R11 | Today a model can hold separate bodies, but no named parts with copies that stay the same |
 | Place parts by how they fit | planned | R11 | Such as "this shaft in that hole" and "this face on that face", in place of coordinates. Easier for people and for AI models |
 | Fits and play | planned | R11 | Loose, sliding or tight as a word, with the right gap for 3D printing |
-| Standard parts | planned | R11 | Screws, nuts, washers, bearings and motors by their size name |
-| Parts list | planned | R11 | Names, numbers and what to print or buy |
+| Standard parts | live | R11 | `screw("M5", length: 20 mm, ...)`, `nut`, `washer` and `bearing`, with ISO sizes from M2 to M12 and ten bearings (ADR-023). The build says which hole a screw needs. Motors come later |
+| Parts list | live | R11 | What to make and what to buy, counted. The Parts button at the foot of the 3D view, and in every build report |
 | Check that parts do not overlap | live | R11 | Measured by code. The assistant hears which two parts collide and where |
 | Joints: hinge, slider, attach | live | R12 | With limits, such as 0 to 110 degrees |
 | Gears that drive each other | live | R12 | `gear(teeth, module)` draws real teeth, and the second gear takes its place from the first. Turning one turns the rest |
@@ -341,7 +342,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 |---|---|---|---|
 | Line drawings from any side | planned | R13 | The geometry engine can already work out visible and hidden edges |
 | Sizes on a drawing | planned | R13 | Taken from the params and measured holes |
-| Exploded view | planned | R13 | Parts move apart along the way they are put together. Worked out from the joints, and you can change it |
+| Exploded view | live | R13 | The Take apart slider at the foot of the 3D view. The way out and the order come from the shapes alone. A part that has no way in is reported. Changing it by hand comes later |
 | Numbers and parts list on the drawing | planned | R13 | |
 | Step-by-step assembly guide | planned | R13 | One picture for each step with the new parts marked, the screws needed and a short text. Order worked out by code, words by the assistant |
 | Save as PDF and SVG | planned | R13 | |
