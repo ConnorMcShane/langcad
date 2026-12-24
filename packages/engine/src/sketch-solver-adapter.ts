@@ -11,6 +11,7 @@
 
 import type { SketchSolver, SolveOptions, SolveRequest, SolveResult } from '@cad/document';
 import { isSolverFailure, type DragBeginResult, type DragFrame, type DragHandle, type DragMoveResult, type SolverClient } from '@cad/solver';
+import { solvePinned } from './pinned-sketch';
 import { fromSolverResult, toSolverSketch } from './sketch-solver-mapping';
 
 /**
@@ -87,6 +88,11 @@ export class SketchSolverAdapter implements SketchSolver {
   }
 
   async solve(request: SolveRequest, options: SolveOptions = {}): Promise<SolveResult> {
+    const stated = solvePinned(request);
+    if (stated) {
+      this.#count('solves', 0);
+      return stated;
+    }
     // A sketch the solver cannot express is refused here, by name, before anything is sent.
     const sketch = toSolverSketch(request);
     const changed = options.changed && options.changed.length > 0 ? [...options.changed] : undefined;

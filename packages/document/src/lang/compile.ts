@@ -15,7 +15,7 @@ import { kindProblems } from '../schema/kinds';
 import type { AxisRef, BodyRecord, Configuration, ExtrudeDirection, ExtrudeExtent, Feature, Id, ModelDocument, OriginPlane, Parameter, PlaneRef, ProfileRef, ScalarInput, SketchFeature, SketchImportSource, SweepPath, TopoRef, TopoSelect, TopoType } from '../schema/types';
 import { COMMON_ARGS, OP_BY_NAME, OPS, OTHER_NAMES, SAME_STEP, closest, editDistance, type ArgSpec, type OpSpec } from './catalog';
 import type { DetectedRegion } from '../sketch/profiles';
-import { SketchBuilder, fmt, materialRegions, regionsOf } from './sketch';
+import { SketchBuilder, fmt, materialRegions, regionsOf, type GearShape } from './sketch';
 import { parseProgram, type Diag, type Fix, type Program, type SourceSpan, type Statement, type Value, quoteName } from './syntax';
 
 /** A length as the document stores it, and its value now (mm). */
@@ -152,6 +152,21 @@ export class Compiler {
   /** A finding that does not stop the build. */
   warn(code: string, message: string, span: SourceSpan, hint?: string): void {
     this.diags.push({ severity: 'warning', code, message, span, ...(hint ? { hint } : {}) });
+  }
+
+  sketchData(id: string): SketchBuilder['data'] | undefined {
+    return this.sketches.get(id);
+  }
+
+  /** The gear drawn in a sketch, or in the sketch of a step, when there is only one: `meets: pinion` where pinion is the extrude. */
+  onlyGear(name: string): GearShape | undefined {
+    const step = this.features.find((f) => f.id === name);
+    const all = [...(this.sketches.get(step?.kind === 'extrude' ? step.profiles[0]?.sketchId ?? name : name)?.gears.values() ?? [])];
+    return all.length === 1 ? all[0] : undefined;
+  }
+
+  gearNames(): string[] {
+    return [...this.sketches.values()].flatMap((s) => [...s.gears.keys()].map((g) => `${s.id}.${g}`));
   }
 
   /** The program's own words for a value. */
@@ -985,7 +1000,7 @@ export class Compiler {
     const problems = kindProblems(f);
     if (problems.length > 0) this.fail('BAD_RAW', problems.join(' '), data.span);
     this.features.push(f);
-    if (f.kind === 'sketch') this.sketches.set(f.id, { id: f.id, entities: [...f.entities], extra: [...(f.extraEntities ?? [])], constraints: [...f.constraints], groups: new Map(), guesses: new Map(), onFace: f.plane.kind === 'face' });
+    if (f.kind === 'sketch') this.sketches.set(f.id, { id: f.id, entities: [...f.entities], extra: [...(f.extraEntities ?? [])], constraints: [...f.constraints], groups: new Map(), guesses: new Map(), onFace: f.plane.kind === 'face', gears: new Map() });
     const body = createsBody(f) ? f.id : writesBody(f);
     if (body !== undefined) this.bodies.set(f.id, body);
   }

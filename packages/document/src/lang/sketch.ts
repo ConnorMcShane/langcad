@@ -24,6 +24,18 @@ export interface SketchData {
   /** Points and circles placed only by constraints, with where their guess stands in the text. Everything else follows from stated sizes. */
   readonly guesses: Map<Id, SourceSpan>;
   onFace: boolean;
+  /** The gears drawn here, for the ones that run with them. */
+  readonly gears: Map<string, GearShape>;
+}
+
+/** What a second gear, or a joint, has to know about a gear. Angles in radians. */
+export interface GearShape {
+  readonly center: Spot;
+  readonly teeth: number;
+  readonly module: Len;
+  readonly pressure: number;
+  /** Where the first tooth points. */
+  readonly start: number;
 }
 
 const SHAPES = OPS.filter((o) => o.group === 'shape').map((o) => o.name);
@@ -67,7 +79,7 @@ function polar(r: Len, f: 'cos' | 'sin', angle: { text: string; num: number; con
   return { text: `${paren(r)} * ${f}(${angle.text})`, num: r.num * k };
 }
 
-type Spot = readonly [Len, Len];
+export type Spot = readonly [Len, Len];
 
 interface Side {
   readonly a: { readonly x: number; readonly y: number };
@@ -120,7 +132,7 @@ export class SketchBuilder {
     id: Id,
     onFace: boolean,
   ) {
-    this.data = { id, entities: [], extra: [], constraints: [], groups: new Map(), guesses: new Map(), onFace };
+    this.data = { id, entities: [], extra: [], constraints: [], groups: new Map(), guesses: new Map(), onFace, gears: new Map() };
   }
 
   build(block: readonly Statement[]): void {
@@ -343,6 +355,9 @@ export class SketchBuilder {
         ]);
         return;
       }
+      case 'gear':
+        this.gear(name, b);
+        return;
       case 'polygon': {
         const [cx, cy] = middle();
         const n = this.c.count(b.need('sides'), 3, 200);
@@ -456,6 +471,93 @@ export class SketchBuilder {
       out.push(this.arc(`${name}_corner${i + 1}`, c[i]!, p[2 * i + 1]!, p[(2 * i + 2) % 8]!, construction));
     }
     this.group(name, out);
+  }
+
+  private gear(name: string, b: Bound): void {
+    const teeth = this.c.count(b.need('teeth'), 6, 300);
+    const [meets, center, toward] = [b.get('meets'), b.get('center'), b.get('toward')];
+    if (!meets === !center) this.c.fail('MISSING_SETTING', 'a gear needs center, or meets with the gear it runs with (one of them)', b.span);
+    if (toward && !meets) this.c.fail('MISSING_SETTING', 'toward belongs to meets', toward.span);
+    const given = b.get('module');
+    const other = meets ? this.gearNamed(meets) : undefined;
+    if (!given && !other) this.c.fail('MISSING_SETTING', 'gear needs module (length): the size of the teeth', b.span, 'Such as module: 2 mm. A gear measures module * teeth across.');
+    const m = given ? this.c.positive(given, 'the module') : other!.module;
+    if (other && Math.abs(m.num - other.module.num) > 1e-9) this.c.fail('BAD_SIZE', `these gears cannot run together: their modules are ${fmt(m.num)} mm and ${fmt(other.module.num)} mm`, given!.span, 'Leave module out here: it is taken from the other gear.');
+    const slope = b.get('pressure');
+    const pressure = slope ? this.c.angle(slope).num : (other?.pressure ?? (20 * Math.PI) / 180);
+    if (other && Math.abs(pressure - other.pressure) > 1e-9) this.c.fail('BAD_SIZE', 'these gears cannot run together: the slope of their teeth differs', slope!.span);
+    const times = (k: number): Len => (isLiteral(m) ? lit(m.num * k) : { text: `${paren(m)} * ${fmt(k)}`, num: m.num * k });
+    const gap = b.get('play');
+    const play = gap ? this.c.length(gap) : lit(0.2);
+    if (play.num < 0 || play.num > m.num / 2) this.c.fail('BAD_SIZE', `the play must be between 0 and ${fmt(m.num / 2)} mm, half the module`, gap?.span ?? b.span, 'Such as play: 0.2 mm.');
+
+    const turn = 2 * Math.PI;
+    let at: Spot;
+    let start: number;
+    if (other) {
+      const way = toward ? this.c.angle(toward).num : 0;
+      const far = times((teeth + other.teeth) / 2);
+      const angle = { text: `${fmt((way * 180) / Math.PI)} deg`, num: way, constant: true };
+      at = [plus(other.center[0], polar(far, 'cos', angle)), plus(other.center[1], polar(far, 'sin', angle))];
+      // A gap of this gear faces a tooth of the other.
+      start = way + Math.PI - (turn / teeth) * (0.5 - ((way - other.start) * other.teeth) / turn);
+    } else {
+      at = this.spot(center!);
+      const s = b.get('start');
+      start = s ? this.c.angle(s).num : 0;
+    }
+    start = Math.atan2(Math.sin(start), Math.cos(start));
+
+    // Radii in modules. The flank is the involute of the base circle; below that circle it goes straight to the foot.
+    const pitch = teeth / 2;
+    const base = pitch * Math.cos(pressure);
+    const foot = pitch - 1.25;
+    const tip = pitch + 1;
+    const low = Math.max(base, foot);
+    const inv = (r: number): number => {
+      const c = Math.acos(Math.min(1, base / r));
+      return Math.tan(c) - c;
+    };
+    /** Half the width of a tooth at a radius, as an angle, before the play. */
+    const width = (r: number): number => Math.PI / (2 * teeth) + inv(pitch) - inv(r);
+    const thinner = play.num / (2 * m.num * teeth);
+    if (width(tip) - thinner <= 0) this.c.fail('BAD_SIZE', `${teeth} teeth are too few: they would end in a point`, b.need('teeth').span, 'Use more teeth, or a smaller pressure angle.');
+    const plain = isLiteral(play) && isLiteral(m);
+    const flank = [0, 0.3, 0.65, 1].map((k) => low + (tip - low) * k);
+    const place = (r: number, middle: number, side: 1 | -1): Spot => {
+      const free = middle + side * width(Math.max(r, low));
+      const num = free - side * thinner;
+      const text = plain ? `${fmt((num * 180) / Math.PI)} deg` : `${fmt((free * 180) / Math.PI)} deg ${side === 1 ? '-' : '+'} ${paren(play)} / ${paren(times(2 * teeth))} * 1 rad`;
+      const angle = { text, num, constant: plain };
+      return [plus(at[0], polar(times(r), 'cos', angle)), plus(at[1], polar(times(r), 'sin', angle))];
+    };
+    const middle = this.pinned(`${name}_c`, at);
+    let n = 0;
+    const point = (s: Spot): Id => this.pinned(`${name}_p${++n}`, s);
+    const curves: Id[] = [];
+    const next = (): string => `${name}_${curves.length + 1}`;
+    const around = Array.from({ length: teeth }, (_, i) => {
+      const t = start + (turn * i) / teeth;
+      const radii = low > foot + 1e-9 ? [foot, ...flank] : flank;
+      return { up: radii.map((r) => point(place(r, t, -1))), down: [...radii].reverse().map((r) => point(place(r, t, 1))) };
+    });
+    around.forEach(({ up, down }, i) => {
+      const side = (p: readonly Id[]): void => p.slice(1).forEach((q, k) => curves.push(this.line(next(), p[k]!, q, false)));
+      side(up);
+      curves.push(this.arc(next(), middle, up.at(-1)!, down[0]!, false));
+      side(down);
+      curves.push(this.arc(next(), middle, down.at(-1)!, around[(i + 1) % teeth]!.up[0]!, false));
+    });
+    this.group(name, curves);
+    this.data.gears.set(name, { center: at, teeth, module: m, pressure, start });
+  }
+
+  /** A gear of this sketch, or of an earlier one: gear or sketch.gear. */
+  private gearNamed(v: Value): GearShape {
+    const path = v.t === 'ref' ? v.path.map((p) => p.name) : [];
+    const from = path.length === 2 ? this.c.sketchData(path[0]!) : path.length === 1 ? this.data : undefined;
+    const found = from?.gears.get(path.at(-1)!) ?? (path.length === 1 ? this.c.onlyGear(path[0]!) : undefined);
+    return found ?? this.c.fail('UNKNOWN_NAME', `${path.length > 0 ? `'${path.join('.')}' is not a gear` : 'expected the name of a gear'}`, v.span, `Name the sketch and the gear in it, such as meets: small_sketch.pinion.${this.c.gearNames().length > 0 ? ` Gears so far: ${this.c.gearNames().join(', ')}.` : ''}`);
   }
 
   private around([cx, cy]: Spot, r: Len, i: number, n: number, start: Value | undefined): Spot {

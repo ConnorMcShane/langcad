@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compileProgram, languageSkill } from '@cad/document';
+import { solvePinned } from '../src/pinned-sketch';
 import { buildProgram, CadWorkbench, designInstructions, drawSheet, formatReport, localTemperature, programInText, recipeFor, RECIPES, renderPng, trimTask } from '../src/index';
 import { createHeadlessEngine, type HeadlessEngine } from '../src/headless';
 
@@ -724,5 +725,20 @@ vents = extrude(vent_sketch, distance: 3 mm, cut: plate)
     expect(bench.lastGood).toBe(right);
     // Another change is still free.
     expect((await bench.run('write_model', { program: right.replace('(60, 50)', '(70, 50)') }, false)).ok).toBe(true);
+  });
+});
+
+describe('a sketch with every place stated', () => {
+  const p = (id: string, x: number, y: number) => ({ id, kind: 'point' as const, x, y });
+  const at = (entity: string) => ({ id: `k${entity}`, constraint: { kind: 'fixed' as const, point: { entity, point: 'self' as const } } });
+  it('needs no solver', () => {
+    const entities = [p('c', 0, 0), p('a', 5, 0), p('b', 0, 5), { id: 'r', kind: 'arc' as const, center: 'c', start: 'a', end: 'b' }, { id: 'o', kind: 'circle' as const, center: 'c', radius: 1 }];
+    const constraints = [at('c'), at('a'), at('b'), { id: 'd', constraint: { kind: 'diameter' as const, entity: 'o', value: 4 } }];
+    expect(solvePinned({ entities, constraints })).toMatchObject({ status: 'solved', dof: 0, radii: { r: 5, o: 2 } });
+    // Anything that is open, said twice or impossible is for the solver.
+    expect(solvePinned({ entities, constraints: constraints.slice(1) })).toBeNull();
+    expect(solvePinned({ entities, constraints: constraints.slice(0, 3) })).toBeNull();
+    expect(solvePinned({ entities, constraints: [...constraints, { id: 'x', constraint: { kind: 'fixed' as const, point: { entity: 'a', point: 'self' as const } } }] })).toBeNull();
+    expect(solvePinned({ entities: entities.map((e) => (e.id === 'b' ? p('b', 0, 6) : e)), constraints })).toBeNull();
   });
 });

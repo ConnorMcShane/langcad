@@ -159,6 +159,16 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - center: (x, y), required. its middle
   - size: (w, h), required. overall width and height, round ends included
   - construction: true. a helper curve: it never bounds a profile
+**gear** A gear wheel with real (involute) teeth, as one outline. Two gears run together when they have the same module. With meets, the second gear gets its place and the turn of its teeth from the first; draw both on planes that look the same way.
+  - teeth: number, required. how many
+  - module: length. the size of the teeth: the gear measures module * teeth across, halfway up the teeth. With meets it is taken from the other gear
+  - center: (x, y). its middle; give this or meets
+  - meets: gear | sketch.gear. the gear it runs with
+  - toward: angle. with meets: which way it lies from the other gear, 0 deg is to the right (default)
+  - play: length. free room between the teeth (default 0.2 mm, for printing)
+  - pressure: angle. the slope of the teeth (default 20 deg)
+  - start: angle. with center: where the first tooth points
+  - Example: `pinion = gear(center: (0, 0), teeth: 20, module: 2 mm) wheel = gear(teeth: 40, meets: small_sketch.pinion)`
 **polygon** A regular polygon. Give across (flat to flat) or diameter (corner to corner). Sides: NAME_1, NAME_2 ...
   - center: (x, y), required. its middle
   - sides: number, required. three or more

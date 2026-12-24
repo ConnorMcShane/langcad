@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compileProgram, nameRepeats } from '../src/lang';
+import { compileProgram, nameRepeats, reconcile } from '../src/lang';
 
 const diags = (body: string) => compileProgram(`model("A")\n${body}\n`).diagnostics;
 const DISC = 'd = sketch(on: XY) { c = circle(center: (0, 0), diameter: 20) }\ndisc = extrude(d, distance: 5 mm)\n';
@@ -67,5 +67,30 @@ describe('arch: flat at one end and round at the other', () => {
   it('says what is wrong with a slanted one', () => {
     expect(at('(0, 0)', '(10, 30)').errors).toEqual(['BAD_SIZE']);
     expect(at('(0, 0)', '(0, 0)').errors).toEqual(['BAD_SIZE']);
+  });
+});
+
+describe('gear: a wheel with real teeth', () => {
+  const PAIR = 'model("A")\nparam size = 2 mm\na = sketch(on: XY) { pinion = gear(center: (0, 0), teeth: 12, module: size) }\nsmall = extrude(a, distance: 5 mm)\nb = sketch(on: XY) { wheel = gear(teeth: 24, meets: a.pinion, toward: 90 deg) }\nlarge = extrude(b, distance: 5 mm)\n';
+  const middle = (c: ReturnType<typeof compileProgram>) => c.document.features.flatMap((f) => (f.kind === 'sketch' && f.id === 'b' ? f.entities.flatMap((e) => (e.id === 'wheel_c' && e.kind === 'point' ? [[e.x, e.y]] : [])) : []))[0]!;
+  it('the second gear takes its size and place from the first, also through the step made of it', () => {
+    const c = compileProgram(PAIR);
+    expect(c.diagnostics).toEqual([]);
+    expect(middle(c)[0]).toBeCloseTo(0);
+    expect(middle(c)[1]).toBeCloseTo(36);
+    expect(middle(compileProgram(PAIR.replace('a.pinion', 'small')))[1]).toBeCloseTo(36);
+  });
+  it('follows a param that the app changes, and the text keeps its short form', () => {
+    const { document: doc } = compileProgram(PAIR);
+    const next = { ...doc, parameters: doc.parameters.map((p) => ({ ...p, expr: '3 mm' })) };
+    const text = reconcile(PAIR, next);
+    expect(text).toBe(PAIR.replace('size = 2 mm', 'size = 3 mm'));
+    expect(middle(compileProgram(text))[1]).toBeCloseTo(54);
+  });
+  it('says what is wrong', () => {
+    expect(diags('s = sketch(on: XY) { g = gear(center: (0, 0), teeth: 12) }')[0]).toMatchObject({ code: 'MISSING_SETTING', message: expect.stringContaining('module') });
+    expect(diags('s = sketch(on: XY) { g = gear(teeth: 12, module: 2 mm) }')[0]).toMatchObject({ code: 'MISSING_SETTING', message: expect.stringContaining('meets') });
+    expect(compileProgram(PAIR.replace('meets: a.pinion', 'module: 3 mm, meets: a.pinion')).diagnostics[0]!.message).toContain('modules are 3 mm and 2 mm');
+    expect(compileProgram(PAIR.replace('meets: a.pinion', 'meets: a.pinon')).diagnostics[0]!.hint).toContain('a.pinion');
   });
 });
