@@ -9,7 +9,7 @@ One session, one chat, no sub-agents. The user drives with a loop:
 1. **Suggest.** Read `docs/PLAN.md`, then suggest the next item with a reason and its size. Stop and wait.
 2. **Go.** When the user says "go", implement the item. Run the checks for the change (typecheck, web tests, build, a focused browser spec when the change is visible). Commit locally.
 3. **Update the plan.** Change the item's status in `docs/PLAN.md`, and add a History row. Record deviations, issues and new decisions in the Decisions table at the top (see below).
-4. **Push to main.** Run the full browser suite (`caffeinate -i npx playwright test --workers=1`) before a push. Push only when unit tests, typecheck and the build pass.
+4. **Push to main.** Before a normal push, run the browser specs the change can affect. Run the full browser suite (`caffeinate -i npx playwright test --workers=1`) before a release (decided 2026-12-24). Push only when unit tests, typecheck, the build and those specs pass.
 5. **Restart the app.** Always kill the process on port 5173 and restart it from the main checkout, without asking. Never touch port 5174 (the AI backend). Check that the page loads.
 6. **Suggest next.** Report in a few lines: what landed, which checks ran with their results, the link to the app, and the next suggested item. Then wait for "go".
 
