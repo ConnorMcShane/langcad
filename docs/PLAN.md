@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 22:59
+Updated: 2026-12-24 23:29
 
 ## Decisions
 
@@ -30,12 +30,12 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Ambitious designs | Electronics: controls and lights | built | Asked by the user. Potentiometers, encoders, faders, knobs, push, arcade, toggle, rocker and lever switches, LED rings, sticks and number displays |
 | Ambitious designs | Electronics: boards and screens | building | Asked by the user. In: Raspberry Pi 4, 5 and Pico, Arduino Uno, ESP32 boards by Adafruit, 14 screens from 0.9 to 7 inch, and over 80 small boards. Still to come: Arduino Nano, plain ESP32 boards |
 | Ambitious designs | Electronics: sound | building | In: a microphone and small amplifiers. Still to come: speakers, headphone and audio sockets |
-| Ambitious designs | Two trial designs: a smart home console and a small synth | building | What the user wants to build. First round done by Opus and Haiku: both synths and both consoles build, with the real parts in place. What got in their way in the app is fixed. Next: a second round |
+| Ambitious designs | Two trial designs: a smart home console and a small synth | built | Two rounds by Opus and Haiku. In the second, two of the four designs came out without a warning, and most others came from one part drawn too simply. Next: the real thing, once the user has chosen the parts |
 | Ambitious designs | Lamp parts | planned | Asked by the user. Bulbs, bulb holders and ready-made cables with a 3-pin plug, as bought parts that a printed lamp is made to fit |
 | Ambitious designs | Parts for drones and robots | building | In: 27 motors and servos, about 70 ball bearings, motor brackets, hubs, wheels, ball casters, motor drivers and battery holders. Still to come: brushless motors, propellers and standoffs |
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
 | Room to work | The assistant in its own window | live | The button beside the Assistant tab. Move it to a second screen, and the 3D view gets the space |
-| Room to work | A calmer toolbar | planned | The tools you use most, and the rest one click away |
+| Room to work | A calmer toolbar | live | The 13 tools you use most, and the rest under More, sorted by what they do. Pin a tool there to keep it on the bar; right-click one on the bar to take it off |
 | Look and weight | Colour and material of each part | planned | Seen in the 3D view, in pictures and in 3MF files |
 | Look and weight | Weight | planned | From the material and the volume, in the parts list |
 | Drawings | Drawing to editable part | planned | Attach a drawing with sizes and get the part |
@@ -76,6 +76,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 23:29 | A calmer toolbar: 13 tools on the bar, the rest under More with names and sections, and a pin to keep one on the bar. Second round of the trial designs: Opus's console went from more than 12 warnings to none, and Haiku's synth has none |
 | 2026-12-24 22:59 | First round of the trial designs. Fixed because of it: parts on a front that leans back, and parts that go in through the back and then up into their hole, are no longer reported as stuck, and the assembly guide shows both; brass inserts come first in the guide; a knob may turn on its control without a warning; many bought parts no longer use up what the assistant may look up about printing and the language. The library has 293 parts, now with speakers, sockets, arcade buttons, knobs, fans, batteries and lamp holders |
 | 2026-12-24 22:26 | The assistant can go into a window of its own, for a second screen. The library has 200 parts: screens, lights and controller boards by Adafruit; motor drivers, power, brackets, wheels, switches and battery holders by Pololu |
 | 2026-12-24 22:04 | The first batches of the bigger parts library (ADR-035): 23 more motors, about 60 more bearings, 80 small boards, and a search that knows groups |

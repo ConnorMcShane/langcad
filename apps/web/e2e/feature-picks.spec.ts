@@ -4,6 +4,7 @@
 
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
 import { checkRegion } from './region-rows';
+import { pressTool } from './support/tools';
 
 type Point = [number, number, number];
 
@@ -245,7 +246,7 @@ test.describe('face picks for shell', () => {
 
     // The fillet on the front top edge touches the top face, so the kernel cannot open the top. The right face and
     // the back face are free of it. The second face is picked after the view changes: picks are kept across views.
-    await page.getByTestId('new-shell').click();
+    await pressTool(page, 'new-shell');
     await clickWorld(page, RIGHT_FACE);
     await expect(page.getByTestId('face-count')).toContainText('1 picked');
     await setField(page, 'field-thickness', '1 mm');

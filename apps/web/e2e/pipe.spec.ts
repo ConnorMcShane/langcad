@@ -2,6 +2,7 @@
 // that meet in a mitred corner. Its volume is pi r^2 L = pi * 9 * 80. Then save, reload, undo, and a change to a round corner.
 import { expect, test } from '@playwright/test';
 import { drawCircle, drawLine, editRow, expectBodies, expectVolume, finishSketch, openFresh, reload, rowNamed, save, settle, startSketchOn, bodies } from './sweep-helpers';
+import { pressTool } from './support/tools';
 
 const PIPE = Math.PI * 9 * 80;
 
@@ -22,7 +23,7 @@ test('a pipe along a bent path at 1280 px: draw, sweep, save, reload, undo, chan
   await drawCircle(page, { x: 0, y: 0 }, 3);
   await finishSketch(page);
 
-  await page.getByTestId('new-sweep').click();
+  await pressTool(page, 'new-sweep');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await expect(page.locator('input[data-testid^="region-sk_"]:checked')).toHaveCount(1);
   // A click on the path sketch's row takes its two curves, in the order drawn.

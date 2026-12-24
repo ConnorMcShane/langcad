@@ -84,6 +84,8 @@ export interface WorkspaceState {
   programOpen: boolean;
   /** Persisted. Whether origin planes are faded, shown or hidden. */
   originPlanes: OriginPlanesMode;
+  /** The part tools on the bar, by id, when the user chose them. Null: the usual ones. The rest are under More. */
+  barTools: readonly string[] | null;
   /** Transient. The feature dialog in the left panel, or null. */
   featureDialog: FeatureDialogState | null;
   /** Transient. The offset-plane dialog: a new plane, or the edit of one. Its own dialog, not a feature dialog. */
@@ -135,6 +137,7 @@ export interface WorkspaceActions {
   setToolSearchOpen(open: boolean): void;
   setProgramOpen(open: boolean): void;
   setOriginPlanes(mode: OriginPlanesMode): void;
+  setBarTools(ids: readonly string[] | null): void;
   setFeatureDialog(dialog: FeatureDialogState | null): void;
   setPlaneDialog(dialog: PlaneDialogState | null): void;
   setJointDialog(dialog: JointDialogState | null): void;
@@ -191,6 +194,7 @@ export function initialWorkspaceState(): WorkspaceState {
     toolSearchOpen: false,
     programOpen: false,
     originPlanes: 'auto',
+    barTools: null,
     featureDialog: null,
     planeDialog: null,
     jointDialog: null,
@@ -270,6 +274,7 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
         setToolSearchOpen: (toolSearchOpen) => set({ toolSearchOpen }),
         setProgramOpen: (programOpen) => set({ programOpen }),
         setOriginPlanes: (originPlanes) => set({ originPlanes }),
+        setBarTools: (barTools) => set({ barTools }),
         setFeatureDialog: (featureDialog) =>
           set((s) =>
             featureDialog === null
@@ -317,6 +322,7 @@ export function createWorkspaceStore(options: { storage?: StateStorage } = {}): 
           rightPanel: s.rightPanel,
           treeExpanded: s.treeExpanded,
           originPlanes: s.originPlanes,
+          barTools: s.barTools,
         }),
         // Version changes are migrated, not discarded: every valid saved setting is kept and the rest take defaults.
         migrate: (persisted) => validatePersisted(persisted),
@@ -354,7 +360,7 @@ function sanitiseSection(patch: Partial<SectionSettings>, current: SectionSettin
 /** The settings that survive a reload. Everything else is transient and never saved. */
 export type PersistedWorkspace = Pick<
   WorkspaceState,
-  'theme' | 'projection' | 'leftPanel' | 'rightPanel' | 'treeExpanded' | 'originPlanes'
+  'theme' | 'projection' | 'leftPanel' | 'rightPanel' | 'treeExpanded' | 'originPlanes' | 'barTools'
 >;
 
 type Validator<K extends keyof PersistedWorkspace> = (raw: unknown, fallback: PersistedWorkspace[K]) => PersistedWorkspace[K];
@@ -367,6 +373,7 @@ const PERSISTED_VALIDATORS: { [K in keyof PersistedWorkspace]: Validator<K> } = 
   theme: (raw, fallback) => (raw === 'light' || raw === 'dark' ? raw : fallback),
   projection: (raw, fallback) => (raw === 'perspective' || raw === 'orthographic' ? raw : fallback),
   originPlanes: (raw, fallback) => (raw === 'auto' || raw === 'show' || raw === 'hide' ? raw : fallback),
+  barTools: (raw, fallback) => (Array.isArray(raw) && raw.every((x) => typeof x === 'string') ? raw : fallback),
   leftPanel: (raw, fallback) => validatePanel(raw, fallback),
   rightPanel: (raw, fallback) => ({
     ...validatePanel(raw, fallback),
@@ -395,6 +402,7 @@ export function validatePersisted(raw: unknown): PersistedWorkspace {
     theme: PERSISTED_VALIDATORS.theme(p.theme, defaults.theme),
     projection: PERSISTED_VALIDATORS.projection(p.projection, defaults.projection),
     originPlanes: PERSISTED_VALIDATORS.originPlanes(p.originPlanes, defaults.originPlanes),
+    barTools: PERSISTED_VALIDATORS.barTools(p.barTools, defaults.barTools),
     leftPanel: PERSISTED_VALIDATORS.leftPanel(p.leftPanel, defaults.leftPanel),
     rightPanel: PERSISTED_VALIDATORS.rightPanel(p.rightPanel, defaults.rightPanel),
     treeExpanded: PERSISTED_VALIDATORS.treeExpanded(p.treeExpanded, defaults.treeExpanded),

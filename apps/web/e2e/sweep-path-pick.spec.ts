@@ -2,6 +2,7 @@
 // and a helix is picked by clicking its curve. The pipe's volume is pi r^2 L = pi * 9 * 80, the spring's pi * 2^2 * L.
 import { expect, test, type Page } from '@playwright/test';
 import { drawCircle, drawLine, expectBodies, expectVolume, finishSketch, openFresh, settle, startSketchOn, bodies } from './sweep-helpers';
+import { pressTool } from './support/tools';
 
 const PIPE = Math.PI * 9 * 80;
 const TURN = Math.hypot(2 * Math.PI * 10, 6);
@@ -30,7 +31,7 @@ test('a pipe whose path is picked by clicking one leg in the view: the leg and i
   await finishSketch(page);
   await settle(page);
 
-  await page.getByTestId('new-sweep').click();
+  await pressTool(page, 'new-sweep');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await page.getByTestId('pick-path').click();
   await expect(page.getByTestId('pick-path-hint')).toBeVisible();
@@ -48,8 +49,7 @@ test('a pipe whose path is picked by clicking one leg in the view: the leg and i
 
 test('a spring whose helix is picked by clicking its curve in the view, then swept', async ({ page }) => {
   const errors = await openFresh(page, 'p7-02b-pick-spring-1280');
-  await page.getByTestId('new-sweep-menu').click();
-  await page.getByTestId('new-helix').click();
+  await pressTool(page, 'new-helix');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await page.getByTestId('field-pitch').fill('6 mm');
   await page.getByTestId('dialog-ok').click();
@@ -59,7 +59,7 @@ test('a spring whose helix is picked by clicking its curve in the view, then swe
   await finishSketch(page);
   await settle(page);
 
-  await page.getByTestId('new-sweep').click();
+  await pressTool(page, 'new-sweep');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await page.getByTestId('path-helix').check();
   await page.getByTestId('pick-path').click();

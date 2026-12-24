@@ -27,6 +27,9 @@ export interface PartToolState {
 
 export type PartToolGroup = 'history' | 'sketch' | 'features' | 'assembly' | 'modify' | 'edges' | 'inspect';
 
+/** The tools on the bar until the user chooses others. All the rest are one click away, under More. */
+export const USUAL_TOOLS: readonly string[] = ['sketch', 'plane', 'undo', 'redo', 'extrude', 'revolve', 'hole', 'standardPart', 'place', 'joint', 'fillet', 'chamfer', 'measure'];
+
 /** The name of a part toolbar group, as its accessible name and in tool search. */
 export function partGroupName(group: PartToolGroup): string {
   return { history: 'History', sketch: 'Sketch', features: 'Features', assembly: 'Assembly', modify: 'Modify', edges: 'Edge features', inspect: 'Inspect' }[group];
@@ -52,8 +55,6 @@ export interface PartTool {
   readonly icon: IconName;
   readonly group: PartToolGroup;
   readonly testId: string;
-  /** Not on the part bar: it is used now and then, and is found with a right-click on a part and in tool search. */
-  readonly offBar?: boolean;
   readonly shortcut?: string;
   readonly help: string;
   readonly disabled: (s: PartToolState) => boolean;
@@ -144,7 +145,6 @@ function savePartTool(): PartTool {
     icon: 'save-part',
     group: 'assembly',
     testId: 'save-part-tool',
-    offBar: true,
     keywords: ['library', 'own part', 'my parts', 'save', 'reuse', 'standard part', 'custom', 'component', 'lamp holder', 'fitting'],
     help: 'Keep a part that you drew, such as a lamp holder that you measured. You find it again under Insert in every project, with the hole and the screws it needs.',
     disabled: (s) => s.locked || s.busy,

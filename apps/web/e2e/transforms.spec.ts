@@ -7,6 +7,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { BLOCK_VOLUME, bodyVolumes, expectVolume, makeBlock, open, waitIdle, type LocalWindow } from './pattern-helpers';
+import { pressTool } from './support/tools';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -19,13 +20,14 @@ async function minX(page: Page): Promise<number> {
   });
 }
 
-test('the Modify group holds Move, Rotate and Scale, each with its name in the tooltip', async ({ page }) => {
+test('the Modify group under More holds Move, Rotate and Scale, each by its name', async ({ page }) => {
   await open(page);
   await makeBlock(page);
+  await page.getByTestId('toolbar-more').click();
   const group = page.getByRole('group', { name: 'Modify' });
   await expect(group).toBeVisible();
   for (const name of ['Move', 'Rotate', 'Scale']) {
-    await expect(group.getByRole('button', { name: `New ${name.toLowerCase()}` })).toBeVisible();
+    await expect(group.getByRole('menuitem', { name, exact: true })).toBeVisible();
   }
 });
 
@@ -34,7 +36,7 @@ test('Move by 10 mm along X: the volume stays 36000 mm3 and the block shifts to 
   await makeBlock(page);
   await expect.poll(() => minX(page)).toBeCloseTo(-30, 0);
 
-  await page.getByTestId('new-move').click();
+  await pressTool(page, 'new-move');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toHaveAttribute('data-kind', 'move');
   await page.getByTestId('field-offset-x').fill('10 mm');
@@ -52,7 +54,7 @@ test('Move with Copy: the original stays at -30 mm and a second body of 36000 mm
   await open(page);
   await makeBlock(page);
 
-  await page.getByTestId('new-move').click();
+  await pressTool(page, 'new-move');
   const dialog = page.getByTestId('feature-dialog');
   await page.getByTestId('field-offset-x').fill('10 mm');
   await page.getByTestId('field-copy').check();
@@ -69,7 +71,7 @@ test('Rotate by 90 deg about Z: the volume stays 36000 mm3', async ({ page }) =>
   await open(page);
   await makeBlock(page);
 
-  await page.getByTestId('new-rotate').click();
+  await pressTool(page, 'new-rotate');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toHaveAttribute('data-kind', 'rotate');
   await expect(page.getByTestId('field-axis-Z')).toBeChecked();
@@ -85,7 +87,7 @@ test('Scale by 2: uniform, so the volume is 8 x 36000 = 288000 mm3', async ({ pa
   await open(page);
   await makeBlock(page);
 
-  await page.getByTestId('new-scale').click();
+  await pressTool(page, 'new-scale');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toHaveAttribute('data-kind', 'scale');
   await page.getByTestId('field-factor').fill('2');

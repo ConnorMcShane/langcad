@@ -5,6 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { settleCamera } from './camera-wait';
 import { BLOCK_VOLUME, bodyVolumes, clickPlane, clickWorld, expectVolume, makeBlock, open, waitIdle } from './pattern-helpers';
+import { pressTool } from './support/tools';
 
 const TOOL = 4000;
 const OVERLAP = 2000;
@@ -65,13 +66,12 @@ async function expectBodies(page: Page, expected: number[], tol = 0.001): Promis
     .toBe('ok');
 }
 
-/** Opens Combine from the toolbar: the main button is Join, the arrow lists Subtract and Intersect. */
+/** Opens Combine from the toolbar: Join, Subtract and Intersect are under More. */
 async function openCombine(page: Page, method: 'join' | 'subtract' | 'intersect'): Promise<void> {
   if (method === 'join') {
-    await page.getByTestId('new-combine').click();
+    await pressTool(page, 'new-combine');
   } else {
-    await page.getByTestId('new-combine-menu').click();
-    await page.getByTestId(`new-combine-${method}`).click();
+    await pressTool(page, `new-combine-${method}`);
   }
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await settleCamera(page);

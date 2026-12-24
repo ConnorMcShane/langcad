@@ -4,6 +4,7 @@
 // makes V = 50/3 (800 + 200 + 400) = 23333.3.
 import { expect, test } from '@playwright/test';
 import { drawRect, expectBodies, expectVolume, finishSketch, openFresh, reload, rowNamed, save, settle, startSketchOn, startSketchOnRow, bodies } from './sweep-helpers';
+import { pressTool } from './support/tools';
 
 // These specs draw, save, reload, edit and undo in the browser: longer than the default 30 s under load.
 test.setTimeout(90_000);
@@ -28,8 +29,7 @@ test('a ruled loft between two sections on an offset plane at 1280 px, saved, re
   await drawRect(page, { x: -10, y: -5 }, { x: 10, y: 5 });
   await finishSketch(page);
 
-  await page.getByTestId('new-sweep-menu').click();
-  await page.getByTestId('new-loft').click();
+  await pressTool(page, 'new-loft');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await page.getByTestId('field-add-section').selectOption({ label: 'Sketch 1' });
   await page.getByTestId('field-add-section').selectOption({ label: 'Sketch 2' });

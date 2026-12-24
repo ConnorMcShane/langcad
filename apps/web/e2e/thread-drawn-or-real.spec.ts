@@ -5,6 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { settleCamera } from './camera-wait';
 import { bodyVolumes, clickPlane, clickWorld, open, waitIdle } from './pattern-helpers';
+import { pressTool } from './support/tools';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -59,7 +60,7 @@ async function lateralPoint(page: Page): Promise<Point> {
 
 /** Opens the thread dialog, picks the rod's side, and presses OK with the representation the caller chose. */
 async function addThread(page: Page, representation: 'drawn' | 'real'): Promise<void> {
-  await page.getByTestId('new-thread').click();
+  await pressTool(page, 'new-thread');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await settleCamera(page);
   await clickWorld(page, await lateralPoint(page));

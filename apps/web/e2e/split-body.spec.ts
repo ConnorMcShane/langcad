@@ -7,6 +7,7 @@ import { inflateRawSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { settleCamera } from './camera-wait';
 import { BLOCK_VOLUME, bodyVolumes, clickPlane, makeBlock, waitIdle } from './pattern-helpers';
+import { pressTool } from './support/tools';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -57,8 +58,7 @@ async function newPlane(page: Page, distance: string): Promise<string> {
 
 /** Opens the Split dialog from Combine's dropdown: the menu, then Split. */
 async function openSplit(page: Page): Promise<void> {
-  await page.getByTestId('new-combine-menu').click();
-  await page.getByTestId('new-combine-split').click();
+  await pressTool(page, 'new-combine-split');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await expect(page.getByTestId('feature-dialog')).toHaveAttribute('data-kind', 'split');
 }

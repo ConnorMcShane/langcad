@@ -5,6 +5,7 @@
 // top face at 1 mm, and the shell's volume is the hand value 1822.07 mm3.
 import { readFileSync } from 'node:fs';
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { pressTool } from './support/tools';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -157,7 +158,7 @@ test('the check finds the 0.5 mm walls of a shelled sample, marks them in the vi
   const errors = await open(page);
   await loadSample(page);
   // The right face is shelled at 0.5 mm: every other wall of the block is then 0.5 mm thick.
-  await page.getByTestId('new-shell').click();
+  await pressTool(page, 'new-shell');
   await clickWorld(page, RIGHT_FACE);
   await expect(page.getByTestId('face-count')).toContainText('1 picked');
   await setField(page, 'field-thickness', '0.5 mm');
@@ -167,10 +168,7 @@ test('the check finds the 0.5 mm walls of a shelled sample, marks them in the vi
   const shell = await lastFeature(page);
   expect(shell.kind).toBe('shell');
 
-  // Every tool has its place on the bar at this width.
-  await expect(page.getByTestId('drawing-tool')).toBeVisible();
-  await expect(page.getByTestId('toolbar-more')).toHaveCount(0);
-  await page.getByTestId('print-check-tool').click();
+  await pressTool(page, 'print-check-tool');
   await expect(page.getByTestId('print-check-panel')).toBeVisible();
   await expect(page.getByTestId('print-check-verdict').first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('print-check-verdict').first()).toContainText('problem');
@@ -242,7 +240,7 @@ test('a joined L imported from its file is shelled on its top face with real cli
   expect(Math.abs(l.volume - 6000) / 6000).toBeLessThan(0.005);
 
   await topView(page);
-  await page.getByTestId('new-shell').click();
+  await pressTool(page, 'new-shell');
   await clickWorld(page, TOP_OF_L_BLOCK_A);
   await expect(page.getByTestId('face-count')).toContainText('1 picked');
   await setField(page, 'field-thickness', '1 mm');
@@ -275,7 +273,7 @@ top = extrude(top_sketch, distance: 5 mm, join: leg)
   await program.press('ControlOrMeta+Enter');
   await expect.poll(async () => page.evaluate(() => Object.keys((window as unknown as { __sketchStudio: Hook }).__sketchStudio.bodies()).length), { timeout: 60_000 }).toBe(1);
   await page.getByTestId('program-toggle').click();
-  await page.getByTestId('print-check-tool').click();
+  await pressTool(page, 'print-check-tool');
   await expect(page.getByTestId('print-check-better')).toContainText('Prints better upside down: 0 mm² of overhang in place of 1500');
   await page.getByTestId('print-check-use-better').click();
   await expect(page.getByTestId('print-check-up')).toHaveValue('-z');

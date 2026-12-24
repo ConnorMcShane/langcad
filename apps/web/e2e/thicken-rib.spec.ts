@@ -6,6 +6,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { bodies, drawLine, drawRect, expectBodies, expectVolume, finishSketch, openFresh, settle, startSketchOn } from './sweep-helpers';
+import { pressTool } from './support/tools';
 
 test.setTimeout(120_000);
 
@@ -38,11 +39,12 @@ async function makeBlock(page: Page): Promise<void> {
   await settle(page);
 }
 
-test('the Modify group holds Thicken, Draft, Rib and Surface, each with its name in the tooltip', async ({ page }) => {
+test('the Modify group under More holds Thicken, Draft, Rib and Surface, each by its name', async ({ page }) => {
   const errors = await openFresh(page, 'p8-04-group-1280');
+  await page.getByTestId('toolbar-more').click();
   const group = page.getByRole('group', { name: 'Modify' });
   for (const name of ['Thicken', 'Draft', 'Rib', 'Surface']) {
-    await expect(group.getByRole('button', { name: `New ${name.toLowerCase()}` })).toBeVisible();
+    await expect(group.getByRole('menuitem', { name, exact: true })).toBeVisible();
   }
   expect(errors).toEqual([]);
 });
@@ -52,7 +54,7 @@ test('a block with its top face thickened outward by 2 mm: the wall adds 7200 mm
   await makeBlock(page);
   expectVolume((await bodies(page))[0]!.volume, BLOCK);
 
-  await page.getByTestId('new-thicken').click();
+  await pressTool(page, 'new-thicken');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toHaveAttribute('data-kind', 'thicken');
   // The top face, at the middle of the block: the input view is the one the faces are picked on.
@@ -79,7 +81,7 @@ test('a rib on a sketch line along the block back edge: a centred 2 mm rib, 5 mm
   await finishSketch(page);
   await settle(page);
 
-  await page.getByTestId('new-rib').click();
+  await pressTool(page, 'new-rib');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toHaveAttribute('data-kind', 'rib');
   // The sketch with the line is the last sketch in the list (the block's sketch comes first).
