@@ -9,7 +9,7 @@ const GOOD = 'model("Plate")\nparam w = 20 mm\ns = sketch(on: XY) {\n  r = rect(
 
 async function build(source: string): Promise<Built> {
   const compiled = compileProgram(source);
-  return { compiled, result: null, meshes: new Map(), report: { ok: compiled.ok, diagnostics: compiled.diagnostics, steps: [], bodies: [], print: [], places: [], parts: [], fit: [], expected: { met: 0, of: 0 } } } as unknown as Built;
+  return { compiled, result: null, meshes: new Map(), report: { ok: compiled.ok, diagnostics: compiled.diagnostics, steps: [], bodies: [], print: [], places: [], parts: [], fit: [], shafts: [], expected: { met: 0, of: 0 } } } as unknown as Built;
 }
 
 function setup(options: { refuse?: string; whileBuilding?: () => void } = {}) {

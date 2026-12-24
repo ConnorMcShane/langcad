@@ -304,6 +304,39 @@ wheel_turn = hinge(wheel, on: plate, axis: post_up.side(pin))
 drive = gears(motor_pulley, wheel)`,
   },
   {
+    name: 'wheels-on-an-axle',
+    asks: /\b(axles?|wheels|toy (car|truck|lorry|train|tractor|bus))\b/i,
+    shows: 'Two wheels that turn and stay on, and that can be put together: the axle turns in the block, and a wheel is pressed on each end.',
+    program: `model("Wheels on an axle")
+param wide = 30 mm # the block, along the axle
+param rod = 5 mm
+param wheel_d = 26 mm
+param wheel_w = 8 mm
+param gap = 1 mm # between a wheel and the block
+param high = wheel_d / 2 # the axle above the ground
+param side = wide / 2 + gap # where a wheel starts
+# The axle is a part of its own and slides in from the side. Caps in one piece with a fixed axle would leave the wheels no way in.
+block_plane = plane(YZ, offset: -wide / 2)
+block_sketch = sketch(on: block_plane) {
+  outline = rect(center: (0, high + 4 mm), size: (24 mm, 20 mm), corner_radius: 3 mm)
+  bore = circle(center: (0, high), diameter: rod + loose)
+}
+block = extrude(block_sketch, distance: wide)
+axle_plane = plane(YZ, offset: -side - wheel_w)
+axle_sketch = sketch(on: axle_plane) { round = circle(center: (0, high), diameter: rod) }
+axle = extrude(axle_sketch, distance: 2 * (side + wheel_w))
+right_plane = plane(YZ, offset: side)
+right_sketch = sketch(on: right_plane) {
+  tyre = circle(center: (0, high), diameter: wheel_d)
+  bore = circle(center: (0, high), diameter: rod + tight)
+}
+right_wheel = extrude(right_sketch, distance: wheel_w)
+left_wheel = move(right_wheel, by: (-2 * side - wheel_w, 0, 0), copy: true)
+axle_turn = hinge(axle, on: block, axis: X, at: (0, 0, high))
+right_on = attach(right_wheel, to: axle)
+left_on = attach(left_wheel, to: axle)`,
+  },
+  {
     name: 'motor-mount',
     asks: /\b(motors?|servos?|steppers?|nema ?\d*|motori[sz]ed)\b/i,
     shows: 'A motor under a plate: the hole for its pilot, its four screws, and a wheel that its shaft turns.',
@@ -332,7 +365,7 @@ turn = hinge(wheel, on: drive, axis: Z, at: (0, 0, plate_t), from: 0 deg, to: 36
 ];
 
 /** The special things come first: a wheel with teeth is a gear, and a threaded knob needs its thread explained. */
-const FIRST = ['worm-drive', 'screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'motor-mount', 'bent-tube', 'square-to-round', 'box-with-lid'];
+const FIRST = ['worm-drive', 'screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'motor-mount', 'wheels-on-an-axle', 'bent-tube', 'square-to-round', 'box-with-lid'];
 
 /**
  * The one recipe that a request asks for in so many words, or none. A small model that may choose for itself reads one that does not

@@ -680,6 +680,8 @@ describe('the recipe for a request', () => {
     expect(recipeFor('A plate with a threaded hole for a knob')?.name).toBe('screw-thread');
     expect(recipeFor('a pulley for a cable')?.name).toBe('knob');
     expect(recipeFor('a turntable with a belt drive and a NEMA 17')?.name).toBe('belt-drive');
+    expect(recipeFor('a skateboard rack with four wheels')?.name).toBe('wheels-on-an-axle');
+    expect(recipeFor('a phone holder for the car')?.name).not.toBe('wheels-on-an-axle');
     expect(recipeFor('a box for a belt')?.name).not.toBe('belt-drive');
     expect(recipeFor('an open box without a lid')).toBeUndefined();
     expect(recipeFor('a plate with four holes')).toBeUndefined();

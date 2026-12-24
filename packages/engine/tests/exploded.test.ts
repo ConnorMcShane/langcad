@@ -42,6 +42,32 @@ prisoner = extrude(u, distance: 10 mm)
 `);
   expect(b.report.fit).toMatchObject([{ body: 'shut' }, { body: 'prisoner', stuck: true }]);
   expect(formatReport('', b.report)).toContain('prisoner: CHECK: it cannot slide into its place');
+  expect(b.report.diagnostics).toMatchObject([{ code: 'NO_WAY_IN', hint: expect.stringContaining('split a part') }]);
+});
+
+it('a wheel behind a cap that is one piece with its axle: the cap is named, along each axis', async () => {
+  for (const on of ['XY', 'XZ', 'YZ']) {
+    const at = (name: string, offset: number): string => `${name}_p = plane(${on}, offset: ${offset} mm)\n`;
+    const program = `model("A")
+s = sketch(on: ${on}) { r = rect(center: (0, 0), size: (40, 30)) }
+block = extrude(s, distance: 10 mm)
+${at('a', 10)}t = sketch(on: a_p) { c = circle(center: (0, 0), diameter: 5 mm) }
+axle = extrude(t, distance: 12 mm, join: block)
+${at('w', 11)}u = sketch(on: w_p) {
+  rim = circle(center: (0, 0), diameter: 24 mm)
+  bore = circle(center: (0, 0), diameter: 5 mm + loose)
+}
+wheel = extrude(u, distance: 10 mm)
+${at('c', 22)}v = sketch(on: c_p) { c = circle(center: (0, 0), diameter: 9 mm) }
+cap = extrude(v, distance: 2 mm, join: block)
+turn = attach(wheel, to: block)
+`;
+    const b = await buildProgram(engine, program);
+    expect(b.report.diagnostics.map((d) => d.code), on).toContain('NO_WAY_IN');
+    expect(b.report.diagnostics.find((d) => d.code === 'NO_WAY_IN')!.hint).toContain("'cap' is one piece with 'block'");
+    const open = await buildProgram(engine, program.replace('distance: 2 mm, join: block', 'distance: 2 mm'));
+    expect(open.report.diagnostics.map((d) => d.code), on).not.toContain('NO_WAY_IN');
+  }
 });
 
 it('the lid of the hinged box lifts off its base', async () => {

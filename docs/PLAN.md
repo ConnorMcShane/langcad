@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 17:03
+Updated: 2026-12-24 17:23
 
 ## Decisions
 
@@ -45,6 +45,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 17:23 | The report names what stands in the way of a part that cannot be put in, and checks what sits on a motor. A new worked example: wheels on an axle. Outside the benchmark, Haiku now gets the two everyday requests it missed right: the turntable (table and shaft, corrected by the report) and the toy car (at its first build). The example shows the method and not a car, but it does make the cart and the car on trial easier than for earlier runs |
 | 2026-12-24 17:03 | Worm gears and slanted teeth (language 1.12, ADR-028), with a tested example. Haiku built a hand-cranked worm drive with no warnings at its third build. Fixed: a belt length or a number of teeth changed in the side panel left the other parts behind and turned the readable program into hundreds of points |
 | 2026-12-24 16:22 | Belts and pulleys that drive each other (language 1.11), with a tested example: a NEMA 17 that turns a wheel. The name of a gear or pulley is now also a place, for its bore or its shaft. The report says what a joint turns through gears or a belt, how fast and which way |
 | 2026-12-24 16:10 | Haiku 5.5 checked with the new command: 98%, 18 of 21 right, 13 at the first build, all held-out tasks right; 93% on the tasks on trial. One of its misses was a hole that went on through a second wall, which the report did not say. Now it does, and Haiku got that part right in three of three new tries |
@@ -341,6 +342,9 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Motors | live | R11 | `motor("NEMA17", at: ..., facing: ...)`, NEMA 23, 28BYJ-48 and the SG90 servo, with shaft and screw holes. The build says when a screw is too long for the motor, when there is no room for it, and when a wheel on its shaft has no joint. The MG996R and N20 are left out until a datasheet with the distance of their holes is found. SG90 copies differ by some tenths: measure yours |
 | Parts list | live | R11 | What to make and what to buy, counted. The Parts button at the foot of the 3D view, and in every build report |
 | Check that parts do not overlap | live | R11 | Measured by code. The assistant hears which two parts collide and where |
+| The build says what blocks a part | live | R11 | When a part cannot be put in, a warning names the step in the way and what to change, such as a cap that is one piece with its axle |
+| The build checks what sits on a motor | live | R11 | A hole too wide for the shaft to turn it, a shaft that stands out at the far side and how far, and a motor that turns nothing |
+| Say when a turning part can slide off | planned | R11 | A wheel on a plain stub turns, and nothing keeps it on. Seen in a rolling plant stand by Haiku |
 | Joints: hinge, slider, attach | live | R12 | With limits, such as 0 to 110 degrees |
 | Gears that drive each other | live | R12 | `gear(teeth, module)` draws real teeth, and the second gear takes its place from the first. Turning one turns the rest |
 | A gear that slides a rack | live | R12 | `rack(teeth, meets: gear)` draws a straight bar with teeth against its gear. It slides as far as its teeth or its slider allow |

@@ -106,10 +106,16 @@ ${more}`;
     expect(b.report.parts.map((p) => `${p.get} ${p.count} ${p.name}`)).toContain('buy 1 NEMA 17 stepper motor, 38 mm long');
     const mute = await buildProgram(engine, good.replace(/\nturn = .*/, ''));
     expect(mute.report.diagnostics).toMatchObject([{ code: 'NO_JOINT', hint: expect.stringContaining('wheel_turn = hinge(wheel, on: drive, axis: Z') }]);
+    expect(formatReport('', mute.report)).toContain('CHECK: drive turns nothing');
     // The line it gives has to stand below the motor.
     const line = good.match(/drive = motor.*\n/)![0];
     const late = await buildProgram(engine, `${good.replace(/\nturn = .*/, '').replace(line, '').replace(/^\s*$/gm, '')}\n${line}`);
     expect(late.report.diagnostics).toMatchObject([{ code: 'NO_JOINT', hint: expect.stringContaining("add below 'drive': wheel_turn") }]);
+    // The wheel of the example is pressed on, and the end of the shaft is told.
+    expect(b.report.shafts).toMatchObject([{ body: 'wheel', motor: 'drive' }]);
+    const loose = await buildProgram(engine, 'model("A")\nm = motor("NEMA17", at: (0, 0, 0), facing: -Y)\np = plane(XZ, offset: 5 mm)\ns = sketch(on: p) {\n  rim = circle(center: (0, 0), diameter: 60 mm)\n  bore = circle(center: (0, 0), diameter: 5 mm + loose)\n}\ndisc = extrude(s, distance: 12 mm)\nturn = hinge(disc, on: m, axis: Y, at: (0, -10, 0))\n');
+    expect(loose.report.diagnostics).toMatchObject([{ code: 'LOOSE_ON_SHAFT', hint: expect.stringContaining('+ tight') }]);
+    expect(formatReport('', loose.report)).toContain('STANDS 7 mm OUT');
     const long = await buildProgram(engine, good.replace('plate_t + 4 mm,', 'plate_t + 10 mm,'));
     expect(long.report.diagnostics).toMatchObject([{ code: 'PARTS_OVERLAP', hint: expect.stringContaining('4.5 mm deep') }]);
     const shut = await buildProgram(engine, good.replace('22 mm + sliding', '8 mm'));

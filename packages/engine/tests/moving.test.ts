@@ -115,6 +115,8 @@ describe('joints', () => {
     const b = await buildProgram(engine, 'model("H")\na = sketch(on: XY) { p = gear(center: (0, 0), teeth: 12, module: 2 mm, helix: 20 deg) }\nsmall = extrude(a, distance: 10 mm)\nb = sketch(on: XY) { w = gear(teeth: 18, meets: a.p, toward: 40 deg) }\nlarge = extrude(b, distance: 10 mm)\ndrive = gears(small, large)\n');
     expect(codes(b)).toEqual([]);
     expect(b.report.motion!.travels).toMatchObject([{ hits: [], turns: [{ ratio: expect.closeTo(-2 / 3, 6) }] }]);
+    // Pushed straight in they would not go. Turned a little on the way they do.
+    expect(b.report.fit[1]).toMatchObject({ out: expect.stringMatching(/Z$/) });
   }, 60_000);
 
   it('a part on a pin with no joint is asked about, with the line to add', async () => {

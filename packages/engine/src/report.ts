@@ -6,7 +6,9 @@ import { beltsOf, isoMetricHole, MOTORS, positionOf, quoteName, resolveRef, type
 
 import { takeApart, type FitStep } from './exploded';
 import { partHints, partsList, type PartLine } from './parts';
+import { onShafts, shaftLine, slipping, type OnShaft } from './shaft';
 import { Solid } from './solid';
+import { noWayIn } from './way-in';
 import { checkMotion, NOTHING_MOVES, type Drive, type Mechanism, type MotionReport } from './moving';
 
 export interface BodyFacts3D {
@@ -48,6 +50,8 @@ export interface BuildReport {
   readonly parts: readonly PartLine[];
   /** The order to put the parts together, and the way each one comes out. Empty for one body. */
   readonly fit: readonly FitStep[];
+  /** What sits on the shafts of the motors. */
+  readonly shafts: readonly OnShaft[];
 }
 
 const n = (x: number, digits = 2): string => String(Number(x.toFixed(digits)) + 0);
@@ -624,8 +628,10 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   })), partHints(doc, mechanism, result?.paramValues)) : [];
   if (ok) missed.push(...lostJoints(mechanism));
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
+  const shafts = ok ? onShafts(compiled, bodies) : [];
+  missed.push(...slipping(compiled, shafts), ...(result ? noWayIn(compiled, result, fit, meshes, motion?.overlaps ?? []) : []));
   if (motion) missed.push(...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, motion));
-  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), parts: result ? partsList(doc, bodies, result.paramValues) : [], fit, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), parts: result ? partsList(doc, bodies, result.paramValues) : [], fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */
@@ -675,8 +681,9 @@ export function formatReport(source: string, r: BuildReport): string {
   if (r.parts.length > 0) out.push('', 'PARTS LIST', ...r.parts.map((p) => `- ${p.get}: ${p.count} x ${p.name}`));
   if (r.fit.length > 1) {
     out.push('', 'PUTTING IT TOGETHER (in this order)');
-    r.fit.forEach((s, i) => out.push(`${i + 1}. ${s.body}${i === 0 ? '' : s.stuck ? `: CHECK: it cannot slide into its place along X, Y or Z, because the parts before it are in the way. Give it a way in, or split a part, unless it snaps in` : `: goes in towards ${s.out!.startsWith('-') ? s.out!.slice(1) : `-${s.out}`}, at ${s.on}`}`));
+    r.fit.forEach((s, i) => out.push(`${i + 1}. ${s.body}${i === 0 ? '' : s.stuck ? `: CHECK: it cannot slide into its place, see NO_WAY_IN` : `: goes in towards ${s.out!.startsWith('-') ? s.out!.slice(1) : `-${s.out}`}, at ${s.on}`}`));
   }
+  if (r.shafts.length > 0) out.push('', 'ON THE MOTOR', ...r.shafts.map(shaftLine));
   if (r.motion && r.motion.travels.length > 0) {
     out.push('', 'MOVING PARTS');
     for (const t of r.motion.travels) {

@@ -15,6 +15,8 @@ export interface PartHint {
   readonly still?: true;
   /** How deep the thread of a screw may cut into the parts it holds (mm). */
   readonly bite?: number;
+  /** The gears it runs with. Slanted teeth go into each other when a part turns on its way in. */
+  readonly runsWith?: readonly string[];
   /** Where each one of them sits. */
   readonly places?: readonly V3[];
 }
@@ -37,6 +39,14 @@ export interface FitStep {
   readonly over?: string;
   /** Nothing lets it slide out along X, Y or Z while the parts before it are there. */
   readonly stuck?: true;
+  /** For a part that is stuck: what it runs into first, each way, and where. */
+  readonly inWay?: readonly InWay[];
+}
+
+export interface InWay {
+  readonly way: Way;
+  readonly body: string;
+  readonly at: V3;
 }
 
 const WAYS: readonly { readonly way: Way; readonly k: 0 | 1 | 2; readonly s: 1 | -1 }[] = [
@@ -44,13 +54,25 @@ const WAYS: readonly { readonly way: Way; readonly k: 0 | 1 | 2; readonly s: 1 |
 ];
 /** Turns the axes round so that the third one is X, Y or Z. */
 const TURN: readonly ((p: V3) => V3)[] = [(p) => [p[1], p[2], p[0]], (p) => [p[2], p[0], p[1]], (p) => p];
+/** And back again. */
+const BACK = [TURN[1]!, TURN[0]!, TURN[2]!] as const;
 const LINES = 40;
 /** Faces that lie against each other, and round faces made of flat pieces, touch by this much (mm). */
 const SKIN = 0.15;
 
+/** Whether a part can leave each way, and where it would run into the other when it cannot. */
+interface Pass {
+  readonly up: boolean;
+  readonly down: boolean;
+  readonly atUp?: V3;
+  readonly atDown?: V3;
+}
+
 /** Whether `a` can leave along the axis past `b`, up and down. `a` and `b` are turned so that this axis is their third. */
-function passes(a: Solid, b: Solid, skin: number): { readonly up: boolean; readonly down: boolean } {
+function passes(a: Solid, b: Solid, skin: number): Pass {
   let [up, down] = [true, true];
+  let atUp: V3 | undefined;
+  let atDown: V3 | undefined;
   const lo = [0, 1].map((k) => Math.max(a.min[k]!, b.min[k]!));
   const hi = [0, 1].map((k) => Math.min(a.max[k]!, b.max[k]!));
   if (lo.some((x, k) => hi[k]! - x < 2 * skin)) return { up, down };
@@ -68,14 +90,15 @@ function passes(a: Solid, b: Solid, skin: number): { readonly up: boolean; reado
           const blocksDown = down && q[n]! < p[m + 1]! - 2 * skin;
           if (!blocksUp && !blocksDown) continue;
           if (!deep(a, x, y, (p[m]! + p[m + 1]!) / 2) || !deep(b, x, y, (q[n]! + q[n + 1]!) / 2)) continue;
-          if (blocksUp) up = false;
-          if (blocksDown) down = false;
-          if (!up && !down) return { up, down };
+          // The surface it meets first, or the middle of what is around it already.
+          if (blocksUp) [up, atUp] = [false, [x, y, Math.max(q[n]!, Math.min(p[m]!, q[n + 1]!))]];
+          if (blocksDown) [down, atDown] = [false, [x, y, Math.min(q[n + 1]!, Math.max(p[m + 1]!, q[n]!))]];
+          if (!up && !down) return { up, down, atUp: atUp!, atDown: atDown! };
         }
       }
     }
   }
-  return { up, down };
+  return { up, down, ...(atUp ? { atUp } : {}), ...(atDown ? { atDown } : {}) };
 }
 
 /** How far a part goes to be drawn clear of the others, with a gap. Others that it does not pass do not count. */
@@ -100,8 +123,8 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
   const ids = [...solids.keys()];
   if (ids.length < 2) return ids.map((body) => ({ body, offset: [0, 0, 0] }));
   const turned = new Map(ids.map((id) => [id, TURN.map((t) => solids.get(id)!.moved(t))]));
-  const known = new Map<string, { readonly up: boolean; readonly down: boolean }>();
-  const pass = (a: string, b: string, k: number): { readonly up: boolean; readonly down: boolean } => {
+  const known = new Map<string, Pass>();
+  const pass = (a: string, b: string, k: number): Pass => {
     const key = `${a} ${b} ${k}`;
     let r = known.get(key);
     if (!r) known.set(key, (r = passes(turned.get(a)![k]!, turned.get(b)![k]!, SKIN + Math.max(hints.get(a)?.bite ?? 0, hints.get(b)?.bite ?? 0))));
@@ -119,12 +142,22 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
   // Bought parts first, then small ones, so that what is left at the end is the part all others go on.
   const rank = (id: string): number => (hints.get(id)?.still ? -1 : (hints.get(id)?.last ?? 0));
   const left = [...ids].sort((a, b) => rank(b) - rank(a) || volumeOf(solids.get(a)!) - volumeOf(solids.get(b)!));
-  const outOrder: { readonly id: string; readonly way?: (typeof WAYS)[number]; readonly stuck?: true }[] = [];
+  /** What a part runs into first, each way. */
+  const inWay = (id: string, others: readonly string[]): InWay[] => WAYS.flatMap((w) => {
+    const hits = others.flatMap((body) => {
+      const at = pass(id, body, w.k)[w.s > 0 ? 'atUp' : 'atDown'];
+      return at ? [{ way: w.way, body, at: BACK[w.k]!(at) }] : [];
+    });
+    return hits.sort((a, b) => w.s * (a.at[w.k] - b.at[w.k])).slice(0, 1);
+  });
+
+  const outOrder: { readonly id: string; readonly way?: (typeof WAYS)[number]; readonly stuck?: true; readonly inWay?: readonly InWay[] }[] = [];
   while (left.length > 1) {
     let next: (typeof outOrder)[number] | undefined;
-    // A bought part comes off the way it faces. Only when none can, other ways are tried.
-    for (const [id, asFaced] of [...left.filter((x) => hints.get(x)?.facing).map((x) => [x, true] as const), ...left.map((x) => [x, false] as const)]) {
-      const others = left.filter((x) => x !== id);
+    // A bought part comes off the way it faces. Only when none can, other ways are tried, and last of all a gear that turns on its way.
+    const tries = [...left.filter((x) => hints.get(x)?.facing).map((id) => ({ id, asFaced: true, turning: false })), ...left.map((id) => ({ id, asFaced: false, turning: false })), ...left.filter((x) => hints.get(x)?.runsWith).map((id) => ({ id, asFaced: false, turning: true }))];
+    for (const { id, asFaced, turning } of tries) {
+      const others = left.filter((x) => x !== id && !(turning && hints.get(id)!.runsWith!.includes(x)));
       const facing = hints.get(id)?.facing;
       const free = WAYS.filter((w) => others.every((o) => pass(id, o, w.k)[w.s > 0 ? 'up' : 'down']));
       const way = free.find((w) => w.way === facing) ?? (asFaced ? undefined : free.sort((a, b) => travel(id, others, a) - travel(id, others, b))[0]);
@@ -133,14 +166,14 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
         break;
       }
     }
-    next ??= { id: left[0]!, stuck: true };
+    next ??= { id: left[0]!, stuck: true, inWay: inWay(left[0]!, left.slice(1)) };
     outOrder.push(next);
     left.splice(left.indexOf(next.id), 1);
   }
 
   const steps: FitStep[] = [{ body: left[0]!, offset: [0, 0, 0] }];
   const boxOf = (id: string, offset: V3): { min: number[]; max: number[] } => ({ min: solids.get(id)!.min.map((x, k) => x + offset[k]!), max: solids.get(id)!.max.map((x, k) => x + offset[k]!) });
-  for (const { id, way, stuck } of outOrder.reverse()) {
+  for (const { id, way, stuck, inWay: blocked } of outOrder.reverse()) {
     const own = solids.get(id)!;
     /** How much of the box of this part lies in the box of another, with some room around it. */
     const shared = (o: string): number => {
@@ -150,7 +183,7 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
     const host = steps.map((s) => ({ s, much: shared(s.body) })).reduce((a, b) => (b.much > a.much ? b : a));
     const from = host.much > 0 ? host.s.offset : ([0, 0, 0] as V3);
     if (!way) {
-      steps.push({ body: id, offset: from, on: host.s.body, ...(stuck ? { stuck } : {}) });
+      steps.push({ body: id, offset: from, on: host.s.body, ...(stuck ? { stuck, inWay: blocked ?? [] } : {}) });
       continue;
     }
     const here = boxOf(id, from);

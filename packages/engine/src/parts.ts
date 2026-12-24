@@ -34,7 +34,8 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
   const value = params.size > 0 || doc.parameters.length === 0 ? valueIn(doc, params) : () => undefined;
   const moves = new Set(m.joints.map((j) => j.body));
   const holds = m.joints.flatMap((j) => ('on' in j && j.on !== undefined && !moves.has(j.on) ? [[j.on, { still: true }] as const] : []));
-  return new Map<string, PartHint>([...holds, ...doc.features.flatMap((f): (readonly [string, PartHint])[] => {
+  const pairs = m.joints.flatMap((j) => (j.kind === 'gears' ? [[j.body, j.by], [j.by, j.body]] as const : []));
+  const out = new Map<string, PartHint>([...holds, ...doc.features.flatMap((f): (readonly [string, PartHint])[] => {
     if (f.kind !== 'standardPart') return [];
     // A motor goes in where there is a way in. A part on its shaft may have a flat, and the shaft is drawn round.
     if (f.part === 'motor') return [[f.id, { bite: MOTORS[f.size]?.shaft.flat ?? 0 }] as const];
@@ -42,6 +43,8 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
     const places = f.places.map((p) => p.map((x) => value(x.expr)) as unknown as V3).filter((p) => p.every((x) => x !== undefined));
     return [[f.id, { facing: f.facing, places, last: LAST[f.part], ...(h ? { bite: (h.nominal - h.tapDrill) / 2 } : {}) }] as const];
   })]);
+  for (const [a, b] of pairs) out.set(a, { ...out.get(a), runsWith: [...(out.get(a)?.runsWith ?? []), b] });
+  return out;
 }
 
 const PLACES = new Set(['move', 'rotate', 'place']);

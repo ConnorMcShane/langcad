@@ -23,9 +23,9 @@ async function build(source: string): Promise<Built> {
     const steps = [{ id: 'plate', kind: 'extrude', state: 'ok' }, { id: 'miss', kind: 'extrude', state: 'error' }];
     const diagnostics = [{ severity: 'error', code: 'CUT_MISSES_BODY', message: 'it removes nothing', span: { start: 0, end: 0 } }];
     const body = { id: 'plate', name: 'Plate', visible: true, min: [0, 0, 0], max: [20, 10, 5], faces: 6, edges: 12, flat: [], round: [] };
-    return { compiled, result: null, meshes: new Map(), report: { ok: false, diagnostics, steps, bodies: [body], print: [], places: [], parts: [], fit: [], expected: { met: 0, of: 0 } } } as unknown as Built;
+    return { compiled, result: null, meshes: new Map(), report: { ok: false, diagnostics, steps, bodies: [body], print: [], places: [], parts: [], fit: [], shafts: [], expected: { met: 0, of: 0 } } } as unknown as Built;
   }
-  return { compiled, result: null, meshes: new Map(), report: { ok: compiled.ok, diagnostics: compiled.diagnostics, steps: [], bodies: [], print: [], places: [], parts: [], fit: [], expected: { met: 0, of: 0 } } } as unknown as Built;
+  return { compiled, result: null, meshes: new Map(), report: { ok: compiled.ok, diagnostics: compiled.diagnostics, steps: [], bodies: [], print: [], places: [], parts: [], fit: [], shafts: [], expected: { met: 0, of: 0 } } } as unknown as Built;
 }
 
 function setup(turns: Turn[], hooks: { onTurn?: (n: number) => void; open?: string } = {}) {
