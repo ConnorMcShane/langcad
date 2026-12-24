@@ -642,6 +642,8 @@ holes = extrude(spots, through: true, cut: plate)
     const cut = (await buildProgram(engine, trimmed)).report;
     expect(cut.diagnostics).toEqual([]);
     expect(cut.bodies[0]!.min[1]).toBeCloseTo(6);
+    // A body that is moved after the cut lies elsewhere than its sketch, and its holes are right.
+    expect((await buildProgram(engine, `${PLATE(40)}up = move(plate, by: (200, 0, 0))\n`)).report.diagnostics).toEqual([]);
     // A hole at the edge does cut, as a notch does.
     expect(await found(25)).toEqual([]);
   });

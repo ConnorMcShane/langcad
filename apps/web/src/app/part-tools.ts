@@ -24,11 +24,11 @@ export interface PartToolState {
   readonly measuring?: boolean;
 }
 
-export type PartToolGroup = 'history' | 'sketch' | 'features' | 'modify' | 'edges' | 'inspect';
+export type PartToolGroup = 'history' | 'sketch' | 'features' | 'assembly' | 'modify' | 'edges' | 'inspect';
 
 /** The name of a part toolbar group, as its accessible name and in tool search. */
 export function partGroupName(group: PartToolGroup): string {
-  return { history: 'History', sketch: 'Sketch', features: 'Features', modify: 'Modify', edges: 'Edge features', inspect: 'Inspect' }[group];
+  return { history: 'History', sketch: 'Sketch', features: 'Features', assembly: 'Assembly', modify: 'Modify', edges: 'Edge features', inspect: 'Inspect' }[group];
 }
 
 /** One method of a split tool (the arrow beside the button): it has its own label, help and run. */
@@ -113,6 +113,22 @@ function drawingTool(): PartTool {
     help: 'Draw each visible part from the front, the top and the right with its sizes, on an A4 sheet to print or keep. Nothing is changed.',
     disabled: (s) => s.locked || s.busy,
     run: openDrawing,
+  };
+}
+
+/** Screws, nuts, washers and bearings from a shop, put into the holes that are clicked. */
+function insertTool(): PartTool {
+  return {
+    id: 'standardPart',
+    label: 'Insert a screw, nut, washer or bearing',
+    text: 'Insert',
+    icon: 'standardPart',
+    group: 'assembly',
+    testId: 'new-standard-part',
+    keywords: ['screw', 'bolt', 'nut', 'washer', 'bearing', 'fastener', 'hardware', 'standard part', 'bought', 'M3', 'M4', 'M5', '608', 'assembly'],
+    help: 'Put a real screw, nut, washer or ball bearing into the holes you click. The size and length are proposed from the hole.',
+    disabled: (s) => s.locked || s.busy,
+    run: () => openFeatureDialog({ mode: 'create', kind: 'standardPart' }, pickKindOf('standardPart')),
   };
 }
 
@@ -371,6 +387,7 @@ export function partTools(): readonly PartTool[] {
     patternTool(),
     mirrorTool(),
     combineTool(),
+    insertTool(),
     transformTool('move'),
     transformTool('rotate'),
     transformTool('scale'),

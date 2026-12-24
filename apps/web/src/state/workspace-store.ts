@@ -21,7 +21,7 @@ export type OriginPlanesMode = 'auto' | 'show' | 'hide';
 /** The feature dialog open in the left panel: a new feature of a kind, or an existing feature being edited. */
 /** `method` picks the method of a split tool: a circular pattern, for example. */
 export type FeatureDialogState =
-  | { readonly mode: 'create'; readonly kind: 'extrude' | 'revolve' | 'sweep' | 'loft' | 'helix' | 'fillet' | 'chamfer' | 'shell' | 'hole' | 'pattern' | 'mirror' | 'boolean' | 'split' | 'thread' | 'move' | 'rotate' | 'scale' | 'thicken' | 'draft' | 'rib' | 'surface'; readonly method?: 'linear' | 'circular' | 'union' | 'subtract' | 'intersect' } | { readonly mode: 'edit'; readonly featureId: string };
+  | { readonly mode: 'create'; readonly kind: 'extrude' | 'revolve' | 'sweep' | 'loft' | 'helix' | 'fillet' | 'chamfer' | 'shell' | 'hole' | 'pattern' | 'mirror' | 'boolean' | 'split' | 'thread' | 'move' | 'rotate' | 'scale' | 'thicken' | 'draft' | 'rib' | 'surface' | 'standardPart'; readonly method?: 'linear' | 'circular' | 'union' | 'subtract' | 'intersect' } | { readonly mode: 'edit'; readonly featureId: string };
 /** The offset-plane dialog: a new plane, or an existing offset plane by its feature id. */
 export type PlaneDialogState = { readonly mode: 'create' } | { readonly mode: 'edit'; readonly featureId: string };
 

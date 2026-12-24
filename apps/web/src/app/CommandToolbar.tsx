@@ -21,7 +21,7 @@ export const SKETCH_SLOT_ID = 'sketch-toolbar-slot';
 const MORE_ID = 'more';
 /** Large enough to tell the tools apart at a glance: the icon stands alone, and the name is in the tooltip. */
 const TOOL_ICON = 20;
-const GROUP_ORDER: PartToolGroup[] = ['sketch', 'history', 'features', 'modify', 'edges', 'inspect'];
+const GROUP_ORDER: PartToolGroup[] = ['sketch', 'history', 'features', 'assembly', 'modify', 'edges', 'inspect'];
 
 /** A method that has an icon of its own shows it (Loft, Helix, Split); the others show their tool's icon. */
 function methodIcon(id: string, fallback: IconName): IconName {

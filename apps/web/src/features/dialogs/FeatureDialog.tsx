@@ -54,6 +54,8 @@ import { buildCombine, type CombineDraft } from '../../modelling/combine-forms';
 import { buildSplit, planeOfListRow, type SplitDraft } from '../../modelling/split-forms';
 import { buildThread, diameterOfSubject, previewOf, type ThreadDraft } from '../../modelling/thread-forms';
 import { ThreadFields } from './ThreadFields';
+import { StandardPartFields } from './StandardPartFields';
+import { buildStandardPart, fillsHoles, insertName, seatOfPick, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
 import { MoveFields, RotateFields, ScaleFields } from './TransformFields';
 import { ThickenFields, TiltFields } from './ThickenFields';
 import { RibFields, SurfaceFields } from './RibFields';
@@ -153,7 +155,7 @@ function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modellin
     return { kind, featureId: dialog.featureId, editing: true, initial: draft ?? defaultDraft(kind, '', ''), original };
   }
   const firstBody = Object.keys(modelling.getState().bodies)[0] ?? '';
-  const base = defaultDraft(dialog.kind, defaultFeatureName(doc, dialog.kind), firstBody);
+  const base = defaultDraft(dialog.kind, dialog.kind === 'standardPart' ? insertName(doc, 'screw') : defaultFeatureName(doc, dialog.kind), firstBody);
   // A new extrude or revolve starts with the sketch that is selected (a sketch just finished is), using its largest
   // region: the outer boundary, not a hole inside it.
   // The sketch to start from: the selected one, else the most recently finished sketch that has regions.
@@ -192,7 +194,7 @@ function threadDiameter(draft: ThreadDraft, picks: readonly TopoPick[], ctx: Bui
 /** The dialog that edits a stored feature: a pattern or a mirror is told apart by its spec. */
 function dialogKindOf(f: Feature): DialogKind {
   if (f.kind === 'pattern') return f.spec.type === 'mirror' ? 'mirror' : 'pattern';
-  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' || f.kind === 'helix' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'split' || f.kind === 'thread' || f.kind === 'move' || f.kind === 'rotate' || f.kind === 'scale' || f.kind === 'thicken' || f.kind === 'draft' || f.kind === 'rib' || f.kind === 'surface') return f.kind;
+  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' || f.kind === 'helix' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'split' || f.kind === 'thread' || f.kind === 'move' || f.kind === 'rotate' || f.kind === 'scale' || f.kind === 'thicken' || f.kind === 'draft' || f.kind === 'rib' || f.kind === 'surface' || f.kind === 'standardPart') return f.kind;
   return 'extrude';
 }
 
@@ -416,7 +418,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   // A dialog that picks (hole, pattern, mirror) moves the view clear of its box when the part would be under it.
   // The view keeps its direction and distance. Once, when the dialog opens: the box is measured after it is drawn.
   useEffect(() => {
-    if (session.kind !== 'hole' && session.kind !== 'pattern' && session.kind !== 'mirror') return;
+    if (session.kind !== 'hole' && session.kind !== 'pattern' && session.kind !== 'mirror' && session.kind !== 'standardPart') return;
     const frame = requestAnimationFrame(() => {
       clearViewOfDialog();
     });
@@ -424,6 +426,21 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     // Opened once per dialog session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Holes that are filled can be clicked too: the screws and nuts in them are hidden while the input is shown.
+  const docBefore = useMemo(() => ({ ...doc, features: doc.features.filter((f) => f.id !== session.featureId) }), [doc, session.featureId]);
+  const pickingHoles = session.kind === 'standardPart' && !showResult;
+  useEffect(() => {
+    if (!pickingHoles) return;
+    const store = workspaceStore.getState();
+    const out = fillsHoles(docBefore).filter((id) => !store.hiddenBodies.includes(id));
+    for (const id of out) store.setBodyVisible(id, false);
+    return () => {
+      for (const id of out) workspaceStore.getState().setBodyVisible(id, true);
+    };
+    // The list is made once for each time the input is shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickingHoles]);
 
   // The viewport shows the input or the result, as the user chose. Picks belong to the input view only.
   useEffect(() => {
@@ -824,6 +841,9 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
             holes={doc.features.flatMap((f) => { const p = f.kind === 'hole' ? f.points?.[0] : undefined; return f.kind === 'hole' && p !== undefined ? [{ id: f.id, name: f.name, point: p }] : []; })}
           />
         ) : null}
+        {draft.kind === 'standardPart' ? (
+          <StandardPartFields draft={draft} update={update as (p: Partial<StandardPartDraft>) => void} errors={attempted ? errors : {}} doc={docBefore} env={env} seats={seatsOf(picks, ctx)} />
+        ) : null}
         {draft.kind === 'split' ? (
           <SplitFields
             draft={draft}
@@ -982,6 +1002,11 @@ function engineFieldOf(draft: FeatureDraft, code: string, message: string): Engi
   return undefined;
 }
 
+/** The holes behind the picked faces, as the view shows them. */
+function seatsOf(picks: readonly Pick[], ctx: BuildContext): (Seat | null)[] {
+  return picks.map((p) => seatOfPick(p, ctx, bodyCatalog.getState().bodies[p.bodyId]));
+}
+
 function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext, repeat: RepeatInputs): BuildResult {
   switch (draft.kind) {
     case 'extrude':
@@ -1025,6 +1050,8 @@ function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext, repea
       return buildRib(draft, ctx);
     case 'surface':
       return buildSurface(draft, ctx);
+    case 'standardPart':
+      return buildStandardPart(draft, seatsOf(picks, ctx), ctx);
   }
 }
 

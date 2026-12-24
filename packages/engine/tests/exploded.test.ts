@@ -91,3 +91,27 @@ it('a place given by hand moves the part and what sits on it, in the first pictu
   expect(c[0]).not.toBe(a[0]);
   expect(c.slice(1)).toEqual(a.slice(1));
 });
+
+it('a wheel on a plain stub slides off, and a cap or a screw in the end keeps it on', async () => {
+  const program = (on: string, end: string): string => `model("A")
+s = sketch(on: ${on}) { r = rect(center: (0, 0), size: (40, 30)) }
+block = extrude(s, distance: 10 mm)
+a_p = plane(${on}, offset: 10 mm)
+t = sketch(on: a_p) { c = circle(center: (0, 0), diameter: 6 mm) }
+stub = extrude(t, distance: 12 mm, join: block)
+w_p = plane(${on}, offset: 11 mm)
+u = sketch(on: w_p) {
+  rim = circle(center: (0, 0), diameter: 24 mm)
+  bore = circle(center: (0, 0), diameter: 6 mm + loose)
+}
+wheel = extrude(u, distance: 10 mm)
+turn = hinge(wheel, on: block, axis: ${on === 'YZ' ? 'X' : on === 'XZ' ? 'Y' : 'Z'}, at: (0, 0, 0))
+${end}`;
+  const codes = async (on: string, end = ''): Promise<string[]> => (await buildProgram(engine, program(on, end))).report.diagnostics.map((d) => d.code);
+  expect(await codes('YZ')).toEqual(['SLIDES_OFF']);
+  expect(await codes('XZ')).toEqual(['SLIDES_OFF']);
+  // On an upright pin its weight holds it.
+  expect(await codes('XY')).toEqual([]);
+  const cap = 'c_p = plane(YZ, offset: 22 mm)\nv = sketch(on: c_p) { c = circle(center: (0, 0), diameter: 10 mm) }\ncap = extrude(v, distance: 2 mm)\nfix = attach(cap, to: block)\n';
+  expect(await codes('YZ', cap)).toEqual([]);
+}, 60_000);

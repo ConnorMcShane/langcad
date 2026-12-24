@@ -101,6 +101,12 @@ function passes(a: Solid, b: Solid, skin: number): Pass {
   return { up, down, ...(atUp ? { atUp } : {}), ...(atDown ? { atDown } : {}) };
 }
 
+/** Whether one part can slide away past another. `bite` is how deep the thread of a screw may cut into the other (mm). */
+export function canLeave(a: Solid, b: Solid, way: Way, bite = 0): boolean {
+  const { k, s } = WAYS.find((w) => w.way === way)!;
+  return passes(a.moved(TURN[k]!), b.moved(TURN[k]!), SKIN + bite)[s > 0 ? 'up' : 'down'];
+}
+
 /** How far a part goes to be drawn clear of the others, with a gap. Others that it does not pass do not count. */
 export function clearBy(here: Box, way: Way, others: readonly Box[], gap: number): number {
   const { k: axis, s } = WAYS.find((w) => w.way === way)!;

@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 17:56
+Updated: 2026-12-24 18:06
 
 ## Decisions
 
@@ -23,14 +23,14 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | Step | Item | Status | What you get |
 |---|---|---|---|
-| Assemblies by hand | Insert screws, nuts, washers and bearings | planned | A button, a size, and a click on a hole |
+| Assemblies by hand | Insert screws, nuts, washers and bearings | live | The Insert button: click the holes, and the size and length are proposed |
 | Assemblies by hand | Insert a motor or a servo | planned | Pick the type, then click the face it sits on |
 | Assemblies by hand | Fit two parts together | planned | Click a face or a hole on each, and one moves into place |
 | Assemblies by hand | Hinge, slider and fixed joints | planned | Click the two parts and the axis, with limits |
 | Assemblies by hand | Gears, pulleys and belts | planned | Draw them and link them without writing text |
 | Ambitious designs | Hard benchmark tasks | building | A geared car that steers, a drone and a robot arm, tried by Haiku and Opus |
 | Ambitious designs | More parts to buy | planned | Brushless motors, propellers, standoffs and batteries, as far as the trials show they are missed |
-| Ambitious designs | Say when a turning part can slide off | building | A warning for a wheel with nothing to hold it on |
+| Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
 | Room to work | The assistant in its own window | planned | Move it to a second screen, and the 3D view gets the space |
 | Room to work | A calmer toolbar | planned | The tools you use most, and the rest one click away |
 | Look and weight | Colour and material of each part | planned | Seen in the 3D view, in pictures and in 3MF files |
@@ -73,6 +73,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 18:06 | An Insert button: click holes and real screws, nuts, washers or bearings go in, with the size and length proposed. A wheel with nothing to hold it on gets a warning. First try at three hard designs (a geared car that steers, a drone, a robot arm): Opus made all three convincingly in one go, Haiku got the ideas right but left parts loose. A false warning that Opus got on its drone is fixed |
 | 2026-12-24 17:56 | Decided on this page: the assistant keeps starting with Qwen, and it gets its own window that can go on a second screen |
 | 2026-12-24 17:55 | On the plan page: your questions come first, and the overall percentage is back |
 | 2026-12-24 17:42 | A new plan page: what is left, step by step, then questions with buttons that reach the assistant, then what is new |

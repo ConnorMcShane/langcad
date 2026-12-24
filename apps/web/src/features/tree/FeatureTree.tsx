@@ -28,7 +28,7 @@ import type { OpResult } from '../../modelling/modelling-controller';
 
 /** The dialog a feature kind opens, or null for kinds that have no dialog yet. */
 function dialogKindOf(kind: RowKind): DialogKind | null {
-  return kind === 'extrude' || kind === 'revolve' || kind === 'sweep' || kind === 'loft' || kind === 'helix' || kind === 'fillet' || kind === 'chamfer' || kind === 'shell' || kind === 'hole' || kind === 'pattern' || kind === 'mirror' || kind === 'boolean' || kind === 'split' || kind === 'thread' ? kind : null;
+  return kind === 'extrude' || kind === 'revolve' || kind === 'sweep' || kind === 'loft' || kind === 'helix' || kind === 'fillet' || kind === 'chamfer' || kind === 'shell' || kind === 'hole' || kind === 'pattern' || kind === 'mirror' || kind === 'boolean' || kind === 'split' || kind === 'thread' || kind === 'standardPart' ? kind : null;
 }
 
 /**

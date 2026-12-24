@@ -21,6 +21,7 @@ export type IconName =
   | 'helix'
   | 'split'
   | 'thread'
+  | 'standardPart'
   | 'delete-part'
   | 'mirror'
   | 'measure'
@@ -168,6 +169,14 @@ const PATHS: Record<IconName, ReactElement> = {
     <>
       <rect x="4" y="1.5" width="8" height="13" rx="0.6" />
       <path d="M4 4.5 L12 6.5 M4 7.5 L12 9.5 M4 10.5 L12 12.5" />
+    </>
+  ),
+  // A bought part: a hex nut beside a screw, in the accent colour because it is what the tool adds.
+  standardPart: (
+    <>
+      <path d="M2 3.2h5v3H2zM3.4 6.2h2.2v8H3.4z" style={ACCENT} />
+      <path d="M11.4 8.2l2.8 1.6v3.2l-2.8 1.6-2.8-1.6V9.8z" />
+      <circle cx="11.4" cy="11.4" r="1.2" />
     </>
   ),
   // Delete part: a body with a minus sign.

@@ -8,6 +8,7 @@ import { takeApart, type FitStep } from './exploded';
 import { partHints, partsList, type PartLine } from './parts';
 import { onShafts, shaftLine, slipping, type OnShaft } from './shaft';
 import { Solid } from './solid';
+import { slidesOff } from './stays-on';
 import { noWayIn } from './way-in';
 import { checkMotion, NOTHING_MOVES, type Drive, type Mechanism, type MotionReport } from './moving';
 
@@ -353,6 +354,8 @@ function besideBody(doc: ModelDocument, compiled: Compiled, result: RegenResult)
   const out: Diag[] = [];
   for (const f of doc.features) {
     if (f.kind !== 'extrude' || f.operation !== 'cut' || f.target === undefined || f.profiles.length < 2 || result.features.get(f.id)?.state !== 'ok') continue;
+    // The finished body is compared with the sketch. One that was moved after the cut lies elsewhere, so nothing can be said.
+    if (doc.features.slice(doc.features.indexOf(f) + 1).some((x) => (x.kind === 'move' || x.kind === 'rotate' || x.kind === 'scale' || x.kind === 'place') && x.target === f.target && !x.copy)) continue;
     const [body, solved] = [result.bodies.get(f.target), result.sketches.get(f.profiles[0]!.sketchId)];
     const sketch = doc.features.find((x) => x.id === f.profiles[0]!.sketchId);
     if (!body || !solved || sketch?.kind !== 'sketch') continue;
@@ -620,17 +623,19 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const missed = ok ? unmet(compiled, bodies) : [];
   const bought = new Map(doc.features.flatMap((f) => (f.kind === 'standardPart' ? [[f.id, f] as const] : [])));
   const made = bodies.filter((b) => !bought.has(b.id));
-  const bites = new Map([...partHints(doc, mechanism, result?.paramValues)].flatMap(([id, h]) => (h.bite === undefined ? [] : [[id, h.bite] as const])));
-  const motion = ok && bodies.length > 1 ? checkMotion(mechanism, meshes, bites) : undefined;
-  const fit = ok && bodies.length > 1 ? takeApart(new Map(bodies.flatMap((b) => {
+  const hints = partHints(doc, mechanism, result?.paramValues);
+  const solids = new Map(ok && bodies.length > 1 ? bodies.flatMap((b) => {
     const s = b.visible && meshes.has(b.id) ? Solid.of([meshes.get(b.id)!]) : null;
     return s ? [[b.id, s] as const] : [];
-  })), partHints(doc, mechanism, result?.paramValues)) : [];
+  }) : []);
+  const bites = new Map([...hints].flatMap(([id, h]) => (h.bite === undefined ? [] : [[id, h.bite] as const])));
+  const motion = ok && bodies.length > 1 ? checkMotion(mechanism, meshes, bites) : undefined;
+  const fit = ok && bodies.length > 1 ? takeApart(solids, hints) : [];
   if (ok) missed.push(...lostJoints(mechanism));
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
   const shafts = ok ? onShafts(compiled, bodies) : [];
   missed.push(...slipping(compiled, shafts), ...(result ? noWayIn(compiled, result, fit, meshes, motion?.overlaps ?? []) : []));
-  if (motion) missed.push(...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, motion));
+  if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, motion));
   return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), parts: result ? partsList(doc, bodies, result.paramValues) : [], fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 
