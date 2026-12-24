@@ -23,12 +23,6 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | Step | Item | Status | What you get |
 |---|---|---|---|
-| Assemblies by hand | Insert screws, nuts, washers and bearings | live | The Insert button: click the holes, and the size and length are proposed |
-| Assemblies by hand | Insert a motor or a servo | live | Pick the type and click the face: the holes it needs are cut with it |
-| Assemblies by hand | Fit two parts together | live | The Place button: click a face or a hole on each, and one moves into place |
-| Assemblies by hand | Hinge, slider and fixed joints | live | The Joint button: click the two parts and the axis, with limits; gears and belts that are drawn are linked here too |
-| Assemblies by hand | Brass inserts for 3D printed parts | live | Threaded inserts M2 to M5 that are melted in with a soldering iron: the Hole tool makes the hole a little too small on purpose, Insert puts the insert in and proposes a bolt that ends in it. A wrong hole or a thin wall gets a warning |
-| Assemblies by hand | Gears, pulleys and belts | live | The Gears button: two gears, a gear and a rack, two pulleys with a belt, or a worm and its wheel, on the shaft you click, turning together at once |
 | Ambitious designs | Hard benchmark tasks | building | A geared car that steers, a drone and a robot arm, tried by Haiku and Opus |
 | Ambitious designs | More parts to buy | planned | Brushless motors, propellers, standoffs and batteries, as far as the trials show they are missed |
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
@@ -388,6 +382,12 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Move the assembly in the 3D view | live | R12 | Drag a part that can move, or use the slider and the play button of its joint |
 | Check for collisions over the whole movement | live | R12 | Every joint is moved through its range at each build. Warnings say which parts meet, at which angle and where. One joint at a time |
 | Benchmark tasks for assemblies | built | R12 | On trial, so they count in no score yet (ADR-025): a drawer, bolted plates, a cart with wheels, and one held-out task. Marked by code: parts, bought parts, joints, collisions and the order of assembly. Haiku on its first try: 97%, all three open tasks fully right. Taking them into the score needs a new benchmark version and a new run of each model |
+| Insert screws, nuts, washers and bearings, by hand | live | R11 | The Insert button: click the holes, and the size and length are proposed |
+| Insert a motor or a servo, by hand | live | R11 | Pick the type and click the face: the holes it needs are cut with it |
+| Fit two parts together, by hand | live | R11 | The Place button: click a face or a hole on each, and one moves into place |
+| Hinge, slider and fixed joints, by hand | live | R12 | The Joint button: click the two parts and the axis, with limits; gears and belts that are drawn are linked here too |
+| Brass inserts for 3D printed parts, by hand | live | R11 | Threaded inserts M2 to M5 that are melted in with a soldering iron: the Hole tool makes the hole a little too small on purpose, Insert puts the insert in and proposes a bolt that ends in it. A wrong hole or a thin wall gets a warning |
+| Gears, pulleys and belts, by hand | live | R12 | The Gears button: two gears, a gear and a rack, two pulleys with a belt, or a worm and its wheel, on the shaft you click, turning together at once |
 
 ### Drawings and assembly guides
 

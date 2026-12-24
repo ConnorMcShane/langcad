@@ -9,7 +9,7 @@ npm run bench -- --list                              the models and the tasks
 npm run bench -- --model haiku --note "what is new"  one whole run
 npm run bench -- --model qwen4-35b --temperature 0   a local model
 npm run bench -- --model opus --task image-2-rope-wheel,edit-3-valve-body
-npm run bench -- --model haiku --trial               only the tasks on trial: assemblies and everyday requests
+npm run bench -- --model haiku --trial               only the tasks on trial: assemblies, everyday requests and machines
 npm run bench -- --check claude-haiku-5-5            a new model: see below
 npm run bench -- --resume RUN                        go on with a paused run
 npm run bench -- --recheck RUN                       mark the stored programs again
@@ -33,7 +33,7 @@ Claude models use Claude Code and the plan it is signed in with. A run pauses at
 - **Overall:** the mean of the categories.
 - **Passed:** every check was right in the end.
 - **Right first time:** passed with one build. It shows whether the language is easy to get right.
-- **On trial:** new tasks run with `--trial` and count in no score, until the benchmark version is raised (ADR-025, ADR-026).
+- **On trial:** new tasks run with `--trial` and count in no score, until the benchmark version is raised (ADR-025, ADR-026, ADR-031).
 
 ## Add a task
 

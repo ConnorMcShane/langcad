@@ -264,7 +264,8 @@ function armsOf(made: readonly Piece[], p: Part): Arm[] {
       return levels.length >= 3 ? [{ x: s.x, y: s.y, low: levels[0]!, high: levels.at(-1)! }] : [];
     });
     const others = made.filter((o) => o !== q);
-    const beside = (x: number, y: number, z: number, dir: number): string | undefined => others.find((o) => range(0, 315, 8).filter((a) => reach(o.solid, [x + 4 * Math.cos(a * DEG), y + 4 * Math.sin(a * DEG), z], [0, 0, dir], 4, 0.25) !== null).length >= 6)?.id;
+    // Round the hole, near to it or further out: a screw by the edge of a plate holds as well.
+    const beside = (x: number, y: number, z: number, dir: number): string | undefined => others.find((o) => [2.4, 3.2, 4].some((r) => range(0, 315, 8).filter((a) => reach(o.solid, [x + r * Math.cos(a * DEG), y + r * Math.sin(a * DEG), z], [0, 0, dir], 4, 0.25) !== null).length >= 6))?.id;
     const between = spots.filter((s) => {
       const [under, over] = [beside(s.x, s.y, s.low, -1), beside(s.x, s.y, s.high, 1)];
       return under !== undefined && over !== undefined && under !== over;

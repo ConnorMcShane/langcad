@@ -496,3 +496,17 @@ The Gears window writes the text that a person or the assistant would write (`pa
 A click gives numbers, not a link: a gear on a shaft that is clicked stays where it is when the shaft moves later. The same holds for bought parts (ADR-023).
 
 The window reads the program that it would write before it is kept, so a belt that is too short is refused there, in the words of the language, and the distance between the shafts comes from the same place as the shape.
+
+## ADR-031: machines in the benchmark, on trial first
+
+**Date:** 2026-12-24. **Status:** accepted by the assistant in autonomous mode; the user can change it.
+
+**Decision.** An eighth category: whole machines. A car that a motor drives and a servo steers, a quadcopter whose arms can be replaced, a robot arm with four motors and a gripper, and one held-out task. Haiku and Opus passed almost all other tasks, so those no longer show what is hard. The request gives what the machine must do and a few sizes; the design is free.
+
+**Marked by code.** `packages/benchmark/src/machines.ts` works from the joints and the shapes, not from names: which joint lies on the shaft of which motor, what that joint carries along, how fast and how far, and whether screws lie in the motor's own holes. So a car that steers by gears and one that steers by a bar are both right. Each reference gets full marks, and 29 known mistakes are caught by the check that is meant for them.
+
+**On trial**, for the same reason as ADR-025.
+
+**Limits.** Motors must lie along X, Y or Z. Whether a servo is strong enough, or the drone would fly, is not checked.
+
+**A faster report.** The check for collisions moved every part at every step of every joint. It now compares the boxes round two parts first, and looks only at the surfaces where the boxes meet. The results of 21 designs are the same to the last digit, in 44% less time.
