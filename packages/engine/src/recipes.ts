@@ -233,6 +233,38 @@ bar = extrude(bar_sketch, distance: thick)
 drive = gears(pinion, bar)`,
   },
   {
+    name: 'worm-drive',
+    asks: /\b(worm|(very|really) slow(ly)?|self[- ]locking)\b/i,
+    shows: 'A worm that turns a wheel 30 times slower, the wheel on a post. The wheel cannot turn the worm back.',
+    program: `model("Worm drive")
+# The worm lies along X on YZ planes, and its wheel lies flat. One turn of the worm moves the wheel by one tooth: 30 to 1.
+param tooth = 1.5 mm
+param thick = 10 mm
+param high = 20 mm # the axis of the worm above the ground
+param post = 8 mm
+worm_plane = plane(YZ, offset: -20 mm)
+worm_sketch = sketch(on: worm_plane) {
+  screw = worm(center: (0, high), module: tooth)
+  bore = circle(center: screw, diameter: 5 mm + tight)
+}
+screw = extrude(worm_sketch, distance: 40 mm)
+# Half its thickness below the axis of the worm. Its place and its slanted teeth follow from the worm.
+wheel_plane = plane(XY, offset: high - thick / 2)
+wheel_sketch = sketch(on: wheel_plane) {
+  wheel = gear(teeth: 30, meets: worm_sketch.screw)
+  bore = circle(center: wheel, diameter: post + sliding)
+}
+wheel = extrude(wheel_sketch, distance: thick)
+base_sketch = sketch(on: XY) { outline = rect(corner: (-32, -14), size: (64, 74), corner_radius: 4) }
+base = extrude(base_sketch, distance: 5 mm)
+seat_sketch = sketch(on: base.top) { seat = circle(center: wheel_sketch.wheel, diameter: post + 6 mm) }
+seat_up = extrude(seat_sketch, distance: high - thick / 2 - 5.5 mm, join: base)
+post_sketch = sketch(on: base.top) { pin = circle(center: wheel_sketch.wheel, diameter: post) }
+post_up = extrude(post_sketch, distance: high + thick / 2 - 3 mm, join: base)
+wheel_turn = hinge(wheel, on: base, axis: post_up.side(pin))
+drive = gears(screw, wheel)`,
+  },
+  {
     name: 'belt-drive',
     asks: /\b((timing|toothed|drive) belts?|belts?[- ](drives?|driven)|belts? and (\w+ )?pulleys?|pulleys? (and|with) (a |the )?(\w+ )?belts?|(timing|toothed) pulleys?|gt2)\b/i,
     shows: 'A motor that turns a larger wheel with a toothed belt: two pulleys, the belt, and the joint that turns them together.',
@@ -300,7 +332,7 @@ turn = hinge(wheel, on: drive, axis: Z, at: (0, 0, plate_t), from: 0 deg, to: 36
 ];
 
 /** The special things come first: a wheel with teeth is a gear, and a threaded knob needs its thread explained. */
-const FIRST = ['screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'motor-mount', 'bent-tube', 'square-to-round', 'box-with-lid'];
+const FIRST = ['worm-drive', 'screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'motor-mount', 'bent-tube', 'square-to-round', 'box-with-lid'];
 
 /**
  * The one recipe that a request asks for in so many words, or none. A small model that may choose for itself reads one that does not

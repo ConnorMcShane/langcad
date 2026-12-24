@@ -113,6 +113,41 @@ describe('rack: a straight bar with teeth', () => {
   });
 });
 
+describe('worm and wheel', () => {
+  const DRIVE = 'model("A")\nparam tooth = 1.5 mm\nw_plane = plane(YZ, offset: -20 mm)\na = sketch(on: w_plane) { s = worm(center: (0, 20), module: tooth) }\nscrew = extrude(a, distance: 40 mm)\ng_plane = plane(XY, offset: 15 mm)\nb = sketch(on: g_plane) { w = gear(teeth: 30, meets: a.s) }\nwheel = extrude(b, distance: 10 mm)\ndrive = gears(screw, wheel)\n';
+  const first = (text: string) => compileProgram(text).diagnostics[0]!;
+  const middle = (text: string) => {
+    const f = compileProgram(text).document.features.find((x) => x.id === 'b');
+    const p = f?.kind === 'sketch' ? f.entities.find((e) => e.id === 'w_c') : undefined;
+    return p?.kind === 'point' ? [Number(p.x.toFixed(6)) + 0, Number(p.y.toFixed(6)) + 0] : undefined;
+  };
+  it('the wheel lies beside the middle of its worm, on the side that is asked, and turns by one tooth for a turn', () => {
+    const c = compileProgram(DRIVE);
+    expect(c.diagnostics).toEqual([]);
+    expect(c.joints).toMatchObject([{ kind: 'gears', body: 'wheel', by: 'screw' }]);
+    expect(Math.abs((c.joints[0] as { ratio: number }).ratio)).toBeCloseTo(1 / 30, 9);
+    expect(middle(DRIVE)).toEqual([0, 30]);
+    expect(middle(DRIVE.replace('meets: a.s', 'meets: a.s, toward: -90 deg'))).toEqual([0, -30]);
+    expect(middle(DRIVE.replace('distance: 40 mm', 'distance: 60 mm'))).toEqual([10, 30]);
+    expect(c.document.features.filter((f) => f.kind === 'extrude').map((f) => (f.kind === 'extrude' ? f.twist?.about : ''))).toEqual(['s_c', 'w_c']);
+  });
+  it('a change in the app keeps the twist, and writes only the size that changed', () => {
+    const c = compileProgram(DRIVE);
+    const text = reconcile(DRIVE, { ...c.document, features: c.document.features.map((f) => (f.id === 'wheel' && f.kind === 'extrude' ? { ...f, extent: { kind: 'blind', distance: { expr: '10.05 mm' } } } : f)) });
+    expect(text).toBe(DRIVE.replace('distance: 10 mm', 'distance: 10.05 mm'));
+  });
+  it('says what is wrong', () => {
+    expect(first(DRIVE.replace('distance: 10 mm', 'distance: 6 mm'))).toMatchObject({ severity: 'warning', code: 'WORM_OFF_CENTRE', hint: expect.stringContaining('distance 10 mm') });
+    expect(first(DRIVE.replace('meets: a.s', 'meets: a.s, toward: 0 deg')).hint).toContain('90 deg or -90 deg');
+    expect(first(DRIVE.replace('meets: a.s', 'meets: a.s, module: 2 mm')).hint).toContain('Leave module out');
+    expect(first(DRIVE.replace('on: g_plane', 'on: w_plane')).message).toContain('right angle');
+    expect(first(DRIVE.replace('screw = extrude(a, distance: 40 mm)\n', '')).hint).toContain('Extrude the sketch of the worm first');
+    expect(first(DRIVE.replace('gears(screw, wheel)', 'gears(wheel, screw)')).hint).toContain('gears(screw, wheel)');
+    expect(first(DRIVE.replace('meets: a.s', 'center: (0, 30), module: 1.5')).hint).toContain('meets: a.s');
+    expect(first(DRIVE.replace('module: tooth)', 'module: tooth)\n  t = gear(center: (60, 0), teeth: 12, module: 2, helix: 10 deg)\n')).message).toContain('one extrude can turn only one');
+  });
+});
+
 describe('pulley and belt', () => {
   const DRIVE = 'model("A")\nparam x0 = 10 mm\na = sketch(on: XY) { p = pulley(center: (x0, 5), teeth: 20) }\nsmall = extrude(a, distance: 7 mm)\nb = sketch(on: XY) {\n  q = pulley(teeth: 60, meets: a.p, belt: 200 mm, toward: 90 deg)\n  bore = circle(center: q, diameter: 8 mm)\n}\nlarge = extrude(b, distance: 7 mm)\nc = sketch(on: XY) { loop = belt(from: a.p, to: b.q) }\nband = extrude(c, distance: 6 mm)\ndrive = gears(small, large)\n';
   const first = (text: string) => compileProgram(text).diagnostics[0]!;

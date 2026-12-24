@@ -5,6 +5,8 @@
 // `guess` is free, and only constraints place it. The coordinates stored are the values of the expressions now; the solver
 // recomputes them on every build.
 
+import { localToModel, yDirOf } from '../regen/frames';
+import type { PlaneFrame, V3 } from '../contracts/kernel';
 import { beltLength, GT2 } from './belts';
 import type { ExtraSketchEntity, Id, PointSel, ScalarInput, SketchConstraint, SketchConstraintKind, SketchEntity } from '../schema/types';
 import { SKETCH_ORIGIN_ID } from '../schema/types';
@@ -31,6 +33,11 @@ export interface SketchData {
   readonly racks: Map<string, RackShape>;
   /** The belt pulleys drawn here. */
   readonly pulleys: Map<string, PulleyShape>;
+  readonly worms: Map<string, WormShape>;
+  /** Shapes that turn as they are extruded, with the length of one full turn: above zero as a right-hand screw. */
+  readonly turns: Map<string, Len>;
+  /** Where its plane lies, when the program says it. */
+  readonly frame: PlaneFrame | undefined;
 }
 
 /** What a second gear, or a joint, has to know about a gear. Angles in radians. */
@@ -41,6 +48,19 @@ export interface GearShape {
   readonly pressure: number;
   /** Where the first tooth points. */
   readonly start: number;
+  /** How far the teeth slant, above zero as a right-hand screw. */
+  readonly helix: number;
+  /** The worm it was drawn for; how high the axis of that lies above this sketch, and which way the wheel goes when the worm turns. */
+  readonly worm?: { readonly name: string; readonly height: number; readonly way: 1 | -1 };
+}
+
+/** What its wheel has to know about a worm. Its thread stands at 0 deg in its sketch, and is right-handed. */
+export interface WormShape {
+  readonly center: Spot;
+  readonly module: Len;
+  readonly starts: number;
+  /** Halfway up the thread. */
+  readonly radius: Len;
 }
 
 /** What a belt, a second pulley or a joint has to know about a pulley. */
@@ -150,8 +170,9 @@ export class SketchBuilder {
     private readonly c: Compiler,
     id: Id,
     onFace: boolean,
+    frame?: PlaneFrame,
   ) {
-    this.data = { id, entities: [], extra: [], constraints: [], groups: new Map(), guesses: new Map(), onFace, gears: new Map(), racks: new Map(), pulleys: new Map() };
+    this.data = { id, entities: [], extra: [], constraints: [], groups: new Map(), guesses: new Map(), onFace, gears: new Map(), racks: new Map(), pulleys: new Map(), worms: new Map(), turns: new Map(), frame };
   }
 
   build(block: readonly Statement[]): void {
@@ -221,7 +242,7 @@ export class SketchBuilder {
     if (v.t !== 'ref' || v.path.length > 2) return undefined;
     const from = v.path.length === 2 ? this.c.sketchData(v.path[0]!.name) : this.data;
     const name = v.path.at(-1)!.name;
-    return (from?.gears.get(name) ?? from?.pulleys.get(name))?.center;
+    return (from?.gears.get(name) ?? from?.pulleys.get(name) ?? from?.worms.get(name))?.center;
   }
 
   spot(v: Value): Spot {
@@ -390,6 +411,9 @@ export class SketchBuilder {
       case 'rack':
         this.rack(name, b);
         return;
+      case 'worm':
+        this.worm(name, b);
+        return;
       case 'pulley':
         this.pulley(name, b);
         return;
@@ -518,6 +542,8 @@ export class SketchBuilder {
     if (toward && !meets) this.c.fail('MISSING_SETTING', 'toward belongs to meets', toward.span);
     if (meets && b.get('start')) this.c.fail('MISSING_SETTING', 'start belongs to center: with meets, the teeth get their turn from the other gear', b.get('start')!.span, 'Leave start out.');
     const given = b.get('module');
+    const drive = meets?.t === 'ref' ? this.c.worm(meets.path.map((p) => p.name), this.data) : undefined;
+    if (drive) return this.wormWheel(name, teeth, drive, b);
     const other = meets ? this.gearNamed(meets) : undefined;
     if (!given && !other) this.c.fail('MISSING_SETTING', 'gear needs module (length): the size of the teeth', b.span, 'Such as module: 2 mm. A gear measures module * teeth across.');
     const m = given ? this.c.positive(given, 'the module') : other!.module;
@@ -545,7 +571,19 @@ export class SketchBuilder {
       const s = b.get('start');
       start = s ? this.c.angle(s).num : 0;
     }
-    start = Math.atan2(Math.sin(start), Math.cos(start));
+    const slant = b.get('helix');
+    if (slant && other) this.c.fail('MISSING_SETTING', 'helix belongs to center: with meets, the slant of the teeth comes from the other gear', slant.span, 'Leave helix out.');
+    const helix = other ? -other.helix : slant ? this.c.angle(slant).num : 0;
+    if (Math.abs(helix) > Math.PI / 4 + 1e-9) this.c.fail('BAD_SIZE', 'the teeth can slant 45 deg at most', slant!.span, 'Such as helix: 20 deg.');
+    this.teeth(name, { center: at, teeth, module: m, pressure, start, helix }, play, b);
+  }
+
+  /** The outline of a gear that has its place. */
+  private teeth(name: string, gear: GearShape, play: Len, b: Bound): void {
+    const { center: at, teeth, module: m, pressure } = gear;
+    const start = Math.atan2(Math.sin(gear.start), Math.cos(gear.start));
+    const times = (k: number): Len => (isLiteral(m) ? lit(m.num * k) : { text: `${paren(m)} * ${fmt(k)}`, num: m.num * k });
+    const turn = 2 * Math.PI;
 
     // Radii in modules. The flank is the involute of the base circle; below that circle it goes straight to the foot.
     const pitch = teeth / 2;
@@ -588,7 +626,87 @@ export class SketchBuilder {
       curves.push(this.arc(next(), middle, down.at(-1)!, around[(i + 1) % teeth]!.up[0]!, false));
     });
     this.group(name, curves);
-    this.data.gears.set(name, { center: at, teeth, module: m, pressure, start });
+    this.data.gears.set(name, { ...gear, start });
+    if (Math.abs(gear.helix) > 1e-9) this.data.turns.set(name, times((Math.PI * teeth) / Math.tan(gear.helix)));
+  }
+
+  /** The wheel of a worm: beside the middle of its thread, with teeth that slant as the thread does and stand in its gaps. */
+  private wormWheel(name: string, teeth: number, drive: NonNullable<ReturnType<Compiler['worm']>>, b: Bound): void {
+    const meets = b.need('meets');
+    for (const k of ['module', 'pressure', 'helix', 'start'] as const) if (b.get(k)) this.c.fail('MISSING_SETTING', `${k} comes from the worm`, b.get(k)!.span, `Leave ${k} out.`);
+    const { shape, frame, middle } = drive;
+    if (middle === undefined) this.c.fail('MISSING_SETTING', `the worm '${drive.name}' has no length yet, and its wheel lies beside its middle`, meets.span, 'Extrude the sketch of the worm first, with distance:. Then draw the wheel below it.');
+    const mine = this.data.frame;
+    if (!frame || !mine) return this.c.fail('BAD_PLANE', 'the place of a worm and its wheel can be worked out only on XY, XZ, YZ or a plane(...) at an offset from these', meets.span, 'Draw both on such planes, not on a face.');
+    const dot = (a: V3, c: V3): number => a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
+    const [w, n] = [mine.normal, frame.normal];
+    if (Math.abs(dot(w, n)) > 1e-6) this.c.fail('BAD_PLANE', 'a worm and its wheel turn about axes at a right angle, and these two sketches look the same way', b.span, 'Draw the worm on YZ or XZ and its wheel on XY, or the other way round.');
+    // The middle of the thread, as a place in this sketch and its height above it.
+    const at = localToModel(frame, [shape.center[0].num, shape.center[1].num]).map((x, k) => x + n[k]! * middle - mine.origin[k]!) as unknown as V3;
+    const spot = [dot(at, mine.xDir), dot(at, yDirOf(mine))] as const;
+    const height = dot(at, w);
+    // The wheel lies across the axis of the worm: on one side of it or the other.
+    const along = Math.atan2(dot(n, yDirOf(mine)), dot(n, mine.xDir));
+    const sides = [along + Math.PI / 2, along - Math.PI / 2].map((x) => Math.atan2(Math.sin(x), Math.cos(x)));
+    const asked = b.get('toward');
+    const way = asked ? sides.find((x) => Math.cos(x - this.c.angle(asked).num) > 1 - 1e-6) : sides.sort((x, y) => Math.cos(y) + Math.sin(y) - Math.cos(x) - Math.sin(x))[0];
+    if (way === undefined) return this.c.fail('BAD_SIZE', 'the wheel can lie only across the axis of its worm', asked!.span, `Write toward: ${sides.map((x) => `${fmt(Math.round((x * 180) / Math.PI))} deg`).join(' or ')}.`);
+    const m = shape.module.num;
+    const pitch = (teeth * m) / 2;
+    const apart = pitch + shape.radius.num;
+    const middleOf = (s: number, k: 'cos' | 'sin'): Len => plus(lit(s), polar(lit(apart), k, { text: '', num: way, constant: true }));
+    // From the wheel to the worm, in the model and in the sketch of the worm.
+    const e = [0, 1, 2].map((k) => -Math.cos(way) * mine.xDir[k]! - Math.sin(way) * yDirOf(mine)[k]!) as unknown as V3;
+    const side = dot([w[1] * e[2] - w[2] * e[1], w[2] * e[0] - w[0] * e[2], w[0] * e[1] - w[1] * e[0]], n) > 0 ? 1 : -1;
+    const facing = Math.atan2(-dot(e, yDirOf(frame)), -dot(e, frame.xDir));
+    // A thread of the worm stands here along its axis, from its middle; half a step further is a gap, and there goes a tooth.
+    const thread = (m * shape.starts * facing) / 2 - middle;
+    const helix = Math.atan((m * shape.starts) / (2 * shape.radius.num));
+    const start = way + Math.PI + (side * (thread + (Math.PI * m) / 2)) / pitch - (height * Math.tan(helix)) / pitch;
+    const main = (d: V3): number => ([...d].sort((x, y) => Math.abs(y) - Math.abs(x))[0]! < 0 ? -1 : 1);
+    const gap = b.get('play');
+    this.teeth(name, { center: [middleOf(spot[0], 'cos'), middleOf(spot[1], 'sin')], teeth, module: shape.module, pressure: (20 * Math.PI) / 180, start, helix, worm: { name: drive.name, height, way: side * main(w) * main(n) > 0 ? 1 : -1 } }, gap ? this.c.length(gap) : lit(0.2), b);
+  }
+
+  /** A worm, cut across: its thread is this outline, turned as it is extruded. */
+  private worm(name: string, b: Bound): void {
+    const m = this.c.positive(b.need('module'), 'the module');
+    const at = this.spot(b.need('center'));
+    const starts = b.get('starts') ? this.c.count(b.need('starts'), 1, 4) : 1;
+    const times = (k: number): Len => (isLiteral(m) ? lit(m.num * k) : { text: `${paren(m)} * ${fmt(k)}`, num: m.num * k });
+    const wide = b.get('diameter');
+    const radius = wide ? half(this.c.positive(wide, 'the diameter')) : times(5);
+    const q = radius.num / m.num;
+    if (q < 3 || q > 15) this.c.fail('BAD_SIZE', `a worm of module ${fmt(m.num)} mm measures ${fmt(6 * m.num)} to ${fmt(30 * m.num)} mm across, halfway up its thread`, (wide ?? b.need('module')).span, `${fmt(10 * m.num)} mm is usual.`);
+    const gap = b.get('play');
+    const play = gap ? this.c.length(gap).num : 0.2;
+    if (play < 0 || play > m.num / 2) this.c.fail('BAD_SIZE', `the play must be between 0 and ${fmt(m.num / 2)} mm, half the module`, gap?.span ?? b.span, 'Such as play: 0.2 mm.');
+    // Along the axis the thread is a rack: its flanks are straight, 20 deg from upright. Across, half its width becomes an angle.
+    const angle = (up: number): number => (2 * (Math.PI / 4 - up * Math.tan(Math.PI / 9) - play / (4 * m.num))) / starts;
+    const spot = (up: number, t: number): Spot => {
+      const [r, a] = [plus(radius, times(up)), { text: `${fmt((t * 180) / Math.PI)} deg`, num: t, constant: true }];
+      return [plus(at[0], polar(r, 'cos', a)), plus(at[1], polar(r, 'sin', a))];
+    };
+    const middle = this.pinned(`${name}_c`, at);
+    let n = 0;
+    const point = (s: Spot): Id => this.pinned(`${name}_p${++n}`, s);
+    const steps = Array.from({ length: 9 }, (_, i) => -1.25 + (2.25 * i) / 8);
+    const threads = Array.from({ length: starts }, (_, i) => {
+      const t = (2 * Math.PI * i) / starts;
+      return { up: steps.map((h) => point(spot(h, t - angle(h)))), down: [...steps].reverse().map((h) => point(spot(h, t + angle(h)))) };
+    });
+    const curves: Id[] = [];
+    const next = (): string => `${name}_${curves.length + 1}`;
+    threads.forEach(({ up, down }, i) => {
+      const flank = (p: readonly Id[]): void => p.slice(1).forEach((x, k) => curves.push(this.line(next(), p[k]!, x, false)));
+      flank(up);
+      curves.push(this.arc(next(), middle, up.at(-1)!, down[0]!, false));
+      flank(down);
+      curves.push(this.arc(next(), middle, down.at(-1)!, threads[(i + 1) % starts]!.up[0]!, false));
+    });
+    this.group(name, curves);
+    this.data.worms.set(name, { center: at, module: m, starts, radius });
+    this.data.turns.set(name, times(Math.PI * starts));
   }
 
   /** A straight bar with teeth, laid against the gear it runs with. */

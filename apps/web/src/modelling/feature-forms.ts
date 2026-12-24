@@ -90,6 +90,8 @@ export interface ExtrudeDraft {
   readonly faceRef?: TopoRef;
   readonly operation: BodyOperation;
   readonly target: Id | '';
+  /** What its sketch says of a worm or slanted teeth. The dialog keeps it as it is. */
+  readonly twist?: ExtrudeFeature['twist'];
 }
 
 export interface RevolveDraft {
@@ -289,6 +291,7 @@ export function buildExtrude(d: ExtrudeDraft, ctx: BuildContext, facePick?: Pick
     extent,
     operation: d.operation,
     ...(target !== undefined ? { target } : {}),
+    ...(d.twist ? { twist: d.twist } : {}),
   };
   return { ok: true, feature };
 }
@@ -391,6 +394,7 @@ export function draftFromFeature(f: Feature): FeatureDraft | null {
         distance2: f.extent.kind === 'blind' && f.extent.distance2 ? (f.extent.distance2.expr) : '',
         offset: (f.extent.kind === 'toFace' || f.extent.kind === 'toPlane') && f.extent.offset ? f.extent.offset.expr : '',
         faceRef: f.extent.kind === 'toFace' ? f.extent.face : undefined,
+        ...(f.twist ? { twist: f.twist } : {}),
         operation: f.operation,
         target: f.target ?? '',
       };

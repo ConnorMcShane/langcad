@@ -464,3 +464,13 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 **One direction at a time.** A pointer has two directions and a place has three. A drag follows the axis that points the way the pointer goes.
 
 **Lines that make no shape are undo steps.** A change of only joints or `explode` lines used to change the text without a new build, so the sliders kept their old limits. Now it is a step of the history like any other. A change of only comments is still none.
+
+## ADR-028: slanted teeth and worms are a twist of an extrude, and what follows from a size is read again
+
+**Date:** 2026-12-24. **Status:** accepted by the assistant in autonomous mode; the user can change it.
+
+**Twist.** An extrude can turn its outline as it rises: `twist: { lead, about }` in the model. The language has no word for it on `extrude`. It follows from the sketch: a `worm(...)`, a `gear(..., helix:)` or the wheel of a worm says how much its extrude turns, and about which point. So the text cannot ask for teeth that do not fit. A round hole about the same middle stays a true cylinder. A pattern of a twisted extrude is refused with a message.
+
+**The wheel of a worm.** `gear(teeth, meets: worm_sketch.screw)` on a plane at a right angle takes its size, its slant and its place from the worm. The worm is extruded first, because the wheel sits beside the middle of its length. The wheel is a plain slanted gear and not hollowed round the worm, so the two touch at a point. That is enough for hand-driven and light printed parts, not for heavy loads.
+
+**What follows from a size.** The wheel of a worm, the second pulley of a belt and the teeth of a gear are worked out when the text is read. A size changed in the side panel used to change only the model, so they stayed behind and were then written out in full as hundreds of points. Now the change is written into the text first, and the text is read again (`follow` in `packages/document/src/lang/reconcile.ts`). It is one undo step. If the changed text has an error, the edit is kept as before.

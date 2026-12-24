@@ -237,7 +237,8 @@ function amounts(m: Mechanism, values: ReadonlyMap<string, number>): (body: stri
     const g = drivenBy.get(body);
     if (g) {
       const push = g.ratio * amount(g.by) * same(g.by, g.byLine) * same(body, g.line);
-      return g.slides ? push : -push * (dot(g.line.dir, g.byLine.dir) < 0 ? -1 : 1);
+      // A worm and its wheel lie across each other: the ratio says which way.
+      return g.slides ? push : -push * (dot(g.line.dir, g.byLine.dir) < -0.5 ? -1 : 1);
     }
     const h = holds.get(body);
     if (h?.kind === 'fixed') return amount(h.on);
@@ -340,7 +341,7 @@ export interface Travel {
   /** The box around it at each end. */
   readonly ends: readonly { readonly value: number; readonly min: V3; readonly max: V3 }[];
   /** What it turns through teeth or a belt, and how far for one turn of its own. Less than 0 is the other way round. */
-  readonly turns: readonly { readonly body: string; readonly ratio: number }[];
+  readonly turns: readonly { readonly body: string; readonly ratio: number; /** About an axis across its own. */ readonly across?: true }[];
 }
 
 export interface MotionReport {
@@ -407,7 +408,11 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
     });
     const [amount, line] = [amounts(m, new Map([[drive.id, 1]])), new Map([...m.joints].sort((a, b) => Number(b.kind === 'gears') - Number(a.kind === 'gears')).flatMap((j) => ('line' in j ? [[j.body, j.line] as const] : [])))];
     const own = line.get(drive.body) ?? m.joints.flatMap((j) => (j.kind === 'gears' && j.by === drive.body ? [j.byLine] : []))[0];
-    const turns = drive.unit !== 'angle' ? [] : m.joints.flatMap((j) => (j.kind === 'gears' && !j.slides && amount(j.body) !== 0 ? [{ body: j.body, ratio: amount(j.body) * (own && dot(own.dir, (line.get(j.body) ?? j.line).dir) < 0 ? -1 : 1) }] : []));
+    const turns = drive.unit !== 'angle' ? [] : m.joints.flatMap((j) => {
+      if (j.kind !== 'gears' || j.slides || amount(j.body) === 0) return [];
+      const lean = own ? dot(own.dir, (line.get(j.body) ?? j.line).dir) : 1;
+      return [{ body: j.body, ratio: amount(j.body) * (lean < -0.5 ? -1 : 1), ...(Math.abs(lean) < 0.5 ? { across: true as const } : {}) }];
+    });
     return { drive, hits: [...hits.values()], body: seen, ends, turns };
   });
   return { overlaps, travels, apart };

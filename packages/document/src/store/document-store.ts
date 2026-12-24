@@ -15,7 +15,7 @@
 // stop at their next kernel call. Previews have their own generation, so a committed change
 // supersedes a preview, and a preview never supersedes a committed run.
 
-import type { Draft } from 'immer';
+import { produce, type Draft } from 'immer';
 import { EditError } from '../core/diagnostics';
 import type { BlobSource, GeometryKernel } from '../contracts/kernel';
 import type { SketchSolver } from '../contracts/solver';
@@ -24,7 +24,7 @@ import { parseProject, serializeProject } from '../persistence/envelope';
 import { canonicalJson } from '../core/canonical';
 import type { ModelDocument } from '../schema/types';
 import { compileProgram, type Compiled } from '../lang/compile';
-import { differences, reconcile, sameFeature } from '../lang/reconcile';
+import { differences, follow, reconcile, sameFeature } from '../lang/reconcile';
 import type { Diag } from '../lang/syntax';
 import { DocumentHistory, type Preview as HistoryPreview, type Transaction, type TransactionOrigin } from './history';
 
@@ -194,6 +194,8 @@ export class DocumentStore {
   private text: { readonly source: string; readonly doc: ModelDocument | null } | null = null;
   /** The text before and after each step, so undo and redo bring back what was written, comments included. */
   private readonly texts = new WeakMap<Transaction, { before: string | null; after: string | null }>();
+  /** The text of a preview, when the text was needed to know what follows from the edit. */
+  private readonly previewTexts = new WeakMap<DocumentPreview, string>();
   private latestCommitted: Promise<RegenRun> | null = null;
   private disposed = false;
 
@@ -270,12 +272,19 @@ export class DocumentStore {
   /** Applies an immer recipe as one undo step. Resolves with the regeneration, or null for no change. */
   async transact(label: string, origin: TransactionOrigin, recipe: (draft: Draft<ModelDocument>) => void): Promise<RegenRun | null> {
     this.assertLive();
-    const before = this.readableSource();
-    const t = this.history.transact(label, origin, recipe);
-    if (!t) return null;
-    this.texts.set(t, { before, after: null });
-    this.clearPreview();
-    return this.changed('edit');
+    return this.apply(label, origin, (doc) => produce(doc, (draft) => void recipe(draft)));
+  }
+
+  /** An edit with all that follows from it, and the text that says it when the text was needed to know. */
+  private withFollowers(before: string | null, edited: ModelDocument): { readonly doc: ModelDocument; readonly source?: string } {
+    if (before === null || edited === this.history.doc) return { doc: edited };
+    try {
+      const more = follow(before, edited);
+      return more ? { doc: carryOver(more.document, edited), source: more.source } : { doc: edited };
+    } catch {
+      // An edit must never fail because of its text.
+      return { doc: edited };
+    }
   }
 
   /**
@@ -315,9 +324,10 @@ export class DocumentStore {
   async apply(label: string, origin: TransactionOrigin, edit: (doc: ModelDocument) => ModelDocument): Promise<RegenRun | null> {
     this.assertLive();
     const before = this.readableSource();
-    const next = edit(this.history.doc);
-    const t = this.history.transact(label, origin, (draft) => syncInto(draft, next));
+    const next = this.withFollowers(before, edit(this.history.doc));
+    const t = this.history.transact(label, origin, (draft) => syncInto(draft, next.doc));
     if (!t) return null;
+    if (next.source !== undefined) this.text = { source: next.source, doc: null };
     this.texts.set(t, { before, after: null });
     this.clearPreview();
     return this.changed('edit');
@@ -347,8 +357,10 @@ export class DocumentStore {
     this.assertLive();
     // Clears the old preview first: that may adopt solved positions, so the edit is computed from the document it will base on.
     this.clearPreview();
-    const next = edit(this.history.doc);
-    return this.previewRecipe(label, origin, (draft) => syncInto(draft, next));
+    const next = this.withFollowers(this.readableSource(), edit(this.history.doc));
+    const p = await this.previewRecipe(label, origin, (draft) => syncInto(draft, next.doc));
+    if (p && next.source !== undefined) this.previewTexts.set(p, next.source);
+    return p;
   }
 
   private async previewRecipe(label: string, origin: TransactionOrigin, recipe: (draft: Draft<ModelDocument>) => void): Promise<DocumentPreview | null> {
@@ -391,6 +403,8 @@ export class DocumentStore {
     if (p.baseRevision !== this.rev) throw new EditError('STALE_PREVIEW', 'the document changed after this preview was made');
     const before = this.readableSource();
     this.history.commit(hp);
+    const source = this.previewTexts.get(p);
+    if (source !== undefined) this.text = { source, doc: null };
     this.texts.set(hp.transaction, { before, after: null });
     this.clearPreview();
     return this.changed('commit');

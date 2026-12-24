@@ -138,6 +138,7 @@ export function seedsOf(f: PatternFeature, ctx: EvalContext, allowNewBody = fals
       if (s.operation === 'newBody' && !allowNewBody) {
         throw fail('PATTERN_NEW_BODY', `pattern "${f.name}" cannot repeat ${s.name}: it makes a new body. Make it join or cut the body, then repeat it.`);
       }
+      if (s.twist) throw fail('PATTERN_TWIST', `pattern "${f.name}" cannot repeat ${s.name}: its shape turns as it goes. Make it a body of its own, and repeat that body.`);
       out.push({ kind: 'extrude', name: s.name, feature: s });
     } else {
       throw fail('PATTERN_SEED_UNSUPPORTED', `pattern "${f.name}" cannot repeat ${s.name}: only holes and extrudes can be repeated in this build`);

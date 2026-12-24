@@ -60,7 +60,7 @@ Where parts go into each other, add a fit to the size of the hole: `diameter: ro
 ```
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
 drawer_slide = slider(drawer, on: cabinet, along: -Y, to: 80 mm)
-drive = gears(pinion, wheel)  # drawn with gear(...); or rack(...), or pulley(...)
+drive = gears(pinion, wheel)  # two sketches with a gear; or gear and rack, two pulleys, worm and gear
 knob_fit = attach(knob, to: shaft)
 ```
 
@@ -187,30 +187,38 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - center: (x, y), required. its middle
   - size: (w, h), required. overall width and height, round ends included
   - construction: true. a helper curve: it never bounds a profile
-**gear** A gear wheel with real (involute) teeth, as one outline. Two gears run together when they have the same module. With meets, the second gear gets its place and the turn of its teeth from the first; draw both on planes that look the same way.
+**gear** A gear wheel with real (involute) teeth, as one outline. Two gears run together when they have the same module. With meets, the second gear gets its place and the turn of its teeth from the first; draw both on planes that look the same way. With meets and the name of a worm it is the wheel of that worm: draw it on a plane at a right angle to the sketch of the worm, half its thickness below the axis of the worm, and below the extrude of the worm.
   - teeth: number, required. how many
   - module: length. the size of the teeth: the gear measures module * teeth across, halfway up the teeth. With meets it is taken from the other gear
   - center: (x, y). its middle; give this or meets
-  - meets: gear | sketch.gear. the gear it runs with
+  - meets: sketch.gear. the gear it runs with
   - toward: angle. with meets: which way it lies from the other gear, 0 deg is to the right (default)
   - play: length. free room between the teeth (default 0.2 mm, for printing)
   - pressure: angle. the slope of the teeth (default 20 deg)
+  - helix: angle. with center: slanted teeth, which run quieter (default 0 deg); the gear that meets it slants the other way
   - start: angle. with center: where the first tooth points
   - Example: `pinion = gear(center: (0, 0), teeth: 20, module: 2 mm) wheel = gear(teeth: 40, meets: small_sketch.pinion)`
+**worm** A worm: a screw that turns a wheel slowly, its axis at a right angle to that of the wheel. Its extrude makes the thread, and is as long as the worm. One turn moves the wheel by one tooth, and the wheel cannot turn it back.
+  - center: (x, y), required. its axis
+  - module: length, required. the size of the teeth, as for a gear
+  - diameter: length. across, halfway up the thread (default 10 * module)
+  - starts: number. threads side by side: 2 turns the wheel twice as fast (default 1, 4 at most)
+  - play: length. free room between the teeth (default 0.2 mm, for printing)
+  - Example: `screw = worm(center: (0, 20 mm), module: 1.5 mm) wheel = gear(teeth: 30, meets: worm_sketch.screw)`
 **pulley** A pulley with teeth for a GT2 belt (2 mm from tooth to tooth), as one outline. It measures 0.6366 * teeth across, less 0.5 mm. The second pulley gets its place from the first and the length of the belt. The name of a pulley or a gear is also a place, for its bore or its shaft: circle(center: wheel_sketch.large, ...).
   - teeth: number, required. how many: 16 or 20 on a motor is usual
   - center: (x, y). its middle; give this or meets
-  - meets: pulley | sketch.pulley. the pulley it shares a belt with
+  - meets: sketch.pulley. the pulley it shares a belt with
   - belt: length. with meets: how long the closed belt is, such as 200, 280 or 400 mm
   - toward: angle. with meets: which way it lies from the other pulley, 0 deg is to the right (default)
   - Example: `small = pulley(center: (0, 0), teeth: 20) large = pulley(teeth: 60, meets: motor_sketch.small, belt: 200 mm)`
 **belt** A closed GT2 belt round two pulleys, as a flat band. Extrude it 6 mm: the usual width. It is a part of its own and needs no joint: gears(...) makes its pulleys turn together.
-  - from: pulley | sketch.pulley, required. one pulley
-  - to: pulley | sketch.pulley, required. the other
+  - from: sketch.pulley, required. one pulley
+  - to: sketch.pulley, required. the other
   - Example: `loop = belt(from: motor_sketch.small, to: wheel_sketch.large)`
 **rack** A straight bar with teeth that a gear pushes along: a turn becomes a slide. It gets its place and the size of its teeth from the gear. Sides: NAME_back, NAME_start, NAME_end.
   - teeth: number, required. how many; each takes 3.14 * module of the length
-  - meets: gear | sketch.gear, required. the gear it runs with
+  - meets: sketch.gear, required. the gear it runs with
   - toward: angle. which way it lies from the gear: 0 deg is to the right (default), -90 deg is below
   - base: length. the solid bar behind the teeth (default 2 * module)
   - play: length. free room between the teeth (default 0.2 mm, for printing)
@@ -612,7 +620,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - from: length. how far it goes back (default 0)
   - to: length, required. how far it goes
   - Example: `drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)`
-**gears** Two gears that drive each other, each about its own middle, two pulleys on one belt, or a gear and the rack it slides. Both are extrudes of a sketch with a gear, a pulley or a rack, and the ratio follows from the teeth.
+**gears** Two gears that drive each other, each about its own middle, two pulleys on one belt, a worm and its wheel, or a gear and the rack it slides. Both are extrudes of a sketch with a gear, a pulley or a rack, and the ratio follows from the teeth.
   - first (no name needed) body, required. the gear that is turned
   - second (no name needed) body, required. the gear, the pulley or the rack it drives
   - Example: `drive = gears(pinion, wheel)`

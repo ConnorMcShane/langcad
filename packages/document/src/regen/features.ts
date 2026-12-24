@@ -39,6 +39,7 @@ import type {
   ReferencePlaneSpec,
 } from '../schema/types';
 import { ORIGIN_FRAMES, offsetFrame, yDirOf } from './frames';
+import { twistedRegions } from './kinds/twist';
 import { evalHole } from './holes';
 import { contactOf, touches } from './touches';
 import { evalPattern } from './patterns';
@@ -1224,7 +1225,7 @@ export async function evalExtrude(f: ExtrudeFeature, ctx: EvalContext): Promise<
   const sel = selectProfiles(f.profiles, ctx);
   const range =
     f.extent.kind === 'toFace' ? toFaceRange(f, ctx, sel.frame) : f.extent.kind === 'toPlane' ? toPlaneRange(f, ctx, sel.frame) : extrudeRange(f, ctx.values, sel.frame, targetBoundsOf(f, ctx));
-  const created = await sweepRegions(f.id, sel.regions, ctx, (region) => ({
+  const created = f.twist ? await twistedRegions(f, f.twist, sel, range, ctx) : await sweepRegions(f.id, sel.regions, ctx, (region) => ({
     op: 'extrude',
     frame: sel.frame,
     region,

@@ -146,9 +146,12 @@ function pieces(source: string, statements: readonly Statement[]): { of: Map<Sta
   const of = new Map<Statement, Piece>();
   let at = 0;
   for (const s of statements) {
-    const rest = /^[ \t]*(#|\/\/)[^\n]*/.exec(source.slice(s.span.end))?.[0] ?? '';
-    of.set(s, { lead: source.slice(at, s.span.start), text: source.slice(s.span.start, s.span.end), tail: rest });
-    at = s.span.end + rest.length;
+    // The space before a comment belongs to the comment, also when the statement reaches up to it.
+    const text = source.slice(s.span.start, s.span.end).trimEnd();
+    const end = s.span.start + text.length;
+    const rest = /^[ \t]*(#|\/\/)[^\n]*/.exec(source.slice(end))?.[0] ?? '';
+    of.set(s, { lead: source.slice(at, s.span.start), text, tail: rest });
+    at = Math.max(s.span.end, end + rest.length);
   }
   return { of, end: source.slice(at) };
 }
@@ -172,6 +175,24 @@ function causesOf(doc: ModelDocument, differ: ReadonlySet<string>): string[] {
   return out;
 }
 
+/**
+ * What else changes when a person changes something. Some places and counts are worked out as the program is read: the wheel of a
+ * worm, the pulley at the end of a belt, the teeth of a gear. So the change is written into the text, and the text is read again.
+ * Undefined when nothing follows, or when the change cannot be written as it was meant: then the history stays as it was edited.
+ */
+export function follow(source: string, edited: ModelDocument): { readonly source: string; readonly document: ModelDocument } | undefined {
+  const old = compileProgram(source, { id: edited.id });
+  if (!old.ok) return undefined;
+  const asked = differences(old, edited);
+  if (asked.params.size === 0 && asked.features.size === 0) return undefined;
+  const text = assemble(source, old, edited, asked.features, asked.params, new Set(), new Set(), new Set());
+  const now = compileProgram(text, { id: edited.id });
+  if (!now.ok) return undefined;
+  const left = differences(now, edited);
+  if (left.features.size === 0 || left.other || left.params.size > 0 || [...left.features].some((id) => asked.features.has(id))) return undefined;
+  return { source: text, document: now.document };
+}
+
 /** The program for a history, written into `base` with as few changed statements as possible. */
 export function reconcile(start: string | null, doc: ModelDocument): string {
   let base = start;
@@ -186,7 +207,8 @@ export function reconcile(start: string | null, doc: ModelDocument): string {
   const first = old ? differences(old, doc) : null;
   if (base !== null && old?.ok && first && nothing(first)) return base;
 
-  const printed = new Set<string>(first ? [...first.features] : doc.features.map((f) => f.id));
+  // With a changed param, steps may differ only because they follow from it: the param is written first, and then what still differs.
+  const printed = new Set<string>(first ? (first.params.size > 0 ? [] : [...first.features]) : doc.features.map((f) => f.id));
   const printedParams = new Set<string>(first ? [...first.params] : doc.parameters.map((p) => p.name));
   const raw = new Set<string>();
   const rawParams = new Set<string>();

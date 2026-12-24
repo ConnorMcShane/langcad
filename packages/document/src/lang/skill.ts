@@ -66,7 +66,7 @@ Where parts go into each other, add a fit to the size of the hole: \`diameter: r
 \`\`\`
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
 drawer_slide = slider(drawer, on: cabinet, along: -Y, to: 80 mm)
-drive = gears(pinion, wheel)  # drawn with gear(...); or rack(...), or pulley(...)
+drive = gears(pinion, wheel)  # two sketches with a gear; or gear and rack, two pulleys, worm and gear
 knob_fit = attach(knob, to: shaft)
 \`\`\`
 
@@ -183,20 +183,20 @@ function entry(o: OpSpec): string {
 
 /** One step on one line: its settings, with ? after those that may be left out. */
 function signature(o: OpSpec): string {
-  const args = o.args.filter((x) => x.name !== 'construction').map((x) => {
+  const args = o.args.filter((x) => x.name !== 'construction' && x.name !== 'imported').map((x) => {
     const mark = x.required ? '' : '?';
     return x.positional ? `${x.name}${mark}${x.rest ? ', ...' : ''}` : `${x.name}${mark}: ${x.type}`;
   });
   return `- ${o.name}(${args.join(', ')})`;
 }
 
-/** The catalogue as text: every step, shape and setting the compiler knows. `only` gives one entry, `short` one line for each. */
+/** The catalogue as text: every step, shape and setting the compiler knows. `only` gives one entry, `short` one line for each that a model can write: an import needs the fingerprint of a file. */
 export function languageReference(options: { readonly only?: string; readonly short?: boolean } = {}): string {
   if (options.only !== undefined) {
     const o = OP_BY_NAME.get(options.only);
     return o && o.name !== 'raw' ? entry(o) : `The language has no '${options.only}'. It has: ${OPS.filter((x) => x.name !== 'raw').map((x) => x.name).join(', ')}.`;
   }
-  return GROUPS.map(([g, title]) => `### ${title}\n\n${OPS.filter((o) => o.group === g && o.name !== 'raw').map(options.short ? signature : entry).join('\n')}`).join('\n\n');
+  return GROUPS.map(([g, title]) => `### ${title}\n\n${OPS.filter((o) => o.group === g && o.name !== 'raw' && !(options.short && o.name === 'import')).map(options.short ? signature : entry).join('\n')}`).join('\n\n');
 }
 
 /** The whole guide. `brief` lists the language on one line per step, for a model with a small context. */

@@ -3,7 +3,7 @@
 // entity kinds and its import source) are checked by sketch-entities.ts, through the same entry point.
 
 import type { Feature, Id, SketchFeature } from '../types';
-import { isRecord, type Problems } from './common';
+import { isRecord, scalarProblem, type Problems } from './common';
 import { deleteBodyKind } from './delete-body';
 import { draftKind } from './draft';
 import { extentToPlaneProblems } from './extent-to-plane';
@@ -63,7 +63,10 @@ function specOf(f: Feature): KindSpec<Feature> | undefined {
 /** Problems with the stored form of a feature of a new kind, in plain words. Other kinds, and any value that is not a feature, give none. */
 export function kindProblems(f: unknown): Problems {
   if (!isRecord(f)) return [];
-  if (f.kind === 'extrude') return extentToPlaneProblems(f.extent);
+  if (f.kind === 'extrude') {
+    const lead = f.twist === undefined ? null : isRecord(f.twist) && typeof f.twist.about === 'string' ? scalarProblem(f.twist.lead, 'The lead of the twist', 'length', 'any') : 'A twist needs its lead and the point it turns about.';
+    return [...extentToPlaneProblems(f.extent), ...(lead ? [lead] : [])];
+  }
   if (f.kind === 'sketch') return sketchProblems(f as unknown as SketchFeature);
   if (!isNewKind(f.kind)) return [];
   return specOf(f as unknown as Feature)!.problems(f as unknown as Feature);

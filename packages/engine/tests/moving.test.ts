@@ -1,6 +1,6 @@
 // Parts that move: where joints put the bodies, and what the check finds when they are turned and slid.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildProgram, formatReport, posesOf, put, RECIPES, type Built } from '../src/index';
+import { buildProgram, checkMotion, formatReport, posesOf, put, RECIPES, type Built } from '../src/index';
 import { createHeadlessEngine, type HeadlessEngine } from '../src/headless';
 
 let engine: HeadlessEngine;
@@ -97,6 +97,25 @@ describe('joints', () => {
     expect(b.report.motion!.travels).toMatchObject([{ drive: { id: 'motor_turn' }, hits: [], turns: [{ body: 'wheel', ratio: expect.closeTo(1 / 3, 6) }] }]);
     expect(formatReport('', b.report)).toContain('wheel turns 0.333 times as far, the same way round');
   });
+
+  it('a worm turns its wheel without touching it, and turning the wrong way is found out', async () => {
+    for (const [worm, across, wheel, more] of [['YZ', '-11', 'XY', ''], ['XZ', '7', 'XY', ', toward: 180 deg'], ['XY', '2', 'XZ', '']] as const) {
+      const [spot, low] = wheel === 'XY' ? ['(3, 20)', 16] : ['(5, 9)', -13];
+      const b = await buildProgram(engine, `model("W")\np = plane(${worm}, offset: ${across} mm)\na = sketch(on: p) {\n  s = worm(center: ${spot}, module: 1.5 mm, starts: 2)\n  bore = circle(center: s, diameter: 5 mm)\n}\nscrew = extrude(a, distance: 24 mm)\nq = plane(${wheel}, offset: ${low} mm)\ng = sketch(on: q) { w = gear(teeth: 16, meets: a.s${more}) }\nwheel = extrude(g, distance: 8 mm)\ndrive = gears(screw, wheel)\n`);
+      expect(codes(b), worm).toEqual([]);
+      expect(b.report.motion!.travels).toMatchObject([{ hits: [], turns: [{ body: 'wheel', across: true }] }]);
+      // The bore stays a true cylinder: a shaft or a joint can use it.
+      expect(b.report.bodies.find((x) => x.id === 'screw')!.round.map((r) => r.diameter)).toContain(5);
+      const wrong = { ...b.mechanism, joints: b.mechanism.joints.map((j) => (j.kind === 'gears' ? { ...j, ratio: -j.ratio } : j)) };
+      expect(checkMotion(wrong, b.meshes).travels[0]!.hits.length).toBeGreaterThan(0);
+    }
+  }, 60_000);
+
+  it('slanted teeth of two gears fit each other', async () => {
+    const b = await buildProgram(engine, 'model("H")\na = sketch(on: XY) { p = gear(center: (0, 0), teeth: 12, module: 2 mm, helix: 20 deg) }\nsmall = extrude(a, distance: 10 mm)\nb = sketch(on: XY) { w = gear(teeth: 18, meets: a.p, toward: 40 deg) }\nlarge = extrude(b, distance: 10 mm)\ndrive = gears(small, large)\n');
+    expect(codes(b)).toEqual([]);
+    expect(b.report.motion!.travels).toMatchObject([{ hits: [], turns: [{ ratio: expect.closeTo(-2 / 3, 6) }] }]);
+  }, 60_000);
 
   it('a part on a pin with no joint is asked about, with the line to add', async () => {
     const pin = (joint: string): string => `model("A")\n${box('base', 0, 0, 0, [30, 30, 5])}p = sketch(on: base.top) { p = circle(center: (4, 0), diameter: 6 mm) }\npost = extrude(p, distance: 9 mm, join: base)\nw_plane = plane(XY, offset: 6 mm)\nw = sketch(on: w_plane) {\n  rim = circle(center: (4, 0), diameter: 24 mm)\n  bore = circle(center: (4, 0), diameter: 6.4 mm)\n}\nwheel = extrude(w, distance: 6 mm)\n${joint}`;

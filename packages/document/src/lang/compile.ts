@@ -7,18 +7,19 @@
 import { wrapUnknownKind } from '../schema/migrate';
 import { ANGLE, DIMENSIONLESS, ExpressionError, LENGTH, dimEquals, evaluateSource, formatDimension, parameterNameRefusal, referencedNames, type Dimension, type Value as Num } from '../expr';
 import { frameOnFace } from '../regen/face-plane';
-import { ORIGIN_FRAMES, yDirOf } from '../regen/frames';
+import type { PlaneFrame } from '../contracts/kernel';
+import { offsetFrame, ORIGIN_FRAMES, yDirOf } from '../regen/frames';
 import { MOTORS, motorNamed, standardSizes, type ScrewHead, type StandardPartKind } from '../data/standard-parts';
 import { createsBody, writesBody } from '../graph/graph';
 import { FACINGS } from '../schema/kinds/standard-part';
 import { edgeKeyFromFaces } from '../provenance/provenance';
 import { emptyDocument } from '../samples/block-part';
 import { kindProblems } from '../schema/kinds';
-import type { AxisRef, BodyRecord, Configuration, ExtrudeDirection, ExtrudeExtent, Feature, Id, ModelDocument, OriginPlane, Parameter, PlaceFeature, PlaneRef, ProfileRef, ScalarInput, SketchFeature, SketchImportSource, SweepPath, TopoRef, TopoSelect, TopoType } from '../schema/types';
+import type { AxisRef, BodyRecord, Configuration, ExtrudeDirection, ExtrudeExtent, ExtrudeFeature, Feature, Id, ModelDocument, OriginPlane, Parameter, PlaceFeature, PlaneRef, ProfileRef, ScalarInput, SketchFeature, SketchImportSource, SweepPath, TopoRef, TopoSelect, TopoType } from '../schema/types';
 import { COMMON_ARGS, OP_BY_NAME, OPS, OTHER_NAMES, SAME_STEP, closest, editDistance, type ArgSpec, type OpSpec } from './catalog';
 import type { Joint, JointAxis } from './joints';
 import type { DetectedRegion } from '../sketch/profiles';
-import { SketchBuilder, fmt, materialRegions, regionsOf, type GearShape, type PulleyShape, type RackShape } from './sketch';
+import { SketchBuilder, fmt, materialRegions, regionsOf, type GearShape, type PulleyShape, type WormShape, type RackShape } from './sketch';
 import { parseProgram, type Diag, type Fix, type Program, type SourceSpan, type Statement, type Value, quoteName } from './syntax';
 
 /** A length as the document stores it, and its value now (mm). */
@@ -66,6 +67,7 @@ interface Drawn {
   readonly gears: GearShape;
   readonly racks: RackShape;
   readonly pulleys: PulleyShape;
+  readonly worms: WormShape;
 }
 
 interface StepBase {
@@ -433,6 +435,41 @@ export class Compiler {
     return way && frameOnFace([0, 0, 0], way, p.xAxis);
   }
 
+  /** Where the plane of a sketch lies. Undefined when only the built part can tell. */
+  private frameOf(p: PlaneRef): PlaneFrame | undefined {
+    if (p.kind === 'origin') return ORIGIN_FRAMES[p.plane];
+    const f = p.kind === 'referencePlane' ? this.features.find((x) => x.id === p.featureId) : undefined;
+    if (f?.kind !== 'referencePlane' || f.spec.method !== 'offset') return undefined;
+    const base = this.frameOf(f.spec.base);
+    const far = this.valueOf(f.spec.distance);
+    return base && far !== undefined ? offsetFrame(base, far) : undefined;
+  }
+
+  private valueOf(size: ScalarInput): number | undefined {
+    const v = evaluateSource(size.expr, this.env);
+    return v.kind === 'num' ? v.value : undefined;
+  }
+
+  /** How far along the normal of its sketch an extrude reaches, when its text says it. */
+  private reach(f: Pick<ExtrudeFeature, 'extent' | 'direction'>): readonly [number, number] | undefined {
+    if (f.extent.kind !== 'blind') return undefined;
+    const far = this.valueOf(f.extent.distance) ?? 0;
+    const back = f.extent.distance2 ? (this.valueOf(f.extent.distance2) ?? 0) : 0;
+    if (f.direction.kind === 'symmetric') return [-far / 2, far / 2];
+    return f.direction.flip ? [-far, back] : [-back, far];
+  }
+
+  /** The worm that a name means, with the middle of its thread along the normal of its sketch. */
+  worm(path: readonly string[], here: SketchBuilder['data']): { readonly shape: WormShape; readonly name: string; readonly frame: PlaneFrame | undefined; readonly middle: number | undefined } | undefined {
+    const step = path.length === 1 ? this.features.find((f) => f.id === path[0]) : undefined;
+    const data = path.length === 2 ? this.sketches.get(path[0]!) : step?.kind === 'extrude' ? this.sketches.get(step.profiles[0]?.sketchId ?? '') : step ? this.sketches.get(step.id) : here;
+    const found = data && (path.length === 1 && data !== here ? (data.worms.size === 1 ? [...data.worms][0] : undefined) : ([path.at(-1)!, data.worms.get(path.at(-1)!)] as const));
+    if (!data || !found?.[1]) return undefined;
+    const body = this.features.find((f): f is ExtrudeFeature => f.kind === 'extrude' && f.profiles[0]?.sketchId === data.id);
+    const ends = body && this.reach(body);
+    return { shape: found[1], name: `${data.id}.${found[0]}`, frame: data.frame, middle: ends && (ends[0] + ends[1]) / 2 };
+  }
+
   /** The faces of an extrude that look one way: an end of it, or the outermost straight sides of its outline. More than one when they lie level. */
   private facesThatLook(f: Extract<Feature, { kind: 'extrude' }>, way: Way): string[] {
     const sketchId = f.profiles[0]?.sketchId;
@@ -445,7 +482,7 @@ export class Compiler {
     const along = dot(frame.normal, way);
     if (Math.abs(along) > 1 - LEVEL) return [`${f.id}/cap:${along > 0 ? 'top' : 'bottom'}`];
     const [u, w] = [dot(frame.xDir, way), dot(yDirOf({ origin: [0, 0, 0], ...frame }), way)];
-    if (Math.abs(along) > LEVEL || Math.max(Math.abs(u), Math.abs(w)) < 1 - LEVEL) return [];
+    if (f.twist || Math.abs(along) > LEVEL || Math.max(Math.abs(u), Math.abs(w)) < 1 - LEVEL) return [];
     const spots = new Map(sk.entities.flatMap((e) => (e.kind === 'point' ? [[e.id, e.x * u + e.y * w] as const] : [])));
     const drawn = sk.entities.filter((e) => e.kind !== 'point' && !e.construction);
     const reach = drawn.flatMap((e) => (e.kind === 'line' || e.kind === 'arc' ? [spots.get(e.start)!, spots.get(e.end)!] : e.kind === 'circle' ? [spots.get(e.center)! + e.radius] : []));
@@ -1051,7 +1088,7 @@ export class Compiler {
     const problems = kindProblems(f);
     if (problems.length > 0) this.fail('BAD_RAW', problems.join(' '), data.span);
     this.features.push(f);
-    if (f.kind === 'sketch') this.sketches.set(f.id, { id: f.id, entities: [...f.entities], extra: [...(f.extraEntities ?? [])], constraints: [...f.constraints], groups: new Map(), guesses: new Map(), onFace: f.plane.kind === 'face', gears: new Map(), racks: new Map(), pulleys: new Map() });
+    if (f.kind === 'sketch') this.sketches.set(f.id, { id: f.id, entities: [...f.entities], extra: [...(f.extraEntities ?? [])], constraints: [...f.constraints], groups: new Map(), guesses: new Map(), onFace: f.plane.kind === 'face', gears: new Map(), racks: new Map(), pulleys: new Map(), worms: new Map(), turns: new Map(), frame: this.frameOf(f.plane) });
     const body = createsBody(f) ? f.id : writesBody(f);
     if (body !== undefined) this.bodies.set(f.id, body);
   }
@@ -1156,6 +1193,13 @@ export class Compiler {
     if (op === 'gears') {
       const by = this.body(b.need('first'));
       const bar = this.drawnIn(b.need('second'), 'racks');
+      const screw = this.drawnIn(b.need('first'), 'worms');
+      if (screw) {
+        const wheel = this.gearOf(b.need('second'));
+        if (wheel.gear.worm?.name !== `${screw.sketchId}.${screw.name}`) this.fail('NOT_A_GEAR', 'this gear was not drawn for this worm, so their teeth do not fit', b.need('second').span, `Draw it with meets: ${screw.sketchId}.${screw.name}, and it gets its place and its teeth from the worm.`);
+        return { ...base, kind: 'gears', body: free(b.need('second'), [by], true), by, ratio: (wheel.gear.worm.way * screw.shape.starts) / wheel.gear.teeth, axis: wheel.axis, byAxis: { kind: 'gear', sketchId: screw.sketchId, pointId: `${screw.name}_c` } };
+      }
+      if (this.drawnIn(b.need('second'), 'worms')) this.fail('NOT_A_GEAR', `'${this.body(b.need('second'))}' is a worm, and a wheel cannot turn its worm`, b.need('second').span, 'Name the worm first and the wheel second: gears(screw, wheel).');
       if (bar) {
         const gear = this.gearOf(b.need('first'));
         const body = free(b.need('second'), [by], true);
@@ -1209,7 +1253,7 @@ export class Compiler {
       const all = [...(this.sketches.get(sketchId)?.[kind] ?? [])] as [string, Drawn[K]][];
       if (all.length !== 1) continue;
       const gone = this.features.find((x) => ['move', 'rotate', 'place', 'scale'].includes(x.kind) && this.bodies.get(x.id) === body);
-      const what = { gears: 'gear', racks: 'rack', pulleys: 'pulley' }[kind];
+      const what = { gears: 'gear', racks: 'rack', pulleys: 'pulley', worms: 'worm' }[kind];
       if (gone) this.fail('GEAR_MOVED', `'${body}' was moved by '${gone.id}', and gears(...) needs a ${what} where it was drawn`, v.span, `Draw it in its place: ${kind === 'racks' ? 'meets:' : 'center: or meets:'} in its sketch, on a plane at its height. Then leave out '${gone.id}'.`);
       return { sketchId, name: all[0]![0], shape: all[0]![1] };
     }
@@ -1237,7 +1281,7 @@ export class Compiler {
     switch (op) {
       case 'sketch': {
         const plane = this.plane(b.need('on'), b.get('x'));
-        const s = new SketchBuilder(this, base.id, plane.kind === 'face');
+        const s = new SketchBuilder(this, base.id, plane.kind === 'face', this.frameOf(plane));
         if (!block) this.fail('NO_BLOCK', 'a sketch needs its shapes in { }', b.span, `Such as ${base.id} = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: 10 mm)\n}`);
         const errors = this.errorCount();
         s.build(block);
@@ -1522,7 +1566,18 @@ export class Compiler {
       const offset = extra ? { offset: this.scalar(extra, 'length') } : {};
       extent = plane.kind === 'face' ? { kind: 'toFace', face: plane.face, ...offset } : { kind: 'toPlane', plane, ...offset };
     } else extent = { kind: 'blind', distance: this.size(distance!, 'the distance'), ...(back ? { distance2: this.size(back, 'back') } : {}) };
-    return { ...base, kind: 'extrude', profiles, direction: dir, extent, ...res };
+    const f: ExtrudeFeature = { ...base, kind: 'extrude', profiles, direction: dir, extent, ...res };
+    const sk = this.sketches.get(profiles[0]!.sketchId);
+    const turns = [...(sk?.turns ?? [])];
+    if (turns.length === 0) return f;
+    if (turns.length > 1) this.fail('ONE_TWIST', `${turns.map(([n]) => `'${n}'`).join(' and ')} each turn about their own middle, and one extrude can turn only one`, b.span, 'Draw each in a sketch of its own.');
+    const wheel = sk!.gears.get(turns[0]![0]);
+    const ends = this.reach(f);
+    if (wheel?.worm && ends && Math.abs((ends[0] + ends[1]) / 2 - wheel.worm.height) > 0.05) {
+      const h = wheel.worm.height;
+      this.warn('WORM_OFF_CENTRE', `the axis of the worm lies ${fmt(Number(h.toFixed(3)))} mm above the sketch of this wheel, and the middle of the wheel at ${fmt(Number(((ends[0] + ends[1]) / 2).toFixed(3)))} mm`, b.span, h > 0 ? `Make its distance ${fmt(Number((2 * h).toFixed(3)))} mm, or draw it on a plane half its thickness below the axis of the worm.` : 'Draw it on a plane half its thickness below the axis of the worm.');
+    }
+    return { ...f, twist: { lead: { expr: turns[0]![1].text }, about: `${turns[0]![0]}_c` } };
   }
 
   private route(v: Value): SweepPath {

@@ -272,6 +272,14 @@ export interface ExtrudeFeature extends FeatureBase {
   readonly operation: BodyOperation;
   /** Body the operation acts on; required unless operation is 'newBody'. */
   readonly target?: Id;
+  /** The profile turns as it goes, about a point of its sketch: the thread of a worm, or slanted teeth. The sketch says so. */
+  readonly twist?: ExtrudeTwist;
+}
+
+/** `lead` is the length of one full turn: above zero it turns as a right-hand screw does. At the sketch plane the profile stands as drawn. */
+export interface ExtrudeTwist {
+  readonly lead: ScalarInput;
+  readonly about: Id;
 }
 
 export interface RevolveFeature extends FeatureBase {
