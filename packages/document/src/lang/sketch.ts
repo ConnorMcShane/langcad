@@ -323,6 +323,26 @@ export class SketchBuilder {
         ]);
         return;
       }
+      case 'arch': {
+        const foot = this.spot(b.need('foot'));
+        const top = this.spot(b.need('center'));
+        const r = half(this.c.positive(b.need('width'), 'the width'));
+        const [dx, dy] = [top[0].num - foot[0].num, top[1].num - foot[1].num];
+        const up = Math.abs(dx) < 1e-9;
+        if (up === Math.abs(dy) < 1e-9) this.c.fail('BAD_SIZE', up ? 'the foot and the center of an arch are the same place' : 'the center of an arch lies straight above, below or beside its foot', b.need('center').span, up ? 'center is the middle of the round end, not of the whole shape.' : 'Give the two the same x, or the same y.');
+        // To the right of the way from the foot to the round end, and to the left of it.
+        const sign = (up ? dy : -dx) > 0;
+        const beside = ([x, y]: Spot, right: boolean): Spot => (up ? [right === sign ? plus(x, r) : minus(x, r), y] : [x, right === sign ? plus(y, r) : minus(y, r)]);
+        const p = [beside(foot, false), beside(foot, true), beside(top, true), beside(top, false)].map((q, i) => this.pinned(`${name}_p${i + 1}`, q));
+        const c = this.pinned(`${name}_c`, top);
+        this.group(name, [
+          this.line(`${name}_foot`, p[0]!, p[1]!, construction),
+          this.line(`${name}_right`, p[1]!, p[2]!, construction),
+          this.arc(`${name}_round`, c, p[2]!, p[3]!, construction),
+          this.line(`${name}_left`, p[3]!, p[0]!, construction),
+        ]);
+        return;
+      }
       case 'polygon': {
         const [cx, cy] = middle();
         const n = this.c.count(b.need('sides'), 3, 200);
@@ -465,7 +485,7 @@ export class SketchBuilder {
     const inner = this.c.bind(shape, OP_BY_NAME.get(kind)!, ['center', 'at']);
     // (0, 0) says nothing more than no place at all. Any other place would be lost, so it is an error.
     const place = inner.get('center') ?? inner.get('at') ?? inner.get('guess');
-    if (inner.get('corner') || (place && this.spot(place).some((x) => !isLiteral(x) || Math.abs(x.num) > 1e-9))) this.c.fail('BAD_COPY', `leave out the place of the ${kind}: the ${op} places each copy`, shape.span);
+    if (inner.get('corner') || (place && this.spot(place).some((x) => !isLiteral(x) || Math.abs(x.num) > 1e-9))) this.c.fail('BAD_COPY', `leave out the place of the ${kind}: the ${op} places each copy`, shape.span, undefined, place && !inner.get('corner') && b.get('center') ? { edits: [this.c.without(shape, place)], says: `the ${kind} in '${name}' had a place of its own, which was removed: the ${op} places each copy` } : undefined);
     const [cx, cy] = this.spot(b.need('center'));
     const spots: Spot[] = [];
     if (op === 'ring') {

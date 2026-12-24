@@ -50,3 +50,22 @@ describe('a name that is set again', () => {
     expect(twice(TAB).source).toBe(`model("A")\n${TAB}\n`);
   });
 });
+
+describe('arch: flat at one end and round at the other', () => {
+  const at = (foot: string, center: string) => {
+    const c = compileProgram(`model("A")\nparam w = 40 mm\ns = sketch(on: XZ) { ear = arch(foot: ${foot}, center: ${center}, width: w) }\np = extrude(s, distance: 5 mm)\nsoft = chamfer(edge(p.top, p.side(ear_round)), distance: 1 mm)`);
+    const s = c.document.features.find((f) => f.id === 's');
+    const point = (id: string) => (s?.kind === 'sketch' ? s.entities.flatMap((e) => (e.id === id && e.kind === 'point' ? [[e.x, e.y]] : []))[0] : undefined);
+    return { errors: c.diagnostics.map((d) => d.code), corners: ['ear_p1', 'ear_p2', 'ear_p3', 'ear_p4'].map(point) };
+  };
+  it('goes up, down, right and left, always round the same way', () => {
+    expect(at('(0, 10)', '(0, 55)')).toEqual({ errors: [], corners: [[-20, 10], [20, 10], [20, 55], [-20, 55]] });
+    expect(at('(0, 0)', '(0, -30)')).toEqual({ errors: [], corners: [[20, 0], [-20, 0], [-20, -30], [20, -30]] });
+    expect(at('(0, 0)', '(30, 0)')).toEqual({ errors: [], corners: [[0, 20], [0, -20], [30, -20], [30, 20]] });
+    expect(at('(0, 0)', '(-30, 0)')).toEqual({ errors: [], corners: [[0, -20], [0, 20], [-30, 20], [-30, -20]] });
+  });
+  it('says what is wrong with a slanted one', () => {
+    expect(at('(0, 0)', '(10, 30)').errors).toEqual(['BAD_SIZE']);
+    expect(at('(0, 0)', '(0, 0)').errors).toEqual(['BAD_SIZE']);
+  });
+});

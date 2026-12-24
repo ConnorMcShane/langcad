@@ -6,11 +6,14 @@ export interface Recipe {
   /** What it shows, in one line. */
   readonly shows: string;
   readonly program: string;
+  /** Words in a request that ask for this thing. */
+  readonly asks: RegExp;
 }
 
 export const RECIPES: readonly Recipe[] = [
   {
     name: 'box-with-lid',
+    asks: /\b(with|and) (a|its) (\w+ )?lid\b/i,
     shows: 'A hollow box, and a lid with a rim that drops into it. Two bodies, printed side by side.',
     program: `model("Box with lid")
 param length = 70 mm
@@ -33,6 +36,7 @@ rim = extrude(rim_sketch, distance: 4 mm, join: lid)`,
   },
   {
     name: 'slots-in-a-wall',
+    asks: /\b(vents|ventilation|louvres?)\b/i,
     shows: 'A row of slots in an upright wall, in the middle of it. The sketch lies on the wall, and x there runs along the wall.',
     program: `model("Speaker front")
 param length = 90 mm
@@ -50,6 +54,7 @@ openings = extrude(slot_sketch, distance: wall, cut: body)`,
   },
   {
     name: 'upright-plate',
+    asks: /\b(L-shaped|angle bracket|shelf bracket)\b/i,
     shows: 'A plate on the ground with a second plate standing at its back edge, a rib between them, and holes through both.',
     program: `model("Camera stand")
 param width = 64 mm
@@ -78,6 +83,7 @@ wall_holes = hole(wall_spots, diameter: 4 mm, depth: t)`,
   },
   {
     name: 'knob',
+    asks: /\b(knob|pulley|wheel)\b/i,
     shows: 'A round part as one half outline, turned about its axis, with a groove, a blind hole and grips around it.',
     program: `model("Knob")
 param diameter = 36 mm
@@ -96,6 +102,7 @@ grips = circular_pattern(grip, about: Z, count: 10)`,
   },
   {
     name: 'clip',
+    asks: /\b(clip|cradle|hook)\b/i,
     shows: 'One outline with an arc for a round thing that is pushed in, pulled out to a width. For clips, cradles and hooks.',
     program: `model("Cable clip")
 param cable = 8 mm
@@ -114,6 +121,7 @@ screw = hole(screw_spot, diameter: 3.5 mm, through: true, countersink: (7 mm, 90
   },
   {
     name: 'fan-guard',
+    asks: /\b(fan|grille?) ?(guard|cover)?\b/i,
     shows: 'Openings that repeat around the middle: draw one, cut it, and turn the cut with circular_pattern.',
     program: `model("Fan guard")
 param size = 60 mm
@@ -132,6 +140,7 @@ openings = circular_pattern(opening, about: Z, count: spokes)`,
   },
   {
     name: 'bent-tube',
+    asks: /\b(bent|elbow|(pipe|tube) bend)\b/i,
     shows: 'A tube or a bar along a bent line: a round profile at the start of the line, swept along it. A second sweep makes it hollow.',
     program: `model("Drawer handle")
 param bar = 10 mm
@@ -149,6 +158,7 @@ bore = sweep(bore_sketch, path: route, cut: handle)`,
   },
   {
     name: 'square-to-round',
+    asks: /\b(funnel|transition|duct adapter|square to round)\b/i,
     shows: 'A shape that changes from one outline to another, made hollow: a loft between two planes, and a smaller loft cut from it.',
     program: `model("Hose adapter")
 param side = 50 mm
@@ -165,6 +175,7 @@ hollow = loft(low_inside, high_inside, cut: adapter)`,
   },
   {
     name: 'screw-thread',
+    asks: /\b(thread(ed)?|nut)\b/i,
     shows: 'A real thread on a rod, and the same thread in a hole, with play so that they turn after printing.',
     program: `model("Bottle neck and cap")
 param play = 0.3 mm
@@ -183,6 +194,7 @@ inside = thread(cap_hole, size: "M20", pitch: 2.5 mm, type: internal, clearance:
   },
   {
     name: 'gear-wheel',
+    asks: /\bgears?\b/i,
     shows: 'A spur gear with involute teeth: a disc up to the root of the teeth, one tooth, and a circular_pattern.',
     program: `model("Gear")
 # The program works out the teeth: change module_size, teeth, thick, play and the bore, and keep the lines for the shape of a tooth.
@@ -215,3 +227,16 @@ bore = extrude(bore_sketch, distance: thick, cut: gear)
 # Give it a gap where this gear has a tooth: first_b = 180 deg - 180 deg / teeth_b. Then place it: moved = move(gear_b, by: (rp + rp_b, 0, 0)).`,
   },
 ];
+
+/** The special things come first: a wheel with teeth is a gear, and a threaded knob needs its thread explained. */
+const FIRST = ['screw-thread', 'gear-wheel', 'bent-tube', 'square-to-round', 'box-with-lid'];
+
+/**
+ * The one recipe that a request asks for in so many words, or none. A small model that may choose for itself reads one that does not
+ * suit its part, and copies it.
+ */
+export function recipeFor(request: string): Recipe | undefined {
+  const words = request.replace(/\b(no|without)( an?| any)? \w+/gi, '');
+  const rank = (r: Recipe): number => (FIRST.includes(r.name) ? FIRST.indexOf(r.name) : FIRST.length);
+  return RECIPES.filter((r) => r.asks.test(words)).sort((a, b) => rank(a) - rank(b))[0];
+}

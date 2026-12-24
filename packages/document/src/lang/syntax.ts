@@ -25,6 +25,13 @@ export interface Diag {
   readonly message: string;
   readonly span: SourceSpan;
   readonly hint?: string;
+  /** How to put it right, only when the text can mean one thing. `tidyProgram` applies it and tells what it did. */
+  readonly fix?: Fix;
+}
+
+export interface Fix {
+  readonly edits: readonly { readonly span: SourceSpan; readonly text: string }[];
+  readonly says: string;
 }
 
 export interface NameTok {

@@ -50,6 +50,7 @@ export const OPS: readonly OpSpec[] = [
   },
   { name: 'rect', group: 'shape', doc: 'A rectangle. Sides: NAME_bottom, NAME_right, NAME_top, NAME_left.', args: [a('center', '(x, y)', 'its middle'), a('corner', '(x, y)', 'or its lower left corner'), a('size', '(w, h)', 'width along x, height along y', '!'), a('corner_radius', 'length', 'rounds the four corners'), CONSTRUCTION] },
   { name: 'circle', group: 'shape', doc: 'A circle.', args: [a('center', '(x, y) | point', 'its middle', '!p'), a('diameter', 'length', 'give this or radius'), a('radius', 'length', 'give this or diameter'), a('guess', 'number', 'a start radius for a circle sized by constraints'), CONSTRUCTION] },
+  { name: 'arch', group: 'shape', doc: 'An outline that is flat at one end and round at the other, with straight sides between: an ear, a lug, a tab with a hole. Sides: NAME_foot, NAME_right, NAME_round, NAME_left.', args: [a('foot', '(x, y)', 'the middle of the flat end', '!'), a('center', '(x, y)', 'the center of the round end, straight above, below or beside the foot', '!'), a('width', 'length', 'how wide; the round end has half of it as its radius', '!'), CONSTRUCTION], example: 'ear = arch(foot: (0, 10), center: (0, 55), width: 40 mm)' },
   { name: 'slot', group: 'shape', doc: 'A slot with round ends, along x when it is wider than high, otherwise along y.', args: [a('center', '(x, y)', 'its middle', '!'), a('size', '(w, h)', 'overall width and height, round ends included', '!'), CONSTRUCTION] },
   { name: 'polygon', group: 'shape', doc: 'A regular polygon. Give across (flat to flat) or diameter (corner to corner). Sides: NAME_1, NAME_2 ...', args: [a('center', '(x, y)', 'its middle', '!'), a('sides', 'number', 'three or more', '!'), a('across', 'length', 'distance between opposite flats'), a('diameter', 'length', 'circle through the corners'), a('rotation', 'angle', 'turns it; 0 puts a corner on +x'), CONSTRUCTION] },
   { name: 'path', group: 'shape', doc: 'An outline from point to point. Each item is a point (x, y) for a straight side, or arc(...). Closed unless closed: false. Sides: NAME_1, NAME_2 ... in order.', args: [a('points', '(x, y) or arc(to: (x, y), ...)', 'two or more, in order; the first is the start', '!*'), a('closed', 'true | false', 'false leaves it open, for a sweep path or a rib'), CONSTRUCTION], example: 'profile = path((0, 0), (40, 0), (40, 10), arc(to: (30, 20), center: (30, 10), turn: ccw), (0, 20))' },
@@ -200,7 +201,7 @@ export function closest(word: string, options: Iterable<string>): string | undef
   let best: string | undefined;
   let score = Math.max(1, Math.floor(word.length / 3)) + 1;
   for (const o of options) {
-    const d = distance(word.toLowerCase(), o.toLowerCase());
+    const d = editDistance(word.toLowerCase(), o.toLowerCase());
     if (d < score) {
       score = d;
       best = o;
@@ -210,7 +211,7 @@ export function closest(word: string, options: Iterable<string>): string | undef
 }
 
 /** Edits to turn one word into another. Two swapped letters count as one edit. */
-function distance(x: string, y: string): number {
+export function editDistance(x: string, y: string): number {
   const d = Array.from({ length: x.length + 1 }, (_, i) => Array.from({ length: y.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
   for (let i = 1; i <= x.length; i++) {
     for (let j = 1; j <= y.length; j++) {

@@ -13,10 +13,10 @@ import { edgeKeyFromFaces } from '../provenance/provenance';
 import { emptyDocument } from '../samples/block-part';
 import { kindProblems } from '../schema/kinds';
 import type { AxisRef, BodyRecord, Configuration, ExtrudeDirection, ExtrudeExtent, Feature, Id, ModelDocument, OriginPlane, Parameter, PlaneRef, ProfileRef, ScalarInput, SketchFeature, SketchImportSource, SweepPath, TopoRef, TopoSelect, TopoType } from '../schema/types';
-import { COMMON_ARGS, OP_BY_NAME, OPS, OTHER_NAMES, SAME_STEP, closest, type ArgSpec, type OpSpec } from './catalog';
+import { COMMON_ARGS, OP_BY_NAME, OPS, OTHER_NAMES, SAME_STEP, closest, editDistance, type ArgSpec, type OpSpec } from './catalog';
 import type { DetectedRegion } from '../sketch/profiles';
 import { SketchBuilder, fmt, materialRegions, regionsOf } from './sketch';
-import { parseProgram, type Diag, type Program, type SourceSpan, type Statement, type Value, quoteName } from './syntax';
+import { parseProgram, type Diag, type Fix, type Program, type SourceSpan, type Statement, type Value, quoteName } from './syntax';
 
 /** A length as the document stores it, and its value now (mm). */
 export interface Len {
@@ -145,13 +145,31 @@ export class Compiler {
 
   // ---------- errors ----------
 
-  fail(code: string, message: string, span: SourceSpan, hint?: string): never {
-    throw new CompileFailure({ severity: 'error', code, message, span, ...(hint ? { hint } : {}) });
+  fail(code: string, message: string, span: SourceSpan, hint?: string, fix?: Fix): never {
+    throw new CompileFailure({ severity: 'error', code, message, span, ...(hint ? { hint } : {}), ...(fix ? { fix } : {}) });
   }
 
   /** A finding that does not stop the build. */
   warn(code: string, message: string, span: SourceSpan, hint?: string): void {
     this.diags.push({ severity: 'warning', code, message, span, ...(hint ? { hint } : {}) });
+  }
+
+  /** The program's own words for a value. */
+  words(span: SourceSpan): string {
+    return this.source.slice(span.start, span.end);
+  }
+
+  /** Takes one setting out of a call, with its comma. */
+  without(call: Extract<Value, { t: 'call' }>, value: Value): { span: SourceSpan; text: string } {
+    const i = call.args.findIndex((x) => x.value.span.start === value.span.start && x.value.span.end === value.span.end);
+    const from = (k: number): number => (call.args[k]!.name ?? call.args[k]!.value).span.start;
+    return { span: i > 0 ? { start: call.args[i - 1]!.value.span.end, end: value.span.end } : { start: from(0), end: call.args.length > 1 ? from(1) : value.span.end }, text: '' };
+  }
+
+  /** The fix for a misspelt name: one letter off one known name, and off no other. Another digit is another thing. */
+  misspelt(name: string, options: Iterable<string>, span: SourceSpan): Fix | undefined {
+    const near = [...new Set(options)].filter((o) => o !== name && Math.min(o.length, name.length) >= 4 && o.replace(/\D/g, '') === name.replace(/\D/g, '') && editDistance(name.toLowerCase(), o.toLowerCase()) <= 1);
+    return near.length === 1 && this.words(span) === name ? { edits: [{ span, text: near[0]! }], says: `'${name}' was read as '${near[0]!}'` } : undefined;
   }
 
   private errorCount(): number {
@@ -186,7 +204,7 @@ export class Compiler {
         const slot = known.find((x) => x.name === name);
         if (!slot) {
           const near = closest(name, known.map((x) => x.name));
-          this.fail('UNKNOWN_SETTING', `${spec.name} has no setting '${name}'`, arg.name.span, `${near ? `Did you mean ${near}? ` : ''}Its settings: ${known.map((x) => x.name).join(', ')}.`);
+          this.fail('UNKNOWN_SETTING', `${spec.name} has no setting '${name}'`, arg.name.span, `${near ? `Did you mean ${near}? ` : ''}Its settings: ${known.map((x) => x.name).join(', ')}.`, this.misspelt(name, known.map((x) => x.name), arg.name.span));
         }
         if (slot.rest) {
           rest.push(...(arg.value.t === 'list' ? arg.value.items : [arg.value]));
@@ -194,7 +212,7 @@ export class Compiler {
         }
       } else {
         const slot = slots[next];
-        if (!slot && spec.name === 'edges') this.fail('EXTRA_VALUE', 'edges takes one body, step or face', arg.value.span, 'The one edge where two faces meet is edge(FACE_A, FACE_B), without edges( ) around it.');
+        if (!slot && spec.name === 'edges') this.fail('EXTRA_VALUE', 'edges takes one body, step or face', arg.value.span, 'The one edge where two faces meet is edge(FACE_A, FACE_B), without edges( ) around it.', call.args.length === 2 && call.args.every((x) => !x.name && this.isFace(x.value)) ? { edits: [{ span: call.path[0]!.span, text: 'edge' }], says: 'edges(FACE, FACE) was read as edge(FACE, FACE), the edge where the two meet' } : undefined);
         if (!slot) this.fail('EXTRA_VALUE', `${spec.name} does not take ${slots.length === 0 ? 'a value without a name' : `more than ${slots.length} value${slots.length === 1 ? '' : 's'} without a name`}`, arg.value.span, `Name it. Settings: ${known.map((x) => x.name).join(', ')}.`);
         if (slot.rest) {
           rest.push(...(arg.value.t === 'list' && spec.group === 'body' ? arg.value.items : [arg.value]));
@@ -203,7 +221,7 @@ export class Compiler {
         next++;
         name = slot.name;
       }
-      if (values.has(name)) this.fail('DUPLICATE_SETTING', `${name} is given twice`, arg.value.span);
+      if (values.has(name)) this.fail('DUPLICATE_SETTING', `${name} is given twice`, arg.value.span, undefined, this.words(arg.value.span).replace(/\s/g, '') === this.words(values.get(name)!.span).replace(/\s/g, '') ? { edits: [this.without(call, arg.value)], says: `${name} was given twice with the same value, and one was removed` } : undefined);
       values.set(name, arg.value);
     }
     for (const x of spec.args) {
@@ -295,7 +313,7 @@ export class Compiler {
       if (name !== undefined) {
         const near = closest(name, this.env.keys());
         const isStep = this.features.some((f) => f.id === name);
-        this.fail('UNKNOWN_NAME', isStep ? `'${name}' is a step, not a size` : `there is no param '${name}'`, span, near ? `Did you mean ${near}?` : `Add it above: param ${name} = 10 mm`);
+        this.fail('UNKNOWN_NAME', isStep ? `'${name}' is a step, not a size` : `there is no param '${name}'`, span, near ? `Did you mean ${near}?` : `Add it above: param ${name} = 10 mm`, isStep ? undefined : this.misspelt(name, this.env.keys(), span));
       }
       return this.fail(err.code, err.message, span, err.code === 'UNIT_MISMATCH' ? unitHint(text) : undefined);
     }
@@ -356,7 +374,7 @@ export class Compiler {
     if (own) this.fail('USED_BEFORE', `'${name}' is defined below this line`, span, 'Steps run from top to bottom. Move it above.');
     if (OP_BY_NAME.has(name)) this.fail('OWN_LINE', `${name}(...) needs a line of its own, with a name`, span, `Write my_${name} = ${name}(...) on a line above, and use my_${name} here.`);
     const near = closest(name, [...this.features.map((x) => x.id), ...[...this.broken].filter((n) => !n.startsWith('$'))]);
-    return this.fail('UNKNOWN_NAME', `there is no step '${name}' (expected ${wanted})`, span, near ? `Did you mean ${near}?` : undefined);
+    return this.fail('UNKNOWN_NAME', `there is no step '${name}' (expected ${wanted})`, span, near ? `Did you mean ${near}?` : undefined, this.misspelt(name, this.features.map((x) => x.id), span));
   }
 
   private body(v: Value): Id {
@@ -446,6 +464,8 @@ export class Compiler {
       const sk = sketchId !== undefined ? this.sketches.get(sketchId) : undefined;
       let name = curve.t === 'ref' ? curve.path.map((p) => p.name).filter((p, i) => !(i === 0 && p === sketchId)).join('_') : curve.t === 'str' ? curve.value : this.fail('EXPECTED_CURVE', 'side needs the name of a curve of the sketch', curve.span);
       if (sk && curve.t === 'ref') {
+        // A circle is one curve, and is often called by the name the first side of a path would have.
+        if (name.endsWith('_1') && !sk.entities.some((e) => e.id === name) && sk.entities.some((e) => e.kind === 'circle' && e.id === name.slice(0, -2))) name = name.slice(0, -2);
         const group = sk.groups.get(name);
         if (group && group.length === 1) name = group[0]!;
         else if (group) this.fail('SHAPE_NOT_CURVE', `'${name}' has ${group.length} sides; name one`, curve.span, `They are ${group.join(', ')}. Or name the face by the way it looks: ${['front', 'back', 'left', 'right', 'up', 'down'].filter((w) => f.kind === 'extrude' && this.facesThatLook(f, LOOKS[w]!).length === 1).map((w) => `${f.id}.${w}`).join(', ')}.`);
@@ -502,11 +522,7 @@ export class Compiler {
         const w = x.t === 'expr' ? x.text.replace(/\s/g, '') : x.t === 'ref' && x.path.length === 1 ? x.path[0]!.name : '';
         return DIRECTIONS[w] ?? this.fail('BAD_DIRECTION', 'expected a direction: X, Y, Z, +Z, -X ...', x.span);
       };
-      const constant = (x: Value): number => {
-        const r = this.quantity(x, LENGTH, 'length');
-        if (!r.constant) this.fail('CONSTANT_NEEDED', 'a selection rule needs a plain number, not a param', x.span, `It is ${fmt(Number(r.num.toFixed(4)))} now: write that number. To follow a param, name the faces: edge(FACE_A, FACE_B).`);
-        return r.num;
-      };
+      const size = (x: Value) => this.quantity(x, LENGTH, 'length');
       const near = b.get('near');
       if (near && (near.t !== 'tuple' || near.items.length !== 3)) this.fail('EXPECTED_POINT', 'near is a place (x, y, z)', near.span);
       const kind = b.get('kind');
@@ -516,6 +532,11 @@ export class Compiler {
       const furthest = dir('furthest');
       const on = [...(onFaces?.keys ?? []), ...(extra?.keys ?? [])];
       if (onFaces && extra) this.fail('NAMED_FACES', 'give the faces once: either first or with on:', also!.span);
+      // With a param in it, the formula is kept too, so the choice follows the part when a size changes.
+      const by = (what: 'near' | 'radius', r: readonly (Len & { constant: boolean })[]): Partial<TopoSelect> => {
+        const formulas = r.every((x) => x.constant) ? undefined : r.map((x) => ({ expr: x.text }));
+        return what === 'near' ? { near: r.map((x) => x.num) as unknown as [number, number, number], ...(formulas ? { nearBy: formulas } : {}) } : { radius: r[0]!.num, ...(formulas ? { radiusBy: formulas[0]! } : {}) };
+      };
       const query: TopoSelect = {
         kind: 'select',
         ...(scope && scope.id !== body ? { madeBy: scope.id } : {}),
@@ -523,19 +544,31 @@ export class Compiler {
         ...(parallel ? { parallel } : {}),
         ...(normal ? { normal } : {}),
         ...(kind ? { geom: kind.t === 'str' ? kind.value : kind.t === 'ref' ? kind.path[0]!.name : this.fail('BAD_WORD', 'expected a kind such as line, circle, plane or cylinder', kind.span) } : {}),
-        ...(radius ? { radius: constant(radius) } : {}),
+        ...(radius ? by('radius', [size(radius)]) : {}),
         ...(furthest ? { furthest } : {}),
-        ...(near?.t === 'tuple' ? { near: near.items.map(constant) as unknown as [number, number, number] } : {}),
+        ...(near?.t === 'tuple' ? by('near', near.items.map(size)) : {}),
       };
       return one(this.written(v), body, query, true);
     }
-    if (op === 'edge' && type === 'face') this.fail('EXPECTED_FACE', 'edge(...) is an edge already', v.span, 'Leave out the edges( ) around it, such as fillet(edge(FACE_A, FACE_B), radius: 2 mm).');
+    if (op === 'edge' && type === 'face') this.fail('EXPECTED_FACE', 'edge(...) is an edge already', v.span, 'Leave out the edges( ) around it, such as fillet(edge(FACE_A, FACE_B), radius: 2 mm).', this.around(v));
     const near = closest(op, OPS.filter((o) => o.group === 'select').map((o) => o.name));
     if (v.path.length === 1 && v.path[0]!.name === 'plane') this.fail('PLANE_INSIDE', 'a plane is a step of its own, and a sketch takes its name', v.span, 'Write it above the sketch, such as: mid = plane(YZ, offset: 10 mm), and then sketch(on: mid).');
     return this.fail(`EXPECTED_${type.toUpperCase()}`, `'${v.path.map((p) => p.name).join('.')}(...)' does not give ${type}s`, v.span, near ? `Did you mean ${near}?` : type === 'edge' ? 'Use edges(...) or edge(face, face).' : 'Use step.top, step.side(curve) or faces(...).');
   }
 
   private source = '';
+
+  /** For edges(edge(A, B)): the edges( ) around an edge that says nothing more. */
+  private around(v: Value): Fix | undefined {
+    const open = /\bedges\(\s*$/.exec(this.source.slice(0, v.span.start));
+    const close = /^\s*\)/.exec(this.source.slice(v.span.end));
+    return open && close ? { edits: [{ span: { start: open.index, end: v.span.start }, text: '' }, { span: { start: v.span.end, end: v.span.end + close[0].length }, text: '' }], says: 'edges( ) around one edge(...) was removed' } : undefined;
+  }
+
+  /** Whether a value names one face: step.top or step.side(curve). */
+  private isFace(v: Value): boolean {
+    return (v.t === 'ref' || v.t === 'call') && v.path.length === 2 && this.features.some((f) => f.id === v.path[0]!.name && f.kind !== 'sketch') && (v.t === 'call' ? v.path[1]!.name === 'side' : true);
+  }
 
   /** The step a full name belongs to: said with `of`, or the first part of the name. */
   private maker(of: Value | undefined, key: Value): Id {
@@ -712,6 +745,16 @@ export class Compiler {
     }
   }
 
+  /** Gives a param another name everywhere, when its own name is taken by the language. `floor(x)` stays the function. */
+  private otherName(name: string): Fix | undefined {
+    const to = [`${name}_size`, `${name}_value`].find((n) => !new RegExp(`\\b${n}\\b`).test(this.source));
+    const code = this.source.replace(/#[^\n]*|"[^"\n]*"/g, (m) => ' '.repeat(m.length));
+    // As a number with a unit ("5 mm") or the name of a setting the word means something else, and nothing is changed.
+    const uses = [...code.matchAll(new RegExp(`\\b${name}\\b`, 'g'))].filter((m) => !/^\s*\(/.test(code.slice(m.index + name.length)));
+    if (!to || uses.some((m) => /[\d.]\s*$/.test(code.slice(0, m.index)) || /^\s*:/.test(code.slice(m.index + name.length)))) return undefined;
+    return { edits: uses.map((m) => ({ span: { start: m.index, end: m.index + name.length }, text: to })), says: `the param '${name}' is now called '${to}', because ${name} has a meaning of its own` };
+  }
+
   private readonly pending = new Map<string, Statement>();
   private readonly evaluating: string[] = [];
 
@@ -725,7 +768,7 @@ export class Compiler {
     }
     const ok = this.guard(() => {
       const bad = parameterNameRefusal(name);
-      if (bad) this.fail(bad.code, bad.message, st.name!.span);
+      if (bad) this.fail(bad.code, bad.message, st.name!.span, undefined, bad.code === 'RESERVED_NAME' ? this.otherName(name) : undefined);
       if (this.evaluating.includes(name)) this.fail('PARAM_CYCLE', `params depend on each other: ${[...this.evaluating.slice(this.evaluating.indexOf(name)), name].join(' -> ')}`, st.span);
       if (st.value.t === 'call' && st.value.path[0]!.name === 'raw') {
         const p = JSON.parse(this.string(st.value.args[0]!.value)) as Parameter;
@@ -816,6 +859,16 @@ export class Compiler {
     if (ORIGINS.includes(id) || ['X', 'Y', 'Z', 'true', 'false'].includes(id)) this.fail('RESERVED_NAME', `'${id}' already has a meaning`, span);
   }
 
+  /** A hole on circles that all have one size, with no diameter of its own: the size is the one that was drawn. */
+  private drawnSize(v: Extract<Value, { t: 'call' }>, sketch: string): Fix | undefined {
+    const st = this.all.find((s) => s.name?.name === sketch);
+    const text = st ? this.words(st.span).replace(/#[^\n]*/g, '') : '';
+    const sizes = new Set([...text.matchAll(/\bcircle\([^\n]*?\bdiameter:\s*([^,()\n]+)/g)].map((m) => m[1]!.trim()));
+    const last = v.args.at(-1);
+    if (sizes.size !== 1 || /\bradius:|\bcircle\((?![^\n]*diameter:)/.test(text) || !last) return undefined;
+    return { edits: [{ span: { start: last.value.span.end, end: last.value.span.end }, text: `, diameter: ${[...sizes][0]!}` }], says: `the hole on '${sketch}' got the diameter of the circles drawn there, ${[...sizes][0]!}` };
+  }
+
   /** A hole is drilled at points. A sketch of circles is cut out with an extrude, and the error says so. */
   private drillsPoints(v: Extract<Value, { t: 'call' }>): void {
     // With a diameter, the centres of the circles are the places.
@@ -826,7 +879,13 @@ export class Compiler {
     const centres = new Set(sk?.entities.flatMap((e) => (e.kind === 'circle' || e.kind === 'arc' ? [e.center] : [])));
     if (!sk || !sk.entities.some((e) => e.kind === 'circle') || sk.entities.some((e) => e.kind === 'point' && !centres.has(e.id))) return;
     const name = (at as Extract<Value, { t: 'ref' }>).path[0]!.name;
-    this.fail('CIRCLES_NOT_POINTS', `'${name}' has circles, and a hole is drilled at points`, at.span, `To cut the circles out, write extrude(${name}, through: true, cut: BODY). For drilled holes, draw point((x, y)) in the sketch in place of each circle.`);
+    this.fail('CIRCLES_NOT_POINTS', `'${name}' has circles, and a hole is drilled at points`, at.span, `To cut the circles out, write extrude(${name}, through: true, cut: BODY). For drilled holes, draw point((x, y)) in the sketch in place of each circle.`, this.drawnSize(v, name));
+  }
+
+  private unused(op: string): string {
+    let k = 1;
+    while (new RegExp(`\\b${op}_${k}\\b`).test(this.source)) k++;
+    return `${op}_${k}`;
   }
 
   /** Another word for a step, when it takes the same settings here. */
@@ -873,7 +932,7 @@ export class Compiler {
       this.setting(op, st, b, v.block);
       return;
     }
-    if (!st.name) this.fail('NAME_NEEDED', `give this ${op} a name`, { start: st.span.start, end: v.path[0]!.span.end }, `Such as my_${op} = ${op}(...). Later steps use the name.`);
+    if (!st.name) this.fail('NAME_NEEDED', `give this ${op} a name`, { start: st.span.start, end: v.path[0]!.span.end }, `Such as my_${op} = ${op}(...). Later steps use the name.`, { edits: [{ span: { start: st.span.start, end: st.span.start }, text: `${this.unused(op)} = ` }], says: `a ${op} without a name is now called '${this.unused(op)}'` });
     const id = st.name.name;
     const known = this.bodies.get(id);
     if (op === 'union' || op === 'subtract' || op === 'common') {
@@ -1198,6 +1257,12 @@ export class Compiler {
     const distance = b.get('distance');
     const through = b.flag('through');
     const to = b.get('to');
+    // A cut that goes through needs no distance as well.
+    if (through && distance && !to && res.operation === 'cut') {
+      const st = this.all.find((s) => s.kind === 'step' && s.value.span.start === b.span.start);
+      const call = st?.value;
+      this.fail('ONE_METHOD', 'an extrude takes only one of distance or through: true, and this gives both', b.span, 'Keep one, and remove the other.', call?.t === 'call' ? { edits: [this.without(call, distance)], says: `'${st!.name?.name}' goes right through, so its distance was removed` } : undefined);
+    }
     this.oneOf(b, 'an extrude', ['distance', 'through', 'to'], 'Such as distance: 5 mm.');
     if (through && res.operation === 'newBody') this.fail('THROUGH_WHAT', 'through needs a body to go through', b.span, 'Add cut: with the name of the body.');
     const back = b.get('back');

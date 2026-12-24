@@ -39,10 +39,12 @@ function meaning(f: Feature, guesses: ReadonlyMap<string, SourceSpan> | undefine
     if ('fingerprint' in o && 'featureId' in o) {
       const { fingerprint: _f, key: text, ...rest } = o;
       const rule = (o.query as { kind?: string } | undefined)?.kind === 'select';
-      return rule ? rest : { ...rest, key: text };
+      return rule ? { ...rest, query: walk(o.query) } : { ...rest, key: text };
     }
     const out: Record<string, unknown> = {};
     for (const [k, x] of Object.entries(o)) {
+      // What a rule's formula gave last is not part of what the rule says.
+      if (o.kind === 'select' && ((k === 'near' && o.nearBy) || (k === 'radius' && o.radiusBy))) continue;
       if (k === 'join' && key === 'spec' && x === true) continue;
       if (k === 'suppressionOverrides') continue;
       out[k] = walk(x, k);

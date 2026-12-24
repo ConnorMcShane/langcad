@@ -19,6 +19,13 @@ describe('system prompt', () => {
     }
   });
 
+  it('gives a local model the recipe its request asks for, and no other', () => {
+    expect(designPrompt('llamacpp', 'a gear with 20 teeth')).toMatch(/A spur gear with involute teeth/);
+    expect(designPrompt('llamacpp', 'a box of 20 mm')).toBe(designPrompt('llamacpp'));
+    expect(designPrompt('llamacpp')).not.toMatch(/recipe/);
+    expect(designPrompt('anthropic', 'a gear with 20 teeth')).toMatch(/read that recipe first/);
+  });
+
   it('keeps the guide short for a local model, whose context is small', () => {
     expect(designPrompt('llamacpp').length).toBeLessThan(designPrompt('anthropic').length / 2);
   });

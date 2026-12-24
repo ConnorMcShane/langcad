@@ -1,3 +1,4 @@
+import { settleRules } from './rules';
 import type { ThreadDrawing } from './thread-drawing';
 // Incremental regeneration over the dependency graph.
 //
@@ -560,7 +561,7 @@ export class Regenerator {
     const ctx: EvalContext = {
       doc,
       blobs,
-      features: new Map(doc.features.map((x) => [x.id, x] as const)),
+      features: new Map(doc.features.map((x) => [x.id, settleRules(x, pv.env)] as const)),
       values: pv.env,
       resolve,
       sessionId: session,
@@ -620,7 +621,7 @@ export class Regenerator {
           const out = passThrough(f, ctx);
           entry = makeEntry(cacheKey, { state: 'suppressed' }, out);
         } else {
-          const outcome: Outcome = await evaluateActive(f, ctx);
+          const outcome: Outcome = await evaluateActive(settleRules(f, pv.env), ctx);
           entry = makeEntry(cacheKey, outcome.state, outcome.out);
         }
       } catch (err) {

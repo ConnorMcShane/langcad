@@ -58,9 +58,11 @@ export class LlamaRunner implements ModelRunner {
       'longest reply': `${this.longest} tokens`,
       thinking: this.o.thinking ? 'on' : 'off',
       temperature: `${this.o.temperature ?? 0}, and higher after a repeated mistake`,
-      tools: 'the five CAD tools',
+      tools: 'the CAD tools, with at most one recipe in the guide, chosen by the words of the request',
     };
   }
+
+  readonly recipeInGuide = true;
 
   async open(): Promise<void> {
     // Two models do not fit in the memory of a small computer.
@@ -108,7 +110,7 @@ export class LlamaRunner implements ModelRunner {
           model: this.model.id,
           system: input.system,
           messages,
-          tools: [...CadWorkbench.tools({ images: this.info.images })],
+          tools: [...CadWorkbench.tools({ images: this.info.images, recipes: false })],
           maxOutputTokens: this.longest,
           thinking: this.o.thinking ? 'on' : 'off',
           signal: input.signal,

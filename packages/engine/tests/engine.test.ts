@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compileProgram, languageSkill } from '@cad/document';
-import { buildProgram, CadWorkbench, designInstructions, drawSheet, formatReport, localTemperature, programInText, RECIPES, renderPng, trimTask } from '../src/index';
+import { buildProgram, CadWorkbench, designInstructions, drawSheet, formatReport, localTemperature, programInText, recipeFor, RECIPES, renderPng, trimTask } from '../src/index';
 import { createHeadlessEngine, type HeadlessEngine } from '../src/headless';
 
 const examples = join(__dirname, '../examples');
@@ -613,6 +613,44 @@ holes = extrude(spots, through: true, cut: plate)
     expect(cut.bodies[0]!.min[1]).toBeCloseTo(6);
     // A hole at the edge does cut, as a notch does.
     expect(await found(25)).toEqual([]);
+  });
+});
+
+describe('an arch on the real kernel', () => {
+  it('has the volume of a rectangle and half a circle, whichever way it points', async () => {
+    for (const center of ['(0, 30)', '(0, -30)', '(30, 0)', '(-30, 0)']) {
+      const { report } = await buildProgram(engine, `model("Ear")\ns = sketch(on: XY) { ear = arch(foot: (0, 0), center: ${center}, width: 40 mm) }\nplate = extrude(s, distance: 10 mm)\n`);
+      expect(report.diagnostics).toEqual([]);
+      expect(report.bodies[0]!.volume).toBeCloseTo((40 * 30 + (Math.PI * 400) / 2) * 10, 0);
+    }
+  });
+});
+
+describe('a program is cleaned before the build', () => {
+  it('builds, and the model hears what was changed', async () => {
+    const bench = new CadWorkbench({ source: () => '', build: (s) => buildProgram(engine, s) });
+    const a = await bench.run('write_model', { program: PLATE + 'soft = fillet(edges(plate.top, plate.side(outline_right)), radius: 1 mm)\n' }, false);
+    expect(textOf(a)).toContain('Put right in your program before the build: edges(FACE, FACE) was read as edge(FACE, FACE)');
+    expect(textOf(a)).toContain('BUILT: every step built');
+    expect(bench.lastGood).toContain('fillet(edge(plate.top, plate.side(outline_right))');
+  });
+  it('an edge picked near a formula follows the param', async () => {
+    const at = async (w: number) => (await buildProgram(engine, PLATE.replace('width = 40', `width = ${w}`) + 'soft = fillet(edges(plate, parallel: Z, near: (width / 2, 10, 3)), radius: 4 mm)\n')).report;
+    for (const w of [40, 70]) {
+      const r = await at(w);
+      expect(r.diagnostics).toEqual([]);
+      expect(r.bodies[0]!.round.find((x) => x.diameter === 8)!.at[0]![0]).toBeCloseTo(w / 2 - 4);
+    }
+  });
+});
+
+describe('the recipe for a request', () => {
+  it('is chosen by the words of the request, the special thing first', () => {
+    expect(recipeFor('A plate with a threaded hole for a knob')?.name).toBe('screw-thread');
+    expect(recipeFor('a pulley for a cable')?.name).toBe('knob');
+    expect(recipeFor('an open box without a lid')).toBeUndefined();
+    expect(recipeFor('a plate with four holes')).toBeUndefined();
+    expect(CadWorkbench.tools({ recipes: false }).map((t) => t.name)).not.toContain('recipe');
   });
 });
 

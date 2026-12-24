@@ -6,7 +6,7 @@ import type { ToolDef } from '@cad/ai';
 import type { ModellingController } from '../../modelling/modelling-controller';
 
 export interface AssistantCad {
-  tools(options?: { readonly images?: boolean }): readonly ToolDef[];
+  tools(options?: { readonly images?: boolean; readonly recipes?: boolean }): readonly ToolDef[];
   /** A fresh bench on the model as it is now, for one task. */
   open(options?: { readonly maxBuilds?: number }): CadWorkbench;
   /** Rises with every change of the open model. */

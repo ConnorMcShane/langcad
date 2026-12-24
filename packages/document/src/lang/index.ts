@@ -1,8 +1,9 @@
 export { compileProgram, titleOf, type Compiled, type CompileOptions } from './compile';
-export { parseProgram, positionOf, quoteName, type Diag, type Program, type SourceSpan, type Statement } from './syntax';
+export { parseProgram, positionOf, quoteName, type Diag, type Fix, type Program, type SourceSpan, type Statement } from './syntax';
 export { differences, printProgram, reconcile, type Difference } from './reconcile';
 export { printFeature } from './print';
 export { nameRepeats, type Renamed } from './repeats';
+export { tidyProgram, type Tidied } from './tidy';
 export { OPS, OP_BY_NAME, type OpSpec, type ArgSpec } from './catalog';
 export { languageReference, languageSkill } from './skill';
 
@@ -10,4 +11,4 @@ export { languageReference, languageSkill } from './skill';
  * The version of the CAD language: its steps, their settings and what they mean. Raise the last number for an addition, the first for a
  * change that gives an existing program another shape. Benchmark runs record it.
  */
-export const LANGUAGE_VERSION = '1.3';
+export const LANGUAGE_VERSION = '1.4';

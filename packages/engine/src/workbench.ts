@@ -5,10 +5,10 @@
 // A draft never touches the open model. The caller takes the last good draft when the model has finished.
 
 import type { JsonValue, ToolDef, ToolResultPart } from '@cad/ai';
-import { languageReference, languageSkill, nameRepeats, parseProgram } from '@cad/document';
+import { languageReference, languageSkill, parseProgram, tidyProgram } from '@cad/document';
 import type { Built } from './build';
 import { renderPng, type RenderOptions, type ViewName } from './render';
-import { RECIPES } from './recipes';
+import { recipeFor, RECIPES } from './recipes';
 import { formatReport } from './report';
 
 export interface WorkbenchOptions {
@@ -120,8 +120,9 @@ export class CadWorkbench {
   }
 
   /** Without `images`, the tool that only shows pictures is left out: a model that cannot see would still call it. */
-  static tools(options: { readonly images?: boolean } = {}): readonly ToolDef[] {
-    return options.images === false ? TOOLS.filter((t) => t.name !== 'view_model') : TOOLS;
+  /** Without `recipes`, the fitting one is in the instructions instead of a tool to look them up. */
+  static tools(options: { readonly images?: boolean; readonly recipes?: boolean } = {}): readonly ToolDef[] {
+    return TOOLS.filter((t) => (options.images !== false || t.name !== 'view_model') && (options.recipes !== false || t.name !== 'recipe'));
   }
 
   /** The last program the model wrote, or null when it wrote none. */
@@ -287,20 +288,20 @@ export class CadWorkbench {
   /** `show` repeats the program in the answer: after an edit its whole text is nowhere else in the conversation. */
   private async build(written: string, images: boolean, show = false): Promise<ToolAnswer> {
     // From a clean part back to a version that had a finding: a small model does this, and hands over the worse of the two.
-    const back = this.findings.get(code(nameRepeats(written).source));
+    const { source, renamed, says } = tidyProgram(written);
+    const back = this.findings.get(code(source));
     if (back !== undefined && this.built?.report.ok && this.built.report.diagnostics.length === 0) {
       this.misses++;
       this.repeated = true;
       if (this.misses >= STUCK_AFTER) this.stop = 'it went back to an earlier version again and again';
-      return refuse(`This goes back to build ${this.seenPrograms.get(code(nameRepeats(written).source))}, which had this finding: ${back}. The part as it is now has none, so it was kept and nothing was changed. If it meets the request, finish with a short answer. If something else differs, change only that.\n\nThe program now:\n${this.source.trimEnd()}`);
+      return refuse(`This goes back to build ${this.seenPrograms.get(code(source))}, which had this finding: ${back}. The part as it is now has none, so it was kept and nothing was changed. If it meets the request, finish with a short answer. If something else differs, change only that.\n\nThe program now:\n${this.source.trimEnd()}`);
     }
     const limit = this.options.maxBuilds ?? MAX_BUILDS;
     if (this.builds >= limit) return refuse(`This task has used its ${limit} builds. Stop, and tell the user what works and what is still open.`);
     this.builds++;
     this.misses = 0;
     this.pictures.clear();
-    const { source, renamed } = nameRepeats(written);
-    const names = renamed.map((r) => `The name '${r.from}' was given twice, so that step is now called ${r.to}. ${r.param ? `'${r.from}' is the param` : `The body is still '${r.from}'`}. `).join('');
+    const names = renamed.map((r) => `The name '${r.from}' was given twice, so that step is now called ${r.to}. ${r.param ? `'${r.from}' is the param` : `The body is still '${r.from}'`}. `).join('') + (says.length > 0 ? `Put right in your program before the build: ${says.join('; ')}.\n` : '');
     this.source = source;
     this.changed = true;
     this.built = null;
@@ -435,20 +436,23 @@ function unfence(program: string): string {
   return `${(m ? m[1]! : program).trimEnd()}\n`;
 }
 
-/** What a model is told before it designs. `brief` is for a small context: the guide with a short list of the language. */
-export function designInstructions(options: { readonly brief?: boolean } = {}): string {
+/**
+ * What a model is told before it designs. `brief` is for a small context: the guide with a short list of the language, and the one
+ * recipe that the request for a new part asks for.
+ */
+export function designInstructions(options: { readonly brief?: boolean; readonly request?: string } = {}): string {
+  const recipe = options.request === undefined ? undefined : recipeFor(options.request);
   return `You design and change parametric CAD parts for the user, by writing programs in the CAD language below. Use the tools: write_model for a new part, read_model and then edit_model for an existing one. Every write is built and measured at once.
 
 - Decide the shape first, in your head: the overall box, the plane of the main outline, and its corner points. Then write the program once.
-- When the part needs something that a recipe shows, such as a thread, gear teeth, a bent tube or a clip, read that recipe first.
-- Build before you answer. Never say a part is made or changed unless the last build had no errors.
+${options.request === undefined ? '- When the part needs something that a recipe shows, such as a thread, gear teeth, a bent tube or a clip, read that recipe first. Most parts need none.\n' : ''}- Build before you answer. Never say a part is made or changed unless the last build had no errors.
 - When a picture or drawing comes with the request, read every dimension on it first, and compare the built part with it view by view. Pictures of your part name its flat faces, in capitals.
 - Model only the part that was asked for, never the thing it holds.
 - When a size is missing, choose a sensible one, make it a param, and say so. Ask only when a wrong guess would make the part useless.
 - For a question that needs no change, answer it, with read_model when it is about the current part.
 - The app gives your last good program to the user as one change they can undo. End with a few plain sentences: what the part is, its main params, and what you could not confirm. Do not repeat the program.
 
-${languageSkill(options)}`;
+${languageSkill(options)}${recipe ? `\n## One thing your part may need\n\n${recipe.shows} Take the sizes, places and names from the request, not from here.\n\n\`\`\`\n${recipe.program.trim()}\n\`\`\`\n` : ''}`;
 }
 
 /** The first line of a build, and its first error: enough to know what was tried. */

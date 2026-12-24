@@ -265,8 +265,10 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
         const ends: Awaited<ReturnType<AssistantClient['streamTurn']>>[] = [];
         const caps = before.modelsByProvider[before.provider]?.find((m) => m.id === before.model)?.capabilities;
         const cad = caps?.tools ? deps.cad : undefined;
-        const tools = cad?.tools({ images: imageCapable(before) !== false }) ?? [];
         const local = !isCloud(before.provider);
+        const tools = cad?.tools({ images: imageCapable(before) !== false, recipes: !local }) ?? [];
+        // All of the user's words, so that the guide stays the same when they go on about the same part.
+        const asked = before.messages.slice(0, index).flatMap((m) => (m.role === 'user' ? [m.text] : [])).join('\n');
         const revision = cad?.revision() ?? 0;
         let bench: CadWorkbench | undefined;
         let textBefore = '';
@@ -280,7 +282,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
             requestId,
             provider: before.provider,
             model: before.model,
-            system: deps.systemPrompt ?? (cad ? designPrompt(before.provider) : SYSTEM_PROMPT),
+            system: deps.systemPrompt ?? (cad ? designPrompt(before.provider, asked) : SYSTEM_PROMPT),
             messages,
             ...(tools.length ? { tools: [...tools] } : {}),
             maxOutputTokens: cad ? DESIGN_OUTPUT_TOKENS[local ? 'local' : 'cloud'] : TURN_OPTIONS.maxOutputTokens,

@@ -199,6 +199,9 @@ export interface TopoSelect {
   /** The kind of curve or surface: 'line', 'circle', 'plane', 'cylinder' ... */
   readonly geom?: string;
   readonly radius?: number;
+  /** The same radius and place as formulas, when they use params. They win over the numbers, which are what the formulas gave last. */
+  readonly radiusBy?: { readonly expr: string };
+  readonly nearBy?: readonly { readonly expr: string }[];
   /** Keep the ones furthest along this direction (measured at their middle), of those the other rules find. */
   readonly furthest?: readonly [number, number, number];
   /** Keep the one nearest to this point. */

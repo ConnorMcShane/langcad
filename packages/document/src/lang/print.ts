@@ -74,9 +74,9 @@ class Printer {
       s.parallel && `parallel: ${direction(s.parallel, false)}`,
       s.normal && `normal: ${direction(s.normal, true)}`,
       s.geom !== undefined && `kind: ${/^[a-z]+$/i.test(s.geom) ? s.geom : str(s.geom)}`,
-      s.radius !== undefined && `radius: ${fmt(s.radius)} mm`,
+      s.radiusBy ? `radius: ${s.radiusBy.expr}` : s.radius !== undefined && `radius: ${fmt(s.radius)} mm`,
       s.furthest && `furthest: ${direction(s.furthest, true)}`,
-      s.near && `near: ${tuple(...s.near)}`,
+      s.nearBy ? `near: (${s.nearBy.map((x) => x.expr).join(', ')})` : s.near && `near: ${tuple(...s.near)}`,
     ]);
   }
 
