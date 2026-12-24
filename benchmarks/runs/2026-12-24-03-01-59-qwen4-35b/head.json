@@ -1,0 +1,100 @@
+{
+ "schema": 1,
+ "id": "2026-12-24-03-01-59-qwen4-35b",
+ "startedAt": "2026-12-24T03:01:59.979Z",
+ "finishedAt": "2026-12-24T03:17:01.312Z",
+ "note": "Thinking on",
+ "model": {
+  "key": "qwen4-35b",
+  "label": "Qwen4 35B",
+  "provider": "llama.cpp",
+  "resolved": "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "where": "local",
+  "images": true
+ },
+ "config": {
+  "service": "llama.cpp on this computer",
+  "model": "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+  "context": "16384 tokens",
+  "longest reply": "8192 tokens",
+  "thinking": "on",
+  "temperature": "0, and higher after a repeated mistake",
+  "tools": "the five CAD tools",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "1.0",
+  "language": "1.3",
+  "guide": "29f32f43c502",
+  "app": "0.1.0",
+  "commit": "a00d7b0",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.5789473684210527,
+  "byCategory": {
+   "text": {
+    "score": 0.5789473684210527,
+    "taken": 1,
+    "total": 1,
+    "passed": 0,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 0.5789473684210527,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 0.5789473684210527,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "ms": 899997,
+  "usage": {
+   "input": 7243,
+   "cached": 0,
+   "output": 9272
+  },
+  "failures": {
+   "outOfTime": 1,
+   "shape": 1,
+   "parametric": 1
+  },
+  "errors": {
+   "BOOLEAN_NO_CONTACT": 1,
+   "CONSTANT_NEEDED": 2
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "text-1-wall-bracket",
+   "title": "L-shaped wall bracket",
+   "category": "text",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "b86901d9759a",
+   "status": "partial",
+   "score": 0.5789473684210527,
+   "completed": true,
+   "ms": 899997,
+   "builds": 2,
+   "failures": [
+    "outOfTime",
+    "shape",
+    "parametric"
+   ],
+   "picture": "text-1-wall-bracket.png"
+  }
+ ]
+}
