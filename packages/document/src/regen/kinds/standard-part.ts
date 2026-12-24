@@ -3,6 +3,7 @@
 import type { ProfileCurve, V2, V3 } from '../../contracts/kernel';
 import { BALL_BEARINGS, METRIC_SETS, MOTORS, standardSizes, THREADED_INSERTS } from '../../data/standard-parts';
 import { PART_LIBRARY, type Lump } from '../../data/part-library';
+import { sha256HexBytes } from '../../core/sha256';
 import { ANGLE, LENGTH } from '../../expr';
 import type { StandardPartFeature } from '../../schema/types';
 import { applyCreation, booleanStep, fail, positive, scalar, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
@@ -22,6 +23,14 @@ function hexagon(role: string, across: number, turn: number): ProfileCurve[] {
 /** A quarter round, without its last point on the axis: (along, away), both from 0 to 1. */
 const DOME: readonly V2[] = Array.from({ length: 6 }, (_, i): V2 => [Math.sin((i * Math.PI) / 12), Math.cos((i * Math.PI) / 12)]);
 
+/** The stored shape of a part of the user's own. It was turned when it was saved: it sits at z = 0 and looks towards +z. */
+async function ownShape(f: StandardPartFeature, file: { readonly sha256: string }, ctx: EvalContext): Promise<Solid> {
+  const bytes = await ctx.blobs(file.sha256);
+  if (bytes === undefined) throw fail('BLOB_MISSING', `The shape of '${f.size}' is not in this browser. Open the project from its saved file, which has it, or save the part to your library again.`);
+  if (sha256HexBytes(bytes) !== file.sha256) throw fail('BLOB_MISMATCH', `The stored shape of '${f.size}' is not the one that this program names. Insert the part again from the library.`);
+  return solidOf(f.id, await ctx.kernel({ op: 'import', format: 'step', units: 'mm', bytes }, []), []);
+}
+
 export async function evalStandardPart(f: StandardPartFeature, ctx: EvalContext): Promise<Outcome> {
   const turn = f.turn ? scalar(f.turn, ANGLE, ctx.values) : 0;
   const normal = NORMAL[f.facing];
@@ -31,8 +40,9 @@ export async function evalStandardPart(f: StandardPartFeature, ctx: EvalContext)
   const bearing = f.part === 'bearing' ? BALL_BEARINGS[f.size] : undefined;
   const motor = f.part === 'motor' ? MOTORS[f.size] : undefined;
   const insert = f.part === 'insert' ? THREADED_INSERTS[f.size] : undefined;
-  const bought = f.part === 'part' ? PART_LIBRARY[f.size] : undefined;
-  if (f.part === 'part' ? !bought : f.part === 'motor' ? !motor : f.part === 'bearing' ? !bearing : f.part === 'insert' ? !insert : !set) throw fail('BAD_SIZE', `there is no ${f.part} '${f.size}' here. There are: ${standardSizes(f.part).join(', ')}.`);
+  const bought = f.part === 'part' && !f.file ? PART_LIBRARY[f.size] : undefined;
+  const own = f.file ? await ownShape(f, f.file, ctx) : undefined;
+  if (own ? false : f.part === 'part' ? !bought : f.part === 'motor' ? !motor : f.part === 'bearing' ? !bearing : f.part === 'insert' ? !insert : !set) throw fail('BAD_SIZE', `there is no ${f.part} '${f.size}' here. There are: ${standardSizes(f.part).join(', ')}.`);
   const length = f.length ? positive(f.length, LENGTH, ctx.values, 'length') : (motor?.length ?? 0);
   if (motor?.length !== undefined && length < 10) throw fail('BAD_SIZE', `a ${motor.label} is at least 10 mm long`);
 
@@ -43,9 +53,13 @@ export async function evalStandardPart(f: StandardPartFeature, ctx: EvalContext)
       solidOf(f.id, await ctx.kernel({ op: 'revolve', frame: { origin, xDir: normal, normal: xDir }, region: { outer: outline(role, points), holes: [] }, axisOrigin: origin, axisDir: normal, angle: 2 * Math.PI }, []), []);
     const six = async (role: string, across: number, from: number, to: number): Promise<Solid> =>
       solidOf(f.id, await ctx.kernel({ op: 'extrude', frame: { origin, xDir, normal }, region: { outer: hexagon(role, across, turn), holes: [] }, from, to }, []), []);
+    const yDir: V3 = [normal[1] * xDir[2] - normal[2] * xDir[1], normal[2] * xDir[0] - normal[0] * xDir[2], normal[0] * xDir[1] - normal[1] * xDir[0]];
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    if (own) {
+      const matrix = [0, 1, 2].flatMap((k) => [c * xDir[k]! + s * yDir[k]!, c * yDir[k]! - s * xDir[k]!, normal[k]!, origin[k]!]);
+      return solidOf(f.id, await ctx.kernel({ op: 'transform', matrix }, [own.token]), [own.tracked]);
+    }
     if (motor || bought) {
-      const yDir: V3 = [normal[1] * xDir[2] - normal[2] * xDir[1], normal[2] * xDir[0] - normal[0] * xDir[2], normal[0] * xDir[1] - normal[1] * xDir[0]];
-      const [c, s] = [Math.cos(turn), Math.sin(turn)];
       const turned = ([x, y]: V2): V2 => [x * c - y * s, x * s + y * c];
       const block = async (role: string, points: readonly V2[], from: number, to: number): Promise<Solid> =>
         solidOf(f.id, await ctx.kernel({ op: 'extrude', frame: { origin, xDir, normal }, region: { outer: outline(role, points.map(turned)), holes: [] }, from, to }, []), []);

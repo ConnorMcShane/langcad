@@ -11,6 +11,7 @@ import { startSketch } from './start-sketch';
 import { toggleMeasure } from '../measure/measure-controller';
 import { pickImportFile } from '../import/import-state';
 import { openDrawing } from '../drawing/drawing';
+import { openSavePart } from '../library/save-part';
 import { openPrintCheck } from '../print-check/print-check-controller';
 
 /** What the toolbar knows that decides whether a tool is off. */
@@ -51,6 +52,8 @@ export interface PartTool {
   readonly icon: IconName;
   readonly group: PartToolGroup;
   readonly testId: string;
+  /** Not on the part bar: it is used now and then, and is found with a right-click on a part and in tool search. */
+  readonly offBar?: boolean;
   readonly shortcut?: string;
   readonly help: string;
   readonly disabled: (s: PartToolState) => boolean;
@@ -129,6 +132,23 @@ function insertTool(): PartTool {
     help: 'Put a real screw, nut, washer, ball bearing or brass insert into the holes you click, or a motor, a control, a screen or a board on a face, with the holes or posts it needs.',
     disabled: (s) => s.locked || s.busy,
     run: () => openFeatureDialog({ mode: 'create', kind: 'standardPart' }, pickKindOf('standardPart')),
+  };
+}
+
+/** A drawn part goes into the user's own library, for every project. */
+function savePartTool(): PartTool {
+  return {
+    id: 'save-part',
+    label: 'Save a part to your library',
+    text: 'Save to library',
+    icon: 'save-part',
+    group: 'assembly',
+    testId: 'save-part-tool',
+    offBar: true,
+    keywords: ['library', 'own part', 'my parts', 'save', 'reuse', 'standard part', 'custom', 'component', 'lamp holder', 'fitting'],
+    help: 'Keep a part that you drew, such as a lamp holder that you measured. You find it again under Insert in every project, with the hole and the screws it needs.',
+    disabled: (s) => s.locked || s.busy,
+    run: () => void openSavePart(),
   };
 }
 
@@ -436,6 +456,7 @@ export function partTools(): readonly PartTool[] {
     mirrorTool(),
     combineTool(),
     insertTool(),
+    savePartTool(),
     placeTool(),
     jointTool(),
     gearsTool(),

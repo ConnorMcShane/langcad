@@ -22,6 +22,7 @@ export type IconName =
   | 'split'
   | 'thread'
   | 'standardPart'
+  | 'save-part'
   | 'place'
   | 'joint'
   | 'gears'
@@ -180,6 +181,14 @@ const PATHS: Record<IconName, ReactElement> = {
       <path d="M2 3.2h5v3H2zM3.4 6.2h2.2v8H3.4z" style={ACCENT} />
       <path d="M11.4 8.2l2.8 1.6v3.2l-2.8 1.6-2.8-1.6V9.8z" />
       <circle cx="11.4" cy="11.4" r="1.2" />
+    </>
+  ),
+  // Save to library: a part that goes onto a shelf.
+  'save-part': (
+    <>
+      <path d="M1.5 14h13M2.5 14V9.8M13.5 14V9.8" />
+      <path d="M5 11.5h6v2.5H5z" />
+      <path d="M8 1.5v6.8M5.4 5.8L8 8.4l2.6-2.6" style={ACCENT} />
     </>
   ),
   // A joint: an arm that turns about a pin.

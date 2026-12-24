@@ -5,7 +5,7 @@
 // A draft never touches the open model. The caller takes the last good draft when the model has finished.
 
 import type { JsonValue, ToolDef, ToolResultPart } from '@cad/ai';
-import { languageReference, languageSkill, parseProgram, searchParts, tidyProgram } from '@cad/document';
+import { languageReference, languageSkill, parseProgram, searchParts, tidyProgram, type OwnPart } from '@cad/document';
 import type { Built } from './build';
 import { renderPng, type RenderOptions, type ViewName } from './render';
 import { PRINT_TOPICS, printingRules } from './print-rules';
@@ -18,6 +18,8 @@ export interface WorkbenchOptions {
   readonly source: () => string;
   /** Builds one task may use before it must stop. Infinity for an assistant that keeps its own count, such as Claude Code. */
   readonly maxBuilds?: number;
+  /** The parts that the person saved in a library of their own. */
+  readonly ownParts?: () => readonly OwnPart[];
 }
 
 export interface ToolAnswer {
@@ -105,11 +107,19 @@ const refuse = (t: string): ToolAnswer => ({ ok: false, content: [text(t)] });
 const field = (input: JsonValue, name: string): JsonValue | undefined => (typeof input === 'object' && input !== null && !Array.isArray(input) ? input[name] : undefined);
 
 /** What the library has for a few words. The nearest are told in full, the others by name. */
-function foundParts(asked: string): string {
-  const found = asked === 'all' ? [] : searchParts(asked);
+function foundParts(asked: string, own: readonly OwnPart[]): string {
+  const found = asked === 'all' ? [] : searchParts(asked, own);
   if (found.length > 0) return [`${asked}:`, ...found.slice(0, 3).map((p) => `- ${p.call}: ${p.about}`), ...(found.length > 3 ? [`Also: ${found.slice(3).map((p) => p.call).join(', ')}`] : [])].join('\n');
-  const all = searchParts('').map((p) => `- ${p.call}: ${p.label}`).join('\n');
+  const all = searchParts('', own).map((p) => `- ${p.call}: ${p.label}`).join('\n');
   return asked === 'all' ? `The library:\n${all}` : `The library has nothing for '${asked}'. Draw it as a plain body, with the sizes the person gave, and say in the answer which sizes to check. The library:\n${all}`;
+}
+
+/** A part of the person's own that is named without its stored shape gets it: nobody should have to copy 64 digits. */
+export function withOwnShapes(source: string, own: readonly OwnPart[]): string {
+  return own.reduce((text, p) => {
+    const call = `part("${p.label}"`;
+    return text.includes(call) ? text.split('\n').map((line) => (line.includes(call) && !line.includes('sha256:') ? line.replace(call, () => `${call}, sha256: "${p.file.sha256}"`) : line)).join('\n') : text;
+  }, source);
 }
 
 export class CadWorkbench {
@@ -293,7 +303,7 @@ export class CadWorkbench {
       case 'find_part': {
         const asked = field(input, 'name');
         const names = typeof asked === 'string' ? [...new Set(asked.toLowerCase().split(/[,;\n]+/).map((x) => x.trim()).filter((x) => x !== ''))] : [];
-        return this.lookUp((names.length === 0 ? ['all'] : names).map((x) => `part ${x}`), (fresh) => fresh.map((x) => foundParts(x.slice(5))).join('\n\n'));
+        return this.lookUp((names.length === 0 ? ['all'] : names).map((x) => `part ${x}`), (fresh) => fresh.map((x) => foundParts(x.slice(5), this.options.ownParts?.() ?? [])).join('\n\n'));
       }
       case 'printing_guide': {
         const asked = field(input, 'name');
@@ -336,7 +346,7 @@ export class CadWorkbench {
   /** `show` repeats the program in the answer: after an edit its whole text is nowhere else in the conversation. */
   private async build(written: string, images: boolean, show = false): Promise<ToolAnswer> {
     // From a clean part back to a version that had a finding: a small model does this, and hands over the worse of the two.
-    const { source, renamed, says } = tidyProgram(written);
+    const { source, renamed, says } = tidyProgram(withOwnShapes(written, this.options.ownParts?.() ?? []));
     const back = this.findings.get(code(source));
     if (back !== undefined && this.built?.report.ok && this.built.report.diagnostics.length === 0) {
       this.misses++;

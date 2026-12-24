@@ -3,7 +3,7 @@
 // sketch on the face and a cut of their own, so they can be changed like any other. Parts from the library go the same way: a control
 // against the back of its panel, a key into its front, and a board on posts.
 
-import { MOTORS, PART_LIBRARY, frameOnFace, isoMetricHole, type ExtrudeFeature, type Feature, type Id, type SketchConstraint, type SketchEntity, type SketchFeature, type StandardPartFeature, type TopoRef } from '@cad/document';
+import { MOTORS, PART_LIBRARY, frameOnFace, isoMetricHole, type PartShape, type ExtrudeFeature, type Feature, type Id, type SketchConstraint, type SketchEntity, type SketchFeature, type StandardPartFeature, type TopoRef } from '@cad/document';
 
 type V3 = readonly [number, number, number];
 type V2 = readonly [number, number];
@@ -26,6 +26,8 @@ export interface MotorChoice {
   /** A motor, unless it says that `size` is a name in the library. */
   readonly part?: 'motor' | 'part';
   readonly size: string;
+  /** A part of the user's own, which is not in the library that comes with the app. */
+  readonly own?: PartShape;
   /** From the middle of the face, along the two world axes that lie in it, in their order. */
   readonly shift: V2;
   /** In radians, about the shaft. */
@@ -45,7 +47,7 @@ interface Mount {
   readonly probes: readonly V2[];
 }
 
-export function mountOf(m: Pick<MotorChoice, 'part' | 'size'>): Mount | undefined {
+export function mountOf(m: Pick<MotorChoice, 'part' | 'size' | 'own'>): Mount | undefined {
   if (m.part !== 'part') {
     const motor = MOTORS[m.size];
     if (!motor) return undefined;
@@ -55,7 +57,7 @@ export function mountOf(m: Pick<MotorChoice, 'part' | 'size'>): Mount | undefine
       holes: ['round' in mount ? { id: 'pilot', at: [0, 0], round: mount.round } : { id: 'body', at: mount.at, box: mount.box }, ...motor.holes.at.map((at, i) => ({ id: `screw_${i + 1}`, at, round: mount.screws }))],
     };
   }
-  const p = PART_LIBRARY[m.size];
+  const p: PartShape | undefined = m.own ?? PART_LIBRARY[m.size];
   if (!p) return undefined;
   const board = p.sits === 'on';
   const thread = p.screws && isoMetricHole(p.screws.size);
@@ -208,11 +210,11 @@ export function motorOpenings(m: MotorChoice, wall: Wall, deep: string, of: { re
 export function motorNote(m: MotorChoice, thickness: number | undefined): string {
   const n = (x: number): string => `${Number(x.toFixed(2))} mm`;
   const motor = m.part === 'part' ? undefined : MOTORS[m.size];
-  const bought = m.part === 'part' ? PART_LIBRARY[m.size] : undefined;
+  const bought: PartShape | undefined = m.part === 'part' ? m.own ?? PART_LIBRARY[m.size] : undefined;
   if (!motor && !bought) return '';
   if (thickness === undefined) return `The ${bought ? 'part' : 'motor'} lies beside this face, or over an edge of it. Shift it, or choose a larger face.`;
   if (bought) {
-    if (bought.sits === 'on') return `It lies on posts, with ${bought.screws?.size ?? ''} screws. Its pins need 4 mm or more below it.`;
+    if (bought.sits === 'on') return `It lies on posts, ${bought.screws ? `with ${bought.screws.size} screws. Its pins need 4 mm or more below it.` : 'and has no screw holes that the app knows of.'}`;
     return bought.panel !== undefined && thickness > bought.panel ? `The wall is ${n(thickness)} thick. This part goes through ${n(bought.panel)} at most: make the wall thinner there.` : `The wall is ${n(thickness)} thick.`;
   }
   if (!motor) return '';

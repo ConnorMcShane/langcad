@@ -1364,11 +1364,15 @@ export class Compiler {
         const motorLength = op === 'motor' ? b.get('length') : undefined;
         if (motorLength && MOTORS[size] && MOTORS[size].length === undefined) this.fail('UNKNOWN_SETTING', `a ${MOTORS[size].label} comes in one length`, motorLength.span, 'Leave length: out.');
         const sizes = standardSizes(op as StandardPartKind);
-        if (op === 'part' && !sizes.includes(size)) {
+        const hash = op === 'part' ? b.get('sha256') : undefined;
+        const own = hash ? { sha256: this.string(hash) } : undefined;
+        if (own && !/^[0-9a-f]{64}$/.test(own.sha256)) this.fail('BAD_FILE', 'sha256 is the 64 letters and digits that name a stored shape', hash!.span, 'Copy the whole call as find_part or the Insert window gives it.');
+        if (own && said === '') this.fail('NO_SUCH_PART', 'a part of your own needs its name', given.span);
+        if (op === 'part' && !own && !sizes.includes(size)) {
           const near = searchParts(said).slice(0, 4).map((x) => x.call);
           this.fail('NO_SUCH_PART', `the library has no part ${size ? `'${size}'` : 'of that name'}`, given.span, near.length > 0 ? `Near it: ${near.join(', ')}.` : `It has: ${sizes.join(', ')}. Draw what is not there as a plain body of its size.`);
         }
-        if (!sizes.includes(size)) this.fail('BAD_SIZE', `there is no ${op} ${size ? `'${size}'` : 'of that size'}`, given.span, `There are: ${sizes.map((x) => `"${x}"`).join(', ')}.`);
+        if (!own && !sizes.includes(size)) this.fail('BAD_SIZE', `there is no ${op} ${size ? `'${size}'` : 'of that size'}`, given.span, `There are: ${sizes.map((x) => `"${x}"`).join(', ')}.`);
         const at = b.need('at');
         const places = (at.t === 'list' ? at.items : [at]).map((p) => {
           if (p.t !== 'tuple' || p.items.length !== 3) this.fail('EXPECTED_POINT', 'at is a place in space: (x, y, z), or a list of them', p.span, 'Such as at: (10, 0, 5) or at: [(10, 0, 5), (-10, 0, 5)].');
@@ -1383,7 +1387,8 @@ export class Compiler {
           ...base,
           kind: 'standardPart',
           part: op as StandardPartKind,
-          size,
+          size: own ? said : size,
+          ...(own ? { file: own } : {}),
           ...(op === 'screw' ? { head: direction<ScrewHead>('head', ['socket', 'hex', 'countersunk'], 'socket'), length: this.size(b.need('length'), 'the length') } : {}),
           ...(motorLength ? { length: this.size(motorLength, 'the length') } : {}),
           places,

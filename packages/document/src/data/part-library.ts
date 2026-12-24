@@ -237,7 +237,24 @@ const spot = ([x, y]: XY = [0, 0]): string => `(${n(x)}, ${n(y)})`;
 /** What to know of a part to design round it, in words: from the same data that draws it. */
 export function describePart(id: string): string {
   const p = PART_LIBRARY[id];
-  if (!p) return '';
+  return p ? describeShape(p) : '';
+}
+
+/** What fits a part, whether it is in the library or the user's own. */
+export type PartShape = Pick<LibraryPart, 'label' | 'sits' | 'solids' | 'openings' | 'screws' | 'panel' | 'shaft' | 'ports' | 'note'>;
+
+/** A part that the user saved (ADR-034). `solids` is the box round it; its real shape is the stored STEP file. */
+export interface OwnPart extends PartShape {
+  readonly id: string;
+  readonly words: string;
+  readonly file: { readonly sha256: string };
+}
+
+export function ownPartCall(p: OwnPart): string {
+  return `part("${p.label}", sha256: "${p.file.sha256}")`;
+}
+
+function describeShape(p: PartShape): string {
   const [low, high] = [Math.min(...p.solids.map((s) => s.from)), Math.max(...p.solids.map((s) => s.to))];
   const reach = (k: 0 | 1, s: -1 | 1): number => s * Math.max(...p.solids.map((x) => s * (x.at?.[k] ?? 0) + ('round' in x ? x.round : x.box[k]) / 2));
   const seat = { behind: 'at is on the back of the panel and it looks out through it, towards facing', into: 'at is on the front of the panel, it goes in from there', on: 'at is the middle of its underside, which lies on posts of 4 or higher' }[p.sits];
@@ -264,8 +281,9 @@ export interface FoundPart {
 const plain = (x: string): string[] => x.toLowerCase().split(/[^a-z0-9.]+/).filter((w) => w !== '');
 
 /** The parts that a few words mean, the best first. No words give all of them. Motors are found too, with the step that makes them. */
-export function searchParts(query: string): FoundPart[] {
+export function searchParts(query: string, own: readonly OwnPart[] = []): FoundPart[] {
   const all = [
+    ...own.map((p) => ({ call: ownPartCall(p), label: p.label, about: `The person's own part. ${describeShape(p)}`, names: plain(p.label), others: plain(`${p.words} own`) })),
     ...Object.entries(PART_LIBRARY).map(([id, p]) => ({ call: `part("${id}")`, label: p.label, about: describePart(id), names: plain(`${id} ${p.label}`), others: plain(`${p.words} ${p.group}`) })),
     ...Object.entries(MOTORS).map(([id, m]) => ({ call: `motor("${id}")`, label: m.label, about: `${m.label}. In mm: ${m.room}.`, names: plain(`${id} ${m.label}`), others: ['motor'] })),
   ];

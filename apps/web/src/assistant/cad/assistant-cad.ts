@@ -3,6 +3,7 @@
 
 import { CadWorkbench, type Built } from '@cad/engine';
 import type { ToolDef } from '@cad/ai';
+import { ownPartsStore } from '../../library/own-parts';
 import type { ModellingController } from '../../modelling/modelling-controller';
 
 export interface AssistantCad {
@@ -17,7 +18,7 @@ export interface AssistantCad {
 export function createAssistantCad(modelling: ModellingController, build: (source: string) => Promise<Built>): AssistantCad {
   return {
     tools: (options) => CadWorkbench.tools(options),
-    open: (options) => new CadWorkbench({ build, source: () => modelling.programSource(), ...options }),
+    open: (options) => new CadWorkbench({ build, source: () => modelling.programSource(), ownParts: () => ownPartsStore.getState().parts, ...options }),
     revision: () => modelling.getState().revision,
     async apply(source, label) {
       const r = await modelling.applyProgram(source, label, 'ai');

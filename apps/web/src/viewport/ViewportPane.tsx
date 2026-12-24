@@ -12,6 +12,7 @@ import { SketchBox } from '../sketch-mode/SketchBox';
 import { MotionBar } from '../motion/MotionBar';
 import { PictureOverlay } from './PictureOverlay';
 import { DrawingDialog } from '../drawing/DrawingDialog';
+import { SavePartPanel } from '../library/SavePartPanel';
 import { PrintCheckPanel } from '../print-check/PrintCheckPanel';
 import { MeasureHint } from '../measure/MeasureHint';
 import { describeSelection, type FilterKind } from '../model/selection';
@@ -230,6 +231,7 @@ export function ViewportPane() {
       <div ref={hostRef} className="viewport-host" />
       <SketchBox />
       <PrintCheckPanel />
+      <SavePartPanel />
       <DrawingDialog bodies={bodyNames} hidden={hiddenBodies} />
       <MeasureHint />
 

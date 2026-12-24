@@ -1,6 +1,7 @@
 // Parts: the resulting solids, under the features, collapsible. Each row has a show and hide toggle. Hidden parts are not
 // drawn and cannot be picked. Selecting a part's name selects the whole part in the viewport.
 
+import { openSavePart } from '../../library/save-part';
 import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { modelling } from '../../modelling/runtime';
@@ -107,7 +108,7 @@ export function BodiesSection({ filter = '' }: { filter?: string }) {
           x={menu.x}
           y={menu.y}
           label={`${nameOf(menu.id)} actions`}
-          items={[{ label: 'Delete part', testId: 'part-menu-delete', onSelect: () => void modelling.deletePart([menu.id]) }]}
+          items={[{ label: 'Save to library', testId: 'part-menu-save', onSelect: () => { workspaceStore.getState().selectItems([{ kind: 'body', bodyId: menu.id }]); void openSavePart(); } }, { label: 'Delete part', testId: 'part-menu-delete', onSelect: () => void modelling.deletePart([menu.id]) }]}
           onClose={() => setMenu(null)}
         />
       ) : null}

@@ -13,10 +13,11 @@ export interface HeadlessEngine extends BuildEngine {
   dispose(): Promise<void>;
 }
 
-export function createHeadlessEngine(): HeadlessEngine {
+/** `blobs` reads a stored file by its SHA-256, for programs that import one or that use a part of the user's own. */
+export function createHeadlessEngine(blobs?: (sha256: string) => Promise<Uint8Array | undefined>): HeadlessEngine {
   const kernel = new KernelGeometry(new KernelClient({ createWorker: () => new InProcessWorker() }));
   const solver = createSolverClient(createInProcessSolverEndpoint, {});
-  const regenerator = new Regenerator({ kernel, solver: new SketchSolverAdapter(solver) });
+  const regenerator = new Regenerator({ kernel, solver: new SketchSolverAdapter(solver), ...(blobs ? { blobs } : {}) });
   return {
     kernel,
     regenerator,
