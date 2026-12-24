@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 14:00
+Updated: 2026-12-24 13:21
 
 ## Decisions
 
@@ -45,7 +45,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
-| 2026-12-24 14:00 | The assembly guide: the Guide button at the foot of the 3D view gives a picture for each step, with the new parts in colour and numbered, the way they go in, what to buy and make, and what must move at the end. To print, save as a PDF, or keep as one file. Each part of an assembly has its own colour in the 3D view, and Fit takes in parts that are drawn apart |
+| 2026-12-24 13:21 | The assembly guide: the Guide button at the foot of the 3D view gives a picture for each step, with the new parts in colour and numbered, the way they go in, what to buy and make, and what must move at the end. To print, save as a PDF, or keep as one file. Each part of an assembly has its own colour in the 3D view, and Fit takes in parts that are drawn apart |
 | 2026-12-24 13:10 | Screws, nuts, washers and bearings by their size name, a parts list, and an exploded view that you pull apart with a slider. The order of assembly is worked out from the shapes, which is the base for the assembly guide. Haiku on the 21 tasks with the new language: 98%, 18 of 21 (was 99%, 18 of 21). Asked for the phone holder again, it bolted the clamp and the tilt together by itself |
 | 2026-12-24 12:34 | Everyday requests asked of Haiku: a phone holder for a bike, a hinged box and a hand-cranked gearbox. All built on the first version; the collision check found a mistake in each, and one more version cleared it (1 to 3 minutes each). The first phone holder had nothing in front of the phone, so the guide now asks what holds a thing in each direction, and says that a known weakness is to be fixed, not reported. New: a plane written inside a sketch is put right by itself, and attached parts that do not touch are reported. Still weak: no screws or nuts, and a clamp that only slides on from the end of the bar |
 | 2026-12-24 12:17 | Moving parts, language 1.5: `hinge`, `slider`, `gears` and `attach`, real gear teeth with `gear(...)`, a check at each build of what runs into what, and sliders with a play button in the 3D view. The phone holder for a bike, asked of Qwen in the app: 16 minutes, ten versions, none without errors, so nothing was made. The app stopped it, as it should |
