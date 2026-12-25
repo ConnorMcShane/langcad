@@ -189,7 +189,7 @@ describe('OBJ export over the real kernel', () => {
   it('the file says in its header that the numbers are millimetres, Z up', async () => {
     const h = await sample();
     const text = new TextDecoder().decode((await exportPart(await inputOf(h), { ...OBJ, quality: 'draft' }, inThread)).bytes);
-    expect(text).toMatch(/^# Sketch Studio 3D export: Wavefront OBJ\n/);
+    expect(text).toContain(`# ${PRODUCT_NAME} export: Wavefront OBJ\n`);
     expect(text).toContain('Units: millimetres');
     expect(text).toContain('Up axis: Z');
   });

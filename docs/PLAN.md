@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 13:49
+Updated: 2026-12-25 14:17
 
 ## Decisions
 
@@ -18,7 +18,6 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
-| D14 | LangCAD: the name of the language, of the app, or of both? | Language LangCAD and app LangCAD Studio / Both LangCAD / Only the app | LangCAD for the language and LangCAD Studio for the app, as the language is to be released by itself. No software with this name was found. langcad.com and langcad.org are registered by someone since June and December 2026 | 2026-12-25 |
 
 ## Left to do
 
@@ -59,7 +58,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Later | Largest code files split | building | Easier to work on; nothing you would see. The reader of the program is five files, the feature steps are ten, and the feature window is seven. Left: the files that hold projects, the 3D view and the open model |
 | Later | Several tries for each benchmark task | planned | Matters mostly for local models |
 | Later | Sheet metal and strength checks | planned | Not wanted yet |
-| Last | New name: LangCAD | planned | Asked by the user. The name in the app (saved projects carry over), then the GitHub repository, then the folder on the Mac. Waits for D14 |
+| Last | New name: LangCAD | building | LangCAD is the language and LangCAD Studio the app. The name in the app is done, and saved projects stay. Then the GitHub repository, then the folder on the Mac |
 
 ## Releases
 
@@ -87,6 +86,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 14:17 | The app is now called LangCAD Studio, and the language LangCAD. Saved projects and settings stay where they are; project files end in .langcad.json, and older ones still open |
 | 2026-12-25 13:49 | Two of the largest code files divided: the feature steps and the feature window. Moved by a script and compared line by line; nothing changes in the app |
 | 2026-12-25 13:28 | The language and the engine can be packed for others and work outside this project. Not published |
 | 2026-12-25 13:19 | The engine works as a tool by itself: `npm run cad -- part.cad --export part.3mf` writes files for printing and other CAD programs, `--made` leaves out what is bought, `--json` gives the report to another program |

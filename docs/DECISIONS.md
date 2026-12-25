@@ -696,3 +696,13 @@ A test packs both, uses them from a folder outside the repository with plain Nod
 **Versions.** `LANGUAGE_VERSION` is the version of the language, and `packages/language/CHANGELOG.md` says what each brought. The version of a package is apart from it.
 
 **Limits.** The engine works in Node only when packed: the app uses its source, with workers. A lawyer has not looked at the licences.
+
+## ADR-048: the language is LangCAD, and the app is LangCAD Studio
+
+**Date:** 2026-12-25. **Status:** accepted. The user chose the names.
+
+**Decision.** The visible name comes from `PRODUCT_NAME` in `packages/config`. Project files are saved as `.langcad.json`. The GitHub repository and the folder are called `langcad`. Packages keep the internal names `@cad/...` until one is published.
+
+**What keeps the first name, Sketch Studio 3D.** The names of the browser's storage (`STORAGE_PREFIX`) and the keychain service of the AI backend. Nobody sees them. Another storage name would mean moving every project, autosaved copy, setting and own part, with a chance of losing one and nothing gained. Another keychain name would lose the saved keys.
+
+**Files.** A project file with the old ending opens as before: the file window takes any `.json` file.

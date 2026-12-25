@@ -1,7 +1,7 @@
 // Limits. The project file extension comes from the central config value (@cad/config).
 import { PROJECT_FILE_EXTENSION as CONFIG_EXTENSION } from '@cad/config';
 
-/** Extension for exported project files, for example "name.sketch-studio-3d.json". */
+/** Extension for exported project files, for example "name.langcad.json". */
 export const PROJECT_FILE_EXTENSION: string = CONFIG_EXTENSION;
 
 /** Largest envelope accepted for storing, autosaving, exporting or importing. */

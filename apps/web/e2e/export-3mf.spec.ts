@@ -118,7 +118,7 @@ test('the sample exports as 3MF at Normal from the Export dialog: one closed obj
   expect(files.get('_rels/.rels')!.toString('utf8')).toContain('Target="/3D/3dmodel.model"');
   const xml = files.get('3D/3dmodel.model')!.toString('utf8');
   expect(xml).toContain('unit="millimeter"');
-  expect(xml).toContain('<metadata name="Application">Sketch Studio 3D</metadata>');
+  expect(xml).toContain('<metadata name="Application">LangCAD Studio</metadata>');
   const objects = objectsOf(xml);
   expect(objects.map((o) => o.name)).toEqual(['Block']);
   expect(closed(objects[0]!.triangles)).toBe(true);

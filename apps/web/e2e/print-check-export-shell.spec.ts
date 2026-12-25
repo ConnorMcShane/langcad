@@ -204,7 +204,7 @@ test('the sample exports as GLB and as OBJ from the Export dialog; each download
   const [glbDownload] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-submit').click()]);
   expect(glbDownload.suggestedFilename()).toBe('Block with hole.glb');
   const glb = readGlbFile(readFileSync((await glbDownload.path())!));
-  expect(glb.json.asset.generator).toBe('Sketch Studio 3D');
+  expect(glb.json.asset.generator).toBe('LangCAD Studio');
   expect(glb.json.nodes.map((n) => n.name)).toEqual(['Block']);
   expect(glb.parts[0]!.indices.length).toBeGreaterThan(0);
   // Metres, Y up: the volume in mm3 is the metre volume times 1e9; it is the shown body's volume within 0.1%.

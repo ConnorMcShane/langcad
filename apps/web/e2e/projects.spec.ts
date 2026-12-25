@@ -326,7 +326,7 @@ test.describe('project files', () => {
     const downloading = page.waitForEvent('download');
     await page.getByTestId('menu-download').click();
     const download = await downloading;
-    expect(download.suggestedFilename()).toMatch(/\.sketch-studio-3d\.json$/);
+    expect(download.suggestedFilename()).toMatch(/\.langcad\.json$/);
     const file = test.info().outputPath('project.sketch-studio-3d.json');
     await download.saveAs(file);
 

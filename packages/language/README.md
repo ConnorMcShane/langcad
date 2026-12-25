@@ -1,4 +1,4 @@
-# The CAD language
+# LangCAD, the CAD language
 
 A small language for solid parts and assemblies. A model is a text that a person can read, a program can check, and a language model can write.
 

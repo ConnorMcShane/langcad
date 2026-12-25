@@ -48,14 +48,14 @@ describe('the box used by these tests', () => {
 
 describe('GLB', () => {
   it('writes a header that reads back: magic, version 2, the length in the header, and named parts', () => {
-    const bytes = writeGlb([cube('Cube')], { generator: 'Sketch Studio 3D' });
+    const bytes = writeGlb([cube('Cube')], { generator: 'LangCAD Studio' });
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     expect(view.getUint32(0, true)).toBe(0x46546c67);
     expect(view.getUint32(4, true)).toBe(2);
     expect(view.getUint32(8, true)).toBe(bytes.byteLength);
     expect(bytes.byteLength % 4).toBe(0);
     const file = readGlb(bytes);
-    expect(file.generator).toBe('Sketch Studio 3D');
+    expect(file.generator).toBe('LangCAD Studio');
     expect(file.parts.map((p) => p.name)).toEqual(['Cube']);
   });
 
@@ -160,14 +160,14 @@ describe('GLB', () => {
 
 describe('OBJ', () => {
   it('states its unit and axis in the header: millimetres, Z up', () => {
-    const text = new TextDecoder().decode(writeObj([cube()], { title: 'Cube test' }));
+    const text = new TextDecoder().decode(writeObj([cube()], { title: 'Cube test', generator: 'LangCAD Studio' }));
     expect(text).toContain(OBJ_UNIT_NOTE);
     expect(text).toContain('# Up axis: Z, as in the model.');
-    expect(text.split('\n')[0]).toBe('# Sketch Studio 3D export: Wavefront OBJ');
+    expect(text.split('\n')[0]).toBe('# LangCAD Studio export: Wavefront OBJ');
   });
 
   it('keeps millimetres: a 10 mm cube reads back at 10 mm a side, with volume 1000 mm3', () => {
-    const file = readObj(writeObj([cube('Cube')], { title: 't' }));
+    const file = readObj(writeObj([cube('Cube')], { title: 't', generator: 'LangCAD Studio' }));
     expect(file.unitNote).toBe(OBJ_UNIT_NOTE);
     expect(file.parts.map((p) => p.name)).toEqual(['Cube']);
     const p = file.parts[0]!;
@@ -176,7 +176,7 @@ describe('OBJ', () => {
   });
 
   it('keeps Z up: the block reads back as 40 x 20 x 10 mm in x, y, z', () => {
-    const p = readObj(writeObj([boxPart('Block', [0, 0, 0], [40, 20, 10])], { title: 't' })).parts[0]!;
+    const p = readObj(writeObj([boxPart('Block', [0, 0, 0], [40, 20, 10])], { title: 't', generator: 'LangCAD Studio' })).parts[0]!;
     const extent = (k: number) => {
       const values = Array.from({ length: p.positions.length / 3 }, (_, v) => p.positions[v * 3 + k]!);
       return Math.max(...values) - Math.min(...values);
@@ -189,7 +189,7 @@ describe('OBJ', () => {
   it('two parts are two named objects; each object reads back with its own vertices and its own volume', () => {
     const a = cube('Left block');
     const b = boxPart('Right block', [20, 0, 0], [40, 30, 10]);
-    const file = readObj(writeObj([a, b], { title: 't' }));
+    const file = readObj(writeObj([a, b], { title: 't', generator: 'LangCAD Studio' }));
     expect(file.parts.map((p) => p.name)).toEqual(['Left block', 'Right block']);
     expect(signedVolume(file.parts[0]!.positions, file.parts[0]!.indices)).toBeCloseTo(1000, 6);
     expect(signedVolume(file.parts[1]!.positions, file.parts[1]!.indices)).toBeCloseTo(20 * 30 * 10, 6);
@@ -201,7 +201,7 @@ describe('OBJ', () => {
   it('keeps the part name with its spaces, and replaces only control characters', () => {
     expect(objName('Bolt  hole\t2')).toBe('Bolt  hole 2');
     expect(objName('   ')).toBe('Part');
-    const file = readObj(writeObj([cube('Block with hole')], { title: 't' }));
+    const file = readObj(writeObj([cube('Block with hole')], { title: 't', generator: 'LangCAD Studio' }));
     expect(file.parts[0]!.name).toBe('Block with hole');
   });
 
@@ -212,7 +212,7 @@ describe('OBJ', () => {
       normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
       indices: new Uint32Array([0, 1, 2]),
     };
-    const back = readObj(writeObj([p], { title: 't' })).parts[0]!;
+    const back = readObj(writeObj([p], { title: 't', generator: 'LangCAD Studio' })).parts[0]!;
     expect(back.positions[3]).toBeCloseTo(12.345678, 5);
   });
 

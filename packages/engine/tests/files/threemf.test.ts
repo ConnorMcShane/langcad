@@ -89,7 +89,7 @@ describe('the model XML and the package', () => {
   });
 
   const input = (): ThreeMfInput => ({
-    application: 'Sketch Studio 3D',
+    application: 'LangCAD Studio',
     title: 'Two blocks',
     parts: [
       { name: 'Left block', mesh: weldBinaryStl(binaryStl(boxTriangles([0, 0, 0], [10, 10, 10]))) },
@@ -125,7 +125,7 @@ describe('the model XML and the package', () => {
     expect(model.attrs.unit).toBe('millimeter');
     expect(model.attrs.xmlns).toBe('http://schemas.microsoft.com/3dmanufacturing/core/2015/02');
     const meta = (n: string) => unescape(xml.match(new RegExp(`<metadata name="${n}">([^<]*)</metadata>`))![1]!);
-    expect(meta('Application')).toBe('Sketch Studio 3D');
+    expect(meta('Application')).toBe('LangCAD Studio');
     expect(meta('Title')).toBe('Two blocks');
   });
 

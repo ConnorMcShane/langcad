@@ -18,11 +18,11 @@ export function objName(name: string): string {
 }
 
 /** Writes the parts as one OBJ text. Object numbering is global in OBJ, so each part's indices are offset by the vertices before it. */
-export function writeObj(parts: readonly MeshPart[], options: { title: string }): Uint8Array {
+export function writeObj(parts: readonly MeshPart[], options: { title: string; generator: string }): Uint8Array {
   if (parts.length === 0) throw new MeshFormatError('There are no parts to write.');
   parts.forEach(checkMesh);
   const lines: string[] = [
-    '# Sketch Studio 3D export: Wavefront OBJ',
+    `# ${objName(options.generator)} export: Wavefront OBJ`,
     `# ${objName(options.title)}`,
     `# ${OBJ_UNIT_NOTE}`,
     `# ${OBJ_UP_NOTE}`,

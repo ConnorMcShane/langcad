@@ -31,5 +31,5 @@ export interface MeshFormatRequest {
 
 export function writeMeshFormat(request: MeshFormatRequest): Uint8Array {
   if (request.format === 'glb') return writeGlb(request.parts, { generator: request.generator });
-  return writeObj(request.parts, { title: request.title });
+  return writeObj(request.parts, { title: request.title, generator: request.generator });
 }

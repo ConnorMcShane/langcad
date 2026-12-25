@@ -1,10 +1,10 @@
-# Sketch Studio 3D
+# LangCAD Studio
 
 **Parametric CAD in your browser, where the model is a short program that you and an AI can both read, write and change.**
 
 Draw a sketch, extrude it, add holes and fillets, and change any size later. Or describe the part, and let an AI write it. Both ways give the same thing: a readable list of steps that you own.
 
-![A sensor box with its lid in Sketch Studio 3D, with the program beside it](docs/images/app.png)
+![A sensor box with its lid in LangCAD Studio, with the program beside it](docs/images/app.png)
 
 > **Status:** in active development. The app works, and the [plan](docs/PLAN.md) shows what is live and what comes next.
 
@@ -19,6 +19,8 @@ Draw a sketch, extrude it, add holes and fillets, and change any size later. Or 
 - **Private:** projects stay in your browser. Nothing is sent out, unless you choose a cloud model or Claude Code.
 
 ## The model is a program
+
+The language is called **LangCAD**. It is a package of its own, and this app is its first user.
 
 ```
 model("Round spacer")
@@ -40,8 +42,8 @@ The text is the only source of a model. When you use a tool in the app, it chang
 You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```sh
-git clone https://github.com/ConnorMcShane/sketch-studio-3d.git
-cd sketch-studio-3d
+git clone https://github.com/ConnorMcShane/langcad.git
+cd langcad
 npm install
 npm run dev        # the app, on http://localhost:5173
 npm run dev:ai     # in a second terminal, only for the AI assistant

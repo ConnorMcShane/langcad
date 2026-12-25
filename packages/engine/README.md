@@ -1,6 +1,6 @@
-# The CAD engine
+# The LangCAD engine
 
-Builds a program in the CAD language into real solid parts, without an app: a report, pictures, an assembly guide, drawings, and files for 3D printing and other CAD programs. It needs Node 22 or newer.
+Builds a program in LangCAD, the CAD language, into real solid parts, without an app: a report, pictures, an assembly guide, drawings, and files for 3D printing and other CAD programs. It needs Node 22 or newer.
 
 ## On the command line
 
