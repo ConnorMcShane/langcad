@@ -39,7 +39,9 @@ export class PrintMarksView implements ViewportOverlay {
         points.visible = false;
         continue;
       }
-      points.geometry.setFromPoints(chunkToVectors(at));
+      // A new geometry each time: one that is used again keeps its size, so old marks would stay and new ones be left out.
+      points.geometry.dispose();
+      points.geometry = new BufferGeometry().setFromPoints(chunkToVectors(at));
       points.visible = true;
     }
   }

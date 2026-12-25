@@ -89,12 +89,12 @@ export function closePrintCheck(): void {
 
 export function setPrintScope(scope: PrintScope): void {
   patch({ scope, reports: [], status: 'idle', checkedKey: null, failure: null, progress: null });
-  marksView.setMarks([]);
+  showMarks([]);
 }
 
 export function setPrintUp(up: UpAxis): void {
   patch({ up, reports: [], status: 'idle', checkedKey: null, failure: null, progress: null });
-  marksView.setMarks([]);
+  showMarks([]);
 }
 
 /** Stops a running check. The reports already made are kept only when the check had finished. */
@@ -134,7 +134,7 @@ export async function runPrintCheckNow(): Promise<void> {
   const scope = printCheckStore.getState().scope;
   const up = printCheckStore.getState().up;
   patch({ status: 'running', progress: { fraction: 0, stage: 'Waiting for the model' }, reports: [], failure: null, checkedKey: null });
-  marksView.setMarks([]);
+  showMarks([]);
   try {
     const built = await readBuiltModel(modelling);
     if (controller.signal.aborted || id !== run) return;
@@ -185,7 +185,7 @@ export async function runPrintCheckNow(): Promise<void> {
     });
     if (id !== run) return;
     const marks = marksOf(reports);
-    marksView.setMarks(marks);
+    showMarks(marks);
     patch({ status: 'done', progress: { fraction: 1, stage: 'Done' }, reports, checkedKey: checkedKeyOf(bodies) });
   } catch (e) {
     if (id !== run) return;
@@ -230,6 +230,12 @@ function describeFailure(e: unknown): { message: string; likelyCause: string | n
   return { message: `The print check could not finish: ${e instanceof Error ? e.message : String(e)}`, likelyCause: 'Check again. If it fails again, report it with the part.' };
 }
 
+/** Puts marks in the view and draws it again: the view is only drawn when something asks for it. */
+function showMarks(marks: readonly PrintMark[]): void {
+  marksView.setMarks(marks);
+  activeViewport()?.invalidateFrame();
+}
+
 /** Shows the marks in the active viewport. They stay until the panel closes; a viewport made later gets them on the next check. */
 function attachMarks(): void {
   if (removeMarks) return;
@@ -241,5 +247,5 @@ function attachMarks(): void {
 function detachMarks(): void {
   removeMarks?.();
   removeMarks = null;
-  marksView.setMarks([]);
+  showMarks([]);
 }

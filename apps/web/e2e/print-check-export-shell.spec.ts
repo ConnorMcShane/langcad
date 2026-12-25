@@ -190,6 +190,58 @@ test('the check finds the 0.5 mm walls of a shelled sample, marks them in the vi
   expect(errors).toEqual([]);
 });
 
+/** How many pixels of the view have the red of a thin wall's mark, leaving out the panel. */
+async function redInView(page: Page): Promise<number> {
+  const view = (await page.getByTestId('viewport-canvas').boundingBox())!;
+  const panel = (await page.getByTestId('print-check-panel').boundingBox())!;
+  const png = (await page.screenshot({ scale: 'css' })).toString('base64');
+  return page.evaluate(
+    async ({ png, view, panel }) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
+      const inside = (b: typeof view, x: number, y: number) => x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height;
+      let count = 0;
+      for (let y = 0; y < image.height; y++) {
+        for (let x = 0; x < image.width; x++) {
+          const i = (y * image.width + x) * 4;
+          const red = Math.abs(data[i]! - 0xe5) < 12 && Math.abs(data[i + 1]! - 0x48) < 12 && Math.abs(data[i + 2]! - 0x4d) < 12;
+          if (red && inside(view, x, y) && !inside(panel, x, y)) count++;
+        }
+      }
+      return count;
+    },
+    { png, view, panel },
+  );
+}
+
+test('the marks of thin walls leave the view when the walls are mended and the part is checked again', async ({ page }) => {
+  const errors = await open(page);
+  await loadSample(page);
+  await pressTool(page, 'new-shell');
+  await clickWorld(page, RIGHT_FACE);
+  await expect(page.getByTestId('face-count')).toContainText('1 picked');
+  await setField(page, 'field-thickness', '0.5 mm');
+  await expect(page.getByTestId('dialog-preview-ok')).toBeVisible();
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
+  await pressTool(page, 'print-check-tool');
+  await expect(page.getByTestId('print-check-verdict').first()).toBeVisible({ timeout: 60_000 });
+  await expect.poll(() => redInView(page)).toBeGreaterThan(0);
+
+  // Without the shell the block is solid again.
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.getByTestId('print-check-stale')).toBeVisible();
+  await page.getByTestId('print-check-run').click();
+  await expect(page.getByTestId('print-check-stale')).toHaveCount(0);
+  await expect(page.getByTestId('print-check-verdict').first()).toBeVisible({ timeout: 60_000 });
+  expect((await marks(page)).wall).toBe(0);
+  await expect.poll(() => redInView(page)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test('the sample exports as GLB and as OBJ from the Export dialog; each download reads back with the shown volume, its name and its units', async ({ page }) => {
   const errors = await open(page);
   await loadSample(page);

@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 20:49
+Updated: 2026-12-25 21:36
 
 ## Decisions
 
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 21:36 | The print check's marks are always those of the last check. Before, old marks stayed in the view after a wall was mended (found while filming the promo videos) |
 | 2026-12-25 20:49 | Language 1.25: `edge(A, B, near: ...)` says which one, when two faces meet along several edges. A fillet on one piece of an interrupted edge stays on it when the part gets another size (D15, decided by the user) |
 | 2026-12-25 20:26 | A sketch that a program wrote keeps its shapes when it is renamed, left out or drawn into. Before, one rounded rectangle became 33 lines of points. Renaming, leaving out, deleting and undoing was tried on the steps of four designs |
 | 2026-12-25 19:57 | Six more slips in a program are put right by themselves before it is built: a colon after sketch(...), shapes that are only indented, a brace that is not closed, commas between shapes, let and const, and s.extrude(...). Where a slip could mean two things, the message says what to write |
