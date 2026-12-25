@@ -32,6 +32,18 @@ What these numbers do not show:
 - The runs used the CAD language of 24 December, before 1.17. All settings were compared on the same version.
 - On the easy parts there was no gap: the wall bracket and the bearing housing were 100% in 2-bit and in 4-bit.
 
+## Drawings and edits, 4-bit with thinking
+
+One try each on 25 December 2026, with language 1.22:
+
+| Task | Score | Time |
+|---|---|---|
+| Mounting plate from a drawing | 100% | 9 min |
+| Add features to a controller box | 100% | 21 min |
+| Valve body edit, rope wheel from a drawing | Not measured | The watchdog stopped the run |
+
+A second try at the complex parts was stopped before the first part was finished, so those still have one try each.
+
 ## Settings of the 4-bit model
 
 UD-IQ4_XS by Unsloth, with a context of 16384 tokens.
@@ -57,9 +69,12 @@ The model reads a lot from the SSD and writes almost nothing itself. What writes
 | 4-bit, 3 GB cache, by day | 91 min | 6.8 GB | 18.7 GB |
 | 4-bit, 3 GB cache, at night | 131 min | 0.1 GB | 2.2 GB |
 | 4-bit with thinking, by day | 146 min | 10.8 GB | 28.3 GB |
+| App's 4-bit setup, by day, stopped by the watchdog | 47 min | 7.8 GB | 11.4 GB |
+| The same, second run, stopped by the watchdog | 21 min | 6.8 GB | 9.9 GB |
 | 2-bit, 3 GB cache | 65 min | 0.1 GB | 1.9 GB |
 | 2-bit, 3 GB cache, second round | 76 min | 3.9 GB | 6.9 GB |
 
+- The two stopped runs shared the Mac with other work. Each was stopped twice: once, and again after its one restart. Free memory never went below 17%, so the app's own check would not have stopped them.
 - Close other apps before a long design. While the model waits, macOS may compress its memory or swap it out.
 - The app refuses to start a model without enough free memory, and stops it when the memory is nearly full. **It does not watch the swap file.** Only the benchmark below does.
 

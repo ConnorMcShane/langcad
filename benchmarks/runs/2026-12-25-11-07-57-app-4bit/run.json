@@ -1,0 +1,426 @@
+{
+ "schema": 1,
+ "id": "2026-12-25-11-07-57-app-4bit",
+ "startedAt": "2026-12-25T11:07:57.256Z",
+ "finishedAt": "2026-12-25T11:54:30.377Z",
+ "note": "The app's 4-bit model with limited thinking: drawings and edits",
+ "model": {
+  "key": "app-4bit",
+  "label": "Qwen4 35B 4-bit, app-4bit",
+  "provider": "llama.cpp",
+  "resolved": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+  "where": "local",
+  "images": true
+ },
+ "config": {
+  "service": "llama.cpp on this computer",
+  "model": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+  "context": "16384 tokens",
+  "longest reply": "4096 tokens",
+  "thinking": "on, at most 4096 tokens a reply",
+  "temperature": "0, and higher after a repeated mistake",
+  "tools": "the five CAD tools",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "60 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.22",
+  "guide": "b6352e690838",
+  "app": "0.1.0",
+  "commit": "ce7cd42",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 1,
+  "byCategory": {
+   "image": {
+    "score": 1,
+    "taken": 1,
+    "total": 1,
+    "passed": 1,
+    "completed": 1
+   },
+   "edit": {
+    "score": 1,
+    "taken": 1,
+    "total": 1,
+    "passed": 1,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 1,
+   "taken": 2,
+   "total": 2,
+   "passed": 2,
+   "completed": 2
+  },
+  "heldOut": null,
+  "all": {
+   "score": 1,
+   "taken": 2,
+   "total": 2,
+   "passed": 2,
+   "completed": 2
+  },
+  "ms": 1809133,
+  "usage": {
+   "input": 17749,
+   "cached": 0,
+   "output": 7823
+  },
+  "failures": {},
+  "errors": {}
+ },
+ "tasks": [
+  {
+   "taskId": "image-1-mounting-plate",
+   "title": "Mounting plate, one view",
+   "category": "image",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "a08d87095868",
+   "prompt": "Model the part in the attached drawing. All sizes are in millimetres.\n\nThe drawing shows the plate from above. Lay it flat on the ground, with the long side from left to right, as drawn.\n\nUse params with exactly these names: length, width, thickness, for the overall sizes. When length or width changes, the four corner holes keep their distance from the edges. The large hole and the slot keep their distances from the left and the bottom edge, as they are dimensioned.",
+   "drawing": "mounting-plate.png",
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "120 x 70 x 6 mm",
+     "actual": "120 x 70 x 6 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "43.37 cm3",
+     "actual": "43.37 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "corners",
+     "group": "holes",
+     "label": "Four 7 mm corner holes",
+     "weight": 2,
+     "pass": true,
+     "expected": "4 of 7 mm along Z at (10, 10) (110, 10) (10, 60) (110, 60)",
+     "actual": "4 at (10, 10) (110, 10) (10, 60) (110, 60), 4 in place"
+    },
+    {
+     "id": "large",
+     "group": "holes",
+     "label": "One 26 mm hole",
+     "weight": 2,
+     "pass": true,
+     "expected": "1 of 26 mm along Z at (38, 35)",
+     "actual": "1 at (38, 35), 1 in place"
+    },
+    {
+     "id": "slot",
+     "group": "shape",
+     "label": "A 12 x 36 mm upright slot",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (86, 53.5, 3) (86, 16.5, 3) (92.5, 35, 3) (91.5, 52, 3); free at (86, 35, 3) (86, 52, 3) (86, 18, 3) (91.5, 35, 3) (80.5, 35, 3)",
+     "actual": "as expected"
+    },
+    {
+     "id": "radius",
+     "group": "shape",
+     "label": "Corners rounded with 10 mm",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (3.5, 3.5, 3) (116.5, 66.5, 3); free at (2.5, 2.5, 3) (117.5, 67.5, 3)",
+     "actual": "as expected"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params length, width, thickness",
+     "weight": 1,
+     "pass": true,
+     "expected": "length = 120, width = 70, thickness = 6",
+     "actual": "all there"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows-size",
+     "group": "parametric",
+     "label": "Follows length, width and thickness",
+     "weight": 2,
+     "pass": true,
+     "expected": "with length = 150 mm, width = 80 mm, thickness = 9 mm: the same shape as the reference",
+     "actual": "100% shared, volume 97.45 cm3 (reference 97.45 cm3), 150 x 80 x 9 mm (reference 150 x 80 x 9 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"Mounting plate\")\n\nparam length = 120 mm\nparam width = 70 mm\nparam thickness = 6 mm\nparam corner_radius = 10 mm\nparam hole_dia = 7 mm\nparam hole_edge = 10 mm\nparam big_hole_dia = 26 mm\nparam big_hole_x = 38 mm\nparam big_hole_y = 35 mm\nparam slot_width = 12 mm\nparam slot_length = 36 mm\nparam slot_x = 86 mm\nparam slot_y = 35 mm\n\nexpect(size: (length, width, thickness))\nexpect(hole: hole_dia, at: (hole_edge, hole_edge, 0))\nexpect(hole: big_hole_dia, at: (big_hole_x, big_hole_y, 0))\n\nplate_sketch = sketch(on: XY) {\n  outline = rect(center: (length / 2, width / 2), size: (length, width), corner_radius: corner_radius)\n  corner_holes = grid(circle(diameter: hole_dia), center: (length / 2, width / 2), count: (2, 2), spacing: (length - 2 * hole_edge, width - 2 * hole_edge))\n  big_hole = circle(center: (big_hole_x, big_hole_y), diameter: big_hole_dia)\n  slot = slot(center: (slot_x, slot_y), size: (slot_width, slot_length))\n}\nplate = extrude(plate_sketch, distance: thickness)\n",
+   "end": "answered",
+   "answer": "The plate is built and matches the drawing on every point:\n\n- **Overall:** 120 × 70 × 6 mm, laid flat with the long side left–right, R10 rounded corners.\n- **Corner holes:** 4 × Ø7, each 10 mm from its two edges (100 × 50 pattern), so they follow the edges when `length` or `width` changes.\n- **Large hole:** Ø26, centred 38 mm from the left edge and 35 mm from the bottom edge.\n- **Slot:** 12 mm wide × 36 mm long (overall), centred 86 mm from the left edge (38 + 48) and 35 mm from the bottom edge.\n\nParams are `length`, `width`, `thickness` as asked, plus `corner_radius`, `hole_dia`, `hole_edge`, `big_hole_dia`, `big_hole_x/y`, `slot_width/length/x/y`. The build report confirms one solid, all expected sizes and hole positions, and it prints flat on the bed. Nothing was left unconfirmed.",
+   "failures": [],
+   "errors": {},
+   "builds": 1,
+   "rounds": 2,
+   "ms": 538239,
+   "usage": {
+    "input": 9199,
+    "cached": 0,
+    "output": 2020
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 434124,
+     "tool": "write_model",
+     "input": "model(\"Mounting plate\")\n\nparam length = 120 mm\nparam width = 70 mm\nparam thickness = 6 mm\nparam corner_radius = 10 mm\nparam hole_dia = 7 mm\nparam hole_edge = 10 mm\nparam big_hole_dia = 26 mm\nparam big_hole_x = 38 mm\nparam big_hole_y = 35 mm\nparam slot_width = 12 mm\nparam slot_length = 36 mm\nparam slot_x = 86 mm\nparam slot_y = 35 mm\n\nexpect(size: (length, width, thickness))\nexpect(hole: hole_dia, at: (hole_edge, hole_edge, 0))\nexpect(hole: big_hole_dia, at: (big_hole_x, big_hole_y, 0))\n\nplate_sketch = sketch(on: XY) {\n  outline = rect(center: (length / 2, width / 2), size: (length, width), corner_radius: corner_radius)\n  corner_holes = grid(circle(diameter: hole_dia), center: (length / 2, width / 2), count: (2, 2), spacing: (length - 2 * hole_edge, width - 2 * hole_edge))\n  big_hole = circle(center: (big_hole_x, big_hole_y), diameter: big_hole_dia)\n  slot = slot(center: (slot_x, slot_y), size: (slot_width, slot_length))\n}\nplate = extrude(plate_sketch, distance: thickness)",
+     "ok": true,
+     "answer": "Build 1 of 14. BUILT: every step built (2 steps).\n\nBODIES\n- plate \"Plate\": 120 x 70 x 6 mm (x 0 to 120, y 0 to 70, z 0 to 6), volume 43.37 cm3 (86% of its box), 1 solid, 19 faces\n    flat faces: plate.side(outline_bottom) looks -Y (front) at y = 0; plate.side(outline_right) looks +X (right) at x = 120; plate.side(outline_top) looks +Y (back) at y = 70; plate.side(outline_left) looks -X (left) at x = 0; plate.side(slot_1) looks -X (left) at x = 92; plate.side(slot_3) looks +X (right) at x = 80; plate.bottom looks -Z (down) at z = 0; plate.top looks +Z (up) at z = 6\n    round, diameter 20 mm along Z: (110, 10, 3) (110, 60, 3) (10, 60, 3) (10, 10, 3)\n    round, diameter 7 mm along Z: (10, 10, 3) (110, 10, 3) (10, 60, 3) (110, 60, 3)\n    round, diameter 26 mm along Z: (38, 35, 3)\n    round, diameter 12 mm along Z: (86, 23, 3) (86, 47, 3)\n\nEXPECTED: 3 of 3 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 7229 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nThe whole part is 120 wide (X), 70 deep (Y) and 6 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 538238,
+     "text": "The plate is built and matches the drawing on every point:\n\n- **Overall:** 120 × 70 × 6 mm, laid flat with the long side left–right, R10 rounded corners.\n- **Corner holes:** 4 × Ø7, each 10 mm from its two edges (100 × 50 pattern), so they follow the edges when `length` or `width` changes.\n- **Large hole:** Ø26, centred 38 mm from the left edge and 35 mm from the bottom edge.\n- **Slot:** 12 mm wide × 36 mm long (overall), centred 86 mm from the left edge (38 + 48) and 35 mm from the bottom edge.\n\nParams are `length`, `width`, `thickness` as asked, plus `corner_radius`, `hole_dia`, `hole_edge`, `big_hole_dia`, `big_hole_x/y`, `slot_width/length/x/y`. The build report confirms one solid, all expected sizes and hole positions, and it prints flat on the bed. Nothing was left unconfirmed."
+    }
+   ],
+   "picture": "image-1-mounting-plate.png"
+  },
+  {
+   "taskId": "edit-2-box-features",
+   "title": "Add features to a controller box",
+   "category": "edit",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "6865825e25c9",
+   "prompt": "The open part is a box for a controller. Make these changes, and leave everything else as it is:\n\n1. Add a round hole of 12.5 mm for a cable gland through the right wall (the +X side), in the middle of the width and 15 mm above the ground.\n2. Add two mounting tabs on the ground, one in the middle of the front side and one in the middle of the back side. Each tab is 16 mm wide from left to right, reaches 12 mm out from the wall, and is 3 mm thick. Its corners are square. Each has a 4.5 mm hole straight down through it, 6 mm from the outside of the wall.\n3. The lid screws become bigger: the holes in the four posts must be 3.2 mm in diameter. Their depth stays the same.\n4. Make 7 ventilation slots instead of 5, still 8 mm apart. The group must be centred on the origin again.\n\nWhen length, width or wall changes, the new features must stay in their places on the walls.",
+   "drawing": null,
+   "start": "model(\"Controller box\")\n\nparam length = 96 mm\nparam width = 64 mm\nparam height = 28 mm\nparam wall = 2.4 mm\nparam post_inset = 8 mm\n\nfootprint = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: 5 mm)\n}\nbox = extrude(footprint, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\n# Posts in the corners take the lid screws.\npost_sketch = sketch(on: XY) {\n  posts = grid(circle(diameter: 7 mm), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\nposts = extrude(post_sketch, distance: height - 3 mm, join: box)\npost_marks = sketch(on: posts.top) {\n  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\npost_holes = hole(post_marks, diameter: 2.5 mm, depth: 12 mm)\n\n# The cable comes in on the left.\ncable_sketch = sketch(on: box.side(outline_left)) {\n  opening = slot(center: (0, height / 2), size: (12 mm, 6 mm))\n}\ncable = extrude(cable_sketch, distance: wall + 0.5 mm, cut: box)\n\nvent_sketch = sketch(on: XY) {\n  vent = slot(center: (-16 mm, 0), size: (3 mm, 30 mm))\n}\nvent = extrude(vent_sketch, distance: wall, cut: box)\nvents = linear_pattern(vent, along: X, count: 5, spacing: 8 mm)\n",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "96 x 88 x 28 mm",
+     "actual": "96 x 88 x 28 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "35.59 cm3",
+     "actual": "35.59 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "gland",
+     "group": "holes",
+     "label": "A 12.5 mm hole in the right wall",
+     "weight": 2,
+     "pass": true,
+     "expected": "1 of 12.5 mm along X at (0, 15), between X 44 and 49",
+     "actual": "1 at (0, 15), 1 in place"
+    },
+    {
+     "id": "gland-side",
+     "group": "holes",
+     "label": "The gland hole is on the right only",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (-46.8, 5, 19); free at (46.8, 0, 15) (46.8, 5.5, 15)",
+     "actual": "as expected"
+    },
+    {
+     "id": "tabs",
+     "group": "shape",
+     "label": "Two tabs 16 x 12 x 3 mm",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (7.6, -43.6, 2.6) (-7.6, -43.6, 2.6) (7.6, 43.6, 2.6) (-7.6, 43.6, 0.4); free at (8.4, -40, 1.5) (0, -43, 3.4) (-8.4, 40, 1.5) (0, 43, 3.4)",
+     "actual": "as expected"
+    },
+    {
+     "id": "tab-holes",
+     "group": "holes",
+     "label": "A 4.5 mm hole in each tab",
+     "weight": 2,
+     "pass": true,
+     "expected": "2 of 4.5 mm along Z at (0, -38) (0, 38)",
+     "actual": "2 at (0, -38) (0, 38), 2 in place"
+    },
+    {
+     "id": "post-holes",
+     "group": "holes",
+     "label": "Four 3.2 mm holes in the posts",
+     "weight": 2,
+     "pass": true,
+     "expected": "4 of 3.2 mm along Z at (-40, -24) (40, -24) (-40, 24) (40, 24)",
+     "actual": "4 at (-40, -24) (40, -24) (-40, 24) (40, 24), 4 in place"
+    },
+    {
+     "id": "post-depth",
+     "group": "preserved",
+     "label": "The post holes are still 12 mm deep",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (40, 24, 12.6); free at (40, 24, 13.4)",
+     "actual": "as expected"
+    },
+    {
+     "id": "vents",
+     "group": "shape",
+     "label": "Seven slots, centred",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (-20, 0, 1.2) (20, 0, 1.2) (-28, 0, 1.2) (32, 0, 1.2); free at (-24, 0, 1.2) (-16, 0, 1.2) (-8, 0, 1.2) (0, 0, 1.2) (8, 0, 1.2) (16, 0, 1.2) (24, 0, 1.2)",
+     "actual": "as expected"
+    },
+    {
+     "id": "cable",
+     "group": "preserved",
+     "label": "The cable slot on the left is still there",
+     "weight": 1,
+     "pass": true,
+     "expected": "free at (-46.8, 0, 14) (-46.8, 5.5, 14)",
+     "actual": "as expected"
+    },
+    {
+     "id": "kept",
+     "group": "preserved",
+     "label": "Steps and params that were not asked about are unchanged",
+     "weight": 3,
+     "pass": true,
+     "expected": "13 steps and params as they were",
+     "actual": "all as they were"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows",
+     "group": "parametric",
+     "label": "The new features follow length, width and wall",
+     "weight": 2,
+     "pass": true,
+     "expected": "with length = 120 mm, width = 80 mm, wall = 3.2 mm: the same shape as the reference",
+     "actual": "100% shared, volume 62.37 cm3 (reference 62.37 cm3), 120 x 104 x 28 mm (reference 120 x 104 x 28 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"Controller box\")\n\nparam length = 96 mm\nparam width = 64 mm\nparam height = 28 mm\nparam wall = 2.4 mm\nparam post_inset = 8 mm\nparam gland_diameter = 12.5 mm\nparam gland_height = 15 mm\nparam tab_width = 16 mm\nparam tab_reach = 12 mm\nparam tab_thickness = 3 mm\nparam tab_hole_diameter = 4.5 mm\nparam tab_hole_offset = 6 mm\nparam post_hole_diameter = 3.2 mm\nparam vent_count = 7\nparam vent_pitch = 8 mm\n\nfootprint = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: 5 mm)\n}\nbox = extrude(footprint, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\n# Posts in the corners take the lid screws.\npost_sketch = sketch(on: XY) {\n  posts = grid(circle(diameter: 7 mm), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\nposts = extrude(post_sketch, distance: height - 3 mm, join: box)\npost_marks = sketch(on: posts.top) {\n  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\npost_holes = hole(post_marks, diameter: post_hole_diameter, depth: 12 mm)\n\n# The cable comes in on the left.\ncable_sketch = sketch(on: box.side(outline_left)) {\n  opening = slot(center: (0, height / 2), size: (12 mm, 6 mm))\n}\ncable = extrude(cable_sketch, distance: wall + 0.5 mm, cut: box)\n\nvent_sketch = sketch(on: XY) {\n  vent = slot(center: (-(vent_count - 1) * vent_pitch / 2, 0), size: (3 mm, 30 mm))\n}\nvent = extrude(vent_sketch, distance: wall, cut: box)\nvents = linear_pattern(vent, along: X, count: vent_count, spacing: vent_pitch)\n\n# Cable gland through the right wall, centred in width, 15 mm above the ground.\ngland_sketch = sketch(on: box.side(outline_right)) {\n  gland = circle(center: (0, gland_height), diameter: gland_diameter)\n}\ngland = extrude(gland_sketch, distance: wall + 0.5 mm, cut: box)\n\n# Mounting tabs on the ground, front and back, square corners.\nfront_tab_sketch = sketch(on: XY) {\n  tab = rect(center: (0, -(width / 2 + tab_reach / 2)), size: (tab_width, tab_reach))\n}\nfront_tab = extrude(front_tab_sketch, distance: tab_thickness, join: box)\nback_tab_sketch = sketch(on: XY) {\n  tab = rect(center: (0, width / 2 + tab_reach / 2), size: (tab_width, tab_reach))\n}\nback_tab = extrude(back_tab_sketch, distance: tab_thickness, join: box)\ntab_hole_sketch = sketch(on: XY) {\n  front_hole = circle(center: (0, -(width / 2 + tab_hole_offset)), diameter: tab_hole_diameter)\n  back_hole = circle(center: (0, width / 2 + tab_hole_offset), diameter: tab_hole_diameter)\n}\ntab_holes = hole(tab_hole_sketch, diameter: tab_hole_diameter, through: true)\n",
+   "end": "answered",
+   "answer": "All four changes are in and the build is clean. Checking against the request:\n\n- **Cable gland**: a 12.5 mm hole through the right (+X) wall, centred in width (y = 0) and at z = 15 mm — confirmed at (46.8, 0, 15) in the report and visible in the right view.\n- **Mounting tabs**: two square-cornered tabs on the ground, 16 mm wide, reaching 12 mm out from the front and back walls, 3 mm thick, each with a 4.5 mm hole straight down at 6 mm from the wall (holes at y = ±38, wall at ±32). Overall depth is now 88 mm = 64 + 2×12, as expected.\n- **Lid screw holes**: the four post holes are now 3.2 mm diameter, still 12 mm deep.\n- **Ventilation slots**: 7 slots at 8 mm pitch, the group centred on the origin (x from −25.5 to +25.5).\n\nAll new sizes are params (`gland_diameter`, `gland_height`, `tab_width`, `tab_reach`, `tab_thickness`, `tab_hole_diameter`, `tab_hole_offset`, `post_hole_diameter`, `vent_count`, `vent_pitch`), and the tab, gland and vent positions are written from `length`, `width` and `wall`, so they stay on the walls if those change. The only note from the print check is a small overhang around the round gland hole, which is normal for a circular opening.",
+   "failures": [],
+   "errors": {},
+   "builds": 1,
+   "rounds": 3,
+   "ms": 1270894,
+   "usage": {
+    "input": 8550,
+    "cached": 0,
+    "output": 5803
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 792498,
+     "tool": "read_model",
+     "input": "{}",
+     "ok": true,
+     "answer": "PROGRAM (35 lines)\nmodel(\"Controller box\")\n\nparam length = 96 mm\nparam width = 64 mm\nparam height = 28 mm\nparam wall = 2.4 mm\nparam post_inset = 8 mm\n\nfootprint = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: 5 mm)\n}\nbox = extrude(footprint, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\n# Posts in the corners take the lid screws.\npost_sketch = sketch(on: XY) {\n  posts = grid(circle(diameter: 7 mm), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\nposts = extrude(post_sketch, distance: height - 3 mm, join: box)\npost_marks = sketch(on: posts.top) {\n  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\npost_holes = hole(post_marks, diameter: 2.5 mm, depth: 12 mm)\n\n# The cable comes in on the left.\ncable_sketch = sketch(on: box.side(outline_left)) {\n  opening = slot(center: (0, height / 2), size: (12 mm, 6 mm))\n}\ncable = extrude(cable_sketch, distance: wall + 0.5 mm, cut: box)\n\nvent_sketch = sketch(on: XY) {\n  vent = slot(center: (-16 mm, 0), size: (3 mm, 30 mm))\n}\nvent = extrude(vent_sketch, distance: wall, cut: box)\nvents = linear_pattern(vent, along: X, count: 5, spacing: 8 mm)\n\nBUILT: every step built (12 steps).\n\nBODIES\n- box \"Box\": 96 x 64 x 28 mm (x -48 to 48, y -32 to 32, z 0 to 28), volume 35.4 cm3 (21% of its box), 1 solid, 59 faces\n    flat faces: box.side(outline_bottom) looks -Y (front) at y = -32; box.bottom looks -Z (down) at z = 0; box.top looks +Z (up) at z = 28; box.side(outline_left) looks -X (left) at x = -48; box.side(outline_right) looks +X (right) at x = 48; box.side(outline_top) looks +Y (back) at y = 32; vent.side(vent_1) looks -X (left) at x = -14.5; vent.side(vent_3) looks +X (right) at x = -17.5; cable.side(opening_3) looks -Z (down) at z = 17; cable.side(opening_1) looks +Z (up) at z = 11; posts.top looks +Z (up) at z = 25; posts.top looks +Z (up) at z = 25; posts.top looks +Z (up) at z = 25; posts.top looks +Z (up) at z = 25\n    round, diameter 10 mm along Z: (-43, -27, 14) (43, -27, 14) (-43, 27, 14) (43, 27, 14)\n    round, diameter 3 mm along Z: (-16, -13.5, 1.2) (-16, 13.5, 1.2) (-8, -13.5, 1.2) (-8, 13.5, 1.2) (0, -13.5, 1.2) (0, 13.5, 1.2) (8, -13.5, 1.2) (8, 13.5, 1.2) and 2 more\n    round, diameter 5.2 mm along Z: (-43, -27, 15.2) (-43, 27, 15.2) (43, 27, 15.2) (43, -27, 15.2)\n    round, diameter 6 mm along X: (-46.8, 3, 14) (-46.8, -3, 14)\n    round, diameter 7 mm along Z: (-40, -24, 13.7) (40, -24, 13.7) (-40, 24, 13.7) (40, 24, 13.7)\n    round, diameter 2.5 mm along Z: (-40, -24, 19) (40, -24, 19) (-40, 24, 19) (40, 24, 19)\n\nWHERE THINGS ARE (seen from the front)\n- posts, added: x -43.49 to 43.5, y -27.5 to 27.5, z 2.4 to 25: centred left to right; centred front to back\n- post_holes, drilled: x -41.25 to 41.25, y -25.25 to 25.25, z 13 to 25: centred left to right; centred front to back\n- cable, cut away: x -48 to -45.6, y -6 to 6, z 11 to 17: at the left edge and 93.6 mm from the right edge; centred front to back\n- vent, cut away: x -17.5 to -14.5, y -15 to 15, z 0 to 2.4: 30.5 mm from the left edge and 62.5 mm from the right edge; centred front to back\n- vents, copies, together with vent: x -17.5 to 17.5, y -15 to 15, z 0 to 2.4: centred left to right; centred front to back\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 5682 mm2 lies flat on the bed\n- CHECK: overhangs: 25 mm2 overhangs more than 45 degrees and may need support; the largest is near (-46.8, 0, 17)",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 1018425,
+     "text": "I'll make the four changes with `edit_model`, keeping everything else."
+    },
+    {
+     "t": "call",
+     "at": 1020184,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"param post_inset = 8 mm\",\n   \"replace\": \"param post_inset = 8 mm\\nparam gland_diameter = 12.5 mm\\nparam gland_height = 15 mm\\nparam tab_width = 16 mm\\nparam tab_reach = 12 mm\\nparam tab_thickness = 3 mm\\nparam tab_hole_diameter = 4.5 mm\\nparam tab_hole_offset = 6 mm\\nparam post_hole_diameter = 3.2 mm\\nparam vent_count = 7\\nparam vent_pitch = 8 mm\"\n  },\n  {\n   \"find\": \"post_holes = hole(post_marks, diameter: 2.5 mm, depth: 12 mm)\",\n   \"replace\": \"post_holes = hole(post_marks, diameter: post_hole_diameter, depth: 12 mm)\"\n  },\n  {\n   \"find\": \"vent_sketch = sketch(on: XY) {\\n  vent = slot(center: (-16 mm, 0), size: (3 mm, 30 mm))\\n}\\nvent = extrude(vent_sketch, distance: wall, cut: box)\\nvents = linear_pattern(vent, along: X, count: 5, spacing: 8 mm)\",\n   \"replace\": \"vent_sketch = sketch(on: XY) {\\n  vent = slot(center: (-(vent_count - 1) * vent_pitch / 2, 0), size: (3 mm, 30 mm))\\n}\\nvent = extrude(vent_sketch, distance: wall, cut: box)\\nvents = linear_pattern(vent, along: X, count: vent_count, spacing: vent_pitch)\\n\\n# Cable gland through the right wall, centred in width, 15 mm above the ground.\\ngland_sketch = sketch(on: box.side(outline_right)) {\\n  gland = circle(center: (0, gland_height), diameter: gland_diameter)\\n}\\ngland = extrude(gland_sketch, distance: wall + 0.5 mm, cut: box)\\n\\n# Mounting tabs on the ground, front and back, square corners.\\nfront_tab_sketch = sketch(on: XY) {\\n  tab = rect(center: (0, -(width / 2 + tab_reach / 2)), size: (tab_width, tab_reach))\\n}\\nfront_tab = extrude(front_tab_sketch, distance: tab_thickness, join: box)\\nback_tab_sketch = sketch(on: XY) {\\n  tab = rect(center: (0, width / 2 + tab_reach / 2), size: (tab_width, tab_reach))\\n}\\nback_tab = extrude(back_tab_sketch, distance: tab_thickness, join: box)\\ntab_hole_sketch = sketch(on: XY) {\\n  front_hole = circle(center: (0, -(width / 2 + tab_hole_offset)), diameter: tab_hole_diameter)\\n  back_hole = circle(center: (0, width / 2 + tab_hole_offset), diameter: tab_hole_diameter)\\n}\\ntab_holes = hole(tab_hole_sketch, diameter: tab_hole_diameter, through: true)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "To replace a whole step, find needs only its name. That is shorter.\n\nBuild 1 of 14. BUILT: every step built (20 steps).\n\nBODIES\n- box \"Box\": 96 x 88 x 28 mm (x -48 to 48, y -44 to 44, z 0 to 28), volume 35.59 cm3 (15% of its box), 1 solid, 78 faces\n    flat faces: box.side(outline_bottom) looks -Y (front) at y = -32; back_tab.bottom looks -Z (down) at z = 0; front_tab.side(tab_left) looks -X (left) at x = -8; front_tab.top looks +Z (up) at z = 3; front_tab.side(tab_right) looks +X (right) at x = 8; box.top looks +Z (up) at z = 28; box.side(outline_left) looks -X (left) at x = -48; front_tab.side(tab_bottom) looks -Y (front) at y = -44; box.side(outline_top) looks +Y (back) at y = 32; back_tab.side(tab_left) looks -X (left) at x = -8; back_tab.side(tab_top) looks +Y (back) at y = 44; box.side(outline_right) looks +X (right) at x = 48; back_tab.side(tab_right) looks +X (right) at x = 8; vent.side(vent_1) looks -X (left) at x = -22.5; vent.side(vent_3) looks +X (right) at x = -25.5; cable.side(opening_3) looks -Z (down) at z = 17 and 6 more\n    round, diameter 10 mm along Z: (43, -27, 14) (-43, -27, 14) (-43, 27, 14) (43, 27, 14)\n    round, diameter 3 mm along Z: (-24, -13.5, 1.2) (-24, 13.5, 1.2) (-16, -13.5, 1.2) (-16, 13.5, 1.2) (-8, -13.5, 1.2) (-8, 13.5, 1.2) (0, -13.5, 1.2) (0, 13.5, 1.2) and 6 more\n    round, diameter 4.5 mm along Z: (0, -38, 1.5) (0, 38, 1.5)\n    round, diameter 5.2 mm along Z: (-43, -27, 15.2) (-43, 27, 15.2) (43, 27, 15.2) (43, -27, 15.2)\n    round, diameter 6 mm along X: (-46.8, 3, 14) (-46.8, -3, 14)\n    round, diameter 12.5 mm along X: (46.8, 0, 15)\n    round, diameter 7 mm along Z: (-40, -24, 13.7) (40, -24, 13.7) (-40, 24, 13.7) (40, 24, 13.7)\n    round, diameter 3.2 mm along Z: (-40, -24, 19) (40, -24, 19) (-40, 24, 19) (40, 24, 19)\n\nWHERE THINGS ARE (seen from the front)\n- posts, added: x -43.49 to 43.5, y -27.5 to 27.5, z 2.4 to 25: centred left to right; centred front to back\n- post_holes, drilled: x -41.6 to 41.6, y -25.6 to 25.6, z 13 to 25: centred left to right; centred front to back\n- cable, cut away: x -48 to -45.6, y -6 to 6, z 11 to 17: at the left edge and 93.6 mm from the right edge; centred front to back\n- vent, cut away: x -25.5 to -22.5, y -15 to 15, z 0 to 2.4: 22.5 mm from the left edge and 70.5 mm from the right edge; centred front to back\n- vents, copies, together with vent: x -25.5 to 25.5, y -15 to 15, z 0 to 2.4: centred left to right; centred front to back\n- gland, cut away: x 45.6 to 48, y -6.25 to 6.25, z 8.76 to 21.25: 93.6 mm from the left edge and at the right edge; centred front to back\n- front_tab, added: x -8 to 8, y -44 to -32, z 0 to 3: centred left to right; at the front edge and 76 mm from the back edge\n- back_tab, added: x -48 to 48, y -44 to 44, z 0 to 3: the whole way from left to right; the whole way from front to back\n- tab_holes, drilled: x -2.25 to 2.25, y -40.25 to 40.25, z 0 to 3: centred left to right; centred front to back\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 5858 mm2 lies flat on the bed\n- CHECK: overhangs: 47 mm2 overhangs more than 45 degrees and may need support; the largest is near (46.8, 0, 20.7)\n\nTHE PROGRAM NOW\nmodel(\"Controller box\")\n\nparam length = 96 mm\nparam width = 64 mm\nparam height = 28 mm\nparam wall = 2.4 mm\nparam post_inset = 8 mm\nparam gland_diameter = 12.5 mm\nparam gland_height = 15 mm\nparam tab_width = 16 mm\nparam tab_reach = 12 mm\nparam tab_thickness = 3 mm\nparam tab_hole_diameter = 4.5 mm\nparam tab_hole_offset = 6 mm\nparam post_hole_diameter = 3.2 mm\nparam vent_count = 7\nparam vent_pitch = 8 mm\n\nfootprint = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: 5 mm)\n}\nbox = extrude(footprint, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\n# Posts in the corners take the lid screws.\npost_sketch = sketch(on: XY) {\n  posts = grid(circle(diameter: 7 mm), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\nposts = extrude(post_sketch, distance: height - 3 mm, join: box)\npost_marks = sketch(on: posts.top) {\n  marks = grid(point(), center: (0, 0), count: (2, 2), spacing: (length - 2 * post_inset, width - 2 * post_inset))\n}\npost_holes = hole(post_marks, diameter: post_hole_diameter, depth: 12 mm)\n\n# The cable comes in on the left.\ncable_sketch = sketch(on: box.side(outline_left)) {\n  opening = slot(center: (0, height / 2), size: (12 mm, 6 mm))\n}\ncable = extrude(cable_sketch, distance: wall + 0.5 mm, cut: box)\n\nvent_sketch = sketch(on: XY) {\n  vent = slot(center: (-(vent_count - 1) * vent_pitch / 2, 0), size: (3 mm, 30 mm))\n}\nvent = extrude(vent_sketch, distance: wall, cut: box)\nvents = linear_pattern(vent, along: X, count: vent_count, spacing: vent_pitch)\n\n# Cable gland through the right wall, centred in width, 15 mm above the ground.\ngland_sketch = sketch(on: box.side(outline_right)) {\n  gland = circle(center: (0, gland_height), diameter: gland_diameter)\n}\ngland = extrude(gland_sketch, distance: wall + 0.5 mm, cut: box)\n\n# Mounting tabs on the ground, front and back, square corners.\nfront_tab_sketch = sketch(on: XY) {\n  tab = rect(center: (0, -(width / 2 + tab_reach / 2)), size: (tab_width, tab_reach))\n}\nfront_tab = extrude(front_tab_sketch, distance: tab_thickness, join: box)\nback_tab_sketch = sketch(on: XY) {\n  tab = rect(center: (0, width / 2 + tab_reach / 2), size: (tab_width, tab_reach))\n}\nback_tab = extrude(back_tab_sketch, distance: tab_thickness, join: box)\ntab_hole_sketch = sketch(on: XY) {\n  front_hole = circle(center: (0, -(width / 2 + tab_hole_offset)), diameter: tab_hole_diameter)\n  back_hole = circle(center: (0, width / 2 + tab_hole_offset), diameter: tab_hole_diameter)\n}\ntab_holes = hole(tab_hole_sketch, diameter: tab_hole_diameter, through: true)\n\nThe whole part is 96 wide (X), 88 deep (Y) and 28 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fi\n... (62 more characters)",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 1270893,
+     "text": "All four changes are in and the build is clean. Checking against the request:\n\n- **Cable gland**: a 12.5 mm hole through the right (+X) wall, centred in width (y = 0) and at z = 15 mm — confirmed at (46.8, 0, 15) in the report and visible in the right view.\n- **Mounting tabs**: two square-cornered tabs on the ground, 16 mm wide, reaching 12 mm out from the front and back walls, 3 mm thick, each with a 4.5 mm hole straight down at 6 mm from the wall (holes at y = ±38, wall at ±32). Overall depth is now 88 mm = 64 + 2×12, as expected.\n- **Lid screw holes**: the four post holes are now 3.2 mm diameter, still 12 mm deep.\n- **Ventilation slots**: 7 slots at 8 mm pitch, the group centred on the origin (x from −25.5 to +25.5).\n\nAll new sizes are params (`gland_diameter`, `gland_height`, `tab_width`, `tab_reach`, `tab_thickness`, `tab_hole_diameter`, `tab_hole_offset`, `post_hole_diameter`, `vent_count`, `vent_pitch`), and the tab, gland and vent positions are written from `length`, `width` and `wall`, so they stay on the walls if those change. The only note from the print check is a small overhang around the round gland hole, which is normal for a circular opening."
+    }
+   ],
+   "picture": "edit-2-box-features.png"
+  }
+ ]
+}

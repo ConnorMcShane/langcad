@@ -1,0 +1,111 @@
+{
+ "schema": 1,
+ "id": "2026-12-25-11-07-57-app-4bit",
+ "startedAt": "2026-12-25T11:07:57.256Z",
+ "finishedAt": "2026-12-25T11:54:30.377Z",
+ "note": "The app's 4-bit model with limited thinking: drawings and edits",
+ "model": {
+  "key": "app-4bit",
+  "label": "Qwen4 35B 4-bit, app-4bit",
+  "provider": "llama.cpp",
+  "resolved": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+  "where": "local",
+  "images": true
+ },
+ "config": {
+  "service": "llama.cpp on this computer",
+  "model": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+  "context": "16384 tokens",
+  "longest reply": "4096 tokens",
+  "thinking": "on, at most 4096 tokens a reply",
+  "temperature": "0, and higher after a repeated mistake",
+  "tools": "the five CAD tools",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "60 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.22",
+  "guide": "b6352e690838",
+  "app": "0.1.0",
+  "commit": "ce7cd42",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 1,
+  "byCategory": {
+   "image": {
+    "score": 1,
+    "taken": 1,
+    "total": 1,
+    "passed": 1,
+    "completed": 1
+   },
+   "edit": {
+    "score": 1,
+    "taken": 1,
+    "total": 1,
+    "passed": 1,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 1,
+   "taken": 2,
+   "total": 2,
+   "passed": 2,
+   "completed": 2
+  },
+  "heldOut": null,
+  "all": {
+   "score": 1,
+   "taken": 2,
+   "total": 2,
+   "passed": 2,
+   "completed": 2
+  },
+  "ms": 1809133,
+  "usage": {
+   "input": 17749,
+   "cached": 0,
+   "output": 7823
+  },
+  "failures": {},
+  "errors": {}
+ },
+ "tasks": [
+  {
+   "taskId": "image-1-mounting-plate",
+   "title": "Mounting plate, one view",
+   "category": "image",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "a08d87095868",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 538239,
+   "builds": 1,
+   "failures": [],
+   "picture": "image-1-mounting-plate.png"
+  },
+  {
+   "taskId": "edit-2-box-features",
+   "title": "Add features to a controller box",
+   "category": "edit",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "6865825e25c9",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 1270894,
+   "builds": 1,
+   "failures": [],
+   "picture": "edit-2-box-features.png"
+  }
+ ]
+}
