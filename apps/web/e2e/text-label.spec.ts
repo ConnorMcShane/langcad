@@ -65,6 +65,8 @@ test('a word typed in a sketch and extruded gives its letters, each as high as a
   await page.getByRole('menuitemradio', { name: /^Text/ }).click();
   await clickSketchPlane(page, { x: -10, y: 0 });
   await page.keyboard.type('Hi 8');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('12');
   await page.screenshot({ path: SHOTS + 'typing.png' });
   await page.keyboard.press('Enter');
   await page.keyboard.press('Escape');
@@ -84,12 +86,12 @@ test('a word typed in a sketch and extruded gives its letters, each as high as a
   await expect.poll(() => page.evaluate(() => Object.keys((window as unknown as LocalWindow).__sketchStudio.bodies()).length)).toBe(1);
   const body = await page.evaluate(() => Object.values((window as unknown as LocalWindow).__sketchStudio.bodies())[0]!);
   expect(body.bounds.max[2]! - body.bounds.min[2]!).toBeCloseTo(2, 3);
-  // Letters 10 mm high, from the H on the left to the 8 on the right.
-  expect(body.bounds.max[1]! - body.bounds.min[1]!).toBeGreaterThan(9.9);
-  expect(body.bounds.max[1]! - body.bounds.min[1]!).toBeLessThan(10.8);
+  // Letters 12 mm high, from the H on the left to the 8 on the right.
+  expect(body.bounds.max[1]! - body.bounds.min[1]!).toBeGreaterThan(11.9);
+  expect(body.bounds.max[1]! - body.bounds.min[1]!).toBeLessThan(12.9);
   expect(body.bounds.min[0]!).toBeCloseTo(-10, 0);
-  expect(body.bounds.max[0]! - body.bounds.min[0]!).toBeGreaterThan(20);
-  expect(body.bounds.max[0]! - body.bounds.min[0]!).toBeLessThan(28);
+  expect(body.bounds.max[0]! - body.bounds.min[0]!).toBeGreaterThan(24);
+  expect(body.bounds.max[0]! - body.bounds.min[0]!).toBeLessThan(33);
   await settle(page);
   await page.screenshot({ path: SHOTS + 'label.png' });
   expect(errors).toEqual([]);

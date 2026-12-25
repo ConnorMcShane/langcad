@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 07:36
+Updated: 2026-12-25 07:59
 
 ## Decisions
 
@@ -77,6 +77,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 07:59 | The Text tool has a height: type a number before the click, or press Tab while typing |
 | 2026-12-25 07:36 | About 60 everyday shapes were built and compared with their formulas, and what failed was mended. Text works for the first time: it was drawn wrong and could not be raised or engraved, and Extrude now picks every letter by itself. Also new: a cone or pyramid to a tip, a tilted round wall, and an ellipse or a smooth curve in a sweep |
 | 2026-12-25 07:18 | Round shapes can be blended: cones, funnels, vases, and twisted blades made from ellipses. A pattern and a mirror now also repeat a loft, a revolve, a sweep and a gear with slanted teeth, so a propeller needs one blade |
 | 2026-12-25 07:10 | A box can be hollowed when its corners are rounded no more than its walls are thick, such as 2 mm corners with 2 mm walls. Until now that failed with a vague error |
