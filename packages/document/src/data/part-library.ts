@@ -16,6 +16,7 @@ import { LIGHTS } from './parts/lights';
 import { LINEAR } from './parts/linear';
 import { MOTION } from './parts/motion';
 import { POLOLU } from './parts/pololu';
+import { PROPELLERS } from './parts/propellers';
 import { RAILS } from './parts/rails';
 import { SCREENS } from './parts/screens';
 import { PART_GROUPS, reachOf, type LibraryPart, type PartTable, type XY } from './parts/shape';
@@ -26,7 +27,7 @@ import { BALL_BEARINGS, METRIC_SETS, MOTORS, THREADED_INSERTS } from './standard
 export { PART_GROUPS, reachOf, type Cut, type LibraryPart, type Lump, type Opening, type PartGroup, type Port } from './parts/shape';
 
 /** The tables, apart from each other so that a test can see a name that is used twice. */
-export const PART_TABLES: readonly PartTable[] = [CONTROLS, SCREENS, LIGHTS, BOARDS, BREAKOUTS, HATS, FEATHERS, POLOLU, MOTION, SWITCHES, BATTERIES, SOUND, BUTTONS, LAMPS, CONTROLLERS, COOLING, LINEAR, HARDWARE, RAILS];
+export const PART_TABLES: readonly PartTable[] = [CONTROLS, SCREENS, LIGHTS, BOARDS, BREAKOUTS, HATS, FEATHERS, POLOLU, MOTION, SWITCHES, BATTERIES, SOUND, BUTTONS, LAMPS, CONTROLLERS, COOLING, LINEAR, HARDWARE, RAILS, PROPELLERS];
 export const PART_LIBRARY: PartTable = Object.assign({}, ...PART_TABLES) as PartTable;
 
 const n = (x: number): string => String(Number(x.toFixed(2)) + 0);
@@ -107,7 +108,7 @@ function listed(): readonly Listed[] {
   list ??= [
     ...Object.entries(PART_LIBRARY).map(([id, p]) => entry(`part("${id}")`, id, p.label, `${p.words} ${p.group}`, () => describePart(id))),
     ...Object.entries(MOTORS).map(([id, m]) => entry(`motor("${id}")`, id, m.label, `motor ${m.words ?? ''}`, () => `${m.label}. In mm: ${m.room}.`)),
-    ...Object.entries(BALL_BEARINGS).map(([id, b]) => entry(`bearing("${id}")`, id, `Ball bearing ${id}`, `${b.bore}x${b.outside}x${b.width} ${b.bore} ${b.outside} ${b.width}`, () => `Ball bearing ${id}. In mm: bore ${b.bore}, outside ${b.outside}, ${b.width} wide.`)),
+    ...Object.entries(BALL_BEARINGS).map(([id, b]) => entry(`bearing("${id}")`, id, `${b.flange ? 'Flanged ball' : 'Ball'} bearing ${id}`, `${b.bore}x${b.outside}x${b.width} ${b.bore} ${b.outside} ${b.width}${b.flange ? ` flange rim ${id.replace(/^M?F/, '')} ${id}ZZ` : ''}`, () => `${b.flange ? 'Flanged ball' : 'Ball'} bearing ${id}. In mm: bore ${b.bore}, outside ${b.outside}, ${b.width} wide.${b.flange ? ` Its flange is ${b.flange.across} across and ${b.flange.high} thick, and is part of that width: at is on the face that the flange rests on, facing: points out of the hole, and the rest goes ${Number((b.width - b.flange.high).toFixed(2))} into it.` : ''}`)),
     ...Object.entries(THREADED_INSERTS).map(([id, s]) => entry(`insert("${id}")`, id, `Brass heat-set insert ${id}`, 'threaded thread melt', () => `Brass heat-set insert ${id}. In mm: hole ${s.hole}, ${s.length} long, ${s.outside} outside.`)),
     entry('screw("M3", length: 10 mm)', 'screw', 'Screw', 'bolt machine cap socket hex countersunk fastener', () => `A screw with a socket, a hex or a countersunk head. Sizes: ${threads}.`),
     entry('nut("M3")', 'nut', 'Hex nut', 'fastener', () => `A hex nut. Sizes: ${threads}.`),

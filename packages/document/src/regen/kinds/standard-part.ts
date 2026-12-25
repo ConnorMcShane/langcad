@@ -102,6 +102,12 @@ export async function evalStandardPart(f: StandardPartFeature, ctx: EvalContext)
       const [a, b, w] = [bearing.bore / 2, bearing.outside / 2, bearing.width];
       const ring = (b - a) / 4;
       const dip = Math.min(0.5, w / 8);
+      if (bearing.flange) {
+        // It lies as a screw does: the flange rests on the face at 0, and the rest is in the hole.
+        const [rim, up] = [bearing.flange.across / 2, bearing.flange.high];
+        const end = up - w;
+        return round('ring', [[end, a], [end, a + ring], [end + dip, a + ring], [end + dip, b - ring], [end, b - ring], [end, b], [0, b], [0, rim], [up, rim], [up, b - ring], [up - dip, b - ring], [up - dip, a + ring], [up, a + ring], [up, a]]);
+      }
       return round('ring', [[0, a], [0, a + ring], [dip, a + ring], [dip, b - ring], [0, b - ring], [0, b], [w, b], [w, b - ring], [w - dip, b - ring], [w - dip, a + ring], [w, a + ring], [w, a]]);
     }
     if (insert) {

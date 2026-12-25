@@ -68,9 +68,12 @@ export interface BallBearing {
   readonly bore: number;
   readonly outside: number;
   readonly width: number;
+  /** A rim at one end, wider than its hole, which keeps it from going through. `width` counts it. */
+  readonly flange?: { readonly across: number; readonly high: number };
 }
 
 const ball = (bore: number, outside: number, width: number): BallBearing => ({ bore, outside, width });
+const flanged = (bore: number, outside: number, width: number, across: number, high: number): BallBearing => ({ bore, outside, width, flange: { across, high } });
 
 export const BALL_BEARINGS: Readonly<Record<string, BallBearing>> = {
   '623': ball(3, 10, 4),
@@ -97,6 +100,10 @@ export const BALL_BEARINGS: Readonly<Record<string, BallBearing>> = {
   '6005': ball(25, 47, 12), '6205': ball(25, 52, 15), '6706': ball(30, 37, 4), '6806': ball(30, 42, 7), '6906': ball(30, 47, 9),
   '6006': ball(30, 55, 13), '6206': ball(30, 62, 16), '6707': ball(35, 44, 5), '6807': ball(35, 47, 7), '6907': ball(35, 55, 10),
   '6708': ball(40, 50, 6), '6808': ball(40, 52, 7), '6908': ball(40, 62, 12), '6810': ball(50, 65, 7),
+  // With a flange, the shielded kind (ZZ). Read on 2026-12-25 from the page of each at NSK, such as nsk.com/engineering/f608zz-esm-md-wf.html.
+  F608: flanged(8, 22, 7, 25, 1.5), F623: flanged(3, 10, 4, 11.5, 1), F624: flanged(4, 13, 5, 15, 1), F625: flanged(5, 16, 5, 18, 1), F626: flanged(6, 19, 6, 22, 1.5),
+  F685: flanged(5, 11, 5, 12.5, 1), F686: flanged(6, 13, 5, 15, 1.1), F688: flanged(8, 16, 5, 18, 1.1), F694: flanged(4, 11, 4, 12.5, 1), F695: flanged(5, 13, 4, 15, 1),
+  F696: flanged(6, 15, 5, 17, 1.2), F698: flanged(8, 19, 6, 22, 1.5), MF105: flanged(5, 10, 4, 11.6, 0.8),
 };
 
 export interface Motor {
@@ -220,7 +227,7 @@ export function shopName(part: StandardPartKind, size: string, head: ScrewHead =
     return `${size} brass heat-set insert${s ? `, ${s.length} mm long, ${s.outside} mm outside` : ''}`;
   }
   const b = BALL_BEARINGS[size];
-  return `${size} ball bearing${b ? `, ${b.bore} x ${b.outside} x ${b.width} mm` : ''}`;
+  return `${size} ball bearing${b ? `${b.flange ? ' with a flange' : ''}, ${b.bore} x ${b.outside} x ${b.width} mm` : ''}`;
 }
 
 /** The shaft of a bought part, for a wheel or a knob: of a motor, or of a control from the library. */

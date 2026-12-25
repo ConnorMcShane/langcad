@@ -1,15 +1,44 @@
-// Small hardware: standoffs with a metric thread, magnets, a nut for a lead screw, linear actuators; and a keypad and a tiny board.
+// Small hardware: standoffs with a metric thread, springs, magnets, a nut for a lead screw, linear actuators; and a keypad and a tiny board.
 import { board, corners, type Cut, type LibraryPart, type PartTable, type XY } from './shape';
 
 const WE = 'https://www.we-online.com/components/products/datasheet/';
 
-const standoff = (long: number, item: string, deep?: number): LibraryPart => ({
-  label: `Standoff M3, ${long} mm, thread at both ends (Würth ${item})`, group: 'Hardware', words: 'spacer stand-off hex pillar female steel pcb board mount distance bolt', sits: 'flat',
-  solids: [{ from: 0, to: long, box: [6.351, 5.5], hex: true }],
-  cuts: deep ? [{ from: -1, to: deep, round: 3, at: [0, 0] }, { from: long - deep, to: long + 1, round: 3, at: [0, 0] }] : [{ from: -1, to: long + 1, round: 3, at: [0, 0] }],
-  screws: { size: 'M3', at: [[0, 0]], into: 'part' },
+/** How wide the hexagon is over its flats, and over its corners. */
+const HEX = { M2: [4.619, 4], 'M2.5': [5.774, 5], M3: [6.351, 5.5], M4: [8.083, 7] } as const;
+type Thread = keyof typeof HEX;
+const threadOf = (size: Thread): number => Number(size.slice(1));
+
+const standoff = (long: number, item: string, deep?: number, size: Thread = 'M3'): LibraryPart => ({
+  label: `Standoff ${size}, ${long} mm, thread at both ends (Würth ${item})`, group: 'Hardware', words: 'spacer stand-off hex pillar female steel pcb board mount distance bolt', sits: 'flat',
+  solids: [{ from: 0, to: long, box: HEX[size], hex: true }],
+  cuts: (deep ? [[-1, deep], [long - deep, long + 1]] as const : [[-1, long + 1]] as const).map(([from, to]): Cut => ({ from, to, round: threadOf(size), at: [0, 0] })),
+  screws: { size, at: [[0, 0]], into: 'part' },
   note: `it stands on a face and a screw from below holds it; the board lies on its top, ${long} up, with a second screw${deep ? `; its threads are ${deep} deep` : ''}`,
   source: `${WE}${item}.pdf`,
+});
+
+/** One with a stud of 6 at its top. `deep` is how deep the thread in its foot is. */
+const studded = (long: number, item: string, deep: number, size: Thread = 'M3'): LibraryPart => ({
+  label: `Standoff ${size}, ${long} mm, with a stud of 6 mm (Würth ${item})`, group: 'Hardware', words: 'spacer stand-off hex pillar male female steel pcb board mount distance bolt', sits: 'flat',
+  solids: [{ from: 0, to: long, box: HEX[size], hex: true }, { from: long - 0.1, to: long + 6, round: threadOf(size) }],
+  cuts: [{ from: -1, to: deep, round: threadOf(size), at: [0, 0] }], screws: { size, at: [[0, 0]], into: 'part' },
+  note: `it stands on a face and a screw from below holds it, ${deep} deep at most; the board lies on it, ${long} up, and a nut or the next standoff goes on its stud`, source: `${WE}${item}.pdf`,
+});
+
+/** Springs of the Baumann series: wire, outside, relaxed length, length when its coils touch, shortest length in use, force there, rate, widest rod in it, narrowest hole round it, article. */
+const SPRINGS = [
+  [0.5, 3.8, 8, 3.75, 4.9, 9.9, 3.18, 2.5, 4.2, 505], [0.5, 5.3, 12, 3.75, 4.35, 7.9, 1.03, 4, 5.8, 509], [0.5, 5.3, 19, 5.25, 7.2, 7.9, 0.67, 4, 5.8, 510],
+  [0.5, 7.6, 23, 3.75, 4.8, 5.8, 0.32, 6.3, 8.4, 513], [0.63, 5.5, 12, 4.7, 6, 15, 2.49, 4, 6, 521], [0.63, 7.9, 20, 4.7, 6.5, 10, 0.75, 6.3, 8.6, 525],
+  [0.8, 6, 12, 6, 7.1, 26, 5.32, 4, 6.6, 537], [0.8, 8.3, 19, 6, 7.2, 21, 1.77, 6.3, 9, 541], [0.8, 8.3, 29, 8.4, 10.5, 21, 1.15, 6.3, 9, 542],
+  [0.8, 12, 36, 6, 9.5, 14, 0.53, 10, 13, 545], [1, 8.7, 18, 7.5, 8.8, 37, 4, 6.3, 9.3, 553], [1, 12.5, 32, 7.5, 9.5, 27, 1.2, 10, 13.3, 557],
+  [1, 18.5, 65, 7.5, 12, 18, 0.34, 16, 20, 561], [1.25, 9.2, 17, 9.4, 10.5, 58, 8.88, 6.3, 10, 569], [1.25, 13, 27, 9.4, 11.5, 43, 2.75, 10, 14, 573],
+  [1.6, 13.6, 26, 12, 14.5, 79, 6.93, 10, 14.3, 585],
+] as const;
+const spring = ([wire, across, long, , least, force, rate, rod, hole, item]: (typeof SPRINGS)[number]): LibraryPart => ({
+  label: `Compression spring ${across} x ${long} mm, wire ${wire} mm (Federnfabrik Schmid ${item})`, group: 'Hardware', words: 'pressure push coil helical return steel Baumann DIN 2098 button latch', sits: 'flat',
+  solids: [{ from: 0, to: long, round: across }], cuts: [{ from: -1, to: long + 1, round: Number((across - 2 * wire).toFixed(2)), at: [0, 0] }],
+  note: `drawn relaxed, as a tube, not as a coil; press it to ${least} at the shortest, where it pushes with ${force} N; it takes ${rate} N for each mm; a rod in it is at most ${rod} wide and a hole round it at least ${hole}; where the design holds it pressed, draw a tube of that length in its place, or it overlaps what presses it`,
+  source: 'https://federnfabrikschmid.com/assets/images/products/Federnfabrik-Schmid_Normfedern_Katalog.pdf',
 });
 
 /** Pololu's nylon spacers: the length of each and its number in their shop. */
@@ -68,12 +97,26 @@ export const HARDWARE: PartTable = {
   'standoff-m3x20': standoff(20, '970200321'),
   'standoff-m3x25': standoff(25, '970250321', 7),
   'standoff-m3x30': standoff(30, '970300321', 7),
+  'standoff-m3x35': standoff(35, '970350321', 7),
+  'standoff-m3x40': standoff(40, '970400321', 7),
+  ...Object.fromEntries(([[5], [6], [8], [10], [12], [15], [20, 10], [25, 10]] as const).map(([long, deep]) => [`standoff-m2.5x${long}`, standoff(long, `970${String(long).padStart(2, '0')}0154`, deep, 'M2.5')])),
+  ...Object.fromEntries(([[5, '970050244'], [10, '970100244'], [15, '970150244']] as const).map(([long, item]) => [`standoff-m2x${long}`, standoff(long, item, undefined, 'M2')])),
+  'standoff-m4x10': standoff(10, '970100471', undefined, 'M4'),
+  'standoff-m4x20': standoff(20, '970200471', undefined, 'M4'),
   'standoff-m3x10-stud': {
     label: 'Standoff M3, 10 mm, with a stud of 6 mm (Würth 971100321)', group: 'Hardware', words: 'spacer stand-off hex pillar male female steel pcb board mount distance bolt', sits: 'flat',
     solids: [{ from: 0, to: 10, box: [6.351, 5.5], hex: true }, { from: 9.9, to: 16, round: 3 }],
     cuts: [{ from: -1, to: 6, round: 3, at: [0, 0] }], screws: { size: 'M3', at: [[0, 0]], into: 'part' },
     note: 'it stands on a face and a screw from below holds it; the board lies on it, 10 up, and a nut or the next standoff goes on its stud', source: `${WE}971100321.pdf`,
   },
+  'standoff-m3x15-stud': studded(15, '971150321', 7.5),
+  'standoff-m3x20-stud': studded(20, '971200321', 8),
+  'standoff-m3x25-stud': studded(25, '971250321', 10),
+  'standoff-m3x30-stud': studded(30, '971300321', 7),
+  'standoff-m2.5x6-stud': studded(6, '971060154', 3, 'M2.5'),
+  'standoff-m2.5x10-stud': studded(10, '971100154', 6, 'M2.5'),
+  'standoff-m2.5x15-stud': studded(15, '971150154', 6, 'M2.5'),
+  ...Object.fromEntries(SPRINGS.map((s) => [`spring-${s[1]}x${s[2]}`, spring(s)])),
   ...Object.fromEntries(spacers),
   'magnet-5x2': magnet(5, 2),
   'magnet-6x3': magnet(6, 3),

@@ -26,14 +26,19 @@ The library holds things people buy and design round (ADR-032). This page is its
 | 10 | Metal hinges from 30 to 60 mm, aluminium profile 20 x 40 | 4 hinges, 5 profiles |
 | 11 | More for the synth, the console and lamps: 9 mm potentiometers, knobs with a skirt, thin keypads, the low Choc key switch, two 8 cm speakers, holders E14 of ready cord sets and their ring | 16 controls, 2 speakers, 3 for lamps |
 | 12 | Key switches whose stems take a real key cap: the cross of MX with a cover that gets narrower, the two slits of Choc; and a bought key cap | 1 key cap, 2 corrected |
+| 13 | Propellers of 3, 5, 6, 7 and 10 inch as a hub and the room that the blades sweep; ball bearings with a flange; compression springs; aluminium profile 30 x 30; standoffs of 35 and 40 mm, with a stud up to 30 mm, and for M2, M2.5 and M4 | 6 propellers, 13 bearings (in their own table), 16 springs, 5 profiles, 22 standoffs |
 
 The words that a person gives their own part count as much as its name (batch 10): without that, bulbs in the library came before a person's own lamp holder. Run the tests of `apps/web/src/library` and `apps/web/src/modelling` with each batch as well: they search the same library.
 
 A part that another part is pushed on (a stem, a shaft, a plug) is drawn with the shape that the other one needs, and a test puts the two together: a round post in place of the cross of a key switch gave warnings for right key caps (batch 12).
 
+A bearing with a flange lies as a screw does (batch 13): `at` is on the face that the flange rests on and `facing:` points out of the hole. A plain bearing starts at `at` and goes the way it faces.
+
+After batch 13 parts are added when a project needs them. The list under Next is kept for that, not as work to do.
+
 ## How many there are
 
-After batch 12: 406 parts. Controls 58, motion 56, sensors 45, hardware 44, power 42, boards 37, lights 26, motor drivers 23, add-on boards 19, sound 18, screens 15, cooling 14, connectors 9. Motors, ball bearings, screws, nuts, washers and inserts are counted apart: they have tables of their own.
+After batch 13: 455 parts. Hardware 87, motion 62, controls 58, sensors 45, power 42, boards 37, lights 26, motor drivers 23, add-on boards 19, sound 18, screens 15, cooling 14, connectors 9. Motors, ball bearings, screws, nuts, washers and inserts are counted apart: they have tables of their own.
 
 ## Next, in order
 
@@ -45,7 +50,7 @@ After batch 12: 406 parts. Controls 58, motion 56, sensors 45, hardware 44, powe
 6. (cells and USB-C sockets done) The C cell, holders for coin cells (one to solder: RS 185-4664 has a drawing), ready mains adapters.
 7. (begun) Larger heat sinks.
 8. (begun) More keypads and knobs.
-9. (begun) Springs, plastic hinges, flanged bearing blocks, profile 30 x 30, propellers, longer standoffs and M2.5 ones.
+9. (springs, profile 30 x 30, propellers and standoffs done) Plastic hinges, flanged bearing blocks.
 10. (done) Bulbs and brushless motors. Smaller motors, 1103 to 2207, when a drawing is found.
 
 ## Left out, and why
@@ -56,7 +61,10 @@ After batch 12: 406 parts. Controls 58, motion 56, sensors 45, hardware 44, powe
 | 685 bearing | its width differs between the open and the shielded one |
 | Small brushless motors, 1103 to 2207 | shops disagree, and no drawing of a maker was found yet; 2212 to 3115 are in |
 | Other Waveshare screens (1.28, 1.69, 2.4 and 7 inch, e-paper) | their pages did not load, or the drawing is in an archive, which needs the user's yes |
-| Propellers | shops give different thicknesses for the same hub |
+| Propellers of 3 inch for small motors, held by two screws (HQProp T3x2.9x3 and the like) | the page does not say how far apart the two screws are |
+| Propellers with 3 blades of 10 inch (HQProp MacroQuad 10x4.5x3, 10x5x3), and Gemfan ones | their sizes are only in a picture, or the site could not be read |
+| Standoffs M3 of 45 mm and longer | no data sheet of Würth at the numbers tried |
+| Bearing F684 | no page of NSK for it |
 | Small screens of no known make (GY-, KY- and the like) | makers differ and none publishes a drawing; the Adafruit ones are in instead |
 | OLED 1.12 inch, 1.5 inch and the 0.96 inch colour one | no drawing that shows both the holes and the picture |
 | Microswitch with a roller (Pololu 1404) | the drawing does not say how high its roller stands |
