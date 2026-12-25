@@ -12,6 +12,7 @@ const ENDPOINT = { baseUrl: 'http://127.0.0.1:8181', apiKey: 'local-run-key-0123
 const models: LlamaModelInfo[] = [
   { id: 'gemma-4-e4b', displayName: 'Gemma', capabilities: { tools: true, parallelToolCalls: false, imageInput: true, reasoningBlocks: false, structuredOutput: 'grammar' } },
   { id: 'text-only', displayName: 'Text', capabilities: { tools: true, parallelToolCalls: false, imageInput: false, reasoningBlocks: false, structuredOutput: 'grammar' } },
+  { id: 'thinker', displayName: 'Thinker', thinkingTokens: 4096, capabilities: { tools: true, parallelToolCalls: false, imageInput: false, reasoningBlocks: true, structuredOutput: 'grammar' } },
 ];
 const user = (text: string): LLMRequest['messages'][number] => ({ role: 'user', content: [{ type: 'text', text }] });
 
@@ -44,6 +45,16 @@ describe('llama.cpp: streams', () => {
     expect(calls[0]?.url).toBe('http://127.0.0.1:8181/v1/chat/completions');
     expect(calls[0]?.headers.authorization).toBe(`Bearer ${ENDPOINT.apiKey}`);
     expect(calls[0]?.rawBody).not.toContain(ENDPOINT.apiKey);
+  });
+
+  it('lets a model with a thinking limit think, with room for it on top of the reply', async () => {
+    const ask = async (model: string): Promise<Record<string, unknown>> => {
+      const { p, calls } = provider([() => sseResponse(fixture('llamacpp/text.sse'))]);
+      await collect(model, p.stream({ model, messages: [user('width?')], maxOutputTokens: 4096, thinking: 'off' }));
+      return JSON.parse(calls[0]!.rawBody as string) as Record<string, unknown>;
+    };
+    expect(await ask('thinker')).toMatchObject({ max_tokens: 8192, chat_template_kwargs: { enable_thinking: true } });
+    expect(await ask('gemma-4-e4b')).toMatchObject({ max_tokens: 4096, chat_template_kwargs: { enable_thinking: false } });
   });
 
   it('assembles tool calls by index; accepts an object-valued arguments variant', async () => {
@@ -112,7 +123,7 @@ describe('llama.cpp: failures and gates', () => {
   it('lists the configured local models with their capabilities', async () => {
     const { p } = provider([]);
     const list = await p.getModels();
-    expect(list.map((m) => m.id)).toEqual(['gemma-4-e4b', 'text-only']);
+    expect(list.map((m) => m.id)).toEqual(['gemma-4-e4b', 'text-only', 'thinker']);
     expect(list[0]?.capabilities).toMatchObject({ imageInput: true, structuredOutput: 'grammar', contextWindowTokens: 16384 });
   });
 });

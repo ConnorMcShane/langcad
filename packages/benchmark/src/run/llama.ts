@@ -60,7 +60,8 @@ export class LlamaRunner implements ModelRunner {
   private readonly provider: LLMProvider;
 
   private get longest(): number {
-    return this.o.thinking ? 2 * OUTPUT_TOKENS : OUTPUT_TOKENS;
+    // A model with its own limit for thoughts gets the room for them from the adapter.
+    return this.o.thinking && this.model.thinkingTokens === undefined ? 2 * OUTPUT_TOKENS : OUTPUT_TOKENS;
   }
 
   constructor(private readonly o: LlamaOptions) {
@@ -111,7 +112,7 @@ export class LlamaRunner implements ModelRunner {
       model: this.model.model,
       context: `${this.model.contextSize ?? this.llama.contextSize} tokens`,
       'longest reply': `${this.longest} tokens`,
-      thinking: this.o.thinking ? 'on' : 'off',
+      thinking: this.model.thinkingTokens !== undefined ? `on, at most ${this.model.thinkingTokens} tokens a reply` : this.o.thinking ? 'on' : 'off',
       temperature: `${this.o.temperature ?? 0}, and higher after a repeated mistake`,
       tools: 'the five CAD tools',
     };

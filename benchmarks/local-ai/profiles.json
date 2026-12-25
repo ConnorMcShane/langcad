@@ -349,6 +349,9 @@
       "dir": "~/models/qwen4-35B-A3B-Q4_K_XL",
       "model": "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
       "mmproj": "mmproj-F16.gguf"
+    },
+    "app-4bit": {
+      "base": "qwen4-35b-4bit"
     }
   }
 }

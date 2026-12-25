@@ -84,6 +84,8 @@ function isFile(p: string): boolean {
   }
 }
 
+const ENOUGH_THINKING = '\nThat is enough thinking. I will now act on it with a tool call.\n';
+
 // The arguments the brief requires, plus the loopback bind and a per-run key (sent by env, not argv).
 export function serverArgs(config: AiConfig['llama'], model: LlamaModelConfig): string[] {
   const p = modelPaths(model);
@@ -101,6 +103,8 @@ export function serverArgs(config: AiConfig['llama'], model: LlamaModelConfig): 
     BIND_HOST,
     '--port',
     String(config.port),
+    // Without a limit a model can spend its whole reply on thoughts, and then nothing is built.
+    ...(model.thinkingTokens !== undefined ? ['--reasoning-budget', String(model.thinkingTokens), '--reasoning-budget-message', ENOUGH_THINKING] : []),
     ...(model.args ?? []),
   );
   return args;
@@ -244,7 +248,7 @@ export class LlamaManager {
     this.key = randomBytes(32).toString('hex');
     this.stderrTail = [];
     const args = serverArgs(this.opts.config, model);
-    const env = { ...scrubbedEnv(this.env), LLAMA_API_KEY: this.key };
+    const env = { ...scrubbedEnv(this.env), ...model.env, LLAMA_API_KEY: this.key };
     let child: ChildProcess;
     try {
       child = this.spawnFn(binaryOf(this.opts.config, model), args, { stdio: ['ignore', 'pipe', 'pipe'], env, windowsHide: true });

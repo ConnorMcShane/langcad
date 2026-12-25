@@ -20,6 +20,10 @@ export interface LlamaModelConfig {
   contextSize?: number;
   /** More start arguments for llama-server, for this model only. A path may begin with "~/". */
   args?: string[];
+  /** More environment for llama-server, for this model only: settings of llama.cpp that have no start argument. Names begin with LLAMA_. */
+  env?: Record<string, string>;
+  /** The model thinks before every reply, for at most so many tokens. They come on top of the length of the reply that the app asks for. */
+  thinkingTokens?: number;
   capabilities: {
     tools: boolean;
     parallelToolCalls: boolean;
@@ -154,6 +158,16 @@ function parseLlamaModel(v: unknown, path: string): LlamaModelConfig {
     // The address, the port and the key are never a matter of the model.
     const fixed = out.args.find((a) => /^--(host|port|api-key.*|path|tools)(=|$)/.test(a));
     if (fixed) throw new ConfigError(`${path}.args may not set ${fixed}`);
+  }
+  if (m.env !== undefined) {
+    out.env = Object.fromEntries(Object.entries(obj(m.env, `${path}.env`)).map(([k, x]) => [k, str(x, `${path}.env.${k}`)]));
+    // Every LLAMA_ARG_ is a start argument too, and those are checked above.
+    const wrong = Object.keys(out.env).find((k) => !/^LLAMA_[A-Z0-9_]+$/.test(k) || /^LLAMA_(ARG_|API_KEY)/.test(k));
+    if (wrong) throw new ConfigError(`${path}.env may not set ${wrong}`);
+  }
+  if (m.thinkingTokens !== undefined) {
+    out.thinkingTokens = int(m.thinkingTokens, `${path}.thinkingTokens`, 256, 32768);
+    if (!out.capabilities.reasoningBlocks) throw new ConfigError(`${path}: thinkingTokens needs a model with reasoningBlocks`);
   }
   if (out.capabilities.imageInput && out.mmproj === undefined) {
     throw new ConfigError(`${path}: imageInput needs an mmproj file`);

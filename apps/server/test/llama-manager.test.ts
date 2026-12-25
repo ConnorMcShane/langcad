@@ -426,6 +426,14 @@ describe('llama manager: flags and preflight', () => {
     expect(preflight(env.config, first)).toBeUndefined();
   });
 
+  it('limits the thoughts of a model that thinks, and only of that one', async () => {
+    const env = await setup();
+    const model = env.config.models[0] as (typeof env.config.models)[number];
+    const args = serverArgs(env.config, { ...model, thinkingTokens: 4096 });
+    expect(args[args.indexOf('--reasoning-budget') + 1]).toBe('4096');
+    expect(serverArgs(env.config, model)).not.toContain('--reasoning-budget');
+  });
+
   it('builds the argument list from config, bound to loopback', async () => {
     const env = await setup();
     const args = serverArgs(env.config, env.config.models[0] as (typeof env.config.models)[number]);

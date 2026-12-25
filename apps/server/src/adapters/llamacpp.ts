@@ -275,6 +275,8 @@ export interface LlamaModelInfo {
   displayName: string;
   /** Its own context length, when it differs from the others. */
   contextSize?: number;
+  /** It always thinks, for at most so many tokens (config.ts). */
+  thinkingTokens?: number;
   capabilities: { tools: boolean; parallelToolCalls: boolean; imageInput: boolean; reasoningBlocks: boolean; structuredOutput: 'grammar' | 'none' };
 }
 
@@ -311,6 +313,12 @@ export async function readRejectsNone(fetchFn: typeof fetch, ep: LlamaEndpoint):
   } catch {
     return false;
   }
+}
+
+/** What a model that thinks is asked: with thinking on, and room for the thoughts on top of the reply. */
+function withThinking(req: LLMRequest, m: LlamaModelInfo | undefined): LLMRequest {
+  if (m?.thinkingTokens === undefined) return req;
+  return { ...req, thinking: 'on', ...(req.maxOutputTokens !== undefined ? { maxOutputTokens: req.maxOutputTokens + m.thinkingTokens } : {}) };
 }
 
 export function createLlamaProvider(deps: LlamaDeps): LLMProvider {
@@ -371,7 +379,7 @@ export function createLlamaProvider(deps: LlamaDeps): LLMProvider {
       res = await deps.fetch(`${ep.baseUrl}/v1/chat/completions`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'text/event-stream', authorization: `Bearer ${ep.apiKey}` },
-        body: jsonBody(toChatBody(req, { rejectsReasoningEffortNone: omit })),
+        body: jsonBody(toChatBody(withThinking(req, find(req.model)), { rejectsReasoningEffortNone: omit })),
         ...(req.signal ? { signal: req.signal } : {}),
       });
     } catch {
