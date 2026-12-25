@@ -6,7 +6,7 @@ import { COMMON_ARGS, OP_BY_NAME, closest, editDistance, type ArgSpec, type OpSp
 import type { Joint } from './joints';
 import { SketchBuilder, fmt } from './sketch';
 import { type Diag, type Fix, type SourceSpan, type Statement, type Value, quoteName } from './syntax';
-import { type Len, type SheetMark, type Expected, type Drawn, CompileFailure, type Bound, unitHint } from './compile-types';
+import { type Len, type SheetMark, type Expected, type Drawn, type MotorShaft, CompileFailure, type Bound, unitHint } from './compile-types';
 
 const CONSTRAINT_ARGS: readonly ArgSpec[] = [
   { name: 'reference', type: 'true', doc: 'measured only, not enforced' },
@@ -22,6 +22,8 @@ export abstract class Values {
   readonly params = new Map<string, Statement>();
   protected readonly parameters: Parameter[] = [];
   protected readonly bodies = new Map<Id, Id>();
+  /** Where the shaft of each motor is, as the motor was written. */
+  protected readonly shafts = new Map<Id, MotorShaft>();
   protected readonly sketches = new Map<Id, SketchBuilder['data']>();
   /** Names for a face, an edge or a list of them, so that a program can say `lid = plate.top` once and use it often. */
   protected readonly selections = new Map<string, Value>();

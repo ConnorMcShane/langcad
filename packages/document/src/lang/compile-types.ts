@@ -81,6 +81,12 @@ export interface StepBase {
   readonly comment?: string;
 }
 
+/** Where the shaft of a motor leaves its face, and the way it points. Without a place: more motors than one. */
+export interface MotorShaft {
+  readonly facing: 'X' | '-X' | 'Y' | '-Y' | 'Z' | '-Z';
+  readonly at?: readonly [number, number, number];
+}
+
 export class CompileFailure extends Error {
   constructor(readonly diag: Diag | null) {
     super(diag?.message ?? 'depends on a step with an error');

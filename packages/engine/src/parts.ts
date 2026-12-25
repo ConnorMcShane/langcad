@@ -76,11 +76,12 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
     const h = f.part === 'screw' ? isoMetricHole(f.size) : undefined;
     const s = f.part === 'insert' ? THREADED_INSERTS[f.size] : undefined;
     const bite = h ? (h.nominal - h.tapDrill) / 2 : s ? (s.outside - s.hole) / 2 : undefined;
+    const long = f.part === 'screw' && f.length ? value(f.length.expr) : undefined;
     const taken = takenBy(doc, f.id, value);
     const places = f.places.map((p) => p.map((x) => value(x.expr)) as unknown as V3).filter((p) => p.every((x) => x !== undefined)).map(taken.at);
     const dir = taken.dir(dirOf(f.facing));
     const slanted = dir.every((x) => Math.abs(x) < 1 - 1e-6);
-    return [[f.id, { facing: nearestWay(dir), ...(slanted ? { dir } : {}), places, last: LAST[f.part], ...(bite === undefined ? {} : { bite }), ...(s ? { melts: { long: s.length, across: s.outside } } : {}) }] as const];
+    return [[f.id, { facing: nearestWay(dir), ...(slanted ? { dir } : {}), places, last: LAST[f.part], ...(long === undefined ? {} : { long }), ...(bite === undefined ? {} : { bite }), ...(s ? { melts: { long: s.length, across: s.outside } } : {}) }] as const];
   })]);
   // A belt goes on last: it is not what the wheels are put on.
   for (const b of beltsOf(doc).keys()) out.set(b, { ...out.get(b), last: 0.5 });

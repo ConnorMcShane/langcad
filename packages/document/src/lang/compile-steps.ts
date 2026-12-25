@@ -9,7 +9,7 @@ import { OP_BY_NAME } from './catalog';
 import type { Joint, JointAxis } from './joints';
 import { SketchBuilder, fmt, type GearShape } from './sketch';
 import { type SourceSpan, type Statement, type Value } from './syntax';
-import { type Drawn, type StepBase, CompileFailure, type Bound } from './compile-types';
+import { type Drawn, type MotorShaft, type StepBase, CompileFailure, type Bound } from './compile-types';
 import { Places } from './compile-faces';
 
 const REPEAT_IN_SKETCH = 'A pattern repeats steps that changed a body. To repeat a shape or a point, draw it repeated in the sketch: spots = ring(point(), center: (0, 0), diameter: 40 mm, count: 6), or grid(circle(diameter: 4 mm), center: (0, 0), count: (2, 2), spacing: (30 mm, 20 mm)).';
@@ -78,20 +78,31 @@ export abstract class Steps extends Places {
     const holder = b.get('on');
     const on = holder ? this.body(holder) : undefined;
     const body = free(b.need('body'), on === undefined ? [] : [on]);
-    const line = b.need(op === 'hinge' ? 'axis' : 'along');
+    const line = op === 'hinge' ? b.get('axis') : b.need('along');
+    const shaft = line ? undefined : this.shaftAxis(on, b);
     // -Y is the axis Y the other way round.
-    const against = ['-X', '-Y', '-Z'].find((x) => x === this.source.slice(line.span.start, line.span.end).replace(/\s/g, ''));
-    const ref: AxisRef = against ? { kind: 'originAxis', axis: against[1] as 'X' } : this.axis(line);
+    const against = ['-X', '-Y', '-Z'].find((x) => x === (line ? this.source.slice(line.span.start, line.span.end).replace(/\s/g, '') : shaft!.facing));
+    const ref: AxisRef = against ? { kind: 'originAxis', axis: against[1] as 'X' } : line ? this.axis(line) : { kind: 'originAxis', axis: shaft!.facing as 'X' };
     const at = op === 'hinge' ? b.get('at') : undefined;
     if (at && ref.kind !== 'originAxis') this.fail('BAD_AXIS', 'at: goes with axis: X, Y or Z', at.span, 'A face, an edge or a line has its own place: leave out at:.');
     if (at && (at.t !== 'tuple' || at.items.length !== 3)) this.fail('EXPECTED_POINT', 'at is a place on the axis: (x, y, z)', at.span);
-    const place = at?.t === 'tuple' ? (at.items.map((x) => this.quantity(x, LENGTH, 'length').num) as [number, number, number]) : undefined;
+    const place = at?.t === 'tuple' ? (at.items.map((x) => this.quantity(x, LENGTH, 'length').num) as [number, number, number]) : shaft?.at;
     const named = ref.kind === 'edge' ? ref.edge.featureId : ref.kind === 'cylinder' ? ref.face.featureId : undefined;
     const size = (x: Value | undefined, otherwise: number): number => (!x ? otherwise : op === 'hinge' ? this.angle(x).num : this.length(x).num);
     const [from, to] = [size(b.get('from'), 0), size(b.get('to'), 2 * Math.PI)];
-    if (from >= to) this.fail('BAD_SIZE', `from must be less than to`, (b.get('from') ?? b.get('to') ?? line).span, op === 'hinge' ? 'To turn the other way, write from: -110 deg, to: 0 deg.' : 'To slide the other way, write from: -80 mm, to: 0 mm.');
+    if (from >= to) this.fail('BAD_SIZE', `from must be less than to`, (b.get('from') ?? b.get('to') ?? line ?? b).span, op === 'hinge' ? 'To turn the other way, write from: -110 deg, to: 0 deg.' : 'To slide the other way, write from: -80 mm, to: 0 mm.');
     const owner = named === undefined ? undefined : this.bodies.get(named);
     return { ...base, kind: op === 'hinge' ? 'hinge' : 'slider', body, ...(on !== undefined ? { on } : {}), axis: { kind: 'ref', ref, ...(owner !== undefined ? { body: owner } : {}), ...(place ? { at: place } : {}), ...(against ? { against: true as const } : {}) }, from, to };
+  }
+
+  /** The shaft that a hinge without an axis turns about: that of the motor it is on. */
+  private shaftAxis(on: Id | undefined, b: Bound): MotorShaft {
+    const shaft = on === undefined ? undefined : this.shafts.get(on);
+    const example = 'Such as hinge(lid, on: base, axis: X, at: (0, 30, 20)). Only on a motor may axis: be left out.';
+    if (!shaft) this.fail('MISSING_SETTING', 'hinge needs axis: what it turns about', b.span, example);
+    const moved = this.features.find((x) => ['move', 'rotate', 'place'].includes(x.kind) && this.bodies.get(x.id) === on);
+    if (b.get('at') || moved || !shaft.at) this.fail('MISSING_SETTING', b.get('at') ? 'at: goes with axis: X, Y or Z' : moved ? `'${on}' was moved by '${moved.id}', so hinge needs axis:` : `'${on}' is more than one motor, so hinge needs axis: and at:`, b.span, b.get('at') ? 'Leave out at: too, and it turns about the shaft of the motor.' : example);
+    return shaft;
   }
 
   /** The one gear, or the one rack, in the sketch that a body was made from. */
@@ -232,6 +243,10 @@ export abstract class Steps extends Places {
         const way = f ? this.words(f.span).replace(/[\s+]/g, '') : 'Z';
         const facing = FACINGS.find((x) => x === way) ?? this.fail('BAD_DIRECTION', 'expected a direction: X, -X, Y, -Y, Z or -Z', f!.span);
         const turn = b.get('turn');
+        if (op === 'motor') {
+          const one = at.t === 'list' ? (at.items.length === 1 ? at.items[0] : undefined) : at;
+          this.shafts.set(base.id, { facing, ...(one?.t === 'tuple' ? { at: one.items.map((x) => this.quantity(x, LENGTH, 'length').num) as [number, number, number] } : {}) });
+        }
         return {
           ...base,
           kind: 'standardPart',

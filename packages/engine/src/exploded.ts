@@ -17,6 +17,8 @@ export interface PartHint {
   readonly still?: true;
   /** How deep the thread of a screw may cut into the parts it holds (mm). */
   readonly bite?: number;
+  /** How long a screw is, without its head (mm). */
+  readonly long?: number;
   /** An insert that is melted into the part round it: how long and how wide it is (mm). It goes in before anything goes on that part. */
   readonly melts?: { readonly long: number; readonly across: number };
   /** The gears it runs with. Slanted teeth go into each other when a part turns on its way in. */

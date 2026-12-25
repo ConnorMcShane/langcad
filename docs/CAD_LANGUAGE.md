@@ -619,7 +619,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
 **hinge** The body turns about an axis. It is drawn in its place at 0 deg. The build turns it all the way and says what it runs into.
   - body (no name needed) body, required. the part that turns
   - on: body. the part that holds it; without it, it is held by the ground
-  - axis: X | Y | Z | round face | edge | sketch.line, required. what it turns about. Positive angles go anticlockwise when the axis points at you
+  - axis: X | Y | Z | round face | edge | sketch.line. what it turns about; leave it out on a motor. Positive angles go anticlockwise when the axis points at you
   - at: (x, y, z). a place on the axis, with axis X, Y or Z
   - from: angle. how far it goes back (default 0 deg)
   - to: angle. how far it opens (default 360 deg: all the way round)
