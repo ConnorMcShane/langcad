@@ -36,6 +36,9 @@ describe('a bought part in a hole', () => {
     expect(at(draft({ part: 'nut' }), hole(3.4))).toEqual(['-Z', '0 mm 5 mm 0 mm']);
     expect(at(draft({ part: 'bearing', size: '608' }), hole(22, 1))).toEqual(['Z', '0 mm 5 mm 1 mm']);
     expect(at(draft({ part: 'bearing', size: '608', otherEnd: true }), hole(22, 1))).toEqual(['-Z', '0 mm 5 mm 8 mm']);
+    // One with a flange rests on the face beside its hole.
+    expect(at(draft({ part: 'bearing', size: 'F608' }), hole(22, 1))).toEqual(['Z', '0 mm 5 mm 8 mm']);
+    expect(at(draft({ part: 'bearing', size: 'F608', otherEnd: true }), hole(22, 1))).toEqual(['-Z', '0 mm 5 mm 1 mm']);
   });
   it('lets a countersunk head stand as high as its slope makes it', () => {
     // M3: 6.72 across, on a hole of 3.4: (6.72 - 3.4) / 2 above the end of the hole.

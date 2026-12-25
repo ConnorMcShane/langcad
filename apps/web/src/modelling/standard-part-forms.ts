@@ -187,9 +187,10 @@ export function fitNote(d: StandardPartDraft, seat: Seat): string | null {
 }
 
 function placed(d: StandardPartDraft, seats: readonly Seat[]): Spot {
-  // An insert is flush with the upper end. A screw and a washer sit on the upper end, a nut under the lower one. A bearing lies inside, from the lower end up.
+  // An insert is flush with the upper end. A screw and a washer sit on the upper end, a nut under the lower one. A bearing lies inside, from the lower end up;
+  // one with a flange sits on the upper end, as a screw does.
   const up = (d.part !== 'nut') !== d.otherEnd;
-  const atHigh = d.part === 'bearing' ? !up : up;
+  const atHigh = d.part === 'bearing' && !BALL_BEARINGS[d.size]?.flange ? !up : up;
   const mm = (x: number): { expr: string } => ({ expr: `${Number(x.toFixed(4)) + 0} mm` });
   return {
     places: seats.map((s) => {

@@ -25,7 +25,10 @@ describe('the sizes of standard parts', () => {
     expect(codes(b)).toEqual([]);
     some.forEach((k, i) => {
       const s = BALL_BEARINGS[k]!;
-      expect(box(b, `b${i}`)).toEqual([[i * 100 - s.outside / 2, -s.outside / 2, 0], [i * 100 + s.outside / 2, s.outside / 2, s.width]]);
+      // The flange rests on the face at 0, and the rest is in the hole.
+      const half = (s.flange?.across ?? s.outside) / 2;
+      const up = s.flange?.high ?? s.width;
+      expect(box(b, `b${i}`)).toEqual([[i * 100 - half, -half, up - s.width], [i * 100 + half, half, up]].map((p) => p.map(two)));
     });
   });
 

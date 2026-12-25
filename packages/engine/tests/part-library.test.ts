@@ -47,6 +47,22 @@ slit2 = extrude(s5, distance: 3.8 mm, cut: cap)
     expect(codes(b)).not.toContain('PARTS_OVERLAP');
   }, 60_000);
 
+  it('a propeller goes on the shaft of its motor, and a bearing with a flange in its hole', async () => {
+    const b = await buildProgram(engine, `model("A")
+drive = motor("BL-2810", at: (0, 0, 0))
+prop = part("propeller-7x3.5x3", at: (0, 0, 22.55))
+lock = nut("M5", at: (0, 0, 29.55))
+s = sketch(on: XY) { r = rect(center: (200, 0), size: (40, 40)) }
+plate = extrude(s, distance: 6 mm)
+s2 = sketch(on: XY) { c = circle(center: (200, 0), diameter: 22 mm) }
+seat = extrude(s2, distance: 6 mm, cut: plate)
+turning = bearing("F608", at: (200, 0, 6))
+`);
+    expect(b.report.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    expect(codes(b)).not.toContain('PARTS_OVERLAP');
+    expect(b.report.bodies).toHaveLength(5);
+  }, 60_000);
+
   it('a Raspberry Pi lies on the posts of each screen, hole on hole, where the screen says', async () => {
     for (const id of ['touch-display-5', 'touch-display-7'] as const) {
       const at = /at \((.*?)\) from the place/.exec(PART_LIBRARY[id]!.note!)![1]!;
