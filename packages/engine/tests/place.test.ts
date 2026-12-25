@@ -116,3 +116,26 @@ it.each(['small-synth', 'hue-console'])('%s, an example, builds without a warnin
   const box = b.report.bodies.find((x) => x.id === 'case')!;
   for (const axis of [0, 1]) expect(box.max[axis]! - box.min[axis]!).toBeLessThanOrEqual(180);
 });
+
+it('copies of a bought part are the first one moved: many cost little more than two, and lie where each would alone', async () => {
+  const real = engine.kernel.run.bind(engine.kernel);
+  const ops: string[] = [];
+  const count = async (source: string) => {
+    ops.length = 0;
+    engine.kernel.run = (op, ...rest) => { ops.push(op.op); return real(op, ...rest); };
+    try {
+      return { report: (await buildProgram(engine, `model("C")\n${source}`)).report, made: ops.filter((o) => o === 'extrude' || o === 'revolve').length, joined: ops.filter((o) => o === 'boolean').length };
+    } finally {
+      engine.kernel.run = real;
+    }
+  };
+  const at = (n: number): string => Array.from({ length: n }, (_, i) => `(${i * 21}, ${i % 2 ? 7 : -3}, ${i * 2})`).join(', ');
+  const [one, six] = [await count('a = part("key-switch-mx", turn: 30 deg, facing: -Y, at: (105, 7, 10))'), await count(`b = part("key-switch-mx", turn: 30 deg, facing: -Y, at: [${at(6)}])`)];
+  expect(one.made).toBeGreaterThan(3);
+  expect(six.made).toBe(one.made);
+  expect(six.joined).toBe(one.joined + 5);
+  const [a, b] = [one.report.bodies[0]!, six.report.bodies[0]!];
+  expect(b.volume!).toBeCloseTo(a.volume! * 6, 3);
+  expect(b.solids).toBe(6);
+  near([b.max[0], b.max[1], b.max[2]], a.max);
+});

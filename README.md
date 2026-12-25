@@ -8,34 +8,104 @@ Draw a sketch, extrude it, add holes and fillets, and change any size later. Or 
 
 > **Status:** in active development. The app works, and the [plan](docs/PLAN.md) shows what is live and what comes next.
 
+## Contents
+
+[What it does](#what-it-does) · [The model is a program](#the-model-is-a-program) · [Working with an AI](#working-with-an-ai) · [Start](#start) · [Command line](#on-the-command-line) · [Benchmark](#how-well-do-ai-models-design-parts) · [Code](#how-the-code-is-laid-out) · [Limits](#what-it-cannot-do-yet)
+
 ## What it does
 
-- **Sketch and model:** constraints and dimensions, extrude, revolve, sweep, loft, shell, holes, real threads, patterns, fillets and more.
-- **Change anything later:** sizes have names and formulas, such as `width / 2`. The part rebuilds when one changes.
-- **Design with an AI:** use a model on your own computer, a cloud model with your own key, or Claude Code. The AI writes the program. A compiler and a geometry kernel check it, and send errors and measurements back until it is right.
-- **Build things that move:** parts placed by how they fit, hinges, slides, gears and racks, standard screws, nuts, bearings, brass inserts and motors. Drag a part to see it move. Each build checks that nothing collides and that it can be put together.
-- **Make it:** a drawing with sizes for each part, an exploded view, a parts list, and a guide with a picture for each step.
-- **Print it:** checks for thin walls and overhangs, and export to STL, 3MF, STEP, GLB and OBJ. STEP, STL, DXF and SVG can be imported.
-- **Private:** projects stay in your browser. Nothing is sent out, unless you choose a cloud model or Claude Code.
+**Model**
+
+- Sketches with constraints and dimensions, then extrude, revolve, sweep, loft, shell, holes, real threads, patterns, mirrors, fillets, chamfers and text.
+- Sizes have names and formulas, such as `width / 2`. Change one, and the part is built again.
+- Import STEP, STL, DXF and SVG. Export STL, 3MF, STEP, GLB and OBJ.
+
+**Assemble**
+
+- Parts are placed by how they fit, not by coordinates you work out yourself.
+- Hinges, slides, gears and racks move together. Drag a part, or use its slider.
+- Screws, nuts, washers, bearings, brass inserts and motors in standard sizes, and a library of more than 450 parts to buy: boards, screens, sensors, switches, speakers and fans, with the openings and screw holes they need.
+- Cables you can see, with the pins they join and their length.
+
+**Check**
+
+- Every build says what it measured. It warns when parts run into each other, also on the way through a movement, and when a part has no way into its place.
+- It looks for what goes wrong in 3D printing: thin walls, steep overhangs, holes too near an edge.
+
+**Make**
+
+- A drawing with sizes for each part, an exploded view, a list of what to print and what to buy, a wiring list, and a guide with a picture for each step.
+
+| | |
+|---|---|
+| ![A robot arm with rounded, hollow arms](docs/images/robot-arm.png) | ![A desk console with a touch screen, sliders and a dial](docs/images/console.png) |
+| A robot arm with four motors inside, and a slider for each joint. Claude Opus 5.6 wrote it from one request. | A console for smart lamps: Raspberry Pi 5, touch screen, sliders and a dial. |
+
+![The inside of the synth, with its boards and cables](docs/images/synth-inside.png)
+
+The inside of the synth above: every cable knows which pins it joins. These are designs. None of them has been printed or wired yet.
 
 ## The model is a program
 
 The language is called **LangCAD**. It is a package of its own, and this app is its first user.
 
 ```
-model("Round spacer")
-param outside = 20 mm
-param bore = 6 mm
+model("Cable clip")
+param cable = 6 mm        # the cable it holds
+param wall = 3 mm
+param screw = 4 mm
 
-ring = sketch(on: XY) {
-  outline = circle(center: (0, 0), diameter: outside)
-  hole = circle(center: (0, 0), diameter: bore)
+side = sketch(on: XZ) {
+  ring = circle(center: (0, 0), diameter: cable + 2 * wall)
+  foot = rect(corner: (0, -cable / 2 - wall), size: (cable / 2 + 21 mm, wall))
 }
-spacer = extrude(ring, distance: 12 mm)
-rim = chamfer(edges(spacer.top), distance: 1 mm)
+clip = extrude(side, distance: 12 mm)
+
+room = sketch(on: XZ) { way = circle(center: (0, 0), diameter: cable + sliding) }
+bore = extrude(room, through: true, cut: clip)
+
+mark = sketch(on: XY) { way = circle(center: (cable / 2 + 13 mm, -6 mm), diameter: screw + loose) }
+screw_hole = extrude(mark, through: true, cut: clip)
+look(clip, material: pla, color: orange)
 ```
 
-The text is the only source of a model. When you use a tool in the app, it changes the text. When you change the text, the part follows. See the [language guide](docs/CAD_LANGUAGE.md).
+Set `cable` to 10 mm, and the ring, the foot and the place of the screw all follow.
+
+The text is the only source of a model. When you use a tool in the app, it changes the text. When you change the text, the part follows. There is no second, hidden version. That has some useful effects:
+
+- **You can read what an AI made.** It is a list of steps with names, not a lump of triangles.
+- **A change is small.** "Make the wall thicker" is one number, and undo takes it back.
+- **It works with your other tools.** A model is a text file, so Git can compare two versions.
+- **It is not tied to one AI.** Any model that can write text can work on the same part, one after the other if you like.
+
+Mistakes get an answer that says where and what to do:
+
+```
+error UNKNOWN_SETTING at line 16, column 43: extrude has no setting 'both'
+      Its settings: profile, distance, through, to, extra, symmetric, back, flip, cut, join, intersect, suppressed, note.
+```
+
+The full [language guide](docs/CAD_LANGUAGE.md) is written from the compiler's own tables, so the two do not drift apart.
+
+## Working with an AI
+
+```mermaid
+flowchart LR
+  You -->|"a request, a drawing or a photo"| AI
+  AI -->|"writes or edits"| Program["LangCAD program"]
+  You -->|"tools or typing"| Program
+  Program --> Compiler --> Kernel["Geometry kernel"] --> Part
+  Kernel -->|"errors, sizes, collisions, pictures"| AI
+```
+
+The AI has no buttons for particular shapes. It writes the same text you do. After every build it gets the errors, the measurements and a picture, and goes on until the part is right. What it made is one step to undo.
+
+| Way | What you need |
+|---|---|
+| A cloud model, in the app | Your own key for Anthropic or OpenAI. It is kept in the keychain of your Mac, not in the project |
+| Claude Code | Your own Claude plan. You chat in Claude Code, and the parts appear in the app |
+| A model on your own computer | Enough memory, and patience: see [local models](docs/LOCAL_MODELS.md) |
+| Any other chat | **Copy AI guide** in the program pane gives you the language guide to paste. Paste the program that comes back into the app |
 
 ## Start
 
@@ -49,6 +119,12 @@ npm run dev        # the app, on http://localhost:5173
 npm run dev:ai     # in a second terminal, only for the AI assistant
 ```
 
+The examples are in `packages/engine/examples`. In the app, open one with **Program**, then **Open...**. `small-synth.cad` and `hue-console.cad` are the largest.
+
+**Private by default:** projects stay in your browser. Nothing is sent out, unless you choose a cloud model or Claude Code.
+
+### On the command line
+
 Build, measure and draw a part without the app, or write its assembly guide and its drawings:
 
 ```sh
@@ -59,7 +135,14 @@ npm run cad -- packages/engine/examples/enclosure.cad --export enclosure.3mf --m
 
 ## How well do AI models design parts?
 
-The project has its own benchmark: 21 design tasks from text, drawings, photos and existing parts. Fixed checks give every mark, never another AI. Run the app and open `/benchmarks/`, or read [how it works](docs/BENCHMARK.md).
+The project has its own benchmark. Fixed checks give every mark, never another AI.
+
+| Tasks | Claude Opus 5.6 | Claude Haiku 5.5 |
+|---|---|---|
+| 21 main tasks: from text, drawings, photos and existing parts | 100% | 97% |
+| 14 harder ones on trial: assemblies, everyday requests and machines | 96% | 91% |
+
+Each number is from one run, so a few percent can be chance. The language was improved with many of these tasks in view; some are held back to keep the result honest. Run the app and open `/benchmarks/`, or read [how it works](docs/BENCHMARK.md).
 
 ## How the code is laid out
 
@@ -82,6 +165,14 @@ Read [the architecture](docs/ARCHITECTURE.md) for how a change flows, and [the d
 npm run typecheck && npm test    # types and unit tests
 npm run test:e2e                 # browser tests
 ```
+
+## What it cannot do yet
+
+- It runs on your own computer only, and has been tried mostly on a Mac with Chrome.
+- Large designs take seconds: the synth, with 94 steps, opens in about 10 on an Apple M2.
+- No sheet metal, no strength calculation, and no free-form surfaces.
+- A cable stays where it is drawn when a joint moves.
+- The language still changes. Its [changelog](packages/language/CHANGELOG.md) says how.
 
 ## Licence
 

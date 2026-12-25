@@ -4,7 +4,8 @@ import { ANGLE, BALL_BEARINGS, type Cut, LENGTH, type Lump, METRIC_SETS, MOTORS,
 import type { ProfileCurve } from '../../contracts/kernel';
 import { sha256HexBytes } from '../../core/sha256';
 import { seatsOn } from '../seats';
-import { applyCreation, booleanStep, solidOf, type Solid } from '../solids';
+import { applyCreation, booleanStep, joinAll, solidOf, type Solid } from '../solids';
+import { matrix12, translation } from '../transforms';
 import { fail, positive, scalar, type EvalContext, type Outcome } from '../step-context';
 
 const NORMAL: Readonly<Record<StandardPartFeature['facing'], V3>> = { X: [1, 0, 0], '-X': [-1, 0, 0], Y: [0, 1, 0], '-Y': [0, -1, 0], Z: [0, 0, 1], '-Z': [0, 0, -1] };
@@ -139,11 +140,16 @@ export async function evalStandardPart(f: StandardPartFeature, ctx: EvalContext)
     return booleanStep(ctx, f.id, 'cut', body, await six('key', key, high / 2, high + 1));
   };
 
-  let all: Solid | undefined;
-  for (const place of seats?.places ?? f.places.map((p) => p.map((x) => scalar(x, LENGTH, ctx.values)) as unknown as V3)) {
-    const one = await make(place);
-    all = all ? await booleanStep(ctx, f.id, 'fuse', all, one) : one;
+  // Every copy stands the same way, so only the first is built. The others are that one, moved.
+  const places = seats?.places ?? f.places.map((p) => p.map((x) => scalar(x, LENGTH, ctx.values)) as unknown as V3);
+  const [first] = places;
+  if (!first) throw fail('NO_PLACE', `the ${f.part} has no place`);
+  const one = await make(first);
+  const copies: Solid[] = [one];
+  for (const place of places.slice(1)) {
+    const by = translation([place[0] - first[0], place[1] - first[1], place[2] - first[2]]);
+    copies.push(solidOf(f.id, await ctx.kernel({ op: 'transform', matrix: matrix12(by) }, [one.token]), [one.tracked]));
   }
-  if (!all) throw fail('NO_PLACE', `the ${f.part} has no place`);
+  const all = (await joinAll(ctx, f.id, copies))!;
   return { state: { state: 'ok' }, out: await applyCreation({ id: f.id, operation: 'newBody' }, all, ctx) };
 }

@@ -35,6 +35,17 @@ export async function booleanStep(ctx: EvalContext, featureId: Id, kind: Boolean
   return solidOf(featureId, r, [a.tracked, b.tracked]);
 }
 
+/** All of them as one body. Joined in pairs, and the pairs in pairs: a line of text has dozens of regions, and a chain would go through all of it for each. */
+export async function joinAll(ctx: EvalContext, featureId: Id, solids: readonly Solid[]): Promise<Solid | undefined> {
+  let left = solids;
+  while (left.length > 1) {
+    const next: Solid[] = [];
+    for (let i = 0; i < left.length; i += 2) next.push(i + 1 < left.length ? await booleanStep(ctx, featureId, 'fuse', left[i]!, left[i + 1]!) : left[i]!);
+    left = next;
+  }
+  return left[0];
+}
+
 const EMPTY_MESSAGE: Record<BooleanKind, string> = {
   fuse: 'The join left nothing.',
   cut: 'Subtracting the tool body leaves nothing: the body would be empty. Nothing changed.',
@@ -99,15 +110,9 @@ export async function sweepRegions(
   ctx: EvalContext,
   step: (region: ProfileRegion) => KernelOp,
 ): Promise<Solid> {
-  let solids: Solid[] = [];
+  const solids: Solid[] = [];
   for (const region of regions) solids.push(solidOf(featureId, await ctx.kernel(step(region), []), []));
-  // Joined in pairs, and the pairs in pairs: a line of text has dozens of regions, and a chain would go through all of it for each.
-  while (solids.length > 1) {
-    const next: Solid[] = [];
-    for (let i = 0; i < solids.length; i += 2) next.push(i + 1 < solids.length ? await booleanStep(ctx, featureId, 'fuse', solids[i]!, solids[i + 1]!) : solids[i]!);
-    solids = next;
-  }
-  const [all] = solids;
+  const all = await joinAll(ctx, featureId, solids);
   if (all === undefined) throw fail('NO_PROFILE', 'the profile has no regions');
   return all;
 }
