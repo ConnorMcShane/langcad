@@ -9,6 +9,7 @@
  * be acknowledged, since the worker should be idle; once acknowledged it has a generous limit to answer, since
  * a healthy WASM operation blocks the worker's event loop. Either limit expiring is a WORKER_CRASHED.
  */
+import { soon } from './soon.js';
 import { KernelError, type SerializedKernelError } from './errors.js';
 import type { GeometryKernel, KernelOp, KernelResult, OutSubshape, ShapeToken } from './contract.js';
 import type { FromWorker, SessionMethod, ToWorker, WorkerLike } from './protocol.js';
@@ -268,7 +269,11 @@ export class KernelClient implements GeometryKernel {
     if (!head || head.timer !== undefined) return;
     const limit = head.acked ? this.#operationTimeoutMs : this.#ackTimeoutMs;
     const stage = head.acked ? 'finish the operation' : 'start the request';
-    head.timer = setTimeout(() => this.#onSilent(head, stage, limit), limit);
+    // This thread may have been busy itself: messages that already wait here are read before the worker is called silent.
+    const timer = setTimeout(() => soon(() => {
+      if (head.timer === timer) this.#onSilent(head, stage, limit);
+    }), limit);
+    head.timer = timer;
   }
 
   #onSilent(pending: Pending, stage: string, limit: number): void {

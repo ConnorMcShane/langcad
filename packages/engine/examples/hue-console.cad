@@ -1,0 +1,246 @@
+model("Hue console")
+
+# case. It is drawn lying flat, with its panel up. The foot under it tilts it towards you on the desk.
+param width = 176 mm
+param depth = 144 mm
+param height = 45 mm
+param wall = 2.7 mm
+param panel = 3 mm
+param base_t = 3 mm
+param corner = 9 mm
+param tight_size = 0.1 mm
+param panel_under = height - panel
+param tilt = 18 deg
+
+# screen and controls
+param screen_y = 20 mm
+param clamp_z = panel_under - 10.4 mm
+param fader_y = -47 mm
+param fader_x = -59 mm
+param fader_pitch = 47 mm
+param dial_x = 68 mm
+
+# Raspberry Pi: it stands on the bottom, turned round, so that its power socket looks to the back and its USB sockets have room
+param pi_x = 18.79 mm
+param pi_y = 12 mm
+param pi_z = base_t + 5 mm
+
+# microphone, converter for the sliders, and room for the Zigbee stick
+param mic_x = 10 mm
+param mic_y = -34 mm
+param adc_x = 38 mm
+param adc_y = -45 mm
+param adc_z = base_t + 5 mm
+param stick_y = fader_y
+param stick_length = 87 mm    # a SONOFF ZBDongle-P. Measure yours: shops give 75 to 87
+param stick_width = 25.5 mm
+param aerial_hole = 10 mm
+
+# wires
+param high_z = 26 mm
+param pins_z = pi_z + 10.1 mm
+param header_y = pi_y - 24.5 mm
+
+# case screws
+param screw_x = width / 2 - 7 mm
+param screw_y = depth / 2 - 7 mm
+
+# ---- top case ----
+split_plane = plane(XY, offset: base_t)
+under_plane = plane(XY, offset: panel_under)
+case_sketch = sketch(on: split_plane) {
+  outline = rect(center: (0, 0), size: (width, depth), corner_radius: corner)
+}
+case = extrude(case_sketch, distance: height - base_t)
+case_edge = fillet(edges(case.top), radius: 2.5 mm)
+inside_sketch = sketch(on: split_plane) {
+  inside = rect(center: (0, 0), size: (width - 2 * wall, depth - 2 * wall), corner_radius: corner - wall)
+}
+inside_cut = extrude(inside_sketch, distance: panel_under - base_t, cut: case)
+boss_sketch = sketch(on: split_plane) {
+  bosses = grid(circle(diameter: 8.4 mm), center: (0, 0), count: (2, 2), spacing: (2 * screw_x, 2 * screw_y))
+}
+case_bosses = extrude(boss_sketch, distance: panel_under - base_t + 1 mm, join: case)
+insert_sketch = sketch(on: split_plane) {
+  bores = grid(circle(diameter: 4 mm), center: (0, 0), count: (2, 2), spacing: (2 * screw_x, 2 * screw_y))
+}
+insert_bores = extrude(insert_sketch, distance: 6.7 mm, cut: case)
+
+# openings in the panel: the screen lying on its side, three sliders and the dial
+panel_sketch = sketch(on: under_plane) {
+  window = rect(center: (0, screen_y), size: (111.4 mm, 64.1 mm))
+  slots = grid(rect(size: (37 mm, 3 mm)), center: (fader_x + fader_pitch, fader_y), count: (3, 1), spacing: (fader_pitch, 10 mm))
+  left_screws = grid(circle(diameter: 2.4 mm), center: (fader_x + fader_pitch - 20.5 mm, fader_y), count: (3, 1), spacing: (fader_pitch, 10 mm))
+  right_screws = grid(circle(diameter: 2.4 mm), center: (fader_x + fader_pitch + 20.5 mm, fader_y), count: (3, 1), spacing: (fader_pitch, 10 mm))
+  dial = circle(center: (dial_x, fader_y), diameter: 7.4 mm)
+}
+panel_cuts = extrude(panel_sketch, distance: panel, cut: case)
+# the thread of the dial is short: the panel is thinner behind it
+dial_recess_sketch = sketch(on: under_plane) {
+  recess = rect(center: (dial_x, fader_y), size: (17 mm, 17 mm), corner_radius: 1 mm)
+}
+dial_recess = extrude(dial_recess_sketch, distance: 1 mm, cut: case)
+window_bevel = chamfer([edge(case.top, panel_cuts.side(window_left)), edge(case.top, panel_cuts.side(window_right)), edge(case.top, panel_cuts.side(window_top)), edge(case.top, panel_cuts.side(window_bottom))], distance: 1.5 mm)
+
+# microphone: it hears through the hole in the panel, inside a ring that keeps the sound of the case out
+mic_sketch = sketch(on: under_plane) {
+  posts = grid(circle(diameter: 5.4 mm), center: (mic_x, mic_y + 3.81 mm), count: (2, 1), spacing: (11.42 mm, 10 mm))
+}
+mic_posts = extrude(mic_sketch, distance: 4 mm, flip: true, join: case)
+mic_plane = plane(XY, offset: panel_under - 4 mm)
+mic_pilot_sketch = sketch(on: mic_plane) {
+  pilots = grid(circle(diameter: 2.1 mm), center: (mic_x, mic_y + 3.81 mm), count: (2, 1), spacing: (11.42 mm, 10 mm))
+}
+mic_pilots = extrude(mic_pilot_sketch, distance: 5.2 mm, cut: case)
+mic_hole_sketch = sketch(on: under_plane) {
+  hole = circle(center: (mic_x, mic_y), diameter: 2.5 mm)
+}
+mic_hole = extrude(mic_hole_sketch, distance: panel, cut: case)
+
+# posts beside the screen: two clamps on them hold it by the threads in its back
+clamp_post_sketch = sketch(on: under_plane) {
+  posts = grid(circle(diameter: 9 mm), center: (0, screen_y), count: (2, 2), spacing: (156 mm, 51 mm))
+}
+clamp_posts = extrude(clamp_post_sketch, distance: panel_under - clamp_z, flip: true, join: case)
+clamp_plane = plane(XY, offset: clamp_z)
+clamp_bore_sketch = sketch(on: clamp_plane) {
+  bores = grid(circle(diameter: 4 mm), center: (0, screen_y), count: (2, 2), spacing: (156 mm, 51 mm))
+}
+clamp_bores = extrude(clamp_bore_sketch, distance: 6.7 mm, cut: case)
+
+# openings in the walls: air at the back, the power lead at the back, the aerial at the left
+back_sketch = sketch(on: case.back) {
+  air = grid(rect(size: (3 mm, 18 mm)), center: (-18.79 mm, 24 mm), count: (9, 1), spacing: (7 mm, 10 mm))
+  lead = rect(center: (-(pi_x + 31.3 mm), base_t + 5 mm), size: (5 mm, 12 mm))
+}
+back_openings = extrude(back_sketch, distance: wall + 0.2 mm, cut: case)
+aerial_sketch = sketch(on: case.left) {
+  aerial = circle(center: (-stick_y, base_t + 7 mm), diameter: aerial_hole)
+}
+aerial_opening = extrude(aerial_sketch, distance: wall + 0.2 mm, cut: case)
+
+# ---- bottom ----
+base_sketch = sketch(on: XY) {
+  outline = rect(center: (0, 0), size: (width, depth), corner_radius: corner)
+}
+base = extrude(base_sketch, distance: base_t)
+base_edge = chamfer(edges(base.bottom), distance: 0.6 mm)
+base_spots = sketch(on: base.bottom) {
+  a = point((screw_x, screw_y))
+  b = point((-screw_x, screw_y))
+  c = point((screw_x, -screw_y))
+  d = point((-screw_x, -screw_y))
+}
+base_holes = hole(base_spots, diameter: 3.4 mm, through: true, countersink: (6.8 mm, 90 deg), body: base)
+
+stand_sketch = sketch(on: base.top) {
+  adc_stands = grid(circle(diameter: 6 mm), center: (adc_x, adc_y), count: (2, 2), spacing: (20.32 mm, 12.7 mm))
+  pi_right = grid(circle(diameter: 6 mm), center: (pi_x + 39 mm, pi_y), count: (1, 2), spacing: (10 mm, 49 mm))
+  pi_left = grid(circle(diameter: 6 mm), center: (pi_x - 19 mm, pi_y), count: (1, 2), spacing: (10 mm, 49 mm))
+  rails = grid(rect(size: (50 mm, 2.4 mm)), center: (-width / 2 + wall + stick_length / 2, stick_y), count: (1, 2), spacing: (10 mm, stick_width + 3.4 mm))
+}
+stands = extrude(stand_sketch, distance: 5 mm, join: base)
+adc_bore_plane = plane(XY, offset: adc_z - 5 mm)
+adc_bore_sketch = sketch(on: adc_bore_plane) {
+  bores = grid(circle(diameter: 2.1 mm), center: (adc_x, adc_y), count: (2, 2), spacing: (20.32 mm, 12.7 mm))
+}
+pi_bore_sketch = sketch(on: adc_bore_plane) {
+  right = grid(circle(diameter: 2.1 mm), center: (pi_x + 39 mm, pi_y), count: (1, 2), spacing: (10 mm, 49 mm))
+  left = grid(circle(diameter: 2.1 mm), center: (pi_x - 19 mm, pi_y), count: (1, 2), spacing: (10 mm, 49 mm))
+}
+pi_bores = extrude(pi_bore_sketch, distance: 5 mm, cut: base)
+adc_bores = extrude(adc_bore_sketch, distance: 5 mm, cut: base)
+base_cut_sketch = sketch(on: XY) {
+  air = grid(rect(size: (3 mm, 34 mm)), center: (24 mm, pi_y), count: (5, 1), spacing: (7 mm, 10 mm))
+  tie_slots = grid(rect(size: (4 mm, 2 mm)), center: (-width / 2 + wall + stick_length / 2, stick_y), count: (1, 2), spacing: (10 mm, stick_width + 10 mm))
+  foot_holes = grid(circle(diameter: 3.4 mm), center: (0, 58 mm), count: (2, 1), spacing: (100 mm, 10 mm))
+}
+base_cuts = extrude(base_cut_sketch, distance: base_t, cut: base)
+
+# ---- foot: a wedge under the back edge ----
+foot_plane = plane(YZ, offset: -65 mm)
+foot_sketch = sketch(on: foot_plane) {
+  side = path((50 mm, 0), (66 mm, 0), (66 mm, -(66 mm + depth / 2) * tan(tilt)), (50 mm, -(50 mm + depth / 2) * tan(tilt)))
+}
+foot = extrude(foot_sketch, distance: 130 mm)
+foot_soft = fillet([edge(foot.top, foot.side(side_2)), edge(foot.bottom, foot.side(side_2))], radius: 3 mm)
+foot_bore_sketch = sketch(on: XY) {
+  bores = grid(circle(diameter: 4 mm), center: (0, 58 mm), count: (2, 1), spacing: (100 mm, 10 mm))
+}
+foot_bores = extrude(foot_bore_sketch, distance: 6.7 mm, flip: true, cut: foot)
+
+# ---- clamps for the screen ----
+right_clamp_sketch = sketch(on: clamp_plane) {
+  outline = rect(center: (65 mm, screen_y), size: (36 mm, 64 mm), corner_radius: 5 mm)
+  opening = rect(center: (62 mm, screen_y), size: (18 mm, 34 mm), corner_radius: 4 mm)
+  screen_holes = grid(circle(diameter: 2.9 mm), center: (51.85 mm, screen_y), count: (1, 2), spacing: (10 mm, 51 mm))
+  post_holes = grid(circle(diameter: 3.4 mm), center: (78 mm, screen_y), count: (1, 2), spacing: (10 mm, 51 mm))
+}
+right_clamp = extrude(right_clamp_sketch, distance: 2.5 mm, flip: true)
+left_clamp_sketch = sketch(on: clamp_plane) {
+  outline = rect(center: (-65 mm, screen_y), size: (36 mm, 64 mm), corner_radius: 5 mm)
+  opening = rect(center: (-62 mm, screen_y), size: (18 mm, 34 mm), corner_radius: 4 mm)
+  screen_holes = grid(circle(diameter: 2.9 mm), center: (-51.85 mm, screen_y), count: (1, 2), spacing: (10 mm, 51 mm))
+  post_holes = grid(circle(diameter: 3.4 mm), center: (-78 mm, screen_y), count: (1, 2), spacing: (10 mm, 51 mm))
+}
+left_clamp = extrude(left_clamp_sketch, distance: 2.5 mm, flip: true)
+
+# ---- printed slider caps ----
+cap_plane = plane(XY, offset: height + 3.5 mm)
+cap_sketch = sketch(on: cap_plane) {
+  outline = rect(center: (fader_x, fader_y), size: (9 mm, 16 mm), corner_radius: 1.5 mm)
+}
+cap = extrude(cap_sketch, distance: 10.5 mm)
+cap_edge = chamfer(edges(cap.top), distance: 1 mm)
+cap_socket_sketch = sketch(on: cap_plane) {
+  socket = rect(center: (fader_x, fader_y), size: (4 mm + tight_size, 1.2 mm + tight_size))
+}
+cap_socket = extrude(cap_socket_sketch, distance: 8.7 mm, cut: cap)
+cap_2 = move(cap, by: (fader_pitch, 0, 0), copy: true)
+cap_3 = move(cap, by: (2 * fader_pitch, 0, 0), copy: true)
+
+# ---- bought parts ----
+screen = part("touch-display-5", turn: 90 deg, at: (0, screen_y, panel_under))
+pi = part("raspberry-pi-5", turn: 180 deg, at: (pi_x, pi_y, pi_z))
+faders = part("fader-30mm", at: [(fader_x, fader_y, panel_under), (fader_x + fader_pitch, fader_y, panel_under), (fader_x + 2 * fader_pitch, fader_y, panel_under)])
+dial = part("rotary-encoder-pec11r-15mm", at: (dial_x, fader_y, panel_under + 1 mm))
+knob = part("knob-metal-20mm", at: (dial_x, fader_y, height + 1.5 mm))
+fader_bolts = screw("M2", length: 5 mm, at: [(fader_x + 0 * fader_pitch - 20.5 mm, fader_y, height), (fader_x + 0 * fader_pitch + 20.5 mm, fader_y, height), (fader_x + 1 * fader_pitch - 20.5 mm, fader_y, height), (fader_x + 1 * fader_pitch + 20.5 mm, fader_y, height), (fader_x + 2 * fader_pitch - 20.5 mm, fader_y, height), (fader_x + 2 * fader_pitch + 20.5 mm, fader_y, height)])
+mic = part("adafruit-i2s-microphone", facing: -Z, turn: 180 deg, at: (mic_x, mic_y, panel_under - 4 mm))
+mic_bolts = screw("M2.5", length: 6 mm, facing: -Z, at: [(mic_x - 5.71 mm, mic_y + 3.81 mm, panel_under - 5.6 mm), (mic_x + 5.71 mm, mic_y + 3.81 mm, panel_under - 5.6 mm)])
+converter = part("adafruit-ads1115", at: (adc_x, adc_y, adc_z))
+converter_bolts = screw("M2.5", length: 6 mm, at: [(adc_x - 10.16 mm, adc_y - 6.35 mm, adc_z + 1.6 mm), (adc_x + 10.16 mm, adc_y - 6.35 mm, adc_z + 1.6 mm), (adc_x + 10.16 mm, adc_y + 6.35 mm, adc_z + 1.6 mm), (adc_x - 10.16 mm, adc_y + 6.35 mm, adc_z + 1.6 mm)])
+case_inserts = insert("M3", facing: -Z, at: [(screw_x, screw_y, base_t), (-screw_x, screw_y, base_t), (screw_x, -screw_y, base_t), (-screw_x, -screw_y, base_t)])
+case_bolts = screw("M3", length: 8 mm, head: countersunk, facing: -Z, at: [(screw_x, screw_y, 0), (-screw_x, screw_y, 0), (screw_x, -screw_y, 0), (-screw_x, -screw_y, 0)])
+foot_inserts = insert("M3", at: [(-50 mm, 58 mm, 0), (50 mm, 58 mm, 0)])
+foot_bolts = screw("M3", length: 8 mm, at: [(-50 mm, 58 mm, base_t), (50 mm, 58 mm, base_t)])
+clamp_inserts = insert("M3", facing: -Z, at: [(78 mm, screen_y - 25.5 mm, clamp_z), (78 mm, screen_y + 25.5 mm, clamp_z), (-78 mm, screen_y - 25.5 mm, clamp_z), (-78 mm, screen_y + 25.5 mm, clamp_z)])
+clamp_bolts = screw("M3", length: 8 mm, facing: -Z, at: [(78 mm, screen_y - 25.5 mm, clamp_z - 2.5 mm), (78 mm, screen_y + 25.5 mm, clamp_z - 2.5 mm), (-78 mm, screen_y - 25.5 mm, clamp_z - 2.5 mm), (-78 mm, screen_y + 25.5 mm, clamp_z - 2.5 mm)])
+screen_bolts = screw("M2.5", length: 5 mm, facing: -Z, at: [(51.85 mm, screen_y - 25.5 mm, clamp_z - 2.5 mm), (51.85 mm, screen_y + 25.5 mm, clamp_z - 2.5 mm), (-51.85 mm, screen_y - 25.5 mm, clamp_z - 2.5 mm), (-51.85 mm, screen_y + 25.5 mm, clamp_z - 2.5 mm)])
+pi_bolts = screw("M2.5", length: 6 mm, at: [(pi_x + 39 mm, pi_y - 24.5 mm, pi_z + 1.6 mm), (pi_x + 39 mm, pi_y + 24.5 mm, pi_z + 1.6 mm), (pi_x - 19 mm, pi_y - 24.5 mm, pi_z + 1.6 mm), (pi_x - 19 mm, pi_y + 24.5 mm, pi_z + 1.6 mm)])
+
+# ---- wiring ----
+# The ribbon and the power wires of the screen come with it and are not drawn. Everything small runs on 3.3 V from the Pi.
+# The Zigbee stick lies in the rails with a cable tie round it, its aerial goes on from outside, and an extension lead keeps it
+# away from the Pi, which disturbs it. The dial and its push switch are read with the pull-ups inside the Pi.
+power_lead = cable(from: (pi_x + 31.3 mm, pi_y + 29.2 mm, pi_z + 3.2 mm), to: (pi_x + 31.3 mm, depth / 2 + 14 mm, pi_z + 3.2 mm), diameter: 4 mm, pins: ("Pi USB-C", "USB-C power supply, 27 W"))
+converter_cable = cable(from: (adc_x, header_y, pins_z), to: (adc_x, adc_y + 8.89 mm, adc_z + 0.8 mm), via: [(adc_x, header_y, high_z), (adc_x, -25 mm, high_z), (adc_x, -25 mm, adc_z + 0.8 mm)], diameter: 2.5 mm, bend: 5 mm, pins: ("Pi GPIO2, GPIO3, 3V3, GND", "converter SDA, SCL, VIN, GND"))
+dial_cable = cable(from: (54 mm, header_y, pins_z), to: (dial_x, fader_y, panel_under - 9 mm), via: [(54 mm, header_y, high_z), (54 mm, fader_y, high_z), (dial_x, fader_y, high_z)], diameter: 2.5 mm, bend: 5 mm, pins: ("Pi GPIO17, GPIO27, GPIO22, GND", "dial A, B, switch, common"))
+mic_cable = cable(from: (mic_x, header_y, pins_z), to: (mic_x, mic_y, panel_under - 5.8 mm), via: [(mic_x, header_y, high_z), (mic_x, mic_y, high_z)], diameter: 2.5 mm, bend: 5 mm, pins: ("Pi GPIO18, GPIO19, GPIO20, 3V3, GND", "microphone BCLK, LRCL, DOUT, 3V, GND"))
+slider_cable = cable(from: (adc_x, adc_y - 8.89 mm, adc_z + 0.8 mm), to: (fader_x, fader_y - 4.5 mm, 34 mm), via: [(adc_x, -63 mm, adc_z + 0.8 mm), (adc_x, -63 mm, 26 mm), (fader_x + 12 mm, -63 mm, 26 mm)], diameter: 2.5 mm, bend: 5 mm, pins: ("converter A0 to A2, 3V3, GND", "sliders 1 to 3"))
+stick_lead = cable(from: (-width / 2 + wall + stick_length, stick_y, 10 mm), to: (pi_x - 45.5 mm, pi_y - 1.1 mm, 17.6 mm), via: [(18 mm, stick_y, 10 mm), (18 mm, -28 mm, 10 mm), (-46 mm, -28 mm, 10 mm), (-46 mm, pi_y - 1.1 mm, 17.6 mm)], diameter: 4 mm, bend: 8 mm, pins: ("Zigbee stick", "Pi USB"))
+look(case, material: pla, color: white)
+look(base, material: pla, color: grey)
+look(foot, material: pla, color: grey)
+look(right_clamp, material: pla, color: grey)
+look(left_clamp, material: pla, color: grey)
+look(cap, material: pla, color: orange)
+look(cap_2, material: pla, color: orange)
+look(cap_3, material: pla, color: orange)
+look(knob, color: silver)
+look(power_lead, color: black)
+look(converter_cable, color: blue)
+look(slider_cable, color: green)
+look(dial_cable, color: yellow)
+look(mic_cable, color: orange)
+look(stick_lead, color: grey)

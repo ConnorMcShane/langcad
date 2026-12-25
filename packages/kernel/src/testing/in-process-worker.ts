@@ -4,6 +4,7 @@
  * do with a real worker, so transfers and ordering behave the same. Test-only: production code never imports
  * this module. Exported as `@cad/kernel/testing`.
  */
+import { soon } from '../soon.js';
 import { KernelClient, type KernelClientOptions } from '../client.js';
 import { createDispatcher, type Dispatcher } from '../dispatch.js';
 import type { FromWorker, ToWorker, WorkerLike } from '../protocol.js';
@@ -55,18 +56,18 @@ export class InProcessWorker implements WorkerLike {
     const sent = message as ToWorker;
     this.sent.push(sent);
     const copy = structuredClone(message, { transfer }) as ToWorker;
-    setTimeout(() => {
+    soon(() => {
       if (!this.terminated) this.#dispatcher.receive(copy);
-    }, 0);
+    });
   }
 
   #fromWorker(message: FromWorker, transfer: Transferable[]): void {
     if (this.terminated || this.dead) return;
     const copy = structuredClone(message, { transfer }) as FromWorker;
-    setTimeout(() => {
+    soon(() => {
       if (this.terminated) return;
       for (const l of this.#listeners.message) l({ data: copy });
-    }, 0);
+    });
   }
 
   terminate(): void {

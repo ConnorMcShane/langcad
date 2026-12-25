@@ -3,6 +3,7 @@
  * dispatcher yields to the event loop, so a cancel that arrives while a request is queued is seen before
  * that request starts. A request that has started runs to completion (WASM calls are synchronous).
  */
+import { soon } from './soon.js';
 import { KernelError, isWasmTrap, type SerializedKernelError } from './errors.js';
 import { SESSION_METHODS, type FromWorker, type SessionMethod, type ToWorker } from './protocol.js';
 import type { KernelSession } from './session.js';
@@ -21,7 +22,7 @@ export interface Dispatcher {
   ready(): Promise<KernelSession>;
 }
 
-const yieldToEventLoop = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+const yieldToEventLoop = () => new Promise<void>((resolve) => soon(resolve));
 
 /** Every ArrayBuffer reachable from a response value, so the worker can transfer rather than copy. */
 export function transferablesOf(value: unknown, depth = 0): Transferable[] {

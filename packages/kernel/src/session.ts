@@ -4,6 +4,7 @@
  * token from another session, or from before a crash, is rejected rather than resolved to the wrong body.
  * Nothing here is persisted: tokens and positions are transient.
  */
+import { soon } from './soon.js';
 import { Kernel, UNIT_TO_MM, type Handle, type ImportPart, type ImportUnits, type ProfileFace, type SweepResult, type BodyResult, type KernelOptions, Scope } from './kernel.js';
 import { InputError, binaryStl, inspectStl, readThreeMf, MAX_IMPORT_BYTES, megabytes, type ThreeMfModel } from './import/index.js';
 import type { ImportFileRequest, ImportInspection, ImportPhase } from './import/types.js';
@@ -671,7 +672,7 @@ const UNIT_NAME: Readonly<Record<ImportUnits, string>> = { mm: 'millimetre', cm:
 
 /** Lets queued messages (a cancel) run between phases. A WASM call itself cannot be interrupted. */
 async function turn(hooks: ImportHooks): Promise<void> {
-  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  await new Promise<void>((resolve) => soon(resolve));
   checkCancelled(hooks);
 }
 

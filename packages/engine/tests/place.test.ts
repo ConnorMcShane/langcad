@@ -109,9 +109,9 @@ it('a part used many times is one line of the parts list, until one of them is c
   expect(other.report.parts.map((p) => p.count)).toEqual([1, 2, 3, 1]);
 });
 
-it('the synth example builds without a warning, on the bed of a small printer', async () => {
-  const synth = readFileSync(new URL('../examples/small-synth.cad', import.meta.url), 'utf8');
-  const b = await buildProgram(engine, synth);
+it.each(['small-synth', 'hue-console'])('%s, an example, builds without a warning, on the bed of a small printer', async (name) => {
+  const source = readFileSync(new URL(`../examples/${name}.cad`, import.meta.url), 'utf8');
+  const b = await buildProgram(engine, source);
   expect(b.report.diagnostics).toEqual([]);
   const box = b.report.bodies.find((x) => x.id === 'case')!;
   for (const axis of [0, 1]) expect(box.max[axis]! - box.min[axis]!).toBeLessThanOrEqual(180);
