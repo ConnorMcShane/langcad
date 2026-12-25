@@ -636,3 +636,15 @@ A cable is bought, not made: it is in the parts list with its length, and the pr
 **Why not a sweep.** A sweep needs a sketch for its path, and that is flat. A cable goes from any place to any other.
 
 **Limits.** The places are numbers or formulas and do not follow a part that is moved by hand. The way does not avoid parts by itself. Nothing is known of pins, current or thickness of the copper.
+
+## ADR-043: a 4-bit local model that thinks, beside the 2-bit one
+
+**Date:** 2026-12-25. **Status:** accepted for the entry. Which local model is the default stays with the user.
+
+**Decision.** `qwen4-35b-4bit` is a second entry of the local models: Qwen4 35B at 4-bit (UD-IQ4_XS), with its experts on the SSD and 3 GB of them in memory. It thinks before each reply. `qwen4-35b` in 2-bit stays the default and the fallback, unchanged.
+
+A model of `ai.config.json` can now have its own `binary`, `contextSize`, `env` (names of llama.cpp only, and none that is a start argument) and `thinkingTokens`. With the last one the server turns thinking on for that model, limits it, and adds the room for it to the longest reply. The app asks every model the same, so nothing about one provider reaches the CAD side.
+
+**Why.** On the four complex parts it came to 94% in one try each, against 69% without thinking and 48% for the 2-bit model in two tries each. The limit is needed: without it one part ended with thoughts and no design.
+
+**Limits.** Few tries. It is slow, and long designs beside other open apps make macOS swap. The app's own guard looks at free memory and not at the swap file. Numbers and settings: `docs/LOCAL_MODELS.md`.
