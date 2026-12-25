@@ -68,19 +68,30 @@ export interface BuildReport {
   readonly shafts: readonly OnShaft[];
   /** What hangs lower than the wheels, when it has wheels and does not stand on them. */
   readonly below?: BelowWheels;
-  /** How many different parts it has, when every one is a flat shape with sharp edges. */
-  readonly bare?: number;
+  /** Parts that are flat shapes with sharp edges, when there are several. */
+  readonly bare?: readonly string[];
 }
 
 /**
- * A whole design of flat plates with sharp edges, as if cut from a sheet: nothing turned, blended or rounded, and no outline with an
- * arc of its own. One or two such parts are a plain bracket, which is fine.
+ * The parts that are a flat shape with sharp edges, as if cut from a sheet: nothing about them is turned, blended or rounded, and no
+ * outline that adds to them has an arc. Only when there are three or more: one or two are a plain bracket, which is fine.
  */
-function bareParts(doc: ModelDocument, made: number): number | undefined {
-  if (made < 3) return undefined;
-  const soft = ['fillet', 'chamfer', 'revolve', 'loft', 'sweep', 'draft', 'import'];
-  if (doc.features.some((f) => !f.suppressed && (soft.includes(f.kind) || (f.kind === 'sketch' && f.entities.some((e) => e.kind === 'arc' || e.kind === 'spline'))))) return undefined;
-  return made;
+function bareParts(doc: ModelDocument, result: RegenResult, parts: readonly PartLine[]): readonly string[] {
+  const made = parts.filter((p) => p.get === 'make').flatMap((p) => p.bodies.slice(0, 1).map((b) => b.id));
+  const steps = new Map(doc.features.map((f) => [f.id, f]));
+  const soft = (id: string): boolean => {
+    const f = steps.get(id);
+    if (!f) return true;
+    if (f.kind !== 'extrude') return !['hole', 'move', 'rotate', 'place', 'boolean', 'pattern', 'split', 'shell', 'thread'].includes(f.kind);
+    if (f.operation === 'cut') return false;
+    const sketch = steps.get(f.profiles[0]?.sketchId ?? '');
+    return sketch?.kind !== 'sketch' || sketch.entities.some((e) => (e.kind === 'arc' || e.kind === 'spline') && !e.construction);
+  };
+  const bare = made.filter((id) => {
+    const faces = result.bodies.get(id)?.tracked.items.filter((i) => i.kind === 'face') ?? [];
+    return faces.length > 0 && ![...new Set(faces.map((x) => x.createdBy))].some(soft);
+  });
+  return bare.length >= 3 ? bare : [];
 }
 
 const n = (x: number, digits = 2): string => String(Number(x.toFixed(digits)) + 0);
@@ -775,8 +786,8 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const weights = weigh(doc, looksOf(compiled), visible);
   const weight = ok && made.some((b) => weights.has(b.id)) ? { grams: [...weights.values()].reduce((k, w) => k + w.grams, 0), without: visible.length - weights.size } : undefined;
   const parts = result ? withWeights(partsList(doc, bodies, result.paramValues), weight ? weights : new Map()) : [];
-  const bare = bareParts(doc, parts.filter((p) => p.get === 'make').length);
-  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, ...(below ? { below } : {}), ...(bare ? { bare } : {}), print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts, fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
+  const bare = result ? bareParts(doc, result, parts) : [];
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, ...(below ? { below } : {}), ...(bare.length > 0 ? { bare } : {}), print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts, fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */
@@ -843,7 +854,7 @@ export function formatReport(source: string, r: BuildReport): string {
   if (r.motion && r.motion.travels.length === 0 && r.parts.filter((p) => p.get === 'make').reduce((k, p) => k + p.count, 0) > 1) {
     out.push('', 'MOVING PARTS', '- none: the program has no hinge, slider or gears. If a part should turn or slide, say so with a joint; then the build checks it, and the person can move it in the view');
   }
-  if (r.ok && r.bare) out.push('', 'LOOK', `- all ${r.bare} parts are flat shapes with sharp edges, as if cut from a sheet. Unless the request gives their exact shape, make them look printed: hull with a waist for arms, revolve for round housings, corner_radius, and fillet on the outer edges.`);
+  if (r.ok && r.bare) out.push('', 'LOOK', `- CHECK: ${r.bare.join(', ')}: flat with sharp edges, as if cut from a sheet. Unless the request gives their exact shape, make them look printed: an arm is a thick hull with a waist, a round housing a revolve, a plate has corner_radius, and fillet softens the outer edges.`);
   if (r.print.length > 0) {
     out.push('', 'PRINTING');
     for (const c of r.print) out.push(`- ${c.ok ? 'ok' : 'CHECK'}: ${c.name}: ${c.text}`);

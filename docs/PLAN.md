@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 09:54
+Updated: 2026-12-25 10:27
 
 ## Decisions
 
@@ -80,6 +80,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 10:27 | Parts that look printed (asked by the user): `hull` draws a smooth outline round circles, with a waist for arms; a fillet of many edges rounds what it can and names what stayed sharp; the assistant learns the style from a robot arm; the build names parts that are bare flat plates (language 1.21, ADR-041). First try by Opus: a robot arm with four motors, every check passed |
 | 2026-12-25 09:54 | Attach a PDF to a message (D11, agreed by the user): the app turns its pages into pictures on this computer, and from a long PDF you choose the pages by their small pictures (ADR-040) |
 | 2026-12-25 09:48 | Test prints taken off the plan, as you asked: you do them when you are back home |
 | 2026-12-25 09:37 | Screws, inserts, motors and library parts can sit on a point or a shape of a sketch, also on a slope: `at: front.volume` (language 1.20, ADR-039) |

@@ -610,3 +610,17 @@ The window reads the program that it would write before it is kept, so a belt th
 **Why pictures.** Every model that reads pictures can use them, also a local one, and a drawing is lines more than text. No provider's own PDF feature is needed.
 
 **Licences.** The Liberation fonts in the package are under the GPL version 2 with exceptions. They are not shipped: the fonts of the computer stand in for them. The Foxit fonts, the CMap tables and the JBIG2 and JPEG 2000 readers are shipped, each under a BSD licence, and are in the notices. The readers for colour profiles and for scripts in a PDF are left out: scripts never run.
+
+## ADR-041: parts look printed, and rounding does what it can
+
+**Date:** 2026-12-25. **Status:** accepted (asked by the user).
+
+**Decision.**
+
+- `hull(circle(...), circle(...), waist: w)` is a shape of the language: lines and arcs whose points are formulas of the given sizes. It is general, not a robot part.
+- A fillet or chamfer of several edges that fails as a whole is tried without the edges that have no room. When at least half can be made, the step is built with the warning EDGES_SHARP, which says how many stayed sharp and between which steps. One edge alone is still made or an error.
+- The guide says that parts are mostly 3D printed and what follows for their shape, and that nothing is added to a part whose exact sizes are given. The build names parts that are flat shapes with sharp edges, when a design has three or more of them. This is a note and no warning: a bracket may be flat.
+
+**Why.** In 254 programs of the benchmark, 44 had a fillet, 21 a chamfer and 2 a loft. The guide taught outlines with a thickness and said nothing about looks, and one edge without room made a whole rounding fail, so models left rounding out.
+
+**Limits.** Whether a part looks good is not measured. Free-form surfaces are still out of reach.

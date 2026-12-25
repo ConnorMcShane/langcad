@@ -48,7 +48,7 @@ A round part (a wheel, a stepped shaft) is one half outline, turned: sketch on X
 
 ## Shape
 
-Most parts are 3D printed, so curves cost nothing: do not build from flat plates, as if cut from a sheet. A round housing or foot is a `revolve`, an arm or a lever a thick `hull` with a `waist`, and `loft` blends one outline into another. Round what hands and eyes meet, `fillet(edges(arm), radius: 4 mm)` before its holes, and bevel the edge on the print bed by 0.8 mm. But add nothing to a part whose drawing or exact sizes are given.
+Most parts are 3D printed, so curves cost nothing: do not build from flat plates, as if cut from a sheet. A round housing or foot is a `revolve`, an arm a `hull` with a `waist`, thick enough to hide its motor, and `loft` blends one outline into another. Round the outer edges, `fillet(edges(arm), radius: 4 mm)` before its holes, and bevel the edge on the print bed by 0.8 mm. But add nothing to a part whose drawing or exact sizes are given.
 
 ## Several parts, and parts that move
 

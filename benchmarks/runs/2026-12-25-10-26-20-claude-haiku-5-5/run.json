@@ -1,0 +1,228 @@
+{
+ "schema": 1,
+ "id": "2026-12-25-10-26-20-claude-haiku-5-5",
+ "startedAt": "2026-12-25T10:26:20.146Z",
+ "finishedAt": "2026-12-25T10:26:37.563Z",
+ "note": "printed look, language 1.21",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.21",
+  "guide": "bcd17e16436d",
+  "app": "0.1.0",
+  "commit": "91740dd",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 1,
+  "byCategory": {
+   "text": {
+    "score": 1,
+    "taken": 1,
+    "total": 1,
+    "passed": 1,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "ms": 16281,
+  "usage": {
+   "input": 25173,
+   "cached": 11816,
+   "output": 3231
+  },
+  "failures": {},
+  "errors": {}
+ },
+ "tasks": [
+  {
+   "taskId": "text-1-wall-bracket",
+   "title": "L-shaped wall bracket",
+   "category": "text",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "1563420dff18",
+   "prompt": "Design an L-shaped wall bracket.\n\n- The base plate lies flat on the ground. It is 80 mm wide from left to right and 50 mm deep from front to back.\n- At the back edge of the base a vertical plate stands up over the full width. Its top is 60 mm above the ground. The back of the vertical plate is flush with the back edge of the base.\n- Both plates are 5 mm thick.\n- The base has two 6.5 mm holes straight through it. They are 50 mm apart, centred on the width, and 20 mm from the front edge.\n- The vertical plate has two 5.5 mm holes straight through it, also 50 mm apart and centred on the width, 45 mm above the ground.\n- The inside corner where the two plates meet has a 6 mm fillet over the full width. Nothing else is rounded.\n\nUse params with exactly these names: width, depth, height, thickness, hole_spacing. When one of them changes, the part must follow: the holes stay centred on the width, and their distances from the front edge and from the ground stay the same.",
+   "drawing": null,
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "80 x 50 x 60 mm",
+     "actual": "80 x 50 x 60 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "42.05 cm3",
+     "actual": "42.05 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "base-holes",
+     "group": "holes",
+     "label": "Two 6.5 mm holes in the base",
+     "weight": 2,
+     "pass": true,
+     "expected": "2 of 6.5 mm along Z at (-25, 20) (25, 20)",
+     "actual": "2 at (25, 20) (-25, 20), 2 in place"
+    },
+    {
+     "id": "wall-holes",
+     "group": "holes",
+     "label": "Two 5.5 mm holes in the wall",
+     "weight": 2,
+     "pass": true,
+     "expected": "2 of 5.5 mm along Y at (-25, 45) (25, 45)",
+     "actual": "2 at (25, 45) (-25, 45), 2 in place"
+    },
+    {
+     "id": "fillet",
+     "group": "shape",
+     "label": "A 6 mm fillet in the inside corner",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (0, 44, 6) (38, 44, 6); free at (0, 42, 8) (-38, 42, 8)",
+     "actual": "as expected"
+    },
+    {
+     "id": "fillet-step",
+     "group": "structure",
+     "label": "The rounding is a fillet step",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of fillet",
+     "actual": "1"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params width, depth, height, thickness, hole_spacing",
+     "weight": 1,
+     "pass": true,
+     "expected": "width = 80, depth = 50, height = 60, thickness = 5, hole_spacing = 50",
+     "actual": "all there"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows-width",
+     "group": "parametric",
+     "label": "Follows width and hole_spacing",
+     "weight": 2,
+     "pass": true,
+     "expected": "with width = 110 mm, hole_spacing = 70 mm: the same shape as the reference",
+     "actual": "100% shared, volume 58.03 cm3 (reference 58.03 cm3), 110 x 50 x 60 mm (reference 110 x 50 x 60 mm)"
+    },
+    {
+     "id": "follows-thickness",
+     "group": "parametric",
+     "label": "Follows thickness, height and depth",
+     "weight": 2,
+     "pass": true,
+     "expected": "with thickness = 8 mm, height = 75 mm, depth = 64 mm: the same shape as the reference",
+     "actual": "100% shared, volume 83.55 cm3 (reference 83.55 cm3), 80 x 64 x 75 mm (reference 80 x 64 x 75 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"L-shaped wall bracket\")\n\nparam width = 80 mm\nparam depth = 50 mm\nparam height = 60 mm\nparam thickness = 5 mm\nparam hole_spacing = 50 mm\n\n# Origin: centre of the width, at the ground, on the back edge of the base.\n# The part lies at x from -width/2 to width/2, y from -depth to 0, z from 0 to height.\nbracket_profile = sketch(on: YZ) {\n  outline = path((-depth, 0 mm), (0 mm, 0 mm), (0 mm, height), (-thickness, height), (-thickness, thickness), (-depth, thickness))\n}\nbracket = extrude(bracket_profile, distance: width, symmetric: true)\n\nbase_holes_sketch = sketch(on: XY) {\n  holes = grid(circle(diameter: 6.5 mm), center: (0 mm, -depth + 20 mm), count: (2, 1), spacing: (hole_spacing, 0 mm))\n}\nbase_holes = extrude(base_holes_sketch, through: true, symmetric: true, cut: bracket)\n\nwall_holes_sketch = sketch(on: XZ) {\n  holes = grid(circle(diameter: 5.5 mm), center: (0 mm, 45 mm), count: (2, 1), spacing: (hole_spacing, 0 mm))\n}\nwall_holes = extrude(wall_holes_sketch, through: true, symmetric: true, cut: bracket)\n\ninside_fillet = fillet(edges(bracket, parallel: X, near: (0 mm, -thickness, thickness)), radius: 6 mm)\n\nexpect(size: (80, 50, 60))\nexpect(hole: 6.5 mm, at: (25 mm, -30 mm, 0 mm))\nexpect(hole: 6.5 mm, at: (-25 mm, -30 mm, 0 mm))\nexpect(hole: 5.5 mm, at: (25 mm, -2.5 mm, 45 mm))\nexpect(hole: 5.5 mm, at: (-25 mm, -2.5 mm, 45 mm))\n",
+   "end": "answered",
+   "answer": "The L-shaped bracket is built with no errors. It is 80 × 50 × 60 mm, with the base lying flat and the 5 mm vertical plate flush with the base's back edge. Both 6.5 mm base holes and both 5.5 mm wall holes match your positions, and the 6 mm inside fillet runs the full width. The five params are `width`, `depth`, `height`, `thickness` and `hole_spacing`. The holes stay centred on the width, and their distances from the front edge (20 mm) and the ground (45 mm) are fixed in the program, so they follow when the params change. The 20 mm and 45 mm positions and the hole and fillet sizes are written in the program, not as params, since you asked for exactly those five names.\n\nThe print check flags about 44 mm² of overhang just above the upper wall hole. That is the normal roof of a horizontal hole through a vertical wall, so it should print without supports, but it may need a little cleanup.",
+   "failures": [],
+   "errors": {},
+   "builds": 1,
+   "rounds": 2,
+   "ms": 16281,
+   "usage": {
+    "input": 25173,
+    "cached": 11816,
+    "output": 3231
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 12687,
+     "tool": "write_model",
+     "input": "model(\"L-shaped wall bracket\")\n\nparam width = 80 mm\nparam depth = 50 mm\nparam height = 60 mm\nparam thickness = 5 mm\nparam hole_spacing = 50 mm\n\n# Origin: centre of the width, at the ground, on the back edge of the base.\n# The part lies at x from -width/2 to width/2, y from -depth to 0, z from 0 to height.\nbracket_profile = sketch(on: YZ) {\n  outline = path((-depth, 0 mm), (0 mm, 0 mm), (0 mm, height), (-thickness, height), (-thickness, thickness), (-depth, thickness))\n}\nbracket = extrude(bracket_profile, distance: width, symmetric: true)\n\nbase_holes_sketch = sketch(on: XY) {\n  holes = grid(circle(diameter: 6.5 mm), center: (0 mm, -depth + 20 mm), count: (2, 1), spacing: (hole_spacing, 0 mm))\n}\nbase_holes = extrude(base_holes_sketch, through: true, symmetric: true, cut: bracket)\n\nwall_holes_sketch = sketch(on: XZ) {\n  holes = grid(circle(diameter: 5.5 mm), center: (0 mm, 45 mm), count: (2, 1), spacing: (hole_spacing, 0 mm))\n}\nwall_holes = extrude(wall_holes_sketch, through: true, symmetric: true, cut: bracket)\n\ninside_fillet = fillet(edges(bracket, parallel: X, near: (0 mm, -thickness, thickness)), radius: 6 mm)\n\nexpect(size: (80, 50, 60))\nexpect(hole: 6.5 mm, at: (25 mm, -30 mm, 0 mm))\nexpect(hole: 6.5 mm, at: (-25 mm, -30 mm, 0 mm))\nexpect(hole: 5.5 mm, at: (25 mm, -2.5 mm, 45 mm))\nexpect(hole: 5.5 mm, at: (-25 mm, -2.5 mm, 45 mm))",
+     "ok": true,
+     "answer": "Build 1 of 14. BUILT: every step built (7 steps).\n\nBODIES\n- bracket \"Bracket\": 80 x 50 x 60 mm (x -40 to 40, y -50 to 0, z 0 to 60), volume 42.05 cm3 (18% of its box), 1 solid, 13 faces\n    flat faces: bracket.bottom looks -X (left) at x = -40; bracket.side(outline_4) looks -Y (front) at y = -5; bracket.side(outline_3) looks +Z (up) at z = 60; bracket.side(outline_5) looks +Z (up) at z = 5; bracket.side(outline_2) looks +Y (back) at y = 0; bracket.side(outline_6) looks -Y (front) at y = -50; bracket.side(outline_1) looks -Z (down) at z = 0; bracket.top looks +X (right) at x = 40\n    round, diameter 12 mm along X: (0, -11, 11)\n    round, diameter 5.5 mm along Y: (25, -2.5, 45) (-25, -2.5, 45)\n    round, diameter 6.5 mm along Z: (25, -30, 2.5) (-25, -30, 2.5)\n\nWHERE THINGS ARE (seen from the front)\n- base_holes, cut away: x -28.24 to 28.25, y -33.25 to -26.75, z 0 to 5: centred left to right; 16.75 mm from the front edge and 26.75 mm from the back edge\n- wall_holes, cut away: x -27.75 to 27.75, y -5 to 0, z 42.25 to 47.74: centred left to right; 45 mm from the front edge and at the back edge\n\nEXPECTED: 5 of 5 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 3934 mm2 lies flat on the bed\n- CHECK: overhangs: 44 mm2 overhangs more than 45 degrees and may need support; the largest is near (25, -2.5, 47.5)\n\nThe whole part is 80 wide (X), 50 deep (Y) and 60 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 15809,
+     "text": "The L-shaped bracket is built with no errors. It is 80 × 50 × 60 mm, with the base lying flat and the 5 mm vertical plate flush with the base's back edge. Both 6.5 mm base holes and both 5.5 mm wall holes match your positions, and the 6 mm inside fillet runs the full width. The five params are `width`, `depth`, `height`, `thickness` and `hole_spacing`. The holes stay centred on the width, and their distances from the front edge (20 mm) and the ground (45 mm) are fixed in the program, so they follow when the params change. The 20 mm and 45 mm positions and the hole and fillet sizes are written in the program, not as params, since you asked for exactly those five names.\n\nThe print check flags about 44 mm² of overhang just above the upper wall hole. That is the normal roof of a horizontal hole through a vertical wall, so it should print without supports, but it may need a little cleanup."
+    }
+   ],
+   "picture": "text-1-wall-bracket.png"
+  }
+ ]
+}

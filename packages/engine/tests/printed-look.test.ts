@@ -40,9 +40,11 @@ describe('rounding many edges', () => {
 describe('a design of bare flat plates', () => {
   const plate = (name: string, x: number, more = ''): string => `${name}_s = sketch(on: XY) { outline = rect(center: (${x}, 0), size: (20, ${20 + x / 10})${more}) }\n${name} = extrude(${name}_s, distance: 5 mm)\n`;
   const look = async (source: string): Promise<boolean> => formatReport(source, (await build(source)).report).includes('LOOK');
-  it('gets a word when it has three parts or more, and none of them is soft', async () => {
+  it('gets a word when three parts or more are bare, also when another one is soft', async () => {
     expect(await look(plate('a', 0) + plate('b', 40) + plate('c', 80))).toBe(true);
     expect(await look(plate('a', 0) + plate('b', 40))).toBe(false);
     expect(await look(plate('a', 0) + plate('b', 40) + plate('c', 80, ', corner_radius: 4'))).toBe(false);
+    expect(await look(plate('a', 0) + plate('b', 40) + plate('c', 80) + plate('d', 120, ', corner_radius: 4'))).toBe(true);
+    expect(await look(`${plate('a', 0) + plate('b', 40) + plate('c', 80)}soft = chamfer(edges(c.top), distance: 1 mm)`)).toBe(false);
   });
 });

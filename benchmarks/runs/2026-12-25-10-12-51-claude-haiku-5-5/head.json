@@ -1,0 +1,96 @@
+{
+ "schema": 1,
+ "id": "2026-12-25-10-12-51-claude-haiku-5-5",
+ "startedAt": "2026-12-25T10:12:51.215Z",
+ "finishedAt": "2026-12-25T10:20:10.462Z",
+ "note": "printed look, language 1.21",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.21",
+  "guide": "bcd17e16436d",
+  "app": "0.1.0",
+  "commit": "91740dd",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.7741935483870968,
+  "byCategory": {
+   "machine": {
+    "score": 0.7741935483870968,
+    "taken": 1,
+    "total": 1,
+    "passed": 0,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 0.7741935483870968,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 0.7741935483870968,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "ms": 431340,
+  "usage": {
+   "input": 884062,
+   "cached": 701614,
+   "output": 95676
+  },
+  "failures": {
+   "shape": 1,
+   "falseClaim": 1
+  },
+  "errors": {
+   "BAD_SIZE": 3,
+   "GEAR_MOVED": 1
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "machine-3-robot-arm",
+   "title": "Robot arm with four motors and a gripper",
+   "category": "machine",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "cf60eed6c54a",
+   "status": "partial",
+   "score": 0.7741935483870968,
+   "completed": true,
+   "ms": 431340,
+   "builds": 6,
+   "failures": [
+    "shape",
+    "falseClaim"
+   ],
+   "picture": "machine-3-robot-arm.png"
+  }
+ ]
+}
