@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 08:27
+Updated: 2026-12-25 08:56
 
 ## Decisions
 
@@ -43,7 +43,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Drawings | Add your own sizes and notes to a drawing | live | A few clicks on the sheet. Drag them to move them. Saved with the model, and a size that no longer fits the part turns red |
 | Release check | Every part checked for being closed and valid | live | No surprises in the slicer |
 | Release check | The assistant never says done after a refused change | live | When it speaks of a change it did not make, it is sent back once to make it. Under each answer the app itself says whether your model changed, and the assistant is told so too |
-| Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite, run again in full on 2026-12-25 at 06:59: 590 passed, none failed, 1 skipped |
+| Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite, run again in full on 2026-12-25 at 08:56: 592 passed, none failed, 1 skipped |
 | Release check | LGPL library can be replaced at run time | live | Someone can put their own build of the geometry or the sketch library beside the app and name it in one small file, as the licence asks. A lawyer should still look before you sell the app |
 | Release check | Test prints | planned | By you, at the end: a gear pair, a fit test, a pulley |
 | Later | Local models again | planned | After the app is finished, as you decided |
@@ -77,6 +77,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 08:56 | The full browser suite passes: 592 tests. Its pictures now stay in the project folder, so it runs on any computer |
 | 2026-12-25 08:27 | The boxes for a text that is already placed: Enter applies, a refused height goes back, one undo step for each change |
 | 2026-12-25 08:13 | A screw whose head lies on nothing gets a warning, and a hinge on a motor finds the shaft by itself (language 1.18); thirty small assemblies tested |
 | 2026-12-25 07:59 | The Text tool has a height: type a number before the click, or press Tab while typing |
