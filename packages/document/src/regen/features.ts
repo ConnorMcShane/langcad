@@ -13,7 +13,7 @@ import { buildGraph, findCycles } from '../graph/graph';
 import { evaluateParameters } from './parameter-values';
 import { copiedEdgesOf, pinCopiedEdges, type CopiedEdge } from './copied-edges';
 import { curvesFromSolved, detectProfiles, ellipsesFromSolved, regionKey, sortedUnique, type DetectedRegion, type DetectedLoop, type LoopPiece, type ProfileAnalysis, type ProfileIssue } from '../sketch/profiles';
-import { textContours } from '../sketch/text-outline';
+import { textCurves } from '../sketch/text-outline';
 import { resolveRef, trackShape, type ResolveOptions, type TrackedShape } from '../provenance/provenance';
 import type {
   BodyOperation,
@@ -882,7 +882,7 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
       [...curvesFromSolved(entities.filter((e) => !helperIds.has(e.id)), res.points, res.radii), ...extra.filter((e): e is Extract<ExtraSketchEntity, { kind: 'text' }> => e.kind === 'text').flatMap((e) => {
         const anchor = res.points[e.anchor];
         if (!anchor) throw new Error(`Text "${e.value}" refers to missing anchor ${e.anchor}.`);
-        return textContours(e.value, e.height, e.font, e.rotation, anchor).map((points, i) => ({ id: `${e.id}:outline:${i}`, shape: { kind: 'spline' as const, points } }));
+        return textCurves(e, anchor);
       })],
       ellipsesFromSolved(entities, res.points, res.ellipses),
     );
@@ -1072,14 +1072,17 @@ export async function sweepRegions(
   ctx: EvalContext,
   step: (region: ProfileRegion) => KernelOp,
 ): Promise<Solid> {
-  let acc: Solid | undefined;
-  for (const region of regions) {
-    const r = await ctx.kernel(step(region), []);
-    const sweep = solidOf(featureId, r, []);
-    acc = acc === undefined ? sweep : await booleanStep(ctx, featureId, 'fuse', acc, sweep);
+  let solids: Solid[] = [];
+  for (const region of regions) solids.push(solidOf(featureId, await ctx.kernel(step(region), []), []));
+  // Joined in pairs, and the pairs in pairs: a line of text has dozens of regions, and a chain would go through all of it for each.
+  while (solids.length > 1) {
+    const next: Solid[] = [];
+    for (let i = 0; i < solids.length; i += 2) next.push(i + 1 < solids.length ? await booleanStep(ctx, featureId, 'fuse', solids[i]!, solids[i + 1]!) : solids[i]!);
+    solids = next;
   }
-  if (acc === undefined) throw fail('NO_PROFILE', 'the profile has no regions');
-  return acc;
+  const [all] = solids;
+  if (all === undefined) throw fail('NO_PROFILE', 'the profile has no regions');
+  return all;
 }
 
 /** Combines a newly created solid into the feature's body, or makes it a new body. */

@@ -103,7 +103,10 @@ describe('validation: sweep', () => {
 
 describe('validation: loft', () => {
   it('needs at least two sections, in order', () => {
-    expect(problemsOf('f10', () => ({ profiles: [profile('s1', 'e')] }))).toEqual(['The sections needs at least 2 entries.']);
+    expect(problemsOf('f10', () => ({ profiles: [profile('s1', 'e')], endPoint: undefined }))).toEqual(['The sections needs at least 2 entries.']);
+    // One section and an end point make a cone or a pyramid.
+    expect(problemsOf('f10', () => ({ profiles: [profile('s1', 'e')], endPoint: { kind: 'sketchPoint', sketchId: 's1', point: 'p' } }))).toEqual([]);
+    expect(problemsOf('f10', () => ({ profiles: [] }))).toEqual(['The sections needs at least one entry.']);
   });
 
   it('an end point is a vertex or a sketch point', () => {

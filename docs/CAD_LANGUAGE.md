@@ -380,7 +380,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - cut: body. remove the shape from this body
   - join: body. add the shape to this body
   - intersect: body. keep only what the shape and this body share
-**loft** Blends through two or more profiles, each on its own plane, with no holes in them.
+**loft** Blends through two or more profiles, each on its own plane, with no holes in them. One profile and an end give a cone or a pyramid.
   - profiles ... (no name needed) profile, required. in order
   - end: sketch.point. close to a tip
   - ruled: true. straight sides

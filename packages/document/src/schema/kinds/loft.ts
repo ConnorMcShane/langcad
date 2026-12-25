@@ -7,7 +7,7 @@ export const loftKind: KindSpec<LoftFeature> = {
   label: 'Loft',
   problems: (f) => {
     const out: string[] = [];
-    out.push(...profilesProblems(f.profiles, 'The sections', 2));
+    out.push(...profilesProblems(f.profiles, 'The sections', f.endPoint === undefined ? 2 : 1));
     if (f.endPoint !== undefined) {
       const e = f.endPoint as { kind?: unknown; vertex?: unknown; sketchId?: unknown; point?: unknown };
       if (e.kind === 'vertex') out.push(...compact([topoRefProblem(e.vertex, 'The end point')]));

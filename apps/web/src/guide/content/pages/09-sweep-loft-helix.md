@@ -26,6 +26,6 @@ A helix is a spiral curve. It makes no solid by itself. Give it a radius, or cli
 **Limits**
 
 - A sweep profile must be closed, and it must sit where the path starts.
-- A loft needs at least two profiles.
+- A loft needs at least two profiles, or one profile and an end point: that makes a cone or a pyramid.
 - A helix needs a turn count above 0.
 - For a screw thread, use the Thread tool. See the page on threads.

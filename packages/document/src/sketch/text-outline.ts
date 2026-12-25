@@ -2,35 +2,105 @@ import fontData from './fonts/helvetiker_regular.typeface.json' with { type: 'js
 type Vec2 = { x: number; y: number };
 
 type Glyph = { ha: number; o?: string };
-const font = fontData as { resolution: number; glyphs: Record<string, Glyph> };
+const font = fontData as { glyphs: Record<string, Glyph> };
 
-/** Build closed, sampled Helvetiker glyph contours in sketch millimetres. */
-export function textContours(value: string, height: number, fontName: string, rotation: number, anchor: { x: number; y: number }): Vec2[][] {
+/** The height of a capital letter in the font's own units: the top of its H. */
+const CAPITAL = 1013;
+/** Straight steps an arc is drawn with on the screen. */
+const STEPS = 6;
+
+/** One side of a letter: straight, or an arc. */
+export type TextPiece = { readonly kind: 'line'; readonly a: Vec2; readonly b: Vec2 } | { readonly kind: 'arc'; readonly center: Vec2; readonly radius: number; readonly startAngle: number; readonly sweep: number };
+
+/**
+ * The arc from `a` to `b` through `m`, or a line when the three are as good as in a row. The font's curves are short, so an arc
+ * through the middle of one is within a hundredth of the letter's height of it, and a kernel measures round faces many times faster
+ * than free-form ones: a line of text has hundreds.
+ */
+function arcThrough(a: Vec2, m: Vec2, b: Vec2): TextPiece {
+  const [px, py, qx, qy] = [m.x - a.x, m.y - a.y, b.x - a.x, b.y - a.y];
+  const cross = 2 * (px * qy - py * qx);
+  const chord = Math.hypot(qx, qy);
+  if (Math.abs(cross) < 0.01 * chord * chord) return { kind: 'line', a, b };
+  const [p2, q2] = [px * px + py * py, qx * qx + qy * qy];
+  const center = { x: a.x + (qy * p2 - py * q2) / cross, y: a.y + (px * q2 - qx * p2) / cross };
+  const startAngle = Math.atan2(a.y - center.y, a.x - center.x);
+  const turn = Math.atan2(b.y - center.y, b.x - center.x) - startAngle;
+  const full = 2 * Math.PI;
+  const ccw = ((turn % full) + full) % full;
+  return { kind: 'arc', center, radius: Math.hypot(a.x - center.x, a.y - center.y), startAngle, sweep: cross > 0 ? ccw : ccw - full };
+}
+
+/** Points along a piece, without its last one. */
+function pointsOf(p: TextPiece): Vec2[] {
+  if (p.kind === 'line') return [p.a];
+  return Array.from({ length: STEPS }, (_, k) => {
+    const t = p.startAngle + (p.sweep * k) / STEPS;
+    return { x: p.center.x + p.radius * Math.cos(t), y: p.center.y + p.radius * Math.sin(t) };
+  });
+}
+
+/**
+ * The closed outlines of a line of text, in sketch millimetres. Each outline is a chain of pieces: corners stay sharp, because no
+ * curve runs through them. `height` is the height of a capital letter.
+ */
+export function textOutlines(value: string, height: number, fontName: string, rotation: number, anchor: Vec2): TextPiece[][] {
   if (fontName.toLowerCase() !== 'helvetiker') throw new Error(`Font "${fontName}" is not available. Choose Helvetiker.`);
-  const scale = height / font.resolution;
-  const c = Math.cos(rotation), s = Math.sin(rotation);
+  const scale = height / CAPITAL;
+  const c = Math.cos(rotation) * scale, s = Math.sin(rotation) * scale;
+  const result: TextPiece[][] = [];
+  /** How far along the line this letter starts, in font units. */
   let pen = 0;
-  const result: Vec2[][] = [];
-  const add = (x: number, y: number, contour: Vec2[]) => contour.push({ x: anchor.x + (pen + x * scale) * c - y * scale * s, y: anchor.y + (pen + x * scale) * s + y * scale * c });
   for (const char of value) {
     const glyph = font.glyphs[char] ?? font.glyphs['?'];
     if (!glyph) continue;
+    const place = (p: Vec2): Vec2 => ({ x: anchor.x + (pen + p.x) * c - p.y * s, y: anchor.y + (pen + p.x) * s + p.y * c });
     const tokens = (glyph.o ?? '').trim().split(/\s+/);
-    let i = 0, current: Vec2[] | null = null, x = 0, y = 0;
-    const close = () => { if (current && current.length >= 3) { current.push(current[0]!); result.push(current); } current = null; };
+    let i = 0;
+    const next = (): Vec2 => ({ x: Number(tokens[i++]), y: Number(tokens[i++]) });
+    let at: Vec2 = { x: 0, y: 0 }, start = at;
+    let pieces: TextPiece[] = [];
+    const line = (to: Vec2): void => {
+      if (to.x !== at.x || to.y !== at.y) pieces.push({ kind: 'line', a: place(at), b: place(to) });
+      at = to;
+    };
+    const close = (): void => {
+      line(start);
+      if (pieces.length > 1) result.push(pieces);
+      pieces = [];
+    };
     while (i < tokens.length) {
       const cmd = tokens[i++]!;
-      if (cmd === 'm') { close(); x = Number(tokens[i++]); y = Number(tokens[i++]); current = []; add(x, y, current); }
-      else if (cmd === 'l' && current) { x = Number(tokens[i++]); y = Number(tokens[i++]); add(x, y, current); }
-      else if (cmd === 'q' && current) {
-        const cx = Number(tokens[i++]), cy = Number(tokens[i++]), ex = Number(tokens[i++]), ey = Number(tokens[i++]);
-        const sx = x, sy = y;
-        for (let k = 1; k <= 8; k++) { const t = k / 8, u = 1 - t; add(u*u*sx + 2*u*t*cx + t*t*ex, u*u*sy + 2*u*t*cy + t*t*ey, current); }
-        x = ex; y = ey;
+      if (cmd === 'm') {
+        close();
+        at = start = next();
+      } else if (cmd === 'l') line(next());
+      else if (cmd === 'q') {
+        // The font format gives the end of the curve first, then the point that pulls it.
+        const from = at, to = next(), pull = next();
+        const middle = { x: (from.x + 2 * pull.x + to.x) / 4, y: (from.y + 2 * pull.y + to.y) / 4 };
+        if (from.x !== to.x || from.y !== to.y) pieces.push(arcThrough(place(from), place(middle), place(to)));
+        at = to;
       } else break;
     }
     close();
     pen += glyph.ha;
   }
   return result;
+}
+
+/** The same outlines as closed chains of points, for drawing and picking. */
+export function textContours(value: string, height: number, fontName: string, rotation: number, anchor: Vec2): Vec2[][] {
+  return textOutlines(value, height, fontName, rotation, anchor).map((pieces) => {
+    const points = pieces.flatMap(pointsOf);
+    return [...points, points[0]!];
+  });
+}
+
+/** Whether a loop's piece is one side of a letter (see textCurves). */
+export const isTextPiece = (id: string): boolean => /:outline:\d+\.\d+/.test(id);
+
+/** The curves of a text in a sketch, as profile detection takes them: every arc runs counter-clockwise. */
+export function textCurves(e: { readonly id: string; readonly value: string; readonly height: number; readonly font: string; readonly rotation: number }, anchor: Vec2): { id: string; shape: TextPiece }[] {
+  return textOutlines(e.value, e.height, e.font, e.rotation, anchor).flatMap((pieces, i) => pieces.map((p, k) => ({ id: `${e.id}:outline:${i}.${k}`, shape: p.kind === 'arc' && p.sweep < 0 ? { ...p, startAngle: p.startAngle + p.sweep, sweep: -p.sweep } : p })));
 }

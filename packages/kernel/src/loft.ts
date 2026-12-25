@@ -81,7 +81,7 @@ function sectionLoops(occt: OcctAdapter, s: Scope, sections: readonly ProfileInp
 
 export function loftSolid(kernel: Kernel, sections: readonly ProfileInput[], spec: LoftSpec, s: Scope): SweepResult {
   const occt = kernel.occt;
-  if (sections.length < 2) throw invalid('loft', 'a loft needs at least two sections');
+  if (sections.length < (spec.startPoint || spec.endPoint ? 1 : 2)) throw invalid('loft', 'a loft needs at least two sections, or one and a point');
   if (typeof spec.ruled !== 'boolean') throw invalid('loft', 'ruled must be true or false');
   sections.forEach((sec, i) => {
     if ((sec.planar.holes ?? []).length > 0) {

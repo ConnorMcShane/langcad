@@ -18,7 +18,7 @@ interface Section {
 /** The sections, in the order the feature lists them. Each is one outer loop; a section with a hole is refused. */
 export function sectionsOf(f: LoftFeature, ctx: EvalContext): Section[] {
   const owner = `loft "${f.name}"`;
-  if (f.profiles.length < 2) throw fail('TOO_FEW_SECTIONS', `${owner}: a loft needs two or more sections`);
+  if (f.profiles.length < (f.endPoint === undefined ? 2 : 1)) throw fail('TOO_FEW_SECTIONS', `${owner}: a loft needs two or more sections, or one section and an end point`);
   const out: Section[] = [];
   for (const [i, p] of f.profiles.entries()) {
     const sel = selectProfiles([p], ctx);

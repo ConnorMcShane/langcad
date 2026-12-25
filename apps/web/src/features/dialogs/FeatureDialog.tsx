@@ -83,7 +83,7 @@ import { useWorkspace, workspaceStore } from '../../state/workspace-store';
 import { Icon } from '../../ui/Icon';
 import { ToolButton } from '../../ui/ToolButton';
 import { bodyCatalog } from '../../viewport/body-catalog';
-import { defaultRegion } from '../../sketch-regions/finished-sketch';
+import { defaultRegions } from '../../sketch-regions/finished-sketch';
 import { closeFeatureDialog, pickKindOf, setDialogPickKind, setListPicker, type ListItem, type ListPickResult } from './dialog-session';
 import { FieldShell, ScalarField, TextField, bodyName } from './fields';
 import { axisLinesOf, axisWorldSegment, showSegment, type AxisLine } from './axis-highlight';
@@ -165,8 +165,8 @@ function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof modellin
   const sketchFeatures = modelling.getState().document.features.filter((f) => f.kind === 'sketch');
   const selected = selectedId && sketchFeatures.some((f) => f.id === selectedId) ? selectedId : [...sketchFeatures].reverse().find((f) => (modelling.getState().sketches.get(f.id)?.regions.length ?? 0) > 0)?.id ?? null;
   const regions = selected ? (modelling.getState().sketches.get(selected)?.regions ?? []) : [];
-  const region = defaultRegion(regions) ?? undefined;
-  const initial0 = selected && region && (dialog.kind === 'extrude' || dialog.kind === 'revolve' || dialog.kind === 'sweep') ? ({ ...base, profiles: [profileRefOf(selected, region)] } as FeatureDraft) : base;
+  const chosen = defaultRegions(regions);
+  const initial0 = selected && chosen.length > 0 && (dialog.kind === 'extrude' || dialog.kind === 'revolve' || dialog.kind === 'sweep') ? ({ ...base, profiles: chosen.map((r) => profileRefOf(selected, r)) } as FeatureDraft) : base;
   // An extrude from a sketch on a face starts as a Join on that face's body (face-extrude.ts).
   const initial = initial0.kind === 'extrude' ? withFaceDefaults(initial0, doc, { operation: false, target: false, flip: false }, false) : initial0;
   // A new hole starts with the points of the sketch that is selected, else of the most recently finished sketch with points.

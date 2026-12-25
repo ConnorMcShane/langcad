@@ -433,6 +433,8 @@ interface RoundPiece {
  * undefined when the path has no sharp corner. Splines at a corner are refused: their tangents are not computed here.
  */
 function sharpJoints(path: Extract<SweepPathSpec, { kind: 'chain' }>, owner: string): Joint[] | undefined {
+  // One curve on its own has no corner, whatever its kind.
+  if (path.segments.length === 1) return undefined;
   const out: Joint[] = [];
   let cur: V3 = path.start;
   let prevT: V3 | undefined;

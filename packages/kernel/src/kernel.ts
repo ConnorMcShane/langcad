@@ -906,13 +906,15 @@ export class Kernel {
         continue;
       }
       const pair = inputEdges[addr.index];
-      const a = pair?.length === 2 ? faceOf.get(pair[0]!) : undefined;
-      const b = pair?.length === 2 ? faceOf.get(pair[1]!) : undefined;
+      // The seam of a face that goes all the way round has that one face, and so has the seam of its result.
+      const seam = pair?.length === 1;
+      const a = pair?.length === 2 || seam ? faceOf.get(pair![0]!) : undefined;
+      const b = seam ? a : pair?.length === 2 ? faceOf.get(pair[1]!) : undefined;
       if (a === undefined || b === undefined) {
         left.push(addr);
         continue;
       }
-      const found = resultEdges.flatMap((faces, e) => (faces.length === 2 && faces.includes(a) && faces.includes(b) ? [e] : []));
+      const found = resultEdges.flatMap((faces, e) => (faces.length === (seam ? 1 : 2) && faces.includes(a) && faces.includes(b) ? [e] : []));
       if (found.length !== 1) {
         left.push(addr);
         continue;

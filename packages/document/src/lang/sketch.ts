@@ -11,7 +11,7 @@ import { beltLength, GT2 } from './belts';
 import type { ExtraSketchEntity, Id, PointSel, ScalarInput, SketchConstraint, SketchConstraintKind, SketchEntity } from '../schema/types';
 import { SKETCH_ORIGIN_ID } from '../schema/types';
 import { curvesFromSolved, detectProfiles, ellipsesFromSolved, regionKey, type DetectedRegion, type ProfileAnalysis } from '../sketch/profiles';
-import { textContours } from '../sketch/text-outline';
+import { textCurves } from '../sketch/text-outline';
 import type { SolverEntity } from '../contracts/solver';
 import type { Steps } from './compile-steps';
 import type { Bound, Len } from './compile-types';
@@ -1115,7 +1115,7 @@ export function regionsOf(s: { readonly entities: readonly SketchEntity[]; reado
     } else if (e.kind === 'projectedEdge') solver.push({ id: e.id, kind: 'line', start: e.start, end: e.end, ...(e.construction ? { construction: true } : {}) });
   }
   try {
-    const texts = extra.flatMap((e) => (e.kind === 'text' && points[e.anchor] ? textContours(e.value, e.height, e.font, e.rotation, points[e.anchor]!).map((p, i) => ({ id: `${e.id}:outline:${i}`, shape: { kind: 'spline' as const, points: p } })) : []));
+    const texts = extra.flatMap((e) => (e.kind === 'text' && points[e.anchor] ? textCurves(e, points[e.anchor]!) : []));
     return detectProfiles([...curvesFromSolved(solver, points, radii), ...texts], ellipsesFromSolved(solver, points, ellipses));
   } catch {
     return null;
