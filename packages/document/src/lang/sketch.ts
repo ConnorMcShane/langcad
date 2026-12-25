@@ -8,6 +8,7 @@
 import { localToModel, yDirOf } from '../regen/frames';
 import type { PlaneFrame, V3 } from '../contracts/kernel';
 import { beltLength, GT2 } from './belts';
+import { hullOf } from './hull';
 import type { ExtraSketchEntity, Id, PointSel, ScalarInput, SketchConstraint, SketchConstraintKind, SketchEntity } from '../schema/types';
 import { SKETCH_ORIGIN_ID } from '../schema/types';
 import { curvesFromSolved, detectProfiles, ellipsesFromSolved, regionKey, type DetectedRegion, type ProfileAnalysis } from '../sketch/profiles';
@@ -406,6 +407,9 @@ export class SketchBuilder {
         ]);
         return;
       }
+      case 'hull':
+        this.hull(name, b, construction);
+        return;
       case 'gear':
         this.gear(name, b);
         return;
@@ -851,6 +855,45 @@ export class SketchBuilder {
     const from = path.length === 2 ? this.c.sketchData(path[0]!) : path.length === 1 ? this.data : undefined;
     const found = from?.gears.get(path.at(-1)!) ?? (path.length === 1 ? this.c.only(path[0]!, 'gears') : undefined);
     return found ?? this.c.fail('UNKNOWN_NAME', `${path.length > 0 ? `'${path.join('.')}' is not a gear` : 'expected the name of a gear'}`, v.span, `Name the sketch and the gear in it, such as meets: small_sketch.pinion.${this.c.drawnNames('gears').length > 0 ? ` Gears so far: ${this.c.drawnNames('gears').join(', ')}.` : ''}`);
+  }
+
+  private hull(name: string, b: Bound, construction: boolean): void {
+    const items = b.rest('circles');
+    if (items.length < 2) this.c.fail('MISSING_SETTING', 'a hull needs two or more circles', b.span, 'Such as hull(circle(center: (0, 0), diameter: 60 mm), circle(center: (130, 0), diameter: 40 mm)).');
+    const rounds = items.map((v) => {
+      if (v.t !== 'call' || v.path[0]!.name !== 'circle') this.c.fail('EXPECTED_SHAPE', 'a hull goes round circles', v.span, 'Write circle(center: (x, y), diameter: d). A corner is a small circle.');
+      const c = this.c.bind(v, OP_BY_NAME.get('circle')!);
+      const d = c.get('diameter');
+      const r = c.get('radius');
+      if (!d === !r) this.c.fail('MISSING_SETTING', 'each circle of a hull needs a diameter or a radius (one of them)', v.span);
+      return { center: this.spot(c.need('center')), radius: d ? half(this.c.positive(d, 'the diameter')) : this.c.positive(r!, 'the radius') };
+    });
+    const waist = b.get('waist');
+    if (waist && rounds.length !== 2) this.c.fail('BAD_SIZE', 'a waist lies between two circles, and this hull has more', waist.span, 'Leave waist out, or make a hull for each pair and join their extrudes.');
+    const hull = hullOf(rounds, waist ? this.c.positive(waist, 'the waist') : undefined);
+    if ('wrong' in hull) this.c.fail('BAD_SIZE', hull.wrong, b.span, hull.hint);
+    const centres = new Map<number, Id>();
+    let n = 0;
+    let waists = 0;
+    const known: { at: Spot; id: Id }[] = [];
+    // Neighbouring curves share the point where they meet.
+    const corner = (at: Spot): Id => {
+      const same = known.find((k) => Math.hypot(k.at[0].num - at[0].num, k.at[1].num - at[1].num) < 1e-9);
+      if (same) return same.id;
+      const id = this.pinned(`${name}_p${++n}`, at);
+      known.push({ at, id });
+      return id;
+    };
+    this.group(name, hull.curves.map((c, i) => {
+      const id = `${name}_${i + 1}`;
+      if (c.kind === 'line') return this.line(id, corner(c.from), corner(c.to), construction);
+      let centre: Id;
+      if (typeof c.on === 'number') {
+        centre = centres.get(c.on) ?? this.pinned(`${name}_c${c.on + 1}`, rounds[c.on]!.center);
+        centres.set(c.on, centre);
+      } else centre = this.pinned(`${name}_w${++waists}`, c.on);
+      return this.arc(id, centre, corner(c.from), corner(c.to), construction);
+    }));
   }
 
   private around([cx, cy]: Spot, r: Len, i: number, n: number, start: Value | undefined): Spot {

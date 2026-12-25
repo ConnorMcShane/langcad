@@ -6,7 +6,7 @@ import { OPS, OP_BY_NAME, type OpSpec } from './catalog';
 
 const HEAD = `# The CAD language
 
-You design solid parts by writing a program, built from top to bottom. The build gives errors with their line, then sizes, hole positions and pictures.
+You design solid parts by writing a program, built from top to bottom.
 
 ## Rules
 
@@ -21,11 +21,11 @@ You design solid parts by writing a program, built from top to bottom. The build
 - \`XY\` is the ground: x right, y back, normal +Z (up). \`XZ\` is the front: x right, y up, normal -Y (towards you). \`YZ\` is the side: x runs along +Y, y up, normal +X.
 - Draw an outline on the plane where you see its full shape; the \`distance\` of the extrude is then the thickness. Flat on the ground: XY. A plate that is thin from front to back: XZ. A plate that is thin from left to right: YZ.
 - \`extrude\` goes along the normal of the sketch plane. \`flip: true\` turns it round. Away from the middle, make a plane first: \`right_side = plane(YZ, offset: gap / 2)\`, then \`sketch(on: right_side)\`.
-- \`on: plate.top\` puts a sketch on a face. Its origin is the model's origin dropped onto that face, not the middle of the face. On a front, back, left or right wall, seen from outside the part, x runs to the right and y is the height above the ground: a rect of height h that stands on the ground has its center at y = h / 2. A cut from a sketch on a face goes into the body without flip.
-- A sketch on a top face sees the part from above: a wall that stands there is a thin rect, as long as the wall and as deep as it is thick, and \`distance\` is how far it rises above that face. A height from the ground includes what is below it.
+- \`on: plate.top\` puts a sketch on a face. Its origin is the model's origin dropped onto that face, not the middle of the face. On a front, back, left or right wall, seen from outside the part, x runs to the right and y is the height above the ground. A cut from a sketch on a face goes into the body without flip.
+- On a top face you see the part from above: a wall there is a thin rect, and \`distance\` is its height above that face. A height from the ground includes what is below it.
 - \`step.top\` is the end of an extrude further along its normal, \`step.bottom\` is the end at the sketch. \`step.side(curve)\` is the face made by that curve of the sketch. \`top\` looks up only when the sketch was on XY.
 - \`front\`, \`back\`, \`left\`, \`right\`, \`up\` and \`down\` name a flat face of an extrude by the way it looks, as you see the part from the front: \`wall.front\`, \`base.up\`.
-- The two broad faces of an upright plate from XZ or YZ are \`wall.top\` and \`wall.bottom\`, and every \`wall.side(...)\` is a narrow edge of it. A hole through it starts on a broad face: \`sketch(on: wall.front)\` for a plate from XZ.
+- An upright plate from XZ has its broad faces at \`wall.front\` and \`wall.back\`: a hole through it starts there.
 - For a printed part, Z is up and the lowest face belongs at z = 0.
 
 ## Sketches
@@ -41,7 +41,7 @@ profile = sketch(on: XZ) {
 \`\`\`
 
 Inside a path, \`arc(to: (x, y), center: (cx, cy))\` goes round to a point; the center is equally far from both its ends. It turns anticlockwise unless you write \`turn: cw\`. The curves of a path are NAME_1, NAME_2 ... in order; the closing side is the last.
-A row or grid of copies is centred on its \`center\`: \`grid(slot(size: (20, 3)), center: (0, 0), count: (1, 5), spacing: (0, 7))\` is five slots side by side along y. \`linear_pattern\` goes one way from the shape that was drawn, so for a centred row draw the first one at \`-(count - 1) / 2 * spacing\`.
+A row or grid of copies is centred on its \`center\`: \`grid(slot(size: (20, 3)), center: (0, 0), count: (1, 5), spacing: (0, 7))\` is five slots side by side along y. \`linear_pattern\` goes one way from the shape that was drawn.
 Only when a place follows from constraints and not from a formula, write \`p = point(guess: (10, 5))\` and add constraints until nothing can move.
 
 ## Bodies
@@ -51,6 +51,10 @@ The first extrude makes a body with the step's name. Add to it with \`join: body
 A part with the same outline all along its length (a channel, a rail, a hook) is one \`path\` on XZ or YZ, extruded by that length. On YZ the extrude runs along X, on XZ it runs towards you, so the body lies at y from minus the length to 0.
 
 A round part (a wheel, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with \`axis = line((0, 0), (0, 10), construction: true)\` beside the outline, then \`wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)\`. Grooves, rims and hubs are corners of that outline, not cuts made afterwards.
+
+## Shape
+
+Most parts are 3D printed, so curves cost nothing: do not build from flat plates, as if cut from a sheet. A round housing or foot is a \`revolve\`, an arm or a lever a thick \`hull\` with a \`waist\`, and \`loft\` blends one outline into another. Round what hands and eyes meet, \`fillet(edges(arm), radius: 4 mm)\` before its holes, and bevel the edge on the print bed by 0.8 mm. But add nothing to a part whose drawing or exact sizes are given.
 
 ## Several parts, and parts that move
 
@@ -121,7 +125,7 @@ rim = edge(post.top, post.side(outline))  # a name to use later: fillet(rim, rad
 ## How to work
 
 1. List what was asked: every size, hole and relation. Decide the origin, and for each piece the plane that shows its outline.
-   Think of the part in use. When it holds or carries something, go through all six directions that thing could move in, the open front too, and give each one a stop: a lip, a hook, a strap, a screw. Say how it goes in and out, what tightens each clamp, and what holds each adjustment. Make the usual sizes of what it fits on params.
+   Think of the part in use. What it holds could move in six directions: give each one a stop, such as a lip, a hook or a screw. Say how it goes in and out, what tightens each clamp, and what holds each adjustment. Make the usual sizes of what it fits on params.
 2. Under the params, write what was asked as \`expect\` lines: \`expect(size: (80, 50, 60))\` for the whole part, and \`expect(hole: 5.5 mm, at: (25, 0, 45))\` for each hole whose place was given. Take them from the request, not your program.
 3. Write the main body, then joins, then cuts and holes, then patterns, then fillets and chamfers.
 4. Build, and fix the first error first: others often follow from it.

@@ -362,10 +362,48 @@ wheel_sketch = sketch(on: wheel_plane) {
 wheel = extrude(wheel_sketch, distance: 10 mm)
 turn = hinge(wheel, on: drive, axis: Z, at: (0, 0, plate_t), from: 0 deg, to: 360 deg)`,
   },
+  {
+    name: 'robot-arm',
+    asks: /\b(robots?|robotic|grippers?|cranes?|arms?|levers?|cranks?|linkages?)\b/i,
+    shows: 'The look of a printed machine: a turned foot, a fork that grows out of it, and a thick arm with a waist and soft edges that turns in it.',
+    program: `model("Robot arm")
+param joint = 60 mm # the round end at the shoulder
+param wrist = 40 mm
+param reach = 120 mm
+param shoulder = 95 mm # height of its axis
+param arm_width = 30 mm
+param cheek = 12 mm # each side of the fork
+param fork_width = arm_width + 2 * sliding + 2 * cheek
+param pin = 12 mm
+foot_sketch = sketch(on: XZ) {
+  axis = line((0, 0), (0, 10), construction: true)
+  outline = path((0, 0), (66, 0), (66, 6), arc(to: (48, 24), center: (66, 24), turn: cw), (48, 34), (0, 34))
+}
+foot = revolve(foot_sketch, axis: foot_sketch.axis)
+foot_rim = chamfer(edges(foot, furthest: -Z), distance: 0.8 mm)
+# One outline for the fork, from inside the foot up round the axis. Round it, then join it, then open it for the arm.
+fork_sketch = sketch(on: XZ) { outline = hull(circle(center: (0, shoulder), diameter: joint), circle(center: (0, 42), diameter: 70), waist: 50) }
+fork = extrude(fork_sketch, distance: fork_width, symmetric: true)
+fork_soft = fillet(edges(fork), radius: 5 mm)
+base = union(foot, fork)
+gap_sketch = sketch(on: YZ) { slit = arch(foot: (0, shoulder + joint), center: (0, 53), width: arm_width + 2 * sliding) }
+gap = extrude(gap_sketch, distance: 200 mm, symmetric: true, cut: foot)
+arm_sketch = sketch(on: XZ) { outline = hull(circle(center: (0, shoulder), diameter: joint), circle(center: (0, shoulder + reach), diameter: wrist), waist: 32) }
+arm = extrude(arm_sketch, distance: arm_width, symmetric: true)
+arm_soft = fillet(edges(arm), radius: 7 mm)
+bore_sketch = sketch(on: XZ) { bore = circle(center: (0, shoulder), diameter: pin + sliding) }
+arm_bore = extrude(bore_sketch, through: true, cut: arm)
+pin_sketch = sketch(on: XZ) { rod = circle(center: (0, shoulder), diameter: pin) }
+axle = extrude(pin_sketch, distance: fork_width, symmetric: true)
+fork_hole = sketch(on: XZ) { bore = circle(center: (0, shoulder), diameter: pin + tight) }
+fork_bore = extrude(fork_hole, through: true, cut: foot)
+lift = hinge(arm, on: foot, axis: axle.side(rod), from: -70 deg, to: 70 deg)
+hold = attach(axle, to: foot)`,
+  },
 ];
 
 /** The special things come first: a wheel with teeth is a gear, and a threaded knob needs its thread explained. */
-const FIRST = ['worm-drive', 'screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'motor-mount', 'wheels-on-an-axle', 'bent-tube', 'square-to-round', 'box-with-lid'];
+const FIRST = ['worm-drive', 'screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'robot-arm', 'motor-mount', 'wheels-on-an-axle', 'bent-tube', 'square-to-round', 'box-with-lid'];
 
 /**
  * The one recipe that a request asks for in so many words, or none. A small model that may choose for itself reads one that does not

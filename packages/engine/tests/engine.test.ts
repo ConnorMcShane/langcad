@@ -787,6 +787,8 @@ describe('the recipe for a request', () => {
     expect(recipeFor('a skateboard rack with four wheels')?.name).toBe('wheels-on-an-axle');
     expect(recipeFor('a phone holder for the car')?.name).not.toBe('wheels-on-an-axle');
     expect(recipeFor('a box for a belt')?.name).not.toBe('belt-drive');
+    expect(recipeFor('a robot arm with three servos')?.name).toBe('robot-arm');
+    expect(recipeFor('a warm lamp for the table')).toBeUndefined();
     expect(recipeFor('an open box without a lid')).toBeUndefined();
     expect(recipeFor('a plate with four holes')).toBeUndefined();
     expect(CadWorkbench.tools({ recipes: false }).map((t) => t.name)).not.toContain('recipe');

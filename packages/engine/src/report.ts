@@ -68,6 +68,19 @@ export interface BuildReport {
   readonly shafts: readonly OnShaft[];
   /** What hangs lower than the wheels, when it has wheels and does not stand on them. */
   readonly below?: BelowWheels;
+  /** How many different parts it has, when every one is a flat shape with sharp edges. */
+  readonly bare?: number;
+}
+
+/**
+ * A whole design of flat plates with sharp edges, as if cut from a sheet: nothing turned, blended or rounded, and no outline with an
+ * arc of its own. One or two such parts are a plain bracket, which is fine.
+ */
+function bareParts(doc: ModelDocument, made: number): number | undefined {
+  if (made < 3) return undefined;
+  const soft = ['fillet', 'chamfer', 'revolve', 'loft', 'sweep', 'draft', 'import'];
+  if (doc.features.some((f) => !f.suppressed && (soft.includes(f.kind) || (f.kind === 'sketch' && f.entities.some((e) => e.kind === 'arc' || e.kind === 'spline'))))) return undefined;
+  return made;
 }
 
 const n = (x: number, digits = 2): string => String(Number(x.toFixed(digits)) + 0);
@@ -526,6 +539,20 @@ function unmet(compiled: Compiled, bodies: readonly BodyFacts3D[]): Diag[] {
   });
 }
 
+/** A fillet or chamfer of many edges that had to leave some out. */
+function leftSharp(compiled: Compiled, f: ModelDocument['features'][number], { of, beside }: { readonly of: number; readonly beside: readonly (readonly string[])[] }): Diag {
+  const count = new Map<string, number>();
+  for (const steps of beside) {
+    const where = steps.length > 1 ? `between ${steps.map((s) => `'${s}'`).join(' and ')}` : `on '${steps[0] ?? f.id}'`;
+    count.set(where, (count.get(where) ?? 0) + 1);
+  }
+  return {
+    severity: 'warning', code: 'EDGES_SHARP', span: compiled.steps.get(f.id)?.span ?? { start: 0, end: 0 },
+    message: `'${f.id}' left ${beside.length} of ${of} edges sharp, without room for this size: ${[...count].map(([w, c]) => `${c} ${w}`).slice(0, 4).join(', ')}`,
+    hint: `The other edges are ${f.kind === 'fillet' ? 'round' : 'bevelled'}. Fine when it is only for the look. Otherwise give these edges a step of their own with a smaller size.`,
+  };
+}
+
 /** What stands closest to the edges of a fillet or chamfer that could not be made: mostly a hole or a step in its way. */
 function inTheWay(f: ModelDocument['features'][number], result: Pick<RegenResult, 'bodies'>, meshes: ReadonlyMap<string, TessellatedBody>): string | undefined {
   if (f.kind !== 'fillet' && f.kind !== 'chamfer') return undefined;
@@ -707,6 +734,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
       const blocker = d && state?.state === 'error' ? inTheWay(f, result, meshes) : undefined;
       if (d && blocker !== undefined) d = { ...d, hint: blocker };
       if (d) diagnostics.push(d);
+      if (state?.state === 'ok' && state.leftSharp) diagnostics.push(leftSharp(compiled, f, state.leftSharp));
       // A sketch with loose points builds, and moves in ways nobody asked for when a size changes.
       const sk = result.sketches.get(f.id);
       if (sk && sk.dof > 0 && state?.state === 'ok') {
@@ -746,7 +774,9 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const visible = bodies.filter((b) => b.visible);
   const weights = weigh(doc, looksOf(compiled), visible);
   const weight = ok && made.some((b) => weights.has(b.id)) ? { grams: [...weights.values()].reduce((k, w) => k + w.grams, 0), without: visible.length - weights.size } : undefined;
-  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, ...(below ? { below } : {}), print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts: result ? withWeights(partsList(doc, bodies, result.paramValues), weight ? weights : new Map()) : [], fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
+  const parts = result ? withWeights(partsList(doc, bodies, result.paramValues), weight ? weights : new Map()) : [];
+  const bare = bareParts(doc, parts.filter((p) => p.get === 'make').length);
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, ...(below ? { below } : {}), ...(bare ? { bare } : {}), print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts, fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */
@@ -813,6 +843,7 @@ export function formatReport(source: string, r: BuildReport): string {
   if (r.motion && r.motion.travels.length === 0 && r.parts.filter((p) => p.get === 'make').reduce((k, p) => k + p.count, 0) > 1) {
     out.push('', 'MOVING PARTS', '- none: the program has no hinge, slider or gears. If a part should turn or slide, say so with a joint; then the build checks it, and the person can move it in the view');
   }
+  if (r.ok && r.bare) out.push('', 'LOOK', `- all ${r.bare} parts are flat shapes with sharp edges, as if cut from a sheet. Unless the request gives their exact shape, make them look printed: hull with a waist for arms, revolve for round housings, corner_radius, and fillet on the outer edges.`);
   if (r.print.length > 0) {
     out.push('', 'PRINTING');
     for (const c of r.print) out.push(`- ${c.ok ? 'ok' : 'CHECK'}: ${c.name}: ${c.text}`);

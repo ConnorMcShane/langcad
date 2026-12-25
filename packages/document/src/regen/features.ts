@@ -1325,16 +1325,68 @@ export function resolveAll(refs: readonly TopoRef[], tracked: TrackedShape, opti
 /** The key part that marks a face the kernel gave no creation label (provenance.ts keys it "F/unlabeled:<index>"). */
 export const UNLABELED = '/unlabeled:';
 
+/** With more edges than this, the search for the ones that work would take too long. */
+const MOST_EDGES = 60;
+
+/**
+ * All edges at once, as asked. When that fails and there are several, one edge without room must not cost the others their
+ * round: halves of the list are tried on top of what already works, so the edges that fail are found one by one. When fewer
+ * than half of the edges work, the size is wrong and not an edge, and the first failure stands.
+ */
+async function asManyEdges(edges: readonly SubshapeAddr[], run: (some: readonly SubshapeAddr[]) => Promise<KernelResult>): Promise<{ result: KernelResult; left: readonly SubshapeAddr[] }> {
+  try {
+    return { result: await run(edges), left: [] };
+  } catch (first) {
+    if (!isKernelFailure(first) || first.code !== 'FAILED_OPERATION' || edges.length < 2 || edges.length > MOST_EDGES) throw first;
+    let works: readonly SubshapeAddr[] = [];
+    let result: KernelResult | undefined;
+    const left: SubshapeAddr[] = [];
+    const take = async (some: readonly SubshapeAddr[], known = false): Promise<void> => {
+      if (left.length * 2 > edges.length) throw first;
+      if (!known) {
+        try {
+          const next = [...works, ...some];
+          result = await run(next);
+          works = next;
+          return;
+        } catch (e) {
+          if (!isKernelFailure(e) || e.code !== 'FAILED_OPERATION') throw e;
+        }
+      }
+      if (some.length === 1) {
+        left.push(some[0]!);
+        return;
+      }
+      const mid = Math.ceil(some.length / 2);
+      await take(some.slice(0, mid));
+      await take(some.slice(mid));
+    };
+    await take(edges, true);
+    if (!result || left.length * 2 > edges.length) throw first;
+    return { result, left };
+  }
+}
+
+/** Where edges lie, by the steps that made the faces on both sides of each. */
+function between(edges: readonly SubshapeAddr[], tracked: TrackedShape): readonly (readonly string[])[] {
+  const maker = new Map(tracked.items.flatMap((i) => (i.kind === 'face' ? [[i.key, i.createdBy] as const] : [])));
+  return edges.map((e) => {
+    const key = tracked.items.find((i) => i.kind === 'edge' && i.index === e.index)?.key ?? '';
+    return [...new Set(key.replace(/#.*$/, '').split('&').flatMap((k) => maker.get(k) ?? []))].sort();
+  });
+}
+
 export async function evalEdgeOp(f: FilletFeature | ChamferFeature, ctx: EvalContext): Promise<Outcome> {
   const found = ctx.bodyFor(f.target);
   if (!found) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
   const input = refuseUnsewn(found, `The ${f.kind} of "${f.name}"`);
   const size = f.kind === 'fillet' ? positive(f.radius, LENGTH, ctx.values, 'radius') : positive(f.distance, LENGTH, ctx.values, 'distance');
   const edges: SubshapeAddr[] = resolveAll(f.edges, input.tracked, ctx.resolve).map((index) => ({ input: 0, kind: 'edge', index }));
-  const op: KernelOp = f.kind === 'fillet' ? { op: 'fillet', radius: size, edges } : { op: 'chamfer', distance: size, edges };
-  const result = await ctx.kernel(op, [input.token]);
+  const run = (some: readonly SubshapeAddr[]): Promise<KernelResult> => ctx.kernel(f.kind === 'fillet' ? { op: 'fillet', radius: size, edges: some } : { op: 'chamfer', distance: size, edges: some }, [input.token]);
+  const { result, left } = await asManyEdges(edges, run);
   const solid = solidOf(f.id, result, [input.tracked]);
-  return { state: { state: 'ok' }, out: outputOf([{ bodyId: input.bodyId, token: solid.token, sessionId: ctx.sessionId, tracked: solid.tracked, bounds: solid.bounds, solids: solid.solids, volume: solid.volume }]) };
+  const skipped = left.length > 0 ? { summary: `${left.length} of ${edges.length} edges stayed sharp: they have no room for this size.`, leftSharp: { of: edges.length, beside: between(left, input.tracked) } } : {};
+  return { state: { state: 'ok', ...skipped }, out: outputOf([{ bodyId: input.bodyId, token: solid.token, sessionId: ctx.sessionId, tracked: solid.tracked, bounds: solid.bounds, solids: solid.solids, volume: solid.volume }]) };
 }
 
 /**
