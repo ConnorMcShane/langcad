@@ -1,24 +1,53 @@
-# LangCAD Studio
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo/langcad-logo-dark.svg">
+    <img src="docs/images/logo/langcad-logo-light.svg" alt="LangCAD" width="440">
+  </picture>
+</p>
 
-**Parametric CAD in your browser, where the model is a short program that you and an AI can both read, write and change.**
+<p align="center"><b>CAD that you and an AI can both read, write and change.</b></p>
 
-Draw a sketch, extrude it, add holes and fillets, and change any size later. Or describe the part, and let an AI write it. Both ways give the same thing: a readable list of steps that you own.
+**LangCAD** is a small language for 3D parts and assemblies. **LangCAD Studio** is the CAD app built on it, and it runs in your browser.
 
-![A small synth in LangCAD Studio, with the program beside it](docs/images/app.png)
+Draw a sketch, extrude it, add holes and fillets, and change any size later. Or describe the part, and let an AI write it. Both ways give the same thing: a short, readable list of steps that you own.
+
+<p align="center">
+  <a href="docs/video/langcad-tour.mp4"><img src="docs/video/langcad-tour.jpg" alt="Watch the tour of LangCAD Studio, 3 minutes and 20 seconds" width="720"></a>
+</p>
+
+<p align="center"><a href="docs/video/langcad-tour.mp4">Watch the tour</a> (3 min 20 s, with sound and captions): one request to an AI becomes a desk lamp, which is then changed by hand.</p>
 
 > **Status:** in active development. The app works, and the [plan](docs/PLAN.md) shows what is live and what comes next.
 
 ## Contents
 
-[What it does](#what-it-does) · [The model is a program](#the-model-is-a-program) · [Working with an AI](#working-with-an-ai) · [Start](#start) · [Command line](#on-the-command-line) · [Benchmark](#how-well-do-ai-models-design-parts) · [Code](#how-the-code-is-laid-out) · [Limits](#what-it-cannot-do-yet)
+[Start](#start) · [What it does](#what-it-does) · [The model is a program](#the-model-is-a-program) · [Working with an AI](#working-with-an-ai) · [Command line](#on-the-command-line) · [Benchmark](#how-well-do-ai-models-design-parts) · [Code](#how-the-code-is-laid-out) · [Limits](#what-it-cannot-do-yet)
+
+## Start
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```sh
+git clone https://github.com/ConnorMcShane/langcad.git
+cd langcad
+npm install
+npm run dev        # the app, on http://localhost:5173
+npm run dev:ai     # in a second terminal, only for the AI assistant
+```
+
+Open http://localhost:5173. To see something at once, choose **Program**, then **Open...**, and take a file from `packages/engine/examples`: `hinged-box.cad` is a small one, `small-synth.cad` the largest. The app has a user guide behind the **?** at the top right.
+
+**Private by default:** projects stay in your browser. Nothing is sent out, unless you choose a cloud model or Claude Code.
 
 ## What it does
+
+![A small synth in LangCAD Studio, with the program beside it](docs/images/app.png)
 
 **Model**
 
 - Sketches with constraints and dimensions, then extrude, revolve, sweep, loft, shell, holes, real threads, patterns, mirrors, fillets, chamfers and text.
 - Sizes have names and formulas, such as `width / 2`. Change one, and the part is built again.
-- Import STEP, STL, DXF and SVG. Export STL, 3MF, STEP, GLB and OBJ.
+- Import STEP, STL, 3MF, DXF and SVG. Export STL, 3MF, STEP, GLB and OBJ.
 
 **Assemble**
 
@@ -47,7 +76,7 @@ The inside of the synth above: every cable knows which pins it joins. These are 
 
 ## The model is a program
 
-The language is called **LangCAD**. It is a package of its own, and this app is its first user.
+This is a whole LangCAD program. The language is a [package of its own](packages/language/README.md), and the app is its first user.
 
 ```
 model("Cable clip")
@@ -107,23 +136,7 @@ The AI has no buttons for particular shapes. It writes the same text you do. Aft
 | A model on your own computer | Enough memory, and patience: see [local models](docs/LOCAL_MODELS.md) |
 | Any other chat | **Copy AI guide** in the program pane gives you the language guide to paste. Paste the program that comes back into the app |
 
-## Start
-
-You need [Node.js](https://nodejs.org) 22 or newer.
-
-```sh
-git clone https://github.com/ConnorMcShane/langcad.git
-cd langcad
-npm install
-npm run dev        # the app, on http://localhost:5173
-npm run dev:ai     # in a second terminal, only for the AI assistant
-```
-
-The examples are in `packages/engine/examples`. In the app, open one with **Program**, then **Open...**. `small-synth.cad` and `hue-console.cad` are the largest.
-
-**Private by default:** projects stay in your browser. Nothing is sent out, unless you choose a cloud model or Claude Code.
-
-### On the command line
+## On the command line
 
 Build, measure and draw a part without the app, or write its assembly guide and its drawings:
 
@@ -133,16 +146,18 @@ npm run cad -- packages/engine/examples/hinged-box.cad --guide guide.html --draw
 npm run cad -- packages/engine/examples/enclosure.cad --export enclosure.3mf --made
 ```
 
+A program can also use a STEP, STL or 3MF file that lies beside it. `npm run cad -- --import part.step` writes the line for it, and `npm run cad -- --help` lists the rest.
+
 ## How well do AI models design parts?
 
 The project has its own benchmark. Fixed checks give every mark, never another AI.
 
-| Tasks | Claude Opus 5.6 | Claude Haiku 5.5 |
+| Tasks (25 December 2026) | Claude Opus 5.6 | Claude Haiku 5.5 |
 |---|---|---|
 | 21 main tasks: from text, drawings, photos and existing parts | 100% | 97% |
-| 14 harder ones on trial: assemblies, everyday requests and machines | 96% | 91% |
+| 14 harder ones on trial: assemblies, everyday requests and machines | 96% | 90% |
 
-Each number is from one run, so a few percent can be chance. The language was improved with many of these tasks in view; some are held back to keep the result honest. Run the app and open `/benchmarks/`, or read [how it works](docs/BENCHMARK.md).
+Each number is from one run, so a few percent can be chance. Haiku ran on version 1.25 of the language, and Opus on 1.17. The language was improved with many of these tasks in view; some are held back to keep the result honest. Run the app and open `/benchmarks/`, or read [how it works](docs/BENCHMARK.md).
 
 ## How the code is laid out
 

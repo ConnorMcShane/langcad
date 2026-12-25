@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { PRODUCT_NAME } from '@cad/config';
+import { Logo } from '../src/ui/Logo';
 import { byTime, compareRuns, duration, leaderboard, percent, tokens, type Change } from '@cad/benchmark/analysis';
 import { CATEGORIES, CATEGORY_LABEL, rightFirstTime, type Run, type RunHead } from '@cad/benchmark/types';
 import { RunView } from '@cad/benchmark/view/run';
@@ -18,7 +19,7 @@ export function BenchmarksPage() {
     <main className="b-page">
       <header className="b-header">
         <div>
-          <p className="b-brand">{PRODUCT_NAME}</p>
+          <p className="b-brand"><Logo size={22} />{PRODUCT_NAME}</p>
           <h1>Benchmarks</h1>
           <p className="b-soft">How well AI models design parts in the CAD language. Fixed checks on the geometry and the program give every mark. No AI judges.</p>
         </div>

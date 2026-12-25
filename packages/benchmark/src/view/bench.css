@@ -17,7 +17,7 @@ button, select { font: inherit; color: var(--text); background: var(--bg-input);
 .b-page { max-width: 1180px; margin: 0 auto; padding: 24px 28px 56px; display: grid; gap: 24px; }
 .b-page > * { min-width: 0; }
 .b-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
-.b-brand { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.b-brand { display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
 .b-nav { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .b-nav a[aria-current] { color: var(--text); font-weight: 600; }
 .b-soft { color: var(--text-2); }

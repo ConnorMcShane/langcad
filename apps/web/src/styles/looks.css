@@ -58,12 +58,6 @@
   border-bottom-color: transparent;
 }
 
-:root[data-look='graphite'] .brand-mark,
-:root[data-look='float'] .brand-mark,
-:root[data-look='workshop'] .brand-mark {
-  background: var(--accent);
-}
-
 /* Float: the panels are rounded cards over the scene, with more air. */
 :root[data-look='float'] {
   --bg-chrome: #14131c;

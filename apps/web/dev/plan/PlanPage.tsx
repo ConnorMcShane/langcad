@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { PRODUCT_NAME } from '@cad/config';
+import { Logo } from '../../src/ui/Logo';
 import { useAnswers } from './answers';
 import { dayToIso } from './dates';
 import { DecisionsPanel } from './DecisionsPanel';
@@ -17,7 +18,7 @@ export function PlanPage({ source }: { /** The text of docs/PLAN.md. */ source: 
       <a className="skip-link" href="#decisions">Skip to content</a>
       <header className="plan-header">
         <div className="plan-title">
-          <p className="brand">{PRODUCT_NAME}</p>
+          <p className="brand"><Logo size={22} />{PRODUCT_NAME}</p>
           <h1>Plan</h1>
           <p className="updated">
             {plan.updated ? (

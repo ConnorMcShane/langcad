@@ -7,6 +7,7 @@ import { useWorkspace } from '../state/workspace-store';
 import { useAssistant } from '../assistant/store';
 import { sharingCompany } from '../assistant/store/selectors';
 import { Icon } from '../ui/Icon';
+import { Logo } from '../ui/Logo';
 import { ToolButton } from '../ui/ToolButton';
 import { toggleToolSearch } from './tool-search/shortcut';
 import { TOOL_SEARCH_BUTTON } from './tool-search/ToolSearch';
@@ -30,7 +31,7 @@ export function TopBar() {
     <header className="topbar">
       <div className="topbar-brand">
         <span className="brand-mark" aria-hidden="true">
-          <Icon name="logo" size={18} />
+          <Logo size={22} />
         </span>
         <span className="brand-name">{PRODUCT_NAME}</span>
         <span className="topbar-sep" aria-hidden="true" />

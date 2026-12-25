@@ -21,6 +21,10 @@ export function openAssistantWindow(): void {
   const win = window.open('', 'assistant', 'popup,width=460,height=820');
   if (!win) return assistantWindowStore.setState({ blocked: true });
   win.document.title = `Assistant – ${PRODUCT_NAME}`;
+  const icon = win.document.createElement('link');
+  icon.rel = 'icon';
+  icon.href = new URL('/favicon.svg', window.location.href).href;
+  win.document.head.append(icon);
   const stop = followLook(document, win.document);
   const closed = (): void => dockAssistant();
   const leave = (): void => win.close();

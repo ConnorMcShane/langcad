@@ -1,0 +1,347 @@
+1
+00:00:00,079 --> 00:00:01,878
+What if CAD had its own language?
+
+2
+00:00:01,878 --> 00:00:04,041
+One that people and AI can both read,
+
+3
+00:00:04,041 --> 00:00:05,241
+and both write.
+
+4
+00:00:05,676 --> 00:00:06,939
+This is LangCAD.
+
+5
+00:00:06,939 --> 00:00:08,889
+Every line is a step in the design.
+
+6
+00:00:08,889 --> 00:00:09,764
+A sketch.
+
+7
+00:00:09,764 --> 00:00:10,464
+A solid.
+
+8
+00:00:10,464 --> 00:00:11,089
+A hole.
+
+9
+00:00:11,089 --> 00:00:12,101
+A hinge.
+
+10
+00:00:13,059 --> 00:00:14,384
+Sizes have names,
+
+11
+00:00:14,384 --> 00:00:16,647
+and one size can depend on another.
+
+12
+00:00:16,647 --> 00:00:18,034
+So when a number changes,
+
+13
+00:00:18,034 --> 00:00:20,259
+everything built on it moves too.
+
+14
+00:00:21,940 --> 00:00:24,078
+That's what makes it work for AI.
+
+15
+00:00:24,078 --> 00:00:25,628
+A finished 3D shape doesn't
+
+16
+00:00:25,628 --> 00:00:27,053
+say how it was made.
+
+17
+00:00:27,053 --> 00:00:28,128
+This does.
+
+18
+00:00:28,128 --> 00:00:30,103
+So an AI can read the design,
+
+19
+00:00:30,103 --> 00:00:31,565
+find the line that matters,
+
+20
+00:00:31,565 --> 00:00:33,115
+and change just that.
+
+21
+00:00:33,862 --> 00:00:35,637
+LangCAD Studio is the CAD
+
+22
+00:00:35,637 --> 00:00:37,287
+app built on top of it.
+
+23
+00:00:37,287 --> 00:00:38,962
+Change a size in the panel,
+
+24
+00:00:38,962 --> 00:00:40,924
+and the text changes with it.
+
+25
+00:00:40,924 --> 00:00:43,412
+The text and the model are the same design,
+
+26
+00:00:43,412 --> 00:00:45,387
+so they can't drift apart.
+
+27
+00:00:46,186 --> 00:00:48,123
+Here's a design from scratch.
+
+28
+00:00:48,123 --> 00:00:49,660
+Claude is connected to the app,
+
+29
+00:00:49,660 --> 00:00:52,535
+and gets one request: a small desk lamp,
+
+30
+00:00:52,535 --> 00:00:54,110
+with a head that tilts.
+
+31
+00:00:54,532 --> 00:00:56,970
+It doesn't send back a picture, or a mesh.
+
+32
+00:00:56,970 --> 00:00:58,420
+It writes LangCAD.
+
+33
+00:00:58,420 --> 00:00:59,382
+The app builds it,
+
+34
+00:00:59,382 --> 00:01:02,270
+measures it, and reports any problems back.
+
+35
+00:01:03,385 --> 00:01:05,755
+Two and a half minutes later, there's a lamp.
+
+36
+00:01:05,755 --> 00:01:08,380
+Three parts to make, a hinge, screws,
+
+37
+00:01:08,380 --> 00:01:10,505
+brass inserts, a cable channel,
+
+38
+00:01:10,505 --> 00:01:13,205
+and an LED ring from the parts library.
+
+39
+00:01:13,575 --> 00:01:14,475
+Now it's your turn,
+
+40
+00:01:14,475 --> 00:01:16,400
+and you don't have to touch the code.
+
+41
+00:01:16,400 --> 00:01:18,012
+The sizes are in the panel.
+
+42
+00:01:18,012 --> 00:01:19,062
+Make it taller.
+
+43
+00:01:19,062 --> 00:01:20,675
+Make the shade wider.
+
+44
+00:01:23,878 --> 00:01:25,865
+Round an edge with the fillet tool.
+
+45
+00:01:25,865 --> 00:01:26,890
+Want more?
+
+46
+00:01:26,890 --> 00:01:28,752
+Open that fillet in the feature tree,
+
+47
+00:01:28,752 --> 00:01:30,402
+and change the radius.
+
+48
+00:01:33,951 --> 00:01:35,335
+Every step is still there,
+
+49
+00:01:35,335 --> 00:01:37,398
+so the whole design can be played back,
+
+50
+00:01:37,398 --> 00:01:39,110
+one feature at a time.
+
+51
+00:01:43,372 --> 00:01:45,202
+And because the design is text,
+
+52
+00:01:45,202 --> 00:01:47,815
+you can switch AI models halfway.
+
+53
+00:01:47,815 --> 00:01:48,840
+This is Gemma,
+
+54
+00:01:48,840 --> 00:01:51,727
+a small model running on the computer itself.
+
+55
+00:01:51,727 --> 00:01:53,102
+It changes two numbers,
+
+56
+00:01:53,102 --> 00:01:54,902
+and leaves the rest alone.
+
+57
+00:01:56,183 --> 00:01:58,355
+Then Claude Haiku picks up the same lamp,
+
+58
+00:01:58,355 --> 00:02:00,155
+and adds a tray to the base.
+
+59
+00:02:05,680 --> 00:02:07,732
+Three AI models, one design.
+
+60
+00:02:07,732 --> 00:02:09,632
+And you can read every change.
+
+61
+00:02:10,976 --> 00:02:12,588
+Real parts are built in.
+
+62
+00:02:12,588 --> 00:02:13,763
+More than four hundred and
+
+63
+00:02:13,763 --> 00:02:15,513
+fifty of them: screens,
+
+64
+00:02:15,513 --> 00:02:18,363
+sliders, switches, boards and speakers.
+
+65
+00:02:18,363 --> 00:02:21,101
+Click a face, and the holes are cut to fit.
+
+66
+00:02:22,993 --> 00:02:24,275
+When the design is done,
+
+67
+00:02:24,275 --> 00:02:26,925
+the app draws every part, with dimensions.
+
+68
+00:02:28,531 --> 00:02:29,873
+It takes the lamp apart,
+
+69
+00:02:29,873 --> 00:02:32,223
+and lists what to make, and what to buy.
+
+70
+00:02:33,914 --> 00:02:36,006
+And it puts together the assembly guide,
+
+71
+00:02:36,006 --> 00:02:38,031
+with a picture for every step.
+
+72
+00:02:40,934 --> 00:02:41,948
+The print check compares
+
+73
+00:02:41,948 --> 00:02:43,498
+each part with the printer.
+
+74
+00:02:43,498 --> 00:02:45,423
+This arm is too tall for the bed,
+
+75
+00:02:45,423 --> 00:02:46,661
+so it says so.
+
+76
+00:02:47,551 --> 00:02:49,469
+And it goes well beyond a lamp.
+
+77
+00:02:49,469 --> 00:02:51,244
+This is a synth, with its keys,
+
+78
+00:02:51,244 --> 00:02:53,081
+circuit boards and cables.
+
+79
+00:02:56,690 --> 00:02:58,296
+A console for smart lamps,
+
+80
+00:02:58,296 --> 00:03:01,171
+with a touch screen and a Raspberry Pi inside.
+
+81
+00:03:04,157 --> 00:03:05,295
+And a robot arm,
+
+82
+00:03:05,295 --> 00:03:07,370
+with a slider for every joint.
+
+83
+00:03:09,014 --> 00:03:09,976
+LangCAD.
+
+84
+00:03:09,976 --> 00:03:12,589
+A language for CAD, for people and AI.
+
+85
+00:03:12,589 --> 00:03:15,276
+And LangCAD Studio, the app to use it in.
+
+86
+00:03:15,276 --> 00:03:17,414
+Install it, and try it yourself.
+
+87
+00:03:17,414 --> 00:03:19,014
+Link in the description.

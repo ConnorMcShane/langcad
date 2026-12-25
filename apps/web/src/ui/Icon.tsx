@@ -39,7 +39,6 @@ export type IconName =
   | 'vertex'
   | 'section'
   | 'flip'
-  | 'logo'
   | 'panel-left'
   | 'panel-right'
   | 'own-window'
@@ -437,12 +436,6 @@ const PATHS: Record<IconName, ReactElement> = {
     <>
       <path d="M2.5 5.5h8.5M9 3l2.5 2.5L9 8" />
       <path d="M13.5 10.5H5M7 8l-2.5 2.5L7 13" />
-    </>
-  ),
-  logo: (
-    <>
-      <path d="M8 1.5 14 5v6l-6 3.5L2 11V5z" />
-      <path d="M2 5l6 3.5L14 5M8 8.5v6" />
     </>
   ),
   'panel-left': (
