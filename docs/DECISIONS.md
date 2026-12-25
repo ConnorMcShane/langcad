@@ -590,3 +590,13 @@ The window reads the program that it would write before it is kept, so a belt th
 **Decision.** The workers read `engines.json` beside the app when they start. It can name another `.wasm` file for `geometry` (Open CASCADE) and for `sketches` (PlaneGCS). Empty, or no such file, means the one that came with the app. So a person can use a changed library without building the app again.
 
 **No silent way back.** A named file that cannot be loaded is an error that is shown: a person who changes a library must know which one runs.
+
+## ADR-039: a bought part may sit on a sketch
+
+**Date:** 2026-12-25. **Status:** accepted.
+
+**Decision.** `at:` of a screw, nut, washer, bearing, insert, motor or library part names a point or a shape of a sketch, a list of them, or a whole sketch: `part("rotary-encoder-ec11", at: front.volume)`. The part faces out of the sketch, and `flip: true` turns it round. The document stores the ids of the sketch points (`on: { sketchId, spots }`); a rect or a slot is stored as the two points it lies halfway between, written as `middle(a, b)`. Places are worked out at each build, so the part follows its sketch. Language 1.20.
+
+**Why.** Places in space with `facing:` along X, Y or Z cannot say anything about a face that leans, such as the front of a console. The numbers had to be worked out by hand, and were wrong after each change.
+
+**Limits.** The Insert window still puts parts only on faces and in holes along X, Y or Z; it keeps a part that sits on a sketch where it is. A hinge on a motor that sits on a sketch needs `axis:`.

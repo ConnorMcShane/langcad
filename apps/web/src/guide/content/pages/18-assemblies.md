@@ -15,7 +15,7 @@ A model can hold several parts that fit and move. Ask the assistant for one, suc
 
 - **Take apart** draws the parts away from each other, each the way it comes out. Drag a part then to put it somewhere else: it goes along one direction at a time, and takes along what sits on it. The place is saved with the model and used in the guide. **Automatic** forgets the places you gave.
 - **Parts** lists what to make and what to buy, with the weights that are known.
-- **Guide** shows how to put it together, one picture for each step.
+- **Guide** shows what to buy, what to make and how to put it together, one picture for each step. It is on the tool bar too.
 - **Drawing**, on the part bar under More, gives a sheet with sizes and angles for each part. **Add a size** and **Add a note** put your own on it with a few clicks. Drag them to move them. They are saved with the model. When the part changes so that a size no longer fits, it turns red instead of showing a wrong number.
 
 **Parts to buy, and parts of your own**

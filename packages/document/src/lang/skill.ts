@@ -73,7 +73,7 @@ A round face is an axis too: \`axis: bore.side(circle)\`. A joint makes no shape
 
 ## Parts that are bought
 
-\`at\` is a place on the face the part sits on, \`facing\` the way it stands out of it. The shaft of a screw goes the other way.
+\`at\` is a place on the face the part sits on, \`facing\` the way it stands out of it. The shaft of a screw goes the other way. Or \`at\` names a hole or shape of a sketch, also on a slope: it faces out of that.
 
 \`\`\`
 bolts = screw("M5", length: 20 mm, at: [(-15, 0, 12), (15, 0, 12)])
@@ -115,18 +115,18 @@ edges(boss)  # edges of what the step boss made
 edges(plate, parallel: X, near: (0, width / 2, t))  # the one edge nearest to a place
 edge(plate.top, plate.side(outline_right))  # one edge: where two faces meet
 faces(plate, normal: +Z, furthest: +Z)  # the highest flat face
-rim = edge(post.top, post.side(outline))  # a name for an edge or a face, to use later: fillet(rim, radius: 1 mm)
+rim = edge(post.top, post.side(outline))  # a name to use later: fillet(rim, radius: 1 mm)
 \`\`\`
 
 ## How to work
 
 1. List what was asked: every size, hole and relation. Decide the origin, and for each piece the plane that shows its outline.
-   Then think of the part in use. When it holds or carries something, go through all six directions that thing could move in, the open front too, and give each one a stop: a lip, a hook, a strap, a screw. Say how it goes in and out, what tightens each clamp, and what holds each adjustment. Make the usual sizes of what it fits on params.
-2. Under the params, write what was asked as \`expect\` lines: \`expect(size: (80, 50, 60))\` for the whole part, and \`expect(hole: 5.5 mm, at: (25, 0, 45))\` for each hole whose place was given. Take them from the request, not from your program.
+   Think of the part in use. When it holds or carries something, go through all six directions that thing could move in, the open front too, and give each one a stop: a lip, a hook, a strap, a screw. Say how it goes in and out, what tightens each clamp, and what holds each adjustment. Make the usual sizes of what it fits on params.
+2. Under the params, write what was asked as \`expect\` lines: \`expect(size: (80, 50, 60))\` for the whole part, and \`expect(hole: 5.5 mm, at: (25, 0, 45))\` for each hole whose place was given. Take them from the request, not your program.
 3. Write the main body, then joins, then cuts and holes, then patterns, then fillets and chamfers.
-4. Build. Fix the first error first: later errors often follow from it.
-5. When it builds, check the report and the picture against your list: size, solids, each hole.
-6. Stop when every item on your list is confirmed. If you would have to tell the user of a weakness, such as a thing that can fall out, the design is not finished: fix it first.
+4. Build, and fix the first error first: others often follow from it.
+5. Then check the report and the picture against your list: size, solids, each hole.
+6. Stop when every item is confirmed. A weakness that you would have to tell the user of, such as a thing that can fall out: fix it.
 `;
 
 const EXAMPLE = `## Example
@@ -182,7 +182,7 @@ function entry(o: OpSpec): string {
 
 /** One step on one line: its settings, with ? after those that may be left out. */
 function signature(o: OpSpec): string {
-  const args = o.args.filter((x) => !['construction', 'imported', 'font'].includes(x.name)).map((x) => {
+  const args = o.args.filter((x) => !['construction', 'imported', 'font'].includes(x.name) && !(o.group === 'standard' && x.name === 'flip')).map((x) => {
     const mark = x.required ? '' : '?';
     return x.positional ? `${x.name}${mark}${x.rest ? ', ...' : ''}` : `${x.name}${mark}: ${x.type}`;
   });
@@ -190,7 +190,7 @@ function signature(o: OpSpec): string {
 }
 
 /** Not in the short list: an import needs a file, and what is added to a drawing is done on the drawing. The full reference has them. */
-const LATER: ReadonlySet<string> = new Set(['import', 'drawing_size', 'drawing_note']);
+const LATER: ReadonlySet<string> = new Set(['import', 'middle', 'drawing_size', 'drawing_note']);
 
 /** The catalogue as text: every step, shape and setting the compiler knows. `only` gives one entry, `short` one line for each that a model can write: an import needs the fingerprint of a file. */
 export function languageReference(options: { readonly only?: string; readonly short?: boolean } = {}): string {

@@ -19,7 +19,7 @@ Changes are saved for you a moment after you stop editing, about half a second. 
 
 **If the page closes or the browser crashes**
 
-Unsaved edits are kept on this computer as unsaved copies. Open the project again to review them. You can restore one to carry on from it. If a copy cannot be read, the app keeps it aside and says so. Nothing is overwritten.
+Unsaved edits are kept on this computer as unsaved copies. When you open the project again, you carry on where you left off, also with work that you did not save. To go back to the saved version, or to an older copy, open the project menu and choose the unsaved copies. If a copy cannot be read, the app keeps it aside and says so. Nothing is overwritten.
 
 **One project, one tab**
 

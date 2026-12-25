@@ -27,10 +27,11 @@ async function keepPlaces(source: string): Promise<void> {
 const nameOf = (id: string): string => id.replaceAll('_', ' ');
 
 export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: SceneViewport | null; shown: boolean; bodies: Readonly<Record<string, DisplayMesh>>; hidden: readonly string[] }) {
-  const { mechanism, values, playing, apart, steps, byHand } = useStore(motionStore);
+  const { mechanism, values, playing, apart, steps, byHand, guideAsked } = useStore(motionStore);
   const built = useStore(modelling.store, (s) => s.mechanism);
   const doc = useStore(modelling.store, (s) => s.document);
   const paramValues = useStore(modelling.store, (s) => s.paramValues);
+  const sketches = useStore(modelling.store, (s) => s.sketches);
   const looks = useStore(modelling.store, (s) => s.looks);
   const [listed, setListed] = useState(false);
   const [guide, setGuide] = useState<MadePage | null>(null);
@@ -57,8 +58,8 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
   // Worked out only when someone wants to see it.
   useEffect(() => {
     if (!asked || !several) return;
-    return runExploded(meshes, partHints(doc, mechanism, paramValues), (found) => motionStore.setState({ steps: found }), () => setFailed(true));
-  }, [asked, several, meshes, doc, mechanism, paramValues]);
+    return runExploded(meshes, partHints(doc, mechanism, paramValues, sketches), (found) => motionStore.setState({ steps: found }), () => setFailed(true));
+  }, [asked, several, meshes, doc, mechanism, paramValues, sketches]);
 
   useEffect(() => {
     if (!viewport) return;
@@ -99,7 +100,7 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
       title: doc.name,
       bodies: new Map(meshes.map((m) => [m.bodyId, drawnBody(m)])),
       names: new Map(doc.bodies.map((b) => [b.id, b.name])),
-      hints: partHints(doc, mechanism, paramValues),
+      hints: partHints(doc, mechanism, paramValues, sketches),
       parts: allParts(),
       drives: mechanism.drives,
       byHand,
@@ -108,6 +109,14 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
     };
     setGuide({ heading: 'Assembly guide', wait: 'Drawing the steps…', title: doc.name, id: 'assembly-guide', make: (done, failed) => runGuide(input, done, failed) });
   };
+
+  useEffect(() => {
+    if (!guideAsked) return;
+    motionStore.setState({ guideAsked: false });
+    if (several) openGuide();
+    // Only the question opens it, not a change of the model.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guideAsked]);
 
   if (!shown || (mechanism.drives.length === 0 && !several)) return null;
   const moved = apart !== 0 || Object.values(values).some((v) => v !== 0);

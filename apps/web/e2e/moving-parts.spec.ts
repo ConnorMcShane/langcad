@@ -71,10 +71,10 @@ test('an assembly without joints comes apart in the view, and has a list of part
   await page.getByTestId('parts-toggle').click();
 
   // The guide: every step with its picture, and a file to keep.
-  await page.getByTestId('assembly-guide-open').click();
+  await page.getByTestId('guide-tool').click();
   const guide = page.frameLocator('[data-testid="assembly-guide-page"]');
-  await expect(guide.getByRole('heading', { level: 2 })).toHaveText(['Step 1 of 2', 'Step 2 of 2'], { timeout: 30_000 });
-  await expect(guide.getByRole('img')).toHaveCount(3);
+  await expect(guide.getByRole('heading', { level: 2 })).toHaveText(['To buy', 'To make', 'Tools', 'All parts', 'Step 1 of 2', 'Step 2 of 2'], { timeout: 30_000 });
+  await expect(guide.getByRole('img')).toHaveCount(9);
   const saved = page.waitForEvent('download');
   await page.getByTestId('assembly-guide-save').click();
   expect((await saved).suggestedFilename()).toBe('Bolted-clamp-assembly-guide.html');

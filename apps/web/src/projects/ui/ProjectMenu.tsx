@@ -6,6 +6,7 @@ import { useStore } from 'zustand';
 import { PROJECT_FILE_EXTENSION } from '@cad/config';
 import { modelling } from '../../modelling/runtime';
 import { projects } from '../runtime';
+import { closeExport, exportStore, openExport } from '../../export/export-open';
 import { ExportDialog } from '../../export/ui/ExportDialog';
 import { useProjectState, pickProjectFile } from './use-project-state';
 import { pickImportFile } from '../../import/import-state';
@@ -40,7 +41,7 @@ export function ProjectMenu() {
   const [draft, setDraft] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [focusIndex, setFocusIndex] = useState(-1);
-  const [exportOpen, setExportOpen] = useState(false);
+  const exportOpen = useStore(exportStore, (s) => s.open);
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -57,7 +58,7 @@ export function ProjectMenu() {
     { id: 'versions', label: 'Version history…', disabled: !storageAvailable, run: () => projects.openVersionHistory() },
     ...(copyCount > 0 ? [{ id: 'copies', label: `Unsaved copies (${copyCount})…`, run: () => projects.openRecovery() }] : []),
     { id: 'import-file', label: 'Import a file…', group: true, disabled: !writer, title: writer ? 'Import a STEP, STL or 3MF file into this part' : 'This tab does not hold the project, so it cannot import a file.', run: () => pickImportFile() },
-    { id: 'export', label: 'Export…', title: 'Save the part as a file for printing or another CAD program', run: () => setExportOpen(true) },
+    { id: 'export', label: 'Export…', title: 'Save the part as a file for printing or another CAD program', run: openExport },
     { id: 'import', label: 'Open project file…', group: true, disabled: !storageAvailable, run: () => pickProjectFile() },
     { id: 'download', label: 'Download project file', run: () => projects.downloadFile() },
     { id: 'delete', label: 'Delete project…', group: true, disabled: projectId === null, run: () => projectId && projects.askDelete(projectId) },
@@ -224,7 +225,7 @@ export function ProjectMenu() {
       {exportOpen ? (
         <ExportDialog
           onClose={() => {
-            setExportOpen(false);
+            closeExport();
             buttonRef.current?.focus();
           }}
         />

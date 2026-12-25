@@ -41,6 +41,7 @@ export {
 } from './data/iso-metric-threads';
 export { POINTS_PER_TURN, type ThreadDrawing } from './regen/thread-drawing';
 export { sketchOnFace, resolveFaceForSketch, frameOnFace, chooseXAxis, projectedAxis, FACE_ISSUE_CODES, FACE_MESSAGES, TURN_LIMIT_DEGREES, SHORTEST_AXIS_PROJECTION, type FaceSketchOffer, type FaceResolution, type FaceIssueCode, type FacePlaneRef } from './regen/face-plane';
+export { seatsOn } from './regen/seats';
 export { toLocal } from './regen/copied-edges';
 export { renameParameter, deleteParameter, unusedParameters, parameterUsage, dependencyListing, parameterNameIssue, parameterCycle, chainText, rangeIssue, type ParameterUsage, type DependencyEdge } from './params/parameters';
 

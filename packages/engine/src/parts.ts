@@ -1,6 +1,6 @@
 // What an assembly is made of: the parts to make and the parts to buy, and what is known of each before its shape is looked at.
 
-import { beltsOf, evaluateSource, gramsOf, isoMetricHole, MOTORS, shopName, THREADED_INSERTS, writesBody, type ModelDocument, type RegenResult } from '@cad/document';
+import { beltsOf, evaluateSource, gramsOf, isoMetricHole, METRIC_SETS, MOTORS, seatsOn, shopName, THREADED_INSERTS, writesBody, type ModelDocument, type RegenResult } from '@cad/document';
 import { dirOf, nearestWay, type PartHint } from './exploded';
 import { FASTENERS, type SeenAs } from './looks';
 import type { Mechanism } from './moving';
@@ -62,7 +62,7 @@ function takenBy(doc: ModelDocument, id: string, value: (expr: string) => number
 }
 
 /** What is known of the bought parts before their shapes are looked at. */
-export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, params: RegenResult['paramValues'] = new Map()): Map<string, PartHint> {
+export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, params: RegenResult['paramValues'] = new Map(), sketches?: RegenResult['sketches']): Map<string, PartHint> {
   const value = params.size > 0 || doc.parameters.length === 0 ? valueIn(doc, params) : () => undefined;
   const moves = new Set(m.joints.map((j) => j.body));
   const holds = m.joints.flatMap((j) => ('on' in j && j.on !== undefined && !moves.has(j.on) ? [[j.on, { still: true }] as const] : []));
@@ -77,11 +77,17 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
     const s = f.part === 'insert' ? THREADED_INSERTS[f.size] : undefined;
     const bite = h ? (h.nominal - h.tapDrill) / 2 : s ? (s.outside - s.hole) / 2 : undefined;
     const long = f.part === 'screw' && f.length ? value(f.length.expr) : undefined;
+    const m = METRIC_SETS[f.size];
+    const tool = s ? 'soldering iron, for the inserts' : !m ? undefined : f.part === 'nut' ? `${m.nut.across} mm spanner` : f.part !== 'screw' ? undefined : f.head === 'hex' ? `${m.hex.across} mm spanner` : `${f.head === 'countersunk' ? m.countersunk.key : m.socket.key} mm hex key`;
     const taken = takenBy(doc, f.id, value);
-    const places = f.places.map((p) => p.map((x) => value(x.expr)) as unknown as V3).filter((p) => p.every((x) => x !== undefined)).map(taken.at);
-    const dir = taken.dir(dirOf(f.facing));
+    const drawn = f.on ? sketches?.get(f.on.sketchId) : undefined;
+    const seats = f.on && drawn && f.on.spots.flat().every((id) => drawn.points[id]) ? seatsOn(f.on, drawn, (id) => { throw new Error(id); }) : undefined;
+    // Not built yet: nothing is known of it.
+    if (f.on && !seats) return [[f.id, {}] as const];
+    const places = seats ? seats.places.map(taken.at) : f.places.map((p) => p.map((x) => value(x.expr)) as unknown as V3).filter((p) => p.every((x) => x !== undefined)).map(taken.at);
+    const dir = taken.dir(seats?.normal ?? dirOf(f.facing));
     const slanted = dir.every((x) => Math.abs(x) < 1 - 1e-6);
-    return [[f.id, { facing: nearestWay(dir), ...(slanted ? { dir } : {}), places, last: LAST[f.part], ...(long === undefined ? {} : { long }), ...(bite === undefined ? {} : { bite }), ...(s ? { melts: { long: s.length, across: s.outside } } : {}) }] as const];
+    return [[f.id, { facing: nearestWay(dir), ...(slanted ? { dir } : {}), places, last: LAST[f.part], ...(tool ? { tool } : {}), ...(long === undefined ? {} : { long }), ...(bite === undefined ? {} : { bite }), ...(s ? { melts: { long: s.length, across: s.outside } } : {}) }] as const];
   })]);
   // A belt goes on last: it is not what the wheels are put on.
   for (const b of beltsOf(doc).keys()) out.set(b, { ...out.get(b), last: 0.5 });
@@ -128,7 +134,7 @@ export function partsList(doc: ModelDocument, bodies: readonly { readonly id: st
     }
     const name = shopName(f.part, f.size, f.head, f.length ? value(f.length.expr) : undefined);
     const known = buy.get(name);
-    buy.set(name, { id: known?.id ?? b.id, count: (known?.count ?? 0) + f.places.length, name, get: 'buy', bodies: [...(known?.bodies ?? []), { id: b.id, count: f.places.length }] });
+    buy.set(name, { id: known?.id ?? b.id, count: (known?.count ?? 0) + (f.on?.spots ?? f.places).length, name, get: 'buy', bodies: [...(known?.bodies ?? []), { id: b.id, count: (f.on?.spots ?? f.places).length }] });
   }
   return buy.size === 0 && [...make.values()].reduce((n, p) => n + p.count, 0) < 2 ? [] : [...make.values(), ...buy.values()];
 }

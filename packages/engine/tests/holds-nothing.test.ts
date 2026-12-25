@@ -40,6 +40,50 @@ describe('a screw whose head lies on nothing', () => {
   });
 });
 
+describe('parts on a sketch', () => {
+  // The same block, lying flat with places in space, and tipped by 40 degrees with places in its sketch.
+  const block = (at: string, more = ''): string => `model("Block")
+s = sketch(on: XY) { r = rect(center: (0, 0), size: (40, 30)) }
+block = extrude(s, distance: 10 mm)
+${more}
+holes = hole(marks, diameter: 3.4 mm, through: true)
+bolts = screw("M3", length: 10 mm, ${at})
+nuts = nut("M3", ${at.replace(/at: marks$/, 'at: unders').replace(/, 10\)/g, ', 0)')}${at.includes('marks') ? '' : ', facing: -Z'})
+`;
+  const marks = 'marks = sketch(on: block.top) {\n  a = point((10, 5))\n  b = point((-10, 5))\n}\nunders = sketch(on: block.bottom, x: X) {\n  a = point((10, -5))\n  b = point((-10, -5))\n}';
+
+  it('sit at the same places as with the numbers written out, and are counted', async () => {
+    const [drawn, written] = [await buildProgram(engine, block('at: marks', marks)), await buildProgram(engine, block('at: [(10, 5, 10), (-10, 5, 10)]', marks))];
+    for (const b of [drawn, written]) expect(codes(b)).toEqual([]);
+    expect(drawn.report.parts).toEqual(written.report.parts);
+    for (const [i, x] of drawn.report.bodies.entries()) {
+      const y = written.report.bodies[i]!;
+      [...x.min, ...x.max].forEach((v, k) => expect(v).toBeCloseTo([...y.min, ...y.max][k]!, 4));
+      expect(x.volume).toBeCloseTo(y.volume!, 3);
+    }
+  });
+
+  it('face out of a front that leans, follow it when it changes, and come off that way', async () => {
+    const desk = (top: number, extra = ''): string => `model("Desk")
+param top = ${top} mm
+side = sketch(on: YZ) { o = path((0, 0), (60, 0), (60, top), (0, 20)) }
+desk = extrude(side, distance: 80 mm, symmetric: true)
+front = sketch(on: desk.side(o_3), x: X) { a = circle(center: (0, 45), diameter: 3.4) }
+hole_a = extrude(front, through: true, cut: desk)
+bolt = screw("M3", length: 8 mm, at: front.a${extra})
+`;
+    for (const top of [50, 80]) {
+      const b = await buildProgram(engine, desk(top));
+      expect(codes(b)).toEqual([]);
+      const step = b.report.fit.find((s) => s.body === 'bolt')!;
+      const slope = Math.hypot(60, top - 20);
+      step.dir!.forEach((x, k) => expect(x).toBeCloseTo([0, -(top - 20) / slope, 60 / slope][k]!, 4));
+    }
+    // The other way round its head is inside the desk.
+    expect(codes(await buildProgram(engine, desk(50, ', flip: true')))).toContain('PARTS_OVERLAP');
+  });
+});
+
 describe('a hinge on a motor', () => {
   const wheel = (at: string, joint: string): string => `model("Drive")
 drive = motor("NEMA17", at: ${at}, facing: -Y)

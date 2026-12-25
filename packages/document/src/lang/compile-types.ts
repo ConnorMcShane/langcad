@@ -84,6 +84,8 @@ export interface StepBase {
 /** Where the shaft of a motor leaves its face, and the way it points. Without a place: more motors than one. */
 export interface MotorShaft {
   readonly facing: 'X' | '-X' | 'Y' | '-Y' | 'Z' | '-Z';
+  /** It sits on a sketch, so its line is not known here. */
+  readonly drawn?: true;
   readonly at?: readonly [number, number, number];
 }
 

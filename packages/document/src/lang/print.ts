@@ -279,13 +279,15 @@ class Printer {
       case 'surface':
         return call('surface', [this.chain(f.sketchId, f.curves), `depth: ${f.depth.expr}`, f.flip && 'flip: true', ...c]);
       case 'standardPart': {
-        const places = f.places.map((p) => tuple(...p.map((x) => x.expr)));
+        const spot = (id: string): string => `${q(f.on!.sketchId)}.${q(id)}`;
+        const places = f.on ? f.on.spots.map((s) => (s.length === 1 ? spot(s[0]!) : `middle(${s.map(spot).join(', ')})`)) : f.places.map((p) => tuple(...p.map((x) => x.expr)));
         return call(f.part, [
           str(f.size),
           f.length && `length: ${f.length.expr}`,
           f.part === 'screw' && f.head !== 'socket' && `head: ${f.head}`,
           `at: ${places.length === 1 ? places[0] : `[${places.join(', ')}]`}`,
-          f.facing !== 'Z' && `facing: ${f.facing}`,
+          !f.on && f.facing !== 'Z' && `facing: ${f.facing}`,
+          f.on?.flip && 'flip: true',
           f.turn && `turn: ${f.turn.expr}`,
           f.file && `sha256: ${str(f.file.sha256)}`,
           ...c,

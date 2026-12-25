@@ -6,6 +6,7 @@ import { PART_LIBRARY, type Cut, type Lump } from '../../data/part-library';
 import { sha256HexBytes } from '../../core/sha256';
 import { ANGLE, LENGTH } from '../../expr';
 import type { StandardPartFeature } from '../../schema/types';
+import { seatsOn } from '../seats';
 import { applyCreation, booleanStep, fail, positive, scalar, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
 
 const NORMAL: Readonly<Record<StandardPartFeature['facing'], V3>> = { X: [1, 0, 0], '-X': [-1, 0, 0], Y: [0, 1, 0], '-Y': [0, -1, 0], Z: [0, 0, 1], '-Z': [0, 0, -1] };
@@ -33,9 +34,12 @@ async function ownShape(f: StandardPartFeature, file: { readonly sha256: string 
 
 export async function evalStandardPart(f: StandardPartFeature, ctx: EvalContext): Promise<Outcome> {
   const turn = f.turn ? scalar(f.turn, ANGLE, ctx.values) : 0;
-  const normal = NORMAL[f.facing];
+  const sketch = f.on ? ctx.upstream(f.on.sketchId)?.sketch : undefined;
+  if (f.on && !sketch) throw fail('PROFILE_UNAVAILABLE', `the sketch ${f.on.sketchId} that says where the ${f.part} sits is not available`);
+  const seats = f.on && sketch ? seatsOn(f.on, sketch, (id) => { throw fail('NO_PLACE', `the ${f.part} sits at ${id}, which is not a point of sketch ${f.on!.sketchId}`); }) : undefined;
+  const normal = seats?.normal ?? NORMAL[f.facing];
   // The x axis of a sketch on XY, XZ or YZ, so a pocket drawn there and a nut in it turn alike.
-  const xDir: V3 = normal[0] !== 0 ? [0, 1, 0] : [1, 0, 0];
+  const xDir: V3 = seats?.xDir ?? (normal[0] !== 0 ? [0, 1, 0] : [1, 0, 0]);
   const set = METRIC_SETS[f.size];
   const bearing = f.part === 'bearing' ? BALL_BEARINGS[f.size] : undefined;
   const motor = f.part === 'motor' ? MOTORS[f.size] : undefined;
@@ -138,8 +142,8 @@ export async function evalStandardPart(f: StandardPartFeature, ctx: EvalContext)
   };
 
   let all: Solid | undefined;
-  for (const place of f.places) {
-    const one = await make(place.map((x) => scalar(x, LENGTH, ctx.values)) as unknown as V3);
+  for (const place of seats?.places ?? f.places.map((p) => p.map((x) => scalar(x, LENGTH, ctx.values)) as unknown as V3)) {
+    const one = await make(place);
     all = all ? await booleanStep(ctx, f.id, 'fuse', all, one) : one;
   }
   if (!all) throw fail('NO_PLACE', `the ${f.part} has no place`);

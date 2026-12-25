@@ -209,7 +209,7 @@ test.describe('typed lengths and the kernel worker', () => {
     expect(errors).toEqual([]);
   });
 
-  test('reloading an edited part keeps the edit and offers it back, with no prompt; reloading an empty part does not', async ({ page }) => {
+  test('reloading an edited part keeps the edit and shows it again, with no prompt; reloading an empty part does not', async ({ page }) => {
     const errors = await open(page);
     const dialogs: string[] = [];
     page.on('dialog', (d) => {
@@ -223,10 +223,11 @@ test.describe('typed lengths and the kernel worker', () => {
 
     await page.getByTestId('sample-part').click();
     await expect.poll(async () => (await hook(page).state()).status).toBe('ok');
-    // The edit is already kept on this computer (an unsaved copy), so leaving does not prompt. The reload offers it back.
+    // The edit is already kept on this computer (an unsaved copy), so leaving does not prompt. The reload shows it again.
     await expect(page.getByTestId('save-status')).toHaveText('Unsaved changes kept on this computer', { timeout: 10_000 });
     await page.reload();
-    await expect(page.getByTestId('recovery-dialog')).toBeVisible();
+    await expect.poll(() => topOf(page)).toBeCloseTo(20, 3);
+    await expect(page.getByTestId('recovery-dialog')).toHaveCount(0);
     expect(dialogs).toEqual([]);
     expect(errors).toEqual([]);
   });

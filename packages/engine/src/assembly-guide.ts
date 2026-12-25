@@ -43,6 +43,10 @@ export interface GuideStep {
 }
 
 const SIZE = [1100, 760] as const;
+/** The least height of a large picture: the numbers need room. */
+const LOW = 480;
+/** The small picture of a part in the lists. */
+const SMALL = [300, 200] as const;
 const PALE: V3 = [226, 229, 233];
 const T = 1 / Math.sqrt(3);
 /** Looked at from above first: that is how things lie on a table. */
@@ -75,6 +79,32 @@ function camera(box: Box, eye: V3, w: number, h: number): Parameters<typeof pain
   const scale = Math.min((W * 0.84) / Math.max(r1 - r0, 1e-6), (H * 0.84) / Math.max(u1 - u0, 1e-6));
   const [cx, cy] = [W / 2 - ((r0 + r1) / 2) * scale, H / 2 + ((u0 + u1) / 2) * scale];
   return { W, H, right, up, eye, scale, cx, cy, reach: e1 - e0, at: (p) => [(cx + dot(p, right) * scale) / AA, (cy - dot(p, up) * scale) / AA] };
+}
+
+/** How high a box is for its width, seen from here. */
+function shapeOf(box: Box, eye: V3): number {
+  const { right, up } = basisOf(eye);
+  const long = (d: V3): number => d.reduce((sum, x, k) => sum + Math.abs(x) * (box.max[k]! - box.min[k]!), 0);
+  return long(up) / Math.max(long(right), 1e-6);
+}
+
+/** Of a body that is several screws, the first one: what lies nearest to its place. */
+function firstOf(mesh: TessellatedBody, places: readonly V3[]): TessellatedBody {
+  if (places.length < 2) return mesh;
+  const far = (p: ArrayLike<number>, i: number, q: V3): number => q.reduce((sum, x, k) => sum + (p[i + k]! - x) ** 2, 0);
+  const own = (p: ArrayLike<number>, i: number): boolean => places.every((q) => far(p, i, places[0]!) <= far(p, i, q) + 1e-6);
+  return {
+    ...mesh,
+    faces: mesh.faces.flatMap((f) => {
+      const indices = Uint32Array.from(Array.from({ length: f.indices.length / 3 }, (_, t) => [...f.indices.subarray(3 * t, 3 * t + 3)]).filter((t) => t.every((i) => own(f.positions, 3 * i))).flat());
+      if (indices.length === 0) return [];
+      // Only its own corners stay, as the size of the picture follows from them.
+      const place = new Map([...new Set(indices)].map((i, k) => [i, k]));
+      const pick = (from: Float32Array): Float32Array => Float32Array.from([...place.keys()].flatMap((i) => [from[3 * i]!, from[3 * i + 1]!, from[3 * i + 2]!]));
+      return [{ ...f, positions: pick(f.positions), normals: pick(f.normals), indices: indices.map((i) => place.get(i)!) }];
+    }),
+    edges: mesh.edges.filter((e) => own(e.points, 0)),
+  };
 }
 
 /** How much of the bodies that matter is seen from here, on a small picture: the share of all pixels of the least seen one. */
@@ -143,9 +173,12 @@ function standing(spots: readonly { readonly number: number; readonly at: P2 }[]
   });
 }
 
-async function draw(meshes: readonly TessellatedBody[], eye: V3, colourOf: (i: number) => V3, numbers: ReadonlyMap<number, number>, paths: readonly (readonly [V3, V3])[]): Promise<Scene> {
-  const [w, h] = SIZE;
-  const v = camera(boxOf(meshes), eye, w, h);
+async function draw(meshes: readonly TessellatedBody[], eye: V3, colourOf: (i: number) => V3, numbers: ReadonlyMap<number, number>, paths: readonly (readonly [V3, V3])[], size: readonly [number, number] = SIZE): Promise<Scene> {
+  const w = size[0];
+  const box = boxOf(meshes);
+  // A flat thing gets a flat picture, not a tall empty one.
+  const h = size === SIZE ? Math.round(Math.min(size[1], Math.max(LOW, w * shapeOf(box, eye)))) : size[1];
+  const v = camera(box, eye, w, h);
   const { colour, owner } = paint(meshes, v, colourOf);
   const rgb = new Uint8Array(w * h * 3);
   smaller(colour, v.W, w, h, (x, y, c) => rgb.set(c, (y * w + x) * 3));
@@ -153,7 +186,7 @@ async function draw(meshes: readonly TessellatedBody[], eye: V3, colourOf: (i: n
     const at = spotOf(owner, v.W, body);
     return at ? [{ number, at }] : [];
   });
-  return { png: await encodePng(w, h, rgb), width: w, height: h, labels: standing(spots, SIZE), paths: paths.map(([a, b]) => [v.at(a), v.at(b)]) };
+  return { png: await encodePng(w, h, rgb), width: w, height: h, labels: standing(spots, [w, h]), paths: paths.map(([a, b]) => [v.at(a), v.at(b)]) };
 }
 
 const moveBy = (offset: V3): Pose => [1, 0, 0, offset[0], 0, 1, 0, offset[1], 0, 0, 1, offset[2]];
@@ -212,9 +245,10 @@ h2 { margin: 0 0 6px; font-size: 19px; }
 p { margin: 0 0 8px; }
 .sub { color: #5a6270; }
 svg { display: block; width: 100%; height: auto; border: 1px solid #d9dce1; border-radius: 6px; }
-table { width: 100%; border-collapse: collapse; margin: 16px 0 0; }
-th, td { padding: 6px 10px 6px 0; border-bottom: 1px solid #e3e5e9; text-align: left; }
-td.num, th.num { width: 56px; font-variant-numeric: tabular-nums; }
+.parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.parts li { position: relative; padding: 8px 10px 10px; border: 1px solid #d9dce1; border-radius: 6px; break-inside: avoid; }
+.parts svg { border: 0; }
+.parts b { position: absolute; top: 8px; left: 8px; min-width: 24px; height: 24px; border: 1.5px solid #1c2028; border-radius: 12px; background: #fff; text-align: center; font-size: 13px; line-height: 21px; }
 section { margin-top: 36px; }
 .needs { margin: 0 0 10px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .needs b { display: inline-block; min-width: 22px; height: 22px; margin-right: 6px; border: 1.5px solid #1c2028; border-radius: 11px; text-align: center; font-size: 12px; line-height: 19px; }
@@ -229,7 +263,7 @@ svg text { font: 600 18px system-ui, sans-serif; fill: #1c2028; text-anchor: mid
   section { break-inside: avoid; margin-top: 8mm; }
   .steps { break-before: page; }
   .steps section:first-child { margin-top: 0; }
-  section svg { width: 68%; margin: 0 auto; }
+  body > svg, section > svg { width: 68%; margin: 0 auto; }
 }`;
 
 /** The guide as one page of HTML, with its pictures in it and no script. */
@@ -308,13 +342,27 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
     sections.push(`<section><h2>Step ${i + 1} of ${steps.length}</h2><p>${words.join(' ')}</p><ul class="needs">${needs.join('')}</ul>${figure(scene, `Step ${i + 1}`)}</section>`);
     placed.push(...step.fits.map((f) => f.body));
   }
-  const rows = parts.map((p, i) => `<tr><td class="num">${i + 1}</td><td class="num">${p.count} ×</td><td>${esc(p.name)}</td><td>${p.get === 'buy' ? 'Buy' : 'Make'}</td></tr>`).join('');
+  const finished = await draw([...bodies.values()], EYES[0]!, (i) => colour([...bodies.keys()][i]!), new Map(), []);
+  const rows = await Promise.all(parts.map(async (p, i) => {
+    const id = p.bodies.find((b) => bodies.has(b.id))?.id;
+    const one = id === undefined ? undefined : firstOf(mesh(id), hints.get(id)?.places ?? []);
+    const small = one && one.faces.length > 0 ? figure(await draw([one], EYES[0]!, () => colour(id!), new Map(), [], SMALL), p.name) : '';
+    return { get: p.get, row: `<li><b>${i + 1}</b>${small}<span><strong>${p.count} ×</strong> ${esc(p.name)}</span></li>` };
+  }));
+  const list = (get: PartLine['get'], title: string): string => {
+    const own = rows.filter((r) => r.get === get);
+    return own.length === 0 ? '' : `<section class="list" data-list="${get}"><h2>${title}</h2><ul class="parts">${own.map((r) => r.row).join('')}</ul></section>`;
+  };
+  const tools = [...new Set(ids.flatMap((id) => hints.get(id)?.tool ?? []))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  const needed = tools.length === 0 ? '' : `<section class="list" data-list="tools"><h2>Tools</h2><ul>${tools.map((t) => `<li>${esc(`${t[0]!.toUpperCase()}${t.slice(1)}`)}</li>`).join('')}</ul></section>`;
   const check = input.drives.length > 0 ? `<section><h2>Check that it moves</h2>${input.drives.map((d) => `<p>${esc(spokenDrive(d))}.</p>`).join('')}</section>` : '';
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(input.title)}: assembly guide</title><style>${STYLE}</style></head>
-<body><h1>${esc(input.title)}</h1><p class="sub">Assembly guide. Start with the ${esc(input.names.get(ids[0]!) ?? ids[0]!)}. Left, right, front and back are as in the front view of the model.</p>
-${figure(overview, 'All parts, drawn apart')}
-<table><thead><tr><th class="num">No.</th><th class="num">Count</th><th>Part</th><th>Make or buy</th></tr></thead><tbody>${rows}</tbody></table>
+<body><h1>${esc(input.title)}</h1><p class="sub">Assembly guide. Left, right, front and back are as in the front view of the model.</p>
+${figure(finished, 'The finished assembly')}
+${list('buy', 'To buy')}${list('make', 'To make')}${needed}
+<section><h2>All parts</h2>${figure(overview, 'All parts, drawn apart')}</section>
+<p class="sub">Start with the ${esc(input.names.get(ids[0]!) ?? ids[0]!)}.</p>
 <div class="steps">${sections.join('\n')}</div>${check}
 </body></html>
 `;

@@ -51,7 +51,7 @@ import type { DocumentHold, ModellingController, OpResult } from '../modelling/m
 import { copyNameFor, countWords, projectFileName, UNTITLED_NAME, validName } from './format';
 import { notProtectedReason, operationMessage, statusView } from './messages';
 import type { ProjectMode, StatusView } from './status';
-import { copiesToPrompt } from './recovery-prompt';
+import { copyToContinue } from './recovery-prompt';
 
 /** Where the user is going when a question about the current project is answered. */
 export type Target = { readonly kind: 'open'; readonly id: string } | { readonly kind: 'new' } | { readonly kind: 'file'; readonly text: string };
@@ -633,6 +633,8 @@ export class ProjectController {
       const cur = this.current;
       if (!cur || !cur.session.writable || !this.repo) return { ok: false, message: 'Only the tab that holds the project can open its saved version.' };
       this.endPreviewNow();
+      // What is on the screen is kept as a copy first. The list is read after that: a copy made since the project opened is turned down too.
+      await cur.controller?.flush();
       const stored = await this.repo.open(cur.id);
       if (!stored.ok) return { ok: false, message: operationMessage(stored.error) };
       const saved = stored.value.saved;
@@ -643,7 +645,7 @@ export class ProjectController {
       // The saved state is the file as it opens (solved, and migrated from an older version): see openedChecksum.
       this.savedChecksum = this.openedChecksum();
       this.baseline = this.deps.modelling.documentSource().revision;
-      this.patch({ savedAt: stored.value.modifiedAt, dialog: null });
+      this.patch({ savedAt: stored.value.modifiedAt, copies: stored.value.copies, dialog: null });
       this.markSeen(cur.id, this.state.copies);
       const count = this.state.copies.length;
       this.notify(
@@ -1158,10 +1160,10 @@ export class ProjectController {
     }
     const copies = opened.copies;
     this.patch({ projectId: id, copies, previewCopyId: null });
-    // Copies the user has already seen are not offered again at start; the project menu still lists them.
-    // Only a copy newer than the saved file is a reason to ask; the menu still lists them all (recovery-prompt.ts).
-    const prompt = copiesToPrompt(copies, opened.modifiedAt, (c) => this.seen.has(seenKey(id, c.id)));
-    if (prompt.length > 0 && session.value.writable) this.patch({ dialog: { kind: 'recovery' } });
+    // Work that was not saved comes back by itself, with no question: the newest copy that is newer than the saved file and that
+    // the user did not turn down. The file and every copy stay, and the project menu lists them.
+    const newest = restore ? undefined : copyToContinue(copies, opened.modifiedAt, (c) => this.seen.has(seenKey(id, c.id)));
+    if (newest && session.value.writable) await this.continueFrom(newest);
     if (opened.journal.state === 'pending') {
       this.notify('warn', 'Some unsaved edits could not be moved into recovery yet. They are kept, and offered next time.', []);
     }
@@ -1170,6 +1172,14 @@ export class ProjectController {
     }
     this.refresh();
     return ok(undefined);
+  }
+
+  /** Opens the unsaved work of last time. The baseline stays that of the saved file, so the work still counts as not saved. */
+  private async continueFrom(copy: RecoveryCandidate): Promise<void> {
+    const loaded = await this.load(copy.text);
+    // A copy that does not open is no reason to lose the others: then the user chooses.
+    if (!loaded.ok) return this.patch({ dialog: { kind: 'recovery' } });
+    if (this.openedChecksum() !== this.savedChecksum) this.notify('info', 'You are back where you left off. This work is not saved yet.', ['review-copies']);
   }
 
   private async attach(cur: Open): Promise<void> {

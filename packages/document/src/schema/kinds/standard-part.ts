@@ -2,7 +2,7 @@
 // which holds the part at every one of its places.
 import { standardSizes } from '../../data/standard-parts';
 import type { StandardPartFeature } from '../types';
-import { compact, enumProblem, listProblem, scalarProblem } from './common';
+import { compact, enumProblem, idListProblem, idProblem, listProblem, scalarProblem } from './common';
 import { NO_BODIES, type KindSpec } from './spec';
 
 export const FACINGS = ['X', '-X', 'Y', '-Y', 'Z', '-Z'] as const;
@@ -17,7 +17,8 @@ export const standardPartKind: KindSpec<StandardPartFeature> = {
       f.part === 'screw' ? enumProblem(f.head, ['socket', 'hex', 'countersunk'], 'The head') : null,
       f.part === 'screw' || (f.part === 'motor' && f.length !== undefined) ? scalarProblem(f.length, 'The length', 'length') : null,
       enumProblem(f.facing, FACINGS, 'The way it faces'),
-      listProblem(f.places, 'The places', 1),
+      f.on === undefined ? listProblem(f.places, 'The places', 1) : f.places.length > 0 ? 'A part sits at places of a sketch or at places in space, not both.' : null,
+      ...(f.on === undefined ? [] : [idProblem(f.on.sketchId, 'The sketch of the places'), listProblem(f.on.spots, 'The places', 1), ...(Array.isArray(f.on.spots) ? f.on.spots.map((s) => idListProblem(s, 'The points of a place', 1)) : [])]),
       ...(Array.isArray(f.places) ? f.places.flatMap((p) => (Array.isArray(p) && p.length === 3 ? p.map((x) => scalarProblem(x, 'A place', 'length', 'any')) : ['A place needs three numbers: x, y and z.'])) : []),
       f.turn === undefined ? null : scalarProblem(f.turn, 'The turn', 'angle', 'any'),
     ]);

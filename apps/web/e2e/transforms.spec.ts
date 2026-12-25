@@ -20,15 +20,13 @@ async function minX(page: Page): Promise<number> {
   });
 }
 
-test('the Modify group under More holds Move, Rotate and Scale, each by its name', async ({ page }) => {
+test('Move and Rotate are on the bar and Scale is under More, each by its name', async ({ page }) => {
   await open(page);
   await makeBlock(page);
+  const bar = page.locator('.command-bar > .command-group').and(page.getByRole('group', { name: 'Modify' }));
+  for (const name of ['New move', 'New rotate']) await expect(bar.getByRole('button', { name, exact: true })).toBeVisible();
   await page.getByTestId('toolbar-more').click();
-  const group = page.getByRole('group', { name: 'Modify' });
-  await expect(group).toBeVisible();
-  for (const name of ['Move', 'Rotate', 'Scale']) {
-    await expect(group.getByRole('menuitem', { name, exact: true })).toBeVisible();
-  }
+  await expect(page.getByTestId('more-tools').getByRole('group', { name: 'Modify' }).getByRole('menuitem', { name: 'Scale', exact: true })).toBeVisible();
 });
 
 test('Move by 10 mm along X: the volume stays 36000 mm3 and the block shifts to -20 .. 40 mm', async ({ page }) => {

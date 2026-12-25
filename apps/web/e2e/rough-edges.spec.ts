@@ -161,15 +161,14 @@ test.describe('the Unsaved copies dialog after a save and a reload', () => {
     await page.waitForTimeout(4000);
     await page.close();
 
-    // Session B (16:41): the copy is newer than the file, so it is offered. Decide later, change the part and save at 16:41. The copy is now older than the saved file.
+    // Session B (16:41): the copy is newer than the file, so the work goes on from it. Change the part and save at 16:41. The copy is now older than the saved file.
     const second = await page.context().newPage();
     second.on('dialog', (d) => void d.accept());
     await second.setViewportSize({ width: 1280, height: 800 });
     await second.clock.setFixedTime(new Date('2026-12-16T16:41:00'));
     await second.goto('/');
     await expect(second.getByTestId('project-name')).toBeVisible();
-    await expect(second.getByTestId('recovery-dialog')).toBeVisible();
-    await second.getByTestId('copy-decide-later').click();
+    await expect(second.getByTestId('param-expr-depth')).toHaveValue('4 mm');
     await expect(second.getByTestId('recovery-dialog')).toHaveCount(0);
     await addParameter(second, 'height', '3 mm');
     await second.keyboard.press('Control+s');

@@ -57,7 +57,7 @@ if (args.includes('--skill')) {
     if (report.fit.length < 2 || !result) console.log('\nNo guide: it needs a program that builds, with two parts or more.');
     else {
       const shown = new Set(report.fit.map((s) => s.body));
-      writeFileSync(guide, await assemblyGuide({ title: compiled.document.name, bodies: new Map([...meshes].filter(([id]) => shown.has(id))), names: new Map(report.bodies.map((b) => [b.id, b.name])), hints: partHints(compiled.document, mechanism, result.paramValues), parts: report.parts, drives: mechanism.drives, painted: paintOf(looksOf(compiled)), ...(mechanism.byHand ? { byHand: mechanism.byHand } : {}) }));
+      writeFileSync(guide, await assemblyGuide({ title: compiled.document.name, bodies: new Map([...meshes].filter(([id]) => shown.has(id))), names: new Map(report.bodies.map((b) => [b.id, b.name])), hints: partHints(compiled.document, mechanism, result.paramValues, result.sketches), parts: report.parts, drives: mechanism.drives, painted: paintOf(looksOf(compiled)), ...(mechanism.byHand ? { byHand: mechanism.byHand } : {}) }));
       console.log(`\nGuide: ${guide}`);
     }
   }

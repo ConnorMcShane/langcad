@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 09:14
+Updated: 2026-12-25 09:37
 
 ## Decisions
 
@@ -36,16 +36,19 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Ambitious designs | Parts for drones and robots | live | Motors and servos, brushless motors, propellers, bearings with and without a flange, springs, brackets, hubs, wheels, ball casters, rails, linear bearings, aluminium profile, standoffs, motor drivers and battery holders. More parts are added when a project needs them |
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
 | Room to work | The assistant in its own window | live | The button beside the Assistant tab. Move it to a second screen, and the 3D view gets the space |
-| Room to work | A calmer toolbar | live | The 13 tools you use most, and the rest under More, sorted by what they do. Pin a tool there to keep it on the bar; right-click one on the bar to take it off |
+| Room to work | A calmer toolbar | live | The tools you use most, and the rest under More, sorted by what they do. Fuller again since 2026-12-25, as you asked. Pin a tool there to keep it on the bar; right-click one on the bar to take it off |
 | Look and weight | Colour and material of each part | live | Right-click a part and choose Colour and material. Seen in the 3D view, in pictures, in the guide and in 3MF and GLB files |
 | Look and weight | Weight | live | From the material and the volume, in Properties and in the parts list. Printed parts are counted as solid |
 | Drawings | Drawing to editable part | live | Attach a picture of a drawing with sizes to a message, and get the part. Tried on three sheets made by the app: Opus made all three exactly on its first build, and Haiku came to 99.4% or more of the shape. A PDF still has to be a picture first, see D11 |
 | Drawings | Add your own sizes and notes to a drawing | live | A few clicks on the sheet. Drag them to move them. Saved with the model, and a size that no longer fits the part turns red |
+| Printed look | Parts that look printed, not cut from sheet | building | Asked by the user, with a robot arm as the example. The assistant learns curved shells, tapered arms, blended joints and rounded edges that suit printing; the app gets what it lacks for that; the build says when a design is only bare flat plates |
+| Wiring | Cables from part to part | planned | Asked by the user. Cables you can see, with their length in the parts list |
+| Wiring | Room for cables | planned | Channels, clips and holes, and a warning for a cable that bends too sharply or runs through a part |
+| Wiring | A wiring list in the assembly guide | planned | Which pin goes to which pin |
 | Release check | Every part checked for being closed and valid | live | No surprises in the slicer |
 | Release check | The assistant never says done after a refused change | live | When it speaks of a change it did not make, it is sent back once to make it. Under each answer the app itself says whether your model changed, and the assistant is told so too |
 | Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite, run again in full on 2026-12-25 at 08:56: 592 passed, none failed, 1 skipped |
 | Release check | LGPL library can be replaced at run time | live | Someone can put their own build of the geometry or the sketch library beside the app and name it in one small file, as the licence asks. A lawyer should still look before you sell the app |
-| Release check | Test prints | planned | By you, at the end: a gear pair, a fit test, a pulley |
 | Later | Local models again | planned | After the app is finished, as you decided |
 | Later | Largest code files split | building | Easier to work on; nothing you would see. The largest, which reads the program, is now five files. Next: projects, feature steps and the feature window |
 | Later | Several tries for each benchmark task | planned | Matters mostly for local models |
@@ -77,6 +80,11 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 09:48 | Test prints taken off the plan, as you asked: you do them when you are back home |
+| 2026-12-25 09:37 | Screws, inserts, motors and library parts can sit on a point or a shape of a sketch, also on a slope: `at: front.volume` (language 1.20, ADR-039) |
+| 2026-12-25 09:37 | A project opens where you left off, also with work that was not saved. No question at the start any more (asked by the user) |
+| 2026-12-25 09:37 | The assembly guide is closer to an IKEA manual: the finished thing first, then what to buy and what to make with a picture of each, the tools, and the steps |
+| 2026-12-25 09:37 | More tools on the bar: Sweep, Pattern, Mirror, Combine, Gears, Move, Rotate, Shell, Print check, Drawing, Guide and Export (asked by the user) |
 | 2026-12-25 09:14 | Sloped fronts: the build says how far a leaning face reaches, and names a cut that misses it. The curves of letters no longer fill the report |
 | 2026-12-25 09:01 | A text can have its middle or its end at its place, as for a name under a knob, and text that runs over an edge or an opening gets a warning (language 1.19) |
 | 2026-12-25 08:56 | The full browser suite passes: 592 tests. Its pictures now stay in the project folder, so it runs on any computer |

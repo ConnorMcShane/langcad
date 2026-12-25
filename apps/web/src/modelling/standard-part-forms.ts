@@ -61,6 +61,8 @@ export interface StandardPartDraft {
 /** Where the part sits, as the document keeps it. */
 interface Spot {
   readonly places: StandardPartFeature['places'];
+  /** Or the points of a sketch. */
+  readonly on?: StandardPartFeature['on'];
   readonly facing: Facing;
 }
 
@@ -306,7 +308,7 @@ export function buildStandardPart(d: StandardPartDraft, seats: readonly (Seat | 
 }
 
 export function draftFromStandardPart(f: StandardPartFeature): StandardPartDraft {
-  return { kind: 'standardPart', name: f.name, part: f.part, size: f.size, head: f.head ?? 'socket', length: f.length?.expr ?? '', otherEnd: false, autoSize: false, autoLength: false, ...MOTOR_START, ...(f.turn ? { turn: f.turn.expr } : {}), openings: false, ...(f.file ? { file: f.file, own: ownPartOf(f.file.sha256) ?? unknownPart(f.size) } : {}), stored: { places: f.places, facing: f.facing } };
+  return { kind: 'standardPart', name: f.name, part: f.part, size: f.size, head: f.head ?? 'socket', length: f.length?.expr ?? '', otherEnd: false, autoSize: false, autoLength: false, ...MOTOR_START, ...(f.turn ? { turn: f.turn.expr } : {}), openings: false, ...(f.file ? { file: f.file, own: ownPartOf(f.file.sha256) ?? unknownPart(f.size) } : {}), stored: { places: f.places, facing: f.facing, ...(f.on ? { on: f.on } : {}) } };
 }
 
 /** The seat of a pick on the body as it is shown. */

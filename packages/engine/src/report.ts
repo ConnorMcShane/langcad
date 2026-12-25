@@ -724,7 +724,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const missed = ok ? unmet(compiled, bodies) : [];
   const bought = new Map(doc.features.flatMap((f) => (f.kind === 'standardPart' ? [[f.id, f] as const] : [])));
   const made = bodies.filter((b) => !bought.has(b.id));
-  const hints = partHints(doc, mechanism, result?.paramValues);
+  const hints = partHints(doc, mechanism, result?.paramValues, result?.sketches);
   const all = new Map(ok ? bodies.flatMap((b) => {
     const s = b.visible && meshes.has(b.id) ? Solid.of([meshes.get(b.id)!]) : null;
     return s ? [[b.id, s] as const] : [];

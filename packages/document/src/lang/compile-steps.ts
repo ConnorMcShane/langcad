@@ -4,7 +4,7 @@ import { LENGTH } from '../expr';
 import { partGroups, partNamed, searchParts } from '../data/part-library';
 import { MOTORS, motorNamed, standardSizes, type ScrewHead, type StandardPartKind } from '../data/standard-parts';
 import { FACINGS } from '../schema/kinds/standard-part';
-import type { AxisRef, ExtrudeDirection, ExtrudeExtent, ExtrudeFeature, Feature, Id, PlaceFeature, ScalarInput, SketchFeature, SketchImportSource, SweepPath } from '../schema/types';
+import type { AxisRef, ExtrudeDirection, ExtrudeExtent, ExtrudeFeature, Feature, Id, PlaceFeature, ScalarInput, SketchFeature, SketchImportSource, SketchSeats, SweepPath } from '../schema/types';
 import { OP_BY_NAME } from './catalog';
 import type { Joint, JointAxis } from './joints';
 import { SketchBuilder, fmt, type GearShape } from './sketch';
@@ -100,6 +100,7 @@ export abstract class Steps extends Places {
     const shaft = on === undefined ? undefined : this.shafts.get(on);
     const example = 'Such as hinge(lid, on: base, axis: X, at: (0, 30, 20)). Only on a motor may axis: be left out.';
     if (!shaft) this.fail('MISSING_SETTING', 'hinge needs axis: what it turns about', b.span, example);
+    if (shaft.drawn) this.fail('MISSING_SETTING', `'${on}' sits on a sketch, so hinge needs axis:`, b.span, 'Name the round hole that goes on the shaft, such as axis: wheel.side(bore).');
     const moved = this.features.find((x) => ['move', 'rotate', 'place'].includes(x.kind) && this.bodies.get(x.id) === on);
     if (b.get('at') || moved || !shaft.at) this.fail('MISSING_SETTING', b.get('at') ? 'at: goes with axis: X, Y or Z' : moved ? `'${on}' was moved by '${moved.id}', so hinge needs axis:` : `'${on}' is more than one motor, so hinge needs axis: and at:`, b.span, b.get('at') ? 'Leave out at: too, and it turns about the shaft of the motor.' : example);
     return shaft;
@@ -234,18 +235,22 @@ export abstract class Steps extends Places {
         }
         if (!own && !sizes.includes(size)) this.fail('BAD_SIZE', `there is no ${op} ${size ? `'${size}'` : 'of that size'}`, given.span, `There are: ${sizes.map((x) => `"${x}"`).join(', ')}.`);
         const at = b.need('at');
-        const places = (at.t === 'list' ? at.items : [at]).map((p) => {
-          if (p.t !== 'tuple' || p.items.length !== 3) this.fail('EXPECTED_POINT', 'at is a place in space: (x, y, z), or a list of them', p.span, 'Such as at: (10, 0, 5) or at: [(10, 0, 5), (-10, 0, 5)].');
+        const drawn = (at.t === 'list' ? at.items : [at]).some((p) => p.t === 'ref' || p.t === 'call');
+        const on = drawn ? { ...this.seats(at), ...(flip ? { flip: true as const } : {}) } : undefined;
+        if (on && b.get('facing')) this.fail('ONE_DIRECTION', `a part on a sketch faces out of the sketch, so ${op} takes no facing: here`, b.get('facing')!.span, 'Leave facing: out. For the other way write flip: true.');
+        if (!on && b.get('flip')) this.fail('ONE_DIRECTION', 'flip: goes with places of a sketch', b.get('flip')!.span, 'With at: (x, y, z) the direction is facing:, such as facing: -Z.');
+        const places = on ? [] : (at.t === 'list' ? at.items : [at]).map((p) => {
+          if (p.t !== 'tuple' || p.items.length !== 3) this.fail('EXPECTED_POINT', 'at is a place in space, (x, y, z), or a place in a sketch, or a list of them', p.span, 'Such as at: (10, 0, 5), at: [(10, 0, 5), (-10, 0, 5)], or at: spots.a for a point or a shape of the sketch spots.');
           return p.items.map((x) => this.scalar(x, 'length')) as unknown as readonly [ScalarInput, ScalarInput, ScalarInput];
         });
-        if (places.length === 0) this.fail('EXPECTED_POINT', 'at needs at least one place', at.span);
+        if (!on && places.length === 0) this.fail('EXPECTED_POINT', 'at needs at least one place', at.span);
         const f = b.get('facing');
         const way = f ? this.words(f.span).replace(/[\s+]/g, '') : 'Z';
         const facing = FACINGS.find((x) => x === way) ?? this.fail('BAD_DIRECTION', 'expected a direction: X, -X, Y, -Y, Z or -Z', f!.span);
         const turn = b.get('turn');
         if (op === 'motor') {
           const one = at.t === 'list' ? (at.items.length === 1 ? at.items[0] : undefined) : at;
-          this.shafts.set(base.id, { facing, ...(one?.t === 'tuple' ? { at: one.items.map((x) => this.quantity(x, LENGTH, 'length').num) as [number, number, number] } : {}) });
+          this.shafts.set(base.id, { facing, ...(on ? { drawn: true as const } : {}), ...(one?.t === 'tuple' ? { at: one.items.map((x) => this.quantity(x, LENGTH, 'length').num) as [number, number, number] } : {}) });
         }
         return {
           ...base,
@@ -257,6 +262,7 @@ export abstract class Steps extends Places {
           ...(motorLength ? { length: this.size(motorLength, 'the length') } : {}),
           places,
           facing,
+          ...(on ? { on } : {}),
           ...(turn ? { turn: this.scalar(turn, 'angle') } : {}),
         };
       }
@@ -464,6 +470,29 @@ export abstract class Steps extends Places {
     const first = v.t === 'list' ? v.items[0] : v;
     if (first?.t === 'call') return { kind: 'edges', edges: this.topo(v, 'edge').refs };
     return { kind: 'sketchCurves', ...this.chain(v) };
+  }
+
+  /** Where bought parts sit in a sketch: at its points, or in the middle of its shapes. */
+  private seats(v: Value): SketchSeats {
+    const items = v.t === 'list' ? v.items : [v];
+    const all = items.map((x): SketchSeats => {
+      if (x.t === 'call' && x.path.length === 1 && x.path[0]!.name === 'middle') {
+        const c = this.centres({ t: 'list', items: x.args.map((a) => a.value), span: x.span });
+        return { sketchId: c.sketchId, spots: [c.points] };
+      }
+      if (x.t !== 'ref') this.fail('EXPECTED_POINT', 'at is a place in space, (x, y, z), or a place in a sketch, or a list of one kind', x.span, 'Such as at: (10, 0, 5), or at: spots.a for a point or a shape of the sketch spots.');
+      const sk = x.path.length > 1 ? this.sketches.get(x.path[0]!.name) : undefined;
+      const name = x.path.slice(1).map((p) => p.name).join('_');
+      const has = (id: string): boolean => sk?.entities.some((e) => e.id === `${name}_${id}` && e.kind === 'point') === true;
+      // The middle of a shape: its own centre, or halfway between two of its corners, or of its round ends.
+      const middle = sk?.groups.has(name) !== true ? undefined : has('c') ? ['c'] : has('c3') ? ['c1', 'c3'] : has('c2') ? ['c1', 'c2'] : sk.entities.some((e) => e.id === `${name}_bottom`) ? ['p1', 'p3'] : undefined;
+      if (middle) return { sketchId: x.path[0]!.name, spots: [middle.map((id) => `${name}_${id}`)] };
+      const c = this.centres(x);
+      return { sketchId: c.sketchId, spots: c.points.map((p) => [p]) };
+    });
+    const sketchId = all[0]?.sketchId ?? this.fail('EXPECTED_POINT', 'at needs at least one place', v.span);
+    if (all.some((x) => x.sketchId !== sketchId)) this.fail('TWO_SKETCHES', 'the places must come from one sketch', v.span, 'Write one line for each sketch.');
+    return { sketchId, spots: all.flatMap((x) => x.spots) };
   }
 
   /** Hole centres: a whole sketch, one point, a named ring or grid of points, or a list. */

@@ -615,6 +615,14 @@ export interface SurfaceFeature extends FeatureBase {
   readonly flip: boolean;
 }
 
+/** Places that are drawn: each is a point of the sketch, or the middle between several of them. */
+export interface SketchSeats {
+  readonly sketchId: Id;
+  readonly spots: readonly (readonly Id[])[];
+  /** Faces into the plane of the sketch, not out of it. */
+  readonly flip?: true;
+}
+
 /**
  * A bought part: a screw, nut, washer, ball bearing, motor or threaded insert (ADR-023). `size` is its name in a shop ("M5", "608"); the shape comes from
  * data/standard-parts.ts. `places` are points on the face it sits on, and it stands out of that face towards `facing`.
@@ -622,6 +630,7 @@ export interface SurfaceFeature extends FeatureBase {
  * for motors that come in several. The place of a motor is where its shaft leaves its mounting face, and its body goes the other way.
  * A `part` comes from data/part-library.ts and `size` is its name there (ADR-032).
  * An insert lies in its hole, flush with the face the hole opens in, and `facing` is the way that face looks.
+ * With `on` the places are those of a sketch and the part faces out of it: then `places` is empty and `facing` says nothing (ADR-039).
  */
 export interface StandardPartFeature extends FeatureBase {
   readonly kind: 'standardPart';
@@ -633,6 +642,7 @@ export interface StandardPartFeature extends FeatureBase {
   readonly length?: ScalarInput;
   readonly places: readonly (readonly [ScalarInput, ScalarInput, ScalarInput])[];
   readonly facing: 'X' | '-X' | 'Y' | '-Y' | 'Z' | '-Z';
+  readonly on?: SketchSeats;
   /** Turns a nut, a hex head or a motor about its middle line. */
   readonly turn?: ScalarInput;
 }

@@ -28,7 +28,8 @@ export function onShafts(compiled: Compiled, bodies: readonly BodyFacts3D[]): On
     const f = j.kind === 'hinge' && j.on !== undefined ? motors.get(j.on) : undefined;
     const [motor, part] = f ? [f.id, j.body].map((id) => bodies.find((b) => b.id === id)) : [];
     const across = f && shaftOf(f)?.across;
-    if (!f || !motor || !part || !across) return [];
+    // On a sketch it may lean, and the numbers below are along X, Y or Z.
+    if (!f || f.on || !motor || !part || !across) return [];
     const dir = dirOf(f.facing);
     const k = dir.findIndex((x) => x !== 0);
     const shaft = motor.round.find((r) => r.along === 'XYZ'[k] && Math.abs(r.diameter - across) < 0.01)?.at[0];

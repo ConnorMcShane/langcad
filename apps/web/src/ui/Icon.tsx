@@ -30,6 +30,8 @@ export type IconName =
   | 'mirror'
   | 'measure'
   | 'printcheck'
+  | 'export'
+  | 'steps'
   | 'drawing'
   | 'face'
   | 'edge'
@@ -351,6 +353,18 @@ const PATHS: Record<IconName, ReactElement> = {
     <>
       <path d="M2.2 10v3.8h11.6V10" />
       <path d="M8 1.8v8.2M5.2 7.3 8 10.1l2.8-2.8" style={ACCENT} />
+    </>
+  ),
+  steps: (
+    <>
+      <path d="M2 13.8h12v-3.6h-4V6.6H6V10.2H2z" />
+      <path d="M8 1.4v3M6.7 3.2 8 4.5l1.3-1.3" style={ACCENT} />
+    </>
+  ),
+  export: (
+    <>
+      <path d="M2.2 10v3.8h11.6V10" />
+      <path d="M8 10.2V2M5.2 4.7 8 1.9l2.8 2.8" style={ACCENT} />
     </>
   ),
   rename: <path d="M6 2.5h4M6 13.5h4M8 2.5v11" />,

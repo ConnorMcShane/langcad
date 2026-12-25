@@ -11,6 +11,8 @@ import { startSketch } from './start-sketch';
 import { toggleMeasure } from '../measure/measure-controller';
 import { pickImportFile } from '../import/import-state';
 import { openDrawing } from '../drawing/drawing';
+import { openExport } from '../export/export-open';
+import { askGuide } from '../motion/motion-store';
 import { openSavePart } from '../library/save-part';
 import { openPrintCheck } from '../print-check/print-check-controller';
 
@@ -23,16 +25,18 @@ export interface PartToolState {
   readonly busy: boolean;
   /** Measure is on (P5-03b): its button is shown pressed. */
   readonly measuring?: boolean;
+  /** The model has two parts or more, so there is something to put together. */
+  readonly assembly?: boolean;
 }
 
-export type PartToolGroup = 'history' | 'sketch' | 'features' | 'assembly' | 'modify' | 'edges' | 'inspect';
+export type PartToolGroup = 'history' | 'sketch' | 'features' | 'assembly' | 'modify' | 'edges' | 'inspect' | 'make';
 
 /** The tools on the bar until the user chooses others. All the rest are one click away, under More. */
-export const USUAL_TOOLS: readonly string[] = ['sketch', 'plane', 'undo', 'redo', 'extrude', 'revolve', 'hole', 'standardPart', 'place', 'joint', 'fillet', 'chamfer', 'measure'];
+export const USUAL_TOOLS: readonly string[] = ['sketch', 'plane', 'undo', 'redo', 'extrude', 'revolve', 'sweep', 'hole', 'pattern', 'mirror', 'boolean', 'standardPart', 'place', 'joint', 'gears', 'move', 'rotate', 'fillet', 'chamfer', 'shell', 'measure', 'print-check', 'drawing', 'guide', 'export'];
 
 /** The name of a part toolbar group, as its accessible name and in tool search. */
 export function partGroupName(group: PartToolGroup): string {
-  return { history: 'History', sketch: 'Sketch', features: 'Features', assembly: 'Assembly', modify: 'Modify', edges: 'Edge features', inspect: 'Inspect' }[group];
+  return { history: 'History', sketch: 'Sketch', features: 'Features', assembly: 'Assembly', modify: 'Modify', edges: 'Edge features', inspect: 'Inspect', make: 'Make it' }[group];
 }
 
 /** One method of a split tool (the arrow beside the button): it has its own label, help and run. */
@@ -95,7 +99,7 @@ function printCheckTool(): PartTool {
     label: 'Check for 3D printing',
     text: 'Print check',
     icon: 'printcheck',
-    group: 'inspect',
+    group: 'make',
     testId: 'print-check-tool',
     keywords: ['3d print', 'printing', 'printable', 'printability', 'slicer', 'wall thickness', 'thin wall', 'overhang', 'support', 'bed', 'printer', 'hole size', 'validate', 'closed', 'watertight', 'check', 'stl'],
     help: 'Check the visible parts for printing: closed and valid, size against the bed, thin walls, small holes, overhangs and flat bottoms. Nothing is changed.',
@@ -111,12 +115,45 @@ function drawingTool(): PartTool {
     label: 'Drawing with sizes',
     text: 'Drawing',
     icon: 'drawing',
-    group: 'inspect',
+    group: 'make',
     testId: 'drawing-tool',
     keywords: ['drawing', 'technical drawing', 'blueprint', 'views', 'front', 'top', 'side', 'dimensions', 'sizes', 'pdf', 'print', 'paper', 'a4', 'svg', '2d', 'sheet', 'workshop'],
     help: 'Draw each visible part from the front, the top and the right with its sizes, on an A4 sheet to print or keep. Nothing is changed.',
     disabled: (s) => s.locked || s.busy,
     run: openDrawing,
+  };
+}
+
+/** The assembly guide: what to buy, what to make, and how it goes together. */
+function guideTool(): PartTool {
+  return {
+    id: 'guide',
+    label: 'Assembly guide',
+    text: 'Guide',
+    icon: 'steps',
+    group: 'make',
+    testId: 'guide-tool',
+    keywords: ['assembly', 'instructions', 'manual', 'ikea', 'steps', 'step by step', 'bom', 'bill of materials', 'parts list', 'shopping list', 'buy', 'build', 'put together', 'print', 'pdf'],
+    help: 'How to put it together, step by step with pictures, with what to buy, what to make and which tools you need. To print or save.',
+    disabled: (s) => s.locked || s.busy || s.assembly !== true,
+    disabledWhy: (s) => (s.assembly === true ? 'Finish what is open first.' : 'A guide needs two parts or more.'),
+    run: askGuide,
+  };
+}
+
+/** The files for a printer or another program. */
+function exportTool(): PartTool {
+  return {
+    id: 'export',
+    label: 'Export for printing',
+    text: 'Export',
+    icon: 'export',
+    group: 'make',
+    testId: 'export-tool',
+    keywords: ['save as', 'download', 'stl', '3mf', 'step', 'file', 'slicer', 'bambu', '3d print', 'printer', 'share'],
+    help: 'Save the part as 3MF or STL for your slicer, or as STEP for another CAD program.',
+    disabled: (s) => s.locked || s.busy,
+    run: openExport,
   };
 }
 
@@ -473,6 +510,8 @@ export function partTools(): readonly PartTool[] {
     measureTool(),
     printCheckTool(),
     drawingTool(),
+    guideTool(),
+    exportTool(),
   ];
   return all;
 }

@@ -23,6 +23,8 @@ export interface PartHint {
   readonly melts?: { readonly long: number; readonly across: number };
   /** The gears it runs with. Slanted teeth go into each other when a part turns on its way in. */
   readonly runsWith?: readonly string[];
+  /** What a person needs in the hand to put it in, such as "2.5 mm hex key". */
+  readonly tool?: string;
   /** Where each one of them sits. */
   readonly places?: readonly V3[];
 }

@@ -76,7 +76,7 @@ it('the lid of the hinged box lifts off its base', async () => {
   expect(lid.report.fit[1]!.stuck).toBeUndefined();
 });
 
-it('a place given by hand moves the part and what sits on it, in the first picture of the guide too, and not the order', async () => {
+it('a place given by hand moves the part and what sits on it, in the picture of all parts in the guide too, and not the order', async () => {
   const program = `model("A")\n${slab('low', 0, 5.5)}${slab('high', 6, 5.5)}bolt = screw("M5", length: 20, at: (0, 0, 12))\n`;
   const [plain, moved] = [await buildProgram(engine, program), await buildProgram(engine, `${program}explode(high, by: (50 mm, 0, 90 mm))\n`)];
   expect(moved.report.diagnostics).toEqual([]);
@@ -88,8 +88,8 @@ it('a place given by hand moves the part and what sits on it, in the first pictu
   const guide = async (b: typeof plain): Promise<string[]> => [...(await assemblyGuide({ title: 'A', bodies: b.meshes, names: new Map(), hints: partHints(b.compiled.document, b.mechanism, b.result!.paramValues), parts: b.report.parts, drives: [], ...(b.mechanism.byHand ? { byHand: b.mechanism.byHand } : {}) })).matchAll(/data:image\/png;base64,[^"]+/g)].map((x) => x[0]);
   const [a, c] = [await guide(plain), await guide(moved)];
   expect(c).toHaveLength(a.length);
-  expect(c[0]).not.toBe(a[0]);
-  expect(c.slice(1)).toEqual(a.slice(1));
+  // The finished thing and the three parts come first, then all parts drawn apart.
+  expect(c.flatMap((x, i) => (x === a[i] ? [] : [i]))).toEqual([4]);
 });
 
 it('a wheel on a plain stub slides off, and a cap or a screw in the end keeps it on', async () => {
