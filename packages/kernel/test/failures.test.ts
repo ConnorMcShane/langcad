@@ -46,6 +46,23 @@ describe('oversized fillet', () => {
     expect(err.likelyCause).toContain('10 mm is at least half the body');
   });
 
+  it('the seam of a cylinder, and the line where a fillet runs into its wall, are named as no corner', async () => {
+    const { cube, edges } = await cubeEdges(10);
+    const upright = edges.filter((e) => Math.abs(e.fingerprint.centroid[2] - 5) < 1e-6);
+    const round = await s.run({ op: 'fillet', radius: 5 - 1e-3, edges: upright.map((e) => ({ input: 0, kind: 'edge' as const, index: e.index })) }, [cube.shape]);
+    const line = round.edges.find((e) => Math.abs(e.fingerprint.centroid[2] - 5) < 1e-6)!;
+    const smooth = await failure(() => s.run({ op: 'fillet', radius: 1, edges: [{ input: 0, kind: 'edge', index: line.index }] }, [round.shape]));
+    expect(smooth.reason).toBe('EDGE_IS_SMOOTH');
+    const disc = await s.run({ op: 'profileFace', profile: { frame: { origin: [0, 0, 0], normal: [0, 0, 1], xDir: [1, 0, 0] }, outer: { kind: 'circle', center: [0, 0], radius: 5, label: 'c' } } }, []);
+    const rod = await s.run({ op: 'extrude', mode: { kind: 'oneSide', distance: 10 } }, [disc.shape]);
+    const seam = rod.edges.find((e) => Math.abs(e.fingerprint.centroid[2] - 5) < 1e-6)!;
+    const before = s.stats().liveHandles;
+    for (const op of [{ op: 'fillet' as const, radius: 1 }, { op: 'chamfer' as const, distance: 1 }]) {
+      expect((await failure(() => s.run({ ...op, edges: [{ input: 0, kind: 'edge', index: seam.index }] }, [rod.shape]))).reason).toBe('EDGE_IS_SEAM');
+    }
+    expect(s.stats().liveHandles, 'handles after the failures').toBe(before);
+  });
+
   it('a fillet deeper than the adjacent face (r = 11 on a 10 mm tall face) fails and leaves no handle behind', async () => {
     const box = await s.run({ op: 'box', x: 20, y: 20, z: 10 }, []);
     const horizontal = box.edges.find((e) => Math.abs((e.fingerprint.length ?? 0) - 20) < 1e-9 && Math.abs(e.fingerprint.centroid[2]) < 1e-6);

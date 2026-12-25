@@ -136,11 +136,13 @@ describe('loft: differing section counts', () => {
     expectSolid(r);
     const mesh = meshVolume(r.shape);
     expect(Math.abs(mesh - r.volume) / r.volume).toBeLessThan(0.01);
-    // The circle is split into more faces than the square has edges, so its lateral faces cannot be matched to a span
-    // by their vertices: they are left unnamed, and the two caps are named.
+    // The circle is split to match the square's four sides. Its corners are not the circle's own, but with two sections
+    // every side runs from one to the other, so each takes its name from the side of the square. The circle starts in the
+    // middle of one side, which gives two faces: they are numbered.
     expect(r.faces.find((f) => f.origin === 'cap:start')).toBeDefined();
     expect(r.faces.find((f) => f.origin === 'cap:end')).toBeDefined();
-    expect(r.faces.filter((f) => f.origin === undefined).length).toBeGreaterThan(0);
+    const sides = r.faces.map((f) => f.origin).filter((o) => o !== 'cap:start' && o !== 'cap:end');
+    expect(sides.sort()).toEqual(['lat:round|a@0-1', 'lat:round|b.1@0-1', 'lat:round|b.2@0-1', 'lat:round|c@0-1', 'lat:round|d@0-1']);
     s.releaseSync(r.shape);
   });
 });

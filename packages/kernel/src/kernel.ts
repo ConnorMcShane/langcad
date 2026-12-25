@@ -421,7 +421,7 @@ export class Kernel {
       const raw = this.#occt.fillet(solid, edges, r, (ids) => ids.map((id) => edgeIds.get(id)).filter((i): i is number => i !== undefined));
       return this.#finishBody(raw, [solid], 'fillet', s, 'fillet');
     } catch (e) {
-      throw this.#withSizeHint(e, solid, r, 'fillet');
+      throw this.#notACorner(e, solid, edgePositions, 'fillet') ?? this.#withSizeHint(e, solid, r, 'fillet');
     }
   }
 
@@ -434,7 +434,7 @@ export class Kernel {
       const raw = this.#occt.chamfer(solid, edges, d, (ids) => ids.map((id) => edgeIds.get(id)).filter((i): i is number => i !== undefined));
       return this.#finishBody(raw, [solid], 'chamfer', s, 'chamfer');
     } catch (e) {
-      throw this.#withSizeHint(e, solid, d, 'chamfer');
+      throw this.#notACorner(e, solid, edgePositions, 'chamfer') ?? this.#withSizeHint(e, solid, d, 'chamfer');
     }
   }
 
@@ -554,6 +554,34 @@ export class Kernel {
         }
       }
       return false;
+    } finally {
+      for (const h of [...edges, ...faces]) this.#occt.release(h);
+    }
+  }
+
+  /**
+   * Why a fillet or a chamfer could not be made, when one of its edges is no corner at all: the seam of a face that goes all
+   * the way round, or an edge between two faces that run smoothly into each other. Asked only after a failure.
+   */
+  #notACorner(e: unknown, body: Handle, positions: readonly number[], feature: string): KernelError | undefined {
+    if (!(e instanceof KernelError) || e.code !== 'FAILED_OPERATION') return undefined;
+    const adjacency = this.#occt.edgeFaces(body);
+    if (positions.some((p) => adjacency[p]?.length === 1)) {
+      return new KernelError({ reason: 'EDGE_IS_SEAM', feature, message: 'an edge is the seam of a closed face' });
+    }
+    const edges = this.#occt.subShapes(body, 'edge');
+    const faces = this.#occt.subShapes(body, 'face');
+    try {
+      const smooth = positions.some((p) => {
+        const [a, b] = adjacency[p] ?? [];
+        if (a === undefined || b === undefined) return false;
+        const at = this.#occt.linearCenter(edges[p]!);
+        const n = this.#outwardAt(faces[a]!, at);
+        const m = this.#outwardAt(faces[b]!, at);
+        // Only a straight edge has its middle on it, which is where the two faces are compared.
+        return n !== undefined && m !== undefined && this.#occt.curve(edges[p]!).kind === 'line' && Math.abs(n[0] * m[0] + n[1] * m[1] + n[2] * m[2]) > 1 - 1e-9;
+      });
+      return smooth ? new KernelError({ reason: 'EDGE_IS_SMOOTH', feature, message: 'an edge joins two faces with no corner' }) : undefined;
     } finally {
       for (const h of [...edges, ...faces]) this.#occt.release(h);
     }

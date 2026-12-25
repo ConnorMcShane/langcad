@@ -4,8 +4,10 @@
  * A loft joins two or more section profiles (outer loops, no holes). Each lateral face is named by the section edge it
  * came from and the span it covers: `lat:<label>@<s>-<s+1>` between two sections, or `lat:<label>@apex-0` and
  * `lat:<label>@<n>-apex` next to an apex. A smooth loft has one face per edge across all sections, named `lat:<label>`.
- * The span is read from the face's own vertices, matched to the section vertices, so a face whose span does not match
- * a rule is left unnamed rather than guessed.
+ * The span is read from the face's own vertices, matched to the section vertices. Where a section is split to match the
+ * other one (a circle that meets a square), the face's corners are not the section's, but a loft with no point at an end
+ * leaves no choice when it is smooth or has two sections: each side runs from the first to the last. A face whose span
+ * is still not known is left unnamed rather than guessed. The pieces of one side are numbered along it: `lat:<label>.1`.
  *
  * The engine has no tangent or guide conditions at the ends (occt-wasm does not expose them). A loft meets each end
  * section normal to it, or stops at a point.
@@ -150,6 +152,17 @@ export function loftSolid(kernel: Kernel, sections: readonly ProfileInput[], spe
   };
 
   // Lateral faces.
+  interface Side { readonly face: number; readonly name: string; readonly span: string; readonly along: number | undefined }
+  const sides: Side[] = [];
+  // How far along the straight or curved side of an outline a face lies: the pieces of one side are counted in this order.
+  const alongSide = (f: Handle, cols: readonly { section: number; wireEdge: number }[]): number | undefined => {
+    const c = cols.find((x) => sections[x.section]!.planar.outer.kind === 'path');
+    const edge = c && wires[c.section]!.edges[positions[c.section]!.indexOf(c.wireEdge)];
+    if (edge === undefined) return undefined;
+    const range = occt.curveRange(edge);
+    const [a, b, m] = [occt.curvePoint(edge, range.first), occt.curvePoint(edge, range.last), occt.surfaceCenter(f)];
+    return (m[0] - a[0]) * (b[0] - a[0]) + (m[1] - a[1]) * (b[1] - a[1]) + (m[2] - a[2]) * (b[2] - a[2]);
+  };
   faces.forEach((f, p) => {
     if (startCaps.includes(p) || endCaps.includes(p)) return;
     const cols = columns.get(p) ?? [];
@@ -178,11 +191,20 @@ export function loftSolid(kernel: Kernel, sections: readonly ProfileInput[], spe
     } else if (list.length === 2 && list[1] === list[0]! + 1) {
       span = `${list[0]}-${list[1]}`;
     }
+    if (span === undefined && !apexStart && !apexEnd && (!spec.ruled || n === 2)) span = spec.ruled ? '0-1' : '';
     if (span === undefined) return;
     const names = [...new Set(cols.map((c) => labels[c.section]![positions[c.section]!.indexOf(c.wireEdge)] ?? '?'))];
     if (names.includes('?')) return;
-    origins.push({ face: p, origin: `lat:${names.join('|')}${span ? `@${span}` : ''}` });
+    sides.push({ face: p, name: `lat:${names.join('|')}`, span: span ? `@${span}` : '', along: alongSide(f, cols) });
   });
+  // A side that the other section splits (a square's side, where a circle starts) gives several faces: they are numbered.
+  for (const a of sides) {
+    const same = sides.filter((b) => b.name === a.name && b.span === a.span);
+    if (same.length === 1) origins.push({ face: a.face, origin: a.name + a.span });
+    else if (same.every((b) => b.along !== undefined && (b === a || Math.abs(b.along - a.along!) > 1e-6))) {
+      origins.push({ face: a.face, origin: `${a.name}.${same.filter((b) => b.along! < a.along!).length + 1}${a.span}` });
+    }
+  }
   // Caps: the first section's face and the last section's face.
   for (const p of startCaps) {
     origins.push({ face: p, origin: 'cap:start' });

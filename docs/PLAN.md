@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 23:15
+Updated: 2026-12-25 23:22
 
 ## Decisions
 
@@ -52,7 +52,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Parts to buy | Insert into a slanted hole | live | Click a hole on a face that leans: the screw, nut or insert sits square to that face. Needs a flat face at that end of the hole |
 | Release check | Every part checked for being closed and valid | live | No surprises in the slicer |
 | Release check | The assistant never says done after a refused change | live | When it speaks of a change it did not make, it is sent back once to make it. Under each answer the app itself says whether your model changed, and the assistant is told so too |
-| Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite, run again in full on 2026-12-25 at 18:03: 600 passed, none failed, 1 skipped |
+| Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 90%. Browser suite, run again in full on 2026-12-25 at 18:03: 600 passed, none failed, 1 skipped |
 | Release check | LGPL library can be replaced at run time | live | Someone can put their own build of the geometry or the sketch library beside the app and name it in one small file, as the licence asks. A lawyer should still look before you sell the app |
 | Language by itself | The language in a package of its own | live | Parser, compiler, writer, guide and parts library are a package that uses no other. A test fails when a package reaches over its border |
 | Language by itself | The engine as a tool anyone can use | live | A program goes in; a report, a picture, a guide, drawings and files for printing come out, without the app. The app writes its files with the same code |
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 23:22 | The rims of a loft between different outlines, such as a square and a circle, can be rounded. A line that is no corner (where a round face closes on itself, or where a fillet meets its wall) is called that, instead of advice to try a smaller radius |
 | 2026-12-25 23:15 | The video tour is on YouTube, and the README links to it there. The copy in the project is gone |
 | 2026-12-25 23:01 | A STEP file with several parts comes in right: each part once (it was twice, one on top of the other), and parts of an assembly inside another assembly stand where they belong |
 | 2026-12-25 22:49 | LangCAD has a logo: in the app, in the browser tab, on the benchmark and plan pages, and on GitHub. The README starts with it, has a video tour, and tells you sooner how to begin |
