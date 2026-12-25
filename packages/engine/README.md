@@ -33,7 +33,7 @@ await cad.close();
 ## Limits
 
 - It builds in one thread, one program at a time.
-- A program that imports a file needs `openCad({ blobs })`, which finds the file. The command line cannot do it yet.
+- A program that imports a file needs `openCad({ blobs })`, which finds the file by its SHA-256. The command line looks beside the program, and `--import part.step` writes the line for a file.
 - The checks for printing are rules and arithmetic, not a slicer. Look at the slicer's preview before you print.
 
 ## Licence

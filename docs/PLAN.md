@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 22:07
+Updated: 2026-12-25 22:15
 
 ## Decisions
 
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 22:15 | The command line builds programs that import a STEP, STL or 3MF file: it finds the file beside the program, and `--import part.step` writes the line for it |
 | 2026-12-25 22:07 | Looked for edges that get mixed up: all 18,310 edges of 37 designs are found again, and after 288 size changes nearly all stay on the right edge (16 on the skin of a cable do not). When a change leaves an edge in several pieces, the app and the build now say so, and how to take them all or one |
 | 2026-12-25 21:53 | Haiku ran the whole benchmark on language 1.25: 97% on the main set (97% with 1.17) and 90% on the harder set (91% with 1.17). In the harder set the open tasks went up and the held-out ones down; one run each, so small steps may be chance. A propeller from the library now counts like a drawn one |
 | 2026-12-25 21:36 | The print check's marks are always those of the last check. Before, old marks stayed in the view after a wall was mended (found while filming the promo videos) |

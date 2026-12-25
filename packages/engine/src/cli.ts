@@ -2,8 +2,9 @@
 // It exits with 1 when the part did not build, and with 2 when it was asked for something it does not know.
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { basename, extname } from 'node:path';
+import { basename, dirname, extname } from 'node:path';
 import { languageSkill } from '@cad/document';
+import { filesBeside, importLine } from './beside';
 import { openCad } from './cad';
 import { FILE_FORMATS, QUALITY, type FileFormat, type MeshQuality } from './files';
 import { printingPage } from './print-rules';
@@ -22,10 +23,11 @@ Builds the program and says what came out: errors with their lines, sizes, check
   --drawing part.html        drawings with sizes, one A4 sheet for each part
   --json                     the report as JSON, for another program
 
+  npm run cad -- --import part.step   the line that puts this file in a program; also .stl and .3mf. Keep the file beside the program
   npm run cad -- --skill     the guide to the language
   npm run cad -- --printing  how to design for 3D printing`;
 
-const WITH_VALUE = ['export', 'quality', 'render', 'views', 'section', 'guide', 'drawing'];
+const WITH_VALUE = ['export', 'quality', 'render', 'views', 'section', 'guide', 'drawing', 'import'];
 const WITHOUT = ['made', 'explode', 'json', 'skill', 'printing', 'help'];
 
 const args = process.argv.slice(2);
@@ -49,7 +51,20 @@ for (let i = 0; i < args.length; i++) {
 if (given.has('help')) console.log(HELP);
 else if (given.has('skill')) console.log(languageSkill());
 else if (given.has('printing')) process.stdout.write(printingPage(19));
+else if (given.has('import')) lineFor(given.get('import')!);
 else await run(files.length === 1 ? files[0]! : wrong(files.length === 0 ? 'Which program? Give the name of its file.' : 'One program at a time.'));
+
+function lineFor(path: string): void {
+  let line: string | null = null;
+  try {
+    line = importLine(path);
+  } catch {
+    wrong(`${path} cannot be read.`);
+  }
+  console.log(line ?? wrong(`${path}: a file to import ends in .step, .stp, .stl or .3mf.`));
+  // An STL does not say what its numbers mean.
+  if (/\.stl$/i.test(path)) console.error('\nAn STL file does not name its units. Change mm if the part comes out in the wrong size.');
+}
 
 async function run(file: string): Promise<void> {
   // What was asked is read before anything is built, so a slip costs nothing.
@@ -69,12 +84,13 @@ async function run(file: string): Promise<void> {
     wrong(`${file} cannot be read.`);
   }
 
-  const cad = openCad();
+  const cad = openCad({ blobs: filesBeside(dirname(file)) });
   const part = await cad.build(source);
   const json = given.has('json');
   console.log(json ? JSON.stringify(part.built.report, null, 2) : part.words());
   // With --json the output is only JSON, so what was written is said beside it.
   const say = json ? console.error : console.log;
+  if (part.built.report.diagnostics.some((d) => d.code === 'BLOB_MISSING')) say('\nA file that the program imports is not beside it, or it has changed. For the file as it is now: npm run cad -- --import FILE');
   const save = (path: string | undefined, what: string, data: Uint8Array | string | null, nothing: string): void => {
     if (path === undefined) return;
     if (data !== null) writeFileSync(path, data);

@@ -1,6 +1,6 @@
 // The engine as a tool: the front door for programs, and the command line on top of it.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -84,12 +84,35 @@ describe('the command line', () => {
     expect(existsSync(at('broken.3mf'))).toBe(false);
   });
 
+  it('writes the line for a file to import, and builds with the file beside the program', async () => {
+    const made = await cad.build(PLATE);
+    writeFileSync(at('Old plate 2.step'), (await made.file('step'))!);
+    const line = cli('--import', at('Old plate 2.step'));
+    expect(line.status).toBe(0);
+    expect(line.stdout).toMatch(/^old_plate_2 = import\("Old plate 2\.step", format: step, units: mm, sha256: "[0-9a-f]{64}", bytes: \d+\)\n$/);
+
+    const cut = `${line.stdout}s = sketch(on: XY) { round = circle(center: (10, 0), diameter: 4) }\nh = extrude(s, through: true, cut: old_plate_2)\n`;
+    writeFileSync(at('more.cad'), cut);
+    // Another name is no matter: the file is known by what is in it.
+    renameSync(at('Old plate 2.step'), at('renamed.stp'));
+    const run = cli(at('more.cad'), '--json');
+    expect(run.status, run.stdout).toBe(0);
+    expect((JSON.parse(run.stdout) as { bodies: { volume: number }[] }).bodies[0]!.volume).toBeCloseTo(VOLUME - Math.PI * 4 * 10, 0);
+
+    writeFileSync(at('renamed.stp'), 'something else');
+    const gone = cli(at('more.cad'));
+    expect(gone.status).toBe(1);
+    expect(gone.stdout).toContain('--import FILE');
+  });
+
   it('says what is wrong with a request before it builds', () => {
     for (const [args, words] of [
       [['--export', 'part.dwg'], '.3mf, .stl, .step, .glb, .obj'],
       [['--colour', 'red'], 'There is no option --colour'],
       [['--quality', 'best'], 'draft, normal, fine'],
       [['--render'], 'needs a value'],
+      [['--import', 'part.dwg'], 'ends in .step, .stp, .stl or .3mf'],
+      [['--import', 'nowhere.step'], 'nowhere.step cannot be read'],
     ] as const) {
       const run = cli(at('plate.cad'), ...args);
       expect(run.status).toBe(2);
