@@ -27,8 +27,10 @@ export interface PartHint {
   readonly tool?: string;
   /** Where each one of them sits. */
   readonly places?: readonly V3[];
-  /** A cable: it bends, so it goes in last, is in no other part's way and needs no straight way in. */
+  /** A cable: it bends, so it is in no other part's way and needs no straight way in. */
   readonly bends?: true;
+  /** Where a cable starts and ends. It goes in as soon as the parts there are in. */
+  readonly ends?: readonly V3[];
 }
 
 export interface Box {
@@ -53,7 +55,7 @@ export interface FitStep {
   readonly over?: string;
   /** Nothing lets it slide out, along X, Y, Z or square to a flat face of its own, nor after a short move first, while the parts before it are there. */
   readonly stuck?: true;
-  /** A cable, laid in when the rest is there. */
+  /** A cable, laid in when the parts it joins are there. */
   readonly bends?: true;
   /** For a part that is stuck: what it runs into first, each way, and where. */
   readonly inWay?: readonly InWay[];
@@ -240,8 +242,21 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
   const top = Math.max(...steps.map((s) => stiff.get(s.body)!.max[2]! + s.offset[2]), ...(steps.length === 0 ? [0] : []));
   const low = Math.min(...bends.map(([, s]) => s.min[2]!));
   const up = steps.length === 0 ? 0 : Math.max(0, top - low) + 10;
-  return [...steps, ...bends.map(([body]): FitStep => ({ body, out: 'Z', offset: [0, 0, up], bends: true }))];
+  const after = bends.map(([body]) => Math.max(-1, ...(hints.get(body)?.ends ?? []).map((p) => steps.findIndex((s) => s.body === partAt(p, stiff)))));
+  const cable = (i: number): FitStep => ({ body: bends[i]![0], out: 'Z', offset: [0, 0, up], bends: true });
+  const at = (step: number): FitStep[] => after.flatMap((a, i) => (a === step ? [cable(i)] : []));
+  // One that joins nothing goes in at the end. The first part stays the first.
+  return [...steps.flatMap((s, i) => [s, ...at(i)]), ...at(-1)];
 }
+
+/** The part a cable is joined to at `p`: of those whose box is there, the smallest, for a case has all the others in its box. */
+function partAt(p: V3, solids: ReadonlyMap<string, Solid>): string | undefined {
+  const near = [...solids].filter(([, s]) => p.every((x, k) => x > s.min[k]! - CLOSE && x < s.max[k]! + CLOSE));
+  const box = (s: Solid): number => s.size.reduce((n, x) => n * x, 1);
+  return near.sort(([, a], [, b]) => box(a) - box(b))[0]?.[0];
+}
+/** An end this near to a part is at that part (mm). */
+const CLOSE = 1.5;
 
 function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<string, PartHint>): FitStep[] {
   const ids = [...solids.keys()];

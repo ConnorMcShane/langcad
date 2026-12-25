@@ -36,13 +36,13 @@ describe('the way of a cable', () => {
 });
 
 describe('cable in the language', () => {
-  const SOURCE = 'model("A")\nparam thick = 3 mm\npower = cable(from: (0, 0, 5 mm), to: (80 mm, 30 mm, 5 mm), via: [(20 mm, 0, 5 mm), (60 mm, 30 mm, 5 mm)], diameter: thick, bend: 4 * thick)\nplain = cable(from: (0, 0, 0), to: (0, 0, 20 mm), diameter: 1.5 mm)\ns = sketch(on: XY) {\n  o = rect(center: (0, 0), size: (200, 200))\n}\nblock = extrude(s, distance: 10 mm)\ngroove = channel(block, cable: power, open: Z, play: 0.4 mm)\ntunnel = channel(block, cable: plain)\n';
+  const SOURCE = 'model("A")\nparam thick = 3 mm\npower = cable(from: (0, 0, 5 mm), to: (80 mm, 30 mm, 5 mm), via: [(20 mm, 0, 5 mm), (60 mm, 30 mm, 5 mm)], diameter: thick, bend: 4 * thick)\nplain = cable(from: (0, 0, 0), to: (0, 0, 20 mm), diameter: 1.5 mm, pins: ("Pico GP5", "encoder A"))\ns = sketch(on: XY) {\n  o = rect(center: (0, 0), size: (200, 200))\n}\nblock = extrude(s, distance: 10 mm)\ngroove = channel(block, cable: power, open: Z, play: 0.4 mm)\ntunnel = channel(block, cable: plain)\n';
   it('is written back as it was read', () => {
     const a = compileProgram(SOURCE);
     expect(a.diagnostics).toEqual([]);
     expect(a.document.features).toMatchObject([
       { id: 'power', kind: 'cable', diameter: { expr: 'thick' }, bend: { expr: '4 * thick' } },
-      { id: 'plain', kind: 'cable', diameter: { expr: '1.5 mm' } },
+      { id: 'plain', kind: 'cable', diameter: { expr: '1.5 mm' }, pins: ['Pico GP5', 'encoder A'] },
       { kind: 'sketch' }, { kind: 'extrude' },
       { id: 'groove', kind: 'channel', target: 'block', cable: { featureId: 'power' }, open: 'Z', play: { expr: '0.4 mm' } },
       { id: 'tunnel', kind: 'channel', target: 'block', cable: { featureId: 'plain' } },
@@ -52,6 +52,13 @@ describe('cable in the language', () => {
     const b = compileProgram(text);
     expect(b.diagnostics).toEqual([]);
     expect(b.document.features).toEqual(a.document.features);
+  });
+  it('pins are two names', () => {
+    const codes = (pins: string) => compileProgram(`model("A")\nw = cable(from: (0, 0, 0), to: (0, 0, 20), diameter: 1 mm, pins: ${pins})`).diagnostics.map((d) => d.code);
+    expect(codes('("a", "b")')).toEqual([]);
+    expect(codes('("a", "b", "c")')).toEqual(['EXPECTED_PINS']);
+    expect(codes('"a"')).toEqual(['EXPECTED_PINS']);
+    expect(codes('("a", " ")')).toEqual(['EXPECTED_PINS']);
   });
   it('a channel wants a cable', () => {
     const c = compileProgram(`${SOURCE}odd = channel(block, cable: block)`);

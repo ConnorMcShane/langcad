@@ -45,6 +45,15 @@ describe('a cable between two faces', () => {
     expect(buildCable({ ...draft, diameter: '0 mm' }, both, ctx)).toMatchObject({ ok: false, errors: { diameter: expect.any(String) } });
     expect(buildCable({ ...draft, bend: '1 mm' }, both, ctx)).toMatchObject({ ok: false, errors: { radius: expect.any(String) } });
   });
+  it('names both ends or neither, and keeps the names', () => {
+    const both = [pick('left'), pick('right')];
+    expect(buildCable({ ...draft, startPin: 'Pico GP5' }, both, ctx)).toMatchObject({ ok: false, errors: { subject: expect.any(String) } });
+    const named = buildCable({ ...draft, startPin: ' Pico GP5', endPin: 'encoder A' }, both, ctx);
+    const f = (named.ok && named.feature) as CableFeature;
+    expect(f.pins).toEqual(['Pico GP5', 'encoder A']);
+    const again = buildCable(draftFromCable(f), [], ctx);
+    expect(again.ok && again.feature).toEqual(f);
+  });
   it('keeps the way of a stored cable until faces are clicked', () => {
     const built = buildCable({ ...draft, bend: '12 mm' }, [pick('left'), pick('top')], ctx);
     const f = (built.ok && built.feature) as CableFeature;

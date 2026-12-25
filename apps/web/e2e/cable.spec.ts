@@ -46,10 +46,12 @@ test('a cable runs between two faces that are clicked, and can be made thicker',
   await expect(page.getByTestId('field-cable-diameter')).toHaveValue('3 mm');
   await page.getByTestId('field-cable-diameter').fill('4 mm');
   await page.getByTestId('field-cable-bend').fill('9 mm');
+  await page.getByTestId('field-cable-startPin').fill('Pico GP5');
+  await page.getByTestId('field-cable-endPin').fill('encoder A');
   await page.getByTestId('dialog-ok').click();
   await expect(page.getByTestId('feature-dialog')).toHaveCount(0, { timeout: 30_000 });
   await waitIdle(page);
-  await expect(text(page)).toHaveValue(/diameter: 4 mm, bend: 9 mm\)/);
+  await expect(text(page)).toHaveValue(/diameter: 4 mm, bend: 9 mm, pins: \("Pico GP5", "encoder A"\)\)/);
   expect(errors).toEqual([]);
 });
 

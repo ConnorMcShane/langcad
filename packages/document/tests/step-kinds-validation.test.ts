@@ -62,6 +62,7 @@ describe('validation: cable', () => {
     expect(kindProblems(cable({ route: [place(0), [{ expr: '1 mm' }]] }))).toEqual(['A place needs three numbers: x, y and z.']);
     expect(kindProblems(cable({ diameter: undefined }))).toHaveLength(1);
     expect(kindProblems(cable({ bend: 'wide' }))).toHaveLength(1);
+    expect(kindProblems(cable({ pins: ['a'] }))).toHaveLength(1);
   });
 });
 

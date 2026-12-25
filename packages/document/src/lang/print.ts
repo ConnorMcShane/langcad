@@ -380,6 +380,7 @@ class Printer {
           spots.length > 2 && `via: [${spots.slice(1, -1).join(', ')}]`,
           `diameter: ${f.diameter.expr}`,
           f.bend && `bend: ${f.bend.expr}`,
+          f.pins && `pins: (${f.pins.map(str).join(', ')})`,
           ...c,
         ]);
       }

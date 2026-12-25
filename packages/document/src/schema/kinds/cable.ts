@@ -11,6 +11,7 @@ export const cableKind: KindSpec<CableFeature> = {
     ...(Array.isArray(f.route) ? f.route.flatMap((p) => (Array.isArray(p) && p.length === 3 ? p.map((x) => scalarProblem(x, 'A place', 'length', 'any')) : ['A place needs three numbers: x, y and z.'])) : []),
     scalarProblem(f.diameter, 'The diameter', 'length'),
     f.bend === undefined ? null : scalarProblem(f.bend, 'The bend', 'length'),
+    f.pins === undefined || (Array.isArray(f.pins) && f.pins.length === 2 && f.pins.every((p) => typeof p === 'string' && p.trim() !== '')) ? null : 'The pins of a cable are two names: where it starts and where it ends.',
   ]),
   writes: () => undefined,
   creates: () => true,

@@ -1,6 +1,7 @@
 // Cables in a built design: their length in the parts list, their place in the order, and what is said when one runs through a part.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildProgram, formatReport, type Built } from '../src/index';
+import { assemblyGuide } from '../src/assembly-guide';
+import { buildProgram, formatReport, partHints, type Built } from '../src/index';
 import { createHeadlessEngine, type HeadlessEngine } from '../src/headless';
 
 let engine: HeadlessEngine;
@@ -80,5 +81,25 @@ describe('room for a cable', () => {
     const sharp = (bend: string) => build(`w = cable(from: (0, 0, 10), to: (0, 20, 40), via: [(0, 0, 40)], diameter: 4 mm, bend: ${bend})`);
     expect((await sharp('5 mm')).report.diagnostics.map((d) => d.code)).toEqual(['SHARP_BEND']);
     expect((await sharp('8 mm')).report.diagnostics).toEqual([]);
+  });
+});
+
+describe('the wiring list', () => {
+  // A cover at one side, which goes in after the two boxes.
+  const COVER = 'cover_s = sketch(on: right.top) { a = rect(center: (45, 0), size: (8, 8)) }\ncover = extrude(cover_s, distance: 2 mm)\n';
+  const wires = 'one = cable(from: (-35, 0, 10), to: (35, 0, 10), diameter: 2 mm, pins: ("Pico <GP5>", "encoder A"))\ntwo = cable(from: (-35, 5, 10), to: (35, 5, 10), diameter: 2 mm)\n';
+  it('is in the guide and the report, and the wires go in as soon as their two parts are there', async () => {
+    const b = await build(COVER + wires);
+    expect(b.report.ok).toBe(true);
+    expect(formatReport(BOXES, b.report)).toContain('- one: Pico <GP5> to encoder A');
+    const order = b.report.fit.map((s) => s.body);
+    const both = Math.max(order.indexOf('left'), order.indexOf('right'));
+    expect(order.slice(both + 1, both + 3)).toEqual(['one', 'two']);
+    const page = await assemblyGuide({ title: 'A', bodies: b.meshes, names: new Map(b.report.bodies.map((x) => [x.id, x.name])), hints: partHints(b.compiled.document, b.mechanism, b.result!.paramValues), parts: b.report.parts, drives: [] });
+    const list = page.slice(page.indexOf('data-list="wiring"'));
+    expect(list).toContain('<td>Pico &#60;GP5&#62;</td><td>encoder A</td><td>70 mm</td>');
+    expect(list.match(/<tr><td>/g)).toHaveLength(1);
+    // Both wires are laid in on one page.
+    expect(page.match(/<p>Lay in the <strong>/g)).toHaveLength(1);
   });
 });

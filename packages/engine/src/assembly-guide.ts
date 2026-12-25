@@ -204,8 +204,10 @@ export function guideSteps(fits: readonly FitStep[], hints: ReadonlyMap<string, 
   const out: { fits: FitStep[] }[] = [];
   for (const f of fits.slice(1)) {
     const last = out.at(-1);
+    // Cables that go in after each other are one step.
+    if (last && f.bends && last.fits.every((x) => x.bends)) last.fits.push(f);
     // An insert goes in hot, so it is a step of its own.
-    if (last && !hints.get(f.body)?.melts && last.fits.every((x) => hints.get(x.body)?.facing && !hints.get(x.body)?.melts) && last.fits.some((x) => inLine(hints.get(x.body), hints.get(f.body)))) last.fits.push(f);
+    else if (last && !hints.get(f.body)?.melts && last.fits.every((x) => hints.get(x.body)?.facing && !hints.get(x.body)?.melts) && last.fits.some((x) => inLine(hints.get(x.body), hints.get(f.body)))) last.fits.push(f);
     else out.push({ fits: [f] });
   }
   return out;
@@ -252,6 +254,9 @@ svg { display: block; width: 100%; height: auto; border: 1px solid #d9dce1; bord
 section { margin-top: 36px; }
 .needs { margin: 0 0 10px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .needs b { display: inline-block; min-width: 22px; height: 22px; margin-right: 6px; border: 1.5px solid #1c2028; border-radius: 11px; text-align: center; font-size: 12px; line-height: 19px; }
+.wiring { width: 100%; border-collapse: collapse; }
+.wiring th, .wiring td { padding: 6px 10px 6px 0; border-bottom: 1px solid #d9dce1; text-align: left; }
+.wiring i { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 6px; print-color-adjust: exact; }
 .way { stroke: #c2410c; stroke-width: 2.5; stroke-dasharray: 9 7; }
 .lead { stroke: #1c2028; stroke-width: 1.5; }
 .dot { fill: #1c2028; }
@@ -333,7 +338,10 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
     const from = (f: FitStep): string => `${FROM[f.out!]}${f.dir ? ', at a slant, square to the face it goes on' : ''}`;
     const words = step.fits.map((f) => {
       const host = input.names.get(f.on ?? '') ?? '';
-      if (f.bends) return `Lay in the <strong>${esc(name(f.body))}</strong> as the picture shows, and plug in both ends.`;
+      if (f.bends) {
+        const pins = parts.find((p) => p.id === f.body)?.wire?.pins;
+        return `Lay in the <strong>${esc(name(f.body))}</strong> as the picture shows${pins ? `: from ${esc(pins[0])} to ${esc(pins[1])}` : ', and join both ends'}.`;
+      }
       if (!f.out) return `Fit the <strong>${esc(name(f.body))}</strong>. It cannot slide straight into its place.`;
       if (hints.get(f.body)?.melts) return `Press in <strong>${esc(name(f.body))}</strong> with a hot soldering iron, ${from(f)}, until it is flush. Let it cool before a screw goes in.`;
       const then = f.last ? ` Then push it the last ${Math.round(Math.hypot(...f.last))} mm into its place.` : '';
@@ -356,6 +364,9 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
   };
   const tools = [...new Set(ids.flatMap((id) => hints.get(id)?.tool ?? []))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
   const needed = tools.length === 0 ? '' : `<section class="list" data-list="tools"><h2>Tools</h2><ul>${tools.map((t) => `<li>${esc(`${t[0]!.toUpperCase()}${t.slice(1)}`)}</li>`).join('')}</ul></section>`;
+  const joined = parts.flatMap((p, i) => (p.wire?.pins ? [{ number: i + 1, id: p.id, wire: p.wire, pins: p.wire.pins }] : []));
+  const swatch = (id: string): string => `<i style="background:rgb(${colour(id).map((x) => Math.round(x)).join(',')})"></i>`;
+  const wiring = joined.length === 0 ? '' : `<section data-list="wiring"><h2>Wiring</h2><p class="sub">Cut each wire a few centimetres longer than it is here, so that you can open the case again. Check every joint before you switch the power on.</p><table class="wiring"><thead><tr><th>Wire</th><th>From</th><th>To</th><th>Length</th></tr></thead><tbody>${joined.map((w) => `<tr><td>${swatch(w.id)}${w.number}. ${esc(w.wire.name)}</td><td>${esc(w.pins[0])}</td><td>${esc(w.pins[1])}</td><td>${w.wire.long === undefined ? '' : `${w.wire.long} mm`}</td></tr>`).join('')}</tbody></table></section>`;
   const check = input.drives.length > 0 ? `<section><h2>Check that it moves</h2>${input.drives.map((d) => `<p>${esc(spokenDrive(d))}.</p>`).join('')}</section>` : '';
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(input.title)}: assembly guide</title><style>${STYLE}</style></head>
@@ -364,7 +375,7 @@ ${figure(finished, 'The finished assembly')}
 ${list('buy', 'To buy')}${list('make', 'To make')}${needed}
 <section><h2>All parts</h2>${figure(overview, 'All parts, drawn apart')}</section>
 <p class="sub">Start with the ${esc(input.names.get(ids[0]!) ?? ids[0]!)}.</p>
-<div class="steps">${sections.join('\n')}</div>${check}
+<div class="steps">${sections.join('\n')}</div>${wiring}${check}
 </body></html>
 `;
 }

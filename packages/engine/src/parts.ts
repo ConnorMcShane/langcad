@@ -14,6 +14,8 @@ export interface PartLine {
   /** What it is made of, and what all of them weigh in grams, printed parts as if solid. Only when it is known. */
   readonly material?: string;
   readonly grams?: number;
+  /** A cable: how long it is (mm), and what its ends are joined to when the program says so. */
+  readonly wire?: { readonly name: string; readonly long?: number; readonly pins?: readonly [string, string] };
   /** The bodies it counts, and how many each one holds. */
   readonly bodies: readonly { readonly id: string; readonly count: number }[];
 }
@@ -68,7 +70,10 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
   const holds = m.joints.flatMap((j) => ('on' in j && j.on !== undefined && !moves.has(j.on) ? [[j.on, { still: true }] as const] : []));
   const pairs = m.joints.flatMap((j) => (j.kind === 'gears' ? [[j.gear ?? j.body, j.by], [j.by, j.gear ?? j.body]] as const : []));
   const out = new Map<string, PartHint>([...holds, ...doc.features.flatMap((f): (readonly [string, PartHint])[] => {
-    if (f.kind === 'cable') return [[f.id, { bends: true }] as const];
+    if (f.kind === 'cable') {
+      const ends = [f.route[0]!, f.route.at(-1)!].map((p) => p.map((x) => value(x.expr)));
+      return [[f.id, { bends: true, ...(ends.flat().some((x) => x === undefined) ? {} : { ends: ends as unknown as V3[] }) }] as const];
+    }
     if (f.kind !== 'standardPart') return [];
     // A motor goes in where there is a way in. A part on its shaft may have a flat, and the shaft is drawn round.
     if (f.part === 'motor') return [[f.id, { bite: MOTORS[f.size]?.shaft.flat ?? 0 }] as const];
@@ -139,7 +144,7 @@ export function partsList(doc: ModelDocument, bodies: readonly { readonly id: st
     if (f?.kind === 'cable') {
       const [across, long] = [value(f.diameter.expr), cableLength(f, value)];
       const name = `Cable${across === undefined ? '' : `, ${Number(across.toFixed(2))} mm thick`}${long === undefined ? '' : `, ${Math.ceil(long - 1e-6)} mm long`}: ${b.name}`;
-      if (b.visible) buy.set(b.id, { id: b.id, count: 1, name, get: 'buy', bodies: [{ id: b.id, count: 1 }] });
+      if (b.visible) buy.set(b.id, { id: b.id, count: 1, name, get: 'buy', wire: { name: b.name, ...(long === undefined ? {} : { long: Math.ceil(long - 1e-6) }), ...(f.pins ? { pins: f.pins } : {}) }, bodies: [{ id: b.id, count: 1 }] });
       continue;
     }
     if (f?.kind !== 'standardPart') {

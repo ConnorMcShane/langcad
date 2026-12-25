@@ -28,6 +28,11 @@ export function CableFields({ draft, update, errors, attempted, env, picked, doc
       <ScalarField label="Thickness" testId="field-cable-diameter" text={draft.diameter} dim={LENGTH} env={env} error={attempted ? errors.diameter : undefined} onChange={(diameter) => update({ diameter })} />
       <ScalarField label="Radius of its bends" testId="field-cable-bend" mayBeEmpty text={draft.bend} dim={LENGTH} env={env} error={attempted ? errors.radius : undefined} onChange={(bend) => update({ bend })} />
       {draft.bend.trim() === '' ? <p className="field-note">Left empty, it is three times the thickness.</p> : null}
+      {([['startPin', 'Starts at', 'Pico GP5'], ['endPin', 'Ends at', 'encoder A']] as const).map(([key, label, such]) => (
+        <FieldShell key={key} id={`cable-${key}`} label={label} error={key === 'endPin' && attempted ? errors.subject : undefined}>
+          <input id={`cable-${key}`} type="text" className="dialog-input" value={draft[key]} placeholder={`Such as ${such}`} data-testid={`field-cable-${key}`} onChange={(e) => update({ [key]: e.target.value })} />
+        </FieldShell>
+      ))}
       {parts.length > 0 ? (
         <FieldShell id="cable-room" label="Make room for it in">
           <select id="cable-room" className="dialog-input" value={draft.roomIn} data-testid="field-cable-room" onChange={(e) => update({ roomIn: e.target.value })}>

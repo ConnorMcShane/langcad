@@ -7,7 +7,9 @@ Runs a cable between two flat faces, such as the fronts of two sockets. Click th
 
 It leaves the middle of each face straight and bends round towards the other. *Thickness* is over its sleeve: about 1.5 mm for a single wire, 4 mm for a USB cable. *Radius of its bends* may be left empty: it is then three times the thickness.
 
-The parts list and the assembly guide give its length. Buy or cut it a little longer.
+*Starts at* and *Ends at* say what the ends are joined to, such as a pin of a board. The assembly guide then has a wiring list: each wire with its colour, its two ends and its length.
+
+The parts list gives its length too. Buy or cut it a little longer.
 
 *Make room for it in* cuts a part to fit the cable: a groove that you lay it in from one side, or a round hole. The groove goes with the cable when you change that later.
 
@@ -17,4 +19,4 @@ To take it another way, open the program and add places to `via`, or ask the ass
 
 - It does not look for a way round what is between the two faces. Where it runs through a part, the check says so.
 - It is drawn as it lies when nothing has moved. It does not bend along with a joint.
-- It knows nothing of what is in the wire.
+- The app does not check a circuit. Compare the wiring list with the data sheets of your parts before you switch the power on.

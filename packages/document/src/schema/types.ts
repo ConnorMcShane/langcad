@@ -671,6 +671,8 @@ export interface CableFeature extends FeatureBase {
   readonly route: readonly (readonly [ScalarInput, ScalarInput, ScalarInput])[];
   readonly diameter: ScalarInput;
   readonly bend?: ScalarInput;
+  /** What its two ends are joined to, in words for a person: first where it starts, then where it ends. */
+  readonly pins?: readonly [string, string];
 }
 
 /**

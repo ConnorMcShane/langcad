@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 11:08
+Updated: 2026-12-25 11:29
 
 ## Decisions
 
@@ -43,7 +43,8 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Printed look | Parts that look printed, not cut from sheet | live | Asked by the user, with a robot arm as the example. The assistant learns curved shells, tapered arms, blended joints and rounded edges that suit printing; the app gets what it lacks for that; the build says when a design is only bare flat plates |
 | Wiring | Cables from part to part | live | Asked by the user. Cables you can see, with their length in the parts list |
 | Wiring | Room for cables | live | A groove to lay a cable in, or a hole through a wall, that follows the cable. An example with small tabs that hold it down. A warning for a cable that bends too sharply or runs through a part |
-| Wiring | A wiring list in the assembly guide | planned | Which pin goes to which pin |
+| Wiring | A wiring list in the assembly guide | live | Each wire with its colour, which pin goes to which pin, and its length. Wires go in as soon as the two parts they join are there. Tried with a lamp base by Opus: nine wires, no warnings |
+| Wiring | The guide builds in groups | planned | Found with that lamp base: a board is screwed to the bottom first, and then the bottom goes on the case. Now the guide puts everything into the case one by one, so a screw can come before what it holds |
 | Release check | Every part checked for being closed and valid | live | No surprises in the slicer |
 | Release check | The assistant never says done after a refused change | live | When it speaks of a change it did not make, it is sent back once to make it. Under each answer the app itself says whether your model changed, and the assistant is told so too |
 | Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite, run again in full on 2026-12-25 at 08:56: 592 passed, none failed, 1 skipped |
@@ -80,6 +81,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 11:29 | A wiring list in the assembly guide: `pins` names what a cable joins (language 1.24), also in the Cable window. Haiku and Opus each designed a lamp base with a Raspberry Pi Pico and its wires. Opus: nine wires, no warnings, a clamp for the USB cable. Haiku: three wires, with three warnings about its brass inserts |
 | 2026-12-25 11:08 | Room for cables: `channel` cuts a groove or a round hole that follows a cable (language 1.23), also from the Cable window. The assistant has an example with holding tabs and a slot in a wall. A bend that is too sharp for the wires gets a warning |
 | 2026-12-25 10:51 | Cables (asked by the user): a Cable button runs one between two faces you click, and the assistant can draw them too (`cable`, language 1.22, ADR-042). The length is in the parts list, cables go in last in the guide, and one that runs through a part gets a warning |
 | 2026-12-25 10:27 | Parts that look printed (asked by the user): `hull` draws a smooth outline round circles, with a waist for arms; a fillet of many edges rounds what it can and names what stayed sharp; the assistant learns the style from a robot arm; the build names parts that are bare flat plates (language 1.21, ADR-041). First try by Opus: a robot arm with four motors, every check passed |

@@ -357,7 +357,10 @@ export abstract class Steps extends Places {
         const via = b.get('via');
         const bend = b.get('bend');
         const route = [spot(b.need('from'), 'from'), ...(!via ? [] : (via.t === 'list' ? via.items : [via]).map((p) => spot(p, 'via'))), spot(b.need('to'), 'to')];
-        return { ...base, kind: 'cable', route, diameter: this.scalar(b.need('diameter'), 'length'), ...(bend ? { bend: this.scalar(bend, 'length') } : {}) };
+        const ends = b.get('pins');
+        const pins = !ends ? undefined : (ends.t === 'tuple' || ends.t === 'list') && ends.items.length === 2 ? ends.items.map((x) => this.string(x).trim()) : this.fail('EXPECTED_PINS', 'pins is two names: what the start is joined to, and the end', ends.span, 'Such as pins: ("Pico GP5", "encoder A").');
+        if (pins?.includes('')) this.fail('EXPECTED_PINS', 'a pin needs a name', ends!.span);
+        return { ...base, kind: 'cable', route, diameter: this.scalar(b.need('diameter'), 'length'), ...(bend ? { bend: this.scalar(bend, 'length') } : {}), ...(pins ? { pins: pins as unknown as readonly [string, string] } : {}) };
       }
       case 'place': {
         const target = this.body(b.need('body'));

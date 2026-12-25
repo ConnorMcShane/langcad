@@ -631,9 +631,11 @@ The window reads the program that it would write before it is kept, so a belt th
 
 **Decision.** `cable(from, to, via, diameter, bend)` is a new kind of step. It runs straight from place to place, with an arc of radius `bend` at each place between, so its length follows exactly from its numbers. Without `bend` that is three times the diameter. A bend without room is an error that names the two places and the length that is missing. The Cable window finds a way between two clicked faces and writes the places as numbers.
 
-A cable is bought, not made: it is in the parts list with its length, and the print checks leave it out. It bends, so it goes in last, needs no straight way in and is in no other part's way. One that runs through a part as drawn is reported. What a joint does to a cable is not looked at.
+A cable is bought, not made: it is in the parts list with its length, and the print checks leave it out. It bends, so it needs no straight way in and is in no other part's way. One that runs through a part as drawn is reported. What a joint does to a cable is not looked at.
 
 **Room for it.** `channel(body, cable, open, play)` cuts a body along the whole cable, 0.3 mm wider on each side. With `open` it is a groove up to past the body on that side, also where the cable climbs; without, a round hole. It refers to the cable, so it follows when the program changes the cable. Clips are drawn as small tabs, in an example, and are no step of their own.
+
+**What it joins.** `pins: ("Pico GP5", "encoder A")` are words for a person. The guide makes a wiring list of them, and nothing checks them as a circuit. A cable goes in after the parts at its two ends: at each end, the smallest part whose box is there.
 
 **Why not a sweep.** A sweep needs a sketch for its path, and that is flat. A cable goes from any place to any other.
 

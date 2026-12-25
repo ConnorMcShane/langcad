@@ -858,6 +858,8 @@ export function formatReport(source: string, r: BuildReport): string {
   }
   if (r.ok && r.expected.of > 0) out.push('', `EXPECTED: ${r.expected.met} of ${r.expected.of} are as the program expects.`);
   if (r.parts.length > 0) out.push('', 'PARTS LIST', ...r.parts.map((p) => `- ${p.get}: ${p.count} x ${p.name}${p.grams === undefined ? '' : ` (${p.material ? `${MATERIALS[p.material]!.label}, ` : ''}${weightText(p.grams)})`}`));
+  const wires = r.parts.flatMap((p) => (p.wire?.pins ? [`- ${p.id}: ${p.wire.pins[0]} to ${p.wire.pins[1]}`] : []));
+  if (wires.length > 0) out.push('', 'WIRING', ...wires);
   if (r.weight) out.push('', `WEIGHT: ${weightText(r.weight.grams)}, with printed parts as if solid${r.weight.without > 0 ? `. ${r.weight.without} of the bodies ${r.weight.without === 1 ? 'is' : 'are'} not counted: no material is given, or it is a library part` : ''}.`);
   if (r.fit.length > 1) {
     out.push('', 'PUTTING IT TOGETHER (in this order)');
