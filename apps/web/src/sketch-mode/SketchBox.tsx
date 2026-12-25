@@ -1,8 +1,9 @@
 // The sketch box at the top left of the viewport (UI_LAYOUT, "Starting and finishing a sketch"): name, plane, status,
 // Finish (tick) and Cancel (cross). While waiting for a plane it shows the prompt and Cancel.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { sketchMode } from './index';
 import { Icon } from '../ui/Icon';
+import { TextProperties } from './TextProperties';
 import './sketch-mode.css';
 
 function Tick() {
@@ -15,8 +16,6 @@ function Tick() {
 
 export function SketchBox() {
   const s = useSyncExternalStore(sketchMode.subscribe, sketchMode.getState);
-  const [draft, setDraft] = useState({ value: '', height: '10', rotation: '0' });
-  useEffect(() => setDraft({ value: s.selectedText?.value ?? '', height: String(s.selectedText?.height ?? 10), rotation: String((s.selectedText?.rotation ?? 0) * 180 / Math.PI) }), [s.selectedText?.id]);
   if (s.phase === 'idle' && !s.message) return null;
   const picking = s.phase === 'picking';
   return (
@@ -47,14 +46,7 @@ export function SketchBox() {
             {s.finishing ? 'Finishing' : s.status}
           </p>
           {s.selectedText ? (
-            <div className="sketch-text-properties" role="group" aria-label="Text properties">
-              <label>Text<input aria-label="Text value" value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} onBlur={() => sketchMode.editSelectedText({ value: draft.value, height: Number(draft.height), rotation: Number(draft.rotation) * Math.PI / 180 })} /></label>
-              <div className="sketch-text-property-row">
-                <label>Height (mm)<input aria-label="Text height" inputMode="decimal" value={draft.height} onChange={(e) => setDraft({ ...draft, height: e.target.value })} onBlur={() => sketchMode.editSelectedText({ value: draft.value, height: Number(draft.height), rotation: Number(draft.rotation) * Math.PI / 180 })} /></label>
-                <label>Rotation (°)<input aria-label="Text rotation" inputMode="decimal" value={draft.rotation} onChange={(e) => setDraft({ ...draft, rotation: e.target.value })} onBlur={() => sketchMode.editSelectedText({ value: draft.value, height: Number(draft.height), rotation: Number(draft.rotation) * Math.PI / 180 })} /></label>
-              </div>
-              <span className="sketch-text-font">Font: {s.selectedText.font}</span>
-            </div>
+            <TextProperties key={s.selectedText.id} text={s.selectedText} />
           ) : null}
           {s.toolHint ? (
             <p className="sketch-box-hint" data-testid="sketch-box-hint">

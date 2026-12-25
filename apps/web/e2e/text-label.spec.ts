@@ -96,3 +96,59 @@ test('a word typed in a sketch and extruded gives its letters, each as high as a
   await page.screenshot({ path: SHOTS + 'label.png' });
   expect(errors).toEqual([]);
 });
+
+test('a text that is placed gets other words and another height from the boxes that a click on it shows', async ({ page }) => {
+  const errors = await open(page);
+  await page.getByTestId('sketch-start').click();
+  await page.getByTestId('tree-plane-xy').click();
+  await expect(page.getByTestId('sketch-plane')).toHaveText('Top');
+  await settle(page);
+  await page.getByTestId('sketch-group-line-menu').click();
+  await page.getByRole('menuitemradio', { name: /^Text/ }).click();
+  await clickSketchPlane(page, { x: -10, y: 0 });
+  await page.keyboard.type('HI');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+
+  // On the left side of the H, halfway up.
+  await clickSketchPlane(page, { x: -9.1, y: 5 });
+  const [words, height] = [page.getByLabel('Text value'), page.getByLabel('Text height')];
+  await expect(words).toHaveValue('HI');
+  await expect(height).toHaveValue('10');
+  await words.fill('LOW');
+  await words.press('Enter');
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  await height.fill('6');
+  await height.press('Enter');
+  await expect(page.getByTestId('sketch-box')).toBeVisible();
+  await page.screenshot({ path: SHOTS + 'edited.png' });
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Text rotation')).toBeFocused();
+  // A height that is no size is refused, and the box goes back to the one the text has.
+  await height.fill('0');
+  await height.press('Enter');
+  await expect(height).toHaveValue('6');
+  await expect(words).toHaveValue('LOW');
+  await expect(page.getByTestId('sketch-message')).toContainText('Height must be positive');
+  // One step for each change: undo gives the height back, then the words.
+  await words.blur();
+  await height.blur();
+  await page.getByTestId('undo-button').click();
+  await expect(height).toHaveValue('10');
+  await page.getByTestId('undo-button').click();
+  await expect(words).toHaveValue('HI');
+  await page.getByTestId('redo-button').click();
+  await page.getByTestId('redo-button').click();
+  await expect(height).toHaveValue('6');
+
+  await page.getByTestId('sketch-finish').click();
+  await expect(page.getByTestId('sketch-box')).toHaveCount(0);
+  await page.getByTestId('new-extrude').click();
+  await page.getByTestId('field-distance').fill('2 mm');
+  await page.getByTestId('dialog-ok').click();
+  await expect.poll(() => page.evaluate(() => Object.keys((window as unknown as LocalWindow).__sketchStudio.bodies()).length)).toBe(1);
+  const body = await page.evaluate(() => Object.values((window as unknown as LocalWindow).__sketchStudio.bodies())[0]!);
+  expect(body.bounds.max[1]! - body.bounds.min[1]!).toBeGreaterThan(5.9);
+  expect(body.bounds.max[1]! - body.bounds.min[1]!).toBeLessThan(6.6);
+  expect(errors).toEqual([]);
+});

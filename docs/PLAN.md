@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 08:13
+Updated: 2026-12-25 08:27
 
 ## Decisions
 
@@ -77,6 +77,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 08:27 | The boxes for a text that is already placed: Enter applies, a refused height goes back, one undo step for each change |
 | 2026-12-25 08:13 | A screw whose head lies on nothing gets a warning, and a hinge on a motor finds the shaft by itself (language 1.18); thirty small assemblies tested |
 | 2026-12-25 07:59 | The Text tool has a height: type a number before the click, or press Tab while typing |
 | 2026-12-25 07:36 | About 60 everyday shapes were built and compared with their formulas, and what failed was mended. Text works for the first time: it was drawn wrong and could not be raised or engraved, and Extrude now picks every letter by itself. Also new: a cone or pyramid to a tip, a tilted round wall, and an ellipse or a smooth curve in a sweep |
