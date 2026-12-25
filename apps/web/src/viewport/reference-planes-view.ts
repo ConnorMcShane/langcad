@@ -8,7 +8,7 @@ import { CanvasTexture, DoubleSide, FrontSide, EdgesGeometry, Group, LineBasicMa
 import type { StoreApi } from 'zustand/vanilla';
 import type { SceneViewport } from './scene-viewport';
 import { VIEWPORT_PALETTES } from './viewport-palette';
-import type { ModellingState } from '../modelling/modelling-controller';
+import type { ModellingState } from '../modelling/modelling-types';
 import { hiddenPlanes, type PlaneVisibility } from '../modelling/plane-visibility';
 import type { WorkspaceState } from '../state/workspace-store';
 import { ORIGIN_PLANE_SIZE } from '../model/reference-geometry';

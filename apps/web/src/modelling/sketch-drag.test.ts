@@ -10,7 +10,8 @@ import { createBodyCatalog } from '../viewport/body-catalog';
 import { frameFromReferencePlane } from '../sketch/plane/frame';
 import type { SketchBatch, SketchConstraint, SketchEntity } from '../sketch/model/types';
 import { KernelGeometry } from '@cad/engine';
-import { createModellingController, type ModellingController } from './modelling-controller';
+import { createModellingController } from './modelling-controller';
+import type { ModellingController } from './modelling-types';
 import { DocumentSketchHost, type SketchTarget } from './document-sketch-host';
 import { SketchSolverAdapter } from '@cad/engine';
 

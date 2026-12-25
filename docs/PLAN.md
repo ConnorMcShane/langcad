@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 16:41
+Updated: 2026-12-25 16:52
 
 ## Decisions
 
@@ -26,13 +26,13 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Ambitious designs | Hard benchmark tasks | live | A geared car that steers, a drone, a robot arm and one held-out machine, marked by code. Haiku and Opus both got full marks on the three open ones; on the held-out one Haiku got 88% and Opus 77% |
 | Ambitious designs | A library of parts to buy that can be searched | live | Asked by the user. The first 15 parts, each with its size, screw holes, the opening it needs in a panel and the page its sizes come from. You search it in the Insert window, and the assistant searches it with a tool, so its instructions stay short |
 | Ambitious designs | Designing for 3D printing | live | Asked by the user. A rule book for fits, holes, walls, overhangs, strength, the print plate, inserts and clips, for you in the user guide and for the assistant. The build warns when a pin has no play in its hole, and says which way up each part prints best. The print check says by how much to turn a part that is too long for the plate |
-| Ambitious designs | Your own parts in the library | live | Asked by the user. Draw a part, or give the assistant a photo and a few measured sizes, then save it to your library. The app finds its screw holes and the opening it needs. You and the assistant can use it in every project |
+| Ambitious designs | Your own parts in the library | live | Asked by the user. Draw a part, or give the assistant a photo and a few measured sizes, then save it to your library. The app finds its screw holes and the opening it needs. You and the assistant can use it in every project. Tried with a real photo of a microswitch and three measured sizes: Opus drew it, Haiku found that the library has it already |
 | Ambitious designs | Electronics: controls and lights | live | Potentiometers, encoders, faders, knobs, push, arcade, toggle, rocker and lever switches, keypads, LED rings, sticks and number displays |
 | Ambitious designs | Electronics: boards and screens | live | Raspberry Pi, Arduino, ESP32, Teensy and STM32 boards, 15 screens from 0.9 to 7 inch, and over 80 small boards |
 | Ambitious designs | Electronics: sound | live | A microphone, small amplifiers, nine speakers, and audio, headphone and XLR sockets |
 | Ambitious designs | Two trial designs: a smart home console and a small synth | built | Two rounds by Opus and Haiku. In the second, two of the four designs came out without a warning, and most others came from one part drawn too simply. The console: a board with own code, for Philips bulbs. The synth: a bit of everything. The synth now has its real layout: eight keys, four pads, four knobs, four sliders, a screen and a headphone socket, in the file small-synth.cad. The user likes it. Next: its wiring, and the console for Philips Hue bulbs without a Bridge |
-| Ambitious designs | The synth wired up | live | Two ADS1115 converters read the knobs and sliders, and nine cables name the pins they join, so the guide has a wiring list. Every key and pad has its own pin on the Pico. Nothing is soldered or tried yet; the code for the Pico comes later |
-| Ambitious designs | The console, for Philips Hue bulbs without a Bridge | live | A Raspberry Pi 5, a 5 inch touch screen, three sliders, a dial, a microphone, and rails for a USB Zigbee stick with its aerial outside. Six cables name their pins. It is one of the examples. Nothing is printed or wired yet; the software comes later |
+| Ambitious designs | The synth wired up | live | Two ADS1115 converters read the knobs and sliders, and nine cables name the pins they join, so the guide has a wiring list. Every key and pad has its own pin on the Pico. The program for the Pico is in `builds/small-synth`, tested against stand-ins. Nothing is soldered or tried yet |
+| Ambitious designs | The console, for Philips Hue bulbs without a Bridge | live | A Raspberry Pi 5, a 5 inch touch screen, three sliders, a dial, a microphone, and rails for a USB Zigbee stick with its aerial outside. Six cables name their pins. It is one of the examples. Its program is in `builds/hue-console`, tested against stand-ins. The microphone is not used yet. Nothing is printed or wired yet |
 | Ambitious designs | Lamp parts | live | LED bulbs, E27 and E14 holders of ready-made cord sets, and the ring that holds a shade. Cords by brand are not in: their makers do not give the sizes |
 | Ambitious designs | Parts for drones and robots | live | Motors and servos, brushless motors, propellers, bearings with and without a flange, springs, brackets, hubs, wheels, ball casters, rails, linear bearings, aluminium profile, standoffs, motor drivers and battery holders. More parts are added when a project needs them |
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
@@ -52,13 +52,13 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Parts to buy | Insert into a slanted hole | live | Click a hole on a face that leans: the screw, nut or insert sits square to that face. Needs a flat face at that end of the hole |
 | Release check | Every part checked for being closed and valid | live | No surprises in the slicer |
 | Release check | The assistant never says done after a refused change | live | When it speaks of a change it did not make, it is sent back once to make it. Under each answer the app itself says whether your model changed, and the assistant is told so too |
-| Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite, run again in full on 2026-12-25 at 08:56: 592 passed, none failed, 1 skipped |
+| Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite, run again in full on 2026-12-25 at 16:35: 599 passed, none failed, 1 skipped |
 | Release check | LGPL library can be replaced at run time | live | Someone can put their own build of the geometry or the sketch library beside the app and name it in one small file, as the licence asks. A lawyer should still look before you sell the app |
 | Language by itself | The language in a package of its own | live | Parser, compiler, writer, guide and parts library are a package that uses no other. A test fails when a package reaches over its border |
 | Language by itself | The engine as a tool anyone can use | live | A program goes in; a report, a picture, a guide, drawings and files for printing come out, without the app. The app writes its files with the same code |
 | Language by itself | Ready to publish | live | The language and the engine can each be packed for others, with a page, examples, version rules and their licences. Tried from an outside folder. Nothing is published: that waits for the name and your yes |
 | Later | Local models again | live | Qwen4 35B at 4-bit, which thinks before each reply. 94% on the four complex parts in one try each, against 48% for the 2-bit model. Slow: 10 to 90 minutes for a complex part. The 2-bit model stays the default. The app stops a local model when the Mac keeps swapping. Left: more tries, best at night |
-| Later | Largest code files split | building | Easier to work on; nothing you would see. The reader of the program is five files, the feature steps are ten, and the feature window is seven. Left: the files that hold projects, the 3D view and the open model |
+| Later | Largest code files split | live | Easier to work on; nothing you would see. The reader of the program is five files, the feature steps are ten, and the feature window is seven. The files that hold projects, the 3D view and the open model gave up their types and helpers. What is left of each is one piece that guards one state, and stays whole |
 | Later | Several tries for each benchmark task | planned | Matters mostly for local models |
 | Later | Sheet metal and strength checks | planned | Not wanted yet |
 | Last | New name: LangCAD | live | LangCAD is the language and LangCAD Studio the app. The app, the GitHub repository and the folder on the Mac have the new name; saved projects stayed |
@@ -89,6 +89,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 16:52 | Photo to own part, tried with a real photo of a microswitch and three sizes. Opus drew it in one go and listed the sizes to check; Haiku recognised it and used the one in the library. Saving it showed two faults, now mended: screw holes in a shallow recess, behind a countersink or in a counterbore were not found, and the name was only 'Body' |
+| 2026-12-25 16:52 | The last large code files split |
 | 2026-12-25 16:41 | Programs for the synth (Pico 2) and the Hue console (Raspberry Pi 5), with wiring and set-up steps, in `builds`. Tested against stand-ins, not on real parts. The microphone is not used yet |
 | 2026-12-25 16:41 | Full browser suite: 599 passed, 1 skipped, and the check of the finished app passed |
 | 2026-12-25 16:19 | The README says more: what the app does, why the model is a text, the ways to use an AI, benchmark results, and what it cannot do yet, with three more pictures |

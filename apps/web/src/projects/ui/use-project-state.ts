@@ -2,7 +2,7 @@
 // re-renders only when the part of the state it reads changes.
 import { useSyncExternalStore } from 'react';
 import { projects } from '../runtime';
-import type { ProjectState } from '../project-controller';
+import type { ProjectState } from '../project-types';
 
 export function useProjectState<T>(select: (s: ProjectState) => T): T {
   return useSyncExternalStore(

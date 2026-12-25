@@ -1,7 +1,7 @@
 // How long a notice stays on screen. A plain confirmation (tone info, no action) goes away by itself after a few seconds.
 // A warning, an error, or any notice with an action stays until the user closes it.
 
-import type { Notice } from './project-controller';
+import type { Notice } from './project-types';
 
 /** The time a notice stays, in ms, or null when it stays until it is closed. */
 export function autoDismissMs(notice: Pick<Notice, 'tone' | 'actions'>): number | null {

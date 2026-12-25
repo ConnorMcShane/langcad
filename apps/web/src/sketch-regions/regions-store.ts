@@ -3,7 +3,7 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Id } from '../sketch/model/types';
-import type { ModellingState } from '../modelling/modelling-controller';
+import type { ModellingState } from '../modelling/modelling-types';
 import { buildDisplaySketch, type DisplaySketch, type DisplayRegion } from './finished-sketch';
 import { editorEntitiesOf } from '../modelling/sketch-parts';
 import type { CurveTarget } from './curve-pick';

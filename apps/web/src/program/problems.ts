@@ -2,7 +2,7 @@
 
 import { compileProgram, positionOf, type Diag, type ModelDocument } from '@cad/document';
 import { stepDiag } from '@cad/engine';
-import type { ModellingState } from '../modelling/modelling-controller';
+import type { ModellingState } from '../modelling/modelling-types';
 
 export interface Problem {
   readonly line: number;

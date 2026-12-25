@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { ImportInput } from '../modelling/import-blobs';
-import type { OpResult } from '../modelling/modelling-controller';
+import type { OpResult } from '../modelling/modelling-types';
 import { checkImportFile, formatOfName, submitImport, type ImportFlowDeps } from './import-flow';
 
 const BYTES = new TextEncoder().encode('ISO-10303-21;\nEND-ISO-10303-21;\n');

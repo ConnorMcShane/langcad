@@ -7,7 +7,8 @@ import { createInProcessClient, type InProcessClient } from '@cad/kernel/testing
 import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
 import { createBodyCatalog } from '../viewport/body-catalog';
 import { KernelGeometry } from '@cad/engine';
-import { createModellingController, type ModellingController } from './modelling-controller';
+import { createModellingController } from './modelling-controller';
+import type { ModellingController } from './modelling-types';
 import { SketchSolverAdapter } from '@cad/engine';
 
 interface Harness {

@@ -2,7 +2,7 @@
 // refusal comes back as the sentence the document layer wrote.
 import { describe, expect, it } from 'vitest';
 import type { SketchImportReport } from '@cad/document';
-import type { SketchImportResult } from '../modelling/modelling-controller';
+import type { SketchImportResult } from '../modelling/modelling-types';
 import { formatOfName, IMPORT_ACCEPT, sketchImportSummary, submitSketchImport } from './import-flow';
 
 const report: SketchImportReport = {

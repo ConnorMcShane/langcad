@@ -8,7 +8,8 @@ import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
 import { createBodyCatalog } from '../viewport/body-catalog';
 import { KernelGeometry } from '@cad/engine';
 import type { ImportBlobStore } from './import-blobs';
-import { createModellingController, type ModellingController } from './modelling-controller';
+import { createModellingController } from './modelling-controller';
+import type { ModellingController } from './modelling-types';
 import { SketchSolverAdapter } from '@cad/engine';
 
 /** A binary STL of a closed cube with the given side (mm), outward winding. */

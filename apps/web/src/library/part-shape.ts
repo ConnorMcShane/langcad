@@ -74,6 +74,8 @@ export function seatFace(mesh: PartMesh, faces: readonly PartFace[], face: numbe
 export const OPENING_ROOM = 0.5;
 /** What lies nearer to the seat than this belongs to the seat (mm). */
 const AT_SEAT = 0.05;
+/** The mouth of a screw hole may lie this deep behind the seat (mm). */
+const MOUTH_DEPTH = 3;
 
 export type Shape = Pick<OwnPart, 'solids' | 'openings' | 'screws'>;
 
@@ -98,12 +100,16 @@ export function measurePart(mesh: PartMesh, faces: readonly PartFace[], seat: Se
     const own: V3[] = [];
     for (let i = 0; i < mesh.indices.length; i++) if (mesh.triangleFace[Math.floor(i / 3)] === f.index) own.push(at[mesh.indices[i]!]!);
     const [low, high] = range(own, 2);
-    // Only a hole that opens in the face it sits with can take a screw from the panel.
-    if (low > AT_SEAT || high < -AT_SEAT) continue;
+    // Only a hole that opens towards the panel can take a screw from it. Its mouth may lie a little deeper, in a recess or behind a
+    // countersink, with nothing in between.
+    const mouth = low > AT_SEAT ? low : high < -AT_SEAT ? high : 0;
+    if (Math.abs(mouth) > MOUTH_DEPTH || (mouth !== 0 && [0.1, 0.5, 0.9].some((k) => solid.has([x, y, mouth * k])))) continue;
     const mid = (low + high) / 2;
     const around = [0.4, 2.5, 4.6].map((w) => [Math.cos(w), Math.sin(w)] as const);
     if (!around.every(([c, s]) => !solid.has([x + (f.radius! - 0.1) * c, y + (f.radius! - 0.1) * s, mid]) && solid.has([x + (f.radius! + 0.15) * c, y + (f.radius! + 0.15) * s, mid]))) continue;
-    holes.set(`${tidy(x)},${tidy(y)}`, { at: [tidy(x), tidy(y)], across: 2 * f.radius });
+    // A counterbore is two holes on one axis: the screw goes through the narrow one.
+    const key = `${tidy(x)},${tidy(y)}`;
+    if ((holes.get(key)?.across ?? Infinity) > 2 * f.radius) holes.set(key, { at: [tidy(x), tidy(y)], across: 2 * f.radius });
   }
   const screws = screwsFor([...holes.values()]);
   return { solids: [box], ...(openings ? { openings } : {}), ...(screws ? { screws } : {}) };

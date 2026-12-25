@@ -3,7 +3,7 @@
 // reported its bodies but they are not on screen yet; or a run is in flight and a feature that makes a solid has
 // reported ok, so its bodies are still being tessellated. A part with no solid-making feature is known to be empty.
 
-import type { ModellingState } from './modelling-controller';
+import type { ModellingState } from './modelling-types';
 
 const SOLID_FREE_KINDS = new Set(['sketch', 'referencePlane', 'unknown']);
 

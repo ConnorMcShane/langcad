@@ -78,7 +78,7 @@ export function SavePartPanel() {
               {!s.withOpening ? null : 'round' in opening ? size('Across', opening.round, 'round') : <>{size('Width', opening.box[0], 'width')}{size('Height', opening.box[1], 'height')}</>}
             </>
           ) : null}
-          {screws ? <label className="print-note"><input type="checkbox" checked={s.withScrews} data-testid="save-part-screws" onChange={(e) => setSavePart({ withScrews: e.target.checked })} /> Held by {screws.at.length} {screws.size} {screws.at.length === 1 ? 'screw' : 'screws'}, from the holes in it</label> : null}
+          {screws ? <label className="print-note"><input type="checkbox" checked={s.withScrews} data-testid="save-part-screws" onChange={(e) => setSavePart({ withScrews: e.target.checked })} /> Held by {screws.at.length} {screws.size} {screws.at.length === 1 ? 'screw' : 'screws'}, from the holes in it</label> : s.seat ? <p className="print-note" data-testid="save-part-no-screws">No screw holes open in this face.</p> : null}
           {text('Other words to find it by', s.words, 'words', 'bulb, socket, light fitting')}
           {text('Note', s.note, 'note', 'measured with a caliper')}
           {s.message ? <p className="print-note is-warn" role="alert" data-testid="save-part-message">{s.message}</p> : null}

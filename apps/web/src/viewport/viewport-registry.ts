@@ -1,4 +1,5 @@
-import type { SceneViewport, ViewportCommand } from './scene-viewport';
+import type { SceneViewport } from './scene-viewport';
+import type { ViewportCommand } from './viewport-types';
 
 /**
  * Holds the live viewport so commands can reach it. Commands are a no-op when

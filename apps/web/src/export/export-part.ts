@@ -13,7 +13,7 @@ import { KernelError } from '@cad/kernel';
 import { safeFileStem } from '@cad/persistence';
 import { plainReason, type Bounds, type Id } from '@cad/document';
 import { KernelGeometry } from '@cad/engine';
-import type { BuiltBody, BuiltModel, ModellingController } from '../modelling/modelling-controller';
+import type { BuiltBody, BuiltModel, ModellingController } from '../modelling/modelling-types';
 import { PRODUCT_NAME } from '@cad/config';
 import { deflectionFor, QUALITY, writeBodies, type FileFormat, type MeshQuality } from '@cad/engine/files';
 import { runThreeMfInWorker, ThreeMfCancelled, type ThreeMfRunner } from './threemf/run-threemf';

@@ -14,7 +14,8 @@ import { createIdSource, type SketchBatch, type SketchConstraint, type SketchEnt
 import { planCircularPattern } from '../sketch/edit/circular-pattern';
 import { planLinearPattern } from '../sketch/edit/pattern';
 import { KernelGeometry } from '@cad/engine';
-import { createModellingController, type ModellingController } from './modelling-controller';
+import { createModellingController } from './modelling-controller';
+import type { ModellingController } from './modelling-types';
 import { DocumentSketchHost, type SketchTarget } from './document-sketch-host';
 import { SketchSolverAdapter } from '@cad/engine';
 

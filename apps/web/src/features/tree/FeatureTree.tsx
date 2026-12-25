@@ -24,7 +24,7 @@ import { offerListPick, openFeatureDialog, openPlaneDialog, pickKindOf } from '.
 import { pickImportFile } from '../../import/import-state';
 import { hiddenPlanes, planeVisibility } from '../../modelling/plane-visibility';
 import type { DialogKind } from '../../modelling/feature-forms';
-import type { OpResult } from '../../modelling/modelling-controller';
+import type { OpResult } from '../../modelling/modelling-types';
 
 /** The dialog a feature kind opens, or null for kinds that have no dialog yet. */
 function dialogKindOf(kind: RowKind): DialogKind | null {

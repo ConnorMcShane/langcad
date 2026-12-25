@@ -115,6 +115,32 @@ pcb = extrude(s, distance: 1.6 mm)
     expect(said).toContain('28.5');
   });
 
+  it('finds screw holes that start in a recess, behind a countersink or in a counterbore, and not one behind a wall', async () => {
+    const plate = (more: string): string => `model("Plate")
+s = sketch(on: XY) { r = rect(center: (0, 0), size: (60, 20)) }
+plate = extrude(s, distance: 6 mm)
+h = sketch(on: plate.top) {
+  a = point((-20, 0))
+  b = point((20, 0))
+}
+${more}`;
+    const top = { axis: 2, sign: 1, value: 6 } as const;
+    const recess = plate(`r = sketch(on: plate.top) {
+  a = circle(center: (-20, 0), diameter: 5)
+  b = circle(center: (20, 0), diameter: 5)
+}
+low = extrude(r, distance: 0.3 mm, cut: plate)
+holes = hole(h, diameter: 2.4 mm, through: true, body: plate)`);
+    expect((await save(recess, 'behind', top)).screws).toEqual({ size: 'M2', at: [[-20, 0], [20, 0]] });
+    const sunk = plate('holes = hole(h, diameter: 4.5 mm, through: true, body: plate, countersink: (8.4 mm, 90 deg))');
+    expect((await save(sunk, 'behind', top)).screws).toEqual({ size: 'M4', at: [[-20, 0], [20, 0]] });
+    const bored = plate('holes = hole(h, diameter: 3.4 mm, through: true, body: plate, counterbore: (5.5 mm, 2 mm))');
+    expect((await save(bored, 'behind', top)).screws).toEqual({ size: 'M3', at: [[-20, 0], [20, 0]] });
+    // From the other side these do not come through: 1 mm of the plate is left.
+    const blind = plate('holes = hole(h, diameter: 3.4 mm, depth: 5 mm, body: plate)');
+    expect((await save(blind, 'behind', { axis: 2, sign: -1, value: 0 })).screws).toBeUndefined();
+  });
+
   it('takes the screw that most of the holes are for', () => {
     expect(screwsFor([{ at: [0, 0], across: 3.4 }, { at: [10, 0], across: 3.4 }, { at: [5, 5], across: 10 }])).toEqual({ size: 'M3', at: [[0, 0], [10, 0]] });
     expect(screwsFor([{ at: [0, 0], across: 10 }])).toBeUndefined();

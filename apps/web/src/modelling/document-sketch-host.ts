@@ -25,7 +25,7 @@ import type { Id, SketchBatch, SketchConstraint, SketchEdit, SketchEntity } from
 import { validateBatch } from '../sketch/host/validate';
 import { applyEditTo, editProblem } from '../sketch/host/apply-edit';
 import { parseDimensionValue, unitForKind } from '../sketch/geometry/dimension-value';
-import type { PreviewOutcome, ModellingController } from './modelling-controller';
+import type { PreviewOutcome, ModellingController } from './modelling-types';
 import type { DragHandle } from '@cad/solver';
 import {
   NOT_DECIDED_CODES,

@@ -6,7 +6,7 @@ import type { ToolDef } from '@cad/ai';
 import { ownPartsStore } from '../../library/own-parts';
 import { printSettingsStore } from '../../print-check/print-settings';
 import { printerFor } from '../../print-check/printers';
-import type { ModellingController } from '../../modelling/modelling-controller';
+import type { ModellingController } from '../../modelling/modelling-types';
 
 export interface AssistantCad {
   tools(options?: { readonly images?: boolean; readonly recipes?: boolean }): readonly ToolDef[];

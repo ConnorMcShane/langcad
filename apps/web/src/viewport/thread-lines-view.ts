@@ -7,7 +7,7 @@ import { BufferGeometry, Float32BufferAttribute, Group, Line, LineBasicMaterial 
 import type { StoreApi } from 'zustand/vanilla';
 import type { SceneViewport } from './scene-viewport';
 import { VIEWPORT_PALETTES } from './viewport-palette';
-import type { ModellingState } from '../modelling/modelling-controller';
+import type { ModellingState } from '../modelling/modelling-types';
 import type { WorkspaceState } from '../state/workspace-store';
 
 const LINE_OPACITY = 0.9;

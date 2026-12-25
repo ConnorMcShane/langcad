@@ -8,7 +8,7 @@ import { KernelGeometry } from '@cad/engine';
 import { ExportError, readBuiltModel, selectBodies, type PartChoice } from '../export/export-part';
 import { workspaceStore } from '../state/workspace-store';
 import { activeViewport, runViewportCommand } from '../viewport/viewport-registry';
-import type { BuiltBody } from '../modelling/modelling-controller';
+import type { BuiltBody } from '../modelling/modelling-types';
 import type { PartPrintReport, PrintFace, UpAxis } from './print-checks';
 import type { SerializedPart } from './print-check.protocol';
 import { PrintCheckAborted, runPrintCheckInWorker } from './run-print-check';

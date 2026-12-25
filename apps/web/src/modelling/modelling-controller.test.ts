@@ -11,7 +11,8 @@ import { createBodyCatalog, type BodyCatalogStore } from '../viewport/body-catal
 import { boundsOf, type DisplayMesh } from '../viewport/display-mesh';
 import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
 import { KernelGeometry } from '@cad/engine';
-import { createModellingController, type ModellingController } from './modelling-controller';
+import { createModellingController } from './modelling-controller';
+import type { ModellingController } from './modelling-types';
 import type { ImportBlobStore } from './import-blobs';
 import { SketchSolverAdapter } from '@cad/engine';
 

@@ -9,7 +9,9 @@ import { boundsOf, type DisplayMesh } from '../viewport/display-mesh';
 import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
 import { KernelGeometry } from '@cad/engine';
 import { KernelSupervisor, type RealWorker, type WorkerEvent } from './kernel-supervisor';
-import { createModellingController, plainEditMessage, type ModellingController } from './modelling-controller';
+import { createModellingController } from './modelling-controller';
+import { plainEditMessage } from './modelling-errors';
+import type { ModellingController } from './modelling-types';
 import { SketchSolverAdapter } from '@cad/engine';
 
 interface Harness {

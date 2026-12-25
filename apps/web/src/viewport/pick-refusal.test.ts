@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickRefusalText } from './scene-viewport';
+import { pickRefusalText } from './pick-words';
 
 describe('the status line for a click that hits the wrong kind during a pick', () => {
   it('a plane, an edge or a body is named, and the face wanted is said to be a flat face of the part', () => {

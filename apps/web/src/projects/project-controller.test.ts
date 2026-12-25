@@ -7,7 +7,8 @@ import { FakeClock, MemoryWriterLocks, createMemoryRepository, type MemoryReposi
 import { addFeature, DocumentStore, parseProject, serializeProject, type ModelDocument, type SketchFeature } from '@cad/document';
 import { readFileSync } from 'node:fs';
 import { emptyDocument, failure, ok, readProjectText, type Outcome, type ProjectRepository, type StorageErrorCode, type WriteToken } from '@cad/persistence';
-import { createModellingController, type ModellingController } from '../modelling/modelling-controller';
+import { createModellingController } from '../modelling/modelling-controller';
+import type { ModellingController } from '../modelling/modelling-types';
 import { createBodyCatalog } from '../viewport/body-catalog';
 import { ProjectController } from './project-controller';
 

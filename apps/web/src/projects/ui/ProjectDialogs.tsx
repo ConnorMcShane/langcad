@@ -6,7 +6,7 @@ import { PRODUCT_NAME } from '@cad/config';
 import { modelling } from '../../modelling/runtime';
 import { projects } from '../runtime';
 import { countWords, formatWhen, validName } from '../format';
-import type { Notice, NoticeAction, ProjectRow } from '../project-controller';
+import type { Notice, NoticeAction, ProjectRow } from '../project-types';
 import { autoDismissMs } from '../notice-timing';
 import type { RecoveryCandidate } from '@cad/persistence';
 import { pickProjectFile, useProjectState } from './use-project-state';

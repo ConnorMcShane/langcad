@@ -9,7 +9,8 @@ import { KernelGeometry } from '@cad/engine';
 import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
 import { createInProcessClient, type InProcessClient } from '@cad/kernel/testing';
 import { createBodyCatalog } from '../viewport/body-catalog';
-import { createModellingController, type ModellingController } from '../modelling/modelling-controller';
+import { createModellingController } from '../modelling/modelling-controller';
+import type { ModellingController } from '../modelling/modelling-types';
 import { SketchSolverAdapter } from '@cad/engine';
 import {
   ExportError,

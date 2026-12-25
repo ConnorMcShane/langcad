@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { useStore } from 'zustand';
 import { modelling } from '../../modelling/runtime';
 import { workspaceStore, useWorkspace } from '../../state/workspace-store';
-import type { BuiltModel } from '../../modelling/modelling-controller';
+import type { BuiltModel } from '../../modelling/modelling-types';
 import {
   ExportError,
   QUALITY,

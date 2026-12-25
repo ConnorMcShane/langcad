@@ -21,7 +21,7 @@ import { frameIdOfPlaneRef, planeRefOfFrame, nextSketchName } from '../modelling
 import type { WorkspaceStoreApi } from '../state/workspace-store';
 import type { Id } from '../sketch/model/types';
 import type { ToolKind } from '../sketch/tools/types';
-import type { ModellingController } from '../modelling/modelling-controller';
+import type { ModellingController } from '../modelling/modelling-types';
 import type { FacePlaneRef, PlaneRef, SketchFeature } from '@cad/document';
 import { editorEntitiesOf } from '../modelling/sketch-parts';
 

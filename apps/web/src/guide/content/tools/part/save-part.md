@@ -22,5 +22,5 @@ You find it with *Insert*, From the library, under *Your own*. The assistant fin
 **Limits**
 
 - One part at a time. Join its pieces first with *Combine*.
-- The opening is one circle or one rectangle. Screw holes must be round and go into the face that you clicked.
+- The opening is one circle or one rectangle. Screw holes must be round and open in the face that you clicked, or in a recess of it that is at most 3 mm deep.
 - The library is kept in this browser, on this computer.

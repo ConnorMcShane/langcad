@@ -52,6 +52,7 @@ test('a part that was drawn is saved to the library and used in another model', 
   await clickFace(page, [0, -20, 5]);
   await expect(page.getByTestId('save-part-round')).toHaveValue('28.5');
   await expect(page.getByTestId('save-part-panel')).toContainText('Held by 2 M4 screws');
+  await expect(page.getByTestId('save-part-name')).toHaveValue('Lamp');
   await page.getByTestId('save-part-name').fill('Lamp holder E27');
   await page.getByTestId('save-part-words').fill('bulb socket');
   await page.getByTestId('save-part-note').fill('measured with a caliper');

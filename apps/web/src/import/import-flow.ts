@@ -5,7 +5,7 @@
 import { MAX_EXPORT_BLOB_BYTES, type SketchImportReport } from '@cad/document';
 import type { ImportFormat, ImportUnits } from '@cad/kernel';
 import type { ImportInput, SketchFileInput } from '../modelling/import-blobs';
-import type { OpResult, SketchImportResult } from '../modelling/modelling-controller';
+import type { OpResult, SketchImportResult } from '../modelling/modelling-types';
 
 /** What the file input and the drop target accept: bodies (STEP, STL, 3MF) and sketches (DXF, SVG, P8-05). */
 export const IMPORT_ACCEPT = '.step,.stp,.stl,.3mf,.dxf,.svg';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ModellingState } from './modelling-controller';
+import type { ModellingState } from './modelling-types';
 import { partIsRebuilding } from './part-rebuilding';
 
 function state(featureIds: string[], reported: string[], bodies: string[] = [], busy = false, kinds: Record<string, string> = {}): Pick<ModellingState, 'document' | 'features' | 'bodies' | 'busy'> {

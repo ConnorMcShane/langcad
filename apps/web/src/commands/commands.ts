@@ -1,4 +1,4 @@
-import type { ViewportCommand } from '../viewport/scene-viewport';
+import type { ViewportCommand } from '../viewport/viewport-types';
 import type { StandardView } from '../viewport/camera-math';
 import type { WorkspaceStoreApi } from '../state/workspace-store';
 import { toggleMeasure } from '../measure/measure-controller';

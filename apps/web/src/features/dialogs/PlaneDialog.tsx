@@ -18,7 +18,7 @@ import type { OriginPlane } from '@cad/document';
 import { clearViewOfDialog, keepViewOfDialog } from './dialog-view';
 import { ScalarField, TextField } from './fields';
 import { axisPickRefusal, baseChoices, baseKey, baseNormal, blockedWords, defaultOriginAxis, distanceExpr, ORIGIN_LETTERS, originAxisFits, plainPlaneReason, readDistance } from './plane-form';
-import type { PreviewState } from '../../modelling/modelling-controller';
+import type { PreviewState } from '../../modelling/modelling-types';
 
 const PREVIEW_DELAY_MS = 150;
 

@@ -4,8 +4,9 @@ import { PART_LIBRARY, type OwnPart } from '@cad/document';
 import { KernelGeometry } from '@cad/engine';
 import { createStore } from 'zustand/vanilla';
 import { readBuiltModel } from '../export/export-part';
-import type { BuiltBody } from '../modelling/modelling-controller';
+import type { BuiltBody } from '../modelling/modelling-types';
 import { keepFile, modelling } from '../modelling/runtime';
+import { UNTITLED_NAME } from '../projects/format';
 import { workspaceStore } from '../state/workspace-store';
 import { ownPartsStore, saveOwnPart } from './own-parts';
 import { intoOwnAxes, measurePart, seatFace, type PartFace, type PartMesh, type SeatFace, type Shape, type Sits } from './part-shape';
@@ -86,13 +87,19 @@ export function setOpening(change: Partial<{ round: number; width: number; heigh
   patch({ shape: { ...shape, openings: [next] } });
 }
 
+/** A model of one part is mostly called what the part is, and its body only 'Body'. */
+function suggestedName(ofBody: string): string {
+  const { name } = modelling.getState().document;
+  return modelling.builtModel().bodies.length === 1 && name.trim() && name !== UNTITLED_NAME ? name : ofBody;
+}
+
 async function choose(bodyId: string, face?: number): Promise<void> {
   const mine = ++turn;
   const state = savePartStore.getState();
   const body = modelling.builtModel().bodies.find((b) => b.bodyId === bodyId);
   if (!body) return;
   const other = state.body?.id !== bodyId;
-  patch({ body: { id: bodyId, name: body.name }, saved: null, message: null, ...(other ? { name: body.name, seat: null, shape: null } : {}) });
+  patch({ body: { id: bodyId, name: body.name }, saved: null, message: null, ...(other ? { name: suggestedName(body.name), seat: null, shape: null } : {}) });
   if (other) picked = null;
   if (face === undefined) return;
   picked = { bodyId, index: face };
