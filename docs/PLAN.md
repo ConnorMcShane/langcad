@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 20:03
+Updated: 2026-12-25 20:26
 
 ## Decisions
 
@@ -90,6 +90,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 20:26 | A sketch that a program wrote keeps its shapes when it is renamed, left out or drawn into. Before, one rounded rectangle became 33 lines of points. Renaming, leaving out, deleting and undoing was tried on the steps of four designs |
 | 2026-12-25 19:57 | Six more slips in a program are put right by themselves before it is built: a colon after sketch(...), shapes that are only indented, a brace that is not closed, commas between shapes, let and const, and s.extrude(...). Where a slip could mean two things, the message says what to write |
 | 2026-12-25 19:34 | A size changed in a window changes only that size in the program. The rest of the line keeps its words: holes at every mark of a sketch stay at every mark, also at marks that are added later |
 | 2026-12-25 19:15 | Every step was opened from the feature list and saved unchanged, in a set of designs. Fixed: a part placed on a copy moved to the original; moves, turns, scales, leaning and thicker faces, ribs and sheets had no way to their window; a thread from a program, or on a rod that is joined to a part, was refused |

@@ -45,4 +45,23 @@ describe('a changed step', () => {
     expect(text).not.toContain('hole(marks,');
     expect(text).toContain('diameter: 3');
   });
+  it('takes out a setting that is gone', () => {
+    expect(edit('h = hole(marks, diameter: 3, through: true, suppressed: true)', (f) => ({ ...f, suppressed: false }) as Feature)).toBe('h = hole(marks, diameter: 3, through: true)');
+  });
+});
+
+describe('a changed sketch', () => {
+  const LINE = 's2 = sketch(on: XY) { r = rect(center: (0, 0), size: (3 * wall, 20), corner_radius: 2 mm) }';
+  const BLOCK = 's2 = sketch(on: XY) {\n  # the base\n  r = rect(center: (0, 0), size: (3 * wall, 20), corner_radius: 2 mm)\n  c = circle(center: (0, 0), diameter: 5)  # bore\n}';
+  const point = { id: 'extra', kind: 'point', x: 5, y: 6, construction: false };
+  const add = (f: Feature): Feature => ({ ...f, entities: [...(f as { entities: readonly unknown[] } & Feature).entities, point] }) as unknown as Feature;
+  it('keeps its shapes when it is renamed or left out', () => {
+    expect(edit(LINE, (f) => ({ ...f, name: 'Outline' }) as Feature)).toBe(LINE.replace('s2 =', 's2 "Outline" ='));
+    expect(edit(LINE, (f) => ({ ...f, suppressed: true }) as Feature)).toBe(LINE.replace('on: XY', 'on: XY, suppressed: true'));
+    expect(edit(LINE.replace('on: XY', 'on: XY, suppressed: true'), (f) => ({ ...f, suppressed: false }) as Feature)).toBe(LINE);
+  });
+  it('keeps its shapes when one is added', () => {
+    expect(edit(BLOCK, add)).toMatch(/^s2 = sketch\(on: XY\) \{\n  # the base\n  r = rect\(center: \(0, 0\), size: \(3 \* wall, 20\), corner_radius: 2 mm\)\n  c = circle\(center: \(0, 0\), diameter: 5\)  # bore\n  extra = point\([^\n]*\)\n\}$/);
+    expect(edit(LINE, add)).toMatch(/^s2 = sketch\(on: XY\) \{\n  r = rect\([^\n]*\n  extra = point\([^\n]*\n\}$/);
+  });
 });

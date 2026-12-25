@@ -205,7 +205,7 @@ function inOwnWords(base: string, old: Compiled, doc: ModelDocument, changed: It
     const statement = old.steps.get(id);
     const was = old.document.features.find((f) => f.id === id);
     const now = doc.features.find((f) => f.id === id);
-    if (!statement || !was || !now || was.kind !== now.kind || now.kind === 'sketch') continue;
+    if (!statement || !was || !now || was.kind !== now.kind) continue;
     const text = mergeStep(base.slice(statement.span.start, statement.span.end).trimEnd(), printFeature(old.document, was).trimEnd(), printFeature(doc, now).trimEnd());
     if (text !== undefined) own.set(id, text);
   }
