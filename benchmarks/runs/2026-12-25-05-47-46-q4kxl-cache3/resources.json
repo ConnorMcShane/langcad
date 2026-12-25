@@ -1,0 +1,50 @@
+{
+ "profile": "q4kxl-cache3",
+ "settings": {
+  "base": "qwen4-35b",
+  "args": [
+   "--cache-ram",
+   "0",
+   "--no-mmproj-offload",
+   "-ngl",
+   "99",
+   "-cmoe",
+   "-fit",
+   "off",
+   "--moe-cache-mib",
+   "3072",
+   "-ub",
+   "2048",
+   "--no-repack"
+  ],
+  "memoryGiB": 7.5,
+  "env": {
+   "LLAMA_MOE_CACHE_DIRECT_IO": "1"
+  },
+  "dir": "~/models/qwen4-35B-A3B-Q4_K_XL",
+  "model": "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+  "mmproj": "mmproj-F16.gguf"
+ },
+ "run": "2026-12-25-05-47-46-q4kxl-cache3",
+ "score": 0.7013888888888888,
+ "passed": 2,
+ "total": 4,
+ "replies": 53,
+ "readPerSecond": 63.4,
+ "writtenPerSecond": 3.7,
+ "read": 98784,
+ "known": 352957,
+ "written": 15124,
+ "paused": null,
+ "resources": {
+  "seconds": 6190,
+  "lowestFree": 17,
+  "highestPressure": 2,
+  "swapStartMB": 1380,
+  "swapPeakMB": 2991,
+  "swapoutMB": 9524,
+  "readGB": 4891.6,
+  "writtenMB": 21444,
+  "stopped": null
+ }
+}

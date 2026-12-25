@@ -1,0 +1,77 @@
+{
+ "profile": "q4kxl-cache3",
+ "at": "2026-12-25T05:45:22.291Z",
+ "settings": {
+  "base": "qwen4-35b",
+  "args": [
+   "--cache-ram",
+   "0",
+   "--no-mmproj-offload",
+   "-ngl",
+   "99",
+   "-cmoe",
+   "-fit",
+   "off",
+   "--moe-cache-mib",
+   "3072",
+   "-ub",
+   "2048",
+   "--no-repack"
+  ],
+  "memoryGiB": 7.5,
+  "env": {
+   "LLAMA_MOE_CACHE_DIRECT_IO": "1"
+  },
+  "dir": "~/models/qwen4-35B-A3B-Q4_K_XL",
+  "model": "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+  "mmproj": "mmproj-F16.gguf"
+ },
+ "loadSeconds": 16,
+ "result": {
+  "design": {
+   "read": 5851,
+   "known": 0,
+   "readPerSecond": 135.7,
+   "written": 256,
+   "writtenPerSecond": 4.3,
+   "seconds": 102.4,
+   "lowestFree": 33,
+   "highestPressure": 1,
+   "swapStartMB": 1484,
+   "swapPeakMB": 1484,
+   "swapoutMB": 0,
+   "readGB": 99.9,
+   "writtenMB": 46,
+   "stopped": null,
+   "text": "```model\nmodel(\"L-shaped wall bracket\")\n\n# --- Parameters ---\nparam base_length = 80 mm\nparam base_width = 60 mm\nparam thickness = 6 mm\nparam upright_height = 50 mm\nparam hole_dia = 5 mm\nparam hole_offset = 15 mm # Distance from edges for holes\n\n# --- Base Leg ---\n# Sketch on XY plane (ground)\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (base_length / 2, base_width / 2), size: (base_length, base_width))\n}\nbase = extrude(base_sketch, distance: thickness)\n\n# --- Upright Leg ---\n# Sketch on XZ plane (front), positioned at the back of the base\n# The upright stands on the base, so its bottom is at z = thickness\nupright_sketch = sketch(on: XZ) {\n  # x is horizontal (along base length), y is vertical (height)\n  # We place it at the back edge (y=0 in sketch coords corresponds to back of base if we align correctly)\n  # Actually, simpler: draw the L-profile directly on X"
+  },
+  "change": {
+   "read": 30,
+   "known": 6106,
+   "readPerSecond": 8.4,
+   "written": 15,
+   "writtenPerSecond": 4.2,
+   "seconds": 7.2,
+   "lowestFree": 31,
+   "highestPressure": 1,
+   "swapStartMB": 1380,
+   "swapPeakMB": 1380,
+   "swapoutMB": 0,
+   "readGB": 8.2,
+   "writtenMB": 1,
+   "stopped": null,
+   "text": "```model\nparam base_length = 100 mm\n```"
+  }
+ },
+ "resources": {
+  "seconds": 115,
+  "lowestFree": 31,
+  "highestPressure": 1,
+  "swapStartMB": 1540,
+  "swapPeakMB": 1540,
+  "swapoutMB": 0,
+  "readGB": 115.4,
+  "writtenMB": 58,
+  "stopped": null
+ }
+}
