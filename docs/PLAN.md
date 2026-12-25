@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 23:50
+Updated: 2026-12-25 00:03
 
 ## Decisions
 
@@ -18,6 +18,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
+| D11 | Attach a PDF drawing directly. The app needs a library to read PDF files: `pdfjs-dist` by Mozilla, from npm, Apache 2.0 licence. It is a download, so it needs a yes in the chat | Add it / Pictures only: take a screenshot of the PDF | Add it: drawings from shops and makers are nearly always PDFs | 2026-12-25 |
 
 ## Left to do
 
@@ -38,7 +39,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Room to work | A calmer toolbar | live | The 13 tools you use most, and the rest under More, sorted by what they do. Pin a tool there to keep it on the bar; right-click one on the bar to take it off |
 | Look and weight | Colour and material of each part | live | Right-click a part and choose Colour and material. Seen in the 3D view, in pictures, in the guide and in 3MF and GLB files |
 | Look and weight | Weight | live | From the material and the volume, in Properties and in the parts list. Printed parts are counted as solid |
-| Drawings | Drawing to editable part | planned | Attach a drawing with sizes and get the part |
+| Drawings | Drawing to editable part | live | Attach a picture of a drawing with sizes to a message, and get the part. Tried on three sheets made by the app: Opus made all three exactly on its first build, and Haiku came to 99.4% or more of the shape. A PDF still has to be a picture first, see D11 |
 | Drawings | Move and add sizes and notes on a drawing | planned | Your own changes to the sheets that are made for you |
 | Release check | Every part checked for being closed and valid | built | No surprises in the slicer |
 | Release check | The assistant never says done after a refused change | planned | What it tells you is what happened |
@@ -76,6 +77,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 00:03 | Drawing to part, tried as a round trip: three parts drawn by the app and made again from the sheet alone. Opus 3 of 3 exact, Haiku 99.4% to 100%. The sheets now say where the ends of a slot are, both diameters of a cone, and slot ends apart from pocket corners |
 | 2026-12-24 23:50 | Colour, material and weight of each part: by right-click, by the assistant or in the program. Colours go into 3MF and GLB files. The key switch in the library has its real cross, with a cap to buy |
 | 2026-12-24 23:42 | The library has 405 parts: standoffs, spacers, magnets, hinges, rails, aluminium profile, bulbs, coin cells, brushless motors, more knobs, keypads and speakers |
 | 2026-12-24 23:29 | A calmer toolbar: 13 tools on the bar, the rest under More with names and sections, and a pin to keep one on the bar. Second round of the trial designs: Opus's console went from more than 12 warnings to none, and Haiku's synth has none |

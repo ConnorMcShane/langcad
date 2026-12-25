@@ -51,6 +51,21 @@ describe('a drawing with sizes', () => {
     expect(page).not.toMatch(/<script|https?:\/\/(?!www\.w3\.org)/);
   });
 
+  it('says where the ends of a slot are: no flat face shows it', async () => {
+    const built = await buildProgram(engine, `model("Slotted")
+s = sketch(on: XY) {
+  outline = rect(corner: (0, 0), size: (60, 40), corner_radius: 3 mm)
+  long = slot(center: (30, 18), size: (6, 20))
+}
+plate = extrude(s, distance: 5 mm)
+`);
+    const top = inView(drawPart({ name: 'Plate', count: 1, mesh: built.meshes.get('plate')! }, 'Slotted')!, 'top');
+    expect(top).toEqual(expect.arrayContaining(['11', '25', '30', '2 × R3', '4 × R3']));
+    // The corners of the plate need no place of their own.
+    expect(top).not.toContain('3');
+    expect(top).not.toContain('37');
+  });
+
   it('a round part has its true size, and what is behind is dashed', async () => {
     const wheel = await meshOf(`model("Wheel")
 s = sketch(on: XZ) {
@@ -80,7 +95,7 @@ drill = hole(spots, diameter: 5.5 mm, through: true, countersink: (11 mm, 90 deg
 `, 'wedge') }, 'Wedge')!;
     // 35 up for 25 along is atan(35 / 25) = 54.46 degrees.
     expect(inView(svg, 'front')).toEqual(expect.arrayContaining(['54.5°', '45°', '25', '50', '77', '7']));
-    expect(inView(svg, 'top')).toEqual(expect.arrayContaining(['⌀5.5', '⌀11 × 90°']));
+    expect(inView(svg, 'top')).toEqual(expect.arrayContaining(['⌀5.5', '⌀11 to ⌀5.5 × 90°']));
     expect(inView(svg, 'top')).not.toContain('54.5°');
     expect(svg).not.toMatch(/NaN|undefined|Infinity/);
   });

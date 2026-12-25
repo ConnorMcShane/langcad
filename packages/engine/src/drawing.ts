@@ -27,6 +27,8 @@ export interface Round {
   readonly to: number;
   /** For a hole: nothing is in the way from end to end of the part. */
   readonly through: boolean;
+  /** A corner that goes half way round, as the end of a slot does. No flat face says where it ends, so its middle gets a size. */
+  readonly half?: true;
 }
 
 /** A flat face that leans one way: from a side it is a line with an angle. `ends` are its two ends, seen along `axis`. */
@@ -42,6 +44,8 @@ export interface Cone {
   readonly axis: K;
   readonly middle: V3;
   readonly radius: number;
+  /** Its radius at the other end, when it has one. */
+  readonly narrow?: number;
   readonly angle: number;
 }
 
@@ -56,6 +60,8 @@ export interface Measures {
 }
 
 const TURN = 2 * Math.PI;
+/** From this far round, a corner is the end of something: the corners of a box go a quarter round. */
+const HALF = (150 * Math.PI) / 180;
 
 /** The free part of a turn: the widest gap between the directions a round face looks in. */
 function widestGap(angles: readonly number[]): number {
@@ -107,7 +113,9 @@ function coneOf(positions: Float32Array, normals: Float32Array, count: number): 
     middle[v] = p[v] - (r * m[v]) / wide;
     middle[axis] = h;
     if (!rim.every((i) => Math.abs(Math.hypot(at3(positions, i)[u] - middle[u], at3(positions, i)[v] - middle[v]) - Math.abs(r)) < Math.max(0.01, Math.abs(r) * 0.002))) return null;
-    if (!best || Math.abs(r) > best.radius) best = { axis, middle, radius: Math.abs(r), angle: (2 * Math.asin(Math.abs(normals[axis]!)) * 180) / Math.PI };
+    const first: Cone | null = best;
+    if (first && Math.abs(r) <= first.radius) best = { ...first, narrow: Math.abs(r) };
+    else best = { axis, middle, radius: Math.abs(r), ...(first ? { narrow: first.radius } : {}), angle: (2 * Math.asin(Math.abs(normals[axis]!)) * 180) / Math.PI };
   }
   return best;
 }
@@ -190,7 +198,8 @@ export function measuresOf(body: TessellatedBody): Measures | null {
       if (Math.abs(min[k] - (f.middle[k] - f.radius)) < near) min[k] = f.middle[k] - f.radius;
       if (Math.abs(max[k] - (f.middle[k] + f.radius)) < near) max[k] = f.middle[k] + f.radius;
     }
-    return { kind: whole ? (f.hollow ? 'hole' : 'boss') : 'corner', radius: f.radius, axis: f.axis, middle: f.middle, rim, from: f.from, to: f.to, through };
+    const end = !whole && TURN - widestGap(f.angles) > HALF;
+    return { kind: whole ? (f.hollow ? 'hole' : 'boss') : 'corner', radius: f.radius, axis: f.axis, middle: f.middle, rim, from: f.from, to: f.to, through, ...(end ? { half: true as const } : {}) };
   });
   return { min, max, levels: levels.map((s) => [...s].sort((a, b) => a - b)) as unknown as Measures['levels'], rounds, slants, cones: [...cones.values()] };
 }
@@ -393,7 +402,7 @@ const MOST = 14;
 
 /** The places that get a size along one side of a view: flat faces and middles of holes. With too many, the first of each row stay. */
 function marks(m: Measures, along: K, axis: K | null, withFaces: boolean): { readonly list: number[]; readonly left: boolean } {
-  const middles = m.rounds.filter((r) => r.axis === axis && r.kind !== 'corner').map((r) => r.middle[along]);
+  const middles = m.rounds.filter((r) => r.axis === axis && (r.kind !== 'corner' || r.half)).map((r) => r.middle[along]);
   const leaning = m.slants.filter((s) => s.axis === axis).flatMap((s) => s.ends.map((p) => p[along]));
   const all = [...new Set([...(withFaces ? m.levels[along] : []), ...middles, ...leaning, m.min[along], m.max[along]].map((x) => Math.round(x * 100) / 100))].sort((a, b) => a - b);
   if (all.length <= MOST) return { list: all, left: false };
@@ -446,13 +455,15 @@ export function drawPart(part: DrawnPart, title: string): string | null {
       if (r.axis !== v.axis) continue;
       const [cx, cy] = to([r.middle[v.u], r.middle[v.v]]);
       const arm = r.radius * scale + 1.5;
-      if (r.kind !== 'corner') out.push(line([cx - arm, cy], [cx + arm, cy], 'class="middle"'), line([cx, cy - arm], [cx, cy + arm], 'class="middle"'));
+      if (r.kind !== 'corner' || r.half) out.push(line([cx - arm, cy], [cx + arm, cy], 'class="middle"'), line([cx, cy - arm], [cx, cy + arm], 'class="middle"'));
       const deep = r.kind === 'hole' && !r.through ? `, ${num(r.to - r.from)} deep` : '';
       const name = r.kind === 'corner' ? `R${num(r.radius)}` : `⌀${num(r.radius * 2)}${deep}`;
-      kinds.set(`${PLAIN[r.kind]} ${name}`, [...(kinds.get(`${PLAIN[r.kind]} ${name}`) ?? []), r]);
+      // The ends of a slot and the corners of a pocket each have a label, also when their radius is the same.
+      const kind = `${r.half ? 'end' : PLAIN[r.kind]} ${name}`;
+      kinds.set(kind, [...(kinds.get(kind) ?? []), r]);
     }
     for (const c of m.cones) if (c.axis === v.axis) {
-      const name = `cone ⌀${num(c.radius * 2)} × ${num(c.angle, 1)}°`;
+      const name = `cone ⌀${num(c.radius * 2)}${c.narrow === undefined ? '' : ` to ⌀${num(c.narrow * 2)}`} × ${num(c.angle, 1)}°`;
       // Drawn as the round it is widest at.
       kinds.set(name, [...(kinds.get(name) ?? []), { kind: 'boss', radius: c.radius, axis: c.axis, middle: c.middle, rim: c.middle, from: 0, to: 0, through: false }]);
     }
