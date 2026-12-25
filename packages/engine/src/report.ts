@@ -6,6 +6,7 @@ import { withoutPlay } from './no-play';
 import { pinWays } from './pin-way';
 import { thinHoleWalls } from './hole-walls';
 import { layParts } from './way-up';
+import { textOff } from './text-off';
 import { holdNothing } from './holds-nothing';
 import { insertHoles } from './inserts';
 import { beltsOf, describePart, isoMetricHole, MOTORS, MATERIALS, PART_LIBRARY, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
@@ -679,6 +680,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const controls = new Set([...bought].flatMap(([id, f]) => (f.part === 'part' && PART_LIBRARY[f.size]?.group === 'Controls' ? [id] : [])));
   const motion = ok && bodies.length > 1 ? withoutKnobs(checkMotion(mechanism, meshes, meant.bite), bodies, controls) : undefined;
   const fit = ok && bodies.length > 1 ? takeApart(solids, hints) : [];
+  if (ok && result) missed.push(...textOff(doc, compiled, result, all));
   if (ok) missed.push(...lostJoints(mechanism), ...insertHoles(compiled, made, meshes, hints), ...(made.length > 0 && bodies.every((b) => b.visible) ? holdNothing(compiled, solids, hints) : []));
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
   const shafts = ok ? onShafts(compiled, bodies) : [];

@@ -45,8 +45,8 @@ function Box({ label, name, value, numeric, onApply }: { label: string; name: st
 }
 
 export function TextProperties({ text }: { text: Selected }) {
-  const { value, height, rotation } = text;
-  const edit = (patch: Partial<Pick<Selected, 'value' | 'height' | 'rotation'>>): boolean => sketchMode.editSelectedText({ value, height, rotation, ...patch });
+  const { value, height, rotation, align } = text;
+  const edit = (patch: Partial<Pick<Selected, 'value' | 'height' | 'rotation' | 'align'>>): boolean => sketchMode.editSelectedText({ value, height, rotation, align, ...patch });
   const number = (s: string): number => (s.trim() === '' ? NaN : Number(s.replace(',', '.')));
   return (
     <div className="sketch-text-properties" role="group" aria-label="Text properties">
@@ -55,6 +55,14 @@ export function TextProperties({ text }: { text: Selected }) {
         <Box label="Height (mm)" name="Text height" numeric value={String(height)} onApply={(s) => edit({ height: number(s) })} />
         <Box label="Rotation (°)" name="Text rotation" numeric value={degrees(rotation)} onApply={(s) => edit({ rotation: (number(s) * Math.PI) / 180 })} />
       </div>
+      <label>
+        Its point is at the
+        <select aria-label="Text alignment" value={align} onChange={(e) => edit({ align: e.target.value as Selected['align'] })}>
+          <option value="left">Start of the text</option>
+          <option value="center">Middle of the text</option>
+          <option value="right">End of the text</option>
+        </select>
+      </label>
       <span className="sketch-text-font">Font: {text.font}</span>
     </div>
   );

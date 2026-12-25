@@ -40,17 +40,46 @@ function pointsOf(p: TextPiece): Vec2[] {
   });
 }
 
+/** A line of text as it is drawn. `align` is the part of it that lies at its place: its start when it is left out. */
+export interface TextShape {
+  readonly value: string;
+  readonly height: number;
+  readonly font: string;
+  readonly rotation: number;
+  readonly align?: 'center' | 'right';
+}
+
+/** Where the ink of a line starts and ends, in font units: what looks centred is the ink, not the room round the letters. */
+function inkOf(value: string): readonly [number, number] {
+  let pen = 0, from = Infinity, to = -Infinity;
+  for (const char of value) {
+    const glyph = font.glyphs[char] ?? font.glyphs['?'];
+    if (!glyph) continue;
+    const tokens = (glyph.o ?? '').trim().split(/\s+/);
+    for (let i = 0; i < tokens.length; ) {
+      const cmd = tokens[i++];
+      if (cmd !== 'm' && cmd !== 'l' && cmd !== 'q') break;
+      const x = pen + Number(tokens[i]);
+      [from, to] = [Math.min(from, x), Math.max(to, x)];
+      i += cmd === 'q' ? 4 : 2;
+    }
+    pen += glyph.ha;
+  }
+  return from <= to ? [from, to] : [0, 0];
+}
+
 /**
  * The closed outlines of a line of text, in sketch millimetres. Each outline is a chain of pieces: corners stay sharp, because no
  * curve runs through them. `height` is the height of a capital letter.
  */
-export function textOutlines(value: string, height: number, fontName: string, rotation: number, anchor: Vec2): TextPiece[][] {
+export function textOutlines({ value, height, font: fontName, rotation, align }: TextShape, anchor: Vec2): TextPiece[][] {
   if (fontName.toLowerCase() !== 'helvetiker') throw new Error(`Font "${fontName}" is not available. Choose Helvetiker.`);
   const scale = height / CAPITAL;
   const c = Math.cos(rotation) * scale, s = Math.sin(rotation) * scale;
   const result: TextPiece[][] = [];
   /** How far along the line this letter starts, in font units. */
-  let pen = 0;
+  const [from, to] = align ? inkOf(value) : [0, 0];
+  let pen = align === 'center' ? -(from + to) / 2 : align === 'right' ? -to : 0;
   for (const char of value) {
     const glyph = font.glyphs[char] ?? font.glyphs['?'];
     if (!glyph) continue;
@@ -90,8 +119,8 @@ export function textOutlines(value: string, height: number, fontName: string, ro
 }
 
 /** The same outlines as closed chains of points, for drawing and picking. */
-export function textContours(value: string, height: number, fontName: string, rotation: number, anchor: Vec2): Vec2[][] {
-  return textOutlines(value, height, fontName, rotation, anchor).map((pieces) => {
+export function textContours(text: TextShape, anchor: Vec2): Vec2[][] {
+  return textOutlines(text, anchor).map((pieces) => {
     const points = pieces.flatMap(pointsOf);
     return [...points, points[0]!];
   });
@@ -101,6 +130,6 @@ export function textContours(value: string, height: number, fontName: string, ro
 export const isTextPiece = (id: string): boolean => /:outline:\d+\.\d+/.test(id);
 
 /** The curves of a text in a sketch, as profile detection takes them: every arc runs counter-clockwise. */
-export function textCurves(e: { readonly id: string; readonly value: string; readonly height: number; readonly font: string; readonly rotation: number }, anchor: Vec2): { id: string; shape: TextPiece }[] {
-  return textOutlines(e.value, e.height, e.font, e.rotation, anchor).flatMap((pieces, i) => pieces.map((p, k) => ({ id: `${e.id}:outline:${i}.${k}`, shape: p.kind === 'arc' && p.sweep < 0 ? { ...p, startAngle: p.startAngle + p.sweep, sweep: -p.sweep } : p })));
+export function textCurves(e: TextShape & { readonly id: string }, anchor: Vec2): { id: string; shape: TextPiece }[] {
+  return textOutlines(e, anchor).flatMap((pieces, i) => pieces.map((p, k) => ({ id: `${e.id}:outline:${i}.${k}`, shape: p.kind === 'arc' && p.sweep < 0 ? { ...p, startAngle: p.startAngle + p.sweep, sweep: -p.sweep } : p })));
 }

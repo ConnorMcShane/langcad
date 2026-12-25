@@ -182,7 +182,7 @@ function entry(o: OpSpec): string {
 
 /** One step on one line: its settings, with ? after those that may be left out. */
 function signature(o: OpSpec): string {
-  const args = o.args.filter((x) => x.name !== 'construction' && x.name !== 'imported').map((x) => {
+  const args = o.args.filter((x) => !['construction', 'imported', 'font'].includes(x.name)).map((x) => {
     const mark = x.required ? '' : '?';
     return x.positional ? `${x.name}${mark}${x.rest ? ', ...' : ''}` : `${x.name}${mark}: ${x.type}`;
   });

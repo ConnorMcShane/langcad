@@ -262,7 +262,8 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - value (no name needed) "text", required. what it says
   - at: (x, y) | point, required. where the baseline starts
   - height: length, required. capital letter height
-  - font: "name". font name
+  - align: center | right. puts the middle or the end of the text there: center for a name under a knob
+  - font: "name". only "Helvetiker" for now
   - rotation: angle. turns it
 **ring** Copies of a shape evenly around a circle. Items: NAME_1, NAME_2 ...
   - shape (no name needed) circle(diameter: d) | point() | rect(size: ...), required. the shape, without its center

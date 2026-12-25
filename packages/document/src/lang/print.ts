@@ -161,7 +161,7 @@ class Printer {
     }
     for (const e of f.extraEntities ?? []) {
       if (e.kind === 'ellipse') lines.push(`${q(e.id)} = ${call('ellipse', [q(e.center), `radii: ${tuple(e.majorRadius, e.minorRadius)}`, e.rotation !== 0 && `rotation: ${fmt(e.rotation)} rad`, cons(e)])}`);
-      else if (e.kind === 'text') lines.push(`${q(e.id)} = ${call('text', [str(e.value), `at: ${q(e.anchor)}`, `height: ${fmt(e.height)} mm`, e.font !== 'Helvetiker' && `font: ${str(e.font)}`, e.rotation !== 0 && `rotation: ${fmt(e.rotation)} rad`])}`);
+      else if (e.kind === 'text') lines.push(`${q(e.id)} = ${call('text', [str(e.value), `at: ${q(e.anchor)}`, `height: ${fmt(e.height)} mm`, e.align && `align: ${e.align}`, e.font !== 'Helvetiker' && `font: ${str(e.font)}`, e.rotation !== 0 && `rotation: ${fmt(e.rotation)} rad`])}`);
       else lines.push(`${q(e.id)} = ${call('use_edge', [this.topo(e.source), `start: ${q(e.start)}`, `end: ${q(e.end)}`, e.range && `range: ${tuple(e.range.start, e.range.end)}`, cons(e)])}`);
     }
     for (const c of f.constraints) lines.push(this.constraint(c));

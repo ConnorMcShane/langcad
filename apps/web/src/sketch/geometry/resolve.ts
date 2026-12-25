@@ -103,7 +103,7 @@ export function resolveSketch(entities: readonly SketchEntity[], solved?: Readon
     }
     if (e.kind === 'text') {
       const anchor = points.get(e.anchor);
-      if (anchor) texts.push({ entityId: e.id, contours: textContours(e.value, e.height, e.font, e.rotation, anchor), construction: false });
+      if (anchor) texts.push({ entityId: e.id, contours: textContours(e, anchor), construction: false });
       else problems.push(`${e.id} refers to missing point ${e.anchor}`);
       continue;
     }

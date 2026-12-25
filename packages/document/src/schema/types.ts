@@ -83,8 +83,8 @@ export type SketchEntity =
 export type ExtraSketchEntity =
   /** An ellipse about `center`. The radii are in mm; `rotation` turns the major axis (radians, from the sketch x axis). */
   | { readonly id: Id; readonly kind: 'ellipse'; readonly center: Id; readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number; readonly construction?: boolean }
-  /** Text drawn from `anchor`. `height` is the cap height in mm; `font` is a font name; `rotation` is in radians. Outlines are made by the kernel, never stored. */
-  | { readonly id: Id; readonly kind: 'text'; readonly anchor: Id; readonly value: string; readonly height: number; readonly font: string; readonly rotation: number }
+  /** Text drawn from `anchor`, or with its middle or its end there (`align`). `height` is the cap height in mm; `font` is a font name; `rotation` is in radians. Outlines are made by the kernel, never stored. */
+  | { readonly id: Id; readonly kind: 'text'; readonly anchor: Id; readonly value: string; readonly height: number; readonly font: string; readonly rotation: number; readonly align?: 'center' | 'right' }
   /**
    * An edge of a body, copied into the sketch. The curve is read from `source` each time the sketch is built, so it follows
    * the body and is never stored. `start` and `end` are points of this sketch the copy keeps on its ends (one point for a

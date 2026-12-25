@@ -99,7 +99,7 @@ export class TextTool extends BaseTool {
   preview(): SketchPreview {
     const at = this.anchor?.point ?? this.pointer?.point;
     if (!at || !this.textValue || !this.sizeOk()) return EMPTY_PREVIEW;
-    const contours = textContours(this.textValue, this.typedOr(0, this.height), FONT, 0, at);
+    const contours = textContours({ value: this.textValue, height: this.typedOr(0, this.height), font: FONT, rotation: 0 }, at);
     const curves: Curve[] = contours.flatMap((pts) => pts.slice(1).map((p, i) => ({ kind: 'line' as const, a: pts[i]!, b: p })));
     return { ...EMPTY_PREVIEW, curves, points: this.anchor ? [this.anchor.point] : [] };
   }

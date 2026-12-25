@@ -467,9 +467,11 @@ export class SketchBuilder {
         const v = b.need('value');
         const font = b.get('font');
         const rot = b.get('rotation');
+        const said = b.get('align');
+        const align = said ? this.c.word(said, ['left', 'center', 'right'] as const) : 'left';
         const anchor = this.pointId(b.need('at'), `${name}_at`);
         this.take(name);
-        this.data.extra.push({ id: name, kind: 'text', anchor, value: this.c.string(v), height: this.c.positive(b.need('height'), 'the height').num, font: font ? this.c.string(font) : 'Helvetiker', rotation: rot ? this.c.angle(rot).num : 0 });
+        this.data.extra.push({ id: name, kind: 'text', anchor, value: this.c.string(v), height: this.c.positive(b.need('height'), 'the height').num, font: font ? this.c.string(font) : 'Helvetiker', rotation: rot ? this.c.angle(rot).num : 0, ...(align === 'left' ? {} : { align }) });
         this.group(name, [name]);
         return;
       }

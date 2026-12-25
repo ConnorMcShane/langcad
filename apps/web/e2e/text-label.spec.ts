@@ -124,6 +124,13 @@ test('a text that is placed gets other words and another height from the boxes t
   await page.screenshot({ path: SHOTS + 'edited.png' });
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Text rotation')).toBeFocused();
+  // With its middle at the point, it moves half its width to the left.
+  await page.getByLabel('Text alignment').selectOption('center');
+  await expect(page.getByLabel('Text alignment')).toHaveValue('center');
+  await page.screenshot({ path: SHOTS + 'centred.png' });
+  await page.getByTestId('undo-button').click();
+  await expect(page.getByLabel('Text alignment')).toHaveValue('left');
+  await page.getByLabel('Text height').focus();
   // A height that is no size is refused, and the box goes back to the one the text has.
   await height.fill('0');
   await height.press('Enter');

@@ -29,7 +29,7 @@ export type SketchEntity =
   | { readonly id: Id; readonly kind: 'spline'; readonly controlPoints: readonly Id[]; readonly construction?: boolean }
   /** P8-07. An ellipse about `center` (a point). Radii in mm; `rotation` in radians. Stored in SketchFeature.extraEntities. */
   | { readonly id: Id; readonly kind: 'ellipse'; readonly center: Id; readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number; readonly construction?: boolean }
-  | { readonly id: Id; readonly kind: 'text'; readonly anchor: Id; readonly value: string; readonly height: number; readonly font: string; readonly rotation: number; readonly construction?: boolean }
+  | { readonly id: Id; readonly kind: 'text'; readonly anchor: Id; readonly value: string; readonly height: number; readonly font: string; readonly rotation: number; readonly align?: 'center' | 'right'; readonly construction?: boolean }
   /**
    * P4. A straight edge of a body copied into the sketch (ADR-015). `start` and `end` are point entities of this sketch, placed
    * where the edge projects; the document pins them on each build. `range` trims the projection along its source while
