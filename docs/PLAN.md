@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 15:26
+Updated: 2026-12-25 16:05
 
 ## Decisions
 
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 16:05 | The bar with the sliders of moving parts takes one row where one is enough, lines up its sliders, and folds away with one click |
 | 2026-12-25 15:28 | A second local model to choose: Qwen4 35B at 4-bit, which thinks before each reply. The app now stops any local model when the Mac keeps writing memory to the disk, because two test runs did so beside other work |
 | 2026-12-25 15:26 | The console for Hue bulbs is designed, wired and one of the examples. It builds without a warning and fits a small printer. Large designs build in about half the time on the assistant's side: the synth took 35 seconds and takes 17 |
 | 2026-12-25 15:13 | The synth is wired: two converter boards and nine cables with their pins. Mended on the way: a part that the program hides is now hidden in the 3D view too |

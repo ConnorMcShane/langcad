@@ -18,11 +18,13 @@ export interface MotionState {
   readonly byHand: ReadonlyMap<string, readonly [number, number, number]>;
   /** The guide was asked for on the part bar. */
   readonly guideAsked: boolean;
+  /** The bar is folded away, for a free view. */
+  readonly folded: boolean;
 }
 
 export const askGuide = (): void => motionStore.setState({ guideAsked: true });
 
-export const motionStore = createStore<MotionState>()(() => ({ mechanism: NOTHING_MOVES, values: {}, playing: null, apart: 0, steps: null, byHand: new Map(), guideAsked: false }));
+export const motionStore = createStore<MotionState>()(() => ({ mechanism: NOTHING_MOVES, values: {}, playing: null, apart: 0, steps: null, byHand: new Map(), guideAsked: false, folded: false }));
 
 /** A new build: the parts stand as drawn again. */
 export function setMechanism(mechanism: Mechanism): void {

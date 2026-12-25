@@ -27,7 +27,7 @@ async function keepPlaces(source: string): Promise<void> {
 const nameOf = (id: string): string => id.replaceAll('_', ' ');
 
 export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: SceneViewport | null; shown: boolean; bodies: Readonly<Record<string, DisplayMesh>>; hidden: readonly string[] }) {
-  const { mechanism, values, playing, apart, steps, byHand, guideAsked } = useStore(motionStore);
+  const { mechanism, values, playing, apart, steps, byHand, guideAsked, folded } = useStore(motionStore);
   const built = useStore(modelling.store, (s) => s.mechanism);
   const doc = useStore(modelling.store, (s) => s.document);
   const paramValues = useStore(modelling.store, (s) => s.paramValues);
@@ -120,6 +120,16 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
 
   if (!shown || (mechanism.drives.length === 0 && !several)) return null;
   const moved = apart !== 0 || Object.values(values).some((v) => v !== 0);
+  if (folded) {
+    return (
+      <div className="motion-bar is-folded" role="group" aria-label="Assembly" data-testid="motion-bar">
+        <button type="button" className="btn" aria-expanded={false} data-testid="motion-unfold" title="Show the sliders that move the parts and take them apart" onClick={() => motionStore.setState({ folded: false })}>
+          Move parts
+        </button>
+        {guide ? createPortal(<PageDialog page={guide} onClose={() => setGuide(null)} />, document.body) : null}
+      </div>
+    );
+  }
   return (
     <div className="motion-bar" role="group" aria-label="Assembly" data-testid="motion-bar">
       {listed && several ? (
@@ -195,6 +205,9 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
       {guide ? createPortal(<PageDialog page={guide} onClose={() => setGuide(null)} />, document.body) : null}
       <button type="button" className="btn motion-reset" disabled={!moved} data-testid="motion-reset" title="Put the parts back as they are drawn" onClick={resetMotion}>
         Reset
+      </button>
+      <button type="button" className="btn motion-play" aria-expanded aria-label="Fold away" title="Fold away" data-testid="motion-fold" onClick={() => motionStore.setState({ folded: true })}>
+        <Icon name="chevron-down" size={14} />
       </button>
     </div>
   );

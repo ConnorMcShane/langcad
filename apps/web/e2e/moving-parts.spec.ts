@@ -66,6 +66,14 @@ test('an assembly without joints comes apart in the view, and has a list of part
   await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
   await page.getByTestId('program-toggle').click();
   await build(page, CLAMP);
+  // The bar takes one row and little of the view, also with the program open. Folded away it leaves a button, and nothing is lost.
+  const bar = page.getByTestId('motion-bar');
+  const viewHeight = (await page.locator('.viewport-host').boundingBox())!.height;
+  expect((await bar.boundingBox())!.height).toBeLessThan(Math.min(60, viewHeight * 0.3));
+  await page.getByTestId('motion-fold').click();
+  await expect(page.getByTestId('motion-apart')).toHaveCount(0);
+  await page.getByTestId('motion-unfold').click();
+  await expect(page.getByTestId('motion-apart')).toBeVisible();
   await page.getByTestId('parts-toggle').click();
   await expect(page.getByTestId('parts-list').getByRole('row')).toHaveText(['1 ×UpperMake', '1 ×LowerMake', '2 ×M5 x 45 socket head screw, ISO 4762Buy', '2 ×M5 washer, ISO 7089Buy', '2 ×M5 nut, ISO 4032Buy']);
   await page.getByTestId('parts-toggle').click();

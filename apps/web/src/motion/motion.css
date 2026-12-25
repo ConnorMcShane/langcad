@@ -2,9 +2,9 @@
 .motion-bar {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 6px;
+  min-height: 40px;
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -13,8 +13,23 @@
   pointer-events: auto;
 }
 
+.motion-bar > .btn {
+  flex: none;
+}
+
+/* Folded away, only the way back is left. */
+.motion-bar.is-folded {
+  align-self: center;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
 .motion-drives {
-  flex: 1 1 250px;
+  flex: 1 1 200px;
+  align-self: stretch;
   min-width: 0;
   max-height: 132px;
   overflow: auto;
@@ -38,7 +53,7 @@
 
 .motion-name {
   flex: 0 0 auto;
-  max-width: 110px;
+  width: 92px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -46,11 +61,12 @@
 
 .motion-drive input {
   flex: 1;
-  min-width: 80px;
+  min-width: 60px;
   accent-color: var(--accent);
 }
 
 .motion-drive output {
+  flex: none;
   width: 58px;
   text-align: right;
   font-size: var(--fs-sm);

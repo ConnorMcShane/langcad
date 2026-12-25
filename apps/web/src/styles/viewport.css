@@ -45,6 +45,17 @@
   pointer-events: none;
 }
 
+/* In a short view the sliders of the moving parts scroll, so that the model stays in sight. */
+.viewport-foot:has(> .motion-bar) {
+  justify-content: flex-end;
+  width: min(560px, calc(100% - 24px));
+  max-height: 36%;
+}
+
+.viewport-foot > :not(.motion-bar) {
+  flex: none;
+}
+
 .viewport-foot .viewport-empty {
   position: static;
   left: auto;
