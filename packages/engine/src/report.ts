@@ -4,6 +4,7 @@
 
 import { withoutPlay } from './no-play';
 import { pinWays } from './pin-way';
+import { thinHoleWalls } from './hole-walls';
 import { layParts } from './way-up';
 import { insertHoles } from './inserts';
 import { beltsOf, describePart, isoMetricHole, MOTORS, MATERIALS, PART_LIBRARY, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
@@ -667,10 +668,12 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const bought = new Map(doc.features.flatMap((f) => (f.kind === 'standardPart' ? [[f.id, f] as const] : [])));
   const made = bodies.filter((b) => !bought.has(b.id));
   const hints = partHints(doc, mechanism, result?.paramValues);
-  const solids = new Map(ok && bodies.length > 1 ? bodies.flatMap((b) => {
+  const all = new Map(ok ? bodies.flatMap((b) => {
     const s = b.visible && meshes.has(b.id) ? Solid.of([meshes.get(b.id)!]) : null;
     return s ? [[b.id, s] as const] : [];
   }) : []);
+  // One body alone has nothing to meet.
+  const solids: ReadonlyMap<string, Solid> = bodies.length > 1 ? all : new Map();
   const meant = meantOverlaps(solids, hints);
   const controls = new Set([...bought].flatMap(([id, f]) => (f.part === 'part' && PART_LIBRARY[f.size]?.group === 'Controls' ? [id] : [])));
   const motion = ok && bodies.length > 1 ? withoutKnobs(checkMotion(mechanism, meshes, meant.bite), bodies, controls) : undefined;
@@ -680,7 +683,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const shafts = ok ? onShafts(compiled, bodies) : [];
   const below = ok ? belowWheels(compiled, bodies) : undefined;
   missed.push(...slipping(compiled, shafts), ...(result ? noWayIn(compiled, result, fit, meshes, motion?.overlaps ?? []) : []));
-  if (ok) missed.push(...withoutPlay(compiled, made, solids), ...pinWays(compiled, mechanism, bodies, solids));
+  if (ok) missed.push(...withoutPlay(compiled, made, solids), ...pinWays(compiled, mechanism, bodies, solids), ...thinHoleWalls(compiled, made, all));
   if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, { ...motion, overlaps: motion.overlaps.filter((o) => !meant.melted(o.a, o.b)) }));
   const visible = bodies.filter((b) => b.visible);
   const weights = weigh(doc, looksOf(compiled), visible);

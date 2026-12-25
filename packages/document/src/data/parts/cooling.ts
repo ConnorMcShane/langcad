@@ -27,9 +27,9 @@ const blower = (p: { readonly label: string; readonly box: XY; readonly mid: XY;
 });
 
 export const COOLING: PartTable = {
-  'fan-20x8': fan(20, 8, [16.2, 2.5, 'M2'], 19, true),
-  'fan-25x10': fan(25, 10, [20, 2.8, 'M2.5'], 24, true),
-  'fan-30x10': fan(30, 10, [24, 3.2, 'M3'], 29, true),
+  'fan-20x8': fan(20, 8, [16.2, 2.5, 'M2'], 18, true),
+  'fan-25x10': fan(25, 10, [20, 2.8, 'M2.5'], 23, true),
+  'fan-30x10': fan(30, 10, [24, 3.2, 'M3'], 28, true),
   'fan-40x10': fan(40, 10, [32, 4.3, 'M4'], 38),
   'fan-40x20': fan(40, 20, [32, 4.3, 'M4'], 38),
   'fan-50x10': fan(50, 10, [40, 4.3, 'M4'], 48),

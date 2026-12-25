@@ -25,6 +25,26 @@ p = sketch(on: ${plane}) { c = circle(center: (0, 0), diameter: 8 mm) }
 pin = extrude(p, distance: 30 mm)
 ${extra}`;
 
+describe('holes near an edge', () => {
+  const plate = (x: string, plane = 'XY', more = ''): string => `model("A")\ns = sketch(on: ${plane}) {\n  r = rect(center: (0, 0), size: (40, 40))\n  h = circle(center: (${x}, 0), diameter: 4 mm)\n${more}}\nplate = extrude(s, distance: 6 mm)\n`;
+  it.each(['XY', 'XZ', 'YZ'])('a wall of half a millimetre is a warning, on %s', async (plane) => {
+    const b = await buildProgram(engine, plate('17.5 mm', plane));
+    expect(codes(b)).toEqual(['THIN_WALL']);
+    expect(b.report.diagnostics[0]!.message).toMatch(/hole of 4 mm at .* only about 0\.5 mm in 'plate'$/);
+  });
+
+  it('a wall of two printed lines is not, nor is a hole that is open at the side', async () => {
+    expect(codes(await buildProgram(engine, plate('17.2 mm')))).toEqual([]);
+    expect(codes(await buildProgram(engine, plate('19 mm')))).toEqual([]);
+  });
+
+  it('two holes with next to nothing between them are named once', async () => {
+    const b = await buildProgram(engine, plate('0 mm', 'XY', '  k = circle(center: (4.4 mm, 0), diameter: 4 mm)\n'));
+    expect(codes(b)).toEqual(['THIN_WALL']);
+    expect(b.report.diagnostics[0]!.message).toMatch(/0\.4 mm in 'plate', and 1 more hole does so$/);
+  });
+});
+
 describe('parts without play', () => {
   it.each(['XY', 'XZ', 'YZ'])('a pin in a hole of its own size is a warning, on %s', async (plane) => {
     const b = await buildProgram(engine, pinned('8 mm', plane));
