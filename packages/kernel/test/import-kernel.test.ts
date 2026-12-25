@@ -8,7 +8,7 @@ import { KernelSession, type ImportPhase } from '../src/session.js';
 import { KernelError } from '../src/errors.js';
 import { MAX_IMPORT_BYTES } from '../src/import/limits.js';
 import { close } from './helpers.js';
-import { binaryStl, cubeTriangles, makeZip, modelXml, stepInchesWithNames, threeMf, torusTriangles } from './support/files.js';
+import { binaryStl, cubeTriangles, makeZip, modelXml, stepInchesWithNames, stepNestedAssembly, threeMf, torusTriangles } from './support/files.js';
 
 let s: KernelSession;
 beforeAll(async () => {
@@ -48,6 +48,29 @@ describe('STEP with names, colours and inches', () => {
     close(r.volume, 50.8 * 25.4 * 12.7 + 6.35 ** 3, 1e-6, 1e-3);
     close(r.bounds.max[0], 82.55, 1e-6, 1e-3);
     close(r.bounds.min[0], 0, 0, 1e-6);
+    await s.release(r.shape);
+  });
+
+  it('takes each part of an assembly once, also from a file this app wrote', async () => {
+    const made = [];
+    for (const x of [10, 20, 30]) made.push((await s.run({ op: 'box', x, y: 10, z: 10 }, [])).shape);
+    const text = s.exportStepParts(made.map((token, i) => ({ token, name: `Part ${i + 1}` })), 'Three parts');
+    const r = await s.importFile({ format: 'step', units: 'mm', bytes: new TextEncoder().encode(text) });
+    expect(r.parts?.map((p) => p.name)).toEqual(['Part 1', 'Part 2', 'Part 3']);
+    expect(r.solids).toBe(3);
+    close(r.volume, 6000, 1e-9);
+    for (const t of [r.shape, ...made]) await s.release(t);
+  });
+
+  it('puts the parts of an assembly in an assembly where they stand', async () => {
+    const r = await s.importFile({ format: 'step', units: 'mm', bytes: new TextEncoder().encode(await stepNestedAssembly()) });
+    expect(r.parts?.map((p) => p.name)).toEqual(['Base', 'Rod', 'Rod']);
+    close(r.volume, 2000 + 2 * 40, 1e-9);
+    // The first rod reaches from 105 to 115 along X; the second, turned, from 55 to 65 along Y and from -2 to 0 along X.
+    close(r.bounds.max[0], 115, 1e-6, 1e-3);
+    close(r.bounds.max[1], 65, 1e-6, 1e-3);
+    close(r.bounds.min[0], -2, 1e-6, 1e-3);
+    close(r.bounds.min[1], 0, 0, 1e-3);
     await s.release(r.shape);
   });
 

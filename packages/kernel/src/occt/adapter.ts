@@ -7,7 +7,7 @@
 import { OcctError, OcctErrorCode, OcctKernel, JoinType, SweepMode, TransitionMode, type SweepFullOptions, type LabelTag } from 'occt-wasm';
 import occtModuleFactory from 'occt-wasm/dist/occt-wasm.js';
 import { KernelError, isWasmTrap, type KernelReason } from '../errors.js';
-import { IDENTITY_AFFINE, mulAffine, type Affine } from '../import/affine.js';
+import { composePlacements, IDENTITY_PLACEMENT, type Placement } from '../import/placement.js';
 import type { Vec3 } from '../types.js';
 
 /** An arena handle of the kernel. Opaque outside this file. Owned by whoever created it until released. */
@@ -643,25 +643,30 @@ export class OcctAdapter {
       const out: XcafPart[] = [];
       try {
         // A failure part way through releases the shapes already read, so nothing is left held.
-        const walk = (label: LabelTag, placement: Affine, depth: number): void => {
+        const walk = (label: LabelTag, placement: Placement, depth: number): void => {
           if (depth > 16) throw new Error('the assembly is nested too deeply');
           const info = doc.getLabelInfo(label);
           if (info.isComponent) {
             const proto = doc.getReferredLabel(label);
             if (proto === null) return;
             const loc = doc.getLocation(label);
-            walk(proto, mulAffine(loc.length === 12 ? loc : IDENTITY_AFFINE, placement), depth + 1);
+            walk(proto, loc.length === 12 ? composePlacements(placement, loc) : placement, depth + 1);
+            return;
+          }
+          if (info.isAssembly) {
+            // Its own shape is all its parts together: with the parts as well, each would come in twice.
+            if (info.shapeHandle !== null) this.#k.release(info.shapeHandle);
+            for (const child of doc.getChildren(label)) walk(child, placement, depth + 1);
             return;
           }
           if (info.shapeHandle !== null) {
-            const isIdentity = placement.every((v, i) => v === IDENTITY_AFFINE[i]);
+            const isIdentity = placement.every((v, i) => v === IDENTITY_PLACEMENT[i]);
             const shape = isIdentity ? (info.shapeHandle as unknown as Handle) : (this.#k.transform(info.shapeHandle, [...placement]) as unknown as Handle);
             if (!isIdentity) this.#k.release(info.shapeHandle);
             out.push({ name: info.name, colour: info.hasColor ? [info.color[0], info.color[1], info.color[2]] : undefined, shape });
           }
-          for (const child of doc.getChildren(label)) walk(child, placement, depth + 1);
         };
-        for (const root of doc.getRoots()) walk(root, IDENTITY_AFFINE, 0);
+        for (const root of doc.getRoots()) walk(root, IDENTITY_PLACEMENT, 0);
         return out;
       } catch (e) {
         for (const p of out) this.#k.release(p.shape as never);

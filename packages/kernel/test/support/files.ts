@@ -175,3 +175,22 @@ export async function stepInchesWithNames(): Promise<string> {
   doc.addShape(pin, { name: 'Pin', color: [0, 0, 1] });
   return doc.exportSTEP({ unit: 'inch' });
 }
+
+/**
+ * A STEP file of an assembly in an assembly: "Machine" holds a "Base" and, twice, the "Arm" assembly, which holds a "Rod".
+ * The rod is 10 x 2 x 2 and stands 5 along X inside the arm. The first arm stands 100 along X, the second is turned 90
+ * degrees about Z and stands 50 along Y.
+ */
+export async function stepNestedAssembly(): Promise<string> {
+  const { OcctKernel } = await import('occt-wasm');
+  const k = await OcctKernel.init();
+  const doc = k.createXCAFDocument();
+  const machine = doc.addShape(k.makeCompound([]), { assembly: true, name: 'Machine' });
+  const arm = doc.addShape(k.makeCompound([]), { assembly: true, name: 'Arm' });
+  const rod = doc.addShape(k.makeBox(10, 2, 2), { name: 'Rod' });
+  doc.addReference(machine, doc.addShape(k.makeBox(20, 20, 5), { name: 'Base' }));
+  doc.addReference(arm, rod, { matrix: [1, 0, 0, 5, 0, 1, 0, 0, 0, 0, 1, 0] });
+  doc.addReference(machine, arm, { matrix: [1, 0, 0, 100, 0, 1, 0, 0, 0, 0, 1, 0] });
+  doc.addReference(machine, arm, { matrix: [0, -1, 0, 0, 1, 0, 0, 50, 0, 0, 1, 0] });
+  return doc.exportSTEP({ unit: 'mm' });
+}

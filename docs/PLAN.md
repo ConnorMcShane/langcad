@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 22:49
+Updated: 2026-12-25 23:01
 
 ## Decisions
 
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 23:01 | A STEP file with several parts comes in right: each part once (it was twice, one on top of the other), and parts of an assembly inside another assembly stand where they belong |
 | 2026-12-25 22:49 | LangCAD has a logo: in the app, in the browser tab, on the benchmark and plan pages, and on GitHub. The README starts with it, has a video tour, and tells you sooner how to begin |
 | 2026-12-25 22:15 | The command line builds programs that import a STEP, STL or 3MF file: it finds the file beside the program, and `--import part.step` writes the line for it |
 | 2026-12-25 22:07 | Looked for edges that get mixed up: all 18,310 edges of 37 designs are found again, and after 288 size changes nearly all stay on the right edge (16 on the skin of a cable do not). When a change leaves an edge in several pieces, the app and the build now say so, and how to take them all or one |
