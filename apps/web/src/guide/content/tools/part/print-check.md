@@ -9,7 +9,9 @@ It looks at these things: the solid is closed and valid, the size against your p
 
 When a part prints better another way up, the check says which way and how much overhang that saves. **Check it that way** looks at the part like that. The model stays as it is: you turn the part in your slicer. A part that is too long for the plate may fit from corner to corner, and the check says by how many degrees to turn it.
 
-Set the size of the bed and the smallest wall and hole your printer can make. The app remembers them in this browser.
+Choose your printer and the filament that is in it. For a printer that is not in the list, type the size of its bed under *Sizes*, with the smallest wall and hole it can make. The app remembers them in this browser.
+
+The assistant uses them too. It gives printed parts your filament, and it hears when a part is too large for your printer.
 
 **Limits**
 

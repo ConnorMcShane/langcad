@@ -67,9 +67,12 @@ export interface PrintSettings {
   readonly minWall: number;
   /** Round holes narrower than this (mm) across are reported. */
   readonly minHole: number;
+  /** The filament that is in the printer: a material of the language. No check depends on it; the assistant designs with it. */
+  readonly filament: string;
 }
 
-export const DEFAULT_PRINT_SETTINGS: PrintSettings = { bed: { x: 220, y: 220, z: 250 }, minWall: 0.8, minHole: 1 };
+/** A Bambu Lab A1 mini with PLA. */
+export const DEFAULT_PRINT_SETTINGS: PrintSettings = { bed: { x: 180, y: 180, z: 180 }, minWall: 0.8, minHole: 1, filament: 'pla' };
 
 /** A face of the part, as the kernel describes it (see the face fingerprint). Only the fields the checks read. */
 export interface PrintFace {

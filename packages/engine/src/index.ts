@@ -12,6 +12,7 @@ export * from './looks';
 export * from './parts';
 export * from './print-rules';
 export * from './way-up';
+export * from './printer';
 export * from './assembly-guide';
 export * from './drawing';
 export * from './recipes';

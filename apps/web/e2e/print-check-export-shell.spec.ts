@@ -259,6 +259,26 @@ test('a joined L imported from its file is shelled on its top face with real cli
   expect(errors).toEqual([]);
 });
 
+test('the printer is chosen from a list, its size follows, and the choice stays after a reload', async ({ page }) => {
+  await page.goto('/');
+  const open = () => page.getByRole('button', { name: 'Check for 3D printing' }).click();
+  await open();
+  const printer = page.getByTestId('print-check-printer-select');
+  await expect(printer.locator('option:checked')).toHaveText('Bambu Lab A1 mini');
+  await expect(page.getByTestId('print-check-filament')).toHaveValue('pla');
+  await expect(page.getByTestId('print-check-printer')).toContainText('180 × 180 × 180 mm');
+  await printer.selectOption({ label: 'Bambu Lab A1 or P1S' });
+  await page.getByTestId('print-check-filament').selectOption('petg');
+  await expect(page.getByTestId('print-check-printer')).toContainText('256 × 256 × 256 mm');
+  await page.reload();
+  await open();
+  await expect(printer.locator('option:checked')).toHaveText('Bambu Lab A1 or P1S');
+  await expect(page.getByTestId('print-check-filament')).toHaveValue('petg');
+  await page.getByTestId('print-check-printer').locator('summary').click();
+  await page.getByTestId('print-bed-x').fill('200');
+  await expect(printer.locator('option:checked')).toHaveText('Another printer');
+});
+
 test('a table prints better upside down: the check says so, and checks it that way', async ({ page }) => {
   const errors = await open(page);
   await page.getByTestId('program-toggle').click();

@@ -25,8 +25,8 @@ export const SYSTEM_PROMPT = `${ABOUT} You can discuss CAD, design, dimensions a
 
 /** For a model with tools: the design guide with the CAD language (ADR-019), the same for every model, and at most one recipe, chosen by
  * what the user asked for. */
-export function designPrompt(request = ''): string {
-  return `${ABOUT}\n\n${designInstructions({ request })}`;
+export function designPrompt(request = '', workshop = ''): string {
+  return `${ABOUT}\n\n${designInstructions({ request })}${workshop && `\n\n${workshop}`}`;
 }
 
 export const TURN_OPTIONS = { maxOutputTokens: 1024, thinking: 'off' } as const;

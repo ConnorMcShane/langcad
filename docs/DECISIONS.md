@@ -640,3 +640,13 @@ A cable is bought, not made: it is in the parts list with its length, and the pr
 **Why not a sweep.** A sweep needs a sketch for its path, and that is flat. A cable goes from any place to any other.
 
 **Limits.** The places are numbers or formulas and do not follow a part that is moved by hand. The way does not avoid parts by itself. Nothing is known of pins, current or thickness of the copper.
+
+## ADR-043: the assistant knows the printer
+
+**Date:** 2026-12-25. **Status:** accepted (the user has a Bambu Lab A1 mini and prints mostly PLA).
+
+**Decision.** The printer and its filament are settings of the browser, as the limits of the print check were already. The default is an A1 mini with PLA. The assistant hears of them in two ways: one line after the guide, and after a build a line that names each printed part that does not fit on the bed. A part fits when it does with one of its axes up, turned flat on the plate as it needs.
+
+**Why not in the program.** One design prints on any printer. A benchmark has no printer, so its tasks and results stay as they were.
+
+**Limits.** A part that fits only when it leans is said to be too large. The list has seven printers; for any other one the sizes are typed.

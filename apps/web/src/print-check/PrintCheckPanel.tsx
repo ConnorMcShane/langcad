@@ -20,6 +20,7 @@ import {
   type PrintScope,
 } from './print-check-controller';
 import { PRINT_LIMITS, printSettingsStore } from './print-settings';
+import { FILAMENTS, PRINTERS, printerOf } from './printers';
 import { PRINT_CHECK_LIMITS, UP_AXES, round, verdictOf, type PartPrintReport, type Problem, type UpAxis } from './print-checks';
 import type { PrintSettings } from './print-checks';
 import './print-check.css';
@@ -208,11 +209,42 @@ export function PrintCheckPanel() {
           </select>
         </label>
 
+        <label className="print-field">
+          <span>Printer</span>
+          <select
+            className="dialog-input"
+            value={printerOf(settings.bed)?.id ?? ''}
+            onChange={(e) => {
+              const chosen = PRINTERS.find((p) => p.id === e.target.value);
+              if (chosen) changeSettings({ ...settings, bed: chosen.bed });
+            }}
+            data-testid="print-check-printer-select"
+          >
+            {PRINTERS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+            {printerOf(settings.bed) ? null : <option value="">Another printer</option>}
+          </select>
+        </label>
+
+        <label className="print-field">
+          <span>Filament</span>
+          <select className="dialog-input" value={settings.filament} onChange={(e) => changeSettings({ ...settings, filament: e.target.value })} data-testid="print-check-filament">
+            {FILAMENTS.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
         <details className="print-printer" data-testid="print-check-printer">
           <summary>
-            Printer: {settings.bed.x} × {settings.bed.y} × {settings.bed.z} mm
+            Sizes: {settings.bed.x} × {settings.bed.y} × {settings.bed.z} mm
           </summary>
-          <p className="print-note">These are browser settings. They are not saved in the project file.</p>
+          <p className="print-note">For a printer that is not in the list, type its sizes. The assistant designs for this printer and filament too. This is kept in this browser, not in the project file.</p>
           {numberInput('Bed X', settings.bed.x, (v) => changeSettings({ ...settings, bed: { ...settings.bed, x: v } }), 'print-bed-x', 'mm')}
           {numberInput('Bed Y', settings.bed.y, (v) => changeSettings({ ...settings, bed: { ...settings.bed, y: v } }), 'print-bed-y', 'mm')}
           {numberInput('Bed height', settings.bed.z, (v) => changeSettings({ ...settings, bed: { ...settings.bed, z: v } }), 'print-bed-z', 'mm')}
