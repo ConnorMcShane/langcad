@@ -38,6 +38,14 @@ param pico_y = depth / 2 - wall - 0.5 mm - 26.8 mm
 param pico_z = base_t + pico_post
 param usb_z = pico_z + 2.4 mm
 
+# two converters for the knobs and the sliders: the Pico itself reads only three
+param adc_x = -40 mm
+param adc_knobs_y = pico_y + 10.2 mm
+param adc_faders_y = 10 mm
+param socket_z = pico_z + 3.1 mm
+param wire_z = pico_z + 0.8 mm
+param key_wire_z = pico_z + 1.7 mm
+
 # case screws
 param screw_x = width / 2 - 6.5 mm
 param screw_y = depth / 2 - 6.5 mm
@@ -159,6 +167,16 @@ sound_bore_sketch = sketch(on: sound_bore_plane) {
   bores = grid(circle(diameter: 2.1 mm), center: (sound_x, sound_y), count: (2, 2), spacing: (33.02 mm, 20.32 mm))
 }
 sound_bores = extrude(sound_bore_sketch, distance: 5 mm, cut: base)
+adc_post_sketch = sketch(on: base.top) {
+  knob_posts = grid(circle(diameter: 6 mm), center: (adc_x, adc_knobs_y), count: (2, 2), spacing: (20.32 mm, 12.7 mm))
+  fader_posts = grid(circle(diameter: 6 mm), center: (adc_x, adc_faders_y), count: (2, 2), spacing: (20.32 mm, 12.7 mm))
+}
+adc_posts = extrude(adc_post_sketch, distance: pico_post, join: base)
+adc_bore_sketch = sketch(on: sound_bore_plane) {
+  knob_bores = grid(circle(diameter: 2.1 mm), center: (adc_x, adc_knobs_y), count: (2, 2), spacing: (20.32 mm, 12.7 mm))
+  fader_bores = grid(circle(diameter: 2.1 mm), center: (adc_x, adc_faders_y), count: (2, 2), spacing: (20.32 mm, 12.7 mm))
+}
+adc_bores = extrude(adc_bore_sketch, distance: 5 mm, cut: base)
 base_spots = sketch(on: base.bottom) {
   a = point((screw_x, screw_y))
   b = point((-screw_x, screw_y))
@@ -204,6 +222,34 @@ case_inserts = insert("M3", facing: -Z, at: [(screw_x, screw_y, base_t), (-screw
 case_bolts = screw("M3", length: 8 mm, head: countersunk, facing: -Z, at: [(screw_x, screw_y, 0), (-screw_x, screw_y, 0), (screw_x, -screw_y, 0), (-screw_x, -screw_y, 0)])
 sound = part("adafruit-uda1334", at: (sound_x, sound_y, pico_z))
 sound_bolts = screw("M2.5", length: 6 mm, at: [(sound_x - 16.51 mm, sound_y - 10.16 mm, pico_z + 1.6 mm), (sound_x + 16.51 mm, sound_y - 10.16 mm, pico_z + 1.6 mm), (sound_x + 16.51 mm, sound_y + 10.16 mm, pico_z + 1.6 mm), (sound_x - 16.51 mm, sound_y + 10.16 mm, pico_z + 1.6 mm)])
+adc_knobs = part("adafruit-ads1115", at: (adc_x, adc_knobs_y, pico_z))
+adc_faders = part("adafruit-ads1115", at: (adc_x, adc_faders_y, pico_z))
+adc_bolts = screw("M2.5", length: 6 mm, at: [(adc_x - 10.16 mm, adc_knobs_y - 6.35 mm, pico_z + 1.6 mm), (adc_x + 10.16 mm, adc_knobs_y - 6.35 mm, pico_z + 1.6 mm), (adc_x + 10.16 mm, adc_knobs_y + 6.35 mm, pico_z + 1.6 mm), (adc_x - 10.16 mm, adc_knobs_y + 6.35 mm, pico_z + 1.6 mm), (adc_x - 10.16 mm, adc_faders_y - 6.35 mm, pico_z + 1.6 mm), (adc_x + 10.16 mm, adc_faders_y - 6.35 mm, pico_z + 1.6 mm), (adc_x + 10.16 mm, adc_faders_y + 6.35 mm, pico_z + 1.6 mm), (adc_x - 10.16 mm, adc_faders_y + 6.35 mm, pico_z + 1.6 mm)])
+
+# ---- wiring ----
+# Each line is a bundle of thin wires. Everything runs on 3.3 V from the Pico (pin 36), with one common ground.
+# Bus: GP4 is SDA and GP5 is SCL, for both converters and the screen. The slider converter has ADDR joined to VDD,
+# so that it answers at 0x49 and the knob converter at 0x48.
+# Knobs and sliders: the outer legs to 3.3 V and ground, the wiper to the converter.
+# Keys and pads: one leg to its own pin, the other to ground. The pins use the pull-ups inside the Pico.
+bus_cable = cable(from: (pico_x - 10.5 mm, adc_knobs_y, wire_z), to: (adc_x + 12.7 mm, adc_knobs_y, socket_z), diameter: 2.5 mm, pins: ("Pico GP4, GP5, 3V3, GND", "knob converter SDA, SCL, VIN, GND"))
+converter_cable = cable(from: (adc_x - 12.7 mm, adc_knobs_y, socket_z), to: (adc_x - 12.7 mm, adc_faders_y, socket_z), via: [(adc_x - 24 mm, adc_knobs_y, socket_z), (adc_x - 24 mm, adc_faders_y, socket_z)], diameter: 2.5 mm, pins: ("knob converter, second socket", "slider converter, first socket"))
+screen_cable = cable(from: (adc_x + 12.7 mm, adc_faders_y, socket_z), to: (oled_x, oled_y, panel_under - 6.2 mm), via: [(adc_x + 21 mm, adc_faders_y, socket_z), (adc_x + 21 mm, adc_faders_y, 21.5 mm), (oled_x, adc_faders_y, 21.5 mm), (oled_x, oled_y, 21.5 mm)], diameter: 2.5 mm, bend: 5 mm, pins: ("slider converter, second socket", "screen SDA, SCL, VIN, GND"))
+knob_cable = cable(from: (adc_x, adc_knobs_y - 8.89 mm, wire_z), to: (pot_x + 1.5 * pot_pitch, pot_y - 13.5 mm, panel_under - 7.5 mm), via: [(adc_x, 26 mm, wire_z), (adc_x, 26 mm, 20.9 mm), (pot_x + 1.2 * pot_pitch, 26 mm, 20.9 mm)], diameter: 3 mm, bend: 6 mm, pins: ("knob converter A0 to A3, 3V3, GND", "knobs 1 to 4"))
+slider_cable = cable(from: (adc_x, adc_faders_y - 8.89 mm, wire_z), to: (fader_x + 3 * key_pitch - 4.5 mm, -28 mm, panel_under - 7 mm), via: [(adc_x, -10 mm, wire_z), (adc_x, -10 mm, 21 mm), (adc_x, -28 mm, 21 mm), (fader_x + 2.3 * key_pitch, -28 mm, 21 mm)], diameter: 3 mm, bend: 6 mm, pins: ("slider converter A0 to A3, 3V3, GND", "sliders 1 to 4"))
+low_key_cable = cable(from: (pico_x - 4 mm, pico_y - 25.5 mm, key_wire_z), to: (key_x0, key_y, height - 8.3 mm), via: [(pico_x - 4 mm, key_y, key_wire_z), (key_x0, key_y, key_wire_z)], diameter: 3 mm, pins: ("Pico GP6 to GP9, GND", "keys 1 to 4"))
+high_key_cable = cable(from: (pico_x + 4 mm, pico_y - 25.5 mm, key_wire_z), to: (-key_x0, key_y, height - 8.3 mm), via: [(pico_x + 4 mm, key_y, key_wire_z), (-key_x0, key_y, key_wire_z)], diameter: 3 mm, pins: ("Pico GP12 to GP15, GND", "keys 5 to 8"))
+pad_cable = cable(from: (pico_x + 10.5 mm, pico_y - 19 mm, wire_z), to: (pad_x, pad_y, height - 8.3 mm), via: [(pico_x + 34 mm, pico_y - 19 mm, wire_z), (pico_x + 34 mm, pad_y, wire_z), (pad_x, pad_y, wire_z)], diameter: 3 mm, pins: ("Pico GP16 to GP19, GND", "pads 1 to 4"))
+sound_cable = cable(from: (pico_x + 10.5 mm, pico_y - 7.6 mm, wire_z), to: (sound_x - 19.05 mm, sound_y, wire_z), via: [(pico_x + 18 mm, pico_y - 7.6 mm, wire_z), (pico_x + 38 mm, sound_y, wire_z)], diameter: 2.5 mm, pins: ("Pico GP20, GP21, GP22, 3V3, GND", "sound board DIN, BCLK, WSEL, VIN, GND"))
+look(bus_cable, color: blue)
+look(converter_cable, color: blue)
+look(screen_cable, color: blue)
+look(knob_cable, color: green)
+look(slider_cable, color: green)
+look(low_key_cable, color: yellow)
+look(high_key_cable, color: yellow)
+look(pad_cable, color: orange)
+look(sound_cable, color: red)
 look(case, material: pla, color: black)
 look(base, material: pla, color: black)
 look(fader_cap, material: pla, color: orange)

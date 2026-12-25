@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 14:59
+Updated: 2026-12-25 15:13
 
 ## Decisions
 
@@ -31,6 +31,8 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Ambitious designs | Electronics: boards and screens | live | Raspberry Pi, Arduino, ESP32, Teensy and STM32 boards, 15 screens from 0.9 to 7 inch, and over 80 small boards |
 | Ambitious designs | Electronics: sound | live | A microphone, small amplifiers, nine speakers, and audio, headphone and XLR sockets |
 | Ambitious designs | Two trial designs: a smart home console and a small synth | built | Two rounds by Opus and Haiku. In the second, two of the four designs came out without a warning, and most others came from one part drawn too simply. The console: a board with own code, for Philips bulbs. The synth: a bit of everything. The synth now has its real layout: eight keys, four pads, four knobs, four sliders, a screen and a headphone socket, in the file small-synth.cad. The user likes it. Next: its wiring, and the console for Philips Hue bulbs without a Bridge |
+| Ambitious designs | The synth wired up | live | Two ADS1115 converters read the knobs and sliders, and nine cables name the pins they join, so the guide has a wiring list. Every key and pad has its own pin on the Pico. Nothing is soldered or tried yet; the code for the Pico comes later |
+| Ambitious designs | The console, for Philips Hue bulbs without a Bridge | planned | Agreed with the user: a Raspberry Pi 5 with a 5 inch touch screen, slider knobs, a microphone, and room for a USB Zigbee stick |
 | Ambitious designs | Lamp parts | live | LED bulbs, E27 and E14 holders of ready-made cord sets, and the ring that holds a shade. Cords by brand are not in: their makers do not give the sizes |
 | Ambitious designs | Parts for drones and robots | live | Motors and servos, brushless motors, propellers, bearings with and without a flange, springs, brackets, hubs, wheels, ball casters, rails, linear bearings, aluminium profile, standoffs, motor drivers and battery holders. More parts are added when a project needs them |
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
@@ -88,6 +90,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Date | What landed |
 |---|---|
 | 2026-12-25 15:28 | A second local model to choose: Qwen4 35B at 4-bit, which thinks before each reply. The app now stops any local model when the Mac keeps writing memory to the disk, because two test runs did so beside other work |
+| 2026-12-25 15:13 | The synth is wired: two converter boards and nine cables with their pins. Mended on the way: a part that the program hides is now hidden in the 3D view too |
 | 2026-12-25 14:59 | Robot arms have a body: hollow and rounded, with the motors inside. The first try with Opus changed little, because the example did not reach it when a request had several lines; mended, and the second try has it. One run each, so this is a good sign and no proof |
 | 2026-12-25 14:37 | The synth has four sliders instead of one, asked by the user |
 | 2026-12-25 14:28 | The GitHub repository and the folder are called langcad. The synth has its real layout, builds without a warning, and is one of the examples |

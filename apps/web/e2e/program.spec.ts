@@ -125,3 +125,15 @@ test('the assistant writes a part, corrects its error, looks at it, and the resu
     await backend.close();
   }
 });
+
+test('a part that the program hides is not shown, and its eye button shows it again', async ({ page }) => {
+  const errors = await openPane(page);
+  await text(page).fill('model("Two")\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (20, 20))\n}\nbox = extrude(s, distance: 10 mm)\nt = sketch(on: XY) {\n  r = rect(center: (40, 0), size: (20, 20))\n}\nlid = extrude(t, distance: 10 mm)\nshow(lid, visible: false)\n');
+  await text(page).press('ControlOrMeta+Enter');
+  const eye = (name: string) => page.getByRole('button', { name, exact: true });
+  await expect(eye('Show Lid')).toBeVisible({ timeout: 60_000 });
+  await expect(eye('Hide Box')).toBeVisible();
+  await eye('Show Lid').click();
+  await expect(eye('Hide Lid')).toBeVisible();
+  expect(errors).toEqual([]);
+});

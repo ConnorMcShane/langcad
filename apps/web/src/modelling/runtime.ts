@@ -10,6 +10,8 @@ import { buildProgram, KernelGeometry, SKETCH_SOLVE_LIMIT_MS, SketchSolverAdapte
 import { KernelSupervisor, type RealWorker } from './kernel-supervisor';
 import { createModellingController, type ModellingController } from './modelling-controller';
 import type { ImportBlobStore } from './import-blobs';
+import { followProgram } from '../state/hidden-by-program';
+import { workspaceStore } from '../state/workspace-store';
 
 /** The sketch solver of the running app. Its worker starts with the first sketch solve. */
 export const sketchSolver = new SketchSolverAdapter(createSolverClient(createBrowserSolverEndpoint, { timeoutMs: SKETCH_SOLVE_LIMIT_MS }));
@@ -71,6 +73,7 @@ export function createAppModelling(): ModellingController {
 
 /** The modelling controller of the running app. */
 export const modelling: ModellingController = createAppModelling();
+followProgram(modelling.store, workspaceStore);
 
 /** How long the assistant's own kernel stays loaded after its last build. */
 const BENCH_IDLE_MS = 60_000;
