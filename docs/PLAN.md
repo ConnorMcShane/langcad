@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 11:55
+Updated: 2026-12-25 12:48
 
 ## Decisions
 
@@ -46,6 +46,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Wiring | A wiring list in the assembly guide | live | Each wire with its colour, which pin goes to which pin, and its length. Wires go in as soon as the two parts they join are there. Tried with a lamp base by Opus: nine wires, no warnings |
 | Wiring | The guide builds in groups | live | What is screwed together inside a case is put together first and goes in as one: the board on the bottom, the wires joined, then the bottom on the case. A knob goes on after its control. Compared on 75 saved assemblies: no part got stuck that was not before |
 | Printing | Your printer and filament | live | A Bambu Lab A1 mini with PLA to begin with, other printers from a list. The assistant designs for them, and hears when a part is too large |
+| Parts to buy | Insert into a slanted hole | live | Click a hole on a face that leans: the screw, nut or insert sits square to that face. Needs a flat face at that end of the hole |
 | Release check | Every part checked for being closed and valid | live | No surprises in the slicer |
 | Release check | The assistant never says done after a refused change | live | When it speaks of a change it did not make, it is sent back once to make it. Under each answer the app itself says whether your model changed, and the assistant is told so too |
 | Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite, run again in full on 2026-12-25 at 08:56: 592 passed, none failed, 1 skipped |
@@ -82,6 +83,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 12:48 | Full browser suite: 581 passed at first, 17 failed. All 17 looked for a tool under More that has its place beside its main button since this morning. The tools worked; the tests' helper now opens that menu, and the eight files with failures pass |
+| 2026-12-25 12:05 | The Insert window takes holes on slanted faces: it draws a small sketch on the face, with a point for each part, and puts the parts there |
 | 2026-12-25 11:55 | The assembly guide builds in groups: parts that are screwed together inside are put together apart from the rest, and then go in as one. Wires from a group to the rest are joined just before it goes in. The exploded view shows the same |
 | 2026-12-25 11:38 | Your printer and filament: a list in the print check, with the A1 mini and PLA to begin with. The assistant is told both, and a build names each printed part that does not fit on the bed in any direction |
 | 2026-12-25 11:29 | A wiring list in the assembly guide: `pins` names what a cable joins (language 1.24), also in the Cable window. Haiku and Opus each designed a lamp base with a Raspberry Pi Pico and its wires. Opus: nine wires, no warnings, a clamp for the USB cable. Haiku: three wires, with three warnings about its brass inserts |

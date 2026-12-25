@@ -55,7 +55,7 @@ import { buildSplit, planeOfListRow, type SplitDraft } from '../../modelling/spl
 import { buildThread, diameterOfSubject, previewOf, type ThreadDraft } from '../../modelling/thread-forms';
 import { ThreadFields } from './ThreadFields';
 import { StandardPartFields } from './StandardPartFields';
-import { buildMotor, buildStandardPart, fillsHoles, insertName, openingsFor, seatOfPick, sitsOnFace, wallOfPick, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
+import { anySeatOfPick, buildMotor, buildStandardPart, fillsHoles, insertName, openingsFor, placesFor, sitsOnFace, wallOfPick, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
 import { CableFields } from './CableFields';
 import { PlaceFields } from './PlaceFields';
 import { buildCable, roomFor, type CableDraft } from '../../modelling/cable-forms';
@@ -1046,7 +1046,7 @@ function engineFieldOf(draft: FeatureDraft, code: string, message: string): Engi
 
 /** The holes behind the picked faces, as the view shows them. */
 function seatsOf(picks: readonly Pick[], ctx: BuildContext): (Seat | null)[] {
-  return picks.map((p) => seatOfPick(p, ctx, bodyCatalog.getState().bodies[p.bodyId]));
+  return picks.map((p) => anySeatOfPick(p, ctx, bodyCatalog.getState().bodies[p.bodyId]));
 }
 
 /** The wall that was clicked last. One dialog sets one motor. */
@@ -1063,7 +1063,7 @@ function stepsAfter(draft: FeatureDraft, session: Session, feature: Feature): Fe
 
 /** Steps that go in with a new feature, just before it. */
 function stepsBefore(draft: FeatureDraft, session: Session, picks: readonly Pick[], ctx: BuildContext): Feature[] {
-  return draft.kind === 'standardPart' && !session.editing ? openingsFor(draft, wallUnder(picks, ctx), ctx) : [];
+  return draft.kind === 'standardPart' && !session.editing ? [...openingsFor(draft, wallUnder(picks, ctx), ctx), ...(sitsOnFace(draft.part) ? [] : placesFor(draft, seatsOf(picks, ctx), ctx))] : [];
 }
 
 function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext, repeat: RepeatInputs): BuildResult {

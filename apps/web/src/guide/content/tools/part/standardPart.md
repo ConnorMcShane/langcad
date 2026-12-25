@@ -29,7 +29,8 @@ Choose *Motor* and its type, then click the flat face it sits on. It goes in the
 
 **Limits**
 
-- The hole must be round and run along X, Y or Z. A face for a motor must be flat and look along X, Y or Z.
+- The hole must be round. A slanted hole needs a flat face square to it at the end where the part sits; the app then draws a small sketch on that face, with a point for each part.
+- A face for a motor must be flat and look along X, Y or Z.
 - If you move a motor later, its holes stay where they are.
 - The part stays where you put it. If you move the hole later, edit the step and click the hole again.
 - For a screw on top of a washer, click the hole of the washer.

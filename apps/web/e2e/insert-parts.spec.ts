@@ -219,3 +219,63 @@ lid = extrude(lid_sketch, distance: 3 mm)
   expect(await bodyVolumes(page)).toHaveLength(4);
   expect(errors).toEqual([]);
 });
+
+// A wedge whose top leans, with a hole square to that face.
+const WEDGE = `model("Wedge")
+s = sketch(on: XZ) {
+  a = path((-20, 0), (20, 0), (20, 20), (-20, 40))
+}
+wedge = extrude(s, distance: 30 mm)
+spot = sketch(on: wedge.side(a_3)) {
+  c = circle(center: (-15, 12), diameter: 6.6)
+}
+bore = extrude(spot, distance: 12 mm, cut: wedge)
+`;
+
+/** A point of the wall of that hole that is in view. The middle of its rim is at (1.27, -15, 29.37), and the face looks along (1, 0, 2). */
+async function slantedWall(page: Page): Promise<[number, number, number]> {
+  let found: [number, number, number] | null = null;
+  await expect.poll(async () => {
+    found = await page.evaluate(() => {
+      const hook = (window as unknown as { __sketchStudio: { project(p: number[]): { x: number; y: number }; pickCanvas(x: number, y: number): { kind: string; key?: string } | null } }).__sketchStudio;
+      const at = (p: number[]) => { const c = hook.project(p); return hook.pickCanvas(c.x, c.y); };
+      const [nx, nz] = [1 / Math.sqrt(5), 2 / Math.sqrt(5)];
+      const top = at([1.27 - 8 * nz, -15, 29.37 + 8 * nx])?.key;
+      for (const deep of [1, 2, 3]) for (let deg = 0; deg < 360; deg += 10) {
+        const [c, d] = [3.3 * Math.cos((deg * Math.PI) / 180), 3.3 * Math.sin((deg * Math.PI) / 180)];
+        const p: [number, number, number] = [1.27 - d * nz - deep * nx, -15 + c, 29.37 + d * nx - deep * nz];
+        const item = at(p);
+        if (top && item?.kind === 'face' && item.key !== top) return p;
+      }
+      return null;
+    });
+    return found !== null;
+  }, { timeout: 10_000 }).toBe(true);
+  return found!;
+}
+
+test('a screw goes into a hole on a slanted face, square to that face', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await open(page);
+  await page.getByTestId('program-toggle').click();
+  await text(page).fill(WEDGE);
+  await text(page).press('ControlOrMeta+Enter');
+  await expect.poll(async () => (await bodyVolumes(page)).length, { timeout: 20_000 }).toBe(1);
+  await waitIdle(page);
+  await page.getByTestId('program-toggle').click();
+  await page.getByTestId('new-standard-part').click();
+  await settleCamera(page);
+  await clickWorld(page, await slantedWall(page));
+  await expect(page.getByTestId('insert-count')).toHaveText('(1 picked)');
+  await expect(page.getByTestId('field-insert-size')).toHaveValue('M6');
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0, { timeout: 30_000 });
+  await waitIdle(page);
+  expect(await bodyVolumes(page)).toHaveLength(2);
+  await page.getByTestId('program-toggle').click();
+  await expect(text(page)).toHaveValue(/screw\("M6", [^\n]*at: \w+\.p1/);
+  // One undo takes the screw and its sketch away.
+  await page.getByTestId('undo-button').click();
+  await expect(text(page)).not.toHaveValue(/screw\(|p1/);
+  expect(errors).toEqual([]);
+});
