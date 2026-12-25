@@ -4,6 +4,7 @@
  * Everything created on the way is released before the call returns, on success or failure.
  */
 import { asLoft, hollowLoft } from './hollow-loft.js';
+import { hollowTight } from './tight-corners.js';
 import { composeHistory } from './history-compose.js';
 import { OcctAdapter, type Handle, type RawEvolution } from './occt/adapter.js';
 import { signedVolumeOfStl } from './import/stl.js';
@@ -419,7 +420,11 @@ export class Kernel {
     try {
       raw = this.#occt.shell(unified.body, faces, t, SHELL_TOLERANCE);
     } catch (e) {
-      throw this.#shellFailure(e, unified.body, picks, t);
+      const tight = t > 0 && picks.length > 0 ? hollowTight(this, unified.body, picks, t, s) : null;
+      if (!tight) throw this.#shellFailure(e, unified.body, picks, t);
+      s.drop(unified.body);
+      const kept = tight.history.filter((m) => m.relation !== 'generated');
+      return { body: tight.body, history: [...composeHistory(unified.history, kept), ...this.#shellGenerated(unified.history, tight.history)] };
     }
     const shelled = this.#finishBody(raw, [unified.body], 'shell', s, 'shell');
     s.drop(unified.body);
