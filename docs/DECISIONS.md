@@ -582,3 +582,11 @@ The window reads the program that it would write before it is kept, so a belt th
 **A drawing must not lie.** The number is worked out from the two points each time, and both points must still be the end of a line or the middle of something round. If not, the size is red and says that it must be placed again.
 
 **Not in the short guide** of the assistant, which would grow for every request. The full reference has both.
+
+## ADR-038: `engines.json` names the geometry and the sketch library
+
+**Date:** 2026-12-25. **Status:** accepted. Carries out ADR-007.
+
+**Decision.** The workers read `engines.json` beside the app when they start. It can name another `.wasm` file for `geometry` (Open CASCADE) and for `sketches` (PlaneGCS). Empty, or no such file, means the one that came with the app. So a person can use a changed library without building the app again.
+
+**No silent way back.** A named file that cannot be loaded is an error that is shown: a person who changes a library must know which one runs.

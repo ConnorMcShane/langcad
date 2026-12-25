@@ -17,6 +17,7 @@
     "test:browser": "playwright test -c playwright.config.ts"
   },
   "dependencies": {
+    "@cad/config": "*",
     "occt-wasm": "5.27.0"
   },
   "devDependencies": {

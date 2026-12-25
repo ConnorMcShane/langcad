@@ -93,9 +93,9 @@ export class CameraRig {
     this.current = zoomAbout(this.current, factor, anchor);
   }
 
-  /** Sets a new target and distance, keeping the current orientation (used by fit). */
+  /** Sets a new target and distance (used by fit). It keeps the orientation the camera has or is turning to: a turn is not left halfway. */
   frame(target: Vec3, distance: number, nowMs: number): void {
-    const to: OrbitState = { ...this.current, target, distance };
+    const to: OrbitState = { ...this.destination, target, distance };
     this.animateTo(to, nowMs);
   }
 }

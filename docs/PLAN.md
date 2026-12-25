@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 00:19
+Updated: 2026-12-25 01:08
 
 ## Decisions
 
@@ -43,8 +43,8 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Drawings | Add your own sizes and notes to a drawing | live | A few clicks on the sheet. Drag them to move them. Saved with the model, and a size that no longer fits the part turns red |
 | Release check | Every part checked for being closed and valid | built | No surprises in the slicer |
 | Release check | The assistant never says done after a refused change | live | When it speaks of a change it did not make, it is sent back once to make it. Under each answer the app itself says whether your model changed, and the assistant is told so too |
-| Release check | All browser tests, and all tasks by Haiku and Opus | planned | A score for the finished app |
-| Release check | LGPL library can be replaced at run time | planned | Needed before the app is shared with others |
+| Release check | All browser tests, and all tasks by Haiku and Opus | building | A score for the finished app |
+| Release check | LGPL library can be replaced at run time | live | Someone can put their own build of the geometry or the sketch library beside the app and name it in one small file, as the licence asks. A lawyer should still look before you sell the app |
 | Release check | Test prints | planned | By you, at the end: a gear pair, a fit test, a pulley |
 | Later | Local models again | planned | After the app is finished, as you decided |
 | Later | Largest code files split | planned | Easier to work on; nothing you would see |
@@ -77,6 +77,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 01:08 | The geometry and sketch libraries can be replaced without building the app. The whole browser suite ran: 587 passed, 1 failed. It found that Fit stopped a turn of the view halfway; now it finishes the turn |
 | 2026-12-25 00:19 | The app says under each answer what became of your model, and the assistant cannot claim a change that was not made |
 | 2026-12-25 00:10 | Your own sizes and notes on a drawing, with clicks on the sheet (language 1.17) |
 | 2026-12-25 00:03 | Drawing to part, tried as a round trip: three parts drawn by the app and made again from the sheet alone. Opus 3 of 3 exact, Haiku 99.4% to 100%. The sheets now say where the ends of a slot are, both diameters of a cone, and slot ends apart from pocket corners |

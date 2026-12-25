@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Central product configuration. The product name lives here and nowhere else.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./libraries": "./src/libraries.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

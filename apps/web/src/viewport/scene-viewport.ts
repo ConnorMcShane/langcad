@@ -585,7 +585,7 @@ export class SceneViewport {
     if (this.disposed) return;
     if (command.type === 'focus') {
       // Keeps the orientation and the distance; the frame request starts the render loop that runs the move.
-      this.rig.frame(command.point, this.rig.state.distance, performance.now());
+      this.rig.frame(command.point, this.rig.destination.distance, performance.now());
       this.invalidate();
       return;
     }
@@ -594,7 +594,7 @@ export class SceneViewport {
       const { center, radius } = this.moved.size > 0 ? this.movedBounds() : { center: this.contentCenter, radius: this.contentRadius };
       this.rig.frame(center, fitDistance(radius, aspect), performance.now());
     } else {
-      const current = this.rig.state;
+      const current = this.rig.destination;
       const next =
         command.type === 'view'
           ? stateForView(command.view, current.target, current.distance)
