@@ -100,7 +100,7 @@ import type { TopoPick } from '../model/selection';
 import type { ImportInput } from './import-blobs';
 import { buildDisplayMesh } from './display-mesh-builder';
 import { formatMm, parseLengthMm } from './length-input';
-import { plainFailure } from './feature-model';
+import { plainFailure, referenceTrouble } from './feature-model';
 import { sketchDragPortFor } from './sketch-drag-port';
 import {
   type BuiltBody,
@@ -240,7 +240,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
           return {
             source: 'feature',
             code: 'REFERENCE_ISSUE',
-            message: `${f.name}: ${s.issues.length} selected ${s.issues.length === 1 ? 'edge or face is' : 'edges or faces are'} no longer found`,
+            message: `${f.name}: ${referenceTrouble(s.issues)}`,
             featureId: f.id,
           };
         case 'unsupported':

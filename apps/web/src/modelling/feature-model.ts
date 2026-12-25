@@ -9,6 +9,13 @@ export type FeatureKindName = Feature['kind'];
 /** What a tree row is: a feature kind, or a mirror (a pattern whose spec is a mirror), which has its own icon and name. */
 export type RowKind = FeatureKindName | 'mirror';
 
+/** What is wrong with the edges and faces a step was given: they are gone, or a change left them in several pieces. */
+export function referenceTrouble(issues: readonly { readonly state: 'lost' | 'ambiguous' }[]): string {
+  const lost = issues.filter((i) => i.state === 'lost').length;
+  if (lost > 0) return `${lost} selected ${lost === 1 ? 'edge or face is' : 'edges or faces are'} no longer found`;
+  return `${issues.length} selected ${issues.length === 1 ? 'edge or face is' : 'edges or faces are'} now in several pieces`;
+}
+
 export function rowKindOf(f: Feature): RowKind {
   return f.kind === 'pattern' && f.spec.type === 'mirror' ? 'mirror' : f.kind;
 }
@@ -205,8 +212,8 @@ export function featureStatus(doc: ModelDocument, feature: Feature, state: Featu
     case 'referenceIssue':
       return {
         tone: 'error',
-        label: 'Reference lost',
-        detail: `${state.issues.length} selected ${state.issues.length === 1 ? 'edge or face is' : 'edges or faces are'} no longer found. Select them again.`,
+        label: state.issues.some((i) => i.state === 'lost') ? 'Reference lost' : 'Select again',
+        detail: `${referenceTrouble(state.issues)}. Select ${state.issues.length === 1 ? 'it' : 'them'} again.`,
       };
     case 'blocked': {
       const causes = blockingCauses(doc, state.because);

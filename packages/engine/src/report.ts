@@ -207,6 +207,16 @@ function facesLeft(f: ModelDocument['features'][number], result: Pick<RegenResul
   return `'${step}' has no face ${asked ?? 'there'}: where a step cuts, that end is an opening. Its flat faces are ${own.slice(0, 8).map((x) => `${x.name} (looks ${SIDE[x.looks]}, at ${x.looks[1]!.toLowerCase()} = ${n(x.at)})`).join(', ')}.`;
 }
 
+/** For an edge that something interrupts, so that it is in pieces: how to take them all, or one of them. */
+function piecesHint(shape: TrackedShape, key: string, candidates: readonly number[]): string | undefined {
+  const said = spoken(key);
+  if (!said.startsWith('edge(')) return undefined;
+  const places = shape.items.filter((i) => i.kind === 'edge' && candidates.includes(i.index)).map((i) => `(${i.fingerprint.centroid.map((v) => n(v)).join(', ')})`);
+  if (places.length < 2) return undefined;
+  const more = (rest: string): string => `${said.slice(0, -1)}, ${rest})`;
+  return `Something interrupts this edge, so it is in ${places.length} pieces. ${more('many: true')} takes them all, ${more(`near: ${places[0]}`)} takes one. Their middles: ${places.slice(0, 8).join(', ')}${places.length > 8 ? ', ...' : ''}.`;
+}
+
 /** A step that did not build, as a diagnostic at its statement. Null when it built, or only waits for another step. */
 export function stepDiag(doc: ModelDocument, compiled: Pick<Compiled, 'steps'>, result: Pick<RegenResult, 'bodies'>, id: string, state: FeatureState): Diag | null {
   const span = compiled.steps.get(id)?.span ?? { start: 0, end: 0 };
@@ -222,9 +232,10 @@ export function stepDiag(doc: ModelDocument, compiled: Pick<Compiled, 'steps'>, 
       const target = 'target' in f && typeof f.target === 'string' ? f.target : undefined;
       const shape = target !== undefined ? result.bodies.get(target)?.tracked : undefined;
       const names = shape ? faceNames(shape) : [];
-      const what = state.issues.map((i) => (i.state === 'lost' ? `nothing matches ${spoken(String(i.ref))}` : `${i.ref} matches ${i.candidates?.length ?? 'several'}, and one is needed`)).join('; ');
+      const what = state.issues.map((i) => (i.state === 'lost' ? `nothing matches ${spoken(String(i.ref))}` : `${spoken(String(i.ref))} matches ${i.candidates?.length ?? 'several'}, and one is needed`)).join('; ');
       const lost = state.issues.find((i) => i.state === 'lost');
-      const edge = shape && lost ? edgeHint(shape, String(lost.ref)) : undefined;
+      const several = lost ? undefined : state.issues.find((i) => i.state === 'ambiguous');
+      const edge = shape && lost ? edgeHint(shape, String(lost.ref)) : shape && several ? piecesHint(shape, String(several.ref), several.candidates ?? []) : undefined;
       if (edge !== undefined) return { severity: 'error', code: 'REFERENCE', message: `step '${id}' did not build: ${what}`, span, hint: edge };
       return { severity: 'error', code: 'REFERENCE', message: `step '${id}' did not build: ${what}`, span, ...(names.length > 0 ? { hint: `'${target}' has these faces: ${names.slice(0, 24).join(', ')}${names.length > 24 ? ', ...' : ''}.` } : {}) };
     }

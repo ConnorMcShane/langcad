@@ -453,7 +453,14 @@ describe('an edge that is not there', () => {
     // The top of the base now meets its right side twice: in front of the wall and behind it.
     const two = await buildProgram(engine, part('f = fillet(edge(b.top, b.side(o_right)), radius: 1 mm)\n'));
     expect(two.report.ok).toBe(false);
-    expect(two.report.diagnostics[0]!.message).toMatch(/matches 2, and one is needed/);
+    expect(two.report.diagnostics[0]!.message).toMatch(/edge\(b\.top, b\.side\(o_right\)\) matches 2, and one is needed/);
+    // What the hint says to write builds, both ways.
+    const hint = two.report.diagnostics[0]!.hint!;
+    const [all, one] = [/edge\(.*?many: true\)/, /edge\(b\.top, b\.side\(o_right\), near: \([^)]*\)\)/].map((r) => r.exec(hint)![0]);
+    const rounded = async (edge: string) => (await buildProgram(engine, part(`f = fillet(${edge}, radius: 1 mm)\n`))).report;
+    const [both, single] = [await rounded(all!), await rounded(one!)];
+    expect([both.ok, single.ok]).toEqual([true, true]);
+    expect(both.bodies[0]!.volume).toBeLessThan(single.bodies[0]!.volume!);
   });
 });
 
