@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 04:58
+Updated: 2026-12-25 05:05
 
 ## Decisions
 
@@ -47,7 +47,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Release check | LGPL library can be replaced at run time | live | Someone can put their own build of the geometry or the sketch library beside the app and name it in one small file, as the licence asks. A lawyer should still look before you sell the app |
 | Release check | Test prints | planned | By you, at the end: a gear pair, a fit test, a pulley |
 | Later | Local models again | planned | After the app is finished, as you decided |
-| Later | Largest code files split | planned | Easier to work on; nothing you would see |
+| Later | Largest code files split | building | Easier to work on; nothing you would see. The largest, which reads the program, is now five files. Next: projects, feature steps and the feature window |
 | Later | Several tries for each benchmark task | planned | Matters mostly for local models |
 | Later | Sheet metal and strength checks | planned | Not wanted yet |
 
@@ -77,6 +77,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 05:05 | The code that reads a program is five files in place of one of 1,756 lines, with nothing changed in what it does |
 | 2026-12-25 04:52 | Haiku and Opus did every task. That showed two faults of ours. A gear fixed to an axle lost its link with the other gear, and the build warned of a collision that was not there: mended. The marking of the car did not see wheels from the parts library: Haiku's car goes from 37% to 100%, and its score for the machines and assemblies to 91% |
 | 2026-12-25 01:08 | The geometry and sketch libraries can be replaced without building the app. The whole browser suite ran: 587 passed, 1 failed. It found that Fit stopped a turn of the view halfway; now it finishes the turn |
 | 2026-12-25 00:19 | The app says under each answer what became of your model, and the assistant cannot claim a change that was not made |

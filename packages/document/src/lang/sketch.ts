@@ -13,7 +13,8 @@ import { SKETCH_ORIGIN_ID } from '../schema/types';
 import { curvesFromSolved, detectProfiles, ellipsesFromSolved, regionKey, type DetectedRegion, type ProfileAnalysis } from '../sketch/profiles';
 import { textContours } from '../sketch/text-outline';
 import type { SolverEntity } from '../contracts/solver';
-import type { Bound, Compiler, Len } from './compile';
+import type { Steps } from './compile-steps';
+import type { Bound, Len } from './compile-types';
 import { closest, OP_BY_NAME, OPS, type OpSpec } from './catalog';
 import type { Statement, Value, SourceSpan } from './syntax';
 
@@ -167,7 +168,7 @@ export class SketchBuilder {
   private readonly at = new Map<Id, { x: number; y: number }>();
 
   constructor(
-    private readonly c: Compiler,
+    private readonly c: Steps,
     id: Id,
     onFace: boolean,
     frame?: PlaneFrame,
@@ -631,7 +632,7 @@ export class SketchBuilder {
   }
 
   /** The wheel of a worm: beside the middle of its thread, with teeth that slant as the thread does and stand in its gaps. */
-  private wormWheel(name: string, teeth: number, drive: NonNullable<ReturnType<Compiler['worm']>>, b: Bound): void {
+  private wormWheel(name: string, teeth: number, drive: NonNullable<ReturnType<Steps['worm']>>, b: Bound): void {
     const meets = b.need('meets');
     for (const k of ['module', 'pressure', 'helix', 'start'] as const) if (b.get(k)) this.c.fail('MISSING_SETTING', `${k} comes from the worm`, b.get(k)!.span, `Leave ${k} out.`);
     const { shape, frame, middle } = drive;
