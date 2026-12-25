@@ -73,4 +73,17 @@ describe('a join', () => {
     expect(s.stats().liveHandles).toBe(before + 1);
     expect(out.solids).toBe(2);
   });
+  it('and a cut describe the faces and edges they left alone as a fresh look does', async () => {
+    const block = await box(10, 0);
+    const corner = await s.run({ op: 'translate', x: 0, y: 5, z: 5 }, [(await box(10, 5)).shape]);
+    const cut = await s.run({ op: 'cut' }, [block.shape, corner.shape]);
+    const far = await box(3, 40);
+    const joined = await s.run({ op: 'fuse' }, [cut.shape, far.shape]);
+    const again = await s.run({ op: 'cut' }, [joined.shape, (await box(2, 1)).shape]);
+    for (const r of [cut, joined, again]) {
+      const fresh = s.describe(r.shape);
+      expect(r.faces).toEqual(fresh.faces);
+      expect(r.edges).toEqual(fresh.edges);
+    }
+  });
 });

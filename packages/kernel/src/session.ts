@@ -5,12 +5,12 @@
  * Nothing here is persisted: tokens and positions are transient.
  */
 import { soon } from './soon.js';
-import { Kernel, UNIT_TO_MM, type Handle, type ImportPart, type ImportUnits, type ProfileFace, type SweepResult, type BodyResult, type KernelOptions, Scope } from './kernel.js';
+import { Kernel, UNIT_TO_MM, type Handle, type KnownSubshapes, type ImportPart, type ImportUnits, type ProfileFace, type SweepResult, type BodyResult, type KernelOptions, Scope } from './kernel.js';
 import { InputError, binaryStl, inspectStl, readThreeMf, MAX_IMPORT_BYTES, megabytes, type ThreeMfModel } from './import/index.js';
 import type { ImportFileRequest, ImportInspection, ImportPhase } from './import/types.js';
 export type { ImportFileRequest, ImportInspection, ImportPhase } from './import/types.js';
 import { KernelError, likelyCauseFor } from './errors.js';
-import type { GeometryKernel, HistoryMapping, ImportedPart, KernelOp, KernelResult, OutSubshape, ShapeToken, SubshapeAddr } from './contract.js';
+import type { Fingerprint, GeometryKernel, HistoryMapping, ImportedPart, KernelOp, KernelResult, OutSubshape, ShapeToken, SubshapeAddr } from './contract.js';
 import type { ExtrudeMode, PlanarProfile, Properties, SubKind, SubMeasure, TessellationResult, Vec3 } from './types.js';
 import { invalid, vec3 } from './validate.js';
 import { buildPath, sweepSolid, type PathRecord } from './sweep.js';
@@ -30,8 +30,25 @@ interface TokenRecord {
   path?: PathRecord;
   /** The box round a body, once it was measured. */
   bounds?: Box;
+  /** Its faces and edges by position, once they were described. */
+  described?: { readonly face: readonly OutSubshape[]; readonly edge: readonly OutSubshape[] };
 }
 type Box = NonNullable<KernelResult['bounds']>;
+
+/**
+ * What is known of the faces and edges that an operation left as they were. A face of the second body can come out turned round
+ * (the wall of a cut), so without room between the bodies only the first one counts.
+ */
+function unchanged(inputs: readonly (TokenRecord | undefined)[], history: readonly HistoryMapping[]): KnownSubshapes {
+  const known = { face: new Map<number, Fingerprint>(), edge: new Map<number, Fingerprint>() };
+  for (const { relation, from, to } of history) {
+    if (relation !== 'same' || to.length !== 1 || to[0]!.kind !== from.kind) continue;
+    if (from.kind !== 'face' && from.kind !== 'edge') continue;
+    const before = inputs[from.input]?.described?.[from.kind][from.index];
+    if (before) known[from.kind].set(to[0]!.index, before.fingerprint);
+  }
+  return known;
+}
 
 /** Bodies whose boxes are this far apart (mm) do not touch. */
 const APART = 0.01;
@@ -193,8 +210,9 @@ export class KernelSession implements GeometryKernel {
       case 'intersect': {
         need(2);
         const unify = op.op === 'fuse' ? op.unify !== false : true;
-        const apart = areApart(this.#tokens.get(inputs[0]!)?.bounds, this.#tokens.get(inputs[1]!)?.bounds);
-        return this.#finishBody([handles[0]!, handles[1]!], (s) => this.#kernel.boolean(op.op, handles[0]!, handles[1]!, s, true, unify, apart));
+        const [a, b] = [this.#tokens.get(inputs[0]!), this.#tokens.get(inputs[1]!)];
+        const apart = areApart(a?.bounds, b?.bounds);
+        return this.#finishBody([handles[0]!, handles[1]!], (s) => this.#kernel.boolean(op.op, handles[0]!, handles[1]!, s, true, unify, apart), apart ? [a, b] : [a]);
       }
       case 'fillet': {
         need(1);
@@ -537,11 +555,11 @@ export class KernelSession implements GeometryKernel {
     }
   }
 
-  #finishBody(_inputs: Handle[], make: (s: Scope) => BodyResult): KernelResult {
+  #finishBody(_inputs: Handle[], make: (s: Scope) => BodyResult, before: readonly (TokenRecord | undefined)[] = []): KernelResult {
     const out = this.#kernel.scoped(make);
     const token = this.#issue({ handle: out.body });
     try {
-      return this.#result(token, out.body, out.history, [], out.volume);
+      return this.#result(token, out.body, out.history, [], out.volume, unchanged(before, out.history));
     } catch (e) {
       this.#tokens.delete(token);
       this.#kernel.release(out.body);
@@ -595,12 +613,12 @@ export class KernelSession implements GeometryKernel {
   }
 
   /** Describe the body once and assemble the contract result, bounds included (ADR-006). */
-  #result(token: ShapeToken, body: Handle, history: HistoryMapping[], origins: { face: number; origin: string }[] = [], known?: number): KernelResult {
-    const d = this.#kernel.scoped((s) => this.#kernel.describe(body, s));
+  #result(token: ShapeToken, body: Handle, history: HistoryMapping[], origins: { face: number; origin: string }[] = [], volumeKnown?: number, known?: KnownSubshapes): KernelResult {
+    const d = this.#kernel.scoped((s) => this.#kernel.describe(body, s, known));
     const bounds = this.#kernel.scoped((s) => this.#kernel.bounds(body, s));
-    const { solids, volume } = this.#kernel.scoped((s) => this.#kernel.measure(body, s, known));
+    const { solids, volume } = this.#kernel.scoped((s) => this.#kernel.measure(body, s, volumeKnown));
     const record = this.#tokens.get(token);
-    if (record) record.bounds = bounds;
+    if (record) Object.assign(record, { bounds, described: { face: d.faces, edge: d.edges } });
     const faces: OutSubshape[] = d.faces.map((f) => {
       const o = origins.find((x) => x.face === f.index);
       return o ? { ...f, origin: o.origin } : f;

@@ -124,6 +124,11 @@ export interface BodyResult {
   volume?: number;
 }
 
+export interface KnownSubshapes {
+  readonly face: ReadonlyMap<number, Fingerprint>;
+  readonly edge: ReadonlyMap<number, Fingerprint>;
+}
+
 export interface KernelOptions {
   /** A URL or path to occt-wasm.wasm, or its bytes. */
   wasm?: string | URL | ArrayBuffer | Uint8Array;
@@ -700,9 +705,12 @@ export class Kernel {
   }
 
   /** Face and edge fingerprints, computed once from the body. Positions are the body's getSubShapes order. */
-  describe(body: Handle, s: Scope): { faces: OutSubshape[]; edges: OutSubshape[] } {
+  /** `known` holds, by position, what is already known of faces and edges that an operation left as they were. */
+  describe(body: Handle, s: Scope, known?: KnownSubshapes): { faces: OutSubshape[]; edges: OutSubshape[] } {
     const faceHandles = this.#occt.subShapes(body, 'face').map((h) => s.own(h));
     const faces = faceHandles.map((f, index): OutSubshape => {
+      const before = known?.face.get(index);
+      if (before) return { kind: 'face', index, fingerprint: before };
       const surf = this.#occt.surface(f);
       // The face's outward normal. A plane's own (surface) normal ignores the face's orientation, so a face that bounds
       // the solid from the other side would point inwards. surfaceNormal takes the orientation into account.
@@ -721,6 +729,10 @@ export class Kernel {
     const edgeHandles = this.#occt.subShapes(body, 'edge').map((h) => s.own(h));
     const adjacency = this.#occt.edgeFaces(body);
     const edges = edgeHandles.map((e, index): OutSubshape => {
+      const adj = adjacency[index] ?? [];
+      const faces: [number, number] = [adj[0] ?? -1, adj[1] ?? -1];
+      const before = known?.edge.get(index);
+      if (before) return { kind: 'edge', index, fingerprint: before, faces };
       const c = this.#occt.curve(e);
       const fp: Fingerprint = {
         type: 'edge',
@@ -731,8 +743,7 @@ export class Kernel {
         ...(c.radius !== undefined ? { radius: c.radius } : {}),
         ...(c.location !== undefined ? { location: c.location } : {}),
       };
-      const adj = adjacency[index] ?? [];
-      return { kind: 'edge', index, fingerprint: fp, faces: [adj[0] ?? -1, adj[1] ?? -1] };
+      return { kind: 'edge', index, fingerprint: fp, faces };
     });
     return { faces, edges };
   }
