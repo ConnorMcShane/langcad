@@ -13,3 +13,4 @@ playwright-report/
 test-results-prod/
 benchmarks/runs/*/report.html
 .local/
+__pycache__/

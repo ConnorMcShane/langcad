@@ -43,7 +43,7 @@ Draw a sketch, extrude it, add holes and fillets, and change any size later. Or 
 
 ![The inside of the synth, with its boards and cables](docs/images/synth-inside.png)
 
-The inside of the synth above: every cable knows which pins it joins. These are designs. None of them has been printed or wired yet.
+The inside of the synth above: every cable knows which pins it joins. These are designs. None of them has been printed or wired yet. The programs that run on the boards of the synth and the console are in [`builds`](builds/README.md).
 
 ## The model is a program
 
@@ -158,6 +158,7 @@ Each number is from one run, so a few percent can be chance. The language was im
 | `packages/persistence` | Saving and recovery in the browser |
 | `packages/ai` | Types that are the same for every AI provider |
 | `packages/benchmark` | The tasks, the checks and the reports |
+| [`builds`](builds/README.md) | The programs for the synth and the console, with their wiring |
 
 Read [the architecture](docs/ARCHITECTURE.md) for how a change flows, and [the decisions](docs/DECISIONS.md) for the reasons.
 

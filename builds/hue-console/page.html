@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lamps</title>
+<style>
+  :root { color-scheme: dark; --ink: #f4ece2; --soft: #a99f94; --card: #2b2622; --line: #453d36; --warm: #ff9d57; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr auto; gap: 16px; padding: 20px; background: #191613; color: var(--ink); font: 22px/1.3 system-ui, sans-serif; user-select: none; touch-action: manipulation; overflow: hidden; }
+  button { font: inherit; color: inherit; background: var(--card); border: 2px solid var(--line); border-radius: 16px; min-height: 64px; padding: 0 24px; }
+  button:active { background: #3a332d; }
+  header, footer { display: flex; gap: 12px; align-items: center; }
+  footer { overflow-x: auto; }
+  #say { flex: 1; color: var(--soft); }
+  #lamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); grid-auto-rows: 150px; gap: 14px; overflow-y: auto; align-content: start; }
+  .lamp { display: grid; grid-template-columns: 1fr auto; border: 2px solid var(--line); border-radius: 20px; background: var(--card); overflow: hidden; }
+  .lamp.chosen, button.chosen { border-color: var(--warm); }
+  .lamp.away { opacity: .45; }
+  .lamp > button { border: 0; border-radius: 0; background: none; min-height: 0; }
+  .pick { text-align: left; padding: 14px 18px !important; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+  .name { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .level { color: var(--soft); font-size: 19px; }
+  .bulb { width: 84px; padding: 0 !important; display: grid; place-items: center; }
+  .bulb i { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--soft); }
+</style>
+<header>
+  <button id="all">All lamps</button>
+  <span id="say"></span>
+  <button id="press">On / off</button>
+  <button id="join">Add a lamp</button>
+</header>
+<main id="lamps"></main>
+<footer id="scenes"></footer>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const send = (what) => fetch('/do', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(what) });
+  let now = { lamps: [], scenes: [], chosen: null, joining: false, radio: false };
+  const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+  /** The colour a lamp shows on the screen. */
+  function light(l) {
+    if (l.hue !== null) return `hsl(${l.hue} ${Math.round(l.strength * 100)}% ${70 - 15 * l.strength}%)`;
+    const c = l.cool ?? 0.3;
+    return `rgb(255 ${Math.round(176 + 70 * c)} ${Math.round(92 + 163 * c)})`;
+  }
+
+  const cards = new Map();
+  function newCard(name) {
+    const card = make('div');
+    const pick = make('button', 'pick');
+    pick.append(make('span', 'name', name), make('span', 'level'));
+    pick.onclick = () => send({ do: 'choose', name: name === now.chosen ? null : name });
+    const bulb = make('button', 'bulb');
+    bulb.append(make('i'));
+    bulb.onclick = () => send({ do: 'switch', name });
+    card.append(pick, bulb);
+    return card;
+  }
+
+  function draw() {
+    $('say').textContent = !now.radio ? 'Waiting for Zigbee2MQTT'
+      : now.joining ? 'Looking for new lamps. Switch the new lamp on, close to the console.'
+      : now.lamps.length === 0 ? 'No lamps yet'
+      : `The dial changes ${now.chosen ?? 'all lamps'}`;
+    $('all').classList.toggle('chosen', now.chosen === null);
+    $('join').textContent = now.joining ? 'Stop looking' : 'Add a lamp';
+    $('join').classList.toggle('chosen', now.joining);
+    // Cards stay the same elements while a lamp is there: a finger may be on one while the dial turns.
+    for (const [name, card] of cards) if (!now.lamps.some((l) => l.name === name)) { card.remove(); cards.delete(name); }
+    now.lamps.forEach((l, i) => {
+      if (!cards.has(l.name)) cards.set(l.name, newCard(l.name));
+      const card = cards.get(l.name);
+      if ($('lamps').children[i] !== card) $('lamps').insertBefore(card, $('lamps').children[i] ?? null);
+      card.className = `lamp${l.name === now.chosen ? ' chosen' : ''}${l.reachable ? '' : ' away'}`;
+      card.querySelector('.level').textContent = !l.reachable ? 'No answer' : l.on ? `${Math.max(1, Math.round(l.level * 100))}%` : 'Off';
+      card.querySelector('.bulb').setAttribute('aria-label', `${l.name}: switch ${l.on ? 'off' : 'on'}`);
+      const dot = card.querySelector('i');
+      dot.style.background = dot.style.borderColor = l.on ? light(l) : '';
+      dot.style.opacity = l.on ? 0.45 + 0.55 * l.level : '';
+    });
+    if ($('scenes').childElementCount !== now.scenes.length) $('scenes').replaceChildren(...now.scenes.map((s) => {
+      const b = make('button', '', s);
+      b.onclick = () => send({ do: 'scene', name: s });
+      return b;
+    }));
+  }
+
+  $('all').onclick = () => send({ do: 'choose', name: null });
+  $('press').onclick = () => send({ do: 'press' });
+  $('join').onclick = () => send({ do: 'join', on: !now.joining });
+  const events = new EventSource('/events');
+  events.onmessage = (e) => { now = JSON.parse(e.data); draw(); };
+  events.onerror = () => { $('say').textContent = 'The console program does not answer'; };
+  draw();
+</script>
+</html>
