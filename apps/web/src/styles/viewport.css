@@ -338,6 +338,17 @@
 }
 
 /* A photo or drawing over the view. */
+.last-picture {
+  position: absolute;
+  inset: 0 0 var(--status-h) 0;
+  z-index: 1;
+  width: 100%;
+  height: calc(100% - var(--status-h));
+  object-fit: contain;
+  background: inherit;
+  pointer-events: none;
+}
+
 .picture-overlay {
   position: absolute;
   inset: 0;

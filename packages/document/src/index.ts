@@ -30,7 +30,7 @@ export { seatsOn } from './regen/seats';
 export { toLocal } from './regen/copied-edges';
 export { renameParameter, deleteParameter, unusedParameters, parameterUsage, dependencyListing, parameterNameIssue, parameterCycle, chainText, rangeIssue, type ParameterUsage, type DependencyEdge } from './params/parameters';
 
-export { Regenerator, type RegenOptions, type RegeneratorDeps, type RegenResult, type RegenRun, type RegenStats, type FeatureState, type BodyState, type RefIssue, type SketchOutput, sketchSolveRequest } from './regen';
+export { Regenerator, type RegenOptions, type RegeneratorDeps, type RegenResult, type RegenRun, type RegenStats, type FeatureState, type BodyState, type RefIssue, type SketchOutput, parameterValues, sketchSolveRequest } from './regen';
 export { applyConfiguration } from './regen/configuration';
 export { plainReason, GENERAL_KERNEL_WORDS } from './regen/kernel-words';
 export { helixPoints, helixStartDirection, type HelixCurve, type HelixSpec } from './regen/kinds/helix';

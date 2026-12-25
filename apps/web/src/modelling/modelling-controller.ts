@@ -41,6 +41,8 @@
 //   dispose()                      removes the bodies, releases the tokens and stops the worker
 
 import {
+  applyConfiguration,
+  parameterValues,
   addConfiguration,
   addFeature,
   addImportFeature,
@@ -330,6 +332,11 @@ export function createModellingController(options: ModellingOptions): ModellingC
     }
   };
 
+  const sizesOf = (doc: ModelDocument): Pick<ModellingState, 'paramValues' | 'paramIssues'> => {
+    const { byId, issues } = parameterValues(applyConfiguration(doc));
+    return { paramValues: byId, paramIssues: Object.fromEntries([...issues].map(([id, d]) => [id, d.message])) };
+  };
+
   /** Shows the bodies of a committed run. The viewport shows the last fully valid run; the current one may be failing. */
   const applyRun = (run: RegenRun) => {
     const features: Record<Id, FeatureState> = {};
@@ -359,7 +366,9 @@ export function createModellingController(options: ModellingOptions): ModellingC
   const unsubscribe = store.subscribe((event: StoreEvent) => {
     if (disposed) return;
     if (event.type === 'document') {
-      patch({ document: store.document, revision: store.revision, canUndo: store.canUndo, canRedo: store.canRedo });
+      // The sizes are known at once. Without them, every formula in the table would look broken until the part is built.
+      const sizes = store.document.parameters === ctl.getState().document.parameters ? {} : sizesOf(store.document);
+      patch({ document: store.document, revision: store.revision, canUndo: store.canUndo, canRedo: store.canRedo, ...sizes });
       return;
     }
     if (event.type === 'preview') {

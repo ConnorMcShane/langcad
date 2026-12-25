@@ -497,6 +497,17 @@ export class SceneViewport {
     this.contentRadius = Math.max(radius, 1);
   }
 
+  /** Whether every body is within the view as it is now. */
+  showsAll(): boolean {
+    return [...this.bodies.values()].every(({ visual }) => {
+      const b = new Box3().setFromObject(visual.root);
+      return b.isEmpty() || [b.min.x, b.max.x].every((x) => [b.min.y, b.max.y].every((y) => [b.min.z, b.max.z].every((z) => {
+        const at = this.projectToCanvas([x, y, z]);
+        return at.x >= 0 && at.x <= this.width && at.y >= 0 && at.y <= this.height;
+      })));
+    });
+  }
+
   runCommand(command: ViewportCommand): void {
     if (this.disposed) return;
     if (command.type === 'focus') {
@@ -653,6 +664,14 @@ export class SceneViewport {
 
   bodyIds(): string[] {
     return [...this.bodies.keys()];
+  }
+
+  /** The view as it is now, on a clear ground. */
+  takePicture(done: (image: Blob) => void): void {
+    // The browser may empty the canvas after a frame, so it is read in the same task as it is drawn.
+    this.applyCamera();
+    this.renderer.render(this.scene, this.camera);
+    this.renderer.domElement.toBlob((b) => b && done(b), 'image/webp', 0.85);
   }
 
   /** GPU and scene counts. Renders once first, so newly allocated and freed objects are counted. */

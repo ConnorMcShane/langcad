@@ -20,7 +20,7 @@ import {
 } from '@cad/language';
 import type { SolverConstraint, SolverConstraintKind, SolveRequest } from '../contracts/solver';
 import { canonicalJson } from '../core/canonical';
-import { evaluateParameters } from './parameter-values';
+import { evaluateParameters, type ParameterValues } from './parameter-values';
 import { type CopiedEdge, pinCopiedEdges } from './copied-edges';
 import { FeatureFailure, scalar, whole } from './step-context';
 
@@ -300,16 +300,19 @@ function placeFixedPoints(name: string, entities: SketchFeature['entities'], con
   return places.size === 0 ? entities : entities.map((e) => (e.kind === 'point' && places.has(e.id) ? { ...e, ...places.get(e.id)! } : e));
 }
 
+/** The values of the parameters by themselves, without building anything. */
+export function parameterValues(doc: ModelDocument): ParameterValues {
+  const graph = buildGraph(doc);
+  const cycles = findCycles(graph);
+  const cycleOf = new Map<string, string[]>();
+  for (const c of cycles) for (const n of c) cycleOf.set(n, c);
+  return evaluateParameters(doc, graph, new Set(cycles.flat()), cycleOf);
+}
+
 /** The request a drag of a sketch solves, built as the regenerator builds it, with the sizes of the document's parameters. */
 export function sketchSolveRequest(
   doc: ModelDocument,
   sketch: { name: string; entities: SketchFeature['entities']; constraints: SketchFeature['constraints']; extraEntities?: SketchFeature['extraEntities'] },
 ): SolveRequest {
-  const graph = buildGraph(doc);
-  const cycles = findCycles(graph);
-  const cyclic = new Set(cycles.flat());
-  const cycleOf = new Map<string, string[]>();
-  for (const c of cycles) for (const n of c) cycleOf.set(n, c);
-  const pv = evaluateParameters(doc, graph, cyclic, cycleOf);
-  return solveRequestOf(sketch.name, sketch.entities, sketch.constraints, pv.env, sketch.extraEntities ?? []).request;
+  return solveRequestOf(sketch.name, sketch.entities, sketch.constraints, parameterValues(doc).env, sketch.extraEntities ?? []).request;
 }

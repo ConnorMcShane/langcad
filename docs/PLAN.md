@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 18:07
+Updated: 2026-12-25 18:23
 
 ## Decisions
 
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 18:23 | Opening a large design: its last picture stands in the view until the part is built, sizes with a formula no longer show errors meanwhile, and a design larger than the view is brought into it |
 | 2026-12-25 18:07 | Large designs open a little faster: faces and edges that a step leaves alone are not measured again. Compared on 60 and more designs: no difference |
 | 2026-12-25 17:39 | The Releases table brought up to date: R8 and R10 to R14 are live, and R9 (speed, large models, full tests, licences) has begun |
 | 2026-12-25 17:32 | Narrow windows: the page no longer scrolls sideways, one side panel is open at a time, and all buttons of the Program bar stay in view |

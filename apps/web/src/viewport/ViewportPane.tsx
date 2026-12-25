@@ -10,6 +10,8 @@ import { partIsRebuilding } from '../modelling/part-rebuilding';
 import { sketchMode } from '../sketch-mode';
 import { SketchBox } from '../sketch-mode/SketchBox';
 import { MotionBar } from '../motion/MotionBar';
+import { keepPicture, watchLongBuilds } from './last-picture';
+import { useLastPicture } from './use-last-picture';
 import { PictureOverlay } from './PictureOverlay';
 import { DrawingDialog } from '../drawing/DrawingDialog';
 import { SavePartPanel } from '../library/SavePartPanel';
@@ -122,7 +124,18 @@ export function ViewportPane() {
   // Rebuilding until the run's bodies are on screen: the view tessellates them after the run has reported.
   const rebuilding = useStore(modelling.store, (s) => partIsRebuilding(s, hasBodies));
   const partMode = useWorkspace((s) => s.mode.kind === 'part');
+  const lastPicture = useLastPicture(!hasBodies && partMode && rebuilding);
   const looks = useStore(modelling.store, (s) => s.looks);
+  // A design that opens larger than the view is brought into it once. A part being drawn is left as the user looks at it.
+  const building = useStore(modelling.store, (s) => s.busy);
+  const wasEmpty = useRef(true);
+  useEffect(() => {
+    if (!hasBodies) wasEmpty.current = true;
+    else if (viewport && !building && !rebuilding && wasEmpty.current) {
+      wasEmpty.current = false;
+      if (partMode && !featureDialog && !viewport.showsAll()) viewport.runCommand({ type: 'fit' });
+    }
+  }, [viewport, hasBodies, building, rebuilding, partMode, featureDialog]);
   useEffect(() => viewport?.setPartColours(new Map([...looks].flatMap(([id, l]) => (l.color ? [[id, l.color] as const] : [])))), [viewport, looks]);
 
   useEffect(() => {
@@ -166,6 +179,11 @@ export function ViewportPane() {
       return true;
     });
     const unsubscribeGrid = vp.onGridSpacing(setGridSpacing);
+    const stopPictures = watchLongBuilds(modelling.store, () => {
+      if (workspaceStore.getState().mode.kind !== 'part') return;
+      const program = modelling.programSource();
+      vp.takePicture((image) => void keepPicture(program, image));
+    });
     setViewport(vp);
     const removeDebugHook = import.meta.env.DEV ? installDebugHook(vp) : () => undefined;
     return () => {
@@ -173,6 +191,7 @@ export function ViewportPane() {
       canvas?.removeEventListener('dblclick', onPlaneDouble);
       vp.setPlaneClickHandler(null);
       unsubscribeGrid();
+      stopPictures();
       sketchMode.detach(vp);
       detachRegions();
       detachPlanes();
@@ -301,6 +320,7 @@ export function ViewportPane() {
       ) : null}
 
       <PictureOverlay />
+      {lastPicture ? <img className="last-picture" src={lastPicture} alt="How this design looked last" draggable={false} data-testid="last-picture" /> : null}
 
       <ViewCube viewport={viewport} />
 
@@ -310,7 +330,7 @@ export function ViewportPane() {
         {hasBodies || !partMode ? null : rebuilding ? (
           <div className="viewport-empty" aria-live="polite" data-testid="viewport-rebuilding">
             <p className="viewport-empty-title">Rebuilding the part</p>
-            <p className="muted">The saved features are being built again. The model appears when they are done.</p>
+            <p className="muted">{lastPicture ? 'This is its last picture. You can work on it when it is built.' : 'The saved features are being built again. The model appears when they are done.'}</p>
           </div>
         ) : (
           <div className="viewport-empty" aria-live="polite" data-testid="viewport-empty">
