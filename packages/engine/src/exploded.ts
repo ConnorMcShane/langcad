@@ -27,6 +27,8 @@ export interface PartHint {
   readonly tool?: string;
   /** Where each one of them sits. */
   readonly places?: readonly V3[];
+  /** A cable: it bends, so it goes in last, is in no other part's way and needs no straight way in. */
+  readonly bends?: true;
 }
 
 export interface Box {
@@ -51,6 +53,8 @@ export interface FitStep {
   readonly over?: string;
   /** Nothing lets it slide out, along X, Y, Z or square to a flat face of its own, nor after a short move first, while the parts before it are there. */
   readonly stuck?: true;
+  /** A cable, laid in when the rest is there. */
+  readonly bends?: true;
   /** For a part that is stuck: what it runs into first, each way, and where. */
   readonly inWay?: readonly InWay[];
 }
@@ -228,6 +232,18 @@ const volumeOf = (s: Solid): number => s.size[0] * s.size[1] * s.size[2];
 
 /** The parts in the order of putting them together, with their places in the exploded view. */
 export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<string, PartHint> = new Map()): FitStep[] {
+  const bends = [...solids].filter(([id]) => hints.get(id)?.bends);
+  if (bends.length === 0) return takeApartStiff(solids, hints);
+  const stiff = new Map([...solids].filter(([id]) => !hints.get(id)?.bends));
+  const steps = takeApartStiff(stiff, hints);
+  // The cables hang over the highest part of the exploded view, as they lie to each other.
+  const top = Math.max(...steps.map((s) => stiff.get(s.body)!.max[2]! + s.offset[2]), ...(steps.length === 0 ? [0] : []));
+  const low = Math.min(...bends.map(([, s]) => s.min[2]!));
+  const up = steps.length === 0 ? 0 : Math.max(0, top - low) + 10;
+  return [...steps, ...bends.map(([body]): FitStep => ({ body, out: 'Z', offset: [0, 0, up], bends: true }))];
+}
+
+function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<string, PartHint>): FitStep[] {
   const ids = [...solids.keys()];
   if (ids.length < 2) return ids.map((body) => ({ body, offset: [0, 0, 0] }));
   // The three axes, and after them each slanted line that some part may leave along.

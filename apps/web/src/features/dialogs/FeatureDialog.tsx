@@ -56,7 +56,9 @@ import { buildThread, diameterOfSubject, previewOf, type ThreadDraft } from '../
 import { ThreadFields } from './ThreadFields';
 import { StandardPartFields } from './StandardPartFields';
 import { buildMotor, buildStandardPart, fillsHoles, insertName, openingsFor, seatOfPick, sitsOnFace, wallOfPick, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
+import { CableFields } from './CableFields';
 import { PlaceFields } from './PlaceFields';
+import { buildCable, type CableDraft } from '../../modelling/cable-forms';
 import { buildPlace, facesOfPlace, fitOf, pairsOf, type PlaceDraft } from '../../modelling/place-forms';
 import { MoveFields, RotateFields, ScaleFields } from './TransformFields';
 import { ThickenFields, TiltFields } from './ThickenFields';
@@ -196,7 +198,7 @@ function threadDiameter(draft: ThreadDraft, picks: readonly TopoPick[], ctx: Bui
 /** The dialog that edits a stored feature: a pattern or a mirror is told apart by its spec. */
 function dialogKindOf(f: Feature): DialogKind {
   if (f.kind === 'pattern') return f.spec.type === 'mirror' ? 'mirror' : 'pattern';
-  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' || f.kind === 'helix' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'split' || f.kind === 'thread' || f.kind === 'move' || f.kind === 'rotate' || f.kind === 'scale' || f.kind === 'thicken' || f.kind === 'draft' || f.kind === 'rib' || f.kind === 'surface' || f.kind === 'standardPart' || f.kind === 'place') return f.kind;
+  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' || f.kind === 'helix' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'split' || f.kind === 'thread' || f.kind === 'move' || f.kind === 'rotate' || f.kind === 'scale' || f.kind === 'thicken' || f.kind === 'draft' || f.kind === 'rib' || f.kind === 'surface' || f.kind === 'standardPart' || f.kind === 'place' || f.kind === 'cable') return f.kind;
   return 'extrude';
 }
 
@@ -390,6 +392,11 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   useEffect(() => {
     if (pairs > 0) setResultView(true);
   }, [pairs]);
+  // So is a cable, once both of its ends are clicked.
+  const cableRuns = draft.kind === 'cable' && picks.length > 1;
+  useEffect(() => {
+    if (cableRuns) setResultView(true);
+  }, [cableRuns]);
   const result = buildDraft(draft, picks, ctx, repeatIn);
   const errors: FieldErrors = result.ok ? {} : result.errors;
 
@@ -426,7 +433,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   // A dialog that picks (hole, pattern, mirror) moves the view clear of its box when the part would be under it.
   // The view keeps its direction and distance. Once, when the dialog opens: the box is measured after it is drawn.
   useEffect(() => {
-    if (session.kind !== 'hole' && session.kind !== 'pattern' && session.kind !== 'mirror' && session.kind !== 'standardPart' && session.kind !== 'place') return;
+    if (session.kind !== 'hole' && session.kind !== 'pattern' && session.kind !== 'mirror' && session.kind !== 'standardPart' && session.kind !== 'place' && session.kind !== 'cable') return;
     const frame = requestAnimationFrame(() => {
       clearViewOfDialog();
     });
@@ -854,6 +861,12 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         {draft.kind === 'standardPart' ? (
           <StandardPartFields draft={draft} update={update as (p: Partial<StandardPartDraft>) => void} errors={attempted ? errors : {}} doc={docBefore} env={env} seats={sitsOnFace(draft.part) ? [] : seatsOf(picks, ctx)} wall={sitsOnFace(draft.part) ? wallUnder(picks, ctx) : undefined} editing={session.editing} />
         ) : null}
+        {draft.kind === 'cable' ? (
+          <>
+            <CableFields draft={draft} update={update as (p: Partial<CableDraft>) => void} errors={errors} attempted={attempted} env={env} picked={picks.length} />
+            {picks.length > 0 ? <PickList title="Faces" kind="face" picks={picks} doc={docBefore} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} /> : null}
+          </>
+        ) : null}
         {draft.kind === 'place' && fit ? (
           <>
             <PlaceFields
@@ -1090,6 +1103,8 @@ function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext, repea
       return buildRib(draft, ctx);
     case 'surface':
       return buildSurface(draft, ctx);
+    case 'cable':
+      return buildCable(draft, picks, ctx);
     case 'place':
       return buildPlace(draft, picks, ctx);
     case 'standardPart':

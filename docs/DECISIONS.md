@@ -624,3 +624,15 @@ The window reads the program that it would write before it is kept, so a belt th
 **Why.** In 254 programs of the benchmark, 44 had a fillet, 21 a chamfer and 2 a loft. The guide taught outlines with a thickness and said nothing about looks, and one edge without room made a whole rounding fail, so models left rounding out.
 
 **Limits.** Whether a part looks good is not measured. Free-form surfaces are still out of reach.
+
+## ADR-042: a cable is a step of its own
+
+**Date:** 2026-12-25. **Status:** accepted (asked by the user).
+
+**Decision.** `cable(from, to, via, diameter, bend)` is a new kind of step. It runs straight from place to place, with an arc of radius `bend` at each place between, so its length follows exactly from its numbers. Without `bend` that is three times the diameter. A bend without room is an error that names the two places and the length that is missing. The Cable window finds a way between two clicked faces and writes the places as numbers.
+
+A cable is bought, not made: it is in the parts list with its length, and the print checks leave it out. It bends, so it goes in last, needs no straight way in and is in no other part's way. One that runs through a part as drawn is reported. What a joint does to a cable is not looked at.
+
+**Why not a sweep.** A sweep needs a sketch for its path, and that is flat. A cable goes from any place to any other.
+
+**Limits.** The places are numbers or formulas and do not follow a part that is moved by hand. The way does not avoid parts by itself. Nothing is known of pins, current or thickness of the copper.

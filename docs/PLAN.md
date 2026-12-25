@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 10:27
+Updated: 2026-12-25 10:51
 
 ## Decisions
 
@@ -40,8 +40,8 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Look and weight | Weight | live | From the material and the volume, in Properties and in the parts list. Printed parts are counted as solid |
 | Drawings | Drawing to editable part | live | Attach a picture of a drawing with sizes to a message, and get the part. Tried on three sheets made by the app: Opus made all three exactly on its first build, and Haiku came to 99.4% or more of the shape. A PDF works too: a short one attaches at once, and from a long one you choose the pages |
 | Drawings | Add your own sizes and notes to a drawing | live | A few clicks on the sheet. Drag them to move them. Saved with the model, and a size that no longer fits the part turns red |
-| Printed look | Parts that look printed, not cut from sheet | building | Asked by the user, with a robot arm as the example. The assistant learns curved shells, tapered arms, blended joints and rounded edges that suit printing; the app gets what it lacks for that; the build says when a design is only bare flat plates |
-| Wiring | Cables from part to part | planned | Asked by the user. Cables you can see, with their length in the parts list |
+| Printed look | Parts that look printed, not cut from sheet | live | Asked by the user, with a robot arm as the example. The assistant learns curved shells, tapered arms, blended joints and rounded edges that suit printing; the app gets what it lacks for that; the build says when a design is only bare flat plates |
+| Wiring | Cables from part to part | live | Asked by the user. Cables you can see, with their length in the parts list |
 | Wiring | Room for cables | planned | Channels, clips and holes, and a warning for a cable that bends too sharply or runs through a part |
 | Wiring | A wiring list in the assembly guide | planned | Which pin goes to which pin |
 | Release check | Every part checked for being closed and valid | live | No surprises in the slicer |
@@ -80,6 +80,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 10:51 | Cables (asked by the user): a Cable button runs one between two faces you click, and the assistant can draw them too (`cable`, language 1.22, ADR-042). The length is in the parts list, cables go in last in the guide, and one that runs through a part gets a warning |
 | 2026-12-25 10:27 | Parts that look printed (asked by the user): `hull` draws a smooth outline round circles, with a waist for arms; a fillet of many edges rounds what it can and names what stayed sharp; the assistant learns the style from a robot arm; the build names parts that are bare flat plates (language 1.21, ADR-041). First try by Opus: a robot arm with four motors, every check passed |
 | 2026-12-25 09:54 | Attach a PDF to a message (D11, agreed by the user): the app turns its pages into pictures on this computer, and from a long PDF you choose the pages by their small pictures (ADR-040) |
 | 2026-12-25 09:48 | Test prints taken off the plan, as you asked: you do them when you are back home |

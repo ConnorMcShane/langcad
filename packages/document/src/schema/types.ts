@@ -663,6 +663,17 @@ export interface PlaceFeature extends FeatureBase {
 }
 
 /**
+ * A cable or a wire (ADR-042): round, from the first place of `route` to the last through those between, with a bend of radius `bend`
+ * (of its middle line) at each. Without `bend` it is three times the diameter.
+ */
+export interface CableFeature extends FeatureBase {
+  readonly kind: 'cable';
+  readonly route: readonly (readonly [ScalarInput, ScalarInput, ScalarInput])[];
+  readonly diameter: ScalarInput;
+  readonly bend?: ScalarInput;
+}
+
+/**
  * A feature whose kind this build does not know. It is kept verbatim, so a file saved by a
  * newer build is not corrupted by an older one. It is reported as unsupported, never evaluated.
  */
@@ -699,6 +710,7 @@ export type Feature =
   | SurfaceFeature
   | StandardPartFeature
   | PlaceFeature
+  | CableFeature
   | UnknownFeature;
 
 export type FeatureKind = Feature['kind'];

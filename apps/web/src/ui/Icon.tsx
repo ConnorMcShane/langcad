@@ -24,6 +24,7 @@ export type IconName =
   | 'standardPart'
   | 'save-part'
   | 'place'
+  | 'cable'
   | 'joint'
   | 'gears'
   | 'delete-part'
@@ -185,6 +186,13 @@ const PATHS: Record<IconName, ReactElement> = {
       <path d="M2 3.2h5v3H2zM3.4 6.2h2.2v8H3.4z" style={ACCENT} />
       <path d="M11.4 8.2l2.8 1.6v3.2l-2.8 1.6-2.8-1.6V9.8z" />
       <circle cx="11.4" cy="11.4" r="1.2" />
+    </>
+  ),
+  // A cable: a wire that swings from one socket to another.
+  cable: (
+    <>
+      <path d="M1.5 2h3.6v4H1.5zM10.9 10h3.6v4h-3.6z" />
+      <path d="M5.1 4h2.2c3.6 0-2 8 1.6 8h2" style={ACCENT} />
     </>
   ),
   // Save to library: a part that goes onto a shelf.

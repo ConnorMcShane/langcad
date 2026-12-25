@@ -1,6 +1,6 @@
 // What an assembly is made of: the parts to make and the parts to buy, and what is known of each before its shape is looked at.
 
-import { beltsOf, evaluateSource, gramsOf, isoMetricHole, METRIC_SETS, MOTORS, seatsOn, shopName, THREADED_INSERTS, writesBody, type ModelDocument, type RegenResult } from '@cad/document';
+import { beltsOf, cableRoute, EASY_BEND, evaluateSource, gramsOf, isoMetricHole, METRIC_SETS, MOTORS, seatsOn, shopName, THREADED_INSERTS, writesBody, type CableFeature, type ModelDocument, type RegenResult } from '@cad/document';
 import { dirOf, nearestWay, type PartHint } from './exploded';
 import { FASTENERS, type SeenAs } from './looks';
 import type { Mechanism } from './moving';
@@ -68,6 +68,7 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
   const holds = m.joints.flatMap((j) => ('on' in j && j.on !== undefined && !moves.has(j.on) ? [[j.on, { still: true }] as const] : []));
   const pairs = m.joints.flatMap((j) => (j.kind === 'gears' ? [[j.gear ?? j.body, j.by], [j.by, j.gear ?? j.body]] as const : []));
   const out = new Map<string, PartHint>([...holds, ...doc.features.flatMap((f): (readonly [string, PartHint])[] => {
+    if (f.kind === 'cable') return [[f.id, { bends: true }] as const];
     if (f.kind !== 'standardPart') return [];
     // A motor goes in where there is a way in. A part on its shaft may have a flat, and the shaft is drawn round.
     if (f.part === 'motor') return [[f.id, { bite: MOTORS[f.size]?.shaft.flat ?? 0 }] as const];
@@ -108,6 +109,16 @@ function sameParts(doc: ModelDocument): (body: string) => string {
   };
 }
 
+/** How long a cable is, in mm, as it was built. */
+export function cableLength(f: CableFeature, value: (expr: string) => number | undefined): number | undefined {
+  const places = f.route.map((p) => p.map((x) => value(x.expr)));
+  const across = value(f.diameter.expr);
+  const bend = f.bend ? value(f.bend.expr) : across === undefined ? undefined : across * EASY_BEND;
+  if (bend === undefined || places.flat().some((x) => x === undefined)) return undefined;
+  const route = cableRoute(places as unknown as V3[], bend);
+  return 'kind' in route ? undefined : route.length;
+}
+
 /** What the assembly is made of. The same bought part on two lines of the program is one line here. */
 export function partsList(doc: ModelDocument, bodies: readonly { readonly id: string; readonly name: string; readonly visible: boolean }[], params: RegenResult['paramValues']): PartLine[] {
   const value = valueIn(doc, params);
@@ -125,6 +136,12 @@ export function partsList(doc: ModelDocument, bodies: readonly { readonly id: st
       continue;
     }
     const f = doc.features.find((x) => x.id === b.id);
+    if (f?.kind === 'cable') {
+      const [across, long] = [value(f.diameter.expr), cableLength(f, value)];
+      const name = `Cable${across === undefined ? '' : `, ${Number(across.toFixed(2))} mm thick`}${long === undefined ? '' : `, ${Math.ceil(long - 1e-6)} mm long`}: ${b.name}`;
+      if (b.visible) buy.set(b.id, { id: b.id, count: 1, name, get: 'buy', bodies: [{ id: b.id, count: 1 }] });
+      continue;
+    }
     if (f?.kind !== 'standardPart') {
       if (!b.visible) continue;
       const first = same(b.id);

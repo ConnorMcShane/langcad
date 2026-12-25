@@ -712,10 +712,20 @@ function withoutKnobs(m: MotionReport, bodies: readonly BodyFacts3D[], controls:
   return { ...m, travels: m.travels.map((t) => ({ ...t, hits: t.hits.filter((h) => !(h.a === t.drive.body && sits(h.a, h.b)) && !(h.b === t.drive.body && sits(h.b, h.a))) })) };
 }
 
+/** A cable is drawn as it lies before anything moves. A real one gives way, so what a joint does to it is not looked at. */
+function withoutCables(m: MotionReport, cables: ReadonlySet<string>): MotionReport {
+  return cables.size === 0 ? m : { ...m, travels: m.travels.map((t) => ({ ...t, hits: t.hits.filter((h) => !cables.has(h.a) && !cables.has(h.b)) })) };
+}
+
+function cableHint(compiled: Compiled, o: { readonly a: string; readonly b: string }): string | undefined {
+  const f = compiled.document.features.find((x) => x.kind === 'cable' && (x.id === o.a || x.id === o.b));
+  return f && `A cable ends at the face of a socket and goes round parts: move its via places, or cut a hole or a channel wider than '${f.id}' where it goes through.`;
+}
+
 function collisions(compiled: Compiled, m: MotionReport): Diag[] {
   const span = (id: string): Diag['span'] => (compiled.steps.get(id) ?? compiled.names.find((s) => s.name?.name === id))?.span ?? { start: 0, end: 0 };
   return [
-    ...m.overlaps.map((o): Diag => ({ severity: 'warning', code: 'PARTS_OVERLAP', message: `'${o.a}' and '${o.b}' are in each other, near ${place(o.at)}`, span: span(o.b), hint: screwHint(compiled, o) ?? teethHint(compiled, o) ?? 'Two parts cannot fill one place. Cut room for one in the other, with 0.2 mm or more of play for printing, or move one of them.' })),
+    ...m.overlaps.map((o): Diag => ({ severity: 'warning', code: 'PARTS_OVERLAP', message: `'${o.a}' and '${o.b}' are in each other, near ${place(o.at)}`, span: span(o.b), hint: cableHint(compiled, o) ?? screwHint(compiled, o) ?? teethHint(compiled, o) ?? 'Two parts cannot fill one place. Cut room for one in the other, with 0.2 mm or more of play for printing, or move one of them.' })),
     ...m.apart.map((x): Diag => ({ severity: 'warning', code: 'ATTACHED_APART', message: `'${x.a}' is attached to '${x.b}', and the two do not touch anywhere`, span: span(x.id), hint: 'Nothing would hold it there. Let them meet: make one longer, add a pin or a hub between them, or make them one part with join:.' })),
     ...m.travels.flatMap((t) => t.hits.map((h): Diag => ({ severity: 'warning', code: 'PARTS_COLLIDE', message: `with '${t.drive.id}' at ${setting(t.drive, h.value)}, '${h.a}' runs into '${h.b}', near ${place(h.at)}`, span: span(t.drive.id), hint: 'If it goes the wrong way, change the signs: from: -110 deg, to: 0 deg in place of to: 110 deg. Otherwise give it more room there, move the axis, or make the range smaller.' }))),
   ];
@@ -762,7 +772,8 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const ok = compiled.ok && built && !diagnostics.some((d) => d.severity === 'error');
   const missed = ok ? unmet(compiled, bodies) : [];
   const bought = new Map(doc.features.flatMap((f) => (f.kind === 'standardPart' ? [[f.id, f] as const] : [])));
-  const made = bodies.filter((b) => !bought.has(b.id));
+  const cables = new Set(doc.features.flatMap((f) => (f.kind === 'cable' ? [f.id] : [])));
+  const made = bodies.filter((b) => !bought.has(b.id) && !cables.has(b.id));
   const hints = partHints(doc, mechanism, result?.paramValues, result?.sketches);
   const all = new Map(ok ? bodies.flatMap((b) => {
     const s = b.visible && meshes.has(b.id) ? Solid.of([meshes.get(b.id)!]) : null;
@@ -772,7 +783,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const solids: ReadonlyMap<string, Solid> = bodies.length > 1 ? all : new Map();
   const meant = meantOverlaps(solids, hints);
   const controls = new Set([...bought].flatMap(([id, f]) => (f.part === 'part' && PART_LIBRARY[f.size]?.group === 'Controls' ? [id] : [])));
-  const motion = ok && bodies.length > 1 ? withoutKnobs(checkMotion(mechanism, meshes, meant.bite), bodies, controls) : undefined;
+  const motion = ok && bodies.length > 1 ? withoutCables(withoutKnobs(checkMotion(mechanism, meshes, meant.bite), bodies, controls), cables) : undefined;
   const fit = ok && bodies.length > 1 ? takeApart(solids, hints) : [];
   if (ok && result) missed.push(...textOff(doc, compiled, result, all));
   if (ok) missed.push(...lostJoints(mechanism), ...insertHoles(compiled, made, meshes, hints), ...(made.length > 0 && bodies.every((b) => b.visible) ? holdNothing(compiled, solids, hints) : []));
@@ -839,7 +850,7 @@ export function formatReport(source: string, r: BuildReport): string {
   if (r.weight) out.push('', `WEIGHT: ${weightText(r.weight.grams)}, with printed parts as if solid${r.weight.without > 0 ? `. ${r.weight.without} of the bodies ${r.weight.without === 1 ? 'is' : 'are'} not counted: no material is given, or it is a library part` : ''}.`);
   if (r.fit.length > 1) {
     out.push('', 'PUTTING IT TOGETHER (in this order)');
-    r.fit.forEach((s, i) => out.push(`${i + 1}. ${s.body}${i === 0 ? '' : s.stuck ? `: CHECK: it cannot slide into its place, see NO_WAY_IN` : `: goes in towards ${s.dir ? towards(s.dir.map((x) => -x)) : s.out!.startsWith('-') ? s.out!.slice(1) : `-${s.out}`}${s.last ? `, then ${n(Math.hypot(...s.last), 1)} mm towards ${towards(s.last)} into its place` : ''}, at ${s.on}`}`));
+    r.fit.forEach((s, i) => out.push(`${i + 1}. ${s.body}${i === 0 ? '' : s.bends ? ': laid in from place to place' : s.stuck ? `: CHECK: it cannot slide into its place, see NO_WAY_IN` : `: goes in towards ${s.dir ? towards(s.dir.map((x) => -x)) : s.out!.startsWith('-') ? s.out!.slice(1) : `-${s.out}`}${s.last ? `, then ${n(Math.hypot(...s.last), 1)} mm towards ${towards(s.last)} into its place` : ''}, at ${s.on}`}`));
   }
   if (r.shafts.length > 0) out.push('', 'ON THE MOTOR', ...r.shafts.map(shaftLine));
   if (r.below) out.push('', 'STANDING', belowWheelsLine(r.below));

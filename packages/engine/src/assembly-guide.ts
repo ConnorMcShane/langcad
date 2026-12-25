@@ -308,7 +308,7 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
   const steps = guideSteps(fits, hints);
   for (const [i, step] of steps.entries()) {
     const offsets = new Map(step.fits.map((f): [string, V3] => {
-      if (!f.out) return [f.body, [0, 0, 0]];
+      if (!f.out || f.bends) return [f.body, [0, 0, 0]];
       const dir = f.dir ?? dirOf(f.out);
       // Parts of this step that go the same way stand behind each other.
       const by = clearBy(solids.get(f.body)!, dir, placed.map((id) => solids.get(id)!), gap);
@@ -321,7 +321,7 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
     const fresh = new Set(step.fits.map((_, k) => placed.length + k));
     eye = bestEye(meshes, fresh, eye);
     const paths = step.fits.flatMap((f) => {
-      if (!f.out) return [];
+      if (!f.out || f.bends) return [];
       return placesOf(f).flatMap((p): [V3, V3][] => {
         const far = p.map((x, k) => x + offsets.get(f.body)![k]!) as unknown as V3;
         // First to the free room before its place, and from there into it.
@@ -333,6 +333,7 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
     const from = (f: FitStep): string => `${FROM[f.out!]}${f.dir ? ', at a slant, square to the face it goes on' : ''}`;
     const words = step.fits.map((f) => {
       const host = input.names.get(f.on ?? '') ?? '';
+      if (f.bends) return `Lay in the <strong>${esc(name(f.body))}</strong> as the picture shows, and plug in both ends.`;
       if (!f.out) return `Fit the <strong>${esc(name(f.body))}</strong>. It cannot slide straight into its place.`;
       if (hints.get(f.body)?.melts) return `Press in <strong>${esc(name(f.body))}</strong> with a hot soldering iron, ${from(f)}, until it is flush. Let it cool before a screw goes in.`;
       const then = f.last ? ` Then push it the last ${Math.round(Math.hypot(...f.last))} mm into its place.` : '';

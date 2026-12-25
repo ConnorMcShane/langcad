@@ -339,6 +339,16 @@ export abstract class Steps extends Places {
       case 'rotate':
         if (!b.flag('copy')) this.movesAll('rotate', b.need('body'));
         return { ...base, kind: 'rotate', target: this.body(b.need('body')), axis: this.axis(b.need('about')), angle: this.scalar(b.need('angle'), 'angle'), copy: b.flag('copy') };
+      case 'cable': {
+        const spot = (p: Value, what: string): readonly [ScalarInput, ScalarInput, ScalarInput] => {
+          if (p.t !== 'tuple' || p.items.length !== 3) this.fail('EXPECTED_POINT', `${what} is a place in space, (x, y, z)`, p.span, 'Such as cable(from: (0, 0, 5), to: (60, 20, 5), via: [(30, 0, 12)], diameter: 2 mm).');
+          return p.items.map((x) => this.scalar(x, 'length')) as unknown as readonly [ScalarInput, ScalarInput, ScalarInput];
+        };
+        const via = b.get('via');
+        const bend = b.get('bend');
+        const route = [spot(b.need('from'), 'from'), ...(!via ? [] : (via.t === 'list' ? via.items : [via]).map((p) => spot(p, 'via'))), spot(b.need('to'), 'to')];
+        return { ...base, kind: 'cable', route, diameter: this.scalar(b.need('diameter'), 'length'), ...(bend ? { bend: this.scalar(bend, 'length') } : {}) };
+      }
       case 'place': {
         const target = this.body(b.need('body'));
         const pair = (x: string, y: string, why: string): readonly [Value, Value] | undefined => {

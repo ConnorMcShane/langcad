@@ -54,6 +54,7 @@ export function ScalarField({
   error,
   onChange,
   testId,
+  mayBeEmpty = false,
 }: {
   label: string;
   text: string;
@@ -62,6 +63,8 @@ export function ScalarField({
   error?: string | undefined;
   onChange: (v: string) => void;
   testId: string;
+  /** Nothing is asked of an empty field. */
+  mayBeEmpty?: boolean;
 }) {
   const id = `${testId}-input`;
   const check = checkScalar(text, dim, env);
@@ -73,7 +76,7 @@ export function ScalarField({
         ? `= ${Number(check.value.toFixed(6))}`
         : `= ${formatMm((check.value * 180) / Math.PI)} deg`
     : null;
-  const message = error ?? (check.ok ? undefined : check.message);
+  const message = error ?? (check.ok || (mayBeEmpty && text.trim() === '') ? undefined : check.message);
   return (
     <FieldShell id={id} label={label} error={message}>
       <div className="expr-row">

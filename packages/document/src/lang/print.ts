@@ -370,6 +370,17 @@ class Printer {
           f.copy && 'copy: true',
           ...c,
         ]);
+      case 'cable': {
+        const spots = f.route.map((p) => tuple(...p.map((x) => x.expr)));
+        return call('cable', [
+          `from: ${spots[0]}`,
+          `to: ${spots.at(-1)}`,
+          spots.length > 2 && `via: [${spots.slice(1, -1).join(', ')}]`,
+          `diameter: ${f.diameter.expr}`,
+          f.bend && `bend: ${f.bend.expr}`,
+          ...c,
+        ]);
+      }
       case 'scale':
         return call('scale', [q(f.target), `factor: ${f.factor.expr}`, f.copy && 'copy: true', ...c]);
       case 'referencePlane': {
