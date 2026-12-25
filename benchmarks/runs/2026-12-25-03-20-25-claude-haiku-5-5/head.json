@@ -1,0 +1,339 @@
+{
+ "schema": 1,
+ "id": "2026-12-25-03-20-25-claude-haiku-5-5",
+ "startedAt": "2026-12-25T03:20:25.432Z",
+ "finishedAt": "2026-12-25T04:06:40.900Z",
+ "note": "Release check, language 1.17",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.17",
+  "guide": "1f239d64e8c4",
+  "app": "0.1.0",
+  "commit": "4b8c8e6",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.8563793828286581,
+  "byCategory": {
+   "assembly": {
+    "score": 1,
+    "taken": 4,
+    "total": 4,
+    "passed": 4,
+    "completed": 4
+   },
+   "everyday": {
+    "score": 0.8419301712779973,
+    "taken": 6,
+    "total": 6,
+    "passed": 3,
+    "completed": 6
+   },
+   "machine": {
+    "score": 0.7272079772079773,
+    "taken": 4,
+    "total": 4,
+    "passed": 1,
+    "completed": 4
+   }
+  },
+  "open": {
+   "score": 0.8890737208919027,
+   "taken": 11,
+   "total": 11,
+   "passed": 7,
+   "completed": 11
+  },
+  "heldOut": {
+   "score": 0.7268673355629877,
+   "taken": 3,
+   "total": 3,
+   "passed": 1,
+   "completed": 3
+  },
+  "all": {
+   "score": 0.8543152097499923,
+   "taken": 14,
+   "total": 14,
+   "passed": 8,
+   "completed": 14
+  },
+  "ms": 2724112,
+  "usage": {
+   "input": 4975020,
+   "cached": 3957682,
+   "output": 583824
+  },
+  "failures": {
+   "shape": 5,
+   "falseClaim": 6,
+   "valid": 2,
+   "size": 1,
+   "structure": 3
+  },
+  "errors": {
+   "KERNEL_FAILED": 1,
+   "NOT_A_BODY": 1,
+   "BAD_SIZE": 2,
+   "MISSING_SETTING": 4,
+   "CUT_MISSES_BODY": 4,
+   "NOT_A_GEAR": 1,
+   "UNKNOWN_NAME": 1
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "assembly-1-drawer",
+   "title": "Drawer that slides out of its case",
+   "category": "assembly",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "60bb9982d1ed",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 36301,
+   "builds": 1,
+   "failures": [],
+   "picture": "assembly-1-drawer.png"
+  },
+  {
+   "taskId": "assembly-2-bolted-plates",
+   "title": "Two plates held by four screws",
+   "category": "assembly",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "d873df4d7529",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 25532,
+   "builds": 1,
+   "failures": [],
+   "picture": "assembly-2-bolted-plates.png"
+  },
+  {
+   "taskId": "assembly-3-cart",
+   "title": "Cart with four wheels that turn",
+   "category": "assembly",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "e2d35b40efc5",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 41592,
+   "builds": 1,
+   "failures": [],
+   "picture": "assembly-3-cart.png"
+  },
+  {
+   "taskId": "assembly-h-two-arms",
+   "title": "Two arms on a base, one after the other",
+   "category": "assembly",
+   "level": 3,
+   "heldOut": true,
+   "taskHash": "9776d329620d",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 82169,
+   "builds": 3,
+   "failures": [],
+   "picture": "assembly-h-two-arms.png"
+  },
+  {
+   "taskId": "everyday-1-screw-box",
+   "title": "A box for screws with a lid on a hinge",
+   "category": "everyday",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "82e6e4d289ea",
+   "status": "partial",
+   "score": 0.85,
+   "completed": true,
+   "ms": 148952,
+   "builds": 4,
+   "failures": [
+    "shape",
+    "falseClaim"
+   ],
+   "picture": "everyday-1-screw-box.png"
+  },
+  {
+   "taskId": "everyday-2-toy-car",
+   "title": "A toy car with wheels that turn",
+   "category": "everyday",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "be101140e663",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 35201,
+   "builds": 1,
+   "failures": [],
+   "picture": "everyday-2-toy-car.png"
+  },
+  {
+   "taskId": "everyday-3-gearbox",
+   "title": "A little gearbox with a crank",
+   "category": "everyday",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "bd397e8d7f2b",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 105832,
+   "builds": 3,
+   "failures": [],
+   "picture": "everyday-3-gearbox.png"
+  },
+  {
+   "taskId": "everyday-4-phone-holder",
+   "title": "A phone holder for a bicycle",
+   "category": "everyday",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "131f3062256e",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 159861,
+   "builds": 2,
+   "failures": [],
+   "picture": "everyday-4-phone-holder.png"
+  },
+  {
+   "taskId": "everyday-5-turntable",
+   "title": "A turntable with a motor",
+   "category": "everyday",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "c3e296ab68f2",
+   "status": "partial",
+   "score": 0.6363636363636364,
+   "completed": true,
+   "ms": 94007,
+   "builds": 2,
+   "failures": [
+    "valid",
+    "size",
+    "structure",
+    "falseClaim"
+   ],
+   "picture": "everyday-5-turntable.png"
+  },
+  {
+   "taskId": "everyday-h-pencil-box",
+   "title": "A pencil box with a lid that slides",
+   "category": "everyday",
+   "level": 2,
+   "heldOut": true,
+   "taskHash": "0fcc31ae6d70",
+   "status": "partial",
+   "score": 0.5652173913043478,
+   "completed": true,
+   "ms": 118219,
+   "builds": 1,
+   "failures": [
+    "structure",
+    "shape",
+    "falseClaim"
+   ],
+   "picture": "everyday-h-pencil-box.png"
+  },
+  {
+   "taskId": "machine-1-car",
+   "title": "Remote control car that drives and steers",
+   "category": "machine",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "a878e0e3f541",
+   "status": "partial",
+   "score": 0.37037037037037035,
+   "completed": true,
+   "ms": 613582,
+   "builds": 8,
+   "failures": [
+    "valid",
+    "structure",
+    "shape",
+    "falseClaim"
+   ],
+   "picture": "machine-1-car.png"
+  },
+  {
+   "taskId": "machine-2-drone",
+   "title": "Quadcopter with arms that can be replaced",
+   "category": "machine",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "38effb747ffc",
+   "status": "partial",
+   "score": 0.9230769230769231,
+   "completed": true,
+   "ms": 296943,
+   "builds": 4,
+   "failures": [
+    "shape",
+    "falseClaim"
+   ],
+   "picture": "machine-2-drone.png"
+  },
+  {
+   "taskId": "machine-3-robot-arm",
+   "title": "Robot arm with four motors and a gripper",
+   "category": "machine",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "cf60eed6c54a",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 506581,
+   "builds": 6,
+   "failures": [],
+   "picture": "machine-3-robot-arm.png"
+  },
+  {
+   "taskId": "machine-h-winch",
+   "title": "Motor winch with a worm gear",
+   "category": "machine",
+   "level": 3,
+   "heldOut": true,
+   "taskHash": "b8c100838c1e",
+   "status": "partial",
+   "score": 0.6153846153846154,
+   "completed": true,
+   "ms": 459340,
+   "builds": 9,
+   "failures": [
+    "shape",
+    "falseClaim"
+   ],
+   "picture": "machine-h-winch.png"
+  }
+ ]
+}
