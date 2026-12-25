@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 05:45
+Updated: 2026-12-25 06:11
 
 ## Decisions
 
@@ -77,6 +77,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 06:11 | The build warns when no pin can go through a hinge, because something stands in the line between its two holes. Haiku's screw box had that fault and nothing said so. Its toy car, designed once more from nothing, scored 100% after 22% |
 | 2026-12-25 05:45 | Three things the build now says for itself: a motor that turns nothing is asked about before the assistant may finish, two gears with tooth on tooth hear how to fit them, and a car hears what hangs lower than its wheels. Found by letting Haiku do the turntable (100%) and the toy car (22%) again |
 | 2026-12-25 05:16 | 62 more things to buy: propellers from 3 to 10 inch, bearings with a flange, springs, aluminium profile 30 x 30 and more standoffs. The library now has 455 parts beside its screws, bearings and motors |
 | 2026-12-25 05:05 | The code that reads a program is five files in place of one of 1,756 lines, with nothing changed in what it does |

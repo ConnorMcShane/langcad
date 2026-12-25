@@ -189,6 +189,17 @@ drive = gears(pinion, gear_b)
     expect((await buildProgram(engine, cart(4))).report.below).toBeUndefined();
   });
 
+  it('a hinge whose pin cannot be pushed through says what is in its way', async () => {
+    // Two ears of the base with the tongue of the arm between them. The arm has a cheek that covers the hole of one ear, or not.
+    const program = (cheek: string): string => `model("A")\n${box('base', 0, 0, 0, [60, 30, 4])}ears = sketch(on: YZ) {\n  ear = rect(center: (0, 10), size: (10, 20))\n  bore = circle(center: (0, 14), diameter: 3.3 mm)\n}\near = extrude(ears, distance: 5 mm)\near_r = move(ear, by: (10 mm, 0, 0), copy: true)\near_l = move(ear, by: (-15 mm, 0, 0))\nstand = union(base, ear_r, ear_l)\narm_plane = plane(YZ, offset: -8 mm)\ntongue = sketch(on: arm_plane) { o = circle(center: (0, 14), diameter: 9 mm) }\narm = extrude(tongue, distance: 16 mm)\nbore_s = sketch(on: arm_plane) { o = circle(center: (0, 14), diameter: 3.3 mm) }\narm_bore = extrude(bore_s, distance: 16 mm, cut: arm)\n${cheek}turn = hinge(arm, on: stand, axis: X, at: (0, 0, 14), from: 0 deg, to: 10 deg)\n`;
+    expect(codes(await buildProgram(engine, program('')))).toEqual([]);
+    const cheek = 'cheek_plane = plane(YZ, offset: 8 mm)\ncheek_s = sketch(on: cheek_plane) { o = circle(center: (0, 14), diameter: 9 mm) }\ncheek = extrude(cheek_s, distance: 1.5 mm, join: arm)\n';
+    const b = await buildProgram(engine, program(cheek));
+    expect(codes(b)).toEqual(['PIN_BLOCKED']);
+    expect(program(cheek).slice(b.report.diagnostics[0]!.span.start)).toMatch(/^turn = hinge/);
+    expect(b.report.diagnostics[0]!.message).toMatch(/'turn'.*'arm' stands in the line between them, near x 8/);
+  });
+
   it('two parts in one place are reported, and parts that only touch are not', async () => {
     const program = (z: number): string => `model("A")\n${box('one', 0, 0, 0, [20, 20, 10])}${box('two', 0, 0, z, [20, 20, 10])}`;
     expect(codes(await buildProgram(engine, program(10)))).toEqual([]);

@@ -3,6 +3,7 @@
 // checks. No model decides here whether a part is valid.
 
 import { withoutPlay } from './no-play';
+import { pinWays } from './pin-way';
 import { layParts } from './way-up';
 import { insertHoles } from './inserts';
 import { beltsOf, describePart, isoMetricHole, MOTORS, MATERIALS, PART_LIBRARY, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
@@ -679,7 +680,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const shafts = ok ? onShafts(compiled, bodies) : [];
   const below = ok ? belowWheels(compiled, bodies) : undefined;
   missed.push(...slipping(compiled, shafts), ...(result ? noWayIn(compiled, result, fit, meshes, motion?.overlaps ?? []) : []));
-  if (ok) missed.push(...withoutPlay(compiled, made, solids));
+  if (ok) missed.push(...withoutPlay(compiled, made, solids), ...pinWays(compiled, mechanism, bodies, solids));
   if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, { ...motion, overlaps: motion.overlaps.filter((o) => !meant.melted(o.a, o.b)) }));
   const visible = bodies.filter((b) => b.visible);
   const weights = weigh(doc, looksOf(compiled), visible);
