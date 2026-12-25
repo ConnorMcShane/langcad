@@ -1,0 +1,75 @@
+{
+ "profile": "iq2-cache5-ub2048-new",
+ "at": "2026-12-24T19:45:38.476Z",
+ "settings": {
+  "base": "qwen4-35b",
+  "args": [
+   "--cache-ram",
+   "0",
+   "--no-mmproj-offload",
+   "-ngl",
+   "99",
+   "-cmoe",
+   "-fit",
+   "off",
+   "--moe-cache-mib",
+   "5120",
+   "-ub",
+   "2048"
+  ],
+  "memoryGiB": 8.5,
+  "env": {
+   "LLAMA_MOE_CACHE_DIRECT_IO": "1",
+   "DYLD_INSERT_LIBRARIES": "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"
+  },
+  "binary": "~/models/llama.cpp-b13699/llama-b13699/llama-server"
+ },
+ "loadSeconds": 6,
+ "result": {
+  "design": {
+   "read": 5880,
+   "known": 0,
+   "readPerSecond": 192.1,
+   "written": 256,
+   "writtenPerSecond": 7.1,
+   "seconds": 66.7,
+   "lowestFree": 22,
+   "highestPressure": 1,
+   "swapStartMB": 1433,
+   "swapPeakMB": 1433,
+   "swapoutMB": 0,
+   "readGB": 15.7,
+   "writtenMB": 70,
+   "stopped": null,
+   "text": "model(\"L-shaped wall bracket\")\n\nparam base_len = 80 mm\nparam base_width = 60 mm\nparam base_thk = 6 mm\nparam upright_h = 50 mm\nparam hole_d = 5 mm\nparam hole_edge = 12 mm\n\n# Base plate lying flat on the ground\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (base_len / 2, base_width / 2), size: (base_len, base_width))\n}\nbase = extrude(base_sketch, distance: base_thk)\n\n# Upright leg rising from the back edge of the base\nupright_sketch = sketch(on: XZ) {\n  outline = rect(center: (base_len / 2, base_thk + upright_h / 2), size: (base_len, upright_h))\n}\nupright = extrude(upright_sketch, distance: base_thk, join: base)\n\n# Two holes in the base leg, drilled from the top face\nbase_holes = sketch(on: base.top) {\n  h1 = circle(center: (hole_edge, base_width / 2), diameter: hole"
+  },
+  "change": {
+   "read": 369,
+   "known": 5796,
+   "readPerSecond": 66.6,
+   "written": 10,
+   "writtenPerSecond": 11.7,
+   "seconds": 6.5,
+   "lowestFree": 21,
+   "highestPressure": 1,
+   "swapStartMB": 1433,
+   "swapPeakMB": 1433,
+   "swapoutMB": 0,
+   "readGB": 1.9,
+   "writtenMB": 9,
+   "stopped": null,
+   "text": "param base_len = 100 mm"
+  }
+ },
+ "resources": {
+  "seconds": 78,
+  "lowestFree": 21,
+  "highestPressure": 1,
+  "swapStartMB": 1465,
+  "swapPeakMB": 1465,
+  "swapoutMB": 0,
+  "readGB": 26.1,
+  "writtenMB": 87,
+  "stopped": null
+ }
+}

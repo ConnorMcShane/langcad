@@ -8,6 +8,8 @@ export interface Memory {
   readonly freeGiB: number;
   /** The system is about to run out: it slows to a halt or ends programs. */
   readonly critical: boolean;
+  /** Written to the swap file by the whole computer since it started. */
+  readonly swapoutMB?: number;
 }
 
 /** Below this share the system has nothing left to give back. */
@@ -20,9 +22,19 @@ export function toMemory(output: string, totalBytes: number): Memory | undefined
   return { freeGiB: ((freePercent / 100) * totalBytes) / 1024 ** 3, critical: pressure >= 4 || freePercent < CRITICAL_PERCENT };
 }
 
-export function readMemory(): Promise<Memory | undefined> {
-  if (process.platform !== 'darwin') return Promise.resolve(undefined);
-  return new Promise((done) => {
-    execFile('/usr/sbin/sysctl', ['-n', 'kern.memorystatus_level', 'kern.memorystatus_vm_pressure_level'], { timeout: 2000 }, (err, stdout) => done(err ? undefined : toMemory(stdout, totalmem())));
-  });
+/** Reads the text of vm_stat. */
+export function toSwapoutMB(vmstat: string): number | undefined {
+  const page = /page size of (\d+)/.exec(vmstat)?.[1];
+  const pages = /Swapouts:\s+(\d+)/.exec(vmstat)?.[1];
+  return page === undefined || pages === undefined ? undefined : (Number(page) * Number(pages)) / 1e6;
+}
+
+const read = (file: string, args: readonly string[]): Promise<string | undefined> => new Promise((done) => execFile(file, args, { timeout: 2000 }, (err, stdout) => done(err ? undefined : stdout)));
+
+export async function readMemory(): Promise<Memory | undefined> {
+  if (process.platform !== 'darwin') return undefined;
+  const [sysctl, vmstat] = await Promise.all([read('/usr/sbin/sysctl', ['-n', 'kern.memorystatus_level', 'kern.memorystatus_vm_pressure_level']), read('/usr/bin/vm_stat', [])]);
+  const memory = sysctl === undefined ? undefined : toMemory(sysctl, totalmem());
+  const swapoutMB = vmstat === undefined ? undefined : toSwapoutMB(vmstat);
+  return memory && swapoutMB !== undefined ? { ...memory, swapoutMB } : memory;
 }

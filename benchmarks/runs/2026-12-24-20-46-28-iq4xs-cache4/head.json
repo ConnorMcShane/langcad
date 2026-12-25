@@ -1,0 +1,108 @@
+{
+ "schema": 1,
+ "id": "2026-12-24-20-46-28-iq4xs-cache4",
+ "startedAt": "2026-12-24T20:46:28.794Z",
+ "finishedAt": "2026-12-24T22:56:10.182Z",
+ "note": "4-bit (UD-IQ4_XS) with a fixed expert cache, no thinking",
+ "model": {
+  "key": "iq4xs-cache4",
+  "label": "Qwen4 35B, iq4xs-cache4",
+  "provider": "llama.cpp",
+  "resolved": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+  "where": "local",
+  "images": true
+ },
+ "config": {
+  "service": "llama.cpp on this computer",
+  "model": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+  "context": "16384 tokens",
+  "longest reply": "4096 tokens",
+  "thinking": "off",
+  "temperature": "0, and higher after a repeated mistake",
+  "tools": "the five CAD tools",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "40 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.12",
+  "guide": "8bc6f5cc9770",
+  "app": "0.1.0",
+  "commit": "4907634",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 1,
+  "byCategory": {
+   "text": {
+    "score": 1,
+    "taken": 2,
+    "total": 2,
+    "passed": 2,
+    "completed": 2
+   }
+  },
+  "open": {
+   "score": 1,
+   "taken": 2,
+   "total": 2,
+   "passed": 2,
+   "completed": 2
+  },
+  "heldOut": null,
+  "all": {
+   "score": 1,
+   "taken": 2,
+   "total": 2,
+   "passed": 2,
+   "completed": 2
+  },
+  "ms": 2252288,
+  "usage": {
+   "input": 53939,
+   "cached": 0,
+   "output": 4659
+  },
+  "failures": {},
+  "errors": {
+   "SHAPE_NOT_CURVE": 1,
+   "KERNEL_FAILED": 1,
+   "NOT_POSITIVE": 2
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "text-1-wall-bracket",
+   "title": "L-shaped wall bracket",
+   "category": "text",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "1563420dff18",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 868248,
+   "builds": 6,
+   "failures": [],
+   "picture": "text-1-wall-bracket.png"
+  },
+  {
+   "taskId": "text-2-bearing-housing",
+   "title": "Flanged bearing housing",
+   "category": "text",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "3e901deacd74",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 1384040,
+   "builds": 5,
+   "failures": [],
+   "picture": "text-2-bearing-housing.png"
+  }
+ ]
+}

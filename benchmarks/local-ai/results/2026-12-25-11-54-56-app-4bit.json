@@ -1,0 +1,32 @@
+{
+ "profile": "app-4bit",
+ "at": "2026-12-25T11:54:56.537Z",
+ "settings": {
+  "base": "qwen4-35b-4bit"
+ },
+ "loadSeconds": 13,
+ "result": {
+  "run": "2026-12-25-11-55-09-app-4bit",
+  "score": 0,
+  "passed": 0,
+  "total": 0,
+  "replies": 0,
+  "readPerSecond": 0,
+  "writtenPerSecond": 0,
+  "read": 0,
+  "known": 0,
+  "written": 0,
+  "paused": "The model was stopped to protect the computer: more than 10 MB a second went to the swap file for a minute."
+ },
+ "resources": {
+  "seconds": 1278,
+  "lowestFree": 17,
+  "highestPressure": 2,
+  "swapStartMB": 2247,
+  "swapPeakMB": 4385,
+  "swapoutMB": 6790,
+  "readGB": 604.8,
+  "writtenMB": 9928,
+  "stopped": "more than 10 MB a second went to the swap file for a minute"
+ }
+}

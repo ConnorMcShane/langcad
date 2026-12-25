@@ -53,4 +53,4 @@ Do not change the language for one new model. Change it only for a fault that ot
 
 ## Add a model
 
-A local model: add it to `apps/server/ai.config.json`. A new service: write a `ModelRunner` (`src/run/runner.ts`) and name it in `src/cli.ts`.
+A local model: add it to `apps/server/ai.config.json`. To compare settings of one, with the computer protected, use `npm run bench:local` (`docs/LOCAL_MODELS.md`). A new service: write a `ModelRunner` (`src/run/runner.ts`) and name it in `src/cli.ts`.

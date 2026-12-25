@@ -1,0 +1,77 @@
+{
+ "profile": "iq2-cache5-ub2048-t4kv8",
+ "at": "2026-12-24T19:43:24.288Z",
+ "settings": {
+  "base": "qwen4-35b",
+  "args": [
+   "--cache-ram",
+   "0",
+   "--no-mmproj-offload",
+   "-ngl",
+   "99",
+   "-cmoe",
+   "-fit",
+   "off",
+   "--moe-cache-mib",
+   "5120",
+   "-ub",
+   "2048",
+   "-ctk",
+   "q8_0",
+   "-ctv",
+   "q8_0"
+  ],
+  "memoryGiB": 8.5,
+  "env": {
+   "LLAMA_MOE_CACHE_DIRECT_IO": "1"
+  }
+ },
+ "loadSeconds": 3,
+ "result": {
+  "design": {
+   "read": 5851,
+   "known": 0,
+   "readPerSecond": 165.4,
+   "written": 256,
+   "writtenPerSecond": 6.6,
+   "seconds": 74.2,
+   "lowestFree": 25,
+   "highestPressure": 1,
+   "swapStartMB": 1481,
+   "swapPeakMB": 1481,
+   "swapoutMB": 0,
+   "readGB": 30.3,
+   "writtenMB": 167,
+   "stopped": null,
+   "text": "model(\"L-shaped wall bracket\")\n\nparam base_len = 80 mm\nparam base_width = 60 mm\nparam base_thick = 6 mm\nparam upright_height = 50 mm\nparam hole_dia = 5 mm\nparam hole_spacing = 40 mm\n\n# Base plate lying on the ground (XY plane)\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (base_len, base_width))\n}\nbase = extrude(base_sketch, distance: base_thick)\n\n# Upright wall rising from the back edge of the base (XZ plane)\nupright_sketch = sketch(on: XZ) {\n  outline = rect(center: (0, base_thick + upright_height / 2), size: (base_len, upright_height))\n}\nupright = extrude(upright_sketch, distance: base_thick, join: base)\n\n# Two holes in the base leg (drilled from the top face)\nbase_holes = sketch(on: base.top) {\n  h1 = circle(center: (-hole_spacing / 2, 0), diameter: hole"
+  },
+  "change": {
+   "read": 30,
+   "known": 6106,
+   "readPerSecond": 24.5,
+   "written": 10,
+   "writtenPerSecond": 8,
+   "seconds": 2.5,
+   "lowestFree": 23,
+   "highestPressure": 1,
+   "swapStartMB": 1473,
+   "swapPeakMB": 1473,
+   "swapoutMB": 0,
+   "readGB": 0.6,
+   "writtenMB": 8,
+   "stopped": null,
+   "text": "param base_len = 100 mm"
+  }
+ },
+ "resources": {
+  "seconds": 79,
+  "lowestFree": 23,
+  "highestPressure": 1,
+  "swapStartMB": 1481,
+  "swapPeakMB": 1481,
+  "swapoutMB": 0,
+  "readGB": 33.2,
+  "writtenMB": 190,
+  "stopped": null
+ }
+}

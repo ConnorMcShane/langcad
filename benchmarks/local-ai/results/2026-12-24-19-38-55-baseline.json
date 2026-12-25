@@ -1,0 +1,34 @@
+{
+ "profile": "baseline",
+ "at": "2026-12-24T19:38:55.474Z",
+ "settings": {
+  "base": "qwen4-35b"
+ },
+ "loadSeconds": 21,
+ "result": {
+  "design": {
+   "seconds": 0.9,
+   "lowestFree": 12,
+   "highestPressure": 2,
+   "swapStartMB": 1571,
+   "swapPeakMB": 1571,
+   "swapoutMB": 0,
+   "readGB": 0,
+   "writtenMB": 0,
+   "stopped": "the swap file grew by more than 1024 MB",
+   "text": "",
+   "error": "the stream was interrupted: terminated"
+  }
+ },
+ "resources": {
+  "seconds": 22,
+  "lowestFree": 10,
+  "highestPressure": 2,
+  "swapStartMB": 546,
+  "swapPeakMB": 1571,
+  "swapoutMB": 1125,
+  "readGB": 13.3,
+  "writtenMB": 1159,
+  "stopped": "the swap file grew by more than 1024 MB"
+ }
+}

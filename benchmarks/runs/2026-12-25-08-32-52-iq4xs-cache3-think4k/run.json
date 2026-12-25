@@ -1,0 +1,678 @@
+{
+ "schema": 1,
+ "id": "2026-12-25-08-32-52-iq4xs-cache3-think4k",
+ "startedAt": "2026-12-25T08:32:52.347Z",
+ "finishedAt": "2026-12-25T10:58:18.662Z",
+ "note": "4-bit (UD-IQ4_XS), 3 GB expert cache, thinking limited to 4096 tokens a reply, 90 minutes: complex parts",
+ "model": {
+  "key": "iq4xs-cache3-think4k",
+  "label": "Qwen4 35B, iq4xs-cache3-think4k",
+  "provider": "llama.cpp",
+  "resolved": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+  "where": "local",
+  "images": true
+ },
+ "config": {
+  "service": "llama.cpp on this computer",
+  "model": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+  "context": "16384 tokens",
+  "longest reply": "8192 tokens",
+  "thinking": "on",
+  "temperature": "0, and higher after a repeated mistake",
+  "tools": "the five CAD tools",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "90 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.12",
+  "guide": "8bc6f5cc9770",
+  "app": "0.1.0",
+  "commit": "e0c7043",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.9375,
+  "byCategory": {
+   "complex": {
+    "score": 0.9375,
+    "taken": 4,
+    "total": 4,
+    "passed": 3,
+    "completed": 4
+   }
+  },
+  "open": {
+   "score": 1,
+   "taken": 3,
+   "total": 3,
+   "passed": 3,
+   "completed": 3
+  },
+  "heldOut": {
+   "score": 0.75,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "all": {
+   "score": 0.9375,
+   "taken": 4,
+   "total": 4,
+   "passed": 3,
+   "completed": 4
+  },
+  "ms": 8706848,
+  "usage": {
+   "input": 43629,
+   "cached": 0,
+   "output": 39266
+  },
+  "failures": {
+   "outOfTime": 1,
+   "shape": 1
+  },
+  "errors": {
+   "CUT_MISSES_BODY": 1,
+   "BAD_SIZE": 1,
+   "MISSING_SETTING": 1,
+   "PATH_CLOSED": 1,
+   "HOLE_MISSES_BODY": 1
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "complex-h-hinge",
+   "title": "Hinge that is printed in one go",
+   "category": "complex",
+   "level": 3,
+   "heldOut": true,
+   "taskHash": "67ed7fbcc525",
+   "prompt": "Design a hinge that comes out of the 3D printer in one piece and moves at once: two leaves that are held together by a pin which is part of one of them. They are two separate bodies that do not touch.\n\n- The hinge lies open and flat on the ground. The pin runs along the Y axis direction, through x = 0 and z = 4 mm. The hinge reaches from y = 0 to y = 40 mm.\n- One leaf is at negative x and reaches to x = -30 mm, the other one is at positive x and reaches to x = 30 mm. Both are 3 mm thick and lie on the ground.\n- Leave a gap of 0.3 to 0.6 mm between everything that moves.\n- The leaf at positive x must swing up to 90 degrees without touching the other one, and the leaves must not come apart in any direction.",
+   "drawing": null,
+   "start": null,
+   "status": "partial",
+   "score": 0.75,
+   "completed": true,
+   "checks": [
+    {
+     "id": "bodies",
+     "group": "valid",
+     "label": "2 bodies, each one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "2 bodies, 1 solid each",
+     "actual": "leaf_a: 1, leaf_b: 1"
+    },
+    {
+     "id": "swings",
+     "group": "shape",
+     "label": "It swings from flat to upright",
+     "weight": 4,
+     "expected": "no collision from 0 to 90 degrees",
+     "pass": true,
+     "actual": "at worst 0 places collide"
+    },
+    {
+     "id": "captive",
+     "group": "shape",
+     "label": "The pin holds the leaves together",
+     "weight": 3,
+     "expected": "a collision when a leaf is pulled 2 mm along, up or down",
+     "pass": false,
+     "actual": "held in 3 of 5 directions"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "60 x 40 x 8 mm",
+     "actual": "60 x 40 x 8 mm"
+    },
+    {
+     "id": "leaves",
+     "group": "shape",
+     "label": "Two leaves of 3 mm on the ground",
+     "weight": 2,
+     "expected": "material to z = 3 on both sides, free above it",
+     "pass": true,
+     "actual": "2 of 2"
+    }
+   ],
+   "overlap": 0.89606032137236,
+   "program": "model(\"Print-in-place hinge\")\n\nparam reach = 30 mm          # each leaf reaches this far in x\nparam span = 40 mm           # hinge length along y\nparam leaf_t = 3 mm          # leaf thickness\nparam pin_z = 4 mm           # pin axis height\nparam pin_r = 2 mm           # pin shaft radius\nparam gap = 0.3 mm           # moving clearance\nparam head_r = 4 mm          # pin head / barrel outer radius\nparam head_t = 2 mm          # pin head thickness (along y)\n\n# leaf A: plate on the ground, negative x, with a semicircular relief\n# around the pin so it never touches the knuckle barrel\nleaf_a_sketch = sketch(on: XY) {\n  outline = rect(center: (-reach / 2, span / 2), size: (reach, span))\n}\nleaf_a = extrude(leaf_a_sketch, distance: leaf_t)\n\n# pin heads: full discs at both ends of the span, they trap the knuckle\nhead_near_sketch = sketch(on: XZ) {\n  disc = circle(center: (0, pin_z), radius: head_r)\n}\nhead_near = extrude(head_near_sketch, distance: head_t, flip: true, join: leaf_a)\n\nhead_far_plane = plane(XZ, offset: -(span - head_t))\nhead_far_sketch = sketch(on: head_far_plane) {\n  disc = circle(center: (0, pin_z), radius: head_r)\n}\nhead_far = extrude(head_far_sketch, distance: head_t, flip: true, join: leaf_a)\n\n# pin shaft between the heads\nshaft_plane = plane(XZ, offset: -head_t)\nshaft_sketch = sketch(on: shaft_plane) {\n  shaft = circle(center: (0, pin_z), radius: pin_r)\n}\nshaft = extrude(shaft_sketch, distance: span - 2 * head_t, flip: true, join: leaf_a)\n\n# leaf B: plate on the ground, positive x, plus knuckle barrel\nleaf_b_sketch = sketch(on: XY) {\n  plate = rect(center: (reach / 2, span / 2), size: (reach, span))\n}\nleaf_b = extrude(leaf_b_sketch, distance: leaf_t)\n\nbarrel_sketch = sketch(on: XZ) {\n  barrel = circle(center: (0, pin_z), radius: head_r)\n}\nbarrel = extrude(barrel_sketch, distance: span, flip: true, join: leaf_b)\n\n# bore through the knuckle, with the moving gap around the pin\nbore_sketch = sketch(on: XZ) {\n  bore = circle(center: (0, pin_z), radius: pin_r + gap)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: leaf_b)\n\n# keep the knuckle centred in the span: trim barrel to y = head_t+gap .. span-head_t-gap\ntrim_near = sketch(on: XZ) {\n  t = rect(center: (0, pin_z), size: (4 * head_r, 4 * head_r))\n}\ntrim_near_cut = extrude(trim_near, distance: head_t + gap, flip: true, cut: leaf_b)\ntrim_far_plane = plane(XZ, offset: -(span - head_t - gap))\ntrim_far_sketch = sketch(on: trim_far_plane) {\n  t = rect(center: (0, pin_z), size: (4 * head_r, 4 * head_r))\n}\ntrim_far_cut = extrude(trim_far_sketch, distance: head_t + gap, flip: true, cut: leaf_b)\n\n# relief in leaf a so its plate never touches the knuckle barrel\nrelief_plane = plane(XZ, offset: -(head_t + gap))\nrelief_sketch = sketch(on: relief_plane) {\n  relief = circle(center: (0, pin_z), radius: head_r + gap)\n}\nrelief_cut = extrude(relief_sketch, distance: span - 2 * (head_t + gap), flip: true, cut: leaf_a)\n\nleaf_b_turn = hinge(leaf_b, on: leaf_a, axis: Y, at: (0, 20, 4), from: -90 deg, to: 0 deg)\n\nexpect(size: (60 mm, 40 mm, 8 mm))\n",
+   "end": "time",
+   "answer": "",
+   "failures": [
+    "outOfTime",
+    "shape"
+   ],
+   "errors": {
+    "CUT_MISSES_BODY": 1,
+    "BAD_SIZE": 1
+   },
+   "builds": 6,
+   "rounds": 7,
+   "ms": 5399975,
+   "usage": {
+    "input": 22154,
+    "cached": 0,
+    "output": 24187
+   },
+   "steps": [
+    {
+     "t": "say",
+     "at": 1281016,
+     "text": "I'll design this as a print-in-place hinge: leaf A (negative x) carries a spool-shaped pin (shaft + two heads), leaf B (positive x) has a knuckle barrel with a bore around it, captured axially between the heads with 0.3 mm gaps."
+    },
+    {
+     "t": "call",
+     "at": 1282503,
+     "tool": "write_model",
+     "input": "model(\"Print-in-place hinge\")\n\nparam reach = 30 mm          # each leaf reaches this far in x\nparam span = 40 mm           # hinge length along y\nparam leaf_t = 3 mm          # leaf thickness\nparam pin_z = 4 mm           # pin axis height\nparam pin_r = 2 mm           # pin shaft radius\nparam gap = 0.3 mm           # moving clearance\nparam head_r = 4 mm          # pin head / barrel outer radius\nparam head_t = 2 mm          # pin head thickness (along y)\n\n# leaf A: plate on the ground, negative x, with a semicircular relief\n# around the pin so it never touches the knuckle barrel\nleaf_a_sketch = sketch(on: XY) {\n  outline = path((-reach, 0), (0, 0),\n                 arc(to: (0, 2 * pin_z), center: (0, pin_z), turn: cw),\n                 (-reach, 2 * pin_z), (-reach, 0))\n}\nleaf_a = extrude(leaf_a_sketch, distance: leaf_t)\n\n# pin heads: full discs at both ends of the span, they trap the knuckle\nhead_near_sketch = sketch(on: XZ) {\n  disc = circle(center: (0, pin_z), radius: head_r)\n}\nhead_near = extrude(head_near_sketch, distance: head_t, join: leaf_a)\n\nhead_far_sketch = sketch(on: plane(XZ, offset: span - head_t)) {\n  disc = circle(center: (0, pin_z), radius: head_r)\n}\nhead_far = extrude(head_far_sketch, distance: head_t, join: leaf_a)\n\n# pin shaft between the heads\nshaft_sketch = sketch(on: plane(XZ, offset: head_t)) {\n  shaft = circle(center: (0, pin_z), radius: pin_r)\n}\nshaft = extrude(shaft_sketch, distance: span - 2 * head_t, join: leaf_a)\n\n# leaf B: plate on the ground, positive x, plus knuckle barrel\nleaf_b_sketch = sketch(on: XY) {\n  plate = rect(center: (reach / 2, span / 2), size: (reach, span))\n}\nleaf_b = extrude(leaf_b_sketch, distance: leaf_t)\n\nbarrel_sketch = sketch(on: XZ) {\n  barrel = circle(center: (0, pin_z), radius: head_r)\n}\nbarrel = extrude(barrel_sketch, distance: span, join: leaf_b)\n\n# bore through the knuckle, with the moving gap around the pin\nbore_sketch = sketch(on: XZ) {\n  bore = circle(center: (0, pin_z), radius: pin_r + gap)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: leaf_b)\n\n# keep the knuckle centred in the span: trim barrel to y = head_t+gap .. span-head_t-gap\ntrim_near = sketch(on: XZ) {\n  t = rect(center: (0, pin_z), size: (4 * head_r, 4 * head_r))\n}\ntrim_near_cut = extrude(trim_near, distance: head_t + gap, flip: true, cut: leaf_b)\ntrim_far_cut = extrude(trim_near, distance: head_t + gap, cut: leaf_b)\n\nexpect(size: (60 mm, 40 mm, 8 mm))",
+     "ok": true,
+     "answer": "Put right in your program before the build: the plane written inside 'head_far_sketch' has a line of its own now, 'head_far_plane'; the plane written inside 'shaft_sketch' has a line of its own now, 'shaft_plane'.\nBuild 1 of 14. BUILT: every step built (19 steps).\n\nwarning ARC_TURNS_BACK at line 16, column 18: this arc starts back along the side before it, so the path 'outline' runs over itself\n16 |                  arc(to: (0, 2 * pin_z), center: (0, pin_z), turn: cw),\n   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     Write turn: ccw here: the path then goes on smoothly.\n\nwarning EXPECT at line 64, column 1: the part should be (60, 40, 8) mm, and it is (60, 80, 8) mm\n64 | expect(size: (60 mm, 40 mm, 8 mm))\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     Change the step that makes it. Change this line only when it does not say what was asked for.\n\nwarning NO_JOINT at line 44, column 1: 'leaf_b' lies on one round axis with 'leaf_a', and the program does not say whether it turns there\n44 | leaf_b = extrude(leaf_b_sketch, distance: leaf_t)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     If it turns, add: leaf_b_turn = hinge(leaf_b, on: leaf_a, axis: Y, at: (0, -21.1, 4)), with from: and to: when it cannot go all the way round. If it is fixed there, add: leaf_b_fix = attach(leaf_b, to: leaf_a).\n\nwarning PARTS_OVERLAP at line 44, column 1: 'leaf_a' and 'leaf_b' are in each other, near (-2.6, -39.3, 4)\n44 | leaf_b = extrude(leaf_b_sketch, distance: leaf_t)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     Two parts cannot fill one place. Cut room for one in the other, with 0.2 mm or more of play for printing, or move one of them.\n\nBODIES\n- leaf_a \"Leaf a\": 34 x 48 x 8 mm (x -30 to 4, y -40 to 8, z 0 to 8), volume 1.3 cm3 (10% of its box), 1 solid, 13 faces\n    flat faces: leaf_a.side(outline_1) looks -Y (front) at y = 0; leaf_a.bottom looks -Z (down) at z = 0; leaf_a.top looks +Z (up) at z = 3; leaf_a.side(outline_4) looks -X (left) at x = -30; leaf_a.side(outline_3) looks +Y (back) at y = 8; head_near.bottom looks +Y (back) at y = 0; head_near.top looks -Y (front) at y = -2; head_far.bottom looks +Y (back) at y = -38; head_far.top looks -Y (front) at y = -40\n    round, diameter 8 mm along Y: (0, -1, 4) (0, -39, 4)\n    round, diameter 8 mm along Z: (0, 4, 1.5)\n    round, diameter 4 mm along Y: (0, -20, 4)\n- leaf_b \"Leaf b\": 34 x 80 x 8 mm (x -4 to 30, y -40 to 40, z 0 to 8), volume 4.74 cm3 (22% of its box), 2 solids, 13 faces\n    flat faces: leaf_b.side(plate_bottom) looks -Y (front) at y = 0; leaf_b.bottom looks -Z (down) at z = 0; leaf_b.side(plate_right) looks +X (right) at x = 30; leaf_b.top looks +Z (up) at z = 3; trim_near_cut.side(t_right) looks -X (left) at x = 8; trim_near_cut.bottom looks -Y (front) at y = 2.3; leaf_b.side(plate_left) looks -X (left) at x = 0; leaf_b.side(plate_top) looks +Y (back) at y = 40; trim_far_cut.top looks +Y (back) at y = -2.3; barrel.top looks -Y (front) at y = -40\n    round, diameter 4.6 mm along Y: (0, 21.15, 4) (0, -21.15, 4)\n    round, diameter 8 mm along Y: (0, -21.15, 4)\n\nWHERE THINGS ARE (seen from the front)\n- head_near, added: x -4 to 4, y -2 to 0, z 0 to 8: 26 mm from the left edge and at the right edge; 38 mm from the front edge and 8 mm from the back edge\n- head_far, added: x -4 to 4, y -40 to -38, z 0 to 7.99: 26 mm from the left edge and at the right edge; at the front edge and 46 mm from the back edge\n- shaft, added: x -2 to 2, y -38 to -2, z 2 to 6: 28 mm from the left edge and 2 mm from the right edge; 2 mm from the front edge and 10 mm from the back edge\n- barrel, added: x -4 to 4, y -40 to -2.3, z 0 to 7.99: at the left edge and 26 mm from the right edge; at the front edge and 42.3 mm from the back edge\n- bore_cut, cut away: x -2.3 to 2.3, y -40 to 40, z 1.7 to 6.3: 1.7 mm from the left edge and 27.7 mm from the right edge; the whole way from front to back. GOES THROUGH 2 WALLS with air between them: y -40 to -2.3, y 2.3 to 40. If only one was meant, give a distance instead of through\n- trim_near_cut, cut away: x 0 to 8, y 0 to 2.3, z 0 to 3: 4 mm from the left edge and 22 mm from the right edge; 40 mm from the front edge and 37.7 mm from the back edge\n- trim_far_cut, cut away: x -4 to 4, y -2.3 to -2.3, z 0 to 7.99: at the left edge and 26 mm from the right edge; 37.7 mm from the front edge and 42.3 mm from the back edge\n\nEXPECTED: 0 of 1 are as the program expects.\n\nPARTS LIST\n- make: 1 x Leaf a\n- make: 1 x Leaf b\n\nPUTTING IT TOGETHER (in this order)\n1. leaf_b\n2. leaf_a: CHECK: it cannot slide into its place, see NO_WAY_IN\n\nMOVING PARTS\n- none: the program has no hinge, slider or gears. If a part should turn or slide, say so with a joint; then the build checks it, and the person can move it in the view\n\nPRINTING\n- CHECK: solid: 'leaf_b' is 2 separate pieces: parts of it do not touch. If those are parts of their own, such as two wheels, draw one of them and make each other one with place(..., copy: true) or move(..., copy: true)\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 1397 mm2 lies flat on the bed\n- CHECK: overhangs: 492 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, -21.1, 0.4)\n\n'leaf_b' is in 2 separate pieces that do not touch, since the step 'trim_near_cut'. A cut there goes right through the body, or a joined shape does not reach it. Make that step smaller, or put it in another place. A part must be one piece, unless the request says otherwise. ",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 2290369,
+     "tool": "write_model",
+     "input": "model(\"Print-in-place hinge\")\n\nparam reach = 30 mm          # each leaf reaches this far in x\nparam span = 40 mm           # hinge length along y\nparam leaf_t = 3 mm          # leaf thickness\nparam pin_z = 4 mm           # pin axis height\nparam pin_r = 2 mm           # pin shaft radius\nparam gap = 0.3 mm           # moving clearance\nparam head_r = 4 mm          # pin head / barrel outer radius\nparam head_t = 2 mm          # pin head thickness (along y)\n\n# leaf A: plate on the ground, negative x, with a semicircular relief\n# around the pin so it never touches the knuckle barrel\nleaf_a_sketch = sketch(on: XY) {\n  outline = path((-reach, 0), (0, 0),\n                 arc(to: (0, 2 * pin_z), center: (0, pin_z), turn: ccw),\n                 (-reach, 2 * pin_z), (-reach, 0))\n}\nleaf_a = extrude(leaf_a_sketch, distance: leaf_t)\n\n# pin heads: full discs at both ends of the span, they trap the knuckle\nhead_near_sketch = sketch(on: XZ) {\n  disc = circle(center: (0, pin_z), radius: head_r)\n}\nhead_near = extrude(head_near_sketch, distance: head_t, flip: true, join: leaf_a)\n\nhead_far_sketch = sketch(on: plane(XZ, offset: -(span - head_t))) {\n  disc = circle(center: (0, pin_z), radius: head_r)\n}\nhead_far = extrude(head_far_sketch, distance: head_t, flip: true, join: leaf_a)\n\n# pin shaft between the heads\nshaft_sketch = sketch(on: plane(XZ, offset: -head_t)) {\n  shaft = circle(center: (0, pin_z), radius: pin_r)\n}\nshaft = extrude(shaft_sketch, distance: span - 2 * head_t, flip: true, join: leaf_a)\n\n# leaf B: plate on the ground, positive x, plus knuckle barrel\nleaf_b_sketch = sketch(on: XY) {\n  plate = rect(center: (reach / 2, span / 2), size: (reach, span))\n}\nleaf_b = extrude(leaf_b_sketch, distance: leaf_t)\n\nbarrel_sketch = sketch(on: XZ) {\n  barrel = circle(center: (0, pin_z), radius: head_r)\n}\nbarrel = extrude(barrel_sketch, distance: span, flip: true, join: leaf_b)\n\n# bore through the knuckle, with the moving gap around the pin\nbore_sketch = sketch(on: XZ) {\n  bore = circle(center: (0, pin_z), radius: pin_r + gap)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: leaf_b)\n\n# keep the knuckle centred in the span: trim barrel to y = head_t+gap .. span-head_t-gap\ntrim_near = sketch(on: XZ) {\n  t = rect(center: (0, pin_z), size: (4 * head_r, 4 * head_r))\n}\ntrim_near_cut = extrude(trim_near, distance: head_t + gap, flip: true, cut: leaf_b)\ntrim_far_cut = extrude(trim_near, distance: head_t + gap, cut: leaf_b)\n\nexpect(size: (60 mm, 40 mm, 8 mm))",
+     "ok": false,
+     "answer": "Put right in your program before the build: the plane written inside 'head_far_sketch' has a line of its own now, 'head_far_plane'; the plane written inside 'shaft_sketch' has a line of its own now, 'shaft_plane'.\nBuild 2 of 14. NOT BUILT: 1 error.\n\nerror CUT_MISSES_BODY at line 62, column 1: step 'trim_far_cut' did not build: The cut \"Trim far cut\" removes nothing: its shape is at x -8 to 8, y -2.3 to 0, z -4 to 12, and the body is at x -4 to 30, y 0 to 40, z 0 to 8. Move the sketch, or make the cut go the other way.\n62 | trim_far_cut = extrude(trim_near, distance: head_t + gap, cut: leaf_b)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nBODIES (so far, without the steps that failed)\n- leaf_a \"Leaf a\": 34 x 40 x 8 mm (x -30 to 4, y 0 to 40, z 0 to 8), volume 1.4 cm3 (13% of its box), 1 solid, 13 faces\n    flat faces: head_far.top looks -Y (front) at y = 38; leaf_a.side(outline_3) looks +Y (back) at y = 8; leaf_a.top looks +Z (up) at z = 3; head_near.bottom looks +Y (back) at y = 2; leaf_a.top looks +Z (up) at z = 3; leaf_a.bottom looks -Z (down) at z = 0; leaf_a.side(outline_4) looks -X (left) at x = -30; head_near.top looks -Y (front) at y = 0; head_far.bottom looks +Y (back) at y = 40\n    round, diameter 4 mm along Y: (0, 20.87, 4)\n    round, diameter 8 mm along Z: (0, 4, 1.35)\n    round, diameter 8 mm along Y: (0, 39, 4) (0, 0.97, 4)\n- leaf_b \"Leaf b\": 34 x 40 x 8 mm (x -4 to 30, y 0 to 40, z 0 to 8), volume 4.49 cm3 (41% of its box), 1 solid, 9 faces\n    flat faces: barrel.top looks -Y (front) at y = 0; leaf_b.bottom looks -Z (down) at z = 0; leaf_b.side(plate_right) looks +X (right) at x = 30; leaf_b.top looks +Z (up) at z = 3; trim_near_cut.side(t_right) looks -X (left) at x = 8; trim_near_cut.bottom looks -Y (front) at y = 2.3; barrel.bottom looks +Y (back) at y = 40\n    round, diameter 8 mm along Y: (0, 21.15, 4)\n    round, diameter 4.6 mm along Y: (0, 21.15, 4)\n\nWHERE THINGS ARE (seen from the front)\n- head_near, added: x -30 to 4, y 0 to 2, z 0 to 8: the whole way from left to right; at the front edge and 38 mm from the back edge\n- head_far, added: x -4 to 4, y 38 to 40, z 0 to 7.99: 26 mm from the left edge and at the right edge; 38 mm from the front edge and at the back edge\n- shaft, added: x -2 to 2, y 2 to 38, z 2 to 6: 28 mm from the left edge and 2 mm from the right edge; centred front to back\n- barrel, added: x -4 to 30, y 0 to 40, z 0 to 8: the whole way from left to right; the whole way from front to back\n- bore_cut, cut away: x -2.3 to 2.3, y 2.3 to 40, z 1.7 to 6.3: 1.7 mm from the left edge and 27.7 mm from the right edge; 2.3 mm from the front edge and at the back edge\n- trim_near_cut, cut away: x -4 to 8, y 0 to 2.3, z 0 to 8: at the left edge and 22 mm from the right edge; at the front edge and 37.7 mm from the back edge\n\nPARTS LIST\n- make: 1 x Leaf a\n- make: 1 x Leaf b\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 1447 mm2 lies flat on the bed\n- CHECK: overhangs: 357 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, 21.1, 6.1)\n\nThe whole part is 60 wide (X), 40 deep (Y) and 8 high (Z). Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "CUT_MISSES_BODY"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 3149337,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"leaf_a_sketch = sketch(on: XY) {\\n  outline = path((-reach, 0), (0, 0),\\n                 arc(to: (0, 2 * pin_z), center: (0, pin_z), turn: ccw),\\n                 (-reach, 2 * pin_z), (-reach, 0))\\n}\\nleaf_a = extrude(leaf_a_sketch, distance: leaf_t)\",\n   \"replace\": \"leaf_a_sketch = sketch(on: XY) {\\n  outline = rect(center: (-reach / 2, span / 2), size: (reach, span))\\n}\\nleaf_a = extrude(leaf_a_sketch, distance: leaf_t)\"\n  },\n  {\n   \"find\": \"trim_far_cut = extrude(trim_near, distance: head_t + gap, cut: leaf_b)\",\n   \"replace\": \"trim_far_sketch = sketch(on: plane(XZ, offset: -(span - head_t - gap))) {\\n  t = rect(center: (0, pin_z), size: (4 * head_r, 4 * head_r))\\n}\\ntrim_far_cut = extrude(trim_far_sketch, distance: head_t + gap, flip: true, cut: leaf_b)\\n\\n# relief in leaf a so its plate never touches the knuckle barrel\\nrelief_sketch = sketch(on: plane(XZ, offset: -(head_t + gap))) {\\n  relief = circle(center: (0, pin_z), radius: head_r + gap)\\n}\\nrelief_cut = extrude(relief_sketch, distance: span - 2 * (head_t + gap), flip: true, cut: leaf_a)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "To replace a whole step, find needs only its name. That is shorter.\n\nPut right in your program before the build: the plane written inside 'trim_far_sketch' has a line of its own now, 'trim_far_plane'; the plane written inside 'relief_sketch' has a line of its own now, 'relief_plane'.\nBuild 3 of 14. BUILT: every step built (24 steps).\n\nwarning NO_JOINT at line 42, column 1: 'leaf_b' lies on one round axis with 'leaf_a', and the program does not say whether it turns there\n42 | leaf_b = extrude(leaf_b_sketch, distance: leaf_t)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     If it turns, add: leaf_b_turn = hinge(leaf_b, on: leaf_a, axis: Y, at: (0, 20, 4)), with from: and to: when it cannot go all the way round. If it is fixed there, add: leaf_b_fix = attach(leaf_b, to: leaf_a).\n\nBODIES\n- leaf_a \"Leaf a\": 34 x 40 x 8 mm (x -30 to 4, y 0 to 40, z 0 to 8), volume 3.42 cm3 (31% of its box), 1 solid, 16 faces\n    flat faces: head_near.top looks -Y (front) at y = 0; leaf_a.bottom looks -Z (down) at z = 0; leaf_a.side(outline_left) looks -X (left) at x = -30; leaf_a.top looks +Z (up) at z = 3; head_far.bottom looks +Y (back) at y = 40; leaf_a.side(outline_right) looks +X (right) at x = 0; relief_cut.bottom looks -Y (front) at y = 37.7; relief_cut.top looks +Y (back) at y = 2.3; leaf_a.side(outline_right) looks +X (right) at x = 0; head_far.top looks -Y (front) at y = 38; head_near.bottom looks +Y (back) at y = 2\n    round, diameter 8 mm along Y: (0, 1, 4) (0, 39, 4)\n    round, diameter 8.6 mm along Y: (0, 20, 4)\n    round, diameter 4 mm along Y: (0, 37.85, 4) (0, 2.15, 4)\n- leaf_b \"Leaf b\": 34 x 40 x 8 mm (x -4 to 30, y 0 to 40, z 0 to 8), volume 4.38 cm3 (40% of its box), 1 solid, 11 faces\n    flat faces: barrel.top looks -Y (front) at y = 0; leaf_b.bottom looks -Z (down) at z = 0; leaf_b.side(plate_right) looks +X (right) at x = 30; leaf_b.top looks +Z (up) at z = 3; trim_near_cut.side(t_right) looks -X (left) at x = 8; trim_near_cut.bottom looks -Y (front) at y = 2.3; trim_far_cut.top looks +Y (back) at y = 37.7; trim_far_cut.side(t_right) looks -X (left) at x = 8; barrel.bottom looks +Y (back) at y = 40\n    round, diameter 8 mm along Y: (0, 20, 4)\n    round, diameter 4.6 mm along Y: (0, 20, 4)\n\nWHERE THINGS ARE (seen from the front)\n- head_near, added: x -30 to 4, y 0 to 2, z 0 to 8: the whole way from left to right; at the front edge and 38 mm from the back edge\n- head_far, added: x -30 to 4, y 38 to 40, z 0 to 8: the whole way from left to right; 38 mm from the front edge and at the back edge\n- shaft, added: x -2 to 2, y 2 to 38, z 2 to 6: 28 mm from the left edge and 2 mm from the right edge; centred front to back\n- relief_cut, cut away: x -4.18 to 2, y 2.3 to 37.7, z 0 to 6: 25.82 mm from the left edge and 2 mm from the right edge; centred front to back\n- barrel, added: x -4 to 30, y 0 to 40, z 0 to 8: the whole way from left to right; the whole way from front to back\n- bore_cut, cut away: x -2.3 to 2.3, y 2.3 to 37.7, z 1.7 to 6.3: 1.7 mm from the left edge and 27.7 mm from the right edge; centred front to back\n- trim_near_cut, cut away: x -4 to 8, y 0 to 2.3, z 0 to 8: at the left edge and 22 mm from the right edge; at the front edge and 37.7 mm from the back edge\n- trim_far_cut, cut away: x -4 to 8, y 37.7 to 40, z 0 to 8: at the left edge and 22 mm from the right edge; 37.7 mm from the front edge and at the back edge\n\nEXPECTED: 1 of 1 are as the program expects.\n\nPARTS LIST\n- make: 1 x Leaf a\n- make: 1 x Leaf b\n\nPUTTING IT TOGETHER (in this order)\n1. leaf_b\n2. leaf_a: goes in towards X, at leaf_b\n\nMOVING PARTS\n- none: the program has no hinge, slider or gears. If a part should turn or slide, say so with a joint; then the build checks it, and the person can move it in the view\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 2307 mm2 lies flat on the bed\n- CHECK: overhangs: 249 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, 20, 6.1)\n\nTHE PROGRAM NOW\nmodel(\"Print-in-place hinge\")\n\nparam reach = 30 mm          # each leaf reaches this far in x\nparam span = 40 mm           # hinge length along y\nparam leaf_t = 3 mm          # leaf thickness\nparam pin_z = 4 mm           # pin axis height\nparam pin_r = 2 mm           # pin shaft radius\nparam gap = 0.3 mm           # moving clearance\nparam head_r = 4 mm          # pin head / barrel outer radius\nparam head_t = 2 mm          # pin head thickness (along y)\n\n# leaf A: plate on the ground, negative x, with a semicircular relief\n# around the pin so it never touches the knuckle barrel\nleaf_a_sketch = sketch(on: XY) {\n  outline = rect(center: (-reach / 2, span / 2), size: (reach, span))\n}\nleaf_a = extrude(leaf_a_sketch, distance: leaf_t)\n\n# pin heads: full discs at both ends of the span, they trap the knuckle\nhead_near_sketch = sketch(on: XZ) {\n  disc = circle(center: (0, pin_z), radius: head_r)\n}\nhead_near = extrude(head_near_sketch, distance: head_t, flip: true, join: leaf_a)\n\nhead_far_plane = plane(XZ, offset: -(span - head_t))\nhead_far_sketch = sketch(on: head_far_plane) {\n  disc = circle(center: (0, pin_z), radius: head_r)\n}\nhead_far = extrude(head_far_sketch, distance: head_t, flip: true, join: leaf_a)\n\n# pin shaft between the heads\nshaft_plane = plane(XZ, offset: -head_t)\nshaft_sketch = sketch(on: shaft_plane) {\n  shaft = circle(center: (0, pin_z), radius: pin_r)\n}\nshaft = extrude(shaft_sketch, distance: span - 2 * head_t, flip: true, join: leaf_a)\n\n# leaf B: plate on the ground, positive x, plus knuckle barrel\nleaf_b_sketch = sketch(on: XY) {\n  plate = rect(center: (reach / 2, span / 2), size: (reach, span))\n}\nleaf_b = extrude(leaf_b_sketch, distance: leaf_t)\n\nbarrel_sketch = sketch(on: XZ) {\n  barrel = circle(center: (0, pin_z), radius: head_r)\n}\nbarrel = extrude(barrel_sketch, distance: span, flip: true, join: leaf_b)\n\n# bore through the knuckle, with the moving gap around the pin\nbore_sketch = sketch(on: XZ) {\n  bore = circle(\n... (1085 more characters)",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 3518669,
+     "text": "The build is clean; the only warning asks me to declare the joint so the app knows leaf b turns on leaf a. Adding it:"
+    },
+    {
+     "t": "call",
+     "at": 3519008,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"expect(size: (60 mm, 40 mm, 8 mm))\",\n   \"replace\": \"leaf_b_turn = hinge(leaf_b, on: leaf_a, axis: Y, at: (0, 20, 4), from: 0 deg, to: 90 deg)\\n\\nexpect(size: (60 mm, 40 mm, 8 mm))\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 4 of 14. BUILT: every step built (24 steps).\n\nwarning PARTS_COLLIDE at line 73, column 1: with 'leaf_b_turn' at 68 deg, 'leaf_a' runs into 'leaf_b', near (-2.5, 27.2, 0.2)\n73 | leaf_b_turn = hinge(leaf_b, on: leaf_a, axis: Y, at: (0, 20, 4), from: 0 deg, to: 90 deg)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     If it goes the wrong way, change the signs: from: -110 deg, to: 0 deg in place of to: 110 deg. Otherwise give it more room there, move the axis, or make the range smaller.\n\nBODIES\n- leaf_a \"Leaf a\": 34 x 40 x 8 mm (x -30 to 4, y 0 to 40, z 0 to 8), volume 3.42 cm3 (31% of its box), 1 solid, 16 faces\n    flat faces: head_near.top looks -Y (front) at y = 0; leaf_a.bottom looks -Z (down) at z = 0; leaf_a.side(outline_left) looks -X (left) at x = -30; leaf_a.top looks +Z (up) at z = 3; head_far.bottom looks +Y (back) at y = 40; leaf_a.side(outline_right) looks +X (right) at x = 0; relief_cut.bottom looks -Y (front) at y = 37.7; relief_cut.top looks +Y (back) at y = 2.3; leaf_a.side(outline_right) looks +X (right) at x = 0; head_far.top looks -Y (front) at y = 38; head_near.bottom looks +Y (back) at y = 2\n    round, diameter 8 mm along Y: (0, 1, 4) (0, 39, 4)\n    round, diameter 8.6 mm along Y: (0, 20, 4)\n    round, diameter 4 mm along Y: (0, 37.85, 4) (0, 2.15, 4)\n- leaf_b \"Leaf b\": 34 x 40 x 8 mm (x -4 to 30, y 0 to 40, z 0 to 8), volume 4.38 cm3 (40% of its box), 1 solid, 11 faces\n    flat faces: barrel.top looks -Y (front) at y = 0; leaf_b.bottom looks -Z (down) at z = 0; leaf_b.side(plate_right) looks +X (right) at x = 30; leaf_b.top looks +Z (up) at z = 3; trim_near_cut.side(t_right) looks -X (left) at x = 8; trim_near_cut.bottom looks -Y (front) at y = 2.3; trim_far_cut.top looks +Y (back) at y = 37.7; trim_far_cut.side(t_right) looks -X (left) at x = 8; barrel.bottom looks +Y (back) at y = 40\n    round, diameter 8 mm along Y: (0, 20, 4)\n    round, diameter 4.6 mm along Y: (0, 20, 4)\n\nWHERE THINGS ARE (seen from the front)\n- head_near, added: x -30 to 4, y 0 to 2, z 0 to 8: the whole way from left to right; at the front edge and 38 mm from the back edge\n- head_far, added: x -30 to 4, y 38 to 40, z 0 to 8: the whole way from left to right; 38 mm from the front edge and at the back edge\n- shaft, added: x -2 to 2, y 2 to 38, z 2 to 6: 28 mm from the left edge and 2 mm from the right edge; centred front to back\n- relief_cut, cut away: x -4.18 to 2, y 2.3 to 37.7, z 0 to 6: 25.82 mm from the left edge and 2 mm from the right edge; centred front to back\n- barrel, added: x -4 to 30, y 0 to 40, z 0 to 8: the whole way from left to right; the whole way from front to back\n- bore_cut, cut away: x -2.3 to 2.3, y 2.3 to 37.7, z 1.7 to 6.3: 1.7 mm from the left edge and 27.7 mm from the right edge; centred front to back\n- trim_near_cut, cut away: x -4 to 8, y 0 to 2.3, z 0 to 8: at the left edge and 22 mm from the right edge; at the front edge and 37.7 mm from the back edge\n- trim_far_cut, cut away: x -4 to 8, y 37.7 to 40, z 0 to 8: at the left edge and 22 mm from the right edge; 37.7 mm from the front edge and at the back edge\n\nEXPECTED: 1 of 1 are as the program expects.\n\nPARTS LIST\n- make: 1 x Leaf a\n- make: 1 x Leaf b\n\nPUTTING IT TOGETHER (in this order)\n1. leaf_a\n2. leaf_b: goes in towards -X, at leaf_a\n\nMOVING PARTS\n- leaf_b_turn: leaf_b turns from 0 deg to 90 deg: runs into something at 68 deg; at 90 deg it lies at x -4 to 4, y 0 to 40, z -26 to 8\n\nPRINTING\n- ok: solid: every body is one closed solid\n\nTHE PROGRAM NOW\nmodel(\"Print-in-place hinge\")\n\nparam reach = 30 mm          # each leaf reaches this far in x\nparam span = 40 mm           # hinge length along y\nparam leaf_t = 3 mm          # leaf thickness\nparam pin_z = 4 mm           # pin axis height\nparam pin_r = 2 mm           # pin shaft radius\nparam gap = 0.3 mm           # moving clearance\nparam head_r = 4 mm          # pin head / barrel outer radius\nparam head_t = 2 mm          # pin head thickness (along y)\n\n# leaf A: plate on the ground, negative x, with a semicircular relief\n# around the pin so it never touches the knuckle barrel\nleaf_a_sketch = sketch(on: XY) {\n  outline = rect(center: (-reach / 2, span / 2), size: (reach, span))\n}\nleaf_a = extrude(leaf_a_sketch, distance: leaf_t)\n\n# pin heads: full discs at both ends of the span, they trap the knuckle\nhead_near_sketch = sketch(on: XZ) {\n  disc = circle(center: (0, pin_z), radius: head_r)\n}\nhead_near = extrude(head_near_sketch, distance: head_t, flip: true, join: leaf_a)\n\nhead_far_plane = plane(XZ, offset: -(span - head_t))\nhead_far_sketch = sketch(on: head_far_plane) {\n  disc = circle(center: (0, pin_z), radius: head_r)\n}\nhead_far = extrude(head_far_sketch, distance: head_t, flip: true, join: leaf_a)\n\n# pin shaft between the heads\nshaft_plane = plane(XZ, offset: -head_t)\nshaft_sketch = sketch(on: shaft_plane) {\n  shaft = circle(center: (0, pin_z), radius: pin_r)\n}\nshaft = extrude(shaft_sketch, distance: span - 2 * head_t, flip: true, join: leaf_a)\n\n# leaf B: plate on the ground, positive x, plus knuckle barrel\nleaf_b_sketch = sketch(on: XY) {\n  plate = rect(center: (reach / 2, span / 2), size: (reach, span))\n}\nleaf_b = extrude(leaf_b_sketch, distance: leaf_t)\n\nbarrel_sketch = sketch(on: XZ) {\n  barrel = circle(center: (0, pin_z), radius: head_r)\n}\nbarrel = extrude(barrel_sketch, distance: span, flip: true, join: leaf_b)\n\n# bore through the knuckle, with the moving gap around the pin\nbore_sketch = sketch(on: XZ) {\n  bore = circle(center: (0, pin_z), radius: pin_r + gap)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: leaf_b)\n\n# keep the knuckle centred in the span: trim barrel to y = head_t+gap .. span-head_t-gap\ntrim_near = sketch(on: XZ) {\n  t = rect(center: (0, pin_z), size: (4 * head_r, 4 * head_r))\n}\ntrim_near_cut = extrude(trim_near, distance: head_t + gap, flip: true, cut: leaf_b)\ntrim_far_plane = plane(XZ, offset: -(span - head_t - gap))\ntrim_far_sketch = sketch(on: trim_far_plane) {\n  t = rect(center\n... (682 more characters)",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 4390512,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"leaf_b_turn = hinge(leaf_b, on: leaf_a, axis: Y, at: (0, 20, 4), from: 0 deg, to: 90 deg)\",\n   \"replace\": \"leaf_b_turn = hinge(leaf_b, on: leaf_a, axis: Y, at: (0, 20, 4), from: 0 deg, to: -90 deg)\"\n  }\n ]\n}",
+     "ok": false,
+     "answer": "Build 5 of 14. NOT BUILT: 1 error.\n\nerror BAD_SIZE at line 73, column 72: from must be less than to\n73 | leaf_b_turn = hinge(leaf_b, on: leaf_a, axis: Y, at: (0, 20, 4), from: 0 deg, to: -90 deg)\n   |                                                                        ^^^^^\n     To turn the other way, write from: -110 deg, to: 0 deg.\n\nNot built because of the errors: leaf_b_turn.\n\nBODIES (so far, without the steps that failed)\n- leaf_a \"Leaf a\": 34 x 40 x 8 mm (x -30 to 4, y 0 to 40, z 0 to 8), volume 3.42 cm3 (31% of its box), 1 solid, 16 faces\n    flat faces: head_near.top looks -Y (front) at y = 0; leaf_a.bottom looks -Z (down) at z = 0; leaf_a.side(outline_left) looks -X (left) at x = -30; leaf_a.top looks +Z (up) at z = 3; head_far.bottom looks +Y (back) at y = 40; leaf_a.side(outline_right) looks +X (right) at x = 0; relief_cut.bottom looks -Y (front) at y = 37.7; relief_cut.top looks +Y (back) at y = 2.3; leaf_a.side(outline_right) looks +X (right) at x = 0; head_far.top looks -Y (front) at y = 38; head_near.bottom looks +Y (back) at y = 2\n    round, diameter 8 mm along Y: (0, 1, 4) (0, 39, 4)\n    round, diameter 8.6 mm along Y: (0, 20, 4)\n    round, diameter 4 mm along Y: (0, 37.85, 4) (0, 2.15, 4)\n- leaf_b \"Leaf b\": 34 x 40 x 8 mm (x -4 to 30, y 0 to 40, z 0 to 8), volume 4.38 cm3 (40% of its box), 1 solid, 11 faces\n    flat faces: barrel.top looks -Y (front) at y = 0; leaf_b.bottom looks -Z (down) at z = 0; leaf_b.side(plate_right) looks +X (right) at x = 30; leaf_b.top looks +Z (up) at z = 3; trim_near_cut.side(t_right) looks -X (left) at x = 8; trim_near_cut.bottom looks -Y (front) at y = 2.3; trim_far_cut.top looks +Y (back) at y = 37.7; trim_far_cut.side(t_right) looks -X (left) at x = 8; barrel.bottom looks +Y (back) at y = 40\n    round, diameter 8 mm along Y: (0, 20, 4)\n    round, diameter 4.6 mm along Y: (0, 20, 4)\n\nWHERE THINGS ARE (seen from the front)\n- head_near, added: x -30 to 4, y 0 to 2, z 0 to 8: the whole way from left to right; at the front edge and 38 mm from the back edge\n- head_far, added: x -30 to 4, y 38 to 40, z 0 to 8: the whole way from left to right; 38 mm from the front edge and at the back edge\n- shaft, added: x -2 to 2, y 2 to 38, z 2 to 6: 28 mm from the left edge and 2 mm from the right edge; centred front to back\n- relief_cut, cut away: x -4.18 to 2, y 2.3 to 37.7, z 0 to 6: 25.82 mm from the left edge and 2 mm from the right edge; centred front to back\n- barrel, added: x -4 to 30, y 0 to 40, z 0 to 8: the whole way from left to right; the whole way from front to back\n- bore_cut, cut away: x -2.3 to 2.3, y 2.3 to 37.7, z 1.7 to 6.3: 1.7 mm from the left edge and 27.7 mm from the right edge; centred front to back\n- trim_near_cut, cut away: x -4 to 8, y 0 to 2.3, z 0 to 8: at the left edge and 22 mm from the right edge; at the front edge and 37.7 mm from the back edge\n- trim_far_cut, cut away: x -4 to 8, y 37.7 to 40, z 0 to 8: at the left edge and 22 mm from the right edge; 37.7 mm from the front edge and at the back edge\n\nPARTS LIST\n- make: 1 x Leaf a\n- make: 1 x Leaf b\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 2307 mm2 lies flat on the bed\n- CHECK: overhangs: 249 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, 20, 6.1)\n\nTHE PROGRAM NOW\nmodel(\"Print-in-place hinge\")\n\nparam reach = 30 mm          # each leaf reaches this far in x\nparam span = 40 mm           # hinge length along y\nparam leaf_t = 3 mm          # leaf thickness\nparam pin_z = 4 mm           # pin axis height\nparam pin_r = 2 mm           # pin shaft radius\nparam gap = 0.3 mm           # moving clearance\nparam head_r = 4 mm          # pin head / barrel outer radius\nparam head_t = 2 mm          # pin head thickness (along y)\n\n# leaf A: plate on the ground, negative x, with a semicircular relief\n# around the pin so it never touches the knuckle barrel\nleaf_a_sketch = sketch(on: XY) {\n  outline = rect(center: (-reach / 2, span / 2), size: (reach, span))\n}\nleaf_a = extrude(leaf_a_sketch, distance: leaf_t)\n\n# pin heads: full discs at both ends of the span, they trap the knuckle\nhead_near_sketch = sketch(on: XZ) {\n  disc = circle(center: (0, pin_z), radius: head_r)\n}\nhead_near = extrude(head_near_sketch, distance: head_t, flip: true, join: leaf_a)\n\nhead_far_plane = plane(XZ, offset: -(span - head_t))\nhead_far_sketch = sketch(on: head_far_plane) {\n  disc = circle(center: (0, pin_z), radius: head_r)\n}\nhead_far = extrude(head_far_sketch, distance: head_t, flip: true, join: leaf_a)\n\n# pin shaft between the heads\nshaft_plane = plane(XZ, offset: -head_t)\nshaft_sketch = sketch(on: shaft_plane) {\n  shaft = circle(center: (0, pin_z), radius: pin_r)\n}\nshaft = extrude(shaft_sketch, distance: span - 2 * head_t, flip: true, join: leaf_a)\n\n# leaf B: plate on the ground, positive x, plus knuckle barrel\nleaf_b_sketch = sketch(on: XY) {\n  plate = rect(center: (reach / 2, span / 2), size: (reach, span))\n}\nleaf_b = extrude(leaf_b_sketch, distance: leaf_t)\n\nbarrel_sketch = sketch(on: XZ) {\n  barrel = circle(center: (0, pin_z), radius: head_r)\n}\nbarrel = extrude(barrel_sketch, distance: span, flip: true, join: leaf_b)\n\n# bore through the knuckle, with the moving gap around the pin\nbore_sketch = sketch(on: XZ) {\n  bore = circle(center: (0, pin_z), radius: pin_r + gap)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: leaf_b)\n\n# keep the knuckle centred in the span: trim barrel to y = head_t+gap .. span-head_t-gap\ntrim_near = sketch(on: XZ) {\n  t = rect(center: (0, pin_z), size: (4 * head_r, 4 * head_r))\n}\ntrim_near_cut = extrude(trim_near, distance: head_t + gap, flip: true, cut: leaf_b)\ntrim_far_plane = plane(XZ, offset: -(span - head_t - gap))\ntrim_far_sketch = sketch(on: trim_far_plane) {\n  t = rect(center: (0, pin_z), size: (4 * head_r, 4 * head_r))\n}\ntrim_far_cut = extrude(trim_far_sketch, distance: head_t + gap, flip: true, cut: leaf_b)\n\n# relief in leaf a so its plate never touches the knuckl\n... (526 more characters)",
+     "picture": true,
+     "errors": [
+      "BAD_SIZE"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 5170664,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"leaf_b_turn = hinge(leaf_b, on: leaf_a, axis: Y, at: (0, 20, 4), from: 0 deg, to: -90 deg)\",\n   \"replace\": \"leaf_b_turn = hinge(leaf_b, on: leaf_a, axis: Y, at: (0, 20, 4), from: -90 deg, to: 0 deg)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 6 of 14. BUILT: every step built (24 steps).\n\nBODIES\n- leaf_a \"Leaf a\": 34 x 40 x 8 mm (x -30 to 4, y 0 to 40, z 0 to 8), volume 3.42 cm3 (31% of its box), 1 solid, 16 faces\n    flat faces: head_near.top looks -Y (front) at y = 0; leaf_a.bottom looks -Z (down) at z = 0; leaf_a.side(outline_left) looks -X (left) at x = -30; leaf_a.top looks +Z (up) at z = 3; head_far.bottom looks +Y (back) at y = 40; leaf_a.side(outline_right) looks +X (right) at x = 0; relief_cut.bottom looks -Y (front) at y = 37.7; relief_cut.top looks +Y (back) at y = 2.3; leaf_a.side(outline_right) looks +X (right) at x = 0; head_far.top looks -Y (front) at y = 38; head_near.bottom looks +Y (back) at y = 2\n    round, diameter 8 mm along Y: (0, 1, 4) (0, 39, 4)\n    round, diameter 8.6 mm along Y: (0, 20, 4)\n    round, diameter 4 mm along Y: (0, 37.85, 4) (0, 2.15, 4)\n- leaf_b \"Leaf b\": 34 x 40 x 8 mm (x -4 to 30, y 0 to 40, z 0 to 8), volume 4.38 cm3 (40% of its box), 1 solid, 11 faces\n    flat faces: barrel.top looks -Y (front) at y = 0; leaf_b.bottom looks -Z (down) at z = 0; leaf_b.side(plate_right) looks +X (right) at x = 30; leaf_b.top looks +Z (up) at z = 3; trim_near_cut.side(t_right) looks -X (left) at x = 8; trim_near_cut.bottom looks -Y (front) at y = 2.3; trim_far_cut.top looks +Y (back) at y = 37.7; trim_far_cut.side(t_right) looks -X (left) at x = 8; barrel.bottom looks +Y (back) at y = 40\n    round, diameter 8 mm along Y: (0, 20, 4)\n    round, diameter 4.6 mm along Y: (0, 20, 4)\n\nWHERE THINGS ARE (seen from the front)\n- head_near, added: x -30 to 4, y 0 to 2, z 0 to 8: the whole way from left to right; at the front edge and 38 mm from the back edge\n- head_far, added: x -30 to 4, y 38 to 40, z 0 to 8: the whole way from left to right; 38 mm from the front edge and at the back edge\n- shaft, added: x -2 to 2, y 2 to 38, z 2 to 6: 28 mm from the left edge and 2 mm from the right edge; centred front to back\n- relief_cut, cut away: x -4.18 to 2, y 2.3 to 37.7, z 0 to 6: 25.82 mm from the left edge and 2 mm from the right edge; centred front to back\n- barrel, added: x -4 to 30, y 0 to 40, z 0 to 8: the whole way from left to right; the whole way from front to back\n- bore_cut, cut away: x -2.3 to 2.3, y 2.3 to 37.7, z 1.7 to 6.3: 1.7 mm from the left edge and 27.7 mm from the right edge; centred front to back\n- trim_near_cut, cut away: x -4 to 8, y 0 to 2.3, z 0 to 8: at the left edge and 22 mm from the right edge; at the front edge and 37.7 mm from the back edge\n- trim_far_cut, cut away: x -4 to 8, y 37.7 to 40, z 0 to 8: at the left edge and 22 mm from the right edge; 37.7 mm from the front edge and at the back edge\n\nEXPECTED: 1 of 1 are as the program expects.\n\nPARTS LIST\n- make: 1 x Leaf a\n- make: 1 x Leaf b\n\nPUTTING IT TOGETHER (in this order)\n1. leaf_a\n2. leaf_b: goes in towards -X, at leaf_a\n\nMOVING PARTS\n- leaf_b_turn: leaf_b turns from -90 deg to 0 deg: no part runs into another on the way; at -90 deg it lies at x -4 to 4, y 0 to 40, z 0 to 34\n\nPRINTING\n- ok: solid: every body is one closed solid\n\nTHE PROGRAM NOW\nmodel(\"Print-in-place hinge\")\n\nparam reach = 30 mm          # each leaf reaches this far in x\nparam span = 40 mm           # hinge length along y\nparam leaf_t = 3 mm          # leaf thickness\nparam pin_z = 4 mm           # pin axis height\nparam pin_r = 2 mm           # pin shaft radius\nparam gap = 0.3 mm           # moving clearance\nparam head_r = 4 mm          # pin head / barrel outer radius\nparam head_t = 2 mm          # pin head thickness (along y)\n\n# leaf A: plate on the ground, negative x, with a semicircular relief\n# around the pin so it never touches the knuckle barrel\nleaf_a_sketch = sketch(on: XY) {\n  outline = rect(center: (-reach / 2, span / 2), size: (reach, span))\n}\nleaf_a = extrude(leaf_a_sketch, distance: leaf_t)\n\n# pin heads: full discs at both ends of the span, they trap the knuckle\nhead_near_sketch = sketch(on: XZ) {\n  disc = circle(center: (0, pin_z), radius: head_r)\n}\nhead_near = extrude(head_near_sketch, distance: head_t, flip: true, join: leaf_a)\n\nhead_far_plane = plane(XZ, offset: -(span - head_t))\nhead_far_sketch = sketch(on: head_far_plane) {\n  disc = circle(center: (0, pin_z), radius: head_r)\n}\nhead_far = extrude(head_far_sketch, distance: head_t, flip: true, join: leaf_a)\n\n# pin shaft between the heads\nshaft_plane = plane(XZ, offset: -head_t)\nshaft_sketch = sketch(on: shaft_plane) {\n  shaft = circle(center: (0, pin_z), radius: pin_r)\n}\nshaft = extrude(shaft_sketch, distance: span - 2 * head_t, flip: true, join: leaf_a)\n\n# leaf B: plate on the ground, positive x, plus knuckle barrel\nleaf_b_sketch = sketch(on: XY) {\n  plate = rect(center: (reach / 2, span / 2), size: (reach, span))\n}\nleaf_b = extrude(leaf_b_sketch, distance: leaf_t)\n\nbarrel_sketch = sketch(on: XZ) {\n  barrel = circle(center: (0, pin_z), radius: head_r)\n}\nbarrel = extrude(barrel_sketch, distance: span, flip: true, join: leaf_b)\n\n# bore through the knuckle, with the moving gap around the pin\nbore_sketch = sketch(on: XZ) {\n  bore = circle(center: (0, pin_z), radius: pin_r + gap)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: leaf_b)\n\n# keep the knuckle centred in the span: trim barrel to y = head_t+gap .. span-head_t-gap\ntrim_near = sketch(on: XZ) {\n  t = rect(center: (0, pin_z), size: (4 * head_r, 4 * head_r))\n}\ntrim_near_cut = extrude(trim_near, distance: head_t + gap, flip: true, cut: leaf_b)\ntrim_far_plane = plane(XZ, offset: -(span - head_t - gap))\ntrim_far_sketch = sketch(on: trim_far_plane) {\n  t = rect(center: (0, pin_z), size: (4 * head_r, 4 * head_r))\n}\ntrim_far_cut = extrude(trim_far_sketch, distance: head_t + gap, flip: true, cut: leaf_b)\n\n# relief in leaf a so its plate never touches the knuckle barrel\nrelief_plane = plane(XZ, offset: -(head_t + gap))\nrelief_sketch = sketch(on: relief_plane) {\n  relief = circle(center: (0, pin_z), radius: head_r + gap)\n}\nrelief_cut = extrude(relief_sketch, distance: span - 2 * (head_t + gap), flip: true, cut: leaf_a)\n\nleaf_b_turn = hinge(leaf_b, o\n... (320 more characters)",
+     "picture": true,
+     "errors": []
+    }
+   ],
+   "picture": "complex-h-hinge.png"
+  },
+  {
+   "taskId": "complex-2-gear-pair",
+   "title": "Two gears that run together",
+   "category": "complex",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "574a1561be91",
+   "prompt": "Design two spur gears that run together, for 3D printing. Both have module 2 mm, a pressure angle of 20 degrees and are 8 mm thick.\n\n- Gear 1 has 20 teeth and turns about the Z axis. Gear 2 has 30 teeth and turns about the line parallel to Z through x = 50 mm, y = 0.\n- Both lie on the ground, and each has a hole of 6 mm in its middle.\n- Place them so that the teeth stand in each other without touching, with a little play. When gear 1 turns, gear 2 must turn with it, without the teeth cutting into each other.\n- They are two separate bodies.",
+   "drawing": null,
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "bodies",
+     "group": "valid",
+     "label": "2 bodies, each one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "2 bodies, 1 solid each",
+     "actual": "gear1: 1, gear2: 1"
+    },
+    {
+     "id": "teeth-1",
+     "group": "structure",
+     "label": "Gear 1 has 20 teeth",
+     "weight": 2,
+     "expected": "20 teeth on a circle of 40 mm",
+     "pass": true,
+     "actual": "20 teeth"
+    },
+    {
+     "id": "teeth-2",
+     "group": "structure",
+     "label": "Gear 2 has 30 teeth",
+     "weight": 2,
+     "expected": "30 teeth on a circle of 60 mm",
+     "pass": true,
+     "actual": "30 teeth"
+    },
+    {
+     "id": "mesh",
+     "group": "shape",
+     "label": "They stand in each other without touching",
+     "weight": 3,
+     "expected": "no collision as they are placed",
+     "pass": true,
+     "actual": "0.00% of the contact zone collides"
+    },
+    {
+     "id": "run",
+     "group": "shape",
+     "label": "They turn together, all the way round",
+     "weight": 4,
+     "expected": "no collision when gear 1 turns and gear 2 follows 20 to 30",
+     "pass": true,
+     "actual": "at worst 0.00% of the contact zone collides"
+    },
+    {
+     "id": "drive",
+     "group": "shape",
+     "label": "One drives the other",
+     "weight": 3,
+     "expected": "a collision within a quarter of a tooth, both ways, when gear 2 is held",
+     "pass": true,
+     "actual": "7.77% and 7.77% collides"
+    },
+    {
+     "id": "thick",
+     "group": "size",
+     "label": "Both 8 mm thick, on the ground",
+     "weight": 1,
+     "expected": "z from 0 to 8",
+     "pass": true,
+     "actual": "z 0.0 to 8.0 and z 0.0 to 8.0"
+    },
+    {
+     "id": "bores",
+     "group": "holes",
+     "label": "A 6 mm hole in the middle of each",
+     "weight": 1,
+     "expected": "free to 3 mm from the axis, material outside it",
+     "pass": true,
+     "actual": "2 of 2"
+    }
+   ],
+   "overlap": 0.9937928781443972,
+   "program": "model(\"Two spur gears\")\nparam module = 2 mm\nparam thick = 8 mm\nparam bore = 6 mm\nparam teeth1 = 20\nparam teeth2 = 30\nparam play = 0.2 mm\nparam apart = module * (teeth1 + teeth2) / 2   # 50 mm between the axes\n\nexpect(hole: bore, at: (0, 0, 0))\nexpect(hole: bore, at: (apart, 0, 0))\n\ng1_sketch = sketch(on: XY) {\n  g1 = gear(center: (0, 0), teeth: teeth1, module: module, play: play)\n  hole1 = circle(center: (0, 0), diameter: bore)\n}\ngear1 = extrude(g1_sketch, distance: thick)\n\ng2_sketch = sketch(on: XY) {\n  g2 = gear(teeth: teeth2, meets: g1_sketch.g1, play: play)\n  hole2 = circle(center: (apart, 0), diameter: bore)\n}\ngear2 = extrude(g2_sketch, distance: thick)\n\ndrive = gears(gear1, gear2)\n",
+   "end": "answered",
+   "answer": "The build is clean and everything checks out against the request:\n\n- **Gear 1**: 20 teeth, module 2 mm, tip circle Ø44 mm (= m·(z+2)), axis on Z at the origin, 8 mm thick, lying on the ground (z 0–8), Ø6 mm bore in the middle.\n- **Gear 2**: 30 teeth, tip circle Ø64 mm, axis exactly at x = 50 mm, y = 0 (centre distance = m·(20+30)/2 = 50 mm), same 8 mm thickness and Ø6 mm bore.\n- **Meshing**: the second gear's teeth are generated with `meets:` from the first, with 0.2 mm play, so the teeth interleave without touching. The joint check confirms it: gear 1 turns 0–360° with no part running into another, and gear 2 turns 0.667× as far (20/30) in the opposite direction — the teeth never cut into each other.\n- **Two separate bodies**, each one closed solid, both flat on the ground for printing.\n\nMain params: `module = 2 mm`, `thick = 8 mm`, `bore = 6 mm`, `teeth1 = 20`, `teeth2 = 30`, `play = 0.2 mm`. The pressure angle is the standard 20° default. Nothing was left unconfirmed.",
+   "failures": [],
+   "errors": {
+    "MISSING_SETTING": 1
+   },
+   "builds": 2,
+   "rounds": 3,
+   "ms": 545954,
+   "usage": {
+    "input": 5069,
+    "cached": 0,
+    "output": 2293
+   },
+   "steps": [
+    {
+     "t": "say",
+     "at": 348704,
+     "text": "I'll design the two gears. Center distance for module 2, 20 + 30 teeth is 2 × (20 + 30) / 2 = 50 mm, which matches the required axis at x = 50 mm. I'll use the `gears` joint so gear 2 turns with gear 1, and a small `play` for backlash."
+    },
+    {
+     "t": "call",
+     "at": 349355,
+     "tool": "write_model",
+     "input": "model(\"Two spur gears\")\nparam module = 2 mm\nparam thick = 8 mm\nparam bore = 6 mm\nparam teeth1 = 20\nparam teeth2 = 30\nparam play = 0.2 mm\nparam apart = module * (teeth1 + teeth2) / 2   # 50 mm between the axes\n\nexpect(hole: bore, at: (0, 0, 0))\nexpect(hole: bore, at: (apart, 0, 0))\n\ng1_sketch = sketch(on: XY) {\n  g1 = gear(center: (0, 0), teeth: teeth1, module: module, play: play)\n  hole1 = circle(center: (0, 0), diameter: bore)\n}\ngear1 = extrude(g1_sketch, distance: thick)\n\ng2_sketch = sketch(on: XY) {\n  g2 = gear(center: (apart, 0), teeth: teeth2, meets: g1_sketch.g1, play: play)\n  hole2 = circle(center: (apart, 0), diameter: bore)\n}\ngear2 = extrude(g2_sketch, distance: thick)\n\ndrive = gears(gear1, gear2)",
+     "ok": false,
+     "answer": "Build 1 of 14. NOT BUILT: 1 error.\n\nerror MISSING_SETTING at line 20, column 8: a gear needs center, or meets with the gear it runs with (one of them)\n20 |   g2 = gear(center: (apart, 0), teeth: teeth2, meets: g1_sketch.g1, play: play)\n   |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nNot built because of the errors: g2_sketch, gear2, drive.\n\nBODIES (so far, without the steps that failed)\n- gear1 \"Gear1\": 44 x 44 x 8 mm (x -22 to 22, y -22 to 22, z 0 to 8), volume 9.49 cm3 (61% of its box), 1 solid, 203 faces\n    flat faces: gear1.bottom looks -Z (down) at z = 0; gear1.top looks +Z (up) at z = 8\n    round, diameter 44 mm along Z: (0, 0, 4)\n    round, diameter 35 mm along Z: (0, 0, 4)\n    round, diameter 6 mm along Z: (0, 0, 4)\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 1187 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nThe whole part is 44 wide (X), 44 deep (Y) and 8 high (Z). Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "MISSING_SETTING"
+     ]
+    },
+    {
+     "t": "say",
+     "at": 389103,
+     "text": "The gear with `meets` must not also have a `center` — its place comes from the first gear. Fixing:"
+    },
+    {
+     "t": "call",
+     "at": 390407,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"g2 = gear(center: (apart, 0), teeth: teeth2, meets: g1_sketch.g1, play: play)\",\n   \"replace\": \"g2 = gear(teeth: teeth2, meets: g1_sketch.g1, play: play)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 2 of 14. BUILT: every step built (4 steps).\n\nBODIES\n- gear1 \"Gear1\": 44 x 44 x 8 mm (x -22 to 22, y -22 to 22, z 0 to 8), volume 9.49 cm3 (61% of its box), 1 solid, 203 faces\n    flat faces: gear1.bottom looks -Z (down) at z = 0; gear1.top looks +Z (up) at z = 8\n    round, diameter 44 mm along Z: (0, 0, 4)\n    round, diameter 35 mm along Z: (0, 0, 4)\n    round, diameter 6 mm along Z: (0, 0, 4)\n- gear2 \"Gear2\": 63.78 x 64 x 8 mm (x 18.11 to 81.89, y -32 to 32, z 0 to 8), volume 21.95 cm3 (67% of its box), 1 solid, 303 faces\n    flat faces: gear2.side(g2_64) looks -X (left) at x = 36.36; gear2.side(g2_106) looks +X (right) at x = 63.64; gear2.side(g2_214) looks +X (right) at x = 63.64; gear2.side(g2_256) looks -X (left) at x = 36.36; gear2.bottom looks -Z (down) at z = 0; gear2.top looks +Z (up) at z = 8\n    round, diameter 64 mm along Z: (50, 0, 4)\n    round, diameter 55 mm along Z: (50, 0, 4)\n    round, diameter 6 mm along Z: (50, 0, 4)\n\nEXPECTED: 2 of 2 are as the program expects.\n\nPARTS LIST\n- make: 1 x Gear1\n- make: 1 x Gear2\n\nPUTTING IT TOGETHER (in this order)\n1. gear2\n2. gear1: goes in towards X, at gear2\n\nMOVING PARTS\n- drive: gear1 turns from 0 deg to 360 deg: no part runs into another on the way; gear2 turns 0.667 times as far, the other way round\n\nPRINTING\n- ok: solid: every body is one closed solid\n\nTHE PROGRAM NOW\nmodel(\"Two spur gears\")\nparam module = 2 mm\nparam thick = 8 mm\nparam bore = 6 mm\nparam teeth1 = 20\nparam teeth2 = 30\nparam play = 0.2 mm\nparam apart = module * (teeth1 + teeth2) / 2   # 50 mm between the axes\n\nexpect(hole: bore, at: (0, 0, 0))\nexpect(hole: bore, at: (apart, 0, 0))\n\ng1_sketch = sketch(on: XY) {\n  g1 = gear(center: (0, 0), teeth: teeth1, module: module, play: play)\n  hole1 = circle(center: (0, 0), diameter: bore)\n}\ngear1 = extrude(g1_sketch, distance: thick)\n\ng2_sketch = sketch(on: XY) {\n  g2 = gear(teeth: teeth2, meets: g1_sketch.g1, play: play)\n  hole2 = circle(center: (apart, 0), diameter: bore)\n}\ngear2 = extrude(g2_sketch, distance: thick)\n\ndrive = gears(gear1, gear2)\n\nThe whole part is 103.89 wide (X), 64 deep (Y) and 8 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 545953,
+     "text": "The build is clean and everything checks out against the request:\n\n- **Gear 1**: 20 teeth, module 2 mm, tip circle Ø44 mm (= m·(z+2)), axis on Z at the origin, 8 mm thick, lying on the ground (z 0–8), Ø6 mm bore in the middle.\n- **Gear 2**: 30 teeth, tip circle Ø64 mm, axis exactly at x = 50 mm, y = 0 (centre distance = m·(20+30)/2 = 50 mm), same 8 mm thickness and Ø6 mm bore.\n- **Meshing**: the second gear's teeth are generated with `meets:` from the first, with 0.2 mm play, so the teeth interleave without touching. The joint check confirms it: gear 1 turns 0–360° with no part running into another, and gear 2 turns 0.667× as far (20/30) in the opposite direction — the teeth never cut into each other.\n- **Two separate bodies**, each one closed solid, both flat on the ground for printing.\n\nMain params: `module = 2 mm`, `thick = 8 mm`, `bore = 6 mm`, `teeth1 = 20`, `teeth2 = 30`, `play = 0.2 mm`. The pressure angle is the standard 20° default. Nothing was left unconfirmed."
+    }
+   ],
+   "picture": "complex-2-gear-pair.png"
+  },
+  {
+   "taskId": "complex-1-screw-and-nut",
+   "title": "Hex screw with a nut that fits",
+   "category": "complex",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "6c2cc82177f0",
+   "prompt": "Design a hexagon screw M16 with a pitch of 2 mm, and a nut that fits it. I will print both, so the threads must be real geometry, with a little clearance: the nut must turn on the screw freely, and must hold.\n\n- The screw stands on its head, with its axis on the Z axis. The head lies on the ground, is 10 mm high and measures 24 mm across the flats. Above it the shank is 40 mm long, and has thread from at least 5 mm above the head up to its end.\n- The nut lies on the ground beside it, with its axis parallel to Z through x = 40 mm, y = 0. It is 13 mm high and measures 24 mm across the flats.\n- They are two separate bodies. Both have a normal right-hand thread.",
+   "drawing": null,
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "bodies",
+     "group": "valid",
+     "label": "2 bodies, each one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "2 bodies, 1 solid each",
+     "actual": "head: 1, nut: 1"
+    },
+    {
+     "id": "pitch",
+     "group": "shape",
+     "label": "The screw has a right-hand thread with 2 mm pitch",
+     "weight": 3,
+     "expected": "a crest every 2 mm, rising anticlockwise",
+     "pass": true,
+     "actual": "a crest every 2.00 mm, right-hand"
+    },
+    {
+     "id": "turns",
+     "group": "shape",
+     "label": "The nut goes on the screw without touching",
+     "weight": 4,
+     "expected": "a way to put it on where nothing collides",
+     "pass": true,
+     "actual": "at best 0.0% of the thread collides"
+    },
+    {
+     "id": "holds",
+     "group": "shape",
+     "label": "The thread holds the nut: it cannot be pulled off",
+     "weight": 3,
+     "expected": "a collision when it is pulled without turning",
+     "pass": true,
+     "actual": "when pulled, 13.3% of the thread collides"
+    },
+    {
+     "id": "screw-size",
+     "group": "size",
+     "label": "The screw: head 24 mm across flats and 10 mm high, 50 mm in all",
+     "weight": 2,
+     "expected": "a hexagon to z = 10, the end at z = 50",
+     "pass": true,
+     "actual": "a hexagon, z 0.0 to 50.0"
+    },
+    {
+     "id": "nut-size",
+     "group": "size",
+     "label": "The nut: 24 mm across flats and 13 mm high",
+     "weight": 2,
+     "expected": "a hexagon at x = 40, z from 0 to 13",
+     "pass": true,
+     "actual": "a hexagon, z -0.0 to 13.0"
+    }
+   ],
+   "overlap": 0.9931889388366707,
+   "program": "model(\"M16 screw and nut\")\nparam play = 0.3 mm          # sliding fit: nut turns freely on the screw\nparam pitch = 2 mm\nparam major = 16 mm\nparam head_af = 24 mm        # across flats\nparam head_h = 10 mm\nparam shank_len = 40 mm\nparam thread_len = 35 mm     # from 5 mm above the head to the free end\nparam nut_af = 24 mm\nparam nut_h = 13 mm\nparam nut_x = 40 mm\n\n# --- Screw: hex head on the ground, shank up, axis on Z ---\nhead_sketch = sketch(on: XY) { hex = polygon(center: (0, 0), sides: 6, across: head_af) }\nhead = extrude(head_sketch, distance: head_h)\n\nshank_sketch = sketch(on: head.top) { shank = circle(center: (0, 0), diameter: major) }\nshank = extrude(shank_sketch, distance: shank_len, join: head)\n\n# Real right-hand external thread, starting at the free end of the shank\nscrew_thread = thread(shank.side(shank), size: \"M16\", pitch: pitch, length: thread_len, clearance: play, real: true)\n\n# --- Nut: hex prism on the ground, axis through (40, 0) ---\nnut_sketch = sketch(on: XY) { hex = polygon(center: (nut_x, 0), sides: 6, across: nut_af) }\nnut = extrude(nut_sketch, distance: nut_h)\n\n# Bore at the internal minor diameter plus the fit clearance\nnut_spot = sketch(on: nut.top) { middle = point((nut_x, 0)) }\nnut_bore = hole(nut_spot, diameter: major - 1.0825 * pitch + play, through: true)\n\n# Real right-hand internal thread in the bore\nnut_thread = thread(nut_bore, size: \"M16\", pitch: pitch, type: internal, clearance: play, real: true)\n",
+   "end": "answered",
+   "answer": "Both parts built cleanly and match the request. Checking the report against your list:\n\n- **Screw** — one solid, head flat on the bed at z = 0, 10 mm high, 24 mm across the flats; shank 40 mm long (z 10 → 50); real right-hand M16×2 thread running from z = 15 (5 mm above the head) to the free end at z = 50.\n- **Nut** — one solid, on the bed, 13 mm high, 24 mm across the flats, axis on Z through (40, 0); bore at the internal minor diameter (14.14 mm) with a real right-hand internal thread through it.\n- **Fit** — both threads carry the same 0.3 mm sliding clearance: the external thread is cut 0.3 mm undersize and the internal bore/thread 0.3 mm oversize, so the nut turns on the screw freely while the flanks still overlap enough to hold.\n\nThe part is an M16×2 hex bolt (head 24 A/F × 10 mm, shank Ø16 × 40 mm, 35 mm of thread) and a matching 24 A/F × 13 mm nut, as two separate bodies with real right-hand threads. Main params: `play = 0.3 mm`, `pitch = 2 mm`, `major = 16 mm`, `thread_len = 35 mm`. One thing to note: printed standing up like this, the thread flanks are overhangs (the build flags ~1500 mm²), which is normal for a vertical bolt — print the screw head-down as drawn and the nut flat; if the threads come out rough, a small brim or slower outer walls will help.",
+   "failures": [],
+   "errors": {},
+   "builds": 1,
+   "rounds": 2,
+   "ms": 780439,
+   "usage": {
+    "input": 4911,
+    "cached": 0,
+    "output": 3408
+   },
+   "steps": [
+    {
+     "t": "say",
+     "at": 513318,
+     "text": "I'll design both: an M16×2 hex bolt standing on its head, and a matching hex nut beside it, both with real right-hand threads and a sliding clearance so the nut turns freely but still engages."
+    },
+    {
+     "t": "call",
+     "at": 521266,
+     "tool": "write_model",
+     "input": "model(\"M16 screw and nut\")\nparam play = 0.3 mm          # sliding fit: nut turns freely on the screw\nparam pitch = 2 mm\nparam major = 16 mm\nparam head_af = 24 mm        # across flats\nparam head_h = 10 mm\nparam shank_len = 40 mm\nparam thread_len = 35 mm     # from 5 mm above the head to the free end\nparam nut_af = 24 mm\nparam nut_h = 13 mm\nparam nut_x = 40 mm\n\n# --- Screw: hex head on the ground, shank up, axis on Z ---\nhead_sketch = sketch(on: XY) { hex = polygon(center: (0, 0), sides: 6, across: head_af) }\nhead = extrude(head_sketch, distance: head_h)\n\nshank_sketch = sketch(on: head.top) { shank = circle(center: (0, 0), diameter: major) }\nshank = extrude(shank_sketch, distance: shank_len, join: head)\n\n# Real right-hand external thread, starting at the free end of the shank\nscrew_thread = thread(shank.side(shank), size: \"M16\", pitch: pitch, length: thread_len, clearance: play, real: true)\n\n# --- Nut: hex prism on the ground, axis through (40, 0) ---\nnut_sketch = sketch(on: XY) { hex = polygon(center: (nut_x, 0), sides: 6, across: nut_af) }\nnut = extrude(nut_sketch, distance: nut_h)\n\n# Bore at the internal minor diameter plus the fit clearance\nnut_spot = sketch(on: nut.top) { middle = point((nut_x, 0)) }\nnut_bore = hole(nut_spot, diameter: major - 1.0825 * pitch + play, through: true)\n\n# Real right-hand internal thread in the bore\nnut_thread = thread(nut_bore, size: \"M16\", pitch: pitch, type: internal, clearance: play, real: true)",
+     "ok": true,
+     "answer": "Build 1 of 14. BUILT: every step built (10 steps).\n\nBODIES\n- head \"Head\": 27.71 x 24 x 50 mm (x -13.86 to 13.86, y -12 to 12, z 0 to 50), volume 11.73 cm3 (35% of its box), 1 solid, 93 faces\n    flat faces: head.side(hex_2) looks +Y (back) at y = 12; head.bottom looks -Z (down) at z = 0; head.top looks +Z (up) at z = 10; head.side(hex_5) looks -Y (front) at y = -12; shank.top looks +Z (up) at z = 50\n    round, diameter 16 mm along Z: (0, 0, 12.5)\n    round, diameter 15.7 mm along Z: (0, 0, 15.5) (0, 0, 17) (0, 0, 19) (0, 0, 21) (0, 0, 23) (0, 0, 25) (0, 0, 27) (0, 0, 29) and 11 more\n    round, diameter 13.25 mm along Z: (0, 0, 15.38) (0, 0, 16.58) (0, 0, 18.26) (0, 0, 19.93) (0, 0, 21.61) (0, 0, 24.12) (0, 0, 26.64) (0, 0, 28.31) and 11 more\n- nut \"Nut\": 27.71 x 24 x 13 mm (x 26.14 to 53.86, y -12 to 12, z 0 to 13), volume 4.16 cm3 (48% of its box), 1 solid, 42 faces\n    flat faces: nut.side(hex_2) looks +Y (back) at y = 12; nut.bottom looks -Z (down) at z = 0; nut.top looks +Z (up) at z = 13; nut.side(hex_5) looks -Y (front) at y = -12\n    round, diameter 16.3 mm along Z: (40, 0, 0.41) (40, 0, 12.59) (40, 0, 1.63) (40, 0, 11.37) (40, 0, 3.25) (40, 0, 9.75) (40, 0, 4.88) (40, 0, 8.12) and 1 more\n    round, diameter 14.14 mm along Z: (40, 0, 0.76) (40, 0, 12.24) (40, 0, 2.5) (40, 0, 10.5) (40, 0, 4.5) (40, 0, 8.5) (40, 0, 6.5)\n\nWHERE THINGS ARE (seen from the front)\n- shank, added: x -7.98 to 8, y -8 to 8, z 10 to 50: centred left to right; centred front to back\n- nut_bore, drilled: x 32.93 to 47.07, y -7.07 to 7.07, z 0 to 13: centred left to right; centred front to back\n\nPARTS LIST\n- make: 1 x Head\n- make: 1 x Nut\n\nPUTTING IT TOGETHER (in this order)\n1. head\n2. nut: goes in towards -X, at head\n\nMOVING PARTS\n- none: the program has no hinge, slider or gears. If a part should turn or slide, say so with a joint; then the build checks it, and the person can move it in the view\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 819 mm2 lies flat on the bed\n- CHECK: overhangs: 1515 mm2 overhangs more than 45 degrees and may need support; the largest is near (0.7, 1.2, 33.9)\n\nThe whole part is 67.71 wide (X), 24 deep (Y) and 50 high (Z). Nothing moves in this program yet. If the request has a part that turns, opens or slides, such as a wheel, a lid or a drawer, add its hinge(...) or slider(...) now: only then does the build check it, and can the person move it. Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 780439,
+     "text": "Both parts built cleanly and match the request. Checking the report against your list:\n\n- **Screw** — one solid, head flat on the bed at z = 0, 10 mm high, 24 mm across the flats; shank 40 mm long (z 10 → 50); real right-hand M16×2 thread running from z = 15 (5 mm above the head) to the free end at z = 50.\n- **Nut** — one solid, on the bed, 13 mm high, 24 mm across the flats, axis on Z through (40, 0); bore at the internal minor diameter (14.14 mm) with a real right-hand internal thread through it.\n- **Fit** — both threads carry the same 0.3 mm sliding clearance: the external thread is cut 0.3 mm undersize and the internal bore/thread 0.3 mm oversize, so the nut turns on the screw freely while the flanks still overlap enough to hold.\n\nThe part is an M16×2 hex bolt (head 24 A/F × 10 mm, shank Ø16 × 40 mm, 35 mm of thread) and a matching 24 A/F × 13 mm nut, as two separate bodies with real right-hand threads. Main params: `play = 0.3 mm`, `pitch = 2 mm`, `major = 16 mm`, `thread_len = 35 mm`. One thing to note: printed standing up like this, the thread flanks are overhangs (the build flags ~1500 mm²), which is normal for a vertical bolt — print the screw head-down as drawn and the nut flat; if the threads come out rough, a small brim or slower outer walls will help."
+    }
+   ],
+   "picture": "complex-1-screw-and-nut.png"
+  },
+  {
+   "taskId": "complex-3-pipe-bend",
+   "title": "Pipe bend with two flanges",
+   "category": "complex",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "97b187182f21",
+   "prompt": "Design a pipe bend with a flange at each end, as one solid. All sizes are in millimetres.\n\n- The pipe is 30 mm outside and 24 mm inside. Its middle line starts at the origin and goes straight up to z = 40, turns by a quarter circle of 40 mm radius towards +X, and then goes straight in the direction +X for another 30 mm. So it ends at x = 70, z = 80.\n- At each end there is a round flange of 60 mm diameter and 6 mm thickness. It lies within the length of the pipe: the lower one from z = 0 to z = 6, the other one from x = 64 to x = 70.\n- Each flange has four holes of 6 mm for screws, evenly spaced on a circle of 46 mm. On the lower flange two of them are on the X axis, on the other flange two of them are at the height of the middle line.\n- The inside of the pipe is free from end to end.\n\nUse params with exactly these names: outside, inside, bend_radius.",
+   "drawing": null,
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "100 x 60 x 110 mm",
+     "actual": "100 x 60 x 110 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "57.89 cm3",
+     "actual": "57.89 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "bore",
+     "group": "shape",
+     "label": "Free inside from end to end",
+     "weight": 3,
+     "pass": true,
+     "expected": "free at (0, 0, 1) (0, 0, 20) (11.5, 0, 20) (0, 11.5, 30) (0, 0, 40) (0.61, 0, 46.95) (2.41, 0, 53.68) (5.36, 0, 60) (9.36, 0, 65.71) (14.29, 0, 70.64) (20, 0, 74.64) (26.32, 0, 77.59) (33.05, 0, 79.39) (40, 0, 80) (11, 0, 40) (11.44, 0, 45.04) (12.75, 0, 49.92) (14.89, 0, 54.5) (17.78, 0, 58.64) (21.36, 0, 62.22) (25.5, 0, 65.11) (30.08, 0, 67.25) (34.96, 0, 68.56) (40, 0, 69) (-11, 0, 40) (-10.23, 0, 48.86) (-7.92, 0, 57.44) (-4.17, 0, 65.5) (0.93, 0, 72.78) (7.22, 0, 79.07) (14.5, 0, 84.17) (22.56, 0, 87.92) (31.14, 0, 90.23) (40, 0, 91) (50, 0, 80) (69, 0, 80) (60, 11.5, 80)",
+     "actual": "as expected"
+    },
+    {
+     "id": "wall",
+     "group": "shape",
+     "label": "A wall of 3 mm all along the bend",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (13.5, 0, 40) (13.9, 0, 44.6) (15.1, 0, 49.06) (17.05, 0, 53.25) (19.7, 0, 57.03) (22.97, 0, 60.3) (26.75, 0, 62.95) (30.94, 0, 64.9) (35.4, 0, 66.1) (40, 0, 66.5) (-13.5, 0, 40) (-12.69, 0, 49.29) (-10.27, 0, 58.3) (-6.33, 0, 66.75) (-0.98, 0, 74.39) (5.61, 0, 80.98) (13.25, 0, 86.33) (21.7, 0, 90.27) (30.71, 0, 92.69) (40, 0, 93.5) (13.5, 0, 25) (50, 0, 93.5); free at (15.5, 0, 40) (15.87, 0, 44.25) (16.98, 0, 48.38) (18.78, 0, 52.25) (21.23, 0, 55.75) (24.25, 0, 58.77) (27.75, 0, 61.22) (31.62, 0, 63.02) (35.75, 0, 64.13) (40, 0, 64.5) (-15.6, 0, 40) (-14.76, 0, 49.65) (-12.25, 0, 59.02) (-8.15, 0, 67.8) (-2.59, 0, 75.74) (4.26, 0, 82.59) (12.2, 0, 88.15) (20.98, 0, 92.25) (30.35, 0, 94.76) (40, 0, 95.6)",
+     "actual": "as expected"
+    },
+    {
+     "id": "foot-holes",
+     "group": "holes",
+     "label": "Four holes in the lower flange",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (16.3, 16.3, 3) (-16.3, 16.3, 3) (26.5, 0, 3) (29, 0, 3); free at (23, 0, 3) (-23, 0, 3) (0, 23, 3) (0, -23, 3) (25.7, 0, 3)",
+     "actual": "as expected"
+    },
+    {
+     "id": "head-holes",
+     "group": "holes",
+     "label": "Four holes in the upper flange",
+     "weight": 2,
+     "pass": true,
+     "expected": "material at (67, 16.3, 96.3) (67, -16.3, 63.7) (67, 26.5, 80); free at (67, 23, 80) (67, -23, 80) (67, 0, 103) (67, 0, 57)",
+     "actual": "as expected"
+    },
+    {
+     "id": "sweep-step",
+     "group": "structure",
+     "label": "The bend is a sweep or a turned profile",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of sweep, revolve",
+     "actual": "2"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params outside, inside, bend_radius",
+     "weight": 1,
+     "pass": true,
+     "expected": "outside = 30, inside = 24, bend_radius = 40",
+     "actual": "all there"
+    }
+   ],
+   "overlap": 0.9998769533653254,
+   "program": "model(\"Pipe bend with flanges\")\n\nparam outside = 30 mm\nparam inside = 24 mm\nparam bend_radius = 40 mm\nparam straight_low = 40 mm\nparam straight_high = 30 mm\nparam flange_diameter = 60 mm\nparam flange_thickness = 6 mm\nparam hole_diameter = 6 mm\nparam bolt_circle = 46 mm\n\nexpect(size: (100 mm, 60 mm, 110 mm))\nexpect(hole: 6 mm, at: (23 mm, 0, 3 mm))\nexpect(hole: 6 mm, at: (-23 mm, 0, 3 mm))\nexpect(hole: 6 mm, at: (0, 23 mm, 3 mm))\nexpect(hole: 6 mm, at: (0, -23 mm, 3 mm))\nexpect(hole: 6 mm, at: (67 mm, 23 mm, 80 mm))\nexpect(hole: 6 mm, at: (67 mm, -23 mm, 80 mm))\nexpect(hole: 6 mm, at: (67 mm, 0, 103 mm))\nexpect(hole: 6 mm, at: (67 mm, 0, 57 mm))\n\n# centre line: up to z = 40, quarter circle of bend_radius towards +X, then straight +X\nroute = sketch(on: XZ) {\n  way = path((0, 0), (0, straight_low), arc(to: (bend_radius, straight_low + bend_radius), center: (bend_radius, straight_low), turn: cw), (bend_radius + straight_high, straight_low + bend_radius), closed: false)\n}\n\npipe_sketch = sketch(on: XY) {\n  round = circle(center: (0, 0), diameter: outside)\n}\npipe = sweep(pipe_sketch, path: route)\n\n# lower flange: z = 0 to 6, around the vertical pipe end\nlower_flange_sketch = sketch(on: XY) {\n  ring = circle(center: (0, 0), diameter: flange_diameter)\n}\nlower_flange = extrude(lower_flange_sketch, distance: flange_thickness, join: pipe)\n\n# upper flange: x = 64 to 70, around the horizontal pipe end\nupper_plane = plane(YZ, offset: bend_radius + straight_high - flange_thickness)\nupper_flange_sketch = sketch(on: upper_plane) {\n  ring = circle(center: (0, straight_low + bend_radius), diameter: flange_diameter)\n}\nupper_flange = extrude(upper_flange_sketch, distance: flange_thickness, join: pipe)\n\n# bore last, so it opens through both flanges\nbore_sketch = sketch(on: XY) {\n  round = circle(center: (0, 0), diameter: inside)\n}\nbore = sweep(bore_sketch, path: route, cut: pipe)\n\n# lower flange holes: two on the X axis, two on the Y axis\nlower_holes = sketch(on: XY) {\n  a = point((bolt_circle / 2, 0))\n  b = point((-bolt_circle / 2, 0))\n  c = point((0, bolt_circle / 2))\n  d = point((0, -bolt_circle / 2))\n}\nlower_hole_cut = hole(lower_holes, diameter: hole_diameter, depth: flange_thickness)\n\n# upper flange holes: two at the height of the middle line (z = 80), two above and below\nupper_holes = sketch(on: upper_plane) {\n  a = point((bolt_circle / 2, straight_low + bend_radius))\n  b = point((-bolt_circle / 2, straight_low + bend_radius))\n  c = point((0, straight_low + bend_radius + bolt_circle / 2))\n  d = point((0, straight_low + bend_radius - bolt_circle / 2))\n}\nupper_hole_cut = hole(upper_holes, diameter: hole_diameter, through: true, flip: true)\n",
+   "end": "answered",
+   "answer": "The part is complete and every check passes. The last build confirms:\n\n- **Pipe**: 30 mm outside / 24 mm inside, centre line from the origin up to z = 40, quarter-circle bend of 40 mm radius towards +X, then 30 mm straight, ending at x = 70, z = 80.\n- **Flanges**: 60 mm diameter, 6 mm thick, one at z = 0–6 around the vertical end, one at x = 64–70 around the horizontal end, both joined into the one solid.\n- **Holes**: four 6 mm holes on a 46 mm circle in each flange — on the lower flange two on the X axis (±23, 0) and two on the Y axis; on the upper flange two at the middle-line height z = 80 (y = ±23) and two above/below. All nine expected hole positions are confirmed by the build.\n- **Bore**: cut after the flanges are joined, so the 24 mm inside is free from end to end (the earlier version had the flanges blocking it; fixed).\n- Overall size 100 × 60 × 110 mm, one closed solid, lowest face flat at z = 0.\n\nParams are `outside = 30 mm`, `inside = 24 mm`, `bend_radius = 40 mm`, with the straight lengths, flange size, hole size and bolt circle as further params. The only note is the usual printing one: the horizontal pipe section overhangs and would need support if 3D-printed.",
+   "failures": [],
+   "errors": {
+    "PATH_CLOSED": 1,
+    "HOLE_MISSES_BODY": 1
+   },
+   "builds": 4,
+   "rounds": 5,
+   "ms": 1980480,
+   "usage": {
+    "input": 11495,
+    "cached": 0,
+    "output": 9378
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 748370,
+     "tool": "write_model",
+     "input": "model(\"Pipe bend with flanges\")\n\nparam outside = 30 mm\nparam inside = 24 mm\nparam bend_radius = 40 mm\nparam straight_low = 40 mm\nparam straight_high = 30 mm\nparam flange_diameter = 60 mm\nparam flange_thickness = 6 mm\nparam hole_diameter = 6 mm\nparam bolt_circle = 46 mm\n\nexpect(size: (100 mm, 60 mm, 110 mm))\nexpect(hole: 6 mm, at: (23 mm, 0, 3 mm))\nexpect(hole: 6 mm, at: (-23 mm, 0, 3 mm))\nexpect(hole: 6 mm, at: (0, 23 mm, 3 mm))\nexpect(hole: 6 mm, at: (0, -23 mm, 3 mm))\nexpect(hole: 6 mm, at: (67 mm, 23 mm, 80 mm))\nexpect(hole: 6 mm, at: (67 mm, -23 mm, 80 mm))\nexpect(hole: 6 mm, at: (67 mm, 0, 103 mm))\nexpect(hole: 6 mm, at: (67 mm, 0, 57 mm))\n\n# centre line: up to z = 40, quarter circle of bend_radius towards +X, then straight +X\nroute = sketch(on: XZ) {\n  way = path((0, 0), (0, straight_low), arc(to: (bend_radius, straight_low + bend_radius), center: (bend_radius, straight_low), turn: cw), (bend_radius + straight_high, straight_low + bend_radius))\n}\n\npipe_sketch = sketch(on: XY) {\n  round = circle(center: (0, 0), diameter: outside)\n}\npipe = sweep(pipe_sketch, path: route)\n\nbore_sketch = sketch(on: XY) {\n  round = circle(center: (0, 0), diameter: inside)\n}\nbore = sweep(bore_sketch, path: route, cut: pipe)\n\n# lower flange: z = 0 to 6, around the vertical pipe end\nlower_flange_sketch = sketch(on: XY) {\n  ring = circle(center: (0, 0), diameter: flange_diameter)\n}\nlower_flange = extrude(lower_flange_sketch, distance: flange_thickness, join: pipe)\n\n# upper flange: x = 64 to 70, around the horizontal pipe end\nupper_plane = plane(YZ, offset: bend_radius + straight_high - flange_thickness)\nupper_flange_sketch = sketch(on: upper_plane) {\n  ring = circle(center: (0, straight_low + bend_radius), diameter: flange_diameter)\n}\nupper_flange = extrude(upper_flange_sketch, distance: flange_thickness, join: pipe)\n\n# lower flange holes: two on the X axis, two on the Y axis\nlower_holes = sketch(on: XY) {\n  a = point((bolt_circle / 2, 0))\n  b = point((-bolt_circle / 2, 0))\n  c = point((0, bolt_circle / 2))\n  d = point((0, -bolt_circle / 2))\n}\nlower_hole_cut = hole(lower_holes, diameter: hole_diameter, through: true)\n\n# upper flange holes: two at the height of the middle line (z = 80), two above and below\nupper_holes = sketch(on: upper_plane) {\n  a = point((bolt_circle / 2, straight_low + bend_radius))\n  b = point((-bolt_circle / 2, straight_low + bend_radius))\n  c = point((0, straight_low + bend_radius + bolt_circle / 2))\n  d = point((0, straight_low + bend_radius - bolt_circle / 2))\n}\nupper_hole_cut = hole(upper_holes, diameter: hole_diameter, through: true)",
+     "ok": false,
+     "answer": "Build 1 of 14. NOT BUILT: 1 error.\n\nerror PATH_CLOSED at line 31, column 1: step 'pipe' did not build: sweep \"Pipe\": the path closes on its own start. A sweep needs an open path.\n31 | pipe = sweep(pipe_sketch, path: route)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nNot built because of the errors: bore, lower_flange, upper_flange, lower_hole_cut, upper_hole_cut.\n\nCorrect these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": false,
+     "errors": [
+      "PATH_CLOSED"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 819119,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"arc(to: (bend_radius, straight_low + bend_radius), center: (bend_radius, straight_low), turn: cw), (bend_radius + straight_high, straight_low + bend_radius))\",\n   \"replace\": \"arc(to: (bend_radius, straight_low + bend_radius), center: (bend_radius, straight_low), turn: cw), (bend_radius + straight_high, straight_low + bend_radius), closed: false)\"\n  }\n ]\n}",
+     "ok": false,
+     "answer": "Build 2 of 14. NOT BUILT: 1 error.\n\nerror HOLE_MISSES_BODY at line 67, column 1: step 'upper_hole_cut' did not build: hole \"Upper hole cut\" does not touch the body at point 1 of 4, centre (64, 23, 80) mm: the hole would lie outside the material. The point is within the outer size of the body, but there is no material at that spot: an earlier cut took it away, or it is a gap between two shapes. Move the point to where the body is solid, or make that cut smaller.\n67 | upper_hole_cut = hole(upper_holes, diameter: hole_diameter, through: true)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     An earlier cut goes through the place of this hole.\n\nBODIES (so far, without the steps that failed)\n- pipe \"Pipe\": 100 x 60 x 110 mm (x -30 to 70, y -30 to 30, z 0 to 110), volume 63.8 cm3 (10% of its box), 1 solid, 20 faces\n    flat faces: lower_flange.bottom looks -Z (down) at z = 0; lower_flange.top looks +Z (up) at z = 6; upper_flange.bottom looks -X (left) at x = 64; lower_flange.top looks +Z (up) at z = 6; upper_flange.bottom looks -X (left) at x = 64; pipe.end looks +X (right) at x = 70\n    round, diameter 60 mm along Z: (0, 0, 3)\n    round, diameter 6 mm along Z: (0, -23, 3) (-23, 0, 3) (23, 0, 3) (0, 23, 3) (23, 0, 90.48) (23, 0, 60.15)\n    round, diameter 30 mm along Z: (0, 0, 23)\n    round, diameter 30 mm along X: (52, 0, 80)\n    round, diameter 24 mm along Z: (0, 0, 23)\n    round, diameter 24 mm along X: (52, 0, 80)\n    round, diameter 60 mm along X: (67, 0, 80)\n\nWHERE THINGS ARE (seen from the front)\n- bore, cut away: x -12 to 64, y -12 to 12, z 6 to 92: 18 mm from the left edge and 6 mm from the right edge; centred front to back\n- lower_flange, added: x -29.95 to 30, y -29.99 to 29.99, z 0 to 6: 0.05 mm from the left edge and 40 mm from the right edge; the whole way from front to back\n- upper_flange, added: x 64 to 70, y -29.99 to 29.99, z 50.05 to 110: 94 mm from the left edge and at the right edge; the whole way from front to back\n- lower_hole_cut, drilled: x -26 to 26, y -26 to 25.99, z 0 to 93.19: 4 mm from the left edge and 44 mm from the right edge; centred front to back. GOES THROUGH 3 WALLS with air between them: z 0 to 6, z 55 to 64.2, z 88 to 93.2. If only one was meant, give a depth instead of through\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 2708 mm2 lies flat on the bed\n- CHECK: overhangs: 2159 mm2 overhangs more than 45 degrees and may need support; the largest is near (23, 0, 86.9)\n\nTHE PROGRAM NOW\nmodel(\"Pipe bend with flanges\")\n\nparam outside = 30 mm\nparam inside = 24 mm\nparam bend_radius = 40 mm\nparam straight_low = 40 mm\nparam straight_high = 30 mm\nparam flange_diameter = 60 mm\nparam flange_thickness = 6 mm\nparam hole_diameter = 6 mm\nparam bolt_circle = 46 mm\n\nexpect(size: (100 mm, 60 mm, 110 mm))\nexpect(hole: 6 mm, at: (23 mm, 0, 3 mm))\nexpect(hole: 6 mm, at: (-23 mm, 0, 3 mm))\nexpect(hole: 6 mm, at: (0, 23 mm, 3 mm))\nexpect(hole: 6 mm, at: (0, -23 mm, 3 mm))\nexpect(hole: 6 mm, at: (67 mm, 23 mm, 80 mm))\nexpect(hole: 6 mm, at: (67 mm, -23 mm, 80 mm))\nexpect(hole: 6 mm, at: (67 mm, 0, 103 mm))\nexpect(hole: 6 mm, at: (67 mm, 0, 57 mm))\n\n# centre line: up to z = 40, quarter circle of bend_radius towards +X, then straight +X\nroute = sketch(on: XZ) {\n  way = path((0, 0), (0, straight_low), arc(to: (bend_radius, straight_low + bend_radius), center: (bend_radius, straight_low), turn: cw), (bend_radius + straight_high, straight_low + bend_radius), closed: false)\n}\n\npipe_sketch = sketch(on: XY) {\n  round = circle(center: (0, 0), diameter: outside)\n}\npipe = sweep(pipe_sketch, path: route)\n\nbore_sketch = sketch(on: XY) {\n  round = circle(center: (0, 0), diameter: inside)\n}\nbore = sweep(bore_sketch, path: route, cut: pipe)\n\n# lower flange: z = 0 to 6, around the vertical pipe end\nlower_flange_sketch = sketch(on: XY) {\n  ring = circle(center: (0, 0), diameter: flange_diameter)\n}\nlower_flange = extrude(lower_flange_sketch, distance: flange_thickness, join: pipe)\n\n# upper flange: x = 64 to 70, around the horizontal pipe end\nupper_plane = plane(YZ, offset: bend_radius + straight_high - flange_thickness)\nupper_flange_sketch = sketch(on: upper_plane) {\n  ring = circle(center: (0, straight_low + bend_radius), diameter: flange_diameter)\n}\nupper_flange = extrude(upper_flange_sketch, distance: flange_thickness, join: pipe)\n\n# lower flange holes: two on the X axis, two on the Y axis\nlower_holes = sketch(on: XY) {\n  a = point((bolt_circle / 2, 0))\n  b = point((-bolt_circle / 2, 0))\n  c = point((0, bolt_circle / 2))\n  d = point((0, -bolt_circle / 2))\n}\nlower_hole_cut = hole(lower_holes, diameter: hole_diameter, through: true)\n\n# upper flange holes: two at the height of the middle line (z = 80), two above and below\nupper_holes = sketch(on: upper_plane) {\n  a = point((bolt_circle / 2, straight_low + bend_radius))\n  b = point((-bolt_circle / 2, straight_low + bend_radius))\n  c = point((0, straight_low + bend_radius + bolt_circle / 2))\n  d = point((0, straight_low + bend_radius - bolt_circle / 2))\n}\nupper_hole_cut = hole(upper_holes, diameter: hole_diameter, through: true)\n\nThe whole part is 100 wide (X), 60 deep (Y) and 110 high (Z). Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "HOLE_MISSES_BODY"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 1277351,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"lower_hole_cut = hole(lower_holes, diameter: hole_diameter, through: true)\",\n   \"replace\": \"lower_hole_cut = hole(lower_holes, diameter: hole_diameter, depth: flange_thickness)\"\n  },\n  {\n   \"find\": \"upper_hole_cut = hole(upper_holes, diameter: hole_diameter, through: true)\",\n   \"replace\": \"upper_hole_cut = hole(upper_holes, diameter: hole_diameter, through: true, flip: true)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 3 of 14. BUILT: every step built (14 steps).\n\nBODIES\n- pipe \"Pipe\": 100 x 60 x 110 mm (x -30 to 70, y -30 to 30, z 0 to 110), volume 63.32 cm3 (10% of its box), 1 solid, 22 faces\n    flat faces: lower_flange.bottom looks -Z (down) at z = 0; lower_flange.top looks +Z (up) at z = 6; upper_flange.bottom looks -X (left) at x = 64; pipe.end looks +X (right) at x = 70; upper_flange.bottom looks -X (left) at x = 64; lower_flange.top looks +Z (up) at z = 6\n    round, diameter 60 mm along Z: (0, 0, 3)\n    round, diameter 6 mm along Z: (0, -23, 3) (-23, 0, 3) (23, 0, 3) (0, 23, 3)\n    round, diameter 30 mm along Z: (0, 0, 23)\n    round, diameter 30 mm along X: (52, 0, 80)\n    round, diameter 60 mm along X: (67, 0, 80)\n    round, diameter 6 mm along X: (67, 23, 80) (67, 0, 57) (67, 0, 103) (67, -23, 80)\n    round, diameter 24 mm along X: (52, 0, 80)\n    round, diameter 24 mm along Z: (0, 0, 23)\n\nWHERE THINGS ARE (seen from the front)\n- bore, cut away: x -12 to 64, y -12 to 12, z 6 to 92: 18 mm from the left edge and 6 mm from the right edge; centred front to back\n- lower_flange, added: x -29.95 to 30, y -29.99 to 29.99, z 0 to 6: 0.05 mm from the left edge and 40 mm from the right edge; the whole way from front to back\n- upper_flange, added: x 64 to 70, y -29.99 to 29.99, z 50.05 to 110: 94 mm from the left edge and at the right edge; the whole way from front to back\n- lower_hole_cut, drilled: x -26 to 26, y -26 to 25.99, z 0 to 6: 4 mm from the left edge and 44 mm from the right edge; centred front to back\n- upper_hole_cut, drilled: x 64 to 70, y -26 to 26, z 54 to 105.99: 94 mm from the left edge and at the right edge; centred front to back\n\nEXPECTED: 9 of 9 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 2708 mm2 lies flat on the bed\n- CHECK: overhangs: 2310 mm2 overhangs more than 45 degrees and may need support; the largest is near (23, 0, 87)\n\nTHE PROGRAM NOW\nmodel(\"Pipe bend with flanges\")\n\nparam outside = 30 mm\nparam inside = 24 mm\nparam bend_radius = 40 mm\nparam straight_low = 40 mm\nparam straight_high = 30 mm\nparam flange_diameter = 60 mm\nparam flange_thickness = 6 mm\nparam hole_diameter = 6 mm\nparam bolt_circle = 46 mm\n\nexpect(size: (100 mm, 60 mm, 110 mm))\nexpect(hole: 6 mm, at: (23 mm, 0, 3 mm))\nexpect(hole: 6 mm, at: (-23 mm, 0, 3 mm))\nexpect(hole: 6 mm, at: (0, 23 mm, 3 mm))\nexpect(hole: 6 mm, at: (0, -23 mm, 3 mm))\nexpect(hole: 6 mm, at: (67 mm, 23 mm, 80 mm))\nexpect(hole: 6 mm, at: (67 mm, -23 mm, 80 mm))\nexpect(hole: 6 mm, at: (67 mm, 0, 103 mm))\nexpect(hole: 6 mm, at: (67 mm, 0, 57 mm))\n\n# centre line: up to z = 40, quarter circle of bend_radius towards +X, then straight +X\nroute = sketch(on: XZ) {\n  way = path((0, 0), (0, straight_low), arc(to: (bend_radius, straight_low + bend_radius), center: (bend_radius, straight_low), turn: cw), (bend_radius + straight_high, straight_low + bend_radius), closed: false)\n}\n\npipe_sketch = sketch(on: XY) {\n  round = circle(center: (0, 0), diameter: outside)\n}\npipe = sweep(pipe_sketch, path: route)\n\nbore_sketch = sketch(on: XY) {\n  round = circle(center: (0, 0), diameter: inside)\n}\nbore = sweep(bore_sketch, path: route, cut: pipe)\n\n# lower flange: z = 0 to 6, around the vertical pipe end\nlower_flange_sketch = sketch(on: XY) {\n  ring = circle(center: (0, 0), diameter: flange_diameter)\n}\nlower_flange = extrude(lower_flange_sketch, distance: flange_thickness, join: pipe)\n\n# upper flange: x = 64 to 70, around the horizontal pipe end\nupper_plane = plane(YZ, offset: bend_radius + straight_high - flange_thickness)\nupper_flange_sketch = sketch(on: upper_plane) {\n  ring = circle(center: (0, straight_low + bend_radius), diameter: flange_diameter)\n}\nupper_flange = extrude(upper_flange_sketch, distance: flange_thickness, join: pipe)\n\n# lower flange holes: two on the X axis, two on the Y axis\nlower_holes = sketch(on: XY) {\n  a = point((bolt_circle / 2, 0))\n  b = point((-bolt_circle / 2, 0))\n  c = point((0, bolt_circle / 2))\n  d = point((0, -bolt_circle / 2))\n}\nlower_hole_cut = hole(lower_holes, diameter: hole_diameter, depth: flange_thickness)\n\n# upper flange holes: two at the height of the middle line (z = 80), two above and below\nupper_holes = sketch(on: upper_plane) {\n  a = point((bolt_circle / 2, straight_low + bend_radius))\n  b = point((-bolt_circle / 2, straight_low + bend_radius))\n  c = point((0, straight_low + bend_radius + bolt_circle / 2))\n  d = point((0, straight_low + bend_radius - bolt_circle / 2))\n}\nupper_hole_cut = hole(upper_holes, diameter: hole_diameter, through: true, flip: true)\n\nThe whole part is 100 wide (X), 60 deep (Y) and 110 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 1589227,
+     "text": "The build succeeded, but I found a real defect: the bore was cut **before** the flanges were joined, so the solid flange discs block the pipe at both ends (the report shows the bore only from z=6 to 92). The request says the inside must be free end to end. I'll cut the bore after the flanges are joined."
+    },
+    {
+     "t": "call",
+     "at": 1590239,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"bore_sketch = sketch(on: XY) {\\n  round = circle(center: (0, 0), diameter: inside)\\n}\\nbore = sweep(bore_sketch, path: route, cut: pipe)\\n\\n\",\n   \"replace\": \"\"\n  },\n  {\n   \"find\": \"upper_flange = extrude(upper_flange_sketch, distance: flange_thickness, join: pipe)\",\n   \"replace\": \"upper_flange = extrude(upper_flange_sketch, distance: flange_thickness, join: pipe)\\n\\n# bore last, so it opens through both flanges\\nbore_sketch = sketch(on: XY) {\\n  round = circle(center: (0, 0), diameter: inside)\\n}\\nbore = sweep(bore_sketch, path: route, cut: pipe)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "To replace a whole step, find needs only its name. That is shorter.\n\nBuild 4 of 14. BUILT: every step built (14 steps).\n\nBODIES\n- pipe \"Pipe\": 100 x 60 x 110 mm (x -30 to 70, y -30 to 30, z 0 to 110), volume 57.89 cm3 (9% of its box), 1 solid, 23 faces\n    flat faces: lower_flange.bottom looks -Z (down) at z = 0; lower_flange.top looks +Z (up) at z = 6; pipe.end looks +X (right) at x = 70; upper_flange.bottom looks -X (left) at x = 64\n    round, diameter 60 mm along Z: (0, 0, 3)\n    round, diameter 6 mm along Z: (0, -23, 3) (-23, 0, 3) (23, 0, 3) (0, 23, 3)\n    round, diameter 24 mm along Z: (0, 0, 20)\n    round, diameter 30 mm along Z: (0, 0, 23)\n    round, diameter 24 mm along X: (55, 0, 80)\n    round, diameter 30 mm along X: (52, 0, 80)\n    round, diameter 60 mm along X: (67, 0, 80)\n    round, diameter 6 mm along X: (67, 23, 80) (67, 0, 57) (67, 0, 103) (67, -23, 80)\n\nWHERE THINGS ARE (seen from the front)\n- lower_flange, added: x -29.95 to 30, y -29.99 to 29.99, z 0 to 6: 0.05 mm from the left edge and 40 mm from the right edge; the whole way from front to back\n- upper_flange, added: x 64 to 70, y -29.99 to 29.99, z 50.05 to 110: 94 mm from the left edge and at the right edge; the whole way from front to back\n- bore, cut away: x -12 to 70, y -12 to 12, z 0 to 92: 18 mm from the left edge and at the right edge; centred front to back\n- lower_hole_cut, drilled: x -26 to 26, y -26 to 25.99, z 0 to 6: 4 mm from the left edge and 44 mm from the right edge; centred front to back\n- upper_hole_cut, drilled: x 64 to 70, y -26 to 26, z 54 to 105.99: 94 mm from the left edge and at the right edge; centred front to back\n\nEXPECTED: 9 of 9 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 2257 mm2 lies flat on the bed\n- CHECK: overhangs: 2394 mm2 overhangs more than 45 degrees and may need support; the largest is near (52, 0, 66.3)\n\nTHE PROGRAM NOW\nmodel(\"Pipe bend with flanges\")\n\nparam outside = 30 mm\nparam inside = 24 mm\nparam bend_radius = 40 mm\nparam straight_low = 40 mm\nparam straight_high = 30 mm\nparam flange_diameter = 60 mm\nparam flange_thickness = 6 mm\nparam hole_diameter = 6 mm\nparam bolt_circle = 46 mm\n\nexpect(size: (100 mm, 60 mm, 110 mm))\nexpect(hole: 6 mm, at: (23 mm, 0, 3 mm))\nexpect(hole: 6 mm, at: (-23 mm, 0, 3 mm))\nexpect(hole: 6 mm, at: (0, 23 mm, 3 mm))\nexpect(hole: 6 mm, at: (0, -23 mm, 3 mm))\nexpect(hole: 6 mm, at: (67 mm, 23 mm, 80 mm))\nexpect(hole: 6 mm, at: (67 mm, -23 mm, 80 mm))\nexpect(hole: 6 mm, at: (67 mm, 0, 103 mm))\nexpect(hole: 6 mm, at: (67 mm, 0, 57 mm))\n\n# centre line: up to z = 40, quarter circle of bend_radius towards +X, then straight +X\nroute = sketch(on: XZ) {\n  way = path((0, 0), (0, straight_low), arc(to: (bend_radius, straight_low + bend_radius), center: (bend_radius, straight_low), turn: cw), (bend_radius + straight_high, straight_low + bend_radius), closed: false)\n}\n\npipe_sketch = sketch(on: XY) {\n  round = circle(center: (0, 0), diameter: outside)\n}\npipe = sweep(pipe_sketch, path: route)\n\n# lower flange: z = 0 to 6, around the vertical pipe end\nlower_flange_sketch = sketch(on: XY) {\n  ring = circle(center: (0, 0), diameter: flange_diameter)\n}\nlower_flange = extrude(lower_flange_sketch, distance: flange_thickness, join: pipe)\n\n# upper flange: x = 64 to 70, around the horizontal pipe end\nupper_plane = plane(YZ, offset: bend_radius + straight_high - flange_thickness)\nupper_flange_sketch = sketch(on: upper_plane) {\n  ring = circle(center: (0, straight_low + bend_radius), diameter: flange_diameter)\n}\nupper_flange = extrude(upper_flange_sketch, distance: flange_thickness, join: pipe)\n\n# bore last, so it opens through both flanges\nbore_sketch = sketch(on: XY) {\n  round = circle(center: (0, 0), diameter: inside)\n}\nbore = sweep(bore_sketch, path: route, cut: pipe)\n\n# lower flange holes: two on the X axis, two on the Y axis\nlower_holes = sketch(on: XY) {\n  a = point((bolt_circle / 2, 0))\n  b = point((-bolt_circle / 2, 0))\n  c = point((0, bolt_circle / 2))\n  d = point((0, -bolt_circle / 2))\n}\nlower_hole_cut = hole(lower_holes, diameter: hole_diameter, depth: flange_thickness)\n\n# upper flange holes: two at the height of the middle line (z = 80), two above and below\nupper_holes = sketch(on: upper_plane) {\n  a = point((bolt_circle / 2, straight_low + bend_radius))\n  b = point((-bolt_circle / 2, straight_low + bend_radius))\n  c = point((0, straight_low + bend_radius + bolt_circle / 2))\n  d = point((0, straight_low + bend_radius - bolt_circle / 2))\n}\nupper_hole_cut = hole(upper_holes, diameter: hole_diameter, through: true, flip: true)\n\nThe whole part is 100 wide (X), 60 deep (Y) and 110 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 1980478,
+     "text": "The part is complete and every check passes. The last build confirms:\n\n- **Pipe**: 30 mm outside / 24 mm inside, centre line from the origin up to z = 40, quarter-circle bend of 40 mm radius towards +X, then 30 mm straight, ending at x = 70, z = 80.\n- **Flanges**: 60 mm diameter, 6 mm thick, one at z = 0–6 around the vertical end, one at x = 64–70 around the horizontal end, both joined into the one solid.\n- **Holes**: four 6 mm holes on a 46 mm circle in each flange — on the lower flange two on the X axis (±23, 0) and two on the Y axis; on the upper flange two at the middle-line height z = 80 (y = ±23) and two above/below. All nine expected hole positions are confirmed by the build.\n- **Bore**: cut after the flanges are joined, so the 24 mm inside is free from end to end (the earlier version had the flanges blocking it; fixed).\n- Overall size 100 × 60 × 110 mm, one closed solid, lowest face flat at z = 0.\n\nParams are `outside = 30 mm`, `inside = 24 mm`, `bend_radius = 40 mm`, with the straight lengths, flange size, hole size and bolt circle as further params. The only note is the usual printing one: the horizontal pipe section overhangs and would need support if 3D-printed."
+    }
+   ],
+   "picture": "complex-3-pipe-bend.png"
+  }
+ ]
+}

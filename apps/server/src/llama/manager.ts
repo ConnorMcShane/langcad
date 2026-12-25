@@ -14,6 +14,7 @@ import type { AiConfig, LlamaModelConfig } from '../config.js';
 import { BIND_HOST, expandHome } from '../config.js';
 import { scrubbedEnv } from '../keys.js';
 import { readMemory, type Memory } from './memory.js';
+import { forgetOld, tooMuchSwapping, type SwapSample } from './swap.js';
 import type { LlamaEndpoint } from '../adapters/llamacpp.js';
 
 export type LlamaState =
@@ -52,15 +53,19 @@ export function modelPaths(m: LlamaModelConfig): ModelPaths {
   return out;
 }
 
+/** The llama-server that runs this model: its own, or the one for all. */
+export const binaryOf = (config: AiConfig['llama'], model: LlamaModelConfig): string => model.binary ?? config.binary;
+
 // Returns the first problem with the setup, or undefined when the model can be started.
 export function preflight(config: AiConfig['llama'], model: LlamaModelConfig): string | undefined {
-  if (!existsSync(config.binary)) {
-    return `llama-server not found at ${config.binary}. Install the official llama.cpp release there, or set llama.binary in apps/server/ai.config.json.`;
+  const binary = binaryOf(config, model);
+  if (!existsSync(binary)) {
+    return `llama-server not found at ${binary}. Install the official llama.cpp release there, or set ${model.binary === undefined ? 'llama.binary' : `binary of "${model.id}"`} in apps/server/ai.config.json.`;
   }
   try {
-    accessSync(config.binary, constants.X_OK);
+    accessSync(binary, constants.X_OK);
   } catch {
-    return `llama-server at ${config.binary} is not executable.`;
+    return `llama-server at ${binary} is not executable.`;
   }
   const p = modelPaths(model);
   if (!isFile(p.modelPath)) {
@@ -80,6 +85,8 @@ function isFile(p: string): boolean {
   }
 }
 
+const ENOUGH_THINKING = '\nThat is enough thinking. I will now act on it with a tool call.\n';
+
 // The arguments the brief requires, plus the loopback bind and a per-run key (sent by env, not argv).
 export function serverArgs(config: AiConfig['llama'], model: LlamaModelConfig): string[] {
   const p = modelPaths(model);
@@ -88,7 +95,7 @@ export function serverArgs(config: AiConfig['llama'], model: LlamaModelConfig): 
   args.push(
     '--jinja',
     '-c',
-    String(config.contextSize),
+    String(model.contextSize ?? config.contextSize),
     '-np',
     String(config.parallel),
     '--cache-ram',
@@ -97,6 +104,8 @@ export function serverArgs(config: AiConfig['llama'], model: LlamaModelConfig): 
     BIND_HOST,
     '--port',
     String(config.port),
+    // Without a limit a model can spend its whole reply on thoughts, and then nothing is built.
+    ...(model.thinkingTokens !== undefined ? ['--reasoning-budget', String(model.thinkingTokens), '--reasoning-budget-message', ENOUGH_THINKING] : []),
     ...(model.args ?? []),
   );
   return args;
@@ -128,7 +137,7 @@ export class LlamaManager {
   private readonly memoryFn: () => Promise<Memory | undefined>;
   private guard: NodeJS.Timeout | undefined;
   /** Why the memory guard stopped the model. */
-  private outOfMemory: string | undefined;
+  private guardReason: string | undefined;
 
   constructor(private readonly opts: LlamaManagerOptions) {
     this.fetchFn = opts.fetchFn ?? fetch;
@@ -145,6 +154,11 @@ export class LlamaManager {
   // so it does not hold the port or memory until the next model start.
   reclaimAtStartup(): Promise<void> {
     return this.serial(() => this.reclaimOrphan());
+  }
+
+  /** Why the guard stopped the model, for a computer short of memory or one that swaps too much. */
+  get stoppedToProtect(): string | undefined {
+    return this.guardReason;
   }
 
   status(): LlamaState {
@@ -240,10 +254,10 @@ export class LlamaManager {
     this.key = randomBytes(32).toString('hex');
     this.stderrTail = [];
     const args = serverArgs(this.opts.config, model);
-    const env = { ...scrubbedEnv(this.env), LLAMA_API_KEY: this.key };
+    const env = { ...scrubbedEnv(this.env), ...model.env, LLAMA_API_KEY: this.key };
     let child: ChildProcess;
     try {
-      child = this.spawnFn(this.opts.config.binary, args, { stdio: ['ignore', 'pipe', 'pipe'], env, windowsHide: true });
+      child = this.spawnFn(binaryOf(this.opts.config, model), args, { stdio: ['ignore', 'pipe', 'pipe'], env, windowsHide: true });
     } catch (e) {
       this.setState({ status: 'failed', modelId, reason: `could not start llama-server: ${(e as Error).message}` });
       return this.state;
@@ -253,7 +267,7 @@ export class LlamaManager {
     this.watchMemory(child, name);
     this.setState({ status: 'starting', modelId });
     this.log(`llama-server starting for ${modelId} on ${BIND_HOST}:${this.opts.config.port}`);
-    await this.writePidFile(child.pid);
+    await this.writePidFile(child.pid, binaryOf(this.opts.config, model));
 
     const exited = new Promise<void>((resolveExit) => {
       child.once('exit', (code, signal) => {
@@ -262,8 +276,8 @@ export class LlamaManager {
         this.child = undefined;
         this.removePidFile();
         this.key = '';
-        if (this.outOfMemory !== undefined) {
-          this.setState({ status: 'failed', modelId, reason: this.outOfMemory });
+        if (this.guardReason !== undefined) {
+          this.setState({ status: 'failed', modelId, reason: this.guardReason });
           return;
         }
         // A requested stop publishes 'stopped' itself, once the process has gone.
@@ -329,19 +343,24 @@ export class LlamaManager {
     return this.state;
   }
 
-  /** Stops the model when memory is nearly gone. Two readings in a row, so that a short peak does not end a reply. */
+  /** Stops the model when memory is nearly gone, in two readings in a row, so that a short peak does not end a reply. Also when macOS keeps writing memory to the disk. */
   private watchMemory(child: ChildProcess, name: string): void {
-    this.outOfMemory = undefined;
+    this.guardReason = undefined;
     clearInterval(this.guard);
     let low = 0;
+    const swap: SwapSample[] = [];
     const timer = setInterval(() => {
       if (this.child !== child) return clearInterval(timer);
       void this.memoryFn().then((memory) => {
         low = memory?.critical ? low + 1 : 0;
-        if (low < 2 || this.child !== child || this.outOfMemory !== undefined) return;
+        if (memory?.swapoutMB !== undefined) swap.push({ at: Date.now(), swapoutMB: memory.swapoutMB });
+        forgetOld(swap);
+        const swapping = tooMuchSwapping(swap);
+        if ((low < 2 && swapping === null) || this.child !== child || this.guardReason !== undefined) return;
         clearInterval(timer);
-        this.outOfMemory = `${name} was stopped, because the computer was nearly out of memory. Close other apps and start it again, or choose a smaller model.`;
-        this.log('llama-server stopped: memory nearly full');
+        const why = low >= 2 ? 'the computer was nearly out of memory' : 'the computer kept moving memory to the disk, which slows it down and wears the disk';
+        this.guardReason = `${name} was stopped, because ${why}. Close other apps and start it again, or choose a smaller model.`;
+        this.log(`llama-server stopped: ${low >= 2 ? 'memory nearly full' : swapping}`);
         // At once: a polite stop can take longer than the memory lasts.
         child.kill('SIGKILL');
       });
@@ -387,11 +406,11 @@ export class LlamaManager {
   // pid only if the live process still has that exact command path and start time, so a reused pid or a
   // user's own llama-server is never touched.
 
-  private async writePidFile(pid: number | undefined): Promise<void> {
+  private async writePidFile(pid: number | undefined, binary: string): Promise<void> {
     if (pid === undefined) return;
     const startedAt = await psField(pid, 'lstart=');
     if (startedAt === '') return; // cannot be identified later, so do not record it
-    const record: PidRecord = { pid, binary: resolve(this.opts.config.binary), startedAt };
+    const record: PidRecord = { pid, binary: resolve(binary), startedAt };
     mkdirSync(dirname(this.opts.pidFile), { recursive: true });
     writeFileSync(this.opts.pidFile, `${JSON.stringify(record)}\n`, { mode: 0o600 });
   }
@@ -407,9 +426,11 @@ export class LlamaManager {
     const record = readPidRecord(this.opts.pidFile);
     this.removePidFile();
     if (!record || record.pid <= 1 || !isAlive(record.pid)) return;
-    const binary = resolve(this.opts.config.binary);
+    // Only a binary that the config names, now or for one of its models.
+    const known = [this.opts.config.binary, ...this.opts.config.models.flatMap((m) => m.binary ?? [])].map((b) => resolve(b));
+    const { binary } = record;
     const [command, startedAt] = await Promise.all([psField(record.pid, 'command='), psField(record.pid, 'lstart=')]);
-    const isOurBinary = record.binary === binary && (command === binary || command.startsWith(`${binary} `));
+    const isOurBinary = known.includes(binary) && (command === binary || command.startsWith(`${binary} `));
     if (!isOurBinary || startedAt !== record.startedAt) {
       this.log(`pid file names pid ${record.pid}, which is not the llama-server it recorded. Left alone.`);
       return;

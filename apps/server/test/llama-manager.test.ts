@@ -1,5 +1,6 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { toMemory } from '../src/llama/memory.js';
+import { toMemory, toSwapoutMB } from '../src/llama/memory.js';
+import { forgetOld, tooMuchSwapping, type SwapSample } from '../src/llama/swap.js';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -415,6 +416,25 @@ function readyLine(runner: ChildProcess, pidFile: string): Promise<number> {
 }
 
 describe('llama manager: flags and preflight', () => {
+  it('runs a model with its own llama-server and context length when it names them', async () => {
+    const env = await setup();
+    const [first, second] = env.config.models as [(typeof env.config.models)[number], (typeof env.config.models)[number]];
+    const own = { ...second, binary: join(env.dir, 'missing-server'), contextSize: 32768 };
+    const context = (m: typeof first): string | undefined => serverArgs(env.config, m)[serverArgs(env.config, m).indexOf('-c') + 1];
+    expect(context(own)).toBe('32768');
+    expect(context(first)).toBe(String(env.config.contextSize));
+    expect(preflight(env.config, own)).toMatch(/not found at .*missing-server.*binary of "qwen3.5-4b"/);
+    expect(preflight(env.config, first)).toBeUndefined();
+  });
+
+  it('limits the thoughts of a model that thinks, and only of that one', async () => {
+    const env = await setup();
+    const model = env.config.models[0] as (typeof env.config.models)[number];
+    const args = serverArgs(env.config, { ...model, thinkingTokens: 4096 });
+    expect(args[args.indexOf('--reasoning-budget') + 1]).toBe('4096');
+    expect(serverArgs(env.config, model)).not.toContain('--reasoning-budget');
+  });
+
   it('builds the argument list from config, bound to loopback', async () => {
     const env = await setup();
     const args = serverArgs(env.config, env.config.models[0] as (typeof env.config.models)[number]);
@@ -449,7 +469,42 @@ describe('llama manager: memory', () => {
     expect(m.status()).toMatchObject({ status: 'failed', reason: expect.stringMatching(/^Big was stopped, because the computer was nearly out of memory/) });
   });
 
+  it('stops a running model when the computer keeps swapping, counted from its start', async () => {
+    const pids: number[] = [];
+    // A lot was written before the start. That says nothing about this model.
+    const written = [900_000, 900_100, 907_900, 908_100];
+    const m = manager(big(await setup(), 1), { guardMs: 300, memoryFn: async () => ({ freeGiB: 8, critical: false, swapoutMB: m.status().status === 'ready' ? (written.shift() ?? 908_100) : 900_000 }) }, pids);
+    expect((await m.start('gemma-4-e4b')).status).toBe('ready');
+    expect(m.stoppedToProtect).toBeUndefined();
+    expect(await waitDead(pids[0]!)).toBe(true);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(written).toEqual([]);
+    expect(m.status()).toMatchObject({ status: 'failed', reason: expect.stringMatching(/^Big was stopped, because the computer kept moving memory to the disk/) });
+    expect(m.stoppedToProtect).toMatch(/moving memory to the disk/);
+    // It can be started again, and counts anew.
+    expect((await m.start('gemma-4-e4b')).status).toBe('ready');
+    expect(m.stoppedToProtect).toBeUndefined();
+  });
+
+  it('gives the same answer about swapping when it forgets what is older than an hour', () => {
+    const run = (rate: number, seconds: number): { why: string | null; kept: number } => {
+      const samples: SwapSample[] = [];
+      for (let s = 0; s <= seconds; s++) {
+        samples.push({ at: s * 1000, swapoutMB: s * rate });
+        forgetOld(samples);
+        const why = tooMuchSwapping(samples);
+        if (why !== null) return { why, kept: samples.length };
+      }
+      return { why: null, kept: samples.length };
+    };
+    expect(run(20, 200)).toEqual({ why: 'more than 10 MB a second went to the swap file for a minute', kept: 61 });
+    expect(run(3, 7200).why).toMatch(/within an hour/);
+    expect(run(2, 7200)).toEqual({ why: null, kept: 3601 });
+  });
+
   it('reads what macOS reports', () => {
+    expect(toSwapoutMB('Mach Virtual Memory Statistics: (page size of 16384 bytes)\nSwapouts:   100.\n')).toBe(1.6384);
+    expect(toSwapoutMB('nonsense')).toBeUndefined();
     expect(toMemory('75\n1\n', 16 * 1024 ** 3)).toEqual({ freeGiB: 12, critical: false });
     expect(toMemory('4\n2\n', 16 * 1024 ** 3)?.critical).toBe(true);
     expect(toMemory('30\n4\n', 16 * 1024 ** 3)?.critical).toBe(true);

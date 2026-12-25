@@ -381,13 +381,13 @@ describe('providers and local model routes', () => {
     expect(JSON.parse(s.text)).toMatchObject({ state: { status: 'stopped' } });
     const st = await call(h.port, { path: '/api/llama/status' });
     const body = JSON.parse(st.text) as { models: Array<{ id: string; capabilities: { imageInput: boolean }; hasVision: boolean; imageInputNote?: string }> };
-    expect(body.models.map((m) => m.id)).toEqual(['qwen4-35b', 'gemma-4-e4b', 'qwen3.5-9b', 'qwen3.5-4b']);
+    expect(body.models.map((m) => m.id)).toEqual(['qwen4-35b', 'qwen4-35b-4bit', 'gemma-4-e4b', 'qwen3.5-9b', 'qwen3.5-4b']);
     expect(body.models[0]?.capabilities.imageInput).toBe(true);
     // hasVision and capabilities.imageInput must agree for every model.
     for (const m of body.models) expect(m.hasVision).toBe(m.capabilities.imageInput);
     // Qwen3.5 9B was tested with a drawing. The 4B has a projector file installed too, but was not: it is off and labelled as such.
-    expect(body.models[2]).toMatchObject({ hasVision: true });
-    expect(body.models[3]).toMatchObject({ hasVision: false, imageInputNote: 'not tested' });
+    expect(body.models[3]).toMatchObject({ hasVision: true });
+    expect(body.models[4]).toMatchObject({ hasVision: false, imageInputNote: 'not tested' });
     expect(body.models[0]?.imageInputNote).toBeUndefined();
   });
 

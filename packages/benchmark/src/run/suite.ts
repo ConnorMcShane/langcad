@@ -62,6 +62,8 @@ export interface SuiteOptions {
   readonly note: string;
   /** A run that was paused: its finished tasks are kept. */
   readonly resume?: Run;
+  /** Another time limit for each task. A run with one is not compared with the others: its config says so. */
+  readonly minutes?: number;
   readonly log: (line: string) => void;
   readonly signal: AbortSignal;
 }
@@ -83,7 +85,7 @@ export async function runSuite(o: SuiteOptions): Promise<{ readonly run: Run; re
     finishedAt: new Date().toISOString(),
     note: o.note,
     model: runner.info,
-    config: { ...runner.config, guide: 'the short guide, and the full reference as a tool', 'builds for a task': '14', 'steps for a task': String(LIMITS.rounds), 'time for a task': `${LIMITS.minutes} min` },
+    config: { ...runner.config, guide: 'the short guide, and the full reference as a tool', 'builds for a task': '14', 'steps for a task': String(LIMITS.rounds), 'time for a task': `${o.minutes ?? LIMITS.minutes} min` },
     versions: o.resume?.versions ?? now,
     whole: TASKS.every((t) => results.some((r) => r.taskId === t.id)),
     summary: summarize(results),
@@ -116,7 +118,7 @@ export async function runSuite(o: SuiteOptions): Promise<{ readonly run: Run; re
     });
     recorder.watch(bench);
     const from = Date.now();
-    const signal = AbortSignal.any([o.signal, AbortSignal.timeout(LIMITS.minutes * 60_000)]);
+    const signal = AbortSignal.any([o.signal, AbortSignal.timeout((o.minutes ?? LIMITS.minutes) * 60_000)]);
     let outcome: TaskOutcome;
     try {
       outcome = await runner.run({ system: systemPrompt(task.prompt), prompt: task.prompt, image: task.drawing ? { mediaType: 'image/png', data: drawing(task.drawing).toString('base64') } : null, bench, recorder, signal });

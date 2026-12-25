@@ -57,7 +57,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Language by itself | The language in a package of its own | live | Parser, compiler, writer, guide and parts library are a package that uses no other. A test fails when a package reaches over its border |
 | Language by itself | The engine as a tool anyone can use | live | A program goes in; a report, a picture, a guide, drawings and files for printing come out, without the app. The app writes its files with the same code |
 | Language by itself | Ready to publish | live | The language and the engine can each be packed for others, with a page, examples, version rules and their licences. Tried from an outside folder. Nothing is published: that waits for the name and your yes |
-| Later | Local models again | planned | After the app is finished, as you decided |
+| Later | Local models again | live | Qwen4 35B at 4-bit, which thinks before each reply. 94% on the four complex parts in one try each, against 48% for the 2-bit model. Slow: 10 to 90 minutes for a complex part. The 2-bit model stays the default. The app stops a local model when the Mac keeps swapping. Left: more tries, best at night |
 | Later | Largest code files split | building | Easier to work on; nothing you would see. The reader of the program is five files, the feature steps are ten, and the feature window is seven. Left: the files that hold projects, the 3D view and the open model |
 | Later | Several tries for each benchmark task | planned | Matters mostly for local models |
 | Later | Sheet metal and strength checks | planned | Not wanted yet |
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 15:28 | A second local model to choose: Qwen4 35B at 4-bit, which thinks before each reply. The app now stops any local model when the Mac keeps writing memory to the disk, because two test runs did so beside other work |
 | 2026-12-25 15:26 | The console for Hue bulbs is designed, wired and one of the examples. It builds without a warning and fits a small printer. Large designs build in about half the time on the assistant's side: the synth took 35 seconds and takes 17 |
 | 2026-12-25 15:13 | The synth is wired: two converter boards and nine cables with their pins. Mended on the way: a part that the program hides is now hidden in the 3D view too |
 | 2026-12-25 14:59 | Robot arms have a body: hollow and rounded, with the motors inside. The first try with Opus changed little, because the example did not reach it when a request had several lines; mended, and the second try has it. One run each, so this is a good sign and no proof |
@@ -105,6 +106,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | 2026-12-25 11:55 | The assembly guide builds in groups: parts that are screwed together inside are put together apart from the rest, and then go in as one. Wires from a group to the rest are joined just before it goes in. The exploded view shows the same |
 | 2026-12-25 11:38 | Your printer and filament: a list in the print check, with the A1 mini and PLA to begin with. The assistant is told both, and a build names each printed part that does not fit on the bed in any direction |
 | 2026-12-25 11:29 | A wiring list in the assembly guide: `pins` names what a cable joins (language 1.24), also in the Cable window. Haiku and Opus each designed a lamp base with a Raspberry Pi Pico and its wires. Opus: nine wires, no warnings, a clamp for the USB cable. Haiku: three wires, with three warnings about its brass inserts |
+| 2026-12-25 11:10 | On a branch: a 4-bit Qwen4 35B that thinks, as a second local model (ADR-049), and `npm run bench:local`, which compares settings and stops a model before it harms the computer. Results and how to switch: `docs/LOCAL_MODELS.md` |
 | 2026-12-25 11:08 | Room for cables: `channel` cuts a groove or a round hole that follows a cable (language 1.23), also from the Cable window. The assistant has an example with holding tabs and a slot in a wall. A bend that is too sharp for the wires gets a warning |
 | 2026-12-25 10:51 | Cables (asked by the user): a Cable button runs one between two faces you click, and the assistant can draw them too (`cable`, language 1.22, ADR-042). The length is in the parts list, cables go in last in the guide, and one that runs through a part gets a warning |
 | 2026-12-25 10:27 | Parts that look printed (asked by the user): `hull` draws a smooth outline round circles, with a waist for arms; a fillet of many edges rounds what it can and names what stayed sharp; the assistant learns the style from a robot arm; the build names parts that are bare flat plates (language 1.21, ADR-041). First try by Opus: a robot arm with four motors, every check passed |

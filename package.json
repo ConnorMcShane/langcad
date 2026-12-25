@@ -25,6 +25,7 @@
     "dev:ai": "npm run dev --workspace @cad/server",
     "cad": "tsx packages/engine/src/cli.ts",
     "bench": "tsx packages/benchmark/src/cli.ts",
+    "bench:local": "caffeinate -i tsx packages/benchmark/src/local.ts",
     "notices": "node scripts/third-party-notices.mjs",
     "build": "npm run build --workspace @cad/web",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.json --noEmit",

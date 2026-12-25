@@ -29,6 +29,18 @@
         "capabilities": { "tools": true, "parallelToolCalls": false, "imageInput": true, "reasoningBlocks": true, "structuredOutput": "grammar" }
       },
       {
+        "id": "qwen4-35b-4bit",
+        "displayName": "Qwen4 35B 4-bit (local, thinks, slow)",
+        "dir": "~/models/qwen4-35B-A3B-IQ4_XS",
+        "model": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+        "mmproj": "mmproj-F16.gguf",
+        "memoryGiB": 7.5,
+        "thinkingTokens": 4096,
+        "args": ["--cache-ram", "0", "--no-mmproj-offload", "-ngl", "99", "-cmoe", "-fit", "off", "--moe-cache-mib", "3072", "-ub", "2048", "--no-repack"],
+        "env": { "LLAMA_MOE_CACHE_DIRECT_IO": "1" },
+        "capabilities": { "tools": true, "parallelToolCalls": false, "imageInput": true, "reasoningBlocks": true, "structuredOutput": "grammar" }
+      },
+      {
         "id": "gemma-4-e4b",
         "displayName": "Gemma 4 E4B (local)",
         "dir": "~/models/gemma-4-E4B",

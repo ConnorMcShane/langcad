@@ -14,7 +14,7 @@ describe('config', () => {
   it('loads the shipped config with home paths expanded and the local models', () => {
     const cfg = loadConfig(DEFAULT_CONFIG_PATH);
     expect(cfg.llama.binary).toBe(`${homedir()}/models/llama.cpp/llama-server`);
-    expect(cfg.llama.models.map((m) => m.id)).toEqual(['qwen4-35b', 'gemma-4-e4b', 'qwen3.5-9b', 'qwen3.5-4b']);
+    expect(cfg.llama.models.map((m) => m.id)).toEqual(['qwen4-35b', 'qwen4-35b-4bit', 'gemma-4-e4b', 'qwen3.5-9b', 'qwen3.5-4b']);
     expect(cfg.llama.models[0]?.dir).toBe(`${homedir()}/models/qwen4-35B-A3B`);
     expect(cfg.server.port).toBe(5174);
     expect(cfg.llama.port).not.toBe(11434); // the user's Ollama port is never used
@@ -75,8 +75,16 @@ describe('config', () => {
       return () => parseConfig(c);
     };
     expect(with_({ args: ['-fitt', '900'], memoryGiB: 4 })).not.toThrow();
+    expect(with_({ binary: '~/other/llama-server', contextSize: 32768 })).not.toThrow();
+    expect(with_({ contextSize: 100 })).toThrow(/contextSize/);
     for (const a of ['--host', '--port=80', '--api-key', '--path']) expect(with_({ args: [a] })).toThrow(/may not set/);
     expect(with_({ memoryGiB: 0 })).toThrow(/memoryGiB/);
+    expect(with_({ env: { LLAMA_MOE_CACHE_DIRECT_IO: '1' } })).not.toThrow();
+    for (const k of ['LLAMA_ARG_HOST', 'LLAMA_API_KEY', 'DYLD_INSERT_LIBRARIES', 'PATH']) expect(with_({ env: { [k]: 'x' } })).toThrow(/may not set/);
+    const thinks = { capabilities: { tools: true, parallelToolCalls: false, imageInput: false, reasoningBlocks: true, structuredOutput: 'grammar' } };
+    expect(with_({ ...thinks, thinkingTokens: 4096 })).not.toThrow();
+    expect(with_({ ...thinks, thinkingTokens: 10 })).toThrow(/thinkingTokens/);
+    expect(with_({ capabilities: { ...thinks.capabilities, reasoningBlocks: false }, thinkingTokens: 4096 })).toThrow(/reasoningBlocks/);
   });
 
   it('only accepts parallel = 1 for the single-user local server', () => {

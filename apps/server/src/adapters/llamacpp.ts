@@ -273,6 +273,10 @@ export interface LlamaEndpoint {
 export interface LlamaModelInfo {
   id: string;
   displayName: string;
+  /** Its own context length, when it differs from the others. */
+  contextSize?: number;
+  /** It always thinks, for at most so many tokens (config.ts). */
+  thinkingTokens?: number;
   capabilities: { tools: boolean; parallelToolCalls: boolean; imageInput: boolean; reasoningBlocks: boolean; structuredOutput: 'grammar' | 'none' };
 }
 
@@ -311,6 +315,12 @@ export async function readRejectsNone(fetchFn: typeof fetch, ep: LlamaEndpoint):
   }
 }
 
+/** What a model that thinks is asked: with thinking on, and room for the thoughts on top of the reply. */
+function withThinking(req: LLMRequest, m: LlamaModelInfo | undefined): LLMRequest {
+  if (m?.thinkingTokens === undefined) return req;
+  return { ...req, thinking: 'on', ...(req.maxOutputTokens !== undefined ? { maxOutputTokens: req.maxOutputTokens + m.thinkingTokens } : {}) };
+}
+
 export function createLlamaProvider(deps: LlamaDeps): LLMProvider {
   const find = (id: string) => deps.models.find((m) => m.id === id);
 
@@ -333,7 +343,7 @@ export function createLlamaProvider(deps: LlamaDeps): LLMProvider {
   async function getCapabilities(model: string): Promise<LLMCapabilities> {
     const m = find(model);
     if (!m) throw new LLMError('not_found', `no local model "${model}" is configured`, { provider: 'llamacpp', retryable: false });
-    return capabilitiesFor(m, deps.contextSize);
+    return capabilitiesFor(m, m.contextSize ?? deps.contextSize);
   }
 
   async function getModels(): Promise<LLMModel[]> {
@@ -341,7 +351,7 @@ export function createLlamaProvider(deps: LlamaDeps): LLMProvider {
       id: m.id,
       displayName: m.displayName,
       capabilitySource: 'config' as const,
-      capabilities: capabilitiesFor(m, deps.contextSize),
+      capabilities: capabilitiesFor(m, m.contextSize ?? deps.contextSize),
     }));
   }
 
@@ -369,7 +379,7 @@ export function createLlamaProvider(deps: LlamaDeps): LLMProvider {
       res = await deps.fetch(`${ep.baseUrl}/v1/chat/completions`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'text/event-stream', authorization: `Bearer ${ep.apiKey}` },
-        body: jsonBody(toChatBody(req, { rejectsReasoningEffortNone: omit })),
+        body: jsonBody(toChatBody(withThinking(req, find(req.model)), { rejectsReasoningEffortNone: omit })),
         ...(req.signal ? { signal: req.signal } : {}),
       });
     } catch {

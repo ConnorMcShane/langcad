@@ -1,0 +1,647 @@
+{
+ "schema": 1,
+ "id": "2026-12-24-20-46-28-iq4xs-cache4",
+ "startedAt": "2026-12-24T20:46:28.794Z",
+ "finishedAt": "2026-12-24T22:56:10.182Z",
+ "note": "4-bit (UD-IQ4_XS) with a fixed expert cache, no thinking",
+ "model": {
+  "key": "iq4xs-cache4",
+  "label": "Qwen4 35B, iq4xs-cache4",
+  "provider": "llama.cpp",
+  "resolved": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+  "where": "local",
+  "images": true
+ },
+ "config": {
+  "service": "llama.cpp on this computer",
+  "model": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+  "context": "16384 tokens",
+  "longest reply": "4096 tokens",
+  "thinking": "off",
+  "temperature": "0, and higher after a repeated mistake",
+  "tools": "the five CAD tools",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "40 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.12",
+  "guide": "8bc6f5cc9770",
+  "app": "0.1.0",
+  "commit": "4907634",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 1,
+  "byCategory": {
+   "text": {
+    "score": 1,
+    "taken": 2,
+    "total": 2,
+    "passed": 2,
+    "completed": 2
+   }
+  },
+  "open": {
+   "score": 1,
+   "taken": 2,
+   "total": 2,
+   "passed": 2,
+   "completed": 2
+  },
+  "heldOut": null,
+  "all": {
+   "score": 1,
+   "taken": 2,
+   "total": 2,
+   "passed": 2,
+   "completed": 2
+  },
+  "ms": 2252288,
+  "usage": {
+   "input": 53939,
+   "cached": 0,
+   "output": 4659
+  },
+  "failures": {},
+  "errors": {
+   "SHAPE_NOT_CURVE": 1,
+   "KERNEL_FAILED": 1,
+   "NOT_POSITIVE": 2
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "text-1-wall-bracket",
+   "title": "L-shaped wall bracket",
+   "category": "text",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "1563420dff18",
+   "prompt": "Design an L-shaped wall bracket.\n\n- The base plate lies flat on the ground. It is 80 mm wide from left to right and 50 mm deep from front to back.\n- At the back edge of the base a vertical plate stands up over the full width. Its top is 60 mm above the ground. The back of the vertical plate is flush with the back edge of the base.\n- Both plates are 5 mm thick.\n- The base has two 6.5 mm holes straight through it. They are 50 mm apart, centred on the width, and 20 mm from the front edge.\n- The vertical plate has two 5.5 mm holes straight through it, also 50 mm apart and centred on the width, 45 mm above the ground.\n- The inside corner where the two plates meet has a 6 mm fillet over the full width. Nothing else is rounded.\n\nUse params with exactly these names: width, depth, height, thickness, hole_spacing. When one of them changes, the part must follow: the holes stay centred on the width, and their distances from the front edge and from the ground stay the same.",
+   "drawing": null,
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "80 x 50 x 60 mm",
+     "actual": "80 x 50 x 60 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "42.05 cm3",
+     "actual": "42.05 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "base-holes",
+     "group": "holes",
+     "label": "Two 6.5 mm holes in the base",
+     "weight": 2,
+     "pass": true,
+     "expected": "2 of 6.5 mm along Z at (-25, 20) (25, 20)",
+     "actual": "2 at (-25, 20) (25, 20), 2 in place"
+    },
+    {
+     "id": "wall-holes",
+     "group": "holes",
+     "label": "Two 5.5 mm holes in the wall",
+     "weight": 2,
+     "pass": true,
+     "expected": "2 of 5.5 mm along Y at (-25, 45) (25, 45)",
+     "actual": "2 at (-25, 45) (25, 45), 2 in place"
+    },
+    {
+     "id": "fillet",
+     "group": "shape",
+     "label": "A 6 mm fillet in the inside corner",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (0, 44, 6) (38, 44, 6); free at (0, 42, 8) (-38, 42, 8)",
+     "actual": "as expected"
+    },
+    {
+     "id": "fillet-step",
+     "group": "structure",
+     "label": "The rounding is a fillet step",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of fillet",
+     "actual": "1"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params width, depth, height, thickness, hole_spacing",
+     "weight": 1,
+     "pass": true,
+     "expected": "width = 80, depth = 50, height = 60, thickness = 5, hole_spacing = 50",
+     "actual": "all there"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows-width",
+     "group": "parametric",
+     "label": "Follows width and hole_spacing",
+     "weight": 2,
+     "pass": true,
+     "expected": "with width = 110 mm, hole_spacing = 70 mm: the same shape as the reference",
+     "actual": "100% shared, volume 58.03 cm3 (reference 58.03 cm3), 110 x 50 x 60 mm (reference 110 x 50 x 60 mm)"
+    },
+    {
+     "id": "follows-thickness",
+     "group": "parametric",
+     "label": "Follows thickness, height and depth",
+     "weight": 2,
+     "pass": true,
+     "expected": "with thickness = 8 mm, height = 75 mm, depth = 64 mm: the same shape as the reference",
+     "actual": "100% shared, volume 83.55 cm3 (reference 83.55 cm3), 80 x 64 x 75 mm (reference 80 x 64 x 75 mm)"
+    }
+   ],
+   "overlap": 1,
+   "program": "model(\"L-shaped wall bracket\")\n\nparam width = 80 mm\nparam depth = 50 mm\nparam height = 60 mm\nparam thickness = 5 mm\nparam hole_spacing = 50 mm\n\n# The origin is the middle of the front edge of the base.\n# The part lies at x from -width/2 to width/2, y from 0 to depth, z from 0 upward.\nparam base_hole_from_front = 20 mm\nparam wall_hole_from_ground = 45 mm\nparam base_hole_diameter = 6.5 mm\nparam wall_hole_diameter = 5.5 mm\nparam corner_radius = 6 mm\n\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth / 2), size: (width, depth))\n}\nbase = extrude(base_sketch, distance: thickness)\n\nwall_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth - thickness / 2), size: (width, thickness))\n}\nwall = extrude(wall_sketch, distance: height, join: base)\n\n# The inside corner is the edge where the top of the base meets the front of the wall.\ncorner = fillet(edge(base.top, wall.side(outline_bottom)), radius: corner_radius)\n\n# Add a chamfer to the top edge of the wall for a finished look\n\n\nbase_spots = sketch(on: base.top) {\n  left = point((-hole_spacing / 2, base_hole_from_front))\n  right = point((hole_spacing / 2, base_hole_from_front))\n}\nbase_holes = hole(base_spots, diameter: base_hole_diameter, through: true)\n\nwall_spots = sketch(on: wall.front) {\n  left = point((-hole_spacing / 2, wall_hole_from_ground))\n  right = point((hole_spacing / 2, wall_hole_from_ground))\n}\nwall_holes = hole(wall_spots, diameter: wall_hole_diameter, through: true)\n\nexpect(size: (width, depth, height))\nexpect(hole: base_hole_diameter, at: (-hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: base_hole_diameter, at: (hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: wall_hole_diameter, at: (-hole_spacing / 2, depth - thickness / 2, wall_hole_from_ground))\nexpect(hole: wall_hole_diameter, at: (hole_spacing / 2, depth - thickness / 2, wall_hole_from_ground))\n",
+   "end": "answered",
+   "answer": "The L-shaped wall bracket is complete. It has a flat base plate (80x50x5 mm) and a vertical back plate (80x60x5 mm). The inside corner features a 6 mm fillet. \n\nThe base has two 6.5 mm holes spaced 50 mm apart, located 20 mm from the front edge. The vertical plate has two 5.5 mm holes spaced 50 mm apart, located 45 mm above the ground. All holes are centered on the width. The model is fully parametric and will update correctly if the main dimensions are changed.",
+   "failures": [],
+   "errors": {
+    "SHAPE_NOT_CURVE": 1,
+    "KERNEL_FAILED": 1
+   },
+   "builds": 6,
+   "rounds": 8,
+   "ms": 868248,
+   "usage": {
+    "input": 21459,
+    "cached": 0,
+    "output": 1828
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 247330,
+     "tool": "write_model",
+     "input": "model(\"L-shaped wall bracket\")\n\nparam width = 80 mm\nparam depth = 50 mm\nparam height = 60 mm\nparam thickness = 5 mm\nparam hole_spacing = 50 mm\n\n# The origin is the middle of the front edge of the base.\n# The part lies at x from -width/2 to width/2, y from 0 to depth, z from 0 upward.\nparam base_hole_from_front = 20 mm\nparam wall_hole_from_ground = 45 mm\nparam base_hole_diameter = 6.5 mm\nparam wall_hole_diameter = 5.5 mm\nparam corner_radius = 6 mm\n\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth / 2), size: (width, depth))\n}\nbase = extrude(base_sketch, distance: thickness)\n\nwall_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth - thickness / 2), size: (width, thickness))\n}\nwall = extrude(wall_sketch, distance: height, join: base)\n\n# The inside corner is the edge where the top of the base meets the front of the wall.\ncorner = fillet(edge(wall.top, wall.side(outline)), radius: corner_radius)\n\nbase_spots = sketch(on: base.top) {\n  left = point((-hole_spacing / 2, base_hole_from_front))\n  right = point((hole_spacing / 2, base_hole_from_front))\n}\nbase_holes = hole(base_spots, diameter: base_hole_diameter, through: true)\n\nwall_spots = sketch(on: wall.front) {\n  left = point((-hole_spacing / 2, wall_hole_from_ground))\n  right = point((hole_spacing / 2, wall_hole_from_ground))\n}\nwall_holes = hole(wall_spots, diameter: wall_hole_diameter, through: true)\n\nexpect(size: (width, depth, height))\nexpect(hole: base_hole_diameter, at: (-hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: base_hole_diameter, at: (hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: wall_hole_diameter, at: (-hole_spacing / 2, depth - thickness, wall_hole_from_ground))\nexpect(hole: wall_hole_diameter, at: (hole_spacing / 2, depth - thickness, wall_hole_from_ground))",
+     "ok": false,
+     "answer": "Build 1 of 14. NOT BUILT: 1 error.\n\nerror SHAPE_NOT_CURVE at line 28, column 42: 'outline' has 4 sides; name one\n28 | corner = fillet(edge(wall.top, wall.side(outline)), radius: corner_radius)\n   |                                          ^^^^^^^\n     They are outline_bottom, outline_right, outline_top, outline_left. Or name the face by the way it looks: wall.front, wall.back, wall.left, wall.right, wall.up, wall.down.\n\nNot built because of the errors: corner.\n\nBODIES (so far, without the steps that failed)\n- base \"Base\": 80 x 50 x 60 mm (x -40 to 40, y 0 to 50, z 0 to 60), volume 41.43 cm3 (17% of its box), 1 solid, 12 faces\n    flat faces: base.side(outline_bottom) looks -Y (front) at y = 0; base.side(outline_left) looks -X (left) at x = -40; base.side(outline_right) looks +X (right) at x = 40; base.bottom looks -Z (down) at z = 0; base.top looks +Z (up) at z = 5; base.side(outline_top) looks +Y (back) at y = 50; wall.top looks +Z (up) at z = 60; wall.side(outline_bottom) looks -Y (front) at y = 45\n    round, diameter 6.5 mm along Z: (-25, 20, 2.5) (25, 20, 2.5)\n    round, diameter 5.5 mm along Y: (25, 47.5, 45) (-25, 47.5, 45)\n\nWHERE THINGS ARE (seen from the front)\n- wall, added: x -40 to 40, y 45 to 50, z 5 to 60: the whole way from left to right; 45 mm from the front edge and at the back edge\n- base_holes, drilled: x -28.25 to 28.25, y 16.76 to 23.25, z 0 to 5: centred left to right; 16.76 mm from the front edge and 26.75 mm from the back edge\n- wall_holes, drilled: x -27.75 to 27.75, y 45 to 50, z 42.26 to 47.75: centred left to right; 45 mm from the front edge and at the back edge\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 3934 mm2 lies flat on the bed\n- CHECK: overhangs: 41 mm2 overhangs more than 45 degrees and may need support; the largest is near (25, 47.5, 47.5)\n\nThe whole part is 80 wide (X), 50 deep (Y) and 60 high (Z). Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "SHAPE_NOT_CURVE"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 269833,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"corner = fillet(edge(wall.top, wall.side(outline)), radius: corner_radius)\",\n   \"replace\": \"corner = fillet(edge(wall.top, wall.side(outline_bottom)), radius: corner_radius)\"\n  }\n ]\n}",
+     "ok": false,
+     "answer": "Build 2 of 14. NOT BUILT: 1 error.\n\nerror KERNEL_FAILED at line 28, column 1: step 'corner' did not build: The fillet could not be made on these edges. Try a smaller radius, or fewer edges.\n28 | corner = fillet(edge(wall.top, wall.side(outline_bottom)), radius: corner_radius)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     The nearest other thing is 'base', 5 mm from this edge. The radius must be smaller than that. If the size was asked for, 'base' or a face at this edge is in the wrong place: compare WHERE THINGS ARE with the request.\n\nNot built because of the errors: base_spots, base_holes, wall_spots, wall_holes.\n\nBODIES (so far, without the steps that failed)\n- base \"Base\": 80 x 50 x 60 mm (x -40 to 40, y 0 to 50, z 0 to 60), volume 42 cm3 (18% of its box), 1 solid, 8 faces\n    flat faces: base.side(outline_bottom) looks -Y (front) at y = 0; base.top looks +Z (up) at z = 5; wall.side(outline_bottom) looks -Y (front) at y = 45; wall.top looks +Z (up) at z = 60; base.side(outline_top) looks +Y (back) at y = 50; base.bottom looks -Z (down) at z = 0; base.side(outline_right) looks +X (right) at x = 40; base.side(outline_left) looks -X (left) at x = -40\n\nWHERE THINGS ARE (seen from the front)\n- wall, added: x -40 to 40, y 45 to 50, z 5 to 60: the whole way from left to right; 45 mm from the front edge and at the back edge\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 4000 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nTHE PROGRAM NOW\nmodel(\"L-shaped wall bracket\")\n\nparam width = 80 mm\nparam depth = 50 mm\nparam height = 60 mm\nparam thickness = 5 mm\nparam hole_spacing = 50 mm\n\n# The origin is the middle of the front edge of the base.\n# The part lies at x from -width/2 to width/2, y from 0 to depth, z from 0 upward.\nparam base_hole_from_front = 20 mm\nparam wall_hole_from_ground = 45 mm\nparam base_hole_diameter = 6.5 mm\nparam wall_hole_diameter = 5.5 mm\nparam corner_radius = 6 mm\n\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth / 2), size: (width, depth))\n}\nbase = extrude(base_sketch, distance: thickness)\n\nwall_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth - thickness / 2), size: (width, thickness))\n}\nwall = extrude(wall_sketch, distance: height, join: base)\n\n# The inside corner is the edge where the top of the base meets the front of the wall.\ncorner = fillet(edge(wall.top, wall.side(outline_bottom)), radius: corner_radius)\n\nbase_spots = sketch(on: base.top) {\n  left = point((-hole_spacing / 2, base_hole_from_front))\n  right = point((hole_spacing / 2, base_hole_from_front))\n}\nbase_holes = hole(base_spots, diameter: base_hole_diameter, through: true)\n\nwall_spots = sketch(on: wall.front) {\n  left = point((-hole_spacing / 2, wall_hole_from_ground))\n  right = point((hole_spacing / 2, wall_hole_from_ground))\n}\nwall_holes = hole(wall_spots, diameter: wall_hole_diameter, through: true)\n\nexpect(size: (width, depth, height))\nexpect(hole: base_hole_diameter, at: (-hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: base_hole_diameter, at: (hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: wall_hole_diameter, at: (-hole_spacing / 2, depth - thickness, wall_hole_from_ground))\nexpect(hole: wall_hole_diameter, at: (hole_spacing / 2, depth - thickness, wall_hole_from_ground))\n\nThe whole part is 80 wide (X), 50 deep (Y) and 60 high (Z). Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "KERNEL_FAILED"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 297487,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"corner = fillet(edge(wall.top, wall.side(outline_bottom)), radius: corner_radius)\",\n   \"replace\": \"corner = fillet(edge(base.top, wall.side(outline_bottom)), radius: corner_radius)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 3 of 14. BUILT: every step built (9 steps).\n\nBODIES\n- base \"Base\": 80 x 50 x 60 mm (x -40 to 40, y 0 to 50, z 0 to 60), volume 42.05 cm3 (18% of its box), 1 solid, 13 faces\n    flat faces: base.top looks +Z (up) at z = 5; base.side(outline_left) looks -X (left) at x = -40; base.side(outline_bottom) looks -Y (front) at y = 0; base.side(outline_right) looks +X (right) at x = 40; wall.side(outline_bottom) looks -Y (front) at y = 45; wall.top looks +Z (up) at z = 60; base.side(outline_top) looks +Y (back) at y = 50; base.bottom looks -Z (down) at z = 0\n    round, diameter 12 mm along X: (0, 39, 11)\n    round, diameter 6.5 mm along Z: (-25, 20, 2.5) (25, 20, 2.5)\n    round, diameter 5.5 mm along Y: (-25, 47.5, 45) (25, 47.5, 45)\n\nWHERE THINGS ARE (seen from the front)\n- wall, added: x -40 to 40, y 45 to 50, z 11 to 60: the whole way from left to right; 45 mm from the front edge and at the back edge\n- base_holes, drilled: x -28.25 to 28.25, y 16.76 to 23.25, z 0 to 5: centred left to right; 16.76 mm from the front edge and 26.75 mm from the back edge\n- wall_holes, drilled: x -27.75 to 27.75, y 45 to 50, z 42.26 to 47.75: centred left to right; 45 mm from the front edge and at the back edge\n\nEXPECTED: 5 of 5 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 3934 mm2 lies flat on the bed\n- CHECK: overhangs: 41 mm2 overhangs more than 45 degrees and may need support; the largest is near (-25, 47.5, 47.5)\n\nTHE PROGRAM NOW\nmodel(\"L-shaped wall bracket\")\n\nparam width = 80 mm\nparam depth = 50 mm\nparam height = 60 mm\nparam thickness = 5 mm\nparam hole_spacing = 50 mm\n\n# The origin is the middle of the front edge of the base.\n# The part lies at x from -width/2 to width/2, y from 0 to depth, z from 0 upward.\nparam base_hole_from_front = 20 mm\nparam wall_hole_from_ground = 45 mm\nparam base_hole_diameter = 6.5 mm\nparam wall_hole_diameter = 5.5 mm\nparam corner_radius = 6 mm\n\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth / 2), size: (width, depth))\n}\nbase = extrude(base_sketch, distance: thickness)\n\nwall_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth - thickness / 2), size: (width, thickness))\n}\nwall = extrude(wall_sketch, distance: height, join: base)\n\n# The inside corner is the edge where the top of the base meets the front of the wall.\ncorner = fillet(edge(base.top, wall.side(outline_bottom)), radius: corner_radius)\n\nbase_spots = sketch(on: base.top) {\n  left = point((-hole_spacing / 2, base_hole_from_front))\n  right = point((hole_spacing / 2, base_hole_from_front))\n}\nbase_holes = hole(base_spots, diameter: base_hole_diameter, through: true)\n\nwall_spots = sketch(on: wall.front) {\n  left = point((-hole_spacing / 2, wall_hole_from_ground))\n  right = point((hole_spacing / 2, wall_hole_from_ground))\n}\nwall_holes = hole(wall_spots, diameter: wall_hole_diameter, through: true)\n\nexpect(size: (width, depth, height))\nexpect(hole: base_hole_diameter, at: (-hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: base_hole_diameter, at: (hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: wall_hole_diameter, at: (-hole_spacing / 2, depth - thickness, wall_hole_from_ground))\nexpect(hole: wall_hole_diameter, at: (hole_spacing / 2, depth - thickness, wall_hole_from_ground))\n\nThe whole part is 80 wide (X), 50 deep (Y) and 60 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 527437,
+     "text": "model(\"L-shaped wall bracket\")\n\nparam width = 80 mm\nparam depth = 50 mm\nparam height = 60 mm\nparam thickness = 5 mm\nparam hole_spacing = 50 mm\n\n# The origin is the middle of the front edge of the base.\n# The part lies at x from -width/2 to width/2, y from 0 to depth, z from 0 upward.\nparam base_hole_from_front = 20 mm\nparam wall_hole_from_ground = 45 mm\nparam base_hole_diameter = 6.5 mm\nparam wall_hole_diameter = 5.5 mm\nparam corner_radius = 6 mm\n\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth / 2), size: (width, depth))\n}\nbase = extrude(base_sketch, distance: thickness)\n\nwall_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth - thickness / 2), size: (width, thickness))\n}\nwall = extrude(wall_sketch, distance: height, join: base)\n\n# The inside corner is the edge where the top of the base meets the front of the wall.\ncorner = fillet(edge(base.top, wall.side(outline_bottom)), radius: corner_radius)\n\nbase_spots = sketch(on: base.top) {\n  left = point((-hole_spacing / 2, base_hole_from_front))\n  right = point((hole_spacing / 2, base_hole_from_front))\n}\nbase_holes = hole(base_spots, diameter: base_hole_diameter, through: true)\n\nwall_spots = sketch(on: wall.front) {\n  left = point((-hole_spacing / 2, wall_hole_from_ground))\n  right = point((hole_spacing / 2, wall_hole_from_ground))\n}\nwall_holes = hole(wall_spots, diameter: wall_hole_diameter, through: true)\n\nexpect(size: (width, depth, height))\nexpect(hole: base_hole_diameter, at: (-hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: base_hole_diameter, at: (hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: wall_hole_diameter, at: (-hole_spacing / 2, depth - thickness, wall_hole_from_ground))\nexpect(hole: wall_hole_diameter, at: (hole_spacing / 2, depth - thickness, wall_hole_from_ground))"
+    },
+    {
+     "t": "call",
+     "at": 528488,
+     "tool": "view_model",
+     "input": "{\n \"views\": \"iso, front, right, top\"\n}",
+     "ok": true,
+     "answer": "",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 600005,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"corner = fillet(edge(base.top, wall.side(outline_bottom)), radius: corner_radius)\",\n   \"replace\": \"corner = fillet(edge(base.top, wall.side(outline_bottom)), radius: corner_radius)\\n\\n# Add a chamfer to the top edge of the wall for a finished look\\nchamfer = chamfer(edge(wall.top, wall.side(outline_bottom)), distance: 1 mm)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 4 of 14. BUILT: every step built (10 steps).\n\nBODIES\n- base \"Base\": 80 x 50 x 60 mm (x -40 to 40, y 0 to 50, z 0 to 60), volume 42.01 cm3 (18% of its box), 1 solid, 14 faces\n    flat faces: base.side(outline_left) looks -X (left) at x = -40; wall.side(outline_bottom) looks -Y (front) at y = 45; wall.top looks +Z (up) at z = 60; base.top looks +Z (up) at z = 5; base.side(outline_top) looks +Y (back) at y = 50; base.side(outline_bottom) looks -Y (front) at y = 0; base.bottom looks -Z (down) at z = 0; base.side(outline_right) looks +X (right) at x = 40\n    round, diameter 12 mm along X: (0, 39, 11)\n    round, diameter 5.5 mm along Y: (-25, 47.5, 45) (25, 47.5, 45)\n    round, diameter 6.5 mm along Z: (-25, 20, 2.5) (25, 20, 2.5)\n\nWHERE THINGS ARE (seen from the front)\n- wall, added: x -40 to 40, y 45 to 50, z 11 to 60: the whole way from left to right; 45 mm from the front edge and at the back edge\n- base_holes, drilled: x -28.25 to 28.25, y 16.76 to 23.25, z 0 to 5: centred left to right; 16.76 mm from the front edge and 26.75 mm from the back edge\n- wall_holes, drilled: x -27.75 to 27.75, y 45 to 50, z 42.26 to 47.75: centred left to right; 45 mm from the front edge and at the back edge\n\nEXPECTED: 5 of 5 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 3934 mm2 lies flat on the bed\n- CHECK: overhangs: 41 mm2 overhangs more than 45 degrees and may need support; the largest is near (-25, 47.5, 47.5)\n\nTHE PROGRAM NOW\nmodel(\"L-shaped wall bracket\")\n\nparam width = 80 mm\nparam depth = 50 mm\nparam height = 60 mm\nparam thickness = 5 mm\nparam hole_spacing = 50 mm\n\n# The origin is the middle of the front edge of the base.\n# The part lies at x from -width/2 to width/2, y from 0 to depth, z from 0 upward.\nparam base_hole_from_front = 20 mm\nparam wall_hole_from_ground = 45 mm\nparam base_hole_diameter = 6.5 mm\nparam wall_hole_diameter = 5.5 mm\nparam corner_radius = 6 mm\n\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth / 2), size: (width, depth))\n}\nbase = extrude(base_sketch, distance: thickness)\n\nwall_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth - thickness / 2), size: (width, thickness))\n}\nwall = extrude(wall_sketch, distance: height, join: base)\n\n# The inside corner is the edge where the top of the base meets the front of the wall.\ncorner = fillet(edge(base.top, wall.side(outline_bottom)), radius: corner_radius)\n\n# Add a chamfer to the top edge of the wall for a finished look\nchamfer = chamfer(edge(wall.top, wall.side(outline_bottom)), distance: 1 mm)\n\nbase_spots = sketch(on: base.top) {\n  left = point((-hole_spacing / 2, base_hole_from_front))\n  right = point((hole_spacing / 2, base_hole_from_front))\n}\nbase_holes = hole(base_spots, diameter: base_hole_diameter, through: true)\n\nwall_spots = sketch(on: wall.front) {\n  left = point((-hole_spacing / 2, wall_hole_from_ground))\n  right = point((hole_spacing / 2, wall_hole_from_ground))\n}\nwall_holes = hole(wall_spots, diameter: wall_hole_diameter, through: true)\n\nexpect(size: (width, depth, height))\nexpect(hole: base_hole_diameter, at: (-hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: base_hole_diameter, at: (hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: wall_hole_diameter, at: (-hole_spacing / 2, depth - thickness, wall_hole_from_ground))\nexpect(hole: wall_hole_diameter, at: (hole_spacing / 2, depth - thickness, wall_hole_from_ground))\n\nThe whole part is 80 wide (X), 50 deep (Y) and 60 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 700084,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"chamfer = chamfer(edge(wall.top, wall.side(outline_bottom)), distance: 1 mm)\",\n   \"replace\": \"\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 5 of 14. BUILT: every step built (9 steps).\n\nBODIES\n- base \"Base\": 80 x 50 x 60 mm (x -40 to 40, y 0 to 50, z 0 to 60), volume 42.05 cm3 (18% of its box), 1 solid, 13 faces\n    flat faces: base.top looks +Z (up) at z = 5; base.side(outline_left) looks -X (left) at x = -40; base.side(outline_bottom) looks -Y (front) at y = 0; base.side(outline_right) looks +X (right) at x = 40; wall.side(outline_bottom) looks -Y (front) at y = 45; wall.top looks +Z (up) at z = 60; base.side(outline_top) looks +Y (back) at y = 50; base.bottom looks -Z (down) at z = 0\n    round, diameter 12 mm along X: (0, 39, 11)\n    round, diameter 6.5 mm along Z: (-25, 20, 2.5) (25, 20, 2.5)\n    round, diameter 5.5 mm along Y: (-25, 47.5, 45) (25, 47.5, 45)\n\nWHERE THINGS ARE (seen from the front)\n- wall, added: x -40 to 40, y 45 to 50, z 11 to 60: the whole way from left to right; 45 mm from the front edge and at the back edge\n- base_holes, drilled: x -28.25 to 28.25, y 16.76 to 23.25, z 0 to 5: centred left to right; 16.76 mm from the front edge and 26.75 mm from the back edge\n- wall_holes, drilled: x -27.75 to 27.75, y 45 to 50, z 42.26 to 47.75: centred left to right; 45 mm from the front edge and at the back edge\n\nEXPECTED: 5 of 5 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 3934 mm2 lies flat on the bed\n- CHECK: overhangs: 41 mm2 overhangs more than 45 degrees and may need support; the largest is near (-25, 47.5, 47.5)\n\nTHE PROGRAM NOW\nmodel(\"L-shaped wall bracket\")\n\nparam width = 80 mm\nparam depth = 50 mm\nparam height = 60 mm\nparam thickness = 5 mm\nparam hole_spacing = 50 mm\n\n# The origin is the middle of the front edge of the base.\n# The part lies at x from -width/2 to width/2, y from 0 to depth, z from 0 upward.\nparam base_hole_from_front = 20 mm\nparam wall_hole_from_ground = 45 mm\nparam base_hole_diameter = 6.5 mm\nparam wall_hole_diameter = 5.5 mm\nparam corner_radius = 6 mm\n\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth / 2), size: (width, depth))\n}\nbase = extrude(base_sketch, distance: thickness)\n\nwall_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth - thickness / 2), size: (width, thickness))\n}\nwall = extrude(wall_sketch, distance: height, join: base)\n\n# The inside corner is the edge where the top of the base meets the front of the wall.\ncorner = fillet(edge(base.top, wall.side(outline_bottom)), radius: corner_radius)\n\n# Add a chamfer to the top edge of the wall for a finished look\n\n\nbase_spots = sketch(on: base.top) {\n  left = point((-hole_spacing / 2, base_hole_from_front))\n  right = point((hole_spacing / 2, base_hole_from_front))\n}\nbase_holes = hole(base_spots, diameter: base_hole_diameter, through: true)\n\nwall_spots = sketch(on: wall.front) {\n  left = point((-hole_spacing / 2, wall_hole_from_ground))\n  right = point((hole_spacing / 2, wall_hole_from_ground))\n}\nwall_holes = hole(wall_spots, diameter: wall_hole_diameter, through: true)\n\nexpect(size: (width, depth, height))\nexpect(hole: base_hole_diameter, at: (-hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: base_hole_diameter, at: (hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: wall_hole_diameter, at: (-hole_spacing / 2, depth - thickness, wall_hole_from_ground))\nexpect(hole: wall_hole_diameter, at: (hole_spacing / 2, depth - thickness, wall_hole_from_ground))\n\nThis is exactly the program of build 3 again, so nothing got better. Read the sizes above anew. Write the whole program again with write_model, with another way to make the step that is wrong; or finish, if nothing differs from the request.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 793122,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"expect(hole: wall_hole_diameter, at: (-hole_spacing / 2, depth - thickness, wall_hole_from_ground))\",\n   \"replace\": \"expect(hole: wall_hole_diameter, at: (-hole_spacing / 2, depth - thickness / 2, wall_hole_from_ground))\"\n  },\n  {\n   \"find\": \"expect(hole: wall_hole_diameter, at: (hole_spacing / 2, depth - thickness, wall_hole_from_ground))\",\n   \"replace\": \"expect(hole: wall_hole_diameter, at: (hole_spacing / 2, depth - thickness / 2, wall_hole_from_ground))\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 6 of 14. BUILT: every step built (9 steps).\n\nBODIES\n- base \"Base\": 80 x 50 x 60 mm (x -40 to 40, y 0 to 50, z 0 to 60), volume 42.05 cm3 (18% of its box), 1 solid, 13 faces\n    flat faces: base.top looks +Z (up) at z = 5; base.side(outline_left) looks -X (left) at x = -40; base.side(outline_bottom) looks -Y (front) at y = 0; base.side(outline_right) looks +X (right) at x = 40; wall.side(outline_bottom) looks -Y (front) at y = 45; wall.top looks +Z (up) at z = 60; base.side(outline_top) looks +Y (back) at y = 50; base.bottom looks -Z (down) at z = 0\n    round, diameter 12 mm along X: (0, 39, 11)\n    round, diameter 6.5 mm along Z: (-25, 20, 2.5) (25, 20, 2.5)\n    round, diameter 5.5 mm along Y: (-25, 47.5, 45) (25, 47.5, 45)\n\nWHERE THINGS ARE (seen from the front)\n- wall, added: x -40 to 40, y 45 to 50, z 11 to 60: the whole way from left to right; 45 mm from the front edge and at the back edge\n- base_holes, drilled: x -28.25 to 28.25, y 16.76 to 23.25, z 0 to 5: centred left to right; 16.76 mm from the front edge and 26.75 mm from the back edge\n- wall_holes, drilled: x -27.75 to 27.75, y 45 to 50, z 42.26 to 47.75: centred left to right; 45 mm from the front edge and at the back edge\n\nEXPECTED: 5 of 5 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 3934 mm2 lies flat on the bed\n- CHECK: overhangs: 41 mm2 overhangs more than 45 degrees and may need support; the largest is near (-25, 47.5, 47.5)\n\nTHE PROGRAM NOW\nmodel(\"L-shaped wall bracket\")\n\nparam width = 80 mm\nparam depth = 50 mm\nparam height = 60 mm\nparam thickness = 5 mm\nparam hole_spacing = 50 mm\n\n# The origin is the middle of the front edge of the base.\n# The part lies at x from -width/2 to width/2, y from 0 to depth, z from 0 upward.\nparam base_hole_from_front = 20 mm\nparam wall_hole_from_ground = 45 mm\nparam base_hole_diameter = 6.5 mm\nparam wall_hole_diameter = 5.5 mm\nparam corner_radius = 6 mm\n\nbase_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth / 2), size: (width, depth))\n}\nbase = extrude(base_sketch, distance: thickness)\n\nwall_sketch = sketch(on: XY) {\n  outline = rect(center: (0, depth - thickness / 2), size: (width, thickness))\n}\nwall = extrude(wall_sketch, distance: height, join: base)\n\n# The inside corner is the edge where the top of the base meets the front of the wall.\ncorner = fillet(edge(base.top, wall.side(outline_bottom)), radius: corner_radius)\n\n# Add a chamfer to the top edge of the wall for a finished look\n\n\nbase_spots = sketch(on: base.top) {\n  left = point((-hole_spacing / 2, base_hole_from_front))\n  right = point((hole_spacing / 2, base_hole_from_front))\n}\nbase_holes = hole(base_spots, diameter: base_hole_diameter, through: true)\n\nwall_spots = sketch(on: wall.front) {\n  left = point((-hole_spacing / 2, wall_hole_from_ground))\n  right = point((hole_spacing / 2, wall_hole_from_ground))\n}\nwall_holes = hole(wall_spots, diameter: wall_hole_diameter, through: true)\n\nexpect(size: (width, depth, height))\nexpect(hole: base_hole_diameter, at: (-hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: base_hole_diameter, at: (hole_spacing / 2, base_hole_from_front, 0))\nexpect(hole: wall_hole_diameter, at: (-hole_spacing / 2, depth - thickness / 2, wall_hole_from_ground))\nexpect(hole: wall_hole_diameter, at: (hole_spacing / 2, depth - thickness / 2, wall_hole_from_ground))\n\nThe whole part is 80 wide (X), 50 deep (Y) and 60 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 868247,
+     "text": "The L-shaped wall bracket is complete. It has a flat base plate (80x50x5 mm) and a vertical back plate (80x60x5 mm). The inside corner features a 6 mm fillet. \n\nThe base has two 6.5 mm holes spaced 50 mm apart, located 20 mm from the front edge. The vertical plate has two 5.5 mm holes spaced 50 mm apart, located 45 mm above the ground. All holes are centered on the width. The model is fully parametric and will update correctly if the main dimensions are changed."
+    }
+   ],
+   "picture": "text-1-wall-bracket.png"
+  },
+  {
+   "taskId": "text-2-bearing-housing",
+   "title": "Flanged bearing housing",
+   "category": "text",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "3e901deacd74",
+   "prompt": "Design a flanged bearing housing. It is round, stands on the ground on its flange, and its axis is vertical through the origin.\n\n- Flange: 90 mm diameter, 8 mm thick.\n- Boss: 52 mm diameter, in the middle of the flange. Its top is 40 mm above the ground.\n- A 30 mm bore goes all the way through along the axis.\n- A bearing seat of 40 mm diameter is cut 12 mm deep into the top of the boss, around the bore.\n- Six bolt holes of 6.6 mm go through the flange, evenly spaced on a 72 mm bolt circle. The first one is on the +X axis. Each has a counterbore for the screw head from the top of the flange, 11 mm in diameter and 4 mm deep.\n- A 3 mm fillet joins the boss to the top of the flange, all the way round.\n- The outer top edge of the boss has a 1 mm chamfer.\n\nUse params with exactly these names: flange_diameter, bolt_circle, bolt_count, bore, height. When one of them changes, the part must follow. The seat stays 12 mm deep from the top.",
+   "drawing": null,
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "solid",
+     "group": "valid",
+     "label": "One body, and one closed solid",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 body, 1 solid",
+     "actual": "1 body, 1 solid"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "Overall size",
+     "weight": 2,
+     "pass": true,
+     "expected": "90 x 90 x 40 mm",
+     "actual": "90 x 90 x 40 mm"
+    },
+    {
+     "id": "volume",
+     "group": "shape",
+     "label": "Volume within 1%",
+     "weight": 1,
+     "pass": true,
+     "expected": "81.12 cm3",
+     "actual": "81.12 cm3"
+    },
+    {
+     "id": "shape",
+     "group": "shape",
+     "label": "Same shape as the reference",
+     "weight": 3,
+     "pass": true,
+     "expected": "at least 98.5% shared",
+     "actual": "100% shared"
+    },
+    {
+     "id": "bolts",
+     "group": "holes",
+     "label": "Six 6.6 mm bolt holes, the first on +X",
+     "weight": 2,
+     "pass": true,
+     "expected": "6 of 6.6 mm along Z at (36, 0) (18, 31.18) (-18, 31.18) (-36, 0) (-18, -31.18) (18, -31.18)",
+     "actual": "6 at (-18, -31.18) (18, -31.18) (-36, 0) (-18, 31.18) (36, 0) (18, 31.18), 6 in place"
+    },
+    {
+     "id": "counterbores",
+     "group": "holes",
+     "label": "Counterbores 11 mm wide and 4 mm deep",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (40.8, 0, 3.6); free at (40.8, 0, 7.5) (40.8, 0, 4.4)",
+     "actual": "as expected"
+    },
+    {
+     "id": "bore",
+     "group": "holes",
+     "label": "A 30 mm bore on the axis",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 of 30 mm along Z at (0, 0)",
+     "actual": "1 at (0, 0), 1 in place"
+    },
+    {
+     "id": "seat-size",
+     "group": "holes",
+     "label": "A 40 mm bearing seat on the axis",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 of 40 mm along Z at (0, 0)",
+     "actual": "1 at (0, 0), 1 in place"
+    },
+    {
+     "id": "seat",
+     "group": "holes",
+     "label": "The seat is 12 mm deep",
+     "weight": 1,
+     "pass": true,
+     "expected": "material at (17.5, 0, 27.6) (23, 0, 34); free at (17.5, 0, 28.4)",
+     "actual": "as expected"
+    },
+    {
+     "id": "fillet-step",
+     "group": "structure",
+     "label": "The foot is rounded with a fillet step",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of fillet",
+     "actual": "1"
+    },
+    {
+     "id": "chamfer-step",
+     "group": "structure",
+     "label": "The rim is bevelled with a chamfer step",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of chamfer",
+     "actual": "1"
+    },
+    {
+     "id": "repeat",
+     "group": "structure",
+     "label": "The bolt holes are one repeat, not six copies",
+     "weight": 1,
+     "pass": true,
+     "expected": "1 or more of ring, circular_pattern",
+     "actual": "2"
+    },
+    {
+     "id": "params",
+     "group": "structure",
+     "label": "Has the params flange_diameter, bolt_circle, bolt_count, bore, height",
+     "weight": 1,
+     "pass": true,
+     "expected": "flange_diameter = 90, bolt_circle = 72, bolt_count = 6, bore = 30, height = 40",
+     "actual": "all there"
+    },
+    {
+     "id": "held",
+     "group": "structure",
+     "label": "Every sketch is fully held by its sizes",
+     "weight": 1,
+     "pass": true,
+     "expected": "no loose sketches",
+     "actual": "no loose sketches"
+    },
+    {
+     "id": "follows-bolts",
+     "group": "parametric",
+     "label": "Follows bolt_count, bolt_circle and flange_diameter",
+     "weight": 2,
+     "pass": true,
+     "expected": "with bolt_count = 8, bolt_circle = 84 mm, flange_diameter = 104 mm: the same shape as the reference",
+     "actual": "100% shared, volume 97.15 cm3 (reference 97.15 cm3), 104 x 104 x 40 mm (reference 104 x 104 x 40 mm)"
+    },
+    {
+     "id": "follows-height",
+     "group": "parametric",
+     "label": "Follows height and bore",
+     "weight": 2,
+     "pass": true,
+     "expected": "with height = 55 mm, bore = 26 mm: the same shape as the reference",
+     "actual": "100% shared, volume 109.94 cm3 (reference 109.94 cm3), 90 x 90 x 55 mm (reference 90 x 90 x 55 mm)"
+    }
+   ],
+   "overlap": 0.9998483847561702,
+   "program": "model(\"Flanged bearing housing\")\n\nparam flange_diameter = 90 mm\nparam bolt_circle = 72 mm\nparam bolt_count = 6\nparam bore = 30 mm\nparam height = 40 mm\n\nparam flange_thickness = 8 mm\nparam boss_diameter = 52 mm\nparam seat_diameter = 40 mm\nparam seat_depth = 12 mm\nparam bolt_hole_diameter = 6.6 mm\nparam counterbore_diameter = 11 mm\nparam counterbore_depth = 4 mm\nparam fillet_radius = 3 mm\nparam chamfer_size = 1 mm\n\nflange_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: flange_diameter)\n}\nflange = extrude(flange_sketch, distance: flange_thickness)\n\nboss_sketch = sketch(on: flange.top) {\n  outline = circle(center: (0, 0), diameter: boss_diameter)\n}\nboss = extrude(boss_sketch, distance: height - flange_thickness, join: flange)\n\nbore_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: bore)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: boss)\n\nseat_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: seat_diameter)\n}\nseat_cut = extrude(seat_sketch, distance: seat_depth, cut: boss)\n\nbolt_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: bolt_hole_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count, start: 0 deg)\n}\nbolt_holes = extrude(bolt_sketch, through: true, cut: flange)\n\ncounterbore_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: counterbore_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count, start: 0 deg)\n}\ncounterbores = extrude(counterbore_sketch, distance: counterbore_depth, cut: flange)\n\nroot_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, flange_thickness))\nroot_fillet = fillet(root_edges, radius: fillet_radius)\n\ntop_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, height))\ntop_chamfer = chamfer(top_edges, distance: chamfer_size)\n\nexpect(size: (flange_diameter, flange_diameter, height))\nexpect(hole: bore, at: (0, 0, 0))\n",
+   "end": "answered",
+   "answer": "The flanged bearing housing is complete. It stands on its flange with a vertical axis through the origin.\n\nIt has a 90 mm diameter flange, 8 mm thick, with a 52 mm diameter boss rising to 40 mm. A 30 mm bore runs all the way through. A 40 mm diameter bearing seat is cut 12 mm deep into the top of the boss.\n\nSix 6.6 mm bolt holes are evenly spaced on a 72 mm bolt circle, each with an 11 mm diameter, 4 mm deep counterbore from the top of the flange. A 3 mm fillet joins the boss to the flange, and the top edge of the boss has a 1 mm chamfer.\n\nThe design uses the requested parameters (`flange_diameter`, `bolt_circle`, `bolt_count`, `bore`, `height`), so the part updates when you change them. The seat depth is fixed at 12 mm.",
+   "failures": [],
+   "errors": {
+    "NOT_POSITIVE": 2
+   },
+   "builds": 5,
+   "rounds": 13,
+   "ms": 1384040,
+   "usage": {
+    "input": 32480,
+    "cached": 0,
+    "output": 2831
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 164501,
+     "tool": "write_model",
+     "input": "model(\"Flanged bearing housing\")\n\nparam flange_diameter = 90 mm\nparam bolt_circle = 72 mm\nparam bolt_count = 6\nparam bore = 30 mm\nparam height = 40 mm\n\nparam flange_thickness = 8 mm\nparam boss_diameter = 52 mm\nparam seat_diameter = 40 mm\nparam seat_depth = 12 mm\nparam bolt_hole_diameter = 6.6 mm\nparam counterbore_diameter = 11 mm\nparam counterbore_depth = 4 mm\nparam fillet_radius = 3 mm\nparam chamfer_size = 1 mm\n\nflange_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: flange_diameter)\n}\nflange = extrude(flange_sketch, distance: flange_thickness)\n\nboss_sketch = sketch(on: flange.top) {\n  outline = circle(center: (0, 0), diameter: boss_diameter)\n}\nboss = extrude(boss_sketch, distance: height - flange_thickness, join: flange)\n\nbore_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: bore)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: boss)\n\nseat_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: seat_diameter)\n}\nseat_cut = extrude(seat_sketch, distance: seat_depth, cut: boss)\n\nbolt_sketch = sketch(on: flange.top) {\n  holes = grid(circle(diameter: bolt_hole_diameter), center: (0, 0), count: (1, bolt_count), spacing: (bolt_circle, 0))\n}\nbolt_holes = extrude(bolt_sketch, through: true, cut: flange)\n\ncounterbore_sketch = sketch(on: flange.top) {\n  holes = grid(circle(diameter: counterbore_diameter), center: (0, 0), count: (1, bolt_count), spacing: (bolt_circle, 0))\n}\ncounterbores = extrude(counterbore_sketch, distance: counterbore_depth, cut: flange)\n\nroot_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, flange_thickness))\nroot_fillet = fillet(root_edges, radius: fillet_radius)\n\ntop_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, height))\ntop_chamfer = chamfer(top_edges, distance: chamfer_size)\n\nexpect(size: (flange_diameter, flange_diameter, height))\nexpect(hole: bore, at: (0, 0, 0))",
+     "ok": false,
+     "answer": "Build 1 of 14. NOT BUILT: 2 errors.\n\nerror NOT_POSITIVE at line 40, column 117: the spacing along y is 0 mm, and it must be above zero\n40 |   holes = grid(circle(diameter: bolt_hole_diameter), center: (0, 0), count: (1, bolt_count), spacing: (bolt_circle, 0))\n   |                                                                                                                     ^\n\nerror NOT_POSITIVE at line 45, column 119: the spacing along y is 0 mm, and it must be above zero\n45 |   holes = grid(circle(diameter: counterbore_diameter), center: (0, 0), count: (1, bolt_count), spacing: (bolt_circle, 0))\n   |                                                                                                                       ^\n\nNot built because of the errors: bolt_sketch, bolt_holes, counterbore_sketch, counterbores.\n\nBODIES (so far, without the steps that failed)\n- flange \"Flange\": 90 x 90 x 40 mm (x -45 to 45, y -45 to 45, z 0 to 40), volume 84.22 cm3 (26% of its box), 1 solid, 10 faces\n    flat faces: boss.top looks +Z (up) at z = 40; flange.top looks +Z (up) at z = 8; seat_cut.bottom looks +Z (up) at z = 28; flange.bottom looks -Z (down) at z = 0\n    round, diameter 52 mm along Z: (0, 0, 25)\n    round, diameter 40 mm along Z: (0, 0, 34)\n    round, diameter 90 mm along Z: (0, 0, 4)\n    round, diameter 30 mm along Z: (0, 0, 14)\n\nWHERE THINGS ARE (seen from the front)\n- boss, added: x -25.95 to 26, y -25.99 to 25.99, z 11 to 40: 19.05 mm from the left edge and 19 mm from the right edge; centred front to back\n- bore_cut, cut away: x -14.97 to 15, y -14.99 to 14.99, z 0 to 28: 30.03 mm from the left edge and 30 mm from the right edge; centred front to back\n- seat_cut, cut away: x -19.96 to 20, y -19.99 to 19.99, z 28 to 40: 25.04 mm from the left edge and 25 mm from the right edge; centred front to back\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 5647 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nThe whole part is 90 wide (X), 90 deep (Y) and 40 high (Z). Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "NOT_POSITIVE"
+     ]
+    },
+    {
+     "t": "call",
+     "at": 231034,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"bolt_sketch = sketch(on: flange.top) {\\n  holes = grid(circle(diameter: bolt_hole_diameter), center: (0, 0), count: (1, bolt_count), spacing: (bolt_circle, 0))\\n}\",\n   \"replace\": \"bolt_sketch = sketch(on: flange.top) {\\n  holes = grid(circle(diameter: bolt_hole_diameter), center: (0, 0), count: (bolt_count, 1), spacing: (bolt_circle, 0))\\n}\"\n  },\n  {\n   \"find\": \"counterbore_sketch = sketch(on: flange.top) {\\n  holes = grid(circle(diameter: counterbore_diameter), center: (0, 0), count: (1, bolt_count), spacing: (bolt_circle, 0))\\n}\",\n   \"replace\": \"counterbore_sketch = sketch(on: flange.top) {\\n  holes = grid(circle(diameter: counterbore_diameter), center: (0, 0), count: (bolt_count, 1), spacing: (bolt_circle, 0))\\n}\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "To replace a whole step, find needs only its name. That is shorter.\n\nBuild 2 of 14. BUILT: every step built (14 steps).\n\nwarning CUT_BESIDE_BODY at line 42, column 1: 4 of the 6 shapes of this cut are beside the body and cut nothing: (-180, 0) (-108, 0) (108, 0) (180, 0) in the sketch 'bolt_sketch'\n42 | bolt_holes = extrude(bolt_sketch, through: true, cut: flange)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     In that sketch the body reaches x -45 to 45 and y -45 to 45, and its middle is (0, 0). Move the shapes onto it.\n\nwarning CUT_BESIDE_BODY at line 47, column 1: 4 of the 6 shapes of this cut are beside the body and cut nothing: (-180, 0) (-108, 0) (108, 0) (180, 0) in the sketch 'counterbore_sketch'\n47 | counterbores = extrude(counterbore_sketch, distance: counterbore_depth, cut: flange)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     In that sketch the body reaches x -45 to 45 and y -45 to 45, and its middle is (0, 0). Move the shapes onto it.\n\nBODIES\n- flange \"Flange\": 90 x 90 x 40 mm (x -45 to 45, y -45 to 45, z 0 to 40), volume 83.19 cm3 (26% of its box), 1 solid, 16 faces\n    flat faces: boss.top looks +Z (up) at z = 40; flange.top looks +Z (up) at z = 8; seat_cut.bottom looks +Z (up) at z = 28; flange.bottom looks -Z (down) at z = 0; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4\n    round, diameter 52 mm along Z: (0, 0, 25)\n    round, diameter 40 mm along Z: (0, 0, 34)\n    round, diameter 90 mm along Z: (0, 0, 4)\n    round, diameter 11 mm along Z: (-36, 0, 6) (36, 0, 6)\n    round, diameter 30 mm along Z: (0, 0, 14)\n    round, diameter 6.6 mm along Z: (-36, 0, 2) (36, 0, 2)\n\nWHERE THINGS ARE (seen from the front)\n- boss, added: x -25.95 to 26, y -25.99 to 25.99, z 11 to 40: 19.05 mm from the left edge and 19 mm from the right edge; centred front to back\n- bore_cut, cut away: x -14.97 to 15, y -14.99 to 14.99, z 0 to 28: 30.03 mm from the left edge and 30 mm from the right edge; centred front to back\n- seat_cut, cut away: x -19.96 to 20, y -19.99 to 19.99, z 28 to 40: 25.04 mm from the left edge and 25 mm from the right edge; centred front to back\n- bolt_holes, cut away: x -39.29 to 39.3, y -3.3 to 3.3, z 0 to 4: centred left to right; centred front to back\n- counterbores, cut away: x -41.49 to 41.5, y -5.5 to 5.5, z 4 to 8: centred left to right; centred front to back\n\nEXPECTED: 2 of 2 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 5579 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nTHE PROGRAM NOW\nmodel(\"Flanged bearing housing\")\n\nparam flange_diameter = 90 mm\nparam bolt_circle = 72 mm\nparam bolt_count = 6\nparam bore = 30 mm\nparam height = 40 mm\n\nparam flange_thickness = 8 mm\nparam boss_diameter = 52 mm\nparam seat_diameter = 40 mm\nparam seat_depth = 12 mm\nparam bolt_hole_diameter = 6.6 mm\nparam counterbore_diameter = 11 mm\nparam counterbore_depth = 4 mm\nparam fillet_radius = 3 mm\nparam chamfer_size = 1 mm\n\nflange_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: flange_diameter)\n}\nflange = extrude(flange_sketch, distance: flange_thickness)\n\nboss_sketch = sketch(on: flange.top) {\n  outline = circle(center: (0, 0), diameter: boss_diameter)\n}\nboss = extrude(boss_sketch, distance: height - flange_thickness, join: flange)\n\nbore_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: bore)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: boss)\n\nseat_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: seat_diameter)\n}\nseat_cut = extrude(seat_sketch, distance: seat_depth, cut: boss)\n\nbolt_sketch = sketch(on: flange.top) {\n  holes = grid(circle(diameter: bolt_hole_diameter), center: (0, 0), count: (bolt_count, 1), spacing: (bolt_circle, 0))\n}\nbolt_holes = extrude(bolt_sketch, through: true, cut: flange)\n\ncounterbore_sketch = sketch(on: flange.top) {\n  holes = grid(circle(diameter: counterbore_diameter), center: (0, 0), count: (bolt_count, 1), spacing: (bolt_circle, 0))\n}\ncounterbores = extrude(counterbore_sketch, distance: counterbore_depth, cut: flange)\n\nroot_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, flange_thickness))\nroot_fillet = fillet(root_edges, radius: fillet_radius)\n\ntop_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, height))\ntop_chamfer = chamfer(top_edges, distance: chamfer_size)\n\nexpect(size: (flange_diameter, flange_diameter, height))\nexpect(hole: bore, at: (0, 0, 0))\n\nIt built, with warnings. Settle them first, then compare the part with every point of the request.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 283893,
+     "tool": "language_reference",
+     "input": "{\n \"name\": \"grid\"\n}",
+     "ok": true,
+     "answer": "**grid** Copies of a shape in rows, centred on a point. Items: NAME_1, NAME_2 ...\n  - shape (no name needed) circle(diameter: d) | point() | rect(size: ...), required. the shape, without its center\n  \n... (177 more characters)",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 294020,
+     "tool": "language_reference",
+     "input": "{\n \"name\": \"ring\"\n}",
+     "ok": true,
+     "answer": "**ring** Copies of a shape evenly around a circle. Items: NAME_1, NAME_2 ...\n  - shape (no name needed) circle(diameter: d) | point() | rect(size: ...), required. the shape, without its center\n  - cen\n... (311 more characters)",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 354056,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"bolt_sketch = sketch(on: flange.top) {\\n  holes = grid(circle(diameter: bolt_hole_diameter), center: (0, 0), count: (bolt_count, 1), spacing: (bolt_circle, 0))\\n}\",\n   \"replace\": \"bolt_sketch = sketch(on: flange.top) {\\n  holes = ring(circle(diameter: bolt_hole_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\\n}\"\n  },\n  {\n   \"find\": \"counterbore_sketch = sketch(on: flange.top) {\\n  holes = grid(circle(diameter: counterbore_diameter), center: (0, 0), count: (bolt_count, 1), spacing: (bolt_circle, 0))\\n}\",\n   \"replace\": \"counterbore_sketch = sketch(on: flange.top) {\\n  holes = ring(circle(diameter: counterbore_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\\n}\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "To replace a whole step, find needs only its name. That is shorter.\n\nBuild 3 of 14. BUILT: every step built (14 steps).\n\nBODIES\n- flange \"Flange\": 90 x 90 x 40 mm (x -45 to 45, y -45 to 45, z 0 to 40), volume 81.12 cm3 (25% of its box), 1 solid, 28 faces\n    flat faces: boss.top looks +Z (up) at z = 40; flange.top looks +Z (up) at z = 8; seat_cut.bottom looks +Z (up) at z = 28; flange.bottom looks -Z (down) at z = 0; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4\n    round, diameter 52 mm along Z: (0, 0, 25)\n    round, diameter 40 mm along Z: (0, 0, 34)\n    round, diameter 90 mm along Z: (0, 0, 4)\n    round, diameter 11 mm along Z: (-18, -31.18, 6) (18, -31.18, 6) (-36, 0, 6) (-18, 31.18, 6) (36, 0, 6) (18, 31.18, 6)\n    round, diameter 30 mm along Z: (0, 0, 14)\n    round, diameter 6.6 mm along Z: (-18, -31.18, 2) (18, -31.18, 2) (-36, 0, 2) (-18, 31.18, 2) (36, 0, 2) (18, 31.18, 2)\n\nWHERE THINGS ARE (seen from the front)\n- boss, added: x -25.95 to 26, y -25.99 to 25.99, z 11 to 40: 19.05 mm from the left edge and 19 mm from the right edge; centred front to back\n- bore_cut, cut away: x -14.97 to 15, y -14.99 to 14.99, z 0 to 28: 30.03 mm from the left edge and 30 mm from the right edge; centred front to back\n- seat_cut, cut away: x -19.96 to 20, y -19.99 to 19.99, z 28 to 40: 25.04 mm from the left edge and 25 mm from the right edge; centred front to back\n- bolt_holes, cut away: x -39.29 to 39.3, y -34.48 to 34.48, z 0 to 4: centred left to right; centred front to back\n- counterbores, cut away: x -41.49 to 41.5, y -36.67 to 36.67, z 4 to 8: centred left to right; centred front to back\n\nEXPECTED: 2 of 2 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 5443 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nTHE PROGRAM NOW\nmodel(\"Flanged bearing housing\")\n\nparam flange_diameter = 90 mm\nparam bolt_circle = 72 mm\nparam bolt_count = 6\nparam bore = 30 mm\nparam height = 40 mm\n\nparam flange_thickness = 8 mm\nparam boss_diameter = 52 mm\nparam seat_diameter = 40 mm\nparam seat_depth = 12 mm\nparam bolt_hole_diameter = 6.6 mm\nparam counterbore_diameter = 11 mm\nparam counterbore_depth = 4 mm\nparam fillet_radius = 3 mm\nparam chamfer_size = 1 mm\n\nflange_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: flange_diameter)\n}\nflange = extrude(flange_sketch, distance: flange_thickness)\n\nboss_sketch = sketch(on: flange.top) {\n  outline = circle(center: (0, 0), diameter: boss_diameter)\n}\nboss = extrude(boss_sketch, distance: height - flange_thickness, join: flange)\n\nbore_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: bore)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: boss)\n\nseat_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: seat_diameter)\n}\nseat_cut = extrude(seat_sketch, distance: seat_depth, cut: boss)\n\nbolt_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: bolt_hole_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\n}\nbolt_holes = extrude(bolt_sketch, through: true, cut: flange)\n\ncounterbore_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: counterbore_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\n}\ncounterbores = extrude(counterbore_sketch, distance: counterbore_depth, cut: flange)\n\nroot_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, flange_thickness))\nroot_fillet = fillet(root_edges, radius: fillet_radius)\n\ntop_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, height))\ntop_chamfer = chamfer(top_edges, distance: chamfer_size)\n\nexpect(size: (flange_diameter, flange_diameter, height))\nexpect(hole: bore, at: (0, 0, 0))\n\nThe whole part is 90 wide (X), 90 deep (Y) and 40 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 411193,
+     "tool": "read_model",
+     "input": "{}",
+     "ok": true,
+     "answer": "PROGRAM (56 lines)\nmodel(\"Flanged bearing housing\")\n\nparam flange_diameter = 90 mm\nparam bolt_circle = 72 mm\nparam bolt_count = 6\nparam bore = 30 mm\nparam height = 40 mm\n\nparam flange_thickness = 8 mm\nparam boss_diameter = 52 mm\nparam seat_diameter = 40 mm\nparam seat_depth = 12 mm\nparam bolt_hole_diameter = 6.6 mm\nparam counterbore_diameter = 11 mm\nparam counterbore_depth = 4 mm\nparam fillet_radius = 3 mm\nparam chamfer_size = 1 mm\n\nflange_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: flange_diameter)\n}\nflange = extrude(flange_sketch, distance: flange_thickness)\n\nboss_sketch = sketch(on: flange.top) {\n  outline = circle(center: (0, 0), diameter: boss_diameter)\n}\nboss = extrude(boss_sketch, distance: height - flange_thickness, join: flange)\n\nbore_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: bore)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: boss)\n\nseat_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: seat_diameter)\n}\nseat_cut = extrude(seat_sketch, distance: seat_depth, cut: boss)\n\nbolt_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: bolt_hole_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\n}\nbolt_holes = extrude(bolt_sketch, through: true, cut: flange)\n\ncounterbore_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: counterbore_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\n}\ncounterbores = extrude(counterbore_sketch, distance: counterbore_depth, cut: flange)\n\nroot_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, flange_thickness))\nroot_fillet = fillet(root_edges, radius: fillet_radius)\n\ntop_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, height))\ntop_chamfer = chamfer(top_edges, distance: chamfer_size)\n\nexpect(size: (flange_diameter, flange_diameter, height))\nexpect(hole: bore, at: (0, 0, 0))\n\nBUILT: every step built (14 steps).\n\nBODIES\n- flange \"Flange\": 90 x 90 x 40 mm (x -45 to 45, y -45 to 45, z 0 to 40), volume 81.12 cm3 (25% of its box), 1 solid, 28 faces\n    flat faces: boss.top looks +Z (up) at z = 40; flange.top looks +Z (up) at z = 8; seat_cut.bottom looks +Z (up) at z = 28; flange.bottom looks -Z (down) at z = 0; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4\n    round, diameter 52 mm along Z: (0, 0, 25)\n    round, diameter 40 mm along Z: (0, 0, 34)\n    round, diameter 90 mm along Z: (0, 0, 4)\n    round, diameter 11 mm along Z: (-18, -31.18, 6) (18, -31.18, 6) (-36, 0, 6) (-18, 31.18, 6) (36, 0, 6) (18, 31.18, 6)\n    round, diameter 30 mm along Z: (0, 0, 14)\n    round, diameter 6.6 mm along Z: (-18, -31.18, 2) (18, -31.18, 2) (-36, 0, 2) (-18, 31.18, 2) (36, 0, 2) (18, 31.18, 2)\n\nWHERE THINGS ARE (seen from the front)\n- boss, added: x -25.95 to 26, y -25.99 to 25.99, z 11 to 40: 19.05 mm from the left edge and 19 mm from the right edge; centred front to back\n- bore_cut, cut away: x -14.97 to 15, y -14.99 to 14.99, z 0 to 28: 30.03 mm from the left edge and 30 mm from the right edge; centred front to back\n- seat_cut, cut away: x -19.96 to 20, y -19.99 to 19.99, z 28 to 40: 25.04 mm from the left edge and 25 mm from the right edge; centred front to back\n- bolt_holes, cut away: x -39.29 to 39.3, y -34.48 to 34.48, z 0 to 4: centred left to right; centred front to back\n- counterbores, cut away: x -41.49 to 41.5, y -36.67 to 36.67, z 4 to 8: centred left to right; centred front to back\n\nEXPECTED: 2 of 2 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 5443 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 478398,
+     "tool": "language_reference",
+     "input": "{\n \"name\": \"ring\"\n}",
+     "ok": true,
+     "answer": "**ring** Copies of a shape evenly around a circle. Items: NAME_1, NAME_2 ...\n  - shape (no name needed) circle(diameter: d) | point() | rect(size: ...), required. the shape, without its center\n  - cen\n... (311 more characters)",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 478398,
+     "tool": "language_reference",
+     "input": "{\n \"name\": \"grid\"\n}",
+     "ok": true,
+     "answer": "**grid** Copies of a shape in rows, centred on a point. Items: NAME_1, NAME_2 ...\n  - shape (no name needed) circle(diameter: d) | point() | rect(size: ...), required. the shape, without its center\n  \n... (177 more characters)",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 478398,
+     "tool": "language_reference",
+     "input": "{\n \"name\": \"hole\"\n}",
+     "ok": true,
+     "answer": "**hole** Drilled holes at sketch points, into the body. Prefer it to a circle and a cut for screws.\n  - at (no name needed) sketch | sketch.point | [ ... ], required. the centres; a sketch means all i\n... (579 more characters)",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 661536,
+     "tool": "write_model",
+     "input": "model(\"Flanged bearing housing\")\n\nparam flange_diameter = 90 mm\nparam bolt_circle = 72 mm\nparam bolt_count = 6\nparam bore = 30 mm\nparam height = 40 mm\n\nparam flange_thickness = 8 mm\nparam boss_diameter = 52 mm\nparam seat_diameter = 40 mm\nparam seat_depth = 12 mm\nparam bolt_hole_diameter = 6.6 mm\nparam counterbore_diameter = 11 mm\nparam counterbore_depth = 4 mm\nparam fillet_radius = 3 mm\nparam chamfer_size = 1 mm\n\nflange_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: flange_diameter)\n}\nflange = extrude(flange_sketch, distance: flange_thickness)\n\nboss_sketch = sketch(on: flange.top) {\n  outline = circle(center: (0, 0), diameter: boss_diameter)\n}\nboss = extrude(boss_sketch, distance: height - flange_thickness, join: flange)\n\nbore_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: bore)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: boss)\n\nseat_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: seat_diameter)\n}\nseat_cut = extrude(seat_sketch, distance: seat_depth, cut: boss)\n\nbolt_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: bolt_hole_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\n}\nbolt_holes = extrude(bolt_sketch, through: true, cut: flange)\n\ncounterbore_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: counterbore_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\n}\ncounterbores = extrude(counterbore_sketch, distance: counterbore_depth, cut: flange)\n\nroot_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, flange_thickness))\nroot_fillet = fillet(root_edges, radius: fillet_radius)\n\ntop_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, height))\ntop_chamfer = chamfer(top_edges, distance: chamfer_size)\n\nexpect(size: (flange_diameter, flange_diameter, height))\nexpect(hole: bore, at: (0, 0, 0))",
+     "ok": false,
+     "answer": "This is the same program as before, so nothing was built. It has no errors. If something still differs from the request, change that line; if not, finish with a short answer.\n\nThe program now:\nmodel(\"Flanged bearing housing\")\n\nparam flange_diameter = 90 mm\nparam bolt_circle = 72 mm\nparam bolt_count = 6\nparam bore = 30 mm\nparam height = 40 mm\n\nparam flange_thickness = 8 mm\nparam boss_diameter = 52 mm\nparam seat_diameter = 40 mm\nparam seat_depth = 12 mm\nparam bolt_hole_diameter = 6.6 mm\nparam counterbore_diameter = 11 mm\nparam counterbore_depth = 4 mm\nparam fillet_radius = 3 mm\nparam chamfer_size = 1 mm\n\nflange_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: flange_diameter)\n}\nflange = extrude(flange_sketch, distance: flange_thickness)\n\nboss_sketch = sketch(on: flange.top) {\n  outline = circle(center: (0, 0), diameter: boss_diameter)\n}\nboss = extrude(boss_sketch, distance: height - flange_thickness, join: flange)\n\nbore_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: bore)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: boss)\n\nseat_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: seat_diameter)\n}\nseat_cut = extrude(seat_sketch, distance: seat_depth, cut: boss)\n\nbolt_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: bolt_hole_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\n}\nbolt_holes = extrude(bolt_sketch, through: true, cut: flange)\n\ncounterbore_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: counterbore_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\n}\ncounterbores = extrude(counterbore_sketch, distance: counterbore_depth, cut: flange)\n\nroot_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, flange_thickness))\nroot_fillet = fillet(root_edges, radius: fillet_radius)\n\ntop_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, height))\ntop_chamfer = chamfer(top_edges, distance: chamfer_size)\n\nexpect(size: (flange_diameter, flange_diameter, height))\nexpect(hole: bore, at: (0, 0, 0))",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 702973,
+     "tool": "read_model",
+     "input": "{}",
+     "ok": true,
+     "answer": "PROGRAM (56 lines)\nmodel(\"Flanged bearing housing\")\n\nparam flange_diameter = 90 mm\nparam bolt_circle = 72 mm\nparam bolt_count = 6\nparam bore = 30 mm\nparam height = 40 mm\n\nparam flange_thickness = 8 mm\nparam boss_diameter = 52 mm\nparam seat_diameter = 40 mm\nparam seat_depth = 12 mm\nparam bolt_hole_diameter = 6.6 mm\nparam counterbore_diameter = 11 mm\nparam counterbore_depth = 4 mm\nparam fillet_radius = 3 mm\nparam chamfer_size = 1 mm\n\nflange_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: flange_diameter)\n}\nflange = extrude(flange_sketch, distance: flange_thickness)\n\nboss_sketch = sketch(on: flange.top) {\n  outline = circle(center: (0, 0), diameter: boss_diameter)\n}\nboss = extrude(boss_sketch, distance: height - flange_thickness, join: flange)\n\nbore_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: bore)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: boss)\n\nseat_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: seat_diameter)\n}\nseat_cut = extrude(seat_sketch, distance: seat_depth, cut: boss)\n\nbolt_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: bolt_hole_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\n}\nbolt_holes = extrude(bolt_sketch, through: true, cut: flange)\n\ncounterbore_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: counterbore_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\n}\ncounterbores = extrude(counterbore_sketch, distance: counterbore_depth, cut: flange)\n\nroot_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, flange_thickness))\nroot_fillet = fillet(root_edges, radius: fillet_radius)\n\ntop_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, height))\ntop_chamfer = chamfer(top_edges, distance: chamfer_size)\n\nexpect(size: (flange_diameter, flange_diameter, height))\nexpect(hole: bore, at: (0, 0, 0))\n\nBUILT: every step built (14 steps).\n\nBODIES\n- flange \"Flange\": 90 x 90 x 40 mm (x -45 to 45, y -45 to 45, z 0 to 40), volume 81.12 cm3 (25% of its box), 1 solid, 28 faces\n    flat faces: boss.top looks +Z (up) at z = 40; flange.top looks +Z (up) at z = 8; seat_cut.bottom looks +Z (up) at z = 28; flange.bottom looks -Z (down) at z = 0; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4\n    round, diameter 52 mm along Z: (0, 0, 25)\n    round, diameter 40 mm along Z: (0, 0, 34)\n    round, diameter 90 mm along Z: (0, 0, 4)\n    round, diameter 11 mm along Z: (-18, -31.18, 6) (18, -31.18, 6) (-36, 0, 6) (-18, 31.18, 6) (36, 0, 6) (18, 31.18, 6)\n    round, diameter 30 mm along Z: (0, 0, 14)\n    round, diameter 6.6 mm along Z: (-18, -31.18, 2) (18, -31.18, 2) (-36, 0, 2) (-18, 31.18, 2) (36, 0, 2) (18, 31.18, 2)\n\nWHERE THINGS ARE (seen from the front)\n- boss, added: x -25.95 to 26, y -25.99 to 25.99, z 11 to 40: 19.05 mm from the left edge and 19 mm from the right edge; centred front to back\n- bore_cut, cut away: x -14.97 to 15, y -14.99 to 14.99, z 0 to 28: 30.03 mm from the left edge and 30 mm from the right edge; centred front to back\n- seat_cut, cut away: x -19.96 to 20, y -19.99 to 19.99, z 28 to 40: 25.04 mm from the left edge and 25 mm from the right edge; centred front to back\n- bolt_holes, cut away: x -39.29 to 39.3, y -34.48 to 34.48, z 0 to 4: centred left to right; centred front to back\n- counterbores, cut away: x -41.49 to 41.5, y -36.67 to 36.67, z 4 to 8: centred left to right; centred front to back\n\nEXPECTED: 2 of 2 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 5443 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 821276,
+     "text": "I need to make sure the program follows the parameter changes. Let me inspect the current model and test a parametric change."
+    },
+    {
+     "t": "call",
+     "at": 822287,
+     "tool": "read_model",
+     "input": "{}",
+     "ok": true,
+     "answer": "PROGRAM (56 lines)\nmodel(\"Flanged bearing housing\")\n\nparam flange_diameter = 90 mm\nparam bolt_circle = 72 mm\nparam bolt_count = 6\nparam bore = 30 mm\nparam height = 40 mm\n\nparam flange_thickness = 8 mm\nparam boss_diameter = 52 mm\nparam seat_diameter = 40 mm\nparam seat_depth = 12 mm\nparam bolt_hole_diameter = 6.6 mm\nparam counterbore_diameter = 11 mm\nparam counterbore_depth = 4 mm\nparam fillet_radius = 3 mm\nparam chamfer_size = 1 mm\n\nflange_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: flange_diameter)\n}\nflange = extrude(flange_sketch, distance: flange_thickness)\n\nboss_sketch = sketch(on: flange.top) {\n  outline = circle(center: (0, 0), diameter: boss_diameter)\n}\nboss = extrude(boss_sketch, distance: height - flange_thickness, join: flange)\n\nbore_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: bore)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: boss)\n\nseat_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: seat_diameter)\n}\nseat_cut = extrude(seat_sketch, distance: seat_depth, cut: boss)\n\nbolt_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: bolt_hole_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\n}\nbolt_holes = extrude(bolt_sketch, through: true, cut: flange)\n\ncounterbore_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: counterbore_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\n}\ncounterbores = extrude(counterbore_sketch, distance: counterbore_depth, cut: flange)\n\nroot_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, flange_thickness))\nroot_fillet = fillet(root_edges, radius: fillet_radius)\n\ntop_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, height))\ntop_chamfer = chamfer(top_edges, distance: chamfer_size)\n\nexpect(size: (flange_diameter, flange_diameter, height))\nexpect(hole: bore, at: (0, 0, 0))\n\nBUILT: every step built (14 steps).\n\nBODIES\n- flange \"Flange\": 90 x 90 x 40 mm (x -45 to 45, y -45 to 45, z 0 to 40), volume 81.12 cm3 (25% of its box), 1 solid, 28 faces\n    flat faces: boss.top looks +Z (up) at z = 40; flange.top looks +Z (up) at z = 8; seat_cut.bottom looks +Z (up) at z = 28; flange.bottom looks -Z (down) at z = 0; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4\n    round, diameter 52 mm along Z: (0, 0, 25)\n    round, diameter 40 mm along Z: (0, 0, 34)\n    round, diameter 90 mm along Z: (0, 0, 4)\n    round, diameter 11 mm along Z: (-18, -31.18, 6) (18, -31.18, 6) (-36, 0, 6) (-18, 31.18, 6) (36, 0, 6) (18, 31.18, 6)\n    round, diameter 30 mm along Z: (0, 0, 14)\n    round, diameter 6.6 mm along Z: (-18, -31.18, 2) (18, -31.18, 2) (-36, 0, 2) (-18, 31.18, 2) (36, 0, 2) (18, 31.18, 2)\n\nWHERE THINGS ARE (seen from the front)\n- boss, added: x -25.95 to 26, y -25.99 to 25.99, z 11 to 40: 19.05 mm from the left edge and 19 mm from the right edge; centred front to back\n- bore_cut, cut away: x -14.97 to 15, y -14.99 to 14.99, z 0 to 28: 30.03 mm from the left edge and 30 mm from the right edge; centred front to back\n- seat_cut, cut away: x -19.96 to 20, y -19.99 to 19.99, z 28 to 40: 25.04 mm from the left edge and 25 mm from the right edge; centred front to back\n- bolt_holes, cut away: x -39.29 to 39.3, y -34.48 to 34.48, z 0 to 4: centred left to right; centred front to back\n- counterbores, cut away: x -41.49 to 41.5, y -36.67 to 36.67, z 4 to 8: centred left to right; centred front to back\n\nEXPECTED: 2 of 2 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 5443 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 967003,
+     "text": "I need to make sure the program follows the parameter changes. Let me test a parametric change by editing a parameter and rebuilding."
+    },
+    {
+     "t": "call",
+     "at": 969623,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"param flange_diameter = 90 mm\",\n   \"replace\": \"param flange_diameter = 100 mm\"\n  },\n  {\n   \"find\": \"param bolt_circle = 72 mm\",\n   \"replace\": \"param bolt_circle = 80 mm\"\n  },\n  {\n   \"find\": \"param bolt_count = 6\",\n   \"replace\": \"param bolt_count = 8\"\n  },\n  {\n   \"find\": \"param bore = 30 mm\",\n   \"replace\": \"param bore = 35 mm\"\n  },\n  {\n   \"find\": \"param height = 40 mm\",\n   \"replace\": \"param height = 50 mm\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 4 of 14. BUILT: every step built (14 steps).\n\nBODIES\n- flange \"Flange\": 100 x 100 x 50 mm (x -50 to 50, y -50 to 50, z 0 to 50), volume 96.5 cm3 (19% of its box), 1 solid, 34 faces\n    flat faces: boss.top looks +Z (up) at z = 50; flange.top looks +Z (up) at z = 8; seat_cut.bottom looks +Z (up) at z = 38; flange.bottom looks -Z (down) at z = 0; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4\n    round, diameter 52 mm along Z: (0, 0, 30)\n    round, diameter 40 mm along Z: (0, 0, 44)\n    round, diameter 100 mm along Z: (0, 0, 4)\n    round, diameter 11 mm along Z: (-28.28, -28.28, 6) (0, -40, 6) (28.28, -28.28, 6) (-40, 0, 6) (-28.28, 28.28, 6) (40, 0, 6) (0, 40, 6) (28.28, 28.28, 6)\n    round, diameter 35 mm along Z: (0, 0, 19)\n    round, diameter 6.6 mm along Z: (-28.28, -28.28, 2) (0, -40, 2) (28.28, -28.28, 2) (-40, 0, 2) (-28.28, 28.28, 2) (40, 0, 2) (0, 40, 2) (28.28, 28.28, 2)\n\nWHERE THINGS ARE (seen from the front)\n- boss, added: x -25.95 to 26, y -25.99 to 25.99, z 11 to 50: 24.05 mm from the left edge and 24 mm from the right edge; centred front to back\n- bore_cut, cut away: x -17.47 to 17.5, y -17.49 to 17.49, z 0 to 38: 32.53 mm from the left edge and 32.5 mm from the right edge; centred front to back\n- seat_cut, cut away: x -19.96 to 20, y -19.99 to 19.99, z 38 to 50: 30.04 mm from the left edge and 30 mm from the right edge; centred front to back\n- bolt_holes, cut away: x -43.29 to 43.3, y -43.3 to 43.3, z 0 to 4: centred left to right; centred front to back\n- counterbores, cut away: x -45.49 to 45.5, y -45.5 to 45.5, z 4 to 8: centred left to right; centred front to back\n\nEXPECTED: 2 of 2 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 6611 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nTHE PROGRAM NOW\nmodel(\"Flanged bearing housing\")\n\nparam flange_diameter = 100 mm\nparam bolt_circle = 80 mm\nparam bolt_count = 8\nparam bore = 35 mm\nparam height = 50 mm\n\nparam flange_thickness = 8 mm\nparam boss_diameter = 52 mm\nparam seat_diameter = 40 mm\nparam seat_depth = 12 mm\nparam bolt_hole_diameter = 6.6 mm\nparam counterbore_diameter = 11 mm\nparam counterbore_depth = 4 mm\nparam fillet_radius = 3 mm\nparam chamfer_size = 1 mm\n\nflange_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: flange_diameter)\n}\nflange = extrude(flange_sketch, distance: flange_thickness)\n\nboss_sketch = sketch(on: flange.top) {\n  outline = circle(center: (0, 0), diameter: boss_diameter)\n}\nboss = extrude(boss_sketch, distance: height - flange_thickness, join: flange)\n\nbore_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: bore)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: boss)\n\nseat_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: seat_diameter)\n}\nseat_cut = extrude(seat_sketch, distance: seat_depth, cut: boss)\n\nbolt_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: bolt_hole_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\n}\nbolt_holes = extrude(bolt_sketch, through: true, cut: flange)\n\ncounterbore_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: counterbore_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\n}\ncounterbores = extrude(counterbore_sketch, distance: counterbore_depth, cut: flange)\n\nroot_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, flange_thickness))\nroot_fillet = fillet(root_edges, radius: fillet_radius)\n\ntop_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, height))\ntop_chamfer = chamfer(top_edges, distance: chamfer_size)\n\nexpect(size: (flange_diameter, flange_diameter, height))\nexpect(hole: bore, at: (0, 0, 0))\n\nThe whole part is 100 wide (X), 100 deep (Y) and 50 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 1195520,
+     "text": "There is an error in the program. I will fix it by restoring the original parameters and correcting the bolt hole pattern."
+    },
+    {
+     "t": "call",
+     "at": 1198655,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"param flange_diameter = 100 mm\",\n   \"replace\": \"param flange_diameter = 90 mm\"\n  },\n  {\n   \"find\": \"param bolt_circle = 80 mm\",\n   \"replace\": \"param bolt_circle = 72 mm\"\n  },\n  {\n   \"find\": \"param bolt_count = 8\",\n   \"replace\": \"param bolt_count = 6\"\n  },\n  {\n   \"find\": \"param bore = 35 mm\",\n   \"replace\": \"param bore = 30 mm\"\n  },\n  {\n   \"find\": \"param height = 50 mm\",\n   \"replace\": \"param height = 40 mm\"\n  },\n  {\n   \"find\": \"bolt_sketch = sketch(on: flange.top) {\\n  holes = ring(circle(diameter: bolt_hole_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\\n}\",\n   \"replace\": \"bolt_sketch = sketch(on: flange.top) {\\n  holes = ring(circle(diameter: bolt_hole_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count, start: 0 deg)\\n}\"\n  },\n  {\n   \"find\": \"counterbore_sketch = sketch(on: flange.top) {\\n  holes = ring(circle(diameter: counterbore_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count)\\n}\",\n   \"replace\": \"counterbore_sketch = sketch(on: flange.top) {\\n  holes = ring(circle(diameter: counterbore_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count, start: 0 deg)\\n}\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "To replace a whole step, find needs only its name. That is shorter.\n\nBuild 5 of 14. BUILT: every step built (14 steps).\n\nBODIES\n- flange \"Flange\": 90 x 90 x 40 mm (x -45 to 45, y -45 to 45, z 0 to 40), volume 81.12 cm3 (25% of its box), 1 solid, 28 faces\n    flat faces: boss.top looks +Z (up) at z = 40; flange.top looks +Z (up) at z = 8; seat_cut.bottom looks +Z (up) at z = 28; flange.bottom looks -Z (down) at z = 0; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4; counterbores.bottom looks +Z (up) at z = 4\n    round, diameter 52 mm along Z: (0, 0, 25)\n    round, diameter 40 mm along Z: (0, 0, 34)\n    round, diameter 90 mm along Z: (0, 0, 4)\n    round, diameter 11 mm along Z: (-18, -31.18, 6) (18, -31.18, 6) (-36, 0, 6) (-18, 31.18, 6) (36, 0, 6) (18, 31.18, 6)\n    round, diameter 30 mm along Z: (0, 0, 14)\n    round, diameter 6.6 mm along Z: (-18, -31.18, 2) (18, -31.18, 2) (-36, 0, 2) (-18, 31.18, 2) (36, 0, 2) (18, 31.18, 2)\n\nWHERE THINGS ARE (seen from the front)\n- boss, added: x -25.95 to 26, y -25.99 to 25.99, z 11 to 40: 19.05 mm from the left edge and 19 mm from the right edge; centred front to back\n- bore_cut, cut away: x -14.97 to 15, y -14.99 to 14.99, z 0 to 28: 30.03 mm from the left edge and 30 mm from the right edge; centred front to back\n- seat_cut, cut away: x -19.96 to 20, y -19.99 to 19.99, z 28 to 40: 25.04 mm from the left edge and 25 mm from the right edge; centred front to back\n- bolt_holes, cut away: x -39.29 to 39.3, y -34.48 to 34.48, z 0 to 4: centred left to right; centred front to back\n- counterbores, cut away: x -41.49 to 41.5, y -36.67 to 36.67, z 4 to 8: centred left to right; centred front to back\n\nEXPECTED: 2 of 2 are as the program expects.\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 5443 mm2 lies flat on the bed\n- ok: overhangs: no face overhangs more than 45 degrees\n\nTHE PROGRAM NOW\nmodel(\"Flanged bearing housing\")\n\nparam flange_diameter = 90 mm\nparam bolt_circle = 72 mm\nparam bolt_count = 6\nparam bore = 30 mm\nparam height = 40 mm\n\nparam flange_thickness = 8 mm\nparam boss_diameter = 52 mm\nparam seat_diameter = 40 mm\nparam seat_depth = 12 mm\nparam bolt_hole_diameter = 6.6 mm\nparam counterbore_diameter = 11 mm\nparam counterbore_depth = 4 mm\nparam fillet_radius = 3 mm\nparam chamfer_size = 1 mm\n\nflange_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: flange_diameter)\n}\nflange = extrude(flange_sketch, distance: flange_thickness)\n\nboss_sketch = sketch(on: flange.top) {\n  outline = circle(center: (0, 0), diameter: boss_diameter)\n}\nboss = extrude(boss_sketch, distance: height - flange_thickness, join: flange)\n\nbore_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: bore)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: boss)\n\nseat_sketch = sketch(on: boss.top) {\n  outline = circle(center: (0, 0), diameter: seat_diameter)\n}\nseat_cut = extrude(seat_sketch, distance: seat_depth, cut: boss)\n\nbolt_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: bolt_hole_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count, start: 0 deg)\n}\nbolt_holes = extrude(bolt_sketch, through: true, cut: flange)\n\ncounterbore_sketch = sketch(on: flange.top) {\n  holes = ring(circle(diameter: counterbore_diameter), center: (0, 0), diameter: bolt_circle, count: bolt_count, start: 0 deg)\n}\ncounterbores = extrude(counterbore_sketch, distance: counterbore_depth, cut: flange)\n\nroot_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, flange_thickness))\nroot_fillet = fillet(root_edges, radius: fillet_radius)\n\ntop_edges = edges(boss, radius: boss_diameter / 2, near: (0, 0, height))\ntop_chamfer = chamfer(top_edges, distance: chamfer_size)\n\nexpect(size: (flange_diameter, flange_diameter, height))\nexpect(hole: bore, at: (0, 0, 0))\n\nThe whole part is 90 wide (X), 90 deep (Y) and 40 high (Z). Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 1384039,
+     "text": "The flanged bearing housing is complete. It stands on its flange with a vertical axis through the origin.\n\nIt has a 90 mm diameter flange, 8 mm thick, with a 52 mm diameter boss rising to 40 mm. A 30 mm bore runs all the way through. A 40 mm diameter bearing seat is cut 12 mm deep into the top of the boss.\n\nSix 6.6 mm bolt holes are evenly spaced on a 72 mm bolt circle, each with an 11 mm diameter, 4 mm deep counterbore from the top of the flange. A 3 mm fillet joins the boss to the flange, and the top edge of the boss has a 1 mm chamfer.\n\nThe design uses the requested parameters (`flange_diameter`, `bolt_circle`, `bolt_count`, `bore`, `height`), so the part updates when you change them. The seat depth is fixed at 12 mm."
+    }
+   ],
+   "picture": "text-2-bearing-housing.png"
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+{
+ "profile": "iq2-cache5-ub2048",
+ "at": "2026-12-24T19:50:06.978Z",
+ "settings": {
+  "base": "qwen4-35b",
+  "args": [
+   "--cache-ram",
+   "0",
+   "--no-mmproj-offload",
+   "-ngl",
+   "99",
+   "-cmoe",
+   "-fit",
+   "off",
+   "--moe-cache-mib",
+   "5120",
+   "-ub",
+   "2048"
+  ],
+  "memoryGiB": 8.5,
+  "env": {
+   "LLAMA_MOE_CACHE_DIRECT_IO": "1"
+  }
+ },
+ "loadSeconds": 3,
+ "result": {
+  "run": "2026-12-24-19-50-09-iq2-cache5-ub2048",
+  "score": 0.2569444444444444,
+  "passed": 2,
+  "total": 12,
+  "replies": 40,
+  "readPerSecond": 85.5,
+  "writtenPerSecond": 7.9,
+  "read": 90120,
+  "known": 246513,
+  "written": 11880,
+  "paused": null
+ },
+ "resources": {
+  "seconds": 2689,
+  "lowestFree": 13,
+  "highestPressure": 2,
+  "swapStartMB": 1377,
+  "swapPeakMB": 2432,
+  "swapoutMB": 3955,
+  "readGB": 365.5,
+  "writtenMB": 23284,
+  "stopped": "the swap file grew by more than 1024 MB"
+ }
+}

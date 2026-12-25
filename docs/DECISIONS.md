@@ -708,3 +708,15 @@ A test packs both, uses them from a folder outside the repository with plain Nod
 **What keeps the first name, Sketch Studio 3D.** The names of the browser's storage (`STORAGE_PREFIX`) and the keychain service of the AI backend. Nobody sees them. Another storage name would mean moving every project, autosaved copy, setting and own part, with a chance of losing one and nothing gained. Another keychain name would lose the saved keys.
 
 **Files.** A project file with the old ending opens as before: the file window takes any `.json` file.
+
+## ADR-049: a 4-bit local model that thinks, beside the 2-bit one
+
+**Date:** 2026-12-25. **Status:** accepted for the entry. Which local model is the default stays with the user.
+
+**Decision.** `qwen4-35b-4bit` is a second entry of the local models: Qwen4 35B at 4-bit (UD-IQ4_XS), with its experts on the SSD and 3 GB of them in memory. It thinks before each reply. `qwen4-35b` in 2-bit stays the default and the fallback, unchanged.
+
+A model of `ai.config.json` can now have its own `binary`, `contextSize`, `env` (names of llama.cpp only, and none that is a start argument) and `thinkingTokens`. With the last one the server turns thinking on for that model, limits it, and adds the room for it to the longest reply. The app asks every model the same, so nothing about one provider reaches the CAD side.
+
+**Why.** On the four complex parts it came to 94% in one try each, against 69% without thinking and 48% for the 2-bit model in two tries each. The limit is needed: without it one part ended with thoughts and no design.
+
+**Limits.** Few tries. It is slow, and long designs beside other open apps make macOS swap. So the backend stops any local model when macOS keeps writing to the swap file: more than 10 MB a second for a whole minute, or more than 8 GB within an hour. It looks at the whole computer, so other programs can cause it, and a long design can end early. Numbers and settings: `docs/LOCAL_MODELS.md`.
