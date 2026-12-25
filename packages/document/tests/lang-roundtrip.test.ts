@@ -74,8 +74,47 @@ drive = gears(a, b)
   });
 });
 
+describe('standard parts on a sketch', () => {
+  const program = (line: string): string => `model("Desk")
+s = sketch(on: XY) {
+  a = point((5, 5))
+  b = circle(center: (20, 5), diameter: 4)
+  win = rect(center: (50, 20), size: (30, 10))
+  soft = rect(center: (50, 40), size: (30, 10), corner_radius: 2)
+  gap = slot(center: (80, 10), size: (30, 4))
+}
+${line}
+`;
+  const on = (line: string): unknown => {
+    const c = compileProgram(program(line));
+    expect(c.diagnostics).toEqual([]);
+    const f = c.document.features.at(-1)!;
+    // Written out and read again, it says the same.
+    const again = compileProgram(printProgram(c.document));
+    expect(again.diagnostics).toEqual([]);
+    expect(again.document.features.at(-1)).toEqual(f);
+    return f.kind === 'standardPart' ? [f.places, f.on] : undefined;
+  };
+
+  it('take a point, a circle, the middle of a shape, a list or the whole sketch', () => {
+    const at = (...spots: string[][]) => [[], { sketchId: 's', spots }];
+    expect(on('n = nut("M3", at: s.a)')).toEqual(at(['a']));
+    expect(on('n = nut("M3", at: s)')).toEqual(at(['a'], ['b_c']));
+    expect(on('n = part("fader-30mm", at: [s.b, s.win, s.soft, s.gap], turn: 90 deg)')).toEqual(at(['b_c'], ['win_p1', 'win_p3'], ['soft_c1', 'soft_c3'], ['gap_c1', 'gap_c2']));
+    expect(on('n = nut("M3", at: middle(s.a, s.win_p1), flip: true)')).toEqual([[], { sketchId: 's', spots: [['a', 'win_p1']], flip: true }]);
+  });
+
+  it('say what is wrong with the place or the direction', () => {
+    const code = (line: string): string | undefined => compileProgram(program(line)).diagnostics[0]?.code;
+    expect(code('n = nut("M3", at: s.a, facing: -Z)')).toBe('ONE_DIRECTION');
+    expect(code('n = nut("M3", at: (0, 0, 0), flip: true)')).toBe('ONE_DIRECTION');
+    expect(code('n = nut("M3", at: [s.a, (0, 0, 0)])')).toBe('EXPECTED_POINT');
+    expect(code('n = nut("M3", at: s.nothing)')).toBe('UNKNOWN_NAME');
+  });
+});
+
 describe('standard parts', () => {
-  const lines = ['bolts = screw("M5", length: 2 * t, at: [(-15, 0, t), (15, 0, t)])', 'side = screw("M3", length: 8 mm, head: countersunk, at: (0, 0, 0), facing: -X)', 'nuts = nut("M2.5", at: (0, 0, 0), facing: -Z, turn: 30 deg)', 'ring = washer("M8", at: (1 mm, 2 mm, 3 mm))', 'wheel = bearing("608", at: (0, 0, t))', 'drive = motor("NEMA17", length: 48 mm, at: (0, 0, t), facing: -Y, turn: 45 deg)', 'arm = motor("SG90", at: (0, 0, t))'];
+  const lines = ['lid_inserts = insert("M3", at: [(-15, 0, t), (15, 0, t)], facing: -Y)', 'bolts = screw("M5", length: 2 * t, at: [(-15, 0, t), (15, 0, t)])', 'side = screw("M3", length: 8 mm, head: countersunk, at: (0, 0, 0), facing: -X)', 'nuts = nut("M2.5", at: (0, 0, 0), facing: -Z, turn: 30 deg)', 'ring = washer("M8", at: (1 mm, 2 mm, 3 mm))', 'wheel = bearing("608", at: (0, 0, t))', 'drive = motor("NEMA17", length: 48 mm, at: (0, 0, t), facing: -Y, turn: 45 deg)', 'arm = motor("SG90", at: (0, 0, t))', 'computer = part("raspberry-pi-5", at: [(0, 0, t), (0, 90, t)], facing: -Z, turn: 90 deg)', `lamp = part("Lamp holder, E27", at: (0, 0, t), facing: -Y, sha256: "${'a1'.repeat(32)}")`];
   it('come back the same', () => {
     const c = compileProgram(`model("A")\nparam t = 8 mm\n${lines.join('\n')}\n`);
     expect(c.diagnostics).toEqual([]);
@@ -91,6 +130,11 @@ describe('standard parts', () => {
     expect(code('a = motor("MG996R", at: (0, 0, 0))')).toContain('BAD_SIZE There are: "NEMA17"');
     expect(code('a = motor("SG90", length: 30 mm, at: (0, 0, 0))')).toContain('UNKNOWN_SETTING');
     expect(code('a = motor("NEMA 17", at: (0, 0, 0))')).toBe('');
+    expect(code('a = part("Raspberry Pi 5", at: (0, 0, 0))')).toBe('');
+    expect(code('a = part("Lamp", at: (0, 0, 0), sha256: "a1")')).toContain('BAD_FILE');
+    expect(code('a = part("slider", at: (0, 0, 0))')).toContain('NO_SUCH_PART Near it: part("fader-15mm")');
+    expect(code('a = part("toaster", at: (0, 0, 0))')).toContain('NO_SUCH_PART It has Controls (');
+    expect(code('part = nut("M5", at: (0, 0, 0))')).toBe('');
     expect(code('a = nut("M5", at: (0, 0))')).toContain('EXPECTED_POINT');
     expect(code('a = nut("M5", at: (0, 0, 0), facing: up)')).toContain('BAD_DIRECTION');
     expect(code('a = bearing(608, at: (0, 0, 0))')).toBe('');

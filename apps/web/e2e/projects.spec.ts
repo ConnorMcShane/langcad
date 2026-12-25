@@ -139,27 +139,34 @@ async function save(page: Page): Promise<void> {
 }
 
 test.describe('saving, recovery and reloads', () => {
-  test('an edit is kept after a reload: the unsaved copy is offered, and restoring it rebuilds the same model', async ({ page }) => {
+  test('an edit is there again after a reload with no question, and the saved version is one step away', async ({ page }) => {
     await open(page);
     await loadSampleAndDepth(page, '30 mm');
     await expectMaxZ(page, 30);
     await expect(status(page)).toHaveText(KEPT, { timeout: 10_000 });
 
     await page.reload();
-    await expect(page.getByTestId('recovery-dialog')).toBeVisible();
-    // Every unsaved autosave of the closed session is offered, newest first. The newest is selected.
-    await expect(page.getByTestId('copy-row').first()).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByTestId('copy-detail')).toContainText('6 features');
-    // The offered copy is the 30 mm edit: looking at it shows that model, not the saved one.
-    await page.getByTestId('copy-look').click();
-    await expectMaxZ(page, 30);
-    await page.getByTestId('copy-look').click();
-    await page.getByTestId('copy-restore').click();
-
     await expectMaxZ(page, 30);
     expect(await featureCount(page)).toBe(6);
-    await expect(page.getByTestId('recovery-dialog')).toBeHidden();
+    await expect(page.getByTestId('recovery-dialog')).toHaveCount(0);
     await expect(status(page)).toHaveText(KEPT);
+
+    // The notice leads to the copies: look at one, and then go back to the saved file, which is empty.
+    await page.getByRole('button', { name: 'Review copies' }).click();
+    await expect(page.getByTestId('recovery-dialog')).toBeVisible();
+    await page.getByTestId('copy-row').first().click();
+    await expect(page.getByTestId('copy-detail')).toContainText('6 features');
+    await page.getByTestId('copy-look').click();
+    await expectMaxZ(page, 30);
+    await page.getByTestId('copy-look').click();
+    await page.getByTestId('copy-keep-saved').click();
+    await expect(page.getByTestId('recovery-dialog')).toHaveCount(0);
+    expect(await featureCount(page)).toBe(0);
+
+    // That was a choice: the next reload does not bring the work back by itself.
+    await page.reload();
+    await expect(status(page)).toHaveText('Saved');
+    expect(await featureCount(page)).toBe(0);
   });
 
   test('a saved project comes back after a reload with no question, and the same model', async ({ page }) => {
@@ -174,19 +181,18 @@ test.describe('saving, recovery and reloads', () => {
     expect(await featureCount(page)).toBe(6);
   });
 
-  test('closing the tab right after an edit: reopening offers the edit', async ({ context, page }) => {
+  test('closing the tab right after an edit: reopening shows the edit', async ({ context, page }) => {
     await open(page);
     await page.getByTestId('sample-part').click();
     await page.close({ runBeforeUnload: true });
 
     const next = await context.newPage();
-    await open(next);
-    await expect(next.getByTestId('recovery-dialog')).toBeVisible();
-    await next.getByTestId('copy-restore').click();
+    await open(next, KEPT);
     await expectMaxZ(next, 20);
+    await expect(next.getByTestId('recovery-dialog')).toHaveCount(0);
   });
 
-  test('a browser killed just after an edit: reopening offers the edit, and restoring it brings back the 35 mm model', async ({}, testInfo) => {
+  test('a browser killed just after an edit: reopening shows the 35 mm model again', async ({}, testInfo) => {
     // The browser process this test launched is killed with SIGKILL (by its process id). The edit is not waited on for
     // its "kept" status: the crash window is the 3 s bound of autosave, so the test waits that long and then kills.
     const profile = testInfo.outputPath('profile');
@@ -214,13 +220,9 @@ test.describe('saving, recovery and reloads', () => {
       const page = context.pages()[0] ?? (await context.newPage());
       page.on('dialog', (d) => void d.accept());
       await page.goto(baseURL + '/');
-      await expect(status(page)).toHaveText('Saved', { timeout: 15_000 });
-      await expect(page.getByTestId('recovery-dialog')).toBeVisible();
-      await page.getByTestId('copy-row').first().click();
-      await page.getByTestId('copy-look').click();
       await expectMaxZ(page, 35);
-      await page.getByTestId('copy-restore').click();
-      await expectMaxZ(page, 35);
+      await expect(status(page)).toHaveText(KEPT, { timeout: 15_000 });
+      await expect(page.getByTestId('recovery-dialog')).toHaveCount(0);
       expect(await featureCount(page)).toBe(6);
     } finally {
       // The second browser is not killed: it is closed through its own connection, and then its group is checked.

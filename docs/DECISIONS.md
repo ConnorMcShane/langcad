@@ -474,3 +474,165 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 **The wheel of a worm.** `gear(teeth, meets: worm_sketch.screw)` on a plane at a right angle takes its size, its slant and its place from the worm. The worm is extruded first, because the wheel sits beside the middle of its length. The wheel is a plain slanted gear and not hollowed round the worm, so the two touch at a point. That is enough for hand-driven and light printed parts, not for heavy loads.
 
 **What follows from a size.** The wheel of a worm, the second pulley of a belt and the teeth of a gear are worked out when the text is read. A size changed in the side panel used to change only the model, so they stayed behind and were then written out in full as hundreds of points. Now the change is written into the text first, and the text is read again (`follow` in `packages/document/src/lang/reconcile.ts`). It is one undo step. If the changed text has an error, the edit is kept as before.
+
+## ADR-029: a brass insert may be in the part that holds it
+
+**Date:** 2026-12-24. **Status:** asked for by the user; the details were chosen by the assistant.
+
+**What it is.** `insert("M3", at:, facing:)` is a bought part of the `standardPart` kind (language 1.13): a threaded insert that is melted into printed plastic. It lies in its hole, flush with the face where the hole opens. The sizes M2, M3, M4 and M5 are data in `standard-parts.ts`, with their source. M2.5 and M6 are left out, because no source gave the length, the outside and the hole of one insert.
+
+**The overlap is meant.** The insert is wider than its hole on purpose. So the build does not report the two as parts in each other, but only for the part that has plastic round the insert (`meantOverlaps` in `packages/engine/src/exploded.ts`). An insert that runs into another part is reported as before.
+
+**What is checked instead** (`INSERT_HOLE`, `packages/engine/src/inserts.ts`): there is a hole, it is not more than 0.3 mm narrower than the table says, the insert holds on all sides, the hole is about 1 mm deeper than the insert, and there is 1.6 mm of wall round it. Sources differ on the wall, from 1.6 to 3.2 mm; the smallest value is the one that warns.
+
+**Assembly.** Inserts go in before anything goes on their part, each as a step of its own, because they are hot.
+
+## ADR-030: gears by hand are lines of the program
+
+**Date:** 2026-12-24. **Status:** accepted by the assistant in autonomous mode; the user can change it.
+
+The Gears window writes the text that a person or the assistant would write (`packages/document/src/lang/gear-lines.ts`): sizes on params, a sketch and an extrude for each wheel, the second placed by the first with `meets:`, and one `gears(...)` line. There is no new kind of feature and nothing new in the language. So one undo takes all of it away, the sizes are changed in the side panel, and what follows from them follows (ADR-028).
+
+A click gives numbers, not a link: a gear on a shaft that is clicked stays where it is when the shaft moves later. The same holds for bought parts (ADR-023).
+
+The window reads the program that it would write before it is kept, so a belt that is too short is refused there, in the words of the language, and the distance between the shafts comes from the same place as the shape.
+
+## ADR-031: machines in the benchmark, on trial first
+
+**Date:** 2026-12-24. **Status:** accepted by the assistant in autonomous mode; the user can change it.
+
+**Decision.** An eighth category: whole machines. A car that a motor drives and a servo steers, a quadcopter whose arms can be replaced, a robot arm with four motors and a gripper, and one held-out task. Haiku and Opus passed almost all other tasks, so those no longer show what is hard. The request gives what the machine must do and a few sizes; the design is free.
+
+**Marked by code.** `packages/benchmark/src/machines.ts` works from the joints and the shapes, not from names: which joint lies on the shaft of which motor, what that joint carries along, how fast and how far, and whether screws lie in the motor's own holes. So a car that steers by gears and one that steers by a bar are both right. Each reference gets full marks, and 29 known mistakes are caught by the check that is meant for them.
+
+**On trial**, for the same reason as ADR-025.
+
+**Limits.** Motors must lie along X, Y or Z. Whether a servo is strong enough, or the drone would fly, is not checked.
+
+**A faster report.** The check for collisions moved every part at every step of every joint. It now compares the boxes round two parts first, and looks only at the surfaces where the boxes meet. The results of 21 designs are the same to the last digit, in 44% less time.
+
+## ADR-032: a library of bought parts that is searched
+
+**Date:** 2026-12-24. **Status:** accepted; the user asked for the library and agreed to the search.
+
+**Decision.** `part("raspberry-pi-5", at: ..., facing: ..., turn: ...)` (language 1.14) puts a bought part from `packages/document/src/data/part-library.ts` in the model. One entry holds the plain shape, how the part sits (behind a panel, into it from the front, or on posts), its screw holes, the openings a panel needs, its sockets or shaft, the page its sizes come from, and what was not on that page. The words that describe a part are written from the same data that draws it, so they cannot differ.
+
+**Searched, not taught.** The guide names only the step and the tool. The assistant looks parts up with `find_part`, which also finds the motors. So the library can grow without a longer guide. A wrong name in a program gets the nearest names.
+
+**By hand.** The Insert window has the same library with a search field. A control goes behind the panel whose front is clicked, with its openings; a board gets posts with a hole for each screw. Both are ordinary steps.
+
+**Sources.** A part is left out when no drawing gives its fixing. The look is plain, and circuits and wiring are not covered.
+
+**Limits.** An inserted part does not follow when the panel moves (as in ADR-023). The nuts and caps that come with a control are not drawn.
+
+## ADR-033: one rule book for 3D printing
+
+**Date:** 2026-12-24. **Status:** accepted; the user asked for best practices for printing in the app.
+
+**Decision.** `packages/engine/src/print-rules.ts` holds the rules by topic, each with its source or marked as common practice. The assistant reads them with the tool `printing_guide`; the user guide has a page made from the same data (`npm run -s cad -- --printing > apps/web/src/guide/content/pages/19-designing-for-printing.md`), and a test holds the page and the numbers against it. The language guide does not grow.
+
+**What can be measured is measured.** `NO_PLAY` warns when a round part is exactly as wide as the hole it goes into. The report and the print check panel say which way up a part prints with clearly less overhang (six ways, along the axes; a slim part is never stood on end). The panel tries all turns flat on the plate for a part that is too long.
+
+**Not taken over as a rule.** To turn every part 45 degrees on the plate for smoother walls: the only sources are forum posts, and they disagree. The rule book says so.
+
+**Limits.** Only round fits along X, Y or Z are checked for play. Strength between layers is advice, not a calculation. The fits are starting values until the test prints.
+
+## ADR-034: parts of the user's own in the library
+
+**Date:** 2026-12-24. **Status:** accepted; asked for by the user.
+
+**Decision.** A drawn part can be saved to a library of the user's own. Its exact shape is kept as a STEP file in the store that imported files use, named by its SHA-256. A program uses it as `part("Lamp holder E27", at: ..., sha256: "...")` (language 1.15), so it is a bought part in every way: in the parts list, the Insert window and `find_part`.
+
+**The hash is in the program.** A design keeps the shape it was made with. Changing or removing the part in the library changes no design. The project file carries the shape, as it does for an import. The assistant may leave the hash out: the workbench adds it by the name.
+
+**What fits the part is measured, not asked.** The user says how it sits and clicks its face. The opening comes from what lies beyond that face, with 0.5 mm of room, and the screws from the round holes in it. The user sees both before saving. The part is turned when it is saved, so that it sits at the origin and looks towards +Z, as the parts of the library do.
+
+**Where it is.** The list is in the local storage of the browser. The clean-up of files that no project uses keeps the shapes of the library.
+
+**Limits.** One body for each part. The library is in one browser and has no export yet; a project that uses the part carries the shape. An opening is one circle or one rectangle. The program of the part is not kept in the library: to change the part, keep its project.
+
+## ADR-035: a parts library that can grow to hundreds
+
+**Date:** 2026-12-24. **Status:** accepted; the user asked for hundreds of real parts.
+
+**Decision.** There is one table for each kind of thing in `packages/document/src/data/parts/`, joined in `part-library.ts`. A test fails when a name is used twice. A part can also have cylinders on their side, hexagons, cones and loose pieces, a bore for a shaft, and `flat` as a way to sit. `docs/PARTS_LIBRARY.md` is the backlog and the log, with what was left out and why.
+
+**The search carries it.** `find_part("all")` names the groups and how many parts each has; the name of a group lists it. A word that few parts have counts for more. Motors, bearings, inserts, screws, nuts and washers are found by the same search, with the step that makes them. The language guide names only the common motors and bearings, so it does not grow.
+
+**Sources.** Each entry names the page or drawing of the maker. Without a source for its fixing, a part is left out.
+
+**How it is made.** A separate session adds parts in batches on a branch of its own. The main session checks a sample, runs the tests and merges.
+
+## ADR-036: colour and material of a part are a line of the program
+
+**Date:** 2026-12-24. **Status:** accepted.
+
+**Decision.** `look(lid, material: petg, color: orange)` says what a part is made of and its colour. It makes no step, as `explode` makes none, so it is not in the feature history: the app reads it from the text. The materials with their densities, and the names of the colours, are in `packages/document/src/data/materials.ts`. Any other colour is `"#rrggbb"`. A copy has the look of its original. A metal has a colour by itself, and a filament has none. Language 1.16.
+
+**Without it** nothing changes: each part has a colour from the list, so that parts can be told apart. In a program with looks, screws, nuts, washers and inserts have the colour of their metal.
+
+**Weight** is the volume times the usual density of the solid material. The report and the parts list say so for printed parts. A library part is only drawn from outside, so it is left out, and the number left out is said.
+
+## ADR-037: what is added to a drawing is a line of the program
+
+**Date:** 2026-12-25. **Status:** accepted.
+
+**Decision.** `drawing_size(plate, view: top, from: (10, 5), to: (50, 5), at: (30, -8))` and `drawing_note(...)` add a size and a note to the sheet of a part. As `explode` and `look`, they make no step. Places are in mm of the part, from the lower left corner of the view, so they hold at every scale. The app writes the lines when a person clicks on the sheet. Language 1.17.
+
+**A drawing must not lie.** The number is worked out from the two points each time, and both points must still be the end of a line or the middle of something round. If not, the size is red and says that it must be placed again.
+
+**Not in the short guide** of the assistant, which would grow for every request. The full reference has both.
+
+## ADR-038: `engines.json` names the geometry and the sketch library
+
+**Date:** 2026-12-25. **Status:** accepted. Carries out ADR-007.
+
+**Decision.** The workers read `engines.json` beside the app when they start. It can name another `.wasm` file for `geometry` (Open CASCADE) and for `sketches` (PlaneGCS). Empty, or no such file, means the one that came with the app. So a person can use a changed library without building the app again.
+
+**No silent way back.** A named file that cannot be loaded is an error that is shown: a person who changes a library must know which one runs.
+
+## ADR-039: a bought part may sit on a sketch
+
+**Date:** 2026-12-25. **Status:** accepted.
+
+**Decision.** `at:` of a screw, nut, washer, bearing, insert, motor or library part names a point or a shape of a sketch, a list of them, or a whole sketch: `part("rotary-encoder-ec11", at: front.volume)`. The part faces out of the sketch, and `flip: true` turns it round. The document stores the ids of the sketch points (`on: { sketchId, spots }`); a rect or a slot is stored as the two points it lies halfway between, written as `middle(a, b)`. Places are worked out at each build, so the part follows its sketch. Language 1.20.
+
+**Why.** Places in space with `facing:` along X, Y or Z cannot say anything about a face that leans, such as the front of a console. The numbers had to be worked out by hand, and were wrong after each change.
+
+**Limits.** The Insert window still puts parts only on faces and in holes along X, Y or Z; it keeps a part that sits on a sketch where it is. A hinge on a motor that sits on a sketch needs `axis:`.
+
+## ADR-040: PDF drawings are read by pdf.js, as pictures
+
+**Date:** 2026-12-25. **Status:** accepted (D11, agreed by the user).
+
+**Decision.** `pdfjs-dist` 6.5.438 (Mozilla, Apache 2.0) is a dependency of the web app. It turns pages into pictures of 2000 pixels in the browser, and these go to the assistant like any attached picture. It is loaded only when a PDF is attached.
+
+**Why pictures.** Every model that reads pictures can use them, also a local one, and a drawing is lines more than text. No provider's own PDF feature is needed.
+
+**Licences.** The Liberation fonts in the package are under the GPL version 2 with exceptions. They are not shipped: the fonts of the computer stand in for them. The Foxit fonts, the CMap tables and the JBIG2 and JPEG 2000 readers are shipped, each under a BSD licence, and are in the notices. The readers for colour profiles and for scripts in a PDF are left out: scripts never run.
+
+## ADR-041: parts look printed, and rounding does what it can
+
+**Date:** 2026-12-25. **Status:** accepted (asked by the user).
+
+**Decision.**
+
+- `hull(circle(...), circle(...), waist: w)` is a shape of the language: lines and arcs whose points are formulas of the given sizes. It is general, not a robot part.
+- A fillet or chamfer of several edges that fails as a whole is tried without the edges that have no room. When at least half can be made, the step is built with the warning EDGES_SHARP, which says how many stayed sharp and between which steps. One edge alone is still made or an error.
+- The guide says that parts are mostly 3D printed and what follows for their shape, and that nothing is added to a part whose exact sizes are given. The build names parts that are flat shapes with sharp edges, when a design has three or more of them. This is a note and no warning: a bracket may be flat.
+
+**Why.** In 254 programs of the benchmark, 44 had a fillet, 21 a chamfer and 2 a loft. The guide taught outlines with a thickness and said nothing about looks, and one edge without room made a whole rounding fail, so models left rounding out.
+
+**Limits.** Whether a part looks good is not measured. Free-form surfaces are still out of reach.
+
+## ADR-042: a cable is a step of its own
+
+**Date:** 2026-12-25. **Status:** accepted (asked by the user).
+
+**Decision.** `cable(from, to, via, diameter, bend)` is a new kind of step. It runs straight from place to place, with an arc of radius `bend` at each place between, so its length follows exactly from its numbers. Without `bend` that is three times the diameter. A bend without room is an error that names the two places and the length that is missing. The Cable window finds a way between two clicked faces and writes the places as numbers.
+
+A cable is bought, not made: it is in the parts list with its length, and the print checks leave it out. It bends, so it goes in last, needs no straight way in and is in no other part's way. One that runs through a part as drawn is reported. What a joint does to a cable is not looked at.
+
+**Why not a sweep.** A sweep needs a sketch for its path, and that is flat. A cable goes from any place to any other.
+
+**Limits.** The places are numbers or formulas and do not follow a part that is moved by hand. The way does not avoid parts by itself. Nothing is known of pins, current or thickness of the copper.

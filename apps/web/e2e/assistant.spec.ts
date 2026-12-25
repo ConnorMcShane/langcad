@@ -2,6 +2,7 @@
 // The one real-model run is at the end and runs only when CAD_ASSISTANT_REAL=1 is set and the real backend is up.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { FakeAssistantBackend, designTurns, dropMidReply, failOnce, noticeThenReply, replyWith, slowReply } from './support/fake-assistant-backend';
@@ -52,6 +53,48 @@ test.describe('assistant panel', () => {
   test.afterEach(async () => {
     await backend.close();
     expect(problems, 'console errors or warnings').toEqual([]);
+  });
+
+  test('in its own window: the conversation, the draft and the look go with it, and closing it brings them back', async ({ page }) => {
+    watch(page);
+    backend.turn = replyWith('First answer.');
+    await openAssistant(page, backend.url);
+    await startLocalModel(page);
+    await send(page, 'One');
+    await expect(page.getByTestId('assistant-panel')).toContainText('First answer.');
+    await page.getByTestId('composer-input').fill('Two');
+    const opened = page.waitForEvent('popup');
+    await page.getByTestId('assistant-window-open').click();
+    const win = await opened;
+    await expect(win.getByTestId('assistant-panel')).toContainText('First answer.');
+    await expect(win.getByTestId('composer-input')).toHaveValue('Two');
+    await expect(page.getByTestId('assistant-panel')).toHaveCount(0);
+    // The theme follows, and the panel has its styles.
+    const ground = () => win.locator('.assistant-window').evaluate((e) => getComputedStyle(e).backgroundColor);
+    const dark = await ground();
+    await page.getByRole('button', { name: /Switch to light theme/ }).click();
+    await expect.poll(ground).not.toBe(dark);
+    await win.setViewportSize({ width: 460, height: 800 });
+    await win.screenshot({ path: 'test-results/shots/own-window.png' });
+    backend.turn = slowReply('Second answer that takes a while.');
+    await win.getByTestId('send-message').click();
+    await expect(win.getByTestId('assistant-panel')).toContainText('takes a while.');
+    // It is closed while the reply runs: the reply goes on in the side panel.
+    await win.close();
+    await expect(page.getByTestId('assistant-panel')).toContainText('First answer.');
+    await expect(page.getByTestId('assistant-panel')).toContainText('takes a while.');
+    await page.getByTestId('stop-reply').click();
+    await expect(page.getByTestId('send-message')).toBeVisible();
+
+    const again = page.waitForEvent('popup');
+    await page.getByTestId('assistant-window-open').click();
+    const second = await again;
+    await expect(second.getByTestId('assistant-panel')).toBeVisible();
+    await page.getByRole('button', { name: /Show assistant and properties/ }).click();
+    await expect(page.getByTestId('assistant-away')).toBeVisible();
+    await page.getByTestId('assistant-window-dock').click();
+    await expect(page.getByTestId('assistant-panel')).toContainText('First answer.');
+    await expect.poll(() => second.isClosed()).toBe(true);
   });
 
   test('backend not running: says how to start it, and Try again connects once it runs', async ({ page }) => {
@@ -107,7 +150,7 @@ test.describe('assistant panel', () => {
     expect(stream.model).toBe('qwen4-35b');
     expect(String(stream.system)).toContain('CAD language');
     // The tools read and write program text. There is none for a single shape or feature (ADR-019).
-    expect(((stream as { tools?: { name: string }[] }).tools ?? []).map((t) => t.name)).toEqual(['read_model', 'write_model', 'edit_model', 'view_model', 'language_reference']);
+    expect(((stream as { tools?: { name: string }[] }).tools ?? []).map((t) => t.name)).toEqual(['read_model', 'write_model', 'edit_model', 'view_model', 'language_reference', 'find_part', 'printing_guide']);
     expect(JSON.stringify(stream)).not.toMatch(/api[_-]?key|authorization/i);
   });
 
@@ -313,7 +356,7 @@ test.describe('assistant panel', () => {
     await input.setInputFiles({ name: 'huge.png', mimeType: 'image/png', buffer: Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)]) });
     await expect(page.getByTestId('composer-hint')).toContainText('huge.png is 5.0 MB');
     await input.setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
-    await expect(page.getByTestId('composer-hint')).toContainText('notes.txt is not a PNG, JPEG, WebP or GIF image.');
+    await expect(page.getByTestId('composer-hint')).toContainText('notes.txt is not a PNG, JPEG, WebP or GIF image, or a PDF.');
 
     await input.setInputFiles({ name: 'part.png', mimeType: 'image/png', buffer: PNG });
     await expect(page.locator('.assistant-chip-name')).toHaveText('part.png');
@@ -322,6 +365,59 @@ test.describe('assistant panel', () => {
     const body = backend.callsTo('/api/chat/stream')[0]?.body as { messages: { content: { type: string }[] }[] };
     expect(body.messages[0]?.content[0]?.type).toBe('image');
     expect(body.messages[0]?.content[1]?.type).toBe('text');
+  });
+
+  test('a PDF attaches as pictures: a short one at once, from a long one the chosen pages', async ({ page, context }) => {
+    watch(page);
+    backend.turn = replyWith('A plate.');
+    // A real PDF, printed by the browser from a drawing sheet, and one with a page of text for each number.
+    const printer = await context.newPage();
+    const drawing = (await readFile(join(process.cwd(), 'packages/benchmark/drawings/mounting-plate.png'))).toString('base64');
+    await printer.setContent(`<img src="data:image/png;base64,${drawing}" style="max-width:100%;max-height:90vh">`);
+    const sheet = await printer.pdf({ format: 'A4', landscape: true });
+    await printer.setContent(Array.from({ length: 9 }, (_, i) => `<h1 style="break-after:${i < 8 ? 'page' : 'auto'}">Page ${i + 1}</h1>`).join(''));
+    const long = await printer.pdf({ format: 'A4' });
+    await printer.close();
+
+    await openAssistant(page, backend.url);
+    await startLocalModel(page);
+    const input = page.getByTestId('attach-input');
+    await input.setInputFiles({ name: 'plate.pdf', mimeType: 'application/pdf', buffer: sheet });
+    await expect(page.locator('.assistant-chip-name')).toHaveText('plate.pdf');
+    // The page is drawn, not blank: much of the sheet is white, and some of it is ink.
+    const ink = await page.locator('.assistant-chip-thumb').evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const g = c.getContext('2d')!;
+      g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      let dark = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i]! < 128) dark++;
+      return { side: Math.max(c.width, c.height), dark };
+    });
+    expect(ink.side).toBe(2000);
+    expect(ink.dark).toBeGreaterThan(2000);
+
+    await input.setInputFiles({ name: 'data sheet.pdf', mimeType: 'application/pdf', buffer: long });
+    const picker = page.getByTestId('pdf-picker');
+    await expect(picker).toContainText('has 9 pages');
+    await expect(picker).toContainText('up to 3');
+    await expect(page.getByTestId('pdf-page-1').locator('img')).toBeVisible();
+    await page.getByTestId('pdf-page-9').click();
+    await page.getByTestId('pdf-page-2').click();
+    await page.getByTestId('pdf-attach').click();
+    await expect(picker).toHaveCount(0);
+    await expect(page.locator('.assistant-chip-name')).toHaveText(['plate.pdf', 'data sheet.pdf, page 2', 'data sheet.pdf, page 9']);
+
+    await input.setInputFiles({ name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a pdf') });
+    await expect(page.getByTestId('composer-hint')).toContainText('broken.pdf cannot be read as a PDF');
+
+    await send(page, 'make this plate');
+    await expect(page.getByTestId('message-user').locator('img')).toHaveCount(3);
+    const body = backend.callsTo('/api/chat/stream')[0]?.body as { messages: { content: { type: string; source?: { mediaType: string } }[] }[] };
+    expect(body.messages[0]?.content.map((c) => c.source?.mediaType ?? c.type)).toEqual(['image/png', 'image/png', 'image/png', 'text']);
   });
 
   test('the panel fits a narrow width without horizontal overflow', async ({ page }) => {
@@ -356,7 +452,7 @@ test.describe('assistant panel', () => {
     await startLocalModel(page);
     await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Attach image/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Attach a picture or a PDF/ })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Model' })).toBeVisible();
     await expect(page.getByTestId('transcript')).not.toHaveAttribute('aria-live', /.*/);
     await send(page, 'count');

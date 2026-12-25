@@ -56,6 +56,7 @@ export function featureKindLabel(kind: RowKind): string {
     case 'thicken':
     case 'surface':
     case 'standardPart':
+    case 'cable':
       return KIND_LABELS[kind];
     case 'unknown':
       return 'Feature';
@@ -63,7 +64,7 @@ export function featureKindLabel(kind: RowKind): string {
 }
 
 /** Which icon the tree shows for a kind. Names are in ui/Icon. */
-export function featureIcon(kind: RowKind): 'sketch' | 'extrude' | 'revolve' | 'sweep' | 'loft' | 'helix' | 'fillet' | 'chamfer' | 'shell' | 'hole' | 'pattern' | 'mirror' | 'boolean' | 'split' | 'delete-part' | 'plane' | 'body' | 'move' | 'rotate' | 'scale' | 'thicken' | 'draft' | 'rib' | 'surface' | 'standardPart' | 'place' {
+export function featureIcon(kind: RowKind): 'sketch' | 'extrude' | 'revolve' | 'sweep' | 'loft' | 'helix' | 'fillet' | 'chamfer' | 'shell' | 'hole' | 'pattern' | 'mirror' | 'boolean' | 'split' | 'delete-part' | 'plane' | 'body' | 'move' | 'rotate' | 'scale' | 'thicken' | 'draft' | 'rib' | 'surface' | 'standardPart' | 'place' | 'cable' {
   switch (kind) {
     case 'mirror':
       return 'mirror';
@@ -81,6 +82,8 @@ export function featureIcon(kind: RowKind): 'sketch' | 'extrude' | 'revolve' | '
       return 'move';
     case 'place':
       return 'place';
+    case 'cable':
+      return 'cable';
     case 'rotate':
       return 'rotate';
     case 'scale':

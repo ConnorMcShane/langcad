@@ -47,6 +47,8 @@ export interface ExportInput {
   readonly model: BuiltModel;
   readonly projectName: string;
   readonly hiddenBodies: readonly Id[];
+  /** The colour of a part, as '#rrggbb', by body. Written to 3MF and GLB files. */
+  readonly colours?: ReadonlyMap<Id, string>;
 }
 
 export interface ExportOptions {
@@ -197,6 +199,10 @@ export async function exportPart(input: ExportInput, choice: ExportChoice, optio
   if (signal?.aborted) throw cancelled(partNames);
   const format = choice.format;
   const fileName = exportFileName(input.projectName, format);
+  const colourOf = (id: Id): { color?: string } => {
+    const color = input.colours?.get(id);
+    return color ? { color } : {};
+  };
   try {
     let bytes: Uint8Array<ArrayBuffer>;
     if (format === 'stl') {
@@ -210,11 +216,11 @@ export async function exportPart(input: ExportInput, choice: ExportChoice, optio
     } else if (format === '3mf') {
       // One binary STL per body, at the STL tessellation of the chosen quality; the writer keeps each body as its own object.
       const deflection = stlDeflection(choice.quality, bodies.map((b) => b.bounds));
-      const stls: { name: string; stl: ArrayBuffer }[] = [];
+      const stls: { name: string; stl: ArrayBuffer; color?: string }[] = [];
       for (const body of bodies) {
         const stl = (await client.exportStlParts([body.token], deflection, QUALITY[choice.quality].angular, signal ? { signal } : {})) as Uint8Array<ArrayBuffer>;
         if (signal?.aborted) throw cancelled(partNames);
-        stls.push({ name: body.name, stl: stl.buffer.slice(stl.byteOffset, stl.byteOffset + stl.byteLength) as ArrayBuffer });
+        stls.push({ name: body.name, ...colourOf(body.bodyId), stl: stl.buffer.slice(stl.byteOffset, stl.byteOffset + stl.byteLength) as ArrayBuffer });
       }
       const run = options.threeMfRunner ?? runThreeMfInWorker;
       bytes = (await run({ parts: stls, application: PRODUCT_NAME, title: input.projectName.trim() || 'Untitled part' }, signal)) as Uint8Array<ArrayBuffer>;
@@ -227,7 +233,7 @@ export async function exportPart(input: ExportInput, choice: ExportChoice, optio
         const stl = (await client.exportStlParts([body.token], deflection, QUALITY[choice.quality].angular, signal ? { signal } : {})) as Uint8Array;
         if (signal?.aborted) throw cancelled(partNames);
         const mesh = meshFromBinaryStl(stl);
-        parts.push({ name: body.name, positions: mesh.positions, normals: mesh.normals, indices: mesh.indices });
+        parts.push({ name: body.name, ...colourOf(body.bodyId), positions: mesh.positions, normals: mesh.normals, indices: mesh.indices });
       }
       const run = options.meshFormatRunner ?? runMeshFormatInWorker;
       bytes = (await run({ format, parts, generator: PRODUCT_NAME, title: input.projectName.trim() || 'Untitled part' }, signal)) as Uint8Array<ArrayBuffer>;

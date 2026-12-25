@@ -1,0 +1,348 @@
+{
+ "schema": 1,
+ "id": "2026-12-25-10-20-11-claude-opus-5-6",
+ "startedAt": "2026-12-25T10:20:11.583Z",
+ "finishedAt": "2026-12-25T10:26:18.837Z",
+ "note": "printed look, language 1.21",
+ "model": {
+  "key": "claude-opus-5-6",
+  "label": "Claude Opus 5.6",
+  "provider": "Claude Code",
+  "resolved": "claude-opus-5-6",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-opus-5-6",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.21",
+  "guide": "bcd17e16436d",
+  "app": "0.1.0",
+  "commit": "91740dd",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 1,
+  "byCategory": {
+   "machine": {
+    "score": 1,
+    "taken": 1,
+    "total": 1,
+    "passed": 1,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "ms": 351621,
+  "usage": {
+   "input": 268074,
+   "cached": 158427,
+   "output": 38627
+  },
+  "failures": {},
+  "errors": {}
+ },
+ "tasks": [
+  {
+   "taskId": "machine-3-robot-arm",
+   "title": "Robot arm with four motors and a gripper",
+   "category": "machine",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "cf60eed6c54a",
+   "prompt": "Design a robot arm for my desk, for 3D printing. I want to move every joint in the 3D view.\n\n- Four joints, one after the other, each with its own motor: a base that turns about the upright axis (NEMA 17, 180 degrees or more), a shoulder and an elbow (an SG90 each, 90 degrees or more), and a gripper (SG90).\n- The gripper has two fingers that open and close together: one servo moves both, through gears. Their tips open by 30 mm or more.\n- From the axis of the shoulder to the tips of the fingers it is about 300 mm. Draw it standing straight up.\n- Put in the motors and the screws that hold them. Each motor goes along with the part it is screwed to.\n- Nothing may collide, and I must be able to put it together.",
+   "drawing": null,
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "parts",
+     "group": "valid",
+     "label": "At least 6 parts to make, each one closed solid",
+     "weight": 2,
+     "expected": "6 or more, 1 solid each",
+     "pass": true,
+     "actual": "12 parts"
+    },
+    {
+     "id": "motors",
+     "group": "structure",
+     "label": "The motors that were asked for",
+     "weight": 2,
+     "expected": "1 x NEMA17, 3 x SG90",
+     "pass": true,
+     "actual": "1 x NEMA17, 3 x SG90"
+    },
+    {
+     "id": "held",
+     "group": "shape",
+     "label": "Screws hold each motor",
+     "weight": 3,
+     "expected": "2 or more in the holes of each of 4",
+     "pass": true,
+     "actual": "base_motor: 4, shoulder_servo: 3, elbow_servo: 3, gripper_servo: 3"
+    },
+    {
+     "id": "chain",
+     "group": "structure",
+     "label": "Four joints, one after the other, each on the shaft of its motor",
+     "weight": 4,
+     "expected": "each one moves what the next one moves, and more",
+     "pass": true,
+     "actual": "base_joint moves 31, shoulder_joint moves 19, elbow_joint moves 13, gripper_joint moves 4"
+    },
+    {
+     "id": "along",
+     "group": "structure",
+     "label": "Each servo goes along with the arm it sits on",
+     "weight": 2,
+     "expected": "the shoulder servo turns with the base, the elbow servo with the shoulder, the gripper servo with the elbow",
+     "pass": true,
+     "actual": "they do"
+    },
+    {
+     "id": "base",
+     "group": "structure",
+     "label": "The base turns about the upright axis",
+     "weight": 2,
+     "expected": "180 degrees or more",
+     "pass": true,
+     "actual": "240 degrees"
+    },
+    {
+     "id": "shoulder",
+     "group": "structure",
+     "label": "The shoulder turns",
+     "weight": 2,
+     "expected": "90 degrees or more",
+     "pass": true,
+     "actual": "180 degrees"
+    },
+    {
+     "id": "elbow",
+     "group": "structure",
+     "label": "The elbow turns",
+     "weight": 2,
+     "expected": "90 degrees or more",
+     "pass": true,
+     "actual": "180 degrees"
+    },
+    {
+     "id": "grips",
+     "group": "structure",
+     "label": "One servo opens two fingers",
+     "weight": 3,
+     "expected": "the tips move apart by 30 mm or more, both of them",
+     "pass": true,
+     "actual": "finger_a and finger_b: 99 mm"
+    },
+    {
+     "id": "reach",
+     "group": "size",
+     "label": "About 300 mm from the shoulder to the tips",
+     "weight": 2,
+     "expected": "250 to 350 mm",
+     "pass": true,
+     "actual": "300 mm"
+    },
+    {
+     "id": "clear",
+     "group": "shape",
+     "label": "No part runs into another, as drawn and on its way",
+     "weight": 4,
+     "expected": "no collision",
+     "pass": true,
+     "actual": "free"
+    },
+    {
+     "id": "order",
+     "group": "shape",
+     "label": "It can be put together, one part after the other",
+     "weight": 3,
+     "expected": "a straight way in for each part",
+     "pass": true,
+     "actual": "turntable, then back_inserts, then front_inserts, then grub_insert, then forearm, then journal_insert, then base_bearing, then base_screws, then base, then base_motor, then horn_turned, then elbow_servo_screws, then elbow_servo, then upper_arm, then gripper_servo, then gripper_servo_screws, then gripper_horn, then finger_a, then finger_b, then shoulder_horn, then shoulder_servo_screws, then shoulder_servo, then back_cheek, then front_cheek, then pivot_cap, then back_screws, then front_screws, then grub_screw, then cap_screw, then shoulder_horn_screw, then elbow_horn_screw, then gripper_horn_screw, then gripper_servo_nuts, then shoulder_servo_nuts, then elbow_servo_nuts"
+    }
+   ],
+   "overlap": 0.10998728790139833,
+   "program": "model(\"Desk robot arm\")\n\n# --- main sizes ---\nparam upper_length = 110 mm     # shoulder axis to elbow axis\nparam fore_length = 105 mm      # elbow axis to gripper gear axis\nparam finger_length = 85 mm     # gripper gear axis to finger tips\nparam arm_t = 6 mm              # thickness of both arm links and the fingers\nparam cheek_t = 5 mm            # thickness of the two shoulder plates\nparam tooth_size = 1.5 mm\nparam teeth = 16\n# --- heights ---\nparam motor_z = 46 mm           # mounting face of the NEMA 17\nparam ledge = 4 mm              # plate that the NEMA 17 is screwed under\nparam bearing_h = 7 mm\nparam base_top = motor_z + ledge + bearing_h\nparam table_z = base_top + 1 mm\nparam table_h = 14 mm\nparam shoulder_z = table_z + 39 mm\nparam elbow_z = shoulder_z + upper_length\nparam grip_z = elbow_z + fore_length\nparam tip_z = grip_z + finger_length\n# --- fits ---\nparam tight_size = 0.1 mm\nparam sliding_size = 0.3 mm\n# --- SG90 and its horn, measured from the underside of the tabs ---\nparam tab_t = 2.5 mm\nparam shaft_end = 11.1 mm\nparam horn_in = 10 mm           # inside of the horn arm = inside of the link\nparam horn_t = 1.6 mm           # thickness of the horn arm\nparam horn_reach = 14 mm        # middle of the shaft to middle of the round horn end\nparam horn_seat = 13.8 mm       # where the head of the horn screw sits\nparam servo_hole_l = 23 mm\nparam servo_hole_w = 12.7 mm\n# --- layers from front to back (y) ---\nparam servo_y = arm_t / 2 + horn_in     # face that carries the shoulder and the gripper servo\nparam front_y = 12 mm                   # inside of the front cheek, in front of the middle\nparam grip_x = tooth_size * teeth / 2   # gripper axes, left and right of the middle\n\nexpect(size: (130, 129.51, 397))   # the cable slot cuts the back rim\n\n# ================= BASE =================\nbase_profile = sketch(on: XZ) {\n  outline = path((31 mm, 0 mm), (64 mm, 0 mm), (65 mm, 1 mm), (65 mm, 6 mm), (35 mm, motor_z - 1 mm), (35 mm, base_top - 1 mm), (34 mm, base_top), (16 mm + tight_size / 2, base_top), (16 mm + tight_size / 2, motor_z + ledge), (13 mm, motor_z + ledge), (13 mm, motor_z + ledge - 0.6 mm), (11.3 mm, motor_z + ledge - 0.6 mm), (11.3 mm, motor_z), (31 mm, motor_z))\n  axis = line((0, 0), (0, 10), construction: true)\n}\nbase = revolve(base_profile, axis: base_profile.axis)\nbase_screw_sketch = sketch(on: XY) {\n  a = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (31 mm, 31 mm))\n}\nbase_screw_holes = extrude(base_screw_sketch, distance: base_top + 1 mm, cut: base)\nhead_plane = plane(XY, offset: motor_z + ledge)\nbase_head_sketch = sketch(on: head_plane) {\n  a = grid(circle(diameter: 6.5 mm), center: (0, 0), count: (2, 2), spacing: (31 mm, 31 mm))\n}\nbase_head_holes = extrude(base_head_sketch, distance: 10 mm, cut: base)\ndesk_sketch = sketch(on: XY) {\n  a = ring(circle(diameter: 4.5 mm), center: (0, 0), diameter: 108 mm, count: 4, start: 45 deg)\n}\ndesk_holes = extrude(desk_sketch, distance: 30 mm, cut: base)\ndesk_head_plane = plane(XY, offset: 5 mm)\ndesk_head_sketch = sketch(on: desk_head_plane) {\n  a = ring(circle(diameter: 9 mm), center: (0, 0), diameter: 108 mm, count: 4, start: 45 deg)\n}\ndesk_heads = extrude(desk_head_sketch, distance: 30 mm, cut: base)\ncable_plane = plane(XZ, offset: -28 mm)\ncable_sketch = sketch(on: cable_plane) {\n  slot_shape = rect(corner: (-8 mm, -1 mm), size: (16 mm, 15 mm))\n}\ncable_slot = extrude(cable_sketch, distance: 45 mm, flip: true, cut: base)\n\nbase_motor = motor(\"NEMA17\", at: (0, 0, motor_z))\nbase_motor_fit = attach(base_motor, to: base)\nbase_screws = screw(\"M3\", length: 8 mm, at: [(15.5, 15.5, motor_z + ledge), (-15.5, 15.5, motor_z + ledge), (-15.5, -15.5, motor_z + ledge), (15.5, -15.5, motor_z + ledge)])\nbase_screws_fit = attach(base_screws, to: base)\nbase_bearing = bearing(\"6804\", at: (0, 0, motor_z + ledge))\nbase_bearing_fit = attach(base_bearing, to: base)\n\n# ================= TURNTABLE =================\ntable_plane = plane(XY, offset: table_z)\ntable_sketch = sketch(on: table_plane) {\n  outline = rect(corner: (-20 mm, -front_y), size: (40 mm, front_y + servo_y), corner_radius: 3 mm)\n}\nturntable = extrude(table_sketch, distance: table_h)\ncollar_sketch = sketch(on: table_plane) {\n  c = circle(center: (0, 0), diameter: 22.6 mm)\n}\ncollar = extrude(collar_sketch, distance: 1 mm, flip: true, join: turntable)\nspigot_sketch = sketch(on: table_plane) {\n  c = circle(center: (0, 0), diameter: 20 mm - tight_size)\n}\nspigot = extrude(spigot_sketch, distance: bearing_h + 0.5 mm, flip: true, join: turntable)\nshaft_bore_sketch = sketch(on: head_plane) {\n  c = circle(center: (0, 0), diameter: 5 mm + tight_size)\n}\nshaft_bore = extrude(shaft_bore_sketch, distance: 40 mm, cut: turntable)\nparam table_mid = table_z + table_h / 2\ngrub_plane = plane(YZ, offset: 11 mm)\ngrub_head_sketch = sketch(on: grub_plane) {\n  c = circle(center: (0, table_mid), diameter: 6.5 mm)\n}\ngrub_channel = extrude(grub_head_sketch, distance: 12 mm, cut: turntable)\ngrub_sketch = sketch(on: grub_plane) {\n  c = circle(center: (0, table_mid), diameter: 4 mm)\n}\ngrub_hole = extrude(grub_sketch, distance: 10 mm, flip: true, cut: turntable)\ntable_front_plane = plane(XZ, offset: front_y)\ntable_back_plane = plane(XZ, offset: -servo_y)\nfront_insert_sketch = sketch(on: table_front_plane) {\n  a = circle(center: (-14 mm, table_mid), diameter: 4 mm)\n  b = circle(center: (14 mm, table_mid), diameter: 4 mm)\n}\nfront_insert_holes = extrude(front_insert_sketch, distance: 6.7 mm, flip: true, cut: turntable)\nback_insert_sketch = sketch(on: table_back_plane) {\n  a = circle(center: (-14 mm, table_mid), diameter: 4 mm)\n  b = circle(center: (14 mm, table_mid), diameter: 4 mm)\n}\nback_insert_holes = extrude(back_insert_sketch, distance: 6.7 mm, cut: turntable)\n\ngrub_insert = insert(\"M3\", at: (11, 0, table_mid), facing: X)\ngrub_insert_fit = attach(grub_insert, to: turntable)\ngrub_screw = screw(\"M3\", length: 10 mm, at: (12.55, 0, table_mid), facing: X)\ngrub_screw_fit = attach(grub_screw, to: grub_insert)\nfront_inserts = insert(\"M3\", at: [(-14, -front_y, table_mid), (14, -front_y, table_mid)], facing: -Y)\nfront_inserts_fit = attach(front_inserts, to: turntable)\nback_inserts = insert(\"M3\", at: [(-14, servo_y, table_mid), (14, servo_y, table_mid)], facing: Y)\nback_inserts_fit = attach(back_inserts, to: turntable)\n\n# ================= SHOULDER PLATES =================\nback_outer = plane(XZ, offset: -servo_y - cheek_t)\nback_cheek_sketch = sketch(on: back_outer) {\n  outline = hull(circle(center: (0, shoulder_z), diameter: 32 mm), circle(center: (-16 mm, table_z + 7 mm), diameter: 14 mm), circle(center: (16 mm, table_z + 7 mm), diameter: 14 mm))\n}\nback_cheek = extrude(back_cheek_sketch, distance: cheek_t)\nback_cheek_edge = chamfer(edges(back_cheek.bottom), distance: 0.8 mm)\nback_cut_sketch = sketch(on: back_outer) {\n  body_hole = rect(center: (0, shoulder_z - 5.5 mm), size: (servo_hole_w, servo_hole_l))\n  s1 = circle(center: (0, shoulder_z + 8.5 mm), diameter: 2.4 mm)\n  s2 = circle(center: (0, shoulder_z - 19.5 mm), diameter: 2.4 mm)\n  m1 = circle(center: (-14 mm, table_mid), diameter: 3.4 mm)\n  m2 = circle(center: (14 mm, table_mid), diameter: 3.4 mm)\n}\nback_cuts = extrude(back_cut_sketch, distance: cheek_t, cut: back_cheek)\nback_cheek_fit = attach(back_cheek, to: turntable)\nback_screws = screw(\"M3\", length: 10 mm, at: [(-14, servo_y + cheek_t, table_mid), (14, servo_y + cheek_t, table_mid)], facing: Y)\nback_screws_fit = attach(back_screws, to: back_cheek)\n\nfront_cheek_sketch = sketch(on: table_front_plane) {\n  outline = hull(circle(center: (0, shoulder_z), diameter: 26 mm), circle(center: (-16 mm, table_z + 7 mm), diameter: 14 mm), circle(center: (16 mm, table_z + 7 mm), diameter: 14 mm))\n}\nfront_cheek = extrude(front_cheek_sketch, distance: cheek_t)\nfront_cheek_edge = chamfer(edges(front_cheek.top), distance: 0.8 mm)\nfront_cut_sketch = sketch(on: table_front_plane) {\n  pivot = circle(center: (0, shoulder_z), diameter: 10 mm + sliding_size)\n  m1 = circle(center: (-14 mm, table_mid), diameter: 3.4 mm)\n  m2 = circle(center: (14 mm, table_mid), diameter: 3.4 mm)\n}\nfront_cuts = extrude(front_cut_sketch, distance: cheek_t, cut: front_cheek)\nfront_cheek_fit = attach(front_cheek, to: turntable)\nfront_screws = screw(\"M3\", length: 10 mm, at: [(-14, -front_y - cheek_t, table_mid), (14, -front_y - cheek_t, table_mid)], facing: -Y)\nfront_screws_fit = attach(front_screws, to: front_cheek)\n\nshoulder_servo = motor(\"SG90\", at: (0, servo_y, shoulder_z), facing: -Y, turn: -90 deg)\nshoulder_shaft_plane = plane(XZ, offset: shaft_end - servo_y)\nshoulder_spline_sketch = sketch(on: shoulder_shaft_plane) {\n  c = circle(center: (0, shoulder_z), diameter: 2 mm)\n}\nshoulder_spline_hole = extrude(shoulder_spline_sketch, distance: 5 mm, flip: true, cut: shoulder_servo)\nshoulder_servo_fit = attach(shoulder_servo, to: back_cheek)\nshoulder_servo_screws = screw(\"M2\", length: 10 mm, at: [(0, servo_y - tab_t, shoulder_z + 8.5 mm), (0, servo_y - tab_t, shoulder_z - 19.5 mm)], facing: -Y)\nshoulder_servo_screws_fit = attach(shoulder_servo_screws, to: back_cheek)\nshoulder_servo_nuts = nut(\"M2\", at: [(0, servo_y + cheek_t, shoulder_z + 8.5 mm), (0, servo_y + cheek_t, shoulder_z - 19.5 mm)], facing: Y)\nshoulder_servo_nuts_fit = attach(shoulder_servo_nuts, to: back_cheek)\n\n# ================= UPPER ARM =================\nupper_back = plane(XZ, offset: -arm_t / 2)\nupper_front = plane(XZ, offset: arm_t / 2)\nupper_stem_sketch = sketch(on: upper_back) {\n  outline = hull(circle(center: (0, shoulder_z), diameter: 24 mm), circle(center: (0, elbow_z - 22 mm), diameter: 21 mm), waist: 15 mm)\n}\nupper_arm = extrude(upper_stem_sketch, distance: arm_t)\nupper_head_sketch = sketch(on: upper_back) {\n  outline = hull(circle(center: (0, elbow_z - 20 mm), diameter: 22 mm), circle(center: (0, elbow_z + 1 mm), diameter: 26 mm))\n}\nupper_head = extrude(upper_head_sketch, distance: arm_t, join: upper_arm)\ntrunnion_sketch = sketch(on: upper_front) {\n  c = circle(center: (0, shoulder_z), diameter: 15 mm)\n}\ntrunnion_shoulder = extrude(trunnion_sketch, distance: front_y - arm_t / 2 - 0.5 mm, join: upper_arm)\ntrunnion_pin_sketch = sketch(on: upper_front) {\n  c = circle(center: (0, shoulder_z), diameter: 10 mm)\n}\ntrunnion_pin = extrude(trunnion_pin_sketch, distance: front_y - arm_t / 2 + cheek_t, join: upper_arm)\nupper_pocket_sketch = sketch(on: upper_back) {\n  outline = hull(circle(center: (0, shoulder_z), diameter: 7 mm + sliding_size), circle(center: (0, shoulder_z + horn_reach), diameter: 4 mm + sliding_size))\n}\nupper_pocket = extrude(upper_pocket_sketch, distance: horn_t, cut: upper_arm)\nupper_cut_sketch = sketch(on: upper_back) {\n  horn_hole = circle(center: (0, shoulder_z), diameter: 2.4 mm)\n  body_hole = rect(center: (0, elbow_z - 5.5 mm), size: (servo_hole_w, servo_hole_l))\n  s1 = circle(center: (0, elbow_z + 8.5 mm), diameter: 2.4 mm)\n  s2 = circle(center: (0, elbow_z - 19.5 mm), diameter: 2.4 mm)\n}\nupper_cuts = extrude(upper_cut_sketch, distance: arm_t, cut: upper_arm)\nupper_seat_plane = plane(XZ, offset: horn_seat - servo_y)\nupper_seat_sketch = sketch(on: upper_seat_plane) {\n  c = circle(center: (0, shoulder_z), diameter: 4.6 mm)\n}\nupper_driver_bore = extrude(upper_seat_sketch, distance: 30 mm, cut: upper_arm)\n\n# servo horn (comes with the SG90), single arm, cut to length\nshoulder_horn_in = plane(XZ, offset: horn_in - servo_y)\nshoulder_horn_sketch = sketch(on: shoulder_horn_in) {\n  outline = hull(circle(center: (0, shoulder_z), diameter: 7 mm), circle(center: (0, shoulder_z + horn_reach), diameter: 4 mm))\n}\nshoulder_horn = extrude(shoulder_horn_sketch, distance: horn_t)\nhorn_hub_sketch = sketch(on: shoulder_horn_in) {\n  c = circle(center: (0, shoulder_z), diameter: 7 mm)\n}\nhorn_hub = extrude(horn_hub_sketch, distance: 2.8 mm, flip: true, join: shoulder_horn)\nhorn_low = plane(XZ, offset: 7 mm - servo_y)\nhorn_bore_sketch = sketch(on: horn_low) {\n  c = circle(center: (0, shoulder_z), diameter: 4.8 mm + tight_size)\n}\nhorn_bore = extrude(horn_bore_sketch, distance: shaft_end - 7 mm, cut: shoulder_horn)\nhorn_screw_sketch = sketch(on: horn_low) {\n  c = circle(center: (0, shoulder_z), diameter: 2.4 mm)\n}\nhorn_screw_hole = extrude(horn_screw_sketch, distance: 8 mm, cut: shoulder_horn)\ngripper_horn = move(shoulder_horn, by: (-grip_x, 0 mm, grip_z - shoulder_z), copy: true)\nhorn_turned = rotate(shoulder_horn, about: Z, angle: 180 deg, copy: true)\nelbow_horn = move(horn_turned, by: (0 mm, servo_y + arm_t / 2, upper_length))\n\nshoulder_horn_fit = attach(shoulder_horn, to: upper_arm)\nshoulder_horn_screw = screw(\"M2\", length: 6 mm, at: (0, servo_y - horn_seat, shoulder_z), facing: -Y)\nshoulder_horn_screw_fit = attach(shoulder_horn_screw, to: upper_arm)\n\nelbow_servo = motor(\"SG90\", at: (0, arm_t / 2, elbow_z), facing: Y, turn: 90 deg)\nelbow_shaft_plane = plane(XZ, offset: -arm_t / 2 - shaft_end)\nelbow_spline_sketch = sketch(on: elbow_shaft_plane) {\n  c = circle(center: (0, elbow_z), diameter: 2 mm)\n}\nelbow_spline_hole = extrude(elbow_spline_sketch, distance: 5 mm, cut: elbow_servo)\nelbow_servo_fit = attach(elbow_servo, to: upper_arm)\nelbow_servo_screws = screw(\"M2\", length: 12 mm, at: [(0, arm_t / 2 + tab_t, elbow_z + 8.5 mm), (0, arm_t / 2 + tab_t, elbow_z - 19.5 mm)], facing: Y)\nelbow_servo_screws_fit = attach(elbow_servo_screws, to: upper_arm)\nelbow_servo_nuts = nut(\"M2\", at: [(0, -arm_t / 2, elbow_z + 8.5 mm), (0, -arm_t / 2, elbow_z - 19.5 mm)], facing: -Y)\nelbow_servo_nuts_fit = attach(elbow_servo_nuts, to: upper_arm)\n\n# ================= FOREARM =================\nfore_back = plane(XZ, offset: -servo_y - arm_t)\nfore_front = plane(XZ, offset: -servo_y)\nfore_stem_sketch = sketch(on: fore_back) {\n  outline = hull(circle(center: (0, elbow_z), diameter: 24 mm), circle(center: (0, grip_z - 38 mm), diameter: 18 mm), waist: 14 mm)\n}\nforearm = extrude(fore_stem_sketch, distance: arm_t)\nfore_head_sketch = sketch(on: fore_back) {\n  outline = hull(circle(center: (-grip_x, grip_z + 3 mm), diameter: 24 mm), circle(center: (grip_x, grip_z), diameter: 18 mm), circle(center: (-grip_x, grip_z - 20 mm), diameter: 21 mm), circle(center: (0, grip_z - 38 mm), diameter: 17 mm))\n}\nfore_head = extrude(fore_head_sketch, distance: arm_t, join: forearm)\npost_sketch = sketch(on: fore_front) {\n  c = circle(center: (grip_x, grip_z), diameter: 13 mm)\n}\nfinger_post = extrude(post_sketch, distance: horn_in - 0.3 mm, join: forearm)\njournal_sketch = sketch(on: fore_front) {\n  c = circle(center: (grip_x, grip_z), diameter: 8 mm)\n}\nfinger_journal = extrude(journal_sketch, distance: horn_in + arm_t + 0.3 mm, join: forearm)\njournal_end = plane(XZ, offset: arm_t / 2 + 0.3 mm)\njournal_hole_sketch = sketch(on: journal_end) {\n  c = circle(center: (grip_x, grip_z), diameter: 4 mm)\n}\njournal_hole = extrude(journal_hole_sketch, distance: 6.7 mm, flip: true, cut: forearm)\nfore_cut_sketch = sketch(on: fore_back) {\n  horn_hole = circle(center: (0, elbow_z), diameter: 2.4 mm)\n  body_hole = rect(center: (-grip_x, grip_z - 5.5 mm), size: (servo_hole_w, servo_hole_l))\n  s1 = circle(center: (-grip_x, grip_z + 8.5 mm), diameter: 2.4 mm)\n  s2 = circle(center: (-grip_x, grip_z - 19.5 mm), diameter: 2.4 mm)\n}\nfore_cuts = extrude(fore_cut_sketch, distance: arm_t, cut: forearm)\nfore_seat_sketch = sketch(on: fore_back) {\n  c = circle(center: (0, elbow_z), diameter: 4.6 mm)\n}\nfore_seat = extrude(fore_seat_sketch, distance: horn_in + arm_t - horn_seat, cut: forearm)\nfore_pocket_plane = plane(XZ, offset: -servo_y - horn_t)\nfore_pocket_sketch = sketch(on: fore_pocket_plane) {\n  outline = hull(circle(center: (0, elbow_z), diameter: 7 mm + sliding_size), circle(center: (0, elbow_z + horn_reach), diameter: 4 mm + sliding_size))\n}\nfore_pocket = extrude(fore_pocket_sketch, distance: horn_t, cut: forearm)\n\nelbow_horn_fit = attach(elbow_horn, to: forearm)\nelbow_horn_screw = screw(\"M2\", length: 6 mm, at: (0, arm_t / 2 + horn_seat, elbow_z), facing: Y)\nelbow_horn_screw_fit = attach(elbow_horn_screw, to: forearm)\n\ngripper_servo = motor(\"SG90\", at: (-grip_x, servo_y, grip_z), facing: -Y, turn: -90 deg)\ngripper_spline_sketch = sketch(on: shoulder_shaft_plane) {\n  c = circle(center: (-grip_x, grip_z), diameter: 2 mm)\n}\ngripper_spline_hole = extrude(gripper_spline_sketch, distance: 5 mm, flip: true, cut: gripper_servo)\ngripper_servo_fit = attach(gripper_servo, to: forearm)\ngripper_servo_screws = screw(\"M2\", length: 12 mm, at: [(-grip_x, servo_y - tab_t, grip_z + 8.5 mm), (-grip_x, servo_y - tab_t, grip_z - 19.5 mm)], facing: -Y)\ngripper_servo_screws_fit = attach(gripper_servo_screws, to: forearm)\ngripper_servo_nuts = nut(\"M2\", at: [(-grip_x, servo_y + arm_t, grip_z + 8.5 mm), (-grip_x, servo_y + arm_t, grip_z - 19.5 mm)], facing: Y)\ngripper_servo_nuts_fit = attach(gripper_servo_nuts, to: forearm)\njournal_insert = insert(\"M3\", at: (grip_x, -arm_t / 2 - 0.3 mm, grip_z), facing: -Y)\njournal_insert_fit = attach(journal_insert, to: forearm)\n\n# ================= GRIPPER =================\ngear_a_sketch = sketch(on: upper_back) {\n  wheel = gear(center: (-grip_x, grip_z), teeth: teeth, module: tooth_size)\n}\nfinger_a = extrude(gear_a_sketch, distance: arm_t)\nfinger_a_sketch = sketch(on: upper_back) {\n  outline = path((-18 mm, grip_z), (-6 mm, grip_z), (-6 mm, grip_z + 18 mm), (-14 mm, grip_z + 32 mm), (-13 mm, grip_z + 42 mm), (-0.3 mm, tip_z - 25 mm), (-0.3 mm, tip_z), (-7 mm, tip_z), (-20 mm, tip_z - 29 mm), (-24 mm, grip_z + 32 mm))\n}\nfinger_a_arm = extrude(finger_a_sketch, distance: arm_t, join: finger_a)\nfinger_a_round = fillet([edge(finger_a_arm.side(outline_3), finger_a_arm.side(outline_4)), edge(finger_a_arm.side(outline_4), finger_a_arm.side(outline_5)), edge(finger_a_arm.side(outline_8), finger_a_arm.side(outline_9)), edge(finger_a_arm.side(outline_9), finger_a_arm.side(outline_10)), edge(finger_a_arm.side(outline_7), finger_a_arm.side(outline_8))], radius: 4 mm)\nfinger_a_pocket_sketch = sketch(on: upper_back) {\n  outline = hull(circle(center: (-grip_x, grip_z), diameter: 7 mm + sliding_size), circle(center: (-grip_x, grip_z + horn_reach), diameter: 4 mm + sliding_size))\n}\nfinger_a_pocket = extrude(finger_a_pocket_sketch, distance: horn_t, cut: finger_a)\nfinger_a_hole_sketch = sketch(on: upper_back) {\n  c = circle(center: (-grip_x, grip_z), diameter: 2.4 mm)\n}\nfinger_a_hole = extrude(finger_a_hole_sketch, distance: arm_t, cut: finger_a)\nfinger_a_seat_sketch = sketch(on: upper_seat_plane) {\n  c = circle(center: (-grip_x, grip_z), diameter: 4.6 mm)\n}\nfinger_a_seat = extrude(finger_a_seat_sketch, distance: 5 mm, cut: finger_a)\n\ngear_b_sketch = sketch(on: upper_back) {\n  wheel = gear(teeth: teeth, meets: gear_a_sketch.wheel)\n}\nfinger_b = extrude(gear_b_sketch, distance: arm_t)\nfinger_b_sketch = sketch(on: upper_back) {\n  outline = path((18 mm, grip_z), (6 mm, grip_z), (6 mm, grip_z + 18 mm), (14 mm, grip_z + 32 mm), (13 mm, grip_z + 42 mm), (0.3 mm, tip_z - 25 mm), (0.3 mm, tip_z), (7 mm, tip_z), (20 mm, tip_z - 29 mm), (24 mm, grip_z + 32 mm))\n}\nfinger_b_arm = extrude(finger_b_sketch, distance: arm_t, join: finger_b)\nfinger_b_round = fillet([edge(finger_b_arm.side(outline_3), finger_b_arm.side(outline_4)), edge(finger_b_arm.side(outline_4), finger_b_arm.side(outline_5)), edge(finger_b_arm.side(outline_8), finger_b_arm.side(outline_9)), edge(finger_b_arm.side(outline_9), finger_b_arm.side(outline_10)), edge(finger_b_arm.side(outline_7), finger_b_arm.side(outline_8))], radius: 4 mm)\nfinger_b_bore_sketch = sketch(on: upper_back) {\n  c = circle(center: (grip_x, grip_z), diameter: 8 mm + sliding_size)\n}\nfinger_b_bore = extrude(finger_b_bore_sketch, distance: arm_t, cut: finger_b)\n\ngripper_horn_fit = attach(gripper_horn, to: finger_a)\ngripper_horn_screw = screw(\"M2\", length: 6 mm, at: (-grip_x, servo_y - horn_seat, grip_z), facing: -Y)\ngripper_horn_screw_fit = attach(gripper_horn_screw, to: finger_a)\n\ncap_sketch = sketch(on: journal_end) {\n  rim = circle(center: (grip_x, grip_z), diameter: 13 mm)\n  bore = circle(center: (grip_x, grip_z), diameter: 3.4 mm)\n}\npivot_cap = extrude(cap_sketch, distance: 2.5 mm)\npivot_cap_fit = attach(pivot_cap, to: forearm)\ncap_screw = screw(\"M3\", length: 8 mm, at: (grip_x, -arm_t / 2 - 2.8 mm, grip_z), facing: -Y)\ncap_screw_fit = attach(cap_screw, to: pivot_cap)\n\n# ================= JOINTS =================\nbase_joint = hinge(turntable, on: base_motor, from: -120 deg, to: 120 deg)\nshoulder_joint = hinge(upper_arm, on: shoulder_servo, from: -90 deg, to: 90 deg)\nelbow_joint = hinge(forearm, on: elbow_servo, from: -90 deg, to: 90 deg)\ngripper_joint = hinge(finger_a, on: gripper_servo, from: 0 deg, to: 35 deg)\nfinger_b_joint = hinge(finger_b, on: forearm, axis: Y, at: (grip_x, 0, grip_z), from: 0 deg, to: 35 deg)\nfinger_drive = gears(finger_a, finger_b)\n\nlook(base, material: pla, color: \"#30343b\")\nlook(turntable, material: pla, color: orange)\nlook(back_cheek, material: pla, color: \"#30343b\")\nlook(front_cheek, material: pla, color: \"#30343b\")\nlook(upper_arm, material: pla, color: orange)\nlook(forearm, material: pla, color: orange)\nlook(finger_a, material: petg, color: \"#30343b\")\nlook(finger_b, material: petg, color: \"#30343b\")\nlook(pivot_cap, material: pla, color: orange)\nlook(shoulder_horn, material: nylon, color: white)\nshow(shoulder_horn, name: \"Shoulder horn (comes with SG90)\")\nshow(elbow_horn, name: \"Elbow horn (comes with SG90)\")\nshow(gripper_horn, name: \"Gripper horn (comes with SG90)\")\nlook(elbow_horn, material: nylon, color: white)\nlook(gripper_horn, material: nylon, color: white)\n",
+   "end": "answered",
+   "answer": "The arm is built, and all four joints move in the 3D view. The last build moved each joint through its range on its own and found no collisions. It also found a way in for every part.\n\n**Size:** it is 300 mm from the shoulder axis to the fingertips, drawn standing straight up. The whole arm is 397 mm tall on a 130 mm wide base.\n\n| Joint | Motor | Range | Motor is screwed to |\n|---|---|---|---|\n| Base | NEMA 17 | 240° | the base |\n| Shoulder | SG90 | ±90° | the rear shoulder plate |\n| Elbow | SG90 | ±90° | the upper arm |\n| Gripper | SG90 | 0–35° per finger | the forearm |\n\n- **Gripper:** the servo turns one finger, and equal gears turn the other the opposite way. By my calculation the tips open about 100 mm.\n- **Support:** a 6804 ball bearing carries the turntable, and the shoulder is held on both sides.\n\n**Putting it together**\n1. Press the brass inserts into the turntable and the finger post.\n2. Screw the NEMA 17 in from above, then add the bearing and the turntable, and tighten the side screw onto the shaft.\n3. Screw each servo to its part and centre it before you push its horn on.\n4. Fit the upper arm, then the front shoulder plate. The horn screw is reached through the hollow pivot.\n5. Fit the forearm, the fingers and the pivot cap.\n\n**Printing:** print the base and turntable upside down and the other parts flat. Use light infill (about 15–20%) for the arm links and fingers.\n\n**Check before you print everything**\n- **Shoulder strength:** this is the weak point. Held out level, I estimate the arm needs 1.0–1.4 kg·cm, and an SG90 stalls at about 1.8. Expect to lift only about 20–30 g at full reach. An MG90S is stronger and nearly the same size, but measure it first.\n- **Servo horns:** I drew the single-arm horn at 18 mm from shaft centre to its cut end end, but clones differ. Measure yours and trim it, or change `horn_reach` and `horn_t`. The horn screws are drawn as M2 x 6; use the ones that came with the servo if M2 doesn't fit.\n- **Combined poses:** joints were only checked one at a time. With shoulder and elbow both bent down, the gripper will hit the desk, so limit that in your control code.\n- **Fixing and cables:** screw or clamp the base to the desk. Leave slack in the servo cables, because I did not draw any wiring.\n\nTo change the proportions, use `upper_length`, `fore_length` and `finger_length`.",
+   "failures": [],
+   "errors": {},
+   "builds": 3,
+   "rounds": 5,
+   "ms": 351621,
+   "usage": {
+    "input": 268074,
+    "cached": 158427,
+    "output": 38627
+   },
+   "steps": [
+    {
+     "t": "say",
+     "at": 1639,
+     "text": "I'll look up the motors, the joint steps and the printing rules first."
+    },
+    {
+     "t": "call",
+     "at": 2162,
+     "tool": "find_part",
+     "input": "{\n \"name\": \"SG90, NEMA17, servo horn, 608, M3, M2, self tapping screw, motors, hardware, bearings\"\n}",
+     "ok": true,
+     "answer": "sg90:\n- motor(\"SG90\"): SG90 micro servo. In mm: it sits on its tabs, its body goes through a hole of 22.8 x 12.4 with its middle at (5.5, 0) and 15.6 deep, 2 screw holes at (19.5, 0) and (-8.5, 0), shaft 4.8, its end 11.1 above.\n\nnema17:\n- motor(\"NEMA17\"): NEMA 17 stepper motor. In mm: 42.3 square, 4 holes M3 at (+-15.5, +-15.5) and 4.5 deep, pilot 22 x 2, shaft 5 x 24.\n- part(\"bracket-nema17\"): Bracket for a NEMA 17 stepper motor (Pololu 2266). In mm, with facing: Z: x -20.65 to 20.65, y -17.5 to 17.5, 0 behind at and 51 in front. at is on the face that it lies or stands on, and it stands out of that face towards facing. M4 screws at (-14.3, -8), (-14.3, 1.5), (14.3, -8), (14.3, 1.5). the upright is at the front, its outside at y = -17.5; the axis of the motor is 28.4 to 30.4 high, with 4 slots for M3 at 31 x 31.\n- motor(\"NEMA17-FLAT\"): NEMA 17 pancake stepper motor (Sanyo Denki SS2421). In mm: 42 square, 11.6 long, 2 holes M3 at (15.5, 15.5), (-15.5, -15.5), 3 deep, pilot 22 x 2, shaft 5 x 7; also sold 18.6 and 25.6 long.\nAlso: part(\"adafruit-a4988\"), part(\"adafruit-tmc2209\")\n\nservo horn:\n- motor(\"SG90\"): SG90 micro servo. In mm: it sits on its tabs, its body goes through a hole of 22.8 x 12.4 with its middle at (5.5, 0) and 15.6 deep, 2 screw holes at (19.5, 0) and (-8.5, 0), shaft 4.8, its end 11.1 above.\n- motor(\"FS90\"): FS90 micro servo (FEETECH). In mm: it sits on its tabs, its body goes through a hole of 23.6 x 12.9 with its middle at (5.3, 0) and 16.4 deep, 2 screw holes of 2 at (18.8, 0) and (-8.2, 0), shaft 4.8, its end 14.6 above.\n- motor(\"FS5106B\"): Standard servo (FEETECH FS5106B). In mm: it sits on its tabs, its body goes through a hole of 41.2 x 20.6 with its middle at (10.05, 0) and 25.9 deep, 4 screw holes of 4.5 at (34.8, 5), (34.8, -5), (-14.7, 5), (-14.7, -5), shaft 5.9 with 25 teeth, its end 16.3 above; other standard servos such as the MG996R differ by up to a millimetre: measure yours.\nAlso: part(\"adafruit-pca9685\"), part(\"bracket-servo\"), part(\"pi-servo-bonnet\"), part(\"pololu-micro-maestro\"), part(\"pololu-mini-maestro-12\"), part(\"pololu-mini-maestro-24\"), part(\"linear-actuator-l12-10mm\"), part(\"linear-actuator-l12-30mm\"), part(\"linear-actuator-l12-50mm\"), part(\"linear-actuator-l12-100mm\"), part(\"pololu-jrk-21v3\")\n\n608:\n- bearing(\"608\"): Ball bearing 608. In mm: bore 8, outside 22, 7 wide.\n- bearing(\"F608\"): Flanged ball bearing F608. In mm: bore 8, outside 22, 7 wide. Its flange is 25 across and 1.5 thick, and is part of that width: at is on the face that the flange rests on, facing: points out of the hole, and the rest goes 5.5 into it.\n\nm3:\n- insert(\"M3\"): Brass heat-set insert M3. In mm: hole 4, 5.7 long, 4.6 outside.\n- part(\"spacer-m3x4\"): Spacer for M3, 4 mm, nylon (Pololu 1981). In mm, with facing: Z: x -2.5 to 2.5, y -2.5 to 2.5, 0 behind at and 4 in front. at is on the face that it lies or stands on, and it stands out of that face towards facing. M3 screws at (0, 0). it has no thread: a screw goes right through it, 4 longer than without it.\n- part(\"spacer-m3x6\"): Spacer for M3, 6 mm, nylon (Pololu 1982). In mm, with facing: Z: x -2.5 to 2.5, y -2.5 to 2.5, 0 behind at and 6 in front. at is on the face that it lies or stands on, and it stands out of that face towards facing. M3 screws at (0, 0). it has no thread: a screw goes right through it, 6 longer than without it.\nAlso: part(\"spacer-m3x8\"), part(\"spacer-m3x10\"), part(\"spacer-m3x12\"), part(\"spacer-m3x15\"), part(\"spacer-m3x20\"), part(\"spacer-m3x25\"), part(\"standoff-m3x6\"), part(\"standoff-m3x10\"), part(\"standoff-m3x15\"), part(\"standoff-m3x20\"), part(\"standoff-m3x25\"), part(\"standoff-m3x30\"), and 7 more: say more precisely what you look for\n\nm2:\n- insert(\"M2\"): Brass heat-set insert M2. In mm: hole 3.2, 3 long, 3.6 outside.\n- part(\"standoff-m2x5\"): Standoff M2, 5 mm, thread at both ends (Würth 970050244). In mm, with facing: Z: x -2.31 to 2.31, y -2 to 2, 0 behind at and 5 in front. at is on the face that it lies or stands on, and it stands out of that face towards facing. M2 screws, into threads of the part, at (0, 0). it stands on a face and a screw from below holds it; the board lies on its top, 5 up, with a second screw.\n- part(\"standoff-m2x10\"): Standoff M2, 10 mm, thread at both ends (Würth 970100244). In mm, with facing: Z: x -2.31 to 2.31, y -2 to 2, 0 behind at and 10 in front. at is on the face that it lies or stands on, and it stands out of that face towards facing. M2 screws, into threads of the part, at (0, 0). it stands on a face and a screw from below holds it; the board lies on its top, 10 up, with a second screw.\nAlso: part(\"standoff-m2x15\")\n\nself tapping screw:\n- part(\"keypad-3x4-membrane\"): Keypad 3 x 4, thin and self-adhesive (Adafruit 419). In mm, with facing: Z: x -35 to 35, y -38.5 to 38.5, 0 behind at and 1 in front. at is on the face that it lies or stands on, and it stands out of that face towards facing. it is stuck on the front of a panel; its flat cable, 85 long with its plug, leaves at the middle of its lower edge: give it a slot of 22 x 3 there, so that the plug passes too.\n- part(\"keypad-1x4-membrane\"): Keypad 1 x 4, thin and self-adhesive (Adafruit 1332). In mm, with facing: Z: x -34.6 to 34.6, y -10 to 10, 0 behind at and 1 in front. at is on the face that it lies or stands on, and it stands out of that face towards facing. it is stuck on the front of a panel; its flat cable, 87 long with its plug of 14.3 wide, goes through a slot of 16 x 3 in the panel: see on yours which edge it leaves from.\n- part(\"keypad-4x4-membrane\"): Keypad 4 x 4, thin and self-adhesive (Parallax 27899). In mm, with facing: Z: x -34.5 to 34.5, y -38 to 38, 0 behind at and 1 in front. at is on the face that it lies or stands on, and it stands out of that face towards facing. it is stuck on the front of a panel; its flat cable, 20 wide and 88 long, leaves at the middle of its lower edge: give it a slot of 23 x 3 there, so that the plug passes too; others of this kind are up to 1 larger.\nAlso: screw(\"\n... (8144 more characters)",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 3034,
+     "tool": "language_reference",
+     "input": "{\n \"name\": \"hinge, gears, attach, motor, screw, insert, gear, place, part, bearing, hull, move, expect, look\"\n}",
+     "ok": true,
+     "answer": "**hinge** The body turns about an axis. It is drawn in its place at 0 deg. The build turns it all the way and says what it runs into.\n  - body (no name needed) body, required. the part that turns\n  - \n... (9550 more characters)",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 3082,
+     "tool": "printing_guide",
+     "input": "{\n \"name\": \"fits, joining, overhangs, holes\"\n}",
+     "ok": true,
+     "answer": "PARTS THAT GO INTO EACH OTHER\n- Two parts of exactly the same size do not go together. Make the hole wider than what goes in: 0.1 mm (`tight`) to press in, 0.3 (`sliding`) to move, 0.5 (`loose`) to drop in. These are across the whole hole, and are starting values of this app.\n- Parts that move need 0.3 mm or more between them.\n- No value is right for every printer and filament. Before a large part, print a small piece with the hole and the pin alone.\n- Give the end of a pin and the mouth of a hole a small chamfer, so that they find each other.\n- A press fit pulls the layers apart when it is too tight. Leave 1.6 mm or more of wall round it, and use glue or a screw when it must hold for good.\n\nHOLES AND PINS\n- Upright holes come out a little too narrow. Where the size matters much, print the hole narrower and drill it.\n- For a screw that passes through, use the clearance size: 3.4 mm for M3, 4.5 mm for M4, 5.5 mm for M5.\n- A round hole that lies on its side sags at the top. Small ones are fine. Give a large one a pointed top, like a drop, or turn the part so that the hole stands upright.\n- A printed pin under 5 mm is weak. Use a screw or a metal pin, or give its foot a small fillet.\n\nOVERHANGS AND BRIDGES\n- A face may lean out up to 45 degrees without support.\n- Put a 45 degree chamfer or a rib under a ledge, in place of a flat underside.\n- A flat ceiling between two walls prints cleanly up to about 5 mm. Longer ones sag a little.\n- Faces that lie on support come out rough. Do not put a face there that shows or that must fit.\n\nSCREWS, INSERTS AND CLIPS\n- For a screw that comes out again, melt a brass insert in. Its hole has a table: M3 takes 4 mm. Leave 1.6 mm of wall round it.\n- Do not rely on a nut alone in a thin wall. Give it a six-sided pocket, and a washer on the other side.\n- A clip bends along its length. Print it lying down, make it long and thin, and round its foot. PLA is brittle: PETG bends better.",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 3129,
+     "tool": "read_model",
+     "input": "{}",
+     "ok": true,
+     "answer": "The model is empty.",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 178756,
+     "tool": "write_model",
+     "input": "model(\"Probe\")\nfront_servo = motor(\"SG90\", at: (0, 0, 0), facing: -Y)\nback_servo = motor(\"SG90\", at: (60, 0, 0), facing: Y)\nruler_sketch = sketch(on: YZ) {\n  a = grid(rect(center: (0, 0), size: (0.5 mm, 2 mm)), center: (-6 mm, 12 mm), count: (13, 1), spacing: (1 mm, 0 mm))\n}\nruler = extrude(ruler_sketch, distance: 5 mm, symmetric: true)\nb = bearing(\"6804\", at: (0, 60, 0))\ns = screw(\"M2\", length: 6 mm, at: (0, -13.8, 0), facing: -Y)\n",
+     "ok": true,
+     "answer": "Build 1 of 14. BUILT: every step built (6 steps).\n\nwarning PARTS_OVERLAP at line 9, column 1: 'front_servo' and 's' are in each other, near (-0.1, -10.6, 0)\n9 | s = screw(\"M2\", length: 6 mm, at: (0, -13.8, 0), facing: -Y)\n  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    Its screw holes are open. Put the screws at its holes, and make them no longer than what they pass through plus that depth. SG90: it sits on its tabs, its body goes through a hole of 22.8 x 12.4 with its middle at (5.5, 0) and 15.6 deep, 2 screw holes at (19.5, 0) and (-8.5, 0), shaft 4.8, its end 11.1 above.\n\nBODIES\n- front_servo \"Front servo\": 32 x 26.7 x 12.4 mm (x -10.5 to 21.5, y -11.1 to 15.6, z -6.2 to 6.2), volume 5.93 cm3 (56% of its box), 1 solid, 16 faces\n    round, diameter 2 mm along Y: (19.5, -1.25, 0) (-8.5, -1.25, 0)\n    round, diameter 11.8 mm along Y: (0, -4.6, 0)\n    round, diameter 4.8 mm along Y: (0, -8.9, 0)\n- back_servo \"Back servo\": 32 x 26.7 x 12.4 mm (x 49.5 to 81.5, y -15.6 to 11.1, z -6.2 to 6.2), volume 5.93 cm3 (56% of its box), 1 solid, 16 faces\n    round, diameter 2 mm along Y: (79.5, 1.25, 0) (51.5, 1.25, 0)\n    round, diameter 11.8 mm along Y: (60, 4.6, 0)\n    round, diameter 4.8 mm along Y: (60, 8.9, 0)\n- ruler \"Ruler\": 5 x 12.5 x 2 mm (x -2.5 to 2.5, y -12.25 to 0.25, z 11 to 13), volume 0.07 cm3 (52% of its box), 13 solids, 78 faces\n    flat faces: ruler.side(a_10_bottom) looks -Z (down) at z = 11; ruler.side(a_10_right) looks +Y (back) at y = -2.75; ruler.side(a_10_top) looks +Z (up) at z = 13; ruler.side(a_10_left) looks -Y (front) at y = -3.25; ruler.bottom looks -X (left) at x = -2.5; ruler.top looks +X (right) at x = 2.5; ruler.side(a_11_bottom) looks -Z (down) at z = 11; ruler.side(a_11_right) looks +Y (back) at y = -1.75; ruler.side(a_11_top) looks +Z (up) at z = 13; ruler.side(a_11_left) looks -Y (front) at y = -2.25; ruler.bottom looks -X (left) at x = -2.5; ruler.top looks +X (right) at x = 2.5; ruler.side(a_12_bottom) looks -Z (down) at z = 11; ruler.side(a_12_right) looks +Y (back) at y = -0.75; ruler.side(a_12_top) looks +Z (up) at z = 13; ruler.side(a_12_left) looks -Y (front) at y = -1.25 and 62 more\n- b \"B\": 32 x 32 x 7 mm (x -16 to 16, y 44 to 76, z 0 to 7), volume 3.19 cm3 (44% of its box), 1 solid, 12 faces\n    round, diameter 23 mm along Z: (0, 60, 0.25) (0, 60, 6.75)\n    round, diameter 29 mm along Z: (0, 60, 0.25) (0, 60, 6.75)\n    round, diameter 32 mm along Z: (0, 60, 3.5)\n    round, diameter 20 mm along Z: (0, 60, 3.5)\n- s \"S\": 3.8 x 8 x 3.8 mm (x -1.9 to 1.9, y -15.8 to -7.8, z -1.9 to 1.9), volume 0.04 cm3 (34% of its box), 1 solid, 12 faces\n    round, diameter 2 mm along Y: (0, -10.8, 0)\n    round, diameter 3.8 mm along Y: (0, -14.8, 0)\n\nPARTS LIST\n- make: 1 x Ruler\n- buy: 2 x SG90 micro servo\n- buy: 1 x 6804 ball bearing, 20 x 32 x 7 mm\n- buy: 1 x M2 x 6 socket head screw, ISO 4762\n\nPUTTING IT TOGETHER (in this order)\n1. front_servo\n2. s: CHECK: it cannot slide into its place, see NO_WAY_IN\n3. back_servo: goes in towards -X, at front_servo\n4. ruler: goes in towards -Z, at front_servo\n5. b: goes in towards -Z, at front_servo\n\nON THE MOTOR\n- CHECK: front_servo turns nothing. If the person asked for something that turns, a table, a wheel or a fan, that part is missing: draw it, and join it with hinge(part, on: front_servo, ...)\n- CHECK: back_servo turns nothing. If the person asked for something that turns, a table, a wheel or a fan, that part is missing: draw it, and join it with hinge(part, on: back_servo, ...)\n\nPRINTING\n- CHECK: solid: 'ruler' is 13 separate pieces: parts of it do not touch\n\n'ruler' is in 13 separate pieces that do not touch, since the step 'ruler'. A cut there goes right through the body, or a joined shape does not reach it. Make that step smaller, or put it in another place. A part must be one piece, unless the request says otherwise. ",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 178760,
+     "tool": "language_reference",
+     "input": "{\n \"name\": \"expect, look, rotate, washer, nut, path, hole\"\n}",
+     "ok": true,
+     "answer": "**expect** What the finished part must measure. It makes no shape; the build says when the part differs.\n  - size: (x, y, z). the whole part: wide, deep, high\n  - hole: length. the diameter of a round\n... (3582 more characters)",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 178766,
+     "tool": "find_part",
+     "input": "{\n \"name\": \"6804, washer m3\"\n}",
+     "ok": true,
+     "answer": "6804:\n- bearing(\"6804\"): Ball bearing 6804. In mm: bore 20, outside 32, 7 wide.\n\nwasher m3:\n- washer(\"M3\"): A flat washer. Sizes: M2, M2.5, M3, M4, M5, M6, M8, M10, M12.\n- insert(\"M3\"): Brass heat-set insert M3. In mm: hole 4, 5.7 long, 4.6 outside.\n- part(\"spacer-m3x4\"): Spacer for M3, 4 mm, nylon (Pololu 1981). In mm, with facing: Z: x -2.5 to 2.5, y -2.5 to 2.5, 0 behind at and 4 in front. at is on the face that it lies or stands on, and it stands out of that face towards facing. M3 screws at (0, 0). it has no thread: a screw goes right through it, 4 longer than without it.\nAlso: part(\"spacer-m3x6\"), part(\"spacer-m3x8\"), part(\"spacer-m3x10\"), part(\"spacer-m3x12\"), part(\"spacer-m3x15\"), part(\"spacer-m3x20\"), part(\"spacer-m3x25\"), part(\"standoff-m3x6\"), part(\"standoff-m3x10\"), part(\"standoff-m3x15\"), part(\"standoff-m3x20\"), part(\"standoff-m3x25\"), and 8 more: say more precisely what you look for",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 178806,
+     "tool": "view_model",
+     "input": "{\n \"views\": \"front, right\",\n \"section\": \"X=0\"\n}",
+     "ok": true,
+     "answer": "",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 312814,
+     "tool": "write_model",
+     "input": "model(\"Desk robot arm\")\n\n# --- main sizes ---\nparam upper_length = 110 mm     # shoulder axis to elbow axis\nparam fore_length = 105 mm      # elbow axis to gripper gear axis\nparam finger_length = 85 mm     # gripper gear axis to finger tips\nparam arm_t = 6 mm              # thickness of both arm links and the fingers\nparam cheek_t = 5 mm            # thickness of the two shoulder plates\nparam tooth_size = 1.5 mm\nparam teeth = 16\n# --- heights ---\nparam motor_z = 46 mm           # mounting face of the NEMA 17\nparam ledge = 4 mm              # plate that the NEMA 17 is screwed under\nparam bearing_h = 7 mm\nparam base_top = motor_z + ledge + bearing_h\nparam table_z = base_top + 1 mm\nparam table_h = 14 mm\nparam shoulder_z = table_z + 39 mm\nparam elbow_z = shoulder_z + upper_length\nparam grip_z = elbow_z + fore_length\nparam tip_z = grip_z + finger_length\n# --- fits ---\nparam tight = 0.1 mm\nparam sliding = 0.3 mm\n# --- SG90 and its horn, measured from the underside of the tabs ---\nparam tab_t = 2.5 mm\nparam shaft_end = 11.1 mm\nparam horn_in = 10 mm           # inside of the horn arm = inside of the link\nparam horn_t = 1.6 mm           # thickness of the horn arm\nparam horn_reach = 14 mm        # middle of the shaft to middle of the round horn end\nparam horn_seat = 13.8 mm       # where the head of the horn screw sits\nparam servo_hole_l = 23 mm\nparam servo_hole_w = 12.7 mm\n# --- layers from front to back (y) ---\nparam servo_y = arm_t / 2 + horn_in     # face that carries the shoulder and the gripper servo\nparam front_y = 12 mm                   # inside of the front cheek, in front of the middle\nparam grip_x = tooth_size * teeth / 2   # gripper axes, left and right of the middle\n\nexpect(size: (130, 130, 397))\n\n# ================= BASE =================\nbase_profile = sketch(on: XZ) {\n  outline = path((31 mm, 0 mm), (64 mm, 0 mm), (65 mm, 1 mm), (65 mm, 6 mm), (35 mm, motor_z - 1 mm), (35 mm, base_top - 1 mm), (34 mm, base_top), (16 mm + tight / 2, base_top), (16 mm + tight / 2, motor_z + ledge), (13 mm, motor_z + ledge), (13 mm, motor_z + ledge - 0.6 mm), (11.3 mm, motor_z + ledge - 0.6 mm), (11.3 mm, motor_z), (31 mm, motor_z))\n  axis = line((0, 0), (0, 10), construction: true)\n}\nbase = revolve(base_profile, axis: base_profile.axis)\nbase_screw_sketch = sketch(on: XY) {\n  a = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (31 mm, 31 mm))\n}\nbase_screw_holes = extrude(base_screw_sketch, distance: base_top + 1 mm, cut: base)\nhead_plane = plane(XY, offset: motor_z + ledge)\nbase_head_sketch = sketch(on: head_plane) {\n  a = grid(circle(diameter: 6.5 mm), center: (0, 0), count: (2, 2), spacing: (31 mm, 31 mm))\n}\nbase_head_holes = extrude(base_head_sketch, distance: 10 mm, cut: base)\ndesk_sketch = sketch(on: XY) {\n  a = ring(circle(diameter: 4.5 mm), center: (0, 0), diameter: 108 mm, count: 4, start: 45 deg)\n}\ndesk_holes = extrude(desk_sketch, distance: 30 mm, cut: base)\ndesk_head_plane = plane(XY, offset: 5 mm)\ndesk_head_sketch = sketch(on: desk_head_plane) {\n  a = ring(circle(diameter: 9 mm), center: (0, 0), diameter: 108 mm, count: 4, start: 45 deg)\n}\ndesk_heads = extrude(desk_head_sketch, distance: 30 mm, cut: base)\ncable_plane = plane(XZ, offset: -28 mm)\ncable_sketch = sketch(on: cable_plane) {\n  slot_shape = rect(corner: (-8 mm, -1 mm), size: (16 mm, 15 mm))\n}\ncable_slot = extrude(cable_sketch, distance: 45 mm, flip: true, cut: base)\n\nbase_motor = motor(\"NEMA17\", at: (0, 0, motor_z))\nbase_motor_fit = attach(base_motor, to: base)\nbase_screws = screw(\"M3\", length: 8 mm, at: [(15.5, 15.5, motor_z + ledge), (-15.5, 15.5, motor_z + ledge), (-15.5, -15.5, motor_z + ledge), (15.5, -15.5, motor_z + ledge)])\nbase_screws_fit = attach(base_screws, to: base)\nbase_bearing = bearing(\"6804\", at: (0, 0, motor_z + ledge))\nbase_bearing_fit = attach(base_bearing, to: base)\n\n# ================= TURNTABLE =================\ntable_plane = plane(XY, offset: table_z)\ntable_sketch = sketch(on: table_plane) {\n  outline = rect(corner: (-20 mm, -front_y), size: (40 mm, front_y + servo_y), corner_radius: 3 mm)\n}\nturntable = extrude(table_sketch, distance: table_h)\ncollar_sketch = sketch(on: table_plane) {\n  c = circle(center: (0, 0), diameter: 22.6 mm)\n}\ncollar = extrude(collar_sketch, distance: 1 mm, flip: true, join: turntable)\nspigot_sketch = sketch(on: table_plane) {\n  c = circle(center: (0, 0), diameter: 20 mm - tight)\n}\nspigot = extrude(spigot_sketch, distance: bearing_h + 0.5 mm, flip: true, join: turntable)\nshaft_bore_sketch = sketch(on: head_plane) {\n  c = circle(center: (0, 0), diameter: 5 mm + tight)\n}\nshaft_bore = extrude(shaft_bore_sketch, distance: 40 mm, cut: turntable)\nparam table_mid = table_z + table_h / 2\ngrub_plane = plane(YZ, offset: 11 mm)\ngrub_head_sketch = sketch(on: grub_plane) {\n  c = circle(center: (0, table_mid), diameter: 6.5 mm)\n}\ngrub_channel = extrude(grub_head_sketch, distance: 12 mm, cut: turntable)\ngrub_sketch = sketch(on: grub_plane) {\n  c = circle(center: (0, table_mid), diameter: 4 mm)\n}\ngrub_hole = extrude(grub_sketch, distance: 10 mm, flip: true, cut: turntable)\ntable_front_plane = plane(XZ, offset: front_y)\ntable_back_plane = plane(XZ, offset: -servo_y)\nfront_insert_sketch = sketch(on: table_front_plane) {\n  a = circle(center: (-14 mm, table_mid), diameter: 4 mm)\n  b = circle(center: (14 mm, table_mid), diameter: 4 mm)\n}\nfront_insert_holes = extrude(front_insert_sketch, distance: 6.7 mm, flip: true, cut: turntable)\nback_insert_sketch = sketch(on: table_back_plane) {\n  a = circle(center: (-14 mm, table_mid), diameter: 4 mm)\n  b = circle(center: (14 mm, table_mid), diameter: 4 mm)\n}\nback_insert_holes = extrude(back_insert_sketch, distance: 6.7 mm, cut: turntable)\n\ngrub_insert = insert(\"M3\", at: (11, 0, table_mid), facing: X)\ngrub_insert_fit = attach(grub_insert, to: turntable)\ngrub_screw = screw(\"M3\", length: 10 mm, at: (12.55, 0, table_mid), facing: X)\ngrub_screw_fit = attach(grub_screw, to: turntable)\nfront_inserts = insert(\"M3\", at: [(-14, -front_y, table_mid), \n... (15165 more characters)",
+     "ok": true,
+     "answer": "Put right in your program before the build: the param 'tight' is now called 'tight_size', because tight has a meaning of its own; the param 'sliding' is now called 'sliding_size', because sliding has a meaning of its own.\nBuild 2 of 14. BUILT: every step built (147 steps).\n\nwarning EXPECT at line 39, column 1: the part should be (130, 130, 397) mm, and it is (130, 129.51, 397) mm\n39 | expect(size: (130, 130, 397))\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     Change the step that makes it. Change this line only when it does not say what was asked for.\n\nwarning ATTACHED_APART at line 122, column 1: 'grub_screw' is attached to 'turntable', and the two do not touch anywhere\n122 | grub_screw_fit = attach(grub_screw, to: turntable)\n    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n      Nothing would hold it there. Let them meet: make one longer, add a pin or a hub between them, or make them one part with join:.\n\nwarning ATTACHED_APART at line 355, column 1: 'cap_screw' is attached to 'forearm', and the two do not touch anywhere\n355 | cap_screw_fit = attach(cap_screw, to: forearm)\n    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n      Nothing would hold it there. Let them meet: make one longer, add a pin or a hub between them, or make them one part with join:.\n\nBODIES\n- base \"Base\": 130 x 129.51 x 57 mm (x -65 to 65, y -65 to 64.51, z 0 to 57), volume 282.25 cm3 (29% of its box), 1 solid, 43 faces\n    flat faces: base.side(outline_1) looks -Z (down) at z = 0; cable_slot.side(slot_shape_right) looks -X (left) at x = 8; cable_slot.side(slot_shape_left) looks +X (right) at x = -8; cable_slot.side(slot_shape_top) looks -Z (down) at z = 14; base.side(outline_13) looks -Z (down) at z = 46; desk_heads.bottom looks +Z (up) at z = 5; desk_heads.bottom looks +Z (up) at z = 5; desk_heads.bottom looks +Z (up) at z = 5; desk_heads.bottom looks +Z (up) at z = 5; base_head_holes.bottom looks +Z (up) at z = 50; base_head_holes.bottom looks +Z (up) at z = 50; base_head_holes.bottom looks +Z (up) at z = 50; base.side(outline_11) looks +Z (up) at z = 49.4; base_head_holes.bottom looks +Z (up) at z = 50; base.side(outline_7) looks +Z (up) at z = 57; base.side(outline_9) looks +Z (up) at z = 50\n    round, diameter 62 mm along Z: (0, 0, 23.42)\n    round, diameter 4.5 mm along Z: (38.18, -38.18, 2.5) (-38.18, -38.18, 2.5) (38.18, 38.18, 2.5) (-38.18, 38.18, 2.5)\n    round, diameter 130 mm along Z: (0, 0, 3.5)\n    round, diameter 70 mm along Z: (0, 0, 50.5)\n    round, diameter 9 mm along Z: (38.18, 38.18, 13.15) (38.18, -38.18, 13.15) (-38.18, 38.18, 13.15) (-38.18, -38.18, 13.15)\n    round, diameter 3.4 mm along Z: (15.5, -15.5, 48) (-15.5, -15.5, 48) (15.5, 15.5, 48) (-15.5, 15.5, 48)\n    round, diameter 22.6 mm along Z: (0, 0, 47.7)\n    round, diameter 6.5 mm along Z: (15.5, -15.5, 53.5) (-15.5, -15.5, 53.5) (15.5, 15.5, 53.5) (-15.5, 15.5, 53.5)\n    round, diameter 26 mm along Z: (0, 0, 49.7)\n    round, diameter 32.1 mm along Z: (0, 0, 53.5)\n- base_motor \"Base motor\": 42.3 x 42.3 x 62 mm (x -21.15 to 21.15, y -21.15 to 21.15, z 8 to 70), volume 67.84 cm3 (61% of its box), 1 solid, 22 faces\n    round, diameter 3 mm along Z: (-15.5, -15.5, 43.75) (15.5, -15.5, 43.75) (-15.5, 15.5, 43.75) (15.5, 15.5, 43.75)\n    round, diameter 22 mm along Z: (0, 0, 47)\n    round, diameter 5 mm along Z: (0, 0, 59)\n- base_screws \"Base screws\": 36.5 x 36.5 x 11 mm (x -18.25 to 18.25, y -18.25 to 18.25, z 42 to 53), volume 0.48 cm3 (3% of its box), 4 solids, 48 faces\n    round, diameter 3 mm along Z: (15.5, -15.5, 46) (-15.5, -15.5, 46) (15.5, 15.5, 46) (-15.5, 15.5, 46)\n    round, diameter 5.5 mm along Z: (15.5, -15.5, 51.5) (-15.5, -15.5, 51.5) (15.5, 15.5, 51.5) (-15.5, 15.5, 51.5)\n- base_bearing \"Base bearing\": 32 x 32 x 7 mm (x -16 to 16, y -16 to 16, z 50 to 57), volume 3.19 cm3 (44% of its box), 1 solid, 12 faces\n    round, diameter 23 mm along Z: (0, 0, 50.25) (0, 0, 56.75)\n    round, diameter 29 mm along Z: (0, 0, 50.25) (0, 0, 56.75)\n    round, diameter 32 mm along Z: (0, 0, 53.5)\n    round, diameter 20 mm along Z: (0, 0, 53.5)\n- turntable \"Turntable\": 40 x 25 x 21.5 mm (x -20 to 20, y -12 to 13, z 50.5 to 72), volume 15.13 cm3 (70% of its box), 1 solid, 26 faces\n    flat faces: turntable.side(outline_bottom) looks -Y (front) at y = -12; turntable.bottom looks -Z (down) at z = 58; turntable.top looks +Z (up) at z = 72; turntable.side(outline_left) looks -X (left) at x = -20; turntable.side(outline_right) looks +X (right) at x = 20; turntable.side(outline_top) looks +Y (back) at y = 13; front_insert_holes.bottom looks -Y (front) at y = -5.3; front_insert_holes.bottom looks -Y (front) at y = -5.3; collar.bottom looks -Z (down) at z = 57; spigot.bottom looks -Z (down) at z = 50.5; grub_channel.bottom looks +X (right) at x = 11; back_insert_holes.top looks +Y (back) at y = 6.3; back_insert_holes.top looks +Y (back) at y = 6.3\n    round, diameter 6 mm along Z: (-17, -9, 65) (17, -9, 65) (-17, 10, 65) (17, 10, 65)\n    round, diameter 4 mm along Y: (-14, -8.65, 65) (14, -8.65, 65) (14, 9.65, 65) (-14, 9.65, 65)\n    round, diameter 22.6 mm along Z: (0, 0, 57.5)\n    round, diameter 5.1 mm along Z: (0, 0, 61.09)\n    round, diameter 6.5 mm along X: (15.5, 0, 65)\n    round, diameter 4 mm along X: (6.54, 0, 65)\n    round, diameter 19.9 mm along Z: (0, 0, 53.75)\n- grub_insert \"Grub insert\": 5.7 x 4.6 x 4.6 mm (x 5.3 to 11, y -2.3 to 2.3, z 62.7 to 67.3), volume 0.05 cm3 (42% of its box), 1 solid, 8 faces\n    round, diameter 4.6 mm along X: (6.44, 0, 65) (9.86, 0, 65)\n    round, diameter 4.07 mm along X: (8.15, 0, 65)\n    round, diameter 3 mm along X: (8.15, 0, 65)\n- grub_screw \"Grub screw\": 13 x 5.5 x 5.5 mm (x 2.55 to 15.55, y -2.75 to 2.75, z 62.25 to 67.75), volume 0.13 cm3 (34% of its box), 1 solid, 12 faces\n    round, diameter 3 mm along X: (7.55, 0, 65)\n    round, diameter 5.5 mm along X: (14.05, 0, 65)\n- front_inserts \"Front inserts\": 32.6 x 5.7 x 4.6 mm (x -16.3 to 16.3, y -12 to -6.3, z 62.7 to 67.3), volume 0.1 cm3 (12% of \n... (21331 more characters)",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 329798,
+     "text": "Everything built and no joint collides. I'll fix three leftover warnings, label the horns, then look inside."
+    },
+    {
+     "t": "call",
+     "at": 342440,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"expect(size: (130, 130, 397))\",\n   \"replace\": \"expect(size: (130, 129.51, 397))   # the cable slot cuts the back rim\"\n  },\n  {\n   \"find\": \"attach(grub_screw, to: turntable)\",\n   \"replace\": \"attach(grub_screw, to: grub_insert)\"\n  },\n  {\n   \"find\": \"attach(cap_screw, to: forearm)\",\n   \"replace\": \"attach(cap_screw, to: pivot_cap)\"\n  },\n  {\n   \"find\": \"look(shoulder_horn, material: nylon, color: white)\",\n   \"replace\": \"look(shoulder_horn, material: nylon, color: white)\\nshow(shoulder_horn, name: \\\"Shoulder horn (comes with SG90)\\\")\\nshow(elbow_horn, name: \\\"Elbow horn (comes with SG90)\\\")\\nshow(gripper_horn, name: \\\"Gripper horn (comes with SG90)\\\")\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 3 of 14. BUILT: every step built (147 steps).\n\nBODIES\n- base \"Base\": 130 x 129.51 x 57 mm (x -65 to 65, y -65 to 64.51, z 0 to 57), volume 282.25 cm3 (29% of its box), 1 solid, 43 faces\n    flat faces: base.side(outline_1) looks -Z (down) at z = 0; cable_slot.side(slot_shape_right) looks -X (left) at x = 8; cable_slot.side(slot_shape_left) looks +X (right) at x = -8; cable_slot.side(slot_shape_top) looks -Z (down) at z = 14; base.side(outline_13) looks -Z (down) at z = 46; desk_heads.bottom looks +Z (up) at z = 5; desk_heads.bottom looks +Z (up) at z = 5; desk_heads.bottom looks +Z (up) at z = 5; desk_heads.bottom looks +Z (up) at z = 5; base_head_holes.bottom looks +Z (up) at z = 50; base_head_holes.bottom looks +Z (up) at z = 50; base_head_holes.bottom looks +Z (up) at z = 50; base.side(outline_11) looks +Z (up) at z = 49.4; base_head_holes.bottom looks +Z (up) at z = 50; base.side(outline_7) looks +Z (up) at z = 57; base.side(outline_9) looks +Z (up) at z = 50\n    round, diameter 62 mm along Z: (0, 0, 23.42)\n    round, diameter 4.5 mm along Z: (38.18, -38.18, 2.5) (-38.18, -38.18, 2.5) (38.18, 38.18, 2.5) (-38.18, 38.18, 2.5)\n    round, diameter 130 mm along Z: (0, 0, 3.5)\n    round, diameter 70 mm along Z: (0, 0, 50.5)\n    round, diameter 9 mm along Z: (38.18, 38.18, 13.15) (38.18, -38.18, 13.15) (-38.18, 38.18, 13.15) (-38.18, -38.18, 13.15)\n    round, diameter 3.4 mm along Z: (15.5, -15.5, 48) (-15.5, -15.5, 48) (15.5, 15.5, 48) (-15.5, 15.5, 48)\n    round, diameter 22.6 mm along Z: (0, 0, 47.7)\n    round, diameter 6.5 mm along Z: (15.5, -15.5, 53.5) (-15.5, -15.5, 53.5) (15.5, 15.5, 53.5) (-15.5, 15.5, 53.5)\n    round, diameter 26 mm along Z: (0, 0, 49.7)\n    round, diameter 32.1 mm along Z: (0, 0, 53.5)\n- base_motor \"Base motor\": 42.3 x 42.3 x 62 mm (x -21.15 to 21.15, y -21.15 to 21.15, z 8 to 70), volume 67.84 cm3 (61% of its box), 1 solid, 22 faces\n    round, diameter 3 mm along Z: (-15.5, -15.5, 43.75) (15.5, -15.5, 43.75) (-15.5, 15.5, 43.75) (15.5, 15.5, 43.75)\n    round, diameter 22 mm along Z: (0, 0, 47)\n    round, diameter 5 mm along Z: (0, 0, 59)\n- base_screws \"Base screws\": 36.5 x 36.5 x 11 mm (x -18.25 to 18.25, y -18.25 to 18.25, z 42 to 53), volume 0.48 cm3 (3% of its box), 4 solids, 48 faces\n    round, diameter 3 mm along Z: (15.5, -15.5, 46) (-15.5, -15.5, 46) (15.5, 15.5, 46) (-15.5, 15.5, 46)\n    round, diameter 5.5 mm along Z: (15.5, -15.5, 51.5) (-15.5, -15.5, 51.5) (15.5, 15.5, 51.5) (-15.5, 15.5, 51.5)\n- base_bearing \"Base bearing\": 32 x 32 x 7 mm (x -16 to 16, y -16 to 16, z 50 to 57), volume 3.19 cm3 (44% of its box), 1 solid, 12 faces\n    round, diameter 23 mm along Z: (0, 0, 50.25) (0, 0, 56.75)\n    round, diameter 29 mm along Z: (0, 0, 50.25) (0, 0, 56.75)\n    round, diameter 32 mm along Z: (0, 0, 53.5)\n    round, diameter 20 mm along Z: (0, 0, 53.5)\n- turntable \"Turntable\": 40 x 25 x 21.5 mm (x -20 to 20, y -12 to 13, z 50.5 to 72), volume 15.13 cm3 (70% of its box), 1 solid, 26 faces\n    flat faces: turntable.side(outline_bottom) looks -Y (front) at y = -12; turntable.bottom looks -Z (down) at z = 58; turntable.top looks +Z (up) at z = 72; turntable.side(outline_left) looks -X (left) at x = -20; turntable.side(outline_right) looks +X (right) at x = 20; turntable.side(outline_top) looks +Y (back) at y = 13; front_insert_holes.bottom looks -Y (front) at y = -5.3; front_insert_holes.bottom looks -Y (front) at y = -5.3; collar.bottom looks -Z (down) at z = 57; spigot.bottom looks -Z (down) at z = 50.5; grub_channel.bottom looks +X (right) at x = 11; back_insert_holes.top looks +Y (back) at y = 6.3; back_insert_holes.top looks +Y (back) at y = 6.3\n    round, diameter 6 mm along Z: (-17, -9, 65) (17, -9, 65) (-17, 10, 65) (17, 10, 65)\n    round, diameter 4 mm along Y: (-14, -8.65, 65) (14, -8.65, 65) (14, 9.65, 65) (-14, 9.65, 65)\n    round, diameter 22.6 mm along Z: (0, 0, 57.5)\n    round, diameter 5.1 mm along Z: (0, 0, 61.09)\n    round, diameter 6.5 mm along X: (15.5, 0, 65)\n    round, diameter 4 mm along X: (6.54, 0, 65)\n    round, diameter 19.9 mm along Z: (0, 0, 53.75)\n- grub_insert \"Grub insert\": 5.7 x 4.6 x 4.6 mm (x 5.3 to 11, y -2.3 to 2.3, z 62.7 to 67.3), volume 0.05 cm3 (42% of its box), 1 solid, 8 faces\n    round, diameter 4.6 mm along X: (6.44, 0, 65) (9.86, 0, 65)\n    round, diameter 4.07 mm along X: (8.15, 0, 65)\n    round, diameter 3 mm along X: (8.15, 0, 65)\n- grub_screw \"Grub screw\": 13 x 5.5 x 5.5 mm (x 2.55 to 15.55, y -2.75 to 2.75, z 62.25 to 67.75), volume 0.13 cm3 (34% of its box), 1 solid, 12 faces\n    round, diameter 3 mm along X: (7.55, 0, 65)\n    round, diameter 5.5 mm along X: (14.05, 0, 65)\n- front_inserts \"Front inserts\": 32.6 x 5.7 x 4.6 mm (x -16.3 to 16.3, y -12 to -6.3, z 62.7 to 67.3), volume 0.1 cm3 (12% of its box), 2 solids, 16 faces\n    round, diameter 4.6 mm along Y: (-14, -7.44, 65) (-14, -10.86, 65) (14, -7.44, 65) (14, -10.86, 65)\n    round, diameter 4.07 mm along Y: (-14, -9.15, 65) (14, -9.15, 65)\n    round, diameter 3 mm along Y: (-14, -9.15, 65) (14, -9.15, 65)\n- back_inserts \"Back inserts\": 32.6 x 5.7 x 4.6 mm (x -16.3 to 16.3, y 7.3 to 13, z 62.7 to 67.3), volume 0.1 cm3 (12% of its box), 2 solids, 16 faces\n    round, diameter 4.6 mm along Y: (-14, 8.44, 65) (-14, 11.86, 65) (14, 8.44, 65) (14, 11.86, 65)\n    round, diameter 4.07 mm along Y: (-14, 10.15, 65) (14, 10.15, 65)\n    round, diameter 3 mm along Y: (-14, 10.15, 65) (14, 10.15, 65)\n- back_cheek \"Back cheek\": 46 x 5 x 55 mm (x -23 to 23, y 13 to 18, z 58 to 113), volume 8.19 cm3 (65% of its box), 1 solid, 22 faces\n    flat faces: back_cheek.top looks -Y (front) at y = 13; back_cheek.bottom looks +Y (back) at y = 18; back_cheek.side(outline_3) looks -Z (down) at z = 58; back_cuts.side(body_hole_bottom) looks +Z (up) at z = 80; back_cuts.side(body_hole_right) looks -X (left) at x = 6.35; back_cuts.side(body_hole_top) looks -Z (down) at z = 103; back_cuts.side(body_hole_left) looks +X (right) at x = -6.35\n    round, diameter 32 mm along Y: (0, 15\n... (41649 more characters)",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 342597,
+     "tool": "view_model",
+     "input": "{\n \"views\": \"right\",\n \"section\": \"X=0\"\n}",
+     "ok": true,
+     "answer": "",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 342736,
+     "tool": "view_model",
+     "input": "{\n \"views\": \"front, top, iso\",\n \"section\": \"Y=0\"\n}",
+     "ok": true,
+     "answer": "",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 351319,
+     "text": "The arm is built, and all four joints move in the 3D view. The last build moved each joint through its range on its own and found no collisions. It also found a way in for every part.\n\n**Size:** it is 300 mm from the shoulder axis to the fingertips, drawn standing straight up. The whole arm is 397 mm tall on a 130 mm wide base.\n\n| Joint | Motor | Range | Motor is screwed to |\n|---|---|---|---|\n| Base | NEMA 17 | 240° | the base |\n| Shoulder | SG90 | ±90° | the rear shoulder plate |\n| Elbow | SG90 | ±90° | the upper arm |\n| Gripper | SG90 | 0–35° per finger | the forearm |\n\n- **Gripper:** the servo turns one finger, and equal gears turn the other the opposite way. By my calculation the tips open about 100 mm.\n- **Support:** a 6804 ball bearing carries the turntable, and the shoulder is held on both sides.\n\n**Putting it together**\n1. Press the brass inserts into the turntable and the finger post.\n2. Screw the NEMA 17 in from above, then add the bearing and the turntable, and tighten the side screw onto the shaft.\n3. Screw each servo to its part and centre it before you push its horn on.\n4. Fit the upper arm, then the front shoulder plate. The horn screw is reached through the hollow pivot.\n5. Fit the forearm, the fingers and the pivot cap.\n\n**Printing:** print the base and turntable upside down and the other parts flat. Use light infill (about 15–20%) for the arm links and fingers.\n\n**Check before you print everything**\n- **Shoulder strength:** this is the weak point. Held out level, I estimate the arm needs 1.0–1.4 kg·cm, and an SG90 stalls at about 1.8. Expect to lift only about 20–30 g at full reach. An MG90S is stronger and nearly the same size, but measure it first.\n- **Servo horns:** I drew the single-arm horn at 18 mm from shaft centre to its cut end end, but clones differ. Measure yours and trim it, or change `horn_reach` and `horn_t`. The horn screws are drawn as M2 x 6; use the ones that came with the servo if M2 doesn't fit.\n- **Combined poses:** joints were only checked one at a time. With shoulder and elbow both bent down, the gripper will hit the desk, so limit that in your control code.\n- **Fixing and cables:** screw or clamp the base to the desk. Leave slack in the servo cables, because I did not draw any wiring.\n\nTo change the proportions, use `upper_length`, `fore_length` and `finger_length`."
+    }
+   ],
+   "picture": "machine-3-robot-arm.png"
+  }
+ ]
+}

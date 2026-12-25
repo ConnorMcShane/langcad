@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { evaluateQuantity, evaluateSource } from '../src/expr/evaluate';
 import { beltsOf, compileProgram, nameRepeats, OPS, reconcile, tidyProgram } from '../src/lang';
 
 const diags = (body: string) => compileProgram(`model("A")\n${body}\n`).diagnostics;
@@ -67,6 +68,82 @@ describe('arch: flat at one end and round at the other', () => {
   it('says what is wrong with a slanted one', () => {
     expect(at('(0, 0)', '(10, 30)').errors).toEqual(['BAD_SIZE']);
     expect(at('(0, 0)', '(0, 0)').errors).toEqual(['BAD_SIZE']);
+  });
+});
+
+describe('hull: the outline round circles', () => {
+  const make = (shape: string, params = '') => compileProgram(`model("A")\n${params}s = sketch(on: XY) { arm = ${shape} }\np = extrude(s, distance: 5 mm)`);
+  type Curve = { readonly kind: string; readonly centre?: readonly [number, number]; readonly from: readonly [number, number]; readonly to: readonly [number, number] };
+  const parts = (c: ReturnType<typeof compileProgram>): Curve[] => {
+    const s = c.document.features.find((f) => f.id === 's');
+    const all = s?.kind === 'sketch' ? s.entities : [];
+    const at = (id: string): readonly [number, number] => all.flatMap((e) => (e.id === id && e.kind === 'point' ? [[e.x, e.y] as const] : []))[0]!;
+    return all.flatMap((e) => (e.kind === 'line' ? [{ kind: 'line', from: at(e.start), to: at(e.end) }] : e.kind === 'arc' ? [{ kind: 'arc', centre: at(e.center), from: at(e.start), to: at(e.end) }] : []));
+  };
+  const far = (a: readonly number[], b: readonly number[]): number => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!);
+
+  it('two circles: two sides that touch both, and two round ends', () => {
+    const c = make('hull(circle(center: (0, 0), diameter: 60), circle(center: (100, 0), diameter: 20))');
+    expect(c.diagnostics).toEqual([]);
+    const [low, , high] = parts(c);
+    expect(parts(c).map((x) => x.kind)).toEqual(['line', 'arc', 'line', 'arc']);
+    // sin of the lean is (30 - 10) / 100, so the side starts at (6, -30 * cos) and ends at (102, -10 * cos).
+    expect(low!.from[0]).toBeCloseTo(6);
+    expect(low!.from[1]).toBeCloseTo(-30 * Math.sqrt(0.96));
+    expect(low!.to[0]).toBeCloseTo(102);
+    expect(high!.from[1]).toBeCloseTo(10 * Math.sqrt(0.96));
+  });
+
+  it('three circles, a small one inside, and three in one line', () => {
+    const three = 'circle(center: (0, 0), diameter: 20), circle(center: (60, 0), diameter: 20), circle(center: (30, 50), diameter: 30)';
+    expect(parts(make(`hull(${three})`)).map((x) => x.kind)).toEqual(['line', 'arc', 'line', 'arc', 'line', 'arc']);
+    expect(parts(make(`hull(${three}, circle(center: (30, 20), diameter: 5))`))).toEqual(parts(make(`hull(${three})`)));
+    expect(parts(make('hull(circle(center: (0, 0), diameter: 20), circle(center: (30, 0), diameter: 20), circle(center: (60, 0), diameter: 20))'))).toHaveLength(4);
+    expect(parts(make('hull(circle(center: (0, 0), diameter: 10), circle(center: (30, 0), diameter: 30), circle(center: (60, 0), diameter: 10))'))).toHaveLength(8);
+  });
+
+  it('a waist: arcs that touch both circles, and the width asked for at the narrowest place', () => {
+    for (const [x, y] of [[130, 0], [0, 90], [70, -60]] as const) {
+      const c = make(`hull(circle(center: (0, 0), diameter: 60), circle(center: (${x}, ${y}), diameter: 40), waist: 26)`);
+      expect(c.diagnostics).toEqual([]);
+      const all = parts(c);
+      expect(all.map((p) => p.kind)).toEqual(['arc', 'arc', 'arc', 'arc']);
+      for (const side of [all[0]!, all[2]!]) {
+        const r = far(side.centre!, side.from);
+        expect(far(side.centre!, side.to)).toBeCloseTo(r);
+        expect(far(side.centre!, [0, 0])).toBeCloseTo(r + 30);
+        expect(far(side.centre!, [x, y])).toBeCloseTo(r + 20);
+        expect(Math.abs(side.centre![0] * y - side.centre![1] * x) / Math.hypot(x, y) - r).toBeCloseTo(13);
+      }
+    }
+  });
+
+  it('its formulas give the same places as its numbers', () => {
+    for (const waist of ['', ', waist: big / 3']) {
+      const c = make(`hull(circle(center: (0, 0), diameter: big), circle(center: (reach, reach / 4), radius: 15)${waist})`, 'param big = 60 mm\nparam reach = 120 mm\n');
+      expect(c.diagnostics).toEqual([]);
+      const s = c.document.features.find((f) => f.id === 's')!;
+      if (s.kind !== 'sketch') throw new Error('no sketch');
+      const mm = evaluateQuantity('1 mm', new Map());
+      const env = new Map(c.document.parameters.map((p) => [p.name, evaluateSource(p.expr, new Map())] as const));
+      const pinned = s.constraints.flatMap(({ constraint: k }) => (k.kind === 'fixed' && k.at ? [k] : []));
+      expect(pinned.length).toBeGreaterThan(5);
+      for (const k of pinned) {
+        const p = s.entities.find((e) => e.id === k.point.entity)!;
+        if (p.kind !== 'point') throw new Error('not a point');
+        expect(evaluateQuantity(k.at!.x.expr, env).value / mm.value).toBeCloseTo(p.x);
+        expect(evaluateQuantity(k.at!.y.expr, env).value / mm.value).toBeCloseTo(p.y);
+      }
+    }
+  });
+
+  it('says what is wrong', () => {
+    const first = (shape: string) => make(shape).diagnostics[0]!;
+    expect(first('hull(circle(center: (0, 0), diameter: 60))').message).toContain('two or more circles');
+    expect(first('hull(circle(center: (0, 0), diameter: 60), circle(center: (5, 0), diameter: 20))').message).toContain('holds all the others');
+    expect(first('hull(circle(center: (0, 0), diameter: 60), circle(center: (100, 0), diameter: 20), waist: 25)').message).toContain('not narrower than both');
+    expect(first('hull(circle(center: (0, 0), diameter: 60), circle(center: (50, 0), diameter: 60), waist: 5)').message).toContain('too near');
+    expect(first('hull(rect(center: (0, 0), size: (10, 10)), circle(center: (62, 0), diameter: 60))').code).toBe('EXPECTED_SHAPE');
   });
 });
 

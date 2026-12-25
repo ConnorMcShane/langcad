@@ -6,6 +6,7 @@ import { posesOf, put, type Drive, type Line, type Pose } from '@cad/engine/movi
 import type { Check, CheckContext, Part } from './checks';
 import { fit } from './fit';
 import { pieces, type Piece } from './motion';
+import type { Solid } from './solid';
 import type { CheckGroup, CheckResult } from './types';
 
 const n = (x: number): string => String(Number(x.toFixed(2)) + 0);
@@ -106,6 +107,28 @@ export function moves(id: string, label: string, want: Motion, span: number): Ch
 /** Poses of all bodies with every joint moved a little. */
 export const stirred = (p: Part, by = 0.3): Map<string, Pose> => posesOf(p.built.mechanism, new Map(p.built.mechanism.drives.map((d) => [d.id, d.to >= by ? by : -by])));
 
+/** The parts that are bought, each as a solid of its own. */
+export function boughtPieces(p: Part): Piece[] {
+  const bought = boughtIds(p);
+  return pieces(p).filter((q) => bought.has(q.id));
+}
+
 /** A question about the parts that are made. */
 export const about = (id: string, label: string, expected: string, test: (made: readonly Piece[], p: Part) => { readonly pass: boolean; readonly actual: string }, more: { readonly weight?: number; readonly group?: CheckGroup } = {}): Check =>
   fit(id, label, expected, (_s, p) => test(madePieces(p), p), more);
+
+// ---------- measures ----------
+
+export const sizeOf = (s: Solid): V3 => [0, 1, 2].map((k) => s.max[k]! - s.min[k]!) as unknown as V3;
+export const middleOf = (s: Solid): V3 => [0, 1, 2].map((k) => (s.min[k]! + s.max[k]!) / 2) as unknown as V3;
+export const cornersOf = (p: Part, id: string): V3[] => (p.built.meshes.get(id)?.faces ?? []).flatMap((f) => Array.from({ length: f.positions.length / 3 }, (_, i): V3 => [f.positions[i * 3]!, f.positions[i * 3 + 1]!, f.positions[i * 3 + 2]!]));
+export const turnOf = (m: Pose | undefined): number => (m ? Math.acos(Math.max(-1, Math.min(1, (m[0]! + m[5]! + m[10]! - 1) / 2))) : 0);
+export const poseAt = (p: Part, d: Drive, value: number): Map<string, Pose> => posesOf(p.built.mechanism, new Map([[d.id, value]]));
+/** At least so many parts, none of them in pieces. */
+/** `instead` counts bought parts that stand in for parts to make, such as wheels from the library. */
+export const sound = (least: number, instead: (p: Part) => number = () => 0): Check =>
+  about('parts', `At least ${least} parts to make, each one closed solid`, `${least} or more, 1 solid each`, (made, p) => {
+    const broken = p.bodies.filter((b) => made.some((q) => q.id === b.id) && (b.solids ?? 1) !== 1).map((b) => b.id);
+    const other = instead(p);
+    return { pass: made.length + other >= least && broken.length === 0, actual: `${made.length} parts${other > 0 ? ` and ${other} bought` : ''}${broken.length > 0 ? `, in pieces: ${broken.join(', ')}` : ''}` };
+  }, { group: 'valid' });

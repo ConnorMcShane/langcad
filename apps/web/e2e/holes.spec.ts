@@ -20,7 +20,7 @@ interface LocalWindow {
   __sketchMode: SketchModeHook;
 }
 
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p402/';
+const SHOTS = 'test-results/shots/p402/';
 
 /** The block: 40 x 20 mm, 10 mm high, from z = 0. */
 const BLOCK_VOLUME = 40 * 20 * 10;

@@ -141,9 +141,13 @@ describe('mapping and helpers', () => {
     expect(draftFromPattern(m.feature, 'Mirror')).toBeNull();
   });
 
-  it('repeats holes and extrudes only, as the engine does', () => {
+  it('repeats holes and the steps that make a solid, as the engine does', () => {
     expect(isRepeatable({ kind: 'hole' } as never)).toBe(true);
     expect(isRepeatable({ kind: 'extrude' } as never)).toBe(true);
+    expect(isRepeatable({ kind: 'loft' } as never)).toBe(true);
+    expect(isRepeatable({ kind: 'revolve' } as never)).toBe(true);
+    expect(isRepeatable({ kind: 'sweep', path: { kind: 'sketch' } } as never)).toBe(true);
+    expect(isRepeatable({ kind: 'sweep', path: { kind: 'edges' } } as never)).toBe(false);
     expect(isRepeatable({ kind: 'fillet' } as never)).toBe(false);
   });
 

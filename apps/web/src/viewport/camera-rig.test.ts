@@ -40,6 +40,15 @@ describe('CameraRig', () => {
     expect(rig.finish()).toBe(false);
   });
 
+  it('a fit during a turn finishes the turn', () => {
+    const rig = new CameraRig(start);
+    rig.animateTo(end, 0);
+    rig.step(VIEW_TRANSITION_MS / 3);
+    rig.frame([1, 2, 3], 50, VIEW_TRANSITION_MS / 3);
+    rig.step(VIEW_TRANSITION_MS * 3);
+    expect(rig.state).toEqual({ ...end, target: [1, 2, 3], distance: 50 });
+  });
+
   it('takes the shortest azimuth path through the seam', () => {
     const from = { ...start, azimuth: 3 };
     const to = { ...start, azimuth: -3 };

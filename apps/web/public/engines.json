@@ -1,0 +1,5 @@
+{
+  "about": "To use your own build of a library, put its .wasm file beside this one and write its name here. Empty means the one that came with the app. See docs/LICENCES.md.",
+  "geometry": "",
+  "sketches": ""
+}

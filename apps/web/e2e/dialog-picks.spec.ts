@@ -5,6 +5,7 @@
 import { expect, test } from '@playwright/test';
 import { settleCamera } from './camera-wait';
 import { BLOCK_VOLUME, clickWorld, expectVolume, holeAt, makeBlock, makePointSketchAt, open, visibleWall, waitIdle, type LocalWindow } from './pattern-helpers';
+import { pressTool } from './support/tools';
 
 const WALL = Math.PI * 10 * 10 * 10;
 
@@ -13,7 +14,7 @@ test('a click on a hole wall counts as soon as the pattern dialog opens: no Pick
   await makeBlock(page);
   await makePointSketchAt(page, [[-16, 0]]);
   await holeAt(page, [-16, 0, 0], { diameter: '20 mm' });
-  await page.getByTestId('new-pattern').click();
+  await pressTool(page, 'new-pattern');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await expect(page.getByTestId('view-input')).toBeChecked();
   await settleCamera(page);
@@ -32,7 +33,7 @@ test('a click on a hole wall counts as soon as the pattern dialog opens: no Pick
 test('the view moves clear of the pattern dialog: the part centre is right of the box', async ({ page }) => {
   const errors = await open(page);
   await makeBlock(page);
-  await page.getByTestId('new-pattern').click();
+  await pressTool(page, 'new-pattern');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await expect
     .poll(() =>

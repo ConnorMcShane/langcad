@@ -56,6 +56,44 @@ describe('joints', () => {
     expect(at(pair, { drive: 90 * deg }, 'large', [46, 0, 0])).toEqual([36 + r, -r, 0].map((x) => Number(x.toFixed(4))));
     expect(at(pair, { drive: 90 * deg }, 'small', [10, 0, 0])).toEqual([0, 10, 0]);
   });
+  it('a gear that is fixed to an axle turns the axle, and all that is on it', async () => {
+    const program = (flip: string): string => `model("A")
+${box('frame', 0, 30, 30, [10, 5, 5])}a_s = sketch(on: XZ) {
+  a = gear(center: (0, 27), teeth: 20, module: 1 mm, play: 0.3 mm)
+}
+pinion = extrude(a_s, distance: 5 mm)
+b_s = sketch(on: XZ) {
+  b = gear(teeth: 34, module: 1 mm, meets: a_s.a, toward: -90 deg, play: 0.3 mm)
+}
+gear_b = extrude(b_s, distance: 5 mm)
+w_plane = plane(XZ, offset: 10 mm)
+w_s = sketch(on: w_plane) {
+  c = circle(center: (0, 0), diameter: 30 mm)
+}
+wheel = extrude(w_s, distance: 6 mm)
+x_s = sketch(on: w_plane) {
+  c = circle(center: (0, 0), diameter: 4 mm)
+}
+axle = extrude(x_s, distance: 20 mm)
+axle_turn = hinge(axle, on: frame, axis: ${flip}Y, at: (0, 0, 0))
+gear_fit = attach(gear_b, to: axle)
+wheel_fit = attach(wheel, to: axle)
+pinion_turn = hinge(pinion, on: frame, axis: Y, at: (0, 0, 27))
+drive = gears(pinion, gear_b)
+`;
+    for (const flip of ['', '-']) {
+      const b = await buildProgram(engine, program(flip));
+      expect(b.report.ok).toBe(true);
+      // One thing to turn, not two that fight.
+      expect(b.mechanism.drives.map((d) => d.id)).toEqual(['pinion_turn']);
+      expect(codes(b)).not.toContain('PARTS_COLLIDE');
+      const turn = { pinion_turn: 153 * deg };
+      expect(at(b, turn, 'wheel', [10, -12, 0])).toEqual(at(b, turn, 'gear_b', [10, -12, 0]));
+      // 20 / 34 of 153 degrees is 90, the other way round: about -Y, X goes to +Z.
+      expect(at(b, turn, 'wheel', [10, -12, 0])).toEqual([0, -12, 10]);
+    }
+  });
+
   it('gears with their teeth in each other are found out', async () => {
     expect(codes(await buildProgram(engine, gears('module: 2 mm, center: (36, 0)')))).toContain('PARTS_OVERLAP');
   });
@@ -131,6 +169,35 @@ describe('joints', () => {
     // One extrude of two wheels is one part, and cannot turn about two axes.
     const two = `model("A")\ns = sketch(on: XZ) {\n  a = circle(center: (-20, 12), diameter: 4 mm)\n  b = circle(center: (20, 12), diameter: 4 mm)\n  c = rect(center: (0, 12), size: (30, 6))\n}\nbody_sketch = sketch(on: XZ) { o = rect(center: (0, 12), size: (60, 8)) }\nbody = extrude(body_sketch, distance: 20 mm)\nrods = extrude(s, distance: 40 mm, join: body)\nw_plane = plane(XZ, offset: 25 mm)\nw = sketch(on: w_plane) {\n  a = circle(center: (-20, 12), diameter: 20 mm)\n  a_bore = circle(center: (-20, 12), diameter: 4.5 mm)\n  b = circle(center: (20, 12), diameter: 20 mm)\n  b_bore = circle(center: (20, 12), diameter: 4.5 mm)\n}\nwheels = extrude(w, distance: 6 mm)\n`.replace('  c = rect(center: (0, 12), size: (30, 6))\n', '');
     expect(codes(await buildProgram(engine, two))).toContain('TURNS_IN_PIECES');
+  });
+
+  it('gears that were each put in place by hand hear how their teeth are fitted', async () => {
+    const pair = (second: string): string => `model("A")\na = sketch(on: XY) { big = gear(teeth: 36, module: 1 mm, center: (0, 0)) }\nwheel = extrude(a, distance: 6 mm)\nb = sketch(on: XY) { small = gear(teeth: 10, ${second}) }\npinion = extrude(b, distance: 6 mm)\nrun = gears(pinion, wheel)\n`;
+    const byHand = await buildProgram(engine, pair('module: 1 mm, center: (23, 0)'));
+    expect(byHand.report.diagnostics).toMatchObject([{ code: 'PARTS_OVERLAP', hint: expect.stringMatching(/Draw small with meets: a\.big/) }]);
+    expect(codes(await buildProgram(engine, pair('meets: a.big')))).toEqual([]);
+  });
+
+  it('says what hangs lower than the wheels, and nothing when it stands on them', async () => {
+    const cart = (low: number): string => {
+      const wheel = (id: string, x: number): string => `${id}_plane = plane(XZ, offset: 20 mm)\n${id}_s = sketch(on: ${id}_plane) {\n  rim = circle(center: (${x}, 10), diameter: 20 mm)\n  bore = circle(center: (${x}, 10), diameter: 4 mm)\n}\n${id} = extrude(${id}_s, distance: 5 mm)\n${id}_turn = hinge(${id}, on: deck, axis: Y, at: (${x}, 0, 10))\n`;
+      return `model("A")\n${box('deck', 0, 0, low, [60, 30, 30 - low])}${wheel('front', 20)}${wheel('back', -20)}`;
+    };
+    const hangs = await buildProgram(engine, cart(-3));
+    expect(hangs.report.below).toEqual({ wheels: ['front', 'back'], lower: [{ id: 'deck', by: expect.closeTo(3, 3) }] });
+    expect(formatReport('', hangs.report)).toMatch(/CHECK: deck hangs 3 mm lower than front, back/);
+    expect((await buildProgram(engine, cart(4))).report.below).toBeUndefined();
+  });
+
+  it('a hinge whose pin cannot be pushed through says what is in its way', async () => {
+    // Two ears of the base with the tongue of the arm between them. The arm has a cheek that covers the hole of one ear, or not.
+    const program = (cheek: string): string => `model("A")\n${box('base', 0, 0, 0, [60, 30, 4])}ears = sketch(on: YZ) {\n  ear = rect(center: (0, 10), size: (10, 20))\n  bore = circle(center: (0, 14), diameter: 3.3 mm)\n}\near = extrude(ears, distance: 5 mm)\near_r = move(ear, by: (10 mm, 0, 0), copy: true)\near_l = move(ear, by: (-15 mm, 0, 0))\nstand = union(base, ear_r, ear_l)\narm_plane = plane(YZ, offset: -8 mm)\ntongue = sketch(on: arm_plane) { o = circle(center: (0, 14), diameter: 9 mm) }\narm = extrude(tongue, distance: 16 mm)\nbore_s = sketch(on: arm_plane) { o = circle(center: (0, 14), diameter: 3.3 mm) }\narm_bore = extrude(bore_s, distance: 16 mm, cut: arm)\n${cheek}turn = hinge(arm, on: stand, axis: X, at: (0, 0, 14), from: 0 deg, to: 10 deg)\n`;
+    expect(codes(await buildProgram(engine, program('')))).toEqual([]);
+    const cheek = 'cheek_plane = plane(YZ, offset: 8 mm)\ncheek_s = sketch(on: cheek_plane) { o = circle(center: (0, 14), diameter: 9 mm) }\ncheek = extrude(cheek_s, distance: 1.5 mm, join: arm)\n';
+    const b = await buildProgram(engine, program(cheek));
+    expect(codes(b)).toEqual(['PIN_BLOCKED']);
+    expect(program(cheek).slice(b.report.diagnostics[0]!.span.start)).toMatch(/^turn = hinge/);
+    expect(b.report.diagnostics[0]!.message).toMatch(/'turn'.*'arm' stands in the line between them, near x 8/);
   });
 
   it('two parts in one place are reported, and parts that only touch are not', async () => {

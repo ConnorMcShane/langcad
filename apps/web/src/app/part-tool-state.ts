@@ -13,5 +13,6 @@ export function usePartToolState(): PartToolState {
   const busy = useStore(modelling.store, (s) => s.busy);
   const preview = useStore(modelling.store, (s) => s.preview);
   const measuring = useStore(measureStore, (s) => s.active);
-  return { canUndo, canRedo, busy, locked: dialog !== null || preview !== null, measuring };
+  const assembly = useStore(modelling.store, (s) => s.document.bodies.length > 1);
+  return { assembly, canUndo, canRedo, busy, locked: dialog !== null || preview !== null, measuring };
 }

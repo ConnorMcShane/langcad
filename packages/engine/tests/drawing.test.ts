@@ -51,6 +51,21 @@ describe('a drawing with sizes', () => {
     expect(page).not.toMatch(/<script|https?:\/\/(?!www\.w3\.org)/);
   });
 
+  it('says where the ends of a slot are: no flat face shows it', async () => {
+    const built = await buildProgram(engine, `model("Slotted")
+s = sketch(on: XY) {
+  outline = rect(corner: (0, 0), size: (60, 40), corner_radius: 3 mm)
+  long = slot(center: (30, 18), size: (6, 20))
+}
+plate = extrude(s, distance: 5 mm)
+`);
+    const top = inView(drawPart({ name: 'Plate', count: 1, mesh: built.meshes.get('plate')! }, 'Slotted')!, 'top');
+    expect(top).toEqual(expect.arrayContaining(['11', '25', '30', '2 × R3', '4 × R3']));
+    // The corners of the plate need no place of their own.
+    expect(top).not.toContain('3');
+    expect(top).not.toContain('37');
+  });
+
   it('a round part has its true size, and what is behind is dashed', async () => {
     const wheel = await meshOf(`model("Wheel")
 s = sketch(on: XZ) {
@@ -80,7 +95,7 @@ drill = hole(spots, diameter: 5.5 mm, through: true, countersink: (11 mm, 90 deg
 `, 'wedge') }, 'Wedge')!;
     // 35 up for 25 along is atan(35 / 25) = 54.46 degrees.
     expect(inView(svg, 'front')).toEqual(expect.arrayContaining(['54.5°', '45°', '25', '50', '77', '7']));
-    expect(inView(svg, 'top')).toEqual(expect.arrayContaining(['⌀5.5', '⌀11 × 90°']));
+    expect(inView(svg, 'top')).toEqual(expect.arrayContaining(['⌀5.5', '⌀11 to ⌀5.5 × 90°']));
     expect(inView(svg, 'top')).not.toContain('54.5°');
     expect(svg).not.toMatch(/NaN|undefined|Infinity/);
   });
@@ -92,5 +107,22 @@ drill = hole(spots, diameter: 5.5 mm, through: true, countersink: (11 mm, 90 deg
     const many = drawPart({ name: 'Star', count: 1, mesh: await meshOf(`model("Star")\ns = sketch(on: XY) { p = path(${star}) }\nstar = extrude(s, distance: 8 mm)\n`, 'star') }, 'Star')!;
     expect(many).not.toContain('°');
     expect(many).toContain('Not every size is written here.');
+  });
+
+  it('draws the sizes and notes that were added, and says when the part changed under a size', async () => {
+    const mesh = await meshOf(PLATE, 'plate');
+    // From the lower left corner of the view: the two holes are at 10 and 50, 20 up.
+    const sheet = (to: readonly [number, number], at: readonly [number, number] = [30, -10]) =>
+      drawPart({ id: 'plate', name: 'Plate', count: 1, mesh, added: [{ index: 0, view: 'top', from: [10, 20], to, at }, { index: 1, view: 'front', to: [0, 0], at: [5, 5], text: 'Sand <this>' }] }, 'Plate')!;
+    const own = (svg: string, i: number): string => svg.slice(svg.indexOf(`data-mark="${i}"`)).split('</g>')[0]!;
+    expect(own(sheet([50, 20]), 0)).toContain('>40</text>');
+    expect(own(sheet([50, 20]), 1)).toContain('Sand &#60;this&#62;');
+    // Corner of the plate at (4, 0): across below the points, up beside them, and straight on the line between.
+    expect(own(sheet([4, 0], [7, -10]), 0)).toContain('>6</text>');
+    expect(own(sheet([4, 0], [-10, 10]), 0)).toContain('>20</text>');
+    expect(own(sheet([4, 0], [7, 10]), 0)).toContain('>20.88</text>');
+    const lost = sheet([48, 20]);
+    expect(lost).toContain('class="added lost"');
+    expect(own(lost, 0)).not.toContain('>38</text>');
   });
 });

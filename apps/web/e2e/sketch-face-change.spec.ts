@@ -20,7 +20,7 @@ interface LocalWindow {
   };
 }
 
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p307b/';
+const SHOTS = 'test-results/shots/p307b/';
 
 async function open(page: Page): Promise<string[]> {
   const errors: string[] = [];

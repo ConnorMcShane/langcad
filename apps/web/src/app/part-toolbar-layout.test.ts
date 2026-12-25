@@ -69,6 +69,12 @@ describe('shownTools', () => {
   it('keeps every tool when all fit, the rare ones too', () => {
     expect(ids(all, ['a2'])).toEqual(['a1', 'a2', 'b1', 'c1']);
   });
+  it('keeps room for More when it is on the bar in any case', () => {
+    const total = 160 + 2 * GROUP_GAP;
+    expect(shownTools(items, w, total + MORE_WIDTH, [], GROUP_GAP, true)).toHaveLength(4);
+    expect(shownTools(items, w, total + MORE_WIDTH - 1, [], GROUP_GAP, true).length).toBeLessThan(4);
+  });
+
   it('puts the rare tools into More first, and only as many as it takes', () => {
     // Without a2: 120 of tools, two gaps and More.
     const needed = 120 + 2 * GROUP_GAP + MORE_WIDTH;

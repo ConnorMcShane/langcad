@@ -5,9 +5,11 @@
 // A draft never touches the open model. The caller takes the last good draft when the model has finished.
 
 import type { JsonValue, ToolDef, ToolResultPart } from '@cad/ai';
-import { languageReference, languageSkill, parseProgram, tidyProgram } from '@cad/document';
+import { languageReference, languageSkill, parseProgram, PART_LIBRARY, partGroups, partsInGroup, searchParts, tidyProgram, type OwnPart } from '@cad/document';
 import type { Built } from './build';
+import { coloursOf } from './looks';
 import { renderPng, type RenderOptions, type ViewName } from './render';
+import { PRINT_TOPICS, printingRules } from './print-rules';
 import { recipeFor, RECIPES } from './recipes';
 import { formatReport } from './report';
 
@@ -17,6 +19,8 @@ export interface WorkbenchOptions {
   readonly source: () => string;
   /** Builds one task may use before it must stop. Infinity for an assistant that keeps its own count, such as Claude Code. */
   readonly maxBuilds?: number;
+  /** The parts that the person saved in a library of their own. */
+  readonly ownParts?: () => readonly OwnPart[];
 }
 
 export interface ToolAnswer {
@@ -33,8 +37,11 @@ export const MAX_BUILDS = 14;
 /** The same errors this many times in a row: the model is stuck, and another try costs more than it brings. */
 const STUCK_AFTER = 4;
 const MAX_PICTURES = 5;
-/** Look-ups between two builds. The guide lists the whole language, so a part needs only a few details. */
-const MAX_LOOKUPS = 8;
+/**
+ * Look-ups between two builds, for each kind of thing. The guide lists the whole language, so a part needs only a few details; a case
+ * for electronics needs many bought parts, and those must not use up what is there for the language and for printing.
+ */
+const MAX_LOOKUPS = { part: 16, step: 12, other: 4 } as const;
 
 const VIEW_NAMES: readonly ViewName[] = ['iso', 'back', 'below', 'front', 'right', 'left', 'top', 'bottom'];
 
@@ -75,6 +82,16 @@ const TOOLS: readonly ToolDef[] = [
     inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: false },
   },
   {
+    name: 'find_part',
+    description: 'Searches the library of bought parts: motors, bearings, controls, screens, lights, boards, sensors, power, connectors, sound, hardware. Gives the names to write in the program, the sizes, and what to cut for each. Such as "fader, raspberry pi 5". Look here before you draw a bought part or design round it.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'one or more parts, with commas between them; the name of a group lists that group, "all" names the groups' } }, required: ['name'], additionalProperties: false },
+  },
+  {
+    name: 'printing_guide',
+    description: `How to design a part that prints well on a 3D printer. Read the topics that matter before you design a printed part that has to fit, move, hang over or carry something. Topics: ${PRINT_TOPICS.map((t) => `${t.id} (${t.title.toLowerCase()})`).join(', ')}.`,
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'one or more topics, with commas between them; "all" for everything' } }, required: ['name'], additionalProperties: false },
+  },
+  {
     name: 'recipe',
     description: `A short, tested program that shows how one thing is made. Read the one that is close to your part before you write it.\n${RECIPES.map((r) => `${r.name}: ${r.shows}`).join('\n')}`,
     inputSchema: { type: 'object', properties: { name: { type: 'string', enum: RECIPES.map((r) => r.name) } }, required: ['name'], additionalProperties: false },
@@ -92,6 +109,25 @@ const code = (source: string): string => source.replace(/"[^"\n]*"|#[^\n]*|\s+/g
 const text = (t: string): ToolResultPart => ({ type: 'text', text: t });
 const refuse = (t: string): ToolAnswer => ({ ok: false, content: [text(t)] });
 const field = (input: JsonValue, name: string): JsonValue | undefined => (typeof input === 'object' && input !== null && !Array.isArray(input) ? input[name] : undefined);
+
+/** What the library has for a few words. The nearest are told in full, the others by name. */
+function foundParts(asked: string, own: readonly OwnPart[]): string {
+  const groups = `Groups, with how many parts each has: ${partGroups()}. Ask for a group by its name, or for a thing by the words a shop uses.`;
+  if (asked === 'all') return own.length > 0 ? `The person's own parts: ${own.map((p) => p.label).join(', ')}. ${groups}` : groups;
+  const group = partsInGroup(asked);
+  if (group.length > 0) return `${asked}:\n${group.map((id) => `- part("${id}"): ${PART_LIBRARY[id]!.label}`).join('\n')}`;
+  const found = searchParts(asked, own);
+  if (found.length > 0) return [`${asked}:`, ...found.slice(0, 3).map((p) => `- ${p.call}: ${p.about}`), ...(found.length > 3 ? [`Also: ${found.slice(3, 15).map((p) => p.call).join(', ')}${found.length > 15 ? `, and ${found.length - 15} more: say more precisely what you look for` : ''}`] : [])].join('\n');
+  return `The library has nothing for '${asked}'. Draw it as a plain body, with the sizes the person gave, and say in the answer which sizes to check. ${groups}`;
+}
+
+/** A part of the person's own that is named without its stored shape gets it: nobody should have to copy 64 digits. */
+export function withOwnShapes(source: string, own: readonly OwnPart[]): string {
+  return own.reduce((text, p) => {
+    const call = `part("${p.label}"`;
+    return text.includes(call) ? text.split('\n').map((line) => (line.includes(call) && !line.includes('sha256:') ? line.replace(call, () => `${call}, sha256: "${p.file.sha256}"`) : line)).join('\n') : text;
+  }, source);
+}
 
 export class CadWorkbench {
   private source: string;
@@ -116,11 +152,16 @@ export class CadWorkbench {
   private circles = 0;
   private stop: string | null = null;
   private lastRefused = false;
+  /** Edits of the last change that did not fit, though its other edits were made. */
+  private left = 0;
   /** The last program was the good one again: nothing was built, and nothing was refused either. */
   private repeated = false;
+  /** The program that the task began with: what was in it already is not the model's to explain. */
+  private readonly first: string;
+  private asked = false;
 
   constructor(private readonly options: WorkbenchOptions) {
-    this.source = options.source();
+    this.source = this.first = options.source();
   }
 
   /** Without `images`, the tool that only shows pictures is left out: a model that cannot see would still call it. */
@@ -151,8 +192,21 @@ export class CadWorkbench {
   get unfinished(): string | null {
     if (this.stop !== null) return null;
     if (this.lastRefused) return 'Your last change was refused, so the part is still as it was before it. Make the change again with edit_model. If it is not needed, answer without it, and do not say that it was made.';
-    if (!this.changed || this.built === null || this.built.report.ok) return null;
+    if (!this.changed || this.built === null) return null;
+    if (this.built.report.ok) return this.left === 0 ? null : `${this.left === 1 ? 'One edit' : `${this.left} edits`} of your last change did not fit and ${this.left === 1 ? 'was' : 'were'} not made. Make ${this.left === 1 ? 'it' : 'them'} again with edit_model. If that is not needed, answer without it, and do not say that it was made.`;
     return `The part is not finished. Your last build has errors, so nothing was given to the user. Correct them with edit_model, and change only the lines that need it.\n\n${formatReport(this.source, this.built.report)}`;
+  }
+
+  /**
+   * What to ask a model that wants to finish on a good build with something plainly left out: a motor of its own that turns nothing.
+   * The report says so too, but is not always read. It is asked once in a task, because a mount for a motor is a fair thing to want.
+   */
+  askOnce(): string | null {
+    if (this.asked || this.stop !== null || !this.changed || !this.built?.report.ok) return null;
+    const idle = this.built.report.shafts.filter((x) => x.body === undefined && !new RegExp(`^\\s*${x.motor}\\s*=`, 'm').test(this.first)).map((x) => x.motor);
+    if (idle.length === 0) return null;
+    this.asked = true;
+    return `Before you finish: ${idle.join(' and ')} ${idle.length === 1 ? 'turns' : 'turn'} nothing. If the request is for something that turns, that part is still missing: draw it now with edit_model, and join it with hinge(part, on: ${idle[0]}, ...). A person who says that they will print or make the rest wants those parts drawn. If the request is only for what holds the motor, give your answer again.`;
   }
 
   /** Why the task must end now, or null. The model has been told so in its last answer. */
@@ -163,6 +217,11 @@ export class CadWorkbench {
   /** The last change was not made: its text was not found, or the call could not be read. Small models then often say that it was. */
   get refused(): boolean {
     return this.lastRefused;
+  }
+
+  /** Something the model wanted to change is not in the program: all of its last change, or a part of it. */
+  get incomplete(): boolean {
+    return this.lastRefused || this.left > 0;
   }
 
   /** How often the model has just made a mistake it made before. Above 0 it needs another idea, not the likeliest one again. */
@@ -181,6 +240,7 @@ export class CadWorkbench {
 
   async run(name: string, input: JsonValue, images: boolean): Promise<ToolAnswer> {
     const before = this.builds;
+    if (name === 'write_model' || name === 'edit_model') this.left = 0;
     const answer = await this.answer(name, input, images);
     if (name === 'write_model' || name === 'edit_model') this.lastRefused = this.builds === before && !this.repeated;
     return answer;
@@ -234,6 +294,7 @@ export class CadWorkbench {
         }
         // The edits that fit are made. One wrong line must not cost the others.
         const answer = await this.build(next, images, true);
+        this.left = missed.length;
         const long = missed.length === 0 && edits.some((e) => String(field(e, 'find')).split('\n').length > 2);
         const before = missed.length > 0 ? `${missed.join('\n')} The other edits were made.\n` : long ? 'To replace a whole step, find needs only its name. That is shorter.\n' : '';
         return before === '' ? answer : { ...answer, content: [text(before), ...answer.content] };
@@ -268,13 +329,23 @@ export class CadWorkbench {
       case 'language_reference': {
         const asked = field(input, 'name');
         const names = typeof asked === 'string' ? [...new Set(asked.split(/[\s,]+/).filter((n) => n !== ''))] : [];
-        if (names.length === 0) return this.lookUp(['?'], () => 'Name the steps or shapes you want to read about, such as "loft, sweep". The guide lists them all.');
-        return this.lookUp(names, (fresh) => fresh.map((only) => languageReference({ only })).join('\n\n'));
+        if (names.length === 0) return this.lookUp('step', ['?'], () => 'Name the steps or shapes you want to read about, such as "loft, sweep". The guide lists them all.');
+        return this.lookUp('step', names, (fresh) => fresh.map((only) => languageReference({ only })).join('\n\n'));
+      }
+      case 'find_part': {
+        const asked = field(input, 'name');
+        const names = typeof asked === 'string' ? [...new Set(asked.toLowerCase().split(/[,;\n]+/).map((x) => x.trim()).filter((x) => x !== ''))] : [];
+        return this.lookUp('part', names.length === 0 ? ['all'] : names, (fresh) => fresh.map((x) => foundParts(x, this.options.ownParts?.() ?? [])).join('\n\n'));
+      }
+      case 'printing_guide': {
+        const asked = field(input, 'name');
+        const names = typeof asked === 'string' ? PRINT_TOPICS.map((t) => t.id).filter((id) => asked.toLowerCase().split(/[\s,;]+/).includes(id)) : [];
+        return this.lookUp('other', [`printing ${names.length === 0 ? 'all' : names.join(' ')}`], () => printingRules(names));
       }
       case 'recipe': {
         const r = RECIPES.find((x) => x.name === field(input, 'name'));
         if (!r) return refuse(`There is no such recipe. Recipes: ${RECIPES.map((x) => x.name).join(', ')}.`);
-        return this.lookUp([`recipe ${r.name}`], () => `${r.shows}\n\n${r.program}\n\nThis shows the way. Take the sizes, places and names from the request, not from here.`);
+        return this.lookUp('other', [`recipe ${r.name}`], () => `${r.shows}\n\n${r.program}\n\nThis shows the way. Take the sizes, places and names from the request, not from here.`);
       }
       default:
         return refuse(`There is no tool '${name}'. Tools: ${TOOLS.map((t) => t.name).join(', ')}.`);
@@ -282,15 +353,19 @@ export class CadWorkbench {
   }
 
   /** To read the same again, or to read on and on, brings the part no further. */
-  private lookUp(names: readonly string[], read: (fresh: readonly string[]) => string): ToolAnswer {
-    const fresh = names.filter((n) => !this.lookedUp.has(n)).slice(0, MAX_LOOKUPS - this.lookedUp.size);
+  private lookUp(kind: keyof typeof MAX_LOOKUPS, names: readonly string[], read: (fresh: readonly string[]) => string): ToolAnswer {
+    const known = (n: string): boolean => this.lookedUp.has(`${kind} ${n}`);
+    const room = MAX_LOOKUPS[kind] - [...this.lookedUp].filter((x) => x.startsWith(`${kind} `)).length;
+    const unread = names.filter((n) => !known(n));
+    const fresh = unread.slice(0, room);
     if (fresh.length > 0) {
-      for (const n of fresh) this.lookedUp.add(n);
-      return { ok: true, content: [text(read(fresh))] };
+      for (const n of fresh) this.lookedUp.add(`${kind} ${n}`);
+      const left = unread.slice(room);
+      return { ok: true, content: [text(`${read(fresh)}${left.length > 0 ? `\n\nLeft out, as this was much at once: ${left.join(', ')}. Ask for these after the next build, if you still need them.` : ''}`)] };
     }
     this.misses++;
     if (this.misses >= STUCK_AFTER) this.stop = 'it kept looking things up and did not go on with the part';
-    const why = names.every((n) => this.lookedUp.has(n)) ? 'You have read this already. It is above.' : 'You have looked up enough for now.';
+    const why = names.every(known) ? 'You have read this already. It is above.' : 'You have looked up enough for now.';
     return refuse(`${why} ${this.source.trim() === '' ? 'Write the part now with write_model' : 'Go on with the part, with write_model or edit_model'}. If a setting is wrong, the build says what to write.`);
   }
 
@@ -307,7 +382,7 @@ export class CadWorkbench {
   /** `show` repeats the program in the answer: after an edit its whole text is nowhere else in the conversation. */
   private async build(written: string, images: boolean, show = false): Promise<ToolAnswer> {
     // From a clean part back to a version that had a finding: a small model does this, and hands over the worse of the two.
-    const { source, renamed, says } = tidyProgram(written);
+    const { source, renamed, says } = tidyProgram(withOwnShapes(written, this.options.ownParts?.() ?? []));
     const back = this.findings.get(code(source));
     if (back !== undefined && this.built?.report.ok && this.built.report.diagnostics.length === 0) {
       this.misses++;
@@ -377,7 +452,7 @@ export class CadWorkbench {
 
   private async picture(built: Built, images: boolean, options: RenderOptions = {}): Promise<ToolResultPart[]> {
     if (!images || built.meshes.size === 0) return [];
-    const png = await renderPng([...built.meshes.values()], { ...options, names: built.report.bodies.filter((b) => b.visible).flatMap((b) => b.flat) });
+    const png = await renderPng([...built.meshes.values()], { ...options, colours: coloursOf(built), names: built.report.bodies.filter((b) => b.visible).flatMap((b) => b.flat) });
     return png ? [{ type: 'image', source: { kind: 'base64', mediaType: 'image/png', data: toBase64(png) } }] : [];
   }
 }
@@ -476,7 +551,7 @@ ${options.request === undefined ? '- When the part needs something that a recipe
 - Model only the part that was asked for, never the thing it holds.
 - When a size is missing, choose a sensible one, make it a param, and say so. Ask only when a wrong guess would make the part useless.
 - For a question that needs no change, answer it, with read_model when it is about the current part.
-- The app gives your last good program to the user as one change they can undo. End with a few plain sentences: what the part is, its main params, and what you could not confirm. Do not repeat the program.
+- End with a few plain sentences: what the part is, its main params, and what you could not confirm. Do not repeat the program.
 
 ${languageSkill({ brief: true })}${recipe ? `\n## One thing your part may need\n\n${recipe.shows} Take the sizes, places and names from the request, not from here.\n\n\`\`\`\n${recipe.program.trim()}\n\`\`\`\n` : ''}`;
 }

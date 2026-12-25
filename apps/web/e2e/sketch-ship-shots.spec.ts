@@ -1,7 +1,7 @@
 // Screenshots of the P3-02 path at 1440 px, for the ship review: part, plane choice, sizes, finished sketch, extruded solid.
 import { expect, test, type Page } from '@playwright/test';
 
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p302/ship';
+const SHOTS = 'test-results/shots/p302/ship';
 type Pt = { x: number; y: number };
 type Hook = { __sketchMode: { planeToPixel(p: Pt): Pt | null }; __sketchStudio: { viewport(): { animating: boolean } } };
 

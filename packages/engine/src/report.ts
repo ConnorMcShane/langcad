@@ -2,11 +2,20 @@
 // all from the compiler, the solver and the kernel: every error at its place in the text, then sizes, volumes, holes and printing
 // checks. No model decides here whether a part is valid.
 
-import { beltsOf, isoMetricHole, MOTORS, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
+import { withoutPlay } from './no-play';
+import { pinWays } from './pin-way';
+import { thinHoleWalls } from './hole-walls';
+import { layParts } from './way-up';
+import { textOff } from './text-off';
+import { holdNothing } from './holds-nothing';
+import { insertHoles } from './inserts';
+import { beltsOf, describePart, frameOnFace, isoMetricHole, isTextPiece, toLocal, MOTORS, MATERIALS, PART_LIBRARY, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
 
-import { takeApart, type FitStep } from './exploded';
-import { partHints, partsList, type PartLine } from './parts';
+import { meantOverlaps, takeApart, type FitStep } from './exploded';
+import { looksOf } from './looks';
+import { partHints, partsList, valueIn, weigh, weightText, withWeights, type PartLine } from './parts';
 import { onShafts, shaftLine, slipping, type OnShaft } from './shaft';
+import { belowWheels, belowWheelsLine, type BelowWheels } from './standing';
 import { Solid } from './solid';
 import { slidesOff } from './stays-on';
 import { noWayIn } from './way-in';
@@ -24,6 +33,8 @@ export interface BodyFacts3D {
   readonly edges: number;
   /** Flat faces square to an axis, as a program names them: which way each one looks and where it lies on that axis. */
   readonly flat: readonly { readonly name: string; readonly looks: string; readonly at: number; readonly middle?: readonly [number, number, number] }[];
+  /** The largest flat faces that lean, with where a sketch on them has its middle and how far they reach in its numbers. */
+  readonly leaning?: readonly { readonly name: string; readonly looks: readonly number[]; readonly origin: readonly number[]; readonly xDir: readonly number[]; readonly x: readonly [number, number]; readonly y: readonly [number, number] }[];
   /** Round faces, grouped by axis and size: holes, bosses and rounded corners. */
   readonly round: readonly { readonly diameter: number; readonly along: string; readonly at: readonly (readonly [number, number, number])[] }[];
 }
@@ -47,12 +58,40 @@ export interface BuildReport {
   readonly expected: { readonly met: number; readonly of: number };
   /** How the parts move and what they run into. Absent when the program has one body, or is not finished. */
   readonly motion?: MotionReport;
+  /** What the shown bodies weigh whose material is known (grams, printed parts as if solid), and how many are left out. Only when a part to make has a material. */
+  readonly weight?: { readonly grams: number; readonly without: number };
   /** What to make and what to buy. Empty when nothing is bought and there is one body. */
   readonly parts: readonly PartLine[];
   /** The order to put the parts together, and the way each one comes out. Empty for one body. */
   readonly fit: readonly FitStep[];
   /** What sits on the shafts of the motors. */
   readonly shafts: readonly OnShaft[];
+  /** What hangs lower than the wheels, when it has wheels and does not stand on them. */
+  readonly below?: BelowWheels;
+  /** Parts that are flat shapes with sharp edges, when there are several. */
+  readonly bare?: readonly string[];
+}
+
+/**
+ * The parts that are a flat shape with sharp edges, as if cut from a sheet: nothing about them is turned, blended or rounded, and no
+ * outline that adds to them has an arc. Only when there are three or more: one or two are a plain bracket, which is fine.
+ */
+function bareParts(doc: ModelDocument, result: RegenResult, parts: readonly PartLine[]): readonly string[] {
+  const made = parts.filter((p) => p.get === 'make').flatMap((p) => p.bodies.slice(0, 1).map((b) => b.id));
+  const steps = new Map(doc.features.map((f) => [f.id, f]));
+  const soft = (id: string): boolean => {
+    const f = steps.get(id);
+    if (!f) return true;
+    if (f.kind !== 'extrude') return !['hole', 'move', 'rotate', 'place', 'boolean', 'pattern', 'split', 'shell', 'thread'].includes(f.kind);
+    if (f.operation === 'cut') return false;
+    const sketch = steps.get(f.profiles[0]?.sketchId ?? '');
+    return sketch?.kind !== 'sketch' || sketch.entities.some((e) => (e.kind === 'arc' || e.kind === 'spline') && !e.construction);
+  };
+  const bare = made.filter((id) => {
+    const faces = result.bodies.get(id)?.tracked.items.filter((i) => i.kind === 'face') ?? [];
+    return faces.length > 0 && ![...new Set(faces.map((x) => x.createdBy))].some(soft);
+  });
+  return bare.length >= 3 ? bare : [];
 }
 
 const n = (x: number, digits = 2): string => String(Number(x.toFixed(digits)) + 0);
@@ -117,6 +156,8 @@ function flatFaces(shape: TrackedShape, copy?: { readonly of: string; readonly i
   return shape.items.flatMap((i) => {
     const p = i.fingerprint;
     // The faces of a copy go by the name of the copy.
+    // The sides of letters: nobody works on them, and there are hundreds.
+    if (isTextPiece(i.key)) return [];
     const name = i.kind === 'face' && p.geom === 'plane' && p.axis ? faceName(copy && i.key.startsWith(`${copy.of}/`) ? `${copy.id}${i.key.slice(copy.of.length)}` : i.key) : null;
     const axis = name === null ? undefined : AXES.find(([, k]) => Math.abs(p.axis![k]) > 1 - 1e-6);
     return name !== null && axis ? [{ name, looks: `${p.axis![axis[1]] > 0 ? '+' : '-'}${axis[0]}`, at: p.centroid[axis[1]], middle: p.centroid }] : [];
@@ -200,7 +241,7 @@ function roundFaces(shape: TrackedShape): BodyFacts3D['round'] {
   const groups = new Map<string, { diameter: number; along: string; at: Map<string, readonly [number, number, number]> }>();
   for (const i of shape.items) {
     const p = i.fingerprint;
-    if (i.kind !== 'face' || p.geom !== 'cylinder' || p.radius === undefined || !p.axis) continue;
+    if (i.kind !== 'face' || p.geom !== 'cylinder' || p.radius === undefined || !p.axis || isTextPiece(i.key)) continue;
     const axis = AXES.find(([, k]) => Math.abs(p.axis![k]) > 1 - 1e-6);
     const along = axis?.[0] ?? `(${p.axis.map((x) => n(x)).join(', ')})`;
     const at = [...(p.location ?? p.centroid)] as [number, number, number];
@@ -213,7 +254,29 @@ function roundFaces(shape: TrackedShape): BodyFacts3D['round'] {
   return [...groups.values()].map((g) => ({ diameter: g.diameter, along: g.along, at: [...g.at.values()] }));
 }
 
-function factsOf(doc: ModelDocument, id: string, b: BodyState): BodyFacts3D {
+/** A leaning face smaller than this share of the largest one is not worth a line. */
+const LEANING = 0.2;
+
+/** The large flat faces that are square to no axis. Without these numbers nobody can say where something lands on a sloped front. */
+function leaningFaces(shape: TrackedShape, mesh: TessellatedBody | undefined): NonNullable<BodyFacts3D['leaning']> {
+  if (!mesh) return [];
+  const flat = shape.items.filter((i) => i.kind === 'face' && i.fingerprint.geom === 'plane' && i.fingerprint.axis && !isTextPiece(i.key));
+  const largest = Math.max(0, ...flat.map((i) => i.fingerprint.area ?? 0));
+  return flat.filter((i) => i.fingerprint.axis!.every((x) => Math.abs(x) < 1 - 1e-6) && (i.fingerprint.area ?? 0) >= LEANING * largest).slice(0, 4).flatMap((i) => {
+    const [name, at] = [faceName(i.key), mesh.faces.find((f) => f.index === i.index)?.positions];
+    if (name === null || !at) return [];
+    const frame = frameOnFace(i.fingerprint.centroid, i.fingerprint.axis!);
+    const [x, y]: [[number, number], [number, number]] = [[Infinity, -Infinity], [Infinity, -Infinity]];
+    for (let k = 0; k + 2 < at.length; k += 3) {
+      const p = toLocal(frame, [at[k]!, at[k + 1]!, at[k + 2]!]);
+      [[x, p[0]], [y, p[1]]].forEach(([r, v]) => { (r as number[])[0] = Math.min((r as number[])[0]!, v as number); (r as number[])[1] = Math.max((r as number[])[1]!, v as number); });
+    }
+    return [{ name, looks: frame.normal, origin: frame.origin, xDir: frame.xDir, x, y }];
+  });
+}
+
+function factsOf(doc: ModelDocument, id: string, b: BodyState, mesh?: TessellatedBody): BodyFacts3D {
+  const leaning = leaningFaces(b.tracked, mesh);
   const record = doc.bodies.find((x) => x.id === id);
   return {
     id,
@@ -226,6 +289,7 @@ function factsOf(doc: ModelDocument, id: string, b: BodyState): BodyFacts3D {
     faces: b.tracked.items.filter((i) => i.kind === 'face').length,
     edges: b.tracked.items.filter((i) => i.kind === 'edge').length,
     flat: flatFaces(b.tracked, copyOf(doc, b.bodyId)),
+    ...(leaning.length > 0 ? { leaning } : {}),
     round: roundFaces(b.tracked),
   };
 }
@@ -346,12 +410,32 @@ function placesOf(doc: ModelDocument, result: RegenResult, meshes: ReadonlyMap<s
   return out;
 }
 
+/** How far a body reaches along two directions, looking only at what lies between two depths along the third. */
+function reachIn(mesh: TessellatedBody | undefined, origin: readonly number[], axes: readonly (readonly number[])[], [low, high]: readonly [number, number]): [number, number][] | undefined {
+  const reach: [number, number][] = [[Infinity, -Infinity], [Infinity, -Infinity]];
+  const take = (p: readonly number[]): void => reach.forEach((r, k) => { r[0] = Math.min(r[0], p[k]!); r[1] = Math.max(r[1], p[k]!); });
+  for (const f of mesh?.faces ?? []) {
+    for (let i = 0; i + 2 < f.indices.length; i += 3) {
+      const t = [0, 1, 2].map((k) => axes.map((d) => [0, 1, 2].reduce((sum, c) => sum + (f.positions[f.indices[i + k]! * 3 + c]! - origin[c]!) * d[c]!, 0)));
+      t.forEach((a, k) => {
+        if (a[2]! >= low && a[2]! <= high) take(a);
+        const b = t[(k + 1) % 3]!;
+        for (const at of [low, high]) if ((a[2]! - at) * (b[2]! - at) < 0) take([0, 1].map((c) => a[c]! + ((at - a[2]!) / (b[2]! - a[2]!)) * (b[c]! - a[c]!)));
+      });
+    }
+  }
+  return reach[0]![0] <= reach[0]![1] ? reach : undefined;
+}
+
 /**
  * Shapes of a cut that lie wholly beside the body. The cut builds, because its other shapes do reach the body, and a hole is missing
  * without a word. Compared in the sketch's own numbers, which are the ones to correct.
  */
-function besideBody(doc: ModelDocument, compiled: Compiled, result: RegenResult): Diag[] {
-  const out: Diag[] = [];
+function besideBody(doc: ModelDocument, compiled: Compiled, result: RegenResult, meshes: ReadonlyMap<string, TessellatedBody>): Diag[] {
+  const out: { readonly diag: (missing: readonly string[]) => Diag; readonly missing: readonly { readonly key: string; readonly at: string }[] }[] = [];
+  /** One sketch may cut several parts, each with its own holes: a shape that reaches one of them is not lost. */
+  const reached = new Set<string>();
+  const value = valueIn(doc, result.paramValues);
   for (const f of doc.features) {
     if (f.kind !== 'extrude' || f.operation !== 'cut' || f.target === undefined || f.profiles.length < 2 || result.features.get(f.id)?.state !== 'ok') continue;
     // The finished body is compared with the sketch. One that was moved after the cut lies elsewhere, so nothing can be said.
@@ -361,8 +445,13 @@ function besideBody(doc: ModelDocument, compiled: Compiled, result: RegenResult)
     if (!body || !solved || sketch?.kind !== 'sketch') continue;
     const { normal: m, xDir: u, origin } = solved.frame;
     const v = [m[1] * u[2] - m[2] * u[1], m[2] * u[0] - m[0] * u[2], m[0] * u[1] - m[1] * u[0]];
-    const reach = [u, v].map((d) => [false, true].map((up) => [0, 1, 2].reduce((sum, k) => sum + ((d[k]! > 0 === up ? body.bounds.max[k]! : body.bounds.min[k]!) - origin[k]!) * d[k]!, 0)));
+    // A cut of some depth meets only what lies in that depth: under a sloped front, the rest of the part is no use to it.
+    const deep = f.extent.kind === 'blind' && f.direction.kind === 'oneSide' ? value(f.extent.distance.expr) : undefined;
+    const slab: readonly [number, number] = deep === undefined || f.direction.kind !== 'oneSide' ? [-Infinity, Infinity] : f.direction.flip ? [-deep - SAME, SAME] : [-SAME, deep + SAME];
+    const reach = reachIn(meshes.get(f.target), origin, [u, v, m], slab);
+    if (!reach) continue;
     const missing = f.profiles.flatMap((p) => {
+      const key = `${p.sketchId} ${p.outer.join()}`;
       const at = p.outer.flatMap((id) => {
         const e = sketch.entities.find((x) => x.id === id);
         const r = solved.radii?.[id] ?? 0;
@@ -372,18 +461,21 @@ function besideBody(doc: ModelDocument, compiled: Compiled, result: RegenResult)
       if (at.length === 0) return [];
       const box = [0, 1].map((k) => [Math.min(...at.map((s) => s[k]!)), Math.max(...at.map((s) => s[k]!))]);
       // The body is the finished one. A shape that ends exactly where the body does has trimmed it there, so it did cut.
-      return box.some(([low, high], k) => high! < reach[k]![0]! - SAME || low! > reach[k]![1]! + SAME) ? [`(${n((box[0]![0]! + box[0]![1]!) / 2)}, ${n((box[1]![0]! + box[1]![1]!) / 2)})`] : [];
+      return box.some(([low, high], k) => high! < reach[k]![0]! - SAME || low! > reach[k]![1]! + SAME) ? [{ key, at: `(${n((box[0]![0]! + box[0]![1]!) / 2)}, ${n((box[1]![0]! + box[1]![1]!) / 2)})` }] : (reached.add(key), []);
     });
     if (missing.length === 0) continue;
     const [x, y] = reach.map((r) => `${n(r[0]!)} to ${n(r[1]!)}`);
     const middle = reach.map((r) => n((r[0]! + r[1]!) / 2)).join(', ');
-    out.push({
+    out.push({ missing, diag: (missing) => ({
       severity: 'warning', code: 'CUT_BESIDE_BODY', span: compiled.steps.get(f.id)?.span ?? { start: 0, end: 0 },
       message: `${missing.length} of the ${f.profiles.length} shapes of this cut ${missing.length === 1 ? 'is' : 'are'} beside the body and cut${missing.length === 1 ? 's' : ''} nothing: ${missing.slice(0, 4).join(' ')} in the sketch '${sketch.id}'`,
       hint: `In that sketch the body reaches x ${x} and y ${y}, and its middle is (${middle}). Move the shapes onto it.`,
-    });
+    }) });
   }
-  return out;
+  return out.flatMap(({ diag, missing }) => {
+    const lost = missing.filter((m) => !reached.has(m.key)).map((m) => m.at);
+    return lost.length > 0 ? [diag(lost)] : [];
+  });
 }
 
 /**
@@ -456,6 +548,20 @@ function unmet(compiled: Compiled, bodies: readonly BodyFacts3D[]): Diag[] {
     const here = near.filter((r) => r.away < SAME)[0];
     return differs(`there should be a hole of ${n(e.hole)} mm at ${list(e.at)}, and ${here ? `the one there is ${n(here.diameter)} mm` : same ? `the nearest one of that size is along ${same.along} at ${list(same.p)}` : 'there is no hole of that size'}`);
   });
+}
+
+/** A fillet or chamfer of many edges that had to leave some out. */
+function leftSharp(compiled: Compiled, f: ModelDocument['features'][number], { of, beside }: { readonly of: number; readonly beside: readonly (readonly string[])[] }): Diag {
+  const count = new Map<string, number>();
+  for (const steps of beside) {
+    const where = steps.length > 1 ? `between ${steps.map((s) => `'${s}'`).join(' and ')}` : `on '${steps[0] ?? f.id}'`;
+    count.set(where, (count.get(where) ?? 0) + 1);
+  }
+  return {
+    severity: 'warning', code: 'EDGES_SHARP', span: compiled.steps.get(f.id)?.span ?? { start: 0, end: 0 },
+    message: `'${f.id}' left ${beside.length} of ${of} edges sharp, without room for this size: ${[...count].map(([w, c]) => `${c} ${w}`).slice(0, 4).join(', ')}`,
+    hint: `The other edges are ${f.kind === 'fillet' ? 'round' : 'bevelled'}. Fine when it is only for the look. Otherwise give these edges a step of their own with a smaller size.`,
+  };
 }
 
 /** What stands closest to the edges of a fillet or chamfer that could not be made: mostly a hole or a step in its way. */
@@ -568,15 +674,58 @@ function screwHint(compiled: Compiled, o: { readonly a: string; readonly b: stri
     if (both.length === 2) return `Its screw holes are ${m?.holes.deep === undefined ? 'open' : `${m.holes.deep} mm deep`}. Put the screws at its holes, and make them no longer than what they pass through plus that depth. ${motor.size}: ${m?.room ?? ''}.`;
     return `Leave room for the motor. ${motor.size}, from its shaft: ${m?.room ?? ''}.`;
   }
+  const part = both.find((x) => x.part === 'part');
+  if (part) return `Leave room for it, and cut what it needs. ${describePart(part.size)}`;
   const f = compiled.document.features.find((x) => x.kind === 'standardPart' && x.part === 'screw' && (x.id === o.a || x.id === o.b));
   const h = f?.kind === 'standardPart' ? isoMetricHole(f.size) : undefined;
   return h ? `A screw makes no hole. For ${h.designation} cut one of ${h.clearance.normal} mm that it passes through, or ${h.tapDrill} mm that its thread bites into, along its whole length, and room for its head.` : undefined;
 }
 
+/** For two gears that run together with tooth on tooth: each was put in its place by hand, and nothing turned one to fit the other. */
+function teethHint(compiled: Compiled, o: { readonly a: string; readonly b: string }): string | undefined {
+  const j = compiled.joints.find((x) => x.kind === 'gears' && !x.rack && ((x.body === o.a && x.by === o.b) || (x.body === o.b && x.by === o.a)));
+  if (j?.kind !== 'gears' || j.axis.kind !== 'gear' || j.byAxis.kind !== 'gear') return undefined;
+  const gears = [j.axis.sketchId, j.byAxis.sketchId].flatMap((id) => {
+    const st = compiled.steps.get(id);
+    const g = st?.value.t === 'call' ? st.value.block?.find((x) => x.value.t === 'call' && x.value.path[0]?.name === 'gear') : undefined;
+    return st && g?.name && g.value.t === 'call' ? [{ from: st.span.start, ref: `${id}.${g.name.name}`, name: g.name.name, fitted: g.value.args.some((x) => x.name?.name === 'meets') }] : [];
+  }).sort((x, y) => x.from - y.from);
+  const [first, second] = gears;
+  if (!first || !second || first.fitted || second.fitted) return undefined;
+  return `The teeth lie on each other. Teeth that run together do not touch in the model. Draw ${second.name} with meets: ${first.ref} in place of its center: and module:, and with toward: the angle at which it lies from ${first.name}. That gives it its place, and turns its teeth into the gaps.`;
+}
+
+/** A direction in words: an axis, or its three numbers. */
+function towards(d: readonly number[]): string {
+  const long = Math.hypot(...d);
+  const k = d.findIndex((x) => Math.abs(x) > long * (1 - 1e-6));
+  return k >= 0 ? `${d[k]! < 0 ? '-' : ''}${'XYZ'[k]}` : `(${d.map((x) => Number((x / long).toFixed(2)) + 0).join(', ')})`;
+}
+
+/**
+ * Knobs and caps ride on the shaft or the lever of the control that they sit on, and that is drawn standing still. So where the two meet
+ * when the knob moves is no mistake.
+ */
+function withoutKnobs(m: MotionReport, bodies: readonly BodyFacts3D[], controls: ReadonlySet<string>): MotionReport {
+  const box = (id: string): BodyFacts3D => bodies.find((b) => b.id === id)!;
+  const sits = (a: string, b: string): boolean => controls.has(b) && [0, 1, 2].every((k) => box(a).min[k]! < box(b).max[k]! && box(b).min[k]! < box(a).max[k]!);
+  return { ...m, travels: m.travels.map((t) => ({ ...t, hits: t.hits.filter((h) => !(h.a === t.drive.body && sits(h.a, h.b)) && !(h.b === t.drive.body && sits(h.b, h.a))) })) };
+}
+
+/** A cable is drawn as it lies before anything moves. A real one gives way, so what a joint does to it is not looked at. */
+function withoutCables(m: MotionReport, cables: ReadonlySet<string>): MotionReport {
+  return cables.size === 0 ? m : { ...m, travels: m.travels.map((t) => ({ ...t, hits: t.hits.filter((h) => !cables.has(h.a) && !cables.has(h.b)) })) };
+}
+
+function cableHint(compiled: Compiled, o: { readonly a: string; readonly b: string }): string | undefined {
+  const f = compiled.document.features.find((x) => x.kind === 'cable' && (x.id === o.a || x.id === o.b));
+  return f && `A cable ends at the face of a socket and goes round parts: move its via places, or cut a hole or a channel wider than '${f.id}' where it goes through.`;
+}
+
 function collisions(compiled: Compiled, m: MotionReport): Diag[] {
   const span = (id: string): Diag['span'] => (compiled.steps.get(id) ?? compiled.names.find((s) => s.name?.name === id))?.span ?? { start: 0, end: 0 };
   return [
-    ...m.overlaps.map((o): Diag => ({ severity: 'warning', code: 'PARTS_OVERLAP', message: `'${o.a}' and '${o.b}' are in each other, near ${place(o.at)}`, span: span(o.b), hint: screwHint(compiled, o) ?? 'Two parts cannot fill one place. Cut room for one in the other, with 0.2 mm or more of play for printing, or move one of them.' })),
+    ...m.overlaps.map((o): Diag => ({ severity: 'warning', code: 'PARTS_OVERLAP', message: `'${o.a}' and '${o.b}' are in each other, near ${place(o.at)}`, span: span(o.b), hint: cableHint(compiled, o) ?? screwHint(compiled, o) ?? teethHint(compiled, o) ?? 'Two parts cannot fill one place. Cut room for one in the other, with 0.2 mm or more of play for printing, or move one of them.' })),
     ...m.apart.map((x): Diag => ({ severity: 'warning', code: 'ATTACHED_APART', message: `'${x.a}' is attached to '${x.b}', and the two do not touch anywhere`, span: span(x.id), hint: 'Nothing would hold it there. Let them meet: make one longer, add a pin or a hub between them, or make them one part with join:.' })),
     ...m.travels.flatMap((t) => t.hits.map((h): Diag => ({ severity: 'warning', code: 'PARTS_COLLIDE', message: `with '${t.drive.id}' at ${setting(t.drive, h.value)}, '${h.a}' runs into '${h.b}', near ${place(h.at)}`, span: span(t.drive.id), hint: 'If it goes the wrong way, change the signs: from: -110 deg, to: 0 deg in place of to: 110 deg. Otherwise give it more room there, move the axis, or make the range smaller.' }))),
   ];
@@ -606,6 +755,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
       const blocker = d && state?.state === 'error' ? inTheWay(f, result, meshes) : undefined;
       if (d && blocker !== undefined) d = { ...d, hint: blocker };
       if (d) diagnostics.push(d);
+      if (state?.state === 'ok' && state.leftSharp) diagnostics.push(leftSharp(compiled, f, state.leftSharp));
       // A sketch with loose points builds, and moves in ways nobody asked for when a size changes.
       const sk = result.sketches.get(f.id);
       if (sk && sk.dof > 0 && state?.state === 'ok') {
@@ -614,29 +764,41 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
       }
     }
   }
-  if (result) diagnostics.push(...besideBody(doc, compiled, result), ...filledHoles(doc, compiled, result, meshes));
+  if (result) diagnostics.push(...besideBody(doc, compiled, result, meshes), ...filledHoles(doc, compiled, result, meshes));
   diagnostics.sort((a, b) => a.span.start - b.span.start);
-  const bodies = result ? [...result.bodies].map(([id, b]) => factsOf(doc, id, b)) : [];
+  const bodies = result ? [...result.bodies].map(([id, b]) => factsOf(doc, id, b, meshes.get(id))) : [];
   const built = result !== null && doc.features.every((f) => ['ok', 'suppressed', 'rolledBack'].includes(result.features.get(f.id)?.state ?? 'blocked'));
   // Only a finished part is compared: while a step is missing, every size may still change.
   const ok = compiled.ok && built && !diagnostics.some((d) => d.severity === 'error');
   const missed = ok ? unmet(compiled, bodies) : [];
   const bought = new Map(doc.features.flatMap((f) => (f.kind === 'standardPart' ? [[f.id, f] as const] : [])));
-  const made = bodies.filter((b) => !bought.has(b.id));
-  const hints = partHints(doc, mechanism, result?.paramValues);
-  const solids = new Map(ok && bodies.length > 1 ? bodies.flatMap((b) => {
+  const cables = new Set(doc.features.flatMap((f) => (f.kind === 'cable' ? [f.id] : [])));
+  const made = bodies.filter((b) => !bought.has(b.id) && !cables.has(b.id));
+  const hints = partHints(doc, mechanism, result?.paramValues, result?.sketches);
+  const all = new Map(ok ? bodies.flatMap((b) => {
     const s = b.visible && meshes.has(b.id) ? Solid.of([meshes.get(b.id)!]) : null;
     return s ? [[b.id, s] as const] : [];
   }) : []);
-  const bites = new Map([...hints].flatMap(([id, h]) => (h.bite === undefined ? [] : [[id, h.bite] as const])));
-  const motion = ok && bodies.length > 1 ? checkMotion(mechanism, meshes, bites) : undefined;
+  // One body alone has nothing to meet.
+  const solids: ReadonlyMap<string, Solid> = bodies.length > 1 ? all : new Map();
+  const meant = meantOverlaps(solids, hints);
+  const controls = new Set([...bought].flatMap(([id, f]) => (f.part === 'part' && PART_LIBRARY[f.size]?.group === 'Controls' ? [id] : [])));
+  const motion = ok && bodies.length > 1 ? withoutCables(withoutKnobs(checkMotion(mechanism, meshes, meant.bite), bodies, controls), cables) : undefined;
   const fit = ok && bodies.length > 1 ? takeApart(solids, hints) : [];
-  if (ok) missed.push(...lostJoints(mechanism));
+  if (ok && result) missed.push(...textOff(doc, compiled, result, all));
+  if (ok) missed.push(...lostJoints(mechanism), ...insertHoles(compiled, made, meshes, hints), ...(made.length > 0 && bodies.every((b) => b.visible) ? holdNothing(compiled, solids, hints) : []));
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
   const shafts = ok ? onShafts(compiled, bodies) : [];
+  const below = ok ? belowWheels(compiled, bodies) : undefined;
   missed.push(...slipping(compiled, shafts), ...(result ? noWayIn(compiled, result, fit, meshes, motion?.overlaps ?? []) : []));
-  if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, motion));
-  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), parts: result ? partsList(doc, bodies, result.paramValues) : [], fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
+  if (ok) missed.push(...withoutPlay(compiled, made, solids), ...pinWays(compiled, mechanism, bodies, solids), ...thinHoleWalls(compiled, made, all));
+  if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, { ...motion, overlaps: motion.overlaps.filter((o) => !meant.melted(o.a, o.b)) }));
+  const visible = bodies.filter((b) => b.visible);
+  const weights = weigh(doc, looksOf(compiled), visible);
+  const weight = ok && made.some((b) => weights.has(b.id)) ? { grams: [...weights.values()].reduce((k, w) => k + w.grams, 0), without: visible.length - weights.size } : undefined;
+  const parts = result ? withWeights(partsList(doc, bodies, result.paramValues), weight ? weights : new Map()) : [];
+  const bare = result ? bareParts(doc, result, parts) : [];
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, ...(below ? { below } : {}), ...(bare.length > 0 ? { bare } : {}), print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts, fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */
@@ -675,6 +837,7 @@ export function formatReport(source: string, r: BuildReport): string {
     const size = b.max.map((x, i) => n(x - b.min[i]!));
     out.push(`- ${b.id}${b.name !== b.id ? ` "${b.name}"` : ''}: ${size.join(' x ')} mm (x ${n(b.min[0])} to ${n(b.max[0])}, y ${n(b.min[1])} to ${n(b.max[1])}, z ${n(b.min[2])} to ${n(b.max[2])})${b.volume !== undefined ? `, volume ${n(b.volume / 1000)} cm3${fill(b)}` : ''}, ${b.solids ?? 1} solid${b.solids === 1 || b.solids === undefined ? '' : 's'}, ${b.faces} faces${b.visible ? '' : ', hidden'}`);
     if (b.flat.length > 0 && !buy.has(b.id)) out.push(`    flat faces: ${b.flat.slice(0, MAX_FACES).map((f) => `${f.name} looks ${f.looks} (${SIDE[f.looks]}) at ${f.looks[1]!.toLowerCase()} = ${n(f.at)}`).join('; ')}${b.flat.length > MAX_FACES ? ` and ${b.flat.length - MAX_FACES} more` : ''}`);
+    for (const f of buy.has(b.id) ? [] : (b.leaning ?? [])) out.push(`    leaning face: ${f.name} looks (${f.looks.map((x) => n(x)).join(', ')}). A sketch on it has its (0, 0) at (${f.origin.map((x) => n(x)).join(', ')}) and its x along (${f.xDir.map((x) => n(x)).join(', ')}); there the face reaches x ${n(f.x[0])} to ${n(f.x[1])} and y ${n(f.y[0])} to ${n(f.y[1])}`);
     for (const g of b.round.slice(0, MAX_SHOWN)) out.push(`    round, diameter ${n(g.diameter)} mm along ${g.along}: ${g.at.slice(0, 8).map((p) => `(${p.map((x) => n(x)).join(', ')})`).join(' ')}${g.at.length > 8 ? ` and ${g.at.length - 8} more` : ''}`);
   }
   if (r.places.length > 0) {
@@ -683,12 +846,14 @@ export function formatReport(source: string, r: BuildReport): string {
     if (r.places.length > MAX_FACES) out.push(`- and ${r.places.length - MAX_FACES} more`);
   }
   if (r.ok && r.expected.of > 0) out.push('', `EXPECTED: ${r.expected.met} of ${r.expected.of} are as the program expects.`);
-  if (r.parts.length > 0) out.push('', 'PARTS LIST', ...r.parts.map((p) => `- ${p.get}: ${p.count} x ${p.name}`));
+  if (r.parts.length > 0) out.push('', 'PARTS LIST', ...r.parts.map((p) => `- ${p.get}: ${p.count} x ${p.name}${p.grams === undefined ? '' : ` (${p.material ? `${MATERIALS[p.material]!.label}, ` : ''}${weightText(p.grams)})`}`));
+  if (r.weight) out.push('', `WEIGHT: ${weightText(r.weight.grams)}, with printed parts as if solid${r.weight.without > 0 ? `. ${r.weight.without} of the bodies ${r.weight.without === 1 ? 'is' : 'are'} not counted: no material is given, or it is a library part` : ''}.`);
   if (r.fit.length > 1) {
     out.push('', 'PUTTING IT TOGETHER (in this order)');
-    r.fit.forEach((s, i) => out.push(`${i + 1}. ${s.body}${i === 0 ? '' : s.stuck ? `: CHECK: it cannot slide into its place, see NO_WAY_IN` : `: goes in towards ${s.out!.startsWith('-') ? s.out!.slice(1) : `-${s.out}`}, at ${s.on}`}`));
+    r.fit.forEach((s, i) => out.push(`${i + 1}. ${s.body}${i === 0 ? '' : s.bends ? ': laid in from place to place' : s.stuck ? `: CHECK: it cannot slide into its place, see NO_WAY_IN` : `: goes in towards ${s.dir ? towards(s.dir.map((x) => -x)) : s.out!.startsWith('-') ? s.out!.slice(1) : `-${s.out}`}${s.last ? `, then ${n(Math.hypot(...s.last), 1)} mm towards ${towards(s.last)} into its place` : ''}, at ${s.on}`}`));
   }
   if (r.shafts.length > 0) out.push('', 'ON THE MOTOR', ...r.shafts.map(shaftLine));
+  if (r.below) out.push('', 'STANDING', belowWheelsLine(r.below));
   if (r.motion && r.motion.travels.length > 0) {
     out.push('', 'MOVING PARTS');
     for (const t of r.motion.travels) {
@@ -700,6 +865,7 @@ export function formatReport(source: string, r: BuildReport): string {
   if (r.motion && r.motion.travels.length === 0 && r.parts.filter((p) => p.get === 'make').reduce((k, p) => k + p.count, 0) > 1) {
     out.push('', 'MOVING PARTS', '- none: the program has no hinge, slider or gears. If a part should turn or slide, say so with a joint; then the build checks it, and the person can move it in the view');
   }
+  if (r.ok && r.bare) out.push('', 'LOOK', `- CHECK: ${r.bare.join(', ')}: flat with sharp edges, as if cut from a sheet. Unless the request gives their exact shape, make them look printed: an arm is a thick hull with a waist, a round housing a revolve, a plate has corner_radius, and fillet softens the outer edges.`);
   if (r.print.length > 0) {
     out.push('', 'PRINTING');
     for (const c of r.print) out.push(`- ${c.ok ? 'ok' : 'CHECK'}: ${c.name}: ${c.text}`);

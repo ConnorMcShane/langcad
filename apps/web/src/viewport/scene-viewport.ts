@@ -207,6 +207,7 @@ export class SceneViewport {
   private readonly section: SectionCap;
   private readonly builder: PickIndexBuilder;
   private readonly bodies = new Map<string, BodyRecord>();
+  private partColours: ReadonlyMap<string, string> = new Map();
   /** Bodies that a joint has moved away from where they are drawn. */
   private moved: ReadonlyMap<string, Pose> = new Map();
   private readonly raycaster = new Raycaster();
@@ -268,7 +269,7 @@ export class SceneViewport {
   constructor(
     private readonly container: HTMLElement,
     private readonly store: WorkspaceStoreApi,
-    catalog: BodyCatalogStore = bodyCatalog,
+    private readonly catalog: BodyCatalogStore = bodyCatalog,
     options: { pickIndexBuilder?: PickIndexBuilder } = {},
   ) {
     let renderer: WebGLRenderer;
@@ -584,7 +585,7 @@ export class SceneViewport {
     if (this.disposed) return;
     if (command.type === 'focus') {
       // Keeps the orientation and the distance; the frame request starts the render loop that runs the move.
-      this.rig.frame(command.point, this.rig.state.distance, performance.now());
+      this.rig.frame(command.point, this.rig.destination.distance, performance.now());
       this.invalidate();
       return;
     }
@@ -593,7 +594,7 @@ export class SceneViewport {
       const { center, radius } = this.moved.size > 0 ? this.movedBounds() : { center: this.contentCenter, radius: this.contentRadius };
       this.rig.frame(center, fitDistance(radius, aspect), performance.now());
     } else {
-      const current = this.rig.state;
+      const current = this.rig.destination;
       const next =
         command.type === 'view'
           ? stateForView(command.view, current.target, current.distance)
@@ -1024,6 +1025,22 @@ export class SceneViewport {
     }
   }
 
+  /** The colours the program gives to parts, as '#rrggbb'. The others have one each from the list of part colours. */
+  setPartColours(colours: ReadonlyMap<string, string>): void {
+    if (this.disposed) return;
+    this.partColours = colours;
+    this.tintBodies(Object.keys(this.catalog.getState().bodies));
+    this.invalidate();
+  }
+
+  private tintBodies(ids: readonly string[]): void {
+    const several = this.bodies.size > 1;
+    ids.forEach((id, i) => {
+      const own = this.partColours.get(id);
+      this.bodies.get(id)?.visual.setTint(own ? Number.parseInt(own.slice(1), 16) : several ? partColour(i) : null, own !== undefined);
+    });
+  }
+
   /** Reconciles the scene with the catalog. Only bodies whose entry changed are touched. */
   private onCatalogChange(
     next: Readonly<Record<string, DisplayMesh>>,
@@ -1036,8 +1053,7 @@ export class SceneViewport {
     for (const id of Object.keys(next)) {
       if (next[id] !== prev[id]) this.upsertBody(next[id]!);
     }
-    const several = this.bodies.size > 1;
-    Object.keys(next).forEach((id, i) => this.bodies.get(id)?.visual.setTint(several ? partColour(i) : null));
+    this.tintBodies(Object.keys(next));
     this.afterBodiesChanged();
   }
 

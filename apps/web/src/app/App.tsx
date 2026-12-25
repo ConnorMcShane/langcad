@@ -22,6 +22,7 @@ import { ToolSearch } from './tool-search/ToolSearch';
 import { installToolSearchShortcut } from './tool-search/shortcut';
 import { ProgramPane } from '../program/ProgramPane';
 import { TopBar } from './TopBar';
+import { AssistantWindow } from '../assistant/ui/AssistantWindow';
 import { resumeConnector } from '../assistant/connector/connector-store';
 
 const RAIL_WIDTH = 28;
@@ -79,6 +80,7 @@ export function App() {
         <ResizeHandle side="right" hidden={right.collapsed} />
         <RightPanel />
       </div>
+      <AssistantWindow />
       <ProjectDialogs />
       <ImportDialogs />
       {shortcutsOpen ? <ShortcutsDialog /> : null}

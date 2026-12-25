@@ -43,3 +43,29 @@ describe('a motor on a wall', () => {
     expect(cut.profiles).toHaveLength(3);
   });
 });
+
+describe('a part from the library on a wall', () => {
+  const part = (size: string, over: Partial<MotorChoice> = {}): MotorChoice => motor(size, { part: 'part', ...over });
+  it('sits behind a panel whose front was clicked, and looks out of it', () => {
+    expect(motorSpot(part('fader-60mm', { front: true }), top, 3)).toMatchObject({ place: [45, 35, 3], facing: 'Z' });
+    expect(motorSpot(part('fader-60mm'), top, 3)).toMatchObject({ place: [45, 35, 6], facing: '-Z' });
+    expect(motorSpot(part('key-switch-mx', { front: true }), top, 3)).toMatchObject({ place: [45, 35, 6], facing: 'Z' });
+  });
+  it('opens the panel for its lever and its screws', () => {
+    const [marks, cut] = motorOpenings(part('fader-15mm', { front: true }), top, '3 mm', { id: 'f', name: 'Fader' }) as [SketchFeature, ExtrudeFeature];
+    expect(cut).toMatchObject({ operation: 'cut', direction: { flip: true } });
+    expect(cut.profiles).toHaveLength(3);
+    expect(marks.entities.filter((e) => e.kind === 'circle').map((e) => (e.kind === 'circle' ? e.radius * 2 : 0))).toEqual([2.4, 2.4]);
+  });
+  it('gives a board posts with a hole for each screw', () => {
+    const board = part('raspberry-pi-5', { posts: 5 });
+    expect(motorSpot(board, top)).toMatchObject({ place: [45, 35, 11], facing: 'Z' });
+    const [, posts] = motorOpenings(board, top, '5 mm', { id: 'b', name: 'Pi' }) as [SketchFeature, ExtrudeFeature];
+    expect(posts).toMatchObject({ id: 'b_posts', operation: 'join', direction: { flip: false } });
+    expect(posts.profiles.map((p) => p.holes.length)).toEqual([1, 1, 1, 1]);
+  });
+  it('says when the panel is too thick', () => {
+    expect(motorNote(part('potentiometer-16mm'), 6)).toContain('4 mm at most');
+    expect(motorNote(part('potentiometer-16mm'), 3)).toBe('The wall is 3 mm thick.');
+  });
+});

@@ -22,7 +22,7 @@ describe('validation: the valid examples', () => {
   it('every new kind has a valid example, and a default name', () => {
     for (const f of newKindFeatures()) expect(kindProblems(f), f.id).toEqual([]);
     expect(new Set(newKindFeatures().map((f) => f.kind))).toEqual(new Set(['split', 'helix', 'sweep', 'loft', 'thread', 'deleteBody', 'import', 'extrude']));
-    // P8-00 added seven more kinds to the registry (see p8-00-contract.test.ts), ADR-023 added standardPart, and ADR-024 place. This list is exact, so a kind cannot appear unnoticed.
+    // P8-00 added seven more kinds to the registry (see p8-00-contract.test.ts), ADR-023 added standardPart, ADR-024 place, and ADR-042 cable. This list is exact, so a kind cannot appear unnoticed.
     expect(KIND_LABELS).toEqual({
       split: 'Split',
       deleteBody: 'Delete body',
@@ -40,14 +40,27 @@ describe('validation: the valid examples', () => {
       surface: 'Surface',
       standardPart: 'Standard part',
       place: 'Place',
+      cable: 'Cable',
     });
-    expect([...NEW_KINDS].sort()).toEqual(['deleteBody', 'draft', 'helix', 'import', 'loft', 'move', 'place', 'rib', 'rotate', 'scale', 'split', 'standardPart', 'surface', 'sweep', 'thicken', 'thread']);
+    expect([...NEW_KINDS].sort()).toEqual(['cable', 'deleteBody', 'draft', 'helix', 'import', 'loft', 'move', 'place', 'rib', 'rotate', 'scale', 'split', 'standardPart', 'surface', 'sweep', 'thicken', 'thread']);
   });
 
   it('a kind outside the list, and a value that is not a feature, give no problems here (they are kept as unknown)', () => {
     expect(kindProblems({ id: 'x', kind: 'spin', suppressed: false })).toEqual([]);
     expect(kindProblems(null)).toEqual([]);
     expect(kindProblems('split')).toEqual([]);
+  });
+});
+
+describe('validation: cable', () => {
+  const place = (x: number) => [{ expr: `${x} mm` }, { expr: '0 mm' }, { expr: '0 mm' }];
+  const cable = (more: object) => ({ id: 'c', name: 'Cable 1', kind: 'cable', suppressed: false, route: [place(0), place(50)], diameter: { expr: '3 mm' }, ...more });
+  it('takes two places or more and a diameter, and refuses anything less', () => {
+    expect(kindProblems(cable({}))).toEqual([]);
+    expect(kindProblems(cable({ route: [place(0)] }))).toHaveLength(1);
+    expect(kindProblems(cable({ route: [place(0), [{ expr: '1 mm' }]] }))).toEqual(['A place needs three numbers: x, y and z.']);
+    expect(kindProblems(cable({ diameter: undefined }))).toHaveLength(1);
+    expect(kindProblems(cable({ bend: 'wide' }))).toHaveLength(1);
   });
 });
 
@@ -103,7 +116,10 @@ describe('validation: sweep', () => {
 
 describe('validation: loft', () => {
   it('needs at least two sections, in order', () => {
-    expect(problemsOf('f10', () => ({ profiles: [profile('s1', 'e')] }))).toEqual(['The sections needs at least 2 entries.']);
+    expect(problemsOf('f10', () => ({ profiles: [profile('s1', 'e')], endPoint: undefined }))).toEqual(['The sections needs at least 2 entries.']);
+    // One section and an end point make a cone or a pyramid.
+    expect(problemsOf('f10', () => ({ profiles: [profile('s1', 'e')], endPoint: { kind: 'sketchPoint', sketchId: 's1', point: 'p' } }))).toEqual([]);
+    expect(problemsOf('f10', () => ({ profiles: [] }))).toEqual(['The sections needs at least one entry.']);
   });
 
   it('an end point is a vertex or a sketch point', () => {

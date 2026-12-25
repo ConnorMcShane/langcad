@@ -4,6 +4,7 @@
 // prove. It is not a modal: the view and the rest of the app stay usable.
 import { useEffect, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
+import { LAID } from '@cad/engine/way-up';
 import { modelling } from '../modelling/runtime';
 import { useWorkspace } from '../state/workspace-store';
 import {
@@ -97,6 +98,23 @@ function PartReportView({ report }: { report: PartPrintReport }) {
           No problem found in the checks that were run. This is not a proof that the part prints well.
         </p>
       )}
+      {report.better ? (
+        <p className="print-note" data-testid="print-check-better">
+          Prints better {LAID[report.better.up]}: {round(report.better.overhang, 0)} mm² of overhang in place of {round(report.overhangArea, 0)}. Turn it like that in your slicer.{' '}
+          <button
+            type="button"
+            className="btn print-show"
+            data-testid="print-check-use-better"
+            onClick={() => {
+              setPrintScope({ kind: 'body', bodyId: report.bodyId });
+              setPrintUp(report.better!.up);
+              void runPrintCheckNow();
+            }}
+          >
+            Check it that way
+          </button>
+        </p>
+      ) : null}
       <p className="print-measure">{sizeLine(report)}</p>
       <p className="print-measure">{measuredLine(report)}</p>
     </section>

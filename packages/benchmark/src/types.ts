@@ -1,9 +1,9 @@
 // What a benchmark run stores (ADR-020). Plain data with no imports, so the page, the report and the runner share it. A run holds a
 // copy of everything it was judged by: it stays readable when the tasks change later.
 
-export type Category = 'text' | 'image' | 'edit' | 'rough' | 'complex' | 'assembly' | 'everyday';
-export const CATEGORIES: readonly Category[] = ['text', 'image', 'edit', 'rough', 'complex', 'assembly', 'everyday'];
-export const CATEGORY_LABEL: Record<Category, string> = { text: 'Text to CAD', image: 'Drawing to CAD', edit: 'Editing a part', rough: 'Photo or sketch to CAD', complex: 'Complex geometry', assembly: 'Assemblies', everyday: 'Everyday requests' };
+export type Category = 'text' | 'image' | 'edit' | 'rough' | 'complex' | 'assembly' | 'everyday' | 'machine';
+export const CATEGORIES: readonly Category[] = ['text', 'image', 'edit', 'rough', 'complex', 'assembly', 'everyday', 'machine'];
+export const CATEGORY_LABEL: Record<Category, string> = { text: 'Text to CAD', image: 'Drawing to CAD', edit: 'Editing a part', rough: 'Photo or sketch to CAD', complex: 'Complex geometry', assembly: 'Assemblies', everyday: 'Everyday requests', machine: 'Machines' };
 
 /** What a check looks at. The group of a failed check says why a model lost points. */
 export type CheckGroup = 'valid' | 'size' | 'shape' | 'holes' | 'structure' | 'parametric' | 'preserved';

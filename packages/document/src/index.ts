@@ -25,7 +25,9 @@ export {
   type SketchFileErrorCode,
   type SketchImportReport,
 } from './import2d';
-export { BALL_BEARINGS, METRIC_SETS, MOTORS, shopName, standardSizes, type BallBearing, type MetricSet, type Motor, type ScrewHead, type StandardPartKind } from './data/standard-parts';
+export { describePart, PART_GROUPS, partGroups, PART_LIBRARY, partNamed, PART_TABLES, partsInGroup, reachOf, searchParts, ownPartCall, type OwnPart, type PartShape, type FoundPart, type LibraryPart, type Lump, type Opening, type PartGroup, type Port } from './data/part-library';
+export { BALL_BEARINGS, INSERT_ROOM, METRIC_SETS, MOTORS, SCREW_LENGTHS, shaftOf, shopName, standardSizes, THREADED_INSERTS, type BallBearing, type MetricSet, type Motor, type ScrewHead, type StandardPartKind, type ThreadedInsert } from './data/standard-parts';
+export { cableRoute, EASY_BEND, type CableRoute } from './regen/cable-route';
 export { ISO_METRIC_HOLES, ISO_METRIC_HOLE_SOURCES, isoMetricHole, type IsoMetricHole } from './data/iso-metric-holes';
 export {
   FIT_TOLERANCE_MM,
@@ -40,6 +42,8 @@ export {
 } from './data/iso-metric-threads';
 export { POINTS_PER_TURN, type ThreadDrawing } from './regen/thread-drawing';
 export { sketchOnFace, resolveFaceForSketch, frameOnFace, chooseXAxis, projectedAxis, FACE_ISSUE_CODES, FACE_MESSAGES, TURN_LIMIT_DEGREES, SHORTEST_AXIS_PROJECTION, type FaceSketchOffer, type FaceResolution, type FaceIssueCode, type FacePlaneRef } from './regen/face-plane';
+export { seatsOn } from './regen/seats';
+export { toLocal } from './regen/copied-edges';
 export { renameParameter, deleteParameter, unusedParameters, parameterUsage, dependencyListing, parameterNameIssue, parameterCycle, chainText, rangeIssue, type ParameterUsage, type DependencyEdge } from './params/parameters';
 
 export { localToModel, Regenerator, type RegenOptions, type RegeneratorDeps, type RegenResult, type RegenRun, type RegenStats, type FeatureState, type BodyState, type RefIssue, type SketchOutput, sketchSolveRequest } from './regen';
@@ -52,13 +56,15 @@ export { evaluateQuantity, evaluateSource, parseExpression, referencedNames, ren
 export { ANGLE, DIMENSIONLESS, LENGTH, OTHER_UNIT_KINDS, UNITS, unitProblemText, parameterNameRefusal, type Dimension } from './expr';
 
 export { detectProfiles, curvesFromSolved, regionKey, type ProfileAnalysis, type DetectedRegion, type ProfileIssue } from './sketch/profiles';
-export { textContours } from './sketch/text-outline';
-export { buildGraph, writesBody, findCycles, topologicalOrder, directDependents, featureReferences, type Graph, type GraphIssue } from './graph/graph';
+export { isTextPiece, textContours, type TextShape } from './sketch/text-outline';
+export { materialRegions } from './lang/sketch';
+export { buildGraph, createsBody, writesBody, findCycles, topologicalOrder, directDependents, featureReferences, type Graph, type GraphIssue } from './graph/graph';
 export { resolveRef, trackShape, topoRefTo, DEFAULT_RESOLVE_OPTIONS, type ResolveResult, type ResolveOptions, type TrackedShape } from './provenance/provenance';
 export { displayKeysOf, BodyRevisions, type BodyDisplayKeys } from './display/keys';
 export { emptyDocument, blockWithHolePart, setSampleParameter, SAMPLE_PARAMETERS } from './samples/block-part';
 
 export * from './lang';
+export { COLOURS, gramsOf, MATERIALS, rgbOf, type Material } from './data/materials';
 
 export type * from './contracts/kernel';
 export { describeItem, relate, type RawMeasure, type Readout, type Relation, type Unit as MeasureUnit } from './measure/measure';
@@ -71,3 +77,4 @@ export { MemoryProjectStore, type ProjectStore, type BlobStore, type BlobSummary
 export { EditError, type Diagnostic, type Span } from './core/diagnostics';
 export { canonicalJson } from './core/canonical';
 export { sha256Hex, sha256HexBytes } from './core/sha256';
+export { FITS } from './expr/evaluate';

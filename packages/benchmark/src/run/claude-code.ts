@@ -163,9 +163,9 @@ export class ClaudeCodeRunner implements ModelRunner {
             finish('failed');
           } else {
             // The same rule as in the app: the compiler decides when a part is done.
-            const open = input.bench.unfinished;
+            const open = input.bench.unfinished ?? input.bench.askOnce();
             if (open !== null && nudges-- > 0) {
-              input.recorder.note('It wanted to finish on a version with errors, or after a change that was refused. That was sent back.');
+              input.recorder.note('It wanted to finish on a version with errors, after a change that was refused, or with a motor that turns nothing. That was sent back.');
               send(open, null);
             } else finish('answered');
           }

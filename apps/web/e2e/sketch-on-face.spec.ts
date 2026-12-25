@@ -26,7 +26,7 @@ interface LocalWindow {
   };
 }
 
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p307b/';
+const SHOTS = 'test-results/shots/p307b/';
 const BLOCK_VOLUME = 60 * 40 * 10;
 const BOSS = Math.PI * 8 * 8 * 5;
 const POCKET = Math.PI * 4 * 4 * 5;

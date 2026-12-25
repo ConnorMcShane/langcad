@@ -116,7 +116,7 @@ async function buildPlate(page: Page): Promise<void> {
   await settle(page);
 }
 
-test('a named size changed and the tab closed at once: reopening offers the edit, and the part has the new size', async ({ page, context }) => {
+test('a named size changed and the tab closed at once: reopening shows the edit, and the part has the new size', async ({ page, context }) => {
   test.setTimeout(240000);
   const errors = await open(page, 'p3-03c-safety-close');
   await buildPlate(page);
@@ -130,8 +130,6 @@ test('a named size changed and the tab closed at once: reopening offers the edit
 
   const next = await context.newPage();
   await next.goto('/');
-  await expect(next.getByTestId('recovery-dialog')).toBeVisible();
-  await next.getByTestId('copy-restore').click();
   await expect(next.getByTestId('viewport-canvas')).toBeVisible();
   await expect(next.getByTestId('param-expr-gap')).toHaveValue('20 mm');
   await expect.poll(() => next.evaluate(() => Object.values((window as unknown as HookWindow).__sketchStudio.bodies())[0]?.volume ?? 0)).toBeGreaterThan(0);

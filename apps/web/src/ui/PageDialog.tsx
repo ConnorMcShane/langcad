@@ -1,5 +1,5 @@
 // A page made from the model in a dialog: to read, to print or save as a PDF, or to keep as a file.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { downloadFile } from '../export/ui/download';
 import { Icon } from './Icon';
 import './page-dialog.css';
@@ -15,21 +15,32 @@ export interface MadePage {
   readonly id: string;
   /** Another way to keep it: the name of the button, and the file made from the page. */
   readonly keep?: { readonly label: string; readonly file: (html: string) => Promise<Parameters<typeof downloadFile>[0]> };
+  /** What can be done on the page itself: called each time it is shown. Gives back what stops it. */
+  readonly onShown?: (page: Document) => () => void;
   /** Makes the page and hands it over as HTML. Gives back what stops it. */
   readonly make: (done: (html: string) => void, failed: (why: string) => void) => () => void;
 }
 
-export function PageDialog({ page, onClose }: { page: MadePage; onClose: () => void }) {
+export function PageDialog({ page, onClose, tools }: { page: MadePage; onClose: () => void; tools?: ReactNode }) {
   const [html, setHtml] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const { heading, id, make } = page;
+  const { heading, id, make, onShown } = page;
+  // A page that is made again stays in view until the new one is there, and at the same place.
+  const scroll = useRef(0);
+  const [shownDoc, setShownDoc] = useState<Document | null>(null);
+  useEffect(() => (shownDoc && onShown ? onShown(shownDoc) : undefined), [shownDoc, onShown]);
   useEffect(() => closeRef.current?.focus(), []);
   useEffect(() => {
-    setHtml(null);
     setFailed(null);
-    return make(setHtml, setFailed);
+    return make((next) => {
+      scroll.current = frame.current?.contentWindow?.scrollY ?? 0;
+      setHtml(next);
+    }, (why) => {
+      setHtml(null);
+      setFailed(why);
+    });
   }, [make]);
 
   const save = (): void => {
@@ -59,8 +70,9 @@ export function PageDialog({ page, onClose }: { page: MadePage; onClose: () => v
             </button>
           </div>
         </header>
+        {tools}
         {/* No scripts in the page: the names in it come from the program. */}
-        {html !== null ? <iframe ref={frame} title={heading} sandbox="allow-same-origin allow-modals" srcDoc={html} data-testid={`${id}-page`} /> : <p className="page-dialog-wait" role="status">{failed !== null ? `It could not be made: ${failed}` : page.wait}</p>}
+        {html !== null ? <iframe ref={frame} title={heading} sandbox="allow-same-origin allow-modals" srcDoc={html} onLoad={(e) => { e.currentTarget.contentWindow?.scrollTo(0, scroll.current); setShownDoc(e.currentTarget.contentDocument); }} data-testid={`${id}-page`} /> : <p className="page-dialog-wait" role="status">{failed !== null ? `It could not be made: ${failed}` : page.wait}</p>}
       </div>
     </div>
   );

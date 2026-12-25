@@ -4,6 +4,7 @@
 
 import { expect, test } from '@playwright/test';
 import { BLOCK_VOLUME, HOLE_VOLUME, SHOTS, bodyVolumes, expectVolume, makeBlock, makeHole, makePointSketch, open, waitIdle } from './pattern-helpers';
+import { pressTool } from './support/tools';
 
 test('a linear pattern of one hole, count 3 at 12 mm: 60 x 60 x 10 - 3 x pi x 2.75^2 x 10 mm3', async ({ page }) => {
   const errors = await open(page);
@@ -13,7 +14,7 @@ test('a linear pattern of one hole, count 3 at 12 mm: 60 x 60 x 10 - 3 x pi x 2.
   await expectVolume(page, BLOCK_VOLUME - HOLE_VOLUME);
 
   // The split button's main part is Linear, the default method.
-  await page.getByTestId('new-pattern').click();
+  await pressTool(page, 'new-pattern');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toBeVisible();
   await expect(page.getByTestId('field-pattern-method')).toHaveValue('linear');
@@ -58,8 +59,7 @@ test('a circular pattern of one hole around Z, 6 edited to 8: 60 x 60 x 10 - 8 x
   await makeHole(page);
 
   // The split arrow lists the methods; Circular is chosen from it with a real click.
-  await page.getByTestId('new-pattern-menu').click();
-  await page.getByTestId('new-pattern-circular').click();
+  await pressTool(page, 'new-pattern-circular');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toBeVisible();
   await expect(page.getByTestId('field-pattern-method')).toHaveValue('circular');
@@ -101,7 +101,7 @@ test('a count of one says why it is refused beside the field; Cancel leaves the 
   await makeHole(page);
   const before = (await bodyVolumes(page))[0];
 
-  await page.getByTestId('new-pattern').click();
+  await pressTool(page, 'new-pattern');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await page.locator('[data-testid^="repeat-hole_"]').first().check();
   await page.getByTestId('field-axis-choice').selectOption('X');
@@ -124,7 +124,7 @@ test('light theme: a linear pattern of one hole shows its copies in the open dia
   await makeHole(page);
   await expectVolume(page, BLOCK_VOLUME - HOLE_VOLUME);
 
-  await page.getByTestId('new-pattern').click();
+  await pressTool(page, 'new-pattern');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toBeVisible();
   await page.locator('[data-testid^="repeat-hole_"]').first().check();

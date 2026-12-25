@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { PRODUCT_NAME } from '@cad/config';
+import { LIBRARIES_FILE } from '@cad/config/libraries';
 import type { NoticeComponent, NoticeData, NoticePackage } from '../../../../scripts/third-party-notices.mjs';
 import './licences.css';
 
@@ -93,6 +94,10 @@ export function LicencesPage() {
       <p>
         {PRODUCT_NAME} is under the MIT licence. The software below is third-party, and each item keeps its own licence. The same list, as one document, is
         THIRD_PARTY_NOTICES.md in the project.
+      </p>
+      <p>
+        This app uses Open CASCADE Technology for its shapes and PlaneGCS for its sketches, both under the LGPL. You may replace them with your own build: put
+        the .wasm file beside the app and write its name in {LIBRARIES_FILE}. docs/LICENCES.md in the project says how.
       </p>
       {loaded.state === 'loading' ? <p role="status">Loading the licence list…</p> : null}
       {loaded.state === 'failed' ? <p role="alert">The licence list could not be loaded. THIRD_PARTY_NOTICES.md in the project has the same text.</p> : null}

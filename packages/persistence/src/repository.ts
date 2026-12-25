@@ -200,6 +200,8 @@ export interface RepositoryOptions {
    * Only the test harness sets it, so the cap can be reached by a short random sequence.
    */
   readonly otherCopiesLimit?: number;
+  /** Hashes of files that are kept though no project refers to them: the parts of the user's own library. */
+  readonly keepFiles?: () => readonly string[];
   readonly openTimeoutMs?: number;
 }
 
@@ -834,8 +836,9 @@ export class StoreProjectRepository implements ProjectRepository {
       for (const v of await this.opts.recovery.versions(id)) texts.push(v.text);
     }
     for (const d of await this.opts.recovery.damaged()) texts.push(d.text);
+    const kept = new Set(this.opts.keepFiles?.() ?? []);
     for (const b of blobs) {
-      if (this.pending.has(b.sha256)) continue;
+      if (this.pending.has(b.sha256) || kept.has(b.sha256)) continue;
       if (texts.some((t) => t.includes(b.sha256))) continue;
       await this.opts.projects.deleteBlob(b.sha256);
     }
@@ -1078,6 +1081,7 @@ export async function createIndexedDbRepository(
     wrapRecovery?: (store: RecoveryStore) => RecoveryStore;
     /** Told when another session's unsaved copies were removed at the limit or by quota reclaim. */
     onNotice?: RepositoryOptions['onNotice'];
+    keepFiles?: RepositoryOptions['keepFiles'];
   } = {},
 ): Promise<Outcome<ProjectRepository>> {
   const dbName = options.dbName ?? 'sketch-studio';
@@ -1101,6 +1105,7 @@ export async function createIndexedDbRepository(
       newId: options.newId ?? newProjectId,
       openTimeoutMs: options.openTimeoutMs,
       onNotice: options.onNotice,
+      keepFiles: options.keepFiles,
     });
   });
 }

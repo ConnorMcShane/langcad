@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-24 18:50
+Updated: 2026-12-25 10:51
 
 ## Decisions
 
@@ -23,30 +23,36 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | Step | Item | Status | What you get |
 |---|---|---|---|
-| Assemblies by hand | Insert screws, nuts, washers and bearings | live | The Insert button: click the holes, and the size and length are proposed |
-| Assemblies by hand | Insert a motor or a servo | live | Pick the type and click the face: the holes it needs are cut with it |
-| Assemblies by hand | Fit two parts together | live | The Place button: click a face or a hole on each, and one moves into place |
-| Assemblies by hand | Hinge, slider and fixed joints | live | The Joint button: click the two parts and the axis, with limits; gears and belts that are drawn are linked here too |
-| Assemblies by hand | Brass inserts for 3D printed parts | planned | Threaded inserts that are melted in with a soldering iron: the hole a little too small on purpose, the insert and a bolt to match in the parts list, by hand and by the assistant |
-| Assemblies by hand | Gears, pulleys and belts | planned | Draw them and link them without writing text |
-| Ambitious designs | Hard benchmark tasks | building | A geared car that steers, a drone and a robot arm, tried by Haiku and Opus |
-| Ambitious designs | More parts to buy | planned | Brushless motors, propellers, standoffs and batteries, as far as the trials show they are missed |
+| Ambitious designs | Hard benchmark tasks | live | A geared car that steers, a drone, a robot arm and one held-out machine, marked by code. Haiku and Opus both got full marks on the three open ones; on the held-out one Haiku got 88% and Opus 77% |
+| Ambitious designs | A library of parts to buy that can be searched | live | Asked by the user. The first 15 parts, each with its size, screw holes, the opening it needs in a panel and the page its sizes come from. You search it in the Insert window, and the assistant searches it with a tool, so its instructions stay short |
+| Ambitious designs | Designing for 3D printing | live | Asked by the user. A rule book for fits, holes, walls, overhangs, strength, the print plate, inserts and clips, for you in the user guide and for the assistant. The build warns when a pin has no play in its hole, and says which way up each part prints best. The print check says by how much to turn a part that is too long for the plate |
+| Ambitious designs | Your own parts in the library | live | Asked by the user. Draw a part, or give the assistant a photo and a few measured sizes, then save it to your library. The app finds its screw holes and the opening it needs. You and the assistant can use it in every project |
+| Ambitious designs | Electronics: controls and lights | live | Potentiometers, encoders, faders, knobs, push, arcade, toggle, rocker and lever switches, keypads, LED rings, sticks and number displays |
+| Ambitious designs | Electronics: boards and screens | live | Raspberry Pi, Arduino, ESP32, Teensy and STM32 boards, 15 screens from 0.9 to 7 inch, and over 80 small boards |
+| Ambitious designs | Electronics: sound | live | A microphone, small amplifiers, nine speakers, and audio, headphone and XLR sockets |
+| Ambitious designs | Two trial designs: a smart home console and a small synth | built | Two rounds by Opus and Haiku. In the second, two of the four designs came out without a warning, and most others came from one part drawn too simply. Next: the real thing, once the user has chosen the parts |
+| Ambitious designs | Lamp parts | live | LED bulbs, E27 and E14 holders of ready-made cord sets, and the ring that holds a shade. Cords by brand are not in: their makers do not give the sizes |
+| Ambitious designs | Parts for drones and robots | live | Motors and servos, brushless motors, propellers, bearings with and without a flange, springs, brackets, hubs, wheels, ball casters, rails, linear bearings, aluminium profile, standoffs, motor drivers and battery holders. More parts are added when a project needs them |
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
-| Room to work | The assistant in its own window | planned | Move it to a second screen, and the 3D view gets the space |
-| Room to work | A calmer toolbar | planned | The tools you use most, and the rest one click away |
-| Look and weight | Colour and material of each part | planned | Seen in the 3D view, in pictures and in 3MF files |
-| Look and weight | Weight | planned | From the material and the volume, in the parts list |
-| Drawings | Drawing to editable part | planned | Attach a drawing with sizes and get the part |
-| Drawings | Move and add sizes and notes on a drawing | planned | Your own changes to the sheets that are made for you |
-| Release check | Every part checked for being closed and valid | built | No surprises in the slicer |
-| Release check | The assistant never says done after a refused change | planned | What it tells you is what happened |
-| Release check | All browser tests, and all tasks by Haiku and Opus | planned | A score for the finished app |
-| Release check | LGPL library can be replaced at run time | planned | Needed before the app is shared with others |
-| Release check | Test prints | planned | By you, at the end: a gear pair, a fit test, a pulley |
+| Room to work | The assistant in its own window | live | The button beside the Assistant tab. Move it to a second screen, and the 3D view gets the space |
+| Room to work | A calmer toolbar | live | The tools you use most, and the rest under More, sorted by what they do. Fuller again since 2026-12-25, as you asked. Pin a tool there to keep it on the bar; right-click one on the bar to take it off |
+| Look and weight | Colour and material of each part | live | Right-click a part and choose Colour and material. Seen in the 3D view, in pictures, in the guide and in 3MF and GLB files |
+| Look and weight | Weight | live | From the material and the volume, in Properties and in the parts list. Printed parts are counted as solid |
+| Drawings | Drawing to editable part | live | Attach a picture of a drawing with sizes to a message, and get the part. Tried on three sheets made by the app: Opus made all three exactly on its first build, and Haiku came to 99.4% or more of the shape. A PDF works too: a short one attaches at once, and from a long one you choose the pages |
+| Drawings | Add your own sizes and notes to a drawing | live | A few clicks on the sheet. Drag them to move them. Saved with the model, and a size that no longer fits the part turns red |
+| Printed look | Parts that look printed, not cut from sheet | live | Asked by the user, with a robot arm as the example. The assistant learns curved shells, tapered arms, blended joints and rounded edges that suit printing; the app gets what it lacks for that; the build says when a design is only bare flat plates |
+| Wiring | Cables from part to part | live | Asked by the user. Cables you can see, with their length in the parts list |
+| Wiring | Room for cables | planned | Channels, clips and holes, and a warning for a cable that bends too sharply or runs through a part |
+| Wiring | A wiring list in the assembly guide | planned | Which pin goes to which pin |
+| Release check | Every part checked for being closed and valid | live | No surprises in the slicer |
+| Release check | The assistant never says done after a refused change | live | When it speaks of a change it did not make, it is sent back once to make it. Under each answer the app itself says whether your model changed, and the assistant is told so too |
+| Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite, run again in full on 2026-12-25 at 08:56: 592 passed, none failed, 1 skipped |
+| Release check | LGPL library can be replaced at run time | live | Someone can put their own build of the geometry or the sketch library beside the app and name it in one small file, as the licence asks. A lawyer should still look before you sell the app |
 | Later | Local models again | planned | After the app is finished, as you decided |
-| Later | Largest code files split | planned | Easier to work on; nothing you would see |
+| Later | Largest code files split | building | Easier to work on; nothing you would see. The largest, which reads the program, is now five files. Next: projects, feature steps and the feature window |
 | Later | Several tries for each benchmark task | planned | Matters mostly for local models |
 | Later | Sheet metal and strength checks | planned | Not wanted yet |
+| Last | New name: LangCAD | planned | Asked by the user. The name in the app (saved projects carry over), then the GitHub repository, then the folder on the Mac. First check that nobody uses the name |
 
 ## Releases
 
@@ -74,6 +80,45 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 10:51 | Cables (asked by the user): a Cable button runs one between two faces you click, and the assistant can draw them too (`cable`, language 1.22, ADR-042). The length is in the parts list, cables go in last in the guide, and one that runs through a part gets a warning |
+| 2026-12-25 10:27 | Parts that look printed (asked by the user): `hull` draws a smooth outline round circles, with a waist for arms; a fillet of many edges rounds what it can and names what stayed sharp; the assistant learns the style from a robot arm; the build names parts that are bare flat plates (language 1.21, ADR-041). First try by Opus: a robot arm with four motors, every check passed |
+| 2026-12-25 09:54 | Attach a PDF to a message (D11, agreed by the user): the app turns its pages into pictures on this computer, and from a long PDF you choose the pages by their small pictures (ADR-040) |
+| 2026-12-25 09:48 | Test prints taken off the plan, as you asked: you do them when you are back home |
+| 2026-12-25 09:37 | Screws, inserts, motors and library parts can sit on a point or a shape of a sketch, also on a slope: `at: front.volume` (language 1.20, ADR-039) |
+| 2026-12-25 09:37 | A project opens where you left off, also with work that was not saved. No question at the start any more (asked by the user) |
+| 2026-12-25 09:37 | The assembly guide is closer to an IKEA manual: the finished thing first, then what to buy and what to make with a picture of each, the tools, and the steps |
+| 2026-12-25 09:37 | More tools on the bar: Sweep, Pattern, Mirror, Combine, Gears, Move, Rotate, Shell, Print check, Drawing, Guide and Export (asked by the user) |
+| 2026-12-25 09:14 | Sloped fronts: the build says how far a leaning face reaches, and names a cut that misses it. The curves of letters no longer fill the report |
+| 2026-12-25 09:01 | A text can have its middle or its end at its place, as for a name under a knob, and text that runs over an edge or an opening gets a warning (language 1.19) |
+| 2026-12-25 08:56 | The full browser suite passes: 592 tests. Its pictures now stay in the project folder, so it runs on any computer |
+| 2026-12-25 08:27 | The boxes for a text that is already placed: Enter applies, a refused height goes back, one undo step for each change |
+| 2026-12-25 08:13 | A screw whose head lies on nothing gets a warning, and a hinge on a motor finds the shaft by itself (language 1.18); thirty small assemblies tested |
+| 2026-12-25 07:59 | The Text tool has a height: type a number before the click, or press Tab while typing |
+| 2026-12-25 07:36 | About 60 everyday shapes were built and compared with their formulas, and what failed was mended. Text works for the first time: it was drawn wrong and could not be raised or engraved, and Extrude now picks every letter by itself. Also new: a cone or pyramid to a tip, a tilted round wall, and an ellipse or a smooth curve in a sweep |
+| 2026-12-25 07:18 | Round shapes can be blended: cones, funnels, vases, and twisted blades made from ellipses. A pattern and a mirror now also repeat a loft, a revolve, a sweep and a gear with slanted teeth, so a propeller needs one blade |
+| 2026-12-25 07:10 | A box can be hollowed when its corners are rounded no more than its walls are thick, such as 2 mm corners with 2 mm walls. Until now that failed with a vague error |
+| 2026-12-25 06:36 | The build warns when a hole leaves a wall of less than 0.8 mm, which prints badly and breaks. It found three fans in our own library whose opening came too near their screw holes: mended. Haiku's screw box, designed again with the warning for hinge pins, went from 85% to 100% |
+| 2026-12-25 06:11 | The build warns when no pin can go through a hinge, because something stands in the line between its two holes. Haiku's screw box had that fault and nothing said so. Its toy car, designed once more from nothing, scored 100% after 22% |
+| 2026-12-25 05:45 | Three things the build now says for itself: a motor that turns nothing is asked about before the assistant may finish, two gears with tooth on tooth hear how to fit them, and a car hears what hangs lower than its wheels. Found by letting Haiku do the turntable (100%) and the toy car (22%) again |
+| 2026-12-25 05:16 | 62 more things to buy: propellers from 3 to 10 inch, bearings with a flange, springs, aluminium profile 30 x 30 and more standoffs. The library now has 455 parts beside its screws, bearings and motors |
+| 2026-12-25 05:05 | The code that reads a program is five files in place of one of 1,756 lines, with nothing changed in what it does |
+| 2026-12-25 04:52 | Haiku and Opus did every task. That showed two faults of ours. A gear fixed to an axle lost its link with the other gear, and the build warned of a collision that was not there: mended. The marking of the car did not see wheels from the parts library: Haiku's car goes from 37% to 100%, and its score for the machines and assemblies to 91% |
+| 2026-12-25 01:08 | The geometry and sketch libraries can be replaced without building the app. The whole browser suite ran: 587 passed, 1 failed. It found that Fit stopped a turn of the view halfway; now it finishes the turn |
+| 2026-12-25 00:19 | The app says under each answer what became of your model, and the assistant cannot claim a change that was not made |
+| 2026-12-25 00:10 | Your own sizes and notes on a drawing, with clicks on the sheet (language 1.17) |
+| 2026-12-25 00:03 | Drawing to part, tried as a round trip: three parts drawn by the app and made again from the sheet alone. Opus 3 of 3 exact, Haiku 99.4% to 100%. The sheets now say where the ends of a slot are, both diameters of a cone, and slot ends apart from pocket corners |
+| 2026-12-24 23:50 | Colour, material and weight of each part: by right-click, by the assistant or in the program. Colours go into 3MF and GLB files. The key switch in the library has its real cross, with a cap to buy |
+| 2026-12-24 23:42 | The library has 405 parts: standoffs, spacers, magnets, hinges, rails, aluminium profile, bulbs, coin cells, brushless motors, more knobs, keypads and speakers |
+| 2026-12-24 23:29 | A calmer toolbar: 13 tools on the bar, the rest under More with names and sections, and a pin to keep one on the bar. Second round of the trial designs: Opus's console went from more than 12 warnings to none, and Haiku's synth has none |
+| 2026-12-24 22:59 | First round of the trial designs. Fixed because of it: parts on a front that leans back, and parts that go in through the back and then up into their hole, are no longer reported as stuck, and the assembly guide shows both; brass inserts come first in the guide; a knob may turn on its control without a warning; many bought parts no longer use up what the assistant may look up about printing and the language. The library has 293 parts, now with speakers, sockets, arcade buttons, knobs, fans, batteries and lamp holders |
+| 2026-12-24 22:26 | The assistant can go into a window of its own, for a second screen. The library has 200 parts: screens, lights and controller boards by Adafruit; motor drivers, power, brackets, wheels, switches and battery holders by Pololu |
+| 2026-12-24 22:04 | The first batches of the bigger parts library (ADR-035): 23 more motors, about 60 more bearings, 80 small boards, and a search that knows groups |
+| 2026-12-24 21:37 | Your own parts in the library (language 1.15, ADR-034): save a drawn part, and find it under Insert and through the assistant, with its opening and screw holes |
+| 2026-12-24 21:25 | Designing for 3D printing (ADR-033): a rule book in the user guide that the assistant reads too, a warning for parts without play, the best way up for each part, and turning a long part on the plate |
+| 2026-12-24 20:58 | A library of parts to buy (language 1.14, ADR-032): 15 controls, boards, screens and an LED, searched in the Insert window and by the assistant. Controls cut their holes in the panel you click, and boards get posts. Your own parts in the library added to the plan, as the user asked |
+| 2026-12-24 20:50 | Four machines in the benchmark, on trial (ADR-031), tried by Haiku and Opus. Large assemblies build faster: 44% less time over 21 designs, with the same results. Assemblies by hand is finished, and its items moved to the features |
+| 2026-12-24 19:20 | The Gears button: gears, racks, belts and worms by hand (ADR-030). Click the shaft, give the teeth, and the window says how far apart the shafts are. A gear can also be added to one that is there |
+| 2026-12-24 19:05 | Brass inserts for printed parts (language 1.13, ADR-029), by hand and for the assistant: hole, insert and a bolt to match, all in the parts list and the assembly guide. The intended overlap is no longer called a collision, and holes that are missing, too tight, too wide, too shallow or too near an edge are |
 | 2026-12-24 18:50 | The Joint button: a part turns, slides or moves along with another one after two clicks, and joints can be changed and removed. Brass inserts added to the plan, as the user asked |
 | 2026-12-24 18:27 | The Place button fits two parts together: flat faces that are clicked meet, and a hole goes in line with a rod; the step can be opened again and changed |
 | 2026-12-24 18:18 | Insert also puts a motor or a servo on the face you click, and cuts the openings for its shaft or body and its screws |
@@ -370,7 +415,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Several parts in one model, one part used many times | live | R11 | `copy: true` on `place`, `move` or `rotate`. The parts list counts copies as one part, and the faces of a copy have names of their own (ADR-024) |
 | Place parts by how they fit | live | R11 | `place(wheel, axis: wheel.side(bore), around: frame.side(axle_hole))`: a face on a face, an axis on an axis, or both, with no coordinates (ADR-024). Chosen in autonomous mode; you can change it |
 | Fits and play | live | R11 | `rod + sliding` in any size: tight 0.1 mm, sliding 0.3 mm, loose 0.5 mm. Usual values for home 3D printers, not measured on yours; a program can have its own |
-| Standard parts | live | R11 | `screw("M5", length: 20 mm, ...)`, `nut`, `washer` and `bearing`, with ISO sizes from M2 to M12 and ten bearings (ADR-023). The build says which hole a screw needs |
+| Standard parts | live | R11 | `screw("M5", length: 20 mm, ...)`, `nut`, `washer`, `bearing` and `insert` (brass, for printed parts), with ISO sizes from M2 to M12 and ten bearings (ADR-023). The build says which hole a screw needs |
 | Motors | live | R11 | `motor("NEMA17", at: ..., facing: ...)`, NEMA 23, 28BYJ-48 and the SG90 servo, with shaft and screw holes. The build says when a screw is too long for the motor, when there is no room for it, and when a wheel on its shaft has no joint. The MG996R and N20 are left out until a datasheet with the distance of their holes is found. SG90 copies differ by some tenths: measure yours |
 | Parts list | live | R11 | What to make and what to buy, counted. The Parts button at the foot of the 3D view, and in every build report |
 | Check that parts do not overlap | live | R11 | Measured by code. The assistant hears which two parts collide and where |
@@ -386,6 +431,12 @@ Dates after today are rough estimates from the pace so far: one session working 
 | Move the assembly in the 3D view | live | R12 | Drag a part that can move, or use the slider and the play button of its joint |
 | Check for collisions over the whole movement | live | R12 | Every joint is moved through its range at each build. Warnings say which parts meet, at which angle and where. One joint at a time |
 | Benchmark tasks for assemblies | built | R12 | On trial, so they count in no score yet (ADR-025): a drawer, bolted plates, a cart with wheels, and one held-out task. Marked by code: parts, bought parts, joints, collisions and the order of assembly. Haiku on its first try: 97%, all three open tasks fully right. Taking them into the score needs a new benchmark version and a new run of each model |
+| Insert screws, nuts, washers and bearings, by hand | live | R11 | The Insert button: click the holes, and the size and length are proposed |
+| Insert a motor or a servo, by hand | live | R11 | Pick the type and click the face: the holes it needs are cut with it |
+| Fit two parts together, by hand | live | R11 | The Place button: click a face or a hole on each, and one moves into place |
+| Hinge, slider and fixed joints, by hand | live | R12 | The Joint button: click the two parts and the axis, with limits; gears and belts that are drawn are linked here too |
+| Brass inserts for 3D printed parts, by hand | live | R11 | Threaded inserts M2 to M5 that are melted in with a soldering iron: the Hole tool makes the hole a little too small on purpose, Insert puts the insert in and proposes a bolt that ends in it. A wrong hole or a thin wall gets a warning |
+| Gears, pulleys and belts, by hand | live | R12 | The Gears button: two gears, a gear and a rack, two pulleys with a belt, or a worm and its wheel, on the shaft you click, turning together at once |
 
 ### Drawings and assembly guides
 

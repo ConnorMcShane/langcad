@@ -142,7 +142,7 @@ for (const width of [1440, 1280, 1024]) {
     await clickPlane(page, { x: 30, y: 20 });
     await page.keyboard.press('Control+s');
     await expect(status(page)).toHaveText('Saved, except the open sketch');
-    await page.screenshot({ path: `/private/tmp/claude-501/s/468759476169/scratchpad/p308/save-status-${width}.png` });
+    await page.screenshot({ path: `test-results/shots/p308/save-status-${width}.png` });
 
     const inside = async (id: string) => {
       const box = await page.getByTestId(id).boundingBox();

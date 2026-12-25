@@ -115,10 +115,9 @@ export function buildLoops(occt: OcctAdapter, s: Scope, profile: PlanarProfile):
   return [profile.outer, ...(profile.holes ?? [])].map((loop: ProfileLoop): BuiltLoop => {
     const edges: Handle[] = [];
     if (loop.kind === 'ellipse') {
-      // P8-07: only an extrusion takes an ellipse. A sweep or a loft built from one is refused by name.
-      throw invalid('sweep', 'A sweep or a loft cannot use an ellipse yet. Extrude the ellipse, or use a circle or a path.');
-    }
-    if (loop.kind === 'circle') {
+      const [end, mid] = [f.to3([Math.cos(loop.rotation), Math.sin(loop.rotation)]), f.to3([0, 0])];
+      edges.push(s.own(occt.ellipseEdge(f.to3(loop.center), f.n, sub(end, mid), loop.majorRadius, loop.minorRadius)));
+    } else if (loop.kind === 'circle') {
       edges.push(s.own(occt.circleEdge(f.to3(loop.center), f.n, loop.radius)));
     } else {
       let cur = loop.start;
@@ -603,7 +602,10 @@ export function sweepSolid(kernel: Kernel, profiles: readonly ProfileInput[], pa
   const solids = occt.subShapeCount(finalBody, 'solid');
   if (solids !== profiles.length) throw sweepFail(`the sweep gave ${solids} solids, expected ${profiles.length}`, 'INVALID_RESULT');
   if (!occt.isValid(finalBody)) throw sweepFail('the swept solid fails validity', 'INVALID_RESULT');
-  if (!occt.edgeFaces(finalBody).every((f) => f.length === 2)) throw sweepFail('the swept solid is open: an edge has no second face', 'INVALID_RESULT');
+  // The wall of an ellipse goes all the way round and meets itself along its seam: that edge has one face, and is no gap.
+  const ellipses = new Set(profiles.flatMap((p) => [p.planar.outer, ...(p.planar.holes ?? [])].flatMap((loop) => (loop.kind === 'ellipse' ? [loop.label] : []))));
+  const isSeam = (f: number): boolean => ellipses.size > 0 && (allSources[f] ?? []).some((x) => x.kind === 'lat' && ellipses.has(x.label));
+  if (!occt.edgeFaces(finalBody).every((f) => f.length === 2 || (f.length === 1 && isSeam(f[0]!)))) throw sweepFail('the swept solid is open: an edge has no second face', 'INVALID_RESULT');
   if (!(occt.volume(finalBody) > MIN_VOLUME)) throw sweepFail('the swept solid has no volume', 'INVALID_RESULT');
 
   // A path of body edges names its edges by their index in the body: the history's path input is the body (input `profiles`).

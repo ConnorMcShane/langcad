@@ -173,4 +173,49 @@ describe('design loop', () => {
     // The conversation on the screen keeps the user's own words only.
     expect(JSON.stringify(t.store.getState().messages)).not.toContain('A part is open');
   });
+
+  it('does not let a change stand that was only spoken of', async () => {
+    const t = setup([{ text: 'Done, the plate is now 8 mm thick.' }, { call: { name: 'edit_model', input: { edits: [{ find: 'distance: 5 mm', replace: 'distance: 8 mm' }] } } }, { text: 'It is 8 mm thick.' }], { open: GOOD });
+    const reply = await t.ask('Make it 8 mm thick');
+    expect(JSON.stringify(t.bodies[1]!.messages.at(-1))).toContain('You called no tool that changes the part');
+    expect(reply.text).toBe('It is 8 mm thick.');
+    expect(t.applied).toEqual([GOOD.replace('distance: 5 mm', 'distance: 8 mm')]);
+  });
+
+  it('says that nothing changed when the assistant insists, and tells it so with the next message', async () => {
+    const t = setup([{ text: 'Done, the plate is now 8 mm thick.' }], { open: GOOD });
+    const reply = await t.ask('Make it 8 mm thick');
+    expect(t.bodies).toHaveLength(2);
+    expect(reply.notices).toEqual(['The model was not changed: the assistant made no change.']);
+    await t.ask('And the hole?');
+    expect(JSON.stringify(t.bodies[2]!.messages)).toContain('(From the app, about your last reply: The model was not changed');
+  });
+
+  it('says so when the last change was refused after a good one, and takes an honest answer', async () => {
+    const t = setup([
+      { call: { name: 'write_model', input: { program: GOOD } } },
+      { call: { name: 'edit_model', input: { edits: [{ find: 'nowhere', replace: 'x' }] } } },
+      { text: 'Done, with a hole.' },
+      { text: 'The plate has no hole.' },
+    ]);
+    const reply = await t.ask('Make a plate with a hole');
+    expect(t.bodies).toHaveLength(4);
+    expect(reply.text).toBe('The plate has no hole.');
+    expect(t.applied).toEqual([GOOD]);
+    expect(reply.notices.join()).toContain('could not be made in full');
+  });
+
+  it('says what became of a version that waited for an answer', async () => {
+    const run = async () => {
+      const t = setup([{ call: { name: 'write_model', input: { program: GOOD } } }, { text: 'Done.' }], { onTurn: (n) => n === 2 && t.touch() });
+      const reply = await t.ask('Make a plate');
+      expect(reply.notices).toEqual(['The model was not changed yet: the new version waits for your answer.']);
+      return t;
+    };
+    const [yes, no] = [await run(), await run()];
+    await yes.store.getState().confirmCadAction();
+    expect(yes.store.getState().messages.at(-1)!.notices).toEqual(['The model was updated. Undo takes it back.']);
+    no.store.getState().rejectCadAction();
+    expect(no.store.getState().messages.at(-1)!.notices).toEqual(['The model was not changed: you kept it as it was.']);
+  });
 });

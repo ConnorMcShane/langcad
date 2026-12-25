@@ -4,7 +4,7 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { LLMModel, Message } from '@cad/ai';
-import { chosenSizes, localTemperature, runDesignLoop, type CadWorkbench, type DesignCall, type DesignReply } from '@cad/engine';
+import { chosenSizes, claimsChange, localTemperature, runDesignLoop, type CadWorkbench, type DesignCall, type DesignReply } from '@cad/engine';
 import type { AssistantClient, TurnBody } from '../client/assistant-client';
 import { AssistantError } from '../client/errors';
 import type { TurnFrame, WireError } from '../protocol/events';
@@ -13,7 +13,8 @@ import { DEFAULT_LOCAL_MODEL, DESIGN_OUTPUT_TOKENS, MAX_ROUNDS, designPrompt, HI
 import { buildHistory } from '../domain/history';
 import { heldDraft, isHeld, mayBeSentTo, type HeldDraft } from '../domain/sharing';
 import { imageCapableFor, sendGate, type GateInput } from '../domain/gates';
-import { readImageFile, roomFor, type ImageSourceLike } from '../domain/attachments';
+import { IMAGE_LIMITS, PDF_LIMITS, bytesToBase64, formatMegabytes, isPdf, readImageFile, roomFor, type ImageSourceLike } from '../domain/attachments';
+import type { PdfPages } from '../pdf/pdf-pages';
 import type { AttachedImage, CadStep, ChatMessage } from '../domain/model';
 import type { AssistantCad } from '../cad/assistant-cad';
 import { stepLabel, stepResult } from '../cad/steps';
@@ -34,6 +35,8 @@ export interface PendingCadAction {
   label: string;
   summary: string;
   applying?: boolean;
+  /** The reply it came with, which says what became of it. */
+  messageId: string;
 }
 
 /** A send that needs the user's word first: some of the draft was written under a provider that may not share with this one. */
@@ -61,6 +64,8 @@ export interface ConversationState {
   /** Set when a held draft is waiting for the user to confirm, or cancel, before it is sent. */
   confirm: PendingConfirm | undefined;
   pendingImages: AttachedImage[];
+  /** An open PDF, while the person chooses pages from it. */
+  pdf: { id: string; name: string; pages: number; busy: boolean } | undefined;
   /** Why the last attachment was refused, shown next to the composer. */
   attachmentNotice: string | undefined;
   /** Why the last action was refused or failed, shown above the composer. */
@@ -87,6 +92,13 @@ export interface ConversationActions {
   setDraft(text: string): void;
   addImages(files: readonly ImageSourceLike[]): Promise<void>;
   removeImage(id: string): void;
+  /** How many more pictures the message can hold. */
+  imageRoom(): number;
+  /** A small picture of a page of the open PDF, as an address for an image. */
+  pdfPreview(page: number): Promise<string>;
+  /** Attaches these pages of the open PDF as pictures, and closes it. */
+  attachPdfPages(pages: readonly number[]): Promise<void>;
+  closePdf(): void;
   send(): Promise<void>;
   retry(): Promise<void>;
   stop(): void;
@@ -112,6 +124,8 @@ export interface ConversationDeps {
   pollMs?: number;
   /** The open model, for a model that can use tools. Without it the assistant only talks. */
   cad?: AssistantCad;
+  /** Reads a PDF. Loaded when the first one is attached. */
+  openPdf?: (bytes: Uint8Array) => Promise<PdfPages>;
 }
 
 const DEFAULT_POLL_MS = 1500;
@@ -156,6 +170,9 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
   const newId = deps.newId ?? (() => randomId('m-'));
   const newRequestId = deps.newRequestId ?? (() => randomId('turn-'));
   const pollMs = deps.pollMs ?? DEFAULT_POLL_MS;
+  const openPdf = deps.openPdf ?? (async (bytes: Uint8Array) => (await import('../pdf/pdf-pages')).openPdf(bytes));
+  /** The open PDF itself. Not data, so not in the state. */
+  let pdfPages: PdfPages | undefined;
 
   /** The one turn in flight. Kept outside the state, because an AbortController is not data. */
   let active: { requestId: string; assistantId: string; controller: AbortController; userStopped: boolean } | undefined;
@@ -169,10 +186,72 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
 
     const isActive = (requestId: string) => active?.requestId === requestId;
 
+    /** Puts a picture on the message, or says why there is no room for it. Reads the state anew: another may have been added meanwhile. */
+    function keepImage(image: AttachedImage): boolean {
+      const now = get();
+      const conversationBytes = [...now.messages.flatMap((m) => m.images), ...now.pendingImages].reduce((n, img) => n + img.bytes, 0);
+      const room = roomFor({ count: now.pendingImages.length, conversationBytes }, image.bytes);
+      if (room) {
+        set({ attachmentNotice: room });
+        return false;
+      }
+      set({ pendingImages: [...now.pendingImages, image], attachmentNotice: undefined, confirm: undefined });
+      return true;
+    }
+
+    /** Draws the pages and attaches them. Gives back why one could not be drawn. */
+    async function attachPages(from: PdfPages, name: string, pages: readonly number[], origin: ProviderChoice): Promise<string | undefined> {
+      for (const page of pages) {
+        try {
+          const { bytes, type } = await from.picture(page, PDF_LIMITS.pagePixels);
+          const base64 = bytesToBase64(bytes);
+          const label = from.count > 1 ? `${name}, page ${page}` : name;
+          if (!keepImage({ id: newId(), name: label, mediaType: type, bytes: bytes.length, base64, previewUrl: `data:${type};base64,${base64}`, origin })) return undefined;
+        } catch {
+          return `Page ${page} of ${name} could not be drawn.`;
+        }
+      }
+      return undefined;
+    }
+
+    /** A PDF whose pages all fit is attached at once. From a longer one the person chooses. False stops the files after it. */
+    async function addPdf(file: ImageSourceLike): Promise<boolean> {
+      const refuse = (why: string): boolean => {
+        set({ attachmentNotice: why });
+        return true;
+      };
+      if (file.size > PDF_LIMITS.maxBytes) return refuse(`${file.name} is ${formatMegabytes(file.size)}. A PDF must be ${formatMegabytes(PDF_LIMITS.maxBytes)} or smaller.`);
+      const room = get().imageRoom();
+      if (room <= 0) {
+        set({ attachmentNotice: roomFor({ count: IMAGE_LIMITS.maxPerMessage, conversationBytes: 0 }, 0) });
+        return false;
+      }
+      const origin = get().provider;
+      let opened: PdfPages;
+      try {
+        opened = await openPdf(new Uint8Array(await file.arrayBuffer()));
+      } catch (e) {
+        return refuse(`${file.name} ${e instanceof Error && /^(is|cannot) /.test(e.message) ? e.message : 'could not be opened'}.`);
+      }
+      if (opened.count <= room) {
+        const failed = await attachPages(opened, file.name, Array.from({ length: opened.count }, (_, i) => i + 1), origin);
+        opened.close();
+        return failed ? refuse(failed) : true;
+      }
+      get().closePdf();
+      pdfPages = opened;
+      set({ pdf: { id: newId(), name: file.name, pages: opened.count, busy: false }, attachmentNotice: undefined });
+      return true;
+    }
+
     const addNotice = (m: ChatMessage, note: string): ChatMessage => {
       if (m.notices.includes(note) || m.notices.length >= NOTICE_LIMIT) return m;
       return { ...m, notices: [...m.notices, note] };
     };
+
+    /** Says what became of the open model, in place of what was said before. It always fits: it matters more than other notices. */
+    const settle = (id: string, outcome: string): void =>
+      updateMessage(id, (m) => ({ ...m, outcome, notices: [...m.notices.filter((n) => n !== m.outcome), outcome] }));
 
     /** Puts the assistant's last good program in the open model, or asks first when that would overwrite newer work. */
     async function deliver(assistantId: string, bench: CadWorkbench, revision: number, request: string, asked: string): Promise<void> {
@@ -180,13 +259,13 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       const source = bench.lastGood;
       if (!cad || source === null) {
         const part = cad ? bench.partial : null;
-        if (bench.draft) updateMessage(assistantId, (m) => addNotice(m, 'The model was not changed: no version built without errors.'));
+        if (bench.draft) settle(assistantId, 'The model was not changed: no version built without errors.');
         // Most of the part may be right. The person decides: the steps that failed are in the list, marked, and can be mended by hand.
         if (part) {
           const one = part.failed.length === 1;
-          set({ pendingCadAction: { source: part.source, label: `Assistant: ${request.replace(/\s+/g, ' ').slice(0, 60) || 'design'} (unfinished)`, unfinished: true, summary: `${one ? 'One step does' : `${part.failed.length} steps do`} not work yet: ${part.failed.slice(0, 5).join(', ')}${part.failed.length > 5 ? ', ...' : ''}. You can take the part as it is and correct ${one ? 'that step' : 'those steps'} yourself.` } });
+          set({ pendingCadAction: { messageId: assistantId, source: part.source, label: `Assistant: ${request.replace(/\s+/g, ' ').slice(0, 60) || 'design'} (unfinished)`, unfinished: true, summary: `${one ? 'One step does' : `${part.failed.length} steps do`} not work yet: ${part.failed.slice(0, 5).join(', ')}${part.failed.length > 5 ? ', ...' : ''}. You can take the part as it is and correct ${one ? 'that step' : 'those steps'} yourself.` } });
         }
-        if (!bench.draft && bench.refused) updateMessage(assistantId, (m) => addNotice(m, 'The model was not changed: the assistant did not find the place to change.'));
+        if (!bench.draft && bench.refused) settle(assistantId, 'The model was not changed: the assistant did not find the place to change.');
         return;
       }
       const label = `Assistant: ${request.replace(/\s+/g, ' ').slice(0, 60) || 'design'}`;
@@ -194,10 +273,14 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       const old = cad.open().program;
       const result = reason ? null : await cad.apply(source, label);
       if (result?.ok) {
-        const partial = bench.draft?.source !== source ? ' The last try had errors, so the version before it was used.' : '';
+        const partial = bench.draft?.source !== source ? ' The last try had errors, so the version before it was used.' : bench.incomplete ? ' The last change could not be made in full, so look whether something is missing.' : '';
         const sizes = chosenSizes(source, old, asked);
-        updateMessage(assistantId, (m) => ({ ...addNotice(m, `The model was updated. Undo takes it back.${partial}`), ...(sizes.length > 0 ? { sizes } : {}) }));
-      } else set({ pendingCadAction: { source, label, summary: reason ?? result?.message ?? '' } });
+        settle(assistantId, `The model was updated. Undo takes it back.${partial}`);
+        if (sizes.length > 0) updateMessage(assistantId, (m) => ({ ...m, sizes }));
+      } else {
+        settle(assistantId, 'The model was not changed yet: the new version waits for your answer.');
+        set({ pendingCadAction: { messageId: assistantId, source, label, summary: reason ?? result?.message ?? '' } });
+      }
     }
 
     function apply(assistantId: string, frame: TurnFrame): void {
@@ -316,7 +399,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
             const reply = await send(history.messages, 0);
             if (reply.calls.size > 0) updateMessage(assistantId, (m) => addNotice(m, 'This model asked for a tool it does not have. Nothing was run.'));
           } else {
-            const { end } = await runDesignLoop({
+            const { end, answer } = await runDesignLoop({
               messages: history.messages,
               send,
               open: () => (bench = cad.open()),
@@ -334,6 +417,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
                 updateMessage(assistantId, (m) => ({ ...m, steps: m.steps?.map((s): CadStep => (s.id === callId ? { ...s, ...done } : s)) }));
               },
             });
+            if (end === 'answered' && !bench?.draft && !bench?.refused && claimsChange(answer)) settle(assistantId, 'The model was not changed: the assistant made no change.');
             if (end === 'stopped' || end === 'rounds') updateMessage(assistantId, (m) => addNotice(m, `The assistant stopped: ${bench?.stopped ?? 'it reached the limit of steps for one message'}.`));
           }
         } finally {
@@ -341,6 +425,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
           updateMessage(assistantId, (m) => (running(m) ? { ...m, steps: m.steps?.map((s): CadStep => (s.state === 'running' ? { ...s, state: 'problem', detail: 'Not finished' } : s)) } : m));
           // Work that built is delivered even when the connection fails later. A stop by the user keeps the model as it was.
           if (bench && isActive(requestId) && !controller.signal.aborted) await deliver(assistantId, bench, revision, textOfLast(history.messages), asked);
+          else if (bench?.draft) settle(assistantId, 'The model was not changed: the assistant was stopped.');
         }
         const last = ends.at(-1);
         const end = last && controller.signal.aborted ? { ...last, status: 'cancelled' as const } : last;
@@ -525,6 +610,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       draftOrigin: undefined,
       confirm: undefined,
       pendingImages: [],
+      pdf: undefined,
       attachmentNotice: undefined,
       notice: undefined,
       turn: undefined,
@@ -613,22 +699,43 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
             set({ attachmentNotice: 'The selected model cannot read images. Choose a model that can, or send text only.' });
             return;
           }
+          if (isPdf(file)) {
+            if (!(await addPdf(file))) return;
+            continue;
+          }
           // The file's own limits are checked first, inside readImageFile, before any bytes are kept.
           const result = await readImageFile(file, newId());
           if (!result.ok) {
             set({ attachmentNotice: result.reason });
             continue;
           }
-          // Re-read the state after the read: another file may have been added while this one was loading.
-          const now = get();
-          const conversationBytes = [...now.messages.flatMap((m) => m.images), ...now.pendingImages].reduce((n, img) => n + img.bytes, 0);
-          const room = roomFor({ count: now.pendingImages.length, conversationBytes }, result.image.bytes);
-          if (room) {
-            set({ attachmentNotice: room });
-            return;
-          }
-          set({ pendingImages: [...now.pendingImages, { ...result.image, origin: attachedUnder }], attachmentNotice: undefined, confirm: undefined });
+          if (!keepImage({ ...result.image, origin: attachedUnder })) return;
         }
+      },
+
+      imageRoom: () => IMAGE_LIMITS.maxPerMessage - get().pendingImages.length,
+
+      async pdfPreview(page) {
+        if (!pdfPages) throw new Error('no PDF is open');
+        const { bytes, type } = await pdfPages.picture(page, PDF_LIMITS.previewPixels);
+        return `data:${type};base64,${bytesToBase64(bytes)}`;
+      },
+
+      async attachPdfPages(pages) {
+        const { pdf, provider } = get();
+        const from = pdfPages;
+        if (!pdf || !from || pdf.busy) return;
+        set({ pdf: { ...pdf, busy: true } });
+        const failed = await attachPages(from, pdf.name, pages, provider);
+        // Another PDF may have been opened, or this one closed, while the pages were drawn.
+        if (get().pdf?.id === pdf.id) get().closePdf();
+        if (failed) set({ attachmentNotice: failed });
+      },
+
+      closePdf() {
+        pdfPages?.close();
+        pdfPages = undefined;
+        set({ pdf: undefined });
       },
 
       removeImage(id) {
@@ -651,7 +758,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
         if (!failed) return;
         if (!(await admit(true, 0))) return;
         set((cur) => ({
-          messages: cur.messages.map((m) => (m.id === failed.id ? { ...m, text: '', status: 'streaming', error: undefined, notices: [] } : m)),
+          messages: cur.messages.map((m) => (m.id === failed.id ? { ...m, text: '', status: 'streaming', error: undefined, notices: [], outcome: undefined } : m)),
           notice: undefined,
         }));
         await runTurn(failed.id);
@@ -675,6 +782,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
           active = undefined;
         }
         pollGeneration++;
+        get().closePdf();
         set({ messages: [], pendingImages: [], attachmentNotice: undefined, notice: undefined, turn: undefined, announcement: '', pendingCadAction: undefined });
       },
 
@@ -732,10 +840,13 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
         if (!pending || pending.applying || !deps.cad) return;
         set({ pendingCadAction: { ...pending, applying: true } });
         const result = await deps.cad.apply(pending.source, pending.label);
+        if (result.ok) settle(pending.messageId, `The model was updated${pending.unfinished ? ', with the steps that do not work yet' : ''}. Undo takes it back.`);
         set({ pendingCadAction: result.ok ? undefined : { ...pending, summary: result.message } });
       },
 
       rejectCadAction() {
+        const pending = get().pendingCadAction;
+        if (pending) settle(pending.messageId, 'The model was not changed: you kept it as it was.');
         set({ pendingCadAction: undefined });
       },
     };

@@ -37,10 +37,10 @@ export function toolsThatFit(items: readonly FitItem[], widths: ReadonlyMap<stri
 
 /**
  * The tools that stay on the bar, in toolbar order. When not all fit, the tools in `rare` go into More first, in that order, so what is
- * used every day stays in reach. Only when that is not enough do tools leave from the end.
+ * used every day stays in reach. Only when that is not enough do tools leave from the end. `always`: More is on the bar in any case.
  */
-export function shownTools<T extends FitItem>(items: readonly T[], widths: ReadonlyMap<string, number>, available: number, rare: readonly string[], groupGap = GROUP_GAP): T[] {
-  if (toolsThatFit(items, widths, available, groupGap) === items.length) return [...items];
+export function shownTools<T extends FitItem>(items: readonly T[], widths: ReadonlyMap<string, number>, available: number, rare: readonly string[], groupGap = GROUP_GAP, always = false): T[] {
+  if (toolsThatFit(items, widths, available - (always ? MORE_WIDTH : 0), groupGap) === items.length) return [...items];
   let left = [...items];
   for (const id of rare) {
     left = left.filter((t) => t.id !== id);

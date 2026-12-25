@@ -21,15 +21,21 @@ it('a screw, its washer and its nut are one step, after the parts they hold', as
   const input = await inputOf(example('bolted-clamp'));
   expect(guideSteps(input.fit, input.hints).map((s) => s.fits.length)).toEqual([1, 3]);
   const html = await assemblyGuide(input);
-  expect(html.match(/<h2>[^<]*/g)).toEqual(['<h2>Step 1 of 2', '<h2>Step 2 of 2']);
+  expect(html.match(/<h2>[^<]*/g)).toEqual(['<h2>To buy', '<h2>To make', '<h2>Tools', '<h2>All parts', '<h2>Step 1 of 2', '<h2>Step 2 of 2']);
   expect(html).toContain('Put the <strong>Upper</strong> on the Lower, from above.');
   expect(html).toContain('2 × M5 x 45 socket head screw, ISO 4762');
-  // One picture of everything and one for each step; five kinds of part in the first, each with its number.
+  // What to get, each with its picture, and what to hold in the hand for it.
+  const list = (get: string): string => html.split(`data-list="${get}"`)[1]!.split('</section>')[0]!;
+  expect([...list('buy').matchAll(/<strong>(\d+) ×<\/strong> ([^<]+)/g)].map((m) => `${m[1]} ${m[2]}`)).toEqual(['2 M5 x 45 socket head screw, ISO 4762', '2 M5 washer, ISO 7089', '2 M5 nut, ISO 4032']);
+  expect(list('buy').match(/<svg /g)).toHaveLength(3);
+  expect(list('make').match(/<svg /g)).toHaveLength(2);
+  expect([...list('tools').matchAll(/<li>([^<]+)/g)].map((m) => m[1])).toEqual(['4 mm hex key', '8 mm spanner']);
+  // The finished thing, the parts one by one, all of them apart, and one picture for each step; five kinds of part, each with its number.
   const pictures = html.match(/<svg[\s\S]*?<\/svg>/g)!;
-  expect(pictures).toHaveLength(3);
-  expect(pictures.map((p) => p.match(/<text /g)!.length)).toEqual([5, 1, 3]);
+  expect(pictures).toHaveLength(9);
+  expect(pictures.map((p) => p.match(/<text /g)?.length ?? 0)).toEqual([0, 0, 0, 0, 0, 0, 5, 1, 3]);
   // Two screws, two washers and two nuts: six ways in.
-  expect(pictures[2]!.match(/class="way"/g)).toHaveLength(6);
+  expect(pictures[8]!.match(/class="way"/g)).toHaveLength(6);
   // The letters of a picture can spell anything.
   expect(/<script|NaN|undefined/.exec(html.replace(/base64,[^"]*/g, ''))?.[0]).toBeUndefined();
 });

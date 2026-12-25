@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from 'zustand';
 import { withExploded, withoutExploded } from '@cad/document';
-import { partHints, partsList, type PartLine } from '@cad/engine/parts';
+import { partHints, partsList, type PartLine, weigh, weightText, withWeights } from '@cad/engine/parts';
 import { Icon } from '../ui/Icon';
 import { PageDialog, type MadePage } from '../ui/PageDialog';
 import { modelling } from '../modelling/runtime';
@@ -12,6 +12,8 @@ import type { DisplayMesh } from '../viewport/display-mesh';
 import type { SceneViewport } from '../viewport/scene-viewport';
 import { forgetByHand, forgetSteps, motionStore, playedValue, playTo, posesNow, resetMotion, setApart, setDrive, setMechanism, settingText, togglePlay } from './motion-store';
 import { gripPart } from './drag-part';
+import { paintOf } from '@cad/engine/looks';
+import { volumeOf } from '../viewport/display-mesh';
 import { runExploded } from './run-exploded';
 import { drawnBody, runGuide } from './run-guide';
 import './motion.css';
@@ -25,10 +27,12 @@ async function keepPlaces(source: string): Promise<void> {
 const nameOf = (id: string): string => id.replaceAll('_', ' ');
 
 export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: SceneViewport | null; shown: boolean; bodies: Readonly<Record<string, DisplayMesh>>; hidden: readonly string[] }) {
-  const { mechanism, values, playing, apart, steps, byHand } = useStore(motionStore);
+  const { mechanism, values, playing, apart, steps, byHand, guideAsked } = useStore(motionStore);
   const built = useStore(modelling.store, (s) => s.mechanism);
   const doc = useStore(modelling.store, (s) => s.document);
   const paramValues = useStore(modelling.store, (s) => s.paramValues);
+  const sketches = useStore(modelling.store, (s) => s.sketches);
+  const looks = useStore(modelling.store, (s) => s.looks);
   const [listed, setListed] = useState(false);
   const [guide, setGuide] = useState<MadePage | null>(null);
   const [asked, setAsked] = useState(false);
@@ -54,8 +58,8 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
   // Worked out only when someone wants to see it.
   useEffect(() => {
     if (!asked || !several) return;
-    return runExploded(meshes, partHints(doc, mechanism, paramValues), (found) => motionStore.setState({ steps: found }), () => setFailed(true));
-  }, [asked, several, meshes, doc, mechanism, paramValues]);
+    return runExploded(meshes, partHints(doc, mechanism, paramValues, sketches), (found) => motionStore.setState({ steps: found }), () => setFailed(true));
+  }, [asked, several, meshes, doc, mechanism, paramValues, sketches]);
 
   useEffect(() => {
     if (!viewport) return;
@@ -87,20 +91,32 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
     const on = new Set(meshes.map((m) => m.bodyId));
     return partsList(doc, doc.bodies.filter((b) => on.has(b.id)), paramValues);
   };
-  const parts = listed && several ? allParts() : [];
+  // The weights are shown once a part to make has a material.
+  const weights = listed && several && [...looks.keys()].length > 0 ? weigh(doc, looks, meshes.map((m) => ({ id: m.bodyId, volume: volumeOf(m) }))) : new Map<string, { grams: number; material: string }>();
+  const parts = listed && several ? withWeights(allParts(), weights) : [];
+  const unknown = parts.filter((p) => p.grams === undefined).reduce((n, p) => n + p.count, 0);
   const openGuide = (): void => {
     const input = {
       title: doc.name,
       bodies: new Map(meshes.map((m) => [m.bodyId, drawnBody(m)])),
       names: new Map(doc.bodies.map((b) => [b.id, b.name])),
-      hints: partHints(doc, mechanism, paramValues),
+      hints: partHints(doc, mechanism, paramValues, sketches),
       parts: allParts(),
       drives: mechanism.drives,
       byHand,
+      painted: paintOf(looks),
       colours: new Map(Object.keys(bodies).map((id, i) => [id, i])),
     };
     setGuide({ heading: 'Assembly guide', wait: 'Drawing the steps…', title: doc.name, id: 'assembly-guide', make: (done, failed) => runGuide(input, done, failed) });
   };
+
+  useEffect(() => {
+    if (!guideAsked) return;
+    motionStore.setState({ guideAsked: false });
+    if (several) openGuide();
+    // Only the question opens it, not a change of the model.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guideAsked]);
 
   if (!shown || (mechanism.drives.length === 0 && !several)) return null;
   const moved = apart !== 0 || Object.values(values).some((v) => v !== 0);
@@ -114,11 +130,17 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
                 <tr key={`${p.get} ${p.id}`}>
                   <td className="motion-count">{p.count} ×</td>
                   <td>{p.name}</td>
+                  {weights.size > 0 ? <td className="muted motion-weight">{p.grams === undefined ? '' : weightText(p.grams)}</td> : null}
                   <td className="muted">{p.get === 'buy' ? 'Buy' : 'Make'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {weights.size > 0 ? (
+            <p className="muted" data-testid="parts-weight">
+              Together {weightText([...weights.values()].reduce((n, w) => n + w.grams, 0))}, with printed parts as if solid{unknown > 0 ? `. ${unknown} ${unknown === 1 ? 'part is' : 'parts are'} not counted` : ''}.
+            </p>
+          ) : null}
         </section>
       ) : null}
       <div className="motion-drives">

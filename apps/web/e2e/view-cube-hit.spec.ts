@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p302';
+const SHOTS = 'test-results/shots/p302';
 
 // The view cube's 26 regions must each be the topmost element at their own centre, at any viewport height. The
 // test asks the browser (elementFromPoint), so it checks what a pointer really reaches, not the geometry.

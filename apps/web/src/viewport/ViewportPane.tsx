@@ -12,6 +12,7 @@ import { SketchBox } from '../sketch-mode/SketchBox';
 import { MotionBar } from '../motion/MotionBar';
 import { PictureOverlay } from './PictureOverlay';
 import { DrawingDialog } from '../drawing/DrawingDialog';
+import { SavePartPanel } from '../library/SavePartPanel';
 import { PrintCheckPanel } from '../print-check/PrintCheckPanel';
 import { MeasureHint } from '../measure/MeasureHint';
 import { describeSelection, type FilterKind } from '../model/selection';
@@ -19,6 +20,7 @@ import { useWorkspace, workspaceStore, type SectionSettings } from '../state/wor
 import { Icon, type IconName } from '../ui/Icon';
 import { ToolButton } from '../ui/ToolButton';
 import { ViewCube } from './ViewCube';
+import { GearsDialog } from '../features/dialogs/GearsDialog';
 import { JointDialog } from '../features/dialogs/JointDialog';
 import { FeatureDialog } from '../features/dialogs/FeatureDialog';
 import { bodyCatalog } from './body-catalog';
@@ -69,7 +71,7 @@ function installDebugHook(viewport: SceneViewport): () => void {
       Object.fromEntries(
         Object.entries(bodyCatalog.getState().bodies).map(([id, m]) => [
           id,
-          { bounds: boundsOf(m), volume: volumeOf(m), faceKeys: m.faces.map((f) => f.key ?? null) },
+          { bounds: boundsOf(m), volume: volumeOf(m), color: modelling.getState().looks.get(id)?.color ?? null, faceKeys: m.faces.map((f) => f.key ?? null) },
         ]),
       ),
   };
@@ -120,6 +122,8 @@ export function ViewportPane() {
   // Rebuilding until the run's bodies are on screen: the view tessellates them after the run has reported.
   const rebuilding = useStore(modelling.store, (s) => partIsRebuilding(s, hasBodies));
   const partMode = useWorkspace((s) => s.mode.kind === 'part');
+  const looks = useStore(modelling.store, (s) => s.looks);
+  useEffect(() => viewport?.setPartColours(new Map([...looks].flatMap(([id, l]) => (l.color ? [[id, l.color] as const] : [])))), [viewport, looks]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -229,6 +233,7 @@ export function ViewportPane() {
       <div ref={hostRef} className="viewport-host" />
       <SketchBox />
       <PrintCheckPanel />
+      <SavePartPanel />
       <DrawingDialog bodies={bodyNames} hidden={hiddenBodies} />
       <MeasureHint />
 
@@ -286,7 +291,7 @@ export function ViewportPane() {
       ) : null}
       {jointDialog ? (
         <div className="dialog-box" data-testid="dialog-box">
-          <JointDialog key={jointDialog.id ?? ''} state={jointDialog} />
+          {jointDialog.gears ? <GearsDialog /> : <JointDialog key={jointDialog.id ?? ''} state={jointDialog} />}
         </div>
       ) : null}
       {planeDialog ? (

@@ -41,7 +41,7 @@ export function noWayIn(compiled: Compiled, result: RegenResult, fit: readonly F
     const list = met.map((x) => `${x.way}: ${x.step === undefined || x.step === x.body ? x.body : `${x.step} of ${x.body}`}`).join(', ');
     return [{
       severity: 'warning', code: 'NO_WAY_IN', span: compiled.steps.get(s.body)?.span ?? { start: 0, end: 0 },
-      message: `'${s.body}' cannot be put in its place: something blocks it each way (${list})`,
+      message: `'${s.body}' cannot be put in its place: something blocks it each way (${list}), and also square to its own faces and in two moves`,
       hint: `${last ? `'${last.step}' is one piece with '${last.body}'. Leave its join: out, so that it is a part of its own that goes on after '${s.body}', and give it a pin or a hole to hold it.` : 'Give it a way in, or split a part.'} It may stay so only when it snaps in, or when the person asked for a part that is printed in place.`,
     }];
   });

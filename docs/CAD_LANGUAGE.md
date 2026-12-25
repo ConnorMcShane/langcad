@@ -1,14 +1,13 @@
 # The CAD language
 
-You design solid parts by writing a program, built from top to bottom. The build gives errors with their line, then sizes, hole positions and pictures.
+You design solid parts by writing a program, built from top to bottom.
 
 ## Rules
 
 - One step per line: `name = step(value, setting: value)`. Later steps use the name, and a name is used once. Lines inside brackets may wrap.
-- Give steps and shapes names that say what they are: `mounting_holes`, not `s4`.
+- Name things for what they are: `mounting_holes`, not `s4`.
 - Lengths are millimetres, angles are degrees. `12`, `12 mm` and `width / 2 - 3 mm` are all lengths. Do not add a bare number to a length: `width - 3 mm`, not `width - 3`.
 - Put every size that matters in a `param` at the top, and write other sizes from them.
-- `#` starts a comment.
 - No loops or functions: use ring, grid and the pattern steps.
 
 ## Planes and directions
@@ -16,11 +15,11 @@ You design solid parts by writing a program, built from top to bottom. The build
 - `XY` is the ground: x right, y back, normal +Z (up). `XZ` is the front: x right, y up, normal -Y (towards you). `YZ` is the side: x runs along +Y, y up, normal +X.
 - Draw an outline on the plane where you see its full shape; the `distance` of the extrude is then the thickness. Flat on the ground: XY. A plate that is thin from front to back: XZ. A plate that is thin from left to right: YZ.
 - `extrude` goes along the normal of the sketch plane. `flip: true` turns it round. Away from the middle, make a plane first: `right_side = plane(YZ, offset: gap / 2)`, then `sketch(on: right_side)`.
-- `on: plate.top` puts a sketch on a face. Its origin is the model's origin dropped onto that face, not the middle of the face. On a front, back, left or right wall, seen from outside the part, x runs to the right and y is the height above the ground: a rect of height h that stands on the ground has its center at y = h / 2. A cut from a sketch on a face goes into the body without flip.
-- A sketch on a top face sees the part from above: a wall that stands there is a thin rect, as long as the wall and as deep as it is thick, and `distance` is how far it rises above that face. A height from the ground includes what is below it.
+- `on: plate.top` puts a sketch on a face. Its origin is the model's origin dropped onto that face, not the middle of the face. On a front, back, left or right wall, seen from outside the part, x runs to the right and y is the height above the ground. A cut from a sketch on a face goes into the body without flip.
+- On a top face you see the part from above: a wall there is a thin rect, and `distance` is its height above that face. A height from the ground includes what is below it.
 - `step.top` is the end of an extrude further along its normal, `step.bottom` is the end at the sketch. `step.side(curve)` is the face made by that curve of the sketch. `top` looks up only when the sketch was on XY.
 - `front`, `back`, `left`, `right`, `up` and `down` name a flat face of an extrude by the way it looks, as you see the part from the front: `wall.front`, `base.up`.
-- The two broad faces of an upright plate from XZ or YZ are `wall.top` and `wall.bottom`, and every `wall.side(...)` is a narrow edge of it. A hole through it starts on a broad face: `sketch(on: wall.front)` for a plate from XZ.
+- An upright plate from XZ has its broad faces at `wall.front` and `wall.back`: a hole through it starts there.
 - For a printed part, Z is up and the lowest face belongs at z = 0.
 
 ## Sketches
@@ -36,7 +35,7 @@ profile = sketch(on: XZ) {
 ```
 
 Inside a path, `arc(to: (x, y), center: (cx, cy))` goes round to a point; the center is equally far from both its ends. It turns anticlockwise unless you write `turn: cw`. The curves of a path are NAME_1, NAME_2 ... in order; the closing side is the last.
-A row or grid of copies is centred on its `center`: `grid(slot(size: (20, 3)), center: (0, 0), count: (1, 5), spacing: (0, 7))` is five slots side by side along y. `linear_pattern` goes one way from the shape that was drawn, so for a centred row draw the first one at `-(count - 1) / 2 * spacing`.
+A row or grid of copies is centred on its `center`: `grid(slot(size: (20, 3)), center: (0, 0), count: (1, 5), spacing: (0, 7))` is five slots side by side along y. `linear_pattern` goes one way from the shape that was drawn.
 Only when a place follows from constraints and not from a formula, write `p = point(guess: (10, 5))` and add constraints until nothing can move.
 
 ## Bodies
@@ -46,6 +45,10 @@ The first extrude makes a body with the step's name. Add to it with `join: body`
 A part with the same outline all along its length (a channel, a rail, a hook) is one `path` on XZ or YZ, extruded by that length. On YZ the extrude runs along X, on XZ it runs towards you, so the body lies at y from minus the length to 0.
 
 A round part (a wheel, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with `axis = line((0, 0), (0, 10), construction: true)` beside the outline, then `wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)`. Grooves, rims and hubs are corners of that outline, not cuts made afterwards.
+
+## Shape
+
+Most parts are 3D printed, so curves cost nothing: do not build from flat plates, as if cut from a sheet. A round housing or foot is a `revolve`, an arm a `hull` with a `waist`, thick enough to hide its motor, and `loft` blends one outline into another. Round the outer edges, `fillet(edges(arm), radius: 4 mm)` before its holes, and bevel the edge on the print bed by 0.8 mm. But add nothing to a part whose drawing or exact sizes are given.
 
 ## Several parts, and parts that move
 
@@ -64,24 +67,24 @@ drive = gears(pinion, wheel)  # two sketches with a gear; or gear and rack, two 
 knob_fit = attach(knob, to: shaft)
 ```
 
-A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: the pin, the bore and the rail are steps of their own. Do not turn the parts for printing. The build moves every joint and says which parts run into each other: fix those.
+A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: the pin, the bore and the rail are steps of their own. Do not turn the parts for printing. The build moves every joint and names parts that collide: fix those.
 
-## Screws, nuts, bearings and motors
+## Parts that are bought
 
-`at` is a place on the face the part sits on, `facing` the way it stands out of it. The shaft of a screw goes the other way.
+`at` is a place on the face the part sits on, `facing` the way it stands out of it. The shaft of a screw goes the other way. Or `at` names a hole or shape of a sketch, also on a slope: it faces out of that.
 
 ```
 bolts = screw("M5", length: 20 mm, at: [(-15, 0, 12), (15, 0, 12)])
 bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)
-wheel_bearing = bearing("608", at: (0, 0, 3))
+lid_inserts = insert("M3", at: (0, 0, 15))
 drive = motor("NEMA17", at: (0, 0, 0))  # at: where its shaft comes out
 ```
 
-They make no holes: cut the hole, and a `polygon` pocket for a nut, `sliding` wider. A screw is as long as all it passes through, plus its nut. The references of `screw` and `motor` have sizes.
+They make no holes: cut the hole, and a `polygon` pocket for a nut, `sliding` wider. A screw is as long as what it passes through, plus its nut. To screw into printed plastic, use a brass `insert`. Sizes are in the references, other parts in `find_part`. Show each wire with `cable`, from socket to socket.
 
 ## Holes
 
-A hole is drilled at a `point` of a sketch that lies on the face the drill enters. Holes in two faces need two sketches.
+A hole is drilled at a `point` of a sketch on the face the drill enters. Holes in two faces need two sketches.
 
 ```
 model("Cable channel")
@@ -107,21 +110,21 @@ corner = fillet(edge(channel.side(outline_5), channel.side(outline_6)), radius: 
 edges(plate, parallel: Z)  # upright edges of the whole body
 edges(plate.top)  # all edges of one face
 edges(boss)  # edges of what the step boss made
-edges(plate, parallel: X, near: (0, width / 2, t))  # the one edge nearest to a place
+edges(plate, parallel: X, near: (0, width / 2, t))  # the edge nearest to a place
 edge(plate.top, plate.side(outline_right))  # one edge: where two faces meet
 faces(plate, normal: +Z, furthest: +Z)  # the highest flat face
-rim = edge(post.top, post.side(outline))  # a name for an edge or a face, to use later: fillet(rim, radius: 1 mm)
+rim = edge(post.top, post.side(outline))  # to use later: fillet(rim, radius: 1 mm)
 ```
 
 ## How to work
 
 1. List what was asked: every size, hole and relation. Decide the origin, and for each piece the plane that shows its outline.
-   Then think of the part in use. When it holds or carries something, go through all six directions that thing could move in, the open front too, and give each one a stop: a lip, a hook, a strap, a screw. Say how it goes in and out, what tightens each clamp, and what holds each adjustment. Make the usual sizes of what it fits on params.
-2. Under the params, write what was asked as `expect` lines: `expect(size: (80, 50, 60))` for the whole part, and `expect(hole: 5.5 mm, at: (25, 0, 45))` for each hole whose place was given. Take them from the request, not from your program.
-3. Write the main body, then joins, then cuts and holes, then patterns, then fillets and chamfers.
-4. Build. Fix the first error first: later errors often follow from it.
-5. When it builds, check the report and the picture against your list: overall size, volume, one solid, and each hole's diameter and place.
-6. Change what is wrong and build again. Stop when every item on your list is confirmed. If you would have to tell the user of a weakness, such as a thing that can fall out, the design is not finished: fix it first.
+   Think of the part in use. What it holds could move in six directions: give each one a stop, such as a lip, a hook or a screw. Say how it goes in and out, what tightens each clamp and holds each adjustment. Make the usual sizes of what it fits on params.
+2. Under the params, write what was asked as `expect` lines: `expect(size: (80, 50, 60))` for the whole part, and `expect(hole: 5.5 mm, at: (25, 0, 45))` for each hole whose place was given. Take them from the request.
+3. Write the main body, then joins, cuts and holes, patterns, fillets and chamfers.
+4. Build, and fix the first error first.
+5. Check the report and the picture against your list: size, solids, each hole.
+6. Stop when every item is confirmed. Fix a weakness that you would have to mention.
 
 ## Example
 
@@ -183,6 +186,11 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - width: length, required. how wide; the round end has half of it as its radius
   - construction: true. a helper curve: it never bounds a profile
   - Example: `ear = arch(foot: (0, 10), center: (0, 55), width: 40 mm)`
+**hull** The outline round two or more circles, as a band pulled tight about them: an arm, a link or a lever that is wide at one joint and narrow at the other. Sides: NAME_1, NAME_2 ..., anticlockwise: lines and arcs in turn, with waist only arcs.
+  - circles ... (no name needed) circle(center: (x, y), diameter: d), ..., required. two or more
+  - waist: length. with two circles: the sides curve in, to this width at the narrowest place
+  - construction: true. a helper curve: it never bounds a profile
+  - Example: `arm = hull(circle(center: (0, 0), diameter: 60 mm), circle(center: (130, 0), diameter: 40 mm), waist: 30 mm)`
 **slot** A slot with round ends, along x when it is wider than high, otherwise along y.
   - center: (x, y), required. its middle
   - size: (w, h), required. overall width and height, round ends included
@@ -263,7 +271,8 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - value (no name needed) "text", required. what it says
   - at: (x, y) | point, required. where the baseline starts
   - height: length, required. capital letter height
-  - font: "name". font name
+  - align: center | right. puts the middle or the end of the text there: center for a name under a knob
+  - font: "name". only "Helvetiker" for now
   - rotation: angle. turns it
 **ring** Copies of a shape evenly around a circle. Items: NAME_1, NAME_2 ...
   - shape (no name needed) circle(diameter: d) | point() | rect(size: ...), required. the shape, without its center
@@ -381,7 +390,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - cut: body. remove the shape from this body
   - join: body. add the shape to this body
   - intersect: body. keep only what the shape and this body share
-**loft** Blends through two or more profiles, each on its own plane, with no holes in them.
+**loft** Blends through two or more profiles, each on its own plane, with no holes in them. One profile and an end give a cone or a pyramid.
   - profiles ... (no name needed) profile, required. in order
   - end: sketch.point. close to a tip
   - ruled: true. straight sides
@@ -566,6 +575,8 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - key (no name needed) "name", required. the name
   - of: step. the step that made it
   - many: true. every piece of it
+**middle** The middle between points of a sketch, for at: of a part that is bought.
+  - points ... (no name needed) sketch.point, ..., required. two points or more
 **vertex** A corner by its full name.
   - key (no name needed) "name", required. the name
   - of: step. the step that made it
@@ -574,41 +585,67 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
 
 **screw** A screw with its real head. It makes no hole: cut that first. In mm: M2: hole 2.4, head 3.8 x 2, countersunk 4.7, nut 4 x 1.6; M2.5: hole 2.9, head 4.5 x 2.5, countersunk 5.88, nut 5 x 2; M3: hole 3.4, head 5.5 x 3, countersunk 6.72, nut 5.5 x 2.4; M4: hole 4.5, head 7 x 4, countersunk 8.96, nut 7 x 3.2; M5: hole 5.5, head 8.5 x 5, countersunk 11.2, nut 8 x 4.7; M6: hole 6.6, head 10 x 6, countersunk 13.44, nut 10 x 5.2; M8: hole 9, head 13 x 8, countersunk 17.92, nut 13 x 6.8; M10: hole 11, head 16 x 10, countersunk 22.4, nut 16 x 8.4; M12: hole 13.5, head 18 x 12, countersunk 26.88, nut 18 x 10.8.
   - size (no name needed) "M5", required. M2, M2.5, M3, M4, M5, M6, M8, M10 or M12
-  - length: length, required. without the head; a countersunk screw is measured with it
+  - length: length, required. without the head; a countersunk screw is measured with it. Shops have 4, 5, 6, 8, 10, 12, 16, 20, 25, 30, 35, 40, 45, 50 mm
   - head: socket | hex | countersunk. default socket
-  - at: (x, y, z) or a list, required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
+  - at: (x, y, z) | sketch.a, required. the middle of the face it sits on, for each one, or a list; or a point, circle, rect or slot of a sketch, or a list of them: then it sits in the middle of that, facing out of the sketch, also on a slope. For a countersunk screw: the middle of the top of its head
   - facing: -Z. the way it stands out of that face: X, -X, Y, -Y, Z or -Z (default Z). The shaft of a screw goes the other way, into the part
+  - flip: true. with at: a sketch, it faces the other way
   - turn: angle. turns its six sides; 0 puts a corner where polygon(...) puts one
   - Example: `bolts = screw("M5", length: 20 mm, at: [(-15, 0, 8), (15, 0, 8)])`
 **nut** A hex nut.
   - size (no name needed) "M5", required. as for a screw
-  - at: (x, y, z) or a list, required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
+  - at: (x, y, z) | sketch.a, required. the middle of the face it sits on, for each one, or a list; or a point, circle, rect or slot of a sketch, or a list of them: then it sits in the middle of that, facing out of the sketch, also on a slope. For a countersunk screw: the middle of the top of its head
   - facing: -Z. the way it stands out of that face: X, -X, Y, -Y, Z or -Z (default Z). The shaft of a screw goes the other way, into the part
+  - flip: true. with at: a sketch, it faces the other way
   - turn: angle. turns its six sides; 0 puts a corner where polygon(...) puts one
   - Example: `bolt_nuts = nut("M5", at: [(-15, 0, 0), (15, 0, 0)], facing: -Z)`
 **washer** A flat washer.
   - size (no name needed) "M5", required. as for a screw
-  - at: (x, y, z) or a list, required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
+  - at: (x, y, z) | sketch.a, required. the middle of the face it sits on, for each one, or a list; or a point, circle, rect or slot of a sketch, or a list of them: then it sits in the middle of that, facing out of the sketch, also on a slope. For a countersunk screw: the middle of the top of its head
   - facing: -Z. the way it stands out of that face: X, -X, Y, -Y, Z or -Z (default Z). The shaft of a screw goes the other way, into the part
+  - flip: true. with at: a sketch, it faces the other way
 **bearing** A ball bearing.
-  - size (no name needed) "608", required. 608 (8 x 22 x 7), 623 (3 x 10 x 4), 624 (4 x 13 x 5), 625 (5 x 16 x 5), 626 (6 x 19 x 6), 688 (8 x 16 x 5), 6000 (10 x 26 x 8), 6001 (12 x 28 x 8), 6200 (10 x 30 x 9), 6201 (12 x 32 x 10)
-  - at: (x, y, z) or a list, required. the middle of the face it sits on, for each one. For a countersunk screw: the middle of the top of its head
+  - size (no name needed) "608", required. 608 (8 x 22 x 7), 623 (3 x 10 x 4), 624 (4 x 13 x 5), 625 (5 x 16 x 5), 626 (6 x 19 x 6), 688 (8 x 16 x 5), 6000 (10 x 26 x 8), 6001 (12 x 28 x 8), 6200 (10 x 30 x 9), 6201 (12 x 32 x 10), or another from find_part
+  - at: (x, y, z) | sketch.a, required. the middle of the face it sits on, for each one, or a list; or a point, circle, rect or slot of a sketch, or a list of them: then it sits in the middle of that, facing out of the sketch, also on a slope. For a countersunk screw: the middle of the top of its head
   - facing: -Z. the way it stands out of that face: X, -X, Y, -Y, Z or -Z (default Z). The shaft of a screw goes the other way, into the part
+  - flip: true. with at: a sketch, it faces the other way
   - Example: `wheel_bearing = bearing("608", at: (0, 0, 3))`
-**motor** A motor with its shaft and its screw holes. In mm, seen from the shaft: NEMA17: 42.3 square, 4 holes M3 at (+-15.5, +-15.5) and 4.5 deep, pilot 22 x 2, shaft 5 x 24; NEMA23: 56.4 square, 4 holes of 5 through its flange at (+-23.57, +-23.57), pilot 38.1 x 1.6, shaft 6.35 x 21; 28BYJ-48: body 28 x 19 with its middle at (0, -8), 2 holes of 4.2 at (+-17.5, -8), boss 9 x 1.5, shaft 5 x 10; SG90: it sits on its tabs, its body goes through a hole of 22.8 x 12.4 with its middle at (5.5, 0) and 15.6 deep, 2 screw holes at (19.5, 0) and (-8.5, 0), shaft 4.8, its end 11.1 above. A part on its shaft gets hinge(part, on: motor).
-  - size (no name needed) "NEMA17", required. NEMA17, NEMA23, 28BYJ-48, SG90
-  - at: (x, y, z) or a list, required. where the middle of the shaft leaves the mounting face
+**insert** A brass threaded insert, melted into a printed part so that a screw holds in plastic. It lies in its hole, flush with the face. Cut the hole first, narrower than the insert on purpose, 1 mm deeper than it is long, with 1.6 mm or more of wall round it. In mm: M2: hole 3.2, 3 long, 3.6 outside; M3: hole 4, 5.7 long, 4.6 outside; M4: hole 5.7, 8.1 long, 6.3 outside; M5: hole 6.5, 9.5 long, 7.1 outside. The screw into it is a length from a shop, no longer than what it passes through plus the insert.
+  - size (no name needed) "M3", required. M2, M3, M4, M5
+  - at: (x, y, z) | sketch.a, required. the middle of the open end of its hole, or a list; or the points of the sketch the holes were drilled from
+  - facing: -Z. the way the hole opens: X, -X, Y, -Y, Z or -Z (default Z)
+  - flip: true. with at: a sketch, it faces the other way
+  - Example: `lid_inserts = insert("M3", at: [(-20, 0, 15), (20, 0, 15)])`
+**motor** A motor with its shaft and its screw holes. In mm, seen from the shaft: NEMA17: 42.3 square, 4 holes M3 at (+-15.5, +-15.5) and 4.5 deep, pilot 22 x 2, shaft 5 x 24; NEMA23: 56.4 square, 4 holes of 5 through its flange at (+-23.57, +-23.57), pilot 38.1 x 1.6, shaft 6.35 x 21; 28BYJ-48: body 28 x 19 with its middle at (0, -8), 2 holes of 4.2 at (+-17.5, -8), boss 9 x 1.5, shaft 5 x 10; SG90: it sits on its tabs, its body goes through a hole of 22.8 x 12.4 with its middle at (5.5, 0) and 15.6 deep, 2 screw holes at (19.5, 0) and (-8.5, 0), shaft 4.8, its end 11.1 above. Look others up with find_part. A part on its shaft gets hinge(part, on: motor).
+  - size (no name needed) "NEMA17", required. NEMA17, NEMA23, 28BYJ-48, SG90, or another from find_part
+  - at: (x, y, z) | sketch.a, required. where the middle of the shaft leaves the mounting face
   - facing: -Z. the way the shaft points: X, -X, Y, -Y, Z or -Z (default Z). The body goes the other way
+  - flip: true. with at: a sketch, it faces the other way
   - length: length. of the body, for NEMA17 (default 38 mm) and NEMA23 (56 mm)
   - turn: angle. turns it about its shaft
   - Example: `drive = motor("NEMA17", at: (0, 0, 0))`
+**part** A library part, bought or saved by the person: electronics, controls, power, motion, hardware. Look it up with find_part first. It makes no holes.
+  - size (no name needed) "raspberry-pi-5", required. its name in the library
+  - at: (x, y, z) | sketch.a, required. where it sits: a control or a screen on the back of its panel, anything else with the middle of its underside. In a sketch: the middle of a shape, facing out of the sketch, also on a slope
+  - facing: -Z. the way it looks: X, -X, Y, -Y, Z or -Z (default Z)
+  - flip: true. with at: a sketch, it faces the other way
+  - turn: angle. turns it about that direction
+  - sha256: "hash". for a saved part: its stored shape, from find_part
+  - Example: `volume = part("potentiometer-16mm", at: (0, 0, 27))`
+**cable** A cable or a wire that you can see, with its length in the parts list. It runs straight from place to place and bends round at each via. It makes no hole or channel, and it does not follow a joint.
+  - from: (x, y, z), required. where it starts, such as the face of a socket
+  - to: (x, y, z), required. where it ends
+  - via: [(x, y, z), ...]. the places between, in order. Start and end with one straight out of each socket
+  - diameter: length, required. over its sleeve: a single wire 1.5 mm, USB 4 mm
+  - bend: length. the radius of its bends (default 3 x diameter)
+  - Example: `power = cable(from: (0, 0, 5), to: (80, 30, 5), via: [(20, 0, 5), (60, 30, 5)], diameter: 3 mm)`
 
 ### Joints between bodies
 
 **hinge** The body turns about an axis. It is drawn in its place at 0 deg. The build turns it all the way and says what it runs into.
   - body (no name needed) body, required. the part that turns
   - on: body. the part that holds it; without it, it is held by the ground
-  - axis: X | Y | Z | round face | edge | sketch.line, required. what it turns about. Positive angles go anticlockwise when the axis points at you
+  - axis: X | Y | Z | round face | edge | sketch.line. what it turns about; leave it out on a motor. Positive angles go anticlockwise when the axis points at you
   - at: (x, y, z). a place on the axis, with axis X, Y or Z
   - from: angle. how far it goes back (default 0 deg)
   - to: angle. how far it opens (default 360 deg: all the way round)
@@ -647,6 +684,25 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - body (no name needed) body, required. the part
   - by: (x, y, z), required. how far from its assembled place
   - Example: `explode(lid, by: (0, 0, 40 mm))`
+**look** The material and the colour of a part, for the view, the files and the weight. Copies look the same. Materials: pla, petg, abs, asa, tpu, nylon, pc, acrylic, plywood, aluminium, steel, brass. Colours: white, silver, grey, black, red, orange, yellow, green, blue, purple, pink, brown.
+  - body (no name needed) body, required. the part
+  - material: petg | steel | .... what it is made of
+  - color: red | "#ea7f2e". a name, or red, green and blue as "#rrggbb"
+  - Example: `look(lid, material: petg, color: orange)`
+**drawing_size** A size added to the drawing of a part. Places are in the view, from its lower left corner. The text above or below the two points measures across, beside them it measures up, and else straight from one to the other. The build does not use it.
+  - body (no name needed) body, required. the part
+  - view: front | top | right, required. the view it is in
+  - from: (x, y), required. the first point
+  - to: (x, y), required. the second point
+  - at: (x, y), required. where the number stands
+  - Example: `drawing_size(plate, view: top, from: (10, 5), to: (50, 5), at: (30, -8))`
+**drawing_note** Words added to the drawing of a part, with a line to what they are about.
+  - body (no name needed) body, required. the part
+  - view: front | top | right, required. the view it is in
+  - to: (x, y), required. what it points at, from the lower left corner of the view
+  - at: (x, y), required. where the words stand
+  - text: "text", required. the words
+  - Example: `drawing_note(plate, view: front, to: (20, 10), at: (30, 25), text: "Sand this face")`
 **rollback** Steps after this line are not built.
 
 **variant** A named set of other parameter values. In its block: name = value, or suppress(step).

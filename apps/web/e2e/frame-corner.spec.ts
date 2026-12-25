@@ -4,6 +4,7 @@
 // The corners are whole millimetres: the sketch snaps to the grid, and a corner at 2.5 mm would be drawn at 3 mm.
 import { expect, test } from '@playwright/test';
 import { drawLine, drawRect, editRow, expectBodies, expectVolume, finishSketch, openFresh, reload, rowNamed, save, settle, startSketchOn, bodies } from './sweep-helpers';
+import { pressTool } from './support/tools';
 
 const FRAME = 40 * 80;
 const ROUND = FRAME - 25 * 4 * (1 - Math.PI / 4);
@@ -24,7 +25,7 @@ test('a mitred frame corner at 1280 px: draw, sweep, save, reload, undo, change 
   await drawRect(page, { x: -5, y: -2 }, { x: 5, y: 2 });
   await finishSketch(page);
 
-  await page.getByTestId('new-sweep').click();
+  await pressTool(page, 'new-sweep');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await expect(page.locator('input[data-testid^="region-sk_"]:checked')).toHaveCount(1);
   await rowNamed(page, 'Sketch 1').click();

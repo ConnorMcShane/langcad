@@ -20,6 +20,8 @@ export interface IndexedMesh {
 export interface ThreeMfPart {
   readonly name: string;
   readonly mesh: IndexedMesh;
+  /** Its colour, as '#rrggbb'. */
+  readonly color?: string;
 }
 
 export interface ThreeMfInput {
@@ -86,10 +88,18 @@ export function modelXml(input: ThreeMfInput): string {
   lines.push(`  <metadata name="Application">${xmlEscape(input.application)}</metadata>`);
   lines.push(`  <metadata name="Title">${xmlEscape(input.title)}</metadata>`);
   lines.push('  <resources>');
+  // The colours are one group of base materials. Its number comes after those of the objects, so these stay 1, 2, 3.
+  const colours = [...new Set(input.parts.flatMap((p) => (p.color ? [p.color] : [])))];
+  const group = input.parts.length + 1;
+  if (colours.length > 0) {
+    lines.push(`    <basematerials id="${group}">`);
+    for (const c of colours) lines.push(`      <base name="${c.toUpperCase()}" displaycolor="${c.toUpperCase()}"/>`);
+    lines.push('    </basematerials>');
+  }
   input.parts.forEach((part, i) => {
     const id = i + 1;
     const { positions, indices } = part.mesh;
-    lines.push(`    <object id="${id}" name="${xmlEscape(part.name)}" type="model">`);
+    lines.push(`    <object id="${id}" name="${xmlEscape(part.name)}" type="model"${part.color ? ` pid="${group}" pindex="${colours.indexOf(part.color)}"` : ''}>`);
     lines.push('      <mesh>');
     lines.push('        <vertices>');
     for (let v = 0; v < positions.length; v += 3) {

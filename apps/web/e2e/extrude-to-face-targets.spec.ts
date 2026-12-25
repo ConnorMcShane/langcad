@@ -263,7 +263,7 @@ test('a face made by a later feature is refused when the extrude is moved above 
   expect(errors).toEqual([]);
 });
 
-const SHOT_DIR = '/private/tmp/claude-501/s/468759476169/scratchpad/p5b/shots';
+const SHOT_DIR = 'test-results/shots/p5b/shots';
 
 for (const theme of ['dark', 'light'] as const) {
   test(`screenshot in the ${theme} theme: the up-to-face dialog with the picked face and a 2 mm extra distance`, async ({ page }) => {

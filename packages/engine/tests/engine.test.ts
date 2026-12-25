@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compileProgram, languageSkill } from '@cad/document';
 import { solvePinned, withoutPinnedCircles } from '../src/pinned-sketch';
-import { buildProgram, CadWorkbench, designInstructions, drawSheet, formatReport, localTemperature, programInText, recipeFor, RECIPES, renderPng, trimTask } from '../src/index';
+import { buildProgram, CadWorkbench, claimsChange, designInstructions, drawSheet, formatReport, localTemperature, programInText, recipeFor, RECIPES, renderPng, trimTask } from '../src/index';
 import { createHeadlessEngine, type HeadlessEngine } from '../src/headless';
 
 const examples = join(__dirname, '../examples');
@@ -288,13 +288,24 @@ describe('the workbench of a language model', () => {
     expect(again.ok).toBe(false);
     expect(textOf(again)).toContain('It is above');
     expect(bench.sameMistakes).toBeGreaterThan(0);
-    for (const name of ['rect', 'circle', 'slot', 'path', 'hole', 'shell', 'rib', 'draft', 'mirror']) await bench.run('language_reference', { name }, false);
+    for (const name of ['rect', 'circle', 'slot', 'path', 'hole', 'shell', 'rib', 'draft', 'mirror', 'chamfer', 'fillet', 'extrude', 'revolve']) await bench.run('language_reference', { name }, false);
     expect(bench.stopped).toMatch(/kept looking things up/);
     // After a build it may read again: the earlier answers are cut short by then.
     const other = open();
     await other.run('language_reference', { name: 'loft' }, false);
     await other.run('write_model', { program: 'x = nothing()' }, false);
     expect((await other.run('language_reference', { name: 'loft' }, false)).ok).toBe(true);
+  });
+
+  it('many bought parts do not use up the look-ups for the language and for printing, and what is left out is named', async () => {
+    const bench = new CadWorkbench({ build: (x) => buildProgram(engine, x), source: () => '' });
+    const parts = await bench.run('find_part', { name: 'raspberry pi 5, touch screen, microphone, fader, encoder, knob, cap, usb-c, rubber foot' }, false);
+    expect(parts.ok).toBe(true);
+    expect(textOf(parts)).not.toContain('Left out');
+    expect((await bench.run('printing_guide', { name: 'fits, holes' }, false)).ok).toBe(true);
+    const steps = await bench.run('language_reference', { name: 'part, insert, screw, place, plane, hole, extrude, rotate, attach, slider, hinge, shell, loft' }, false);
+    expect(steps.ok).toBe(true);
+    expect(textOf(steps)).toContain('Left out, as this was much at once: loft.');
   });
 
   it('what was looked up stays whole until the next build', () => {
@@ -372,6 +383,39 @@ describe('the workbench of a language model', () => {
     await bench.run('edit_model', { edits: [{ find: 'nowhere', replace: 'x' }] }, false);
     expect(bench.unfinished).toContain('was refused');
     expect(bench.lastGood).toContain('distance: 12 mm');
+  });
+
+  it('a model that adds a motor which turns nothing is asked about it once', async () => {
+    const mount = `${PLATE}\ndrive = motor("NEMA17", at: (0, 0, 60 mm), facing: Z)`;
+    const bench = open();
+    expect(bench.askOnce()).toBeNull();
+    await bench.run('write_model', { program: mount }, false);
+    expect(bench.unfinished).toBeNull();
+    expect(bench.askOnce()).toMatch(/drive turns nothing.*hinge\(part, on: drive/);
+    expect(bench.askOnce()).toBeNull();
+    // A motor that was there before the task is not asked about, and nor is one that turns something.
+    const later = new CadWorkbench({ build: (s) => buildProgram(engine, s), source: () => mount });
+    await later.run('edit_model', { edits: [{ find: 'distance: 6 mm', replace: 'distance: 7 mm' }] }, false);
+    expect(later.askOnce()).toBeNull();
+    const turning = open();
+    await turning.run('write_model', { program: `${mount}\nturn = hinge(plate, on: drive, axis: Z)` }, false);
+    expect(turning.lastGood).not.toBeNull();
+    expect(turning.askOnce()).toBeNull();
+  });
+
+  it('a change of which one edit did not fit is not finished either', async () => {
+    const bench = new CadWorkbench({ build: (s) => buildProgram(engine, s), source: () => PLATE });
+    await bench.run('edit_model', { edits: [{ find: 'distance: 6 mm', replace: 'distance: 12 mm' }, { find: 'nowhere', replace: 'x' }] }, false);
+    expect(bench.unfinished).toContain('One edit of your last change did not fit');
+    expect(bench.incomplete).toBe(true);
+    await bench.run('edit_model', { edits: [{ find: 'distance: 12 mm', replace: 'distance: 14 mm' }] }, false);
+    expect(bench.unfinished).toBeNull();
+    expect(bench.incomplete).toBe(false);
+  });
+
+  it('knows a sentence that claims a change from one that does not', () => {
+    for (const s of ['Done.', 'The hole is now 6 mm.', "I've widened the slot.", 'I have also added a rib.', 'The wall has been moved.', 'It is not round. I changed the hole.']) expect(claimsChange(s), s).toBe(true);
+    for (const s of ['It is 20 mm wide.', 'The part was not changed.', "I haven't changed anything.", 'Shall I make the hole wider?', 'Nothing has been changed.', 'You can set the width in the list.']) expect(claimsChange(s), s).toBe(false);
   });
 
   it('the program as it stands is always in the shortened task', async () => {
@@ -644,8 +688,66 @@ holes = extrude(spots, through: true, cut: plate)
     expect(cut.bodies[0]!.min[1]).toBeCloseTo(6);
     // A body that is moved after the cut lies elsewhere than its sketch, and its holes are right.
     expect((await buildProgram(engine, `${PLATE(40)}up = move(plate, by: (200, 0, 0))\n`)).report.diagnostics).toEqual([]);
+    // One sketch for two plates: each has the hole that the other misses, and a hole that neither has is told once for each.
+    const two = (x: number): string => `${PLATE(40).replace('through: true', 'distance: 5 mm')}
+far = sketch(on: XY) { outline = rect(center: (140, 25), size: (80, 50)) }
+other = extrude(far, distance: 5 mm)
+both = sketch(on: plate.top) {
+  a = circle(center: (40, 10), diameter: 5)
+  b = circle(center: (140, 10), diameter: 5)
+  c = circle(center: (${x}, 40), diameter: 5)
+}
+first = extrude(both, distance: 5 mm, cut: plate)
+second = extrude(both, distance: 5 mm, cut: other)
+`;
+    expect(await buildProgram(engine, two(40)).then((b) => b.report.diagnostics)).toEqual([]);
+    expect((await buildProgram(engine, two(300))).report.diagnostics.map((d) => d.message)).toEqual([1, 2].map(() => expect.stringContaining('1 of the 3 shapes')));
     // A hole at the edge does cut, as a notch does.
     expect(await found(25)).toEqual([]);
+  });
+});
+
+describe('a front that leans', () => {
+  const CONSOLE = (y: number) => `model("Console")
+side = sketch(on: YZ) {
+  base = line((-70, 0), (60, 0))
+  back = line((60, 0), (60, 110))
+  top = line((60, 110), (30, 110))
+  slope = line((30, 110), (-70, 25))
+  lip = line((-70, 25), (-70, 0))
+}
+housing = extrude(side, distance: 100 mm, symmetric: true)
+front = sketch(on: housing.side(slope), x: X) {
+  knob = circle(center: (30, 20), diameter: 7)
+  fader = rect(center: (-10, ${y}), size: (40, 3))
+}
+openings = extrude(front, distance: 5 mm, cut: housing)
+`;
+  it('is in the report with its reach in the numbers of a sketch on it', async () => {
+    const { report } = await buildProgram(engine, CONSOLE(0));
+    expect(report.diagnostics).toEqual([]);
+    const face = report.bodies[0]!.leaning!;
+    expect(face.map((f) => f.name)).toEqual(['housing.side(slope)']);
+    expect(face[0]!.x.map(Math.round)).toEqual([-50, 50]);
+    expect(face[0]!.y[1] - face[0]!.y[0]).toBeCloseTo(Math.hypot(100, 85), 3);
+    // A cut at the numbers it gives lands on the edge of the face, and one just past them is beside it.
+    const [low, high] = face[0]!.y;
+    expect((await buildProgram(engine, CONSOLE(high - 3))).report.diagnostics).toEqual([]);
+    expect((await buildProgram(engine, CONSOLE(low + 3))).report.diagnostics).toEqual([]);
+    for (const y of [low - 9, high + 9]) expect((await buildProgram(engine, CONSOLE(y))).report.diagnostics.map((d) => d.code)).toEqual(['CUT_BESIDE_BODY']);
+  });
+
+  it('two cuts that together take a whole layer away are both on the body', async () => {
+    const { report } = await buildProgram(engine, `model("A")
+s = sketch(on: XY) { o = rect(corner: (0, 0), size: (60, 20)) }
+block = extrude(s, distance: 10 mm)
+t = sketch(on: block.top) {
+  a = rect(corner: (0, 0), size: (20, 20))
+  b = rect(corner: (25, 0), size: (35, 20))
+}
+low = extrude(t, distance: 4 mm, cut: block)
+`);
+    expect(report.diagnostics).toEqual([]);
   });
 });
 
@@ -685,6 +787,8 @@ describe('the recipe for a request', () => {
     expect(recipeFor('a skateboard rack with four wheels')?.name).toBe('wheels-on-an-axle');
     expect(recipeFor('a phone holder for the car')?.name).not.toBe('wheels-on-an-axle');
     expect(recipeFor('a box for a belt')?.name).not.toBe('belt-drive');
+    expect(recipeFor('a robot arm with three servos')?.name).toBe('robot-arm');
+    expect(recipeFor('a warm lamp for the table')).toBeUndefined();
     expect(recipeFor('an open box without a lid')).toBeUndefined();
     expect(recipeFor('a plate with four holes')).toBeUndefined();
     expect(CadWorkbench.tools({ recipes: false }).map((t) => t.name)).not.toContain('recipe');

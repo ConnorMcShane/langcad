@@ -17,7 +17,7 @@ interface LocalWindow {
   };
 }
 
-const SHOT = (name: string) => '/private/tmp/claude-501/s/468759476169/scratchpad/p304f/' + name;
+const SHOT = (name: string) => 'test-results/shots/p304f/' + name;
 
 async function snapshot(page: Page) {
   return page.evaluate(() => (window as unknown as LocalWindow).__sketchMode.snapshot());

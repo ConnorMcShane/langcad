@@ -10,6 +10,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { settleCamera } from './camera-wait';
 import { BLOCK_VOLUME, clickWorld, expectVolume, holeAt, makeBlock, makePointSketchAt, open, waitIdle } from './pattern-helpers';
+import { pressTool } from './support/tools';
 
 const H = Math.PI * 10 * 10 * 10;
 
@@ -31,7 +32,7 @@ async function hole(page: Page): Promise<void> {
 test('a hole mirrored in the origin YZ plane: 36000 - 2 x pi x 10^2 x 10 mm3; saved, reloaded, edited to XZ: 36000 - H', async ({ page }) => {
   const errors = await open(page);
   await hole(page);
-  await page.getByTestId('new-mirror').click();
+  await pressTool(page, 'new-mirror');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toBeVisible();
   await page.locator('[data-testid^="repeat-hole_"]').first().check();
@@ -61,7 +62,7 @@ test('a hole mirrored in the origin YZ plane: 36000 - 2 x pi x 10^2 x 10 mm3; sa
 test('a whole part mirrored in the origin YZ plane and joined fills both holes: A union B = 36000 mm3', async ({ page }) => {
   const errors = await open(page);
   await hole(page);
-  await page.getByTestId('new-mirror').click();
+  await pressTool(page, 'new-mirror');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toBeVisible();
   await page.getByTestId('field-whole').check();
@@ -77,7 +78,7 @@ test('a whole part mirrored in the origin YZ plane and joined fills both holes: 
 test('a whole part mirrored in a flat top face, picked in the view: 2 x (36000 - pi x 10^2 x 10) = 65716.81 mm3', async ({ page }) => {
   const errors = await open(page);
   await hole(page);
-  await page.getByTestId('new-mirror').click();
+  await pressTool(page, 'new-mirror');
   const dialog = page.getByTestId('feature-dialog');
   await expect(dialog).toBeVisible();
   await page.getByTestId('field-whole').check();

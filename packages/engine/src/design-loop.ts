@@ -55,6 +55,18 @@ export interface DesignLoopEnd {
 
 /** How often a model that wants to finish on a failing build is sent back. */
 export const MAX_NUDGES = 3;
+/** A sentence that says a part was changed. Only English is known; for the rest the app says itself what became of the model. */
+const CLAIM = /\b(?:done|(?:is|are) now|(?:has|have) been \w+(?:ed|de)|I(?:['\u2019]ve| have)?(?: now| also| just)? (?:made|changed|updated|added|removed|moved|set|increased|reduced|widened|replaced|fixed|corrected|built|created|designed|cut|drilled|rounded))\b/i;
+const NEGATED = /\b(?:not|never|nothing|n['\u2019]t)\b/i;
+
+/** Whether an answer says that something was made or changed. */
+export function claimsChange(text: string): boolean {
+  return text.split(/(?<=[.!?])\s+|\n+/).some((s) => CLAIM.test(s) && !NEGATED.test(s));
+}
+
+/** What a model hears that speaks of a change without having made one. */
+const NO_CHANGE = 'You called no tool that changes the part, so it is still as it was. If a change was asked for, make it now with edit_model or write_model. If not, answer again, and do not say that something was made or changed.';
+
 /** A stopped task gets this many more calls to say what works. */
 export const SPARE_ROUNDS = 2;
 
@@ -83,6 +95,8 @@ export async function runDesignLoop(o: DesignLoopOptions): Promise<DesignLoopEnd
   let bench: CadWorkbench | null = null;
   let nudges = MAX_NUDGES;
   let spare = SPARE_ROUNDS;
+  let doubted = false;
+  let told = '';
   const halted = (): boolean => o.halted?.() ?? false;
   for (let round = 0; ; round++) {
     const reply = await o.send(trimTask(messages, o.messages.length, o.keep), round, bench?.sameMistakes ?? 0);
@@ -103,7 +117,16 @@ export async function runDesignLoop(o: DesignLoopOptions): Promise<DesignLoopEnd
     }
     if (calls.size === 0) {
       // The compiler decides when a part is done. The errors go back.
-      const open: string | null = bench?.unfinished ?? null;
+      let open: string | null = bench?.unfinished ?? null;
+      // It was told of the change that was not made, and now answers without claiming one: that is what was asked of it.
+      if (open !== null && open === told && bench?.incomplete && !claimsChange(text)) open = null;
+      // A change that was only spoken of. Once is enough: the sentence may be about something else.
+      else if (open === null && !doubted && !bench?.draft && !bench?.stopped && claimsChange(text)) {
+        doubted = true;
+        open = NO_CHANGE;
+      }
+      if (open === null && round + 1 < o.maxRounds) open = bench?.askOnce() ?? null;
+      told = open ?? '';
       if (open === null || nudges-- <= 0 || round + 1 >= o.maxRounds) return done('answered');
       o.onWithdrawn?.();
       o.onNudge?.();

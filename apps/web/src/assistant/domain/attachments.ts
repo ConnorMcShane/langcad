@@ -19,6 +19,18 @@ export function sniffImageType(head: Uint8Array): ImageMediaType | undefined {
   return undefined;
 }
 
+/** A PDF is not sent: chosen pages of it go along as pictures. */
+export const PDF_LIMITS = {
+  maxBytes: 60 * 1024 * 1024,
+  /** Pixels along the longer side of a page: enough to read the small figures on a drawing. */
+  pagePixels: 2000,
+  previewPixels: 260,
+} as const;
+
+export function isPdf(file: { name: string; type?: string }): boolean {
+  return file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+}
+
 const CHUNK = 0x8000;
 
 /** Standard base64. Works on large arrays without exceeding the argument limit of String.fromCharCode. */
@@ -38,6 +50,7 @@ export function formatMegabytes(bytes: number): string {
 export interface ImageSourceLike {
   name: string;
   size: number;
+  type?: string;
   arrayBuffer(): Promise<ArrayBuffer>;
 }
 
@@ -53,7 +66,7 @@ export async function readImageFile(file: ImageSourceLike, id: string): Promise<
     return { ok: false, reason: `${file.name} is larger than ${formatMegabytes(IMAGE_LIMITS.maxBytes)}.` };
   }
   const mediaType = sniffImageType(bytes);
-  if (!mediaType) return { ok: false, reason: `${file.name} is not a PNG, JPEG, WebP or GIF image.` };
+  if (!mediaType) return { ok: false, reason: `${file.name} is not a PNG, JPEG, WebP or GIF image, or a PDF.` };
   const base64 = bytesToBase64(bytes);
   return {
     ok: true,

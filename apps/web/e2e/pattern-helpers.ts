@@ -18,7 +18,7 @@ export interface LocalWindow {
   __sketchMode: SketchModeHook;
 }
 
-export const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p402/';
+export const SHOTS = 'test-results/shots/p402/';
 
 /** The block: 60 x 60 mm, 10 mm high. A ring of eight holes fits inside it. */
 export const BLOCK_VOLUME = 60 * 60 * 10;
@@ -225,4 +225,14 @@ async function findWall(
     },
     { cx, cy, r, zs, kinds: [...kinds] },
   );
+}
+
+/** Clicks a point of a face, once that face can be picked there. The point must be in view. */
+export async function clickFace(page: Page, spot: [number, number, number]): Promise<void> {
+  await expect.poll(() => page.evaluate((p) => {
+    const hook = (window as unknown as { __sketchStudio: { project(p: number[]): { x: number; y: number }; pickCanvas(x: number, y: number): { kind: string } | null } }).__sketchStudio;
+    const c = hook.project(p);
+    return hook.pickCanvas(c.x, c.y)?.kind;
+  }, spot)).toBe('face');
+  await clickWorld(page, spot);
 }

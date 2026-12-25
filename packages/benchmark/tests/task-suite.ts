@@ -17,19 +17,21 @@ export function testTasks(category: Category): void {
 
   describe.each(ALL_TASKS.filter((t) => t.category === category).map((t) => [t.id, t] as const))('%s', (_id, task) => {
   it('the reference gets full marks', async () => {
-    const m = await evaluator.mark(task, task.reference);
+    const part = await measure(engine, task.reference);
+    const m = await evaluator.mark(task, part);
     expect(m.checks.filter((c) => !c.pass)).toEqual([]);
     expect(m.score).toBe(1);
     // A right part must not get a warning about a shape that is wrong: a model would then change it.
-    expect((await measure(engine, task.reference)).built.report.diagnostics.filter((d) => ['HOLE_FILLED', 'CUT_BESIDE_BODY'].includes(d.code))).toEqual([]);
+    expect(part.built.report.diagnostics.filter((d) => ['HOLE_FILLED', 'CUT_BESIDE_BODY'].includes(d.code))).toEqual([]);
   });
 
   it.each(task.traps.map((t) => [t.what, t] as const))('catches: %s', async (_what, trap) => {
     const wrong = trap.change(task.reference);
     expect(wrong).not.toBe(task.reference);
     // A trap that does not build would prove nothing about the checks.
-    expect((await measure(engine, wrong)).built.report.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-    const m = await evaluator.mark(task, wrong);
+    const part = await measure(engine, wrong);
+    expect(part.built.report.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    const m = await evaluator.mark(task, part);
     const failed = m.checks.filter((c) => !c.pass).map((c) => c.id);
     for (const id of trap.caughtBy) expect(failed).toContain(id);
     expect(m.score).toBeLessThan(1);

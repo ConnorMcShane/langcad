@@ -16,6 +16,8 @@ export interface RenderOptions {
   readonly tile?: readonly [number, number];
   /** Flat faces to write their names on, in the straight views. */
   readonly names?: readonly { readonly name: string; readonly looks: string; readonly at: number; readonly middle?: V3 }[];
+  /** The colour of each body, by its place in the list. One without a colour gets one from PART_COLOURS. */
+  readonly colours?: readonly (V3 | undefined)[];
 }
 
 export interface Picture {
@@ -233,7 +235,7 @@ export function smaller(colour: Uint8Array, W: number, w: number, h: number, set
   }
 }
 
-function drawView(canvas: Canvas, ox: number, oy: number, [w, h]: readonly [number, number], view: ViewName, bodies: readonly TessellatedBody[], lo: V3, hi: V3, section: RenderOptions['section'], names: NonNullable<RenderOptions['names']>): void {
+function drawView(canvas: Canvas, ox: number, oy: number, [w, h]: readonly [number, number], view: ViewName, bodies: readonly TessellatedBody[], lo: V3, hi: V3, section: RenderOptions['section'], names: NonNullable<RenderOptions['names']>, colours?: RenderOptions['colours']): void {
   const { right, up, eye } = basis(view);
   const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i): V3 => [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]]);
   const span = (d: V3): [number, number] => {
@@ -250,7 +252,7 @@ function drawView(canvas: Canvas, ox: number, oy: number, [w, h]: readonly [numb
   const scale = Math.min((W * 0.9) / Math.max(r1 - r0, 1e-6), (H * 0.92) / Math.max(u1 - u0, 1e-6));
   const cx = W / 2 - ((r0 + r1) / 2) * scale;
   const cy = H / 2 + ((u0 + u1) / 2) * scale;
-  const { colour, depth, slack } = paint(bodies, { W, H, right, up, eye, scale, cx, cy, reach: e1 - e0 }, (bi) => PART_COLOURS[bi % PART_COLOURS.length]!, section);
+  const { colour, depth, slack } = paint(bodies, { W, H, right, up, eye, scale, cx, cy, reach: e1 - e0 }, (bi) => colours?.[bi] ?? PART_COLOURS[bi % PART_COLOURS.length]!, section);
   smaller(colour, W, w, H / AA, (x, y, c) => canvas.set(ox + x, oy + top + y, c));
   const { label, across } = VIEWS[view];
   if (across && !section) writeNames(canvas, names, { ox, oy: oy + top, w, h: H / AA, eye, at: (p) => [(cx + dot(p, right) * scale) / AA, (cy - dot(p, up) * scale) / AA], depth: (x, y) => depth[Math.floor(y * AA) * W + Math.floor(x * AA)]!, near: slack });
@@ -324,7 +326,7 @@ export function drawSheet(bodies: readonly TessellatedBody[], options: RenderOpt
   const tile = options.tile ?? (views.length === 1 ? ([720, 600] as const) : ([420, 360] as const));
   const columns = Math.min(3, views.length === 4 ? 2 : views.length);
   const canvas = new Canvas(tile[0] * columns, tile[1] * Math.ceil(views.length / columns));
-  views.forEach((v, i) => drawView(canvas, (i % columns) * tile[0], Math.floor(i / columns) * tile[1], tile, v, bodies, lo, hi, options.section, options.names ?? []));
+  views.forEach((v, i) => drawView(canvas, (i % columns) * tile[0], Math.floor(i / columns) * tile[1], tile, v, bodies, lo, hi, options.section, options.names ?? [], options.colours));
   return { width: canvas.width, height: canvas.height, rgb: canvas.rgb };
 }
 

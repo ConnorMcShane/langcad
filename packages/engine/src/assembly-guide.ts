@@ -21,6 +21,8 @@ export interface GuideInput {
   readonly byHand?: ReadonlyMap<string, V3>;
   /** Which colour each body has in the 3D view, by its place in the list of colours. Without it: in the order of the bodies. */
   readonly colours?: ReadonlyMap<string, number>;
+  /** The colours the program gives to parts. */
+  readonly painted?: ReadonlyMap<string, V3>;
 }
 
 type P2 = readonly [number, number];
@@ -41,6 +43,10 @@ export interface GuideStep {
 }
 
 const SIZE = [1100, 760] as const;
+/** The least height of a large picture: the numbers need room. */
+const LOW = 480;
+/** The small picture of a part in the lists. */
+const SMALL = [300, 200] as const;
 const PALE: V3 = [226, 229, 233];
 const T = 1 / Math.sqrt(3);
 /** Looked at from above first: that is how things lie on a table. */
@@ -73,6 +79,32 @@ function camera(box: Box, eye: V3, w: number, h: number): Parameters<typeof pain
   const scale = Math.min((W * 0.84) / Math.max(r1 - r0, 1e-6), (H * 0.84) / Math.max(u1 - u0, 1e-6));
   const [cx, cy] = [W / 2 - ((r0 + r1) / 2) * scale, H / 2 + ((u0 + u1) / 2) * scale];
   return { W, H, right, up, eye, scale, cx, cy, reach: e1 - e0, at: (p) => [(cx + dot(p, right) * scale) / AA, (cy - dot(p, up) * scale) / AA] };
+}
+
+/** How high a box is for its width, seen from here. */
+function shapeOf(box: Box, eye: V3): number {
+  const { right, up } = basisOf(eye);
+  const long = (d: V3): number => d.reduce((sum, x, k) => sum + Math.abs(x) * (box.max[k]! - box.min[k]!), 0);
+  return long(up) / Math.max(long(right), 1e-6);
+}
+
+/** Of a body that is several screws, the first one: what lies nearest to its place. */
+function firstOf(mesh: TessellatedBody, places: readonly V3[]): TessellatedBody {
+  if (places.length < 2) return mesh;
+  const far = (p: ArrayLike<number>, i: number, q: V3): number => q.reduce((sum, x, k) => sum + (p[i + k]! - x) ** 2, 0);
+  const own = (p: ArrayLike<number>, i: number): boolean => places.every((q) => far(p, i, places[0]!) <= far(p, i, q) + 1e-6);
+  return {
+    ...mesh,
+    faces: mesh.faces.flatMap((f) => {
+      const indices = Uint32Array.from(Array.from({ length: f.indices.length / 3 }, (_, t) => [...f.indices.subarray(3 * t, 3 * t + 3)]).filter((t) => t.every((i) => own(f.positions, 3 * i))).flat());
+      if (indices.length === 0) return [];
+      // Only its own corners stay, as the size of the picture follows from them.
+      const place = new Map([...new Set(indices)].map((i, k) => [i, k]));
+      const pick = (from: Float32Array): Float32Array => Float32Array.from([...place.keys()].flatMap((i) => [from[3 * i]!, from[3 * i + 1]!, from[3 * i + 2]!]));
+      return [{ ...f, positions: pick(f.positions), normals: pick(f.normals), indices: indices.map((i) => place.get(i)!) }];
+    }),
+    edges: mesh.edges.filter((e) => own(e.points, 0)),
+  };
 }
 
 /** How much of the bodies that matter is seen from here, on a small picture: the share of all pixels of the least seen one. */
@@ -141,9 +173,12 @@ function standing(spots: readonly { readonly number: number; readonly at: P2 }[]
   });
 }
 
-async function draw(meshes: readonly TessellatedBody[], eye: V3, colourOf: (i: number) => V3, numbers: ReadonlyMap<number, number>, paths: readonly (readonly [V3, V3])[]): Promise<Scene> {
-  const [w, h] = SIZE;
-  const v = camera(boxOf(meshes), eye, w, h);
+async function draw(meshes: readonly TessellatedBody[], eye: V3, colourOf: (i: number) => V3, numbers: ReadonlyMap<number, number>, paths: readonly (readonly [V3, V3])[], size: readonly [number, number] = SIZE): Promise<Scene> {
+  const w = size[0];
+  const box = boxOf(meshes);
+  // A flat thing gets a flat picture, not a tall empty one.
+  const h = size === SIZE ? Math.round(Math.min(size[1], Math.max(LOW, w * shapeOf(box, eye)))) : size[1];
+  const v = camera(box, eye, w, h);
   const { colour, owner } = paint(meshes, v, colourOf);
   const rgb = new Uint8Array(w * h * 3);
   smaller(colour, v.W, w, h, (x, y, c) => rgb.set(c, (y * w + x) * 3));
@@ -151,7 +186,7 @@ async function draw(meshes: readonly TessellatedBody[], eye: V3, colourOf: (i: n
     const at = spotOf(owner, v.W, body);
     return at ? [{ number, at }] : [];
   });
-  return { png: await encodePng(w, h, rgb), width: w, height: h, labels: standing(spots, SIZE), paths: paths.map(([a, b]) => [v.at(a), v.at(b)]) };
+  return { png: await encodePng(w, h, rgb), width: w, height: h, labels: standing(spots, [w, h]), paths: paths.map(([a, b]) => [v.at(a), v.at(b)]) };
 }
 
 const moveBy = (offset: V3): Pose => [1, 0, 0, offset[0], 0, 1, 0, offset[1], 0, 0, 1, offset[2]];
@@ -159,9 +194,9 @@ const moveBy = (offset: V3): Pose => [1, 0, 0, offset[0], 0, 1, 0, offset[1], 0,
 /** Whether two bought parts sit on one line, as a screw and its nut do. */
 function inLine(a: PartHint | undefined, b: PartHint | undefined): boolean {
   if (!a?.facing || !b?.facing || !a.places || !b.places) return false;
-  const k = 'XYZ'.indexOf(a.facing.slice(-1));
-  if (k !== 'XYZ'.indexOf(b.facing.slice(-1))) return false;
-  return a.places.some((p) => b.places!.some((q) => [0, 1, 2].every((i) => i === k || Math.abs(p[i]! - q[i]!) < 0.01)));
+  const [d, e] = [a.dir ?? dirOf(a.facing), b.dir ?? dirOf(b.facing)];
+  if (Math.abs(dot(d, e)) < 1 - 1e-6) return false;
+  return a.places.some((p) => b.places!.some((q) => Math.hypot(...cross(p.map((x, i) => x - q[i]!) as unknown as V3, d)) < 0.02));
 }
 
 /** The order of assembly in steps of one picture each. The first step is the part that all the others go on. */
@@ -169,7 +204,8 @@ export function guideSteps(fits: readonly FitStep[], hints: ReadonlyMap<string, 
   const out: { fits: FitStep[] }[] = [];
   for (const f of fits.slice(1)) {
     const last = out.at(-1);
-    if (last && last.fits.every((x) => hints.get(x.body)?.facing) && last.fits.some((x) => inLine(hints.get(x.body), hints.get(f.body)))) last.fits.push(f);
+    // An insert goes in hot, so it is a step of its own.
+    if (last && !hints.get(f.body)?.melts && last.fits.every((x) => hints.get(x.body)?.facing && !hints.get(x.body)?.melts) && last.fits.some((x) => inLine(hints.get(x.body), hints.get(f.body)))) last.fits.push(f);
     else out.push({ fits: [f] });
   }
   return out;
@@ -209,9 +245,10 @@ h2 { margin: 0 0 6px; font-size: 19px; }
 p { margin: 0 0 8px; }
 .sub { color: #5a6270; }
 svg { display: block; width: 100%; height: auto; border: 1px solid #d9dce1; border-radius: 6px; }
-table { width: 100%; border-collapse: collapse; margin: 16px 0 0; }
-th, td { padding: 6px 10px 6px 0; border-bottom: 1px solid #e3e5e9; text-align: left; }
-td.num, th.num { width: 56px; font-variant-numeric: tabular-nums; }
+.parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.parts li { position: relative; padding: 8px 10px 10px; border: 1px solid #d9dce1; border-radius: 6px; break-inside: avoid; }
+.parts svg { border: 0; }
+.parts b { position: absolute; top: 8px; left: 8px; min-width: 24px; height: 24px; border: 1.5px solid #1c2028; border-radius: 12px; background: #fff; text-align: center; font-size: 13px; line-height: 21px; }
 section { margin-top: 36px; }
 .needs { margin: 0 0 10px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .needs b { display: inline-block; min-width: 22px; height: 22px; margin-right: 6px; border: 1.5px solid #1c2028; border-radius: 11px; text-align: center; font-size: 12px; line-height: 19px; }
@@ -226,7 +263,7 @@ svg text { font: 600 18px system-ui, sans-serif; fill: #1c2028; text-anchor: mid
   section { break-inside: avoid; margin-top: 8mm; }
   .steps { break-before: page; }
   .steps section:first-child { margin-top: 0; }
-  section svg { width: 68%; margin: 0 auto; }
+  body > svg, section > svg { width: 68%; margin: 0 auto; }
 }`;
 
 /** The guide as one page of HTML, with its pictures in it and no script. */
@@ -240,7 +277,7 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
   const ids = fits.map((f) => f.body);
   // The colours of the app: in the order of the model, not of the assembly.
   const order = input.colours ?? new Map([...bodies.keys()].map((id, i) => [id, i]));
-  const colour = (id: string): V3 => PART_COLOURS[(order.get(id) ?? 0) % PART_COLOURS.length]!;
+  const colour = (id: string): V3 => input.painted?.get(id) ?? PART_COLOURS[(order.get(id) ?? 0) % PART_COLOURS.length]!;
   const lineOf = new Map(parts.flatMap((p, i) => p.bodies.map((b) => [b.id, { number: i + 1, name: p.name, count: b.count }] as const)));
   const mesh = (id: string): TessellatedBody => bodies.get(id)!;
   /** Where a part goes in: the places of a bought part, and for another the middle of where it and the part it goes on lie over each other. */
@@ -271,36 +308,62 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
   const steps = guideSteps(fits, hints);
   for (const [i, step] of steps.entries()) {
     const offsets = new Map(step.fits.map((f): [string, V3] => {
-      if (!f.out) return [f.body, [0, 0, 0]];
-      const dir = dirOf(f.out);
+      if (!f.out || f.bends) return [f.body, [0, 0, 0]];
+      const dir = f.dir ?? dirOf(f.out);
       // Parts of this step that go the same way stand behind each other.
-      const by = clearBy(solids.get(f.body)!, f.out, placed.map((id) => solids.get(id)!), gap);
+      const by = clearBy(solids.get(f.body)!, dir, placed.map((id) => solids.get(id)!), gap);
       const before = step.fits.slice(0, step.fits.indexOf(f)).filter((x) => x.out === f.out).length;
-      return [f.body, dir.map((x) => x * (by + before * gap)) as unknown as V3];
+      return [f.body, dir.map((x, k) => x * (by + before * gap) - (f.last?.[k] ?? 0)) as unknown as V3];
     }));
     const shown = [...placed, ...step.fits.map((f) => f.body)];
     const poses = new Map([...offsets].map(([id, o]) => [id, moveBy(o)]));
     const meshes = movedMeshes(new Map(shown.map((id) => [id, mesh(id)])), poses);
     const fresh = new Set(step.fits.map((_, k) => placed.length + k));
     eye = bestEye(meshes, fresh, eye);
-    const paths = step.fits.flatMap((f) => (f.out ? placesOf(f).map((p): [V3, V3] => [p.map((x, k) => x + offsets.get(f.body)![k]!) as unknown as V3, p]) : []));
+    const paths = step.fits.flatMap((f) => {
+      if (!f.out || f.bends) return [];
+      return placesOf(f).flatMap((p): [V3, V3][] => {
+        const far = p.map((x, k) => x + offsets.get(f.body)![k]!) as unknown as V3;
+        // First to the free room before its place, and from there into it.
+        const turn = f.last ? (p.map((x, k) => x - f.last![k]!) as unknown as V3) : undefined;
+        return turn ? [[far, turn], [turn, p]] : [[far, p]];
+      });
+    });
     const scene = await draw(meshes, eye, (k) => (fresh.has(k) ? colour(shown[k]!) : PALE), new Map([...fresh].flatMap((k) => (lineOf.has(shown[k]!) ? [[k, lineOf.get(shown[k]!)!.number] as const] : []))), paths);
+    const from = (f: FitStep): string => `${FROM[f.out!]}${f.dir ? ', at a slant, square to the face it goes on' : ''}`;
     const words = step.fits.map((f) => {
       const host = input.names.get(f.on ?? '') ?? '';
+      if (f.bends) return `Lay in the <strong>${esc(name(f.body))}</strong> as the picture shows, and plug in both ends.`;
       if (!f.out) return `Fit the <strong>${esc(name(f.body))}</strong>. It cannot slide straight into its place.`;
-      return hints.get(f.body)?.facing ? `Put in <strong>${esc(name(f.body))}</strong> ${FROM[f.out]}.` : `Put the <strong>${esc(name(f.body))}</strong> on the ${esc(host)}, ${FROM[f.out]}.`;
+      if (hints.get(f.body)?.melts) return `Press in <strong>${esc(name(f.body))}</strong> with a hot soldering iron, ${from(f)}, until it is flush. Let it cool before a screw goes in.`;
+      const then = f.last ? ` Then push it the last ${Math.round(Math.hypot(...f.last))} mm into its place.` : '';
+      return `${hints.get(f.body)?.facing ? `Put in <strong>${esc(name(f.body))}</strong> ${from(f)}.` : `Put the <strong>${esc(name(f.body))}</strong> on the ${esc(host)}, ${from(f)}.`}${then}`;
     });
     const needs = step.fits.flatMap((f) => (lineOf.has(f.body) ? [`<li><b>${lineOf.get(f.body)!.number}</b>${esc(`${lineOf.get(f.body)!.count} × ${lineOf.get(f.body)!.name}`)}</li>`] : []));
     sections.push(`<section><h2>Step ${i + 1} of ${steps.length}</h2><p>${words.join(' ')}</p><ul class="needs">${needs.join('')}</ul>${figure(scene, `Step ${i + 1}`)}</section>`);
     placed.push(...step.fits.map((f) => f.body));
   }
-  const rows = parts.map((p, i) => `<tr><td class="num">${i + 1}</td><td class="num">${p.count} ×</td><td>${esc(p.name)}</td><td>${p.get === 'buy' ? 'Buy' : 'Make'}</td></tr>`).join('');
+  const finished = await draw([...bodies.values()], EYES[0]!, (i) => colour([...bodies.keys()][i]!), new Map(), []);
+  const rows = await Promise.all(parts.map(async (p, i) => {
+    const id = p.bodies.find((b) => bodies.has(b.id))?.id;
+    const one = id === undefined ? undefined : firstOf(mesh(id), hints.get(id)?.places ?? []);
+    const small = one && one.faces.length > 0 ? figure(await draw([one], EYES[0]!, () => colour(id!), new Map(), [], SMALL), p.name) : '';
+    return { get: p.get, row: `<li><b>${i + 1}</b>${small}<span><strong>${p.count} ×</strong> ${esc(p.name)}</span></li>` };
+  }));
+  const list = (get: PartLine['get'], title: string): string => {
+    const own = rows.filter((r) => r.get === get);
+    return own.length === 0 ? '' : `<section class="list" data-list="${get}"><h2>${title}</h2><ul class="parts">${own.map((r) => r.row).join('')}</ul></section>`;
+  };
+  const tools = [...new Set(ids.flatMap((id) => hints.get(id)?.tool ?? []))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  const needed = tools.length === 0 ? '' : `<section class="list" data-list="tools"><h2>Tools</h2><ul>${tools.map((t) => `<li>${esc(`${t[0]!.toUpperCase()}${t.slice(1)}`)}</li>`).join('')}</ul></section>`;
   const check = input.drives.length > 0 ? `<section><h2>Check that it moves</h2>${input.drives.map((d) => `<p>${esc(spokenDrive(d))}.</p>`).join('')}</section>` : '';
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(input.title)}: assembly guide</title><style>${STYLE}</style></head>
-<body><h1>${esc(input.title)}</h1><p class="sub">Assembly guide. Start with the ${esc(input.names.get(ids[0]!) ?? ids[0]!)}. Left, right, front and back are as in the front view of the model.</p>
-${figure(overview, 'All parts, drawn apart')}
-<table><thead><tr><th class="num">No.</th><th class="num">Count</th><th>Part</th><th>Make or buy</th></tr></thead><tbody>${rows}</tbody></table>
+<body><h1>${esc(input.title)}</h1><p class="sub">Assembly guide. Left, right, front and back are as in the front view of the model.</p>
+${figure(finished, 'The finished assembly')}
+${list('buy', 'To buy')}${list('make', 'To make')}${needed}
+<section><h2>All parts</h2>${figure(overview, 'All parts, drawn apart')}</section>
+<p class="sub">Start with the ${esc(input.names.get(ids[0]!) ?? ids[0]!)}.</p>
 <div class="steps">${sections.join('\n')}</div>${check}
 </body></html>
 `;

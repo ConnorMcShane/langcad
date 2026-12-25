@@ -32,6 +32,11 @@ export function jointLines(source: string): (JointLine & { readonly span: Source
       return v && source.slice(v.start, v.end);
     };
     const texts = { axis: said('axis', 'along'), at: said('at'), from: said('from'), to: j.kind === 'fixed' ? undefined : said('to') };
+    // On a motor the axis may be left out: the line then has that of its shaft.
+    if (j.kind === 'hinge' && !texts.axis && j.axis.kind === 'ref' && j.axis.ref.kind === 'originAxis') {
+      texts.axis = `${j.axis.against ? '-' : ''}${j.axis.ref.axis}`;
+      if (j.axis.at) texts.at = `(${j.axis.at.map((x) => `${Number(x.toFixed(4)) + 0}`).join(', ')})`;
+    }
     const set = Object.fromEntries(Object.entries(texts).filter(([, v]) => v !== undefined));
     const who = j.kind === 'gears' ? { body: j.by, other: j.body } : { body: j.body, ...(j.on !== undefined ? { other: j.on } : {}) };
     return [{ id: j.id, kind: j.kind === 'fixed' ? ('attach' as const) : j.kind, ...who, ...set, span: st.span }];

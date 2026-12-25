@@ -83,8 +83,8 @@ export type SketchEntity =
 export type ExtraSketchEntity =
   /** An ellipse about `center`. The radii are in mm; `rotation` turns the major axis (radians, from the sketch x axis). */
   | { readonly id: Id; readonly kind: 'ellipse'; readonly center: Id; readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number; readonly construction?: boolean }
-  /** Text drawn from `anchor`. `height` is the cap height in mm; `font` is a font name; `rotation` is in radians. Outlines are made by the kernel, never stored. */
-  | { readonly id: Id; readonly kind: 'text'; readonly anchor: Id; readonly value: string; readonly height: number; readonly font: string; readonly rotation: number }
+  /** Text drawn from `anchor`, or with its middle or its end there (`align`). `height` is the cap height in mm; `font` is a font name; `rotation` is in radians. Outlines are made by the kernel, never stored. */
+  | { readonly id: Id; readonly kind: 'text'; readonly anchor: Id; readonly value: string; readonly height: number; readonly font: string; readonly rotation: number; readonly align?: 'center' | 'right' }
   /**
    * An edge of a body, copied into the sketch. The curve is read from `source` each time the sketch is built, so it follows
    * the body and is never stored. `start` and `end` are points of this sketch the copy keeps on its ends (one point for a
@@ -615,20 +615,34 @@ export interface SurfaceFeature extends FeatureBase {
   readonly flip: boolean;
 }
 
+/** Places that are drawn: each is a point of the sketch, or the middle between several of them. */
+export interface SketchSeats {
+  readonly sketchId: Id;
+  readonly spots: readonly (readonly Id[])[];
+  /** Faces into the plane of the sketch, not out of it. */
+  readonly flip?: true;
+}
+
 /**
- * A bought part: a screw, nut, washer, ball bearing or motor (ADR-023). `size` is its name in a shop ("M5", "608"); the shape comes from
+ * A bought part: a screw, nut, washer, ball bearing, motor or threaded insert (ADR-023). `size` is its name in a shop ("M5", "608"); the shape comes from
  * data/standard-parts.ts. `places` are points on the face it sits on, and it stands out of that face towards `facing`.
  * A screw's shaft goes the other way, into the part. `head` is for screws, `length` for screws and
  * for motors that come in several. The place of a motor is where its shaft leaves its mounting face, and its body goes the other way.
+ * A `part` comes from data/part-library.ts and `size` is its name there (ADR-032).
+ * An insert lies in its hole, flush with the face the hole opens in, and `facing` is the way that face looks.
+ * With `on` the places are those of a sketch and the part faces out of it: then `places` is empty and `facing` says nothing (ADR-039).
  */
 export interface StandardPartFeature extends FeatureBase {
   readonly kind: 'standardPart';
-  readonly part: 'screw' | 'nut' | 'washer' | 'bearing' | 'motor';
+  readonly part: 'screw' | 'nut' | 'washer' | 'bearing' | 'motor' | 'insert' | 'part';
   readonly size: string;
+  /** A part of the user's own: its shape as a stored STEP file, drawn as a library part is (ADR-034). `size` is then its name. */
+  readonly file?: { readonly sha256: string };
   readonly head?: 'socket' | 'hex' | 'countersunk';
   readonly length?: ScalarInput;
   readonly places: readonly (readonly [ScalarInput, ScalarInput, ScalarInput])[];
   readonly facing: 'X' | '-X' | 'Y' | '-Y' | 'Z' | '-Z';
+  readonly on?: SketchSeats;
   /** Turns a nut, a hex head or a motor about its middle line. */
   readonly turn?: ScalarInput;
 }
@@ -646,6 +660,17 @@ export interface PlaceFeature extends FeatureBase {
   readonly gap?: ScalarInput;
   readonly turn?: ScalarInput;
   readonly copy: boolean;
+}
+
+/**
+ * A cable or a wire (ADR-042): round, from the first place of `route` to the last through those between, with a bend of radius `bend`
+ * (of its middle line) at each. Without `bend` it is three times the diameter.
+ */
+export interface CableFeature extends FeatureBase {
+  readonly kind: 'cable';
+  readonly route: readonly (readonly [ScalarInput, ScalarInput, ScalarInput])[];
+  readonly diameter: ScalarInput;
+  readonly bend?: ScalarInput;
 }
 
 /**
@@ -685,6 +710,7 @@ export type Feature =
   | SurfaceFeature
   | StandardPartFeature
   | PlaceFeature
+  | CableFeature
   | UnknownFeature;
 
 export type FeatureKind = Feature['kind'];

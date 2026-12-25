@@ -376,7 +376,7 @@ describe('every persisted setting has a validator', () => {
     const saved = JSON.parse(storage.data.get(WORKSPACE_STORAGE_KEY) ?? '{}');
     // If a persisted field is added, this list must change too, and the new field needs a validator and a value here.
     expect(Object.keys(saved.state).sort()).toEqual(
-      ['leftPanel', 'originPlanes', 'projection', 'rightPanel', 'theme', 'treeExpanded'],
+      ['barTools', 'leftPanel', 'originPlanes', 'projection', 'rightPanel', 'theme', 'treeExpanded'],
     );
     const restored = createWorkspaceStore({ storage }).getState();
     expect(restored.theme).toBe('light');
@@ -389,7 +389,7 @@ describe('every persisted setting has a validator', () => {
 
   it('validatePersisted returns every persisted key, so none is left out of a saved state', () => {
     expect(Object.keys(validatePersisted({})).sort()).toEqual(
-      ['leftPanel', 'originPlanes', 'projection', 'rightPanel', 'theme', 'treeExpanded'],
+      ['barTools', 'leftPanel', 'originPlanes', 'projection', 'rightPanel', 'theme', 'treeExpanded'],
     );
   });
 });

@@ -1,7 +1,7 @@
 // What sits on the shaft of a motor: whether the motor can turn it, and whether the shaft comes out at the far side. Both build without
 // a word, and neither shows in a list of sizes.
 
-import { MOTORS, type Compiled, type Diag } from '@cad/document';
+import { shaftOf, type Compiled, type Diag } from '@cad/document';
 import { dirOf } from './exploded';
 import type { BodyFacts3D } from './report';
 
@@ -23,12 +23,13 @@ const SLIPS = 0.2;
 const n = (x: number): string => String(Number(x.toFixed(2)) + 0);
 
 export function onShafts(compiled: Compiled, bodies: readonly BodyFacts3D[]): OnShaft[] {
-  const motors = new Map(compiled.document.features.flatMap((f) => (f.kind === 'standardPart' && f.part === 'motor' ? [[f.id, f] as const] : [])));
+  const motors = new Map(compiled.document.features.flatMap((f) => (f.kind === 'standardPart' && shaftOf(f) ? [[f.id, f] as const] : [])));
   const turning = compiled.joints.flatMap((j): OnShaft[] => {
     const f = j.kind === 'hinge' && j.on !== undefined ? motors.get(j.on) : undefined;
     const [motor, part] = f ? [f.id, j.body].map((id) => bodies.find((b) => b.id === id)) : [];
-    const across = f && MOTORS[f.size]?.shaft.across;
-    if (!f || !motor || !part || !across) return [];
+    const across = f && shaftOf(f)?.across;
+    // On a sketch it may lean, and the numbers below are along X, Y or Z.
+    if (!f || f.on || !motor || !part || !across) return [];
     const dir = dirOf(f.facing);
     const k = dir.findIndex((x) => x !== 0);
     const shaft = motor.round.find((r) => r.along === 'XYZ'[k] && Math.abs(r.diameter - across) < 0.01)?.at[0];
@@ -39,14 +40,14 @@ export function onShafts(compiled: Compiled, bodies: readonly BodyFacts3D[]): On
     return [{ body: part.id, motor: motor.id, play: Math.min(...holes.map((r) => r.diameter)) - across, out: out > 0.05 ? out : 0 }];
   });
   const used = new Set(compiled.joints.flatMap((j) => ('on' in j && j.on !== undefined ? [j.on] : [])));
-  return [...turning, ...[...motors.keys()].filter((id) => !used.has(id) && bodies.some((b) => b.id === id)).map((motor) => ({ motor, play: 0, out: 0 }))];
+  return [...turning, ...[...motors].filter(([id, f]) => f.part === 'motor' && !used.has(id) && bodies.some((b) => b.id === id)).map(([motor]) => ({ motor, play: 0, out: 0 }))];
 }
 
 /** A hole that the shaft slips in: the model shows the part turning, and the real motor would turn alone. */
 export function slipping(compiled: Compiled, on: readonly OnShaft[]): Diag[] {
   return on.flatMap((x): Diag[] => (x.body === undefined || x.play <= SLIPS ? [] : [{
     severity: 'warning', code: 'LOOSE_ON_SHAFT', span: compiled.steps.get(x.body)?.span ?? { start: 0, end: 0 },
-    message: `the hole of '${x.body}' is ${n(x.play)} mm wider than the shaft of '${x.motor}', so the motor cannot turn it`,
+    message: `the hole of '${x.body}' is ${n(x.play)} mm wider than the shaft of '${x.motor}', so one slips on the other`,
     hint: 'Make the hole the diameter of the shaft + tight, so that it is pressed on.',
   }]));
 }

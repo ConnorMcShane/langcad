@@ -3,7 +3,7 @@
 // The numbers of a screw size come from the ISO table in the document package; the dialog fills them in, it never looks
 // them up while the feature is built.
 
-import { ANGLE, ISO_METRIC_HOLES, isoMetricHole, type HoleDepth, type HoleFeature, type HoleHead, type Id } from '@cad/document';
+import { ANGLE, INSERT_ROOM, ISO_METRIC_HOLES, isoMetricHole, THREADED_INSERTS, type HoleDepth, type HoleFeature, type HoleHead, type Id } from '@cad/document';
 import { checkScalar, fail, nameCheck, positiveLength, type BuildContext, type BuildResult, type FieldErrors } from './feature-forms';
 import { countersinkOf, counterboreOf } from './screw-heads';
 
@@ -14,6 +14,7 @@ export const HOLE_FITS = [
   { value: 'close', label: 'Close' },
   { value: 'normal', label: 'Normal' },
   { value: 'loose', label: 'Loose' },
+  { value: 'insert', label: 'Brass insert' },
 ] as const;
 export type HoleFit = (typeof HOLE_FITS)[number]['value'];
 
@@ -50,6 +51,10 @@ export interface HoleDraft {
 
 /** The diameter of a screw size and fit, as an expression in mm: the tapping drill for "tapped size". Undefined for a size not in the table. */
 export function screwDiameter(designation: string, fit: HoleFit): string | undefined {
+  if (fit === 'insert') {
+    const s = THREADED_INSERTS[designation];
+    return s && `${s.hole} mm`;
+  }
   const row = isoMetricHole(designation);
   if (!row) return undefined;
   const mm = fit === 'tapped' ? row.tapDrill : row.clearance[fit];
@@ -70,7 +75,15 @@ export function screwOf(expr: string): { size: string; fit: HoleFit } | null {
     ];
     for (const [fit, mm] of fits) if (Math.abs(mm - v) < 1e-9) return { size: row.designation, fit };
   }
+  // Last: the hole of an M2 insert is also a close fit for M3.
+  for (const [size, s] of Object.entries(THREADED_INSERTS)) if (Math.abs(s.hole - v) < 1e-9) return { size, fit: 'insert' };
   return null;
+}
+
+/** How deep the hole for an insert is, as an expression. Undefined for a size without one. */
+export function insertDepth(size: string): string | undefined {
+  const s = THREADED_INSERTS[size];
+  return s && `${Number((s.length + INSERT_ROOM.below).toFixed(1))} mm`;
 }
 
 /** The draft of a new hole. The body is the one the sketch is on, or the first body. */

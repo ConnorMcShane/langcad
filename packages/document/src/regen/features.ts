@@ -13,7 +13,7 @@ import { buildGraph, findCycles } from '../graph/graph';
 import { evaluateParameters } from './parameter-values';
 import { copiedEdgesOf, pinCopiedEdges, type CopiedEdge } from './copied-edges';
 import { curvesFromSolved, detectProfiles, ellipsesFromSolved, regionKey, sortedUnique, type DetectedRegion, type DetectedLoop, type LoopPiece, type ProfileAnalysis, type ProfileIssue } from '../sketch/profiles';
-import { textContours } from '../sketch/text-outline';
+import { textCurves } from '../sketch/text-outline';
 import { resolveRef, trackShape, type ResolveOptions, type TrackedShape } from '../provenance/provenance';
 import type {
   BodyOperation,
@@ -54,6 +54,7 @@ import { evalHelix, type HelixCurve } from './kinds/helix';
 import { evalThread } from './kinds/thread';
 import { evalImport } from './kinds/import';
 import { evalMove } from './kinds/move';
+import { evalCable } from './kinds/cable';
 import { evalPlace } from './kinds/place';
 import { evalRotate } from './kinds/rotate';
 import { evalScale } from './kinds/scale';
@@ -882,7 +883,7 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
       [...curvesFromSolved(entities.filter((e) => !helperIds.has(e.id)), res.points, res.radii), ...extra.filter((e): e is Extract<ExtraSketchEntity, { kind: 'text' }> => e.kind === 'text').flatMap((e) => {
         const anchor = res.points[e.anchor];
         if (!anchor) throw new Error(`Text "${e.value}" refers to missing anchor ${e.anchor}.`);
-        return textContours(e.value, e.height, e.font, e.rotation, anchor).map((points, i) => ({ id: `${e.id}:outline:${i}`, shape: { kind: 'spline' as const, points } }));
+        return textCurves(e, anchor);
       })],
       ellipsesFromSolved(entities, res.points, res.ellipses),
     );
@@ -1072,14 +1073,17 @@ export async function sweepRegions(
   ctx: EvalContext,
   step: (region: ProfileRegion) => KernelOp,
 ): Promise<Solid> {
-  let acc: Solid | undefined;
-  for (const region of regions) {
-    const r = await ctx.kernel(step(region), []);
-    const sweep = solidOf(featureId, r, []);
-    acc = acc === undefined ? sweep : await booleanStep(ctx, featureId, 'fuse', acc, sweep);
+  let solids: Solid[] = [];
+  for (const region of regions) solids.push(solidOf(featureId, await ctx.kernel(step(region), []), []));
+  // Joined in pairs, and the pairs in pairs: a line of text has dozens of regions, and a chain would go through all of it for each.
+  while (solids.length > 1) {
+    const next: Solid[] = [];
+    for (let i = 0; i < solids.length; i += 2) next.push(i + 1 < solids.length ? await booleanStep(ctx, featureId, 'fuse', solids[i]!, solids[i + 1]!) : solids[i]!);
+    solids = next;
   }
-  if (acc === undefined) throw fail('NO_PROFILE', 'the profile has no regions');
-  return acc;
+  const [all] = solids;
+  if (all === undefined) throw fail('NO_PROFILE', 'the profile has no regions');
+  return all;
 }
 
 /** Combines a newly created solid into the feature's body, or makes it a new body. */
@@ -1235,14 +1239,15 @@ export async function evalExtrude(f: ExtrudeFeature, ctx: EvalContext): Promise<
   return { state: { state: 'ok' }, out: await applyCreation(f, created, ctx, sel.frame) };
 }
 
-export async function evalRevolve(f: RevolveFeature, ctx: EvalContext): Promise<Outcome> {
+/** The solid the revolve makes, not yet combined with a body. */
+export async function revolveSolid(f: RevolveFeature, ctx: EvalContext): Promise<Solid> {
   const sel = selectProfiles(f.profiles, ctx);
   if (f.axis.sketchId !== sel.sketchId) throw fail('AXIS_SKETCH', 'the revolve axis must be a line of the profile sketch');
   // The axis is the sketch line's, read by the one resolver that Rotate uses (regen/axis.ts), so both agree (P8-06).
   const axis = sketchLineAxis(f.axis, `Revolve "${f.name}"`, ctx);
   const angle = positive(f.angle, ANGLE, ctx.values, 'angle');
   if (angle > 2 * Math.PI + 1e-9) throw fail('BAD_ANGLE', 'the revolve angle cannot exceed a full turn', whole(f.angle.expr));
-  const created = await sweepRegions(f.id, sel.regions, ctx, (region) => ({
+  return sweepRegions(f.id, sel.regions, ctx, (region) => ({
     op: 'revolve',
     frame: sel.frame,
     region,
@@ -1250,7 +1255,10 @@ export async function evalRevolve(f: RevolveFeature, ctx: EvalContext): Promise<
     axisDir: axis.dir,
     angle,
   }));
-  return { state: { state: 'ok' }, out: await applyCreation(f, created, ctx) };
+}
+
+export async function evalRevolve(f: RevolveFeature, ctx: EvalContext): Promise<Outcome> {
+  return { state: { state: 'ok' }, out: await applyCreation(f, await revolveSolid(f, ctx), ctx) };
 }
 
 // ---------- reference planes ----------
@@ -1318,16 +1326,68 @@ export function resolveAll(refs: readonly TopoRef[], tracked: TrackedShape, opti
 /** The key part that marks a face the kernel gave no creation label (provenance.ts keys it "F/unlabeled:<index>"). */
 export const UNLABELED = '/unlabeled:';
 
+/** With more edges than this, the search for the ones that work would take too long. */
+const MOST_EDGES = 60;
+
+/**
+ * All edges at once, as asked. When that fails and there are several, one edge without room must not cost the others their
+ * round: halves of the list are tried on top of what already works, so the edges that fail are found one by one. When fewer
+ * than half of the edges work, the size is wrong and not an edge, and the first failure stands.
+ */
+async function asManyEdges(edges: readonly SubshapeAddr[], run: (some: readonly SubshapeAddr[]) => Promise<KernelResult>): Promise<{ result: KernelResult; left: readonly SubshapeAddr[] }> {
+  try {
+    return { result: await run(edges), left: [] };
+  } catch (first) {
+    if (!isKernelFailure(first) || first.code !== 'FAILED_OPERATION' || edges.length < 2 || edges.length > MOST_EDGES) throw first;
+    let works: readonly SubshapeAddr[] = [];
+    let result: KernelResult | undefined;
+    const left: SubshapeAddr[] = [];
+    const take = async (some: readonly SubshapeAddr[], known = false): Promise<void> => {
+      if (left.length * 2 > edges.length) throw first;
+      if (!known) {
+        try {
+          const next = [...works, ...some];
+          result = await run(next);
+          works = next;
+          return;
+        } catch (e) {
+          if (!isKernelFailure(e) || e.code !== 'FAILED_OPERATION') throw e;
+        }
+      }
+      if (some.length === 1) {
+        left.push(some[0]!);
+        return;
+      }
+      const mid = Math.ceil(some.length / 2);
+      await take(some.slice(0, mid));
+      await take(some.slice(mid));
+    };
+    await take(edges, true);
+    if (!result || left.length * 2 > edges.length) throw first;
+    return { result, left };
+  }
+}
+
+/** Where edges lie, by the steps that made the faces on both sides of each. */
+function between(edges: readonly SubshapeAddr[], tracked: TrackedShape): readonly (readonly string[])[] {
+  const maker = new Map(tracked.items.flatMap((i) => (i.kind === 'face' ? [[i.key, i.createdBy] as const] : [])));
+  return edges.map((e) => {
+    const key = tracked.items.find((i) => i.kind === 'edge' && i.index === e.index)?.key ?? '';
+    return [...new Set(key.replace(/#.*$/, '').split('&').flatMap((k) => maker.get(k) ?? []))].sort();
+  });
+}
+
 export async function evalEdgeOp(f: FilletFeature | ChamferFeature, ctx: EvalContext): Promise<Outcome> {
   const found = ctx.bodyFor(f.target);
   if (!found) throw bodyMissing(ctx, f.id, f.target, `body ${f.target} is not available`);
   const input = refuseUnsewn(found, `The ${f.kind} of "${f.name}"`);
   const size = f.kind === 'fillet' ? positive(f.radius, LENGTH, ctx.values, 'radius') : positive(f.distance, LENGTH, ctx.values, 'distance');
   const edges: SubshapeAddr[] = resolveAll(f.edges, input.tracked, ctx.resolve).map((index) => ({ input: 0, kind: 'edge', index }));
-  const op: KernelOp = f.kind === 'fillet' ? { op: 'fillet', radius: size, edges } : { op: 'chamfer', distance: size, edges };
-  const result = await ctx.kernel(op, [input.token]);
+  const run = (some: readonly SubshapeAddr[]): Promise<KernelResult> => ctx.kernel(f.kind === 'fillet' ? { op: 'fillet', radius: size, edges: some } : { op: 'chamfer', distance: size, edges: some }, [input.token]);
+  const { result, left } = await asManyEdges(edges, run);
   const solid = solidOf(f.id, result, [input.tracked]);
-  return { state: { state: 'ok' }, out: outputOf([{ bodyId: input.bodyId, token: solid.token, sessionId: ctx.sessionId, tracked: solid.tracked, bounds: solid.bounds, solids: solid.solids, volume: solid.volume }]) };
+  const skipped = left.length > 0 ? { summary: `${left.length} of ${edges.length} edges stayed sharp: they have no room for this size.`, leftSharp: { of: edges.length, beside: between(left, input.tracked) } } : {};
+  return { state: { state: 'ok', ...skipped }, out: outputOf([{ bodyId: input.bodyId, token: solid.token, sessionId: ctx.sessionId, tracked: solid.tracked, bounds: solid.bounds, solids: solid.solids, volume: solid.volume }]) };
 }
 
 /**
@@ -1454,6 +1514,8 @@ export async function evaluateActive(f: Feature, ctx: EvalContext): Promise<Outc
       return evalRotate(f, ctx);
     case 'place':
       return evalPlace(f, ctx);
+    case 'cable':
+      return evalCable(f, ctx);
     case 'scale':
       return evalScale(f, ctx);
     case 'rib':

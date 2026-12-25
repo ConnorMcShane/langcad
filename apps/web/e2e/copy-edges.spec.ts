@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { bodyVolumes, clickWorld, makeBlock, open, waitIdle, type LocalWindow } from './pattern-helpers';
 import { settleCamera } from './camera-wait';
 
-const SHOT_DIR = '/private/tmp/claude-501/s/468759476169/scratchpad/p4-copy-edges/';
+const SHOT_DIR = 'test-results/shots/p4-copy-edges/';
 
 interface EntityView {
   kind: string;

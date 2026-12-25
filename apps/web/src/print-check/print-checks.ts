@@ -29,6 +29,7 @@ import {
   type PrintMesh,
   type Vec3,
 } from './print-mesh';
+import { betterWay, waysUp } from '@cad/engine/way-up';
 import { TriangleGrid } from './ray-grid';
 
 export type UpAxis = 'z' | '-z' | 'x' | '-x' | 'y' | '-y';
@@ -117,6 +118,8 @@ export interface PartPrintReport {
   readonly footprint: readonly [number, number];
   readonly overhangArea: number;
   readonly bedArea: number;
+  /** Another way up with clearly less overhang, or null. */
+  readonly better: { readonly up: UpAxis; readonly overhang: number } | null;
   readonly lumps: number;
   readonly boundaryEdges: number;
   readonly nonManifoldEdges: number;
@@ -150,7 +153,7 @@ export const PRINT_CHECK_LIMITS: readonly string[] = [
   'A wall is measured along the surface normal to the far side. A wall that is thin only at a slant can read thicker than it is.',
   'Overhangs are read from the display facets of the part. Support is not computed: the check gives the area of the overhang, not where supports belong.',
   'Only round holes are checked for size. Slots and other shapes are not.',
-  'The bed fit uses the part\'s box in the chosen orientation. Rotating the part to fit a bed is not searched.',
+  'The bed fit looks at one part at a time, turned flat on the plate in steps of 1 degree. How several parts lie together is up to your slicer.',
   'The closed-surface check reads the display mesh. The kernel validity check reads the exact shape.',
 ];
 
@@ -221,10 +224,11 @@ async function checkPart(part: PrintPart, options: PrintOptions, hooks: PrintHoo
     problems.push({ kind: 'bed', text: `The part is ${round(height)} mm tall in this orientation. The bed is ${bed.z} mm high. Turn the part, or print it in pieces.`, at: null });
   }
   const fitsFootprint = (footprint[0] <= bed.x + 1e-6 && footprint[1] <= bed.y + 1e-6) || (footprint[0] <= bed.y + 1e-6 && footprint[1] <= bed.x + 1e-6);
+  const turn = fitsFootprint ? undefined : turnThatFits(m, up, bed);
   if (!fitsFootprint) {
     problems.push({
       kind: 'bed',
-      text: `The footprint is ${round(footprint[0])} × ${round(footprint[1])} mm. The bed is ${bed.x} × ${bed.y} mm.`,
+      text: `The footprint is ${round(footprint[0])} × ${round(footprint[1])} mm. The bed is ${bed.x} × ${bed.y} mm. ${turn === undefined ? 'It does not fit in any direction: print it in pieces.' : `It fits when you turn it ${turn}° flat on the plate, in your slicer.`}`,
       at: null,
     });
   }
@@ -359,6 +363,7 @@ async function checkPart(part: PrintPart, options: PrintOptions, hooks: PrintHoo
     footprint,
     overhangArea,
     bedArea,
+    better: betterOf(m, options.up),
     lumps,
     boundaryEdges: edges.boundary,
     nonManifoldEdges: edges.nonManifold,
@@ -381,6 +386,7 @@ function emptyReport(part: PrintPart, problems: Problem[], started: number): Par
     footprint: [0, 0],
     overhangArea: 0,
     bedArea: 0,
+    better: null,
     lumps: 0,
     boundaryEdges: 0,
     nonManifoldEdges: 0,
@@ -441,6 +447,30 @@ function triangleCentroidOfFace(m: PrintMesh, face: number): Vec3 | null {
     }
   }
   return best < 0 ? null : centroidOf(m, best);
+}
+
+function betterOf(m: PrintMesh, now: UpAxis): PartPrintReport['better'] {
+  const found = betterWay(waysUp([m]), now);
+  return found ? { up: found.best.up, overhang: found.best.overhang } : null;
+}
+
+/** The smallest turn flat on the plate (degrees) with which the part fits the bed, or undefined. */
+export function turnThatFits(m: PrintMesh, up: Vec3, bed: { readonly x: number; readonly y: number }): number | undefined {
+  const [a, b] = [0, 1, 2].filter((k) => Math.abs(up[k]!) < 0.5) as [number, number];
+  for (let deg = 0; deg < 180; deg++) {
+    const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+    let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let i = 0; i < m.positions.length; i += 3) {
+      const [p, q] = [m.positions[i + a]!, m.positions[i + b]!];
+      const [x, y] = [c * p - s * q, s * p + c * q];
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }
+    if (x1 - x0 <= bed.x + 1e-6 && y1 - y0 <= bed.y + 1e-6) return deg;
+  }
+  return undefined;
 }
 
 export function round(value: number, digits = 1): number {

@@ -331,7 +331,7 @@ Run one at a time (each prints lines starting with `RESULT`):
 | `node scripts/helix.mjs` | section 4 |
 | `node scripts/thread.mjs` | section 5 (solids and cosmetic), about 10 minutes on the loaded machine |
 | `node scripts/thread-history.mjs` | thread cut history (section 7) |
-| `node scripts/gen-5mb.mjs` | writes `torus.stl`, `torus.3mf`, `plate.step` into `/private/tmp/claude-501/s/468759476169/scratchpad/r6-00` (about 90 s; set `HOLES=1250` to match the numbers) |
+| `node scripts/gen-5mb.mjs` | writes `torus.stl`, `torus.3mf`, `plate.step` into `a temporary folder` (about 90 s; set `HOLES=1250` to match the numbers) |
 | `node scripts/import.mjs step-small` | section 6a |
 | `node scripts/import.mjs step-big` | section 6b (needs the generated files) |
 | `node scripts/import.mjs stl` | section 6c (about 1 min) |

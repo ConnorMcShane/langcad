@@ -12,9 +12,14 @@ Under the reply is a list of the sizes that were not in your message. Correct on
 **From a photo or a drawing**
 
 - Write one size that you know, such as the total width, when the picture has no sizes on it. A photo gives the shape, not how large it is.
+- A PDF works too. The app turns its pages into pictures on this computer. From a PDF with more than four pages you choose the ones with the drawing.
 - Click the picture in the conversation to lay it over the part. Turn and zoom the part behind it, and move the slider between part and picture to see where they differ.
 
 Press Enter to send, Shift+Enter for a new line, and Escape to stop a reply.
+
+**In its own window**
+
+The button beside the Assistant tab opens the assistant in a window of its own. Move it to a second screen, and the 3D view gets the whole width. The conversation goes on as it was. Close the window, or choose **Bring it back here** in the side panel, and it is back in its place.
 
 **Good requests**
 

@@ -4,7 +4,7 @@
 // document's own profile detection (SketchOutput.regions), so a region picked here is the same profile an extrude uses:
 // its key and its outer and hole entity ids are what ProfileRef stores.
 
-import type { DetectedRegion, PlaneFrame, SketchOutput } from '@cad/document';
+import { isTextPiece, materialRegions, type DetectedRegion, type PlaneFrame, type SketchOutput } from '@cad/document';
 import type { Id, SketchEntity } from '../sketch/model/types';
 import { resolveSketch } from '../sketch/geometry/resolve';
 import { sampleCurve } from '../sketch/geometry/curves';
@@ -214,4 +214,14 @@ export function defaultRegion(regions: readonly DetectedRegion[]): DetectedRegio
     if (others.every((r) => holeIds.has(r.outer.entities.join('|')))) return candidate;
   }
   return null;
+}
+
+/**
+ * All the regions a new feature starts with: the one of defaultRegion, or, for a sketch that holds only text, every letter
+ * without the holes in it. Nobody means one letter of a word.
+ */
+export function defaultRegions(regions: readonly DetectedRegion[]): readonly DetectedRegion[] {
+  if (regions.length > 1 && regions.every((r) => r.outer.entities.every(isTextPiece))) return materialRegions(regions);
+  const one = defaultRegion(regions);
+  return one ? [one] : [];
 }

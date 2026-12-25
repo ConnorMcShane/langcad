@@ -22,12 +22,17 @@ export type IconName =
   | 'split'
   | 'thread'
   | 'standardPart'
+  | 'save-part'
   | 'place'
+  | 'cable'
   | 'joint'
+  | 'gears'
   | 'delete-part'
   | 'mirror'
   | 'measure'
   | 'printcheck'
+  | 'export'
+  | 'steps'
   | 'drawing'
   | 'face'
   | 'edge'
@@ -37,6 +42,8 @@ export type IconName =
   | 'logo'
   | 'panel-left'
   | 'panel-right'
+  | 'own-window'
+  | 'pin'
   | 'sun'
   | 'moon'
   | 'fit'
@@ -181,12 +188,35 @@ const PATHS: Record<IconName, ReactElement> = {
       <circle cx="11.4" cy="11.4" r="1.2" />
     </>
   ),
+  // A cable: a wire that swings from one socket to another.
+  cable: (
+    <>
+      <path d="M1.5 2h3.6v4H1.5zM10.9 10h3.6v4h-3.6z" />
+      <path d="M5.1 4h2.2c3.6 0-2 8 1.6 8h2" style={ACCENT} />
+    </>
+  ),
+  // Save to library: a part that goes onto a shelf.
+  'save-part': (
+    <>
+      <path d="M1.5 14h13M2.5 14V9.8M13.5 14V9.8" />
+      <path d="M5 11.5h6v2.5H5z" />
+      <path d="M8 1.5v6.8M5.4 5.8L8 8.4l2.6-2.6" style={ACCENT} />
+    </>
+  ),
   // A joint: an arm that turns about a pin.
   joint: (
     <>
       <circle cx="4.5" cy="11.5" r="2.5" />
       <path d="M6.3 9.7L12.5 3.5" />
       <path d="M8.5 13.5a6 6 0 0 0 3.6-5M10.6 9.6l1.5-1.3 1.2 1.6" style={ACCENT} />
+    </>
+  ),
+  // Gears: a large wheel and a small one that it drives.
+  gears: (
+    <>
+      <circle cx="5.8" cy="9.6" r="3" />
+      <path d="M5.8 5v1.6M5.8 12.6v1.6M1.2 9.6h1.6M8.8 9.6h1.6M2.6 6.4l1.1 1.1M7.9 11.7L9 12.8M2.6 12.8l1.1-1.1" />
+      <path d="M12 2.9a2 2 0 1 1-.01 0M12 1.4v1.5M12 6.9v1.5M8.5 4.9H10M14 4.9h1.5" style={ACCENT} />
     </>
   ),
   // Fit parts together: a peg going into the socket of another part.
@@ -333,6 +363,18 @@ const PATHS: Record<IconName, ReactElement> = {
       <path d="M8 1.8v8.2M5.2 7.3 8 10.1l2.8-2.8" style={ACCENT} />
     </>
   ),
+  steps: (
+    <>
+      <path d="M2 13.8h12v-3.6h-4V6.6H6V10.2H2z" />
+      <path d="M8 1.4v3M6.7 3.2 8 4.5l1.3-1.3" style={ACCENT} />
+    </>
+  ),
+  export: (
+    <>
+      <path d="M2.2 10v3.8h11.6V10" />
+      <path d="M8 10.2V2M5.2 4.7 8 1.9l2.8 2.8" style={ACCENT} />
+    </>
+  ),
   rename: <path d="M6 2.5h4M6 13.5h4M8 2.5v11" />,
   lock: (
     <>
@@ -413,6 +455,19 @@ const PATHS: Record<IconName, ReactElement> = {
     <>
       <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
       <path d="M10 2.5v11" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M5.5 2.5h5M6.3 2.5v4L4 9h8L9.7 6.5v-4" />
+      <path d="M8 9v4.5" />
+    </>
+  ),
+  // A panel that goes out into a window of its own.
+  'own-window': (
+    <>
+      <path d="M7 3H2.5v10.5H13V9" />
+      <path d="M9.5 2.5h4v4M13.2 2.8L7.5 8.5" style={ACCENT} />
     </>
   ),
   sun: (

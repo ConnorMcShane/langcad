@@ -1,6 +1,6 @@
 // The Drawing tool: a drawing with sizes for each part that is shown.
 import { createStore } from 'zustand/vanilla';
-import type { ModelDocument, TessellatedBody } from '@cad/document';
+import type { ModelDocument, SheetMark, TessellatedBody } from '@cad/document';
 import { partsList } from '@cad/engine/parts';
 import type { downloadFile } from '../export/ui/download';
 import { zipEntries } from '../export/threemf/zip';
@@ -31,12 +31,12 @@ export function bodyWithFaces(mesh: Pick<DisplayMesh, 'positions' | 'normals' | 
 }
 
 /** One sheet for each part to make: copies share one, and bought parts need none. With nothing to make, every body gets one. */
-export function drawingInput(doc: ModelDocument, meshes: readonly DisplayMesh[], params: Parameters<typeof partsList>[2]): DrawingInput {
+export function drawingInput(doc: ModelDocument, meshes: readonly DisplayMesh[], params: Parameters<typeof partsList>[2], sheet: readonly SheetMark[] = []): DrawingInput {
   const shown = new Map(meshes.map((m) => [m.bodyId, m]));
   const bodies = doc.bodies.filter((b) => shown.has(b.id));
   const made = partsList(doc, bodies, params).filter((p) => p.get === 'make' && shown.has(p.id));
   const list = made.length > 0 ? made.map((p) => ({ id: p.id, name: p.name, count: p.count })) : bodies.map((b) => ({ id: b.id, name: b.name, count: 1 }));
-  return { title: doc.name, parts: list.map(({ id, name, count }) => ({ name, count, mesh: bodyWithFaces(shown.get(id)!) })) };
+  return { title: doc.name, parts: list.map(({ id, name, count }) => ({ id, name, count, mesh: bodyWithFaces(shown.get(id)!), added: sheet.flatMap((m, index) => (m.body === id ? [{ view: m.view, to: m.to, at: m.at, ...(m.from ? { from: m.from } : {}), ...(m.text === undefined ? {} : { text: m.text }), index }] : [])) })) };
 }
 
 const fileName = (s: string): string => s.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'part';

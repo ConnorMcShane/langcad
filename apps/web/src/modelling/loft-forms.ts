@@ -56,7 +56,7 @@ export function buildLoft(d: LoftDraft, ctx: BuildContext): BuildResult<LoftFeat
   const errors: FieldErrors = {};
   const nm = nameCheck(d.name);
   if (nm) errors.name = nm;
-  if (d.profiles.length < 2) errors.profiles = 'A loft needs two or more profiles, in order. Add a profile for each section.';
+  if (d.profiles.length < (d.endPoint === '' ? 2 : 1)) errors.profiles = 'A loft needs two or more profiles, in order, or one profile and an end point. Add a profile for each section.';
   else if (d.profiles.some((p) => p.outer.length === 0)) errors.profiles = 'Each section needs a closed region of a sketch.';
   if ((d.endSketch === '') !== (d.endPoint === '')) errors.endPoint = 'Choose a point of the sketch for the end point, or clear it.';
   const target = bodyChoice(d.operation, d.target, errors);

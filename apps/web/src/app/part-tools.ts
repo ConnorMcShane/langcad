@@ -3,7 +3,7 @@
 // Undo and redo come from the app commands, so the menu, the shortcuts and the toolbar cannot disagree.
 import { appCommands } from '../commands/app-commands';
 import { commandById } from '../commands/commands';
-import { openFeatureDialog, openJointDialog, openPlaneDialog, pickKindOf } from '../features/dialogs/dialog-session';
+import { openFeatureDialog, openGearsDialog, openJointDialog, openPlaneDialog, pickKindOf } from '../features/dialogs/dialog-session';
 import type { DialogKind } from '../modelling/feature-forms';
 import type { CombineOp } from '../modelling/combine-forms';
 import type { IconName } from '../ui/Icon';
@@ -11,6 +11,9 @@ import { startSketch } from './start-sketch';
 import { toggleMeasure } from '../measure/measure-controller';
 import { pickImportFile } from '../import/import-state';
 import { openDrawing } from '../drawing/drawing';
+import { openExport } from '../export/export-open';
+import { askGuide } from '../motion/motion-store';
+import { openSavePart } from '../library/save-part';
 import { openPrintCheck } from '../print-check/print-check-controller';
 
 /** What the toolbar knows that decides whether a tool is off. */
@@ -22,13 +25,18 @@ export interface PartToolState {
   readonly busy: boolean;
   /** Measure is on (P5-03b): its button is shown pressed. */
   readonly measuring?: boolean;
+  /** The model has two parts or more, so there is something to put together. */
+  readonly assembly?: boolean;
 }
 
-export type PartToolGroup = 'history' | 'sketch' | 'features' | 'assembly' | 'modify' | 'edges' | 'inspect';
+export type PartToolGroup = 'history' | 'sketch' | 'features' | 'assembly' | 'modify' | 'edges' | 'inspect' | 'make';
+
+/** The tools on the bar until the user chooses others. All the rest are one click away, under More. */
+export const USUAL_TOOLS: readonly string[] = ['sketch', 'plane', 'undo', 'redo', 'extrude', 'revolve', 'sweep', 'hole', 'pattern', 'mirror', 'boolean', 'standardPart', 'cable', 'place', 'joint', 'gears', 'move', 'rotate', 'fillet', 'chamfer', 'shell', 'measure', 'print-check', 'drawing', 'guide', 'export'];
 
 /** The name of a part toolbar group, as its accessible name and in tool search. */
 export function partGroupName(group: PartToolGroup): string {
-  return { history: 'History', sketch: 'Sketch', features: 'Features', assembly: 'Assembly', modify: 'Modify', edges: 'Edge features', inspect: 'Inspect' }[group];
+  return { history: 'History', sketch: 'Sketch', features: 'Features', assembly: 'Assembly', modify: 'Modify', edges: 'Edge features', inspect: 'Inspect', make: 'Make it' }[group];
 }
 
 /** One method of a split tool (the arrow beside the button): it has its own label, help and run. */
@@ -91,7 +99,7 @@ function printCheckTool(): PartTool {
     label: 'Check for 3D printing',
     text: 'Print check',
     icon: 'printcheck',
-    group: 'inspect',
+    group: 'make',
     testId: 'print-check-tool',
     keywords: ['3d print', 'printing', 'printable', 'printability', 'slicer', 'wall thickness', 'thin wall', 'overhang', 'support', 'bed', 'printer', 'hole size', 'validate', 'closed', 'watertight', 'check', 'stl'],
     help: 'Check the visible parts for printing: closed and valid, size against the bed, thin walls, small holes, overhangs and flat bottoms. Nothing is changed.',
@@ -107,7 +115,7 @@ function drawingTool(): PartTool {
     label: 'Drawing with sizes',
     text: 'Drawing',
     icon: 'drawing',
-    group: 'inspect',
+    group: 'make',
     testId: 'drawing-tool',
     keywords: ['drawing', 'technical drawing', 'blueprint', 'views', 'front', 'top', 'side', 'dimensions', 'sizes', 'pdf', 'print', 'paper', 'a4', 'svg', '2d', 'sheet', 'workshop'],
     help: 'Draw each visible part from the front, the top and the right with its sizes, on an A4 sheet to print or keep. Nothing is changed.',
@@ -116,19 +124,84 @@ function drawingTool(): PartTool {
   };
 }
 
-/** Screws, nuts, washers and bearings from a shop, put into the holes that are clicked. */
+/** The assembly guide: what to buy, what to make, and how it goes together. */
+function guideTool(): PartTool {
+  return {
+    id: 'guide',
+    label: 'Assembly guide',
+    text: 'Guide',
+    icon: 'steps',
+    group: 'make',
+    testId: 'guide-tool',
+    keywords: ['assembly', 'instructions', 'manual', 'ikea', 'steps', 'step by step', 'bom', 'bill of materials', 'parts list', 'shopping list', 'buy', 'build', 'put together', 'print', 'pdf'],
+    help: 'How to put it together, step by step with pictures, with what to buy, what to make and which tools you need. To print or save.',
+    disabled: (s) => s.locked || s.busy || s.assembly !== true,
+    disabledWhy: (s) => (s.assembly === true ? 'Finish what is open first.' : 'A guide needs two parts or more.'),
+    run: askGuide,
+  };
+}
+
+/** The files for a printer or another program. */
+function exportTool(): PartTool {
+  return {
+    id: 'export',
+    label: 'Export for printing',
+    text: 'Export',
+    icon: 'export',
+    group: 'make',
+    testId: 'export-tool',
+    keywords: ['save as', 'download', 'stl', '3mf', 'step', 'file', 'slicer', 'bambu', '3d print', 'printer', 'share'],
+    help: 'Save the part as 3MF or STL for your slicer, or as STEP for another CAD program.',
+    disabled: (s) => s.locked || s.busy,
+    run: openExport,
+  };
+}
+
+/** Screws, nuts, washers, bearings and inserts from a shop, put into the holes that are clicked. */
 function insertTool(): PartTool {
   return {
     id: 'standardPart',
-    label: 'Insert a screw, nut, washer, bearing or motor',
+    label: 'Insert a screw, nut, washer, bearing, brass insert, motor or electronics',
     text: 'Insert',
     icon: 'standardPart',
     group: 'assembly',
     testId: 'new-standard-part',
-    keywords: ['screw', 'bolt', 'nut', 'washer', 'bearing', 'fastener', 'hardware', 'standard part', 'bought', 'motor', 'servo', 'stepper', 'NEMA 17', 'SG90', 'M3', 'M4', 'M5', '608', 'assembly'],
-    help: 'Put a real screw, nut, washer or ball bearing into the holes you click, or a motor on a face, with the holes it needs.',
+    keywords: ['screw', 'bolt', 'nut', 'washer', 'bearing', 'brass insert', 'threaded insert', 'heat-set insert', 'fastener', 'hardware', 'standard part', 'bought', 'motor', 'servo', 'stepper', 'NEMA 17', 'SG90', 'library', 'electronics', 'fader', 'slider', 'knob', 'potentiometer', 'encoder', 'button', 'key switch', 'LED', 'screen', 'touchscreen', 'Raspberry Pi', 'Arduino', 'Pico', 'M3', 'M4', 'M5', '608', 'assembly'],
+    help: 'Put a real screw, nut, washer, ball bearing or brass insert into the holes you click, or a motor, a control, a screen or a board on a face, with the holes or posts it needs.',
     disabled: (s) => s.locked || s.busy,
     run: () => openFeatureDialog({ mode: 'create', kind: 'standardPart' }, pickKindOf('standardPart')),
+  };
+}
+
+/** A drawn part goes into the user's own library, for every project. */
+function savePartTool(): PartTool {
+  return {
+    id: 'save-part',
+    label: 'Save a part to your library',
+    text: 'Save to library',
+    icon: 'save-part',
+    group: 'assembly',
+    testId: 'save-part-tool',
+    keywords: ['library', 'own part', 'my parts', 'save', 'reuse', 'standard part', 'custom', 'component', 'lamp holder', 'fitting'],
+    help: 'Keep a part that you drew, such as a lamp holder that you measured. You find it again under Insert in every project, with the hole and the screws it needs.',
+    disabled: (s) => s.locked || s.busy,
+    run: () => void openSavePart(),
+  };
+}
+
+/** A cable between two faces that are clicked. */
+function cableTool(): PartTool {
+  return {
+    id: 'cable',
+    label: 'Run a cable between two faces',
+    text: 'Cable',
+    icon: 'cable',
+    group: 'assembly',
+    testId: 'new-cable',
+    keywords: ['wire', 'wiring', 'lead', 'cord', 'USB', 'power', 'electronics', 'connect', 'harness'],
+    help: 'Click the face where a cable starts and the one where it ends, such as two sockets. Its length is in the parts list.',
+    disabled: (s) => s.locked || s.busy,
+    run: () => openFeatureDialog({ mode: 'create', kind: 'cable' }, pickKindOf('cable')),
   };
 }
 
@@ -161,6 +234,22 @@ function jointTool(): PartTool {
     help: 'Let a part turn, slide or move along with another one: click the two parts and the axis, and give it limits.',
     disabled: (s) => s.locked || s.busy,
     run: () => openJointDialog(null),
+  };
+}
+
+/** Gears, racks, belts and worms, which turn together from the start. */
+function gearsTool(): PartTool {
+  return {
+    id: 'gears',
+    label: 'Gears and belts',
+    text: 'Gears',
+    icon: 'gears',
+    group: 'assembly',
+    testId: 'new-gears',
+    keywords: ['gear', 'gear wheel', 'cog', 'teeth', 'pinion', 'rack', 'pulley', 'belt', 'timing belt', 'GT2', 'worm', 'reduction', 'ratio', 'transmission', 'drive'],
+    help: 'Draw two gears, a gear and a rack, two pulleys with a belt, or a worm and its wheel. They fit and turn together at once.',
+    disabled: (s) => s.locked || s.busy,
+    run: openGearsDialog,
   };
 }
 
@@ -420,8 +509,11 @@ export function partTools(): readonly PartTool[] {
     mirrorTool(),
     combineTool(),
     insertTool(),
+    savePartTool(),
+    cableTool(),
     placeTool(),
     jointTool(),
+    gearsTool(),
     transformTool('move'),
     transformTool('rotate'),
     transformTool('scale'),
@@ -435,6 +527,8 @@ export function partTools(): readonly PartTool[] {
     measureTool(),
     printCheckTool(),
     drawingTool(),
+    guideTool(),
+    exportTool(),
   ];
   return all;
 }

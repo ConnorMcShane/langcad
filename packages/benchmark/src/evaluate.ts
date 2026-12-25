@@ -41,9 +41,10 @@ export class Evaluator {
     return r;
   }
 
-  async mark(task: Task, program: string | null): Promise<Marks> {
+  /** `program`: its text, or what was measured of it already. */
+  async mark(task: Task, program: string | Part | null): Promise<Marks> {
     const { reference, start, floor } = await this.ready(task);
-    const part = program === null ? null : await measure(this.engine, program);
+    const part = typeof program === 'string' ? await measure(this.engine, program) : program;
     if (!part || !part.built.report.ok || !part.solid) {
       return { checks: task.checks.map((c) => ({ id: c.id, group: c.group, label: c.label, weight: c.weight, pass: false, expected: '', actual: part ? 'the program does not build' : 'there is no program' })), score: 0, overlap: null, turned: false };
     }

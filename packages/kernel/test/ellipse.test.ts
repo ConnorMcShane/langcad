@@ -1,6 +1,5 @@
 // P8-07 kernel: an ellipse as a profile loop. An ellipse extrudes to a solid of volume pi * a * b * h (checked to 1e-6), with its
-// rotation read from the bounding box, and as a hole in a rectangle. A sweep or a loft that takes an ellipse is refused by
-// name, and a degenerate ellipse (zero radius, or minor above major) is refused with a typed error. Every test releases what it
+// rotation read from the bounding box, and as a hole in a rectangle. It is swept too, and a degenerate ellipse (zero radius, or minor above major) is refused with a typed error. Every test releases what it
 // makes, and the session's handles are checked to return to the start.
 import { describe, expect, it } from 'vitest';
 import { KernelSession } from '../src/session.js';
@@ -118,12 +117,13 @@ describe('an ellipse is refused where it cannot be built', () => {
     expect(err.reason).toBe('INVALID_INPUT');
   });
 
-  it('a sweep that takes an ellipse profile is refused by name, not built', async () => {
+  it('a sweep takes an ellipse profile: along a straight path it has the volume of the extrusion', async () => {
     const k = await KernelSession.create();
     const face = await k.run({ op: 'profileFace', profile: { frame: frameXY, outer: ellipse(5, 2) } } as never, []);
     const path = await k.run({ op: 'path', start: [0, 0, 0], segments: [{ kind: 'line', to: [0, 0, 20] }] } as never, []);
-    const err = await failure(() => k.run({ op: 'sweep', orientation: 'fixed', corner: 'mitre' } as never, [face.shape, path.shape]));
-    expect(err.message).toMatch(/ellipse/i);
+    const bar = await k.run({ op: 'sweep', orientation: 'fixed', corner: 'mitre' } as never, [face.shape, path.shape]);
+    expect(Math.abs(bar.volume / (Math.PI * 5 * 2 * 20) - 1)).toBeLessThan(1e-6);
+    await k.release(bar.shape);
     await k.release(path.shape);
     await k.release(face.shape);
   });

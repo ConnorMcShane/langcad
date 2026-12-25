@@ -58,7 +58,12 @@ export interface RefIssue {
 
 export type FeatureState =
   /** `summary`: a sentence about the result for the tree, when the feature has one (an import's solids). */
-  | { readonly state: 'ok'; readonly summary?: string }
+  | {
+      readonly state: 'ok';
+      readonly summary?: string;
+      /** A fillet or chamfer that had to leave edges sharp: out of how many, and each by the steps that made the faces beside it. */
+      readonly leftSharp?: { readonly of: number; readonly beside: readonly (readonly string[])[] };
+    }
   | {
       readonly state: 'error';
       readonly code: string;

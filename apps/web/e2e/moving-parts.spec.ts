@@ -2,6 +2,7 @@
 // the picture only, and an edit puts everything back.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { pressTool } from './support/tools';
 
 const HINGED = readFileSync('packages/engine/examples/hinged-box.cad', 'utf8');
 const GEARS = readFileSync('packages/engine/examples/gear-pair.cad', 'utf8');
@@ -70,17 +71,17 @@ test('an assembly without joints comes apart in the view, and has a list of part
   await page.getByTestId('parts-toggle').click();
 
   // The guide: every step with its picture, and a file to keep.
-  await page.getByTestId('assembly-guide-open').click();
+  await page.getByTestId('guide-tool').click();
   const guide = page.frameLocator('[data-testid="assembly-guide-page"]');
-  await expect(guide.getByRole('heading', { level: 2 })).toHaveText(['Step 1 of 2', 'Step 2 of 2'], { timeout: 30_000 });
-  await expect(guide.getByRole('img')).toHaveCount(3);
+  await expect(guide.getByRole('heading', { level: 2 })).toHaveText(['To buy', 'To make', 'Tools', 'All parts', 'Step 1 of 2', 'Step 2 of 2'], { timeout: 30_000 });
+  await expect(guide.getByRole('img')).toHaveCount(9);
   const saved = page.waitForEvent('download');
   await page.getByTestId('assembly-guide-save').click();
   expect((await saved).suggestedFilename()).toBe('Bolted-clamp-assembly-guide.html');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('assembly-guide')).toHaveCount(0);
   // The drawings: a sheet for each part to make, none for the bought ones.
-  await page.getByTestId('drawing-tool').click();
+  await pressTool(page, 'drawing-tool');
   const sheets = page.frameLocator('[data-testid="drawing-page"]');
   await expect(sheets.getByRole('img')).toHaveCount(2, { timeout: 30_000 });
   await expect(sheets.getByRole('img', { name: 'Drawing of Upper' }).getByText('2 × ⌀5.5')).toBeVisible();

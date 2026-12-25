@@ -12,6 +12,7 @@ import { inflateRawSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { settleCamera } from './camera-wait';
 import { bodies, drawCircle, drawLine, expectBodies, expectVolume, finishSketch, openFresh, reload, rowNamed, save, settle, startSketchOn } from './sweep-helpers';
+import { pressTool } from './support/tools';
 
 type Pt = [number, number, number];
 
@@ -107,7 +108,7 @@ test('STEP import, a pipe joined, a split, save, reload, 3MF export and a fresh 
   await finishSketch(page);
 
   // Sweep, joined to the imported body.
-  await page.getByTestId('new-sweep').click();
+  await pressTool(page, 'new-sweep');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await rowNamed(page, 'Sketch 1').click();
   await expect(page.getByTestId('path-curve-list').locator('li')).toHaveCount(1);
@@ -123,8 +124,7 @@ test('STEP import, a pipe joined, a split, save, reload, 3MF export and a fresh 
   await page.getByTestId('plane-distance').fill('5 mm');
   await page.getByTestId('plane-ok').click();
   await expect(page.getByTestId('plane-dialog')).toHaveCount(0);
-  await page.getByTestId('new-combine-menu').click();
-  await page.getByTestId('new-combine-split').click();
+  await pressTool(page, 'new-combine-split');
   await expect(page.getByTestId('feature-dialog')).toHaveAttribute('data-kind', 'split');
   await page.getByRole('button', { name: 'Plane 1', exact: true }).click();
   await expect(page.getByTestId('split-plane')).toHaveText('Cut with Plane 1');

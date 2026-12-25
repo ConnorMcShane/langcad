@@ -33,6 +33,7 @@ function entityProblems(e: SketchEntity | ExtraSketchEntity): Problems {
       if (!finite(e.height) || e.height <= 0) out.push('The text height must be greater than zero.');
       if (typeof e.font !== 'string' || e.font.trim() === '') out.push('The font name is not given.');
       else if (e.font.length > FONT_LIMIT) out.push(`The font name is longer than ${FONT_LIMIT} characters.`);
+      if (e.align !== undefined && e.align !== 'center' && e.align !== 'right') out.push('The text is aligned at its center or its right, or not at all.');
       if (!finite(e.rotation)) out.push('The rotation of the text must be a number of radians.');
       return out;
     }

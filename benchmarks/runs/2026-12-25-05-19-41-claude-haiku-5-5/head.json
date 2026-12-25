@@ -1,0 +1,97 @@
+{
+ "schema": 1,
+ "id": "2026-12-25-05-19-41-claude-haiku-5-5",
+ "startedAt": "2026-12-25T05:19:41.188Z",
+ "finishedAt": "2026-12-25T05:31:02.163Z",
+ "note": "Again, with gears on an axle mended",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.17",
+  "guide": "1f239d64e8c4",
+  "app": "0.1.0",
+  "commit": "e0fe180",
+  "dirty": true
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.2222222222222222,
+  "byCategory": {
+   "machine": {
+    "score": 0.2222222222222222,
+    "taken": 1,
+    "total": 1,
+    "passed": 0,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 0.2222222222222222,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 0.2222222222222222,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "ms": 670786,
+  "usage": {
+   "input": 1289341,
+   "cached": 1062181,
+   "output": 147693
+  },
+  "failures": {
+   "shape": 1,
+   "structure": 1,
+   "falseClaim": 1
+  },
+  "errors": {
+   "USED_BEFORE": 4
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "machine-1-car",
+   "title": "Remote control car that drives and steers",
+   "category": "machine",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "a878e0e3f541",
+   "status": "partial",
+   "score": 0.2222222222222222,
+   "completed": true,
+   "ms": 670786,
+   "builds": 7,
+   "failures": [
+    "shape",
+    "structure",
+    "falseClaim"
+   ],
+   "picture": "machine-1-car.png"
+  }
+ ]
+}

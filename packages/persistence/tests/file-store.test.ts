@@ -188,6 +188,35 @@ describe('sweep: a file is removed only when nothing refers to it', () => {
     expect(await h.projects.listBlobs()).toHaveLength(1);
   });
 
+  it('keeps the shape of a part in the library of the user, also when no project refers to it', async () => {
+    const sha = sha256HexBytes(FILE);
+    let library: string[] = [sha];
+    const h = createMemoryRepository({ keepFiles: () => library });
+    for (const left of [1, 0]) {
+      const id = await projectWithImport(h, sha, FILE.byteLength);
+      const { token } = await writerFor(h, id);
+      await h.repository.storeFile(token, FILE);
+      expect((await h.repository.save(token, serializeProject(withImport(emptyDocument(id, 'Part'), sha, FILE.byteLength), '2026-01-02T00:00:00.000Z'), 1)).ok).toBe(true);
+      expect((await h.repository.delete(token)).ok).toBe(true);
+      expect(await h.projects.listBlobs()).toHaveLength(left);
+      // Out of the library: the next sweep may take it.
+      library = [];
+    }
+  });
+
+  it('carries the shape of an own part in the file of a project', async () => {
+    const h = createMemoryRepository();
+    const sha = sha256HexBytes(FILE);
+    const doc = emptyDocument('x', 'Shade');
+    const lamp = { id: 'lamp', kind: 'standardPart', name: 'Lamp', suppressed: false, part: 'part', size: 'Lamp holder', file: { sha256: sha }, places: [[0, 0, 0].map(() => ({ expr: '0 mm' }))], facing: 'Z' } as unknown as ModelDocument['features'][number];
+    const created = await h.repository.create('Shade', { ...doc, features: [lamp] });
+    if (!created.ok) throw new Error(created.error.message);
+    const { token } = await writerFor(h, created.value.id);
+    await h.repository.storeFile(token, FILE);
+    const exported = await h.repository.exportFile(created.value.id);
+    expect(exported.ok && JSON.parse(exported.value.text).blobs.map((b: { sha256: string }) => b.sha256)).toEqual([sha]);
+  });
+
   it('keeps a file stored by this session and not yet saved, even when a sweep runs', async () => {
     const h = createMemoryRepository();
     const id = await projectWithImport(h, 'd'.repeat(64), 1, 'Other');

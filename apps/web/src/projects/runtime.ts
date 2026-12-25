@@ -2,6 +2,7 @@
 // Browser pieces only: IndexedDB, Web Locks, localStorage, the download link and the page's lifecycle events.
 import { CURRENT_PROJECT_STORAGE_KEY, PROJECT_DATABASE_NAME, STORAGE_PREFIX } from '@cad/config';
 import { bindPageLifecycle, browserStorageManager, browserWriterLocks, createIndexedDbRepository, systemClock } from '@cad/persistence';
+import { ownPartFiles } from '../library/own-parts';
 import { attachImportBlobStore, modelling } from '../modelling/runtime';
 import { ProjectController } from './project-controller';
 import { sketchMode } from '../sketch-mode';
@@ -98,6 +99,7 @@ export const projects = new ProjectController({
       dbName: PROJECT_DATABASE_NAME,
       onNotice,
       wrapRecovery,
+      keepFiles: ownPartFiles,
     });
   },
   locks: browserWriterLocks(),

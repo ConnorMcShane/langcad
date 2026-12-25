@@ -1,7 +1,7 @@
 // Joints by hand: click the part and what holds it, and the bar at the foot of the view moves it. Each joint is one line of the program.
 import { expect, test, type Page } from '@playwright/test';
 import { settleCamera } from './camera-wait';
-import { bodyVolumes, clickWorld, open, waitIdle } from './pattern-helpers';
+import { bodyVolumes, clickFace, open, waitIdle } from './pattern-helpers';
 
 const PARTS = `model("Peg and block")
 s = sketch(on: XY) {
@@ -15,16 +15,6 @@ p = sketch(on: XY) {
 peg = extrude(p, distance: 20 mm)
 `;
 const text = (page: Page) => page.getByTestId('program-text');
-type V3 = [number, number, number];
-
-async function clickFace(page: Page, spot: V3): Promise<void> {
-  await expect.poll(() => page.evaluate((p) => {
-    const hook = (window as unknown as { __sketchStudio: { project(p: number[]): { x: number; y: number }; pickCanvas(x: number, y: number): { kind: string } | null } }).__sketchStudio;
-    const c = hook.project(p);
-    return hook.pickCanvas(c.x, c.y)?.kind;
-  }, spot)).toBe('face');
-  await clickWorld(page, spot);
-}
 const done = async (page: Page): Promise<void> => {
   await page.getByTestId('dialog-ok').click();
   await expect(page.getByTestId('joint-dialog')).toHaveCount(0, { timeout: 20_000 });

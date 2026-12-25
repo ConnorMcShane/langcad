@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDocument, type TopoRef } from '@cad/document';
 import type { BuildContext } from './feature-forms';
-import { buildStandardPart, defaultStandardPartDraft, draftFromStandardPart, fitNote, oneEach, proposed, seatOf, sizeFor, type Seat, type StandardPartDraft } from './standard-part-forms';
+import { buildStandardPart, defaultStandardPartDraft, draftFromStandardPart, fitNote, insertUnder, oneEach, proposed, seatOf, sizeFor, type Seat, type StandardPartDraft } from './standard-part-forms';
 
 const ctx: BuildContext = { doc: emptyDocument(), featureId: 'x', env: new Map(), refOf: () => undefined };
 const hole = (diameter: number, low = 0, high = 8, x = 0): Seat => ({ diameter, axis: 2, low: [x, 5, low], high: [x, 5, high] });
@@ -36,10 +36,29 @@ describe('a bought part in a hole', () => {
     expect(at(draft({ part: 'nut' }), hole(3.4))).toEqual(['-Z', '0 mm 5 mm 0 mm']);
     expect(at(draft({ part: 'bearing', size: '608' }), hole(22, 1))).toEqual(['Z', '0 mm 5 mm 1 mm']);
     expect(at(draft({ part: 'bearing', size: '608', otherEnd: true }), hole(22, 1))).toEqual(['-Z', '0 mm 5 mm 8 mm']);
+    // One with a flange rests on the face beside its hole.
+    expect(at(draft({ part: 'bearing', size: 'F608' }), hole(22, 1))).toEqual(['Z', '0 mm 5 mm 8 mm']);
+    expect(at(draft({ part: 'bearing', size: 'F608', otherEnd: true }), hole(22, 1))).toEqual(['-Z', '0 mm 5 mm 1 mm']);
   });
   it('lets a countersunk head stand as high as its slope makes it', () => {
     // M3: 6.72 across, on a hole of 3.4: (6.72 - 3.4) / 2 above the end of the hole.
     expect(at(draft({ head: 'countersunk' }), hole(3.4, 0, 6))).toEqual(['Z', '0 mm 5 mm 7.66 mm']);
+  });
+  it('proposes a brass insert for its hole, flush with the open end, and says when the hole does not suit it', () => {
+    expect(['3.2', '4', '5.6', '6.5', '9'].map((d) => sizeFor('insert', Number(d)))).toEqual(['M2', 'M3', 'M4', 'M5', undefined]);
+    expect(at(draft({ part: 'insert' }), hole(4))).toEqual(['Z', '0 mm 5 mm 8 mm']);
+    expect(fitNote(draft({ part: 'insert' }), hole(4))).toBeNull();
+    expect(fitNote(draft({ part: 'insert' }), hole(3.4))).toContain('push the plastic out');
+    expect(fitNote(draft({ part: 'insert' }), hole(4.6))).toContain('loose');
+    expect(fitNote(draft({ part: 'insert' }), hole(4, 0, 6))).toContain('Make it 6.7 mm');
+  });
+  it('gives a screw the size of the insert behind its hole, and a length that ends in it', () => {
+    const doc = { ...emptyDocument(), features: [build(draft({ part: 'insert' }), [hole(4)])] };
+    const lid = hole(3.4, 8, 11);
+    expect(insertUnder(doc, new Map(), lid)).toBe('M3');
+    expect(insertUnder(doc, new Map(), hole(3.4, 8, 11, 20))).toBeUndefined();
+    // 3 mm of lid and 5.7 mm of insert: 8 mm goes in, 10 mm would stand on the bottom of the hole.
+    expect(proposed(draft(), [lid], 'M3')).toMatchObject({ size: 'M3', length: '8 mm' });
   });
   it('puts one part in each hole, also when a hole has two walls', () => {
     expect(oneEach([hole(3.4), hole(3.4), hole(3.4, 0, 8, 20)])).toHaveLength(2);

@@ -2,6 +2,8 @@
 // text back with the model, a wrong program changes nothing, and the file holds the text.
 import { describe, expect, it } from 'vitest';
 import { compileProgram } from '../src/lang/compile';
+import { withMark, withoutMark } from '../src/lang/sheet';
+import { withLook } from '../src/lang/look';
 import { withExploded, withoutExploded } from '../src/lang/exploded';
 import { reconcile } from '../src/lang/reconcile';
 import { parseProject } from '../src/persistence/envelope';
@@ -160,5 +162,49 @@ describe('the file', () => {
     const other = open();
     await other.load(file);
     expect(other.source).toBe(SOURCE);
+  });
+});
+
+describe('the look of a part', () => {
+  const look = (s: string, ...l: Parameters<typeof withLook> extends [unknown, ...infer R] ? R : never): string => withLook(s, ...l);
+
+  it('is written, changed and taken away, and nothing else in the text moves', () => {
+    const once = look(SOURCE, 'plate', { material: 'petg', color: '#ea7f2e' });
+    expect(once).toBe(`${SOURCE}look(plate, material: petg, color: orange)\n`);
+    expect(compileProgram(once).diagnostics).toEqual([]);
+    expect(compileProgram(once).looks.get('plate')).toMatchObject({ material: 'petg', color: '#ea7f2e' });
+    const twice = look(`${once}# the end\n`, 'plate', { color: '#123abc' });
+    expect(twice).toBe(`${SOURCE}look(plate, color: "#123abc")\n# the end\n`);
+    expect(look(twice, 'plate', {})).toBe(`${SOURCE}# the end\n`);
+    expect(look(SOURCE, 'plate', {})).toBe(SOURCE);
+  });
+
+  it('stays when something else changes', async () => {
+    const source = `${SOURCE}look(plate, material: steel)\n`;
+    const store = new DocumentStore({ kernel: new FakeKernel(), solver: new FakeSolver(), document: compileProgram(source).document, source });
+    await store.apply('width', 'user', (d) => setParamExpr(d, d.parameters[0]!.id, '55 mm'));
+    expect(store.source).toContain('55 mm');
+    expect(store.source).toContain('look(plate, material: steel)');
+  });
+
+  it('says what is wrong with a line', () => {
+    const code = (l: string): string[] => compileProgram(`${SOURCE}${l}\n`).diagnostics.map((d) => d.code);
+    expect(code('look(plate)')).toEqual(['MISSING_SETTING']);
+    expect(code('look(plate, material: cheese)')).toEqual(['BAD_WORD']);
+    expect(code('look(plate, color: "#12")')).toEqual(['BAD_WORD']);
+    expect(code('look(plate, color: red)\nlook(plate, color: blue)')).toEqual(['DUPLICATE_NAME']);
+  });
+});
+
+describe('sizes and notes on a drawing', () => {
+  it('are written, changed and taken out by their place among them', () => {
+    const one = withMark(SOURCE, { body: 'plate', view: 'top', from: [0, 0], to: [10.004, 0], at: [5, -8] });
+    expect(one).toBe(`${SOURCE}drawing_size(plate, view: top, from: (0, 0), to: (10, 0), at: (5, -8))\n`);
+    const two = withMark(one, { body: 'plate', view: 'front', to: [1, 2], at: [3, 4], text: 'Say "no"' });
+    expect(compileProgram(two).diagnostics).toEqual([]);
+    expect(compileProgram(two).sheet).toMatchObject([{ from: [0, 0], to: [10, 0] }, { view: 'front', at: [3, 4], text: 'Say "no"' }]);
+    const moved = withMark(two, { body: 'plate', view: 'top', from: [0, 0], to: [10, 0], at: [5, 20] }, 0);
+    expect(compileProgram(moved).sheet.map((m) => m.at)).toEqual([[5, 20], [3, 4]]);
+    expect(withoutMark(withoutMark(moved, 1), 0)).toBe(SOURCE);
   });
 });

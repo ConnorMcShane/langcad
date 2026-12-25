@@ -8,6 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { settleCamera } from './camera-wait';
 import { bodyVolumes, clickPlane, clickWorld, makePointSketchAt, open, waitIdle } from './pattern-helpers';
+import { pressTool } from './support/tools';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -108,7 +109,7 @@ test('a bolt and a nut, each with a real thread: cut, saved, reloaded, undone', 
   await expectSortedVolumes(page, [ROD_VOLUME, NUT_BEFORE_THREAD], 0.02);
 
   // The bolt's thread: a click on its side picks the face, the size is M6, and Real proposes its 0.2 mm clearance.
-  await page.getByTestId('new-thread').click();
+  await pressTool(page, 'new-thread');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await expect(page.getByTestId('feature-dialog')).toHaveAttribute('data-kind', 'thread');
   await settleCamera(page);
@@ -123,7 +124,7 @@ test('a bolt and a nut, each with a real thread: cut, saved, reloaded, undone', 
   await expectSortedVolumes(page, [BOLT_AFTER_THREAD, NUT_BEFORE_THREAD], 0.01);
 
   // The nut's thread: a hole, the whole length, real.
-  await page.getByTestId('new-thread').click();
+  await pressTool(page, 'new-thread');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await page.getByTestId(`thread-hole-${await holeId(page)}`).click();
   await page.getByTestId('field-thread-full').check();

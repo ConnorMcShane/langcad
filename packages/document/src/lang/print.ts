@@ -161,7 +161,7 @@ class Printer {
     }
     for (const e of f.extraEntities ?? []) {
       if (e.kind === 'ellipse') lines.push(`${q(e.id)} = ${call('ellipse', [q(e.center), `radii: ${tuple(e.majorRadius, e.minorRadius)}`, e.rotation !== 0 && `rotation: ${fmt(e.rotation)} rad`, cons(e)])}`);
-      else if (e.kind === 'text') lines.push(`${q(e.id)} = ${call('text', [str(e.value), `at: ${q(e.anchor)}`, `height: ${fmt(e.height)} mm`, e.font !== 'Helvetiker' && `font: ${str(e.font)}`, e.rotation !== 0 && `rotation: ${fmt(e.rotation)} rad`])}`);
+      else if (e.kind === 'text') lines.push(`${q(e.id)} = ${call('text', [str(e.value), `at: ${q(e.anchor)}`, `height: ${fmt(e.height)} mm`, e.align && `align: ${e.align}`, e.font !== 'Helvetiker' && `font: ${str(e.font)}`, e.rotation !== 0 && `rotation: ${fmt(e.rotation)} rad`])}`);
       else lines.push(`${q(e.id)} = ${call('use_edge', [this.topo(e.source), `start: ${q(e.start)}`, `end: ${q(e.end)}`, e.range && `range: ${tuple(e.range.start, e.range.end)}`, cons(e)])}`);
     }
     for (const c of f.constraints) lines.push(this.constraint(c));
@@ -279,14 +279,17 @@ class Printer {
       case 'surface':
         return call('surface', [this.chain(f.sketchId, f.curves), `depth: ${f.depth.expr}`, f.flip && 'flip: true', ...c]);
       case 'standardPart': {
-        const places = f.places.map((p) => tuple(...p.map((x) => x.expr)));
+        const spot = (id: string): string => `${q(f.on!.sketchId)}.${q(id)}`;
+        const places = f.on ? f.on.spots.map((s) => (s.length === 1 ? spot(s[0]!) : `middle(${s.map(spot).join(', ')})`)) : f.places.map((p) => tuple(...p.map((x) => x.expr)));
         return call(f.part, [
           str(f.size),
           f.length && `length: ${f.length.expr}`,
           f.part === 'screw' && f.head !== 'socket' && `head: ${f.head}`,
           `at: ${places.length === 1 ? places[0] : `[${places.join(', ')}]`}`,
-          f.facing !== 'Z' && `facing: ${f.facing}`,
+          !f.on && f.facing !== 'Z' && `facing: ${f.facing}`,
+          f.on?.flip && 'flip: true',
           f.turn && `turn: ${f.turn.expr}`,
+          f.file && `sha256: ${str(f.file.sha256)}`,
           ...c,
         ]);
       }
@@ -367,6 +370,17 @@ class Printer {
           f.copy && 'copy: true',
           ...c,
         ]);
+      case 'cable': {
+        const spots = f.route.map((p) => tuple(...p.map((x) => x.expr)));
+        return call('cable', [
+          `from: ${spots[0]}`,
+          `to: ${spots.at(-1)}`,
+          spots.length > 2 && `via: [${spots.slice(1, -1).join(', ')}]`,
+          `diameter: ${f.diameter.expr}`,
+          f.bend && `bend: ${f.bend.expr}`,
+          ...c,
+        ]);
+      }
       case 'scale':
         return call('scale', [q(f.target), `factor: ${f.factor.expr}`, f.copy && 'copy: true', ...c]);
       case 'referencePlane': {

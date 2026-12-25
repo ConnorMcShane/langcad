@@ -59,6 +59,8 @@ export type FaceMark = 'focus' | 'choice' | 'refused';
 /** Opacity of the faces while a sketch on a face is open (see setQuiet). */
 const QUIET_OPACITY = 0.4;
 
+const SELECT_MIX = 0.6;
+
 /**
  * One body in the scene: its shaded faces, edges, vertex markers, the
  * per-face highlight texture and the section stencil meshes. A body owns its
@@ -87,6 +89,9 @@ export class BodyVisual {
   private readonly faceCodes: Uint8Array;
   private readonly hoverColor = new Color();
   private readonly selectColor = new Color();
+  /** How much of the selection colour covers a selected face. */
+  private readonly selectMix = { value: SELECT_MIX };
+  private ownColour = false;
   private readonly choiceColor = new Color();
   private readonly focusColor = new Color();
   private readonly refusedColor = new Color(0xd14b4b);
@@ -161,9 +166,16 @@ export class BodyVisual {
   }
 
   /** The colour of its own that a part of an assembly has. Null: the colour of the theme, as a single part. */
-  setTint(tint: number | null): void {
+  setTint(tint: number | null, own = false): void {
     this.tint = tint;
+    this.ownColour = own;
+    this.mixSelection();
     this.faceMaterial.color.setHex(tint ?? this.res.palette.body);
+  }
+
+  /** A selected part with a colour of its own keeps it, so the colour can be seen while it is chosen: its edges show the selection. */
+  private mixSelection(): void {
+    this.selectMix.value = this.ownColour && this.lastHighlight.bodyState === 'selected' ? 0.12 : SELECT_MIX;
   }
 
   /** Applies a theme's colours to this body's own material. The shared materials are updated by VisualResources. */
@@ -256,6 +268,7 @@ export class BodyVisual {
     if (this.disposed) return;
     const key = highlightKey(h);
     this.lastHighlight = h;
+    this.mixSelection();
     if (key === this.appliedKey) return;
     this.appliedKey = key;
 
@@ -315,6 +328,7 @@ export class BodyVisual {
       uFaceStateSize: { value: this.faceStateSize },
       uHoverColor: { value: this.hoverColor },
       uSelectColor: { value: this.selectColor },
+      uSelectMix: this.selectMix,
       uChoiceColor: { value: this.choiceColor },
       uFocusColor: { value: this.focusColor },
       uRefusedColor: { value: this.refusedColor },
@@ -333,6 +347,7 @@ export class BodyVisual {
           uniform vec2 uFaceStateSize;
           uniform vec3 uHoverColor;
           uniform vec3 uSelectColor;
+uniform float uSelectMix;
           uniform vec3 uChoiceColor;
           uniform vec3 uFocusColor;
           uniform vec3 uRefusedColor;`,
@@ -349,7 +364,7 @@ export class BodyVisual {
             if (code > 4.5) diffuseColor.rgb = mix(diffuseColor.rgb, uRefusedColor, 0.6);
             else if (code > 3.5) diffuseColor.rgb = mix(diffuseColor.rgb, uChoiceColor, 0.6);
             else if (code > 2.5) diffuseColor.rgb = mix(diffuseColor.rgb, uFocusColor, 0.3);
-            else if (code > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb, uSelectColor, 0.6);
+            else if (code > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb, uSelectColor, uSelectMix);
             else if (code > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, uHoverColor, 0.4);
           }`,
         );

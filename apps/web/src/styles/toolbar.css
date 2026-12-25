@@ -193,6 +193,57 @@
   color: var(--text-3);
 }
 
+.command-place {
+  display: inline-flex;
+}
+
+/* Everything that is not on the bar, by what it does. */
+.command-all {
+  right: auto;
+  left: 0;
+  width: min(600px, calc(100vw - 16px));
+  max-height: calc(100vh - 130px);
+  padding: 10px;
+  overflow-y: auto;
+  columns: 3;
+  column-gap: 10px;
+}
+
+.command-section {
+  break-inside: avoid;
+  padding-bottom: 8px;
+}
+
+.command-section-name {
+  padding: 2px 8px 4px;
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  color: var(--text-2);
+}
+
+.command-row {
+  display: flex;
+  align-items: center;
+}
+
+.command-row > button[data-row] {
+  flex: 1;
+  min-width: 0;
+}
+
+.command-row > .command-pin {
+  width: auto;
+  flex: none;
+  padding: 6px;
+  color: var(--text-2);
+  opacity: 0;
+}
+
+.command-row:hover > .command-pin,
+.command-row:focus-within > .command-pin {
+  opacity: 1;
+}
+
 /* Right-click menu for feature rows. Positioned in fixed coordinates by ContextMenu. */
 .context-menu {
   position: fixed;

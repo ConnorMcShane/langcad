@@ -3,6 +3,7 @@
 // the helix's turns go from 3 to 4, which makes the spring longer by one turn.
 import { expect, test } from '@playwright/test';
 import { drawCircle, editRow, expectBodies, expectVolume, finishSketch, openFresh, reload, rowNamed, save, settle, startSketchOn, bodies } from './sweep-helpers';
+import { pressTool } from './support/tools';
 
 // Pitch 6 and a profile radius of 2: the coils do not touch (6 > 2 * 2). The circle's section is pi * 2^2.
 const TURN = Math.hypot(2 * Math.PI * 10, 6);
@@ -16,8 +17,7 @@ test('a spring at 1280 px: a helix, a circle on it, swept; saved, reloaded, undo
   const errors = await openFresh(page, 'spring');
 
   // The helix, from the Sweep menu's Helix entry: radius 10 mm, pitch 6 mm, three turns (the default), right hand.
-  await page.getByTestId('new-sweep-menu').click();
-  await page.getByTestId('new-helix').click();
+  await pressTool(page, 'new-helix');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await expect(page.getByTestId('field-radius')).toHaveValue('10 mm');
   await page.getByTestId('field-pitch').fill('6 mm');
@@ -31,7 +31,7 @@ test('a spring at 1280 px: a helix, a circle on it, swept; saved, reloaded, undo
   await drawCircle(page, { x: 10, y: 0 }, 2);
   await finishSketch(page);
 
-  await page.getByTestId('new-sweep').click();
+  await pressTool(page, 'new-sweep');
   await expect(page.getByTestId('feature-dialog')).toBeVisible();
   await rowNamed(page, 'Helix').click();
   await expect(page.getByTestId('field-helix')).not.toHaveValue('');

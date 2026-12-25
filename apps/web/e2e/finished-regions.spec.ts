@@ -78,7 +78,7 @@ test.describe('finished sketch regions', () => {
     await expect(outer).toBeChecked();
     await expect(page.locator('#profile-error')).toHaveCount(0);
     await expect(page.locator('.region-list')).toContainText('1 hole left open');
-    await page.screenshot({ path: '/private/tmp/claude-501/s/468759476169/scratchpad/p308/plate-dialog-dark.png' });
+    await page.screenshot({ path: 'test-results/shots/p308/plate-dialog-dark.png' });
     await page.getByTestId('field-distance').fill('10 mm');
     await page.getByTestId('dialog-ok').click();
     await expect(page.getByTestId('feature-dialog')).toHaveCount(0);
@@ -116,7 +116,7 @@ test.describe('finished sketch regions', () => {
     await expect(page.locator('#profile-error')).toHaveCount(0);
     await expect(page.getByTestId('profile-empty')).toBeVisible();
     await page.getByTestId('dialog-ok').click();
-    await page.screenshot({ path: '/private/tmp/claude-501/s/468759476169/scratchpad/p308/open-profile-after-ok.png' });
+    await page.screenshot({ path: 'test-results/shots/p308/open-profile-after-ok.png' });
     await expect(page.locator('#profile-error')).toBeVisible();
   });
 
@@ -157,6 +157,6 @@ test.describe('finished sketch regions', () => {
     await eye.click();
     await expect(row).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => page.evaluate(() => (window as unknown as { __finishedSketchGroup?: { children(): number } }).__finishedSketchGroup?.children())).toBe(0);
-    await page.screenshot({ path: '/private/tmp/claude-501/s/468759476169/scratchpad/p308/hidden-nothing-selected.png' });
+    await page.screenshot({ path: 'test-results/shots/p308/hidden-nothing-selected.png' });
   });
 });

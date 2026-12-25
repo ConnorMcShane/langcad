@@ -573,6 +573,75 @@
   white-space: nowrap;
 }
 
+/* The pages of a PDF, to choose from. */
+.pdf-picker {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  font-size: var(--fs-xs);
+}
+
+.pdf-picker p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.pdf-picker ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 6px;
+  max-height: min(28vh, 360px);
+  margin: 0;
+  padding: 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.pdf-page {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 116px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  cursor: pointer;
+}
+
+.pdf-page img {
+  max-width: 100%;
+  max-height: 106px;
+}
+
+.pdf-page:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pdf-page.is-chosen {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.pdf-page-number {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--bg-panel);
+  color: var(--text);
+}
+
+.pdf-page.is-chosen .pdf-page-number {
+  background: var(--accent);
+  color: var(--accent-text, #1b1512);
+}
+
 .assistant-input-row {
   display: flex;
   align-items: flex-end;
@@ -908,4 +977,19 @@
   color: inherit;
   font: inherit;
   text-align: right;
+}
+
+/* The assistant in its own window. */
+.assistant-window {
+  height: 100vh;
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+
+.assistant-away {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 10px;
+  font-size: var(--fs-md);
 }

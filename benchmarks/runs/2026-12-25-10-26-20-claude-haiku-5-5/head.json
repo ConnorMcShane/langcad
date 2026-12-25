@@ -1,0 +1,87 @@
+{
+ "schema": 1,
+ "id": "2026-12-25-10-26-20-claude-haiku-5-5",
+ "startedAt": "2026-12-25T10:26:20.146Z",
+ "finishedAt": "2026-12-25T10:26:37.563Z",
+ "note": "printed look, language 1.21",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.21",
+  "guide": "bcd17e16436d",
+  "app": "0.1.0",
+  "commit": "91740dd",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 1,
+  "byCategory": {
+   "text": {
+    "score": 1,
+    "taken": 1,
+    "total": 1,
+    "passed": 1,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "ms": 16281,
+  "usage": {
+   "input": 25173,
+   "cached": 11816,
+   "output": 3231
+  },
+  "failures": {},
+  "errors": {}
+ },
+ "tasks": [
+  {
+   "taskId": "text-1-wall-bracket",
+   "title": "L-shaped wall bracket",
+   "category": "text",
+   "level": 1,
+   "heldOut": false,
+   "taskHash": "1563420dff18",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 16281,
+   "builds": 1,
+   "failures": [],
+   "picture": "text-1-wall-bracket.png"
+  }
+ ]
+}

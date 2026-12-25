@@ -16,9 +16,13 @@ export interface MotionState {
   readonly steps: readonly FitStep[] | null;
   /** The parts that have a place of their own in the exploded view, given by hand: how far from where they are drawn (mm). */
   readonly byHand: ReadonlyMap<string, readonly [number, number, number]>;
+  /** The guide was asked for on the part bar. */
+  readonly guideAsked: boolean;
 }
 
-export const motionStore = createStore<MotionState>()(() => ({ mechanism: NOTHING_MOVES, values: {}, playing: null, apart: 0, steps: null, byHand: new Map() }));
+export const askGuide = (): void => motionStore.setState({ guideAsked: true });
+
+export const motionStore = createStore<MotionState>()(() => ({ mechanism: NOTHING_MOVES, values: {}, playing: null, apart: 0, steps: null, byHand: new Map(), guideAsked: false }));
 
 /** A new build: the parts stand as drawn again. */
 export function setMechanism(mechanism: Mechanism): void {

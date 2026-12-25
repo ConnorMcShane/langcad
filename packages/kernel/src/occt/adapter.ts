@@ -282,6 +282,11 @@ export class OcctAdapter {
     return this.#evolution(ev);
   }
 
+  /** The body without these faces, with its other faces drawn out until they meet. */
+  defeature(solid: Handle, faces: readonly Handle[]): Handle {
+    return this.run('shell', () => this.#k.defeature(solid as never, faces as never[], 0)) as never;
+  }
+
   shell(solid: Handle, faces: readonly Handle[], thickness: number, tolerance: number): RawEvolution {
     const hashes = this.#hashes(solid, 'face');
     const ev = this.run('shell', () =>
@@ -533,6 +538,11 @@ export class OcctAdapter {
   surfaceNormalAtCentre(face: Handle): Vec3 {
     const uv = this.#k.uvBounds(face as never);
     return t(this.#k.surfaceNormal(face as never, (uv.uMin + uv.uMax) / 2, (uv.vMin + uv.vMax) / 2));
+  }
+  /** The point where surfaceNormalAtCentre is taken. */
+  surfacePointAtCentre(face: Handle): Vec3 {
+    const uv = this.#k.uvBounds(face as never);
+    return t(this.#k.pointOnSurface(face as never, (uv.uMin + uv.uMax) / 2, (uv.vMin + uv.vMax) / 2));
   }
   curve(edge: Handle): RawCurve {
     return this.measure(() => this.#curve(edge));

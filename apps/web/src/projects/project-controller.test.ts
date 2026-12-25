@@ -282,7 +282,7 @@ describe('the leave guard while the project is still opening', () => {
 });
 
 describe('reload, recovery and restore', () => {
-  it('after a reload, the unsaved copy is offered newest first, and restoring it brings the same model back', async () => {
+  it('after a reload, the unsaved work is there again with no question, still not saved, and the saved version stays in reach', async () => {
     const shared = newShared();
     const first = tab(shared);
     await first.controller.start();
@@ -294,16 +294,30 @@ describe('reload, recovery and restore', () => {
     await second.controller.start();
     const s = second.controller.state;
     expect(s.mode).toBe('writer');
-    expect(s.dialog).toEqual({ kind: 'recovery' });
+    expect(s.dialog).toBeNull();
     expect(s.copies).toHaveLength(1);
     expect(s.copies[0]!.project.document.name).toBe('Typed but not saved');
-    expect(second.modelling.getState().document.name).toBe('Untitled part');
-
-    expect((await second.controller.restoreCopy(s.copies[0]!.id)).ok).toBe(true);
     expect(second.modelling.getState().document.name).toBe('Typed but not saved');
-    expect(second.controller.state.dialog).toBeNull();
+    expect(s.dirty).toBe(true);
+    expect(s.notices.at(-1)).toMatchObject({ tone: 'info', actions: ['review-copies'] });
     await second.controller.flushAutosave();
     expect(second.controller.state.status.text).toBe('Unsaved changes kept on this computer');
+    killTab(second);
+
+    // Closed again without a change: the same work is there once more, and from it the saved version can be opened.
+    const third = tab(shared);
+    await third.controller.start();
+    expect(third.modelling.getState().document.name).toBe('Typed but not saved');
+    expect((await third.controller.keepSavedVersion()).ok).toBe(true);
+    expect(third.modelling.getState().document.name).toBe('Untitled part');
+    await third.controller.dispose();
+
+    // The saved version was chosen, so it stays: also against the copy that was made of the work while it was open.
+    const fourth = tab(shared);
+    await fourth.controller.start();
+    expect(fourth.modelling.getState().document.name).toBe('Untitled part');
+    expect(fourth.controller.state.status.text).toBe('Saved');
+    expect(fourth.controller.state.copies.length).toBeGreaterThan(0);
   });
 
   it('keep the saved version removes nothing: the copies stay in the menu, and the saved document opens', async () => {
@@ -563,7 +577,7 @@ describe('review: copies, the saved file, switching, storage and files', () => {
 
     const second = tab(shared);
     await second.controller.start();
-    expect(second.controller.state.dialog?.kind).toBe('recovery');
+    expect(second.modelling.getState().document.name).toBe('Bracket');
     await second.controller.keepSavedVersion();
     expect(second.controller.state.dialog).toBeNull();
     expect(second.controller.state.copies).toHaveLength(1);
@@ -574,6 +588,7 @@ describe('review: copies, the saved file, switching, storage and files', () => {
     const third = tab(shared);
     await third.controller.start();
     expect(third.controller.state.dialog).toBeNull();
+    expect(third.modelling.getState().document.name).toBe('Untitled part');
     expect(third.controller.state.copies).toHaveLength(1);
     third.controller.openRecovery();
     expect(third.controller.state.dialog?.kind).toBe('recovery');
@@ -807,7 +822,10 @@ describe('review: copies, the saved file, switching, storage and files', () => {
     third.controller.askDeleteCopy(copies[0]!.id);
     expect(third.controller.state.dialog).toMatchObject({ kind: 'delete-copy', copyId: copies[0]!.id });
     expect((await third.controller.deleteCopy(copies[0]!.id)).ok).toBe(true);
-    expect(third.controller.state.copies.map((c) => c.id)).toEqual([copies[1]!.id]);
+    // The work that is open is kept as a copy of its own by now.
+    const left = third.controller.state.copies.map((c) => c.id);
+    expect(left).toContain(copies[1]!.id);
+    expect(left).not.toContain(copies[0]!.id);
   });
 
   it('when the writing tab closes, a reading tab offers Edit here, which opens the newest saved version', async () => {

@@ -6,7 +6,7 @@ import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileRegion, ty
 import type { LoftFeature } from '../../schema/types';
 import { localToModel } from '../frames';
 import { trackedForRef } from '../axis';
-import { applyCreation, fail, resolveAll, selectProfiles, solidOf, type EvalContext, type Outcome } from '../features';
+import { applyCreation, fail, resolveAll, selectProfiles, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
 import { kernelWords } from './creation-errors';
 
 /** One section of a loft: its plane and its outer loop. */
@@ -18,7 +18,7 @@ interface Section {
 /** The sections, in the order the feature lists them. Each is one outer loop; a section with a hole is refused. */
 export function sectionsOf(f: LoftFeature, ctx: EvalContext): Section[] {
   const owner = `loft "${f.name}"`;
-  if (f.profiles.length < 2) throw fail('TOO_FEW_SECTIONS', `${owner}: a loft needs two or more sections`);
+  if (f.profiles.length < (f.endPoint === undefined ? 2 : 1)) throw fail('TOO_FEW_SECTIONS', `${owner}: a loft needs two or more sections, or one section and an end point`);
   const out: Section[] = [];
   for (const [i, p] of f.profiles.entries()) {
     const sel = selectProfiles([p], ctx);
@@ -51,16 +51,19 @@ export function apexOf(f: LoftFeature, ctx: EvalContext): V3 | undefined {
   return [...item.fingerprint.centroid] as V3;
 }
 
-export async function evalLoft(f: LoftFeature, ctx: EvalContext): Promise<Outcome> {
+/** The solid the loft makes, not yet combined with a body. */
+export async function loftSolid(f: LoftFeature, ctx: EvalContext): Promise<Solid> {
   const sections = sectionsOf(f, ctx);
   const apex = apexOf(f, ctx);
   const op: KernelOp = { op: 'loft', sections, ruled: f.ruled, ...(apex ? { apex } : {}) };
-  let result;
   try {
-    result = await ctx.kernel(op, []);
+    return solidOf(f.id, await ctx.kernel(op, []), []);
   } catch (err) {
     if (isKernelFailure(err)) throw kernelWords(err, f.name, 'The loft');
     throw err;
   }
-  return { state: { state: 'ok' }, out: await applyCreation(f, solidOf(f.id, result, []), ctx) };
+}
+
+export async function evalLoft(f: LoftFeature, ctx: EvalContext): Promise<Outcome> {
+  return { state: { state: 'ok' }, out: await applyCreation(f, await loftSolid(f, ctx), ctx) };
 }

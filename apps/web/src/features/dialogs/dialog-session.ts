@@ -12,7 +12,7 @@ import type { FilterKind, SelectionFilter } from '../../model/selection';
 /** The kind of item a dialog's viewport picks: edges for fillet and chamfer, faces for shell, none for the rest. */
 export function pickKindOf(kind: string): PickKind | null {
   if (kind === 'fillet' || kind === 'chamfer') return 'edge';
-  if (kind === 'shell' || kind === 'thicken' || kind === 'draft' || kind === 'pattern' || kind === 'mirror' || kind === 'boolean' || kind === 'split' || kind === 'thread' || kind === 'standardPart' || kind === 'place') return 'face';
+  if (kind === 'shell' || kind === 'thicken' || kind === 'draft' || kind === 'pattern' || kind === 'mirror' || kind === 'boolean' || kind === 'split' || kind === 'thread' || kind === 'standardPart' || kind === 'place' || kind === 'cable') return 'face';
   return null;
 }
 
@@ -120,6 +120,12 @@ export function openJointDialog(id: string | null): void {
   closeFeatureDialog();
   closeJointDialog();
   workspaceStore.getState().setJointDialog({ id });
+}
+
+/** Opens the window that draws gears and belts. It closes as the joint dialog does. */
+export function openGearsDialog(): void {
+  openJointDialog(null);
+  workspaceStore.getState().setJointDialog({ id: null, gears: true });
 }
 
 /** Closes the joint dialog, if open, and gives the view its bodies, filters and selection back. */

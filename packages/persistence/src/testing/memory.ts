@@ -144,7 +144,7 @@ export interface MemoryRepositoryHandle {
 
 /** A repository over in-memory stores, with deterministic ids and timestamps. */
 export function createMemoryRepository(
-  options: { maxBytes?: number; keepVersions?: number; otherCopiesLimit?: number; onNotice?: RepositoryOptions['onNotice'] } = {},
+  options: { maxBytes?: number; keepVersions?: number; otherCopiesLimit?: number; onNotice?: RepositoryOptions['onNotice']; keepFiles?: RepositoryOptions['keepFiles'] } = {},
 ): MemoryRepositoryHandle {
   const projects = new MemoryProjectStore();
   const recovery = new MemoryRecoveryStore();
@@ -169,6 +169,7 @@ export function createMemoryRepository(
       keepVersions: options.keepVersions,
       otherCopiesLimit: options.otherCopiesLimit,
       onNotice: options.onNotice,
+      keepFiles: options.keepFiles,
     }),
   };
 }

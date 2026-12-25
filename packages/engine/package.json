@@ -10,6 +10,8 @@
     "./moving": "./src/moving.ts",
     "./exploded": "./src/exploded.ts",
     "./parts": "./src/parts.ts",
+    "./looks": "./src/looks.ts",
+    "./way-up": "./src/way-up.ts",
     "./solid": "./src/solid.ts",
     "./render": "./src/render.ts",
     "./assembly-guide": "./src/assembly-guide.ts",

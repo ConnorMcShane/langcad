@@ -285,9 +285,9 @@ export function mirrorFieldOf(code: string): keyof FieldErrors | undefined {
   }
 }
 
-/** Whether a feature can be picked as a repeat or a mirror seed. This build repeats holes and extrudes only. */
+/** Whether a feature can be picked as a repeat or a mirror seed. As `seedsOf` in the document package. */
 export function isRepeatable(f: Feature): boolean {
-  return f.kind === 'extrude' || f.kind === 'hole';
+  return f.kind === 'extrude' || f.kind === 'hole' || f.kind === 'revolve' || f.kind === 'loft' || (f.kind === 'sweep' && f.path.kind !== 'edges');
 }
 
 /** The axis a pattern's dialog holds: the origin axis the draft names, or the pick in the axis slot. */

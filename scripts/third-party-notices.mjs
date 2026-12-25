@@ -24,6 +24,10 @@ const COMPONENTS_FILE = join(ROOT, 'scripts/third-party/components.json');
 const CONFIG_FILE = join(ROOT, 'packages/config/src/index.ts');
 /** The workspaces whose production dependencies make up the shipped app. */
 export const SHIPPED_WORKSPACES = ['@cad/web', '@cad/server'];
+/** Installed with a package, but never in the web build or used by the server. Each has its reason. */
+export const NOT_IN_THE_APP = {
+  '@napi-rs/canvas': 'Optional, for pdfjs-dist under Node. The web app draws on the canvas of the browser (ADR-040).',
+};
 /** Licence files at the top of a package folder. */
 const LICENCE_FILE = /^(LICEN[CS]E|COPYING|NOTICE)([-._].*)?$/i;
 
@@ -80,7 +84,7 @@ export function shippedPackages() {
   const walk = (node, fromDir) => {
     for (const [name, dep] of Object.entries(node.dependencies ?? {})) {
       // A dependency with no version is not installed (an optional peer), so it ships nothing.
-      if (!dep.version) continue;
+      if (!dep.version || Object.hasOwn(NOT_IN_THE_APP, name)) continue;
       const isWorkspace = String(dep.resolved ?? '').startsWith('file:');
       // npm writes a workspace's path relative to its parent, so the link in node_modules is followed instead.
       const dir = isWorkspace ? realpathSync(findPackageDir(name, fromDir)) : findPackageDir(name, fromDir);
