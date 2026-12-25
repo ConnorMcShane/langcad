@@ -650,3 +650,15 @@ A cable is bought, not made: it is in the parts list with its length, and the pr
 **Why not in the program.** One design prints on any printer. A benchmark has no printer, so its tasks and results stay as they were.
 
 **Limits.** A part that fits only when it leans is said to be too large. The list has seven printers; for any other one the sizes are typed.
+
+## ADR-044: what is screwed together inside goes in as one
+
+**Date:** 2026-12-25. **Status:** accepted.
+
+**Decision.** The order of assembly is still found by taking the assembly apart. When no screw can be reached any more, parts that screws or inserts hold together, and nothing holds to the rest, come out as one group if one way is free for all of them. The group is then taken apart by itself. In the list of steps, what a part carries comes before that part, with `group`; the part itself has `carries`. A cable from a group to the rest has `before`: it is joined just before the group goes in.
+
+A screw holds a part when there is material round its thread, and an insert, a nut or a washer when that is on its line.
+
+**Why.** One part at a time gave steps that nobody can do: a screw put into the case before the board it holds, and the bottom of the case after both.
+
+**Limits.** Only screws and inserts make a group, not a snap fit or a press fit. A clamp over a cable is closed before the cable is in, when the clamp is in a group and the cable is not.

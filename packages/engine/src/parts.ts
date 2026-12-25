@@ -76,9 +76,9 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
     }
     if (f.kind !== 'standardPart') return [];
     // A motor goes in where there is a way in. A part on its shaft may have a flat, and the shaft is drawn round.
-    if (f.part === 'motor') return [[f.id, { bite: MOTORS[f.size]?.shaft.flat ?? 0 }] as const];
+    if (f.part === 'motor') return [[f.id, { bought: true, bite: MOTORS[f.size]?.shaft.flat ?? 0 }] as const];
     // The flat of a control from the library is drawn.
-    if (f.part === 'part') return [[f.id, {}] as const];
+    if (f.part === 'part') return [[f.id, { bought: true }] as const];
     const h = f.part === 'screw' ? isoMetricHole(f.size) : undefined;
     const s = f.part === 'insert' ? THREADED_INSERTS[f.size] : undefined;
     const bite = h ? (h.nominal - h.tapDrill) / 2 : s ? (s.outside - s.hole) / 2 : undefined;
@@ -93,7 +93,7 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
     const places = seats ? seats.places.map(taken.at) : f.places.map((p) => p.map((x) => value(x.expr)) as unknown as V3).filter((p) => p.every((x) => x !== undefined)).map(taken.at);
     const dir = taken.dir(seats?.normal ?? dirOf(f.facing));
     const slanted = dir.every((x) => Math.abs(x) < 1 - 1e-6);
-    return [[f.id, { facing: nearestWay(dir), ...(slanted ? { dir } : {}), places, last: LAST[f.part], ...(tool ? { tool } : {}), ...(long === undefined ? {} : { long }), ...(bite === undefined ? {} : { bite }), ...(s ? { melts: { long: s.length, across: s.outside } } : {}) }] as const];
+    return [[f.id, { facing: nearestWay(dir), ...(slanted ? { dir } : {}), places, last: LAST[f.part], ...(tool ? { tool } : {}), ...(long === undefined ? {} : { long }), ...(h ? { thick: h.nominal } : {}), ...(bite === undefined ? {} : { bite }), ...(s ? { melts: { long: s.length, across: s.outside } } : {}) }] as const];
   })]);
   // A belt goes on last: it is not what the wheels are put on.
   for (const b of beltsOf(doc).keys()) out.set(b, { ...out.get(b), last: 0.5 });

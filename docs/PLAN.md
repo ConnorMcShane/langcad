@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 11:38
+Updated: 2026-12-25 11:55
 
 ## Decisions
 
@@ -44,7 +44,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Wiring | Cables from part to part | live | Asked by the user. Cables you can see, with their length in the parts list |
 | Wiring | Room for cables | live | A groove to lay a cable in, or a hole through a wall, that follows the cable. An example with small tabs that hold it down. A warning for a cable that bends too sharply or runs through a part |
 | Wiring | A wiring list in the assembly guide | live | Each wire with its colour, which pin goes to which pin, and its length. Wires go in as soon as the two parts they join are there. Tried with a lamp base by Opus: nine wires, no warnings |
-| Wiring | The guide builds in groups | planned | Found with that lamp base: a board is screwed to the bottom first, and then the bottom goes on the case. Now the guide puts everything into the case one by one, so a screw can come before what it holds |
+| Wiring | The guide builds in groups | live | What is screwed together inside a case is put together first and goes in as one: the board on the bottom, the wires joined, then the bottom on the case. A knob goes on after its control. Compared on 75 saved assemblies: no part got stuck that was not before |
 | Printing | Your printer and filament | live | A Bambu Lab A1 mini with PLA to begin with, other printers from a list. The assistant designs for them, and hears when a part is too large |
 | Release check | Every part checked for being closed and valid | live | No surprises in the slicer |
 | Release check | The assistant never says done after a refused change | live | When it speaks of a change it did not make, it is sent back once to make it. Under each answer the app itself says whether your model changed, and the assistant is told so too |
@@ -82,6 +82,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 11:55 | The assembly guide builds in groups: parts that are screwed together inside are put together apart from the rest, and then go in as one. Wires from a group to the rest are joined just before it goes in. The exploded view shows the same |
 | 2026-12-25 11:38 | Your printer and filament: a list in the print check, with the A1 mini and PLA to begin with. The assistant is told both, and a build names each printed part that does not fit on the bed in any direction |
 | 2026-12-25 11:29 | A wiring list in the assembly guide: `pins` names what a cable joins (language 1.24), also in the Cable window. Haiku and Opus each designed a lamp base with a Raspberry Pi Pico and its wires. Opus: nine wires, no warnings, a clamp for the USB cable. Haiku: three wires, with three warnings about its brass inserts |
 | 2026-12-25 11:08 | Room for cables: `channel` cuts a groove or a round hole that follows a cable (language 1.23), also from the Cable window. The assistant has an example with holding tabs and a slot in a wall. A bend that is too sharp for the wires gets a warning |
