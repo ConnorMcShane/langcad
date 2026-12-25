@@ -1,0 +1,170 @@
+{
+ "schema": 1,
+ "id": "2026-12-24-23-11-06-iq4xs-cache3",
+ "startedAt": "2026-12-24T23:11:06.198Z",
+ "finishedAt": "2026-12-25T00:41:49.369Z",
+ "note": "4-bit (UD-IQ4_XS), 3 GB expert cache, no thinking: complex parts",
+ "model": {
+  "key": "iq4xs-cache3",
+  "label": "Qwen4 35B, iq4xs-cache3",
+  "provider": "llama.cpp",
+  "resolved": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+  "where": "local",
+  "images": true
+ },
+ "config": {
+  "service": "llama.cpp on this computer",
+  "model": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+  "context": "16384 tokens",
+  "longest reply": "4096 tokens",
+  "thinking": "off",
+  "temperature": "0, and higher after a repeated mistake",
+  "tools": "the five CAD tools",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "40 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.12",
+  "guide": "8bc6f5cc9770",
+  "app": "0.1.0",
+  "commit": "c4069f7",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.763888888888889,
+  "byCategory": {
+   "complex": {
+    "score": 0.763888888888889,
+    "taken": 4,
+    "total": 4,
+    "passed": 2,
+    "completed": 4
+   }
+  },
+  "open": {
+   "score": 0.9074074074074074,
+   "taken": 3,
+   "total": 3,
+   "passed": 2,
+   "completed": 3
+  },
+  "heldOut": {
+   "score": 0.3333333333333333,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "all": {
+   "score": 0.763888888888889,
+   "taken": 4,
+   "total": 4,
+   "passed": 2,
+   "completed": 4
+  },
+  "ms": 5404641,
+  "usage": {
+   "input": 66849,
+   "cached": 0,
+   "output": 18339
+  },
+  "failures": {
+   "stuck": 1,
+   "shape": 2,
+   "holes": 1,
+   "falseClaim": 1,
+   "outOfTime": 1,
+   "size": 1
+  },
+  "errors": {
+   "UNKNOWN_SETTING": 2,
+   "MISSING_SETTING": 4,
+   "PATH_REVERSES": 1,
+   "ZERO_LENGTH": 2,
+   "EXTRA_VALUE": 2,
+   "BOOLEAN_NO_CONTACT": 1,
+   "NOT_A_FACE": 2,
+   "FACE_LOST": 2,
+   "NOT_A_HOLE": 2,
+   "UNIT_MISMATCH": 1,
+   "THREAD_KIND": 1,
+   "THREAD_DOES_NOT_FIT": 1
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "complex-2-gear-pair",
+   "title": "Two gears that run together",
+   "category": "complex",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "574a1561be91",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 547035,
+   "builds": 7,
+   "failures": [
+    "stuck"
+   ],
+   "picture": "complex-2-gear-pair.png"
+  },
+  {
+   "taskId": "complex-3-pipe-bend",
+   "title": "Pipe bend with two flanges",
+   "category": "complex",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "97b187182f21",
+   "status": "partial",
+   "score": 0.7222222222222222,
+   "completed": true,
+   "ms": 1543021,
+   "builds": 7,
+   "failures": [
+    "shape",
+    "holes",
+    "falseClaim"
+   ],
+   "picture": "complex-3-pipe-bend.png"
+  },
+  {
+   "taskId": "complex-h-hinge",
+   "title": "Hinge that is printed in one go",
+   "category": "complex",
+   "level": 3,
+   "heldOut": true,
+   "taskHash": "67ed7fbcc525",
+   "status": "partial",
+   "score": 0.3333333333333333,
+   "completed": true,
+   "ms": 2400013,
+   "builds": 4,
+   "failures": [
+    "outOfTime",
+    "shape",
+    "size"
+   ],
+   "picture": "complex-h-hinge.png"
+  },
+  {
+   "taskId": "complex-1-screw-and-nut",
+   "title": "Hex screw with a nut that fits",
+   "category": "complex",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "6c2cc82177f0",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 914572,
+   "builds": 7,
+   "failures": [],
+   "picture": "complex-1-screw-and-nut.png"
+  }
+ ]
+}
