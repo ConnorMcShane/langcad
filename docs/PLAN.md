@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 14:37
+Updated: 2026-12-25 14:59
 
 ## Decisions
 
@@ -41,7 +41,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Drawings | Drawing to editable part | live | Attach a picture of a drawing with sizes to a message, and get the part. Tried on three sheets made by the app: Opus made all three exactly on its first build, and Haiku came to 99.4% or more of the shape. A PDF works too: a short one attaches at once, and from a long one you choose the pages |
 | Drawings | Add your own sizes and notes to a drawing | live | A few clicks on the sheet. Drag them to move them. Saved with the model, and a size that no longer fits the part turns red |
 | Printed look | Parts that look printed, not cut from sheet | live | Asked by the user, with a robot arm as the example. The assistant learns curved shells, tapered arms, blended joints and rounded edges that suit printing; the app gets what it lacks for that; the build says when a design is only bare flat plates |
-| Printed look | Arms with a body, not thick plates | planned | The best robot arm has curved outlines, but its arms are still plates of 6 mm with the motors on the outside. Wanted: hollow, rounded arms with the motors and cables inside, and a warning when a long part is only a thick plate |
+| Printed look | Arms with a body, not thick plates | live | Asked by the user. The assistant has a tested example of a hollow, rounded arm with the motor and its cable inside, and is told when a moving arm is only a plate with its motor on the outside. Opus then made a robot arm with its motors inside |
 | Wiring | Cables from part to part | live | Asked by the user. Cables you can see, with their length in the parts list |
 | Wiring | Room for cables | live | A groove to lay a cable in, or a hole through a wall, that follows the cable. An example with small tabs that hold it down. A warning for a cable that bends too sharply or runs through a part |
 | Wiring | A wiring list in the assembly guide | live | Each wire with its colour, which pin goes to which pin, and its length. Wires go in as soon as the two parts they join are there. Tried with a lamp base by Opus: nine wires, no warnings |
@@ -87,6 +87,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 14:59 | Robot arms have a body: hollow and rounded, with the motors inside. The first try with Opus changed little, because the example did not reach it when a request had several lines; mended, and the second try has it. One run each, so this is a good sign and no proof |
 | 2026-12-25 14:37 | The synth has four sliders instead of one, asked by the user |
 | 2026-12-25 14:28 | The GitHub repository and the folder are called langcad. The synth has its real layout, builds without a warning, and is one of the examples |
 | 2026-12-25 14:17 | The app is now called LangCAD Studio, and the language LangCAD. Saved projects and settings stay where they are; project files end in .langcad.json, and older ones still open |

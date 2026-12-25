@@ -623,6 +623,8 @@ The window reads the program that it would write before it is kept, so a belt th
 
 **Why.** In 254 programs of the benchmark, 44 had a fillet, 21 a chamfer and 2 a loft. The guide taught outlines with a thickness and said nothing about looks, and one edge without room made a whole rounding fail, so models left rounding out.
 
+- Added on 2026-12-25: a moving part that carries a motor and is thinner than half of that motor is named as a plate, and the recipe `motor-inside-an-arm` shows a hollow one. This is a note as well, near the top of the report.
+
 **Limits.** Whether a part looks good is not measured. Free-form surfaces are still out of reach.
 
 ## ADR-042: a cable is a step of its own
