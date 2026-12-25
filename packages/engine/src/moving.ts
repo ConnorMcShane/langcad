@@ -28,7 +28,7 @@ export interface Drive {
 
 type Placed =
   | { readonly id: string; readonly kind: 'hinge' | 'slider'; readonly body: string; readonly on?: string; readonly line: Line }
-  | { readonly id: string; readonly kind: 'gears'; readonly body: string; readonly by: string; readonly ratio: number; readonly line: Line; readonly byLine: Line; /** A rack: how far it can slide along its line before its teeth end (mm). */ readonly slides?: { readonly from: number; readonly to: number } }
+  | { readonly id: string; readonly kind: 'gears'; /** What is driven: the gear, or the axle that it is fixed to. */ readonly body: string; /** The gear itself, when that is another body. */ readonly gear?: string; readonly by: string; readonly ratio: number; readonly line: Line; readonly byLine: Line; /** A rack: how far it can slide along its line before its teeth end (mm). */ readonly slides?: { readonly from: number; readonly to: number } }
   | { readonly id: string; readonly kind: 'fixed'; readonly body: string; readonly on: string };
 
 export interface Mechanism {
@@ -137,8 +137,8 @@ function lineOf(axis: JointAxis, result: Pick<RegenResult, 'bodies' | 'sketches'
   return lineOfRef(ref.kind === 'edge' ? ref.edge : ref.face, axis.body === undefined ? undefined : result.bodies.get(axis.body));
 }
 
-/** The joints of a program, on the bodies as they were built. */
-export function mechanismOf(joints: readonly Joint[], result: Pick<RegenResult, 'bodies' | 'sketches'>, ends: (sketch: string, line: string) => readonly [string, string] | undefined): Mechanism {
+/** Where each joint lies on the bodies as they were built. */
+function placedJoints(joints: readonly Joint[], result: Pick<RegenResult, 'bodies' | 'sketches'>, ends: (sketch: string, line: string) => readonly [string, string] | undefined): { readonly placed: Placed[]; readonly lost: Mechanism['lost']; readonly limits: ReadonlyMap<string, Drive> } {
   const placed: Placed[] = [];
   const lost: Mechanism['lost'][number][] = [];
   const limits = new Map<string, Drive>();
@@ -168,6 +168,36 @@ export function mechanismOf(joints: readonly Joint[], result: Pick<RegenResult, 
       limits.set(j.body, { id: j.id, body: j.body, unit: j.kind === 'hinge' ? 'angle' : 'length', from: j.from, to: j.to });
     }
   }
+  return { placed, lost, limits };
+}
+
+/**
+ * A gear that is fixed to an axle turns the axle: the axle has the hinge, and everything on it goes along. Else the gear would be held
+ * by the axle and driven by its teeth at once, and only one of the two would count.
+ */
+function onAxles(placed: readonly Placed[]): Placed[] {
+  const holds = new Map(placed.flatMap((j) => (j.kind === 'gears' ? [] : [[j.body, j] as const])));
+  const root = (body: string, seen: readonly string[] = []): string => {
+    const h = holds.get(body);
+    return h?.kind === 'fixed' && !seen.includes(body) ? root(h.on, [...seen, body]) : body;
+  };
+  const taken = new Set(placed.flatMap((j) => (j.kind === 'gears' ? [j.body] : [])));
+  return placed.map((j) => {
+    if (j.kind !== 'gears') return j;
+    const axle = root(j.body);
+    const h = holds.get(axle);
+    if (axle === j.body || axle === root(j.by) || taken.has(axle) || !h || h.kind === 'fixed') return j;
+    const goes = j.slides ? h.kind === 'slider' && Math.abs(dot(h.line.dir, j.line.dir)) > 1 - 1e-6 : h.kind === 'hinge' && sameLine(h.line, j.line);
+    if (!goes) return j;
+    taken.add(axle);
+    return { ...j, body: axle, gear: j.body };
+  });
+}
+
+/** The joints of a program, on the bodies as they were built. */
+export function mechanismOf(...given: Parameters<typeof placedJoints>): Mechanism {
+  const { placed: drawn, lost, limits } = placedJoints(...given);
+  const placed = onAxles(drawn);
   const driven = new Set(placed.flatMap((j) => (j.kind === 'gears' ? [j.body] : [])));
   const drives = [...limits.values()].filter((d) => !driven.has(d.body));
   // The first gear of a train needs no hinge of its own: it turns about its middle.

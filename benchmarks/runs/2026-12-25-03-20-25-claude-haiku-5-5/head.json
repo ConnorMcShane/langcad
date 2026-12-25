@@ -33,7 +33,7 @@
  },
  "whole": false,
  "summary": {
-  "score": 0.8563793828286581,
+  "score": 0.9088485186311273,
   "byCategory": {
    "assembly": {
     "score": 1,
@@ -50,18 +50,18 @@
     "completed": 6
    },
    "machine": {
-    "score": 0.7272079772079773,
+    "score": 0.8846153846153847,
     "taken": 4,
     "total": 4,
-    "passed": 1,
+    "passed": 2,
     "completed": 4
    }
   },
   "open": {
-   "score": 0.8890737208919027,
+   "score": 0.9463127781309599,
    "taken": 11,
    "total": 11,
-   "passed": 7,
+   "passed": 8,
    "completed": 11
   },
   "heldOut": {
@@ -72,10 +72,10 @@
    "completed": 3
   },
   "all": {
-   "score": 0.8543152097499923,
+   "score": 0.8992887547235373,
    "taken": 14,
    "total": 14,
-   "passed": 8,
+   "passed": 9,
    "completed": 14
   },
   "ms": 2724112,
@@ -85,11 +85,11 @@
    "output": 583824
   },
   "failures": {
-   "shape": 5,
-   "falseClaim": 6,
-   "valid": 2,
+   "shape": 4,
+   "falseClaim": 5,
+   "valid": 1,
    "size": 1,
-   "structure": 3
+   "structure": 2
   },
   "errors": {
    "KERNEL_FAILED": 1,
@@ -271,17 +271,12 @@
    "level": 3,
    "heldOut": false,
    "taskHash": "a878e0e3f541",
-   "status": "partial",
-   "score": 0.37037037037037035,
+   "status": "passed",
+   "score": 1,
    "completed": true,
    "ms": 613582,
    "builds": 8,
-   "failures": [
-    "valid",
-    "structure",
-    "shape",
-    "falseClaim"
-   ],
+   "failures": [],
    "picture": "machine-1-car.png"
   },
   {

@@ -56,6 +56,44 @@ describe('joints', () => {
     expect(at(pair, { drive: 90 * deg }, 'large', [46, 0, 0])).toEqual([36 + r, -r, 0].map((x) => Number(x.toFixed(4))));
     expect(at(pair, { drive: 90 * deg }, 'small', [10, 0, 0])).toEqual([0, 10, 0]);
   });
+  it('a gear that is fixed to an axle turns the axle, and all that is on it', async () => {
+    const program = (flip: string): string => `model("A")
+${box('frame', 0, 30, 30, [10, 5, 5])}a_s = sketch(on: XZ) {
+  a = gear(center: (0, 27), teeth: 20, module: 1 mm, play: 0.3 mm)
+}
+pinion = extrude(a_s, distance: 5 mm)
+b_s = sketch(on: XZ) {
+  b = gear(teeth: 34, module: 1 mm, meets: a_s.a, toward: -90 deg, play: 0.3 mm)
+}
+gear_b = extrude(b_s, distance: 5 mm)
+w_plane = plane(XZ, offset: 10 mm)
+w_s = sketch(on: w_plane) {
+  c = circle(center: (0, 0), diameter: 30 mm)
+}
+wheel = extrude(w_s, distance: 6 mm)
+x_s = sketch(on: w_plane) {
+  c = circle(center: (0, 0), diameter: 4 mm)
+}
+axle = extrude(x_s, distance: 20 mm)
+axle_turn = hinge(axle, on: frame, axis: ${flip}Y, at: (0, 0, 0))
+gear_fit = attach(gear_b, to: axle)
+wheel_fit = attach(wheel, to: axle)
+pinion_turn = hinge(pinion, on: frame, axis: Y, at: (0, 0, 27))
+drive = gears(pinion, gear_b)
+`;
+    for (const flip of ['', '-']) {
+      const b = await buildProgram(engine, program(flip));
+      expect(b.report.ok).toBe(true);
+      // One thing to turn, not two that fight.
+      expect(b.mechanism.drives.map((d) => d.id)).toEqual(['pinion_turn']);
+      expect(codes(b)).not.toContain('PARTS_COLLIDE');
+      const turn = { pinion_turn: 153 * deg };
+      expect(at(b, turn, 'wheel', [10, -12, 0])).toEqual(at(b, turn, 'gear_b', [10, -12, 0]));
+      // 20 / 34 of 153 degrees is 90, the other way round: about -Y, X goes to +Z.
+      expect(at(b, turn, 'wheel', [10, -12, 0])).toEqual([0, -12, 10]);
+    }
+  });
+
   it('gears with their teeth in each other are found out', async () => {
     expect(codes(await buildProgram(engine, gears('module: 2 mm, center: (36, 0)')))).toContain('PARTS_OVERLAP');
   });

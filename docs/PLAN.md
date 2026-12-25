@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 01:08
+Updated: 2026-12-25 04:52
 
 ## Decisions
 
@@ -43,7 +43,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Drawings | Add your own sizes and notes to a drawing | live | A few clicks on the sheet. Drag them to move them. Saved with the model, and a size that no longer fits the part turns red |
 | Release check | Every part checked for being closed and valid | built | No surprises in the slicer |
 | Release check | The assistant never says done after a refused change | live | When it speaks of a change it did not make, it is sent back once to make it. Under each answer the app itself says whether your model changed, and the assistant is told so too |
-| Release check | All browser tests, and all tasks by Haiku and Opus | building | A score for the finished app |
+| Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite: 587 passed, and the one that failed is mended |
 | Release check | LGPL library can be replaced at run time | live | Someone can put their own build of the geometry or the sketch library beside the app and name it in one small file, as the licence asks. A lawyer should still look before you sell the app |
 | Release check | Test prints | planned | By you, at the end: a gear pair, a fit test, a pulley |
 | Later | Local models again | planned | After the app is finished, as you decided |
@@ -77,6 +77,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 04:52 | Haiku and Opus did every task. That showed two faults of ours. A gear fixed to an axle lost its link with the other gear, and the build warned of a collision that was not there: mended. The marking of the car did not see wheels from the parts library: Haiku's car goes from 37% to 100%, and its score for the machines and assemblies to 91% |
 | 2026-12-25 01:08 | The geometry and sketch libraries can be replaced without building the app. The whole browser suite ran: 587 passed, 1 failed. It found that Fit stopped a turn of the view halfway; now it finishes the turn |
 | 2026-12-25 00:19 | The app says under each answer what became of your model, and the assistant cannot claim a change that was not made |
 | 2026-12-25 00:10 | Your own sizes and notes on a drawing, with clicks on the sheet (language 1.17) |

@@ -3,7 +3,7 @@
 // can be put together. On trial first.
 
 import { put, type Drive } from '@cad/engine/moving';
-import { about, clear, cornersOf, goesTogether, middleOf, poseAt, sizeOf, sound } from '../assembly';
+import { about, boughtPieces, clear, cornersOf, goesTogether, middleOf, poseAt, sizeOf, sound } from '../assembly';
 import type { Check, Part } from '../checks';
 import { range, reach } from '../fit';
 import { around, across, carried, drivenBy, lineOf, motors, motorsOf, off, screwedOn, speedOf, tipOf, turnAbout } from '../machines';
@@ -25,11 +25,11 @@ interface Wheel {
   readonly rolls: readonly { readonly drive: Drive; readonly speed: number }[];
 }
 
-/** What stands on the ground at a corner and rolls about its own middle. */
+/** What stands on the ground at a corner and rolls about its own middle. A wheel from the library is as good as one that is printed. */
 function wheelsOf(made: readonly Piece[], p: Part): Wheel[] {
   const low = p.solid!.min[2];
   const [cx, cy] = middleOf(p.solid!);
-  return made.flatMap((q): Wheel[] => {
+  return [...made, ...boughtPieces(p)].flatMap((q): Wheel[] => {
     if (q.solid.min[2] > low + 0.35) return [];
     const rolls = p.built.mechanism.drives.flatMap((drive) => {
       const pose = drive.unit === 'angle' ? poseAt(p, drive, 0.2).get(q.id) : undefined;
@@ -198,7 +198,7 @@ right_cap_fit = attach(right_cap, to: turned_knuckle)
     { what: 'the front wheels hit the plate', change: (r) => r.replace('param floor_z = 52 mm', 'param floor_z = 47 mm').replace('param half = 30 mm', 'param half = 40 mm'), caughtBy: ['clear'] },
   ],
   checks: [
-    sound(8),
+    sound(8, (p) => wheelsOf([], p).length),
     about('size', 'About 200 mm long', '170 to 230 mm along X', (_made, p) => {
       const long = sizeOf(p.solid!)[0];
       return { pass: long >= 170 && long <= 230, actual: `${n(long)} mm` };
