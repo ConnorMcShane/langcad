@@ -2,7 +2,7 @@
 // Suppressing it, or deleting the step, brings the bodies back. A later step that needs a removed body is refused in words
 // (see body-missing.ts).
 import type { DeleteBodyFeature } from '@cad/language';
-import { outputOf, fail, type EvalContext, type Outcome } from '../features';
+import { outputOf, fail, type EvalContext, type Outcome } from '../step-context';
 import { nameOf } from '../body-missing';
 
 export async function evalDeleteBody(f: DeleteBodyFeature, ctx: EvalContext): Promise<Outcome> {

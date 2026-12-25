@@ -8,7 +8,8 @@
 // original's, and a fillet on the image survives a size change.
 
 import type { PatternFeature } from '@cad/language';
-import { planeFrame, fail, outputOf, type EvalContext, type Outcome, refuseUnsewn } from './features';
+import { planeFrame } from './planes';
+import { fail, outputOf, type EvalContext, type Outcome, refuseUnsewn } from './step-context';
 import { bodyMissing } from './body-missing';
 import { bodyInstance, instanceFailure, seedInstance, seedsOf, toolOf, type Tool } from './patterns';
 import { matrix12, mirror, unit } from './transforms';

@@ -3,7 +3,8 @@
 // faces with no caps, which is still a sheet.
 import { isKernelFailure, type KernelOp } from '../../contracts/kernel';
 import { LENGTH, type SurfaceFeature } from '@cad/language';
-import { applyCreation, positive, solidOf, type EvalContext, type Outcome } from '../features';
+import { applyCreation, solidOf } from '../solids';
+import { positive, type EvalContext, type Outcome } from '../step-context';
 import { kernelWords } from './creation-errors';
 import { chainSketchOf, depthVector, sheetChainOf } from './sheet-chain';
 

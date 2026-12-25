@@ -5,7 +5,8 @@
 import { isKernelFailure, type KernelOp } from '../../contracts/kernel';
 import { LENGTH, type RibFeature } from '@cad/language';
 import { bodyMissing } from '../body-missing';
-import { applyCreation, booleanStep, fail, positive, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
+import { applyCreation, booleanStep, solidOf, type Solid } from '../solids';
+import { fail, positive, type EvalContext, type Outcome } from '../step-context';
 import { contactOf } from '../touches';
 import { kernelWords } from './creation-errors';
 import { chainSketchOf, depthVector, sheetChainOf, thicknessSign } from './sheet-chain';

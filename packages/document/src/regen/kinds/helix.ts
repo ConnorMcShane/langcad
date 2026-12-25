@@ -4,7 +4,7 @@
 // points are tested in packages/kernel/test/helix.test.ts).
 
 import { type Dimension, DIMENSIONLESS, type HelixFeature, LENGTH, type V3 } from '@cad/language';
-import { outputOf, scalar, type EvalContext, type Outcome, fail, resolveAll } from '../features';
+import { outputOf, scalar, type EvalContext, type Outcome, fail, resolveAll } from '../step-context';
 import { axisFromRef, trackedForRef } from '../axis';
 import { unit } from '../transforms';
 

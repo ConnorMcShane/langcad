@@ -2,7 +2,8 @@
 import { type CableFeature, type ChannelFeature, LENGTH, type PlaneFrame, type V2, type V3 } from '@cad/language';
 import type { ProfileCurve, ProfileRegion, SweepSegmentSpec } from '../../contracts/kernel';
 import { cableRoute, EASY_BEND, type CableRoute } from '../cable-route';
-import { applyCreation, booleanStep, fail, positive, scalar, sweepRegions, type EvalContext, type Outcome, type Solid } from '../features';
+import { applyCreation, booleanStep, sweepRegions, type Solid } from '../solids';
+import { fail, positive, scalar, type EvalContext, type Outcome } from '../step-context';
 import { sweepableRegion } from './sweep';
 
 const n = (x: number): string => String(Number(x.toFixed(2)));

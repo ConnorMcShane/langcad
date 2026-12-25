@@ -7,7 +7,7 @@
 import type { ImportFeature } from '@cad/language';
 import { sha256HexBytes } from '../../core/sha256';
 import { trackShape } from '../../provenance/provenance';
-import { fail, outputOf, type EvalContext, type Outcome } from '../features';
+import { fail, outputOf, type EvalContext, type Outcome } from '../step-context';
 import type { BodyState } from '../types';
 
 export async function evalImport(f: ImportFeature, ctx: EvalContext): Promise<Outcome> {

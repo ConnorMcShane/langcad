@@ -8,7 +8,8 @@
 
 import { type Id, localToModel, type PlaneFrame, type SketchEntity, type V3 } from '@cad/language';
 import type { SweepSegmentSpec } from '../../contracts/kernel';
-import { fail, outputOf, type EvalContext, type FeatureOutput, type Solid } from '../features';
+import { fail, outputOf, type EvalContext, type FeatureOutput } from '../step-context';
+import type { Solid } from '../solids';
 import type { SketchOutput } from '../types';
 import { arcMidpoint } from './sweep';
 

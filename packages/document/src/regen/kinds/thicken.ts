@@ -4,7 +4,8 @@
 import { isKernelFailure, type KernelResult, type SubshapeAddr } from '../../contracts/kernel';
 import { LENGTH, type ThickenFeature } from '@cad/language';
 import { bodyMissing } from '../body-missing';
-import { positive, refuseUnsewn, resolveAll, solidOf, type EvalContext, type Outcome } from '../features';
+import { positive, refuseUnsewn, resolveAll, type EvalContext, type Outcome } from '../step-context';
+import { solidOf } from '../solids';
 import { kernelWords } from './creation-errors';
 import { bodyOutput } from './sheet-chain';
 

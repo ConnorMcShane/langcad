@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Regenerator, type RegenResult } from '../src/regen';
-import { throughAllDistance } from '../src/regen/features';
+import { throughAllDistance } from '../src/regen/extrude-revolve';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { replaceFeature, sampleDocument } from '../src/testing/fixtures';

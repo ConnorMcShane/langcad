@@ -11,7 +11,7 @@
 import { ANGLE, type HoleFeature, type Id, LENGTH, localToModel, type PlaneFrame, type V3, yDirOf } from '@cad/language';
 import { isKernelFailure, type ProfileCurve, type ShapeToken } from '../contracts/kernel';
 import { trackShape, type TrackedShape } from '../provenance/provenance';
-import { FeatureFailure, fail, positive, scalar, type EvalContext, type Outcome, refuseUnsewn } from './features';
+import { FeatureFailure, fail, positive, scalar, type EvalContext, type Outcome, refuseUnsewn } from './step-context';
 import { bodyMissing } from './body-missing';
 import { drillPointLength, holeCutProblem, holeCutSegments, type HoleCutSpec, type HoleHeadSpec } from './hole-geometry';
 import type { BodyState } from './types';

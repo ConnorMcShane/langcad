@@ -5,7 +5,8 @@
 // they are named by this feature.
 import { type Id, type PlaneFrame, type SplitFeature, type V2, type V3, yDirOf } from '@cad/language';
 import { isKernelFailure, type ProfileCurve, type ProfileRegion } from '../../contracts/kernel';
-import { booleanStep, fail, outputOf, refuseUnsewn, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
+import { booleanStep, solidOf, type Solid } from '../solids';
+import { fail, outputOf, refuseUnsewn, type EvalContext, type Outcome } from '../step-context';
 import { planeSpotOf } from '../plane-spot';
 import { bodyMissing, nameOf } from '../body-missing';
 import { unit } from '../transforms';

@@ -3,7 +3,8 @@
 
 import { type ExtrudeFeature, type ExtrudeTwist, LENGTH, localToModel, type PlaneFrame, type V3, yDirOf } from '@cad/language';
 import type { KernelOp, ProfileCurve, ProfileRegion } from '../../contracts/kernel';
-import { booleanStep, fail, scalar, sweepRegions, type EvalContext, type Solid } from '../features';
+import { booleanStep, sweepRegions, type Solid } from '../solids';
+import { fail, scalar, type EvalContext } from '../step-context';
 
 /** More than this many turns is a wrong lead, and would take minutes to build. */
 const MOST_TURNS = 60;

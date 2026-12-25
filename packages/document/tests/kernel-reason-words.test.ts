@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { KernelError, KERNEL_REASONS } from '@cad/kernel';
-import { FeatureFailure, resolveAll, toState } from '../src/regen/features';
+import { FeatureFailure, resolveAll, toState } from '../src/regen/step-context';
 import { GENERAL_KERNEL_WORDS, plainReason } from '../src/regen/kernel-words';
 import { kernelWords } from '../src/regen/kinds/creation-errors';
 import { DEFAULT_RESOLVE_OPTIONS, type TrackedShape } from '../src/provenance/provenance';

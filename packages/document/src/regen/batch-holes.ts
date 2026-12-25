@@ -15,7 +15,7 @@
 import { localToModel, type V3 } from '@cad/language';
 import { isKernelFailure, type ShapeToken } from '../contracts/kernel';
 import { cutPlan, revolveCutter, WALL_ROLES, type HoleSetInput } from './holes';
-import { FeatureFailure, type EvalContext } from './features';
+import { FeatureFailure, type EvalContext } from './step-context';
 import { trackShape, type TrackedShape } from '../provenance/provenance';
 import type { BodyState } from './types';
 

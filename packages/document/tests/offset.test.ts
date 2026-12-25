@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { addFeature } from '../src/edit/commands';
-import { offsetParts as expandOffset } from '../src/regen/features';
+import { offsetParts as expandOffset } from '../src/regen/solver-request';
 import { parseProject, serializeProject } from '../src/persistence/envelope';
 import { emptyDocument, type Feature, SKETCH_ORIGIN_ID, type SketchConstraint, type SketchConstraintKind, type SketchEntity, type FlatEntity } from '@cad/language';
 

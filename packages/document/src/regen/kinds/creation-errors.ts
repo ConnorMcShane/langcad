@@ -2,7 +2,7 @@
 // and gets a plain sentence (kernel-words.ts) that names the feature. The kernel's own message is never shown.
 
 import { isKernelFailure } from '../../contracts/kernel';
-import { FeatureFailure } from '../features';
+import { FeatureFailure } from '../step-context';
 import { plainReason } from '../kernel-words';
 
 /**

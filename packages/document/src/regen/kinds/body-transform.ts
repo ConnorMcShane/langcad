@@ -7,7 +7,7 @@ import type { Id } from '@cad/language';
 import { isKernelFailure, type KernelResult } from '../../contracts/kernel';
 import { trackShape } from '../../provenance/provenance';
 import { bodyMissing } from '../body-missing';
-import { FeatureFailure, outputOf, refuseUnsewn, type EvalContext, type Outcome } from '../features';
+import { FeatureFailure, outputOf, refuseUnsewn, type EvalContext, type Outcome } from '../step-context';
 import { plainReason } from '../kernel-words';
 import { matrix12, type Transform } from '../transforms';
 import type { BodyState } from '../types';

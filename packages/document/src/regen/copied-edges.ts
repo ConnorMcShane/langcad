@@ -8,7 +8,7 @@
 import { type ExtraSketchEntity, type Id, type PlaneFrame, type SketchFeature, type FlatEntity, type V2, type V3, yDirOf } from '@cad/language';
 import type { SolverConstraint } from '../contracts/solver';
 import { trackedForRef } from './axis';
-import { fail, resolveAll, type EvalContext } from './features';
+import { fail, resolveAll, type EvalContext } from './step-context';
 import { unit } from './transforms';
 
 /** The projection of one copied edge onto its sketch's plane, in plane-local millimetres. */

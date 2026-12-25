@@ -6,7 +6,8 @@
 // end is where the rod ends the body: the tip of a screw, not the side of its head. When both ends are free, or neither is, it is the
 // low end. The ends are read from the round edges of the face. "full" is for a hole only.
 import { FIT_TOLERANCE_MM, fittingDiameter, type HoleFeature, isoMetricThread, LENGTH, minorDiameter, type PlaneFrame, sizesFitting, type ThreadFeature, type TopoRef, type V3, yDirOf } from '@cad/language';
-import { booleanStep, fail, outputOf, refuseUnsewn, resolveAll, scalar, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
+import { booleanStep, solidOf, type Solid } from '../solids';
+import { fail, outputOf, refuseUnsewn, resolveAll, scalar, type EvalContext, type Outcome } from '../step-context';
 import { trackedForRef } from '../axis';
 import { axisExtent, holeGeometryOf } from '../holes';
 import { bodyMissing } from '../body-missing';

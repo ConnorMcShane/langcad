@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { addFeature, addParameter } from '../src/edit/commands';
 import { Regenerator, type RegenResult } from '../src/regen';
-import { toSolverKind } from '../src/regen/features';
+import { toSolverKind } from '../src/regen/solver-request';
 import { emptyDocument, type Feature, LENGTH, type ModelDocument, SKETCH_ORIGIN_ID, type SketchConstraint, type SketchConstraintKind, type SketchEntity } from '@cad/language';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';

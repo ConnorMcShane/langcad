@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 13:28
+Updated: 2026-12-25 13:49
 
 ## Decisions
 
@@ -56,7 +56,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Language by itself | The engine as a tool anyone can use | live | A program goes in; a report, a picture, a guide, drawings and files for printing come out, without the app. The app writes its files with the same code |
 | Language by itself | Ready to publish | live | The language and the engine can each be packed for others, with a page, examples, version rules and their licences. Tried from an outside folder. Nothing is published: that waits for the name and your yes |
 | Later | Local models again | planned | After the app is finished, as you decided |
-| Later | Largest code files split | building | Easier to work on; nothing you would see. The largest, which reads the program, is now five files. Next: projects, feature steps and the feature window |
+| Later | Largest code files split | building | Easier to work on; nothing you would see. The reader of the program is five files, the feature steps are ten, and the feature window is seven. Left: the files that hold projects, the 3D view and the open model |
 | Later | Several tries for each benchmark task | planned | Matters mostly for local models |
 | Later | Sheet metal and strength checks | planned | Not wanted yet |
 | Last | New name: LangCAD | planned | Asked by the user. The name in the app (saved projects carry over), then the GitHub repository, then the folder on the Mac. Waits for D14 |
@@ -87,6 +87,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 13:49 | Two of the largest code files divided: the feature steps and the feature window. Moved by a script and compared line by line; nothing changes in the app |
 | 2026-12-25 13:28 | The language and the engine can be packed for others and work outside this project. Not published |
 | 2026-12-25 13:19 | The engine works as a tool by itself: `npm run cad -- part.cad --export part.3mf` writes files for printing and other CAD programs, `--made` leaves out what is bought, `--json` gives the report to another program |
 | 2026-12-25 13:11 | The language is a package of its own, `packages/language`, and uses nothing else of the project. Nothing changes in the app |

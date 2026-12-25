@@ -2,7 +2,7 @@
 // `axis`: an origin axis, a straight edge's direction, or a cylinder's axis (ADR-015). The axis is read from the target body as it is
 // before this step. With `copy` the turned body is a new body with this feature's id, and the target stays where it was.
 import { ANGLE, type RotateFeature } from '@cad/language';
-import { fail, scalar, type EvalContext, type Outcome } from '../features';
+import { fail, scalar, type EvalContext, type Outcome } from '../step-context';
 import { axisFromRef } from '../axis';
 import { rotation } from '../transforms';
 import { transformBody } from './body-transform';

@@ -4,7 +4,7 @@
 // by its sketch and entity id and is read from the sketch's placement, so it needs no body. `owner` names the feature in messages.
 
 import { type AxisRef, localToModel, type SketchLineAxis, type TopoRef, type TopoType, type V3 } from '@cad/language';
-import { fail, resolveAll, type EvalContext } from './features';
+import { fail, resolveAll, type EvalContext } from './step-context';
 import { type TrackedShape, type TrackedSubshape } from '../provenance/provenance';
 import type { BodyState } from './types';
 import { unit } from './transforms';

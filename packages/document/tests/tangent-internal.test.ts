@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyDocument, type ModelDocument, type FlatEntity } from '@cad/language';
 import type { SketchSolver, SolveRequest, SolveResult } from '../src/contracts/solver';
 import { Regenerator } from '../src/regen';
-import { tangentIsInternal } from '../src/regen/features';
+import { tangentIsInternal } from '../src/regen/solver-request';
 import { FakeKernel } from '../src/testing/fake-kernel';
 
 /** Records every request, and answers each with its own stored points, so the sketch solves unchanged. */

@@ -1,7 +1,7 @@
 // Extrude up to a plane (P7-00 extent `toPlane`; built in P7-01). The plane is an origin plane, a reference plane or a flat
 // face. The extrusion runs from the sketch plane to the plane, then `offset` further, as an extrude up to a face does.
 import { type ExtrudeFeature, LENGTH, type PlaneFrame, type V3 } from '@cad/language';
-import { fail, scalar, type EvalContext } from '../features';
+import { fail, scalar, type EvalContext } from '../step-context';
 import { planeSpotOf } from '../plane-spot';
 
 export function toPlaneRange(f: ExtrudeFeature, ctx: EvalContext, frame: PlaneFrame): { from: number; to: number } {

@@ -12,7 +12,10 @@
 
 import { ANGLE, type BodyOperation, DIMENSIONLESS, type ExtrudeFeature, LENGTH, type LoftFeature, type PatternFeature, type PlaneFrame, type RevolveFeature, type SweepFeature } from '@cad/language';
 import { isKernelFailure, type KernelOp, type ProfileRegion, type ProfileCurve, type OutSubshape, type ShapeToken } from '../contracts/kernel';
-import { type EvalContext, type Outcome, FeatureFailure, fail, scalar, outputOf, selectProfiles, extrudeRange, refuseUnsewn, revolveSolid, type Solid } from './features';
+import { type EvalContext, type Outcome, FeatureFailure, fail, scalar, outputOf, refuseUnsewn } from './step-context';
+import { selectProfiles } from './selected-profiles';
+import { extrudeRange, revolveSolid } from './extrude-revolve';
+import type { Solid } from './solids';
 import { loftSolid } from './kinds/loft';
 import { sweepSolid } from './kinds/sweep';
 import { twistedRegions } from './kinds/twist';

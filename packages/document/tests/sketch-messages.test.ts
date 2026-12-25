@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SketchSolver, SolveDiagnostic, SolveRequest, SolveResult } from '../src/contracts/solver';
 import { Regenerator } from '../src/regen';
-import { notSolvedMessage } from '../src/regen/features';
+import { notSolvedMessage } from '../src/regen/sketch-step';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { emptyDocument, type ModelDocument } from '@cad/language';
 import { blockWithHolePart } from '../src/samples/block-part';

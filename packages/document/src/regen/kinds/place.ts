@@ -2,7 +2,7 @@
 // what the step does not say stays as near as it can to where it was drawn.
 import { ANGLE, type AxisRef, LENGTH, type PlaceFeature, type V3 } from '@cad/language';
 import { axisFromRef, trackedForRef, type Axis } from '../axis';
-import { fail, scalar, type EvalContext, type Outcome } from '../features';
+import { fail, scalar, type EvalContext, type Outcome } from '../step-context';
 import { faceSpot, planeSpotOf } from '../plane-spot';
 import { applyPoint, rotation, type Transform } from '../transforms';
 import { transformBody } from './body-transform';

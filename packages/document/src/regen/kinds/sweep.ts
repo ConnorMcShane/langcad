@@ -4,10 +4,12 @@
 
 import { ANGLE, edgeKeyFromFaces, type Id, localToModel, type PlaneFrame, type SketchEntity, type SweepFeature, type TopoRef, type V3 } from '@cad/language';
 import { isKernelFailure, type KernelOp, type KernelResult, type ProfileCurve, type ProfileRegion, type SubshapeAddr, type SweepPathSpec, type SweepSegmentSpec } from '../../contracts/kernel';
-import { FeatureFailure, applyCreation, booleanStep, fail, resolveAll, scalar, selectProfiles, solidOf, sweepRegions, type EvalContext, type Outcome, type SelectedProfile, type Solid } from '../features';
+import { FeatureFailure, fail, resolveAll, scalar, type EvalContext, type Outcome } from '../step-context';
+import { applyCreation, booleanStep, solidOf, sweepRegions, type Solid } from '../solids';
+import { selectProfiles, type SelectedProfile } from '../selected-profiles';
 import { helixSpec, helixStartDirection } from './helix';
 import { kernelWords } from './creation-errors';
-import { refuseUnsewn } from '../features';
+import { refuseUnsewn } from '../step-context';
 import { EMPTY_TRACKED, type TrackedShape } from '../../provenance/provenance';
 import type { BodyState } from '../types';
 

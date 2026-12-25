@@ -4,7 +4,8 @@ import { ANGLE, BALL_BEARINGS, type Cut, LENGTH, type Lump, METRIC_SETS, MOTORS,
 import type { ProfileCurve } from '../../contracts/kernel';
 import { sha256HexBytes } from '../../core/sha256';
 import { seatsOn } from '../seats';
-import { applyCreation, booleanStep, fail, positive, scalar, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
+import { applyCreation, booleanStep, solidOf, type Solid } from '../solids';
+import { fail, positive, scalar, type EvalContext, type Outcome } from '../step-context';
 
 const NORMAL: Readonly<Record<StandardPartFeature['facing'], V3>> = { X: [1, 0, 0], '-X': [-1, 0, 0], Y: [0, 1, 0], '-Y': [0, -1, 0], Z: [0, 0, 1], '-Z': [0, 0, -1] };
 
