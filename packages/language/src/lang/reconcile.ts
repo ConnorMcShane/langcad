@@ -7,6 +7,7 @@
 // says exactly what the app shows, and a model with errors still saves and opens.
 
 import { compileProgram, type Compiled } from './compile';
+import { mergeStep } from './merge-step';
 import { printFeature, printModel, printParam, printVariant, rawParam, rawStep } from './print';
 import { createsBody } from '../graph/graph';
 import type { Configuration, Feature, ModelDocument, Parameter } from '../schema/types';
@@ -190,7 +191,36 @@ export function follow(source: string, edited: ModelDocument): { readonly source
   if (!now.ok) return undefined;
   const left = differences(now, edited);
   if (left.features.size === 0 || left.other || left.params.size > 0 || [...left.features].some((id) => asked.features.has(id))) return undefined;
-  return { source: text, document: now.document };
+  const own = inOwnWords(source, old, now.document, asked.features, (words) => assemble(source, old, edited, asked.features, asked.params, new Set(), new Set(), new Set(), words));
+  return { source: own ?? text, document: now.document };
+}
+
+/**
+ * The same program with its changed steps in the words they were written in, as far as they still fit (merge-step.ts). Undefined when
+ * no step can be, or when the text would then say something else than `doc`.
+ */
+function inOwnWords(base: string, old: Compiled, doc: ModelDocument, changed: Iterable<string>, write: (own: ReadonlyMap<string, string>) => string): string | undefined {
+  const own = new Map<string, string>();
+  for (const id of changed) {
+    const statement = old.steps.get(id);
+    const was = old.document.features.find((f) => f.id === id);
+    const now = doc.features.find((f) => f.id === id);
+    if (!statement || !was || !now || was.kind !== now.kind || now.kind === 'sketch') continue;
+    const text = mergeStep(base.slice(statement.span.start, statement.span.end).trimEnd(), printFeature(old.document, was).trimEnd(), printFeature(doc, now).trimEnd());
+    if (text !== undefined) own.set(id, text);
+  }
+  const fits = (words: ReadonlyMap<string, string>): string | undefined => {
+    const text = write(words);
+    const c = compileProgram(text, { id: doc.id });
+    return c.ok && nothing(differences(c, doc)) ? text : undefined;
+  };
+  if (own.size === 0) return undefined;
+  const all = fits(own);
+  if (all !== undefined || own.size === 1 || own.size > 8) return all;
+  // One of them does not fit: the others may.
+  const good = new Map<string, string>();
+  for (const [id, text] of own) if (fits(new Map([...good, [id, text]])) !== undefined) good.set(id, text);
+  return good.size > 0 ? fits(good) : undefined;
 }
 
 /** The program for a history, written into `base` with as few changed statements as possible. */
@@ -232,7 +262,7 @@ export function reconcile(start: string | null, doc: ModelDocument): string {
       }
     }
     const d = differences(now, doc);
-    if (nothing(d)) return text;
+    if (nothing(d)) return (base !== null && old && inOwnWords(base, old, doc, [...printed].filter((id) => !raw.has(id)), (own) => assemble(base, old, doc, printed, printedParams, raw, rawParams, dropped, own))) || text;
     if (d.features.size === 0 && d.params.size === 0) break;
     if (d.params.size > 0) {
       for (const n of d.params) (printedParams.has(n) ? rawParams : printedParams).add(n);
@@ -248,7 +278,7 @@ export function reconcile(start: string | null, doc: ModelDocument): string {
   throw new Error('this model cannot be written as program text');
 }
 
-function assemble(base: string | null, old: Compiled | null, doc: ModelDocument, printed: ReadonlySet<string>, printedParams: ReadonlySet<string>, raw: ReadonlySet<string>, rawParams: ReadonlySet<string>, dropped: ReadonlySet<Statement>): string {
+function assemble(base: string | null, old: Compiled | null, doc: ModelDocument, printed: ReadonlySet<string>, printedParams: ReadonlySet<string>, raw: ReadonlySet<string>, rawParams: ReadonlySet<string>, dropped: ReadonlySet<Statement>, reworded?: ReadonlyMap<string, string>): string {
   const src = base !== null && old ? pieces(base, old.program.statements) : null;
   let out = '';
   const put = (st: Statement | undefined, fresh: string | null, blank: boolean): void => {
@@ -265,7 +295,7 @@ function assemble(base: string | null, old: Compiled | null, doc: ModelDocument,
   for (const f of doc.features) {
     const own = old?.steps.get(f.id);
     while (own && waiting[0] && waiting[0].span.start < own.span.start) put(waiting.shift(), null, false);
-    put(own, raw.has(f.id) ? rawStep(f) : printed.has(f.id) || !old?.steps.has(f.id) ? printFeature(doc, f) : null, true);
+    put(own, raw.has(f.id) ? rawStep(f) : printed.has(f.id) || !old?.steps.has(f.id) ? (reworded?.get(f.id) ?? printFeature(doc, f)) : null, true);
     if (rollbackOf(doc) === f.id) out += '\nrollback()\n';
   }
   for (const st of waiting) put(st, null, false);
