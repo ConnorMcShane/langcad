@@ -401,6 +401,67 @@ lift = hinge(arm, on: foot, axis: axle.side(rod), from: -70 deg, to: 70 deg)
 hold = attach(axle, to: foot)`,
   },
   {
+    name: 'motor-inside-an-arm',
+    asks: /\b(robots?|robotic|arms?|grippers?)\b.*\b(motors?|servos?)\b|\b(motors?|servos?)\b.*\b(robots?|robotic|arms?|grippers?)\b/i,
+    shows: 'A hollow, rounded arm with a motor inside: blocks that carry its tabs, a cover with a window for the shaft, a way out for the cable, and the next part on the shaft.',
+    program: `model("Arm with its motor inside")
+param reach = 110 mm # between its two axes
+param wall = 2.4 mm
+param behind = 16 mm # room for the motor behind its tabs
+param front = 7.2 mm # and in front of them, up to the cover
+param seat = wall + behind # the tabs lie here, counted from the back
+param deep = seat + front
+# The housing: round its back edge first, then hollow it, open at the front.
+arm_sketch = sketch(on: XZ) { outline = hull(circle(center: (0, 0), diameter: 40), circle(center: (0, reach), diameter: 34), waist: 28) }
+arm = extrude(arm_sketch, distance: deep)
+arm_soft = fillet(edges(arm.bottom), radius: 6 mm)
+hollow = shell(arm, open: arm.top, thickness: wall)
+# Two blocks carry the tabs of the motor, which goes in from the front. Two posts take the screws of the cover.
+seat_plane = plane(XZ, offset: seat)
+block_sketch = sketch(on: seat_plane) {
+  above = rect(center: (0, reach + 9.6 mm), size: (12, 5.6))
+  below = rect(center: (0, reach - 20.8 mm), size: (12, 7.4))
+}
+blocks = extrude(block_sketch, distance: behind + 1 mm, flip: true, join: arm)
+pilot_sketch = sketch(on: seat_plane) {
+  above = circle(center: (0, reach + 8.5 mm), diameter: 1.6)
+  below = circle(center: (0, reach - 19.5 mm), diameter: 1.6)
+}
+pilots = extrude(pilot_sketch, distance: 9 mm, flip: true, cut: arm)
+cover_plane = plane(XZ, offset: deep)
+post_sketch = sketch(on: cover_plane) { posts = grid(circle(diameter: 8), center: (0, 48 mm), count: (1, 2), spacing: (0, 44)) }
+posts = extrude(post_sketch, distance: deep - 1 mm, flip: true, join: arm)
+insert_sketch = sketch(on: cover_plane) { holes = grid(circle(diameter: 4), center: (0, 48 mm), count: (1, 2), spacing: (0, 44)) }
+insert_holes = extrude(insert_sketch, distance: 6.7 mm, flip: true, cut: arm)
+# The cover has the same outline. Its window lets the shaft out.
+cover_sketch = sketch(on: cover_plane) { outline = hull(circle(center: (0, 0), diameter: 40), circle(center: (0, reach), diameter: 34), waist: 28) }
+cover = extrude(cover_sketch, distance: wall)
+cover_soft = fillet(edges(cover.top), radius: 1.6 mm)
+cover_holes_sketch = sketch(on: cover_plane) {
+  window = circle(center: (0, reach), diameter: 13)
+  screws = grid(circle(diameter: 3.4), center: (0, 48 mm), count: (1, 2), spacing: (0, 44))
+}
+cover_holes = extrude(cover_holes_sketch, distance: wall, cut: cover)
+# The cable leaves at the lower axis, where the arm bends it least.
+exit_sketch = sketch(on: XZ) { hole = circle(center: (0, 0), diameter: 8) }
+exit = extrude(exit_sketch, distance: wall, cut: arm)
+servo = motor("SG90", at: (0, -seat, reach), facing: -Y, turn: -90 deg)
+servo_screws = screw("M2", length: 8 mm, facing: -Y, at: [(0, -seat - 2.5 mm, reach + 8.5 mm), (0, -seat - 2.5 mm, reach - 19.5 mm)])
+inserts = insert("M3", facing: -Y, at: [(0, -deep, 26 mm), (0, -deep, 70 mm)])
+cover_screws = screw("M3", length: 8 mm, facing: -Y, at: [(0, -deep - wall, 26 mm), (0, -deep - wall, 70 mm)])
+# The hand turns just clear of the cover.
+hand_plane = plane(XZ, offset: deep + wall + sliding)
+hand_sketch = sketch(on: hand_plane) { outline = hull(circle(center: (0, reach), diameter: 30), circle(center: (0, reach + 60 mm), diameter: 18)) }
+hand = extrude(hand_sketch, distance: 14 mm)
+hand_soft = fillet(edges(hand.top), radius: 4 mm)
+# A hub on it goes in through the window, so that the shaft holds it well.
+hub_sketch = sketch(on: hand_plane) { hub = circle(center: (0, reach), diameter: 11) }
+hub = extrude(hub_sketch, distance: 2.8 mm, flip: true, join: hand)
+hand_bore_sketch = sketch(on: hand_plane) { bore = circle(center: (0, reach), diameter: 4.8 mm + tight) }
+hand_bore = extrude(hand_bore_sketch, through: true, cut: hand)
+bend = hinge(hand, on: servo, from: -90 deg, to: 90 deg)`,
+  },
+  {
     name: 'cable-in-a-groove',
     asks: /\b(cables?|wires?|wiring|cords?)\b/i,
     shows: 'A cable from place to place, the groove it is laid in, small tabs that hold it down and a slot where it leaves through a wall.',
@@ -432,7 +493,7 @@ soft = chamfer(edges(base.bottom), distance: 0.8 mm)`,
 ];
 
 /** The special things come first: a wheel with teeth is a gear, and a threaded knob needs its thread explained. */
-const FIRST = ['worm-drive', 'screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'robot-arm', 'motor-mount', 'wheels-on-an-axle', 'bent-tube', 'square-to-round', 'box-with-lid'];
+const FIRST = ['worm-drive', 'screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'motor-inside-an-arm', 'robot-arm', 'motor-mount', 'wheels-on-an-axle', 'bent-tube', 'square-to-round', 'box-with-lid'];
 
 /**
  * The one recipe that a request asks for in so many words, or none. A small model that may choose for itself reads one that does not

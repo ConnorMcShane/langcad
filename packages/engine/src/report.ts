@@ -15,6 +15,7 @@ import { meantOverlaps, takeApart, type FitStep } from './exploded';
 import { looksOf } from './looks';
 import { partHints, partsList, valueIn, weigh, weightText, withWeights, type PartLine } from './parts';
 import { onShafts, shaftLine, slipping, type OnShaft } from './shaft';
+import { outsideLine, outsideMotors, type OutsideMotor } from './outside-motor';
 import { belowWheels, belowWheelsLine, type BelowWheels } from './standing';
 import { Solid } from './solid';
 import { slidesOff } from './stays-on';
@@ -70,6 +71,8 @@ export interface BuildReport {
   readonly below?: BelowWheels;
   /** Parts that are flat shapes with sharp edges, when there are several. */
   readonly bare?: readonly string[];
+  /** Moving arms that are plates with their motor on the outside. */
+  readonly outside?: readonly OutsideMotor[];
 }
 
 /**
@@ -809,7 +812,8 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const weight = ok && made.some((b) => weights.has(b.id)) ? { grams: [...weights.values()].reduce((k, w) => k + w.grams, 0), without: visible.length - weights.size } : undefined;
   const parts = result ? withWeights(partsList(doc, bodies, result.paramValues), weight ? weights : new Map()) : [];
   const bare = result ? bareParts(doc, result, parts) : [];
-  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, ...(below ? { below } : {}), ...(bare.length > 0 ? { bare } : {}), print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts, fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
+  const outside = ok ? outsideMotors(compiled, bodies) : [];
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, ...(below ? { below } : {}), ...(bare.length > 0 ? { bare } : {}), ...(outside.length > 0 ? { outside } : {}), print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts, fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */
@@ -878,7 +882,9 @@ export function formatReport(source: string, r: BuildReport): string {
   if (r.motion && r.motion.travels.length === 0 && r.parts.filter((p) => p.get === 'make').reduce((k, p) => k + p.count, 0) > 1) {
     out.push('', 'MOVING PARTS', '- none: the program has no hinge, slider or gears. If a part should turn or slide, say so with a joint; then the build checks it, and the person can move it in the view');
   }
-  if (r.ok && r.bare) out.push('', 'LOOK', `- CHECK: ${r.bare.join(', ')}: flat with sharp edges, as if cut from a sheet. Unless the request gives their exact shape, make them look printed: an arm is a thick hull with a waist, a round housing a revolve, a plate has corner_radius, and fillet softens the outer edges.`);
+  if (r.ok && (r.bare || r.outside)) out.push('', 'LOOK');
+  if (r.ok && r.outside) out.push(...r.outside.map(outsideLine));
+  if (r.ok && r.bare) out.push(`- CHECK: ${r.bare.join(', ')}: flat with sharp edges, as if cut from a sheet. Unless the request gives their exact shape, make them look printed: an arm is a thick hull with a waist, a round housing a revolve, a plate has corner_radius, and fillet softens the outer edges.`);
   if (r.print.length > 0) {
     out.push('', 'PRINTING');
     for (const c of r.print) out.push(`- ${c.ok ? 'ok' : 'CHECK'}: ${c.name}: ${c.text}`);

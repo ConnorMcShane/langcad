@@ -48,3 +48,25 @@ describe('a design of bare flat plates', () => {
     expect(await look(`${plate('a', 0) + plate('b', 40) + plate('c', 80)}soft = chamfer(edges(c.top), distance: 1 mm)`)).toBe(false);
   });
 });
+
+describe('a motor on a moving arm', () => {
+  // The arm turns on the foot and carries a motor. Its thickness decides whether the motor is inside it.
+  const arm = (thick: number, joint = 'swing = hinge(arm, on: foot, axis: Y, at: (0, 0, 0), from: 0 deg, to: 90 deg)'): string => `foot_s = sketch(on: XZ) { o = circle(center: (0, -40), diameter: 20) }
+foot = extrude(foot_s, distance: 10 mm)
+arm_s = sketch(on: XZ) {
+  o = hull(circle(center: (0, 0), diameter: 34), circle(center: (0, 80), diameter: 34))
+  body_hole = rect(center: (0, 74.5), size: (12.6, 23))
+}
+arm = extrude(arm_s, distance: ${thick} mm)
+servo = motor("SG90", at: (0, -${thick}, 80), facing: -Y, turn: -90 deg)
+servo_fit = attach(servo, to: arm)
+${joint}`;
+  it('is named when the arm is only a plate, and not when the arm takes it in or stands still', async () => {
+    const { report } = await build(arm(6));
+    expect(report.ok).toBe(true);
+    expect(report.outside).toEqual([{ motor: 'servo', arm: 'arm', thick: 6 }]);
+    expect(formatReport('', report)).toContain('- CHECK: arm is a plate of 6 mm with servo on the outside.');
+    expect((await build(arm(20))).report.outside).toBeUndefined();
+    expect((await build(arm(6, ''))).report.outside).toBeUndefined();
+  });
+});
