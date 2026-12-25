@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 17:22
+Updated: 2026-12-25 17:32
 
 ## Decisions
 
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 17:32 | Narrow windows: the page no longer scrolls sideways, one side panel is open at a time, and all buttons of the Program bar stay in view |
 | 2026-12-25 17:22 | Large designs open faster again: parts that do not touch are put side by side without cutting, and a join that merges nothing is checked once, not twice |
 | 2026-12-25 17:05 | Your own library can be saved to a file and added again, here or in another browser. Until now it was in one browser only, and lost when that was cleared |
 | 2026-12-25 16:52 | Photo to own part, tried with a real photo of a microswitch and three sizes. Opus drew it in one go and listed the sizes to check; Haiku recognised it and used the one in the library. Saving it showed two faults, now mended: screw holes in a shallow recess, behind a countersink or in a counterbore were not found, and the name was only 'Body' |

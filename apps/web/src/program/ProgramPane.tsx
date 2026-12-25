@@ -146,10 +146,10 @@ export function ProgramPane() {
           <button type="button" className="btn btn-primary" disabled={!dirty || busy || errors > 0} onClick={() => void apply()} title="Cmd+Enter or Ctrl+Enter" data-testid="program-apply">
             Apply
           </button>
-          <button type="button" className="btn btn-quiet" aria-label="Close the program" onClick={() => close(false)}>
-            <Icon name="close" />
-          </button>
         </span>
+        <button type="button" className="btn btn-quiet program-close" aria-label="Close the program" onClick={() => close(false)}>
+          <Icon name="close" />
+        </button>
         <input
           ref={file}
           type="file"

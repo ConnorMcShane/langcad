@@ -13,6 +13,7 @@ import { useWorkspace, type PanelLayout } from '../state/workspace-store';
 import { ViewportPane } from '../viewport/ViewportPane';
 import { CommandToolbar } from './CommandToolbar';
 import { LeftPanel } from './LeftPanel';
+import { installNarrowWindow } from './narrow-window';
 import { ResizeHandle } from './ResizeHandle';
 import { RightPanel } from './RightPanel';
 import { GuideDialog } from '../guide/GuideDialog';
@@ -52,6 +53,7 @@ export function App() {
 
   useEffect(() => installKeyboardShortcuts(window, appCommands), []);
   useEffect(() => installToolSearchShortcut(window), []);
+  useEffect(() => installNarrowWindow(window), []);
   // Measure (P5-03): Escape leaves it, and a change to the part clears its picks.
   useEffect(() => {
     const dispose = [installMeasureKeys(window), installMeasureWatch()];

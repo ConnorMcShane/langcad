@@ -1,4 +1,5 @@
 .program {
+  container: program / inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -31,6 +32,19 @@
   display: flex;
   gap: 4px;
   white-space: nowrap;
+}
+/* Without room for one row, the buttons go under the title; the cross stays in its corner. */
+@container program (max-width: 600px) {
+  .program-head {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding-block: 4px;
+  }
+  .program-actions {
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    order: 1;
+  }
 }
 .program-body {
   display: flex;
