@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compileProgram, languageSkill } from '@cad/document';
 import { solvePinned, withoutPinnedCircles } from '../src/pinned-sketch';
-import { buildProgram, CadWorkbench, designInstructions, drawSheet, formatReport, localTemperature, programInText, recipeFor, RECIPES, renderPng, trimTask } from '../src/index';
+import { buildProgram, CadWorkbench, claimsChange, designInstructions, drawSheet, formatReport, localTemperature, programInText, recipeFor, RECIPES, renderPng, trimTask } from '../src/index';
 import { createHeadlessEngine, type HeadlessEngine } from '../src/headless';
 
 const examples = join(__dirname, '../examples');
@@ -383,6 +383,21 @@ describe('the workbench of a language model', () => {
     await bench.run('edit_model', { edits: [{ find: 'nowhere', replace: 'x' }] }, false);
     expect(bench.unfinished).toContain('was refused');
     expect(bench.lastGood).toContain('distance: 12 mm');
+  });
+
+  it('a change of which one edit did not fit is not finished either', async () => {
+    const bench = new CadWorkbench({ build: (s) => buildProgram(engine, s), source: () => PLATE });
+    await bench.run('edit_model', { edits: [{ find: 'distance: 6 mm', replace: 'distance: 12 mm' }, { find: 'nowhere', replace: 'x' }] }, false);
+    expect(bench.unfinished).toContain('One edit of your last change did not fit');
+    expect(bench.incomplete).toBe(true);
+    await bench.run('edit_model', { edits: [{ find: 'distance: 12 mm', replace: 'distance: 14 mm' }] }, false);
+    expect(bench.unfinished).toBeNull();
+    expect(bench.incomplete).toBe(false);
+  });
+
+  it('knows a sentence that claims a change from one that does not', () => {
+    for (const s of ['Done.', 'The hole is now 6 mm.', "I've widened the slot.", 'I have also added a rib.', 'The wall has been moved.', 'It is not round. I changed the hole.']) expect(claimsChange(s), s).toBe(true);
+    for (const s of ['It is 20 mm wide.', 'The part was not changed.', "I haven't changed anything.", 'Shall I make the hole wider?', 'Nothing has been changed.', 'You can set the width in the list.']) expect(claimsChange(s), s).toBe(false);
   });
 
   it('the program as it stands is always in the shortened task', async () => {

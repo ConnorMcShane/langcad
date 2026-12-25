@@ -4,7 +4,7 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { LLMModel, Message } from '@cad/ai';
-import { chosenSizes, localTemperature, runDesignLoop, type CadWorkbench, type DesignCall, type DesignReply } from '@cad/engine';
+import { chosenSizes, claimsChange, localTemperature, runDesignLoop, type CadWorkbench, type DesignCall, type DesignReply } from '@cad/engine';
 import type { AssistantClient, TurnBody } from '../client/assistant-client';
 import { AssistantError } from '../client/errors';
 import type { TurnFrame, WireError } from '../protocol/events';
@@ -34,6 +34,8 @@ export interface PendingCadAction {
   label: string;
   summary: string;
   applying?: boolean;
+  /** The reply it came with, which says what became of it. */
+  messageId: string;
 }
 
 /** A send that needs the user's word first: some of the draft was written under a provider that may not share with this one. */
@@ -174,19 +176,23 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       return { ...m, notices: [...m.notices, note] };
     };
 
+    /** Says what became of the open model, in place of what was said before. It always fits: it matters more than other notices. */
+    const settle = (id: string, outcome: string): void =>
+      updateMessage(id, (m) => ({ ...m, outcome, notices: [...m.notices.filter((n) => n !== m.outcome), outcome] }));
+
     /** Puts the assistant's last good program in the open model, or asks first when that would overwrite newer work. */
     async function deliver(assistantId: string, bench: CadWorkbench, revision: number, request: string, asked: string): Promise<void> {
       const cad = deps.cad;
       const source = bench.lastGood;
       if (!cad || source === null) {
         const part = cad ? bench.partial : null;
-        if (bench.draft) updateMessage(assistantId, (m) => addNotice(m, 'The model was not changed: no version built without errors.'));
+        if (bench.draft) settle(assistantId, 'The model was not changed: no version built without errors.');
         // Most of the part may be right. The person decides: the steps that failed are in the list, marked, and can be mended by hand.
         if (part) {
           const one = part.failed.length === 1;
-          set({ pendingCadAction: { source: part.source, label: `Assistant: ${request.replace(/\s+/g, ' ').slice(0, 60) || 'design'} (unfinished)`, unfinished: true, summary: `${one ? 'One step does' : `${part.failed.length} steps do`} not work yet: ${part.failed.slice(0, 5).join(', ')}${part.failed.length > 5 ? ', ...' : ''}. You can take the part as it is and correct ${one ? 'that step' : 'those steps'} yourself.` } });
+          set({ pendingCadAction: { messageId: assistantId, source: part.source, label: `Assistant: ${request.replace(/\s+/g, ' ').slice(0, 60) || 'design'} (unfinished)`, unfinished: true, summary: `${one ? 'One step does' : `${part.failed.length} steps do`} not work yet: ${part.failed.slice(0, 5).join(', ')}${part.failed.length > 5 ? ', ...' : ''}. You can take the part as it is and correct ${one ? 'that step' : 'those steps'} yourself.` } });
         }
-        if (!bench.draft && bench.refused) updateMessage(assistantId, (m) => addNotice(m, 'The model was not changed: the assistant did not find the place to change.'));
+        if (!bench.draft && bench.refused) settle(assistantId, 'The model was not changed: the assistant did not find the place to change.');
         return;
       }
       const label = `Assistant: ${request.replace(/\s+/g, ' ').slice(0, 60) || 'design'}`;
@@ -194,10 +200,14 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       const old = cad.open().program;
       const result = reason ? null : await cad.apply(source, label);
       if (result?.ok) {
-        const partial = bench.draft?.source !== source ? ' The last try had errors, so the version before it was used.' : '';
+        const partial = bench.draft?.source !== source ? ' The last try had errors, so the version before it was used.' : bench.incomplete ? ' The last change could not be made in full, so look whether something is missing.' : '';
         const sizes = chosenSizes(source, old, asked);
-        updateMessage(assistantId, (m) => ({ ...addNotice(m, `The model was updated. Undo takes it back.${partial}`), ...(sizes.length > 0 ? { sizes } : {}) }));
-      } else set({ pendingCadAction: { source, label, summary: reason ?? result?.message ?? '' } });
+        settle(assistantId, `The model was updated. Undo takes it back.${partial}`);
+        if (sizes.length > 0) updateMessage(assistantId, (m) => ({ ...m, sizes }));
+      } else {
+        settle(assistantId, 'The model was not changed yet: the new version waits for your answer.');
+        set({ pendingCadAction: { messageId: assistantId, source, label, summary: reason ?? result?.message ?? '' } });
+      }
     }
 
     function apply(assistantId: string, frame: TurnFrame): void {
@@ -316,7 +326,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
             const reply = await send(history.messages, 0);
             if (reply.calls.size > 0) updateMessage(assistantId, (m) => addNotice(m, 'This model asked for a tool it does not have. Nothing was run.'));
           } else {
-            const { end } = await runDesignLoop({
+            const { end, answer } = await runDesignLoop({
               messages: history.messages,
               send,
               open: () => (bench = cad.open()),
@@ -334,6 +344,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
                 updateMessage(assistantId, (m) => ({ ...m, steps: m.steps?.map((s): CadStep => (s.id === callId ? { ...s, ...done } : s)) }));
               },
             });
+            if (end === 'answered' && !bench?.draft && !bench?.refused && claimsChange(answer)) settle(assistantId, 'The model was not changed: the assistant made no change.');
             if (end === 'stopped' || end === 'rounds') updateMessage(assistantId, (m) => addNotice(m, `The assistant stopped: ${bench?.stopped ?? 'it reached the limit of steps for one message'}.`));
           }
         } finally {
@@ -341,6 +352,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
           updateMessage(assistantId, (m) => (running(m) ? { ...m, steps: m.steps?.map((s): CadStep => (s.state === 'running' ? { ...s, state: 'problem', detail: 'Not finished' } : s)) } : m));
           // Work that built is delivered even when the connection fails later. A stop by the user keeps the model as it was.
           if (bench && isActive(requestId) && !controller.signal.aborted) await deliver(assistantId, bench, revision, textOfLast(history.messages), asked);
+          else if (bench?.draft) settle(assistantId, 'The model was not changed: the assistant was stopped.');
         }
         const last = ends.at(-1);
         const end = last && controller.signal.aborted ? { ...last, status: 'cancelled' as const } : last;
@@ -651,7 +663,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
         if (!failed) return;
         if (!(await admit(true, 0))) return;
         set((cur) => ({
-          messages: cur.messages.map((m) => (m.id === failed.id ? { ...m, text: '', status: 'streaming', error: undefined, notices: [] } : m)),
+          messages: cur.messages.map((m) => (m.id === failed.id ? { ...m, text: '', status: 'streaming', error: undefined, notices: [], outcome: undefined } : m)),
           notice: undefined,
         }));
         await runTurn(failed.id);
@@ -732,10 +744,13 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
         if (!pending || pending.applying || !deps.cad) return;
         set({ pendingCadAction: { ...pending, applying: true } });
         const result = await deps.cad.apply(pending.source, pending.label);
+        if (result.ok) settle(pending.messageId, `The model was updated${pending.unfinished ? ', with the steps that do not work yet' : ''}. Undo takes it back.`);
         set({ pendingCadAction: result.ok ? undefined : { ...pending, summary: result.message } });
       },
 
       rejectCadAction() {
+        const pending = get().pendingCadAction;
+        if (pending) settle(pending.messageId, 'The model was not changed: you kept it as it was.');
         set({ pendingCadAction: undefined });
       },
     };

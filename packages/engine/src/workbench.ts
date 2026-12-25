@@ -152,6 +152,8 @@ export class CadWorkbench {
   private circles = 0;
   private stop: string | null = null;
   private lastRefused = false;
+  /** Edits of the last change that did not fit, though its other edits were made. */
+  private left = 0;
   /** The last program was the good one again: nothing was built, and nothing was refused either. */
   private repeated = false;
 
@@ -187,7 +189,8 @@ export class CadWorkbench {
   get unfinished(): string | null {
     if (this.stop !== null) return null;
     if (this.lastRefused) return 'Your last change was refused, so the part is still as it was before it. Make the change again with edit_model. If it is not needed, answer without it, and do not say that it was made.';
-    if (!this.changed || this.built === null || this.built.report.ok) return null;
+    if (!this.changed || this.built === null) return null;
+    if (this.built.report.ok) return this.left === 0 ? null : `${this.left === 1 ? 'One edit' : `${this.left} edits`} of your last change did not fit and ${this.left === 1 ? 'was' : 'were'} not made. Make ${this.left === 1 ? 'it' : 'them'} again with edit_model. If that is not needed, answer without it, and do not say that it was made.`;
     return `The part is not finished. Your last build has errors, so nothing was given to the user. Correct them with edit_model, and change only the lines that need it.\n\n${formatReport(this.source, this.built.report)}`;
   }
 
@@ -199,6 +202,11 @@ export class CadWorkbench {
   /** The last change was not made: its text was not found, or the call could not be read. Small models then often say that it was. */
   get refused(): boolean {
     return this.lastRefused;
+  }
+
+  /** Something the model wanted to change is not in the program: all of its last change, or a part of it. */
+  get incomplete(): boolean {
+    return this.lastRefused || this.left > 0;
   }
 
   /** How often the model has just made a mistake it made before. Above 0 it needs another idea, not the likeliest one again. */
@@ -217,6 +225,7 @@ export class CadWorkbench {
 
   async run(name: string, input: JsonValue, images: boolean): Promise<ToolAnswer> {
     const before = this.builds;
+    if (name === 'write_model' || name === 'edit_model') this.left = 0;
     const answer = await this.answer(name, input, images);
     if (name === 'write_model' || name === 'edit_model') this.lastRefused = this.builds === before && !this.repeated;
     return answer;
@@ -270,6 +279,7 @@ export class CadWorkbench {
         }
         // The edits that fit are made. One wrong line must not cost the others.
         const answer = await this.build(next, images, true);
+        this.left = missed.length;
         const long = missed.length === 0 && edits.some((e) => String(field(e, 'find')).split('\n').length > 2);
         const before = missed.length > 0 ? `${missed.join('\n')} The other edits were made.\n` : long ? 'To replace a whole step, find needs only its name. That is shorter.\n' : '';
         return before === '' ? answer : { ...answer, content: [text(before), ...answer.content] };

@@ -46,7 +46,10 @@ export function buildHistory(messages: readonly ChatMessage[], scope: HistorySco
   let droppedImages = 0;
   // A cloud model whose list has not loaded has unknown image support, so its images are withheld, not guessed at.
   const withholdReason = scope.imageInput === false ? 'cannot-read' : scope.imageInput === undefined && isCloud(scope.provider) ? 'unknown' : undefined;
+  // A reply that did not change the model is followed by that fact, else the model goes on as if its words were true.
+  let unchanged: string | undefined;
   for (const m of messages) {
+    if (m.role === 'assistant') unchanged = m.outcome?.startsWith('The model was not changed') ? m.outcome : undefined;
     if (m.role === 'assistant' && (m.status === 'failed' || m.status === 'streaming')) continue;
     if (!mayBeSentTo(scope.provider, m)) continue;
     const parts: ContentPart[] = [];
@@ -63,7 +66,9 @@ export function buildHistory(messages: readonly ChatMessage[], scope: HistorySco
         }
       }
     }
-    const text = m.text.trim();
+    const said = m.text.trim();
+    const text = m.role === 'user' && unchanged !== undefined && said !== '' ? `(From the app, about your last reply: ${unchanged})\n\n${said}` : said;
+    if (m.role === 'user') unchanged = undefined;
     if (text !== '') parts.push({ type: 'text', text });
     if (parts.length === 0) continue;
     items.push({ id: m.id, role: m.role, parts, textChars: text.length, imageChars, images });

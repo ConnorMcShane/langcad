@@ -46,6 +46,8 @@ export interface ChatMessage {
   status: MessageStatus;
   /** Short notes from the model or the page, such as a length cut-off or a tool request this version cannot run. */
   notices: string[];
+  /** What became of the open model after this reply. It is one of the notices, and the app says it, not the assistant. */
+  outcome?: string;
   /** What the assistant did in the CAD model for this reply, in order. */
   steps?: CadStep[];
   /** Sizes of the design that were not in the request, to check. */
