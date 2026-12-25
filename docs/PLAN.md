@@ -55,7 +55,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Language by itself | The language in a package of its own | live | Parser, compiler, writer, guide and parts library are a package that uses no other. A test fails when a package reaches over its border |
 | Language by itself | The engine as a tool anyone can use | live | A program goes in; a report, a picture, a guide, drawings and files for printing come out, without the app. The app writes its files with the same code |
 | Language by itself | Ready to publish | live | The language and the engine can each be packed for others, with a page, examples, version rules and their licences. Tried from an outside folder. Nothing is published: that waits for the name and your yes |
-| Later | Local models again | built | Qwen4 35B at 4-bit, which thinks before each reply. 94% on the four complex parts in one try each, against 48% for the 2-bit model. Slow: 10 to 90 minutes for a complex part. The 2-bit model stays the default |
+| Later | Local models again | live | Qwen4 35B at 4-bit, which thinks before each reply. 94% on the four complex parts in one try each, against 48% for the 2-bit model. Slow: 10 to 90 minutes for a complex part. The 2-bit model stays the default. The app stops a local model when the Mac keeps swapping. Left: more tries, best at night |
 | Later | Largest code files split | building | Easier to work on; nothing you would see. The reader of the program is five files, the feature steps are ten, and the feature window is seven. Left: the files that hold projects, the 3D view and the open model |
 | Later | Several tries for each benchmark task | planned | Matters mostly for local models |
 | Later | Sheet metal and strength checks | planned | Not wanted yet |
@@ -87,6 +87,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 15:28 | A second local model to choose: Qwen4 35B at 4-bit, which thinks before each reply. The app now stops any local model when the Mac keeps writing memory to the disk, because two test runs did so beside other work |
 | 2026-12-25 14:59 | Robot arms have a body: hollow and rounded, with the motors inside. The first try with Opus changed little, because the example did not reach it when a request had several lines; mended, and the second try has it. One run each, so this is a good sign and no proof |
 | 2026-12-25 14:37 | The synth has four sliders instead of one, asked by the user |
 | 2026-12-25 14:28 | The GitHub repository and the folder are called langcad. The synth has its real layout, builds without a warning, and is one of the examples |

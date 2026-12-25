@@ -74,9 +74,10 @@ The model reads a lot from the SSD and writes almost nothing itself. What writes
 | 2-bit, 3 GB cache | 65 min | 0.1 GB | 1.9 GB |
 | 2-bit, 3 GB cache, second round | 76 min | 3.9 GB | 6.9 GB |
 
-- The two stopped runs shared the Mac with other work. Each was stopped twice: once, and again after its one restart. Free memory never went below 17%, so the app's own check would not have stopped them.
+- The two stopped runs shared the Mac with other work. Each was stopped twice: once, and again after its one restart. Free memory never went below 17%, so a check of free memory alone would not have stopped them.
 - Close other apps before a long design. While the model waits, macOS may compress its memory or swap it out.
-- The app refuses to start a model without enough free memory, and stops it when the memory is nearly full. **It does not watch the swap file.** Only the benchmark below does.
+- The app refuses to start a model without enough free memory. It stops any local model when the memory is nearly full, or when more than 10 MB a second goes to the swap file for a whole minute, or more than 8 GB within an hour. The assistant says so, and you can start the model again.
+- It counts what the whole computer writes to the swap file, so other programs can cause a stop. A long design can end early that way.
 
 ## Measure it again
 

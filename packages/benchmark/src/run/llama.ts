@@ -21,7 +21,7 @@ export interface LlamaOptions {
   readonly thinking?: boolean;
   /** Settings to try, in place of the app's config. */
   readonly config?: AiConfig;
-  /** Stops the model at these limits, which are stricter than the app's own guard. Null only measures: it has no default, so that nobody turns the watchdog off by leaving it out. */
+  /** Stops the model at these limits, which are stricter than the app's own guard. Null leaves it to that guard: it has no default, so that nobody turns the watchdog off by leaving it out. */
   readonly limits: Limits | null;
   /** Called with the server's own numbers for each reply. */
   readonly onTimings?: (t: Timings) => void;
@@ -83,7 +83,12 @@ export class LlamaRunner implements ModelRunner {
 
   /** Memory and disk since the start of the model, or since a moment. */
   resources(since = 0): Resources {
-    return this.monitor.report(since);
+    return { ...this.monitor.report(since), stopped: this.stopped };
+  }
+
+  /** Why the model was stopped, by the watchdog here or by the app's own guard: they look at the same time, so either can be first. */
+  private get stopped(): string | null {
+    return this.monitor.stopped ?? this.manager.stoppedToProtect ?? null;
   }
 
   /** Reads the server's timings from a copy of the reply. */
@@ -205,7 +210,7 @@ export class LlamaRunner implements ModelRunner {
       },
     });
     // The model was taken away. That says nothing about it, so the task is done again later.
-    if (this.monitor.stopped !== null) throw new PauseRun(`The model was stopped to protect the computer: ${this.monitor.stopped}.`);
+    if (this.stopped !== null) throw new PauseRun(`The model was stopped to protect the computer: ${this.stopped.replace(/\.$/, '')}.`);
     return { end: out.end === 'halted' ? 'time' : out.end, answer: out.answer, rounds: out.rounds, usage: known ? (usage as Usage) : null, ...(out.end === 'failed' && error !== undefined ? { error, contextFull } : {}) };
   }
 }

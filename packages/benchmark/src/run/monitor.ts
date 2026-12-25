@@ -1,10 +1,11 @@
 // Watches the computer while a local model runs: memory, swap, and what the disk reads and writes. macOS only.
 // It also protects the computer. A model that is larger than the memory can push macOS into heavy swapping, which wears the disk and has
-// restarted a 16 GB Mac before. So the model is stopped long before that, by limits that are stricter than the app's own guard.
+// restarted a 16 GB Mac before. So the model is stopped long before that. The limits on swapping are those of the app; the others are stricter.
 
 import { execFile } from 'node:child_process';
 import { statfsSync } from 'node:fs';
 import { homedir } from 'node:os';
+import { SWAP_LIMITS, tooMuchSwapping, type SwapLimits } from '@cad/server';
 
 export interface Sample {
   readonly at: number;
@@ -32,17 +33,12 @@ export interface Resources {
   readonly stopped: string | null;
 }
 
-export interface Limits {
+export interface Limits extends SwapLimits {
   readonly minFree: number;
-  /** MB a second written to the swap file, all through a minute. */
-  readonly maxSwapRate: number;
-  /** MB written to the swap file within an hour. */
-  readonly maxSwapHourMB: number;
   readonly minDiskGB: number;
 }
 
-// The size of the swap file is no limit: macOS puts idle programs there once, which does no harm. Writing to it all the time does.
-export const SAFE: Limits = { minFree: 10, maxSwapRate: 10, maxSwapHourMB: 8000, minDiskGB: 15 };
+export const SAFE: Limits = { minFree: 10, ...SWAP_LIMITS, minDiskGB: 15 };
 
 const run = (file: string, args: readonly string[]): Promise<string> => new Promise((done, fail) => execFile(file, args, { timeout: 5000, maxBuffer: 16 << 20 }, (e, out) => (e ? fail(e) : done(out))));
 
@@ -71,29 +67,15 @@ export async function sample(): Promise<Sample> {
   return parseSample(Date.now(), a, b, c);
 }
 
-/** The MB written to the swap file between two times, or null when the samples do not go back that far. */
-function swappedOut(samples: readonly Sample[], from: number, to: number): number | null {
-  if (samples[0]!.at > from) return null;
-  const upTo = (at: number): number => samples.findLast((s) => s.at <= at)!.swapoutMB;
-  return upTo(to) - upTo(from);
-}
-
-/** Every third of the last minute must be over the rate, so one burst is no reason to stop. */
-function keepsSwapping(samples: readonly Sample[], rate: number): boolean {
-  const end = samples.at(-1)!.at;
-  return [60, 40, 20].every((s) => (swappedOut(samples, end - s * 1000, end - (s - 20) * 1000) ?? 0) > rate * 20);
-}
-
 /** Why the model must stop now, or null. Low memory must show twice in a row: a short dip is normal while a model loads. */
 export function danger(samples: readonly Sample[], limits: Limits, diskGB: number): string | null {
-  const first = samples[0];
   const last = samples.at(-1);
-  if (!first || !last) return null;
+  if (!last) return null;
   if (last.pressure >= 4) return 'macOS reports critical memory pressure';
   const two = samples.slice(-2);
   if (two.length === 2 && two.every((s) => s.free < limits.minFree)) return `less than ${limits.minFree}% of the memory is free`;
-  if (keepsSwapping(samples, limits.maxSwapRate)) return `more than ${limits.maxSwapRate} MB a second went to the swap file for a minute`;
-  if ((swappedOut(samples, Math.max(first.at, last.at - 3_600_000), last.at) ?? 0) > limits.maxSwapHourMB) return `more than ${limits.maxSwapHourMB} MB went to the swap file within an hour`;
+  const swapping = tooMuchSwapping(samples, limits);
+  if (swapping !== null) return swapping;
   if (diskGB < limits.minDiskGB) return `less than ${limits.minDiskGB} GB is free on the disk`;
   return null;
 }

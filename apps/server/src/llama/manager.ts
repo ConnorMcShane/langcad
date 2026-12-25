@@ -14,6 +14,7 @@ import type { AiConfig, LlamaModelConfig } from '../config.js';
 import { BIND_HOST, expandHome } from '../config.js';
 import { scrubbedEnv } from '../keys.js';
 import { readMemory, type Memory } from './memory.js';
+import { forgetOld, tooMuchSwapping, type SwapSample } from './swap.js';
 import type { LlamaEndpoint } from '../adapters/llamacpp.js';
 
 export type LlamaState =
@@ -136,7 +137,7 @@ export class LlamaManager {
   private readonly memoryFn: () => Promise<Memory | undefined>;
   private guard: NodeJS.Timeout | undefined;
   /** Why the memory guard stopped the model. */
-  private outOfMemory: string | undefined;
+  private guardReason: string | undefined;
 
   constructor(private readonly opts: LlamaManagerOptions) {
     this.fetchFn = opts.fetchFn ?? fetch;
@@ -153,6 +154,11 @@ export class LlamaManager {
   // so it does not hold the port or memory until the next model start.
   reclaimAtStartup(): Promise<void> {
     return this.serial(() => this.reclaimOrphan());
+  }
+
+  /** Why the guard stopped the model, for a computer short of memory or one that swaps too much. */
+  get stoppedToProtect(): string | undefined {
+    return this.guardReason;
   }
 
   status(): LlamaState {
@@ -270,8 +276,8 @@ export class LlamaManager {
         this.child = undefined;
         this.removePidFile();
         this.key = '';
-        if (this.outOfMemory !== undefined) {
-          this.setState({ status: 'failed', modelId, reason: this.outOfMemory });
+        if (this.guardReason !== undefined) {
+          this.setState({ status: 'failed', modelId, reason: this.guardReason });
           return;
         }
         // A requested stop publishes 'stopped' itself, once the process has gone.
@@ -337,19 +343,24 @@ export class LlamaManager {
     return this.state;
   }
 
-  /** Stops the model when memory is nearly gone. Two readings in a row, so that a short peak does not end a reply. */
+  /** Stops the model when memory is nearly gone, in two readings in a row, so that a short peak does not end a reply. Also when macOS keeps writing memory to the disk. */
   private watchMemory(child: ChildProcess, name: string): void {
-    this.outOfMemory = undefined;
+    this.guardReason = undefined;
     clearInterval(this.guard);
     let low = 0;
+    const swap: SwapSample[] = [];
     const timer = setInterval(() => {
       if (this.child !== child) return clearInterval(timer);
       void this.memoryFn().then((memory) => {
         low = memory?.critical ? low + 1 : 0;
-        if (low < 2 || this.child !== child || this.outOfMemory !== undefined) return;
+        if (memory?.swapoutMB !== undefined) swap.push({ at: Date.now(), swapoutMB: memory.swapoutMB });
+        forgetOld(swap);
+        const swapping = tooMuchSwapping(swap);
+        if ((low < 2 && swapping === null) || this.child !== child || this.guardReason !== undefined) return;
         clearInterval(timer);
-        this.outOfMemory = `${name} was stopped, because the computer was nearly out of memory. Close other apps and start it again, or choose a smaller model.`;
-        this.log('llama-server stopped: memory nearly full');
+        const why = low >= 2 ? 'the computer was nearly out of memory' : 'the computer kept moving memory to the disk, which slows it down and wears the disk';
+        this.guardReason = `${name} was stopped, because ${why}. Close other apps and start it again, or choose a smaller model.`;
+        this.log(`llama-server stopped: ${low >= 2 ? 'memory nearly full' : swapping}`);
         // At once: a polite stop can take longer than the memory lasts.
         child.kill('SIGKILL');
       });
