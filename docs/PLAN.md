@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 16:52
+Updated: 2026-12-25 17:05
 
 ## Decisions
 
@@ -26,7 +26,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Ambitious designs | Hard benchmark tasks | live | A geared car that steers, a drone, a robot arm and one held-out machine, marked by code. Haiku and Opus both got full marks on the three open ones; on the held-out one Haiku got 88% and Opus 77% |
 | Ambitious designs | A library of parts to buy that can be searched | live | Asked by the user. The first 15 parts, each with its size, screw holes, the opening it needs in a panel and the page its sizes come from. You search it in the Insert window, and the assistant searches it with a tool, so its instructions stay short |
 | Ambitious designs | Designing for 3D printing | live | Asked by the user. A rule book for fits, holes, walls, overhangs, strength, the print plate, inserts and clips, for you in the user guide and for the assistant. The build warns when a pin has no play in its hole, and says which way up each part prints best. The print check says by how much to turn a part that is too long for the plate |
-| Ambitious designs | Your own parts in the library | live | Asked by the user. Draw a part, or give the assistant a photo and a few measured sizes, then save it to your library. The app finds its screw holes and the opening it needs. You and the assistant can use it in every project. Tried with a real photo of a microswitch and three measured sizes: Opus drew it, Haiku found that the library has it already |
+| Ambitious designs | Your own parts in the library | live | Asked by the user. Draw a part, or give the assistant a photo and a few measured sizes, then save it to your library. The app finds its screw holes and the opening it needs. You and the assistant can use it in every project, save them all to a file, and add them in another browser. Tried with a real photo of a microswitch and three measured sizes: Opus drew it, Haiku found that the library has it already |
 | Ambitious designs | Electronics: controls and lights | live | Potentiometers, encoders, faders, knobs, push, arcade, toggle, rocker and lever switches, keypads, LED rings, sticks and number displays |
 | Ambitious designs | Electronics: boards and screens | live | Raspberry Pi, Arduino, ESP32, Teensy and STM32 boards, 15 screens from 0.9 to 7 inch, and over 80 small boards |
 | Ambitious designs | Electronics: sound | live | A microphone, small amplifiers, nine speakers, and audio, headphone and XLR sockets |
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 17:05 | Your own library can be saved to a file and added again, here or in another browser. Until now it was in one browser only, and lost when that was cleared |
 | 2026-12-25 16:52 | Photo to own part, tried with a real photo of a microswitch and three sizes. Opus drew it in one go and listed the sizes to check; Haiku recognised it and used the one in the library. Saving it showed two faults, now mended: screw holes in a shallow recess, behind a countersink or in a counterbore were not found, and the name was only 'Body' |
 | 2026-12-25 16:52 | The last large code files split |
 | 2026-12-25 16:41 | Programs for the synth (Pico 2) and the Hue console (Raspberry Pi 5), with wiring and set-up steps, in `builds`. Tested against stand-ins, not on real parts. The microphone is not used yet |

@@ -9,6 +9,7 @@ import { keepFile, modelling } from '../modelling/runtime';
 import { UNTITLED_NAME } from '../projects/format';
 import { workspaceStore } from '../state/workspace-store';
 import { ownPartsStore, saveOwnPart } from './own-parts';
+import { plainName } from './plain-name';
 import { intoOwnAxes, measurePart, seatFace, type PartFace, type PartMesh, type SeatFace, type Shape, type Sits } from './part-shape';
 
 type Opening = NonNullable<OwnPart['openings']>[number];
@@ -128,9 +129,6 @@ async function readPart(body: BuiltBody): Promise<NonNullable<typeof read>> {
   read = { token: body.token, mesh, faces: faces.map(({ index, fingerprint: f }) => ({ index, geom: f.geom, ...(f.axis ? { axis: f.axis } : {}), ...(f.radius !== undefined ? { radius: f.radius } : {}), ...(f.location ? { location: f.location } : {}) })) };
   return read;
 }
-
-/** A name that can stand between quotes in a program. */
-export const plainName = (name: string): string => name.replace(/["\\\s]+/g, ' ').trim();
 
 export function whyNotYet(s: SavePartState): string | null {
   if (!s.body) return 'Click the part in the view.';

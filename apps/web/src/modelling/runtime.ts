@@ -44,6 +44,7 @@ const importBlobs: ImportBlobStore = {
 
 /** Keeps a file in the same store: the shape of a part for the user's own library. Gives its SHA-256. */
 export const keepFile = (bytes: Uint8Array): Promise<string> => importBlobs.store(bytes);
+export const readKept = (sha256: string): Promise<Uint8Array | undefined> => importBlobs.read(sha256);
 
 /** Reads an import's header without building it (the 3MF units, for one). Set when the kernel client exists. */
 let inspector: ((format: ImportFormat, bytes: Uint8Array) => Promise<ImportInspection>) | null = null;

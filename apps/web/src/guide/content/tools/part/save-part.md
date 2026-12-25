@@ -23,4 +23,4 @@ You find it with *Insert*, From the library, under *Your own*. The assistant fin
 
 - One part at a time. Join its pieces first with *Combine*.
 - The opening is one circle or one rectangle. Screw holes must be round and open in the face that you clicked, or in a recess of it that is at most 3 mm deep.
-- The library is kept in this browser, on this computer.
+- The library is kept in this browser, on this computer. To keep a copy, to move it to another browser or to give parts to someone, choose *Insert*, From the library, *Save my parts*. *Add from a file* brings them in; a part that you have already is not added twice.

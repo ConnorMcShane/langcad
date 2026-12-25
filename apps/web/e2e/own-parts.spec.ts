@@ -1,4 +1,5 @@
 // A part of the user's own: drawn, saved to the library, and used again after a reload, with the opening and the screws it needs.
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { settleCamera } from './camera-wait';
 import { bodyVolumes, clickFace, open, SHOTS, waitIdle } from './pattern-helpers';
@@ -40,7 +41,7 @@ async function saveAndReload(page: Page): Promise<void> {
   await expect(page.getByTestId('sketch-start')).toBeEnabled();
 }
 
-test('a part that was drawn is saved to the library and used in another model', async ({ page }) => {
+test('a part that was drawn is saved to the library and used in another model', async ({ page, browser }) => {
   test.setTimeout(120_000);
   const errors = await open(page);
   await write(page, LAMP);
@@ -92,11 +93,37 @@ test('a part that was drawn is saved to the library and used in another model', 
   await page.getByTestId('new-standard-part').click();
   await page.getByTestId('field-insert-part').selectOption('part');
   await page.getByTestId('field-insert-library').selectOption({ label: 'Lamp holder E27' });
+  // A copy of the library, to bring it back later or in another browser.
+  const [copy] = await Promise.all([page.waitForEvent('download'), page.getByTestId('library-file-save').click()]);
+  const file = await copy.path();
+  await expect(page.getByTestId('library-file-said')).toHaveText('Saved 1 part to a file.');
+  await page.screenshot({ path: `${SHOTS}own-file.png` });
   page.once('dialog', (d) => void d.accept());
   await page.getByTestId('library-remove').click();
   await expect(page.getByTestId('field-insert-library').locator('optgroup[label="Your own"]')).toHaveCount(0);
   await page.getByTestId('dialog-cancel').click();
   await saveAndReload(page);
   await expect.poll(async () => (await bodyVolumes(page)).length, { timeout: 20_000 }).toBe(2);
+
+  // In another browser, which has neither the part nor its shape, the file brings both.
+  const elsewhere = await browser.newContext();
+  const there = await elsewhere.newPage();
+  const errorsThere = await open(there);
+  await write(there, SHADE);
+  await there.getByTestId('new-standard-part').click();
+  await there.getByTestId('field-insert-part').selectOption('part');
+  await expect(there.getByTestId('library-file-save')).toHaveCount(0);
+  await there.getByTestId('library-file-input').setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await expect(there.getByTestId('library-file-said')).toHaveText('This is not a file of library parts.');
+  await there.getByTestId('library-file-input').setInputFiles({ name: 'my-parts.json', mimeType: 'application/json', buffer: readFileSync(file) });
+  await expect(there.getByTestId('library-file-said')).toHaveText('Added 1 part.');
+  await there.getByTestId('field-insert-library').selectOption({ label: 'Lamp holder E27' });
+  await settleCamera(there);
+  await clickFace(there, [30, -20, 3]);
+  await there.getByTestId('dialog-ok').click();
+  await expect(there.getByTestId('feature-dialog')).toHaveCount(0, { timeout: 30_000 });
+  await expect.poll(async () => (await bodyVolumes(there)).length, { timeout: 20_000 }).toBe(2);
+  expect(errorsThere).toEqual([]);
+  await elsewhere.close();
   expect(errors).toEqual([]);
 });

@@ -551,6 +551,8 @@ The window reads the program that it would write before it is kept, so a belt th
 
 **Limits.** One body for each part. The library is in one browser and has no export yet; a project that uses the part carries the shape. An opening is one circle or one rectangle. The program of the part is not kept in the library: to change the part, keep its project.
 
+**Added 2026-12-25: the library as a file.** A JSON file (`langcad-parts`, version 1) with each part and its STEP shape, to keep, to move or to give away. It may come from anyone, so a part is made anew from the fields that are known, with limits; its name cannot leave its quotes in a program; and its shape must have the hash that it names. A part never replaces one of the same name.
+
 ## ADR-035: a parts library that can grow to hundreds
 
 **Date:** 2026-12-24. **Status:** accepted; the user asked for hundreds of real parts.

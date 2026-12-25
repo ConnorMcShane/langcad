@@ -6,6 +6,7 @@ import { ANGLE, BALL_BEARINGS, LENGTH, METRIC_SETS, MOTORS, ownPartCall, PART_LI
 import type { envFromValues, FieldErrors } from '../../modelling/feature-forms';
 import { INSERT_PARTS, depthOf, fitNote, insertName, insertUnder, motorChoice, oneEach, proposed, shapeOf, sitsOnFace, type InsertPart, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
 import { motorNote, wallAxes, wallThickness } from '../../modelling/motor-forms';
+import { LibraryFile } from '../../library/LibraryFile';
 import { ownPartsStore, removeOwnPart } from '../../library/own-parts';
 import { FieldShell, ScalarField } from './fields';
 
@@ -190,6 +191,7 @@ function LibraryList({ draft, update, errors, doc }: Pick<Props, 'draft' | 'upda
         </p>
       ) : null}
       <p className="field-hint">To add a part of your own, draw it, right-click it in the list of parts and choose <b>Save to library</b>.</p>
+      <LibraryFile />
     </>
   );
 }
