@@ -3,7 +3,7 @@ import { createStore } from 'zustand/vanilla';
 import type { ModelDocument, SheetMark, TessellatedBody } from '@cad/document';
 import { partsList } from '@cad/engine/parts';
 import type { downloadFile } from '../export/ui/download';
-import { zipEntries } from '../export/threemf/zip';
+import { zipEntries } from '@cad/engine/files/writers';
 import type { DisplayMesh } from '../viewport/display-mesh';
 import type { MadePage } from '../ui/PageDialog';
 import type { DrawingInput, DrawingReply } from './drawing.worker';

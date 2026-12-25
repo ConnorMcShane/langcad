@@ -674,3 +674,13 @@ A screw holds a part when there is material round its thread, and an insert, a n
 **Why in one repository.** The language still changes several times a day, together with the engine that builds it. A repository of its own can follow when it is published, which needs the user's yes.
 
 **Limits.** Older decisions name files under `packages/document/src/lang`, `schema`, `data`, `expr`, `graph` and `sketch`: they are now under `packages/language/src`. Tests of the language that need the test solver or a store are still in `packages/document/tests`.
+
+## ADR-046: the engine writes the files, and has one front door
+
+**Date:** 2026-12-25. **Status:** accepted.
+
+**Decision.** The writers of 3MF, STL, STEP, GLB and OBJ are in `packages/engine/src/files`. The app's export window and the command line both use them. The app keeps what is its own: which parts are chosen, its messages, and the workers the writers run in. `openCad()` in `packages/engine/src/cad.ts` is the front door for a program in Node: `build(text)` gives the report in words, a picture, the guide, drawings and files. `npm run cad` is written with it.
+
+**Why.** Without files for a printer the engine was only half a tool without the app, and two sets of writers would drift apart.
+
+**Limits.** The command line writes no file from a program with errors, and `openCad` leaves that to its user. A program that imports a file of its own cannot be built on the command line yet: the file is kept by the app. The parts stand in the file as they do in the program, not turned for the printer.

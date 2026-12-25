@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 13:11
+Updated: 2026-12-25 13:19
 
 ## Decisions
 
@@ -53,7 +53,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite, run again in full on 2026-12-25 at 08:56: 592 passed, none failed, 1 skipped |
 | Release check | LGPL library can be replaced at run time | live | Someone can put their own build of the geometry or the sketch library beside the app and name it in one small file, as the licence asks. A lawyer should still look before you sell the app |
 | Language by itself | The language in a package of its own | live | Parser, compiler, writer, guide and parts library are a package that uses no other. A test fails when a package reaches over its border |
-| Language by itself | The engine as a tool anyone can use | planned | A program goes in; a report, a picture and files for printing come out, without the app. The app is its first user |
+| Language by itself | The engine as a tool anyone can use | live | A program goes in; a report, a picture, a guide, drawings and files for printing come out, without the app. The app writes its files with the same code |
 | Language by itself | Ready to publish | planned | Its own page, examples, version rules, licences checked. Publishing waits for a yes from the user |
 | Later | Local models again | planned | After the app is finished, as you decided |
 | Later | Largest code files split | building | Easier to work on; nothing you would see. The largest, which reads the program, is now five files. Next: projects, feature steps and the feature window |
@@ -87,6 +87,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 13:19 | The engine works as a tool by itself: `npm run cad -- part.cad --export part.3mf` writes files for printing and other CAD programs, `--made` leaves out what is bought, `--json` gives the report to another program |
 | 2026-12-25 13:11 | The language is a package of its own, `packages/language`, and uses nothing else of the project. Nothing changes in the app |
 | 2026-12-25 12:54 | The user wants the language released by itself, with this app as its first user: three new steps. The name LangCAD: no software found with it on the web, GitHub, npm or PyPI |
 | 2026-12-25 12:48 | Full browser suite: 581 passed at first, 17 failed. All 17 looked for a tool under More that has its place beside its main button since this morning. The tools worked; the tests' helper now opens that menu, and the eight files with failures pass |

@@ -1,8 +1,8 @@
 // Runs the GLB and OBJ writers off the main thread (P7-05), as the 3MF runner does. A new worker is made for each export and
 // ends when it answers, or when the export is cancelled, which terminates it at once. Where there is no Worker (tests), the
 // same writer runs in place.
-import type { MeshFormatReply, MeshFormatRequest } from './mesh-formats.worker';
-import { writeMeshFormat } from './mesh-formats.worker';
+import { writeMeshFormat, type MeshFormatRequest } from '@cad/engine/files/writers';
+import type { MeshFormatReply } from './mesh-formats.worker';
 
 /** Makes the file's bytes for a request. The export passes this in; the default is the worker. */
 export type MeshFormatRunner = (request: MeshFormatRequest, signal?: AbortSignal) => Promise<Uint8Array>;

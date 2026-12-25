@@ -1,76 +1,94 @@
-// The CAD language on the command line, so any agent with a shell can use the whole loop:
-//   npm run cad -- part.cad                         compile, build and report
-//   npm run cad -- part.cad --render part.png       and draw it
-//   npm run cad -- part.cad --render cut.png --views front,iso --section Y=0
-//   npm run cad -- part.cad --render apart.png --explode   the parts drawn away from each other
-//   npm run cad -- part.cad --guide steps.html              an assembly guide as one page, to read or print
-//   npm run cad -- part.cad --drawing part.html            a drawing with sizes for each part, one A4 sheet each
-//   npm run cad -- --skill                          print the language guide
-//   npm run cad -- --printing                       print the user guide's page about designing for 3D printing
-// It exits with 1 when the part did not build.
+// The CAD language on the command line, so any agent with a shell can use the whole loop. HELP says what it does.
+// It exits with 1 when the part did not build, and with 2 when it was asked for something it does not know.
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { basename, extname } from 'node:path';
 import { languageSkill } from '@cad/document';
-import { buildProgram } from './build';
-import { createHeadlessEngine } from './headless';
-import { assemblyGuide } from './assembly-guide';
-import { drawingsPage, drawPart } from './drawing';
-import { arranged, spread } from './exploded';
-import { coloursOf, looksOf, paintOf } from './looks';
-import { partHints } from './parts';
+import { openCad } from './cad';
+import { FILE_FORMATS, QUALITY, type FileFormat, type MeshQuality } from './files';
 import { printingPage } from './print-rules';
-import { movedMeshes } from './moving';
-import { formatReport } from './report';
-import { renderPng, type RenderOptions, type ViewName } from './render';
+import { DEFAULT_VIEWS, type RenderOptions, type ViewName } from './render';
+
+const HELP = `Usage: npm run cad -- part.cad [options]
+
+Builds the program and says what came out: errors with their lines, sizes, checks for printing.
+
+  --export part.3mf          the parts as a file: .3mf or .stl for printing, .step for other CAD programs, .glb or .obj for pictures.
+                             Several with commas: part.3mf,part.step
+  --made                     with --export: only the parts to make, without bought ones such as screws and boards
+  --quality fine             with --export: draft, normal or fine triangles
+  --render part.png          a picture; with --views front,iso, --section Y=0, or --explode for the parts drawn apart
+  --guide steps.html         an assembly guide, to read or print
+  --drawing part.html        drawings with sizes, one A4 sheet for each part
+  --json                     the report as JSON, for another program
+
+  npm run cad -- --skill     the guide to the language
+  npm run cad -- --printing  how to design for 3D printing`;
+
+const WITH_VALUE = ['export', 'quality', 'render', 'views', 'section', 'guide', 'drawing'];
+const WITHOUT = ['made', 'explode', 'json', 'skill', 'printing', 'help'];
 
 const args = process.argv.slice(2);
-const option = (name: string): string | undefined => {
-  const i = args.indexOf(`--${name}`);
-  return i >= 0 ? args[i + 1] : undefined;
+const wrong = (text: string): never => {
+  console.error(`${text}\n\n${HELP}`);
+  process.exit(2);
 };
 
-if (args.includes('--skill')) {
-  console.log(languageSkill());
-} else if (args.includes('--printing')) {
-  process.stdout.write(printingPage(19));
-} else {
-  const file = args[0];
-  if (!file || file.startsWith('--')) {
-    console.error('Usage: npm run cad -- part.cad [--render out.png] [--views iso,front] [--section Y=0]');
-    process.exit(2);
+const given = new Map<string, string>();
+const files: string[] = [];
+for (let i = 0; i < args.length; i++) {
+  const arg = args[i]!;
+  const name = arg.replace(/^--/, '');
+  if (!arg.startsWith('--')) files.push(arg);
+  else if (WITHOUT.includes(name)) given.set(name, '');
+  else if (!WITH_VALUE.includes(name)) wrong(`There is no option ${arg}.`);
+  else if (args[i + 1] === undefined || args[i + 1]!.startsWith('--')) wrong(`${arg} needs a value after it.`);
+  else given.set(name, args[++i]!);
+}
+
+if (given.has('help')) console.log(HELP);
+else if (given.has('skill')) console.log(languageSkill());
+else if (given.has('printing')) process.stdout.write(printingPage(19));
+else await run(files.length === 1 ? files[0]! : wrong(files.length === 0 ? 'Which program? Give the name of its file.' : 'One program at a time.'));
+
+async function run(file: string): Promise<void> {
+  // What was asked is read before anything is built, so a slip costs nothing.
+  const exports = (given.get('export') ?? '').split(',').filter(Boolean).map((path) => {
+    const format = extname(path).slice(1).toLowerCase().replace(/^stp$/, 'step') as FileFormat;
+    return FILE_FORMATS.includes(format) ? { path, format } : wrong(`${path}: a file ends in ${FILE_FORMATS.map((f) => `.${f}`).join(', ')}.`);
+  });
+  const quality = (given.get('quality') ?? 'normal') as MeshQuality;
+  if (!Object.hasOwn(QUALITY, quality)) wrong(`--quality is ${Object.keys(QUALITY).join(', ')}.`);
+  const cut = /^([XYZ])=(-?[\d.]+)$/.exec(given.get('section') ?? '');
+  if (given.has('section') && !cut) wrong('--section is a plane, such as Y=0.');
+  const view: RenderOptions = { views: (given.get('views')?.split(',') as ViewName[] | undefined) ?? DEFAULT_VIEWS, ...(cut ? { section: { axis: cut[1] as 'X', at: Number(cut[2]) } } : {}) };
+  let source = '';
+  try {
+    source = readFileSync(file, 'utf8');
+  } catch {
+    wrong(`${file} cannot be read.`);
   }
-  const source = readFileSync(file, 'utf8');
-  const engine = createHeadlessEngine();
-  const built = await buildProgram(engine, source);
-  console.log(formatReport(source, built.report));
-  const out = option('render');
-  if (out) {
-    const section = /^([XYZ])=(-?[\d.]+)$/.exec(option('section') ?? '');
-    const options: RenderOptions = { ...(option('views') ? { views: option('views')!.split(',') as ViewName[] } : {}), ...(section ? { section: { axis: section[1] as 'X', at: Number(section[2]) } } : {}) };
-    const png = await renderPng(args.includes('--explode') ? movedMeshes(built.meshes, spread(arranged(built.report.fit, built.mechanism.byHand), 1)) : [...built.meshes.values()], { ...options, colours: coloursOf(built) });
-    if (png) writeFileSync(out, png);
-    console.log(png ? `\nPicture: ${out}` : '\nNothing to draw.');
+
+  const cad = openCad();
+  const part = await cad.build(source);
+  const json = given.has('json');
+  console.log(json ? JSON.stringify(part.built.report, null, 2) : part.words());
+  // With --json the output is only JSON, so what was written is said beside it.
+  const say = json ? console.error : console.log;
+  const save = (path: string | undefined, what: string, data: Uint8Array | string | null, nothing: string): void => {
+    if (path === undefined) return;
+    if (data !== null) writeFileSync(path, data);
+    say(data === null ? `\n${nothing}` : `\n${what}: ${path}`);
+  };
+  const [render, guide, drawing] = [given.get('render'), given.get('guide'), given.get('drawing')];
+  if (render) save(render, 'Picture', await part.picture({ ...view, apart: given.has('explode') }), 'Nothing to draw.');
+  if (guide) save(guide, 'Guide', await part.guide(), 'No guide: it needs a program that builds, with two parts or more.');
+  if (drawing) save(drawing, 'Drawings', part.drawings(), 'No drawing: nothing was built.');
+  for (const { path, format } of exports) {
+    // A file for a printer from a part that is not finished would be printed as if it were.
+    const data = part.ok ? await part.file(format, { quality, made: given.has('made'), title: basename(file, extname(file)) }) : null;
+    save(path, 'File', data, part.ok ? `${path} was not written: there is no part to put in it.` : `${path} was not written: the program has errors.`);
   }
-  const guide = option('guide');
-  if (guide) {
-    const { compiled, result, mechanism, meshes, report } = built;
-    if (report.fit.length < 2 || !result) console.log('\nNo guide: it needs a program that builds, with two parts or more.');
-    else {
-      const shown = new Set(report.fit.map((s) => s.body));
-      writeFileSync(guide, await assemblyGuide({ title: compiled.document.name, bodies: new Map([...meshes].filter(([id]) => shown.has(id))), names: new Map(report.bodies.map((b) => [b.id, b.name])), hints: partHints(compiled.document, mechanism, result.paramValues, result.sketches), parts: report.parts, drives: mechanism.drives, painted: paintOf(looksOf(compiled)), ...(mechanism.byHand ? { byHand: mechanism.byHand } : {}) }));
-      console.log(`\nGuide: ${guide}`);
-    }
-  }
-  const drawing = option('drawing');
-  if (drawing) {
-    const { compiled, meshes, report } = built;
-    const title = compiled.document.name;
-    const made = report.parts.filter((p) => p.get === 'make');
-    const parts = made.length > 0 ? made.map((p) => ({ name: p.name, count: p.count, mesh: meshes.get(p.id) })) : report.bodies.filter((b) => b.visible).map((b) => ({ name: b.name, count: 1, mesh: meshes.get(b.id) }));
-    const sheets = parts.flatMap(({ mesh, ...p }) => (mesh ? (drawPart({ ...p, mesh }, title) ?? []) : []));
-    if (sheets.length > 0) writeFileSync(drawing, drawingsPage(title, sheets));
-    console.log(sheets.length > 0 ? `\nDrawings: ${drawing}` : '\nNo drawing: nothing was built.');
-  }
-  await engine.dispose();
-  process.exit(built.report.ok ? 0 : 1);
+  await cad.close();
+  process.exit(part.ok ? 0 : 1);
 }

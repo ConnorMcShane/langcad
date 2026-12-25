@@ -11,10 +11,8 @@ import { createModellingController, type ModellingController } from '../modellin
 import { SketchSolverAdapter } from '@cad/engine';
 import { exportFileName, exportPart, readBuiltModel, type ExportChoice, type ExportInput } from './export-part';
 import { MeshFormatCancelled } from './mesh-formats/run-mesh-format';
-import { readGlb } from './mesh-formats/glb';
-import { readObj } from './mesh-formats/obj';
-import { signedVolume, boundsOf } from './mesh-formats/mesh';
-import { writeMeshFormat } from './mesh-formats/mesh-formats.worker';
+import { boundsOf, readGlb, readObj, volumeOf as signedVolume } from '@cad/engine/files/testing';
+import { writeMeshFormat } from '@cad/engine/files/writers';
 
 interface Harness {
   readonly ctl: ModellingController;

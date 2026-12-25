@@ -2,10 +2,10 @@
 // checked against the 3MF core rules (content types, relationships, the model's unit, objects, triangles and build), the
 // welded meshes are closed, and names with special characters come back exactly.
 import { describe, expect, it } from 'vitest';
-import { buildThreeMf, modelXml, THREEMF_MODEL_PATH, weldBinaryStl, xmlEscape, xmlSafe, type ThreeMfInput } from './threemf';
-import { zipEntries } from './zip';
-import { closedAndOriented, parseXml, readZip, signedVolume, unescape } from './test-support';
-import { writeThreeMf } from './threemf.worker';
+import { buildThreeMf, modelXml, THREEMF_MODEL_PATH, weldBinaryStl, xmlEscape, xmlSafe, type ThreeMfInput } from '../../src/files/threemf';
+import { zipEntries } from '../../src/files/zip';
+import { closedAndOriented, parseXml, readZip, signedVolume, unescape } from '../../src/files/testing';
+import { writeThreeMf } from '../../src/files/writers';
 
 type V3 = [number, number, number];
 

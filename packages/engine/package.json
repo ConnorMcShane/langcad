@@ -16,7 +16,11 @@
     "./solid": "./src/solid.ts",
     "./render": "./src/render.ts",
     "./assembly-guide": "./src/assembly-guide.ts",
-    "./drawing": "./src/drawing.ts"
+    "./drawing": "./src/drawing.ts",
+    "./files": "./src/files/index.ts",
+    "./files/writers": "./src/files/writers.ts",
+    "./files/testing": "./src/files/testing.ts",
+    "./cad": "./src/cad.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

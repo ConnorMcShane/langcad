@@ -3,8 +3,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { addFeature, SAMPLE_PARAMETERS, type ExtrudeFeature } from '@cad/document';
 import { PRODUCT_NAME } from '@cad/config';
-import { closedAndOriented, modelText, objectsOf, readZip, signedVolume } from './threemf/test-support';
-import { writeThreeMf } from './threemf/threemf.worker';
+import { closedAndOriented, modelText, objectsOf, readZip, signedVolume } from '@cad/engine/files/testing';
+import { writeThreeMf } from '@cad/engine/files/writers';
 import { KernelGeometry } from '@cad/engine';
 import { createInProcessSolverEndpoint, createSolverClient } from '@cad/solver';
 import { createInProcessClient, type InProcessClient } from '@cad/kernel/testing';

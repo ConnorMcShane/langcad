@@ -14,7 +14,7 @@ Reasons for each choice are in `DECISIONS.md`.
 | `packages/persistence` | Local projects in IndexedDB: saving, autosave, emergency journal, recovery copies, writer lock, project files (ADR-011) | `config`, `document`, `language` |
 | `packages/solver` | planegcs behind a sketch solver API, with its worker | `config` |
 | `packages/kernel` | occt-wasm behind a geometry API, with its worker | `config` |
-| `packages/engine` | The engine without an interface: adapters to the kernel and the solver, building a program, its report with errors, sizes and printing checks, pictures, the workbench a language model uses, and the `npm run cad` command | `language`, `document`, `solver`, `kernel`, `ai` |
+| `packages/engine` | The engine without an interface: adapters to the kernel and the solver, building a program, its report with errors, sizes and printing checks, pictures, files for printing and other CAD programs (`src/files`), the workbench a language model uses, and the `npm run cad` command with the same front door for programs (`src/cad.ts`) | `language`, `document`, `solver`, `kernel`, `ai` |
 | `packages/ai` | Provider-neutral AI types, CAD tool schemas, assistant loop | nothing |
 | `apps/server` | Local backend on 127.0.0.1: provider adapters, API keys, and the relay that lets Claude Code work on the open part (ADR-021) | `config`, `ai`, and `engine` for the tool list and the guide |
 | `apps/web` | React UI, Three.js viewport, and the wiring between packages | all except `server` |

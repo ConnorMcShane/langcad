@@ -146,3 +146,7 @@ export function objectsOf(xml: string): { name: string; mesh: IndexedMesh }[] {
 export function modelText(files: ZipFile[]): string {
   return new TextDecoder().decode(files.find((f) => f.name === '3D/3dmodel.model')!.data);
 }
+
+export { readGlb } from './glb';
+export { boundsOf, signedVolume as volumeOf } from './mesh';
+export { readObj } from './obj';

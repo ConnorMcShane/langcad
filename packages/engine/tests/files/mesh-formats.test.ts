@@ -1,14 +1,13 @@
 // The GLB and OBJ writers and readers (P7-05), on boxes whose volume and size are known by hand. Each file is written, then read
 // back with the reader; the expected numbers are the box's own: a 10 mm cube is 1000 mm3, or 1e-6 m3 in GLB's metres.
 import { describe, expect, it } from 'vitest';
-import { checkMesh, MeshFormatError, signedVolume, toGltfFrame, type MeshPart } from './mesh';
-import { readGlb, writeGlb } from './glb';
-import { objName, OBJ_UNIT_NOTE, readObj, writeObj } from './obj';
-import { MeshFormatCancelled, runMeshFormatInWorker } from './run-mesh-format';
-import { writeMeshFormat } from './mesh-formats.worker';
+import { checkMesh, MeshFormatError, signedVolume, toGltfFrame, type MeshPart } from '../../src/files/mesh';
+import { readGlb, writeGlb } from '../../src/files/glb';
+import { objName, OBJ_UNIT_NOTE, readObj, writeObj } from '../../src/files/obj';
+import { writeMeshFormat } from '../../src/files/writers';
 
 /** An axis-aligned box from lo to hi (mm, Z up), with outward, counter-clockwise faces and one normal per face corner. */
-export function boxPart(name: string, lo: [number, number, number], hi: [number, number, number]): MeshPart {
+function boxPart(name: string, lo: [number, number, number], hi: [number, number, number]): MeshPart {
   const faces: { n: number[]; c: number[][] }[] = [
     { n: [0, 0, -1], c: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] },
     { n: [0, 0, 1], c: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] },
@@ -229,19 +228,11 @@ describe('OBJ', () => {
   });
 });
 
-describe('the worker entry runs the same writers, and its runner keeps the cancel', () => {
+describe('the entry a worker calls runs the same writers', () => {
   it('writeMeshFormat writes GLB and OBJ as the writers do', () => {
     const glb = writeMeshFormat({ format: 'glb', parts: [cube()], generator: 'app', title: 't' });
     expect(readGlb(glb).parts[0]!.name).toBe('Cube');
     const obj = writeMeshFormat({ format: 'obj', parts: [cube()], generator: 'app', title: 't' });
     expect(readObj(obj).parts[0]!.name).toBe('Cube');
-  });
-
-  it('the in-place runner (no Worker in tests) writes the file, and an aborted signal refuses before any work', async () => {
-    const bytes = await runMeshFormatInWorker({ format: 'glb', parts: [cube()], generator: 'app', title: 't' });
-    expect(readGlb(bytes).parts.length).toBe(1);
-    const controller = new AbortController();
-    controller.abort();
-    await expect(runMeshFormatInWorker({ format: 'obj', parts: [cube()], generator: 'app', title: 't' }, controller.signal)).rejects.toBeInstanceOf(MeshFormatCancelled);
   });
 });

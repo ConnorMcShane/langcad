@@ -52,6 +52,7 @@ Build, measure and draw a part without the app, or write its assembly guide and 
 ```sh
 npm run cad -- packages/engine/examples/enclosure.cad --render enclosure.png
 npm run cad -- packages/engine/examples/hinged-box.cad --guide guide.html --drawing drawings.html
+npm run cad -- packages/engine/examples/enclosure.cad --export enclosure.3mf --made
 ```
 
 ## How well do AI models design parts?

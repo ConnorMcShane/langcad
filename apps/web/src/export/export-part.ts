@@ -4,17 +4,7 @@
 // transferred buffer, so the main thread only chooses the bodies, the deflection and the file name, checks the model,
 // and turns the kernel's failures into ExportErrors that name the part and the likely cause.
 //
-// Several parts:
-//   - STL: every selected body is written into one binary file, with the triangles of all of them. The bodies are not
-//     fused, so each keeps its own closed surface. Overlapping bodies stay as separate shells, which slicers accept.
-//   - STEP: each body is a named product under one top product named after the project. A single body is one product
-//     named after the project.
-//   - 3MF: each body is one object named after the body, in millimetres, with the application's name in its metadata. The
-//     kernel writes each body as a binary STL (the same tessellation as STL); the 3MF writer welds it and zips it in a worker.
-//   - GLB: each body is a named node and mesh. glTF is in metres and Y up, so the writer converts the model's millimetres
-//     and Z up. No part colours: the app keeps none per part, only one body colour from the theme.
-//   - OBJ: each body is a named object. OBJ has no unit, so the file's header says the numbers are millimetres and Z is up.
-// Units: STEP is written in millimetres and says so. STL has no unit field; its numbers are millimetres, as the model's.
+// What each format holds, with several parts, names, units and colours, is in @cad/engine/files, which writes them.
 //
 // The model: export reads the last valid model (the bodies on screen). It never reads a model that is being rebuilt,
 // so a caller waits with readBuiltModel() first. A failed feature is not exported unless the caller allows it.
@@ -25,13 +15,13 @@ import { plainReason, type Bounds, type Id } from '@cad/document';
 import { KernelGeometry } from '@cad/engine';
 import type { BuiltBody, BuiltModel, ModellingController } from '../modelling/modelling-controller';
 import { PRODUCT_NAME } from '@cad/config';
+import { deflectionFor, QUALITY, writeBodies, type FileFormat, type MeshQuality } from '@cad/engine/files';
 import { runThreeMfInWorker, ThreeMfCancelled, type ThreeMfRunner } from './threemf/run-threemf';
 import { runMeshFormatInWorker, MeshFormatCancelled, type MeshFormatRunner } from './mesh-formats/run-mesh-format';
-import type { MeshPart } from './mesh-formats/mesh';
-import { meshFromBinaryStl } from './mesh-formats/stl-mesh';
 
-export type ExportFormat = 'stl' | 'step' | '3mf' | 'glb' | 'obj';
-export type StlQuality = 'draft' | 'normal' | 'fine';
+export { QUALITY };
+export type ExportFormat = FileFormat;
+export type StlQuality = MeshQuality;
 /** One chosen part, or every part that is not hidden. */
 export type PartChoice = { readonly kind: 'visible' } | { readonly kind: 'body'; readonly bodyId: Id };
 
@@ -93,33 +83,10 @@ export class ExportError extends Error {
   }
 }
 
-/**
- * STL tessellation per quality. `fraction` is the chord (linear) deflection as a share of the diagonal of the parts being
- * exported, so it scales with the part. `angular` is the largest angle in radians between neighbouring facets, fixed. Draft
- * is small and quick; Fine keeps a hole's circle within a few hundredths of a percent of its area.
- */
-export const QUALITY: Readonly<Record<StlQuality, { readonly label: string; readonly fraction: number; readonly angular: number }>> = {
-  draft: { label: 'Draft', fraction: 0.004, angular: 0.5 },
-  normal: { label: 'Normal', fraction: 0.001, angular: 0.25 },
-  fine: { label: 'Fine', fraction: 0.00025, angular: 0.12 },
-};
-/** Limits on the chord deflection in mm: finer than 1 µm is wasted, and coarser than 1 mm would show facets on any part. */
-export const DEFLECTION_MIN_MM = 0.001;
-export const DEFLECTION_MAX_MM = 1;
-
 /** The chord deflection in mm for a quality, scaled to the parts' size and kept within the limits. */
 export function stlDeflection(quality: StlQuality, bounds: readonly Bounds[]): number {
   if (bounds.length === 0) throw new ExportError('NOTHING_TO_EXPORT', 'There is nothing to export yet.', 'the model');
-  const min = [Infinity, Infinity, Infinity];
-  const max = [-Infinity, -Infinity, -Infinity];
-  for (const b of bounds) {
-    for (let i = 0; i < 3; i++) {
-      min[i] = Math.min(min[i]!, b.min[i]!);
-      max[i] = Math.max(max[i]!, b.max[i]!);
-    }
-  }
-  const diagonal = Math.hypot(max[0]! - min[0]!, max[1]! - min[1]!, max[2]! - min[2]!);
-  return Math.min(DEFLECTION_MAX_MM, Math.max(DEFLECTION_MIN_MM, diagonal * QUALITY[quality].fraction));
+  return deflectionFor(quality, bounds);
 }
 
 /** The file name for the project: its name made safe for macOS and Windows, with the format's extension. */
@@ -199,57 +166,25 @@ export async function exportPart(input: ExportInput, choice: ExportChoice, optio
   if (signal?.aborted) throw cancelled(partNames);
   const format = choice.format;
   const fileName = exportFileName(input.projectName, format);
-  const colourOf = (id: Id): { color?: string } => {
-    const color = input.colours?.get(id);
-    return color ? { color } : {};
-  };
   try {
-    let bytes: Uint8Array<ArrayBuffer>;
-    if (format === 'stl') {
-      const deflection = stlDeflection(choice.quality, bodies.map((b) => b.bounds));
-      bytes = (await client.exportStlParts(
-        bodies.map((b) => b.token),
-        deflection,
-        QUALITY[choice.quality].angular,
-        signal ? { signal } : {},
-      )) as Uint8Array<ArrayBuffer>;
-    } else if (format === '3mf') {
-      // One binary STL per body, at the STL tessellation of the chosen quality; the writer keeps each body as its own object.
-      const deflection = stlDeflection(choice.quality, bodies.map((b) => b.bounds));
-      const stls: { name: string; stl: ArrayBuffer; color?: string }[] = [];
-      for (const body of bodies) {
-        const stl = (await client.exportStlParts([body.token], deflection, QUALITY[choice.quality].angular, signal ? { signal } : {})) as Uint8Array<ArrayBuffer>;
-        if (signal?.aborted) throw cancelled(partNames);
-        stls.push({ name: body.name, ...colourOf(body.bodyId), stl: stl.buffer.slice(stl.byteOffset, stl.byteOffset + stl.byteLength) as ArrayBuffer });
-      }
-      const run = options.threeMfRunner ?? runThreeMfInWorker;
-      bytes = (await run({ parts: stls, application: PRODUCT_NAME, title: input.projectName.trim() || 'Untitled part' }, signal)) as Uint8Array<ArrayBuffer>;
-    } else if (format === 'glb' || format === 'obj') {
-      // Each body's triangles are the STL's: the kernel meshes a copy of the body for the export, so the file matches the STL
-      // and 3MF of the same quality. The writer does the units and axes.
-      const deflection = stlDeflection(choice.quality, bodies.map((b) => b.bounds));
-      const parts: MeshPart[] = [];
-      for (const body of bodies) {
-        const stl = (await client.exportStlParts([body.token], deflection, QUALITY[choice.quality].angular, signal ? { signal } : {})) as Uint8Array;
-        if (signal?.aborted) throw cancelled(partNames);
-        const mesh = meshFromBinaryStl(stl);
-        parts.push({ name: body.name, ...colourOf(body.bodyId), positions: mesh.positions, normals: mesh.normals, indices: mesh.indices });
-      }
-      const run = options.meshFormatRunner ?? runMeshFormatInWorker;
-      bytes = (await run({ format, parts, generator: PRODUCT_NAME, title: input.projectName.trim() || 'Untitled part' }, signal)) as Uint8Array<ArrayBuffer>;
-    } else {
-      const productName = input.projectName.trim() || 'Untitled part';
-      const text = await client.exportStepParts(
-        bodies.map((b) => ({ token: b.token, name: b.name })),
-        productName,
-        signal ? { signal } : {},
-      );
-      bytes = new TextEncoder().encode(text);
-    }
+    const bytes = await writeBodies(
+      client,
+      {
+        bodies: bodies.map((b) => {
+          const color = input.colours?.get(b.bodyId);
+          return { token: b.token, name: b.name, bounds: b.bounds, ...(color ? { color } : {}) };
+        }),
+        format,
+        quality: choice.quality,
+        title: input.projectName.trim() || 'Untitled part',
+        application: PRODUCT_NAME,
+      },
+      { ...(signal ? { signal } : {}), threeMf: options.threeMfRunner ?? runThreeMfInWorker, meshFormat: options.meshFormatRunner ?? runMeshFormatInWorker },
+    );
     if (signal?.aborted) throw cancelled(partNames);
     return { name: fileName, type: mimeTypeOf(format), bytes };
   } catch (e) {
-    if (e instanceof ThreeMfCancelled || e instanceof MeshFormatCancelled) throw cancelled(partNames);
+    if (signal?.aborted || e instanceof ThreeMfCancelled || e instanceof MeshFormatCancelled) throw cancelled(partNames);
     throw toExportError(e, format, partNames);
   }
 }
