@@ -845,6 +845,10 @@ export function formatReport(source: string, r: BuildReport): string {
   if (errors.length + warnings.length > MAX_SHOWN) out.push('', `... and ${errors.length + warnings.length - MAX_SHOWN} more. Fix these first.`);
   const waiting = failed.filter((s) => s.state === 'blocked' || s.state === 'notCompiled').map((s) => s.id);
   if (waiting.length > 0) out.push('', `Not built because of the errors: ${waiting.join(', ')}.`);
+  // Near the top: in a long report nobody reads on when there are no warnings.
+  if (r.ok && (r.bare || r.outside)) out.push('', 'LOOK');
+  if (r.ok && r.outside) out.push(...r.outside.map(outsideLine));
+  if (r.ok && r.bare) out.push(`- CHECK: ${r.bare.join(', ')}: flat with sharp edges, as if cut from a sheet. Unless the request gives their exact shape, make them look printed: an arm is a thick hull with a waist, a round housing a revolve, a plate has corner_radius, and fillet softens the outer edges.`);
   if (r.bodies.length > 0) out.push('', r.ok ? 'BODIES' : 'BODIES (so far, without the steps that failed)');
   // Nobody works on the faces of a screw: they would only hide those of the parts that are made.
   const buy = new Set(r.parts.flatMap((p) => (p.get === 'buy' ? p.bodies.map((x) => x.id) : [])));
@@ -882,9 +886,6 @@ export function formatReport(source: string, r: BuildReport): string {
   if (r.motion && r.motion.travels.length === 0 && r.parts.filter((p) => p.get === 'make').reduce((k, p) => k + p.count, 0) > 1) {
     out.push('', 'MOVING PARTS', '- none: the program has no hinge, slider or gears. If a part should turn or slide, say so with a joint; then the build checks it, and the person can move it in the view');
   }
-  if (r.ok && (r.bare || r.outside)) out.push('', 'LOOK');
-  if (r.ok && r.outside) out.push(...r.outside.map(outsideLine));
-  if (r.ok && r.bare) out.push(`- CHECK: ${r.bare.join(', ')}: flat with sharp edges, as if cut from a sheet. Unless the request gives their exact shape, make them look printed: an arm is a thick hull with a waist, a round housing a revolve, a plate has corner_radius, and fillet softens the outer edges.`);
   if (r.print.length > 0) {
     out.push('', 'PRINTING');
     for (const c of r.print) out.push(`- ${c.ok ? 'ok' : 'CHECK'}: ${c.name}: ${c.text}`);

@@ -66,6 +66,7 @@ ${joint}`;
     expect(report.ok).toBe(true);
     expect(report.outside).toEqual([{ motor: 'servo', arm: 'arm', thick: 6 }]);
     expect(formatReport('', report)).toContain('- CHECK: arm is a plate of 6 mm with servo on the outside.');
+    expect(formatReport('', report).indexOf('LOOK')).toBeLessThan(formatReport('', report).indexOf('BODIES'));
     expect((await build(arm(20))).report.outside).toBeUndefined();
     expect((await build(arm(6, ''))).report.outside).toBeUndefined();
   });

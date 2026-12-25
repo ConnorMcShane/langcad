@@ -402,8 +402,8 @@ hold = attach(axle, to: foot)`,
   },
   {
     name: 'motor-inside-an-arm',
-    asks: /\b(robots?|robotic|arms?|grippers?)\b.*\b(motors?|servos?)\b|\b(motors?|servos?)\b.*\b(robots?|robotic|arms?|grippers?)\b/i,
-    shows: 'A hollow, rounded arm with a motor inside: blocks that carry its tabs, a cover with a window for the shaft, a way out for the cable, and the next part on the shaft.',
+    asks: /\b(robots?|robotic|arms?|grippers?)\b[\s\S]*\b(motors?|servos?)\b|\b(motors?|servos?)\b[\s\S]*\b(robots?|robotic|arms?|grippers?)\b/i,
+    shows: 'A hollow, rounded arm with a motor inside: blocks that carry its tabs, a cover with a window for the shaft, a way out for the cable, and the next part on the shaft. Every arm that carries a motor is made this way.',
     program: `model("Arm with its motor inside")
 param reach = 110 mm # between its two axes
 param wall = 2.4 mm
@@ -493,7 +493,7 @@ soft = chamfer(edges(base.bottom), distance: 0.8 mm)`,
 ];
 
 /** The special things come first: a wheel with teeth is a gear, and a threaded knob needs its thread explained. */
-const FIRST = ['worm-drive', 'screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'motor-inside-an-arm', 'robot-arm', 'motor-mount', 'wheels-on-an-axle', 'bent-tube', 'square-to-round', 'box-with-lid'];
+const FIRST = ['motor-inside-an-arm', 'worm-drive', 'screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'robot-arm', 'motor-mount', 'wheels-on-an-axle', 'bent-tube', 'square-to-round', 'box-with-lid'];
 
 /**
  * The one recipe that a request asks for in so many words, or none. A small model that may choose for itself reads one that does not
