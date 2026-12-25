@@ -22,7 +22,7 @@ export interface PartLine {
 const LAST = { insert: 1, bearing: 1, screw: 2, washer: 3, nut: 4 } as const;
 
 /** Reads a size as it was built, with the values the params had. */
-function valueIn(doc: ModelDocument, params: RegenResult['paramValues']): (expr: string) => number | undefined {
+export function valueIn(doc: ModelDocument, params: RegenResult['paramValues']): (expr: string) => number | undefined {
   const env = new Map(doc.parameters.flatMap((p) => {
     const v = params.get(p.id);
     return v ? [[p.name, v] as const] : [];

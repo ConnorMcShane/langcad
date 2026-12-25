@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 09:01
+Updated: 2026-12-25 09:14
 
 ## Decisions
 
@@ -77,6 +77,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 09:14 | Sloped fronts: the build says how far a leaning face reaches, and names a cut that misses it. The curves of letters no longer fill the report |
 | 2026-12-25 09:01 | A text can have its middle or its end at its place, as for a name under a knob, and text that runs over an edge or an opening gets a warning (language 1.19) |
 | 2026-12-25 08:56 | The full browser suite passes: 592 tests. Its pictures now stay in the project folder, so it runs on any computer |
 | 2026-12-25 08:27 | The boxes for a text that is already placed: Enter applies, a refused height goes back, one undo step for each change |

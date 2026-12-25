@@ -688,8 +688,66 @@ holes = extrude(spots, through: true, cut: plate)
     expect(cut.bodies[0]!.min[1]).toBeCloseTo(6);
     // A body that is moved after the cut lies elsewhere than its sketch, and its holes are right.
     expect((await buildProgram(engine, `${PLATE(40)}up = move(plate, by: (200, 0, 0))\n`)).report.diagnostics).toEqual([]);
+    // One sketch for two plates: each has the hole that the other misses, and a hole that neither has is told once for each.
+    const two = (x: number): string => `${PLATE(40).replace('through: true', 'distance: 5 mm')}
+far = sketch(on: XY) { outline = rect(center: (140, 25), size: (80, 50)) }
+other = extrude(far, distance: 5 mm)
+both = sketch(on: plate.top) {
+  a = circle(center: (40, 10), diameter: 5)
+  b = circle(center: (140, 10), diameter: 5)
+  c = circle(center: (${x}, 40), diameter: 5)
+}
+first = extrude(both, distance: 5 mm, cut: plate)
+second = extrude(both, distance: 5 mm, cut: other)
+`;
+    expect(await buildProgram(engine, two(40)).then((b) => b.report.diagnostics)).toEqual([]);
+    expect((await buildProgram(engine, two(300))).report.diagnostics.map((d) => d.message)).toEqual([1, 2].map(() => expect.stringContaining('1 of the 3 shapes')));
     // A hole at the edge does cut, as a notch does.
     expect(await found(25)).toEqual([]);
+  });
+});
+
+describe('a front that leans', () => {
+  const CONSOLE = (y: number) => `model("Console")
+side = sketch(on: YZ) {
+  base = line((-70, 0), (60, 0))
+  back = line((60, 0), (60, 110))
+  top = line((60, 110), (30, 110))
+  slope = line((30, 110), (-70, 25))
+  lip = line((-70, 25), (-70, 0))
+}
+housing = extrude(side, distance: 100 mm, symmetric: true)
+front = sketch(on: housing.side(slope), x: X) {
+  knob = circle(center: (30, 20), diameter: 7)
+  fader = rect(center: (-10, ${y}), size: (40, 3))
+}
+openings = extrude(front, distance: 5 mm, cut: housing)
+`;
+  it('is in the report with its reach in the numbers of a sketch on it', async () => {
+    const { report } = await buildProgram(engine, CONSOLE(0));
+    expect(report.diagnostics).toEqual([]);
+    const face = report.bodies[0]!.leaning!;
+    expect(face.map((f) => f.name)).toEqual(['housing.side(slope)']);
+    expect(face[0]!.x.map(Math.round)).toEqual([-50, 50]);
+    expect(face[0]!.y[1] - face[0]!.y[0]).toBeCloseTo(Math.hypot(100, 85), 3);
+    // A cut at the numbers it gives lands on the edge of the face, and one just past them is beside it.
+    const [low, high] = face[0]!.y;
+    expect((await buildProgram(engine, CONSOLE(high - 3))).report.diagnostics).toEqual([]);
+    expect((await buildProgram(engine, CONSOLE(low + 3))).report.diagnostics).toEqual([]);
+    for (const y of [low - 9, high + 9]) expect((await buildProgram(engine, CONSOLE(y))).report.diagnostics.map((d) => d.code)).toEqual(['CUT_BESIDE_BODY']);
+  });
+
+  it('two cuts that together take a whole layer away are both on the body', async () => {
+    const { report } = await buildProgram(engine, `model("A")
+s = sketch(on: XY) { o = rect(corner: (0, 0), size: (60, 20)) }
+block = extrude(s, distance: 10 mm)
+t = sketch(on: block.top) {
+  a = rect(corner: (0, 0), size: (20, 20))
+  b = rect(corner: (25, 0), size: (35, 20))
+}
+low = extrude(t, distance: 4 mm, cut: block)
+`);
+    expect(report.diagnostics).toEqual([]);
   });
 });
 
